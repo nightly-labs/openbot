@@ -7,7 +7,13 @@ import { type Accessor, createEffect, onCleanup } from "solid-js";
 
 const TOAST_ID = "idle-app-restart";
 
-export function createIdleRestartToast(options: { status: Accessor<UpdateStatus>; cancel: () => Promise<void> }): void {
+export function createIdleRestartToast(options: {
+  status: Accessor<UpdateStatus>;
+  cancel: () => Promise<void>;
+  openSettings: () => void;
+}): void {
+  let shownWait: string | null = null;
+  let closedWait: string | null = null;
   createEffect(
     () => {
       const restart = options.status().idleRestart;
@@ -16,6 +22,7 @@ export function createIdleRestartToast(options: { status: Accessor<UpdateStatus>
       if (restart.error !== undefined) {
         return {
           failed: true,
+          wait: null,
           title: t("update.idleRestart.failedTitle"),
           description: errorMessage(restart.error, t("update.idleRestart.failedTitle")),
           action: t("common.close"),
@@ -29,27 +36,42 @@ export function createIdleRestartToast(options: { status: Accessor<UpdateStatus>
             })}`;
       return {
         failed: false,
+        wait: restart.target,
         title:
           restart.target === "update" ? t("update.idleRestart.updateTitle") : t("update.idleRestart.relaunchTitle"),
         description: `${t("update.idleRestart.description")}${waiting}`,
-        action: t("update.idleRestart.cancel"),
+        action: t("update.idleRestart.openSettings"),
       };
     },
     (view) => {
       if (!view) {
+        shownWait = null;
+        closedWait = null;
         toast.dismiss(TOAST_ID);
         return;
       }
+      const wait = view.wait;
+      if (wait !== null && wait === closedWait) return;
+      closedWait = null;
+      shownWait = wait;
       const show = view.failed ? toast.error : toast;
       show(view.title, {
         report: { operation: "update", source: "system", cause_code: "unknown" },
         id: TOAST_ID,
         description: view.description,
         duration: Number.POSITIVE_INFINITY,
-        dismissible: false,
+        dismissible: wait !== null,
+        onDismiss: () => {
+          if (wait !== null && shownWait === wait) closedWait = wait;
+        },
         action: {
           label: view.action,
-          onClick: () => {
+          onClick: (event: MouseEvent) => {
+            if (!view.failed) {
+              event.preventDefault();
+              options.openSettings();
+              return;
+            }
             options.cancel().catch((error: unknown) => {
               const text = currentText();
               toast.error(text.errorMessage(error, text.t("update.idleRestart.cancelFailed")), {
@@ -61,5 +83,8 @@ export function createIdleRestartToast(options: { status: Accessor<UpdateStatus>
       });
     },
   );
-  onCleanup(() => toast.dismiss(TOAST_ID));
+  onCleanup(() => {
+    shownWait = null;
+    toast.dismiss(TOAST_ID);
+  });
 }

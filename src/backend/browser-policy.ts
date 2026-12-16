@@ -28,7 +28,7 @@ export function browserRequestHeaders(
   const headers = { ...requestHeaders };
   const userAgent = Object.entries(headers).find(([name]) => name.toLowerCase() === "user-agent");
   if (userAgent) {
-    setRequestHeader(headers, "User-Agent", browserRequestUserAgent(url, userAgent[1], process.versions.electron));
+    setRequestHeader(headers, "User-Agent", browserRequestUserAgent(url, userAgent[1], app.getVersion()));
   }
   const target = URL.parse(url);
   if (
@@ -123,4 +123,9 @@ export function diagnosticUrl(value: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+export function withoutFragment(url: string): string {
+  const fragment = url.indexOf("#");
+  return fragment === -1 ? url : url.slice(0, fragment);
 }

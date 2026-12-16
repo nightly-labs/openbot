@@ -11,6 +11,10 @@ export interface ThreadedEntry extends ContextEntry {
   threadKey: string;
 }
 
+export interface AuthoredEntry extends ContextEntry {
+  authorId: string;
+}
+
 export class MessagingHistoryStore {
   readonly #database: OpenBotDatabase;
 
@@ -100,7 +104,7 @@ export class MessagingHistoryStore {
     threadKey: string | null,
     limit: number,
     filter: HistoryFilter = {},
-  ): ContextEntry[] {
+  ): AuthoredEntry[] {
     const conditions = ["connection_id = ?", "platform_channel_id = ?"];
     const values: string[] = [connectionId, platformChannelId];
     if (threadKey !== null) {
@@ -113,15 +117,15 @@ export class MessagingHistoryStore {
     }
     const rows = this.#database.connection
       .prepare(
-        `SELECT message_id, author_name, text, sent_at, files_json FROM projection_messaging_history
+        `SELECT message_id, author_id, author_name, text, sent_at, files_json FROM projection_messaging_history
          WHERE ${conditions.join(" AND ")} ORDER BY sent_at DESC, seq DESC`,
       )
       .iterate(...values);
-    const found: ContextEntry[] = [];
+    const found: AuthoredEntry[] = [];
     for (const raw of rows) {
       const row = databaseRow(raw);
       if (!row) continue;
-      const message = entry(row);
+      const message = { ...entry(row), authorId: requiredStringColumn(row, "author_id") };
       const last = found.at(-1);
       if (found.length >= limit && last && message.sentAt !== last.sentAt) break;
       if (matchesHistoryFilter(message, filter)) found.push(message);

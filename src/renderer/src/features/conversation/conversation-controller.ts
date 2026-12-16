@@ -5,6 +5,7 @@ import type {
   BrowserBounds,
   BrowserTab,
   MarketplaceSkillDetail,
+  TurnRetryOffer,
 } from "@openbot/contracts/ipc";
 import type { AgentActivityLabel } from "@openbot/ui/features/conversation/AgentActivity";
 import { currentText } from "@openbot/ui/text";
@@ -42,6 +43,7 @@ import type {
   SidebarFilePreview,
   VoiceLiveTranscript,
 } from "./conversation-types";
+import type { PromptSuggestion } from "./prompt-suggestions";
 import { readStoredSidePanels, writeSidePanelsOnChange } from "./side-panel-storage";
 import type { TurnRuntime } from "./stores/activity-store";
 import { createAttachmentUploadStore } from "./stores/attachment-upload-store";
@@ -51,6 +53,7 @@ import { createPendingSendStore } from "./stores/pending-send-store";
 import type { SideQuestionState } from "./stores/side-question-store";
 import { createVoiceSessions } from "./stores/voice-session-store";
 import type { VoiceCloudStream } from "./stores/voice-store";
+import type { VoiceStopNotice } from "./voice-status";
 
 export interface FeedbackFix {
   number: number;
@@ -164,9 +167,20 @@ export function createStableConversationState(
   );
   const pendingSends = createPendingSendStore();
   const attachmentUploads = createAttachmentUploadStore();
+  const [promptSuggestions, setPromptSuggestions] = createStore<Record<string, PromptSuggestion>>({});
   const [conversationErrors, setConversationErrors] = createSignal<Record<string, string>>({});
   const [conversationErrorRuns, setConversationErrorRuns] = createSignal<
-    Record<string, { message: string; run: string | null; link?: string; details?: string }>
+    Record<
+      string,
+      {
+        message: string;
+        run: string | null;
+        link?: string;
+        details?: string;
+        notice?: true;
+        retry?: { offer: TurnRetryOffer; provider: string | null };
+      }
+    >
   >({});
   createEffect(
     () => {
@@ -268,7 +282,10 @@ export function createStableConversationState(
   const [voiceLiveTranscript, setVoiceLiveTranscript] = createSignal<VoiceLiveTranscript | null>(null);
   const [voiceThreadKey, setVoiceThreadKey] = createSignal<string | undefined>(undefined);
   const [voiceLevels, setVoiceLevels] = createSignal<number[]>([]);
-  const [voiceLimitReached, setVoiceLimitReached] = createSignal<ConversationTarget | null>(null);
+  const [voiceStopNotice, setVoiceStopNotice] = createSignal<(ConversationTarget & { notice: VoiceStopNotice }) | null>(
+    null,
+  );
+  const [voiceLanguageChoice, setVoiceLanguageChoice] = createSignal<ConversationTarget | null>(null);
   const [browserPipBounds, setBrowserPipBounds] = createSignal<BrowserBounds | null>(
     readStoredBounds(BROWSER_PIP_STORAGE_KEY),
   );
@@ -364,6 +381,18 @@ export function createStableConversationState(
       setComposerFocusRequest((value) => value + 1);
     },
     feedbackFixes,
+    promptSuggestions,
+    showPromptSuggestion(key: string, suggestion: PromptSuggestion) {
+      setPromptSuggestions((current) => {
+        current[key] = suggestion;
+      });
+    },
+    clearPromptSuggestion(key: string) {
+      if (!untrack(() => promptSuggestions[key])) return;
+      setPromptSuggestions((current) => {
+        delete current[key];
+      });
+    },
     appendChannelText(target: { serverId: string; channelId: string }, text: string) {
       const key = composerDraftKey({ serverId: target.serverId, agentId: target.channelId });
       setChannelDrafts((current) => ({ ...current, [key]: appendDraftText(current[key] ?? EMPTY_DRAFT, text) }));
@@ -417,8 +446,10 @@ export function createStableConversationState(
     setVoiceThreadKey,
     voiceLevels,
     setVoiceLevels,
-    voiceLimitReached,
-    setVoiceLimitReached,
+    voiceStopNotice,
+    setVoiceStopNotice,
+    voiceLanguageChoice,
+    setVoiceLanguageChoice,
     browserPipBounds,
     setBrowserPipBounds,
     browserWindowOpen,
@@ -446,13 +477,14 @@ export function createServerConversationState(keepSidePanelFiles = false) {
   } | null>(null);
   const [sidePanels, setSidePanels] = createStore<SidePanelsState>({
     side: storedSidePanels.side,
+    splits: {},
     subagents: {},
     threads: {},
   });
   const [sidePanelShown, setSidePanelShown] = createSignal(storedSidePanels.shown);
   if (keepSidePanelFiles) writeSidePanelsOnChange(sidePanels, rightPanels);
   const [settingsProvider, setSettingsProvider] = createSignal<AgentProviderId>("codex");
-  const [settingsModel, setSettingsModel] = createSignal<AgentModelId>("gpt-6-luna");
+  const [settingsModel, setSettingsModel] = createSignal<AgentModelId>("gpt-6.3-astra");
   const [settingsReasoning, setSettingsReasoning] = createSignal<AgentReasoningEffort>("medium");
   const [browserAddress, setBrowserAddress] = createSignal("https://www.google.com");
   const [sidebarFilePreview, writeSidebarFilePreview] = createSignal<SidebarFilePreview | null>(null);

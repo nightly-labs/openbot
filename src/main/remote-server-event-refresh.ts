@@ -3,20 +3,27 @@ import {
   type AgentEvent,
   type AgentRuntimeSnapshot,
   type AgentStatus,
+  type AgentVoiceEntry,
+  type AgentVoices,
   type AvatarColor,
+  type BrowserElementNotes,
+  type BrowserHttpSignIn,
+  type BrowserPermissionRequest,
   type BrowserTab,
   type ChatColors,
   type ClientAgentSummary,
   decodeProviderModelSources,
+  NO_AGENT_VOICE,
   type ProviderModelSourceEntry,
   type TeamMemberSummary,
+  withAgentVoiceChange,
   withModelSources,
 } from "@openbot/contracts/ipc";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { AGENT_USAGE_LIMIT_ROUTES, type AgentUsageLimits } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
 import { AGENT_WAITS_ROUTES, decodeAgentWaitsResponse } from "@openbot/contracts/team-protocol/agent-waits-v1";
 import { PROVIDER_MODEL_SOURCE_ROUTES } from "@openbot/contracts/team-protocol/provider-model-source-v1";
-import { Deferred, Effect, Result } from "effect";
+import { Clock, Deferred, Duration, Effect, Result } from "effect";
 import { decodeAgentSummaries, decodeQueueSnapshot, decodeRemoteAgentUsageLimits } from "./remote-agent-decoding";
 import { decodeConversationPageFromHost } from "./remote-conversation-decoding";
 import type { RemoteRequestFn } from "./remote-server-client";
@@ -33,7 +40,11 @@ interface QueueRefresh {
 }
 
 const FALLBACK_CONVERSATION_LIMIT = 1;
+const MODEL_SOURCE_READ_INTERVAL_MS = 1_000;
+const USAGE_LIMIT_READ_INTERVAL_MS = 1_000;
+const WAITS_READ_INTERVAL_MS = 500;
 const INVALIDATED_CONVERSATION_LIMIT = 50;
+const AGENT_STATE_REFRESH_CONCURRENCY = 4;
 
 export interface RemoteEventRefreshOptions {
   request: RemoteRequestFn;
@@ -44,6 +55,8 @@ export interface RemoteEventRefreshOptions {
   hasUsageLimits?: (serverId: string) => boolean;
   hasModelSources?: (serverId: string) => boolean;
   hasAgentWaits?: (serverId: string) => boolean;
+  hasSyncedQueue?: (serverId: string, agentId: string) => boolean;
+  hasSyncedConversation?: (serverId: string, agentId: string) => boolean;
 }
 
 export class RemoteEventRefresh {
@@ -55,6 +68,8 @@ export class RemoteEventRefresh {
   readonly #hasUsageLimits: (serverId: string) => boolean;
   readonly #hasModelSources: (serverId: string) => boolean;
   readonly #hasAgentWaits: (serverId: string) => boolean;
+  readonly #hasSyncedQueue: (serverId: string, agentId: string) => boolean;
+  readonly #hasSyncedConversation: (serverId: string, agentId: string) => boolean;
   readonly #conversations = new Map<string, ConversationRefresh>();
   readonly #queues = new Map<string, QueueRefresh>();
   readonly #waitReads = new Map<string, QueueRefresh>();
@@ -62,10 +77,14 @@ export class RemoteEventRefresh {
   readonly #rosterLoads = new Map<string, Deferred.Deferred<void, RemoteWorkflowError>>();
   readonly #browserHolds = new Map<string, ReadonlySet<string>>();
   readonly #browserPageStates = new Map<string, ReadonlyMap<string, { canGoBack: boolean; canGoForward: boolean }>>();
+  readonly #browserPermissions = new Map<string, ReadonlyMap<string, BrowserPermissionRequest>>();
+  readonly #browserHttpSignIns = new Map<string, ReadonlyMap<string, BrowserHttpSignIn>>();
+  readonly #browserElementNotes = new Map<string, ReadonlyMap<string, BrowserElementNotes>>();
   readonly #browserStates = new Map<string, { tabs: BrowserTab[]; activeTabId: string | null }>();
   readonly #agentColors = new Map<string, ReadonlyMap<string, AvatarColor>>();
   readonly #agentRosters = new Map<string, ClientAgentSummary[]>();
   readonly #agentChatColors = new Map<string, ReadonlyMap<string, AvatarColor>>();
+  readonly #agentVoices = new Map<string, ReadonlyMap<string, AgentVoiceEntry>>();
   readonly #memberChatColors = new Map<string, ReadonlyMap<string, AvatarColor>>();
   readonly #runtimeSnapshots = new Map<string, AgentRuntimeSnapshot>();
   readonly #usageLimits = new Map<string, AgentUsageLimits>();
@@ -83,6 +102,8 @@ export class RemoteEventRefresh {
     this.#hasUsageLimits = options.hasUsageLimits ?? (() => false);
     this.#hasModelSources = options.hasModelSources ?? (() => false);
     this.#hasAgentWaits = options.hasAgentWaits ?? (() => false);
+    this.#hasSyncedQueue = options.hasSyncedQueue ?? (() => false);
+    this.#hasSyncedConversation = options.hasSyncedConversation ?? (() => false);
   }
 
   readonly forward = Effect.fn("RemoteEvents.forward")(function* (
@@ -95,29 +116,56 @@ export class RemoteEventRefresh {
     if (event.type === "runtime-snapshot") this.#onReceivedRuntimeSnapshot(serverId, event.snapshot);
     if (event.type === "agents-changed") this.#rosterLoads.delete(serverId);
     if (event.type === "conversation-invalidated") {
-      yield* this.#refreshConversationPage(serverId, event.agentId, event.revision);
+      if (!this.#hasSyncedConversation(serverId, event.agentId))
+        yield* this.#refreshConversationPage(serverId, event.agentId, event.revision);
     } else if (event.type === "queue-invalidated") {
       yield* this.#refreshQueue(serverId, event.agentId);
     } else if (event.type === "agent-colors-changed") {
       this.rememberAgentColors(serverId, event);
     } else if (event.type === "chat-colors-changed") {
       this.rememberChatColors(serverId, event);
+    } else if (event.type === "agent-voices-changed") {
+      this.rememberAgentVoices(serverId, event);
     } else if (event.type === "agents-changed") {
       this.#emitRoster(serverId, addRemotePreviewUrls(event.agents, serverId), bufferedLive);
-    } else if (event.type === "browser-user-control-changed" || event.type === "browser-page-state-changed") {
+    } else if (
+      event.type === "browser-user-control-changed" ||
+      event.type === "browser-page-state-changed" ||
+      event.type === "browser-permissions-changed" ||
+      event.type === "browser-http-sign-in-changed" ||
+      event.type === "browser-element-notes-changed"
+    ) {
       if (event.type === "browser-user-control-changed") this.#browserHolds.set(serverId, new Set(event.tabIds));
-      else this.#browserPageStates.set(serverId, new Map(event.tabs.map(({ tabId, ...state }) => [tabId, state])));
+      else if (event.type === "browser-page-state-changed")
+        this.#browserPageStates.set(serverId, new Map(event.tabs.map(({ tabId, ...state }) => [tabId, state])));
+      else if (event.type === "browser-permissions-changed")
+        this.#browserPermissions.set(
+          serverId,
+          new Map(event.requests.map(({ tabId, ...request }) => [tabId, request])),
+        );
+      else if (event.type === "browser-element-notes-changed")
+        this.#browserElementNotes.set(
+          serverId,
+          new Map(event.tabs.map(({ tabId, picking, notes }) => [tabId, { picking, notes }])),
+        );
+      else
+        this.#browserHttpSignIns.set(
+          serverId,
+          new Map(
+            event.tabs.map(({ tabId, origin, refused }) => [tabId, { origin, ...(refused ? { refused: true } : {}) }]),
+          ),
+        );
       this.#emit(serverId, event);
       const state = this.#browserStates.get(serverId);
       if (state) this.#emit(serverId, addRemotePreviewUrls(this.#withBrowserHolds(serverId, state), serverId));
     } else if (event.type === "status" && this.#hasModelSources(serverId)) {
       this.#statuses.set(serverId, event.status);
       this.#emitStatus(serverId, bufferedLive);
-      yield* this.#refreshModelSources(serverId);
+      yield* this.#refreshModelSources(serverId, bufferedLive ? 0 : MODEL_SOURCE_READ_INTERVAL_MS);
     } else if (event.type === "runtime-snapshot" && this.#hasUsageLimits(serverId)) {
       this.#runtimeSnapshots.set(serverId, event.snapshot);
       this.#emitRuntimeSnapshot(serverId, bufferedLive);
-      yield* this.#refreshUsageLimits(serverId);
+      yield* this.#refreshUsageLimits(serverId, bufferedLive ? 0 : USAGE_LIMIT_READ_INTERVAL_MS);
     } else {
       if (event.type === "browser-changed")
         this.#browserStates.set(serverId, { tabs: event.tabs, activeTabId: event.activeTabId });
@@ -129,7 +177,7 @@ export class RemoteEventRefresh {
       else this.#emit(serverId, remoteEvent);
     }
     if ((event.type === "turn-started" || event.type === "turn-completed") && this.#hasAgentWaits(serverId)) {
-      yield* this.#refreshWaits(serverId, event.agentId);
+      yield* this.#refreshWaits(serverId, event.agentId, bufferedLive ? 0 : WAITS_READ_INTERVAL_MS);
     }
   }).bind(this);
 
@@ -139,13 +187,30 @@ export class RemoteEventRefresh {
   ): Extract<AgentEvent, { type: "browser-changed" }> {
     const held = this.#browserHolds.get(serverId);
     const pageStates = this.#browserPageStates.get(serverId);
+    const permissions = this.#browserPermissions.get(serverId);
+    const httpSignIns = this.#browserHttpSignIns.get(serverId);
+    const elementNotes = this.#browserElementNotes.get(serverId);
     const tabs = state.tabs.map((tab) => {
-      const { userControl: _, canGoBack: _back, canGoForward: _forward, ...rest } = tab;
+      const {
+        userControl: _,
+        canGoBack: _back,
+        canGoForward: _forward,
+        permissionRequest: _permissionRequest,
+        httpSignIn: _signIn,
+        elementNotes: _elementNotes,
+        ...rest
+      } = tab;
       const pageState = pageStates?.get(tab.id);
+      const permissionRequest = permissions?.get(tab.id);
+      const httpSignIn = httpSignIns?.get(tab.id);
+      const notes = elementNotes?.get(tab.id);
       return {
         ...rest,
         ...(held?.has(tab.id) ? { userControl: true as const } : {}),
         ...(pageState ? { canGoBack: pageState.canGoBack, canGoForward: pageState.canGoForward } : {}),
+        ...(permissionRequest ? { permissionRequest } : {}),
+        ...(httpSignIn ? { httpSignIn } : {}),
+        ...(notes ? { elementNotes: notes } : {}),
       };
     });
     return { type: "browser-changed", tabs, activeTabId: state.activeTabId };
@@ -176,7 +241,7 @@ export class RemoteEventRefresh {
           this.#emit(serverId, { type: "conversation", snapshot });
           this.#emit(serverId, { type: "queue-changed", snapshot: queue });
         }).pipe(Effect.catch(() => Effect.void)),
-      { concurrency: "unbounded", discard: true },
+      { concurrency: AGENT_STATE_REFRESH_CONCURRENCY, discard: true },
     );
   }).bind(this);
 
@@ -202,16 +267,29 @@ export class RemoteEventRefresh {
     );
   }).bind(this);
 
+  publishSyncedRoster(serverId: string, agents: ClientAgentSummary[]): void {
+    if (!this.#hasServer(serverId)) return;
+    this.#rosterLoads.delete(serverId);
+    this.#emitRoster(serverId, agents);
+  }
+
+  rememberSyncedRoster(serverId: string, agents: readonly ClientAgentSummary[]): void {
+    if (this.#agentRosters.has(serverId)) this.#agentRosters.set(serverId, [...agents]);
+  }
+
   withAgentColors(serverId: string, agents: ClientAgentSummary[]): ClientAgentSummary[] {
-    if (!this.#agentColors.has(serverId) && !this.#agentChatColors.has(serverId)) return agents;
+    if (!this.#agentColors.has(serverId) && !this.#agentChatColors.has(serverId) && !this.#agentVoices.has(serverId))
+      return agents;
     return agents.map((agent) => this.agentWithColor(serverId, agent));
   }
 
   agentWithColor(serverId: string, agent: ClientAgentSummary): ClientAgentSummary {
     const colors = this.#agentColors.get(serverId);
     const chatColors = this.#agentChatColors.get(serverId);
+    const voices = this.#agentVoices.get(serverId);
     const colored = colors ? withAgentColor(agent, colors.get(agent.id)) : agent;
-    return chatColors ? withChatColor(colored, chatColors.get(agent.id)) : colored;
+    const chatColored = chatColors ? withChatColor(colored, chatColors.get(agent.id)) : colored;
+    return voices ? withAgentVoiceChange(chatColored, voices.get(agent.id) ?? NO_AGENT_VOICE) : chatColored;
   }
 
   withMemberChatColors<Member extends TeamMemberSummary>(serverId: string, members: Member[]): Member[] {
@@ -230,6 +308,15 @@ export class RemoteEventRefresh {
     if (agentsChanged && roster)
       this.#emit(serverId, { type: "agents-changed", agents: this.withAgentColors(serverId, roster) });
     if (membersChanged) this.#onMemberChatColors(serverId);
+  }
+
+  rememberAgentVoices(serverId: string, voices: AgentVoices): void {
+    const next = new Map(voices.agents.map((entry) => [entry.agentId, entry]));
+    const previous = this.#agentVoices.get(serverId);
+    this.#agentVoices.set(serverId, next);
+    if (sameVoices(previous, next)) return;
+    const roster = this.#agentRosters.get(serverId);
+    if (roster) this.#emit(serverId, { type: "agents-changed", agents: this.withAgentColors(serverId, roster) });
   }
 
   rememberAgentColors(serverId: string, colors: AgentColors): void {
@@ -264,6 +351,7 @@ export class RemoteEventRefresh {
   readonly #refreshModelSources = Effect.fn("RemoteEvents.refreshModelSources")(function* (
     this: RemoteEventRefresh,
     serverId: string,
+    intervalMs: number,
   ) {
     const pending = this.#modelSourceReads.get(serverId);
     if (pending) {
@@ -275,6 +363,7 @@ export class RemoteEventRefresh {
     yield* Effect.gen({ self: this }, function* () {
       do {
         read.dirty = false;
+        const startedAt = yield* Clock.currentTimeMillis;
         const result = yield* this.#request(serverId, PROVIDER_MODEL_SOURCE_ROUTES.list, decodeProviderModelSources, {
           method: "POST",
           body: {},
@@ -287,7 +376,8 @@ export class RemoteEventRefresh {
         const previous = this.#modelSources.get(serverId);
         this.#modelSources.set(serverId, result.success);
         if (JSON.stringify(previous ?? []) !== JSON.stringify(result.success)) this.#emitStatus(serverId);
-      } while (read.dirty);
+        yield* waitForInterval(startedAt, intervalMs);
+      } while (read.dirty && this.#modelSourceReads.get(serverId) === read);
     }).pipe(
       Effect.ensuring(
         Effect.sync(() => {
@@ -300,6 +390,7 @@ export class RemoteEventRefresh {
   readonly #refreshUsageLimits = Effect.fn("RemoteEvents.refreshUsageLimits")(function* (
     this: RemoteEventRefresh,
     serverId: string,
+    intervalMs: number,
   ) {
     const pending = this.#usageLimitReads.get(serverId);
     if (pending) {
@@ -311,6 +402,7 @@ export class RemoteEventRefresh {
     yield* Effect.gen({ self: this }, function* () {
       do {
         read.dirty = false;
+        const startedAt = yield* Clock.currentTimeMillis;
         const result = yield* this.#request(serverId, AGENT_USAGE_LIMIT_ROUTES.list, decodeRemoteAgentUsageLimits, {
           method: "POST",
           body: {},
@@ -323,7 +415,8 @@ export class RemoteEventRefresh {
         const previous = this.#usageLimits.get(serverId);
         this.#usageLimits.set(serverId, result.success);
         if (JSON.stringify(previous) !== JSON.stringify(result.success)) this.#emitRuntimeSnapshot(serverId);
-      } while (read.dirty);
+        yield* waitForInterval(startedAt, intervalMs);
+      } while (read.dirty && this.#usageLimitReads.get(serverId) === read);
     }).pipe(
       Effect.ensuring(
         Effect.sync(() => {
@@ -345,9 +438,12 @@ export class RemoteEventRefresh {
     this.#agentColors.delete(serverId);
     this.#agentRosters.delete(serverId);
     this.#agentChatColors.delete(serverId);
+    this.#agentVoices.delete(serverId);
     this.#memberChatColors.delete(serverId);
     this.#browserHolds.delete(serverId);
     this.#browserPageStates.delete(serverId);
+    this.#browserPermissions.delete(serverId);
+    this.#browserHttpSignIns.delete(serverId);
     this.#browserStates.delete(serverId);
     this.#runtimeSnapshots.delete(serverId);
     this.#usageLimits.delete(serverId);
@@ -372,13 +468,17 @@ export class RemoteEventRefresh {
     this.#agentColors.clear();
     this.#agentRosters.clear();
     this.#agentChatColors.clear();
+    this.#agentVoices.clear();
     this.#memberChatColors.clear();
     this.#browserHolds.clear();
     this.#browserPageStates.clear();
+    this.#browserPermissions.clear();
+    this.#browserHttpSignIns.clear();
     this.#browserStates.clear();
     this.#runtimeSnapshots.clear();
     this.#usageLimits.clear();
     this.#usageLimitReads.clear();
+    this.#modelSourceReads.clear();
     this.#generations.clear();
     this.#conversations.clear();
     this.#queues.clear();
@@ -434,6 +534,7 @@ export class RemoteEventRefresh {
     serverId: string,
     agentId: string,
     read: Effect.Effect<AgentEvent, RemoteWorkflowError>,
+    intervalMs: number,
   ) {
     const key = `${serverId}\0${agentId}`;
     const pending = reads.get(key);
@@ -446,6 +547,7 @@ export class RemoteEventRefresh {
     yield* Effect.gen({ self: this }, function* () {
       do {
         request.dirty = false;
+        const startedAt = yield* Clock.currentTimeMillis;
         const result = yield* read.pipe(Effect.result);
         if (Result.isFailure(result)) {
           if (request.dirty) continue;
@@ -453,7 +555,8 @@ export class RemoteEventRefresh {
         }
         if (!this.#hasServer(serverId)) return;
         this.#emit(serverId, result.success);
-      } while (request.dirty);
+        yield* waitForInterval(startedAt, intervalMs);
+      } while (request.dirty && reads.get(key) === request);
     }).pipe(
       Effect.ensuring(
         Effect.sync(() => {
@@ -464,6 +567,7 @@ export class RemoteEventRefresh {
   });
 
   #refreshQueue(serverId: string, agentId: string) {
+    if (this.#hasSyncedQueue(serverId, agentId)) return Effect.void;
     return this.#refreshAgentRead(
       this.#queues,
       serverId,
@@ -471,10 +575,11 @@ export class RemoteEventRefresh {
       this.#request(serverId, TEAM_API_ROUTES.agent.queue(agentId), decodeQueueSnapshot).pipe(
         Effect.map((snapshot): AgentEvent => ({ type: "queue-changed", snapshot })),
       ),
+      0,
     );
   }
 
-  #refreshWaits(serverId: string, agentId: string) {
+  #refreshWaits(serverId: string, agentId: string, intervalMs: number) {
     return this.#refreshAgentRead(
       this.#waitReads,
       serverId,
@@ -483,6 +588,7 @@ export class RemoteEventRefresh {
         method: "POST",
         body: { agentId },
       }).pipe(Effect.map((snapshot): AgentEvent => ({ type: "waits-changed", snapshot }))),
+      intervalMs,
     );
   }
 
@@ -502,6 +608,13 @@ export class RemoteEventRefresh {
   }
 }
 
+function waitForInterval(startedAt: number, intervalMs: number) {
+  return Effect.gen(function* () {
+    const remaining = startedAt + intervalMs - (yield* Clock.currentTimeMillis);
+    if (remaining > 0) yield* Effect.sleep(Duration.millis(remaining));
+  });
+}
+
 function withAgentColor(agent: ClientAgentSummary, color: AvatarColor | undefined): ClientAgentSummary {
   const { avatarColor: _, ...rest } = agent;
   return color ? { ...rest, avatarColor: color } : rest;
@@ -512,6 +625,20 @@ function withChatColor<Item extends { chatColor?: AvatarColor }>(item: Item, col
   if (color) next.chatColor = color;
   else delete next.chatColor;
   return next;
+}
+
+function sameVoices(
+  previous: ReadonlyMap<string, AgentVoiceEntry> | undefined,
+  next: ReadonlyMap<string, AgentVoiceEntry>,
+): boolean {
+  return (
+    previous !== undefined &&
+    previous.size === next.size &&
+    [...next].every(([id, entry]) => {
+      const before = previous.get(id);
+      return before?.live === entry.live && before.spoken === entry.spoken;
+    })
+  );
 }
 
 function sameColors(

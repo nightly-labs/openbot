@@ -1,6 +1,10 @@
 import { useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useState } from "react";
+import { View } from "react-native";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
+import { useServerUnavailableCause } from "@/features/servers/model/server-unavailable-cause";
 import { useGitHubRepositories, useServerConnectors } from "@/features/servers/model/use-server-connectors";
 import {
   SettingsContent,
@@ -9,6 +13,7 @@ import {
   SettingsSection,
 } from "@/features/settings/components/settings-content";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { useText } from "@/shared/lib/text";
 
 export function ServerGitHubRepositoriesScreen() {
@@ -17,17 +22,33 @@ export function ServerGitHubRepositoriesScreen() {
   const { connectors, github } = useServerConnectors(serverId, null);
   const repositories = useGitHubRepositories(serverId, connectors && github.data?.state === "connected");
   const [search, setSearch] = useState("");
+  const cause = useServerUnavailableCause(serverId, (checks) => checks.canManageConnectors(serverId));
   const list = repositories.data;
+  if (!connectors)
+    return (
+      <ServerUnavailablePage
+        serverId={serverId}
+        cause={cause}
+        message={cause === "permission" ? t("mobile.server.connectors.unavailable") : undefined}
+      />
+    );
   if (!list)
     return (
       <SettingsContent>
-        <SettingsNote>
-          {repositories.isError
-            ? errorMessage(repositories.error, t("mobile.server.connectors.github.repositoriesFailed"))
-            : !connectors || (github.data && github.data.state !== "connected")
+        {repositories.isError ? (
+          <ServerLoadFailedView
+            title={t("mobile.server.connectors.github.repositoriesFailed")}
+            error={repositories.error}
+            retrying={repositories.isFetching}
+            onRetry={() => void repositories.refetch()}
+          />
+        ) : (
+          <SettingsNote>
+            {github.data && github.data.state !== "connected"
               ? t("mobile.server.connectors.unavailable")
               : t("mobile.server.connectors.github.repositoriesLoading")}
-        </SettingsNote>
+          </SettingsNote>
+        )}
       </SettingsContent>
     );
   const query = search.trim().toLowerCase();
@@ -49,7 +70,15 @@ export function ServerGitHubRepositoriesScreen() {
           onChangeText={setSearch}
         />
       ) : null}
-      {list.repositories.length === 0 ? (
+      {list.repositories.length === 0 && repositories.isError ? (
+        <View className="px-4">
+          <RetryLine
+            message={errorMessage(repositories.error, t("mobile.server.connectors.github.repositoriesFailed"))}
+            retrying={repositories.isFetching}
+            onRetry={() => void repositories.refetch()}
+          />
+        </View>
+      ) : list.repositories.length === 0 ? (
         <SettingsNote>{t("mobile.server.connectors.github.noRepositories")}</SettingsNote>
       ) : matches.length === 0 ? (
         <SettingsNote>{t("mobile.server.connectors.github.noMatch", { query: search.trim() })}</SettingsNote>

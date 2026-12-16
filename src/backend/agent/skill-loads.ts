@@ -5,6 +5,7 @@ import { agentProviderDescriptor, isAgentProvider } from "@openbot/contracts/age
 import { Effect, Option, Schema } from "effect";
 import { homeSkillRoot } from "../home-skills";
 import { getRecord, getString, isRecord } from "../protocol";
+import { shellCommand } from "./step-labels";
 
 export interface SkillLoad {
   skill: string;
@@ -35,8 +36,8 @@ export function skillLoads(item: unknown, filePaths: readonly unknown[]): SkillL
   const add = (skill: string, path: string) => {
     if (SKILL_NAME.test(skill) && !loads.has(skill)) loads.set(skill, { skill, path });
   };
-  if (item.type === "commandExecution" || name === "Bash") {
-    for (const command of shownFileCommands(getString(item, "command") ?? ""))
+  if (item.type === "commandExecution" || name === "Bash" || getString(item, "toolKind") === "execute") {
+    for (const command of shownFileCommands(shellCommand(item) ?? ""))
       for (const match of command.matchAll(SKILL_FILE_IN_COMMAND)) add(match[1] ?? "", match[0]);
   } else if (name === "Read" || (item.type === "toolCall" && getString(item, "toolKind") === "read")) {
     const paths = [...filePaths, ...Object.values(getRecord(item, "arguments") ?? {})];

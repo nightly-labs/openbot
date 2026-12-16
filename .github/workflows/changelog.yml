@@ -20,7 +20,7 @@ concurrency:
 jobs:
   notes:
     name: Release notes
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_SELF_HOSTED == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && 'openbot-ci' || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - name: Check out repository
@@ -63,8 +63,6 @@ jobs:
         shell: bash
         run: bun scripts/check-release-notes.ts --ota
 
-      # A merge that gives a mobile version a store date posts on Discord after the deploy
-      # (mobile-release-announcement.yml), so its highlights must be ready before the merge.
       - name: Check the mobile Discord announcement
         shell: bash
         run: |

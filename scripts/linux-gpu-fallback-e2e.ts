@@ -188,11 +188,21 @@ try {
   const server = join(root, "server");
   launch = await start(server, 1_000, { OPENBOT_DISABLE_GPU: "0" }, ["--server"]);
   assert.deepEqual(launch.ready.mode, { hardwareAcceleration: true, reason: "server" });
-  assert.equal(launch.ready.hardwareAccelerationEnabled, true);
   assert.equal(launch.ready.gpuCompositing.startsWith("enabled"), false, "a server composites on the CPU");
   assert.notEqual(launch.ready.webglRenderer, null, "a server page gets a WebGL context");
   assert.equal(existsSync(join(server, GPU_START_FILE)), false, "a server writes no start file");
+  assert.match(launch.ready.webglRenderer ?? "", /SwiftShader/iu, "a server runs WebGL on SwiftShader");
   const serverGpuProcess = await until(() => descendantWithType(launch.ready.pid, "gpu-process"), "a GPU process");
+  assert.equal(
+    processArguments(serverGpuProcess).includes("--use-angle=swiftshader-webgl"),
+    true,
+    "a server starts its GPU process on SwiftShader",
+  );
+  assert.equal(
+    readFileSync(join(OUT, `electron-${launchCount}.log`), "utf8").includes("Exiting GPU process"),
+    false,
+    "a server GPU process starts with no failed hardware start",
+  );
   steps.push({ step: "server", ready: launch.ready, gpuProcess: serverGpuProcess });
   process.kill(serverGpuProcess, "SIGSEGV");
   await until(() => existsSync(join(server, GPU_CRASH_FILE)), "a server GPU crash writes the crash file");
@@ -304,6 +314,10 @@ async function stopGpuProcess(launch: Launch, gpuProcess: number): Promise<numbe
   const next = await until(() => descendantWithType(launch.ready.pid, "gpu-process", gpuProcess), "a new GPU process");
   assert.equal(launch.child.exitCode ?? launch.child.signalCode, null, "the app runs after a GPU process exit");
   return next;
+}
+
+function processArguments(pid: number): string[] {
+  return readFileSync(`/proc/${pid}/cmdline`, "utf8").split(/[\0 ]/u);
 }
 
 function descendantWithType(root: number, type: string, except?: number): number | undefined {

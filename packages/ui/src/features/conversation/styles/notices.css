@@ -17,12 +17,22 @@
 
   border-radius: var(--openbot-radius-card);
   background: var(--notice-surface);
-  animation: queue-panel-in var(--openbot-duration-normal) cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .composer-notice {
+    animation: queue-panel-in var(--openbot-duration-normal) cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
 }
 
 .composer-notice[data-tone="danger"] {
   --notice-accent: var(--openbot-danger-text);
   --notice-surface: var(--openbot-danger-soft);
+}
+
+.composer-notice[data-tone="info"] {
+  --notice-accent: var(--openbot-accent-text);
+  --notice-surface: var(--openbot-accent-soft);
 }
 
 .composer-notice:not(:has(.ui-button)) {
@@ -36,7 +46,6 @@
   height: 20px;
   flex: none;
   color: var(--notice-accent);
-  stroke-width: var(--openbot-icon-stroke-lg);
 }
 
 .composer-notice .ui-button {

@@ -3,24 +3,40 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 import solidPlugin from "@solidjs/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/solid-start/plugin/vite";
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, type Plugin, type UserConfig } from "vite";
 import { lazyLanguageCatalogs } from "../../packages/i18n/src/vite-plugin";
-import { contentImages } from "./content-images";
 import { DEVELOPMENT_APNS_PATH, developmentApnsProxy } from "./dev-apns-proxy";
 import { developmentNetworkRequestAllowed } from "./dev-network-access";
 import { rendererPreviewAlias, rendererWebAlias } from "./renderer-preview-alias";
+import { ACCOUNT_DIRECTORIES } from "./src/account-routes";
 import { readLocalRuntimeVars } from "./src/server/runtime-env";
 
-export default defineConfig(({ command }) => {
+export default defineConfig(async ({ command }): Promise<UserConfig> => {
+  const target = command === "build" ? process.env.OPENBOT_SURFACE : undefined;
+  const account = target === "account";
+  const landing = target === "landing";
+  const tree = fileURLToPath(new URL(`./.openbot-build/${target}/routeTree.gen.ts`, import.meta.url));
   const port = readApiPort(process.env.OPENBOT_API_PORT);
-  const localRuntimeVars = command === "serve" ? readLocalRuntimeVars(process.env) : {};
+  const localRuntimeVars: Record<string, string> =
+    command === "serve"
+      ? { CF_ACCESS_TEAM_DOMAIN: "", CF_ACCESS_ADMIN_AUD: "", ...readLocalRuntimeVars(process.env) }
+      : {};
   if (localRuntimeVars.APNS_PRIVATE_KEY) {
     localRuntimeVars.APNS_ORIGIN = `http://127.0.0.1:${port}${DEVELOPMENT_APNS_PATH}`;
   }
   return {
+    publicDir: account ? false : "public",
     resolve: {
       dedupe: ["solid-js", "@solidjs/web", "@solidjs/signals"],
       alias: {
+        ...(account || landing ? { "./routeTree.gen": tree } : {}),
+        ...(account ? { "@openbot/i18n/source": "@openbot/i18n/source-english" } : {}),
+        ...(landing
+          ? {
+              "../server/site-data": fileURLToPath(new URL("./src/server/landing-account.ts", import.meta.url)),
+              "./site-data": fileURLToPath(new URL("./src/server/landing-account.ts", import.meta.url)),
+            }
+          : {}),
         "@openbot/renderer-preview": rendererPreviewAlias,
         "@openbot/renderer-web": rendererWebAlias,
       },
@@ -31,6 +47,7 @@ export default defineConfig(({ command }) => {
     // in each copy, so the minifier moves `/*!` and `@license` comments to the end of each file.
     esbuild: { legalComments: "eof" },
     build: {
+      ...(landing ? { outDir: "../landing/dist", emptyOutDir: true } : {}),
       assetsInlineLimit: (file) => (file.endsWith(".vtt") ? false : undefined),
     },
     environments: {
@@ -46,20 +63,48 @@ export default defineConfig(({ command }) => {
       developmentLanGuard(),
       developmentApnsProxy(),
       cloudflare({
+        ...(landing ? { configPath: "../landing/wrangler.jsonc" } : {}),
         viteEnvironment: { name: "ssr" },
         config(config) {
+          if (account) {
+            return {
+              main: fileURLToPath(new URL("./src/account-entry.ts", import.meta.url)),
+              services: [{ binding: "LANDING", service: "openbot-landing" }],
+            };
+          }
           if (command === "serve") {
             config.services = config.services?.filter((service) => service.binding !== "EMAIL_RELAY");
           }
           return { vars: { ...config.vars, ...localRuntimeVars } };
         },
       }),
-      lazyLanguageCatalogs({ applyToEnvironment: (environment) => environment.name === "client" }),
+      lazyLanguageCatalogs(),
       bloubServerBuild(),
-      tanstackStart(),
+      browserOnlyServerStubs(),
+      tanstackStart({
+        router: account
+          ? {
+              generatedRouteTree: tree,
+              virtualRouteConfig: {
+                type: "root",
+                file: "-account-root.ts",
+                children: ACCOUNT_DIRECTORIES.map((directory) => ({
+                  type: "physical",
+                  directory,
+                  pathPrefix: directory,
+                })),
+              },
+            }
+          : landing
+            ? {
+                generatedRouteTree: tree,
+                routeFileIgnorePattern: "^(v1|v2|api|oauth|scim|health|\\[\\.\\]well-known|app(\\.lazy)?\\.tsx)$",
+              }
+            : {},
+      }),
       solidPlugin({ ssr: true }),
       tailwindcss({ optimize: false }),
-      contentImages(),
+      !account && (await import("./content-images")).contentImages(),
     ],
   };
 });
@@ -85,6 +130,25 @@ function developmentLanGuard(): Plugin {
         response.statusCode = 404;
         response.end();
       });
+    },
+  };
+}
+
+const BROWSER_ONLY_PACKAGES = new Set(["mermaid", "katex"]);
+
+const BROWSER_ONLY_STUB = "\0openbot-browser-only-stub";
+
+function browserOnlyServerStubs(): Plugin {
+  return {
+    name: "openbot-browser-only-server-stubs",
+    enforce: "pre",
+    applyToEnvironment: (environment) => environment.name === "ssr",
+    resolveId(source) {
+      return BROWSER_ONLY_PACKAGES.has(source) ? BROWSER_ONLY_STUB : null;
+    },
+    load(id) {
+      if (id !== BROWSER_ONLY_STUB) return null;
+      return 'throw new Error("This package runs only in the browser.");';
     },
   };
 }

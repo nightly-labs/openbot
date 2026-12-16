@@ -17,7 +17,12 @@ import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-
 import { sourceText } from "@openbot/i18n/source";
 import { Deferred, Effect, Exit, Result, Semaphore } from "effect";
 import { agentDisplayEnvironment } from "./agent-display";
-import { CuaDriverActionTap, type ObservedAction, type ObservedPointer } from "./cua-driver-action-tap";
+import {
+  type ComputerUseAgentSession,
+  CuaDriverActionTap,
+  type ObservedAction,
+  type ObservedPointer,
+} from "./cua-driver-action-tap";
 import { CUA_DRIVER_VENDOR_CALLS_OFF } from "./cua-driver-artifact";
 import { CuaDriverFailure, cuaIO, cuaSync, toCuaDriverFailure } from "./cua-driver-effects";
 import { LifecycleGate } from "./lifecycle-gate";
@@ -42,8 +47,11 @@ const RECHECK_STABLE_MS = 5 * 60_000;
 const EMBEDDED_ENV = "CUA_DRIVER_EMBEDDED";
 const PARENT_LIVENESS_ENV = "CUA_DRIVER_PARENT_LIVENESS_STDIN";
 const HOST_BUNDLE_ID_ENV = "CUA_DRIVER_HOST_BUNDLE_ID";
+const DRIVER_HOME_ENV = "CUA_DRIVER_RS_HOME";
 const WAYLAND_ENV = "CUA_DRIVER_RS_ENABLE_WAYLAND";
 const KEEP_DISPLAY_AWAKE_ENV = "CUA_DRIVER_KEEP_DISPLAY_AWAKE";
+const CLICK_HOLD_ENV = "CUA_DRIVER_CLICK_GAP_MS";
+const MAC_CLICK_HOLD_MS = "60";
 
 const REQUIRED_PERMISSIONS: Readonly<Partial<Record<NodeJS.Platform, readonly MacPermissionId[]>>> = {
   darwin: ["screen-recording", "accessibility"],
@@ -134,9 +142,11 @@ export interface CuaDriverRuntimeOptions {
   resolveExecutable?: () => Effect.Effect<string | null, CuaDriverFailure>;
   commandAlias?: string | null;
   endpoint: CuaDriverEndpoint;
+  stateDirectory: string;
   supported: boolean;
   hostBundleId: string;
   platform: NodeJS.Platform;
+  drawsCursor?: boolean;
   spawnProcess?: SpawnDriverProcess;
   onDiagnostic?: (message: string) => void;
   readPermissions?: (config: McpServerConfig, platform: NodeJS.Platform) => Promise<readonly ComputerUsePermission[]>;
@@ -163,6 +173,7 @@ export class CuaDriverRuntime {
   #recheckTimer: ReturnType<typeof setTimeout> | null = null;
   #recheckAttempt = 0;
   #readySince: number | null = null;
+  #permissionsRead = false;
 
   constructor(options: CuaDriverRuntimeOptions) {
     this.#options = options;
@@ -179,6 +190,11 @@ export class CuaDriverRuntime {
 
   waylandInputRefused(): boolean {
     return this.#waylandInputRefused;
+  }
+
+  missingPermissions(): MacPermissionId[] {
+    if (!this.#permissionsRead || this.#state.status !== "permissions-required") return [];
+    return this.#state.permissions.filter((permission) => !permission.granted).map((permission) => permission.id);
   }
 
   running(): boolean {
@@ -202,20 +218,54 @@ export class CuaDriverRuntime {
     return this.#tap.lastPointer(maxAgeMs);
   }
 
-  onToolCall(listener: () => void): void {
-    this.#tap.onToolCall(listener);
+  onToolCall(listener: () => void): () => void {
+    return this.#tap.onToolCall(listener);
   }
 
-  mcpServerConfig(): McpServerConfig | null {
+  computerUseSessions(): ComputerUseAgentSession[] {
+    return this.#tap.sessions();
+  }
+
+  onComputerUseSessionsChanged(listener: (sessions: readonly ComputerUseAgentSession[]) => void): () => void {
+    return this.#tap.onSessionsChanged(listener);
+  }
+
+  stopAgentComputerUse(agentId: string): Effect.Effect<void> {
+    return this.#tap.stopAgent(agentId);
+  }
+
+  agentTurnStarted(agentId: string, threadId: string): void {
+    this.#tap.turnStarted(agentId, threadId);
+  }
+
+  agentTurnEnded(agentId: string, threadId: string): void {
+    this.#tap.turnEnded(agentId, threadId);
+  }
+
+  computerUseAddress(agentId: string): string | null {
+    return this.mcpServerForProviders() === null ? null : this.#tap.addressFor(agentId);
+  }
+
+  #agentTapAddress(agentId: string): string | null {
+    const endpoint = this.#options.endpoint;
+    const suffix = createHash("sha256").update(agentId).digest("hex").slice(0, 12);
+    if (endpoint.kind === "windows-pipe") return `${endpoint.name}-tap-${suffix}`;
+    const address = join(endpoint.directory, `tap-${suffix}.sock`);
+    const limit = MAX_SOCKET_PATH_LENGTH[this.#options.platform];
+    return limit !== undefined && address.length > limit ? null : address;
+  }
+
+  mcpServerConfig(agentId?: string): McpServerConfig | null {
     const command = this.#command ?? this.#executable;
     if (!command || !this.running()) return null;
+    const tap = agentId === undefined ? null : this.#tap.addressFor(agentId);
     return {
       id: COMPUTER_USE_MCP_SERVER_ID,
       name: COMPUTER_USE_MCP_SERVER_NAME,
       transport: "stdio",
       enabled: true,
       command,
-      args: ["mcp", "--socket", this.tapAddress()],
+      args: ["mcp", "--socket", tap ?? this.tapAddress()],
       env: [
         { key: EMBEDDED_ENV, value: "1" },
         ...Object.entries(CUA_DRIVER_VENDOR_CALLS_OFF).map(([key, value]) => ({ key, value })),
@@ -227,8 +277,8 @@ export class CuaDriverRuntime {
     };
   }
 
-  mcpServerForProviders(): McpServerConfig | null {
-    return this.#state.status === "ready" ? this.mcpServerConfig() : null;
+  mcpServerForProviders(agentId?: string): McpServerConfig | null {
+    return this.#state.status === "ready" ? this.mcpServerConfig(agentId) : null;
   }
 
   onStateChanged(listener: (state: ComputerUseState) => void): () => void {
@@ -300,6 +350,7 @@ export class CuaDriverRuntime {
         message: sourceText("status.computerUse.driverNoAnswer", { reason: describe(result.failure.cause) }),
       });
     const { permissions, waylandInputRefused } = result.success;
+    this.#permissionsRead = true;
     this.#waylandInputRefused = waylandInputRefused;
     const granted = requiredPermissions(this.#options.platform).every((id) =>
       permissions.some((p) => p.id === id && p.granted),
@@ -363,10 +414,12 @@ export class CuaDriverRuntime {
     }
     yield* this.#stopOrphanedDaemon(socketPath);
     yield* this.#removeSocket();
+    yield* cuaIO(() => mkdir(this.#options.stateDirectory, { recursive: true, mode: 0o700 }));
     this.#command = yield* this.#linkCommandAlias(executable);
     const tapListening = yield* this.#startTap(socketPath);
+    const serveArguments = ["serve", "--socket", socketPath, ...(this.#options.drawsCursor ? [] : ["--no-overlay"])];
     const child = yield* cuaSync(() =>
-      this.#spawn(executable, ["serve", "--socket", socketPath, "--no-overlay"], {
+      this.#spawn(executable, serveArguments, {
         cwd: dirname(executable),
         env: {
           ...process.env,
@@ -375,7 +428,9 @@ export class CuaDriverRuntime {
           [PARENT_LIVENESS_ENV]: "1",
           ...CUA_DRIVER_VENDOR_CALLS_OFF,
           [HOST_BUNDLE_ID_ENV]: this.#options.hostBundleId,
+          [DRIVER_HOME_ENV]: this.#options.stateDirectory,
           ...waylandEnvironment(this.#options.platform),
+          ...clickHoldEnvironment(this.#options.platform),
           ...(tapListening ? displayAwakeEnvironment(this.#options.platform) : {}),
         },
         stdio: ["pipe", "pipe", "pipe"],
@@ -421,7 +476,14 @@ export class CuaDriverRuntime {
       endpoint.kind === "windows-pipe" ? `${endpoint.name}-tap` : join(endpoint.directory, TAP_SOCKET_FILE);
     yield* this.#tap.close();
     if (endpoint.kind === "unix-socket") yield* cuaIO(() => rm(address, { force: true }).catch(() => undefined));
-    const listening = yield* Effect.result(this.#tap.listen({ upstream: socketPath, tap: address }));
+    const listening = yield* Effect.result(
+      this.#tap.listen({
+        upstream: socketPath,
+        tap: address,
+        agentAddress: (agentId) => this.#agentTapAddress(agentId),
+        removeStaleAgentAddress: endpoint.kind === "unix-socket",
+      }),
+    );
     if (Result.isFailure(listening))
       this.#options.onDiagnostic?.(
         `OpenBot: the Computer Use tap could not listen. ${describe(listening.failure.cause)}\n`,
@@ -583,6 +645,10 @@ function ungranted(platform: NodeJS.Platform): ComputerUsePermission[] {
 
 function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function clickHoldEnvironment(platform: NodeJS.Platform): Record<string, string> {
+  return platform === "darwin" ? { [CLICK_HOLD_ENV]: MAC_CLICK_HOLD_MS } : {};
 }
 
 function displayAwakeEnvironment(platform: NodeJS.Platform): Record<string, string> {

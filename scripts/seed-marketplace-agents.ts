@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AvatarHue, MarketplaceAgentRoutine, MarketplaceAgentSkill } from "@openbot/contracts/ipc";
+import { readAppsD1Truth, requireAppsD1TruthOnMain } from "./apps-d1-truth";
 
 interface SeedAgent {
   slug: string;
@@ -172,6 +173,10 @@ const agents: SeedAgent[] = [
 ];
 
 async function main(): Promise<void> {
+  requireAppsD1TruthOnMain(
+    readAppsD1Truth({ wrangler, cwd: authApiRoot, location: "--local" }),
+    "The marketplace agent seed",
+  );
   await runWrangler(["d1", "migrations", "apply", "openbot-auth", "--local"]);
   await import("./seed-marketplace-skills");
   const staging = await mkdtemp(join(tmpdir(), "openbot-agent-seed-"));

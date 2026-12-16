@@ -2,19 +2,9 @@ import * as Clipboard from "expo-clipboard";
 import { router, useLocalSearchParams } from "expo-router";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import type { LucideIcon } from "lucide-react-native";
-import Check from "lucide-react-native/icons/check";
-import ChevronLeft from "lucide-react-native/icons/chevron-left";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
-import CircleX from "lucide-react-native/icons/circle-x";
-import Globe from "lucide-react-native/icons/globe";
-import Link2 from "lucide-react-native/icons/link-2";
-import Plus from "lucide-react-native/icons/plus";
-import RotateCw from "lucide-react-native/icons/rotate-cw";
-import Share2 from "lucide-react-native/icons/share-2";
-import X from "lucide-react-native/icons/x";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, Share, TextInput, type TextInputInstance, View } from "react-native";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useAgentBrowserTabs } from "@/features/workspace/components/use-live-workspace";
 import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
@@ -23,6 +13,19 @@ import { isIOS } from "@/shared/lib/platform";
 import { selectionColorProps } from "@/shared/lib/selection-color";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  CircleX,
+  Globe,
+  Link2,
+  type OpenBotIcon,
+  Plus,
+  RotateCw,
+  Share2,
+  X,
+} from "@/shared/ui/icons";
 import { latestBrowserSheetControls, useBrowserSheetControls } from "../model/browser-sheet-bridge";
 import { browserAddressUrl, browserTabHost, browserTabTitle } from "../model/browser-tabs";
 
@@ -63,8 +66,8 @@ export function BrowserTabsSheet() {
       await Clipboard.setStringAsync(tab.url);
       void haptics.notification("success");
       setCopied(true);
-    } catch {
-      void haptics.notification("error");
+    } catch (error) {
+      showFailureAlert(error, "browser", t("mobile.browser.notice.copyLinkFailed"));
     }
   };
 
@@ -96,7 +99,7 @@ export function BrowserTabsSheet() {
               isDisabled={!canUseTab}
               onPress={() => run((screen) => screen.navigate("back"))}
             >
-              <ChevronLeft color={iconColor} size={20} strokeWidth={2} style={MIRROR_IN_RTL} />
+              <ChevronLeft color={iconColor} size={20} style={MIRROR_IN_RTL} />
             </Button>
             <Button
               isIconOnly
@@ -106,7 +109,7 @@ export function BrowserTabsSheet() {
               isDisabled={!canUseTab}
               onPress={() => run((screen) => screen.navigate("forward"))}
             >
-              <ChevronRight color={iconColor} size={20} strokeWidth={2} style={MIRROR_IN_RTL} />
+              <ChevronRight color={iconColor} size={20} style={MIRROR_IN_RTL} />
             </Button>
           </>
         )}
@@ -147,7 +150,7 @@ export function BrowserTabsSheet() {
               accessibilityLabel={t("mobile.browser.address.clear")}
               onPress={() => setDraft("")}
             >
-              <CircleX color={String(muted)} size={18} strokeWidth={2} />
+              <CircleX color={String(muted)} size={18} />
             </Button>
           ) : null
         ) : (
@@ -160,11 +163,7 @@ export function BrowserTabsSheet() {
               isDisabled={!tab}
               onPress={() => void copyLink()}
             >
-              {copied ? (
-                <Check color={String(accent)} size={18} strokeWidth={2} />
-              ) : (
-                <Link2 color={iconColor} size={18} strokeWidth={2} />
-              )}
+              {copied ? <Check color={String(accent)} size={18} /> : <Link2 color={iconColor} size={18} />}
             </Button>
             <Button
               isIconOnly
@@ -174,7 +173,7 @@ export function BrowserTabsSheet() {
               isDisabled={!canUseTab}
               onPress={() => run((screen) => screen.reload())}
             >
-              <RotateCw color={iconColor} size={18} strokeWidth={2} />
+              <RotateCw color={iconColor} size={18} />
             </Button>
           </>
         )}
@@ -236,7 +235,7 @@ export function BrowserTabsSheet() {
                         {unseen ? (
                           <View className="size-2.5 rounded-full bg-accent" />
                         ) : (
-                          <Globe color={String(muted)} size={20} strokeWidth={1.8} />
+                          <Globe color={String(muted)} size={20} />
                         )}
                       </View>
                       <View className="min-w-0 flex-1">
@@ -260,7 +259,7 @@ export function BrowserTabsSheet() {
                         }, false)
                       }
                     >
-                      <X color={String(muted)} size={18} strokeWidth={2} />
+                      <X color={String(muted)} size={18} />
                     </Button>
                   </View>
                 </View>
@@ -280,7 +279,7 @@ function SheetTile({
   disabled,
   onPress,
 }: {
-  icon: LucideIcon;
+  icon: OpenBotIcon;
   iconColor: string;
   label: string;
   disabled: boolean;
@@ -300,7 +299,7 @@ function SheetTile({
         className="h-18 w-full items-center justify-center rounded-3xl bg-control"
         style={{ borderCurve: "continuous" }}
       >
-        <Icon color={iconColor} size={24} strokeWidth={1.9} />
+        <Icon color={iconColor} size={24} />
       </View>
       <Typography.Paragraph type="body-xs" className="text-muted" numberOfLines={1}>
         {label}

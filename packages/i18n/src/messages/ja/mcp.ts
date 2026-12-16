@@ -33,6 +33,8 @@ export const messages = {
   "mcp.signIn.pasteHint":
     "別のデバイスでサインインした場合は、最後にそのブラウザーに表示されたアドレスをコピーしてここに貼り付けてください。",
   "mcp.test.connected": { other: "接続済み · ツール {count} 個" },
+  "mcp.test.noTools":
+    "接続済みですが、サーバーにツールがありません。サービス側の設定で有効になっているツールを確認して、もう一度テストしてください。",
   "mcp.status.testing": "テスト中…",
   "mcp.status.failed": "失敗",
   "mcp.status.enabled": "有効",
@@ -40,6 +42,7 @@ export const messages = {
   "mcp.status.signedIn": "サインイン済み",
   "mcp.status.signingIn": "サインイン中…",
   "mcp.status.signInNeeded": "サインインが必要",
+  "mcp.status.signInAppNeeded": "サインインアプリが必要",
   "mcp.status.refused": "拒否されました",
   "mcp.status.checkUrl": "URL を確認",
   "mcp.status.noAnswer": "応答なし",
@@ -68,6 +71,8 @@ export const messages = {
   "mcp.panel.commandDescription":
     "プログラムだけを入力します。このフィールドはコマンドラインとして読まれないため、serve-sqlite などの語は下の「引数」に入力してください。",
   "mcp.panel.arguments": "引数",
+  "mcp.panel.argumentsDescription":
+    "引数は 1 行に 1 つずつ入力します。たとえば -y を 1 行目に、パッケージ名を次の行に入力します。スペースを含むフォルダーのパスは 1 行のままにします。",
   "mcp.panel.addArgument": "引数を追加",
   "mcp.panel.argument": "引数 {position}",
   "mcp.panel.removeArgument": "引数 {position} を削除",
@@ -94,7 +99,7 @@ export const messages = {
   "mcp.panel.key": "キー",
   "mcp.panel.value": "値",
   "mcp.panel.testTitle": "テスト",
-  "mcp.panel.testDescription": "この設定で一度接続し、提供されるツールを表示します。何も保存されません。",
+  "mcp.panel.testDescription": "この設定で一度接続し、提供されるツールを表示します。サーバーの設定は保存されません。",
   "mcp.panel.testConnection": "接続をテスト",
   "mcp.panel.notTested": "まだテストしていません。",
   "mcp.panel.signIn": "サインイン",
@@ -102,6 +107,7 @@ export const messages = {
   "mcp.panel.cancelSignIn": "サインインをキャンセル",
   "mcp.panel.useAddress": "このアドレスを使う",
   "mcp.panel.signInTo": "{name} にサインイン",
+  "mcp.panel.noSignInNeeded": "{name} はサインイン不要です。このまま使えます。",
   "mcp.panel.signInWaiting": {
     other: "ブラウザーでサインインを完了してください。OpenBot は {count} 分後に待機をやめます。",
   },

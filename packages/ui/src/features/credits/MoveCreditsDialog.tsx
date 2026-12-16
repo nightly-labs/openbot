@@ -1,15 +1,23 @@
 import {
   type CreditServerWallet,
+  type CreditsState,
   type CreditTransferDirection,
   creditsFromTenths,
   creditTenths,
 } from "@openbot/contracts/credits";
-import { ArrowLeftRight, Button, Dialog, IconButton, Input, ServerPlushLogo, X } from "@openbot/ui";
+import { ArrowLeftRight, Button, Dialog, IconButton, Input, X } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
 import { createSignal, Show, untrack } from "solid-js";
 import { useText } from "../../text";
 import { CreditIcon } from "./CreditIcon";
-import type { CreditsStore } from "./credits-store";
+import { CreditTargetLogo } from "./CreditTargetSelect";
+import {
+  type CreditsCalls,
+  type CreditsStore,
+  createCreditsStore,
+  creditsServer,
+  movablePersonalCredits,
+} from "./credits-store";
 
 export interface MoveCreditsDialogProps {
   store: CreditsStore;
@@ -45,10 +53,10 @@ function amountTenths(text: AmountText): number {
 function WalletChip(props: { serverId: string | null; name: string }) {
   return (
     <span class="credit-move-chip">
-      <Show when={props.serverId} fallback={<CreditIcon class="credit-move-chip-icon" tile />}>
-        {(serverId) => <ServerPlushLogo class="credit-move-chip-logo" seed={serverId()} />}
-      </Show>
-      <span class="credit-move-chip-name">{props.name}</span>
+      <CreditTargetLogo target={props} />
+      <bdi class="credit-move-chip-name" title={props.name}>
+        {props.name}
+      </bdi>
     </span>
   );
 }
@@ -59,7 +67,7 @@ export function MoveCreditsDialog(props: MoveCreditsDialogProps): JSX.Element {
   const [value, setValue] = createSignal("");
   const [turns, setTurns] = createSignal(0);
   const toServer = () => direction() === "to_server";
-  const personal = () => props.store.state.credits?.balance ?? 0;
+  const personal = () => movablePersonalCredits(props.store.state.credits);
   const source = () => (toServer() ? personal() : props.server.balance);
   const decimal = () => format.number(1.5).replace(/\p{Nd}/gu, "") || ".";
   const localDigits = () => Array.from({ length: 10 }, (_, digit) => format.number(digit));
@@ -72,7 +80,7 @@ export function MoveCreditsDialog(props: MoveCreditsDialogProps): JSX.Element {
     return tenth === null ? whole : `${whole}${decimal()}${tenth === "" ? "" : format.number(Number(tenth))}`;
   };
   const tooMuch = () => creditTenths(amount()) > creditTenths(source());
-  const ready = () => amount() > 0 && !tooMuch();
+  const ready = () => !props.store.state.loading && amount() > 0 && !tooMuch();
   const pending = () => props.store.state.pending === "transfer";
   const submitLabel = () => {
     if (tooMuch()) return t("billing.credits.notEnough");
@@ -151,9 +159,12 @@ export function MoveCreditsDialog(props: MoveCreditsDialogProps): JSX.Element {
                 data-swapped={turns() > 0 ? "" : undefined}
                 style={{ "--credit-swap-turns": turns() }}
               >
-                <Show when={toServer()} fallback={serverChip()}>
-                  {personalChip()}
-                </Show>
+                <span class="credit-move-endpoint">
+                  <span>{t("billing.credits.moveFrom")}</span>
+                  <Show when={toServer()} fallback={serverChip()}>
+                    {personalChip()}
+                  </Show>
+                </span>
                 <Button
                   type="button"
                   variant="ghost"
@@ -165,9 +176,12 @@ export function MoveCreditsDialog(props: MoveCreditsDialogProps): JSX.Element {
                 >
                   <ArrowLeftRight aria-hidden="true" />
                 </Button>
-                <Show when={toServer()} fallback={personalChip()}>
-                  {serverChip()}
-                </Show>
+                <span class="credit-move-endpoint">
+                  <span>{t("billing.credits.moveTo")}</span>
+                  <Show when={toServer()} fallback={personalChip()}>
+                    {serverChip()}
+                  </Show>
+                </span>
               </div>
               <Button type="submit" class="credit-move-submit" disabled={!ready()} loading={pending()}>
                 {submitLabel()}
@@ -178,4 +192,19 @@ export function MoveCreditsDialog(props: MoveCreditsDialogProps): JSX.Element {
       </Dialog.Portal>
     </Dialog.Root>
   );
+}
+
+export function RailMoveCreditsDialog(props: {
+  calls: () => CreditsCalls | undefined;
+  credits: CreditsState;
+  server: CreditServerWallet;
+  direction: CreditTransferDirection;
+  onChange: (credits: CreditsState) => void;
+  onClose: () => void;
+}): JSX.Element {
+  const store = createCreditsStore(props.calls, () => true, props.onChange, {
+    initialCredits: untrack(() => props.credits),
+  });
+  const server = () => creditsServer(store.state.credits, props.server.serverId) ?? props.server;
+  return <MoveCreditsDialog store={store} server={server()} direction={props.direction} onClose={props.onClose} />;
 }

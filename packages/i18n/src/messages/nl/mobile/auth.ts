@@ -18,21 +18,18 @@ export const messages = {
   "mobile.auth.scanner.keepCentered": "Houd de QR-code in het midden van het kader.",
   "mobile.auth.scanner.connectFallback": "OpenBot kan deze telefoon niet verbinden.",
   "mobile.auth.scanner.cameraFailed": "Kan de camera niet starten. Probeer opnieuw.",
-  "mobile.auth.camera.title": "Cameratoegang nodig",
   "mobile.auth.camera.pairingReason":
     "OpenBot gebruikt de camera alleen om de eenmalige QR-code uit de desktop-app te scannen.",
   "mobile.auth.camera.invitationReason":
     "OpenBot gebruikt de camera alleen om de QR-code van de uitnodiging te scannen.",
-  "mobile.auth.camera.blocked":
-    "Cameratoegang is geblokkeerd. Zet deze aan voor OpenBot in de instellingen van je apparaat en kom dan terug om de code te scannen.",
-  "mobile.auth.camera.allow": "Sta cameratoegang toe",
-  "mobile.auth.camera.openSettings": "Open instellingen",
   "mobile.auth.signIn.title": "Je agents, overal.",
   "mobile.auth.signIn.subtitle": "Maak verbinding met OpenBot op je computer.",
   "mobile.auth.signIn.helpTitle": "Waar is de QR-code?",
   "mobile.auth.signIn.helpStep1": "1. Open OpenBot op je computer.",
   "mobile.auth.signIn.helpStep2": "2. Ga naar Instellingen → Mobile Connect.",
-  "mobile.auth.signIn.helpStep3": "3. Kies Genereer QR-code en scan die hier.",
+  "mobile.auth.signIn.helpStep3": "3. Kies Voeg telefoon toe → Ja, log in en scan de code hier.",
+  "mobile.auth.signIn.helpEmail":
+    "Gebruik je OpenBot in een browser of op een server? Tik dan op Ga door met e-mail. Gebruik het e-mailadres van je OpenBot-account.",
   "mobile.auth.signIn.emailButton": "Ga door met e-mail",
   "mobile.auth.done.title": "Verbonden",
   "mobile.auth.done.body": "Je bent ingelogd.",
@@ -43,6 +40,18 @@ export const messages = {
   "mobile.auth.email.send": "Stuur code",
   "mobile.auth.email.sending": "Code versturen…",
   "mobile.auth.email.tryAgainIn": "Probeer opnieuw over {time}",
+  "mobile.auth.email.tryAgainInHours": {
+    one: "Probeer opnieuw over {count} uur",
+    other: "Probeer opnieuw over {count} uur",
+  },
+  "mobile.auth.email.tryAgainInDays": {
+    one: "Probeer opnieuw over {count} dag",
+    other: "Probeer opnieuw over {count} dagen",
+  },
+  "mobile.auth.email.humanCheck": "Bevestig dat je een persoon bent",
+  "mobile.auth.email.humanCheckHint":
+    "Geen codes ontvangen? Kijk in je spammap. Of voltooi een korte controle om nog een code te krijgen.",
+  "mobile.auth.email.spamHint": "Geen code ontvangen? Kijk in je spammap of map met ongewenste e-mail.",
   "mobile.auth.email.checkDelivery": "Controleer bezorging",
   "mobile.auth.email.checkAgainIn": "Controleer opnieuw over {time}",
   "mobile.auth.email.codeTitle": "Controleer je inbox",
@@ -62,6 +71,9 @@ export const messages = {
   "mobile.auth.email.companyWaiting": "Wachten op je bedrijfsaanmelding…",
   "mobile.auth.email.developmentCode": "Ontwikkelcode: {code}",
   "mobile.auth.email.error.invalidEmail": "Voer een geldig e-mailadres in.",
+  "mobile.auth.email.suggestion": "Bedoelde je {email}?",
+  "mobile.auth.email.error.undeliverable":
+    "E-mail naar dit adres kwam niet aan. Controleer het adres of gebruik een ander e-mailadres.",
   "mobile.auth.email.error.wait": "Wacht even voordat je een nieuwe code aanvraagt.",
   "mobile.auth.email.error.deliveryUnconfirmed":
     "OpenBot kan niet bevestigen dat de code is verstuurd. Controleer de bezorging voordat je een nieuwe code stuurt.",
@@ -95,4 +107,33 @@ export const messages = {
   "mobile.auth.error.profileSaveFailed": "Kan je profiel niet opslaan. Controleer je verbinding en probeer opnieuw.",
   "mobile.auth.error.signOutUnconfirmed":
     "Kan het uitloggen niet bevestigen. Controleer je verbinding en probeer opnieuw.",
+  "mobile.auth.extensionSignIn.sheetTitle": "Inloggen bij extensie",
+  "mobile.auth.extensionSignIn.pendingTitle": "Inloggen bij de Chrome-extensie?",
+  "mobile.auth.extensionSignIn.pendingBody":
+    "Chrome op {platform} vraagt om in te loggen als {email}. Tik op het nummer dat de extensie toont.",
+  "mobile.auth.extensionSignIn.pendingBodyUnknown":
+    "Chrome vraagt om in te loggen als {email}. Tik op het nummer dat de extensie toont.",
+  "mobile.auth.extensionSignIn.number": "Nummer {value}",
+  "mobile.auth.extensionSignIn.deny": "Weigeren",
+  "mobile.auth.extensionSignIn.snooze": "Pauzeren",
+  "mobile.auth.extensionSignIn.snoozeMenuTitle": "Nieuwe inlogverzoeken verbergen",
+  "mobile.auth.extensionSignIn.snooze1h": "1 uur",
+  "mobile.auth.extensionSignIn.snooze8h": "8 uur",
+  "mobile.auth.extensionSignIn.snooze24h": "24 uur",
+  "mobile.auth.extensionSignIn.snoozeOff": "Tot ik ze weer aanzet",
+  "mobile.auth.extensionSignIn.snoozedTitle": "Inlogverzoeken gepauzeerd",
+  "mobile.auth.extensionSignIn.snoozedBody":
+    "OpenBot heeft dit verzoek geweigerd. Nieuwe inlogverzoeken van de extensie blijven verborgen tot {time}.",
+  "mobile.auth.extensionSignIn.snoozedBodyOff":
+    "OpenBot heeft dit verzoek geweigerd. Nieuwe inlogverzoeken van de extensie blijven verborgen tot je ze weer aanzet in Instellingen > Profiel.",
+  "mobile.auth.extensionSignIn.undo": "Ongedaan maken",
+  "mobile.auth.extensionSignIn.approvedTitle": "Extensie ingelogd",
+  "mobile.auth.extensionSignIn.approvedBody": "De extensie gebruikt nu {email}.",
+  "mobile.auth.extensionSignIn.blockedTitle": "Inloggen geblokkeerd",
+  "mobile.auth.extensionSignIn.blockedBody":
+    "Het nummer klopte niet, dus niemand is ingelogd. Als je hier niet om hebt gevraagd, kun je het negeren.",
+  "mobile.auth.extensionSignIn.failedTitle": "Kan niet antwoorden",
+  "mobile.auth.extensionSignIn.failedBody": "OpenBot kan de accountdienst niet bereiken. De extensie wacht nog.",
+  "mobile.auth.extensionSignIn.expiredTitle": "Verzoek verlopen",
+  "mobile.auth.extensionSignIn.expiredBody": "De extensie wacht niet meer. Begin opnieuw in de extensie.",
 } as const satisfies PartialTranslation<typeof source>;

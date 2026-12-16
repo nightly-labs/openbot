@@ -1,11 +1,11 @@
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Delete from "lucide-react-native/icons/delete";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 import { PIN_LENGTH } from "@/features/app-lock/model/app-lock-storage";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
+import { Delete } from "@/shared/ui/icons";
 
 const ROWS = [
   ["1", "2", "3"],
@@ -93,7 +93,7 @@ export function PinPad({
         <View className="size-20 items-center justify-center">
           {canDelete ? (
             <PadKey label={t("mobile.appLock.lock.delete")} disabled={disabled} onPress={onDelete}>
-              <Delete size={26} color={foreground} strokeWidth={1.75} />
+              <Delete size={26} color={foreground} />
             </PadKey>
           ) : null}
         </View>

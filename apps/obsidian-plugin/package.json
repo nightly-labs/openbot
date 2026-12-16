@@ -1,0 +1,26 @@
+{
+  "name": "@openbot/obsidian-plugin",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "scripts": {
+    "build": "bun build.ts",
+    "typecheck": "bun ../../scripts/type-checker.ts --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@openbot/brand": "workspace:*",
+    "@openbot/contracts": "workspace:*",
+    "@openbot/i18n": "workspace:*",
+    "@openbot/logging": "workspace:*",
+    "@openbot/team-client": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "emoji-test-regex-pattern": "2.6.0",
+    "esbuild": "0.28.2",
+    "fflate": "catalog:",
+    "obsidian": "1.14.4",
+    "typescript": "catalog:"
+  }
+}

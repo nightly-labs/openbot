@@ -17,6 +17,8 @@ export interface AppPort {
   reportRendererTiming: OpenBotDesktopApi["reportRendererTiming"];
   openUrl: OpenBotDesktopApi["openUrl"];
   openChatWindow: OpenBotDesktopApi["openChatWindow"];
+  openEmailWindow: OpenBotDesktopApi["openEmailWindow"];
+  openDashboardWindow: OpenBotDesktopApi["openDashboardWindow"];
   getChatWindows: OpenBotDesktopApi["getChatWindows"];
   onChatWindows: OpenBotDesktopApi["onChatWindows"];
   onQuitShortcutHint: OpenBotDesktopApi["onQuitShortcutHint"];
@@ -26,7 +28,14 @@ export interface AppPort {
   setAppLogoColorPreference: OpenBotDesktopApi["setAppLogoColorPreference"];
   agent: Pick<
     OpenBotDesktopApi["agent"],
-    "readConversationPage" | "searchConversationMessages" | "searchConversationFiles" | "listRoutines" | "listAgents"
+    | "manageOpenBotMcp"
+    | "getMemberMessageStats"
+    | "readConversationPage"
+    | "searchConversationMessages"
+    | "searchConversationFiles"
+    | "listRoutines"
+    | "listAgents"
+    | "onScopedEvent"
   >;
   agentTemplates: Pick<OpenBotDesktopApi["agentTemplates"], "onOpenLink" | "takePendingLink">;
   acpRegistry: OpenBotDesktopApi["acpRegistry"];
@@ -38,7 +47,15 @@ export interface AppPort {
   auth: CompanySignInCalls &
     Pick<
       OpenBotDesktopApi["auth"],
-      "listOwnerTransfers" | "acceptOwnerTransfer" | "declineOwnerTransfer" | "onOwnerTransfersChanged"
+      | "listOwnerTransfers"
+      | "acceptOwnerTransfer"
+      | "declineOwnerTransfer"
+      | "onOwnerTransfersChanged"
+      | "listExtensionSignInRequests"
+      | "answerExtensionSignInRequest"
+      | "denyExtensionSignInRequest"
+      | "unsnoozeExtensionSignIn"
+      | "onExtensionSignInRequestsChanged"
     >;
   hostedServers: OpenBotDesktopApi["hostedServers"];
   routineFeed: OpenBotDesktopApi["routineFeed"];

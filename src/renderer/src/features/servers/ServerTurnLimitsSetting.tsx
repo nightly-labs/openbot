@@ -19,12 +19,14 @@ import {
   SelectValue,
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
-import { createEffect, createSignal, Show, untrack } from "solid-js";
+import { createEffect, createSignal, onSettled, Show, untrack } from "solid-js";
+import { ServerSettingPendingControl } from "./ServerSettingPendingControl";
 
 export type HostTurnLimitsCalls = Pick<OpenBotDesktopApi["hostAdmin"], "getTurnLimits" | "setTurnLimits">;
 
 export interface ServerTurnLimitsOptions {
   calls?: HostTurnLimitsCalls;
+  onChanged?: (listener: (serverId: string) => void) => () => void;
 }
 
 type LimitChoice = "default" | `${number}`;
@@ -76,32 +78,48 @@ export function ServerTurnLimitsSetting(
   const [loaded, setLoaded] = createSignal(false);
   let generation = 0;
 
+  function load(serverId: string): void {
+    const current = ++generation;
+    untrack(calls)
+      .getTurnLimits(serverId)
+      .then(
+        (next) => {
+          if (current !== generation) return;
+          lastSettings.set(serverId, next);
+          setSettings(next);
+          setLoadError(null);
+          setLoaded(true);
+        },
+        (error: unknown) => {
+          if (current !== generation) return;
+          if (!untrack(loaded)) {
+            lastSettings.delete(serverId);
+            setSettings(null);
+          }
+          setLoadError(errorMessage(error, t("server.settings.turnLimitsLoadFailed")));
+        },
+      );
+  }
+
   createEffect(
     () => props.serverId,
     (serverId) => {
-      const current = ++generation;
       setSettings(lastSettings.get(serverId) ?? null);
       setLoadError(null);
       setLoaded(false);
-      untrack(calls)
-        .getTurnLimits(serverId)
-        .then(
-          (next) => {
-            if (current !== generation) return;
-            lastSettings.set(serverId, next);
-            setSettings(next);
-            setLoaded(true);
-          },
-          (error: unknown) => {
-            if (current === generation) {
-              lastSettings.delete(serverId);
-              setSettings(null);
-              setLoadError(errorMessage(error, t("server.settings.turnLimitsLoadFailed")));
-            }
-          },
-        );
+      load(serverId);
     },
   );
+
+  onSettled(() => {
+    const listener = (serverId: string) => {
+      if (serverId === untrack(() => props.serverId)) load(serverId);
+    };
+    if (props.onChanged) return props.onChanged(listener);
+    return window.openbot.agent.onScopedEvent(({ serverId, event }) => {
+      if (event.type === "host-turn-limits-changed") listener(serverId);
+    });
+  });
 
   function save(change: Partial<HostTurnLimitsInput>): void {
     const current = settings();
@@ -141,7 +159,14 @@ export function ServerTurnLimitsSetting(
           <ItemTitle id="server-settings-turn-limit-label">{t("server.settings.turnLimit")}</ItemTitle>
           <ItemDescription>{loadError() ?? t("server.settings.turnLimitDescription")}</ItemDescription>
         </ItemContent>
-        <Show when={settings()}>
+        <Show
+          when={settings()}
+          fallback={
+            <Show when={loadError() === null}>
+              <ServerSettingPendingControl />
+            </Show>
+          }
+        >
           {(current) => (
             <ItemActions>
               <Select<TurnLimitChoice>
@@ -166,37 +191,39 @@ export function ServerTurnLimitsSetting(
           )}
         </Show>
       </Item>
-      <Show when={settings()}>
-        {(current) => (
-          <Item>
-            <ItemContent>
-              <ItemTitle id="server-settings-agent-task-limit-label">{t("server.settings.agentTaskLimit")}</ItemTitle>
-              <ItemDescription>{t("server.settings.agentTaskLimitDescription")}</ItemDescription>
-            </ItemContent>
-            <ItemActions>
-              <Select<LimitChoice>
-                class="settings-modal-select"
-                options={AGENT_TASK_LIMIT_CHOICES}
-                value={agentTaskLimitChoice(current().agentTaskLimit)}
-                disabled={props.disabled || !loaded()}
-                placement="bottom-end"
-                onChange={(next) => {
-                  if (next) save({ agentTaskLimit: agentTaskLimitOf(next) });
-                }}
-                itemComponent={(item) => (
-                  <SelectItem item={item.item}>{agentTaskLimitLabel(item.item.rawValue)}</SelectItem>
-                )}
-              >
-                <SelectTrigger size="sm" aria-labelledby="server-settings-agent-task-limit-label">
-                  <SelectValue<LimitChoice>>
-                    {() => agentTaskLimitLabel(agentTaskLimitChoice(current().agentTaskLimit))}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent mount={props.menuMount} />
-              </Select>
-            </ItemActions>
-          </Item>
-        )}
+      <Show when={settings() || loadError() === null}>
+        <Item>
+          <ItemContent>
+            <ItemTitle id="server-settings-agent-task-limit-label">{t("server.settings.agentTaskLimit")}</ItemTitle>
+            <ItemDescription>{t("server.settings.agentTaskLimitDescription")}</ItemDescription>
+          </ItemContent>
+          <Show when={settings()} fallback={<ServerSettingPendingControl />}>
+            {(current) => (
+              <ItemActions>
+                <Select<LimitChoice>
+                  class="settings-modal-select"
+                  options={AGENT_TASK_LIMIT_CHOICES}
+                  value={agentTaskLimitChoice(current().agentTaskLimit)}
+                  disabled={props.disabled || !loaded()}
+                  placement="bottom-end"
+                  onChange={(next) => {
+                    if (next) save({ agentTaskLimit: agentTaskLimitOf(next) });
+                  }}
+                  itemComponent={(item) => (
+                    <SelectItem item={item.item}>{agentTaskLimitLabel(item.item.rawValue)}</SelectItem>
+                  )}
+                >
+                  <SelectTrigger size="sm" aria-labelledby="server-settings-agent-task-limit-label">
+                    <SelectValue<LimitChoice>>
+                      {() => agentTaskLimitLabel(agentTaskLimitChoice(current().agentTaskLimit))}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent mount={props.menuMount} />
+                </Select>
+              </ItemActions>
+            )}
+          </Show>
+        </Item>
       </Show>
     </>
   );

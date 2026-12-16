@@ -89,12 +89,17 @@ export const messages = {
   "error.provider.downloadNoData": "Download van de runtime gaf geen gegevens.",
   "error.provider.downloadStalled":
     "De download is gestopt omdat er een minuut lang geen gegevens binnenkwamen. Controleer de internetverbinding en probeer het opnieuw.",
+  "error.provider.downloadUnreachable":
+    "OpenBot kon een runtimebestand niet downloaden. Controleer de internetverbinding en probeer het opnieuw.",
   "error.provider.downloadSize": "De download van de runtime heeft een onverwachte grootte.",
   "error.provider.downloadIntegrity": "De download van de runtime heeft de integriteitscontrole niet doorstaan.",
   "error.provider.runtimeReplacing":
     "De runtime kon niet worden geïnstalleerd, omdat een andere instantie hem vervangt.",
   "error.provider.runtimeFilesInUse":
     "De runtime kon niet worden geïnstalleerd, omdat een ander programma de bestanden open heeft. Sluit het en probeer het opnieuw.",
+  "error.provider.runtimeInstallFailed":
+    "De download is voltooid, maar OpenBot kon de bestanden niet installeren. Antivirussoftware of een ander programma kan ze blokkeren. Probeer het opnieuw.",
+  "error.provider.runtimeSetupFailed": "OpenBot kon het instellen niet voltooien. Probeer het opnieuw.",
   "error.provider.metadataHttp": "Download van de runtime-metadata is mislukt met HTTP {status}.",
   "error.provider.metadataIntegrity": "De runtime-metadata hebben de integriteitscontrole niet doorstaan.",
   "error.provider.diskSpace": "Er is niet genoeg vrije schijfruimte voor deze aanbieder.",
@@ -184,10 +189,14 @@ export const messages = {
     "{provider} opende niet op tijd een nieuwe chat, dus dit bericht is niet begonnen. Open op de computer waarop OpenBot draait Aanbieders, kies {provider} en klik op Herstarten. Probeer het daarna opnieuw.",
   "error.provider.sessionResumeTimedOut":
     "{provider} opende deze chat niet op tijd, dus dit bericht is niet begonnen. Open op de computer waarop OpenBot draait Aanbieders, kies {provider} en klik op Herstarten. Probeer het daarna opnieuw.",
+  "error.provider.acpSessionOpenTimedOut":
+    "{provider} opende deze chat niet op tijd, dus dit bericht is niet begonnen. Stuur het bericht opnieuw.",
   "error.provider.serviceUnreachable":
     "{provider} kan geen verbinding maken met zijn service. Controleer je internetverbinding. OpenBot probeert het opnieuw.",
   "error.provider.serviceUnreachableRefresh":
     "{provider} kan geen verbinding maken met zijn service. Controleer je internetverbinding en vernieuw daarna de aanbieders.",
+  "error.provider.serviceUnreachableTryAgain":
+    "{provider} kan geen verbinding maken met zijn service. Controleer je internetverbinding en probeer het daarna opnieuw.",
   "error.provider.acpStartTimedOut":
     "{provider} was niet binnen {seconds} s klaar met starten. De computer is misschien bezet.",
   "error.provider.acpModelsTimedOut":
@@ -233,6 +242,8 @@ export const messages = {
     "OpenCode heeft geen inlog voor de aanbieder van dit model. Kies een model met het label Gratis, of verbind de aanbieder: plak een OpenCode Go-sleutel in de OpenCode-instellingen, of voer `opencode auth login` uit in een terminal. Probeer het daarna opnieuw.",
   "error.provider.opencodeProviderRefused":
     "De modelaanbieder \"{provider}\" heeft het verzoek geweigerd. OpenCode heeft een sleutel voor deze aanbieder, dus je netwerk kan de oorzaak zijn: sommige aanbieders blokkeren VPN's, proxy's of bepaalde landen. Zet de VPN uit of gebruik een ander netwerk en probeer het opnieuw. Als de fout blijft, is de sleutel mogelijk onjuist: voer `opencode auth login` uit in een terminal en voer de sleutel opnieuw in.",
+  "error.provider.opencodeProviderKeyRefused":
+    'De modelaanbieder "{provider}" heeft de API-sleutel geweigerd die OpenCode voor deze aanbieder heeft. Voer `opencode auth login` uit in een terminal en voer de juiste sleutel voor deze aanbieder in. Probeer het daarna opnieuw.',
   "error.provider.opencodeFreeModelRefused":
     "OpenCode heeft dit gratis model geweigerd. Sommige gratis modellen zijn niet in elk land beschikbaar. Kies een ander model met het label Gratis, of plak een OpenCode Go-sleutel in de OpenCode-instellingen en kies een OpenCode Go-model.",
   "error.provider.customEndpointKeyRefused":
@@ -243,14 +254,28 @@ export const messages = {
     "Het endpoint “{provider}” heeft een API-sleutel nodig. Voeg de sleutel toe bij Serverinstellingen → Aanbieders en probeer het daarna opnieuw.",
   "error.provider.customEndpointEffortRefused":
     "Het endpoint “{provider}” heeft het redeneerniveau van dit model geweigerd. Bewerk “{provider}” bij Serverinstellingen → Aanbieders. Houd bij Redeneerniveau alleen de niveaus die dit model accepteert, of kies Geen redenering. Probeer het daarna opnieuw.",
+  "error.provider.customEndpointNotFound":
+    "OpenBot kan {host}, het adres van het endpoint “{provider}”, niet vinden. Controleer de basis-URL bij Serverinstellingen → Aanbieders. Klopt het adres, controleer dan de netwerkverbinding van de computer waarop OpenBot draait. Probeer het daarna opnieuw.\n{detail}",
+  "error.provider.customEndpointRefused":
+    "Het endpoint “{provider}” op {host} heeft de verbinding niet geaccepteerd, of heeft hem gesloten. Controleer dat de server draait en dat geen firewall of proxy hem blokkeert. Probeer het daarna opnieuw.\n{detail}",
+  "error.provider.customEndpointCertificate":
+    "De computer waarop OpenBot draait, vertrouwt het beveiligingscertificaat van het endpoint “{provider}” op {host} niet. Gebruik bij Serverinstellingen → Aanbieders een adres met een vertrouwd certificaat, of voeg het certificaat toe aan die computer. Probeer het daarna opnieuw.\n{detail}",
+  "error.provider.customEndpointUnreachable":
+    "OpenBot kon geen verbinding maken met het endpoint “{provider}” op {host}. Controleer de basis-URL bij Serverinstellingen → Aanbieders en de netwerkverbinding van de computer waarop OpenBot draait. Probeer het daarna opnieuw.\n{detail}",
   "error.provider.opencodeKeyExpired":
     "Je OpenCode-API-sleutel is verlopen. Maak een nieuwe sleutel in OpenCode Console, plak hem in de OpenCode-instellingen en probeer het opnieuw.",
   "error.provider.opencodeKeyRefused":
     "OpenCode Go heeft je opgeslagen API-sleutel geweigerd. De sleutel is misschien verlopen. Maak een nieuwe sleutel in OpenCode Console, plak hem in de OpenCode-instellingen en probeer het opnieuw.",
+  "error.provider.opencodeOwnGoKeyRefused":
+    "OpenCode heeft niet de sleutel gebruikt die je in OpenBot hebt opgeslagen. Het gebruikte een andere OpenCode Go-sleutel die OpenCode zelf bewaart, en OpenCode Go heeft die sleutel geweigerd. Voer `opencode auth logout opencode-go` uit in een terminal op de computer waarop de agent draait en kies de sleutel om die sleutel te verwijderen. Probeer het daarna opnieuw.",
   "error.provider.opencodeGoRequestRefused":
     "OpenCode Go heeft het verzoek geweigerd. Een nieuwe API-sleutel lost dit niet op. Je OpenCode Go-abonnement is misschien niet actief, of OpenCode Go blokkeert misschien je netwerk: sommige diensten blokkeren vpn's, proxy's of bepaalde landen. Controleer in OpenCode Console of je abonnement actief is, of zet de vpn uit, en probeer het opnieuw. Je kunt ook een ander model kiezen.",
   "error.provider.opencodeServiceFailure":
     "OpenCode kon deze beurt niet voltooien, omdat de lokale service is mislukt. Probeer het opnieuw. Blijft de fout, verbind OpenCode dan opnieuw in Instellingen.",
+  "error.provider.opencodeStorageFailure":
+    "OpenCode kon deze beurt niet in zijn eigen opslag bewaren, dus de beurt is gestopt. Stuur je bericht opnieuw. Gebeurt dit vaak, laat dan minder OpenCode-agents tegelijk werken en controleer of de schijf vrije ruimte heeft.",
+  "error.provider.opencodeEventTooLarge":
+    "OpenCode is gestopt, omdat een agent een bestand opende dat te groot is voor OpenCode. Daardoor stopte het werk van alle OpenCode-agents tegelijk. Stuur je bericht opnieuw. Vraag je agents om geen bestanden groter dan ongeveer 7 MB te openen.",
   "error.provider.opencodeStillStarting": "OpenCode is niet op tijd klaar met laden. OpenBot probeert het opnieuw.",
   "error.provider.opencodeRateLimited":
     "De modelaanbieder heeft het verzoek geweigerd vanwege de limiet op het aantal verzoeken. Wacht een paar minuten of kies een ander model, en probeer het opnieuw.\n{detail}",
@@ -264,6 +289,8 @@ export const messages = {
     "De modelserver heeft niet genoeg geheugen voor deze chat. Begin een nieuwe chat, of laad het model met een kleinere contextlengte en vul hetzelfde venster in bij de providerinstellingen in OpenBot.",
   "error.provider.opencodeContextTooSmall":
     "Deze chat past niet in het contextvenster van het model. Laad het model in Ollama of LM Studio met een grotere contextlengte, en vul hetzelfde venster in bij de providerinstellingen in OpenBot. Of kies een groter model.",
+  "error.provider.opencodeTokensPerMinuteTooSmall":
+    "Het abonnement van de modelaanbieder accepteert maar {limit} tokens per minuut. Dit bericht heeft {requested} tokens nodig, omdat het ook de instructies en tools van de agent bevat. Wachten of een korter bericht lost dit niet op. Kies een ander model, of een groter abonnement in het account van de aanbieder.",
   "error.provider.opencodeFreeLimit":
     "De gratis OpenCode-modellen hebben hun gebruikslimiet bereikt. Alle gratis modellen delen deze limiet. Plak een OpenCode Go-sleutel in de OpenCode-instellingen om door te gaan, of kies een model van een andere aanbieder.",
   "error.provider.opencodeProviderFailed":
@@ -286,12 +313,18 @@ export const messages = {
     "OpenCode kon geen verbinding maken met de modelaanbieder. Controleer de netwerkverbinding van de computer waarop OpenBot draait en probeer het opnieuw.\n{detail}",
   "error.provider.codexStateBusy":
     "ChatGPT bereidt na een eerdere start nog de lokale geschiedenis voor. Wacht een paar minuten en probeer het opnieuw.",
+  "error.provider.codexWorkspaceMissing":
+    "{provider} heeft de gekozen werkruimte niet geaccepteerd. Log opnieuw in en kies je persoonlijke account of een andere werkruimte.",
   "error.provider.codexThreadInUse":
     "Een andere Codex-app heeft deze chat open, zoals de Codex-desktopapp, de Codex CLI of een IDE-extensie. Maar één app tegelijk kan naar een Codex-chat schrijven. Sluit de chat in die app en stuur je bericht dan opnieuw.",
   "error.provider.realtimeLimitZero":
     "Linux heeft de provider gestopt, omdat OpenBot een realtime-CPU-limiet van 0 heeft. De limiet komt van je systeem. Installeer en start rtkit (`rtkit-daemon`), voer `systemctl --user restart xdg-desktop-portal` uit en start OpenBot daarna opnieuw. Alleen xdg-desktop-portal opnieuw starten helpt niet zolang rtkit ontbreekt.",
   "error.provider.cpuUnsupported":
     "De processor van deze computer kan deze aanbieder niet uitvoeren. Gebruik een andere aanbieder.",
+  "error.provider.largeMemoryPages":
+    "Deze aanbieder kan niet draaien op deze Linux-kernel, omdat de kernel geheugenpagina’s groter dan 4 KiB gebruikt, zoals op Raspberry Pi 5 of Asahi Linux. Gebruik een kernel met pagina’s van 4 KiB of een andere aanbieder.",
+  "error.provider.ipv6Missing":
+    "Deze aanbieder heeft IPv6 nodig, en IPv6 staat uit op deze computer. Zet IPv6 aan en probeer het opnieuw. Verwijder in WSL ipv6.disable=1 uit .wslconfig en voer wsl --shutdown uit.",
   "error.provider.windowsBlocked":
     "Windows-beveiligingsinstellingen, zoals Slim app-beheer, hebben het starten van deze provider verhinderd. Gebruik een andere provider.",
   "error.provider.opencodeDatabaseNewer":
@@ -302,14 +335,24 @@ export const messages = {
     "Het OpenCode-model beëindigde de beurt zonder antwoord. Probeer het opnieuw, of kies een ander model.",
   "error.provider.opencodeReasoningWithoutAnswer":
     "Het OpenCode-model beëindigde de beurt na het redeneren, zonder antwoord. Probeer het opnieuw, of kies een ander model.",
+  "error.provider.opencodeToolCallsAsText":
+    "Het OpenCode-model schreef zijn acties als tekst en voerde ze niet uit. Probeer het opnieuw, of kies een ander model.",
   "error.provider.acpNoAnswer":
     "{provider} beëindigde de beurt zonder antwoord. Stuur het bericht opnieuw, of begin een nieuwe chat.",
+  "error.provider.teammateResultsNoAnswer":
+    "{provider} kreeg de resultaten van zijn teamgenoten en beëindigde daarna de beurt zonder antwoord. Vraag de agent om verder te gaan.",
   "error.provider.noAnswerAfterSteps":
     "{provider} voerde enkele stappen uit en beëindigde de beurt daarna zonder antwoord. Vraag de agent wat hij deed voordat je hetzelfde verzoek opnieuw stuurt.",
+  "error.provider.stepsWithoutAnswer":
+    "{provider} voerde enkele stappen uit, maar gaf geen antwoord. Vraag de agent wat hij deed voordat je het opnieuw probeert.",
   "error.provider.acpRefusedNoReason": "{provider} stopte zonder antwoord. Stuur het bericht opnieuw.",
   "error.provider.channelNoAnswer":
     "{provider} beëindigde de beurt zonder antwoord. Klik in het kanaal op Doorgaan om de taak opnieuw uit te voeren, of op Opnieuw toewijzen om hem aan een ander lid te geven.",
   "error.provider.acpProcessStopped": "{provider} stopte voordat het antwoordde. Stuur het bericht opnieuw.",
+  "error.provider.lowMemoryStopped":
+    "{provider} stopte terwijl deze server weinig geheugen had. Laat minder agents tegelijk werken en stuur het bericht daarna opnieuw.",
+  "error.provider.lowMemoryStoppedHosted":
+    "{provider} stopte terwijl deze server weinig geheugen had. Laat minder agents tegelijk werken en stuur het bericht daarna opnieuw. Met een groter abonnement krijgt de server meer geheugen.",
   "error.provider.chatgptPageFailed": "OpenBot kon de verbindingspagina van ChatGPT niet openen.",
   "error.provider.noneReady": "Er is geen agentaanbieder klaar.",
   "error.provider.claudeTurnActive": "Wacht op de actieve Claude-beurt voordat je de context vernieuwt.",
@@ -332,12 +375,16 @@ export const messages = {
     "Gemini heeft het verzoek geweigerd, omdat een limiet op het aantal verzoeken of het quotum van het abonnement is bereikt. Wacht een paar minuten of kies een ander model, en probeer het opnieuw.\n{detail}",
   "error.provider.antigravityQuotaReached":
     "Google meldt dat een gebruikslimiet van Gemini is bereikt. De limiet kan voor één model gelden, dus de gebruikspagina van je abonnement kan meer resterend tonen. Kies een ander Gemini-model, of wacht tot de limiet wordt gereset.\n{detail}",
+  "error.provider.antigravityQuotaLocked":
+    "Google heeft een groep modellen in je abonnement geblokkeerd tot de limiet wordt gereset. Een ander Gemini-model kan dezelfde limiet hebben. Wacht op de reset, of kies een model van een andere provider.\n{detail}",
   "error.provider.antigravityModelUnavailable":
     "Gemini kan dit model nu niet gebruiken. Kies een ander model en probeer het opnieuw.\n{detail}",
   "error.provider.antigravityServiceFailure":
     "De Gemini-service van Google heeft het verzoek niet voltooid. Probeer het over een paar minuten opnieuw.\n{detail}",
   "error.provider.antigravitySignInRefused":
     "Google heeft de Gemini-aanmelding voor dit verzoek niet geaccepteerd. Stuur je bericht opnieuw. Blijft de fout, verbind Gemini dan opnieuw in Instellingen.\n{detail}",
+  "error.provider.antigravityToolFormatRefused":
+    "Gemini kan het invoerformaat van een tool uit een van je apps niet lezen, dus deze agent heeft niet geantwoord. Zet in Marktplaats, Apps steeds één app uit en stuur je bericht opnieuw, of kies een model van een andere aanbieder.",
   "error.provider.antigravityRequestRejected":
     "Gemini heeft dit verzoek geweigerd. Kies een ander model en stuur je bericht opnieuw. Mislukt het weer, start dan een nieuwe chat.\n{detail}",
   "error.provider.antigravityNetwork":
@@ -348,6 +395,8 @@ export const messages = {
     "Gemini kon de opgeslagen geschiedenis van deze chat niet lezen. OpenBot heeft een nieuwe Gemini-sessie met de chatgeschiedenis gestart. Stuur je bericht opnieuw.",
   "error.provider.acpTurnStuck":
     "{provider} heeft de vorige beurt niet afgerond en heeft dit bericht daarom niet aangenomen. OpenBot heeft een nieuwe {provider}-sessie gestart met de chatgeschiedenis. Stuur je bericht opnieuw.",
+  "error.provider.antigravityLicenseRefused":
+    "Google meldt dat je account geen licentie heeft voor dit model. Kies een ander model en stuur je bericht opnieuw.\n{detail}",
   "error.provider.antigravityLocationUnsupported":
     "Google staat Gemini niet toe vanaf de netwerklocatie van de computer waarop deze agent draait. Gebruik Gemini op een andere computer, of kies een andere aanbieder voor deze agent.\n{detail}",
   "error.provider.antigravityTurnStopped":
@@ -358,6 +407,8 @@ export const messages = {
     "De Grok-service is druk of heeft een fout. Probeer het over een paar minuten opnieuw of kies een ander model.",
   "error.provider.grokConnectionFailed":
     "Grok kan geen verbinding maken met zijn service. Controleer je internetverbinding en stuur het bericht daarna opnieuw.",
+  "error.provider.grokRefused":
+    "Het Grok-model heeft dit verzoek geweigerd. Wijzig het verzoek of kies een ander model voor deze agent en probeer het daarna opnieuw.\n{detail}",
   "error.provider.antigravityRemoteWindowsSignIn":
     "Op een Windows-host opent Gemini de Google-pagina op de host zelf. Verbind Gemini op de hostcomputer.",
   "error.provider.cursorArchivePath": "Het Cursor-archief bevat een onverwacht bestand.",
@@ -369,6 +420,12 @@ export const messages = {
   "error.provider.cursorSignIn": "Log in met Cursor of stel CURSOR_API_KEY in om Cursor te gebruiken.",
   "error.provider.cursorSignInUnusable":
     "Cursor kon met je aanmelding geen verbinding maken met zijn server. Controleer je internetverbinding en log daarna opnieuw in bij Cursor.",
+  "error.provider.copilotAccountRefused":
+    "GitHub staat niet toe dat dit account de Copilot CLI gebruikt. Opnieuw inloggen helpt niet. Vraag de beheerder van je GitHub-organisatie om het Copilot CLI-beleid aan te zetten, of controleer je Copilot-abonnement.",
+  "error.provider.cursorNoModels":
+    "Cursor heeft zijn lijst met modellen niet gestuurd. Kies 'Verbinden' om opnieuw aan te melden bij Cursor. Blijft dit bericht staan, controleer dan of je Cursor-abonnement modellen bevat.",
+  "error.provider.geminiNoModels":
+    "Gemini heeft zijn lijst met modellen niet gestuurd. Kies 'Verbinden' om opnieuw aan te melden met Google. Blijft dit bericht staan, controleer dan of je Google-account Gemini kan gebruiken.",
   "error.provider.clineArchivePath": "Het Cline-archief heeft een onverwacht pad.",
   "error.provider.clinePackageMismatch": "Het Cline-pakket komt niet overeen met de runtimecatalogus.",
   "error.provider.clineChecksum": "Checksum van de Cline-runtime komt niet overeen.",
@@ -396,19 +453,33 @@ export const messages = {
     "Log in met Nous Portal of voer `hermes setup` uit in een terminal om Hermes te gebruiken.",
   "error.provider.hermesTurnFailed":
     "Hermes kon deze beurt niet afmaken. Als het antwoord een reden geeft, volg die dan. Zo niet, dan is een MCP-server van deze agent misschien niet beschikbaar: controleer hem in Marktplaats, Apps, en stuur je bericht opnieuw.",
+  "error.provider.hermesProviderFailed":
+    "Hermes kon deze beurt niet afmaken, omdat zijn modelaanbieder een fout gaf. Volg het bericht van de aanbieder hieronder, of kies een ander model voor deze agent, en stuur je bericht opnieuw.\n{detail}",
   "error.provider.hermesRefused":
     "Hermes heeft dit bericht geweigerd voordat het begon. Stuur het opnieuw. Als Hermes elk bericht weigert, start OpenBot dan opnieuw op de computer waarop deze agent draait.",
   "error.provider.hermesConnectionLost":
     "Hermes heeft tijdens dit bericht de verbinding verloren en weet dus niet of het werk klaar is. Controleer wat de agent heeft gedaan voordat je het bericht opnieuw stuurt.",
+  "error.provider.hermesModelSwitchFailed":
+    "Hermes kon niet naar dat model overschakelen. Controleer de model- en providernaam in je bericht, of kies in de modelkiezer een model voor deze agent.",
   "error.provider.copilotThinkingRejected":
     "GitHub Copilot kon dit model niet gebruiken: het model accepteerde de denkinstelling niet. Selecteer een ander model voor deze agent en verstuur je bericht opnieuw.",
+  "error.provider.copilotAnswerIncomplete":
+    "Het model stopte voordat het antwoord klaar was. Verstuur je bericht opnieuw of selecteer een ander model voor deze agent.",
   "error.provider.usageLimitReached": "Het account heeft de gebruikslimiet bereikt.",
   "error.provider.claudeContextFull":
     "Deze chat is te lang geworden voor Claude. OpenBot heeft een nieuwe Claude Code-sessie gestart met de chatgeschiedenis. Probeer het opnieuw.",
+  "error.provider.codexContextFull":
+    "Deze chat is te lang geworden voor {provider}. OpenBot heeft een nieuwe {provider}-sessie gestart met de recente chatgeschiedenis. Stuur je bericht opnieuw. Als deze melding terugkomt, open dan de instellingen van de agent en start een nieuwe chat.",
+  "error.provider.codexContextRestarted":
+    "Deze chat is te lang geworden voor {provider}. OpenBot heeft een nieuwe {provider}-sessie gestart met de recente chatgeschiedenis en je bericht opnieuw verstuurd.",
   "error.provider.claudeApiKeyNoCredit":
     "De Anthropic-API-sleutel heeft geen API-tegoed. Een Claude-abonnement betaalt geen verzoeken met een API-sleutel. Voeg tegoed toe in de Anthropic Console, of log bij Instellingen in bij Claude en kies het Claude-account in het modelmenu van de agent.",
   "error.provider.claudeAccountNoCredit":
     "Het tegoed van je Claude-account is te laag. Sommige verzoeken, zoals de snelle modus, gebruiken gebruikstegoed, ook als je Claude-abonnement nog gebruik over heeft. Voeg gebruikstegoed toe in je Claude-account, of kies een ander model in het modelmenu van de agent.",
+  "error.provider.claudeExternalApiKeyRefused":
+    "Claude Code gebruikt een Anthropic API-sleutel die niet geldig is in plaats van je Claude-abonnement. Verwijder de sleutel uit de Claude Code-instellingen of de omgevingsvariabelen en start OpenBot daarna opnieuw.",
+  "error.provider.claudeCustomEndpointBilling":
+    "Claude Code stuurt verzoeken naar {host}, niet naar Anthropic: de Claude Code-instellingen of de omgevingsvariabelen geven dit API-adres op. {host} weigerde het verzoek vanwege het tegoed van het account, niet vanwege je Claude-abonnement. Voeg tegoed toe aan je {host}-account, of kies een ander model in het modelmenu van de agent.\n{detail}",
   "error.provider.claudeServiceBlocked":
     "De Claude-dienst heeft dit verzoek geblokkeerd. Meestal is dit een kort probleem bij Claude, geen probleem met je account. Stuur het bericht over een paar minuten opnieuw.",
   "error.provider.foreignReasoning":
@@ -423,14 +494,24 @@ export const messages = {
     "{provider} heeft dit bericht geblokkeerd vanwege zijn veiligheidsregels: {reason} De agent ziet dit bericht nu niet meer, dus het houdt je volgende berichten niet tegen. Stuur je verzoek opnieuw met andere woorden.",
   "error.provider.codexSafetyBlockedKept":
     "{provider} heeft dit bericht geblokkeerd vanwege zijn veiligheidsregels: {reason} Als {provider} ook je volgende berichten blokkeert, start dan een nieuwe chat.",
+  "error.provider.claudeSafetyBlocked":
+    "{provider} heeft dit bericht geblokkeerd vanwege zijn veiligheidsregels. De agent ziet dit bericht nu niet meer, dus het houdt je volgende berichten niet tegen. Stuur je verzoek opnieuw met andere woorden.",
+  "error.provider.claudeSafetyBlockedKept":
+    "{provider} heeft dit bericht geblokkeerd vanwege zijn veiligheidsregels. Als {provider} ook je volgende berichten blokkeert, start dan een nieuwe chat.",
   "error.provider.codexAudioRefused":
     "Dit model kan geen audio beluisteren, dus het accepteerde het geluid in deze chat niet. OpenBot heeft een nieuwe Codex-sessie gestart met de chatgeschiedenis. Stuur je verzoek opnieuw en vraag de agent om zonder het geluid te werken om verder te gaan. Kies in het modelmenu van de agent een model dat audio kan beluisteren om geluid te controleren.",
+  "error.provider.codexAudioUnreadable":
+    "Het model kon het geluid in deze chat niet lezen. OpenBot heeft een nieuwe Codex-sessie gestart met de chatgeschiedenis. Probeer het opnieuw. Stuurde je een audiobestand, stuur dan een ander.",
+  "error.provider.codexAccountSettingsUnreadable":
+    "Codex kon de instellingen van je ChatGPT-account niet laden, dus de agent is gestopt. Probeer het opnieuw. Als hij weer stopt, kies dan Opnieuw verbinden voor ChatGPT in Serverinstellingen → Aanbieders.",
   "error.provider.imageTooSmall":
     "Het model accepteerde een afbeelding in deze chat niet, omdat de afbeelding te klein is. OpenBot heeft een nieuwe {provider}-sessie gestart met de chatgeschiedenis. Probeer het opnieuw.",
   "error.provider.imageTooLarge":
     "Het model accepteerde een afbeelding in deze chat niet, omdat de afbeelding te groot is. OpenBot heeft een nieuwe {provider}-sessie gestart met de chatgeschiedenis. Probeer het opnieuw.",
   "error.provider.imageCountLimit":
     "Het model accepteerde deze chat niet, omdat de chat te veel afbeeldingen bevat. OpenBot heeft een nieuwe {provider}-sessie gestart met de chatgeschiedenis. Probeer het opnieuw.",
+  "error.provider.imageCountLimitRepeated":
+    "Het model accepteerde deze chat opnieuw niet: de chat bevat te veel afbeeldingen. Een taak opent meer afbeeldingen dan dit model accepteert, dus een nieuwe sessie helpt niet. Kies Nieuwe chat en vraag de agent per stap minder afbeeldingen te openen, of kies een model voor meer afbeeldingen.",
   "error.provider.imageUnreadable":
     "Het model kon een afbeelding in deze chat niet lezen. OpenBot heeft een nieuwe {provider}-sessie gestart met de chatgeschiedenis. Probeer het opnieuw. Stuurde je een afbeelding, stuur dan een andere.",
   "error.provider.requestTooLarge":
@@ -445,9 +526,23 @@ export const messages = {
     "Muse kon een MCP-server niet starten en heeft MCP in deze sessie geblokkeerd. OpenBot heeft een nieuwe Muse-sessie gestart met de chatgeschiedenis. Probeer het opnieuw. Blijft de fout, zet dan Computerbesturing of de mislukte MCP-server uit voor deze agent.",
   "error.provider.claudeSessionMissing":
     "Claude Code heeft de opgeslagen sessie van deze chat niet gevonden. OpenBot heeft een nieuwe Claude Code-sessie gestart met de chatgeschiedenis. Probeer het opnieuw.",
+  "error.provider.claudeMcpHistoryRefused":
+    "Het model kon een eerdere toolaanroep in deze chat niet lezen. OpenBot heeft een nieuwe Claude Code-sessie met de chatgeschiedenis gestart. Probeer het opnieuw. Als de fout blijft, kies dan een ander model.",
+  "error.provider.opencodeSessionMissing":
+    "OpenCode heeft de opgeslagen sessie van deze chat niet gevonden. OpenBot heeft een nieuwe OpenCode-sessie gestart met de chatgeschiedenis. Probeer het opnieuw.",
+  "error.provider.sessionTurnLimit":
+    "De modeldienst staat maar een vast aantal beurten per sessie toe, en deze chat heeft dat bereikt. OpenBot heeft een nieuwe {provider}-sessie gestart met de chatgeschiedenis. Probeer het opnieuw.",
   "error.provider.grokSignIn": "Voer `grok login` uit of stel XAI_API_KEY in om Grok te gebruiken.",
+  "error.provider.acpSignInNoStart":
+    "De aanbieder is niet gestart, dus het inloggen kon niet beginnen. Probeer het opnieuw of start OpenBot opnieuw.",
   "error.provider.acpSignInTimedOut": "Het inloggen duurde te lang.",
   "error.provider.acpSignInStopped": "Het inloggen is gestopt voordat het klaar was.",
+  "error.provider.geminiNoBrowserUseCode":
+    "Deze computer heeft geen browser voor de Google-aanmelding. Kies ‘Inloggen met code’, open de link op een willekeurig apparaat en plak daarna de code.",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini kan zijn aanmeldpagina alleen tonen op de computer waarop het draait. Kies ‘Inloggen met code’, open de link op een willekeurig apparaat en plak daarna de code.",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini kan zijn aanmeldpagina alleen tonen op de computer waarop het draait. Kies ‘Account toevoegen met code’, open de link op een willekeurig apparaat en plak daarna de code.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini kon de inlogpagina niet openen. Installeer een browser en xdg-utils en verbind vanuit een desktopsessie op deze host. Een server zonder desktop kan deze inlog niet afronden.",
   "error.provider.geminiBrowserOpenFailed":
@@ -513,6 +608,7 @@ export const messages = {
     "Deze aangepaste agent is niet opgeslagen. Vernieuw de lijst en probeer het opnieuw.",
   "error.provider.customAgentWorkspaceOnly":
     "{reason}. ‘Alleen werkruimte’ blokkeert dit. Probeer ‘Volledige toegang’.",
+  "error.provider.customAgentModelsNotListed": "{agent} heeft zijn modellen niet getoond. {reason}",
   "error.provider.customAgentTooMany": "Je kunt maximaal {count} aangepaste agents opslaan.",
   "error.provider.customAgentEnvValueMissing": "Voer een waarde in voor {name}.",
   "error.provider.off": "{provider} staat uit in OpenBot. Zet het eerst aan in de instellingen voor aanbieders.",
@@ -523,6 +619,8 @@ export const messages = {
     "De opgeslagen instellingen voor aanbieders kunnen niet worden gelezen. Werk OpenBot bij voordat je ze wijzigt.",
   "error.provider.useChangeFailed": "OpenBot kon de instelling van de aanbieder niet wijzigen.",
   "error.provider.accountsUnsupported": "{provider} kan maar één account hebben.",
+  "error.provider.accountPoolUnsupported":
+    "{provider} kan agents niet over accounts verdelen. Kies het account van elke agent.",
   "error.provider.accountNeedsConnection": "Verbind {provider} voordat je nog een account toevoegt.",
   "error.provider.usageResetUnsupported": "{provider} kan gebruikslimieten niet resetten.",
   "error.provider.signOutUnsupported": "OpenBot kan de {provider}-aanmelding niet verbreken.",
@@ -531,6 +629,8 @@ export const messages = {
   "error.provider.accountNotFound":
     "Dit {provider}-account staat niet op deze computer. Vernieuw en probeer het opnieuw.",
   "error.provider.accountAlreadyAdded": "Dit {provider}-account is al verbonden.",
+  "error.provider.accountAlreadyAddedFromBrowser":
+    "Google heeft een {provider}-account gebruikt dat al verbonden is. Google gebruikt het account waarmee je in je webbrowser bent ingelogd. Kies Account toevoegen met code om een ander account toe te voegen, en kies daarna het account op de Google-pagina.",
   "error.provider.accountDefault": "Het eerste {provider}-account kan niet worden verwijderd.",
   "error.provider.accountUsesKey":
     "Dit {provider}-account gebruikt de opgeslagen API-sleutel en heeft geen inlog. Wijzig de sleutel in Serverinstellingen → Aanbieders.",
@@ -554,15 +654,22 @@ export const messages = {
   "error.provider.piOutdated":
     "Pi {version} is te oud. Installeer Pi 1.1.0 of nieuwer voor native ondersteuning van RPC en MCP.",
   "error.provider.nativeMissing": "De {provider} CLI is niet geïnstalleerd. Download hem in Instellingen.",
-  "error.provider.nativeNotStarted": "De {provider} CLI kon niet starten.",
+  "error.provider.nativeNotStarted":
+    "OpenBot heeft de {provider} gevonden die je hebt geïnstalleerd, maar die is niet gestart. Werk {provider} bij of installeer hem opnieuw en probeer het dan opnieuw.",
+  "error.provider.nativeManagedNotStarted":
+    "{provider} is niet gestart op de computer waarop deze server draait. Start OpenBot opnieuw op die computer. Start hij dan nog steeds niet, kies dan Help > Meld een probleem.",
   "error.provider.nativeVersionUnreadable": "De versie van de {provider} CLI kon niet worden gelezen.",
   "error.provider.piSessionBusy": "Wacht tot de huidige Pi-beurt klaar is.",
   "error.provider.acpSessionBusy": "{provider} rondt nog een gestopte beurt af. Probeer het zo opnieuw.",
+  "error.provider.acpSettingsConflict":
+    "{provider} heeft deze chat gewijzigd terwijl OpenBot de instellingen toepaste. Probeer het opnieuw.",
   "error.provider.acpSessionStale":
     "{provider} kon de nieuwste versie van deze chat niet laden. Stuur je bericht opnieuw.",
   "error.provider.acpModelNotOffered":
     "{provider} biedt {model} nu niet aan. Kies een ander model voor deze agent en probeer het opnieuw.",
   "error.provider.piStopped": "Pi draait niet. Verbind Pi en probeer het opnieuw.",
+  "error.provider.piStartTimeout":
+    "{provider} deed er te lang over om te starten. Start {provider} opnieuw om het nog eens te proberen.",
   "error.provider.piSessionMissing": "Het Pi-sessiebestand is niet beschikbaar op deze computer.",
   "error.provider.piResumeCancelled": "Pi heeft het hervatten van de sessie geannuleerd. Probeer het opnieuw.",
   "error.provider.piSessionIdentity": "Pi gaf een andere sessie terug. De opgeslagen sessie is niet vervangen.",
@@ -587,6 +694,7 @@ export const messages = {
   "error.provider.museRequestUnsupported": "Niet-ondersteund serververzoek van Muse.",
   "error.provider.museConnectionFailed":
     "Verbinding met Muse is mislukt. Hervat het gesprek om de opgeslagen geschiedenis te herstellen.",
+  "error.provider.museChatStopped": "Muse is tijdens dit antwoord gestopt. Stuur je bericht opnieuw.",
   "error.provider.museUnknownSession": "Onbekende Muse-sessie.",
   "error.provider.museInvalidToolResult": "Ongeldig resultaat van een OpenBot-tool.",
   "error.provider.museMcpRequired": "Muse moet MCP-servers per sessie ondersteunen.",
@@ -613,6 +721,12 @@ export const messages = {
   "error.provider.museSignIn": "Log in bij Muse op de hostcomputer om door te gaan.",
   "error.provider.inceptionSignIn": "Voeg een Inception-API-sleutel toe om door te gaan.",
   "error.provider.deepseekSignIn": "Voeg een DeepSeek-API-sleutel toe om door te gaan.",
+  "error.provider.openrouterKeyLimit":
+    "Dit verzoek overschrijdt de bestedingslimiet van de opgeslagen OpenRouter-API-sleutel. Controleer de limiet op de pagina Keys in OpenRouter.",
+  "error.provider.openrouterInFlightBudget":
+    "Je actieve verzoeken hebben de tijdelijke bestedingslimiet van OpenRouter bereikt. Wacht even en probeer het opnieuw.",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter heeft dit verzoek geweigerd. Controleer in OpenRouter de limiet van de API-sleutel onder Keys en het saldo onder Credits. Je kunt ook een goedkoper model proberen.",
   "error.provider.openrouterSignIn": "Voeg een OpenRouter-API-sleutel toe om door te gaan.",
   "error.provider.terminalLoginFailed":
     "De inlogterminal kon niet openen. Open de CLI van de aanbieder op deze host, log daar in en vernieuw daarna de aanbieders.",

@@ -113,6 +113,10 @@ function elevenLabsFailure(code: ElevenLabsError["code"]): ReplyVoiceFailure {
 let nextReading = 0;
 let replaceActive: (() => void) | null = null;
 
+export function replyReadingActive(): boolean {
+  return replaceActive !== null;
+}
+
 export function readReply(markdown: string, handlers: ReplyHandlers, choice?: ReplyVoiceChoice): ReplyReading {
   const reading = streamReply(handlers, choice);
   reading.update(markdown, true);
@@ -271,8 +275,8 @@ export function streamReply(handlers: ReplyHandlers, choice?: ReplyVoiceChoice):
   const update = (markdown: string, isComplete: boolean, settled = false) => {
     if (ended || complete) return;
     markdownSoFar = markdown;
-    const rest = liveSpeechParts(markdown.slice(settledLength), SPEECH_LIMITS.maximumTextLength);
-    const fixed = [...settledParts, ...(isComplete || settled ? rest : rest.slice(0, -1))];
+    const rest = liveSpeechParts(markdown.slice(settledLength), SPEECH_LIMITS.maximumTextLength, isComplete || settled);
+    const fixed = [...settledParts, ...rest];
     if (settled) {
       settledLength = markdown.length;
       settledParts = fixed;

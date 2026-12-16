@@ -9,6 +9,7 @@ import {
   type BillingSubscriptionStatus,
   isStripeCheckoutUrl,
 } from "./billing";
+import { parseConfiguredServer } from "./configured-server";
 import { isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "./runtime-values";
 
 export type LicenseTier = "starter" | "team";
@@ -54,7 +55,7 @@ export const ORDER_METADATA = {
 } as const;
 
 export const LICENSE_INCLUDED_USERS = 2;
-export const LICENSE_MAX_USERS = 10;
+export const LICENSE_MAX_USERS = 25;
 export const LICENSE_SITES_PER_USER = 3;
 export const LICENSE_DEVICES_PER_USER = 3;
 export const LICENSE_YEAR_DISCOUNT_PERCENT = 20;
@@ -429,19 +430,24 @@ export function parseLicenseOrder(value: unknown): LicenseOrder | null {
 }
 
 export interface PricingOrder {
+  configuration?: string;
   server: BillingPlanId | null;
   license: LicenseOrder | null;
   interval: BillingInterval;
   currency: BillingCurrency;
 }
 
-export const PRICING_ORDER_PARAMS = ["plan", "license", "users", "interval", "currency"] as const;
+export const PRICING_ORDER_PARAMS = ["plan", "configuration", "license", "users", "interval", "currency"] as const;
 
 export function pricingOrderSearch(
   order: PricingOrder,
 ): Partial<Record<(typeof PRICING_ORDER_PARAMS)[number], string | number>> {
   return {
-    ...(order.server ? { plan: order.server } : {}),
+    ...(order.configuration
+      ? { plan: "custom", configuration: order.configuration }
+      : order.server
+        ? { plan: order.server }
+        : {}),
     ...(order.license ? { license: order.license.tier, users: order.license.users } : {}),
     interval: order.interval,
     currency: order.currency,
@@ -454,6 +460,13 @@ export function parsePricingOrder(params: URLSearchParams): PricingOrder | null 
   const interval = params.get("interval");
   const currency = params.get("currency");
   if (!isOneOf(BILLING_INTERVALS, interval) || !isOneOf(BILLING_CURRENCIES, currency)) return null;
+  const configuration = params.get("configuration");
+  if (plan === "custom") {
+    if (!configuration || tier || interval !== "month" || parseConfiguredServer(configuration)?.currency !== currency)
+      return null;
+    return { server: "pro", license: null, configuration, interval, currency };
+  }
+  if (configuration !== null) return null;
   if (plan !== null && !isOneOf(BILLING_PLAN_IDS, plan)) return null;
   const license = tier === null ? null : parseLicenseOrder({ tier, users: Number(params.get("users")) });
   if (tier !== null && license === null) return null;

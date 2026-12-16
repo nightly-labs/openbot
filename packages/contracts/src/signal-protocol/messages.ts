@@ -1,8 +1,9 @@
 import type { DiscordDelivery } from "./discord-api";
 import type { GitHubDeliveryStatus } from "./github-route";
 import type { TelegramCallFailure, TelegramCallMethod, TelegramCallParams, TelegramCallResult } from "./telegram-route";
-import type { RemoteMemberRole } from "./ticket";
-import type { WebhookSignatureFormat } from "./webhook-route";
+import type { RemoteClientRole } from "./ticket";
+import type { WatchRelayHostStatus } from "./watch-relay";
+import type { WebhookBodyType, WebhookSignatureFormat } from "./webhook-route";
 
 export const SIGNAL_PROTOCOL_VERSION = 1;
 export type SignalProtocolVersion = typeof SIGNAL_PROTOCOL_VERSION;
@@ -18,13 +19,35 @@ export const SIGNAL_CLIENT_RECONNECT_GRACE_MS = 10 * 60_000;
 
 export const SIGNAL_NO_READY_CLOSE_CODE = "no-ready";
 
+export const SIGNAL_GO_AWAY_CAPABILITY = "go-away";
+export const SIGNAL_RESUME_FROM_CAPABILITY = "resume-from";
+export const SIGNAL_HOME_WATCH_CAPABILITY = "home-watch";
+export const SIGNAL_TEAM_RELAY_CAPABILITY = "team-relay-v1";
+export const SIGNAL_TEAM_RELAY_PATH = "/v1/team-relay";
+export const SIGNAL_TEAM_RELAY_READY = "ready";
+export const SIGNAL_TEAM_RELAY_FRAME_LIMIT = 32 * 1024;
+export const SIGNAL_TEAM_RELAY_GRANT_PATTERN = /^r_[A-Za-z0-9_-]{43}$/u;
+export const SIGNAL_GO_AWAY_WITHIN_MS_LIMIT = 10 * 60_000;
+
+export const SIGNAL_SESSIONS_ENDED_LIMIT = 256;
+
 export type SignalPeer = "host" | "client" | "ingress";
 
-export const SLACK_DELIVERY_BODY_BYTES_LIMIT = 64 * 1024;
+export const INGRESS_ROUTES_CAPABILITY = "ingress-routes";
+
+export const INGRESS_ROUTES_STATUSES = ["accepted", "refused"] as const;
+
+export type IngressRoutesStatus = (typeof INGRESS_ROUTES_STATUSES)[number];
+
+export const SLACK_DELIVERY_BODY_BYTES_LIMIT = 512 * 1024;
+
+export const SLACK_LEGACY_DELIVERY_BODY_BYTES_LIMIT = 64 * 1024;
 
 export const SLACK_DELIVERY_RESPONSE_BYTES_LIMIT = 4 * 1024;
 
-export const WEBHOOK_DELIVERY_BODY_BYTES_LIMIT = 64 * 1024;
+export const WEBHOOK_DELIVERY_BODY_BYTES_LIMIT = 512 * 1024;
+
+export const WEBHOOK_LEGACY_DELIVERY_BODY_BYTES_LIMIT = 64 * 1024;
 
 export const QUEUED_DELIVERY_SEALED_LIMIT = 512 * 1024;
 
@@ -83,6 +106,8 @@ export type SignalClientMessage =
       peer: SignalPeer;
       token: string;
       multiplex?: boolean;
+      teamRelay?: boolean;
+      peerClients?: boolean;
       waitForHost?: boolean;
       slackRoute?: string;
       discordRoute?: string;
@@ -91,6 +116,12 @@ export type SignalClientMessage =
       telegramRoute?: string;
       queueKey?: string;
       webhookFormats?: string[];
+      watchRelay?: boolean;
+      goAway?: boolean;
+      resumeFrom?: string;
+      ingressResume?: boolean;
+      largeSlackBodies?: boolean;
+      largeWebhookBodies?: boolean;
     }
   | {
       type: "telegram-call";
@@ -110,6 +141,14 @@ export type SignalClientMessage =
     }
   | { type: "queued-delivery-ack"; version: SignalProtocolVersion; id: string }
   | {
+      type: "ingress-routes";
+      version: SignalProtocolVersion;
+      requestId: string;
+      webhookRoute?: string;
+      githubRoute?: string;
+      telegramRoute?: string;
+    }
+  | {
       type: "webhook-delivery-result";
       version: SignalProtocolVersion;
       requestId: string;
@@ -121,9 +160,19 @@ export type SignalClientMessage =
       requestId: string;
       status: GitHubDeliveryStatus;
     }
+  | {
+      type: "watch-delivery-result";
+      version: SignalProtocolVersion;
+      requestId: string;
+      status: WatchRelayHostStatus;
+      sealed?: string;
+    }
+  | { type: "team-relay-request"; version: SignalProtocolVersion; connectionId: string }
   | SignalRelayMessage;
 
 export type SignalServerMessage =
+  | { type: "team-relay-unavailable"; version: SignalProtocolVersion; connectionId: string }
+  | { type: "team-relay-grant"; version: SignalProtocolVersion; connectionId: string; grant: string }
   | { type: "account-profile-changed"; version: SignalProtocolVersion }
   | { type: "account-servers-changed"; version: SignalProtocolVersion }
   | {
@@ -135,15 +184,18 @@ export type SignalServerMessage =
       capabilities?: string[];
       reconnectGraceMs?: number;
     }
-  | { type: "host-waiting"; version: SignalProtocolVersion; resumeToken: string }
+  | { type: "host-waiting"; version: SignalProtocolVersion; resumeToken: string; capabilities?: string[] }
+  | { type: "go-away"; version: SignalProtocolVersion; withinMs: number }
+  | { type: "sessions-ended"; version: SignalProtocolVersion; sessionIds: string[] }
   | {
       type: "peer-ready";
+      teamRelay?: boolean;
       version: SignalProtocolVersion;
       connectionId: string;
       sessionId: string;
       userId: string;
       membershipId: string;
-      role: RemoteMemberRole;
+      role: RemoteClientRole;
       sessionExpiresAt: number;
       resumed: boolean;
     }
@@ -174,6 +226,8 @@ export type SignalServerMessage =
   | { type: "discord-session"; version: SignalProtocolVersion; token: string; guilds: string[] }
   | { type: "webhook-ready"; version: SignalProtocolVersion }
   | { type: "github-ready"; version: SignalProtocolVersion }
+  | { type: "ingress-routes-result"; version: SignalProtocolVersion; requestId: string; status: IngressRoutesStatus }
+  | { type: "ingress-resume"; version: SignalProtocolVersion; token: string; expiresAt: number }
   | {
       type: "github-delivery";
       version: SignalProtocolVersion;
@@ -185,6 +239,15 @@ export type SignalServerMessage =
   | { type: "discord-delivery"; version: SignalProtocolVersion; guildId: string; delivery: DiscordDelivery }
   | { type: "queued-delivery"; version: SignalProtocolVersion; id: string; sealed: string }
   | {
+      type: "watch-delivery";
+      version: SignalProtocolVersion;
+      requestId: string;
+      ticket: string;
+      ts: number;
+      proof: string;
+      sealed: string;
+    }
+  | {
       type: "webhook-delivery";
       version: SignalProtocolVersion;
       requestId: string;
@@ -194,5 +257,6 @@ export type SignalServerMessage =
       signature: string;
       bodyBase64: string;
       format?: WebhookSignatureFormat;
+      bodyType?: WebhookBodyType;
     }
   | SignalRelayMessage;

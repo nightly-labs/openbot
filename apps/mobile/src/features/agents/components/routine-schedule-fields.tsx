@@ -1,4 +1,3 @@
-import { Host } from "@expo/ui";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import {
@@ -21,10 +20,11 @@ import { SettingsRow, SettingsSection } from "@/features/settings/components/set
 import { SettingsPicker } from "@/features/settings/components/settings-controls";
 import { AppSwitch } from "@/shared/components/app-switch";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
+import { SwitchHost } from "@/shared/components/switch-host";
 import { haptics } from "@/shared/lib/haptics";
 import { useNativeLabelFont } from "@/shared/lib/native-label-font";
 import { useText } from "@/shared/lib/text";
-import { RoutineTimePicker } from "./routine-schedule-time";
+import { RoutineDatePicker, RoutineTimePicker } from "./routine-schedule-time";
 
 const PROBLEM_TEXT = {
   invalidDate: "mobile.agent.record.problem.invalidDate",
@@ -104,7 +104,7 @@ export function RoutineScheduleFields({
           {daysRow(draft.days, (days) => onChange({ ...draft, days }))}
           <SettingsRow
             trailing={
-              <Host matchContents colorScheme={colorScheme}>
+              <SwitchHost matchContents colorScheme={colorScheme}>
                 <AppSwitch
                   label={t("mobile.agent.record.allDay")}
                   value={draft.window === null}
@@ -118,7 +118,7 @@ export function RoutineScheduleFields({
                     )
                   }
                 />
-              </Host>
+              </SwitchHost>
             }
           >
             <Typography.Paragraph>{t("mobile.agent.record.allDay")}</Typography.Paragraph>
@@ -230,6 +230,12 @@ export function RoutineScheduleFields({
       hint = t("mobile.agent.record.cronHint");
       break;
     case "once":
+      fields = (
+        <>
+          <RoutineDatePicker date={draft.date} disabled={disabled} onChange={(date) => onChange({ ...draft, date })} />
+          {timeRow(draft.time, (time) => onChange({ ...draft, time }))}
+        </>
+      );
       break;
   }
 

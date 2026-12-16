@@ -84,6 +84,7 @@ const env = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" };
 await run(WRANGLER, ["d1", "migrations", "apply", "openbot-auth", "--local", "--persist-to", state, "-c", config], {
   cwd: work,
   env,
+  maxBuffer: 64 * 1024 * 1024,
 });
 const proxy = await getPlatformProxy<{ DB: D1Database }>({
   configPath: config,
@@ -170,6 +171,19 @@ async function seed(hostId: string) {
     );
   const events = async () =>
     Number((await d1.prepare("SELECT COUNT(*) AS count FROM remote_auth_events").first())?.count);
+  const revokeEvents = async () =>
+    Number(
+      (
+        await d1
+          .prepare(
+            `SELECT COUNT(*) AS count FROM remote_auth_events
+              WHERE json_extract(payload, '$.type') = 'remote-membership-revoked'
+                AND json_extract(payload, '$.membershipId') = ?`,
+          )
+          .bind(memberId)
+          .first()
+      )?.count,
+    );
   const openSession = async () => {
     const sessionId = crypto.randomUUID();
     await d1
@@ -192,6 +206,7 @@ async function seed(hostId: string) {
     read,
     epoch,
     events,
+    revokeEvents,
     openSession,
     sessionEnded,
   };
@@ -316,7 +331,13 @@ async function removalWinsOverAConcurrentRoleChange() {
     const change = await outcome(
       plane.changeMembership(host.adminA, { hostId: host.hostId, membershipId: host.memberId, role: "admin" }),
     );
-    return { seenByB, change, promoted: await host.read(), epoch: await host.epoch() };
+    return {
+      seenByB,
+      change,
+      promoted: await host.read(),
+      epoch: await host.epoch(),
+      revokeEvents: await host.revokeEvents(),
+    };
   });
   tick();
   const removal = await outcome(
@@ -340,10 +361,12 @@ async function removalWinsOverAConcurrentRoleChange() {
   check("role race: the member is revoked", after.status === "revoked" && after.removed_at !== null, after);
   check("role race: the removal keeps the newer role", after.role === "admin", after);
   const epoch = await host.epoch();
-  check("role race: the removal bumps the host auth epoch", epoch === during.epoch + 1, {
-    before: during.epoch,
-    after: epoch,
-  });
+  const revokeEvents = await host.revokeEvents();
+  check(
+    "role race: the removal keeps the host auth epoch and queues one membership revoke",
+    epoch === during.epoch && revokeEvents === during.revokeEvents + 1,
+    { epochBefore: during.epoch, epochAfter: epoch, revokeEventsBefore: during.revokeEvents, revokeEvents },
+  );
 }
 
 const scenarios = [

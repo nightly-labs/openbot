@@ -26,8 +26,10 @@ export function usePluginConnect(serverId: string, app: MobilePluginApp | null, 
   const relay = useMcpSignInRelay(serverId);
   const [ownState, setState] = useState<PluginConnectState>({ phase: "idle" });
   const [ownError, setError] = useState<string | null>(null);
+  const [ownCause, setCause] = useState<unknown>(undefined);
   const state: PluginConnectState = relay.state.phase === "idle" ? ownState : relay.state;
   const error = ownError ?? relay.error;
+  const errorCause = ownError ? ownCause : undefined;
 
   async function save(config: McpServerConfig) {
     const list = await saveMcpServer(config, serverId);
@@ -44,6 +46,7 @@ export function usePluginConnect(serverId: string, app: MobilePluginApp | null, 
 
   async function run(operation: () => Promise<void>) {
     setError(null);
+    setCause(undefined);
     relay.setError(null);
     setState({ phase: "working" });
     try {
@@ -54,6 +57,7 @@ export function usePluginConnect(serverId: string, app: MobilePluginApp | null, 
     } catch (cause) {
       if (!relay.mounted.current) return;
       void haptics.notification("error");
+      setCause(cause);
       setError(errorMessage(cause, t("mobile.marketplace.app.connectFailed")));
       setState({ phase: "idle" });
     }
@@ -66,6 +70,7 @@ export function usePluginConnect(serverId: string, app: MobilePluginApp | null, 
     if (method.kind === "key") {
       const invalidLink = pluginKeyLinkError(base, method.flow, values);
       if (invalidLink) {
+        setCause(undefined);
         setError(t("mobile.marketplace.app.linkInvalid", { hostname: new URL(base.url).hostname }));
         return;
       }
@@ -80,8 +85,9 @@ export function usePluginConnect(serverId: string, app: MobilePluginApp | null, 
 
   async function paste(address: string) {
     setError(null);
+    setCause(undefined);
     await relay.paste(address);
   }
 
-  return { state, error, connect, paste, pasting: relay.pasting, reopen: relay.reopen };
+  return { state, error, errorCause, connect, paste, pasting: relay.pasting, reopen: relay.reopen };
 }

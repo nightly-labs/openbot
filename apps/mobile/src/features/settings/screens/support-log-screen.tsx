@@ -47,7 +47,7 @@ const sameBlock = (previous: LogBlockProps, next: LogBlockProps) =>
 
 const LogBlock = memo(function LogBlock({ entries }: LogBlockProps) {
   return (
-    <View className="gap-1">
+    <View className="gap-1" collapsable={false}>
       {[...entries].reverse().map((entry) => (
         <Typography.Paragraph
           key={entry.id}

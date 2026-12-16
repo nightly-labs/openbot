@@ -1,0 +1,15 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.5.13/schema.json",
+  "extends": ["./biome.json"],
+  "linter": {
+    "rules": {
+      "nursery": {
+        "noFloatingPromises": "error",
+        "noMisleadingReturnType": "error"
+      },
+      "suspicious": {
+        "noImportCycles": "error"
+      }
+    }
+  }
+}

@@ -3,11 +3,13 @@ import { Effect, Schema } from "effect";
 import { CONTACT_LIMITS, contactTopicLabel } from "../lib/contact";
 import { AuthServiceError, emailDeliveryFailure, isEmailDeliveryFailure, normalizeEmail } from "./auth-service";
 import { sha256 } from "./crypto";
+import { SOURCE_IP_RETRY_AFTER_SECONDS, type SourceIpAllowance } from "./source-ip-rate-limit";
 import type { AuthRepository, ContactMessageDelivery } from "./types";
 
 export interface ContactMessageServices {
   repository: Pick<AuthRepository, "incrementRateLimit">;
   now: () => number;
+  allowSourceIp: SourceIpAllowance;
   delivery: () => ContactMessageDelivery | null;
 }
 
@@ -28,6 +30,9 @@ export const sendContactMessage = Effect.fn("ContactMessage.send")(function* (
   input: DynamicRecord,
   sourceIp: string,
 ) {
+  if (!(yield* services.allowSourceIp(`contact:ip:${sourceIp}`))) {
+    return yield* contactRateLimited(SOURCE_IP_RETRY_AFTER_SECONDS);
+  }
   const invalid = () => new AuthServiceError(400, "invalid_contact", "The message is invalid.");
   const body = yield* Schema.decodeUnknownEffect(ContactForm)(input).pipe(Effect.mapError(invalid));
   const name = optionalLine(body.name, CONTACT_LIMITS.name);
@@ -50,12 +55,7 @@ export const sendContactMessage = Effect.fn("ContactMessage.send")(function* (
   for (const [key, limit] of limits) {
     const result = yield* services.repository.incrementRateLimit(yield* sha256(key), windowStart, limit);
     if (!result.allowed) {
-      return yield* new AuthServiceError(
-        429,
-        "contact_rate_limited",
-        "Too many messages were sent. Try again later.",
-        Math.max(1, Math.ceil((windowStart + RATE_WINDOW_MS - now) / 1_000)),
-      );
+      return yield* contactRateLimited(Math.max(1, Math.ceil((windowStart + RATE_WINDOW_MS - now) / 1_000)));
     }
   }
 
@@ -72,6 +72,15 @@ export const sendContactMessage = Effect.fn("ContactMessage.send")(function* (
       ),
     );
 });
+
+function contactRateLimited(retryAfterSeconds: number): AuthServiceError {
+  return new AuthServiceError(
+    429,
+    "contact_rate_limited",
+    "Too many messages were sent. Try again later.",
+    retryAfterSeconds,
+  );
+}
 
 function optionalLine(value: string | undefined, limit: number): string | null | undefined {
   const trimmed = value?.trim() ?? "";

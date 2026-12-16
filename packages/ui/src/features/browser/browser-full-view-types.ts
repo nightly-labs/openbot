@@ -1,7 +1,14 @@
-import type { BrowserControlSession, BrowserTab, BrowserTabAgent, BrowserTabLabel } from "@openbot/contracts/ipc";
+import type {
+  BrowserControlSession,
+  BrowserPreview,
+  BrowserTab,
+  BrowserTabAgent,
+  BrowserTabLabel,
+} from "@openbot/contracts/ipc";
 import type { AppTranslate } from "@openbot/i18n";
 import type { JSX } from "@solidjs/web";
 import type { BrowserViewRuntime } from "./BrowserLiveView";
+import type { BrowserPageMenu } from "./browser-page-cover";
 import type { BrowserHistoryEntry } from "./browser-suggestions";
 import type { BrowserShortcutPlatform } from "./browser-view-shortcuts";
 
@@ -16,8 +23,16 @@ export interface BrowserTeachBarProps {
   onClose: () => void;
 }
 
+interface BrowserPageShownElsewhere {
+  capturePreview?: ((tabId: string) => Promise<BrowserPreview>) | undefined;
+  onShowHere: (tabId: string) => void;
+}
+
 export interface BrowserFullViewProps {
   open: boolean;
+  pane?: boolean | undefined;
+  coveringMenus?: readonly (BrowserPageMenu | undefined)[] | undefined;
+  onOpenFullView?: (() => void) | undefined;
   tabs: readonly BrowserTab[];
   activeTab: BrowserTab | undefined;
   history: readonly BrowserHistoryEntry[];
@@ -40,6 +55,7 @@ export interface BrowserFullViewProps {
   liveViewTabId: string | null;
   liveViewRuntime: BrowserViewRuntime;
   liveViewClipboard: boolean;
+  pageShownElsewhere?: BrowserPageShownElsewhere | undefined;
   canCloseTabs?: boolean;
   canEnterPip?: boolean;
   canOpenWindow?: boolean;
@@ -48,6 +64,8 @@ export interface BrowserFullViewProps {
   onEnterPip: () => void;
   onOpenWindow?: (() => void) | undefined;
   onSignInLocally?: ((tabId: string) => void) | undefined;
+  onHttpSignIn?: ((tabId: string, answer: { username: string; password: string } | null) => Promise<void>) | undefined;
+  onPickElements?: ((tabId: string, picking: boolean) => void) | undefined;
   macWindowControls?: boolean;
   shortcuts?: BrowserShortcutPlatform | undefined;
   teach?: BrowserTeachBarProps | undefined;

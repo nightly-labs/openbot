@@ -36,7 +36,6 @@
   width: var(--openbot-icon-lg);
   height: var(--openbot-icon-lg);
   color: var(--openbot-text-muted);
-  stroke-width: var(--openbot-icon-stroke-lg);
 }
 
 .browser-preview-list > .browser-empty-state > svg {
@@ -116,7 +115,6 @@
 .browser-preview-open-label > svg {
   width: var(--openbot-icon-xs);
   height: var(--openbot-icon-xs);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .browser-preview-open:hover .browser-preview-open-label {
@@ -133,7 +131,6 @@
 .browser-preview-close > svg {
   width: var(--openbot-icon-xs);
   height: var(--openbot-icon-xs);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .browser-preview-card:hover .browser-preview-close,

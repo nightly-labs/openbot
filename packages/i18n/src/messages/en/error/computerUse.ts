@@ -11,4 +11,6 @@ export const messages = defineMessages("error.computerUse", {
   "error.computerUse.socketDirectoryOtherOwner": "The Computer Use socket directory {path} belongs to another user.",
   "error.computerUse.socketDirectoryShared": "The Computer Use socket directory {path} is open to other users.",
   "error.computerUse.socketNotReady": "It did not accept a connection in {seconds} seconds. {reason}",
+  "error.computerUse.stoppedByUser":
+    "The user stopped Computer Use for this agent. Do not use Computer Use again in this turn.",
 });

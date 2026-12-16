@@ -1,5 +1,5 @@
 import type { MessagingPlatform } from "@openbot/contracts/ipc";
-import { Bot, ChevronDown, DropdownMenu, Hash, Input } from "@openbot/ui";
+import { Bot, ChevronDown, DropdownMenu, Hash, Input, TriangleAlert } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
 import { For, Show, untrack } from "solid-js";
 import { useText } from "../../text";
@@ -7,6 +7,15 @@ import { DiscordMark, SlackMark, TelegramMark, WhatsAppMark } from "../settings/
 import { createPickerFades, type PickerGroup, PickerHeading, PickerMenu, PickerRow } from "./WorkflowPicker";
 import { useBoard, type WfnFieldValue } from "./workflow-board";
 import { asString, type Choice, placeKey, useField, usePlace } from "./workflow-node-parts";
+
+export function Warning(props: { children: string }) {
+  return (
+    <p class="wfn-alert" data-tone="warning">
+      <TriangleAlert aria-hidden="true" />
+      <span class="wfn-alert-text">{props.children}</span>
+    </p>
+  );
+}
 
 export function SettingRows(props: { head: JSX.Element; children?: JSX.Element }) {
   return (
@@ -271,6 +280,7 @@ const PLATFORM_MARKS: Record<MessagingPlatform, (props: { class?: string }) => J
   discord: DiscordMark,
   telegram: TelegramMark,
   whatsapp: WhatsAppMark,
+  "whatsapp-agent": WhatsAppMark,
 };
 
 const channelKey = (channelId: string) => JSON.stringify([channelId]);

@@ -68,11 +68,11 @@ const registry = new AttentionRegistry({
   browser: {
     listTabs: () => [tab],
     toolCanUseTab: () => true,
-    beginTakeover: () => Effect.void,
+    beginTakeover: () => Effect.succeed(false),
     endTakeover: (tabId) => endedTakeovers.push(tabId),
   },
   hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },
-  routines: { markNeedsAttention: () => {}, markRunningForTurn: () => {} },
+  routines: { markNeedsAttention: () => {}, markRunningForTurn: () => {}, runsTurn: () => false },
   emit: () => {},
   emitError: () => {},
   emitRuntimeSnapshot: () => snapshotChanged(),

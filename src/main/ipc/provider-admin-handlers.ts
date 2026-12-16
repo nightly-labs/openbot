@@ -22,7 +22,6 @@ import {
   type ProviderRelaySignInStatus,
   type SubmitProviderAccountCodeLoginInput,
   type SubmitProviderCodeLoginInput,
-  withHostProviderAccountModels,
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
@@ -56,10 +55,19 @@ import {
   PROVIDER_ACCOUNT_MODELS_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-account-models-v1";
 import {
+  decodeProviderAccountPoolStrategies,
+  PROVIDER_ACCOUNT_POOL_STRATEGY_CAPABILITY,
+  PROVIDER_ACCOUNT_POOL_STRATEGY_ROUTES,
+} from "@openbot/contracts/team-protocol/provider-account-pool-strategy-v1";
+import {
   PROVIDER_ACCOUNT_POOL_CAPABILITY,
   PROVIDER_ACCOUNT_POOL_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-account-pool-v1";
 import { providerAccountRelay } from "@openbot/contracts/team-protocol/provider-account-relays";
+import {
+  isProviderAccountsReload,
+  type ProviderAccountsReload,
+} from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
 import {
   PROVIDER_ACCOUNTS_CAPABILITY,
   PROVIDER_ACCOUNTS_ROUTES,
@@ -96,11 +104,18 @@ import { PROVIDERS_V4_CAPABILITY, PROVIDERS_V4_ROUTES } from "@openbot/contracts
 import { PROVIDERS_V5_CAPABILITY, PROVIDERS_V5_ROUTES } from "@openbot/contracts/team-protocol/providers-v5";
 import { PROVIDERS_V8_CAPABILITY, PROVIDERS_V8_ROUTES } from "@openbot/contracts/team-protocol/providers-v8";
 import { sourceText } from "@openbot/i18n/source";
+import {
+  loadProviderAccountParts,
+  type ProviderAccountPartLoaders,
+  type ProviderAccountPartsEntry,
+  type ProviderAccountPartsStore,
+} from "@openbot/team-client/team-admin-requests";
 import { Cause, Effect, Exit, Fiber } from "effect";
 import { normalizePastedCode } from "../../backend/agent/cli-code-login";
 import { AgentLifecycleFailed, type AgentService } from "../../backend/agent-service";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { CustomProviderChanges, PeerCustomProviderChanges } from "../custom-provider-changes";
+import type { LocalSignInPages } from "../local-sign-in-pages";
 import type { ProviderCredentialStore } from "../provider-credential-store";
 import type { ProviderRuntimeManager } from "../provider-runtime-manager";
 import {
@@ -138,6 +153,11 @@ import { readRemoteAgentStatus } from "./remote-agent-status";
 import { scopedHandler, scopedQueryHandler } from "./scoped-handler";
 import { isObject, requireString } from "./validation";
 
+function parseProviderAccountsReload(input: unknown): ProviderAccountsReload {
+  if (!isProviderAccountsReload(input)) throw new Error("Provider account parts are not valid.");
+  return input;
+}
+
 interface ProviderAdminRemoteServers {
   supportsCapability(serverId: string, capability: TeamCurrentCapability): boolean;
   request<T>(
@@ -170,6 +190,7 @@ interface ProviderAdminIpcDependencies {
   customProviders: PeerCustomProviderChanges & Pick<CustomProviderChanges, "update">;
   remoteServers: ProviderAdminRemoteServers;
   relay: Pick<SignInRelayClient, "run" | "page" | "open" | "paste">;
+  signInPages: Pick<LocalSignInPages, "paste">;
 }
 
 interface RelayedSignIn {
@@ -186,7 +207,40 @@ export function providerAdminIpcHandlers({
   customProviders,
   remoteServers,
   relay,
+  signInPages,
 }: ProviderAdminIpcDependencies): Pick<IpcGroupHandlers, "providerAdmin"> {
+  const accountParts = new Map<string, ProviderAccountPartsEntry>();
+  function remoteAccountPartLoaders(serverId: string): ProviderAccountPartLoaders<RemoteWorkflowError> {
+    const optional = <T>(capabilities: readonly TeamCurrentCapability[], path: string, decoder: ResponseDecoder<T>) =>
+      capabilities.every((capability) => remoteServers.supportsCapability(serverId, capability))
+        ? remoteServers.request(serverId, path, decoder, { method: "POST", body: {} })
+        : Effect.succeed(null);
+    return {
+      accounts: remoteServers.request(serverId, PROVIDER_ACCOUNTS_ROUTES.list, decodeHostProviderAccountsFromHost, {
+        method: "POST",
+        body: {},
+      }),
+      models: optional(
+        [PROVIDER_ACCOUNT_MODELS_CAPABILITY],
+        PROVIDER_ACCOUNT_MODELS_ROUTES.list,
+        decodeHostProviderAccountModels,
+      ),
+      pools: optional(
+        [PROVIDER_ACCOUNT_POOL_CAPABILITY],
+        PROVIDER_ACCOUNT_POOL_ROUTES.list,
+        decodeHostProviderAccountPools,
+      ),
+      liveVoice: optional([LIVE_VOICE_ACCOUNT_CAPABILITY], LIVE_VOICE_ACCOUNT_ROUTES.settings, (value) => ({
+        accountId: decodeLiveVoiceAccount(value),
+      })),
+      poolStrategies: optional(
+        [PROVIDER_ACCOUNT_POOL_CAPABILITY, PROVIDER_ACCOUNT_POOL_STRATEGY_CAPABILITY],
+        PROVIDER_ACCOUNT_POOL_STRATEGY_ROUTES.list,
+        decodeProviderAccountPoolStrategies,
+      ),
+    };
+  }
+
   function remote<T>(serverId: string, path: string, body: unknown, decoder: ResponseDecoder<T>): Promise<T> {
     if (!remoteServers.supportsCapability(serverId, PROVIDERS_ADMIN_CAPABILITY))
       throw new Error(sourceText("error.provider.localOnly"));
@@ -347,7 +401,7 @@ export function providerAdminIpcHandlers({
   return {
     providerAdmin: {
       startCodeLogin: scopedHandler(parseProviderId, {
-        local: (provider) => runCauseEffect(service.startProviderCodeLogin(provider)),
+        local: (provider) => runCauseEffect(service.startProviderCodeLogin(provider, true)),
         remote: (provider, serverId) =>
           remote(serverId, signInRoutes(serverId, provider).codeLoginStart, { provider }, decodeProviderCodeLoginStart),
       }),
@@ -377,55 +431,15 @@ export function providerAdminIpcHandlers({
       cancelHostSignIn: hostSignIn((provider, serverId) =>
         remoteChange(serverId, PROVIDER_HOST_SIGN_IN_ROUTES.cancel, { provider }),
       ),
-      accounts: scopedQueryHandler({
+      accounts: scopedHandler(parseProviderAccountsReload, {
         local: () => Promise.reject(new Error(sourceText("error.team.providersUnsupported"))),
-        remote: (serverId) => {
+        remote: (reload, serverId) => {
           requireAccounts(serverId);
-          const list = remoteServers.request(
-            serverId,
-            PROVIDER_ACCOUNTS_ROUTES.list,
-            decodeHostProviderAccountsFromHost,
-            {
-              method: "POST",
-              body: {},
-            },
-          );
-          const models = remoteServers.supportsCapability(serverId, PROVIDER_ACCOUNT_MODELS_CAPABILITY)
-            ? remoteServers
-                .request(serverId, PROVIDER_ACCOUNT_MODELS_ROUTES.list, decodeHostProviderAccountModels, {
-                  method: "POST",
-                  body: {},
-                })
-                .pipe(Effect.orElseSucceed(() => null))
-            : Effect.succeed(null);
-          const pools = remoteServers.supportsCapability(serverId, PROVIDER_ACCOUNT_POOL_CAPABILITY)
-            ? remoteServers
-                .request(serverId, PROVIDER_ACCOUNT_POOL_ROUTES.list, decodeHostProviderAccountPools, {
-                  method: "POST",
-                  body: {},
-                })
-                .pipe(Effect.orElseSucceed(() => null))
-            : Effect.succeed(null);
-          const liveVoice = remoteServers.supportsCapability(serverId, LIVE_VOICE_ACCOUNT_CAPABILITY)
-            ? remoteServers
-                .request(serverId, LIVE_VOICE_ACCOUNT_ROUTES.settings, decodeLiveVoiceAccount, {
-                  method: "POST",
-                  body: {},
-                })
-                .pipe(
-                  Effect.map((accountId) => ({ accountId })),
-                  Effect.orElseSucceed(() => null),
-                )
-            : Effect.succeed(null);
-          return runCauseEffect(
-            Effect.all([list, models, pools, liveVoice], { concurrency: "unbounded" }).pipe(
-              Effect.map(([accounts, extra, pooled, voice]) => {
-                const withModels = extra ? withHostProviderAccountModels(accounts, extra) : accounts;
-                const withPools = pooled ? { ...withModels, pools: pooled } : withModels;
-                return voice ? { ...withPools, liveVoiceAccount: voice.accountId } : withPools;
-              }),
-            ),
-          );
+          const store: ProviderAccountPartsStore = {
+            current: () => accountParts.get(serverId) ?? null,
+            save: (entry) => accountParts.set(serverId, entry),
+          };
+          return runCauseEffect(loadProviderAccountParts(remoteAccountPartLoaders(serverId), reload, store));
         },
       }),
       accountUsage: accountsQuery(PROVIDER_ACCOUNTS_ROUTES.usage, decodeHostProviderAccountUsage),
@@ -486,14 +500,28 @@ export function providerAdminIpcHandlers({
       removeAccount: accountsRequest(parseRemoveProviderAccountInput, PROVIDER_ACCOUNTS_ROUTES.remove, acceptEmpty),
       setAccountPool: scopedHandler(parseSetProviderAccountPoolInput, {
         local: () => Promise.reject(new Error(sourceText("error.team.providersUnsupported"))),
-        remote: (input, serverId) => {
+        remote: ({ strategy, ...input }, serverId) => {
           if (!remoteServers.supportsCapability(serverId, PROVIDER_ACCOUNT_POOL_CAPABILITY))
             throw new Error(sourceText("error.team.providersUnsupported"));
+          const update = remoteServers.request(serverId, PROVIDER_ACCOUNT_POOL_ROUTES.update, acceptEmpty, {
+            method: "POST",
+            body: input,
+          });
+          const withStrategy =
+            strategy &&
+            input.enabled &&
+            remoteServers.supportsCapability(serverId, PROVIDER_ACCOUNT_POOL_STRATEGY_CAPABILITY);
           return runCauseEffect(
-            remoteServers.request(serverId, PROVIDER_ACCOUNT_POOL_ROUTES.update, acceptEmpty, {
-              method: "POST",
-              body: input,
-            }),
+            withStrategy
+              ? update.pipe(
+                  Effect.andThen(
+                    remoteServers.request(serverId, PROVIDER_ACCOUNT_POOL_STRATEGY_ROUTES.update, acceptEmpty, {
+                      method: "POST",
+                      body: { provider: input.provider, strategy },
+                    }),
+                  ),
+                )
+              : update,
           );
         },
       }),
@@ -572,9 +600,10 @@ export function providerAdminIpcHandlers({
         return { page: running.result ? null : relay.page(key), result: running.result };
       }),
       openRelaySignIn: relaySignIn(parseProviderId, (provider, serverId) => relay.open(relayKey(serverId, provider))),
-      pasteRelaySignIn: relaySignIn(parsePasteRelaySignInInput, ({ provider, address }, serverId) =>
-        relay.paste(relayKey(serverId, provider), address),
-      ),
+      pasteRelaySignIn: scopedHandler(parsePasteRelaySignInInput, {
+        local: ({ provider, address }) => runCauseEffect(signInPages.paste(provider, address)),
+        remote: ({ provider, address }, serverId) => relay.paste(relayKey(serverId, provider), address),
+      }),
       cancelRelaySignIn: relaySignIn(parseProviderId, async (provider, serverId) => {
         await stopRelay(relayKey(serverId, provider));
         return runCauseEffect(readRemoteAgentStatus(remoteServers, serverId));

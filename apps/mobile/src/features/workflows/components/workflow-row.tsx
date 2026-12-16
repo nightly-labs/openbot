@@ -1,8 +1,5 @@
 import type { WorkflowSummary } from "@openbot/contracts/ipc";
 import { Typography } from "heroui-native";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
-import Pin from "lucide-react-native/icons/pin";
-import Waypoints from "lucide-react-native/icons/waypoints";
 import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
@@ -14,6 +11,7 @@ import { isAndroid, longPressDelay } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { typeScale } from "@/shared/lib/type-scale";
+import { ChevronRight, Pin, Waypoints } from "@/shared/ui/icons";
 
 export type WorkflowRowAction = "pin" | "run" | "edit";
 
@@ -108,11 +106,11 @@ export function WorkflowRow({
             className="items-center justify-center"
             style={{ width: 32, height: 32, borderRadius: 9, backgroundColor: String(iconBackground) }}
           >
-            <Waypoints color={String(iconColor)} size={18} strokeWidth={1.9} />
+            <Waypoints color={String(iconColor)} size={18} />
           </View>
           <View className="min-w-0 flex-1">
             <View className="flex-row items-center gap-1.5">
-              {pinned ? <Pin color={String(muted)} size={13} strokeWidth={2.2} /> : null}
+              {pinned ? <Pin color={String(muted)} size={13} /> : null}
               <Typography.Paragraph className="min-w-0 shrink" numberOfLines={1} style={typeScale.rowTitle}>
                 {workflow.title}
               </Typography.Paragraph>
@@ -125,7 +123,7 @@ export function WorkflowRow({
               {status}
             </Typography.Paragraph>
           </View>
-          <ChevronRight color={String(muted)} size={18} strokeWidth={1.5} style={MIRROR_IN_RTL} />
+          <ChevronRight color={String(muted)} size={18} style={MIRROR_IN_RTL} />
         </Pressable>
       </MenuView>
     </View>

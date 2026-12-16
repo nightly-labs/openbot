@@ -11,24 +11,16 @@ import {
   agentFolderParent,
   agentPermissionLevel,
   agentProviderDescriptor,
+  typedHostFolder,
 } from "@openbot/contracts/ipc";
 import { keepPreviousData, type UseQueryResult, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import { Button, Typography } from "heroui-native";
+import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Check from "lucide-react-native/icons/check";
-import CornerLeftUp from "lucide-react-native/icons/corner-left-up";
-import Folder from "lucide-react-native/icons/folder";
-import HardDrive from "lucide-react-native/icons/hard-drive";
-import House from "lucide-react-native/icons/house";
-import Lock from "lucide-react-native/icons/lock";
-import Plus from "lucide-react-native/icons/plus";
-import TriangleAlert from "lucide-react-native/icons/triangle-alert";
-import X from "lucide-react-native/icons/x";
 import { useEffect, useState } from "react";
-import { Alert, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { PERMISSION_LABEL, useAgentAdminSettings } from "@/features/agents/components/agent-access-fields";
-import { showFailureAlert } from "@/features/analytics/failure-reports";
+import { showFailureAlert, showWarningAlert } from "@/features/analytics/failure-reports";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
@@ -39,10 +31,14 @@ import {
   useMobileWorkspaceActions,
 } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
+import { LoadFailedView, RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import { Check, CornerLeftUp, Folder, HardDrive, House, Lock, Plus, TriangleAlert, X } from "@/shared/ui/icons";
 
 type BrowseMode = "add" | "exclude" | "locate";
 
@@ -110,6 +106,7 @@ export function AgentFoldersRow({
     <SettingsRow
       leading={<RowIcon icon={Folder} />}
       supportingText={value}
+      disabled={!available}
       onPress={() =>
         router.push({
           pathname: "/agent-info/[agentId]/folders",
@@ -123,7 +120,6 @@ export function AgentFoldersRow({
 }
 
 export function alertFolderFailure(cause: unknown, operation: Parameters<typeof showFailureAlert>[1] = "agent") {
-  void haptics.notification("error");
   const text = currentText();
   showFailureAlert(
     cause,
@@ -171,12 +167,13 @@ export function AgentFolders({
   if (query.isPending) return <Typography.Paragraph>{t("mobile.agent.folders.loading")}</Typography.Paragraph>;
   if (query.isError)
     return (
-      <View className="gap-2">
-        <Typography.Paragraph accessibilityRole="alert">{t("mobile.agent.folders.readFailed")}</Typography.Paragraph>
-        <Button variant="ghost" onPress={() => void query.refetch()}>
-          <Button.Label>{t("mobile.agent.folders.retry")}</Button.Label>
-        </Button>
-      </View>
+      <LoadFailedView
+        icon={Folder}
+        title={t("mobile.agent.folders.readFailed")}
+        error={query.error}
+        retrying={query.isFetching}
+        onRetry={() => void query.refetch()}
+      />
     );
   const list = query.data;
   const names = { workspace: t("mobile.agent.folders.workspace"), shared: t("mobile.agent.folders.shared") };
@@ -197,7 +194,7 @@ export function AgentFolders({
 
   function confirmRemove(path: string) {
     const folder = agentFolderName(path);
-    Alert.alert(
+    showConfirmSheet(
       t("mobile.agent.folders.removeTitle", { folder }),
       t("mobile.agent.folders.removeBody", { agent: agent.name, folder }),
       [
@@ -213,7 +210,7 @@ export function AgentFolders({
 
   function confirmInclude(path: string) {
     const folder = agentFolderName(path);
-    Alert.alert(
+    showConfirmSheet(
       t("mobile.agent.folders.includeTitle", { folder }),
       t("mobile.agent.folders.includeBody", { agent: agent.name, folder }),
       [
@@ -410,7 +407,7 @@ export function AgentFolderBrowser({ agent, available }: { agent: MobileAgent; a
     placeholderData: keepPreviousData,
   });
   const [saving, setSaving] = useState(false);
-  const folder = query.data;
+  const typed = useTypedHostFolder(query);
   const moving = query.isPlaceholderData;
 
   function go(next: string) {
@@ -418,20 +415,21 @@ export function AgentFolderBrowser({ agent, available }: { agent: MobileAgent; a
   }
 
   async function choose(): Promise<void> {
-    if (!folder || moving || saving) return;
+    const target = typed.target;
+    if (!target || moving || saving) return;
     setSaving(true);
     try {
       let list: AgentFolderList;
       let refusal: string | null;
       if (mode === "exclude") {
-        const change = await excludeAgentFolder({ agentId: agent.id, path: folder.path }, agent.serverId);
+        const change = await excludeAgentFolder({ agentId: agent.id, path: target }, agent.serverId);
         list = change.list;
         refusal = exclusionRefusal(change, agent.name);
       } else {
         const change = await addAgentFolder(
           {
             agentId: agent.id,
-            path: folder.path,
+            path: target,
             ...(mode === "locate" && params.replace ? { replace: params.replace } : {}),
           },
           agent.serverId,
@@ -442,8 +440,8 @@ export function AgentFolderBrowser({ agent, available }: { agent: MobileAgent; a
       await queryClient.cancelQueries({ queryKey: foldersKey, exact: true });
       queryClient.setQueryData(foldersKey, list);
       if (refusal) {
-        void haptics.notification("warning");
-        Alert.alert(
+        showWarningAlert(
+          "agent",
           t(mode === "exclude" ? "mobile.agent.folders.notExcludedTitle" : "mobile.agent.folders.notAddedTitle"),
           refusal,
         );
@@ -466,7 +464,7 @@ export function AgentFolderBrowser({ agent, available }: { agent: MobileAgent; a
     <>
       <SheetSaveAction
         dirty
-        canSave={Boolean(folder) && !moving}
+        canSave={Boolean(typed.target) && !moving}
         pending={saving}
         label={t(
           mode === "exclude"
@@ -477,19 +475,38 @@ export function AgentFolderBrowser({ agent, available }: { agent: MobileAgent; a
         )}
         onSave={() => void choose()}
       />
-      <FolderBrowserListing query={query} path={path} busy={saving} onGo={go} />
+      <FolderBrowserListing query={query} path={path} typed={typed} busy={saving} onGo={go} />
     </>
   );
+}
+
+export interface TypedHostFolder {
+  text: string;
+  setText: (text: string) => void;
+  target: string | null;
+}
+
+export function useTypedHostFolder(query: UseQueryResult<AgentFolderBrowse>): TypedHostFolder {
+  const [loaded, setLoaded] = useState<Pick<AgentFolderBrowse, "path" | "home"> | null>(null);
+  const [text, setText] = useState("");
+  useEffect(() => {
+    if (!query.data || query.isPlaceholderData) return;
+    setLoaded({ path: query.data.path, home: query.data.home });
+    setText(query.data.path);
+  }, [query.data, query.isPlaceholderData]);
+  return { text, setText, target: loaded ? (typedHostFolder(text, loaded) ?? loaded.path) : null };
 }
 
 export function FolderBrowserListing({
   query,
   path,
+  typed,
   busy,
   onGo,
 }: {
   query: UseQueryResult<AgentFolderBrowse>;
   path: string | null;
+  typed: TypedHostFolder;
   busy: boolean;
   onGo: (path: string) => void;
 }) {
@@ -502,6 +519,10 @@ export function FolderBrowserListing({
     if (query.data && !query.isPlaceholderData) setPlaces({ home: query.data.home, volumes: query.data.volumes });
   }, [query.data, query.isPlaceholderData]);
   const current = path ?? places?.home;
+  function goTyped() {
+    if (moving || !typed.target || typed.target === folder?.path) return;
+    onGo(typed.target);
+  }
   return (
     <>
       {places ? (
@@ -529,14 +550,25 @@ export function FolderBrowserListing({
       ) : null}
       {query.isPending ? <Typography.Paragraph>{t("mobile.agent.folders.loading")}</Typography.Paragraph> : null}
       {query.isError ? (
-        <View className="gap-2">
-          <Typography.Paragraph accessibilityRole="alert">
-            {t("mobile.agent.folders.browseFailed")}
-          </Typography.Paragraph>
-          <Button variant="ghost" onPress={() => void query.refetch()}>
-            <Button.Label>{t("mobile.agent.folders.retry")}</Button.Label>
-          </Button>
-        </View>
+        <RetryLine
+          message={t("mobile.agent.folders.browseFailed")}
+          retrying={query.isFetching}
+          onRetry={() => void query.refetch()}
+        />
+      ) : null}
+      {typed.target !== null ? (
+        <SheetFormField
+          label={t("mobile.agent.folders.path")}
+          hideLabel
+          appearance="soft"
+          autoCapitalize="none"
+          autoCorrect={false}
+          editable={!busy}
+          returnKeyType="go"
+          value={typed.text}
+          onChangeText={typed.setText}
+          onSubmitEditing={goTyped}
+        />
       ) : null}
       {folder ? (
         <View className="gap-5" accessibilityState={{ busy: moving }}>

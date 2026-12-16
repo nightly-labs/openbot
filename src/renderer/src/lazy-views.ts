@@ -15,6 +15,18 @@ export const CrmPage = lazy(() => import("./features/crm/CrmPage").then((module)
 export const CrmScreen = lazy(() =>
   import("./features/crm/CrmScreen").then((module) => ({ default: module.CrmScreen })),
 );
+export const DashboardPage = lazy(() =>
+  import("./features/dashboard/DashboardPage").then((module) => ({ default: module.DashboardPage })),
+);
+export const DashboardScreen = lazy(() =>
+  import("./features/dashboard/DashboardPage").then((module) => ({ default: module.DashboardScreen })),
+);
+export const EmailPage = lazy(() =>
+  import("./features/email/EmailPage").then((module) => ({ default: module.EmailPage })),
+);
+export const EmailScreen = lazy(() =>
+  import("./features/email/EmailScreen").then((module) => ({ default: module.EmailScreen })),
+);
 export const ServerLibrary = lazy(() =>
   import("./features/files/ServerLibrary").then((module) => ({ default: module.ServerLibrary })),
 );
@@ -85,4 +97,7 @@ export const TasksView = lazy(() =>
 );
 export const ServerOnboarding = lazy(() =>
   import("./features/onboarding/ServerOnboarding").then((module) => ({ default: module.ServerOnboarding })),
+);
+export const WrappedDialog = lazy(() =>
+  import("@openbot/ui/features/wrapped/WrappedDialog").then((module) => ({ default: module.WrappedDialog })),
 );

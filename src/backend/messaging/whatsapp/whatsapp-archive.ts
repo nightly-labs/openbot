@@ -4,7 +4,7 @@ import { join, resolve, sep } from "node:path";
 import { ATTACHMENT_LIMITS } from "@openbot/contracts/input-limits";
 import { createOpenBotLogger } from "@openbot/logging";
 import type { WAMessage } from "@openbot/whatsapp/baileys";
-import type { MessagingHistoryStore } from "../messaging-history-store";
+import type { AuthoredEntry, MessagingHistoryStore } from "../messaging-history-store";
 import type { ContextEntry, HistoryFilter, InboundFile } from "../messaging-types";
 import { downloadWhatsAppMedia } from "./whatsapp-media";
 import type { WhatsAppSession } from "./whatsapp-session";
@@ -46,18 +46,24 @@ export class WhatsAppArchive {
 
   save(chatJid: string, threadKey: string, authorId: string, entry: ContextEntry, media: WAMessage | null): void {
     const saved = this.#write(() =>
-      this.#store.save(this.connectionId, chatJid, threadKey, authorId, entry, new Date(this.#now()).toISOString()),
+      this.#store.save(this.connectionId, chatJid, threadKey, authorId, entry, this.#keptSince(entry.sentAt)),
     );
     if (!saved || !media) return;
     for (const file of entry.files ?? [])
       if (file.size <= ATTACHMENT_LIMITS.fileBytes) this.#enqueue(chatJid, entry.id, file, media);
   }
 
+  #keptSince(sentAt: string): string {
+    const now = this.#now();
+    const sent = Date.parse(sentAt);
+    return new Date(Number.isFinite(sent) ? Math.min(sent, now) : now).toISOString();
+  }
+
   between(chatJid: string, threadKey: string, afterId: string | null, beforeId: string): ContextEntry[] {
     return this.#store.between(this.connectionId, chatJid, threadKey, afterId, beforeId);
   }
 
-  recent(chatJid: string, threadKey: string | null, limit: number, filter: HistoryFilter): ContextEntry[] {
+  recent(chatJid: string, threadKey: string | null, limit: number, filter: HistoryFilter): AuthoredEntry[] {
     return this.#store.recent(this.connectionId, chatJid, threadKey, limit, filter);
   }
 

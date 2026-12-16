@@ -290,6 +290,7 @@ export const MODEL_SWITCH_ITEM_TYPES = {
   "usage-limit-ended": `${MODEL_SWITCH_ITEM_TYPE_PREFIX}usage-limit-ended`,
   "provider-error": `${MODEL_SWITCH_ITEM_TYPE_PREFIX}provider-error`,
   "provider-error-ended": `${MODEL_SWITCH_ITEM_TYPE_PREFIX}provider-error-ended`,
+  "model-removed": `${MODEL_SWITCH_ITEM_TYPE_PREFIX}model-removed`,
 } as const;
 export type ModelSwitchReason = keyof typeof MODEL_SWITCH_ITEM_TYPES;
 
@@ -299,6 +300,7 @@ export function modelSwitchReason(message: ConversationMessage): ModelSwitchReas
   if (message.itemType === MODEL_SWITCH_ITEM_TYPES["usage-limit-ended"]) return "usage-limit-ended";
   if (message.itemType === MODEL_SWITCH_ITEM_TYPES["provider-error"]) return "provider-error";
   if (message.itemType === MODEL_SWITCH_ITEM_TYPES["provider-error-ended"]) return "provider-error-ended";
+  if (message.itemType === MODEL_SWITCH_ITEM_TYPES["model-removed"]) return "model-removed";
   return null;
 }
 
@@ -325,6 +327,7 @@ export function isVaultChangeMarker(message: ConversationMessage): boolean {
 }
 
 export const PLAN_CONTINUATION_ITEM_TYPE = "plan-continuation";
+export const PLAN_STOPPED_ID_SUFFIX = ":plan-stopped";
 
 export function isPlanContinuationMarker(message: ConversationMessage): boolean {
   return (
@@ -332,6 +335,32 @@ export function isPlanContinuationMarker(message: ConversationMessage): boolean 
     message.source === "system" &&
     message.status === "completed" &&
     message.itemType === PLAN_CONTINUATION_ITEM_TYPE
+  );
+}
+
+export function isPlanStoppedNotice(message: ConversationMessage): boolean {
+  return isPlanContinuationMarker(message) && message.id.endsWith(PLAN_STOPPED_ID_SUFFIX);
+}
+
+export const NO_ANSWER_NOTICE_ITEM_TYPE = "no-answer-notice";
+
+export function isNoAnswerNotice(message: ConversationMessage): boolean {
+  return (
+    message.author === "system" &&
+    message.source === "system" &&
+    message.status === "completed" &&
+    message.itemType === NO_ANSWER_NOTICE_ITEM_TYPE
+  );
+}
+
+export const TURN_FAILURE_NOTICE_ITEM_TYPE = "turn-failure-notice";
+
+export function isTurnFailureNotice(message: ConversationMessage): boolean {
+  return (
+    message.author === "system" &&
+    message.source === "system" &&
+    message.status === "completed" &&
+    message.itemType === TURN_FAILURE_NOTICE_ITEM_TYPE
   );
 }
 

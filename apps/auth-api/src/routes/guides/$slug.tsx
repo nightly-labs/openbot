@@ -14,9 +14,12 @@ export const Route = createFileRoute("/guides/$slug")({
   loader: ({ params }) => {
     if (params.slug === "write-a-guide-for-openbot") {
       throw redirect({
-        href: "https://github.com/nightly-labs/openbot/blob/main/CONTRIBUTING.md",
+        href: "https://github.com/openbot-hub/openbot/blob/main/CONTRIBUTING.md",
         statusCode: 308,
       });
+    }
+    if (params.slug === "ai-agent-workflow") {
+      throw redirect({ to: "/guides/$slug", params: { slug: "ai-agent-workflows" }, statusCode: 301 });
     }
 
     return loadGuide(params.slug);

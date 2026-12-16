@@ -8,14 +8,14 @@ import type { TelegramChatState } from "./telegram-chats";
 
 export const TELEGRAM_CALLBACK_PREFIXES = { accept: "a:", decline: "d:", stop: "s:" } as const;
 
-const TELEGRAM_DIRECT_THREAD = "dm";
+export const TELEGRAM_DIRECT_THREAD = "dm";
 
 const START_COMMAND = /^\/start(?:@[A-Za-z0-9_]{1,64})?(?:\s+(\S+))?\s*$/u;
 
 export type TelegramUpdateEvent =
   | { type: "message"; message: InboundMessage }
   | { type: "action"; callbackQueryId: string; action: InboundAction | null }
-  | { type: "removed" }
+  | { type: "removed"; migratedTo: string | null }
   | { type: "renamed"; title: string };
 
 export interface TelegramLink {
@@ -49,7 +49,7 @@ export function telegramUpdateEvent(
   chatId: string,
   state: TelegramChatState,
 ): TelegramUpdateEvent | null {
-  if (telegramRemoval(update, botId, chatId)) return { type: "removed" };
+  if (telegramRemoval(update, botId, chatId)) return { type: "removed", migratedTo: telegramMigration(update, chatId) };
   if (isDynamicRecord(update.my_chat_member)) return null;
   const query = update.callback_query;
   if (isDynamicRecord(query)) return callbackEvent(query, chatId, state);
@@ -77,6 +77,13 @@ export function telegramRemoval(update: DynamicRecord, botId: string, chatId: st
   );
 }
 
+export function telegramMigration(update: DynamicRecord, chatId: string): string | null {
+  const message = update.message;
+  if (!isDynamicRecord(message) || !isDynamicRecord(message.chat) || String(message.chat.id) !== chatId) return null;
+  const target = message.migrate_to_chat_id;
+  return isNumber(target) || isString(target) ? String(target) : null;
+}
+
 function messageEvent(
   message: DynamicRecord,
   botId: string,
@@ -101,20 +108,33 @@ function messageEvent(
   const reply = isDynamicRecord(message.reply_to_message) ? message.reply_to_message : null;
   const replyFrom = reply && isDynamicRecord(reply.from) ? reply.from : null;
   const replyToBot = replyFrom !== null && String(replyFrom.id) === botId;
+  const replyFiles = reply ? inboundFiles(reply) : [];
+  const replyText = reply
+    ? (isString(reply.text) ? reply.text : isString(reply.caption) ? reply.caption : "") || fileNames(replyFiles)
+    : "";
   if (reply && replyFrom && !replyToBot && isNumber(reply.message_id)) {
     const replyAuthor = String(replyFrom.id);
     state.rememberName(replyAuthor, personName(replyFrom));
-    const replyFiles = inboundFiles(reply);
     state.rememberMessage({
       id: String(reply.message_id),
       threadKey,
       authorId: replyAuthor,
       authorName: state.name(replyAuthor) ?? replyAuthor,
-      text: (isString(reply.text) ? reply.text : isString(reply.caption) ? reply.caption : "") || fileNames(replyFiles),
+      text: replyText,
       sentAt: sentAt(reply.date),
       ...(replyFiles.length ? { files: replyFiles } : {}),
     });
   }
+  const quotedText = isDynamicRecord(message.quote) && isString(message.quote.text) ? message.quote.text : "";
+  const replyTo =
+    reply && replyFrom && (quotedText || replyText)
+      ? {
+          authorName: state.name(String(replyFrom.id)) ?? (personName(replyFrom) || String(replyFrom.id)),
+          text: quotedText || replyText,
+          mentionedUserIds: [],
+          sentAt: sentAt(reply.date),
+        }
+      : null;
   const { text, mentioned } = withoutMention(rawText, entities, botId, state.botUsername);
   const files = inboundFiles(message);
   state.rememberMessage({
@@ -142,6 +162,7 @@ function messageEvent(
       text,
       mentionedUserIds: [],
       files,
+      replyTo,
     },
   };
 }

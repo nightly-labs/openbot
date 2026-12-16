@@ -45,11 +45,19 @@ export const messages = {
   "provider.action.copyDiagnostics": "診断情報をコピー",
   "provider.action.cancelRestart": "再起動をキャンセル",
   "provider.restartPending": "現在のタスクが停止した後に再起動します",
+  "provider.endpointWait.title": "エンドポイントの変更は待機中",
+  "provider.endpointWait.agents":
+    "{name} は、{agents} のバックグラウンド作業が止まったときにエンドポイントの変更を読み込みます。作業が静かになってから最大 30 分かかります。",
+  "provider.endpointWait.background":
+    "{name} は、エージェントのバックグラウンド作業が止まったときにエンドポイントの変更を読み込みます。作業が静かになってから最大 30 分かかります。",
+  "provider.endpointWait.restart": "再起動するとすぐに読み込み、その作業を止めます。",
+  "provider.picker.customPendingBackground":
+    "エンドポイントのモデルはまだ読み込まれていません。プロバイダーは、エージェントのバックグラウンド作業が止まったときに読み込みます。対象のエージェントはサーバー設定 > プロバイダーで確認できます。",
   "provider.action.install": "インストール",
   "provider.action.signIn": "サインイン",
   "provider.action.apiKey": "API キー",
   "provider.action.signInWithCode": "コードでログイン",
-  "provider.action.signInMainlandChina": "{site} でログイン (中国)",
+  "provider.action.signInWithCodeAt": "コードでログイン ({site})",
   "provider.action.pasteAddress": "アドレスを貼り付け",
   "provider.aria.download": "{name} をダウンロード",
   "provider.aria.cancel": "{name} をキャンセル",
@@ -65,6 +73,7 @@ export const messages = {
   "provider.aria.install": "{name} をインストール",
   "provider.aria.signIn": "{name} にサインイン",
   "provider.aria.codeFallback": "コードで {name} にログイン",
+  "provider.aria.addressFallback": "{name} のサインインアドレスを貼り付け",
   "provider.aria.moreActions": "{name} のその他の操作",
   "provider.aria.use": "OpenBot で {name} を使用",
   "provider.use.inUseOne":
@@ -93,17 +102,26 @@ export const messages = {
   "provider.codeLogin.pasteExpiresIn": "待機しています。このログインは残り {time} で停止します。",
   "provider.codeLogin.linkTitle": "別のデバイスで {name} にログイン",
   "provider.codeLogin.pageTitle": "{name} にサインイン",
+  "provider.codeLogin.addressDescription":
+    "ブラウザーでサインインを完了してください。サインインが完了すると、このウィンドウは閉じます。",
   "provider.codeLogin.pageDescription":
     "このページは {host} のブラウザーで開いています。ここでサインインしてください。",
   "provider.codeLogin.relayStarting": "{host} で {name} のサインインを開始しています…",
   "provider.codeLogin.pageOpening": "{host} で {name} のサインインページを開いています…",
   "provider.codeLogin.linkStep": "{name} にログインします。OpenBot は自動で続行します。",
+  "provider.codeLogin.thisComputerDescription":
+    "このコンピューターのブラウザーでこのリンクを開いてください。OpenBot はここで待機します。",
+  "provider.codeLogin.copyLink": "リンクをコピー",
   "provider.codeLogin.chatgptDeviceSetting":
     "パソコンの ChatGPT でセキュリティ設定を開き、Codex のデバイスコードによるサインインをオンにします。仕事用アカウントでは、ワークスペースの管理者がオンにします。",
   "provider.useApp.title": "OpenBot アプリで {name} に接続",
   "provider.useApp.description":
     "{name} のサインインは開始したコンピューターに戻るため、ブラウザーのタブでは受け取れません。OpenBot アプリで {name} に接続してください。アプリがサインインを自動で完了します。",
   "provider.useApp.download": "アプリを入手",
+  "provider.region.title": "{name} アカウントはどのサイトですか？",
+  "provider.region.description": "{name} アカウントを作成したサイトを選んでください。",
+  "provider.region.mainlandChina": "{site} (中国)",
+  "provider.region.global": "{site} (グローバル)",
 
   "provider.picker.noEndpoints": "エンドポイントはまだありません",
   "provider.picker.customCounts": "{endpoints} · {agents}",
@@ -172,6 +190,7 @@ export const messages = {
   "provider.effort.xhigh": "最高",
   "provider.effort.max": "最大",
   "provider.effort.ultra": "ウルトラ",
+  "provider.effort.persistent": "持続",
   "provider.museKey.title": "Muse 用の Meta API キー",
   "provider.museKey.description": "ホストに Meta API キーを保存するか、Muse CLI を使ってサインインしてください。",
   "provider.museKey.label": "Meta API キー",
@@ -185,6 +204,18 @@ export const messages = {
   "provider.claudeKey.description":
     "ホストに Anthropic API キーを保存します。Anthropic は各リクエストをキーの API クレジットに請求し、Claude のプランには請求しません。エージェントで使うには、エージェントのモデルメニューで「APIキー」アカウントを選択します。Claude にサインインしていない場合、すべてのエージェントがキーを使います。",
   "provider.claudeKey.label": "Anthropic API キー",
+  "provider.codexAccountKey.description":
+    "Codex はこのアカウント専用としてキーをこのコンピュータに保存します。OpenAI は各リクエストを ChatGPT プランではなくキーに請求します。ほかのアカウントは変わりません。",
+  "provider.codexAccountKey.descriptionHost":
+    "Codex はこのアカウント専用としてキーをホストに保存します。OpenAI は各リクエストを ChatGPT プランではなくキーに請求します。ほかのアカウントは変わりません。",
+  "provider.claudeAccountKey.description":
+    "Claude はこのアカウント専用としてキーをこのコンピュータに保存します。Anthropic は各リクエストを Claude プランではなくキーに請求します。ほかのアカウントは変わりません。",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude はこのアカウント専用としてキーをホストに保存します。Anthropic は各リクエストを Claude プランではなくキーに請求します。ほかのアカウントは変わりません。",
+  "provider.geminiAccountKey.description":
+    "Gemini はこのアカウント専用としてキーをこのコンピュータに保存します。Google は各リクエストを Google AI プランではなくキーに請求します。ほかのアカウントは変わりません。",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini はこのアカウント専用としてキーをホストに保存します。Google は各リクエストを Google AI プランではなくキーに請求します。ほかのアカウントは変わりません。",
   "provider.cursorKey.title": "Cursor API キー",
   "provider.cursorKey.description":
     "2 つ目以降の Cursor アカウントは API キーを使います。Cursor ダッシュボードの Integrations でキーを作成し、ここに貼り付けてください。キーはこのコンピューターに保存されます。",
@@ -225,11 +256,14 @@ export const messages = {
   "provider.account.add": "アカウントを追加",
   "provider.account.addLabel": "別の {name} アカウントを追加",
   "provider.account.addWithCode": "コードでアカウントを追加",
+  "provider.account.addWithKey": "API キーでアカウントを追加",
   "provider.account.count": { other: "アカウント {count} 件" },
   "provider.account.numbered": "アカウント {number}",
+  "provider.account.apiKeyNumbered": "APIキー {number}",
   "provider.account.apiKey": "APIキー",
   "provider.account.listLabel": "{name} のアカウント",
   "provider.account.usedBy": "{agents} が使用中",
+  "provider.account.sameEmail": "{name} と同じメールアドレス",
   "provider.account.failed": "サインイン失敗",
   "provider.account.moreActions": "{name} のその他の操作",
   "provider.account.renameLabel": "{name} の名前",
@@ -254,6 +288,11 @@ export const messages = {
   "provider.account.pool": "アカウントをプール",
   "provider.account.poolDescription":
     "エージェントは使用量の上限に近づくまで 1 つのアカウントを使い、その後は上限が最初にリセットされるアカウントを使います。",
+  "provider.account.poolStrategy": "アカウントの使い方",
+  "provider.account.poolFillFirst": "順番に使い切る",
+  "provider.account.poolSpread": "分散",
+  "provider.account.poolSpreadDescription":
+    "エージェントは使用量が最も残っているアカウントに分散します。エージェントは、別のアカウントにずっと多くの余裕があるときだけアカウントを変えます。",
   "provider.account.inUse": "使用中",
   "provider.account.notInPool": "プール外",
   "provider.account.leaveOutOfPool": "プールから外す",
@@ -289,8 +328,18 @@ export const messages = {
   "provider.settings.promptCacheLoadFailed": "このサーバーのプロンプトキャッシュ時間を読み込めませんでした。",
   "provider.settings.cacheExpiryCompaction": "キャッシュの期限切れ前に圧縮",
   "provider.settings.cacheExpiryCompactionDescription":
-    "20 万トークン以上のコンテキストを持つチャットが 1 時間のキャッシュでアイドル状態のとき、エージェントはキャッシュの期限切れ前にコンテキストを圧縮します。これにより、次のメッセージはキャッシュなしでコンテキスト全体を読み直しません。",
+    "10 万トークン以上のコンテキストを持つチャットが 1 時間のキャッシュでアイドル状態のとき、エージェントはキャッシュの期限切れ前にコンテキストを圧縮します。これにより、次のメッセージはキャッシュなしでコンテキスト全体を読み直しません。",
   "provider.settings.cacheExpiryCompactionLoadFailed": "このサーバーの圧縮設定を読み込めませんでした。",
+  "provider.settings.suggestions": "提案",
+  "provider.settings.promptSuggestions": "次のメッセージを提案",
+  "provider.settings.promptSuggestionsDescription":
+    "エージェントの返信の後、入力欄に次のメッセージの候補が表示されることがあります。Tab キーで使えます。提案ごとに短いモデルリクエストが 1 回増えます。",
+  "provider.settings.promptSuggestionsLoadFailed": "このサーバーの提案設定を読み込めませんでした。",
+  "provider.settings.voice": "音声",
+  "provider.settings.voiceAudio": "音声をオーディオで送信",
+  "provider.settings.voiceAudioDescription":
+    "音声会話で、モデルは文字起こしだけでなく録音も聞きます。録音は文字起こしと一緒に送信されるため、モデルは文字起こしの誤りを直せます。",
+  "provider.settings.voiceAudioLoadFailed": "このサーバーの音声設定を読み込めませんでした。",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "自分の Claude Code 設定を使う",
   "provider.settings.claudeUserSetupDescription":
@@ -302,7 +351,10 @@ export const messages = {
   "provider.settings.compactWindow": "チャットを圧縮するサイズ",
   "provider.settings.compactWindowDescription":
     "チャットがこのサイズに達すると、Claude Code は古いターンを要約します。小さくするとターンが速く安くなります。大きくすると詳細が多く残ります。ウィンドウが小さいモデルは、その上限で圧縮します。",
+  "provider.settings.compactWindowOpenBotDescription":
+    "チャットがこのサイズに達すると、OpenBot は古いターンを要約します。小さくするとターンが速く安くなります。大きくすると詳細が多く残ります。ウィンドウが小さいモデルは、その上限で圧縮します。",
   "provider.settings.compactWindowDefault": "Claude Code の既定",
+  "provider.settings.compactWindowModelLimit": "モデルの上限",
   "provider.settings.compactWindowTokens": "{size} トークン",
   "provider.settings.compactWindowLoadFailed": "このサーバーの圧縮サイズを読み込めませんでした。",
   "provider.settings.environment": "環境",

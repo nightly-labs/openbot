@@ -20,5 +20,7 @@ export const messages = {
   "attachment.error.fileFallback": "Datei",
   "attachment.error.fileNotFound":
     "„{name}“ wurde unter diesem Pfad nicht gefunden. Die Datei wurde möglicherweise verschoben oder gelöscht.",
+  "attachment.error.linkBesideOriginal":
+    "Dieser Link bezieht sich auf den Ordner der Originaldatei, und ein Anhang speichert diesen Ordner nicht. Bitte den Agenten, auch die verlinkte Datei zu senden, oder öffne die Originaldatei im Ordner des Agenten.",
   "attachment.error.previewFile": "Die Vorschau von „{name}“ konnte nicht angezeigt werden. Versuche es erneut.",
 } as const satisfies PartialTranslation<typeof source>;

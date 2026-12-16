@@ -4,6 +4,11 @@ import type { messages as source } from "../../en/error/backend";
 export const messages = {
   "error.backend.eventsUnavailable": "Zdarzenia nie są dostępne na tym hoście.",
   "error.backend.databaseIntegrity": "Baza danych OpenBot nie przeszła kontroli integralności.",
+  "error.backend.creditsHoldAdminOnly":
+    "Tylko właściciel lub administrator tego serwera może zezwolić agentom na używanie kredytów.",
+  "error.backend.creditsHoldShort": "Nie ma jeszcze wystarczającej liczby kredytów.",
+  "error.backend.creditsHoldAgentsOff":
+    "Agenci na tym serwerze nie mogą używać kredytów. Poproś właściciela lub administratora serwera o włączenie tej opcji.",
   "error.backend.webhookRouteLimit": "Host może mieć maksymalnie {limit} rutyn typu webhook.",
   "error.backend.webhookSettingsInvalid": "Sprawdź ustawienia webhooka i spróbuj ponownie.",
   "error.backend.webhookSenderSecretInvalid":
@@ -58,7 +63,17 @@ export const messages = {
   "error.backend.browserSignInLoadFailed":
     "OpenBot nie mógł wczytać strony w oknie logowania. Sprawdź połączenie z internetem, a potem otwórz okno logowania ponownie.",
   "error.backend.browserSignInReadFailed": "OpenBot nie mógł odczytać logowania z okna.",
+  "error.backend.browserSignInSitePrompt":
+    "Ta witryna prosi o własną nazwę użytkownika i hasło. OpenBot nie może wysłać tego rodzaju logowania z tego komputera.",
   "error.backend.browserStopUnsupported": "Ten zdalny host nie może zatrzymać wczytywania strony.",
+  "error.backend.browserLocationFailed": "Nie można ustawić lokalizacji dla strony.",
+  "error.backend.browserPermissionsUnsupported": "Ten zdalny host nie może odpowiadać na prośby o lokalizację.",
+  "error.backend.browserLocationRequired": "Wyślij lokalizację urządzenia, aby zezwolić na prośbę.",
+  "error.backend.browserHttpSignInInactive":
+    "Ta strona nie prosi już o logowanie. Wczytaj stronę ponownie, aby spróbować jeszcze raz.",
+  "error.backend.browserHttpSignInUnsupported": "Ten zdalny host nie może przyjąć logowania do strony.",
+  "error.backend.browserElementNotesUnavailable":
+    "Notatki do elementów strony nie są dostępne na tej karcie ani na tym hoście.",
   "error.backend.sharedDataLocalOnly": "Dane współdzielone są zarządzane na komputerze, na którym działają ci agenci.",
   "error.backend.browserUrlProtocol": "Dozwolone są tylko adresy URL HTTP(S).",
   "error.backend.sunshineNotReady": "Sunshine nie osiągnął gotowości.",
@@ -68,6 +83,12 @@ export const messages = {
     "Kompaktowanie nie zmniejsza tego czatu: po dwóch kompaktowaniach nadal zajmuje {percent}% okna kontekstu modelu, więc OpenBot przestaje go kompaktować. Narzędzia i instrukcje zajmują większość okna. Wyłącz serwery MCP lub sterowanie komputerem, których ten agent nie potrzebuje, albo wybierz model z większym oknem. Potem zacznij nowy czat.",
   "error.backend.contextCompactionStopped":
     "Dwa kompaktowania tego czatu z rzędu się nie udały, więc OpenBot przestaje go kompaktować automatycznie. Każda próba wysyła cały czat do modelu i zużywa limit planu. Wybierz „Kompaktuj”, aby spróbować ponownie, albo zacznij nowy czat.",
+  "error.backend.contextCompactionRetrying":
+    "Dostawca nie mógł skompaktować tego czatu i próbuje ponownie. Nowe wiadomości w tym czacie czekają, aż kompaktowanie się skończy. Jeśli nie skończy się wkrótce, OpenBot je zatrzyma i wyśle Twoje wiadomości.",
+  "error.backend.contextCompactionFailed":
+    "Kompaktowanie tego czatu nie powiodło się. Czat się nie zmienił. Oczekujące wiadomości trafiają teraz do agenta.",
+  "error.backend.contextCompactionTimedOut":
+    "Kompaktowanie tego czatu trwało zbyt długo, więc OpenBot je zatrzymał. Czat się nie zmienił. Oczekujące wiadomości trafiają teraz do agenta.",
   "error.backend.providerModelAtCapacity":
     "Model jest przeciążony. Dostawca spróbuje ponownie za kilka minut. Aby kontynuować od razu, zatrzymaj turę i wybierz inny model.",
   "error.backend.providerRetrying":
@@ -107,11 +128,34 @@ export const messages = {
     "To żądanie przekracza limit kontekstu kierowania. Wybierz członka lub wyślij krótsze żądanie.",
   "error.backend.channelTaskMemberRequired": "Wybierz członka do tego zadania.",
   "error.backend.channelTaskStopped": "Zatrzymano. Kontynuuj lub przydziel ponownie to zadanie.",
+  "error.backend.channelSteerUnconfirmed":
+    "Agent nie potwierdził, że otrzymał Twoją nową wiadomość. Sprawdź jego ostatnią odpowiedź, a potem kontynuuj lub przydziel to zadanie ponownie.",
   "error.backend.channelRoutingUnreadable": "Lider nie mógł przydzielić tej wiadomości. Przydziel ją członkowi.",
   "error.backend.channelRoutingFailed": "Kierowanie nie powiodło się. Wybierz członka lub spróbuj ponownie.",
   "error.backend.channelLeadTimedOut": "Lider kanału nie odpowiedział na czas. Wybierz członka lub spróbuj ponownie.",
   "error.backend.channelLeadFailed":
     "Lider kanału nie mógł skierować tej wiadomości. Wybierz członka lub spróbuj ponownie.",
+  "error.backend.channelLeadBusy":
+    "Model lidera kanału jest teraz zajęty. Spróbuj ponownie za kilka minut lub wybierz członka.",
+  "error.backend.channelLeadOffline": "Model lidera kanału stracił połączenie. Spróbuj ponownie lub wybierz członka.",
+  "error.backend.channelLeadSignIn":
+    "Logowanie u dostawcy lidera kanału wygasło. Zaloguj się ponownie lub wybierz członka.",
+  "error.backend.channelLeadModelGone":
+    "Model lidera kanału jest niedostępny. Wybierz inny model dla lidera lub wybierz członka.",
+  "error.backend.channelLeadRefused":
+    "Model lidera kanału odrzucił tę prośbę. Wybierz członka lub inny model dla lidera.",
+  "error.backend.channelLeadNotPermitted":
+    "Dostawca lidera kanału odmówił dostępu temu kontu. Sprawdź konto lub wybierz członka.",
+  "error.backend.channelLeadBilling":
+    "Konto lidera kanału nie ma środków albo jego plan nie obejmuje tego modelu. Sprawdź plan lub wybierz członka.",
+  "error.backend.channelLeadUsageLimit":
+    "Model lidera kanału osiągnął limit użycia. Wybierz członka lub wybierz inny model dla lidera.",
+  "error.backend.channelLeadBlocked": "Dostawca lidera kanału zablokował tę prośbę. Zmień prośbę lub wybierz członka.",
+  "error.backend.channelLeadNoAnswer": "Model lidera kanału nie dał odpowiedzi. Spróbuj ponownie lub wybierz członka.",
+  "error.backend.channelLeadProviderError":
+    "U dostawcy lidera kanału wystąpił błąd. Spróbuj ponownie za kilka minut lub wybierz członka.",
+  "error.backend.channelLeadStopped":
+    "Model lidera kanału zatrzymał się przed odpowiedzią. Spróbuj ponownie lub wybierz członka.",
   "error.backend.channelRequestMemberRequired": "Wybierz członka do tego żądania.",
   "error.backend.channelDeliveryNotCreated": "Nie utworzono dostarczenia kanału.",
   "error.backend.channelAssignmentStopped": "Ten przydział kanału został zatrzymany lub zastąpiony.",
@@ -129,6 +173,7 @@ export const messages = {
   "error.backend.memoryOperationFailed": "Operacja na wspomnieniach nie powiodła się. Spróbuj ponownie.",
   "error.backend.memoryGone": "To wspomnienie już nie istnieje.",
   "error.backend.routineGone": "Ta rutyna już nie istnieje.",
+  "error.backend.routineCheckScriptInvalid": "Skrypt sprawdzający musi być nazwą pliku w folderze skryptów agenta.",
   "error.backend.routineRunGone": "To uruchomienie rutyny już nie istnieje.",
   "error.backend.routineRunFailedNoReason":
     "Uruchomienie zatrzymało się z błędem, ale bez podanego powodu. Otwórz uruchomienie, aby zobaczyć, co zrobił agent.",
@@ -155,7 +200,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "Zachowaj maksymalnie {limit} załączników wersji roboczej.",
   "error.backend.recipientRequired": "Wymagany jest co najmniej jeden odbiorca.",
   "error.backend.recipientLimit": "Wiadomość może mieć maksymalnie {limit} odbiorców.",
-  "error.backend.attachmentDraftGone": "Wersja robocza załącznika już nie istnieje: {id}",
+  "error.backend.attachmentDraftGone": "Załączony plik nie jest już dostępny. Usuń go i załącz ponownie.",
   "error.backend.attachmentInQueueEdit": "Załącznik należy do edycji w kolejce.",
   "error.backend.messageEmpty": "Wiadomość nie może być pusta.",
   "error.backend.attachLimit": "Załącz maksymalnie {limit} plików.",
@@ -187,6 +232,7 @@ export const messages = {
   "error.backend.videoGenerationFailed": "Generowanie filmu nie powiodło się.",
   "error.backend.videoGenerationNoVideo": "Generowanie filmu nie zwróciło filmu.",
   "error.backend.videoGenerationInterrupted": "Generowanie filmu zostało przerwane.",
+  "error.backend.grokVideoNoQuota": "Twoje konto Grok nie może tworzyć filmów. Wygeneruj film za kredyty.",
   "error.backend.attachmentNotRegularFile": "Załączać można tylko zwykłe pliki: {name}",
   "error.backend.attachmentCopyFailed": "OpenBot nie mógł skopiować pliku {name}.",
   "error.backend.routineNameRequired": "Nazwa rutyny jest wymagana.",
@@ -197,7 +243,7 @@ export const messages = {
   "error.backend.routineIntervalTooShort":
     "Odstęp rutyny musi wynosić co najmniej {minutes} min. Użyj {minutes} min lub więcej albo harmonogramu dziennego, tygodniowego lub cron.",
   "error.backend.routineIntervalTooShortFixed":
-    "Odstęp rutyny musi wynosić co najmniej {minutes} min. Użyj {minutes} min lub więcej albo stałej godziny.",
+    "Odstępy między uruchomieniami rutyny muszą wynosić co najmniej {minutes} min. Użyj {minutes} min lub więcej albo stałej godziny.",
   "error.backend.routineCronTooOften": "Własne harmonogramy nie mogą uruchamiać się częściej niż co {minutes} min.",
   "error.backend.routineAnchorInvalid": "Punkt odniesienia odstępu rutyny jest nieprawidłowy.",
   "error.backend.routineNoOccurrence": "Harmonogram nie ma żadnego wystąpienia w ciągu najbliższych pięciu lat.",
@@ -256,6 +302,7 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "Nazwy nagłówków nie mogą zawierać spacji ani symboli, takich jak : ( ) /. Użyj nazwy takiej jak Authorization, a klucz lub token wpisz w polu Wartość.",
   "error.backend.mcpServerNoAnswer": "Serwer nie odpowiedział w ciągu {seconds} s.",
+  "error.backend.mcpServerNoAnswerWithOutput": "Serwer nie odpowiedział w ciągu {seconds} s. Napisał: {detail}",
   "error.backend.mcpSignInNotAccepted": "Serwer nie zaakceptował tego logowania.",
   "error.backend.mcpSignInGrantRefused":
     "Serwer nie zaakceptował logowania. Zaloguj się ponownie. Jeśli problem nie ustąpi, sprawdź, czy Twoje konto jest w tej samej witrynie lub regionie co ta aplikacja.",
@@ -263,8 +310,24 @@ export const messages = {
     "Serwer odrzucił konto, na które się zalogowano. Sprawdź, czy to konto może korzystać z usługi. Aby użyć innego konta, wyloguj się, a potem zaloguj ponownie.",
   "error.backend.mcpSignInClientRefused":
     "Serwer logowania nie zaakceptował OpenBot przy kończeniu logowania. Zaloguj się ponownie: OpenBot zarejestruje się ponownie na serwerze.",
+  "error.backend.googleSignInNeedsAccount":
+    "Najpierw zaloguj się do konta OpenBot. OpenBot potrzebuje go, aby dokończyć logowanie do Google.",
+  "error.backend.googleSignInUnavailable": "OpenBot nie mógł dokończyć logowania do Google. Spróbuj ponownie później.",
+  "error.backend.googleMcpDailyLimit":
+    "{service} osiągnął dzisiejszy limit OpenBot dla tego konta Google. Zadziała ponownie jutro.",
+  "error.backend.googleMcpLimited": "Google tymczasowo ograniczył użycie {service}. Spróbuj ponownie później.",
+  "error.backend.googleAppsLimitReached":
+    "{service} zatrzymano: ten serwer wykorzystał miesięczny limit kredytów na aplikacje Google. Właściciel lub administrator może zmienić limit w Ustawieniach serwera > Aplikacje Google.",
+  "error.backend.googleAppsNoCredits":
+    "{service} zatrzymano: ten serwer nie ma wystarczającej liczby kredytów na kolejne wywołania aplikacji Google. Właściciel lub administrator może kupić kredyty w Ustawieniach serwera > Aplikacje Google.",
+  "error.backend.googleAppsCreditsUnavailable":
+    "OpenBot nie może teraz uzyskać kredytów na wywołania {service}. Spróbuj ponownie później.",
+  "error.backend.googleAppsMonthlyLimit":
+    "Ten serwer nie ma już w tym miesiącu opłaconych wywołań aplikacji Google. Dodaj kredyty i spróbuj ponownie.",
   "error.backend.mcpSignInAppRefused":
     "Serwer logowania nie zaakceptował aplikacji logowania tego serwera. Sprawdź identyfikator klienta i sekret klienta aplikacji logowania, a potem zaloguj się ponownie.",
+  "error.backend.mcpSignInAppSecretMissing":
+    "Serwer logowania wymaga sekretu klienta. Wpisz sekret klienta w aplikacji logowania tego serwera, a potem zaloguj się ponownie.",
   "error.backend.mcpCommandNotFound": "Nie znaleziono polecenia: {command}",
   "error.backend.mcpProviderLimit":
     "Ten agent może używać tylko ograniczonej liczby serwerów MCP. Aby użyć tego serwera, wyłącz serwer MCP, którego agent nie potrzebuje.",
@@ -272,6 +335,8 @@ export const messages = {
     "Serwer logowania nie akceptuje jeszcze OpenBot jako aplikacji. Przyczyną nie jest twoje konto. Połącz się w inny sposób, na przykład przez lokalny serwer MCP.",
   "error.backend.mcpRegistrationUnavailable":
     "Serwer logowania nie może zarejestrować OpenBot jako aplikacji. Przyczyną nie jest twoje konto. Aby się połączyć, zapisz ten serwer w Marketplace, Aplikacje, a potem dodaj do niego aplikację logowania.",
+  "error.backend.mcpSignInAppNeeded":
+    "Serwer logowania nie może zarejestrować OpenBot jako aplikacji. Przyczyną nie jest twoje konto. Aby się połączyć, otwórz ten serwer w Marketplace, Aplikacje, kliknij Testuj połączenie, a potem dodaj aplikację logowania.",
   "error.backend.mcpSignInAbandonedGeneric": "Logowanie zostało porzucone.",
   "error.backend.mcpSignInForgotten": "Logowanie MCP zostało zapomniane w trakcie działania.",
   "error.backend.mcpSignInAbandoned": "Logowanie MCP zostało porzucone.",
@@ -289,13 +354,21 @@ export const messages = {
   "error.backend.mcpSignInRefused": "Strona logowania odmówiła dostępu. Zaloguj się ponownie.",
   "error.backend.mcpSignInResponseTimedOut": "Odpowiedź logowania nie dotarła na czas.",
   "error.backend.mcpSignInMetadataUnreadable":
-    "OpenBot nie mógł odczytać informacji o logowaniu tego serwera. Sprawdź adres serwera i spróbuj ponownie.",
+    "OpenBot nie mógł odczytać danych logowania tego serwera. Sprawdź adres serwera i spróbuj ponownie.",
   "error.backend.mcpSignInAnswerUnreadable":
     "Serwer logowania wysłał odpowiedź, której OpenBot nie może odczytać. Jeśli usługa daje Ci klucz API lub token, dodaj go w ustawieniach tego serwera, a potem ponownie przetestuj połączenie.",
   "error.backend.mcpServerExited":
     "Serwer zatrzymał się przed odpowiedzią. Uruchom polecenie w terminalu, aby zobaczyć błąd.",
   "error.backend.mcpServerExitedWithOutput": "Serwer zatrzymał się przed odpowiedzią. Napisał: {detail}",
+  "error.backend.mcpServerDownloadFailed":
+    "Serwer się nie uruchomił, bo jego pobieranie się nie powiodło. Sprawdź połączenie z internetem, a potem spróbuj ponownie.",
   "error.backend.mcpServerFailedToStart": "Serwer się nie uruchomił: {reason}",
+  "error.backend.mcpServerProgramMissing":
+    "OpenBot nie może uruchomić serwera MCP {name}, ponieważ jego program nie jest zainstalowany na komputerze, na którym działa OpenBot. Zainstaluj na tym komputerze aplikację, która dostarcza {name}, albo wyłącz {name} w Marketplace, Aplikacje.",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "{provider} nie może użyć serwera MCP {name}, ponieważ jego narzędzie {tool} ma format danych wejściowych, którego {provider} nie obsługuje. Agenci {provider} działają bez {name}. Agenci z innymi dostawcami nadal mogą go używać.",
+  "error.backend.mcpServerToolCheckPending":
+    "Agenci {provider} nie używają serwera MCP {name} w tym czacie, ponieważ {name} nie wysłał na czas listy swoich narzędzi. Późniejszy czat może użyć {name}, gdy OpenBot sprawdzi jego narzędzia.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} przestał czekać, zanim serwer się uruchomił, więc jego agenci nie dostają narzędzi tego serwera.",
   "error.backend.mcpServerStoppedDuringCall": "Serwer MCP zatrzymał się, zanim odpowiedział na to wywołanie.",
@@ -317,19 +390,22 @@ export const messages = {
     "{provider} nie może połączyć się z serwerem MCP {name}. Otwórz {name} w Marketplace, Aplikacje, i sprawdź, czy adres jest poprawny i czy serwer działa. Potem rozpocznij nowy czat, aby spróbować ponownie.",
   "error.backend.githubToolsNotStarted":
     "{provider} nie może pobrać narzędzi GitHub, ponieważ GitHub nie odpowiedział. Otwórz GitHub w Marketplace, Aplikacje, i połącz go ponownie, jeśli o to poprosi. Potem rozpocznij nowy czat, aby spróbować ponownie.",
+  "error.backend.computerUseNotStarted":
+    "{provider} nie może uruchomić Sterowania PC, więc agenci nie mogą teraz używać innych aplikacji. Rozpocznij nowy czat, aby spróbować ponownie. Jeśli znowu się nie uda, uruchom ponownie OpenBot i sprawdź konfigurację w Ustawienia, Sterowanie PC.",
   "error.backend.mcpOAuthProxyUnavailable":
     "OpenBot nie mógł uruchomić lokalnego połączenia logowania dla tego serwera. Uruchom ponownie OpenBot i spróbuj jeszcze raz.",
   "error.backend.mcpOAuthSignInNeeded":
     "Logowanie do tego serwera MCP wygasło. Użytkownik musi zalogować się ponownie w OpenBot.",
-  "error.backend.mcpOAuthRenewalFailed":
-    "OpenBot nie mógł teraz odnowić logowania do tego serwera MCP. Logowanie zostaje zachowane, a następne żądanie spróbuje ponownie. Jeśli błąd się powtarza, użytkownik może wylogować się z serwera w OpenBot i zalogować ponownie.",
   "error.backend.mcpServerUnreachable": "OpenBot nie mógł połączyć się z serwerem. Sprawdź URL i sieć.",
+  "error.backend.mcpServerCertificateUntrusted":
+    "OpenBot nie ufa certyfikatowi bezpieczeństwa tego serwera. Upewnij się, że komputer, na którym działa OpenBot, mu ufa. Jeśli oznaczono go jako zaufany po uruchomieniu OpenBota, zamknij OpenBota na tym komputerze i otwórz go ponownie.",
   "error.backend.mcpLocalServerOff":
     "Żaden serwer nie odpowiada pod adresem {address} na tym komputerze. Uruchom serwer lub włącz go w aplikacji, która go obsługuje, i spróbuj ponownie.",
   "error.backend.mcpServerBlocked":
     "Ten komputer zablokował połączenie z serwerem. Sprawdź zaporę lub oprogramowanie zabezpieczające i spróbuj ponownie.",
   "error.backend.mcpServerIncompatible":
     "Pod tym adresem coś odpowiedziało, ale nie jako serwer MCP przez Streamable HTTP. Sprawdź URL i zaktualizuj aplikację, która uruchamia serwer.",
+  "error.backend.mcpServerKeyNotAccepted": "Serwer nie przyjął klucza API. Sprawdź klucz i spróbuj ponownie.",
   "error.backend.mcpRemoteBridge":
     "{reason} To polecenie uruchamia most mcp-remote. Zamiast tego wybierz Streamable HTTP z URL {url}, a OpenBot cię zaloguje.",
   "error.backend.oauthNotHttps":
@@ -354,6 +430,20 @@ export const messages = {
   "error.backend.libraryFolderGone": "Folder nie istnieje lub został już usunięty.",
   "error.backend.libraryFolderOtherAgent": "Plik można przenieść tylko do folderu jego agenta.",
   "error.backend.libraryFolderMoveInvalid": "Tego folderu nie można tam przenieść.",
+  "error.backend.dashboardCardLimit": "Pulpit może mieć tylko {limit} kart.",
+  "error.backend.dashboardCardGone": "Karta nie istnieje lub została już usunięta.",
+  "error.backend.customWidgetLimit": "Limit widżetów ekranu głównego na tym serwerze to {limit}.",
+  "error.backend.customWidgetGone": "Widżet nie istnieje lub został już usunięty.",
+  "error.backend.customWidgetPictureGone": "Obraz widżetu nie istnieje lub został już zastąpiony.",
+  "error.backend.dashboardCardSize": "Karta nie może mieć tego rozmiaru.",
+  "error.backend.dashboardChart": "Wykres na karcie jest nieprawidłowy.",
+  "error.backend.dashboardContent": "Tytuł lub treść karty jest pusta albo za długa.",
+  "error.backend.dashboardRefresh": "Automatyczna aktualizacja wymaga polecenia i odstępu od 10 sekund do 1 dnia.",
+  "error.backend.dashboardPageLimit": "Pulpit może mieć tylko {limit} stron.",
+  "error.backend.dashboardPageGone": "Strona nie istnieje lub została już usunięta.",
+  "error.backend.dashboardPagePublishUnavailable": "Zaloguj się do OpenBot, aby opublikować stronę.",
+  "error.backend.dashboardPageContent":
+    "Tytuł lub tekst strony jest pusty albo za długi, albo jej źródła lub rutyna są nieprawidłowe.",
   "error.backend.workflowFolderLimit": "Serwer może mieć maksymalnie {limit} folderów przepływów pracy.",
   "error.backend.workflowFolderPlacementLimit": "W folderach jest za dużo przepływów pracy.",
   "error.backend.sectionNameDuplicate": "Nazwy sekcji muszą być unikalne.",
@@ -363,6 +453,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "Granica odczytu nie jest już dostępna.",
   "error.backend.sharedFileOutside": "Plik współdzielony musi znajdować się w katalogu współdzielonym.",
   "error.backend.sharedPathIsFolder": "Ścieżka współdzielona jest folderem, nie plikiem.",
+  "error.backend.pathIsFolder":
+    "Ten link prowadzi do folderu, a nie do pliku. Poproś agenta o link do pliku w tym folderze.",
   "error.backend.sharedPathNotFile": "Ścieżka współdzielona nie jest plikiem.",
   "error.backend.workspaceFileOutside": "Plik obszaru roboczego musi znajdować się w obszarze roboczym agenta.",
   "error.backend.workspacePathNotFile": "Ścieżka obszaru roboczego nie jest plikiem.",
@@ -415,14 +507,28 @@ export const messages = {
   "error.backend.browserProxySignInRefused": "Proxy {name} odrzuciło logowanie, więc strona się nie otworzyła.",
   "error.backend.browserSystemProxyFailed":
     "Proxy w ustawieniach komputera, na którym działa OpenBot, nie odpowiada lub odrzuciło połączenie, więc strona się nie otworzyła. Sprawdź ustawienia proxy tego komputera.",
+  "error.backend.browserSystemProxyOrSiteClosed":
+    "Witryna lub proxy w ustawieniach komputera, na którym działa OpenBot, zamknęło połączenie bez odpowiedzi, więc strona się nie otworzyła. Jeśli żadna witryna się nie otwiera, sprawdź ustawienia proxy tego komputera.",
+  "error.backend.browserProfileProxyOrSiteClosed":
+    "Witryna lub proxy tego profilu przeglądarki zamknęło połączenie bez odpowiedzi, więc strona się nie otworzyła. Jeśli żadna witryna się nie otwiera, sprawdź proxy profilu.",
   "error.backend.browserProxyComputerUnreachable":
     "Komputer, którego używa ten profil, nie odpowiada, więc strona się nie otworzyła.",
+  "error.backend.browserProxyMemberComputerOffline":
+    "Komputer użytkownika {name} jest offline, więc strona się nie otworzyła. Otwórz OpenBot na tym komputerze. Właściciel lub administrator może też zmienić proxy tego profilu przeglądarki na „Automatycznie”.",
+  "error.backend.browserProxyComputerOffline":
+    "Komputer, którego używa ten profil, jest offline, więc strona się nie otworzyła. Otwórz OpenBot na tym komputerze. Właściciel lub administrator może też zmienić proxy tego profilu przeglądarki na „Automatycznie”.",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "Komputer, którego używa ten profil, nie może znaleźć tej witryny, więc strona się nie otworzyła. Sprawdź adres. Jeśli nie otwiera się żadna witryna, sprawdź połączenie tego komputera z internetem.",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "Ta witryna nie odpowiada komputerowi, którego używa ten profil, więc strona się nie otworzyła. Spróbuj ponownie później. Jeśli nie otwiera się żadna witryna, sprawdź połączenie tego komputera z internetem.",
   "error.backend.browserProxyComputerLocalAddress":
     "Komputer używany przez ten profil otwiera tylko publiczne witryny. Nie otwiera adresów w sieci lokalnej, więc strona się nie otworzyła.",
   "error.backend.browserCertificateUntrusted":
     "Certyfikat bezpieczeństwa tej witryny nie jest zaufany, więc strona się nie otworzyła.",
   "error.backend.browserLowMemory":
     "Na tym serwerze brakuje pamięci, więc przeglądarka nie może otworzyć kolejnej karty. Zamknij kartę lub poczekaj, aż inni agenci skończą.",
+  "error.backend.browserNoMemory":
+    "Na tym serwerze prawie skończyła się pamięć, więc przeglądarka nie może teraz otworzyć karty. Poczekaj, aż inni agenci skończą, i spróbuj ponownie.",
   "error.backend.browserOpenFailed": "Nie można otworzyć {url}: {reason}",
   "error.backend.popupSecureInput":
     "Wyskakujące okna są blokowane podczas bezpiecznego wprowadzania. Zakończ lub anuluj bezpieczne wprowadzanie, a potem ponów próbę na stronie.",
@@ -445,6 +551,9 @@ export const messages = {
     "Serwer odpowiedział {status}. Sprawdź klucz API lub inne dane uwierzytelniające.",
   "error.backend.mcpServerHttpUrl":
     "Serwer odpowiedział {status}. Sprawdź URL. Link może być błędny, wygasły lub usunięty.",
+  "error.backend.mcpServerTemporaryFailure": "{host} ma teraz problem. Spróbuj ponownie za kilka minut.",
+  "error.backend.mcpServerBlocksNetwork":
+    "{host} blokuje połączenia z sieci komputera, na którym działa OpenBot. Ponowne logowanie nie pomoże. Spróbuj ponownie później lub użyj innej sieci.",
   "error.backend.mcpServerBearerKey":
     "Ten serwer używa klucza API, a nie logowania. W Nagłówkach ustaw klucz na Authorization, a wartość na Bearer, spację i swój klucz API.",
   "error.backend.mcpSignInAppUrl": "Aplikacja logowania wymaga prawidłowego adresu URL serwera.",
@@ -483,4 +592,16 @@ export const messages = {
   "error.backend.taskRemoteUnsupported": "Zadania są dostępne tylko dla agentów na tym komputerze.",
   "error.backend.taskMessageFailed": "OpenBot nie może wysłać wiadomości do zadania. Spróbuj ponownie później.",
   "error.backend.taskStartFailed": "OpenBot nie może rozpocząć zadania. Zamiast tego wykonaj pracę w tej turze.",
+  "error.backend.uiBlockActionRunning": "OpenBot jeszcze to wykonuje. Poczekaj, aż skończy.",
+  "error.backend.gmailDraftChanged":
+    "Wersja robocza zmieniła się po tym, jak OpenBot ją pokazał, więc nie została wysłana. Poproś agenta, aby pokazał ją ponownie.",
+  "error.backend.gmailSendFailed": "Gmail nie wysłał wersji roboczej: {reason}",
+  "error.backend.memorySourceSignedOut":
+    "{name} nie jest zalogowany dla tego agenta. Poproś użytkownika, aby zalogował się ponownie w twoich ustawieniach.",
+  "error.backend.webhookDomainInvalid": "Wpisz nazwę domeny, na przykład hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot nie mógł połączyć się z https://{domain}. Sprawdź rekord DNS i certyfikat TLS, a potem spróbuj ponownie.",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} nie wysyła żądań webhooków bez zmian do hooks.openbot.run. Sprawdź proxy, a potem spróbuj ponownie.",
+  "error.backend.dashboardPageChanged": "Strona pulpitu się zmieniła. Sprawdź ją i spróbuj ponownie.",
 } as const satisfies PartialTranslation<typeof source>;

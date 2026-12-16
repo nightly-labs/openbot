@@ -1,5 +1,6 @@
 import { AVATAR_MIME_TYPES, avatarFileExtension, isAvatarMimeType } from "@openbot/contracts/avatar-images";
 import { Directory, File, Paths } from "expo-file-system";
+import { AppState } from "react-native";
 
 const ROOT = "agent-avatars-v1";
 const CHANNELS = "_channels";
@@ -14,31 +15,66 @@ const version = (avatarUrl: string) => new URL(avatarUrl).searchParams.get("v");
 const filesIn = (folder: Directory): File[] =>
   folder.list().flatMap((entry) => (entry instanceof Directory ? filesIn(entry) : [entry]));
 
+const EVICT_CHECK_BYTES = 2 * 1024 * 1024;
+let knownBytes: number | null = null;
+const savedUris = new Map<string, string | null>();
+
+AppState.addEventListener("change", (state) => {
+  if (state !== "active") return;
+  savedUris.clear();
+  knownBytes = null;
+});
+
 function evict() {
   const files = filesIn(new Directory(Paths.cache, ROOT)).sort(
     (a, b) => (a.modificationTime ?? 0) - (b.modificationTime ?? 0),
   );
   let total = files.reduce((sum, file) => sum + file.size, 0);
   for (const file of files) {
-    if (total <= MAX_BYTES) return;
+    if (total <= MAX_BYTES) break;
     total -= file.size;
     file.delete();
+    savedUris.clear();
   }
+  knownBytes = total;
 }
 
+function evictAfterWrite(bytes: number) {
+  if (knownBytes === null || knownBytes + bytes > MAX_BYTES - EVICT_CHECK_BYTES) evict();
+  else knownBytes += bytes;
+}
+
+const agentKey = (serverId: string, agentId: string, url: string) =>
+  `agent\u0000${serverId}\u0000${agentId}\u0000${url}`;
+const channelKey = (serverId: string, channelId: string, url: string) =>
+  `channel\u0000${serverId}\u0000${channelId}\u0000${url}`;
+
 export function savedAgentAvatar(serverId: string, agentId: string, avatarUrl: string): string | null {
-  return savedImage(() => agentFolder(serverId, agentId), avatarUrl);
+  return savedImage(agentKey(serverId, agentId, avatarUrl), () => agentFolder(serverId, agentId), avatarUrl);
 }
 
 export function savedChannelImage(serverId: string, channelId: string, imageUrl: string): string | null {
-  return savedImage(() => channelFolder(serverId, channelId), imageUrl);
+  return savedImage(channelKey(serverId, channelId, imageUrl), () => channelFolder(serverId, channelId), imageUrl);
 }
 
 export function saveChannelImage(serverId: string, channelId: string, imageUrl: string, dataUrl: string): string {
-  return saveImage(() => channelFolder(serverId, channelId), imageUrl, dataUrl);
+  return saveImage(
+    channelKey(serverId, channelId, imageUrl),
+    () => channelFolder(serverId, channelId),
+    imageUrl,
+    dataUrl,
+  );
 }
 
-function savedImage(folderOf: () => Directory, url: string): string | null {
+function savedImage(key: string, folderOf: () => Directory, url: string): string | null {
+  const known = savedUris.get(key);
+  if (known !== undefined) return known;
+  const uri = findSavedImage(folderOf, url);
+  savedUris.set(key, uri);
+  return uri;
+}
+
+function findSavedImage(folderOf: () => Directory, url: string): string | null {
   try {
     const v = version(url);
     if (!v) return null;
@@ -52,7 +88,12 @@ function savedImage(folderOf: () => Directory, url: string): string | null {
 }
 
 export function saveAgentAvatar(serverId: string, agentId: string, avatarUrl: string, dataUrl: string): string {
-  const uri = saveImage(() => agentFolder(serverId, agentId), avatarUrl, dataUrl);
+  const uri = saveImage(
+    agentKey(serverId, agentId, avatarUrl),
+    () => agentFolder(serverId, agentId),
+    avatarUrl,
+    dataUrl,
+  );
   if (uri !== dataUrl && savedAgentAvatarNotice === null)
     savedAgentAvatarNotice = setTimeout(noticeSavedAgentAvatars, SAVED_NOTICE_DELAY_MS);
   return uri;
@@ -78,7 +119,7 @@ export function savedAgentAvatarCount() {
   return savedAgentAvatars;
 }
 
-function saveImage(folderOf: () => Directory, url: string, dataUrl: string): string {
+function saveImage(key: string, folderOf: () => Directory, url: string, dataUrl: string): string {
   const match = /^data:([a-z/]+);base64,(.+)$/u.exec(dataUrl);
   const v = version(url);
   if (!v || !match?.[1] || !match[2] || !isAvatarMimeType(match[1])) return dataUrl;
@@ -91,7 +132,9 @@ function saveImage(folderOf: () => Directory, url: string, dataUrl: string): str
     const file = new File(folder, name);
     temporary.moveSync(file, { overwrite: true });
     for (const entry of folder.list()) if (entry.name !== name) entry.delete();
-    evict();
+    for (const [saved, uri] of savedUris) if (uri?.startsWith(folder.uri)) savedUris.delete(saved);
+    savedUris.set(key, file.uri);
+    evictAfterWrite(file.size);
     return file.uri;
   } catch {
     return dataUrl;
@@ -109,6 +152,8 @@ export async function agentAvatarDataUrl(uri: string): Promise<string> {
 export function deleteServerAvatars(serverId: string): void {
   try {
     const folder = new Directory(Paths.cache, ROOT, segment(serverId));
+    savedUris.clear();
+    knownBytes = null;
     if (folder.exists) folder.delete();
   } catch {}
 }
@@ -116,6 +161,8 @@ export function deleteServerAvatars(serverId: string): void {
 export function deleteAgentAvatars(): void {
   try {
     const root = new Directory(Paths.cache, ROOT);
+    savedUris.clear();
+    knownBytes = null;
     if (root.exists) root.delete();
   } catch {}
 }

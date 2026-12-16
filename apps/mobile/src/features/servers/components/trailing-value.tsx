@@ -1,8 +1,8 @@
 import { Typography } from "heroui-native";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import { ChevronRight } from "@/shared/ui/icons";
 
 const TONE_CLASS = {
   warning: "shrink text-warning-text",
@@ -17,7 +17,7 @@ export function TrailingValue({ value, tone }: { value: string; tone?: keyof typ
       <Typography.Paragraph numberOfLines={1} className={tone ? TONE_CLASS[tone] : "shrink text-grouped-secondary"}>
         {value}
       </Typography.Paragraph>
-      <ChevronRight size={18} color={muted} strokeWidth={1.5} style={MIRROR_IN_RTL} />
+      <ChevronRight size={18} color={muted} style={MIRROR_IN_RTL} />
     </View>
   );
 }

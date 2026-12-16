@@ -17,6 +17,8 @@ const COLUMNS = {
   type: ["type"],
 } as const;
 
+const LOGIN_TYPES = new Set(["login", "password"]);
+
 function parseRows(source: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
@@ -66,7 +68,7 @@ export function parseLoginCsv(source: string): { logins: CsvLogin[]; otherRows: 
   const logins: CsvLogin[] = [];
   let otherRows = 0;
   for (const cells of rows) {
-    if (type >= 0 && cells[type]?.trim() && cells[type]?.trim().toLowerCase() !== "login") {
+    if (type >= 0 && cells[type]?.trim() && !LOGIN_TYPES.has(cells[type].trim().toLowerCase())) {
       otherRows += 1;
       continue;
     }

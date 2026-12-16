@@ -1,7 +1,7 @@
 import { Marked, type Token, type Tokens } from "marked";
 import { attachmentReferenceAt } from "./attachment-references";
 import { blockChatMath, chatMathBlockStart, chatMathStart, inlineChatMath } from "./chat-math";
-import { chatTagReferences, expandChatTagReferences } from "./chat-tag-references";
+import { chatTagReferenceAt, expandChatTagReferences } from "./chat-tag-references";
 
 const markdown = new Marked({
   gfm: true,
@@ -32,8 +32,8 @@ const markdown = new Marked({
       tokenizer(source) {
         const file = attachmentReferenceAt(source);
         if (file) return { type: "chatTag", raw: file.marker, text: file.name };
-        const reference = chatTagReferences(source)[0];
-        if (reference?.start !== 0) return undefined;
+        const reference = chatTagReferenceAt(source);
+        if (!reference) return undefined;
         const raw = source.slice(0, reference.end);
         const text = reference.kind === "quote" ? `“${reference.name}”` : expandChatTagReferences(raw);
         return { type: "chatTag", raw, text };
@@ -74,14 +74,27 @@ function plainTextOf(cell: { tokens: Token[] }): string {
 function inlineText(tokens: Token[], lineBreak = " "): string {
   let text = "";
   for (const [index, token] of tokens.entries()) {
-    const next = tokens[index + 1];
-    const intraword =
-      token.type === "em" &&
-      token.raw.startsWith("*") &&
-      (WORD_CHARACTER.test(text.at(-1) ?? "") || WORD_CHARACTER.test(next?.raw.at(0) ?? ""));
+    const intraword = isWordStarEmphasis(token, text, tokens[index + 1]?.raw ?? "");
     text += intraword ? token.raw : plainText(token, lineBreak);
   }
   return text;
+}
+
+export function isWordStarEmphasis(token: Token, before: string, after: string): boolean {
+  return (
+    token.type === "em" &&
+    token.raw.startsWith("*") &&
+    (WORD_CHARACTER.test(before.at(-1) ?? "") || WORD_CHARACTER.test(after.at(0) ?? ""))
+  );
+}
+
+export const MARKDOWN_PREVIEW_SOURCE_LIMIT = 8_192;
+
+export function markdownPreviewSource(body: string, limit = MARKDOWN_PREVIEW_SOURCE_LIMIT): string {
+  if (body.length <= limit) return body;
+  const lastKept = body.charCodeAt(limit - 1);
+  const end = lastKept >= 0xd800 && lastKept <= 0xdbff ? limit - 1 : limit;
+  return `${body.slice(0, end).trimEnd()}…`;
 }
 
 export function markdownPreviewText(body: string): string {
@@ -117,6 +130,10 @@ function imageNames(tokens: readonly Token[]): string[] {
 
 export function markdownImageNames(body: string): string[] {
   return imageNames(markdown.lexer(body));
+}
+
+export function markdownInlineTokensText(tokens: Token[]): string {
+  return inlineText(tokens);
 }
 
 export function markdownInlinePlainText(body: string): string {

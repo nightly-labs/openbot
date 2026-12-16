@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { accessSync, copyFileSync, mkdirSync, realpathSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import {
   type BundledLibrary,
   bundledLibraryLicense,
@@ -169,9 +169,24 @@ async function packageCorrespondingSource(
     resolve(lock.remoteDesktop.moonlightWeb.patch.path),
     join(sourceOutput, lock.remoteDesktop.moonlightWeb.patch.path.split("/").at(-1) ?? "moonlight-openbot.patch"),
   );
+  for (const vendored of lock.remoteDesktop.moonlightWeb.vendoredSources ?? []) {
+    execFileSync(
+      tarExecutable,
+      [
+        "-czf",
+        join(sourceOutput, `${vendored.name}-${vendored.commit}-openbot-source.tar.gz`),
+        ...exclusions,
+        "-C",
+        join(dirname(moonlightSource), vendored.name),
+        ".",
+      ],
+      { stdio: "inherit" },
+    );
+    await cp(resolve(vendored.patch.path), join(sourceOutput, basename(vendored.patch.path)));
+  }
   await writeFile(
     join(sourceOutput, "README.txt"),
-    "These archives are the corresponding source used to build the bundled GPL-3.0 Sunshine and Moonlight Web programs. Both archives already contain the OpenBot changes. The separate patches show those changes against the pinned upstream versions.\n",
+    "These archives are the corresponding source used to build the bundled GPL-3.0 Sunshine and Moonlight Web programs. All archives already contain the OpenBot changes. Moonlight Web builds with the webrtc-rs archive: extract it next to the Moonlight Web source, in a directory named webrtc-rs. The separate patches show the OpenBot changes against the pinned upstream versions.\n",
   );
 }
 
@@ -332,11 +347,24 @@ async function prepareOpenBotSource(
   if (runtime.sourceMode === "upstream-with-patch") {
     await applyOpenBotPatch(source, runtime.patch);
     await applyRuntimeOverrides(source, runtime.overrides);
-    return;
-  }
-
-  if (runtime.overrides.length > 0) {
+  } else if (runtime.overrides.length > 0) {
     throw new Error(`The OpenBot fork must include its overrides: ${runtime.repository}.`);
+  }
+  await prepareVendoredSources(source, runtime.vendoredSources ?? []);
+}
+
+type VendoredSource = NonNullable<
+  Awaited<ReturnType<typeof loadNativeRuntimeLock>>["remoteDesktop"]["moonlightWeb"]["vendoredSources"]
+>[number];
+
+async function prepareVendoredSources(source: string, entries: VendoredSource[]): Promise<void> {
+  for (const entry of entries) {
+    const destination = await downloadAndExtract(
+      entry.sourceArchive,
+      entry.sourceSha256,
+      join(dirname(source), entry.name),
+    );
+    await applyOpenBotPatch(destination, entry.patch);
   }
 }
 

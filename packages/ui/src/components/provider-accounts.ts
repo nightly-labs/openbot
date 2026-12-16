@@ -3,6 +3,7 @@ import {
   type AgentProviderId,
   type ClientAgentModelOption,
   DEFAULT_PROVIDER_ACCOUNT_ID,
+  type ProviderAccountPoolStrategy,
   type ProviderAccountStatus,
   type ProviderUsageResetOutcome,
   type ProviderUsageResets,
@@ -19,21 +20,32 @@ export interface ProviderAccountActions {
   connectKey?: ((provider: AgentProviderId, accountId: string | null, key: string) => Promise<void>) | undefined;
   connectWithCode?: ((provider: AgentProviderId, accountId: string | null) => Promise<void>) | undefined;
   pasteCodeSignIn?: boolean | undefined;
+  windowsCodeSignIn?: boolean | undefined;
+  antigravityCodeSignIn?: boolean | undefined;
   cancel: (provider: AgentProviderId, accountId: string) => Promise<void>;
   rename: (provider: AgentProviderId, accountId: string, label: string | null) => Promise<void>;
   remove: (provider: AgentProviderId, accountId: string) => Promise<void>;
   usageResets?: ((provider: AgentProviderId) => Promise<readonly ProviderUsageResets[]>) | undefined;
   resetUsage?: ((provider: AgentProviderId, accountId: string) => Promise<ProviderUsageResetOutcome>) | undefined;
   signOut?: ((provider: AgentProviderId) => Promise<void>) | undefined;
-  setPool?: ((provider: AgentProviderId, enabled: boolean, leftOut: readonly string[]) => Promise<void>) | undefined;
+  setPool?:
+    | ((
+        provider: AgentProviderId,
+        enabled: boolean,
+        leftOut: readonly string[],
+        strategy?: ProviderAccountPoolStrategy,
+      ) => Promise<void>)
+    | undefined;
+  poolStrategy?: boolean | undefined;
   setLiveVoiceAccount?: ((accountId: string | null) => Promise<void>) | undefined;
   maxAccounts?: number | undefined;
   local?: boolean | undefined;
+  apiKeyAccounts?: boolean | undefined;
 }
 
 export function providerAccountName(
   t: AppTranslate,
-  accounts: readonly Pick<ProviderAccountStatus, "id" | "label" | "email">[],
+  accounts: readonly Pick<ProviderAccountStatus, "id" | "label" | "email" | "usesApiKey">[],
   accountId: string,
 ): string {
   const index = Math.max(
@@ -41,12 +53,42 @@ export function providerAccountName(
     accounts.findIndex((account) => account.id === accountId),
   );
   const account = accounts[index];
+  const sharesEmail = account !== undefined && accounts.some((other) => other !== account && sameEmail(other, account));
   return (
     account?.label ||
-    account?.email ||
-    (account && isApiKeyAccount(account.id) ? t("provider.account.apiKey") : null) ||
+    (sharesEmail ? null : account?.email) ||
+    (account && usesKey(account) ? keyAccountName(t, accounts, account) : null) ||
     t("provider.account.numbered", { number: index + 1 })
   );
+}
+
+function usesKey(account: Pick<ProviderAccountStatus, "id" | "usesApiKey">): boolean {
+  return Boolean(account.usesApiKey) || isApiKeyAccount(account.id);
+}
+
+function keyAccountName(
+  t: AppTranslate,
+  accounts: readonly Pick<ProviderAccountStatus, "id" | "usesApiKey">[],
+  account: Pick<ProviderAccountStatus, "id" | "usesApiKey">,
+): string {
+  const keyAccounts = accounts.filter(usesKey);
+  return keyAccounts.length > 1
+    ? t("provider.account.apiKeyNumbered", { number: keyAccounts.indexOf(account) + 1 })
+    : t("provider.account.apiKey");
+}
+
+export function earlierAccountWithSameEmail<Account extends Pick<ProviderAccountStatus, "id" | "email">>(
+  accounts: readonly Account[],
+  accountId: string,
+): Account | undefined {
+  const index = accounts.findIndex((account) => account.id === accountId);
+  const account = accounts[index];
+  return account && accounts.slice(0, index).find((other) => sameEmail(other, account));
+}
+
+function sameEmail(first: Pick<ProviderAccountStatus, "email">, second: Pick<ProviderAccountStatus, "email">): boolean {
+  const email = first.email?.trim().toLowerCase();
+  return Boolean(email) && email === second.email?.trim().toLowerCase();
 }
 
 export function isAgentAccount(agentAccountId: string | undefined | null, accountId: string): boolean {
@@ -65,8 +107,23 @@ export function hasKeyAccounts(provider: string): boolean {
 
 export function accountCodeSignInOffered(provider: string, actions: ProviderAccountActions | undefined): boolean {
   if (!actions?.connectWithCode || !isAgentProvider(provider)) return false;
-  const codeSignIn = agentProviderDescriptor(provider).accountCodeSignIn;
-  return codeSignIn === "device" || (codeSignIn === "paste" && actions.pasteCodeSignIn === true);
+  const descriptor = agentProviderDescriptor(provider);
+  const codeSignIn = descriptor.accountCodeSignIn;
+  return (
+    codeSignIn === "device" ||
+    (codeSignIn === "paste" && actions.pasteCodeSignIn === true) ||
+    (descriptor.windowsCodeSignIn === "paste" && actions.windowsCodeSignIn === true) ||
+    (provider === "antigravity" && actions.antigravityCodeSignIn === true) ||
+    (descriptor.localCodeSignIn === "paste" && actions.local === true && actions.pasteCodeSignIn === true)
+  );
+}
+
+export function accountApiKeySignInOffered(provider: string, actions: ProviderAccountActions | undefined): boolean {
+  return (
+    Boolean(actions?.connectKey && actions.apiKeyAccounts) &&
+    isAgentProvider(provider) &&
+    agentProviderDescriptor(provider).accountApiKeySignIn === true
+  );
 }
 
 export function isProviderKeyAccount(provider: string, accountId: string): boolean {

@@ -1,8 +1,12 @@
 import { isString } from "@openbot/contracts/runtime-values";
 import { decodeSignalServerMessage } from "@openbot/contracts/signal-protocol/decode";
 import {
+  SIGNAL_CLIENT_RECONNECT_GRACE_MS,
+  SIGNAL_HOME_WATCH_CAPABILITY,
   SIGNAL_NO_READY_CLOSE_CODE,
   SIGNAL_PROTOCOL_VERSION,
+  SIGNAL_TEAM_RELAY_CAPABILITY,
+  SIGNAL_TURN_CREDENTIAL_TTL_SECONDS,
   SIGNAL_TURN_REFRESH_INTERVAL_MS,
   type SignalClientMessage,
   type SignalServerMessage,
@@ -10,9 +14,20 @@ import {
 import { BROWSER_EGRESS_CHANNEL } from "@openbot/contracts/team-protocol/browser-egress-v1";
 import { TEAM_PROTOCOL_V2_CHANNELS } from "@openbot/contracts/team-protocol/v2";
 import { sourceText } from "@openbot/i18n/source";
-import { iceCandidateRoute } from "@openbot/team-client/ice-diagnostics";
+import {
+  type IceCandidateTally,
+  iceCandidateRoute,
+  isPrivateHostCandidate,
+  onlyPrivateHostCandidates,
+  tallyIceCandidates,
+} from "@openbot/team-client/ice-diagnostics";
+import {
+  REMOTE_REQUEST_MAX_WAIT_MILLISECONDS,
+  TRANSPORT_PROGRESS_MIN_BYTES,
+} from "@openbot/team-client/remote-path-watch";
+import { TEAM_RELAY_DELAY_MS, TeamRelay } from "@openbot/team-client/team-relay";
 import { encodeTeamWebRtcPayload, TeamWebRtcPayloadDecoder } from "./team-webrtc-framing";
-import { isPrivateNetworkCandidate, privateNetworkSdp } from "./team-webrtc-private-network";
+import { privateNetworkSdp } from "./team-webrtc-private-network";
 
 export interface BridgeCommand {
   commandId: string;
@@ -24,6 +39,7 @@ export interface BridgeCommand {
     | "send"
     | "restart-ice"
     | "renew-host-signal"
+    | "move-signal"
     | "set-private-network"
     | "open-egress"
     | "close-egress"
@@ -39,6 +55,7 @@ export interface BridgeCommand {
   waitForHost?: boolean;
   channel?: "rpc" | "events" | "files" | "desktop";
   data?: string | ArrayBuffer;
+  deflate?: boolean;
 }
 
 interface MainBridgeMessage {
@@ -61,12 +78,19 @@ interface MainBridgeMessage {
   sessionId?: string;
   userId?: string;
   membershipId?: string;
-  role?: "owner" | "admin" | "member";
+  role?: "owner" | "admin" | "member" | "peer";
   sessionExpiresAt?: number;
   localFingerprint?: string;
   remoteFingerprint?: string;
   iceServers?: RTCIceServer[];
   retryInMs?: number;
+  withinMs?: number;
+  capabilities?: string[];
+  candidates?: number;
+  privateOnly?: boolean;
+  privateNetwork?: boolean;
+  localCandidates?: IceCandidateTally;
+  remoteCandidates?: IceCandidateTally;
 }
 
 interface PeerState {
@@ -77,9 +101,18 @@ interface PeerState {
   signalUrl: string;
   token: string;
   resumeToken: string | null;
+  resumeFrom: string | null;
   socket: WebSocket | null;
   connectionId: string | null;
   peerConnection: RTCPeerConnection | null;
+  transport: "rtc" | "relay" | null;
+  relay: TeamRelay | null;
+  relayTimer: number | null;
+  relayPending: boolean;
+  rtcSetupFailed: boolean;
+  stopWaitingForRtc: (() => void) | null;
+  relayEgress: boolean;
+  relayBytes: number;
   iceServers: RTCIceServer[];
   iceTransportPolicy: "all" | "relay";
   privateNetwork: boolean;
@@ -93,6 +126,7 @@ interface PeerState {
   turnRefreshTimer: number | null;
   turnRefreshDueAt: number;
   signalRenewTimer: number | null;
+  hostWaitTimer: number | null;
   signalReadyTimer: number | null;
   signalProbeTimer: number | null;
   disconnectedTimer: number | null;
@@ -102,17 +136,30 @@ interface PeerState {
   restartIceOnReady: boolean;
   pathLost: boolean;
   signalChain: Promise<void>;
+  unconfirmedSessions: Map<string, number>;
+  reconfirmClockStartedAt: number | null;
+  reconfirmTimer: number | null;
+  rpcAwaiting: number;
+  rpcSentAt: number;
+  transportProgressTimer: number | null;
+  receivedOnPath: { connection: RTCPeerConnection | TeamRelay; bytes: number } | null;
+  preparedOffer: boolean;
+  preparedIceAt: number;
   closed: boolean;
 }
 
 const SIGNAL_RENEW_DELAY_MS = 8_000;
+const HOST_WAIT_RENEW_MS = 60_000;
 const DISCONNECT_GRACE_MS = 15_000;
 const SIGNAL_READY_DEADLINE_MS = 30_000;
 const SIGNAL_PROBE_INTERVAL_MS = 4 * 60_000;
 const RELAYED_FRAME_DEADLINE_MS = 30_000;
 const SIGNAL_HOLD_SPREAD_MS = 5_000;
+export const CLIENT_RECONFIRM_MS = SIGNAL_CLIENT_RECONNECT_GRACE_MS + 60_000;
 
 const peers = new Map<string, PeerState>();
+const remoteCandidateLines = new WeakMap<RTCPeerConnection, string[]>();
+const reportedIceFailures = new WeakSet<RTCPeerConnection>();
 let signalRetryAt = 0;
 
 interface PreparedSignal {
@@ -124,10 +171,27 @@ interface PreparedSignal {
 }
 const PREPARED_SIGNAL_LIFETIME_MS = 30_000;
 const preparedSignals = new Map<string, PreparedSignal>();
+
+interface PreparedPeer {
+  signalUrl: string;
+  state: PeerState;
+  iceAt: number;
+  timer: number;
+}
+const ICE_SERVERS_REUSE_MS = (SIGNAL_TURN_CREDENTIAL_TTL_SECONDS * 1_000) / 2;
+const knownIceServers = new Map<
+  string,
+  { signalUrl: string; iceTransportPolicy: "all" | "relay"; iceServers: RTCIceServer[]; at: number }
+>();
+const preparedPeers = new Map<string, PreparedPeer>();
 const dataChannelNames = ["rpc", "events", "files", "desktop"] as const;
 const DATA_CHANNEL_QUEUE_BYTES = 256 * 1024;
 const DATA_CHANNEL_LOW_BYTES = 64 * 1024;
 const EGRESS_QUEUE_BYTES = 4 * 1024 * 1024;
+const TRANSPORT_PROGRESS_INTERVAL_MS = 1_000;
+const CHANNEL_STALL_MS = 60_000;
+const CHANNEL_DRAIN_CHECK_MS = 1_000;
+const queuedBytes = new WeakMap<RTCDataChannel, number>();
 const maximumIceRestarts = 10;
 let mainPort: MessagePort;
 
@@ -144,7 +208,7 @@ const receiveMainPort = (event: MessageEvent): void => {
 window.addEventListener("message", receiveMainPort);
 
 window.addEventListener("online", () => {
-  for (const state of peers.values()) if (!state.signalHost) replaceSignal(state);
+  for (const state of peers.values()) if (!state.signalHost) renewSignal(state);
 });
 
 async function handleCommand(command: BridgeCommand): Promise<void> {
@@ -158,47 +222,28 @@ async function handleCommand(command: BridgeCommand): Promise<void> {
       )
         throw new Error("The WebRTC connection command is invalid.");
       const prepared = takePreparedSignal(command.peerId, command.signalUrl);
+      const preparedPeer =
+        command.peer === "client"
+          ? takePreparedPeer(command.peerId, command.signalUrl, command.iceTransportPolicy)
+          : null;
       disconnect(command.peerId);
-      const state: PeerState = {
+      const fresh = newPeerState({
         id: command.peerId,
-        signalHost: null,
-        clients: new Map(),
         role: command.peer,
         signalUrl: command.signalUrl,
         token: command.token,
-        resumeToken: null,
-        socket: null,
-        connectionId: null,
-        peerConnection: null,
-        iceServers: [],
         iceTransportPolicy: command.iceTransportPolicy,
         privateNetwork: command.peer === "host" && command.privateNetwork === true,
         waitForHost: command.peer === "client" && command.waitForHost === true,
-        channels: {},
-        payloadDecoders: {},
-        egress: null,
-        egressChain: Promise.resolve(),
-        reconnectAttempt: 0,
-        reconnectTimer: null,
-        turnRefreshTimer: null,
-        turnRefreshDueAt: 0,
-        signalRenewTimer: null,
-        signalReadyTimer: null,
-        signalProbeTimer: null,
-        disconnectedTimer: null,
-        iceRestartPending: false,
-        iceRestarting: false,
-        iceRestarts: 0,
-        restartIceOnReady: false,
-        pathLost: false,
-        signalChain: Promise.resolve(),
-        closed: false,
-      };
+      });
+      const state = preparedPeer ? adoptPreparedPeer(preparedPeer, fresh) : fresh;
       peers.set(state.id, state);
       connectSignal(state, prepared);
     } else if (command.type === "prepare-signal") {
       if (!command.signalUrl) throw new Error("The WebRTC connection command is invalid.");
       prepareSignal(command.peerId, command.signalUrl);
+      if (command.iceTransportPolicy === "all" || command.iceTransportPolicy === "relay")
+        preparePeer(command.peerId, command.signalUrl, command.iceTransportPolicy);
     } else if (command.type === "disconnect") {
       disconnect(command.peerId);
     } else if (command.type === "disconnect-peer") {
@@ -207,42 +252,83 @@ async function handleCommand(command: BridgeCommand): Promise<void> {
       else disconnectPeerConnection(state);
     } else if (command.type === "send") {
       const state = requirePeer(command.peerId);
-      const channel = command.channel ? state.channels[command.channel] : null;
-      if (channel?.readyState !== "open" || command.data === undefined)
-        throw new Error(sourceText("error.remote.channelNotOpen"));
-      await sendChannelPayload(state, channel, command.data);
+      const { channel, data } = command;
+      if (!channel || data === undefined) throw new Error(sourceText("error.remote.channelNotOpen"));
+      const deflate = command.deflate === true && (channel === "rpc" || channel === "events");
+      if (channel === "rpc") awaitRpcAnswer(state);
+      try {
+        if (state.relay?.open) await state.relay.send(channel, data, deflate);
+        else {
+          const rtc = state.channels[channel];
+          if (rtc?.readyState !== "open") throw new Error(sourceText("error.remote.channelNotOpen"));
+          await sendChannelPayload(state, rtc, data, deflate);
+        }
+      } catch (error) {
+        if (channel === "rpc") stopAwaitingRpcAnswer(state);
+        throw error;
+      }
     } else if (command.type === "open-egress") {
       const state = requirePeer(command.peerId);
-      if (state.role !== "client" || !state.peerConnection || state.channels.rpc?.readyState !== "open")
+      if (state.role !== "client") throw new Error(sourceText("error.remote.channelNotOpen"));
+      if (state.relay?.open) {
+        const relay = state.relay;
+        if (!state.relayEgress) {
+          setRelayEgress(state, true);
+          await relay.send("egress", "open").catch((error: unknown) => {
+            if (state.relay === relay) setRelayEgress(state, false);
+            throw error;
+          });
+        }
+      } else if (!state.peerConnection || state.channels.rpc?.readyState !== "open")
         throw new Error(sourceText("error.remote.channelNotOpen"));
-      if (!state.egress || state.egress.readyState === "closing" || state.egress.readyState === "closed")
+      else if (!state.egress || state.egress.readyState === "closing" || state.egress.readyState === "closed")
         bindEgressChannel(state, state.peerConnection.createDataChannel(BROWSER_EGRESS_CHANNEL, { ordered: true }));
     } else if (command.type === "close-egress") {
       const state = peers.get(command.peerId);
-      state?.egress?.close();
+      if (state?.relay?.open && state.relayEgress) {
+        setRelayEgress(state, false);
+        await state.relay.send("egress", "close");
+      } else state?.egress?.close();
     } else if (command.type === "send-egress") {
       const state = requirePeer(command.peerId);
       const channel = state.egress;
       const data = command.data;
-      if (channel?.readyState !== "open" || data === undefined)
-        throw new Error(sourceText("error.remote.channelNotOpen"));
-      const sent = state.egressChain.then(async () => {
-        await waitForWritableChannel(channel, EGRESS_QUEUE_BYTES);
-        if (channel.readyState !== "open") throw new Error(sourceText("error.remote.channelNotOpen"));
-        if (isString(data)) channel.send(data);
-        else channel.send(data);
-      });
-      state.egressChain = sent.catch(() => undefined);
-      await sent;
+      if (data === undefined) throw new Error(sourceText("error.remote.channelNotOpen"));
+      if (state.relay?.open && state.relayEgress) await state.relay.send("egress", data);
+      else {
+        if (channel?.readyState !== "open") throw new Error(sourceText("error.remote.channelNotOpen"));
+        const sent = state.egressChain.then(async () => {
+          await waitForWritableChannel(channel, EGRESS_QUEUE_BYTES);
+          if (channel.readyState !== "open") throw new Error(sourceText("error.remote.channelNotOpen"));
+          sendQueued(channel, data);
+        });
+        state.egressChain = sent.catch(() => undefined);
+        await sent;
+      }
     } else if (command.type === "restart-ice") {
       await restartIce(requirePeer(command.peerId));
     } else if (command.type === "renew-host-signal") {
-      for (const state of peers.values()) if (state.role === "host" && !state.signalHost) replaceSignal(state);
+      for (const state of peers.values()) if (state.role === "host" && !state.signalHost) renewSignal(state);
+    } else if (command.type === "move-signal") {
+      const state = peers.get(command.peerId);
+      if (
+        !command.signalUrl ||
+        !command.token ||
+        !state ||
+        state.signalHost ||
+        state.closed ||
+        (state.role === "client" && (state.peerConnection || state.transport))
+      )
+        throw new Error("The WebRTC connection command is invalid.");
+      if (state.role === "host") moveSignal(state, command.signalUrl, command.token);
+      else moveClientSignal(state, command.signalUrl, command.token);
     } else if (command.type === "set-private-network") {
       const host = peers.get(command.peerId);
       if (host) setPrivateNetwork(host, command.privateNetwork === true);
     } else if (command.type === "close") {
       for (const peerId of [...preparedSignals.keys()]) dropPreparedSignal(peerId);
+      for (const peerId of [...preparedPeers.keys()]) dropPreparedPeer(peerId);
+      knownIceServers.clear();
       for (const peerId of [...peers.keys()]) disconnect(peerId);
     }
     post({ type: "command-complete", commandId: command.commandId });
@@ -253,6 +339,68 @@ async function handleCommand(command: BridgeCommand): Promise<void> {
       message: commandFailureText(error),
     });
   }
+}
+
+function newPeerState(
+  input: Pick<
+    PeerState,
+    "id" | "role" | "signalUrl" | "token" | "iceTransportPolicy" | "privateNetwork" | "waitForHost"
+  >,
+): PeerState {
+  return {
+    id: input.id,
+    signalHost: null,
+    clients: new Map(),
+    role: input.role,
+    signalUrl: input.signalUrl,
+    token: input.token,
+    resumeToken: null,
+    resumeFrom: null,
+    socket: null,
+    connectionId: null,
+    peerConnection: null,
+    transport: null,
+    relay: null,
+    relayTimer: null,
+    relayPending: false,
+    rtcSetupFailed: false,
+    stopWaitingForRtc: null,
+    relayEgress: false,
+    relayBytes: 0,
+    iceServers: [],
+    iceTransportPolicy: input.iceTransportPolicy,
+    privateNetwork: input.privateNetwork,
+    waitForHost: input.waitForHost,
+    channels: {},
+    payloadDecoders: {},
+    egress: null,
+    egressChain: Promise.resolve(),
+    reconnectAttempt: 0,
+    reconnectTimer: null,
+    turnRefreshTimer: null,
+    turnRefreshDueAt: 0,
+    signalRenewTimer: null,
+    hostWaitTimer: null,
+    signalReadyTimer: null,
+    signalProbeTimer: null,
+    disconnectedTimer: null,
+    iceRestartPending: false,
+    iceRestarting: false,
+    iceRestarts: 0,
+    restartIceOnReady: false,
+    pathLost: false,
+    signalChain: Promise.resolve(),
+    unconfirmedSessions: new Map(),
+    reconfirmClockStartedAt: null,
+    reconfirmTimer: null,
+    rpcAwaiting: 0,
+    rpcSentAt: 0,
+    transportProgressTimer: null,
+    receivedOnPath: null,
+    preparedOffer: false,
+    preparedIceAt: 0,
+    closed: false,
+  };
 }
 
 function commandFailureText(error: unknown): string {
@@ -318,6 +466,95 @@ function dropPreparedSignal(peerId: string): void {
   takePreparedSignal(peerId, "")?.close(1000, "Peer stopped");
 }
 
+function preparePeer(peerId: string, signalUrl: string, iceTransportPolicy: "all" | "relay"): void {
+  if (peers.has(peerId)) return;
+  dropPreparedPeer(peerId);
+  const known = knownIceServers.get(peerId);
+  if (
+    !known ||
+    known.signalUrl !== signalUrl ||
+    known.iceTransportPolicy !== iceTransportPolicy ||
+    Date.now() - known.at >= ICE_SERVERS_REUSE_MS
+  )
+    return;
+  const state = newPeerState({
+    id: peerId,
+    role: "client",
+    signalUrl,
+    token: "",
+    iceTransportPolicy,
+    privateNetwork: false,
+    waitForHost: false,
+  });
+  state.iceServers = known.iceServers;
+  state.preparedOffer = true;
+  const connection = createPeerConnection(state, state.iceServers);
+  for (const name of dataChannelNames) createDataChannel(state, connection, name);
+  const prepared: PreparedPeer = {
+    signalUrl,
+    state,
+    iceAt: known.at,
+    timer: window.setTimeout(() => {
+      if (preparedPeers.get(peerId) === prepared) dropPreparedPeer(peerId);
+    }, PREPARED_SIGNAL_LIFETIME_MS),
+  };
+  preparedPeers.set(peerId, prepared);
+  void connection
+    .createOffer()
+    .then((offer) => (state.peerConnection === connection ? connection.setLocalDescription(offer) : undefined))
+    .catch(() => {
+      if (preparedPeers.get(peerId) === prepared) dropPreparedPeer(peerId);
+    });
+}
+
+function takePreparedPeer(peerId: string, signalUrl: string, iceTransportPolicy: "all" | "relay"): PreparedPeer | null {
+  const prepared = preparedPeers.get(peerId);
+  if (!prepared) return null;
+  preparedPeers.delete(peerId);
+  clearTimeout(prepared.timer);
+  const connection = prepared.state.peerConnection;
+  const usable =
+    prepared.signalUrl === signalUrl &&
+    prepared.state.iceTransportPolicy === iceTransportPolicy &&
+    connection !== null &&
+    connection.signalingState !== "closed" &&
+    connection.connectionState !== "failed";
+  if (usable) return prepared;
+  discardPeerConnection(prepared.state);
+  return null;
+}
+
+function dropPreparedPeer(peerId: string): void {
+  const prepared = takePreparedPeer(peerId, "", "all");
+  if (prepared) discardPeerConnection(prepared.state);
+}
+
+function adoptPreparedPeer({ state: prepared, iceAt }: PreparedPeer, fresh: PeerState): PeerState {
+  return Object.assign(prepared, {
+    ...fresh,
+    peerConnection: prepared.peerConnection,
+    iceServers: prepared.iceServers,
+    channels: prepared.channels,
+    payloadDecoders: prepared.payloadDecoders,
+    preparedOffer: true,
+    preparedIceAt: iceAt,
+  });
+}
+
+function discardPeerConnection(state: PeerState): void {
+  const egress = state.egress;
+  state.egress = null;
+  egress?.close();
+  if (egress && !state.closed) post({ type: "egress-closed", peerId: state.id });
+  const connection = state.peerConnection;
+  state.preparedOffer = false;
+  state.peerConnection = null;
+  state.channels = {};
+  for (const decoder of Object.values(state.payloadDecoders)) decoder?.reset();
+  state.payloadDecoders = {};
+  connection?.close();
+}
+
 function connectSignal(state: PeerState, prepared: WebSocket | null = null): void {
   if (state.closed || state.socket) {
     prepared?.close(1000, "Peer stopped");
@@ -337,10 +574,14 @@ function connectSignal(state: PeerState, prepared: WebSocket | null = null): voi
       version: SIGNAL_PROTOCOL_VERSION,
       peer: state.role,
       token: state.resumeToken ?? state.token,
-      ...(state.role === "host" ? { multiplex: true } : {}),
+      goAway: true,
+      ...(state.role === "host" ? { multiplex: true, peerClients: true } : {}),
+      ...(!state.privateNetwork ? { teamRelay: true } : {}),
+      ...(state.role === "client" && !state.resumeToken && state.resumeFrom ? { resumeFrom: state.resumeFrom } : {}),
       ...(state.waitForHost ? { waitForHost: true } : {}),
     };
     socket.send(JSON.stringify(hello));
+    if (state.role === "host") markClientsUnconfirmed(state);
     awaitSignalReady(state, socket);
   };
   const open = prepared?.readyState === WebSocket.OPEN;
@@ -353,18 +594,33 @@ function connectSignal(state: PeerState, prepared: WebSocket | null = null): voi
   socket.addEventListener("message", (event) => {
     if (!isString(event.data)) return;
     refusal = signalErrorCode(event.data) ?? refusal;
+    if (state.closed || state.socket !== socket) return;
+    let message: SignalServerMessage | null;
+    try {
+      message = decodeSignalServerMessage(JSON.parse(event.data));
+    } catch {
+      return failSignalProtocol(state);
+    }
+    if (!message) return;
+    if (message.type === "team-relay-unavailable") {
+      if (state.connectionId === message.connectionId && state.relayPending && !state.relay && !state.transport)
+        relayLost(state, false);
+      return;
+    }
+    if (message.type === "team-relay-grant" && acceptRelayGrant(state, message)) return;
     state.signalChain = state.signalChain
       .then(async () => {
-        if (state.closed || state.socket !== socket) return;
-        let message: SignalServerMessage | null;
-        try {
-          message = decodeSignalServerMessage(JSON.parse(event.data));
-        } catch {
-          return failSignalProtocol(state);
-        }
-        if (message) await handleSignal(state, message);
+        if (!state.closed && state.socket === socket) await processSignalFrame(state, message);
       })
-      .catch(() => failPeer(state))
+      .catch(() => {
+        if (state.closed || state.socket !== socket || state.transport === "relay") return;
+        if (
+          (message.type === "ready" || message.type === "answer" || message.type === "ice-candidate") &&
+          waitForRelayAfterRtcError(state)
+        )
+          return;
+        failPeer(state);
+      })
       .then(() => {
         if (state.socket === socket) probeSignalLater(state);
       });
@@ -373,6 +629,7 @@ function connectSignal(state: PeerState, prepared: WebSocket | null = null): voi
     if (state.socket !== socket) return;
     state.socket = null;
     clearSignalLiveness(state);
+    if (state.role === "host") pauseClientReconfirm(state);
     if (state.role === "host" && !state.closed)
       post({ type: "signal-closed", peerId: state.id, code: String(event.code), terminal: event.code === 4000 });
     if (event.code === 4000) {
@@ -387,6 +644,18 @@ function connectSignal(state: PeerState, prepared: WebSocket | null = null): voi
   if (open) sendHello();
 }
 
+async function processSignalFrame(state: PeerState, message: SignalServerMessage): Promise<void> {
+  if (state.transport || (state.role === "host" && !state.signalHost)) return handleSignal(state, message);
+  const stopped = new Promise<void>((resolve) => {
+    state.stopWaitingForRtc = resolve;
+  });
+  try {
+    await Promise.race([handleSignal(state, message), stopped]);
+  } finally {
+    state.stopWaitingForRtc = null;
+  }
+}
+
 async function handleSignal(state: PeerState, message: SignalServerMessage): Promise<void> {
   if (
     message.type === "slack-delivery" ||
@@ -396,15 +665,37 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
     message.type === "webhook-delivery" ||
     message.type === "github-ready" ||
     message.type === "github-delivery" ||
+    message.type === "ingress-routes-result" ||
+    message.type === "ingress-resume" ||
     message.type === "telegram-delivery" ||
     message.type === "telegram-call-result" ||
-    message.type === "queued-delivery"
+    message.type === "queued-delivery" ||
+    message.type === "watch-delivery"
   )
     return;
   if (message.type === "host-waiting") {
     state.reconnectAttempt = 0;
     state.resumeToken = message.resumeToken;
-    post({ type: "host-waiting", peerId: state.id });
+    state.resumeFrom = null;
+    if (state.role === "client" && message.capabilities?.includes(SIGNAL_HOME_WATCH_CAPABILITY) === true)
+      renewWaitingSignalLater(state);
+    post({
+      type: "host-waiting",
+      peerId: state.id,
+      ...(message.capabilities === undefined ? {} : { capabilities: message.capabilities }),
+    });
+    return;
+  }
+  if (message.type === "sessions-ended") {
+    if (state.role === "host" && !state.signalHost) endSessions(state, message.sessionIds);
+    return;
+  }
+  if (message.type === "go-away") {
+    if (
+      (state.role === "host" && !state.signalHost) ||
+      (state.role === "client" && !state.peerConnection && !state.transport)
+    )
+      post({ type: "signal-go-away", peerId: state.id, withinMs: message.withinMs });
     return;
   }
   if (message.type === "account-profile-changed") {
@@ -441,6 +732,13 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
   }
   if (message.type === "ready") {
     state.reconnectAttempt = 0;
+    clearSignalLiveness(state);
+    clearHostWait(state);
+    if (state.transport === "relay" && message.connectionId && message.connectionId !== state.connectionId) {
+      state.connectionId = null;
+      dropConnection(state);
+      return;
+    }
     const turnRefresh = message.connectionId === null;
     const client = state.role === "client" && state.connectionId ? state.peerConnection : null;
     const shouldRestartIce = Boolean(
@@ -455,8 +753,21 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
     );
     state.restartIceOnReady = false;
     state.resumeToken = message.resumeToken;
-    state.connectionId = message.connectionId ?? state.connectionId;
+    state.resumeFrom = null;
+    if (message.connectionId && state.role === "client") {
+      if (!state.transport && message.connectionId !== state.connectionId) closeRelay(state);
+      state.connectionId = message.connectionId;
+      if (message.capabilities?.includes(SIGNAL_TEAM_RELAY_CAPABILITY)) scheduleRelay(state, message.connectionId);
+    }
     state.iceServers = message.iceServers;
+    if (state.preparedOffer && Date.now() - state.preparedIceAt >= ICE_SERVERS_REUSE_MS) discardPeerConnection(state);
+    if (state.role === "client" && !state.signalHost)
+      knownIceServers.set(state.id, {
+        signalUrl: state.signalUrl,
+        iceTransportPolicy: state.iceTransportPolicy,
+        iceServers: message.iceServers,
+        at: Date.now(),
+      });
     for (const client of state.clients.values()) {
       client.iceServers = state.iceServers;
       client.peerConnection?.setConfiguration({
@@ -472,34 +783,33 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
         bundlePolicy: "max-bundle",
         iceTransportPolicy: state.iceTransportPolicy,
       });
-    if (state.role === "client" && state.peerConnection && !shouldRestartIce && !turnRefresh)
+    if (state.preparedOffer)
+      scheduleTurnRefresh(state, Math.max(0, state.preparedIceAt + SIGNAL_TURN_REFRESH_INTERVAL_MS - Date.now()));
+    else if (state.role === "client" && state.peerConnection && !shouldRestartIce && !turnRefresh)
       scheduleTurnRefresh(state, Math.max(0, state.turnRefreshDueAt - Date.now()));
     else scheduleTurnRefresh(state);
     post({ type: "ice-servers", peerId: state.id, iceServers: usableIceServers(state) });
     post({ type: "signal-ready", peerId: state.id });
+    if (state.role === "host" && !state.signalHost) armClientReconfirm(state);
     if (shouldRestartIce) state.iceRestartPending = true;
     if (state.iceRestartPending) await retryPendingIceRestart(state);
-    if (state.role === "client" && state.connectionId && !state.peerConnection) {
-      const connection = createPeerConnection(state, state.iceServers);
-      createDataChannel(state, connection, "rpc");
-      createDataChannel(state, connection, "events");
-      createDataChannel(state, connection, "files");
-      createDataChannel(state, connection, "desktop");
-      const offer = await connection.createOffer();
-      await connection.setLocalDescription(offer);
-      sendSignal(state, {
-        type: "offer",
-        version: SIGNAL_PROTOCOL_VERSION,
-        connectionId: state.connectionId,
-        channel: "team",
-        sdp: requiredDescriptionSdp(offer),
-      });
-    }
+    if (
+      state.role === "client" &&
+      state.connectionId &&
+      !state.transport &&
+      (!state.peerConnection || state.preparedOffer)
+    )
+      await sendClientOffer(state, state.connectionId);
     return;
   }
   if (message.type === "peer-ready" && state.role === "host") {
+    state.unconfirmedSessions.delete(message.sessionId);
     let client = state.clients.get(message.sessionId);
-    if (client && !message.resumed) {
+    if (
+      client &&
+      (!message.resumed || (client.transport === "relay" && client.connectionId !== message.connectionId))
+    ) {
+      client.connectionId = null;
       disconnect(client.id);
       client = undefined;
     }
@@ -518,16 +828,22 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
         turnRefreshTimer: null,
         turnRefreshDueAt: 0,
         signalRenewTimer: null,
+        hostWaitTimer: null,
         signalReadyTimer: null,
         signalProbeTimer: null,
         disconnectedTimer: null,
         pathLost: false,
         signalChain: Promise.resolve(),
+        unconfirmedSessions: new Map(),
+        reconfirmClockStartedAt: null,
+        reconfirmTimer: null,
       };
       state.clients.set(message.sessionId, client);
       peers.set(client.id, client);
     }
+    if (!client.transport && client.connectionId !== message.connectionId) closeRelay(client);
     client.connectionId = message.connectionId;
+    if (!client.transport) client.relayPending = message.teamRelay === true;
     post({
       type: "incoming-peer",
       peerId: client.id,
@@ -539,7 +855,17 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
       role: message.role,
       sessionExpiresAt: message.sessionExpiresAt,
     });
-    if (!client.peerConnection) createPeerConnection(client, client.iceServers);
+    if (!client.peerConnection && !client.transport) {
+      try {
+        createPeerConnection(client, client.iceServers);
+      } catch {
+        if (!waitForRelayAfterRtcError(client)) dropConnection(client);
+      }
+    }
+    return;
+  }
+  if (message.type === "team-relay-grant") {
+    acceptRelayGrant(state, message);
     return;
   }
   if (state.role === "host" && !state.signalHost && message.connectionId) {
@@ -548,14 +874,16 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
       let deadline = 0;
       try {
         await Promise.race([
-          handleSignal(client, message),
+          processSignalFrame(client, message),
           new Promise<never>((_, reject) => {
             deadline = window.setTimeout(() => reject(new Error("Relayed frame timed out")), RELAYED_FRAME_DEADLINE_MS);
           }),
         ]);
       } catch {
-        failPeer(client);
-        disconnect(client.id);
+        if (!client.closed && client.transport !== "relay" && !waitForRelayAfterRtcError(client)) {
+          failPeer(client);
+          disconnect(client.id);
+        }
       } finally {
         clearTimeout(deadline);
       }
@@ -568,13 +896,8 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
       disconnect(state.id);
       return;
     }
-    clearPathRecovery(state);
-    state.peerConnection?.close();
-    state.peerConnection = null;
     state.connectionId = null;
-    state.channels = {};
-    for (const decoder of Object.values(state.payloadDecoders)) decoder?.reset();
-    state.payloadDecoders = {};
+    disconnectPeerConnection(state);
     post({ type: "peer-disconnected", peerId: state.id });
     return;
   }
@@ -586,7 +909,7 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
   ) {
     return;
   }
-  if (message.channel !== "team" || message.connectionId !== state.connectionId) return;
+  if (message.channel !== "team" || message.connectionId !== state.connectionId || state.transport === "relay") return;
   if (message.type === "offer") {
     const connection = state.peerConnection ?? createPeerConnection(state, state.iceServers);
     if (restartsIce(connection, message.sdp) && ++state.iceRestarts > maximumIceRestarts) {
@@ -597,9 +920,11 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
       type: "offer",
       sdp: state.privateNetwork ? privateNetworkSdp(message.sdp) : message.sdp,
     });
+    if (state.closed || state.peerConnection !== connection) return;
     const answer = await connection.createAnswer();
+    if (state.closed || state.peerConnection !== connection) return;
     await connection.setLocalDescription(answer);
-    if (state.closed) return;
+    if (state.closed || state.peerConnection !== connection) return;
     sendSignal(state, {
       type: "answer",
       version: SIGNAL_PROTOCOL_VERSION,
@@ -614,8 +939,10 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
       return;
     }
     await state.peerConnection?.setRemoteDescription({ type: "answer", sdp: message.sdp });
+    countRemoteCandidates(state, sdpCandidateLines(message.sdp));
   } else if (message.type === "ice-candidate") {
-    if (state.privateNetwork && !isPrivateNetworkCandidate(message.candidate)) return;
+    countRemoteCandidates(state, [message.candidate]);
+    if (state.privateNetwork && !isPrivateHostCandidate(message.candidate)) return;
     await state.peerConnection?.addIceCandidate({
       candidate: message.candidate,
       sdpMid: message.sdpMid,
@@ -626,6 +953,184 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
   }
 }
 
+function scheduleRelay(state: PeerState, connectionId: string): void {
+  if (state.transport || state.relayTimer !== null || state.relay) return;
+  const socket = state.socket;
+  state.relayTimer = window.setTimeout(() => {
+    if (state.connectionId === connectionId && state.socket === socket) requestPendingRelay(state);
+    state.relayTimer = null;
+  }, TEAM_RELAY_DELAY_MS);
+}
+
+function requestPendingRelay(state: PeerState): boolean {
+  if (state.closed || state.transport || state.privateNetwork) return false;
+  if (state.relay || state.relayPending) return true;
+  if (state.relayTimer === null || !state.connectionId || state.socket?.readyState !== WebSocket.OPEN) return false;
+  clearTimeout(state.relayTimer);
+  state.relayTimer = null;
+  try {
+    sendSignal(state, {
+      type: "team-relay-request",
+      version: SIGNAL_PROTOCOL_VERSION,
+      connectionId: state.connectionId,
+    });
+    state.relayPending = true;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function waitForRelayAfterRtcError(state: PeerState): boolean {
+  if (!requestPendingRelay(state)) return false;
+  state.rtcSetupFailed = true;
+  if (state.signalHost) state.disconnectedTimer ??= window.setTimeout(() => dropConnection(state), DISCONNECT_GRACE_MS);
+  return true;
+}
+
+function relayLost(state: PeerState, selected: boolean): void {
+  state.relay = null;
+  state.relayPending = false;
+  if (selected || state.rtcSetupFailed) dropConnection(state);
+}
+
+function closeRelay(state: PeerState): void {
+  if (state.relayTimer !== null) clearTimeout(state.relayTimer);
+  state.relayTimer = null;
+  state.relayPending = false;
+  state.rtcSetupFailed = false;
+  setRelayEgress(state, false);
+  const relay = state.relay;
+  state.relay = null;
+  relay?.close();
+  state.relayBytes = 0;
+}
+
+function acceptRelayGrant(
+  state: PeerState,
+  message: Extract<SignalServerMessage, { type: "team-relay-grant" }>,
+): boolean {
+  const target =
+    state.role === "client"
+      ? state
+      : [...state.clients.values()].find((peer) => peer.connectionId === message.connectionId);
+  if (!target || target.connectionId !== message.connectionId) return false;
+  try {
+    startRelay(target, message.connectionId, message.grant);
+  } catch {
+    relayLost(target, false);
+  }
+  return true;
+}
+
+function startRelay(state: PeerState, connectionId: string, grant: string): void {
+  if (state.closed || state.privateNetwork || state.transport || state.relay) return;
+  if (!state.relayPending) return;
+  const current = () => !state.closed && !state.privateNetwork && state.relay === relay;
+  const relay: TeamRelay = new TeamRelay({
+    role: state.role,
+    signalUrl: (state.signalHost ?? state).signalUrl,
+    connectionId,
+    grant,
+    accept: () => current() && state.connectionId === connectionId && !state.transport,
+    connected: (binding) => {
+      if (!current()) return;
+      state.transport = "relay";
+      state.stopWaitingForRtc?.();
+      clearPathRecovery(state);
+      state.iceRestartPending = false;
+      discardPeerConnection(state);
+      if (state.pathLost) {
+        state.pathLost = false;
+        post({ type: "peer-path-restored", peerId: state.id });
+      }
+      post({ type: "ice-path", peerId: state.id, side: state.role, path: "relay", route: "websocket" });
+      post({ type: "peer-connected", peerId: state.id, connectionId: state.connectionId, ...binding });
+    },
+    data: (channel, data) => {
+      if (!current() || !relay.open) return;
+      if (channel === "egress") {
+        if (data === "open" && state.role === "host") setRelayEgress(state, true);
+        else if (data === "close") setRelayEgress(state, false);
+        else if (state.relayEgress) post({ type: "egress-data", peerId: state.id, data });
+        return;
+      }
+      if (channel === "rpc") stopAwaitingRpcAnswer(state);
+      post({ type: "data", peerId: state.id, channel, data });
+    },
+    progress: (bytes) => {
+      if (current()) state.relayBytes = bytes;
+    },
+    lost: (selected) => {
+      if (current()) relayLost(state, selected);
+    },
+  });
+  state.relay = relay;
+}
+
+function setRelayEgress(state: PeerState, open: boolean): void {
+  if (state.relayEgress === open) return;
+  state.relayEgress = open;
+  if (!state.closed) post({ type: open ? "egress-open" : "egress-closed", peerId: state.id });
+}
+
+function selectRtc(state: PeerState): void {
+  state.transport = "rtc";
+  if (state.rtcSetupFailed) clearPathRecovery(state);
+  closeRelay(state);
+}
+
+function sdpCandidateLines(sdp: string): string[] {
+  return sdp.split(/\r?\n/u).filter((line) => line.startsWith("a=candidate:"));
+}
+
+function countRemoteCandidates(state: PeerState, added: string[]): void {
+  const connection = state.peerConnection;
+  if (!connection || state.role !== "client") return;
+  const previous = remoteCandidateLines.get(connection);
+  const lines = [...(previous ?? []), ...added];
+  remoteCandidateLines.set(connection, lines);
+  const privateOnly = onlyPrivateHostCandidates(lines);
+  if (
+    previous === undefined ||
+    (previous.length === 0 && lines.length > 0) ||
+    onlyPrivateHostCandidates(previous) !== privateOnly
+  )
+    post({ type: "remote-candidates", peerId: state.id, candidates: lines.length, privateOnly });
+}
+
+async function sendClientOffer(state: PeerState, connectionId: string): Promise<void> {
+  const preparedSdp =
+    state.preparedOffer && state.peerConnection?.signalingState === "have-local-offer"
+      ? state.peerConnection.localDescription?.sdp
+      : undefined;
+  state.preparedOffer = false;
+  if (preparedSdp) {
+    sendSignal(state, {
+      type: "offer",
+      version: SIGNAL_PROTOCOL_VERSION,
+      connectionId,
+      channel: "team",
+      sdp: preparedSdp,
+    });
+    return;
+  }
+  if (state.peerConnection) discardPeerConnection(state);
+  const connection = createPeerConnection(state, state.iceServers);
+  for (const name of dataChannelNames) createDataChannel(state, connection, name);
+  const offer = await connection.createOffer();
+  if (state.peerConnection !== connection) return;
+  await connection.setLocalDescription(offer);
+  if (state.peerConnection !== connection) return;
+  sendSignal(state, {
+    type: "offer",
+    version: SIGNAL_PROTOCOL_VERSION,
+    connectionId,
+    channel: "team",
+    sdp: requiredDescriptionSdp(offer),
+  });
+}
+
 function createPeerConnection(state: PeerState, iceServers: RTCIceServer[]): RTCPeerConnection {
   const connection = new RTCPeerConnection({
     iceServers: state.privateNetwork ? [] : iceServers,
@@ -634,9 +1139,11 @@ function createPeerConnection(state: PeerState, iceServers: RTCIceServer[]): RTC
   });
   state.peerConnection = connection;
   state.iceRestarts = 0;
+  state.rpcAwaiting = 0;
   connection.onicecandidate = (event) => {
-    if (!event.candidate?.candidate || !state.connectionId) return;
-    if (state.privateNetwork && !isPrivateNetworkCandidate(event.candidate.candidate)) return;
+    if (state.peerConnection !== connection) return;
+    if (!event.candidate?.candidate || !state.connectionId || state.preparedOffer) return;
+    if (state.privateNetwork && !isPrivateHostCandidate(event.candidate.candidate)) return;
     sendSignal(state, {
       type: "ice-candidate",
       version: SIGNAL_PROTOCOL_VERSION,
@@ -663,6 +1170,7 @@ function createPeerConnection(state: PeerState, iceServers: RTCIceServer[]): RTC
     });
   };
   connection.ondatachannel = (event) => {
+    if (state.peerConnection !== connection) return;
     if (event.channel.label === BROWSER_EGRESS_CHANNEL && state.role === "host") {
       bindEgressChannel(state, event.channel);
       return;
@@ -683,6 +1191,7 @@ function createPeerConnection(state: PeerState, iceServers: RTCIceServer[]): RTC
     if (connection.connectionState === "disconnected" || connection.connectionState === "failed")
       recoverPath(state, connection);
     if (connection.connectionState === "failed") {
+      void reportIceFailure(state, connection).catch(() => undefined);
       state.iceRestartPending = true;
       void retryPendingIceRestart(state);
       if (state.signalHost && !state.pathLost) {
@@ -716,8 +1225,10 @@ function bindDataChannel(
   const decoder = new TeamWebRtcPayloadDecoder();
   state.payloadDecoders[kind] = decoder;
   channel.onopen = () => {
+    if (state.closed || state.channels[kind] !== channel) return;
     if (dataChannelNames.every((name) => state.channels[name]?.readyState === "open")) {
       try {
+        if (state.role === "client") selectRtc(state);
         post({
           type: "peer-connected",
           peerId: state.id,
@@ -733,8 +1244,11 @@ function bindDataChannel(
   channel.onmessage = (event) => {
     if (state.channels[kind] !== channel) return;
     try {
+      if (state.role === "host" && !state.transport) selectRtc(state);
       const data = decoder.push(event.data);
-      if (data !== undefined) post({ type: "data", peerId: state.id, channel: kind, data });
+      if (data === undefined) return;
+      if (kind === "rpc") stopAwaitingRpcAnswer(state);
+      post({ type: "data", peerId: state.id, channel: kind, data });
     } catch {
       failPeer(state);
       disconnectPeerConnection(state);
@@ -743,6 +1257,7 @@ function bindDataChannel(
   };
   channel.onerror = () => {
     if (state.closed || state.channels[kind] !== channel) return;
+    if (waitForRelayAfterRtcError(state)) return;
     post({
       type: "peer-error",
       peerId: state.id,
@@ -752,6 +1267,7 @@ function bindDataChannel(
   };
   channel.onclose = () => {
     if (state.closed || state.channels[kind] !== channel) return;
+    if (waitForRelayAfterRtcError(state)) return;
     dropConnection(state);
   };
 }
@@ -796,13 +1312,24 @@ async function sendChannelPayload(
   state: PeerState,
   channel: RTCDataChannel,
   data: string | ArrayBuffer,
+  deflate = false,
 ): Promise<void> {
   const maximumMessageSize = state.peerConnection?.sctp?.maxMessageSize ?? Number.POSITIVE_INFINITY;
-  for (const frame of encodeTeamWebRtcPayload(data, maximumMessageSize)) {
+  for (const frame of encodeTeamWebRtcPayload(data, maximumMessageSize, undefined, { deflate })) {
     await waitForWritableChannel(channel, DATA_CHANNEL_QUEUE_BYTES);
-    if (isString(frame)) channel.send(frame);
-    else channel.send(frame);
+    sendQueued(channel, frame);
   }
+}
+
+function sendQueued(channel: RTCDataChannel, data: string | ArrayBuffer): void {
+  const buffered = channel.bufferedAmount;
+  if (isString(data)) channel.send(data);
+  else channel.send(data);
+  queuedBytes.set(channel, (queuedBytes.get(channel) ?? 0) + channel.bufferedAmount - buffered);
+}
+
+function drainedBytes(channel: RTCDataChannel): number {
+  return (queuedBytes.get(channel) ?? 0) - channel.bufferedAmount;
 }
 
 async function waitForWritableChannel(channel: RTCDataChannel, queueBytes: number): Promise<void> {
@@ -811,18 +1338,24 @@ async function waitForWritableChannel(channel: RTCDataChannel, queueBytes: numbe
 
 function waitForLowBuffer(channel: RTCDataChannel): Promise<void> {
   return new Promise((resolve, reject) => {
-    let settled = false;
-    const timer = window.setTimeout(() => {
-      if (settled) return;
-      settled = true;
+    let drained = drainedBytes(channel);
+    let drainedAt = performance.now();
+    const stop = () => {
+      clearInterval(timer);
       channel.removeEventListener("bufferedamountlow", onLow);
-      reject(new Error(sourceText("error.remote.channelBackpressure")));
-    }, 60_000);
+    };
+    const timer = window.setInterval(() => {
+      const nowDrained = drainedBytes(channel);
+      if (nowDrained > drained) {
+        drained = nowDrained;
+        drainedAt = performance.now();
+      } else if (performance.now() - drainedAt >= CHANNEL_STALL_MS) {
+        stop();
+        reject(new Error(sourceText("error.remote.channelBackpressure")));
+      }
+    }, CHANNEL_DRAIN_CHECK_MS);
     const onLow = () => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      channel.removeEventListener("bufferedamountlow", onLow);
+      stop();
       resolve();
     };
     channel.addEventListener("bufferedamountlow", onLow);
@@ -834,9 +1367,12 @@ async function restartIce(state: PeerState): Promise<void> {
   const connection = state.peerConnection;
   if (!connection || !state.connectionId || state.role !== "client") return;
   if (++state.iceRestarts > maximumIceRestarts) return dropConnection(state);
+  remoteCandidateLines.delete(connection);
+  reportedIceFailures.delete(connection);
   connection.restartIce();
   const offer = await connection.createOffer({ iceRestart: true });
   await connection.setLocalDescription(offer);
+  if (state.peerConnection !== connection) return;
   sendSignal(state, {
     type: "offer",
     version: SIGNAL_PROTOCOL_VERSION,
@@ -889,6 +1425,7 @@ function setPrivateNetwork(host: PeerState, privateNetwork: boolean): void {
     if (privateNetwork) dropConnection(client);
   }
   post({ type: "ice-servers", peerId: host.id, iceServers: usableIceServers(host) });
+  replaceSignal(host);
 }
 
 function dropConnection(state: PeerState): void {
@@ -928,20 +1465,86 @@ function requiredDescriptionSdp(description: RTCSessionDescriptionInit): string 
   return description.sdp;
 }
 
-async function reportSelectedPath(state: PeerState, connection: RTCPeerConnection): Promise<void> {
-  post({ type: "ice-path", peerId: state.id, side: state.role, ...(await selectedPath(connection)) });
+async function reportIceFailure(state: PeerState, connection: RTCPeerConnection): Promise<void> {
+  if (reportedIceFailures.has(connection)) return;
+  reportedIceFailures.add(connection);
+  const stats = [...(await connection.getStats()).values()];
+  if (state.closed || state.peerConnection !== connection) return;
+  post({
+    type: "ice-failed",
+    peerId: state.id,
+    side: state.role,
+    ...(state.role === "host" ? { privateNetwork: state.privateNetwork } : {}),
+    localCandidates: tallyIceCandidates(stats, "local-candidate"),
+    remoteCandidates: tallyIceCandidates(stats, "remote-candidate"),
+  });
 }
 
-async function selectedPath(connection: RTCPeerConnection): Promise<{ path: "relay" | "p2p"; route: string }> {
-  const stats = await connection.getStats();
+async function reportSelectedPath(state: PeerState, connection: RTCPeerConnection): Promise<void> {
+  const path = await selectedPath(connection);
+  if (state.peerConnection === connection) post({ type: "ice-path", peerId: state.id, side: state.role, ...path });
+}
+
+function awaitRpcAnswer(state: PeerState): void {
+  if (state.role !== "client") return;
+  state.rpcAwaiting += 1;
+  state.rpcSentAt = performance.now();
+  if (state.transportProgressTimer === null) scheduleTransportProgress(state);
+}
+
+function stopAwaitingRpcAnswer(state: PeerState): void {
+  if (state.role === "client") state.rpcAwaiting = Math.max(0, state.rpcAwaiting - 1);
+}
+
+function scheduleTransportProgress(state: PeerState): void {
+  state.transportProgressTimer = window.setTimeout(() => {
+    void sampleTransportProgress(state);
+  }, TRANSPORT_PROGRESS_INTERVAL_MS);
+}
+
+async function sampleTransportProgress(state: PeerState): Promise<void> {
+  const connection = state.peerConnection ?? state.relay;
+  if (
+    state.closed ||
+    !connection ||
+    state.rpcAwaiting === 0 ||
+    performance.now() - state.rpcSentAt > REMOTE_REQUEST_MAX_WAIT_MILLISECONDS
+  ) {
+    state.rpcAwaiting = 0;
+    state.transportProgressTimer = null;
+    state.receivedOnPath = null;
+    return;
+  }
+  const bytes =
+    connection instanceof TeamRelay
+      ? state.relayBytes
+      : await connection.getStats().then(
+          (stats) => Number(selectedCandidatePair(stats)?.bytesReceived) || null,
+          () => null,
+        );
+  if (state.closed) return;
+  const before = state.receivedOnPath;
+  if (bytes !== null && before?.connection === connection && bytes - before.bytes >= TRANSPORT_PROGRESS_MIN_BYTES)
+    post({ type: "transport-progress", peerId: state.id });
+  state.receivedOnPath = bytes === null ? null : { connection, bytes };
+  scheduleTransportProgress(state);
+}
+
+function selectedCandidatePair(stats: RTCStatsReport) {
   const transport = [...stats.values()].find((report) => report.type === "transport" && report.selectedCandidatePairId);
   const selectedPair = transport ? stats.get(transport.selectedCandidatePairId) : null;
-  const pair =
+  return (
     selectedPair ??
     [...stats.values()].find(
       (report) => report.type === "candidate-pair" && report.state === "succeeded" && report.nominated,
     ) ??
-    [...stats.values()].find((report) => report.type === "candidate-pair" && report.state === "succeeded");
+    [...stats.values()].find((report) => report.type === "candidate-pair" && report.state === "succeeded")
+  );
+}
+
+async function selectedPath(connection: RTCPeerConnection): Promise<{ path: "relay" | "p2p"; route: string }> {
+  const stats = await connection.getStats();
+  const pair = selectedCandidatePair(stats);
   const local = pair ? stats.get(pair.localCandidateId) : null;
   const remote = pair ? stats.get(pair.remoteCandidateId) : null;
   return {
@@ -956,6 +1559,18 @@ function sendSignal(state: PeerState, message: SignalClientMessage): void {
   socket.send(JSON.stringify(message));
 }
 
+function renewSignal(state: PeerState): void {
+  const socket = state.socket;
+  const relaying = state.relay?.open || [...state.clients.values()].some((client) => client.relay?.open);
+  if (!relaying || socket?.readyState !== WebSocket.OPEN) {
+    replaceSignal(state);
+    return;
+  }
+  if (state.signalReadyTimer !== null) return;
+  sendSignal(state, { type: "turn-refresh", version: SIGNAL_PROTOCOL_VERSION, connectionId: null });
+  awaitSignalReady(state, socket);
+}
+
 function replaceSignal(state: PeerState): void {
   if (state.closed) return;
   if (state.reconnectTimer !== null) clearTimeout(state.reconnectTimer);
@@ -966,6 +1581,96 @@ function replaceSignal(state: PeerState): void {
   state.socket = null;
   socket?.close(1000, "Network changed");
   connectSignal(state);
+}
+
+function moveSignal(host: PeerState, signalUrl: string, token: string): void {
+  for (const client of [...host.clients.values()])
+    if (!client.relay?.open && client.channels.rpc?.readyState !== "open") disconnect(client.id);
+  host.signalUrl = signalUrl;
+  host.token = token;
+  host.resumeToken = null;
+  replaceSignal(host);
+}
+
+function moveClientSignal(state: PeerState, signalUrl: string, token: string): void {
+  clearHostWait(state);
+  state.signalUrl = signalUrl;
+  state.token = token;
+  state.resumeFrom = state.resumeToken ?? state.resumeFrom;
+  state.resumeToken = null;
+  replaceSignal(state);
+}
+
+function renewWaitingSignalLater(state: PeerState): void {
+  clearHostWait(state);
+  state.hostWaitTimer = window.setTimeout(
+    () => {
+      state.hostWaitTimer = null;
+      if (!state.closed && !state.peerConnection && !state.transport) replaceSignal(state);
+    },
+    HOST_WAIT_RENEW_MS * (0.7 + Math.random() * 0.6),
+  );
+}
+
+function clearHostWait(state: PeerState): void {
+  if (state.hostWaitTimer !== null) clearTimeout(state.hostWaitTimer);
+  state.hostWaitTimer = null;
+}
+
+function markClientsUnconfirmed(host: PeerState): void {
+  pauseClientReconfirm(host);
+  for (const sessionId of host.clients.keys()) {
+    if (!host.unconfirmedSessions.has(sessionId)) host.unconfirmedSessions.set(sessionId, CLIENT_RECONFIRM_MS);
+  }
+}
+
+function armClientReconfirm(host: PeerState): void {
+  host.reconfirmClockStartedAt ??= Date.now();
+  scheduleClientReconfirm(host);
+}
+
+function pauseClientReconfirm(host: PeerState): void {
+  const startedAt = host.reconfirmClockStartedAt;
+  if (startedAt === null) return;
+  host.reconfirmClockStartedAt = null;
+  const onlineMs = Date.now() - startedAt;
+  for (const [sessionId, remainingMs] of host.unconfirmedSessions)
+    host.unconfirmedSessions.set(sessionId, Math.max(0, remainingMs - onlineMs));
+  scheduleClientReconfirm(host);
+}
+
+function scheduleClientReconfirm(host: PeerState): void {
+  if (host.reconfirmTimer !== null) clearTimeout(host.reconfirmTimer);
+  host.reconfirmTimer = null;
+  const startedAt = host.reconfirmClockStartedAt;
+  if (startedAt === null || host.unconfirmedSessions.size === 0) return;
+  const dueAt = startedAt + Math.min(...host.unconfirmedSessions.values());
+  host.reconfirmTimer = window.setTimeout(
+    () => {
+      host.reconfirmTimer = null;
+      endUnconfirmedSessions(host);
+    },
+    Math.max(0, dueAt - Date.now()),
+  );
+}
+
+function endUnconfirmedSessions(host: PeerState): void {
+  const startedAt = host.reconfirmClockStartedAt;
+  if (host.closed || startedAt === null) return;
+  const onlineMs = Date.now() - startedAt;
+  const expired = [...host.unconfirmedSessions]
+    .filter(([, remainingMs]) => remainingMs <= onlineMs)
+    .map(([sessionId]) => sessionId);
+  endSessions(host, expired);
+  scheduleClientReconfirm(host);
+}
+
+function endSessions(host: PeerState, sessionIds: readonly string[]): void {
+  for (const sessionId of sessionIds) {
+    host.unconfirmedSessions.delete(sessionId);
+    const client = host.clients.get(sessionId);
+    if (client) disconnect(client.id);
+  }
 }
 
 function scheduleSignalReconnect(state: PeerState): void {
@@ -984,12 +1689,18 @@ function scheduleSignalReconnect(state: PeerState): void {
 }
 
 function awaitSignalReady(state: PeerState, socket: WebSocket): void {
-  if (state.role !== "host") return;
+  if (state.role !== "host" && !state.relay?.open) return;
   clearSignalLiveness(state);
   state.signalReadyTimer = window.setTimeout(() => {
     state.signalReadyTimer = null;
     if (state.closed || state.socket !== socket) return;
+    if (state.role === "client") {
+      socket.close(1000, "No ready");
+      dropConnection(state);
+      return;
+    }
     state.socket = null;
+    pauseClientReconfirm(state);
     socket.close(1000, "No ready");
     post({ type: "signal-closed", peerId: state.id, code: SIGNAL_NO_READY_CLOSE_CODE, terminal: false });
     scheduleSignalReconnect(state);
@@ -1036,17 +1747,23 @@ function armTurnRefresh(state: PeerState, delay: number): void {
 
 function disconnect(peerId: string): void {
   dropPreparedSignal(peerId);
+  dropPreparedPeer(peerId);
   const state = peers.get(peerId);
   if (!state) return;
   state.closed = true;
   for (const child of [...state.clients.values()]) disconnect(child.id);
   if (state.signalHost) {
     for (const [sessionId, child] of state.signalHost.clients) {
-      if (child === state) state.signalHost.clients.delete(sessionId);
+      if (child !== state) continue;
+      state.signalHost.clients.delete(sessionId);
+      state.signalHost.unconfirmedSessions.delete(sessionId);
     }
   }
+  if (state.reconfirmTimer !== null) clearTimeout(state.reconfirmTimer);
   if (state.reconnectTimer !== null) clearTimeout(state.reconnectTimer);
+  if (state.transportProgressTimer !== null) clearTimeout(state.transportProgressTimer);
   if (state.turnRefreshTimer !== null) clearTimeout(state.turnRefreshTimer);
+  clearHostWait(state);
   clearSignalLiveness(state);
   clearPathRecovery(state);
   disconnectPeerConnection(state);
@@ -1056,6 +1773,7 @@ function disconnect(peerId: string): void {
 }
 
 function disconnectPeerConnection(state: PeerState): void {
+  state.stopWaitingForRtc?.();
   const socket = (state.signalHost ?? state).socket;
   if (state.connectionId && socket?.readyState === WebSocket.OPEN) {
     const message: SignalClientMessage = {
@@ -1065,16 +1783,12 @@ function disconnectPeerConnection(state: PeerState): void {
     };
     socket.send(JSON.stringify(message));
   }
-  const egress = state.egress;
-  state.egress = null;
-  egress?.close();
-  if (egress && !state.closed) post({ type: "egress-closed", peerId: state.id });
-  state.peerConnection?.close();
-  state.peerConnection = null;
+  if (state.role === "client") clearSignalLiveness(state);
+  clearPathRecovery(state);
+  closeRelay(state);
+  discardPeerConnection(state);
+  state.transport = null;
   state.connectionId = null;
-  state.channels = {};
-  for (const decoder of Object.values(state.payloadDecoders)) decoder?.reset();
-  state.payloadDecoders = {};
 }
 
 function failSignalProtocol(state: PeerState): void {

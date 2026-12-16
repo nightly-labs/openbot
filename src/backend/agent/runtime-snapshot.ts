@@ -11,6 +11,7 @@ import {
   type AgentSummary,
   CONVERSATION_PLAN_ITEM_TYPE,
   CONVERSATION_SUBAGENTS_ITEM_TYPE,
+  conversationPlanStep,
   ROUTINE_QUIET_ANSWER_ITEM_TYPE,
 } from "@openbot/contracts/ipc";
 import type { MailboxStore } from "../mailbox-store";
@@ -184,6 +185,7 @@ function buildRuntimeSnapshotNow({
   const agentIds = new Set(agents.map((agent) => agent.id));
   const activeTurns: AgentRuntimeSnapshot["activeTurns"] = [];
   const latestMessages: AgentRuntimeSnapshot["latestMessages"] = [];
+  const planSteps: NonNullable<AgentRuntimeSnapshot["planSteps"]> = [];
   for (const agent of agents) {
     const live = conversation.loadedSnapshot(agent.id);
     const liveLatest = live?.messages.findLast(
@@ -205,6 +207,9 @@ function buildRuntimeSnapshotNow({
     const activeTurnId = live ? live.activeTurnId : persisted.activeTurnId;
     if (activeTurnId && agent.threadId) {
       activeTurns.push({ agentId: agent.id, threadId: agent.threadId, turnId: activeTurnId });
+      const planId = `${activeTurnId}:plan`;
+      const step = conversationPlanStep(live?.messages.find((message) => message.id === planId)?.plan);
+      if (step) planSteps.push({ agentId: agent.id, turnId: activeTurnId, ...step });
     }
     const latest = liveLatest ?? persisted.latestMessage;
     if (latest) {
@@ -231,6 +236,7 @@ function buildRuntimeSnapshotNow({
     failedModels: usageLimits.failedModels(),
     subagentTurns: turn.subagentTurns(agentIds),
     backgroundWork: turn.backgroundWork(agentIds),
+    planSteps,
     ...(contextStates ? { contextStates } : {}),
     ...(threadContextStates ? { threadContextStates } : {}),
   });

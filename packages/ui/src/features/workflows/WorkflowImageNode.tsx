@@ -136,7 +136,7 @@ export function ImageNode(props: { id: string; image?: string | undefined; promp
     const [w = 1, h = 1] = specs().aspect.split(":").map(Number);
     return { css: aspectRatio(specs().aspect), value: w / h };
   };
-  const elapsed = useElapsed(step.busy);
+  const elapsed = useElapsed(step.busy, step.startedAt);
   const takeSeconds = useSince(() => makingTake(board, props.id)?.at);
   const seconds = () => takeSeconds() ?? elapsed();
   const urlOf = (value: string | undefined) => {
@@ -344,6 +344,7 @@ export function ImageNode(props: { id: string; image?: string | undefined; promp
                 kind={kind()}
                 models={step.models()}
                 model={model()}
+                savedName={step.savedModelName()}
                 account={step.account()}
                 title={text("models")}
                 disabled={step.specsDisabled()}
@@ -359,7 +360,7 @@ export function ImageNode(props: { id: string; image?: string | undefined; promp
                     disabled={!step.runnable() || step.locked() || step.short() || !model()}
                     aria-label={step.runLabel()}
                   >
-                    <RunContent credits={step.total()} takes={step.batch()} />
+                    <RunContent credits={step.total()} takes={step.batch()} modelMissing={step.modelMissing()} />
                   </Button>
                 }
               >

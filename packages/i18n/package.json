@@ -5,10 +5,14 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./app-catalogs": "./src/app-catalogs.ts",
     "./format": "./src/format.ts",
     "./languages": "./src/languages.ts",
+    "./locale": "./src/locale.ts",
+    "./message": "./src/message.ts",
     "./mobile": "./src/mobile.ts",
-    "./source": "./src/source-text.ts"
+    "./source": "./src/source-text.ts",
+    "./source-english": "./src/source-english.ts"
   },
   "scripts": {
     "typecheck": "bun ../../scripts/type-checker.ts --noEmit -p tsconfig.json"

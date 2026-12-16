@@ -22,6 +22,7 @@ export function sideThreadItem(
     status: agentTaskThreadStatus(task, waitsFor),
   };
   if (unread !== undefined) item.unread = unread;
+  if (task.naming === true) item.naming = true;
   return item;
 }
 

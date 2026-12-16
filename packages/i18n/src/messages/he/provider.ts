@@ -46,11 +46,19 @@ export const messages = {
   "provider.action.copyDiagnostics": "העתקת אבחון",
   "provider.action.cancelRestart": "ביטול ההפעלה מחדש",
   "provider.restartPending": "יופעל מחדש אחרי שהמשימות הנוכחיות ייעצרו",
+  "provider.endpointWait.title": "שינויי נקודות קצה ממתינים",
+  "provider.endpointWait.agents":
+    "{name} יקרא את שינויי נקודות הקצה כשעבודת הרקע של {agents} תיעצר, עד 30 דקות אחרי שהעבודה הזו נרגעת.",
+  "provider.endpointWait.background":
+    "{name} יקרא את שינויי נקודות הקצה כשעבודת הרקע של הסוכנים שלו תיעצר, עד 30 דקות אחרי שהעבודה הזו נרגעת.",
+  "provider.endpointWait.restart": "הפעלה מחדש קוראת אותם עכשיו ועוצרת את העבודה הזו.",
+  "provider.picker.customPendingBackground":
+    "המודלים של נקודות הקצה שלך עדיין לא נטענו. הספק יקרא אותם כשעבודת הרקע של הסוכנים שלו תיעצר. הגדרות שרת > ספקים מציג אילו סוכנים.",
   "provider.action.install": "התקנה",
   "provider.action.signIn": "התחברות",
   "provider.action.apiKey": "מפתח API",
   "provider.action.signInWithCode": "התחברות עם קוד",
-  "provider.action.signInMainlandChina": "התחברות עם {site} (סין)",
+  "provider.action.signInWithCodeAt": "התחברות עם קוד ({site})",
   "provider.action.pasteAddress": "הדבקת הכתובת",
   "provider.aria.download": "הורדת {name}",
   "provider.aria.cancel": "ביטול {name}",
@@ -65,6 +73,7 @@ export const messages = {
   "provider.aria.install": "התקנת {name}",
   "provider.aria.signIn": "התחברות ל-{name}",
   "provider.aria.codeFallback": "התחברות ל-{name} עם קוד",
+  "provider.aria.addressFallback": "הדבקת כתובת ההתחברות של {name}",
   "provider.aria.moreActions": "פעולות נוספות עבור {name}",
   "provider.aria.use": "שימוש ב-{name} ב-OpenBot",
   "provider.use.inUseOne": "{agent} משתמש ב-{name}. יש לשנות את המודל של הסוכן הזה ואז לכבות את {name}.",
@@ -92,16 +101,23 @@ export const messages = {
   "provider.codeLogin.pasteExpiresIn": "ממתין לך. ההתחברות הזאת תיעצר בעוד {time}.",
   "provider.codeLogin.linkTitle": "התחברות ל-{name} בהתקן אחר",
   "provider.codeLogin.pageTitle": "התחברות ל-{name}",
+  "provider.codeLogin.addressDescription": "סיימו את ההתחברות בדפדפן. החלון הזה ייסגר כשההתחברות תסתיים.",
   "provider.codeLogin.pageDescription": "הדף הזה פתוח בדפדפן ב-{host}. יש להתחבר כאן.",
   "provider.codeLogin.relayStarting": "מתחיל את ההתחברות ל-{name} ב-{host}…",
   "provider.codeLogin.pageOpening": "פותח את דף ההתחברות של {name} ב-{host}…",
   "provider.codeLogin.linkStep": "יש להתחבר ל-{name}. OpenBot ממשיך בעצמו.",
+  "provider.codeLogin.thisComputerDescription": "יש לפתוח את הקישור בדפדפן במחשב הזה. OpenBot ממתין כאן.",
+  "provider.codeLogin.copyLink": "העתקת קישור",
   "provider.codeLogin.chatgptDeviceSetting":
     "ב-ChatGPT במחשב, יש לפתוח את הגדרות האבטחה ולהפעיל התחברות עם קוד התקן עבור Codex. בחשבון עבודה, מנהל סביבת העבודה מפעיל אותה.",
   "provider.useApp.title": "חיבור {name} באפליקציית OpenBot",
   "provider.useApp.description":
     "ההתחברות ל-{name} חוזרת למחשב שהתחיל אותה, ולשונית דפדפן לא יכולה לקבל אותה. יש לחבר את {name} באפליקציית OpenBot. האפליקציה משלימה את ההתחברות בעצמה.",
   "provider.useApp.download": "הורדת האפליקציה",
+  "provider.region.title": "איפה חשבון {name} שלך?",
+  "provider.region.description": "יש לבחור את האתר שבו נוצר חשבון {name}.",
+  "provider.region.mainlandChina": "{site} (סין)",
+  "provider.region.global": "{site} (גלובלי)",
   "provider.picker.noEndpoints": "אין נקודות קצה עדיין",
   "provider.picker.customCounts": "{endpoints} · {agents}",
   "provider.picker.agentModel": "מודל הסוכן",
@@ -169,6 +185,7 @@ export const messages = {
   "provider.effort.xhigh": "גבוה מאוד",
   "provider.effort.max": "מרבי",
   "provider.effort.ultra": "אולטרה",
+  "provider.effort.persistent": "מתמשך",
   "provider.museKey.title": "מפתח Meta API עבור Muse",
   "provider.museKey.description": "אפשר לשמור מפתח Meta API במארח, או להתחבר באמצעות ה-CLI של Muse.",
   "provider.museKey.label": "מפתח Meta API",
@@ -188,6 +205,18 @@ export const messages = {
   "provider.codexKey.descriptionHost":
     "Codex שומר את המפתח במארח. OpenAI מחייבת כל בקשה במפתח, ולא בתוכנית ChatGPT שלך. כדי לחזור להשתמש בתוכנית, יש לנתק את החשבון ולחבר את ChatGPT.",
   "provider.codexKey.label": "מפתח OpenAI API",
+  "provider.codexAccountKey.description":
+    "Codex שומר את המפתח במחשב הזה עבור החשבון הזה בלבד. OpenAI מחייבת כל בקשה במפתח, ולא בתוכנית ChatGPT. שאר החשבונות שלך לא משתנים.",
+  "provider.codexAccountKey.descriptionHost":
+    "Codex שומר את המפתח במארח עבור החשבון הזה בלבד. OpenAI מחייבת כל בקשה במפתח, ולא בתוכנית ChatGPT. שאר החשבונות שלך לא משתנים.",
+  "provider.claudeAccountKey.description":
+    "Claude שומר את המפתח במחשב הזה עבור החשבון הזה בלבד. Anthropic מחייבת כל בקשה במפתח, ולא בתוכנית Claude. שאר החשבונות שלך לא משתנים.",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude שומר את המפתח במארח עבור החשבון הזה בלבד. Anthropic מחייבת כל בקשה במפתח, ולא בתוכנית Claude. שאר החשבונות שלך לא משתנים.",
+  "provider.geminiAccountKey.description":
+    "Gemini שומר את המפתח במחשב הזה עבור החשבון הזה בלבד. Google מחייבת כל בקשה במפתח, ולא בתוכנית Google AI. שאר החשבונות שלך לא משתנים.",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini שומר את המפתח במארח עבור החשבון הזה בלבד. Google מחייבת כל בקשה במפתח, ולא בתוכנית Google AI. שאר החשבונות שלך לא משתנים.",
   "provider.cursorKey.title": "מפתח Cursor API",
   "provider.cursorKey.description":
     "כל חשבון Cursor אחרי הראשון משתמש במפתח API. יש ליצור מפתח בלוח הבקרה של Cursor, תחת Integrations, ולהדביק אותו כאן. המפתח נשמר במחשב הזה.",
@@ -227,11 +256,14 @@ export const messages = {
   "provider.account.add": "הוספת חשבון",
   "provider.account.addLabel": "הוספת חשבון {name} נוסף",
   "provider.account.addWithCode": "הוספת חשבון עם קוד",
+  "provider.account.addWithKey": "הוספת חשבון עם מפתח API",
   "provider.account.count": { one: "חשבון אחד", two: "שני חשבונות", other: "{count} חשבונות" },
   "provider.account.numbered": "חשבון {number}",
+  "provider.account.apiKeyNumbered": "מפתח API {number}",
   "provider.account.apiKey": "מפתח API",
   "provider.account.listLabel": "חשבונות {name}",
   "provider.account.usedBy": "בשימוש של {agents}",
+  "provider.account.sameEmail": "אותו אימייל כמו {name}",
   "provider.account.failed": "ההתחברות נכשלה",
   "provider.account.moreActions": "פעולות נוספות עבור {name}",
   "provider.account.renameLabel": "השם של {name}",
@@ -258,6 +290,11 @@ export const messages = {
   "provider.account.pool": "איגום חשבונות",
   "provider.account.poolDescription":
     "הסוכנים משתמשים בחשבון אחד עד שהוא מתקרב למגבלת שימוש, ואז בחשבון שהמגבלה שלו מתאפסת ראשונה.",
+  "provider.account.poolStrategy": "שימוש בחשבונות",
+  "provider.account.poolFillFirst": "מילוי ראשון",
+  "provider.account.poolSpread": "פיזור",
+  "provider.account.poolSpreadDescription":
+    "הסוכנים מתפזרים בין החשבונות שנשאר בהם הכי הרבה שימוש. סוכן מחליף חשבון רק כשלחשבון אחר יש הרבה יותר מקום.",
   "provider.account.inUse": "בשימוש",
   "provider.account.notInPool": "מחוץ למאגר",
   "provider.account.leaveOutOfPool": "הוצאה מהמאגר",
@@ -343,8 +380,18 @@ export const messages = {
   "provider.settings.promptCacheLoadFailed": "לא ניתן לטעון את זמן מטמון ההנחיות של השרת הזה.",
   "provider.settings.cacheExpiryCompaction": "לכווץ לפני שהמטמון פג",
   "provider.settings.cacheExpiryCompactionDescription":
-    "כשצ׳אט עם הקשר של 200K טוקנים או יותר לא פעיל עם מטמון של שעה, הסוכן מכווץ את ההקשר לפני שהמטמון פג. כך ההודעה הבאה לא קוראת שוב את כל ההקשר בלי מטמון.",
+    "כשצ׳אט עם הקשר של 100K טוקנים או יותר לא פעיל עם מטמון של שעה, הסוכן מכווץ את ההקשר לפני שהמטמון פג. כך ההודעה הבאה לא קוראת שוב את כל ההקשר בלי מטמון.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "לא ניתן לטעון את הגדרת הכיווץ של השרת הזה.",
+  "provider.settings.suggestions": "הצעות",
+  "provider.settings.promptSuggestions": "הצעה להודעה הבאה",
+  "provider.settings.promptSuggestionsDescription":
+    "אחרי תשובה של סוכן, תיבת הכתיבה יכולה להציג הצעה להודעה הבאה. לחצו על Tab כדי להשתמש בה. כל הצעה משתמשת בבקשה קצרה נוספת למודל.",
+  "provider.settings.promptSuggestionsLoadFailed": "לא ניתן לטעון את הגדרת ההצעות של השרת הזה.",
+  "provider.settings.voice": "קול",
+  "provider.settings.voiceAudio": "שליחת קול כשמע",
+  "provider.settings.voiceAudioDescription":
+    "בשיחה קולית, המודל שומע את ההקלטה שלך, ולא רק את התמלול. ההקלטה נשלחת יחד עם התמלול, כך שהמודל יכול לתקן שגיאות בתמלול.",
+  "provider.settings.voiceAudioLoadFailed": "לא ניתן לטעון את הגדרת הקול של השרת הזה.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "שימוש בהגדרות Claude Code שלי",
   "provider.settings.claudeUserSetupDescription":
@@ -356,7 +403,10 @@ export const messages = {
   "provider.settings.compactWindow": "כיווץ צ׳אטים ב־",
   "provider.settings.compactWindowDescription":
     "Claude Code מסכם את התורות הישנים של צ׳אט כשהצ׳אט מגיע לגודל הזה. נמוך יותר שומר על תורות מהירים וזולים. גבוה יותר שומר יותר פרטים. מודל עם חלון קטן יותר מכווץ במגבלה שלו.",
+  "provider.settings.compactWindowOpenBotDescription":
+    "OpenBot מסכם את התורות הישנים של צ׳אט כשהצ׳אט מגיע לגודל הזה. נמוך יותר שומר על תורות מהירים וזולים. גבוה יותר שומר יותר פרטים. מודל עם חלון קטן יותר מכווץ במגבלה שלו.",
   "provider.settings.compactWindowDefault": "ברירת המחדל של Claude Code",
+  "provider.settings.compactWindowModelLimit": "מגבלת המודל",
   "provider.settings.compactWindowTokens": "{size} טוקנים",
   "provider.settings.compactWindowLoadFailed": "לא ניתן לטעון את גודל הכיווץ של השרת הזה.",
   "provider.settings.environment": "סביבה",

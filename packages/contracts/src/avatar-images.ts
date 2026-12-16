@@ -9,8 +9,12 @@ export function isAvatarMimeType(value: string): value is AvatarMimeType {
 }
 
 export function isValidAvatarImage(mimeType: string, bytes: Uint8Array): boolean {
-  if (!isAvatarMimeType(mimeType) || bytes.byteLength === 0) return false;
   if (bytes.byteLength > AVATAR_IMAGE_LIMITS.storedBytes) return false;
+  return hasImageSignature(mimeType, bytes);
+}
+
+export function hasImageSignature(mimeType: string, bytes: Uint8Array): boolean {
+  if (!isAvatarMimeType(mimeType) || bytes.byteLength === 0) return false;
   switch (mimeType) {
     case "image/png":
       return hasBytes(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);

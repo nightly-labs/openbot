@@ -1,4 +1,5 @@
-import { readdir, readFile, readlink, writeFile } from "node:fs/promises";
+import { constants, readFileSync } from "node:fs";
+import { access, readdir, readFile, readlink, writeFile } from "node:fs/promises";
 import { getPriority, setPriority } from "node:os";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { Deferred, Effect, Schema } from "effect";
@@ -20,6 +21,12 @@ const AGENT_PROCESS_ENTRY = `\0${AGENT_PROCESS_VARIABLE}=1\0`;
 const AGENT_PROCESS_NICE = 10;
 const STOP_GRACE_MS = 5_000;
 const STOP_MIN_AGE_MS = 5_000;
+const SERVICE_CGROUP = "/openbot.service";
+const MAIN_CGROUP = "/main";
+const AGENT_CGROUP = "/agents";
+const SHORTAGE_WINDOW_MS = 60_000;
+const OOM_KILLS = /^oom_kill (\d+)$/mu;
+const HOST_VM_STAT = "/proc/vmstat";
 
 export interface ServerMemoryOptions {
   hostedPlan: boolean;
@@ -62,6 +69,9 @@ export class ServerMemory implements HostMemory {
   #level: HostMemoryLevel = "ok";
   #readErrorLogged = false;
   #noCgroupLogged = false;
+  #oomKillsFile: string | null = null;
+  #oomKills: number | null = null;
+  #shortAt: number | null = null;
 
   readonly hostedPlan: boolean;
 
@@ -91,6 +101,11 @@ export class ServerMemory implements HostMemory {
 
   sample(): MemorySample | null {
     return this.#sample;
+  }
+
+  recentShortage(): boolean {
+    this.#countOomKills();
+    return this.#shortAt !== null && this.#now() - this.#shortAt <= SHORTAGE_WINDOW_MS;
   }
 
   turnLimit(): 2 | 8 | 16 {
@@ -139,6 +154,10 @@ export class ServerMemory implements HostMemory {
 
   #tick = Effect.fn("ServerMemory.tick")(function* (this: ServerMemory) {
     this.#sample = yield* this.#read();
+    if (!this.#oomKillsFile) this.#oomKillsFile = yield* findOomKillsFile();
+    const sample = this.#sample;
+    if (sample && isMemoryLow(sample)) this.#shortAt = this.#now();
+    this.#countOomKills();
     this.#level = this.#nextLevel();
     const stopped = yield* this.#agentProcesses.update(this.#bytesToFree(), this.#now());
     for (const agentProcess of stopped) this.#options.onAgentProcessStopped?.(agentProcess);
@@ -185,6 +204,13 @@ export class ServerMemory implements HostMemory {
     return "ok";
   }
 
+  #countOomKills(): void {
+    const kills = this.#oomKillsFile ? readOomKills(this.#oomKillsFile) : null;
+    if (kills === null) return;
+    if (this.#oomKills !== null && kills > this.#oomKills) this.#shortAt = this.#now();
+    this.#oomKills = kills;
+  }
+
   #bytesToFree(): number {
     const sample = this.#sample;
     if (this.#level !== "critical" || !sample) return 0;
@@ -194,6 +220,21 @@ export class ServerMemory implements HostMemory {
   #now(): number {
     return this.#options.now?.() ?? Date.now();
   }
+}
+
+const findOomKillsFile = Effect.fn("ServerMemory.findOomKillsFile")(function* () {
+  const root = yield* readCgroupRoot().pipe(Effect.catch(() => Effect.succeed(null)));
+  const files = root === null ? [HOST_VM_STAT] : [`${root}/memory.events`, HOST_VM_STAT];
+  return files.find((file) => readOomKills(file) !== null) ?? null;
+});
+
+function readOomKills(file: string): number | null {
+  const count = OOM_KILLS.exec(optionalSync(() => readFileSync(file, "utf8")) ?? "")?.[1];
+  return count === undefined ? null : Number(count);
+}
+
+export function isMemoryLow(sample: MemorySample): boolean {
+  return sample.available < lowBytes(sample);
 }
 
 function lowBytes(sample: MemorySample): number {
@@ -230,11 +271,41 @@ function parseMeminfo(text: string): MemorySample {
   return { total: kib("MemTotal"), available: kib("MemAvailable") };
 }
 
-export const readCgroupRoot = Effect.fn("ServerMemory.readCgroupRoot")(function* () {
+const readOwnCgroup = Effect.fn("ServerMemory.readOwnCgroup")(function* () {
   const cgroup = (yield* memoryIO(() => readFile("/proc/self/cgroup", "utf8")))
     .split("\n")
     .find((line) => line.startsWith("0::"));
-  return cgroup ? `/sys/fs/cgroup${cgroup.slice(3)}` : null;
+  return cgroup ? cgroup.slice(3) : null;
+});
+
+function splitServiceCgroup(path: string): string | null {
+  return path.endsWith(`${SERVICE_CGROUP}${MAIN_CGROUP}`) ? path.slice(0, -MAIN_CGROUP.length) : null;
+}
+
+export const readCgroupRoot = Effect.fn("ServerMemory.readCgroupRoot")(function* () {
+  const path = yield* readOwnCgroup();
+  return path === null ? null : `/sys/fs/cgroup${splitServiceCgroup(path) ?? path}`;
+});
+
+interface AgentCgroup {
+  procs: string;
+  mainMembership: string;
+}
+
+const readAgentCgroup = Effect.fn("ServerMemory.readAgentCgroup")(function* () {
+  const path = yield* readOwnCgroup();
+  const service = path === null ? null : splitServiceCgroup(path);
+  if (path === null || service === null) return null;
+  const procs = `/sys/fs/cgroup${service}${AGENT_CGROUP}/cgroup.procs`;
+  const writable = yield* optionalMemoryIO(() => access(procs, constants.W_OK).then(() => true));
+  if (writable !== true) return null;
+  return { procs, mainMembership: `0::${path}` } satisfies AgentCgroup;
+});
+
+const moveToAgentCgroup = Effect.fn("ServerMemory.moveToAgentCgroup")(function* (cgroup: AgentCgroup, pid: number) {
+  const membership = yield* optionalMemoryIO(() => readFile(`/proc/${pid}/cgroup`, "utf8"));
+  if (membership?.trim() !== cgroup.mainMembership) return;
+  yield* optionalMemoryIO(() => writeFile(cgroup.procs, String(pid)));
 });
 
 const readUnitMemory = Effect.fn("ServerMemory.readUnit")(function* () {
@@ -251,8 +322,9 @@ const readUnitMemory = Effect.fn("ServerMemory.readUnit")(function* () {
   const current = Number((yield* memoryIO(() => readFile(`${root}/memory.current`, "utf8"))).trim());
   const stat = yield* memoryIO(() => readFile(`${root}/memory.stat`, "utf8"));
   const statBytes = (name: string): number => Number(new RegExp(`^${name} (\\d+)$`, "m").exec(stat)?.[1] ?? 0);
-  const reclaimable = statBytes("inactive_file") + Math.floor(statBytes("active_file") / 2);
-  return { max: Number(max), current: current - reclaimable };
+  const reclaimable =
+    statBytes("inactive_file") + Math.floor(statBytes("active_file") / 2) + statBytes("slab_reclaimable");
+  return { max: Number(max), current: Math.max(0, current - reclaimable) };
 });
 
 interface ProcessEntry {
@@ -269,15 +341,21 @@ interface Classification {
   marked: boolean;
   seenAt: number;
   parent: boolean;
+  grouped: boolean;
 }
 
 class AgentProcesses {
   readonly #known = new Map<number, Classification>();
+  #agentCgroup: AgentCgroup | null | undefined;
   readonly #stopping = new Map<number, { start: string; at: number; killed: boolean }>();
 
   update = Effect.fn("ServerMemory.agentProcesses")(function* (this: AgentProcesses, neededBytes: number, now: number) {
     const electron = yield* optionalMemoryIO(() => readlink("/proc/self/exe"));
     if (electron === null) return [];
+    if (this.#agentCgroup === undefined) {
+      this.#agentCgroup = yield* readAgentCgroup().pipe(Effect.catch(() => Effect.succeed(null)));
+    }
+    const agentCgroup = this.#agentCgroup;
     const entries = (yield* Effect.forEach(
       (yield* optionalMemoryIO(() => readdir("/proc"))) ?? [],
       (entry) => (/^\d+$/.test(entry) ? readProcessEntry(Number(entry)) : Effect.succeed(null)),
@@ -313,6 +391,7 @@ class AgentProcesses {
               marked: environment !== null && `\0${environment}`.includes(AGENT_PROCESS_ENTRY),
               seenAt: now,
               parent: false,
+              grouped: false,
             };
             this.#known.set(entry.pid, known);
           }
@@ -334,6 +413,10 @@ class AgentProcesses {
             yield* optionalMemoryIO(() => writeFile(path, String(CHILD_OOM_SCORE_ADJ)));
           }
           if (!known.marked) return;
+          if (agentCgroup !== null && !known.grouped) {
+            known.grouped = true;
+            yield* moveToAgentCgroup(agentCgroup, entry.pid);
+          }
           for (const thread of (yield* optionalMemoryIO(() => readdir(`/proc/${entry.pid}/task`))) ?? []) {
             const tid = Number(thread);
             if ((optionalSync(() => getPriority(tid)) ?? AGENT_PROCESS_NICE) < AGENT_PROCESS_NICE) {

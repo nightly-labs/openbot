@@ -20,10 +20,10 @@ const CREDENTIAL_ASSIGNMENT = new RegExp(
   "giu",
 );
 const KNOWN_SECRET_PREFIXES =
-  /(?<![A-Za-z0-9_-])(?:(?:sk-ant|sk-|sk_|xai-|ghp_|gho_|ghu_|ghr_|ghs_|github_pat_|AKIA|xox[abeoprs]-|xapp-|glpat-|rk_live_|rk_test_)[A-Za-z0-9._-]{8,}|whsec_[A-Za-z0-9+/=._-]{8,}|AIza[A-Za-z0-9_-]{30,}|(?:npm|hf|gsk)_[A-Za-z0-9]{30,}|ASIA[A-Z0-9]{16}(?![A-Za-z0-9])|ya29\.[A-Za-z0-9_-]{20,}|GOCSPX-[A-Za-z0-9_-]{20,}|(?:bot)?\d{6,12}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-]))/g;
+  /(^|[^A-Za-z0-9_-])(?:(?:sk-ant|sk-|sk_|xai-|ghp_|gho_|ghu_|ghr_|ghs_|github_pat_|AKIA|xox[abeoprs]-|xapp-|glpat-|rk_live_|rk_test_)[A-Za-z0-9._-]{8,}|whsec_[A-Za-z0-9+/=._-]{8,}|AIza[A-Za-z0-9_-]{30,}|(?:npm|hf|gsk)_[A-Za-z0-9]{30,}|ASIA[A-Z0-9]{16}(?![A-Za-z0-9])|ya29\.[A-Za-z0-9_-]{20,}|oba1\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|1\/\/0[A-Za-z0-9_-]{20,}|GOCSPX-[A-Za-z0-9_-]{20,}|(?:bot)?\d{6,12}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-]))/g;
 const WEBHOOK_URL_SECRET =
   /(https:\/\/(?:hooks\.slack\.com\/(?:services|workflows|triggers)\/|(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/))(?!\[redacted\])[^\s"'<>?#)\]]+/giu;
-const JSON_WEB_TOKEN = /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g;
+const JSON_WEB_TOKEN = /(^|[^A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g;
 const PEM_PRIVATE_KEY =
   /-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY-----(?:[\s\S]{0,16384}?-----END [A-Z0-9 ]{0,40}PRIVATE KEY-----|(?:\\[rn]|\s)*[A-Za-z0-9+/=]{16,}[\s\S]*$)/gu;
 const COOKIE_HEADER =
@@ -45,12 +45,14 @@ const MIN_REGISTERED_SECRET_LENGTH = 8;
 const RULE_WORD =
   /password|passwd|passphrase|secret|token|credential|authorization|cookie|api[_-]?key|private[_-]?key|signing[_-]?key|bearer|basic|digest|headers|keys?/iu;
 const TOKEN_CHARACTER = /[A-Za-z0-9._~+/@%-]/u;
-const URL_HOST = /(?<![A-Za-z0-9+.-])(https?:\/\/(?:[^\s/?#@]*@)?)([\p{L}\p{N}.-]+)/giu;
+const URL_HOST = /((?:^|[^A-Za-z0-9+.-])https?:\/\/(?:[^\s/?#@]*@)?)([\p{L}\p{N}.-]+)/giu;
 const VALUE_MARKER = "__openbot_registered_value__";
 const LABEL_MARKER = "__openbot_registered_secret_authorization";
 const MARKERS = new RegExp(`${VALUE_MARKER}|${LABEL_MARKER}`, "gu");
 const registeredSecrets = new Set<string>();
 let registeredSecretPattern: RegExp | null = null;
+let registeredSecretValues: readonly string[] = [];
+let longestSpacedSecret = 0;
 const publicValues = new Set<string>();
 
 export function registerPublicValues(values: Iterable<string>): void {
@@ -73,17 +75,59 @@ export function registerSecretValue(value: string, options: { allowShort?: boole
 
 export function registerSecretValues(values: Iterable<string>, options: { allowShort?: boolean } = {}): void {
   const size = registeredSecrets.size;
+  addSecretForms(registeredSecrets, values, options);
+  if (registeredSecrets.size !== size) rebuildRegisteredSecretPattern();
+}
+
+export interface SecretValueSet {
+  values: Iterable<string>;
+  allowShort?: boolean;
+}
+
+const secretGroups = new Map<string, Set<string>>();
+
+export function replaceSecretValueGroup(group: string, sets: readonly SecretValueSet[]): void {
+  const forms = new Set<string>();
+  for (const set of sets) addSecretForms(forms, set.values, set);
+  if (forms.size > 0) secretGroups.set(group, forms);
+  else if (!secretGroups.delete(group)) return;
+  rebuildRegisteredSecretPattern();
+}
+
+function addSecretForms(forms: Set<string>, values: Iterable<string>, options: { allowShort?: boolean }): void {
   for (const value of values) {
     if (!value || (!options.allowShort && value.length < MIN_REGISTERED_SECRET_LENGTH)) continue;
     for (const form of [value, JSON.stringify(value).slice(1, -1), uriEncoded(value)]) {
-      if (form !== null) registeredSecrets.add(form);
+      if (form) forms.add(form);
     }
   }
-  if (registeredSecrets.size === size) return;
-  const alternatives = [...registeredSecrets]
-    .sort((left, right) => right.length - left.length)
-    .map((secret) => secret.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
-  registeredSecretPattern = new RegExp(alternatives.join("|"), "gu");
+}
+
+function rebuildRegisteredSecretPattern(): void {
+  const secrets = new Set(registeredSecrets);
+  for (const forms of secretGroups.values()) for (const form of forms) secrets.add(form);
+  registeredSecretValues = longestFirst(secrets);
+  registeredSecretPattern = valuePattern(registeredSecretValues);
+  longestSpacedSecret = longestSpacedValue(secrets);
+}
+
+function longestFirst(values: Iterable<string>): string[] {
+  return [...values].filter((value) => value.length > 0).sort((left, right) => right.length - left.length);
+}
+
+function valuePattern(longestFirstValues: readonly string[]): RegExp | null {
+  const alternatives = longestFirstValues.map((value) => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
+  return alternatives.length === 0 ? null : new RegExp(alternatives.join("|"), "gu");
+}
+
+export function longestSpacedValue(values: Iterable<string>): number {
+  let longest = 0;
+  for (const value of values) if (/\s/u.test(value)) longest = Math.max(longest, value.length);
+  return longest;
+}
+
+export function longestSpacedSecretLength(): number {
+  return longestSpacedSecret;
 }
 
 function uriEncoded(value: string): string | null {
@@ -110,6 +154,16 @@ export function containsSecret(value: string): boolean {
   return redact(value, true, "keep") !== value;
 }
 
+export function containsSecretBesidesSavedValues(value: string): boolean {
+  const pattern = registeredSecretPattern;
+  registeredSecretPattern = null;
+  try {
+    return containsSecret(value);
+  } finally {
+    registeredSecretPattern = pattern;
+  }
+}
+
 export function redactPostText(value: string): string {
   return maskWholeRegisteredSecrets(applyKeyFormatRules(value));
 }
@@ -120,11 +174,50 @@ const PERCENT_ESCAPE_BEFORE = /%[0-9A-Fa-f]{2}$/u;
 const SENTENCE_DOTS = /^\.*$/u;
 
 function maskWholeRegisteredSecrets(value: string): string {
-  const pattern = registeredSecretPattern;
+  return maskWholeMatches(value, registeredSecretPattern, registeredSecretValues, "[redacted]");
+}
+
+export function wholeTokenMask(values: Iterable<string>, replacement: string): (text: string) => string {
+  const longestFirstValues = longestFirst(new Set(values));
+  const pattern = valuePattern(longestFirstValues);
+  return (text) => maskWholeMatches(text, pattern, longestFirstValues, replacement);
+}
+
+function maskWholeMatches(
+  value: string,
+  pattern: RegExp | null,
+  longestFirstValues: readonly string[],
+  replacement: string,
+): string {
   if (!pattern) return value;
-  return value.replace(pattern, (secret: string, offset: number) =>
-    isWholeToken(value, offset, offset + secret.length) ? "[redacted]" : secret,
-  );
+  let masked = "";
+  let copied = 0;
+  pattern.lastIndex = 0;
+  for (let match = pattern.exec(value); match; match = pattern.exec(value)) {
+    const start = match.index;
+    const length = wholeValueLengthAt(value, start, longestFirstValues);
+    if (length === 0) {
+      pattern.lastIndex = nextCodePointIndex(value, start);
+      continue;
+    }
+    masked += value.slice(copied, start) + replacement;
+    copied = start + length;
+    pattern.lastIndex = copied;
+  }
+  return copied === 0 ? value : masked + value.slice(copied);
+}
+
+function nextCodePointIndex(value: string, index: number): number {
+  return index + ((value.codePointAt(index) ?? 0) > 0xffff ? 2 : 1);
+}
+
+function wholeValueLengthAt(value: string, start: number, longestFirstValues: readonly string[]): number {
+  for (const candidate of longestFirstValues) {
+    if (value.startsWith(candidate, start) && isWholeToken(value, start, start + candidate.length)) {
+      return candidate.length;
+    }
+  }
+  return 0;
 }
 
 function endsWithPercentEscape(value: string, end: number): boolean {
@@ -212,8 +305,8 @@ function redactKeyFormatsAfterLabels(value: string): string {
   return value
     .replace(URL_PASSWORD, "$1[redacted]")
     .replace(WEBHOOK_URL_SECRET, "$1[redacted]")
-    .replace(KNOWN_SECRET_PREFIXES, "[redacted]")
-    .replace(JSON_WEB_TOKEN, "[redacted]");
+    .replace(KNOWN_SECRET_PREFIXES, "$1[redacted]")
+    .replace(JSON_WEB_TOKEN, "$1[redacted]");
 }
 
 function applyTextRules(value: string, emails: boolean): string {
@@ -230,7 +323,7 @@ const MAX_EMBEDDED_SCANS = 16;
 const UNSCANNED = "[redacted-unscanned]";
 
 const JSON_ONLY_SECRET_SHAPE = new RegExp(
-  String.raw`"headers"\s*:|"(?:name|key)"\s*:\s*"(?:${SECRET_LABEL}|keys?)"`,
+  String.raw`"headers"\s*:|"(?:name|key)"\s*:\s*"(?:${SECRET_LABEL}|keys?)"|(?:^|[^A-Za-z0-9_.-])(?:["']?(?:${SECRET_LABEL})["']?|"keys?")\s*[=:]\s*[{[]`,
   "iu",
 );
 
@@ -292,10 +385,12 @@ function redactEmbeddedJson(value: string, emails: boolean, unscanned: Unscanned
   return result + value.slice(index);
 }
 
+const parseLogValue: (text: string) => LogValue = JSON.parse;
+
 function parseRedacted(candidate: string, emails: boolean): string | null {
   try {
-    const parsed = JSON.parse(candidate);
-    const converted = convertValue(parsed, new Set<object>(), emails);
+    const parsed = parseLogValue(candidate);
+    const converted = convertValue(parsed, new Set<object>(), { emails, unscanned: "drop" });
     if (unchangedKeyCount(parsed, converted) === writtenKeyCount(candidate)) return candidate;
     return JSON.stringify(converted) ?? null;
   } catch {
@@ -393,12 +488,20 @@ export function toLogValue(value: unknown): LogValue {
 }
 
 export function toSecretSafeValue(value: unknown): LogValue {
-  return convertSafely(value, false);
+  return convertSafely(value, CHAT_RULES);
 }
 
-function convertSafely<T>(value: T, emails = true): LogValue {
+interface ConversionRules {
+  emails: boolean;
+  unscanned: UnscannedText;
+}
+
+const LOG_RULES: ConversionRules = { emails: true, unscanned: "drop" };
+const CHAT_RULES: ConversionRules = { emails: false, unscanned: "keep" };
+
+function convertSafely<T>(value: T, rules = LOG_RULES): LogValue {
   try {
-    return convertValue(value, new Set<object>(), emails);
+    return convertValue(value, new Set<object>(), rules);
   } catch {
     return UNSERIALIZABLE;
   }
@@ -406,25 +509,26 @@ function convertSafely<T>(value: T, emails = true): LogValue {
 
 const MAX_CONVERSION_DEPTH = 32;
 
-function convertValue<T>(value: T, seen: Set<object>, emails: boolean, depth = 0): LogValue {
-  if (typeof value === "string") return redact(value, emails);
+function convertValue<T>(value: T, seen: Set<object>, rules: ConversionRules, depth = 0): LogValue {
+  const text = (input: string) => redact(input, rules.emails, rules.unscanned);
+  if (typeof value === "string") return text(value);
   if (value === null) return null;
   if (value === undefined) return undefined;
   if (typeof value === "number" || typeof value === "boolean") return value;
   if (typeof value === "bigint") return `${value.toString()}n`;
   if (value instanceof Error) {
     const converted: { [key: string]: LogValue } = {
-      name: redact(value.name, emails),
-      message: redact(value.message, emails),
+      name: text(value.name),
+      message: text(value.message),
     };
-    if (typeof value.stack === "string") converted.stack = redact(value.stack, emails);
+    if (typeof value.stack === "string") converted.stack = text(value.stack);
     return converted;
   }
   if (Array.isArray(value)) {
     if (seen.has(value)) return "[circular]";
     if (depth >= MAX_CONVERSION_DEPTH) return "[too deep]";
     seen.add(value);
-    return value.map((entry: LogValue) => convertValue(entry, seen, emails, depth + 1));
+    return value.map((entry: LogValue) => convertValue(entry, seen, rules, depth + 1));
   }
   if (typeof value === "object") {
     if (seen.has(value)) return "[circular]";
@@ -441,21 +545,21 @@ function convertValue<T>(value: T, seen: Set<object>, emails: boolean, depth = 0
     );
     return Object.fromEntries(
       entries.map(([key, entry]): [string, LogValue] => [
-        redact(key, emails),
-        secretPair && key === "value" ? "[redacted]" : convertEntry(key, entry, seen, emails, depth),
+        text(key),
+        secretPair && key === "value" ? "[redacted]" : convertEntry(key, entry, seen, rules, depth),
       ]),
     );
   }
   try {
-    return redact(String(value), emails);
+    return text(String(value));
   } catch {
     return UNSERIALIZABLE;
   }
 }
 
-function convertEntry(key: string, entry: unknown, seen: Set<object>, emails: boolean, depth: number): LogValue {
+function convertEntry(key: string, entry: unknown, seen: Set<object>, rules: ConversionRules, depth: number): LogValue {
   if (SECRET_KEY.test(key)) return "[redacted]";
-  const converted = convertValue(entry, seen, emails, depth + 1);
+  const converted = convertValue(entry, seen, rules, depth + 1);
   if (!HEADER_KEY.test(key) || entry === null || typeof entry !== "object") return converted;
   return redactHeaderStrings(converted);
 }
@@ -474,7 +578,7 @@ function formatParam(param: LogValue): string {
     const redacted = redactText(param);
     return redacted.length > MAX_PARAM_LENGTH ? `${redacted.slice(0, MAX_PARAM_LENGTH)}…` : redacted;
   }
-  const serialized = JSON.stringify(redactValue(param)) ?? String(param);
+  const serialized = JSON.stringify(redactValue(param)) ?? "undefined";
   return serialized.length > MAX_PARAM_LENGTH ? `${serialized.slice(0, MAX_PARAM_LENGTH)}…` : serialized;
 }
 
@@ -491,7 +595,12 @@ export function resolveLogLevel(raw: string | undefined, fallback: LogLevel = "i
   return fallback;
 }
 
-const tees = new Set<{ prefixes: ReadonlySet<string>; sink: (line: string) => void }>();
+interface LogTee {
+  prefixes: ReadonlySet<string>;
+  sink: (line: string) => void;
+}
+
+const tees = new Set<LogTee>();
 
 export function teeLogLines(prefixes: readonly string[], sink: (line: string) => void): () => void {
   const tee = { prefixes: new Set(prefixes), sink };
@@ -501,12 +610,17 @@ export function teeLogLines(prefixes: readonly string[], sink: (line: string) =>
   };
 }
 
+function writeTee(tee: LogTee, line: string): void {
+  try {
+    tee.sink(line);
+  } catch {
+    return;
+  }
+}
+
 function writeTees(prefix: string, line: string): void {
   for (const tee of tees) {
-    if (!tee.prefixes.has(prefix)) continue;
-    try {
-      tee.sink(line);
-    } catch {}
+    if (tee.prefixes.has(prefix)) writeTee(tee, line);
   }
 }
 

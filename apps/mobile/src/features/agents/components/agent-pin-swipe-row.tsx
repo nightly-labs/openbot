@@ -1,8 +1,6 @@
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Pin from "lucide-react-native/icons/pin";
-import PinOff from "lucide-react-native/icons/pin-off";
-import type { PropsWithChildren } from "react";
+import { type PropsWithChildren, useEffect } from "react";
 import { Pressable, View } from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
 import ReanimatedSwipeable from "react-native-gesture-handler/ReanimatedSwipeable";
@@ -12,6 +10,7 @@ import { useAppDrawer } from "@/features/servers/components/app-drawer-shell";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
 import { END_X } from "@/shared/lib/text-direction";
+import { Pin, PinOff } from "@/shared/ui/icons";
 
 import { PIN_COMMIT_DISTANCE, PIN_REVEAL_DISTANCE, useAgentPinSwipe } from "./use-agent-pin-swipe";
 
@@ -76,9 +75,9 @@ function PinAction({
           style={[{ backgroundColor: pinBlocked ? danger : accent }, circleStyle]}
         />
         {pinned ? (
-          <PinOff color={String(foreground)} size={22} strokeWidth={1.8} />
+          <PinOff color={String(foreground)} size={22} />
         ) : (
-          <Pin color={String(foreground)} fill={String(foreground)} size={22} strokeWidth={1.8} />
+          <Pin color={String(foreground)} fill={String(foreground)} size={22} />
         )}
         <Typography.Paragraph type="body-xs" weight="semibold" style={{ color: foreground }}>
           {t(pinned ? "mobile.agent.pin.unpin" : "mobile.agent.pin.pin")}
@@ -94,6 +93,7 @@ export function AgentPinSwipeRow({
   pinBlocked,
   onPin,
   drag,
+  dormant = false,
   children,
 }: PropsWithChildren<{
   agentName: string;
@@ -101,27 +101,33 @@ export function AgentPinSwipeRow({
   pinBlocked: boolean;
   onPin: (withHaptic: boolean) => void;
   drag?: ReturnType<typeof useChatDrag>;
+  dormant?: boolean;
 }>) {
   const [background] = useThemeColor(["background"]);
   const { openingGesture } = useAppDrawer();
   const swipe = useAgentPinSwipe(openingGesture, onPin, pinBlocked, drag?.gesture);
   const { t } = useText();
-  const renderPin = (_progress: SharedValue<number>, translation: SharedValue<number>) => (
-    <PinAction
-      revealed={swipe.revealed}
-      agentName={agentName}
-      pinned={pinned}
-      pinBlocked={pinBlocked}
-      translation={translation}
-      onPress={() => swipe.pin()}
-    />
-  );
+  const { revealed, close } = swipe;
+  useEffect(() => {
+    if (dormant && revealed) close();
+  }, [dormant, revealed, close]);
+  const renderPin = (_progress: SharedValue<number>, translation: SharedValue<number>) =>
+    dormant ? null : (
+      <PinAction
+        revealed={swipe.revealed}
+        agentName={agentName}
+        pinned={pinned}
+        pinBlocked={pinBlocked}
+        translation={translation}
+        onPress={() => swipe.pin()}
+      />
+    );
 
   return (
     <GestureDetector gesture={swipe.detectorGesture}>
       <ReanimatedSwipeable
         ref={swipe.swipeable}
-        enabled={!swipe.pinPending}
+        enabled={!dormant && !swipe.pinPending}
         containerStyle={{ backgroundColor: background, overflow: "hidden" }}
         childrenContainerStyle={{ backgroundColor: background }}
         friction={1}

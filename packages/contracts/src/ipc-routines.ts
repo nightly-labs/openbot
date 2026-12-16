@@ -135,6 +135,17 @@ export type RoutineMissedPolicy = (typeof ROUTINE_MISSED_POLICIES)[number];
 export const ROUTINE_RUN_PLACES = ["chat", "thread"] as const;
 export type RoutineRunPlace = (typeof ROUTINE_RUN_PLACES)[number];
 
+export const ROUTINE_CHECK_SCRIPT_NAME_LIMIT = 128;
+
+export function isRoutineCheckScriptName(value: unknown): value is string {
+  return (
+    isString(value) &&
+    value.length <= ROUTINE_CHECK_SCRIPT_NAME_LIMIT &&
+    /^[A-Za-z0-9_][A-Za-z0-9._-]*$/u.test(value) &&
+    !value.includes("..")
+  );
+}
+
 export interface RoutinePausedByRun {
   scheduledFor: string;
 }
@@ -153,6 +164,7 @@ export interface RoutineFields {
   limitPolicy?: RoutineLimitPolicy;
   missedPolicy?: RoutineMissedPolicy;
   runIn?: RoutineRunPlace;
+  checkScript?: string;
   pausedByRun?: RoutinePausedByRun;
   createdAt: string;
   updatedAt: string;
@@ -174,6 +186,7 @@ export function isRoutineFields(value: unknown): value is RoutineFields {
     (value.limitPolicy === undefined || isOneOf(ROUTINE_LIMIT_POLICIES, value.limitPolicy)) &&
     (value.missedPolicy === undefined || isOneOf(ROUTINE_MISSED_POLICIES, value.missedPolicy)) &&
     (value.runIn === undefined || isOneOf(ROUTINE_RUN_PLACES, value.runIn)) &&
+    (value.checkScript === undefined || isRoutineCheckScriptName(value.checkScript)) &&
     (value.pausedByRun === undefined || isRoutinePausedByRun(value.pausedByRun)) &&
     isString(value.createdAt) &&
     isString(value.updatedAt)
@@ -274,6 +287,7 @@ export interface CreateRoutineInput {
   limitPolicy?: RoutineLimitPolicy;
   missedPolicy?: RoutineMissedPolicy;
   runIn?: RoutineRunPlace;
+  checkScript?: string;
 }
 
 export interface UpdateRoutineInput {
@@ -286,6 +300,7 @@ export interface UpdateRoutineInput {
   limitPolicy?: RoutineLimitPolicy;
   missedPolicy?: RoutineMissedPolicy;
   runIn?: RoutineRunPlace;
+  checkScript?: string | null;
 }
 
 export interface DeleteRoutineInput {

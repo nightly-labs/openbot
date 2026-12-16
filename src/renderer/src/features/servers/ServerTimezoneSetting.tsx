@@ -2,6 +2,7 @@ import type { HostTimezoneSettings, OpenBotDesktopApi } from "@openbot/contracts
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle, SearchSelect } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createSignal, Show, untrack } from "solid-js";
+import { ServerSettingPendingControl } from "./ServerSettingPendingControl";
 
 export type HostTimezoneCalls = Pick<OpenBotDesktopApi["hostAdmin"], "getTimezone" | "setTimezone">;
 
@@ -108,7 +109,7 @@ export function ServerTimezoneSetting(
         when={settings()}
         fallback={
           <Show when={loadError() === null}>
-            <ItemActions class="server-settings-timezone-pending" />
+            <ServerSettingPendingControl wide />
           </Show>
         }
       >

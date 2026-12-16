@@ -6,6 +6,7 @@ export interface ChatVisualPreviewRequest {
   html: string;
   width: number;
   appearance: ChatVisualAppearance;
+  staticPage?: boolean;
 }
 
 export interface ChatVisualPreviewResult {

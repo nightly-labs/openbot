@@ -1,0 +1,30 @@
+import type { PartialTranslation } from "../../../message";
+import type { messages as source } from "../../en/mobile/shared";
+
+export const messages = {
+  "mobile.shared.crop.choose": "เลือก",
+  "mobile.shared.crop.label": "ครอบตัดรูปภาพ",
+  "mobile.shared.crop.hint": "ลากเพื่อย้ายรูปภาพ บีบนิ้วเพื่อปรับขนาด",
+  "mobile.shared.splash.loading": "กำลังโหลดบัญชี",
+  "mobile.shared.photo.openFailed": "ไม่สามารถเปิดรูปภาพนี้ได้ ลองอีกครั้ง",
+  "mobile.shared.photo.tooLarge": "OpenBot ไม่สามารถลดขนาดรูปภาพนี้ให้เล็กพอได้ เลือกรูปภาพที่เรียบง่ายกว่านี้",
+  "mobile.shared.save.changes": "บันทึกการเปลี่ยนแปลง",
+  "mobile.shared.permission.openSettings": "เปิดการตั้งค่า",
+  "mobile.shared.permission.notNow": "ไว้ทีหลัง",
+  "mobile.shared.permission.camera.title": "การเข้าถึงกล้องปิดอยู่",
+  "mobile.shared.permission.camera.body": "เปิดกล้องให้ OpenBot ในการตั้งค่าเพื่อสแกนโค้ดและถ่ายรูป",
+  "mobile.shared.permission.microphone.title": "ไมโครโฟนปิดอยู่",
+  "mobile.shared.permission.microphone.body": "เปิดไมโครโฟนให้ OpenBot ในการตั้งค่าเพื่อพิมพ์ด้วยเสียงและพูดคุย",
+  "mobile.shared.permission.photos.title": "การเข้าถึงรูปภาพปิดอยู่",
+  "mobile.shared.permission.photos.body": "เปิดการเข้าถึงรูปภาพให้ OpenBot ในการตั้งค่าเพื่อบันทึกและแนบรูป",
+  "mobile.shared.permission.notifications.title": "การแจ้งเตือนปิดอยู่",
+  "mobile.shared.permission.notifications.body": "เปิดการแจ้งเตือนของ OpenBot ในการตั้งค่าเพื่อรับคำตอบและคำขอ",
+  "mobile.shared.permission.location.title": "การเข้าถึงตำแหน่งปิดอยู่",
+  "mobile.shared.permission.location.body": "เปิดการเข้าถึงตำแหน่งให้ OpenBot ในการตั้งค่าเพื่อแชร์ตำแหน่งของคุณ",
+  "mobile.shared.unavailable.permissionTitle": "ไม่พร้อมใช้งานสำหรับบทบาทของคุณ",
+  "mobile.shared.unavailable.permissionBody": "ขอให้เจ้าของหรือผู้ดูแลเซิร์ฟเวอร์นี้ช่วย",
+  "mobile.shared.unavailable.updateTitle": "เซิร์ฟเวอร์นี้ต้องอัปเดต",
+  "mobile.shared.unavailable.updateBody": "อัปเดต OpenBot บนเซิร์ฟเวอร์นี้เพื่อใช้ฟีเจอร์นี้บนโทรศัพท์",
+  "mobile.shared.unavailable.offlineTitle": "เซิร์ฟเวอร์นี้ออฟไลน์",
+  "mobile.shared.unavailable.offlineBody": "จะแสดงเมื่อเซิร์ฟเวอร์เชื่อมต่อแล้ว",
+} as const satisfies PartialTranslation<typeof source>;

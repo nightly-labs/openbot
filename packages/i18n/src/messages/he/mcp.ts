@@ -31,6 +31,7 @@ export const messages = {
   "mcp.signIn.copyLink": "העתקת קישור",
   "mcp.signIn.pasteHint": "אם מתחברים במכשיר אחר, יש להעתיק את הכתובת שהדפדפן שלו מציג בסוף ולהדביק אותה כאן.",
   "mcp.test.connected": { one: "מחובר · כלי אחד", two: "מחובר · שני כלים", other: "מחובר · {count} כלים" },
+  "mcp.test.noTools": "מחובר, אבל השרת לא מציג כלים. יש לבדוק אילו כלים מופעלים בהגדרות של השירות עצמו ואז לבדוק שוב.",
   "mcp.status.testing": "בודק…",
   "mcp.status.failed": "נכשל",
   "mcp.status.enabled": "מופעל",
@@ -38,6 +39,7 @@ export const messages = {
   "mcp.status.signedIn": "מחובר",
   "mcp.status.signingIn": "מתחבר…",
   "mcp.status.signInNeeded": "נדרשת התחברות",
+  "mcp.status.signInAppNeeded": "נדרשת אפליקציית התחברות",
   "mcp.status.refused": "נדחה",
   "mcp.status.checkUrl": "יש לבדוק את ה-URL",
   "mcp.status.noAnswer": "אין תשובה",
@@ -64,6 +66,8 @@ export const messages = {
   "mcp.panel.commandDescription":
     "התוכנית בלבד. ההפעלה לא קוראת את השדה הזה כשורת פקודה, ולכן מילה כמו serve-sqlite נכנסת ל״ארגומנטים״ למטה.",
   "mcp.panel.arguments": "ארגומנטים",
+  "mcp.panel.argumentsDescription":
+    "כל ארגומנט נכנס לשורה משלו, למשל -y בשורה אחת ושם החבילה בשורה הבאה. נתיב תיקייה עם רווחים נשאר בשורה אחת.",
   "mcp.panel.addArgument": "הוספת ארגומנט",
   "mcp.panel.argument": "ארגומנט {position}",
   "mcp.panel.removeArgument": "הסרת ארגומנט {position}",
@@ -90,7 +94,7 @@ export const messages = {
   "mcp.panel.key": "מפתח",
   "mcp.panel.value": "ערך",
   "mcp.panel.testTitle": "בדיקה",
-  "mcp.panel.testDescription": "מתחבר פעם אחת עם ההגדרות האלה ומדווח אילו כלים הוא מציע. שום דבר לא נשמר.",
+  "mcp.panel.testDescription": "מתחבר פעם אחת עם ההגדרות האלה ומדווח אילו כלים הוא מציע. הגדרות השרת לא נשמרות.",
   "mcp.panel.testConnection": "בדיקת חיבור",
   "mcp.panel.notTested": "עדיין לא נבדק.",
   "mcp.panel.signIn": "התחברות",
@@ -98,6 +102,7 @@ export const messages = {
   "mcp.panel.cancelSignIn": "ביטול התחברות",
   "mcp.panel.useAddress": "שימוש בכתובת הזו",
   "mcp.panel.signInTo": "התחברות ל-{name}",
+  "mcp.panel.noSignInNeeded": "{name} לא צריך התחברות. הוא כבר עובד.",
   "mcp.panel.signInWaiting": {
     one: "יש לסיים את ההתחברות בדפדפן. OpenBot מפסיק להמתין אחרי דקה.",
     two: "יש לסיים את ההתחברות בדפדפן. OpenBot מפסיק להמתין אחרי שתי דקות.",

@@ -1,14 +1,31 @@
-import { creditCharge, isCreditAmount } from "./credits";
+import { hasImageSignature } from "./avatar-images";
+import {
+  CREDIT_CLIP_SECONDS,
+  CREDIT_ESTIMATE_SPECS,
+  CREDIT_MODEL_COSTS,
+  type CreditEstimate,
+  type CreditModelCost,
+  creditCharge,
+  creditEstimates,
+  creditModelMakerNamed,
+  isCreditAmount,
+} from "./credits";
 import { isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "./runtime-values";
 
 export const CREDIT_MEDIA_KINDS = ["image", "video"] as const;
 export type CreditMediaGenerationKind = (typeof CREDIT_MEDIA_KINDS)[number];
+export const CREDIT_MEDIA_PREFERRED_MODELS: Readonly<Record<CreditMediaGenerationKind, readonly string[]>> = {
+  image: ["gpt-image-2.6"],
+  video: ["magi-2", "seedance-2.5"],
+};
 export const CREDIT_MEDIA_PRICE_UNITS = ["item", "second"] as const;
 export type CreditMediaPriceUnit = (typeof CREDIT_MEDIA_PRICE_UNITS)[number];
 export const CREDIT_MEDIA_JOB_STATUSES = ["queued", "processing", "completed", "failed", "canceled"] as const;
 export type CreditMediaJobStatus = (typeof CREDIT_MEDIA_JOB_STATUSES)[number];
 export const CREDIT_MEDIA_FAILURES = ["refused", "failed", "canceled", "expired"] as const;
 export type CreditMediaFailure = (typeof CREDIT_MEDIA_FAILURES)[number];
+export const CREDIT_MEDIA_FAILURE_REASONS = ["content_policy"] as const;
+export type CreditMediaFailureReason = (typeof CREDIT_MEDIA_FAILURE_REASONS)[number];
 export const CREDIT_MEDIA_INPUT_ROLES = ["first", "last", "reference"] as const;
 export type CreditMediaInputRole = (typeof CREDIT_MEDIA_INPUT_ROLES)[number];
 export const CREDIT_MEDIA_WALLETS = ["personal", "server"] as const;
@@ -63,10 +80,19 @@ export interface CreditMediaModel {
   maxCount: number;
   promptRequired: boolean;
   prices: readonly CreditMediaPrice[];
+  welcome?: true;
+}
+
+export interface CreditMediaUnavailableModel {
+  id: string;
+  kind: CreditMediaGenerationKind;
+  name: string;
+  variant: string | null;
 }
 
 export interface CreditMediaCatalog {
   models: readonly CreditMediaModel[];
+  unavailable?: readonly CreditMediaUnavailableModel[];
 }
 
 export interface CreditMediaJobRequest {
@@ -96,11 +122,13 @@ export interface CreditMediaJob {
   pollAfterSeconds: number;
   outputs: readonly CreditMediaOutput[];
   failure: CreditMediaFailure | null;
+  reason: CreditMediaFailureReason | null;
 }
 
 export interface CreditMediaBalance {
   wallet: CreditMediaWallet;
   available: number;
+  welcome?: number;
 }
 
 export interface CreditMediaCostInput {
@@ -141,6 +169,62 @@ export function creditMediaCost(model: CreditMediaModel, input: CreditMediaCostI
   return creditCharge(total);
 }
 
+export function creditMediaShownCredits(model: CreditMediaModel): number | null {
+  const price = creditMediaPrice(model, model.defaultResolution);
+  if (!price) return null;
+  const perUnit = model.audio && price.silentCredits !== null ? price.silentCredits : price.credits;
+  return price.unit === "second" ? creditCharge(perUnit * CREDIT_CLIP_SECONDS) : perUnit;
+}
+
+function liveModelCost(model: CreditMediaModel): CreditModelCost | null {
+  const maker = creditModelMakerNamed(model.maker);
+  const credits = creditMediaShownCredits(model);
+  if (maker === undefined || credits === null) return null;
+  const cost: CreditModelCost = {
+    modelId: model.id,
+    name: model.name,
+    maker,
+    kind: model.kind,
+    unit: model.kind === "video" ? "clip" : "image",
+    credits,
+  };
+  return model.variant === null ? cost : { ...cost, variant: model.variant };
+}
+
+export function creditModelCostsLive(models: readonly CreditMediaModel[]): CreditModelCost[] {
+  const live = new Map(models.map((model) => [model.id, model]));
+  const known = new Set(CREDIT_MODEL_COSTS.map((cost) => cost.modelId));
+  const listed = CREDIT_MODEL_COSTS.map((cost) => {
+    const model = live.get(cost.modelId);
+    const credits = model ? creditMediaShownCredits(model) : null;
+    if (!model || credits === null) return cost;
+    return model.variant === null ? { ...cost, credits } : { ...cost, credits, variant: model.variant };
+  });
+  const added = models.flatMap((model) => {
+    if (known.has(model.id)) return [];
+    const cost = liveModelCost(model);
+    return cost ? [cost] : [];
+  });
+  return [...listed, ...added];
+}
+
+export function creditEstimatesLive(models: readonly CreditMediaModel[]): CreditEstimate[] {
+  const live = new Map(models.map((model) => [model.id, model]));
+  return creditEstimates().flatMap((estimate) => {
+    const model = live.get(estimate.model.modelId);
+    if (!model) return [];
+    const spec = CREDIT_ESTIMATE_SPECS[estimate.model.modelId];
+    if (!spec || !model.resolutions.includes(spec.resolution)) return [estimate];
+    const charge = creditMediaCost(model, {
+      resolution: spec.resolution,
+      duration: model.kind === "video" ? CREDIT_CLIP_SECONDS : null,
+      count: 1,
+      audio: false,
+    });
+    return [charge === null ? estimate : { ...estimate, charge }];
+  });
+}
+
 export function creditMediaRequestProblem(
   model: CreditMediaModel,
   request: CreditMediaJobRequest,
@@ -155,6 +239,10 @@ export function creditMediaRequestProblem(
   if (request.count > model.maxCount) return "count";
   if (request.audio && !model.audio) return "audio";
   return null;
+}
+
+export function creditMediaInputType(bytes: Uint8Array): (typeof CREDIT_MEDIA_INPUT_TYPES)[number] | null {
+  return CREDIT_MEDIA_INPUT_TYPES.find((type) => hasImageSignature(type, bytes)) ?? null;
 }
 
 export function creditMediaRequiredInput(model: CreditMediaModel): CreditMediaInputRole | null {
@@ -224,7 +312,7 @@ export function parseCreditMediaModel(value: unknown): CreditMediaModel | null {
   if (!isBoolean(value.audio) || !isBoolean(value.promptRequired) || !Array.isArray(value.prices)) return null;
   const prices = value.prices.map(parsePrice).filter((price): price is CreditMediaPrice => price !== null);
   if (prices.length === 0 || prices.length !== value.prices.length) return null;
-  return {
+  const model: CreditMediaModel = {
     id: value.id,
     kind: value.kind,
     name: value.name,
@@ -243,12 +331,28 @@ export function parseCreditMediaModel(value: unknown): CreditMediaModel | null {
     promptRequired: value.promptRequired,
     prices,
   };
+  if (value.welcome === true) model.welcome = true;
+  return model;
+}
+
+function parseUnavailableModel(value: unknown): CreditMediaUnavailableModel | null {
+  if (!isDynamicRecord(value) || !isCreditMediaModelId(value.id) || !isOneOf(CREDIT_MEDIA_KINDS, value.kind))
+    return null;
+  if (!isString(value.name) || value.name.length === 0 || value.name.length > 120) return null;
+  const variant = nullableText(value.variant, 40);
+  if (variant === undefined) return null;
+  return { id: value.id, kind: value.kind, name: value.name, variant };
 }
 
 export function parseCreditMediaCatalog(value: unknown): CreditMediaCatalog | null {
   if (!isDynamicRecord(value) || !Array.isArray(value.models)) return null;
+  const models = value.models.map(parseCreditMediaModel).filter((model): model is CreditMediaModel => model !== null);
+  if (!Array.isArray(value.unavailable)) return { models };
   return {
-    models: value.models.map(parseCreditMediaModel).filter((model): model is CreditMediaModel => model !== null),
+    models,
+    unavailable: value.unavailable
+      .map(parseUnavailableModel)
+      .filter((model): model is CreditMediaUnavailableModel => model !== null),
   };
 }
 
@@ -290,11 +394,30 @@ export function parseCreditMediaJob(value: unknown): CreditMediaJob | null {
     value.failure === null ? null : isOneOf(CREDIT_MEDIA_FAILURES, value.failure) ? value.failure : undefined;
   if (credits === null || pollAfterSeconds === null || failure === undefined) return null;
   const outputs = value.outputs.map(parseOutput).filter((output): output is CreditMediaOutput => output !== null);
-  return { jobId: value.jobId, model: value.model, status: value.status, credits, pollAfterSeconds, outputs, failure };
+  const reason = isOneOf(CREDIT_MEDIA_FAILURE_REASONS, value.reason) ? value.reason : null;
+  return {
+    jobId: value.jobId,
+    model: value.model,
+    status: value.status,
+    credits,
+    pollAfterSeconds,
+    outputs,
+    failure,
+    reason,
+  };
 }
 
 export function parseCreditMediaBalance(value: unknown): CreditMediaBalance | null {
   if (!isDynamicRecord(value) || !isOneOf(CREDIT_MEDIA_WALLETS, value.wallet)) return null;
   const available = isCreditAmount(value.available) ? value.available : null;
-  return available === null ? null : { wallet: value.wallet, available };
+  if (available === null) return null;
+  const balance: CreditMediaBalance = { wallet: value.wallet, available };
+  if (isCreditAmount(value.welcome) && value.welcome > 0) balance.welcome = Math.min(value.welcome, available);
+  return balance;
+}
+
+export function creditMediaSpendable(balance: Pick<CreditMediaBalance, "available" | "welcome">, welcome: boolean) {
+  const kept = balance.welcome ?? 0;
+  const paid = Math.max(0, balance.available - kept);
+  return welcome ? Math.max(kept, paid) : paid;
 }

@@ -16,8 +16,10 @@ const config: KnipConfig = {
     "apps/auth-api/src/lib/plugin-catalog.generated.ts": ["exports", "types"],
   },
   ignoreBinaries: [
+    "java",
     "xterm",
     "ssh-keygen",
+    "openssl",
     "ssh-keyscan",
     "ssh-add",
     "cmake",
@@ -38,9 +40,11 @@ const config: KnipConfig = {
     "browser-harness",
     "vm_stat",
     "dbus-run-session",
+    "dbus-daemon",
     "xcode-select",
     "sips",
     "iconutil",
+    "swiftc",
     "Xvfb",
     "xdpyinfo",
     "openbox",
@@ -49,18 +53,27 @@ const config: KnipConfig = {
     "ffmpeg",
     "gdbus",
     "import",
+    "systemd-run",
+    "unshare",
   ],
   workspaces: {
     ".": {
-      entry: ["scripts/**/*.ts", "tools/**/*.ts", "src/renderer/stories/prototype-support.tsx"],
-      project: ["src/**/*.{ts,tsx,css}", "scripts/**/*.ts", "tools/**/*.ts"],
+      entry: [
+        "apps/web/main.tsx",
+        "apps/web/vite.config.ts",
+        "scripts/**/*.ts",
+        "tools/**/*.ts",
+        "src/renderer/stories/prototype-support.tsx",
+      ],
+      project: ["apps/web/*.{ts,tsx}", "src/**/*.{ts,tsx,css}", "scripts/**/*.ts", "tools/**/*.ts"],
+      paths: { "@openbot/renderer-web": ["./src/renderer/src/features/web-client/WebApp.tsx"] },
       ignoreDependencies: [
         "@speed-highlight/core",
         "class-variance-authority",
-        "marked",
         "solid-recharts",
         "solid-sonner",
         "expo",
+        "pdfjs-dist",
         "@noble/hashes",
         "@cacheable/node-cache",
         "@hapi/boom",
@@ -76,9 +89,22 @@ const config: KnipConfig = {
       ignoreUnresolved: ["scripts/.+\\.ts"],
     },
     "apps/auth-api": {
-      entry: ["*.ts", "src/email-relay-entry.ts", "scripts/*.ts"],
+      entry: [
+        "*.ts",
+        "src/email-relay-entry.ts",
+        "src/objects-entry.ts",
+        "src/account-entry.ts",
+        "src/routes/-account-root.ts",
+        "scripts/*.ts",
+      ],
       project: ["src/**/*.{ts,tsx,css}", "test/**/*.ts", "scripts/**/*.ts", "*.ts"],
       ignoreDependencies: ["cloudflare"],
+    },
+    "apps/browser-extension": {
+      entry: ["src/x-content.ts"],
+    },
+    "apps/obsidian-plugin": {
+      entry: ["src/main.ts", "styles.css", "adapters/**/*.ts"],
     },
     "apps/site-router": {
       project: ["src/**/*.ts"],
@@ -109,7 +135,7 @@ const config: KnipConfig = {
       project: ["src/**/*.ts"],
     },
     "packages/i18n": {
-      entry: ["src/lazy-catalogs.ts", "src/mobile-catalogs.native.ts"],
+      entry: ["src/lazy-catalogs.ts", "src/mobile-catalogs.native.ts", "src/source-catalogs.native.ts"],
       project: ["src/**/*.{ts,tsx,css}"],
     },
     "packages/whatsapp": {
@@ -128,6 +154,10 @@ const config: KnipConfig = {
         "ws",
         "@types/ws",
       ],
+    },
+    "packages/charts": {
+      entry: ["mobile-view/main.tsx"],
+      project: ["src/**/*.{ts,tsx,css}", "mobile-view/**/*.{ts,tsx,css}"],
     },
     "packages/*": {
       project: ["src/**/*.{ts,tsx,css}"],

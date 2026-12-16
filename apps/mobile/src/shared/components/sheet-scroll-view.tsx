@@ -9,6 +9,7 @@ import {
   type ViewInstance,
 } from "react-native";
 import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
+import { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { withUniwind } from "uniwind";
 import { AndroidBlurHeader, AndroidBlurTarget } from "@/shared/components/android-header-blur";
@@ -18,6 +19,7 @@ import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { isSheetHeader } from "@/shared/lib/sheet-header";
 
 const StyledKeyboardAwareScrollView = withUniwind(KeyboardAwareScrollView);
+const HEADER_BLUR_SCROLL = 32;
 
 interface SheetScrollViewProps extends PropsWithChildren {
   className?: string;
@@ -31,9 +33,11 @@ interface SheetScrollViewProps extends PropsWithChildren {
   showsVerticalScrollIndicator?: boolean;
   keyboardAware?: boolean;
   androidNativeHeader?: boolean;
+  androidHeaderClearAtTop?: boolean;
   scrollRef?: Ref<KeyboardAwareScrollViewRef>;
   onScroll?: ScrollViewProps["onScroll"];
   onContentSizeChange?: ScrollViewProps["onContentSizeChange"];
+  scrollEnabled?: boolean;
 }
 
 export function SheetScrollView({
@@ -49,9 +53,11 @@ export function SheetScrollView({
   showsVerticalScrollIndicator = false,
   keyboardAware = true,
   androidNativeHeader = false,
+  androidHeaderClearAtTop = false,
   scrollRef,
   onScroll,
   onContentSizeChange,
+  scrollEnabled = true,
 }: SheetScrollViewProps) {
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
   const headerShown = useContext(HeaderShownContext);
@@ -62,6 +68,14 @@ export function SheetScrollView({
   const androidBlurHeader = ANDROID_BLUR && headerShown && !header && headerOverlaysContent && !androidNativeHeader;
   const blurTarget = useRef<ViewInstance>(null);
   const navigation = useContext(NavigationContext);
+  const headerBlurShown = useSharedValue(androidHeaderClearAtTop ? 0 : 1);
+  const clearHeader = androidBlurHeader && androidHeaderClearAtTop;
+  const handleScroll: ScrollViewProps["onScroll"] = clearHeader
+    ? (event) => {
+        headerBlurShown.set(Math.min(1, Math.max(0, event.nativeEvent.contentOffset.y / HEADER_BLUR_SCROLL)));
+        onScroll?.(event);
+      }
+    : onScroll;
   useLayoutEffect(() => {
     if (!androidBlurHeader || !navigation) return;
     navigation.setOptions({
@@ -73,11 +87,12 @@ export function SheetScrollView({
           navigation={stack}
           blurTarget={blurTarget}
           underStatusBar={!isSheetHeader(options)}
+          blurShown={clearHeader ? headerBlurShown : undefined}
         />
       ),
     });
     return () => navigation.setOptions({ header: undefined, headerTransparent: false });
-  }, [androidBlurHeader, navigation]);
+  }, [androidBlurHeader, clearHeader, headerBlurShown, navigation]);
   const nativeHeader = isIOS && headerShown && !header;
   const stickyEdge = scrollEdgeEffect && !nativeHeader;
   const showCustomEdge = stickyEdge && isIOS;
@@ -112,9 +127,10 @@ export function SheetScrollView({
           keyboardDismissMode={keyboardDismissMode}
           keyboardShouldPersistTaps={keyboardShouldPersistTaps}
           showsVerticalScrollIndicator={showsVerticalScrollIndicator}
+          scrollEnabled={scrollEnabled}
           stickyHeaderIndices={stickyEdge ? [0] : undefined}
-          onScroll={onScroll}
-          scrollEventThrottle={onScroll ? 16 : undefined}
+          onScroll={handleScroll}
+          scrollEventThrottle={handleScroll ? 16 : undefined}
           onContentSizeChange={onContentSizeChange}
         >
           <View

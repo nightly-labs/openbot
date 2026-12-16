@@ -18,6 +18,7 @@ export interface PlushPictureSpec {
   hue: AvatarHue | null;
   color: AvatarColor | null;
   mood: AvatarMood;
+  thinkingDots?: boolean;
   pixels: number;
   saturation: number;
 }
@@ -32,7 +33,7 @@ export function plushPictureName(spec: PlushPictureSpec): string {
   const key =
     avatarStyleForSeed(spec.seed) === "flat"
       ? flatGeometryKey(spec.seed, spec.mood)
-      : plushGeometry(spec.seed, spec.mood).key;
+      : plushGeometry(spec.seed, spec.mood, spec.thinkingDots).key;
   const color = avatarHeadColor(spec.seed, spec.hue, spec.color);
   return `${nameHash(`${PLUSH_STYLE}|${key}|${color}|${spec.pixels}|${spec.saturation}`)}.png`;
 }
@@ -44,7 +45,7 @@ export async function renderPlushPicture(spec: PlushPictureSpec): Promise<string
   if (avatarStyleForSeed(spec.seed) === "flat") {
     drawFlat(surface.getCanvas(), flatRestFrame(spec.seed, spec.mood), color, spec.pixels, spec.saturation);
   } else {
-    const geometry = plushGeometry(spec.seed, spec.mood);
+    const geometry = plushGeometry(spec.seed, spec.mood, spec.thinkingDots);
     const art = await loadPlushArt(geometry.shape, color, spec.pixels);
     drawPlush(surface.getCanvas(), plushRestFrame(geometry), art, spec.pixels, spec.saturation);
   }
@@ -60,11 +61,13 @@ let writtenSinceEvict: number | null = null;
 
 function evict(directory: Directory) {
   writtenSinceEvict = 0;
-  const files = directory
-    .list()
-    .flatMap((entry) => (entry instanceof File ? [entry] : []))
-    .sort((a, b) => (a.modificationTime ?? 0) - (b.modificationTime ?? 0));
-  for (const file of files.slice(0, Math.max(0, files.length - MAX_FILES))) {
+  const files = directory.list().flatMap((entry) => (entry instanceof File ? [entry] : []));
+  if (files.length <= MAX_FILES) return;
+  const byAge = files
+    .map((file) => ({ file, modified: file.modificationTime ?? 0 }))
+    .sort((a, b) => a.modified - b.modified)
+    .map(({ file }) => file);
+  for (const file of byAge.slice(0, files.length - MAX_FILES)) {
     saved.delete(file.name);
     file.delete();
   }

@@ -296,7 +296,8 @@
 
 .voice-pill-talk-slot {
   display: grid;
-  flex: 0 0 auto;
+  min-width: 0;
+  flex: 0 1 auto;
   grid-template-columns: 100%;
   align-items: center;
   justify-items: center;
@@ -488,6 +489,14 @@
   transition: opacity var(--openbot-duration-fast) var(--openbot-ease-out);
 }
 
+.voice-pill-error-action {
+  margin-inline-start: var(--openbot-space-1-5);
+  color: inherit;
+  font-size: inherit;
+  text-decoration: underline;
+  vertical-align: baseline;
+}
+
 .voice-pill-dock[data-closing] > .voice-pill-error {
   opacity: 0;
 }
@@ -562,4 +571,10 @@
   padding-inline: 0;
   border-radius: var(--openbot-radius-pill);
   font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 720px) {
+  .voice-pill-dock {
+    padding-inline: var(--openbot-space-2);
+  }
 }

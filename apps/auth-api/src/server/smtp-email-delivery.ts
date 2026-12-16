@@ -578,9 +578,15 @@ const writeCommand = Effect.fn("SmtpEmail.writeCommand")(
 function validateConfig(config: SmtpEmailConfig): void {
   if (!isValidHostname(config.host)) throw new Error("smtp_invalid_host");
   if (config.port !== 465) throw new Error("smtp_port_must_be_465");
-  validateEmail(config.username, "username");
+  validateUsername(config.username);
   validateEmail(config.from, "sender");
   if (!config.password || hasHeaderBreak(config.password)) throw new Error("smtp_invalid_password");
+}
+
+function validateUsername(value: string): void {
+  if (!value || value.length > INPUT_LIMITS.email || !/^[\x21-\x7e]+$/u.test(value)) {
+    throw new Error("smtp_invalid_username");
+  }
 }
 
 function validateEmail(value: string, field: string): void {

@@ -97,7 +97,10 @@ secure card, with no card. While agent code from `evaluate` can still run in the
 `BrowserHost` reports `agentScriptedOrigin`, because that code could read the filled fields. When the
 call names a `loginId`, the agent gets the skip text at once, with no card: a reload of the sign-in page
 lets the saved login fill, and a scheduled routine has nobody to answer a card (#14181). Without a
-`loginId`, the card opens instead, so the agent can still let the user type the password. The mark is per document, and it stays until a main-frame navigation, a close, or an idle unload.
+`loginId`, the card opens instead, so the agent can still let the user type the password. In a routine
+turn, a call that names a `loginId` never opens a card: when OpenBot skips the saved login for any
+reason, or its fill does not finish, the agent gets the reason at once and reports the sign-in (#16283).
+The mark is per document, and it stays until a main-frame navigation, a close, or an idle unload.
 A script can also write Cache Storage that a service worker serves as page code, also to a page that
 the worker claims after it loaded, so the origin stays tainted in that session. Thus, while a scripted
 page is open, no page of its origin in the same session fills. When it ends, a same-origin page of a
@@ -227,10 +230,30 @@ agent can give to the user. With no key it answers 503, and the desktop keeps th
   `provider-state/github/repositories`, or else the computer's own git login,
   or else the user token.
 - MCP: `src/main/github-mcp-proxy.ts` is a loopback MCP server with a secret bearer. It forwards to
-  `api.githubcopilot.com/mcp/` with one upstream client for each token, because GitHub binds an MCP
+  `api.githubcopilot.com/mcp/` with one current client for each token, because GitHub binds an MCP
   session to its token. A tool call with `owner` and `repo` arguments uses that repository's bot
   token. The port and the secret stay in the encrypted record, so a resumed Codex session keeps its
   URL and header.
+  The proxy masks secrets in text, metadata and structured data before it splits or stores a reply.
+  It limits each tool result to 40,000 bytes of UTF-8 JSON, including the cursor notice.
+  `openbot_read_result_page` reads the next part from host memory. It checks the current account
+  and repository credentials on the host. It never repeats the original operation. The cache holds
+  up to 8 MiB of serialized results for five minutes. It drops the oldest entries first.
+  A change of credentials or a confirmed loss of repository access removes the affected pages.
+  A single sign-on refusal removes the pages for that owner. Both types of access loss also
+  remove search pages that can include the repository. A late reply cannot restore the pages.
+  The proxy stops affected calls that still wait for a connection. HTTP 401 closes all clients for
+  the refused token. If a session expires, the proxy checks access before it retries that call.
+  Other calls on the old client can finish. The proxy closes it when the last call ends.
+  Pending pages stay available while the account and repository credentials stay the same.
+  An error for one missing issue does not clear the repository. Disconnecting clears the cache.
+  A structured value that fits usually stays on the first page. A larger value comes as JSON text
+  in parts. If the client requires a structured value, the first page reports a delivery error and
+  says if the operation succeeded. A non-text block that cannot fit requires a smaller request.
+  Codex can show only the structured value of a direct tool reply. It requests text pages with
+  the local `x-openbot-github-text-pages` header. The proxy omits the output schema for that client.
+  On a split reply, it sends the JSON as text with the other parts and the cursor. The header stays
+  on the host. A small reply keeps its original format.
 - `gh` has one token for each host, so it acts as the user.
 
 A pull request that an agent opens with a bot token has `openbotgit[bot]` as its author, so the user
@@ -243,7 +266,7 @@ person.
 
 `create_skill` and `revise_skill` publish a folder of the agent's workspace. An agent often writes a plain frontmatter value with a colon, such as `description: Use when: ...`, which YAML refuses. When the frontmatter does not parse, the library quotes each top-level plain value that has a colon and tries again. When that parses, the bundle gets the quoted `SKILL.md`; the folder in the workspace does not change. Otherwise the publish fails as before.
 
-The shared package validator handles local and marketplace bundles. The existing installer owns per-agent files, hashes, disabled storage, and both provider directories. Local installations skip marketplace downloads and receipt requests. Installation operations are serialized per agent; a library revision does not update installed copies.
+The shared package validator handles local and marketplace bundles. The existing installer owns per-agent files, hashes, disabled storage, and both provider directories. Local installations skip marketplace downloads and receipt requests. Installation operations are serialized per agent; a library revision updates only the installed copy of the agent that revises it (`revise_skill`), and other agents keep their revision until an explicit install.
 
 A pack is one bundle that holds skills of its own in `skills/<slug>-<name>/SKILL.md`. The installer writes each one as the sibling folder `<slug>-<name>` in both provider directories, so a provider finds it and `$<slug>-<name>` lists it, and keeps them all under the pack's one lock entry: install, update, disable, enable and removal act on every folder together, with one download and one install receipt.
 
@@ -253,4 +276,6 @@ The backend local skill tools derive the agent from the calling provider session
 
 A plugin is one developer's bundle: an MCP server, shown as an app, the skills that drive it, and the listing text. The catalog of available plugins is a static file set that the Account Worker serves from `openbot.run` without an account, and the main process keeps a copy in the user-data directory rather than in SQLite, because a remote catalog is a cache and not the source of truth. An install saves the app as a host-global MCP server and installs the pinned skills into the chosen agent. A share link at `openbot.run/plugins/<slug>` opens a public page, and `openbot://plugins/<slug>` opens the listing in the app; neither one installs anything.
 
-See [plugin distribution and sharing](../plugin-distribution.md) for the catalog shape, the fetch and cache rules, the install and uninstall order, the deep-link parser rules, and the security review. Three parts of that design run today. The Apps tab installs the listing's pinned skills into the chosen agent and saves its app as a host-global MCP server. The links work: `openbot.run/marketplace/apps` (which `openbot.run/plugins` redirects to) and `openbot.run/plugins/<slug>` are pages on the public site, and `openbot://plugins/<slug>` opens that listing in the app, which is one of the link kinds that `src/main/deep-link-router.ts` recognises beside an invitation. Both sides read one catalog, generated from `marketplace/plugin-catalog/`, because a listing that said one thing on the page and another in the app would be two catalogs. The Apps tab also uninstalls a listing. The catalog files, the Worker routes that serve them, and the cache in the main process are still design.
+See [plugin distribution and sharing](../plugin-distribution.md) for the catalog shape, the fetch and cache rules, the install and uninstall order, the deep-link parser rules, and the security review. Three parts of that design run today. The Apps tab installs the listing's pinned skills into the chosen agent and saves its app as a host-global MCP server. The links work: `openbot.run/marketplace/apps` (which `openbot.run/plugins` redirects to) and `openbot.run/plugins/<slug>` are pages on the public site, and `openbot://plugins/<slug>` opens that listing in the app, which is one of the link kinds that `src/main/deep-link-router.ts` recognises beside an invitation. Both sides read one catalog, generated from `marketplace/plugin-catalog/`, because a listing that said one thing on the page and another in the app would be two catalogs. The Apps tab also uninstalls a listing.
+
+The Account Worker serves the whole catalog as JSON at `/v1/plugins/catalog` (`apps/auth-api/src/lib/plugin-catalog-response.ts`), with an ETag from the catalog hash. A merge to `main` deploys the Worker, so a catalog change reaches every client without a desktop release, a store build or an OTA update. The desktop renderer reads it through the main process (`skills:plugin-catalog`), the web client and the phone read it directly (`@openbot/team-client/marketplace-catalog`), and each client keeps its generated list as the first and offline list, and keeps each generated entry that the remote list does not have. The host (`src/main/plugin-catalog-service.ts`) loads it at start and every 30 minutes, keeps its bundled snapshot for entries that the remote list does not have, and uses the result to recognise catalog apps (the `npx` runtime, the agent's app setup steps and analytics slugs). A host announces `plugin-catalog-v1` only after it has loaded the remote catalog once. A client shows a new remote entry with a `stdio` app only on a host with that capability; a new `http` app shows on every host. `decodePluginCatalog` (`packages/contracts/src/plugin-catalog.ts`) drops an entry that it cannot read, such as a sign-in kind that an older client does not know, so a new entry that needs new client code still needs a release. The agent tool that suggests an app still names only the apps of the host's bundled snapshot. `bun run test:plugin-catalog` checks the whole path.

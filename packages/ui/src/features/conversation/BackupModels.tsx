@@ -2,12 +2,18 @@ import { ProviderLogo } from "@openbot/brand";
 import { agentProviderName, isKnownAgentProvider } from "@openbot/contracts/agent-providers";
 import {
   AGENT_BACKUP_MODEL_LIMIT,
+  type AgentBackupModelChoice,
   type AgentBackupModels,
   type AgentModelChoice,
+  type AgentModelId,
   type AgentProviderId,
+  type AgentReasoningEffort,
   type AgentStatus,
   type ClientAgentModelOption,
+  type CustomAgentSummary,
+  type CustomProviderSummary,
   DEFAULT_PROVIDER_ACCOUNT_ID,
+  type ProviderRuntimeStatus,
   sameAgentModelChoice,
 } from "@openbot/contracts/ipc";
 import {
@@ -20,19 +26,15 @@ import {
   IconButton,
   Plus,
   SearchSelect,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   Switch,
   Text,
   Trash2,
 } from "@openbot/ui";
 import { SettingsLinkGroup } from "@openbot/ui/components/SettingsPanel";
 import { errorReference } from "@openbot/user-errors";
-import { createSignal, createUniqueId, For, Show } from "solid-js";
-import { providerAccountName } from "../../components/provider-accounts";
+import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
+import { ProviderModelPicker } from "../../components/ProviderModelPicker";
+import { findModelOption, providerAccountName } from "../../components/provider-accounts";
 import { currentText, useText } from "../../text";
 import { formatUsageReset } from "./ComposerNotice";
 import { UiBlockCard } from "./ui-blocks/UiBlockCard";
@@ -41,10 +43,11 @@ export type BackupModelState = "ready" | "limit" | "unavailable";
 
 export interface BackupModelOption {
   key: string;
-  choice: AgentModelChoice;
+  choice: AgentBackupModelChoice;
   model: string;
   account: string | null;
   state: BackupModelState;
+  workspaceOnly?: boolean;
 }
 
 export interface BackupModelSource {
@@ -52,9 +55,17 @@ export interface BackupModelSource {
   providers: AgentStatus["providers"];
   limited?: ((choice: AgentModelChoice) => boolean) | undefined;
   failed?: ((choice: AgentModelChoice) => boolean) | undefined;
+  workspaceOnly?: boolean | undefined;
 }
 
-export function backupModelOption(choice: AgentModelChoice, source: BackupModelSource): BackupModelOption {
+function blockedByWorkspaceOnly(choice: AgentModelChoice, source: BackupModelSource): boolean {
+  return (
+    source.workspaceOnly === true &&
+    source.modelOptions.some((option) => option.provider === choice.provider && option.workspaceOnlyUnavailable)
+  );
+}
+
+export function backupModelOption(choice: AgentBackupModelChoice, source: BackupModelSource): BackupModelOption {
   const accountId = choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
   const provider = source.providers?.find((status) => status.id === choice.provider);
   const accounts = provider?.accounts;
@@ -62,6 +73,7 @@ export function backupModelOption(choice: AgentModelChoice, source: BackupModelS
   const model =
     source.modelOptions.find((option) => option.provider === choice.provider && option.id === choice.model) ??
     account?.models?.find((option) => option.id === choice.model);
+  const workspaceOnly = blockedByWorkspaceOnly(choice, source);
   const usable =
     provider !== undefined &&
     provider.off !== true &&
@@ -73,7 +85,8 @@ export function backupModelOption(choice: AgentModelChoice, source: BackupModelS
     choice,
     model: model?.name ?? choice.model,
     account: accounts && accounts.length > 1 ? providerAccountName(currentText().t, accounts, accountId) : null,
-    state: !usable ? "unavailable" : source.limited?.(choice) ? "limit" : "ready",
+    state: !usable || workspaceOnly ? "unavailable" : source.limited?.(choice) ? "limit" : "ready",
+    ...(workspaceOnly ? { workspaceOnly } : {}),
   };
 }
 
@@ -116,10 +129,13 @@ export function backupModelOptions(
 
 function useOptionLabel() {
   const { t } = useText();
-  return (option: BackupModelOption) =>
-    option.account
-      ? t("agentSettings.backupModels.withAccount", { model: option.model, account: option.account })
-      : option.model;
+  return (option: BackupModelOption) => {
+    const model = t("agentSettings.backupModels.withProvider", {
+      model: option.model,
+      provider: agentProviderName(option.choice.provider),
+    });
+    return option.account ? t("agentSettings.backupModels.withAccount", { model, account: option.account }) : model;
+  };
 }
 
 function OptionLogo(props: { provider: AgentProviderId }) {
@@ -148,13 +164,64 @@ function move<T>(list: readonly T[], index: number, by: -1 | 1): T[] {
   return [...rest.slice(0, other), item, ...rest.slice(other)];
 }
 
+export interface BackupModelPicker {
+  agentStatus: AgentStatus;
+  modelOptions: ClientAgentModelOption[];
+  followedEffort: AgentReasoningEffort;
+  runtimeStatuses?: Partial<Record<AgentProviderId, ProviderRuntimeStatus>> | undefined;
+  customProviders?: readonly CustomProviderSummary[] | undefined;
+  customAgents?: readonly CustomAgentSummary[] | undefined;
+  workspaceOnly?: boolean | undefined;
+}
+
 export interface BackupModelsPageProps {
   agentName: string;
   ownModel: string;
   own: AgentModelChoice;
   value: AgentBackupModels | null;
   source: BackupModelSource;
+  picker?: BackupModelPicker | undefined;
   onChange: (next: AgentBackupModels | null) => void;
+}
+
+function modelOption(choice: AgentModelChoice, picker: BackupModelPicker): ClientAgentModelOption | undefined {
+  return findModelOption(picker.modelOptions, picker.agentStatus.providers, choice.provider, choice.model);
+}
+
+function followedEffort(choice: AgentModelChoice, picker: BackupModelPicker): AgentReasoningEffort {
+  const model = modelOption(choice, picker);
+  if (!model || model.supportedReasoningEfforts.includes(picker.followedEffort)) return picker.followedEffort;
+  return model.defaultReasoningEffort;
+}
+
+function withEffort(
+  choice: AgentModelChoice,
+  effort: AgentReasoningEffort | undefined,
+  picker: BackupModelPicker,
+): AgentBackupModelChoice {
+  const { provider, model, providerAccountId } = choice;
+  const base = { provider, model, ...(providerAccountId === undefined ? {} : { providerAccountId }) };
+  const supported = modelOption(base, picker)?.supportedReasoningEfforts.includes(effort ?? picker.followedEffort);
+  return effort === undefined || supported === false || effort === followedEffort(base, picker)
+    ? base
+    : { ...base, reasoningEffort: effort };
+}
+
+function pickedChoice(
+  current: AgentModelChoice,
+  model: AgentModelId,
+  provider: AgentProviderId,
+  accountId: string | null | undefined,
+): AgentModelChoice {
+  const account =
+    accountId === undefined ? (provider === current.provider ? current.providerAccountId : undefined) : accountId;
+  return {
+    provider,
+    model,
+    ...(account === null || account === undefined || account === DEFAULT_PROVIDER_ACCOUNT_ID
+      ? {}
+      : { providerAccountId: account }),
+  };
 }
 
 export function BackupModelsPage(props: BackupModelsPageProps) {
@@ -177,6 +244,16 @@ export function BackupModelsPage(props: BackupModelsPageProps) {
         ? { automatic: next.automatic, order: next.order.map((choice) => ({ ...choice })) }
         : null,
     );
+  const replace = (index: number, next: AgentBackupModelChoice) => {
+    if (sameAgentModelChoice(next, props.own)) return;
+    const order = props.value?.order ?? [];
+    save({
+      automatic: automatic(),
+      order: order.flatMap((choice, position) =>
+        position === index ? [next] : sameAgentModelChoice(choice, next) ? [] : [choice],
+      ),
+    });
+  };
   return (
     <div class="backup-models-page">
       <Text as="p" variant="body-sm" tone="secondary" class="backup-models-intro">
@@ -211,21 +288,56 @@ export function BackupModelsPage(props: BackupModelsPageProps) {
           }
         >
           <ol class="backup-models-list" aria-label={t("agentSettings.backupModels.listLabel")}>
-            <For each={entries()}>
+            <For each={entries()} keyed={false}>
               {(entry, index) => (
-                <li class="backup-models-row" data-state={entry.state}>
+                <li class="backup-models-row" data-state={entry().state} data-picker={props.picker ? "" : undefined}>
                   <span class="backup-models-number" aria-hidden="true">
-                    {index() + 1}
+                    {index + 1}
                   </span>
-                  <OptionLogo provider={entry.choice.provider} />
+                  <Show when={!props.picker}>
+                    <OptionLogo provider={entry().choice.provider} />
+                  </Show>
                   <span class="backup-models-text">
-                    <span class="backup-models-name">{label(entry)}</span>
-                    <Show when={entry.state !== "ready"}>
+                    <Show when={props.picker} fallback={<span class="backup-models-name">{label(entry())}</span>}>
+                      {(picker) => (
+                        <ProviderModelPicker
+                          variant="field"
+                          ariaLabel={t("agentSettings.backupModels.position", { position: index + 1 })}
+                          provider={entry().choice.provider}
+                          value={entry().choice.model}
+                          agentStatus={picker().agentStatus}
+                          modelOptions={picker().modelOptions}
+                          runtimeStatuses={picker().runtimeStatuses}
+                          customProviders={picker().customProviders}
+                          customAgents={picker().customAgents}
+                          workspaceOnly={picker().workspaceOnly}
+                          accountChoice
+                          providerAccountId={entry().choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID}
+                          reasoningEffort={entry().choice.reasoningEffort ?? followedEffort(entry().choice, picker())}
+                          onReasoningEffortChange={(effort) =>
+                            replace(index, withEffort(entry().choice, effort, picker()))
+                          }
+                          onChange={(model, provider, accountId, effort) =>
+                            replace(
+                              index,
+                              withEffort(
+                                pickedChoice(entry().choice, model, provider, accountId),
+                                effort ?? entry().choice.reasoningEffort,
+                                picker(),
+                              ),
+                            )
+                          }
+                        />
+                      )}
+                    </Show>
+                    <Show when={entry().state !== "ready"}>
                       <span class="backup-models-state">
                         {t(
-                          entry.state === "limit"
+                          entry().state === "limit"
                             ? "agentSettings.backupModels.limited"
-                            : "agentSettings.backupModels.unavailable",
+                            : entry().workspaceOnly
+                              ? "agentSettings.backupModels.workspaceOnly"
+                              : "agentSettings.backupModels.unavailable",
                         )}
                       </span>
                     </Show>
@@ -234,29 +346,29 @@ export function BackupModelsPage(props: BackupModelsPageProps) {
                     <IconButton
                       variant="ghost"
                       size="icon-xs"
-                      label={t("agentSettings.backupModels.moveUp", { model: label(entry) })}
-                      disabled={index() === 0}
-                      onClick={() => save({ automatic: automatic(), order: move(order(), index(), -1) })}
+                      label={t("agentSettings.backupModels.moveUp", { model: label(entry()) })}
+                      disabled={index === 0}
+                      onClick={() => save({ automatic: automatic(), order: move(order(), index, -1) })}
                     >
                       <ChevronUp />
                     </IconButton>
                     <IconButton
                       variant="ghost"
                       size="icon-xs"
-                      label={t("agentSettings.backupModels.moveDown", { model: label(entry) })}
-                      disabled={index() === entries().length - 1}
-                      onClick={() => save({ automatic: automatic(), order: move(order(), index(), 1) })}
+                      label={t("agentSettings.backupModels.moveDown", { model: label(entry()) })}
+                      disabled={index === entries().length - 1}
+                      onClick={() => save({ automatic: automatic(), order: move(order(), index, 1) })}
                     >
                       <ChevronDown />
                     </IconButton>
                     <IconButton
                       variant="ghost"
                       size="icon-xs"
-                      label={t("agentSettings.backupModels.remove", { model: label(entry) })}
+                      label={t("agentSettings.backupModels.remove", { model: label(entry()) })}
                       onClick={() =>
                         save({
                           automatic: automatic(),
-                          order: order().filter((_, position) => position !== index()),
+                          order: order().filter((_, position) => position !== index),
                         })
                       }
                     >
@@ -276,9 +388,7 @@ export function BackupModelsPage(props: BackupModelsPageProps) {
             value={null}
             optionValue={(option) => option.key}
             label={label}
-            optionTextValue={(option) =>
-              `${label(option)} ${agentProviderName(option.choice.provider)} ${option.choice.model}`
-            }
+            optionTextValue={(option) => `${label(option)} ${option.choice.model}`}
             itemContent={(option) => <OptionContent option={option} />}
             onChange={(option) => save({ automatic: automatic(), order: [...order(), option.choice] })}
           >
@@ -303,6 +413,7 @@ export interface UsageLimitAskCardProps {
   resetsAt: number | null;
   options: readonly BackupModelOption[];
   rememberable?: boolean;
+  workspaceOnlyNote?: boolean | undefined;
   onSend: (option: BackupModelOption, remember: boolean) => Promise<void>;
   onWait: () => void;
 }
@@ -312,9 +423,10 @@ export function UsageLimitAskCard(props: UsageLimitAskCardProps) {
   const label = useOptionLabel();
   const rememberId = createUniqueId();
   const [choice, setChoice] = createSignal<BackupModelOption>();
+  const options = createMemo(() => [...props.options], { equals: sameOptions });
   const picked = () => {
     const current = choice();
-    return (current && props.options.find((option) => option.key === current.key)) ?? props.options[0];
+    return (current && options().find((option) => option.key === current.key)) ?? options()[0];
   };
   const [remember, setRemember] = createSignal(false);
   const [sending, setSending] = createSignal(false);
@@ -353,34 +465,27 @@ export function UsageLimitAskCard(props: UsageLimitAskCardProps) {
       waiting
       waitingLabel={t("chat.usageLimit.onHold")}
       footerStart={
-        <Select<BackupModelOption>
-          class="ui-block-footer-select"
-          sameWidth={false}
-          placement="bottom-start"
-          options={[...props.options]}
-          optionValue="key"
-          optionTextValue={label}
-          value={picked() ?? null}
-          disabled={sending()}
-          onChange={(option) => {
-            if (option) setChoice(option);
-          }}
-          itemComponent={(item) => (
-            <SelectItem item={item.item}>
-              <OptionContent option={item.item.rawValue} />
-            </SelectItem>
-          )}
-        >
-          <SelectTrigger aria-label={t("chat.usageLimit.sendTo")} size="sm">
-            <SelectValue<BackupModelOption>>
-              {(state) => {
-                const option = state.selectedOption();
-                return option ? <OptionContent option={option} /> : null;
-              }}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent />
-        </Select>
+        <Show when={props.options.length > 0}>
+          <div class="ui-block-footer-select">
+            <SearchSelect<BackupModelOption>
+              aria-label={t("chat.usageLimit.sendTo")}
+              size="sm"
+              placement="bottom-start"
+              options={options()}
+              value={picked() ?? null}
+              optionValue={(option) => option.key}
+              label={label}
+              optionTextValue={(option) => `${label(option)} ${option.choice.model}`}
+              itemContent={(option) => <OptionContent option={option} />}
+              disabled={sending()}
+              onChange={setChoice}
+            >
+              <span class="ui-select-value" data-slot="select-value">
+                <Show when={picked()}>{(option) => <OptionContent option={option()} />}</Show>
+              </span>
+            </SearchSelect>
+          </div>
+        </Show>
       }
       actions={
         <>
@@ -397,7 +502,12 @@ export function UsageLimitAskCard(props: UsageLimitAskCardProps) {
         </>
       }
     >
-      <Show when={props.rememberable !== false}>
+      <Show when={props.workspaceOnlyNote}>
+        <Text as="p" variant="body-sm" tone="secondary">
+          {t("chat.usageLimit.workspaceOnly")}
+        </Text>
+      </Show>
+      <Show when={props.rememberable !== false && props.options.length > 0}>
         <label class="usage-limit-ask-remember" for={rememberId}>
           <Checkbox
             id={rememberId}
@@ -417,6 +527,39 @@ export function UsageLimitAskCard(props: UsageLimitAskCardProps) {
         )}
       </Show>
     </UiBlockCard>
+  );
+}
+
+function sameOptions(previous: readonly BackupModelOption[], next: readonly BackupModelOption[]): boolean {
+  return (
+    previous.length === next.length &&
+    previous.every((option, index) => {
+      const other = next[index];
+      return (
+        other !== undefined &&
+        option.key === other.key &&
+        option.choice.providerAccountId === other.choice.providerAccountId &&
+        option.choice.reasoningEffort === other.choice.reasoningEffort &&
+        option.model === other.model &&
+        option.account === other.account &&
+        option.state === other.state &&
+        option.workspaceOnly === other.workspaceOnly
+      );
+    })
+  );
+}
+
+export function backupsSkippedForWorkspaceOnly(
+  own: AgentModelChoice,
+  backupModels: AgentBackupModels | undefined,
+  source: BackupModelSource,
+): boolean {
+  const saved = (backupModels?.order ?? [])
+    .filter((choice) => !sameAgentModelChoice(choice, own))
+    .map((choice) => backupModelOption(choice, source));
+  return (
+    saved.some((option) => option.workspaceOnly) &&
+    saved.every((option) => option.workspaceOnly || option.state === "limit")
   );
 }
 

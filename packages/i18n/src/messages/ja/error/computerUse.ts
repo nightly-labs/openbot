@@ -15,4 +15,6 @@ export const messages = {
   "error.computerUse.socketDirectoryShared":
     "Computer Use のソケットディレクトリ {path} は他のユーザーに公開されています。",
   "error.computerUse.socketNotReady": "{seconds} 秒以内に接続を受け付けませんでした。{reason}",
+  "error.computerUse.stoppedByUser":
+    "ユーザーがこのエージェントの Computer Use を停止しました。このターンでは Computer Use を再び使わないでください。",
 } as const satisfies PartialTranslation<typeof source>;

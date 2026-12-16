@@ -3,9 +3,6 @@ import { scanFromURLAsync } from "expo-camera";
 import * as ImagePicker from "expo-image-picker";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import ImageIcon from "lucide-react-native/icons/image";
-import ScanQrCode from "lucide-react-native/icons/scan-qr-code";
-import ShieldCheck from "lucide-react-native/icons/shield-check";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -22,6 +19,7 @@ import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
+import { Image as ImageIcon, ScanQrCode, ShieldCheck } from "@/shared/ui/icons";
 
 const EXAMPLE_KEY = "JBSW Y3DP EHPK 3PXP";
 
@@ -33,7 +31,7 @@ function SetupIntro({ text }: { text: string }) {
         className="size-14 items-center justify-center rounded-2xl bg-grouped"
         style={{ borderCurve: "continuous" }}
       >
-        <ShieldCheck size={28} strokeWidth={1.75} color={accent} />
+        <ShieldCheck size={28} color={accent} />
       </View>
       <Typography.Paragraph align="center" className="text-text-secondary">
         {text}
@@ -123,7 +121,7 @@ export function ServerVaultTwoStepScreen() {
       <SetupIntro text={t("mobile.server.vault.twoStep.setupIntro", { site })} />
       <SettingsSection>
         <SettingsRow
-          leading={<ScanQrCode size={20} strokeWidth={1.8} color={muted} />}
+          leading={<ScanQrCode size={20} color={muted} />}
           onPress={() => {
             setError(null);
             router.push({ pathname: "/server-settings/vault-two-step-scan", params: { serverId } });
@@ -133,7 +131,7 @@ export function ServerVaultTwoStepScreen() {
         </SettingsRow>
         <SettingsRow
           disabled={reading}
-          leading={<ImageIcon size={20} strokeWidth={1.8} color={muted} />}
+          leading={<ImageIcon size={20} color={muted} />}
           supportingText={t("mobile.server.vault.twoStep.chooseImageHint")}
           onPress={() => void chooseImage()}
         >

@@ -1,7 +1,5 @@
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Mic from "lucide-react-native/icons/mic";
-import Square from "lucide-react-native/icons/square";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -19,6 +17,7 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 import { formatTimer } from "@/shared/lib/countdown";
 import { useReducedMotion } from "@/shared/lib/motion";
+import { Mic, Square } from "@/shared/ui/icons";
 
 export const LONG_PRESS_MS = 400;
 const PRESS_IN = { duration: 100, easing: Easing.bezier(0.23, 1, 0.32, 1), reduceMotion: ReduceMotion.System };
@@ -117,10 +116,10 @@ export function DictationMic({
         style={[{ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" }, bodyStyle]}
       >
         <Animated.View pointerEvents="none" style={micStyle}>
-          <Mic color={foreground} size={21} strokeWidth={1.8} />
+          <Mic color={foreground} size={21} />
         </Animated.View>
         <Animated.View pointerEvents="none" style={[{ position: "absolute" }, stopStyle]}>
-          <Square color={danger} fill={danger} size={15} strokeWidth={2} />
+          <Square color={danger} fill={danger} size={15} />
         </Animated.View>
       </Animated.View>
     </GestureDetector>

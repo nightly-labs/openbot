@@ -2,18 +2,8 @@ import { rankAgentMentions } from "@openbot/contracts/agent-mention-rank";
 import { GlassView } from "expo-glass-effect";
 import { router, useIsFocused } from "expo-router";
 import type { NativeStackNavigationProp } from "expo-router/native-stack";
-import { type ParamListBase, useNavigation } from "expo-router/react-navigation";
+import { type ParamListBase, useNavigation, usePreventRemove } from "expo-router/react-navigation";
 import { Button, Spinner, Typography } from "heroui-native";
-import ArrowUp from "lucide-react-native/icons/arrow-up";
-import AudioLines from "lucide-react-native/icons/audio-lines";
-import Blocks from "lucide-react-native/icons/blocks";
-import Globe from "lucide-react-native/icons/globe";
-import Link from "lucide-react-native/icons/link";
-import Plus from "lucide-react-native/icons/plus";
-import Reply from "lucide-react-native/icons/reply";
-import Sparkles from "lucide-react-native/icons/sparkles";
-import Square from "lucide-react-native/icons/square";
-import X from "lucide-react-native/icons/x";
 import { memo, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   AccessibilityInfo,
@@ -64,7 +54,30 @@ import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { selectionColorProps } from "@/shared/lib/selection-color";
 import { useText } from "@/shared/lib/text";
 import { END_X, fieldDirectionStyle, layoutDirection, MIRROR_IN_RTL, textDirection } from "@/shared/lib/text-direction";
+import {
+  ArrowUp,
+  AudioLines,
+  Blocks,
+  Crop,
+  ExternalLink,
+  Globe,
+  Link,
+  Plus,
+  RefreshCw,
+  Reply,
+  Sparkles,
+  Square,
+  Trash2,
+  X,
+} from "@/shared/ui/icons";
 import { editMentionDraft, insertMention, mentionDraft, mentionQuery } from "../model/chat-mentions";
+import {
+  composerField,
+  composerFieldParts,
+  shownComposerField,
+  syncComposerField,
+  typedComposerField,
+} from "../model/composer-field";
 import { applyMarkdownListEdit, markdownListReturn } from "../model/composer-lists";
 import { largePastedText } from "../model/composer-paste";
 import { createComposerSendGate } from "../model/composer-send";
@@ -77,7 +90,8 @@ import type { ComposerContextMeter } from "./composer-context-ring";
 import { DictationMic, DictationStrip, LONG_PRESS_MS } from "./composer-dictation";
 import { addPastedFiles, ComposerPasteTarget, type PastedFiles } from "./composer-paste-target";
 import type { ComposerVoice } from "./composer-voice";
-import type { ChatAttachments } from "./use-chat-attachments";
+import { ScanCropEditor } from "./scan-crop-editor";
+import type { ChatAttachments, ScanCrop } from "./use-chat-attachments";
 import type { ComposerDictation } from "./use-composer-dictation";
 import { VoiceCallBar } from "./voice-call-bar";
 
@@ -108,7 +122,7 @@ const PLACEHOLDER_OUT = FadeOut.duration(PLACEHOLDER_DURATION)
   .easing(SHAPE_EASING_FN)
   .reduceMotion(ReduceMotion.System);
 
-interface ChatComposerProps {
+export interface ChatComposerProps {
   sendLabel?: string;
   action: ViewStyle["backgroundColor"];
   actionForeground: ViewStyle["backgroundColor"];
@@ -128,7 +142,7 @@ interface ChatComposerProps {
   muted: ViewStyle["backgroundColor"];
   raised: ViewStyle["backgroundColor"];
   onChangeDraft: (value: string) => void;
-  onSend: (text: string) => void;
+  onSend: (text: string) => boolean | Promise<boolean>;
   onStop?: () => void;
   keyboardProgress: SharedValue<number>;
   menuOpen?: boolean;
@@ -147,6 +161,8 @@ interface ChatComposerProps {
   voiceAvatar?: ReactNode;
   voicePalette?: VoicePalette;
   contextMeter?: ComposerContextMeter;
+  promptSuggestion?: string | null;
+  onPromptSuggestionUsed?: () => void;
 }
 
 const NO_FILES: ChatAttachments["items"] = [];
@@ -218,6 +234,8 @@ export const ChatComposer = memo(function ChatComposer({
   voiceAvatar,
   voicePalette,
   contextMeter,
+  promptSuggestion = null,
+  onPromptSuggestionUsed,
 }: ChatComposerProps) {
   const { t, format, sourceText } = useText();
   const still = useSharedValue(0);
@@ -230,11 +248,19 @@ export const ChatComposer = memo(function ChatComposer({
   const [cursor, setCursor] = useState(0);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const previewItem = files.find((item) => item.id === previewId) ?? null;
+  const previewPages = previewItem
+    ? localPreviewUri(previewItem)
+      ? files.filter((item) => localPreviewUri(item) !== null)
+      : [previewItem]
+    : NO_FILES;
+  const previewCrop = previewItem ? (attachments?.scanCrop(previewItem.id) ?? null) : null;
+  const [cropping, setCropping] = useState<{ id: string; crop: ScanCrop } | null>(null);
   const query = mentionQuery(draft, cursor);
-  const [skillsOnly, setSkillsOnly] = useState(false);
+  const [skillPickerOpened, setSkillPickerOpened] = useState(false);
+  const skillsOnly = skillPickerOpened || query?.trigger === "$";
   const hasQuery = query !== null;
   useEffect(() => {
-    if (!hasQuery) setSkillsOnly(false);
+    if (!hasQuery) setSkillPickerOpened(false);
   }, [hasQuery]);
   const skillSuggestions = query
     ? mentionSkills
@@ -255,13 +281,15 @@ export const ChatComposer = memo(function ChatComposer({
   const inputRef = useRef<TextInputInstance>(null);
   const isFocused = useIsFocused();
   const latestTextRef = useRef(draft);
-  const [sendGate] = useState(createComposerSendGate);
+  const [sendGate] = useState(() => createComposerSendGate(isIOS));
   const voiceOpen = voice?.open ?? false;
   const dictating = dictation?.active ?? false;
   const dictationBusy = dictation?.busy ?? false;
   const dictationPresence = dictation?.presence ?? still;
   const dictationMic = Boolean(dictation?.available);
   const micSlack = dictationMic ? (CONTROL_SIZE + CONTROL_GAP) / 2 : 0;
+  const shownSuggestion =
+    promptSuggestion && !draft && files.length === 0 && !disabled && !voiceOpen && !dictating ? promptSuggestion : null;
   const focusedReplyVersion = useRef(0);
   useEffect(() => {
     if (isFocused && !disabled && replyTarget && focusedReplyVersion.current !== replyFocusVersion) {
@@ -316,7 +344,8 @@ export const ChatComposer = memo(function ChatComposer({
       stopListening();
     };
   }, [navigation]);
-  const pasteFiles = (pasted: PastedFiles) => addPastedFiles(attachments, pasted);
+  const pasteFiles = (pasted: PastedFiles) =>
+    addPastedFiles(sendingDictationRef.current ? undefined : attachments, pasted);
   const pendingCursor = useRef<number | null>(null);
   useLayoutEffect(() => {
     if (pendingCursor.current === null) return;
@@ -335,10 +364,31 @@ export const ChatComposer = memo(function ChatComposer({
     const position = mentionDraft(next).text.length;
     setCursor(position);
     pendingCursor.current = position;
-    setSkillsOnly(true);
+    setSkillPickerOpened(true);
     inputRef.current?.focus();
   }, [skillPickerVersion, onChangeDraft]);
   const fontScale = useFontScale();
+  const fieldDirection = fieldDirectionStyle(displayText);
+  const fieldLook = `${fieldDirection?.writingDirection ?? ""}|${String(foreground)}|${fontScale}`;
+  const tagged = display.mentions.length > 0;
+  const [field, setField] = useState(() => composerField(displayText, fieldLook, tagged));
+  const syncedField = syncComposerField(field, displayText, fieldLook, tagged);
+  if (syncedField !== field) setField(syncedField);
+  const [fieldHead, fieldTail] = tagged
+    ? [displayText.slice(display.mentions.at(-1)?.end ?? 0), ""]
+    : composerFieldParts(syncedField);
+  const fieldClears = syncedField.clears;
+  useLayoutEffect(() => {
+    if (fieldClears) inputRef.current?.clear();
+  }, [fieldClears]);
+  function clearSentTextLeftInField(fieldText: string): void {
+    if (!isIOS || !fieldText || latestTextRef.current) return;
+    setField((current) => ({ ...current, clears: current.clears + 1 }));
+  }
+  const fieldBlank = syncedField.blank;
+  useLayoutEffect(() => {
+    if (fieldBlank) setField(shownComposerField);
+  }, [fieldBlank]);
   const insets = useSafeAreaInsets();
   const barWidth = useColumnWidth() - insets.left - insets.right;
   const lineHeight = 22 * fontScale;
@@ -359,7 +409,7 @@ export const ChatComposer = memo(function ChatComposer({
   const [placeholderWidth, setPlaceholderWidth] = useState(0);
   const placeholderText = dictating
     ? t("mobile.chat.voice.listening")
-    : (placeholder ?? t("mobile.chat.composer.ask", { name: agentName }));
+    : (shownSuggestion ?? placeholder ?? t("mobile.chat.composer.ask", { name: agentName }));
   const cardWidth = barWidth - BAR_INSET * 2;
   const restHeight = restingComposerHeight(fontScale);
   const restControlOffset = (TOOLBAR_HEIGHT - restHeight) / 2;
@@ -579,8 +629,14 @@ export const ChatComposer = memo(function ChatComposer({
     );
   }, [suggestionsVisible, suggestionCount, query?.query]);
 
-  const busy = preparing;
-  const attachmentsBlocked = disabled || preparing;
+  const [sendingDictation, setSendingDictation] = useState(false);
+  const sendingDictationRef = useRef(false);
+  const leaveAfterSend = useRef<(() => void) | null>(null);
+  usePreventRemove(sendingDictation, ({ repeat }) => {
+    leaveAfterSend.current ??= repeat;
+  });
+  const busy = preparing || sendingDictation || dictation?.phase === "starting";
+  const attachmentsBlocked = disabled || preparing || sendingDictation;
   const leadingBlocked = attachmentsBlocked;
   const [warningColor, dangerColor] = useCSSVariable(["--openbot-warning", "--openbot-danger"]);
   const contextAlert =
@@ -610,6 +666,15 @@ export const ChatComposer = memo(function ChatComposer({
         ? restHeight
         : fieldHeight + (stacked ? TOOLBAR_HEIGHT : 0) + (attachmentsOpen ? ATTACHMENT_BLOCK_HEIGHT : 0)),
   };
+  const cameraRequest = attachments?.cameraRequest ?? 0;
+  const handledCameraRequest = useRef(cameraRequest);
+  const openAnchor = useRef(attachmentAnchor);
+  openAnchor.current = attachmentAnchor;
+  useEffect(() => {
+    if (cameraRequest === handledCameraRequest.current) return;
+    handledCameraRequest.current = cameraRequest;
+    attachments?.openMenu({ ...openAnchor.current, camera: true });
+  }, [attachments, cameraRequest]);
   const control = composerAction({
     disabled,
     hasDraft: hasDraft || dictationBusy,
@@ -618,18 +683,22 @@ export const ChatComposer = memo(function ChatComposer({
     stopping,
     voiceAvailable: voice?.available ?? false,
   });
-  const controlReady = control.pressable && !dictationBusy;
+  const controlReady = control.pressable;
+  const sendBlocked = useRef(false);
+  sendBlocked.current = disabled || preparing;
+  const hasFiles = useRef(false);
+  hasFiles.current = files.length > 0;
 
   const editAfterDictation = useRef(false);
   useEffect(() => {
-    if (dictationBusy) return;
+    if (dictationBusy || sendingDictation) return;
     sendGate.edit();
     if (!editAfterDictation.current) return;
     editAfterDictation.current = false;
     inputRef.current?.focus();
-  }, [dictationBusy, sendGate]);
+  }, [dictationBusy, sendingDictation, sendGate]);
   const finishDictation = useCallback(() => {
-    if (!dictation) return;
+    if (!dictation || sendingDictationRef.current) return;
     editAfterDictation.current = true;
     dictation.finish();
   }, [dictation]);
@@ -643,22 +712,63 @@ export const ChatComposer = memo(function ChatComposer({
   const accentGlyph =
     dark && (voiceAccent?.lightGlyph ?? true) ? String(foreground) : (voiceAccent?.glyph ?? String(actionForeground));
 
-  function sendAndCloseField(text: string): void {
+  function sendAndCloseField(text: string): boolean | Promise<boolean> {
     const input = inputRef.current;
     const fieldFocused = input?.isFocused() ?? false;
-    if (!sendGate.submit(fieldFocused)) return;
-    onSend(text);
+    if (!sendGate.submit(fieldFocused)) return false;
+    const accepted = onSend(text);
+    if (accepted === false) {
+      sendGate.focus();
+      return false;
+    }
+    onPromptSuggestionUsed?.();
     if (fieldFocused) input?.blur();
+    return accepted;
+  }
+
+  async function sendAfterDictation(current: ComposerDictation): Promise<void> {
+    if (sendingDictationRef.current) return;
+    sendingDictationRef.current = true;
+    editAfterDictation.current = false;
+    setSendingDictation(true);
+    let canLeave = false;
+    try {
+      const text = await current.finishDraft();
+      if (text !== null) latestTextRef.current = text;
+      const empty = !latestTextRef.current.trim() && !hasFiles.current;
+      if (text === null || sendBlocked.current || empty) {
+        canLeave = empty;
+        editAfterDictation.current = !empty || !leaveAfterSend.current;
+        return;
+      }
+      sendGate.edit();
+      canLeave = await sendAndCloseField(text);
+      if (!canLeave) sendGate.allowRetry();
+    } finally {
+      const leave = leaveAfterSend.current;
+      leaveAfterSend.current = null;
+      sendingDictationRef.current = false;
+      setSendingDictation(false);
+      if (canLeave) leave?.();
+    }
   }
 
   function requestSend(): void {
-    if (disabled || preparing) return;
-    sendAndCloseField(latestTextRef.current);
+    if (disabled || busy) return;
+    if (dictationBusy && dictation) {
+      void sendAfterDictation(dictation);
+      return;
+    }
+    void sendAndCloseField(latestTextRef.current);
   }
 
   function submitKey(text: string): void {
     if (control.mode !== "send" || !controlReady || voiceOpen) return;
-    sendAndCloseField(editMentionDraft(latestTextRef.current, text));
+    if (dictationBusy) {
+      requestSend();
+      return;
+    }
+    void sendAndCloseField(editMentionDraft(latestTextRef.current, text));
   }
 
   function pressControl(): void {
@@ -779,12 +889,12 @@ export const ChatComposer = memo(function ChatComposer({
                         const position = query.start + tag.name.length + (kind === "tab" || kind === "thread" ? 1 : 2);
                         setCursor(position);
                         pendingCursor.current = position;
-                        setSkillsOnly(false);
+                        setSkillPickerOpened(false);
                         inputRef.current?.focus();
                       }}
                     >
                       <View className="size-7 items-center justify-center rounded-lg bg-control">
-                        <Icon color={String(foreground)} size={16} strokeWidth={1.9} />
+                        <Icon color={String(foreground)} size={16} />
                       </View>
                       <Typography.Paragraph numberOfLines={1} className="flex-1">
                         {tag.name}
@@ -939,11 +1049,16 @@ export const ChatComposer = memo(function ChatComposer({
                       ref={inputRef}
                       nativeID="chat-composer-input"
                       accessibilityLabel={t("mobile.chat.composer.messageAgent", { name: agentName })}
-                      accessibilityState={{ disabled: disabled || voiceOpen || dictationBusy }}
+                      accessibilityHint={
+                        shownSuggestion
+                          ? t("mobile.chat.composer.suggestionHint", { text: shownSuggestion })
+                          : undefined
+                      }
+                      accessibilityState={{ disabled: disabled || voiceOpen || dictationBusy || sendingDictation }}
                       accessibilityElementsHidden={voiceOpen}
                       importantForAccessibility={voiceOpen ? "no-hide-descendants" : "auto"}
-                      editable={!disabled && !voiceOpen}
-                      showSoftInputOnFocus={!disabled && !voiceOpen}
+                      editable={!disabled && !voiceOpen && !sendingDictation}
+                      showSoftInputOnFocus={!disabled && !voiceOpen && !sendingDictation}
                       className="min-w-0 font-sans text-foreground"
                       autoCorrect
                       autoCapitalize="sentences"
@@ -959,7 +1074,7 @@ export const ChatComposer = memo(function ChatComposer({
                         lineHeight: 22,
                         paddingVertical: FIELD_VERTICAL_PADDING / 2,
                         textAlignVertical: "top",
-                        ...fieldDirectionStyle(displayText),
+                        ...fieldDirection,
                       }}
                       onSelectionChange={({ nativeEvent }) =>
                         setCursor(
@@ -972,16 +1087,30 @@ export const ChatComposer = memo(function ChatComposer({
                       }}
                       onBlur={() => setFocused(false)}
                       onChangeText={(text) => {
-                        if (sendGate.ignoresFieldText()) return;
+                        if (sendGate.ignoresFieldText()) {
+                          clearSentTextLeftInField(text);
+                          return;
+                        }
                         if (dictationBusy) {
                           if (dictating) finishDictation();
                           return;
                         }
                         sendGate.edit();
+                        if (shownSuggestion && text === " " && !latestTextRef.current) {
+                          const position = mentionDraft(shownSuggestion).text.length;
+                          latestTextRef.current = shownSuggestion;
+                          onChangeDraft(shownSuggestion);
+                          setField((current) => typedComposerField(current, text));
+                          setCursor(position);
+                          pendingCursor.current = position;
+                          void haptics.selection();
+                          return;
+                        }
                         const pasted = attachments ? largePastedText(latestTextRef.current, text) : null;
                         if (pasted && attachments) {
                           latestTextRef.current = text;
                           onChangeDraft(text);
+                          setField((current) => typedComposerField(current, text));
                           void Promise.resolve()
                             .then(() => attachments?.pasteText(pasted.text, () => {}))
                             .then(() => {
@@ -1003,12 +1132,18 @@ export const ChatComposer = memo(function ChatComposer({
                           : editMentionDraft(source, text);
                         latestTextRef.current = next;
                         onChangeDraft(next);
+                        setField((current) => typedComposerField(current, text));
                       }}
                       onSubmitEditing={({ nativeEvent }) => {
-                        if (!disabled) sendAndCloseField(editMentionDraft(latestTextRef.current, nativeEvent.text));
+                        if (dictationBusy) requestSend();
+                        else if (!disabled && !busy)
+                          void sendAndCloseField(editMentionDraft(latestTextRef.current, nativeEvent.text));
                       }}
                       onEndEditing={({ nativeEvent: { text } }) => {
-                        if (sendGate.endEditing()) return;
+                        if (sendGate.endEditing()) {
+                          clearSentTextLeftInField(text);
+                          return;
+                        }
                         latestTextRef.current = editMentionDraft(latestTextRef.current, text);
                       }}
                     >
@@ -1021,7 +1156,8 @@ export const ChatComposer = memo(function ChatComposer({
                             </NativeText>
                           </NativeText>
                         ))}
-                        {displayText.slice(display.mentions.at(-1)?.end ?? 0)}
+                        {fieldHead}
+                        {fieldTail}
                       </NativeText>
                     </TextInput>
                   </ComposerPasteTarget>
@@ -1046,14 +1182,28 @@ export const ChatComposer = memo(function ChatComposer({
                     ]}
                   >
                     <LayoutAnimationConfig skipEntering skipExiting>
-                      <Animated.View key={placeholderText} entering={PLACEHOLDER_IN} exiting={PLACEHOLDER_OUT}>
+                      <Animated.View
+                        key={placeholderText}
+                        entering={PLACEHOLDER_IN}
+                        exiting={PLACEHOLDER_OUT}
+                        style={{ flexDirection: "row", alignItems: "center", maxWidth: "100%" }}
+                      >
                         <NativeText
                           numberOfLines={1}
                           className="font-sans"
-                          style={{ color: String(muted), fontSize: 16, lineHeight: 22 }}
+                          style={{ flexShrink: 1, color: String(muted), fontSize: 16, lineHeight: 22 }}
                         >
                           {placeholderText}
                         </NativeText>
+                        {shownSuggestion && focused ? (
+                          <NativeText
+                            numberOfLines={1}
+                            className="font-sans"
+                            style={{ flexShrink: 0, marginStart: 8, color: String(muted), fontSize: 13, opacity: 0.7 }}
+                          >
+                            {t("mobile.chat.composer.suggestionUse")}
+                          </NativeText>
+                        ) : null}
                       </Animated.View>
                     </LayoutAnimationConfig>
                   </Animated.View>
@@ -1100,7 +1250,7 @@ export const ChatComposer = memo(function ChatComposer({
                       <DictationMic
                         active={dictating}
                         presence={dictationPresence}
-                        enabled={!disabled && !voiceOpen}
+                        enabled={!disabled && !voiceOpen && !sendingDictation}
                         label={t(dictating ? "mobile.chat.composer.stopDictation" : "mobile.chat.composer.dictate")}
                         foreground={String(foreground)}
                         onPress={toggleDictation}
@@ -1138,11 +1288,11 @@ export const ChatComposer = memo(function ChatComposer({
                     {control.spinner ? (
                       <Spinner size="sm" color={accentGlyph} />
                     ) : control.mode === "stop" ? (
-                      <Square color={accentGlyph} fill={accentGlyph} size={14} strokeWidth={2} />
+                      <Square color={accentGlyph} fill={accentGlyph} size={14} />
                     ) : control.mode === "dictate" ? (
-                      <AudioLines color={accentGlyph} size={20} strokeWidth={2} />
+                      <AudioLines color={accentGlyph} size={20} />
                     ) : (
-                      <ArrowUp color={control.primed ? accentGlyph : String(muted)} size={21} strokeWidth={2.2} />
+                      <ArrowUp color={control.primed ? accentGlyph : String(muted)} size={21} />
                     )}
                   </Pressable>
                 </Animated.View>
@@ -1187,7 +1337,7 @@ export const ChatComposer = memo(function ChatComposer({
               }}
             >
               <Animated.View style={plusGlyphStyle}>
-                <Plus color={String(foreground)} size={24} strokeWidth={1.8} />
+                <Plus color={String(foreground)} size={24} />
               </Animated.View>
               {contextAlert ? (
                 <View
@@ -1208,29 +1358,49 @@ export const ChatComposer = memo(function ChatComposer({
         ) : null}
       </View>
       <AttachmentPreviewSheet
-        preview={
-          previewItem
-            ? {
-                name: previewItem.name,
-                uri: localPreviewUri(previewItem),
-                type: attachmentTypeLabel(previewItem.name, previewItem.mimeType, t),
-                size: format.fileSize(previewItem.size),
-              }
-            : null
-        }
+        previews={previewPages.map((item) => ({
+          key: item.id,
+          name: item.name,
+          uri: localPreviewUri(item),
+          type: attachmentTypeLabel(item.name, item.mimeType, t),
+          size: format.fileSize(item.size),
+        }))}
+        index={previewItem ? Math.max(0, previewPages.indexOf(previewItem)) : null}
+        onIndexChange={(index) => {
+          const item = previewPages[index];
+          if (item) setPreviewId(item.id);
+        }}
         actions={
           previewItem
             ? [
+                ...(previewCrop
+                  ? [
+                      {
+                        label: t("mobile.chat.attachment.crop"),
+                        icon: Crop,
+                        disabled: preparing,
+                        onPress: () => setCropping({ id: previewItem.id, crop: previewCrop }),
+                      },
+                    ]
+                  : []),
                 ...(localPreviewUri(previewItem)
                   ? []
-                  : [{ label: t("common.open"), onPress: () => void shareLocalAttachment(previewItem) }]),
+                  : [
+                      {
+                        label: t("common.open"),
+                        icon: ExternalLink,
+                        onPress: () => void shareLocalAttachment(previewItem),
+                      },
+                    ]),
                 {
                   label: t("mobile.chat.attachment.replace"),
+                  icon: RefreshCw,
                   disabled: preparing,
                   onPress: () => void attachments?.replace(previewItem.id),
                 },
                 {
                   label: t("common.remove"),
+                  icon: Trash2,
                   variant: "danger-soft" as const,
                   disabled: preparing,
                   onPress: () => attachments?.remove(previewItem.id),
@@ -1239,6 +1409,15 @@ export const ChatComposer = memo(function ChatComposer({
             : []
         }
         onClose={() => setPreviewId(null)}
+      />
+      <ScanCropEditor
+        crop={cropping?.crop ?? null}
+        onCancel={() => setCropping(null)}
+        onDone={(outline) => {
+          const id = cropping?.id;
+          setCropping(null);
+          if (id) void attachments?.cropScan(id, outline);
+        }}
       />
     </View>
   );

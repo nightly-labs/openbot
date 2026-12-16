@@ -48,6 +48,11 @@ export function acpPlanSteps(entries: unknown): PlanUpdateStep[] {
   );
 }
 
+export function acpToolPlanSteps(rawOutput: unknown): PlanUpdateStep[] | null {
+  if (!isRecord(rawOutput) || !isRecord(rawOutput.metadata) || !Array.isArray(rawOutput.metadata.todos)) return null;
+  return acpPlanSteps(rawOutput.metadata.todos.filter((todo) => !isRecord(todo) || todo.status !== "cancelled"));
+}
+
 export interface ClaudePlanState {
   steps: Map<string, PlanUpdateStep>;
   creates: Set<string>;
@@ -61,10 +66,12 @@ export function startClaudePlanTurn(state: ClaudePlanState): void {
   for (const [id, step] of state.steps) if (step.status === "completed") state.steps.delete(id);
 }
 
+export const UNTRACKED_CLAUDE_PLAN = "untracked";
+
 export function foldClaudePlanCall(
   state: ClaudePlanState,
   call: { id: string; name: string; input: unknown },
-): PlanUpdateStep[] | null {
+): PlanUpdateStep[] | typeof UNTRACKED_CLAUDE_PLAN | null {
   const input = isRecord(call.input) ? call.input : {};
   if (call.name === "TodoWrite") {
     if (!Array.isArray(input.todos)) return null;
@@ -94,7 +101,7 @@ export function foldClaudePlanCall(
     if (!isString(input.taskId)) return null;
     const current =
       state.steps.get(input.taskId) ?? (isString(input.subject) ? { step: input.subject, status: "pending" } : null);
-    if (!current) return null;
+    if (!current) return UNTRACKED_CLAUDE_PLAN;
     if (input.status === "deleted") {
       state.steps.delete(input.taskId);
       return [...state.steps.values()];

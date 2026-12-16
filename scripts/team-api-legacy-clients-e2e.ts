@@ -41,12 +41,15 @@ import {
   TEAM_PROTOCOL_V7,
   TEAM_PROTOCOL_VERSION_HEADER,
   teamCapabilitiesForProtocol,
+  teamCapabilityHeaders,
   teamProtocolV2AuthenticationTranscript,
 } from "@openbot/contracts/team-protocol";
 import { AGENT_BACKGROUND_WORK_CAPABILITY } from "@openbot/contracts/team-protocol/agent-background-work-v1";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
+import { AGENT_PLAN_STEPS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-plan-steps-v1";
 import { teamProtocolCapabilityLimit } from "@openbot/contracts/team-protocol/capability-limits";
 import {
+  AGENT_ERROR_LINK_CAPABILITY,
   BROWSER_VAULT_SKIP_CAPABILITY,
   TEAM_USAGE_GROUPS_CAPABILITY,
   TEAM_USAGE_READ_FAILED_CAPABILITY,
@@ -59,10 +62,17 @@ import {
   TEAM_REASONING_EFFORTS,
   TEAM_REASONING_EFFORTS_CAPABILITY,
 } from "@openbot/contracts/team-protocol/reasoning-efforts-v1";
+import {
+  TEAM_PERSISTENT_REASONING_CAPABILITY,
+  TEAM_REASONING_EFFORTS_V2,
+} from "@openbot/contracts/team-protocol/reasoning-efforts-v2";
 import { TEAM_PI_MUSE_CAPABILITY } from "@openbot/contracts/team-protocol/v7";
 import { decodeTeamProtocolV8CurrentHttpResponse } from "@openbot/contracts/team-protocol/v8-adapter";
 import { decodeTeamProtocolSupportV8Base } from "@openbot/contracts/team-protocol/v8-base";
-import { decodeTeamProtocolV8BaseCurrentEvent } from "@openbot/contracts/team-protocol/v8-base-adapter";
+import {
+  decodeTeamProtocolV8BaseCurrentEvent,
+  encodeTeamProtocolV8BaseCurrentEvent,
+} from "@openbot/contracts/team-protocol/v8-base-adapter";
 import {
   decodeTeamProtocolSupportV9,
   TEAM_LONG_CAPABILITY_LISTS_CAPABILITY,
@@ -212,6 +222,7 @@ const teamBrowser: TeamApiBrowser = {
   navigate: unused,
   reload: unused,
   stop: unused,
+  answerPermission: unused,
   takeUserControl: unused,
   startTeach: unused,
   stopTeach: () => [],
@@ -227,7 +238,11 @@ const teamBrowser: TeamApiBrowser = {
   startView: unused,
   dispatchViewInput: unused,
   copyViewSelection: unused,
+  answerViewDialog: unused,
   importSignIn: unused,
+  answerHttpSignIn: unused,
+  changeElementNotes: unused,
+  takeElementNotes: unused,
 };
 
 interface WireResponse {
@@ -444,7 +459,8 @@ try {
         path: "/v1/join",
         body: { inviteToken: invite.token, username: "second-user", password: MEMBER.password },
       });
-      assert.ok(reused.status >= 400 && reused.status < 500, `A used invitation joined again: ${reused.status}.`);
+      assert.equal(reused.status, 400, `A used invitation joined again: ${reused.status}.`);
+      assert.equal(record(reused.body, "reused invitation").error, sourceText("error.team.inviteInvalid"));
       const login = await v1(port, "POST", "/v1/auth/login", MEMBER);
       assert.equal(login.status, 200);
       const loginBody = record(login.body, "login");
@@ -552,7 +568,7 @@ try {
       body: { operationId: randomUUID(), name: "Renamed" },
       token: member.token,
     });
-    assert.ok(extra.status >= 400 && extra.status < 500, `An extra key was accepted: ${extra.status}.`);
+    assert.equal(extra.status, 400, `An extra key was accepted: ${extra.status}.`);
     const notUuid = await wire(port, {
       protocol: TEAM_PROTOCOL_V3,
       method: "POST",
@@ -560,7 +576,7 @@ try {
       body: { operationId: "not-a-uuid" },
       token: member.token,
     });
-    assert.ok(notUuid.status >= 400 && notUuid.status < 500, `A bad operation id was accepted: ${notUuid.status}.`);
+    assert.equal(notUuid.status, 400, `A bad operation id was accepted: ${notUuid.status}.`);
     const listed = await v1(port, "GET", "/v1/agents", undefined, member.token);
     assert.ok(Array.isArray(listed.body));
     assert.equal(listed.body.length, 2, "A refused duplicate request still made a copy.");
@@ -735,6 +751,7 @@ try {
   const hostAgents = agents;
   const runtimeSnapshot = hostAgents.getRuntimeSnapshot.bind(hostAgents);
   const sourceBackgroundWork = { agentId: source.id, taskId: null, since: 1_700_000_000_000 };
+  const sourcePlanStep = { agentId: source.id, turnId: "turn-source", current: 2, total: 4 };
   hostAgents.getRuntimeSnapshot = () => ({
     ...runtimeSnapshot(),
     contextStates: [sourceContext, contextState(duplicate.copyId, "thread-copy")],
@@ -743,6 +760,7 @@ try {
       sourceBackgroundWork,
       { agentId: duplicate.copyId, taskId: "thread-copy", since: 1_700_000_000_000 },
     ],
+    planSteps: [sourcePlanStep, { agentId: duplicate.copyId, turnId: "turn-copy", current: 1, total: 3 }],
   });
 
   async function currentRuntimeSnapshot(capabilities: readonly string[]): Promise<JsonObject> {
@@ -878,6 +896,48 @@ try {
     assert.equal(decodeTeamProtocolV8BaseCurrentEvent(malformed).kind, "invalid");
     return { relayed: relayed.status, malformed: "invalid" };
   });
+
+  await step("agent-plan-steps-v1: a v10 client gets the plan step of each agent that it can see", async () => {
+    const capabilities = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10);
+    assert.ok(capabilities.includes(AGENT_PLAN_STEPS_CAPABILITY), "A v10 client does not ask for it.");
+    assert.ok(
+      !teamCapabilitiesForProtocol(TEAM_PROTOCOL_V9).includes(AGENT_PLAN_STEPS_CAPABILITY),
+      "A protocol 9 client asks for agent-plan-steps-v1.",
+    );
+    await setCopyAccess("none");
+    try {
+      const wire = await currentRuntimeSnapshot(capabilities);
+      const decoded = decodeTeamProtocolV8BaseCurrentEvent(wire);
+      assert.ok(
+        decoded.kind === "known" && decoded.event.type === "runtime-snapshot",
+        `The v10 snapshot did not decode: ${JSON.stringify(wire)}.`,
+      );
+      assert.deepEqual(decoded.event.snapshot.planSteps, [sourcePlanStep], "Not the visible agent only.");
+      const without = await currentRuntimeSnapshot(
+        capabilities.filter((capability) => capability !== AGENT_PLAN_STEPS_CAPABILITY),
+      );
+      assert.ok(!Object.hasOwn(record(without.snapshot, "snapshot"), "planSteps"), "A client without it got it.");
+      return { planSteps: decoded.event.snapshot.planSteps, without: "released" };
+    } finally {
+      await setCopyAccess("manage");
+    }
+  });
+
+  await step("agent-plan-steps-v1: a WebRTC event follows the capability; a bad value fails closed", async () => {
+    const wire = await currentRuntimeSnapshot(teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10));
+    const relayed = decodeTeamProtocolV8CurrentEvent(createTeamProtocolV8Event(1, wire, { planSteps: true }));
+    assert.ok(relayed.status === "known" && relayed.event.type === "runtime-snapshot");
+    assert.ok(relayed.event.snapshot.planSteps?.some((step) => step.agentId === source.id && step.current === 2));
+    const without = createTeamProtocolV8Event(2, wire, {});
+    assert.ok(without.type === "event" && !JSON.stringify(without.payload).includes("planSteps"));
+    const snapshot = record(wire.snapshot, "snapshot");
+    const malformed = {
+      ...wire,
+      snapshot: { ...snapshot, planSteps: [{ botId: source.id, turnId: "turn-source", current: 5, total: 4 }] },
+    };
+    assert.equal(decodeTeamProtocolV8BaseCurrentEvent(malformed).kind, "invalid");
+    return { relayed: relayed.status, malformed: "invalid" };
+  });
   hostAgents.getRuntimeSnapshot = runtimeSnapshot;
 
   const wideModel: AgentModelOption = {
@@ -903,7 +963,7 @@ try {
         Authorization: `Bearer ${member.token}`,
         [TEAM_PROTOCOL_VERSION_HEADER]: String(protocol),
         [TEAM_APP_VERSION_HEADER]: CLIENT_VERSION,
-        [TEAM_CAPABILITIES_HEADER]: capabilities.join(","),
+        ...teamCapabilityHeaders(protocol, capabilities),
       },
     });
     return { status: response.status, body: await response.json() };
@@ -974,6 +1034,61 @@ try {
       const wide = await efforts(TEAM_PROTOCOL_V9, teamCapabilitiesForProtocol(TEAM_PROTOCOL_V9));
       assert.throws(() => decodeTeamProtocolV7HttpResponse("GET", "/v1/agents/models", 200, wide.models));
       return { refused: "GET /v1/agents/models" };
+    });
+
+    hostAgents.listModels = () => [{ ...wideModel, supportedReasoningEfforts: [...TEAM_REASONING_EFFORTS_V2] }];
+    hostAgents.listAgents = () =>
+      listAgents().map((agent) =>
+        agent.id === source.id ? { ...agent, model: wideModel.id, reasoningEffort: "persistent" } : agent,
+      );
+
+    await step("reasoning-efforts-v2: a protocol 10 client that asks for it gets Persistent", async () => {
+      const capabilities = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10);
+      assert.ok(capabilities.includes(TEAM_PERSISTENT_REASONING_CAPABILITY), "A v10 client does not ask for it.");
+      assert.ok(
+        !teamCapabilitiesForProtocol(TEAM_PROTOCOL_V9).includes(TEAM_PERSISTENT_REASONING_CAPABILITY),
+        "A protocol 9 client asks for reasoning-efforts-v2.",
+      );
+      const got = await efforts(TEAM_PROTOCOL_V10, capabilities);
+      assert.deepEqual(got.supportedReasoningEfforts, [...TEAM_REASONING_EFFORTS_V2]);
+      assert.equal(got.reasoningEffort, "persistent");
+      decodeTeamProtocolV8CurrentHttpResponse("GET", "/v1/agents/models", 200, got.models);
+      decodeTeamProtocolV8CurrentHttpResponse("GET", "/v1/agents", 200, got.agents);
+      const { models: _models, agents: _agents, ...levels } = got;
+      return levels;
+    });
+
+    await step("reasoning-efforts-v2: a client with only reasoning-efforts-v1 gets Ultra", async () => {
+      const results: { protocol: number; reasoningEffort: Json | undefined }[] = [];
+      for (const protocol of [TEAM_PROTOCOL_V9, TEAM_PROTOCOL_V10]) {
+        const capabilities = teamCapabilitiesForProtocol(protocol).filter(
+          (capability) => capability !== TEAM_PERSISTENT_REASONING_CAPABILITY,
+        );
+        const got = await efforts(protocol, capabilities);
+        assert.deepEqual(got.supportedReasoningEfforts, [...TEAM_REASONING_EFFORTS]);
+        assert.equal(got.reasoningEffort, "ultra", `Protocol ${protocol}: the agent effort is not ultra.`);
+        decodeTeamProtocolV8HttpResponse("GET", "/v1/agents/models", 200, got.models);
+        decodeTeamProtocolV8HttpResponse("GET", "/v1/agents", 200, got.agents);
+        const { models: _models, agents: _agents, ...levels } = got;
+        results.push({ protocol, ...levels });
+      }
+      return results;
+    });
+
+    await step("reasoning-efforts-v2: a client without reasoning efforts gets Max", async () => {
+      const results: { protocol: number; reasoningEffort: Json | undefined }[] = [];
+      for (const protocol of [TEAM_PROTOCOL_V7, 8]) {
+        const got = await efforts(protocol, teamCapabilitiesForProtocol(protocol));
+        assert.deepEqual(got.supportedReasoningEfforts, [...LEGACY_AGENT_REASONING_EFFORTS]);
+        assert.equal(got.reasoningEffort, "max", `Protocol ${protocol}: the agent effort is not max.`);
+        if (protocol === TEAM_PROTOCOL_V7) {
+          decodeTeamProtocolV7HttpResponse("GET", "/v1/agents/models", 200, got.models);
+          decodeTeamProtocolV7HttpResponse("GET", "/v1/agents", 200, got.agents);
+        }
+        const { models: _models, agents: _agents, ...levels } = got;
+        results.push({ protocol, ...levels });
+      }
+      return results;
     });
   } finally {
     hostAgents.listModels = listModels;
@@ -1297,6 +1412,92 @@ try {
     assert.equal(decodeTeamProtocolV8BaseCurrentEvent(malformed).kind, "invalid");
     return { relayed: relayed.status, malformed: "invalid" };
   });
+
+  const verificationLink = "https://accounts.google.com/v3/signin/continue?sarp=1&scc=1&plt=team-api-e2e";
+  const accountError = {
+    type: "error",
+    agentId: source.id,
+    code: "agent_error",
+    message: "Google must verify your account before Gemini can answer.",
+    provider: "antigravity",
+    link: verificationLink,
+  } as const;
+  const withoutErrorLink = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).filter(
+    (capability) => capability !== AGENT_ERROR_LINK_CAPABILITY,
+  );
+
+  async function currentErrorEvent(capabilities: readonly string[]): Promise<JsonObject> {
+    const opened = new WebSocket(`ws://127.0.0.1:${port}/v1/events`, [
+      TEAM_PROTOCOL_V1_WEBSOCKET,
+      `openbot-token.${member.token}`,
+    ]);
+    await new Promise<void>((resolveOpen, reject) => {
+      opened.addEventListener("open", () => resolveOpen(), { once: true });
+      opened.addEventListener("error", () => reject(new Error("The event socket did not open.")), { once: true });
+    });
+    const scoped = nextMessage(opened, (value) =>
+      isRecord(value) && value.type === "runtime-snapshot" ? value : null,
+    );
+    opened.send(
+      encodeTeamProtocolV1CurrentClientEvent({
+        type: "agent-event-scope",
+        includeConversations: false,
+        capabilities: [...capabilities],
+      }),
+    );
+    try {
+      await scoped;
+      const failed = nextMessage(opened, (value) => (isRecord(value) && value.type === "error" ? value : null));
+      hostAgents.emit("event", accountError);
+      return await failed;
+    } finally {
+      opened.close();
+    }
+  }
+
+  await step("agent-error-link-v1: a client that asks for it gets the verification link of an error", async () => {
+    const capabilities = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10);
+    assert.ok(capabilities.includes(AGENT_ERROR_LINK_CAPABILITY), "A protocol 10 client does not ask for it.");
+    const wire = await currentErrorEvent(capabilities);
+    assert.equal(wire.link, verificationLink, JSON.stringify(wire));
+    const decoded = decodeTeamProtocolV8BaseCurrentEvent(wire);
+    assert.ok(decoded.kind === "known" && decoded.event.type === "error", JSON.stringify(wire));
+    assert.equal(decoded.event.link, verificationLink);
+    assert.equal(decoded.event.message, accountError.message);
+    return { error: Object.keys(wire).sort() };
+  });
+
+  await step("agent-error-link-v1: a client without it, and a protocol 9 client, get the released error", async () => {
+    const results: { capabilities: string; error: string[] }[] = [];
+    for (const [name, capabilities] of [
+      ["protocol 10 without the capability", withoutErrorLink],
+      ["protocol 9", teamCapabilitiesForProtocol(TEAM_PROTOCOL_V9)],
+    ] as const) {
+      const wire = await currentErrorEvent(capabilities);
+      assert.ok(!Object.hasOwn(wire, "link"), `${name} got the link: ${JSON.stringify(wire)}.`);
+      assert.equal(wire.message, accountError.message);
+      results.push({ capabilities: name, error: Object.keys(wire).sort() });
+    }
+    return results;
+  });
+
+  await step(
+    "agent-error-link-v1: a WebRTC event follows the capability; a link that is not https fails closed",
+    async () => {
+      const wire = await currentErrorEvent(teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10));
+      const relayed = decodeTeamProtocolV8CurrentEvent(createTeamProtocolV8Event(1, wire, { errorLink: true }));
+      assert.ok(relayed.status === "known" && relayed.event.type === "error");
+      assert.equal(relayed.event.link, verificationLink);
+      const without = createTeamProtocolV8Event(2, wire, {});
+      assert.ok(without.type === "event" && !JSON.stringify(without.payload).includes("link"));
+      for (const link of ["javascript:alert(1)", "http://accounts.google.com/signin/continue", 7]) {
+        assert.equal(decodeTeamProtocolV8BaseCurrentEvent({ ...wire, link }).kind, "invalid", String(link));
+        const sent = encodeTeamProtocolV8BaseCurrentEvent({ ...accountError, link: String(link) }, { errorLink: true });
+        assert.ok(sent !== null && !sent.includes('"link"'), `The host sent ${String(link)}.`);
+      }
+      return { relayed: relayed.status, malformed: "invalid" };
+    },
+  );
 
   const clientKeys = generateKeyPairSync("ed25519", {
     publicKeyEncoding: { type: "spki", format: "pem" },

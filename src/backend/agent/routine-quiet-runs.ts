@@ -10,12 +10,27 @@ import {
   ROUTINE_QUIET_ANSWER_ITEM_TYPE,
   type RoutineRun,
   routineQuietStepsItemId,
+  isTeammateRequest as teammateRequest,
 } from "@openbot/contracts/ipc";
 import { bridgedToolName, getString, type ThreadItem } from "../protocol";
 
 export const ROUTINE_NO_UPDATE_MARKER = "[[no-update]]";
 
 const HERMES_SILENT_MARKER = "[silent]";
+
+const FILLER_ANSWERS = new Set(["empty", "no output", "no reply", "no_reply", "no response", "no text"]);
+
+const NO_UPDATE_LOOKALIKE_PHRASES = ["no update", "no updates", "routine no update", "silent", "no reply"];
+
+const NO_UPDATE_LOOKALIKE_MAX_LENGTH = 32;
+
+const BRACKETS_ONLY = /^[\s[\](){}<>`]+$/;
+
+const MARKER_OPENER = /^[[({<`]/;
+
+const JOINED_WORDS = /\p{L}[_-]\p{L}/u;
+
+const LOOKALIKE_EDGES = /^[\s[\](){}<>`*_.:!-]+|[\s[\](){}<>`*_.:!-]+$/g;
 
 export const ROUTINE_NO_UPDATE_TOOL = "routine_no_update";
 
@@ -34,38 +49,31 @@ export function quietRoutineRun(run: Pick<RoutineRun, "kind" | "source">): boole
   return run.kind === "scheduled" || run.source === "script" || run.source === "webhook";
 }
 
-export function quietTeammateDelivery(delivery: QueueDelivery): boolean {
+export type FollowsUpOwnAnswer = (delivery: QueueDelivery) => boolean;
+
+export function quietTeammateDelivery(delivery: QueueDelivery, followsUpOwnAnswer: FollowsUpOwnAnswer): boolean {
   return (
     delivery.sender.kind === "agent" &&
     delivery.sender.agentId !== delivery.recipientAgentId &&
     delivery.expectsReply === false &&
-    !delivery.replyToMessageId
+    (!delivery.replyToMessageId || followsUpOwnAnswer(delivery))
   );
 }
 
 export function answeredRequestId(delivery: QueueDelivery): string | null {
-  return delivery.sender.kind === "agent" &&
-    delivery.sender.agentId !== delivery.recipientAgentId &&
-    delivery.expectsReply === false &&
-    delivery.replyToMessageId
+  return delivery.sender.kind === "agent" && delivery.expectsReply === false && delivery.replyToMessageId
     ? delivery.replyToMessageId
     : null;
 }
 
-export function teammateRequest(delivery: QueueDelivery): boolean {
-  return (
-    delivery.sender.kind === "agent" &&
-    delivery.sender.agentId !== delivery.recipientAgentId &&
-    delivery.expectsReply !== false &&
-    !delivery.replyToMessageId
-  );
-}
+export { teammateRequest };
 
 export function quietTeammateTurnDelivery(
   delivery: QueueDelivery,
   answered: (delivery: QueueDelivery) => boolean,
+  followsUpOwnAnswer: FollowsUpOwnAnswer,
 ): boolean {
-  return quietTeammateDelivery(delivery) || (teammateRequest(delivery) && answered(delivery));
+  return quietTeammateDelivery(delivery, followsUpOwnAnswer) || (teammateRequest(delivery) && answered(delivery));
 }
 
 export function isNoUpdateAnswer(text: string): boolean {
@@ -73,11 +81,47 @@ export function isNoUpdateAnswer(text: string): boolean {
   return answer === ROUTINE_NO_UPDATE_MARKER || answer.toLowerCase() === HERMES_SILENT_MARKER;
 }
 
+export function isFillerAnswer(text: string): boolean {
+  const phrase = text
+    .replace(/^[\p{P}\p{S}\s]+|[\p{P}\p{S}\s]+$/gu, "")
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+  return FILLER_ANSWERS.has(phrase);
+}
+
+export function isRoutineNoUpdateLookalike(text: string): boolean {
+  const answer = text.trim();
+  if (answer === "" || answer.length > NO_UPDATE_LOOKALIKE_MAX_LENGTH) return false;
+  if (BRACKETS_ONLY.test(answer)) return true;
+  const markerShaped = MARKER_OPENER.test(answer) || JOINED_WORDS.test(answer);
+  return markerShaped && NO_UPDATE_LOOKALIKE_PHRASES.includes(lookalikePhrase(answer));
+}
+
+export function mayBecomeRoutineNoUpdateLookalike(text: string): boolean {
+  const answer = text.trim();
+  if (!MARKER_OPENER.test(answer) || answer.length > NO_UPDATE_LOOKALIKE_MAX_LENGTH) return false;
+  const phrase = lookalikePhrase(answer);
+  return BRACKETS_ONLY.test(answer) || NO_UPDATE_LOOKALIKE_PHRASES.some((lookalike) => lookalike.startsWith(phrase));
+}
+
+function lookalikePhrase(answer: string): string {
+  return answer
+    .replace(LOOKALIKE_EDGES, "")
+    .replace(/[\s_-]+/g, " ")
+    .toLowerCase();
+}
+
+export function mayBecomeNoUpdateAnswer(text: string): boolean {
+  const answer = text.trim();
+  return ROUTINE_NO_UPDATE_MARKER.startsWith(answer) || HERMES_SILENT_MARKER.startsWith(answer.toLowerCase());
+}
+
 export function settleQuietRoutineTurn(
   snapshot: ConversationSnapshot,
   turnId: string,
   noUpdateCalled: boolean,
   provider: AgentProviderRef | undefined,
+  routineRun = false,
 ): boolean {
   const turnMessages = snapshot.messages.filter(
     (message) => message.author === "assistant" && message.turnId === turnId,
@@ -85,9 +129,16 @@ export function settleQuietRoutineTurn(
   const markers = new Set(
     turnMessages.filter((message) => isTextAnswer(message) && (noUpdateCalled || isNoUpdateAnswer(message.text))),
   );
-  if (markers.size === 0 && !noUpdateCalled) return false;
+  const lookalikes = new Set(
+    routineRun
+      ? turnMessages.filter(
+          (message) => isTextAnswer(message) && !markers.has(message) && isRoutineNoUpdateLookalike(message.text),
+        )
+      : [],
+  );
+  if (markers.size === 0 && lookalikes.size === 0 && !noUpdateCalled) return false;
   const reported = turnMessages.some(
-    (message) => !markers.has(message) && !isWorkNote(message) && carriesContent(message),
+    (message) => !markers.has(message) && !lookalikes.has(message) && !isWorkNote(message) && carriesContent(message),
   );
   const narration = quietNarration(provider);
   const dropped = reported
@@ -143,6 +194,26 @@ export function settleQuietChannelTurn(snapshot: ConversationSnapshot, turnId: s
     if (answers.has(message)) snapshot.messages[index] = { ...message, itemType: ROUTINE_QUIET_ANSWER_ITEM_TYPE };
   }
   return true;
+}
+
+export function isNoUpdateMarkerText(message: ConversationMessage): boolean {
+  if (message.author !== "assistant" || !isTextAnswer(message)) return false;
+  const text = message.text.trim();
+  return message.status === "streaming" ? text !== "" && mayBecomeNoUpdateAnswer(text) : isNoUpdateAnswer(text);
+}
+
+export function dropNoUpdateAnswers(snapshot: ConversationSnapshot, turnId: string): boolean {
+  const ownAnswer = (message: ConversationMessage) => message.author === "assistant" && message.turnId === turnId;
+  const before = snapshot.messages.length;
+  for (let index = snapshot.messages.length - 1; index >= 0; index -= 1) {
+    const message = snapshot.messages[index];
+    if (message && ownAnswer(message) && isTextAnswer(message) && isNoUpdateAnswer(message.text))
+      snapshot.messages.splice(index, 1);
+  }
+  return (
+    snapshot.messages.length < before &&
+    !snapshot.messages.some((message) => ownAnswer(message) && !isWorkNote(message) && carriesContent(message))
+  );
 }
 
 export function writesNoAnswer(snapshot: ConversationSnapshot, turnId: string): boolean {

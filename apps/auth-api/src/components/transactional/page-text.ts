@@ -1,6 +1,8 @@
+import type { NearOwnerAction } from "@openbot/contracts/ipc";
 import type { WebMessagingInstallPlatform } from "@openbot/contracts/web-messaging-install";
 import type { AppTranslate } from "@openbot/i18n";
 import { DOWNLOAD_PLATFORMS, type DownloadPlatform } from "../../lib/download-platforms";
+import type { NearSignFailure } from "../../lib/near-sign-actions";
 import type { FailureKind } from "./MessagingConnectPage";
 
 const PROVIDER_NAMES: Record<WebMessagingInstallPlatform, string> = { slack: "Slack", discord: "Discord" };
@@ -105,6 +107,82 @@ export function billingReturnText(t: AppTranslate) {
   };
 }
 
+export function nearSignText(t: AppTranslate) {
+  return {
+    pageTitle: t("sitePage.nearSign.pageTitle"),
+    eyebrow: t("sitePage.nearSign.eyebrow"),
+    loading: t("sitePage.nearSign.loading"),
+    invalidTitle: t("sitePage.nearSign.invalidTitle"),
+    invalidBody: t("sitePage.nearSign.invalidBody"),
+    actions: {
+      register: t("sitePage.nearSign.action.register"),
+      create: t("sitePage.nearSign.action.create"),
+      grant: t("sitePage.nearSign.action.grant"),
+      budget: t("sitePage.nearSign.action.budget"),
+      freeze: t("sitePage.nearSign.action.freeze"),
+      unfreeze: t("sitePage.nearSign.action.unfreeze"),
+      "auto-pay": t("sitePage.nearSign.action.autoPay"),
+      "manual-pay": t("sitePage.nearSign.action.manualPay"),
+      "approve-payment": t("sitePage.nearSign.action.approvePayment"),
+      "check-backup": t("sitePage.nearSign.action.checkBackup"),
+    } satisfies Record<NearOwnerAction, string>,
+    createPasskey: t("sitePage.nearSign.createPasskey"),
+    usePasskey: t("sitePage.nearSign.usePasskey"),
+    tryAgain: t("sitePage.nearSign.tryAgain"),
+    workingPasskey: t("sitePage.nearSign.workingPasskey"),
+    registerDoneTitle: t("sitePage.nearSign.registerDoneTitle"),
+    doneTitle: t("sitePage.nearSign.doneTitle"),
+    doneBody: t("sitePage.nearSign.doneBody"),
+    openAgain: t("sitePage.nearSign.openAgain"),
+    passkeyName: t("sitePage.nearSign.passkeyName"),
+    failure: {
+      cancelled: t("sitePage.nearSign.failure.cancelled"),
+      noPasskey: t("sitePage.nearSign.failure.noPasskey"),
+      wrongSite: t("sitePage.nearSign.failure.wrongSite"),
+      keyType: t("sitePage.nearSign.failure.keyType"),
+      tooLarge: t("sitePage.nearSign.failure.tooLarge"),
+      failed: t("sitePage.nearSign.failure.failed"),
+    } satisfies Record<NearSignFailure, string>,
+  };
+}
+
+export type NearSignText = ReturnType<typeof nearSignText>;
+
+export function humanCheckText(t: AppTranslate) {
+  return {
+    pageTitle: t("sitePage.humanCheck.pageTitle"),
+    eyebrow: t("sitePage.humanCheck.eyebrow"),
+    loading: t("sitePage.humanCheck.loading"),
+    intro: t("sitePage.humanCheck.intro"),
+    working: t("sitePage.humanCheck.working"),
+    doneTitle: t("sitePage.humanCheck.doneTitle"),
+    doneBody: t("sitePage.humanCheck.doneBody"),
+    failed: t("sitePage.humanCheck.failed"),
+    expiredTitle: t("sitePage.humanCheck.expiredTitle"),
+    expiredBody: t("sitePage.humanCheck.expiredBody"),
+    limitTitle: t("sitePage.humanCheck.limitTitle"),
+    limitBody: t("sitePage.humanCheck.limitBody"),
+    unavailableTitle: t("sitePage.humanCheck.unavailableTitle"),
+    unavailableBody: t("sitePage.humanCheck.unavailableBody"),
+  };
+}
+
+export type HumanCheckText = ReturnType<typeof humanCheckText>;
+
+export function nearSignedText(t: AppTranslate) {
+  return {
+    pageTitle: t("sitePage.nearSign.pageTitle"),
+    eyebrow: t("sitePage.nearSign.eyebrow"),
+    sending: t("sitePage.nearSign.loading"),
+    receivedTitle: t("sitePage.nearSign.doneTitle"),
+    receivedBody: t("status.agent.nearSignatureReceived"),
+    unknownTitle: t("sitePage.nearSign.invalidTitle"),
+    unknownBody: t("status.agent.nearSignatureUnknown"),
+  };
+}
+
+export type NearSignedText = ReturnType<typeof nearSignedText>;
+
 const EMAIL_MARKER = "";
 
 export function reportSiteText(t: AppTranslate) {
@@ -140,6 +218,18 @@ export function reportSiteText(t: AppTranslate) {
 }
 
 export type ReportSiteText = ReturnType<typeof reportSiteText>;
+
+export function artifactPageText(t: AppTranslate) {
+  return {
+    unavailablePageTitle: t("sitePage.artifact.unavailablePageTitle"),
+    unavailableTitle: t("sitePage.artifact.unavailableTitle"),
+    goneBody: t("sitePage.artifact.goneBody"),
+    missingBody: t("sitePage.artifact.missingBody"),
+    home: t("sitePage.artifact.home"),
+  };
+}
+
+export type ArtifactPageText = ReturnType<typeof artifactPageText>;
 
 function pageErrorText(t: AppTranslate) {
   return {

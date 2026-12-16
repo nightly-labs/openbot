@@ -1,29 +1,6 @@
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import type { LucideIcon } from "lucide-react-native";
-import Bell from "lucide-react-native/icons/bell";
-import CalendarClock from "lucide-react-native/icons/calendar-clock";
-import ChartArea from "lucide-react-native/icons/chart-area";
-import EyeOff from "lucide-react-native/icons/eye-off";
-import FileIcon from "lucide-react-native/icons/file";
-import FileImage from "lucide-react-native/icons/file-image";
-import FileText from "lucide-react-native/icons/file-text";
-import Info from "lucide-react-native/icons/info";
-import Languages from "lucide-react-native/icons/languages";
-import LifeBuoy from "lucide-react-native/icons/life-buoy";
-import MessagesSquare from "lucide-react-native/icons/messages-square";
-import MonitorSmartphone from "lucide-react-native/icons/monitor-smartphone";
-import Palette from "lucide-react-native/icons/palette";
-import Radio from "lucide-react-native/icons/radio";
-import Server from "lucide-react-native/icons/server";
-import ShieldCheck from "lucide-react-native/icons/shield-check";
-import Sparkles from "lucide-react-native/icons/sparkles";
-import Trash2 from "lucide-react-native/icons/trash";
-import UserRound from "lucide-react-native/icons/user-round";
-import UsersRound from "lucide-react-native/icons/users-round";
-import Vibrate from "lucide-react-native/icons/vibrate";
-import WorkflowIcon from "lucide-react-native/icons/workflow";
 import { type ReactNode, useMemo } from "react";
 import { Pressable, View } from "react-native";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
@@ -41,6 +18,31 @@ import { formatUpdatedAt } from "@/shared/lib/format-updated-at";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
+import {
+  Bell,
+  CalendarClock,
+  ChartArea,
+  EyeOff,
+  File as FileIcon,
+  FileImage,
+  FileText,
+  Info,
+  Languages,
+  LifeBuoy,
+  MessagesSquare,
+  MonitorSmartphone,
+  type OpenBotIcon,
+  Palette,
+  Radio,
+  Server,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  UserRound,
+  UsersRound,
+  Vibrate,
+  Workflow as WorkflowIcon,
+} from "@/shared/ui/icons";
 
 const AVATAR_SIZE = 44;
 
@@ -108,11 +110,11 @@ function SearchRow({
   );
 }
 
-function RowIcon({ icon: Icon }: { icon: LucideIcon }) {
+function RowIcon({ icon: Icon }: { icon: OpenBotIcon }) {
   const muted = useThemeColor("muted");
   return (
     <View className="size-11 items-center justify-center">
-      <Icon color={String(muted)} size={24} strokeWidth={1.8} />
+      <Icon color={String(muted)} size={24} />
     </View>
   );
 }
@@ -150,7 +152,7 @@ const SETTING_ICON = {
   serverMembers: UsersRound,
   serverRoutines: CalendarClock,
   serverUsage: ChartArea,
-} as const satisfies Record<MobileSearchSettingId, LucideIcon>;
+} as const satisfies Record<MobileSearchSettingId, OpenBotIcon>;
 
 function openSetting(id: MobileSearchSettingId, serverId: string) {
   switch (id) {
@@ -192,7 +194,7 @@ function openSetting(id: MobileSearchSettingId, serverId: string) {
   }
 }
 
-function fileIcon(file: Extract<MobileSearchResult, { kind: "file" }>["file"]): LucideIcon {
+function fileIcon(file: Extract<MobileSearchResult, { kind: "file" }>["file"]): OpenBotIcon {
   if (showsAsImage(file.attachment)) return FileImage;
   return file.attachment.previewKind === "pdf" || file.attachment.previewKind === "text" ? FileText : FileIcon;
 }
@@ -216,9 +218,16 @@ export function MobileSearchResultRow({
     onLeave();
     if (pane)
       openChatFromPane(pane, messageId ? undefined : agentId, () =>
-        router.push({ pathname: "/chat/[agentId]", params: messageId ? { agentId, messageId } : { agentId } }),
+        router.push({
+          pathname: "/chat/[agentId]",
+          params: messageId ? { agentId, serverId, messageId } : { agentId, serverId },
+        }),
       );
-    else router.push({ pathname: "/chat/[agentId]", params: messageId ? { agentId, messageId } : { agentId } });
+    else
+      router.push({
+        pathname: "/chat/[agentId]",
+        params: messageId ? { agentId, serverId, messageId } : { agentId, serverId },
+      });
   };
   const snippet = useMemo(
     () => (result.kind === "message" ? mobileSearchSnippet(result.text, query) : ""),

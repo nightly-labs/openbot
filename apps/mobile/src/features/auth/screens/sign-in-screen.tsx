@@ -1,8 +1,6 @@
 import { useIsFocused } from "expo-router/react-navigation";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import type { LucideIcon } from "lucide-react-native";
-import X from "lucide-react-native/icons/x";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import {
   AppState,
@@ -23,7 +21,6 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { type MobileSession, redeemMobileConnectUrl } from "@/features/auth/api/mobile-auth";
 import type { EmailCodeInputHandle } from "@/features/auth/components/email-code-input";
@@ -48,6 +45,7 @@ import {
 import { useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
 import { SPLASH_HANDOFF_DEADLINE_MS, SplashContentReadyContext } from "@/shared/lib/use-splash-gate";
+import { type OpenBotIcon, X } from "@/shared/ui/icons";
 
 const COLUMN_MAX_WIDTH = 420;
 const SIDE_MARGIN = 24;
@@ -64,7 +62,7 @@ const DONE_HOLD_MS = 900;
 const SCANNER_RELEASE_MS = 400;
 
 export interface SignInNotice {
-  icon: LucideIcon;
+  icon: OpenBotIcon;
   title: string;
   description: string;
   cancelLabel: string;
@@ -77,7 +75,7 @@ function SignInNoticeBanner({ notice }: { notice: SignInNotice }) {
   return (
     <View className="flex-row items-start gap-3 rounded-grouped bg-grouped py-3 pr-2 pl-3">
       <View className="size-9 items-center justify-center rounded-full bg-background">
-        <Icon size={18} color={foreground} strokeWidth={1.75} />
+        <Icon size={18} color={foreground} />
       </View>
       <View accessible accessibilityRole="summary" className="min-w-0 flex-1 gap-0.5 py-0.5">
         <Typography.Paragraph className="font-medium">{notice.title}</Typography.Paragraph>
@@ -93,7 +91,7 @@ function SignInNoticeBanner({ notice }: { notice: SignInNotice }) {
         className="size-8 items-center justify-center rounded-full"
         style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
       >
-        <X size={18} color={muted} strokeWidth={1.75} />
+        <X size={18} color={muted} />
       </Pressable>
     </View>
   );
@@ -425,7 +423,6 @@ export function SignInScreen({ notice }: { notice?: SignInNotice }) {
         <View style={StyleSheet.absoluteFill} pointerEvents={scan ? "box-none" : "none"}>
           <QrScanner
             immersive
-            contentInsetTop={compactBottom + 16}
             scanEnabled={scan?.mode === "camera" && !finished}
             onModeChange={onModeChange}
             onStatusChange={onStatusChange}

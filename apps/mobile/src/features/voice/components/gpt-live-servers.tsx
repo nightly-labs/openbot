@@ -2,9 +2,9 @@ import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
 import { useState } from "react";
-import { Alert } from "react-native";
 import { useUniwind } from "uniwind";
 import { useProviderAccountName } from "@/features/agents/components/agent-runtime-fields";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { isProviderKeyAccount } from "@/features/servers/model/provider-admin";
 import {
   useProviderAdmin,
@@ -83,7 +83,10 @@ function LiveVoiceAccountPicker({ serverId }: { serverId: string }) {
   if (!choose || (planAccounts.length < 2 && chosen === null)) return null;
   const options = [
     { value: AUTOMATIC_ACCOUNT, label: t("mobile.settings.voice.gptLive.automatic") },
-    ...planAccounts.map((account) => ({ value: account.id, label: accountName(account, accounts.indexOf(account)) })),
+    ...planAccounts.map((account) => ({
+      value: account.id,
+      label: accountName(account, accounts.indexOf(account), accounts),
+    })),
   ];
   return (
     <SettingsPicker
@@ -96,7 +99,7 @@ function LiveVoiceAccountPicker({ serverId }: { serverId: string }) {
         setSaving(true);
         void choose(choice === AUTOMATIC_ACCOUNT ? null : choice)
           .then(refresh)
-          .catch(() => Alert.alert(t("mobile.settings.saveFailed")))
+          .catch((error: unknown) => showFailureAlert(error, "settings", t("mobile.settings.saveFailed")))
           .finally(() => setSaving(false));
       }}
     />

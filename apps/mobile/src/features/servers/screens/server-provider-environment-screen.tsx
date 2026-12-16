@@ -9,13 +9,13 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import Plus from "lucide-react-native/icons/plus";
-import Trash2 from "lucide-react-native/icons/trash";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import Animated, { Easing, FadeOut, LinearTransition, ReduceMotion } from "react-native-reanimated";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import type { ProviderAdmin } from "@/features/servers/model/provider-admin";
 import { useProviderAdmin } from "@/features/servers/model/use-server-providers";
 import {
@@ -27,10 +27,12 @@ import {
 import { SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
+import { Plus, Trash2 } from "@/shared/ui/icons";
 
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 const ROW_EXIT = FadeOut.duration(150).easing(EASE_OUT).reduceMotion(ReduceMotion.System);
@@ -53,7 +55,14 @@ export function ServerProviderEnvironmentScreen() {
   const params = useLocalSearchParams<{ serverId: string; provider: string }>();
   const { available, admin } = useProviderAdmin(params.serverId);
   const setting = admin?.environment;
-  if (!available || !setting || !isProviderEnvironmentProvider(params.provider))
+  if (!available)
+    return (
+      <ServerUnavailablePage
+        serverId={params.serverId}
+        permits={(checks) => checks.canManageProviders(params.serverId)}
+      />
+    );
+  if (!setting || !isProviderEnvironmentProvider(params.provider))
     return (
       <SettingsContent>
         <SettingsNote>{t("mobile.server.providers.unavailable")}</SettingsNote>
@@ -81,7 +90,7 @@ function EnvironmentForm({
   const nextId = useRef(0);
   const [rows, setRows] = useState<Row[]>([]);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; cause?: unknown } | null>(null);
   const locked = useRef(false);
   const name = agentProviderName(provider);
   const loaded = current.data;
@@ -100,11 +109,16 @@ function EnvironmentForm({
   if (!loaded)
     return (
       <SettingsContent>
-        <SettingsNote>
-          {current.isError
-            ? errorMessage(current.error, t("mobile.server.environment.loadFailed", { name }))
-            : t("mobile.server.providers.loading")}
-        </SettingsNote>
+        {current.isError ? (
+          <ServerLoadFailedView
+            title={t("mobile.server.environment.loadFailed", { name })}
+            error={current.error}
+            retrying={current.isFetching}
+            onRetry={() => void current.refetch()}
+          />
+        ) : (
+          <SettingsNote>{t("mobile.server.providers.loading")}</SettingsNote>
+        )}
       </SettingsContent>
     );
 
@@ -128,7 +142,7 @@ function EnvironmentForm({
   async function save() {
     if (locked.current) return;
     if (invalid) {
-      setError(t("mobile.server.environment.invalid"));
+      setError({ text: t("mobile.server.environment.invalid") });
       return;
     }
     locked.current = true;
@@ -148,7 +162,7 @@ function EnvironmentForm({
       void haptics.notification("success");
       router.back();
     } catch (cause) {
-      setError(errorMessage(cause, t("mobile.server.providers.actionFailed")));
+      setError({ text: errorMessage(cause, t("mobile.server.providers.actionFailed")), cause });
       void haptics.notification("error");
     } finally {
       locked.current = false;
@@ -165,34 +179,37 @@ function EnvironmentForm({
         label={t("mobile.server.environment.save")}
         onSave={() => void save()}
       />
-      <SettingsSection
-        title={name}
-        footer={
-          error ??
-          [
+      <View className="gap-2">
+        <SettingsSection
+          title={name}
+          footer={[
             t("mobile.server.environment.hint", { name }),
             provider === "codex" ? t("mobile.server.environment.codexHint") : null,
             t("mobile.server.environment.shellNote"),
           ]
             .filter((line) => line !== null)
-            .join(" ")
-        }
-      >
-        <SettingsRow
-          disclosure={false}
-          disabled={saving || rows.length >= PROVIDER_ENVIRONMENT_LIMITS.variables}
-          leading={
-            <View className="py-1.5 pr-1">
-              <Plus size={22} color={String(accent)} strokeWidth={1.5} />
-            </View>
-          }
-          onPress={() =>
-            setRows((list) => [...list, { id: nextId.current++, name: "", value: "", sensitive: false, stored: false }])
-          }
+            .join(" ")}
         >
-          <Typography.Paragraph className="text-accent">{t("mobile.server.environment.add")}</Typography.Paragraph>
-        </SettingsRow>
-      </SettingsSection>
+          <SettingsRow
+            disclosure={false}
+            disabled={saving || rows.length >= PROVIDER_ENVIRONMENT_LIMITS.variables}
+            leading={
+              <View className="py-1.5 pr-1">
+                <Plus size={22} color={String(accent)} />
+              </View>
+            }
+            onPress={() =>
+              setRows((list) => [
+                ...list,
+                { id: nextId.current++, name: "", value: "", sensitive: false, stored: false },
+              ])
+            }
+          >
+            <Typography.Paragraph className="text-accent">{t("mobile.server.environment.add")}</Typography.Paragraph>
+          </SettingsRow>
+        </SettingsSection>
+        <SaveError error={error?.text ?? null} cause={error?.cause} className="px-4" />
+      </View>
       {rows.map((row) => (
         <Animated.View key={row.id} exiting={ROW_EXIT} layout={ROW_LAYOUT}>
           <SettingsSection footer={problem(row) ?? undefined}>

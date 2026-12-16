@@ -1,5 +1,15 @@
 import { AGENT_MEMORY_CONTEXT_BUDGET_BYTES, essentialMemoryBytes } from "@openbot/contracts/agent-memory-context";
+import { agentProviderDescriptor } from "@openbot/contracts/agent-providers";
 import { feedbackSentIssue, feedbackWithdrawnItemType } from "@openbot/contracts/feedback";
+import {
+  GOOGLE_APPS_CALLS_PER_CREDIT,
+  GOOGLE_APPS_DEFAULT_LIMIT,
+  GOOGLE_APPS_FREE_CALLS,
+  type GoogleAppsUsage,
+  googleAppsMonth,
+  googleAppsMonthEnd,
+  parseGoogleAppsLimitUpdate,
+} from "@openbot/contracts/google-apps-usage";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type {
   AcpRegistryEntry,
@@ -11,12 +21,15 @@ import type {
   McpSignInApp,
   McpSignInAppState,
   ServerNotificationLevel,
+  WorkflowBuilderRuntime,
+  WorkflowBuilderSession,
 } from "@openbot/contracts/ipc";
 import {
   type AccountUsage,
   AGENT_DEFAULT_KEYS,
   AGENT_FOLDER_LIMIT,
   AGENT_INSTRUCTIONS_CHANGE_ITEM_TYPE,
+  AGENT_MEMORY_APP_NAMES,
   AGENT_WELCOME_ITEM_TYPE,
   type AgentAccessChange,
   type AgentBrowserProfile,
@@ -37,6 +50,7 @@ import {
   type AgentTask,
   type AgentTasksSnapshot,
   type AgentTemplatePublication,
+  type AgentVoiceChanges,
   type AnalyticsPreference,
   type AppAppearancePreference,
   type AppBehaviorPreference,
@@ -56,11 +70,14 @@ import {
   agentComputerUseEnabled,
   agentDefaultChoiceValues,
   agentExclusionCoverage,
+  agentExternalMemory,
   agentFolderCoverage,
+  agentMemoryChoice,
   agentMemoryEnabled,
   agentNewChatAllowed,
   agentQuickAcknowledgementEnabled,
   agentTaskLimit,
+  type BackgroundCompactionSetting,
   type BackgroundProcess,
   type BrowserProfileSummary,
   type BrowserProxySummary,
@@ -72,13 +89,14 @@ import {
   CHANNEL_FOLDER_LIMIT,
   type ChannelFolderChange,
   type ChannelFolderList,
-  type ClaudeCompactWindowSetting,
   type ClaudeUserSetupSetting,
   type ClientAgentModelOption,
   type ClientAgentSummary,
+  CONTEXT_COMPACTION_SIZE_PROVIDERS,
   CONTEXT_RESET_ITEM_TYPE,
   CONVERSATION_MEMORY_CHANGES_ITEM_TYPE,
   type ComputerUseState,
+  type ContextCompactionSizes,
   type ConversationMessage,
   type ConversationReadState,
   type ConversationSnapshot,
@@ -87,6 +105,8 @@ import {
   type CustomProviderSummary,
   channelFolderCoverage,
   createMcpServerId,
+  type DashboardPageView,
+  type DashboardSnapshot,
   DEFAULT_AGENT_ACCESS,
   DEFAULT_AGENT_DEFAULTS,
   DEFAULT_AGENT_MEMORY_LIMIT,
@@ -94,19 +114,24 @@ import {
   DEFAULT_APP_INTERFACE_SIZE,
   DEFAULT_APP_LOGO_COLOR,
   DEFAULT_APPROVAL_AUTOMATION_PREFERENCE,
+  DEFAULT_BACKGROUND_COMPACTION,
   DEFAULT_BROWSING_MEMORY_PREFERENCE,
   DEFAULT_BUSY_MESSAGE_MODE,
   DEFAULT_CACHE_EXPIRY_COMPACTION,
   DEFAULT_CLAUDE_COMPACT_WINDOW,
   DEFAULT_CLAUDE_USER_SETUP,
+  DEFAULT_CONTEXT_COMPACTION_SIZE,
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
   DEFAULT_DYNAMIC_ISLAND_PREFERENCE,
   DEFAULT_EXTERNAL_LINK_PREFERENCE,
   DEFAULT_MACHINE_ALERT_SETTINGS,
+  DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING,
   DEFAULT_MEMORY_REVIEW_INTERVAL,
   DEFAULT_PROMPT_CACHE_TTL,
+  DEFAULT_PROMPT_SUGGESTIONS,
   DEFAULT_PROVIDER_ACCOUNT_ID,
   DEFAULT_PROVIDER_DETECTION_SETTINGS,
+  DEFAULT_REMOTE_CHAT_CONTENT_PREFERENCE,
   DEFAULT_REMOTE_NETWORK_ROUTE,
   DEFAULT_REMOTE_SESSION_REUSE_PREFERENCE,
   DEFAULT_SKILL_LEARNING_MODE,
@@ -116,6 +141,7 @@ import {
   type DirectTypingRealtimeEvent,
   type DynamicIslandPreference,
   type DynamicIslandPresentation,
+  decodeContextCompactionSizeUpdate,
   decodeMachineAlertSettings,
   defaultProviderModel,
   type ExternalLinkBrowsers,
@@ -127,10 +153,11 @@ import {
   hostAgentMemoryLimit,
   hostBrowsingMemory,
   hostMemoryReview,
+  hostRemoteChatContent,
   hostSkillLearning,
+  isAgentMemoryApp,
   isAgentMemoryLimit,
   isAgentSummary,
-  isClaudeCompactWindowTokens,
   isMemoryReviewInterval,
   isPromptCacheTtl,
   isReleasedRoutineSchedule,
@@ -144,6 +171,7 @@ import {
   MESSAGE_PIN_THREAD_TITLE_LIMIT,
   MESSAGE_PINS_LIMIT,
   MESSAGE_PINS_LIST_LIMIT,
+  type MediaApprovalCreditsSetting,
   type MemoryReviewPreference,
   type MessagePinner,
   nextBrowserProfileHue,
@@ -156,6 +184,7 @@ import {
   type PinnedMessagesSnapshot,
   PLAN_CONTINUATION_ITEM_TYPE,
   type PromptCacheTtlSetting,
+  type PromptSuggestionsSetting,
   type ProviderAccountStatus,
   type ProviderDetectionSettings,
   type ProviderEnvironment,
@@ -163,6 +192,7 @@ import {
   type ProviderModelVisibility,
   parseAgentAccessChange,
   parseBrowserProxyAddress,
+  parseMediaApprovalCreditsUpdate,
   parseProviderModelVisibilityChange,
   parseSetMcpAccessInput,
   providerEnvironmentProblem,
@@ -170,6 +200,8 @@ import {
   type QueuedMessageReceipt,
   type QueueHold,
   type QueueSnapshot,
+  type RemoteChatContentChange,
+  type RemoteChatContentPreference,
   type RemoteDesktopSession,
   type RemoteNetworkRouteState,
   type RemoteSessionReusePreference,
@@ -182,6 +214,7 @@ import {
   type ServerAuditEntry,
   type SetAgentAvatarInput,
   type SetMessageReactionInput,
+  type SetVoiceAudioInput,
   type SharedTable,
   SIDEBAR_PEOPLE_SECTION_ID,
   SIDEBAR_UNASSIGNED_SECTION_ID,
@@ -192,11 +225,14 @@ import {
   sameCustomProviderOrigin,
   savedCustomModelId,
   type TeamPresenceSnapshot,
+  type TerminalOutput,
   type UpdateAgentInput,
   type UpdatePreference,
   type UpdateQueuedMessageInput,
   type UpdateStatus,
+  WORKFLOW_BUILDER_AGENT_ID,
   type WorkspaceDirectory,
+  withAgentVoiceChange,
 } from "@openbot/contracts/ipc";
 import { ACTIVE_QUEUE_STATUSES } from "@openbot/contracts/team-protocol/agent-active-queues-v1";
 import { sourceText } from "@openbot/i18n/source";
@@ -245,9 +281,14 @@ import { createMockBrowser, type MockBrowserOptions } from "./mock-browser";
 import { createMockChannels, type MockChannelSeed } from "./mock-channels";
 import { createMockCredits } from "./mock-credits";
 import { type MockCrmSeed, mockCrm } from "./mock-crm";
+import { createMockDashboard, MOCK_DASHBOARD } from "./mock-dashboard";
+import { createMockDashboardPages, mockDashboardPages } from "./mock-dashboard-pages";
+import { type MockEmailSeed, mockEmail, mockEmailDemo } from "./mock-email";
 import { createMockEvents } from "./mock-events";
 import { createMockGitHubConnector } from "./mock-github-connector";
+import { createMockHostAgentLimit } from "./mock-host-agent-limit";
 import { createMockHostPersonality } from "./mock-host-personality";
+import { createMockHostSharedInstructions } from "./mock-host-shared-instructions";
 import { createMockHostSignalHome } from "./mock-host-signal-home";
 import { createMockHostTimezone } from "./mock-host-timezone";
 import { createMockHostTurnLimits } from "./mock-host-turn-limits";
@@ -257,6 +298,8 @@ import { createMockHostedServers } from "./mock-hosted-servers";
 import { createMockLicense } from "./mock-license";
 import { createMockLinkAccount } from "./mock-link-account";
 import { createMockMessaging } from "./mock-messaging";
+import { createMockNearWallet } from "./mock-near-wallet";
+import { createMockNotificationRules } from "./mock-notification-rules";
 import { createMockOnePasswordConnector } from "./mock-onepassword-connector";
 import { createMockPasswordManagers } from "./mock-password-managers";
 import { createMockProviderRuntimes, type MockProviderRuntimeOptions } from "./mock-provider-runtimes";
@@ -264,6 +307,7 @@ import { createMockReferral } from "./mock-referral";
 import { mockRoutineCalendar } from "./mock-routine-calendar";
 import { createMockRoutineFeed } from "./mock-routine-feed";
 import { type MockRoutineResultsOptions, mockRoutineResults } from "./mock-routine-results";
+import { DYNAMIC_DUO_PLAN, mockServerRecap } from "./mock-server-recap";
 import { applySidebarLayoutAction } from "./mock-sidebar-layout";
 import { createMockSkills, type MockSkillsOptions } from "./mock-skills";
 import { createMockStorage } from "./mock-storage";
@@ -304,12 +348,36 @@ export interface MockOpenBotOptions
   routineRuns?: Record<string, RoutineRun[]>;
   workflows?: MockWorkflowSeed[];
   crm?: MockCrmSeed;
+  email?: MockEmailSeed;
+  dashboard?: DashboardSnapshot;
+  dashboardPages?: DashboardPageView[];
   customProviders?: CustomProviderSummary[];
   conversationReads?: Record<string, ConversationReadState>;
   runtimeSnapshot?: AgentRuntimeSnapshot;
   storyForeignAgent?: boolean;
   channels?: MockChannelSeed[];
   sidebarLayout?: SidebarLayoutSnapshot;
+  googleAppsUsage?: GoogleAppsUsage;
+}
+
+export function previewGoogleAppsUsage(changes: Partial<GoogleAppsUsage> = {}): GoogleAppsUsage {
+  const month = googleAppsMonth(new Date());
+  return {
+    month,
+    resetsAt: googleAppsMonthEnd(month),
+    freeCalls: GOOGLE_APPS_FREE_CALLS,
+    callsPerCredit: GOOGLE_APPS_CALLS_PER_CREDIT,
+    calls: { gmail: 900, calendar: 240, drive: 100 },
+    paidCredits: 15,
+    limitCredits: GOOGLE_APPS_DEFAULT_LIMIT,
+    stopped: null,
+    ...changes,
+  };
+}
+
+function googleAppsStopAfterLimit(usage: GoogleAppsUsage, limitCredits: number | null): GoogleAppsUsage["stopped"] {
+  if (usage.stopped !== "limit") return usage.stopped;
+  return limitCredits === null || limitCredits > usage.paidCredits ? null : "limit";
 }
 
 export interface MockSentMessage {
@@ -465,6 +533,7 @@ const PREVIEW_BROWSERS: ExternalLinkBrowsers = {
 
 const MOCK_MCP_TOOL_COUNTS: Record<string, number> = { "Local SQLite": 12, Linear: 1, Figma: 6 };
 const MOCK_MCP_SIGN_IN_URL = "https://mcp.granola.ai/mcp";
+const MOCK_THREAD_NAMING_MS = 2_400;
 
 export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBotControls {
   const appInfo = clone(options.appInfo ?? STORY_APP_INFO);
@@ -472,6 +541,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     options.setupState ?? { completed: true, preferredProvider: "codex", preferredModel: null },
   );
   const grantedComputerUsePermissions = new Set<MacPermissionId>();
+  let terminalSeq = 1;
+  const terminalOutputListeners = new Set<(output: TerminalOutput) => void>();
   let backgroundProcesses: BackgroundProcess[] = [
     {
       id: "48210:1",
@@ -505,16 +576,29 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   let approvalAutomation = clone<ApprovalAutomationPreference>(DEFAULT_APPROVAL_AUTOMATION_PREFERENCE);
   let busyMessageMode: BusyMessageModePreference = { mode: DEFAULT_BUSY_MESSAGE_MODE };
   let agentDefaults: AgentDefaults = { ...DEFAULT_AGENT_DEFAULTS };
-  const hostTurnLimits = createMockHostTurnLimits();
+  const emailSendersWithoutAsking = new Set<string>();
+  const hostTurnLimits = createMockHostTurnLimits(() => emitAgentEvent({ type: "host-turn-limits-changed" }));
   let agentMemoryLimit: AgentMemoryLimitPreference = { limit: DEFAULT_AGENT_MEMORY_LIMIT };
   let memoryReview: MemoryReviewPreference = { interval: DEFAULT_MEMORY_REVIEW_INTERVAL };
   let skillLearning: SkillLearningPreference = { mode: DEFAULT_SKILL_LEARNING_MODE };
   let browsingMemory: BrowsingMemoryPreference = { ...DEFAULT_BROWSING_MEMORY_PREFERENCE };
+  let remoteChatContent: RemoteChatContentPreference = { ...DEFAULT_REMOTE_CHAT_CONTENT_PREFERENCE };
+  const remoteChatContentListeners = new Set<(change: RemoteChatContentChange) => void>();
   let machineAlerts: MachineAlertSettings = { ...DEFAULT_MACHINE_ALERT_SETTINGS, diskPercent: 80 };
   let promptCacheTtl: PromptCacheTtlSetting = { ...DEFAULT_PROMPT_CACHE_TTL };
   let claudeUserSetup: ClaudeUserSetupSetting = { ...DEFAULT_CLAUDE_USER_SETUP };
   let cacheExpiryCompaction: CacheExpiryCompactionSetting = { ...DEFAULT_CACHE_EXPIRY_COMPACTION };
-  let claudeCompactWindow: ClaudeCompactWindowSetting = { ...DEFAULT_CLAUDE_COMPACT_WINDOW };
+  let backgroundCompaction: BackgroundCompactionSetting = { ...DEFAULT_BACKGROUND_COMPACTION };
+  let promptSuggestions: PromptSuggestionsSetting = { ...DEFAULT_PROMPT_SUGGESTIONS };
+  let voiceAudioProviders: string[] = [];
+  let mediaApprovalCredits: MediaApprovalCreditsSetting = { ...DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING };
+  let googleAppsUsage: GoogleAppsUsage = clone(options.googleAppsUsage ?? previewGoogleAppsUsage());
+  let contextCompactionSizes: ContextCompactionSizes = {
+    sizes: CONTEXT_COMPACTION_SIZE_PROVIDERS.map((provider) => ({
+      provider,
+      tokens: provider === "claude" ? DEFAULT_CLAUDE_COMPACT_WINDOW.tokens : DEFAULT_CONTEXT_COMPACTION_SIZE,
+    })),
+  };
   const providerVariables = new Map<
     ProviderEnvironmentProvider,
     { name: string; value: string; sensitive: boolean }[]
@@ -532,6 +616,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     keepAwake: false,
     keepAwakeOnBattery: false,
     quitGuard: "working",
+    useGpu: true,
+    useGpuAtStart: true,
   };
   let languagePreference = clone<AppLanguagePreference>(options.languagePreference ?? { language: "system" });
   const languageListeners = new Set<(preference: AppLanguagePreference) => void>();
@@ -571,6 +657,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       }),
     };
     emitAgentEvent({ type: "status", status: clone(agentStatus) });
+    emitAgentEvent({ type: "provider-accounts-changed", parts: ["accounts"] });
     return agentStatus;
   };
   let agents = clone(options.agents ?? STORY_AGENT_SUMMARIES);
@@ -581,6 +668,11 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     agentNotificationLevels.set(key, levels);
     return levels;
   };
+  const notificationRules = createMockNotificationRules({
+    agentIds: (serverId) =>
+      (serverId === storyForeignServerId ? [...agents, STORY_FOREIGN_AGENT] : agents).map((agent) => agent.id),
+    channelIds: () => (options.channels ?? []).map((seed) => seed.channel.id),
+  });
   const notificationLevelsSnapshot = (levels: ReadonlyMap<string, ServerNotificationLevel>) => ({
     server: null,
     agents: [...levels].map(([agentId, level]) => ({ agentId, level })),
@@ -689,7 +781,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     redirectUrl: "http://127.0.0.1:28417/mcp-auth",
     app: mcpSignInApps[mcpServerId] ?? null,
   });
-  let sidebarPins: SidebarPinsSnapshot = { items: [], updatedAt: null };
+  let sidebarPins: SidebarPinsSnapshot = { items: [], folderItems: [], updatedAt: null };
   let sidebarLayout: SidebarLayoutSnapshot = clone(
     options.sidebarLayout ?? {
       revision: 0,
@@ -702,7 +794,12 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   const models = clone(options.models ?? STORY_MODELS);
   const snapshots = clone(options.snapshots ?? STORY_SNAPSHOTS);
   let updateStatus = clone(options.updateStatus ?? STORY_UPDATE_STATUS);
-  let updatePreference: UpdatePreference = { autoDownload: true, allowRemoteUpdates: true, autoInstall: false };
+  let updatePreference: UpdatePreference = {
+    autoDownload: true,
+    allowRemoteUpdates: true,
+    autoInstall: false,
+    earlyAccess: false,
+  };
   const usage = clone(options.usage ?? STORY_USAGE);
   const usageResets = new Map<string, number>();
   let agentCounter = agents.length;
@@ -988,6 +1085,18 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     emitAgentEvent({ type: "agent-tasks-changed", snapshot: taskList(agentId) });
   }
 
+  function nameTaskLater(task: AgentTask, text: string): void {
+    const words = text.trim().split(/\s+/).slice(0, 5).join(" ");
+    if (!words) return;
+    task.naming = true;
+    setTimeout(() => {
+      if (!task.naming) return;
+      delete task.naming;
+      task.title = words.charAt(0).toUpperCase() + words.slice(1);
+      emitTasks(task.agentId);
+    }, MOCK_THREAD_NAMING_MS);
+  }
+
   const messagePins = new Map<string, { messageId: string; pinnedAt: string; pinnedBy: MessagePinner }[]>(
     Object.entries(clone(options.pinnedMessages ?? {})).map(([key, entries]) => [
       key,
@@ -1102,6 +1211,35 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     emitTasks(agentId);
     return task;
   }
+
+  const builderTasks = new Map<string, AgentTask>();
+  let builderRuntime: WorkflowBuilderRuntime = { provider: "codex", model: "gpt-6-luna", reasoningEffort: "low" };
+  const builderSession = (workflowId: string): WorkflowBuilderSession => {
+    const task = builderTasks.get(workflowId);
+    return { agentId: WORKFLOW_BUILDER_AGENT_ID, ...builderRuntime, task: task ? clone(task) : null };
+  };
+  const workflowBuilder = (
+    workflows: OpenBotDesktopApi["workflows"],
+  ): Pick<OpenBotDesktopApi["workflows"], "builderOpen" | "builderSend" | "builderRuntime"> => ({
+    builderOpen: async (input) => {
+      await workflows.get(input.workflowId);
+      return builderSession(input.workflowId);
+    },
+    builderSend: async (input) => {
+      const detail = await workflows.get(input.workflowId);
+      const existing = builderTasks.get(input.workflowId);
+      const task = existing ?? createTask(WORKFLOW_BUILDER_AGENT_ID, detail.summary.title);
+      builderTasks.set(input.workflowId, task);
+      if (task.closedAt) Object.assign(task, { closedAt: null, state: "idle" });
+      runTaskTurn(task, input.text);
+      return clone(task);
+    },
+    builderRuntime: async ({ workflowId, ...runtime }) => {
+      await workflows.get(workflowId);
+      builderRuntime = runtime;
+      return builderSession(workflowId);
+    },
+  });
 
   function runTaskTurn(task: AgentTask, text: string, replyToMessageId: string | null = null): QueuedMessageReceipt {
     if (task.closedAt) throw new Error(sourceText("error.backend.threadArchived"));
@@ -1249,6 +1387,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     limitPolicy?: Routine["limitPolicy"];
     missedPolicy?: Routine["missedPolicy"];
     runIn?: Routine["runIn"];
+    checkScript?: Routine["checkScript"];
   }): Routine {
     const now = new Date().toISOString();
     const routineId = crypto.randomUUID();
@@ -1262,6 +1401,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       limitPolicy: input.limitPolicy ?? "wait",
       missedPolicy: input.missedPolicy ?? "skip",
       runIn: input.runIn ?? "chat",
+      ...(input.checkScript ? { checkScript: input.checkScript } : {}),
       trigger: {
         id: crypto.randomUUID(),
         routineId,
@@ -1326,6 +1466,11 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       throw error;
     }
   }
+
+  const { answer: answerDashboardPage, ...dashboardPagesStorage } = createMockDashboardPages(
+    options.dashboardPages ?? mockDashboardPages(),
+    () => emitAgentEvent({ type: "dashboard-pages-changed" }),
+  );
 
   const api: OpenBotDesktopApi = {
     getAppInfo: async () => clone(appInfo),
@@ -1424,6 +1569,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     onOpenSettings: () => () => undefined,
     onOpenUpdateSettings: () => () => undefined,
     openChatWindow: async () => undefined,
+    openEmailWindow: async () => undefined,
+    openDashboardWindow: async () => undefined,
     getChatWindows: async () => [],
     onChatWindows: () => () => undefined,
     onQuitShortcutHint: () => () => undefined,
@@ -1436,6 +1583,23 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       setFrame: async () => undefined,
       onShown: () => () => undefined,
     },
+    screenAsk: {
+      configure: async () => "unavailable",
+      previewShortcut: async () => "unavailable",
+      open: async () => undefined,
+      takeSnapshot: async () => {
+        throw new Error("Screen selection requires the desktop app.");
+      },
+      ready: async () => undefined,
+      rememberDraft: async () => undefined,
+      setSending: async () => undefined,
+      showChat: async () => undefined,
+      openMainChat: async () => undefined,
+      onFocusChat: () => () => undefined,
+      onWatch: () => () => undefined,
+      publishReplies: async () => undefined,
+      onReplies: () => () => undefined,
+    },
     agentDock: {
       publishPresentation: async () => undefined,
       getPresentation: async () => null,
@@ -1447,6 +1611,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       setExtent: async () => undefined,
       setXWayland: async () => undefined,
       onCloseChat: () => () => undefined,
+      onScreenChat: () => () => undefined,
       listDisplays: async () => [{ id: 1, label: "Built-in Retina Display", primary: true, internal: true }],
       drag: async () => undefined,
       onMoved: () => () => undefined,
@@ -1460,6 +1625,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       publishPresentation: async (presentation) => {
         dynamicIslandPresentation = clone(presentation);
       },
+      requestPublishWake: async () => undefined,
+      onPublishWake: () => () => undefined,
       getPresentation: async () => clone(dynamicIslandPresentation),
       getBuiltInDisplayGeometry: async () => ({ width: 192, height: 32 }),
       openBrowserTakeover: async () => undefined,
@@ -1482,12 +1649,35 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         backgroundProcesses = backgroundProcesses.filter((process) => process.id !== id);
       },
     },
+    terminal: {
+      open: async ({ agentId }) => ({
+        agentId,
+        cwd: "~/OpenBot/Agents/preview",
+        data: "$ ",
+        seq: terminalSeq,
+        running: true,
+      }),
+      write: async ({ agentId, data }) => {
+        terminalSeq += 1;
+        const output = { agentId, data: data.replaceAll("\r", "\r\n$ "), seq: terminalSeq };
+        for (const listener of terminalOutputListeners) listener(output);
+      },
+      resize: async () => undefined,
+      onOutput: (listener) => {
+        terminalOutputListeners.add(listener);
+        return () => terminalOutputListeners.delete(listener);
+      },
+      onExit: () => () => undefined,
+    },
     computerUse: {
       getState: async () => computerUseState(),
+      hasScreenRecordingAccess: async () => grantedComputerUsePermissions.has("screen-recording"),
+      reopenPermissionPane: async () => undefined,
       openPermissionPane: async (permission) => {
         grantedComputerUsePermissions.add(permission);
         return computerUseState();
       },
+      setPermissionGuideVisible: async () => undefined,
       closePermissionHelp: async () => undefined,
       getPermissionApp: async () => null,
       startPermissionAppDrag: async () => undefined,
@@ -1611,6 +1801,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
                 email: null,
                 state: "connected",
                 message: null,
+                ...(agentProviderDescriptor(provider).accountApiKeySignIn ? { usesApiKey: true } : {}),
               },
             ],
       );
@@ -1634,15 +1825,19 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         changeProviderAccounts(provider, (accounts) => accounts.filter((account) => account.id !== accountId)),
       );
     },
-    setProviderAccountPool: async ({ provider, enabled, leftOut }) => {
+    setProviderAccountPool: async ({ provider, enabled, leftOut, strategy }) => {
       agentStatus = {
         ...agentStatus,
         providers: agentStatus.providers?.map((row) => {
           if (row.id !== provider) return row;
-          const { accountPool: _old, ...rest } = row;
+          const { accountPool: old, ...rest } = row;
           if (!enabled) return rest;
           const inUse = row.accounts?.find((account) => !leftOut.includes(account.id))?.id ?? null;
-          return { ...rest, accountPool: { leftOut: [...leftOut], inUse } };
+          const kept = strategy ?? old?.strategy;
+          return {
+            ...rest,
+            accountPool: { leftOut: [...leftOut], inUse, ...(kept ? { strategy: kept } : {}), accountModels: true },
+          };
         }),
       };
       return clone(agentStatus);
@@ -1697,12 +1892,16 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     providerRuntimes: mockProviderRuntimes.providerRuntimes,
     openUrl: async () => undefined,
     voice: mockVoice.voice,
-    workflows: mockWorkflows(
-      options.workflows ?? [],
-      (workflowId) => emitAgentEvent({ type: "workflows-changed", workflowId }),
-      () => emitAgentEvent({ type: "workflow-folders-changed" }),
-    ),
+    workflows: (() => {
+      const workflows = mockWorkflows(
+        options.workflows ?? [],
+        (workflowId) => emitAgentEvent({ type: "workflows-changed", workflowId }),
+        () => emitAgentEvent({ type: "workflow-folders-changed" }),
+      );
+      return { ...workflows, ...workflowBuilder(workflows) };
+    })(),
     crm: mockCrm(options.crm ?? {}, () => emitAgentEvent({ type: "crm-changed" })),
+    email: mockEmail(options.email ?? mockEmailDemo(), (type) => emitAgentEvent({ type })),
     routineResults: mockRoutineResults(routines, options, (agentId) =>
       emitAgentEvent({ type: "routines-changed", agentId }),
     ),
@@ -1752,6 +1951,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     },
     githubConnector: createMockGitHubConnector(),
     linkAccount: createMockLinkAccount(),
+    nearWallet: createMockNearWallet(),
     onePasswordConnector: createMockOnePasswordConnector(),
     bitwardenConnector: createMockBitwardenConnector(),
     passwordManagers: createMockPasswordManagers(),
@@ -2179,6 +2379,12 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         clone(serverId === storyForeignServerId ? withStoryForeignProvider(agentStatus) : agentStatus),
       getRuntimeSnapshot: async () => clone(runtimeSnapshot),
       getHostAnalytics: async (input) => mockHostAnalytics(input, agents),
+      getMemberMessageStats: async () => null,
+      getServerRecap: async () =>
+        mockServerRecap(
+          DYNAMIC_DUO_PLAN,
+          agents.map((agent) => ({ id: agent.id, name: agent.name })),
+        ),
       getAnalytics: async (input) => {
         const agent = agents.find((entry) => entry.id === input.agentId);
         if (!agent) throw new Error("Agent not found.");
@@ -2228,6 +2434,10 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         else levels.set(agentId, level);
         return notificationLevelsSnapshot(levels);
       },
+      getNotificationRules: notificationRules.getNotificationRules,
+      setNotificationDefaults: notificationRules.setNotificationDefaults,
+      setNotificationException: notificationRules.setNotificationException,
+      removeNotificationException: notificationRules.removeNotificationException,
       readAgentSessionSettings: async (agentId) => clone(previewSessionSettings(agentId)),
       setAgentSessionSetting: async ({ agentId, settingId, value }) => {
         const settings = previewSessionSettings(agentId);
@@ -2368,6 +2578,16 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         await api.agent.updateAgent(input);
         return api.agent.getAgentPlanCard(input.agentId);
       },
+      getAgentEmailSend: async (agentId) => {
+        if (!agents.some((candidate) => candidate.id === agentId)) throw new Error("Agent not found");
+        const { enabled } = await api.email.settings();
+        return { emailEnabled: enabled, sendWithoutAsking: enabled && emailSendersWithoutAsking.has(agentId) };
+      },
+      updateAgentEmailSend: async ({ agentId, sendWithoutAsking }) => {
+        if (sendWithoutAsking) emailSendersWithoutAsking.add(agentId);
+        else emailSendersWithoutAsking.delete(agentId);
+        return api.agent.getAgentEmailSend(agentId);
+      },
       getAgentBuiltinMemory: async (agentId) => {
         const agent = agents.find((candidate) => candidate.id === agentId);
         if (!agent) throw new Error("Agent not found");
@@ -2376,6 +2596,28 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       updateAgentBuiltinMemory: async (input) => {
         await api.agent.updateAgent(input);
         return api.agent.getAgentBuiltinMemory(input.agentId);
+      },
+      getAgentMemorySource: async (agentId) => {
+        const agent = agents.find((candidate) => candidate.id === agentId);
+        if (!agent) throw new Error("Agent not found");
+        const source = agentExternalMemory(agent);
+        return {
+          memory: agentMemoryChoice(agent),
+          account: source
+            ? { mcpServerId: source.mcpServerId, name: AGENT_MEMORY_APP_NAMES[source.app], signedIn: true }
+            : null,
+        };
+      },
+      updateAgentMemorySource: async (input) => {
+        await api.agent.updateAgent({
+          agentId: input.agentId,
+          memory: input.memory !== "off",
+          memorySource:
+            isAgentMemoryApp(input.memory) && input.mcpServerId
+              ? { app: input.memory, mcpServerId: input.mcpServerId }
+              : null,
+        });
+        return api.agent.getAgentMemorySource(input.agentId);
       },
       getAgentFastMode: async (agentId) => {
         const agent = agents.find((candidate) => candidate.id === agentId);
@@ -2458,6 +2700,10 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       setBrowserComputerSharing: async () => {
         throw new Error(sourceText("error.team.agentSettingsUnsupported"));
       },
+      getComputerAccess: async () => null,
+      setComputerAccess: async () => {
+        throw new Error(sourceText("error.team.agentSettingsUnsupported"));
+      },
       saveBrowserProxy: async ({ proxyId, previousAddress, keepPassword, address }) => {
         const parsed = parseBrowserProxyAddress(address);
         if (parsed === null) throw new Error(sourceText("error.backend.browserProxyAddressInvalid"));
@@ -2529,6 +2775,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       uninstallAgentSkill: (input) => mockSkills.skills.uninstall(input),
       setAgentSkillEnabled: (input) => mockSkills.skills.setEnabled(input),
       readGithubSkills: (link) => mockSkills.readGithub(link),
+      listLibrarySkills: () => mockSkills.listLibrary(),
+      deleteLibrarySkills: (input) => mockSkills.deleteLibrary(input),
       addMarketplaceAgent: async (input) => {
         const { agent } = await api.marketplaceAgents.install(input);
         return { id: agent.id, name: agent.name };
@@ -2537,6 +2785,12 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         const { agent } = await api.agentTemplates.install(input);
         return { id: agent.id, name: agent.name };
       },
+      manageOpenBotMcp: async () => ({
+        grants: [],
+        agents: [],
+        activity: [],
+        actions: ["tasks", "control"],
+      }),
       listMcpServers: async () => clone(mcpServers),
       saveMcpServer: async ({ config }) => {
         const normalized = normalizeMcpConfig(config);
@@ -2618,13 +2872,22 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         return mcpSignInAppState(mcpServerId);
       },
       getSidebarPins: async () => clone(sidebarPins),
-      setSidebarPins: async ({ items }) => {
-        sidebarPins = { items: clone(items), updatedAt: new Date().toISOString() };
+      setSidebarPins: async ({ items, folderItems }) => {
+        sidebarPins = {
+          items: clone(items),
+          folderItems: clone(folderItems ?? sidebarPins.folderItems ?? []),
+          updatedAt: new Date().toISOString(),
+        };
         emitAgentEvent({ type: "sidebar-pins-changed", ...clone(sidebarPins) });
         return clone(sidebarPins);
       },
-      seedSidebarPins: async ({ items }) => {
-        if (sidebarPins.updatedAt === null) sidebarPins = { items: clone(items), updatedAt: new Date().toISOString() };
+      seedSidebarPins: async ({ items, folderItems }) => {
+        if (sidebarPins.updatedAt === null)
+          sidebarPins = {
+            items: clone(items),
+            folderItems: clone(folderItems ?? []),
+            updatedAt: new Date().toISOString(),
+          };
         return clone(sidebarPins);
       },
       getSidebarLayout: async () => clone(sidebarLayout),
@@ -2738,9 +3001,15 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           allowNewChat,
           quickAcknowledgement,
           chatColor,
+          liveVoice,
+          spokenVoice,
+          memorySource,
           ...updates
         } = input;
-        const updated: ClientAgentSummary = { ...current, ...updates };
+        const updated: ClientAgentSummary = withAgentVoiceChange(
+          { ...current, ...updates },
+          { live: liveVoice, spoken: spokenVoice },
+        );
         const flags = { allowAutomation, allowNewChat, quickAcknowledgement };
         for (const key of AGENT_DEFAULT_KEYS) {
           const flag = flags[key];
@@ -2757,12 +3026,22 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         else if (taskLimit) updated.taskLimit = taskLimit;
         if (chatColor === null) delete updated.chatColor;
         else if (chatColor) updated.chatColor = chatColor;
+        if (memorySource === null) delete updated.memorySource;
+        else if (memorySource) updated.memorySource = memorySource;
         if (updates.fastMode !== undefined && !(updates.fastMode && updates.ultrafast)) delete updated.ultrafast;
         if (!updated.fastMode) delete updated.ultrafast;
         agents = agents.map((agent) => (agent.id === updated.id ? updated : agent));
         emitAgentEvent({ type: "agents-changed", agents });
         emitTasks(updated.id);
         return clone(updated);
+      },
+      setAgentVoices: async (input: AgentVoiceChanges) => {
+        const entries = new Map(input.agents.map((entry) => [entry.agentId, entry]));
+        agents = agents.map((agent) => {
+          const entry = entries.get(agent.id);
+          return entry ? withAgentVoiceChange(agent, entry) : agent;
+        });
+        emitAgentEvent({ type: "agents-changed", agents });
       },
       setAvatar: async (input: SetAgentAvatarInput) => {
         const current = agents.find((agent) => agent.id === input.agentId);
@@ -2889,8 +3168,10 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       updateRoutine: async (input) => {
         const current = routines.get(input.agentId)?.find((routine) => routine.id === input.routineId);
         if (!current) throw new Error("Routine not found");
+        const { checkScript: savedCheckScript, ...kept } = current;
         const updated: Routine = {
-          ...current,
+          ...kept,
+          ...(input.checkScript === null || savedCheckScript === undefined ? {} : { checkScript: savedCheckScript }),
           ...(input.name === undefined ? {} : { name: input.name.trim() }),
           ...(input.instruction === undefined ? {} : { instruction: input.instruction.trim() }),
           ...(input.active === undefined ? {} : { active: input.active }),
@@ -2969,9 +3250,14 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         const snapshot = clone(getSnapshot(input.agentId));
         const limit = Math.min(input.limit ?? 50, 100);
         const anchor = input.anchor;
-        const cursorIndex =
-          anchor?.type === "before" ? snapshot.messages.findIndex((message) => message.id === anchor.cursor) : -1;
-        const end = cursorIndex >= 0 ? cursorIndex : snapshot.messages.length;
+        let end = snapshot.messages.length;
+        if (anchor?.type === "before") {
+          const index = snapshot.messages.findIndex((message) => message.id === anchor.cursor);
+          if (index >= 0) end = index;
+        } else if (anchor?.type === "around") {
+          const index = snapshot.messages.findIndex((message) => message.id === anchor.messageId);
+          end = index < 0 ? 0 : Math.min(snapshot.messages.length, Math.max(0, index - Math.floor(limit / 2)) + limit);
+        }
         const start = Math.max(0, end - limit);
         const messages = snapshot.messages.slice(start, end);
         return {
@@ -3118,7 +3404,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       openSharedFile: async (_input: OpenSharedFileInput) => undefined,
       openWorkspaceFile: async (_input: OpenWorkspaceFileInput) => undefined,
       previewSharedFile: async (input: OpenSharedFileInput) => mockFilePreview(input.path, "shared-file"),
-      releaseFilePreview: async () => undefined,
+      releaseFilePreview: async (url) => URL.revokeObjectURL(url),
       addPreviewPage: async () => null,
       previewWorkspaceFile: async (input: OpenWorkspaceFileInput) => {
         if (!/\.[^/]+$/u.test(input.path)) throw new Error("Workspace path is not a file.");
@@ -3130,6 +3416,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           return runTaskTurn(findTask(input.agentId, input.taskId), input.text, input.replyToMessageId ?? null);
         const repeated = input.clientMessageId ? sentReceipts.get(input.clientMessageId) : undefined;
         if (repeated) return repeated;
+        answerDashboardPage(input.text);
         const messageId = `mock-message-${messageCounter++}`;
         const deliveryId = `mock-delivery-${messageCounter++}`;
         const turnId = `mock-turn-${messageCounter++}`;
@@ -3336,6 +3623,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       },
       startTask: async (input) => {
         const task = createTask(input.agentId, input.text);
+        nameTaskLater(task, input.text);
         runTaskTurn(task, input.text);
         return clone(task);
       },
@@ -3349,6 +3637,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         queues.set(input.agentId, queue);
         emitAgentEvent({ type: "queue-changed", snapshot: clone(queue) });
         const task = createTask(input.agentId, delivery.text);
+        nameTaskLater(task, delivery.text);
         runTaskTurn(task, delivery.text);
         return clone(task);
       },
@@ -3426,6 +3715,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       },
       renameTask: async (input) => {
         const task = findTask(input.agentId, input.taskId);
+        delete task.naming;
         Object.assign(task, { title: input.title, updatedAt: new Date().toISOString() });
         emitTasks(input.agentId);
       },
@@ -3541,6 +3831,14 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           status: "interrupted",
         });
       },
+      retryTurn: async (input) => {
+        emitAgentEvent({
+          type: "turn-started",
+          agentId: input.agentId,
+          threadId: getSnapshot(input.agentId).threadId ?? `thread-${input.agentId}`,
+          turnId: `${input.turnId}-retry`,
+        });
+      },
       clearContext: async (agentId: string) => {
         updateSnapshot(agentId, (snapshot) => {
           snapshot.messages.push({
@@ -3566,6 +3864,11 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       },
       respondToApproval: async () => undefined,
       readPendingApproval: async () => null,
+      readMediaApproval: async () => ({ media: null, hold: null }),
+      respondToMediaApproval: async () => undefined,
+      respondToCreditsHold: async () => null,
+      setCreditsAskMuted: async () => undefined,
+      readCreditsAskMuted: async () => ({ muted: false }),
       listPendingPrompts: async () => (runtimeSnapshot ? clone(runtimeSnapshot.pendingPrompts) : []),
       respondToBrowserSecret: async (input) => {
         for (const listener of agentListeners)
@@ -3581,6 +3884,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         agentListeners.add(scopedListener);
         return () => agentListeners.delete(scopedListener);
       },
+      onSyncChanged: () => () => undefined,
     },
     browser: mockBrowser.browser,
     update: {
@@ -3695,7 +3999,9 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       ...createMockHostSignalHome(),
       ...createMockHostVoiceModel(),
       ...hostTurnLimits,
+      ...createMockHostAgentLimit(() => agents.length),
       ...createMockHostPersonality(),
+      ...createMockHostSharedInstructions(),
       getAgentMemoryLimit: async () => hostAgentMemoryLimit(agentMemoryLimit),
       setAgentMemoryLimit: async (limit) => {
         if (!isAgentMemoryLimit(limit)) throw new Error("Agent memory limit is required.");
@@ -3720,6 +4026,16 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         browsingMemory = { enabled };
         return hostBrowsingMemory(browsingMemory);
       },
+      getRemoteChatContent: async () => hostRemoteChatContent(remoteChatContent),
+      setRemoteChatContent: async (enabled, serverId) => {
+        remoteChatContent = { enabled };
+        for (const listener of remoteChatContentListeners) listener({ serverId: serverId ?? LOCAL_SERVER_ID, enabled });
+        return hostRemoteChatContent(remoteChatContent);
+      },
+      onRemoteChatContent: (listener) => {
+        remoteChatContentListeners.add(listener);
+        return () => remoteChatContentListeners.delete(listener);
+      },
       getMachineAlerts: async () => clone(machineAlerts),
       setMachineAlerts: async (settings) => {
         machineAlerts = decodeMachineAlertSettings(settings);
@@ -3737,17 +4053,64 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         cacheExpiryCompaction = { enabled };
         return clone(cacheExpiryCompaction);
       },
+      getBackgroundCompaction: async () => clone(backgroundCompaction),
+      setBackgroundCompaction: async (enabled) => {
+        if (typeof enabled !== "boolean") throw new Error("Invalid background compaction setting.");
+        backgroundCompaction = { enabled };
+        return clone(backgroundCompaction);
+      },
+      getPromptSuggestions: async () => clone(promptSuggestions),
+      setPromptSuggestions: async (enabled) => {
+        if (typeof enabled !== "boolean") throw new Error("Invalid prompt suggestions setting.");
+        promptSuggestions = { enabled };
+        return clone(promptSuggestions);
+      },
+      getVoiceAudio: async () => ({
+        available: [...new Set(allModels().flatMap((model) => (model.hearsAudio ? [model.provider] : [])))],
+        enabled: [...voiceAudioProviders],
+      }),
+      setVoiceAudio: async ({ provider, enabled }: SetVoiceAudioInput) => {
+        voiceAudioProviders = enabled
+          ? [...new Set([...voiceAudioProviders, provider])]
+          : voiceAudioProviders.filter((candidate) => candidate !== provider);
+        return {
+          available: [...new Set(allModels().flatMap((model) => (model.hearsAudio ? [model.provider] : [])))],
+          enabled: [...voiceAudioProviders],
+        };
+      },
+      getMediaApprovalCredits: async () => clone(mediaApprovalCredits),
+      setMediaApprovalCredits: async (update) => {
+        const parsed = parseMediaApprovalCreditsUpdate(update);
+        if (!parsed) throw new Error("Invalid media approval credits.");
+        mediaApprovalCredits = { ...mediaApprovalCredits, ...parsed };
+        return clone(mediaApprovalCredits);
+      },
+      getGoogleAppsUsage: async () => clone(googleAppsUsage),
+      setGoogleAppsLimit: async (update) => {
+        const parsed = parseGoogleAppsLimitUpdate(update);
+        if (!parsed) throw new Error("Invalid Google apps limit.");
+        googleAppsUsage = {
+          ...googleAppsUsage,
+          limitCredits: parsed.limitCredits,
+          stopped: googleAppsStopAfterLimit(googleAppsUsage, parsed.limitCredits),
+        };
+        return clone(googleAppsUsage);
+      },
       getClaudeUserSetup: async () => clone(claudeUserSetup),
       setClaudeUserSetup: async (enabled) => {
         if (typeof enabled !== "boolean") throw new Error("Invalid Claude setup setting.");
         claudeUserSetup = { enabled };
         return clone(claudeUserSetup);
       },
-      getClaudeCompactWindow: async () => clone(claudeCompactWindow),
-      setClaudeCompactWindow: async (tokens) => {
-        if (!isClaudeCompactWindowTokens(tokens)) throw new Error("Invalid Claude compaction size.");
-        claudeCompactWindow = { tokens };
-        return clone(claudeCompactWindow);
+      getContextCompactionSizes: async () => clone(contextCompactionSizes),
+      setContextCompactionSize: async (value) => {
+        const update = decodeContextCompactionSizeUpdate(value);
+        contextCompactionSizes = {
+          sizes: contextCompactionSizes.sizes.map((size) =>
+            size.provider === update.provider ? { provider: size.provider, tokens: update.tokens } : size,
+          ),
+        };
+        return clone(contextCompactionSizes);
       },
       getProviderEnvironment: async (provider): Promise<ProviderEnvironment> => ({
         provider,
@@ -3817,7 +4180,13 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       },
       getAuditLog: async () => ({ entries: clone(serverAudit) }),
     },
-    storage: createMockStorage(() => emitAgentEvent({ type: "library-folders-changed" })),
+    storage: {
+      ...createMockStorage(() => emitAgentEvent({ type: "library-folders-changed" })),
+      ...createMockDashboard(options.dashboard ?? MOCK_DASHBOARD, (cards) =>
+        emitAgentEvent({ type: "dashboard-changed", cards }),
+      ),
+      ...dashboardPagesStorage,
+    },
     agentImport: {
       choose: async () => clone(AGENT_IMPORT_PREVIEW),
       apply: async ({ token, keys, channelKeys }) => {
@@ -3876,6 +4245,9 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         return clone({ agents: imported, skipped: [], channels: [], skippedChannels: [], warnings: [] });
       },
       discardHermes: async () => undefined,
+    },
+    t3Code: {
+      find: async () => ({ mcpUrl: "http://127.0.0.1:3773/mcp", version: "0.1.16" }),
     },
     instanceTransfer: {
       summary: async () =>

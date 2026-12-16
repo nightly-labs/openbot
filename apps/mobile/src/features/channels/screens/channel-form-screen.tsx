@@ -1,19 +1,20 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import { type ChannelDraft, type ChannelSummary, canAdministerServer, isChannelDraft } from "@openbot/contracts/ipc";
+import {
+  type ChannelDraft,
+  type ChannelRetryRule,
+  type ChannelSummary,
+  canAdministerServer,
+  isChannelDraft,
+} from "@openbot/contracts/ipc";
 import * as Crypto from "expo-crypto";
 import { router, useLocalSearchParams } from "expo-router";
 import { usePreventRemove } from "expo-router/react-navigation";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import BookBookmark from "lucide-react-native/icons/book-bookmark";
-import CalendarClock from "lucide-react-native/icons/calendar-clock";
-import Crown from "lucide-react-native/icons/crown";
-import Pencil from "lucide-react-native/icons/pencil";
-import Trash2 from "lucide-react-native/icons/trash";
-import Users from "lucide-react-native/icons/users";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useUniwind } from "uniwind";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { ChannelAvatar } from "@/features/channels/components/channel-avatar";
 import { ChannelContextActions } from "@/features/channels/components/channel-context-actions";
 import { ChannelFoldersRow } from "@/features/channels/components/channel-folders";
@@ -30,8 +31,12 @@ import { SheetCloseAction } from "@/shared/components/sheet-close-action";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
+import { type UnavailableCause, UnavailableView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
+import { useSaveFailure } from "@/shared/lib/save-failure";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
+import { BookBookmark, CalendarClock, Crown, Pencil, Trash2, Users } from "@/shared/ui/icons";
 import { useChannelAgentPicker } from "../model/channel-agent-picker";
 import { toggleChannelMember } from "../model/channel-draft";
 import type { MobileChannelStore } from "../model/channel-store";
@@ -54,6 +59,7 @@ export function ChannelFormScreen({ create = false }: { create?: boolean }) {
     current.servers.some((server) => server.id === serverId && server.state === "online"),
   );
   const available = state.supported && online && (create || Boolean(current));
+  const unavailableCause: UnavailableCause | null = !online ? "offline" : !state.supported ? "update" : null;
   if (!create && !last.current)
     return (
       <SheetScrollView>
@@ -70,6 +76,8 @@ export function ChannelFormScreen({ create = false }: { create?: boolean }) {
       channelId={channelId}
       channel={create ? undefined : (current ?? last.current)}
       available={available}
+      unavailableCause={unavailableCause}
+      retrySupported={state.canRetryTasks}
       pictureSupported={state.canSetPicture}
       contextActionsSupported={state.canUseContextActions}
       store={state.store}
@@ -83,6 +91,8 @@ function ChannelForm({
   channelId,
   channel,
   available,
+  unavailableCause,
+  retrySupported,
   pictureSupported,
   contextActionsSupported,
   store,
@@ -92,6 +102,8 @@ function ChannelForm({
   channelId: string;
   channel?: ChannelSummary;
   available: boolean;
+  unavailableCause: UnavailableCause | null;
+  retrySupported: boolean;
   pictureSupported: boolean;
   contextActionsSupported: boolean;
   store: MobileChannelStore;
@@ -107,7 +119,7 @@ function ChannelForm({
   const [edits, setEdits] = useState<Partial<ChannelDraft>>({});
   const [saving, setSaving] = useState(false);
   const [finished, setFinished] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const lock = useRef(false);
   const operation = useRef<{ signature: string; id: string } | null>(null);
   const base = channel ?? EMPTY_DRAFT;
@@ -121,9 +133,13 @@ function ChannelForm({
   };
   if (!draft.members.some((member) => member.agentId === draft.leadAgentId))
     draft.leadAgentId = draft.members[0]?.agentId ?? null;
-  const dirty = (["name", "title", "instructions", "members", "leadAgentId"] as const).some(
+  const [retryEdit, setRetryEdit] = useState<ChannelRetryRule>();
+  const rule = retryEdit ?? channel?.retryRule ?? "wait";
+  const ruleChanged = retrySupported && rule !== (channel?.retryRule ?? "wait");
+  const draftChanged = (["name", "title", "instructions", "members", "leadAgentId"] as const).some(
     (key) => JSON.stringify(draft[key]) !== JSON.stringify(base[key]),
   );
+  const dirty = draftChanged || ruleChanged;
   const valid = isChannelDraft(draft);
   const choices = useMemo(() => agents.filter((agent) => agent.serverId === serverId), [agents, serverId]);
   const agentsById = useMemo(() => new Map(choices.map((agent) => [agent.id, agent])), [choices]);
@@ -131,9 +147,8 @@ function ChannelForm({
   const [discarding, setDiscarding] = useState(false);
   usePreventRemove(!discarding && !finished && (dirty || saving), ({ repeat }) => {
     if (lock.current) return;
-    void haptics.notification("warning");
     const text = currentText();
-    Alert.alert(text.t("mobile.channel.discard.title"), text.t("mobile.channel.discard.body"), [
+    showConfirmSheet(text.t("mobile.channel.discard.title"), text.t("mobile.channel.discard.body"), [
       { text: text.t("mobile.channel.discard.keepEditing"), style: "cancel" },
       {
         text: text.t("mobile.channel.discard.discard"),
@@ -150,11 +165,11 @@ function ChannelForm({
     if (create) router.replace({ pathname: "/channel/[channelId]", params: { channelId, serverId } });
     else router.back();
   }, [finished, create, channelId, serverId]);
-  async function run(action: () => Promise<unknown>, close: boolean) {
+  async function run(action: () => Promise<unknown>, close: boolean, onFailure: (cause: unknown) => void) {
     if (lock.current || disabled) return;
     lock.current = true;
     setSaving(true);
-    setError(null);
+    clear();
     try {
       await action();
       void haptics.notification("success");
@@ -162,8 +177,7 @@ function ChannelForm({
       setEdits({});
       if (close) setFinished(true);
     } catch (cause) {
-      void haptics.notification("error");
-      setError(errorMessage(cause, t("mobile.channel.form.saveFailed")));
+      onFailure(cause);
     } finally {
       lock.current = false;
       setSaving(false);
@@ -175,15 +189,38 @@ function ChannelForm({
     if (operation.current?.signature !== signature) operation.current = { signature, id: Crypto.randomUUID() };
     const operationId = operation.current.id;
     void run(
-      () =>
-        store.command(serverId, {
-          type: "save",
-          operationId,
-          channelId,
-          draft: { ...draft, name: draft.name.trim() },
-          ...(!create ? { update: true } : {}),
-        }),
+      async () => {
+        if (draftChanged)
+          await store.command(serverId, {
+            type: "save",
+            operationId,
+            channelId,
+            draft: { ...draft, name: draft.name.trim() },
+            ...(!create ? { update: true } : {}),
+          });
+        if (ruleChanged)
+          await store.command(serverId, { type: "set-retry", channelId, operationId: Crypto.randomUUID(), rule });
+        setRetryEdit(undefined);
+      },
       create,
+      (cause) => {
+        fail(cause, errorMessage(cause, t("mobile.channel.form.saveFailed")));
+      },
+    );
+  }
+  function remove() {
+    void run(
+      () => store.command(serverId, { type: "archive", operationId: Crypto.randomUUID(), channelId }),
+      true,
+      (cause) => {
+        const text = currentText();
+        showFailureAlert(
+          cause,
+          "team",
+          text.t("mobile.channel.list.deleteFailed"),
+          text.errorMessage(cause, text.t("mobile.channel.list.deleteFailedBody")),
+        );
+      },
     );
   }
   const leadOptions = draft.members.flatMap((member) => {
@@ -252,6 +289,7 @@ function ChannelForm({
         onChangeText={(name) => setEdits((current) => ({ ...current, name }))}
         editable={!disabled}
         maxLength={INPUT_LIMITS.agentName}
+        error={dirty && draft.name.trim().length === 0 ? t("mobile.channel.form.invalidName") : undefined}
       />
       {!create ? (
         <>
@@ -313,6 +351,26 @@ function ChannelForm({
           </SettingsRow>
         ) : null}
       </SettingsSection>
+      {retrySupported && !create && !channel?.archived ? (
+        <SettingsSection title={t("mobile.channel.retry.settings")} footer={t("mobile.channel.retry.cost")}>
+          <View className="gap-2 p-4">
+            <Typography.Paragraph>{t("mobile.channel.retry.when")}</Typography.Paragraph>
+            <SettingsPicker<ChannelRetryRule>
+              value={rule}
+              enabled={!disabled}
+              dark={theme === "dark"}
+              fullWidth
+              label={t("mobile.channel.retry.when")}
+              options={[
+                { value: "wait", label: t("mobile.channel.retry.wait") },
+                { value: "backup", label: t("mobile.channel.retry.backup") },
+                { value: "lead", label: t("mobile.channel.retry.lead") },
+              ]}
+              onChange={(value) => setRetryEdit(value)}
+            />
+          </View>
+        </SettingsSection>
+      ) : null}
       {!create && !channel?.archived ? (
         <SettingsSection>
           <SettingsRow
@@ -343,6 +401,9 @@ function ChannelForm({
           serverId={serverId}
           channelId={channelId}
           channelName={channel.name}
+          memberKey={channel.members
+            .map((member) => `${member.agentId}:${agentsById.get(member.agentId)?.provider ?? ""}`)
+            .join(",")}
           store={store}
           available={available && !saving && !finished}
           canDeleteHistory={canAdministerServer(role)}
@@ -357,17 +418,9 @@ function ChannelForm({
               disclosure={false}
               onPress={() => {
                 const text = currentText();
-                Alert.alert(text.t("mobile.channel.form.deleteTitle"), text.t("mobile.channel.form.deleteBody"), [
+                showConfirmSheet(text.t("mobile.channel.form.deleteTitle"), text.t("mobile.channel.form.deleteBody"), [
                   { text: text.t("common.cancel"), style: "cancel" },
-                  {
-                    text: text.t("common.delete"),
-                    style: "destructive",
-                    onPress: () =>
-                      void run(
-                        () => store.command(serverId, { type: "archive", operationId: Crypto.randomUUID(), channelId }),
-                        true,
-                      ),
-                  },
+                  { text: text.t("common.delete"), style: "destructive", onPress: remove },
                 ]);
               }}
             >
@@ -378,13 +431,12 @@ function ChannelForm({
           ) : null}
         </SettingsSection>
       ) : null}
-      {!available ? <Typography.Paragraph>{t("mobile.channel.form.unavailable")}</Typography.Paragraph> : null}
-      {dirty && !valid ? (
-        <Typography.Paragraph accessibilityRole="alert" className="text-danger-text">
-          {t("mobile.channel.form.invalidName")}
-        </Typography.Paragraph>
-      ) : null}
-      <SaveError error={error} />
+      {available ? null : unavailableCause ? (
+        <UnavailableView cause={unavailableCause} />
+      ) : (
+        <Typography.Paragraph className="text-text-secondary">{t("mobile.channel.form.gone")}</Typography.Paragraph>
+      )}
+      <SaveError failure={failure} />
     </SheetScrollView>
   );
 }

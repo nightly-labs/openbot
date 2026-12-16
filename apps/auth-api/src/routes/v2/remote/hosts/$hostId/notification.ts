@@ -23,13 +23,13 @@ export const Route = createFileRoute("/v2/remote/hosts/$hostId/notification")({
             const push = readNotificationRelayPush(body);
             if (!push) return apiError(400, "invalid_notification", "The notification is invalid.");
             const controlPlane = requestRemoteControlPlane();
-            yield* controlPlane.authenticateHost(params.hostId, body.machineToken);
+            const sessionOpen = yield* controlPlane.checkHostSession(params.hostId, body.machineToken, push.sessionId);
             const relay = requestApnsRelay();
             if (!relay) return apiError(503, "notification_unavailable", "Notifications are not available.");
             if (!(yield* relay.allowNotification(params.hostId))) {
               return apiError(429, "rate_limited", "Too many notifications.");
             }
-            if (!(yield* controlPlane.sessionOpen(params.hostId, push.sessionId))) {
+            if (!(yield* sessionOpen)) {
               return apiError(410, "notification_gone", "The phone no longer receives notifications.");
             }
             switch (yield* relay.sender.sendNotification(push)) {

@@ -12,7 +12,9 @@ import {
   uiBlockOutcomeText,
   uiConfirmAnswersWithPreview,
 } from "@openbot/contracts/ui-blocks";
+import { localizeGmailSendCard } from "@openbot/i18n/source";
 import type { AgentProfile } from "@openbot/ui/data";
+import { HealthRequestCard } from "@openbot/ui/features/conversation/HealthRequestCard";
 import { MarkdownMessageText } from "@openbot/ui/features/conversation/MarkdownMessageText";
 import { UiBlockingBlock } from "@openbot/ui/features/conversation/ui-blocks/UiBlockingBlock";
 import type { VaultRequestScope } from "@openbot/ui/features/vault/VaultPanel";
@@ -30,6 +32,7 @@ export interface UiBlockPromptProps {
   onAnswer?: ((answers: Record<string, string[]>, options?: PromptAnswerOptions) => Promise<boolean>) | undefined;
   canEditPreview?: boolean | undefined;
   onUnsentPreviewChange?: ((text: string | undefined) => void) | undefined;
+  onUnsavedKeyChange?: ((save: (() => Promise<boolean>) | undefined) => void) | undefined;
   onAnswered?: (() => void) | undefined;
   elementRef?: ((element: HTMLElement | undefined) => void) | undefined;
 }
@@ -81,7 +84,10 @@ function apiKeyRequestOf(block: ConversationUiBlock): ApiKeyRequest | undefined 
 }
 
 export function UiBlockPrompt(props: UiBlockPromptProps) {
-  const { t, format, errorMessage, sourceText } = useText();
+  const { t, format, errorMessage, sourceText, locale } = useText();
+  const shownSpec = createMemo(() =>
+    props.block.spec.type === "confirm" ? localizeGmailSendCard(props.block.spec, locale()) : props.block.spec,
+  );
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<string>();
   const [sent, setSent] = createSignal<UiBlockState>();
@@ -92,7 +98,7 @@ export function UiBlockPrompt(props: UiBlockPromptProps) {
     const current = stored();
     if (current.status === "closed" && current.outcome) return { ...current, outcome: sourceText(current.outcome) };
     if (current.status !== "answered" || !current.response) return current;
-    const outcome = uiBlockOutcomeText(props.block.spec, current.response, format.list);
+    const outcome = uiBlockOutcomeText(shownSpec(), current.response, format.list);
     return outcome.trim() ? { ...current, outcome } : current;
   };
 
@@ -199,34 +205,54 @@ export function UiBlockPrompt(props: UiBlockPromptProps) {
     props.block.vault?.kind ?? (apiKeyRequest() ? "apiKey" : undefined);
 
   return (
-    <Show when={vaultRequest()} fallback={uiBlockCard()}>
-      {(kind) => (
-        <VaultRequestCard
-          kind={kind()}
+    <Show when={props.block.health} fallback={vaultOrBlockCard()}>
+      {(health) => (
+        <HealthRequestCard
           title={props.block.spec.title ?? ""}
-          agentName={props.agents.find((agent) => agent.id === props.agentId)?.name}
-          prefill={prefill()}
-          scope={apiKeyRequest()?.scope}
-          keyPlaceholder={apiKeyRequest()?.placeholder}
-          submitLabel={apiKeyRequest()?.submit}
+          request={health()}
           status={state().status}
-          closedOutcome={state().outcome}
-          saved={props.block.vault?.saved}
-          values={state().response?.values}
-          error={error()}
+          outcome={state().outcome}
           busy={busy()}
-          onSave={props.onAnswer ? saveVaultItem : undefined}
-          onSkip={props.onAnswer ? skip : undefined}
+          error={error()}
+          onDecline={props.onAnswer ? skip : undefined}
           elementRef={(element) => props.elementRef?.(element)}
         />
       )}
     </Show>
   );
 
+  function vaultOrBlockCard() {
+    return (
+      <Show when={vaultRequest()} fallback={uiBlockCard()}>
+        {(kind) => (
+          <VaultRequestCard
+            kind={kind()}
+            title={props.block.spec.title ?? ""}
+            agentName={props.agents.find((agent) => agent.id === props.agentId)?.name}
+            prefill={prefill()}
+            scope={apiKeyRequest()?.scope}
+            keyPlaceholder={apiKeyRequest()?.placeholder}
+            submitLabel={apiKeyRequest()?.submit}
+            status={state().status}
+            closedOutcome={state().outcome}
+            saved={props.block.vault?.saved}
+            values={state().response?.values}
+            error={error()}
+            busy={busy()}
+            onSave={props.onAnswer ? saveVaultItem : undefined}
+            onSkip={props.onAnswer ? skip : undefined}
+            onUnsavedKeyChange={props.onUnsavedKeyChange}
+            elementRef={(element) => props.elementRef?.(element)}
+          />
+        )}
+      </Show>
+    );
+  }
+
   function uiBlockCard() {
     return (
       <UiBlockingBlock
-        spec={props.block.spec}
+        spec={shownSpec()}
         state={state()}
         busy={busy()}
         error={error()}

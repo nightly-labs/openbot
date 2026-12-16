@@ -18,7 +18,7 @@ export type MarketplaceView =
   | { kind: "agent"; listing: MarketplaceAgentSummary; detail?: MarketplaceAgentDetail | undefined }
   | { kind: "agentGroup"; category: SkillCategory }
   | { kind: "skill"; listing: MarketplaceSkillSummary }
-  | { kind: "app"; id: string }
+  | { kind: "app"; id: string; setup?: boolean }
   | { kind: "appGroup"; category: SkillCategory }
   | { kind: "skillGroup"; group: SkillGroup }
   | { kind: "localSkill"; skillId: string }
@@ -115,6 +115,29 @@ export function createMarketplaceNavigation(): MarketplaceNavigation {
       }),
     reset: () => set((draft) => Object.assign(draft, initialState())),
   };
+}
+
+export function connectorOpensSetup(app: MarketplaceApp): boolean {
+  return app.kind === "connector" && (app.connector === "slack" || app.connector === "discord");
+}
+
+export function openAppSetup(nav: MarketplaceNavigation, id: string): void {
+  const view: MarketplaceView = { kind: "app", id, setup: true };
+  const top = nav.state.stack.at(-1);
+  if (top?.kind === "app" && top.id === id)
+    nav.set((draft) => {
+      draft.stack = [...draft.stack.slice(0, -1), view];
+      draft.missingApp = null;
+      draft.missingListing = null;
+    });
+  else nav.go(view);
+}
+
+export function consumeAppSetup(nav: MarketplaceNavigation, id: string): void {
+  nav.set((draft) => {
+    const top = draft.stack.at(-1);
+    if (top?.kind === "app" && top.id === id && top.setup) top.setup = false;
+  });
 }
 
 export function isMarketplaceTab(value: string): value is MarketplaceTab {

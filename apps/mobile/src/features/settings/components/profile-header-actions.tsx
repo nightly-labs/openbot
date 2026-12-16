@@ -1,6 +1,5 @@
 import { Stack } from "expo-router";
 import { useThemeColor } from "heroui-native/hooks";
-import EllipsisVertical from "lucide-react-native/icons/ellipsis-vertical";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { View } from "react-native";
 import { useUniwind } from "uniwind";
@@ -9,6 +8,7 @@ import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
+import { EllipsisVertical } from "@/shared/ui/icons";
 
 interface ProfileHeaderActionsProps {
   save: { dirty: boolean; canSave: boolean; pending: boolean; label: string; onSave: () => void };
@@ -51,7 +51,7 @@ export function ProfileHeaderActions({ save, onShare, onSignOut, disabled }: Pro
             accessibilityLabel={menuLabel}
             className="size-12 items-center justify-center rounded-full"
           >
-            <EllipsisVertical color={foreground} size={22} strokeWidth={2} />
+            <EllipsisVertical color={foreground} size={22} />
           </View>
         </MenuView>
       ),

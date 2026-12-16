@@ -36,6 +36,8 @@ export const messages = {
     one: "Verbunden · {count} Werkzeug",
     other: "Verbunden · {count} Werkzeuge",
   },
+  "mcp.test.noTools":
+    "Verbunden, aber der Server bietet keine Werkzeuge an. Prüfe in den Einstellungen des Dienstes, welche Werkzeuge aktiviert sind, und teste dann erneut.",
   "mcp.status.testing": "Wird getestet…",
   "mcp.status.failed": "Fehlgeschlagen",
   "mcp.status.enabled": "Aktiviert",
@@ -43,6 +45,7 @@ export const messages = {
   "mcp.status.signedIn": "Angemeldet",
   "mcp.status.signingIn": "Anmeldung läuft…",
   "mcp.status.signInNeeded": "Anmeldung nötig",
+  "mcp.status.signInAppNeeded": "Anmelde-App nötig",
   "mcp.status.refused": "Abgelehnt",
   "mcp.status.checkUrl": "URL prüfen",
   "mcp.status.noAnswer": "Keine Antwort",
@@ -71,6 +74,8 @@ export const messages = {
   "mcp.panel.commandDescription":
     "Nur das Programm. Dieses Feld wird beim Start nicht als Befehlszeile gelesen. Ein Wort wie serve-sqlite gehört deshalb unten in „Argumente“.",
   "mcp.panel.arguments": "Argumente",
+  "mcp.panel.argumentsDescription":
+    "Schreib jedes Argument in eine eigene Zeile, zum Beispiel -y in eine Zeile und den Paketnamen in die nächste. Ein Ordnerpfad mit Leerzeichen bleibt in einer Zeile.",
   "mcp.panel.addArgument": "Argument hinzufügen",
   "mcp.panel.argument": "Argument {position}",
   "mcp.panel.removeArgument": "Argument {position} entfernen",
@@ -98,7 +103,7 @@ export const messages = {
   "mcp.panel.value": "Wert",
   "mcp.panel.testTitle": "Test",
   "mcp.panel.testDescription":
-    "Verbindet sich einmal mit diesen Einstellungen und meldet die verfügbaren Werkzeuge. Nichts wird gespeichert oder aufbewahrt.",
+    "Verbindet sich einmal mit diesen Einstellungen und meldet die verfügbaren Werkzeuge. Die Servereinstellungen werden nicht gespeichert.",
   "mcp.panel.testConnection": "Verbindung testen",
   "mcp.panel.notTested": "Noch nicht getestet.",
   "mcp.panel.signIn": "Anmelden",
@@ -106,6 +111,7 @@ export const messages = {
   "mcp.panel.cancelSignIn": "Anmeldung abbrechen",
   "mcp.panel.useAddress": "Diese Adresse nutzen",
   "mcp.panel.signInTo": "Bei {name} anmelden",
+  "mcp.panel.noSignInNeeded": "{name} braucht keine Anmeldung. Es funktioniert bereits.",
   "mcp.panel.signInWaiting": {
     one: "Schließe die Anmeldung im Browser ab. OpenBot wartet höchstens {count} Minute.",
     other: "Schließe die Anmeldung im Browser ab. OpenBot wartet höchstens {count} Minuten.",

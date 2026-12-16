@@ -124,7 +124,11 @@ export const makeMessagesSocket = (config: SocketConfig) => {
 	/** Per-socket media host; updated whenever media_conn is fetched. Defaults to the public WhatsApp host. */
 	let mediaHost: string = DEF_MEDIA_HOST
 	const refreshMediaConn = async (forceGet = false): Promise<MediaConnInfo> => {
-		const media = await mediaConn
+		// OPENBOT PATCH: a failed media_conn query is not kept, or each later upload of the socket fails with its error.
+		const media = await mediaConn?.catch((err: unknown) => {
+			logger.warn({ err }, 'media_conn fetch failed, fetching again')
+			return undefined
+		})
 		if (!media || forceGet || new Date().getTime() - media.fetchDate.getTime() > media.ttl * 1000) {
 			mediaConn = (async () => {
 				const result = await query({
@@ -184,7 +188,8 @@ export const makeMessagesSocket = (config: SocketConfig) => {
 			node.attrs.t = unixTimestampSeconds().toString()
 		}
 
-		if (type === 'sender' && (isPnUser(jid) || isLidUser(jid))) {
+		// OPENBOT PATCH: a sender receipt for a bot chat names the bot as recipient, or WhatsApp delivers the message again.
+		if (type === 'sender' && (isPnUser(jid) || isLidUser(jid) || isJidMetaAI(jid))) {
 			node.attrs.recipient = jid
 			node.attrs.to = participant!
 		} else {

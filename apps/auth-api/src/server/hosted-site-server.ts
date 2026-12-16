@@ -8,10 +8,11 @@ import {
 } from "@openbot/contracts/hosted-sites";
 import { LICENSE_SITES_PER_USER } from "@openbot/contracts/license";
 import { Effect } from "effect";
-import { accountLicense, getServerEntitlement, serverPlanEntitledSql } from "./billing-entitlement";
+import { accountLicense, entitledServerIds, getServerEntitlement } from "./billing-entitlement";
 import { sha256 } from "./crypto";
 import { HOSTED_SITE_LIMITS, HostedSiteInputError } from "./hosted-site-contract";
 import { siteCall, siteFailure } from "./hosted-site-effects";
+import { replicaD1 } from "./observed-d1";
 
 export type HostedSiteScope =
   | { kind: "server"; userId: string; serverId: string }
@@ -59,10 +60,12 @@ function holdsSiteSlotSql(alias: string): string {
     ))`;
 }
 
-export const SERVER_SITE_LIMIT_SQL = `SELECT l.site_limit FROM server_site_limits l
-  LEFT JOIN remote_hosts h ON h.host_id = l.server_id AND h.owner_user_id = l.owner_user_id
-  LEFT JOIN hosted_servers hs ON hs.server_id = l.server_id AND hs.owner_user_id = l.owner_user_id
- WHERE l.server_id = ? AND (h.host_id IS NOT NULL OR hs.server_id IS NOT NULL)`;
+export const SERVER_SITE_LIMIT_SQL = "SELECT site_limit, owner_user_id FROM server_site_limits WHERE server_id = ?";
+
+export const SERVER_PRESENT_SQL = `SELECT EXISTS (SELECT 1 FROM remote_hosts WHERE host_id = ?1 AND owner_user_id = ?2)
+    OR EXISTS (SELECT 1 FROM hosted_servers WHERE server_id = ?1 AND owner_user_id = ?2) AS present`;
+
+const USER_SERVERS_SQL = "SELECT DISTINCT server_id FROM hosted_sites WHERE user_id = ? AND server_id IS NOT NULL";
 
 function customSiteLimitSql(server: string, owner: string): string {
   return `EXISTS (SELECT 1 FROM server_site_limits l WHERE l.server_id = ${server} AND l.owner_user_id = ${owner})`;
@@ -71,28 +74,68 @@ function customSiteLimitSql(server: string, owner: string): string {
 export type HostedSiteBucket =
   | { kind: "unlinked"; limit: number }
   | { kind: "server"; serverId: string; limit: number; custom: boolean }
-  | { kind: "shared"; serverId: string; limit: number };
+  | { kind: "shared"; serverId: string; limit: number; entitledServers: string };
 
 export function bucketServerId(bucket: HostedSiteBucket): string | null {
   return bucket.kind === "unlinked" ? null : bucket.serverId;
 }
+
+const serverSiteLimit = Effect.fn("HostedSites.serverSiteLimit")(function* (
+  database: D1Database,
+  hosts: D1Database,
+  serverId: string,
+) {
+  const limit = yield* siteCall(() =>
+    database.prepare(SERVER_SITE_LIMIT_SQL).bind(serverId).first<{ site_limit: number; owner_user_id: string }>(),
+  );
+  if (!limit) return null;
+  const server = yield* siteCall(() =>
+    hosts.prepare(SERVER_PRESENT_SQL).bind(serverId, limit.owner_user_id).first<{ present: number }>(),
+  );
+  return server?.present === 1 ? { site_limit: limit.site_limit } : null;
+});
+
+const entitledServers = Effect.fn("HostedSites.entitledServers")(function* (
+  database: D1Database,
+  billing: D1Database,
+  hosts: D1Database,
+  userId: string,
+  now: number,
+) {
+  const servers = yield* siteCall(() => database.prepare(USER_SERVERS_SQL).bind(userId).all<{ server_id: string }>());
+  const entitled = yield* entitledServerIds(
+    { database: billing, hosts },
+    servers.results.map((row) => row.server_id),
+    userId,
+    now,
+  ).pipe(Effect.mapError(siteFailure));
+  return JSON.stringify(entitled);
+});
 
 export const resolveHostedSiteBucket = Effect.fn("HostedSites.resolveBucket")(function* (
   database: D1Database,
   userId: string,
   serverId: string | null,
   now: number,
+  main: D1Database | null = null,
+  hosts: D1Database = main ?? database,
 ): Effect.fn.Return<HostedSiteBucket, import("./hosted-site-effects").HostedSiteFailure> {
   if (serverId === null) return { kind: "unlinked", limit: HOSTED_SITE_UNLINKED_LIMIT };
-  const custom = yield* siteCall(() =>
-    database.prepare(SERVER_SITE_LIMIT_SQL).bind(serverId).first<{ site_limit: number }>(),
-  );
+  const billing = main ?? database;
+  const custom = yield* serverSiteLimit(database, hosts, serverId);
   if (custom) return { kind: "server", serverId, limit: custom.site_limit, custom: true };
-  const entitlement = yield* getServerEntitlement(database, serverId, now).pipe(Effect.mapError(siteFailure));
+  const entitlement = yield* getServerEntitlement({ database: billing, hosts }, serverId, now).pipe(
+    Effect.mapError(siteFailure),
+  );
   if (entitlement) return { kind: "server", serverId, limit: siteLimitForPlan(entitlement.plan), custom: false };
-  const license = yield* accountLicense(database, userId, now).pipe(Effect.mapError(siteFailure));
+  const license = yield* accountLicense(billing, userId, now).pipe(Effect.mapError(siteFailure));
   const limit = license?.entitled ? license.users * LICENSE_SITES_PER_USER : HOSTED_SITE_SHARED_FREE_LIMIT;
-  return { kind: "shared", serverId, limit };
+  return {
+    kind: "shared",
+    serverId,
+    limit,
+    entitledServers: yield* entitledServers(database, billing, hosts, userId, now),
+  };
 });
 
 export interface SqlPart {
@@ -100,15 +143,15 @@ export interface SqlPart {
   binds: (string | number | null)[];
 }
 
-function bucketMemberSql(bucket: HostedSiteBucket, alias: string, now: number): SqlPart {
+function bucketMemberSql(bucket: HostedSiteBucket, alias: string): SqlPart {
   if (bucket.kind === "unlinked") return { sql: `${alias}.server_id IS NULL`, binds: [] };
   if (bucket.kind === "server") return { sql: `${alias}.server_id = ?`, binds: [bucket.serverId] };
   const server = `${alias}.server_id`;
   const owner = `${alias}.user_id`;
   return {
     sql: `${server} IS NOT NULL AND NOT ${customSiteLimitSql(server, owner)}
-      AND NOT ${serverPlanEntitledSql(server, owner)}`,
-    binds: [now],
+      AND ${server} NOT IN (SELECT value FROM json_each(?))`,
+    binds: [bucket.entitledServers],
   };
 }
 
@@ -118,7 +161,7 @@ function bucketSlotCountSql(
   excludeSiteId: string | null,
   now: number,
 ): SqlPart {
-  const member = bucketMemberSql(bucket, "x", now);
+  const member = bucketMemberSql(bucket, "x");
   return {
     sql: `(SELECT COUNT(*) FROM hosted_sites x
       WHERE x.user_id = ? AND ${member.sql} AND x.id IS NOT ? AND ${holdsSiteSlotSql("x")})`,
@@ -135,6 +178,13 @@ function accountSlotCountSql(userId: string, excludeSiteId: string | null, now: 
   };
 }
 
+export function liveUploadClaimsSql(alias: string, now: number): SqlPart {
+  return {
+    sql: `CASE WHEN ${alias}last_upload_claim_at <= ? THEN 0 ELSE ${alias}in_flight_uploads END`,
+    binds: [now - HOSTED_SITE_LIMITS.uploadClaimLeaseMs],
+  };
+}
+
 export function idleNewSiteUploadsSql(
   bucket: HostedSiteBucket,
   userId: string,
@@ -142,15 +192,16 @@ export function idleNewSiteUploadsSql(
   idleBefore: number,
   count: number,
 ): SqlPart {
-  const member = bucketMemberSql(bucket, "x", now);
+  const member = bucketMemberSql(bucket, "x");
+  const live = liveUploadClaimsSql("d.", now);
   return {
     sql: `SELECT d.id, d.site_id FROM site_deployments d JOIN hosted_sites x ON x.id = d.site_id
-      WHERE d.user_id = ? AND d.status = 'uploading' AND d.base_deployment_id IS NULL AND d.in_flight_uploads = 0
+      WHERE d.user_id = ? AND d.status = 'uploading' AND d.base_deployment_id IS NULL AND (${live.sql}) = 0
         AND d.upload_expires_at > ? AND x.user_id = ? AND x.status = 'uploading' AND ${member.sql}
         AND MAX(d.created_at, COALESCE(
           (SELECT MAX(f.uploaded_at) FROM site_upload_files f WHERE f.deployment_id = d.id), 0)) <= ?
       ORDER BY d.created_at LIMIT ?`,
-    binds: [userId, now, userId, ...member.binds, idleBefore, count],
+    binds: [userId, ...live.binds, now, userId, ...member.binds, idleBefore, count],
   };
 }
 
@@ -222,9 +273,47 @@ export const adoptUnlinkedHostedSites = Effect.fn("HostedSites.adoptUnlinked")(f
   userId: string,
   serverId: string,
   now: number,
+  main: D1Database | null = null,
+  hosts: D1Database = main ?? database,
 ) {
-  const bucket = yield* resolveHostedSiteBucket(database, userId, serverId, now);
+  const unlinked = yield* siteCall(() =>
+    replicaD1(database)
+      .prepare(
+        `SELECT 1 FROM hosted_sites
+         WHERE user_id = ? AND status = 'active' AND expires_at > ? AND server_id IS NULL LIMIT 1`,
+      )
+      .bind(userId, now)
+      .first(),
+  );
+  if (!unlinked) return 0;
+  const bucket = yield* resolveHostedSiteBucket(database, userId, serverId, now, main, hosts);
   const count = bucketSlotCountSql(bucket, userId, null, now);
+  return yield* adoptLinkedHostedSites(database, hosts, userId, serverId, now, bucket.limit, count);
+});
+
+function hostUnauthorized(): HostedSiteInputError {
+  return new HostedSiteInputError(401, "host_unauthorized", "The server credential is invalid.");
+}
+
+const adoptLinkedHostedSites = Effect.fn("HostedSites.adoptLinked")(function* (
+  database: D1Database,
+  hosts: D1Database,
+  userId: string,
+  serverId: string,
+  now: number,
+  limit: number,
+  count: SqlPart,
+) {
+  const host = yield* siteCall(() =>
+    hosts
+      .prepare(
+        `SELECT (SELECT h.created_at FROM remote_hosts h WHERE h.host_id = ?1 AND h.owner_user_id = ?2) AS created_at,
+                EXISTS (SELECT 1 FROM hosted_servers hs WHERE hs.server_id = ?1) AS hosted`,
+      )
+      .bind(serverId, userId)
+      .first<{ created_at: number | null; hosted: number }>(),
+  );
+  if (!host || host.created_at === null || host.hosted === 1) return 0;
   const result = yield* siteCall(() =>
     database
       .prepare(
@@ -232,18 +321,14 @@ export const adoptUnlinkedHostedSites = Effect.fn("HostedSites.adoptUnlinked")(f
          WHERE id IN (
            SELECT s.id FROM hosted_sites s
            WHERE s.user_id = ? AND s.server_id IS NULL AND s.status = 'active' AND s.expires_at > ?
-             AND s.created_at <= (SELECT h.created_at FROM remote_hosts h WHERE h.host_id = ? AND h.owner_user_id = ?)
-             AND NOT EXISTS (SELECT 1 FROM hosted_servers hs WHERE hs.server_id = ?)
+             AND s.created_at <= ?
            ORDER BY s.updated_at DESC
            LIMIT max(0, ? - ${count.sql})
-         )`,
+         )
+         RETURNING id`,
       )
-      .bind(serverId, userId, now, serverId, userId, serverId, bucket.limit, ...count.binds)
-      .run(),
+      .bind(serverId, userId, now, host.created_at, limit, ...count.binds)
+      .all(),
   );
-  return result.meta.changes ?? 0;
+  return result.results.length;
 });
-
-function hostUnauthorized(): HostedSiteInputError {
-  return new HostedSiteInputError(401, "host_unauthorized", "The server credential is invalid.");
-}

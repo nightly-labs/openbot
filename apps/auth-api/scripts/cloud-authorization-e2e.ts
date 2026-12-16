@@ -213,6 +213,19 @@ function sessionState(database: DatabaseSync, sessionId: string) {
   };
 }
 
+function membershipRevokedEvents(database: DatabaseSync, membershipId: string) {
+  return Number(
+    database
+      .prepare(
+        `SELECT count(*) AS count FROM remote_auth_events
+          WHERE json_extract(payload, '$.type') = 'remote-membership-revoked'
+            AND json_extract(payload, '$.hostId') = ? AND json_extract(payload, '$.membershipId') = ?
+            AND json_type(payload, '$.revokedAt') = 'integer'`,
+      )
+      .get(HOST_ID, membershipId)?.count,
+  );
+}
+
 function openSession(database: DatabaseSync, sessionId: string, userId: string, now: number) {
   database
     .prepare(
@@ -254,13 +267,16 @@ async function aRoleChangeKeepsTheHostConnected() {
   await Effect.runPromise(remote.changeMembership(owner.id, { hostId: HOST_ID, membershipId: id, revoke: true }));
   const revoked = hostEpoch(database);
   const session = sessionState(database, "session-revoke");
+  const membershipEvents = membershipRevokedEvents(database, id);
   check(
-    "a removal still changes the host auth epoch",
-    revoked.authEpoch === before.authEpoch + 1 &&
-      revoked.epochEvents === before.epochEvents + 1 &&
+    "a removal keeps the host auth epoch and revokes only the removed membership",
+    membershipStatus(database, member.id).startsWith("revoked") &&
+      revoked.authEpoch === before.authEpoch &&
+      revoked.epochEvents === before.epochEvents &&
+      membershipEvents === 1 &&
       !session.open &&
       session.endedEvents === 1,
-    { before, revoked, session },
+    { before, revoked, membershipEvents, session },
   );
 }
 

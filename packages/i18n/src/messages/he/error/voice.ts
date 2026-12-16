@@ -3,6 +3,11 @@ import type { messages as source } from "../../en/error/voice";
 
 export const messages = {
   "error.voice.downloadFailed": "לא ניתן להוריד את מודל הקול. יש לנסות שוב.",
+  "error.voice.downloadUnreachable":
+    "OpenBot לא הצליח להתחבר ל-huggingface.co כדי להוריד את מודל הקול. יש לבדוק את חיבור האינטרנט ואת הגדרות ה-Proxy ולנסות שוב.",
+  "error.voice.downloadDiskSpace": "אין מספיק שטח דיסק פנוי בשביל מודל הקול. יש לפנות מקום ולנסות שוב.",
+  "error.voice.downloadDamaged": "ההורדה של מודל הקול פגומה. יש לנסות שוב.",
+  "error.voice.downloadUnavailable": "huggingface.co לא יכול לשלוח את מודל הקול כרגע. יש לנסות שוב מאוחר יותר.",
   "error.voice.downloadStopped": "הורדת מודל הקול הופסקה.",
   "error.voice.removeBusy": "יש להמתין לסיום תמלול הקול ואז להסיר את המודל.",
   "error.voice.removeFailed": "לא ניתן להסיר את מודל הקול. יש לנסות שוב.",
@@ -11,6 +16,8 @@ export const messages = {
   "error.voice.transcriptionTimedOut": "תמלול הקול חרג מהזמן המותר.",
   "error.voice.prepareRequired": "תמלול קול מקומי אינו זמין. יש להריץ `bun run voice:prepare` ולהפעיל מחדש את OpenBot.",
   "error.voice.transcriptionFailed": "OpenBot לא הצליח לתמלל את ההקלטה הזו.",
+  "error.voice.notUnderstood":
+    "OpenBot לא הצליח להבין את ההקלטה הזו. יש לדבר שוב או לבדוק את השפה ואת מודל זיהוי הדיבור בהגדרות ← קול.",
   "error.voice.videoModelMissing": "לא הוגדר מודל זיהוי דיבור להקלטות בהגדרות ← קול.",
   "error.voice.videoModelMissingServer":
     "לא הוגדר מודל זיהוי דיבור בשרת הזה. בעלים או מנהל יכולים להגדיר מודל בהגדרות השרת, בזיהוי דיבור.",
@@ -31,8 +38,11 @@ export const messages = {
   "error.voice.live.timedOut": "הקול החי של Codex לא התחיל בזמן. יש לנסות שוב.",
   "error.voice.live.failed": "הקול החי נעצר: {reason}",
   "error.voice.live.disconnected": "הקול החי התנתק.",
+  "error.voice.live.connectionLost": "הקול החי איבד את החיבור. בטלו את השתקת המיקרופון כדי להפעיל אותו שוב.",
+  "error.voice.live.startFailed":
+    "לא ניתן היה להפעיל את הקול החי. יש לנסות שוב מאוחר יותר, או לכבות את הקול החי בהגדרות כדי לדבר בקול. סיבה: {reason}",
   "error.voice.live.hostFailed":
-    "Codex בשרת לא הצליח להפעיל את הקול החי. בקשו מהבעלים לעדכן את Codex במחשב הזה ולהיכנס עם ChatGPT, ואז נסו שוב.",
+    "השרת לא הצליח להפעיל את הקול החי. אם הוא מריץ גרסה ישנה של OpenBot, בקשו מהבעלים לעדכן את OpenBot במחשב הזה ואז נסו שוב. או כבו את הקול החי בהגדרות כדי לדבר בקול.",
   "error.voice.live.signIn": "יש להתחבר ל-Codex עם חשבון ChatGPT כדי להשתמש בקול חי.",
   "error.voice.live.chooseAccount":
     "חשבון ChatGPT זה לא יכול להשתמש בקול חי. בהגדרות ← קול יש לבחור חשבון שהמינוי שלו כולל קול.",
@@ -40,9 +50,21 @@ export const messages = {
   "error.voice.live.refused":
     "OpenAI סירבה להפעיל קול חי. יש לנסות שוב מאוחר יותר, או לכבות את הקול החי בהגדרות כדי לדבר בקול.",
   "error.voice.live.off": "הקול החי של Codex כבוי. אפשר להפעיל אותו בהגדרות ← קול.",
+  "error.voice.geminiLive.off": "הקול החי של Gemini כבוי. אפשר להפעיל אותו בהגדרות ← קול.",
+  "error.voice.geminiLive.serverKeyRequired":
+    "בשרת הזה אין מפתח Gemini API. הבעלים או מנהל יכולים להוסיף אותו בהגדרות השרת ← ברירות מחדל של סוכנים.",
+  "error.voice.geminiLive.serverKeyRejected":
+    "Google לא קיבל את מפתח Gemini API של השרת הזה. הבעלים או מנהל יכולים לשנות אותו בהגדרות השרת ← ברירות מחדל של סוכנים.",
+  "error.voice.geminiLive.unavailable": "מפתח Gemini API הזה לא יכול להשתמש ב-Gemini 4 Live.",
+  "error.voice.geminiLive.failed": "לא ניתן היה להפעיל את הקול החי של Gemini: {reason}",
+  "error.voice.geminiLive.badAnswer": "Google שלחה תשובה ש-OpenBot לא יכול לקרוא. אפשר לנסות שוב.",
+  "error.voice.geminiLive.connectionLost":
+    "הקול החי של Gemini איבד את החיבור. יש לבטל את השתקת המיקרופון כדי להפעיל אותו שוב.",
   "error.voice.server.routeOff": "שרת הקול לא הוגדר לכך. יש לבדוק את הגדרות ← קול.",
   "error.voice.server.keyRefused": "{host} דחה את מפתח ה-API.",
   "error.voice.server.invalidAnswer": "{host} לא שלח תשובה תואמת OpenAI.",
   "error.voice.server.invalidAudio": "{host} שלח אודיו ש-OpenBot לא יכול להשמיע. יש להשתמש בשרת ששולח WAV.",
   "error.voice.server.tooLarge": "התשובה מ-{host} גדולה מדי.",
+  "error.voice.server.modelUnsupported":
+    "{host} לא יכול לתמלל עם {model}. יש לבחור מודל הכתבה אחר לשרת הקול בהגדרות ← קול.",
 } as const satisfies PartialTranslation<typeof source>;

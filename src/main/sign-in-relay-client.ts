@@ -232,9 +232,11 @@ export class SignInRelayClient {
       noPort: () => new Error("The sign-in relay listener was given no port."),
       receive: (url) => {
         const state = url.searchParams.get("state");
-        return state !== null && this.deliver(state, url.search.slice(1))
+        if (state === null || relayCallbackQuery(url.href, state) === null)
+          return { status: 400, message: "error.mcp.redirectNotSignIn" };
+        return this.deliver(state, url.search.slice(1))
           ? { status: 200, message: "error.mcp.redirectRelayed" }
-          : { status: 400, message: "error.mcp.redirectNoSignIn" };
+          : { status: 400, message: "error.mcp.redirectNotWaiting" };
       },
     }).catch((error: unknown) => {
       logger.warn("OpenBot could not listen for a relayed sign-in, so only a pasted address works:", toLogValue(error));

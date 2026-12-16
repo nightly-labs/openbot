@@ -1,3 +1,5 @@
+import { CUSTOM_WIDGET_EVENT_ITEM_TYPE_PREFIX } from "./custom-widgets";
+import { NO_ANSWER_NOTICE_ITEM_TYPE } from "./ipc-conversation-events";
 import type { ConversationMessage } from "./ipc-conversation-messages";
 
 export function sortConversationMessages(messages: ConversationMessage[]): ConversationMessage[] {
@@ -78,10 +80,12 @@ function messageTime(message: ConversationMessage): number {
   return Number.isFinite(timestamp) ? timestamp : Number.MAX_SAFE_INTEGER;
 }
 
-function turnMessageRank(message: ConversationMessage): 0 | 1 | 2 | 3 {
+function turnMessageRank(message: ConversationMessage): 0 | 1 | 2 | 3 | 4 {
   if (message.exchange?.direction === "incoming" || message.author === "user") return 0;
+  if (message.author === "system" && message.itemType === NO_ANSWER_NOTICE_ITEM_TYPE) return 4;
   if (message.author === "assistant" && (message.itemType === "commentary" || message.itemType === "plan")) return 1;
   if (message.exchange?.direction === "outgoing") return 2;
   if (message.author === "assistant") return 3;
+  if (message.itemType?.startsWith(CUSTOM_WIDGET_EVENT_ITEM_TYPE_PREFIX)) return 3;
   return 2;
 }

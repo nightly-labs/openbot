@@ -2,13 +2,40 @@ import type { AvatarColor } from "@openbot/contracts/ipc";
 import type { AccountSession } from "@openbot/contracts/mobile-connect";
 import { isDynamicRecord, isFunction } from "@openbot/contracts/runtime-values";
 import type { Effect } from "effect";
+import type { AccountLive } from "./account-live-object";
+import type { ApnsProviderToken } from "./apns-provider-token-object";
 import type { AuthStoreError } from "./d1-auth-repository";
 import type { EmailDeliveryError } from "./email-delivery";
+import type { HostCopySink } from "./host-copy-sink-object";
+import { hostD1Main } from "./host-d1";
+import type { HostState } from "./host-state-object";
 import { observedD1 } from "./observed-d1";
 import type { SmtpContactMessage, SmtpFailure, SmtpLicenseMessage, SmtpWelcomeMessage } from "./smtp-email-delivery";
+import type { TruthCounterSink } from "./truth-counter-sink-object";
 
 export interface WorkerBindings {
   DB: D1Database;
+  BILLING_DB?: D1Database;
+  BILLING_D1_MODE?: string;
+  BILLING_OBJECT_MODE?: string;
+  BILLING_OBJECT_COMPARE_SAMPLE?: string;
+  BILLING_D1_COMPARE_SAMPLE?: string;
+  BILLING_D1_BACKFILL_ROWS?: string;
+  BILLING_D1_REPLICA_READS?: string;
+  APPS_DB?: D1Database;
+  APPS_D1_MODE?: string;
+  APPS_D1_COMPARE_SAMPLE?: string;
+  APPS_D1_BACKFILL_ROWS?: string;
+  APPS_D1_REPLICA_READS?: string;
+  HOST_DB?: D1Database;
+  HOST_D1_MODE?: string;
+  HOST_D1_COMPARE_SAMPLE?: string;
+  HOST_D1_BACKFILL_ROWS?: string;
+  SIGNIN_DB?: D1Database;
+  SIGNIN_D1_MODE?: string;
+  SIGNIN_D1_MAIN_READS?: string;
+  SIGNIN_D1_COMPARE_SAMPLE?: string;
+  CF_VERSION_METADATA?: WorkerVersionMetadata;
   AVATARS: R2Bucket;
   SKILLS: R2Bucket;
   SITES: R2Bucket;
@@ -19,11 +46,24 @@ export interface WorkerBindings {
   GITHUB_TOKEN_RATE_LIMITER: RateLimit;
   LIVE_ACTIVITY_RATE_LIMITER?: RateLimit;
   FEEDBACK_RATE_LIMITER?: RateLimit;
+  WATCH_TICKET_RATE_LIMITER?: RateLimit;
+  AUTH_IP_RATE_LIMITER?: RateLimit;
+  AUTH_TICKET_IP_RATE_LIMITER?: RateLimit;
+  CONTACT_IP_RATE_LIMITER?: RateLimit;
+  NEAR_RELAY_RATE_LIMITER?: RateLimit;
+  NEAR_CREATE_RATE_LIMITER?: RateLimit;
   AUTH_EXPOSE_DEVELOPMENT_CODE?: string;
+  BROWSER_EXTENSION_IDS?: string;
   EMAIL_SMTP_HOST?: string;
   EMAIL_SMTP_PORT?: string;
   EMAIL_SMTP_USERNAME?: string;
   EMAIL_SMTP_PASSWORD?: string;
+  EMAIL_SMTP_OVERFLOW_USERNAME?: string;
+  EMAIL_SMTP_OVERFLOW_PASSWORD?: string;
+  EMAIL_SMTP_OVERFLOW_2_USERNAME?: string;
+  EMAIL_SMTP_OVERFLOW_2_PASSWORD?: string;
+  EMAIL_SMTP_OVERFLOW_3_USERNAME?: string;
+  EMAIL_SMTP_OVERFLOW_3_PASSWORD?: string;
   EMAIL_FROM?: string;
   EMAIL_REPLY_TO?: string;
   EMAIL_LICENSE_FROM?: string;
@@ -33,13 +73,19 @@ export interface WorkerBindings {
   EMAIL_DELIVERY_WEBHOOK_URL?: string;
   EMAIL_DELIVERY_WEBHOOK_SECRET?: string;
   SKILLS_ADMIN_TOKEN?: string;
-  MEDIA_API_URL?: string;
-  MEDIA_API_KEY?: string;
-  MEDIA_API_TASKS_URL?: string;
-  MEDIA_API_TASKS_KEY?: string;
+  MEDIA_GATEWAY?: Fetcher;
+  NEAR_INTENTS_PARTNER_KEY?: string;
+  NEAR_INTENTS_AGENT_API_URL?: string;
   SITE_OPERATIONS_ADMIN_TOKEN?: string;
   SERVER_CLAIMS_ADMIN_TOKEN?: string;
+  CF_ACCESS_TEAM_DOMAIN?: string;
+  CF_ACCESS_ADMIN_AUD?: string;
+  STORE_REVIEW_EMAIL?: string;
+  STORE_REVIEW_CODE?: string;
   SITE_REPORT_HASH_SECRET?: string;
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
+  ACCESS_TOKEN_LIFETIME_MINUTES?: string;
   COMPANY_SIGN_IN_SECRET?: string;
   HOSTED_ARCHIVE_KEY_SECRET?: string;
   B2_WORKER_KEY_ID_EU?: string;
@@ -54,9 +100,55 @@ export interface WorkerBindings {
   REMOTE_SIGNAL_HOMES?: string;
   REMOTE_SIGNAL_HOME_LOCATIONS?: string;
   REMOTE_SIGNAL_HOME_COUNTRIES?: string;
+  REMOTE_SIGNAL_SPREAD_HOMES?: string;
+  REMOTE_SIGNAL_REBALANCE_HOMES?: string;
   REMOTE_AUTH_WEBHOOK_URL?: string;
   REMOTE_AUTH_WEBHOOK_URLS?: string;
   REMOTE_AUTH_WEBHOOK_SECRET?: string;
+  HOST_STATE?: DurableObjectNamespace<HostState>;
+  HOST_STATE_MODE?: string;
+  HOST_TRUTH_MODE?: string;
+  HOST_TRUTH_SAMPLE?: string;
+  HOST_TRUTH_SWEEP?: string;
+  HOST_TRUTH_READ_WAIT_MS?: string;
+  HOST_TRUTH_SOURCE?: string;
+  HOST_LIVE_PUSH?: string;
+  ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
+  ACCOUNT_LIVE_TICKETS?: string;
+  ACCOUNT_LIVE_HOSTS?: string;
+  HOST_LIST_COPY_MODE?: string;
+  SESSION_START_TICKET?: string;
+  ACCOUNT_LIVE_SIGN_IN_STATE?: string;
+  EXTENSION_SIGN_IN_LIST_MODE?: string;
+  SESSION_TRUTH_MODE?: string;
+  SESSION_TRUTH_SOURCE?: string;
+  AUTH_EVENT_PUSH?: string;
+  SESSION_DIRECTORY_FILL?: string;
+  SESSION_TRUTH_COMPARE_SAMPLE?: string;
+  SESSION_TRUTH_SWEEP_USERS?: string;
+  SESSION_TRUTH_READ_WAIT_MS?: string;
+  SESSION_TRUTH_FAR_READ_WAIT_MS?: string;
+  ACTIVITY_TRUTH_MODE?: string;
+  TICKET_TRUTH_MODE?: string;
+  MEMBERSHIP_TRUTH_MODE?: string;
+  TICKET_TRUTH_SAMPLE?: string;
+  TICKET_TRUTH_READ_WAIT_MS?: string;
+  APNS_PROVIDER_TOKEN?: DurableObjectNamespace<ApnsProviderToken>;
+  TRUTH_COUNTERS?: DurableObjectNamespace<TruthCounterSink>;
+  HOST_COPY_SINK?: DurableObjectNamespace<HostCopySink>;
+  TRUTH_COUNTER_SINK?: string;
+  TRUTH_LOCAL_CACHE?: string;
+  TRUTH_LOCAL_CACHE_TTL_S?: string;
+  SIGNAL_ROUTE_CACHE?: string;
+  SIGNAL_ROUTE_CACHE_TTL_S?: string;
+  SERVER_WALLET_CACHE?: string;
+  TOKEN_OWNER_READS?: string;
+  CATALOG_CACHE?: string;
+  SITE_UPLOAD_BATCH_READS?: string;
+  HOSTED_SERVER_D1_CUTS?: string;
+  TRUTH_ADD_BACK_CUTS?: string;
+  SESSION_FEED_SHARED?: string;
+  TRUTH_OBJECT_RESTORE?: string;
   SIGNAL_ENTRY_ZONE_ID?: string;
   SIGNAL_ENTRY_DNS_TOKEN?: string;
   SLACK_ROUTE_PRIVATE_JWK?: string;
@@ -75,6 +167,8 @@ export interface WorkerBindings {
   TELEGRAM_BOT_USERNAME?: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
+  RESEND_WEBHOOK_SECRET?: string;
+  SES_EVENTS_TOPIC_ARN?: string;
   VIES_REQUESTER_VAT_ID?: string;
   LICENSE_TRIAL_END?: string;
   BILLING_COUNTRY_REQUIRED?: string;
@@ -85,6 +179,11 @@ export interface WorkerBindings {
   BOAT_API_KEY?: string;
   BOAT_WEBHOOK_SECRET?: string;
   HOSTED_POOL_ALERT_WEBHOOK_URL?: string;
+  CONTABO_CLIENT_ID?: string;
+  CONTABO_CLIENT_SECRET?: string;
+  CONTABO_API_USER?: string;
+  CONTABO_API_PASSWORD?: string;
+  CONTABO_POOL_AUTH_API_URL?: string;
   OPENPANEL_CLIENT_ID?: string;
   OPENPANEL_CLIENT_SECRET?: string;
   GITHUB_APP_CLIENT_ID?: string;
@@ -148,7 +247,7 @@ export function requireWorkerBindings(value: unknown): WorkerBindings {
   }
   const known = observedBindings.get(value);
   if (known) return known;
-  const observed = { ...value, DB: observedD1(value.DB) };
+  const observed = { ...value, DB: hostD1Main({ ...value, DB: observedD1(value.DB) }) };
   observedBindings.set(value, observed);
   return observed;
 }
@@ -168,6 +267,11 @@ export interface AuthUser {
   chatColor: AvatarColor | null;
 }
 
+export interface AnalyticsSetting {
+  enabled: boolean | null;
+  regionDefault: boolean | null;
+}
+
 export interface MobileAuthDevice {
   sessionId: string;
   name: string;
@@ -175,6 +279,7 @@ export interface MobileAuthDevice {
   connectedAt: number;
   lastActiveAt: number;
   via: "code" | "link";
+  connectLinkHostId?: string;
 }
 
 export interface MobileAuthDeviceIdentity {
@@ -236,6 +341,8 @@ export interface EmailChallengeRecord {
   deliveryState: EmailChallengeDeliveryState;
 }
 
+export type SessionReads = "replica" | "primary" | "strict";
+
 export interface AuthRepository {
   listAccountSessions(
     userId: string,
@@ -271,9 +378,24 @@ export interface AuthRepository {
     windowStart: number,
     limit: number,
   ): Effect.Effect<{ allowed: boolean; count: number; windowStart: number }, AuthStoreError>;
-  authenticate(sessionToken: string, now: number): Effect.Effect<AuthUser | null, AuthStoreError>;
-  authenticateDesktopSession(sessionToken: string, now: number): Effect.Effect<AuthUser | null, AuthStoreError>;
+  authenticate(sessionToken: string, now: number, reads?: SessionReads): Effect.Effect<AuthUser | null, AuthStoreError>;
+  authenticateDesktopSession(
+    sessionToken: string,
+    now: number,
+    reads?: SessionReads,
+  ): Effect.Effect<AuthUser | null, AuthStoreError>;
+  authenticateSessionId(
+    sessionId: string,
+    userId: string,
+    now: number,
+    reads?: SessionReads,
+  ): Effect.Effect<AuthUser | null, AuthStoreError>;
+  sessionForToken(
+    sessionToken: string,
+    now: number,
+  ): Effect.Effect<{ sessionId: string; user: AuthUser; expiresAt: number } | null, AuthStoreError>;
   revokeSession(sessionToken: string, now: number): Effect.Effect<void, AuthStoreError>;
+  forgetSessionToken(sessionToken: string, now: number): Effect.Effect<void, AuthStoreError>;
   revokeMobileSession(sessionToken: string, now: number): Effect.Effect<boolean, AuthStoreError>;
   updateUserName(userId: string, name: string, now: number): Effect.Effect<AuthUser, AuthStoreError>;
   updateUserAnalytics(
@@ -282,6 +404,8 @@ export interface AuthRepository {
     answeredAt: number,
     now: number,
   ): Effect.Effect<AuthUser, AuthStoreError>;
+  readUserAnalytics(userId: string): Effect.Effect<AnalyticsSetting | null, AuthStoreError>;
+  recordUserAnalyticsRegion(userId: string, onByDefault: boolean): Effect.Effect<void, AuthStoreError>;
   updateUserChatColor(
     userId: string,
     chatColor: AvatarColor | null,
@@ -340,7 +464,11 @@ export interface AuthRepository {
     session: { id: string; token: string; expiresAt: number };
     device: MobileAuthDeviceIdentity;
   }): Effect.Effect<MobileAuthSessionResult | null, AuthStoreError>;
-  authenticateMobileSession(sessionToken: string, now: number): Effect.Effect<AuthUser | null, AuthStoreError>;
+  authenticateMobileSession(
+    sessionToken: string,
+    now: number,
+    reads?: SessionReads,
+  ): Effect.Effect<AuthUser | null, AuthStoreError>;
   listMobileAuthDevices(
     userId: string,
     now: number,

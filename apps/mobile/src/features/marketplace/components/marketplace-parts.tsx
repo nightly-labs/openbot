@@ -1,7 +1,6 @@
 import { Image } from "expo-image";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import CircleCheck from "lucide-react-native/icons/circle-check";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -11,6 +10,7 @@ import { SettingsRow } from "@/features/settings/components/settings-content";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
+import { CircleCheck } from "@/shared/ui/icons";
 import { CATEGORY_LABELS, KIND_SINGULAR_LABELS, type MarketplaceListing } from "../model/marketplace-listings";
 import { ListingGradient } from "./listing-gradient";
 
@@ -83,7 +83,7 @@ export function ListingRow({
       leading={<ListingIcon listing={listing} size={40} />}
       supportingText={[subtitle, listing.description].filter(Boolean).join(" — ")}
       accessibilityLabel={installed ? t("mobile.marketplace.row.installed", { name: listing.name }) : listing.name}
-      trailing={installed ? <CircleCheck color={success} size={20} strokeWidth={2} /> : undefined}
+      trailing={installed ? <CircleCheck color={success} size={20} /> : undefined}
       onPress={onPress}
     >
       <Typography.Paragraph numberOfLines={1} style={typeScale.rowTitle}>
@@ -153,7 +153,7 @@ export function AgentCard({
           >
             {meta}
           </Typography.Paragraph>
-          {installed ? <CircleCheck color={success} size={16} strokeWidth={2.2} /> : null}
+          {installed ? <CircleCheck color={success} size={16} /> : null}
         </View>
       </View>
     </Pressable>
@@ -187,7 +187,7 @@ export function AppTile({
         <ListingIcon listing={listing} size={54} />
         {installed ? (
           <View className="absolute -top-1 -right-1 rounded-full" style={{ backgroundColor: String(background) }}>
-            <CircleCheck color={success} size={18} strokeWidth={2.2} />
+            <CircleCheck color={success} size={18} />
           </View>
         ) : null}
       </View>

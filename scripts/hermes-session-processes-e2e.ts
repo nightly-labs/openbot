@@ -7,6 +7,7 @@ import type { AgentClient } from "../src/backend/agent-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { type AppServerNotification, type AppServerRequest, getString, isRecord } from "../src/backend/protocol";
 import { requireProviderDriver } from "../src/backend/provider-drivers";
+import { completeLines } from "./complete-lines";
 
 const out = resolve(import.meta.dirname, "../.openbot-build/hermes-session-processes-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-hermes-processes-"));
@@ -105,8 +106,7 @@ const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 
 async function readLog(path: string): Promise<LogEntry[]> {
   const content = await readFile(path, "utf8").catch(() => "");
-  return content
-    .split("\n")
+  return completeLines(content)
     .filter(Boolean)
     .map((line) => JSON.parse(line));
 }
@@ -158,7 +158,8 @@ async function turn(client: AgentClient, threadId: string, model: string): Promi
 
 const cases = [
   { agent: "hermes-old", version: "0.21.3", sharing: "process" as const, ownProcessPerSession: true },
-  { agent: "hermes-new", version: "0.22.1", sharing: "session" as const, ownProcessPerSession: false },
+  { agent: "hermes-rebuilt", version: "0.22.2", sharing: "process" as const, ownProcessPerSession: true },
+  { agent: "hermes-new", version: "0.22.3", sharing: "session" as const, ownProcessPerSession: false },
 ];
 const logs = Object.fromEntries(cases.map((item) => [item.agent, join(root, `${item.agent}.jsonl`)]));
 const toolCallThreads: string[] = [];

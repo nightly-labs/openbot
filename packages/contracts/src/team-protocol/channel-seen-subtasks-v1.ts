@@ -1,5 +1,6 @@
-import { isDynamicRecord, isString } from "../runtime-values";
+import { isDynamicRecord, isString, isValueArray } from "../runtime-values";
 import { CHANNEL_ROUTES } from "./channels-v1";
+import { teamRoutePathname } from "./route-pathname";
 import type { TeamProtocolV2Json } from "./webrtc-framing";
 
 export const CHANNEL_SEEN_SUBTASKS_CAPABILITY = "channel-seen-subtasks-v1";
@@ -9,9 +10,9 @@ const IDENTIFIER_LIMIT = 128;
 
 function seenDependencies(value: unknown): string[] {
   if (
-    !Array.isArray(value) ||
+    !isValueArray(value) ||
     value.length > ID_LIMIT ||
-    !value.every((id) => isString(id) && id.length > 0 && id.length <= IDENTIFIER_LIMIT) ||
+    !value.every((id): id is string => isString(id) && id.length > 0 && id.length <= IDENTIFIER_LIMIT) ||
     new Set(value).size !== value.length
   )
     throw new Error("Invalid channel seen dependencies.");
@@ -23,10 +24,10 @@ export function withChannelSeenSubtasks(
   projected: TeamProtocolV2Json,
   source: unknown,
 ): TeamProtocolV2Json {
-  if (new URL(path, "http://openbot.invalid").pathname !== CHANNEL_ROUTES.read) return projected;
+  if (teamRoutePathname(path) !== CHANNEL_ROUTES.read) return projected;
   if (!isDynamicRecord(projected) || !Array.isArray(projected.tasks) || !isDynamicRecord(source)) return projected;
   const tasks = source.tasks;
-  if (!Array.isArray(tasks)) return projected;
+  if (!isValueArray(tasks)) return projected;
   return {
     ...projected,
     tasks: projected.tasks.map((task, index) => {

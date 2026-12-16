@@ -2,7 +2,7 @@
 
 The OpenBot image is the Linux release, run as a [self-hosted server](self-hosted-server.md) in a
 container. It is a normal Remote host of your account. You use it from the desktop app, the iPhone
-app or `openbot.run/app`. The image is `ghcr.io/nightly-labs/openbot`, for `linux/amd64` and
+app or `openbot.run/app`. The image is `ghcr.io/openbot-hub/openbot`, for `linux/amd64` and
 `linux/arm64`.
 
 ## Run
@@ -10,8 +10,8 @@ app or `openbot.run/app`. The image is `ghcr.io/nightly-labs/openbot`, for `linu
 With Docker Compose:
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/nightly-labs/openbot/main/docker/compose.yaml
-curl -fsSLO https://raw.githubusercontent.com/nightly-labs/openbot/main/docker/seccomp.json
+curl -fsSLO https://raw.githubusercontent.com/openbot-hub/openbot/main/docker/compose.yaml
+curl -fsSLO https://raw.githubusercontent.com/openbot-hub/openbot/main/docker/seccomp.json
 docker compose up -d
 docker compose exec openbot openbot login
 ```
@@ -19,12 +19,12 @@ docker compose exec openbot openbot login
 With `docker run`:
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/nightly-labs/openbot/main/docker/seccomp.json
+curl -fsSLO https://raw.githubusercontent.com/openbot-hub/openbot/main/docker/seccomp.json
 docker run -d --name openbot --restart unless-stopped \
   --security-opt seccomp=seccomp.json --security-opt no-new-privileges:true \
   --shm-size 1g --stop-timeout 60 \
   -v openbot-data:/data \
-  ghcr.io/nightly-labs/openbot:latest
+  ghcr.io/openbot-hub/openbot:latest
 docker exec -it openbot openbot login
 ```
 
@@ -32,12 +32,12 @@ These commands get the files from `main` and run `latest`. To pin a release (see
 get the files of the same release tag, and use its version in the image. For example, for 0.76.1:
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/nightly-labs/openbot/v0.76.1/docker/compose.yaml
-curl -fsSLO https://raw.githubusercontent.com/nightly-labs/openbot/v0.76.1/docker/seccomp.json
+curl -fsSLO https://raw.githubusercontent.com/openbot-hub/openbot/v0.76.1/docker/compose.yaml
+curl -fsSLO https://raw.githubusercontent.com/openbot-hub/openbot/v0.76.1/docker/seccomp.json
 ```
 
-Then set `image: ghcr.io/nightly-labs/openbot:0.76.1` in `compose.yaml`, or use
-`ghcr.io/nightly-labs/openbot:0.76.1` in `docker run`.
+Then set `image: ghcr.io/openbot-hub/openbot:0.76.1` in `compose.yaml`, or use
+`ghcr.io/openbot-hub/openbot:0.76.1` in `docker run`.
 
 `openbot login` asks for your email and the code that OpenBot sends to it. An operator who sets up
 the container for somebody else can use `openbot login --claim` instead (see
@@ -280,6 +280,14 @@ when it is newer than the container. For an install, it makes the container agai
 with the same data. It writes the state of the request to `update-status`, which the container mounts
 read-only.
 
+After each download and each start, `openbot-instance` removes the OpenBot images that have no tag
+and that no container uses (`docker image prune` with the label `org.opencontainers.image.source` of
+OpenBot). Each release adds about 1.4 GB, so without this the disk of the host fills up. Images of
+other programs, tagged images (`OPENBOT_TAG`) and the images that a container uses stay. A host with
+an older copy of the `docker` folder keeps all old images: copy the new folder to the host, then run
+`docker image prune --filter label=org.opencontainers.image.source=https://github.com/openbot-hub/openbot`
+once.
+
 `setup` installs the units. `create`, `up` and `upgrade` make the folders, add the tmpfs of the
 requests to `/etc/fstab` and enable the path unit of the instance. An instance with `OPENBOT_TAG` in
 its env file keeps that tag and offers no update in the app. An instance made before this release gets them with `setup`, then
@@ -391,6 +399,12 @@ and runs its safe mode: each member's app shows why the server does not start an
 runs. The safe mode opens no database. After one hour it exits, and the restart policy starts the
 container again. A newer image is the fix. See [hosted servers](hosted-servers.md#start-loop).
 
+The entrypoint also starts the [watchdog](hosted-servers.md#watchdog) of the hosted servers. When
+main stops updating its heartbeat file for 10 minutes, for example because its main thread is
+blocked, the watchdog stops OpenBot with `SIGKILL`. The container then exits, and the restart policy
+starts it again. A blocked main thread cannot answer `docker stop`, so without the watchdog the
+container stayed running and did not answer until someone restarted it.
+
 OpenBot does not update itself in a container. A new image replaces it. An instance of
 `docker/instances` can ask the host for that from the app, see
 [Updates from the app](#updates-from-the-app). Do not go back to an older tag: an older OpenBot cannot
@@ -407,7 +421,7 @@ is the machine-readable source for the newest full release. For example, this re
 prints its tag:
 
 ```sh
-gh api repos/nightly-labs/openbot/releases/latest --jq '.tag_name'
+gh api repos/openbot-hub/openbot/releases/latest --jq '.tag_name'
 ```
 
 Automation can poll that metadata and download an image. Installation needs these checks:
@@ -457,7 +471,8 @@ Main has an OOM score adjustment of 0 in the container, and each process that it
 So when the container is out of memory, the kernel is more likely to stop a provider CLI, an MCP
 server or an agent tool than OpenBot. Agent processes also run at nice 10, and at the `critical` level
 main stops leftover agent processes, such as the workers of a build whose parent was stopped. See
-[agent processes](hosted-servers.md#memory).
+[agent processes](hosted-servers.md#memory). The container does not split its cgroup: agent processes
+share the CPU, disk and memory of the container with main.
 
 ## Environment
 
@@ -493,11 +508,44 @@ environment of OpenBot, so they can read these values.
   release:
 
   ```sh
-  gh attestation verify oci://ghcr.io/nightly-labs/openbot:<version> \
-    --repo nightly-labs/openbot \
-    --signer-workflow nightly-labs/openbot/.github/workflows/release.yml \
+  gh attestation verify oci://ghcr.io/openbot-hub/openbot:<version> \
+    --repo openbot-hub/openbot \
+    --signer-workflow openbot-hub/openbot/.github/workflows/release.yml \
     --source-ref refs/tags/v<version>
   ```
+
+### User namespace check
+
+At its start, the container checks that it can make a user namespace for the Electron sandbox. When
+it cannot, the container stops, and `docker logs` shows the error of `unshare` and the causes that
+can give that error:
+
+| Error | Possible cause |
+| --- | --- |
+| `Operation not permitted` | The container does not have `seccomp.json`, or the host sets `kernel.unprivileged_userns_clone` to 0. |
+| `Permission denied` | An AppArmor policy of the host or of Docker refuses the user namespace. |
+| `write failed /proc/self/uid_map` | The host restricts unprivileged user namespaces, for example with `kernel.apparmor_restrict_unprivileged_userns`. |
+| `No space left on device` | The host sets `user.max_user_namespaces` to 0. |
+
+To find the cause, run these commands on the host. They change nothing. The third command starts a
+temporary container that stops at once. The last command shows the AppArmor profile that refused the
+user namespace.
+
+```sh
+sudo docker version --format '{{.Server.Version}}'
+sysctl user.max_user_namespaces kernel.unprivileged_userns_clone kernel.apparmor_restrict_unprivileged_userns
+sudo docker run --rm --security-opt seccomp=seccomp.json --entrypoint unshare ghcr.io/openbot-hub/openbot:<version> --user --map-root-user true
+sudo journalctl -k | grep 'apparmor="DENIED"' | grep -i userns
+```
+
+Do not use `seccomp=unconfined`, `--privileged` or `--no-sandbox` to pass the check.
+
+Not confirmed: on umbrelOS 2.0.1 (Debian 13, Docker 28.5.0), users report `Permission denied`, and
+one report has the kernel line `apparmor="DENIED" operation="userns_create" profile="docker-default"`
+(#14843, #21460, #28732). A possible reason: before Docker 29.5, the `docker-default` profile has no
+`abi` line, so the AppArmor parser of Debian 13 can compile it with user namespace mediation. Docker
+29.5 and newer adds `abi <abi/3.0>` to that profile when the host has that ABI file. A host with a
+newer Docker was not tested.
 
 ## How it works
 
@@ -506,6 +554,12 @@ architecture from the AppImage of that release, after it checks the AppImage aga
 checksums. `docker/Dockerfile` unpacks the AppImage to `/opt/OpenBot/app` and installs the packages
 of a self-hosted server from that release. The workflow starts and stops each image once, and pushes
 the images to GHCR only after the GitHub Release is published.
+
+The package step installs the current Ubuntu security updates, because the Ubuntu base image can be
+older than a fix: in November 2026 the newest `ubuntu:24.04` image still had libc6 2.39-0ubuntu8.9,
+and the glibc fixes of USN-9065-1 were only in the Ubuntu archive. Dependabot opens a pull request
+each week when a new `ubuntu:24.04` digest is available. It does not change the tag: the package
+lists are for Ubuntu 24.04.
 
 `tini` is process 1. It starts `resources/hosting/openbot-container` from the release, which checks
 that it can make a user namespace, starts D-Bus, two virtual displays and the keyring, and then
@@ -538,7 +592,7 @@ does not use systemd.
 - Not tested: a sign-in with `openbot login` in a container, remote use of a container from the app,
   Podman, Kubernetes, rootless Docker, and hosts that restrict user namespaces with AppArmor, such as
   Ubuntu 23.10 or newer. On such a host, the container can need an AppArmor profile that permits
-  `userns`.
+  `userns`. See [User namespace check](#user-namespace-check).
 - Host networking: users report that it makes the connection fast on a local network and on a
   Tailscale tailnet. This was not tested here. On a public Ubuntu 24.04 VPS with Docker 29, the
   bridge network connected in 2.0 to 2.6 s and host networking in 2.0 to 2.4 s.

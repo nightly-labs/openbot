@@ -33,6 +33,8 @@ export const messages = {
   "mcp.signIn.pasteHint":
     "Meld je je aan op een ander apparaat? Kopieer aan het eind het adres uit die browser en plak het hier.",
   "mcp.test.connected": { one: "Verbonden · {count} tool", other: "Verbonden · {count} tools" },
+  "mcp.test.noTools":
+    "Verbonden, maar de server biedt geen tools. Controleer in de instellingen van de dienst welke tools aanstaan en test daarna opnieuw.",
   "mcp.status.testing": "Testen…",
   "mcp.status.failed": "Mislukt",
   "mcp.status.enabled": "Aan",
@@ -40,6 +42,7 @@ export const messages = {
   "mcp.status.signedIn": "Ingelogd",
   "mcp.status.signingIn": "Inloggen…",
   "mcp.status.signInNeeded": "Inloggen nodig",
+  "mcp.status.signInAppNeeded": "Inlog-app nodig",
   "mcp.status.refused": "Geweigerd",
   "mcp.status.checkUrl": "Controleer de URL",
   "mcp.status.noAnswer": "Geen antwoord",
@@ -68,6 +71,8 @@ export const messages = {
   "mcp.panel.commandDescription":
     "Alleen het programma. Het starten leest dit veld niet als opdrachtregel, dus een woord als serve-sqlite hoort hieronder bij Argumenten.",
   "mcp.panel.arguments": "Argumenten",
+  "mcp.panel.argumentsDescription":
+    "Zet elk argument in een eigen rij, bijvoorbeeld -y in één rij en de pakketnaam in de volgende. Houd een mappad met spaties in één rij.",
   "mcp.panel.addArgument": "Argument toevoegen",
   "mcp.panel.argument": "Argument {position}",
   "mcp.panel.removeArgument": "Argument {position} verwijderen",
@@ -95,7 +100,7 @@ export const messages = {
   "mcp.panel.value": "Waarde",
   "mcp.panel.testTitle": "Test",
   "mcp.panel.testDescription":
-    "Verbindt één keer met deze instellingen en toont de tools die worden aangeboden. Er wordt niets opgeslagen of bewaard.",
+    "Verbindt één keer met deze instellingen en toont de tools die worden aangeboden. De serverinstellingen worden niet opgeslagen.",
   "mcp.panel.testConnection": "Verbinding testen",
   "mcp.panel.notTested": "Nog niet getest.",
   "mcp.panel.signIn": "Inloggen",
@@ -103,6 +108,7 @@ export const messages = {
   "mcp.panel.cancelSignIn": "Inloggen annuleren",
   "mcp.panel.useAddress": "Dit adres gebruiken",
   "mcp.panel.signInTo": "Inloggen bij {name}",
+  "mcp.panel.noSignInNeeded": "{name} heeft geen inlog nodig. Het werkt al.",
   "mcp.panel.signInWaiting": {
     one: "Rond het inloggen af in je browser. OpenBot stopt met wachten na {count} minuut.",
     other: "Rond het inloggen af in je browser. OpenBot stopt met wachten na {count} minuten.",

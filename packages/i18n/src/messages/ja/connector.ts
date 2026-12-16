@@ -265,11 +265,11 @@ export const messages = {
   "connector.telegram.groupDescription": "ボットをメンションするか、ボットのメッセージに返信します。",
   "connector.telegram.directDescription": "このチャットのすべてのメッセージが Telegram Orchestrator に届きます。",
   "connector.telegram.helpRemoved":
-    "OpenBot ボットはこのチャットにいません。チャットを切断してから、ボットをもう一度追加してください。",
+    "ボットが削除されたか、グループがスーパーグループになりました。「チャットをリンク」でもう一度リンクしてください。",
   "connector.telegram.helpRelayUnavailable":
-    "このコンピューターでは OpenBot が Telegram のメッセージを受信できません。サインインし、サーバー設定でこのコンピューターに名前を付けて、OpenBot を開いたままにしてください。",
+    "このコンピューターでは OpenBot が Telegram のメッセージを受信できません。サインインし、サーバーの設定でこのコンピューターに名前を付けて、OpenBot を開いたままにしてください。",
   "connector.telegram.helpRelayUnavailableHost":
-    "{host} の OpenBot は Telegram のメッセージを受信できません。{host} でサインインし、サーバー設定でサーバーに名前を付けて、OpenBot を開いたままにしてください。",
+    "{host} の OpenBot は Telegram のメッセージを受信できません。{host} でサインインし、サーバーの設定でサーバーに名前を付けて、OpenBot を開いたままにしてください。",
   "connector.telegram.helpError": "OpenBot はこのチャットに接続できません。再接続するか、チャットを切断してください。",
   "connector.telegram.helpNotLinked":
     "このチャットはこのサーバーにリンクされていません。リンクするには「再接続」を選択してください。",
@@ -374,7 +374,7 @@ export const messages = {
     "あなたの「自分にメッセージ」チャットと、許可した人だけが書き込めます。それ以外の人には返信しません。オフにすると、OpenBot は知らない人にコードを返信します。",
   "connector.whatsapp.workingMessage": "「対応しています…」メッセージ",
   "connector.whatsapp.workingMessageDescription":
-    "エージェントの作業中に OpenBot が送信し、その後、回答に置き換えます。前のリクエストを待っているリクエストには、待機中のメッセージも送信します。回答だけを送信するにはオフにしてください。",
+    "エージェントの作業中に OpenBot が送信し、その後、回答に置き換えます。前のリクエストを待っているリクエストには、待機中のメッセージも送信します。これらのメッセージを受け取るのは、あなたの「自分にメッセージ」チャットだけです。ほかのチャットやグループには送信しません。回答だけを送信するにはオフにしてください。",
   "connector.whatsapp.statusReactions": "ステータスのリアクション",
   "connector.whatsapp.statusReactionsDescription":
     "メッセージが届くと OpenBot が 👀 で、回答の準備ができると ✅ でリアクションします。リアクションを送信しないにはオフにしてください。",
@@ -453,6 +453,11 @@ export const messages = {
   "connector.whatsapp.sendersLimit": "1 つの番号で許可できる連絡先とグループは最大 {count} 件です。",
   "connector.whatsapp.senderGroup": "グループ",
   "connector.whatsapp.removeSender": "削除",
+  "connector.whatsapp.senderAccess": "{name} のアクセス",
+  "connector.whatsapp.senderReplies": "仕事を頼める",
+  "connector.whatsapp.senderReadOnly": "読み取り専用",
+  "connector.whatsapp.senderMentions": "メンションのみ",
+  "connector.whatsapp.senderEveryMessage": "すべてのメッセージ",
   "connector.whatsapp.addContact": "連絡先を追加",
   "connector.whatsapp.addGroup": "グループを追加",
   "connector.whatsapp.contactTitle": "連絡先を追加",
@@ -471,11 +476,13 @@ export const messages = {
   "connector.whatsapp.groupAdded": "追加済み",
   "connector.whatsapp.requestsTitle": "{number} へのリクエスト",
   "connector.whatsapp.requestsDescription":
-    "これらの人はこの番号に書き込み、コードを受け取りました。同じコードをあなたに伝えた人だけを承認してください。",
+    "これらの人はこの番号に書き込み、コードを受け取りました。同じコードをあなたに伝えた人だけを承認してください。リクエストを拒否しても、その人はもう一度書き込んで新しいコードを受け取れます。",
   "connector.whatsapp.requestsEmpty": "リクエストはありません。",
   "connector.whatsapp.requestDetail": "コード {code} · {number}",
   "connector.whatsapp.approve": "承認",
   "connector.whatsapp.deny": "拒否",
+  "connector.whatsapp.deniedToast": "{name} のリクエストを拒否しました",
+  "connector.whatsapp.deniedToastDetail": "この人がもう一度書き込むと、ここに新しいリクエストが表示されます。",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "専用の 1Password 保管庫をサービスアカウント経由で OpenBot と共有すると、エージェントが OpenBot のブラウザーでサイトにサインインできます。",

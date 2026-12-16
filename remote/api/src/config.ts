@@ -1,3 +1,4 @@
+import { GOOGLE_CLIENT_ID_PATTERN, GOOGLE_TOKEN_ENDPOINT } from "@openbot/contracts/signal-protocol/google-oauth";
 import { TELEGRAM_BOT_ID_PATTERN } from "@openbot/contracts/signal-protocol/telegram-route";
 
 export interface RemoteApiConfig {
@@ -17,6 +18,7 @@ export interface RemoteApiConfig {
   turnPort: number;
   turnTlsPort: number;
   metricsToken: string | null;
+  adminToken: string | null;
   maximumConnectionsPerUser: number;
   maximumConnectionsPerIp: number;
   maximumMessagesPerMinute: number;
@@ -28,7 +30,29 @@ export interface RemoteApiConfig {
   discord: DiscordBotConfig | null;
   signalId: string | null;
   entry: SignalEntryConfig | null;
+  entryRole: SignalEntryRole;
+  stateDirectory: string | null;
+  handoffPeerPort: number | null;
+  handoffToken: string | null;
+  drainSeconds: number;
+  drainIngressPerSecond: number;
+  snapshotSeconds: number;
+  hostHomeCheckSeconds: number;
+  ingressForwardTestLoopback: boolean;
+  google: GoogleOAuthConfig | null;
 }
+
+interface GoogleOAuthClient {
+  clientId: string;
+  clientSecret: string;
+}
+
+export interface GoogleOAuthConfig {
+  clients: GoogleOAuthClient[];
+  tokenUrl: string;
+}
+
+export type SignalEntryRole = "auto" | "never";
 
 export interface SignalEntryConfig {
   host: string;
@@ -41,6 +65,7 @@ export interface DiscordBotConfig {
   botToken: string;
   applicationId: string;
   messageContent: boolean;
+  apiOrigin: string | null;
 }
 
 interface SlackSigningSecret {
@@ -120,13 +145,44 @@ function readDiscordBot(
   token: string | undefined,
   applicationId: string | undefined,
   messageContent: string | undefined,
+  testApiOrigin: string | undefined,
 ): DiscordBotConfig | null {
   const botToken = token?.trim();
   const id = applicationId?.trim();
   if (!botToken || !id) return null;
   if (!/^[A-Za-z0-9_-]{1,128}\.[A-Za-z0-9_-]{1,128}\.[A-Za-z0-9_-]{1,256}$/u.test(botToken)) return null;
   if (!/^[0-9]{17,20}$/u.test(id)) return null;
-  return { botToken, applicationId: id, messageContent: messageContent !== "false" };
+  const testOrigin = optional(testApiOrigin);
+  const apiOrigin = testOrigin && /^http:\/\/127\.0\.0\.1:[0-9]{1,5}$/u.test(testOrigin) ? testOrigin : null;
+  if (testOrigin && !apiOrigin)
+    console.error("DISCORD_TEST_API_ORIGIN must be http://127.0.0.1:<port>. It is ignored.");
+  return { botToken, applicationId: id, messageContent: messageContent !== "false", apiOrigin };
+}
+
+function readGoogleOAuthConfig(environment: Record<string, string | undefined>): GoogleOAuthConfig | null {
+  const off = (message: string) => {
+    console.error(`${message} The Google token route is off.`);
+    return null;
+  };
+  const clients: GoogleOAuthClient[] = [];
+  for (const entry of (environment.GOOGLE_OAUTH_CLIENTS ?? "").split(",").map((part) => part.trim())) {
+    if (!entry) continue;
+    const separator = entry.indexOf(":");
+    const clientId = entry.slice(0, separator).trim();
+    const clientSecret = entry.slice(separator + 1).trim();
+    if (
+      separator < 0 ||
+      !GOOGLE_CLIENT_ID_PATTERN.test(clientId) ||
+      !/^[A-Za-z0-9_-]{8,128}$/u.test(clientSecret) ||
+      clients.some((client) => client.clientId === clientId)
+    )
+      return off("GOOGLE_OAUTH_CLIENTS must list different <client ID>:<client secret> pairs.");
+    clients.push({ clientId, clientSecret });
+  }
+  if (clients.length === 0) return null;
+  const override = optional(environment.GOOGLE_OAUTH_TOKEN_URL);
+  if (override && !URL.canParse(override)) return off("GOOGLE_OAUTH_TOKEN_URL must be a URL.");
+  return { clients, tokenUrl: override ?? GOOGLE_TOKEN_ENDPOINT };
 }
 
 export function readRemoteApiConfig(environment: Record<string, string | undefined> = process.env): RemoteApiConfig {
@@ -135,6 +191,9 @@ export function readRemoteApiConfig(environment: Record<string, string | undefin
   const ticketJwksUrl = optional(environment.REMOTE_TICKET_JWKS_URL);
   if (!ticketJwks && !ticketJwksUrl)
     throw new Error("REMOTE_TICKET_PUBLIC_KEYS or REMOTE_TICKET_JWKS_URL is required.");
+  const signalId = readSignalId(environment.SIGNAL_ID);
+  const entryRole = readEntryRole(environment.SIGNAL_ENTRY_ROLE);
+  if (entryRole === "never" && !signalId) throw new Error("SIGNAL_ENTRY_ROLE=never needs SIGNAL_ID.");
   return {
     host: environment.REMOTE_SIGNAL_HOST ?? "0.0.0.0",
     port: positiveInteger(environment.REMOTE_SIGNAL_PORT, tlsDisabled ? 8081 : 8443),
@@ -152,6 +211,7 @@ export function readRemoteApiConfig(environment: Record<string, string | undefin
     turnPort: positiveInteger(environment.TURN_PORT, 3478),
     turnTlsPort: positiveInteger(environment.TURN_TLS_PORT, 5349),
     metricsToken: optional(environment.REMOTE_METRICS_TOKEN),
+    adminToken: optional(environment.REMOTE_ADMIN_TOKEN),
     maximumConnectionsPerUser: positiveInteger(environment.REMOTE_MAX_CONNECTIONS_PER_USER, 32),
     maximumConnectionsPerIp: positiveInteger(environment.REMOTE_MAX_CONNECTIONS_PER_IP, 32),
     maximumMessagesPerMinute: positiveInteger(environment.REMOTE_MAX_MESSAGES_PER_MINUTE, 600),
@@ -164,10 +224,33 @@ export function readRemoteApiConfig(environment: Record<string, string | undefin
       environment.DISCORD_BOT_TOKEN,
       environment.DISCORD_APPLICATION_ID,
       environment.DISCORD_MESSAGE_CONTENT,
+      environment.DISCORD_TEST_API_ORIGIN,
     ),
-    signalId: readSignalId(environment.SIGNAL_ID),
+    signalId,
     entry: readEntryConfig(environment),
+    entryRole,
+    stateDirectory: optional(environment.REMOTE_STATE_DIR),
+    handoffPeerPort: optionalPort(environment.REMOTE_HANDOFF_PEER_PORT),
+    handoffToken: readHandoffToken(environment.REMOTE_HANDOFF_TOKEN, environment.REMOTE_METRICS_TOKEN),
+    drainSeconds: positiveInteger(environment.REMOTE_DRAIN_SECONDS, 90),
+    drainIngressPerSecond: positiveInteger(environment.REMOTE_DRAIN_INGRESS_PER_SECOND, 10),
+    snapshotSeconds: positiveInteger(environment.REMOTE_STATE_SNAPSHOT_SECONDS, 30),
+    hostHomeCheckSeconds: positiveInteger(environment.REMOTE_HOST_HOME_CHECK_SECONDS, 300),
+    ingressForwardTestLoopback: environment.SIGNAL_INGRESS_FORWARD_TEST_LOOPBACK === "true",
+    google: readGoogleOAuthConfig(environment),
   };
+}
+
+function optionalPort(value: string | undefined): number | null {
+  return optional(value) ? positiveInteger(value, 0) : null;
+}
+
+function readHandoffToken(token: string | undefined, metricsToken: string | undefined): string | null {
+  if (optional(token)) return strongSecret(token, "REMOTE_HANDOFF_TOKEN");
+  const fallback = optional(metricsToken);
+  if (!fallback || new TextEncoder().encode(fallback).byteLength >= 32) return fallback;
+  console.error("REMOTE_METRICS_TOKEN has fewer than 32 bytes. The Signal handoff is off.");
+  return null;
 }
 
 function readGitHubWebhookSecret(value: string | undefined): string | null {
@@ -184,6 +267,12 @@ function readSignalId(value: string | undefined): string | null {
   const id = optional(value);
   if (id && !/^[a-z0-9-]{1,32}$/u.test(id)) throw new Error("SIGNAL_ID must match ^[a-z0-9-]{1,32}$.");
   return id;
+}
+
+function readEntryRole(value: string | undefined): SignalEntryRole {
+  const role = optional(value) ?? "auto";
+  if (role !== "auto" && role !== "never") throw new Error("SIGNAL_ENTRY_ROLE must be auto or never.");
+  return role;
 }
 
 const IPV4_PATTERN =

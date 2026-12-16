@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SessionUpdate } from "@agentclientprotocol/sdk";
 import { type AcpPeer, logEntry, serveFakeAcpAgent } from "../acp-agent";
@@ -6,6 +6,9 @@ import { type AcpPeer, logEntry, serveFakeAcpAgent } from "../acp-agent";
 const MODEL = "opencode/big-pickle";
 const RELEASE = process.env.FAKE_RELEASE ?? "";
 const CHILD_MS = Number(process.env.FAKE_CHILD_MS ?? 5_000);
+const HANG_LOAD = process.env.FAKE_HANG_LOAD === "1";
+const HANG_RESUME = process.env.FAKE_HANG_RESUME === "1";
+const HOLD_NEW = process.env.FAKE_HOLD_NEW ?? "";
 const CHILD_METHOD = "opencode/session/child_update";
 const NL = "\n";
 
@@ -17,6 +20,8 @@ interface Session {
   pending: 0 | 1 | 2 | 3 | 4;
   prompts: number;
   followsChildren: boolean;
+  tagged: boolean;
+  loaded: boolean;
 }
 
 const sessions = new Map<string, Session>();
@@ -36,6 +41,11 @@ function text(messageId: string, value: string) {
 }
 
 const ANSWER = ["", "The background task", "The background task finished: DONE."] as const;
+const TAGGED_ANSWER = [
+  "<think>The",
+  "<think>The task",
+  "<think>The task is done.</think>The background task finished: DONE.",
+] as const;
 
 function tool(toolCallId: string, status: "in_progress" | "completed", rawOutput?: unknown): SessionUpdate[] {
   return [
@@ -66,6 +76,8 @@ function send(peer: AcpPeer, session: Session, updates: SessionUpdate[]): void {
 }
 
 function advance(session: Session): void {
+  if (session.tagged && session.pending >= 3 && !session.loaded) return;
+  session.loaded = false;
   if (session.pending === 1) {
     session.history.push(
       {
@@ -84,7 +96,7 @@ function advance(session: Session): void {
   if (session.pending === 2 && RELEASE && existsSync(join(RELEASE, session.id))) {
     session.history.push(
       { sessionUpdate: "tool_call_update", toolCallId: "tool_bg_check", status: "completed" },
-      text("msg_bg_2", ANSWER[0]),
+      text("msg_bg_2", (session.tagged ? TAGGED_ANSWER : ANSWER)[0]),
     );
     session.pending = 3;
     touch(session);
@@ -95,7 +107,10 @@ function advance(session: Session): void {
       (update) => update.sessionUpdate === "agent_message_chunk" && update.messageId === "msg_bg_2",
     );
     if (answer?.sessionUpdate === "agent_message_chunk")
-      answer.content = { type: "text", text: ANSWER[session.pending === 3 ? 1 : 2] };
+      answer.content = {
+        type: "text",
+        text: (session.tagged ? TAGGED_ANSWER : ANSWER)[session.pending === 3 ? 1 : 2],
+      };
     touch(session);
     if (session.pending === 4) logEntry({ event: "background-ended", session: session.id });
     session.pending = session.pending === 3 ? 4 : 0;
@@ -114,6 +129,11 @@ serveFakeAcpAgent({
       authMethods: [],
     }),
   "session/new": (request, peer) => {
+    if (HOLD_NEW && existsSync(HOLD_NEW) && (request.params.cwd ?? "").startsWith(readFileSync(HOLD_NEW, "utf8"))) {
+      logEntry({ event: "new-held", cwd: request.params.cwd ?? "" });
+      setInterval(() => peer.update("ses_other", text("other", "")), 100);
+      return;
+    }
     count += 1;
     const session: Session = {
       id: `ses_${process.pid}_${count}`,
@@ -123,6 +143,8 @@ serveFakeAcpAgent({
       pending: 0,
       prompts: 0,
       followsChildren: true,
+      tagged: false,
+      loaded: false,
     };
     touch(session);
     sessions.set(session.id, session);
@@ -150,10 +172,19 @@ serveFakeAcpAgent({
       peer.fail(request, { code: -32002, message: "Resource not found" });
       return;
     }
+    if (HANG_LOAD) {
+      logEntry({ event: "load-held", session: session.id });
+      return;
+    }
     logEntry({ event: "load", session: session.id });
+    session.loaded = true;
     session.followsChildren = false;
     for (const update of session.history) peer.update(session.id, update);
     peer.reply(request, {});
+  },
+  "session/resume": (request, peer) => {
+    logEntry({ event: HANG_RESUME ? "resume-held" : "resume", session: request.params.sessionId ?? "" });
+    if (!HANG_RESUME) peer.reply(request, {});
   },
   "session/prompt": (request, peer) => {
     const session = sessions.get(request.params.sessionId ?? "");
@@ -162,8 +193,10 @@ serveFakeAcpAgent({
       return;
     }
     session.prompts += 1;
+    logEntry({ event: "prompt", session: session.id });
     const turn = `msg_${session.prompts}`;
     const prompt = request.params.prompt?.map((part) => part.text ?? "").join("") ?? "";
+    session.tagged = prompt.includes("tagged");
     session.history.push({
       sessionUpdate: "user_message_chunk",
       messageId: `${turn}_user`,
@@ -211,6 +244,26 @@ serveFakeAcpAgent({
         logEntry({ event: "child-ended", session: session.id, sent: session.followsChildren });
         session.pending = 1;
       }, CHILD_MS);
+    } else if (prompt.includes("image")) {
+      send(peer, session, [
+        text(`${turn}_a`, "Making the image."),
+        {
+          sessionUpdate: "tool_call",
+          toolCallId: `${turn}_image`,
+          title: "generate_image",
+          kind: "other",
+          status: "pending",
+          rawInput: { prompt: "A red kite" },
+        },
+        {
+          sessionUpdate: "tool_call_update",
+          toolCallId: `${turn}_image`,
+          status: "completed",
+          rawOutput: { metadata: { path: "kite.png", model: "openai/gpt-image-1", jobID: `image_${turn}` } },
+        },
+        text(`${turn}_b`, "The image is on its way."),
+      ]);
+      session.pending = 1;
     } else if (prompt.includes("background")) {
       const metadata = prompt.includes("shell")
         ? { status: "running", truncated: false, shellID: `shl_${turn}` }

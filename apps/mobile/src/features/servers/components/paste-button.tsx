@@ -1,8 +1,8 @@
-import ClipboardPaste from "lucide-react-native/icons/clipboard-paste";
 import { Pressable } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { readClipboardText } from "@/shared/lib/clipboard";
 import { useText } from "@/shared/lib/text";
+import { ClipboardPaste } from "@/shared/ui/icons";
 
 export function PasteButton({ disabled, onPaste }: { disabled: boolean; onPaste: (value: string) => void }) {
   const { t } = useText();
@@ -23,7 +23,7 @@ export function PasteButton({ disabled, onPaste }: { disabled: boolean; onPaste:
         )
       }
     >
-      <ClipboardPaste size={18} strokeWidth={1.8} color={muted} />
+      <ClipboardPaste size={18} color={muted} />
     </Pressable>
   );
 }

@@ -1,0 +1,54 @@
+.openbot-chart-story {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: var(--openbot-space-8);
+  --chart-surface: var(--openbot-bg-canvas);
+
+  background: var(--openbot-bg-canvas);
+  color: var(--openbot-text-primary);
+}
+
+.openbot-chart-story-single {
+  max-width: 880px;
+}
+
+.openbot-chart-story-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--openbot-space-8);
+}
+
+.openbot-chart-story-card {
+  --chart-surface: var(--openbot-bg-grouped);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--openbot-space-4);
+  min-width: 0;
+  padding: var(--openbot-space-6);
+  border: 1px solid var(--openbot-border-grouped);
+  border-radius: var(--openbot-radius-grouped);
+  background: var(--openbot-bg-grouped);
+}
+
+.openbot-chart-story-card.is-wide {
+  grid-column: 1 / -1;
+}
+
+.openbot-chart-story-title {
+  margin: 0;
+  font-size: var(--openbot-text-md);
+  line-height: var(--openbot-leading-md);
+  font-weight: var(--openbot-weight-medium);
+}
+
+.openbot-chart-story-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openbot-space-8);
+}
+
+.openbot-chart-story-spark {
+  padding-top: calc(var(--openbot-space-8) * 2);
+}

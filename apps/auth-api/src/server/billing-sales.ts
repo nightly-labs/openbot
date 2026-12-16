@@ -2,11 +2,14 @@ import {
   BILLING_CURRENCIES,
   BILLING_INTERVALS,
   BILLING_PLAN_IDS,
+  BILLING_SUBSCRIPTION_STATUSES,
   type BillingCurrency,
   type BillingInterval,
   type BillingPlanId,
+  type BillingSubscriptionStatus,
   isBillingAmount,
 } from "@openbot/contracts/billing";
+import { CREDIT_METADATA } from "@openbot/contracts/credits";
 import { HOSTED_SERVER_ENTRY_POINTS, type HostedServerEntryPoint } from "@openbot/contracts/hosted-servers";
 import { LICENSE_METADATA, LICENSE_METADATA_KIND, LICENSE_PRODUCT_ID } from "@openbot/contracts/license";
 import { isOneOf } from "@openbot/contracts/runtime-values";
@@ -16,8 +19,22 @@ import {
   firstTouchProperties,
   isAnalyticsLicenseUsers,
   NO_ACCOUNT_ANALYTICS,
+  type PlanChangeDirection,
+  type PlanEndReason,
 } from "./account-analytics";
 import { AccountAttribution } from "./account-attribution";
+import {
+  BILLING_HISTORY_EVENT,
+  type BillingHistoryEntry,
+  type BillingHistoryLifecycleAction,
+  type BillingHistoryUsd,
+  billingHistoryProperties,
+  billingHistorySourceKey,
+  isBillingHistoryPaymentAction,
+  lifecycleHistoryKey,
+  paymentTransactionId,
+  stripeSubscriptionId,
+} from "./billing-history";
 import { alertAmount, alertCode, alertLine, alertUsers } from "./billing-purchase";
 import { BillingUsd, BillingUsdError } from "./billing-usd";
 import type { HostedPoolAlert } from "./hosted-pool-alert";
@@ -106,6 +123,25 @@ export interface PaymentReversal {
   currency: BillingCurrency | null;
 }
 
+export interface BillingSalesLifecycle {
+  subscriptionId: string;
+  userId: string;
+  action: BillingHistoryLifecycleAction;
+  product: BillingProduct;
+  plan?: BillingPlanId;
+  users?: number;
+  interval: BillingInterval;
+  currency: BillingCurrency;
+  amount: number | null;
+  status: BillingSubscriptionStatus;
+  periodEnd: number | null;
+  cancelAtPeriodEnd: boolean;
+  direction?: PlanChangeDirection | null;
+  reactivated?: boolean;
+  endReason?: PlanEndReason;
+  changedAt: number;
+}
+
 export interface BillingSalesWebhookOptions {
   suppressBillingAction?: boolean;
 }
@@ -132,7 +168,7 @@ interface FactRow {
 }
 
 interface FactAttributes {
-  product?: BillingProduct;
+  product?: BillingProduct | "credits";
   plan?: BillingPlanId;
   users?: number;
   entryPoint?: HostedServerEntryPoint;
@@ -142,6 +178,17 @@ interface FactAttributes {
   paymentKind?: "first_purchase" | "renewal" | "adjustment";
   failureReason?: string;
   suppressBillingAction?: boolean;
+  subscriptionId?: string;
+  status?: BillingSubscriptionStatus;
+  periodEnd?: number;
+  cancelAtPeriodEnd?: boolean;
+}
+
+interface SubscriptionState {
+  subscriptionId?: string;
+  status?: BillingSubscriptionStatus;
+  periodEnd?: number;
+  cancelAtPeriodEnd?: boolean;
 }
 
 const SALE_EVENT_TEXT: Partial<Record<FactType, string>> = {
@@ -342,6 +389,45 @@ export class BillingSales {
     yield* this.#invoice(event, synced, eventTimestamp, options);
   }).bind(this);
 
+  readonly paidCreditInvoice = Effect.fn("BillingSales.paidCreditInvoice")(function* (
+    this: BillingSales,
+    event: StripeEvent,
+  ): Effect.fn.Return<void, BillingSalesError> {
+    const invoice = event.data.object;
+    const invoiceId = stringValue(invoice.id);
+    const currency = billingCurrency(stringValue(invoice.currency));
+    const timestamp = stripeEventTimestamp(event, this.#now());
+    if (
+      !invoiceId ||
+      !INVOICE_ID_PATTERN.test(invoiceId) ||
+      !currency ||
+      !timestamp ||
+      !isBillingAmount(invoice.amount_paid)
+    )
+      return yield* new BillingSalesError({ code: "invalid_input" });
+    const amount = withoutTax(invoice.amount_paid, invoice.total, invoice.total_excluding_tax);
+    if (amount === 0) return;
+    const userId = safeId(recordValue(invoice.metadata)?.[CREDIT_METADATA.userId]);
+    yield* d1(this.#database, () =>
+      this.#database
+        .prepare(
+          `INSERT OR IGNORE INTO billing_sales_facts(
+        source_key, fact_type, source_id, invoice_id, user_id, event_timestamp, attributes_json, created_at
+      ) VALUES (?, 'payment_succeeded', ?, ?, (SELECT id FROM users WHERE id = ?), ?, ?, ?)`,
+        )
+        .bind(
+          `invoice:${invoiceId}:paid`,
+          event.id,
+          invoiceId,
+          userId,
+          timestamp,
+          JSON.stringify({ product: "credits", currency, amount } satisfies FactAttributes),
+          this.#now(),
+        )
+        .run(),
+    );
+  }).bind(this);
+
   readonly returned = Effect.fn("BillingSales.returned")(function* (
     this: BillingSales,
     token: string,
@@ -413,15 +499,6 @@ export class BillingSales {
     );
     let failed = 0;
     for (const row of rows.results) {
-      if (!validProfileId(row.user_id)) {
-        yield* d1(this.#database, () =>
-          this.#database
-            .prepare("UPDATE billing_sales_facts SET delivery_enqueued_at = ? WHERE source_key = ?")
-            .bind(this.#now(), row.source_key)
-            .run(),
-        );
-        continue;
-      }
       const succeeded = yield* this.#emitFact(row).pipe(
         Effect.map(() => true),
         Effect.catch(() => Effect.succeed(false)),
@@ -429,6 +506,40 @@ export class BillingSales {
       if (!succeeded) failed += 1;
     }
     if (failed > 0) console.warn("Billing sales pending facts remain queued.", { count: failed });
+  }).bind(this);
+
+  readonly lifecycle = Effect.fn("BillingSales.lifecycle")(function* (
+    this: BillingSales,
+    change: BillingSalesLifecycle,
+  ): Effect.fn.Return<void, BillingSalesError> {
+    if (
+      !stripeSubscriptionId(change.subscriptionId) ||
+      !Number.isSafeInteger(change.changedAt) ||
+      change.changedAt <= 0
+    )
+      return yield* new BillingSalesError({ code: "invalid_input" });
+    yield* this.#enqueueHistory(
+      validProfileId(change.userId) ? change.userId : null,
+      {
+        eventKey: lifecycleHistoryKey(change.subscriptionId, change.action, change.changedAt),
+        action: change.action,
+        source: "live",
+        product: change.product,
+        subscriptionId: change.subscriptionId,
+        plan: change.plan ?? null,
+        users: change.users !== undefined && isAnalyticsLicenseUsers(change.users) ? change.users : null,
+        interval: change.interval,
+        currency: change.currency,
+        amount: change.amount,
+        status: change.status,
+        periodEnd: change.periodEnd,
+        cancelAtPeriodEnd: change.cancelAtPeriodEnd,
+        direction: change.direction ?? null,
+        reactivated: change.reactivated ?? null,
+        endReason: change.endReason ?? null,
+      },
+      change.changedAt,
+    );
   }).bind(this);
 
   readonly #checkoutCompleted = Effect.fn("BillingSales.checkoutCompleted")(function* (
@@ -598,7 +709,9 @@ export class BillingSales {
     const licenseAmount = lines && amount !== null ? Math.round((amount * lines.amount) / lines.total) : null;
     const paymentKind = yield* this.#paymentKind(object.billing_reason, userId, eventTimestamp, product);
     const failureReason = event.type === "invoice.payment_failed" ? failureCode(object) : undefined;
+    const state = yield* this.#subscriptionState(subscriptionId);
     const shared: FactAttributes = {
+      ...state,
       ...(interval ? { interval } : {}),
       ...(currency ? { currency } : {}),
       ...(failureReason ? { failureReason } : {}),
@@ -689,8 +802,10 @@ export class BillingSales {
     if (!stored && !license) return;
     const syncedPlan = synced?.product === "license" ? null : synced;
     const amount = withoutTax(reversal.amount, payment.total, payment.totalExcludingTax);
+    const state = yield* this.#subscriptionState(payment.subscriptionId);
     const attributes: FactAttributes = stored
       ? {
+          ...state,
           product: "server",
           plan: syncedPlan?.plan ?? stored.plan,
           interval: syncedPlan?.interval ?? stored.interval,
@@ -698,6 +813,7 @@ export class BillingSales {
           amount,
         }
       : {
+          ...state,
           product: "license",
           ...(license && isAnalyticsLicenseUsers(license.users) ? { users: license.users } : {}),
           interval: license?.interval ?? "month",
@@ -770,24 +886,34 @@ export class BillingSales {
     row: FactRow,
   ): Effect.fn.Return<void, BillingSalesError> {
     const attributes = parseAttributes(row.attributes_json);
-    if (!attributes) return yield* new BillingSalesError({ code: "invalid_input" });
     const profileId = validProfileId(row.user_id) ? row.user_id : null;
     const eventTimestamp = row.event_timestamp;
+    if (attributes?.product === "credits") {
+      if (!attributes.amount || !attributes.currency) return yield* new BillingSalesError({ code: "invalid_input" });
+      const usd = yield* this.#usd(attributes.amount, attributes.currency, eventTimestamp);
+      yield* this.#enqueue(
+        `revenue:${row.source_key}`,
+        profileId,
+        "revenue",
+        {
+          ...revenueAmounts(attributes.amount, attributes.currency, usd),
+          product: "credits",
+          ...(yield* this.#firstTouch(profileId)),
+        },
+        eventTimestamp,
+      );
+      yield* this.#markEnqueued(row.source_key);
+      return;
+    }
     if (
+      !profileId ||
       row.fact_type === "checkout_completed" ||
       (row.fact_type === "refund_failed" && !(yield* this.#refundCounted(row)))
     ) {
-      yield* d1(this.#database, () =>
-        this.#database
-          .prepare(
-            `UPDATE billing_sales_facts SET delivery_enqueued_at = ?
-                WHERE source_key = ? AND delivery_enqueued_at IS NULL`,
-          )
-          .bind(this.#now(), row.source_key)
-          .run(),
-      );
+      yield* this.#markEnqueued(row.source_key);
       return;
     }
+    if (!attributes) return yield* new BillingSalesError({ code: "invalid_input" });
     const product: BillingProduct = attributes.product ?? "server";
     const productProperties = {
       product,
@@ -800,15 +926,10 @@ export class BillingSales {
       ...(attributes.currency ? { currency: attributes.currency } : {}),
       ...(attributes.amount !== undefined ? { amount: attributes.amount } : {}),
     };
+    let usd: BillingHistoryUsd | null = null;
     if (row.fact_type === "payment_succeeded") {
       const recovery = yield* this.#recovery(row.invoice_id, profileId, eventTimestamp, product);
-      const firstTouch = profileId
-        ? firstTouchProperties(
-            yield* new AccountAttribution({ database: this.#database, analytics: NO_ACCOUNT_ANALYTICS })
-              .read(profileId)
-              .pipe(Effect.mapError(() => new BillingSalesError({ code: "database" }))),
-          )
-        : {};
+      const firstTouch = yield* this.#firstTouch(profileId);
       if (!attributes.suppressBillingAction)
         yield* this.#enqueue(
           `billing:${row.source_key}`,
@@ -819,18 +940,13 @@ export class BillingSales {
         );
       if (attributes.amount !== undefined && attributes.amount > 0 && attributes.currency) {
         const converted = yield* this.#usd(attributes.amount, attributes.currency, eventTimestamp);
+        usd = converted;
         yield* this.#enqueue(
           `revenue:${row.source_key}`,
           profileId,
           "revenue",
           {
-            __revenue: converted.amountUsd,
-            amount_usd: converted.amountUsd,
-            original_amount: attributes.amount,
-            currency: "usd",
-            original_currency: attributes.currency,
-            fx_rate: converted.fxRate,
-            fx_date: converted.fxDate,
+            ...revenueAmounts(attributes.amount, attributes.currency, converted),
             ...productProperties,
             ...(attributes.interval ? { interval: attributes.interval } : {}),
             payment_kind: attributes.paymentKind ?? "adjustment",
@@ -845,6 +961,7 @@ export class BillingSales {
         attributes.amount !== undefined && attributes.amount > 0 && attributes.currency
           ? yield* this.#convert(attributes.amount, attributes.currency, eventTimestamp)
           : null;
+      usd = converted;
       yield* this.#enqueue(
         `billing:${row.source_key}`,
         profileId,
@@ -879,15 +996,33 @@ export class BillingSales {
                 };
       yield* this.#enqueue(`billing:${row.source_key}`, profileId, eventName, eventProperties, eventTimestamp);
     }
-    const marked = yield* d1(this.#database, () =>
-      this.#database
-        .prepare(
-          `UPDATE billing_sales_facts SET delivery_enqueued_at = ?
-              WHERE source_key = ? AND delivery_enqueued_at IS NULL`,
-        )
-        .bind(this.#now(), row.source_key)
-        .run(),
-    );
+    if (isBillingHistoryPaymentAction(row.fact_type)) {
+      yield* this.#enqueueHistory(
+        profileId,
+        {
+          eventKey: row.source_key,
+          action: row.fact_type,
+          source: "live",
+          product,
+          subscriptionId: attributes.subscriptionId ?? null,
+          invoiceId: row.invoice_id,
+          transactionId: paymentTransactionId(row.fact_type, row.source_key, row.invoice_id),
+          plan: attributes.plan ?? null,
+          users: attributes.users ?? null,
+          interval: attributes.interval ?? null,
+          currency: attributes.currency ?? null,
+          amount: attributes.amount ?? null,
+          usd,
+          status: attributes.status ?? null,
+          periodEnd: attributes.periodEnd ?? null,
+          cancelAtPeriodEnd: attributes.cancelAtPeriodEnd ?? null,
+          paymentKind: row.fact_type === "payment_succeeded" ? (attributes.paymentKind ?? "adjustment") : null,
+          failureReason: row.fact_type === "payment_failed" ? (attributes.failureReason ?? null) : null,
+        },
+        eventTimestamp,
+      );
+    }
+    const marked = yield* this.#markEnqueued(row.source_key);
     const event = SALE_EVENT_TEXT[row.fact_type];
     if (!this.#saleAlert || !event || marked.meta.changes !== 1) return;
     if (attributes.suppressBillingAction) return;
@@ -902,6 +1037,27 @@ export class BillingSales {
         ).pipe(Effect.catch(() => Effect.succeed(null)))
       : null;
     yield* this.#saleAlert(saleAlertText(row.fact_type, event, attributes, account?.email ?? null));
+  }).bind(this);
+
+  readonly #markEnqueued = Effect.fn("BillingSales.markEnqueued")(function* (this: BillingSales, sourceKey: string) {
+    return yield* d1(this.#database, () =>
+      this.#database
+        .prepare(
+          `UPDATE billing_sales_facts SET delivery_enqueued_at = ?
+              WHERE source_key = ? AND delivery_enqueued_at IS NULL`,
+        )
+        .bind(this.#now(), sourceKey)
+        .run(),
+    );
+  }).bind(this);
+
+  readonly #firstTouch = Effect.fn("BillingSales.firstTouch")(function* (this: BillingSales, profileId: string | null) {
+    if (!profileId) return {};
+    return firstTouchProperties(
+      yield* new AccountAttribution({ database: this.#database, analytics: NO_ACCOUNT_ANALYTICS })
+        .read(profileId)
+        .pipe(Effect.mapError(() => new BillingSalesError({ code: "database" }))),
+    );
   }).bind(this);
 
   readonly #usd = Effect.fn("BillingSales.usd")(function* (
@@ -1019,6 +1175,54 @@ export class BillingSales {
     };
   }).bind(this);
 
+  readonly #subscriptionState = Effect.fn("BillingSales.subscriptionState")(function* (
+    this: BillingSales,
+    subscriptionId: string | null,
+  ): Effect.fn.Return<SubscriptionState, BillingSalesError> {
+    const id = stripeSubscriptionId(subscriptionId);
+    if (!id) return {};
+    const row = yield* d1(this.#database, () =>
+      this.#database
+        .prepare(
+          `SELECT status, current_period_end, cancel_at_period_end FROM billing_subscriptions WHERE stripe_subscription_id = ?
+           UNION ALL
+           SELECT status, current_period_end, cancel_at_period_end FROM licenses WHERE stripe_subscription_id = ?
+           LIMIT 1`,
+        )
+        .bind(id, id)
+        .first<{ status: string; current_period_end: number | null; cancel_at_period_end: number }>(),
+    );
+    return {
+      subscriptionId: id,
+      ...(row && isOneOf(BILLING_SUBSCRIPTION_STATUSES, row.status) ? { status: row.status } : {}),
+      ...(row && positiveInteger(row.current_period_end) ? { periodEnd: row.current_period_end } : {}),
+      ...(row ? { cancelAtPeriodEnd: row.cancel_at_period_end === 1 } : {}),
+    };
+  }).bind(this);
+
+  readonly #enqueueHistory = Effect.fn("BillingSales.enqueueHistory")(function* (
+    this: BillingSales,
+    profileId: string | null,
+    entry: BillingHistoryEntry,
+    timestamp: number,
+  ): Effect.fn.Return<void, BillingSalesError> {
+    yield* this.#delivery
+      .enqueue(
+        billingHistorySourceKey(entry.eventKey),
+        profileId,
+        BILLING_HISTORY_EVENT,
+        billingHistoryProperties(entry),
+        timestamp,
+      )
+      .pipe(
+        Effect.catch((error) =>
+          error.code === "invalid_event"
+            ? Effect.sync(() => console.warn("Billing history event was not valid.", { action: entry.action }))
+            : Effect.fail(new BillingSalesError({ code: "delivery" })),
+        ),
+      );
+  }).bind(this);
+
   readonly #enqueue = Effect.fn("BillingSales.enqueue")(function* (
     this: BillingSales,
     sourceKey: string,
@@ -1072,6 +1276,18 @@ export function isDisputeInquiry(event: StripeEvent): boolean {
   return (
     event.type === "charge.dispute.created" && stringValue(event.data.object.status)?.startsWith("warning_") === true
   );
+}
+
+function revenueAmounts(amount: number, currency: BillingCurrency, usd: BillingHistoryUsd) {
+  return {
+    __revenue: usd.amountUsd,
+    amount_usd: usd.amountUsd,
+    original_amount: amount,
+    currency: "usd",
+    original_currency: currency,
+    fx_rate: usd.fxRate,
+    fx_date: usd.fxDate,
+  };
 }
 
 export function withoutTax(amount: number, total: unknown, totalExcludingTax: unknown): number {
@@ -1228,7 +1444,8 @@ function parseAttributes(value: string): FactAttributes | null {
     const record = recordValue(JSON.parse(value));
     if (!record) return null;
     const output: FactAttributes = {};
-    if (record.product === "server" || record.product === "license") output.product = record.product;
+    if (record.product === "server" || record.product === "license" || record.product === "credits")
+      output.product = record.product;
     if (isOneOf(BILLING_PLAN_IDS, record.plan)) output.plan = record.plan;
     if (isAnalyticsLicenseUsers(record.users)) output.users = record.users;
     if (isOneOf(HOSTED_SERVER_ENTRY_POINTS, record.entryPoint)) output.entryPoint = record.entryPoint;
@@ -1246,6 +1463,11 @@ function parseAttributes(value: string): FactAttributes | null {
     if (typeof record.failureReason === "string" && SAFE_VALUE_PATTERN.test(record.failureReason))
       output.failureReason = record.failureReason;
     if (record.suppressBillingAction === true) output.suppressBillingAction = true;
+    const subscriptionId = stripeSubscriptionId(stringValue(record.subscriptionId));
+    if (subscriptionId) output.subscriptionId = subscriptionId;
+    if (isOneOf(BILLING_SUBSCRIPTION_STATUSES, record.status)) output.status = record.status;
+    if (positiveInteger(record.periodEnd)) output.periodEnd = record.periodEnd;
+    if (typeof record.cancelAtPeriodEnd === "boolean") output.cancelAtPeriodEnd = record.cancelAtPeriodEnd;
     return output;
   } catch {
     return null;

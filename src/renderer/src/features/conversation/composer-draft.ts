@@ -10,7 +10,6 @@ import {
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { decodeQueueEditRequest, type QueueEditRequest } from "@openbot/contracts/team-protocol/queue-edit-v1";
 import { skillExamplePrompt } from "@openbot/ui/components/SkillPreview";
-import type { ComposerSelection } from "@openbot/ui/features/conversation/ComposerEditor";
 import type { ComposerDraft } from "./conversation-types";
 
 export const EMPTY_DRAFT: ComposerDraft = {
@@ -193,31 +192,4 @@ export function clearStoredThreadQueueEdit(): void {
 export function rowAttachments(text: string, attachments: readonly DraftAttachment[]): DraftAttachment[] {
   const referencedIds = attachmentReferenceIds(text);
   return attachments.filter((attachment) => attachment.kind === "image" || !referencedIds.has(attachment.id));
-}
-
-export function insertAtSelection(
-  current: string,
-  inserted: string,
-  at: { before: string; selection: ComposerSelection } | undefined,
-): { value: string; caret: number } {
-  const selection = at && current === at.before ? at.selection : undefined;
-  if (!selection) {
-    const value = [current, inserted].filter(Boolean).join(" ");
-    return { value, caret: value.length };
-  }
-  const value = `${current.slice(0, selection.start)}${inserted}${current.slice(selection.end)}`;
-  return { value, caret: selection.start + inserted.length };
-}
-
-export function insertPastedText(
-  current: string,
-  text: string,
-  at: { before: string; selection: ComposerSelection } | undefined,
-): { value: string; caret: number } | undefined {
-  const result = insertAtSelection(current, text, at);
-  const over = result.value.length - INPUT_LIMITS.messageText;
-  if (over <= 0) return result;
-  let end = text.length - over;
-  if (end > 0 && /[\uD800-\uDBFF]/u.test(text.charAt(end - 1))) end -= 1;
-  return end > 0 ? insertAtSelection(current, text.slice(0, end), at) : undefined;
 }

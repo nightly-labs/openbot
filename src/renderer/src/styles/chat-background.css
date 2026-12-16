@@ -28,22 +28,20 @@
   --openbot-bg-canvas: color-mix(in srgb, var(--chat-background) 25%, transparent);
 }
 
-@media (min-width: 721px) {
-  :root[data-openbot-color-scheme="dark"][data-openbot-chat-background-dark]
-    .app-window
-    > .app-frame-edge
-    :is(.conversation-panel:not(.window-page), .direct-conversation)::before,
-  :root[data-openbot-color-scheme="light"][data-openbot-chat-background-light]
-    .app-window
-    > .app-frame-edge
-    :is(.conversation-panel:not(.window-page), .direct-conversation)::before {
-    position: absolute;
-    z-index: -1;
-    inset: var(--left-header-height) 0 0;
-    border-start-end-radius: calc(var(--openbot-radius-card) - 1px);
-    border-end-end-radius: calc(var(--openbot-radius-card) - 1px);
-    background: var(--openbot-bg-canvas);
-    content: "";
-    pointer-events: none;
-  }
+:root[data-openbot-color-scheme="dark"][data-openbot-chat-background-dark]
+  .app-window
+  > .app-frame-edge-layout
+  :is(.conversation-panel:not(.window-page), .direct-conversation)::before,
+:root[data-openbot-color-scheme="light"][data-openbot-chat-background-light]
+  .app-window
+  > .app-frame-edge-layout
+  :is(.conversation-panel:not(.window-page), .direct-conversation)::before {
+  position: absolute;
+  z-index: -1;
+  inset: var(--left-header-height) 0 0;
+  border-start-end-radius: calc(var(--openbot-radius-card) - 1px);
+  border-end-end-radius: calc(var(--openbot-radius-card) - 1px);
+  background: var(--openbot-bg-canvas);
+  content: "";
+  pointer-events: none;
 }

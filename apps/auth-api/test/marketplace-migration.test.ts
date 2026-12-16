@@ -236,6 +236,7 @@ function presentationDatabase(): DatabaseSync {
   database.exec(migration("0019_marketplace_presentation.sql"));
   database.exec(migration("0042_marketplace_skill_verified.sql"));
   database.exec(migration("0045_marketplace_verified_agents_and_cards.sql"));
+  database.exec(appsUserProfilesView());
   database.exec("UPDATE users SET avatar_url = '/v1/avatars/user-1?v=one'");
   return database;
 }
@@ -328,6 +329,14 @@ function unusedBucket(): R2Bucket {
       throw new Error("Unused multipart");
     },
   };
+}
+
+function appsUserProfilesView(): string {
+  const view = migration("0103_apps_d1_capture.sql")
+    .split(";")
+    .find((statement) => statement.includes("CREATE VIEW apps_user_profiles"));
+  if (!view) throw new Error("Migration 0103 has no apps_user_profiles view");
+  return view;
 }
 
 function migration(name: string): string {

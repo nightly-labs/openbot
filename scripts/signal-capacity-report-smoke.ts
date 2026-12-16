@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
@@ -61,6 +61,27 @@ async function freePort() {
   const port = await listen(server);
   await new Promise((done) => server.close(done));
   return port;
+}
+
+async function portIsFree(port: number) {
+  const server = createServer();
+  const bound = await new Promise<boolean>((done) => {
+    server.once("error", () => done(false));
+    server.listen(port, "127.0.0.1", () => done(true));
+  });
+  if (bound) await new Promise((done) => server.close(done));
+  return bound;
+}
+
+async function freePortRun(count: number) {
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const first = await freePort();
+    if (first + count > 65_535) continue;
+    let free = true;
+    for (let offset = 1; offset < count && free; offset += 1) free = await portIsFree(first + offset);
+    if (free) return first;
+  }
+  throw new Error(`No ${count} free ports in a row.`);
 }
 
 const body = (request: IncomingMessage) =>
@@ -138,7 +159,7 @@ const [turnPort, capturePort, signalPort, healthPort, controlPlanePort] = await 
   listen(turnServer),
   listen(captureServer),
   freePort(),
-  freePort(),
+  freePortRun(4),
   freePort(),
 ]);
 
@@ -268,6 +289,12 @@ try {
   const eventsBeforeOff = captures.length;
 
   const event = JSON.parse(capture.text);
+  const { signal_event_loop_lag_max_ms: firstLag, ...firstProperties } = event.payload.properties;
+  event.payload.properties = firstProperties;
+  assert.ok(Number.isFinite(firstLag) && firstLag >= 0, `The first event has the event loop lag: ${firstLag}`);
+  assert.ok(!("signal_cpu_core_pct" in firstProperties), "The first event has no CPU interval.");
+  const cpu = webhookProperties.signal_cpu_core_pct;
+  assert.ok(typeof cpu === "number" && Number.isFinite(cpu) && cpu >= 0, `A later event has the Signal CPU: ${cpu}`);
   assert.equal(capture.headers["openpanel-client-id"], "smoke-client");
   assert.equal(capture.headers["openpanel-client-secret"], clientSecret);
   assert.deepEqual(event, {
@@ -303,6 +330,90 @@ try {
   assert.equal(captures.length, eventsBeforeOff, "The reporter without a client sends no event.");
   assert.equal(turnRequests, turnRequestsBefore, "The reporter without a client reads no metrics.");
 
+  const workerFirstIndex = captures.length + 1;
+  const workerReporter = spawn("bun", [reporterPath], {
+    cwd: root,
+    env: {
+      ...reporterEnvironment,
+      SIGNAL_WORKERS: "smoke-up=signal-smoke-up.example.com,smoke-down=signal-smoke-down.example.com,Bad=x",
+      SIGNAL_WORKER_HEALTH_PORT_BASE: String(healthPort - 2),
+      OPENPANEL_CLIENT_ID: "smoke-client",
+      OPENPANEL_CLIENT_SECRET: clientSecret,
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const workerOutput = collect(workerReporter);
+  const workerExited = exitOf(workerReporter);
+  const workerFailed = workerExited.then((code) => {
+    throw new Error(`The worker reporter exited with ${code}: ${workerOutput.text}`);
+  });
+  const workerFirst = JSON.parse((await Promise.race([captured(workerFirstIndex), workerFailed])).text).payload
+    .properties;
+  const workerSecond = JSON.parse((await Promise.race([captured(workerFirstIndex + 1), workerFailed])).text).payload
+    .properties;
+  workerReporter.kill("SIGTERM");
+  await workerExited;
+  assert.equal(workerFirst.signal_workers, 2, "The report counts the valid workers of SIGNAL_WORKERS.");
+  assert.equal(workerFirst.signal_workers_up, 1, "A worker with no metrics is not up.");
+  assert.equal(workerFirst.signal_worker_sockets, OPEN_SOCKETS, "The report counts the sockets of the workers.");
+  assert.equal(workerFirst.signal_sockets, OPEN_SOCKETS, "The main worker count does not change.");
+  assert.equal(workerFirst.signal_worker_peer_connections, 0);
+  assert.ok(Number.isFinite(workerFirst.signal_worker_event_loop_lag_max_ms));
+  assert.ok(!("signal_worker_cpu_core_pct_max" in workerFirst), "The first worker event has no CPU interval.");
+  assert.ok(
+    typeof workerSecond.signal_worker_cpu_core_pct_max === "number" && workerSecond.signal_worker_cpu_core_pct_max >= 0,
+    "A later event has the worker CPU.",
+  );
+  assert.ok(
+    Object.keys(event.payload.properties).every((key) => !key.startsWith("signal_worker")),
+    "With no SIGNAL_WORKERS, the report has no worker property.",
+  );
+
+  const nginxScript = resolve(root, "remote/scripts/signal-workers-nginx.sh");
+  const nginx = spawnSync("sh", [nginxScript], {
+    env: {
+      PATH: process.env.PATH ?? "",
+      SIGNAL_DOMAIN: "signal-smoke.example.com",
+      SIGNAL_ID: "smoke",
+      SIGNAL_WORKERS: "smoke2=signal-smoke2.example.com, smoke3=signal-smoke3.example.com",
+    },
+    encoding: "utf8",
+  });
+  assert.equal(nginx.status, 0, `The nginx render exits with 0: ${nginx.stderr}`);
+  const nginxRoutes = [...nginx.stdout.matchAll(/server_name (\S+);[\s\S]*?proxy_pass (\S+);/gu)].map((match) => [
+    match[1],
+    match[2],
+  ]);
+  assert.deepEqual(nginxRoutes, [
+    ["signal-smoke2.example.com", "http://127.0.0.1:8101"],
+    ["signal-smoke3.example.com", "http://127.0.0.1:8102"],
+  ]);
+  assert.ok(!nginx.stdout.includes("${"), "The nginx render replaces each value.");
+  assert.ok(
+    nginx.stdout.includes("/certificates/signal-smoke.example.com.crt;"),
+    "The workers use the certificate of the main name.",
+  );
+  const refused = spawnSync("sh", [nginxScript], {
+    env: {
+      PATH: process.env.PATH ?? "",
+      SIGNAL_DOMAIN: "signal-smoke.example.com",
+      SIGNAL_ID: "smoke",
+      SIGNAL_WORKERS: "smoke2=a.example.com,smoke2=b.example.com",
+    },
+    encoding: "utf8",
+  });
+  assert.notEqual(refused.status, 0, "The nginx render refuses a worker ID that is two times in SIGNAL_WORKERS.");
+  assert.equal(refused.stdout, "", "A refused render writes no configuration.");
+  const workerScript = resolve(root, "remote/scripts/signal-worker.sh");
+  for (const command of [["up", "-d"], ["up", "-d", "coturn", "remote-api-worker-blue"], ["restart"]]) {
+    const start = spawnSync("sh", [workerScript, "smoke2", ...command], {
+      env: { PATH: process.env.PATH ?? "", SIGNAL_ID: "smoke", SIGNAL_WORKERS: "smoke2=signal-smoke2.example.com" },
+      encoding: "utf8",
+    });
+    assert.equal(start.status, 1, `signal-worker.sh refuses ${command.join(" ")}.`);
+    assert.match(start.stderr, /remote-api-worker-blue or remote-api-worker-green/u);
+  }
+
   mkdirSync(outputDirectory, { recursive: true });
   const reportPath = resolve(outputDirectory, "report.json");
   writeFileSync(
@@ -316,6 +427,8 @@ try {
         networkEvent: networkEvent.payload,
         unreadEvent: unreadEvent.payload,
         restoredEvent: restoredEvent.payload,
+        workerEvents: [workerFirst, workerSecond],
+        nginxRoutes,
         offPathExitCode: 0,
         eventsSent: captures.length,
       },

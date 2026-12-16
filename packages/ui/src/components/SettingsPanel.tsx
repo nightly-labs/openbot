@@ -1,4 +1,4 @@
-import { Button, ChevronRight, FieldContext } from "@openbot/ui";
+import { Button, ChevronLeft, ChevronRight, ChevronsRight, FieldContext } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
 import { children, createUniqueId, onSettled, Show } from "solid-js";
 import { useText } from "../text";
@@ -8,11 +8,15 @@ import { PanelResizer } from "./PanelResizer";
 
 export const SETTINGS_PANEL_DEFAULT = 360;
 export const SETTINGS_PANEL_MAX = 1600;
-const CONVERSATION_PANEL_MIN = 96;
+const CONVERSATION_PANEL_MIN = 360;
 
 export function settingsPanelMaxWidth(host: HTMLElement | undefined): number {
   const available = (host?.clientWidth || window.innerWidth) - CONVERSATION_PANEL_MIN;
   return Math.min(SETTINGS_PANEL_MAX, Math.max(SETTINGS_PANEL_DEFAULT, available));
+}
+
+export function sidePanelCoversChat(hostWidth: number): boolean {
+  return hostWidth > 0 && hostWidth < SETTINGS_PANEL_DEFAULT + CONVERSATION_PANEL_MIN;
 }
 
 export interface SettingsPanelProps {
@@ -30,7 +34,7 @@ export function SettingsPanel(props: SettingsPanelProps): JSX.Element {
   const { t } = useText();
   let panel!: HTMLElement;
   onSettled(() => {
-    const conversation = panel.closest(".conversation-panel");
+    const conversation = panel.closest("[data-side-split]") ? null : panel.closest(".conversation-panel");
     return conversation ? holdFlag(conversation, "settings-panel") : undefined;
   });
   return (
@@ -58,23 +62,11 @@ export function SettingsPanel(props: SettingsPanelProps): JSX.Element {
 }
 
 export function SettingsBackIcon(): JSX.Element {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" class="ui-glyph-20 settings-back-icon fill-none stroke-current">
-      <path d="m12.5 4-6 6 6 6" stroke-linecap="round" stroke-linejoin="round" />
-    </svg>
-  );
+  return <ChevronLeft class="settings-back-icon" />;
 }
 
 export function SettingsForwardIcon(): JSX.Element {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 20 20"
-      class="ui-glyph-20 settings-forward-icon fill-none stroke-current ui-rtl-mirror"
-    >
-      <path d="m5.5 4 6 6-6 6m5-12 6 6-6 6" stroke-linecap="round" stroke-linejoin="round" />
-    </svg>
-  );
+  return <ChevronsRight class="settings-forward-icon ui-rtl-mirror" />;
 }
 
 export interface SettingsPanelHeaderProps {

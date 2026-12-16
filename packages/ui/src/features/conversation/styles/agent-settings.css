@@ -50,8 +50,8 @@
 }
 
 .agent-settings-avatar-badge-icon {
-  width: 11px;
-  height: 11px;
+  width: var(--openbot-icon-xs);
+  height: var(--openbot-icon-xs);
 }
 
 .agent-routines-overlay {
@@ -142,8 +142,8 @@
 }
 
 .agent-routine-action-buttons svg {
-  width: 15px;
-  height: 15px;
+  width: var(--openbot-icon-md);
+  height: var(--openbot-icon-md);
 }
 
 .agent-routine-status-icon-active,
@@ -164,7 +164,6 @@
 .agent-routine-status-icon-paused > svg {
   width: 16px;
   height: 16px;
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -198,6 +197,36 @@
 
 .agent-routine-run-in {
   padding-inline-start: var(--openbot-space-2);
+}
+
+.agent-routine-check-script {
+  display: grid;
+  gap: var(--openbot-space-1-5);
+}
+
+.agent-routine-check-script > span {
+  margin: 0;
+  margin-inline-start: var(--openbot-space-2);
+}
+
+.agent-routine-check-script > .ui-text {
+  margin-inline-start: var(--openbot-space-2);
+}
+
+.agent-routine-check-script-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--openbot-space-2);
+  margin-inline-start: var(--openbot-space-2);
+}
+
+.agent-routine-check-script-row code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--openbot-text-primary);
+  font-family: var(--openbot-font-mono);
+  font-size: var(--openbot-text-sm);
 }
 
 .agent-routine-active-toggle > span {
@@ -536,7 +565,6 @@
 .agent-routine-run-icon > svg {
   width: 16px;
   height: 16px;
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .agent-routine-run-icon-succeeded {
@@ -808,7 +836,6 @@
   height: var(--openbot-icon-sm);
   color: var(--openbot-text-muted);
   pointer-events: none;
-  stroke-width: var(--openbot-icon-stroke);
   transform: translateY(-50%);
 }
 
@@ -1527,6 +1554,22 @@
   line-height: 15px;
 }
 
-.agent-settings-page [data-search-match] {
-  background: var(--openbot-bg-control-active);
+@media (prefers-reduced-motion: no-preference) {
+  .agent-settings-page [data-search-match] {
+    animation: agent-settings-reveal-flash 1.3s var(--openbot-ease-out);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-settings-page [data-search-match] {
+    animation: agent-settings-reveal-flash 1.3s steps(1, end);
+  }
+}
+
+@keyframes agent-settings-reveal-flash {
+  from,
+  45% {
+    background-color: var(--openbot-accent-soft);
+    box-shadow: inset 0 0 0 2px var(--openbot-accent);
+  }
 }

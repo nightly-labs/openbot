@@ -1,3 +1,4 @@
+import { providerCliSource } from "@openbot/contracts/cli-version";
 import {
   AGENT_PROVIDERS,
   type AgentProviderId,
@@ -22,6 +23,7 @@ interface GeneralStoreProps {
   providerHostName?: string | undefined;
   offProviders?: readonly AgentProviderId[] | undefined;
   providerUsers?: Partial<Record<AgentProviderId, readonly string[]>> | undefined;
+  providerEndpointWaits?: Partial<Record<AgentProviderId, readonly string[]>> | undefined;
   providerAccountUsers?: Partial<Record<AgentProviderId, Readonly<Record<string, readonly string[]>>>> | undefined;
 }
 
@@ -38,11 +40,12 @@ export function createSettingsGeneralStore(props: GeneralStoreProps) {
     ).map((provider) => {
       const agent = props.agentStatus?.providers?.find((candidate) => candidate.id === provider);
       const runtime = props.providerRuntimeStatuses?.[provider];
+      const cliSource = agent ? providerCliSource(agent, runtime) : undefined;
       const agentVersionShown = Boolean(
         runtime &&
           agent &&
           (runtime.phase === "ready" || runtime.phase === "not-downloaded") &&
-          (agent.cliSource === "system" && !(agent.cliIncomplete && runtime.phase === "not-downloaded")
+          (cliSource === "system" && !(agent.cliIncomplete && runtime.phase === "not-downloaded")
             ? agent.state === "available" ||
               agent.state === "sign-in-required" ||
               (agent.state === "error" && runtime.phase === "ready")
@@ -76,6 +79,7 @@ export function createSettingsGeneralStore(props: GeneralStoreProps) {
         connectionState: agent?.connectionState,
         signInPending: agent?.signInPending,
         restartPending: agent?.restartPending,
+        endpointsWaitFor: agent?.endpointsWaitFor ? (props.providerEndpointWaits?.[provider] ?? []) : undefined,
         checkError: agent?.checkError,
         lastError: agent?.lastError,
         diagnostics: agent ? providerDiagnosticsText(agent) : undefined,
@@ -90,10 +94,10 @@ export function createSettingsGeneralStore(props: GeneralStoreProps) {
         accountPool: agent?.accountPool,
         runtimeStatus:
           runtime && agentVersionShown ? { ...runtime, phase: "ready", version: agent?.version ?? null } : runtime,
-        cliSource: agentVersionShown || agent?.cliSource === "managed" ? agent?.cliSource : undefined,
-        otherCliVersion: agentVersionShown || agent?.cliSource === "managed" ? agent?.otherCliVersion : undefined,
+        cliSource: agentVersionShown || cliSource === "managed" ? cliSource : undefined,
+        otherCliVersion: agentVersionShown || cliSource === "managed" ? agent?.otherCliVersion : undefined,
         incompleteCliVersion:
-          agent?.cliSource === "system" && agent.cliIncomplete && runtime?.phase === "not-downloaded"
+          cliSource === "system" && agent?.cliIncomplete && runtime?.phase === "not-downloaded"
             ? (agent.version ?? undefined)
             : undefined,
       };
@@ -101,6 +105,18 @@ export function createSettingsGeneralStore(props: GeneralStoreProps) {
   );
 
   return { providerOptions };
+}
+
+export function endpointWaitAgentNames(
+  status: AgentStatus,
+  agents: readonly { id: string; name: string }[],
+): Partial<Record<AgentProviderId, readonly string[]>> {
+  return Object.fromEntries(
+    (status.providers ?? []).flatMap((row) => {
+      const waitFor = row.endpointsWaitFor;
+      return waitFor ? [[row.id, agents.filter((agent) => waitFor.includes(agent.id)).map((agent) => agent.name)]] : [];
+    }),
+  );
 }
 
 export type SettingsGeneralStore = ReturnType<typeof createSettingsGeneralStore>;

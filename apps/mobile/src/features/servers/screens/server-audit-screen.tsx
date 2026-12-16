@@ -2,17 +2,12 @@ import type { AgentAccessLevel, ServerAuditChange, ServerAuditEntry } from "@ope
 import { Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Crown from "lucide-react-native/icons/crown";
-import KeyRound from "lucide-react-native/icons/key-round";
-import LogOut from "lucide-react-native/icons/log-out";
-import Pencil from "lucide-react-native/icons/pencil";
-import ShieldCheck from "lucide-react-native/icons/shield-check";
-import Trash from "lucide-react-native/icons/trash";
-import UserRoundPlus from "lucide-react-native/icons/user-round-plus";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import {
   AUDIT_FILTER_KEYS,
   AUDIT_FILTERS,
@@ -34,6 +29,7 @@ import { SettingsPicker } from "@/features/settings/components/settings-controls
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
+import { Crown, KeyRound, LogOut, Pencil, ShieldCheck, Trash2 as Trash, UserRoundPlus } from "@/shared/ui/icons";
 
 type Tone = "success" | "danger" | "accent";
 
@@ -80,7 +76,7 @@ function ChangeMark({ change }: { change: ServerAuditChange }) {
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Icon color={String(color)} size={16} strokeWidth={2} />
+      <Icon color={String(color)} size={16} />
     </View>
   );
 }
@@ -108,7 +104,7 @@ function AuditLine({ parts }: { parts: readonly AuditPart[] }) {
 }
 
 export function ServerAuditScreen() {
-  const { t, format, errorMessage } = useText();
+  const { t, format } = useText();
   const { theme } = useUniwind();
   const [foreground, muted] = useThemeColor(["foreground", "muted"]);
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
@@ -133,26 +129,20 @@ export function ServerAuditScreen() {
   }, [rows, filter, search]);
 
   if (!available)
-    return (
-      <SettingsContent>
-        <SettingsNote>{t("mobile.server.audit.unavailable")}</SettingsNote>
-      </SettingsContent>
-    );
+    return <ServerUnavailablePage serverId={serverId} permits={(checks) => checks.canReadServerAudit(serverId)} />;
   if (!log.data)
     return (
       <SettingsContent>
-        <SettingsNote>
-          {log.isError
-            ? errorMessage(log.error, t("mobile.server.audit.loadFailed"))
-            : t("mobile.server.audit.loading")}
-        </SettingsNote>
         {log.isError ? (
-          <SettingsSection>
-            <SettingsRow disclosure={false} disabled={log.isFetching} onPress={() => void log.refetch()}>
-              <Typography.Paragraph className="text-accent">{t("mobile.server.members.retry")}</Typography.Paragraph>
-            </SettingsRow>
-          </SettingsSection>
-        ) : null}
+          <ServerLoadFailedView
+            title={t("mobile.server.audit.loadFailed")}
+            error={log.error}
+            retrying={log.isFetching}
+            onRetry={() => void log.refetch()}
+          />
+        ) : (
+          <SettingsNote>{t("mobile.server.audit.loading")}</SettingsNote>
+        )}
       </SettingsContent>
     );
 

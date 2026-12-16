@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -9,12 +10,19 @@ import type { RivalMarkName } from "./src/components/compare/rival-mark-shapes";
 import { COMPARISONS } from "./src/content/compare";
 import { articleGradient } from "./src/lib/article-gradient";
 import { CONTENT_COLLECTIONS } from "./src/lib/content";
-import { articleArtPath, CONTENT_ART_SHAPES, type ContentCollection } from "./src/lib/content-collection";
+import {
+  articleArtPath,
+  CONTENT_ART_SHAPES,
+  type CollectionArticle,
+  type ContentCollection,
+  type ContentImageHeadline,
+} from "./src/lib/content-collection";
 
 const require = createRequire(import.meta.url);
 const appRoot = path.dirname(fileURLToPath(import.meta.url));
 
 export const CONTENT_ART_DIRECTORY = path.join(appRoot, "content-art");
+export const CONTENT_BACKGROUND_DIRECTORY = path.join(appRoot, "content-backgrounds");
 export const CONTENT_ART_MANIFEST = path.join(CONTENT_ART_DIRECTORY, "manifest.json");
 
 const GENERATOR_VERSION = 1;
@@ -32,11 +40,18 @@ export interface ContentImageJob {
   slug: string;
   title: string;
   eyebrow: string;
+  background?: string | undefined;
+  layout?: "centered" | "headline" | undefined;
+  headline?: ContentImageHeadline | undefined;
   width: number;
   height: number;
   withTitle: boolean;
   lockup?: ContentImageLockup | undefined;
   markRow?: readonly ContentImageMark[] | undefined;
+}
+
+export interface ContentImageRenderJob extends ContentImageJob {
+  backgroundUrl?: string | undefined;
 }
 
 export type ContentImageMark = RivalMarkName | "openbot";
@@ -76,12 +91,24 @@ export function contentImageJobs(): ContentImageJob[] {
 }
 
 function collectionJobs(collection: ContentCollection): ContentImageJob[] {
-  return collection.articles.flatMap((article) => [
+  return collection.articles.flatMap((article) => {
+    if (collection.imageLayout === "headline" && !article.imageHeadline) {
+      throw new Error(`${collection.id}/${article.slug} needs an imageHeadline for its social card.`);
+    }
+    return articleJobs(collection, article);
+  });
+}
+
+function articleJobs(collection: ContentCollection, article: CollectionArticle): ContentImageJob[] {
+  return [
     {
       fileName: `${collection.id}/og/${article.slug}.png`,
       slug: article.slug,
       title: article.title,
       eyebrow: collection.imageEyebrow,
+      background: collection.imageBackgrounds && `${collection.id}/${article.slug}.jpg`,
+      layout: collection.imageLayout,
+      headline: article.imageHeadline,
       width: OG_WIDTH,
       height: OG_HEIGHT,
       withTitle: true,
@@ -97,7 +124,7 @@ function collectionJobs(collection: ContentCollection): ContentImageJob[] {
       height: CARD_SIZES[shape].height,
       withTitle: false,
     })),
-  ]);
+  ];
 }
 
 function comparisonLockup(collection: ContentCollection, slug: string): ContentImageLockup | undefined {
@@ -129,10 +156,17 @@ export function contentImageKey(job: ContentImageJob): string {
         shaders: shadersVersion(),
         job,
         gradient,
+        background: job.background && backgroundDigest(job.background),
       }),
     )
     .digest("hex");
   return digest.slice(0, 32);
+}
+
+function backgroundDigest(background: string): string {
+  return createHash("sha256")
+    .update(readFileSync(path.join(CONTENT_BACKGROUND_DIRECTORY, background)))
+    .digest("hex");
 }
 
 function shadersVersion(): string {

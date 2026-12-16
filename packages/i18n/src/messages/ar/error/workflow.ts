@@ -13,6 +13,7 @@ export const messages = {
   "error.workflow.serverTooOld": "لا يدعم هذا الخادم مسارات العمل. حدّث OpenBot على الحاسوب الذي يشغّله.",
   "error.workflow.newerSteps": "يحتوي سير العمل هذا على خطوات من إصدار أحدث من OpenBot. حدّث OpenBot لتغييره.",
   "error.workflow.nodeUnsupported": "لا يستطيع هذا الإصدار من OpenBot تشغيل خطوات الصور والملفات والرسائل بعد.",
+  "error.workflow.approvalAlone": "لا يمكن تشغيل خطوة الموافقة وحدها. شغّل سير العمل، أو شغّله من هذه الخطوة.",
   "error.workflow.interrupted": "توقف OpenBot أثناء تشغيل هذه الخطوة. شغّلها مرة أخرى.",
   "error.workflow.agentMissing": "اختر وكيلًا لهذه الخطوة.",
   "error.workflow.handoffFailed": "تعذّر على OpenBot إرسال هذه الخطوة إلى وكيلها.",
@@ -40,11 +41,22 @@ export const messages = {
   "error.workflow.providerBusy": "المزوّد مشغول. انتظر بضع دقائق، ثم شغّل الخطوة مرة أخرى.",
   "error.workflow.providerOffline":
     "تعذّر على OpenBot الوصول إلى المزوّد. تحقّق من الاتصال بالإنترنت، ثم شغّل الخطوة مرة أخرى.",
+  "error.workflow.providerBilling":
+    "لا يوجد رصيد في الحساب، أو أن خطته لا تشمل هذا النموذج. تحقّق من الخطة، أو اختر نموذجًا آخر.",
+  "error.workflow.modelRefused": "لا يسمح المزوّد بهذا النموذج لهذا الحساب. اختر نموذجًا آخر.",
+  "error.workflow.modelRefusedReason": 'اختر نموذجًا آخر. لا يسمح المزوّد بهذا النموذج لهذا الحساب: "{reason}"',
+  "error.workflow.contentBlocked": "حظر المزوّد المُدخل. غيّر المُدخل أو الطلب، ثم شغّل الخطوة مرة أخرى.",
+  "error.workflow.inputTooLong": "المُدخل طويل جدًا على هذا النموذج. اجعله أقصر، أو اختر نموذجًا آخر.",
+  "error.workflow.requestRefused": "لم يقبل المزوّد هذه الخطوة. اختر نموذجًا آخر.",
+  "error.workflow.requestRefusedReason": 'اختر نموذجًا آخر. لم يقبل المزوّد هذه الخطوة: "{reason}"',
+  "error.workflow.providerRefused": 'اختر نموذجًا آخر، أو شغّل الخطوة مرة أخرى. قال المزوّد: "{reason}"',
   "error.workflow.modelBusy": "يجري تنفيذ طلب نموذج آخر. شغّل الخطوة مرة أخرى بعد قليل.",
   "error.workflow.mediaFailed": "تعذّر على النموذج إنشاء الصورة أو الفيديو. شغّل الخطوة مرة أخرى.",
   "error.workflow.mediaNotMade": "لم يُنشئ النموذج الصورة أو الفيديو. قال: {answer}",
   "error.workflow.pictureMissing": "الصورة لم تعد على الخادم. أرسلها مرة أخرى.",
   "error.workflow.pictureType": "استخدم صورة بتنسيق PNG أو JPEG أو WebP.",
+  "error.workflow.assetType":
+    "استخدم صورة PNG أو JPEG أو WebP، أو فيديو MP4 أو MOV، أو ملف صوت MP3 أو M4A أو WAV أو AAC أو OGG أو FLAC.",
   "error.workflow.mediaInputMissing": "صورة من خطوة سابقة غير متاحة. شغّل تلك الخطوة مرة أخرى.",
   "error.workflow.mediaEmptyRequest": "اكتب وصفًا، أو شغّل الخطوات التي قبل هذه الخطوة حتى يصل نص أو صورة.",
   "error.workflow.mediaInputNotImage": "تقبل هذه الخطوة الصور فقط، لا مقاطع الفيديو. أزل الاتصال من الفيديو.",
@@ -63,6 +75,17 @@ export const messages = {
     "يعمل هذا المُخرَج على رسالة Slack التي بدأت التشغيل. ابدأ التشغيل من إشارة في Slack، أو اختر «النشر في القناة».",
   "error.workflow.telegramNoMessage":
     "يعمل هذا المُخرَج على رسالة Telegram التي بدأت التشغيل. ابدأ التشغيل من إشارة في Telegram، أو اختر «نشر في الدردشة».",
+  "error.workflow.emailNoMessage":
+    "يرد هذا المُخرَج على الرسالة التي بدأت التشغيل. ابدأ التشغيل من رسالة جديدة في صندوق البريد هذا، أو اختر «بريد جديد».",
+  "error.workflow.emailNoRecipient": "أضف عنوانًا في «إلى».",
+  "error.workflow.emailNoSubject": "أضف موضوعًا للرسالة.",
+  "error.workflow.emailMailboxGone": "صندوق البريد لهذا المُخرَج محذوف. اختر صندوق بريد مرة أخرى.",
+  "error.workflow.emailOff":
+    "لا يستطيع OpenBot الاتصال بصندوق البريد الآن. تحقّق من صندوق البريد في «البريد»، ثم أعد المحاولة.",
+  "error.workflow.emailRefused": "رفض خادم البريد الرسالة. تحقّق من العناوين وحجم الرسالة.",
+  "error.workflow.emailUncertain": "توقفت الرسالة في الطريق. ربما أُرسلت. تحقّق من مجلد «المرسلة» قبل أن تعيد المحاولة.",
+  "error.workflow.emailDisabled":
+    "البريد الإلكتروني متوقف على هذا الخادم. يمكن للمالك أو المسؤول تشغيله في إعدادات الخادم.",
   "error.workflow.outputConnectionOff": "اتصال المراسلة لهذا المُخرَج متوقف أو محذوف. اختر مكانًا مرة أخرى.",
   "error.workflow.outputNotRunning": "اتصال المراسلة لا يعمل الآن. أعد المحاولة عندما يعمل.",
   "error.workflow.outputRefused": "رفض المكان المنشور. تأكد من أن OpenBot يستطيع النشر هناك.",

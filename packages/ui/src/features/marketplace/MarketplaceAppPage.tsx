@@ -34,7 +34,7 @@ import {
   TriangleAlert,
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
-import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
+import { createMemo, createSignal, For, Match, onSettled, Show, Switch, untrack } from "solid-js";
 import { ProviderAccountRenameField } from "../../components/ProviderAccountList";
 import { type ConnectorDetail, ConnectorDetailPanel, connectorDescription } from "../connectors/ConnectorDetailPanel";
 import type { ConnectorId } from "../connectors/connectors";
@@ -43,6 +43,7 @@ import type { MarketplacePluginApp } from "../settings/marketplace-plugins";
 import { AppAccessSections } from "./MarketplaceAppAccess";
 import { AppAction } from "./MarketplaceCards";
 import { AppMark, TryCard } from "./MarketplaceParts";
+import { MarketplaceXAppPage } from "./MarketplaceXAppPage";
 import { CATEGORY_LABELS } from "./marketplace-listing";
 import {
   appSetup,
@@ -55,7 +56,7 @@ import {
   pluginAppSetup,
   pluginNeedsMac,
 } from "./marketplace-model";
-import { type MarketplaceScope, serverAddress } from "./marketplace-view";
+import { consumeAppSetup, type MarketplaceScope, serverAddress } from "./marketplace-view";
 import { PluginIcon } from "./PluginIcon";
 
 type PluginApp = Extract<MarketplaceApp, { kind: "plugin" }>;
@@ -80,6 +81,7 @@ function PluginAppPage(props: { scope: MarketplaceScope; app: PluginApp }) {
       { label: t("plugin.link.terms"), url: plugin().termsUrl },
     ].flatMap((link) => (link.url ? [{ label: link.label, url: link.url, text: pluginLinkText(link.url) }] : []));
   const refused = () => plugin().apps.find((app) => props.app.connections[app.id]?.signInNeeded);
+  const paused = () => !refused() && plugin().apps.some((app) => props.app.connections[app.id]?.paused);
   const accountsEntry = () =>
     model().canConnectApps() ? plugin().apps.find((app) => props.app.connections[app.id]?.multipleAccounts) : undefined;
   const automation = () =>
@@ -106,7 +108,7 @@ function PluginAppPage(props: { scope: MarketplaceScope; app: PluginApp }) {
       logo={<AppMark app={props.app} />}
       name={props.app.name}
       status={props.app.status}
-      statusLabel={t(STATUS_LABEL[props.app.status])}
+      statusLabel={t(paused() ? "marketplace.app.paused" : STATUS_LABEL[props.app.status])}
       subtitle={props.app.tagline}
       actions={
         <>
@@ -140,10 +142,20 @@ function PluginAppPage(props: { scope: MarketplaceScope; app: PluginApp }) {
               <Show
                 when={refused()}
                 fallback={
-                  <>
-                    <AlertTitle>{t("marketplace.app.partialTitle", { name: props.app.name })}</AlertTitle>
-                    <AlertDescription>{t("marketplace.app.partialDescription")}</AlertDescription>
-                  </>
+                  <Show
+                    when={paused()}
+                    fallback={
+                      <>
+                        <AlertTitle>{t("marketplace.app.partialTitle", { name: props.app.name })}</AlertTitle>
+                        <AlertDescription>{t("marketplace.app.partialDescription")}</AlertDescription>
+                      </>
+                    }
+                  >
+                    <AlertTitle>{t("marketplace.app.pausedTitle", { name: props.app.name })}</AlertTitle>
+                    <AlertDescription>
+                      {t("marketplace.app.pausedDescription", { name: props.app.name })}
+                    </AlertDescription>
+                  </Show>
                 }
               >
                 {(app) => (
@@ -578,6 +590,8 @@ function AppInformation(props: {
   );
 }
 
+const X_WEBSITE = "https://x.com";
+
 interface ConnectorLink {
   label: AppTextKey;
   url: string;
@@ -753,7 +767,7 @@ export function MarketplaceServerPage(props: { scope: MarketplaceScope; id: stri
   );
 }
 
-export function MarketplaceAppPage(props: { scope: MarketplaceScope; id: string }) {
+export function MarketplaceAppPage(props: { scope: MarketplaceScope; id: string; setup?: boolean }) {
   const { t } = useText();
   const model = () => props.scope.model;
   const app = () =>
@@ -774,6 +788,14 @@ export function MarketplaceAppPage(props: { scope: MarketplaceScope; id: string 
     const current = app();
     return current?.kind === "custom" ? current : undefined;
   };
+  const x = () => {
+    const current = app();
+    return current?.kind === "x" ? current : undefined;
+  };
+  onSettled(() => {
+    if (untrack(() => props.setup === true && connector()?.controller.ready() === true))
+      consumeAppSetup(props.scope.nav, props.id);
+  });
   return (
     <div class="marketplace-view marketplace-app-page">
       <Switch
@@ -790,6 +812,7 @@ export function MarketplaceAppPage(props: { scope: MarketplaceScope; id: string 
             <Show when={current().controller.ready()}>
               <ConnectorDetailPanel
                 detail={current().controller.detail}
+                setup={props.setup === true}
                 tagline={current().app.tagline}
                 details={
                   <ConnectorInformation scope={props.scope} app={current().app} detail={current().controller.detail} />
@@ -800,6 +823,24 @@ export function MarketplaceAppPage(props: { scope: MarketplaceScope; id: string 
         </Match>
         <Match when={plugin()}>{(current) => <PluginAppPage scope={props.scope} app={current()} />}</Match>
         <Match when={custom()}>{(current) => <CustomServerPage scope={props.scope} app={current()} />}</Match>
+        <Match when={x()}>
+          {(current) => (
+            <MarketplaceXAppPage
+              scope={props.scope}
+              app={current()}
+              setup={props.setup === true}
+              details={
+                <AppInformation
+                  description={t("marketplace.xApp.description")}
+                  developer={t("marketplace.xApp.developer")}
+                  category={t(CATEGORY_LABELS[current().category])}
+                  links={[{ label: t("plugin.link.website"), url: X_WEBSITE, text: pluginLinkText(X_WEBSITE) }]}
+                  onOpenUrl={(url) => props.scope.model.openUrl(url)}
+                />
+              }
+            />
+          )}
+        </Match>
       </Switch>
     </div>
   );

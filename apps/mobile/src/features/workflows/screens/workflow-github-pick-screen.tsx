@@ -1,7 +1,6 @@
 import { workflowGitHubTriggerRepositoryFields } from "@openbot/contracts/ipc";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import Check from "lucide-react-native/icons/check";
 import { useState } from "react";
 import { useCSSVariable, useUniwind } from "uniwind";
 import {
@@ -23,6 +22,7 @@ import {
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
+import { Check } from "@/shared/ui/icons";
 
 const FIELDS: readonly GitHubPickField[] = ["repository", "labels", "person"];
 
@@ -62,7 +62,7 @@ export function WorkflowGitHubPickScreen() {
   const query = search.trim().toLowerCase();
   const matches = (values: readonly string[]) =>
     query ? values.filter((value) => value.toLowerCase().includes(query)) : values;
-  const check = (on: boolean) => (on ? <Check size={18} color={accent} strokeWidth={2} /> : null);
+  const check = (on: boolean) => (on ? <Check size={18} color={accent} /> : null);
 
   const choose = (values: Record<string, string>) => {
     void haptics.selection();

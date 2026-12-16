@@ -5,10 +5,13 @@ export interface ConversationPort {
   agent: Pick<
     OpenBotDesktopApi["agent"],
     | "addPreviewPage"
+    | "getAgentEmailSend"
+    | "updateAgentEmailSend"
     | "readAgentSessionSettings"
     | "listAgentNotificationLevels"
     | "askSideQuestion"
     | "saveSkillSuggestion"
+    | "retryTurn"
     | "setAgentSessionSetting"
     | "resetAgentSessionSetting"
     | "onScopedEvent"

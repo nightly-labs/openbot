@@ -1,4 +1,5 @@
 import { BILLING_CURRENCIES, type BillingCurrency, billingListPrices, isBillingAmount } from "./billing";
+import { parseJsonValue } from "./json-value";
 import { isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "./runtime-values";
 
 export const REFERRAL_SHARE_PERCENT = 10;
@@ -93,7 +94,7 @@ export function convertReferralAmount(amountMinor: number, from: BillingCurrency
 export function readReferralCode(storage: () => Pick<Storage, "getItem">, now: number): string | null {
   try {
     const stored = storage().getItem(REFERRAL_CODE_STORAGE_KEY);
-    const value = stored ? JSON.parse(stored) : null;
+    const value = stored ? parseJsonValue(stored) : null;
     if (!isDynamicRecord(value) || !isNumber(value.savedAt)) return null;
     return now - value.savedAt <= REFERRAL_CODE_MAX_AGE_DAYS * DAY_MS && isReferralCode(value.code) ? value.code : null;
   } catch {
@@ -104,14 +105,18 @@ export function readReferralCode(storage: () => Pick<Storage, "getItem">, now: n
 export function forgetReferralCode(storage: () => Pick<Storage, "removeItem">): void {
   try {
     storage().removeItem(REFERRAL_CODE_STORAGE_KEY);
-  } catch {}
+  } catch {
+    return;
+  }
 }
 
 export function rememberReferralCode(storage: () => Pick<Storage, "setItem">, href: string, now: number): void {
   try {
     const code = new URL(href).searchParams.get(REFERRAL_CODE_PARAM)?.toLowerCase();
     if (isReferralCode(code)) storage().setItem(REFERRAL_CODE_STORAGE_KEY, JSON.stringify({ code, savedAt: now }));
-  } catch {}
+  } catch {
+    return;
+  }
 }
 
 export function parseReferralPageRequest(value: unknown): ReferralPageRequest | null {

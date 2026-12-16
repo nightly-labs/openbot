@@ -4,10 +4,34 @@ import {
 } from "@openbot/contracts/team-protocol/browser-view-v1";
 import { graphemes } from "../../../shared/lib/graphemes";
 
-type NamedKey = "Backspace" | "Enter" | "Tab";
+const HARDWARE_NAMED_KEYS = [
+  "Backspace",
+  "Delete",
+  "Enter",
+  "Tab",
+  "Escape",
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "ArrowDown",
+  "Home",
+  "End",
+  "PageUp",
+  "PageDown",
+] as const;
+
+type NamedKey = (typeof HARDWARE_NAMED_KEYS)[number];
+
+export interface HardwareKey {
+  key: string;
+  text: string;
+  modifiers: number;
+}
 
 const PASTE_MAX_LENGTH = BROWSER_VIEW_MAX_CLIPBOARD_TEXT;
+const CONTROL_MODIFIER = 2;
 const META_MODIFIER = 4;
+const SHORTCUT_MODIFIERS = CONTROL_MODIFIER | META_MODIFIER;
 
 function keyCode(character: string): string {
   if (/^[a-z]$/iu.test(character)) return `Key${character.toUpperCase()}`;
@@ -16,10 +40,37 @@ function keyCode(character: string): string {
   return "";
 }
 
-export function namedKeyInputs(key: NamedKey): BrowserViewInput[] {
+export function namedKeyInputs(key: NamedKey, modifiers = 0): BrowserViewInput[] {
   return [
-    { type: "key", action: "down", key, code: key, text: "", modifiers: 0 },
-    { type: "key", action: "up", key, code: key, text: "", modifiers: 0 },
+    { type: "key", action: "down", key, code: key, text: "", modifiers },
+    { type: "key", action: "up", key, code: key, text: "", modifiers },
+  ];
+}
+
+function isNamedKey(key: string): key is NamedKey {
+  return HARDWARE_NAMED_KEYS.some((named) => named === key);
+}
+
+function isShortcut(modifiers: number): boolean {
+  return (modifiers & SHORTCUT_MODIFIERS) !== 0;
+}
+
+export function hardwareClipboardAction({ key, text, modifiers }: HardwareKey): "copy" | "paste" | null {
+  if (key || !isShortcut(modifiers) || (modifiers & ~SHORTCUT_MODIFIERS) !== 0) return null;
+  const letter = text.toLowerCase();
+  if (letter === "v") return "paste";
+  if (letter === "c") return "copy";
+  return null;
+}
+
+export function hardwareKeyInputs({ key, text, modifiers }: HardwareKey): BrowserViewInput[] {
+  if (key) return isNamedKey(key) ? namedKeyInputs(key, modifiers) : [];
+  if (!isShortcut(modifiers)) return typedTextInputs(text);
+  const letter = text.toLowerCase();
+  const shortcut = { key: letter, code: keyCode(letter), text: "", modifiers };
+  return [
+    { type: "key", action: "down", ...shortcut },
+    { type: "key", action: "up", ...shortcut },
   ];
 }
 

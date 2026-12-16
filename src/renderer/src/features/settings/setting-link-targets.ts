@@ -3,7 +3,9 @@ import type { AppTextKey } from "@openbot/i18n";
 import type { AgentSettingLinkId } from "@openbot/ui/features/conversation/agent-setting-links";
 import { type SettingsTab, settingsTabShown } from "./settings-tabs";
 
-export type AppSettingLinkId = Exclude<SettingLinkId, AgentSettingLinkId>;
+type CreditsSettingLinkId = "credits.explainer";
+
+export type AppSettingLinkId = Exclude<SettingLinkId, AgentSettingLinkId | CreditsSettingLinkId>;
 
 export interface AppSettingLinkTarget {
   tab: SettingsTab;
@@ -34,6 +36,7 @@ const TARGETS: Record<Exclude<AppSettingLinkId, "island.show">, AppSettingLinkTa
   "voice.read-replies": { tab: "voice", row: "settings.voice.speech.readReplies.title" },
   "voice.speech-voice": { tab: "voice", row: "settings.voice.speech.voice.title" },
   "voice.speech-speed": { tab: "voice", row: "settings.voice.speech.speed.title" },
+  "voice.talk-key": { tab: "voice", row: "settings.voice.talkKey.title" },
   "voice.codex-live": { tab: "voice", row: "settings.voice.speech.codexLive.title" },
   "voice.server": { tab: "voice", row: "settings.voice.server.section" },
   "phones.devices": { tab: "mobile-connect", row: "settings.mobileConnect.phones.title" },
@@ -44,7 +47,8 @@ const TARGETS: Record<Exclude<AppSettingLinkId, "island.show">, AppSettingLinkTa
   "app.keep-awake-on-battery": { tab: "app-behavior", row: "settings.keepAwakeOnBattery.title" },
   "dock.show": { tab: "agent-dock", row: "settings.agentDock.show.title" },
   "dock.agents": { tab: "agent-dock", row: "settings.agentDock.agents.title" },
-  "updates.track": { tab: "updates", row: "settings.updates.track.title" },
+  "computer-use.permissions": { tab: "computer-use", row: "computerUse.permissions.title" },
+  "updates.track": { tab: "updates", row: "settings.updates.earlyAccess.title" },
   "updates.auto-install": { tab: "updates", row: "settings.updates.autoInstall.title" },
 };
 

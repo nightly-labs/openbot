@@ -1,4 +1,5 @@
 import { isBoolean, isNumber, isString } from "../runtime-values";
+import { teamRoutePathname } from "./route-pathname";
 import type { TeamProtocolV1JsonObject, TeamProtocolV1JsonValue } from "./v1";
 
 const WIRE_TO_CURRENT_KEYS: Readonly<Record<string, string>> = {
@@ -40,7 +41,7 @@ const OPAQUE_KEYS: ReadonlySet<string> = new Set(["layout"]);
 const DYNAMIC_MAP_KEYS: ReadonlySet<string> = new Set(["responses", "references", "answers"]);
 
 function isUntranslatedPath(path: string): boolean {
-  const { pathname } = new URL(path, "http://openbot.invalid");
+  const pathname = teamRoutePathname(path);
   return pathname.startsWith("/v1/sidebar-layout") || pathname === "/v1/agents/conversation-reads";
 }
 

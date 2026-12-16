@@ -28,7 +28,7 @@ export const INSTANCE_TRANSFER_FULL_COPY_CODECS: ReadonlyMap<string, OptionalRou
     INSTANCE_TRANSFER_FULL_COPY_ROUTES.exportBegin,
     adminRoute(
       fields({
-        agentIds: list(identifier, 100),
+        agentIds: list(identifier, 500),
         includeFiles: boolean,
         includeSettings: boolean,
         includeHistory: boolean,
@@ -50,7 +50,7 @@ export const INSTANCE_TRANSFER_FULL_COPY_CODECS: ReadonlyMap<string, OptionalRou
     adminRoute(
       fields({
         token: identifier,
-        keys: list(string(64), 100),
+        keys: list(string(64), 500),
         includeSettings: boolean,
         includeServerPreferences: boolean,
         timezone: string(255),

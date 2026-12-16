@@ -92,6 +92,7 @@ export interface AgentTask {
   closedAt: string | null;
   branch?: AgentTaskBranch | null;
   routineId?: string | null;
+  naming?: boolean;
 }
 
 export interface AgentTaskBranch {
@@ -232,7 +233,8 @@ export function isAgentTask(value: unknown): value is AgentTask {
     isBoundedString(value.updatedAt, 160) &&
     (value.closedAt === null || isBoundedString(value.closedAt, 160)) &&
     (value.branch === undefined || value.branch === null || isAgentTaskBranch(value.branch)) &&
-    (value.routineId === undefined || value.routineId === null || isIdentifier(value.routineId))
+    (value.routineId === undefined || value.routineId === null || isIdentifier(value.routineId)) &&
+    (value.naming === undefined || typeof value.naming === "boolean")
   );
 }
 

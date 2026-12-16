@@ -1,6 +1,6 @@
 import { contextBridge } from "electron";
 
-function matchChromePageValues(): void {
+function matchChromePageValues(hostArch: string): void {
   const nativesRequest = "matchChromePageValues:natives";
   const onWindows = navigator.userAgent.includes("Windows");
   const onMac = navigator.userAgent.includes("Macintosh");
@@ -136,12 +136,36 @@ function matchChromePageValues(): void {
     Object.defineProperty(prototype, "get", { ...descriptor, value: get });
   };
 
+  const refusePrintDialogs = (target: typeof globalThis): void => {
+    const descriptor = Object.getOwnPropertyDescriptor(target, "print");
+    if (!descriptor || typeof descriptor.value !== "function") return;
+    const print = nativeProxy(target, descriptor.value, () => undefined);
+    natives.set(print, "print");
+    Object.defineProperty(target, "print", { ...descriptor, value: print });
+  };
+
+  const silenceAppBadge = (target: typeof globalThis): void => {
+    const prototype = target.Navigator.prototype;
+    for (const name of ["setAppBadge", "clearAppBadge"] as const) {
+      const descriptor = Object.getOwnPropertyDescriptor(prototype, name);
+      if (!descriptor || typeof descriptor.value !== "function") continue;
+      const silenced = nativeProxy(target, descriptor.value, () => target.Promise.resolve());
+      natives.set(silenced, name);
+      Object.defineProperty(prototype, name, { ...descriptor, value: silenced });
+    }
+  };
+
   const debugVendor = 0x9245; // WEBGL_debug_renderer_info.UNMASKED_VENDOR_WEBGL
   const debugRenderer = 0x9246; // WEBGL_debug_renderer_info.UNMASKED_RENDERER_WEBGL
   const laptopGpu = {
     [debugVendor]: "Google Inc. (Intel)",
     [debugRenderer]: "ANGLE (Intel, Mesa Intel(R) UHD Graphics 620 (KBL GT2), OpenGL 4.6)",
   };
+  const armBoardGpu = {
+    [debugVendor]: "Google Inc. (Broadcom)",
+    [debugRenderer]: "ANGLE (Broadcom, V3D 4.2, OpenGL ES 3.1)",
+  };
+  const hostGpu = hostArch === "arm64" ? armBoardGpu : laptopGpu;
   const replaceSoftwareGpuName = (target: typeof globalThis): void => {
     for (const context of [target.WebGLRenderingContext, target.WebGL2RenderingContext]) {
       const prototype = context?.prototype;
@@ -158,7 +182,7 @@ function matchChromePageValues(): void {
         const name = args[0];
         if (typeof value !== "string" || (name !== debugVendor && name !== debugRenderer)) return value;
         const renderer = name === debugRenderer ? value : method.call(self, debugRenderer);
-        return typeof renderer === "string" && /SwiftShader/i.test(renderer) ? laptopGpu[name] : value;
+        return typeof renderer === "string" && /SwiftShader/i.test(renderer) ? hostGpu[name] : value;
       });
       natives.set(getParameter, "getParameter");
       Object.defineProperty(prototype, "getParameter", { ...descriptor, value: getParameter });
@@ -252,7 +276,9 @@ function matchChromePageValues(): void {
     });
     natives.set(maskedToString, "toString");
     Object.defineProperty(functionPrototype, "toString", { value: maskedToString });
-    if (onMac) refusePasskeyDialogs(target);
+    if (onMac || onLinux) refusePasskeyDialogs(target);
+    refusePrintDialogs(target);
+    silenceAppBadge(target);
     if (onLinux) replaceSoftwareGpuName(target);
 
     const chrome = existing ?? {};
@@ -287,9 +313,18 @@ function matchChromePageValues(): void {
       }
       return value;
     });
+    wrapGetter(target, target.HTMLIFrameElement.prototype, "contentDocument", (value) => {
+      const view = value?.defaultView ?? null;
+      if (isGlobal(view)) {
+        try {
+          install(view);
+        } catch {}
+      }
+      return value;
+    });
   };
 
   install(globalThis);
 }
 
-contextBridge.executeInMainWorld({ func: matchChromePageValues });
+contextBridge.executeInMainWorld({ func: matchChromePageValues, args: [process.arch] });

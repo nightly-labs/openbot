@@ -90,6 +90,8 @@ export const messages = {
   "marketplace.app.partialTitle": "{name} は完了していません",
   "marketplace.app.partialDescription":
     "一部のアプリまたはスキルがインストールされていません。再接続するとインストールされます。",
+  "marketplace.app.pausedTitle": "{name} はオフです",
+  "marketplace.app.pausedDescription": "エージェントは {name} のツールを使えません。再接続するとオンになります。",
   "marketplace.app.notConnected": "未接続",
   "marketplace.app.paused": "一時停止中",
   "marketplace.app.custom": "MCP サーバー",
@@ -101,8 +103,51 @@ export const messages = {
   "marketplace.app.whatsappTagline": "WhatsApp の自分のチャットと、許可した人",
   "marketplace.app.bitwardenTagline": "共有フォルダーのログイン情報でサイトにサインイン",
   "marketplace.app.protonPassTagline": "共有保管庫のログイン情報でサイトにサインイン",
+  "marketplace.xApp.title": "X",
+  "marketplace.xApp.tagline": "X のポストに @openbot_ を付けて返信すると、エージェントが作業します",
+  "marketplace.xApp.description":
+    "X は、同じく X という名前のエージェントを 1 つこのサーバーに追加します。X で任意のポストに返信し、@openbot_ をメンションして依頼内容を書きます。要約、翻訳、返信の下書き、メモの保存、リマインダーの設定ができます。Chrome 用 OpenBot 拡張機能がポストを読み取って X エージェントに送り、あなたの返信はいつもどおり X に投稿されます。回答は OpenBot の X チャットに届きます。X エージェントが X で投稿、いいね、フォロー、メッセージ送信をすることはありません。",
+  "marketplace.xApp.developer": "OpenBot",
+  "marketplace.xApp.notSetUp": "未設定",
+  "marketplace.xApp.setUp": "設定",
+  "marketplace.xApp.howTitle": "仕組み",
+  "marketplace.xApp.howReplyTitle": "X で返信。",
+  "marketplace.xApp.howReply":
+    "任意のポストに返信し、@openbot_ をメンションして依頼内容を書きます。例:「@openbot_ これを要約して」",
+  "marketplace.xApp.howSendTitle": "拡張機能が送信。",
+  "marketplace.xApp.howSend":
+    "Chrome 用 OpenBot がポストとその上のポストを読み取り、X エージェントに送ります。あなたの返信はいつもどおり X に投稿されます。",
+  "marketplace.xApp.howWorkTitle": "X が作業。",
+  "marketplace.xApp.howWork": "回答は OpenBot の X チャットに届きます。X には OpenBot から何も表示されません。",
+  "marketplace.xApp.agentTitle": "エージェント",
+  "marketplace.xApp.agentDescription": "X は、X から送られた各ポストに専用のチャットで回答します。",
+  "marketplace.xApp.extensionTitle": "Chrome で",
+  "marketplace.xApp.extensionDescription": "X は Chrome 用 OpenBot 拡張機能でのみ動作します。",
+  "marketplace.xApp.extensionName": "Chrome 用 OpenBot",
+  "marketplace.xApp.extensionNote":
+    "サイドパネルを開き、このサーバーにサインインします。@openbot_ で返信したときだけポストを読み取ります。",
+  "marketplace.xApp.getExtension": "拡張機能を入手",
+  "marketplace.xApp.stepExtension": "拡張機能",
+  "marketplace.xApp.stepAgent": "エージェント",
+  "marketplace.xApp.next": "次へ",
+  "marketplace.xApp.extensionStepTitle": "OpenBot を Chrome に追加",
+  "marketplace.xApp.extensionStepDescription":
+    "拡張機能は、@openbot_ で返信したときに X のポストを読み取り、このサーバーに送ります。",
+  "marketplace.xApp.extensionStepStore": "Chrome Web Store で OpenBot のページを開く",
+  "marketplace.xApp.extensionStepAdd": "「Chrome に追加」をクリック",
+  "marketplace.xApp.extensionStepSignIn": "OpenBot のサイドパネルを開き、このサーバーにサインイン",
+  "marketplace.xApp.agentStepTitle": "X エージェントを追加",
+  "marketplace.xApp.agentStepDescription":
+    "X は、X から送ったポストを受け取ります。OpenBot がこのサーバーに追加します。",
+  "marketplace.xApp.agentDoesReceive": "X で @openbot_ を付けて返信したポストをすべて受け取ります",
+  "marketplace.xApp.agentDoesWork": "要約、翻訳、返信の下書き、メモの保存、リマインダーの設定",
+  "marketplace.xApp.agentDoesNoPost": "X には投稿しません。回答はチャットに届きます",
+  "marketplace.xApp.addAgent": "エージェントを追加",
+  "marketplace.xApp.doneTitle": "X の準備ができました",
+  "marketplace.xApp.doneDescription": "X でポストに返信し、@openbot_ をメンションします。回答は X チャットに届きます。",
   "marketplace.app.onePasswordCategory": "ログインと認証情報の管理",
   "marketplace.app.yourApps": "あなたのアプリ",
+  "marketplace.app.off": "オフ",
   "marketplace.app.addCustom": "カスタムを追加",
   "marketplace.app.server": "サーバー",
   "marketplace.app.command": "コマンド",
@@ -169,6 +214,39 @@ export const messages = {
   "marketplace.plugin.aave.prompt.usdcRates": "今、Ethereum 上の USDC の利率が高いのは Aave V3 と V4 のどちらですか？",
   "marketplace.plugin.aave.prompt.healthFactor":
     "0x0a42b2f3a0d54157dbd7cc346335a4f1909fc02c のヘルスファクターはいくつですか？清算まであとどのくらいですか？",
+  "marketplace.plugin.t3Code.tagline": "T3 Code のスレッドを開始して追跡",
+  "marketplace.plugin.t3Code.description":
+    "エージェントがプロジェクトで T3 Code のスレッドを開始し、完了を待って結果を読みます。OpenBot に許可する操作は T3 Code が決めます: Read only、Supervised、Full access。",
+  "marketplace.plugin.t3Code.app": "T3 Code 環境のスレッド、プロジェクト、モデル。",
+  "marketplace.plugin.t3Code.prompt.launch":
+    "私のプロジェクトで、失敗しているテストを修正する T3 Code のスレッドを開始してください。",
+  "marketplace.plugin.t3Code.prompt.wait": "T3 Code のスレッドが終わるまで待って、返信が必要なものを教えてください。",
+  "marketplace.plugin.t3Code.prompt.list": "今実行中の T3 Code のスレッドはどれですか？",
+  "marketplace.t3Code.steps": "ステップ",
+  "marketplace.t3Code.step.where": "実行場所",
+  "marketplace.t3Code.step.signIn": "サインイン",
+  "marketplace.t3Code.step.agents": "エージェント",
+  "marketplace.t3Code.where.title": "T3 Code はどこで動いていますか？",
+  "marketplace.t3Code.where.description": "OpenBot はその T3 Code の MCP サーバーに接続します。",
+  "marketplace.t3Code.where.choice": "T3 Code の実行場所",
+  "marketplace.t3Code.where.here": "このコンピューター",
+  "marketplace.t3Code.where.server": "サーバー {name}",
+  "marketplace.t3Code.where.found": "検出",
+  "marketplace.t3Code.where.looking": "検索中",
+  "marketplace.t3Code.where.notRunning": "停止中",
+  "marketplace.t3Code.where.foundHint": "{address} · バージョン {version}",
+  "marketplace.t3Code.where.notRunningHint": "ここで使うには、このコンピューターで T3 Code を開いてください。",
+  "marketplace.t3Code.where.notRunningServerHint": "そこで使うには、{name} で T3 Code を起動してください。",
+  "marketplace.t3Code.where.other": "別のコンピューター",
+  "marketplace.t3Code.where.otherHint": "T3 Code › Settings › Sharing & access にある MCP URL を使ってください。",
+  "marketplace.t3Code.where.address": "MCP URL",
+  "marketplace.t3Code.where.invalid": "T3 Code に表示される MCP URL を貼り付けてください。",
+  "marketplace.t3Code.where.notSecure":
+    "サインインには https のアドレスが必要です。T3 Code で T3 Connect をオンにして、その MCP URL を使ってください。",
+  "marketplace.t3Code.agents.title": "T3 Code を使うエージェントを選択",
+  "marketplace.t3Code.agents.description":
+    "T3 Code のツールを使えるのはこれらのエージェントだけです。あとでこのページで変更できます。",
+  "marketplace.t3Code.agents.label": "T3 Code を使えるエージェント",
   "marketplace.plugin.canva.tagline": "デザイン、素材、エクスポート",
   "marketplace.plugin.canva.description":
     "Canva を使うと、言葉でデザインを作成・編集し、自分のデザインライブラリを検索し、素材をアップロードして整理し、チャネルに合った形式でエクスポートし、作業中の場所にコメントを残せます。各ユーザーは自分の Canva アカウントにサインインし、エージェントはそのアカウントでできる操作を実行できます。",
@@ -312,16 +390,17 @@ export const messages = {
   "marketplace.plugin.vercel.prompt.failedBuild": "直近の本番デプロイが失敗したのはなぜですか？",
   "marketplace.plugin.vercel.prompt.recentDeployments": "今日のデプロイとそのステータスを一覧にしてください。",
   "marketplace.plugin.vercel.prompt.runtimeErrors": "過去 1 時間にランタイムエラーが発生したルートはどれですか？",
-  "marketplace.plugin.cloudflare.tagline": "Workers、DNS、ストレージ、ログ",
+  "marketplace.plugin.cloudflare.tagline": "Workers・DNS・ストレージ・ログ",
   "marketplace.plugin.cloudflare.description":
-    "Cloudflare を使うと、エージェントは Cloudflare API を通じて Workers、DNS レコード、R2、D1、KV を一覧表示して管理し、Workers のログを照会し、Cloudflare のドキュメントを検索できます。各ユーザーはブラウザーで自分の Cloudflare アカウントにサインインします。Cloudflare の同意ページでは Read only を選んでください。既定の Minimal では、エージェントは Workers、ログ、DNS レコードを参照できません。書き込み権限があると、エージェントは Workers のデプロイと削除、DNS レコードの変更、その他のアカウント設定の変更ができます。",
+    "Cloudflare を使うと、エージェントは Cloudflare API を通じて Workers、DNS レコード、R2、D1、KV を一覧表示・管理し、Workers のログを照会し、Cloudflare のドキュメントを検索できます。各ユーザーはブラウザーで自分の Cloudflare アカウントにサインインします。Cloudflare の同意画面では、Read only を選んでください。既定の Minimal では、エージェントは Workers、ログ、DNS レコードを確認できません。書き込み権限があると、エージェントは Workers のデプロイや削除、DNS レコードの変更、アカウントのその他の設定の変更ができます。",
   "marketplace.plugin.cloudflare.app":
-    "Workers、DNS、ストレージ、ログを、ブラウザーでサインインする Cloudflare の API MCP サーバーで提供します。",
+    "Workers、DNS、ストレージ、ログを、ブラウザーでサインインして使う Cloudflare API の MCP サーバー経由で扱えます。",
   "marketplace.plugin.cloudflare.prompt.workers":
-    "自分の Cloudflare アカウントにはどの Workers がデプロイされていますか？",
-  "marketplace.plugin.cloudflare.prompt.errors": "過去 1 時間にエラーを記録した Cloudflare Workers はどれですか？",
+    "自分の Cloudflare アカウントにデプロイされている Workers を教えてください。",
+  "marketplace.plugin.cloudflare.prompt.errors":
+    "過去 1 時間にエラーをログに記録した Cloudflare Workers はどれですか？",
   "marketplace.plugin.cloudflare.prompt.dns":
-    "自分の Cloudflare アカウントの各ゾーンの DNS レコードを一覧表示してください。",
+    "自分の Cloudflare アカウントにある各ゾーンの DNS レコードを一覧表示してください。",
   "marketplace.plugin.supabase.tagline": "データベース、ログ、Edge Functions",
   "marketplace.plugin.supabase.description":
     "Supabase を使うと、エージェントはプロジェクトを一覧表示し、SQL を実行し、テーブルのスキーマとログを読み、advisors のセキュリティとパフォーマンスの指摘を確認し、Edge Functions とブランチを管理し、Supabase のドキュメントを検索できます。各ユーザーはブラウザーで自分の Supabase アカウントにサインインし、組織を選びます。エージェントにはフルアクセスが与えられます。データを変更または削除する SQL の実行、マイグレーションの適用、Edge Functions のデプロイ、プロジェクトの作成と一時停止ができます。",
@@ -430,15 +509,15 @@ export const messages = {
   "marketplace.plugin.postiz.prompt.week": "来週に予約されている投稿はどれですか?",
   "marketplace.plugin.postiz.prompt.draft":
     "新しいリリースについての LinkedIn 投稿の下書きを作成して。ただし予約はしないで。",
-  "marketplace.plugin.trypost.tagline": "ソーシャルメディアの予約投稿",
+  "marketplace.plugin.trypost.tagline": "ソーシャルメディアの投稿予約",
   "marketplace.plugin.trypost.description":
-    "TryPost を使うと、エージェントは接続済みのチャンネルを一覧し、X、LinkedIn、Instagram、Facebook、TikTok、YouTube、Threads、Bluesky、Mastodon、Pinterest などへの投稿を下書き、予約、キューへの追加、公開できます。分析の確認、アイデアと承認の管理、投稿時間の設定もできます。ブラウザで TryPost アカウントにサインインし、ワークスペースを選んでください。エージェントは投稿をすぐに公開できるため、承認する前に各投稿を確認してください。",
+    "TryPost を使うと、エージェントは接続済みのチャンネルを一覧表示し、X、LinkedIn、Instagram、Facebook、TikTok、YouTube、Threads、Bluesky、Mastodon、Pinterest などへの投稿の下書き作成、予約、キュー登録、公開ができます。分析の閲覧、アイデアや承認の管理、投稿時間の設定もできます。ブラウザーで TryPost アカウントにサインインし、ワークスペースを選びます。エージェントは投稿をすぐに公開できるため、承認する前に各投稿を確認してください。",
   "marketplace.plugin.trypost.app":
-    "TryPost の MCP サーバーとブラウザでのサインインによる、チャンネル、投稿、キュー、アイデア、分析。",
-  "marketplace.plugin.trypost.prompt.week": "今週予約されている投稿はどれですか？",
+    "チャンネル、投稿、キュー、アイデア、分析を、ブラウザーでサインインする TryPost の MCP サーバーで提供します。",
+  "marketplace.plugin.trypost.prompt.week": "今週に予約されている投稿を教えてください。",
   "marketplace.plugin.trypost.prompt.draft":
-    "新しいリリースについての LinkedIn 投稿を下書きしてください。ただし予約はしないでください。",
-  "marketplace.plugin.trypost.prompt.analytics": "先月の投稿のうち、エンゲージメントが最も高かったのはどれですか？",
+    "新しいリリースについての LinkedIn 投稿の下書きを作ってください。ただし、予約はしないでください。",
+  "marketplace.plugin.trypost.prompt.analytics": "先月の投稿のうち、エンゲージメントが最も高かったものはどれですか？",
   "marketplace.plugin.composio.tagline": "Gmail、Slack、GitHub など 1,000 以上のアプリ",
   "marketplace.plugin.composio.description":
     "Composio は、1 つの MCP サーバーでエージェントを Gmail、Slack、GitHub など 1,000 以上のアプリに接続します。Composio アカウントでサインインしてください。エージェントがアプリを必要とすると、そのアプリの接続を求めます。",
@@ -447,7 +526,8 @@ export const messages = {
   "marketplace.plugin.composio.prompt.inbox": "未読メールをまとめて、急ぎのものに返信の下書きを作成してください。",
   "marketplace.plugin.composio.prompt.handoff": "このプルリクエストの概要をチームのチャンネルに投稿してください。",
   "marketplace.plugin.composio.prompt.apps": "Composio で使えるアプリと操作はどれですか？",
-  "marketplace.plugin.composio.hint.apiKey": "Composio アカウントの Settings > Sessions & API Key で確認できます。",
+  "marketplace.plugin.composio.hint.apiKey":
+    "ck_ で始まる Composio Connect のキーを使ってください。Composio アカウントの Settings > Sessions & API Key で確認できます。ak_ で始まるプロジェクトキーは専用のセッションアドレスが必要なため、ここでは使えません。",
   "marketplace.plugin.neon.tagline": "Postgres のプロジェクト、ブランチ、マイグレーション",
   "marketplace.plugin.neon.description":
     "Neon を使うと、エージェントはプロジェクトとブランチを一覧表示し、SQL を実行し、テーブルスキーマを読み、一時ブランチでスキーマ変更をテストし、遅いクエリを見つけ、Neon のドキュメントを検索できます。各ユーザーはブラウザーで自分の Neon アカウントにサインインし、認可時に読み取り専用アクセスを選べます。フルアクセスの場合、エージェントはデータを変更または削除する SQL を実行でき、ブランチ、データベース、プロジェクトの作成、リセット、削除もできます。Neon は MCP サーバーを開発とテスト向けに推奨しており、本番データベースでの使用は推奨していません。",
@@ -527,16 +607,70 @@ export const messages = {
   "marketplace.plugin.trello.prompt.myCards": "自分に割り当てられた Trello カードはどれですか？",
   "marketplace.plugin.trello.prompt.board": "Trello ボードで進行中の作業をまとめてください。",
   "marketplace.plugin.trello.prompt.newCards": "これらのアクション項目をカードとして Trello ボードに追加してください。",
-  "marketplace.plugin.clickup.tagline": "タスク、ドキュメント、チームの更新",
+  "marketplace.plugin.gmail.tagline": "メールの検索、下書き、ラベル",
+  "marketplace.plugin.gmail.description":
+    "Gmail を使うと、エージェントはメールのスレッドとメッセージを検索して読み、下書きを作成し、メールにラベルを付けたり外したりし、ラベルを作成し、メールをゴミ箱に移動したりゴミ箱から戻したりし、メールを迷惑メールに指定できます。エージェントは承認があるときだけメールを送信します。エージェントが下書きを作成すると、OpenBot が宛先、件名、本文を表示し、サーバーの所有者か管理者が「送信」を押したときだけメールが送信されます。エージェントはメールを完全に削除できません。これは Google 公式の Gmail MCP サーバーで、Developer Preview 段階です。各ユーザーはブラウザーで自分の Google アカウントにサインインし、Google の同意画面でアクセスを許可します。OpenBot は独自の Google サインインアプリを使うので、ユーザーが Google Cloud を設定する必要はありません。他の人からのメールにはエージェントへの指示が含まれていることがあります。信頼できないメールを読んだ後のエージェントの動作を確認してください。",
+  "marketplace.plugin.gmail.app":
+    "メールの検索、下書き、ラベル、ゴミ箱を、ブラウザーでサインインする Google の Gmail MCP サーバーで提供します。",
+  "marketplace.plugin.gmail.prompt.unread": "今日の未読メールをまとめてください。",
+  "marketplace.plugin.gmail.prompt.thread":
+    "今週の未読のニュースレターに「ニュースレター」ラベルを付けて、ゴミ箱に移動してください。",
+  "marketplace.plugin.gmail.prompt.draft": "上司からの最新のメールへの返信の下書きを作成してください。",
+  "marketplace.plugin.googleDrive.tagline": "ファイルの検索、読み取り、追加",
+  "marketplace.plugin.googleDrive.description":
+    "Google Drive を使うと、エージェントはファイルを検索し、最近のファイルを一覧表示し、ファイルの内容と詳細を読み、ファイルにアクセスできるユーザーを確認し、ファイルを作成してコピーできます。エージェントは、ユーザーが開けるすべてのファイルを読めます。ファイルを作成でき、読めるファイルはすべてコピーできます。Google の Drive サーバーには、ファイルを変更、移動、削除するツールがありません。これは Google 公式の Google Drive MCP サーバーで、Developer Preview 段階です。各ユーザーはブラウザーで自分の Google アカウントにサインインし、Google の同意画面でアクセスを許可します。OpenBot は独自の Google サインインアプリを使うので、ユーザーが Google Cloud を設定する必要はありません。他の人からのファイルにはエージェントへの指示が含まれていることがあります。信頼できないファイルを読んだ後のエージェントの動作を確認してください。",
+  "marketplace.plugin.googleDrive.app":
+    "ファイルの検索、読み取り、作成を、ブラウザーでサインインする Google の Drive MCP サーバーで提供します。",
+  "marketplace.plugin.googleDrive.prompt.find": "Google Drive でマーケティング計画を探して、要約してください。",
+  "marketplace.plugin.googleDrive.prompt.recent": "Google Drive で最近使ったファイルを一覧表示してください。",
+  "marketplace.plugin.googleDrive.prompt.access": "Google Drive の予算ファイルのコピーを来年用に作成してください。",
+  "marketplace.plugin.googleDocs.tagline": "ドキュメントの読み取りと編集",
+  "marketplace.plugin.googleDocs.description":
+    "Google Docs を使うと、エージェントはドキュメントを読み、その内容を変更できます。エージェントは、ユーザーが開けるすべてのドキュメントを読み、ユーザーが編集できるドキュメントを編集できます。これは Google 公式の Google Docs MCP サーバーで、Developer Preview 段階です。各ユーザーはブラウザーで自分の Google アカウントにサインインし、Google の同意画面でアクセスを許可します。OpenBot は独自の Google サインインアプリを使うので、ユーザーが Google Cloud を設定する必要はありません。他の人からのドキュメントにはエージェントへの指示が含まれていることがあります。信頼できないドキュメントを読んだ後のエージェントの動作を確認してください。",
+  "marketplace.plugin.googleDocs.app":
+    "ドキュメントの読み取りと編集を、ブラウザーでサインインする Google の Docs MCP サーバーで提供します。",
+  "marketplace.plugin.googleDocs.prompt.summarize": "ローンチ計画のドキュメントにある未解決の質問をまとめてください。",
+  "marketplace.plugin.googleDocs.prompt.edit": "会議メモのドキュメントの先頭に短い要約を追加してください。",
+  "marketplace.plugin.googleDocs.prompt.review": "プロジェクト提案のドキュメントで、わかりにくい文を探してください。",
+  "marketplace.plugin.googleSheets.tagline": "スプレッドシートの読み取りと更新",
+  "marketplace.plugin.googleSheets.description":
+    "Google Sheets を使うと、エージェントはスプレッドシートとセルの値を読み、値と数式を書き込み、行と列を追加し、スプレッドシートを変更できます。エージェントは、ユーザーが開けるすべてのスプレッドシートを読み、ユーザーが編集できるスプレッドシートを変更できます。これは Google 公式の Google Sheets MCP サーバーで、Developer Preview 段階です。各ユーザーはブラウザーで自分の Google アカウントにサインインし、Google の同意画面でアクセスを許可します。OpenBot は独自の Google サインインアプリを使うので、ユーザーが Google Cloud を設定する必要はありません。他の人からのスプレッドシートにはエージェントへの指示が含まれていることがあります。信頼できないスプレッドシートを読んだ後のエージェントの動作を確認してください。",
+  "marketplace.plugin.googleSheets.app":
+    "スプレッドシートの値、数式、更新を、ブラウザーでサインインする Google の Sheets MCP サーバーで提供します。",
+  "marketplace.plugin.googleSheets.prompt.summarize": "予算のスプレッドシートの合計をまとめてください。",
+  "marketplace.plugin.googleSheets.prompt.addRows":
+    "これらの経費を、経費のスプレッドシートに新しい行として追加してください。",
+  "marketplace.plugin.googleSheets.prompt.formula":
+    "売上のスプレッドシートに、各行の合計を表示する列を追加してください。",
+  "marketplace.plugin.googleSlides.tagline": "プレゼンテーションの読み取りと編集",
+  "marketplace.plugin.googleSlides.description":
+    "Google Slides を使うと、エージェントはプレゼンテーション、スライド、スライドのサムネイルを読み、プレゼンテーションの内容を変更できます。スライド、テキスト、図形、画像の追加、変更、削除ができます。エージェントは、ユーザーが開けるすべてのプレゼンテーションを読み、ユーザーが編集できるプレゼンテーションを編集できます。Google の Slides サーバーには、プレゼンテーションを作成または削除するツールはありません。これは Google 公式の Google Slides MCP サーバーで、Developer Preview 段階です。各ユーザーはブラウザーで自分の Google アカウントにサインインし、Google の同意画面でアクセスを許可します。OpenBot は独自の Google サインインアプリを使うので、ユーザーが Google Cloud を設定する必要はありません。他の人からのプレゼンテーションにはエージェントへの指示が含まれていることがあります。信頼できないプレゼンテーションを読んだ後のエージェントの動作を確認してください。",
+  "marketplace.plugin.googleSlides.app":
+    "プレゼンテーションの読み取りと編集を、ブラウザーでサインインする Google の Slides MCP サーバーで提供します。",
+  "marketplace.plugin.googleSlides.prompt.summary": "四半期レビューのプレゼンテーションを 1 枚ずつ要約してください。",
+  "marketplace.plugin.googleSlides.prompt.agenda":
+    "チームミーティングのプレゼンテーションで、タイトルスライドの後に議題のスライドを追加してください。",
+  "marketplace.plugin.googleSlides.prompt.typos":
+    "製品発表のプレゼンテーションにあるスペルの間違いを見つけて直してください。",
+  "marketplace.plugin.googleCalendar.tagline": "予定、カレンダー、空き時間",
+  "marketplace.plugin.googleCalendar.description":
+    "Google Calendar を使うと、エージェントはカレンダーを一覧表示し、予定を読んで検索し、参加者の空き時間を探し、予定を作成、変更、削除し、招待に返答できます。これは Google 公式の Google Calendar MCP サーバーで、Developer Preview 段階です。各ユーザーはブラウザーで自分の Google アカウントにサインインし、Google の同意画面でアクセスを許可します。OpenBot は独自の Google サインインアプリを使うので、ユーザーが Google Cloud を設定する必要はありません。他の人からの予定にはエージェントへの指示が含まれていることがあります。信頼できない予定を読んだ後のエージェントの動作を確認してください。",
+  "marketplace.plugin.googleCalendar.app":
+    "カレンダー、予定、空き時間を、ブラウザーでサインインする Google の Calendar MCP サーバーで提供します。",
+  "marketplace.plugin.googleCalendar.prompt.today": "今日の Google Calendar の予定は何ですか？",
+  "marketplace.plugin.googleCalendar.prompt.week": "今週の会議をまとめてください。",
+  "marketplace.plugin.googleCalendar.prompt.freeTime":
+    "来週の空いている 1 時間を探して、Alex との会議をカレンダーに追加してください。",
+  "marketplace.plugin.clickup.tagline": "タスク、ドキュメント、チームの最新情報",
   "marketplace.plugin.clickup.description":
-    "ClickUp を使うと、エージェントはタスク、ドキュメント、コメント、チャットを検索し、タスク、リスト、ドキュメントを作成・更新し、コメントの投稿、チャットメッセージの送信、時間の記録ができます。各ユーザーはブラウザーで自分の ClickUp アカウントにサインインします。エージェントにはユーザーと同じ権限があります。タスクをゴミ箱に移動したり、コメントを削除したりできます。",
+    "ClickUp を使うと、エージェントはタスク、ドキュメント、コメント、チャットを検索し、タスク、リスト、ドキュメントを作成・更新し、コメントを投稿し、チャットメッセージを送り、時間を記録できます。各ユーザーはブラウザーで自分の ClickUp アカウントにサインインします。エージェントにはユーザーと同じ権限があります。タスクをゴミ箱に移したり、コメントを削除したりできます。",
   "marketplace.plugin.clickup.app":
-    "タスク、ドキュメント、コメント、チャット、時間記録。ClickUp の MCP サーバーをブラウザーでのサインインで使います。",
-  "marketplace.plugin.clickup.prompt.findTasks": "今週が期限の未完了の ClickUp タスクを探してください。",
+    "タスク、ドキュメント、コメント、チャット、時間の記録を、ブラウザーでサインインする ClickUp の MCP サーバーで提供します。",
+  "marketplace.plugin.clickup.prompt.findTasks": "今週が期限の、自分の未完了の ClickUp タスクを探してください。",
   "marketplace.plugin.clickup.prompt.createTask":
-    "これらのアクション項目で ClickUp タスクを作成し、私に割り当ててください。",
+    "これらのアクション項目の ClickUp タスクを作成して、自分に割り当ててください。",
   "marketplace.plugin.clickup.prompt.summarizeDoc":
-    "ClickUp で最新のプロジェクト更新を探し、未解決の質問を要約してください。",
+    "ClickUp で最新のプロジェクト更新を探して、未解決の質問を要約してください。",
   "marketplace.plugin.coinbase.tagline": "暗号資産の価格、ポートフォリオ、取引",
   "marketplace.plugin.coinbase.description":
     "Coinbase を使うと、エージェントは Coinbase Advanced Trade の価格、残高、ポートフォリオ、注文、手数料を読み取り、注文のプレビューと発注、資産間の交換、ポートフォリオ間の資金移動ができます。各ユーザーはブラウザで自分の Coinbase アカウントにサインインします。エージェントにはユーザーと同じ権限があります。注文と交換には実際の資金が使われ、エージェントは USDC 残高から x402 リクエストの支払いもできます。",
@@ -637,6 +771,22 @@ export const messages = {
   "marketplace.skills.dialog.full": "スキルの上限に達しました",
   "marketplace.skills.dialog.unread": "スキルを読み込めていません",
   "marketplace.skills.local.gone": "このスキルを持つエージェントは現在いません。",
+  "marketplace.skills.library.deleteTitle": "ライブラリから削除",
+  "marketplace.skills.library.deleteDescription":
+    "このスキルをスキルライブラリから削除します。このスキルを持つエージェントからもなくなります。",
+  "marketplace.skills.library.confirmTitle": "「{name}」を削除しますか？",
+  "marketplace.skills.library.confirmDescription": "スキルをスキルライブラリから削除します。元に戻せません。",
+  "marketplace.skills.library.confirm": "スキルを削除",
+  "marketplace.skills.library.removedFrom": { other: "エージェント {count} 件から削除" },
+  "marketplace.skills.library.unused": "どのエージェントにもない",
+  "marketplace.skills.library.selectAll": "すべて選択",
+  "marketplace.skills.library.deleteCount": { other: "{count} 件を削除" },
+  "marketplace.skills.library.select": "{name} を選択",
+  "marketplace.skills.library.toDelete": "削除するスキル",
+  "marketplace.skills.library.confirmManyTitle": { other: "{count} 件のスキルを削除しますか？" },
+  "marketplace.skills.library.confirmManyDescription":
+    "これらのスキルを持つエージェントはありません。スキルライブラリから削除します。元に戻せません。",
+  "marketplace.skills.library.confirmMany": { other: "{count} 件のスキルを削除" },
 
   "marketplace.notice.agentAdded": "{name} を追加しました。",
   "marketplace.notice.agentUpdated": "{name} をアップデートしました。",

@@ -16,6 +16,11 @@ export const INSTANCE_TRANSFER_CHUNKS_CAPABILITY = "instance-transfer-chunks-v1"
 
 export const INSTANCE_TRANSFER_CHUNK_BYTES = 8 * 1024 * 1024;
 
+export const INSTANCE_TRANSFER_CHUNKS_V1_LIMITS = {
+  archiveBytes: 2 * 1024 ** 3 - 1,
+  files: 50_000,
+} as const;
+
 export const INSTANCE_TRANSFER_CHUNKS_ROUTES = {
   uploadBegin: "/v1/instance-transfer-chunks/upload/begin",
   uploadChunk: "/v1/instance-transfer-chunks/upload/chunk",
@@ -50,7 +55,7 @@ export const INSTANCE_TRANSFER_CHUNKS_CODECS: ReadonlyMap<string, OptionalRouteC
     INSTANCE_TRANSFER_CHUNKS_ROUTES.exportBegin,
     adminRoute(
       fields(
-        { agentIds: list(identifier, 100), includeFiles: boolean, includeSettings: boolean },
+        { agentIds: list(identifier, 500), includeFiles: boolean, includeSettings: boolean },
         { includeHistory: boolean },
       ),
       fields({

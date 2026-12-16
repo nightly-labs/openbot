@@ -1,14 +1,24 @@
 import { createHash } from "node:crypto";
 import { EventEmitter } from "node:events";
-import { CUSTOM_AGENT_DEFAULT_MODEL, customAgentIdOfModel } from "@openbot/contracts/agent-providers";
+import {
+  agentProviderName,
+  CUSTOM_AGENT_DEFAULT_MODEL,
+  customAgentIdOfModel,
+} from "@openbot/contracts/agent-providers";
 import { type AgentSessionSettingsSnapshot, type AgentSessionSettingValue, isAgentModel } from "@openbot/contracts/ipc";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
-import { sourceText } from "@openbot/i18n/source";
-import { Deferred, Effect, Exit } from "effect";
+import { matchingSourceKeys, sourceText } from "@openbot/i18n/source";
+import { Deferred, Effect, Exit, Option, Result } from "effect";
 import { assertAgentArgs, assertWindowsScriptArgs, resolveAgentCommand } from "./acp-agent-command";
-import { type AcpHistoryPersistence, withStartModels } from "./acp-client";
+import { ACP_SESSION_PROCESS_START_TIMEOUT_MS, type AcpHistoryPersistence, withStartModels } from "./acp-client";
 import { type AcpFlavor, customAgentFlavor } from "./acp-flavor";
-import { type AgentClient, AgentProcessExitError, type DiagnosticOrigin } from "./agent-client";
+import {
+  type AgentClient,
+  AgentProcessExitError,
+  CUSTOM_ACP_CONTEXT_COMPACTION,
+  type DiagnosticOrigin,
+  ProviderStoppedError,
+} from "./agent-client";
 import { agentLaunchPath } from "./cli";
 import { causeHelpers } from "./effect-boundary";
 import { encodedModelId, providerModelValue } from "./encoded-model-id";
@@ -53,6 +63,10 @@ export type CustomAgentChildFactory = (
 const MODEL_LIST_TIMEOUT_MS = 5_000;
 
 const WRITE_DENIED = /\bEPERM\b|operation not permitted|attempt to write a readonly database/iu;
+export function isDeniedWriteLine(message: string): boolean {
+  return WRITE_DENIED.test(message);
+}
+
 const WORKSPACE_ONLY_HINT = sourceText("error.provider.customAgentWorkspaceOnly", { reason: "" });
 
 function withWorkspaceOnlyHint(message: string): string {
@@ -67,6 +81,13 @@ interface ClientEvents {
 }
 
 type ModelEntry = ModelListResponse["data"][number];
+
+interface StartModelsRead {
+  readonly models: Deferred.Deferred<ModelEntry[], ProviderClientOperationError>;
+  outwaited: boolean;
+}
+
+export const CUSTOM_AGENT_MODELS_LISTED = "openbot/customAgentModels/listed";
 
 function sessionAgent(value: string): string | null {
   const colon = value.indexOf(":");
@@ -109,7 +130,7 @@ function requiredCwd(params: unknown): string {
 }
 
 export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements AgentClient {
-  readonly contextCompaction = "unsupported";
+  readonly contextCompaction = CUSTOM_ACP_CONTEXT_COMPACTION;
   readonly provider = "acp" as const;
   readonly turnContext = true;
   readonly #source: CustomAgentSource;
@@ -125,6 +146,8 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
   readonly #requests = new Map<RequestId, { child: AgentClient; id: RequestId }>();
   #nextRequestId = 0;
   readonly #lastModels = new Map<string, ModelEntry[]>();
+  readonly #startReads = new Map<string, StartModelsRead>();
+  readonly #lateModels = new Set<string>();
   #running = false;
 
   constructor(
@@ -246,6 +269,8 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
 
   readonly stop = Effect.fn("CustomAcp.stop")(function* (this: CustomAcpAgentsClient) {
     this.#running = false;
+    this.#lateModels.clear();
+    this.#startReads.clear();
     const children = [...this.#children.values()];
     this.#children.clear();
     this.#sessionKeys.clear();
@@ -290,6 +315,12 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
   readonly mcpToolsFixedAtStart = (externalThreadId: string): boolean =>
     this.#flavorOf(sessionAgent(externalThreadId))?.mcpToolsFixedAtStart === true;
 
+  readonly compactsItself = (externalThreadId: string): boolean =>
+    this.#flavorOf(sessionAgent(externalThreadId))?.compactsItself === true;
+
+  readonly quietAnswerMarker = (externalThreadId: string): boolean =>
+    this.#flavorOf(sessionAgent(externalThreadId))?.quietAnswerMarker === true;
+
   readonly imageInput = (externalThreadId: string): boolean => {
     const held = this.#sessions.get(externalThreadId);
     return held?.child.imageInput?.(held.sessionId) === true;
@@ -297,6 +328,12 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
 
   readonly catalogAsMcpTools = (model: string): boolean =>
     this.#flavorOf(customAgentIdOfModel(model))?.catalogAsMcpTools === true;
+
+  readonly toolCallRunsHiddenMcpTools = (model: string): boolean =>
+    this.#flavorOf(customAgentIdOfModel(model))?.toolCallRunsHiddenMcpTools === true;
+
+  readonly openCodeExecute = (model: string): boolean =>
+    this.#flavorOf(customAgentIdOfModel(model))?.openCodeExecute === true;
 
   #flavorOf(agentId: string | null): AcpFlavor | undefined {
     const config = agentId ? this.#source().find((candidate) => candidate.id === agentId) : undefined;
@@ -312,12 +349,22 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
     if (held && release) yield* release(held.sessionId).pipe(toProviderClientOperationError);
   });
 
+  readonly deleteThread = Effect.fn("CustomAcp.deleteThread")(function* (
+    this: CustomAcpAgentsClient,
+    externalThreadId: string,
+  ) {
+    const held = this.#sessions.get(externalThreadId);
+    const remove = held?.child.deleteThread?.bind(held.child);
+    if (held && remove) yield* remove(held.sessionId).pipe(toProviderClientOperationError);
+  });
+
   readonly readSessionSettings = Effect.fn("CustomAcp.readSessionSettings")(function* (
     this: CustomAcpAgentsClient,
     externalThreadId: string,
   ): Effect.fn.Return<AgentSessionSettingsSnapshot, ProviderClientOperationError> {
     const held = this.#sessions.get(externalThreadId);
-    if (!held?.child.readSessionSettings)
+    if (!held) return yield* new ProviderClientOperationError({ cause: unknownSession(externalThreadId) });
+    if (!held.child.readSessionSettings)
       return yield* new ProviderClientOperationError({
         cause: new Error(sourceText("error.provider.sessionSettingUnavailable")),
       });
@@ -343,8 +390,7 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
     model: string,
     prompt: string,
   ): Effect.fn.Return<string | null, ProviderClientOperationError> {
-    if (!this.#running)
-      return yield* new ProviderClientOperationError({ cause: new Error("ACP client is not running.") });
+    if (!this.#running) return yield* this.#notRunning();
     const agentId = yield* customStep(() => this.#modelAgent({ model }));
     const child = yield* this.#child(agentId, null).pipe(toProviderClientOperationError);
     if (!child.readUsageText) return null;
@@ -359,8 +405,7 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
       decoder: ResponseDecoder<T>,
       timeoutMs?: number,
     ): Effect.fn.Return<T, ProviderClientOperationError> {
-      if (!this.#running)
-        return yield* new ProviderClientOperationError({ cause: new Error("ACP client is not running.") });
+      if (!this.#running) return yield* this.#notRunning();
       switch (method) {
         case "initialize":
         case "thread/compact/start":
@@ -612,7 +657,7 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
       created.once("exit", (error) => this.#childExited(key, folder, created, this.#publicError(error)));
       yield* customStep(() => created.start());
       yield* created
-        .request("initialize", {}, decodeRecordResponse)
+        .request("initialize", {}, decodeRecordResponse, ACP_SESSION_PROCESS_START_TIMEOUT_MS)
         .pipe(toProviderClientOperationError)
         .pipe(Effect.onError(() => created.stop().pipe(Effect.catch(() => Effect.void))));
       return created;
@@ -640,6 +685,12 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
         Effect.ignore,
       ),
     );
+  }
+
+  #notRunning(): ProviderClientOperationError {
+    return new ProviderClientOperationError({
+      cause: new ProviderStoppedError(agentProviderName(this.provider), "ACP client is not running."),
+    });
   }
 
   #redact(text: string): string {
@@ -693,52 +744,130 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
     params: unknown,
     timeoutMs: number,
   ) {
-    const configs = this.#source();
-    const lists = yield* Effect.forEach(
-      configs,
-      (config) =>
-        this.#discoveryChild(config.id)
-          .pipe(toProviderClientOperationError)
-          .pipe(
-            Effect.flatMap(({ child, started }) =>
-              child
-                .request("model/list", started ? withStartModels(params) : params, decodeModelListResponse, timeoutMs)
-                .pipe(toProviderClientOperationError),
-            ),
-            Effect.timeoutOrElse({
-              duration: timeoutMs,
-              orElse: () =>
-                Effect.fail(
-                  new ProviderClientOperationError({
-                    cause: new Error(`${config.name} request timed out: model/list`),
-                  }),
-                ),
-            }),
-            Effect.flatMap((response) =>
-              customStep(() => {
-                const models = routedModels(config, response.data, response.steersTurns === true);
-                this.#lastModels.set(config.id, models);
-                return models;
-              }),
-            ),
-            Effect.catch((error) =>
-              Effect.sync(() => {
-                this.emit(
-                  "diagnostic",
-                  this.#redact(`Custom agent ${config.id} did not list its models: ${String(error.cause)}`),
-                );
-                return this.#lastModels.get(config.id) ?? [];
-              }),
-            ),
-          ),
-      { concurrency: "unbounded" },
-    );
+    const lists = yield* Effect.forEach(this.#source(), (config) => this.#agentModels(config, params, timeoutMs), {
+      concurrency: "unbounded",
+    });
     return lists.flat();
   });
+
+  readonly #agentModels = Effect.fn("CustomAcp.agentModels")(function* (
+    this: CustomAcpAgentsClient,
+    config: CustomAgentConfig,
+    params: unknown,
+    timeoutMs: number,
+  ) {
+    if (this.#lateModels.delete(config.id)) return this.#lastModels.get(config.id) ?? [];
+    let startRead = this.#startReads.get(config.id);
+    if (!startRead && !this.#children.has(childKey(config.id, null))) {
+      startRead = { models: Deferred.makeUnsafe(), outwaited: false };
+      this.#startReads.set(config.id, startRead);
+      yield* Effect.forkDetach(this.#readAtStart(config, params, startRead), { startImmediately: true });
+    }
+    if (!startRead) {
+      return yield* this.#readModels(config, params, timeoutMs).pipe(
+        Effect.catch((error) => Effect.sync(() => this.#modelsNotListed(config, error))),
+      );
+    }
+    const waiting = startRead;
+    const listed = yield* Deferred.await(waiting.models).pipe(
+      Effect.timeoutOption(timeoutMs),
+      Effect.catch(() => Effect.succeed(Option.none<ModelEntry[]>())),
+      Effect.onInterrupt(() =>
+        Effect.sync(() => {
+          waiting.outwaited = true;
+        }),
+      ),
+    );
+    if (Option.isSome(listed)) return listed.value;
+    startRead.outwaited = true;
+    return this.#lastModels.get(config.id) ?? [];
+  });
+
+  readonly #readAtStart = Effect.fn("CustomAcp.readAtStart")(function* (
+    this: CustomAcpAgentsClient,
+    config: CustomAgentConfig,
+    params: unknown,
+    startRead: StartModelsRead,
+  ) {
+    const result = yield* Effect.result(this.#readModels(config, params, ACP_SESSION_PROCESS_START_TIMEOUT_MS));
+    const current = this.#running && this.#startReads.get(config.id) === startRead;
+    if (current) this.#startReads.delete(config.id);
+    if (Result.isFailure(result)) {
+      yield* Deferred.fail(startRead.models, result.failure);
+      if (current) this.#modelsNotListed(config, result.failure);
+      return;
+    }
+    yield* Deferred.succeed(startRead.models, result.success);
+    if (!startRead.outwaited || !current) return;
+    this.#lateModels.add(config.id);
+    this.emit("notification", { method: CUSTOM_AGENT_MODELS_LISTED, params: {} });
+  });
+
+  #readModels(
+    config: CustomAgentConfig,
+    params: unknown,
+    timeoutMs: number,
+  ): Effect.Effect<ModelEntry[], ProviderClientOperationError> {
+    return this.#discoveryChild(config.id)
+      .pipe(toProviderClientOperationError)
+      .pipe(
+        Effect.flatMap(({ child, started }) =>
+          child
+            .request("model/list", started ? withStartModels(params) : params, decodeModelListResponse, timeoutMs)
+            .pipe(toProviderClientOperationError),
+        ),
+        Effect.timeoutOrElse({
+          duration: timeoutMs,
+          orElse: () =>
+            Effect.fail(
+              new ProviderClientOperationError({
+                cause: new Error(
+                  sourceText("error.provider.acpModelsTimedOut", {
+                    provider: config.name,
+                    seconds: String(Math.round(timeoutMs / 1_000)),
+                  }),
+                ),
+              }),
+            ),
+        }),
+        Effect.flatMap((response) =>
+          customStep(() => {
+            const models = routedModels(config, response.data, {
+              ...(response.steersTurns ? { steersTurns: true } : {}),
+              ...(response.hearsAudio ? { hearsAudio: true } : {}),
+            });
+            this.#lastModels.set(config.id, models);
+            return models;
+          }),
+        ),
+      );
+  }
+
+  #modelsNotListed(config: CustomAgentConfig, error: ProviderClientOperationError): ModelEntry[] {
+    this.emit("diagnostic", this.#redact(this.#modelsFailureText(config, error.cause)), {
+      duringStop: false,
+      shown: true,
+    });
+    return this.#lastModels.get(config.id) ?? [];
+  }
+
+  #modelsFailureText(config: CustomAgentConfig, cause: unknown): string {
+    const reason =
+      cause instanceof AgentProcessExitError
+        ? cause.withDetail((text) => this.#redact(text)).message
+        : cause instanceof Error
+          ? cause.message
+          : String(cause);
+    if (matchingSourceKeys(reason).includes("error.provider.acpModelsTimedOut")) return reason;
+    return sourceText("error.provider.customAgentModelsNotListed", { agent: config.name, reason });
+  }
 }
 
-function routedModels(config: CustomAgentConfig, data: readonly ModelEntry[], steersTurns: boolean): ModelEntry[] {
-  const steering = steersTurns ? { steersTurns: true } : {};
+function routedModels(
+  config: CustomAgentConfig,
+  data: readonly ModelEntry[],
+  steering: Pick<ModelEntry, "steersTurns" | "hearsAudio">,
+): ModelEntry[] {
   if (data.length === 0) {
     return [{ model: `${config.id}/${CUSTOM_AGENT_DEFAULT_MODEL}`, displayName: config.name, ...steering }];
   }

@@ -1,3 +1,4 @@
+import { browserAddressPasteSupported } from "@openbot/contracts/agent-providers";
 import { type AgentProviderId, agentProviderDescriptor, type ServerSummary } from "@openbot/contracts/ipc";
 import {
   hostSignInProviders,
@@ -6,9 +7,9 @@ import {
   serverCodeRouteProviders,
 } from "../servers/server-capabilities";
 
-export type ProviderSignInMethod = "browser" | "relay" | "host-page" | "code" | "use-app";
+export type ProviderSignInMethod = "browser" | "relay" | "host-page" | "code" | "use-app" | "address";
 
-export type ProviderCodeLoginMethod = Extract<ProviderSignInMethod, "relay" | "host-page" | "code">;
+export type ProviderCodeLoginMethod = Extract<ProviderSignInMethod, "relay" | "host-page" | "code" | "address">;
 
 export type ProviderConnectPlace =
   | { kind: "computer"; platform: string | undefined }
@@ -17,6 +18,7 @@ export type ProviderConnectPlace =
 export interface ProviderConnectRoute {
   connect: ProviderSignInMethod | null;
   alternative: ProviderSignInMethod | null;
+  addressWhileSigningIn?: boolean;
 }
 
 const NO_ROUTE: ProviderConnectRoute = { connect: null, alternative: null };
@@ -30,6 +32,7 @@ export function providerConnectRoute(
     return {
       connect: "browser",
       alternative: localCodeSignInProviders(place.platform).includes(provider) ? "code" : null,
+      addressWhileSigningIn: place.platform !== undefined && browserAddressPasteSupported(provider, place.platform),
     };
   }
   const code = serverCodeRouteProviders(place.server).includes(provider);

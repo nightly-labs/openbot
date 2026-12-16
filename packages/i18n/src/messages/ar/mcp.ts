@@ -37,6 +37,8 @@ export const messages = {
     many: "متصل · {count} أداة",
     other: "متصل · {count} أداة",
   },
+  "mcp.test.noTools":
+    "متصل، لكن الخادم لا يعرض أي أدوات. تحقّق من الأدوات المفعّلة في إعدادات الخدمة نفسها، ثم اختبر مجددًا.",
   "mcp.status.testing": "جارٍ الاختبار…",
   "mcp.status.failed": "فشل",
   "mcp.status.enabled": "مفعّل",
@@ -44,6 +46,7 @@ export const messages = {
   "mcp.status.signedIn": "تم تسجيل الدخول",
   "mcp.status.signingIn": "جارٍ تسجيل الدخول…",
   "mcp.status.signInNeeded": "يلزم تسجيل الدخول",
+  "mcp.status.signInAppNeeded": "يلزم تطبيق تسجيل دخول",
   "mcp.status.refused": "مرفوض",
   "mcp.status.checkUrl": "تحقق من URL",
   "mcp.status.noAnswer": "لا إجابة",
@@ -71,6 +74,8 @@ export const messages = {
   "mcp.panel.commandDescription":
     "البرنامج فقط. لا يقرأ التشغيل هذا الحقل كسطر أوامر، لذا توضع كلمة مثل serve-sqlite في الوسائط أدناه.",
   "mcp.panel.arguments": "الوسائط",
+  "mcp.panel.argumentsDescription":
+    "ضع كل وسيطة في صف خاص بها، مثلًا -y في صف واسم الحزمة في الصف التالي. أبقِ مسار المجلد الذي فيه مسافات في صف واحد.",
   "mcp.panel.addArgument": "إضافة وسيطة",
   "mcp.panel.argument": "الوسيطة {position}",
   "mcp.panel.removeArgument": "إزالة الوسيطة {position}",
@@ -97,8 +102,7 @@ export const messages = {
   "mcp.panel.key": "المفتاح",
   "mcp.panel.value": "القيمة",
   "mcp.panel.testTitle": "الاختبار",
-  "mcp.panel.testDescription":
-    "يتصل مرة واحدة بهذه الإعدادات ويعرض الأدوات التي يقدمها. لا يتم حفظ أي شيء أو الاحتفاظ به.",
+  "mcp.panel.testDescription": "يتصل مرة واحدة بهذه الإعدادات ويعرض الأدوات التي يقدمها. لا يحفظ إعدادات الخادم.",
   "mcp.panel.testConnection": "اختبار الاتصال",
   "mcp.panel.notTested": "لم يتم الاختبار بعد.",
   "mcp.panel.signIn": "تسجيل الدخول",
@@ -106,6 +110,7 @@ export const messages = {
   "mcp.panel.cancelSignIn": "إلغاء تسجيل الدخول",
   "mcp.panel.useAddress": "استخدم هذا العنوان",
   "mcp.panel.signInTo": "تسجيل الدخول إلى {name}",
+  "mcp.panel.noSignInNeeded": "لا يحتاج {name} إلى تسجيل الدخول. إنه يعمل كما هو.",
   "mcp.panel.signInWaiting": {
     zero: "أكمل تسجيل الدخول في متصفحك.",
     one: "أكمل تسجيل الدخول في متصفحك. يتوقف OpenBot عن الانتظار بعد دقيقة واحدة.",

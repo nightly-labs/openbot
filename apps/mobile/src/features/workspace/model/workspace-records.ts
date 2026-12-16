@@ -6,6 +6,7 @@ import {
   foreignProvider,
   isAgentMarketplaceSource,
   isAgentModel,
+  isAgentPendingRuntime,
   isAgentProvider,
   isAgentProviderRef,
   isAvatarHue,
@@ -17,8 +18,10 @@ import {
 } from "@openbot/contracts/ipc";
 import { isBoolean, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import type { TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
+import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { formatUpdatedAt } from "@/shared/lib/format-updated-at";
+import { currentText } from "@/shared/lib/text";
 
 export type RemoteAgent = Pick<
   AgentSummary,
@@ -27,7 +30,14 @@ export type RemoteAgent = Pick<
   Partial<
     Pick<
       AgentSummary,
-      "provider" | "model" | "reasoningEffort" | "avatarUrl" | "notifications" | "workspacePath" | "marketplaceSource"
+      | "provider"
+      | "model"
+      | "reasoningEffort"
+      | "pendingRuntime"
+      | "avatarUrl"
+      | "notifications"
+      | "workspacePath"
+      | "marketplaceSource"
     >
   > & { foreignProvider?: ForeignProviderId | undefined };
 
@@ -38,13 +48,14 @@ export function projectAgent(serverId: string, agent: RemoteAgent, avatarColor: 
     name: agent.name,
     title: agent.title,
     description: agent.description,
-    preview: agent.preview,
+    preview: cleanAgentMessageText(agent.preview),
     updatedLabel: formatUpdatedAt(agent.updatedAt),
     updatedAt: agent.updatedAt,
     provider: agent.provider,
     foreignProvider: agent.foreignProvider,
     model: agent.model,
     reasoningEffort: agent.reasoningEffort,
+    pendingRuntime: agent.pendingRuntime,
     notifications: agent.notifications,
     workspacePath: agent.workspacePath,
     avatarUrl: agent.avatarUrl ?? null,
@@ -55,6 +66,48 @@ export function projectAgent(serverId: string, agent: RemoteAgent, avatarColor: 
       ? { listingId: agent.marketplaceSource.listingId, version: agent.marketplaceSource.version }
       : undefined,
   };
+}
+
+interface KeptProjection {
+  serverId: string;
+  avatarColor: AvatarColor | null;
+  day: string;
+  format: object;
+  agent: MobileAgent;
+}
+
+export function createAgentProjections() {
+  const kept = new WeakMap<RemoteAgent, KeptProjection>();
+  return {
+    project(serverId: string, agent: RemoteAgent, avatarColor: AvatarColor | null): MobileAgent {
+      const day = new Date().toDateString();
+      const format = currentText().format;
+      const found = kept.get(agent);
+      if (
+        found?.serverId === serverId &&
+        found.avatarColor === avatarColor &&
+        found.day === day &&
+        found.format === format
+      ) {
+        return found.agent;
+      }
+      const projected = projectAgent(serverId, agent, avatarColor);
+      kept.set(agent, { serverId, avatarColor, day, format, agent: projected });
+      return projected;
+    },
+  };
+}
+
+export function withServerAgents(
+  current: MobileAgent[],
+  serverId: string,
+  projected: readonly MobileAgent[],
+): MobileAgent[] {
+  const start = current.findIndex((agent) => agent.serverId === serverId);
+  const others = current.filter((agent) => agent.serverId !== serverId);
+  const at = start < 0 ? others.length : current.slice(0, start).filter((agent) => agent.serverId !== serverId).length;
+  const next = [...others.slice(0, at), ...projected, ...others.slice(at)];
+  return next.length === current.length && next.every((agent, index) => agent === current[index]) ? current : next;
 }
 
 export function remoteAgentOf(agent: ClientAgentSummary): RemoteAgent {
@@ -89,6 +142,7 @@ export function decodeAgent(value: unknown): RemoteAgent {
     foreignProvider: isAgentProviderRef(value.provider) ? foreignProvider(value.provider) : undefined,
     model: isAgentModel(value.model) ? value.model : undefined,
     reasoningEffort: isReasoningEffort(value.reasoningEffort) ? value.reasoningEffort : undefined,
+    pendingRuntime: isAgentPendingRuntime(value.pendingRuntime) ? value.pendingRuntime : undefined,
     notifications: isBoolean(value.notifications) ? value.notifications : undefined,
     workspacePath: isString(value.workspacePath) && value.workspacePath ? value.workspacePath : undefined,
     avatarUrl: isString(value.avatarUrl) ? value.avatarUrl : null,

@@ -63,6 +63,9 @@ function handle(message) {
     } } });
     const count = (prompts.get(message.params.sessionId) ?? 0) + 1;
     prompts.set(message.params.sessionId, count);
+    const sessionUpdate = (update) => write({ method: "session/update", params: { sessionId: message.params.sessionId, update } });
+    if (text.includes("please compact")) sessionUpdate({ sessionUpdate: "compaction_update", compactionId: "compaction-" + count, status: "completed" });
+    sessionUpdate({ sessionUpdate: "usage_update", used: 40000 * count, size: 200000 });
     const usage = { inputTokens: 1500 * count, cachedReadTokens: 1000 * count, cachedWriteTokens: 200 * count, outputTokens: 50 * count, totalTokens: 1550 * count };
     write({ id: message.id, result: { stopReason: "end_turn", usage } });
     return;
@@ -307,6 +310,13 @@ try {
     JSON.stringify(tokenProperties) === JSON.stringify(expectedTokens),
     tokenProperties,
   );
+  check(
+    "a turn reports its context size",
+    completed.properties.context_tokens === 40000 &&
+      completed.properties.context_window_tokens === 200000 &&
+      completed.properties.context_compacted === undefined,
+    completed.properties,
+  );
   const usageReport = await page.evaluate(
     async ({ agentId, server }) => {
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -358,6 +368,26 @@ try {
     failure.properties.token_usage === "unknown" &&
       !Object.keys(failure.properties).some((key) => key.endsWith("_tokens")),
     failure.properties,
+  );
+
+  const compacting = await createAgent("Compacts", "Now please compact, with");
+  cleanup.push(() => page.evaluate((id) => window.openbot.agent.deleteAgent(id), compacting.id));
+  const compaction = await waitForEvent("system_context_compaction", (event) => event.properties.provider === "acp");
+  check(
+    "a provider compaction is reported with its trigger",
+    compaction.properties.trigger === "provider" &&
+      compaction.properties.status === "completed" &&
+      compaction.properties.duration_ms === undefined,
+    compaction.properties,
+  );
+  const compactedTurn = await waitForEvent(
+    "system_turn_completed",
+    (event) => event.properties.provider === "acp" && event.properties.context_compacted === true,
+  );
+  check(
+    "the turn with a compaction says so",
+    compactedTurn.properties.context_tokens === 40000 && compactedTurn.properties.context_window_tokens === 200000,
+    compactedTurn.properties,
   );
 
   const routine = await page.evaluate(

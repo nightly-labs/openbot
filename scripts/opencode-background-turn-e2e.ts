@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { sourceText } from "@openbot/i18n/source";
+import { AcpAgentClient } from "../src/backend/acp-client";
+import { OPENCODE_ACP_FLAVOR } from "../src/backend/acp-flavor-opencode";
 import { type AgentClient, ProviderTurnActiveError } from "../src/backend/agent-client";
 import type { AgentCliInfo } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -11,6 +14,8 @@ import { installFakeAgent, readJsonl, runTurn, startThread, stopClients } from "
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/opencode-background-turn-e2e");
 const WAIT_MS = 60_000;
+const HELD_READ_MS = 1_000;
+const HELD_STALL_MS = 3_000;
 
 interface Event {
   method: string;
@@ -30,12 +35,14 @@ interface Event {
 interface Report {
   passed: boolean;
   events: Record<string, Event[]>;
+  heldRead: { reply: string; elapsedMs: number } | null;
+  heldReopen: { failure: string; elapsedMs: number } | null;
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-opencode-background-turn-e2e-"));
 const release = join(root, "release");
 const log = join(root, "fake.jsonl");
-const report: Report = { passed: false, events: {} };
+const report: Report = { passed: false, events: {}, heldRead: null, heldReopen: null };
 const clients: AgentClient[] = [];
 
 function record(client: AgentClient, thread: string) {
@@ -107,12 +114,48 @@ function causes(error: unknown): unknown[] {
 }
 
 async function loadedAfterEnd(session: string): Promise<void> {
+  const deadline = Date.now() + WAIT_MS;
   for (;;) {
     const entries = await readJsonl<{ event: string; session: string }>(log);
     const ended = entries.findIndex((entry) => entry.event === "background-ended" && entry.session === session);
     if (ended >= 0 && entries.slice(ended).some((entry) => entry.event === "load" && entry.session === session)) return;
+    if (Date.now() > deadline) throw new Error("The fake did not reload the session after the background turn ended.");
     await new Promise((next) => setTimeout(next, 200));
   }
+}
+
+async function logged(path: string, event: string, session: string): Promise<void> {
+  const deadline = Date.now() + WAIT_MS;
+  for (;;) {
+    const entries = await readJsonl<{ event: string; session: string }>(path);
+    if (entries.some((entry) => entry.event === event && entry.session === session)) return;
+    if (Date.now() > deadline) throw new Error(`Timed out waiting for the fake to log ${event}.`);
+    await new Promise((next) => setTimeout(next, 200));
+  }
+}
+
+async function heldReadThread(
+  name: string,
+  workspace: string,
+  env: Readonly<Record<string, string>>,
+): Promise<{ client: AgentClient; thread: string; log: string }> {
+  const executable = join(root, name, "bin", "opencode");
+  const heldLog = join(root, `${name}.jsonl`);
+  await installFakeAgent(executable, "opencode-background-turn", { FAKE_LOG: heldLog, FAKE_HANG_LOAD: "1", ...env });
+  const client = new AcpAgentClient({ executable, version: "2.2.0", source: "managed" }, HELD_READ_MS, {
+    provider: "opencode",
+    flavor: OPENCODE_ACP_FLAVOR,
+    argv: ["acp"],
+    env: {},
+    signInMessage: "Sign in to the fake agent.",
+    turnStallMs: HELD_STALL_MS,
+  });
+  clients.push(client);
+  client.start();
+  const thread = await startThread(client, { cwd: workspace });
+  assert.equal((await runTurn(client, thread, { text: "background" })).status, "completed");
+  await logged(heldLog, "load-held", thread);
+  return { client, thread, log: heldLog };
 }
 
 try {
@@ -239,6 +282,11 @@ try {
   assert.equal((await runTurn(client, fourth, { text: "child" })).status, "completed");
   await four.until("the running background subagent", (event) => event.subagents?.[0] === "running");
   await four.until("the background subagent's end", (event) => event.subagents?.[0] === "completed");
+  assert.equal(
+    client.canReleaseProcess?.(),
+    false,
+    "The idle release keeps the process while the background watch runs, also after the subagent record ends.",
+  );
   const answer = await four.until(
     "the turn after the background subagent",
     (event) => event.method === "turn/started" && event.unprompted,
@@ -256,6 +304,86 @@ try {
       .map((item) => item?.text),
     ["The background task finished: DONE."],
     "The answer after the background subagent shows in the chat.",
+  );
+  const fifth = await startThread(client, { cwd: workspace });
+  const five = record(client, fifth);
+  assert.equal((await runTurn(client, fifth, { text: "background shell tagged" })).status, "completed");
+  const tagged = await five.until(
+    "the tagged background turn",
+    (event) => event.method === "turn/started" && event.unprompted,
+  );
+  await writeFile(join(release, fifth), "");
+  const taggedEnded = await five.until(
+    "the tagged background turn end",
+    (event) => event.method === "turn/completed" && event.turnId === tagged.turnId,
+  );
+  assert.equal(taggedEnded.status, "completed");
+  const taggedItems = five.items(tagged.turnId ?? "").filter((item) => item?.type === "agentMessage");
+  assert.deepEqual(
+    taggedItems.filter((item) => item?.phase === "final_answer").map((item) => item?.text),
+    ["The background task finished: DONE."],
+    "A background answer that grows across loads moves its leading thinking block.",
+  );
+  assert.ok(
+    taggedItems.some((item) => item?.phase === "commentary" && item.text === "The task is done."),
+    "The leading thinking block of a background answer is a thought.",
+  );
+
+  const sixth = await startThread(client, { cwd: workspace });
+  const six = record(client, sixth);
+  assert.equal((await runTurn(client, sixth, { text: "image" })).status, "completed");
+  const image = await six.until(
+    "the turn after the background image job",
+    (event) => event.method === "turn/started" && event.unprompted,
+  );
+  await writeFile(join(release, sixth), "");
+  const imageEnded = await six.until(
+    "the end of the turn after the background image job",
+    (event) => event.method === "turn/completed" && event.turnId === image.turnId,
+  );
+  assert.equal(imageEnded.status, "completed");
+  assert.deepEqual(
+    six
+      .items(image.turnId ?? "")
+      .filter((item) => item?.type === "agentMessage" && item.phase === "final_answer")
+      .map((item) => item?.text),
+    ["The background task finished: DONE."],
+    "The answer after a background image job shows in the chat.",
+  );
+
+  const held = await heldReadThread("held-read", workspace, {});
+  const heldStart = Date.now();
+  const reopened = await runTurn(held.client, held.thread, { text: "ping", timeoutMs: WAIT_MS });
+  report.heldRead = { reply: reopened.reply, elapsedMs: Date.now() - heldStart };
+  assert.equal(reopened.status, "completed");
+  assert.equal(
+    reopened.reply,
+    "pong",
+    "A message after a background read that never ends opens the chat again and runs.",
+  );
+  assert.ok(
+    (await readJsonl<{ event: string; session: string }>(held.log)).some(
+      (entry) => entry.event === "resume" && entry.session === held.thread,
+    ),
+    "OpenBot opens the chat again before it sends the message.",
+  );
+
+  const stuck = await heldReadThread("held-reopen", workspace, { FAKE_HANG_RESUME: "1" });
+  const stuckStart = Date.now();
+  const failure = await runTurn(stuck.client, stuck.thread, { text: "ping", timeoutMs: WAIT_MS }).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  report.heldReopen = { failure: String(failure), elapsedMs: Date.now() - stuckStart };
+  const failureTexts = [
+    sourceText("error.provider.acpSessionOpenTimedOut", { provider: "OpenCode" }),
+    sourceText("error.provider.acpUnresponsive", { provider: "OpenCode" }),
+  ];
+  assert.ok(
+    causes(failure).some((cause) =>
+      failureTexts.some((text) => (cause instanceof Error ? cause.message : String(cause)).includes(text)),
+    ),
+    `A message fails with a clear text when the chat also does not open again: ${String(failure)}`,
   );
   report.passed = true;
 } finally {

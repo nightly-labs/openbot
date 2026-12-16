@@ -5,11 +5,13 @@ import { CHANNEL_PARALLEL_LIMIT, type DynamicIslandPreference } from "@openbot/c
 import { type DynamicRecord, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import type { Logger } from "@openbot/logging";
 import type { Browser, Page } from "playwright-core";
+import { completeLines } from "../complete-lines";
 import { NO_SCALE, parseSeedScale, type SeedScale } from "../seed-dev-scale";
 import { type FakeCodexCorpus, writeFakeCodex } from "./bench-fake-codex";
 import type { BenchApp } from "./bench-launch";
-import type { MetricValues } from "./bench-stats";
+import { cpuMetrics, type MetricValues } from "./bench-stats";
 import type { InspectorClient } from "./inspector-client";
+import { readProcessTree } from "./resource-sampler";
 
 export const SECOND = 1_000;
 export const MINUTE = 60 * SECOND;
@@ -558,7 +560,7 @@ function manyAgents(total: number, channelMembers: number): Scenario {
 async function fakeLogEntries(logPath: string): Promise<DynamicRecord[]> {
   const text = await readFile(logPath, "utf8").catch(() => "");
   const entries: DynamicRecord[] = [];
-  for (const line of text.split("\n")) {
+  for (const line of completeLines(text)) {
     if (!line.trim()) continue;
     const entry = JSON.parse(line);
     if (isDynamicRecord(entry)) entries.push(entry);
@@ -677,6 +679,8 @@ type WindowLag = { p99: number; max: number };
 const STREAM_DELTA_MS = 25;
 const STREAM_DELTAS = 1_200;
 const LONG_STREAM_DELTAS = 6_000;
+const BACKGROUND_STEP_AGENTS = 5;
+const BACKGROUND_STEP_COMMANDS = 200;
 const MARKDOWN_SWITCH_AGENTS = 4;
 const MARKDOWN_SWITCH_DELTAS = 1_500;
 const SWITCH_LONG_TASKS_START = `(() => {
@@ -709,7 +713,7 @@ interface FakeStreamPlan {
   deltas: number;
   corpus?: FakeCodexCorpus;
   reasoning?: boolean;
-  commands?: boolean;
+  commands?: boolean | number;
   windowLag?: boolean;
   before?: (context: ScenarioContext, agents: string[]) => Promise<void>;
   during?: (context: ScenarioContext, agents: string[], streaming: () => boolean) => Promise<MetricValues>;
@@ -814,6 +818,61 @@ function streamAgents(count: number): Scenario {
   });
 }
 
+const SEND_LATENCY_TURNS = 8;
+const SEND_LATENCY_DELTAS = 20;
+
+async function streamStartTimes(logPath: string): Promise<number[]> {
+  return (await fakeLogEntries(logPath))
+    .filter((entry) => isString(entry.streamStarted))
+    .map((entry) => numberField(entry, "at"));
+}
+
+function sendLatency(): Scenario {
+  const agentId = scaleAgent(1);
+  let logPath = "";
+  return {
+    id: "s19-send-latency",
+    description: `One agent sends ${SEND_LATENCY_TURNS} short turns to a fake Codex; time from sendMessage to the provider turn start`,
+    seed: scaled("agents:1,messages:20"),
+    prepare: async (scenarioDirectory) => {
+      const codex = await writeFakeCodex(join(scenarioDirectory, "fake-codex"), {
+        deltaMs: STREAM_DELTA_MS,
+        deltas: SEND_LATENCY_DELTAS,
+      });
+      logPath = codex.logPath;
+      return codex.environment;
+    },
+    act: async (context) => {
+      await useProvider(context, [agentId], "codex", PREFERRED_MODELS.codex);
+      await openAgent(context, agentId);
+      await context.wait(5 * SECOND);
+      const latencies: number[] = [];
+      for (let turn = 0; turn < SEND_LATENCY_TURNS; turn += 1) {
+        const before = (await streamStartTimes(logPath)).length;
+        const sentAt = Date.now();
+        const deliveryIds = await context.evaluate<string[]>(
+          `window.openbot.agent.sendMessage(${json({ agentId, text: SHORT_REPLY_PROMPT })}).then((receipt) => receipt.deliveries.map((one) => one.id))`,
+        );
+        let startedAt = 0;
+        await poll("the fake turn to start", MINUTE, 10, async () => {
+          startedAt = (await streamStartTimes(logPath))[before] ?? 0;
+          return startedAt > 0;
+        });
+        latencies.push(startedAt - sentAt);
+        const sent = deliveryIds.map((id) => ({ agentId, id }));
+        await poll("the fake turn to end", 2 * MINUTE, 200, () => turnsEnded(context, sent));
+        await context.wait(SECOND);
+      }
+      const warm = latencies.slice(1).sort((a, b) => a - b);
+      context.record({
+        "send.firstMs": latencies[0] ?? 0,
+        "send.warmMedianMs": warm[Math.floor(warm.length / 2)] ?? 0,
+        "send.warmMaxMs": warm.at(-1) ?? 0,
+      });
+    },
+  };
+}
+
 const CHAT_WINDOW_URL = "window=chat";
 
 async function chatWindowPage(context: ScenarioContext, agentId: string): Promise<Page> {
@@ -912,6 +971,126 @@ async function wheelOver(context: ScenarioContext, selector: string, active: () 
   return steps;
 }
 
+const TOOL_CHAT_STEPS = 20;
+const HUGE_TOOL_STEPS = 200;
+const HUGE_OUTPUT_LINES = 1_000;
+const TOOL_CHAT_TYPING_ROUNDS = 4;
+const TOOL_CHAT_WHEEL_STEPS = 60;
+const SHOW_AGENT_STEPS = `(() => {
+  window.localStorage.setItem("openbot:show-agent-steps", "true");
+  window.dispatchEvent(new StorageEvent("storage", { key: "openbot:show-agent-steps" }));
+  return true;
+})()`;
+const CHAT_SIZE = `(() => {
+  const scroller = document.querySelector(${json(CHAT_SCROLL)});
+  return {
+    rows: scroller ? scroller.querySelectorAll("[data-index]").length : 0,
+    chatNodes: scroller ? scroller.getElementsByTagName("*").length : 0,
+    nodes: document.getElementsByTagName("*").length,
+  };
+})()`;
+const CHAT_PAINTED = `new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))`;
+
+interface ChatSize {
+  rows: number;
+  chatNodes: number;
+  nodes: number;
+}
+
+async function measureChatOpen(context: ScenarioContext, agentId: string): Promise<MetricValues> {
+  await context.evaluate(SWITCH_LONG_TASKS_START);
+  const started = Date.now();
+  await openAgent(context, agentId);
+  await poll(`${agentId} rows`, MINUTE, 20, async () => (await context.evaluate<ChatSize>(CHAT_SIZE)).rows > 0);
+  await context.evaluate(CHAT_PAINTED);
+  const openMs = Date.now() - started;
+  await context.wait(2 * SECOND);
+  const longTasks = await context.evaluate<{ count: number; ms: number }>(SWITCH_LONG_TASKS_STOP);
+  const size = await context.evaluate<ChatSize>(CHAT_SIZE);
+  return {
+    "chat.open.ms": openMs,
+    "chat.open.longTaskMs": Math.round(longTasks.ms),
+    "chat.rows": size.rows,
+    "chat.nodes": size.chatNodes,
+    "chat.window.nodes": size.nodes,
+  };
+}
+
+async function measureWindowLag(
+  context: ScenarioContext,
+  prefix: string,
+  work: () => Promise<unknown>,
+): Promise<MetricValues> {
+  await context.evaluate(SWITCH_LONG_TASKS_START);
+  await context.evaluate(WINDOW_LAG_START);
+  const started = Date.now();
+  await work();
+  const ms = Date.now() - started;
+  const lag = await context.evaluate<WindowLag>(WINDOW_LAG_STOP);
+  const longTasks = await context.evaluate<{ count: number; ms: number }>(SWITCH_LONG_TASKS_STOP);
+  return {
+    [`${prefix}.ms`]: ms,
+    [`${prefix}.lagP99Ms`]: lag.p99,
+    [`${prefix}.lagMaxMs`]: lag.max,
+    [`${prefix}.longTaskMs`]: Math.round(longTasks.ms),
+  };
+}
+
+async function typeInComposer(context: ScenarioContext): Promise<void> {
+  const editor = context.page.locator(COMPOSER_EDITOR).first();
+  await editor.click();
+  for (let round = 0; round < TOOL_CHAT_TYPING_ROUNDS; round += 1) {
+    await editor.pressSequentially(TYPING_TEXT, { delay: 60 });
+    await context.page.keyboard.press("ControlOrMeta+A");
+    await context.page.keyboard.press("Backspace");
+  }
+}
+
+interface ToolChatPlan {
+  size: "small" | "large" | "huge";
+  messages: number;
+  steps: boolean;
+  tools?: number;
+  outputLines?: number;
+}
+
+function toolChat({ size, messages, steps, tools = TOOL_CHAT_STEPS, outputLines = 0 }: ToolChatPlan): Scenario {
+  return {
+    id: `s18-tools-${size}${steps ? "-steps" : ""}`,
+    description: `Open a ${messages}-message chat with ${tools} tool steps per turn${outputLines > 0 ? ` and ${outputLines}-line outputs` : ""}${steps ? " and agent steps shown" : ""}, type, scroll, then idle`,
+    seed: scaled(`agents:2,messages:${messages},tools:${tools},outputLines:${outputLines}`),
+    act: async (context) => {
+      if (steps) await context.evaluate(SHOW_AGENT_STEPS);
+      await openAgent(context, scaleAgent(2));
+      await context.wait(3 * SECOND);
+      context.record(await measureChatOpen(context, scaleAgent(1)));
+      context.record(await measureWindowLag(context, "typing", () => typeInComposer(context)));
+      await context.wait(SECOND);
+      context.record(
+        await measureWindowLag(context, "scroll", () =>
+          wheelOver(context, CHAT_SCROLL, () => true, TOOL_CHAT_WHEEL_STEPS),
+        ),
+      );
+      await context.wait(30 * SECOND);
+    },
+  };
+}
+
+async function measureProcessCpu(
+  context: ScenarioContext,
+  prefix: string,
+  work: () => Promise<unknown>,
+): Promise<MetricValues> {
+  const before = await readProcessTree(context.app.pid);
+  const started = Date.now();
+  await work();
+  const after = await readProcessTree(context.app.pid);
+  const used = cpuMetrics(before, after, Date.now() - started);
+  return Object.fromEntries(Object.entries(used).map(([key, value]) => [`${prefix}.${key}`, value]));
+}
+
+const SCROLL_CPU_WHEEL_STEPS = 100;
+
 const SIDEBAR_LIST = ".agent-list";
 const SIDEBAR_FILTER_BUTTON = ".sidebar-filter-button";
 const SIDEBAR_FILTER_ROUNDS = 5;
@@ -953,6 +1132,220 @@ function idleHundred(state: "visible" | "closed" | "minimized" | "blurred"): Sce
 const SWITCH_COUNT = 20;
 const SWITCH_STRIDE = 7;
 const SCALED_HUNDRED = 96;
+const STATIC_SWITCH_AGENTS = 10;
+const STATIC_SWITCH_MESSAGES = 90;
+const STATIC_SWITCH_IMAGES = 6;
+
+const LIVE_DOM_NODES = `(() => {
+  const walker = document.createTreeWalker(document, NodeFilter.SHOW_ALL);
+  let count = 1;
+  while (walker.nextNode()) count += 1;
+  return count;
+})()`;
+
+async function settledDomNodes(context: ScenarioContext): Promise<{ nodes: number; live: number }> {
+  const session = await context.page.context().newCDPSession(context.page);
+  try {
+    await session.send("HeapProfiler.enable");
+    await session.send("HeapProfiler.collectGarbage");
+    await session.send("HeapProfiler.collectGarbage");
+    await session.send("HeapProfiler.disable");
+    const counters = await session.send("Memory.getDOMCounters");
+    const live = await context.evaluate<number>(LIVE_DOM_NODES);
+    return { nodes: counters.nodes, live };
+  } finally {
+    await session.detach().catch(() => undefined);
+  }
+}
+
+const CLICK_TYPE_ROUNDS = 12;
+const TYPED_LETTER = "x";
+
+async function clickAndTypeMs(context: ScenarioContext): Promise<{ median: number; max: number }> {
+  const editor = context.page.locator(COMPOSER_EDITOR).first();
+  const scroller = context.page.locator(CHAT_SCROLL).first();
+  const times: number[] = [];
+  for (let round = 0; round < CLICK_TYPE_ROUNDS; round += 1) {
+    await scroller.click({ position: { x: 40, y: 40 } });
+    await context.page.keyboard.press("Escape");
+    await context.evaluate(CHAT_PAINTED);
+    const started = performance.now();
+    await editor.click();
+    await context.page.keyboard.type(TYPED_LETTER);
+    await context.page.waitForFunction(
+      ([selector, letter]) => document.querySelector(selector)?.textContent?.includes(letter) === true,
+      [COMPOSER_EDITOR, TYPED_LETTER] as const,
+      { polling: "raf" },
+    );
+    times.push(performance.now() - started);
+    await context.page.keyboard.press("Backspace");
+  }
+  times.sort((left, right) => left - right);
+  return {
+    median: Math.round(times[Math.floor(times.length / 2)] ?? 0),
+    max: Math.round(times.at(-1) ?? 0),
+  };
+}
+
+function accessibilityClick(messages: number): Scenario {
+  return {
+    id: `s19-a11y-click-${messages}`,
+    description: `Open a ${messages}-message chat, then click the composer and type one letter, with the accessibility tree off and on`,
+    seed: scaled(`agents:2,messages:${messages}`),
+    act: async (context) => {
+      await openAgent(context, scaleAgent(1));
+      await context.wait(3 * SECOND);
+      const off = await clickAndTypeMs(context);
+      const session = await context.page.context().newCDPSession(context.page);
+      await session.send("Accessibility.enable");
+      await session.send("Accessibility.getFullAXTree", { depth: 1 });
+      await context.wait(2 * SECOND);
+      const on = await clickAndTypeMs(context);
+      await session.send("Accessibility.disable").catch(() => undefined);
+      await session.detach().catch(() => undefined);
+      const size = await context.evaluate<ChatSize>(CHAT_SIZE);
+      context.record({
+        "click.a11yOff.medianMs": off.median,
+        "click.a11yOff.maxMs": off.max,
+        "click.a11yOn.medianMs": on.median,
+        "click.a11yOn.maxMs": on.max,
+        "chat.rows": size.rows,
+        "chat.nodes": size.chatNodes,
+        "chat.window.nodes": size.nodes,
+      });
+    },
+  };
+}
+
+const IDLE_SAMPLE_MS = 10 * SECOND;
+const NEW_AGENT_PANEL = ".first-agent-setup-panel";
+const NEW_AGENT_COLOR = ".first-agent-color-choice";
+const COLOR_PRESS_TIMEOUT_MS = 2 * SECOND;
+const NEW_AGENT_IDLE_WAIT_MS = 7 * SECOND;
+
+async function idleTaskMs(context: ScenarioContext): Promise<{ taskMs: number; frames: number }> {
+  const session = await context.page.context().newCDPSession(context.page);
+  try {
+    await session.send("Performance.enable");
+    const taskDuration = async () => {
+      const { metrics } = await session.send("Performance.getMetrics");
+      return metrics.find((metric) => metric.name === "TaskDuration")?.value ?? 0;
+    };
+    const before = await taskDuration();
+    const frames = await context.evaluate<number>(`new Promise((resolve) => {
+      let count = 0;
+      const end = performance.now() + ${IDLE_SAMPLE_MS};
+      const step = (time) => {
+        count += 1;
+        if (time < end) requestAnimationFrame(step);
+        else resolve(count);
+      };
+      requestAnimationFrame(step);
+    })`);
+    const after = await taskDuration();
+    await session.send("Performance.disable");
+    return { taskMs: Math.round((after - before) * 1000), frames };
+  } finally {
+    await session.detach().catch(() => undefined);
+  }
+}
+
+async function pressColors(context: ScenarioContext): Promise<{ median: number; max: number; stuck: number }> {
+  const choices = context.page.locator(NEW_AGENT_COLOR);
+  const count = await choices.count();
+  const times: number[] = [];
+  let stuck = 0;
+  for (let index = 1; index < count; index += 1) {
+    const choice = choices.nth(index);
+    const started = performance.now();
+    await choice.click();
+    const pressed = await context.page
+      .waitForFunction(
+        ([selector, position]) =>
+          document.querySelectorAll(selector)[position]?.getAttribute("aria-pressed") === "true",
+        [NEW_AGENT_COLOR, index] as const,
+        { polling: "raf", timeout: COLOR_PRESS_TIMEOUT_MS },
+      )
+      .then(() => true)
+      .catch(() => false);
+    if (pressed) times.push(performance.now() - started);
+    else stuck += 1;
+  }
+  times.sort((left, right) => left - right);
+  return {
+    median: Math.round(times[Math.floor(times.length / 2)] ?? 0),
+    max: Math.round(times.at(-1) ?? 0),
+    stuck,
+  };
+}
+
+function newAgentPage(): Scenario {
+  return {
+    id: "s20-new-agent",
+    description:
+      "Idle 10 s on a chat, then 10 s on the New agent page after 7 s with no input, then pick each agent colour",
+    seed: scaled("agents:3,messages:5"),
+    act: async (context) => {
+      await openAgent(context, scaleAgent(1));
+      await context.wait(3 * SECOND);
+      const chat = await idleTaskMs(context);
+      await context.page.keyboard.press("ControlOrMeta+Shift+E");
+      await context.page.locator(NEW_AGENT_PANEL).first().waitFor();
+      await context.wait(NEW_AGENT_IDLE_WAIT_MS);
+      const page = await idleTaskMs(context);
+      const avatars = await context.evaluate<number>(
+        `document.querySelectorAll("${NEW_AGENT_PANEL} .agent-avatar").length`,
+      );
+      const colors = await pressColors(context);
+      context.record({
+        "idle.chat.taskMs": chat.taskMs,
+        "idle.chat.frames": chat.frames,
+        "idle.newAgent.taskMs": page.taskMs,
+        "idle.newAgent.frames": page.frames,
+        "newAgent.avatars": avatars,
+        "color.medianMs": colors.median,
+        "color.maxMs": colors.max,
+        "color.stuck": colors.stuck,
+      });
+    },
+  };
+}
+
+function staticSwitch(images: number): Scenario {
+  return {
+    id: `s16-switch-static${images > 0 ? "-images" : ""}`,
+    description: `${STATIC_SWITCH_AGENTS} agents with ${STATIC_SWITCH_MESSAGES}-message chats (drawn without the virtualizer)${images > 0 ? `, ${images} images in the first chat` : ""}, ${SWITCH_COUNT} chat switches; long tasks cover the switches only`,
+    seed: scaled(`agents:${STATIC_SWITCH_AGENTS},messages:${STATIC_SWITCH_MESSAGES},attachments:${images}`),
+    act: async (context) => {
+      await openAgent(context, scaleAgent(1));
+      await context.wait(3 * SECOND);
+      const before = await settledDomNodes(context);
+      await context.evaluate(SWITCH_LONG_TASKS_START);
+      const started = Date.now();
+      for (let index = 0; index < SWITCH_COUNT; index += 1) {
+        await openAgent(context, scaleAgent(((index + 1) % STATIC_SWITCH_AGENTS) + 1));
+        await context.wait(SECOND);
+      }
+      const switchMs = Date.now() - started;
+      const longTasks = await context.evaluate<{ count: number; ms: number }>(SWITCH_LONG_TASKS_STOP);
+      const size = await context.evaluate<ChatSize>(CHAT_SIZE);
+      await context.wait(3 * SECOND);
+      const after = await settledDomNodes(context);
+      context.record({
+        "dom.settled.start": before.nodes,
+        "dom.settled.end": after.nodes,
+        "dom.detached.start": before.nodes - before.live,
+        "dom.detached.end": after.nodes - after.live,
+        "switch.count": SWITCH_COUNT,
+        "switch.ms": switchMs,
+        "switch.longTasks": longTasks.count,
+        "switch.longTaskMs": Math.round(longTasks.ms),
+        "chat.rows": size.rows,
+        "chat.nodes": size.chatNodes,
+      });
+    },
+  };
+}
 
 function browserTabs(count: number): Scenario {
   return {
@@ -960,6 +1353,217 @@ function browserTabs(count: number): Scenario {
     description: `${count} browser tab(s) on a local article page, idle 1 min`,
     seed: SHOWCASE,
     act: (context) => openTabs(context, count),
+  };
+}
+
+const RETURN_WHEEL_STEPS = 120;
+const RETURN_WHEEL_PX = 2_000;
+const RETURN_SENDS = 3;
+
+interface ChatScrollState {
+  height: number;
+  remaining: number;
+}
+
+const CHAT_SCROLL_STATE = `(() => {
+  const scroller = document.querySelector(${json(CHAT_SCROLL)});
+  if (!scroller) return { height: -1, remaining: -1 };
+  return { height: scroller.scrollHeight, remaining: scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight };
+})()`;
+
+const RETURN_FRAMES_START = `(() => {
+  const frames = [];
+  const observer = new PerformanceObserver((list) => {
+    for (const entry of list.getEntries()) frames.push(entry.duration);
+  });
+  observer.observe({ type: "long-animation-frame", buffered: false });
+  window.__openbotBenchReturnFrames = { frames, observer };
+  return true;
+})()`;
+
+const RETURN_FRAMES_STOP = `(() => {
+  const { frames, observer } = window.__openbotBenchReturnFrames;
+  observer.disconnect();
+  delete window.__openbotBenchReturnFrames;
+  return { count: frames.length, ms: frames.reduce((sum, one) => sum + one, 0) };
+})()`;
+
+interface ReleaseFrames {
+  released: boolean;
+  frames: number;
+  minLatestGap: number;
+}
+
+function releaseFrames(deepHeight: number): string {
+  return `new Promise((resolve) => {
+    const scroller = document.querySelector(${json(CHAT_SCROLL)});
+    const started = performance.now();
+    let frames = 0;
+    let minLatestGap = Number.POSITIVE_INFINITY;
+    let releasedAt = 0;
+    const afterPaint = () => {
+      const rows = scroller.querySelectorAll("[data-chat-search-message]");
+      const latest = rows[rows.length - 1];
+      if (latest) minLatestGap = Math.min(minLatestGap, scroller.getBoundingClientRect().bottom - latest.getBoundingClientRect().bottom);
+      frames += 1;
+      if (releasedAt === 0 && scroller.scrollHeight * 4 < ${deepHeight}) releasedAt = performance.now();
+      const now = performance.now();
+      if ((releasedAt > 0 && now - releasedAt > 1000) || now - started > 30000) {
+        resolve({ released: releasedAt > 0, frames, minLatestGap: Math.round(minLatestGap) });
+        return;
+      }
+      requestAnimationFrame(() => setTimeout(afterPaint, 0));
+    };
+    requestAnimationFrame(() => setTimeout(afterPaint, 0));
+  })`;
+}
+
+function watchSentRow(token: string): string {
+  return `(() => {
+    window.__openbotBenchSentRow = new Promise((resolve) => {
+    let pressedAt = 0;
+    const onKey = (event) => { if (event.key === "Enter") pressedAt = event.timeStamp; };
+    window.addEventListener("keydown", onKey, true);
+    const scroller = document.querySelector(${json(CHAT_SCROLL)});
+    const observer = new MutationObserver(() => {
+      if (pressedAt === 0 || !scroller?.textContent?.includes(${json(token)})) return;
+      observer.disconnect();
+      window.removeEventListener("keydown", onKey, true);
+      requestAnimationFrame(() => setTimeout(() => resolve(performance.now() - pressedAt), 0));
+    });
+    observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+    setTimeout(() => { observer.disconnect(); resolve(-1); }, 30000);
+    });
+    return true;
+  })()`;
+}
+
+const SENT_ROW_SHOWN = "window.__openbotBenchSentRow";
+
+async function chatSettled(context: ScenarioContext): Promise<ChatScrollState> {
+  let previous: ChatScrollState = { height: -1, remaining: -1 };
+  let settled = previous;
+  await poll("the chat to settle", MINUTE, 500, async () => {
+    settled = await chatScrollState(context);
+    const same = settled.height > 0 && settled.height === previous.height && settled.remaining <= 80;
+    previous = settled;
+    return same;
+  });
+  return settled;
+}
+
+async function agentIdle(context: ScenarioContext, agentId: string): Promise<boolean> {
+  return context.evaluate<boolean>(
+    `window.openbot.agent.listQueue(${json(agentId)}).then((queue) => !queue.deliveries.some((one) => ["queued", "starting", "running"].includes(one.status)))`,
+  );
+}
+
+async function chatScrollState(context: ScenarioContext): Promise<ChatScrollState> {
+  return context.evaluate<ChatScrollState>(CHAT_SCROLL_STATE);
+}
+
+async function wheelChat(context: ScenarioContext, steps: number, deltaY: number): Promise<void> {
+  for (let step = 0; step < steps; step += 1) {
+    await context.page.mouse.wheel(0, deltaY);
+    await context.wait(100);
+  }
+}
+
+function longChatReturn(): Scenario {
+  let logPath = "";
+  const agent = scaleAgent(1);
+  return {
+    id: "s4-long-chat-return",
+    description:
+      "Scroll far up in a 3,000-message chat and back down; the chat releases the older pages, replies fast, and loads them again on the next scroll up",
+    seed: scaled("agents:1,messages:3000"),
+    prepare: async (scenarioDirectory) => {
+      const codex = await writeFakeCodex(join(scenarioDirectory, "fake-codex"), {
+        deltaMs: STREAM_DELTA_MS,
+        deltas: 300,
+        corpus: "markdown",
+        reasoning: true,
+        commands: true,
+      });
+      logPath = codex.logPath;
+      return codex.environment;
+    },
+    act: async (context) => {
+      await useProvider(context, [agent], "codex", PREFERRED_MODELS.codex);
+      await openAgent(context, agent);
+      const opened = await chatSettled(context);
+      const box = await context.page.locator(CHAT_SCROLL).first().boundingBox();
+      if (!box) throw new Error("No chat to scroll.");
+      await context.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await wheelChat(context, RETURN_WHEEL_STEPS, -RETURN_WHEEL_PX);
+      const deep = await chatScrollState(context);
+      if (deep.height < opened.height * 3) {
+        throw new Error(`Scrolling up loaded too few older messages: ${opened.height} px to ${deep.height} px.`);
+      }
+      const returnStarted = Date.now();
+      let atEnd = deep;
+      while (atEnd.remaining > 80) {
+        await context.page.mouse.wheel(0, RETURN_WHEEL_PX * 5);
+        await context.wait(50);
+        atEnd = await chatScrollState(context);
+        if (Date.now() - returnStarted > MINUTE) throw new Error("The chat did not reach its newest message.");
+      }
+      const releaseStarted = Date.now();
+      const release = await context.evaluate<ReleaseFrames>(releaseFrames(deep.height));
+      if (!release.released) throw new Error("The chat did not release its older pages within 30 s.");
+      if (release.minLatestGap < 0) {
+        throw new Error(`The newest message left the view during the release: ${release.minLatestGap} px.`);
+      }
+      const releaseMs = Date.now() - releaseStarted - SECOND;
+      const released = await chatScrollState(context);
+      if (released.remaining > 80) {
+        throw new Error(`The chat left its newest message after the release: ${released.remaining} px above the end.`);
+      }
+      const editor = context.page.locator(COMPOSER_EDITOR).first();
+      const sendMs: number[] = [];
+      await context.evaluate(RETURN_FRAMES_START);
+      for (let round = 0; round < RETURN_SENDS; round += 1) {
+        const token = `return-check-${round}-${Date.now()}`;
+        await editor.click();
+        await editor.pressSequentially(`Short check ${token}`, { delay: 20 });
+        await context.evaluate(watchSentRow(token));
+        await context.page.keyboard.press("Enter");
+        sendMs.push(Math.round(await context.evaluate<number>(SENT_ROW_SHOWN)));
+        await editor.click();
+        await editor.pressSequentially(TYPING_TEXT, { delay: 60 });
+        await context.page.keyboard.press("ControlOrMeta+A");
+        await context.page.keyboard.press("Backspace");
+        await poll("the fake turn to end", 2 * MINUTE, SECOND, async () => (await endedTurns(logPath)) >= round + 1);
+        await poll("the agent to be idle", MINUTE, 250, () => agentIdle(context, agent));
+      }
+      const frames = await context.evaluate<{ count: number; ms: number }>(RETURN_FRAMES_STOP);
+      if (sendMs.some((ms) => ms < 0)) throw new Error("A sent message did not show in the chat.");
+      const beforeAgain = await chatScrollState(context);
+      await context.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      let again = beforeAgain;
+      await poll("older pages to load again", 30 * SECOND, 100, async () => {
+        await context.page.mouse.wheel(0, -RETURN_WHEEL_PX);
+        again = await chatScrollState(context);
+        return again.height > beforeAgain.height * 1.5;
+      });
+      context.logger.info(
+        `heights: opened ${opened.height}, deep ${deep.height}, released ${released.height}, before ${beforeAgain.height}, again ${again.height}`,
+      );
+      const sorted = [...sendMs].sort((left, right) => left - right);
+      context.record({
+        "return.openedHeight": opened.height,
+        "return.deepHeight": deep.height,
+        "return.releasedHeight": released.height,
+        "return.releaseMs": releaseMs,
+        "return.releaseMinLatestGap": release.minLatestGap,
+        "return.remainingAfterRelease": Math.round(released.remaining),
+        "return.sendMedianMs": sorted[Math.floor(sorted.length / 2)] ?? 0,
+        "return.sendMaxMs": sorted.at(-1) ?? 0,
+        "return.longFrames": frames.count,
+        "return.longFrameMs": Math.round(frames.ms),
+        "return.olderAgainHeight": again.height,
+      });
+    },
   };
 }
 
@@ -1008,6 +1612,7 @@ export const SCENARIOS: Scenario[] = [
   streamAgents(1),
   streamAgents(5),
   streamAgents(20),
+  sendLatency(),
   fakeStream({
     id: "s15-stream-long-md",
     description: `One agent streams ${LONG_STREAM_DELTAS} Markdown deltas (headings, a table, 8 code blocks), chat open`,
@@ -1017,6 +1622,15 @@ export const SCENARIOS: Scenario[] = [
     corpus: "markdown",
     reasoning: true,
     commands: true,
+  }),
+  fakeStream({
+    id: "s17-steps-background",
+    description: `${BACKGROUND_STEP_AGENTS} agents run ${BACKGROUND_STEP_COMMANDS} commands each while the tool-heavy chat of another agent is open`,
+    agents: BACKGROUND_STEP_AGENTS,
+    seed: scaled(`agents:${BACKGROUND_STEP_AGENTS + 1},messages:300,tools:20`),
+    deltas: STREAM_DELTAS,
+    commands: BACKGROUND_STEP_COMMANDS,
+    before: (context) => openAgent(context, scaleAgent(BACKGROUND_STEP_AGENTS + 1)),
   }),
   fakeStream({
     id: "s16-switch-md",
@@ -1087,6 +1701,8 @@ export const SCENARIOS: Scenario[] = [
       await context.wait(5 * SECOND);
     },
   },
+  staticSwitch(0),
+  staticSwitch(STATIC_SWITCH_IMAGES),
   {
     id: "s16-sidebar-100",
     description: "100 agents, change the sidebar filter 15 times, then scroll the sidebar up and down",
@@ -1113,6 +1729,16 @@ export const SCENARIOS: Scenario[] = [
     snapshots: true,
   },
   {
+    id: "s2-idle-long-chat",
+    description: "Open a 2,000-message chat, then idle 2 min with the window visible",
+    seed: scaled("agents:10,messages:2000"),
+    act: async (context) => {
+      await openAgent(context, scaleAgent(1));
+      await context.wait(10 * SECOND);
+      await context.wait(2 * MINUTE);
+    },
+  },
+  {
     id: "s4-long-chat",
     description: "Open a 2,000-message chat, scroll to the top and back, then switch across 10 agents",
     seed: scaled("agents:10,messages:2000"),
@@ -1128,6 +1754,33 @@ export const SCENARIOS: Scenario[] = [
     },
     snapshots: true,
   },
+  newAgentPage(),
+  accessibilityClick(40),
+  accessibilityClick(2_000),
+  {
+    id: "s19-scroll-cpu",
+    description: `Open a 400-message chat and scroll it ${SCROLL_CPU_WHEEL_STEPS} wheel steps up and down; CPU of each process kind while it scrolls`,
+    seed: scaled("agents:2,messages:400"),
+    act: async (context) => {
+      await openAgent(context, scaleAgent(1));
+      await context.wait(5 * SECOND);
+      let lag: MetricValues = {};
+      const cpu = await measureProcessCpu(context, "scroll", async () => {
+        lag = await measureWindowLag(context, "scroll", () =>
+          wheelOver(context, CHAT_SCROLL, () => true, SCROLL_CPU_WHEEL_STEPS),
+        );
+      });
+      context.record({ ...lag, ...cpu });
+      await context.wait(5 * SECOND);
+    },
+  },
+  toolChat({ size: "small", messages: 60, steps: false }),
+  toolChat({ size: "small", messages: 60, steps: true }),
+  toolChat({ size: "large", messages: 400, steps: false }),
+  toolChat({ size: "large", messages: 400, steps: true }),
+  toolChat({ size: "huge", messages: 40, steps: false, tools: HUGE_TOOL_STEPS, outputLines: HUGE_OUTPUT_LINES }),
+  toolChat({ size: "huge", messages: 40, steps: true, tools: HUGE_TOOL_STEPS, outputLines: HUGE_OUTPUT_LINES }),
+  longChatReturn(),
   streaming("claude"),
   streaming("opencode"),
   streaming("grok"),

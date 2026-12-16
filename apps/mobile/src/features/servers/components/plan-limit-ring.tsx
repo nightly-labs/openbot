@@ -10,7 +10,7 @@ import { planLimitWindowKey } from "@/features/servers/model/plan-limits";
 
 const STROKE_RATIO = 2.25 / 34;
 const SPACING_RATIO = 4.5 / 34;
-const LOGO_RATIO = 12 / 34;
+export const LOGO_RATIO = 12 / 34;
 
 export const PLAN_LIMIT_TONE_TEXT = {
   neutral: "",
@@ -94,6 +94,17 @@ export function PlanLimitRing({
         ) : null}
         <G mask={cutout ? `url(#${maskId})` : undefined}>
           <G rotation={-90} origin={`${center}, ${center}`}>
+            {row.unavailable ? (
+              <Circle
+                cx={center}
+                cy={center}
+                r={outer}
+                stroke={track}
+                strokeOpacity={0.15}
+                strokeWidth={stroke}
+                fill="none"
+              />
+            ) : null}
             {windows.map((window, index) => {
               const radius = outer - index * spacing;
               return (

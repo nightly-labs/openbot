@@ -112,4 +112,109 @@ describe("billing sales migration", () => {
     expect(database.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
     expect(database.prepare("PRAGMA integrity_check").get()).toEqual({ integrity_check: "ok" });
   });
+
+  it("keeps every sales fact and accepts the license line of a paid server invoice", () => {
+    const database = migratedDatabase("0088_site_upload_claim_lease.sql");
+    databases.push(database);
+    database.exec(
+      `INSERT INTO users(id, identity_key, email, created_at, updated_at)
+       VALUES ('sales-user', 'email:sales@example.test', 'sales@example.test', 1, 1)`,
+    );
+    const insert = database.prepare(
+      `INSERT OR IGNORE INTO billing_sales_facts(
+         source_key, fact_type, source_id, invoice_id, session_id, user_id, server_id,
+         event_timestamp, attributes_json, delivery_enqueued_at, created_at
+       ) VALUES (?, ?, ?, ?, NULL, 'sales-user', ?, ?, ?, ?, ?)`,
+    );
+    insert.run(
+      "invoice:in_1:paid",
+      "payment_succeeded",
+      "evt_1",
+      "in_1",
+      "server-1",
+      1_000,
+      '{"product":"server"}',
+      2_000,
+      1_000,
+    );
+    insert.run(
+      "invoice:in_2:failed:1",
+      "payment_failed",
+      "evt_2",
+      "in_2",
+      "server-1",
+      1_100,
+      '{"product":"server"}',
+      null,
+      1_100,
+    );
+    insert.run(
+      "refund:re_1:succeeded",
+      "payment_refunded",
+      "evt_3",
+      "in_1",
+      "server-1",
+      1_200,
+      '{"product":"server"}',
+      null,
+      1_200,
+    );
+    insert.run(
+      "invoice:in_1:paid:license",
+      "payment_succeeded",
+      "evt_1",
+      "in_1",
+      null,
+      1_000,
+      '{"product":"license"}',
+      null,
+      1_000,
+    );
+    const facts = () => database.prepare("SELECT * FROM billing_sales_facts ORDER BY source_key").all();
+    const before = facts();
+    expect(
+      database
+        .prepare("SELECT COUNT(*) AS count FROM billing_sales_facts WHERE source_key = 'invoice:in_1:paid:license'")
+        .get(),
+    ).toEqual({ count: 0 });
+
+    database.exec(migration("0089_billing_sales_line_facts.sql"));
+
+    expect(facts()).toEqual(before);
+    insert.run(
+      "invoice:in_1:paid:license",
+      "payment_succeeded",
+      "evt_1",
+      "in_1",
+      null,
+      1_000,
+      '{"product":"license"}',
+      null,
+      1_000,
+    );
+    insert.run("invoice:in_1:paid", "payment_succeeded", "evt_retry", "in_1", "server-1", 9_000, "{}", null, 9_000);
+    expect(
+      database
+        .prepare(
+          "SELECT source_key, source_id, attributes_json FROM billing_sales_facts WHERE invoice_id = 'in_1' AND fact_type = 'payment_succeeded' ORDER BY source_key",
+        )
+        .all(),
+    ).toEqual([
+      { source_key: "invoice:in_1:paid", source_id: "evt_1", attributes_json: '{"product":"server"}' },
+      { source_key: "invoice:in_1:paid:license", source_id: "evt_1", attributes_json: '{"product":"license"}' },
+    ]);
+    expect(
+      database
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'billing_sales_facts' AND name NOT LIKE 'sqlite_autoindex_%' ORDER BY name",
+        )
+        .all(),
+    ).toEqual([
+      { name: "billing_sales_facts_invoice" },
+      { name: "billing_sales_facts_pending" },
+      { name: "billing_sales_facts_user" },
+    ]);
+    expect(database.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+    expect(database.prepare("PRAGMA integrity_check").get()).toEqual({ integrity_check: "ok" });
+  });
 });

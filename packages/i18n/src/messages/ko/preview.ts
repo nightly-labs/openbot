@@ -8,6 +8,9 @@ export const messages = {
   "preview.panel.openExternally": "외부 앱에서 파일 열기",
   "preview.panel.download": "파일 다운로드",
   "preview.panel.reveal": "Finder에서 파일 보기",
+  "preview.panel.transfer.title": "서버에서 다운로드 중",
+  "preview.panel.transfer.speed": "{size}/초",
+  "preview.panel.transfer.timeLeft": "{time} 남음",
   "preview.panel.close": "파일 미리 보기 닫기",
   "preview.panel.back": "뒤로",
   "preview.panel.rawMarkdown": "Markdown 소스 보기",
@@ -23,6 +26,8 @@ export const messages = {
   "preview.tooLarge.title": "파일이 너무 커서 미리 볼 수 없음",
   "preview.tooLarge.description": "미리 보기는 100MB까지 가능해요. 이 파일은 기본 앱에서 열 수 있어요.",
   "preview.spreadsheet.readFailed": "이 스프레드시트를 읽을 수 없어요.",
+  "preview.spreadsheet.tooLarge":
+    "이 스프레드시트는 너무 커서 미리 볼 수 없어요. 전체를 보려면 파일을 열거나 다운로드하세요.",
   "preview.spreadsheet.truncated": "처음 {rows}행, {columns}열까지만 미리 볼 수 있어요.",
   "preview.document.readFailed": "이 문서를 읽을 수 없어요.",
   "preview.document.empty": "이 문서에는 표시할 텍스트가 없어요.",

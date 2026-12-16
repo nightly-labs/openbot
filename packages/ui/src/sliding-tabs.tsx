@@ -1,6 +1,6 @@
 import { useTabsContext } from "@kobalte/core/tabs";
 import type { ComponentProps, JSX } from "@solidjs/web";
-import { omit, onCleanup } from "solid-js";
+import { createEffect, createSignal, omit, onCleanup } from "solid-js";
 import { Tabs } from "./complex";
 import { cx } from "./utils";
 
@@ -9,6 +9,19 @@ export type SlidingTabsListProps = ComponentProps<typeof Tabs.List>;
 export type SlidingTabsTriggerProps = ComponentProps<typeof Tabs.Trigger>;
 export type SlidingTabsContentProps = ComponentProps<typeof Tabs.Content>;
 export type SlidingTabsContentSlotProps = JSX.HTMLAttributes<HTMLDivElement>;
+export type SlidingTabsPanelProps = Omit<JSX.HTMLAttributes<HTMLDivElement>, "id"> & { value: string };
+
+const TABBABLE_SELECTOR = [
+  "button:not([disabled])",
+  "a[href]",
+  "input:not([type='hidden']):not([disabled])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  "[contenteditable]:not([contenteditable='false'])",
+  "[tabindex]:not([tabindex='-1']):not([disabled])",
+]
+  .map((selector) => `${selector}:not([hidden]):not([tabindex='-1'])`)
+  .join(",");
 
 function SlidingTabsRoot(props: SlidingTabsRootProps) {
   const others = omit(props, "activationMode", "orientation");
@@ -72,10 +85,63 @@ function SlidingTabsContent(props: SlidingTabsContentProps) {
   );
 }
 
+function SlidingTabsPanel(props: SlidingTabsPanelProps) {
+  const context = useTabsContext();
+  const others = omit(props, "value");
+  const [panel, setPanel] = createSignal<HTMLDivElement>();
+  const [holdsTabbable, setHoldsTabbable] = createSignal(true);
+  const id = () => context.generateContentId(props.value);
+
+  createEffect(
+    () => [props.value, id()] as const,
+    ([value, contentId]) => {
+      context.contentIdsMap().set(value, contentId);
+    },
+  );
+
+  createEffect(panel, (element) => {
+    if (!element) return;
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      setHoldsTabbable(element.querySelector(TABBABLE_SELECTOR) !== null);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    measure();
+    const observer = new MutationObserver(schedule);
+    observer.observe(element, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["tabindex", "disabled", "hidden"],
+    });
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  });
+
+  return (
+    <div
+      {...others}
+      ref={setPanel}
+      id={id()}
+      role="tabpanel"
+      tabindex={holdsTabbable() ? undefined : 0}
+      aria-labelledby={context.triggerIdsMap().get(props.value)}
+      data-orientation={context.orientation()}
+      data-selected=""
+    />
+  );
+}
+
 export const SlidingTabs = {
   Root: SlidingTabsRoot,
   List: SlidingTabsList,
   Trigger: SlidingTabsTrigger,
   ContentSlot: SlidingTabsContentSlot,
   Content: SlidingTabsContent,
+  Panel: SlidingTabsPanel,
 };

@@ -16,6 +16,7 @@ export const messages = {
   "error.workflow.newerSteps":
     "Bu iş akışında daha yeni bir OpenBot sürümünden adımlar var. Değiştirmek için OpenBot'u güncelleyin.",
   "error.workflow.nodeUnsupported": "OpenBot'un bu sürümü görsel, dosya ve mesaj adımlarını henüz çalıştıramaz.",
+  "error.workflow.approvalAlone": "Onay adımı tek başına çalışamaz. İş akışını çalıştırın veya bu adımdan başlatın.",
   "error.workflow.interrupted": "Bu adım çalışırken OpenBot durdu. Adımı yeniden çalıştırın.",
   "error.workflow.agentMissing": "Bu adım için bir ajan seçin.",
   "error.workflow.handoffFailed": "OpenBot bu adımı ajanına gönderemedi.",
@@ -45,11 +46,25 @@ export const messages = {
   "error.workflow.providerBusy": "Sağlayıcı meşgul. Birkaç dakika bekleyin, sonra adımı yeniden çalıştırın.",
   "error.workflow.providerOffline":
     "OpenBot sağlayıcıya ulaşamadı. İnternet bağlantısını kontrol edin, sonra adımı yeniden çalıştırın.",
+  "error.workflow.providerBilling":
+    "Hesapta kredi yok ya da plan bu modeli içermiyor. Planı kontrol edin ya da başka bir model seçin.",
+  "error.workflow.modelRefused": "Sağlayıcı bu hesap için bu modele izin vermiyor. Başka bir model seçin.",
+  "error.workflow.modelRefusedReason":
+    'Başka bir model seçin. Sağlayıcı bu hesap için bu modele izin vermiyor: "{reason}"',
+  "error.workflow.contentBlocked":
+    "Sağlayıcı girdiyi engelledi. Girdiyi ya da istemi değiştirin, sonra adımı yeniden çalıştırın.",
+  "error.workflow.inputTooLong": "Girdi bu model için çok uzun. Kısaltın ya da başka bir model seçin.",
+  "error.workflow.requestRefused": "Sağlayıcı bu adımı kabul etmedi. Başka bir model seçin.",
+  "error.workflow.requestRefusedReason": 'Başka bir model seçin. Sağlayıcı bu adımı kabul etmedi: "{reason}"',
+  "error.workflow.providerRefused":
+    'Başka bir model seçin ya da adımı yeniden çalıştırın. Sağlayıcının yanıtı: "{reason}"',
   "error.workflow.modelBusy": "Başka bir model isteği çalışıyor. Adımı birazdan yeniden çalıştırın.",
   "error.workflow.mediaFailed": "Model görseli veya videoyu oluşturamadı. Adımı yeniden çalıştırın.",
   "error.workflow.mediaNotMade": "Model görseli veya videoyu oluşturmadı. Modelin yanıtı: {answer}",
   "error.workflow.pictureMissing": "Görsel artık sunucuda değil. Yeniden gönderin.",
   "error.workflow.pictureType": "PNG, JPEG veya WebP görseli kullanın.",
+  "error.workflow.assetType":
+    "PNG, JPEG veya WebP görseli, MP4 veya MOV videosu ya da MP3, M4A, WAV, AAC, OGG veya FLAC ses dosyası kullanın.",
   "error.workflow.mediaInputMissing": "Önceki bir adımın görseli kullanılamıyor. O adımı yeniden çalıştırın.",
   "error.workflow.mediaEmptyRequest":
     "Bir açıklama yazın ya da bir metin veya görsel gelmesi için önceki adımları çalıştırın.",
@@ -70,6 +85,18 @@ export const messages = {
     "Bu çıktı, çalıştırmayı başlatan Slack mesajı üzerinde çalışır. Çalıştırmayı bir Slack anmasından başlatın veya Kanala gönder'i seçin.",
   "error.workflow.telegramNoMessage":
     "Bu çıktı, çalıştırmayı başlatan Telegram mesajı üzerinde çalışır. Çalıştırmayı bir Telegram anmasından başlatın veya Sohbete gönder'i seçin.",
+  "error.workflow.emailNoMessage":
+    "Bu çıktı, çalıştırmayı başlatan e-postayı yanıtlar. Çalıştırmayı bu posta kutusundaki yeni bir e-postadan başlatın veya Yeni e-posta'yı seçin.",
+  "error.workflow.emailNoRecipient": "Alıcı alanına bir adres ekleyin.",
+  "error.workflow.emailNoSubject": "E-posta için bir konu ekleyin.",
+  "error.workflow.emailMailboxGone": "Bu çıktının posta kutusu kaldırılmış. Yeniden bir posta kutusu seçin.",
+  "error.workflow.emailOff":
+    "OpenBot şu anda posta kutusuna bağlanamıyor. Posta kutusunu E-posta'da kontrol edin, ardından yeniden deneyin.",
+  "error.workflow.emailRefused": "Posta sunucusu e-postayı reddetti. Adresleri ve e-postanın boyutunu kontrol edin.",
+  "error.workflow.emailUncertain":
+    "E-posta yolda durdu. Gönderilmiş olabilir. Yeniden denemeden önce Gönderilen klasörüne bakın.",
+  "error.workflow.emailDisabled":
+    "Bu sunucuda e-posta kapalı. Bir sahip veya yönetici bunu sunucu ayarlarından açabilir.",
   "error.workflow.outputConnectionOff":
     "Bu çıktının mesajlaşma bağlantısı kapalı ya da kaldırılmış. Yeniden bir yer seçin.",
   "error.workflow.outputNotRunning": "Mesajlaşma bağlantısı şu anda çalışmıyor. Çalıştığında yeniden deneyin.",

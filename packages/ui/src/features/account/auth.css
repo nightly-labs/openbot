@@ -1,3 +1,5 @@
+@import "./provider-setup.css";
+
 .account-login-screen,
 .initial-setup-screen {
   position: absolute;
@@ -85,6 +87,41 @@
   font-size: var(--openbot-text-sm);
   line-height: 17px;
   text-align: start;
+}
+
+.account-login-hint {
+  margin: 0;
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+  line-height: 17px;
+  text-align: start;
+}
+
+[data-auth-panel="code"] > .account-login-hint {
+  text-align: center;
+}
+
+.account-login-human-check {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 8px;
+}
+
+.account-login-human-check-frame {
+  display: block;
+  inline-size: 100%;
+  border: 0;
+  color-scheme: normal;
+  background: transparent;
+}
+
+.account-login-suggestion {
+  align-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .account-login > .account-login-error {
@@ -371,9 +408,9 @@
   display: flex;
   height: var(--openbot-control-md);
   align-items: center;
-  border: 1px solid var(--openbot-border-strong);
+  border: 1px solid var(--ui-menu-edge);
   border-radius: var(--openbot-radius-md);
-  background: var(--openbot-bg-control);
+  background: var(--ui-menu-item-hover);
   padding-inline-end: 3px;
   transition: border-color var(--openbot-duration-hover) ease;
 }
@@ -518,12 +555,11 @@
 }
 
 .initial-setup-back svg {
-  width: 18px;
+  width: var(--openbot-icon-md);
   fill: none;
   stroke: currentcolor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: var(--openbot-icon-stroke-lg);
 }
 
 .initial-setup-eyebrow {
@@ -603,12 +639,12 @@
 }
 
 .setup-route-icon svg {
-  width: 23px;
+  width: 24px;
   fill: none;
   stroke: currentcolor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: var(--openbot-icon-stroke-lg);
+  stroke-width: 1.5;
 }
 
 .setup-route-icon i {
@@ -875,7 +911,6 @@
   height: 18px;
   grid-column: 2;
   color: var(--openbot-text-secondary);
-  stroke-width: var(--openbot-icon-stroke-lg);
 }
 
 .provider-picker-option-unavailable .provider-picker-logo,
@@ -945,7 +980,6 @@
 .provider-picker-add-account svg {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .provider-picker-accounts {
@@ -1206,7 +1240,8 @@
   outline-offset: -2px;
 }
 
-.provider-more-row .provider-picker-custom-mark {
+.provider-more-row .provider-picker-custom-mark,
+.integration-logo-tile > .provider-picker-custom-mark {
   grid-column: auto;
 }
 
@@ -1400,8 +1435,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .account-login-spinner,
-  .approval-card {
+  .account-login-spinner {
     animation: none;
   }
 
@@ -1621,6 +1655,6 @@ body,
   color: var(--openbot-warning);
 }
 
-.account-login-code-action-change > svg[class~="lucide-arrow-left"]:dir(rtl) {
+.account-login-code-action-change > svg[class~="openbot-icon-arrow-left"]:dir(rtl) {
   transform: scaleX(-1);
 }

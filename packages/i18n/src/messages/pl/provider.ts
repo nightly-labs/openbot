@@ -60,11 +60,19 @@ export const messages = {
   "provider.action.copyDiagnostics": "Kopiuj diagnostykę",
   "provider.action.cancelRestart": "Anuluj restart",
   "provider.restartPending": "Restart po zakończeniu bieżących zadań",
+  "provider.endpointWait.title": "Zmiany punktów końcowych czekają",
+  "provider.endpointWait.agents":
+    "{name} odczyta zmiany punktów końcowych, gdy zakończy się praca w tle agentów {agents}, do 30 minut po tym, jak ta praca ucichnie.",
+  "provider.endpointWait.background":
+    "{name} odczyta zmiany punktów końcowych, gdy zakończy się praca w tle jego agentów, do 30 minut po tym, jak ta praca ucichnie.",
+  "provider.endpointWait.restart": "Restart odczyta je teraz i zatrzyma tę pracę.",
+  "provider.picker.customPendingBackground":
+    "Modele Twoich punktów końcowych nie są jeszcze wczytane. Dostawca odczyta je, gdy zakończy się praca w tle jego agentów. Ustawienia serwera > Dostawcy pokazują, których agentów.",
   "provider.action.install": "Zainstaluj",
   "provider.action.signIn": "Zaloguj się",
   "provider.action.apiKey": "Klucz API",
   "provider.action.signInWithCode": "Zaloguj się kodem",
-  "provider.action.signInMainlandChina": "Zaloguj przez {site} (Chiny)",
+  "provider.action.signInWithCodeAt": "Zaloguj się kodem ({site})",
   "provider.action.pasteAddress": "Wklej adres",
   "provider.aria.download": "Pobierz {name}",
   "provider.aria.cancel": "Anuluj {name}",
@@ -79,6 +87,7 @@ export const messages = {
   "provider.aria.install": "Zainstaluj {name}",
   "provider.aria.signIn": "Zaloguj się do {name}",
   "provider.aria.codeFallback": "Zaloguj się do {name} kodem",
+  "provider.aria.addressFallback": "Wklej adres logowania do {name}",
   "provider.aria.moreActions": "Więcej działań: {name}",
 
   "provider.aria.use": "Używaj {name} w OpenBot",
@@ -109,16 +118,25 @@ export const messages = {
   "provider.codeLogin.pasteExpiresIn": "Czekamy na ciebie. To logowanie wygaśnie za {time}.",
   "provider.codeLogin.linkTitle": "Zaloguj się do {name} na innym urządzeniu",
   "provider.codeLogin.pageTitle": "Zaloguj się do {name}",
+  "provider.codeLogin.addressDescription":
+    "Dokończ logowanie w przeglądarce. To okno zamknie się, gdy logowanie się zakończy.",
   "provider.codeLogin.pageDescription": "Ta strona jest otwarta w przeglądarce na: {host}. Zaloguj się tutaj.",
   "provider.codeLogin.relayStarting": "Uruchamianie logowania do {name} na {host}…",
   "provider.codeLogin.pageOpening": "Otwieranie strony logowania {name} na {host}…",
   "provider.codeLogin.linkStep": "Zaloguj się do {name}. OpenBot będzie kontynuować samodzielnie.",
+  "provider.codeLogin.thisComputerDescription":
+    "Otwórz ten link w przeglądarce na tym komputerze. OpenBot czeka tutaj.",
+  "provider.codeLogin.copyLink": "Kopiuj link",
   "provider.codeLogin.chatgptDeviceSetting":
     "W ChatGPT na komputerze otwórz ustawienia bezpieczeństwa i włącz logowanie kodem urządzenia dla Codex. Na koncie służbowym włącza je administrator obszaru roboczego.",
   "provider.useApp.title": "Połącz {name} w aplikacji OpenBot",
   "provider.useApp.description":
     "Logowanie do {name} wraca na komputer, który je rozpoczął, a karta przeglądarki nie może go odebrać. Połącz {name} w aplikacji OpenBot. Aplikacja sama dokończy logowanie.",
   "provider.useApp.download": "Pobierz aplikację",
+  "provider.region.title": "Gdzie jest Twoje konto {name}?",
+  "provider.region.description": "Wybierz stronę, na której utworzono Twoje konto {name}.",
+  "provider.region.mainlandChina": "{site} (Chiny)",
+  "provider.region.global": "{site} (globalnie)",
 
   "provider.picker.noEndpoints": "Brak endpointów",
   "provider.picker.customCounts": "{endpoints} · {agents}",
@@ -186,6 +204,7 @@ export const messages = {
   "provider.effort.xhigh": "Bardzo wysoki",
   "provider.effort.max": "Maks.",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.persistent": "Wytrwały",
 
   "provider.museKey.title": "Klucz API Meta dla Muse",
   "provider.museKey.description": "Zapisz klucz API Meta na hoście lub zaloguj się przez Muse CLI.",
@@ -200,6 +219,18 @@ export const messages = {
   "provider.claudeKey.description":
     "Zapisz klucz API Anthropic na hoście. Anthropic nalicza każde zapytanie ze środków API klucza, nie z planu Claude. Aby użyć go dla agenta, wybierz konto „Klucz API” w menu modeli agenta. Gdy Claude nie jest zalogowany, wszyscy agenci używają klucza.",
   "provider.claudeKey.label": "Klucz API Anthropic",
+  "provider.codexAccountKey.description":
+    "Codex zapisuje klucz na tym komputerze tylko dla tego konta. OpenAI nalicza opłatę za każde żądanie na klucz, a nie na plan ChatGPT. Twoje inne konta się nie zmieniają.",
+  "provider.codexAccountKey.descriptionHost":
+    "Codex zapisuje klucz na hoście tylko dla tego konta. OpenAI nalicza opłatę za każde żądanie na klucz, a nie na plan ChatGPT. Twoje inne konta się nie zmieniają.",
+  "provider.claudeAccountKey.description":
+    "Claude zapisuje klucz na tym komputerze tylko dla tego konta. Anthropic nalicza opłatę za każde żądanie na klucz, a nie na plan Claude. Twoje inne konta się nie zmieniają.",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude zapisuje klucz na hoście tylko dla tego konta. Anthropic nalicza opłatę za każde żądanie na klucz, a nie na plan Claude. Twoje inne konta się nie zmieniają.",
+  "provider.geminiAccountKey.description":
+    "Gemini zapisuje klucz na tym komputerze tylko dla tego konta. Google nalicza opłatę za każde żądanie na klucz, a nie na plan Google AI. Twoje inne konta się nie zmieniają.",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini zapisuje klucz na hoście tylko dla tego konta. Google nalicza opłatę za każde żądanie na klucz, a nie na plan Google AI. Twoje inne konta się nie zmieniają.",
   "provider.cursorKey.title": "Klucz API Cursor",
   "provider.cursorKey.description":
     "Każde konto Cursor po pierwszym używa klucza API. Utwórz klucz w panelu Cursor, w sekcji Integrations, i wklej go tutaj. Klucz jest zapisywany na tym komputerze.",
@@ -240,6 +271,7 @@ export const messages = {
   "provider.account.add": "Dodaj konto",
   "provider.account.addLabel": "Dodaj kolejne konto {name}",
   "provider.account.addWithCode": "Dodaj konto kodem",
+  "provider.account.addWithKey": "Dodaj konto kluczem API",
   "provider.account.count": {
     one: "{count} konto",
     few: "{count} konta",
@@ -247,9 +279,11 @@ export const messages = {
     other: "{count} konta",
   },
   "provider.account.numbered": "Konto {number}",
+  "provider.account.apiKeyNumbered": "Klucz API {number}",
   "provider.account.apiKey": "Klucz API",
   "provider.account.listLabel": "Konta {name}",
   "provider.account.usedBy": "Używane przez: {agents}",
+  "provider.account.sameEmail": "Ten sam e-mail co {name}",
   "provider.account.failed": "Błąd logowania",
   "provider.account.moreActions": "Więcej działań: {name}",
   "provider.account.renameLabel": "Nazwa: {name}",
@@ -277,6 +311,11 @@ export const messages = {
   "provider.account.pool": "Łącz konta w pulę",
   "provider.account.poolDescription":
     "Agenci używają jednego konta, aż zbliży się do limitu użycia, a potem konta, którego limit odnowi się najwcześniej.",
+  "provider.account.poolStrategy": "Używanie kont",
+  "provider.account.poolFillFirst": "Najpierw zapełniaj",
+  "provider.account.poolSpread": "Rozkładaj",
+  "provider.account.poolSpreadDescription":
+    "Agenci rozkładają się na konta z największym pozostałym użyciem. Agent zmienia konto tylko wtedy, gdy inne konto ma dużo więcej zapasu.",
   "provider.account.inUse": "W użyciu",
   "provider.account.notInPool": "Poza pulą",
   "provider.account.leaveOutOfPool": "Wyłącz z puli",
@@ -311,8 +350,18 @@ export const messages = {
   "provider.settings.promptCacheLoadFailed": "Nie udało się wczytać czasu pamięci podręcznej promptów tego serwera.",
   "provider.settings.cacheExpiryCompaction": "Kompaktuj przed wygaśnięciem pamięci podręcznej",
   "provider.settings.cacheExpiryCompactionDescription":
-    "Gdy czat z kontekstem 200K lub więcej tokenów jest nieaktywny z pamięcią podręczną na 1 godzinę, agent kompaktuje kontekst przed jej wygaśnięciem. Wtedy następna wiadomość nie czyta całego kontekstu ponownie bez pamięci podręcznej.",
+    "Gdy czat z kontekstem 100K lub więcej tokenów jest nieaktywny z pamięcią podręczną na 1 godzinę, agent kompaktuje kontekst przed jej wygaśnięciem. Wtedy następna wiadomość nie czyta całego kontekstu ponownie bez pamięci podręcznej.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "Nie udało się wczytać ustawienia kompaktowania tego serwera.",
+  "provider.settings.suggestions": "Sugestie",
+  "provider.settings.promptSuggestions": "Sugeruj następną wiadomość",
+  "provider.settings.promptSuggestionsDescription":
+    "Po odpowiedzi agenta pole wiadomości może pokazać sugerowaną następną wiadomość. Naciśnij Tab, aby jej użyć. Każda sugestia zużywa jedno dodatkowe krótkie zapytanie do modelu.",
+  "provider.settings.promptSuggestionsLoadFailed": "Nie udało się wczytać ustawienia sugestii tego serwera.",
+  "provider.settings.voice": "Głos",
+  "provider.settings.voiceAudio": "Wysyłaj głos jako audio",
+  "provider.settings.voiceAudioDescription":
+    "W rozmowie głosowej model słyszy Twoje nagranie, nie tylko transkrypcję. Nagranie wysyła się razem z transkrypcją, więc model może poprawić jej błędy.",
+  "provider.settings.voiceAudioLoadFailed": "Nie udało się wczytać ustawienia głosu tego serwera.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Używaj mojej konfiguracji Claude Code",
   "provider.settings.claudeUserSetupDescription":
@@ -324,7 +373,10 @@ export const messages = {
   "provider.settings.compactWindow": "Kompaktuj czaty przy",
   "provider.settings.compactWindowDescription":
     "Claude Code streszcza starsze tury czatu, gdy czat osiągnie ten rozmiar. Mniej to szybsze i tańsze tury. Więcej zachowuje więcej szczegółów. Model z mniejszym oknem kompaktuje przy własnym limicie.",
+  "provider.settings.compactWindowOpenBotDescription":
+    "OpenBot streszcza starsze tury czatu, gdy czat osiągnie ten rozmiar. Mniej to szybsze i tańsze tury. Więcej zachowuje więcej szczegółów. Model z mniejszym oknem kompaktuje przy własnym limicie.",
   "provider.settings.compactWindowDefault": "Domyślne Claude Code",
+  "provider.settings.compactWindowModelLimit": "Limit modelu",
   "provider.settings.compactWindowTokens": "{size} tokenów",
   "provider.settings.compactWindowLoadFailed": "Nie udało się wczytać rozmiaru kompaktowania tego serwera.",
   "provider.settings.environment": "Środowisko",

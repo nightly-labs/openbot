@@ -14,7 +14,7 @@ import { withoutPreviewUrls } from "./web-agent-threads";
 import type { WebWorkspace } from "./web-client-context";
 
 export function webTasksSource(
-  workspace: Pick<WebWorkspace, "state" | "onHostEvent">,
+  workspace: Pick<WebWorkspace, "state" | "onHostEvent" | "onHostResync">,
   hostRequest: (serverId?: string) => TeamApiRequest,
 ): TasksSource {
   const run = <A>(effect: Effect.Effect<A, TeamRequestError>) =>
@@ -28,13 +28,19 @@ export function webTasksSource(
     stop: (input, serverId) => run(agentTaskControl(hostRequest(serverId), "stop", input)),
     close: (input, serverId) => run(agentTaskControl(hostRequest(serverId), "close", input)),
     reopen: (input, serverId) => run(agentTaskControl(hostRequest(serverId), "reopen", input)),
-    onEvent: (serverId, apply, reload) =>
-      workspace.onHostEvent((event) => {
+    onEvent(serverId, apply, reload) {
+      const stopEvents = workspace.onHostEvent((event) => {
         if (workspace.state.host?.hostId !== serverId) return;
-        if (event.type === "runtime-snapshot") reload();
-        else if (event.type === "agent-task-conversation")
-          apply({ ...event, snapshot: withoutPreviewUrls(event.snapshot) });
+        if (event.type === "agent-task-conversation") apply({ ...event, snapshot: withoutPreviewUrls(event.snapshot) });
         else if (isTaskEvent(event)) apply(event);
-      }),
+      });
+      const stopResync = workspace.onHostResync(() => {
+        if (workspace.state.host?.hostId === serverId) reload();
+      });
+      return () => {
+        stopEvents();
+        stopResync();
+      };
+    },
   };
 }

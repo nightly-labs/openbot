@@ -16,6 +16,8 @@ export const messages = {
   "error.remote.testPanelFailed": "המארח לא הצליח לפתוח את חלונית הבדיקה.",
   "error.remote.sessionCapacity": "במארח כבר יש ארבעה סשנים פעילים.",
   "error.remote.linuxNeedsX11": "שולחן עבודה מרוחק ב-Linux דורש סשן X11. Wayland אינו נתמך.",
+  "error.remote.macosUpdateRequired":
+    "שולחן עבודה מרוחק דורש macOS {version} ואילך במארח. עדכן את macOS במארח ונסה שוב.",
   "error.remote.runtimeMissing":
     "סביבת הריצה של Sunshine ו-Moonlight Web חסרה או שאינה נתמכת במארח הזה. יש להתקין את גרסת OpenBot המלאה ב-Mac, במארח Windows x64 או במארח Linux x64, ואז להפעיל מחדש את OpenBot.",
   "error.remote.testActive": "בדיקת שולחן עבודה מרוחק פעילה. יש לנסות שוב כשהיא תסתיים.",
@@ -94,7 +96,11 @@ export const messages = {
     "OpenBot לא הצליח להתחיל את החיבור לשרת הזה. אם הבעיה נמשכת, צאו מ-OpenBot ופתחו אותו שוב.",
   "error.remote.connectionServiceUnreachable":
     "המחשב הזה לא מצליח להגיע לשירות החיבור של OpenBot. יש לבדוק את החיבור שלו לאינטרנט. OpenBot יתחבר שוב אוטומטית.",
+  "error.remote.deviceConnectionServiceUnreachable":
+    "המכשיר הזה לא מצליח להגיע לשירות החיבור של OpenBot. יש לבדוק את החיבור שלו לאינטרנט ואת ה-VPN. OpenBot יתחבר שוב אוטומטית.",
   "error.remote.serverAnswerTimeout": "השרת לא ענה בזמן. OpenBot יתחבר שוב אוטומטית.",
+  "error.remote.signInConnectionClosed":
+    "החיבור לשרת נסגר במהלך הכניסה. אם זה חוזר, ודאו שהתאריך והשעה נכונים בשרת ובמכשיר הזה.",
   "error.remote.connectionCancelled": "החיבור המרוחק בוטל.",
   "error.remote.hostDisconnected": "החיבור לשרת נותק. יש לבדוק אם הפעולה הושלמה ואז לנסות שוב.",
   "error.remote.eventGap": "ברצף האירועים של המארח יש פער.",
@@ -102,6 +108,7 @@ export const messages = {
   "error.remote.fileTransportIsStopped": "שכבת העברת הקבצים של WebRTC נעצרה.",
   "error.remote.fileTooLarge": "הקובץ גדול מ-100 MB.",
   "error.remote.fileSetTooLarge": "קבוצת הקבצים הפעילה גדולה מ-250 MB.",
+  "error.remote.fileSetBusy": "יותר מדי קבצים גדולים מועברים בו-זמנית. יש להמתין לסיום ההעברה ולנסות שוב.",
   "error.remote.fileTransferTimeout": "העברת הקובץ ב-WebRTC חרגה ממגבלת הזמן.",
   "error.remote.fileTransferFailed": "העברת הקובץ ב-WebRTC נכשלה.",
   "error.remote.fileResumeFailed": "לא ניתן היה להמשיך את העברת הקובץ ב-WebRTC לפני תום הזמן.",
@@ -189,6 +196,8 @@ export const messages = {
   "error.remote.signalClosed": "החיבור ל-Signal נסגר לפני שהמארח ענה.",
   "error.remote.relayUnavailable": "Signal לא שלח שרתי ממסר לחיבור הזה. יש לנסות שוב מאוחר יותר.",
   "error.remote.iceFailed": "לא ניתן היה ליצור חיבור ישיר למארח. חומת אש, VPN או שרת proxy יכולים לחסום אותו.",
+  "error.remote.hostPrivateNetwork":
+    "המארח הציע רק כתובות של רשת פרטית (Tailscale או אותה רשת Wi-Fi), והמכשיר הזה לא יכול להגיע אליהן. חברו את המכשיר הזה לרשת הזו. אם המארח משתמש ב-רשת פרטית, במארח הגדירו את Mobile Connect > אופן החיבור של מכשירים ל-דרך OpenBot.",
   "error.remote.iceDisconnected": "החיבור הישיר למארח אבד.",
   "error.remote.webrtcBlocked":
     "המכשיר הזה חוסם את החיבור ש-OpenBot צריך. אם מצב נעילה מופעל, כבה אותו עבור OpenBot בהגדרות > פרטיות ואבטחה > מצב נעילה.",
@@ -218,6 +227,11 @@ export const messages = {
   "error.remote.serverNotLoaded": "לא ניתן היה לטעון את השרת. יש לנסות שוב.",
   "error.remote.localServerNotStarted":
     "השרת במחשב הזה לא הופעל. יש לנסות שוב. אם הוא לא מופעל, יש להפעיל מחדש את OpenBot במחשב הזה.",
+  "error.remote.restoreConflict": "חלק מקובצי השרת חסרים או השתנו. אין אפשרות לשחזר את השרת בבטחה.",
+  "error.remote.localServerShared": "חשבון אחר משתמש בסביבת העבודה המקומית הזו. אין אפשרות למחוק אותה מהחשבון הזה.",
+  "error.remote.localServerCleanupPending": "לא ניתן היה להעביר את כל קובצי השרת. OpenBot ינסה שוב בהפעלה הבאה.",
+  "error.remote.localServerBusy":
+    "יש להמתין לסיום פעולות הסוכנים, תהליכי העבודה והעברות הקבצים במחשב זה. לאחר מכן יש לנסות שוב.",
   "error.remote.localServerNotFound": "השרת הזה אינו במחשב הזה.",
   "error.remote.localServerAccountRemovalFailed":
     "השרת נמחק במחשב שלו, אבל החשבון עדיין מציג אותו. יש למחוק אותו שוב כדי להסיר אותו מהחשבון.",

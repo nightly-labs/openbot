@@ -139,7 +139,6 @@
 .routine-planner-status > svg {
   width: var(--openbot-space-3);
   height: var(--openbot-space-3);
-  stroke-width: 2;
 }
 
 .routine-planner-status-dot {
@@ -437,8 +436,8 @@
 }
 
 .routine-planner-empty-check {
-  stroke-dasharray: 24;
-  stroke-dashoffset: 24;
+  stroke-dasharray: 12;
+  stroke-dashoffset: 12;
   opacity: 0;
   animation: routine-planner-empty-draw 420ms var(--openbot-ease-out) 380ms forwards;
 }
@@ -686,7 +685,7 @@
   clip-path: inset(-0.4em -0.2em -0.4em 100%);
 }
 
-:dir(rtl) .routine-planner-nav :is(svg[class~="lucide-chevron-left"], svg[class~="lucide-chevron-right"]) {
+:dir(rtl) .routine-planner-nav :is(svg[class~="openbot-icon-chevron-left"], svg[class~="openbot-icon-chevron-right"]) {
   transform: scaleX(-1);
 }
 

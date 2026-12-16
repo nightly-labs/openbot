@@ -204,6 +204,7 @@ function ComposerModel(props: { step: MediaStep; id: string }) {
       kind={props.step.kind()}
       models={props.step.models()}
       model={props.step.model()}
+      savedName={props.step.savedModelName()}
       account={props.step.account()}
       title={t(KIND_TEXT[props.step.kind()].models)}
       disabled={props.step.specsDisabled()}
@@ -535,7 +536,7 @@ function PickTile<T extends string>(props: {
 function RunButton(props: { step: MediaStep; id: string; ready: boolean }) {
   const { t } = useText();
   const step = props.step;
-  const seconds = useElapsed(step.busy);
+  const seconds = useElapsed(step.busy, step.startedAt);
   const making = () =>
     t(step.kind() === "video" ? "workflow.video.making" : "workflow.image.making", { time: clock(seconds()) });
   return (
@@ -556,7 +557,7 @@ function RunButton(props: { step: MediaStep; id: string; ready: boolean }) {
             aria-label={step.runLabel()}
             onClick={step.run.start}
           >
-            <RunContent credits={step.total()} takes={step.batch()} />
+            <RunContent credits={step.total()} takes={step.batch()} modelMissing={step.modelMissing()} />
           </Button>
         }
       >

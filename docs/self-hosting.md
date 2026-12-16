@@ -7,12 +7,15 @@ your account and connection set-up.
 Our Worker does not issue a ticket for another Signal. A ticket gives access to a host, and our key
 signs it, so a ticket for your Signal would also open our Signal. Thus a self-hosted Signal needs a
 self-hosted account service with its own keys. See
-[issue #1263](https://github.com/nightly-labs/openbot/issues/1263).
+[issue #1263](https://github.com/openbot-hub/openbot/issues/1263).
 
 ## What changes
 
 - Accounts on your service are separate from accounts on `openbot.run`. Each person signs in again.
 - Each desktop and phone that connects to a host must use the same service.
+- In the [Obsidian plugin](../apps/obsidian-plugin/README.md), open **Account service URL**
+  before sign-in. Enter the HTTPS origin of your account service, for example
+  `https://api.example.com`. The service supplies the Signal address.
 - Invitations are `openbot://join` links. Copy a link from the app and send it yourself. The app
   does not send an invitation by email.
 - The browser client at `openbot.run/app` does not work with your service.
@@ -69,6 +72,9 @@ Keep the private JWK secret. With it, a person can open each host that uses your
    - `r2_buckets`: set the bucket names, if you used other names.
    - `vars`:
      - `EMAIL_SMTP_HOST`, `EMAIL_SMTP_PORT`, `EMAIL_SMTP_USERNAME`, `EMAIL_FROM`: your SMTP account.
+     - `EMAIL_SMTP_OVERFLOW_USERNAME`, `EMAIL_SMTP_OVERFLOW_2_USERNAME`, `EMAIL_SMTP_OVERFLOW_3_USERNAME`:
+       empty, or backup mailboxes that send when the SMTP account refuses a message. Put their host
+       after a comma in `EMAIL_SMTP_HOST` when it is not the same host.
      - `EMAIL_REPLY_TO`: the inbox for replies and contact form messages, or empty to use `EMAIL_FROM`.
      - `EMAIL_LICENSE_FROM`: the sender of license emails, or empty to use `EMAIL_FROM`.
      - `EMAIL_LICENSE_REPLY_TO`: the address for replies to license emails, or empty to use their sender.

@@ -2,18 +2,56 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/connector";
 
 export const messages = {
-  "error.connector.githubUnavailable": "Esta versão do OpenBot não tem um GitHub App.",
+  "error.connector.githubUnavailable": "Esta versão do OpenBot não tem um app do GitHub.",
   "error.connector.githubDenied": "O login no GitHub foi recusado.",
-  "error.connector.githubCodeExpired": "O código do GitHub expirou. Conecte o GitHub novamente.",
+  "error.connector.githubCodeExpired": "O código do GitHub expirou. Conecte o GitHub de novo.",
   "error.connector.githubDeviceFlowDisabled": "O GitHub App não permite login por dispositivo.",
-  "error.connector.githubClientUnknown": "O GitHub não reconhece o Client ID deste GitHub App.",
-  "error.connector.githubUnexpected": "O GitHub enviou uma resposta inesperada: {detail}",
-  "error.connector.githubUnreachable": "O OpenBot não consegue acessar o GitHub: {detail}",
+  "error.connector.githubClientUnknown": "O GitHub não reconhece o Client ID deste app do GitHub.",
+  "error.connector.githubUnexpected": "Resposta inesperada do GitHub: {detail}",
+  "error.connector.githubUnreachable": "O OpenBot não consegue se comunicar com o GitHub: {detail}",
   "error.connector.githubOffline":
     "O OpenBot não consegue acessar o GitHub. Verifique a conexão com a internet e as configurações de DNS do computador ou servidor que executa o OpenBot e tente de novo.",
-  "error.connector.githubExpired": "A conexão com o GitHub expirou. Conecte o GitHub novamente.",
-  "error.connector.githubFileUnreadable": "O arquivo de conexão com o GitHub não pode ser lido.",
-  "error.connector.githubFileTooLarge": "O arquivo de conexão com o GitHub é muito grande.",
+  "error.connector.githubExpired": "A conexão com o GitHub expirou. Conecte o GitHub de novo.",
+  "error.connector.githubFileUnreadable": "O arquivo de conexão do GitHub está ilegível.",
+  "error.connector.githubFileTooLarge": "O arquivo de conexão do GitHub é grande demais.",
+  "error.connector.nearSignIn": "Entre no OpenBot para usar a carteira cripto.",
+  "error.connector.nearServiceUnavailable":
+    "O serviço da carteira cripto não está disponível. Tente novamente mais tarde.",
+  "error.connector.nearWalletNotFound": "Esta carteira não pertence a esta conta ou servidor do OpenBot.",
+  "error.connector.nearWalletLimit": "Muitas carteiras novas hoje. Tente novamente amanhã.",
+  "error.connector.nearProviderBusy":
+    "O NEAR Intents não está respondendo no momento. Tente novamente em alguns minutos.",
+  "error.connector.nearNoWallet":
+    "Nenhuma carteira cripto está configurada. Configure em Configurações do servidor > Vault > Cripto.",
+  "error.connector.nearWalletExists": "Uma carteira cripto já está configurada.",
+  "error.connector.nearFrozen":
+    "Os pagamentos pela carteira cripto estão pausados. Retome em Configurações do servidor > Vault > Cripto.",
+  "error.connector.nearAgentNotAllowed":
+    "Este agente não pode pagar pela carteira cripto. Ative em Configurações do servidor > Vault > Cripto.",
+  "error.connector.nearGrantExpired":
+    "O OpenBot não tem permissão de pagamento para a carteira cripto. Renove em Configurações do servidor > Vault > Cripto.",
+  "error.connector.nearUnknownAsset": "A carteira cripto não tem o ativo {asset}.",
+  "error.connector.nearAmountInvalid": "{amount} não é um valor válido de {asset}.",
+  "error.connector.nearRecipientInvalid": "{recipient} não é uma conta NEAR nem um endereço chain:address.",
+  "error.connector.nearRefused": "A NEAR Intents Agent API recusou a solicitação: {detail}",
+  "error.connector.nearUnexpected": "A NEAR Intents Agent API enviou uma resposta inesperada: {detail}",
+  "error.connector.nearUnreachable": "O OpenBot não consegue acessar a NEAR Intents Agent API: {detail}",
+  "error.connector.nearFileUnreadable": "Não é possível ler o arquivo da carteira cripto.",
+  "error.connector.nearFileTooLarge": "O arquivo da carteira cripto é grande demais.",
+  "error.connector.nearSigningCanceled": "A assinatura foi cancelada.",
+  "error.connector.nearSigningExpired": "A assinatura não chegou a tempo. Tente novamente.",
+  "error.connector.nearSigningInvalid": "A assinatura do navegador não é válida.",
+  "error.connector.nearSigningBusy":
+    "Outra assinatura está aguardando no navegador. Conclua ou cancele essa assinatura primeiro.",
+  "error.connector.nearPolicyCooldown": "Você poderá alterar as regras da carteira novamente a partir de {time}.",
+  "error.connector.nearPolicyPending": "A alteração das regras não foi concluída. Tente novamente em alguns minutos.",
+  "error.connector.nearDeclined": "O proprietário recusou o pagamento.",
+  "error.connector.nearUncertain":
+    "O OpenBot não sabe se o pagamento foi enviado. Não pague de novo. O proprietário pode verificar o histórico da carteira.",
+  "error.connector.nearPaymentFailed": "O pagamento falhou: {detail}",
+  "error.connector.nearPaymentUnknown": "Este pagamento não aguarda mais uma resposta.",
+  "error.connector.nearRuleFull": "Uma regra de pagamento pode ter no máximo {limit} destinatários.",
+  "error.connector.nearRulesFull": "A carteira pode ter no máximo {limit} regras de pagamento.",
   "error.connector.onePasswordCliMissing":
     "O OpenBot não encontrou a CLI do 1Password. Instale-a e ative a integração no app do 1Password, ou use um token de conta de serviço.",
   "error.connector.onePasswordCliInstallFailed":
@@ -31,6 +69,8 @@ export const messages = {
     "O OpenBot não conseguiu se conectar ao 1Password. Verifique a conexão com a internet e tente novamente.",
   "error.connector.onePasswordRateLimited":
     "O 1Password recebeu solicitações demais. Aguarde alguns minutos e tente novamente.",
+  "error.connector.onePasswordRequestLimit":
+    "O 1Password recebeu solicitações demais de contas de serviço. Tente novamente em 1 hora. Se ainda falhar, sua conta do 1Password atingiu o limite diário: tente novamente em 24 horas. Todas as contas de serviço da sua conta contam para esse limite.",
   "error.connector.onePasswordNoVault":
     "A conta de serviço não consegue ler nenhum cofre. Dê acesso a um cofre e tente novamente.",
   "error.connector.onePasswordReadFailed":
@@ -53,6 +93,10 @@ export const messages = {
     "Não foi possível desbloquear o Bitwarden neste servidor. Verifique a senha mestra e conecte de novo.",
   "error.connector.bitwardenCliInstallFailed":
     "Não foi possível instalar a CLI do Bitwarden neste servidor. Verifique a conexão de rede dele e conecte de novo.",
+  "error.connector.bitwardenCliCannotStart":
+    "A CLI do Bitwarden não iniciou neste servidor. Conecte de novo. Se ainda não iniciar, escolha Ajuda > Relatar um problema.",
+  "error.connector.bitwardenCliOutdated":
+    "O Bitwarden recusou a CLI do Bitwarden deste servidor porque ela é antiga demais. Atualize o OpenBot neste servidor e conecte de novo. Se você mesmo instalou o bw neste servidor, atualize-o também.",
   "error.connector.bitwardenFileUnreadable": "O arquivo de conexão do Bitwarden não pode ser lido.",
   "error.connector.passwordManagerUnknown": "O OpenBot não conhece este gestor de senhas.",
   "error.connector.passwordManagerMethod": "Este gestor de senhas não pode se conectar desta forma.",

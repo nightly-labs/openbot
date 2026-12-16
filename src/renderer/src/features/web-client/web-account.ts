@@ -1,17 +1,36 @@
+import { type AccountDeletionStatus, parseAccountDeletionStatus } from "@openbot/contracts/account-deletion";
+import {
+  decodeExtensionSignInAnswer,
+  decodeExtensionSignInDenial,
+  decodeExtensionSignInRequests,
+  EXTENSION_SIGN_IN_BROWSER_PATH,
+  type ExtensionSignInAnswer,
+  type ExtensionSignInDenial,
+  type ExtensionSignInRequests,
+  type ExtensionSignInSnooze,
+} from "@openbot/contracts/extension-sign-in";
 import type { AccountSession, AvatarColor, AvatarImageInput } from "@openbot/contracts/ipc";
 import { isBoolean, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
+import type { AccountDeletionCalls } from "@openbot/ui/features/settings/AccountDeletionRow";
 import { currentText } from "@openbot/ui/text";
 
 export interface WebAccountCalls {
   updateName: (name: string) => Promise<void>;
   updateAnalytics: (enabled: boolean, ageMs: number) => Promise<boolean | null>;
+  recordAnalyticsRegion: () => Promise<void>;
   updateAvatar: (image: AvatarImageInput | null) => Promise<void>;
   setChatColor: (color: AvatarColor | null) => Promise<void>;
   listSessions: () => Promise<AccountSession[]>;
   revokeSession: (sessionId: string) => Promise<void>;
+  listExtensionSignIns: () => Promise<ExtensionSignInRequests>;
+  answerExtensionSignIn: (id: string, number: number) => Promise<ExtensionSignInAnswer>;
+  denyExtensionSignIn: (id: string, snooze: ExtensionSignInSnooze | null) => Promise<ExtensionSignInDenial>;
+  unsnoozeExtensionSignIn: () => Promise<void>;
+  accountDeletion: AccountDeletionCalls;
 }
 
 const REQUEST_TIMEOUT_MS = 15_000;
+const ACCOUNT_DELETION_PATH = "v1/me/deletion";
 
 export function createWebAccountCalls(
   accountFetch: typeof fetch,
@@ -41,6 +60,13 @@ export function createWebAccountCalls(
     return response;
   }
 
+  async function accountDeletion(method: "GET" | "POST" | "DELETE"): Promise<AccountDeletionStatus> {
+    const response = await request(ACCOUNT_DELETION_PATH, method === "GET" ? { method } : { method, body: "{}" });
+    const status = parseAccountDeletionStatus(await response.json().catch(() => null));
+    if (!status) throw new Error(errorMessage(null));
+    return status;
+  }
+
   return {
     async updateName(name) {
       await request("v1/me/profile", { method: "PATCH", body: JSON.stringify({ name }) });
@@ -51,6 +77,12 @@ export function createWebAccountCalls(
       const user = await response.json().catch(() => null);
       await onAccountChanged();
       return isDynamicRecord(user) && isBoolean(user.analyticsEnabled) ? user.analyticsEnabled : null;
+    },
+    async recordAnalyticsRegion() {
+      await request("v1/me/analytics", {
+        method: "POST",
+        body: JSON.stringify({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+      });
     },
     async updateAvatar(image) {
       await request(
@@ -73,7 +105,37 @@ export function createWebAccountCalls(
     async revokeSession(sessionId) {
       await request(`v1/me/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE", body: "{}" });
     },
+    async listExtensionSignIns() {
+      const response = await request(`${EXTENSION_SIGN_IN_BROWSER_PATH}/requests`);
+      return decodeExtensionSignInRequests(await response.json().catch(() => null));
+    },
+    async answerExtensionSignIn(id, number) {
+      const response = await request(extensionSignInPath(id, "answer"), {
+        method: "POST",
+        body: JSON.stringify({ number }),
+      });
+      return decodeExtensionSignInAnswer(await response.json().catch(() => null));
+    },
+    async denyExtensionSignIn(id, snooze) {
+      const response = await request(extensionSignInPath(id, "deny"), {
+        method: "POST",
+        body: JSON.stringify({ snooze }),
+      });
+      return decodeExtensionSignInDenial(await response.json().catch(() => null));
+    },
+    async unsnoozeExtensionSignIn() {
+      await request(`${EXTENSION_SIGN_IN_BROWSER_PATH}/snooze`, { method: "DELETE", body: "{}" });
+    },
+    accountDeletion: {
+      status: () => accountDeletion("GET"),
+      schedule: () => accountDeletion("POST"),
+      cancel: () => accountDeletion("DELETE"),
+    },
   };
+}
+
+function extensionSignInPath(id: string, action: "answer" | "deny"): string {
+  return `${EXTENSION_SIGN_IN_BROWSER_PATH}/requests/${encodeURIComponent(id)}/${action}`;
 }
 
 function errorMessage(value: unknown): string {

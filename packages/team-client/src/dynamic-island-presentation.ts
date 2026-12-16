@@ -47,6 +47,8 @@ export interface DynamicIslandPresentationInput {
   pendingPrompts: Record<string, PromptEvent | BrowserTakeoverEvent | undefined>;
   pendingApprovals: Record<string, AgentApproval | undefined>;
   failedTurns: Record<string, string | undefined>;
+  quietAgentIds?: ReadonlySet<string>;
+  hiddenAgentIds?: ReadonlySet<string>;
 }
 
 export interface DynamicIslandAgentSource {
@@ -88,7 +90,7 @@ function islandCount(count: number): number {
 }
 
 export function countDynamicIslandAttention(input: DynamicIslandPresentationInput, text: DynamicIslandText): number {
-  const visibleAgents = input.agents.filter((agent) => agent.notifications);
+  const visibleAgents = shownAgents(input);
   return collectAttention(input, new Map(visibleAgents.map((agent) => [agent.id, agent])), text).length;
 }
 
@@ -96,7 +98,7 @@ export function createDynamicIslandPresentation(
   input: DynamicIslandPresentationInput,
   text: DynamicIslandText,
 ): DynamicIslandPresentation {
-  const visibleAgents = input.agents.filter((agent) => agent.notifications);
+  const visibleAgents = shownAgents(input);
   const agentsById = new Map(visibleAgents.map((agent) => [agent.id, agent]));
   const attentionItems = collectAttention(input, agentsById, text).sort(
     (left, right) => presentationPriority(left.mode) - presentationPriority(right.mode),
@@ -132,18 +134,23 @@ export function createDynamicIslandPresentation(
     }));
   if (working.length > 0) return { serverId: input.serverId, mode: "working", working };
 
-  const message = latestUnreadMessage(input, visibleAgents);
+  const listedAgents = visibleAgents.filter((agent) => !input.hiddenAgentIds?.has(agent.id));
+  const message = latestUnreadMessage(input, listedAgents);
   if (message) {
     return {
       serverId: input.serverId,
       mode: "message",
       unreadCount: islandCount(
-        visibleAgents.reduce((total, agent) => total + Math.max(0, input.unreadReplies[agent.id] ?? 0), 0),
+        listedAgents.reduce((total, agent) => total + Math.max(0, input.unreadReplies[agent.id] ?? 0), 0),
       ),
       message,
     };
   }
   return { serverId: input.serverId, mode: "idle" };
+}
+
+function shownAgents(input: DynamicIslandPresentationInput): DynamicIslandAgentSource[] {
+  return input.agents.filter((agent) => agent.notifications && !input.quietAgentIds?.has(agent.id));
 }
 
 function latestUnreadMessage(input: DynamicIslandPresentationInput, agents: readonly DynamicIslandAgentSource[]) {
@@ -172,7 +179,12 @@ function isAgentWorking(agentId: string, input: DynamicIslandPresentationInput):
 }
 
 function currentTask(agentId: string, queues: Record<string, QueueSnapshot>, text: DynamicIslandText): string {
-  return truncate(runningDelivery(queues[agentId])?.text.trim() || text.taskWorking, 240);
+  const task = runningDelivery(queues[agentId])?.text.trim() ?? "";
+  return truncate(task && !startsWithQuote(task) ? task : text.taskWorking, 240);
+}
+
+function startsWithQuote(task: string): boolean {
+  return task.startsWith("> ");
 }
 
 function runningDelivery(snapshot: QueueSnapshot | undefined) {
@@ -303,6 +315,7 @@ function normalizeQuestions(questions: PromptEvent["questions"], text: DynamicIs
           description: normalizeRequired(option.description, displayLabel, INPUT_LIMITS.promptOptionDescription),
         };
       }) ?? null,
+    ...(question.multiSelect ? { multiSelect: true } : {}),
   }));
 }
 
@@ -330,7 +343,7 @@ function approvalTitle(approval: AgentApproval, text: DynamicIslandText) {
   return text.approvalPermissions;
 }
 
-function presentationPriority(mode: DynamicIslandPresentation["mode"]): 0 | 1 | 2 | 3 | 4 | 5 | 6 {
+export function presentationPriority(mode: DynamicIslandPresentation["mode"]): 0 | 1 | 2 | 3 | 4 | 5 | 6 {
   if (mode === "question") return 0;
   if (mode === "approval") return 1;
   if (mode === "takeover") return 2;

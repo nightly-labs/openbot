@@ -8,6 +8,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import type { AppFormat, AppTranslate } from "@openbot/i18n";
+import { htmlReplyText } from "./html-reply-text";
 import { hideRedactionMarks, messageSummary } from "./message-summary";
 
 export interface AgentNotificationContent {
@@ -57,8 +58,17 @@ export interface ProviderSignInWaitNotice {
   provider: AgentProviderId;
 }
 
+export interface McpSignInWaitNotice {
+  type: "mcp-sign-in-wait";
+  agentId: string;
+  threadId: string;
+  server: string;
+}
+
+export type SignInWaitNotice = ProviderSignInWaitNotice | McpSignInWaitNotice;
+
 export function notificationForSignInWait(
-  notice: ProviderSignInWaitNotice,
+  notice: SignInWaitNotice,
   agents: ClientAgentSummary[],
   translate: AppTranslate,
   level: ServerNotificationLevel,
@@ -66,11 +76,14 @@ export function notificationForSignInWait(
   if (level === "nothing") return null;
   const agent = agents.find((candidate) => candidate.id === notice.agentId);
   if (!agent?.notifications) return null;
+  const mcp = notice.type === "mcp-sign-in-wait";
   return {
     title: agent.name,
-    body: translate("notification.waitsForSignIn", { provider: agentProviderName(notice.provider) }),
+    body: translate("notification.waitsForSignIn", {
+      provider: mcp ? notice.server : agentProviderName(notice.provider),
+    }),
     agentId: agent.id,
-    threadId: agent.threadId ?? null,
+    threadId: mcp ? notice.threadId : (agent.threadId ?? null),
   };
 }
 
@@ -146,7 +159,12 @@ export function settledRequestKeys(
 }
 
 export function teammateTurnCompleted(event: AgentEvent): boolean {
-  return event.type === "turn-completed" && event.status === "completed" && event.origin === "agent";
+  return (
+    event.type === "turn-completed" &&
+    event.status === "completed" &&
+    event.origin === "agent" &&
+    event.answersUser !== true
+  );
 }
 
 export function agentEventNeedsUser(event: AgentEvent): boolean {
@@ -251,7 +269,7 @@ function notificationSubject(
   if (event.type !== "turn-completed" || event.quiet || event.continues) return null;
   const { agentId, threadId } = event;
   if (event.status === "completed") {
-    const reply = preview?.reply && plainPreview(preview.redact(preview.reply).slice(0, REPLY_READ_LIMIT));
+    const reply = preview?.reply && replyPreview(preview.reply, preview.redact);
     return { body: reply || translate("notification.finished"), agentId, threadId };
   }
   if (event.status === "failed") return { body: translate("notification.failed"), agentId, threadId };
@@ -260,6 +278,12 @@ function notificationSubject(
 
 export function plainPreview(text: string): string | null {
   return previewText(markdownPreviewText(messageSummary(text, SUMMARY_LIMIT)));
+}
+
+function replyPreview(reply: string, redact: (text: string) => string): string | null {
+  const html = htmlReplyText(reply);
+  if (html !== null) return previewText(hideRedactionMarks(redact(html)));
+  return plainPreview(redact(reply).slice(0, REPLY_READ_LIMIT));
 }
 
 function previewText(text: string): string | null {

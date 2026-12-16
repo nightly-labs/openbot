@@ -11,7 +11,6 @@ import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Typography } from "heroui-native";
 import { useState } from "react";
-import { Alert } from "react-native";
 import { useUniwind } from "uniwind";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
@@ -24,6 +23,8 @@ import {
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
+import { useSaveFailure } from "@/shared/lib/save-failure";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 
 export function useAgentAdminSettings(agent: MobileAgent, server: MobileServer | undefined, available: boolean) {
@@ -55,7 +56,7 @@ export function AgentAccessFields({
   const queryClient = useQueryClient();
   const { theme } = useUniwind();
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const { queryKey, settings } = useAgentAdminSettings(agent, server, available);
   if (!settings) return null;
   const current = agentPermissionLevel(settings);
@@ -64,14 +65,13 @@ export function AgentAccessFields({
 
   async function save(level: AgentPermissionLevel): Promise<void> {
     setSaving(true);
-    setError(null);
+    clear();
     try {
       const saved = await workspace.updateAgentAdminSettings(agentPermissionUpdate(agent.id, level), agent.serverId);
       queryClient.setQueryData<AgentAdminSettings | null>(queryKey, saved);
       void haptics.notification("success");
     } catch (cause) {
-      void haptics.notification("error");
-      setError(errorMessage(cause, t("mobile.agent.access.failed")));
+      fail(cause, errorMessage(cause, t("mobile.agent.access.failed")));
     } finally {
       setSaving(false);
     }
@@ -85,7 +85,7 @@ export function AgentAccessFields({
     }
     const reach = current === "workspace" ? `${t("mobile.agent.access.fullBody")} ` : "";
     const ask = level === "ask";
-    Alert.alert(
+    showConfirmSheet(
       t(ask ? "mobile.agent.access.askTitle" : "mobile.agent.access.fullTitle"),
       `${reach}${t(ask ? "mobile.agent.access.askNote" : "mobile.agent.access.noApproval")}`,
       [
@@ -123,7 +123,7 @@ export function AgentAccessFields({
           <Typography.Paragraph>{t("mobile.agent.access.label")}</Typography.Paragraph>
         </SettingsRow>
       </SettingsSection>
-      <SaveError error={error} />
+      <SaveError failure={failure} />
     </>
   );
 }

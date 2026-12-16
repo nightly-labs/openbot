@@ -11,13 +11,6 @@ import {
 import { router, useLocalSearchParams } from "expo-router";
 import { Chip, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import type { LucideIcon } from "lucide-react-native";
-import FileIcon from "lucide-react-native/icons/file";
-import FileCode from "lucide-react-native/icons/file-code";
-import FileImage from "lucide-react-native/icons/file-image";
-import FilePlay from "lucide-react-native/icons/file-play";
-import FileSpreadsheet from "lucide-react-native/icons/file-spreadsheet";
-import FileText from "lucide-react-native/icons/file-text";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, useWindowDimensions, View, type ViewInstance } from "react-native";
 import Animated from "react-native-reanimated";
@@ -29,6 +22,8 @@ import { ChatGalleryTile } from "@/features/chat/components/chat-image-gallery";
 import { ChatImageViewerProvider, isViewableImage } from "@/features/chat/components/chat-image-viewer";
 import { useAttachmentPreview } from "@/features/chat/components/use-attachment-preview";
 import { LibraryPathCapsule, useLibraryCapsuleRoom } from "@/features/servers/components/library-path-capsule";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailableView } from "@/features/servers/components/server-unavailable-view";
 import { bentoBlocks } from "@/features/servers/model/library-bento";
 import {
   canHoldFolder,
@@ -37,8 +32,9 @@ import {
   resolveLibraryPlace,
   useLibraryPlace,
 } from "@/features/servers/model/library-place";
+import { useServerUnavailableCause } from "@/features/servers/model/server-unavailable-cause";
 import { useLibrary } from "@/features/servers/model/use-library-folders";
-import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
+import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { AndroidBlurTarget } from "@/shared/components/android-header-blur";
 import { LargeTitle, LargeTitleBar, useLargeTitleScroll } from "@/shared/components/large-title";
 import { type MenuAction, type MenuComponentRef, MenuView } from "@/shared/components/menu-view";
@@ -46,6 +42,15 @@ import { haptics } from "@/shared/lib/haptics";
 import { isAndroid, longPressDelay } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
+import {
+  FileCode,
+  File as FileIcon,
+  FileImage,
+  FilePlay,
+  FileSpreadsheet,
+  FileText,
+  type OpenBotIcon,
+} from "@/shared/ui/icons";
 
 const PADDING = 20;
 const GAP = 6;
@@ -64,7 +69,7 @@ const TYPE_LABEL = {
   other: "mobile.server.library.type.other",
 } as const satisfies Record<FileTypeFilter, MobileTextKey>;
 
-const TYPE_ICON: Record<FileType, LucideIcon> = {
+const TYPE_ICON: Record<FileType, OpenBotIcon> = {
   images: FileImage,
   documents: FileText,
   code: FileCode,
@@ -78,12 +83,13 @@ function isLibraryPicture(file: StoredFileRow): boolean {
 }
 
 export function ServerLibraryScreen() {
-  const { t, errorMessage } = useText();
+  const { t } = useText();
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
-  const { servers, agents } = useMobileWorkspace();
-  const server = servers.find((item) => item.id === serverId);
+  const server = useMobileWorkspaceSelector((workspace) => workspace.servers.find((item) => item.id === serverId));
+  const agents = useMobileWorkspaceSelector((workspace) => workspace.agents);
   const { storage, folders, canOrganize } = useLibrary(serverId);
   const { available, query, rescan } = storage;
+  const unavailable = useServerUnavailableCause(serverId, (checks) => checks.canReadServerStorage(serverId), "member");
   const snapshot = folders.snapshot;
   const living = folders.livingAgentIds;
   const capsuleRoom = useLibraryCapsuleRoom();
@@ -131,7 +137,7 @@ export function ServerLibraryScreen() {
   const caption =
     place.kind === "folder"
       ? [placeAgent, ...folderPath.slice(0, -1).map((folder) => folder.name)].join(" / ")
-      : server?.name;
+      : undefined;
   const segments =
     place.kind === "all"
       ? [t("mobile.server.library.folders.allFiles")]
@@ -165,13 +171,19 @@ export function ServerLibraryScreen() {
 
   const note: ReactNode = !server ? (
     <LibraryNote title={t("mobile.server.unavailable")} />
-  ) : !available ? (
-    <LibraryNote title={t("mobile.workspace.error.filesUnsupported")} />
+  ) : unavailable ? (
+    <ServerUnavailableView
+      serverId={serverId}
+      cause={unavailable}
+      message={unavailable === "update" ? t("mobile.workspace.error.filesUnsupported") : undefined}
+    />
   ) : !query.data ? (
     query.isError ? (
-      <LibraryNote
-        title={errorMessage(query.error, t("mobile.server.storage.loadFailed"))}
-        action={{ label: t("mobile.server.storage.retry"), disabled: query.isFetching, onPress: refresh }}
+      <ServerLoadFailedView
+        title={t("mobile.server.storage.loadFailed")}
+        error={query.error}
+        retrying={query.isFetching}
+        onRetry={refresh}
       />
     ) : (
       <LibraryNote title={t("mobile.server.storage.measuring")} />
@@ -336,15 +348,7 @@ function TypeFilters({
   );
 }
 
-function LibraryNote({
-  title,
-  body,
-  action,
-}: {
-  title: string;
-  body?: string;
-  action?: { label: string; disabled: boolean; onPress: () => void };
-}) {
+function LibraryNote({ title, body }: { title: string; body?: string }) {
   return (
     <View className="gap-1 px-5 py-4">
       <Typography.Paragraph className="text-muted" style={typeScale.preview}>
@@ -354,20 +358,6 @@ function LibraryNote({
         <Typography.Paragraph className="text-muted" style={typeScale.caption}>
           {body}
         </Typography.Paragraph>
-      ) : null}
-      {action ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: action.disabled }}
-          disabled={action.disabled}
-          className="self-start py-2"
-          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
-          onPress={action.onPress}
-        >
-          <Typography.Paragraph className="font-medium text-accent-text" style={typeScale.preview}>
-            {action.label}
-          </Typography.Paragraph>
-        </Pressable>
       ) : null}
     </View>
   );
@@ -427,7 +417,7 @@ function LibraryTile({
     else if (action === "move") router.push({ pathname: "/library-folders", params: { serverId, fileId: file.id } });
     else if (action === "delete") confirmDelete();
     else if (action === "showInChat" && agentId && messageId)
-      router.push({ pathname: "/chat/[agentId]", params: { agentId, messageId } });
+      router.push({ pathname: "/chat/[agentId]", params: { agentId, serverId, messageId } });
   }
 
   function longPress() {
@@ -528,7 +518,7 @@ function FileCard({
           backgroundColor: String(iconBackground),
         }}
       >
-        <Icon color={String(iconColor)} size={large ? 24 : 18} strokeWidth={1.9} />
+        <Icon color={String(iconColor)} size={large ? 24 : 18} />
       </View>
       <View className="gap-0.5">
         <Typography.Paragraph

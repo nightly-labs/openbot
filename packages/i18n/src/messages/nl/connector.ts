@@ -266,7 +266,7 @@ export const messages = {
   "connector.telegram.groupDescription": "Mensen noemen de bot of antwoorden op zijn berichten.",
   "connector.telegram.directDescription": "Elk bericht in deze chat gaat naar de Telegram Orchestrator.",
   "connector.telegram.helpRemoved":
-    "De OpenBot-bot zit niet meer in deze chat. Koppel de chat los en voeg de bot daarna opnieuw toe.",
+    "De bot is verwijderd, of de groep is een supergroep geworden. Koppel hem opnieuw met “Koppel een chat”.",
   "connector.telegram.helpRelayUnavailable":
     "OpenBot kan op deze computer geen Telegram-berichten ontvangen. Log in, geef deze computer een naam in Serverinstellingen en houd OpenBot open.",
   "connector.telegram.helpRelayUnavailableHost":
@@ -377,7 +377,7 @@ export const messages = {
     "Alleen je chat “Bericht aan jezelf” en de mensen die je toestaat kunnen schrijven. Andere mensen krijgen geen antwoord. Als dit uit staat, antwoordt OpenBot onbekende mensen met een code.",
   "connector.whatsapp.workingMessage": "Bericht “Mee bezig…”",
   "connector.whatsapp.workingMessageDescription":
-    "OpenBot stuurt het terwijl de agent werkt en vervangt het daarna door het antwoord. Een verzoek dat op een eerder verzoek wacht, krijgt ook een wachtbericht. Zet dit uit om alleen het antwoord te sturen.",
+    "OpenBot stuurt het terwijl de agent werkt en vervangt het daarna door het antwoord. Een verzoek dat op een eerder verzoek wacht, krijgt ook een wachtbericht. Alleen je chat “Bericht aan jezelf” krijgt deze berichten, andere chats en groepen niet. Zet dit uit om alleen het antwoord te sturen.",
   "connector.whatsapp.statusReactions": "Statusreacties",
   "connector.whatsapp.statusReactionsDescription":
     "OpenBot reageert met 👀 als er een bericht binnenkomt en met ✅ als het antwoord klaar is. Zet dit uit om geen reacties te sturen.",
@@ -457,6 +457,11 @@ export const messages = {
   "connector.whatsapp.sendersLimit": "Een nummer kan maximaal {count} contacten en groepen toestaan.",
   "connector.whatsapp.senderGroup": "Groep",
   "connector.whatsapp.removeSender": "Verwijderen",
+  "connector.whatsapp.senderAccess": "Toegang voor {name}",
+  "connector.whatsapp.senderReplies": "Kan taken geven",
+  "connector.whatsapp.senderReadOnly": "Alleen lezen",
+  "connector.whatsapp.senderMentions": "Alleen vermeldingen",
+  "connector.whatsapp.senderEveryMessage": "Elk bericht",
   "connector.whatsapp.addContact": "Contact toevoegen",
   "connector.whatsapp.addGroup": "Groep toevoegen",
   "connector.whatsapp.contactTitle": "Voeg een contact toe",
@@ -475,11 +480,13 @@ export const messages = {
   "connector.whatsapp.groupAdded": "Toegevoegd",
   "connector.whatsapp.requestsTitle": "Verzoeken voor {number}",
   "connector.whatsapp.requestsDescription":
-    "Deze mensen schreven naar het nummer en kregen een code. Keur een persoon alleen goed als die je dezelfde code gaf.",
+    "Deze mensen schreven naar het nummer en kregen een code. Keur een persoon alleen goed als die je dezelfde code gaf. Als je een verzoek weigert, kan de persoon opnieuw schrijven en een nieuwe code krijgen.",
   "connector.whatsapp.requestsEmpty": "Geen verzoeken.",
   "connector.whatsapp.requestDetail": "Code {code} · {number}",
   "connector.whatsapp.approve": "Goedkeuren",
   "connector.whatsapp.deny": "Weigeren",
+  "connector.whatsapp.deniedToast": "Verzoek van {name} geweigerd",
+  "connector.whatsapp.deniedToastDetail": "Als deze persoon opnieuw schrijft, verschijnt hier een nieuw verzoek.",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "Deel een aparte 1Password-kluis met OpenBot via een serviceaccount, zodat agents kunnen inloggen op sites in de OpenBot-browser.",

@@ -16,14 +16,14 @@ let
   asset = sources.assets.${system} or (throw "OpenBot has no release for ${system}");
 
   src = fetchurl {
-    url = "https://github.com/nightly-labs/openbot/releases/download/v${version}/${asset.name}";
+    url = "https://github.com/openbot-hub/openbot/releases/download/v${version}/${asset.name}";
     inherit (asset) hash;
   };
 
   meta = {
     description = "Local-first multi-agent desktop workspace for Codex, Claude, Grok and other coding agents";
-    homepage = "https://github.com/nightly-labs/openbot";
-    changelog = "https://github.com/nightly-labs/openbot/releases/tag/v${version}";
+    homepage = "https://github.com/openbot-hub/openbot";
+    changelog = "https://github.com/openbot-hub/openbot/releases/tag/v${version}";
     license = {
       shortName = "polyform-nc-10";
       fullName = "PolyForm Noncommercial License 1.0.0";
@@ -53,7 +53,7 @@ let
       extraInstallCommands = ''
         install -Dm444 ${contents}/openbot.desktop $out/share/applications/openbot.desktop
         substituteInPlace $out/share/applications/openbot.desktop \
-          --replace-fail 'Exec=AppRun --no-sandbox %U' 'Exec=openbot %U'
+          --replace-fail 'Exec=AppRun' 'Exec=openbot'
         # The AppImage has only a 1600x1600 icon, a size that no icon theme lists.
         install -Dm444 ${contents}/openbot.png $out/share/pixmaps/openbot.png
       '';

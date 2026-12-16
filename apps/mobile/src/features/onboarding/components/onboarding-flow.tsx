@@ -3,7 +3,6 @@ import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { router } from "expo-router";
 import type { NativeStackNavigationProp } from "expo-router/native-stack";
 import { type ParamListBase, useNavigation } from "expo-router/react-navigation";
-import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, BackHandler, StyleSheet, View, type ViewInstance } from "react-native";
@@ -14,6 +13,7 @@ import { useCSSVariable } from "uniwind";
 import type { AgentColorValue } from "@/features/agents/components/agent-appearance-picker";
 import type { WelcomeHandOff } from "@/features/agents/components/empty-agents-scene";
 import { InstructionsLimit, instructionsTooLong } from "@/features/agents/components/instructions-limit";
+import { showProviderSetupFailure } from "@/features/agents/components/provider-setup-failure";
 import { newAvatarSeed } from "@/features/agents/model/avatar-candidates";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
@@ -47,9 +47,11 @@ import {
   useHostedServerAvailability,
 } from "@/features/servers/model/hosted-server-availability";
 import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
+import { SaveError } from "@/shared/components/save-error";
 import { devFeatureOverride } from "@/shared/lib/dev-feature-overrides";
 import { haptics } from "@/shared/lib/haptics";
 import { refreshMobileFeatures, useMobileFeature } from "@/shared/lib/mobile-features";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 type Step = "hello" | "server" | "agent" | "look" | "name" | "role" | "task" | "ready";
@@ -173,7 +175,7 @@ export function OnboardingFlow({ onFinish }: { onFinish: (welcome?: WelcomeHandO
   const insets = useSafeAreaInsets();
   const motion = useOnboardingMotion();
   const { session, signOut } = useMobileSession();
-  const { servers, createAgent } = useMobileWorkspace();
+  const { servers, createAgent, activeServer, canManageProviders } = useMobileWorkspace();
   const navigation = useNavigation<NativeStackNavigationProp<ParamListBase>>();
   const [step, setStep] = useState<Step>("hello");
   const [direction, setDirection] = useState<1 | -1>(1);
@@ -185,7 +187,8 @@ export function OnboardingFlow({ onFinish }: { onFinish: (welcome?: WelcomeHandO
   const [customColor, setCustomColor] = useState<AgentColorValue>({ hue: null, color: null });
   const [customDescription, setCustomDescription] = useState("");
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
+  const [nameMissing, setNameMissing] = useState(false);
   const [created, setCreated] = useState<{ agentId: string; withTask: boolean } | null>(null);
   const [openingChat, setOpeningChat] = useState(false);
   const creating = useRef(false);
@@ -375,7 +378,7 @@ export function OnboardingFlow({ onFinish }: { onFinish: (welcome?: WelcomeHandO
     if (creating.current) return;
     creating.current = true;
     setPending(true);
-    setError(null);
+    clear();
     try {
       const agentId = await createAgent({
         name: trimmedName,
@@ -388,12 +391,26 @@ export function OnboardingFlow({ onFinish }: { onFinish: (welcome?: WelcomeHandO
       setCreated({ agentId, withTask: firstTask.trim().length > 0 });
       go("ready", 1);
     } catch (cause) {
-      void haptics.notification("error");
-      setError(errorMessage(cause, t("mobile.onboarding.task.failed")));
+      if (!showProviderSetupFailure(cause, activeServer.id, canManageProviders(activeServer.id)))
+        fail(cause, errorMessage(cause, t("mobile.onboarding.task.failed")));
     } finally {
       creating.current = false;
       setPending(false);
     }
+  };
+
+  const continueFromName = () => {
+    if (!trimmedName) {
+      void haptics.notification("warning");
+      setNameMissing(true);
+      return;
+    }
+    go(custom ? "role" : "task", 1);
+  };
+
+  const changeName = (next: string) => {
+    setName(next);
+    if (next.trim()) setNameMissing(false);
   };
 
   const openChat = () => {
@@ -425,11 +442,7 @@ export function OnboardingFlow({ onFinish }: { onFinish: (welcome?: WelcomeHandO
       case "look":
         return { label: t("mobile.onboarding.name.continue"), onPress: () => go("name", 1) };
       case "name":
-        return {
-          label: t("mobile.onboarding.name.continue"),
-          disabled: !trimmedName,
-          onPress: () => go(custom ? "role" : "task", 1),
-        };
+        return { label: t("mobile.onboarding.name.continue"), onPress: continueFromName };
       case "role":
         return {
           label: t("mobile.onboarding.name.continue"),
@@ -491,8 +504,9 @@ export function OnboardingFlow({ onFinish }: { onFinish: (welcome?: WelcomeHandO
         motion={motion}
         color={draftColor}
         name={name}
-        onNameChange={setName}
-        onContinue={() => go(custom ? "role" : "task", 1)}
+        error={nameMissing ? t("mobile.agent.add.nameRequired") : null}
+        onNameChange={changeName}
+        onContinue={continueFromName}
       />
     ) : step === "role" ? (
       <ConversationStep
@@ -526,11 +540,7 @@ export function OnboardingFlow({ onFinish }: { onFinish: (welcome?: WelcomeHandO
         disabled={pending}
         action={{ label: t("mobile.onboarding.task.withoutTask"), onPress: () => void create("") }}
       >
-        {error ? (
-          <Typography.Paragraph accessibilityRole="alert" type="body-sm" align="center" className="text-danger-text">
-            {error}
-          </Typography.Paragraph>
-        ) : null}
+        <SaveError failure={failure} align="center" />
       </ConversationStep>
     ) : step === "ready" && created ? (
       <ReadyStep

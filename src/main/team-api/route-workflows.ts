@@ -1,15 +1,16 @@
 import {
-  WORKFLOW_GROUP_FIELDS,
   WORKFLOW_MEDIA_CATALOG_V1_ASPECTS,
-  WORKFLOW_STEP_NAME_FIELD,
   type WorkflowDetail,
   type WorkflowGraph,
   type WorkflowMediaCatalog,
   type WorkflowRunDetail,
   type WorkflowRunPage,
   type WorkflowStep,
-  workflowNeedsAdmin,
 } from "@openbot/contracts/ipc";
+import {
+  WORKFLOWS_CREDIT_MEDIA_UNAVAILABLE_CAPABILITY,
+  WORKFLOWS_CREDIT_MEDIA_UNAVAILABLE_ROUTES,
+} from "@openbot/contracts/team-protocol/workflows-credit-media-unavailable-v1";
 import {
   WORKFLOWS_CREDIT_MEDIA_CAPABILITY,
   WORKFLOWS_CREDIT_MEDIA_ROUTES,
@@ -61,6 +62,7 @@ import {
   WORKFLOWS_ROUTES,
 } from "@openbot/contracts/team-protocol/workflows-v1";
 import { sourceText } from "@openbot/i18n/source";
+import { workflowChangeNeedsAdmin } from "../../backend/workflows/workflow-access";
 import {
   parseCreateWorkflow,
   parseDecideWorkflowStep,
@@ -82,7 +84,12 @@ import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
 import { readJson, requireAdmin, requireAgentLevel, stringField, WEBRTC_FRAME_BODY_BUDGET } from "./request-helpers";
 import { runEventsEffect } from "./route-events";
-import { runWorkflowEffect as run, workflowMissing, workflowVisibility } from "./workflow-visibility";
+import {
+  runWorkflowEffect as run,
+  visibleWorkflowSummaries,
+  workflowMissing,
+  workflowVisibility,
+} from "./workflow-visibility";
 
 const WORKFLOW_PATHS = new Set<string>(Object.values(WORKFLOWS_ROUTES));
 const WORKFLOW_GITHUB_PATHS = new Set<string>(Object.values(WORKFLOWS_GITHUB_ROUTES));
@@ -93,6 +100,7 @@ const WORKFLOW_MEDIA_CATALOG_PATHS = new Set<string>(Object.values(WORKFLOWS_MED
 const WORKFLOW_MEDIA_CATALOG_V2_PATHS = new Set<string>(Object.values(WORKFLOWS_MEDIA_CATALOG_V2_ROUTES));
 const WORKFLOW_MEDIA_ACCOUNT_PATHS = new Set<string>(Object.values(WORKFLOWS_MEDIA_SERVICE_ACCOUNT_ROUTES));
 const WORKFLOW_CREDIT_MEDIA_PATHS = new Set<string>(Object.values(WORKFLOWS_CREDIT_MEDIA_ROUTES));
+const WORKFLOW_CREDIT_UNAVAILABLE_PATHS = new Set<string>(Object.values(WORKFLOWS_CREDIT_MEDIA_UNAVAILABLE_ROUTES));
 const WORKFLOW_STEP_SETTINGS_PATHS = new Set<string>(Object.values(WORKFLOWS_STEP_SETTINGS_ROUTES));
 const WORKFLOW_PAUSE_PATHS = new Set<string>(Object.values(WORKFLOWS_PAUSE_ROUTES));
 const WORKFLOW_PORTABLE_PATHS = new Set<string>(Object.values(WORKFLOWS_PORTABLE_ROUTES));
@@ -118,33 +126,6 @@ function parse<A>(decode: (value: unknown) => A, body: unknown): A {
   } catch (error) {
     throw new HttpError(400, error instanceof Error ? error.message : "Invalid workflow request.");
   }
-}
-
-function placeOutputs(graph: WorkflowGraph): Map<string, string> {
-  const places = new Map<string, string>();
-  for (const node of graph.nodes) {
-    if (node.kind !== "output" || node.fields.target !== "channel") continue;
-    places.set(node.id, JSON.stringify([node.fields.connectionId ?? null, node.fields.placeId ?? null]));
-  }
-  return places;
-}
-
-const DISPLAY_FIELD_KEYS: ReadonlySet<string> = new Set([
-  ...Object.values(WORKFLOW_GROUP_FIELDS),
-  WORKFLOW_STEP_NAME_FIELD,
-]);
-
-function adminNodes(graph: WorkflowGraph): Map<string, string> {
-  const nodes = new Map<string, string>();
-  for (const node of graph.nodes) {
-    if (!workflowNeedsAdmin(node)) continue;
-    const fields = Object.keys(node.fields)
-      .filter((key) => !DISPLAY_FIELD_KEYS.has(key))
-      .sort()
-      .map((key) => [key, node.fields[key] ?? null]);
-    nodes.set(node.id, JSON.stringify([node.kind, fields]));
-  }
-  return nodes;
 }
 
 function clip(text: string | null): string | null {
@@ -188,6 +169,7 @@ export async function routeWorkflows(
   const catalogV2Path = WORKFLOW_MEDIA_CATALOG_V2_PATHS.has(path);
   const accountPath = WORKFLOW_MEDIA_ACCOUNT_PATHS.has(path);
   const creditPath = WORKFLOW_CREDIT_MEDIA_PATHS.has(path);
+  const creditUnavailablePath = WORKFLOW_CREDIT_UNAVAILABLE_PATHS.has(path);
   const settingsPath = WORKFLOW_STEP_SETTINGS_PATHS.has(path);
   const pausePath = WORKFLOW_PAUSE_PATHS.has(path);
   const portablePath = WORKFLOW_PORTABLE_PATHS.has(path);
@@ -202,6 +184,7 @@ export async function routeWorkflows(
       catalogV2Path ||
       accountPath ||
       creditPath ||
+      creditUnavailablePath ||
       settingsPath ||
       pausePath ||
       portablePath ||
@@ -226,6 +209,8 @@ export async function routeWorkflows(
     throw new HttpError(400, sourceText("error.workflow.serverTooOld"));
   if (creditPath && !capabilities.has(WORKFLOWS_CREDIT_MEDIA_CAPABILITY))
     throw new HttpError(400, sourceText("error.workflow.serverTooOld"));
+  if (creditUnavailablePath && !capabilities.has(WORKFLOWS_CREDIT_MEDIA_UNAVAILABLE_CAPABILITY))
+    throw new HttpError(400, sourceText("error.workflow.serverTooOld"));
   if (accountPath && !capabilities.has(WORKFLOWS_MEDIA_SERVICE_ACCOUNT_CAPABILITY))
     throw new HttpError(400, sourceText("error.workflow.serverTooOld"));
   if (settingsPath && !capabilities.has(WORKFLOWS_STEP_SETTINGS_CAPABILITY))
@@ -245,10 +230,7 @@ export async function routeWorkflows(
   const requireChange = (before: WorkflowGraph, after: WorkflowGraph) => {
     requireUsable(before, "manage");
     requireUsable(after, "manage");
-    const old = placeOutputs(before);
-    for (const [nodeId, place] of placeOutputs(after)) if (old.get(nodeId) !== place) requireAdmin(member);
-    const oldAdmin = adminNodes(before);
-    for (const [nodeId, settings] of adminNodes(after)) if (oldAdmin.get(nodeId) !== settings) requireAdmin(member);
+    if (workflowChangeNeedsAdmin(before, after)) requireAdmin(member);
   };
   const usableRunOf = async (ref: { runId: string } | { stepId: string }) => {
     const missing = () =>
@@ -296,15 +278,14 @@ export async function routeWorkflows(
   };
 
   switch (path) {
-    case WORKFLOWS_ROUTES.list: {
-      const known = listed();
-      const all = await run(workflows.listWithGraphs());
+    case WORKFLOWS_ROUTES.list:
       return json(200, {
-        workflows: all
-          .filter(({ graph, needsNewerApp }) => !needsNewerApp && visibleGraph(graph, known))
-          .map(({ summary }) => summary),
+        workflows: await visibleWorkflowSummaries(
+          { admin, protocol: context.protocol, hiddenAgentIds },
+          workflows,
+          agents,
+        ),
       });
-    }
     case WORKFLOWS_ROUTES.get:
       return json(200, memberDetail(await visibleDetail(stringField(body, "workflowId"))));
     case WORKFLOWS_ROUTES.create: {
@@ -436,7 +417,10 @@ export async function routeWorkflows(
   if (path === WORKFLOWS_MEDIA_CATALOG_ROUTES.catalog) return json(200, catalogV1(await run(workflows.mediaCatalog())));
   if (path === WORKFLOWS_MEDIA_CATALOG_V2_ROUTES.catalog)
     return json(200, serviceCatalog(await run(workflows.mediaCatalog())));
-  if (path === WORKFLOWS_CREDIT_MEDIA_ROUTES.catalog) return json(200, await run(workflows.mediaCatalog("openbot")));
+  if (path === WORKFLOWS_CREDIT_MEDIA_ROUTES.catalog)
+    return json(200, { models: (await run(workflows.mediaCatalog("openbot"))).models });
+  if (path === WORKFLOWS_CREDIT_MEDIA_UNAVAILABLE_ROUTES.list)
+    return json(200, { models: (await run(workflows.mediaCatalog("openbot"))).unavailable ?? [] });
   if (path === WORKFLOWS_CREDIT_MEDIA_ROUTES.credits)
     return json(200, { openbot: (await run(workflows.mediaCredits("openbot"))).openbot ?? null });
   if (path === WORKFLOWS_MEDIA_CATALOG_ROUTES.price || path === WORKFLOWS_MEDIA_CATALOG_V2_ROUTES.price)

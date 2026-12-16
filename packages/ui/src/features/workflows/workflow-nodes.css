@@ -71,6 +71,11 @@
   flex: none;
 }
 
+.wfn-label > * {
+  position: relative;
+  z-index: 2;
+}
+
 .wfn-stage .wfn-step-name {
   min-width: 2ch;
   color: var(--openbot-text-muted);
@@ -286,26 +291,38 @@
   font-weight: var(--openbot-weight-semibold);
 }
 
+.wfn-run-reason {
+  display: flex;
+  border-radius: var(--wfn-radius-run);
+}
+
+.wfn-run-reason > .wfn-run {
+  pointer-events: none;
+}
+
 .wfn-ports {
+  --wfn-port-zoom: clamp(1, 1 / var(--wfn-scale, 1), 2);
+  --wfn-port-offset: calc(var(--openbot-space-3) * var(--wfn-port-zoom));
+
   position: absolute;
   top: 50%;
   display: grid;
-  gap: 10px;
-  translate: 0 calc(-50% + 11px);
+  gap: calc(10px * var(--wfn-port-zoom));
+  translate: 0 calc(-50% + 11px * var(--wfn-port-zoom));
 }
 
 .wfn-ports[data-side="in"] {
-  right: calc(100% + var(--openbot-space-3));
+  right: calc(100% + var(--wfn-port-offset));
 }
 
 .wfn-ports[data-side="out"] {
-  left: calc(100% + var(--openbot-space-3));
+  left: calc(100% + var(--wfn-port-offset));
 }
 
 .wfn-ports::before {
   position: absolute;
   inset-block: 0;
-  width: max(0px, var(--openbot-space-3) + var(--wfn-grip-band-out));
+  width: max(0px, var(--wfn-port-offset) + var(--wfn-grip-band-out));
   content: "";
 }
 
@@ -339,6 +356,16 @@
 .wfn-port svg {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
+}
+
+.wfn-stage .wfn-ports .wfn-port {
+  width: calc(var(--openbot-control-sm) * var(--wfn-port-zoom));
+  height: calc(var(--openbot-control-sm) * var(--wfn-port-zoom));
+}
+
+.wfn-ports .wfn-port svg {
+  width: calc(var(--openbot-icon-sm) * var(--wfn-port-zoom));
+  height: calc(var(--openbot-icon-sm) * var(--wfn-port-zoom));
 }
 
 .wfn-node:is(:hover, :focus-within, [data-selected]) .wfn-port {
@@ -550,7 +577,6 @@
 .wfn-media-empty svg {
   width: 40px;
   height: 40px;
-  stroke-width: 1.25;
 }
 
 .wfn-overlay {
@@ -669,7 +695,8 @@
 }
 
 @container wfn-video-bar (width < 300px) {
-  .wfn-node .media-generation-time {
+  .wfn-node .media-generation-time,
+  .wfn-node .media-generation-speed {
     display: none;
   }
 }
@@ -830,6 +857,19 @@
   white-space: nowrap;
 }
 
+.wfn-asset-drop {
+  display: contents;
+}
+
+.wfn-asset-audio {
+  width: 100%;
+  height: 36px;
+}
+
+.wfn-arriving {
+  pointer-events: none;
+}
+
 .wfn-asset-file {
   display: flex;
   gap: var(--openbot-space-3);
@@ -889,6 +929,7 @@
 
 .wfn-menu {
   --ui-menu-bg: var(--wfn-glass);
+  --ui-popover-frost-bg: var(--wfn-glass);
   --ui-menu-panel-shadow: 0 0 0 1px var(--wfn-ring-strong);
   --ui-menu-item-hover: var(--wfn-hover);
   --ui-menu-radius: var(--openbot-radius-lg);
@@ -1044,7 +1085,6 @@ fieldset.wfn-picker-group {
 :is(.wfn-picker.ui-action-menu, .wfn-drop-menu) .wfn-picker-tile > svg {
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .wfn-picker.ui-action-menu .wfn-picker-tile > svg.wfn-model-logo,
@@ -1707,7 +1747,7 @@ fieldset.wfn-picker-group {
   align-items: center;
 }
 
-.wfn-step-source-head > .lucide {
+.wfn-step-source-head > .openbot-icon {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
 }
@@ -1986,18 +2026,6 @@ fieldset.wfn-picker-group {
   transition: color var(--openbot-duration-hover) var(--openbot-ease-out);
 }
 
-.wfn-edge:is([data-tone="done"], [data-selected], [data-focus]) .wfn-edge-line {
-  stroke-dasharray: none;
-}
-
-.wfn-edge[data-motion] .wfn-edge-line {
-  animation: wfn-march 1.2s linear infinite;
-}
-
-.wfn-edge:is([data-tone="done"], [data-selected], [data-focus]) .wfn-edge-line {
-  animation: none;
-}
-
 .wfn-edge[data-focus] .wfn-edge-line {
   stroke-width: 2;
 }
@@ -2012,7 +2040,21 @@ fieldset.wfn-picker-group {
   stroke: var(--openbot-text-primary);
   stroke-width: 3;
   stroke-dasharray: 0.12 1;
-  animation: wfn-comet 1.1s var(--openbot-ease-out) infinite;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wfn-edge:not(.wfn-none-edge) .wfn-edge-line {
+    animation: wfn-march 1.2s linear infinite;
+  }
+
+  .wfn-edge-comet {
+    animation: wfn-comet 1.1s var(--openbot-ease-out) infinite;
+  }
+}
+
+.wfn-edge:is([data-tone="done"], [data-selected], [data-focus]) .wfn-edge-line {
+  stroke-dasharray: none;
+  animation: none;
 }
 
 @keyframes wfn-comet {
@@ -3600,6 +3642,43 @@ fieldset.wfn-picker-group {
   -webkit-line-clamp: 3;
 }
 
+.wfn-alert-clamp {
+  display: grid;
+  flex: 1;
+  gap: var(--openbot-space-0-5);
+  min-width: 0;
+}
+
+.wfn-alert:has(> .wfn-alert-clamp) {
+  align-items: flex-start;
+}
+
+.wfn-alert-icon-first-line {
+  margin-top: calc((var(--openbot-leading-sm) - var(--openbot-icon-sm)) / 2);
+}
+
+.wfn-alert .wfn-alert-clamp .wfn-step-text-body {
+  max-height: calc(var(--openbot-leading-sm) * 3);
+  color: inherit;
+}
+
+.wfn-alert .wfn-alert-clamp .wfn-step-text-body[data-open] {
+  max-height: none;
+}
+
+.wfn-alert .wfn-alert-clamp[data-clamped] .wfn-step-text-body {
+  mask-image: linear-gradient(
+    to bottom,
+    var(--openbot-danger-text) calc(100% - var(--openbot-leading-sm)),
+    transparent
+  );
+}
+
+.wfn-alert .wfn-alert-clamp .wfn-step-text-toggle,
+.wfn-alert .wfn-alert-clamp .wfn-step-text-toggle:hover {
+  color: inherit;
+}
+
 .wfn-answer-input {
   min-height: 96px;
   font-family: var(--openbot-font-mono);
@@ -4000,6 +4079,23 @@ svg.wfn-shape-surface {
   font-weight: var(--openbot-weight-bold);
 }
 
+.wfn-peer-cursor:is([data-flip-x], [data-flip-y]) .wfn-peer-name {
+  position: absolute;
+  top: 17px;
+  left: 8px;
+  margin: 0;
+}
+
+.wfn-peer-cursor[data-flip-x] .wfn-peer-name {
+  right: 11px;
+  left: auto;
+}
+
+.wfn-peer-cursor[data-flip-y] .wfn-peer-name {
+  top: auto;
+  bottom: 22px;
+}
+
 .wfn-slot[data-peer] .wfn-node:not([data-selected]) .wfn-card {
   outline-color: var(--wfn-peer);
 }
@@ -4357,8 +4453,8 @@ svg.wfn-shape-surface {
   min-width: 0;
 }
 
-.wfn-composer-settings:not(:has(> .wfn-composer-length)) > :last-child:nth-child(odd),
-.wfn-composer-settings:has(> .wfn-composer-length) > :last-child:nth-child(even) {
+.wfn-composer-settings > :last-child:nth-child(odd):not(.wfn-composer-length, .wfn-composer-length ~ *),
+.wfn-composer-settings > :last-child:nth-child(even):is(.wfn-composer-length, .wfn-composer-length ~ *) {
   grid-column: 1 / -1;
 }
 
@@ -4577,4 +4673,10 @@ svg.wfn-shape-surface {
 
 .wfn-composer-length .ui-slider-thumb:focus-visible {
   box-shadow: 0 0 0 1px var(--openbot-text-muted);
+}
+
+:root[data-openbot-ambient-motion-paused] :is(.wfn-edge .wfn-edge-line, .wfn-edge-comet),
+:root[data-openbot-ambient-motion-paused] .wfn-node[data-status="running"] .wfn-card-frame::before,
+:root[data-openbot-ambient-motion-paused] .wfn-node[data-status="running"] .wfn-card[data-media]::after {
+  animation-play-state: paused;
 }

@@ -24,6 +24,7 @@ export const messages = {
   "error.host.timezoneInvalid": "Ta strefa czasowa jest nieznana.",
   "error.host.signalHomeUnknown": "Ten serwer Signal jest niedostępny.",
   "error.host.turnLimitInvalid": "Ten limit wątków jest nieprawidłowy.",
+  "error.host.agentLimitInvalid": "Ten limit agentów jest nieprawidłowy.",
   "error.host.maintenanceInterrupted":
     "Przerwano konserwację hosta. Sprawdź aplikację i zresetuj stan hosta, zanim spróbujesz ponownie.",
   "error.host.updateFailed":
@@ -32,5 +33,6 @@ export const messages = {
   "error.host.tenantShutdownTimeout": "Upłynął limit czasu zamykania tenantów. Nie rozpoczęto zastępowania aplikacji.",
   "error.host.tenantHealthMissing":
     "Po ponownym uruchomieniu brakuje raportów stanu tenantów lub wskazują one problem. Sprawdź sesje tenantów przed kolejną aktualizacją.",
+  "error.host.sharedInstructionsInvalid": "Ten tekst jest nieprawidłowy lub za długi.",
   "error.host.personalityInvalid": "Ten styl odpowiedzi jest nieznany.",
 } as const satisfies PartialTranslation<typeof source>;

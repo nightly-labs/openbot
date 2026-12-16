@@ -1,4 +1,7 @@
 import {
+  decodeWorkflowSummary,
+  isOpenBotCreditBalance,
+  isWorkflowBuilderSession,
   isWorkflowDetail,
   isWorkflowFields,
   isWorkflowFileHostExport,
@@ -11,6 +14,7 @@ import {
   isWorkflowMediaCreditBalance,
   isWorkflowMediaPrice,
   isWorkflowMediaServiceAccount,
+  isWorkflowMediaUnavailableModel,
   isWorkflowRunDetail,
   isWorkflowRunPage,
   isWorkflowSaveResult,
@@ -37,6 +41,7 @@ import {
   type WorkflowMediaPrice,
   type WorkflowMediaProviders,
   type WorkflowMediaServiceAccount,
+  type WorkflowMediaUnavailableModel,
   type WorkflowStepSettings,
   workflowFormatIsNewer,
   workflowGraphPlaceholders,
@@ -103,7 +108,11 @@ function mapped<T>(map: (value: unknown) => unknown, decode: (value: unknown) =>
   return (value: unknown): T => decode(map(value));
 }
 
-export const decodeRemoteWorkflowSummary = mapped(summary, guardedDecoder(isWorkflowSummary, "remote workflow"));
+export const decodeRemoteWorkflowSummary = decodeWorkflowSummary;
+export const decodeRemoteWorkflowBuilderSession = guardedDecoder(
+  isWorkflowBuilderSession,
+  "remote workflow builder session",
+);
 export const decodeRemoteWorkflowDetail = mapped(detail, guardedDecoder(isWorkflowDetail, "remote workflow"));
 export const decodeRemoteWorkflowFileExport = guardedDecoder(isWorkflowFileHostExport, "remote workflow file");
 export function decodeRemoteWorkflowVersionGraph(value: unknown) {
@@ -162,9 +171,12 @@ export function decodeRemoteHiggsfieldProviders(value: unknown): { higgsfield: b
   return { higgsfield: value.higgsfield };
 }
 
-function remoteCreditBalance(value: unknown): WorkflowMediaCreditBalance | null {
+function remoteCreditBalance(
+  value: unknown,
+  isBalance: (entry: unknown) => entry is WorkflowMediaCreditBalance = isWorkflowMediaCreditBalance,
+): WorkflowMediaCreditBalance | null {
   if (value === null) return null;
-  if (!isWorkflowMediaCreditBalance(value)) throw new Error("Invalid remote workflow credits.");
+  if (!isBalance(value)) throw new Error("Invalid remote workflow credits.");
   return { available: value.available, quota: value.quota };
 }
 
@@ -180,7 +192,7 @@ export function decodeRemoteHiggsfieldCredits(value: unknown): { higgsfield: Wor
 
 export function decodeRemoteCreditMediaCredits(value: unknown): { openbot: WorkflowMediaCreditBalance | null } {
   if (!isDynamicRecord(value)) throw new Error("Invalid remote workflow credits.");
-  return { openbot: remoteCreditBalance(value.openbot) };
+  return { openbot: remoteCreditBalance(value.openbot, isOpenBotCreditBalance) };
 }
 
 function remoteAccountList<T>(value: unknown, item: (entry: unknown) => entry is T): T[] {
@@ -255,6 +267,14 @@ export function decodeRemoteWorkflowMediaCatalog(value: unknown): WorkflowMediaC
         : {}),
     })),
   };
+}
+
+export function decodeRemoteWorkflowMediaUnavailable(value: unknown): WorkflowMediaUnavailableModel[] {
+  if (!isDynamicRecord(value) || !Array.isArray(value.models) || value.models.length > WORKFLOW_MEDIA_CATALOG_MAX)
+    throw new Error("Invalid remote workflow catalog.");
+  return value.models
+    .filter(isWorkflowMediaUnavailableModel)
+    .map((model) => ({ id: model.id, name: model.name, kinds: [...model.kinds] }));
 }
 
 export function decodeRemoteWorkflowMediaPrice(value: unknown): WorkflowMediaPrice {

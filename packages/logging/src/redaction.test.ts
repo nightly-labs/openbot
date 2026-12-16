@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   containsSecret,
+  containsSecretBesidesSavedValues,
   createOpenBotLogger,
   type LogValue,
   redactPostText,
@@ -9,6 +10,7 @@ import {
   redactValue,
   registerPublicValues,
   registerSecretValue,
+  replaceSecretValueGroup,
   resolveLogLevel,
   toLogValue,
 } from "./index";
@@ -43,9 +45,18 @@ describe("redactText", () => {
       `rk_test_${run(24)}`,
       `whsec_${run(32)}`,
       `whsec_${run(10)}+${run(10)}/${run(10)}=`,
+      `ya29.${run(60)}`,
+      `1//0${run(40)}`,
     ]) {
       expect(redactText(`key ${key} leaked`)).toBe("key [redacted] leaked");
     }
+  });
+
+  it("redacts an OpenBot account access token", () => {
+    const token = `oba1.${run64(48)}.${run64(43)}`;
+    expect(redactText(`access ${token} expired`)).toBe("access [redacted] expired");
+    expect(redactText(`{"accessToken":"${token}","expiresAt":1}`)).not.toContain(token);
+    expect(redactPostText(`token ${token} sent`)).toBe("token [redacted] sent");
   });
 
   it("redacts a JSON Web Token", () => {
@@ -498,6 +509,56 @@ describe("registerSecretValue", () => {
     registerSecretValue(secret);
 
     expect(redactText(`key ${secret} rejected`)).toBe("key [redacted] rejected");
+  });
+});
+
+describe("replaceSecretValueGroup", () => {
+  it("stops masking a value that the group no longer holds", () => {
+    replaceSecretValueGroup("test-vault", [{ values: ["vlt1", "vaultkey-778899"], allowShort: true }]);
+    expect(redactText("use vlt1 and vaultkey-778899")).toBe("use [redacted] and [redacted]");
+    replaceSecretValueGroup("test-vault", [{ values: ["vaultkey-778899"] }]);
+    expect(redactText("use vlt1 and vaultkey-778899")).toBe("use vlt1 and [redacted]");
+    replaceSecretValueGroup("test-vault", []);
+    expect(redactText("use vlt1 and vaultkey-778899")).toBe("use vlt1 and vaultkey-778899");
+  });
+
+  it("keeps a value that is also registered outside the group", () => {
+    registerSecretValue("shared-secret-5566");
+    replaceSecretValueGroup("test-shared", [{ values: ["shared-secret-5566"] }]);
+    replaceSecretValueGroup("test-shared", []);
+    expect(redactText("token shared-secret-5566")).toBe("token [redacted]");
+  });
+
+  it("masks a whole saved value in a post when a longer saved value starts at the same place", () => {
+    replaceSecretValueGroup("test-prefix", [{ values: ["s3cretKEY-41", "s3cretKEY-41 extra"] }]);
+    expect(redactPostText("s3cretKEY-41 extras and s3cretKEY-41 extra.")).toBe("[redacted] extras and [redacted].");
+    replaceSecretValueGroup("test-prefix", []);
+  });
+
+  it("ends the post mask when a saved value that starts with an emoji is inside a word", () => {
+    replaceSecretValueGroup("test-astral", [{ values: ["🔑abcd-77"] }]);
+    expect(redactPostText("x🔑abcd-77 and 🔑abcd-77")).toBe("x🔑abcd-77 and [redacted]");
+    replaceSecretValueGroup("test-astral", []);
+  });
+
+  it("skips a short value unless the set allows it", () => {
+    replaceSecretValueGroup("test-short", [{ values: ["shrt"] }]);
+    expect(redactText("shrt")).toBe("shrt");
+  });
+});
+
+describe("containsSecretBesidesSavedValues", () => {
+  it("tells a saved-value match from an email, a labeled password and a key format", () => {
+    replaceSecretValueGroup("test-publish", [{ values: ["path", "5"], allowShort: true }]);
+    const prose = "Use the file path. Leave at 9:45.";
+
+    expect(containsSecret(prose)).toBe(true);
+    expect(containsSecretBesidesSavedValues(prose)).toBe(false);
+    expect(containsSecretBesidesSavedValues(`${prose} Write to ops@example.com.`)).toBe(true);
+    expect(containsSecretBesidesSavedValues(`${prose} password: path`)).toBe(true);
+    expect(containsSecretBesidesSavedValues(`${prose} key sk-ant-abcdefgh1234`)).toBe(true);
+    expect(containsSecret(prose)).toBe(true);
+    replaceSecretValueGroup("test-publish", []);
   });
 });
 

@@ -18,20 +18,17 @@ export const messages = {
   "mobile.auth.scanner.keepCentered": "Mantén el código QR centrado dentro del marco.",
   "mobile.auth.scanner.connectFallback": "OpenBot no pudo conectar este teléfono.",
   "mobile.auth.scanner.cameraFailed": "No se pudo iniciar la cámara. Inténtalo de nuevo.",
-  "mobile.auth.camera.title": "Se necesita acceso a la cámara",
   "mobile.auth.camera.pairingReason":
     "OpenBot usa la cámara solo para escanear el código QR de un solo uso que muestra la aplicación de escritorio.",
   "mobile.auth.camera.invitationReason": "OpenBot usa la cámara solo para escanear el código QR de la invitación.",
-  "mobile.auth.camera.blocked":
-    "El acceso a la cámara está bloqueado. Actívalo para OpenBot en los ajustes del dispositivo y vuelve aquí para escanear el código.",
-  "mobile.auth.camera.allow": "Permitir acceso a la cámara",
-  "mobile.auth.camera.openSettings": "Abrir ajustes",
   "mobile.auth.signIn.title": "Tus agentes, en cualquier lugar.",
   "mobile.auth.signIn.subtitle": "Conéctate a OpenBot en tu equipo.",
   "mobile.auth.signIn.helpTitle": "¿Dónde está el código QR?",
   "mobile.auth.signIn.helpStep1": "1. Abre OpenBot en tu equipo.",
   "mobile.auth.signIn.helpStep2": "2. Ve a Ajustes → Conexión móvil.",
-  "mobile.auth.signIn.helpStep3": "3. Elige Generar código QR y escanéalo aquí.",
+  "mobile.auth.signIn.helpStep3": "3. Elige Añadir teléfono → Sí, iniciar sesión y escanea el código aquí.",
+  "mobile.auth.signIn.helpEmail":
+    "Si usas OpenBot en un navegador o en un servidor, toca Continuar con correo. Usa el correo de tu cuenta de OpenBot.",
   "mobile.auth.signIn.emailButton": "Continuar con correo",
   "mobile.auth.done.title": "Conectado",
   "mobile.auth.done.body": "Has iniciado sesión.",
@@ -42,6 +39,12 @@ export const messages = {
   "mobile.auth.email.send": "Enviar código",
   "mobile.auth.email.sending": "Enviando código…",
   "mobile.auth.email.tryAgainIn": "Reintentar en {time}",
+  "mobile.auth.email.tryAgainInHours": { one: "Reintentar en {count} hora", other: "Reintentar en {count} horas" },
+  "mobile.auth.email.tryAgainInDays": { one: "Reintentar en {count} día", other: "Reintentar en {count} días" },
+  "mobile.auth.email.humanCheck": "Confirmar que soy una persona",
+  "mobile.auth.email.humanCheckHint":
+    "¿No llegaron los códigos? Revisa la carpeta de spam. O completa una verificación breve para recibir un código más.",
+  "mobile.auth.email.spamHint": "¿No recibiste el código? Revisa la carpeta de spam o correo no deseado.",
   "mobile.auth.email.checkDelivery": "Comprobar entrega",
   "mobile.auth.email.checkAgainIn": "Comprobar de nuevo en {time}",
   "mobile.auth.email.codeTitle": "Revisa tu bandeja de entrada",
@@ -61,6 +64,9 @@ export const messages = {
   "mobile.auth.email.companyWaiting": "Esperando el inicio de sesión de empresa…",
   "mobile.auth.email.developmentCode": "Código de desarrollo: {code}",
   "mobile.auth.email.error.invalidEmail": "Escribe un correo electrónico válido.",
+  "mobile.auth.email.suggestion": "¿Quisiste decir {email}?",
+  "mobile.auth.email.error.undeliverable":
+    "El correo a esta dirección fue rechazado. Revisa la dirección o usa otro correo.",
   "mobile.auth.email.error.wait": "Espera antes de pedir otro código.",
   "mobile.auth.email.error.deliveryUnconfirmed":
     "OpenBot no pudo confirmar que se envió el código. Comprueba la entrega antes de enviar otro código.",
@@ -95,4 +101,34 @@ export const messages = {
   "mobile.auth.error.profileSaveFailed": "No se pudo guardar tu perfil. Comprueba tu conexión e inténtalo de nuevo.",
   "mobile.auth.error.signOutUnconfirmed":
     "No se pudo confirmar el cierre de sesión. Comprueba tu conexión e inténtalo de nuevo.",
+  "mobile.auth.extensionSignIn.sheetTitle": "Inicio de sesión de la extensión",
+  "mobile.auth.extensionSignIn.pendingTitle": "¿Iniciar sesión en la extensión de Chrome?",
+  "mobile.auth.extensionSignIn.pendingBody":
+    "Chrome en {platform} pide iniciar sesión como {email}. Toca el número que muestra la extensión.",
+  "mobile.auth.extensionSignIn.pendingBodyUnknown":
+    "Chrome pide iniciar sesión como {email}. Toca el número que muestra la extensión.",
+  "mobile.auth.extensionSignIn.number": "Número {value}",
+  "mobile.auth.extensionSignIn.deny": "Rechazar",
+  "mobile.auth.extensionSignIn.snooze": "Posponer",
+  "mobile.auth.extensionSignIn.snoozeMenuTitle": "Ocultar nuevas solicitudes de inicio de sesión",
+  "mobile.auth.extensionSignIn.snooze1h": "Durante 1 hora",
+  "mobile.auth.extensionSignIn.snooze8h": "Durante 8 horas",
+  "mobile.auth.extensionSignIn.snooze24h": "Durante 24 horas",
+  "mobile.auth.extensionSignIn.snoozeOff": "Hasta que las vuelva a activar",
+  "mobile.auth.extensionSignIn.snoozedTitle": "Solicitudes de inicio de sesión pospuestas",
+  "mobile.auth.extensionSignIn.snoozedBody":
+    "OpenBot rechazó esta solicitud. Las nuevas solicitudes de inicio de sesión de la extensión quedan ocultas hasta {time}.",
+  "mobile.auth.extensionSignIn.snoozedBodyOff":
+    "OpenBot rechazó esta solicitud. Las nuevas solicitudes de inicio de sesión de la extensión quedan ocultas hasta que las vuelvas a activar en Ajustes > Perfil.",
+  "mobile.auth.extensionSignIn.undo": "Deshacer",
+  "mobile.auth.extensionSignIn.approvedTitle": "Sesión iniciada en la extensión",
+  "mobile.auth.extensionSignIn.approvedBody": "La extensión usa {email} ahora.",
+  "mobile.auth.extensionSignIn.blockedTitle": "Inicio de sesión bloqueado",
+  "mobile.auth.extensionSignIn.blockedBody":
+    "El número no coincidía, así que nadie inició sesión. Si no lo pediste, puedes ignorarlo.",
+  "mobile.auth.extensionSignIn.failedTitle": "No se pudo responder",
+  "mobile.auth.extensionSignIn.failedBody":
+    "OpenBot no pudo conectar con el servicio de cuentas. La extensión sigue esperando.",
+  "mobile.auth.extensionSignIn.expiredTitle": "Solicitud caducada",
+  "mobile.auth.extensionSignIn.expiredBody": "La extensión dejó de esperar. Vuelve a empezar en la extensión.",
 } as const satisfies PartialTranslation<typeof source>;

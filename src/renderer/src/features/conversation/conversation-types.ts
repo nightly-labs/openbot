@@ -28,6 +28,7 @@ import type {
   RoutineFields,
   ServerSummary,
   TeamPresenceSnapshot,
+  TurnRetryWait,
   UpdateAgentAdminSettingsInput,
   UpdateAgentInput,
   UpdateCustomProviderInput,
@@ -41,13 +42,16 @@ import type { AwaitingReplyItem } from "@openbot/ui/features/conversation/Awaiti
 import type { UsageLimitAskCardProps } from "@openbot/ui/features/conversation/BackupModels";
 import type { ChatMessageAuthor } from "@openbot/ui/features/conversation/ChatMessageRow";
 import type { UnloadedHistory } from "@openbot/ui/features/conversation/ChatScrollRail";
+import type { MediaApprovalControls } from "@openbot/ui/features/conversation/MediaApprovalCard";
 import type { SidePanelPane } from "@openbot/ui/features/conversation/SidePanel";
 import type { AgentThreadOlderMessages } from "@openbot/ui/features/conversation/threads/AgentThreadView";
 import type { ThreadHeaderProps, ThreadItem } from "@openbot/ui/features/conversation/threads/thread-types";
 import type { SidebarAgentWait } from "@openbot/ui/features/sidebar/sidebar-agent-states";
 import type { JSX } from "@solidjs/web";
 import type { ConnectorRegistry } from "../connectors/connector-registry";
+import type { HostGoogleAppsUsageCalls } from "../servers/google-apps-usage-store";
 import type { AppSettingLinkId } from "../settings/setting-link-targets";
+import type { ChannelReplyView } from "../speech/speech-replies";
 import type { ConversationRuntime } from "./conversation-runtime";
 import type { ServerInstallWatch } from "./ServerInstallChatCard";
 import type { TurnStepLines } from "./turn-step-lines";
@@ -76,6 +80,7 @@ export interface PromptAnswerOptions {
 
 export interface ConversationChannelSource {
   id: string;
+  loading?: () => boolean;
   name: () => string;
   readOnly: () => boolean;
   author: (message: AgentMessage) => ChatMessageAuthor;
@@ -88,9 +93,12 @@ export interface ConversationChannelSource {
   interactionAgentName: () => string | undefined;
   awaitingReplies: () => readonly AwaitingReplyItem[];
   stopAwaitingReply?: ((taskId: string) => void) | undefined;
+  replyView: () => ChannelReplyView;
+  voiceAgent: () => AgentProfile | undefined;
   HeaderTitle: (props: { onOpenSettings: () => void }) => JSX.Element;
   SettingsPane: (props: ConversationChannelSettingsPaneProps) => JSX.Element;
   AboveComposer: () => JSX.Element;
+  MessageStatus?: ((props: { messageId: string }) => JSX.Element) | undefined;
   EmptyState: () => JSX.Element;
 }
 
@@ -109,8 +117,11 @@ export interface ConversationProps {
   onOpenMarketplace?: (() => void) | undefined;
   onOpenMarketplaceApp?: ((request: { appId: string; connect: boolean }) => void) | undefined;
   appSettingOpener?: ((settingId: AppSettingLinkId) => (() => void) | undefined) | undefined;
+  onOpenDashboardPage?: ((pageId: string, trigger: HTMLElement | null) => void) | undefined;
   connectors?: ConnectorRegistry | undefined;
   onOpenMcpSignIn?: ((mcpServerId: string, trigger: HTMLElement | null) => void) | undefined;
+  onOpenGoogleAppsSettings?: (() => void) | undefined;
+  googleAppsUsageCalls?: HostGoogleAppsUsageCalls | undefined;
   mcpSignedIn?: ((mcpServerId: string) => boolean) | undefined;
   refreshMcpSignIns?: (() => void) | undefined;
   serverInstall?: ServerInstallWatch | undefined;
@@ -154,6 +165,7 @@ export interface ConversationProps {
   activityDetail?: string | undefined;
   activityRunning?: boolean | undefined;
   activityKind?: string | undefined;
+  activityRetry?: TurnRetryWait | undefined;
   backgroundWorkSince?: ((taskId: string | null) => number | undefined) | undefined;
   turnStepLines?: TurnStepLines | undefined;
   skillsMarketplaceOpen?: boolean | undefined;
@@ -165,6 +177,8 @@ export interface ConversationProps {
   waits?: readonly AgentWait[] | undefined;
   threads?: ConversationThreads | undefined;
   browserTabs: BrowserTab[];
+  noticedBrowserTabIds?: ReadonlySet<string> | undefined;
+  onNoticeBrowserTabs?: ((tabIds: readonly string[]) => void) | undefined;
   activeBrowserTabId: string | null;
   browserVisibilitySuspended: boolean;
   workspaceCovered?: boolean | undefined;
@@ -200,17 +214,23 @@ export interface ConversationProps {
     target?: ConversationTarget,
     clientMessageId?: string,
     voiceRecordingDraftId?: string,
+    spoken?: boolean,
   ) => Promise<SendMessageResult>;
   onMarkRead: () => Promise<void>;
   onMarkUnread?: ((messageId: string) => Promise<void>) | undefined;
   onDeleteMessage?: ((messageId: string) => Promise<void>) | undefined;
   canDeleteMessage?: ((message: AgentMessage) => boolean) | undefined;
+  retriesOnOtherModel?: boolean | undefined;
   messagePins?: ConversationMessagePins | undefined;
   sendToChannel?:
     | { channels: { id: string; name: string }[]; onSend: (channelId: string, text: string) => void }
     | undefined;
   onLoadOlder?: (() => void) | undefined;
   onLoadLatest?: (() => Promise<void>) | undefined;
+  onRestAtLatest?: ((stillAtLatest: () => boolean, oldestMessageInView: string | undefined) => void) | undefined;
+  onSentMessageMissing?:
+    | ((agentId: string, messageIds: readonly string[], sentSince: number) => Promise<readonly string[]>)
+    | undefined;
   onSearchMessages?: ((query: string) => Promise<{ messageIds: string[]; total: number }>) | undefined;
   onSearchThreads?: ((query: string) => Promise<ComposerThreadMessageMatch[]>) | undefined;
   onOpenSearchMessage?: ((messageId: string) => Promise<void>) | undefined;
@@ -219,6 +239,7 @@ export interface ConversationProps {
   onPromptResolutionPresented?: ((agentId: string, turnId: string, requestId: string | number) => void) | undefined;
   onRespondToApproval: (decision: "accept" | "decline") => Promise<boolean>;
   onAlwaysAllowApproval?: (() => Promise<boolean>) | undefined;
+  mediaApproval?: MediaApprovalControls | undefined;
   agentAutoApproves?: boolean | undefined;
   remoteBackupModelsLoaded?: boolean | undefined;
   remotePlanCardLoaded?: boolean | undefined;
@@ -232,6 +253,7 @@ export interface ConversationProps {
   onUpdateAgentPermissions?: ((input: UpdateAgentAdminSettingsInput) => Promise<void>) | undefined;
   onClearAgentContext?: (() => Promise<void>) | undefined;
   onDeleteAgentHistory?: (() => Promise<void>) | undefined;
+  onDeleteAgent?: ((agentId: string) => Promise<void>) | undefined;
   onCompactAgentContext?: (() => Promise<void>) | undefined;
   onRespondToBrowserTakeover: (decision: "complete" | "cancel", options?: PromptAnswerOptions) => Promise<boolean>;
   onCancelQueuedMessage: (deliveryId: string, recipientAgentId?: string) => void;
@@ -252,7 +274,9 @@ export interface ConversationProps {
   onStop: () => void;
 }
 
-export type SendMessageResult = { messageId: string } | { error: string; reference?: string | null };
+export type AgentSendMessageResult = { messageId: string } | { error: string; reference?: string | null };
+
+export type SendMessageResult = AgentSendMessageResult | { unconfirmed: true };
 
 export interface ComposerDraft {
   text: string;
@@ -266,9 +290,16 @@ type SidebarFilePreviewSource =
   | { kind: "attachment"; attachment: AttachmentSummary };
 
 export type SidebarFilePreview =
-  | { ownerAgentId: string; source: SidebarFilePreviewSource; preview: FilePreview; directory?: undefined }
   | {
       ownerAgentId: string;
+      threadId?: string | undefined;
+      source: SidebarFilePreviewSource;
+      preview: FilePreview;
+      directory?: undefined;
+    }
+  | {
+      ownerAgentId: string;
+      threadId?: string | undefined;
       source: { kind: "workspace-folder"; agentId: string; path: string };
       preview: null;
       directory: WorkspaceDirectory;
@@ -308,7 +339,7 @@ export interface ConversationThreads {
   acceptsReplies: boolean;
   onSend: (text: string, attachmentDraftIds: string[], replyToMessageId?: string | null) => Promise<boolean>;
   onStop: () => void;
-  onRead: (messageId: string) => void;
+  onRead: ((messageId: string) => void) | undefined;
   onRespondApproval: (decision: "accept" | "decline", options?: PromptAnswerOptions) => Promise<boolean>;
   contextState: AgentContextState | undefined;
   onCompactContext?: (() => Promise<void>) | undefined;
@@ -355,7 +386,7 @@ export interface SideThread {
   approval: AgentApproval | undefined;
   onSend: (text: string, attachmentDraftIds: string[], replyToMessageId?: string | null) => Promise<boolean>;
   onStop: () => void;
-  onRead: (messageId: string) => void;
+  onRead: ((messageId: string) => void) | undefined;
   onRespondApproval: (decision: "accept" | "decline", options?: PromptAnswerOptions) => Promise<boolean>;
   contextState: AgentContextState | undefined;
   onCompactContext?: (() => Promise<void>) | undefined;

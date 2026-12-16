@@ -26,6 +26,7 @@ export const messages = {
   "error.host.timezoneInvalid": "Deze tijdzone is onbekend.",
   "error.host.signalHomeUnknown": "Deze Signal-server is niet beschikbaar.",
   "error.host.turnLimitInvalid": "Deze threadlimiet is ongeldig.",
+  "error.host.agentLimitInvalid": "Deze agentlimiet is ongeldig.",
   "error.host.maintenanceInterrupted":
     "Onderhoud van de host is onderbroken. Controleer de app en zet de status van de host terug voordat je het opnieuw probeert.",
   "error.host.updateFailed":
@@ -34,5 +35,6 @@ export const messages = {
   "error.host.tenantShutdownTimeout": "Het afsluiten van tenants duurde te lang. Er is geen app vervangen.",
   "error.host.tenantHealthMissing":
     "Statusrapporten van tenants ontbreken of zijn niet in orde na de herstart. Controleer de sessies van tenants voor een volgende update.",
+  "error.host.sharedInstructionsInvalid": "Deze tekst is ongeldig of te lang.",
   "error.host.personalityInvalid": "Deze antwoordstijl is onbekend.",
 } as const satisfies PartialTranslation<typeof source>;

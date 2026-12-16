@@ -187,7 +187,6 @@
 .custom-provider-rows > .ui-button svg {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .custom-provider-dialog-wide .custom-provider-rows > .ui-button {
@@ -205,7 +204,6 @@
 .custom-provider-rows-heading > .custom-provider-discover svg {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .custom-provider-discovery-status {
@@ -307,7 +305,6 @@
 .custom-provider-preset-chevron {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .custom-provider-preset-copy {
@@ -335,7 +332,7 @@
 }
 
 .custom-provider-preset-chevron:dir(rtl),
-.custom-provider-header .ui-icon-button > svg[class~="lucide-arrow-left"]:dir(rtl) {
+.custom-provider-header .ui-icon-button > svg[class~="openbot-icon-arrow-left"]:dir(rtl) {
   transform: scaleX(-1);
 }
 
@@ -392,7 +389,6 @@ input.custom-acp-code {
 .detected-providers .detected-providers-icon > svg {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .ui-button.detected-providers-show-hidden {

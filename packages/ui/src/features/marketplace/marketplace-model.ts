@@ -2,6 +2,7 @@ import type {
   ClientAgentSummary,
   GithubSkillSource,
   InstalledSkill,
+  LibrarySkill,
   MarketplaceAgentDetail,
   MarketplaceAgentSummary,
   MarketplaceSkillDetail,
@@ -37,6 +38,8 @@ export interface MarketplaceSkillChange {
 
 export type AgentListingState = "add" | "added" | "update";
 
+export const X_APP_ID = "x";
+
 export type SkillRead = "idle" | "loading" | "loaded" | "failed";
 
 export type GithubSkillRead = { status: "found"; source: GithubSkillSource } | { status: "failed"; message: string };
@@ -66,6 +69,7 @@ export interface MarketplaceAppConnection {
   accounts: readonly MarketplaceAppAccount[];
   multipleAccounts: boolean;
   keySaved?: boolean;
+  paused?: boolean;
 }
 
 export type MarketplaceApp =
@@ -76,6 +80,7 @@ export type MarketplaceApp =
       connections: Readonly<Record<string, MarketplaceAppConnection>>;
     })
   | (AppBase & { kind: "connector"; connector: ConnectorId; category: SkillCategory })
+  | (AppBase & { kind: "x"; category: SkillCategory; agent: MarketplaceAgent | null; extensionUrl: string })
   | (AppBase & { kind: "custom"; server: McpServerConfig });
 
 export type AppSetup = "channel" | "vault" | "account" | "key" | "desktop" | "open" | "custom";
@@ -109,6 +114,10 @@ export function pluginNeedsMac(
   return model.macAppsUnavailable === true && plugin.apps.some((app) => (app.macAutomation?.length ?? 0) > 0);
 }
 
+export function customServerOff(app: MarketplaceApp): boolean {
+  return app.kind === "custom" && !app.server.enabled;
+}
+
 export function customServerStatus(
   app: Extract<MarketplaceApp, { kind: "custom" }>,
 ): "mcp.status.enabled" | "mcp.status.disabled" {
@@ -125,6 +134,8 @@ export function appSetup(app: MarketplaceApp): AppSetup {
     }
     case "custom":
       return "custom";
+    case "x":
+      return "channel";
   }
 }
 
@@ -178,6 +189,8 @@ export interface MarketplaceModel {
   readGithubSkills?: ((link: string) => Promise<GithubSkillRead>) | undefined;
   createSkill?: ((agentId: string) => void) | undefined;
   trySkill?: ((agentId: string, skill: MarketplaceSkillDetail) => void) | undefined;
+  librarySkills?: (() => readonly LibrarySkill[] | undefined) | undefined;
+  deleteLibrarySkills?: ((skillIds: readonly string[]) => Promise<boolean>) | undefined;
 
   apps: () => readonly MarketplaceApp[];
   canConnectApps: () => boolean;

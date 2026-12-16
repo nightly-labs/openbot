@@ -8,15 +8,18 @@ import {
   MessageAvatar,
   MessageContent,
   MessageHeader,
+  Pin,
 } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
-import { children, createMemo, For, Show } from "solid-js";
+import { children, createEffect, createMemo, For, Show } from "solid-js";
 import { avatarHeadColor } from "../../bloub-avatar";
 import type { AgentMessage, AgentProfile } from "../../data";
 import { useText } from "../../text";
+import { prefersReducedMotion } from "../../utils";
 import { AgentAvatar } from "../agents/AgentAvatar";
 import type { AttachmentDownloads, AttachmentMediaSource } from "./AttachmentCards";
 import { chatBubbleColor, useBackdropBubbles } from "./BackdropBubbles";
+import type { ImageCopies } from "./ImageLightbox";
 import type { MessageImageFile } from "./MarkdownMessageText";
 import { conversationBubbleVariant, MessageBody } from "./MessageRendering";
 import { solidBubbleTakesDarkText } from "./own-bubble";
@@ -45,6 +48,7 @@ export interface ChatMessageRowProps {
   referencedAuthorName?: string | undefined;
   onOpenReference?: (() => void) | undefined;
   referenceState?: "loading" | "unavailable" | undefined;
+  pinned?: boolean | undefined;
   reactions?: readonly ConversationReaction[] | undefined;
   reactionOverflowCount?: number | undefined;
   onRemoveReaction?: (() => void) | undefined;
@@ -64,17 +68,47 @@ export interface ChatMessageRowProps {
   onOpenSharedFile?: ((path: string, asWritten?: string) => void) | undefined;
   onOpenWorkspaceFile?: ((path: string, asWritten?: string) => void) | undefined;
   onOpenQuote?: ((messageId: string, text: string) => void) | undefined;
-  onOpenTag?: ((kind: "tab" | "thread", id: string) => void) | undefined;
+  onOpenTag?: ((kind: "tab" | "thread" | "dashboard", id: string) => void) | undefined;
   onDownload?: ((attachment: AttachmentSummary) => void) | undefined;
   mediaSource?: AttachmentMediaSource | undefined;
+  imageCopies?: ImageCopies | undefined;
   downloads?: AttachmentDownloads | undefined;
   loadImageFile?: ((file: MessageImageFile) => Promise<string | null>) | undefined;
   onDownloadImageFile?: ((file: MessageImageFile) => void) | undefined;
   macWindowControls?: boolean | undefined;
+  remoteContent?: boolean | undefined;
+}
+
+function reactionKey({ actor, emoji }: ConversationReaction): string {
+  return actor.kind === "agent" ? `agent:${actor.agentId}:${emoji}` : `user:${emoji}`;
 }
 
 export function ChatMessageRow(props: ChatMessageRowProps): JSX.Element {
   const { t } = useText();
+  let reactionGroup: HTMLDivElement | undefined;
+  createEffect(
+    () => ({ messageId: props.message.id, keys: props.reactions?.map(reactionKey) }),
+    ({ messageId, keys }, previous) => {
+      if (!keys?.length || previous?.messageId !== messageId || !reactionGroup?.isConnected || prefersReducedMotion())
+        return;
+      for (const [index, key] of keys.entries()) {
+        if (previous.keys?.includes(key)) continue;
+        reactionGroup.children
+          .item(index)
+          ?.animate([{ scale: "0.86" }, { scale: "1.06", offset: 0.6 }, { scale: "1" }], {
+            duration: 180,
+            easing: "ease-out",
+          });
+      }
+    },
+  );
+  const agentReactionLabel = ({ actor, emoji }: ConversationReaction) =>
+    t("chat.row.agentReaction", {
+      name:
+        props.agents.find((agent) => actor.kind === "agent" && agent.id === actor.agentId)?.name ??
+        t("chat.message.agentFallback"),
+      emoji,
+    });
   const own = () => props.author.kind === "you";
   const member = () => props.author.kind === "member";
   const person = () => own() || member();
@@ -184,10 +218,12 @@ export function ChatMessageRow(props: ChatMessageRowProps): JSX.Element {
       onOpenTag={props.onOpenTag}
       onDownload={props.onDownload}
       mediaSource={props.mediaSource}
+      imageCopies={props.imageCopies}
       downloads={props.downloads}
       loadImageFile={props.loadImageFile}
       onDownloadImageFile={props.onDownloadImageFile}
       macWindowControls={props.macWindowControls}
+      remoteContent={props.remoteContent}
     />
   );
   const bubble = (content: JSX.Element): JSX.Element => (
@@ -204,6 +240,7 @@ export function ChatMessageRow(props: ChatMessageRowProps): JSX.Element {
       </BubbleContent>
       <Show when={(props.reactions?.length ?? 0) > 0}>
         <BubbleReactions
+          ref={reactionGroup}
           class="message-reaction-anchor"
           align={person() ? "start" : "end"}
           overflowCount={props.reactionOverflowCount}
@@ -212,23 +249,17 @@ export function ChatMessageRow(props: ChatMessageRowProps): JSX.Element {
             emoji: (props.reactions ?? []).map((reaction) => reaction.emoji).join(", "),
           })}
         >
-          <For each={props.reactions ?? []}>
+          <For each={props.reactions ?? []} keyed={reactionKey}>
             {(reaction) => (
               <Show
-                when={reaction.actor.kind === "user"}
+                when={reaction().actor.kind === "user"}
                 fallback={
                   <span
                     class="message-reaction-pill message-reaction-pill-readonly"
                     role="img"
-                    aria-label={t("chat.row.agentReaction", {
-                      name:
-                        props.agents.find(
-                          (agent) => reaction.actor.kind === "agent" && agent.id === reaction.actor.agentId,
-                        )?.name ?? t("chat.message.agentFallback"),
-                      emoji: reaction.emoji,
-                    })}
+                    aria-label={agentReactionLabel(reaction())}
                   >
-                    <span aria-hidden="true">{reaction.emoji}</span>
+                    <span aria-hidden="true">{reaction().emoji}</span>
                   </span>
                 }
               >
@@ -236,10 +267,10 @@ export function ChatMessageRow(props: ChatMessageRowProps): JSX.Element {
                   variant="ghost"
                   type="button"
                   class="message-reaction-pill"
-                  aria-label={t("chat.row.removeReaction", { emoji: reaction.emoji })}
+                  aria-label={t("chat.row.removeReaction", { emoji: reaction().emoji })}
                   onClick={() => props.onRemoveReaction?.()}
                 >
-                  <span aria-hidden="true">{reaction.emoji}</span>
+                  <span aria-hidden="true">{reaction().emoji}</span>
                 </Button>
               </Show>
             )}
@@ -249,6 +280,15 @@ export function ChatMessageRow(props: ChatMessageRowProps): JSX.Element {
     </Bubble>
   );
   const beside = () => props.actionsBeside === true && !member();
+  const pinnedMark = (): JSX.Element => (
+    <Show when={props.pinned}>
+      <span class="message-pinned">
+        <Pin aria-hidden="true" />
+        {t("chat.row.pinned")}
+      </span>
+    </Show>
+  );
+  const markBelowBubble = () => props.actionRow === false || (beside() && own());
   const actionRow = (): JSX.Element => (
     <div class="message-action-row">
       {props.actions}
@@ -257,6 +297,7 @@ export function ChatMessageRow(props: ChatMessageRowProps): JSX.Element {
           {props.message.time}
         </time>
       </Show>
+      <Show when={!markBelowBubble()}>{pinnedMark()}</Show>
       <Show when={steps.toArray().length > 0}>
         <div class="message-steps">{steps()}</div>
       </Show>
@@ -317,6 +358,7 @@ export function ChatMessageRow(props: ChatMessageRowProps): JSX.Element {
           </Show>
           <Show when={props.actionRow !== false && beside()}>{actionRow()}</Show>
         </div>
+        <Show when={markBelowBubble()}>{pinnedMark()}</Show>
         <Show when={props.actionRow !== false && !beside()}>{actionRow()}</Show>
       </MessageContent>
     </>

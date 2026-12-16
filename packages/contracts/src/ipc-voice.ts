@@ -8,7 +8,40 @@ export const VOICE_AUDIO_LIMITS = {
   maximumSeconds: 600,
   maximumWavBytes: 19_200_044,
   maximumRecordingBytes: 1_048_576,
+  maximumVoiceMessageWavBytes: 3_840_044,
 } as const;
+
+export interface VoiceAudioSetting {
+  available: string[];
+  enabled: string[];
+}
+
+export interface SetVoiceAudioInput {
+  provider: string;
+  enabled: boolean;
+}
+
+const VOICE_AUDIO_PROVIDER_LIMIT = 200;
+
+function isVoiceAudioProviders(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.length <= VOICE_AUDIO_PROVIDER_LIMIT &&
+    value.every((provider) => isBoundedString(provider, 128) && provider.length > 0)
+  );
+}
+
+export function decodeVoiceAudioSetting(value: unknown): VoiceAudioSetting {
+  if (!isDynamicRecord(value) || !isVoiceAudioProviders(value.available) || !isVoiceAudioProviders(value.enabled))
+    throw new Error("Invalid voice audio setting.");
+  return { available: [...value.available], enabled: [...value.enabled] };
+}
+
+export function decodeSetVoiceAudioInput(value: unknown): SetVoiceAudioInput {
+  if (!isDynamicRecord(value) || !isBoundedString(value.provider, 128) || !value.provider || !isBoolean(value.enabled))
+    throw new Error("Invalid voice audio change.");
+  return { provider: value.provider, enabled: value.enabled };
+}
 
 export interface VoiceTranscriptionInput {
   audio: Uint8Array;
@@ -24,6 +57,10 @@ export const LOCAL_VOICE_MODEL_IDS = [
   "bark-3.0-plus",
   "whisper-turbo",
   "cohere-transcribe-03-2026",
+  "parakeet-ultra",
+  "qwen3-asr-0.6b",
+  "sense-voice-small",
+  "zipformer-thai",
 ] as const;
 export type LocalVoiceModelId = (typeof LOCAL_VOICE_MODEL_IDS)[number];
 
@@ -121,6 +158,38 @@ export const VOICE_MODELS: readonly VoiceModelInfo[] = [
     livePreview: false,
   },
   {
+    kind: "local",
+    id: "parakeet-ultra",
+    name: "Parakeet Ultra",
+    bytes: 670_576_838,
+    supportsLanguage: false,
+    livePreview: true,
+  },
+  {
+    kind: "local",
+    id: "qwen3-asr-0.6b",
+    name: "Qwen3-ASR",
+    bytes: 987_015_347,
+    supportsLanguage: false,
+    livePreview: false,
+  },
+  {
+    kind: "local",
+    id: "sense-voice-small",
+    name: "SenseVoice Small",
+    bytes: 239_549_735,
+    supportsLanguage: false,
+    livePreview: true,
+  },
+  {
+    kind: "local",
+    id: "zipformer-thai",
+    name: "Zipformer Thai",
+    bytes: 160_908_963,
+    supportsLanguage: false,
+    livePreview: true,
+  },
+  {
     kind: "cloud",
     id: ELEVENLABS_VOICE_MODEL_ID,
     provider: "elevenlabs",
@@ -145,6 +214,13 @@ export const VOICE_MODELS: readonly VoiceModelInfo[] = [
     livePreview: false,
   },
 ];
+
+export function whisperModelBytes(): number {
+  return (
+    VOICE_MODELS.flatMap((model) => (model.kind === "local" && model.id === "whisper-turbo" ? [model.bytes] : []))[0] ??
+    0
+  );
+}
 
 export const AUTOMATIC_VOICE_LANGUAGE = "automatic";
 
@@ -227,14 +303,22 @@ export const WHISPER_LANGUAGES = [
 export type WhisperLanguage = (typeof WHISPER_LANGUAGES)[number];
 export type VoiceLanguage = typeof AUTOMATIC_VOICE_LANGUAGE | WhisperLanguage;
 
+export const PREFERRED_VOICE_LANGUAGES_LIMIT = 8;
+
 export interface VoiceSettings {
   modelId: VoiceModelId;
   language: VoiceLanguage;
+  preferredLanguages: readonly WhisperLanguage[] | null;
+}
+
+export interface VoiceSettingsState extends VoiceSettings {
+  saved: boolean;
 }
 
 export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   modelId: DEFAULT_VOICE_MODEL_ID,
   language: AUTOMATIC_VOICE_LANGUAGE,
+  preferredLanguages: null,
 };
 
 const PARAKEET_TDT_LANGUAGES = [
@@ -271,7 +355,7 @@ export function defaultVoiceSettings(locale: string): VoiceSettings {
   const code = locale.toLowerCase().split(/[-_]/u)[0] ?? "";
   const language = WHISPER_LANGUAGE_ALIASES[code] ?? code;
   if (!isOneOf(WHISPER_LANGUAGES, language) || isOneOf(PARAKEET_TDT_LANGUAGES, language)) return DEFAULT_VOICE_SETTINGS;
-  return { modelId: "whisper-turbo", language: AUTOMATIC_VOICE_LANGUAGE };
+  return { modelId: "whisper-turbo", language: AUTOMATIC_VOICE_LANGUAGE, preferredLanguages: null };
 }
 
 export type VoiceModelPhase = "missing" | "downloading" | "ready" | "error";
@@ -373,6 +457,16 @@ export function isDictationKeyProvider(value: unknown): value is DictationKeyPro
 
 export function isVoiceLanguage(value: unknown): value is VoiceLanguage {
   return value === AUTOMATIC_VOICE_LANGUAGE || isOneOf(WHISPER_LANGUAGES, value);
+}
+
+export function isPreferredVoiceLanguages(value: unknown): value is readonly WhisperLanguage[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.length <= PREFERRED_VOICE_LANGUAGES_LIMIT &&
+    value.every((language) => isOneOf(WHISPER_LANGUAGES, language)) &&
+    new Set(value).size === value.length
+  );
 }
 
 export function modelLanguage(model: VoiceModelInfo, language: VoiceLanguage): VoiceLanguage {
@@ -483,8 +577,9 @@ export type SpeechLanguage = (typeof SPEECH_LANGUAGES)[number];
 export const SPEECH_SPEEDS = [0.75, 1, 1.25, 1.5, 2] as const;
 export type SpeechSpeed = (typeof SPEECH_SPEEDS)[number];
 
-export const VOICE_TURN_PAUSES = [1_500, 2_000, 3_000, 5_000] as const;
-export type VoiceTurnPause = (typeof VOICE_TURN_PAUSES)[number];
+export const VOICE_TURN_PAUSES = [500, 1_000, 1_500, 2_000, 3_000, 5_000] as const;
+export const VOICE_TURN_PAUSE_LIMITS = { minimum: 100, maximum: 10_000 } as const;
+export type VoiceTurnPause = number;
 
 const SPEECH_SPEED_CYCLE: readonly SpeechSpeed[] = [
   ...SPEECH_SPEEDS.filter((speed) => speed >= 1),
@@ -505,6 +600,7 @@ export interface SpeechSettings {
   speed: SpeechSpeed;
   codexLive: boolean;
   codexLiveVoice: CodexLiveVoice | null;
+  geminiLive: boolean;
   turnPauseMs: VoiceTurnPause;
 }
 
@@ -517,7 +613,8 @@ export const DEFAULT_SPEECH_SETTINGS: SpeechSettings = {
   speed: 1,
   codexLive: false,
   codexLiveVoice: null,
-  turnPauseMs: VOICE_TURN_PAUSES[0],
+  geminiLive: false,
+  turnPauseMs: 1_500,
 };
 
 export const CODEX_LIVE_VOICES = [
@@ -571,6 +668,46 @@ export const VOICE_LIVE_LIMITS = {
   maximumSdpLength: 65_536,
 } as const;
 
+export const GEMINI_LIVE_PROVIDER_NAME = "Google Gemini";
+
+export interface GeminiLiveStatus {
+  available: boolean;
+}
+
+export interface GeminiLiveKeyInput {
+  key: string | null;
+}
+
+export interface GeminiLiveStart {
+  agentId: string;
+}
+
+export interface GeminiLiveSession {
+  sessionId: string;
+  token: string;
+  setup: string;
+}
+
+export interface GeminiLiveLine {
+  role: "user" | "assistant";
+  text: string;
+}
+
+export interface GeminiLiveAsk {
+  sessionId: string;
+  callId: string;
+  request: string;
+  heard: GeminiLiveLine[];
+}
+
+export interface GeminiLiveStop {
+  sessionId: string;
+}
+
+export type GeminiLiveEvent =
+  | { type: "answer"; sessionId: string; callId: string; success: boolean; text: string }
+  | { type: "ended"; sessionId: string; error: string | null };
+
 export interface SpeechModelStatus extends Omit<VoiceModelStatus, "modelId"> {
   modelId: SpeechModelId;
 }
@@ -587,6 +724,9 @@ export const SPEECH_LIMITS = {
 export interface SpeechInput {
   text: string;
   language: SpeechLanguage | null;
+  voice?: SpeechVoice;
+  startOfVoiceReply?: boolean;
+  localOnly?: boolean;
 }
 
 export interface SpeechAudio {
@@ -623,7 +763,8 @@ export function isSpeechSpeed(value: unknown): value is SpeechSpeed {
 }
 
 export function isVoiceTurnPause(value: unknown): value is VoiceTurnPause {
-  return isOneOf(VOICE_TURN_PAUSES, value);
+  const { minimum, maximum } = VOICE_TURN_PAUSE_LIMITS;
+  return isNumber(value) && Number.isInteger(value) && value >= minimum && value <= maximum;
 }
 
 export function isSpeechLanguage(value: unknown): value is SpeechLanguage {

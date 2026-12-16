@@ -1,4 +1,4 @@
-import { appendFileSync } from "node:fs";
+import { appendFileSync, existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { isDynamicRecord, type DynamicRecord as RpcRecord } from "@openbot/contracts/runtime-values";
@@ -28,8 +28,17 @@ function refuse(command: RpcRecord, error: string): void {
   write({ type: "response", id: command.id, command: command.type, success: false, error });
 }
 
-function assistant(content: RpcRecord[], stopReason = "stop"): void {
-  write({ type: "message_end", message: { role: "assistant", content, stopReason, usage } });
+function assistant(content: RpcRecord[], stopReason = "stop", errorMessage?: string): void {
+  write({ type: "message_end", message: { role: "assistant", content, stopReason, errorMessage, usage } });
+}
+
+const unreadBodyMarker = join(process.env.FAKE_DIR ?? process.cwd(), "unread-body-refused");
+
+function refuseUnreadBodyOnce(): boolean {
+  if (existsSync(unreadBodyMarker)) return false;
+  writeFileSync(unreadBodyMarker, sessionFile);
+  assistant([], "error", "hiwork: failed to read request body (HTTP 400)");
+  return true;
 }
 
 function toolStep(): void {
@@ -48,20 +57,33 @@ function toolStep(): void {
 }
 
 function turn(text: string): void {
-  if (text.includes("EMPTY-TURN")) assistant([]);
+  if (text.includes("UNREAD-BODY")) {
+    if (!refuseUnreadBodyOnce()) done();
+  } else if (text.includes("EMPTY-TURN")) assistant([]);
+  else if (text.includes("KEY-CAP"))
+    assistant([], "error", "402 Key limit exceeded (total limit). Manage it at https://openrouter.ai/settings/keys");
+  else if (text.includes("KEY-METADATA"))
+    assistant([], "error", '402 You can only afford 20 tokens. {"limit_source":"openrouter_key_limit"}');
+  else if (text.includes("TEMPORARY-BUDGET")) assistant([], "error", "402 openrouter_in_flight_budget");
+  else if (text.includes("UNKNOWN-BUDGET"))
+    assistant([], "error", "402 Payment Required. Check the key limit or account balance.");
+  else if (text.includes("REPLY-COST"))
+    assistant([], "error", "402 You requested up to 100 tokens, but can only afford 20");
   else if (text.includes("REASONING-ONLY"))
     assistant([{ type: "thinking", thinking: "The user wants a short greeting." }]);
   else if (text.includes("STEP-THEN-EMPTY")) {
     toolStep();
     assistant([]);
-  } else {
-    write({
-      type: "message_update",
-      assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: "Done." },
-    });
-    assistant([{ type: "text", text: "Done." }]);
-  }
+  } else done();
   write({ type: "agent_settled" });
+}
+
+function done(): void {
+  write({
+    type: "message_update",
+    assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: "Done." },
+  });
+  assistant([{ type: "text", text: "Done." }]);
 }
 
 const handlers: Record<string, (command: RpcRecord) => void> = {
@@ -73,7 +95,7 @@ const handlers: Record<string, (command: RpcRecord) => void> = {
   get_session_stats: (command) => answer(command, { tokens: { ...usage } }),
   prompt: (command) => {
     const text = String(command.message ?? "");
-    log({ event: "prompt", text });
+    log({ event: "prompt", text, sessionFile });
     if (text.startsWith("/")) {
       answer(command, { disposition: "handled" });
       return;

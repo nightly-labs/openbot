@@ -2,23 +2,21 @@ import type { AttachmentSummary } from "@openbot/contracts/ipc";
 import { useVideoPlayer, type VideoPlayer } from "expo-video";
 import { Button, Spinner, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Pause from "lucide-react-native/icons/pause";
-import Play from "lucide-react-native/icons/play";
-import RotateCw from "lucide-react-native/icons/rotate-cw";
-import Share from "lucide-react-native/icons/share";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
+import { Pause, Play, RotateCw, Share } from "@/shared/ui/icons";
 import { MAX_FRAME_WIDTH } from "../model/attachment-frame";
 import { useAudioWaveform, WAVEFORM_BARS } from "../model/audio-waveforms";
 import { playbackTime } from "../model/playback-time";
 import type { AttachmentTint } from "./chat-attachment";
 import { shareMediaFile } from "./chat-video.native";
+import { restoreMediaPlaybackAudio } from "./media-playback-audio";
 import { useHistoryShown } from "./use-history-shown";
 import { useListSettled } from "./use-list-settled";
-import { useMediaFile } from "./use-media-file";
+import { mediaFileErrorText, useMediaFile } from "./use-media-file";
 
 const TIME_STEP = 0.1;
 const TABULAR = { fontVariant: ["tabular-nums" as const] };
@@ -118,7 +116,7 @@ function AudioCard({
   player,
 }: AudioAttachmentProps & { query: MediaFileQuery; uri: string | null; player: VideoPlayer | null }) {
   const text = useText();
-  const { t, format, sourceText } = text;
+  const { t, format } = text;
   const [muted, foreground] = useThemeColor(["muted", "foreground"]);
   const accentForeground = tint ? tint.foreground : String(foreground);
   const { width } = useWindowDimensions();
@@ -146,6 +144,7 @@ function AudioCard({
     if (playing && playing !== player) playing.pause();
     playing = player;
     player.playbackRate = speed;
+    restoreMediaPlaybackAudio();
     player.play();
   }
 
@@ -165,6 +164,7 @@ function AudioCard({
     else seek(seconds);
     if (!resumeAfterScrub) return;
     setResumeAfterScrub(false);
+    restoreMediaPlaybackAudio();
     player?.play();
   }
 
@@ -238,6 +238,7 @@ function AudioCard({
             <Typography.Paragraph
               type="body-sm"
               numberOfLines={1}
+              ellipsizeMode="middle"
               className="min-w-0 flex-1 font-semibold text-foreground"
             >
               {attachment.name}
@@ -260,7 +261,7 @@ function AudioCard({
           <View className="flex-row items-center gap-2" style={{ height: WAVE_HEIGHT + 4 }}>
             {failed ? (
               <Typography.Paragraph type="body-xs" numberOfLines={1} className="min-w-0 flex-1 text-muted">
-                {query.error ? sourceText(query.error.message) : t("mobile.chat.audio.unplayable")}
+                {query.error ? mediaFileErrorText(query.error, text) : t("mobile.chat.audio.unplayable")}
               </Typography.Paragraph>
             ) : (
               <AudioWaveform

@@ -11,26 +11,34 @@ import { type QueryScope, queryKeys } from "./query-keys";
 
 type TaskDelta = Extract<AgentEvent, { type: "agent-task-conversation-delta" }>;
 
-function withTaskDelta(conversation: ConversationSnapshot, delta: TaskDelta): ConversationSnapshot {
-  if (delta.revision <= conversation.revision) return conversation;
-  const index = conversation.messages.findIndex((message) => message.id === delta.messageId);
-  const messages =
-    index < 0
-      ? [
-          ...conversation.messages,
-          {
-            id: delta.messageId,
-            turnId: delta.turnId,
-            author: "assistant" as const,
-            text: delta.delta,
-            createdAt: delta.createdAt,
-            status: "streaming" as const,
-          },
-        ]
-      : conversation.messages.map((message, at) =>
-          at === index ? { ...message, text: message.text + delta.delta, status: "streaming" as const } : message,
-        );
-  return { ...conversation, revision: delta.revision, messages };
+function withTaskDeltas(conversation: ConversationSnapshot, deltas: readonly TaskDelta[]): ConversationSnapshot {
+  let { revision, messages } = conversation;
+  for (const delta of deltas) {
+    if (delta.revision <= revision) continue;
+    revision = delta.revision;
+    if (messages === conversation.messages) messages = messages.slice();
+    const index = messages.findIndex((message) => message.id === delta.messageId);
+    const previous = messages[index];
+    if (previous) {
+      messages[index] = {
+        ...previous,
+        text: previous.text + delta.delta,
+        status: "streaming",
+        ...(delta.itemType !== undefined && previous.itemType === undefined ? { itemType: delta.itemType } : {}),
+      };
+    } else {
+      messages.push({
+        id: delta.messageId,
+        turnId: delta.turnId,
+        author: "assistant",
+        text: delta.delta,
+        createdAt: delta.createdAt,
+        status: "streaming",
+        ...(delta.itemType === undefined ? {} : { itemType: delta.itemType }),
+      });
+    }
+  }
+  return messages === conversation.messages ? conversation : { ...conversation, revision, messages };
 }
 
 interface PendingTaskDeltas {
@@ -47,10 +55,7 @@ function flushTaskDeltas(): void {
   const pending = [...pendingTaskDeltas.values()];
   pendingTaskDeltas.clear();
   for (const { queryClient, queryKey, deltas } of pending) {
-    queryClient.setQueryData<ConversationSnapshot>(
-      queryKey,
-      (stored) => stored && deltas.reduce(withTaskDelta, stored),
-    );
+    queryClient.setQueryData<ConversationSnapshot>(queryKey, (stored) => stored && withTaskDeltas(stored, deltas));
   }
 }
 
@@ -80,8 +85,33 @@ function withStoredBranches(snapshot: AgentTasksSnapshot, stored: AgentTasksSnap
   };
 }
 
+function reviewKey(snapshot: AgentTasksSnapshot | undefined): string {
+  return (snapshot?.tasks ?? [])
+    .filter((task) => task.state === "idle" && task.outcome !== null)
+    .map((task) => `${task.id}:${task.outcome}`)
+    .join("|");
+}
+
 function unreadKey(snapshot: AgentTasksSnapshot): string {
   return snapshot.tasks.map((task) => `${task.id}:${task.state}:${task.outcome}:${task.updatedAt}`).join("|");
+}
+
+const THREAD_UNREAD_REFRESH_MS = 1_500;
+const threadUnreadRefreshes = new Map<string, ReturnType<typeof setTimeout>>();
+
+export function refreshThreadUnread(queryClient: QueryClient, scope: QueryScope, serverId: string): void {
+  const queryKey = queryKeys.agentThreadUnread(scope, serverId);
+  const id = JSON.stringify(queryKey);
+  if (threadUnreadRefreshes.has(id)) return;
+  const refresh = () => {
+    if (queryClient.isFetching({ queryKey, exact: true }) > 0) {
+      threadUnreadRefreshes.set(id, setTimeout(refresh, THREAD_UNREAD_REFRESH_MS));
+      return;
+    }
+    threadUnreadRefreshes.delete(id);
+    void queryClient.invalidateQueries({ queryKey, exact: true });
+  };
+  threadUnreadRefreshes.set(id, setTimeout(refresh, THREAD_UNREAD_REFRESH_MS));
 }
 
 export function applyTaskEvent(
@@ -90,16 +120,30 @@ export function applyTaskEvent(
   serverId: string,
   event: AgentEvent | TeamRealtimeEvent,
 ): void {
+  if (event.type === "agent-thread-reads-changed") {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.agentThreadReads(scope, serverId, event.agentId) });
+    refreshThreadUnread(queryClient, scope, serverId);
+    void queryClient.invalidateQueries({ queryKey: queryKeys.attentionQueue(scope, serverId), exact: true });
+    return;
+  }
+  if (event.type === "browser-takeover-resolved") {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.attentionQueue(scope, serverId), exact: true });
+    return;
+  }
   if (event.type === "agent-tasks-changed") {
     const key = queryKeys.agentTasks(scope, serverId, event.snapshot.agentId);
     const stored = queryClient.getQueryData<AgentTasksSnapshot>(key);
     queryClient.setQueryData(key, withStoredBranches(event.snapshot, stored));
+    if (!stored || reviewKey(stored) !== reviewKey(event.snapshot))
+      void queryClient.invalidateQueries({ queryKey: queryKeys.attentionQueue(scope, serverId), exact: true });
     if (stored && event.snapshot.tasks.some((task) => !stored.tasks.some((entry) => entry.id === task.id)))
       void queryClient.invalidateQueries({ queryKey: key, exact: true });
-    if (!stored || unreadKey(stored) !== unreadKey(event.snapshot))
+    if (!stored || unreadKey(stored) !== unreadKey(event.snapshot)) {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.agentThreadReads(scope, serverId, event.snapshot.agentId),
       });
+      refreshThreadUnread(queryClient, scope, serverId);
+    }
   } else if (event.type === "agent-task-conversation") {
     if (pendingTaskDeltas.size) flushTaskDeltas();
     queryClient.setQueryData<ConversationSnapshot>(
@@ -109,6 +153,16 @@ export function applyTaskEvent(
   } else if (event.type === "agent-task-conversation-delta") {
     queueTaskDelta(queryClient, scope, serverId, event);
   }
+}
+
+export async function loadNewestTaskConversation(
+  queryClient: QueryClient,
+  queryKey: ReturnType<typeof queryKeys.agentTaskConversation>,
+  load: () => Promise<ConversationSnapshot>,
+): Promise<ConversationSnapshot> {
+  const fetched = await load();
+  const stored = queryClient.getQueryData<ConversationSnapshot>(queryKey);
+  return stored && stored.revision > fetched.revision ? stored : fetched;
 }
 
 export function addStartedTask(queryClient: QueryClient, scope: QueryScope, serverId: string, task: AgentTask): void {

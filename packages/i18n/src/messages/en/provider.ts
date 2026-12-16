@@ -44,11 +44,19 @@ export const messages = defineMessages("provider", {
   "provider.action.copyDiagnostics": "Copy diagnostics",
   "provider.action.cancelRestart": "Cancel restart",
   "provider.restartPending": "Restarts after the current tasks stop",
+  "provider.endpointWait.title": "Endpoint changes wait",
+  "provider.endpointWait.agents":
+    "{name} reads your endpoint changes when the background work of {agents} stops, up to 30 minutes after that work goes quiet.",
+  "provider.endpointWait.background":
+    "{name} reads your endpoint changes when the background work of its agents stops, up to 30 minutes after that work goes quiet.",
+  "provider.endpointWait.restart": "Restart reads them now and stops that work.",
+  "provider.picker.customPendingBackground":
+    "The models of your endpoints are not loaded yet. The provider reads them when the background work of its agents stops. Server settings > Providers shows which agents.",
   "provider.action.install": "Install",
   "provider.action.signIn": "Sign in",
   "provider.action.apiKey": "API key",
   "provider.action.signInWithCode": "Log in with code",
-  "provider.action.signInMainlandChina": "Sign in with {site} (China)",
+  "provider.action.signInWithCodeAt": "Log in with code ({site})",
   "provider.action.pasteAddress": "Paste the address",
   "provider.aria.download": "Download {name}",
   "provider.aria.cancel": "Cancel {name}",
@@ -63,6 +71,7 @@ export const messages = defineMessages("provider", {
   "provider.aria.install": "Install {name}",
   "provider.aria.signIn": "Sign in to {name}",
   "provider.aria.codeFallback": "Log in to {name} with a code",
+  "provider.aria.addressFallback": "Paste the sign-in address for {name}",
   "provider.aria.moreActions": "More actions for {name}",
 
   "provider.aria.use": "Use {name} in OpenBot",
@@ -91,10 +100,14 @@ export const messages = defineMessages("provider", {
   "provider.codeLogin.pasteExpiresIn": "Waiting for you. This login stops in {time}.",
   "provider.codeLogin.linkTitle": "Log in to {name} on another device",
   "provider.codeLogin.pageTitle": "Sign in to {name}",
+  "provider.codeLogin.addressDescription":
+    "Finish the sign-in in your browser. This window closes when the sign-in is complete.",
   "provider.codeLogin.pageDescription": "This page is open in the browser on {host}. Sign in here.",
   "provider.codeLogin.relayStarting": "Starting the {name} sign-in on {host}…",
   "provider.codeLogin.pageOpening": "Opening the {name} sign-in page on {host}…",
   "provider.codeLogin.linkStep": "Log in to {name}. OpenBot continues by itself.",
+  "provider.codeLogin.thisComputerDescription": "Open this link in a browser on this computer. OpenBot waits here.",
+  "provider.codeLogin.copyLink": "Copy link",
   "provider.codeLogin.chatgptDeviceSetting":
     "In ChatGPT on a computer, open the security settings and turn on device code sign-in for Codex. For a work account, your workspace admin turns it on.",
 
@@ -102,6 +115,10 @@ export const messages = defineMessages("provider", {
   "provider.useApp.description":
     "The {name} sign-in returns to the computer that started it, and a browser tab cannot receive it. Connect {name} in the OpenBot app. The app finishes the sign-in by itself.",
   "provider.useApp.download": "Get the app",
+  "provider.region.title": "Where is your {name} account?",
+  "provider.region.description": "Choose the site where you made your {name} account.",
+  "provider.region.mainlandChina": "{site} (China)",
+  "provider.region.global": "{site} (global)",
 
   "provider.picker.noEndpoints": "No endpoints yet",
   "provider.picker.customCounts": "{endpoints} · {agents}",
@@ -169,6 +186,7 @@ export const messages = defineMessages("provider", {
   "provider.effort.xhigh": "Extra high",
   "provider.effort.max": "Max",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.persistent": "Persistent",
 
   "provider.museKey.title": "Meta API key for Muse",
   "provider.museKey.description": "Save a Meta API key on the host, or use the Muse CLI to sign in.",
@@ -189,6 +207,18 @@ export const messages = defineMessages("provider", {
   "provider.codexKey.descriptionHost":
     "Codex saves the key on the host. OpenAI bills each request to the key, not to your ChatGPT plan. To use the plan again, disconnect the account and connect ChatGPT.",
   "provider.codexKey.label": "OpenAI API key",
+  "provider.codexAccountKey.description":
+    "Codex saves the key on this computer for this account only. OpenAI bills each request to the key, not to a ChatGPT plan. Your other accounts do not change.",
+  "provider.codexAccountKey.descriptionHost":
+    "Codex saves the key on the host for this account only. OpenAI bills each request to the key, not to a ChatGPT plan. Your other accounts do not change.",
+  "provider.claudeAccountKey.description":
+    "Claude saves the key on this computer for this account only. Anthropic bills each request to the key, not to a Claude plan. Your other accounts do not change.",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude saves the key on the host for this account only. Anthropic bills each request to the key, not to a Claude plan. Your other accounts do not change.",
+  "provider.geminiAccountKey.description":
+    "Gemini saves the key on this computer for this account only. Google bills each request to the key, not to a Google AI plan. Your other accounts do not change.",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini saves the key on the host for this account only. Google bills each request to the key, not to a Google AI plan. Your other accounts do not change.",
   "provider.cursorKey.title": "Cursor API key",
   "provider.cursorKey.description":
     "Each Cursor account after the first uses an API key. Make a key in the Cursor dashboard, under Integrations, and paste it here. The key is saved on this computer.",
@@ -229,11 +259,14 @@ export const messages = defineMessages("provider", {
   "provider.account.add": "Add account",
   "provider.account.addLabel": "Add another {name} account",
   "provider.account.addWithCode": "Add account with code",
+  "provider.account.addWithKey": "Add account with API key",
   "provider.account.count": { one: "{count} account", other: "{count} accounts" },
   "provider.account.numbered": "Account {number}",
+  "provider.account.apiKeyNumbered": "API key {number}",
   "provider.account.apiKey": "API key",
   "provider.account.listLabel": "{name} accounts",
   "provider.account.usedBy": "Used by {agents}",
+  "provider.account.sameEmail": "Same email as {name}",
   "provider.account.failed": "Sign-in failed",
   "provider.account.moreActions": "More actions for {name}",
   "provider.account.renameLabel": "Name of {name}",
@@ -259,6 +292,11 @@ export const messages = defineMessages("provider", {
   "provider.account.pool": "Pool accounts",
   "provider.account.poolDescription":
     "Agents use one account until it nears a usage limit, then the account whose limit resets first.",
+  "provider.account.poolStrategy": "Use accounts",
+  "provider.account.poolFillFirst": "Fill first",
+  "provider.account.poolSpread": "Spread",
+  "provider.account.poolSpreadDescription":
+    "Agents spread over the accounts with the most usage left. An agent changes accounts only when another account has much more room.",
   "provider.account.inUse": "In use",
   "provider.account.notInPool": "Not in pool",
   "provider.account.leaveOutOfPool": "Leave out of pool",
@@ -341,8 +379,18 @@ export const messages = defineMessages("provider", {
   "provider.settings.promptCacheLoadFailed": "Could not load the prompt cache time of this server.",
   "provider.settings.cacheExpiryCompaction": "Compact before the cache expires",
   "provider.settings.cacheExpiryCompactionDescription":
-    "When a chat with 200K or more tokens of context is idle with a 1 hour cache, the agent compacts the context before the cache expires. Then the next message does not read the full context again with no cache.",
+    "When a chat with 100K or more tokens of context is idle with a 1 hour cache, the agent compacts the context before the cache expires. Then the next message does not read the full context again with no cache.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "Could not load the compaction setting of this server.",
+  "provider.settings.suggestions": "Suggestions",
+  "provider.settings.promptSuggestions": "Suggest the next message",
+  "provider.settings.promptSuggestionsDescription":
+    "After an agent replies, the composer can show a suggested next message. Press Tab to use it. Each suggestion uses one more short model request.",
+  "provider.settings.promptSuggestionsLoadFailed": "Could not load the suggestion setting of this server.",
+  "provider.settings.voice": "Voice",
+  "provider.settings.voiceAudio": "Send voice as audio",
+  "provider.settings.voiceAudioDescription":
+    "In a voice conversation, the model hears your recording, not only the transcript. The recording is sent with the transcript, so the model can correct errors in the transcript.",
+  "provider.settings.voiceAudioLoadFailed": "Could not load the voice setting of this server.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Use my Claude Code setup",
   "provider.settings.claudeUserSetupDescription":
@@ -354,7 +402,10 @@ export const messages = defineMessages("provider", {
   "provider.settings.compactWindow": "Compact chats at",
   "provider.settings.compactWindowDescription":
     "Claude Code sums up the older turns of a chat when the chat reaches this size. Lower keeps turns fast and cheap. Higher keeps more detail. A model with a smaller window compacts at its own limit.",
+  "provider.settings.compactWindowOpenBotDescription":
+    "OpenBot sums up the older turns of a chat when the chat reaches this size. Lower keeps turns fast and cheap. Higher keeps more detail. A model with a smaller window compacts at its own limit.",
   "provider.settings.compactWindowDefault": "Claude Code default",
+  "provider.settings.compactWindowModelLimit": "Model limit",
   "provider.settings.compactWindowTokens": "{size} tokens",
   "provider.settings.compactWindowLoadFailed": "Could not load the compaction size of this server.",
   "provider.settings.environment": "Environment",

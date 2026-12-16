@@ -30,7 +30,7 @@ const agent: AgentSummary = {
 
 function instructions(provider: "claude" | "codex"): string {
   return developerInstructions({ ...agent, provider }, "/shared", [], "/automation", DEFAULT_AGENT_DEFAULTS, {
-    computerUseInOwnChat: false,
+    platform: "linux",
     agentCursorDrawn: true,
     sideThread: false,
     passwordVault: false,

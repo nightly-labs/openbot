@@ -30,7 +30,8 @@ export const Route = createFileRoute("/v1/feedback")({
           Effect.gen(function* () {
             const user = yield* requestUser(request);
             if (!user) return apiError(401, "unauthorized", "Sign in is required.");
-            const feedback = parseFeedback(yield* readJsonObject(request, FEEDBACK_BODY_LIMIT));
+            const input = yield* readJsonObject(request, FEEDBACK_BODY_LIMIT);
+            const feedback = parseFeedback(input);
             if (!feedback) return apiError(400, "invalid_feedback", "The feedback is invalid.");
             if (feedbackLacksPhone(feedback))
               return apiError(
@@ -53,7 +54,7 @@ export const Route = createFileRoute("/v1/feedback")({
                     Effect.flatMap((comment) => github.commentIssue(FEEDBACK_REPOSITORY, sameAs, comment)),
                     Effect.map((issue) => ({ issue, comment: true })),
                     Effect.catchIf(
-                      (error) => error.code === "issue_not_open",
+                      (error) => error.code === "issue_not_open" && input.commentOnly !== true,
                       () => open.pipe(Effect.map((issue) => ({ issue, comment: false }))),
                     ),
                   )

@@ -9,7 +9,8 @@ Run the `smoke` skill on the current branch. When all smoke items pass, run
 the `ship` skill. Do not ship a branch with a failed smoke item.
 
 When the user invokes this skill, they approve the merge at the end, but only
-when the smoke test passes and every `ship` gate is green.
+when the smoke test passes and every `ship` gate is green. The approval
+covers only this branch, as the `ship` skill says.
 
 Keep a checklist in `TASKS.md`: one item for the smoke test, and one item for
 each `ship` gate.

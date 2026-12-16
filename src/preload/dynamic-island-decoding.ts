@@ -7,6 +7,7 @@ import {
   isDynamicIslandNotchSize,
   isDynamicIslandPreference,
   isDynamicIslandPresentation,
+  isDynamicIslandPublishWakeToken,
 } from "@openbot/contracts/ipc";
 
 export function decodeDynamicIslandPreference(value: unknown): DynamicIslandPreference {
@@ -23,6 +24,11 @@ export function decodeDynamicIslandGeometry(value: unknown): DynamicIslandGeomet
 export function decodeDynamicIslandPresentation(value: unknown): DynamicIslandPresentation {
   if (!isDynamicIslandPresentation(value)) throw new Error("Invalid Dynamic Island presentation.");
   return value;
+}
+
+export function decodeDynamicIslandPublishWakeToken(value: unknown): number {
+  if (isDynamicIslandPublishWakeToken(value)) return value;
+  throw new Error("Invalid Dynamic Island publish wake.");
 }
 
 export function decodeDynamicIslandAction(value: unknown): DynamicIslandAction {

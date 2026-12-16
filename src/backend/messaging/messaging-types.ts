@@ -6,8 +6,9 @@ import type {
   TelegramCallParams,
   TelegramCallResult,
 } from "@openbot/contracts/signal-protocol/telegram-route";
-import { isFixedSourceText, matchingSourceKeys, sourceText } from "@openbot/i18n/source";
-import { type Effect, Schema } from "effect";
+import { isFixedSourceText, matchingSourceKeys, sourceText, sourceTextValues } from "@openbot/i18n/source";
+import { redactPostText } from "@openbot/logging";
+import { Context, type Effect, Schema } from "effect";
 import type { MessagingOperationFailed } from "./messaging-service";
 import type { MessagingAnswerFile } from "./messaging-threads";
 
@@ -20,6 +21,7 @@ export interface MessagingPlace {
   id: string;
   name: string;
   kind: "channel" | "private" | "thread" | "chat";
+  readOnly?: true;
 }
 
 export interface MessagingPlaces {
@@ -44,7 +46,19 @@ export function chatFailureReason(error: string | null | undefined): string | nu
   const signInExpired = AGENT_PROVIDERS.some(
     (provider) => error === sourceText("error.provider.signInExpired", { provider: agentProviderName(provider) }),
   );
-  return signInExpired ? error : null;
+  if (signInExpired) return error;
+  return stallReason(error);
+}
+
+const UNSAFE_PROVIDER_NAME = /[/\\]|^~/;
+
+function stallReason(error: string): string | null {
+  const provider = sourceTextValues(error, "error.agent.turnStalled")?.provider;
+  if (provider !== undefined) {
+    const safe = !UNSAFE_PROVIDER_NAME.test(provider) && redactPostText(provider) === provider;
+    return safe ? error : sourceText("status.messaging.stalled");
+  }
+  return sourceTextValues(error, "error.agent.stepStalled") === null ? null : sourceText("status.messaging.stalled");
 }
 
 export interface InboundMessage {
@@ -55,6 +69,7 @@ export interface InboundMessage {
   platformMessageId: string;
   isDirect: boolean;
   requiresLink: boolean;
+  mentioned?: boolean;
   authorId: string;
   text: string;
   mentionedUserIds: string[];
@@ -103,6 +118,7 @@ export interface ConnectionIdentity {
   workspaceId: string;
   workspaceName: string;
   botUserId: string;
+  botId?: string;
   appId: string;
   missingScopes: string[];
 }
@@ -113,6 +129,7 @@ export interface ContextEntry {
   text: string;
   sentAt: string;
   files?: InboundFile[];
+  direction?: "incoming" | "outgoing";
 }
 
 export interface HistoryFilter {
@@ -140,7 +157,7 @@ export interface MessagingAdapter {
   readonly searchesHistory?: boolean;
   identify(): Effect.Effect<ConnectionIdentity, MessagingAdapterError>;
   post(target: MessageTarget, body: MessageBody): Effect.Effect<string, MessagingAdapterError>;
-  edit(target: MessageTarget, messageId: string, body: MessageBody): Effect.Effect<void, MessagingAdapterError>;
+  edit(target: MessageTarget, messageId: string, body: MessageBody): Effect.Effect<string, MessagingAdapterError>;
   remove?(target: MessageTarget, messageId: string): Effect.Effect<void, MessagingAdapterError>;
   postPrivate(
     target: MessageTarget,
@@ -191,6 +208,7 @@ export interface MessagingAdapter {
   authorName(userId: string): Effect.Effect<string, MessagingAdapterError>;
   placeName(platformChannelId: string): Effect.Effect<string, MessagingAdapterError>;
   places(): Effect.Effect<MessagingPlaces, MessagingAdapterError>;
+  place?(placeId: string): Effect.Effect<MessagingPlace | null, MessagingAdapterError>;
   placeId?(placeId: string): string;
   directChat?(target: MessageTarget): { userId: string; threadKey: string } | null;
   roles?(): Effect.Effect<Array<{ id: string; name: string }>, MessagingAdapterError>;
@@ -200,7 +218,7 @@ export interface MessagingAdapter {
 }
 
 export interface TransportSink {
-  state(state: MessagingConnectionState, detail?: { retryAt?: string }): void;
+  state(state: MessagingConnectionState, detail?: { retryAt?: string; migratedTo?: string }): void;
   message(message: InboundMessage): void;
   action(action: InboundAction): void;
   placeCreated?(platformChannelId: string): void;
@@ -229,6 +247,8 @@ export interface IngressAnswer {
 }
 
 export type IngressState = "online" | "connecting" | "signed_out" | "no_host" | "unavailable";
+
+export type IngressFailure = "refused" | "certificate";
 
 export type IngressHandler = (
   workspaceId: string,
@@ -259,6 +279,19 @@ export class TelegramCallError extends Error {
   }
 }
 
+export const WhatsAppPostNeedsConfirmation = Context.Reference<boolean>("openbot/WhatsAppPostNeedsConfirmation", {
+  defaultValue: () => false,
+});
+
+export class WhatsAppPostUnconfirmed extends Error {
+  readonly messageId: string;
+  constructor(messageId: string) {
+    super("not_confirmed");
+    this.name = "WhatsAppPostUnconfirmed";
+    this.messageId = messageId;
+  }
+}
+
 export class WhatsAppRefusedError extends Error {
   readonly code: string;
   constructor(errorCode: string) {
@@ -278,6 +311,7 @@ export class WhatsAppAnswerPartlySent extends Error {
 export interface MessagingIngress {
   acquire(platform: MessagingPlatform): () => void;
   state(): IngressState;
+  failure?(): IngressFailure | null;
   onState(listener: (state: IngressState) => void): () => void;
   handle(handler: IngressHandler | null): void;
   readonly telegram: TelegramGateway;

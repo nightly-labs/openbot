@@ -1,7 +1,5 @@
 import type { WorkflowGraph, WorkflowNode, WorkflowStep } from "@openbot/contracts/ipc";
 import { Typography } from "heroui-native";
-import CornerDownLeft from "lucide-react-native/icons/corner-down-left";
-import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import { Fragment, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -30,6 +28,7 @@ import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import type { MenuAction } from "@/shared/components/menu-view";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
+import { CornerDownLeft, TriangleAlert } from "@/shared/ui/icons";
 
 const GROUPED_RADIUS = 16;
 
@@ -120,7 +119,7 @@ export function FlowStepCard({
             </Typography.Paragraph>
           ) : null}
         </View>
-        {problem ? <TriangleAlert color={String(danger)} size={16} strokeWidth={2} /> : null}
+        {problem ? <TriangleAlert color={String(danger)} size={16} /> : null}
       </View>
       {status === "running" && size ? (
         <RunningRing width={size.width} height={size.height} radius={GROUPED_RADIUS} />
@@ -164,7 +163,7 @@ function FlowJump({ label, loop }: { label: string; loop: boolean }) {
   const muted = String(useCSSVariable("--openbot-text-grouped-secondary"));
   return (
     <View className="flex-row items-center justify-center gap-1.5 px-2 py-1" style={{ maxWidth: FLOW_CARD_WIDTH }}>
-      <CornerDownLeft color={muted} size={14} strokeWidth={2} />
+      <CornerDownLeft color={muted} size={14} />
       <Typography.Paragraph className="shrink text-grouped-secondary" numberOfLines={2} style={typeScale.small}>
         {t(loop ? "mobile.workflow.flow.loop" : "mobile.workflow.flow.jump", { step: label })}
       </Typography.Paragraph>

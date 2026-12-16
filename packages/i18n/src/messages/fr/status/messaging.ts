@@ -5,10 +5,19 @@ export const messages = {
   "status.messaging.working": "En cours…",
   "status.messaging.queued": "En attente de la fin d’une demande précédente. La réponse arrivera ici.",
   "status.messaging.busy": "Trop de demandes sont en attente. Réessayez plus tard.",
+  "status.messaging.requestRefused":
+    "Un message de {name} n’a pas atteint l’agent, car trop de demandes étaient en attente. Renvoyez-le quand l’agent sera libre.",
   "status.messaging.failed": "OpenBot n’a pas pu terminer cette demande. L’hôte OpenBot dispose des détails.",
+  "status.messaging.stalled":
+    "L’agent n’a montré aucun progrès pendant longtemps, donc OpenBot a arrêté cette demande. Envoyez le message à nouveau.",
   "status.messaging.noAnswer": "OpenBot a terminé sans réponse écrite.",
   "status.messaging.noAgent": "Aucun agent ne peut encore répondre ici. Ajoutez l’Orchestrateur Slack dans OpenBot.",
   "status.messaging.delegated": "Un coéquipier s’en occupe. La réponse arrivera ici.",
+  "status.messaging.delegatedBehindOtherWork":
+    "Un coéquipier s’en occupera dès qu’il aura fini sa tâche en cours. La réponse arrivera ici.",
+  "status.messaging.delegatedTo": "Le coéquipier {agent} s’en occupe. La réponse arrivera ici.",
+  "status.messaging.delegatedToBusy":
+    "Le coéquipier {agent} s’en occupera dès la fin de sa tâche en cours. La réponse arrivera ici.",
   "status.messaging.stopped": "Arrêté.",
   "status.messaging.stop": "Arrêter",
   "status.messaging.approvalTitle": "OpenBot demande une approbation pour continuer.",
@@ -40,6 +49,16 @@ export const messages = {
     "OpenBot est connecté à cette discussion. Mentionnez {bot} ou répondez à un message d’OpenBot pour solliciter les agents.",
   "status.messaging.telegramNotLinked":
     "OpenBot n’est pas connecté à cette discussion. Pour le connecter, ouvrez l’app OpenBot, allez dans Marketplace → Apps → Telegram et sélectionnez « Ajouter à un groupe » ou « Discuter en privé ».",
+  "status.messaging.telegramLinkTaken":
+    "Un autre compte OpenBot est connecté à cette discussion. Pour la connecter à votre OpenBot, déconnectez-la d’abord dans l’autre compte : Marketplace → Apps → Telegram → « Déconnecter ».",
+  "status.messaging.telegramLinkLimit":
+    "Ce serveur OpenBot a atteint le nombre maximal de discussions Telegram. Pour connecter cette discussion, déconnectez-en une autre dans OpenBot : Marketplace → Apps → Telegram.",
+  "status.messaging.telegramLinkExpired":
+    "Ce lien a expiré ou a déjà été utilisé. Dans OpenBot, allez dans Marketplace → Apps → Telegram et sélectionnez à nouveau « Discuter en privé » ou « Ajouter à un groupe ».",
+  "status.messaging.telegramLinkFailed":
+    "OpenBot n’a pas pu connecter cette discussion. Attendez quelques minutes. Ensuite, dans OpenBot, allez dans Marketplace → Apps → Telegram et sélectionnez à nouveau « Ajouter à un groupe » ou « Discuter en privé ».",
+  "status.messaging.telegramLinkRefusedGroup":
+    "OpenBot n’a pas pu connecter ce groupe. Causes possibles : le lien a expiré, le serveur OpenBot a atteint le nombre maximal de discussions, ou un autre compte OpenBot est connecté à ce groupe. Dans OpenBot, allez dans Marketplace → Apps → Telegram et sélectionnez à nouveau « Ajouter à un groupe ».",
   "status.messaging.telegramOrchestratorName": "Orchestrateur Telegram",
   "status.messaging.telegramOrchestratorTitle": "Répond dans Telegram et consulte l’équipe",
   "status.messaging.whatsappNoAgent":
@@ -58,6 +77,9 @@ export const messages = {
     "Un autre OpenBot est associé à ce numéro WhatsApp, vous pouvez donc recevoir deux réponses. Pour corriger cela, ouvrez Appareils connectés dans WhatsApp sur votre téléphone et déconnectez l’OpenBot que vous n’utilisez pas.",
   "status.messaging.whatsappPaused":
     "OpenBot ne répond plus ici pendant 10 minutes : trop de messages sont arrivés en peu de temps. Si un autre OpenBot est associé à ce numéro, ouvrez Appareils connectés dans WhatsApp sur votre téléphone et déconnectez l’OpenBot que vous n’utilisez pas.",
+  "status.messaging.whatsappNotDelivered": "WhatsApp n’a pas accepté cette réponse, la personne ne l’a donc pas reçue.",
+  "status.messaging.whatsappPartlyDelivered":
+    "WhatsApp n’a pas accepté toute cette réponse, la personne n’en a donc reçu qu’une partie.",
   "status.messaging.whatsappOrchestratorName": "Orchestrateur WhatsApp",
   "status.messaging.whatsappOrchestratorTitle": "Répond dans WhatsApp et consulte l’équipe",
 } as const satisfies PartialTranslation<typeof source>;

@@ -61,6 +61,7 @@ plugin({
           readonly webContents = {
             isDestroyed: () => false,
             isLoadingMainFrame: () => false,
+            getURL: () => "app://openbot/index.html",
             mainFrame: { isDestroyed: () => false, detached: false },
             send: () => undefined,
           };
@@ -171,6 +172,7 @@ const teamBrowser: TeamApiBrowser = {
   navigate: unused,
   reload: unused,
   stop: unused,
+  answerPermission: unused,
   takeUserControl: unused,
   startTeach: unused,
   stopTeach: () => [],
@@ -186,7 +188,11 @@ const teamBrowser: TeamApiBrowser = {
   startView: unused,
   dispatchViewInput: unused,
   copyViewSelection: unused,
+  answerViewDialog: unused,
   importSignIn: unused,
+  answerHttpSignIn: unused,
+  changeElementNotes: unused,
+  takeElementNotes: unused,
 };
 const cipher = {
   encrypt: (value: string) => Buffer.from(value, "utf8"),
@@ -296,7 +302,7 @@ try {
     turn += 1;
     createRendererForwarders({
       getMainWindow: () => mainWindow,
-      getChatWindows: () => [],
+      getSecondaryWindows: () => [],
       chatWindowTarget: () => null,
       getAgentService: () => agents ?? null,
       getHostService: () => null,
@@ -308,6 +314,7 @@ try {
       desktopNotificationsEnabled: () => true,
       notificationPreviewEnabled: () => false,
       ownAgentNotificationLevels: () => new Map(),
+      ownNotificationRules: () => null,
     }).forwardAgentEvent(LOCAL_SERVER_ID, {
       type: "turn-completed",
       agentId: setup.agentId,

@@ -1,20 +1,22 @@
 import type { ConversationSubagent, ConversationSubagentStepKind } from "@openbot/contracts/ipc";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import type { LucideIcon } from "lucide-react-native";
-import Brain from "lucide-react-native/icons/brain";
-import Code from "lucide-react-native/icons/code";
-import File from "lucide-react-native/icons/file";
-import Globe from "lucide-react-native/icons/globe";
-import MessageCircle from "lucide-react-native/icons/message-circle";
-import Pencil from "lucide-react-native/icons/pencil";
-import Puzzle from "lucide-react-native/icons/puzzle";
-import Search from "lucide-react-native/icons/search";
-import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import { View } from "react-native";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { useText } from "@/shared/lib/text";
+import {
+  Brain,
+  Code,
+  File,
+  Globe,
+  MessageCircle,
+  type OpenBotIcon,
+  Pencil,
+  Puzzle,
+  Search,
+  TriangleAlert,
+} from "@/shared/ui/icons";
 import {
   SubagentRow,
   SubagentStatusIcon,
@@ -25,7 +27,7 @@ import {
 import { firstParam, useConversationMessage } from "../components/use-conversation-message";
 import { GENERAL_AGENT_TYPE, SUBAGENT_STATE_LABELS, subagentDuration, subagentElapsedMs } from "../model/subagents";
 
-const STEP_ICONS: Record<ConversationSubagentStepKind, LucideIcon> = {
+const STEP_ICONS: Record<ConversationSubagentStepKind, OpenBotIcon> = {
   thinking: Brain,
   text: MessageCircle,
   search: Search,

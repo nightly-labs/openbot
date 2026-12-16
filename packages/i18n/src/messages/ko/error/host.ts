@@ -24,6 +24,7 @@ export const messages = {
   "error.host.timezoneInvalid": "알 수 없는 시간대예요.",
   "error.host.signalHomeUnknown": "이 Signal 서버를 사용할 수 없어요.",
   "error.host.turnLimitInvalid": "올바르지 않은 스레드 한도예요.",
+  "error.host.agentLimitInvalid": "올바르지 않은 에이전트 한도예요.",
   "error.host.maintenanceInterrupted":
     "호스트 유지 관리가 중단되었어요. 다시 시도하기 전에 애플리케이션을 확인하고 호스트 상태를 재설정해 주세요.",
   "error.host.updateFailed":
@@ -32,5 +33,6 @@ export const messages = {
   "error.host.tenantShutdownTimeout": "테넌트 종료 시간이 초과되었어요. 애플리케이션 교체를 시작하지 않았어요.",
   "error.host.tenantHealthMissing":
     "다시 시작한 후 테넌트 상태 보고서가 없거나 비정상이에요. 다른 업데이트를 하기 전에 테넌트 세션을 점검해 주세요.",
+  "error.host.sharedInstructionsInvalid": "이 텍스트가 올바르지 않거나 너무 길어요.",
   "error.host.personalityInvalid": "알 수 없는 응답 스타일이에요.",
 } as const satisfies PartialTranslation<typeof source>;

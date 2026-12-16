@@ -17,6 +17,8 @@ export const messages = {
     "Deze workflow heeft stappen uit een nieuwere OpenBot. Werk OpenBot bij om hem te wijzigen.",
   "error.workflow.nodeUnsupported":
     "Deze versie van OpenBot kan nog geen stappen voor afbeeldingen, bestanden en berichten uitvoeren.",
+  "error.workflow.approvalAlone":
+    "Een goedkeuringsstap kan niet alleen worden uitgevoerd. Voer de workflow uit, of voer hem uit vanaf deze stap.",
   "error.workflow.interrupted": "OpenBot is gestopt terwijl deze stap liep. Voer hem opnieuw uit.",
   "error.workflow.agentMissing": "Kies een agent voor deze stap.",
   "error.workflow.handoffFailed": "OpenBot kon deze stap niet naar de agent sturen.",
@@ -49,11 +51,25 @@ export const messages = {
   "error.workflow.providerBusy": "De provider is bezet. Wacht een paar minuten en voer de stap dan opnieuw uit.",
   "error.workflow.providerOffline":
     "OpenBot kon de provider niet bereiken. Controleer de internetverbinding en voer de stap dan opnieuw uit.",
+  "error.workflow.providerBilling":
+    "Het account heeft geen tegoed, of het abonnement bevat dit model niet. Controleer het abonnement, of kies een ander model.",
+  "error.workflow.modelRefused": "De provider staat dit model niet toe voor dit account. Kies een ander model.",
+  "error.workflow.modelRefusedReason":
+    'Kies een ander model. De provider staat dit model niet toe voor dit account: "{reason}"',
+  "error.workflow.contentBlocked":
+    "De provider heeft de invoer geblokkeerd. Wijzig de invoer of de prompt en voer de stap dan opnieuw uit.",
+  "error.workflow.inputTooLong": "De invoer is te lang voor dit model. Maak hem korter, of kies een ander model.",
+  "error.workflow.requestRefused": "De provider heeft deze stap niet geaccepteerd. Kies een ander model.",
+  "error.workflow.requestRefusedReason":
+    'Kies een ander model. De provider heeft deze stap niet geaccepteerd: "{reason}"',
+  "error.workflow.providerRefused": 'Kies een ander model, of voer de stap opnieuw uit. De provider zei: "{reason}"',
   "error.workflow.modelBusy": "Er loopt een ander verzoek aan het model. Voer de stap zo opnieuw uit.",
   "error.workflow.mediaFailed": "Het model kon de afbeelding of video niet maken. Voer de stap opnieuw uit.",
   "error.workflow.mediaNotMade": "Het model heeft de afbeelding of video niet gemaakt. Het antwoordde: {answer}",
   "error.workflow.pictureMissing": "De afbeelding staat niet meer op de server. Stuur hem opnieuw.",
   "error.workflow.pictureType": "Gebruik een PNG-, JPEG- of WebP-afbeelding.",
+  "error.workflow.assetType":
+    "Gebruik een PNG-, JPEG- of WebP-afbeelding, een MP4- of MOV-video, of een MP3-, M4A-, WAV-, AAC-, OGG- of FLAC-audiobestand.",
   "error.workflow.mediaInputMissing":
     "Een afbeelding van een eerdere stap is niet beschikbaar. Voer die stap opnieuw uit.",
   "error.workflow.mediaEmptyRequest":
@@ -77,6 +93,19 @@ export const messages = {
     "Deze uitvoer werkt op het Slack-bericht dat de run startte. Start de run vanuit een vermelding in Slack, of kies Posten in kanaal.",
   "error.workflow.telegramNoMessage":
     "Deze uitvoer werkt op het Telegram-bericht dat de run startte. Start de run vanuit een vermelding in Telegram, of kies Posten in chat.",
+  "error.workflow.emailNoMessage":
+    "Deze uitvoer beantwoordt de e-mail die de run startte. Start de run vanuit een nieuwe e-mail in deze mailbox, of kies Nieuwe e-mail.",
+  "error.workflow.emailNoRecipient": "Voeg een adres toe in Aan.",
+  "error.workflow.emailNoSubject": "Voeg een onderwerp toe aan de e-mail.",
+  "error.workflow.emailMailboxGone": "De mailbox van deze uitvoer is verwijderd. Kies opnieuw een mailbox.",
+  "error.workflow.emailOff":
+    "OpenBot kan nu geen verbinding maken met de mailbox. Controleer de mailbox in E-mail en probeer het opnieuw.",
+  "error.workflow.emailRefused":
+    "De mailserver heeft de e-mail geweigerd. Controleer de adressen en de grootte van de e-mail.",
+  "error.workflow.emailUncertain":
+    "De e-mail is onderweg gestopt. Mogelijk is hij verstuurd. Kijk in de map Verzonden voordat je het opnieuw probeert.",
+  "error.workflow.emailDisabled":
+    "E-mail staat uit op deze server. Een eigenaar of beheerder kan het aanzetten in de serverinstellingen.",
   "error.workflow.outputConnectionOff":
     "De berichtenverbinding van deze uitvoer staat uit of is verwijderd. Kies opnieuw een plek.",
   "error.workflow.outputNotRunning": "De berichtenverbinding draait nu niet. Probeer het opnieuw als hij draait.",

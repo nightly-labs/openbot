@@ -48,7 +48,8 @@ export const messages = {
   "error.skill.publishUntracked":
     "{name} a été installée avant le suivi exact des versions. Mettez-la à jour ou réparez-la avant la publication.",
   "error.skill.tooManySkills": "Un agent peut avoir jusqu’à {limit} compétences.",
-  "error.skill.unmanagedExists": "Une compétence non gérée existe déjà à l’emplacement {path}.",
+  "error.skill.ownSkillExists":
+    "Cet agent a déjà sa propre compétence nommée {slug}. Demandez à l’agent de renommer ou de supprimer cette compétence, puis ajoutez de nouveau cette compétence.",
   "error.skill.managedSlug":
     "OpenBot donne à chaque agent sa propre compétence {slug}. Donnez un autre nom à cette compétence.",
   "error.skill.templateMarkdownTooLarge": "{name} : SKILL.md dépasse 64 Ko. Raccourcissez-le avant la publication.",
@@ -57,6 +58,10 @@ export const messages = {
     "Cette compétence locale n’existe pas. Vérifiez son ID dans la liste des compétences locales.",
   "error.skill.localRevisionNotFound":
     "Cette compétence locale n’a pas de révision {revision}. Sa dernière révision est {latest}.",
+  "error.skill.localRevisionAhead":
+    "La révision {revision} de cette compétence n’existe pas encore. Sa dernière révision est {latest}. Mettez expectedRevision à {latest}.",
+  "error.skill.localRevisionChanged":
+    "Cette compétence a changé après la révision {revision}. Sa dernière révision est {latest}. Lisez-la avant de la réviser.",
   "error.skill.localNameTaken": "Une compétence locale porte déjà ce nom. Révisez-la plutôt.",
   "error.skill.localNameClash":
     "Ce nom et la compétence locale « {name} » donnent tous deux « {slug} ». Pour modifier cette compétence, révisez-la. Pour ajouter une compétence, changez les lettres latines ou les chiffres de ce nom.",

@@ -1,4 +1,5 @@
 import {
+  type AgentTask,
   applyWorkflowFolderAction,
   EMPTY_WORKFLOW_FOLDERS,
   isWorkflowStepKind,
@@ -7,9 +8,12 @@ import {
   prunedWorkflowFolders,
   type StartWorkflowRunInput,
   WORKFLOW_AUTO_VERSION_INTERVAL_MS,
+  WORKFLOW_BUILDER_AGENT_ID,
   WORKFLOW_FORMAT,
   WORKFLOW_MAX_VERSIONS,
   WORKFLOW_MEDIA_MODELS,
+  type WorkflowBuilderRuntime,
+  type WorkflowBuilderSession,
   type WorkflowDetail,
   type WorkflowFoldersSnapshot,
   type WorkflowGitHubCatalog,
@@ -37,6 +41,7 @@ import {
 import { sourceText } from "@openbot/i18n/source";
 import { nextValidRoutineOccurrence } from "@openbot/team-client/routine-schedule";
 import { workflowMediaCreditsOf, workflowMediaProvidersOf } from "@openbot/team-client/workflow-decoding";
+import { mockWebhookUrlToken } from "./mock-events";
 
 const PREVIEW_HOOKS = "https://hooks.openbot.run/wf";
 
@@ -209,7 +214,7 @@ export function mockWorkflows(
         {
           nodeId: node.id,
           type,
-          nextDueAt: type === "schedule" && node.schedule ? nextDue(node) : null,
+          nextDueAt: type === "schedule" && node.schedule && !pausedIds.has(id) ? nextDue(node) : null,
           webhookUrl: type === "webhook" && webhooks.has(`${id}/${node.id}`) ? `${PREVIEW_HOOKS}/${node.id}` : null,
         },
       ];
@@ -485,8 +490,46 @@ export function mockWorkflows(
 
   let folders: WorkflowFoldersSnapshot = structuredClone(EMPTY_WORKFLOW_FOLDERS);
   const currentFolders = () => prunedWorkflowFolders(folders, new Set(records.keys()));
+  const builderTasks = new Map<string, AgentTask>();
+  let builderRuntime: WorkflowBuilderRuntime = { provider: "codex", model: "gpt-6-luna", reasoningEffort: "low" };
+  const builderSession = (workflowId: string): WorkflowBuilderSession => {
+    record(workflowId);
+    const task = builderTasks.get(workflowId);
+    return { agentId: WORKFLOW_BUILDER_AGENT_ID, ...builderRuntime, task: task ? structuredClone(task) : null };
+  };
+  const builderTask = (workflowId: string): AgentTask => {
+    const now = stamp();
+    const task: AgentTask = builderTasks.get(workflowId) ?? {
+      id: crypto.randomUUID(),
+      agentId: WORKFLOW_BUILDER_AGENT_ID,
+      threadId: crypto.randomUUID(),
+      origin: "user",
+      title: record(workflowId).detail.summary.title,
+      state: "idle",
+      outcome: null,
+      hold: null,
+      activeTurnId: null,
+      progress: null,
+      error: null,
+      queuedMessages: [],
+      createdAt: now,
+      updatedAt: now,
+      closedAt: null,
+    };
+    const updated = { ...task, updatedAt: now, closedAt: null };
+    builderTasks.set(workflowId, updated);
+    return structuredClone(updated);
+  };
   return {
+    builderOpen: async (input) => builderSession(input.workflowId),
+    builderSend: async (input) => builderTask(input.workflowId),
+    builderRuntime: async ({ workflowId, ...runtime }) => {
+      record(workflowId);
+      builderRuntime = runtime;
+      return builderSession(workflowId);
+    },
     folders: async () => structuredClone(currentFolders()),
+    setSpot: async () => undefined,
     folderAction: async (action) => {
       const current = currentFolders();
       const next = applyWorkflowFolderAction(current, action, { workflowIds: new Set(records.keys()) });
@@ -642,7 +685,7 @@ export function mockWorkflows(
       webhooks.add(`${input.workflowId}/${input.nodeId}`);
       detail.triggers = triggersOf(input.workflowId, detail.graph);
       emit(input.workflowId);
-      return { secret: `whsec_preview_${crypto.randomUUID()}` };
+      return { secret: `whsec_preview_${crypto.randomUUID()}`, urlToken: mockWebhookUrlToken() };
     },
     keepPicture: async (draftId) => draftId,
     mediaProviders: async () =>

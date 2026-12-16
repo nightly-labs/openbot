@@ -19,6 +19,7 @@ export const messages = defineMessages("mobile.link", {
   "mobile.link.plugin.view": "View plugin",
   "mobile.link.unavailable.title": "Link unavailable",
   "mobile.link.unavailable.description": "This link is invalid, is no longer available, or is not supported on mobile.",
+  "mobile.link.unavailable.home": "Go to home",
   "mobile.link.template.signInTitle": "Sign in to add this agent",
   "mobile.link.template.signInDescription":
     "Scan the QR code in OpenBot on your computer. Then you can review the agent before you add it.",

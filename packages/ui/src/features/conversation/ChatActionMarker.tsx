@@ -1,4 +1,5 @@
 import type { AgentProviderId } from "@openbot/contracts/agent-providers";
+import { GOOGLE_APP_NAMES } from "@openbot/contracts/google-apps-usage";
 import type { QueueDeliveryStatus, WithdrawFeedbackStatus } from "@openbot/contracts/ipc";
 import type { AppFormat, AppTextKey, AppTranslate } from "@openbot/i18n";
 import {
@@ -16,6 +17,7 @@ import {
   MarkerContent,
   MarkerIcon,
   MessageCircle,
+  MessagesSquare,
   Play,
   Puzzle,
   TriangleAlert,
@@ -48,6 +50,7 @@ interface ChatActionMarkerProps {
   onOpenSkill?: ((skill: { skillId: string }) => void) | undefined;
   routineAvailable?: boolean | undefined;
   onSelectAgent: (agentId: string, tabId?: string) => void;
+  threadTitle?: ((taskId: string) => string | undefined) | undefined;
   onOpenRoutine?: ((routine: { routineId: string; name: string }) => void) | undefined;
   openRoutineThread?: ((routineId: string) => (() => void) | undefined) | undefined;
   routineRunFailure?: ((runId: string) => string | undefined) | undefined;
@@ -61,6 +64,7 @@ interface ChatActionMarkerProps {
   instructions?: AgentInstructionsFileCalls | undefined;
   onOpenInstructions?: ((agentId: string) => void) | undefined;
   onSignInProvider?: ((provider: AgentProviderId) => void) | undefined;
+  onKeepWorking?: (() => void) | undefined;
 }
 
 export type ChangeMarkerActions = Pick<ChatActionMarkerProps, "onOpenSkill" | "instructions" | "onOpenInstructions">;
@@ -130,6 +134,7 @@ export function ChatActionMarker(props: ChatActionMarkerProps) {
                       onOpenSkill={props.onOpenSkill}
                       routineAvailable={props.routineAvailable}
                       onSelectAgent={props.onSelectAgent}
+                      threadTitle={props.threadTitle}
                       onOpenRoutine={props.onOpenRoutine}
                       openRoutineThread={props.openRoutineThread}
                       routineRunFailure={props.routineRunFailure}
@@ -141,6 +146,7 @@ export function ChatActionMarker(props: ChatActionMarkerProps) {
                       instructions={props.instructions}
                       onOpenInstructions={props.onOpenInstructions}
                       onSignInProvider={props.onSignInProvider}
+                      onKeepWorking={props.onKeepWorking}
                     />
                   )}
                 </Show>
@@ -194,6 +200,7 @@ export function ChatActionMarker(props: ChatActionMarkerProps) {
           agents={props.agents}
           drawnMessageCount={drawnEntryCount}
           onSelectAgent={props.onSelectAgent}
+          threadTitle={props.threadTitle}
           onToggleAgentMessage={props.onToggleAgentMessage}
           agentMessageText={props.agentMessageText}
         />
@@ -218,6 +225,7 @@ function MarkerGroup(
     agents: AgentProfile[];
     routineAvailable?: boolean | undefined;
     onSelectAgent: (agentId: string, tabId?: string) => void;
+    threadTitle?: ((taskId: string) => string | undefined) | undefined;
     onOpenRoutine?: ((routine: { routineId: string; name: string }) => void) | undefined;
     expanded?: boolean | undefined;
     onToggle?: (() => void) | undefined;
@@ -271,6 +279,7 @@ function MarkerGroup(
                         agents={props.agents}
                         routineAvailable={props.routineAvailable}
                         onSelectAgent={props.onSelectAgent}
+                        threadTitle={props.threadTitle}
                         onOpenRoutine={props.onOpenRoutine}
                         onToggleAgentMessage={props.onToggleAgentMessage}
                         agentMessageText={props.agentMessageText}
@@ -298,6 +307,7 @@ function AgentMessageGroupMarker(
     agents: AgentProfile[];
     drawnMessageCount: number;
     onSelectAgent: (agentId: string, tabId?: string) => void;
+    threadTitle?: ((taskId: string) => string | undefined) | undefined;
   },
 ) {
   const { t, format } = useText();
@@ -326,6 +336,7 @@ function AgentMessageGroupMarker(
       drawnCount={props.drawnMessageCount}
       agents={props.agents}
       onSelectAgent={props.onSelectAgent}
+      threadTitle={props.threadTitle}
       onToggleAgentMessage={props.onToggleAgentMessage}
       agentMessageText={props.agentMessageText}
       summary={(control) => (
@@ -498,6 +509,17 @@ function SingleChatActionMarker(
           <Show when={props.marker.kind === "agent-message" && props.marker}>
             {(marker) => <AgentTarget marker={marker()} agents={props.agents} onSelectAgent={props.onSelectAgent} />}
           </Show>
+          <Show when={senderThread(props.marker, props.threadTitle)}>
+            {(thread) => (
+              <ActionTarget
+                available
+                name={thread().title}
+                icon={MessagesSquare}
+                actionLabel={t("chat.marker.openThread", { name: thread().title })}
+                onOpen={() => props.onSelectAgent(thread().agentId, thread().taskId)}
+              />
+            )}
+          </Show>
           <Show when={props.marker.kind === "routine-lifecycle" && props.marker}>
             {(marker) => (
               <RoutineTarget
@@ -559,6 +581,17 @@ function SingleChatActionMarker(
                 name={t("provider.action.signIn")}
                 icon={LogIn}
                 onOpen={() => props.onSignInProvider?.(marker().provider)}
+              />
+            )}
+          </Show>
+          <Show when={props.marker.kind === "plan-continuation" && props.marker.stopped && props.onKeepWorking}>
+            {(keepWorking) => (
+              <ActionTarget
+                available
+                actionLabel={t("chat.marker.keepWorking")}
+                name={t("chat.marker.keepWorking")}
+                icon={Play}
+                onOpen={keepWorking()}
               />
             )}
           </Show>
@@ -1038,6 +1071,15 @@ function skillInstallCount(marker: SingleChatActionMarkerModel): number | undefi
   return count > 1 ? count : undefined;
 }
 
+function senderThread(
+  marker: SingleChatActionMarkerModel,
+  threadTitle: ((taskId: string) => string | undefined) | undefined,
+) {
+  if (marker.kind !== "agent-message" || marker.direction !== "incoming" || !marker.senderTaskId) return undefined;
+  const title = threadTitle?.(marker.senderTaskId);
+  return title ? { agentId: marker.sourceAgentId, taskId: marker.senderTaskId, title } : undefined;
+}
+
 function instructionsChange(
   marker: SingleChatActionMarkerModel,
   calls: AgentInstructionsFileCalls | undefined,
@@ -1058,6 +1100,7 @@ function markerLabel(
     marker.kind === "channel-change" ||
     marker.kind === "vault-change" ||
     marker.kind === "plan-continuation" ||
+    marker.kind === "no-answer" ||
     marker.kind === "instructions-change" ||
     marker.kind === "sign-in-failure"
   )
@@ -1065,6 +1108,15 @@ function markerLabel(
   if (marker.kind === "context-reset") return t("chat.marker.contextReset");
   if (marker.kind === "marketplace-suggestion") return t("chat.marker.marketplaceSuggestion");
   if (marker.kind === "setting-link") return t("chat.marker.settingLink");
+  if (marker.kind === "google-apps-stop")
+    return marker.stop === "limit"
+      ? t("chat.marker.googleAppsLimit", { app: GOOGLE_APP_NAMES[marker.app] })
+      : t("chat.marker.googleAppsCredits", { app: GOOGLE_APP_NAMES[marker.app] });
+  if (marker.kind === "dashboard-page") return t("chat.marker.dashboardPage");
+  if (marker.kind === "custom-widget")
+    return marker.action === "created"
+      ? t("chat.marker.customWidgetCreated", { name: marker.name })
+      : t("chat.marker.customWidgetUpdated", { name: marker.name });
   if (marker.kind === "skill-suggestion") return t("chat.marker.skillSuggestion");
   if (marker.kind === "mcp-sign-in") return t("chat.marker.mcpSignIn");
   if (marker.kind === "server-install") return t("chat.marker.serverInstall");
@@ -1144,12 +1196,16 @@ function markerAccessibleLabel(
     marker.kind === "context-reset" ||
     marker.kind === "marketplace-suggestion" ||
     marker.kind === "setting-link" ||
+    marker.kind === "google-apps-stop" ||
+    marker.kind === "dashboard-page" ||
+    marker.kind === "custom-widget" ||
     marker.kind === "mcp-sign-in" ||
     marker.kind === "server-install" ||
     marker.kind === "model-switch" ||
     marker.kind === "channel-change" ||
     marker.kind === "vault-change" ||
     marker.kind === "plan-continuation" ||
+    marker.kind === "no-answer" ||
     marker.kind === "instructions-change" ||
     marker.kind === "sign-in-failure"
   )

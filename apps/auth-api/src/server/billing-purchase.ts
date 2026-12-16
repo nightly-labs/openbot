@@ -1,4 +1,5 @@
 import type { BillingCurrency, BillingInterval, BillingPlanId } from "@openbot/contracts/billing";
+import type { parseConfiguredServer } from "@openbot/contracts/configured-server";
 import type { LicenseTier } from "@openbot/contracts/license";
 import { Effect } from "effect";
 import type { BillingAction, PlanEndReason } from "./account-analytics";
@@ -31,10 +32,23 @@ interface PurchaseTerms {
 }
 
 export type BillingPurchaseDetails =
-  | (PurchaseTerms & { product: "server"; plan: BillingPlanId })
+  | (PurchaseTerms & {
+      product: "server";
+      plan: BillingPlanId;
+      custom?: { serverId: string; order: NonNullable<ReturnType<typeof parseConfiguredServer>> };
+    })
   | (PurchaseTerms & { product: "license"; tier: LicenseTier; users: number; bundle: boolean });
 
 export type BillingPurchase = BillingPurchaseDetails & { email: string };
+
+export interface CreditPurchase {
+  email: string;
+  credits: number;
+  currency: BillingCurrency;
+  amount: number | null;
+  wallet: "personal" | "server";
+  serverId: string | null;
+}
 
 export function subscriptionEnd(subscription: StripeSubscription): number | null {
   return typeof subscription.cancel_at === "number"
@@ -94,6 +108,20 @@ const EVENT_TEXT = {
 
 export function purchaseAlertText(purchase: BillingPurchase): string {
   const event = purchase.event === "started" && purchase.trial ? "🧪 **Trial**" : EVENT_TEXT[purchase.event];
+  if (purchase.product === "server" && purchase.custom) {
+    const { serverId, order } = purchase.custom;
+    return alertLine(`${event} custom server`, [
+      alertCode(purchase.email),
+      order.location.code,
+      order.machine.product,
+      `${order.machine.cpu} vCPU`,
+      `${order.machine.ram} GB RAM`,
+      `${order.storageGb} GB NVMe (+${order.disk} GB)`,
+      alertAmount(purchase.amount, purchase.currency, purchase.interval),
+      alertCode(serverId),
+      ...purchaseNote(purchase),
+    ]);
+  }
   const plan =
     purchase.product === "server"
       ? [purchase.plan]
@@ -103,6 +131,15 @@ export function purchaseAlertText(purchase: BillingPurchase): string {
     ...plan,
     alertAmount(purchase.amount, purchase.currency, purchase.interval),
     ...purchaseNote(purchase),
+  ]);
+}
+
+export function creditPurchaseAlertText(purchase: CreditPurchase): string {
+  return alertLine("💳 **Credits purchased**", [
+    alertCode(purchase.email),
+    `${purchase.credits} credits`,
+    alertAmount(purchase.amount, purchase.currency),
+    purchase.wallet === "server" ? `server ${alertCode(purchase.serverId ?? "unknown")}` : "personal wallet",
   ]);
 }
 

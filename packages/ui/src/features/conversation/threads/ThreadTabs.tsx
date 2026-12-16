@@ -1,25 +1,16 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import {
-  Archive,
-  ArrowRightToLine,
-  CircleX,
-  ContextMenu,
-  Input,
-  PanelRight,
-  PencilLine,
-  SlidingTabs,
-  Trash2,
-  X,
-} from "@openbot/ui";
+import { ContextMenu, Input, SlidingTabs, X } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, flush, onSettled, Show } from "solid-js";
+import { createDragScrollStep } from "../../../components/createDragScroll";
 import { modelPickerFit } from "../model-picker-fit";
 import { ThreadStatusText, ThreadTabIcon, threadAttention } from "./ThreadStatusMark";
 import { ThreadTabGhost } from "./ThreadTabGhost";
+import { ThreadTabMenuItems } from "./ThreadTabMenuItems";
 import { ThreadTitle } from "./ThreadTitle";
 import { setCarriedThreadTab, sidePanelTabRow, swallowNextClick } from "./thread-tab-drag";
-import { MAIN_THREAD_ID, type ThreadHeaderProps, type ThreadItem, threadBusy } from "./thread-types";
+import { MAIN_THREAD_ID, type ThreadHeaderProps, type ThreadItem } from "./thread-types";
 
 const FADE = 24;
 const DRAG_START = 4;
@@ -54,7 +45,7 @@ function renamable(props: ThreadHeaderProps, thread: ThreadItem | undefined): bo
 
 function ThreadTab(props: {
   thread: ThreadItem;
-  icon: (() => JSX.Element) | undefined;
+  icon: ((id: string) => JSX.Element) | undefined;
   menuOpen: boolean;
   onClose: () => void;
   onMove: (step: -1 | 1) => void;
@@ -115,11 +106,15 @@ function ThreadTab(props: {
         }}
       >
         <span class="agent-threads-tab-icon">
-          <ThreadTabIcon status={props.thread.status} unread={props.thread.unread} idle={props.icon} />
+          <ThreadTabIcon
+            status={props.thread.status}
+            unread={props.thread.unread}
+            idle={() => props.icon?.(props.thread.id)}
+          />
         </span>
         <X class="agent-threads-tab-x" />
       </span>
-      <ThreadTitle class="agent-threads-tab-title" title={props.thread.title} />
+      <ThreadTitle class="agent-threads-tab-title" title={props.thread.title} naming={props.thread.naming} />
       <ThreadStatusText status={props.thread.status} unread={props.thread.unread} />
     </SlidingTabs.Trigger>
   );
@@ -285,7 +280,8 @@ export function ThreadTabs(props: ThreadHeaderProps) {
       setCarriedThreadTab(away && thread ? { thread, from: "chat", x: current.x, y } : null);
       return away;
     };
-    const autoScroll = () => {
+    const scrollStep = createDragScrollStep();
+    const autoScroll = (time: number) => {
       const current = drag;
       if (!current?.moving) return;
       if (current.away) {
@@ -299,8 +295,9 @@ export function ThreadTabs(props: ThreadHeaderProps) {
           : current.x > box.right - DRAG_EDGE
             ? (current.x - box.right + DRAG_EDGE) / 3
             : 0;
-      if (speed !== 0) {
-        element.scrollLeft += Math.max(-DRAG_SCROLL_MAX, Math.min(DRAG_SCROLL_MAX, speed));
+      const step = scrollStep(Math.max(-DRAG_SCROLL_MAX, Math.min(DRAG_SCROLL_MAX, speed)), time);
+      if (step !== 0) {
+        element.scrollLeft += step;
         follow(current);
       }
       current.frame = requestAnimationFrame(autoScroll);
@@ -321,26 +318,35 @@ export function ThreadTabs(props: ThreadHeaderProps) {
     const onDragEnd = (event: PointerEvent) => {
       const current = drag;
       if (!current || event.pointerId !== current.pointerId) return;
+      endDrag(current, event.type === "pointercancel");
+    };
+    const onDragKey = (event: KeyboardEvent) => {
+      const current = drag;
+      if (event.key !== "Escape" || !current?.moving) return;
+      event.preventDefault();
+      event.stopPropagation();
+      endDrag(current, true);
+    };
+    const endDrag = (current: TabDrag, cancelled: boolean) => {
       drag = null;
       window.removeEventListener("pointermove", onDragMove);
       window.removeEventListener("pointerup", onDragEnd);
       window.removeEventListener("pointercancel", onDragEnd);
+      window.removeEventListener("keydown", onDragKey, true);
       if (!current.moving) return;
       cancelAnimationFrame(current.frame);
       element.removeAttribute("data-dragging");
       element.querySelector("[data-dragged]")?.removeAttribute("data-dragged");
       setCarriedThreadTab(null);
       swallowNextClick();
-      if (current.away && event.type !== "pointercancel") {
+      if (current.away && !cancelled) {
         setDragged(null);
         props.onMoveToSide?.(current.id);
         return;
       }
       reorder(
         current.id,
-        event.type === "pointercancel"
-          ? tabElements().findIndex((tab) => tab.dataset.threadId === current.id)
-          : current.target,
+        cancelled ? tabElements().findIndex((tab) => tab.dataset.threadId === current.id) : current.target,
       );
     };
     const onDragStart = (event: PointerEvent) => {
@@ -363,6 +369,7 @@ export function ThreadTabs(props: ThreadHeaderProps) {
       window.addEventListener("pointermove", onDragMove);
       window.addEventListener("pointerup", onDragEnd);
       window.addEventListener("pointercancel", onDragEnd);
+      window.addEventListener("keydown", onDragKey, true);
     };
 
     const onWheel = (event: WheelEvent) => {
@@ -403,6 +410,7 @@ export function ThreadTabs(props: ThreadHeaderProps) {
       window.removeEventListener("pointermove", onDragMove);
       window.removeEventListener("pointerup", onDragEnd);
       window.removeEventListener("pointercancel", onDragEnd);
+      window.removeEventListener("keydown", onDragKey, true);
       if (drag) cancelAnimationFrame(drag.frame);
       if (drag?.away) setCarriedThreadTab(null);
       picker?.stop();
@@ -456,17 +464,7 @@ export function ThreadTabs(props: ThreadHeaderProps) {
   };
   const target = () => threadOf(menuTarget()) ?? threadOf(props.activeId);
   const targetId = () => target()?.id ?? props.activeId;
-  const targetIndex = () => props.tabs.findIndex((thread) => thread.id === targetId());
-  const hasOthers = () => props.tabs.some((thread) => thread.id !== targetId());
-  const hasTabsToTheRight = () => targetIndex() < props.tabs.length - 1;
-  const isSide = () => target()?.kind === "side";
-  const targetBusy = () => {
-    const thread = target();
-    return thread ? threadBusy(thread.status) : false;
-  };
   const canRename = () => renamable(props, target());
-  const canDelete = () => isSide() && props.onDelete !== undefined;
-  const canMoveToSide = () => isSide() && props.onMoveToSide !== undefined;
   const isMenuTarget = (id: string) => menuOpen() && menuTarget() === id;
   const openChosen = (id: string) => {
     if (choosing) props.onOpen(id);
@@ -528,53 +526,11 @@ export function ThreadTabs(props: ThreadHeaderProps) {
             class="agent-threads-tab-menu"
             aria-label={props.tabText?.actions ?? t("conversation.threads.actions")}
           >
-            <Show when={canRename()}>
-              <ContextMenu.Item onSelectAfterClose={() => startRename(targetId())}>
-                <PencilLine class="agent-context-icon size-4" aria-hidden="true" />
-                <span>{t("common.rename")}</span>
-              </ContextMenu.Item>
-              <ContextMenu.Separator />
-            </Show>
-            <Show when={canMoveToSide()}>
-              <ContextMenu.Item onSelect={() => props.onMoveToSide?.(targetId())}>
-                <PanelRight class="agent-context-icon size-4" aria-hidden="true" />
-                <span>{t("conversation.threads.toSide")}</span>
-              </ContextMenu.Item>
-              <ContextMenu.Separator />
-            </Show>
-            <ContextMenu.Item onSelect={() => props.onClose(targetId())}>
-              <X class="agent-context-icon size-4" aria-hidden="true" />
-              <span>{t("conversation.threads.closeTab")}</span>
-            </ContextMenu.Item>
-            <ContextMenu.Item disabled={!hasOthers()} onSelect={() => props.onCloseOthers(targetId())}>
-              <CircleX class="agent-context-icon size-4" aria-hidden="true" />
-              <span>{t("conversation.threads.closeOthers")}</span>
-            </ContextMenu.Item>
-            <ContextMenu.Item disabled={!hasTabsToTheRight()} onSelect={() => props.onCloseToTheRight(targetId())}>
-              <ArrowRightToLine class="agent-context-icon size-4" aria-hidden="true" />
-              <span>{t("conversation.threads.closeRight")}</span>
-            </ContextMenu.Item>
-            <Show when={isSide() && (props.onArchive !== undefined || canDelete())}>
-              <ContextMenu.Separator />
-              <Show when={props.onArchive}>
-                {(archive) => (
-                  <ContextMenu.Item disabled={targetBusy()} onSelect={() => archive()(targetId())}>
-                    <Archive class="agent-context-icon size-4" aria-hidden="true" />
-                    <span>{t("conversation.threads.archive")}</span>
-                  </ContextMenu.Item>
-                )}
-              </Show>
-              <Show when={canDelete()}>
-                <ContextMenu.Item
-                  class="ui-action-menu-danger"
-                  disabled={targetBusy() || target()?.status.kind === "queued"}
-                  onSelect={() => props.onDelete?.(targetId())}
-                >
-                  <Trash2 class="agent-context-icon size-4" aria-hidden="true" />
-                  <span>{t("common.delete")}</span>
-                </ContextMenu.Item>
-              </Show>
-            </Show>
+            <ThreadTabMenuItems
+              header={props}
+              threadId={targetId()}
+              onRename={canRename() ? () => startRename(targetId()) : undefined}
+            />
           </ContextMenu.Content>
         </ContextMenu.Portal>
       </ContextMenu.Root>

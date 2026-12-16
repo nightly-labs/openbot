@@ -1,13 +1,27 @@
-import type { AgentTasksSnapshot, ConversationSnapshot } from "@openbot/contracts/ipc";
+import type { AgentTasksSnapshot, ConversationMessage, ConversationSnapshot } from "@openbot/contracts/ipc";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import ArrowDown from "lucide-react-native/icons/arrow-down";
-import Puzzle from "lucide-react-native/icons/puzzle";
-import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, View } from "react-native";
+import {
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import {
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  Pressable,
+  View,
+} from "react-native";
 import type { KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
 import Animated, {
   Easing,
@@ -19,13 +33,21 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
+import { channelTaskActivities } from "@/features/channels/model/channel-task-actions";
+import { useRemoteChatContent } from "@/features/servers/model/use-remote-chat-content";
+import { useThreadOlderMessages } from "@/features/servers/model/use-thread-older-messages";
 import { useTurnStepLinesOf } from "@/features/workspace/components/use-agent-activity";
-import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
+import {
+  useMobileWorkspaceActions,
+  useMobileWorkspaceSelector,
+} from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
+import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { isIOS } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
+import { ArrowDown, ChevronDown, ChevronRight, Puzzle } from "@/shared/ui/icons";
 import { ChatMarkdown } from "../components/chat-markdown";
 import { turnDuration } from "../components/chat-turn-steps-row";
 import { firstParam, useAgentConversation } from "../components/use-conversation-message";
@@ -81,6 +103,38 @@ function useElapsedSeconds(startedAt: number | null, running: boolean): number |
   return startedAt === null ? null : Math.max(0, Math.round((now - startedAt) / 1000));
 }
 
+function StepError({ error, muted }: { error: string; muted: string }) {
+  const { t } = useText();
+  const [open, setOpen] = useState(false);
+  const Chevron = open ? ChevronDown : ChevronRight;
+  return (
+    <View className="mt-1.5 gap-1.5">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        hitSlop={8}
+        className="flex-row items-center gap-1 self-start py-0.5"
+        onPress={() => {
+          void haptics.selection();
+          setOpen((current) => !current);
+        }}
+      >
+        <Chevron size={12} color={muted} />
+        <Typography.Paragraph type="body-xs" className="font-medium text-muted">
+          {open ? t("mobile.chat.thinking.hideError") : t("mobile.chat.thinking.showError")}
+        </Typography.Paragraph>
+      </Pressable>
+      {open ? (
+        <View className="rounded-xl bg-control px-3 py-2.5">
+          <Typography.Paragraph type="body-xs" selectable className="font-mono text-muted">
+            {error}
+          </Typography.Paragraph>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 interface TimelineStepProps {
   step: TurnThinkingStep;
   last: boolean;
@@ -90,11 +144,13 @@ interface TimelineStepProps {
   accent: string;
   rail: string;
   reducedMotion: boolean;
+  remoteContent: boolean;
   onLayout: (id: string, y: number) => void;
 }
 
 function sameStep(left: TurnThinkingStep, right: TurnThinkingStep): boolean {
   if (left.id !== right.id || left.kind !== right.kind || left.text !== right.text) return false;
+  if (left.kind === "progress" && right.kind === "progress") return left.error === right.error;
   return left.kind !== "thought" || right.kind !== "thought" || left.streaming === right.streaming;
 }
 
@@ -108,6 +164,7 @@ const TimelineStep = memo(
     accent,
     rail,
     reducedMotion,
+    remoteContent,
     onLayout,
   }: TimelineStepProps) {
     const { sourceText } = useText();
@@ -139,13 +196,17 @@ const TimelineStep = memo(
               streaming={step.streaming}
               finished={!step.streaming}
               animationEnabled={step.streaming}
-              selectable
+              selectable={isIOS || !step.streaming}
               linkFavicons={false}
+              remoteContent={remoteContent}
             />
           ) : (
-            <Typography.Paragraph type="body-sm" className="text-muted">
-              {sourceText(step.text)}
-            </Typography.Paragraph>
+            <>
+              <Typography.Paragraph type="body-sm" className="text-muted">
+                {sourceText(step.text)}
+              </Typography.Paragraph>
+              {step.error ? <StepError error={step.error} muted={muted} /> : null}
+            </>
           )}
         </View>
       </Animated.View>
@@ -160,12 +221,82 @@ const TimelineStep = memo(
     left.accent === right.accent &&
     left.rail === right.rail &&
     left.reducedMotion === right.reducedMotion &&
+    left.remoteContent === right.remoteContent &&
     left.onLayout === right.onLayout,
 );
 
-function useTurnConversation(agentId: string, serverId: string, taskId: string | undefined) {
+interface TurnConversation {
+  messages: readonly ConversationMessage[];
+  activeTurnId: string | null;
+  hasOlder: boolean;
+  olderLoading: boolean;
+  olderError: boolean;
+  loadOlder: () => Promise<unknown>;
+  agentId?: string;
+}
+
+function useChannelTurnConversation(
+  serverId: string,
+  channelId: string | undefined,
+  turnId: string,
+): TurnConversation | null {
+  const { channelStore } = useMobileWorkspaceActions();
+  const subscribe = useCallback(
+    (listener: () => void) => (channelId === undefined ? () => undefined : channelStore.subscribe(serverId, listener)),
+    [channelStore, serverId, channelId],
+  );
+  const view = useSyncExternalStore(
+    subscribe,
+    useCallback(
+      () => (channelId === undefined ? undefined : channelStore.channelView(serverId, channelId)),
+      [channelStore, serverId, channelId],
+    ),
+  );
+  useEffect(
+    () => (channelId === undefined ? undefined : channelStore.observe(serverId, channelId)),
+    [channelStore, serverId, channelId],
+  );
+  const [older, setOlder] = useState<"idle" | "loading" | "failed">("idle");
+  const loadOlder = useCallback(async () => {
+    if (channelId === undefined) return;
+    setOlder("loading");
+    try {
+      await channelStore.older(serverId, channelId);
+      setOlder("idle");
+    } catch (error) {
+      setOlder("failed");
+      throw error;
+    }
+  }, [channelStore, serverId, channelId]);
+  const page = view?.page;
+  const leadAgentId = (view?.summary ?? page?.channel)?.leadAgentId ?? null;
+  return useMemo(() => {
+    if (channelId === undefined) return null;
+    const entries = page?.messages ?? [];
+    const shown = entries.filter((entry) => !(entry.superseded && entry.message.itemType === "commentary"));
+    const agentId = entries.find((entry) => entry.author.kind === "agent" && entry.message.turnId === turnId)?.author
+      .id;
+    const latestTurn = entries.findLast((entry) => entry.author.id === agentId && entry.message.turnId)?.message.turnId;
+    const running = channelTaskActivities(page?.tasks ?? [], entries, leadAgentId).some(
+      (activity) => activity.agentId === agentId && (activity.turnId ?? latestTurn) === turnId,
+    );
+    return {
+      messages: shown.map((entry) => entry.message),
+      activeTurnId: agentId && running ? turnId : null,
+      hasOlder: page?.olderCursor != null,
+      olderLoading: older === "loading",
+      olderError: older === "failed",
+      loadOlder,
+      agentId,
+    };
+  }, [channelId, page, leadAgentId, turnId, older, loadOlder]);
+}
+
+function useTurnConversation(agentId: string, serverId: string, taskId: string | undefined): TurnConversation {
   const queryScope = useQueryScope();
   const conversation = useAgentConversation(agentId);
+  const loadOlderMessages = useMobileWorkspaceSelector((current) => current.loadOlderMessages);
+  const loadOlder = useCallback(() => loadOlderMessages(agentId, serverId), [loadOlderMessages, agentId, serverId]);
   const taskConversation = useQuery<ConversationSnapshot>({
     queryKey: queryKeys.agentTaskConversation(queryScope, serverId, taskId ?? ""),
     queryFn: skipToken,
@@ -174,6 +305,13 @@ function useTurnConversation(agentId: string, serverId: string, taskId: string |
     queryKey: queryKeys.agentTasks(queryScope, serverId, agentId),
     queryFn: skipToken,
   });
+  const taskOlder = useThreadOlderMessages({
+    serverId,
+    agentId,
+    taskId: taskId ?? "",
+    snapshot: taskConversation.data,
+    enabled: taskId !== undefined && agentId !== "",
+  });
   if (taskId === undefined)
     return {
       messages: conversation?.messages ?? NO_MESSAGES,
@@ -181,13 +319,15 @@ function useTurnConversation(agentId: string, serverId: string, taskId: string |
       hasOlder: Boolean(conversation?.pageInfo.hasOlder && !conversation.detached),
       olderLoading: conversation?.olderLoading ?? false,
       olderError: conversation?.olderError ?? false,
+      loadOlder,
     };
   return {
-    messages: taskConversation.data?.messages ?? NO_MESSAGES,
+    messages: taskOlder.messages ?? NO_MESSAGES,
     activeTurnId: tasks.data?.tasks.find((task) => task.id === taskId)?.activeTurnId ?? null,
-    hasOlder: false,
-    olderLoading: false,
-    olderError: false,
+    hasOlder: taskOlder.hasOlder,
+    olderLoading: taskOlder.olderLoading,
+    olderError: taskOlder.olderError,
+    loadOlder: taskOlder.loadOlder,
   };
 }
 
@@ -199,19 +339,28 @@ interface StepWindow {
 export function TurnThinkingScreen() {
   const text = useText();
   const { t } = text;
-  const params = useLocalSearchParams<{ agentId: string; turnId: string; serverId?: string; taskId?: string }>();
-  const agentId = firstParam(params.agentId) ?? "";
+  const params = useLocalSearchParams<{
+    agentId?: string;
+    turnId: string;
+    serverId?: string;
+    taskId?: string;
+    channelId?: string;
+  }>();
   const turnId = firstParam(params.turnId) ?? "";
   const taskId = firstParam(params.taskId);
   const serverParam = firstParam(params.serverId);
+  const channelConversation = useChannelTurnConversation(serverParam ?? "", firstParam(params.channelId), turnId);
+  const agentId = firstParam(params.agentId) ?? channelConversation?.agentId ?? "";
   const agent = useMobileWorkspaceSelector((current) =>
     current.agents.find(
       (candidate) => candidate.id === agentId && (serverParam === undefined || candidate.serverId === serverParam),
     ),
   );
   const serverId = serverParam ?? agent?.serverId ?? "";
-  const { messages, activeTurnId, hasOlder, olderLoading, olderError } = useTurnConversation(agentId, serverId, taskId);
-  const loadOlderMessages = useMobileWorkspaceSelector((current) => current.loadOlderMessages);
+  const remoteContent = useRemoteChatContent(serverId);
+  const agentConversation = useTurnConversation(channelConversation ? "" : agentId, serverId, taskId);
+  const { messages, activeTurnId, hasOlder, olderLoading, olderError, loadOlder } =
+    channelConversation ?? agentConversation;
   const shownTurnIds = useMemo(() => [turnId], [turnId]);
   const lines = useTurnStepLinesOf(serverId, shownTurnIds)[turnId];
   const steps = useMemo(() => turnThinkingSteps(messages, turnId, lines), [messages, turnId, lines]);
@@ -277,7 +426,7 @@ export function TurnThinkingScreen() {
   const loadEarlier = () => {
     if (topIndex !== 0 || !needsEarlier || olderLoading || olderError) return;
     holdFirstStep();
-    void loadOlderMessages(agentId, serverId).catch(() => undefined);
+    void loadOlder().catch(() => undefined);
   };
   const showEarlier = () => {
     if (topIndex === 0) return loadEarlier();
@@ -302,8 +451,8 @@ export function TurnThinkingScreen() {
   const loadEarlierNow = useRef(loadEarlier);
   loadEarlierNow.current = loadEarlier;
   useEffect(() => {
-    if (needsEarlier && atTop.current) loadEarlierNow.current();
-  }, [needsEarlier]);
+    if (needsEarlier && !olderLoading && atTop.current) loadEarlierNow.current();
+  }, [needsEarlier, olderLoading]);
 
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentInset, contentSize, layoutMeasurement } = event.nativeEvent;
@@ -350,8 +499,8 @@ export function TurnThinkingScreen() {
   const toLatest = useCallback(() => {
     following.current = true;
     setBehind(false);
-    scroll.current?.scrollToEnd({ animated: true });
-  }, []);
+    scroll.current?.scrollToEnd({ animated: !reducedMotion });
+  }, [reducedMotion]);
 
   const stepCount = t("mobile.chat.thinking.steps", { count: steps.length });
   const title = running
@@ -399,6 +548,7 @@ export function TurnThinkingScreen() {
                 accent={accent}
                 rail={rail}
                 reducedMotion={reducedMotion}
+                remoteContent={remoteContent}
                 onLayout={onStepLayout}
               />
             ))

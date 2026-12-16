@@ -1,0 +1,97 @@
+.workspace-no-servers {
+  display: flex;
+  grid-column: 1 / -1;
+  min-height: 0;
+  height: 100%;
+  padding: var(--openbot-space-8) var(--openbot-space-4);
+  overflow-y: auto;
+  -webkit-app-region: drag;
+}
+
+.workspace-server-start {
+  width: min(100%, 380px);
+  margin: auto;
+  text-align: center;
+  -webkit-app-region: no-drag;
+}
+
+.workspace-server-logos {
+  --server-plush-logo-size: 52px;
+
+  display: flex;
+  justify-content: center;
+  align-items: end;
+}
+
+.workspace-server-logos > :first-child {
+  transform: rotate(-15deg);
+}
+
+.workspace-server-logos > :nth-child(2) {
+  --server-plush-logo-size: 68px;
+
+  z-index: 1;
+  margin: 0 calc(-1 * var(--openbot-space-3)) var(--openbot-space-1);
+}
+
+.workspace-server-logos > :last-child {
+  transform: rotate(15deg);
+}
+
+.workspace-server-title {
+  margin: var(--openbot-space-4) 0 var(--openbot-space-6);
+  font-size: var(--openbot-text-3xl);
+  line-height: var(--openbot-leading-3xl);
+}
+
+.workspace-server-choices {
+  display: grid;
+  padding: var(--openbot-space-1);
+  border: 1px solid var(--openbot-border-strong);
+  border-radius: var(--openbot-radius-grouped);
+  background: var(--openbot-bg-grouped);
+}
+
+.workspace-server-choice {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--openbot-space-3);
+  height: auto;
+  padding: var(--openbot-space-4);
+  border: 0;
+  border-radius: var(--openbot-radius-lg);
+  color: var(--openbot-text-primary);
+  line-height: var(--openbot-leading-lg);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.workspace-server-choice + .workspace-server-choice::before {
+  position: absolute;
+  inset: 0 var(--openbot-space-4) auto;
+  height: 1px;
+  background: var(--openbot-border-strong);
+  content: "";
+}
+
+.workspace-server-choice:is(:hover, :focus-visible) {
+  background: var(--openbot-bg-control-active);
+}
+
+.workspace-server-chevron {
+  color: var(--openbot-text-muted);
+}
+
+.workspace-server-chevron:dir(rtl) {
+  transform: scaleX(-1);
+}
+
+.workspace-server-utilities {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--openbot-space-1);
+  margin-top: var(--openbot-space-4);
+}

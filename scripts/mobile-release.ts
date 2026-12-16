@@ -271,7 +271,7 @@ async function published(): Promise<void> {
       editedHighlights
         ? `\`${MOBILE_ANNOUNCEMENT_FILE}\`: the highlights for ${version}.`
         : `\`${MOBILE_ANNOUNCEMENT_FILE}\` already has the highlights for ${version}.`,
-      `After the Worker deploy, \`mobile-release-announcement.yml\` posts on Discord that ${version} is out on ${names}.`,
+      `After the Worker deploy, run \`mobile-release-announcement.yml\` to post on Discord that ${version} is out on ${names}.`,
     ];
     return openPullRequest({
       title: `Mark the mobile app ${version} available on ${names}, and turn on its cloud servers and browser flags`,
@@ -386,7 +386,7 @@ async function live(): Promise<void> {
   const plan = await planPosts(changelog, endpoints);
   for (const post of plan.due) {
     process.stdout.write(
-      `  Post due: ${post.version} on ${post.stores.map((store) => MOBILE_STORE_NAMES[store]).join(" and ")}. The next run sends it.\n`,
+      `  Post due: ${post.version} on ${post.stores.map((store) => MOBILE_STORE_NAMES[store]).join(" and ")}. Run the announcement workflow to send it.\n`,
     );
   }
   for (const entry of plan.waiting) {

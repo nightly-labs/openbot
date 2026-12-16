@@ -29,7 +29,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
-import { containsSecret } from "@openbot/logging";
+import { containsSecret, containsSecretBesidesSavedValues, redactText } from "@openbot/logging";
 import { Effect, Result, Schema } from "effect";
 import type { AgentLifecycleFailed } from "../backend/agent-service";
 import { causeHelpers } from "../backend/effect-boundary";
@@ -82,6 +82,8 @@ interface AgentTemplateAuth {
   downloadAuthorized(path: string): Effect.Effect<Uint8Array, CentralAuthOperationError>;
   resolveApiUrl(path: string): string;
 }
+
+type AgentTemplateCatalog = Pick<AgentTemplateAuth, "requestAuthorized" | "downloadAuthorized">;
 
 interface AgentTemplateAgents {
   listAgents(): AgentSummary[];
@@ -140,6 +142,7 @@ export class AgentTemplateService {
     private readonly auth: AgentTemplateAuth,
     private readonly agents: AgentTemplateAgents,
     private readonly skills: AgentTemplateSkills,
+    private readonly catalog: AgentTemplateCatalog = auth,
   ) {}
 
   preview(agentId: string): Effect.Effect<AgentTemplatePreview, AgentTemplateFailure> {
@@ -210,7 +213,7 @@ export class AgentTemplateService {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<AgentTemplateDetail, AgentTemplateFailure> {
       if (!isAgentTemplateId(templateId))
         return yield* new AgentTemplateFailure({ cause: new Error(sourceText("error.marketplace.linkInvalid")) });
-      const detail = yield* this.auth
+      const detail = yield* this.catalog
         .requestAuthorized(
           `/v1/agent-templates/${encodeURIComponent(templateId)}`,
           { method: "GET" },
@@ -250,7 +253,7 @@ export class AgentTemplateService {
       let avatar: AvatarImageInput | null = null;
       if (detail.avatarUrl) {
         const avatarUrl = detail.avatarUrl;
-        const bytes = yield* this.auth.downloadAuthorized(avatarUrl).pipe(toAgentTemplateFailure);
+        const bytes = yield* this.catalog.downloadAuthorized(avatarUrl).pipe(toAgentTemplateFailure);
         const mimeType = imageMimeType(bytes);
         if (!mimeType)
           return yield* new AgentTemplateFailure({ cause: new Error(sourceText("error.marketplace.avatarInvalid")) });
@@ -395,26 +398,41 @@ export class AgentTemplateService {
   }
 }
 
+type SecretField = [message: string, savedValueMessage: string, text: string];
+
 function assertNoSecrets(snapshot: AgentTemplateSnapshot): void {
-  const fields: Array<[string, string]> = [
-    [sourceText("error.marketplace.secretInName"), snapshot.name],
-    [sourceText("error.marketplace.secretInTitle"), snapshot.title],
-    [sourceText("error.marketplace.secretInInstructions"), snapshot.description],
-    ...snapshot.routines.flatMap((routine): Array<[string, string]> => {
+  const fields: SecretField[] = [
+    [sourceText("error.marketplace.secretInName"), sourceText("error.marketplace.savedSecretInName"), snapshot.name],
+    [sourceText("error.marketplace.secretInTitle"), sourceText("error.marketplace.savedSecretInTitle"), snapshot.title],
+    [
+      sourceText("error.marketplace.secretInInstructions"),
+      sourceText("error.marketplace.savedSecretInInstructions"),
+      snapshot.description,
+    ],
+    ...snapshot.routines.flatMap((routine): SecretField[] => {
       const message = sourceText("error.marketplace.secretInRoutine", { name: routine.name });
+      const savedValueMessage = sourceText("error.marketplace.savedSecretInRoutine", {
+        name: redactText(routine.name),
+      });
       return [
-        [message, routine.name],
-        [message, routine.instruction],
+        [message, savedValueMessage, routine.name],
+        [message, savedValueMessage, routine.instruction],
       ];
     }),
-    ...snapshot.skills.flatMap(
-      (skill): Array<[string, string]> =>
-        skill.kind === "embedded"
-          ? [[sourceText("error.marketplace.secretInSkill", { name: skill.name }), skill.markdown]]
-          : [],
+    ...snapshot.skills.flatMap((skill): SecretField[] =>
+      skill.kind === "embedded"
+        ? [
+            [
+              sourceText("error.marketplace.secretInSkill", { name: skill.name }),
+              sourceText("error.marketplace.savedSecretInSkill", { name: redactText(skill.name) }),
+              skill.markdown,
+            ],
+          ]
+        : [],
     ),
   ];
-  for (const [message, text] of fields) if (containsSecret(text)) throw new Error(message);
+  for (const [message, savedValueMessage, text] of fields)
+    if (containsSecret(text)) throw new Error(containsSecretBesidesSavedValues(text) ? message : savedValueMessage);
 }
 
 function isOwnedTemplate(value: unknown): value is OwnedTemplate {

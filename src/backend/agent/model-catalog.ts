@@ -13,6 +13,7 @@ import {
   modelDisplayName,
   OPENCODE_FREE_MODEL_FALLBACKS,
   PREFERRED_MODEL_ORDER,
+  thinkingVariantsFirst,
 } from "./provider-models";
 import { isProviderTimeout } from "./provider-status";
 import { providerLabel } from "./thread-items";
@@ -21,6 +22,16 @@ type ProviderModelCatalog = NonNullable<BuiltInProviderDriver["catalog"]>;
 
 const logger = createOpenBotLogger("provider-runtime");
 const MODEL_METADATA_FALLBACKS = [...FALLBACK_MODELS, ...OPENCODE_FREE_MODEL_FALLBACKS];
+
+function isOlderListing(
+  server: ModelListResponse["data"][number],
+  listed: ReadonlyMap<string, ModelListResponse["data"][number]>,
+): boolean {
+  if (server.hidden === true) return true;
+  if (server.upgrade === undefined || server.upgrade === server.model) return false;
+  const replacement = listed.get(server.upgrade);
+  return replacement !== undefined && replacement.hidden !== true;
+}
 
 function withPublicIds(models: AgentModelOption[]): AgentModelOption[] {
   registerPublicValues(models.map((model) => model.id));
@@ -47,6 +58,10 @@ export class ModelCatalog {
 
   list(): AgentModelOption[] {
     return structuredClone(this.#models);
+  }
+
+  lists(provider: AgentProvider, id: string): boolean {
+    return this.#models.some((model) => model.provider === provider && model.id === id);
   }
 
   source(provider: AgentProvider): ProviderModelSource | undefined {
@@ -103,7 +118,12 @@ export class ModelCatalog {
           logger.warn("A provider reported a model id that is not valid.", { provider: client.provider, id });
           continue;
         }
-        serverModels.set(id, { ...item, model: id, ...(response.steersTurns ? { steersTurns: true } : {}) });
+        serverModels.set(id, {
+          ...item,
+          model: id,
+          ...(response.steersTurns ? { steersTurns: true } : {}),
+          ...(response.hearsAudio ? { hearsAudio: true } : {}),
+        });
       }
       cursor = catalog.paged ? response.nextCursor : undefined;
       if (cursor && cursors.has(cursor))
@@ -132,14 +152,45 @@ export class ModelCatalog {
           : (fallback?.defaultReasoningEffort ?? "medium"),
         supportedReasoningEfforts: efforts.length ? efforts : (fallback?.supportedReasoningEfforts ?? ["medium"]),
         ...(server.reasoningEffortConfigurable === false ? { reasoningEffortConfigurable: false } : {}),
+        ...(isOlderListing(server, serverModels) ? { listing: "older" as const } : {}),
+        ...(server.hearsAudio ? { hearsAudio: true } : {}),
         ...catalog.modelFields?.(server),
+      });
+    }
+    const keyModels = catalog.keyModels
+      ? yield* catalog.keyModels(client, providerCheckTimeoutMs(5_000)).pipe(
+          Effect.catch(() =>
+            Effect.sync(() => {
+              logger.warn("A provider did not list the models of its API key.", { provider: client.provider });
+              return [];
+            }),
+          ),
+        )
+      : [];
+    for (const keyModel of keyModels) {
+      if (serverModels.has(keyModel.id)) continue;
+      const fallback = MODEL_METADATA_FALLBACKS.find(
+        (candidate) => candidate.provider === client.provider && candidate.id === keyModel.id,
+      );
+      models.push({
+        provider: client.provider,
+        id: keyModel.id,
+        name: modelDisplayName(fallback?.name || keyModel.name),
+        description: fallback?.description ?? `${providerLabel(client.provider)} model that the API key can use.`,
+        defaultReasoningEffort: fallback?.defaultReasoningEffort ?? "medium",
+        supportedReasoningEfforts:
+          fallback?.supportedReasoningEfforts ?? (keyModel.reasoning ? ["low", "medium", "high"] : ["medium"]),
+        ...(keyModel.reasoning ? {} : { reasoningEffortConfigurable: false }),
       });
     }
     const rank = PREFERRED_MODEL_ORDER.get(client.provider) ?? (() => 0);
     const sorted = catalog.ownOrder
       ? models
       : [...models].sort((left, right) => rank(left) - rank(right) || compareModelVersions(left, right));
-    return { models: withPublicIds(sorted), listed: serverModels.size };
+    return {
+      models: withPublicIds(catalog.thinkingVariantFirst ? thinkingVariantsFirst(sorted) : sorted),
+      listed: serverModels.size,
+    };
   });
 
   readonly refresh = Effect.fn("ModelCatalog.refresh")(function* (this: ModelCatalog) {

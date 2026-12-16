@@ -68,7 +68,7 @@ export class RemoteAttachmentCache {
   readonly #limits: RemoteAttachmentCacheLimits;
   #bytes = 0;
 
-  constructor(now: () => number = Date.now, limits: RemoteAttachmentCacheLimits = FILE_LIMITS) {
+  constructor(now: () => number = () => performance.now(), limits: RemoteAttachmentCacheLimits = FILE_LIMITS) {
     this.#now = now;
     this.#limits = limits;
   }
@@ -86,7 +86,7 @@ export class RemoteAttachmentCache {
     const entry = this.#entries.get(key);
     if (entry) {
       this.#delete(key, entry);
-      this.#entries.set(key, entry);
+      this.#entries.set(key, { ...entry, storedAt: this.#now() });
       this.#bytes += entry.attachment.bytes.byteLength;
       return entry.attachment;
     }
@@ -148,6 +148,20 @@ export class RemoteAttachmentCache {
     };
   }
 
+  finishDraft(serverId: string, draftId: string, fileId?: string): void {
+    this.#removeExpired();
+    const key = JSON.stringify([serverId, draftId]);
+    const entry = this.#entries.get(key);
+    if (!entry) return;
+    this.#delete(key, entry);
+    if (fileId) this.#store(JSON.stringify([serverId, fileId]), serverId, entry.attachment);
+  }
+
+  has(serverId: string, attachmentId: string): boolean {
+    this.#removeExpired();
+    return this.#entries.has(JSON.stringify([serverId, attachmentId]));
+  }
+
   forget(serverId: string): void {
     this.#generations.set(serverId, (this.#generations.get(serverId) ?? 0) + 1);
     for (const [key, entry] of this.#entries) if (entry.serverId === serverId) this.#delete(key, entry);
@@ -176,7 +190,10 @@ export class RemoteAttachmentCache {
 
   #removeExpired(): void {
     const now = this.#now();
-    for (const [key, entry] of this.#entries) if (now - entry.storedAt >= this.#limits.ttlMs) this.#delete(key, entry);
+    for (const [key, entry] of this.#entries) {
+      if (now - entry.storedAt < this.#limits.ttlMs) break;
+      this.#delete(key, entry);
+    }
   }
 
   #store(key: string, serverId: string, attachment: RemoteAttachment, preview = false): void {

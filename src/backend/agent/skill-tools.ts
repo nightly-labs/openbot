@@ -70,7 +70,7 @@ export const LOCAL_SKILL_TOOL_DEFINITIONS = [
   {
     name: "revise_skill",
     description:
-      "Publish a local skill revision from a workspace folder when the user asks. Read first; supply expectedRevision. Installs for you only. Never edit installed copies: it blocks updates.",
+      "Publish a local skill revision from a workspace folder when asked. expectedRevision is the version you read. Installs for you only. Never edit installed copies: it blocks updates.",
     shape: reviseSkillSchema.shape,
   },
   {

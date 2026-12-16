@@ -63,6 +63,10 @@ export const messages = {
   "error.import.transferEmpty": "Le fichier ne contient ni agents ni réglages.",
   "error.import.transferTooLarge":
     "Un fichier de transfert doit faire moins de 2 Go et contenir moins de 50 000 fichiers. Désactivez les fichiers des espaces de travail ou exportez moins d’agents.",
+  "error.import.transferOverLimit":
+    "Un fichier de transfert doit faire moins de 64 Go et contenir moins de 500 000 fichiers. Désactivez les fichiers des espaces de travail ou exportez moins d’agents.",
+  "error.import.transferHostUpdate":
+    "Ce serveur accepte les fichiers de transfert de moins de 2 Go et de moins de 50 000 fichiers. Mettez le serveur à jour pour envoyer un fichier plus grand.",
   "error.import.transferAgentInvalid": "L’agent {number} du fichier n’est pas valide. Il est ignoré.",
   "error.import.transferSettingsInvalid":
     "Les réglages de l’app dans le fichier ne sont pas valides. Ils ne sont pas importés.",
@@ -96,6 +100,8 @@ export const messages = {
   "error.import.transferAgentEnv": "{name} : saisissez de nouveau les valeurs de {names} dans les réglages.",
   "error.import.transferMcpValues":
     "{name} : le serveur MCP est ajouté désactivé. Vérifiez sa commande, saisissez de nouveau ses valeurs et son adresse complète, puis activez-le dans Marketplace, Apps.",
+  "error.import.transferMcpSignIn":
+    "{name} : l'app est ajoutée désactivée. Connectez-la de nouveau, puis activez-la dans Marketplace, Apps.",
   "error.import.transferValuesCleared":
     "{name} : les valeurs qui peuvent contenir un secret ont été retirées de ses arguments ou de son adresse. Saisissez-les de nouveau dans les réglages.",
   "error.import.transferSharedKept":

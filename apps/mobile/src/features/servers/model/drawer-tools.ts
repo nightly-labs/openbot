@@ -6,6 +6,7 @@ const DRAWER_TOOL_IDS = [
   "tasks",
   "routines",
   "workflows",
+  "dashboard",
   "marketplace",
   "usage",
   "library",

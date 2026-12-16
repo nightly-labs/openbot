@@ -16,6 +16,8 @@ export const messages = {
   "error.remote.testPanelFailed": "تعذّر على المضيف فتح لوحة الاختبار.",
   "error.remote.sessionCapacity": "لدى المضيف بالفعل أربع جلسات نشطة.",
   "error.remote.linuxNeedsX11": "يحتاج سطح المكتب البعيد على Linux إلى جلسة X11. Wayland غير مدعوم.",
+  "error.remote.macosUpdateRequired":
+    "يحتاج سطح المكتب البعيد إلى macOS {version} أو أحدث على المضيف. حدّث macOS على المضيف، ثم حاول مرة أخرى.",
   "error.remote.runtimeMissing":
     "بيئة تشغيل Sunshine وMoonlight Web مفقودة أو غير مدعومة على هذا المضيف. ثبّت إصدار OpenBot الكامل على Mac أو مضيف Windows x64 أو مضيف Linux x64، ثم أعد تشغيل OpenBot.",
   "error.remote.testActive": "يوجد اختبار نشط لسطح المكتب البعيد. أعد المحاولة عند انتهائه.",
@@ -94,7 +96,11 @@ export const messages = {
     "تعذّر على OpenBot بدء الاتصال بهذا الخادم. إذا استمرت المشكلة، فأغلق OpenBot ثم افتحه مرة أخرى.",
   "error.remote.connectionServiceUnreachable":
     "لا يستطيع هذا الكمبيوتر الوصول إلى خدمة اتصال OpenBot. تحقّق من اتصاله بالإنترنت. يعيد OpenBot الاتصال تلقائيًا.",
+  "error.remote.deviceConnectionServiceUnreachable":
+    "لا يستطيع هذا الجهاز الوصول إلى خدمة اتصال OpenBot. تحقّق من اتصاله بالإنترنت ومن VPN. يعيد OpenBot الاتصال تلقائيًا.",
   "error.remote.serverAnswerTimeout": "لم يستجب الخادم في الوقت المحدد. يعيد OpenBot الاتصال تلقائيًا.",
+  "error.remote.signInConnectionClosed":
+    "أُغلق الاتصال بالخادم أثناء تسجيل الدخول. إذا تكرر ذلك، فتأكد من صحة التاريخ والوقت على الخادم وعلى هذا الجهاز.",
   "error.remote.connectionCancelled": "أُلغي الاتصال البعيد.",
   "error.remote.hostDisconnected": "انقطع الاتصال بالخادم. تحقق مما إذا اكتمل الإجراء، ثم أعد المحاولة.",
   "error.remote.eventGap": "يوجد انقطاع في تسلسل أحداث المضيف.",
@@ -102,6 +108,7 @@ export const messages = {
   "error.remote.fileTransportIsStopped": "نقل الملفات عبر WebRTC متوقف.",
   "error.remote.fileTooLarge": "حجم الملف أكبر من 100 MB.",
   "error.remote.fileSetTooLarge": "حجم مجموعة الملفات النشطة أكبر من 250 MB.",
+  "error.remote.fileSetBusy": "يتم نقل ملفات كبيرة كثيرة في الوقت نفسه. انتظر حتى ينتهي نقلها، ثم أعد المحاولة.",
   "error.remote.fileTransferTimeout": "انتهت مهلة نقل الملف عبر WebRTC.",
   "error.remote.fileTransferFailed": "فشل نقل الملف عبر WebRTC.",
   "error.remote.fileResumeFailed": "تعذّر استئناف نقل الملف عبر WebRTC قبل الموعد النهائي.",
@@ -188,6 +195,8 @@ export const messages = {
   "error.remote.signalClosed": "أُغلق الاتصال بـ Signal قبل أن يرد المضيف.",
   "error.remote.relayUnavailable": "لم يرسل Signal أي خوادم ترحيل لهذا الاتصال. أعد المحاولة لاحقًا.",
   "error.remote.iceFailed": "تعذّر إنشاء اتصال مباشر بالمضيف. قد يحظره جدار حماية أو VPN أو وكيل.",
+  "error.remote.hostPrivateNetwork":
+    "عرض المضيف عناوين شبكة خاصة فقط (Tailscale أو شبكة Wi-Fi نفسها)، ولا يستطيع هذا الجهاز الوصول إليها. اتصل بهذه الشبكة من هذا الجهاز. إذا كان المضيف يستخدم شبكة خاصة، فاضبط على المضيف Mobile Connect > كيف تتصل الأجهزة على عبر OpenBot.",
   "error.remote.iceDisconnected": "فُقد الاتصال المباشر بالمضيف.",
   "error.remote.webrtcBlocked":
     "هذا الجهاز يحظر الاتصال الذي يحتاجه OpenBot. إذا كان نمط المنع قيد التشغيل، فأوقفه لـ OpenBot في الإعدادات > الخصوصية والأمن > نمط المنع.",
@@ -218,6 +227,12 @@ export const messages = {
   "error.remote.serverNotLoaded": "تعذّر على OpenBot تحميل الخادم. حاول مرة أخرى.",
   "error.remote.localServerNotStarted":
     "لم يبدأ الخادم على هذا الحاسوب. حاول مرة أخرى. إذا لم يبدأ، فأعد تشغيل OpenBot على هذا الحاسوب.",
+  "error.remote.restoreConflict": "بعض ملفات الخادم مفقودة أو تغيّرت. لا يمكن لـ OpenBot استعادة الخادم بأمان.",
+  "error.remote.localServerShared": "يستخدم حساب آخر مساحة العمل المحلية هذه. لا يمكن لـ OpenBot حذفها من هذا الحساب.",
+  "error.remote.localServerCleanupPending":
+    "تعذّر على OpenBot نقل جميع ملفات الخادم. سيعيد المحاولة عند التشغيل التالي.",
+  "error.remote.localServerBusy":
+    "انتظر حتى تنتهي مهام الوكلاء وسير العمل ونقل الملفات على هذا الكمبيوتر. ثم حاول مرة أخرى.",
   "error.remote.localServerNotFound": "هذا الخادم ليس على هذا الحاسوب.",
   "error.remote.localServerAccountRemovalFailed":
     "حُذف الخادم على حاسوبه، لكن الحساب لا يزال يُدرجه. احذفه مرة أخرى لإزالته من الحساب.",

@@ -45,6 +45,10 @@ export class IdleThreadPool<Thread extends IdleThread, Released> {
     return this.#released.get(threadId);
   }
 
+  releasedThreads(): IterableIterator<[string, Released]> {
+    return this.#released.entries();
+  }
+
   isReleased(threadId: string): boolean {
     return this.#released.has(threadId) && !this.#threads.has(threadId);
   }

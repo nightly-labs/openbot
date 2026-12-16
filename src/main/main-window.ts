@@ -5,6 +5,8 @@ import {
   type CentralAuthState,
   type ChatWindowTarget,
   type ComputerUseHighlightPlacement,
+  type DashboardWindowTarget,
+  type EmailWindowTarget,
   type HostStatus,
   IPC_ENDPOINTS,
   LOCAL_SERVER_ID,
@@ -12,6 +14,8 @@ import {
   type QuitGuard,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey, AppTranslate, LayoutDirection } from "@openbot/i18n";
+import { sourceText } from "@openbot/i18n/source";
+import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect } from "effect";
 import {
   app,
@@ -42,13 +46,27 @@ import {
 } from "../backend/browser-shortcuts";
 import { allowPinchZoom } from "../backend/pinch-zoom";
 import type { HighlightDisplay } from "./computer-use-highlight-window";
+import type { PermissionGuide } from "./computer-use-permission-help-window";
 import { shouldShowDevelopmentWindow } from "./development-profile";
 import { dynamicIslandNotchSizeForDisplay } from "./dynamic-island-window";
 import { type InterfaceSizeService, type InterfaceSizeStep, interfaceSizeShortcut } from "./interface-size-service";
 import { withLocalHostSummary } from "./ipc/team-handlers";
-import { desktopLayoutZoomFactor, onTilingLinuxDesktop, windowMinimumSize } from "./linux-tiling-desktop";
+import { keepOverlayOnAllHyprlandWorkspaces } from "./linux-hyprland-overlay";
+import {
+  desktopLayoutZoomFactor,
+  NARROWEST_LAYOUT_WIDTH,
+  onTilingLinuxDesktop,
+  windowMinimumSize,
+} from "./linux-tiling-desktop";
 import { usesX11Windows } from "./linux-wayland-output";
-import { hidePanelFromWindowSwitchers, keepPanelThroughAppHide, preventPanelActivation } from "./mac-panel-activation";
+import {
+  hidePanelFromWindowSwitchers,
+  keepPanelStationary,
+  keepPanelThroughAppHide,
+  preventPanelActivation,
+  showPanelWithoutAnimation,
+} from "./mac-panel-activation";
+import { frontSystemSettingsWindow, type SettingsWindow } from "./mac-system-settings-window";
 import {
   createMainWindowBoundsRecorder,
   presentMainWindow,
@@ -62,11 +80,14 @@ import type { RemoteWorkflowError } from "./remote-service-effects";
 import { sendToRenderer } from "./renderer-ipc";
 import { isTrustedRendererUrl } from "./trusted-renderer";
 import type { UpdateService } from "./update-service";
-import { followAppearance, followWindowGlass, glassWindowOptions, windowBackgroundColor } from "./window-appearance";
+import { followWindowGlass, glassWindowOptions } from "./window-appearance";
 import { followWindowButtonSide, WINDOW_BUTTON_INSET } from "./window-buttons";
 
 const MAIN_WINDOW_DARK_BACKGROUND = "#0b0d0e";
+const logger = createOpenBotLogger("main-window");
 
+const FIRST_LOAD_ATTEMPTS = 3;
+const SANDBOXED_RENDERER_BLOCKED_EXIT_CODE = -2147483645;
 const RENDERER_RELOAD_MAX = 3;
 const RENDERER_RELOAD_WINDOW_MS = 60_000;
 const RESTARTED_RENDERER_QUERY = "restarted";
@@ -107,6 +128,8 @@ const CHAT_EDIT_ACTIONS = {
   { label: AppTextKey; accelerator: string | undefined; run: (contents: WebContents) => void }
 >;
 
+const MAIN_WINDOW_MINIMUM_SIZE = { minWidth: NARROWEST_LAYOUT_WIDTH, minHeight: 480 } as const;
+
 export interface MainWindowHolder {
   current: BrowserWindow | null;
   load: Promise<BrowserWindow> | null;
@@ -123,6 +146,8 @@ export interface MainWindowContext {
   developmentProfile: string | null;
   developmentRemoteRole: "host" | "client" | null;
   developmentTestClientEnabled: boolean;
+  server: boolean;
+  stopsFirstRenderer: boolean;
   isQuitting: () => boolean;
   keepRunningInBackground: () => boolean;
   getServices: () => MainWindowApplicationServices | null;
@@ -141,10 +166,13 @@ export interface MainWindowContext {
 export interface MainWindowController {
   getMainWindow: () => BrowserWindow | null;
   getChatWindows: () => BrowserWindow[];
+  getSecondaryWindows: () => BrowserWindow[];
   applyInterfaceSize: (zoomFactor: number) => void;
   chatWindowTarget: (window: BrowserWindow) => ChatWindowTarget | null;
   chatWindowTargets: () => ChatWindowTarget[];
   openChatWindow: (target: ChatWindowTarget) => void;
+  openEmailWindow: (target: EmailWindowTarget) => void;
+  openDashboardWindow: (target: DashboardWindowTarget) => void;
   openMainWindow: () => BrowserWindow;
   ensureMainWindow: () => Promise<BrowserWindow>;
   loadRenderer: (window: BrowserWindow) => Promise<void>;
@@ -160,6 +188,8 @@ export function createMainWindowController({
   developmentProfile,
   developmentRemoteRole,
   developmentTestClientEnabled,
+  server,
+  stopsFirstRenderer,
   isQuitting,
   keepRunningInBackground,
   getServices,
@@ -192,6 +222,9 @@ export function createMainWindowController({
       reportError,
     });
   let rendererReloadTimes: number[] = [];
+  let firstLoadPending = false;
+  let firstLoadRendererExits: boolean[] = [];
+  let firstRendererStopped = false;
   let rendererStoppedDialogOpen = false;
   let closeConfirmationOpen = false;
   let closeConfirmed = false;
@@ -257,7 +290,7 @@ export function createMainWindowController({
           rememberMainWindowBounds(window.getNormalBounds());
           getServices()?.browser.releaseUserControlHeldBy({ kind: "local" });
           onHiddenWhileWorking(true);
-          window.hide();
+          hideAfterFullScreen(window);
         } else if (response === 1) {
           closeConfirmed = true;
           window.close();
@@ -269,6 +302,31 @@ export function createMainWindowController({
       });
   }
 
+  function hideAfterFullScreen(window: BrowserWindow): void {
+    cancelFullScreenHide(window);
+    if (process.platform !== "darwin" || !window.isFullScreen()) {
+      window.hide();
+      return;
+    }
+    const hide = () => {
+      pendingFullScreenHides.delete(window);
+      if (!window.isDestroyed() && !window.isFullScreen()) window.hide();
+    };
+    pendingFullScreenHides.set(window, hide);
+    window.once("leave-full-screen", hide);
+    window.setFullScreen(false);
+  }
+
+  function applyMainWindowMinimumSize(window: BrowserWindow): void {
+    const interfaceSize = getServices()?.interfaceSize;
+    if (!interfaceSize || window.isDestroyed()) return;
+    const { minWidth, minHeight } = windowMinimumSize(MAIN_WINDOW_MINIMUM_SIZE);
+    window.setMinimumSize(
+      Math.ceil(minWidth * interfaceSize.zoomFactor),
+      Math.ceil(minHeight * interfaceSize.zoomFactor),
+    );
+  }
+
   function applyMainWindowZoom(window: BrowserWindow): void {
     const interfaceSize = getServices()?.interfaceSize;
     if (!interfaceSize || window.isDestroyed()) return;
@@ -278,7 +336,7 @@ export function createMainWindowController({
 
   function createWindow(): BrowserWindow {
     const cursor = screen.getCursorScreenPoint();
-    const minimumSize = windowMinimumSize({ minWidth: 960, minHeight: 640 });
+    const minimumSize = windowMinimumSize(MAIN_WINDOW_MINIMUM_SIZE);
     const bounds = resolveMainWindowBounds(
       currentMainWindowBounds(),
       screen.getAllDisplays().map((display) => display.workArea),
@@ -306,6 +364,7 @@ export function createMainWindowController({
         sandbox: true,
         nodeIntegration: false,
         webSecurity: true,
+        backgroundThrottling: !backgroundWindows,
       },
     });
     hideMenuBar(window);
@@ -313,14 +372,9 @@ export function createMainWindowController({
 
     window.once("ready-to-show", () => {
       performance.mark("openbot:window-ready");
-      if (
-        !windowsKeptHidden &&
-        shouldShowDevelopmentWindow({
-          remoteRole: developmentRemoteRole,
-          testClientEnabled: developmentTestClientEnabled,
-        })
-      ) {
-        window.show();
+      if (startWindowsShow(developmentRemoteRole, developmentTestClientEnabled)) {
+        if (backgroundWindows) window.showInactive();
+        else window.show();
       }
     });
     window.on("close", (event) => {
@@ -339,7 +393,7 @@ export function createMainWindowController({
       getServices()?.browser.releaseUserControlHeldBy({ kind: "local" });
       if ((process.platform === "darwin" || keepRunningInBackground()) && !isQuitting()) {
         event.preventDefault();
-        window.hide();
+        hideAfterFullScreen(window);
       }
     });
     window.on("show", () => onHiddenWhileWorking(false));
@@ -347,6 +401,8 @@ export function createMainWindowController({
     window.on("closed", () => {
       if (holder.current === window) holder.current = null;
       for (const chat of chatWindows.values()) chat.window.close();
+      for (const email of emailWindows.values()) email.close();
+      for (const dashboard of dashboardWindows.values()) dashboard.close();
     });
     window.on("move", () => rememberMainWindowBounds(window.getNormalBounds()));
     window.on("resize", () => {
@@ -357,13 +413,19 @@ export function createMainWindowController({
     if (onTilingLinuxDesktop) window.webContents.setZoomMode("isolated");
     window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     window.webContents.on("did-navigate", onRendererLoadStarted);
-    window.webContents.on("did-navigate", () => applyMainWindowZoom(window));
+    window.webContents.on("did-navigate", () => {
+      applyMainWindowZoom(window);
+      applyMainWindowMinimumSize(window);
+    });
     window.webContents.on("render-process-gone", onRendererGone);
     window.webContents.once("destroyed", onRendererGone);
     window.webContents.on("render-process-gone", (_event, details) => {
+      logger.warn("The main window renderer stopped.", { reason: details.reason, exitCode: details.exitCode });
+      if (firstLoadPending) firstLoadRendererExits.push(isBlockedSandboxedRenderer(details));
       const now = Date.now();
       rendererReloadTimes = rendererReloadTimes.filter((time) => now - time < RENDERER_RELOAD_WINDOW_MS);
-      if (isQuitting() || window.isDestroyed() || !RELOADABLE_RENDERER_EXITS.has(details.reason)) return;
+      if (isQuitting() || window.isDestroyed() || firstLoadPending || !RELOADABLE_RENDERER_EXITS.has(details.reason))
+        return;
       if (rendererReloadTimes.length >= RENDERER_RELOAD_MAX) {
         askAfterRendererStopped(window);
         return;
@@ -409,19 +471,45 @@ export function createMainWindowController({
     getServices()?.remoteServers.setChatWindowServers(new Set(targets.map((target) => target.serverId)));
   }
 
-  function openChatWindow(target: ChatWindowTarget): void {
-    const key = chatWindowKey(target);
-    const existing = chatWindows.get(key)?.window;
-    if (existing && !existing.isDestroyed()) {
-      if (existing.isMinimized()) existing.restore();
-      existing.show();
-      existing.focus();
-      return;
-    }
+  const emailWindows = new Map<string, BrowserWindow>();
+
+  function emailWindowList(): BrowserWindow[] {
+    return [...emailWindows.values()].filter((window) => !window.isDestroyed());
+  }
+
+  const dashboardWindows = new Map<string, BrowserWindow>();
+
+  function dashboardWindowList(): BrowserWindow[] {
+    return [...dashboardWindows.values()].filter((window) => !window.isDestroyed());
+  }
+
+  function secondaryWindowList(): BrowserWindow[] {
+    return [...chatWindowList(), ...emailWindowList(), ...dashboardWindowList()];
+  }
+
+  function chatWindowList(): BrowserWindow[] {
+    return [...chatWindows.values()].map((chat) => chat.window).filter((window) => !window.isDestroyed());
+  }
+
+  function focusExistingWindow(window: BrowserWindow | undefined): boolean {
+    if (!window || window.isDestroyed()) return false;
+    if (window.isMinimized()) window.restore();
+    window.show();
+    window.focus();
+    return true;
+  }
+
+  function createSecondaryWindow(options: {
+    width: number;
+    height: number;
+    minWidth: number;
+    minHeight: number;
+    onClosed: () => void;
+  }): BrowserWindow {
     const window = new BrowserWindow({
-      width: 560,
-      height: 760,
-      ...windowMinimumSize({ minWidth: 380, minHeight: 480 }),
+      width: options.width,
+      height: options.height,
+      ...windowMinimumSize({ minWidth: options.minWidth, minHeight: options.minHeight }),
       show: false,
       ...glassWindowOptions(MAIN_WINDOW_DARK_BACKGROUND),
       title: getTranslate()("window.localHostTitle"),
@@ -440,12 +528,8 @@ export function createMainWindowController({
     });
     hideMenuBar(window);
     followWindowGlass(window, MAIN_WINDOW_DARK_BACKGROUND);
-    chatWindows.set(key, { target: { serverId: target.serverId, agentId: target.agentId }, window });
     window.once("ready-to-show", () => window.show());
-    window.on("closed", () => {
-      if (chatWindows.get(key)?.window === window) chatWindows.delete(key);
-      announceChatWindows();
-    });
+    window.on("closed", options.onClosed);
     window.webContents.on("render-process-gone", () => {
       if (!window.isDestroyed()) window.destroy();
     });
@@ -460,15 +544,69 @@ export function createMainWindowController({
     attachAppInput(window, getServices, getTranslate, { closesBrowserTabs: false, quitShortcut });
     allowPinchZoom(window.webContents);
     followWindowButtonSide(window, getLayoutDirection);
-    announceChatWindows();
+    return window;
+  }
+
+  function loadSecondaryWindow(window: BrowserWindow, query: Record<string, string>, failure: string): void {
     const url = appRendererUrl(process.env.ELECTRON_RENDERER_URL);
-    url.searchParams.set("window", "chat");
-    url.searchParams.set("server", target.serverId);
-    url.searchParams.set("agent", target.agentId);
+    for (const [name, value] of Object.entries(query)) url.searchParams.set(name, value);
     window.loadURL(url.toString()).catch((error: unknown) => {
-      reportError("Could not load the chat window", error);
+      reportError(failure, error);
       if (!window.isDestroyed()) window.destroy();
     });
+  }
+
+  function openChatWindow(target: ChatWindowTarget): void {
+    const key = chatWindowKey(target);
+    if (focusExistingWindow(chatWindows.get(key)?.window)) return;
+    const query = { window: "chat", server: target.serverId, agent: target.agentId };
+    const window = createSecondaryWindow({
+      width: 560,
+      height: 760,
+      minWidth: 380,
+      minHeight: 480,
+      onClosed: () => {
+        if (chatWindows.get(key)?.window === window) chatWindows.delete(key);
+        announceChatWindows();
+      },
+    });
+    chatWindows.set(key, { target: { serverId: target.serverId, agentId: target.agentId }, window });
+    announceChatWindows();
+    loadSecondaryWindow(window, query, "Could not load the chat window");
+  }
+
+  function openEmailWindow(target: EmailWindowTarget): void {
+    const key = target.serverId;
+    if (focusExistingWindow(emailWindows.get(key))) return;
+    const query = { window: "email", server: target.serverId };
+    const window = createSecondaryWindow({
+      width: 1180,
+      height: 780,
+      minWidth: 900,
+      minHeight: 480,
+      onClosed: () => {
+        if (emailWindows.get(key) === window) emailWindows.delete(key);
+      },
+    });
+    emailWindows.set(key, window);
+    loadSecondaryWindow(window, query, "Could not load the email window");
+  }
+
+  function openDashboardWindow(target: DashboardWindowTarget): void {
+    const key = target.serverId;
+    if (focusExistingWindow(dashboardWindows.get(key))) return;
+    const query = { window: "dashboard", server: target.serverId };
+    const window = createSecondaryWindow({
+      width: 1180,
+      height: 780,
+      minWidth: 900,
+      minHeight: 480,
+      onClosed: () => {
+        if (dashboardWindows.get(key) === window) dashboardWindows.delete(key);
+      },
+    });
+    dashboardWindows.set(key, window);
+    loadSecondaryWindow(window, query, "Could not load the dashboard window");
   }
 
   function openMainWindow(): BrowserWindow {
@@ -477,7 +615,38 @@ export function createMainWindowController({
     return window;
   }
 
-  function loadRenderer(window: BrowserWindow, options: { restarted?: boolean } = {}): Promise<void> {
+  async function loadRenderer(window: BrowserWindow, options: { restarted?: boolean } = {}): Promise<void> {
+    if (server) return;
+    if (options.restarted) return loadRendererOnce(window, options);
+    firstLoadPending = true;
+    firstLoadRendererExits = [];
+    try {
+      for (let attempt = 1; ; attempt += 1) {
+        try {
+          return await loadRendererOnce(window);
+        } catch (error) {
+          if (attempt >= FIRST_LOAD_ATTEMPTS || window.isDestroyed() || !isFailedLoad(error)) {
+            if (!isFailedLoad(error) || !firstLoadRendererExits.length || !firstLoadRendererExits.every(Boolean))
+              throw error;
+            logger.warn(
+              "The main window did not load, because its renderer was blocked at each start.",
+              toLogValue(error),
+            );
+            throw new Error(sourceText("error.app.windowBlockedBySecuritySoftware"), { cause: error });
+          }
+          logger.warn(
+            `The main window did not load (attempt ${attempt} of ${FIRST_LOAD_ATTEMPTS}). Loading it again.`,
+            toLogValue(error),
+          );
+        }
+      }
+    } finally {
+      firstLoadPending = false;
+    }
+  }
+
+  function loadRendererOnce(window: BrowserWindow, options: { restarted?: boolean } = {}): Promise<void> {
+    stopFirstRendererForTest(window);
     onRendererLoadStarted();
     const url = appRendererUrl(process.env.ELECTRON_RENDERER_URL);
     if (options.restarted) url.searchParams.set(RESTARTED_RENDERER_QUERY, "1");
@@ -485,6 +654,12 @@ export function createMainWindowController({
       if (!isReplacedLoad(error) || window.isDestroyed() || !window.webContents.isLoading()) throw error;
       return replacementLoad(window.webContents, error);
     });
+  }
+
+  function stopFirstRendererForTest(window: BrowserWindow): void {
+    if (!stopsFirstRenderer || firstRendererStopped) return;
+    firstRendererStopped = true;
+    window.webContents.once("did-navigate", () => window.webContents.forcefullyCrashRenderer());
   }
 
   async function ensureMainWindow(): Promise<BrowserWindow> {
@@ -507,17 +682,21 @@ export function createMainWindowController({
 
   return {
     getMainWindow: () => holder.current,
-    getChatWindows: () =>
-      [...chatWindows.values()].map((chat) => chat.window).filter((window) => !window.isDestroyed()),
+    getChatWindows: chatWindowList,
+    getSecondaryWindows: secondaryWindowList,
     applyInterfaceSize: (zoomFactor: number) => {
-      if (holder.current) applyMainWindowZoom(holder.current);
-      for (const chat of chatWindows.values())
-        if (!chat.window.isDestroyed()) chat.window.webContents.setZoomFactor(zoomFactor);
+      if (holder.current) {
+        applyMainWindowZoom(holder.current);
+        applyMainWindowMinimumSize(holder.current);
+      }
+      for (const window of secondaryWindowList()) window.webContents.setZoomFactor(zoomFactor);
     },
     chatWindowTarget: (window: BrowserWindow) =>
       [...chatWindows.values()].find((chat) => chat.window === window)?.target ?? null,
     chatWindowTargets,
     openChatWindow,
+    openEmailWindow,
+    openDashboardWindow,
     openMainWindow,
     ensureMainWindow,
     loadRenderer,
@@ -533,15 +712,11 @@ function attachAppInput(
   getTranslate: () => AppTranslate,
   { closesBrowserTabs, quitShortcut }: { closesBrowserTabs: boolean; quitShortcut: QuitShortcut | null },
 ): void {
-  let inspectElementModifierPressed = false;
   if (quitShortcut) window.on("blur", () => quitShortcut.handleBlur(window));
   window.webContents.on("before-input-event", (event, input) => {
     if (quitShortcut?.handleInput(window, input)) {
       event.preventDefault();
       return;
-    }
-    if (input.key.toLowerCase() === "shift") {
-      inspectElementModifierPressed = input.type === "keyDown";
     }
     if (isToggleDevToolsShortcut(input)) {
       event.preventDefault();
@@ -598,11 +773,6 @@ function attachAppInput(
     setImmediate(() => void Effect.runPromise(services.browser.close(tabId)).catch(() => undefined));
   });
   window.webContents.on("context-menu", (event, params) => {
-    if (inspectElementModifierPressed) {
-      event.preventDefault();
-      window.webContents.inspectElement(params.x, params.y);
-      return;
-    }
     const items = chatContextMenuItems({
       selectionText: params.selectionText,
       isEditable: params.isEditable,
@@ -620,6 +790,11 @@ function attachAppInput(
     Menu.buildFromTemplate(
       items.map((item) => {
         if (item.kind === "separator") return { type: "separator" } as const;
+        if (item.kind === "copy-email")
+          return {
+            label: t("menu.copyEmailAddress"),
+            click: () => clipboard.writeText(item.address),
+          };
         if (item.kind === "copy-link")
           return {
             label: t("menu.copyLink"),
@@ -651,9 +826,10 @@ function attachAppInput(
       }),
     ).popup({ window });
   });
-  window.on("blur", () => {
-    inspectElementModifierPressed = false;
-  });
+}
+
+function x11AboveAppsWindowType(): "splash" | "dock" {
+  return process.env.HYPRLAND_INSTANCE_SIGNATURE ? "splash" : "dock";
 }
 
 export function createDynamicIslandWindow(bounds: Rectangle, _display: Display): BrowserWindow {
@@ -674,7 +850,7 @@ export function createDynamicIslandWindow(bounds: Rectangle, _display: Display):
     enableLargerThanScreen: true,
     hasShadow: false,
     skipTaskbar: true,
-    type: process.platform === "darwin" ? "panel" : x11 ? "dock" : "toolbar",
+    type: process.platform === "darwin" ? "panel" : x11 ? x11AboveAppsWindowType() : "toolbar",
     backgroundColor: "#00000000",
     webPreferences: {
       preload: join(__dirname, "../preload/index.cjs"),
@@ -687,6 +863,7 @@ export function createDynamicIslandWindow(bounds: Rectangle, _display: Display):
   });
   preventPanelActivation(window);
   hidePanelFromWindowSwitchers(window);
+  keepOverlayOnAllHyprlandWorkspaces(window, process.env);
   window.webContents.setZoomMode("isolated");
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event, targetUrl) => {
@@ -695,16 +872,16 @@ export function createDynamicIslandWindow(bounds: Rectangle, _display: Display):
   return window;
 }
 
-export function createAgentDockWindow(bounds: Rectangle): BrowserWindow {
+function createAgentPanel(bounds: Rectangle, selection: boolean): BrowserWindow {
   const x11 = process.platform === "linux";
-  const x11Type = process.env.HYPRLAND_INSTANCE_SIGNATURE ? "splash" : "dock";
   const window = new BrowserWindow({
     ...bounds,
     show: false,
     transparent: true,
     frame: false,
     alwaysOnTop: true,
-    focusable: x11,
+    focusable: selection || x11,
+    enableLargerThanScreen: selection,
     hiddenInMissionControl: true,
     resizable: false,
     movable: false,
@@ -713,7 +890,7 @@ export function createAgentDockWindow(bounds: Rectangle): BrowserWindow {
     fullscreenable: false,
     hasShadow: false,
     skipTaskbar: true,
-    type: process.platform === "darwin" ? "panel" : x11 ? x11Type : "toolbar",
+    type: process.platform === "darwin" ? "panel" : x11 ? x11AboveAppsWindowType() : "toolbar",
     backgroundColor: "#00000000",
     webPreferences: {
       preload: join(__dirname, "../preload/index.cjs"),
@@ -727,11 +904,27 @@ export function createAgentDockWindow(bounds: Rectangle): BrowserWindow {
   preventPanelActivation(window);
   hidePanelFromWindowSwitchers(window);
   keepPanelThroughAppHide(window);
+  keepOverlayOnAllHyprlandWorkspaces(window, process.env);
   window.webContents.setZoomMode("isolated");
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event, targetUrl) => {
-    if (!isTrustedRendererUrl(targetUrl)) event.preventDefault();
+    if (selection || !isTrustedRendererUrl(targetUrl)) event.preventDefault();
   });
+  return window;
+}
+
+export function createAgentDockWindow(bounds: Rectangle): BrowserWindow {
+  return createAgentPanel(bounds, false);
+}
+
+export function createScreenAskWindow(bounds: Rectangle): BrowserWindow {
+  const window = createAgentPanel(bounds, true);
+  window.setAlwaysOnTop(true, process.platform === "darwin" ? "screen-saver" : "normal");
+  window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+  keepPanelStationary(window);
+  showPanelWithoutAnimation(window);
+  window.setBounds(bounds, false);
+  window.webContents.setZoomFactor(1);
   return window;
 }
 
@@ -765,7 +958,7 @@ export function createComputerUseHighlightWindow(bounds: Rectangle): BrowserWind
   });
   window.setAlwaysOnTop(true, process.platform === "darwin" ? "floating" : "normal");
   window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
-  window.setIgnoreMouseEvents(true, { forward: true });
+  window.setIgnoreMouseEvents(true);
   window.webContents.setZoomMode("isolated");
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event, targetUrl) => {
@@ -774,30 +967,122 @@ export function createComputerUseHighlightWindow(bounds: Rectangle): BrowserWind
   return window;
 }
 
-export function createComputerUsePermissionHelpWindow(
-  translate: AppTranslate,
-  getLayoutDirection: () => LayoutDirection,
-): BrowserWindow {
-  const workArea = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-  const width = 340;
-  const height = 322;
+const HELP_WIDTH = 356;
+const HELP_HEIGHT = 164;
+const SETTINGS_LIST_LEFT = 243;
+const SETTINGS_LIST_RIGHT = 20;
+const SETTINGS_LIST_TOP = { "screen-recording": 112, accessibility: 88 };
+
+function permissionPanelBounds(settings: Rectangle | null): Rectangle {
+  const work = settings
+    ? screen.getDisplayMatching(settings).workArea
+    : screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const right = work.x + work.width - HELP_WIDTH - 12;
+  const bottom = work.y + work.height - HELP_HEIGHT - 12;
+  if (!settings) return { x: right, y: bottom, width: HELP_WIDTH, height: HELP_HEIGHT };
+  const center = settings.x + (settings.width + SETTINGS_LIST_LEFT - SETTINGS_LIST_RIGHT) / 2;
+  return {
+    x: Math.max(work.x, Math.min(right, Math.round(center - HELP_WIDTH / 2))),
+    y: Math.min(bottom, Math.round(settings.y + settings.height - 44)),
+    width: HELP_WIDTH,
+    height: HELP_HEIGHT,
+  };
+}
+
+export function startPermissionGuide(panel: BrowserWindow, permission: MacPermissionId): PermissionGuide {
+  let overlay: BrowserWindow | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const startupDeadline = Date.now() + 2500;
+  let loaded = false;
+  let pane: SettingsWindow | undefined;
+  let last: Rectangle | undefined;
+  function close() {
+    clearTimeout(timer);
+    if (overlay && !overlay.isDestroyed()) overlay.destroy();
+    overlay = undefined;
+  }
+  function update(settings: SettingsWindow) {
+    const position = permissionPanelBounds(settings);
+    const top = Math.round(settings.y + SETTINGS_LIST_TOP[permission]);
+    const bounds = {
+      x: Math.round(settings.x + SETTINGS_LIST_LEFT),
+      y: top,
+      width: Math.round(settings.width - SETTINGS_LIST_LEFT - SETTINGS_LIST_RIGHT),
+      height: position.y - top + 32,
+    };
+    if (
+      last &&
+      last.x === bounds.x &&
+      last.y === bounds.y &&
+      last.height === bounds.height &&
+      last.width === bounds.width
+    )
+      return true;
+    panel.setBounds(position, false);
+    const listCenter = bounds.x + bounds.width / 2;
+    const panelCenter = position.x + HELP_WIDTH / 2;
+    if (bounds.height < 210 || Math.abs(listCenter - panelCenter) > 1) {
+      last = undefined;
+      return false;
+    }
+    last = bounds;
+    if (overlay) {
+      overlay.setBounds(bounds, false);
+      return true;
+    }
+    const guide = createComputerUseHighlightWindow(bounds);
+    overlay = guide;
+    guide.setVisibleOnAllWorkspaces(false);
+    const url = helperRendererUrl(process.env.ELECTRON_RENDERER_URL);
+    url.searchParams.set("surface", "computer-use-permission-guide");
+    void guide
+      .loadURL(url.toString())
+      .then(() => {
+        if (guide.isDestroyed()) return;
+        loaded = true;
+      })
+      .catch(close);
+    return true;
+  }
+  function refresh() {
+    try {
+      if (panel.isDestroyed()) return close();
+      const settings = frontSystemSettingsWindow();
+      if (!settings && !overlay && Date.now() > startupDeadline) return close();
+      timer = setTimeout(refresh, loaded && !settings ? 750 : 180);
+      timer.unref();
+      if (settings && pane && settings.windowId !== pane.windowId) return close();
+      if (settings && loaded) pane ??= settings;
+      if (!settings || (pane?.titleHash != null && settings.titleHash !== pane.titleHash) || !update(settings)) {
+        if (overlay?.isVisible()) overlay.hide();
+        return;
+      }
+      if (loaded && overlay && !overlay.isVisible()) overlay.showInactive();
+    } catch (error) {
+      close();
+      logger.warn("Could not place the permission guide.", { error: toLogValue(error) });
+    }
+  }
+  refresh();
+  return { close };
+}
+
+export function createComputerUsePermissionHelpWindow(translate: AppTranslate): BrowserWindow {
   const window = new BrowserWindow({
-    width,
-    height,
-    x: workArea.x + workArea.width - width - 16,
-    y: workArea.y + 52,
+    ...permissionPanelBounds(frontSystemSettingsWindow()),
     show: false,
+    frame: false,
+    transparent: true,
+    hasShadow: false,
+    acceptFirstMouse: true,
     resizable: false,
     minimizable: false,
     maximizable: false,
     fullscreenable: false,
     skipTaskbar: true,
     alwaysOnTop: true,
-    backgroundColor: windowBackgroundColor(MAIN_WINDOW_DARK_BACKGROUND),
+    backgroundColor: "#00000000",
     title: translate("window.computerUsePermissionTitle"),
-    ...(process.platform === "darwin"
-      ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: WINDOW_BUTTON_INSET }
-      : {}),
     webPreferences: {
       preload: join(__dirname, "../preload/index.cjs"),
       contextIsolation: true,
@@ -808,8 +1093,6 @@ export function createComputerUsePermissionHelpWindow(
     },
   });
   window.setAlwaysOnTop(true, "floating");
-  followAppearance(window, MAIN_WINDOW_DARK_BACKGROUND);
-  followWindowButtonSide(window, getLayoutDirection);
   window.webContents.setZoomMode("isolated");
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event, targetUrl) => {
@@ -826,10 +1109,23 @@ function chatWindowKey(target: ChatWindowTarget): string {
   return JSON.stringify([target.serverId, target.agentId]);
 }
 
+const FAILED_LOAD_ERROR = -2;
 const REPLACED_LOAD_ERROR = -3;
 
 function isReplacedLoad(error: unknown): error is Error {
   return error instanceof Error && "errno" in error && error.errno === REPLACED_LOAD_ERROR;
+}
+
+function isBlockedSandboxedRenderer(details: RenderProcessGoneDetails): boolean {
+  return (
+    process.platform === "win32" &&
+    details.reason === "crashed" &&
+    details.exitCode === SANDBOXED_RENDERER_BLOCKED_EXIT_CODE
+  );
+}
+
+function isFailedLoad(error: unknown): boolean {
+  return error instanceof Error && "errno" in error && error.errno === FAILED_LOAD_ERROR;
 }
 
 function replacementLoad(contents: WebContents, replaced: Error): Promise<void> {
@@ -861,17 +1157,19 @@ function helperRendererUrl(developmentUrl: string | undefined): URL {
   return developmentUrl ? new URL("helper.html", `${developmentUrl}/`) : new URL("openbot-app://app/helper.html");
 }
 
-export function loadComputerUsePermissionHelpRenderer(
+export async function loadComputerUsePermissionHelpRenderer(
   window: BrowserWindow,
   permission: MacPermissionId,
-  sunshine = false,
+  application?: "sunshine" | "screen-ask",
 ): Promise<void> {
   const developmentUrl = process.env.ELECTRON_RENDERER_URL;
   const url = helperRendererUrl(developmentUrl);
   url.searchParams.set("surface", "computer-use-permission-help");
   url.searchParams.set("permission", permission);
-  if (sunshine) url.searchParams.set("application", "sunshine");
-  return window.loadURL(url.toString());
+  if (application) url.searchParams.set("application", application);
+  await window.loadURL(url.toString());
+  const settings = frontSystemSettingsWindow();
+  if (settings && !window.isDestroyed()) window.setBounds(permissionPanelBounds(settings), false);
 }
 
 export function loadBrowserDockRenderer(contents: WebContents): Promise<void> {
@@ -905,18 +1203,42 @@ export function computerUseCoveringWindowIds(): Set<number> {
   return ids;
 }
 
-export function computerUseDesktopPoint(point: Point): Point {
-  return process.platform === "win32" ? screen.screenToDipPoint(point) : point;
+export function computerUseDesktopPoint<P extends Point>(point: P): P {
+  return process.platform === "win32" ? { ...point, ...screen.screenToDipPoint(point) } : point;
 }
 
 export function sendComputerUseHighlightPlacement(
   window: BrowserWindow,
-  placement: ComputerUseHighlightPlacement,
+  placements: readonly ComputerUseHighlightPlacement[],
 ): void {
-  sendToRenderer(window, IPC_ENDPOINTS.computerUse.highlightPlacement, placement);
+  sendToRenderer(window, IPC_ENDPOINTS.computerUse.highlightPlacement, placements);
 }
 
 let windowsKeptHidden = false;
+let backgroundWindows = false;
+const pendingFullScreenHides = new WeakMap<BrowserWindow, () => void>();
+
+function cancelFullScreenHide(window: BrowserWindow): void {
+  const hide = pendingFullScreenHides.get(window);
+  if (!hide) return;
+  pendingFullScreenHides.delete(window);
+  window.off("leave-full-screen", hide);
+}
+
+export function openWindowsInBackground(): void {
+  backgroundWindows = true;
+}
+
+export function windowsOpenInBackground(): boolean {
+  return backgroundWindows;
+}
+
+export function startWindowsShow(
+  remoteRole: Parameters<typeof shouldShowDevelopmentWindow>[0]["remoteRole"],
+  testClientEnabled: boolean,
+): boolean {
+  return !windowsKeptHidden && shouldShowDevelopmentWindow({ remoteRole, testClientEnabled });
+}
 
 export function keepWindowsHidden(): void {
   windowsKeptHidden = true;
@@ -928,8 +1250,15 @@ export function hideWindowsForQuit(): void {
 }
 
 export function showMainWindow(window: BrowserWindow): void {
+  cancelFullScreenHide(window);
   if (windowsKeptHidden) return;
   presentMainWindow(window, process.platform, () => app.show(), process.platform === "linux" && !usesX11Windows());
+}
+
+export function loadScreenAskRenderer(window: BrowserWindow): Promise<void> {
+  const url = helperRendererUrl(process.env.ELECTRON_RENDERER_URL);
+  url.searchParams.set("surface", "screen-ask");
+  return window.loadURL(url.toString());
 }
 
 export function loadAgentDockRenderer(window: BrowserWindow): Promise<void> {
@@ -939,12 +1268,12 @@ export function loadAgentDockRenderer(window: BrowserWindow): Promise<void> {
 }
 
 export function loadDynamicIslandRenderer(window: BrowserWindow, display: Display, variant: AppVariant): Promise<void> {
-  const notchDisplay = process.platform !== "linux";
-  const displayMode = notchDisplay && display.internal ? "notch" : "island";
+  const displayMode = process.platform === "darwin" && display.internal ? "notch" : "island";
   const developmentUrl = process.env.ELECTRON_RENDERER_URL;
   const url = helperRendererUrl(developmentUrl);
   url.searchParams.set("surface", "dynamic-island");
   url.searchParams.set("display", displayMode);
+  if (display.internal) url.searchParams.set("built-in", "true");
   url.searchParams.set("variant", variant);
   const notch = dynamicIslandNotchSizeForDisplay(display, process.platform);
   if (notch) {
@@ -972,6 +1301,10 @@ function zoomFocusedContents(interfaceSize: InterfaceSizeService, step: Interfac
 
 function hideMenuBar(window: BrowserWindow): void {
   if (process.platform !== "darwin") window.setMenuBarVisibility(false);
+}
+
+function fullScreenMenuItems(): MenuItemConstructorOptions[] {
+  return process.platform === "darwin" ? [{ type: "separator" }, { role: "togglefullscreen" }] : [];
 }
 
 export type MenuQuitSource = "menu" | "shortcut";
@@ -1019,6 +1352,7 @@ export function configureApplicationMenu(
   workingAgents: () => AgentSummary[],
   quitGuard: () => QuitGuard,
   quit: (source: MenuQuitSource) => void,
+  askScreen: (() => void) | null,
 ): void {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
@@ -1076,6 +1410,9 @@ export function configureApplicationMenu(
       {
         role: "viewMenu",
         submenu: [
+          ...(askScreen
+            ? [{ label: translate("agent.screenAsk.title"), click: askScreen }, { type: "separator" as const }]
+            : []),
           { role: "reload" },
           { role: "forceReload" },
           { role: "toggleDevTools" },
@@ -1101,8 +1438,7 @@ export function configureApplicationMenu(
             accelerator: "CommandOrControl+-",
             click: () => zoomFocusedContents(interfaceSize, "smaller"),
           },
-          { type: "separator" },
-          { role: "togglefullscreen" },
+          ...fullScreenMenuItems(),
         ],
       },
       process.platform === "darwin"

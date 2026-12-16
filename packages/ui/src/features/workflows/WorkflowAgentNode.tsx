@@ -1,4 +1,5 @@
 import { ProviderLogo } from "@openbot/brand";
+import type { AppTextKey } from "@openbot/i18n";
 import { Bot, Button, buttonVariants, ChevronDown, DropdownMenu, Play, TriangleAlert } from "@openbot/ui";
 import { Show, untrack } from "solid-js";
 import type { AgentProfile } from "../../data";
@@ -17,6 +18,7 @@ import {
   NodeShell,
   NodeToolbar,
   ResultField,
+  RunReason,
   useField,
   useLocked,
   useStepRun,
@@ -129,21 +131,28 @@ export function AgentNode(props: { id: string; agentId?: string; task?: string }
   );
   const [locked, setLocked] = useLocked(() => props.id);
   const run = useStepRun(untrack(() => props.id));
+  const runReason = (): AppTextKey | undefined => {
+    if (locked()) return "workflow.node.reason.locked";
+    if (!agent()) return "workflow.node.reason.agent";
+    return task().trim() ? undefined : "workflow.node.reason.task";
+  };
   const pictures = () => (board.catalogs().agentFiles === true ? board.inputs(props.id, "image") : []);
   return (
     <NodeShell
       action={
-        <Button
-          class="wfn-run"
-          fullWidth
-          loading={run.running()}
-          loadingLabel={board.waiting(props.id) ? t("workflow.node.waiting") : t("workflow.node.running")}
-          disabled={!task().trim() || locked() || !agent()}
-          onClick={run.start}
-        >
-          {t("workflow.agent.run")}
-          <Play aria-hidden="true" />
-        </Button>
+        <RunReason reason={runReason()}>
+          <Button
+            class="wfn-run"
+            fullWidth
+            loading={run.running()}
+            loadingLabel={board.waiting(props.id) ? t("workflow.node.waiting") : t("workflow.node.running")}
+            disabled={runReason() !== undefined}
+            onClick={run.start}
+          >
+            {t("workflow.agent.run")}
+            <Play aria-hidden="true" />
+          </Button>
+        </RunReason>
       }
       id={props.id}
       label={t("workflow.agent.title")}

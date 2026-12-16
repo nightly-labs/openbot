@@ -46,6 +46,12 @@
               "value": {
                 "solid": "extended-gray:1.00000,1.00000"
               }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-gray:1.00000,1.00000"
+              }
             }
           ],
           "glass-specializations": [

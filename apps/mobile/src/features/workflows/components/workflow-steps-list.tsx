@@ -1,7 +1,6 @@
 import type { WorkflowBranch, WorkflowGraph, WorkflowNode } from "@openbot/contracts/ipc";
 import type { MobileTranslate } from "@openbot/i18n/mobile";
 import { Typography } from "heroui-native";
-import CornerDownLeft from "lucide-react-native/icons/corner-down-left";
 import { useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -14,6 +13,7 @@ import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import type { MenuAction } from "@/shared/components/menu-view";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
+import { CornerDownLeft } from "@/shared/ui/icons";
 
 export interface WorkflowStepMenu {
   actions: (node: WorkflowNode) => MenuAction[];
@@ -60,7 +60,7 @@ export function FlowRowNote({
   }
   return (
     <View className="flex-row items-center gap-1.5 py-2 pr-4" style={{ paddingLeft: rowIndent(row.depth) }}>
-      {row.type === "jump" ? <CornerDownLeft color={muted} size={14} strokeWidth={2} /> : null}
+      {row.type === "jump" ? <CornerDownLeft color={muted} size={14} /> : null}
       <Typography.Paragraph className="shrink text-grouped-secondary" style={typeScale.caption}>
         {row.type === "jump"
           ? t(row.loop ? "mobile.workflow.flow.loop" : "mobile.workflow.flow.jump", { step: labelOf(row.to) })

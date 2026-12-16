@@ -15,6 +15,7 @@ Options:
   --always         send even when no status changed`;
 
 const WINDOW_DAYS = 14;
+const NEW_INSTALL_LOOKBACK_DAYS = 60;
 const MIN_COMPUTERS = 30;
 const MIN_SAMPLES = 20;
 const MIN_TURNS_FOR_SHARE = 200;
@@ -128,6 +129,11 @@ WHERE name = 'system_turn_completed' AND ${environment} AND ${window}
   AND properties['app_version'] IN (${versionList(versions)})
 GROUP BY version, platform`;
 
+const earlierComputersSql = `SELECT DISTINCT profile_id FROM events
+  WHERE name = 'system_startup' AND ${environment}
+    AND created_at >= now() - INTERVAL ${WINDOW_DAYS + NEW_INSTALL_LOOKBACK_DAYS} DAY
+    AND created_at < now() - INTERVAL ${WINDOW_DAYS} DAY`;
+
 const startupSql = (versions: readonly string[]) => `SELECT
   properties['app_version'] AS version,
   properties['platform'] AS platform,
@@ -137,7 +143,9 @@ const startupSql = (versions: readonly string[]) => `SELECT
 FROM events
 WHERE name = 'system_startup' AND ${environment} AND ${window}
   AND properties['app_version'] IN (${versionList(versions)})
-  AND properties['start_kind'] != 'updated'
+  AND properties['start_kind'] NOT IN ('updated', 'unknown')
+  AND properties['host_kind'] != 'server'
+  AND profile_id IN (${earlierComputersSql})
 GROUP BY version, platform`;
 
 const failureSql = (versions: readonly string[]) => `SELECT
@@ -510,7 +518,7 @@ function sections(report: Report): Embed[] {
     "Startup",
     startup.map((row) => statusLine(row, `${group(row)} ${row.metric.replace("startup ", "")}`)),
     startup,
-    "Time to a ready workspace. Starts after an update do not count.",
+    `Time to a ready workspace. Starts after an update, starts with an unknown kind and computers not seen in the ${NEW_INSTALL_LOOKBACK_DAYS} days before the window do not count.`,
   );
   const failures = of("failures");
   add(

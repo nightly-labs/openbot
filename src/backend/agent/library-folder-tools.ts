@@ -187,11 +187,11 @@ export function listLibraryFolders(
     room -= files.length;
     return files;
   };
+  const loose = top ? undefined : { fileCount: unfiled.length, files: take(unfiled) };
   const folders = listed.map((entry) => {
     const all = filesByFolder.get(entry.id) ?? [];
     return { path: pathText(libraryFolderPath(own, entry.id)), fileCount: all.length, files: take(all) };
   });
-  const loose = top ? undefined : { fileCount: unfiled.length, files: take(unfiled) };
   const workflowFiles: WorkflowFileGroup[] = top
     ? []
     : [...byWorkflow.values()].map(({ workflow, files }) => ({

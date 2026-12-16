@@ -45,7 +45,7 @@ const snapshotSchema = z.object({
 const fillSchema = z.object({
   filled: z.array(z.string()),
   unconfirmed: z.array(z.string()).optional(),
-  snapshot: snapshotSchema,
+  snapshot: snapshotSchema.omit({ elements: true }),
 });
 
 const cases: string[] = [];
@@ -206,7 +206,7 @@ async function main(): Promise<void> {
       return { tabId: tab.tabId, contents };
     };
     const snapshot = async (tabId: string) => {
-      const result = await call("snapshot", { tabId, image: "never" });
+      const result = await call("snapshot", { tabId, image: "never", full: true });
       assert(result.success, "Fixture snapshot failed.");
       assertHidden(text(result), "a snapshot");
       return snapshotSchema.parse(parseBrowserToolText(text(result)));

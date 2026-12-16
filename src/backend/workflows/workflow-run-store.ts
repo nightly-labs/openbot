@@ -56,6 +56,9 @@ export function isOpenStep(step: Pick<WorkflowStep, "status">): boolean {
   return isOneOf(OPEN_STEP_STATUSES, step.status);
 }
 const OPEN_RUN_STATUSES = ["running", "approval", "stopping"] as const satisfies readonly WorkflowRunStatus[];
+export function isOpenRun(run: Pick<WorkflowRun, "status">): boolean {
+  return isOneOf(OPEN_RUN_STATUSES, run.status);
+}
 
 export interface WorkflowMediaOutput {
   attachmentId: string;
@@ -299,6 +302,14 @@ export class WorkflowRunStore {
             .prepare(`${STEP_SELECT} WHERE run_id = ? AND node_id = ? AND attempt < ? ORDER BY attempt DESC LIMIT ?`)
             .all(step.runId, step.nodeId, step.attempt, limit);
     return databaseRows(rows).map(toStep);
+  }
+
+  agentStepsOf(runId: string, agentId: string): StoredWorkflowStep[] {
+    return databaseRows(
+      this.#database.connection
+        .prepare(`${STEP_SELECT} WHERE run_id = ? AND agent_id = ? AND kind = 'agent'`)
+        .all(runId, agentId),
+    ).map(toStep);
   }
 
   runningAgentStep(deliveryId: string): StoredWorkflowStep | null {

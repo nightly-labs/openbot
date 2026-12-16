@@ -18,9 +18,6 @@ export const messages = {
   "webClient.login.wait": "Poczekaj, zanim poprosisz o kolejny kod.",
   "webClient.login.accountInvalid": "Odpowiedź konta jest nieprawidłowa.",
   "webClient.login.responseInvalid": "Odpowiedź logowania jest nieprawidłowa.",
-  "webClient.pane.navigation": "Nawigacja obszaru roboczego",
-  "webClient.pane.chat": "Czat",
-  "webClient.pane.workspace": "Obszar roboczy",
   "webClient.phoneApp.title": "Użyj aplikacji OpenBot",
   "webClient.phoneApp.description":
     "Na telefonie OpenBot działa najlepiej w aplikacji. Zaloguj się tym samym adresem e-mail.",
@@ -52,6 +49,10 @@ export const messages = {
     "Wynik nie jest potwierdzony. Zamknij ten formularz i sprawdź serwer, zanim spróbujesz ponownie.",
   "webClient.error.usageOffline": "Połącz się z serwerem, aby zobaczyć użycie.",
   "webClient.error.desktopOnly": "Ta akcja jest dostępna w aplikacji na komputer.",
+  "webClient.voice.notSetUp":
+    "Rozpoznawanie mowy nie jest skonfigurowane na tym serwerze. Właściciel lub administrator może wybrać model w Ustawienia serwera → Agenci → Rozpoznawanie mowy.",
+  "webClient.voice.notUnderstood":
+    "Nie udało się zrozumieć tego nagrania. Powiedz to jeszcze raz. Jeśli to się powtarza, właściciel lub administrator tego serwera może wybrać inny model w Ustawienia serwera → Agenci → Rozpoznawanie mowy.",
   "webClient.settings.preferences.title": "Preferencje",
   "webClient.settings.preferences.description": "Wybierz język i dźwięki OpenBot w tej przeglądarce.",
   "webClient.error.checkConversation": "Sprawdź rozmowę, zanim wyślesz ponownie.",

@@ -17,6 +17,8 @@ export const messages = {
     "Este flujo de trabajo tiene pasos de una versión más reciente de OpenBot. Actualiza OpenBot para cambiarlo.",
   "error.workflow.nodeUnsupported":
     "Esta versión de OpenBot aún no puede ejecutar pasos de imagen, archivo ni mensaje.",
+  "error.workflow.approvalAlone":
+    "Un paso de aprobación no se puede ejecutar solo. Ejecuta el flujo de trabajo o ejecútalo desde este paso.",
   "error.workflow.interrupted": "OpenBot se detuvo mientras se ejecutaba este paso. Ejecútalo de nuevo.",
   "error.workflow.agentMissing": "Elige un agente para este paso.",
   "error.workflow.handoffFailed": "OpenBot no pudo enviar este paso a su agente.",
@@ -47,11 +49,24 @@ export const messages = {
   "error.workflow.providerBusy": "El proveedor está ocupado. Espera unos minutos y ejecuta el paso de nuevo.",
   "error.workflow.providerOffline":
     "OpenBot no pudo conectar con el proveedor. Comprueba la conexión a internet y ejecuta el paso de nuevo.",
+  "error.workflow.providerBilling":
+    "La cuenta no tiene crédito, o su plan no incluye este modelo. Revisa el plan o elige otro modelo.",
+  "error.workflow.modelRefused": "El proveedor no permite este modelo para esta cuenta. Elige otro modelo.",
+  "error.workflow.modelRefusedReason":
+    'Elige otro modelo. El proveedor no permite este modelo para esta cuenta: "{reason}"',
+  "error.workflow.contentBlocked":
+    "El proveedor bloqueó la entrada. Cambia la entrada o el prompt y ejecuta el paso de nuevo.",
+  "error.workflow.inputTooLong": "La entrada es demasiado larga para este modelo. Acórtala o elige otro modelo.",
+  "error.workflow.requestRefused": "El proveedor no aceptó este paso. Elige otro modelo.",
+  "error.workflow.requestRefusedReason": 'Elige otro modelo. El proveedor no aceptó este paso: "{reason}"',
+  "error.workflow.providerRefused": 'Elige otro modelo o ejecuta el paso de nuevo. El proveedor dijo: "{reason}"',
   "error.workflow.modelBusy": "Hay otra solicitud al modelo en curso. Ejecuta el paso de nuevo en breve.",
   "error.workflow.mediaFailed": "El modelo no pudo crear la imagen o el vídeo. Ejecuta el paso de nuevo.",
   "error.workflow.mediaNotMade": "El modelo no creó la imagen ni el vídeo. Respondió: {answer}",
   "error.workflow.pictureMissing": "La imagen ya no está en el servidor. Envíala de nuevo.",
   "error.workflow.pictureType": "Usa una imagen PNG, JPEG o WebP.",
+  "error.workflow.assetType":
+    "Usa una imagen PNG, JPEG o WebP, un vídeo MP4 o MOV, o un archivo de audio MP3, M4A, WAV, AAC, OGG o FLAC.",
   "error.workflow.mediaInputMissing": "Una imagen de un paso anterior no está disponible. Ejecuta ese paso de nuevo.",
   "error.workflow.mediaEmptyRequest":
     "Escribe una descripción o ejecuta los pasos anteriores para que llegue un texto o una imagen.",
@@ -72,6 +87,19 @@ export const messages = {
     "Esta salida actúa sobre el mensaje de Slack que inició la ejecución. Inicia la ejecución desde una mención en Slack o elige Publicar en canal.",
   "error.workflow.telegramNoMessage":
     "Esta salida actúa sobre el mensaje de Telegram que inició la ejecución. Inicia la ejecución desde una mención en Telegram o elige Publicar en chat.",
+  "error.workflow.emailNoMessage":
+    "Esta salida responde al correo que inició la ejecución. Inicia la ejecución desde un correo nuevo en este buzón o elige Correo nuevo.",
+  "error.workflow.emailNoRecipient": "Añade una dirección en Para.",
+  "error.workflow.emailNoSubject": "Añade un asunto para el correo.",
+  "error.workflow.emailMailboxGone": "El buzón de esta salida se eliminó. Elige un buzón de nuevo.",
+  "error.workflow.emailOff":
+    "OpenBot no puede conectarse al buzón ahora. Revisa el buzón en Correo y vuelve a intentarlo.",
+  "error.workflow.emailRefused":
+    "El servidor de correo rechazó el correo. Revisa las direcciones y el tamaño del correo.",
+  "error.workflow.emailUncertain":
+    "El correo se detuvo por el camino. Es posible que se haya enviado. Mira en la carpeta Enviados antes de volver a intentarlo.",
+  "error.workflow.emailDisabled":
+    "El correo está desactivado en este servidor. Un propietario o administrador puede activarlo en los ajustes del servidor.",
   "error.workflow.outputConnectionOff":
     "La conexión de mensajería de esta salida está desactivada o se eliminó. Elige un lugar de nuevo.",
   "error.workflow.outputNotRunning":

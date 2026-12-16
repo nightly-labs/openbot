@@ -1,8 +1,13 @@
+import { existsSync, watch } from "node:fs";
+import { dirname } from "node:path";
 import { type AcpPeer, type AcpRequest, logEntry, serveFakeAcpAgent } from "../acp-agent";
 
 const MODELS = { availableModels: [{ modelId: "gemini-fake", name: "Gemini Fake" }], currentModelId: "gemini-fake" };
 const open = new Map<string, AcpRequest>();
 const waiting = new Set<string>();
+const explaining = new Set<string>();
+const sessionCwds = new Map<string, string>();
+const STARTED_AT = new Date().toISOString();
 let sessions = 0;
 let replies = 0;
 let lastPeer: AcpPeer | undefined;
@@ -13,6 +18,25 @@ function promptText(request: AcpRequest): string {
     .join("")
     .replace(/^[\s\S]*<\/openbot-developer-instructions>/u, "")
     .trim();
+}
+
+function afterFirstUpdateRelease(): Promise<void> {
+  return afterRelease(process.env.FAKE_FIRST_UPDATE_RELEASE);
+}
+
+function afterRelease(release: string | undefined): Promise<void> {
+  if (!release) return Promise.resolve();
+  return new Promise((released) => {
+    const watcher = watch(dirname(release), () => {
+      if (!existsSync(release)) return;
+      watcher.close();
+      released();
+    });
+    if (existsSync(release)) {
+      watcher.close();
+      released();
+    }
+  });
 }
 
 function answer(peer: AcpPeer, request: AcpRequest): void {
@@ -34,8 +58,16 @@ serveFakeAcpAgent(
       }),
     "session/new": (request, peer) => {
       sessions += 1;
-      peer.reply(request, { sessionId: `agy-${process.pid}-${sessions}`, models: MODELS });
+      const sessionId = `agy-${process.pid}-${sessions}`;
+      sessionCwds.set(sessionId, request.params.cwd ?? "");
+      peer.reply(request, { sessionId, models: MODELS });
     },
+    "session/list": (request, peer) =>
+      peer.reply(request, {
+        sessions: [...sessionCwds]
+          .filter(([, cwd]) => cwd === request.params.cwd)
+          .map(([sessionId, cwd]) => ({ sessionId, cwd, updatedAt: STARTED_AT })),
+      }),
     "session/resume": (request, peer) => peer.reply(request, { models: MODELS }),
     "session/prompt": (request, peer) => {
       const sessionId = request.params.sessionId ?? "";
@@ -55,6 +87,29 @@ serveFakeAcpAgent(
         open.delete(sessionId);
         answer(peer, previous);
         peer.update(sessionId, { sessionUpdate: "user_message_chunk", content: { type: "text", text } });
+        if (explaining.delete(sessionId)) {
+          void afterRelease(process.env.FAKE_AFTER_STEER_RELEASE).then(() => {
+            peer.update(sessionId, {
+              sessionUpdate: "agent_thought_chunk",
+              content: { type: "text", text: "Checking the other branch." },
+            });
+            peer.update(sessionId, {
+              sessionUpdate: "tool_call",
+              toolCallId: "tool-steer",
+              title: "git status",
+              kind: "execute",
+              status: "in_progress",
+            });
+            peer.update(sessionId, {
+              sessionUpdate: "tool_call_update",
+              toolCallId: "tool-steer",
+              status: "completed",
+            });
+            peer.say(sessionId, `steered: ${text}`);
+            answer(peer, request);
+          });
+          return;
+        }
         if (text.startsWith("more")) {
           open.set(sessionId, request);
           return;
@@ -62,6 +117,12 @@ serveFakeAcpAgent(
         peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "tool-1", status: "completed" });
         peer.say(sessionId, `steered: ${text}`);
         answer(peer, request);
+        return;
+      }
+      if (text === "explain") {
+        open.set(sessionId, request);
+        explaining.add(sessionId);
+        peer.say(sessionId, "Here is the full plan for the release.");
         return;
       }
       if (text === "ask") {
@@ -131,6 +192,42 @@ serveFakeAcpAgent(
         });
         peer.say(sessionId, "The dev server runs.");
         answer(peer, request);
+        return;
+      }
+      if (text === "download") {
+        peer.update(sessionId, {
+          sessionUpdate: "tool_call",
+          toolCallId: "tool-download",
+          title: "curl -o model.bin",
+          kind: "execute",
+          status: "in_progress",
+          rawInput: { CommandLine: "curl -o model.bin https://example.com/model.bin", IsDaemon: false },
+        });
+        peer.say(sessionId, "The download runs.");
+        answer(peer, request);
+        void afterRelease(process.env.FAKE_DOWNLOAD_RELEASE).then(() => {
+          if (!process.env.FAKE_DOWNLOAD_RELEASE) return;
+          peer.update(sessionId, {
+            sessionUpdate: "tool_call_update",
+            toolCallId: "tool-download",
+            status: "completed",
+          });
+          logEntry({ event: "download-ended", sessionId });
+        });
+        return;
+      }
+      if (text === "slow start") {
+        open.set(sessionId, request);
+        void afterFirstUpdateRelease().then(() => {
+          logEntry({ event: "first-update", sessionId });
+          peer.update(sessionId, {
+            sessionUpdate: "tool_call",
+            toolCallId: "tool-1",
+            title: "sleep 25",
+            kind: "execute",
+            status: "in_progress",
+          });
+        });
         return;
       }
       if (text !== "work") {

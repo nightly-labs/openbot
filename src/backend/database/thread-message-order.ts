@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { type ConversationMessage, NO_ANSWER_NOTICE_ITEM_TYPE } from "@openbot/contracts/ipc";
 import { databaseRow, optionalStringColumn, requiredNumberColumn, requiredStringColumn } from "./database-rows";
 import { cachedStatement } from "./statement-cache";
 
@@ -6,6 +7,7 @@ const ROLE_RANK_SQL = `CASE
       WHEN author = 'user' THEN 0
       WHEN author = 'assistant' THEN CASE WHEN item_type IN ('commentary', 'plan') THEN 1 ELSE 3 END
       WHEN json_extract(message_json, '$.exchange.direction') = 'incoming' THEN 0
+      WHEN author = 'system' AND item_type = '${NO_ANSWER_NOTICE_ITEM_TYPE}' THEN 4
       ELSE 2
     END`;
 
@@ -99,5 +101,45 @@ export function refreshChangedOrder(
   if (singles.size > 0) {
     const refreshMessage = cachedStatement(db, refreshOrderSql("AND message_id = $key"));
     for (const messageId of singles) refreshMessage.run({ thread: threadId, key: messageId });
+  }
+}
+
+const NEWEST_STORED_TIME_SQL = `SELECT MAX(created_at) AS created_at FROM projection_thread_messages
+  WHERE thread_id = $thread AND group_start >= (
+    SELECT group_start FROM projection_thread_messages
+    WHERE thread_id = $thread AND group_start IS NOT NULL ORDER BY group_start DESC LIMIT 1
+  )`;
+
+export function keepNewMessagesAfterStored(
+  db: DatabaseSync,
+  threadId: string,
+  messages: readonly ConversationMessage[],
+): void {
+  const newest = databaseRow(cachedStatement(db, NEWEST_STORED_TIME_SQL).get({ thread: threadId }));
+  let floor = Date.parse((newest && optionalStringColumn(newest, "created_at")) ?? "");
+  if (!(floor > Date.now())) return;
+  const storedTime = cachedStatement(
+    db,
+    "SELECT created_at FROM projection_thread_messages WHERE thread_id = ? AND message_id = ?",
+  );
+  const unstored: Array<{ message: ConversationMessage; createdAt: number }> = [];
+  for (const message of messages) {
+    const stored = databaseRow(storedTime.get(threadId, message.id));
+    if (stored) {
+      const storedAt = requiredStringColumn(stored, "created_at");
+      if (Date.parse(storedAt) > Date.parse(message.createdAt)) message.createdAt = storedAt;
+      continue;
+    }
+    const createdAt = Date.parse(message.createdAt);
+    if (Number.isFinite(createdAt)) unstored.push({ message, createdAt });
+  }
+  unstored.sort((left, right) => left.createdAt - right.createdAt);
+  for (const { message, createdAt } of unstored) {
+    if (createdAt > floor) {
+      floor = createdAt;
+      continue;
+    }
+    floor += 1;
+    message.createdAt = new Date(floor).toISOString();
   }
 }

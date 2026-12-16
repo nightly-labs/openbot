@@ -7,21 +7,10 @@ import {
 import { router } from "expo-router";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Copy from "lucide-react-native/icons/copy";
-import SmilePlus from "lucide-react-native/icons/face-slightly-smiling-plus";
-import GitFork from "lucide-react-native/icons/git-fork";
-import Hash from "lucide-react-native/icons/hash";
-import MailDot from "lucide-react-native/icons/mail-dot";
-import Pin from "lucide-react-native/icons/pin";
-import PinOff from "lucide-react-native/icons/pin-off";
-import Reply from "lucide-react-native/icons/reply";
-import Square from "lucide-react-native/icons/square";
-import TextCursor from "lucide-react-native/icons/text-cursor";
-import Trash2 from "lucide-react-native/icons/trash";
-import Volume2 from "lucide-react-native/icons/volume-2";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useCSSVariable } from "uniwind";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { canReadAloud, toggleReadAloud, useReadingAloud } from "@/features/voice/model/message-reading";
 import { canChangeReplySpeed } from "@/features/voice/model/reply-voice";
@@ -31,6 +20,20 @@ import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import {
+  Copy,
+  GitFork,
+  Hash,
+  MailDot,
+  Pin,
+  PinOff,
+  Reply,
+  SmilePlus,
+  Square,
+  TextCursor,
+  Trash2,
+  Volume2,
+} from "@/shared/ui/icons";
 import { MessageFileActions } from "../components/message-file-actions";
 import { copyToClipboard } from "../components/use-copy-message";
 import { MOBILE_LARGE_FILE_BYTES } from "../model/large-files";
@@ -83,7 +86,9 @@ export function MessageActionsScreen() {
   const speedLabel = t("mobile.chat.message.readAloudSpeed", { speed: format.number(speed) });
   const changeSpeed = () => {
     void haptics.selection();
-    void saveVoiceSettings({ speed: nextSpeechSpeed(speed) }).catch(() => Alert.alert(t("mobile.settings.saveFailed")));
+    void saveVoiceSettings({ speed: nextSpeechSpeed(speed) }).catch((error: unknown) =>
+      showFailureAlert(error, "voice", t("mobile.settings.saveFailed")),
+    );
   };
   const sendToChannel = request.sendToChannel?.channels.length ? request.sendToChannel : undefined;
   const afterSheet = (action: () => void) => {

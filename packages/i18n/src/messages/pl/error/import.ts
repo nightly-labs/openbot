@@ -62,6 +62,10 @@ export const messages = {
   "error.import.transferEmpty": "Plik nie zawiera agentów ani ustawień.",
   "error.import.transferTooLarge":
     "Plik przeniesienia musi mieć mniej niż 2 GB i 50 000 plików. Wyłącz pliki obszaru roboczego albo wyeksportuj mniej agentów.",
+  "error.import.transferOverLimit":
+    "Plik przeniesienia musi mieć mniej niż 64 GB i 500 000 plików. Wyłącz pliki obszaru roboczego albo wyeksportuj mniej agentów.",
+  "error.import.transferHostUpdate":
+    "Ten serwer przyjmuje pliki przeniesienia mniejsze niż 2 GB i z mniej niż 50 000 plików. Zaktualizuj serwer, aby wysłać większy plik.",
   "error.import.transferAgentInvalid": "Agent nr {number} w pliku jest nieprawidłowy, więc zostaje pominięty.",
   "error.import.transferSettingsInvalid":
     "Ustawienia aplikacji w pliku są nieprawidłowe, więc nie zostaną zaimportowane.",
@@ -95,6 +99,8 @@ export const messages = {
   "error.import.transferAgentEnv": "{name}: wpisz ponownie wartości {names} w Ustawieniach.",
   "error.import.transferMcpValues":
     "{name}: serwer MCP został dodany jako wyłączony. Sprawdź jego polecenie, wpisz ponownie wartości i pełny adres, a potem włącz go w Marketplace, Aplikacje.",
+  "error.import.transferMcpSignIn":
+    "{name}: aplikacja została dodana jako wyłączona. Połącz ją ponownie, a potem włącz w Marketplace, Aplikacje.",
   "error.import.transferValuesCleared":
     "{name}: z argumentów lub adresu usunięto wartości, które mogą zawierać sekret. Wpisz je ponownie w Ustawieniach.",
   "error.import.transferSharedKept":

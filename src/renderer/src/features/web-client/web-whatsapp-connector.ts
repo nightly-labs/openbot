@@ -1,21 +1,35 @@
-import { withWhatsAppStatusReactions, withWhatsAppWorkingMessages } from "@openbot/contracts/ipc";
+import {
+  withWhatsAppEveryMessage,
+  withWhatsAppReadOnly,
+  withWhatsAppStatusReactions,
+  withWhatsAppWorkingMessages,
+} from "@openbot/contracts/ipc";
+import { WHATSAPP_EVERY_MESSAGE_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-every-message-v1";
+import { WHATSAPP_READ_ONLY_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-read-only-v1";
 import { WHATSAPP_STATUS_REACTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-status-reactions-v1";
 import { WHATSAPP_WORKING_MESSAGE_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-working-message-v1";
 import { runTeamEffect } from "@openbot/team-client";
 import {
   type TeamAdminRequestError,
+  whatsappAgentConnectorConnect,
+  whatsappAgentConnectorDisconnect,
+  whatsappAgentConnectorOverview,
   whatsappConnectorAddOrchestrator,
   whatsappConnectorAddSender,
   whatsappConnectorAnswerRequest,
   whatsappConnectorCancelLink,
   whatsappConnectorDisconnect,
+  whatsappConnectorEveryMessage,
   whatsappConnectorGroups,
   whatsappConnectorLinkState,
   whatsappConnectorOverview,
+  whatsappConnectorReadOnly,
   whatsappConnectorReconnect,
   whatsappConnectorRemoveSender,
   whatsappConnectorSetEnabled,
+  whatsappConnectorSetGroupEveryMessage,
   whatsappConnectorSetOwnNumber,
+  whatsappConnectorSetSenderReadOnly,
   whatsappConnectorSetStatusReactions,
   whatsappConnectorSetWorkingMessage,
   whatsappConnectorStartLink,
@@ -24,7 +38,23 @@ import {
 } from "@openbot/team-client/team-admin-requests";
 import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
 import { Effect } from "effect";
-import type { HostWhatsAppApi } from "../connectors/whatsapp-connector";
+import type { HostWhatsAppAgentApi, HostWhatsAppApi } from "../connectors/whatsapp-connector";
+
+const runAdmin = <T>(
+  request: (serverId: string) => TeamApiRequest,
+  serverId: string,
+  call: (target: TeamApiRequest) => Effect.Effect<T, TeamAdminRequestError>,
+) => runTeamEffect(Effect.suspend(() => call(request(serverId))).pipe(Effect.mapError((error) => error.cause)));
+
+export function webHostWhatsAppAgent(request: (serverId: string) => TeamApiRequest): HostWhatsAppAgentApi {
+  return {
+    hostGetWhatsAppAgentOverview: (serverId) => runAdmin(request, serverId, whatsappAgentConnectorOverview),
+    hostConnectWhatsAppAgent: (input, serverId) =>
+      runAdmin(request, serverId, (target) => whatsappAgentConnectorConnect(target, input)),
+    hostDisconnectWhatsAppAgent: (input, serverId) =>
+      runAdmin(request, serverId, (target) => whatsappAgentConnectorDisconnect(target, input)),
+  };
+}
 
 export function webHostWhatsApp(
   request: (serverId: string) => TeamApiRequest,
@@ -40,11 +70,19 @@ export function webHostWhatsApp(
             whatsappConnectorOverview(target),
             has(WHATSAPP_WORKING_MESSAGE_CAPABILITY) ? whatsappConnectorWorkingMessages(target) : Effect.succeed(null),
             has(WHATSAPP_STATUS_REACTIONS_CAPABILITY) ? whatsappConnectorStatusReactions(target) : Effect.succeed(null),
+            has(WHATSAPP_READ_ONLY_CAPABILITY) ? whatsappConnectorReadOnly(target) : Effect.succeed(null),
+            has(WHATSAPP_EVERY_MESSAGE_CAPABILITY) ? whatsappConnectorEveryMessage(target) : Effect.succeed(null),
           ],
           { concurrency: "unbounded" },
         ).pipe(
-          Effect.map(([overview, workingMessages, statusReactions]) =>
-            withWhatsAppStatusReactions(withWhatsAppWorkingMessages(overview, workingMessages), statusReactions),
+          Effect.map(([overview, workingMessages, statusReactions, readOnly, everyMessage]) =>
+            withWhatsAppEveryMessage(
+              withWhatsAppReadOnly(
+                withWhatsAppStatusReactions(withWhatsAppWorkingMessages(overview, workingMessages), statusReactions),
+                readOnly,
+              ),
+              everyMessage,
+            ),
           ),
         ),
       ),
@@ -69,5 +107,9 @@ export function webHostWhatsApp(
       run(serverId, (target) => whatsappConnectorSetWorkingMessage(target, input)),
     hostSetWhatsAppStatusReactions: (input, serverId) =>
       run(serverId, (target) => whatsappConnectorSetStatusReactions(target, input)),
+    hostSetWhatsAppSenderReadOnly: (input, serverId) =>
+      run(serverId, (target) => whatsappConnectorSetSenderReadOnly(target, input)),
+    hostSetWhatsAppGroupEveryMessage: (input, serverId) =>
+      run(serverId, (target) => whatsappConnectorSetGroupEveryMessage(target, input)),
   };
 }

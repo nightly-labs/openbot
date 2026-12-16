@@ -58,7 +58,7 @@ export function ServerUpgradeOffer(props: {
       const card = props.card;
       const server = props.server;
       if (!card || !server?.hosted || server.id !== card.serverId) return null;
-      if (props.blocked || !platform.appFocused() || platform.chatWindow || platform.landingPreview) return null;
+      if (props.blocked || !platform.appFocused() || platform.secondaryWindow || platform.landingPreview) return null;
       if (untrack(shown)) return null;
       const offered = readUpgradeOffered(card.serverId);
       if (offered && LEVEL_RANK[offered] >= LEVEL_RANK[card.level]) return null;

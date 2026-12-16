@@ -5,6 +5,8 @@ import {
   Button,
   Download,
   ExternalLink,
+  FileNameText,
+  FileText,
   Film,
   LabelTooltip,
   LabelTooltipTrigger,
@@ -13,7 +15,7 @@ import {
   RefreshCw,
   Square,
 } from "@openbot/ui";
-import { createSignal, For, Match, Show, Switch } from "solid-js";
+import { createEffect, createSignal, For, Match, Show, Switch } from "solid-js";
 import { useText } from "../../text";
 import { attachmentReferenceTone } from "./AttachmentReference";
 import { MediaFilePreview } from "./MediaFilePreview";
@@ -23,19 +25,24 @@ export interface AttachmentMediaSource {
   url(attachmentId: string): string | undefined;
   load(attachment: AttachmentSummary, limit?: "thumbnail" | "generated"): Promise<boolean>;
   thumbnailLimit: number;
+  thumbnailLimitFor?(attachment: AttachmentSummary): number;
   generatedImageLimit: number;
   mediaLimit: number;
+}
+
+export function thumbnailLimitFor(source: AttachmentMediaSource, attachment: AttachmentSummary): number {
+  return source.thumbnailLimitFor?.(attachment) ?? source.thumbnailLimit;
 }
 
 export type AttachmentDownloadState = { phase: "downloading"; received: number; total: number } | { phase: "failed" };
 
 export interface AttachmentDownloads {
   state(attachmentId: string): AttachmentDownloadState | undefined;
-  stop(attachment: AttachmentSummary): void;
+  stop?: ((attachment: AttachmentSummary) => void) | undefined;
   retry(attachment: AttachmentSummary): void;
 }
 
-const REMOTE_PREVIEW_URL = /^openbot-remote-attachment:/;
+export const REMOTE_PREVIEW_URL = /^openbot-remote-attachment:/;
 
 export function AttachmentCards(props: {
   attachments: AttachmentSummary[];
@@ -120,14 +127,16 @@ export function AttachmentCards(props: {
     <div class="message-attachments">
       <For each={props.attachments}>
         {(attachment) => {
-          const source = props.mediaSource;
-          if (
-            source &&
-            !attachment.previewUrl &&
-            attachment.previewKind === "image" &&
-            attachment.size <= source.thumbnailLimit
-          )
-            void source.load(attachment);
+          createEffect(
+            () => {
+              const source = props.mediaSource;
+              if (!source || attachment.previewUrl || attachment.previewKind !== "image") return;
+              if (attachment.size <= thumbnailLimitFor(source, attachment)) return source;
+            },
+            (source) => {
+              if (source) void source.load(attachment);
+            },
+          );
           let card: HTMLDivElement | undefined;
           const videoMenu = (): VideoStageMenu => {
             const actions = [
@@ -191,7 +200,7 @@ export function AttachmentCards(props: {
                       data-file-tone={attachmentReferenceTone(attachment.name)}
                       aria-hidden="true"
                     >
-                      <Show when={mediaKind(attachment)} fallback={<AttachmentFileIcon />}>
+                      <Show when={mediaKind(attachment)} fallback={<FileText />}>
                         <Show when={mediaKind(attachment) === "audio"} fallback={<Film />}>
                           <AudioLines />
                         </Show>
@@ -215,7 +224,9 @@ export function AttachmentCards(props: {
                   </span>
                 </Show>
                 <span class="attachment-file-copy">
-                  <strong title={attachment.name}>{attachment.name}</strong>
+                  <strong title={attachment.name}>
+                    <FileNameText name={attachment.name} />
+                  </strong>
                   <small>{status(attachment)}</small>
                 </span>
               </Button>
@@ -246,6 +257,17 @@ export function AttachmentCards(props: {
                     </Button>
                   }
                 >
+                  <Match when={!props.downloads?.stop && downloading(attachment)}>
+                    {(state) => (
+                      <span class="attachment-download-progress">
+                        <RadialProgress
+                          class="attachment-download-ring"
+                          value={percent(state())}
+                          aria-label={t("attachment.download", { name: attachment.name })}
+                        />
+                      </span>
+                    )}
+                  </Match>
                   <Match when={downloading(attachment)}>
                     {(state) => (
                       <Button
@@ -256,7 +278,7 @@ export function AttachmentCards(props: {
                           name: attachment.name,
                           percent: String(percent(state())),
                         })}
-                        onClick={() => props.downloads?.stop(attachment)}
+                        onClick={() => props.downloads?.stop?.(attachment)}
                       >
                         <RadialProgress class="attachment-download-ring" value={percent(state())} aria-hidden="true">
                           <Square />
@@ -303,13 +325,4 @@ export function fileBadge(attachment: AttachmentSummary): string {
   if (attachment.previewKind === "pdf") return "PDF";
   if (attachment.previewKind === "text") return "TXT";
   return attachment.name.split(".").at(-1)?.slice(0, 4).toUpperCase() || "FILE";
-}
-
-function AttachmentFileIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20">
-      <path d="M5.5 2.75h5.75l3.25 3.5v11H5.5z" />
-      <path d="M11.25 2.75v3.5h3.25M7.75 10h4.5M7.75 13h4.5" />
-    </svg>
-  );
 }

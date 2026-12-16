@@ -18,20 +18,17 @@ export const messages = {
   "mobile.auth.scanner.keepCentered": "Halte den QR-Code mittig im Rahmen.",
   "mobile.auth.scanner.connectFallback": "OpenBot konnte dieses Telefon nicht verbinden.",
   "mobile.auth.scanner.cameraFailed": "Die Kamera konnte nicht gestartet werden. Versuche es erneut.",
-  "mobile.auth.camera.title": "Kamerazugriff erforderlich",
   "mobile.auth.camera.pairingReason":
     "OpenBot verwendet die Kamera nur, um den einmaligen QR-Code aus der Desktop-App zu scannen.",
   "mobile.auth.camera.invitationReason": "OpenBot verwendet die Kamera nur, um den QR-Code der Einladung zu scannen.",
-  "mobile.auth.camera.blocked":
-    "Der Kamerazugriff ist blockiert. Aktiviere ihn für OpenBot in den Geräteeinstellungen und kehre dann hierher zurück, um den Code zu scannen.",
-  "mobile.auth.camera.allow": "Kamerazugriff erlauben",
-  "mobile.auth.camera.openSettings": "Einstellungen öffnen",
   "mobile.auth.signIn.title": "Deine Agenten, überall.",
   "mobile.auth.signIn.subtitle": "Verbinde dich mit OpenBot auf deinem Computer.",
   "mobile.auth.signIn.helpTitle": "Wo ist der QR-Code?",
   "mobile.auth.signIn.helpStep1": "1. Öffne OpenBot auf deinem Computer.",
   "mobile.auth.signIn.helpStep2": "2. Gehe zu Einstellungen → Mobilverbindung.",
-  "mobile.auth.signIn.helpStep3": "3. Wähle „QR-Code erstellen“ und scanne ihn dann hier.",
+  "mobile.auth.signIn.helpStep3": "3. Wähle „Telefon hinzufügen“ → „Ja, anmelden“ und scanne den Code dann hier.",
+  "mobile.auth.signIn.helpEmail":
+    "Nutzt du OpenBot im Browser oder auf einem Server, tippe auf „Mit E-Mail fortfahren“. Nutze die E-Mail deines OpenBot-Kontos.",
   "mobile.auth.signIn.emailButton": "Mit E-Mail fortfahren",
   "mobile.auth.done.title": "Verbunden",
   "mobile.auth.done.body": "Du bist angemeldet.",
@@ -42,6 +39,18 @@ export const messages = {
   "mobile.auth.email.send": "Code senden",
   "mobile.auth.email.sending": "Code wird gesendet…",
   "mobile.auth.email.tryAgainIn": "Erneut versuchen in {time}",
+  "mobile.auth.email.tryAgainInHours": {
+    one: "Erneut versuchen in {count} Stunde",
+    other: "Erneut versuchen in {count} Stunden",
+  },
+  "mobile.auth.email.tryAgainInDays": {
+    one: "Erneut versuchen in {count} Tag",
+    other: "Erneut versuchen in {count} Tagen",
+  },
+  "mobile.auth.email.humanCheck": "Bestätigen, dass Sie ein Mensch sind",
+  "mobile.auth.email.humanCheckHint":
+    "Keine Codes erhalten? Sehen Sie im Spam-Ordner nach. Oder schließen Sie eine kurze Prüfung ab, um einen weiteren Code zu erhalten.",
+  "mobile.auth.email.spamHint": "Keinen Code erhalten? Sehen Sie im Spam- oder Junk-Ordner nach.",
   "mobile.auth.email.checkDelivery": "Zustellung prüfen",
   "mobile.auth.email.checkAgainIn": "Erneut prüfen in {time}",
   "mobile.auth.email.codeTitle": "Prüfe dein Postfach",
@@ -61,6 +70,9 @@ export const messages = {
   "mobile.auth.email.companyWaiting": "Warten auf die Firmenanmeldung…",
   "mobile.auth.email.developmentCode": "Entwicklungscode: {code}",
   "mobile.auth.email.error.invalidEmail": "Gib eine gültige E-Mail-Adresse ein.",
+  "mobile.auth.email.suggestion": "Meintest du {email}?",
+  "mobile.auth.email.error.undeliverable":
+    "E-Mails an diese Adresse kommen nicht an. Prüfe die Adresse oder verwende eine andere E-Mail-Adresse.",
   "mobile.auth.email.error.wait": "Warte, bevor du einen weiteren Code anforderst.",
   "mobile.auth.email.error.deliveryUnconfirmed":
     "OpenBot konnte nicht bestätigen, dass der Code gesendet wurde. Prüfe die Zustellung, bevor du einen weiteren Code sendest.",
@@ -99,4 +111,34 @@ export const messages = {
     "Dein Profil konnte nicht gespeichert werden. Prüfe deine Verbindung und versuche es erneut.",
   "mobile.auth.error.signOutUnconfirmed":
     "Die Abmeldung konnte nicht bestätigt werden. Prüfe deine Verbindung und versuche es erneut.",
+  "mobile.auth.extensionSignIn.sheetTitle": "Anmeldung der Erweiterung",
+  "mobile.auth.extensionSignIn.pendingTitle": "Bei der Chrome-Erweiterung anmelden?",
+  "mobile.auth.extensionSignIn.pendingBody":
+    "Chrome auf {platform} möchte sich als {email} anmelden. Tippe auf die Zahl, die die Erweiterung zeigt.",
+  "mobile.auth.extensionSignIn.pendingBodyUnknown":
+    "Chrome möchte sich als {email} anmelden. Tippe auf die Zahl, die die Erweiterung zeigt.",
+  "mobile.auth.extensionSignIn.number": "Zahl {value}",
+  "mobile.auth.extensionSignIn.deny": "Ablehnen",
+  "mobile.auth.extensionSignIn.snooze": "Pausieren",
+  "mobile.auth.extensionSignIn.snoozeMenuTitle": "Neue Anmeldeanfragen ausblenden",
+  "mobile.auth.extensionSignIn.snooze1h": "Für 1 Stunde",
+  "mobile.auth.extensionSignIn.snooze8h": "Für 8 Stunden",
+  "mobile.auth.extensionSignIn.snooze24h": "Für 24 Stunden",
+  "mobile.auth.extensionSignIn.snoozeOff": "Bis ich sie wieder einschalte",
+  "mobile.auth.extensionSignIn.snoozedTitle": "Anmeldeanfragen pausiert",
+  "mobile.auth.extensionSignIn.snoozedBody":
+    "OpenBot hat diese Anfrage abgelehnt. Neue Anmeldeanfragen der Erweiterung bleiben bis {time} ausgeblendet.",
+  "mobile.auth.extensionSignIn.snoozedBodyOff":
+    "OpenBot hat diese Anfrage abgelehnt. Neue Anmeldeanfragen der Erweiterung bleiben ausgeblendet, bis du sie unter Einstellungen > Profil wieder einschaltest.",
+  "mobile.auth.extensionSignIn.undo": "Rückgängig",
+  "mobile.auth.extensionSignIn.approvedTitle": "Erweiterung angemeldet",
+  "mobile.auth.extensionSignIn.approvedBody": "Die Erweiterung nutzt jetzt {email}.",
+  "mobile.auth.extensionSignIn.blockedTitle": "Anmeldung blockiert",
+  "mobile.auth.extensionSignIn.blockedBody":
+    "Die Zahl stimmte nicht. Niemand wurde angemeldet. Wenn du das nicht angefragt hast, kannst du es ignorieren.",
+  "mobile.auth.extensionSignIn.failedTitle": "Antwort fehlgeschlagen",
+  "mobile.auth.extensionSignIn.failedBody":
+    "OpenBot konnte den Kontodienst nicht erreichen. Die Erweiterung wartet noch.",
+  "mobile.auth.extensionSignIn.expiredTitle": "Anfrage abgelaufen",
+  "mobile.auth.extensionSignIn.expiredBody": "Die Erweiterung wartet nicht mehr. Starte in der Erweiterung neu.",
 } as const satisfies PartialTranslation<typeof source>;

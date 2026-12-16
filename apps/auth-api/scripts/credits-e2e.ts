@@ -10,14 +10,27 @@ import {
   type CreditActivityEntry,
   creditLookupKey,
   creditStops,
+  formatCreditCode,
   parseCreditActivity,
+  parseCreditRedeemRequest,
+  parseCreditsState,
   parseCreditTransferRequest,
+  personalCreditServer,
 } from "@openbot/contracts/credits";
 import { Effect } from "effect";
 import { createAccountAnalytics } from "../src/server/account-analytics";
 import { BillingError, type BillingOperationError } from "../src/server/billing-errors";
+import { BillingSales } from "../src/server/billing-sales";
+import { creditActivity as readCreditActivity } from "../src/server/credit-activity";
 import { CREDIT_AUDIT_RETENTION_MS, CreditAudit } from "../src/server/credit-audit";
-import { CreditGrants, licenseCreditSlot } from "../src/server/credit-grants";
+import {
+  CREDIT_CODE_LIMIT_WINDOW_MS,
+  CREDIT_CODE_LIMITS,
+  type CreditCodeLimit,
+  creditCodeHash,
+  generateCreditCode,
+} from "../src/server/credit-codes";
+import { CreditGrants, consumeGrantsSql, licenseCreditSlot } from "../src/server/credit-grants";
 import type { CreditService } from "../src/server/credit-service";
 import {
   CREDIT_HOLD_FIRST_CHECK_MS,
@@ -25,9 +38,11 @@ import {
   CREDIT_HOLD_START_GRACE_MS,
   type CreditJobCheck,
   CreditSpending,
+  type CreditWallet,
 } from "../src/server/credit-spending";
 import { createHostedBilling } from "../src/server/hosted-billing";
 import { RemoteControlPlane } from "../src/server/remote-control-plane";
+import { SalesAnalyticsDelivery } from "../src/server/sales-analytics-delivery";
 import { EARLY_START_METADATA } from "../src/server/stripe-client";
 import { sqliteD1 } from "./sqlite-d1";
 
@@ -67,7 +82,19 @@ function check(name: string, passed: boolean, detail?: unknown) {
   checks.push({ name, passed, ...(detail === undefined ? {} : { detail }) });
 }
 
-function migratedDatabase(): DatabaseSync {
+type WelcomeStart = "used" | "unissued";
+
+function settledGrantSearches(database: DatabaseSync): string {
+  const charged = `SELECT user_id, server_id, funding, charged_tenths AS tenths, created_at FROM credit_holds
+    WHERE job_id = ?1 AND status = 'charged'`;
+  return database
+    .prepare(`EXPLAIN QUERY PLAN ${consumeGrantsSql(charged)}`)
+    .all("job-1")
+    .map((row) => String(row.detail))
+    .join("; ");
+}
+
+function migratedDatabase(welcome: WelcomeStart): DatabaseSync {
   const database = new DatabaseSync(":memory:");
   database.exec("PRAGMA foreign_keys = ON");
   for (const name of readdirSync(MIGRATIONS).sort()) database.exec(readFileSync(join(MIGRATIONS, name), "utf8"));
@@ -75,6 +102,13 @@ function migratedDatabase(): DatabaseSync {
     database
       .prepare("INSERT INTO users(id, identity_key, email, created_at, updated_at) VALUES (?, ?, ?, 1, 1)")
       .run(user.id, `email:${user.email}`, user.email);
+    if (welcome === "used") {
+      database
+        .prepare(
+          "INSERT INTO credit_grants(grant_id, user_id, credits_tenths, remaining_tenths, source, scope, starts_at, expires_at, created_at) VALUES (?, ?, 100, 0, 'welcome', 'welcome', 0, ?, 0)",
+        )
+        .run(`welcome:${user.id}`, user.id, Date.UTC(9999, 11, 31));
+    }
   }
   database.exec(`
     INSERT INTO remote_hosts(host_id, owner_user_id, name, created_at, updated_at)
@@ -256,8 +290,8 @@ function addOwnedServer(database: DatabaseSync, serverId: string) {
   `);
 }
 
-async function harness() {
-  const database = migratedDatabase();
+async function harness(welcome: WelcomeStart = "used", now?: () => number) {
+  const database = migratedDatabase(welcome);
   const stripe = fakeStripe();
   const work: Promise<void>[] = [];
   const { billing } = createHostedBilling(
@@ -274,6 +308,7 @@ async function harness() {
       licenseChanged: () => Effect.void,
       schedule: (effect) => work.push(Effect.runPromise(effect)),
       fetch: stripe.fetch,
+      ...(now ? { now } : {}),
     },
   );
   if (!billing) throw new Error("Billing is off.");
@@ -326,6 +361,37 @@ async function harness() {
     creditEvents,
     sent: () => sent,
   };
+}
+
+async function personalCreditAccess() {
+  const { database, state } = await harness();
+  const personal = async () => {
+    const credits = parseCreditsState(await state(OWNER.id));
+    return credits ? personalCreditServer(credits)?.serverId : undefined;
+  };
+  const shared = await personal();
+  database.exec("UPDATE remote_memberships SET status = 'revoked' WHERE membership_id = 'm-member'");
+  const single = await personal();
+  database.exec(`
+    INSERT INTO remote_hosts(host_id, owner_user_id, name, created_at, updated_at)
+    VALUES ('other-host', '${OWNER.id}', 'Other', 1, 1);
+    INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at)
+    VALUES ('other-member', 'other-host', '${OWNER.id}', 'owner', 'active', 1, 1);
+  `);
+  const multiple = await personal();
+  database.exec(`
+    UPDATE remote_memberships SET status = 'revoked' WHERE membership_id = 'other-member';
+    INSERT INTO remote_owner_transfers(transfer_id, host_id, from_user_id, to_user_id, to_email, status, created_at, expires_at, updated_at)
+    VALUES ('accepted', '${SERVER_ID}', '${MEMBER.id}', '${OWNER.id}', '${OWNER.email}', 'accepted', 1, 3, 2);
+  `);
+  const transferred = await personal();
+  check("a past transfer keeps server and personal credits separate", transferred === undefined, { transferred });
+  check(
+    "only the owner's one private server reports personal credit access",
+    shared === undefined && single === SERVER_ID && multiple === undefined,
+    { shared, single, multiple },
+  );
+  database.close();
 }
 
 async function walletsAndTransfers() {
@@ -607,7 +673,50 @@ async function walletsAndTransfers() {
   const beforeInvoices = await state(OWNER.id);
   await deliver("invoice.paid", creditInvoice("in_credits_de", "DE", "none"));
   await deliver("invoice.paid", creditInvoice("in_credits_de", "DE", "none"));
-  await deliver("invoice.paid", creditInvoice("in_credits_reverse", "FR", "reverse"));
+  await deliver("invoice.paid", {
+    ...creditInvoice("in_credits_reverse", "FR", "reverse"),
+    currency: "usd",
+    amount_paid: 2_500,
+    total: 2_500,
+    total_excluding_tax: 2_500,
+  });
+  await deliver("invoice.payment_failed", creditInvoice("in_credits_failed", "US", "none"));
+  await deliver("invoice.paid", { ...creditInvoice("in_credits_free", "US", "none"), amount_paid: 0 });
+  const salesOptions = {
+    database: sqliteD1(database),
+    clientId: "openpanel-test",
+    clientSecret: "openpanel-test-secret",
+    fetch: stripe.fetch,
+  };
+  const sales = new BillingSales(salesOptions);
+  await Effect.runPromise(sales.processPending());
+  const pendingInvoices = database
+    .prepare("SELECT invoice_id FROM billing_sales_facts WHERE delivery_enqueued_at IS NULL")
+    .all();
+  check(
+    "an unavailable EUR rate leaves only the EUR credit invoice pending",
+    pendingInvoices.length === 1 && pendingInvoices[0]?.invoice_id === "in_credits_de",
+  );
+  const day = new Date().toISOString().slice(0, 10);
+  database
+    .prepare("INSERT INTO billing_fx_rates(day, currency, source_day, usd_rate) VALUES (?, 'eur', ?, 1.15)")
+    .run(day, day);
+  await Effect.runPromise(sales.processPending());
+  const delivery = new SalesAnalyticsDelivery(salesOptions);
+  await Effect.runPromise(delivery.drain());
+  const revenue = stripe.tracked.filter((event) => event.name === "revenue");
+  check(
+    "each paid credit invoice sends its amount without tax in USD once",
+    revenue.length === 2 &&
+      eventsOf(revenue, OWNER.id, {
+        product: "credits",
+        original_amount: 10_000,
+        original_currency: "eur",
+        __revenue: 11_500,
+        currency: "usd",
+      }).length === 1 &&
+      eventsOf(revenue, OWNER.id, { product: "credits", original_currency: "usd", __revenue: 2_500 }).length === 1,
+  );
   const afterInvoices = await state(OWNER.id);
   const ossRows = database.prepare("SELECT invoice_id, country, amount_eur FROM billing_vat_oss_sales").all();
   check(
@@ -615,7 +724,11 @@ async function walletsAndTransfers() {
     JSON.stringify(ossRows) === JSON.stringify([{ invoice_id: "in_credits_de", country: "DE", amount_eur: 10_000 }]),
     ossRows,
   );
-  const salesFacts = database.prepare("SELECT COUNT(*) AS count FROM billing_sales_facts").get()?.count;
+  const salesFacts = database
+    .prepare(
+      "SELECT COUNT(*) AS count FROM billing_sales_facts WHERE COALESCE(json_extract(attributes_json, '$.product'), 'server') <> 'credits'",
+    )
+    .get()?.count;
   check(
     "a credit invoice changes no wallet and writes no server or license sale",
     salesFacts === 0 && JSON.stringify(afterInvoices) === JSON.stringify(beforeInvoices),
@@ -886,7 +999,7 @@ async function walletsAndTransfers() {
       "INSERT INTO credit_audit(audit_id, created_at, event, result, code, user_id) VALUES (?, ?, 'transfer', 'failed', 'old', ?)",
     )
     .run("old-audit", now - CREDIT_AUDIT_RETENTION_MS - 1, OWNER.id);
-  const pruned = await Effect.runPromise(new CreditAudit(sqliteD1(database), () => now).prune());
+  const pruned = await Effect.runPromise(new CreditAudit(sqliteD1(database), sqliteD1(database), () => now).prune());
   check(
     "the credit audit deletes rows older than its retention and keeps the others",
     pruned === 1 && auditCount() === kept,
@@ -898,7 +1011,12 @@ async function holdsAndSpending() {
   const { database, credits, deliver, session, state, analytics, creditEvents } = await harness();
   const start = Date.now();
   let clock = start;
-  const spending = new CreditSpending({ database: sqliteD1(database), now: () => clock, analytics });
+  const spending = new CreditSpending({
+    database: sqliteD1(database),
+    billing: sqliteD1(database),
+    now: () => clock,
+    analytics,
+  });
   const run = <A>(effect: Effect.Effect<A, BillingError | BillingOperationError>) => Effect.runPromise(effect);
   const personal = { userId: OWNER.id };
   const server = { serverId: SERVER_ID };
@@ -965,6 +1083,14 @@ async function holdsAndSpending() {
 
   const started = await run(spending.start("job-1", "p-1"));
   const charged = await run(spending.settle("job-1", { outcome: "completed" }));
+  const grantSearches = settledGrantSearches(database);
+  check(
+    "a settled generation reads only the grants of its own account and server",
+    grantSearches.includes("credit_grants_user") &&
+      grantSearches.includes("credit_grants_server") &&
+      !grantSearches.includes("credit_grants_due"),
+    grantSearches,
+  );
   const chargedAgain = await run(spending.settle("job-1", { outcome: "failed" }));
   const spendRows = () =>
     database
@@ -1305,7 +1431,7 @@ async function holdLimits() {
   const { database, deliver, session, state } = await harness();
   const start = Date.now();
   let clock = start;
-  const spending = new CreditSpending({ database: sqliteD1(database), now: () => clock });
+  const spending = new CreditSpending({ database: sqliteD1(database), billing: sqliteD1(database), now: () => clock });
   const run = <A>(effect: Effect.Effect<A, BillingError | BillingOperationError>) => Effect.runPromise(effect);
   const balance = async () => (await state(OWNER.id)).balance;
   const find = async (jobId: string) => run(spending.find(jobId));
@@ -1338,8 +1464,8 @@ async function holdLimits() {
   clock = start + CREDIT_HOLD_START_GRACE_MS + 60_000;
   const early = await run(spending.sweep(checker));
   check(
-    "a hold whose request went to the processor stays held when no job id came back",
-    early.abandoned === 0 && (await find("job-sent"))?.status === "held" && (await balance()) === 1_800,
+    "a hold whose request went to the processor is freed after its submit lease and the start grace when no job id came back",
+    early.abandoned === 1 && (await find("job-sent"))?.outcome === "abandoned" && (await balance()) === 1_850,
     early,
   );
 
@@ -1354,10 +1480,10 @@ async function holdLimits() {
   check(
     "at the time limit the sweep checks each started job first: a completed job is charged, a running job is freed, and a job that cannot be checked stays held",
     limit.settled === 1 &&
-      limit.expired === 2 &&
+      limit.expired === 1 &&
       done?.status === "charged" &&
       running?.outcome === "expired" &&
-      sent?.outcome === "expired" &&
+      sent?.outcome === "abandoned" &&
       down?.status === "held" &&
       (await balance()) === 1_900,
     { limit, sent, done, running, down },
@@ -1399,11 +1525,12 @@ async function freeMonthlyCredits() {
     { shortMonth, yearInFebruary },
   );
   const { database, credits, deliver, session, state, analytics, creditEvents } = await harness();
+  database.exec("UPDATE billing_d1_capture SET enabled = 1 WHERE id = 1");
   const start = Date.now();
   let clock = start;
   const d1 = sqliteD1(database);
-  const grants = new CreditGrants({ database: d1, now: () => clock, analytics });
-  const spending = new CreditSpending({ database: d1, now: () => clock });
+  const grants = new CreditGrants({ database: d1, billing: d1, now: () => clock, analytics });
+  const spending = new CreditSpending({ database: d1, billing: d1, now: () => clock });
   const run = <A>(effect: Effect.Effect<A, BillingError | BillingOperationError>) => Effect.runPromise(effect);
   const teamEnd = start + 20 * DAY_MS;
   const yearEnd = start + 300 * DAY_MS;
@@ -1430,7 +1557,7 @@ async function freeMonthlyCredits() {
     (
       await d1
         .prepare(
-          "SELECT grant_id, user_id, server_id, credits_tenths / 10.0 AS credits, remaining_tenths / 10.0 AS remaining, starts_at, expires_at, status FROM credit_grants WHERE user_id = ?1 OR server_id = ?1 ORDER BY created_at, grant_id",
+          "SELECT grant_id, user_id, server_id, credits_tenths / 10.0 AS credits, remaining_tenths / 10.0 AS remaining, starts_at, expires_at, status FROM credit_grants WHERE (user_id = ?1 OR server_id = ?1) AND scope = 'all' ORDER BY created_at, grant_id",
         )
         .bind(user)
         .all<GrantRow>()
@@ -1441,13 +1568,24 @@ async function freeMonthlyCredits() {
   const year = (await grantRows(OUTSIDER.id))[0];
   check(
     "a paid license gives free credits to its owner, and a trial gives none",
-    first.issued === 2 && (await grantRows(MEMBER.id)).length === 0 && team !== undefined && year !== undefined,
+    first.issued === 2 &&
+      database.prepare("SELECT count(*) AS n FROM billing_d1_changes WHERE table_name = 'credit_grants'").get()?.n ===
+        2 &&
+      (await grantRows(MEMBER.id)).length === 0 &&
+      team !== undefined &&
+      year !== undefined,
     { first, team, year },
   );
   check(
     "a Team license with 3 users gives 200 credits for its current month",
     team?.credits === 200 && team.expires_at === teamEnd && team.expires_at - team.starts_at >= 28 * DAY_MS,
     team,
+  );
+  const teamActivity = await run(readCreditActivity(d1, d1, OWNER.id));
+  check(
+    "the activity marks the credits of a license as license credits",
+    teamActivity.entries.some((item) => item.kind === "free" && item.credits === 200 && item.source === "license"),
+    teamActivity.entries,
   );
   check(
     "a yearly Starter license gives 50 credits for the current month of the year, not the whole year",
@@ -1611,12 +1749,538 @@ async function freeMonthlyCredits() {
   );
 }
 
+async function welcomeOncePerInbox() {
+  const { database, state, creditEvents } = await harness("unissued");
+  const addUser = (id: string, email: string) =>
+    database
+      .prepare("INSERT INTO users(id, identity_key, email, created_at, updated_at) VALUES (?, ?, ?, 1, 1)")
+      .run(id, `email:${email}`, email);
+  addUser("inbox-first", "ana.lopez@gmail.com");
+  addUser("inbox-dots", "AnaLopez@GoogleMail.com");
+  addUser("inbox-tag", "a.n.a.lopez+promo@gmail.com");
+  addUser("inbox-other", "ana.lopez2@gmail.com");
+  const grants = () =>
+    database
+      .prepare("SELECT user_id FROM credit_grants WHERE source = 'welcome' ORDER BY user_id")
+      .all()
+      .map((row) => String(row.user_id));
+  const inboxRows = () => database.prepare("SELECT inbox, user_id FROM credit_welcome_inboxes ORDER BY inbox").all();
+
+  const first = await state("inbox-first");
+  const dots = await state("inbox-dots");
+  const tag = await state("inbox-tag");
+  const other = await state("inbox-other");
+  const plain = await state(OWNER.id);
+  const firstAgain = await state("inbox-first");
+  const events = await creditEvents();
+  const granted = ["inbox-first", "inbox-dots", "inbox-tag", "inbox-other", OWNER.id].map(
+    (id) => eventsOf(events, id, { action: "granted", wallet: "personal", credits: 10 }).length,
+  );
+  check(
+    "free credits go once to a Gmail inbox: dot and +tag aliases get none, other inboxes and other domains get 10",
+    first.welcome === 10 &&
+      firstAgain.welcome === 10 &&
+      dots.welcome === undefined &&
+      dots.balance === 0 &&
+      tag.welcome === undefined &&
+      tag.balance === 0 &&
+      other.welcome === 10 &&
+      plain.welcome === 10 &&
+      JSON.stringify(grants()) === JSON.stringify(["inbox-first", "inbox-other", OWNER.id].sort()) &&
+      JSON.stringify(inboxRows()) ===
+        JSON.stringify([
+          { inbox: "analopez2@gmail.com", user_id: "inbox-other" },
+          { inbox: "analopez@gmail.com", user_id: "inbox-first" },
+        ]) &&
+      JSON.stringify(granted) === JSON.stringify([1, 0, 0, 1, 1]),
+    { first, dots, tag, other, plain, grants: grants(), inboxes: inboxRows(), granted },
+  );
+
+  database.prepare("DELETE FROM users WHERE id = 'inbox-first'").run();
+  const afterDelete = await state("inbox-dots");
+  check(
+    "a deleted account frees its Gmail inbox for free credits",
+    afterDelete.welcome === 10 && grants().includes("inbox-dots"),
+    { afterDelete, grants: grants() },
+  );
+}
+
+async function welcomeCredits() {
+  const { database, credits, deliver, session, state, analytics, creditEvents } = await harness("unissued");
+  const spending = new CreditSpending({
+    database: sqliteD1(database),
+    billing: sqliteD1(database),
+    now: () => Date.now(),
+    analytics,
+  });
+  const run = <A>(effect: Effect.Effect<A, BillingError | BillingOperationError>) => Effect.runPromise(effect);
+  const hold = (jobId: string, amount: number, welcome: boolean, wallet: CreditWallet = { userId: OWNER.id }) =>
+    spending.hold({ jobId, wallet, actorUserId: OWNER.id, modelId: "image-model", credits: amount, welcome });
+  const welcomeGrant = () =>
+    database
+      .prepare(
+        "SELECT credits_tenths / 10.0 AS credits, remaining_tenths / 10.0 AS remaining, status FROM credit_grants WHERE grant_id = ?",
+      )
+      .get(`welcome:${OWNER.id}`);
+  const ledgerRows = () =>
+    database
+      .prepare("SELECT kind, amount_tenths / 10.0 AS amount FROM credit_ledger WHERE user_id = ? ORDER BY entry_id")
+      .all(OWNER.id);
+
+  const first = await state(OWNER.id);
+  const second = await state(OWNER.id);
+  const granted = eventsOf(await creditEvents(), OWNER.id, { action: "granted", wallet: "personal", credits: 10 });
+  check(
+    "a new account gets 10 free credits once, with one ledger entry and one event",
+    first.balance === 10 &&
+      first.welcome === 10 &&
+      first.expiring === undefined &&
+      second.balance === 10 &&
+      second.welcome === 10 &&
+      JSON.stringify(ledgerRows()) === JSON.stringify([{ kind: "grant", amount: 10 }]) &&
+      granted.length === 1,
+    { first, second, ledger: ledgerRows(), granted: granted.length },
+  );
+
+  const paidOnly = await failure(hold("w-paid", 2, false));
+  const move = await failure(credits.transfer(OWNER.id, { serverId: SERVER_ID, direction: "to_server", credits: 5 }));
+  const serverHold = await failure(hold("w-server", 2, true, { serverId: SERVER_ID }));
+  check(
+    "free credits cannot pay a model without free use, a move to a server, or a server generation",
+    paidOnly.code === "credits_spend_not_enough" &&
+      move.code === "credits_not_enough" &&
+      serverHold.code === "credits_spend_not_enough" &&
+      (await state(OWNER.id)).welcome === 10,
+    { paidOnly, move, serverHold },
+  );
+
+  const free = await run(hold("w-1", 4.5, true));
+  const whileHeld = await state(OWNER.id);
+  await run(spending.settle("w-1", { outcome: "completed" }));
+  const afterFree = await state(OWNER.id);
+  check(
+    "a model with free use holds and charges the free credits",
+    free.funding === "welcome" &&
+      whileHeld.balance === 5.5 &&
+      whileHeld.welcome === 5.5 &&
+      afterFree.balance === 5.5 &&
+      afterFree.welcome === 5.5 &&
+      JSON.stringify(welcomeGrant()) === JSON.stringify({ credits: 10, remaining: 5.5, status: "active" }),
+    { free, whileHeld, afterFree, grant: welcomeGrant() },
+  );
+
+  await deliver("checkout.session.completed", {
+    ...session("cs_w1", OWNER.id, 10_000, 2_000),
+    payment_status: "paid",
+    payment_intent: "pi_w1",
+  });
+  const tooBigForFree = await run(hold("w-2", 8.5, true));
+  await run(spending.settle("w-2", { outcome: "completed" }));
+  const paidHold = await run(hold("w-3", 20, false));
+  await run(spending.settle("w-3", { outcome: "completed" }));
+  const afterPaid = await state(OWNER.id);
+  check(
+    "a hold that the free credits cannot cover uses paid credits, and paid generations keep the free credits",
+    tooBigForFree.funding === "paid" &&
+      paidHold.funding === "paid" &&
+      afterPaid.balance === 2_000 - 8.5 - 20 + 5.5 &&
+      afterPaid.welcome === 5.5 &&
+      JSON.stringify(welcomeGrant()) === JSON.stringify({ credits: 10, remaining: 5.5, status: "active" }),
+    { tooBigForFree, paidHold, afterPaid, grant: welcomeGrant() },
+  );
+
+  const moved = await run(
+    credits.transfer(OWNER.id, { serverId: SERVER_ID, direction: "to_server", credits: 2_000 - 8.5 - 20 }),
+  );
+  const tooFar = await failure(credits.transfer(OWNER.id, { serverId: SERVER_ID, direction: "to_server", credits: 1 }));
+  check(
+    "a move to a server takes all paid credits but never the free credits",
+    moved.balance === 5.5 && tooFar.code === "credits_not_enough" && (await state(OWNER.id)).welcome === 5.5,
+    { moved, tooFar },
+  );
+  await run(credits.transfer(OWNER.id, { serverId: SERVER_ID, direction: "to_personal", credits: 1_000 }));
+
+  const refund = {
+    id: "re_w1",
+    object: "refund",
+    status: "succeeded",
+    payment_intent: "pi_w1",
+    amount: 10_000,
+    currency: "eur",
+  };
+  await deliver("refund.created", refund);
+  const refunded = await state(OWNER.id);
+  check(
+    "a refund takes back paid credits only and keeps the free credits",
+    refunded.balance === 5.5 && refunded.welcome === 5.5,
+    refunded,
+  );
+}
+
+async function creditCodes() {
+  const now = Date.now();
+  const { database, stripe, credits, state, creditEvents } = await harness("used", () => now);
+  const made: string[] = [];
+  const addresses: string[] = [];
+  const addCode = async (
+    id: string,
+    credits: number,
+    options: { max?: number; expiresAt?: number; disabled?: boolean; campaign?: string } = {},
+  ) => {
+    const code = generateCreditCode();
+    made.push(code);
+    database
+      .prepare(
+        `INSERT INTO credit_codes(code_id, code_hash, credits_tenths, max_redemptions, grant_days, expires_at, campaign, created_at, disabled_at)
+         VALUES (?, ?, ?, ?, 30, ?, ?, ?, ?)`,
+      )
+      .run(
+        id,
+        await creditCodeHash(code),
+        credits * 10,
+        options.max ?? 1,
+        options.expiresAt ?? null,
+        options.campaign ?? "",
+        now - 1,
+        options.disabled ? now - 1 : null,
+      );
+    return code;
+  };
+  const addUsers = (prefix: string, count: number) =>
+    Array.from({ length: count }, (_, index) => {
+      const id = `${prefix}-${index}`;
+      database
+        .prepare("INSERT INTO users(id, identity_key, email, created_at, updated_at) VALUES (?, ?, ?, 1, 1)")
+        .run(id, `email:${id}@example.test`, `${id}@example.test`);
+      return id;
+    });
+  const network = (last: number) => {
+    const address = `198.51.100.${last}`;
+    addresses.push(address);
+    return address;
+  };
+  const home = network(7);
+  const redeem = (userId: string, code: string, options: { serverId?: string; from?: string } = {}) =>
+    credits.redeem(
+      userId,
+      options.serverId === undefined ? { code } : { code, serverId: options.serverId },
+      options.from ?? home,
+    );
+  const nextHour = () =>
+    database.prepare("UPDATE credit_code_limits SET window_start = window_start - ?").run(CREDIT_CODE_LIMIT_WINDOW_MS);
+  const clearLimits = () => database.prepare("DELETE FROM credit_code_limits").run();
+  const limitedBy = async (limit: CreditCodeLimit) => {
+    await creditEvents();
+    return stripe.tracked.filter(
+      (event) =>
+        event.name === "credit_code_redeem" &&
+        event.properties.get("outcome") === "rate_limited" &&
+        event.properties.get("limit") === limit,
+    ).length;
+  };
+
+  const generated = Array.from({ length: 2_000 }, generateCreditCode);
+  check(
+    "generated codes have 16 characters from the 32-character alphabet and do not repeat",
+    new Set(generated).size === generated.length &&
+      generated.every((code) => /^[2-9A-HJ-NP-Z]{16}$/.test(code)) &&
+      new Set(generated.join("")).size === 32,
+  );
+
+  const single = await addCode("code-single", 500, { campaign: "launch-week" });
+  const typed = formatCreditCode(single).toLowerCase().replaceAll("-", " - ");
+  const won = await Effect.runPromise(redeem(OWNER.id, typed));
+  check(
+    "a code typed in lower case with spaces and dashes gives its credits to the personal wallet",
+    won.credits === 500 && won.state.balance === 500,
+    won,
+  );
+  const grant = database
+    .prepare(
+      "SELECT user_id, server_id, credits_tenths, source, expires_at - starts_at AS days FROM credit_grants WHERE source = 'code:code-single'",
+    )
+    .get();
+  check(
+    "the redemption is a free grant that ends after the grant days of the code",
+    grant?.user_id === OWNER.id &&
+      grant.server_id === null &&
+      grant.credits_tenths === 5_000 &&
+      grant.days === 30 * DAY_MS,
+    grant,
+  );
+  check(
+    "the same account cannot redeem a code two times",
+    (await failure(redeem(OWNER.id, single))).code === "credit_code_redeemed",
+  );
+  check(
+    "another account cannot redeem a code that has no redemptions left",
+    (await failure(redeem(MEMBER.id, single))).code === "credit_code_used",
+  );
+  const second = await addCode("code-second", 25);
+  const secondWon = await Effect.runPromise(redeem(OWNER.id, second));
+  check(
+    "one account can redeem different codes",
+    secondWon.credits === 25 && secondWon.state.balance === 525,
+    secondWon,
+  );
+
+  const shared = await addCode("code-shared", 50, { max: 2, campaign: "partners" });
+  const serverWon = await Effect.runPromise(redeem(MEMBER.id, shared, { serverId: SERVER_ID }));
+  check(
+    "a member can redeem a code for the server wallet",
+    serverWon.credits === 50 && serverWon.state.servers.find((item) => item.serverId === SERVER_ID)?.balance === 50,
+    serverWon,
+  );
+  check(
+    "an account cannot redeem a code for a server that it is not a member of",
+    (await failure(redeem(OUTSIDER.id, shared, { serverId: SERVER_ID }))).code === "credits_server_member",
+  );
+  const racers = await Promise.allSettled([
+    Effect.runPromise(redeem(OWNER.id, shared)),
+    Effect.runPromise(redeem(OUTSIDER.id, shared)),
+  ]);
+  const sharedRow = database.prepare("SELECT redemptions FROM credit_codes WHERE code_id = 'code-shared'").get();
+  check(
+    "two accounts that redeem the last use at the same time get it only one time",
+    racers.filter((item) => item.status === "fulfilled").length === 1 && sharedRow?.redemptions === 2,
+    { racers: racers.map((item) => item.status), sharedRow },
+  );
+
+  const expired = await addCode("code-expired", 10, { expiresAt: now - 1 });
+  const disabled = await addCode("code-disabled", 10, { disabled: true });
+  check(
+    "an expired code and a disabled code give nothing",
+    (await failure(redeem(MEMBER.id, expired))).code === "credit_code_expired" &&
+      (await failure(redeem(MEMBER.id, disabled))).code === "credit_code_invalid",
+  );
+  check(
+    "a code with a wrong letter is not valid",
+    (await failure(redeem(MEMBER.id, `${single.slice(0, -1)}${single.endsWith("2") ? "3" : "2"}`))).code ===
+      "credit_code_invalid",
+  );
+  check(
+    "the request parser refuses a code that is not text, a long code and a wrong server ID",
+    parseCreditRedeemRequest({ code: 1 }) === null &&
+      parseCreditRedeemRequest({ code: "A".repeat(65) }) === null &&
+      parseCreditRedeemRequest({ code: single, serverId: "" }) === null &&
+      parseCreditRedeemRequest({ code: single })?.code === single,
+  );
+
+  clearLimits();
+  const guesser = OUTSIDER.id;
+  const guesserNetwork = network(10);
+  for (let attempt = 0; attempt < CREDIT_CODE_LIMITS.account_wrong; attempt += 1) {
+    await failure(redeem(guesser, generateCreditCode(), { from: guesserNetwork }));
+  }
+  const fresh = await addCode("code-fresh", 20);
+  check(
+    `after ${CREDIT_CODE_LIMITS.account_wrong} wrong codes in one hour, a correct code also waits, from any network`,
+    (await failure(redeem(guesser, fresh, { from: guesserNetwork }))).code === "credit_code_attempts" &&
+      (await failure(redeem(guesser, fresh, { from: network(11) }))).code === "credit_code_attempts" &&
+      (await limitedBy("account_wrong")) === 2,
+  );
+  nextHour();
+  const afterWait = await Effect.runPromise(redeem(guesser, fresh, { from: guesserNetwork }));
+  check("after one hour the account can redeem again", afterWait.credits === 20, afterWait);
+
+  clearLimits();
+  const usedTries: string[] = [];
+  for (let attempt = 0; attempt <= CREDIT_CODE_LIMITS.account_wrong; attempt += 1) {
+    usedTries.push((await failure(redeem(MEMBER.id, single))).code);
+  }
+  const stillOpen = await addCode("code-still-open", 2);
+  const afterUsed = await Effect.runPromise(redeem(MEMBER.id, stillOpen));
+  check(
+    "a code that is used, expired or redeemed before is not a wrong code: the account can still redeem",
+    usedTries.every((code) => code === "credit_code_used") && afterUsed.credits === 2,
+    { usedTries, afterUsed: afterUsed.credits },
+  );
+
+  clearLimits();
+  const crowd = addUsers("crowd", CREDIT_CODE_LIMITS.network_wrong / 5);
+  const crowdNetwork = network(20);
+  for (const user of crowd) {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await failure(redeem(user, generateCreditCode(), { from: crowdNetwork }));
+    }
+  }
+  const neighbour = await addCode("code-neighbour", 5);
+  check(
+    `after ${CREDIT_CODE_LIMITS.network_wrong} wrong codes from one network, other accounts on that network wait`,
+    (await failure(redeem(MEMBER.id, neighbour, { from: crowdNetwork }))).code === "credit_code_attempts" &&
+      (await limitedBy("network_wrong")) === 1,
+  );
+  const elsewhere = await Effect.runPromise(redeem(MEMBER.id, neighbour, { from: network(21) }));
+  check("an account on another network is not stopped by that network", elsewhere.credits === 5, elsewhere);
+
+  clearLimits();
+  const open = await addCode("code-open", 1, { max: 1_000 });
+  const busy = OUTSIDER.id;
+  const busyNetwork = network(30);
+  for (let attempt = 0; attempt < CREDIT_CODE_LIMITS.account_tries; attempt += 1) {
+    await failure(redeem(busy, open, { serverId: SERVER_ID, from: busyNetwork }));
+  }
+  check(
+    `after ${CREDIT_CODE_LIMITS.account_tries} tries in one hour, an account waits even when no code was wrong`,
+    (await failure(redeem(busy, open, { from: network(31) }))).code === "credit_code_attempts" &&
+      (await limitedBy("account_tries")) === 1,
+  );
+  for (let attempt = 0; attempt < CREDIT_CODE_LIMITS.network_tries; attempt += 1) {
+    await failure(redeem(busy, open, { from: busyNetwork }));
+  }
+  const [busyNeighbour] = addUsers("busy-neighbour", 1);
+  const busyNeighbourWon = await Effect.runPromise(redeem(busyNeighbour ?? "", open, { from: busyNetwork }));
+  check(
+    "tries that an account limit refuses do not count against the network",
+    busyNeighbourWon.credits === 1,
+    busyNeighbourWon,
+  );
+
+  clearLimits();
+  const flood = addUsers("flood", CREDIT_CODE_LIMITS.network_tries / CREDIT_CODE_LIMITS.account_tries + 1);
+  const floodNetwork = network(40);
+  const floodLast = flood.at(-1) ?? "";
+  for (const user of flood.slice(0, -1)) {
+    for (let attempt = 0; attempt < CREDIT_CODE_LIMITS.account_tries; attempt += 1) {
+      await failure(redeem(user, open, { serverId: SERVER_ID, from: floodNetwork }));
+    }
+  }
+  check(
+    `after ${CREDIT_CODE_LIMITS.network_tries} tries from one network, a new account on it waits`,
+    (await failure(redeem(floodLast, open, { from: floodNetwork }))).code === "credit_code_attempts" &&
+      (await limitedBy("network_tries")) === 1,
+  );
+  const floodElsewhere = await Effect.runPromise(redeem(floodLast, open, { from: network(41) }));
+  check("the same account can redeem from another network", floodElsewhere.credits === 1, floodElsewhere);
+
+  clearLimits();
+  const promo = await addCode("code-promo", 3, { max: 1_000, campaign: "spring-promo" });
+  const farm = addUsers("farm", CREDIT_CODE_LIMITS.network_code + 1);
+  const farmNetwork = network(50);
+  const farmed: boolean[] = [];
+  for (const user of farm) {
+    farmed.push(
+      await Effect.runPromise(redeem(user, promo, { from: farmNetwork })).then(
+        () => true,
+        () => false,
+      ),
+    );
+  }
+  const promoRow = database.prepare("SELECT redemptions FROM credit_codes WHERE code_id = 'code-promo'").get();
+  check(
+    `one network redeems one shared code for at most ${CREDIT_CODE_LIMITS.network_code} accounts in one hour`,
+    farmed.filter(Boolean).length === CREDIT_CODE_LIMITS.network_code &&
+      promoRow?.redemptions === CREDIT_CODE_LIMITS.network_code &&
+      (await limitedBy("network_code")) === 1,
+    { promoRow },
+  );
+  const farmLast = farm.at(-1) ?? "";
+  const farmElsewhere = await Effect.runPromise(redeem(farmLast, promo, { from: network(51) }));
+  check("the stopped account can redeem the shared code from another network", farmElsewhere.credits === 3);
+
+  const activity = await Effect.runPromise(credits.activity(OWNER.id));
+  check(
+    "the activity shows the redeemed credits as free credits from the account",
+    activity.entries.some(
+      (item) => item.kind === "free" && item.credits === 500 && item.actor === "you" && item.source === undefined,
+    ),
+    activity.entries.filter((item) => item.kind === "free"),
+  );
+  const ownerState = await state(OWNER.id);
+  const ownerWonRace = racers[0].status === "fulfilled";
+  check("the redeemed credits are in the balance", ownerState.balance === (ownerWonRace ? 575 : 525), {
+    ownerWonRace,
+    balance: ownerState.balance,
+  });
+
+  const limits = database.prepare("SELECT * FROM credit_code_limits").all();
+  const limitText = JSON.stringify(limits);
+  check(
+    "the limit table keeps only hashed keys: no account ID, network address or code",
+    limits.length > 0 &&
+      limits.every((row) => typeof row.key_hash === "string" && /^[0-9a-f]{64}$/.test(row.key_hash)) &&
+      [...addresses, OWNER.id, MEMBER.id, OUTSIDER.id, ...flood, ...farm].every((value) => !limitText.includes(value)),
+    limits.slice(0, 3),
+  );
+  const stored = JSON.stringify([
+    database.prepare("SELECT * FROM credit_codes").all(),
+    database.prepare("SELECT * FROM credit_code_redemptions").all(),
+    database.prepare("SELECT * FROM credit_grants").all(),
+    database.prepare("SELECT * FROM credit_ledger").all(),
+    limits,
+    auditRows(database),
+  ]);
+  const plainCodes = made.flatMap((code) => [code, formatCreditCode(code)]);
+  check(
+    "the database, the ledger and the audit keep no plain code and no network address",
+    [...plainCodes, ...addresses].every((value) => !stored.includes(value)),
+  );
+  const trail = auditRows(database);
+  check(
+    "the audit records each refused redemption with its code",
+    [
+      "credit_code_redeemed",
+      "credit_code_used",
+      "credit_code_expired",
+      "credit_code_invalid",
+      "credit_code_attempts",
+      "credits_server_member",
+    ].every((code) => audited(trail, { event: "redeem", result: "failed", code }).length > 0),
+    trail.filter((row) => row.event === "redeem"),
+  );
+  const events = await creditEvents();
+  check(
+    "analytics count each redemption with its wallet, credits, campaign and use count, and no code",
+    eventsOf(events, OWNER.id, {
+      action: "redeemed",
+      wallet: "personal",
+      credits: 500,
+      campaign: "launch-week",
+      code_uses: "single",
+    }).length === 1 &&
+      eventsOf(events, OWNER.id, { action: "redeemed", wallet: "personal", credits: 25, code_uses: "single" }).filter(
+        (event) => !event.properties.has("campaign"),
+      ).length === 1 &&
+      eventsOf(events, MEMBER.id, {
+        action: "redeemed",
+        wallet: "server",
+        credits: 50,
+        campaign: "partners",
+        code_uses: "multi",
+      }).length === 1 &&
+      keepsPrivate(events, [...plainCodes, ...addresses, SERVER_ID]),
+    readable(events.filter((event) => event.properties.get("action") === "redeemed")),
+  );
+  const tries = stripe.tracked.filter((event) => event.name === "credit_code_redeem");
+  const outcomes = new Set(tries.map((event) => event.properties.get("outcome")));
+  check(
+    "analytics send one try event for each redemption try, with its outcome and no code, address or server",
+    ["redeemed", "invalid", "disabled", "expired", "used_up", "redeemed_before", "not_member", "rate_limited"].every(
+      (outcome) => outcomes.has(outcome),
+    ) &&
+      eventsOf(tries, OUTSIDER.id, { outcome: "not_member", wallet: "server", campaign: "partners" }).length === 1 &&
+      eventsOf(tries, OWNER.id, { outcome: "redeemed_before", campaign: "launch-week", code_uses: "single" }).length ===
+        1 &&
+      tries.every(
+        (event) =>
+          (event.properties.get("outcome") === "rate_limited") === event.properties.has("limit") &&
+          (event.properties.get("outcome") === "redeemed") === event.properties.has("credits"),
+      ) &&
+      keepsPrivate(tries, [...plainCodes, ...addresses, SERVER_ID]),
+    readable(tries.slice(0, 12)),
+  );
+}
+
 let passed = false;
 try {
+  await personalCreditAccess();
   await walletsAndTransfers();
   await holdsAndSpending();
   await holdLimits();
   await freeMonthlyCredits();
+  await welcomeCredits();
+  await welcomeOncePerInbox();
+  await creditCodes();
   passed = checks.every((item) => item.passed);
 } finally {
   await mkdir(OUT, { recursive: true });

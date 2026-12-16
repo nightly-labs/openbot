@@ -18,6 +18,8 @@ export const messages = {
   "error.remote.sessionCapacity": "ホストにはすでに 4 つの有効なセッションがあります。",
   "error.remote.linuxNeedsX11":
     "Linux のリモートデスクトップには X11 セッションが必要です。Wayland には対応していません。",
+  "error.remote.macosUpdateRequired":
+    "リモートデスクトップには、ホストに macOS {version} 以降が必要です。ホストの macOS をアップデートしてから、もう一度お試しください。",
   "error.remote.runtimeMissing":
     "Sunshine と Moonlight Web のランタイムがないか、このホストでは対応していません。Mac、Windows x64 または Linux x64 のホストに OpenBot のフルリリースをインストールしてから、OpenBot を再起動してください。",
   "error.remote.testActive": "リモートデスクトップのテストを実行中です。終了してから再試行してください。",
@@ -100,7 +102,11 @@ export const messages = {
     "OpenBot はこのサーバーへの接続を開始できませんでした。問題が続く場合は、OpenBot を終了してもう一度開いてください。",
   "error.remote.connectionServiceUnreachable":
     "このコンピューターから OpenBot の接続サービスに接続できません。インターネット接続を確認してください。OpenBot は自動で再接続します。",
+  "error.remote.deviceConnectionServiceUnreachable":
+    "このデバイスから OpenBot の接続サービスに接続できません。インターネット接続と VPN を確認してください。OpenBot は自動で再接続します。",
   "error.remote.serverAnswerTimeout": "サーバーが時間内に応答しませんでした。OpenBot は自動で再接続します。",
+  "error.remote.signInConnectionClosed":
+    "サインイン中にサーバーとの接続が切れました。繰り返し起きる場合は、サーバーとこのデバイスの日付と時刻が正しいか確認してください。",
   "error.remote.connectionCancelled": "リモート接続がキャンセルされました。",
   "error.remote.hostDisconnected":
     "サーバーとの接続が切れました。操作が完了したか確認してから、もう一度お試しください。",
@@ -109,6 +115,8 @@ export const messages = {
   "error.remote.fileTransportIsStopped": "WebRTC ファイル転送は停止しています。",
   "error.remote.fileTooLarge": "ファイルが 100 MB を超えています。",
   "error.remote.fileSetTooLarge": "転送中のファイルの合計が 250 MB を超えています。",
+  "error.remote.fileSetBusy":
+    "大きなファイルを同時に転送しすぎています。転送が終わるまで待ってから、再試行してください。",
   "error.remote.fileTransferTimeout": "WebRTC ファイル転送がタイムアウトしました。",
   "error.remote.fileTransferFailed": "WebRTC ファイル転送に失敗しました。",
   "error.remote.fileResumeFailed": "WebRTC ファイル転送を期限までに再開できませんでした。",
@@ -199,6 +207,8 @@ export const messages = {
   "error.remote.relayUnavailable": "Signal はこの接続にリレーサーバーを送りませんでした。後でもう一度お試しください。",
   "error.remote.iceFailed":
     "ホストに直接接続できませんでした。ファイアウォール、VPN、プロキシが接続をブロックしている可能性があります。",
+  "error.remote.hostPrivateNetwork":
+    "ホストはプライベートネットワーク（Tailscale または同じ Wi-Fi）のアドレスだけを提示しましたが、このデバイスからは到達できません。このデバイスをそのネットワークに接続してください。ホストが プライベートネットワーク を使用している場合は、ホストで Mobile Connect > デバイスの接続方法 を OpenBot 経由 に設定してください。",
   "error.remote.iceDisconnected": "ホストへの直接接続が切れました。",
   "error.remote.webrtcBlocked":
     "このデバイスは OpenBot に必要な接続をブロックしています。ロックダウンモードがオンの場合は、設定 > プライバシーとセキュリティ > ロックダウンモードで OpenBot に対してオフにしてください。",
@@ -234,6 +244,14 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot はサーバーを読み込めませんでした。もう一度お試しください。",
   "error.remote.localServerNotStarted":
     "このコンピューターのサーバーが起動しませんでした。もう一度お試しください。起動しない場合は、このコンピューターで OpenBot を再起動してください。",
+  "error.remote.restoreConflict":
+    "一部のサーバーファイルが存在しないか、変更されています。OpenBot はサーバーを安全に復元できません。",
+  "error.remote.localServerShared":
+    "別のアカウントがこのローカルワークスペースを使用しています。このアカウントからは削除できません。",
+  "error.remote.localServerCleanupPending":
+    "一部のサーバーファイルを移動できませんでした。次回の起動時に再試行します。",
+  "error.remote.localServerBusy":
+    "このコンピューターのエージェントの処理、ワークフロー、ファイル転送が完了してから、もう一度お試しください。",
   "error.remote.localServerAccountRemovalFailed":
     "サーバーはそのコンピュータで削除されましたが、アカウントにはまだ表示されています。アカウントから外すには、もう一度削除してください。",
 } as const satisfies PartialTranslation<typeof source>;

@@ -7,6 +7,1303 @@ the [root changelog](../../CHANGELOG.md).
 
 ## [Unreleased]
 
+## [1.4.17] - In review
+
+### Added
+
+- A hosted server that moves to a machine of a larger plan shows "Moving" in the server list.
+- The app shows a request when the Chrome extension asks to sign in with your account. Tap the number that the extension shows to approve it, deny it, or snooze new requests. When you answer it on another device, it closes on the phone.
+- Home Screen widgets on iPhone and Android: "Needs you" shows the agents that wait for your
+  approval, answer or browser step; "Agents" shows your pinned agents and their state; "Recent
+  chats" shows the newest replies; "Routines" shows the next routine runs and the last run that
+  failed. A tap opens the chat or the routines of that server.
+- "Needs you" and "Routines" show the first item as a card in the agent's color, with its picture
+  in the corner, above or beside the other items. The widgets follow light and dark
+  mode on iPhone and Android.
+- Lock Screen widgets on iPhone for "Needs you", "Agents" and the next routine.
+- On iPhone, you can choose the agent of the small "Agents" widget: touch and hold the widget, then
+  tap Edit Widget.
+- When the app lock is on, the widgets show that OpenBot is locked and no agent data. A locked
+  iPhone hides the reply and request text in the widgets.
+- On Android, the widgets update when a reply or an agent change arrives while the app is in the
+  background.
+- Connect BulkPublish from the Apps marketplace with browser sign-in, so agents can list your social
+  media channels, draft, schedule and publish posts, read analytics, and answer comments and
+  messages.
+- OpenBot shows on the CarPlay screen, for the server that you selected. You can change the server
+  from the Agents tab. The Agents tab puts the requests that wait for you first, then your pinned
+  and recent agents. Tap an agent to talk to it by voice, with Mute, Stop and End on the
+  car screen. A request is read aloud in full before you can allow it, and a question gives its
+  answers as buttons. The Channels tab reads the new messages of a channel aloud and lets you reply
+  by voice, and the Workflows tab starts a workflow and tells you when it is done. CarPlay needs
+  iOS 26.4 or later.
+- OpenBot shows in Android Auto with the same tabs: Agents, Channels and Workflows of the selected
+  server, voice conversations with Mute and End, requests that wait for you, channels read aloud and
+  workflows. Voice conversations in the car need "Only my voice in the car" in Settings > Voice >
+  Android Auto.
+- Choose Parakeet Ultra, Qwen3-ASR, SenseVoice Small or Zipformer Thai as the speech recognition model of a server in Server Settings > Voice model. The server must also be on the new version.
+- When an agent sends a chart in a reply, the app shows its title and its values as a table, with
+  the copy actions of a table. The desktop and the web client draw the chart.
+- The chat now shows when an agent creates, revises or installs a skill. Tap the line to open the agent's skills.
+- The chat now shows when an agent publishes, updates or deletes a site, with its status. Tap a published site to open it.
+- The chat now shows the notes that the desktop app shows: a switch to another model, a channel or vault change, a plan that continues, a failed sign-in, a change to the instructions file, and feedback sent to the OpenBot team. Tap an instructions change to open the instructions, or a feedback note to open its GitHub issue.
+- Pinch a video in a chat to zoom in or out, and drag to move a zoomed video. Double-tap to zoom in at that point or to zoom out again.
+- The video player has buttons that go back or forward 5 seconds, a playback speed button, and a volume slider.
+- Settings > Credits shows the "Agents can use credits" and "Ask when credits are needed" switches for
+  the current server, as on the desktop. A member who does not manage the server sees only "Ask when
+  credits are needed", for their own credit questions. The switches look like the desktop ones, with
+  the credit colors and a star that turns. On iPhone the knob is Liquid Glass.
+- Turn on Early access for a server in Server Settings > Updates. The server then gets each release
+  while it rolls out, before most servers get it. The server must also be on the new version.
+- Show the prompt cache hit rate below the token total and for each model in the agent usage report.
+- When a model provider stays busy and the agent stops, the failed message has a "Retry" button. It
+  starts the same turn again, so you do not type the message again. A server owner or admin can also
+  choose "Retry on…" another model of the agent. The server must also be on the new version.
+- Add a Codex account with an OpenAI API key from the server provider settings. Each key is a
+  separate account in the list. OpenBot does not add a key that OpenAI refuses. The server must also be on the new version.
+- Add a Claude account with an Anthropic API key, or a Gemini account with a Gemini API key, from
+  the server provider settings. Each key is a separate account in the list. OpenBot does not add a
+  key that the provider refuses. The server must also be on the new version.
+- When a provider has more than one API key account, the account names are numbered: "API key 1",
+  "API key 2".
+- You can now pin an agent or a channel in its folder. Touch and hold the chat in a folder, then select Pin in folder. Pinned chats show first in the folder, with a pin mark, and the pins stay the same as on your computer. The server must also be on the new version.
+- Server settings > Signal home shows the new connection server in Tokyo as "Tokyo".
+- Server settings > Providers now has a Context size for Codex, OpenCode, Antigravity, Pi, Inception, DeepSeek and OpenRouter, not only for Claude. The agents of these providers compact a long chat at 200K tokens by default; "Model limit" keeps the old behavior. The server must also be on the new version.
+- Owners and admins can now see the check script of an agent routine in the routine editor, and remove it with Remove script. The agent runs this script before each scheduled run, and the run ends without the model when the script finds nothing new. The server must also be on the new version.
+- An allowed WhatsApp group can now answer every message, with no mention. In Marketplace › Apps ›
+  WhatsApp, tap the group, then **Answer every message**. The server must also be on the new version.
+- The iPhone has a new "Ask your agent" Home Screen widget. It shows the agent that you chose in Settings > Shortcuts on the color of that agent, and five actions: "Ask" opens its chat with the keyboard, the camera button takes a photo for the chat, the photo button opens your photos, and the microphone button starts dictation. The small size has only the microphone and waveform buttons. On iOS 26 and later, the waveform button starts a voice conversation with its Live Activity, and the app does not open, as with the Talk to Agent shortcut.
+- The chat camera has a curved zoom dial above the shutter button, with the zoom factor and a label
+  for each lens, such as 0.5×, 1× and 2×. Drag the dial to zoom, or tap a label to go to that lens.
+  The ultra-wide lens (0.5×) is available on phones that have it.
+- Drag the handle at the top of the chat camera to make the preview taller or shorter. It stops
+  below the chat header, and the app keeps the size for the next time. The photo shows only what
+  you see in the preview.
+- The "…" button in the chat camera opens a menu with Scan document, Exposure, the flash, and Switch
+  camera.
+- Exposure changes the dial to set the exposure from −2 to +2. Tap the value above the dial to go
+  back to zoom.
+- On iPhone, Scan document works in the chat camera. It shows the edges of the page while you aim,
+  makes each page straight after you take it, and Done attaches all pages as pictures. With automatic
+  capture, the camera takes the page when you hold it still. Choose Automatic or Manual in the "…"
+  menu. On Android, Scan document opens the Google document scanner.
+- Tap a picture in the message field to see all attached pictures in a gallery. Swipe to go to the
+  next one.
+- On iPhone, Crop in the gallery lets you drag the 4 corners of a scanned page. The page is then
+  straightened again from the original photo.
+- On iPhone 16 and newer, Camera Control works in the chat camera: press it to take a photo, and
+  slide it to set the zoom, the exposure, the mode, the page capture and the flash. The volume
+  buttons also take a photo while the camera is open.
+- Connect Hevy from the Apps marketplace with your Hevy API key, so agents can read your
+  workouts, routines, exercise history and body measurements, and log or change workouts, routines
+  and body measurements.
+- Agents can read your Apple Health data and log entries in it, such as a weight, water, a meal, a
+  workout or a night of sleep. The agent asks with a card in the chat that shows what it wants. Tap
+  **Share once** or **Save once**, **Always allow** to let that agent do it without asking while you
+  use the app and the request is yours, or **Don't share**. You choose the data types in the Apple
+  Health permission sheet. The server must also be on the latest OpenBot version.
+- The Dashboard is in the phone app. Open it from the drawer or from search to see the charts, numbers and notes that your agents keep there, with the same charts as on the computer. Tap a chart to see the values of that point. Touch and hold a card, then drag it to change the order. From the menu of a card, ask its agent to update it or remove the card.
+- The chat shows when an agent compacts its context, as on the desktop: "Compacting context" while
+  it runs, then "Context compacted" with the tokens before and after, or "Could not compact context".
+  Task chats show it too.
+- The Marketplace now lists Gmail, Google Drive, Google Docs, Google Sheets, Google Slides and Google Calendar. Sign in
+  with Google to use them. You do not need to set up Google Cloud. Agents can read email, write drafts and change
+  labels, work with files, documents, spreadsheets and presentations, and read and change calendar events. An agent
+  sends an email only after you approve it on a card that shows the recipients, the subject and the body.
+
+### Changed
+
+- The credit activity shows the monthly credits of a license as "License credits".
+- Show all icons in the app with the same 1.5 px line at every size. Before, the line width of
+  icons was different from screen to screen.
+- When you open the app, it connects to your servers faster. It starts the connection to the signalling
+  service of each server while it gets its connection ticket, as it already did when you come back to the
+  app.
+- When you tap Sign in on an MCP server whose sign-in server does not accept OpenBot, the phone now tells you that a server with a key in its address or headers does not need a sign-in, and that Test connection shows if it finds the tools.
+- In an agent's chat, "New thread", "All threads" and "Agent info" are now at the top of the thread
+  menu. Before, they were below all the threads, and you had to scroll to the bottom of a long list
+  to use them.
+- Settings > Notifications has a new design. A switch for each kind of notification (questions,
+  approvals, sign-in requests, browser handoffs, task replies, failures, routine results, channel
+  messages and thread replies) sets what you hear about on all your servers. Under "Exceptions", an
+  agent, a server or a channel can have its own kinds, its own devices (computer, phone)
+  and a mute for a time. Mute does not stop questions and approvals. "Between devices" sends
+  notifications to your phone only while you are away from your computer. A server must also be on
+  the new version of OpenBot to show the new settings. A server with an older version keeps the
+  settings that it had before.
+- Agent info > Notifications opens the exception of that agent when its server is on the new
+  version.
+- Settings > Notifications > Sound is its own page, with the "Play sound" switch and the list of
+  sounds. A tap on a sound selects it and plays it.
+- "Add exception" shows your servers first. Each server opens its own list of agents and channels,
+  so it is clear on which server each one is.
+- The "Thread replies" switch under "This phone" shows only while one of your servers has an older
+  version, or has no saved notification settings yet. After you change a setting under "What you
+  hear about", the "Thread replies" switch there sets it.
+- A video in a chat now opens in a new OpenBot player. It grows from the video in the chat and goes back to it when you close it, as a picture does. Its seek bar shows the frame while you drag it, and its controls hide while the video plays. Tap the video to show or hide them, and swipe down to close it.
+- "Needs you" on Home now shows each agent once, with each thing that needs you under it: questions, approvals, browser steps, and threads that failed. Each item shows a short summary, the pictures that the agent made, and the time. Tap an item to open its thread. To clear a failed thread without opening it, touch and hold it and tap Mark as read or Archive (tap Undo to restore it). An agent in "Needs you" is not shown again in your agent list. The server must also be on the new version; with an older server, Home shows the agents that wait for you, as before.
+- An agent with new replies in a thread now goes to Unread, and Mark all read also marks these replies read. Under the agent, each new thread reply shows its title, the start of the reply and its pictures. Its badge shows the number of new replies in its chat and threads together; before, it showed a dot with no number. A pinned agent shows only this number on its picture.
+- When you read a thread on your computer, it is read on your phone too, and the other way around. The server must also be on the new version.
+- The unread and waiting badges and the "Needs you" and Unread counts are now felt with white text, the same in light and dark mode.
+- Pictures, videos and files in chats and in the Library now open faster. The app keeps the files
+  that it downloaded (up to 512 MB) and does not download them again after the app starts. Before,
+  it downloaded all of them again at each start. Sign-out deletes them.
+- The app now downloads up to 3 small files at the same time, not one at a time. A file that you tap
+  still goes first.
+- When you touch a picture in a chat, the app starts to download the full picture before the viewer
+  opens.
+- While a picture downloads, the chat shows a blurred preview of it. The computer or server must also
+  be on the newest OpenBot version.
+- The app opens faster: the first screen no longer waits behind other saved settings, and the error texts of only your language load.
+- Typing in a chat is smoother: the chat screen no longer draws again for each letter.
+- A streamed reply shows a few words at a time in place of one word at a time, so the chat does less work while it plays. Reply haptics come once for each step.
+- The app does less work while agents run: the widgets, the Apple Watch and CarPlay no longer build a new copy for each agent step, and the app saves its offline copy once after a change in place of many times.
+- When the app comes back to the screen, the home screen no longer draws again when the server list did not change.
+- In the agent list, the pinned agents and the agent rail, a working agent shows the same badge as
+  on the desktop: three felt balls that hop in a pill at the corner of its picture. The three dots
+  above its head are gone.
+- The app now connects to your servers directly, without a hidden web page for each server. It uses
+  less memory when you have many servers, and the first data of a server can show sooner after the
+  app starts. Servers do not need an update.
+- The app gets fewer account service requests. When the account service tells it on connect that a
+  Chrome extension sign-in request waits, it reads the request list only then. Before, it read the
+  list at each reconnect.
+- The app gets your server list on the account connection that it keeps open, so it sends fewer
+  requests to the account service.
+- When your own desktop server does not connect and the phone has no agents from it yet, the agent
+  list now tells you to check that the computer is on, that OpenBot is open, and that Publish this
+  server is on in Server settings → Members.
+- When the connection service reports that your server is offline, the connection status now says "Server unreachable" instead of only "Reconnecting". Above the message box, it also tells you to check that the server is on and connected. The app continues to try again by itself.
+- The backup model settings of an agent now say that the agent also switches at a spending limit.
+- The "Needs you" section on Home shows only when it has items. Before, it showed gray placeholder
+  rows and a spinner on each load, also when nothing needed you, and then went away.
+- The preview of a picture that you attach is full screen and dark, with Replace and Remove buttons
+  at the bottom.
+- On iOS 26, the chat camera buttons use Liquid Glass.
+- In a voice conversation, with "Start and end sounds" on in Settings > Voice, the app now plays the
+  short start sound each time the agent stops and it is your turn to speak. Before, it played only
+  once, when the conversation started. You can now keep the phone in your pocket and know when to
+  speak.
+- Failures, confirmations and missing phone permissions now use one look across the app. A failed action opens a sheet with its error code and a Copy button, a delete asks in a sheet with a red button, and a blocked camera, microphone, photos, notifications or location access opens a sheet with Open Settings.
+- A screen or list that does not load now shows the same message with Try again everywhere. Before, some screens had no way to try again.
+- A feature that is not available now says why: your role does not allow it, the server needs an update, or the server is offline. Before, one message covered all three.
+- When a server is offline, its status now says that you see a saved copy, with Try now to connect again.
+- A message that was not sent now shows Retry and Edit under it. Before, they were only in the long-press menu.
+- Notices from an agent, such as a usage limit or a sign-in that ended, now sit at the right side of the chat with one action under them.
+
+### Removed
+
+- The full-screen camera setting in Settings > Conversations. Camera always opens the camera in the
+  chat.
+
+### Fixed
+
+- The chat no longer shows the text that a Gemini (Antigravity), Grok, Cursor, OpenCode or other ACP
+  agent writes before a tool step as an update. Some of these models write their internal reasoning
+  there. The text is now in the steps of the reply. Codex, Claude and Pi agents keep their short
+  updates.
+- In a chat, type `$` to open the list of the agent's skills and apps, as on the desktop. Before, `$` did not open a list on the phone.
+- Short Portuguese replies and progress notes are no longer read aloud with Hungarian
+  pronunciation. Before, a sentence such as "Vou abrir a aba de conteúdo agora." was read as
+  Hungarian, so a voice conversation in Portuguese sounded like two different voices. A short
+  sentence with no word that only Portuguese uses is now read in the language of the conversation.
+- The GitHub repository list of a server shows the error when the app cannot read it. Before, it
+  could say that the OpenBot GitHub App was not installed on a repository.
+- When ChatGPT stops an answer before it is complete, the agent continues the answer one time by itself. When it stops again, a failed thread now says that the agent stopped before it finished its answer and that you can send the message again, not the provider text "Incomplete response returned". The server must also be on the new version for the automatic continuation.
+- In an agent's chat, an owner or admin of the server can tap a "Created routine" or "Updated
+  routine" line to open the settings of that routine. For a webhook routine, you can make its signing
+  secret or give it to the agent there. Before, the line did not open anything, and you had to find
+  the routine in the agent's info.
+- On iPhone, the "Message" header of a Live Activity for more than one agent is easy to read on a
+  dark Lock Screen. Before, it could show dark text on a dark background.
+- Remote desktop on a Windows computer types the characters that you type on the phone, also when
+  the computer uses a keyboard layout that is not English (US), such as French AZERTY. Before,
+  digits and some letters came out wrong.
+- In an agent's chat, a finished workflow step now shows "Completed routine" (or "Routine failed"), and consecutive finished steps fold into one row. Before, each step stayed at "Invoked routine" and every workflow event added one more row to the chat.
+- On Android, the notifications of one agent now show together in one group, as on iPhone. You can expand the group, or swipe it away to clear all of the agent's notifications. The notifications of different agents no longer go into one shared bundle. This needs a new app build from the store.
+- In a thread on a joined server, a question card from an agent now shows the details under the
+  question, also when you open the thread after the agent asked. Before, the card showed only the
+  question, so you could not see what you answered.
+- On an iPad or a tablet with a hardware keyboard, typing now goes to the agent's browser page after you tap the page. Before, the keys went nowhere until you tapped the keyboard button, so a sign-in field stayed empty during a takeover. ⌘V or Ctrl+V pastes from the device, and ⌘C or Ctrl+C copies to it.
+- On Android, Read aloud and spoken replies no longer stop for a moment between the parts of a
+  reply. The next part now plays directly after the part before it, as on iPhone.
+- A picture that you tap in a chat with many pictures now opens much faster on mobile data. The chat and the row of small pictures in the viewer now load small copies, and only the picture on the screen loads at full size. Before, the phone loaded each picture at full size, which on mobile data could take minutes. The server must be on version 0.74.0 or later.
+- On a server that runs OpenBot 0.78, 0.79 or 0.80, agent pages run at once again, and pictures, site icons and diagrams load with no click. Before, the app showed each page without scripts, so tabs and buttons on the page did nothing until you tapped "Run page".
+- The step menu of a workflow no longer shows Run step for an approval step, because an approval step
+  cannot run alone.
+- When GPT live voice cannot start and the server does not send a reason, the phone no longer tells
+  you to update Codex and sign in with ChatGPT. It now says to ask the server owner to update OpenBot
+  when the server runs an older version, or to turn off live voice in Settings to talk by voice. A
+  server on OpenBot 0.78.0 or later shows the real reason.
+- A Claude agent's reply no longer shows two times in the chat when the agent writes the same reply again after a check in its Claude Code setup. The reply shows once, with its files.
+- A question that takes more than one answer now shows check boxes and a "Done" button in a group
+  chat and in a task thread. Before, the first option that you tapped sent only that option. The
+  server must also be on the new version.
+- Dictation through a voice server or Groq keeps periods, commas and capital letters when you set
+  the dictation language in Settings > Voice to Arabic, Dutch, English, French, German, Hebrew,
+  Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish or Turkish. Before, some models,
+  such as `gpt-transcribe`, gave long text with no punctuation. With the language on "Automatic",
+  nothing changes.
+- When an MCP server connects but lists no tools, the server test now says so and tells you to check
+  which tools are turned on in the service's own settings.
+- With the Classic response style, a question card that waits for your answer now shows all the
+  text that the agent wrote for it in this turn. Before, only the last line showed.
+- On a slow or lossy connection, chats and lists no longer fail with "The remote request timed out"
+  after 15 or 60 seconds while their answers are still arriving from the server.
+- The Live Activity no longer shows answer buttons for a question that takes more than one answer.
+  Tap it to open the chat and choose your answers there. Before, one tap sent only that one option.
+  While the app is closed, the server sends the Live Activity, so the server must also be on the new
+  version.
+- The private field for an API key or a browser password now shows also while a voice conversation is open. The voice bar comes back after you send or skip the key.
+- When a Gemini (Antigravity) or other ACP agent waits for you to approve an app tool, its line in
+  the agent list now names the app and the action, such as "Use the Notion app: list recent pages",
+  and not the data that the tool call sends.
+- A chart block with a chart type as its fence name, such as ```` ```gauge ````, now shows as a table.
+- A chart block with no header line no longer loses its first row.
+- The phone no longer shows "reconnecting" again and again after an unexpected error on the computer
+  that runs your agents, for example when its disk is full. Before, OpenBot on the computer stopped
+  behind an error box until somebody clicked OK there. It now continues to work, and the phone stays
+  connected. The computer must be on the new OpenBot version.
+- The "Tap to see all" label on a cut visual card is easy to see in dark mode. Before, it had
+  almost the same color as a dark card, and the text of the card showed through it.
+- After a server got an older copy of its folder layout, for example when you moved OpenBot to another computer, the phone kept an old layout: folders showed "No chats in this folder" and folder changes did not show. The phone now shows the folders of the server when it connects.
+- On Android, you can now zoom a PDF that you open from a chat. Spread two fingers to make small
+  text or a QR code larger, then drag to move around the page. Pinch to make it smaller again.
+  Before, the PDF always stayed at the width of the screen.
+- When an agent attaches a file to its reply and also writes the file name in the reply text, a tap on
+  that name now opens the attached file. Before, the phone showed "Could not open file" with the code
+  `host/404/team_api_error`, because it looked for the file only in the same message as the text.
+- In an agent's Skills settings, a skill with a newer version or a needed repair now has an "Update to
+  v…" or "Repair" button. Before, the phone showed only the switch and "Uninstall", so you had to
+  uninstall the skill and install it again. A skill with local changes asks before it replaces them.
+- A skill with local changes now also shows when a newer version is available.
+- Agent replies no longer show HTML codes such as `&nbsp;`, `&amp;` or `&mdash;` as text. The phone
+  now shows the character, or a blank space for `&nbsp;`. Code in a reply stays as the agent wrote it.
+- When GPT live voice cannot start because ChatGPT is not ready on the server, the phone now shows
+  the reason, for example "ChatGPT CLI is not ready or signed in.", and not a general server error.
+  The server must also be on the new OpenBot version.
+- An agent's chat no longer stays on "Thinking…" with your messages waiting in the queue after the
+  disk of the computer or server was full when a turn ended. When the disk has free space again,
+  send a new message: the stuck turn ends as interrupted, and your queued messages start. Before, the
+  messages waited until OpenBot restarted. The computer or server must also be on the new OpenBot
+  version.
+- In a chat form, a long question no longer goes under its answer picker. The picker now shows
+  below the question, aligned with it, and the picked answer shows on up to 3 lines.
+- When you are at the newest message in a chat and a new message comes in, the chat now moves to
+  show it. This includes routine posts, messages that an agent sends on its own, and voice turns. A
+  message that is taller than the screen shows from its start. When you scrolled up to read older
+  messages, the chat stays where it is.
+- When Google must verify your account before Gemini can answer, the chat on the phone now shows a
+  "Verify account" button under the failed message. It opens Google's verification page in your
+  browser. Before, the phone showed only the error text, and you had to use a computer to verify.
+- When an agent waits for your answer in a side thread, a tap on the agent in the chat list, in the
+  pinned agents or in the side rail now opens that thread with its question. Before, it opened the
+  main chat, which did not show the question.
+- Right after you send a message, the arrow that takes you to the latest message now shows as soon as
+  you scroll up in the chat, the same as before you send.
+- When you tap a link to a folder in a chat, the phone now says that the link points to a folder and
+  that you can ask the agent for a link to a file in it. Before, it showed "Shared path is a folder,
+  not a file." with the code host/500/team_api_error.
+- A message with many pictures now sends on a slow connection. When the upload stops, for example
+  when the app goes to the background, the next try sends only the pictures that did not arrive.
+  Before, each try started again from the first picture, and the message could stay at "Sending…"
+  for a long time.
+- A message with files to a second chat now waits until the files of the first chat are uploaded.
+  Before, it failed at once with "Wait for the current attachment to finish."
+- When a network blocks the connection to the computer's screen, Control computer now says so and
+  tells you what to try. Before, it showed a technical error or "The computer did not send its screen".
+- On iPhone Duo and on Android foldables, the chat keeps the message that you read when you fold or
+  unfold the phone. Before, the chat moved by about the height of its top bar each time, and you
+  lost your place.
+- Server Settings > Storage now counts a file with more than one hard link only one time. Before, the
+  agent workspace figures added the same file data again for each link, so they showed more space
+  than the files use. The computer, or the joined server, must be on the new version. No phone update
+  is necessary.
+- When the account service is busy, the app tries again on the same server connection session.
+  Before, each try started a new session.
+- On Android phones that do not report on-device speech languages, Settings > Voice > Phone
+  recognizer > Dictation language now lists the languages of the phone's speech recognizer, for
+  example Dutch when you downloaded it for offline speech. Before, the list showed only "Automatic",
+  and "Automatic" did not use the language of your keyboard.
+- The agent list on Home keeps its order while your finger is on it and while it scrolls. Before,
+  when many agents worked at the same time, rows changed places under your finger, and a tap could
+  open a different agent. The new order now shows in one move when you lift your finger.
+- An old message that you sent no longer stays at the bottom of an agent chat as if you just sent it. Before, when the server copy of a message did not show in the chat, the phone kept its own copy at the end of the chat until you closed the app. Now the phone removes its copy when the chat is up to date and the agent is not working.
+- After you send a message, it no longer disappears for a moment and shows again with a second
+  scroll. It stays at the top of the chat while the reply comes in.
+- When an agent's reply starts, its bubble shows at once. Before, an empty space opened first and
+  the agent's status row jumped down before the bubble showed.
+- When an agent's reply is complete, the chat no longer jumps down and the scroll-down button no
+  longer shows.
+- An app or provider sign-in now accepts a pasted address that starts without `http://`, such as an
+  address copied from the Safari address bar. Before, the app showed "This address is not the end of
+  this sign-in."
+- When the server does not open a popup window from a page in the agent's browser, for example a sign-in window when the server is low on memory, the browser screen now tells you why. Before, the button seemed to do nothing.
+- On the "Backup models" screen of a "Workspace only" agent, a backup model that cannot run with
+  this setting on a Windows or Linux server now shows "Does not work with Workspace only · skipped",
+  and the add list no longer offers it. Before, it looked ready, and the agent only waited for the
+  usage limit to reset.
+- With the sort "Unread in a group", an unread chat in a folder now stays in its folder. Before, it
+  moved to the "Unread" group, and a folder of new agents looked empty. The "Unread" group now shows
+  only unread chats that are not in a folder.
+- Codex with an OpenAI API key now shows the models of the key, and you can select them. The server
+  must also be on the new version.
+- In a thread of an agent, the top-right menu has "Open browser". It opens the agent's browser, as
+  the "More" menu of the main chat does. Before, you had to go back to the main chat to open it.
+- Dates in the app use the calendar that you set on the phone. Before, a phone with the region
+  Saudi Arabia and the Gregorian calendar showed dates in the Hijri calendar.
+- A web address that an agent writes as code in a chat stays code. Before, an address that ended in
+  a file name, such as `.html`, showed as a file, and a tap on it showed an error.
+- When the reply voice is not ready, the voice conversation button tells you why and opens the
+  reply voice list, where you can download the voice model. Before, it opened Voice settings with no
+  reason.
+- On Android, you can tap the first folder header of the chat list again. Before, the blur below the
+  top bar caught taps there, so the first folder could not collapse.
+- On iPhone, a video or an audio file in a chat plays at its normal volume after you use dictation,
+  read aloud or a voice call. Before, it played very quietly until the app restarted.
+- When you ask an agent where to choose the voice that reads replies, it now gives the path in the
+  phone app: Settings > Voice > Reply voice. Before, it gave the computer path, which does not
+  exist on the phone. The computer or server that runs the agent must also have the new version.
+- A file that you share to OpenBot from another app attaches to the chat again. Before, the app
+  showed "The attachment is unavailable" for each shared file.
+- On an Android phone that has no speech recognition service, the microphone button now shows in
+  the chat. Tap it to choose a speech model that runs on the phone, such as Parakeet v3. Before, the
+  button was not there and nothing told you why.
+- The app can connect again to a server that shows online, when the OpenBot connection service of
+  that server stops accepting new connections. The server now moves to another connection service
+  in about 3 minutes. Before, the app showed "This device cannot reach the OpenBot connection
+  service" until you restarted OpenBot on the server. The server must also be on the new version.
+- In the server Routines schedule, a paused routine now shows once on each day, as on the desktop.
+  Before, a paused routine that repeats often added each planned run to the day, so a day could show
+  thousands of runs. Past runs of a paused routine show as before.
+- When an agent compacts the context of a chat, the card of your waiting message now shows
+  "Compacting context". Before, the message looked as if it was not sent.
+- When an agent writes the name of a picture, a video or another file that is in the chat, a tap on that
+  name now opens the file, also when you sent it or when it came in an earlier message. Before, the
+  phone showed "Could not open file" with "Nothing exists at … in the agent workspace" when the file
+  was not in the agent's workspace.
+- The Live Activity on the Lock Screen no longer shows an agent that you muted. Before, a muted agent
+  still showed as working while the app was open or had just closed.
+- An agent chat that you open while the phone connects again no longer keeps its unread count.
+  Before, the phone did not save "read" when the connection was not ready, and the badge came back.
+- On iPhone, music and other audio from another app no longer stop when you open OpenBot.
+- With more than one server, the Apple Watch and Wear OS apps now show agents of each server. The
+  watch shows at most 40 agents and now divides these places between the servers. Before, the
+  first server could take all the places, and the watch showed only the newest agents of the other
+  servers.
+- On some Android phones, a voice conversation no longer stays on the loading animation when the
+  phone speech service does not answer. After at most a few seconds, the microphone opens, or the
+  app tells you that dictation stopped.
+- A routine that was due while your server or computer restarted to install an OpenBot update now runs when it starts again. Before, the routine showed as skipped with "OpenBot does not know why." The server or computer must also be on the new OpenBot version.
+- A provider that is turned off on the server now shows "Off" in Server settings > Providers. Before, the
+  phone showed "Connect" for it, and the sign-in always failed with "is off in OpenBot". The phone now
+  has a "Use" switch for the provider, so you can turn it on and then connect it from the phone. The
+  switch needs OpenBot 0.67.0 or later on the server.
+- A large attachment download no longer stays on "Downloading…" or fails with "Attachments must be 10 MB or smaller. Download fewer files at once." after the app went to the background during an earlier download of the same file. The server must also be on the new version.
+- When an agent asks you to sign in to an MCP server, for example in a scheduled routine run, the
+  phone now gets a notification, also with "Only when it needs me". Before, the sign-in card showed
+  only in the chat. A tap on the notification opens the chat with the sign-in card. The server must
+  also be on the new OpenBot version. The app does not need an update.
+- Show one reply when OpenCode tries a model step again after the connection breaks. Before, the
+  chat showed the text of each failed attempt too, so the same reply showed two or more times with
+  small changes in the words. Now the note "The model stopped before it finished. OpenCode tried
+  again." takes the place of the failed text. The server must also be on the new version.
+- A voice conversation with an agent that has its own voice no longer seems to ignore the GPT Live Voice that you chose on the phone. The agent info now shows its voice in **Voice conversation**, and a person who can manage the agent can change it there or set it to Default.
+- On Android, dictation with a speech model on the phone (such as Parakeet or Qwen3-ASR) no longer
+  loses the start of a long message when you tap Stop soon after your last sentence. The message
+  now has all the text that you said.
+- In the tinted Home Screen appearance on iPhone, the eyes of the OpenBot app icon are white,
+  also for the other icon colors.
+- In a group chat, you can tap the line of an agent that thinks, or the steps line of its turn, to
+  see its thinking steps, as in the agent's own chat. With "Show agent thinking" on, an agent's
+  answer in a group chat also shows the steps line of its turn. Before, the thinking of an agent in
+  a group chat did not open, and an answered turn showed no steps line.
+- On an Android phone that has no speech recognition service, the voice conversation button now
+  shows in the chat. Tap it to choose a speech model that runs on the phone, such as Parakeet v3.
+  Then the button starts a voice conversation. Before, the button was not there and nothing told
+  you why.
+- In a long chat, scrolling to the top loads all older messages again. Before, the chat stopped at
+  about the latest 100 records when a long reply had many hidden steps, and the start of the chat
+  could not be read.
+- After "Reply in the chat" on a card with two or three questions, the card now shows each question
+  that you answered with its answer, so your reply no longer seems to disappear.
+- When an agent has new messages only in its threads, its row in the agent list now says "1 unread message in a thread" (or the number of messages). A tap on the agent in the list, on its pinned icon or in the chat rail opens the newest of these threads. Before, the row showed the last message of the main chat, and a tap opened the main chat, so the unread number stayed.
+- Keep streamed agent reasoning out of reply bubbles while the chat loads. Before, when a thinking stream arrived during a page refresh, the reasoning could flash inside the reply and then vanish. Update the server to the new version too so it sends the message type on each streamed update.
+- On Android, dictation with a speech model on the phone (such as Parakeet or Qwen3-ASR) now hears
+  you at a normal distance. Before, the phone sent your voice to the model too quietly, and you had
+  to speak very close to the microphone.
+- An agent reply that the agent finished while the phone lost its connection to the server no longer
+  stays missing from the chat. Before, you had to leave the chat and open it again to see it.
+- When the connection service refuses the ticket of a server connection ("Remote ticket is invalid
+  or expired"), the phone now starts a new connection session at the next try. Before, it asked
+  again for the same session, and the error could come back for minutes.
+- In a Codex live voice call, the agent gets the words that you said. Before, the voice sometimes
+  sent its own setup text ("# AGENTS.md instructions" and environment details) to the agent instead
+  of your request. The computer or server that runs OpenBot must also be on the new version.
+- On Android, text is no longer cut off at the bottom of each line when the app runs on an external
+  monitor, for example in Samsung DeX or in a desktop window. Before, almost all text was faint and
+  could not be read there.
+- On a round Wear OS watch, long replies, questions, approvals and drafts now stay inside the
+  screen. Each line gets smaller and fades near the top and bottom edge, as the buttons do. Before,
+  the start and end of lines near the edge were cut off.
+- A chat picture or a generated image that was loading when the app went to the background now
+  loads again by itself when the server connection comes back. Before, it showed "Could not load
+  the generated image" and "The app is in the background." until you opened the chat again.
+- When your session ended, the app went back to sign-in with no message. It now says that the session has ended.
+- A server that was reconnecting showed "Offline". It now shows "Reconnecting" with the attempt.
+- When the members of a server did not load, a member page said that the member was gone. It now shows the failure with Try again.
+- On a server without pinned messages, the pins page showed a load failure. It now says that the server needs an update.
+- A failed reaction showed the text of a failed copy.
+- The Bitwarden page of a server shows its connection error in your language. Before, it showed
+  the error in English.
+- A channel now shows "Waiting - {name} is at its usage limit until {time}" above the message box
+  when the agent that must answer your message is at its usage limit. Before, the message looked
+  unanswered.
+- The Gemini usage ring no longer shows the Claude and GPT quota as the Gemini quota. When Google sends no Gemini
+  limit, the ring shows no value, and the usage list still shows the Claude and GPT quota under its own name.
+- An unread replies Live Activity or Android Live Update that you swipe away no longer comes back
+  each time you open the app. It shows again when a new reply, a question or new work comes.
+- A Gemini (Antigravity) agent's question card shows each question once, with its full question
+  text. Before, each question had a second "Optional free-form answer" step, and the choice step
+  showed "The agent has 2 questions." in place of the question. The fix is in the server: the server
+  must be on the new version.
+- After you send a message in a channel, the agent that takes it now shows as working while its
+  turn gets ready. Before, the channel could show no agent for several minutes. When the agent must
+  first end other work, the channel now says so. The server must be on the new OpenBot version.
+- Copying agents to another server now has an "Include workspace files" switch. Turn it off to copy
+  the agents without the files they made and without the Shared folder, for example when the copy is
+  too large.
+- The text that you typed in a chat but did not send stays after the phone stops the app in the
+  background. Before, the app showed an empty message box when you opened it again.
+- On Android, an old share from another app no longer opens again in the share sheet when the app
+  reopens from Recents or after Android stopped it in the background, for example while you pick a
+  file. A share that the app did not read yet still opens.
+- The Plan limits sheet shows the OpenCode Go limits when the computer signed in to OpenCode with
+  an OpenCode account in the browser. Before, the OpenCode card was missing. The computer that runs
+  the agents must also be on the new OpenBot version.
+- On Android, HTML pages that use browser storage now show in the file preview. Before, the
+  preview stayed empty.
+- When an HTML page stops in the file preview, the app tries again. If it stops again within one
+  minute, the preview tells you that it cannot show the page and gives a Share button to open it in
+  another app.
+- On Apple Watch, the OpenBot app stays open in the background. Before, watchOS could close it when
+  a background update or a message from the iPhone took too long.
+- On iPad, Share opens next to the screen. Before, the app could close when you shared a file, a
+  picture or a video.
+- The app stays open when you touch and hold an agent quickly two times. Before, the agent preview
+  could close the app.
+- The app stays open when you attach a large file. Before, the app could close on phones with less
+  memory.
+- On iPhone, a voice conversation from a shortcut or a widget opens in the app when Live Activities
+  are off. Before, the app could close.
+- The app stays open when dictation starts while the audio route changes, for example when a
+  Bluetooth headset connects. Before, the app could close. Now dictation shows an error, and you can
+  try again.
+- The app stays open when the network changes. Before, the app could close.
+- On iPhone, the app stays open when the text of a field in a sheet changes. Before, the app could
+  close.
+- On Android, the background refresh ends in a few seconds when the app is closed. Before, each run
+  waited until Android stopped it after about 10 minutes, and the app could show "OpenBot isn't
+  responding".
+- On Android, the app no longer stops responding when you touch or scroll a chat while an agent
+  shows a long thought, or when a long reply, a long table or the support log is on the screen.
+- On Android, a long thought on the thinking screen no longer slows down the app while the agent
+  writes it. You can select its text when the thought is complete.
+- On Android, a large PDF or spreadsheet preview no longer closes the app.
+- On Android, the app no longer stops responding at start on some phones, when it picks a file from
+  a cloud folder, or when animated pictures change.
+- On Android, the app no longer closes when you close a screen with a nested screen, drag a sheet
+  with more than one finger, use two fingers in the live browser view, edit a photo that does not
+  load, or close the app on a foldable phone.
+
+## [1.4.16] - 2026-12-03 (iOS), Skipped (Android)
+
+### Added
+
+- Settings › Credits › See credit packs shows the credit packs as bright cards, as on the desktop, with the price, the discount and what each pack makes.
+- Cloud server plans shows each plan with its monthly and yearly price, its members, storage, hosted sites and speed.
+- Android tablets and open foldables now show the iPad layout in portrait and landscape: the chat
+  list in a pane beside the open chat, with the avatar rail and the resizable divider. Phones stay in
+  portrait.
+- A voice conversation continues when you open another chat or screen. A small tab on the side of
+  the screen shows the agent and its voice level. Tap or swipe it to open the mute, open and end
+  controls. Touch and hold it to move it to another place on the left or right edge. The app keeps
+  the place.
+- On iPhone, a voice conversation also continues when you go to another app or lock the phone. The
+  Dynamic Island and the Lock Screen show the agent's avatar, the time, and mute and end buttons.
+  This works with GPT live voice and with your chosen speech recognition and reply voice. This needs
+  the new app version from the App Store.
+- During a voice conversation, the agent you talk with sends no reply notifications to your phone.
+  Its questions and approvals still come. The server must also be on the new version.
+- Add a Wear OS app. It shows your agents and channels, lets you allow or deny requests, answer
+  questions, reply by voice or keyboard and stop a turn. It pairs one time through the Android app,
+  and then it works when the phone app is closed. A Tile and complications show the agent that
+  needs you, with the same design as the Apple Watch widgets. On the Tile, you can allow or deny a
+  short request. Each complication can show one server. The server must also be on the new version
+  for fresh Tiles and complications.
+- Use OpenBot in Thai.
+- The Android app shows agent work, messages, questions, approvals, browser steps and failed tasks
+  as a Live Update in the status bar and on the lock screen, as the iPhone app does with a Live
+  Activity. The buttons answer approvals and questions and open the chats. While the app is closed,
+  the server updates the view when it has the new version. Settings > Notifications > Live updates
+  turns it off.
+- A voice conversation on Android shows a Live Update with the agent, a timer, and Mute and End
+  buttons.
+- Traditional Chinese (繁體中文) is a new app language. When the language is "System default", a
+  phone set to Taiwan, Hong Kong or Macau Chinese now shows Traditional Chinese. Before, it showed
+  Simplified Chinese. If you chose 简体中文 in Settings → Language, the app keeps it; choose
+  繁體中文 there to change. Notifications use the new language when the server is on the new
+  OpenBot version.
+- Plan limits show the Gemini 5-hour and weekly room again when the server is on the new version.
+- Cache sealed reply push notifications in the iOS Notification Service Extension and show the
+  reply preview immediately when opening the chat before the server connection finishes (requires a
+  new iOS app build because it changes the native notification extension, and an updated server to
+  include preview payloads).
+- On iPhone, the new Talk to Agent shortcut starts a voice conversation with the agent that you
+  chose in Settings > Shortcuts. You can put it on the Action Button. The app does not open: the
+  Dynamic Island and the Lock Screen show the conversation. It uses your chosen speech recognition
+  and reply voice. When you have not chosen an agent yet, it opens OpenBot on Settings > Shortcuts.
+  This needs iOS 26 and the new app version from the App Store.
+- The List Agents shortcut has a waveform button next to each agent. It starts a voice
+  conversation with that agent in the same way.
+- Whisper large-v3 turbo is a new speech recognition model on the phone, as on the desktop: about 100
+  languages and high accuracy, but slow and 1.3 GB. It needs a phone with 8 GB of memory or more and
+  the new app version from the App Store or Google Play.
+- New speech recognition models: Parakeet Ultra (fewer errors than Parakeet v3 in the same 25
+  European languages), Zipformer Thai (small and fast, Thai only) and SenseVoice Small (fast, for
+  Chinese, Cantonese, Japanese, Korean and English) run on the phone. Groq Whisper large-v3 turbo runs
+  in the cloud with your own Groq API key. They need the new app version from the App Store or Google
+  Play.
+- In a voice conversation, you can interrupt the agent: speak while it replies, and it stops and
+  listens to you. A short sound does not stop the reply. Turn it off in Settings > Voice >
+  Interrupt by speaking. This needs the new app version from the App Store or Google Play.
+- In a voice conversation, a Send button shows while the agent hears you. Tap it to send what you
+  said at once, for example when people near you talk as loud as you and the pause never comes.
+- A short xylophone sound plays when a voice conversation starts and when you end it. Turn it off
+  in Settings > Voice > Start and end sounds.
+- Only my voice, in Settings > Voice: record your voice once, and a voice conversation then listens
+  only to you. A TV or people near you no longer keep it listening or go into your message. The
+  voice model (28 MB) downloads in Settings, and your voice profile stays only on the phone. This
+  needs the new app version from the App Store or Google Play.
+
+### Changed
+
+- The app shows credit packs and cloud server plans in all countries, but you can't buy them in the app. The app has no buy buttons. A plan that is sold out shows "Sold out".
+- Settings › Billing shows your cloud server plan as a card with its price, status, server and renewal date, and a link to all cloud server plans. You change or cancel a plan in OpenBot on your computer.
+- Settings › Credits shows your balance and three rows: See credit packs, Move credits and Credits history. When you have more than one server, Move credits first asks for the server.
+- The Cloud server sheet has a new look. Your servers show their state with a colored dot, and the sheet tells you to use OpenBot on your computer to get a cloud server or change a plan.
+- On an iPad or a tablet, Schedule, Threads, Workflows, Marketplace, Usage, Library and Control
+  computer now open with a fade beside the chat list, and the list shrinks to the avatar rail. The
+  list opens again when you go back to a chat.
+- In the European Economic Area, the United Kingdom and Switzerland, **Link analytics to my account**
+  now starts off on a phone with no saved choice. Elsewhere it starts on. A choice that you saved, and
+  the answer of your account, still win.
+- A muted agent shows no unread count in the chat list, the pinned agents and the folder counts, and
+  it does not go to the Unread group. Its replies stay unread in the chat, and a question or an
+  approval still shows. Unmute the agent to see its count again.
+- On direct Wi-Fi and Ethernet connections (skipped on cellular and VPN), the most recently active uncached channels and chats warm in the background after the active server connects and save behind visited chats in the encrypted workspace cache.
+- Server settings no longer offer an account pool for Gemini. On a server before this version, a Gemini pool that is on still shows, so you can turn it off.
+- Throttle secondary resume reads (thread read counts, branches, routines, usage, skills, MCP
+  servers, and browser tabs) through the mobile background request lane so active chats and
+  channels load faster on remote servers.
+- A voice conversation now listens to your voice and not to the room. People who talk farther from
+  the phone no longer keep the conversation listening, and their words stay out of your message.
+  On Android this needs a speech recognition model other than the phone's own recognizer. On
+  iPhone, the echo canceller and the noise filter of iOS also run during the conversation.
+- Settings > Voice is one page with no tabs. Speech recognition and Reply voice open a model list
+  with search and a filter (all models, on the phone, cloud). Each model shows a short description,
+  a grade for each of your languages, its speed and its size. You can download, stop, use and
+  remove models there. Set your languages in the new Preferred languages setting: the models that
+  know them well show first, as suggested. The grades are OpenBot's estimates.
+- The API keys of ElevenLabs and Groq and the voice server are set up from the model page: tap a
+  cloud model and then Set up. Settings > Voice no longer shows them.
+- Settings > Shortcuts shows the agent of the shortcuts at the top. Tap its picture to change the
+  agent on a page with search. The page also lists the shortcuts of OpenBot and where you can use
+  them: the Action Button, Siri and the Shortcuts app.
+
+### Fixed
+
+- Remote desktop no longer stays blocked with "The host already has four active sessions." after the
+  app closed during a session. The computer now ends a session 1 minute after its viewer leaves, and
+  Retry then works. The computer or server must be on the new OpenBot version.
+- On Android, the fade at the top of a chat or a page no longer stops before the right edge after
+  the chat list beside it changes width.
+- On an Android foldable, a chat now keeps the message at the top of the screen in its place, or
+  stays at the latest message, when you fold or unfold the phone, as it does on iPhone Duo.
+- On an Android foldable, the chat no longer shows in a narrow column for a moment when you fold the
+  phone, and no longer stretches across the screen before the chat list comes in when you unfold it.
+- On an iPad, a tablet or an open foldable, the agent browser now opens with a fade beside the chat
+  list, and the list shrinks to the avatar rail, as Schedule, Threads and the other workspace pages do.
+- On Android, dictation with a speech model on the phone, with ElevenLabs or with a voice server
+  starts again. Before, the app showed "Dictation stopped" with the code "errno/ERR_UNEXPECTED" and
+  the microphone did not open.
+- A notification that the phone cannot open now says "You have a new notification. Open OpenBot to
+  see it." in the language of the app. Before, it showed only "OpenBot" with no text, for example
+  after the phone restarted and before its first unlock. On iPhone these notifications now show as
+  one group, and on Android a new one replaces the last one, so they do not fill the list.
+- A quick sign-out and sign-in no longer makes some servers send notifications that the phone cannot
+  open.
+- The support log now shows why the phone could not open a notification, so a bug report with the
+  mobile log tells us the cause.
+- The iPhone app no longer closes unexpectedly when you install an update, or when you change the app language to or from a right-to-left language. The app now restarts as it should.
+- Say that a stopped Telegram chat lost the bot or became a supergroup, and that you link it again
+  with Link another chat. Before, the app said only that the bot left, and told you to disconnect the
+  chat.
+- Persian replies are no longer read aloud with Arabic pronunciation. Supertonic 3 has no Persian
+  voice, so for a Persian reply the app now shows "Supertonic 3 cannot read this language" and lets
+  you choose another reply voice, instead of reading the reply as Arabic.
+- The API key form of the Composio app on your phone now tells you which key to use: the Composio
+  Connect key that starts with `ck_`. A Composio project key that starts with `ak_` does not work there.
+- When Retry on a workflow step starts a new run, because the workflow got new steps, links or
+  answer fields after the run started, the run screen now opens that new run.
+- When the app refreshes in the background, it now loads the newest agents, channels and chats, also
+  when you left the app only a few minutes before.
+
+## [1.4.15.1] - 2026-12-01
+
+### Added
+
+- The chat shows when an agent stopped before the end of a request, with a "Keep working" button
+  that tells the agent to go on from where it stopped.
+- The Live Activity on the Lock Screen and in the open Dynamic Island shows the plan step of the
+  working agent, for example "Step 2 of 4", while one agent works on a plan with 2 or more steps.
+  The computer or server must also be on the new version.
+- Owners and admins can set how many agents a server can have, 1 to 500, in the server settings. The
+  server must also be on the new OpenBot version. Above 100 agents, older versions of the app cannot
+  connect to that server until they update.
+
+### Changed
+
+- The server list, your profile and your credits update at once when they change on another
+  device. When the account service supports it, the app keeps one connection open while it is in
+  the foreground and asks for changes less often.
+- A reconnect to a server can get its connection ticket over the open account connection, with no
+  separate request. When the account service does not support it, the app uses the old request.
+- The app shows a server as offline as soon as the account service reports that its host went
+  offline, and tries to connect less frequently until it comes back. When the host comes back
+  online, the app connects again in less than 1 second. The server must also be on the new version.
+
+### Fixed
+
+- Use fewer requests while a server is offline. When the connection service supports it, the app
+  waits for the server there and does not ask for a new connection ticket every few minutes.
+- Owner transfer requests now come with the server list. A cancel or a decline also updates the
+  prompt.
+- When you read a chat with an agent, the app now removes the notifications of that chat from the
+  phone's notification list. Before, they stayed and piled up on Android. Notifications of other
+  agents, of routines and of side threads stay.
+- Plan limits now name the three Cursor usage rows "Total", "Cursor models" and "Other models", as
+  the desktop app does. Before, all three rows showed "Monthly".
+- GPT live voice on a server without ChatGPT (Codex) no longer stops with an error and a muted voice
+  bar. The app tells you that the server cannot use GPT live voice and continues with the voice of
+  this phone.
+- An MCP app or provider sign-in that you start on the phone now continues when you come back from
+  the browser. Before, if the connection to the server needed a moment to come back, the sign-in
+  stopped with "The selected server is offline." and the field to paste the address was gone. Now
+  the app tries again, and stops the sign-in only when the server stays unreachable for 60 seconds
+  while the app is open (#18412).
+- A file that you tap in a chat downloads again by itself when you go back to the app or when the
+  server connection comes back, and then opens the share sheet. Before, the download stopped when
+  the app went to the background, and the app showed "The app is in the background.". When you tap
+  several files, their share sheets open one after the other.
+- When OpenBot cannot finish entering a saved password or code, the browser card now says that the
+  fields can be empty again, and that you must type all values again, complete any check on the
+  page, and sign in. Before, it said only to enter what is missing.
+- In Marketplace, a custom MCP server that is turned off now shows as installed and stays in the "Installed" filter. Before, it was missing there until you turned it on.
+- When a site refuses a sign-in from a server, the sign-in card and the browser menu no longer show **I'm done**. Before, **I'm done** closed the card and sent no sign-in, so the agent asked again. The card still tells you to sign in from the OpenBot desktop app on your computer, and it closes by itself when you sign in there.
+- Show the models of all pooled accounts in the agent model list, for example the Claude models of
+  pooled Gemini accounts. Before, the list showed only the models of the agent's current account. The
+  server must also be on the new version.
+- "Where is the QR code?" on the sign-in screen also says that a person who uses OpenBot in a
+  browser or on a server taps Continue with email. Before, the help gave only the steps of the
+  desktop app, and the browser has no QR code.
+- A GPT live voice call now shows **Thinking** while the agent works on a spoken request. Before,
+  the call showed **Listening** with no sound until the answer came, so a long request made the
+  call look as if it had stopped.
+- When the first Claude account of a server has no Claude login and uses the saved Anthropic API
+  key, the app now shows it as "API key". Before, it showed as "Account 1". The server must also
+  run the new version.
+- After the server restarts or updates, you can compact the context of an existing chat again. Before, the context item in the chat menu was gone until the agent finished a new reply. Now it shows "Context size not known yet" until the next reply, and you can compact the context. The server must be on the new OpenBot version for this change.
+- After you move your Live Activity to a different server, the app now tries again to stop the
+  updates from the old server until that server confirms it. Before, when the first try failed, both
+  servers could send updates, and the Live Activity could update two times as often.
+
+## [1.4.15] - 2026-11-28 (Android), 2026-11-29 (iOS)
+
+### Added
+
+- An Apple Watch app. It opens on a summary of one server: how many agents need you, have unread
+  messages or work, with their pictures. Swipe left for the agent list of that server: pinned agents as
+  pictures with names, then the agents that need you, the unread agents and each folder in the order of
+  the iPhone app. Each agent shows its number of unread messages and if it works, waits for you, or is
+  idle; an agent that waits or works shows that face. With more than one server, tap the server name on
+  the summary to choose another server. Tap an agent to open its page.
+- Allow or deny an approval from the watch. The watch offers Allow only when it shows all of the
+  request. For a longer request, it offers Deny and Open on iPhone.
+- Answer an agent's question from the watch with one of its choices or by dictation, and send a new
+  message to an agent by dictation. You read the text before the watch sends it. For a form with more
+  than one question, the watch asks each question in turn and shows all answers before it sends them.
+  A private answer stays on iPhone; the watch shows the question.
+- Listen to an agent's last reply on the watch, and stop a working agent.
+- OpenBot complications on the watch face. They show the OpenBot eyes: the eyes open wide when an agent waits for you, and look to the side while agents work. The circular complication shows the number of agents that wait, or in blue the number of chats with unread messages. The corner label is short: the number that waits, the number of unread chats, "Working" or "All clear". Tap the circular or the corner complication to open the first agent that waits. The complications also update when the watch app is closed.
+- An OpenBot card in the Apple Watch Smart Stack. It shows one agent: the agent that waits for you, else the newest agent with unread messages, else the agent with the newest update. The card keeps that agent until another agent has an update. The card has the color and the picture of the agent, its state and its current line. An orange "+N" shows how many other agents wait for you, and a blue "+N" how many other chats have unread messages. A tap opens the agent. The card moves up in the Smart Stack when an agent waits.
+- The OpenBot card and complications show only the server that you chose in the watch app. With more than one server, you can add an OpenBot card or complication for each server: choose "OpenBot · <server>" when you add it. "OpenBot" alone follows the server that you chose in the watch app. The card shows the server name after the state. When a new message arrives, the iPhone sends it to the watch at once, so the card and the complications change soon.
+- On watchOS 11 and later, double-tap to send a reviewed message.
+- When the wrist is down, the watch hides the request, question and reply text.
+- The watch connects to your servers directly, so it works when OpenBot on iPhone is in the background
+  or closed, and when the iPhone is not near. The iPhone pairs the watch one time. Your server must be
+  on the new version; for an older server the watch uses the iPhone. The watch also works with the app
+  lock on, and a sign-out on the iPhone deletes the agents and keys from the watch.
+- The watch shows your channels next to the agents, in the folders and order of the iPhone app. A
+  channel shows its member agents, its unread messages and the last message with its author. Open a
+  channel to read the last message, listen to it, or send a message by dictation. Opening a channel
+  marks it as read.
+- Opening an agent on the watch marks its chat as read. Agents with unread messages show a count and
+  stay near the top of the list.
+- A new privacy setting, "Load remote content in chats", in Server Settings > Agents. It is off by default. While it is off, chats do not load pictures or site icons from other websites: links show with a plain link icon, a diagram that uses a picture from another website shows a "Load diagram" button, and pages from agents show without scripts until you tap "Run page". Agent backdrop pages show without scripts. Owners and admins change the setting, and it applies to everyone on the server. With an older server, the app also does not load this content, and the setting shows only when the server is on the new OpenBot version.
+- On watchOS 26 and later, the OpenBot card and complications update soon after your agents change, also when the watch app is closed. Your server tells the watch, and the widget gets the new state itself. The server must also be on this version.
+- The Apple Watch app shows the logo and the color of each server: the same plush or uploaded logo as on the iPhone. The home screen has a background in the main color of the logo, with a large server logo that continues on the agent list page, and the server name, the counts, their dots and the unread badges show in tones of that color. Each row in Servers has the logo and the color of its server. When the watch gets data directly from a server, the server must also be on the newest OpenBot version to send its color. To turn the server colors off, swipe right from the home screen to the Settings page. The Servers list keeps its logos and colors.
+- On the Apple Watch, "Working" on an agent or channel page and the working icon on a pinned agent show in the color of that agent or channel. The Server colors switch does not change them.
+
+### Changed
+
+- Links in chats no longer show the icon of their website until an owner or admin turns on "Load remote content in chats".
+- The Apps tab of the Marketplace now loads the app list from openbot.run. A new app shows in the iPhone app without an app update. A new app that runs a local command shows only when the server is also on the new OpenBot version.
+- Muting or unmuting an agent, a channel task command, and cancelling, steering or moving a queued message now
+  show at once. Before, each one waited for the server. If the server refuses the change, the old
+  value comes back.
+- The agents, channels, pins, routines, queued messages and the newest chat and channel messages
+  now stay up to date by themselves. The server sends only what changed. The server must also be
+  on the new version; with an older server, the app reads the data as before.
+- The app shows your saved agents, sections and channels sooner when it starts. It reads the saved chat pages after the agent list shows, and the start screen reads the appearance and motion settings before the other settings.
+- The app loads the code of a feature when it first uses it, not when it starts. A server change, such as a new agent state, now updates fewer of the screens that are under an open sheet or page, and a navigation no longer prepares the options of all screens again.
+- The agent list on the home screen and the iPad rail stays smooth with many agents. Before, a reply from one agent made all rows draw again.
+- A chat starts to load its messages when you tap its row, before the chat screen opens, so it opens with less wait.
+- Long chats scroll and stream more smoothly. A new piece of a reply now updates only the reply that changes, not each message in the chat.
+- Plan limits now shows a connected Gemini account with "No usage reading", as the desktop app does. Gemini does not give its plan limit to other apps, so no bar shows for it. Before, Gemini was not in the list, and it was not clear why.
+- The app now signs account requests with a short access token that lasts about 10 minutes, not
+  with the sign-in token. The account service can then check most requests without a database read.
+  Sign-out, billing and the session list still use the sign-in token.
+- The app gets the server transfers that wait for you with the server list, and makes fewer calls
+  to the account service.
+
+### Fixed
+
+- A workflow asset step that has a video or audio file shows the file name. Before, the step said that the file was no longer on the server. When you choose a picture for that step, it becomes a picture step again.
+- A reply in a thread, such as the own chat of a routine, that comes while the app is open now sends a notification when you leave the app, if you did not open that thread. Before, the reply showed only in that thread, and no notification came. The computer or server that runs your agents must be on the new OpenBot version.
+- After you update the app from the App Store or Google Play, dictation with the phone recognizer listens in the
+  language of the keyboard you type with when Dictation language is Automatic. Before, it used the
+  first language in your phone settings, so on a phone set to English, speech in Portuguese came out
+  as English words.
+- On iPhone with Show Borders on in the accessibility settings, the chat header shows the agent name
+  and the thread line in full, and the "..." button stays on the screen. Before, the name and the
+  thread line moved inside the name pill and were cut off, and a ring around the "..." button went
+  past the screen edge.
+- When Devin says that your daily or weekly usage quota has been exhausted, an agent with automatic backup models now moves to its next backup model. Before, each message from the phone failed with the Devin quota error until you changed the main model by hand. The server must also be on the new OpenBot version.
+- A picture in a chat now has its correct size before it downloads. Before, the picture frame had a
+  fixed shape first and then changed its height after the picture loaded, and the chat moved. The
+  computer or server must also be on the newest OpenBot version.
+- The Signal server row in Server Settings now shows at once with its last latency. Before, the row was sometimes missing and came after a few seconds, when the server answered.
+- When you send a message to an agent, your message now shows first and the "Thinking" row comes
+  after it. Before, the "Thinking" row could show first in the place of your message and then
+  jump down.
+- An answer that starts before the server confirms your message now shows below your message.
+  Before, the answer could show above your message for a moment.
+- The thinking line of a turn ("3 steps", then "Thought for 12 s") now shows above the answer when
+  the answer starts, and only its text changes when the turn ends. Before, the line came only after
+  the turn ended, and the answer text moved down, also while it was still on the screen.
+- A message that you sent no longer plays its entrance motion again when you scroll away and back.
+- A chat now shows when it is at the newest message. Before, it could show while the list was still
+  moving to the end.
+- On iPhone, the background of an agent answer now grows with its text. Before, the text could
+  stand outside the background for a moment while the answer came in.
+- A streamed reply no longer stops for a moment and then shows many words at once when the chat loads new data, or when you read a message during the reply.
+- When many words of a reply come at once, they now fade in faster instead of showing without a fade.
+- At the end of a long reply, the rest of the text now comes in over a short time instead of in one jump.
+- A reply that you watch no longer shows all its text at once when the chat reconnects. When you go back to the app or to the chat, the reply continues from where it was.
+- When you change the provider, model or reasoning of an agent while it works, the app now saves the change, and the agent uses it from its next turn, as on the desktop app. The agent settings show the new choice at once. Before, the app said "Wait for the active turn and queue to finish before changing provider." and kept the settings open.
+- On an iPad in windowed mode, the button that opens the server list is now clear of the window controls in the top-left corner, so you can tap it again. Before, the window controls covered it when the chat list showed beside the chat.
+- The iPhone gets notifications for agent replies again when its Live Activity has ended or Live Activities are off, after you open the OpenBot app once. Before, the computer kept sending the replies to the old Live Activity for up to 8 hours, so nothing showed and no sound played until OpenBot restarted on the computer. The computer or server that runs the agents must also be on the new OpenBot version; the iPhone app does not need an update.
+- The connection status no longer shows a retry time that does not move while the app tries to reconnect. Before, it showed for example `Reconnecting · 1/5 · 0:03` for the whole attempt. Now it shows only the attempt number, and the countdown starts when the app waits for the next try.
+- On iPhone, when iOS cannot load a photo that you pick for a chat, the app now tells you to open
+  the photo in the Photos app until it shows fully and to try again. Before, the app still showed a
+  technical error, for example "Cannot load representation of type public.jpeg".
+- When you open the app again, a long approval request now loads the full request when the connection to the server is ready. Before, the card often said "Could not load the full request. You can deny it here." and showed "Try again", although the connection was ready a few seconds later.
+- When you tap "Try again" on an approval request that is closed, the app now tells you "Request closed". Before, the card went away with no message.
+- With a VPN or Tailscale on, the iPhone app now checks the connection about 1 second after the phone moves between Wi-Fi and mobile data, and reconnects when the old path stopped. Before, the app did not see the move, and a server could show as disconnected for many seconds (#17876).
+- On Android, dictation in a chat now continues until you tap Stop. Before, on some phones, dictation stopped after about 10 seconds with no message, and the words that you said after that did not get into the message.
+- Keep the message field steady while you type a long message. Before, the field could go blank or
+  jump to an older part of the text when you stopped typing.
+- Use less battery and data when a server is offline. The app now waits 15 seconds before the next
+  connection try, and doubles the wait up to 5 minutes. Before, each return to the app started 5
+  quick tries again. A refresh and a network change still try again at once.
+- Ask to wake only hosted servers. Before, the app also asked to wake your own servers when they
+  were offline, which could never work.
+- The plan limit rings at the top of the agent list show, for each provider, the account with the
+  most limit left. Before, a provider account with no limit left hid a second account of the same
+  provider that still had limit left.
+- Keep the connection to a server when its Signal machine stops or moves. Before, the app connected
+  again from the start and loaded the server again. The server must also be on the new version.
+
+## [1.4.14.2] - 2026-11-27
+
+### Added
+
+- Server Settings > Providers has a new choice for pooled accounts, **Spread**. With Spread, the server puts agents on the accounts with the most usage left, so all accounts get used. **Fill first** stays the default. The server must be on the new OpenBot version for this choice.
+
+### Changed
+
+- You can tap Send while dictation records. The app stops the recording, waits for the full
+  transcript and sends the message one time. When speech recognition fails or does not finish,
+  the app does not send: the text stays in the message box. Before, Send was not available until
+  you stopped dictation (#8300).
+- Reconnect faster after the connection to a server drops. A failed attempt is tried again after
+  0.5, 1.2, 2.7 and 4.8 seconds, and the wait after 5 failed attempts is 15 seconds. Before, the
+  waits were 2, 4, 8 and 16 seconds, then 30 seconds.
+- Keep the connection when a VPN or Tailscale turns on or off. The app checks the connection and
+  looks for a new path, and it loads the workspace again only when the old path stopped. Before,
+  each change made a new connection and loaded the whole workspace again.
+- Move a connection that goes through the OpenBot relay to a direct path when one becomes
+  available, for example on the same Wi-Fi or through Tailscale. This makes replies arrive sooner.
+
+### Fixed
+
+- A chat link to a part of a file, such as `guide.md#install`, now opens the file. Before, the app showed "Could not open file".
+- With the sort "Recent activity" or "Unread first in folders", a chat that you drag onto a folder now moves into that folder, and the whole folder is highlighted while you drag. Before, the drop did nothing and the app did not say why.
+- A chat in the "Unread" or "Needs you" group now offers only the pinned area as a drop target. Before, a drop in the group did nothing, and a move into a folder did not show until you read the chat.
+- While the server is offline, a dragged chat now offers only the pinned area. When a folder change fails because the server is offline, the alert now says "Connect to this server to change its folders." Before, it said "This host does not support folder changes."
+- When an agent ends a routine run with "nothing to report" but still writes a message, such as a reminder, you can now read that message on the phone. Tap the routine row in the chat to open it, as on the desktop. Before, the phone showed only "Completed routine", so a reminder that the agent ended quietly by mistake was lost.
+- When a Telegram chat could not link from the phone, the phone always said to check the internet connection, VPN, proxy or firewall of the computer, also when the OpenBot service refused the connection or security software on the computer blocked it. The phone now shows the reason that the computer found. The computer or server must also be on the newest OpenBot version.
+- When an agent waits for you in a group chat, a tap on the agent under "Needs you" now opens that group chat at the question. Before, it opened the agent's own chat, which does not show the question.
+- When the phone cannot reach the OpenBot connection service, for example because of the mobile network or a VPN, the reconnect message now says so and asks you to check the internet connection and the VPN. Before, it said "The desktop did not connect.", also when the computer was online.
+- When the connection to the server stops for a short time, a workflow approval, retry or stop that you tap now waits up to 15 seconds for the connection and is then sent. Before, it failed at once with "The selected server is offline.", and the approval stayed pending. While the server is offline, these buttons are now disabled.
+- A message that shows "Not confirmed" now tells you to touch and hold it, so you can edit it or cancel it. Before, the text did not say how to continue, and the later messages of that chat waited for it with no clear way to release them.
+- Tap Sign in on the sign-in card of an MCP server in a chat, and the sign-in page now opens at once. Before, the app opened the server settings, and the Sign in button was at the bottom, below the visible part of the screen. The sign-in steps now show at the top of that page.
+- Find a connection that stopped silently within about 12 seconds and reconnect. Before, the app
+  could show the server as online while no new messages arrived, until a request timed out.
+- Reconnect at once after a move to another Wi-Fi network. Before, the app waited until a request
+  timed out.
+- Agent chats with no unread messages load 24 messages on the first page instead of 50, so switching chats over a remote connection is faster. A chat with unread messages still loads 50. When the server is on the new version, a channel with no unread messages also opens on 24 messages instead of 100, and a channel with unread messages opens on all the messages after your last read one, up to 100. Scrolling up continues to load older pages.
+- The app now connects again after you tap Refresh connection while a server is offline. Before, the connection could wait with no end until you closed the app or signed out and in again.
+
+## [1.4.14.1] - 2026-11-26
+
+### Changed
+
+- A confirm card from an agent shows each field on one row, with the name on the left and the value
+  on the right, as on the computer. Each list field is one menu that you open to pick a value, also
+  when it has only 2 options. The card buttons are in the card, at the bottom right, with the main
+  action last.
+- A channel with new messages now shows the number of unread messages on its picture, as an agent does, in place of a dot.
+- When an over-the-air update is ready, Home shows a smaller banner, "Quick update ready", with the
+  changes in the update, the app version and the update ID. "Show all" shows the full list, which
+  scrolls when it is long. Restart installs the update. Before, the banner showed only "A new OpenBot
+  is ready" and no changes.
+
+### Fixed
+
+- An agent with backup models set to "Automatic" now moves to its next backup model when Google
+  says that the account has no valid license for a Gemini model, before the agent starts work.
+  Before, the chat showed "Gemini stopped because of an error", and each new message failed on the
+  same model. The server must be on the new OpenBot version.
+- A message to an OpenCode agent no longer fails with "OpenCode does not offer … now" right after OpenCode starts on the server, when the model is still available. The fix is on the server: the server must be on the OpenBot version with this fix.
+- When a Devin or custom ACP agent on a server cannot open a saved chat because its own session file is damaged, the server now starts a new session for the agent and gives it the chat history. Before, every message that you sent to that agent from the phone failed with "Internal error". The server must be on the new OpenBot version for this fix.
+- When you ask an agent on the phone about parallel threads, it now tells you where the thread limits are: Parallel threads in the agent's settings > Advanced > Behavior, and Parallel threads per agent and Threads at the same time in Server settings > Agents. Before, the agent found no setting and explained chat threads. The server must also be on the new version.
+- When you reply to an agent message that has only files, such as a video and its cover, the agent now gets the names of those files and knows which one you mean. Before, the agent got an empty quote and often picked the wrong file. The computer or server that runs the agent must be on the new OpenBot version.
+- When a message in a chat is not sent, the later messages of that chat show "Waits for the message
+  that was not sent". Before, they showed only "Waiting to send", and it was not clear why they did
+  not go to the agent. Touch and hold the message that was not sent to try again or remove it.
+- A display formula (`$$…$$` or `\[…\]`) on the same line as text in a chat message now shows on its
+  own line, as on the desktop. Before, a tall formula, for example a fraction, covered the text lines
+  above and below it.
+- When a usage limit holds an agent, the queued message in the chat now shows "Usage limit reached" and the reset time. Before, the message stayed queued with no reason.
+- After OpenBot on the computer found a damaged sidebar layout file and made a new one, the phone kept showing the old sections and ignored new section changes. The phone now shows the new sections at once. The computer or server must also be on the newest OpenBot version.
+- When you open the app, a server reconnects at once. Before, a server could show as offline for up to 30 seconds after you opened the app, because it kept the long retry wait of tries that it made in the background.
+- A confirmation card with a draft preview now has a **Copy** button under the preview. It copies
+  the full draft, inline code included. Before, when you selected and copied the preview text on an
+  iPhone, the paste did not have the inline code.
+- Settings > Credits: Move credits now offers only the credits that can move to a server. Free
+  credits stay in Your credits. Before, the screen offered the free credits too, and the move failed
+  with "There are not enough credits for this move."
+- The note under "While working" in agent settings now says that the setting also controls messages from other agents, not only your messages.
+- A confirm card from an agent shows a list of more than 5 options, such as stations or times, as one
+  menu that you open to pick a value. Before, the card showed one button for each option, so you had
+  to look through many buttons. A list of 5 options or fewer still shows as buttons.
+- When you were signed in and opened an OpenBot link (an invitation, a plugin link or a pairing QR code), the app could open its main screens a second time. Then the phone kept two connections to each server, and they closed each other, so the app showed "Reconnecting" again and again until you closed it. The app now goes back to the screens that are already open.
+- When you tap Sign in on an MCP server card in a chat, the MCP server page now shows the Sign in action. Before, the page acted as if you had changed the server, so it hid Sign in, showed Save, and asked you to discard changes when you went back.
+
+## [1.4.14] - 2026-11-26
+
+### Added
+
+- Server owners and admins can set "Threads at the same time" and "Parallel threads per agent" in Server Settings > Agents. Before, only the desktop app had these settings. When someone changes them on another device, the new values show immediately. For the immediate update, the server must also be on the new version.
+- You can hide a server from the server list. The hide applies to your account, so the server is also
+  hidden on the desktop app and the web client. Hidden servers are in the "Hidden servers" group,
+  where you can show them again.
+- You can remove the server of one of your computers from the server list and from the server
+  settings.
+- You can make a one-time routine on the phone: in "When to run", select "Once", then select the date
+  and the time. The server must have a version that shows one-time routines in the schedule.
+- Settings > Conversations has a new switch, "Use the full-screen camera". When it is on, Camera in
+  the chat opens the system camera, with zoom and all lenses, instead of the small camera in the chat.
+- The small camera in the chat shows a tip one time. It tells you about the full-screen camera, and
+  one tap turns it on.
+- Owners and admins can turn "Agents can use credits" on or off in Server Settings > Agents. While it is off, the agents of the server cannot spend OpenBot credits. **The server must also be on the new version to show the switch.**
+- Owners and admins can turn "Ask when credits are needed" on or off in Server Settings > Agents. While it is on, an agent that needs credits waits and asks in the chat; Allow continues when the balance is enough, and Decline skips the step. **The server must also be on the new version to show the switch.**
+- When a page in an agent's browser asks for your location, the app now asks you with Block, Allow always and Allow, on the browser screen and in the agent's chat. Allow sends the location of your phone to that tab only. Allow always gives it to that site in all tabs of the same agent until the server restarts. The server must be on the latest desktop version.
+
+### Changed
+
+- When you sign in to an MCP server or connect an app, and you must paste the address back, the steps now say that the last page does not load and that this is correct. Before, only the provider sign-in said this.
+- The chat list on Home has larger avatars and larger text. The title of an agent or a channel is now
+  on the same line as its name, so each row shows the name, the title and the last message in two
+  lines. When a long name leaves too little room, the row hides the title and keeps the full name.
+- The unread badge is closer to the avatar and does not get larger with the avatar.
+- Pinned agents and channels show only their names, without their titles.
+- In a chat with an agent, a new progress update now fades in, as other new messages do. Before, its
+  full text appeared at once. With Reduce Motion or the text reveal setting off, it still shows at once.
+- Pinning and unpinning a chat with a swipe or the menu now moves at once. The pinned chat pops into the pinned grid, and the row slides out of the list. An unpinned chat slides back into the list. Before, the avatar stopped for a short time and then moved across the screen, and the list could jerk.
+- In Server settings, the server picture has an edit button. It opens a new page where you add,
+  change or remove the server logo, and select the shape and color. Server settings no longer show
+  the shape and color picker.
+- Home shows chats closer together. Each chat row is shorter, and a section title now has more space above it and sits directly on its own chats, so each section reads as one group.
+
+### Fixed
+
+- An answer on a question card goes to the server of the agent. Before, when you had more than one server and the selected server was offline, an answer to an agent on another server failed with "Couldn't send your answers. Please try again."
+- On Android 11 and earlier, GPT live voice now plays through a connected Bluetooth headset and uses
+  its microphone, as a phone call does. Before, the reply and your music moved to the phone speaker
+  when live voice started.
+- A file that you tap in the Library or in a chat now opens quickly. Before, it waited until all pictures on the screen were downloaded.
+- The Claude plan limits on the Usage screen no longer disappear for some minutes and then come back. The computer or server that the phone connects to must be on the new OpenBot version.
+- An agent that you create on the phone with "Server default" no longer starts on a model that you
+  hid in model visibility. It starts on a visible model, if the server is on the new version.
+- In GPT live voice, your message in the chat now shows what you just said. Before, it could show your
+  previous sentence. The computer or server that runs the agent must also be on the new OpenBot version.
+- With VoiceOver or TalkBack on, the Home and Chat screens can be used again. The hidden "Close server drawer" button no longer covers the screen while the server list is closed.
+- When you open a thread from a notification, or go back to the app, the thread now shows the replies that came while the app was in the background.
+- When the connection to a server stops sending data, for example after a change from Wi-Fi to mobile data, the app now connects again by itself. Before, the server stayed online, but chats did not load and replies did not come.
+- A chat video or audio file that stopped downloading when you left the app, or when the connection
+  to the server was lost, downloads again when the server is connected. The card shows the progress
+  of the new download. Before, the card kept a technical message such as "The app is in the
+  background." until you tapped Retry.
+- When a server uses its own copy of a provider, such as Claude Code, the provider page no longer shows "Not downloaded". It shows the version that runs and the Connect button.
+- On iPhone, Save to Files for a chat file now opens the share sheet, where you tap Save to Files or Save Video. Before, after the app went to the background, each save could fail with "File picking is already in progress" until you closed the app.
+- You can now save an ElevenLabs key on a free plan when your ElevenLabs account has Voice Library voices. When you set up the key, the app selects the built-in voice Alice, as the desktop app does. When you replace a key, the app keeps the voice that you chose. You can choose a different voice at any time.
+- When live voice cannot start on the server, or stops with a reason, an alert now shows the full message, not only "Request failed.". It tells you to update Codex and sign in with ChatGPT on that computer. A server on the new version also gives the reason. The voice bar keeps a short status.
+- The steps to connect your computer now name the buttons that OpenBot on the computer shows: Add phone, then
+  Yes, sign in. Before, they named a Generate QR code button that no longer exists. When your account has no
+  servers, the phone now tells you to turn on Publish this server on your computer.
+- A page from an agent that is too tall for its card in the chat now shows "Tap to see all" at the bottom
+  of the card. Before, the card cut the page and did not show that there was more.
+- Long channels with many agents no longer stutter and use less data. Before, each update of a
+  channel sent all its earlier tasks to the phone again. The server must also be on the new version.
+- Changing only the model of an agent now saves when another provider lists a model with the same name. Before, the app showed "Request failed" and did not save the model. The server must also be on the new OpenBot version.
+- In your own message, a pair of `*` that touches a letter or a number now shows as you typed it, as
+  in the chat list. For example, `100*200*300mm` no longer shows as `100200300mm` with italic text.
+  `*text*` with spaces around it is still italic, and agent replies do not change.
+- In a right-to-left chat, such as Arabic, inline code now keeps its left-to-right order. Before,
+  `0.41` showed as `41.0` and `RTX 3060` showed as `3060RTX`.
+- Show only models that can take dictation in the Dictation list of a voice server. Before, the list
+  also showed OpenAI realtime models such as `gpt-live-transcribe`, and dictation with them stopped
+  with "HTTP 404". When a voice server cannot transcribe with the chosen model, the message now tells
+  you to choose a different dictation model.
+- When you tap "Waiting for you in" a group chat in an agent's chat, the group chat now opens at the
+  question card of that agent, and the card is highlighted. Before, it opened at the newest messages,
+  and you had to scroll to find the card.
+- A chat file that you share from the phone app keeps its own name in the app that gets it. Before,
+  the name started with a long number, for example `1794743792117-backup.jwlibrary`, and some apps
+  did not open the file.
+- Dictation with a speech model on the phone (Parakeet or Qwen3-ASR) now hears you from the moment you
+  tap the microphone. Before, the first words were lost while the model loaded. When the model is not
+  loaded yet, the text can come a few seconds later.
+- When two of your servers have an agent with the same ID, for example after you copied a server, the
+  app now opens the chat of the agent that you tapped. Before, it could open the agent of the other
+  server, and your messages went to that server.
+- A question card that asks you to fill in a field now shows the question of the agent above the field. Before, the card showed only the field name, such as "Website", so you could not tell what to type.
+- A large photo or file on a very slow connection no longer stops after one minute while it still uploads. Before, a file of more than 4 MB stopped when the connection sent less than about 50 KB each second, and the message showed "Not sent". Now the upload continues while data moves, and it stops only when no data moves for one minute.
+- A personal WhatsApp number no longer shows "This message was deleted" in a contact's chat or in a
+  group when the agent does not answer there. OpenBot no longer posts the "Working on it…" or waiting
+  message in those chats, and the description of the "“Working on it…” message" switch now says so.
+  The server must also be on the new version.
+- Show the app connect card in your chat when an agent asks a teammate to connect an app. Before, the
+  card went to the teammate's chat, and the agent said that the card was in your chat. The server
+  must be on the new OpenBot version.
+- On Home with a backdrop, the ring around the badge of a pinned agent or channel shows the backdrop.
+  Before, it was a solid dark circle.
+- On Android, the Sort menu of the chat list shows all its orders again: "Manual", "Recent activity" and the two unread orders. Before, it showed only "Manual".
+- You can type and paste in the private field when an agent asks for an API key or a password, also
+  while the app reconnects to your server. The send button starts to work when the server is online
+  again. Before, the field removed each character that you typed during a reconnect, for example
+  just after you came back to the app, and the only option was Skip.
+- The home screen now shows your agents when the app opens on a chat, for example from a
+  notification, and you go back. Before, the home screen could show the search bar and no agents
+  until you force-stopped the app.
+- A message to a Hermes agent no longer fails at random with "Internal error: revision_conflict". The message now starts by itself a short time later, so you do not have to send it again. The server must be on the new version.
+- A chat video now starts to download sooner. When a waiting download of a picture or a video is no longer in a chat that you see, for example after you leave the chat or scroll far away from it, the app skips that download.
+- While a chat video waits to download, its card shows a spinner. Before, it showed a Play button that did nothing.
+- When the model service of an OpenCode agent fails in a way that OpenCode does not know, the chat now says that the model provider failed and tells you to try again later or choose another model. Before, the chat showed only the provider's technical error text. The server must also be on the new OpenBot version.
+- Show workflow notifications on the phone. A "Notification" output and a step that waits for
+  approval now send a notification, and a tap opens that workflow. Before, no
+  notification came. The server must also be on the new version.
+- While the app is open, it now gets the new messages of a chat when an agent finishes an answer
+  there, also when the chat is not open. When you then open the chat, the answer shows without a wait,
+  also on a slow connection to a server. Before, the chat showed the old messages for some seconds.
+- A long answer from a Pi agent with an html card, or with much CSS or JSON, now shows complete in the
+  phone app, and its preview is no longer blank. Before, the answer stopped after about 1.5 KB with
+  `[redacted-unscanned]`. The server must also be on the new version. Answers that were cut before
+  stay cut.
+- On iPhone, a voice model download in Settings > Voice continues when you go to a different app or
+  lock the screen. Before, the download stopped and you had to start it again.
+- An agent question now shows the text that the agent puts under the question, such as the commands to run or a link to open. Before, the question card showed only the question and the choices. The server must also be on the new version.
+- When "Read aloud" cannot play a message because the voice model is not on the phone, the message
+  now tells you to download the voice model in Settings > Voice. Before, it told you to choose a
+  voice, also when a voice was already selected. The message also has a "Voice settings" button that
+  opens that screen.
+- The computer that the phone app is paired to shows the plush server logo when it has no logo, as
+  on desktop. Before, it showed the old monitor tile.
+- On iPhone, the app now connects to your server again by itself after a short loss of network while it was in the background. Before, in some cases every try failed with "The desktop did not connect.", and only closing and opening the app again helped.
+- When iOS cannot load a photo that you pick for a chat, the app now tells you to open the photo in
+  the Photos app until it shows fully and to try again. Before, the app showed a technical error,
+  for example "Cannot load representation of type public.png".
+- In the phone app, you can change an agent to a second provider account and a model that only that
+  account has, in one save. Before, the save failed with "The selected agent model ... is unavailable:
+  ... does not list it".
+- Read aloud and the spoken reply in a voice conversation no longer say list marks, such as "-", "+", "*" or "•", before the points of a nested list. They also no longer say task boxes such as "[ ]", the ">" of a quote, or lines of "=" under a title. You hear only the words.
+- The page of an MCP server in Marketplace > Apps now always shows Sign in when you are not signed in.
+  Before, it showed only after the agent asked for a sign-in, so you could not sign in to a server that
+  shows its tools without a sign-in.
+- When you tap a one-time routine in the server schedule, the phone app now opens it. Before, the app
+  said "This routine is no longer available.", although the routine was still active. You can change
+  its date, time, name and instructions, pause it, test it and delete it. The server must have a
+  version that shows one-time routines in the schedule.
+- The queue of an agent now shows a routine run by its routine name. Before, it showed the full routine instructions, and for a webhook run also the raw event data.
+- An answered, cancelled or waiting confirm card in the chat now uses the full card width. Long field values no longer wrap one word on each line or go over the next message.
+- A failed task card that you swipe away on the iPhone Lock Screen no longer comes back. Before, the app showed the same failure again when it opened. Now the swiped failure stays hidden, also after the app restarts, and the phone marks it as seen on the computer, so the computer's Dynamic Island and other phones stop showing it too. A new failure shows a new card.
+- The Send Message shortcut and the Action button now send the message while OpenBot is open. Before,
+  the app showed "Reconnecting" and the message did not go. This fix needs the new app version from the
+  App Store.
+- Refresh connection in Server Settings now starts a new connection at once when the server is not
+  connected. Before, it waited for the current try to end, and sometimes only a force-quit of the app
+  connected it again.
+- A Pi agent that uses a ChatGPT sign-in model now continues when its chat becomes too long for the model. The server starts a new Pi session with the chat history and sends the message again. Before, the agent stopped responding. The server must be on the new OpenBot version.
+- When you open a chat from a notification after the app was in the background, the chat now shows "Checking for new messages" while the app connects to the server again and gets the newest messages. Before, the chat showed the older messages with no sign that the reply was still on its way.
+- When the reply voice cannot read the language of a reply, for example Chinese with Supertonic 3, the
+  message now tells you to choose another reply voice. Read aloud also shows a Voice settings button
+  that opens Settings > Voice. Before, the message only said that the voice cannot read the language.
+- A message that you send to an agent now stays in the chat while the agent starts its answer. Before,
+  it could disappear and come back, or stay missing until you opened the chat again.
+- A spreadsheet that is too large for the preview now says so, and tells you to share it to open it
+  in another app. Before, the preview said "Could not read this spreadsheet.", so a good file looked
+  broken.
+- Show the provider name next to each model in the Backup models order. Before, two providers with
+  a model of the same name, such as Grok 4.6, showed the same text.
+- When you choose a folder for an agent or a channel, you can now type or paste a folder path. Before, the folder picker showed no hidden folders, such as `.config`, and you could not give an agent access to them.
+- When an agent does some steps and then ends its turn with no answer, the chat now shows a note:
+  "<provider> did some steps, then ended the turn with no answer. Ask the agent what it did before
+  you send the same request again." Before, the phone showed an empty reply with no reason. The
+  server must also be on the new version.
+- When a server closes the connection while the phone signs in, the app now says so and tells you to
+  check the date and time on the server and on the phone. Before, it showed a general connection
+  error.
+- On iPhone, the download of a speech model or a voice model shows its progress again and finishes.
+  Before, the speech model stayed at 0%, and the voice model stopped with "The download stopped".
+- Bold and struck-through text in a chat now shows correctly after Chinese, Japanese or Korean
+  punctuation, as in `**待办：**说明`. Before, the `**` marks stayed in the text.
+- Provider accounts of a server that have the same email no longer look the same. Each one shows its number ("Account 1", "Account 2").
+- Live Activities now show the avatar color that you chose for an agent. Before, they showed the old
+  color. While the phone is locked, an agent with a chosen color shows one face that does not change
+  with its state. The lock-screen status color is correct when the server is on the new version.
+- When you open the app again, a message that waits to send no longer shows "Not sent" while the app
+  repairs its connection to the server. The message shows "Waiting to send" and sends by itself when
+  the connection is back. Before, you had to touch and hold the message and select Retry.
+- When WhatsApp did not accept an agent's answer to a WhatsApp chat, the chat in the app gave no sign of it. Now the chat shows a line under the answer: WhatsApp did not accept it, so the person did not get it. The server must also be on the new version.
+- Show a page's message box (an alert or a confirm) in the live browser view, and let you answer it
+  there. Before, the view stayed on "Connecting to the browser…" while the page waited for an answer
+  on the server's screen. The server must also be on the new version.
+- A site that asks for its username and password in its own browser prompt (HTTP Basic sign-in) no longer shows only an empty page in the browser. A **Sign in to** card now shows above the page. Type the username and password, then tap **Sign in**. If the site does not accept them, the card tells you, and you can try again. This works only for sites that use HTTPS, and the server must also be on the new version.
+- Channel settings no longer show "Compact context" when no member of the channel can compact on
+  request, for example when all members use Claude Code. These members compact their context by
+  themselves when it is almost full. The server must also be on the new version.
+- The Android app does not stop when it starts. Before, two threads of React Native could make the
+  main thread handler at the same time.
+- The Android app does not stop when a screen changes after you go back from it. Before, the views
+  that the closing screen removed kept their parent, and React Native could not add them again.
+- The Android app does not stop when Android closes it while it removes a screen.
+
+## [1.4.13] - 2026-11-24
+
+### Added
+
+- The list of hosted servers shows "Restoring data" while a renewed server gets its data back from
+  its archive, and shows until which date the data of a server with an ended plan is kept.
+- Give a server to another OpenBot account from Server settings › People › Transfer ownership. The
+  new owner gets an email and a message in the app, and accepts or declines it. The previous owner
+  loses access; agents, routines and data stay on the server. Only a server that you run yourself
+  can change its owner, not a server that OpenBot hosts.
+- Settings > Account > Invite friends shows your invite link as a ticket. Tear the stub along the
+  line to send the link, or copy it with the button at the top. A friend who joins with it gets
+  10% off their plan, and you get 10% of each of their payments as credit.
+- iPhone: In the List Agents shortcut, each agent has a message button. It sends a message to that
+  agent, and the app does not open.
+- Add the "Neon coast" chat backdrop, with a police chase, a crash and a fireworks yacht on a
+  sunset coast, in Settings > Appearance > Backdrop.
+- Server settings > Providers has an "Update all" action. It shows when one or more providers on the
+  server have an update, and it starts all of them at once.
+- Refresh the agents, chats and channels in the background, so the app shows current data when you
+  open it. The app is now in iOS Settings > General > Background App Refresh. iOS and Android decide
+  when a refresh runs, and they refresh only an app that is still in memory. Before, the app read its
+  servers again only when you opened it.
+- Choose the ChatGPT account that GPT live voice uses. In Settings → Voice → GPT live voice, a
+  server with more than one Codex account shows an account choice. The server must be on the new
+  version.
+- Agent settings › Advanced has an "OpenBot memory" switch for owners and admins. Turn it off to let
+  an agent use only a memory app, such as Mem0. Saved memories stay. The server must be on the new
+  version.
+- An owner or an admin can add up to 8 folders to a channel. All agents in the channel can then change files and run commands in these folders. The server must also be on the new version.
+- Agent pictures have three new shapes: a ghost, a jellyfish and an octopus, in the plush and the flat style. Select them when you edit the picture of an agent.
+- The Claude and Pi pages of a server have a "Compact before the cache expires" switch. When it is on,
+  an idle chat with a long context compacts itself before its 1 hour prompt cache expires. The server
+  must be on the new version.
+- An owner or an admin can choose, download and remove the speech recognition model of a server in
+  Server settings > Agents > Speech recognition. Agents on the server use it to transcribe the sound
+  of videos that have no captions. The server must be on the new version.
+- You can pause and resume a workflow. Open the workflow, open its menu and select Pause or Resume. The
+  workflow list shows "Paused" for a paused workflow. The server must be on the new version of
+  OpenBot.
+- When an agent needs to know where you are, such as for "restaurants near me", it asks with a card in
+  the chat. Tap **Share once** to send this phone's current location one time, **Always allow** to
+  let that agent get it without asking while you use the app and the request is yours, or **Don't share**. The app reads the
+  location only while you use it. The server must also be on the latest OpenBot version.
+- Server settings shows the Signal server row to each member, with the latency of the Signal server
+  that the server uses, in green, yellow or red. An owner or an admin opens the row to choose a Signal
+  server; the list shows the colored latency of each one, and "Automatic" keeps the nearest one. The
+  server must also be on the new version.
+- Settings > Credits shows your OpenBot credits, the credits of your servers, and the recent credit activity. You add credits in OpenBot on your computer.
+- In the workflow editor, you can add Image, Video and Asset nodes and change them on the phone. An Asset node uses a picture from the server library or a photo that you upload. For a model that uses credits, the Image and Video nodes show the price per run, and they tell you when you do not have enough credits. The workflow page shows the price as a badge on each node, and the total price per run under the workflow name.
+- You can connect Gemini on a joined server from your phone. The server shows a Google link; open it, then paste the code or the address of the page where you land. The server must have the new version.
+- You can make an allowed WhatsApp contact or group read only in Marketplace › Apps › WhatsApp: tap the
+  chat, then **Make read only**. OpenBot saves its messages for your agents and never writes in it.
+  The server must also be on the new version.
+
+### Changed
+
+- Android: Google Play now lets you install the app on devices that do not have Wi-Fi or a portrait
+  screen, such as some tablets, Chromebooks and Android XR headsets.
+- The support log shows when the phone uses a proxy app such as Clash, and it shows a TCP or TLS
+  relay path as TCP or TLS, not as UDP.
+- The app is faster when a server has many agents. The home list keeps fewer rows ready, an idle
+  agent picture uses less power, and search does less work while you type.
+- A chat does less work while an agent replies, and other agents no longer slow down the open chat.
+- A chat with unread messages opens at once when the phone already has them.
+- Updates from the server come to the app in groups, so many agents that work at the same time do
+  not slow it down. When the app comes back, it loads again only the chats that missed an update.
+- The home screen does not show the large server name above the agents. To open the server list,
+  use the server button in the header.
+- The prompt cache setting of a server is now also on the Pi page, because the "1 hour" choice now also
+  applies to Pi agents. The other choice is now called "Provider default". The server must be on the
+  new version.
+- The "Add a node" sheet of the workflow editor shows the nodes in the groups Inputs, Steps and Flow, as on the computer.
+- A workflow Image or Video step whose OpenBot credits model is not available now shows the name of
+  that model with "not available". The server must also be on the new version.
+- The server drawer shows your credits above your name. A bar shows your credits and the credits of the open server. Tap it to see all your credits, the credits of each server and the credit activity.
+- The server drawer has aligned edges: the server list and your name line up with the tools, and the buttons line up with the tool values.
+- The Credits screen shows your credits as a large number at the top, with the credits that expire next. Servers with no credits are in one row that you can open. The activity is grouped by day. When you have no activity, the screen tells you how credits work.
+- On the Credits screen, tap a server that you own to move credits between your credits and that server, in either direction.
+- When you move credits, stars fly from one wallet to the other, and the receiving wallet reacts to each one.
+- After a move, the changed balances on the Credits screen turn pink and count to their new values.
+- On the Credits screen, the last 3 activity entries show under Recent activity. See all activity opens the recent history by day. When the list covers the last 7 days, it also shows the credits used and the moves in that time.
+- In the server drawer, the button next to the server name opens Server settings. To add or join a server, open the server list and tap the last row.
+- In the server drawer, tap your name to open Settings. The gear next to the server name opens Server settings.
+- The Cloud server sheet now shows the steps to add a cloud server on your computer first. The plans
+  are in a "What each plan includes" section that you open, and they no longer look like rows that
+  you can tap.
+
+### Fixed
+
+- iPad: The mouse wheel scrolls the agent list. To pin an agent with a mouse or trackpad, open
+  its menu.
+- A message that was sending when you left the app no longer stays "Not sent" and holds all later
+  messages of that chat. The app sends it again when you come back.
+- When an agent asks you to sign in to an MCP server, the chat now shows a Sign in card. The page of
+  an MCP server in Apps now has a Sign in button when the server asks for a sign-in, so you can
+  finish the sign-in on your phone.
+- Plan limits now show each Gemini (Antigravity) model pool on its own line, such as the pool for
+  Claude and GPT models, as on the desktop. The server must also be on the new version.
+- In chat, you can tap a phone number or a `tel:` link to open the dialer. Before, nothing happened (#13211).
+- When you change the browser profile of an agent, the app now tells you that site sign-ins stay in the old profile. The agent must sign in to these sites again.
+- On smaller iPhones, the provider usage rings show again in the home header, and the `…` menu
+  opens directly, not through an extra overflow button.
+- An agent chat now shows "<provider> is not signed in" with a Sign in link when the agent's provider
+  needs sign-in, if you can manage the server's providers. The link opens the provider in Server
+  settings > Providers. The queue also says "Waiting for <provider> sign-in" when queued work waits
+  for that sign-in, and a side thread or routine task says "Waiting. The provider of this agent needs
+  sign-in.", if the server is on the new version.
+- Tell why an OpenRouter model search finds nothing. OpenRouter lists only the models that the
+  privacy, provider and guardrail settings of your account on openrouter.ai allow. Before, the
+  Model page showed only "No models match your search".
+- Usage now shows the provider that you selected, for example DeepSeek or ChatGPT, and not the program that runs it, for example Pi CLI. A model that has no price shows "No cost estimate" and not "Unavailable".
+- You can sign in to Devin on a server from its Providers page. Before, the page had no sign-in for
+  Devin. The server must run Linux and be on the new OpenBot version.
+- Messages from the channel Coordinator now show in your interface language, in the chat and the
+  channel list. Before, they always showed in English.
+- You can now answer a question card that stays open after the agent ends its turn. Before, the app showed "Couldn't send your answers" each time you sent the answer.
+- When you change the text of a draft on a confirm card and the card closes before you choose an action, your changed text goes back into the message box.
+- Choose more than one answer when an agent asks a question that takes more than one, then tap
+  Done. Before, the first tap sent only that one answer.
+- A chat file from 10 MB to 100 MB, such as an Android app (APK) or a long video, now opens, plays, saves and shares on Android phones. Before, the app could show "errno/ERR_UNEXPECTED" and the file did not open. The app now saves the file on the phone part by part while it downloads, so it uses much less memory.
+- When a site refuses a sign-in from a server, the sign-in card no longer shows **Open**. Before, **Open** showed the server's page, and a site such as Instagram showed only a blank white page there. The card still tells you to sign in from the OpenBot desktop app on your computer.
+- A large attachment on a slow connection no longer stops at the same point with "The attachment upload timed out." Before, a file of about 14 MB on an upload of less than about 2 Mbit/s stopped after one minute, and each retry stopped again. Now the upload continues while the server reports that it receives the file, and it stops only when the server reports no progress for one minute.
+- On Android, a file that the app could not read was sent to the agent as a 14-byte "File not found" file, with no error. The app now shows "The attachment is unavailable. Try again." and does not send the file.
+- A custom provider now accepts a model ID that has `@` or other punctuation, such as the
+  `@cf/openai/gpt-oss-120b` models of Cloudflare Workers AI. Before, the form refused these IDs. The
+  server must also be on the new desktop version.
+- A workflow agent step now shows "Queued" while its message waits for the agent to take it. Before, the step showed "Running" the whole time. The server must also be on the new version.
+- The Muse provider in Server settings > Providers now says that Muse uses a saved Meta API key, not
+  the sign-in, if the server has a saved key.
+- An OpenCode agent that cannot take a message into its running turn no longer shows Steer. Before, each steer failed and the message waited in the queue.
+- In a channel, the "new messages" line no longer moves up by one message when an agent shows you a setting. The phone does not show setting cards, so it does not count them as new messages.
+- When **Personal number** is off for a WhatsApp number, the WhatsApp screen now says that your
+  “Message yourself” chat still reaches OpenBot. Before, it said that only the people you allow can
+  write.
+- Datadog accounts on the EU site can now connect from Marketplace with the new Datadog EU app.
+  Before, the Datadog app connected only to the US1 site.
+- When you add or change an MCP server, the app does not let you save a header name that has a space
+  or a symbol, such as `Authorization Bearer`. The headers text tells you to put the key or token in
+  Value.
+- In the Marketplace, an app that needs no sign-in and no key, such as Apple apps, now shows
+  "Connected" only after its server starts on the computer and answers. When the server does not
+  start, the app shows why and you can try again. Before, the app showed "Connected" also when its
+  server could not start, and agents then could not use its tools.
+- When a password or code card is sent after the agent stopped waiting for it, the card now says
+  "This sign-in request has ended. Ask the agent to try again." It no longer tells you to check the
+  connection.
+- In "Waiting for replies", a failed request to a teammate now goes away when the agent asks that teammate again. Before, the failed rows stayed until you wrote a new message, also after a new request was successful.
+- When a server member cannot update a server because remote updates are off, the message now tells
+  the user of that computer where to turn them on: Settings > Updates > "Allow updates from server
+  members".
+- A model that an admin turns off in a provider's Models settings no longer shows in the model list of every
+  agent when one agent still uses it. Only the agent that uses it keeps it. The server must also be on the
+  new version.
+- The free space in server storage and the disk in server usage show disk sizes as your computer and
+  phone show them. Before, a 245 GB disk showed as 228.2 GB. The storage of a hosted server plan does
+  not change.
+- A Telegram, Slack or Discord step in a workflow that was moved to another computer or server showed
+  "One chat", "One workspace" or "One server". Now it shows **Choose chat**, **Choose workspace** or
+  **Choose server** until you choose one.
+- The first tap on Send now sends the message while the keyboard is open. Before, the first tap
+  only closed the keyboard sometimes, and you had to tap Send again.
+- On iPhone, when you tap the message field while a chat is still opening, the keyboard now opens
+  when the chat is open. Before, the keyboard did not open, and the field did not work until you
+  left the chat and opened it again.
+- An agent's question card now shows in the agent chat while the agent waits for your answer, also
+  when the chat did not load fully. Before, the chat sometimes showed only "Waiting for your answer",
+  and you could not see or answer the question on the phone.
+- When you came back to a new workflow from a node sheet, the Name field took the focus again and opened the keyboard. Now the keyboard stays closed.
+- A short visual from an agent, for example a folded card, no longer has a large empty area under it
+  in the chat. The visual is now only as tall as its page. When "Show full visual previews" is off, a
+  tall visual is still cut.
+
 ## [1.4.12] - 2026-11-20
 
 ### Added

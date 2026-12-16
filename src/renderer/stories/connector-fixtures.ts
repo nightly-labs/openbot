@@ -61,6 +61,8 @@ export const STORY_CONNECTOR_DETAILS: readonly ConnectorDetail[] = [
       loadGroups: fn(async () => []),
       onAddSender: fn(),
       onRemoveSender: fn(),
+      onSetSenderReadOnly: fn(),
+      onSetGroupEveryMessage: fn(),
       onAnswerRequest: fn(),
     },
   },

@@ -43,8 +43,10 @@ import {
   saveAppIcon,
   useAppIcon,
 } from "@/features/settings/model/app-icon";
+import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 import { clamp, rubberBand } from "@/shared/lib/worklet-math";
 
@@ -79,7 +81,7 @@ export function AppIconSettingsScreen() {
   const { t } = useText();
   const reduced = useReducedMotion();
   const { value, ready, saving } = useAppIcon();
-  const [error, setError] = useState<string | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const [width, setWidth] = useState(0);
   const eyes = useImage(eyesAsset);
 
@@ -116,7 +118,7 @@ export function AppIconSettingsScreen() {
 
   const step = (next: number) => {
     setIndex(next);
-    setError(null);
+    clear();
     void haptics.selection();
   };
 
@@ -225,19 +227,14 @@ export function AppIconSettingsScreen() {
           useLabel={t("mobile.settings.appIcon.use")}
           currentLabel={t("mobile.settings.appIcon.current")}
           onPress={() => {
-            setError(null);
+            clear();
             void haptics.impact("soft");
-            void saveAppIcon(color).catch(() => {
-              setError(t("mobile.settings.appearance.appIconFailed"));
-              void haptics.notification("error");
-            });
+            void saveAppIcon(color).catch((cause: unknown) =>
+              fail(cause, t("mobile.settings.appearance.appIconFailed")),
+            );
           }}
         />
-        {error ? (
-          <Typography.Paragraph type="body-xs" className="text-center text-danger-text">
-            {error}
-          </Typography.Paragraph>
-        ) : null}
+        <SaveError error={failure?.message ?? null} cause={failure?.cause} align="center" />
       </View>
     </SettingsContent>
   );

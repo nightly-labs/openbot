@@ -18,9 +18,6 @@ export const messages = {
   "webClient.login.wait": "Patientez avant de demander un autre code.",
   "webClient.login.accountInvalid": "La réponse du compte n’est pas valide.",
   "webClient.login.responseInvalid": "La réponse de connexion n’est pas valide.",
-  "webClient.pane.navigation": "Navigation de l’espace de travail",
-  "webClient.pane.chat": "Discussion",
-  "webClient.pane.workspace": "Espace de travail",
   "webClient.phoneApp.title": "Utilisez l’app OpenBot",
   "webClient.phoneApp.description":
     "Sur un téléphone, OpenBot fonctionne mieux dans l’app. Connectez-vous avec le même e-mail.",
@@ -52,6 +49,10 @@ export const messages = {
     "Le résultat n’est pas confirmé. Fermez ce formulaire et vérifiez le serveur avant de réessayer.",
   "webClient.error.usageOffline": "Connectez-vous à votre serveur pour voir l’utilisation.",
   "webClient.error.desktopOnly": "Cette action est disponible dans l’application de bureau.",
+  "webClient.voice.notSetUp":
+    "La reconnaissance vocale n’est pas configurée sur ce serveur. Son propriétaire ou un administrateur peut choisir un modèle dans Réglages du serveur → Agents → Reconnaissance vocale.",
+  "webClient.voice.notUnderstood":
+    "OpenBot n’a pas compris cet enregistrement. Parlez à nouveau. Si cela se reproduit, le propriétaire ou un administrateur de ce serveur peut choisir un autre modèle dans Réglages du serveur → Agents → Reconnaissance vocale.",
   "webClient.settings.preferences.title": "Préférences",
   "webClient.settings.preferences.description": "Choisissez la langue et les sons d’OpenBot dans ce navigateur.",
   "webClient.error.checkConversation": "Vérifiez la conversation avant d’envoyer à nouveau.",

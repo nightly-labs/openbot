@@ -1,6 +1,7 @@
 import { expandChatTagReferences } from "../chat-tag-references";
 import { type AgentEvent, isAgentEvent } from "../ipc-agent-events";
 import { isTeamRealtimeEvent, type TeamRealtimeEvent } from "../ipc-team-host";
+import { copyJsonValue, parseJsonValue } from "../json-value";
 import { isBoolean, isDynamicRecord, isNumber, isString } from "../runtime-values";
 import { restoreBrowserSecretMetadata } from "./browser-secret-v1";
 import { eventConversationKey, withConversationPlans } from "./conversation-plan-v4";
@@ -11,6 +12,7 @@ import {
   toWireAgentKeys,
   toWireAgentKeysObjectForPath,
 } from "./current-agent-keys";
+import { teamRoutePathname } from "./route-pathname";
 import {
   decodeTeamProtocolV6BaseEvent,
   decodeTeamProtocolV6BaseHttpRequest,
@@ -27,13 +29,13 @@ export type TeamProtocolV6BaseCurrentEventDecodeResult =
 
 export function decodeTeamProtocolV6BaseCurrentEvent(value: unknown): TeamProtocolV6BaseCurrentEventDecodeResult {
   if (isDynamicRecord(value) && value.type === "turn-progress") {
-    const wireValue: TeamProtocolV6BaseJsonValue = JSON.parse(JSON.stringify(value));
+    const wireValue: TeamProtocolV6BaseJsonValue = copyJsonValue(value);
     const current = toCurrentAgentKeys(wireValue);
     return isAgentEvent(current) ? { kind: "known", event: current } : { kind: "invalid", type: value.type };
   }
   const decoded = decodeTeamProtocolV6BaseEvent(value);
   if (decoded.kind !== "known") return decoded;
-  const decodedValue: TeamProtocolV6BaseJsonValue = JSON.parse(JSON.stringify(decoded.event));
+  const decodedValue: TeamProtocolV6BaseJsonValue = copyJsonValue(decoded.event);
   let current: unknown;
   try {
     current = withEventConversationPlans(restoreBrowserSecretMetadata(toCurrentAgentKeys(decodedValue), value), value);
@@ -49,15 +51,15 @@ export function encodeTeamProtocolV6BaseCurrentEvent(
   event: AgentEvent | TeamRealtimeEvent,
   options: { preserveSemanticTags?: boolean; preserveBrowserSecrets?: boolean } = {},
 ): string | null {
-  if (event.type === "turn-progress") return JSON.stringify(toWireAgentKeys(JSON.parse(JSON.stringify(event))));
-  const currentValue: TeamProtocolV6BaseJsonValue = JSON.parse(JSON.stringify(event));
+  if (event.type === "turn-progress") return JSON.stringify(toWireAgentKeys(copyJsonValue(event)));
+  const currentValue: TeamProtocolV6BaseJsonValue = copyJsonValue(event);
   const wireValue = toWireAgentKeys(currentValue);
   const downconvertedValue = options.preserveSemanticTags ? wireValue : downconvertCurrentTags(wireValue);
   const decoded = decodeTeamProtocolV6BaseEvent(downconvertedValue);
   if (decoded.kind !== "known") return null;
   const encoded = encodeTeamProtocolV6BaseEvent(decoded.event);
   if (!encoded || (!options.preserveBrowserSecrets && !eventConversationKey(event.type))) return encoded;
-  const output = withEventConversationPlans(JSON.parse(encoded), wireValue);
+  const output = withEventConversationPlans(parseJsonValue(encoded), wireValue);
   return JSON.stringify(options.preserveBrowserSecrets ? restoreBrowserSecretMetadata(output, wireValue) : output);
 }
 
@@ -82,7 +84,7 @@ export function encodeTeamProtocolV6BaseCurrentHttpRequest(
   value: unknown,
   options: { preserveSemanticTags?: boolean } = {},
 ): string {
-  const currentValue: TeamProtocolV6BaseJsonValue = JSON.parse(JSON.stringify(value));
+  const currentValue: TeamProtocolV6BaseJsonValue = copyJsonValue(value);
   const wireValue = toWireAgentKeysForRequestPath(path, currentValue);
   const downconvertedValue = options.preserveSemanticTags ? wireValue : downconvertCurrentTags(wireValue);
   return JSON.stringify(decodeTeamProtocolV6BaseHttpRequest(method, path, downconvertedValue));
@@ -106,7 +108,7 @@ export function encodeTeamProtocolV6BaseCurrentHttpResponse(
   value: unknown,
   options: { preserveSemanticTags?: boolean } = {},
 ): string {
-  const currentValue: TeamProtocolV6BaseJsonValue = JSON.parse(JSON.stringify(value));
+  const currentValue: TeamProtocolV6BaseJsonValue = copyJsonValue(value);
   const wireValue = toWireAgentKeysForRequestPath(path, currentValue);
   if (status < 400 && isInstalledSkillsRoute(method, path)) return JSON.stringify(wireValue);
   const downconvertedValue = options.preserveSemanticTags ? wireValue : downconvertCurrentTags(wireValue);
@@ -131,7 +133,7 @@ export function decodeTeamProtocolV6BaseCurrentHttpResponse(
   value: unknown,
 ): TeamProtocolV6BaseJsonValue {
   if (status < 400 && isInstalledSkillsRoute(method, path)) {
-    const wireValue: TeamProtocolV6BaseJsonValue = JSON.parse(JSON.stringify(value));
+    const wireValue: TeamProtocolV6BaseJsonValue = copyJsonValue(value);
     return toCurrentAgentKeysForResponsePath(path, structuredClone(wireValue));
   }
   return toCurrentAgentKeysForResponsePath(
@@ -141,7 +143,7 @@ export function decodeTeamProtocolV6BaseCurrentHttpResponse(
 }
 
 function isInstalledSkillsRoute(method: string, path: string): boolean {
-  return method === "GET" && /^\/v1\/agents\/[^/]+\/skills$/u.test(new URL(path, "http://openbot.invalid").pathname);
+  return method === "GET" && /^\/v1\/agents\/[^/]+\/skills$/u.test(teamRoutePathname(path));
 }
 
 function toWireAgentKeysForRequestPath(path: string, value: TeamProtocolV6BaseJsonValue): TeamProtocolV6BaseJsonValue {

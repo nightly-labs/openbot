@@ -74,6 +74,18 @@ try {
     } finally {
       await close(persistenceServer);
     }
+    if (process.exitCode === undefined || process.exitCode === 0) {
+      process.exitCode = await run(
+        electron,
+        [
+          ...electronFlags,
+          outputPath,
+          `--smoke-root=${join(outputRoot, "slow-script-page")}`,
+          "--scenario=slow-script-page",
+        ],
+        true,
+      );
+    }
   }
 } finally {
   await rm(outputRoot, { recursive: true, force: true });

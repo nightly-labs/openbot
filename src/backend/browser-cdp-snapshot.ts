@@ -1,7 +1,7 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { BrowserElement, BrowserSnapshot, BrowserTarget } from "@openbot/contracts/ipc";
 import { isString } from "@openbot/contracts/runtime-values";
-import { Effect } from "effect";
+import { Effect, Fiber, Option } from "effect";
 import {
   assertBeforeDeadline,
   automationContextId,
@@ -33,6 +33,8 @@ const MAX_CANDIDATE_PEERS = 500;
 const MAX_SNAPSHOT_ELEMENT_VALUE = 2_000;
 const MAX_FRAME_DOCUMENTS = 12;
 const MAX_SERIALIZED_SNAPSHOT_BYTES = 128 * 1024;
+export const SNAPSHOT_ELEMENTS_INCOMPLETE_NOTE =
+  "The page is too large to list all of its elements in time, so this element list is incomplete. To use an element that is not in the list, use a css target, or read the part of the page that you need with evaluate.";
 type HiddenSubtreeRule = "strict" | "drawn" | "drawn-usable";
 
 const SVG_RESOURCE_TAGS = [
@@ -95,6 +97,7 @@ export interface TargetRecord {
   visibleText: string;
   drawnOnly?: true;
   ownFrame?: true;
+  unchangedSince?: number;
 }
 
 export interface SnapshotTarget {
@@ -117,10 +120,31 @@ export const collectBoundedSnapshot = Effect.fn("Browser.collectBoundedSnapshot"
   revision: number,
   includeText: boolean,
   deadline?: number,
+  controlDeadline?: number,
 ) {
-  const strict = yield* collectSnapshotPass(send, captures, revision, includeText, false, deadline);
-  if (!includeText || strict.elements.length > 0 || strict.text) return { ...strict, fallback: false };
-  return { ...(yield* collectSnapshotPass(send, captures, revision, includeText, true, deadline)), fallback: true };
+  const strict = yield* collectSnapshotPass(send, captures, revision, includeText, false, deadline, controlDeadline);
+  if (!includeText || strict.controlsIncomplete || strict.elements.length > 0 || strict.text)
+    return { ...strict, fallback: false };
+  return {
+    ...(yield* collectSnapshotPass(send, captures, revision, includeText, true, deadline, controlDeadline)),
+    fallback: true,
+  };
+});
+
+const withinControlBudget = Effect.fn("Browser.withinControlBudget")(function* <A, E>(
+  collect: Effect.Effect<A, E>,
+  controlDeadline: number | undefined,
+) {
+  if (controlDeadline === undefined) return Option.some(yield* collect);
+  const remaining = controlDeadline - Date.now();
+  if (remaining <= 0) return Option.none<A>();
+  const collecting = yield* Effect.forkDetach(collect, { startImmediately: true });
+  const collected = yield* Fiber.join(collecting).pipe(
+    Effect.timeoutOption(remaining),
+    Effect.onInterrupt(() => Effect.sync(() => collecting.interruptUnsafe())),
+  );
+  if (Option.isNone(collected)) collecting.interruptUnsafe();
+  return collected;
 });
 
 const collectSnapshotPass = Effect.fn("Browser.collectSnapshotPass")(function* (
@@ -130,6 +154,7 @@ const collectSnapshotPass = Effect.fn("Browser.collectSnapshotPass")(function* (
   includeText: boolean,
   drawnOnly: boolean,
   deadline?: number,
+  controlDeadline?: number,
 ) {
   const targets = new Map<string, TargetRecord>();
   const elements: BrowserElement[] = [];
@@ -139,6 +164,7 @@ const collectSnapshotPass = Effect.fn("Browser.collectSnapshotPass")(function* (
   let hasFrame = captures.length > 1;
   let hasRoot = true;
   let truncated = false;
+  let controlsIncomplete = false;
   const documents: Array<{ capture: SnapshotTarget; contextId?: number }> = [];
   let frameBudget = MAX_FRAME_DOCUMENTS;
   for (const capture of captures) {
@@ -173,13 +199,19 @@ const collectSnapshotPass = Effect.fn("Browser.collectSnapshotPass")(function* (
     }
     const remainingElements = MAX_SNAPSHOT_ELEMENTS - elements.length;
     if (remainingElements <= 0) continue;
-    const candidates =
+    const collected = yield* withinControlBudget(
       (capture.sessionId || contextId !== undefined) && deadline === undefined
-        ? yield* collectActionableNodesEffect(send, capture, remainingElements, drawnOnly, undefined, contextId).pipe(
+        ? collectActionableNodesEffect(send, capture, remainingElements, drawnOnly, undefined, contextId).pipe(
             Effect.catch(() => Effect.succeed([])),
           )
-        : yield* collectActionableNodesEffect(send, capture, remainingElements, drawnOnly, deadline, contextId);
-    for (const candidate of candidates) {
+        : collectActionableNodesEffect(send, capture, remainingElements, drawnOnly, deadline, contextId),
+      controlDeadline,
+    );
+    if (Option.isNone(collected)) {
+      controlsIncomplete = true;
+      break;
+    }
+    for (const candidate of collected.value) {
       const properties = Array.isArray(candidate.ax.properties) ? candidate.ax.properties.filter(isRecord) : [];
       const states = properties
         .filter((property) =>
@@ -196,7 +228,7 @@ const collectSnapshotPass = Effect.fn("Browser.collectSnapshotPass")(function* (
         name: candidate.name,
         description: axValue(candidate.ax.description).slice(0, 500),
         tag: (stringValue(candidate.node.localName) || stringValue(candidate.node.nodeName)).toLowerCase(),
-        value: axValue(candidate.ax.value).slice(0, MAX_SNAPSHOT_ELEMENT_VALUE) || null,
+        value: (candidate.rangeValue ?? axValue(candidate.ax.value)).slice(0, MAX_SNAPSHOT_ELEMENT_VALUE) || null,
         states,
         disabled: states.includes("disabled:true"),
         bounds: null,
@@ -219,7 +251,9 @@ const collectSnapshotPass = Effect.fn("Browser.collectSnapshotPass")(function* (
     targets,
     elements,
     text: text.slice(0, MAX_SNAPSHOT_TEXT),
-    truncated: truncated || text.length > MAX_SNAPSHOT_TEXT || elements.length >= MAX_SNAPSHOT_ELEMENTS,
+    truncated:
+      truncated || controlsIncomplete || text.length > MAX_SNAPSHOT_TEXT || elements.length >= MAX_SNAPSHOT_ELEMENTS,
+    controlsIncomplete,
     hasVisualSurface,
     hasFrame,
     hasRoot,
@@ -601,9 +635,11 @@ export const visibleTextObjectMatches = Effect.fn("Browser.visibleTextObjectMatc
   target: Extract<BrowserTarget, { kind: "text" }>,
   deadline?: number,
   limit = MAX_TARGET_CANDIDATES,
+  plainText = false,
 ) {
   yield* browserSync(() => assertBeforeDeadline(deadline));
   const contextId = yield* automationContextId(send, capture.sessionId);
+  const collectLimit = plainText ? MAX_SNAPSHOT_CANDIDATES : limit;
   const collection = yield* send(
     "Runtime.evaluate",
     {
@@ -611,6 +647,7 @@ export const visibleTextObjectMatches = Effect.fn("Browser.visibleTextObjectMatc
         const roles = new Set(${JSON.stringify([...ACTIONABLE_ROLES])});
         const needle = ${JSON.stringify(target.text.trim().toLocaleLowerCase())};
         const exact = ${target.exact === true};
+        const plainText = ${plainText};
         const roots = [document];
         const seenRoots = new Set();
         const matches = [];
@@ -625,7 +662,33 @@ export const visibleTextObjectMatches = Effect.fn("Browser.visibleTextObjectMatc
           if (!semantic && !roles.has(explicitRole)) return false;
           return node.getClientRects().length > 0;
         };
-        while (roots.length && matches.length < ${limit}) {
+        const ownText = node => [...node.childNodes]
+          .filter(child => child.nodeType === 3)
+          .map(child => child.nodeValue)
+          .join('')
+          .replace(/\\s+/g, ' ')
+          .trim()
+          .toLocaleLowerCase();
+        const matchesNeedle = node => {
+          if (plainText) return node.nodeType === 1 && ownText(node) === needle && node.getClientRects().length > 0;
+          if (!isCandidate(node)) return false;
+          const value = String(node.innerText ?? node.textContent ?? '').replace(/\\s+/g, ' ').trim().toLocaleLowerCase();
+          return exact ? value === needle : value.includes(needle);
+        };
+        const isOnTop = node => {
+          const rect = [...node.getClientRects()].find(box => box.width > 0 && box.height > 0);
+          if (!rect) return false;
+          const root = node.getRootNode();
+          const surface = typeof root.elementFromPoint === 'function' ? root : node.ownerDocument;
+          const hit = surface.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+          return !!hit && (hit === node || node.contains(hit));
+        };
+        const hasPointer = node => node.ownerDocument.defaultView?.getComputedStyle(node).cursor === 'pointer';
+        const prefer = (list, test) => {
+          const kept = list.filter(test);
+          return kept.length ? kept : list;
+        };
+        while (roots.length && matches.length < ${collectLimit}) {
           if (scanned >= ${MAX_SNAPSHOT_SCANNED_NODES}) {
             truncated = true;
             break;
@@ -634,7 +697,7 @@ export const visibleTextObjectMatches = Effect.fn("Browser.visibleTextObjectMatc
           if (!root || seenRoots.has(root)) continue;
           seenRoots.add(root);
           const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, ${SKIP_HIDDEN_SUBTREES});
-          while (matches.length < ${limit}) {
+          while (matches.length < ${collectLimit}) {
             const node = walker.nextNode();
             if (!node) break;
             if (scanned >= ${MAX_SNAPSHOT_SCANNED_NODES}) {
@@ -646,14 +709,14 @@ export const visibleTextObjectMatches = Effect.fn("Browser.visibleTextObjectMatc
             if (node.localName === 'iframe' || node.localName === 'frame') {
               try { if (node.contentDocument) roots.push(node.contentDocument); } catch {}
             }
-            if (!isCandidate(node)) continue;
-            const value = String(node.innerText ?? node.textContent ?? '').replace(/\\s+/g, ' ').trim().toLocaleLowerCase();
-            if (exact ? value === needle : value.includes(needle)) matches.push(node);
+            if (matchesNeedle(node)) matches.push(node);
           }
           if (truncated) break;
         }
         if (truncated && matches.length < 2) throw new Error('Semantic target uniqueness scan exceeded the safe node limit.');
-        return matches;
+        if (!plainText) return matches;
+        const ranked = matches.length < ${collectLimit} ? prefer(prefer(matches, hasPointer), isOnTop) : matches;
+        return ranked.slice(0, ${limit});
       })()`,
       contextId,
       returnByValue: false,
@@ -784,6 +847,7 @@ const collectActionableNodesEffect = Effect.fn("Browser.collectActionableNodes")
     role: string;
     name: string;
     visibleText: string;
+    rangeValue: string | null;
   }> = [];
   const batchSize = MAX_SNAPSHOT_ELEMENTS;
   const collection = yield* send(
@@ -820,7 +884,7 @@ const collectActionableNodesEffect = Effect.fn("Browser.collectActionableNodes")
       const resolved = yield* Effect.all(
         batch.map((objectId) =>
           Effect.gen(function* () {
-            const [description, partialAxTree, visibleTextResult] = yield* Effect.all(
+            const [description, partialAxTree, pageReadResult] = yield* Effect.all(
               [
                 send("DOM.describeNode", { objectId, depth: 0 }, capture.sessionId),
                 send("Accessibility.getPartialAXTree", { objectId, fetchRelatives: false }, capture.sessionId),
@@ -828,8 +892,11 @@ const collectActionableNodesEffect = Effect.fn("Browser.collectActionableNodes")
                   "Runtime.callFunctionOn",
                   {
                     objectId,
-                    functionDeclaration:
-                      "function() { return String(this.innerText ?? this.textContent ?? '').replace(/\\s+/g, ' ').trim().slice(0, 500); }",
+                    functionDeclaration: `function() {
+                      const text = String(this.innerText ?? this.textContent ?? '').replace(/\\s+/g, ' ').trim().slice(0, 500);
+                      const rangeInput = this.localName === 'input' && (this.type === 'number' || this.type === 'range');
+                      return { text, rangeValue: rangeInput ? String(this.value) : null };
+                    }`,
                     returnByValue: true,
                   },
                   capture.sessionId,
@@ -844,10 +911,12 @@ const collectActionableNodesEffect = Effect.fn("Browser.collectActionableNodes")
             const ax =
               axNodes.find((candidate) => numberValue(candidate.backendDOMNodeId) === backendNodeId) ?? axNodes[0];
             if (!drawnOnly && (!ax || ax.ignored === true)) return null;
-            const visibleText = stringValue(recordValue(visibleTextResult.result)?.value);
+            const pageRead = recordValue(recordValue(pageReadResult.result)?.value);
+            const visibleText = stringValue(pageRead?.text);
+            const rangeValue = isString(pageRead?.rangeValue) ? pageRead.rangeValue : null;
             const { role, name } = controlIdentity(node, ax, visibleText);
             if (!ACTIONABLE_ROLES.has(role)) return null;
-            return { backendNodeId, node, ax: ax ?? {}, role, name, visibleText };
+            return { backendNodeId, node, ax: ax ?? {}, role, name, visibleText, rangeValue };
           }),
         ),
         { concurrency: "unbounded" },

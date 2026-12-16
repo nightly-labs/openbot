@@ -12,4 +12,6 @@ export const messages = {
   "error.computerUse.socketDirectoryOtherOwner": "컴퓨터 제어 소켓 디렉터리 {path}은(는) 다른 사용자의 소유예요.",
   "error.computerUse.socketDirectoryShared": "컴퓨터 제어 소켓 디렉터리 {path}은(는) 다른 사용자에게 열려 있어요.",
   "error.computerUse.socketNotReady": "{seconds}초 안에 연결을 받지 못했어요. {reason}",
+  "error.computerUse.stoppedByUser":
+    "사용자가 이 에이전트의 컴퓨터 제어를 중지했어요. 이번 턴에서는 컴퓨터 제어를 다시 사용하지 마세요.",
 } as const satisfies PartialTranslation<typeof source>;

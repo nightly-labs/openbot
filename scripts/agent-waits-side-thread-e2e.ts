@@ -75,6 +75,7 @@ const tasks = new AgentTasks({
     defaultTaskLimit: () => 4,
     hold: () => null,
     queued: () => {},
+    reportShown: () => Effect.void,
     turnActive: () => false,
     archived: () => Effect.void,
     turnAnswer: () => null,
@@ -126,6 +127,10 @@ const scheduler = new RoutineScheduler({
     waitThread: (agentId, taskId) => tasks.waitThread(agentId, taskId),
     queueHold: () => null,
     routineDeleted: () => Effect.void,
+    checkScriptSkips: () => Effect.succeed(false),
+    forkRun: (run) => {
+      Effect.runFork(run);
+    },
   },
 });
 

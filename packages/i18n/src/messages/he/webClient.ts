@@ -18,9 +18,6 @@ export const messages = {
   "webClient.login.wait": "יש להמתין לפני בקשת קוד נוסף.",
   "webClient.login.accountInvalid": "תשובת החשבון אינה תקינה.",
   "webClient.login.responseInvalid": "תשובת ההתחברות אינה תקינה.",
-  "webClient.pane.navigation": "ניווט בסביבת העבודה",
-  "webClient.pane.chat": "צ'אט",
-  "webClient.pane.workspace": "סביבת עבודה",
   "webClient.phoneApp.title": "השתמשו באפליקציית OpenBot",
   "webClient.phoneApp.description": "בטלפון, OpenBot עובד הכי טוב באפליקציה. התחברו עם אותו אימייל.",
   "webClient.phoneApp.ios": "הורדה ל-iPhone",
@@ -49,6 +46,10 @@ export const messages = {
   "webClient.agent.unconfirmed": "התוצאה לא אושרה. יש לסגור את הטופס ולבדוק את השרת לפני ניסיון נוסף.",
   "webClient.error.usageOffline": "יש להתחבר לשרת כדי להציג את השימוש.",
   "webClient.error.desktopOnly": "הפעולה זמינה באפליקציית שולחן העבודה.",
+  "webClient.voice.notSetUp":
+    "זיהוי דיבור לא הוגדר בשרת הזה. הבעלים או מנהל יכולים לבחור מודל בהגדרות השרת ← סוכנים ← זיהוי דיבור.",
+  "webClient.voice.notUnderstood":
+    "OpenBot לא הצליח להבין את ההקלטה הזו. יש לדבר שוב. אם זה חוזר, הבעלים או מנהל של השרת הזה יכולים לבחור מודל אחר בהגדרות השרת ← סוכנים ← זיהוי דיבור.",
   "webClient.settings.preferences.title": "העדפות",
   "webClient.settings.preferences.description": "אפשר לבחור את השפה והצלילים של OpenBot בדפדפן הזה.",
   "webClient.error.checkConversation": "יש לבדוק את השיחה לפני שליחה נוספת.",

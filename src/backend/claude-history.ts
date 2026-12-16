@@ -65,6 +65,7 @@ interface ParsedRecord {
   subtype?: unknown;
   compactMetadata?: unknown;
   origin?: unknown;
+  forkedFrom?: unknown;
   message?: unknown;
 }
 
@@ -116,6 +117,7 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS entries_type_seq ON entries(type, visible_user, seq);
   CREATE TABLE IF NOT EXISTS selected (seq INTEGER PRIMARY KEY);
   CREATE TABLE IF NOT EXISTS history_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS forked_entries (uuid TEXT PRIMARY KEY, source_uuid TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS turn_metadata (
     turn_id TEXT PRIMARY KEY,
     start_seq INTEGER NOT NULL,
@@ -135,6 +137,35 @@ export function claudeHistoryReader(options: ClaudeHistoryOptions = {}): ReadPro
     });
 }
 
+export function claudeTranscriptParent(
+  threadId: string,
+  cwd: string | undefined,
+  uuid: string,
+  options: ClaudeHistoryOptions = {},
+) {
+  return Effect.tryPromise({
+    try: async (signal) => {
+      const transcript = await findTranscript(threadId, cwd, options.configDirectory, options.projectDirectoryName);
+      if (!transcript) return null;
+      const { size } = await stat(transcript);
+      for await (const record of readTranscriptLines(transcript, signal, 0, size)) {
+        if (!record.complete || !record.line.includes(uuid)) continue;
+        const parsed = parseRecord(record.line.trim());
+        if (parsed?.uuid === uuid) return stringOrNull(parsed.parentUuid);
+      }
+      return null;
+    },
+    catch: providerFailure,
+  });
+}
+
+export function claudeTranscriptFile(threadId: string, cwd: string | undefined, options: ClaudeHistoryOptions = {}) {
+  return Effect.tryPromise({
+    try: () => findTranscript(threadId, cwd, options.configDirectory, options.projectDirectoryName),
+    catch: providerFailure,
+  });
+}
+
 export const CLAUDE_NO_RESPONSE_TEXT = "No response requested.";
 
 export function isClaudeNoResponsePlaceholder(message: unknown): boolean {
@@ -144,7 +175,15 @@ export function isClaudeNoResponsePlaceholder(message: unknown): boolean {
 }
 
 export function claudeTaskTurnId(sessionId: string, taskId: string, runId: string): string {
-  const hex = createHash("sha256").update(`claude-task-turn\n${sessionId}\n${taskId}\n${runId}`).digest("hex");
+  return claudeDerivedTurnId(`claude-task-turn\n${sessionId}\n${taskId}\n${runId}`);
+}
+
+export function claudeWakeTurnId(sessionId: string, apiMessageId: string): string {
+  return claudeDerivedTurnId(`claude-wake-turn\n${sessionId}\n${apiMessageId}`);
+}
+
+function claudeDerivedTurnId(seed: string): string {
+  const hex = createHash("sha256").update(seed).digest("hex");
   const variant = ((Number.parseInt(hex.slice(16, 17), 16) & 0x3) | 0x8).toString(16);
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
@@ -268,6 +307,9 @@ async function buildIndex(
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(uuid) DO NOTHING`,
   );
+  const insertForked = database.prepare(
+    "INSERT INTO forked_entries (uuid, source_uuid) VALUES (?, ?) ON CONFLICT(uuid) DO NOTHING",
+  );
   let nextOffset = startOffset;
   let lineNumber = 0;
   return withTransactionAsync(database, async () => {
@@ -301,6 +343,8 @@ async function buildIndex(
           isRecord(parsed.compactMetadata) ? JSON.stringify(parsed.compactMetadata) : null,
           visibleUser,
         );
+        const source = forkedSource(parsed);
+        if (source) insertForked.run(parsed.uuid, source.messageUuid);
       }
       nextOffset = record.complete ? record.offset + record.byteLength + 1 : record.offset;
       lineNumber += 1;
@@ -411,7 +455,9 @@ function writeHistoryState(database: DatabaseSync, identity: FileIdentity, scanO
 
 function resetIndex(database: DatabaseSync): void {
   withTransaction(database, () => {
-    database.exec("DELETE FROM entries; DELETE FROM selected; DELETE FROM turn_metadata; DELETE FROM history_meta;");
+    database.exec(
+      "DELETE FROM entries; DELETE FROM selected; DELETE FROM turn_metadata; DELETE FROM history_meta; DELETE FROM forked_entries;",
+    );
   });
 }
 
@@ -521,12 +567,13 @@ async function populateTurnMetadata(
   signal: AbortSignal,
 ): Promise<void> {
   const turnRows = database.prepare(
-    `SELECT e.seq, e.uuid, e.timestamp FROM entries e JOIN selected s ON s.seq = e.seq
-     WHERE e.type = 'user' AND e.visible_user = 1 ORDER BY e.seq`,
+    `SELECT e.seq, COALESCE(f.source_uuid, e.uuid) AS uuid, e.timestamp FROM entries e JOIN selected s ON s.seq = e.seq
+     LEFT JOIN forked_entries f ON f.uuid = e.uuid
+     WHERE e.type = 'user' AND e.visible_user = 1 AND e.is_meta = 0 ORDER BY e.seq`,
   );
   const nextTurn = database.prepare(
     `SELECT MIN(e.seq) AS seq FROM entries e JOIN selected s ON s.seq = e.seq
-     WHERE e.type = 'user' AND e.visible_user = 1 AND e.seq > ?`,
+     WHERE e.type = 'user' AND e.visible_user = 1 AND e.is_meta = 0 AND e.seq > ?`,
   );
   const insert = database.prepare(
     "INSERT OR REPLACE INTO turn_metadata (turn_id, start_seq, end_seq, timestamp, final_answer_uuid) VALUES (?, ?, ?, ?, ?)",
@@ -705,6 +752,7 @@ async function emitTurnFragments(
   let itemOffset = 0;
   let stopped = false;
   let liveTurnId: string | null = null;
+  let wakeWithoutRun = false;
   const flush = async (complete: boolean): Promise<boolean> => {
     if (signal.aborted) throw signal.reason;
     const count = items.length;
@@ -760,7 +808,10 @@ async function emitTurnFragments(
           if (stopped) break;
           continue;
         }
-        if (row.seq === turn.startSeq && isClaudeTaskNotification(text)) liveTurnId = taskNotificationTurnId(message);
+        if (row.seq === turn.startSeq && isClaudeTaskNotification(text)) {
+          liveTurnId = taskNotificationTurnId(message);
+          wakeWithoutRun = liveTurnId === null && text.startsWith("<task-notification>");
+        }
         if (
           row.seq !== turn.startSeq ||
           !text ||
@@ -781,6 +832,11 @@ async function emitTurnFragments(
         continue;
       }
       if (message.type !== "assistant" || isClaudeNoResponsePlaceholder(message.message)) continue;
+      const apiMessageId = getString(message.message, "id");
+      if (wakeWithoutRun && apiMessageId && message.session_id) {
+        wakeWithoutRun = false;
+        liveTurnId = claudeWakeTurnId(message.session_id, apiMessageId);
+      }
       const thinking = messageThinking(message.message);
       const endsStep = messageToolCalls(message.message).length > 0;
       if (!thinking && !text && !endsStep) continue;
@@ -882,10 +938,11 @@ async function readMessage(
   if (!parsed || (parsed.type !== "user" && parsed.type !== "assistant" && parsed.type !== "system")) return null;
   const taskRunId =
     isRecord(parsed.origin) && parsed.origin.kind === "task-notification" ? stringOrNull(parsed.origin.runId) : null;
+  const source = forkedSource(parsed);
   return {
     type: parsed.type,
-    uuid: parsed.uuid,
-    session_id: stringOrNull(parsed.sessionId ?? parsed.session_id) ?? row.session_id ?? "",
+    uuid: source?.messageUuid ?? parsed.uuid,
+    session_id: source?.sessionId ?? stringOrNull(parsed.sessionId ?? parsed.session_id) ?? row.session_id ?? "",
     message: parsed.message,
     parent_tool_use_id: stringOrNull(parsed.parentToolUseId ?? parsed.parent_tool_use_id),
     parent_agent_id: stringOrNull(parsed.parentAgentId ?? parsed.parent_agent_id),
@@ -1037,11 +1094,19 @@ function parseRecord(line: string): ParsedRecord | null {
       subtype: value.subtype,
       compactMetadata: value.compactMetadata,
       origin: value.origin,
+      forkedFrom: value.forkedFrom,
       message: value.message,
     };
   } catch {
     return null;
   }
+}
+
+function forkedSource(record: ParsedRecord): { sessionId: string; messageUuid: string } | null {
+  const sessionId = getString(record.forkedFrom, "sessionId");
+  const messageUuid = getString(record.forkedFrom, "messageUuid");
+  const ownSessionId = stringOrNull(record.sessionId ?? record.session_id);
+  return sessionId && messageUuid && sessionId !== ownSessionId ? { sessionId, messageUuid } : null;
 }
 
 function sanitizeProjectPath(path: string): string {

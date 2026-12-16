@@ -587,6 +587,13 @@ function parseAgentSpec(value: unknown): AgentSpec {
   ) {
     throw new Error("Production catalog contains an invalid agent.");
   }
+  if (
+    value.name.trim().length > INPUT_LIMITS.agentName ||
+    value.title.trim().length > INPUT_LIMITS.agentTitle ||
+    value.description.trim().length > INPUT_LIMITS.agentDescription
+  ) {
+    throw new Error(`Production catalog agent ${value.slug} has a name, title or description that is too long.`);
+  }
   const routines = value.routines ?? [];
   if (
     !Array.isArray(routines) ||

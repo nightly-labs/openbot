@@ -5,23 +5,20 @@ import {
   MASKED_WEBHOOK_SECRET,
 } from "@openbot/contracts/event-filter-value";
 import type { EventFilter } from "@openbot/contracts/ipc-events";
+import { webhookUrlWithToken } from "@openbot/contracts/signal-protocol/webhook-route";
 import * as Clipboard from "expo-clipboard";
 import { Button, Typography } from "heroui-native";
-import Bot from "lucide-react-native/icons/bot";
-import Check from "lucide-react-native/icons/check";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
-import Copy from "lucide-react-native/icons/copy";
-import RefreshCw from "lucide-react-native/icons/refresh-cw";
 import { type ReactNode, useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import { Bot, Check, ChevronDown, ChevronRight, Copy, RefreshCw } from "@/shared/ui/icons";
 
 const POINTER_PLACEHOLDER = "/action";
 const VALUE_PLACEHOLDER = "opened";
@@ -41,17 +38,18 @@ export function filterDrafts(filters: readonly EventFilter[]): FilterDraft[] {
   return filters.map((filter, index) => ({ id: `saved-${index}`, ...eventFilterDraft(filter) }));
 }
 
+type CopyKind = "url" | "secret" | "secretUrl";
+
 function useCopy() {
   const { t } = useText();
-  const [copied, setCopied] = useState<"url" | "secret" | null>(null);
-  function copy(kind: "url" | "secret", text: string) {
+  const [copied, setCopied] = useState<CopyKind | null>(null);
+  function copy(kind: CopyKind, text: string) {
     void Clipboard.setStringAsync(text)
       .then(() => {
         setCopied(kind);
         void haptics.notification("success");
       })
       .catch((error: unknown) => {
-        void haptics.notification("error");
         showFailureAlert(error, "agent", t("mobile.agent.webhook.copyFailed"));
       });
   }
@@ -99,6 +97,7 @@ export function RoutineWebhookTrigger({
   header,
   url,
   secret,
+  urlToken,
   eventType,
   filters,
   disabled,
@@ -112,6 +111,7 @@ export function RoutineWebhookTrigger({
   header: ReactNode;
   url: string | null | undefined;
   secret: string | null;
+  urlToken?: string | undefined;
   eventType: string;
   filters: FilterDraft[];
   disabled: boolean;
@@ -130,11 +130,12 @@ export function RoutineWebhookTrigger({
     onFiltersChange(filters.map((item) => (item.id === id ? { ...item, ...change } : item)));
   const eventsSummary = [eventType.trim() || t("mobile.agent.webhook.eventsAll")];
   if (filters.length > 0) eventsSummary.push(t("mobile.agent.webhook.filterCount", { count: filters.length }));
-  const copyIcon = (kind: "url" | "secret") =>
+  const copyIcon = (kind: CopyKind) =>
     copied === kind ? <Check size={18} color={muted} /> : <Copy size={18} color={muted} />;
   const Disclosure = eventsOpen ? ChevronDown : ChevronRight;
   const showEvents = eventsOpen || Boolean(eventType.trim()) || filters.length > 0;
   const saved = url !== undefined || secret !== null;
+  const secretUrl = secret && url && urlToken ? webhookUrlWithToken(url, urlToken) : null;
   return (
     <SettingsSection
       title={t("mobile.agent.record.whenToRun")}
@@ -187,7 +188,7 @@ export function RoutineWebhookTrigger({
                     label={t("mobile.agent.webhook.giveToAgent", { name: agentSecret.agentName })}
                     disabled={disabled || rotatePending || agentSecret.pending}
                     onPress={() =>
-                      Alert.alert(
+                      showConfirmSheet(
                         t("mobile.agent.webhook.giveTitle", { name: agentSecret.agentName }),
                         t("mobile.agent.webhook.giveBody", { name: agentSecret.agentName }),
                         [
@@ -209,7 +210,7 @@ export function RoutineWebhookTrigger({
                     label={t("mobile.agent.webhook.rotate")}
                     disabled={disabled || rotatePending || agentSecret?.pending === true}
                     onPress={() =>
-                      Alert.alert(t("mobile.agent.webhook.rotateTitle"), t("mobile.agent.webhook.rotateBody"), [
+                      showConfirmSheet(t("mobile.agent.webhook.rotateTitle"), t("mobile.agent.webhook.rotateBody"), [
                         { text: t("common.cancel"), style: "cancel" },
                         { text: t("mobile.agent.webhook.rotateConfirm"), style: "destructive", onPress: onRotate },
                       ])
@@ -237,6 +238,28 @@ export function RoutineWebhookTrigger({
           )}
         </ValueRow>
       ) : null}
+      {secretUrl ? (
+        <>
+          <ValueRow
+            label={t("mobile.agent.webhook.secretUrl")}
+            action={
+              <IconAction
+                label={t(copied === "secretUrl" ? "common.copied" : "mobile.agent.webhook.copySecretUrl")}
+                onPress={() => copy("secretUrl", secretUrl)}
+              >
+                {copyIcon("secretUrl")}
+              </IconAction>
+            }
+          >
+            <Typography.Paragraph type="body-sm" className="font-mono" numberOfLines={1} selectable>
+              {secretUrl.replace(/^https:\/\//, "")}
+            </Typography.Paragraph>
+          </ValueRow>
+          <View className="px-4 pb-3">
+            <CardNote>{t("mobile.agent.webhook.secretUrlHint")}</CardNote>
+          </View>
+        </>
+      ) : null}
       {secret ? (
         <View className="flex-row items-center gap-3 py-2 pl-4 pr-2">
           <View className="min-w-0 flex-1">
@@ -258,9 +281,7 @@ export function RoutineWebhookTrigger({
         <SettingsRow
           disclosure={false}
           expanded={eventsOpen}
-          trailing={
-            <Disclosure size={18} color={muted} strokeWidth={1.5} style={eventsOpen ? undefined : MIRROR_IN_RTL} />
-          }
+          trailing={<Disclosure size={18} color={muted} style={eventsOpen ? undefined : MIRROR_IN_RTL} />}
           onPress={() => setEventsOpen((open) => !open)}
         >
           <Typography type="body-xs" className="text-grouped-secondary">

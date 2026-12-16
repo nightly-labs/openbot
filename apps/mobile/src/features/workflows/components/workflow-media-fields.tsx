@@ -15,6 +15,7 @@ import { useWorkflowDraft, type WorkflowDraft } from "@/features/workflows/model
 import { fieldText } from "@/features/workflows/model/workflow-node-fields";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { useText } from "@/shared/lib/text";
 
 const FIELD_LIMIT = 20_000;
@@ -66,6 +67,18 @@ function modelLabel(option: WorkflowMediaModel, t: ReturnType<typeof useText>["t
     : t("mobile.workflow.media.modelLabel", { name: option.name, source: option.subscription });
 }
 
+function savedModelLabel(
+  savedModel: string,
+  model: WorkflowMediaModel | null | undefined,
+  unavailableName: string | undefined,
+  catalogLoaded: boolean,
+  t: ReturnType<typeof useText>["t"],
+): string {
+  if (model?.id === savedModel) return model.name;
+  if (unavailableName) return t("mobile.workflow.media.unavailableModelLabel", { name: unavailableName });
+  return catalogLoaded ? t("mobile.workflow.media.modelUnavailable") : savedModel;
+}
+
 export function MediaFields({ node, draft }: { node: WorkflowNode; draft: WorkflowDraft }) {
   const { t, format } = useText();
   const setFields = useWorkflowDraft((state) => state.setFields);
@@ -73,6 +86,10 @@ export function MediaFields({ node, draft }: { node: WorkflowNode; draft: Workfl
   const { byNode, available, catalog } = useMediaCredits(draft.serverId, [node]);
   const { kind, models, model, hostAspects, specs } = mediaChoice(node, catalog.data?.models ?? [], sizeHost);
   const savedModel = fieldText(node, "model");
+  const catalogLoaded = catalog.data !== undefined && !catalog.data.partial;
+  const unavailableName = catalog.data?.unavailable?.find(
+    (entry) => entry.id === savedModel && entry.kinds.includes(kind),
+  )?.name;
   const custom = kind === "image" && sizeHost && fieldText(node, "aspect") === WORKFLOW_MEDIA_CUSTOM_ASPECT;
   const aspect = custom
     ? WORKFLOW_MEDIA_CUSTOM_ASPECT
@@ -101,11 +118,9 @@ export function MediaFields({ node, draft }: { node: WorkflowNode; draft: Workfl
       <SettingsSection
         title={t("mobile.workflow.media.settings")}
         footer={
-          catalog.isError || catalog.data?.partial
-            ? t("mobile.workflow.step.modelsFailed")
-            : short && available !== null
-              ? t("mobile.workflow.media.notEnough", { available: amount(available) })
-              : undefined
+          short && available !== null
+            ? t("mobile.workflow.media.notEnough", { available: amount(available) })
+            : undefined
         }
       >
         <PickerRow<string>
@@ -117,7 +132,9 @@ export function MediaFields({ node, draft }: { node: WorkflowNode; draft: Workfl
               { value: "", label: t("mobile.workflow.media.automatic") },
               ...models.map((option) => ({ value: option.id, label: modelLabel(option, t) })),
             ],
-            savedModel ? { value: savedModel, label: model?.id === savedModel ? model.name : savedModel } : null,
+            savedModel
+              ? { value: savedModel, label: savedModelLabel(savedModel, model, unavailableName, catalogLoaded, t) }
+              : null,
           )}
           onChange={(next) => setFields(node.id, { model: next || undefined, account: undefined })}
         />
@@ -161,6 +178,15 @@ export function MediaFields({ node, draft }: { node: WorkflowNode; draft: Workfl
             }
           >
             <Typography.Paragraph>{t("mobile.workflow.media.price")}</Typography.Paragraph>
+          </SettingsRow>
+        ) : null}
+        {catalog.isError || catalog.data?.partial ? (
+          <SettingsRow disclosure={false}>
+            <RetryLine
+              message={t("mobile.workflow.step.modelsFailed")}
+              retrying={catalog.isFetching}
+              onRetry={() => void catalog.refetch()}
+            />
           </SettingsRow>
         ) : null}
       </SettingsSection>

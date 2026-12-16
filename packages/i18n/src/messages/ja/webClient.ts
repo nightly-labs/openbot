@@ -18,9 +18,6 @@ export const messages = {
   "webClient.login.wait": "しばらく待ってから、別のコードをリクエストしてください。",
   "webClient.login.accountInvalid": "アカウントの応答が無効です。",
   "webClient.login.responseInvalid": "サインインの応答が無効です。",
-  "webClient.pane.navigation": "ワークスペースのナビゲーション",
-  "webClient.pane.chat": "チャット",
-  "webClient.pane.workspace": "ワークスペース",
   "webClient.phoneApp.title": "OpenBot アプリを使う",
   "webClient.phoneApp.description":
     "スマートフォンでは、OpenBot はアプリで最も快適に使えます。同じメールアドレスでサインインしてください。",
@@ -53,6 +50,10 @@ export const messages = {
     "結果が確認できません。再試行する前に、このフォームを閉じてサーバーを確認してください。",
   "webClient.error.usageOffline": "使用量を表示するには、サーバーに接続してください。",
   "webClient.error.desktopOnly": "この操作はデスクトップアプリで使えます。",
+  "webClient.voice.notSetUp":
+    "このサーバーでは音声認識が設定されていません。オーナーまたは管理者が、サーバーの設定 → エージェント → 音声認識 でモデルを選べます。",
+  "webClient.voice.notUnderstood":
+    "OpenBot はこの録音を聞き取れませんでした。もう一度話してください。何度も起きる場合は、このサーバーのオーナーまたは管理者が、サーバーの設定 → エージェント → 音声認識 で別のモデルを選べます。",
   "webClient.settings.preferences.title": "環境設定",
   "webClient.settings.preferences.description": "このブラウザーでの OpenBot の言語とサウンドを選びます。",
   "webClient.error.checkConversation": "もう一度送信する前に会話を確認してください。",

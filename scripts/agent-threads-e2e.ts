@@ -23,7 +23,8 @@ interface Report {
   closedTab?: { inMenu: boolean; state: string; reopened: boolean };
   archived?: { state: string; inArchivedList: boolean };
   restored?: { state: string; tabSelected: boolean };
-  archivedElsewhere?: { tabHidden: boolean; threadViewClosed: boolean; tabBack: boolean };
+  archivedElsewhere?: { tabHidden: boolean; threadViewClosed: boolean; tabBack: boolean; tabSelected: boolean };
+  reopenedAfterTabChange?: { tabBack: boolean };
   deleteWhileRunning?: { menuDisabled: boolean; refused: boolean; error: string };
   reload?: { tabKept: boolean; tabSelected: boolean };
   undo?: { toast: boolean; archivedDuringUndo: boolean; tabBack: boolean; state: string };
@@ -187,7 +188,33 @@ try {
     task: task.id,
   });
   await tab(title).waitFor({ timeout: UI_WAIT_MS });
-  report.archivedElsewhere = { tabHidden: true, threadViewClosed: true, tabBack: true };
+  report.archivedElsewhere = {
+    tabHidden: true,
+    threadViewClosed: true,
+    tabBack: true,
+    tabSelected: await selected(title),
+  };
+  assert.equal(report.archivedElsewhere.tabSelected, false, "A thread that opens again does not take the focus.");
+
+  await page.evaluate(({ agent, task }) => window.openbot.agent.closeTask({ agentId: agent, taskId: task }), {
+    agent: agentId,
+    task: task.id,
+  });
+  await tab(title).waitFor({ state: "detached", timeout: UI_WAIT_MS });
+  await button(english("conversation.threads.new")).first().click();
+  const draftTab = tab(english("conversation.threads.new"));
+  await draftTab.waitFor({ timeout: UI_WAIT_MS });
+  await menuItem(
+    await openTabMenu(english("conversation.threads.new")),
+    english("conversation.threads.closeTab"),
+  ).click();
+  await draftTab.waitFor({ state: "detached", timeout: UI_WAIT_MS });
+  await page.evaluate(({ agent, task }) => window.openbot.agent.reopenTask({ agentId: agent, taskId: task }), {
+    agent: agentId,
+    task: task.id,
+  });
+  await tab(title).waitFor({ timeout: UI_WAIT_MS });
+  report.reopenedAfterTabChange = { tabBack: true };
 
   await tab(title).click();
   const composer = page.getByRole("textbox", {

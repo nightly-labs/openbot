@@ -71,6 +71,7 @@ export interface ProviderRuntimeDescriptor {
   spec(target: RuntimeTarget, lock: AgentRuntimeLock): RuntimeSpec;
   stage(context: ProviderStageContext): Effect.Effect<void, ProviderRuntimeFailure>;
   verify(root: string, spec: RuntimeSpec, lock: AgentRuntimeLock): Effect.Effect<void, ProviderRuntimeFailure>;
+  requiredFiles?(target: RuntimeTarget): readonly string[];
   readonly versionFile?: string;
   readonly versionEnvironment?: Readonly<Record<string, string>>;
   readonly legacyExecutableNames?: readonly string[];
@@ -78,6 +79,11 @@ export interface ProviderRuntimeDescriptor {
 }
 
 const CODEX_ARCHIVE_ROOTS = ["bin", "codex-package.json", "codex-path", "codex-resources"];
+
+function codexRequiredFiles(target: RuntimeTarget): readonly string[] {
+  const extension = target === "win32-x64" ? ".exe" : "";
+  return [`bin/codex-code-mode-host${extension}`, `codex-path/rg${extension}`];
+}
 
 const CURSOR_ARCHIVE_ROOT = "dist-package";
 
@@ -219,18 +225,12 @@ const PROVIDER_RUNTIME_DESCRIPTORS: Record<ManagedRuntimeId, ProviderRuntimeDesc
           cause: new Error(sourceText("error.provider.codexVersionUnexpected")),
         });
       }
-      yield* Effect.all(
-        [
-          runtimeIO(() =>
-            access(
-              join(root, "bin", spec.target === "win32-x64" ? "codex-code-mode-host.exe" : "codex-code-mode-host"),
-            ),
-          ),
-          runtimeIO(() => access(join(root, "codex-path", spec.target === "win32-x64" ? "rg.exe" : "rg"))),
-        ],
-        { concurrency: "unbounded" },
-      );
+      yield* Effect.forEach(codexRequiredFiles(spec.target), (file) => runtimeIO(() => access(join(root, file))), {
+        concurrency: "unbounded",
+        discard: true,
+      });
     }),
+    requiredFiles: codexRequiredFiles,
     parseVersion: parseCodexVersion,
   },
   claude: {
@@ -652,19 +652,19 @@ const PROVIDER_RUNTIME_DESCRIPTORS: Record<ManagedRuntimeId, ProviderRuntimeDesc
       lock: AgentRuntimeLock,
     ): Effect.fn.Return<void, ProviderRuntimeFailure> {
       const artifact = lock.cline.artifacts[spec.target];
-      const [executable, bootstrap, license] = yield* Effect.all(
+      const [executable, notices, license] = yield* Effect.all(
         [
           sha256File(join(root, "bin", spec.executableName)).pipe(
             Effect.mapError(({ cause }) => new ProviderRuntimeFailure({ cause })),
           ),
-          sha256File(join(root, "extensions", "plugin-sandbox-bootstrap.js")).pipe(
+          sha256File(join(root, "THIRD_PARTY_NOTICES.txt")).pipe(
             Effect.mapError(({ cause }) => new ProviderRuntimeFailure({ cause })),
           ),
           sha256File(join(root, "LICENSE")).pipe(Effect.mapError(({ cause }) => new ProviderRuntimeFailure({ cause }))),
         ],
         { concurrency: "unbounded" },
       );
-      if (executable !== artifact.binarySha256 || bootstrap !== artifact.bootstrapSha256) {
+      if (executable !== artifact.binarySha256 || notices !== artifact.noticesSha256) {
         return yield* new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.clineChecksum")) });
       }
       if (license !== lock.cline.licenseSha256)

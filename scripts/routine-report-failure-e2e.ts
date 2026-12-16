@@ -15,6 +15,7 @@ import {
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/routine-report-failure-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-routine-failure-"));
@@ -69,6 +70,7 @@ const pauseRoutine = (routineId: string): FakeCall => ({
   arguments: { routineId, active: false },
 });
 const replyCalls = (...items: FakeCall[]) => `<<REPLY${JSON.stringify(items)}REPLY>>`;
+const finalAnswer = (text: string) => `<<ANSWER${text}ANSWER>>`;
 
 const FAKE_CODEX = `#!/usr/bin/env node
 const { appendFileSync } = require("node:fs");
@@ -152,7 +154,8 @@ const answer = (message) => {
       const next = /<<NEXT([\\s\\S]*?)NEXT>>/.exec(task);
       const request = !named && task.includes("TEAMMATE-REQUEST") ? /Message from OpenBot teammate .*? \\(([^()\\s]+)\\)\\.\\nMessage ID: (\\S+)/.exec(task) : null;
       const requestReply = request && { tool: "send_message", arguments: { recipientAgentIds: [request[1]], replyToMessageId: request[2], text: "Status: done\\nResult: The build passed.\\nEvidence: none", expectsReply: false } };
-      const textOnly = task.includes("TEAMMATE-REQUEST-TEXT");
+      const textOnly = task.includes("TEAMMATE-REQUEST-TEXT") || task.includes("TEAMMATE-REQUEST-FILLER");
+      const filler = task.includes("FILLER") ? "(empty)" : null;
       const turnCalls = named ? JSON.parse(named[1]) : task.includes("TEAMMATE-REQUEST-NOREPLY") ? [] : textOnly ? [requestReply] : requestReply ? [{ tool: "routine_no_update", arguments: {} }, requestReply, { tool: "routine_no_update", arguments: {} }] : task.includes("TEAMMATE-QUIET") ? [{ tool: "routine_no_update", arguments: {} }] : [];
       if (task.includes("NOTICE")) {
         const hex = (0xa000 + turns).toString(16);
@@ -169,7 +172,8 @@ const answer = (message) => {
         write({ method: "item/started", params: { threadId: params.threadId, turnId, item: call } });
         write({ method: "item/completed", params: { threadId: params.threadId, turnId, item: { ...call, status: "completed", success: true, contentItems: [] } } });
       }
-      const reply = next ? "Relay report <<CALLS" + next[1] + "CALLS>>" : textOnly ? "The result went to the teammate." : turnCalls.length ? ${JSON.stringify(FAILED_ANSWER)} : "All good.";
+      const answerOverride = answered ? null : /<<ANSWER([\\s\\S]*?)ANSWER>>/.exec(task);
+      const reply = answerOverride ? answerOverride[1] : next ? "Relay report <<CALLS" + next[1] + "CALLS>>" : filler ? filler : textOnly ? "The result went to the teammate." : turnCalls.length ? ${JSON.stringify(FAILED_ANSWER)} : "All good.";
       return callNext({ threadId: params.threadId, turnId, calls: turnCalls, reply, providerFail: task.includes("PROVIDER-FAIL"), silentFail: task.includes("SILENT-FAIL"), emptyAnswer: task.includes("EMPTY-ANSWER"), quietHang: task.includes("QUIET-HANG"), quietLoop: task.includes("QUIET-LOOP"), noFinal: task.includes("NO-FINAL"), loops: 0 });
     }
     case "turn/interrupt": {
@@ -263,8 +267,7 @@ function fakeEntries(): LogEntry[] {
   } catch {
     return [];
   }
-  return text
-    .split("\n")
+  return completeLines(text)
     .filter(Boolean)
     .map((line) => JSON.parse(line));
 }
@@ -589,6 +592,24 @@ try {
       latestTurnAnswer(noticeRequest.answers, noticeRequest.turn.turnId) === undefined,
     noticeRequest,
   );
+  const fillerRequest = await requestTurnOf("Check the API build. TEAMMATE-REQUEST-FILLER");
+  pass(
+    "An answered teammate request that ends with a filler word such as (empty) ends quiet and shows no answer",
+    toolResults(fillerRequest.turn.turnId, "send_message")[0]?.result?.success === true &&
+      fillerRequest.event.type === "turn-completed" &&
+      fillerRequest.event.quiet === true &&
+      fillerRequest.answers.every((message) => message.text.trim() !== "(empty)") &&
+      latestTurnAnswer(fillerRequest.answers, fillerRequest.turn.turnId) === undefined,
+    fillerRequest,
+  );
+  const fillerResult = await requestTurnOf("Check the app build. TEAMMATE-REQUEST-NOREPLY FILLER");
+  pass(
+    "A teammate request with no reply keeps a filler answer because it is the only result",
+    fillerResult.event.type === "turn-completed" &&
+      fillerResult.event.quiet !== true &&
+      latestTurnAnswer(fillerResult.answers, fillerResult.turn.turnId)?.text === "(empty)",
+    fillerResult,
+  );
   const unanswered = await requestTurnOf("Check the site build. TEAMMATE-REQUEST-NOREPLY");
   const unansweredMessageId = /Message ID: (\S+)/.exec(unanswered.turn.text ?? "")?.[1];
   const sentResults = await waitFor("the result for the unanswered request", () => {
@@ -665,6 +686,14 @@ try {
     "The routine prompt does not forbid listing routines",
     healthPrompt?.includes("Do not create, update, delete, or test routines during this run.") === true &&
       !healthPrompt.includes("delete, list, or test routines"),
+    healthPrompt,
+  );
+  const routineLanguageLine =
+    "in the language that the routine task names, else the language that your instructions name, else the language of the user's chat messages";
+  pass(
+    "The routine prompt names the routine task as the language of the user-facing lines, before the task",
+    healthPrompt?.includes(routineLanguageLine) === true &&
+      healthPrompt.indexOf(routineLanguageLine) < healthPrompt.lastIndexOf("--- routine task ---"),
     healthPrompt,
   );
   const listRoutinesTool = toolResults(healthRun.delivery.turnId, "list_routines")[0]?.result;
@@ -941,6 +970,71 @@ try {
       !events.some((event) => event.type === "turn-completed" && event.turnId === quietFailedRun.delivery.turnId),
     { failedTurns, failedThread },
   );
+  const lookalikeRun = async (name: string, answer: string) => {
+    const routine = createRoutine(checker.id, name, `Check quietly. <<ANSWER${answer}ANSWER>>`);
+    const { run, delivery } = await settledRun(
+      name,
+      await runCauseEffect(
+        agents.runRoutineFromAutomation({ agentId: checker.id, routineId: routine.id, payload: "" }),
+      ),
+    );
+    const thread = routineThread(routine.id);
+    const rows = thread
+      ? agents
+          .readTask(checker.id, thread.id)
+          .messages.filter((message) => message.turnId === delivery.turnId && message.author === "assistant")
+      : [];
+    return {
+      answer,
+      status: run.status,
+      shown: shownAnswers(routine.id, delivery.turnId),
+      folded: rows.filter((message) => message.itemType === ROUTINE_QUIET_ANSWER_ITEM_TYPE).map(({ text }) => text),
+      routineTurns: routineTurns(delivery.turnId).length,
+    };
+  };
+  const lookalikes = [];
+  for (const answer of [
+    "[NO_UPDATE]",
+    "(NO UPDATE)",
+    "[[]]",
+    "`no-update`",
+    "[NO_UPDATES]",
+    "NO_REPLY",
+    "<!-- routine_no_update -->",
+    "routine_no_update",
+  ])
+    lookalikes.push(await lookalikeRun(`Lookalike ${answer}`, answer));
+  pass(
+    "A quiet script run that answers only a no-update lookalike folds the answer and sends no routine turn",
+    lookalikes.every(
+      (outcome) =>
+        outcome.status === "succeeded" &&
+        outcome.shown?.length === 0 &&
+        outcome.folded.length === 1 &&
+        outcome.folded[0] === outcome.answer &&
+        outcome.routineTurns === 0,
+    ),
+    lookalikes,
+  );
+  const reports = [];
+  for (const answer of [
+    "⚠️",
+    "No reply.",
+    "Silent",
+    "(Silent run failed: disk full)",
+    "No updates to the backup since 09:00.",
+  ])
+    reports.push(await lookalikeRun(`Report ${answer}`, answer));
+  pass(
+    "A quiet script run that answers a short real report still shows it",
+    reports.every(
+      (outcome) =>
+        outcome.status === "succeeded" &&
+        outcome.shown?.includes(outcome.answer) === true &&
+        outcome.routineTurns === 1,
+    ),
+    reports,
+  );
   const sideTask = await runCauseEffect(agents.startTask({ agentId: checker.id, text: "Hello from a side thread." }));
   const sideTurn = await waitFor("the side thread turn", () =>
     events.find((event) => event.type === "thread-turn-completed" && event.taskId === sideTask.id),
@@ -1062,12 +1156,12 @@ try {
     report.flowSteps["Quiet relay"],
   );
 
-  const selfPausing = async (name: string, routineCalls: (routineId: string) => FakeCall[]) => {
+  const selfPausing = async (name: string, routineCalls: (routineId: string) => FakeCall[], answer = "") => {
     const routine = createRoutine(checker.id, name, "Check the folders.");
     agents.updateRoutine({
       agentId: checker.id,
       routineId: routine.id,
-      instruction: `Check the folders. ${calls(...routineCalls(routine.id))}`,
+      instruction: `Check the folders. ${calls(...routineCalls(routine.id))}${answer && ` ${finalAnswer(answer)}`}`,
       active: true,
     });
     const ran = await settledRun(
@@ -1147,6 +1241,21 @@ try {
       quietResumedResult.contentItems.some((item) => item.text.includes("this routine is on again")),
     { active: pausedThenQuiet.active, run: pausedThenQuiet.ran.run.status, quietResumedResult },
   );
+  const pausedThenMarker = await selfPausing("Paused then marker", (id) => [pauseRoutine(id)], "[[no-update]]");
+  const pausedThenMarkerRoutine = agents
+    .listRoutines(checker.id)
+    .find((entry) => entry.id === pausedThenMarker.ran.run.routineId);
+  const pausedThenMarkerAnswers = store.database
+    .readTurnAssistantMessages(checker.id, pausedThenMarker.turnId ?? "")
+    .filter((message) => message.itemType !== ROUTINE_QUIET_ANSWER_ITEM_TYPE);
+  pass(
+    "A run that pauses its own routine and then answers only [[no-update]] turns the routine on again and stays quiet (#20970)",
+    pausedThenMarker.active === true &&
+      pausedThenMarkerRoutine?.pausedByRun === undefined &&
+      pausedThenMarker.ran.run.status === "succeeded" &&
+      pausedThenMarkerAnswers.length === 0,
+    { active: pausedThenMarker.active, run: pausedThenMarker.ran.run.status, answers: pausedThenMarkerAnswers },
+  );
   const stopsWithReport = await selfPausing("Stops with a report", (id) => [
     pauseRoutine(id),
     noUpdate,
@@ -1179,6 +1288,7 @@ try {
     "Paused then failed",
     "Failed then paused",
     "Paused then quiet",
+    "Paused then marker",
     "Stops with a report",
     "Quiet then paused",
   ]) {

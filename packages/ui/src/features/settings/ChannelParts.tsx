@@ -71,14 +71,14 @@ export interface ChannelText {
   title: AppTextKey;
   description: AppTextKey;
   connect: AppTextKey;
-  attentionTitle: `connector.${MessagingPlatform}.attentionTitle`;
+  attentionTitle: `connector.${Exclude<MessagingPlatform, "whatsapp-agent">}.attentionTitle`;
   attentionDescription: AppTextKey;
   disconnectAllTitle: AppTextKey;
   disconnect: AppTextKey;
   reconnect: AppTextKey;
   pause: AppTextKey;
   resume: AppTextKey;
-  rowAction: `connector.${MessagingPlatform}.rowAction`;
+  rowAction: `connector.${Exclude<MessagingPlatform, "whatsapp-agent">}.rowAction`;
   addAgent: AppTextKey;
   orchestratorTitle: AppTextKey;
   orchestratorDescription: AppTextKey;
@@ -142,6 +142,7 @@ export function ChannelPage(
     onRetry?: (() => void) | undefined;
     onConnect: () => void;
     headerAction?: JSX.Element;
+    lead?: JSX.Element;
     disconnectAllSummary: string;
     onDisconnectAll: () => void;
     sections: JSX.Element;
@@ -167,6 +168,7 @@ export function ChannelPage(
           </Show>
         </Show>
       }
+      lead={props.lead}
       readError={props.loadError}
       onRetry={props.onRetry}
       alert={

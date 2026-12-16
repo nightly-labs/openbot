@@ -20,10 +20,9 @@ export const messages = {
   "queue.item.sendNowTooltip": "أوقف الوكيل وأرسل هذه الرسالة الآن",
   "queue.item.sendNow": "أرسل الآن",
   "queue.item.notSteered": "لم يتم التوجيه",
-  "queue.item.steerFallback.providerUnsupported":
-    "لا يستطيع هذا المزوّد توجيه دور قيد التشغيل، لذا تنتظر الرسالة في قائمة الانتظار.",
   "queue.item.steerFallback.steerFailed": "لم ينجح التوجيه، لذا تنتظر الرسالة في قائمة الانتظار.",
   "queue.item.steerFallback.routineRun": "تعمل مهمة دورية الآن، لذا تنتظر الرسالة في قائمة الانتظار.",
+  "queue.item.steerFallback.agentRequest": "يعمل الآن طلب من وكيل آخر، لذا تنتظر الرسالة في قائمة الانتظار.",
   "queue.item.runAsTask": "تشغيل في سلسلة جديدة",
   "queue.item.runAsTaskLabel": "تشغيل الرسالة المنتظرة {position} في سلسلة جديدة",
   "queue.item.deleteLabel": "حذف الرسالة المنتظرة {position}",

@@ -1,10 +1,14 @@
 import {
   CHAT_VISUAL_FRAME_SANDBOX,
+  CHAT_VISUAL_STATIC_SANDBOX,
   chatVisualAppTheme,
   chatVisualDocument,
   chatVisualFrameUrl,
+  chatVisualStaticDocument,
+  chatVisualStaticFrameUrl,
 } from "@openbot/contracts/chat-visual";
-import { Match, onSettled, Switch } from "solid-js";
+import { createEffect, Match, onSettled, Switch } from "solid-js";
+import { useAmbientMotion } from "../../ambient-motion";
 import { documentColorScheme } from "../../document-color-scheme";
 import { REDUCED_MOTION_QUERY } from "../../utils";
 
@@ -17,11 +21,17 @@ export type CustomBackdropSource =
 function BackdropVideo(props: { url: string }) {
   let video: HTMLVideoElement | undefined;
   const reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY);
+  const ambient = useAmbientMotion();
+  let moving = true;
   const sync = () => {
     if (!video) return;
-    if (reducedMotion.matches || document.hidden) video.pause();
+    if (reducedMotion.matches || document.hidden || !moving) video.pause();
     else void video.play().catch(() => undefined);
   };
+  createEffect(ambient, (on) => {
+    moving = on;
+    sync();
+  });
   onSettled(() => {
     reducedMotion.addEventListener("change", sync);
     document.addEventListener("visibilitychange", sync);
@@ -50,10 +60,18 @@ function BackdropVideo(props: { url: string }) {
   );
 }
 
-export function CustomBackdrop(props: { source: CustomBackdropSource; title: string }) {
+export function CustomBackdrop(props: {
+  source: CustomBackdropSource;
+  title: string;
+  remoteContent?: boolean | undefined;
+}) {
   const theme = () => chatVisualAppTheme(documentColorScheme());
+  const staticPage = () => props.remoteContent !== true;
   return (
-    <div class="chat-backdrop chat-backdrop-custom" aria-hidden="true">
+    <div
+      class={["chat-backdrop chat-backdrop-custom", { "chat-backdrop-page": props.source.kind === "page" }]}
+      aria-hidden="true"
+    >
       <Switch>
         <Match when={props.source.kind === "image" ? props.source.url : undefined}>
           {(url) => <img class="chat-backdrop-media" src={url()} alt="" draggable={false} />}
@@ -66,10 +84,14 @@ export function CustomBackdrop(props: { source: CustomBackdropSource; title: str
             <iframe
               class="chat-backdrop-media"
               title={props.title}
-              sandbox={CHAT_VISUAL_FRAME_SANDBOX}
+              sandbox={staticPage() ? CHAT_VISUAL_STATIC_SANDBOX : CHAT_VISUAL_FRAME_SANDBOX}
               referrerpolicy="no-referrer"
               tabindex={-1}
-              src={chatVisualFrameUrl(src(), theme())}
+              src={
+                staticPage()
+                  ? chatVisualStaticFrameUrl(src(), documentColorScheme())
+                  : chatVisualFrameUrl(src(), theme())
+              }
             />
           )}
         </Match>
@@ -78,10 +100,13 @@ export function CustomBackdrop(props: { source: CustomBackdropSource; title: str
             <iframe
               class="chat-backdrop-media"
               title={props.title}
-              sandbox={CHAT_VISUAL_FRAME_SANDBOX}
+              sandbox={staticPage() ? CHAT_VISUAL_STATIC_SANDBOX : CHAT_VISUAL_FRAME_SANDBOX}
               referrerpolicy="no-referrer"
               tabindex={-1}
-              srcdoc={chatVisualDocument(html(), { theme: theme(), appearance: documentColorScheme() })}
+              srcdoc={(staticPage() ? chatVisualStaticDocument : chatVisualDocument)(html(), {
+                theme: theme(),
+                appearance: documentColorScheme(),
+              })}
             />
           )}
         </Match>

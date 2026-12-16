@@ -72,7 +72,7 @@ export function SidebarPinnedGroup() {
               const stateLabel = () => {
                 const state = item.chat.kind === "agent" ? props.agentStates[item.chat.id] : channelWait();
                 return state?.kind === "routine" || state?.kind === "waiting" || state?.kind === "limited"
-                  ? sidebarAgentStateLabel(state, t, format)
+                  ? sidebarAgentStateLabel(state, t, format, sourceText)
                   : "";
               };
               const rowLabel = () => {
@@ -106,14 +106,10 @@ export function SidebarPinnedGroup() {
                   }}
                   onDragEnd={stopSidebarDragging}
                   onKeyDown={(event) => {
-                    if (!event.altKey) return;
-                    if (event.key === "ArrowLeft") {
-                      event.preventDefault();
-                      movePinnedItem(key(), -1);
-                    } else if (event.key === "ArrowRight") {
-                      event.preventDefault();
-                      movePinnedItem(key(), 1);
-                    }
+                    if (!event.altKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+                    event.preventDefault();
+                    const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
+                    movePinnedItem(key(), (event.key === "ArrowRight") !== rtl ? 1 : -1);
                   }}
                 >
                   <SidebarNameTooltip
@@ -160,7 +156,11 @@ export function SidebarPinnedGroup() {
                                   </Show>
                                 </span>
                                 <Show when={props.agentStates[agent().id]}>
-                                  {(state) => <span class="sr-only">{sidebarAgentStateLabel(state(), t, format)}</span>}
+                                  {(state) => (
+                                    <span class="sr-only">
+                                      {sidebarAgentStateLabel(state(), t, format, sourceText)}
+                                    </span>
+                                  )}
                                 </Show>
                               </>
                             )}

@@ -1,8 +1,7 @@
 import { Image } from "expo-image";
-import LinkIcon from "lucide-react-native/icons/link";
-import PhoneIcon from "lucide-react-native/icons/phone";
 import { memo, useState } from "react";
 import { type ColorValue, View } from "react-native";
+import { Link as LinkIcon, Phone as PhoneIcon } from "@/shared/ui/icons";
 
 const missingFavicons = new Set<string>();
 
@@ -37,9 +36,9 @@ export const ChatLinkIcon = memo(function ChatLinkIcon({
       style={{ width: size, height: size }}
     >
       {shown && loaded === favicon ? null : url.startsWith("tel:") ? (
-        <PhoneIcon color={String(color)} size={size} strokeWidth={1.8} />
+        <PhoneIcon color={String(color)} size={size} />
       ) : (
-        <LinkIcon color={String(color)} size={size} strokeWidth={1.8} />
+        <LinkIcon color={String(color)} size={size} />
       )}
       {shown ? (
         <Image

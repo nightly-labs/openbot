@@ -1,7 +1,8 @@
 import { type CreditsMenu, createCreditsSummary } from "@openbot/ui/features/credits/credits-store";
 import type { SettingsPageBack, SettingsPagePlacement } from "@openbot/ui/features/settings/SettingsDialogShell";
-import { createEffect, createMemo, createSignal, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
 import { appPort } from "../../app-port";
+import { useLayout } from "../../layout";
 import { createSimpleContext } from "../../simple-context";
 import { useAuth } from "../account/account-context";
 import { useServerSettings } from "../servers/server-settings";
@@ -17,6 +18,8 @@ export type WindowPage =
   | "usage"
   | "library"
   | "crm"
+  | "email"
+  | "dashboard"
   | "marketplace"
   | "settings"
   | "server-settings"
@@ -41,6 +44,7 @@ export type SettingsKind = "personal" | "server";
 const context = createSimpleContext({
   name: "WindowPageProvider",
   init: () => {
+    const layout = useLayout();
     const settings = useSettings();
     const serverSettings = useServerSettings();
     const usage = useUsage();
@@ -49,6 +53,14 @@ const context = createSimpleContext({
     const credits = createCreditsSummary(
       () => appPort().credits,
       () => signedInAccount()?.id ?? null,
+    );
+    const [creditsChanges, setCreditsChanges] = createSignal(0);
+    onCleanup(
+      appPort().agent.onScopedEvent(({ event }) => {
+        if (event.type !== "openbot-credits-changed") return;
+        credits.refresh();
+        setCreditsChanges((count) => count + 1);
+      }),
     );
     const [settingsMounts, setSettingsMounts] = createSignal<SettingsPagePlacement | undefined>();
     const [serverSettingsQuery, setServerSettingsQuery] = createSignal("");
@@ -133,11 +145,13 @@ const context = createSimpleContext({
 
     createEffect(activeServerId, (serverId, previous) => {
       if (previous === undefined || serverId === previous || !serverId) return;
+      if (previous) closeCredits();
       if (untrack(serverSettings.serverSettingsOpen)) untrack(() => serverSettings.openServerSettings(serverId, null));
     });
 
     const [personalBack, setPersonalBack] = createSignal<SettingsPageBack | null>(null);
     const [serverBack, setServerBack] = createSignal<SettingsPageBack | null>(null);
+    const [marketplaceBack, setMarketplaceBack] = createSignal<SettingsPageBack | null>(null);
     const placementFor = (kind: SettingsKind) =>
       createMemo<SettingsPagePlacement | undefined>(() => {
         const mounts = settingsMounts();
@@ -152,7 +166,18 @@ const context = createSimpleContext({
 
     function pageBack(): SettingsPageBack | null {
       if (page() === "settings") return personalBack();
+      if (page() === "marketplace") return marketplaceBack();
       return page() === "server-settings" ? serverBack() : null;
+    }
+
+    function showAgents() {
+      leavePricing();
+      closeCredits();
+      settings.setAppSettingsOpen(false);
+      serverSettings.setServerSettingsOpen(false);
+      settings.setSkillsMarketplaceOpen(false);
+      usage.dismissUsage();
+      layout.setNarrowPane("conversation");
     }
 
     function openCredits(serverId: string | null) {
@@ -166,7 +191,7 @@ const context = createSimpleContext({
 
     return {
       page,
-      conversationCovered: () => page() !== "agents",
+      conversationCovered: () => page() !== "agents" || (layout.narrowWindow() && layout.narrowPane() === "workspace"),
       setSettingsMounts,
       settingsPlacement,
       serverSettingsQuery,
@@ -174,12 +199,14 @@ const context = createSimpleContext({
       openFirstServerSectionRequest,
       openFirstServerSection: () => setOpenFirstServerSectionRequest((request) => request + 1),
       pageBack,
+      setMarketplaceBack: (back: SettingsPageBack | null) => setMarketplaceBack(back),
       pricing,
       setPricingMount: (element: HTMLElement | undefined) => setPricingMount(element),
       leavePricing,
       creditsServerId: () => creditsOpen()?.serverId ?? null,
       creditsAvailable: credits.available,
       adoptCredits: credits.adopt,
+      creditsChanges,
       creditsMenu: (): CreditsMenu => ({
         state: credits.state(),
         localServerId: hostStatus().serverId,
@@ -188,13 +215,11 @@ const context = createSimpleContext({
       }),
       openCredits,
       closeCredits,
-      showAgents() {
-        leavePricing();
-        closeCredits();
-        settings.setAppSettingsOpen(false);
-        serverSettings.setServerSettingsOpen(false);
-        settings.setSkillsMarketplaceOpen(false);
-        usage.dismissUsage();
+      showAgents,
+      toggleAgentList() {
+        const listShown = page() === "agents" && layout.narrowPane() === "workspace";
+        showAgents();
+        if (!listShown) layout.setNarrowPane("workspace");
       },
       openTasks(source: HTMLElement | null) {
         leavePricing();
@@ -225,6 +250,16 @@ const context = createSimpleContext({
         leavePricing();
         const serverId = activeServerId();
         if (serverId) usage.openCrm(serverId, source, connectors);
+      },
+      openEmail(source: HTMLElement | null) {
+        leavePricing();
+        const serverId = activeServerId();
+        if (serverId) usage.openEmail(serverId, source);
+      },
+      openDashboard(source: HTMLElement | null) {
+        leavePricing();
+        const serverId = activeServerId();
+        if (serverId) usage.openDashboard(serverId, source);
       },
       openSettings(source: HTMLElement | null) {
         leavePricing();

@@ -9,7 +9,7 @@ import {
   type InvitePreview,
   type JoinServerInput,
 } from "@openbot/contracts/ipc";
-import { Button, Dialog, ErrorReference, Textarea } from "@openbot/ui";
+import { ArrowRight, Button, ChevronLeft, Dialog, ErrorReference, Monitor, Server, Textarea } from "@openbot/ui";
 import { InvitePreviewCard } from "@openbot/ui/features/servers/JoinServerDialog";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, onSettled, Show, untrack } from "solid-js";
@@ -182,9 +182,7 @@ export function InitialSetup(props: InitialSetupProps) {
                     setRoute(null);
                   }}
                 >
-                  <svg viewBox="0 0 20 20" aria-hidden="true">
-                    <path d="m12.5 4.5-5 5 5 5" />
-                  </svg>
+                  <ChevronLeft />
                 </Button>
               </Show>
               <span class="initial-setup-account">
@@ -216,11 +214,9 @@ export function InitialSetup(props: InitialSetupProps) {
               <li>
                 <Button variant="ghost" type="button" class="setup-route-button" onClick={() => chooseRoute("local")}>
                   <span class="setup-route-icon setup-route-icon-local" aria-hidden="true">
-                    <svg viewBox="0 0 24 24">
+                    <Monitor>
                       <title>{t("onboarding.setup.localIcon")}</title>
-                      <rect x="3" y="4" width="18" height="13" rx="2.5" />
-                      <path d="M8 21h8M12 17v4" />
-                    </svg>
+                    </Monitor>
                     <i />
                   </span>
                   <span class="setup-route-copy">
@@ -233,12 +229,9 @@ export function InitialSetup(props: InitialSetupProps) {
               <li>
                 <Button variant="ghost" type="button" class="setup-route-button" onClick={() => chooseRoute("remote")}>
                   <span class="setup-route-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24">
+                    <Server>
                       <title>{t("onboarding.setup.remoteIcon")}</title>
-                      <rect x="3" y="3" width="18" height="7" rx="2.5" />
-                      <rect x="3" y="14" width="18" height="7" rx="2.5" />
-                      <path d="M7 6.5h.01M7 17.5h.01" />
-                    </svg>
+                    </Server>
                     <i />
                   </span>
                   <span class="setup-route-copy">
@@ -356,7 +349,7 @@ export function InitialSetup(props: InitialSetupProps) {
                       ? t("onboarding.setup.continueWith", {
                           provider: providers.customSelected()
                             ? t("provider.custom.name")
-                            : providerName(selectedProvider()),
+                            : providers.providerName(selectedProvider()),
                         })
                       : t("onboarding.setup.chooseProvider")}
               </Button>
@@ -369,13 +362,5 @@ export function InitialSetup(props: InitialSetupProps) {
 }
 
 function RouteArrow() {
-  return (
-    <svg class="setup-route-arrow ui-glyph-20" viewBox="0 0 20 20" aria-hidden="true">
-      <path d="M4 10h11M11 6l4 4-4 4" />
-    </svg>
-  );
-}
-
-function providerName(provider: AgentProviderId | null): string {
-  return provider === null ? agentProviderName("codex") : agentProviderName(provider);
+  return <ArrowRight class="setup-route-arrow" />;
 }

@@ -1,0 +1,7 @@
+[Unit]
+Description=Rebuild the OpenBot CI base image
+
+[Service]
+Type=oneshot
+ExecStart=/opt/openbot-ci/build-image.sh
+Nice=10

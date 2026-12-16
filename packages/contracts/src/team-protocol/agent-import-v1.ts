@@ -43,14 +43,14 @@ export const AGENT_IMPORT_PREVIEW = fields({
       fileBytes: count,
       nameExists: boolean,
     }),
-    100,
+    500,
   ),
   channels: list(
     fields({
       key,
       name,
       title: string(120),
-      memberKeys: list(key, 100),
+      memberKeys: list(key, 500),
       leadKey: nullable(key),
       memoryCount: count,
       routineCount: count,
@@ -61,7 +61,7 @@ export const AGENT_IMPORT_PREVIEW = fields({
 });
 
 const result = fields({
-  agents: list(fields({ agentId: identifier, name }), 100),
+  agents: list(fields({ agentId: identifier, name }), 500),
   skipped,
   channels: list(fields({ id: identifier, name }), 100),
   skippedChannels: skipped,
@@ -73,7 +73,7 @@ export const AGENT_IMPORT_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new 
   [
     AGENT_IMPORT_ROUTES.apply,
     adminRoute(
-      fields({ token: identifier, keys: list(key, 100), channelKeys: list(key, 100), timezone: string(255) }),
+      fields({ token: identifier, keys: list(key, 500), channelKeys: list(key, 100), timezone: string(255) }),
       result,
     ),
   ],

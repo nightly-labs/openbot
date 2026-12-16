@@ -9,6 +9,8 @@ import { useAgents } from "../agents/agents-context";
 import { useBrowserTabs } from "../browser/browser-context";
 import { useConnectors } from "../connectors/connectors-context";
 import { Conversation } from "../conversation/Conversation";
+import { creditsHoldControls } from "../conversation/credits-hold-controls";
+import { desktopMediaApprovalDefault } from "../conversation/media-approval-default";
 import { trackUsageLimitShown, useUsageLimitAsk } from "../conversation/usage-limit-ask";
 import { useRemoteDesktop } from "../remote-desktop/remote-desktop-context";
 import {
@@ -16,6 +18,7 @@ import {
   remoteRoutineRecovery,
   serverCanAdminister,
   serverSendsWebhookTests,
+  serverSetsWebhookDomain,
   serverSetsWebhookSenderSecret,
   serverSupportsCapability,
 } from "../servers/server-capabilities";
@@ -49,7 +52,7 @@ function DesktopChannelConversation(props: { channelId: string; account: () => C
   const { selectAgent, messageFocusRequest, globalSearchOpen } = useNavigation();
   const auth = useAuth();
   const { teamPresence, readerMemberId } = usePresence();
-  const { activeServer, activeServerSupportsCapability, joinServerOpen } = useServers();
+  const { activeServer, activeServerId, activeServerSupportsCapability, joinServerOpen } = useServers();
   const { serverSettingsOpen } = useServerSettings();
   const {
     appSettingsOpen,
@@ -90,23 +93,6 @@ function DesktopChannelConversation(props: { channelId: string; account: () => C
   const prompts = createMemo(() =>
     Object.values(pendingPrompts()).flatMap((event) => (event?.type === "prompt" ? [event] : [])),
   );
-  const view = createChannelConversation({
-    channelId: props.channelId,
-    isOwnSender,
-    connectionReady: () => scope.loaded(),
-    routines: {
-      localHost: () => activeServer()?.kind === "local",
-      onceSchedule: () => serverSupportsCapability(activeServer(), "routines-once-v1"),
-      eventsServerId: () => (serverCanAdminister(activeServer(), "events-v1") ? activeServer()?.id : undefined),
-      routineRecovery: () => remoteRoutineRecovery(activeServer()),
-      webhookTests: () => serverSendsWebhookTests(activeServer()),
-      webhookSenderSecret: () => serverSetsWebhookSenderSecret(activeServer()),
-    },
-    approvals,
-    takeovers,
-    prompts,
-    pausedAgentIds: userPausedAgentIds,
-  });
   const usageLimitAskFor = useUsageLimitAsk();
   const usageLimitAsk = createMemo(() => {
     const page = channels.state.page;
@@ -123,6 +109,26 @@ function DesktopChannelConversation(props: { channelId: string; account: () => C
     }
     return undefined;
   });
+  const view = createChannelConversation({
+    channelId: props.channelId,
+    isOwnSender,
+    connectionReady: () => scope.loaded(),
+    routines: {
+      localHost: () => activeServer()?.kind === "local",
+      onceSchedule: () => serverSupportsCapability(activeServer(), "routines-once-v1"),
+      eventsServerId: () => (serverCanAdminister(activeServer(), "events-v1") ? activeServer()?.id : undefined),
+      routineRecovery: () => remoteRoutineRecovery(activeServer()),
+      webhookTests: () => serverSendsWebhookTests(activeServer()),
+      webhookSenderSecret: () => serverSetsWebhookSenderSecret(activeServer()),
+      webhookDomain: () => serverSetsWebhookDomain(activeServer()),
+    },
+    approvals,
+    takeovers,
+    prompts,
+    pausedAgentIds: userPausedAgentIds,
+    usageLimits,
+    usageLimitCardAgentId: () => usageLimitAsk()?.agentId,
+  });
   trackUsageLimitShown(usageLimitAsk);
   const shownAgentStatus = (): AgentStatus =>
     scope.loaded() ? agentStatus() : { ...agentStatus(), phase: "starting" };
@@ -134,7 +140,7 @@ function DesktopChannelConversation(props: { channelId: string; account: () => C
       platform={platform.appInfo()?.platform}
       connectors={connectors.active}
       appSettingOpener={appSettingRowOpener(
-        () => ({ platform: platform.appInfo()?.platform, chatWindow: platform.chatWindow !== null }),
+        () => ({ platform: platform.appInfo()?.platform, chatWindow: platform.secondaryWindow }),
         openAppSettingRow,
       )}
       agentStatus={shownAgentStatus()}
@@ -192,6 +198,18 @@ function DesktopChannelConversation(props: { channelId: string; account: () => C
       onTypingChange={() => {}}
       onAnswerPrompt={view.onAnswerPrompt}
       onRespondToApproval={view.onRespondToApproval}
+      mediaApproval={{
+        ...view.mediaApproval,
+        setDefault: desktopMediaApprovalDefault(activeServerId),
+        hold: creditsHoldControls({
+          agents: agentList,
+          credits: windowPage.creditsMenu,
+          walletId: () =>
+            activeServer()?.kind === "local" ? (windowPage.creditsMenu().localServerId ?? null) : activeServerId(),
+          serverId: () => activeServer()?.id,
+          ...view.creditsHold,
+        }),
+      }}
       onRespondToBrowserTakeover={view.onRespondToBrowserTakeover}
       onCancelQueuedMessage={() => {}}
       onSteerQueuedMessage={() => {}}

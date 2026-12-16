@@ -1,7 +1,6 @@
 import { type Href, Link, router } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Eye from "lucide-react-native/icons/eye";
 import { type ReactNode, useMemo } from "react";
 import { Pressable, View } from "react-native";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
@@ -12,6 +11,7 @@ import { showsOnline } from "@/features/workspace/model/server-status";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
+import { Eye } from "@/shared/ui/icons";
 
 export function HiddenChatsScreen() {
   const { t } = useText();
@@ -40,7 +40,7 @@ export function HiddenChatsScreen() {
     hiddenAgents.map((agent) => ({
       id: agent.id,
       name: agent.name,
-      href: { pathname: "/chat/[agentId]" as const, params: { agentId: agent.id } },
+      href: { pathname: "/chat/[agentId]" as const, params: { agentId: agent.id, serverId: agent.serverId } },
       avatar: (
         <BloubAvatar
           agentId={agent.id}
@@ -131,7 +131,7 @@ export function HiddenChatsScreen() {
                 className="min-h-10 flex-row items-center gap-1.5 rounded-full bg-control-active px-3"
                 onPress={item.show}
               >
-                <Eye color={String(foreground)} size={16} strokeWidth={1.9} />
+                <Eye color={String(foreground)} size={16} />
                 <Typography.Paragraph type="body-xs" weight="semibold">
                   {t("mobile.agent.hidden.show")}
                 </Typography.Paragraph>

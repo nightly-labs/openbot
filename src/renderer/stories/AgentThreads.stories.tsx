@@ -2,7 +2,14 @@ import { LOCAL_SERVER_ID } from "@openbot/contracts/ipc";
 import { onSettled } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import type { MockOpenBotOptions } from "../src/preview/mock-openbot";
-import { AGENT_ID, TABS_KEY, THREAD_OPTIONS, THREAD_QUEUE_OPTIONS, UNREAD_OPTIONS } from "./agent-threads-fixtures";
+import {
+  AGENT_ID,
+  NAMING_OPTIONS,
+  TABS_KEY,
+  THREAD_OPTIONS,
+  THREAD_QUEUE_OPTIONS,
+  UNREAD_OPTIONS,
+} from "./agent-threads-fixtures";
 import { createAppDom, openChat, PrototypeApp } from "./prototype-support";
 import "./agent-threads-story.css";
 
@@ -45,6 +52,10 @@ export const UnreadThreads: Story = {
   render: () => (
     <AgentThreadsApp open={["pricing", "competitors", "release", "links"]} active={null} options={UNREAD_OPTIONS} />
   ),
+};
+
+export const NamingThread: Story = {
+  render: () => <AgentThreadsApp open={["pricing", "naming"]} active="naming" options={NAMING_OPTIONS} />,
 };
 
 export const SideThread: Story = {

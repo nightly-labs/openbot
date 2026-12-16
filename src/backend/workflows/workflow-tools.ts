@@ -30,6 +30,7 @@ import {
   workflowGitHubTriggerRepositoryFields,
   workflowGraphProblemAt,
   workflowListField,
+  workflowLiteralTemplateText,
   workflowMediaKind,
   workflowUnknownFields,
 } from "@openbot/contracts/ipc";
@@ -41,14 +42,21 @@ import { z } from "zod";
 import { openBotToolFailure, openBotToolResult } from "../agent/routine-tools";
 import { ToolOperationFailed, toolStep } from "../agent/tool-operation";
 import { githubTriggerRepositories } from "./github-matching";
-import { WORKFLOW_ANSWER_TOOL } from "./workflow-answers";
-import { runtimeFields } from "./workflow-graph";
+import {
+  memberCanUseWorkflow,
+  memberSeesWorkflow,
+  type WorkflowMemberAccess,
+  workflowChangeNeedsAdmin,
+} from "./workflow-access";
+import { hasTypedAnswerSource, WORKFLOW_ANSWER_TOOL } from "./workflow-answers";
+import { nodeTimezone, runtimeFields } from "./workflow-graph";
 import { WorkflowStoreError } from "./workflow-store";
 import type { WorkflowsHandle } from "./workflows";
 
 export type WorkflowTools = Pick<
   WorkflowsHandle,
   | "list"
+  | "listWithGraphs"
   | "get"
   | "create"
   | "rename"
@@ -125,7 +133,7 @@ export const WORKFLOW_TOOL_DEFINITIONS = [
   {
     name: "edit_workflow",
     description:
-      "Create a workflow, a canvas of steps a trigger starts (no workflowId, title required), or change one: rename, and apply ops in order to add, update, move or remove nodes and connect or disconnect them. One agent's scheduled task is a routine.",
+      "Create a workflow, a canvas of steps (no workflowId, title required), or change one: rename, and apply ops in order to nodes and edges. A trigger is optional: without one, run_workflow runs all steps. One agent's scheduled task is a routine.",
     shape: editSchema.shape,
   },
   {
@@ -443,11 +451,21 @@ function checkedSchedule(value: WorkflowOp["schedule"]) {
   return value;
 }
 
-function withSchedule(node: WorkflowNode, scheduled: ReturnType<typeof checkedSchedule>): WorkflowNode {
+function withSchedule(
+  node: WorkflowNode,
+  scheduled: ReturnType<typeof checkedSchedule>,
+  scheduleTimezone: string | undefined,
+): WorkflowNode {
   if (node.kind !== "trigger") return node;
-  const fields = scheduled && node.fields.trigger === "manual" ? { ...node.fields, trigger: "schedule" } : node.fields;
+  const triggerFields =
+    scheduled && node.fields.trigger === "manual" ? { ...node.fields, trigger: "schedule" } : node.fields;
   const schedule =
-    scheduled ?? node.schedule ?? (fields.trigger === "schedule" ? { kind: "daily", time: "09:00" } : undefined);
+    scheduled ?? node.schedule ?? (triggerFields.trigger === "schedule" ? { kind: "daily", time: "09:00" } : undefined);
+  const scheduleChanged = schedule !== undefined && (scheduled !== undefined || node.schedule === undefined);
+  const fields =
+    scheduleChanged && scheduleTimezone && !nodeTimezone({ ...node, fields: triggerFields })
+      ? { ...triggerFields, timezone: scheduleTimezone }
+      : triggerFields;
   return { ...node, fields, ...(schedule ? { schedule } : {}) };
 }
 
@@ -480,7 +498,8 @@ function applyWorkflowOps(
   graph: WorkflowGraph,
   ops: readonly WorkflowOp[],
   agentIds: ReadonlySet<string>,
-  tidy = false,
+  tidy: boolean,
+  scheduleTimezone: string | undefined,
 ): { graph: WorkflowGraph; ids: Record<string, string> } {
   let nodes = graph.nodes.map((node) => ({ ...node }));
   let edges = [...graph.edges];
@@ -522,7 +541,7 @@ function applyWorkflowOps(
         checkAgent(fields, n);
         const scheduled = checkedSchedule(op.schedule);
         if (scheduled && op.kind !== "trigger") refuse(`Op ${n}: only a trigger has a schedule.`);
-        const node = withSchedule({ id, kind: op.kind, at: { x: 0, y: 0 }, fields }, scheduled);
+        const node = withSchedule({ id, kind: op.kind, at: { x: 0, y: 0 }, fields }, scheduled, scheduleTimezone);
         checkMedia(node, n);
         if (changesTriggerEvent(op.fields)) eventChanges.set(id, n);
         noteValues(id, n, op.fields);
@@ -544,7 +563,7 @@ function applyWorkflowOps(
         checkAgent(fields, n);
         const scheduled = checkedSchedule(op.schedule);
         if (scheduled && node.kind !== "trigger") refuse(`Op ${n}: only a trigger has a schedule.`);
-        const next = withSchedule({ ...node, fields }, scheduled);
+        const next = withSchedule({ ...node, fields }, scheduled, scheduleTimezone);
         if (op.fields && ("media" in op.fields || "model" in op.fields)) checkMedia(next, n);
         replace(next);
         if (changesTriggerEvent(op.fields)) eventChanges.set(node.id, n);
@@ -685,7 +704,11 @@ function newAnswerProblems(
   const found = workflowAnswerProblems(applied.graph).filter((problem) => !known.has(JSON.stringify(problem)));
   const named = (problem: WorkflowAnswerProblem) => {
     const ref = Object.entries(applied.ids).find(([, id]) => id === problem.nodeId)?.[0];
-    return `Node ${ref ?? problem.nodeId}: ${workflowAnswerProblemText(problem)}`;
+    const text =
+      problem.code === "template" && !hasTypedAnswerSource(applied.graph, problem.nodeId)
+        ? workflowLiteralTemplateText(problem)
+        : workflowAnswerProblemText(problem);
+    return `Node ${ref ?? problem.nodeId}: ${text}`;
   };
   const refused = found.find((problem) => problem.code !== "template");
   return {
@@ -753,10 +776,39 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
   callerId: string,
   callKey: string,
   agentIds: ReadonlySet<string>,
+  scheduleTimezone: string | undefined,
   confirmDelete: (title: string) => Effect.Effect<boolean, ToolOperationFailed>,
+  member: WorkflowMemberAccess | null = null,
 ) {
   if (!WORKFLOW_TOOL_NAMES.has(tool)) return null;
   if (!workflows) return yield* new ToolOperationFailed({ cause: new Error("Workflows are unavailable.") });
+
+  const seen = Effect.fn("WorkflowTools.seen")(function* (workflowId: string) {
+    const detail = yield* workflows.get(workflowId);
+    if (member && (detail.needsNewerApp || !memberSeesWorkflow(member, detail.graph, agentIds)))
+      return yield* toolStep(() => refuse(`No workflow ${workflowId}.`));
+    return detail;
+  });
+  const usable = Effect.fn("WorkflowTools.usable")(function* (workflowId: string, level: "chat" | "manage") {
+    const detail = yield* seen(workflowId);
+    if (member && !memberCanUseWorkflow(member, detail.graph, level))
+      return yield* toolStep(() =>
+        refuse(
+          level === "manage"
+            ? "The member who asked does not manage each agent of this workflow, so it cannot change or delete it."
+            : "The member who asked cannot chat with each agent of this workflow, so it cannot run it.",
+        ),
+      );
+    return detail;
+  });
+  const memberChange = (before: WorkflowGraph, after: WorkflowGraph) => {
+    if (!member) return null;
+    if (!memberCanUseWorkflow(member, before, "manage") || !memberCanUseWorkflow(member, after, "manage"))
+      return "The member who asked does not manage each agent of this change, so it cannot make it.";
+    if (!member.admin && workflowChangeNeedsAdmin(before, after))
+      return "Only an owner or admin can add or change an output to a messaging place or a step that needs an admin. The member who asked is not one.";
+    return null;
+  };
 
   const save = Effect.fn("WorkflowTools.save")(function* (
     workflowId: string,
@@ -765,9 +817,9 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
   ) {
     let detail = yield* workflows.get(workflowId);
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      const applied = yield* toolStep(() => applyWorkflowOps(detail.graph, ops, agentIds, tidy));
+      const applied = yield* toolStep(() => applyWorkflowOps(detail.graph, ops, agentIds, tidy, scheduleTimezone));
       const answers = newAnswerProblems(detail.graph, applied);
-      const problem = graphProblem(applied.graph) ?? answers.refusal;
+      const problem = graphProblem(applied.graph) ?? answers.refusal ?? memberChange(detail.graph, applied.graph);
       if (problem) return yield* toolStep(() => refuse(problem));
       const result = yield* workflows.saveGraph(
         { workflowId, baseRevision: detail.revision, graph: applied.graph },
@@ -782,28 +834,34 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
   const operation = Effect.gen(function* () {
     if (tool === "list_workflows") {
       yield* toolStep(() => listSchema.parse(args ?? {}));
-      const summaries = yield* workflows.list();
+      const summaries = member
+        ? (yield* workflows.listWithGraphs())
+            .filter(({ graph, needsNewerApp }) => !needsNewerApp && memberSeesWorkflow(member, graph, agentIds))
+            .map(({ summary }) => summary)
+        : yield* workflows.list();
       return openBotToolResult(
         summaries.map((summary) => ({
           workflowId: summary.id,
           title: summary.title,
           steps: summary.steps,
+          ...(summary.paused ? { paused: true } : {}),
           ...(summary.lastRun ? { lastRun: summary.lastRun } : {}),
         })),
       );
     }
     if (tool === "read_workflow") {
       const input = yield* toolStep(() => readSchema.parse(args));
-      const detail = yield* workflows.get(input.workflowId);
+      const detail = yield* seen(input.workflowId);
       return openBotToolResult({
         title: detail.summary.title,
         revision: detail.revision,
+        ...(detail.summary.paused ? { paused: true } : {}),
         ...compactGraph(detail.graph, input.layout === true),
         triggers: detail.triggers.map((trigger) => ({
           nodeId: trigger.nodeId,
           type: trigger.type,
           ...(trigger.nextDueAt ? { nextDueAt: trigger.nextDueAt } : {}),
-          ...(trigger.webhookUrl ? { webhookUrl: trigger.webhookUrl } : {}),
+          ...(trigger.webhookUrl && (member?.admin ?? true) ? { webhookUrl: trigger.webhookUrl } : {}),
         })),
       });
     }
@@ -815,9 +873,9 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
       if (workflowId === undefined) {
         if (input.title === undefined) return openBotToolFailure("A new workflow needs a title.");
         const empty: WorkflowGraph = { nodes: [], edges: [], strokes: [] };
-        const applied = yield* toolStep(() => applyWorkflowOps(empty, ops, agentIds, tidy));
+        const applied = yield* toolStep(() => applyWorkflowOps(empty, ops, agentIds, tidy, scheduleTimezone));
         const answers = newAnswerProblems(empty, applied);
-        const problem = graphProblem(applied.graph) ?? answers.refusal;
+        const problem = graphProblem(applied.graph) ?? answers.refusal ?? memberChange(empty, applied.graph);
         if (problem) return openBotToolFailure(problem);
         const created = yield* workflows.create({ title: input.title, graph: applied.graph }, callerId);
         return openBotToolResult({
@@ -827,6 +885,7 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
           ...(answers.notes.length > 0 ? { notes: answers.notes } : {}),
         });
       }
+      yield* usable(workflowId, "manage");
       const saved = ops.length > 0 || tidy ? yield* save(workflowId, ops, tidy) : null;
       if (input.title !== undefined) yield* workflows.rename({ workflowId, title: input.title });
       if (!saved) return openBotToolResult({ workflowId });
@@ -839,14 +898,16 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
     }
     if (tool === "delete_workflow") {
       const input = yield* toolStep(() => deleteSchema.parse(args));
-      const detail = yield* workflows.get(input.workflowId);
+      const detail = yield* usable(input.workflowId, "manage");
       if (!(yield* confirmDelete(detail.summary.title)))
         return openBotToolFailure("The user declined the delete. Do not try again unless they ask.");
+      yield* usable(input.workflowId, "manage");
       yield* workflows.remove(input.workflowId);
       return openBotToolResult({ removed: input.workflowId });
     }
     if (tool === "run_workflow") {
       const input = yield* toolStep(() => runSchema.parse(args));
+      yield* usable(input.workflowId, "chat");
       if (input.only) {
         if (input.fromNodeId === undefined) return openBotToolFailure("only needs fromNodeId.");
         if (input.input !== undefined) return openBotToolFailure("only takes no input. Leave out input.");
@@ -875,18 +936,24 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
       return openBotToolResult({ runId: detail.run.id, number: detail.run.number, status: detail.run.status });
     }
     const input = yield* toolStep(() => runsSchema.parse(args));
-    const nodes = new Map((yield* workflows.get(input.workflowId)).graph.nodes.map((node) => [node.id, node]));
+    const nodes = new Map((yield* seen(input.workflowId)).graph.nodes.map((node) => [node.id, node]));
+    const memberSees = (step: WorkflowStep) =>
+      !member || step.agentId === null || member.agentLevel(step.agentId) !== "none";
     const settingsOf = (steps: readonly WorkflowStep[]) =>
       Effect.forEach(steps, (step) =>
         Effect.map(workflows.stepSettings(step.id), (saved) => [step.id, saved] as const),
       ).pipe(Effect.map((entries): SavedSettings => new Map(entries)));
     if (input.runId !== undefined) {
-      const detail = yield* workflows.run(input.runId);
-      if (detail.run.workflowId !== input.workflowId)
-        return openBotToolFailure(`No run ${input.runId} in this workflow.`);
+      const run = yield* workflows.run(input.runId);
+      if (run.run.workflowId !== input.workflowId) return openBotToolFailure(`No run ${input.runId} in this workflow.`);
+      const detail = { ...run, steps: run.steps.filter(memberSees) };
       return openBotToolResult(compactRun(detail, nodes, yield* settingsOf(detail.steps)));
     }
-    const page = yield* workflows.runs({ workflowId: input.workflowId, limit: input.limit ?? 1 });
+    const all = yield* workflows.runs({ workflowId: input.workflowId, limit: input.limit ?? 1 });
+    const page = {
+      runs: all.runs.map((detail) => ({ ...detail, steps: detail.steps.filter(memberSees) })),
+      soloSteps: all.soloSteps.filter(memberSees),
+    };
     const saved = yield* settingsOf([...page.runs.flatMap((detail) => detail.steps), ...page.soloSteps]);
     return openBotToolResult({
       runs: page.runs.map((detail) => compactRun(detail, nodes, saved)),

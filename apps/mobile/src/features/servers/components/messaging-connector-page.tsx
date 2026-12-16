@@ -32,6 +32,7 @@ import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settin
 import { SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, type MobileText, useText } from "@/shared/lib/text";
 
 const TITLE_KEYS = {
@@ -215,7 +216,7 @@ export function MessagingConnectorPage({
             ? "mobile.server.connectors.telegram.disconnectDeleted"
             : "mobile.server.connectors.telegram.disconnectKept",
         );
-    Alert.alert(
+    showConfirmSheet(
       workspace
         ? t(workspace.disconnectTitle, { workspace: name })
         : t("mobile.server.connectors.telegram.disconnectTitle", { chat: name }),
@@ -270,7 +271,7 @@ export function MessagingConnectorPage({
         attention={attention > 0}
         description={workspace ? t(workspace.description) : t("mobile.server.connectors.telegram.description")}
       />
-      <ConnectorError message={failure} />
+      <ConnectorError message={failure} cause={action.error ?? query.error} />
       {connections.map((connection) => {
         const kind = connectionKind(connection);
         const name = connection.workspaceName;

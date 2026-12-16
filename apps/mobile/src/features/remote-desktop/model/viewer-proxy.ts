@@ -9,10 +9,18 @@ import type {
 } from "@/features/workspace/components/remote-team-transport";
 import { currentText } from "@/shared/lib/text";
 import { remoteViewerProxyNative, type ViewerProxyRequest } from "./remote-viewer-proxy-native";
-import { VIEWER_STATS_FILE } from "./viewer-page-script";
+import { VIEWER_NETWORK_FILE, VIEWER_STATS_FILE } from "./viewer-page-script";
 
 type ViewerState = "connecting" | "connected" | "error";
 export type ViewerRoute = "p2p" | "relay";
+type ViewerNetworkState = "checking" | "connected" | "failed";
+
+export interface ViewerNetworkReport {
+  page: number;
+  peer: number;
+  seq: number;
+  state: ViewerNetworkState;
+}
 
 export interface ViewerReport {
   state: ViewerState;
@@ -83,6 +91,19 @@ function decodeViewerState(body: string): ViewerReport | null {
   }
 }
 
+function decodeNetworkReport(body: string): ViewerNetworkReport | null {
+  try {
+    const value = JSON.parse(body);
+    if (!isDynamicRecord(value)) return null;
+    const { page, peer, seq, state } = value;
+    if (!Number.isSafeInteger(page) || !Number.isSafeInteger(peer) || !Number.isSafeInteger(seq)) return null;
+    if (state !== "checking" && state !== "connected" && state !== "failed") return null;
+    return { page: Number(page), peer: Number(peer), seq: Number(seq), state };
+  } catch {
+    return null;
+  }
+}
+
 function createLimiter(limit: number) {
   let running = 0;
   const waiting: Array<() => void> = [];
@@ -103,6 +124,7 @@ export async function startViewerProxy(
   sessionId: string,
   onViewerReport: (report: ViewerReport) => void,
   onStats: (stats: unknown) => void,
+  onNetwork: (report: ViewerNetworkReport) => void,
 ): Promise<ViewerProxy | null> {
   const native = remoteViewerProxyNative;
   if (!native) return null;
@@ -115,6 +137,7 @@ export async function startViewerProxy(
   );
   const streamPath = `${sessionPath}/stream`;
   const statsPath = `${sessionPath}/moonlight/${VIEWER_STATS_FILE}`;
+  const networkPath = `${sessionPath}/moonlight/${VIEWER_NETWORK_FILE}`;
   const limit = createLimiter(REQUESTS_IN_FLIGHT);
   const sockets = new Map<string, ViewerSocket>();
   let stopped = false;
@@ -148,6 +171,14 @@ export async function startViewerProxy(
           onStats(JSON.parse(utf8Text(base64ToBytes(request.bodyBase64))));
         } catch {}
       }
+      return respond(request.requestId, 204, {});
+    }
+    if (route.pathname === networkPath) {
+      const report =
+        request.method === "POST" && request.bodyBase64
+          ? decodeNetworkReport(utf8Text(base64ToBytes(request.bodyBase64)))
+          : null;
+      if (report) onNetwork(report);
       return respond(request.requestId, 204, {});
     }
     const method = request.method === "HEAD" ? "GET" : request.method;

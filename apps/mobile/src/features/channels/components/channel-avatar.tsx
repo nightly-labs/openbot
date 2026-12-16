@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Folder from "lucide-react-native/icons/folder";
 import { memo, type ReactNode, useState } from "react";
 import { View } from "react-native";
 import { BloubAvatarThumbnail } from "@/features/agents/components/bloub-avatar";
@@ -19,6 +18,7 @@ import { queryKeys } from "@/features/workspace/model/query-keys";
 import { showsOnline } from "@/features/workspace/model/server-status";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { useText } from "@/shared/lib/text";
+import { Folder } from "@/shared/ui/icons";
 import { CHANNEL_ICONS, knownChannelIcon } from "../model/channel-icons";
 
 const CELLS = 4;
@@ -115,7 +115,7 @@ export function ChannelIconTile({
         opacity: disconnected ? DISCONNECTED_APPEARANCE.opacity : 1,
       }}
     >
-      <Glyph color={swatch} size={size * 0.55} strokeWidth={2} />
+      <Glyph color={swatch} size={size * 0.55} />
     </View>
   );
 }

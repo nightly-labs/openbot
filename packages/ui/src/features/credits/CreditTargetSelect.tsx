@@ -15,7 +15,7 @@ export interface CreditTarget {
   balance: number;
 }
 
-const ROLE_LABEL = {
+export const CREDIT_ROLE_LABEL = {
   owner: "billing.credits.role.owner",
   admin: "billing.credits.role.admin",
   member: "billing.credits.role.member",
@@ -38,7 +38,10 @@ function targetKey(target: CreditTarget): string {
   return target.serverId ?? "personal";
 }
 
-export function CreditTargetLogo(props: { target: CreditTarget; class?: string | undefined }): JSX.Element {
+export function CreditTargetLogo(props: {
+  target: Pick<CreditTarget, "serverId">;
+  class?: string | undefined;
+}): JSX.Element {
   return (
     <Show
       when={props.target.serverId}
@@ -49,22 +52,12 @@ export function CreditTargetLogo(props: { target: CreditTarget; class?: string |
   );
 }
 
-function TargetRole(props: { target: CreditTarget }) {
-  const { t } = useText();
-  const role = () => {
-    const value = props.target.role;
-    if (value === null) return t("billing.credits.personal");
-    return t(ROLE_LABEL[value]);
-  };
-  return <span class="credit-picker-role">{role()}</span>;
-}
-
 export function CreditTargetSelect(props: {
   targets: CreditTarget[];
   value: CreditTarget;
   onChange: (target: CreditTarget) => void;
 }): JSX.Element {
-  const { t, format } = useText();
+  const { t } = useText();
   return (
     <div class="credit-corner">
       <span class="credit-corner-for" aria-hidden="true">
@@ -82,8 +75,10 @@ export function CreditTargetSelect(props: {
         leading={(target) => <CreditTargetLogo target={target} class="credit-picker-logo" />}
         trailing={(target) => (
           <>
-            <TargetRole target={target} />
-            <CreditAmount value={format.number(target.balance)} class="credit-picker-balance" />
+            <Show when={target.role}>
+              {(role) => <span class="credit-picker-role">{t(CREDIT_ROLE_LABEL[role()])}</span>}
+            </Show>
+            <CreditAmount credits={target.balance} class="credit-picker-balance" />
           </>
         )}
         align="end"
@@ -95,7 +90,7 @@ export function CreditTargetSelect(props: {
         <span class="credit-corner-value">
           <CreditTargetLogo target={props.value} />
           <span class="credit-corner-name">{props.value.name}</span>
-          <CreditAmount value={format.number(props.value.balance)} class="credit-corner-balance" />
+          <CreditAmount credits={props.value.balance} class="credit-corner-balance" />
         </span>
         <ChevronsUpDown class="credit-corner-chevron" aria-hidden="true" />
       </SearchPicker>

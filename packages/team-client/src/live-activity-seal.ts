@@ -41,6 +41,33 @@ export function sealLiveActivity(
   return base64Url(concatBytes(body, hmac(sha256, keys.tag, body).subarray(0, TAG_BYTES)));
 }
 
+export function openLiveActivity(sealed: string, keys: Pick<LiveActivityKeys, "seal" | "tag">): string | null {
+  const bytes = decodeLiveActivityBytes(sealed);
+  if (!bytes || bytes.length <= LIVE_ACTIVITY_NONCE_BYTES + TAG_BYTES) return null;
+  const body = bytes.subarray(0, bytes.length - TAG_BYTES);
+  const tag = bytes.subarray(bytes.length - TAG_BYTES);
+  const expected = hmac(sha256, keys.tag, body).subarray(0, TAG_BYTES);
+  let difference = expected.length ^ tag.length;
+  for (let index = 0; index < expected.length; index += 1) {
+    difference |= (expected[index] ?? 0) ^ (tag[index] ?? 0);
+  }
+  if (difference !== 0) return null;
+  const nonce = body.subarray(0, LIVE_ACTIVITY_NONCE_BYTES);
+  const cipher = body.subarray(LIVE_ACTIVITY_NONCE_BYTES);
+  const plain = new Uint8Array(cipher.length);
+  for (let offset = 0; offset < cipher.length; offset += BLOCK_BYTES) {
+    const stream = hmac(sha256, keys.seal, concatBytes(nonce, counter(offset / BLOCK_BYTES)));
+    for (let index = 0; index < BLOCK_BYTES && offset + index < cipher.length; index += 1) {
+      plain[offset + index] = (cipher[offset + index] ?? 0) ^ (stream[index] ?? 0);
+    }
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(plain);
+  } catch {
+    return null;
+  }
+}
+
 export function signLiveActivityLink(payload: string, key: Uint8Array): string {
   return base64Url(hmac(sha256, key, utf8ToBytes(payload)).subarray(0, TAG_BYTES));
 }

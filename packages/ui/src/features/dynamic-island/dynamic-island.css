@@ -47,6 +47,13 @@
   --dynamic-island-bottom-radius: 24px;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .dynamic-island {
+    --openbot-duration-island-content: 0s;
+    --openbot-duration-island-content-exit: 0s;
+  }
+}
+
 .dynamic-island[data-layout-state="expanded"],
 .dynamic-island[data-hovered="true"] {
   filter: drop-shadow(0 0 10px var(--openbot-shadow-dynamic-island));
@@ -291,6 +298,12 @@
   transition:
     color var(--openbot-duration-normal) var(--openbot-ease-out),
     opacity var(--openbot-duration-island-content-exit) var(--dynamic-island-shared-ease);
+}
+
+.dynamic-island[data-shared-leading="true"][data-layout-state="expanded"]
+  .dynamic-island-ear-leading
+  .dynamic-island-ear-content {
+  pointer-events: none;
 }
 
 .dynamic-island:not([data-shared-leading="true"])[data-layout-state="expanded"]

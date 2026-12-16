@@ -124,13 +124,16 @@ try {
     );
   await waitFor("the first turn to end", () => turnEnds().length === 1);
 
-  const failed = events.filter(
-    (event): event is Extract<AgentEvent, { type: "subagent-failed" }> => event.type === "subagent-failed",
-  );
+  const failedEvents = () =>
+    events.filter(
+      (event): event is Extract<AgentEvent, { type: "subagent-failed" }> => event.type === "subagent-failed",
+    );
+  const failure = await waitFor("the subagent-failed event", () => failedEvents()[0]);
   const threadId = agents.listAgents().find((one) => one.id === agent.id)?.threadId ?? null;
-  report.failedEvents = failed.map((event) => ({ title: event.title, threadIsAgentChat: event.threadId === threadId }));
-  const failure = failed[0];
-  if (!failure) throw new Error("No subagent-failed event.");
+  report.failedEvents = failedEvents().map((event) => ({
+    title: event.title,
+    threadIsAgentChat: event.threadId === threadId,
+  }));
   const server = { notificationsMuted: false, notificationLevel: "all" as const };
   const translate = translateFor("en");
   const notice = (level: "all" | "needs-me", preview: boolean) => {

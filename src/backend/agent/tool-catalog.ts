@@ -8,7 +8,7 @@ import type { DynamicToolNamespace } from "../local-mcp-bridge";
 import { OPENBOT_DYNAMIC_TOOLS, OPENBOT_TOOL_DEFINITIONS } from "../openbot-tools";
 import { type DynamicToolCallParams, isRecord, qualifiedToolName } from "../protocol";
 import { advertisedJsonSchema } from "./advertised-json-schema";
-import { withSchemaTypes } from "./schema-typed-arguments";
+import { nullStructuredItemPaths, withSchemaTypes } from "./schema-typed-arguments";
 import { toolGuidance } from "./tool-guidance";
 
 export const BUILTIN_TOOL_CATALOG = [OPENBOT_DYNAMIC_TOOLS, ...BROWSER_DYNAMIC_TOOLS].flatMap((namespace) =>
@@ -38,11 +38,22 @@ const DIRECT_NAMES = new Set([
   "react_to_user_message",
   "request_api_key",
   "suggest_marketplace_app",
+  "generate_image",
+  "generate_video",
 ]);
 
 const BROWSER_SCRIPT_TOOL = requireTool(`${OPENBOT_BROWSER_NAMESPACE}.run_script`);
 
-const DIRECT_BROWSER_NAMES: ReadonlySet<string> = new Set(["open", "list_tabs", "run_script"]);
+const DIRECT_BROWSER_NAMES: ReadonlySet<string> = new Set([
+  "open",
+  "list_tabs",
+  "list_logins",
+  "snapshot",
+  "navigate",
+  "click",
+  "type",
+  "run_script",
+]);
 
 export const DIRECT_BROWSER_TOOL_DEFINITIONS = BROWSER_TOOL_DEFINITIONS.filter((definition) =>
   DIRECT_BROWSER_NAMES.has(definition.name),
@@ -111,7 +122,7 @@ const kimiCallShape = {
 };
 
 const TOOL_SEARCH_DESCRIPTION =
-  "Find built-in tools by keywords or qualified name: queries (array) or query. Returns short descriptions, default 5, max 10; the best matches also give inputSchema and guidance. Run found tools with tool_call, not directly. Describe others before use.";
+  "Search by keyword or qualified name with queries (array) or query. Returns summaries (default 5, max 10) and top schemas. Describe only missing schemas. Run with tool_call, never directly.";
 
 function toolDefinitions(catalog: typeof BUILTIN_TOOL_CATALOG) {
   return [
@@ -123,7 +134,7 @@ function toolDefinitions(catalog: typeof BUILTIN_TOOL_CATALOG) {
     },
     {
       name: "tool_describe",
-      description: "Load schemas and guidance for up to ten qualified tool names. Pass names, or one name.",
+      description: "Load missing schemas and guidance together. Pass up to ten qualified names or one name.",
       shape: describeShape,
     },
     {
@@ -181,25 +192,34 @@ const ANTIGRAVITY_DISCOVERY_TOOLS: DynamicToolNamespace["tools"] = [
   {
     type: "function",
     name: "tool_call",
-    description: "Run a catalog tool.",
+    description: "Run a catalog tool or a missing MCP tool.",
     inputSchema: {
       type: "object",
-      properties: { name: { type: "string" }, arguments: { type: "object", properties: {}, additionalProperties: {} } },
+      properties: {
+        name: { type: "string" },
+        arguments: { anyOf: [{ type: "object", properties: {}, additionalProperties: {} }, { type: "string" }] },
+      },
       required: ["name"],
     },
   },
 ];
 
-const ANTIGRAVITY_DYNAMIC_TOOLS = dynamicTools(toolDefinitions(catalogFor("antigravity"))).map((namespace) =>
-  namespace.name === OPENBOT_DYNAMIC_TOOLS.name
-    ? {
-        ...namespace,
-        tools: namespace.tools.map(
-          (tool) => ANTIGRAVITY_DISCOVERY_TOOLS.find((compact) => compact.name === tool.name) ?? tool,
-        ),
-      }
-    : namespace,
-);
+export function withCompactDiscoveryTools<
+  Namespace extends { readonly name: string; readonly tools: readonly { readonly name: string }[] },
+>(namespaces: readonly Namespace[]) {
+  return namespaces.map((namespace) =>
+    namespace.name === OPENBOT_DYNAMIC_TOOLS.name
+      ? {
+          ...namespace,
+          tools: namespace.tools.map(
+            (tool) => ANTIGRAVITY_DISCOVERY_TOOLS.find((compact) => compact.name === tool.name) ?? tool,
+          ),
+        }
+      : namespace,
+  );
+}
+
+const ANTIGRAVITY_DYNAMIC_TOOLS = withCompactDiscoveryTools(dynamicTools(toolDefinitions(catalogFor("antigravity"))));
 
 export function toolCatalogNames(provider: AgentProviderId): string {
   return catalogNames(catalogFor(provider));
@@ -299,7 +319,7 @@ export const OPENCODE_DEFERRED_MCP_NOTE =
   "The tools of your MCP servers are not in this catalog. They are in execute: when one is not listed there, find it with search(...) inside execute and call the path that it returns.";
 
 export const ANTIGRAVITY_DEFERRED_MCP_NOTE =
-  'The tools of your MCP servers are not in this catalog. When one is not in your tool list, read its schema in <appDataDir>/mcp/<server>/<tool>.json and run it with openbot.tool_call: {"name":"<server>.<tool>","arguments":{...}}.';
+  'The tools of your MCP servers are not in this catalog. When one is not in your tool list, read its schema in <appDataDir>/mcp/<server>/<tool>.json and run it with openbot.tool_call: {"name":"<server>.<tool>","arguments":{...}}. When arguments have a list of objects or a key with a space, colon or parenthesis, send them as a JSON string.';
 
 function words(text: string): string[] {
   return text
@@ -317,12 +337,10 @@ const WORKFLOW_TOOLS = BUILTIN_TOOL_CATALOG.filter(
     entry.namespace === OPENBOT_DYNAMIC_TOOLS.name && words(entry.tool).some((word) => WORKFLOW_WORDS.has(word)),
 );
 
-const BROWSER_PRIMER_TOOLS = ["snapshot", "navigate", "click", "type", "wait_for"].map((tool) =>
-  requireTool(`${OPENBOT_BROWSER_NAMESPACE}.${tool}`),
-);
-const DIRECT_BROWSER_CATALOG = [...DIRECT_BROWSER_NAMES].map((tool) =>
-  requireTool(`${OPENBOT_BROWSER_NAMESPACE}.${tool}`),
-);
+const BROWSER_PRIMER_TOOLS = ["wait_for"].map((tool) => requireTool(`${OPENBOT_BROWSER_NAMESPACE}.${tool}`));
+const DIRECT_BROWSER_CATALOG = [...DIRECT_BROWSER_NAMES]
+  .filter((tool) => tool !== "list_logins")
+  .map((tool) => requireTool(`${OPENBOT_BROWSER_NAMESPACE}.${tool}`));
 
 export function browserToolsPrimer() {
   return {
@@ -407,14 +425,26 @@ function decodeArgumentsText(text: string): DynamicRecord | null {
   return null;
 }
 
+function callArguments(sent: unknown): DynamicRecord | null {
+  if (sent === undefined || sent === null || (typeof sent === "string" && /^(?:null)?$/.test(sent.trim()))) return {};
+  if (typeof sent === "string") return decodeArgumentsText(sent);
+  return isRecord(sent) ? sent : null;
+}
+
+function withoutRepeatedEnvelope(envelope: DynamicRecord, sent: DynamicRecord | null): DynamicRecord | null {
+  if (sent === null) return null;
+  const keys = Object.keys(sent);
+  const outer = bridgedName(envelope);
+  const inner = bridgedName(sent);
+  const repeated = outer !== null && inner !== null && qualifiedToolName(inner) === qualifiedToolName(outer);
+  return repeated && keys.length === 2 && keys.includes("arguments") ? callArguments(sent.arguments) : sent;
+}
+
 function parseCall(params: DynamicToolCallParams) {
   const envelope = params.arguments;
   if (!isRecord(envelope)) return callSchema.safeParse(envelope);
-  const sent = envelope.arguments;
-  if (sent === undefined || sent === null || (typeof sent === "string" && /^(?:null)?$/.test(sent.trim())))
-    return callSchema.safeParse({ ...envelope, arguments: {} });
-  if (typeof sent !== "string") return callSchema.safeParse(envelope);
-  return callSchema.safeParse({ ...envelope, arguments: decodeArgumentsText(sent) });
+  const sent = callArguments(envelope.arguments);
+  return callSchema.safeParse({ ...envelope, arguments: withoutRepeatedEnvelope(envelope, sent) });
 }
 
 function catalogEntry(catalog: typeof BUILTIN_TOOL_CATALOG, name: string) {
@@ -475,6 +505,14 @@ export function resolveDeferredTool(
   if (!entry) return null;
   const args = withSchemaTypes(parsed.data.arguments, entry.inputSchema);
   return { ...params, namespace: entry.namespace, tool: entry.tool, arguments: args };
+}
+
+export function deferredNullValueError(resolved: DynamicToolCallParams, provider: AgentProviderId): string | null {
+  const name = `${resolved.namespace}.${resolved.tool}`;
+  const entry = catalogEntry(catalogFor(provider), name);
+  if (!entry || !isRecord(resolved.arguments)) return null;
+  const paths = nullStructuredItemPaths(resolved.arguments, entry.inputSchema);
+  return paths.length === 0 ? null : sourceText("error.agent.toolCallNullValue", { name, paths: paths.join(", ") });
 }
 
 export function deferredCall(

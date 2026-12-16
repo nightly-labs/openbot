@@ -1,10 +1,13 @@
 import {
   type AgentEvent,
   type AgentSummary,
+  type AgentTaskReadState,
   type AgentTurnCompletedEvent,
   type ConversationMessage,
   latestTurnAnswer,
+  type NotificationRules,
   type ServerNotificationLevel,
+  type WorkflowGraph,
 } from "@openbot/contracts/ipc";
 import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
 import {
@@ -14,8 +17,11 @@ import {
   type NotificationSound,
 } from "@openbot/contracts/notification-relay";
 import { TEAM_CHANNEL_ATTENTION_CAPABILITY } from "@openbot/contracts/team-protocol/current";
+import { NOTIFICATION_RULES_CAPABILITY } from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { PUSH_NOTIFICATION_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-threads-v1";
-import { resolveLocale, translateFor } from "@openbot/i18n";
+import { PUSH_NOTIFICATION_VOICE_CALL_QUIET_MS } from "@openbot/contracts/team-protocol/push-notification-voice-call-v1";
+import { PUSH_NOTIFICATION_WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-workflows-v1";
+import { createFormat, resolveLocale, translateFor } from "@openbot/i18n";
 import { redactText, toLogValue } from "@openbot/logging";
 import {
   type AgentNotificationChannel,
@@ -24,7 +30,9 @@ import {
   agentNotificationLevel,
   notificationForAgentEvent,
   notificationForSignInWait,
-  type ProviderSignInWaitNotice,
+  notificationForUsageLimit,
+  plainPreview,
+  type SignInWaitNotice,
   teammateTurnCompleted,
 } from "@openbot/team-client/agent-notifications";
 import {
@@ -33,6 +41,11 @@ import {
   LIVE_ACTIVITY_SECRET_BYTES,
 } from "@openbot/team-client/live-activity-seal";
 import {
+  notificationKindForAgentEvent,
+  notificationRulesAllow,
+  notificationRulesAllowMutableKind,
+} from "@openbot/team-client/notification-rules";
+import {
   type PushNotificationContent,
   type PushNotificationKeys,
   type PushNotificationKind,
@@ -40,9 +53,12 @@ import {
   sealPushNotification,
 } from "@openbot/team-client/push-notification-seal";
 import { Effect, Exit, Fiber, Result, Schema, Scope } from "effect";
-import type { ProviderSignInWait, ProviderSignInWaits } from "../backend/agent/provider-sign-in-waits";
+import type { McpSignInWait, ProviderSignInWait, ProviderSignInWaits } from "../backend/agent/provider-sign-in-waits";
 import { isNoUpdateAnswer } from "../backend/agent/routine-quiet-runs";
 import type { AgentService } from "../backend/agent-service";
+import type { ShownTaskReport } from "../backend/agent-tasks/agent-tasks";
+import type { WorkflowNotice } from "../backend/workflows/workflows";
+import { LONGEST_AWAY_MS, notificationRulesAwayAfterMs } from "./notification-rule-filters";
 import type { PushNotificationStore, PushTarget, StoredPushRegistration } from "./push-notification-store";
 import type { TeamApiAgents } from "./team-api/dependencies";
 import { markerExclusionsForCapabilities } from "./team-api/request-helpers";
@@ -62,13 +78,49 @@ type PushNotificationAgents = Pick<
   TeamApiAgents,
   "on" | "off" | "listAgents" | "readConversationPageFor" | "getRuntimeSnapshot" | "listConversationReads"
 > &
-  Pick<AgentService, "readTask">;
+  Pick<AgentService, "readTask" | "listTaskReads">;
 
-type PushNotice = AgentEvent | ProviderSignInWaitNotice;
+interface WorkflowPushNotice {
+  type: "workflow-notice";
+  notice: WorkflowNotice;
+}
+
+export interface TaskReportSource {
+  on(event: "taskReportShown", listener: (report: ShownTaskReport) => void): unknown;
+  off(event: "taskReportShown", listener: (report: ShownTaskReport) => void): unknown;
+  taskReportShownInMainChat(taskId: string, turnId: string): boolean;
+}
+
+interface TaskReportPushNotice {
+  type: "task-report-shown";
+  turn: AgentTurnCompletedEvent;
+  answer: { id: string; text: string; createdAt: string };
+}
+
+type PushNotice = AgentEvent | SignInWaitNotice | WorkflowPushNotice | TaskReportPushNotice;
+type UsageLimitReachedEvent = Extract<AgentEvent, { type: "usage-limit-reached" }>;
+
+const USAGE_LIMIT_PUSH_KIND: PushNotificationKind = "failed";
+
+export type WorkflowPushNeed = "view" | "chat";
+
+export interface WorkflowPushDetail {
+  graph: WorkflowGraph;
+  title: string;
+}
+
+export interface WorkflowNoticeSource {
+  on(event: "notice", listener: (notice: WorkflowNotice) => void): unknown;
+  off(event: "notice", listener: (notice: WorkflowNotice) => void): unknown;
+}
 
 interface PushNotificationOptions {
   agents: PushNotificationAgents;
   signInWaits?: Pick<ProviderSignInWaits, "on" | "off">;
+  workflowNotices?: WorkflowNoticeSource;
+  taskReports?: TaskReportSource;
+  workflowDetail?(workflowId: string): Effect.Effect<WorkflowPushDetail | null>;
+  workflowAllows?(viewer: PushNotificationViewer, graph: WorkflowGraph, need: WorkflowPushNeed): boolean;
   store: Pick<PushNotificationStore, "list" | "replace">;
   send(request: NotificationRelayRequest): Effect.Effect<"sent" | "gone", PushNotificationSendFailure>;
   hiddenAgentIds(protocol: number, capabilities: ReadonlySet<string>, memberId: string): ReadonlySet<string>;
@@ -79,7 +131,8 @@ interface PushNotificationOptions {
     server: ServerNotificationLevel | null;
     agents: ReadonlyMap<string, ServerNotificationLevel>;
   };
-  atHostComputer(memberId: string, event: AgentEvent | null): boolean;
+  memberRules?(memberId: string): NotificationRules | null;
+  atHostComputer(memberId: string, event: AgentEvent | null, awayAfterMs: number): boolean;
   liveActivityShows(
     sessionId: string,
     subject: PushNotificationSubject,
@@ -92,7 +145,7 @@ interface PushNotificationOptions {
   logger?: { warn(message: string, ...values: unknown[]): void };
 }
 
-interface PushNotificationViewer {
+export interface PushNotificationViewer {
   memberId: string;
   protocol: number;
   capabilities: ReadonlySet<string>;
@@ -123,14 +176,40 @@ export class PushNotificationService {
   readonly #now: () => number;
   readonly #registrations = new Map<string, Registration>();
   readonly #computerInput = new Map<string, { memberId: string; at: number }>();
+  readonly #voiceCalls = new Map<
+    string,
+    { agentIds: ReadonlySet<string>; threadIds: ReadonlySet<string>; until: number }
+  >();
   readonly #awayAfterMs: number;
   readonly #listener = (event: AgentEvent) => {
     this.#releaseAnswered(event);
     Effect.runFork(this.#deliver(event).pipe(Effect.forkIn(this.#scope, { startImmediately: true })));
   };
-  readonly #signInListener = (wait: ProviderSignInWait) => {
-    const notice: ProviderSignInWaitNotice = { type: "provider-sign-in-wait", ...wait };
+  readonly #taskReportListener = (report: ShownTaskReport) => {
+    const notice: TaskReportPushNotice = {
+      type: "task-report-shown",
+      turn: {
+        type: "turn-completed",
+        agentId: report.agentId,
+        threadId: report.threadId,
+        turnId: report.turnId,
+        status: "completed",
+      },
+      answer: { id: report.messageId, text: report.text, createdAt: report.createdAt },
+    };
     Effect.runFork(this.#deliver(notice).pipe(Effect.forkIn(this.#scope, { startImmediately: true })));
+  };
+  readonly #signInListener = (wait: ProviderSignInWait) => {
+    const notice: SignInWaitNotice = { type: "provider-sign-in-wait", ...wait };
+    Effect.runFork(this.#deliver(notice).pipe(Effect.forkIn(this.#scope, { startImmediately: true })));
+  };
+  readonly #mcpSignInListener = (wait: McpSignInWait) => {
+    const notice: SignInWaitNotice = { type: "mcp-sign-in-wait", ...wait, server: redactText(wait.server) };
+    Effect.runFork(this.#deliver(notice).pipe(Effect.forkIn(this.#scope, { startImmediately: true })));
+  };
+  readonly #workflowListener = (notice: WorkflowNotice) => {
+    const received: WorkflowPushNotice = { type: "workflow-notice", notice };
+    Effect.runFork(this.#deliver(received).pipe(Effect.forkIn(this.#scope, { startImmediately: true })));
   };
   #scope = Scope.makeUnsafe();
   #listening = false;
@@ -145,11 +224,12 @@ export class PushNotificationService {
 
   computerInput(sessionId: string, memberId: string, idleSeconds: number): boolean {
     const now = this.#now();
+    const kept = Math.max(this.#awayAfterMs, LONGEST_AWAY_MS);
     for (const [other, input] of this.#computerInput) {
-      if (now - input.at >= this.#awayAfterMs) this.#computerInput.delete(other);
+      if (now - input.at >= kept) this.#computerInput.delete(other);
     }
     const at = now - idleSeconds * 1_000;
-    if (now - at < this.#awayAfterMs) this.#computerInput.set(sessionId, { memberId, at });
+    if (now - at < kept) this.#computerInput.set(sessionId, { memberId, at });
     else this.#computerInput.delete(sessionId);
     return [...this.#registrations.values()].some((registration) => registration.stored.memberId === memberId);
   }
@@ -199,6 +279,26 @@ export class PushNotificationService {
     this.#save();
   }
 
+  setVoiceCall(sessionId: string, agentIds: readonly string[], threadIds: readonly string[]): void {
+    if (agentIds.length === 0 || threadIds.length === 0) this.#voiceCalls.delete(sessionId);
+    else
+      this.#voiceCalls.set(sessionId, {
+        agentIds: new Set(agentIds),
+        threadIds: new Set(threadIds),
+        until: this.#now() + PUSH_NOTIFICATION_VOICE_CALL_QUIET_MS,
+      });
+  }
+
+  #inVoiceCall(sessionId: string, agentId: string, threadId: string, now: number): boolean {
+    const call = this.#voiceCalls.get(sessionId);
+    if (!call) return false;
+    if (call.until <= now) {
+      this.#voiceCalls.delete(sessionId);
+      return false;
+    }
+    return call.agentIds.has(agentId) && call.threadIds.has(threadId);
+  }
+
   disconnected(sessionId: string): void {
     const registration = this.#registrations.get(sessionId);
     if (!registration) return;
@@ -215,6 +315,7 @@ export class PushNotificationService {
 
   remove(sessionId: string): void {
     this.#computerInput.delete(sessionId);
+    this.#voiceCalls.delete(sessionId);
     const registration = this.#registrations.get(sessionId);
     if (!this.#running || !registration) return;
     this.#dropHeld(registration);
@@ -227,6 +328,9 @@ export class PushNotificationService {
     if (this.#listening) {
       this.#options.agents.off("event", this.#listener);
       this.#options.signInWaits?.off("signInWait", this.#signInListener);
+      this.#options.signInWaits?.off("mcpSignInWait", this.#mcpSignInListener);
+      this.#options.workflowNotices?.off("notice", this.#workflowListener);
+      this.#options.taskReports?.off("taskReportShown", this.#taskReportListener);
     }
     this.#listening = false;
     for (const registration of this.#registrations.values()) this.#dropHeld(registration);
@@ -257,10 +361,20 @@ export class PushNotificationService {
     received: PushNotice,
     only?: Registration,
   ) {
-    if (received.type === "provider-sign-in-wait") return yield* this.#deliverSignInWait(received, only);
-    if (teammateTurnCompleted(received)) return;
-    const thread = received.type === "thread-turn-completed" ? received : null;
-    const event = thread ? thread.turn : received;
+    if (received.type === "provider-sign-in-wait" || received.type === "mcp-sign-in-wait")
+      return yield* this.#deliverSignInWait(received, only);
+    if (received.type === "workflow-notice") return yield* this.#deliverWorkflowNotice(received, only);
+    if (received.type === "usage-limit-reached") return yield* this.#deliverUsageLimit(received, only);
+    if (
+      received.type === "thread-turn-completed" &&
+      this.#options.taskReports?.taskReportShownInMainChat(received.taskId, received.turn.turnId)
+    )
+      return;
+    const shown = received.type === "task-report-shown" ? received : null;
+    const agentEvent = received.type === "task-report-shown" ? received.turn : received;
+    if (teammateTurnCompleted(agentEvent)) return;
+    const thread = agentEvent.type === "thread-turn-completed" ? agentEvent : null;
+    const event = thread ? thread.turn : agentEvent;
     const subject = eventSubject(event, thread !== null);
     if (!subject) return;
     const now = this.#now();
@@ -270,14 +384,19 @@ export class PushNotificationService {
         thread &&
         !thread.routine &&
         (!registration.capabilities.has(PUSH_NOTIFICATION_THREADS_CAPABILITY) ||
-          registration.stored.threadReplies === false)
+          (registration.stored.threadReplies === false &&
+            !(
+              registration.capabilities.has(NOTIFICATION_RULES_CAPABILITY) &&
+              this.#options.memberRules?.(registration.stored.memberId)
+            )))
       )
         return false;
       return this.#reaches(registration, received, subject.agentId, {
         desktopNotifies,
-        hostEvent: desktopNotifies ? event : received,
+        hostEvent: desktopNotifies ? event : agentEvent,
         now,
         only,
+        sideThread: thread !== null && !thread.routine,
       });
     });
     if (!targets.length) return;
@@ -285,18 +404,19 @@ export class PushNotificationService {
     const userHidden = agents.some((agent) => agent.id === subject.agentId && agent.hiddenAt !== undefined);
     const requestThread = agentEventRequestThread(event);
     const channel = requestThread ? (this.#options.channelForThread?.(requestThread) ?? null) : null;
-    let answer: string | null | undefined;
+    let answer: { id: string; text: string; createdAt: string } | null | undefined;
     for (const registration of targets) {
       const { stored } = registration;
       const { value, memberId, sessionId } = stored;
       const translate = translateFor(resolveLocale("system", value.locale));
+      const rules = this.#options.memberRules?.(memberId) ?? null;
+      const kind = notificationKindForAgentEvent(event, { sideThread: thread !== null && !thread.routine });
+      const target = { agentId: subject.agentId, channelId: channel?.id ?? null };
+      if (rules && (!kind || !notificationRulesAllow(rules, { kind, ...target }, "phone", now, userHidden))) continue;
       const chosen = this.#options.memberLevels?.(memberId);
-      const level = agentNotificationLevel(
-        chosen?.server ?? value.level,
-        chosen?.agents ?? null,
-        subject.agentId,
-        userHidden,
-      );
+      const level = rules
+        ? "all"
+        : agentNotificationLevel(chosen?.server ?? value.level, chosen?.agents ?? null, subject.agentId, userHidden);
       const eventChannel = registration.capabilities.has(TEAM_CHANNEL_ATTENTION_CAPABILITY) ? channel : null;
       const fixed = notificationForAgentEvent(event, agents, translate, level, null, eventChannel);
       if (!fixed) continue;
@@ -312,7 +432,7 @@ export class PushNotificationService {
         if (stored.value.token === null) continue;
       }
       if (value.preview && subject.kind === "reply" && event.type === "turn-completed" && answer === undefined) {
-        answer = yield* this.#answer(event, memberId, agents, thread?.taskId ?? null);
+        answer = shown ? shown.answer : yield* this.#answer(event, memberId, agents, thread?.taskId ?? null);
       }
       const notice = value.preview
         ? (notificationForAgentEvent(
@@ -320,10 +440,14 @@ export class PushNotificationService {
             agents,
             translate,
             level,
-            { reply: answer ?? null, redact: redactText },
+            { reply: answer?.text ?? null, redact: redactText },
             eventChannel,
           ) ?? fixed)
         : fixed;
+      const preview =
+        stored.platform !== "android" && value.preview && subject.kind === "reply" && !subject.sideThread && answer
+          ? trimPushPreviewText(redactText(answer.text))
+          : undefined;
       const content: PushNotificationContent = {
         serverId: value.serverId,
         agentId: notice.agentId,
@@ -331,6 +455,14 @@ export class PushNotificationService {
         kind: subject.kind,
         title: notice.title,
         body: notice.body,
+        ...(preview && answer
+          ? {
+              messageId: answer.id,
+              createdAt: answer.createdAt,
+              previewText: preview.text,
+              ...(preview.truncated ? { previewTruncated: true } : {}),
+            }
+          : {}),
       };
       yield* this.#send(registration, content, fixed.body).pipe(Effect.forkIn(this.#scope, { startImmediately: true }));
     }
@@ -338,7 +470,7 @@ export class PushNotificationService {
 
   #deliverSignInWait = Effect.fn("PushNotifications.deliverSignInWait")(function* (
     this: PushNotificationService,
-    notice: ProviderSignInWaitNotice,
+    notice: SignInWaitNotice,
     only?: Registration,
   ) {
     const now = this.#now();
@@ -352,13 +484,13 @@ export class PushNotificationService {
       const { stored } = registration;
       const { value, memberId } = stored;
       if (stored.platform !== "android" && stored.value.token === null) continue;
+      const rules = this.#options.memberRules?.(memberId) ?? null;
+      const target = { kind: "sign-in" as const, agentId: notice.agentId, channelId: null };
+      if (rules && !notificationRulesAllow(rules, target, "phone", now, userHidden)) continue;
       const chosen = this.#options.memberLevels?.(memberId);
-      const level = agentNotificationLevel(
-        chosen?.server ?? value.level,
-        chosen?.agents ?? null,
-        notice.agentId,
-        userHidden,
-      );
+      const level = rules
+        ? "all"
+        : agentNotificationLevel(chosen?.server ?? value.level, chosen?.agents ?? null, notice.agentId, userHidden);
       const translate = translateFor(resolveLocale("system", value.locale));
       const content = notificationForSignInWait(notice, agents, translate, level);
       if (!content) continue;
@@ -376,15 +508,123 @@ export class PushNotificationService {
     }
   });
 
+  #deliverUsageLimit = Effect.fn("PushNotifications.deliverUsageLimit")(function* (
+    this: PushNotificationService,
+    event: UsageLimitReachedEvent,
+    only?: Registration,
+  ) {
+    const now = this.#now();
+    const targets = (only ? [only] : [...this.#registrations.values()]).filter((registration) =>
+      this.#reaches(registration, event, event.agentId, { desktopNotifies: true, hostEvent: event, now, only }),
+    );
+    if (!targets.length) return;
+    const agents = this.#options.agents.listAgents();
+    const withoutHostTimeZone = { ...event, resetsAt: null };
+    for (const registration of targets) {
+      const { stored } = registration;
+      const { value, memberId } = stored;
+      if (stored.platform !== "android" && value.token === null) continue;
+      const rules = this.#options.memberRules?.(memberId) ?? null;
+      if (rules && !notificationRulesAllowMutableKind(rules, null, "phone", now)) continue;
+      const level = rules ? "all" : (this.#options.memberLevels?.(memberId).server ?? value.level);
+      const locale = resolveLocale("system", value.locale);
+      const notice = notificationForUsageLimit(
+        withoutHostTimeZone,
+        agents,
+        translateFor(locale),
+        createFormat(locale),
+        level,
+      );
+      if (!notice) continue;
+      const content: PushNotificationContent = {
+        serverId: value.serverId,
+        agentId: notice.agentId,
+        threadId: notice.threadId,
+        kind: USAGE_LIMIT_PUSH_KIND,
+        title: notice.title,
+        body: notice.body,
+      };
+      yield* this.#send(registration, content, notice.body).pipe(
+        Effect.forkIn(this.#scope, { startImmediately: true }),
+      );
+    }
+  });
+
+  #deliverWorkflowNotice = Effect.fn("PushNotifications.deliverWorkflowNotice")(function* (
+    this: PushNotificationService,
+    received: WorkflowPushNotice,
+    only?: Registration,
+  ) {
+    const { notice } = received;
+    const detail = yield* this.#options.workflowDetail?.(notice.workflowId) ?? Effect.succeed(null);
+    const allows = this.#options.workflowAllows;
+    if (!detail || !allows) return;
+    const approval = notice.kind === "approval";
+    const now = this.#now();
+    const targets = (only ? [only] : [...this.#registrations.values()]).filter((registration) => {
+      const { memberId, protocol } = registration.stored;
+      return (
+        registration.capabilities.has(PUSH_NOTIFICATION_WORKFLOWS_CAPABILITY) &&
+        this.#reaches(registration, received, null, {
+          desktopNotifies: true,
+          hostEvent: null,
+          now,
+          only,
+          sendWhileOpen: true,
+        }) &&
+        allows(
+          { memberId, protocol, capabilities: registration.capabilities },
+          detail.graph,
+          approval ? "chat" : "view",
+        )
+      );
+    });
+    for (const registration of targets) {
+      const { stored } = registration;
+      const { value, memberId } = stored;
+      if (stored.platform !== "android" && value.token === null) continue;
+      const rules = this.#options.memberRules?.(memberId) ?? null;
+      const level = this.#options.memberLevels?.(memberId).server ?? value.level;
+      if (rules) {
+        const target = {
+          kind: approval ? ("approval" as const) : ("workflow" as const),
+          agentId: null,
+          channelId: null,
+        };
+        if (!notificationRulesAllow(rules, target, "phone", now)) continue;
+      } else if (approval ? level === "nothing" : level !== "all") continue;
+      const translate = translateFor(resolveLocale("system", value.locale));
+      const fallback = approval ? translate("notification.workflowApproval") : translate("notification.workflowOutput");
+      const content: PushNotificationContent = {
+        serverId: value.serverId,
+        agentId: notice.workflowId,
+        threadId: null,
+        kind: "workflow",
+        title: redactText(value.preview ? notice.workflowTitle : detail.title).trim(),
+        body: (value.preview && plainPreview(redactText(notice.text))) || fallback,
+      };
+      yield* this.#send(registration, content, fallback).pipe(Effect.forkIn(this.#scope, { startImmediately: true }));
+    }
+  });
+
   #reaches(
     registration: Registration,
     received: PushNotice,
-    agentId: string,
-    delivery: { desktopNotifies: boolean; hostEvent: AgentEvent | null; now: number; only: Registration | undefined },
+    agentId: string | null,
+    delivery: {
+      desktopNotifies: boolean;
+      hostEvent: AgentEvent | null;
+      now: number;
+      only: Registration | undefined;
+      sendWhileOpen?: boolean;
+      sideThread?: boolean;
+    },
   ): boolean {
     const { value, memberId, protocol, sessionId } = registration.stored;
     const { now } = delivery;
-    if (!value.away && registration.connected) {
+    const callThread = voiceCallThread(received);
+    if (agentId !== null && callThread !== null && this.#inVoiceCall(sessionId, agentId, callThread, now)) return false;
+    if (!value.away && registration.connected && !delivery.sendWhileOpen) {
       if (!delivery.only) this.#hold(registration, received, now);
       return false;
     }
@@ -393,13 +633,18 @@ export class PushNotificationService {
       this.remove(sessionId);
       return false;
     }
-    if (this.#options.hiddenAgentIds(protocol, registration.capabilities, memberId).has(agentId)) return false;
-    const used = delivery.desktopNotifies
+    if (agentId !== null && this.#options.hiddenAgentIds(protocol, registration.capabilities, memberId).has(agentId))
+      return false;
+    const rules = this.#options.memberRules?.(memberId) ?? null;
+    const awayAfterMs = rules ? notificationRulesAwayAfterMs(rules) : this.#awayAfterMs;
+    if (awayAfterMs === null) return true;
+    const desktopNotifies = delivery.desktopNotifies || (rules !== null && delivery.sideThread === true);
+    const used = desktopNotifies
       ? this.#lastUseElsewhere(memberId, sessionId)
       : this.#options.lastUseElsewhere(memberId, sessionId);
     return !(
-      (used !== null && now - used < this.#awayAfterMs) ||
-      this.#options.atHostComputer(memberId, delivery.hostEvent)
+      (used !== null && now - used < awayAfterMs) ||
+      this.#options.atHostComputer(memberId, delivery.hostEvent, awayAfterMs)
     );
   }
 
@@ -421,8 +666,10 @@ export class PushNotificationService {
         .pipe(Effect.catch(() => Effect.succeed(null)));
       messages = page?.messages ?? null;
     }
-    const text = messages ? latestTurnAnswer(messages, event.turnId)?.text : undefined;
-    return text && !isNoUpdateAnswer(text) ? text : null;
+    const message = messages ? latestTurnAnswer(messages, event.turnId) : undefined;
+    return message?.text && !isNoUpdateAnswer(message.text)
+      ? { id: message.id, text: message.text, createdAt: message.createdAt }
+      : null;
   });
 
   #send = Effect.fn("PushNotifications.send")(function* (
@@ -432,10 +679,21 @@ export class PushNotificationService {
     shortBody: string,
   ) {
     const { stored, keys } = registration;
-    let sealed = sealPushNotification(content, keys, this.#options.randomBytes(LIVE_ACTIVITY_NONCE_BYTES));
+    const seal = (payload: PushNotificationContent) =>
+      sealPushNotification(payload, keys, this.#options.randomBytes(LIVE_ACTIVITY_NONCE_BYTES));
+    const {
+      messageId: _messageId,
+      createdAt: _createdAt,
+      previewText: _previewText,
+      previewTruncated: _previewTruncated,
+      ...withoutPreview
+    } = content;
+    let sealed = seal(content);
+    if (sealed.length > NOTIFICATION_SEALED_LIMIT && content.previewText !== undefined) {
+      sealed = fitPushPreviewText(content, seal) ?? seal(withoutPreview);
+    }
     if (sealed.length > NOTIFICATION_SEALED_LIMIT) {
-      const short = { ...content, title: content.title.slice(0, 64), body: shortBody };
-      sealed = sealPushNotification(short, keys, this.#options.randomBytes(LIVE_ACTIVITY_NONCE_BYTES));
+      sealed = seal({ ...withoutPreview, title: withoutPreview.title.slice(0, 64), body: shortBody });
     }
     const request = relayRequest(stored, sealed, Math.floor(this.#now() / 1_000));
     if (!request) return;
@@ -504,14 +762,22 @@ export class PushNotificationService {
     registration.held = [];
     if (!held.length) return;
     const snapshot = this.#options.agents.getRuntimeSnapshot();
-    const reads = this.#options.agents.listConversationReads(
-      memberId,
-      markerExclusionsForCapabilities(registration.capabilities),
-    );
+    const exclusions = markerExclusionsForCapabilities(registration.capabilities);
+    const reads = this.#options.agents.listConversationReads(memberId, exclusions);
+    const threadReads = new Map<string, readonly AgentTaskReadState[]>();
+    const threadUnread = (agentId: string, taskId: string): boolean | null => {
+      let agentReads = threadReads.get(agentId);
+      if (!agentReads) {
+        agentReads = this.#options.agents.listTaskReads(agentId, memberId, exclusions);
+        threadReads.set(agentId, agentReads);
+      }
+      const read = agentReads.find((candidate) => candidate.taskId === taskId);
+      return read ? read.unreadCount > 0 : null;
+    };
     const agents = this.#options.agents.listAgents();
     const sawScreen = registration.connected;
     for (const { event } of held) {
-      const unseen = heldEventUnseen(event, snapshot, reads, agents);
+      const unseen = heldEventUnseen(event, snapshot, reads, agents, threadUnread);
       if (unseen === false || (unseen === null && sawScreen)) continue;
       yield* this.#deliver(event, registration);
     }
@@ -538,8 +804,17 @@ export class PushNotificationService {
     if (this.#listening) return;
     this.#options.agents.on("event", this.#listener);
     this.#options.signInWaits?.on("signInWait", this.#signInListener);
+    this.#options.signInWaits?.on("mcpSignInWait", this.#mcpSignInListener);
+    this.#options.workflowNotices?.on("notice", this.#workflowListener);
+    this.#options.taskReports?.on("taskReportShown", this.#taskReportListener);
     this.#listening = true;
   }
+}
+
+function voiceCallThread(received: PushNotice): string | null {
+  if (received.type === "turn-completed") return received.threadId;
+  if (received.type === "thread-turn-completed" || received.type === "task-report-shown") return received.turn.threadId;
+  return null;
 }
 
 function soundOf(value: StoredPushRegistration["value"]): NotificationSound | null {
@@ -565,8 +840,13 @@ function heldEventUnseen(
   snapshot: ReturnType<PushNotificationAgents["getRuntimeSnapshot"]>,
   reads: ReturnType<PushNotificationAgents["listConversationReads"]>,
   agents: readonly AgentSummary[],
+  threadUnread: (agentId: string, taskId: string) => boolean | null,
 ): boolean | null {
-  if (event.type === "error" || event.type === "thread-turn-completed") return null;
+  if (event.type === "error") return null;
+  if (event.type === "task-report-shown") return (reads[event.turn.agentId]?.unreadCount ?? 0) > 0;
+  if (event.type === "thread-turn-completed") {
+    return event.turn.status === "completed" ? threadUnread(event.turn.agentId, event.taskId) : null;
+  }
   if (event.type === "provider-sign-in-wait") return true;
   if (event.type !== "turn-completed") return true;
   if (event.status !== "completed") {
@@ -605,6 +885,45 @@ function eventSubject(event: AgentEvent, sideThread: boolean): PushNotificationS
     default:
       return null;
   }
+}
+
+const PUSH_PREVIEW_TEXT_LIMIT = 1_500;
+
+function trimPushPreviewText(text: string): { text: string; truncated: boolean } | undefined {
+  const trimmed = text.trim();
+  if (!trimmed) return undefined;
+  const characters = Array.from(trimmed);
+  if (characters.length <= PUSH_PREVIEW_TEXT_LIMIT) return { text: trimmed, truncated: false };
+  return {
+    text: `${characters
+      .slice(0, PUSH_PREVIEW_TEXT_LIMIT - 1)
+      .join("")
+      .trimEnd()}…`,
+    truncated: true,
+  };
+}
+
+function fitPushPreviewText(
+  content: PushNotificationContent,
+  seal: (payload: PushNotificationContent) => string,
+): string | null {
+  if (!content.previewText) return null;
+  const characters = Array.from(content.previewText);
+  let low = 1;
+  let high = characters.length - 1;
+  let best: string | null = null;
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    const candidate = `${characters.slice(0, mid).join("").trimEnd()}…`;
+    const sealed = seal({ ...content, previewText: candidate, previewTruncated: true });
+    if (sealed.length <= NOTIFICATION_SEALED_LIMIT) {
+      best = sealed;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return best;
 }
 
 export class PushNotificationSendFailure extends Schema.TaggedError<PushNotificationSendFailure>()(

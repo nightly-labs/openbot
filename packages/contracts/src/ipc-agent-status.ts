@@ -37,6 +37,7 @@ export interface AgentProviderStatus {
   otherCliVersion?: string;
   restartPending?: boolean;
   endpointsPending?: boolean;
+  endpointsWaitFor?: string[];
   apiKeyInUse?: boolean;
   lastError?: string | null;
   lastErrorAt?: number;
@@ -98,9 +99,18 @@ export function withModelSources(status: AgentStatus, sources: readonly Provider
   };
 }
 
+export const PROVIDER_ACCOUNT_POOL_STRATEGIES = ["fillFirst", "spread"] as const;
+export type ProviderAccountPoolStrategy = (typeof PROVIDER_ACCOUNT_POOL_STRATEGIES)[number];
+
+export function isProviderAccountPoolStrategy(value: unknown): value is ProviderAccountPoolStrategy {
+  return PROVIDER_ACCOUNT_POOL_STRATEGIES.some((strategy) => strategy === value);
+}
+
 export interface ProviderAccountPool {
   leftOut: string[];
   inUse: string | null;
+  strategy?: ProviderAccountPoolStrategy;
+  accountModels?: true;
 }
 
 export const DEFAULT_PROVIDER_ACCOUNT_ID = "default";
@@ -111,7 +121,8 @@ export function isProviderAccountId(value: unknown): value is string {
   return typeof value === "string" && PROVIDER_ACCOUNT_ID.test(value);
 }
 
-export const MAX_PROVIDER_ACCOUNTS = 20;
+export const MAX_PROVIDER_ACCOUNTS = 100;
+export const MAX_ENDPOINT_WAIT_AGENTS = 20;
 
 export const PROVIDER_ACCOUNT_STATES = ["connected", "connecting", "checking", "signed-out", "error"] as const;
 export type ProviderAccountState = (typeof PROVIDER_ACCOUNT_STATES)[number];
@@ -122,6 +133,7 @@ export interface ProviderAccountStatus {
   email: string | null;
   state: ProviderAccountState;
   message: string | null;
+  usesApiKey?: boolean;
   models?: AgentModelOption[];
 }
 
@@ -135,6 +147,7 @@ export function isProviderAccountStatus(value: unknown): value is ProviderAccoun
     isNullableBoundedString(value.email, INPUT_LIMITS.email) &&
     isBoundedString(value.state, INPUT_LIMITS.identifier) &&
     isNullableBoundedString(value.message, INPUT_LIMITS.messageText) &&
+    (value.usesApiKey === undefined || typeof value.usesApiKey === "boolean") &&
     (value.models === undefined || (Array.isArray(value.models) && value.models.every(isAgentModelOption)))
   );
 }
@@ -157,6 +170,10 @@ function isAgentProviderStatus(value: unknown): value is AgentProviderStatus {
     (value.off === undefined || typeof value.off === "boolean") &&
     (value.restartPending === undefined || typeof value.restartPending === "boolean") &&
     (value.endpointsPending === undefined || typeof value.endpointsPending === "boolean") &&
+    (value.endpointsWaitFor === undefined ||
+      (Array.isArray(value.endpointsWaitFor) &&
+        value.endpointsWaitFor.length <= MAX_ENDPOINT_WAIT_AGENTS &&
+        value.endpointsWaitFor.every((agentId) => isBoundedString(agentId, INPUT_LIMITS.identifier)))) &&
     (value.apiKeyInUse === undefined || typeof value.apiKeyInUse === "boolean") &&
     (value.lastError === undefined || isNullableBoundedString(value.lastError, INPUT_LIMITS.messageText)) &&
     (value.lastErrorAt === undefined || isFiniteNumber(value.lastErrorAt)) &&
@@ -176,7 +193,9 @@ export function isProviderAccountPool(value: unknown): value is ProviderAccountP
     Array.isArray(value.leftOut) &&
     value.leftOut.length <= MAX_PROVIDER_ACCOUNTS &&
     value.leftOut.every(isProviderAccountId) &&
-    (value.inUse === null || isProviderAccountId(value.inUse))
+    (value.inUse === null || isProviderAccountId(value.inUse)) &&
+    (value.strategy === undefined || isProviderAccountPoolStrategy(value.strategy)) &&
+    (value.accountModels === undefined || value.accountModels === true)
   );
 }
 
@@ -238,6 +257,13 @@ export interface AccountUsageLimit {
   sharedQuotaWith?: AgentProviderId;
   creditsAvailable?: boolean;
   readFailed?: true;
+  readFailedReason?: AccountUsageReadFailedReason;
+}
+
+export type AccountUsageReadFailedReason = "accountVerification";
+
+export function isAccountUsageReadFailedReason(value: unknown): value is AccountUsageReadFailedReason {
+  return value === "accountVerification";
 }
 
 export interface AccountUsage {
@@ -262,7 +288,9 @@ export function isAccountUsage(value: unknown): value is AccountUsage {
             limit.groups.every(isAccountUsageGroup))) &&
         (limit.sharedQuotaWith === undefined || isAgentProvider(limit.sharedQuotaWith)) &&
         (limit.creditsAvailable === undefined || typeof limit.creditsAvailable === "boolean") &&
-        (limit.readFailed === undefined || limit.readFailed === true),
+        (limit.readFailed === undefined || limit.readFailed === true) &&
+        (limit.readFailedReason === undefined ||
+          (limit.readFailed === true && isAccountUsageReadFailedReason(limit.readFailedReason))),
     )
   );
 }
@@ -375,6 +403,7 @@ export interface SetProviderAccountPoolInput {
   provider: AgentProviderId;
   enabled: boolean;
   leftOut: string[];
+  strategy?: ProviderAccountPoolStrategy;
 }
 
 export interface SetLiveVoiceAccountInput {

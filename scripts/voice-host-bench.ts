@@ -11,15 +11,20 @@ import { openScribeSocket } from "../src/main/voice-cloud-stream";
 import {
   BARK_PLUS_MODEL_DIRECTORY,
   COHERE_TRANSCRIBE_MODEL_DIRECTORY,
+  PARAKEET_ULTRA_MODEL_DIRECTORY,
   PARAKEET_UNIFIED_MODEL_DIRECTORY,
+  QWEN3_ASR_MODEL_DIRECTORY,
+  SENSE_VOICE_MODEL_DIRECTORY,
   SPEECH_SESSION_CONFIG,
   SUPERTONIC_MODEL_DIRECTORY,
   TRANSCRIPTION_SESSION_CONFIGS,
   transcriptionHostThreads,
   VOICE_RUNTIME_ADDON,
   VOICE_SESSION_CONFIGS,
+  VOICE_SPEECH_DETECTOR,
   type VoiceSessionConfig,
   WHISPER_TURBO_MODEL_DIRECTORY,
+  ZIPFORMER_THAI_MODEL_DIRECTORY,
 } from "../src/main/voice-model-service";
 import { VoicePreferenceStore } from "../src/main/voice-preference-store";
 import type {
@@ -47,9 +52,14 @@ const MODEL_DIRECTORIES: Record<LocalVoiceModelId, string> = {
   "bark-3.0-plus": join(RESOURCES_ROOT, BARK_PLUS_MODEL_DIRECTORY),
   "whisper-turbo": join(RESOURCES_ROOT, WHISPER_TURBO_MODEL_DIRECTORY),
   "cohere-transcribe-03-2026": join(RESOURCES_ROOT, COHERE_TRANSCRIBE_MODEL_DIRECTORY),
+  "parakeet-ultra": join(RESOURCES_ROOT, PARAKEET_ULTRA_MODEL_DIRECTORY),
+  "qwen3-asr-0.6b": join(RESOURCES_ROOT, QWEN3_ASR_MODEL_DIRECTORY),
+  "sense-voice-small": join(RESOURCES_ROOT, SENSE_VOICE_MODEL_DIRECTORY),
+  "zipformer-thai": join(RESOURCES_ROOT, ZIPFORMER_THAI_MODEL_DIRECTORY),
 };
 const PCM_FROM_JSON = `data:text/javascript,process.prependListener("message",(m)=>{if(m&&typeof m==="object"&&Array.isArray(m.pcm))m.pcm=Uint8Array.from(m.pcm)});`;
-const IDLE_STOP_LIMIT_MS = 90_000;
+const TRANSCRIPTION_IDLE_STOP_LIMIT_MS = 330_000;
+const SPEECH_IDLE_STOP_LIMIT_MS = 90_000;
 
 const CLIPS: readonly { name: string; text: string }[] = [
   { name: "short", text: "Open the settings." },
@@ -190,6 +200,7 @@ async function benchTranscription(
       leadingSilenceSamples: 0,
       numThreads,
       sessionConfig,
+      speechDetector: join(RUNTIME, VOICE_SPEECH_DETECTOR),
       pcm,
     };
     return host.request({ ...request, pcm: Array.from(pcm) });
@@ -283,10 +294,10 @@ function speechResponse(message: unknown): VoiceSpeechResponse {
   return { id: message.id, pcm: Uint8Array.from(bytes), sampleRate };
 }
 
-function exitAfterReply(exit: Promise<void>): Promise<number> {
+function exitAfterReply(exit: Promise<void>, limitMs: number): Promise<number> {
   const repliedAt = Date.now();
   return new Promise<number>((resolveStop, reject) => {
-    const timer = setTimeout(() => reject(new Error("The idle host did not stop.")), IDLE_STOP_LIMIT_MS);
+    const timer = setTimeout(() => reject(new Error("The idle host did not stop.")), limitMs);
     void exit.then(() => {
       clearTimeout(timer);
       resolveStop(Date.now() - repliedAt);
@@ -359,14 +370,16 @@ async function checkIdleStop(modelId: LocalVoiceModelId, temporary: string, clip
     },
   });
   try {
-    await Effect.runPromise(transcriptionService.setSettings({ modelId, language: "automatic" }));
+    await Effect.runPromise(
+      transcriptionService.setSettings({ modelId, language: "automatic", preferredLanguages: null }),
+    );
     const { text } = await Effect.runPromise(transcriptionService.transcribe(wav(clip)));
     if (!exits.transcription) throw new Error("The transcription service started no host.");
-    const checks = [exitAfterReply(exits.transcription)];
+    const checks = [exitAfterReply(exits.transcription, TRANSCRIPTION_IDLE_STOP_LIMIT_MS)];
     if (speech) {
       const audio = await Effect.runPromise(speechService.speak({ text: SPEECH_TEXT, language: "en" }));
       if (!exits.speech || audio.pcm.byteLength === 0) throw new Error("The speech service read nothing aloud.");
-      checks.push(exitAfterReply(exits.speech));
+      checks.push(exitAfterReply(exits.speech, SPEECH_IDLE_STOP_LIMIT_MS));
     }
     const [transcriptionStopMs, speechStopMs] = await Promise.all(checks);
     return { transcribedText: text, transcriptionStopMs, speechStopMs: speechStopMs ?? null };

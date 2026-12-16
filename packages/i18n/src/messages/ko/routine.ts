@@ -115,8 +115,8 @@ export const messages = {
   "routine.history.ignored.eventType": "무시됨: 다른 이벤트 유형",
   "routine.history.ignored.filter": "무시됨: 필터와 일치하지 않음",
   "routine.history.ignored.inactive": "무시됨: 루틴이 일시 정지됨",
-  "routine.history.skipped": { other: "{count}회 건너뜀: OpenBot이 닫혀 있었음" },
-  "routine.history.skippedMore": { other: "{count}회 넘게 건너뜀: OpenBot이 닫혀 있었음" },
+  "routine.history.skipped": { other: "{count}회 건너뜀: 예정 시간에 실행되지 않음" },
+  "routine.history.skippedMore": { other: "{count}회 넘게 건너뜀: 예정 시간에 실행되지 않음" },
   "routine.history.ranLate": "{time}에 늦게 실행됨",
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "웹훅 요청을 불러올 수 없어요.",
@@ -277,6 +277,10 @@ export const messages = {
   "routine.webhook.urlPending": "엔드포인트를 만드는 중…",
   "routine.webhook.urlPendingOffline": "호스트가 릴레이에 연결되면 표시돼요.",
   "routine.webhook.relayOffline": "호스트가 오프라인이에요. 연결될 때까지 이 엔드포인트로 보낸 요청은 실패해요.",
+  "routine.webhook.hostRemoved":
+    "이 OpenBot이 계정에서 삭제되어 이 엔드포인트가 더 이상 작동하지 않아요. 다시 연결해서 새 엔드포인트를 받고, 보내는 쪽에 알려 주세요.",
+  "routine.webhook.connectAgain": "다시 연결",
+  "routine.webhook.connectAgainFailed": "이 OpenBot을 다시 연결하지 못했어요. 다시 시도하세요.",
   "routine.webhook.events": "이벤트",
   "routine.webhook.filterEvents": "이벤트 필터",
   "routine.webhook.eventsAll": "모든 이벤트",
@@ -296,6 +300,10 @@ export const messages = {
   "routine.webhook.secretWarning": "지금 이 시크릿을 복사하세요. 다시 표시되지 않아요.",
   "routine.webhook.secretHidden": "숨김",
   "routine.webhook.copySecret": "시크릿 복사",
+  "routine.webhook.secretUrl": "시크릿 포함 URL",
+  "routine.webhook.copySecretUrl": "시크릿 포함 URL 복사",
+  "routine.webhook.secretUrlHint":
+    "OpenBot 서명을 만들 수 없는 발신자(예: Tally, Gumroad)에게 이 URL을 주세요. 모든 JSON 본문이나 폼 본문을 받습니다.",
   "routine.webhook.regenerateSecret": "서명 시크릿 다시 생성",
   "routine.webhook.regenerateTitle": "서명 시크릿을 다시 생성할까요?",
   "routine.webhook.regenerateDescription":
@@ -318,7 +326,7 @@ export const messages = {
   "routine.webhook.secretGiven": "{name}에게 새 서명 시크릿을 전달했어요.",
   "routine.webhook.stepDone": "완료",
   "routine.webhook.stepUrl": "엔드포인트를 발신 서비스에 복사",
-  "routine.webhook.stepUrlHint": "발신자는 최대 64 KiB의 JSON 본문으로 POST 요청을 보내요.",
+  "routine.webhook.stepUrlHint": "발신자는 최대 512 KiB의 JSON 본문으로 POST 요청을 보내요.",
   "routine.webhook.saveForUrl": "저장하고 엔드포인트 받기",
   "routine.webhook.stepSecret": "서명 시크릿을 발신자에 추가",
   "routine.webhook.stepSecretHint":
@@ -350,6 +358,11 @@ export const messages = {
   "routine.settings.missedPolicy.runOnce": "OpenBot을 열 때 한 번 실행",
   "routine.settings.runInThread": "별도 스레드에서 실행",
   "routine.settings.runInSaveFailed": "루틴은 저장됐지만 별도 스레드 설정은 저장되지 않았어요. 다시 시도해 주세요.",
+  "routine.settings.checkScript.label": "확인 스크립트",
+  "routine.settings.checkScript.help":
+    "예약된 실행 전마다 OpenBot이 에이전트의 scripts 폴더에서 이 스크립트를 실행해요. 스크립트가 새로운 것을 찾지 못하면 모델 없이 실행이 끝나요.",
+  "routine.settings.checkScript.remove": "스크립트 제거",
+  "routine.settings.checkScript.removeFailed": "확인 스크립트를 제거하지 못했어요. 다시 시도해 주세요.",
   "routine.settings.resultDestination": "답변 보낼 곳",
   "routine.settings.resultDestination.none": "이 채팅에만",
   "routine.settings.resultDestination.place": "{connection} · {place}",
@@ -362,4 +375,12 @@ export const messages = {
   "routine.settings.discardDescription": "이 루틴에서 저장하지 않은 변경 사항이 사라져요.",
   "routine.settings.discardConfirm": "변경 사항 취소",
   "routine.settings.keepEditing": "계속 편집",
+  "routine.webhook.domainUse": "내 도메인 사용",
+  "routine.webhook.domainChange": "도메인 변경",
+  "routine.webhook.domainLabel": "웹훅 도메인",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "이 도메인의 프록시는 각 요청을 변경하지 않고 hooks.openbot.run으로 보내야 합니다. 이 서버의 모든 웹훅 엔드포인트가 이 도메인을 사용합니다. 기본 도메인을 사용하려면 비워 두세요.",
+  "routine.webhook.domainChecking": "도메인을 확인하는 중…",
+  "routine.webhook.domainFailed": "도메인을 저장하지 못했습니다.",
 } as const satisfies PartialTranslation<typeof source>;

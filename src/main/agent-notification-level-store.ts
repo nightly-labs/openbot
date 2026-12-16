@@ -19,11 +19,21 @@ interface MemberLevels {
 
 const NO_LEVELS: MemberLevels = { server: null, agents: {} };
 
+export type LegacyNotificationLevelChange =
+  | { scope: "server"; level: ServerNotificationLevel | null }
+  | { scope: "agent"; agentId: string; level: ServerNotificationLevel | null };
+
+export type LegacyNotificationLevelObserver = (
+  key: string,
+  change: LegacyNotificationLevelChange,
+) => Effect.Effect<void, PreferenceFileFailure>;
+
 export class AgentNotificationLevelStore {
   readonly #path: string;
   #members: Readonly<Record<string, MemberLevels>> = {};
   #writes = Semaphore.makeUnsafe(1);
   readonly #listeners = new Set<(key: string) => void>();
+  #legacyObserver: LegacyNotificationLevelObserver | null = null;
 
   constructor(path: string) {
     this.#path = path;
@@ -37,6 +47,10 @@ export class AgentNotificationLevelStore {
       } else if (!isMissingFileError(loaded.failure.cause) && !(loaded.failure.cause instanceof SyntaxError))
         return yield* loaded.failure;
     });
+  }
+
+  observeLegacyWrites(observer: LegacyNotificationLevelObserver): void {
+    this.#legacyObserver = observer;
   }
 
   subscribe(listener: (key: string) => void): () => void {
@@ -75,6 +89,7 @@ export class AgentNotificationLevelStore {
       return { ...members, [key]: { server: current.server, agents: kept } };
     });
     this.#changed(key);
+    yield* this.#observe(key, { scope: "agent", agentId, level });
     return this.snapshot(key);
   });
 
@@ -87,6 +102,20 @@ export class AgentNotificationLevelStore {
       ...members,
       [key]: { server: level, agents: (members[key] ?? NO_LEVELS).agents },
     }));
+    this.#changed(key);
+    yield* this.#observe(key, { scope: "server", level });
+    return this.snapshot(key);
+  });
+
+  readonly replace = Effect.fn("AgentNotificationLevels.replace")(function* (
+    this: AgentNotificationLevelStore,
+    key: string,
+    snapshot: AgentNotificationLevelsSnapshot,
+  ) {
+    const agents = Object.fromEntries(
+      snapshot.agents.slice(-AGENT_NOTIFICATION_LEVEL_LIMIT).map((entry) => [entry.agentId, entry.level]),
+    );
+    yield* this.#update((members) => ({ ...members, [key]: { server: snapshot.server, agents } }));
     this.#changed(key);
     return this.snapshot(key);
   });
@@ -101,6 +130,10 @@ export class AgentNotificationLevelStore {
       return rest;
     });
   });
+
+  #observe(key: string, change: LegacyNotificationLevelChange): Effect.Effect<void, PreferenceFileFailure> {
+    return this.#legacyObserver?.(key, change) ?? Effect.void;
+  }
 
   #changed(key: string): void {
     for (const listener of this.#listeners) listener(key);

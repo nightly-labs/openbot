@@ -1,11 +1,35 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import { type BrowserControlState, canAdministerServer, type TeamRole } from "@openbot/contracts/ipc";
+import {
+  type BrowserControlState,
+  type BrowserTab,
+  browserElementNotes,
+  browserHttpSignInPrompts,
+  canAdministerServer,
+  type TeamRole,
+} from "@openbot/contracts/ipc";
 import { type DynamicRecord, isBoolean } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
+import {
+  BROWSER_ELEMENT_NOTES_CAPABILITY,
+  BROWSER_ELEMENT_NOTES_ROUTES,
+  decodeBrowserElementNotesChange,
+  decodeBrowserElementNotesTakeRequest,
+} from "@openbot/contracts/team-protocol/browser-element-notes-v1";
+import {
+  BROWSER_HTTP_SIGN_IN_CAPABILITY,
+  BROWSER_HTTP_SIGN_IN_ROUTES,
+  decodeBrowserHttpSignInAnswer,
+} from "@openbot/contracts/team-protocol/browser-http-sign-in-v1";
 import {
   BROWSER_PAGE_STATE_CAPABILITY,
   BROWSER_PAGE_STATE_ROUTES,
 } from "@openbot/contracts/team-protocol/browser-page-state-v1";
+import {
+  BROWSER_PERMISSIONS_CAPABILITY,
+  BROWSER_PERMISSIONS_ROUTES,
+  browserPermissionRequests,
+  decodeBrowserPermissionAnswer,
+} from "@openbot/contracts/team-protocol/browser-permissions-v1";
 import {
   BROWSER_SIGN_IN_STORAGE_CAPABILITY,
   BROWSER_SIGN_IN_STORAGE_ROUTES,
@@ -36,6 +60,39 @@ export interface BrowserRouteDependencies {
   browser: TeamApiBrowser;
   browserView?: TeamApiBrowserView | undefined;
   blockedAgentIds: () => ReadonlySet<string>;
+}
+
+const TEAM_BROWSER_TAB_TITLE_LIMIT = 2_000;
+
+export function teamBrowserTabs(tabs: BrowserTab[]): BrowserTab[] {
+  return tabs.every(fitsTeamBrowserTab) ? tabs : tabs.map(teamBrowserTab);
+}
+
+function teamBrowserTab(tab: BrowserTab): BrowserTab {
+  if (fitsTeamBrowserTab(tab)) return tab;
+  return {
+    ...tab,
+    title: tab.title.length > TEAM_BROWSER_TAB_TITLE_LIMIT ? wholeCharactersCut(tab.title) : tab.title,
+    url: tab.url.length > INPUT_LIMITS.browserUrl ? urlOrigin(tab.url) : tab.url,
+  };
+}
+
+function fitsTeamBrowserTab(tab: BrowserTab): boolean {
+  return tab.title.length <= TEAM_BROWSER_TAB_TITLE_LIMIT && tab.url.length <= INPUT_LIMITS.browserUrl;
+}
+
+function wholeCharactersCut(text: string): string {
+  let cut = "";
+  for (const { segment } of new Intl.Segmenter().segment(text)) {
+    if (cut.length + segment.length > TEAM_BROWSER_TAB_TITLE_LIMIT) break;
+    cut += segment;
+  }
+  return cut;
+}
+
+function urlOrigin(url: string): string {
+  const origin = URL.parse(url)?.origin;
+  return origin && origin !== "null" ? origin : "";
 }
 
 export function hiddenTabTest(
@@ -84,14 +141,11 @@ export async function routeBrowser(
   };
 
   if (method === "GET" && url.pathname === TEAM_API_ROUTES.browser.tabs) {
-    return json(
-      200,
-      browser.listTabs().filter((tab) => !hidden(tab.id)),
-    );
+    return json(200, teamBrowserTabs(browser.listTabs().filter((tab) => !hidden(tab.id))));
   }
   if (method === "GET" && url.pathname === TEAM_API_ROUTES.browser.display) {
     const display = browser.getDisplayState();
-    const tabs = display.tabs.filter((tab) => !hidden(tab.id));
+    const tabs = teamBrowserTabs(display.tabs.filter((tab) => !hidden(tab.id)));
     const activeTabId = tabs.some((tab) => tab.id === display.activeTabId) ? display.activeTabId : null;
     return json(200, { tabs, activeTabId });
   }
@@ -105,17 +159,15 @@ export async function routeBrowser(
     const ownerAgentId = nullableString(body, "ownerAgentId");
     if (ownerAgentId !== null && blockedAgentIds().has(ownerAgentId))
       throw new HttpError(404, sourceText("error.team.agentNotFound"));
-    return json(
-      201,
-      await runCauseEffect(
-        browser.open(
-          stringField(body, "url", false, INPUT_LIMITS.browserUrl),
-          nullableString(body, "ownerThreadId"),
-          ownerAgentId,
-          focus,
-        ),
+    const opened = await runCauseEffect(
+      browser.open(
+        stringField(body, "url", false, INPUT_LIMITS.browserUrl),
+        nullableString(body, "ownerThreadId"),
+        ownerAgentId,
+        focus,
       ),
     );
+    return json(201, teamBrowserTab(opened));
   }
   if (method === "POST" && url.pathname === TEAM_API_ROUTES.browser.activate) {
     const body = await readJson(request);
@@ -201,6 +253,65 @@ export async function routeBrowser(
         .filter((tab) => !hidden(tab.id))
         .map((tab) => ({ tabId: tab.id, canGoBack: tab.canGoBack === true, canGoForward: tab.canGoForward === true })),
     });
+  }
+
+  if (method === "POST" && Object.values(BROWSER_PERMISSIONS_ROUTES).some((path) => path === url.pathname)) {
+    if (!capabilities.has(BROWSER_PERMISSIONS_CAPABILITY))
+      throw new HttpError(400, sourceText("error.backend.browserPermissionsUnsupported"));
+    const body = await readJson(request);
+    if (url.pathname === BROWSER_PERMISSIONS_ROUTES.answer) {
+      const answer = decodeBrowserPermissionAnswer({ ...body, tabId: tabId(body) });
+      if (answer.allow && !answer.location)
+        throw new HttpError(400, sourceText("error.backend.browserLocationRequired"));
+      await runCauseEffect(browser.answerPermission(answer));
+    }
+    return json(200, {
+      requests: browserPermissionRequests(browser.listTabs().filter((tab) => !hidden(tab.id))),
+    });
+  }
+
+  if (method === "POST" && Object.values(BROWSER_HTTP_SIGN_IN_ROUTES).some((path) => path === url.pathname)) {
+    if (!capabilities.has(BROWSER_HTTP_SIGN_IN_CAPABILITY))
+      throw new HttpError(400, sourceText("error.backend.browserHttpSignInUnsupported"));
+    const body = await readJson(request);
+    if (url.pathname === BROWSER_HTTP_SIGN_IN_ROUTES.answer) {
+      const id = tabId(body);
+      let answer: ReturnType<typeof decodeBrowserHttpSignInAnswer>;
+      try {
+        answer = decodeBrowserHttpSignInAnswer({ ...body, tabId: id });
+      } catch {
+        throw new HttpError(400, "Invalid browser HTTP sign-in answer.");
+      }
+      await runCauseEffect(browser.answerHttpSignIn(answer));
+    }
+    return json(200, { tabs: browserHttpSignInPrompts(browser.listTabs().filter((tab) => !hidden(tab.id))) });
+  }
+
+  if (method === "POST" && Object.values(BROWSER_ELEMENT_NOTES_ROUTES).some((path) => path === url.pathname)) {
+    if (!capabilities.has(BROWSER_ELEMENT_NOTES_CAPABILITY))
+      throw new HttpError(400, sourceText("error.backend.browserElementNotesUnavailable"));
+    const body = await readJson(request);
+    if (url.pathname === BROWSER_ELEMENT_NOTES_ROUTES.take) {
+      const id = tabId(body);
+      let take: ReturnType<typeof decodeBrowserElementNotesTakeRequest>;
+      try {
+        take = decodeBrowserElementNotesTakeRequest({ ...body, tabId: id });
+      } catch {
+        throw new HttpError(400, "Invalid browser element notes request.");
+      }
+      return json(200, { notes: await runCauseEffect(browser.takeElementNotes(take.tabId)) });
+    }
+    if (url.pathname === BROWSER_ELEMENT_NOTES_ROUTES.change) {
+      const id = tabId(body);
+      let change: ReturnType<typeof decodeBrowserElementNotesChange>;
+      try {
+        change = decodeBrowserElementNotesChange({ ...body, tabId: id });
+      } catch {
+        throw new HttpError(400, "Invalid browser element notes request.");
+      }
+      await runCauseEffect(browser.changeElementNotes(change));
+    }
+    return json(200, { tabs: browserElementNotes(browser.listTabs().filter((tab) => !hidden(tab.id))) });
   }
 
   if (method === "POST" && url.pathname === BROWSER_SIGN_IN_ROUTES.import) {

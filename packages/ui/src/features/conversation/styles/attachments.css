@@ -45,6 +45,13 @@
   gap: var(--openbot-space-1-5);
 }
 
+[data-slot="bubble"][data-variant="ghost"]
+  > [data-slot="bubble-content"]
+  > .message-content-resize:first-child:has(> .message-content-blocks:empty)
+  + .message-attachments-group {
+  margin-top: 0;
+}
+
 .message-attachments-group .message-attachments {
   width: 100%;
   margin-top: 0;
@@ -120,7 +127,6 @@
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .attachment-open-button:focus-visible,
@@ -151,7 +157,15 @@
   width: var(--openbot-control-xs);
 }
 
-.attachment-download-stop .ui-radial-progress-chart {
+.attachment-download-progress {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+}
+
+.attachment-download-stop .ui-radial-progress-chart,
+.attachment-download-progress .ui-radial-progress-chart {
   width: 100%;
   height: 100%;
 }
@@ -264,7 +278,7 @@
   height: var(--openbot-control-sm);
 }
 
-.message-attachment[data-media] .attachment-open-button svg {
+.message-attachment[data-media] .attachment-open-button > svg {
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
 }

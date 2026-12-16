@@ -66,8 +66,6 @@
         "noUselessTypeConstraint": "error"
       },
       "nursery": {
-        "noFloatingPromises": "error",
-        "noMisleadingReturnType": "error",
         "noUnsafeTypeAssertion": "error",
         "useReduceTypeParameter": "error"
       },
@@ -78,7 +76,6 @@
       "suspicious": {
         "noExplicitAny": "error",
         "noFocusedTests": "error",
-        "noImportCycles": "error",
         "noSkippedTests": "warn"
       }
     }
@@ -333,12 +330,12 @@
             "noRestrictedImports": {
               "level": "error",
               "options": {
-                "paths": {
-                  "lucide-react-native": {
-                    "allowImportNames": ["LucideIcon", "LucideProps"],
-                    "message": "Metro does not remove unused exports, so this index adds every icon to the mobile bundle. Import one icon from \"lucide-react-native/icons/<name>\"."
+                "patterns": [
+                  {
+                    "group": ["lucide-react-native", "lucide-react-native/**"],
+                    "message": "Import OpenBot icons and their types from @/shared/ui/icons."
                   }
-                }
+                ]
               }
             }
           }

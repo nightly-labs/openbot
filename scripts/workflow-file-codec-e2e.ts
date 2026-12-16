@@ -64,6 +64,7 @@ const sourceGraph: WorkflowGraph = {
   nodes: [
     { ...node("trigger", "trigger", 0, { trigger: "schedule" }), schedule: { kind: "daily", time: "09:00" } },
     node("asset", "asset", 0, { file: "logo.png", fileId: "file-on-host-a" }),
+    node("clip", "asset", 0, { media: "audio" }),
     node("agent", "agent", 300, { agentId: "agent-on-host-a", task: "Write the daily note.", stepName: "Writer" }),
     node("model", "llm", 300, { prompt: "Sort {{local_date}}.", answer: "title: text" }),
     node("picture", "image", 300, {
@@ -80,6 +81,7 @@ const sourceGraph: WorkflowGraph = {
       action: "reply",
       message: "Done",
     }),
+    node("mail", "output", 600, { target: "email", connectionId: "trigger", action: "reply", message: "Done" }),
   ],
   edges: [
     { id: "trigger-agent", from: "trigger", to: "agent", type: "text" },
@@ -88,6 +90,7 @@ const sourceGraph: WorkflowGraph = {
     { id: "asset-picture", from: "asset", to: "picture", type: "image" },
     { id: "model-post", from: "model", to: "post", type: "text" },
     { id: "model-tell", from: "model", to: "tell", type: "text" },
+    { id: "model-mail", from: "model", to: "mail", type: "text" },
   ],
   strokes: [],
 };

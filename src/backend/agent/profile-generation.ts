@@ -396,6 +396,7 @@ const profileCompletion = Effect.fnUntraced(function* (
               }),
             ),
           );
+        else if (turn?.refusedTool === true && provider.last === null) reject(sourceText("error.agent.profileToolUse"));
         else reject(sourceText("error.agent.profileFailed"));
       }
       if (answer().length > 32_000) reject(sourceText("error.agent.profileTooLarge"));

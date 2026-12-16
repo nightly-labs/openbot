@@ -1,9 +1,11 @@
+import { X_AGENT_LISTING_ID, X_EXTENSION_URL } from "@openbot/contracts/browser-extension-x";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type {
   AddedAgent,
   ClientAgentSummary,
   GithubSkillSource,
   InstalledSkill,
+  LibrarySkill,
   MacAutomationResult,
   MacAutomationTarget,
   MarketplaceAgentDetail,
@@ -28,10 +30,16 @@ import {
   isOtherGithubCommit,
   isRemovableSkill,
   isSkillEnabled,
+  LIBRARY_SKILL_DELETE_LIMIT,
   mcpConfigErrors,
 } from "@openbot/contracts/ipc";
 import { createMarketplaceShareUrl, type MarketplaceListingLink } from "@openbot/contracts/marketplace-links";
-import { mcpAccountFragment, mcpAccountUrl } from "@openbot/contracts/mcp-accounts";
+import {
+  mcpAccountFragment,
+  mcpAccountUrl,
+  sameSignInAddress,
+  withOwnMcpAccount,
+} from "@openbot/contracts/mcp-accounts";
 import { type McpConnectFlow, mcpFlowFields, savedKeyFlow } from "@openbot/contracts/mcp-connect-flows";
 import { createPluginShareUrl } from "@openbot/contracts/plugin-links";
 import { TOAST_DURATION, toast } from "@openbot/ui";
@@ -43,6 +51,7 @@ import { safeBrowserUrl } from "@openbot/ui/features/conversation/RichMessageTex
 import type {
   AgentListingState,
   GithubSkillRead,
+  MarketplaceAgent,
   MarketplaceApp,
   MarketplaceAppConnection,
   MarketplaceAppStatus,
@@ -55,8 +64,9 @@ import type {
   MarketplaceSkillRef,
   SkillRead,
 } from "@openbot/ui/features/marketplace/marketplace-model";
-import { pluginNeedsMac } from "@openbot/ui/features/marketplace/marketplace-model";
+import { pluginNeedsMac, X_APP_ID } from "@openbot/ui/features/marketplace/marketplace-model";
 import { serverAddress } from "@openbot/ui/features/marketplace/marketplace-view";
+import type { T3CodeFound } from "@openbot/ui/features/marketplace/T3CodeConnect";
 import type { McpConnectSubject } from "@openbot/ui/features/settings/McpConnectShell";
 import {
   currentPluginAppConfig,
@@ -90,6 +100,7 @@ import {
   removalHeld,
   removalWaits,
 } from "./marketplace-skill-removals";
+import { isT3CodeRow, T3_CODE_SLUG, t3CodePlugin } from "./t3-code-app";
 
 export type MarketplaceAgentRow = Pick<
   ClientAgentSummary,
@@ -118,10 +129,13 @@ export interface MarketplaceControllerProps {
   pluginHostView?: { runtime: BrowserViewRuntime; clipboard: boolean } | undefined;
   pluginAccounts?: boolean | undefined;
   pluginAccess?: boolean | undefined;
+  t3CodeFind?: boolean | undefined;
   hostServerId?: string | undefined;
   agentServerId?: string | undefined;
   agentUpdateServerId?: string | undefined;
+  xApp?: boolean | undefined;
   githubSkills?: boolean | undefined;
+  skillLibrary?: boolean | undefined;
   onRunPluginPrompt?: ((agentId: string, prompt: MarketplacePluginPrompt) => void) | undefined;
   connectors?: ConnectorRegistry | undefined;
   calls?: MarketplaceCalls | undefined;
@@ -137,22 +151,22 @@ export interface MarketplaceControllerProps {
 export interface PendingConnect {
   subject: McpConnectSubject;
   flows: readonly [McpConnectFlow, ...McpConnectFlow[]];
+  steps?: readonly string[] | undefined;
   settle: (config: McpServerConfig | null) => void;
+}
+
+export interface T3CodeConnectState {
+  step: "where" | "agents" | null;
+  found: T3CodeFound | null;
+  finding: boolean;
+  steps: readonly string[];
+  agentsBusy: boolean;
 }
 
 export interface PendingSkillConfirm {
   kind: "replace" | "remove";
   agents: string;
   settle: (confirmed: boolean) => void;
-}
-
-function sameSignInAddress(a: string, b: string): boolean {
-  if (!URL.canParse(a.trim()) || !URL.canParse(b.trim())) return false;
-  if (mcpAccountFragment(a) !== mcpAccountFragment(b)) return false;
-  const [first, second] = [new URL(a.trim()), new URL(b.trim())];
-  first.hash = "";
-  second.hash = "";
-  return first.href === second.href;
 }
 
 export interface PendingServerReplace {
@@ -237,6 +251,7 @@ export function createMarketplaceController(
   const agents = createMemo(() => props.agents);
   const activeAgentId = createMemo(() => props.activeAgentId);
   const hostServerId = createMemo(() => props.hostServerId);
+  const libraryAllowed = createMemo(() => props.skillLibrary === true);
   const mcpSignInRequest = createMemo(() => props.mcpSignInRequest ?? null);
 
   const [error, setErrorText] = createSignal<string | null>(null);
@@ -412,6 +427,66 @@ export function createMarketplaceController(
     }
   }
 
+  const [library, setLibrary] = createSignal<readonly LibrarySkill[] | undefined>(undefined);
+  let libraryReads = 0;
+  const libraryCalls = () => {
+    const current = skillCalls();
+    return libraryAllowed() && current.listLibrary && current.deleteLibrary
+      ? { list: current.listLibrary, remove: current.deleteLibrary }
+      : undefined;
+  };
+
+  let libraryRead: Promise<void> | undefined;
+  let libraryReadAgain = false;
+  let libraryDeletes = 0;
+
+  function readLibrary(): Promise<void> {
+    if (libraryRead) {
+      libraryReadAgain = true;
+      return libraryRead;
+    }
+    libraryRead = readLibraryOnce().finally(() => {
+      libraryRead = undefined;
+      if (!libraryReadAgain) return;
+      libraryReadAgain = false;
+      void readLibrary();
+    });
+    return libraryRead;
+  }
+
+  async function readLibraryOnce() {
+    const read = untrack(libraryCalls);
+    if (!read) return;
+    const request = ++libraryReads;
+    try {
+      const list = await read.list();
+      if (libraryReads === request) setLibrary(list);
+    } catch (cause) {
+      if (libraryReads === request) setError(marketplaceErrorMessage(cause), cause);
+    }
+  }
+
+  async function deleteLibrarySkills(skillIds: readonly string[]): Promise<boolean> {
+    const remove = untrack(libraryCalls)?.remove;
+    if (!remove) return false;
+    const holders = new Set(
+      (untrack(library) ?? []).filter((skill) => skillIds.includes(skill.id)).flatMap((skill) => skill.agentIds),
+    );
+    libraryDeletes += 1;
+    try {
+      for (let start = 0; start < skillIds.length; start += LIBRARY_SKILL_DELETE_LIMIT)
+        await remove(skillIds.slice(start, start + LIBRARY_SKILL_DELETE_LIMIT));
+      return true;
+    } catch (cause) {
+      setError(marketplaceErrorMessage(cause), cause);
+      return false;
+    } finally {
+      libraryDeletes -= 1;
+      for (const agentId of holders) void readInstalled(agentId);
+      void readLibrary();
+    }
+  }
+
   function readSkills() {
     untrack(() => {
       for (const agent of agents()) {
@@ -419,6 +494,7 @@ export function createMarketplaceController(
         if (state === "idle" || state === "failed") void readInstalled(agent.id);
       }
     });
+    void readLibrary();
   }
 
   let skillHost = untrack(() => props.hostServerId);
@@ -432,10 +508,13 @@ export function createMarketplaceController(
           draft.read = {};
           draft.installed = {};
         });
+        libraryReads += 1;
+        setLibrary(undefined);
       }
       if (!open || !current.onChanged) return;
       return current.onChanged((agentId) => {
         if ((skills.read[agentId] ?? "idle") !== "idle") void readInstalled(agentId);
+        if (libraryDeletes === 0 && untrack(library)) void readLibrary();
       });
     },
   );
@@ -834,12 +913,13 @@ export function createMarketplaceController(
       accounts,
       multipleAccounts: accounts.length > 0 && accountsOffered(app),
       keySaved: rows[0] !== undefined && savedKeyFlow(app.server.auth, rows[0]) !== null,
+      paused: rows.length > 0 && rows.every((row) => !row.enabled),
     };
   }
   const pluginAgentId = () => activeAgentId() || agents()[0]?.id || "";
   const pluginSkillHeld = (skillId: string) => Boolean(installedSkill(pluginAgentId(), skillId));
   function pluginStatus(plugin: MarketplacePluginDetail): MarketplaceAppStatus {
-    if (plugin.apps.some((app) => appConnection(app).signInNeeded)) return "attention";
+    if (plugin.apps.some((app) => appConnection(app).signInNeeded || appConnection(app).paused)) return "attention";
     const parts = [
       ...plugin.apps.map((app) => Boolean(heldApp(app))),
       ...plugin.skills.map((skill) => pluginSkillHeld(skill.id)),
@@ -848,13 +928,30 @@ export function createMarketplaceController(
     return parts.some(Boolean) ? "attention" : "idle";
   }
 
-  const localPlugins = createMemo(() => (props.plugins ?? []).map((plugin) => localizedPlugin(plugin, t)));
+  const t3CodeUrl = () => servers().find(isT3CodeRow)?.url;
+  const localPlugins = createMemo(() =>
+    [...(props.plugins ?? []), t3CodePlugin(t3CodeUrl())].map((plugin) => localizedPlugin(plugin, t)),
+  );
 
   const connector = (id: string) => {
     if (!isConnectorId(id)) return undefined;
     const entry = props.connectors?.get(id);
     return entry?.access === "available" ? entry.controller : undefined;
   };
+
+  const xAgent = createMemo((): MarketplaceAgent | null => {
+    const copy = agents().find((agent) => agent.marketplaceSource?.listingId === X_AGENT_LISTING_ID);
+    return copy
+      ? {
+          id: copy.id,
+          name: copy.name,
+          title: copy.title,
+          avatarSeed: copy.avatarSeed,
+          avatarHue: copy.avatarHue,
+          avatarUrl: copy.avatarUrl,
+        }
+      : null;
+  });
 
   const apps = createMemo((): MarketplaceApp[] => {
     const plugins = localPlugins();
@@ -872,6 +969,20 @@ export function createMarketplaceController(
           status: status === "unavailable" ? "idle" : status,
         };
       }),
+      ...(props.xApp
+        ? [
+            {
+              kind: "x",
+              id: X_APP_ID,
+              name: t("marketplace.xApp.title"),
+              tagline: t("marketplace.xApp.tagline"),
+              category: "productivity",
+              status: xAgent() ? "connected" : "idle",
+              agent: xAgent(),
+              extensionUrl: X_EXTENSION_URL,
+            } satisfies MarketplaceApp,
+          ]
+        : []),
       ...plugins.map(
         (plugin): MarketplaceApp => ({
           kind: "plugin",
@@ -892,7 +1003,7 @@ export function createMarketplaceController(
             id: `custom:${server.id}`,
             name: server.name,
             tagline: serverAddress(server),
-            status: server.enabled ? "connected" : "idle",
+            status: "connected",
             server,
           }),
         ),
@@ -1011,6 +1122,7 @@ export function createMarketplaceController(
     app: MarketplacePluginApp,
     config: McpServerConfig,
     row: McpServerConfig = config,
+    steps?: readonly string[],
   ): Promise<McpServerConfig | null> {
     const here = flowsHere(app);
     const saved = savedKeyFlow(here, row);
@@ -1020,6 +1132,7 @@ export function createMarketplaceController(
       setConnecting({
         subject: { name: app.name, iconUrl: app.iconUrl, config },
         flows: [first, ...rest],
+        steps,
         settle: (answer) => {
           if (answer === null) cancelSignIn();
           setConnecting(null);
@@ -1245,6 +1358,12 @@ export function createMarketplaceController(
         setSignIns(mcpSignInRecord(states));
       }
     },
+    get copyLink() {
+      return props.pluginHostName || !calls().copySignInLink ? undefined : copySignInLink;
+    },
+    get pasteAddress() {
+      return props.pluginHostName || !calls().signInRelay ? undefined : pasteSignInAddress;
+    },
     get relay() {
       const relay = signInRelay();
       if (!relay) return undefined;
@@ -1338,10 +1457,6 @@ export function createMarketplaceController(
     return false;
   }
 
-  function pluginAppConfig(app: MarketplacePluginApp): McpServerConfig {
-    return heldApp(app) ?? createPluginAppConfig(app);
-  }
-
   function newAccountName(app: MarketplacePluginApp): string {
     const taken = new Set(servers().map((server) => server.name.toLocaleLowerCase()));
     let count = 2;
@@ -1356,7 +1471,7 @@ export function createMarketplaceController(
         .catch(() => undefined);
   }
 
-  async function installPlugin(plugin: MarketplacePluginDetail): Promise<boolean> {
+  async function installPlugin(plugin: MarketplacePluginDetail, steps?: readonly string[]): Promise<boolean> {
     const serverId = props.pluginServerId;
     if (!serverId) {
       setError(t("marketplace.error.installNoServer"));
@@ -1388,19 +1503,26 @@ export function createMarketplaceController(
           if (!held) addedSkills.push(skill.id);
         }
         for (const app of plugin.apps) {
-          const config = pluginAppConfig(app);
+          const connection = appConnection(app);
+          if (connection.paused && !connection.signInNeeded) {
+            for (const row of heldApps(app))
+              setServers(await calls().mcp.setMcpServerEnabled({ mcpServerId: row.id, enabled: true }, serverId));
+            continue;
+          }
+          const replaced = replacing.get(app.id);
+          const others = servers().filter((row) => row.id !== replaced?.id);
+          const config = heldApp(app) ?? withOwnMcpAccount(createPluginAppConfig(app), others, crypto.randomUUID());
           const invalid = Object.values(mcpConfigErrors(config))[0];
           if (invalid) throw new Error(t("marketplace.error.appInvalid", { name: app.name, reason: invalid }));
-          const connected = await connectStep(app, config);
+          const connected = await connectStep(app, config, config, steps);
           if (!connected) {
             await undoSkills(agentId, addedSkills);
             return false;
           }
-          const replaced = replacing.get(app.id);
           const sharesSignIn = replaced !== undefined && sameSignInAddress(replaced.url, connected.url);
           if (replaced && !sharesSignIn)
             setServers(await calls().mcp.removeMcpServer({ mcpServerId: replaced.id }, serverId));
-          const saved = replaced && sharesSignIn ? { ...connected, id: replaced.id } : connected;
+          const saved = { ...connected, enabled: true, ...(replaced && sharesSignIn ? { id: replaced.id } : {}) };
           setServers(await calls().mcp.saveMcpServer({ config: saved }, serverId));
         }
       } catch (cause) {
@@ -1424,6 +1546,98 @@ export function createMarketplaceController(
     if (installed) setNotice(t("marketplace.notice.appConnected", { name: plugin.name }));
     if (installed && askAccessOnInstall()) await requestPluginAccess(plugin);
     return installed === true;
+  }
+
+  const [t3Connect, setT3Connect] = createStore<T3CodeConnectState>({
+    step: null,
+    found: null,
+    finding: false,
+    steps: [],
+    agentsBusy: false,
+  });
+  let t3Read = 0;
+  let t3Settle: ((connected: boolean) => void) | null = null;
+
+  function endT3Connect(connected: boolean) {
+    t3Read += 1;
+    setT3Connect((draft) => {
+      draft.step = null;
+      draft.finding = false;
+      draft.agentsBusy = false;
+    });
+    const settle = t3Settle;
+    t3Settle = null;
+    settle?.(connected);
+  }
+
+  function connectT3Code(): Promise<boolean> {
+    const serverId = props.pluginServerId;
+    if (!serverId) {
+      setError(t("marketplace.error.installNoServer"));
+      return Promise.resolve(false);
+    }
+    t3Settle?.(false);
+    const find = props.t3CodeFind ? calls().t3Code?.find : undefined;
+    const read = ++t3Read;
+    const steps = [
+      t("marketplace.t3Code.step.where"),
+      t("marketplace.t3Code.step.signIn"),
+      ...(props.pluginAccess && accessServers() !== null ? [t("marketplace.t3Code.step.agents")] : []),
+    ];
+    setT3Connect((draft) => {
+      draft.step = "where";
+      draft.found = null;
+      draft.finding = Boolean(find);
+      draft.steps = steps;
+    });
+    if (find)
+      void find(serverId)
+        .catch(() => null)
+        .then((found) => {
+          if (read !== t3Read) return;
+          setT3Connect((draft) => {
+            draft.found = found;
+            draft.finding = false;
+          });
+        });
+    return new Promise((resolve) => {
+      t3Settle = resolve;
+    });
+  }
+
+  async function continueT3Code(url: string) {
+    const read = ++t3Read;
+    setT3Connect((draft) => {
+      draft.step = null;
+      draft.finding = false;
+    });
+    const installed = await installPlugin(localizedPlugin(t3CodePlugin(url), t), t3Connect.steps);
+    if (read !== t3Read) return;
+    const serverId = props.pluginServerId;
+    if (!installed || !serverId || t3Connect.steps.length < 3 || agents().length === 0) return endT3Connect(installed);
+    await readAccess(serverId, true);
+    if (read !== t3Read) return;
+    setT3Connect((draft) => {
+      draft.step = "agents";
+    });
+  }
+
+  async function finishT3CodeAgents(agentIds: readonly string[] | null) {
+    const row = servers().find(isT3CodeRow);
+    if (row) {
+      setT3Connect((draft) => {
+        draft.agentsBusy = true;
+      });
+      const agents = agentIds === null ? null : [...agentIds];
+      const saved = await mcpAccess.set([{ mcpServerId: row.id, access: { ...mcpAccess.entry(row.id), agents } }]);
+      if (!saved) {
+        setT3Connect((draft) => {
+          draft.agentsBusy = false;
+        });
+        return;
+      }
+    }
+    endT3Connect(true);
   }
 
   const [askAccessOnInstall, setAskAccessOnInstall] = createSignal(true);
@@ -1485,7 +1699,7 @@ export function createMarketplaceController(
     const saved = await run(async () => {
       const connected = await connectStep(app, currentPluginAppConfig(row, app), row);
       if (!connected) return false;
-      setServers(await calls().mcp.saveMcpServer({ config: connected }, serverId));
+      setServers(await calls().mcp.saveMcpServer({ config: { ...connected, enabled: true } }, serverId));
       return true;
     });
     if (saved !== false) {
@@ -1701,7 +1915,7 @@ export function createMarketplaceController(
   const model: MarketplaceModel = {
     listAgents: async (query) => {
       const page = await calls().agents.list(agentQuery(query));
-      return { items: page.agents, nextCursor: page.nextCursor };
+      return { items: page.agents.filter((agent) => agent.id !== X_AGENT_LISTING_ID), nextCursor: page.nextCursor };
     },
     get agentHomeCache() {
       return agentHomeCache(calls());
@@ -1741,6 +1955,12 @@ export function createMarketplaceController(
     get readGithubSkills() {
       return props.githubSkills && skillCalls().readGithub ? readGithubSkills : undefined;
     },
+    get librarySkills() {
+      return libraryCalls() ? library : undefined;
+    },
+    get deleteLibrarySkills() {
+      return libraryCalls() ? deleteLibrarySkills : undefined;
+    },
     get createSkill() {
       return props.onCreateSkill;
     },
@@ -1752,7 +1972,7 @@ export function createMarketplaceController(
     canConnectApps: () => Boolean(props.pluginServerId),
     appsBlocked: () => props.pluginsBlocked,
     appBusy: (id) => Boolean(busy[`app:${id}`]) || connector(id)?.busy() === true,
-    connectApp: (app) => installPlugin(app.plugin),
+    connectApp: (app) => (app.id === T3_CODE_SLUG ? connectT3Code() : installPlugin(app.plugin)),
     reconnectApp: (app, appId, accountId) => reconnectPluginApp(app.plugin, appId, accountId),
     addAccount: (app, appId) => {
       const entry = app.plugin.apps.find((candidate) => candidate.id === appId);
@@ -1828,5 +2048,10 @@ export function createMarketplaceController(
     openPluginUrl,
     mcpServerApp,
     signInPluginServer,
+    t3Connect,
+    continueT3Code,
+    finishT3CodeAgents,
+    cancelT3Code: () => endT3Connect(false),
+    closeT3CodeAgents: () => endT3Connect(true),
   };
 }

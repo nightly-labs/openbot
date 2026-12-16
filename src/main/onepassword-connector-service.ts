@@ -225,7 +225,7 @@ function passingFailureText(error: unknown): string | null {
     (error instanceof Error && error.constructor.name === "RateLimitExceededError") ||
     /rate limit exceeded/i.test(message)
   )
-    return sourceText("error.connector.onePasswordRateLimited");
+    return sourceText("error.connector.onePasswordRequestLimit");
   if (/error sending request|request timeout/i.test(message))
     return sourceText("error.connector.onePasswordUnreachable");
   return null;
@@ -482,7 +482,7 @@ export class OnePasswordConnectorService implements PasswordVault {
           ? item.fields.find((field) => field.id === "password")?.value
           : otpCode(item.fields.find((field) => field.fieldType === "Totp")?.details);
       if (!value) return null;
-      registerSecretValue(value);
+      registerSecretValue(value, { allowShort: true });
       return value;
     },
     (operation) => this.#reported(operation).pipe(Effect.mapError(({ cause }) => new PasswordVaultError({ cause }))),

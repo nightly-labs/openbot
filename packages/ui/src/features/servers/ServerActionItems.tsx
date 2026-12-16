@@ -1,6 +1,6 @@
 import { canAdministerServer, type ServerNotificationLevel, type ServerSummary } from "@openbot/contracts/ipc";
 import type { AppFormat, AppTextKey, AppTranslate } from "@openbot/i18n";
-import { Bell, BellOff, ChevronRight, type ContextMenu, EyeOff, LogOut, RotateCcw, Trash2 } from "@openbot/ui";
+import { Bell, BellOff, ChevronRight, type ContextMenu, EyeOff, LogOut, RotateCcw, Server, Trash2 } from "@openbot/ui";
 import { For, Show } from "solid-js";
 import { useText } from "../../text";
 
@@ -58,6 +58,10 @@ export interface ServerActionCallbacks {
   onRenewPlan?: ((serverId: string) => Promise<void>) | undefined;
 }
 
+export function accountRestartsServer(server: Pick<ServerSummary, "hosted" | "restartAvailable">): boolean {
+  return server.hosted === true && server.restartAvailable !== false;
+}
+
 export function ServerActionItems(
   props: ServerActionCallbacks & {
     menu: ServerActionMenu;
@@ -68,8 +72,7 @@ export function ServerActionItems(
   const { t, format } = useText();
   const muteDescription = () => serverMuteDescription(props.server, t, format);
   const canLeave = () => Boolean(props.onLeave) && props.server.kind === "remote" && props.server.role !== "owner";
-  const canDelete = () =>
-    Boolean(props.onDelete) && props.server.kind === "remote" && Boolean(props.canDelete?.(props.server.id));
+  const canDelete = () => Boolean(props.onDelete) && Boolean(props.canDelete?.(props.server.id));
   const canRemove = () =>
     Boolean(props.onRemove) &&
     props.server.kind === "remote" &&
@@ -79,11 +82,9 @@ export function ServerActionItems(
     Boolean(props.onRestart) &&
     props.server.kind === "remote" &&
     canAdministerServer(props.server.role) &&
-    props.server.restartAvailable !== false &&
     !(props.server.hostedSleep === "waking" && props.server.hostedStart?.step !== "openbot") &&
-    (props.server.hosted === true || Boolean(props.canRestart?.(props.server.id)));
-  const canHide = () =>
-    Boolean(props.onHide) && props.server.kind === "local" && Boolean(props.canHide?.(props.server.id));
+    (accountRestartsServer(props.server) || Boolean(props.canRestart?.(props.server.id)));
+  const canHide = () => Boolean(props.onHide) && Boolean(props.canHide?.(props.server.id));
   const Menu = props.menu;
   return (
     <>
@@ -139,7 +140,7 @@ export function ServerActionItems(
       </Show>
       <Show when={props.onOpenSettings}>
         <Menu.Item onSelect={() => props.onOpenSettings?.(props.server.id, props.trigger())}>
-          <ServerSettingsGlyph />
+          <Server class="agent-context-icon" />
           <span>{t("server.rail.settings")}</span>
         </Menu.Item>
       </Show>
@@ -186,22 +187,5 @@ export function ServerActionItems(
         </Show>
       </Show>
     </>
-  );
-}
-
-function ServerSettingsGlyph() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 20 20"
-      class="agent-context-icon ui-glyph-20"
-      fill="none"
-      stroke="currentColor"
-    >
-      <rect x="3" y="3" width="14" height="5" rx="1.5" />
-      <rect x="3" y="12" width="14" height="5" rx="1.5" />
-      <circle cx="6" cy="5.5" r=".8" />
-      <circle cx="6" cy="14.5" r=".8" />
-    </svg>
   );
 }

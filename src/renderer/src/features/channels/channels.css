@@ -417,3 +417,11 @@
 .channel-wait-note + .channel-paused-tasks {
   margin-top: 0;
 }
+.message-entry-user.message-entry-actions-beside
+  .message-shell
+  > .message-stack
+  + .message-action-row:has(> .channel-message-wait) {
+  order: 1;
+  flex-basis: 100%;
+  justify-content: flex-end;
+}

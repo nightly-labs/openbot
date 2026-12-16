@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { RoutineSchedule, WorkflowGraph, WorkflowNode } from "@openbot/contracts/ipc";
-import { Effect } from "effect";
+import { Deferred, Effect, Fiber } from "effect";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { RoutineTimer } from "../src/backend/routine-timer";
@@ -141,7 +141,7 @@ async function open() {
   };
   const triggerOutput = async (runId: string) =>
     (await runCauseEffect(workflows.run(runId))).steps.find((step) => step.nodeId === "trigger")?.output ?? null;
-  return { workflows, timer, fire, nextDueAt, runsOf, triggerOutput };
+  return { workflows, timer, fire, nextDueAt, runsOf, triggerOutput, store };
 }
 
 async function close() {
@@ -150,8 +150,57 @@ async function close() {
   database.close();
 }
 
+async function waitingTriggers(app: Awaited<ReturnType<typeof open>>) {
+  const schedule: RoutineSchedule = { kind: "once", date: "2026-10-24", time: "09:01" };
+  const graph = graphOf(schedule, "notify");
+  graph.nodes.push(
+    { ...trigger(schedule), id: "second" },
+    { id: "last", kind: "output", at: { x: 300, y: 300 }, fields: { target: "notify" } },
+  );
+  graph.edges.push({ id: "other", from: "second", to: "last", type: "text" });
+  const detail = await runCauseEffect(app.workflows.create({ title: "Two one-time triggers", graph }));
+  const id = detail.summary.id;
+  const pending = () => app.store.detail(id)?.triggers.filter((entry) => entry.nextDueAt !== null).length;
+  const due = new Date("2026-10-24T09:01:00Z");
+  const release = Deferred.makeUnsafe<void>();
+  const waiting = new WorkflowTriggers({
+    store: app.store,
+    timezone: () => ZONE,
+    start: (start) => Deferred.await(release).pipe(Effect.andThen(app.workflows.startScheduled(start))),
+    changed: () => {},
+  });
+  const jobs: Fiber.Fiber<void>[] = [];
+  const fire = () =>
+    runCauseEffect(
+      waiting.processDue(
+        due,
+        () => true,
+        (job) => {
+          jobs.push(Effect.runFork(job));
+        },
+      ),
+    );
+  try {
+    await fire();
+    check("both one-time triggers keep their plan while a start waits", pending() === 2);
+    await Effect.runPromise(Fiber.interruptAll(jobs));
+    check("an interrupted start can still run", pending() === 2 && (await app.runsOf(id)).length === 0);
+    await fire();
+    await Effect.runPromise(Deferred.succeed(release, undefined));
+    await Effect.runPromise(Fiber.awaitAll(jobs));
+    await fire();
+    await Effect.runPromise(Fiber.awaitAll(jobs));
+    const runs = await app.runsOf(id);
+    check("each due trigger starts once", runs.length === 2 && pending() === 0, runs.length);
+    check("the two starts are for different nodes", new Set(runs.map((run) => run.triggerNodeId)).size === 2);
+  } finally {
+    await Effect.runPromise(Fiber.interruptAll(jobs));
+  }
+}
+
 try {
   let app = await open();
+  await waitingTriggers(app);
   const quarter = await runCauseEffect(app.workflows.create({ title: "Every quarter hour" }));
   const quarterId = quarter.summary.id;
   const saved = await runCauseEffect(
@@ -400,14 +449,11 @@ try {
     "the list shows the paused workflow",
     (await runCauseEffect(app.workflows.list())).some((entry) => entry.id === held.summary.id && entry.paused === true),
   );
-  check("a paused schedule keeps its plan", (await app.nextDueAt(held.summary.id)) === "2026-10-24T12:45:00.000Z");
+  check("a paused schedule shows no next run", (await app.nextDueAt(held.summary.id)) === null);
   clock = new Date("2026-10-24T12:45:00.000Z");
   await app.fire();
   check("a paused schedule starts no run", (await app.runsOf(held.summary.id)).length === 0);
-  check(
-    "a paused schedule moves past the skipped occurrence",
-    (await app.nextDueAt(held.summary.id)) === "2026-10-24T13:00:00.000Z",
-  );
+  check("a paused schedule still shows no next run", (await app.nextDueAt(held.summary.id)) === null);
   const heldManual = await runCauseEffect(
     app.workflows.startRun({ workflowId: held.summary.id, requestId: "manual-paused" }),
   );
@@ -418,6 +464,10 @@ try {
   );
   const resumed = await runCauseEffect(app.workflows.setPaused({ workflowId: held.summary.id, paused: false }));
   check("resume clears the paused state", resumed.paused === undefined, resumed);
+  check(
+    "resume plans the next occurrence from the resume time",
+    (await app.nextDueAt(held.summary.id)) === "2026-10-24T13:00:00.000Z",
+  );
   clock = new Date("2026-10-24T13:00:00.000Z");
   await app.fire();
   const heldRuns = await app.runsOf(held.summary.id);

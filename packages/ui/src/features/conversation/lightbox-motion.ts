@@ -19,6 +19,7 @@ function springValue(seconds: number, damping: number, frequency: number): numbe
   );
 }
 
+export const IMAGE_GROW: KeyframeAnimationOptions = { duration: 360, easing: "cubic-bezier(0.44, 0.58, 0, 1)" };
 export const ZOOM_IN: KeyframeAnimationOptions = { duration: 450, easing: springEasing(450, 0.78, 21) };
 export const ZOOM_OUT_DURATION = 190;
 export const ZOOM_OUT: KeyframeAnimationOptions = {
@@ -107,6 +108,7 @@ export function createTileMotion() {
     tiles.delete(tile);
   };
   return {
+    has: (tile: HTMLElement) => tiles.has(tile),
     hide(tile: HTMLElement, duration: number) {
       settle(tile);
       const animation = tile.animate([{ opacity: 1 }, { opacity: 0 }], {
@@ -116,9 +118,9 @@ export function createTileMotion() {
       });
       tiles.set(tile, { animations: [animation] });
     },
-    recede(tile: HTMLElement, from: DOMRect, instant: boolean) {
+    recede(tile: HTMLElement, from: DOMRect, instant: boolean, bounds?: DOMRect) {
       settle(tile);
-      const shift = tileShift(from, tile.getBoundingClientRect());
+      const shift = tileShift(from, bounds ?? tile.getBoundingClientRect());
       const { fade, move } = tileKeyframes(shift);
       const timing = (motion: { duration: number; easing: string }): KeyframeAnimationOptions => ({
         ...motion,

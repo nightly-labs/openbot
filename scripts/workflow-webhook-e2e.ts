@@ -131,6 +131,8 @@ try {
       setAccountActive: () => {},
       refresh: () => {},
       ensureHost: () => Effect.void,
+      removed: () => false,
+      connectAgain: () => Effect.void,
       registerRoute: (routeId) => Effect.succeed(`${RELAY_ORIGIN}/v1/webhooks/${routeId}`),
       revokeRoute: (routeId) => Effect.sync(() => void revoked.push(routeId)),
     },
@@ -368,6 +370,7 @@ try {
 } finally {
   try {
     if (closeWorkflows) await closeWorkflows();
+    await runCauseEffect(agents.stop());
     database.close();
   } finally {
     await rm(root, { recursive: true, force: true });

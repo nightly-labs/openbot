@@ -1,7 +1,12 @@
 import {
+  type GeminiLiveAsk,
+  type GeminiLiveKeyInput,
+  type GeminiLiveStart,
+  type GeminiLiveStop,
   isCodexLiveVoice,
   isDictationKeyProvider,
   isElevenLabsSpeechVoice,
+  isPreferredVoiceLanguages,
   isSpeechKeyProvider,
   isSpeechLanguage,
   isSpeechModelId,
@@ -33,6 +38,12 @@ import {
   type VoiceTranscriptionInput,
 } from "@openbot/contracts/ipc";
 import { isString } from "@openbot/contracts/runtime-values";
+import {
+  decodeGeminiLiveVoiceAsk,
+  decodeGeminiLiveVoiceKey,
+  decodeGeminiLiveVoiceStart,
+  decodeGeminiLiveVoiceStop,
+} from "@openbot/contracts/team-protocol/gemini-live-voice-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { parseBaseUrl } from "./custom-provider-inputs";
 import { isObject } from "./validation";
@@ -92,7 +103,17 @@ export function parseVoiceSettings(input: unknown): VoiceSettings {
   if (!isObject(input) || !isVoiceModelId(input.modelId) || !isVoiceLanguage(input.language)) {
     throw new Error("Voice settings need a known model and language.");
   }
-  return { modelId: input.modelId, language: input.language };
+  return {
+    modelId: input.modelId,
+    language: input.language,
+    preferredLanguages: parsePreferredLanguages(input.preferredLanguages),
+  };
+}
+
+function parsePreferredLanguages(value: unknown): VoiceSettings["preferredLanguages"] {
+  if (value === undefined || value === null) return null;
+  if (!isPreferredVoiceLanguages(value)) throw new Error("Voice settings need known, distinct preferred languages.");
+  return [...value];
 }
 
 export function parseVoiceApiKey(input: unknown): VoiceApiKeyInput {
@@ -139,6 +160,7 @@ export function parseSpeechSettings(input: unknown): SpeechSettings {
     !isSpeechSpeed(input.speed) ||
     typeof input.codexLive !== "boolean" ||
     !(input.codexLiveVoice === null || isCodexLiveVoice(input.codexLiveVoice)) ||
+    typeof input.geminiLive !== "boolean" ||
     !isVoiceTurnPause(input.turnPauseMs)
   ) {
     throw new Error("Speech settings need a known model, voice, speed and pause.");
@@ -152,8 +174,25 @@ export function parseSpeechSettings(input: unknown): SpeechSettings {
     speed: input.speed,
     codexLive: input.codexLive,
     codexLiveVoice: input.codexLiveVoice,
+    geminiLive: input.geminiLive,
     turnPauseMs: input.turnPauseMs,
   };
+}
+
+export function parseGeminiLiveStart(input: unknown): GeminiLiveStart {
+  return { agentId: decodeGeminiLiveVoiceStart(input) };
+}
+
+export function parseGeminiLiveAsk(input: unknown): GeminiLiveAsk {
+  return decodeGeminiLiveVoiceAsk(input);
+}
+
+export function parseGeminiLiveStop(input: unknown): GeminiLiveStop {
+  return { sessionId: decodeGeminiLiveVoiceStop(input) };
+}
+
+export function parseGeminiLiveKey(input: unknown): GeminiLiveKeyInput {
+  return { key: decodeGeminiLiveVoiceKey(input) };
 }
 
 export function parseVoiceLiveStart(input: unknown): VoiceLiveStart {
@@ -178,7 +217,18 @@ export function parseSpeechInput(input: unknown): SpeechInput {
   )
     throw new Error("Speech needs text and a known language.");
   if (input.text.length > SPEECH_LIMITS.maximumTextLength) throw new Error("The speech text is too long.");
-  return { text: input.text, language: input.language };
+  if (input.voice !== undefined && !isSpeechVoice(input.voice)) throw new Error("Speech needs a known voice.");
+  if (input.localOnly !== undefined && typeof input.localOnly !== "boolean")
+    throw new Error("The local speech flag must be a boolean.");
+  if (input.startOfVoiceReply !== undefined && typeof input.startOfVoiceReply !== "boolean")
+    throw new Error("The voice reply flag must be a boolean.");
+  return {
+    text: input.text,
+    language: input.language,
+    ...(input.voice ? { voice: input.voice } : {}),
+    ...(input.startOfVoiceReply === true ? { startOfVoiceReply: true } : {}),
+    ...(input.localOnly === true ? { localOnly: true } : {}),
+  };
 }
 
 export function parseVoiceServerConnection(input: unknown): VoiceServerConnection {

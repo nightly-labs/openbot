@@ -1,7 +1,9 @@
 import { type McpServerConfig, relayCallbackQuery } from "@openbot/contracts/ipc";
+import { matchingSourceKeys } from "@openbot/i18n/source";
 import { useEffect, useRef, useState } from "react";
 import { Linking } from "react-native";
 import { relayPage } from "@/features/servers/model/provider-admin";
+import { useRelayStatusRetry } from "@/features/servers/model/use-relay-status-retry";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { useText } from "@/shared/lib/text";
 
@@ -16,9 +18,19 @@ export type McpSignInRelayState =
 
 const pause = () => new Promise<void>((resolve) => setTimeout(resolve, RELAY_POLL_MS));
 
+export class McpSignInResultError extends Error {
+  constructor(
+    message: string,
+    readonly sourceKey: string | undefined,
+  ) {
+    super(message);
+  }
+}
+
 export function useMcpSignInRelay(serverId: string) {
   const { t, sourceText, errorMessage } = useText();
   const { mcpSignInRelay } = useMobileWorkspaceActions();
+  const retry = useRelayStatusRetry();
   const [state, setState] = useState<McpSignInRelayState>({ phase: "idle" });
   const [error, setError] = useState<string | null>(null);
   const [pasting, setPasting] = useState(false);
@@ -45,11 +57,21 @@ export function useMcpSignInRelay(serverId: string) {
     try {
       setState({ phase: "waiting", flowId });
       let opened = false;
+      retry.reset();
       while (mounted.current && activeFlow.current === flowId) {
-        const status = await relay.status(flowId);
+        const status = await relay.status(flowId).catch((cause: unknown) => {
+          if (retry.failedTooLong()) throw cause;
+          return null;
+        });
+        if (!status) {
+          await pause();
+          continue;
+        }
+        retry.reset();
         if (status.result) {
           activeFlow.current = null;
-          if (status.result.error) throw new Error(sourceText(status.result.error));
+          if (status.result.error)
+            throw new McpSignInResultError(sourceText(status.result.error), matchingSourceKeys(status.result.error)[0]);
           return;
         }
         if (!opened && status.authorizeUrl) {

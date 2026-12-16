@@ -5,7 +5,7 @@ review.
 
 ## What you can send
 
-These rules apply to people outside the `nightly-labs` organization. Organization members and
+These rules apply to people outside the `openbot-hub` organization. Organization members and
 users with write access to this repository skip them. So do their agents, which act as
 `openbotgit[bot]` through the OpenBot GitHub App.
 
@@ -25,7 +25,7 @@ These need an issue with the `approved` label before you write code:
 - Large refactors, new dependencies, and changes to migrations, IPC contracts, the Team API,
   security boundaries, or CI.
 
-To propose one, open a [feature request](https://github.com/nightly-labs/openbot/issues/new?template=feature_request.yml)
+To propose one, open a [feature request](https://github.com/openbot-hub/openbot/issues/new?template=feature_request.yml)
 and wait. A maintainer adds `approved` when the change fits OpenBot. Then link the issue in your
 pull request with `Closes #<number>`.
 
@@ -54,7 +54,7 @@ A maintainer who reopens a closed pull request starts a new 7-day period.
 ## Development setup
 
 ```bash
-git clone https://github.com/nightly-labs/openbot.git
+git clone https://github.com/openbot-hub/openbot.git
 cd openbot
 bun install --frozen-lockfile
 bun run check
@@ -66,6 +66,9 @@ Coding agents skip `bun run check`: see [AGENTS.md, Checks](AGENTS.md#checks).
 The supported toolchain is pinned in `package.json`. Use stable Bun 1.4.2, TypeScript 7, Vite 7, and the
 existing Biome configuration. Biome is the only lint and format tool. Do not add a second linter,
 Prettier, a second state library, or a UI kit without first discussing the architectural cost.
+Keep `@biomejs/biome` at 2.5.x. Do not merge an update to 2.6 or later, also from Dependabot, without
+a maintainer decision: 2.6 makes nursery rules that this repository sets as errors report correct
+code, and it formats Markdown and YAML by default.
 The Biome configuration also loads the repository-owned GritQL rules in
 `tools/biome/anti-slop/rules`. Fix these findings at the domain boundary. Do not suppress a rule or
 replace a concrete contract with a broad dictionary type.
@@ -154,9 +157,10 @@ Preserve the following boundaries, and their tests where they exist:
 - Electron sandboxing, context isolation, navigation policy, and IPC sender validation.
 - Attachment realpath, MIME, size, quota, and managed-protocol checks.
 - Queue serialization, idempotency, crash reconciliation, and atomic persistence.
-- The browser tabs' page preload (`src/preload/browser-page.ts`): it only changes page values in the
-  page world. It has no IPC and exposes no world, so a page gets no `window.openbot` and no path to
-  main. `scripts/verify-preload-bundle.ts` checks this.
+- The browser tabs' page preload (`src/preload/browser-page.ts`) and service worker preload
+  (`src/preload/browser-service-worker.ts`): they only change page values in the page world. They
+  have no IPC and expose no world, so a page gets no `window.openbot` and no path to main.
+  `scripts/verify-preload-bundle.ts` checks this.
 - Secret redaction and agent child-process cleanup.
 
 Full agent access is intentional today, but new privileges or network surfaces still require an

@@ -3,16 +3,16 @@ import { encodeSharedLocationAnswer } from "@openbot/contracts/team-protocol/ui-
 import { type ConversationUiBlock, UI_LOCATION_FIELD_ID } from "@openbot/contracts/ui-blocks";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Check from "lucide-react-native/icons/check";
-import MapPin from "lucide-react-native/icons/map-pin";
 import { useEffect, useRef, useState } from "react";
-import { Alert, AppState, Linking, View } from "react-native";
+import { AppState, View } from "react-native";
 import { useChatCardSurface } from "@/features/chat/components/chat-bubble-fill";
 import type { QuestionPromptController } from "@/features/chat/components/use-question-prompt";
 import { setLocationAlwaysAllowed, useLocationAlwaysAllowed } from "@/features/chat/model/location-always-allowed";
 import { readCurrentLocation } from "@/features/chat/model/location-request";
 import { haptics } from "@/shared/lib/haptics";
+import { showPermissionSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
+import { Check, MapPin } from "@/shared/ui/icons";
 
 type ShareMode = "once" | "always" | "automatic";
 
@@ -81,16 +81,14 @@ export function ChatLocationRequest({
       if (sent && mode === "always") setLocationAlwaysAllowed(serverId, agentId, true);
       return;
     }
-    if (mode !== "automatic") void haptics.notification("warning");
     if (reading.status === "unavailable") {
+      if (mode !== "automatic") void haptics.notification("warning");
       setUnavailable(true);
       return;
     }
     if (reading.status === "blocked" && mode !== "automatic")
-      Alert.alert(t("mobile.chat.locationRequest.deniedTitle"), t("mobile.chat.locationRequest.denied"), [
-        { text: t("common.cancel"), style: "cancel" },
-        { text: t("mobile.chat.locationRequest.openSettings"), onPress: () => void Linking.openSettings() },
-      ]);
+      showPermissionSheet("location", t("mobile.chat.locationRequest.denied"));
+    else if (mode !== "automatic") void haptics.notification("warning");
   }
 
   const shareRef = useRef(share);

@@ -1,0 +1,58 @@
+diff --git a/ios/NetworkModule.swift b/ios/NetworkModule.swift
+index ce150f792f0a717696b24d3930d8ea55b1dc12a6..3d2ce1b32b5f69fda7e70320ebc727e4bb51b93c 100644
+--- a/ios/NetworkModule.swift
++++ b/ios/NetworkModule.swift
+@@ -5,7 +5,7 @@ let onNetworkStateChanged = "onNetworkStateChanged"
+ 
+ public final class NetworkModule: Module {
+   private var monitor: NWPathMonitor?
+-  private let monitorQueue = DispatchQueue.global(qos: .default)
++  private let monitorQueue = DispatchQueue(label: "expo.modules.network.monitor")
+ 
+   public func definition() -> ModuleDefinition {
+     Name("ExpoNetwork")
+@@ -97,32 +97,27 @@ public final class NetworkModule: Module {
+   }
+ 
+   private func getNetworkPathAsync() -> NWPath? {
+-    // create a temporary monitor to avoid interfering with the module's monitor
+-    // since we want to wait for the result to be updated once:
+     let tempMonitor = NWPathMonitor()
+-    var tempPath: NWPath?
+-
++    let pathQueue = DispatchQueue(label: "expo.modules.network.path")
+     let semaphore = DispatchSemaphore(value: 0)
++    var firstPath: NWPath?
+ 
+     tempMonitor.pathUpdateHandler = { updatedPath in
+-      tempPath = updatedPath
+-      semaphore.signal() // Notify that we got the path
++      guard firstPath == nil else {
++        return
++      }
++      firstPath = updatedPath
++      semaphore.signal()
+     }
+ 
+-    tempMonitor.start(queue: monitorQueue)
+-
+-    // Wait max 5 seconds to avoid any locking issues if the monitor
+-    // doesn't get an update in time.
++    tempMonitor.start(queue: pathQueue)
+     let result = semaphore.wait(timeout: .now() + 5)
+-    tempMonitor.cancel()
+ 
+-    if result == .timedOut {
+-      // Handle the timeout case
+-      print("Timeout waiting for network path.")
+-      return nil
++    return pathQueue.sync {
++      tempMonitor.pathUpdateHandler = nil
++      tempMonitor.cancel()
++      return result == .timedOut ? nil : firstPath
+     }
+-
+-    return tempPath
+   }
+ 
+   private func getNetworkStateAsync(path: NWPath? = nil) -> [String: Any] {

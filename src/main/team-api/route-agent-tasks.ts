@@ -1,18 +1,21 @@
+import { FEEDBACK_CHECK_CAPABILITY } from "@openbot/contracts/feedback";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   AGENT_TASK_LIMIT_MAX,
   type AgentTask,
   type AgentTasksSnapshot,
+  canAdministerServer,
   type TeamMemberSummary,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { AGENT_TASKS_CAPABILITY, AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
+import { AGENT_THREAD_NAMING_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-naming-v1";
 import { QUEUE_HOLD_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/queue-hold-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { TeamApiAgentTasks } from "./dependencies";
 import { HttpError } from "./http-error";
-import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
+import { countSentMessage, type RouteOutcome, type TeamApiRequestContext } from "./request-context";
 import {
   conversationSnapshotForCapabilities,
   memberSender,
@@ -23,9 +26,10 @@ import {
 } from "./request-helpers";
 
 export function agentTaskWire(task: AgentTask, capabilities: ReadonlySet<string>): AgentTask {
-  return task.hold === "sign-in" && !capabilities.has(QUEUE_HOLD_SIGN_IN_CAPABILITY)
-    ? { ...task, hold: "agent-busy" }
-    : task;
+  const { naming, ...rest } = task;
+  const held = task.hold === "sign-in" && !capabilities.has(QUEUE_HOLD_SIGN_IN_CAPABILITY);
+  const named = naming === true && capabilities.has(AGENT_THREAD_NAMING_CAPABILITY);
+  return { ...rest, ...(held ? { hold: "agent-busy" } : {}), ...(named ? { naming } : {}) };
 }
 
 export function agentTasksWireSnapshot(
@@ -56,23 +60,46 @@ export async function routeAgentTasks(
     return json(200, agentTasksWireSnapshot(tasks.listTasks(agentId), capabilities));
   if (url.pathname !== AGENT_TASKS_ROUTES.read) requireAgentLevel(context, agentId, "chat");
   if (url.pathname === AGENT_TASKS_ROUTES.start)
-    return json(200, agentTaskWire(await startTask(tasks, agentId, body, member), capabilities));
+    return json(
+      200,
+      agentTaskWire(
+        countSentMessage(context, body, await startTask(tasks, agentId, body, member, context.fromChrome)),
+        capabilities,
+      ),
+    );
   const taskId = stringField(body, "taskId");
   switch (url.pathname) {
     case AGENT_TASKS_ROUTES.read:
-      return json(200, conversationSnapshotForCapabilities(tasks.readTask(agentId, taskId), capabilities));
+      return json(
+        200,
+        conversationSnapshotForCapabilities(
+          tasks.readTask(
+            agentId,
+            taskId,
+            capabilities.has(FEEDBACK_CHECK_CAPABILITY) && url.searchParams.get("chat") === "1" ? "chat" : "background",
+          ),
+          capabilities,
+        ),
+      );
     case AGENT_TASKS_ROUTES.send:
       return json(
         202,
-        await runCauseEffect(
-          tasks.sendMessage(
-            {
-              agentId,
-              taskId,
-              text: stringField(body, "text", false, INPUT_LIMITS.messageText),
-              ...clientMessageId(body),
-            },
-            memberSender(member),
+        countSentMessage(
+          context,
+          body,
+          await runCauseEffect(
+            tasks.sendMessage(
+              {
+                agentId,
+                taskId,
+                text: stringField(body, "text", false, INPUT_LIMITS.messageText),
+                ...clientMessageId(body),
+              },
+              memberSender(member),
+              undefined,
+              context.fromChrome,
+              canAdministerServer(member.role),
+            ),
           ),
         ),
       );
@@ -89,11 +116,19 @@ export async function routeAgentTasks(
   return "unmatched";
 }
 
-function startTask(tasks: TeamApiAgentTasks, agentId: string, body: DynamicRecord, member: TeamMemberSummary) {
+function startTask(
+  tasks: TeamApiAgentTasks,
+  agentId: string,
+  body: DynamicRecord,
+  member: TeamMemberSummary,
+  fromChrome: boolean,
+) {
   return runCauseEffect(
     tasks.startTask(
       { agentId, text: stringField(body, "text", false, INPUT_LIMITS.messageText), ...clientMessageId(body) },
       memberSender(member),
+      undefined,
+      fromChrome,
     ),
   );
 }

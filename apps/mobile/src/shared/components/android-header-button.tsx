@@ -1,8 +1,6 @@
 import { Stack } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import type { LucideIcon } from "lucide-react-native";
-import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import { type ReactNode, useLayoutEffect, useMemo, useRef } from "react";
 import { Pressable, View, type ViewStyle } from "react-native";
 import { useChromeGlass } from "@/shared/lib/chrome-glass";
@@ -10,6 +8,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import { ArrowLeft, type OpenBotIcon } from "@/shared/ui/icons";
 
 const ICON_RIPPLE = { borderless: true, radius: 20 } as const;
 const TEXT_RIPPLE = { borderless: false } as const;
@@ -30,7 +29,7 @@ export function AndroidHeaderButton({
   hidden?: boolean;
   disabled?: boolean;
   onPress: () => void;
-} & ({ icon: LucideIcon; text?: undefined } | { icon?: undefined; text: string })) {
+} & ({ icon: OpenBotIcon; text?: undefined } | { icon?: undefined; text: string })) {
   const foreground = String(useThemeColor("foreground"));
   const glass = useChromeGlass({ shadow: false });
   const press = useRef(onPress);
@@ -53,7 +52,7 @@ export function AndroidHeaderButton({
           >
             {Icon ? (
               <GlassCircle glass={hasGlass ? glass : undefined}>
-                <Icon color={foreground} size={22} strokeWidth={2} />
+                <Icon color={foreground} size={22} />
               </GlassCircle>
             ) : (
               <Typography.Paragraph weight="medium" style={{ color: foreground }}>
@@ -83,7 +82,7 @@ export function AndroidStackBackButton({ glass: hasGlass, onPress }: { glass: bo
       }}
     >
       <GlassCircle glass={hasGlass ? glass : undefined}>
-        <ArrowLeft color={String(foreground)} size={22} strokeWidth={2} style={MIRROR_IN_RTL} />
+        <ArrowLeft color={String(foreground)} size={22} style={MIRROR_IN_RTL} />
       </GlassCircle>
     </Pressable>
   );

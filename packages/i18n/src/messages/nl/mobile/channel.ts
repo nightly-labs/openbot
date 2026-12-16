@@ -2,6 +2,16 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/channel";
 
 export const messages = {
+  "mobile.channel.retry.when": "Geen antwoord van de agent",
+  "mobile.channel.retry.wait": "Op mij wachten",
+  "mobile.channel.retry.backup": "Maximaal 3 keer opnieuw proberen, dan een reservemodel gebruiken",
+  "mobile.channel.retry.lead": "Maximaal 3 keer opnieuw proberen, dan aan de kanaalleider toewijzen",
+  "mobile.channel.retry.now": "Nu opnieuw proberen",
+  "mobile.channel.retry.pause": "Pauzeren",
+  "mobile.channel.retry.all": "Alles hervatten",
+  "mobile.channel.retry.pauseAll": "Alle pogingen pauzeren",
+  "mobile.channel.retry.settings": "Opnieuw proberen",
+  "mobile.channel.retry.cost": "Na een beurt van meer dan USD 0,25 slechts één keer opnieuw proberen.",
   "mobile.channel.route.info": "Info",
   "mobile.channel.route.memories": "Herinneringen",
   "mobile.channel.route.memory": "Herinnering",
@@ -23,7 +33,10 @@ export const messages = {
   "mobile.channel.task.resume": "Hervatten",
   "mobile.channel.task.reassign": "Opnieuw toewijzen",
   "mobile.channel.task.cancel": "Taak annuleren",
-  "mobile.channel.loadFailed": "Kan kanalen niet laden. Probeer opnieuw.",
+  "mobile.channel.task.assignmentLoop":
+    "{names} gaven deze taak te vaak aan elkaar door. De taak is gestopt om een lus te voorkomen.",
+  "mobile.channel.task.assignmentLoopMembers":
+    "De leden gaven deze taak te vaak aan elkaar door. De taak is gestopt om een lus te voorkomen.",
   "mobile.channel.actions.historyStale": "De taak is gewijzigd, maar de chatgeschiedenis kan niet worden vernieuwd.",
   "mobile.channel.actions.refreshFailed": "Kan de taakgeschiedenis niet vernieuwen. Probeer opnieuw.",
   "mobile.channel.actions.changeFailed": "Kan deze taak niet wijzigen. Probeer opnieuw.",
@@ -43,7 +56,12 @@ export const messages = {
   "mobile.channel.chat.deletedNotice": "Verwijderd kanaal. Alleen ter inzage.",
   "mobile.channel.chat.waitBusy": "Wachten - {name} is bezig in {channel}",
   "mobile.channel.chat.waitFull": "Wachten - {name} begint als een lopende taak klaar is",
-  "mobile.channel.records.connect": "Maak verbinding met de server om dit kanaal te bewerken.",
+  "mobile.channel.chat.waitPlace": "Wachten - {name} begint als er een plek vrij is. Nu bezig: {working}",
+  "mobile.channel.chat.waitFolder": "Wachten - {holder} gebruikt de map {folder} vóór {name}",
+  "mobile.channel.chat.waitBrowser": "Wachten - {holder} gebruikt de browser vóór {name}",
+  "mobile.channel.chat.waitLimit": "Wachten - {name} heeft zijn gebruikslimiet bereikt",
+  "mobile.channel.chat.waitLimitReset": "Wachten - {name} heeft zijn gebruikslimiet bereikt tot {reset}",
+  "mobile.channel.chat.waitWork": "Wachten - {name} begint als het huidige werk klaar is",
   "mobile.channel.records.loadFailed": "Kan de kanaalinstellingen niet laden.",
   "mobile.channel.records.gone": "Dit item is niet meer beschikbaar.",
   "mobile.channel.records.enabled": "Aan",
@@ -112,8 +130,6 @@ export const messages = {
   "mobile.channel.deleteHistory.confirm": "Geschiedenis wissen",
   "mobile.channel.deleteHistory.failed": "Kan de geschiedenis niet wissen",
   "mobile.channel.deleteHistory.failedBody": "De host kan de geschiedenis niet verwijderen.",
-  "mobile.channel.form.unavailable":
-    "Maak verbinding met een desktopserver die kanalen ondersteunt om wijzigingen aan te brengen.",
   "mobile.channel.form.invalidName": "Voer een geldige kanaalnaam in.",
   "mobile.channel.picture.title": "Kanaalafbeelding",
   "mobile.channel.picture.photo": "Afbeelding",
@@ -143,4 +159,8 @@ export const messages = {
   "mobile.channel.picture.icon.store": "Winkel",
   "mobile.channel.picture.icon.workflow": "Werkstroom",
   "mobile.channel.picture.icon.card": "Kaart",
+  "mobile.channel.list.loadFailed": "Kan de kanalen niet laden.",
+  "mobile.channel.actions.loadFailed": "Kan de taakacties niet laden.",
+  "mobile.channel.actions.refreshFailedTitle": "Kan de geschiedenis niet vernieuwen",
+  "mobile.channel.actions.changeFailedTitle": "Kan de taak niet wijzigen",
 } as const satisfies PartialTranslation<typeof source>;

@@ -15,6 +15,8 @@ export const messages = {
     "Ten serwer nie obsługuje przepływów pracy. Zaktualizuj OpenBot na komputerze, na którym działa.",
   "error.workflow.newerSteps": "Ten przepływ ma kroki z nowszej wersji OpenBot. Zaktualizuj OpenBot, aby go zmienić.",
   "error.workflow.nodeUnsupported": "Ta wersja OpenBot nie może jeszcze uruchamiać kroków obrazu, pliku i wiadomości.",
+  "error.workflow.approvalAlone":
+    "Krok zatwierdzenia nie może działać sam. Uruchom przepływ pracy albo uruchom go od tego kroku.",
   "error.workflow.interrupted": "OpenBot zatrzymał się podczas tego kroku. Uruchom go ponownie.",
   "error.workflow.agentMissing": "Wybierz agenta dla tego kroku.",
   "error.workflow.handoffFailed": "OpenBot nie mógł wysłać tego kroku do jego agenta.",
@@ -45,11 +47,24 @@ export const messages = {
   "error.workflow.providerBusy": "Dostawca jest zajęty. Poczekaj kilka minut, a potem uruchom krok ponownie.",
   "error.workflow.providerOffline":
     "OpenBot nie mógł połączyć się z dostawcą. Sprawdź połączenie z internetem, a potem uruchom krok ponownie.",
+  "error.workflow.providerBilling":
+    "Konto nie ma środków albo jego plan nie obejmuje tego modelu. Sprawdź plan albo wybierz inny model.",
+  "error.workflow.modelRefused": "Dostawca nie pozwala na ten model dla tego konta. Wybierz inny model.",
+  "error.workflow.modelRefusedReason":
+    'Wybierz inny model. Dostawca nie pozwala na ten model dla tego konta: "{reason}"',
+  "error.workflow.contentBlocked":
+    "Dostawca zablokował dane wejściowe. Zmień je lub prompt, a potem uruchom krok ponownie.",
+  "error.workflow.inputTooLong": "Dane wejściowe są za długie dla tego modelu. Skróć je albo wybierz inny model.",
+  "error.workflow.requestRefused": "Dostawca nie przyjął tego kroku. Wybierz inny model.",
+  "error.workflow.requestRefusedReason": 'Wybierz inny model. Dostawca nie przyjął tego kroku: "{reason}"',
+  "error.workflow.providerRefused": 'Wybierz inny model albo uruchom krok ponownie. Dostawca odpowiedział: "{reason}"',
   "error.workflow.modelBusy": "Trwa inne zapytanie do modelu. Uruchom krok ponownie za chwilę.",
   "error.workflow.mediaFailed": "Model nie mógł utworzyć obrazu ani wideo. Uruchom krok ponownie.",
   "error.workflow.mediaNotMade": "Model nie utworzył obrazu ani wideo. Odpowiedź modelu: {answer}",
   "error.workflow.pictureMissing": "Obrazu nie ma już na serwerze. Wyślij go ponownie.",
   "error.workflow.pictureType": "Użyj obrazu PNG, JPEG lub WebP.",
+  "error.workflow.assetType":
+    "Użyj obrazu PNG, JPEG lub WebP, filmu MP4 lub MOV albo pliku audio MP3, M4A, WAV, AAC, OGG lub FLAC.",
   "error.workflow.mediaInputMissing": "Obraz z wcześniejszego kroku jest niedostępny. Uruchom ten krok ponownie.",
   "error.workflow.mediaEmptyRequest": "Napisz opis albo uruchom wcześniejsze kroki, aby dotarł tekst lub obraz.",
   "error.workflow.mediaInputNotImage": "Ten krok przyjmuje tylko obrazy, nie wideo. Usuń połączenie z wideo.",
@@ -68,6 +83,18 @@ export const messages = {
     "To wyjście działa na wiadomość ze Slacka, która uruchomiła przepływ. Uruchom przepływ ze wzmianki na Slacku albo wybierz Opublikuj na kanale.",
   "error.workflow.telegramNoMessage":
     "To wyjście działa na wiadomość z Telegrama, która uruchomiła przepływ. Uruchom przepływ ze wzmianki na Telegramie albo wybierz Opublikuj na czacie.",
+  "error.workflow.emailNoMessage":
+    "To wyjście odpowiada na e-mail, który uruchomił przepływ. Uruchom przepływ nowym e-mailem w tej skrzynce albo wybierz Nowy e-mail.",
+  "error.workflow.emailNoRecipient": "Dodaj adres w polu Do.",
+  "error.workflow.emailNoSubject": "Dodaj temat e-maila.",
+  "error.workflow.emailMailboxGone": "Skrzynka tego wyjścia została usunięta. Wybierz skrzynkę ponownie.",
+  "error.workflow.emailOff":
+    "OpenBot nie może teraz połączyć się ze skrzynką. Sprawdź skrzynkę w Poczcie, a potem spróbuj ponownie.",
+  "error.workflow.emailRefused": "Serwer poczty odrzucił e-mail. Sprawdź adresy i rozmiar e-maila.",
+  "error.workflow.emailUncertain":
+    "E-mail zatrzymał się w drodze. Mógł zostać wysłany. Zajrzyj do folderu Wysłane, zanim spróbujesz ponownie.",
+  "error.workflow.emailDisabled":
+    "Poczta e-mail jest wyłączona na tym serwerze. Właściciel lub administrator może ją włączyć w ustawieniach serwera.",
   "error.workflow.outputConnectionOff":
     "Połączenie komunikatora tego wyjścia jest wyłączone lub usunięte. Wybierz miejsce ponownie.",
   "error.workflow.outputNotRunning": "Połączenie komunikatora teraz nie działa. Spróbuj ponownie, gdy zacznie działać.",

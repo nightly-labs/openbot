@@ -167,6 +167,7 @@ const teamBrowser: TeamApiBrowser = {
   navigate: unused,
   reload: unused,
   stop: unused,
+  answerPermission: unused,
   takeUserControl: unused,
   startTeach: unused,
   stopTeach: () => [],
@@ -182,7 +183,11 @@ const teamBrowser: TeamApiBrowser = {
   startView: unused,
   dispatchViewInput: unused,
   copyViewSelection: unused,
+  answerViewDialog: unused,
   importSignIn: unused,
+  answerHttpSignIn: unused,
+  changeElementNotes: unused,
+  takeElementNotes: unused,
 };
 
 const root = await mkdtemp(join(tmpdir(), "openbot-crm-team-api-"));
@@ -219,7 +224,11 @@ async function startHost(): Promise<Host> {
   const preference = createCrmPreferenceStore(crmPreferencePath);
   await Effect.runPromise(preference.load());
   const crm = await Effect.runPromise(
-    createCrm({ database, settings: crmSettingsStore(preference), changed: () => agents.notifyCrmChanged() }),
+    createCrm({
+      database,
+      settings: crmSettingsStore(preference),
+      changed: (customerIds) => agents.notifyCrmChanged(customerIds),
+    }),
   );
   const server = new TeamApiServer({
     store: team,

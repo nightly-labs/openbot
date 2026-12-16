@@ -55,6 +55,16 @@ export const messages = {
     "Elimina el secreto o la dirección de correo de la rutina «{name}» antes de publicar.",
   "error.marketplace.secretInSkill":
     "Elimina el secreto o la dirección de correo de la habilidad «{name}» antes de publicar.",
+  "error.marketplace.savedSecretInName":
+    "Una palabra del nombre es una contraseña u otro secreto que OpenBot guarda, o contiene uno. Cambia esa palabra o ese secreto y vuelve a publicar.",
+  "error.marketplace.savedSecretInTitle":
+    "Una palabra del título es una contraseña u otro secreto que OpenBot guarda, o contiene uno. Cambia esa palabra o ese secreto y vuelve a publicar.",
+  "error.marketplace.savedSecretInInstructions":
+    "Una palabra de las instrucciones es una contraseña u otro secreto que OpenBot guarda, o contiene uno. Cambia esa palabra o ese secreto y vuelve a publicar.",
+  "error.marketplace.savedSecretInRoutine":
+    "Una palabra de la rutina «{name}» es una contraseña u otro secreto que OpenBot guarda, o contiene uno. Cambia esa palabra o ese secreto y vuelve a publicar.",
+  "error.marketplace.savedSecretInSkill":
+    "Una palabra de la habilidad «{name}» es una contraseña u otro secreto que OpenBot guarda, o contiene uno. Cambia esa palabra o ese secreto y vuelve a publicar.",
   "error.marketplace.catalogLoadFailed": "No se pudo cargar Marketplace. Inténtalo de nuevo.",
   "error.marketplace.templateUnreadable":
     "No se pudo leer este agente compartido. Es posible que su propietario lo haya eliminado.",

@@ -1,5 +1,6 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import type { FeedbackPhone } from "@openbot/contracts/feedback";
+import { feedbackChatPath } from "@openbot/contracts/feedback";
 import {
   type AgentApproval,
   type AgentImportPreview,
@@ -67,6 +68,7 @@ import {
   type ReorderQueueInput,
   type RespondToApprovalInput,
   type RespondToBrowserTakeoverInput,
+  type RetryTurnInput,
   type Routine,
   type RoutineRunPlace,
   remoteBrowserSecretResponse,
@@ -75,6 +77,7 @@ import {
   type StartAgentTaskInput,
   type SteerQueuedMessageInput,
   type UpdateQueuedMessageInput,
+  type UpdateRoutineInput,
 } from "@openbot/contracts/ipc";
 import { guardedDecoder, guardedListDecoder } from "@openbot/contracts/ipc-decoding";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
@@ -103,15 +106,31 @@ import { AGENT_THREAD_FILES_ROUTES } from "@openbot/contracts/team-protocol/agen
 import { AGENT_THREAD_PAGES_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-pages-v1";
 import { AGENT_THREAD_READS_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-reads-v1";
 import { AGENT_THREAD_REPLIES_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-replies-v1";
+import { AGENT_THREAD_UNREAD_ROUTE } from "@openbot/contracts/team-protocol/agent-thread-unread-v1";
 import { AGENT_THREADS_ROUTES } from "@openbot/contracts/team-protocol/agent-threads-v1";
+import {
+  ATTENTION_QUEUE_ROUTES,
+  type AttentionQueueSnapshot,
+  decodeAttentionQueueResponse,
+} from "@openbot/contracts/team-protocol/attention-queue-v1";
 import { BROWSER_SECRET_VAULT_ROUTES } from "@openbot/contracts/team-protocol/browser-secret-vault-v1";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import { CONTEXT_RESET_ROUTES } from "@openbot/contracts/team-protocol/context-reset-v1";
 import {
+  decodeGeminiLiveVoiceSession,
+  decodeGeminiLiveVoiceStatus,
+  GEMINI_LIVE_VOICE_ROUTES,
+  type GeminiLiveVoiceAskRequest,
+  type GeminiLiveVoiceSessionResponse,
+  type GeminiLiveVoiceStatus,
+} from "@openbot/contracts/team-protocol/gemini-live-voice-v1";
+import {
   INSTANCE_TRANSFER_CHUNK_BYTES,
   INSTANCE_TRANSFER_CHUNKS_ROUTES,
+  INSTANCE_TRANSFER_CHUNKS_V1_LIMITS,
 } from "@openbot/contracts/team-protocol/instance-transfer-chunks-v1";
 import { INSTANCE_TRANSFER_FULL_COPY_ROUTES } from "@openbot/contracts/team-protocol/instance-transfer-full-copy-v1";
+import { INSTANCE_TRANSFER_LARGE_ROUTES } from "@openbot/contracts/team-protocol/instance-transfer-large-v1";
 import {
   INSTANCE_TRANSFER_REMOTE_BYTES,
   INSTANCE_TRANSFER_ROUTES,
@@ -129,6 +148,12 @@ import {
 } from "@openbot/contracts/team-protocol/pending-approval-v1";
 import { PHONE_FEEDBACK_ROUTES } from "@openbot/contracts/team-protocol/phone-feedback-v1";
 import {
+  decodeRemovedRoutineCheckScript,
+  decodeRoutineCheckScripts,
+  ROUTINE_CHECK_SCRIPTS_ROUTES,
+  type RoutineCheckScriptEntry,
+} from "@openbot/contracts/team-protocol/routine-check-scripts-v1";
+import {
   decodeRoutinePauseReasons,
   ROUTINE_PAUSE_REASONS_ROUTES,
   type RoutinePauseReasonEntry,
@@ -140,9 +165,12 @@ import {
   type RoutineRunPlaceEntry,
 } from "@openbot/contracts/team-protocol/routine-run-place-v1";
 import { decodeTeamProtocolV2Json, type TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
+import { VOICE_AGENT_PREPARE_ROUTE } from "@openbot/contracts/team-protocol/voice-agent-prepare-v1";
+import { WORKFLOW_BUILDER_ROUTES } from "@openbot/contracts/team-protocol/workflow-builder-v1";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect, Schema } from "effect";
 import { base64ToBytes, bytesToBase64 } from "./base64";
-import type { RemoteFileUpload } from "./file-upload";
+import type { RemoteFileUpload, RemoteFileUploadSource } from "./file-upload";
 import { copyTransfer } from "./instance-transfer-copy";
 import {
   createOnceAgentRoutine,
@@ -155,6 +183,7 @@ import {
   updateAgentRoutineOnce,
   updateChannelRoutineOnce,
 } from "./routines-once";
+import { decodeRemoteWorkflowBuilderSession } from "./workflow-decoding";
 
 export class TeamRequestError extends Schema.TaggedError<TeamRequestError>()("TeamRequestError", {
   cause: Schema.Defect(),
@@ -165,7 +194,7 @@ export type TeamApiRequest = <T>(
   path: string,
   decode: (value: unknown) => T,
   body?: TeamProtocolV2Json,
-  upload?: RemoteFileUpload,
+  upload?: RemoteFileUploadSource,
 ) => Promise<T>;
 
 const teamCall = <A>(operation: () => Promise<A>) =>
@@ -183,7 +212,7 @@ function decodeAttachment(value: unknown): AttachmentSummary {
 
 export const uploadAttachmentDraft = Effect.fn("TeamClient.uploadAttachmentDraft")(function* (
   request: TeamApiRequest,
-  upload: RemoteFileUpload,
+  upload: RemoteFileUploadSource,
 ): Effect.fn.Return<AttachmentSummary, TeamRequestError> {
   const query = new URLSearchParams({ name: upload.name, mime: upload.mimeType });
   return yield* teamCall(() =>
@@ -204,6 +233,24 @@ export const interruptAgentTurn = Effect.fn("TeamClient.interruptAgentTurn")(fun
   turnId: string,
 ): Effect.fn.Return<void, TeamRequestError> {
   return yield* teamCall(() => request("POST", TEAM_API_ROUTES.agent.interrupt(agentId), ignoreResponse, { turnId }));
+});
+
+export const retryAgentTurn = Effect.fn("TeamClient.retryAgentTurn")(function* (
+  request: TeamApiRequest,
+  { agentId, turnId, model }: RetryTurnInput,
+): Effect.fn.Return<void, TeamRequestError> {
+  return yield* teamCall(() =>
+    model
+      ? request("POST", TEAM_API_ROUTES.agent.retryTurnOnModel(agentId), ignoreResponse, {
+          turnId,
+          model: {
+            provider: model.provider,
+            model: model.model,
+            ...(model.providerAccountId ? { providerAccountId: model.providerAccountId } : {}),
+          },
+        })
+      : request("POST", TEAM_API_ROUTES.agent.retryTurn(agentId), ignoreResponse, { turnId }),
+  );
 });
 
 export const cancelQueuedMessage = Effect.fn("TeamClient.cancelQueuedMessage")(function* (
@@ -247,6 +294,13 @@ export const clearAgentContext = Effect.fn("TeamClient.clearAgentContext")(funct
   return yield* teamCall(() => request("POST", CONTEXT_RESET_ROUTES.clear, ignoreResponse, { agentId }));
 });
 
+export const prepareVoiceAgent = Effect.fn("TeamClient.prepareVoiceAgent")(function* (
+  request: TeamApiRequest,
+  agentId: string,
+): Effect.fn.Return<void, TeamRequestError> {
+  return yield* teamCall(() => request("POST", VOICE_AGENT_PREPARE_ROUTE, ignoreResponse, { agentId }));
+});
+
 export const startLiveVoice = Effect.fn("TeamClient.startLiveVoice")(function* (
   request: TeamApiRequest,
   input: LiveVoiceStartRequest,
@@ -259,6 +313,49 @@ export const stopLiveVoice = Effect.fn("TeamClient.stopLiveVoice")(function* (
   sessionId: string,
 ): Effect.fn.Return<void, TeamRequestError> {
   return yield* teamCall(() => request("POST", LIVE_VOICE_ROUTES.stop, ignoreResponse, { sessionId }));
+});
+
+export const getGeminiLiveVoiceStatus = Effect.fn("TeamClient.getGeminiLiveVoiceStatus")(function* (
+  request: TeamApiRequest,
+): Effect.fn.Return<GeminiLiveVoiceStatus, TeamRequestError> {
+  return yield* teamCall(() => request("POST", GEMINI_LIVE_VOICE_ROUTES.status, decodeGeminiLiveVoiceStatus, {}));
+});
+
+export const setGeminiLiveVoiceKey = Effect.fn("TeamClient.setGeminiLiveVoiceKey")(function* (
+  request: TeamApiRequest,
+  key: string | null,
+): Effect.fn.Return<GeminiLiveVoiceStatus, TeamRequestError> {
+  return yield* teamCall(() => request("POST", GEMINI_LIVE_VOICE_ROUTES.key, decodeGeminiLiveVoiceStatus, { key }));
+});
+
+export const startGeminiLiveVoice = Effect.fn("TeamClient.startGeminiLiveVoice")(function* (
+  request: TeamApiRequest,
+  agentId: string,
+): Effect.fn.Return<GeminiLiveVoiceSessionResponse, TeamRequestError> {
+  return yield* teamCall(() =>
+    request("POST", GEMINI_LIVE_VOICE_ROUTES.start, decodeGeminiLiveVoiceSession, { agentId }),
+  );
+});
+
+export const askGeminiLiveVoice = Effect.fn("TeamClient.askGeminiLiveVoice")(function* (
+  request: TeamApiRequest,
+  input: GeminiLiveVoiceAskRequest,
+): Effect.fn.Return<void, TeamRequestError> {
+  return yield* teamCall(() =>
+    request("POST", GEMINI_LIVE_VOICE_ROUTES.ask, ignoreResponse, {
+      sessionId: input.sessionId,
+      callId: input.callId,
+      request: input.request,
+      heard: input.heard.map((line) => ({ role: line.role, text: line.text })),
+    }),
+  );
+});
+
+export const stopGeminiLiveVoice = Effect.fn("TeamClient.stopGeminiLiveVoice")(function* (
+  request: TeamApiRequest,
+  sessionId: string,
+): Effect.fn.Return<void, TeamRequestError> {
+  return yield* teamCall(() => request("POST", GEMINI_LIVE_VOICE_ROUTES.stop, ignoreResponse, { sessionId }));
 });
 
 const decodeAgentTasks = guardedDecoder(isAgentTasksSnapshot, "agent tasks response");
@@ -276,6 +373,12 @@ export const listAgentTasks = Effect.fn("TeamClient.listAgentTasks")(function* (
   return yield* teamCall(() => request("POST", AGENT_TASKS_ROUTES.list, decodeAgentTasks, { agentId }));
 });
 
+export const listAttentionQueue = Effect.fn("TeamClient.listAttentionQueue")(function* (
+  request: TeamApiRequest,
+): Effect.fn.Return<AttentionQueueSnapshot, TeamRequestError> {
+  return yield* teamCall(() => request("POST", ATTENTION_QUEUE_ROUTES.list, decodeAttentionQueueResponse, {}));
+});
+
 export const listArchivedAgentTasks = Effect.fn("TeamClient.listArchivedAgentTasks")(function* (
   request: TeamApiRequest,
   { agentId, before }: ListArchivedAgentTasksInput,
@@ -291,8 +394,14 @@ export const listArchivedAgentTasks = Effect.fn("TeamClient.listArchivedAgentTas
 export const readAgentTask = Effect.fn("TeamClient.readAgentTask")(function* (
   request: TeamApiRequest,
   { agentId, taskId }: AgentTaskInput,
+  openingChat = false,
 ): Effect.fn.Return<ConversationSnapshot, TeamRequestError> {
-  return yield* teamCall(() => request("POST", AGENT_TASKS_ROUTES.read, decodeTaskConversation, { agentId, taskId }));
+  return yield* teamCall(() =>
+    request("POST", feedbackChatPath(AGENT_TASKS_ROUTES.read, openingChat), decodeTaskConversation, {
+      agentId,
+      taskId,
+    }),
+  );
 });
 
 export const readAgentThreadPage = Effect.fn("TeamClient.readAgentThreadPage")(function* (
@@ -353,6 +462,23 @@ export const startAgentTask = Effect.fn("TeamClient.startAgentTask")(function* (
         }),
   );
 });
+
+export function workflowBuilderRequests(
+  request: TeamApiRequest,
+  supported: () => boolean,
+): Pick<OpenBotDesktopApi["workflows"], "builderOpen" | "builderSend" | "builderRuntime"> {
+  const post = <T>(path: string, decode: (value: unknown) => T, body: TeamProtocolV2Json): Promise<T> => {
+    if (!supported()) return Promise.reject(new Error(sourceText("error.workflow.serverTooOld")));
+    return request("POST", path, decode, body);
+  };
+  return {
+    builderOpen: ({ workflowId }) =>
+      post(WORKFLOW_BUILDER_ROUTES.open, decodeRemoteWorkflowBuilderSession, { workflowId }),
+    builderSend: (input) => post(WORKFLOW_BUILDER_ROUTES.send, decodeAgentTask, decodeTeamProtocolV2Json(input)),
+    builderRuntime: (input) =>
+      post(WORKFLOW_BUILDER_ROUTES.runtime, decodeRemoteWorkflowBuilderSession, decodeTeamProtocolV2Json(input)),
+  };
+}
 
 export const runQueuedMessageAsAgentTask = Effect.fn("TeamClient.runQueuedMessageAsAgentTask")(function* (
   request: TeamApiRequest,
@@ -441,6 +567,32 @@ export const listAgentThreadReads = Effect.fn("TeamClient.listAgentThreadReads")
 ): Effect.fn.Return<AgentTaskReadState[], TeamRequestError> {
   const answer = yield* teamCall(() => request("POST", AGENT_THREAD_READS_ROUTES.list, decodeThreadReads, { agentId }));
   return answer.reads;
+});
+
+export interface AgentThreadUnread {
+  agentId: string;
+  reads: AgentTaskReadState[];
+}
+
+const decodeThreadUnread = guardedDecoder(
+  (value: unknown): value is { agents: AgentThreadUnread[] } =>
+    isDynamicRecord(value) &&
+    Array.isArray(value.agents) &&
+    value.agents.every(
+      (entry: unknown) =>
+        isDynamicRecord(entry) &&
+        isString(entry.agentId) &&
+        Array.isArray(entry.reads) &&
+        entry.reads.every(isAgentTaskReadState),
+    ),
+  "thread unread states",
+);
+
+export const listAgentThreadUnread = Effect.fn("TeamClient.listAgentThreadUnread")(function* (
+  request: TeamApiRequest,
+): Effect.fn.Return<AgentThreadUnread[], TeamRequestError> {
+  const answer = yield* teamCall(() => request("POST", AGENT_THREAD_UNREAD_ROUTE, decodeThreadUnread, {}));
+  return answer.agents;
 });
 
 export const markAgentThreadRead = Effect.fn("TeamClient.markAgentThreadRead")(function* (
@@ -591,6 +743,15 @@ const SHA256 = /^[0-9a-f]{64}$/u;
 const isPartBytes = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value <= INSTANCE_TRANSFER_REMOTE_BYTES;
 
+export function instanceTransferSizeRefusal(
+  size: number,
+  large: boolean,
+): "error.import.transferOverLimit" | "error.import.transferHostUpdate" | null {
+  if (size > INSTANCE_TRANSFER_LIMITS.archiveBytes) return "error.import.transferOverLimit";
+  if (!large && size > INSTANCE_TRANSFER_CHUNKS_V1_LIMITS.archiveBytes) return "error.import.transferHostUpdate";
+  return null;
+}
+
 export function fullCopyExportBody(input: ExportInstanceInput) {
   const includeHistory = input.includeHistory === true;
   return {
@@ -634,9 +795,11 @@ export function decodeInstanceTransferExportState(value: unknown): InstanceTrans
 export const beginInstanceTransferFullCopy = Effect.fn("TeamClient.beginInstanceTransferFullCopy")(function* (
   request: TeamApiRequest,
   input: ExportInstanceInput,
+  large = false,
 ): Effect.fn.Return<InstanceTransferExportState, TeamRequestError> {
+  const route = large ? INSTANCE_TRANSFER_LARGE_ROUTES.exportBegin : INSTANCE_TRANSFER_FULL_COPY_ROUTES.exportBegin;
   return yield* teamCall(() =>
-    request("POST", INSTANCE_TRANSFER_FULL_COPY_ROUTES.exportBegin, decodeInstanceTransferExportState, {
+    request("POST", route, decodeInstanceTransferExportState, {
       ...fullCopyExportBody(input),
     }),
   );
@@ -684,6 +847,7 @@ export const stageInstanceTransferInParts = Effect.fn("TeamClient.stageInstanceT
   request: TeamApiRequest,
   file: TransferFileParts,
   onProgress?: (sent: number, total: number) => void,
+  large = false,
 ): Effect.fn.Return<InstanceTransferPreview, TeamRequestError> {
   const whole = sha256.create();
   for (let offset = 0; offset < file.size; offset += INSTANCE_TRANSFER_CHUNK_BYTES)
@@ -691,10 +855,15 @@ export const stageInstanceTransferInParts = Effect.fn("TeamClient.stageInstanceT
       yield* teamCall(() => file.readBytes(offset, Math.min(INSTANCE_TRANSFER_CHUNK_BYTES, file.size - offset))),
     );
   const upload = yield* teamCall(() =>
-    request("POST", INSTANCE_TRANSFER_CHUNKS_ROUTES.uploadBegin, decodeUploadState, {
-      size: file.size,
-      sha256: hex(whole.digest()),
-    }),
+    request(
+      "POST",
+      large ? INSTANCE_TRANSFER_LARGE_ROUTES.uploadBegin : INSTANCE_TRANSFER_CHUNKS_ROUTES.uploadBegin,
+      decodeUploadState,
+      {
+        size: file.size,
+        sha256: hex(whole.digest()),
+      },
+    ),
   );
   const received = new Set(upload.received);
   const partLength = (index: number) => Math.min(upload.chunkBytes, file.size - index * upload.chunkBytes);
@@ -923,6 +1092,18 @@ export function withRoutineRunPlaces<R extends { id: string; runIn?: RoutineRunP
   });
 }
 
+export function withRoutineCheckScripts<R extends { id: string; checkScript?: string }>(
+  routines: readonly R[],
+  checkScripts: readonly RoutineCheckScriptEntry[],
+): R[] {
+  if (checkScripts.length === 0) return [...routines];
+  const scriptOf = new Map(checkScripts.map((entry) => [entry.routineId, entry.checkScript]));
+  return routines.map((routine) => {
+    const checkScript = scriptOf.get(routine.id);
+    return checkScript ? { ...routine, checkScript } : routine;
+  });
+}
+
 export function withRoutinePauseReasons<R extends { id: string; active: boolean }>(
   routines: readonly R[],
   reasons: readonly RoutinePauseReasonEntry[],
@@ -944,6 +1125,7 @@ export function teamAgentRoutinesApi(
   runPlaces: () => boolean = () => false,
   once: () => boolean = () => false,
   pauseReasons: () => boolean = () => false,
+  checkScripts: () => boolean = () => false,
 ): TeamAgentRoutinesApi {
   const send: RoutinesOncePost = (path, decode, body) => request("POST", path, decode, body);
   const withRunPlace = async (
@@ -960,18 +1142,38 @@ export function teamAgentRoutinesApi(
     const place = created ? await placed.catch(() => ({ runIn: "chat" as const })) : await placed;
     return { ...routine, runIn: place.runIn };
   };
+  const listRoutines = async (agentId: string): Promise<Routine[]> => {
+    const [list, places, reasons, extra, scripts] = await Promise.all([
+      request("GET", TEAM_API_ROUTES.agent.routines(agentId), decodeRoutines),
+      runPlaces()
+        ? request("POST", ROUTINE_RUN_PLACE_ROUTES.list, decodeRoutineRunPlaces, { agentId })
+        : Promise.resolve([]),
+      pauseReasons() ? listRoutinePauseReasons(request, agentId) : Promise.resolve([]),
+      once() ? listOnceAgentRoutines(send, agentId) : Promise.resolve([]),
+      checkScripts()
+        ? request("POST", ROUTINE_CHECK_SCRIPTS_ROUTES.list, decodeRoutineCheckScripts, { agentId }).catch(() => [])
+        : Promise.resolve([]),
+    ]);
+    return withRoutineCheckScripts(
+      [...withRoutinePauseReasons(withRoutineRunPlaces(list, places), reasons), ...extra],
+      scripts,
+    );
+  };
+  const updateReleasedRoutine = async ({ runIn, ...input }: UpdateRoutineInput): Promise<Routine> => {
+    if (once()) return updateAgentRoutineOnce(send, { ...input, ...(runIn === undefined ? {} : { runIn }) });
+    requireReleasedScheduleOn(input.schedule, false);
+    return withRunPlace(
+      await request(
+        "PATCH",
+        TEAM_API_ROUTES.agent.routine(input.agentId, input.routineId),
+        decodeRoutine,
+        decodeTeamProtocolV2Json(input),
+      ),
+      runIn,
+    );
+  };
   return {
-    listRoutines: async (agentId) => {
-      const [list, places, reasons, extra] = await Promise.all([
-        request("GET", TEAM_API_ROUTES.agent.routines(agentId), decodeRoutines),
-        runPlaces()
-          ? request("POST", ROUTINE_RUN_PLACE_ROUTES.list, decodeRoutineRunPlaces, { agentId })
-          : Promise.resolve([]),
-        pauseReasons() ? listRoutinePauseReasons(request, agentId) : Promise.resolve([]),
-        once() ? listOnceAgentRoutines(send, agentId) : Promise.resolve([]),
-      ]);
-      return [...withRoutinePauseReasons(withRoutineRunPlaces(list, places), reasons), ...extra];
-    },
+    listRoutines,
     createRoutine: async ({ runIn, ...input }) => {
       if (isOnceSchedule(input.schedule)) {
         requireReleasedScheduleOn(input.schedule, once());
@@ -988,18 +1190,23 @@ export function teamAgentRoutinesApi(
         true,
       );
     },
-    updateRoutine: async ({ runIn, ...input }) => {
-      if (once()) return updateAgentRoutineOnce(send, { ...input, ...(runIn === undefined ? {} : { runIn }) });
-      requireReleasedScheduleOn(input.schedule, false);
-      return withRunPlace(
-        await request(
-          "PATCH",
-          TEAM_API_ROUTES.agent.routine(input.agentId, input.routineId),
-          decodeRoutine,
-          decodeTeamProtocolV2Json(input),
-        ),
-        runIn,
-      );
+    updateRoutine: async ({ checkScript, ...input }) => {
+      if (checkScript === null) {
+        if (!checkScripts()) throw new Error(sourceText("error.team.routineCheckScriptsUnsupported"));
+        await request("POST", ROUTINE_CHECK_SCRIPTS_ROUTES.remove, decodeRemovedRoutineCheckScript, {
+          agentId: input.agentId,
+          routineId: input.routineId,
+        });
+      }
+      if (Object.keys(input).length === 2) {
+        const routine = (await listRoutines(input.agentId)).find((candidate) => candidate.id === input.routineId);
+        if (!routine) throw new Error(sourceText("error.backend.routineGone"));
+        return routine;
+      }
+      const updated = await updateReleasedRoutine(input);
+      if (checkScript !== null) return updated;
+      const { checkScript: _removed, ...rest } = updated;
+      return rest;
     },
     deleteRoutine: ({ agentId, routineId }) =>
       request("DELETE", TEAM_API_ROUTES.agent.routine(agentId, routineId), ignoreResponse),

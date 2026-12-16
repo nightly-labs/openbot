@@ -1,12 +1,15 @@
-import { type ChatPreviewKind, chatHtmlPreviewDocument } from "@openbot/contracts/chat-preview";
+import { chatChartFenceType, parseChatChart } from "@openbot/contracts/chat-chart";
+import { chatHtmlPreviewDocument, mermaidMayLoadRemoteContent } from "@openbot/contracts/chat-preview";
 import { Button, Dialog, Maximize2, SlidingTabs } from "@openbot/ui";
 import { prefersReducedMotion } from "@openbot/ui/utils";
-import type { JSX } from "@solidjs/web";
-import { createEffect, createSignal, Match, onSettled, Show, Switch } from "solid-js";
+import { Dynamic, type JSX } from "@solidjs/web";
+import { createEffect, createMemo, createSignal, Errored, Match, onSettled, Show, Switch } from "solid-js";
+import { ScrollEdges } from "../../components/ScrollEdges";
 import { documentColorScheme } from "../../document-color-scheme";
 import { useText } from "../../text";
 import { CodeBlock } from "./CodeBlock";
 import { CloseIcon } from "./ConversationIcons";
+import { type CodePreviewKind, useChatChartView } from "./chat-chart-view";
 import { createSmoothHeightResize } from "./createSmoothHeightResize";
 import type { MessageCodeBlock } from "./DataTable";
 import { DiagramCanvas } from "./DiagramCanvas";
@@ -19,11 +22,24 @@ type PreviewView = "preview" | "code";
 
 export function CodePreview(props: {
   block: MessageCodeBlock;
-  kind: ChatPreviewKind;
+  kind: CodePreviewKind;
   streaming?: boolean;
   onOpenLink: (url: string) => void;
+  remoteContent?: boolean | undefined;
 }) {
   const { t } = useText();
+  const chartView = useChatChartView();
+  const chart = createMemo(() =>
+    props.kind === "chart" && !props.streaming ? parseChatChart(props.block.code, props.block.language) : null,
+  );
+  const chartUndrawn = () => props.kind === "chart" && !props.streaming && chart() === null;
+  const chartFailed = () => chartUndrawn() && chatChartFenceType(props.block.language) === undefined;
+  const [remoteAllowed, setRemoteAllowed] = createSignal(false);
+  const remoteBlocked = () =>
+    props.kind === "mermaid" &&
+    props.remoteContent !== true &&
+    !remoteAllowed() &&
+    mermaidMayLoadRemoteContent(props.block.code);
   const [view, setView] = createSignal<PreviewView>("preview");
   const [expanded, setExpanded] = createSignal(false);
   const [diagram, setDiagram] = createSignal<DiagramState>({ status: "drawing" });
@@ -37,7 +53,7 @@ export function CodePreview(props: {
   createEffect(
     () => {
       diagramAttempt();
-      return props.kind === "mermaid" && !props.streaming
+      return props.kind === "mermaid" && !props.streaming && !remoteBlocked()
         ? { source: props.block.code, scheme: documentColorScheme() }
         : null;
     },
@@ -67,12 +83,41 @@ export function CodePreview(props: {
     const failure = diagramFailure();
     return failure?.status === "invalid" ? failure.message : "";
   };
-  const previewable = () => !props.streaming && !diagramFailure();
-  const title = () => (props.kind === "html" ? t("chat.preview.htmlTitle") : t("chat.preview.mermaidTitle"));
+  const previewable = () => !props.streaming && !diagramFailure() && !chartUndrawn();
+  const title = () => {
+    if (props.kind === "html") return t("chat.preview.htmlTitle");
+    if (props.kind === "chart") return chart()?.title || t("chat.preview.chartTitle");
+    return t("chat.preview.mermaidTitle");
+  };
   const content = (fill: boolean) => (
     <Switch>
+      <Match when={props.kind === "chart" && chartView}>
+        {(view) => (
+          <Show when={chart()}>
+            {(spec) => (
+              <Errored
+                fallback={
+                  <p class="message-preview-status" role="status">
+                    {t("chat.preview.chartInvalid")}
+                  </p>
+                }
+              >
+                <Dynamic component={view()} spec={spec()} title={title()} />
+              </Errored>
+            )}
+          </Show>
+        )}
+      </Match>
       <Match when={props.kind === "html"}>
         <HtmlPreviewFrame html={props.block.code} title={title()} fill={fill} onOpenLink={props.onOpenLink} />
+      </Match>
+      <Match when={remoteBlocked()}>
+        <div class="message-preview-remote">
+          <p class="message-preview-status">{t("chat.remoteContent.diagramNotDrawn")}</p>
+          <Button variant="outline" size="sm" type="button" onClick={() => setRemoteAllowed(true)}>
+            {t("chat.remoteContent.loadDiagram")}
+          </Button>
+        </div>
       </Match>
       <Match when={diagram().status === "drawing"}>
         <p class="message-preview-status" role="status">
@@ -94,9 +139,23 @@ export function CodePreview(props: {
     <div class="message-preview-resize" ref={(element) => (resize = element)}>
       <SlidingTabs.ContentSlot class="message-preview-views" ref={(element) => (views = element)}>
         <SlidingTabs.Content value="preview" class="message-preview-view">
-          <div class="message-preview-body" data-preview-kind={props.kind}>
-            {content(false)}
-          </div>
+          <Show
+            when={props.kind === "mermaid"}
+            fallback={
+              <div class="message-preview-body" data-preview-kind={props.kind}>
+                {content(false)}
+              </div>
+            }
+          >
+            <ScrollEdges
+              axis="y"
+              label={title()}
+              class="message-preview-diagram-scroll"
+              viewClass="message-preview-body message-preview-diagram-view"
+            >
+              {content(false)}
+            </ScrollEdges>
+          </Show>
         </SlidingTabs.Content>
         <SlidingTabs.Content value="code" class="message-preview-view">
           {code}
@@ -112,7 +171,7 @@ export function CodePreview(props: {
           when={diagramFailure()?.status === "unavailable"}
           fallback={
             <>
-              <span>{t("chat.preview.diagramInvalid")}</span>
+              <span>{props.kind === "chart" ? t("chat.preview.chartInvalid") : t("chat.preview.diagramInvalid")}</span>
               <Show when={invalidDiagramMessage()}>
                 {(message) => (
                   <pre class="message-preview-failure-detail" dir="ltr">
@@ -143,6 +202,7 @@ export function CodePreview(props: {
       <CodeBlock
         block={props.block}
         streaming={props.streaming}
+        canWrap={!previewable() || view() === "code"}
         actions={
           <Show when={previewable()}>
             <SlidingTabs.List class="message-preview-switch" aria-label={t("chat.preview.switchLabel")}>
@@ -167,7 +227,7 @@ export function CodePreview(props: {
             </Button>
           </Show>
         }
-        body={previewable() ? previewViews : diagramFailure() ? failedDiagram : undefined}
+        body={previewable() ? previewViews : diagramFailure() || chartFailed() ? failedDiagram : undefined}
       />
       <Show when={expanded() && previewable()}>
         <PreviewDialog
@@ -195,7 +255,7 @@ const CONTENT_FADE_OUT: KeyframeAnimationOptions = { duration: 120, easing: "lin
 
 function PreviewDialog(props: {
   title: string;
-  kind: ChatPreviewKind;
+  kind: CodePreviewKind;
   origin: () => HTMLElement | undefined;
   onClosed: () => void;
   children: JSX.Element;
@@ -206,6 +266,12 @@ function PreviewDialog(props: {
   let body: HTMLDivElement | undefined;
   let frame: number | undefined;
   let closing = false;
+  const animations: Animation[] = [];
+
+  const cancelAnimations = () => {
+    for (const animation of animations) animation.cancel();
+    animations.length = 0;
+  };
 
   const originTransform = (): string | undefined => {
     const origin = props.origin();
@@ -220,51 +286,66 @@ function PreviewDialog(props: {
 
   const open = () => {
     frame = undefined;
+    if (closing) return;
     if (!surface?.isConnected || !backdrop) {
       frame = requestAnimationFrame(open);
       return;
     }
     const from = originTransform();
     surface.dataset.shown = "";
-    backdrop.animate([{ opacity: 0 }, { opacity: 1 }], BACKDROP_IN);
+    animations.push(backdrop.animate([{ opacity: 0 }, { opacity: 1 }], BACKDROP_IN));
     if (from) {
-      surface.animate([{ transform: from }, { transform: "none" }], ZOOM_IN);
-      body?.animate([{ opacity: 0 }, { opacity: 1 }], CONTENT_FADE_IN);
+      animations.push(surface.animate([{ transform: from }, { transform: "none" }], ZOOM_IN));
+      if (body) animations.push(body.animate([{ opacity: 0 }, { opacity: 1 }], CONTENT_FADE_IN));
     } else {
-      surface.animate([{ opacity: 0 }, { opacity: 1 }], IMAGE_FADE_IN);
+      animations.push(surface.animate([{ opacity: 0 }, { opacity: 1 }], IMAGE_FADE_IN));
     }
   };
 
   const close = () => {
     if (closing) return;
     closing = true;
-    if (!surface || !backdrop) {
+    if (!surface?.isConnected || !backdrop || animations.length === 0) {
       props.onClosed();
       return;
     }
+    const { transform, opacity } = getComputedStyle(surface);
+    const backdropOpacity = getComputedStyle(backdrop).opacity;
+    const bodyOpacity = body && getComputedStyle(body).opacity;
+    cancelAnimations();
     const to = originTransform();
-    const animations = [backdrop.animate([{ opacity: 1 }, { opacity: 0 }], BACKDROP_OUT)];
+    animations.push(backdrop.animate([{ opacity: backdropOpacity }, { opacity: 0 }], BACKDROP_OUT));
     if (to) {
       animations.push(
-        surface.animate([{ transform: "none" }, { transform: to }], ZOOM_OUT),
-        surface.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], {
+        surface.animate([{ transform }, { transform: to }], ZOOM_OUT),
+        surface.animate([{ opacity }, { opacity, offset: 0.6 }, { opacity: 0 }], {
           duration: ZOOM_OUT_DURATION,
           fill: "forwards",
         }),
       );
-      if (body) animations.push(body.animate([{ opacity: 1 }, { opacity: 0 }], CONTENT_FADE_OUT));
     } else {
-      animations.push(surface.animate([{ opacity: 1 }, { opacity: 0 }], CONTENT_FADE_OUT));
+      animations.push(
+        surface.animate(
+          [
+            { transform, opacity },
+            { transform, opacity: 0 },
+          ],
+          CONTENT_FADE_OUT,
+        ),
+      );
     }
-    void Promise.all(animations.map((animation) => animation.finished))
-      .catch(() => undefined)
-      .then(props.onClosed);
+    if (body && bodyOpacity)
+      animations.push(body.animate([{ opacity: bodyOpacity }, { opacity: 0 }], CONTENT_FADE_OUT));
+    void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
+      if (surface?.isConnected) props.onClosed();
+    });
   };
 
   onSettled(() => {
     open();
     return () => {
       if (frame !== undefined) cancelAnimationFrame(frame);
+      cancelAnimations();
     };
   });
 

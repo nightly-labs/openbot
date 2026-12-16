@@ -3,9 +3,8 @@ import { File, Paths } from "expo-file-system";
 import * as Notifications from "expo-notifications";
 import type { NotificationPermission } from "@/features/settings/model/push-notifications";
 import { androidChannelId, createAndroidChannels } from "./android-notification-channels";
+import { KEYS_FILE, TAKEN_UNOPENED_FILE, takeUnopened, UNOPENED_FILE, writeKeysFile } from "./push-notification-files";
 import { type PushNotificationsNative, SOUND_PREVIEW_KEY } from "./push-notifications-native.types";
-
-const KEYS_FILE = "push-notifications.json";
 
 export const androidPushNotifications: PushNotificationsNative = {
   async permission(asked) {
@@ -23,15 +22,15 @@ export const androidPushNotifications: PushNotificationsNative = {
     const subscription = Notifications.addPushTokenListener((device) => listener(fcmToken(device.data)));
     return () => subscription.remove();
   },
-  writeKeys(servers) {
-    const text = JSON.stringify({ version: 1, servers });
-    const file = new File(Paths.document, KEYS_FILE);
-    if (file.exists && file.textSync() === text) return;
-    file.writeSync(text);
+  writeKeys(servers, unreadable) {
+    writeKeysFile(new File(Paths.document, KEYS_FILE), JSON.stringify({ version: 1, servers, unreadable }));
   },
+  takeUnopened: () => takeUnopened(new File(Paths.document, UNOPENED_FILE)),
   removeKeys() {
-    const file = new File(Paths.document, KEYS_FILE);
-    if (file.exists) file.delete();
+    for (const name of [KEYS_FILE, UNOPENED_FILE, TAKEN_UNOPENED_FILE]) {
+      const file = new File(Paths.document, name);
+      if (file.exists) file.delete();
+    }
   },
   async previewSound(sound) {
     await Notifications.scheduleNotificationAsync({

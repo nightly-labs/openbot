@@ -115,8 +115,8 @@ export const messages = {
   "routine.history.ignored.eventType": "無視: 別のイベントの種類",
   "routine.history.ignored.filter": "無視: フィルターが一致しません",
   "routine.history.ignored.inactive": "無視: ルーティンが一時停止中",
-  "routine.history.skipped": { other: "{count} 件スキップ: OpenBot が閉じていました" },
-  "routine.history.skippedMore": { other: "{count} 件を超えてスキップ: OpenBot が閉じていました" },
+  "routine.history.skipped": { other: "{count} 件スキップ: 予定時刻に実行されませんでした" },
+  "routine.history.skippedMore": { other: "{count} 件を超えてスキップ: 予定時刻に実行されませんでした" },
   "routine.history.ranLate": "{time} に遅れて実行",
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "Webhook のリクエストを読み込めませんでした。",
@@ -278,6 +278,10 @@ export const messages = {
   "routine.webhook.urlPendingOffline": "ホストがリレーに接続すると表示されます。",
   "routine.webhook.relayOffline":
     "ホストはオフラインです。接続するまで、このエンドポイントへのリクエストは失敗します。",
+  "routine.webhook.hostRemoved":
+    "この OpenBot はアカウントから削除されたため、このエンドポイントは使えなくなりました。もう一度接続して新しいエンドポイントを取得し、送信元に設定してください。",
+  "routine.webhook.connectAgain": "再接続",
+  "routine.webhook.connectAgainFailed": "この OpenBot を再接続できませんでした。もう一度お試しください。",
   "routine.webhook.events": "イベント",
   "routine.webhook.filterEvents": "イベントを絞り込む",
   "routine.webhook.eventsAll": "すべてのイベント",
@@ -297,6 +301,10 @@ export const messages = {
   "routine.webhook.secretWarning": "このシークレットを今すぐコピーしてください。再表示されません。",
   "routine.webhook.secretHidden": "非表示",
   "routine.webhook.copySecret": "シークレットをコピー",
+  "routine.webhook.secretUrl": "シークレット付き URL",
+  "routine.webhook.copySecretUrl": "シークレット付き URL をコピー",
+  "routine.webhook.secretUrlHint":
+    "OpenBot の署名を作成できない送信元（Tally や Gumroad など）には、この URL を渡します。任意の JSON 本文またはフォーム形式の本文を受け付けます。",
   "routine.webhook.regenerateSecret": "署名シークレットを再生成",
   "routine.webhook.regenerateTitle": "署名シークレットを再生成しますか？",
   "routine.webhook.regenerateDescription":
@@ -331,6 +339,11 @@ export const messages = {
   "routine.settings.runInThread": "別のスレッドで実行",
   "routine.settings.runInSaveFailed":
     "ルーティンは保存されましたが、別スレッドの設定は保存されていません。もう一度お試しください。",
+  "routine.settings.checkScript.label": "チェックスクリプト",
+  "routine.settings.checkScript.help":
+    "予定された各実行の前に、OpenBot はエージェントの scripts フォルダーからこのスクリプトを実行します。新しいものが見つからない場合、実行はモデルを使わずに終了します。",
+  "routine.settings.checkScript.remove": "スクリプトを削除",
+  "routine.settings.checkScript.removeFailed": "チェックスクリプトを削除できませんでした。もう一度お試しください。",
   "routine.settings.resultDestination": "回答の送信先",
   "routine.settings.resultDestination.none": "このチャットのみ",
   "routine.settings.resultDestination.place": "{connection} · {place}",
@@ -343,4 +356,12 @@ export const messages = {
   "routine.settings.discardDescription": "このルーティンへの保存されていない変更は失われます。",
   "routine.settings.discardConfirm": "変更を破棄",
   "routine.settings.keepEditing": "編集を続ける",
+  "routine.webhook.domainUse": "独自ドメインを使用",
+  "routine.webhook.domainChange": "ドメインを変更",
+  "routine.webhook.domainLabel": "Webhook ドメイン",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "このドメインのプロキシは、各リクエストを変更せずに hooks.openbot.run へ送る必要があります。このサーバーのすべての Webhook エンドポイントで使われます。空欄にすると既定のドメインを使います。",
+  "routine.webhook.domainChecking": "ドメインを確認しています…",
+  "routine.webhook.domainFailed": "ドメインを保存できませんでした。",
 } as const satisfies PartialTranslation<typeof source>;

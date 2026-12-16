@@ -339,12 +339,15 @@ export function Dpa() {
           and authorises the engagement of Leaseweb Netherlands B.V. and Leaseweb USA, Inc. (together, "Leaseweb") as
           Sub-processors for the provision of Hosted Server Services. Leaseweb provides the virtual servers in the
           Netherlands and in the United States that host OpenBot server environments and store and Process associated
-          Customer Data. The Controller also acknowledges and authorises the engagement of Backblaze, Inc. as a
-          Sub-processor for the provision of Hosted Server Services. Where a Hosted Server subscription ends without a
-          refund, Backblaze stores an encrypted archive of the associated Customer Data in its European Union region
-          until the archive is deleted in accordance with § 11. The archive is encrypted before it is transferred to
-          Backblaze, and Backblaze does not receive the key. Any additions or replacements of Sub-processors shall be
-          subject to the requirements set out in paragraph 4 above.
+          Customer Data. The Controller also acknowledges and authorises the engagement of Contabo GmbH ("Contabo") as a
+          Sub-processor for the provision of Hosted Server Services. Contabo provides the virtual servers in Germany
+          that host OpenBot server environments and store and Process associated Customer Data. The Controller also
+          acknowledges and authorises the engagement of Backblaze, Inc. as a Sub-processor for the provision of Hosted
+          Server Services. Where a Hosted Server subscription ends without a refund, Backblaze stores an encrypted
+          archive of the associated Customer Data in its European Union region until the archive is deleted in
+          accordance with § 11. The archive is encrypted before it is transferred to Backblaze, and Backblaze does not
+          receive the key. Any additions or replacements of Sub-processors shall be subject to the requirements set out
+          in paragraph 4 above.
         </li>
       </ol>
 

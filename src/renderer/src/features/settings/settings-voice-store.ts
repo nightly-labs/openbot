@@ -4,6 +4,7 @@ import {
   ELEVENLABS_VOICE_MODEL_ID,
   type ElevenLabsSpeechVoice,
   isSpeechLanguage,
+  LOCAL_SERVER_ID,
   SPEECH_MODEL_ID,
   type SpeechKeyProvider,
   type SpeechModelId,
@@ -18,6 +19,7 @@ import {
   type VoiceServerSettings,
   type VoiceSettings,
   type VoiceTurnPause,
+  type WhisperLanguage,
   type XaiSpeechVoice,
 } from "@openbot/contracts/ipc";
 import { toast } from "@openbot/ui";
@@ -33,6 +35,7 @@ interface SettingsVoiceState {
   settings: VoiceSettings | null;
   speech: { status: SpeechModelStatus | null; settings: SpeechSettings | null; listening: boolean };
   server: VoiceServerSettings | null;
+  geminiLiveKey: boolean;
 }
 
 const EMPTY_STATUSES: SettingsVoiceState["statuses"] = {
@@ -41,6 +44,10 @@ const EMPTY_STATUSES: SettingsVoiceState["statuses"] = {
   "bark-3.0-plus": null,
   "whisper-turbo": null,
   "cohere-transcribe-03-2026": null,
+  "parakeet-ultra": null,
+  "qwen3-asr-0.6b": null,
+  "sense-voice-small": null,
+  "zipformer-thai": null,
   [ELEVENLABS_VOICE_MODEL_ID]: null,
   "groq-whisper-large-v3-turbo": null,
   "groq-whisper-large-v3": null,
@@ -64,11 +71,15 @@ export function createSettingsVoiceStore(active: () => boolean) {
     settings: null,
     speech: { status: null, settings: null, listening: false },
     server: null,
+    geminiLiveKey: false,
   });
-  const setServer = (server: VoiceServerSettings | null) =>
+  let serverRevision = 0;
+  const setServer = (server: VoiceServerSettings | null) => {
+    serverRevision += 1;
     setState((draft) => {
       draft.server = server;
     });
+  };
   const setStatus = (status: VoiceModelStatus) =>
     setState((draft) => {
       draft.statuses[status.modelId] = status;
@@ -85,6 +96,8 @@ export function createSettingsVoiceStore(active: () => boolean) {
   createEffect(active, (isActive) => {
     if (!isActive) return;
     const voice = voicePort().voice;
+    const revision = serverRevision;
+    let closed = false;
     const stopModel = voice.onModelStatus(setStatus);
     const stopSpeechModel = voice.onSpeechModelStatus(setSpeechStatus);
     const stopServer = voice.onServerSettings(setServer);
@@ -94,18 +107,24 @@ export function createSettingsVoiceStore(active: () => boolean) {
       voice.getSpeechModelStatus(),
       voice.getSpeechSettings(),
       voice.getServer(),
+      voice.getGeminiLiveStatus(LOCAL_SERVER_ID),
     ])
-      .then(([statuses, settings, speechStatus, speechSettings, server]) => {
+      .then(([statuses, settings, speechStatus, speechSettings, server, gemini]) => {
+        if (closed) return;
         for (const status of statuses) setStatus(status);
         setState((draft) => {
           draft.settings = settings;
           draft.speech.status = speechStatus;
           draft.speech.settings = speechSettings;
-          draft.server = server;
+          if (revision === serverRevision) draft.server = server;
+          draft.geminiLiveKey = gemini.available;
         });
       })
-      .catch((error: unknown) => fail(error, "settings.voice.loadFailed"));
+      .catch((error: unknown) => {
+        if (!closed) fail(error, "settings.voice.loadFailed");
+      });
     return () => {
+      closed = true;
       stopModel();
       stopSpeechModel();
       stopServer();
@@ -140,24 +159,34 @@ export function createSettingsVoiceStore(active: () => boolean) {
       .catch((error: unknown) => fail(error, "settings.voice.removeFailed"));
   }
 
+  let saveGeneration = 0;
+
   function save(patch: Partial<VoiceSettings>): void {
     const current = state.settings;
     if (!current) return;
-    const next = { ...current, ...patch };
+    const merged = { ...current, ...patch };
+    const next: VoiceSettings = {
+      modelId: merged.modelId,
+      language: merged.language,
+      preferredLanguages: merged.preferredLanguages ? [...merged.preferredLanguages] : null,
+    };
+    const generation = ++saveGeneration;
     setState((draft) => {
       draft.settings = next;
     });
     void voicePort()
       .voice.setSettings(next)
-      .then((saved) =>
+      .then((saved) => {
+        if (generation !== saveGeneration) return;
         setState((draft) => {
           draft.settings = saved;
-        }),
-      )
-      .catch((error: unknown) => {
-        setState((draft) => {
-          draft.settings = current;
         });
+      })
+      .catch((error: unknown) => {
+        if (generation === saveGeneration)
+          setState((draft) => {
+            draft.settings = current;
+          });
         fail(error, "settings.voice.saveFailed");
       });
   }
@@ -246,7 +275,26 @@ export function createSettingsVoiceStore(active: () => boolean) {
   }
 
   function setCodexLive(codexLive: boolean): void {
-    void saveSpeech({ codexLive });
+    void saveSpeech(codexLive ? { codexLive, geminiLive: false } : { codexLive });
+  }
+
+  function setGeminiLive(geminiLive: boolean): void {
+    void saveSpeech(geminiLive ? { geminiLive, codexLive: false } : { geminiLive });
+  }
+
+  function setGeminiLiveKey(key: string | null): Promise<boolean> {
+    return voicePort()
+      .voice.setGeminiLiveKey({ key }, LOCAL_SERVER_ID)
+      .then((status) => {
+        setState((draft) => {
+          draft.geminiLiveKey = status.available;
+        });
+        return true;
+      })
+      .catch((error: unknown) => {
+        fail(error, key === null ? "settings.voice.apiKey.removeFailed" : "settings.voice.apiKey.saveFailed");
+        return false;
+      });
   }
 
   function setCodexLiveVoice(codexLiveVoice: CodexLiveVoice | null): void {
@@ -341,6 +389,8 @@ export function createSettingsVoiceStore(active: () => boolean) {
     remove,
     useModel,
     setLanguage: (language: VoiceLanguage) => save({ language }),
+    useModelForLanguage: (modelId: VoiceModelId, language: VoiceLanguage) => save({ modelId, language }),
+    setPreferredLanguages: (preferredLanguages: WhisperLanguage[]) => save({ preferredLanguages }),
     downloadSpeech,
     cancelSpeech,
     removeSpeech,
@@ -354,6 +404,9 @@ export function createSettingsVoiceStore(active: () => boolean) {
     setReadReplies,
     setCodexLive,
     setCodexLiveVoice,
+    setGeminiLive,
+    saveGeminiLiveKey: (key: string) => setGeminiLiveKey(key),
+    removeGeminiLiveKey: () => setGeminiLiveKey(null),
     setTurnPause,
     setSpeechVoice: (voice: SpeechVoice) =>
       void saveSpeech({ voice }).then((saved) =>

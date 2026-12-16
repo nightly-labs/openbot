@@ -1,5 +1,6 @@
-import { AGENT_REASONING_EFFORTS } from "./ipc-agent-identity";
+import { WORKFLOW_REASONING_EFFORTS } from "./ipc-agent-identity";
 import { WORKFLOW_DISCORD_ACTIONS, WORKFLOW_DISCORD_EMOJI, WORKFLOW_DISCORD_EVENTS } from "./ipc-workflow-discord";
+import { WORKFLOW_EMAIL_ACTIONS, WORKFLOW_EMAIL_FILES, WORKFLOW_EMAIL_MODES } from "./ipc-workflow-email";
 import {
   WORKFLOW_GITHUB_ACTIONS,
   WORKFLOW_GITHUB_CLOSE_REASONS,
@@ -10,6 +11,7 @@ import {
 import { WORKFLOW_SLACK_ACTIONS, WORKFLOW_SLACK_EMOJI, WORKFLOW_SLACK_EVENTS } from "./ipc-workflow-slack";
 import { WORKFLOW_TELEGRAM_ACTIONS, WORKFLOW_TELEGRAM_EMOJI, WORKFLOW_TELEGRAM_EVENTS } from "./ipc-workflow-telegram";
 import {
+  WORKFLOW_ASSET_CLIP_MEDIA,
   WORKFLOW_MEDIA_ASPECTS,
   WORKFLOW_MEDIA_CUSTOM_ASPECT,
   WORKFLOW_MEDIA_KINDS,
@@ -43,13 +45,13 @@ function known(...lists: readonly (readonly string[])[]): readonly string[] {
 
 const RUNTIME: WorkflowFieldSpec = { runtime: true };
 const TEMPLATE: WorkflowFieldSpec = { runtime: true, template: true };
-const EFFORT: WorkflowFieldSpec = { runtime: true, values: AGENT_REASONING_EFFORTS };
+const EFFORT: WorkflowFieldSpec = { runtime: true, values: WORKFLOW_REASONING_EFFORTS };
 const CONNECTION: WorkflowFieldSpec = { runtime: true, id: "connection" };
 const PLACE: WorkflowFieldSpec = { runtime: true, id: "place" };
 const STEP: WorkflowFieldSpec = { runtime: true, step: true };
 const FROM_TRIGGER = "trigger";
 const TRIGGER_LINKED: ReadonlySet<WorkflowIdKind> = new Set(["connection", "place"]);
-const CHAT_APPS = ["github", "discord", "telegram", "slack"] as const;
+const CHAT_APPS = ["github", "discord", "telegram", "slack", "email"] as const;
 const TEXT_ONLY: WorkflowNodeSpec = { text: RUNTIME };
 
 const WORKFLOW_NODE_REGISTRY: Readonly<Record<WorkflowNodeKind, WorkflowNodeSpec>> = {
@@ -69,6 +71,9 @@ const WORKFLOW_NODE_REGISTRY: Readonly<Record<WorkflowNodeKind, WorkflowNodeSpec
     placeId: PLACE,
     roles: RUNTIME,
     text: RUNTIME,
+    folder: RUNTIME,
+    from: RUNTIME,
+    files: { runtime: true, values: WORKFLOW_EMAIL_FILES },
     answer: RUNTIME,
   },
   agent: {
@@ -108,8 +113,11 @@ const WORKFLOW_NODE_REGISTRY: Readonly<Record<WorkflowNodeKind, WorkflowNodeSpec
         WORKFLOW_DISCORD_ACTIONS,
         WORKFLOW_TELEGRAM_ACTIONS,
         WORKFLOW_SLACK_ACTIONS,
+        WORKFLOW_EMAIL_ACTIONS,
       ),
     },
+    to: TEMPLATE,
+    mode: { runtime: true, values: WORKFLOW_EMAIL_MODES },
     labels: TEMPLATE,
     labelsFrom: { runtime: true, values: ["agent", "list"] },
     person: TEMPLATE,
@@ -127,6 +135,7 @@ const WORKFLOW_NODE_REGISTRY: Readonly<Record<WorkflowNodeKind, WorkflowNodeSpec
   shape: TEXT_ONLY,
   asset: {
     fileId: { runtime: true, id: "file" },
+    media: { runtime: true, values: WORKFLOW_ASSET_CLIP_MEDIA },
   },
   image: {
     media: { runtime: true, values: WORKFLOW_MEDIA_KINDS },

@@ -2,6 +2,16 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/channel";
 
 export const messages = {
+  "mobile.channel.retry.when": "Sem resposta do agente",
+  "mobile.channel.retry.wait": "Aguardar minha ação",
+  "mobile.channel.retry.backup": "Tentar até 3 vezes e usar um modelo de reserva",
+  "mobile.channel.retry.lead": "Tentar até 3 vezes e atribuir ao líder do canal",
+  "mobile.channel.retry.now": "Tentar agora",
+  "mobile.channel.retry.pause": "Pausar",
+  "mobile.channel.retry.all": "Continuar todas",
+  "mobile.channel.retry.pauseAll": "Pausar todas as tentativas",
+  "mobile.channel.retry.settings": "Configurar tentativas",
+  "mobile.channel.retry.cost": "Se o turno custar mais de US$ 0,25, tentar só mais uma vez.",
   "mobile.channel.route.info": "Informações",
   "mobile.channel.route.memories": "Memórias",
   "mobile.channel.route.memory": "Memória",
@@ -23,7 +33,10 @@ export const messages = {
   "mobile.channel.task.resume": "Retomar",
   "mobile.channel.task.reassign": "Reatribuir",
   "mobile.channel.task.cancel": "Cancelar tarefa",
-  "mobile.channel.loadFailed": "Não foi possível carregar os canais. Tente novamente.",
+  "mobile.channel.task.assignmentLoop":
+    "{names} passaram esta tarefa entre si vezes demais. Ela parou para evitar um loop.",
+  "mobile.channel.task.assignmentLoopMembers":
+    "Os membros passaram esta tarefa entre si vezes demais. Ela parou para evitar um loop.",
   "mobile.channel.actions.historyStale": "A tarefa foi alterada, mas não foi possível atualizar o histórico do chat.",
   "mobile.channel.actions.refreshFailed": "Não foi possível atualizar o histórico da tarefa. Tente novamente.",
   "mobile.channel.actions.changeFailed": "Não foi possível alterar esta tarefa. Tente novamente.",
@@ -43,7 +56,13 @@ export const messages = {
   "mobile.channel.chat.deletedNotice": "Canal excluído. Apenas visualização.",
   "mobile.channel.chat.waitBusy": "Aguardando - {name} está trabalhando em {channel}",
   "mobile.channel.chat.waitFull": "Aguardando - {name} começa quando uma tarefa em andamento terminar",
-  "mobile.channel.records.connect": "Conecte-se ao servidor para editar este canal.",
+  "mobile.channel.chat.waitPlace":
+    "Aguardando - {name} começa quando houver um lugar livre. Trabalhando agora: {working}",
+  "mobile.channel.chat.waitFolder": "Aguardando - {holder} usa a pasta {folder} antes de {name}",
+  "mobile.channel.chat.waitBrowser": "Aguardando - {holder} usa o navegador antes de {name}",
+  "mobile.channel.chat.waitLimit": "Aguardando - {name} atingiu o limite de uso",
+  "mobile.channel.chat.waitLimitReset": "Aguardando - {name} atingiu o limite de uso até {reset}",
+  "mobile.channel.chat.waitWork": "Aguardando - {name} começa quando o trabalho atual terminar",
   "mobile.channel.records.loadFailed": "Não foi possível carregar as configurações do canal.",
   "mobile.channel.records.gone": "Este item não está mais disponível.",
   "mobile.channel.records.enabled": "Ativado",
@@ -111,8 +130,6 @@ export const messages = {
   "mobile.channel.deleteHistory.confirm": "Excluir histórico",
   "mobile.channel.deleteHistory.failed": "Não foi possível excluir o histórico",
   "mobile.channel.deleteHistory.failedBody": "O computador anfitrião não conseguiu excluir o histórico.",
-  "mobile.channel.form.unavailable":
-    "Conecte-se a um servidor de computador compatível com canais para fazer alterações.",
   "mobile.channel.form.invalidName": "Digite um nome de canal válido.",
   "mobile.channel.picture.title": "Imagem do canal",
   "mobile.channel.picture.photo": "Imagem",
@@ -142,4 +159,8 @@ export const messages = {
   "mobile.channel.picture.icon.store": "Loja",
   "mobile.channel.picture.icon.workflow": "Fluxo de trabalho",
   "mobile.channel.picture.icon.card": "Cartão",
+  "mobile.channel.list.loadFailed": "Não foi possível carregar os canais.",
+  "mobile.channel.actions.loadFailed": "Não foi possível carregar as ações da tarefa.",
+  "mobile.channel.actions.refreshFailedTitle": "Não foi possível atualizar o histórico",
+  "mobile.channel.actions.changeFailedTitle": "Não foi possível alterar a tarefa",
 } as const satisfies PartialTranslation<typeof source>;

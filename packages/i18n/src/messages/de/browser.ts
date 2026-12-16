@@ -40,6 +40,7 @@ export const messages = {
   "browser.tab.closeUnnamed": "Browser-Tab schließen",
   "browser.newTab": "Neuer Browser-Tab",
   "browser.backToChat": "Zurück zum Chat",
+  "browser.fullView.open": "In Vollansicht öffnen",
   "browser.goBack": "Zurück",
   "browser.goForward": "Vorwärts",
   "browser.reload": "Seite neu laden",
@@ -72,6 +73,10 @@ export const messages = {
   "browser.liveView.copyFailed": "Der Text konnte nicht kopiert werden. Klicke auf die Seite und versuche es erneut.",
   "browser.liveView.pageCopied":
     "Die Seite hat Text kopiert. Wähle „Kopieren“, um ihn in deine Zwischenablage zu legen.",
+  "browser.liveView.dialog.site": "{site} meldet",
+  "browser.liveView.dialog.page": "Diese Seite meldet",
+  "browser.liveView.dialog.waiting": "Die Seite wartet auf deine Antwort.",
+  "browser.liveView.dialog.ok": "OK",
   "browser.previews.label": "Browser-Vorschauen",
   "browser.previews.resize": "Größe des rechten Bereichs ändern",
   "browser.previews.empty": "Keine Browser-Tabs",
@@ -81,6 +86,8 @@ export const messages = {
   "browser.preview.image": "Vorschau von {title}",
   "browser.preview.openLabel": "Öffnen",
   "browser.preview.close": "{title} schließen",
+  "browser.fullView.pageShownElsewhere":
+    "Der Browser zeigt gerade eine andere Seite. Wähle diese Seite, um sie hier zu zeigen.",
   "browser.secret.label": "Sichere Authentifizierung",
   "browser.secret.title.password": "Gib dein Passwort ein",
   "browser.secret.title.authenticator": "Gib deinen Authenticator-Code ein",
@@ -99,7 +106,7 @@ export const messages = {
     "Die Anfrage konnte nicht abgeschlossen werden. Prüfe die Verbindung und versuche es erneut.",
   "browser.secret.ended": "Diese Anmeldeanfrage ist beendet. Bitte den Agenten, es noch einmal zu versuchen.",
   "browser.secret.vaultSkip.agentScript":
-    "OpenBot hat deine gespeicherten Zugangsdaten nicht verwendet, weil der Agent ein Skript auf dieser Seite ausgeführt hat. Bitte den Agenten, die Seite neu zu laden und es noch einmal zu versuchen.",
+    "OpenBot hat deine gespeicherten Zugangsdaten nicht verwendet, weil ein Agent ein Skript auf dieser Website ausgeführt hat. Schließe die anderen Tabs dieser Website und bitte dann den Agenten, die Seite neu zu laden und es noch einmal zu versuchen.",
   "browser.secret.vaultSkip.fieldKind":
     "OpenBot hat deine gespeicherten Zugangsdaten nicht verwendet, weil der Agent das falsche Feld auf der Seite gewählt hat.",
   "browser.secret.vaultSkip.loginChoice":
@@ -145,6 +152,16 @@ export const messages = {
   "browser.dock.needsAnswer": "{name} braucht deine Antwort",
   "browser.dock.needsApproval": "{name} braucht deine Freigabe",
   "browser.dock.answerInChat": "Im Chat antworten",
+  "browser.dock.held.question": "Beantworte zuerst die Frage. Sende dann die Notizen.",
+  "browser.dock.held.uploading": "Warte, bis der Datei-Upload fertig ist. Sende dann erneut.",
+  "browser.dock.held.uploadFailed":
+    "Eine Datei wurde nicht hochgeladen. Gehe zurück zum Chat, um es erneut zu versuchen oder sie zu entfernen.",
+  "browser.dock.held.voice": "Beende die Spracheingabe. Sende dann erneut.",
+  "browser.dock.held.agent":
+    "{name} kann gerade keine Nachrichten annehmen. Gehe zurück zum Chat, um den Grund zu sehen.",
+  "browser.dock.held.key":
+    "Gehe zurück zum Chat und wähle, was mit dem Schlüssel geschehen soll. Dann werden die Notizen gesendet.",
+  "browser.dock.held.sending": "Warte, bis die letzte Nachricht gesendet ist. Sende dann erneut.",
   "browser.tab.newRight": "Neuer Tab rechts",
   "browser.tab.duplicate": "Duplizieren",
   "browser.tab.moveLeft": "Tab nach links",
@@ -172,17 +189,21 @@ export const messages = {
   "browser.signIn.description":
     "Manche Websites lehnen eine Anmeldung von einem Server ab. Melde dich auf diesem Computer an, und OpenBot sendet die Anmeldung für {site} an {server}. Alle Agenten und Mitglieder auf {server} können sie dann im Browser verwenden.",
   "browser.signIn.windowOpen":
-    "Melde dich in dem geöffneten Fenster an. OpenBot sendet die Anmeldung, wenn sie fertig ist. Wenn das Fenster offen bleibt, wähle Fertig.",
+    "Melde dich in dem geöffneten Fenster an und schließe alle Schritte ab, etwa einen Bestätigungscode. Wähle dann Fertig.",
   "browser.signIn.windowClosed":
     "Das Anmeldefenster ist geschlossen. Wähle Fertig, um die Anmeldung zu senden, oder öffne das Fenster erneut.",
   "browser.signIn.reopen": "Anmeldefenster öffnen",
   "browser.signIn.sending": "Wird an {server} gesendet…",
-  "browser.signIn.sent": "Bei {site} auf {server} angemeldet",
+  "browser.signIn.sent": "{site}-Anmeldung an {server} gesendet",
   "browser.signIn.notFound":
     "OpenBot hat keine Anmeldung für {site} gefunden. Melde dich im Fenster an und wähle dann Fertig.",
-  "browser.signIn.stillSignedOut":
-    "{server} zeigt für {site} noch eine Anmeldeseite. Schließe die Anmeldung im Fenster ab.",
   "browser.signIn.failed": "OpenBot konnte die Anmeldung nicht senden.",
+  "browser.httpSignIn.title": "Bei {site} anmelden",
+  "browser.httpSignIn.description": "Diese Website fragt nach ihrem eigenen Benutzernamen und Passwort.",
+  "browser.httpSignIn.refused": "Die Website hat diesen Benutzernamen oder dieses Passwort nicht angenommen.",
+  "browser.httpSignIn.username": "Benutzername",
+  "browser.httpSignIn.password": "Passwort",
+  "browser.httpSignIn.submit": "Anmelden",
   "browser.profiles.title": "Browser-Profile",
   "browser.profiles.subtitle":
     "Jedes Profil behält eigene Anmeldungen, Cookies und Website-Daten auf dem Computer, auf dem OpenBot läuft.",
@@ -250,4 +271,32 @@ export const messages = {
   },
   "browser.proxies.changeTitle": "Proxy von {name} ändern?",
   "browser.proxies.change": "Proxy ändern",
+  "browser.location.title": "{site} möchte deinen Standort wissen",
+  "browser.location.description": "Erlaube das nur für Websites, denen du vertraust.",
+  "browser.location.block": "Blockieren",
+  "browser.location.allow": "Erlauben",
+  "browser.location.allowAlways": "Immer erlauben",
+  "browser.location.unavailable": "Der Standort dieses Geräts ist nicht verfügbar.",
+  "browser.location.answerFailed": "Die Standortanfrage konnte nicht beantwortet werden.",
+  "browser.elementNotes.pick": "Elemente kommentieren",
+  "browser.elementNotes.list": "Notizen zu Seitenelementen",
+  "browser.elementNotes.open": "Notiz {number}: {text}",
+  "browser.elementNotes.remove": "Notiz {number} entfernen",
+  "browser.elementNotes.removeTitle": "Notiz entfernen",
+  "browser.elementNotes.error": "Die Notizen auf dieser Seite konnten nicht geändert werden.",
+  "browser.elementNotes.placeholder": "Was soll sich hier ändern?",
+  "browser.elementNotes.add": "Notiz hinzufügen",
+  "browser.elementNotes.save": "Speichern",
+  "browser.elementNotes.close": "Schließen",
+  "browser.elementNotes.parent": "Übergeordnetes Element wählen",
+  "browser.elementNotes.openNote": "Notiz öffnen",
+  "browser.elementNotes.message.heading": "Notizen zu Seitenelementen im Browser-Tab {tabId}:",
+  "browser.elementNotes.message.element": "Element",
+  "browser.elementNotes.message.page": "Seite",
+  "browser.elementNotes.message.selector": "Selektor",
+  "browser.elementNotes.message.html": "HTML",
+  "browser.elementNotes.message.text": "Text",
+  "browser.elementNotes.message.source": "Quelle",
+  "browser.elementNotes.message.hint":
+    "Um ein Element zu bedienen, rufe openbot_browser auf diesem Tab mit dem Ziel css: und dem Selektor der Notiz auf.",
 } as const satisfies PartialTranslation<typeof source>;

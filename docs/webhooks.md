@@ -48,6 +48,22 @@ change it back to **Webhook**, the routine gets a new URL and a new secret.
 The URL also changes when you sign in to a different OpenBot account on the host. The secret stays
 the same. Copy the new URL into the sending service.
 
+### Use your own domain
+
+An owner or admin can show webhook URLs on their own domain, for example `hooks.example.com`. Put a
+reverse proxy with a valid TLS certificate on that domain. The proxy must send each request to
+`https://hooks.openbot.run` with the same path, headers and body. In the routine editor, select
+**Use your own domain** under the URL, type the domain and press **Save**.
+
+Before it saves, the host sends two unsigned test requests through the domain to
+`/v1/webhooks/openbot-domain-check`. Signal must answer `415` to the first (`text/plain`) and `401`
+to the second (`application/json`). If the domain does not answer, or the answers are different,
+the domain is not saved. After a save, the URL of each webhook routine, channel routine and workflow
+webhook trigger on that server uses the domain. The route IDs and secrets do not change. Copy the new
+URLs into the senders. The old URLs on `hooks.openbot.run` continue to work.
+
+To go back to the default URLs, select **Change domain**, clear the field and press **Save**.
+
 ### Send a test event
 
 In the routine editor, select **Send test event**. The host makes an event that matches the event
@@ -75,7 +91,9 @@ shape:
 | `occurredAt` | Optional. A date string. If you do not send it, OpenBot uses the receipt time. |
 | `data` | Optional. Any JSON value. If you do not send it, the value is `null`. |
 
-The body must be UTF-8 and at most 64 KiB.
+The body must be UTF-8 and at most 512 KiB. A server on a version before this limit takes at most
+64 KiB. When the JSON of `data` is longer than 60,000 characters, the agent gets the start of the data
+and the path of a file on the server that has all of it. Filters still read all of the data.
 
 ### Event type and filters
 
@@ -135,8 +153,8 @@ if (response.status !== 200 && response.status !== 202) {
 | `400` | The body is not valid. | No. Correct the body. |
 | `401` | A header or the signature is not valid, or the timestamp is not within 5 minutes of the host clock. | No. Correct the secret, the headers, or the clock. |
 | `404` | The host does not know the route. | No |
-| `413` | The body is larger than 64 KiB, or the routine instruction and the event together are longer than 100,000 characters. | No. Send less data or shorten the instruction. |
-| `415` | `Content-Type` is not `application/json`. | No |
+| `413` | The body is larger than 512 KiB (64 KiB on an older server), or the routine instruction and the event together are longer than 100,000 characters. | No. Send less data or shorten the instruction. |
+| `415` | `Content-Type` is not `application/json`. A request with the [URL token](#url-token-senders) can also use `application/x-www-form-urlencoded`. | No |
 | `429` | Too many requests to this route from your address. | Yes, later |
 | `503` | The host is offline, busy, or did not answer in 2.5 seconds. The relay does not know the route, the host cannot read the secret, or the agent or channel cannot take a run now. | Yes, later |
 
@@ -191,8 +209,56 @@ The body must be a JSON object with a `type` string. OpenBot reads the request a
 | `occurredAt` | The `timestamp` field of the body when it is a date string, otherwise the receipt time. |
 | `data` | The complete body. A filter reads it from the root, for example `/metadata/trigger_slug` for a Composio trigger. |
 
-The responses and the retry rules are the same as for the OpenBot format. A host that has an older
-OpenBot version cannot check this format, and the relay answers `401`.
+Some senders, such as AgentMail, always send `"type": "event"` and put the event name in an
+`event_type` field. When the body has an `event_type` string, the event type of the routine can
+be equal to `type` or to `event_type`. For example, `message.received` and `event` both match an
+AgentMail `message.received` event. The run and the history keep the value of `type`.
+
+The responses and the retry rules are the same as for the OpenBot format, with one difference: when
+the host saves the event, the relay answers `200`, not `202`. Some senders, such as Composio, accept
+only `200` or `201` as success. Thus a `200` can be a new event or a duplicate. A host that has an
+older OpenBot version cannot check this format, and the relay answers `401`.
+
+## URL token senders
+
+Some senders cannot make the OpenBot signature, for example Tally and Gumroad. Give these senders the
+**URL with secret**.
+OpenBot shows it next to the signing secret, at the same time as the secret: when you make the routine
+or make a new secret. The URL with secret is the routine URL followed by `/<token>`. The token comes
+from the signing secret, so a new secret makes a new token and the old token stops working. A sender
+secret that you paste does not show a URL with secret; make a new secret to get one.
+
+You can also send the token in a header to the routine URL: `Authorization: Bearer <token>`.
+
+For a Gumroad sale, paste the URL with secret as the Ping URL in Gumroad. Gumroad sends a form body,
+for example `price` (in cents), `sale_id`, `product_permalink` and `email`. Set the event type of the
+routine to `webhook`, and use filters such as `/product_permalink`. Gumroad tries again each hour
+for 3 hours until it gets `200`.
+
+For a Tally form, open **Integrations** > **Webhooks** and paste the URL with secret as the endpoint
+URL. Do not add a signing secret in Tally: OpenBot does not check the `Tally-Signature` header. Set
+the event type of the routine to `FORM_RESPONSE`, and use filters such as `/data/formName`.
+
+The body can be any JSON value or an `application/x-www-form-urlencoded` form. OpenBot reads the
+request as follows:
+
+| Event field | Value |
+| --- | --- |
+| `type` | The first string of these body fields: `type`, `eventType`, `event_type`, `event`. Otherwise `webhook`. |
+| `occurredAt` | The first date string of these body fields: `occurredAt`, `createdAt`, `timestamp`, `created_at`. Otherwise the receipt time. |
+| `data` | The complete body. A form becomes an object of strings. A field that the form sends more than once becomes an array of strings. |
+
+The delivery ID is the `eventId` or the `event_id` field of the body when it is a string of at most 256
+letters, digits and `._:-`. A sender retry with the same ID, such as a Tally retry, does not start a
+second run. When the body has no such field, the relay makes a new delivery ID for each request, so a
+sender retry starts a new run. The host does not check the clock. When the host saves the event, the relay answers `200`.
+
+The token is a password. Anyone who has the URL with secret can start the routine. Keep it out of
+public pages and logs. The relay sees the token but does not keep or log it. Use a signed format
+when the sender can sign.
+
+A host that has an older OpenBot version cannot check the URL token, and the relay
+answers `401`.
 
 ## History
 

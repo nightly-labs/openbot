@@ -3,11 +3,9 @@ import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { router, useLocalSearchParams } from "expo-router";
 import { Button, Spinner, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Circle from "lucide-react-native/icons/circle";
-import CircleCheck from "lucide-react-native/icons/circle-check";
-import CircleX from "lucide-react-native/icons/circle-x";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppState, View } from "react-native";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { AppLogo } from "@/features/auth/components/app-logo";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
 import { hostedServerCalls } from "@/features/servers/api/hosted-servers";
@@ -21,6 +19,7 @@ import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspac
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { haptics } from "@/shared/lib/haptics";
 import { currentText, useText } from "@/shared/lib/text";
+import { Circle, CircleCheck, CircleX } from "@/shared/ui/icons";
 
 const POLL_INTERVAL_MS = 3_000;
 const DETAIL_MS = 2_000;
@@ -72,7 +71,6 @@ export function HostedServerSetupScreen() {
   const [server, setServer] = useState<HostedServerSummary | null>(() => knownHostedServer(serverId));
   const [missing, setMissing] = useState(false);
   const [retrying, setRetrying] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
   const listed = servers.some((entry) => entry.id === serverId);
   const status: HostedSetupStatus | null = missing ? "error" : server ? hostedSetupStatus(server, listed) : null;
   const settled = status !== null && hostedSetupSettled(status);
@@ -150,14 +148,14 @@ export function HostedServerSetupScreen() {
     if (!calls || retrying) return;
     void haptics.impact("medium");
     setRetrying(true);
-    setActionError(null);
     try {
       const next = await calls.wake(serverId);
       rememberHostedServer(next);
       setServer(next);
     } catch (cause) {
       const text = currentText();
-      setActionError(text.errorMessage(cause, text.t("mobile.server.hosted.wakeFailed")));
+      const title = text.t("mobile.server.hosted.wakeFailed");
+      showFailureAlert(cause, "team", title, text.errorMessage(cause, title));
     } finally {
       setRetrying(false);
     }
@@ -220,11 +218,6 @@ export function HostedServerSetupScreen() {
       )}
 
       <View className="gap-3">
-        {actionError ? (
-          <Typography.Paragraph accessibilityRole="alert" align="center" className="text-danger-text">
-            {actionError}
-          </Typography.Paragraph>
-        ) : null}
         {missing || status === "payment" ? null : status === "ready" ? (
           <Button
             size="lg"
@@ -269,13 +262,13 @@ function SetupStep({ state, label, detail }: { state: StepState; label: string; 
     >
       <View className="size-6 items-center justify-center">
         {state === "done" ? (
-          <CircleCheck size={22} strokeWidth={2} color={success} />
+          <CircleCheck size={22} color={success} />
         ) : state === "active" ? (
           <Spinner size="sm" color={String(accent)} />
         ) : state === "failed" ? (
-          <CircleX size={22} strokeWidth={2} color={danger} />
+          <CircleX size={22} color={danger} />
         ) : (
-          <Circle size={22} strokeWidth={1.5} color={muted} />
+          <Circle size={22} color={muted} />
         )}
       </View>
       <View className="min-w-0 flex-1 gap-0.5">

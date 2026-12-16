@@ -134,6 +134,35 @@ export const extractAddressingContext = (stanza: BinaryNode) => {
 	}
 }
 
+// OPENBOT PATCH: upstream unwrapDeviceSentMessage (793d884, cf1b1ed). Our phone puts the messageContextInfo beside
+// deviceSentMessage, so keep it on the unwrapped message; an inner value wins. It holds the link of an HD copy.
+const unwrapDeviceSentMessage = (msg: proto.IMessage): proto.IMessage => {
+	const inner = msg.deviceSentMessage?.message
+	if (!inner) {
+		return msg
+	}
+
+	const outerContext = msg.messageContextInfo
+	if (!outerContext) {
+		return inner
+	}
+
+	const innerContext = inner.messageContextInfo
+	const context: proto.IMessageContextInfo = {
+		...outerContext,
+		...Object.fromEntries(
+			Object.entries(innerContext ?? {}).filter(([, value]) => value !== null && value !== undefined)
+		)
+	}
+	if (!innerContext?.threadId?.length && outerContext.threadId?.length) {
+		context.threadId = outerContext.threadId
+	}
+
+	inner.messageContextInfo = context
+
+	return inner
+}
+
 /**
  * Decode the received node as a message.
  * @note this will only parse the message, not decrypt it
@@ -163,7 +192,8 @@ export function decodeMessageNode(stanza: BinaryNode, meId: string, meLid: strin
 	const isMeLid = (jid: string) => areJidsSameUser(jid, meLid)
 
 	if (isPnUser(from) || isLidUser(from) || isHostedLidUser(from) || isHostedPnUser(from)) {
-		if (recipient && !isJidMetaAI(recipient)) {
+		// OPENBOT PATCH: our own copy of a message sent to a bot (Meta AI, a business AI) belongs to the bot chat, not the self-chat.
+		if (recipient && (!isJidMetaAI(recipient) || isMe(from) || isMeLid(from))) {
 			if (!isMe(from) && !isMeLid(from)) {
 				throw new Boom('receipient present, but msg not from me', { data: stanza })
 			}
@@ -229,7 +259,8 @@ export function decodeMessageNode(stanza: BinaryNode, meId: string, meLid: strin
 
 	const key: WAMessageKey = {
 		remoteJid: chatId,
-		remoteJidAlt: !isJidGroup(chatId) ? addressingContext.senderAlt : undefined,
+		// OPENBOT PATCH: a bot chat has no PN or LID alternate, so our own alternate is not copied onto it.
+		remoteJidAlt: !isJidGroup(chatId) && !isJidMetaAI(chatId) ? addressingContext.senderAlt : undefined,
 		remoteJidUsername: !isJidGroup(chatId)
 			? stanza.attrs.peer_recipient_username || stanza.attrs.recipient_username
 			: undefined,
@@ -339,7 +370,8 @@ export const decryptMessageNode = (
 						let msg: proto.IMessage = proto.Message.decode(
 							e2eType !== 'plaintext' ? unpadRandomMax16(msgBuffer) : msgBuffer
 						)
-						msg = msg.deviceSentMessage?.message || msg
+						// OPENBOT PATCH: keeps the messageContextInfo of a deviceSentMessage (see unwrapDeviceSentMessage).
+						msg = unwrapDeviceSentMessage(msg)
 						if (msg.senderKeyDistributionMessage) {
 							//eslint-disable-next-line max-depth
 							try {

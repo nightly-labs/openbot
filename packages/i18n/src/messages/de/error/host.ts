@@ -28,6 +28,7 @@ export const messages = {
   "error.host.timezoneInvalid": "Diese Zeitzone ist unbekannt.",
   "error.host.signalHomeUnknown": "Dieser Signal-Server ist nicht verfügbar.",
   "error.host.turnLimitInvalid": "Dieses Thread-Limit ist ungültig.",
+  "error.host.agentLimitInvalid": "Dieses Agentenlimit ist ungültig.",
   "error.host.maintenanceInterrupted":
     "Die Host-Wartung wurde unterbrochen. Prüfe die Anwendung und setze den Host-Zustand zurück, bevor du es erneut versuchst.",
   "error.host.updateFailed":
@@ -38,5 +39,6 @@ export const messages = {
     "Die Zeit für das Herunterfahren der Mandanten ist abgelaufen. Der Austausch der Anwendung wurde nicht gestartet.",
   "error.host.tenantHealthMissing":
     "Nach dem Neustart fehlen Zustandsberichte der Mandanten oder sie melden Probleme. Prüfe die Mandantensitzungen vor einer weiteren Aktualisierung.",
+  "error.host.sharedInstructionsInvalid": "Dieser Text ist ungültig oder zu lang.",
   "error.host.personalityInvalid": "Dieser Antwortstil ist unbekannt.",
 } as const satisfies PartialTranslation<typeof source>;

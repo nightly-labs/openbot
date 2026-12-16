@@ -73,8 +73,8 @@ receipts. A change to `schedule` keeps them.
 The ingress socket presents a signed route ticket with the current routes, signed with the remote
 ticket key and the webhook route audience
 (`WEBHOOK_ROUTE_TTL_SECONDS`, 5 minutes). After a route change, the host opens a new socket to get a
-new ticket. Signal keeps revocations in memory. For 5 minutes after Signal starts, it confirms each
-ticket route with the account service. The host keeps the webhook ingress open while it has at least
+new ticket. Signal keeps revocations in memory. For a ticket issued before Signal started (its `iat`, with
+60 s for clock skew), it confirms each ticket route with the account service. The host keeps the webhook ingress open while it has at least
 one route. When Slack or Discord share the socket, a failed webhook ticket does not stop them: the
 socket connects without webhook routes. After it is online, the host opens it again with a backoff
 of 2 seconds that doubles up to 5 minutes, until Signal confirms the webhook route.
@@ -91,11 +91,17 @@ seconds. Slack, webhook and GitHub deliveries share one pending budget for each 
 768 KiB of base64), which stays below the 1 MiB socket backpressure limit. Signal has no queue and does not store or log the
 body. The header patterns are in `packages/contracts/src/signal-protocol/webhook-route.ts`.
 
+A body can be at most 512 KiB (`WEBHOOK_DELIVERY_BODY_BYTES_LIMIT`). A host sends `largeWebhookBodies`
+in its ingress hello. Signal answers 413 for a body larger than 64 KiB
+(`WEBHOOK_LEGACY_DELIVERY_BODY_BYTES_LIMIT`) to a host that does not send it, because a released host
+refuses such a frame and closes the socket. A workflow webhook still takes at most
+`INPUT_LIMITS.workflowWebhookPayload` characters.
+
 The host (`HostEventsService.receive`) returns:
 
 | Status | Cause |
 | --- | --- |
-| 413 | Body larger than `WEBHOOK_DELIVERY_BODY_BYTES_LIMIT` (64 KiB), or the run instruction with the event is longer than `INPUT_LIMITS.messageText`; no receipt |
+| 413 | Body larger than `WEBHOOK_DELIVERY_BODY_BYTES_LIMIT` (512 KiB), or the run instruction with the event is longer than `INPUT_LIMITS.messageText`; no receipt |
 | 404 | Unknown route, or the routine is no longer a webhook routine |
 | 401 | Bad timestamp, delivery ID, or signature (`verifyWebhookSignature`) |
 | 400 | Body is not UTF-8 JSON `{ type, occurredAt?, data? }` |
@@ -112,8 +118,17 @@ delivery_id)` makes a repeated delivery a no-op. Ignored requests also write a r
 are also deduplicated. Receipts older than 7 days do not count as duplicates, and they are pruned when
 a new receipt is written. The
 event is kept only in the run instruction, between `--- external event input ---` markers, so a
-restart that resumes the run still has it. Runs use the existing agent and channel queues, provider
-limits, and approval controls. While a restart waits for idle agents (`holdRoutines`), the host
+restart that resumes the run still has it. When the JSON of the event data is longer than
+`WEBHOOK_INLINE_DATA_CHARS` (60,000 characters), or the run instruction with the data is longer than
+the message limit, the host writes the data as indented JSON to
+`<userData>/webhook-events/<uuid>.json` (folder mode 0700, file mode 0600). The run instruction then
+has the file path, the size in bytes and the first 4,000 characters of the file, and the agent reads
+the file for the rest. Filters still read the full data. The host deletes the file when the event is
+ignored or a duplicate. After a failure it keeps the file, because the run row can already have it. It deletes files older than 30 days
+at startup, and in the background after it writes a new file, at most once each hour. The folder is
+not in the cache list of storage settings, because a queued run still needs its file.
+`bun run test:webhook-event-file` checks this. Runs use the existing agent and channel queues, provider
+limits, and approval controls. While a restart runs (`holdRoutines`), the host
 answers 503 and writes no receipt, so the sender retries after the restart.
 
 ### Analytics
@@ -246,6 +261,19 @@ owner or admin changes a Slack node (`route-workflows.ts`).
   such as Composio and Svix, make their own secret. The host encrypts the value in the same column as
   a secret that it made, so no migration is necessary. The answer is empty. For a host without the
   capability, the editor and the chat card leave out the button.
+- Remote hosts with `webhook-sender-formats-v1` accept the `url-token` format, and
+  return `urlToken` with a new secret. The capability has no route. Only these hosts send `urlToken`,
+  so a client shows the URL with secret when the answer has it.
+- Remote hosts with `webhook-domain-v1` (`WEBHOOK_DOMAIN_ROUTES`) also read and set the custom
+  webhook domain of the host (`HostEventsService.getWebhookDomain` and `setWebhookDomain`). Both
+  routes need a host administrator. The host normalizes the domain (`normalizeWebhookDomain`: a
+  public DNS name, no scheme, port, path or private top label), checks it with two unsigned requests
+  through the domain (Signal answers `415` for `text/plain` and `401` for `application/json`), saves it
+  in `openbot-webhook-domain-v1.json`, and runs `syncRoutes({ all: true })`. `WebhookRelay` then
+  builds every URL as `https://<domain>/v1/webhooks/<routeId>`. The domain needs the user's own proxy
+  to Signal: Signal has no certificate for it. `null` clears the domain. For a host without the
+  capability, the editor leaves out the domain field. Mobile shows the URL that the host gives and
+  does not change the domain.
 - Remote hosts with `webhook-agent-secret-v1` (`WEBHOOK_AGENT_SECRET_ROUTES`) also give a new secret
   of an agent routine to that agent (`HostEventsService.giveSecretToAgent`). Under the write lock,
   the host makes a secret, replaces the routine secret, and then saves the secret as an API key of
@@ -260,7 +288,21 @@ owner or admin changes a Slack node (`route-workflows.ts`).
 - Signal accepts the `X-OpenBot-*` headers, or the Standard Webhooks `webhook-*` or `svix-*`
   headers. It relays a Standard Webhooks request only to an ingress socket whose hello lists
   `standard-webhooks` in `webhookFormats`; for an older host it answers `401`. The host checks the
-  `v1` signature (`verifyStandardWebhookSignature`) and uses the complete body as `data`.
+  `v1` signature (`verifyStandardWebhookSignature`) and uses the complete body as `data`. A
+  routine event type also matches the top-level `event_type` string of the body
+  (`ReceivedWebhookEvent.alternateEventType`); the stored and shown type stays `type`.
+- Signal also accepts a URL token in the path `/v1/webhooks/<routeId>/<token>` or in
+  `Authorization: Bearer <token>` (format `url-token`). It relays it only to a host whose hello lists
+  the format. For this format Signal makes the
+  timestamp and a random delivery ID, and the host does not check the clock. Only `url-token` takes an
+  `application/x-www-form-urlencoded` body; the delivery then has `bodyType: "form"`. The token is
+  `base64url(HMAC-SHA256(secret, "openbot-webhook-url-token-v1"))` (`webhookUrlToken`), so it needs no
+  stored column and changes with the secret. The host returns it as the optional `urlToken` with a
+  new secret (`saveRoutine`, `rotateSecret`, `rotate-webhook-secret`); a client shows the URL with
+  secret only when the host sent it. The host takes the body's
+  `eventId` or `event_id` as the delivery ID when it matches `WEBHOOK_DELIVERY_ID_PATTERN`, so a
+  sender retry is a duplicate. The event type is the first string of `type`, `eventType`,
+  `event_type` or `event`, else `webhook`, and `data` is the complete body. nginx logs no request to a token path.
 - Released schedule-only routine views do not show webhook routines. Their delete and test routes
   answer "routine gone" for a webhook routine, because they have no administrator check. Only a
   schedule routine writes a conversation event.
@@ -273,6 +315,10 @@ owner or admin changes a Slack node (`route-workflows.ts`).
   graph save refuses a change from a member. The desktop that hosts the workflows offers all three. With
   `workflows-chats-v1`, an owner or admin of a joined server also adds and changes Telegram and Slack
   nodes, with the chats and channels of the `routine-results-v1` options.
+- Workflow email triggers and outputs: no route of their own. The host advertises
+  `workflows-email-v1` (protocol 10) when it has workflows and email. A client without it does not
+  offer email nodes. Only an owner or admin adds or changes an email node; the mailboxes and folders
+  come from the `email-v1` routes.
 - Desktop and web use the shared routine editor components in
   `packages/ui/src/features/conversation`. Mobile uses native components in
   `apps/mobile/src/features/agents/components`.

@@ -2,23 +2,29 @@ import {
   type AgentDefaults,
   type AgentMemoryLimitPreference,
   type BusyMessageModePreference,
+  type ContextCompactionSize,
+  decodeContextCompactionSizes,
   decodeMachineAlertSettings,
   type HostPersonality,
+  type HostSharedInstructions,
   type HostTurnLimitsInput,
   isClaudeCompactWindowTokens,
   isPromptCacheTtl,
   isServerNotificationLevel,
   isSkillLearningMode,
   type MachineAlertSettings,
+  type MediaApprovalCreditsSetting,
   type MemoryReviewPreference,
   type PromptCacheTtl,
   parseHostTurnLimitsInput,
+  parseMediaApprovalCreditsSetting,
   type ServerNotificationLevel,
   type SkillLearningPreference,
 } from "@openbot/contracts/ipc";
 import { isBoolean, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Schema } from "effect";
+import { type GoogleAppsState, parseGoogleAppsState } from "./google-apps-allowance";
 import {
   parseAgentDefaults,
   parseAgentMemoryLimitPreference,
@@ -26,6 +32,7 @@ import {
   parseMemoryReviewPreference,
 } from "./ipc/app-inputs";
 import { parseServerPersonality } from "./server-personality-preference-store";
+import { parseServerSharedInstructions } from "./server-shared-instructions-preference-store";
 import { parseServerTimezone } from "./server-timezone-preference-store";
 
 interface Preference<T> {
@@ -36,6 +43,7 @@ interface Preference<T> {
 export interface TransferServerPreferencePort {
   timezone: Preference<string | null>;
   personality: Preference<HostPersonality>;
+  sharedInstructions: Preference<HostSharedInstructions>;
   busyMessageMode: Preference<BusyMessageModePreference>;
   agentDefaults: Preference<AgentDefaults>;
   memoryLimit: Preference<AgentMemoryLimitPreference>;
@@ -46,10 +54,15 @@ export interface TransferServerPreferencePort {
   browsingMemory: Preference<{ enabled: boolean }>;
   claudeUserSetup: Preference<boolean>;
   cacheExpiryCompaction: Preference<boolean>;
+  backgroundCompaction: Preference<boolean>;
+  promptSuggestions: Preference<boolean>;
+  mediaApprovalCredits: Preference<MediaApprovalCreditsSetting>;
   claudeCompactWindow: Preference<number | null>;
+  contextCompactionSizes: Preference<ContextCompactionSize[]>;
   machineAlerts: Preference<MachineAlertSettings>;
   modelVisibility: Preference<HiddenModels>;
   turnLimits: Preference<HostTurnLimitsInput>;
+  googleAppsUsage: Preference<GoogleAppsState>;
 }
 
 type HiddenModels = { provider: string; hidden: string[] }[];
@@ -94,6 +107,22 @@ function parseCompactWindow(value: unknown): number | null {
   return value;
 }
 
+function parseContextCompactionSizes(value: unknown): ContextCompactionSize[] {
+  return decodeContextCompactionSizes({ sizes: value }).sizes;
+}
+
+function parseMediaApprovalCredits(value: unknown): MediaApprovalCreditsSetting {
+  const setting = parseMediaApprovalCreditsSetting(value);
+  if (!setting) throw new Error("Media approval credits are required.");
+  return setting;
+}
+
+function parseGoogleAppsUsage(value: unknown): GoogleAppsState {
+  const state = parseGoogleAppsState(value);
+  if (!state) throw new Error("Google app usage is required.");
+  return state;
+}
+
 function parseMachineAlerts(value: unknown): MachineAlertSettings {
   return { ...decodeMachineAlertSettings(value), responsibleMemberId: null };
 }
@@ -124,6 +153,7 @@ function savers(
   return {
     timezone: (value) => save(port.timezone, parseTimezone, value),
     personality: (value) => save(port.personality, parseServerPersonality, value),
+    sharedInstructions: (value) => save(port.sharedInstructions, parseServerSharedInstructions, value),
     busyMessageMode: (value) => save(port.busyMessageMode, parseBusyMessageModePreference, value),
     agentDefaults: (value) => save(port.agentDefaults, parseAgentDefaults, value),
     memoryLimit: (value) => save(port.memoryLimit, parseAgentMemoryLimitPreference, value),
@@ -134,16 +164,23 @@ function savers(
     browsingMemory: (value) => save(port.browsingMemory, parseBrowsingMemory, value),
     claudeUserSetup: (value) => save(port.claudeUserSetup, parseBoolean, value),
     cacheExpiryCompaction: (value) => save(port.cacheExpiryCompaction, parseBoolean, value),
-    claudeCompactWindow: (value) => save(port.claudeCompactWindow, parseCompactWindow, value),
+    backgroundCompaction: (value) => save(port.backgroundCompaction, parseBoolean, value),
+    promptSuggestions: (value) => save(port.promptSuggestions, parseBoolean, value),
+    mediaApprovalCredits: (value) => save(port.mediaApprovalCredits, parseMediaApprovalCredits, value),
+    claudeCompactWindow: (value) =>
+      value === null ? Effect.void : save(port.claudeCompactWindow, parseCompactWindow, value),
+    contextCompactionSizes: (value) => save(port.contextCompactionSizes, parseContextCompactionSizes, value),
     machineAlerts: (value) => save(port.machineAlerts, parseMachineAlerts, value),
     modelVisibility: (value) => save(port.modelVisibility, parseHiddenModels, value),
     turnLimits: (value) => save(port.turnLimits, parseHostTurnLimitsInput, value),
+    googleAppsUsage: (value) => save(port.googleAppsUsage, parseGoogleAppsUsage, value),
   };
 }
 
 const KEYS: readonly (keyof TransferServerPreferencePort)[] = [
   "timezone",
   "personality",
+  "sharedInstructions",
   "busyMessageMode",
   "agentDefaults",
   "memoryLimit",
@@ -154,16 +191,22 @@ const KEYS: readonly (keyof TransferServerPreferencePort)[] = [
   "browsingMemory",
   "claudeUserSetup",
   "cacheExpiryCompaction",
+  "backgroundCompaction",
+  "promptSuggestions",
+  "mediaApprovalCredits",
   "claudeCompactWindow",
+  "contextCompactionSizes",
   "machineAlerts",
   "modelVisibility",
   "turnLimits",
+  "googleAppsUsage",
 ];
 
 export function readServerPreferences(port: TransferServerPreferencePort, owner: boolean): TransferServerPreferences {
   return {
     timezone: port.timezone.get(),
     personality: port.personality.get(),
+    sharedInstructions: port.sharedInstructions.get(),
     busyMessageMode: port.busyMessageMode.get(),
     agentDefaults: port.agentDefaults.get(),
     memoryLimit: port.memoryLimit.get(),
@@ -173,10 +216,15 @@ export function readServerPreferences(port: TransferServerPreferencePort, owner:
     browsingMemory: port.browsingMemory.get(),
     claudeUserSetup: port.claudeUserSetup.get(),
     cacheExpiryCompaction: port.cacheExpiryCompaction.get(),
+    backgroundCompaction: port.backgroundCompaction.get(),
+    promptSuggestions: port.promptSuggestions.get(),
+    mediaApprovalCredits: port.mediaApprovalCredits.get(),
     claudeCompactWindow: port.claudeCompactWindow.get(),
+    contextCompactionSizes: port.contextCompactionSizes.get(),
     machineAlerts: { ...port.machineAlerts.get(), responsibleMemberId: null },
     modelVisibility: port.modelVisibility.get(),
     turnLimits: port.turnLimits.get(),
+    googleAppsUsage: port.googleAppsUsage.get(),
     ...(owner ? { ownerNotificationLevel: port.ownerNotificationLevel.get() } : {}),
   };
 }

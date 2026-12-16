@@ -740,7 +740,12 @@ function AgentChecklist(props: {
   );
 }
 
-export function NotMoved(props: { text?: "settings.transfer.notMovedSecrets" | "settings.transfer.copy.notCopied" }) {
+export function NotMoved(props: {
+  text?:
+    | "settings.transfer.notMovedSecrets"
+    | "settings.transfer.copy.notCopied"
+    | "settings.transfer.copy.notCopiedNoFiles";
+}) {
   const { t } = useText();
   return (
     <p class="instance-transfer-not-moved">

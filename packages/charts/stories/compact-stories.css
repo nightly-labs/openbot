@@ -1,0 +1,104 @@
+.compact-story-box {
+  width: 280px;
+  padding-top: calc(var(--openbot-space-8) * 2);
+}
+
+.compact-story-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--openbot-space-4);
+}
+
+.compact-story-tile {
+  --chart-surface: var(--openbot-bg-grouped);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--openbot-space-1);
+  min-width: 0;
+  padding: var(--openbot-space-4);
+  border: 1px solid var(--openbot-border-grouped);
+  border-radius: var(--openbot-radius-grouped);
+  background: var(--openbot-bg-grouped);
+}
+
+.compact-story-tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--openbot-space-2);
+}
+
+.compact-story-tile-title {
+  margin: 0;
+  color: var(--openbot-text-muted);
+  font-weight: var(--openbot-weight-medium);
+  font-size: var(--openbot-text-sm);
+  line-height: var(--openbot-leading-sm);
+}
+
+.compact-story-change {
+  color: var(--openbot-success-text);
+  font-weight: var(--openbot-weight-medium);
+  font-size: var(--openbot-text-xs);
+  line-height: var(--openbot-leading-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.compact-story-change.is-down {
+  color: var(--openbot-danger-text);
+}
+
+.compact-story-tile-value {
+  color: var(--openbot-text-primary);
+  font-weight: var(--openbot-weight-semibold);
+  font-size: var(--openbot-text-2xl);
+  line-height: var(--openbot-leading-2xl);
+  font-variant-numeric: tabular-nums;
+}
+
+.compact-story-tile-caption {
+  margin-bottom: var(--openbot-space-3);
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-xs);
+  line-height: var(--openbot-leading-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.compact-story-table {
+  width: 100%;
+  max-width: 560px;
+  border-collapse: collapse;
+  color: var(--openbot-text-primary);
+  font-size: var(--openbot-text-sm);
+  line-height: var(--openbot-leading-sm);
+}
+
+.compact-story-table th,
+.compact-story-table td {
+  padding: var(--openbot-space-2) var(--openbot-space-3);
+  border-bottom: 1px solid var(--openbot-border-grouped);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.compact-story-table thead th {
+  color: var(--openbot-text-muted);
+  font-weight: var(--openbot-weight-medium);
+  font-size: var(--openbot-text-xs);
+  line-height: var(--openbot-leading-xs);
+}
+
+.compact-story-table tbody th {
+  font-weight: var(--openbot-weight-medium);
+  white-space: nowrap;
+}
+
+.compact-story-spark {
+  width: 50%;
+}
+
+.compact-story-table .compact-story-number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

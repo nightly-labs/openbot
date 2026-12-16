@@ -3,14 +3,7 @@ import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { StackActions } from "expo-router/react-navigation";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import ArrowUpToLine from "lucide-react-native/icons/arrow-up-to-line";
-import CornerDownRight from "lucide-react-native/icons/corner-down-right";
-import ExternalLink from "lucide-react-native/icons/external-link";
-import GitBranch from "lucide-react-native/icons/git-branch";
-import Pencil from "lucide-react-native/icons/pencil";
-import Trash2 from "lucide-react-native/icons/trash";
 import { useState } from "react";
-import { Alert } from "react-native";
 import { useCSSVariable } from "uniwind";
 import {
   SettingsContent,
@@ -18,10 +11,13 @@ import {
   SettingsRow,
   SettingsSection,
 } from "@/features/settings/components/settings-content";
+import { SaveError } from "@/shared/components/save-error";
 import { formatUpdatedAt } from "@/shared/lib/format-updated-at";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import { ArrowUpToLine, CornerDownRight, ExternalLink, GitBranch, Pencil, Trash2 } from "@/shared/ui/icons";
 import { AttachmentThumbnail, showsAsImage, useAttachmentFile } from "../components/attachment-preview";
 import { useQueuedChat } from "../context/queued-messages-context";
 import { queuedMessageLocks, queuedMessagePreview, runsInNewThread } from "../model/queued-message-view";
@@ -59,10 +55,9 @@ export function QueuedMessageActionsScreen() {
   const head = queue.queued[0];
   const headEdited = Boolean(head && head.id !== delivery.id && (head.editing || held?.id === head.id));
   const finish = (action: Promise<boolean>) => {
-    void action.then((done) => {
-      void haptics.notification(done ? "success" : "error");
-      if (done) router.back();
-    });
+    setMoving(delivery);
+    router.back();
+    void action.then((done) => void haptics.notification(done ? "success" : "error"));
   };
 
   const runAsThread = () => {
@@ -88,7 +83,7 @@ export function QueuedMessageActionsScreen() {
         })}
       >
         <SettingsRow>
-          <Typography>{queuedMessagePreview(delivery)}</Typography>
+          <Typography>{queuedMessagePreview(delivery, t)}</Typography>
         </SettingsRow>
       </SettingsSection>
 
@@ -153,7 +148,7 @@ export function QueuedMessageActionsScreen() {
             disclosure={false}
             disabled={locked}
             onPress={() =>
-              Alert.alert(t("mobile.chat.queue.deleteTitle"), t("mobile.chat.queue.deleteMessage"), [
+              showConfirmSheet(t("mobile.chat.queue.deleteTitle"), t("mobile.chat.queue.deleteMessage"), [
                 { text: t("mobile.chat.queue.keep"), style: "cancel" },
                 { text: t("common.delete"), style: "destructive", onPress: () => finish(queue.remove(delivery)) },
               ])
@@ -170,11 +165,7 @@ export function QueuedMessageActionsScreen() {
           {t(queue.steers ? "mobile.chat.queue.steerNeedsTurn" : "mobile.chat.queue.sendNowNeedsTurn")}
         </SettingsNote>
       )}
-      {queue.error ? (
-        <Typography.Paragraph accessibilityRole="alert" className="px-4 text-danger-text">
-          {queue.error}
-        </Typography.Paragraph>
-      ) : null}
+      <SaveError error={queue.error} cause={queue.errorCause} className="px-4" />
     </SettingsContent>
   );
 }
@@ -192,7 +183,9 @@ function QueuedAttachmentRow({ attachment, serverId }: { attachment: AttachmentS
       trailing={<ExternalLink size={18} color={String(muted)} />}
       onPress={file.share}
     >
-      <Typography numberOfLines={1}>{attachment.name}</Typography>
+      <Typography numberOfLines={1} ellipsizeMode="middle">
+        {attachment.name}
+      </Typography>
     </SettingsRow>
   );
 }

@@ -1,9 +1,5 @@
 import { Stack } from "expo-router";
 import { Typography } from "heroui-native";
-import type { LucideIcon } from "lucide-react-native";
-import ArrowRight from "lucide-react-native/icons/arrow-right";
-import Plus from "lucide-react-native/icons/plus";
-import RotateCw from "lucide-react-native/icons/rotate-cw";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { useUniwind } from "uniwind";
@@ -15,6 +11,7 @@ import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { typeScale } from "@/shared/lib/type-scale";
+import { ArrowRight, type OpenBotIcon, Plus, RotateCw } from "@/shared/ui/icons";
 import type { MarketplaceListing } from "../model/marketplace-listings";
 import { ListingGradient } from "./listing-gradient";
 import { ListingIcon, useListingSubtitle } from "./marketplace-parts";
@@ -32,7 +29,7 @@ export function ListingHeaderAction({
   label: string;
   onPress: () => void;
 }) {
-  const icon: LucideIcon = kind === "update" ? RotateCw : Plus;
+  const icon: OpenBotIcon = kind === "update" ? RotateCw : Plus;
   const press = () => {
     if (hidden || pending) return;
     void haptics.impact("light");
@@ -175,7 +172,7 @@ export function HeroRequest({
               className="h-10 w-10 items-center justify-center rounded-full"
               style={{ backgroundColor: "rgba(255, 255, 255, 0.14)" }}
             >
-              <ArrowRight color="#ffffff" size={20} strokeWidth={2.2} style={MIRROR_IN_RTL} />
+              <ArrowRight color="#ffffff" size={20} style={MIRROR_IN_RTL} />
             </View>
           </TryPressable>
         ) : null}

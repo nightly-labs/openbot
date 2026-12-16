@@ -1,10 +1,9 @@
 import { agentProviderName } from "@openbot/contracts/agent-providers";
 import type { InstanceTransferPreview, RemoteInstanceTransferResult } from "@openbot/contracts/ipc";
-import { INSTANCE_TRANSFER_REMOTE_BYTES } from "@openbot/contracts/team-protocol/instance-transfer-v1";
-import { sourceText } from "@openbot/i18n/source";
 import { useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useState } from "react";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import {
   agentContents,
   confirmDuplicateNames,
@@ -15,13 +14,9 @@ import {
   transferContents,
   useReleaseOnClose,
 } from "@/features/servers/components/import-parts";
-import { pickZipUpload } from "@/features/servers/model/transfer-file";
-import {
-  SettingsContent,
-  SettingsNote,
-  SettingsRow,
-  SettingsSection,
-} from "@/features/settings/components/settings-content";
+import { pickZipFile } from "@/features/servers/model/transfer-file";
+import { TransferUnavailablePage } from "@/features/servers/screens/server-transfer-screen";
+import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { useMobileWorkspace, useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { haptics } from "@/shared/lib/haptics";
@@ -33,37 +28,29 @@ export function ServerTransferImportScreen() {
   const { t, errorMessage } = useText();
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
   const { canTransferServer } = useMobileWorkspace();
-  const { stageInstanceTransfer, applyInstanceTransfer, discardInstanceTransfer } = useMobileWorkspaceActions();
+  const { stageInstanceTransferFile, applyInstanceTransfer, discardInstanceTransfer } = useMobileWorkspaceActions();
   const [phase, setPhase] = useState<Phase>("idle");
   const [progress, setProgress] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<InstanceTransferPreview | null>(null);
   const [result, setResult] = useState<RemoteInstanceTransferResult | null>(null);
 
   const closed = useReleaseOnClose(preview?.token ?? null, discardInstanceTransfer, serverId);
 
-  if (!canTransferServer(serverId))
-    return (
-      <SettingsContent>
-        <SettingsNote>{t("mobile.server.transfer.unavailable")}</SettingsNote>
-      </SettingsContent>
-    );
+  if (!canTransferServer(serverId)) return <TransferUnavailablePage serverId={serverId} />;
 
   async function choose() {
     const open = preview;
     setPhase("reading");
-    setError(null);
     setProgress(null);
     try {
-      const upload = await pickZipUpload(
-        INSTANCE_TRANSFER_REMOTE_BYTES,
-        sourceText("error.import.transferRemoteTooLarge"),
-      );
-      if (!upload) {
+      const picked = await pickZipFile();
+      if (!picked) {
         setPhase(open ? "review" : "idle");
         return;
       }
-      const next = await stageInstanceTransfer(upload, serverId, (fraction) => setProgress(Math.floor(fraction * 100)));
+      const next = await stageInstanceTransferFile(picked, serverId, (fraction) =>
+        setProgress(Math.floor(fraction * 100)),
+      ).finally(picked.release);
       if (open) void discardInstanceTransfer(open.token, serverId).catch(() => undefined);
       if (closed.current) {
         void discardInstanceTransfer(next.token, serverId).catch(() => undefined);
@@ -73,8 +60,12 @@ export function ServerTransferImportScreen() {
       setPhase("review");
     } catch (caught) {
       setPhase(open ? "review" : "idle");
-      setError(errorMessage(caught, t("mobile.server.transfer.openFailed")));
-      void haptics.notification("error");
+      showFailureAlert(
+        caught,
+        "team",
+        t("mobile.server.transfer.openFailed"),
+        errorMessage(caught, t("mobile.server.drawer.actionFailed")),
+      );
     } finally {
       setProgress(null);
     }
@@ -83,7 +74,6 @@ export function ServerTransferImportScreen() {
   async function apply(keys: string[], includeSettings: boolean) {
     if (!preview) return;
     setPhase("importing");
-    setError(null);
     try {
       const done = await applyInstanceTransfer({ token: preview.token, keys, includeSettings }, serverId);
       setPreview(null);
@@ -93,8 +83,12 @@ export function ServerTransferImportScreen() {
     } catch (caught) {
       setPreview(null);
       setPhase("idle");
-      setError(errorMessage(caught, t("mobile.server.transfer.importFailed")));
-      void haptics.notification("error");
+      showFailureAlert(
+        caught,
+        "team",
+        t("mobile.server.transfer.importFailed"),
+        errorMessage(caught, t("mobile.server.drawer.actionFailed")),
+      );
     }
   }
 
@@ -115,7 +109,6 @@ export function ServerTransferImportScreen() {
         reading={phase === "reading"}
         importing={phase === "importing"}
         progress={progress}
-        error={error}
         onChoose={() => void choose()}
         onImport={(keys, includeSettings) => void apply(keys, includeSettings)}
       />
@@ -123,10 +116,7 @@ export function ServerTransferImportScreen() {
 
   return (
     <SettingsContent>
-      <SettingsSection
-        title={t("mobile.server.transfer.import")}
-        footer={error ?? t("mobile.server.transfer.importLede")}
-      >
+      <SettingsSection title={t("mobile.server.transfer.import")} footer={t("mobile.server.transfer.importLede")}>
         <SettingsRow disclosure={false} disabled={phase === "reading"} onPress={() => void choose()}>
           <Typography.Paragraph className="text-accent">
             {phase !== "reading"
@@ -146,7 +136,6 @@ function TransferReview({
   reading,
   importing,
   progress,
-  error,
   onChoose,
   onImport,
 }: {
@@ -154,7 +143,6 @@ function TransferReview({
   reading: boolean;
   importing: boolean;
   progress: number | null;
-  error: string | null;
   onChoose: () => void;
   onImport: (keys: string[], includeSettings: boolean) => void;
 }) {
@@ -192,7 +180,7 @@ function TransferReview({
         pendingLabel={t("mobile.server.transfer.importing")}
         onSave={confirmAndStart}
       />
-      <SettingsSection title={t("mobile.server.transfer.contains")} footer={error ?? label}>
+      <SettingsSection title={t("mobile.server.transfer.contains")} footer={label}>
         <SettingsRow disclosure={false} supportingText={contents}>
           <Typography.Paragraph>{source}</Typography.Paragraph>
         </SettingsRow>

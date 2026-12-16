@@ -1,0 +1,118 @@
+{
+  "D1AuthRepository.revokeSession push=off": [
+    {
+      "db": "main",
+      "sql": "UPDATE auth_sessions SET revoked_at = ? WHERE token_hash = ? RETURNING id, user_id"
+    }
+  ],
+  "D1AuthRepository.revokeMobileSession push=off": [
+    {
+      "db": "main",
+      "sql": "UPDATE auth_sessions SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL AND id IN (SELECT session_id FROM mobile_auth_sessions) RETURNING id, user_id"
+    }
+  ],
+  "D1AuthRepository.revokeAccountSession push=off": [
+    {
+      "db": "main",
+      "sql": "UPDATE auth_sessions SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL RETURNING id"
+    }
+  ],
+  "D1AuthRepository.revokeMobileAuthDevice push=off": [
+    {
+      "db": "main",
+      "sql": "UPDATE auth_sessions SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL AND id IN (SELECT session_id FROM mobile_auth_sessions) RETURNING id"
+    }
+  ],
+  "D1AuthRepository.closeAccount push=off": [
+    {
+      "db": "main",
+      "sql": "UPDATE auth_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL RETURNING id"
+    },
+    {
+      "db": "main",
+      "sql": "UPDATE watch_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL; UPDATE mobile_connect_links SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL; DELETE FROM company_sign_in_identities WHERE user_id = ?; DELETE FROM account_active_days WHERE account_id = ?; UPDATE billing_analytics_events SET status = 'rejected', next_attempt_at = 0, claimed_at = NULL, claim_token = NULL, last_error = 'profile_deleted', updated_at = ?2 WHERE profile_id = ?1 AND status IN ('pending', 'sending', 'uncertain', 'rejected'); UPDATE billing_analytics_events SET profile_id = NULL WHERE profile_id = ?; UPDATE users SET email = ?3, identity_key = ?4, name = NULL, avatar_url = NULL, chat_color = NULL, analytics_enabled = 0, analytics_region_default = NULL, deletion_scheduled_at = NULL, deletion_lease_until = NULL, deletion_attempts = 0, deleted_at = ?2, updated_at = ?2 WHERE id = ?1 AND deleted_at IS NULL AND deletion_scheduled_at IS NOT NULL"
+    }
+  ],
+  "RemoteControlPlane.endAccountSession push=off": [
+    {
+      "db": "main",
+      "sql": "UPDATE auth_sessions SET revoked_at = ? WHERE token_hash = ? AND user_id = ? AND revoked_at IS NULL RETURNING token_hash"
+    },
+    {
+      "db": "main",
+      "sql": "UPDATE remote_auth_events SET next_attempt_at = ?, attempted_at = ? WHERE event_id IN ( SELECT event_id FROM remote_auth_events WHERE next_attempt_at <= ? AND pending_targets IS NOT ? AND pending_targets IS NOT ? ORDER BY created_at LIMIT ? ) RETURNING event_id, payload, attempts, pending_targets, created_at"
+    },
+    {
+      "db": "main",
+      "sql": "UPDATE remote_auth_events SET next_attempt_at = ?, pending_targets = NULL WHERE event_id = ?"
+    },
+    {
+      "db": "main",
+      "sql": "UPDATE remote_auth_events SET next_attempt_at = ?, pending_targets = NULL WHERE event_id = ?"
+    }
+  ],
+  "D1AuthRepository.revokeSession push=on": [
+    {
+      "db": "main",
+      "sql": "SELECT host_id, session_id FROM remote_sessions WHERE user_id = (SELECT user_id FROM auth_sessions WHERE token_hash = ? AND revoked_at IS NULL LIMIT 1) AND ended_at IS NULL AND (auth_session_hash IS NULL OR auth_session_hash = (SELECT token_hash FROM auth_sessions WHERE token_hash = ? AND revoked_at IS NULL LIMIT 1))"
+    },
+    {
+      "db": "main",
+      "sql": "INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at, attempted_at, pending_targets) VALUES (?, ?, ?, ?, ?, ?, ?); INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at, attempted_at, pending_targets) VALUES (?, ?, ?, ?, ?, ?, ?); INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at) SELECT lower(hex(randomblob(16))), json_object('type', 'remote-session-ended', 'hostId', host_id, 'sessionId', session_id), ?, 0, ? FROM remote_sessions WHERE user_id = (SELECT user_id FROM auth_sessions WHERE token_hash = ? AND revoked_at IS NULL LIMIT 1) AND ended_at IS NULL AND (auth_session_hash IS NULL OR auth_session_hash = (SELECT token_hash FROM auth_sessions WHERE token_hash = ? AND revoked_at IS NULL LIMIT 1)) AND session_id NOT IN (SELECT value FROM json_each(?)); UPDATE remote_sessions SET ended_at = ? WHERE user_id = (SELECT user_id FROM auth_sessions WHERE token_hash = ? AND revoked_at IS NULL LIMIT 1) AND ended_at IS NULL AND (auth_session_hash IS NULL OR auth_session_hash = (SELECT token_hash FROM auth_sessions WHERE token_hash = ? AND revoked_at IS NULL LIMIT 1)) RETURNING host_id, session_id; UPDATE auth_sessions SET revoked_at = ? WHERE token_hash = ? RETURNING id, user_id"
+    }
+  ],
+  "D1AuthRepository.revokeMobileSession push=on": [
+    {
+      "db": "main",
+      "sql": "SELECT host_id, session_id FROM remote_sessions WHERE user_id = (SELECT user_id FROM auth_sessions WHERE token_hash = ? AND id IN (SELECT session_id FROM mobile_auth_sessions) AND revoked_at IS NULL LIMIT 1) AND ended_at IS NULL AND (auth_session_hash IS NULL OR auth_session_hash = (SELECT token_hash FROM auth_sessions WHERE token_hash = ? AND id IN (SELECT session_id FROM mobile_auth_sessions) AND revoked_at IS NULL LIMIT 1))"
+    },
+    {
+      "db": "main",
+      "sql": "INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at, attempted_at, pending_targets) VALUES (?, ?, ?, ?, ?, ?, ?); INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at, attempted_at, pending_targets) VALUES (?, ?, ?, ?, ?, ?, ?); INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at) SELECT lower(hex(randomblob(16))), json_object('type', 'remote-session-ended', 'hostId', host_id, 'sessionId', session_id), ?, 0, ? FROM remote_sessions WHERE user_id = (SELECT user_id FROM auth_sessions WHERE token_hash = ? AND id IN (SELECT session_id FROM mobile_auth_sessions) AND revoked_at IS NULL LIMIT 1) AND ended_at IS NULL AND (auth_session_hash IS NULL OR auth_session_hash = (SELECT token_hash FROM auth_sessions WHERE token_hash = ? AND id IN (SELECT session_id FROM mobile_auth_sessions) AND revoked_at IS NULL LIMIT 1)) AND session_id NOT IN (SELECT value FROM json_each(?)); UPDATE remote_sessions SET ended_at = ? WHERE user_id = (SELECT user_id FROM auth_sessions WHERE token_hash = ? AND id IN (SELECT session_id FROM mobile_auth_sessions) AND revoked_at IS NULL LIMIT 1) AND ended_at IS NULL AND (auth_session_hash IS NULL OR auth_session_hash = (SELECT token_hash FROM auth_sessions WHERE token_hash = ? AND id IN (SELECT session_id FROM mobile_auth_sessions) AND revoked_at IS NULL LIMIT 1)) RETURNING host_id, session_id; UPDATE auth_sessions SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL AND id IN (SELECT session_id FROM mobile_auth_sessions) RETURNING id, user_id"
+    }
+  ],
+  "D1AuthRepository.revokeAccountSession push=on": [
+    {
+      "db": "main",
+      "sql": "SELECT host_id, session_id FROM remote_sessions WHERE user_id = (SELECT user_id FROM auth_sessions WHERE id = ? AND user_id = ? AND revoked_at IS NULL LIMIT 1) AND ended_at IS NULL AND (auth_session_hash IS NULL OR auth_session_hash = (SELECT token_hash FROM auth_sessions WHERE id = ? AND user_id = ? AND revoked_at IS NULL LIMIT 1))"
+    },
+    {
+      "db": "main",
+      "sql": "INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at, attempted_at, pending_targets) VALUES (?, ?, ?, ?, ?, ?, ?); INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at, attempted_at, pending_targets) VALUES (?, ?, ?, ?, ?, ?, ?); INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at) SELECT lower(hex(randomblob(16))), json_object('type', 'remote-session-ended', 'hostId', host_id, 'sessionId', session_id), ?, 0, ? FROM remote_sessions WHERE user_id = (SELECT user_id FROM auth_sessions WHERE id = ? AND user_id = ? AND revoked_at IS NULL LIMIT 1) AND ended_at IS NULL AND (auth_session_hash IS NULL OR auth_session_hash = (SELECT token_hash FROM auth_sessions WHERE id = ? AND user_id = ? AND revoked_at IS NULL LIMIT 1)) AND session_id NOT IN (SELECT value FROM json_each(?)); UPDATE remote_sessions SET ended_at = ? WHERE user_id = (SELECT user_id FROM auth_sessions WHERE id = ? AND user_id = ? AND revoked_at IS NULL LIMIT 1) AND ended_at IS NULL AND (auth_session_hash IS NULL OR auth_session_hash = (SELECT token_hash FROM auth_sessions WHERE id = ? AND user_id = ? AND revoked_at IS NULL LIMIT 1)) RETURNING host_id, session_id; UPDATE auth_sessions SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL RETURNING id"
+    }
+  ],
+  "D1AuthRepository.revokeMobileAuthDevice push=on": [
+    {
+      "db": "main",
+      "sql": "SELECT host_id, session_id FROM remote_sessions WHERE user_id = (SELECT user_id FROM auth_sessions WHERE id = ? AND user_id = ? AND id IN (SELECT session_id FROM mobile_auth_sessions) AND revoked_at IS NULL LIMIT 1) AND ended_at IS NULL AND (auth_session_hash IS NULL OR auth_session_hash = (SELECT token_hash FROM auth_sessions WHERE id = ? AND user_id = ? AND id IN (SELECT session_id FROM mobile_auth_sessions) AND revoked_at IS NULL LIMIT 1))"
+    },
+    {
+      "db": "main",
+      "sql": "INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at, attempted_at, pending_targets) VALUES (?, ?, ?, ?, ?, ?, ?); INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at, attempted_at, pending_targets) VALUES (?, ?, ?, ?, ?, ?, ?); INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at) SELECT lower(hex(randomblob(16))), json_object('type', 'remote-session-ended', 'hostId', host_id, 'sessionId', session_id), ?, 0, ? FROM remote_sessions WHERE user_id = (SELECT user_id FROM auth_sessions WHERE id = ? AND user_id = ? AND id IN (SELECT session_id FROM mobile_auth_sessions) AND revoked_at IS NULL LIMIT 1) AND ended_at IS NULL AND (auth_session_hash IS NULL OR auth_session_hash = (SELECT token_hash FROM auth_sessions WHERE id = ? AND user_id = ? AND id IN (SELECT session_id FROM mobile_auth_sessions) AND revoked_at IS NULL LIMIT 1)) AND session_id NOT IN (SELECT value FROM json_each(?)); UPDATE remote_sessions SET ended_at = ? WHERE user_id = (SELECT user_id FROM auth_sessions WHERE id = ? AND user_id = ? AND id IN (SELECT session_id FROM mobile_auth_sessions) AND revoked_at IS NULL LIMIT 1) AND ended_at IS NULL AND (auth_session_hash IS NULL OR auth_session_hash = (SELECT token_hash FROM auth_sessions WHERE id = ? AND user_id = ? AND id IN (SELECT session_id FROM mobile_auth_sessions) AND revoked_at IS NULL LIMIT 1)) RETURNING host_id, session_id; UPDATE auth_sessions SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL AND id IN (SELECT session_id FROM mobile_auth_sessions) RETURNING id"
+    }
+  ],
+  "D1AuthRepository.closeAccount push=on": [
+    {
+      "db": "main",
+      "sql": "SELECT host_id, session_id FROM remote_sessions WHERE user_id = (SELECT user_id FROM auth_sessions WHERE user_id = ? AND revoked_at IS NULL LIMIT 1) AND ended_at IS NULL AND (auth_session_hash IS NULL OR auth_session_hash = (SELECT token_hash FROM auth_sessions WHERE user_id = ? AND revoked_at IS NULL LIMIT 1))"
+    },
+    {
+      "db": "main",
+      "sql": "INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at, attempted_at, pending_targets) VALUES (?, ?, ?, ?, ?, ?, ?); INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at, attempted_at, pending_targets) VALUES (?, ?, ?, ?, ?, ?, ?); INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at) SELECT lower(hex(randomblob(16))), json_object('type', 'remote-session-ended', 'hostId', host_id, 'sessionId', session_id), ?, 0, ? FROM remote_sessions WHERE user_id = (SELECT user_id FROM auth_sessions WHERE user_id = ? AND revoked_at IS NULL LIMIT 1) AND ended_at IS NULL AND (auth_session_hash IS NULL OR auth_session_hash = (SELECT token_hash FROM auth_sessions WHERE user_id = ? AND revoked_at IS NULL LIMIT 1)) AND session_id NOT IN (SELECT value FROM json_each(?)); UPDATE remote_sessions SET ended_at = ? WHERE user_id = (SELECT user_id FROM auth_sessions WHERE user_id = ? AND revoked_at IS NULL LIMIT 1) AND ended_at IS NULL AND (auth_session_hash IS NULL OR auth_session_hash = (SELECT token_hash FROM auth_sessions WHERE user_id = ? AND revoked_at IS NULL LIMIT 1)) RETURNING host_id, session_id; UPDATE auth_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL RETURNING id"
+    },
+    {
+      "db": "main",
+      "sql": "UPDATE watch_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL; UPDATE mobile_connect_links SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL; DELETE FROM company_sign_in_identities WHERE user_id = ?; DELETE FROM account_active_days WHERE account_id = ?; UPDATE billing_analytics_events SET status = 'rejected', next_attempt_at = 0, claimed_at = NULL, claim_token = NULL, last_error = 'profile_deleted', updated_at = ?2 WHERE profile_id = ?1 AND status IN ('pending', 'sending', 'uncertain', 'rejected'); UPDATE billing_analytics_events SET profile_id = NULL WHERE profile_id = ?; UPDATE users SET email = ?3, identity_key = ?4, name = NULL, avatar_url = NULL, chat_color = NULL, analytics_enabled = 0, analytics_region_default = NULL, deletion_scheduled_at = NULL, deletion_lease_until = NULL, deletion_attempts = 0, deleted_at = ?2, updated_at = ?2 WHERE id = ?1 AND deleted_at IS NULL AND deletion_scheduled_at IS NOT NULL"
+    }
+  ],
+  "RemoteControlPlane.endAccountSession push=on": [
+    {
+      "db": "main",
+      "sql": "SELECT host_id, session_id FROM remote_sessions WHERE user_id = (SELECT user_id FROM auth_sessions WHERE token_hash = ? AND user_id = ? AND revoked_at IS NULL LIMIT 1) AND ended_at IS NULL AND (auth_session_hash IS NULL OR auth_session_hash = (SELECT token_hash FROM auth_sessions WHERE token_hash = ? AND user_id = ? AND revoked_at IS NULL LIMIT 1))"
+    },
+    {
+      "db": "main",
+      "sql": "INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at, attempted_at, pending_targets) VALUES (?, ?, ?, ?, ?, ?, ?); INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at, attempted_at, pending_targets) VALUES (?, ?, ?, ?, ?, ?, ?); INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at) SELECT lower(hex(randomblob(16))), json_object('type', 'remote-session-ended', 'hostId', host_id, 'sessionId', session_id), ?, 0, ? FROM remote_sessions WHERE user_id = (SELECT user_id FROM auth_sessions WHERE token_hash = ? AND user_id = ? AND revoked_at IS NULL LIMIT 1) AND ended_at IS NULL AND (auth_session_hash IS NULL OR auth_session_hash = (SELECT token_hash FROM auth_sessions WHERE token_hash = ? AND user_id = ? AND revoked_at IS NULL LIMIT 1)) AND session_id NOT IN (SELECT value FROM json_each(?)); UPDATE remote_sessions SET ended_at = ? WHERE user_id = (SELECT user_id FROM auth_sessions WHERE token_hash = ? AND user_id = ? AND revoked_at IS NULL LIMIT 1) AND ended_at IS NULL AND (auth_session_hash IS NULL OR auth_session_hash = (SELECT token_hash FROM auth_sessions WHERE token_hash = ? AND user_id = ? AND revoked_at IS NULL LIMIT 1)) RETURNING host_id, session_id; UPDATE auth_sessions SET revoked_at = ? WHERE token_hash = ? AND user_id = ? AND revoked_at IS NULL"
+    }
+  ]
+}

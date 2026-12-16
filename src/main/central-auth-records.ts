@@ -33,11 +33,13 @@ export interface RemoteHostSummary {
   membershipId: string;
   role: "owner" | "admin" | "member";
   memberLimit?: number;
+  licenseRaisesMemberLimit?: boolean;
   hosted?: boolean;
   restartAvailable?: boolean;
   storageGb?: number;
   paymentRequired?: true;
   customPlan?: CustomServerPlan;
+  hidden?: true;
 }
 
 export interface RemoteInviteRecord {
@@ -106,6 +108,25 @@ export function decodeCentralAuthUser(value: unknown): CentralAuthUser {
   };
 }
 
+export interface AccountAnalyticsSetting {
+  enabled: boolean | null;
+  regionDefault: boolean | null;
+}
+
+function optionalAnswer(value: unknown, label: string): boolean | null {
+  if (value === undefined || value === null) return null;
+  if (!isBoolean(value)) throw new Error(`Invalid account ${label}.`);
+  return value;
+}
+
+export function decodeAccountAnalyticsSetting(value: unknown): AccountAnalyticsSetting {
+  const record = decodeRecord(value, "account analytics setting");
+  return {
+    enabled: optionalAnswer(record.enabled, "analytics answer"),
+    regionDefault: optionalAnswer(record.regionDefault, "analytics region default"),
+  };
+}
+
 function optionalChatColor(value: unknown): { chatColor?: AvatarColor | null } {
   if (value === undefined) return {};
   return { chatColor: isAvatarColor(value) ? value : null };
@@ -145,6 +166,9 @@ function decodeMobileConnectedDevice(value: unknown): MobileConnectedDevice {
     connectedAt: record.connectedAt,
     lastActiveAt: record.lastActiveAt,
     via: record.via === "link" ? "link" : "code",
+    ...(record.connectLinkHostId === undefined
+      ? {}
+      : { connectLinkHostId: requiredString(record, "connectLinkHostId") }),
   };
 }
 
@@ -188,10 +212,12 @@ export function decodeRemoteHosts(value: unknown): RemoteHostSummary[] {
       membershipId: requiredString(host, "membershipId"),
       role: host.role,
       ...(validLimit ? { memberLimit } : {}),
+      ...(isBoolean(host.licenseRaisesMemberLimit) ? { licenseRaisesMemberLimit: host.licenseRaisesMemberLimit } : {}),
       ...(isBoolean(host.hosted) ? { hosted: host.hosted } : {}),
       ...(isBoolean(host.restartAvailable) ? { restartAvailable: host.restartAvailable } : {}),
       ...(validStorage ? { storageGb } : {}),
       ...optionalCustomServerPayment(host),
+      ...(host.hidden === true ? { hidden: true as const } : {}),
     };
   });
 }

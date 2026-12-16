@@ -65,6 +65,7 @@ const THREADS = [
     branch_source_message_id: null,
     branch_through_message_id: null,
     routine_id: null,
+    workflow_id: null,
   },
   {
     thread_id: "openbot-thread-open",
@@ -83,6 +84,7 @@ const THREADS = [
     branch_source_message_id: null,
     branch_through_message_id: null,
     routine_id: null,
+    workflow_id: null,
   },
 ];
 
@@ -90,7 +92,7 @@ function contents(db: DatabaseSync): Record<string, unknown[]> {
   const tables = db
     .prepare(
       `SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'
-       AND name <> 'schema_migrations' AND name NOT LIKE 'agent_memory_search%' ORDER BY name`,
+       AND name <> 'schema_migrations' AND name NOT LIKE 'agent_memory_search%' AND name NOT LIKE 'thread_message_search%' ORDER BY name`,
     )
     .all()
     .map((row) => String(row.name));
@@ -121,13 +123,16 @@ function withoutTasks(rows: Record<string, unknown[]>): Record<string, unknown[]
     projection_messaging_pings: _pings,
     projection_pinned_thread_messages: _pins,
     projection_messaging_history: _history,
+    sync_message_changes: _syncChanges,
+
+    projection_mailbox_idempotency: _mailboxIdempotency,
     ...kept
   } = rows;
   return Object.fromEntries(Object.entries(kept).filter(([table]) => !table.startsWith("crm_")));
 }
 
 function expectHealthy(db: DatabaseSync): void {
-  expect(db.prepare("SELECT MAX(version) AS version FROM schema_migrations").get()).toEqual({ version: 68 });
+  expect(db.prepare("SELECT MAX(version) AS version FROM schema_migrations").get()).toEqual({ version: 79 });
   expect(db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
   expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   expect(db.prepare("PRAGMA integrity_check").get()).toEqual({ integrity_check: "ok" });
@@ -163,12 +168,14 @@ describe("agent thread migration", () => {
         ...withoutTasks(before),
         ...EMPTY_GITHUB_TABLES,
         ...THREAD_EVENT_COMPACTION_TABLES_AFTER_MIGRATION,
+        thread_file_history: [],
       });
       expect(threads(db)).toEqual(THREADS);
       expect(agentTables(db)).toEqual([
         { type: "index", name: "agent_threads_agent" },
         { type: "index", name: "agent_threads_open" },
         { type: "index", name: "agent_threads_routine" },
+        { type: "index", name: "agent_threads_workflow" },
         { type: "table", name: "projection_agent_threads" },
       ]);
       expectHealthy(db);
@@ -237,9 +244,9 @@ describe("agent thread migration", () => {
     seedThreads(db);
     seedTasks(db);
     const before = contents(db);
-    db.exec("INSERT INTO schema_migrations VALUES(69,'now')");
+    db.exec("INSERT INTO schema_migrations VALUES(80,'now')");
     expect(() => migrateOpenBotDatabase(db)).toThrow("newer than this application supports");
-    db.exec("DELETE FROM schema_migrations WHERE version=69; DELETE FROM schema_migrations WHERE version=20");
+    db.exec("DELETE FROM schema_migrations WHERE version=80; DELETE FROM schema_migrations WHERE version=20");
     expect(() => migrateOpenBotDatabase(db)).toThrow("missing version 20");
     expect(contents(db)).toEqual(before);
   });

@@ -2,6 +2,26 @@
   box-sizing: border-box;
 }
 
+@media (min-width: 721px) {
+  :root[data-openbot-color-scheme="dark"] {
+    --openbot-bg-canvas: var(--openbot-bg-sheet);
+    --openbot-bg-canvas-clear: color-mix(in srgb, var(--openbot-bg-canvas) 0%, transparent);
+    --openbot-bg-sidebar: var(--openbot-bg-canvas);
+    --openbot-bg-overlay: color-mix(in srgb, var(--openbot-bg-canvas) 92%, transparent);
+  }
+}
+
+:root[data-openbot-color-scheme="dark"]:has(.app-frame-edge-layout) {
+  --openbot-bg-canvas: var(--openbot-bg-sheet);
+  --openbot-bg-canvas-clear: color-mix(in srgb, var(--openbot-bg-canvas) 0%, transparent);
+  --openbot-bg-sidebar: var(--openbot-bg-canvas);
+  --openbot-bg-overlay: color-mix(in srgb, var(--openbot-bg-canvas) 92%, transparent);
+}
+
+:root {
+  --navigation-icon: color-mix(in srgb, var(--openbot-text-secondary) 55%, var(--openbot-text-muted));
+}
+
 html,
 body,
 #root {

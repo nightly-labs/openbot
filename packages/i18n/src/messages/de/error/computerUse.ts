@@ -15,4 +15,6 @@ export const messages = {
   "error.computerUse.socketDirectoryShared":
     "Das Socket-Verzeichnis der Computersteuerung {path} ist für andere Benutzer zugänglich.",
   "error.computerUse.socketNotReady": "Innerhalb von {seconds} Sekunden wurde keine Verbindung angenommen. {reason}",
+  "error.computerUse.stoppedByUser":
+    "Der Nutzer hat die Computersteuerung für diesen Agenten gestoppt. Verwende die Computersteuerung in diesem Durchgang nicht mehr.",
 } as const satisfies PartialTranslation<typeof source>;

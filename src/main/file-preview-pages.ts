@@ -6,19 +6,32 @@ import { ATTACHMENT_LIMITS } from "@openbot/contracts/input-limits";
 import { isFilePreviewPageUrl } from "@openbot/contracts/ipc";
 import { runCauseEffect } from "../backend/effect-boundary";
 import { isPathInside } from "../backend/path-containment";
-import { attachmentDocumentHeaders, chatVisualResponse } from "./chat-visual-protocol";
+import { attachmentDocumentHeaders, chatVisualResponse, staticChatVisualOptions } from "./chat-visual-protocol";
+import { inlineContentDisposition } from "./content-disposition";
 import { fileResponse } from "./file-response";
 
 const FILE_PREVIEW_PAGE_CAPACITY = 8;
 
 const PAGE_ASSET_TYPES: Readonly<Record<string, string>> = {
+  ".aac": "audio/aac",
   ".avif": "image/avif",
   ".css": "text/css; charset=utf-8",
+  ".flac": "audio/flac",
   ".gif": "image/gif",
   ".jpeg": "image/jpeg",
   ".jpg": "image/jpeg",
+  ".m4a": "audio/mp4",
+  ".m4v": "video/mp4",
+  ".mp3": "audio/mpeg",
+  ".mp4": "video/mp4",
+  ".oga": "audio/ogg",
+  ".ogg": "audio/ogg",
+  ".ogv": "video/ogg",
+  ".opus": "audio/ogg",
   ".png": "image/png",
   ".svg": "image/svg+xml",
+  ".wav": "audio/wav",
+  ".webm": "video/webm",
   ".webp": "image/webp",
 };
 
@@ -26,6 +39,7 @@ interface FilePreviewPage {
   bytes: Uint8Array;
   pdf: boolean;
   folder?: string;
+  name?: string;
 }
 
 function isPdfMimeType(mimeType: string): boolean {
@@ -37,12 +51,13 @@ function pageByteLimit(mimeType: string): number {
   return isChatVisualMimeType(mimeType) ? CHAT_VISUAL_PAGE_LIMIT : -1;
 }
 
-function pdfResponse(bytes: Uint8Array): Response {
+function pdfResponse(bytes: Uint8Array, name = ""): Response {
   return new Response(new Uint8Array(bytes), {
     headers: {
       "Content-Type": "application/pdf",
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
+      "Content-Disposition": inlineContentDisposition(name),
     },
   });
 }
@@ -67,7 +82,7 @@ export class FilePreviewPages {
     this.#pages.clear();
   }
 
-  add(mimeType: string, bytes: Uint8Array, generation: number, folder?: string): string | undefined {
+  add(mimeType: string, bytes: Uint8Array, generation: number, folder?: string, name?: string): string | undefined {
     if (
       generation !== this.#generation ||
       bytes.byteLength > pageByteLimit(mimeType) ||
@@ -75,7 +90,12 @@ export class FilePreviewPages {
     )
       return undefined;
     const address = `openbot-visual://preview/${randomUUID()}`;
-    this.#pages.set(address, { bytes: bytes.slice(), pdf: isPdfMimeType(mimeType), ...(folder ? { folder } : {}) });
+    this.#pages.set(address, {
+      bytes: bytes.slice(),
+      pdf: isPdfMimeType(mimeType),
+      ...(folder ? { folder } : {}),
+      ...(name ? { name } : {}),
+    });
     return address;
   }
 
@@ -84,7 +104,7 @@ export class FilePreviewPages {
   }
 
   #page(url: URL): FilePreviewPage | undefined {
-    if (url.username || url.password || url.search) return undefined;
+    if (url.username || url.password || (url.search && !staticChatVisualOptions(url))) return undefined;
     const address = `${url.protocol}//${url.host}${url.pathname}`;
     if (!isFilePreviewPageUrl(address)) return undefined;
     return this.#pages.get(address);
@@ -97,19 +117,19 @@ export class FilePreviewPages {
   async response(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const page = request.method === "GET" ? this.#page(url) : undefined;
-    if (page?.pdf) return pdfResponse(page.bytes);
+    if (page?.pdf) return pdfResponse(page.bytes, page.name);
     if (page) {
       const base =
         page.folder && !/<base\b[^>]*\bhref\s*=/iu.test(new TextDecoder().decode(page.bytes))
           ? `<base href="${url.protocol}//${url.host}${url.pathname}/">`
           : undefined;
-      return chatVisualResponse(page.bytes, base ? { head: base } : {});
+      return chatVisualResponse(page.bytes, base ? { head: base } : {}, staticChatVisualOptions(url));
     }
-    const asset = request.method === "GET" ? await this.#asset(url) : undefined;
+    const asset = request.method === "GET" ? await this.#asset(url, request.headers.get("Range")) : undefined;
     return asset ?? new Response("Not found", { status: 404 });
   }
 
-  async #asset(url: URL): Promise<Response | undefined> {
+  async #asset(url: URL, range: string | null): Promise<Response | undefined> {
     const match = /^\/([^/]+)\/(.+)$/u.exec(url.pathname);
     if (url.username || url.password || !match?.[1] || !match[2]) return undefined;
     const folder = this.#pages.get(`${url.protocol}//${url.host}/${match[1]}`)?.folder;
@@ -127,12 +147,16 @@ export class FilePreviewPages {
       const type = inside && isPathInside(folder, file) ? pageAssetType(inside.split(sep).join("/")) : undefined;
       if (!type) return undefined;
       return await runCauseEffect(
-        fileResponse(file, {
-          "Content-Type": type,
-          "Cache-Control": "no-store",
-          "X-Content-Type-Options": "nosniff",
-          ...attachmentDocumentHeaders(type),
-        }),
+        fileResponse(
+          file,
+          {
+            "Content-Type": type,
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            ...attachmentDocumentHeaders(type),
+          },
+          range,
+        ),
       );
     } catch {
       return undefined;

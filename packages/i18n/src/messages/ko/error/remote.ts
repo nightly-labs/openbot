@@ -16,6 +16,8 @@ export const messages = {
   "error.remote.testPanelFailed": "호스트에서 테스트 패널을 열 수 없어요.",
   "error.remote.sessionCapacity": "호스트에 이미 활성 세션이 4개 있어요.",
   "error.remote.linuxNeedsX11": "Linux의 원격 데스크톱에는 X11 세션이 필요해요. Wayland는 지원하지 않아요.",
+  "error.remote.macosUpdateRequired":
+    "원격 데스크톱을 사용하려면 호스트에 macOS {version} 이상이 필요해요. 호스트의 macOS를 업데이트한 다음 다시 시도하세요.",
   "error.remote.runtimeMissing":
     "Sunshine 및 Moonlight Web 런타임이 없거나 이 호스트에서 지원되지 않아요. Mac, Windows x64 호스트 또는 Linux x64 호스트에 전체 OpenBot 릴리스를 설치한 다음 OpenBot을 다시 시작해 주세요.",
   "error.remote.testActive": "원격 데스크톱 테스트가 진행 중이에요. 테스트가 끝난 후에 다시 시도해 주세요.",
@@ -95,7 +97,11 @@ export const messages = {
     "OpenBot이 이 서버와 연결을 시작하지 못했어요. 문제가 계속되면 OpenBot을 종료하고 다시 여세요.",
   "error.remote.connectionServiceUnreachable":
     "이 컴퓨터가 OpenBot 연결 서비스에 연결할 수 없어요. 인터넷 연결을 확인하세요. OpenBot이 자동으로 다시 연결해요.",
+  "error.remote.deviceConnectionServiceUnreachable":
+    "이 기기가 OpenBot 연결 서비스에 연결할 수 없어요. 인터넷 연결과 VPN을 확인하세요. OpenBot이 자동으로 다시 연결해요.",
   "error.remote.serverAnswerTimeout": "서버가 제때 응답하지 않았어요. OpenBot이 자동으로 다시 연결해요.",
+  "error.remote.signInConnectionClosed":
+    "로그인 중에 서버 연결이 끊겼어요. 계속 그러면 서버와 이 기기의 날짜와 시간이 맞는지 확인하세요.",
   "error.remote.connectionCancelled": "원격 연결이 취소되었어요.",
   "error.remote.hostDisconnected": "서버와의 연결이 끊어졌어요. 작업이 완료되었는지 확인한 후 다시 시도해 주세요.",
   "error.remote.eventGap": "호스트 이벤트 순서에 누락이 있어요.",
@@ -103,6 +109,8 @@ export const messages = {
   "error.remote.fileTransportIsStopped": "WebRTC 파일 전송이 중지되었어요.",
   "error.remote.fileTooLarge": "파일이 100MB보다 커요.",
   "error.remote.fileSetTooLarge": "활성 파일 세트가 250MB보다 커요.",
+  "error.remote.fileSetBusy":
+    "큰 파일을 한꺼번에 너무 많이 전송하고 있어요. 전송이 끝날 때까지 기다린 후 다시 시도해 주세요.",
   "error.remote.fileTransferTimeout": "WebRTC 파일 전송 시간이 초과되었어요.",
   "error.remote.fileTransferFailed": "WebRTC 파일 전송에 실패했어요.",
   "error.remote.fileResumeFailed": "WebRTC 파일 전송을 제한 시간 안에 재개할 수 없었어요.",
@@ -193,6 +201,8 @@ export const messages = {
   "error.remote.relayUnavailable":
     "Signal이 이 연결에 사용할 릴레이 서버를 보내지 않았어요. 나중에 다시 시도해 주세요.",
   "error.remote.iceFailed": "호스트에 직접 연결할 수 없어요. 방화벽, VPN 또는 프록시가 연결을 막고 있을 수 있어요.",
+  "error.remote.hostPrivateNetwork":
+    "호스트가 사설 네트워크(Tailscale 또는 같은 Wi-Fi) 주소만 제공했고, 이 기기는 그 주소에 연결할 수 없어요. 이 기기를 그 네트워크에 연결하세요. 호스트가 사설 네트워크를 사용한다면 호스트에서 모바일 연결 > 기기 연결 방식을 OpenBot을 통해 연결로 설정하세요.",
   "error.remote.iceDisconnected": "호스트와의 직접 연결이 끊어졌어요.",
   "error.remote.webrtcBlocked":
     "이 기기가 OpenBot에 필요한 연결을 차단합니다. 차단 모드가 켜져 있으면 설정 > 개인정보 보호 및 보안 > 차단 모드에서 OpenBot에 대해 끄세요.",
@@ -226,6 +236,12 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot이 서버를 불러오지 못했어요. 다시 시도하세요.",
   "error.remote.localServerNotStarted":
     "이 컴퓨터의 서버가 시작되지 않았어요. 다시 시도하세요. 시작되지 않으면 이 컴퓨터에서 OpenBot을 다시 시작하세요.",
+  "error.remote.restoreConflict":
+    "일부 서버 파일이 없거나 변경되었습니다. OpenBot이 서버를 안전하게 복원할 수 없습니다.",
+  "error.remote.localServerShared": "다른 계정에서 이 로컬 작업 공간을 사용합니다. 이 계정에서는 삭제할 수 없습니다.",
+  "error.remote.localServerCleanupPending": "일부 서버 파일을 이동하지 못했습니다. 다음 시작 시 다시 시도합니다.",
+  "error.remote.localServerBusy":
+    "이 컴퓨터의 에이전트 작업, 워크플로 및 파일 전송이 끝날 때까지 기다린 후 다시 시도하세요.",
   "error.remote.localServerAccountRemovalFailed":
     "서버는 해당 컴퓨터에서 삭제되었지만 계정에는 아직 표시됩니다. 계정에서 제거하려면 다시 삭제하세요.",
 } as const satisfies PartialTranslation<typeof source>;

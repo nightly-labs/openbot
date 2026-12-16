@@ -1,6 +1,7 @@
 import type { DynamicIslandAction } from "@openbot/contracts/ipc";
 import { createSignal } from "solid-js";
 import { createSimpleContext } from "../../simple-context";
+import { createServerOpenTiming } from "./server-open-timing";
 
 type ServerScopedIslandAction = Extract<DynamicIslandAction, { serverId: string }>;
 
@@ -16,6 +17,7 @@ const ServerSwitch = createSimpleContext({
     } | null>(null);
     const [pendingIslandAction, setPendingIslandAction] = createSignal<ServerScopedIslandAction | null>(null);
     const [previousServerId, setPreviousServerId] = createSignal<string | null>(null);
+    const serverOpenTiming = createServerOpenTiming();
     return {
       browserVisibilitySuspended,
       setBrowserVisibilitySuspended,
@@ -29,6 +31,7 @@ const ServerSwitch = createSimpleContext({
       setPendingIslandAction,
       previousServerId,
       setPreviousServerId,
+      serverOpenTiming,
     };
   },
 });

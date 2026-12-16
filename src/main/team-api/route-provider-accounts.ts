@@ -1,3 +1,4 @@
+import { isProviderAccountPoolStrategy, MAX_PROVIDER_ACCOUNTS } from "@openbot/contracts/ipc";
 import { isString } from "@openbot/contracts/runtime-values";
 import { CLAUDE_API_KEY_ACCOUNT_ID } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import {
@@ -18,6 +19,10 @@ import {
   PROVIDER_ACCOUNT_MODELS_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-account-models-v1";
 import {
+  PROVIDER_ACCOUNT_POOL_STRATEGY_CAPABILITY,
+  PROVIDER_ACCOUNT_POOL_STRATEGY_ROUTES,
+} from "@openbot/contracts/team-protocol/provider-account-pool-strategy-v1";
+import {
   PROVIDER_ACCOUNT_POOL_CAPABILITY,
   PROVIDER_ACCOUNT_POOL_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-account-pool-v1";
@@ -25,11 +30,8 @@ import {
   PROVIDER_ACCOUNTS_CAPABILITY,
   PROVIDER_ACCOUNTS_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-accounts-v1";
-import {
-  PROVIDER_FROZEN_ACCOUNTS_LIMIT,
-  PROVIDER_MANY_ACCOUNTS_CAPABILITY,
-} from "@openbot/contracts/team-protocol/provider-many-accounts-v1";
-import { sourceText } from "@openbot/i18n/source";
+import { peerProviderAccountLimit } from "@openbot/contracts/team-protocol/provider-many-accounts-v2";
+import { matchingSourceKeys, sourceText } from "@openbot/i18n/source";
 import { redactText, registerSecretValue } from "@openbot/logging";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { parseProviderId } from "../ipc/app-inputs";
@@ -40,12 +42,18 @@ import { readJson, requireAdmin } from "./request-helpers";
 
 const ROUTES: ReadonlySet<string> = new Set(Object.values(PROVIDER_ACCOUNTS_ROUTES));
 
+function peerAccountLimit(capabilities: ReadonlySet<string>) {
+  return peerProviderAccountLimit((capability) => capabilities.has(capability));
+}
+
+function peerReadsAllAccounts(capabilities: ReadonlySet<string>): boolean {
+  return peerAccountLimit(capabilities) >= MAX_PROVIDER_ACCOUNTS;
+}
+
 export function requireProviderAccountsFit(capabilities: ReadonlySet<string>, accountCount: number): void {
-  if (accountCount > PROVIDER_FROZEN_ACCOUNTS_LIMIT && !capabilities.has(PROVIDER_MANY_ACCOUNTS_CAPABILITY))
-    throw new HttpError(
-      409,
-      sourceText("error.team.providerAccountListNeedsUpdate", { limit: PROVIDER_FROZEN_ACCOUNTS_LIMIT }),
-    );
+  const limit = peerAccountLimit(capabilities);
+  if (accountCount > limit)
+    throw new HttpError(409, sourceText("error.team.providerAccountListNeedsUpdate", { limit }));
 }
 
 type ProviderAccountList = Pick<TeamApiProviderAccounts, "list">;
@@ -55,8 +63,7 @@ function mostAccounts(listed: ReturnType<TeamApiProviderAccounts["list"]>): numb
 }
 
 function requireAllAccountsFit(capabilities: ReadonlySet<string>, accounts: ProviderAccountList): void {
-  if (!capabilities.has(PROVIDER_MANY_ACCOUNTS_CAPABILITY))
-    requireProviderAccountsFit(capabilities, mostAccounts(accounts.list()));
+  if (!peerReadsAllAccounts(capabilities)) requireProviderAccountsFit(capabilities, mostAccounts(accounts.list()));
 }
 
 export function requireRoomForAccount(
@@ -65,7 +72,7 @@ export function requireRoomForAccount(
   provider: string,
   accountId: string | null,
 ): void {
-  if (!accounts || accountId !== null || capabilities.has(PROVIDER_MANY_ACCOUNTS_CAPABILITY)) return;
+  if (!accounts || accountId !== null || peerReadsAllAccounts(capabilities)) return;
   const held = accounts.list().providers.find((row) => row.provider === provider)?.accounts.length ?? 0;
   requireProviderAccountsFit(capabilities, held + 1);
 }
@@ -158,7 +165,33 @@ export async function routeProviderAccountPool(
   if (url.pathname === PROVIDER_ACCOUNT_POOL_ROUTES.list) return json(200, accounts.pools());
   const body = await readJson(request);
   const leftOut = Array.isArray(body.leftOut) ? body.leftOut.filter(isString) : [];
-  await runCauseEffect(accounts.setPool(parseProviderId(body.provider), body.enabled === true, leftOut));
+  const provider = parseProviderId(body.provider);
+  try {
+    await runCauseEffect(accounts.setPool(provider, body.enabled === true, leftOut));
+  } catch (error) {
+    if (error instanceof Error && matchingSourceKeys(error.message).length > 0)
+      throw new HttpError(409, redactText(error.message));
+    throw error;
+  }
+  return json(200, {});
+}
+
+const POOL_STRATEGY_ROUTES: ReadonlySet<string> = new Set(Object.values(PROVIDER_ACCOUNT_POOL_STRATEGY_ROUTES));
+
+export async function routeProviderAccountPoolStrategy(
+  context: TeamApiRequestContext,
+  accounts: TeamApiProviderAccounts | undefined,
+): Promise<RouteOutcome> {
+  const { method, url, capabilities, member, request, json } = context;
+  if (method !== "POST" || !POOL_STRATEGY_ROUTES.has(url.pathname)) return "unmatched";
+  if (!accounts || !capabilities.has(PROVIDER_ACCOUNT_POOL_STRATEGY_CAPABILITY))
+    throw new HttpError(400, sourceText("error.team.providersUnsupported"));
+  requireAdmin(member);
+  requireAllAccountsFit(capabilities, accounts);
+  if (url.pathname === PROVIDER_ACCOUNT_POOL_STRATEGY_ROUTES.list) return json(200, accounts.poolStrategies());
+  const body = await readJson(request);
+  if (!isProviderAccountPoolStrategy(body.strategy)) throw new HttpError(400, "strategy is invalid.");
+  await runCauseEffect(accounts.setPoolStrategy(parseProviderId(body.provider), body.strategy));
   return json(200, {});
 }
 

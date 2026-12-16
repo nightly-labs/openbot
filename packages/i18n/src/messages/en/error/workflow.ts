@@ -12,6 +12,7 @@ export const messages = defineMessages("error.workflow", {
   "error.workflow.serverTooOld": "This server does not support workflows. Update OpenBot on the computer that runs it.",
   "error.workflow.newerSteps": "This workflow has steps from a newer OpenBot. Update OpenBot to change it.",
   "error.workflow.nodeUnsupported": "This version of OpenBot cannot run image, file and message steps yet.",
+  "error.workflow.approvalAlone": "An approval step cannot run alone. Run the workflow, or run it from this step.",
   "error.workflow.interrupted": "OpenBot stopped while this step ran. Run it again.",
   "error.workflow.agentMissing": "Choose an agent for this step.",
   "error.workflow.handoffFailed": "OpenBot could not send this step to its agent.",
@@ -42,11 +43,24 @@ export const messages = defineMessages("error.workflow", {
   "error.workflow.providerBusy": "The provider is busy. Wait a few minutes, then run the step again.",
   "error.workflow.providerOffline":
     "OpenBot could not reach the provider. Check the internet connection, then run the step again.",
+  "error.workflow.providerBilling":
+    "The account has no credit, or its plan does not include this model. Check the plan, or choose a different model.",
+  "error.workflow.modelRefused": "The provider does not permit this model for this account. Choose a different model.",
+  "error.workflow.modelRefusedReason":
+    'Choose a different model. The provider does not permit this model for this account: "{reason}"',
+  "error.workflow.contentBlocked":
+    "The provider blocked the input. Change the input or the prompt, then run the step again.",
+  "error.workflow.inputTooLong": "The input is too long for this model. Make it shorter, or choose a different model.",
+  "error.workflow.requestRefused": "The provider did not accept this step. Choose a different model.",
+  "error.workflow.requestRefusedReason": 'Choose a different model. The provider did not accept this step: "{reason}"',
+  "error.workflow.providerRefused": 'Choose a different model, or run the step again. The provider said: "{reason}"',
   "error.workflow.modelBusy": "Another model request is running. Run the step again soon.",
   "error.workflow.mediaFailed": "The model could not make the image or video. Run the step again.",
   "error.workflow.mediaNotMade": "The model did not make the image or video. It said: {answer}",
   "error.workflow.pictureMissing": "The picture is no longer on the server. Send it again.",
   "error.workflow.pictureType": "Use a PNG, JPEG or WebP picture.",
+  "error.workflow.assetType":
+    "Use a PNG, JPEG or WebP picture, an MP4 or MOV video, or an MP3, M4A, WAV, AAC, OGG or FLAC audio file.",
   "error.workflow.mediaInputMissing": "A picture from a step before this one is not available. Run that step again.",
   "error.workflow.mediaEmptyRequest":
     "Write a description, or run the steps before this one so that a text or a picture comes in.",
@@ -76,6 +90,17 @@ export const messages = defineMessages("error.workflow", {
     "This output acts on the Slack message that started the run. Start the run from a Slack mention, or choose Post in channel.",
   "error.workflow.telegramNoMessage":
     "This output acts on the Telegram message that started the run. Start the run from a Telegram mention, or choose Post in chat.",
+  "error.workflow.emailNoMessage":
+    "This output replies to the email that started the run. Start the run from a new email in this mailbox, or choose New email.",
+  "error.workflow.emailNoRecipient": "Add an address in To.",
+  "error.workflow.emailNoSubject": "Add a subject for the email.",
+  "error.workflow.emailMailboxGone": "The mailbox of this output is removed. Choose a mailbox again.",
+  "error.workflow.emailOff": "OpenBot cannot connect to the mailbox now. Check the mailbox in Email, then try again.",
+  "error.workflow.emailRefused": "The mail server refused the email. Check the addresses and the size of the email.",
+  "error.workflow.emailUncertain":
+    "The email stopped on its way. It can be sent. Look in the Sent folder before you try again.",
+  "error.workflow.emailDisabled":
+    "Email is off on this server. An owner or admin can turn it on in the server settings.",
   "error.workflow.outputConnectionOff":
     "The messaging connection of this output is off or removed. Choose a place again.",
   "error.workflow.outputNotRunning": "The messaging connection does not run now. Try again when it runs.",

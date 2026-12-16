@@ -1,13 +1,13 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createOpenBotLogger } from "@openbot/logging";
 
 function filesUnder(directory: string): string[] {
-  return readdirSync(directory).flatMap((entry) => {
-    if (entry === "node_modules") return [];
-    const path = resolve(directory, entry);
-    return statSync(path).isDirectory() ? filesUnder(path) : [path];
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.name === "node_modules" || entry.isSymbolicLink()) return [];
+    const path = resolve(directory, entry.name);
+    return entry.isDirectory() ? filesUnder(path) : [path];
   });
 }
 
@@ -40,7 +40,7 @@ function classRegions(source: string): string[] {
 }
 
 const CLASS_FAMILY_PREFIX = /[`\s]([a-zA-Z][a-zA-Z0-9_-]*-)\$\{/gu;
-const LUCIDE_ICON_IMPORT = /["']lucide-solid\/icons\/([a-z0-9-]+)["']/gu;
+const ICON_DEFINITION = /\binterfaceIcon\(\s*["']([a-z0-9-]+)["']/gu;
 
 function declaredClasses(source: string): Set<string> {
   const names = new Set<string>();
@@ -74,15 +74,19 @@ export function checkUiFoundation(
   const failures: string[] = [];
 
   for (const file of sourceFiles.filter((path) => /\.(?:ts|tsx)$/.test(path))) {
-    if (insideUi(file) || /\.test\.tsx?$/u.test(file)) continue;
+    if (/\.test\.tsx?$/u.test(file)) continue;
     const source = readFileSync(file, "utf8");
     const label = relative(labelRoot, file);
 
+    if (/from\s+["'](?:lucide-solid|solid-icons)(?:\/[^"']*)?["']/u.test(source)) {
+      failures.push(`${label}: use OpenBot icons instead of an external icon library`);
+    }
+    if (insideUi(file)) continue;
     if (/<(?:button|input|textarea|select)\b/u.test(source)) {
       failures.push(`${label}: use a components/ui control instead of a native element`);
     }
-    if (/from\s+["'](?:@kobalte\/core|lucide-solid)(?:\/[^"']*)?["']/u.test(source)) {
-      failures.push(`${label}: Kobalte/Lucide imports are allowed only in components/ui`);
+    if (/from\s+["']@kobalte\/core(?:\/[^"']*)?["']/u.test(source)) {
+      failures.push(`${label}: Kobalte imports are allowed only in components/ui`);
     }
     if (/role=["']switch["']/u.test(source)) {
       failures.push(`${label}: a hand-rolled switch is forbidden; use components/ui/Switch`);
@@ -133,7 +137,7 @@ export function checkUiFoundation(
   for (const path of markup) {
     const source = readFileSync(path, "utf8");
     for (const word of source.matchAll(/[a-zA-Z][a-zA-Z0-9_-]*/gu)) named.add(word[0]);
-    for (const [, icon] of source.matchAll(LUCIDE_ICON_IMPORT)) if (icon !== undefined) named.add(`lucide-${icon}`);
+    for (const [, icon] of source.matchAll(ICON_DEFINITION)) if (icon !== undefined) named.add(`openbot-icon-${icon}`);
     for (const region of classRegions(source)) {
       for (const [, prefix] of region.matchAll(CLASS_FAMILY_PREFIX)) if (prefix !== undefined) families.push(prefix);
     }
@@ -180,7 +184,12 @@ if (import.meta.main) {
   const { failures, manualCompositeCount } = checkUiFoundation(
     resolve(projectRoot, "src/renderer/src"),
     projectRoot,
-    [resolve(projectRoot, "src"), resolve(projectRoot, "apps"), resolve(projectRoot, "packages/ui/src")],
+    [
+      resolve(projectRoot, "src"),
+      resolve(projectRoot, "apps"),
+      resolve(projectRoot, "packages/brand/src"),
+      resolve(projectRoot, "packages/ui/src"),
+    ],
     resolve(projectRoot, "packages/ui/src"),
   );
 

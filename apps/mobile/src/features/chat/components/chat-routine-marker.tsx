@@ -1,14 +1,4 @@
 import { Typography } from "heroui-native";
-import type { LucideIcon } from "lucide-react-native";
-import CalendarCheck from "lucide-react-native/icons/calendar-check";
-import CalendarClock from "lucide-react-native/icons/calendar-clock";
-import CalendarPlus from "lucide-react-native/icons/calendar-plus";
-import CalendarX2 from "lucide-react-native/icons/calendar-x-2";
-import CirclePause from "lucide-react-native/icons/circle-pause";
-import CircleX from "lucide-react-native/icons/circle-x";
-import Clock3 from "lucide-react-native/icons/clock-3";
-import LoaderCircle from "lucide-react-native/icons/loader-circle";
-import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import Animated, {
@@ -23,15 +13,28 @@ import Animated, {
 import type { RoutineMarker, RoutineMarkerEvent, RoutineRunGroup } from "@/features/chat/model/chat-messages";
 import { useText } from "@/shared/lib/text";
 import {
+  CalendarCheck,
+  CalendarClock,
+  CalendarPlus,
+  CalendarX2,
+  CirclePause,
+  CircleX,
+  Clock3,
+  LoaderCircle,
+  type OpenBotIcon,
+  TriangleAlert,
+} from "@/shared/ui/icons";
+import {
   ACTIVITY_ICON_SIZE,
   type ActivityColors,
   ChatActivityLine,
   ExpandChevron,
   useActivityColors,
 } from "./chat-activity-line";
+import { ChatMarkdown } from "./chat-markdown";
 import { Spinner } from "./chat-subagents";
 
-const ROUTINE_MARKER_ICONS: Record<RoutineMarkerEvent, LucideIcon> = {
+const ROUTINE_MARKER_ICONS: Record<RoutineMarkerEvent, OpenBotIcon> = {
   created: CalendarPlus,
   updated: CalendarClock,
   deleted: CalendarX2,
@@ -79,16 +82,47 @@ function MarkerIcon({ event, colors }: { event: RoutineMarkerEvent; colors: Acti
   return <Icon size={ACTIVITY_ICON_SIZE} color={markerColor(event, colors)} />;
 }
 
+export const RoutineOpenContext = createContext<((routineId: string) => void) | null>(null);
+
+const OPENABLE_ROUTINE_EVENTS: ReadonlySet<RoutineMarkerEvent> = new Set(["created", "updated"]);
+
 export function RoutineMarkerRow({ message }: { message: RoutineMarker }) {
   const { t } = useText();
   const colors = useActivityColors();
-  return (
+  const openRoutine = useContext(RoutineOpenContext);
+  const [open, setOpen] = useState(false);
+  const answers = message.quietAnswers ?? [];
+  const showRoutine =
+    openRoutine && OPENABLE_ROUTINE_EVENTS.has(message.event) ? () => openRoutine(message.routineId) : null;
+  const line = (
     <ChatActivityLine
       icon={<MarkerIcon event={message.event} colors={colors} />}
       label={t(message.label)}
       name={message.routineName}
       accessibilityLabel={`${t(message.label)}, ${message.routineName}`}
+      {...(answers.length > 0
+        ? {
+            accessibilityState: { expanded: open },
+            onPress: () => setOpen(!open),
+            trailing: <ExpandChevron open={open} />,
+          }
+        : showRoutine
+          ? { onPress: showRoutine }
+          : {})}
     />
+  );
+  if (answers.length === 0) return line;
+  return (
+    <View>
+      {line}
+      {open ? (
+        <View className="gap-2 ps-5 pe-1 pt-1">
+          {answers.map((answer) => (
+            <ChatMarkdown key={answer.id} body={answer.body} color={colors.name} compact finished />
+          ))}
+        </View>
+      ) : null}
+    </View>
   );
 }
 

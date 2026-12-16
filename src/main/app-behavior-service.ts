@@ -14,6 +14,12 @@ import { type PreferenceFileFailure, readPreferenceFile, writePreferenceFile } f
 
 const logger = createOpenBotLogger("app-behavior");
 
+export const APP_BEHAVIOR_PREFERENCE_FILE = "openbot-app-behavior-preference-v1.json";
+
+export function gpuTurnedOff(parsed: unknown): boolean {
+  return isDynamicRecord(parsed) && parsed.version === 1 && parsed.useGpu === false;
+}
+
 export class AppBehaviorService {
   readonly #path: string;
   readonly #loginItem: LoginItem | null;
@@ -21,10 +27,13 @@ export class AppBehaviorService {
   readonly #menuBar: boolean;
   readonly #offersKeepAwake: boolean;
   readonly #offersQuitGuard: boolean;
+  readonly #offersGpuChoice: boolean;
+  readonly #useGpuAtStart: () => boolean;
   #keepRunningInBackground = false;
   #keepAwake = false;
   #keepAwakeOnBattery = false;
   #quitGuard: QuitGuard = DEFAULT_QUIT_GUARD;
+  #useGpu = true;
   #writes = Semaphore.makeUnsafe(1);
   readonly #listeners = new Set<() => void>();
 
@@ -35,6 +44,8 @@ export class AppBehaviorService {
     menuBar: boolean;
     offersKeepAwake: boolean;
     offersQuitGuard: boolean;
+    offersGpuChoice: boolean;
+    useGpuAtStart: () => boolean;
   }) {
     this.#path = input.path;
     this.#loginItem = input.loginItem;
@@ -43,6 +54,8 @@ export class AppBehaviorService {
     this.#keepRunningInBackground = input.menuBar;
     this.#offersKeepAwake = input.offersKeepAwake;
     this.#offersQuitGuard = input.offersQuitGuard;
+    this.#offersGpuChoice = input.offersGpuChoice;
+    this.#useGpuAtStart = input.useGpuAtStart;
   }
 
   load(): Effect.Effect<void, PreferenceFileFailure> {
@@ -57,6 +70,7 @@ export class AppBehaviorService {
                 keepAwake: parsed.keepAwake === true,
                 keepAwakeOnBattery: parsed.keepAwakeOnBattery === true,
                 quitGuard: isOneOf(QUIT_GUARDS, parsed.quitGuard) ? parsed.quitGuard : DEFAULT_QUIT_GUARD,
+                useGpu: parsed.useGpu !== false,
               }
             : null,
         ),
@@ -67,6 +81,7 @@ export class AppBehaviorService {
           this.#keepAwake = loaded.success.keepAwake;
           this.#keepAwakeOnBattery = loaded.success.keepAwakeOnBattery;
           this.#quitGuard = loaded.success.quitGuard;
+          this.#useGpu = loaded.success.useGpu;
         }
       } else if (!isMissingFileError(loaded.failure.cause) && !(loaded.failure.cause instanceof SyntaxError))
         return yield* loaded.failure;
@@ -96,6 +111,8 @@ export class AppBehaviorService {
       keepAwake: this.#offersKeepAwake ? this.#keepAwake : null,
       keepAwakeOnBattery: this.#offersKeepAwake ? this.#keepAwakeOnBattery : null,
       quitGuard: this.#offersQuitGuard ? this.#quitGuard : null,
+      useGpu: this.#offersGpuChoice ? this.#useGpu : null,
+      useGpuAtStart: this.#offersGpuChoice ? this.#useGpuAtStart() : null,
     };
     return preference;
   });
@@ -124,11 +141,13 @@ export class AppBehaviorService {
     const keepAwake = this.#offersKeepAwake ? change.keepAwake : undefined;
     const keepAwakeOnBattery = this.#offersKeepAwake ? change.keepAwakeOnBattery : undefined;
     const quitGuard = this.#offersQuitGuard ? change.quitGuard : undefined;
+    const useGpu = this.#offersGpuChoice ? change.useGpu : undefined;
     if (
       keepRunningInBackground !== undefined ||
       keepAwake !== undefined ||
       keepAwakeOnBattery !== undefined ||
-      quitGuard !== undefined
+      quitGuard !== undefined ||
+      useGpu !== undefined
     ) {
       yield* this.#writes.withPermit(
         Effect.uninterruptible(
@@ -138,6 +157,7 @@ export class AppBehaviorService {
               keepAwake: keepAwake ?? this.#keepAwake,
               keepAwakeOnBattery: keepAwakeOnBattery ?? this.#keepAwakeOnBattery,
               quitGuard: quitGuard ?? this.#quitGuard,
+              useGpu: useGpu ?? this.#useGpu,
             };
             const { keepRunningInBackground: running, ...others } = next;
             const file = this.#menuBar
@@ -150,6 +170,7 @@ export class AppBehaviorService {
                   this.#keepAwake = next.keepAwake;
                   this.#keepAwakeOnBattery = next.keepAwakeOnBattery;
                   this.#quitGuard = next.quitGuard;
+                  this.#useGpu = next.useGpu;
                 }),
               ),
             );

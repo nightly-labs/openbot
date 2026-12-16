@@ -2,8 +2,8 @@ import { Button, Plus, TriangleAlert } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { Show } from "solid-js";
 import { AppLogo, Done } from "./MarketplaceParts";
-import { customServerStatus, type MarketplaceApp, pluginNeedsMac } from "./marketplace-model";
-import type { MarketplaceScope } from "./marketplace-view";
+import { customServerOff, customServerStatus, type MarketplaceApp, pluginNeedsMac } from "./marketplace-model";
+import { connectorOpensSetup, type MarketplaceScope, openAppSetup } from "./marketplace-view";
 
 export function useInstalls() {
   const { t, format } = useText();
@@ -40,11 +40,20 @@ export function AppAction(props: {
   };
   const connect = () => {
     const app = props.app;
+    if (app.kind === "x") {
+      props.scope.nav.go({ kind: "app", id: app.id, setup: true });
+      return;
+    }
     if (app.kind === "connector") {
+      const connector = model().connector(app.connector);
+      const startable = app.status === "idle" && connector?.ready() === true;
+      if (startable && connectorOpensSetup(app)) {
+        openAppSetup(props.scope.nav, app.id);
+        return;
+      }
       const view = props.scope.nav.state.stack.at(-1);
       if (view?.kind !== "app" || view.id !== app.id) props.scope.nav.go({ kind: "app", id: app.id });
-      const connector = model().connector(app.connector);
-      if (app.status === "idle" && connector?.ready()) connector.connect?.();
+      if (startable) connector?.connect?.();
       return;
     }
     if (app.kind !== "plugin") return;
@@ -64,13 +73,16 @@ export function AppAction(props: {
       when={props.app.status !== "connected"}
       fallback={
         <Show when={list()}>
-          <Done>{t(props.app.kind === "custom" ? customServerStatus(props.app) : "marketplace.app.connected")}</Done>
+          <Done off={customServerOff(props.app)}>
+            {t(props.app.kind === "custom" ? customServerStatus(props.app) : "marketplace.app.connected")}
+          </Done>
         </Show>
       }
     >
       <Show
         when={
           props.app.kind === "connector" ||
+          props.app.kind === "x" ||
           (props.app.kind === "plugin" &&
             !pluginNeedsMac(model(), props.app.plugin) &&
             (model().canConnectApps() || (!list() && checking())))

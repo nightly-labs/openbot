@@ -213,6 +213,18 @@
   z-index: 1;
 }
 
+.agent-dock-seat[data-temporary-start]:not([data-dragging])::before {
+  position: absolute;
+  top: -6px;
+  left: 10px;
+  width: 24px;
+  height: 2px;
+  border-radius: var(--openbot-radius-pill);
+  background: var(--openbot-text-dim);
+  content: "";
+  pointer-events: none;
+}
+
 .agent-dock-seat[data-dragging] .agent-dock-seat-button {
   color: var(--openbot-text-primary);
   cursor: grabbing;
@@ -267,13 +279,6 @@
 
 .agent-dock-add-list::-webkit-scrollbar {
   display: none;
-}
-
-.agent-dock-add-list > hr {
-  height: 1px;
-  margin: var(--ui-menu-padding) calc(var(--ui-menu-padding) * -1);
-  border: 0;
-  background: var(--openbot-border);
 }
 
 .agent-dock-add-search {
@@ -380,6 +385,36 @@
   white-space: nowrap;
 }
 
+.agent-dock-thread-switcher {
+  position: relative;
+  max-width: 100%;
+  align-self: flex-start;
+  justify-content: flex-start;
+  height: auto;
+  gap: var(--openbot-space-1);
+  margin-block: calc(var(--openbot-space-0-5) * -1);
+  margin-inline-start: calc(var(--openbot-space-1-5) * -1);
+  padding: var(--openbot-space-0-5) var(--openbot-space-1-5);
+  border-width: 0;
+  border-radius: var(--openbot-radius-sm);
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+  font-weight: var(--openbot-weight-regular);
+  line-height: var(--openbot-leading-sm);
+}
+
+.agent-dock-thread-switcher > svg {
+  width: var(--openbot-icon-xs);
+  height: var(--openbot-icon-xs);
+}
+
+.agent-dock-thread-switcher-label {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .agent-dock-icon {
   display: grid;
   width: 30px;
@@ -480,6 +515,14 @@
   text-align: center;
 }
 
+.agent-dock-screen-preview {
+  display: block;
+  max-width: min(176px, 100%);
+  max-height: 96px;
+  margin-block-end: var(--openbot-space-2);
+  border-radius: var(--openbot-radius-md);
+}
+
 .agent-dock-bubble {
   max-width: 85%;
   flex: none;
@@ -516,7 +559,8 @@
 }
 
 .agent-dock-card .ui-block-footer-select,
-.agent-dock-card .ui-block-footer-select > .ui-select-trigger {
+.agent-dock-card .ui-block-footer-select > .ui-select,
+.agent-dock-card .ui-block-footer-select .ui-select-trigger {
   width: 100%;
   flex: 1 1 100%;
 }
@@ -605,6 +649,7 @@
   min-width: 0;
   flex: 1;
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 .agent-dock-markdown {

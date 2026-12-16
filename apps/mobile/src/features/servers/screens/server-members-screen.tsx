@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { HeaderAddAction } from "@/features/servers/components/header-add-action";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
 import { SERVER_ROLE_LABEL_KEYS } from "@/features/servers/model/server-role";
 import { useServerMembers } from "@/features/servers/model/use-server-members";
 import { memberRoleNames, useServerRoles } from "@/features/servers/model/use-server-roles";
@@ -11,10 +12,11 @@ import {
   SettingsSection,
 } from "@/features/settings/components/settings-content";
 import { ProfileAvatar } from "@/shared/components/profile-avatar";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { useText } from "@/shared/lib/text";
 
 export function ServerMembersScreen() {
-  const { t } = useText();
+  const { t, errorMessage } = useText();
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
   const { server, canManage, members, invites, activeMembers, pendingInvites, memberLimit, refresh } =
     useServerMembers(serverId);
@@ -25,6 +27,18 @@ export function ServerMembersScreen() {
         <SettingsNote>{t("mobile.server.unavailable")}</SettingsNote>
       </SettingsContent>
     );
+  if (members.isError && !members.data)
+    return (
+      <SettingsContent>
+        <ServerLoadFailedView
+          title={t("mobile.server.members.loadFailedTitle")}
+          error={members.error}
+          retrying={members.isFetching}
+          onRetry={refresh}
+        />
+      </SettingsContent>
+    );
+  const loadError = members.isError ? members.error : invites.isError ? invites.error : null;
   const invited = pendingInvites?.filter((invite) => invite.email) ?? [];
   const label = (role: string) => (
     <Typography.Paragraph className="text-grouped-secondary">{role}</Typography.Paragraph>
@@ -42,13 +56,6 @@ export function ServerMembersScreen() {
           activeMembers
             ? t("mobile.server.members.limitCount", { count: activeMembers.length, limit: memberLimit })
             : undefined
-        }
-        footer={
-          members.isError
-            ? t("mobile.server.members.loadFailed")
-            : invites.isError
-              ? t("mobile.server.members.invitationsLoadFailed")
-              : undefined
         }
       >
         {members.isPending && !members.isError ? (
@@ -107,9 +114,20 @@ export function ServerMembersScreen() {
             </Typography.Paragraph>
           </SettingsRow>
         ) : null}
-        {members.isError || invites.isError ? (
-          <SettingsRow disclosure={false} disabled={members.isFetching || invites.isFetching} onPress={refresh}>
-            <Typography.Paragraph className="text-accent">{t("mobile.server.members.retry")}</Typography.Paragraph>
+        {loadError ? (
+          <SettingsRow disclosure={false}>
+            <RetryLine
+              message={errorMessage(
+                loadError,
+                t(
+                  members.isError
+                    ? "mobile.server.members.loadFailedTitle"
+                    : "mobile.server.members.invitesLoadFailedTitle",
+                ),
+              )}
+              retrying={members.isFetching || invites.isFetching}
+              onRetry={refresh}
+            />
           </SettingsRow>
         ) : null}
       </SettingsSection>

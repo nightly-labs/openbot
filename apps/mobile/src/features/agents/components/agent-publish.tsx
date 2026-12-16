@@ -1,9 +1,9 @@
 import type { AgentTemplatePreview } from "@openbot/contracts/ipc";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack } from "expo-router";
-import { Button, Typography } from "heroui-native";
+import { Typography } from "heroui-native";
 import { useState } from "react";
-import { Alert, Share, View } from "react-native";
+import { Share, View } from "react-native";
 import { BloubAvatarPreview } from "@/features/agents/components/bloub-avatar";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
@@ -11,8 +11,10 @@ import { SettingsRow, SettingsSection } from "@/features/settings/components/set
 import { type MobileAgent, useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { AndroidHeaderButton } from "@/shared/components/android-header-button";
+import { LoadFailedView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, type MobileText, useText } from "@/shared/lib/text";
 
 const SUMMARY_LENGTH = 120;
@@ -34,16 +36,16 @@ export function AgentPublish({ agent, available }: { agent: MobileAgent; availab
     gcTime: 0,
   });
 
-  if (!available) return <Typography.Paragraph>{t("mobile.agent.publish.reconnect")}</Typography.Paragraph>;
+  if (!available) return null;
   if (preview.isPending) return <Typography.Paragraph>{t("mobile.agent.publish.loading")}</Typography.Paragraph>;
   if (preview.isError)
     return (
-      <View className="gap-2">
-        <Typography.Paragraph accessibilityRole="alert">{t("mobile.agent.publish.failed")}</Typography.Paragraph>
-        <Button variant="ghost" onPress={() => void preview.refetch()}>
-          <Button.Label>{t("mobile.agent.publish.retry")}</Button.Label>
-        </Button>
-      </View>
+      <LoadFailedView
+        title={t("mobile.agent.publish.failed")}
+        error={preview.error}
+        retrying={preview.isFetching}
+        onRetry={() => void preview.refetch()}
+      />
     );
   const template = preview.data;
   const publication = template.publication;
@@ -62,7 +64,6 @@ export function AgentPublish({ agent, available }: { agent: MobileAgent; availab
       await action();
       void haptics.notification("success");
     } catch (cause) {
-      void haptics.notification("error");
       const latest = currentText();
       showFailureAlert(cause, "agent", failed, latest.errorMessage(cause, latest.t("mobile.agent.publish.failedBody")));
     } finally {
@@ -90,7 +91,7 @@ export function AgentPublish({ agent, available }: { agent: MobileAgent; availab
   };
 
   const confirmUnpublish = () =>
-    Alert.alert(t("mobile.agent.publish.unpublishTitle"), t("mobile.agent.publish.unpublishBody"), [
+    showConfirmSheet(t("mobile.agent.publish.unpublishTitle"), t("mobile.agent.publish.unpublishBody"), [
       { text: t("common.cancel"), style: "cancel" },
       {
         text: t("mobile.agent.publish.unpublish"),

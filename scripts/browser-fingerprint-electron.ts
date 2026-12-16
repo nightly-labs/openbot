@@ -19,6 +19,8 @@ const fixtureRoot = argument("fixture-root");
 const reportPath = argument("report-path");
 const runId = argument("run-id");
 const pagePreload = argument("page-preload");
+const armPagePreload = argument("arm-page-preload");
+const ARM_SOFTWARE_GPU: [string, string] = ["Google Inc. (Broadcom)", "ANGLE (Broadcom, V3D 4.2, OpenGL ES 3.1)"];
 
 const cases: string[] = [];
 const timings: Record<string, number> = {};
@@ -54,7 +56,11 @@ const values: {
   keys?: Array<Pick<z.infer<typeof pageEventSchema>, "key" | "code" | "keyCode" | "shift">>;
   hiddenClick?: ClickValues;
   shownClick?: ClickValues;
-  webgl?: { real: Array<[string, string] | null>; tab: Array<[string, string] | null> };
+  webgl?: {
+    real: Array<[string, string] | null>;
+    tab: Array<[string, string] | null>;
+    arm64Tab?: Array<[string, string] | null>;
+  };
 } = {};
 if (process.platform === "linux") {
   app.commandLine.appendSwitch("disable-gpu-compositing");
@@ -75,9 +81,25 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>fingerprint</title>
   for (const type of ["keydown", "keyup", "mousemove", "mousedown", "mouseup", "click"]) addEventListener(type, record, true);
 </script>`;
 
-const server = createServer((_request, response) => {
+const PRINT_PAGE = `<!doctype html><meta charset="utf-8"><title>print</title>
+<script>
+  window.__printEvents = 0;
+  addEventListener("beforeprint", () => { window.__printEvents += 1; });
+  window.__printResults = [String(print())];
+  const frame = document.createElement("iframe");
+  document.documentElement.appendChild(frame);
+  frame.contentWindow.addEventListener("beforeprint", () => { window.__printEvents += 1; });
+  window.__printResults.push(String(frame.contentWindow.print()));
+  const written = document.createElement("iframe");
+  document.documentElement.appendChild(written);
+  const view = written.contentDocument.defaultView;
+  view.addEventListener("beforeprint", () => { window.__printEvents += 1; });
+  window.__printResults.push(String(view.print()));
+</script>`;
+
+const server = createServer((request, response) => {
   response.setHeader("Content-Type", "text/html; charset=utf-8");
-  response.end(PAGE);
+  response.end(request.url === "/print" ? PRINT_PAGE : PAGE);
 });
 
 let browser: BrowserHost | undefined;
@@ -107,7 +129,7 @@ async function main(): Promise<void> {
     phase("electron-ready");
     window = new BrowserWindow({
       show: false,
-      opacity: 0,
+      opacity: process.platform === "linux" ? 1 : 0,
       width: 1024,
       height: 768,
       focusable: false,
@@ -278,6 +300,27 @@ async function main(): Promise<void> {
         }
       });
       recordCase("software-webgl-names-a-gpu");
+
+      const arm64 = new BrowserWindow({
+        show: false,
+        webPreferences: { sandbox: true, contextIsolation: true, preload: armPagePreload },
+      });
+      try {
+        await arm64.loadURL(`${origin}/plain`);
+        values.webgl.arm64Tab = await page(arm64.webContents, readGpu, gpuSchema);
+      } finally {
+        arm64.destroy();
+      }
+      const { arm64Tab } = values.webgl;
+      real.forEach((names, index) => {
+        const software = process.platform === "linux" && names !== null && /SwiftShader/i.test(names.join());
+        assert.deepEqual(
+          arm64Tab[index],
+          software ? ARM_SOFTWARE_GPU : names,
+          "An ARM64 tab does not name an ARM GPU for SwiftShader, or changed a real GPU.",
+        );
+      });
+      recordCase("arm64-software-webgl-names-an-arm-gpu");
     }
 
     {
@@ -321,6 +364,22 @@ async function main(): Promise<void> {
         "The evaluate error does not hold the page's message.",
       );
       recordCase("agent-evaluate-reports-page-errors");
+    }
+
+    {
+      const printTab = await runCauseEffect(host.open(`${origin}/print`, THREAD_ID, "fixture-agent"));
+      const printContents = webContents.getAllWebContents().find((item) => item.getURL() === printTab.url);
+      assert(printContents, "Missing print fixture contents.");
+      const printed = await page(
+        printContents,
+        "({ events: window.__printEvents, results: window.__printResults, native: print.toString() })",
+        z.object({ events: z.number(), results: z.array(z.string()), native: z.string() }),
+      );
+      assert.equal(printed.events, 0, "A page in an agent tab started to print.");
+      assert.deepEqual(printed.results, Array(3).fill("undefined"));
+      assert.equal(printed.native, "function print() { [native code] }");
+      recordCase("agent-tab-refuses-page-print");
+      await runCauseEffect(host.close(printTab.id));
     }
 
     {

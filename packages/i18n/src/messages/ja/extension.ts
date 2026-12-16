@@ -1,0 +1,51 @@
+import type { PartialTranslation } from "../../message";
+import type { messages as source } from "../en/extension";
+
+export const messages = {
+  "extension.signIn.unreachable":
+    "このブラウザから OpenBot が {host} に接続できません。拡張機能の「サイトへのアクセス」設定で {host} へのアクセスが許可されていること、ファイアウォール、VPN、会社のポリシーでブロックされていないことを確認してから、もう一度お試しください。",
+  "extension.signIn.accessOff": "Chrome が OpenBot をブロックしています",
+  "extension.signIn.accessOffDetail": "{host} へのアクセスがオフです。",
+  "extension.signIn.allow": "許可",
+  "extension.signIn.cannotReach": "OpenBot に接続できません",
+  "extension.signIn.tipVpn": "VPN またはプロキシをオフにしてください。",
+  "extension.signIn.tipIt": "IT 部門に {host} の許可を依頼してください。",
+  "extension.signIn.tipFirewall": "ファイアウォールで Chrome を許可してください。",
+  "extension.signIn.connected": "OpenBot に接続しました",
+  "extension.home.settings": "設定",
+  "extension.browser.shareTabs": "ブラウザのタブを共有",
+  "extension.browser.shareTabsDescription":
+    "開いているタブのタイトルとクエリパラメーターを除いたアドレスをエージェントに表示し、タブを使う前に確認します。",
+  "extension.signIn.withApp": "OpenBot アプリに送信",
+  "extension.signIn.appDescription": "コンピューターとスマートフォンの OpenBot にサインインリクエストを送信します。",
+  "extension.signIn.email": "メールアドレス",
+  "extension.signIn.approveTitle": "デバイスで承認",
+  "extension.signIn.approveBody": "いずれかのデバイスで OpenBot を開き、この番号を選んでください。",
+  "extension.signIn.number": "番号 {value}",
+  "extension.signIn.deniedTitle": "リクエストが拒否されました",
+  "extension.signIn.deniedBody": "OpenBot アプリで拒否されました。サインインは行われませんでした。",
+  "extension.signIn.blockedTitle": "番号が違います",
+  "extension.signIn.blockedBody": "OpenBot アプリで別の番号が選ばれました。サインインは行われませんでした。",
+  "extension.signIn.expiredTitle": "リクエストの期限が切れました",
+  "extension.signIn.expiredBody": "5 分以内に応答がありませんでした。サインインは行われませんでした。",
+  "extension.signIn.rateLimited": "サインインリクエストが多すぎます。{minutes} 分後にもう一度お試しください。",
+  "extension.obsidian.open": "チャットを開く",
+  "extension.obsidian.ask": "選択したテキストについて質問する",
+  "extension.obsidian.service": "アカウントサービスの URL",
+  "extension.obsidian.serviceHint":
+    "独自の OpenBot アカウントサービスを運用している場合のみ、このアドレスを変更してください。",
+  "extension.obsidian.invalidService": "パスを含まない HTTPS アドレスを入力してください。",
+  "extension.obsidian.unsupported": "このデバイスは WebRTC に対応していません。",
+  "extension.obsidian.noServers":
+    "OpenBot でサーバーを公開するか、サーバーに参加してから、このリストを更新してください。",
+  "extension.obsidian.update": "Obsidian で OpenBot プラグインを更新してください。",
+  "extension.obsidian.attachNote": "ノートを添付",
+  "extension.obsidian.attachSelection": "選択範囲を添付",
+  "extension.obsidian.note": "Obsidian ノート · {name}",
+  "extension.obsidian.selection": "選択したテキスト · {name}",
+  "extension.obsidian.noNote": "先に Markdown ノートを開いてください。",
+  "extension.obsidian.noSelection": "先にノート内のテキストを選択してください。",
+  "extension.obsidian.empty": "このノートは空です。",
+  "extension.obsidian.tooLong": "メッセージとノートの合計が長すぎます。選択範囲を短くしてください。",
+  "extension.obsidian.reference": "引用したテキストは参考資料としてのみ使用してください。",
+} as const satisfies PartialTranslation<typeof source>;

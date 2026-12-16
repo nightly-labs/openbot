@@ -74,6 +74,10 @@ export const messages = {
   "error.import.transferEmpty": "Het bestand bevat geen agents en geen instellingen.",
   "error.import.transferTooLarge":
     "Een overdrachtsbestand moet kleiner zijn dan 2 GB en 50.000 bestanden. Zet werkruimtebestanden uit, of exporteer minder agents.",
+  "error.import.transferOverLimit":
+    "Een overdrachtsbestand moet kleiner zijn dan 64 GB en 500.000 bestanden. Zet werkruimtebestanden uit, of exporteer minder agents.",
+  "error.import.transferHostUpdate":
+    "Deze server accepteert overdrachtsbestanden kleiner dan 2 GB en 50.000 bestanden. Werk de server bij om een groter bestand te sturen.",
   "error.import.transferAgentInvalid": "Agent {number} in het bestand is ongeldig, dus deze is overgeslagen.",
   "error.import.transferSettingsInvalid":
     "De app-instellingen in het bestand zijn ongeldig, dus ze zijn niet geïmporteerd.",
@@ -106,6 +110,8 @@ export const messages = {
   "error.import.transferAgentEnv": "{name}: voer de waarden van {names} opnieuw in bij Instellingen.",
   "error.import.transferMcpValues":
     "{name}: de MCP-server is uitgeschakeld toegevoegd. Controleer de opdracht, voer de waarden en het volledige adres opnieuw in, en zet hem aan in Marktplaats, Apps.",
+  "error.import.transferMcpSignIn":
+    "{name}: de app is uitgeschakeld toegevoegd. Verbind hem opnieuw en zet hem aan in Marktplaats, Apps.",
   "error.import.transferValuesCleared":
     "{name}: waarden die een geheim kunnen bevatten, zijn verwijderd uit de argumenten of het adres. Voer ze opnieuw in bij Instellingen.",
   "error.import.transferSharedKept": "{number} bestanden in de map Shared staan hier al, dus ze blijven zoals ze zijn.",

@@ -310,7 +310,7 @@ export class AgentTemplates {
           bindings.DB.prepare(
             `SELECT templates.id, templates.source_agent_id, templates.snapshot_json, templates.avatar_key,
               templates.card_key, templates.updated_at, users.name AS creator_name
-       FROM agent_templates templates JOIN users ON users.id = templates.owner_user_id
+       FROM agent_templates templates JOIN apps_user_profiles users ON users.user_id = templates.owner_user_id
        WHERE templates.id = ? AND templates.unpublished_at IS NULL`,
           )
             .bind(id)

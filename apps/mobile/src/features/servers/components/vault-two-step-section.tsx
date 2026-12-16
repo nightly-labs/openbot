@@ -1,7 +1,6 @@
 import type { VaultLoginSummary } from "@openbot/contracts/ipc";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
-import ShieldCheck from "lucide-react-native/icons/shield-check";
 import { useEffect } from "react";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -15,6 +14,7 @@ import {
 } from "@/features/servers/model/vault-two-step";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { useText } from "@/shared/lib/text";
+import { ShieldCheck } from "@/shared/ui/icons";
 
 function twoStepSite(website: string, theSite: string): string {
   return website.trim() ? vaultLoginTitle({ website }) : theSite;
@@ -82,7 +82,7 @@ export function VaultTwoStepSection({
           onPress={setUp}
           leading={
             <View className="size-8 items-center justify-center rounded-lg bg-control">
-              <ShieldCheck size={18} strokeWidth={1.8} color={muted} />
+              <ShieldCheck size={18} color={muted} />
             </View>
           }
           trailing={

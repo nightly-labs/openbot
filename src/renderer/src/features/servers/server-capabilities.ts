@@ -6,6 +6,7 @@ import {
   pasteCodeSignInSupported,
   type ServerSummary,
 } from "@openbot/contracts/ipc";
+import { ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-code-sign-in-v1";
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
 import { MISTRAL_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/mistral-code-sign-in-v1";
 import { PROVIDER_HOST_SIGN_IN_PROVIDERS } from "@openbot/contracts/team-protocol/provider-host-sign-in-v1";
@@ -34,12 +35,15 @@ export function serverSupportsCapability(
       capability === "browser-view-clipboard" ||
       capability === "browser-user-control" ||
       capability === "browser-sign-in" ||
+      capability === "browser-http-sign-in" ||
+      capability === "browser-element-notes" ||
       capability === "mcp-servers-v1" ||
       capability === "mcp-sign-in-v1" ||
       capability === "mcp-sign-in-app-v1" ||
       capability === "mcp-accounts-v1" ||
       capability === "mcp-member-access-v1" ||
       capability === "mcp-access-v1" ||
+      capability === "openbot-mcp-v1" ||
       capability === "live-voice-v1" ||
       capability === "sign-in-relay-v1" ||
       capability === "provider-sign-in-relay-v2" ||
@@ -50,10 +54,21 @@ export function serverSupportsCapability(
       capability === "whatsapp-connector-v1" ||
       capability === "vault-v1" ||
       capability === "crm-v1" ||
+      capability === "email-v1" ||
+      capability === "email-multi-account-v1" ||
+      capability === "email-templates-v1" ||
+      capability === "email-domain-rules-v1" ||
+      capability === "email-suggest-v1" ||
+      capability === "email-files-v1" ||
+      capability === "email-sync-v1" ||
+      capability === "email-drafts-v1" ||
+      capability === "email-bcc-v1" ||
+      capability === "email-signature-cards-v1" ||
       capability === "mac-apps-limit-v1" ||
       capability === "ui-block-preview-edit-v1" ||
       capability === "vault-v2" ||
       capability === "vault-v3" ||
+      capability === "near-wallet-v1" ||
       capability === "browser-secret-vault-v1" ||
       capability === "vault-member-save-v1" ||
       capability === "provider-host-sign-in-v1" ||
@@ -64,8 +79,10 @@ export function serverSupportsCapability(
       capability === "agent-admin-v1" ||
       capability === "agent-host-settings-v1" ||
       capability === "agent-backup-models-v1" ||
+      capability === "agent-backup-model-effort-v1" ||
       capability === "agent-task-limit-v1" ||
       capability === "agent-plan-card-v1" ||
+      capability === "agent-email-send-v1" ||
       capability === "agent-builtin-memory-v1" ||
       capability === "agent-defaults-v1" ||
       capability === "browser-profiles-v1" ||
@@ -91,6 +108,7 @@ export function serverSupportsCapability(
       capability === "host-timezone-v1" ||
       capability === "host-signal-home-v1" ||
       capability === "host-turn-limits-v1" ||
+      capability === "host-agent-limit-v1" ||
       capability === "host-restart-v1" ||
       capability === "host-appearance-v1" ||
       capability === "agent-memory-limit-v1" ||
@@ -101,15 +119,23 @@ export function serverSupportsCapability(
       capability === "prompt-cache-ttl-v1" ||
       capability === "prompt-cache-ttl-pi-v1" ||
       capability === "cache-expiry-compaction-v1" ||
+      capability === "background-compaction-v1" ||
+      capability === "prompt-suggestion-v1" ||
+      capability === "media-approval-credits-v1" ||
+      capability === "google-apps-usage-v1" ||
       capability === "model-visibility-v1" ||
       capability === "claude-api-key-v1" ||
       capability === "codex-api-key-v1" ||
       capability === "mistral-code-sign-in-v1" ||
+      capability === "antigravity-code-sign-in-v1" ||
+      capability === "antigravity-account-code-sign-in-v1" ||
       capability === "host-personality-v1" ||
+      capability === "host-shared-instructions-v1" ||
       capability === "agent-access-v1" ||
       capability === "sidebar-folders-v1" ||
       capability === "library-folders-v1" ||
       capability === "server-audit-v1" ||
+      capability === "server-recap-v1" ||
       capability === "discord-access-v1" ||
       capability === "whatsapp-working-message-v1" ||
       capability === "whatsapp-status-reactions-v1" ||
@@ -117,6 +143,7 @@ export function serverSupportsCapability(
       capability === "context-reset-v1" ||
       capability === "routine-recovery-v1" ||
       capability === "routine-run-place-v1" ||
+      capability === "routine-check-scripts-v1" ||
       capability === "webhook-tests-v1" ||
       capability === "webhook-sender-secret-v1" ||
       capability === "agent-import-v1" ||
@@ -132,11 +159,14 @@ export function serverSupportsCapability(
       capability === "agent-thread-pages-v1" ||
       capability === "agent-thread-replies-v1" ||
       capability === "channel-task-cancel-v1" ||
+      capability === "channel-task-retry-v1" ||
       capability === "side-question-v1" ||
       capability === "side-question-threads-v1" ||
       capability === "workflows-github-v1" ||
       capability === "agent-notification-levels-v1" ||
+      capability === "notification-rules-v1" ||
       capability === "sidebar-pins-v1" ||
+      capability === "sidebar-folder-pins-v1" ||
       capability === "agent-new-chat-v1" ||
       capability === "agent-folders-v1" ||
       capability === "agent-fast-mode-v1" ||
@@ -156,7 +186,9 @@ export function serverSupportsCapability(
       capability === "workflows-media-v1" ||
       capability === "workflows-agent-files-v1" ||
       capability === "workflow-folders-v1" ||
+      capability === "workflow-presence-v1" ||
       capability === "vault-import-v1" ||
+      capability === "plugin-catalog-v1" ||
       capability === "agent-waits-v1" ||
       capability === "agent-queue-task-v1" ||
       capability === "background-processes-v1" ||
@@ -164,12 +196,18 @@ export function serverSupportsCapability(
       capability === "routine-run-command-v1" ||
       capability === "claude-user-setup-v1" ||
       capability === "claude-compact-window-v1" ||
+      capability === "context-compaction-sizes-v1" ||
       capability === "provider-environment-v1" ||
       capability === "agent-usage-limit-v1" ||
       capability === "hermes-import-v1" ||
       capability === "owner-transfer-v1" ||
       capability === "provider-detection-v1" ||
-      capability === "workspace-directory-v1") &&
+      capability === "workspace-directory-v1" ||
+      capability === "agent-voices-v1" ||
+      capability === "host-update-early-access-v1" ||
+      capability === "dashboard-v1" ||
+      capability === "dashboard-pages-v1" ||
+      capability === "provider-accounts-events-v1") &&
     server?.kind === "remote"
   ) {
     return server.compatibility?.capabilities.includes(capability) === true;
@@ -191,6 +229,10 @@ export function serverSetsWebhookSenderSecret(server: ServerSummary | undefined)
 
 export function serverGivesWebhookSecretToAgent(server: ServerSummary | undefined): boolean {
   return serverCanAdminister(server, "webhook-agent-secret-v1");
+}
+
+export function serverSetsWebhookDomain(server: ServerSummary | undefined): boolean {
+  return serverCanAdminister(server, "webhook-domain-v1");
 }
 
 export function remoteMcpSignIn(server: ServerSummary | undefined): boolean {
@@ -245,7 +287,8 @@ export function serverCodeRouteProviders(server: ServerSummary | undefined): rea
       (provider) =>
         v4.includes(provider) ||
         (agentProviderDescriptor(provider).localCodeSignIn === "device" && !earlier.includes(provider)) ||
-        (provider === "mistral" && serverSupportsCapability(server, MISTRAL_CODE_SIGN_IN_CAPABILITY)),
+        (provider === "mistral" && serverSupportsCapability(server, MISTRAL_CODE_SIGN_IN_CAPABILITY)) ||
+        (provider === "antigravity" && serverSupportsCapability(server, ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY)),
     );
   }
   if (serverSupportsCapability(server, "providers-v3")) return PROVIDERS_SIGN_IN_V3_PROVIDERS;
@@ -260,7 +303,7 @@ export function localCodeSignInProviders(platform: string | undefined): readonly
     return (
       codeSignIn === "device" ||
       (codeSignIn === "paste" && paste) ||
-      (platform === "win32" && descriptor.windowsCodeSignIn === "paste")
+      (platform === "win32" && descriptor.windowsCodeSignIn !== undefined)
     );
   });
 }
@@ -280,6 +323,10 @@ export function remoteAdminServer(
 export function activeServerHasProviderSettings(server: ServerSummary): boolean {
   return server.kind === "local" || remoteAdminServer(server, "providers-v1") !== undefined;
 }
+
+export const PROVIDER_SEARCH_NAMES: readonly string[] = AGENT_PROVIDERS.filter((provider) => provider !== "acp").map(
+  (provider) => agentProviderDescriptor(provider).displayName,
+);
 
 export function serverHasAgentDefaults(server: ServerSummary): boolean {
   return serverCanAdminister(server, "agent-defaults-v1") && (server.kind === "local" || server.state === "online");

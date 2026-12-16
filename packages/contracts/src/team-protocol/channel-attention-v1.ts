@@ -1,11 +1,12 @@
 import { isDynamicRecord, isString } from "../runtime-values";
 import { CHANNEL_ROUTES } from "./channels-v1";
+import { teamRoutePathname } from "./route-pathname";
 import { withConversationUiBlocks } from "./ui-blocks-v1";
 import type { TeamProtocolV2Json } from "./webrtc-framing";
 
 export const TEAM_CHANNEL_ATTENTION_CAPABILITY = "channel-attention-v1";
 
-const THREAD_LIMIT = 100;
+const THREAD_LIMIT = 500;
 const AUTHOR_KINDS: readonly string[] = ["member", "agent", "coordinator"];
 const MESSAGE_STATUSES: readonly string[] = ["streaming", "completed", "failed", "interrupted"];
 
@@ -35,7 +36,7 @@ function author(value: unknown): TeamProtocolV2Json {
 }
 
 export function isChannelAttentionRoute(path: string): boolean {
-  const pathname = new URL(path, "http://openbot.invalid").pathname;
+  const pathname = teamRoutePathname(path);
   return pathname === CHANNEL_ROUTES.list || pathname === CHANNEL_ROUTES.read;
 }
 
@@ -77,7 +78,7 @@ function withPageUiBlocks(projected: TeamProtocolV2Json, source: unknown): TeamP
 }
 
 export function withChannelAttention(path: string, projected: TeamProtocolV2Json, source: unknown): TeamProtocolV2Json {
-  const pathname = new URL(path, "http://openbot.invalid").pathname;
+  const pathname = teamRoutePathname(path);
   if (pathname === CHANNEL_ROUTES.read) return withPageUiBlocks(projected, source);
   if (pathname !== CHANNEL_ROUTES.list || !Array.isArray(projected) || !Array.isArray(source)) return projected;
   return projected.map((summary, index) => withSummaryAttention(summary, source[index]));

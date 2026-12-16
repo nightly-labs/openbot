@@ -433,7 +433,7 @@ function TasksSidePanel(props: {
         });
         onSettled(() => {
           const closeOnEscape = (event: KeyboardEvent) => {
-            if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+            if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || view.closing) return;
             const target = event.target instanceof Element ? event.target : null;
             if (target?.closest("[role=dialog], [role=alertdialog], [role=menu], [role=listbox]")) return;
             if (
@@ -455,6 +455,7 @@ function TasksSidePanel(props: {
             class="tasks-page-side"
             style={{ "--tasks-page-side-width": `${width()}px` }}
             data-closing={view.closing ? "" : undefined}
+            inert={props.taskId === null}
             onTransitionEnd={(event) => {
               if (event.target === event.currentTarget && event.propertyName === "flex-basis" && view.closing) {
                 finishClose();
@@ -499,13 +500,22 @@ function TasksSidePanel(props: {
   );
 }
 
+function markComposerStuck(scroll: HTMLElement): void {
+  const composer = scroll.querySelector(".tasks-page-composer");
+  const stuck =
+    composer !== null &&
+    scroll.scrollTop > 0 &&
+    Math.abs(composer.getBoundingClientRect().top - scroll.getBoundingClientRect().top) <= 1;
+  scroll.toggleAttribute("data-composer-stuck", stuck);
+}
+
 export function TasksPage(props: TasksPageProps) {
   const { t } = useText();
   const headingId = createUniqueId();
   const empty = () => props.loaded === true && props.tasks.length === 0;
   return (
     <section class="tasks-page" aria-labelledby={headingId} data-empty={empty() ? "" : undefined}>
-      <div class="tasks-page-scroll">
+      <div class="tasks-page-scroll" onScroll={(event) => markComposerStuck(event.currentTarget)}>
         <div class="tasks-page-column">
           <PageHeader
             class="tasks-page-header"

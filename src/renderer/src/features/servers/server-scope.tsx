@@ -2,6 +2,7 @@ import type { ChannelSummary } from "@openbot/contracts/ipc";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
 import { AGENT_HIDDEN_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import { SIDEBAR_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
+import { SYNC_CAPABILITY } from "@openbot/contracts/team-protocol/sync-v1";
 import { createRemoteConnectionRecovery, type RemoteRecoveryStatus } from "@openbot/team-client/remote-recovery";
 import { markRemoteSync } from "@openbot/team-client/sync-profile";
 import { currentText } from "@openbot/ui/text";
@@ -27,6 +28,7 @@ import { useBrowserTabs } from "../browser/browser-context";
 import { useChannels } from "../channels/channels-context";
 import { useConversation } from "../conversation/conversation-context";
 import { useDirectMessages } from "../conversation/direct-messages-context";
+import { clearStorageUsageCache } from "../files/storage-usage";
 import { useSetup } from "../onboarding/onboarding-context";
 import { useSidebar } from "../sidebar/sidebar-context";
 import { usePresence } from "../team/team-context";
@@ -55,6 +57,7 @@ const ServerScope = createSimpleContext({
       setPendingChannelSelection,
       pendingThreadSelection,
       setPendingThreadSelection,
+      serverOpenTiming,
     } = useServerSwitch();
     const agentThreads = useAgentThreads();
     const channels = useChannels();
@@ -122,7 +125,8 @@ const ServerScope = createSimpleContext({
     const selectedServer = () => servers().find((candidate) => candidate.id === activeServerId());
     const transportReady = () => {
       const server = selectedServer();
-      if (server?.kind !== "remote") return true;
+      if (!server) return false;
+      if (server.kind !== "remote") return true;
       return server.state === "online" && centralAuth().status !== "loading" && !server.capabilitiesPending;
     };
     const loaded = () =>
@@ -131,14 +135,18 @@ const ServerScope = createSimpleContext({
       connection.sequence === selectedServer()?.connectionSequence &&
       connection.recovery.phase === "online" &&
       transportReady();
-    createEffect(loaded, (ready) => {
-      if (ready)
+    createEffect(
+      () => (loaded() ? activeServerId() : undefined),
+      (serverId) => {
+        if (!serverId) return;
         setConnection((draft) => {
           draft.synced = true;
         });
-    });
+        serverOpenTiming.shown(serverId, "live");
+      },
+    );
     const recovery = createRemoteConnectionRecovery(
-      loadWorkspace,
+      () => Promise.resolve().then(loadWorkspace),
       (error) => {
         if (!scopeIsCurrent()) return;
         const text = currentText();
@@ -167,7 +175,9 @@ const ServerScope = createSimpleContext({
 
     let loadGeneration = 0;
     let loadingSequence: number | undefined;
+    let fullLoad: { serverId: string; account: string | null; sequence: number | undefined } | undefined;
     async function loadWorkspace(): Promise<void> {
+      if (!scopeIsCurrent() || !bootstrapReady() || !serversLoaded()) return;
       loadingSequence = undefined;
       try {
         await readWorkspace((sequence) => {
@@ -188,34 +198,42 @@ const ServerScope = createSimpleContext({
       if (!isCurrent() || !transportReady()) return;
       if (server?.kind === "remote" && server.compatibility?.hostAppVersion) started(sequence);
       if (server?.kind === "remote") markRemoteSync("workspace-load");
-      loadedAccount = untrack(signedInAccount);
+      const account = untrack(signedInAccount);
+      const syncResumes =
+        server?.kind === "remote" &&
+        serverSupportsCapability(server, SYNC_CAPABILITY) &&
+        connection.hasContent &&
+        fullLoad?.serverId === serverId &&
+        fullLoad.account === account &&
+        fullLoad.sequence !== sequence;
+      loadedAccount = account;
       setConnection((draft) => {
         draft.failed = false;
         draft.failure = null;
         draft.loading = true;
       });
-      void loadPanels();
-      const [status, models, agents, reads] = await Promise.all([
+      void loadPanels(syncResumes);
+      const [status, models, synced] = await Promise.all([
         serversPort().agent.getStatus(serverId),
         serversPort().agent.listModels(serverId),
-        serversPort().agent.listAgents(serverId),
-        serversPort()
-          .agent.listConversationReads(serverId)
-          .catch(() => null),
+        syncResumes ? null : readSyncedWorkspace(serverId),
       ]);
       if (!isCurrent()) return;
       setAgentStatus(status);
       setModelOptions(models);
-      if (reads) applyConversationReads(reads);
-      applyStoredAgents(agents);
-      reconcileActiveServerPins(agents.map((agent) => agent.id));
+      if (synced?.reads) applyConversationReads(synced.reads);
+      if (synced) {
+        applyStoredAgents(synced.agents);
+        reconcileActiveServerPins(synced.agents.map((agent) => agent.id));
+      }
       setConnection((draft) => {
         draft.hasContent = true;
         draft.loading = false;
         draft.sequence = sequence;
       });
-      if (server?.kind === "remote" && loadedAccount)
-        saveRemoteWorkspaceFrame(loadedAccount, serverId, { agents, models });
+      fullLoad = { serverId, account, sequence };
+      if (server?.kind === "remote" && account)
+        saveRemoteWorkspaceFrame(account, serverId, synced ? { agents: synced.agents, models } : { models });
       void serversPort()
         .servers.getPresenceFor(serverId)
         .then((value) => {
@@ -226,7 +244,17 @@ const ServerScope = createSimpleContext({
       void refreshDirectConversation();
     }
 
-    async function loadPanels() {
+    async function readSyncedWorkspace(serverId: string) {
+      const [agents, reads] = await Promise.all([
+        serversPort().agent.listAgents(serverId),
+        serversPort()
+          .agent.listConversationReads(serverId)
+          .catch(() => null),
+      ]);
+      return { agents, reads };
+    }
+
+    async function loadPanels(syncResumes: boolean) {
       const generation = loadGeneration;
       const server = selectedServer();
       const sequence = server?.connectionSequence;
@@ -243,19 +271,21 @@ const ServerScope = createSimpleContext({
           });
       };
       const account = server?.kind === "remote" ? untrack(signedInAccount) : null;
-      const reads = [
-        loadSidebarLayout(server)
-          .then((value) => {
-            if (value && isCurrent()) {
-              setSidebarLayout((current) => (value.revision >= current.revision ? value : current));
-              if (account && server) saveRemoteWorkspaceFrame(account, server.id, { sidebarLayout: value });
-            }
-          })
-          .catch(failed),
-      ];
-      if (server && serverSupportsCapability(server, SIDEBAR_PINS_CAPABILITY))
+      const reads: Promise<void>[] = [];
+      if (!syncResumes)
+        reads.push(
+          loadSidebarLayout(server)
+            .then((value) => {
+              if (value && isCurrent()) {
+                setSidebarLayout((current) => (value.revision >= current.revision ? value : current));
+                if (account && server) saveRemoteWorkspaceFrame(account, server.id, { sidebarLayout: value });
+              }
+            })
+            .catch(failed),
+        );
+      if (!syncResumes && server && serverSupportsCapability(server, SIDEBAR_PINS_CAPABILITY))
         void syncActiveServerPins().catch(() => undefined);
-      if (server && serverSupportsCapability(server, AGENT_HIDDEN_CAPABILITY)) {
+      if (!syncResumes && server && serverSupportsCapability(server, AGENT_HIDDEN_CAPABILITY)) {
         reads.push(
           serversPort()
             .agent.listHiddenAgents(server.id)
@@ -267,7 +297,7 @@ const ServerScope = createSimpleContext({
             .catch(failed),
         );
       }
-      if (server && serverSupportsCapability(server, AGENT_NOTIFICATION_LEVELS_CAPABILITY)) {
+      if (!syncResumes && server && serverSupportsCapability(server, AGENT_NOTIFICATION_LEVELS_CAPABILITY)) {
         const appliedBefore = ownAgentLevelsApplied();
         void serversPort()
           .agent.listAgentNotificationLevels(server.id)
@@ -303,6 +333,7 @@ const ServerScope = createSimpleContext({
     onSettled(() => {
       const handleGlobalSearchShortcut = (event: KeyboardEvent) => {
         if (
+          !selectedServer() ||
           !matchesShortcut(event, "globalSearch") ||
           centralAuth().status !== "signed_in" ||
           setupState()?.completed !== true
@@ -311,7 +342,7 @@ const ServerScope = createSimpleContext({
         }
         event.preventDefault();
         event.stopImmediatePropagation();
-        setGlobalSearchVisibility(!globalSearchOpen());
+        if (!event.repeat) setGlobalSearchVisibility(!globalSearchOpen());
       };
       window.addEventListener("keydown", handleGlobalSearchShortcut);
       const handleWindowFocus = () => {
@@ -328,6 +359,8 @@ const ServerScope = createSimpleContext({
         });
       };
       window.addEventListener("focus", handleWindowFocus);
+      const handleNetworkRestored = () => recovery.networkRestored();
+      window.addEventListener("online", handleNetworkRestored);
 
       void initialServersReady.then(() => {
         if (scopeIsCurrent()) setBootstrapReady(true);
@@ -338,6 +371,7 @@ const ServerScope = createSimpleContext({
         recovery.dispose();
         window.removeEventListener("keydown", handleGlobalSearchShortcut);
         window.removeEventListener("focus", handleWindowFocus);
+        window.removeEventListener("online", handleNetworkRestored);
       };
     });
 
@@ -365,6 +399,7 @@ const ServerScope = createSimpleContext({
             draft.hasContent = true;
           });
           markRemoteSync("workspace-frame");
+          serverOpenTiming.shown(serverId, "saved");
         }),
     );
 
@@ -391,6 +426,7 @@ const ServerScope = createSimpleContext({
         if (!signedOut) return;
         deleteRemoteWorkspaceFrames(null);
         keepCachedWorkflows(null);
+        clearStorageUsageCache();
       },
     );
     createEffect(
@@ -438,11 +474,16 @@ const ServerScope = createSimpleContext({
       }),
     );
 
+    let wasReady = false;
+    let readyServerId: ReturnType<typeof activeServerId> | undefined;
     createEffect(
       () => ({ ready: bootstrapReady() && serversLoaded() && transportReady(), id: activeServerId() }),
-      ({ ready }) => {
+      ({ ready, id }) => {
         if (!ready) loadGeneration += 1;
         recovery.setActive(ready);
+        if (ready && (!wasReady || id !== readyServerId)) recovery.resetBackoff();
+        wasReady = ready;
+        readyServerId = id;
       },
     );
 
@@ -471,7 +512,7 @@ const ServerScope = createSimpleContext({
       },
     );
 
-    return { loaded, connection, frameChannels, retryPanels: loadPanels, retry: () => recovery.refresh() };
+    return { loaded, connection, frameChannels, retryPanels: () => loadPanels(false), retry: () => recovery.refresh() };
   },
 });
 

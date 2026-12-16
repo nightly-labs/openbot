@@ -1,6 +1,7 @@
 import type { BinaryNode } from '../WABinary'
 
-export type MessageType = 'message' | 'call' | 'receipt' | 'notification'
+// OPENBOT PATCH: 'status' for the top-level <status> stanza (upstream #2858, PR #2883).
+export type MessageType = 'message' | 'call' | 'receipt' | 'notification' | 'status'
 
 type OfflineNode = {
 	type: MessageType

@@ -3,9 +3,11 @@ import { sealDiscordGuildGrant } from "@openbot/contracts/discord-guild-grant";
 import { isRawP256PublicKey } from "@openbot/contracts/host-grant";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { Effect, Schema } from "effect";
+import type { AuthEventOutbox } from "./auth-event-push";
 import { hmacSha256 } from "./crypto";
 import type { RemoteFailure } from "./remote-control-plane";
 import { authEventStatement } from "./remote-control-plane";
+import { purgeSignalRoutes, routeCacheKey, type SignalRouteCache, signalRouteCache } from "./signal-route-cache";
 import type { AuthUser, WorkerBindings } from "./types";
 
 const STATE_TTL_MS = 10 * 60_000;
@@ -49,7 +51,6 @@ const DiscordGrant = Schema.Struct({
 });
 
 export class DiscordAppService {
-  readonly #database: D1Database;
   readonly #clientId: string;
   readonly #clientSecret: string;
   readonly #stateSecret: string;
@@ -57,13 +58,26 @@ export class DiscordAppService {
   readonly #now: () => number;
   readonly #developmentOrigin: string | null;
   readonly #flushAuthEvents: () => Effect.Effect<void, RemoteFailure>;
+  readonly #routeWrites: { readonly database: D1Database; readonly outbox: AuthEventOutbox };
+  readonly #routeCache: SignalRouteCache | null;
 
   constructor(
     bindings: Pick<
       WorkerBindings,
-      "DB" | "DISCORD_CLIENT_ID" | "DISCORD_CLIENT_SECRET" | "DISCORD_STATE_SECRET" | "DISCORD_DEV_PUBLIC_ORIGIN"
+      | "DB"
+      | "DISCORD_CLIENT_ID"
+      | "DISCORD_CLIENT_SECRET"
+      | "DISCORD_STATE_SECRET"
+      | "DISCORD_DEV_PUBLIC_ORIGIN"
+      | "SIGNAL_ROUTE_CACHE"
+      | "SIGNAL_ROUTE_CACHE_TTL_S"
     >,
-    options: { fetch?: Fetch; now?: () => number; flushAuthEvents?: () => Effect.Effect<void, RemoteFailure> } = {},
+    options: {
+      fetch?: Fetch;
+      now?: () => number;
+      flushAuthEvents?: () => Effect.Effect<void, RemoteFailure>;
+      hostTruth?: D1Database | null;
+    } = {},
   ) {
     const clientId = bindings.DISCORD_CLIENT_ID?.trim();
     const clientSecret = bindings.DISCORD_CLIENT_SECRET?.trim();
@@ -71,7 +85,6 @@ export class DiscordAppService {
     if (!clientId || !clientSecret || !stateSecret || new TextEncoder().encode(stateSecret).byteLength < 32) {
       throw new DiscordAppError(503, "discord_not_configured", "The OpenBot Discord app is not configured.");
     }
-    this.#database = bindings.DB;
     this.#clientId = clientId;
     this.#clientSecret = clientSecret;
     this.#stateSecret = stateSecret;
@@ -79,6 +92,10 @@ export class DiscordAppService {
     this.#now = options.now ?? Date.now;
     this.#developmentOrigin = bindings.DISCORD_DEV_PUBLIC_ORIGIN?.trim() || null;
     this.#flushAuthEvents = options.flushAuthEvents ?? (() => Effect.void);
+    this.#routeWrites = options.hostTruth
+      ? { database: options.hostTruth, outbox: "host" }
+      : { database: bindings.DB, outbox: "main" };
+    this.#routeCache = signalRouteCache(bindings);
   }
 
   redirectUri(requestUrl: string): string {
@@ -94,7 +111,7 @@ export class DiscordAppService {
       return yield* new DiscordAppError(400, "invalid_discord_request", "The Discord sign-in request is invalid.");
     }
     const host = yield* discordCall(() =>
-      this.#database
+      this.#routeWrites.database
         .prepare("SELECT owner_user_id FROM remote_hosts WHERE host_id = ? LIMIT 1")
         .bind(input.hostId)
         .first<{ owner_user_id: string }>(),
@@ -147,8 +164,8 @@ export class DiscordAppService {
     );
     const now = this.#now();
     const [linked] = yield* discordCall(() =>
-      this.#database.batch([
-        this.#database
+      this.#routeWrites.database.batch([
+        this.#routeWrites.database
           .prepare(
             `INSERT INTO discord_guild_routes (guild_id, host_id, account_id, connected_at)
            VALUES (?, ?, ?, ?)
@@ -157,16 +174,24 @@ export class DiscordAppService {
           )
           .bind(guild.id, state.h, state.u, now),
         authEventStatement(
-          this.#database,
+          this.#routeWrites.database,
           { type: "discord-route-revoked", guildId: guild.id, through: now - 1 },
           now,
           {
             sql: "EXISTS (SELECT 1 FROM discord_guild_routes WHERE guild_id = ? AND account_id = ? AND connected_at = ?)",
             binds: [guild.id, state.u, now],
           },
+          undefined,
+          this.#routeWrites.outbox,
         ),
       ]),
     );
+    if (linked?.meta.changes)
+      yield* purgeSignalRoutes(
+        this.#routeCache,
+        [routeCacheKey({ platform: "discord", guildId: guild.id })],
+        this.#now(),
+      );
     yield* this.#flushAuthEvents().pipe(Effect.mapError(() => new DiscordOperationError({})));
     if (!linked || linked.meta.changes === 0) {
       return yield* new DiscordAppError(

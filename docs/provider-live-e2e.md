@@ -22,6 +22,8 @@ The runner is the [e2e](https://e2e.com/docs) framework. The files are in `scrip
 The report is in `scripts/provider-live/.e2e/`: `report.json`, `summary.md`, `junit.xml`, the log of
 each app, and for each test a `trace.md` with its screenshots.
 
+To check one CLI by hand, with no OpenBot app, see [Provider probes](provider-probes.md).
+
 ```sh
 bun run test:provider-live                      # all providers   
 bun run test:provider-live --target=claude      # one provider; Gemini is `antigravity`

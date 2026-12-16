@@ -4,6 +4,7 @@ import {
   DEFAULT_VOICE_SETTINGS,
   type DictationKeyProvider,
   ELEVENLABS_VOICE_MODEL_ID,
+  type GeminiLiveEvent,
   isLocalVoiceModelId,
   type OpenBotDesktopApi,
   SPEECH_MODEL_ID,
@@ -21,6 +22,7 @@ import {
   type VoiceSettings,
   type VoiceStreamTranscript,
 } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { clone, type Listener, type MockRuntime } from "./mock-support";
 
 export interface MockVoiceOptions {
@@ -57,6 +59,7 @@ const MOCK_SPEECH_SAMPLE_RATE = 44_100;
 export function createMockVoice(options: MockVoiceOptions, { emit, schedule }: MockRuntime) {
   const ready = new Set(options.voiceModelsReady ?? ["parakeet-tdt-0.6b-v3"]);
   let settings: VoiceSettings = clone(options.voiceSettings ?? DEFAULT_VOICE_SETTINGS);
+  let saved = options.voiceSettings !== undefined;
   const statuses = new Map<VoiceModelId, VoiceModelStatus>(
     VOICE_MODEL_IDS.map((modelId) => [
       modelId,
@@ -78,6 +81,8 @@ export function createMockVoice(options: MockVoiceOptions, { emit, schedule }: M
   const serverListeners = new Set<Listener<VoiceServerSettings | null>>();
   const liveListeners = new Set<Listener<VoiceLiveEvent>>();
   const liveAnswerers = new Map<string, RTCPeerConnection>();
+  const geminiListeners = new Set<Listener<GeminiLiveEvent>>();
+  let geminiKeySaved = false;
   let xaiKeySaved = options.xaiKeySaved ?? false;
   const keySaved = (provider: SpeechKeyProvider) =>
     provider === "xai" ? xaiKeySaved : ready.has(ELEVENLABS_VOICE_MODEL_ID);
@@ -176,9 +181,10 @@ export function createMockVoice(options: MockVoiceOptions, { emit, schedule }: M
       setStatus({ modelId, phase: "missing", progress: null, message: null });
       return status(modelId);
     },
-    getSettings: async () => clone(settings),
+    getSettings: async () => ({ ...clone(settings), saved }),
     setSettings: async (next) => {
-      settings = clone(next);
+      settings = { modelId: next.modelId, language: next.language, preferredLanguages: next.preferredLanguages };
+      saved = true;
       return clone(settings);
     },
     transcribe: async () => ({ text: "Mock voice transcript" }),
@@ -241,6 +247,7 @@ export function createMockVoice(options: MockVoiceOptions, { emit, schedule }: M
       sampleRate: MOCK_SPEECH_SAMPLE_RATE,
     }),
     warmSpeech: async () => undefined,
+    prepareAgent: async () => undefined,
     keepRecording: async ({ audio }) => ({
       id: `mock-voice-recording-${audio.byteLength}`,
       name: "voice.webm",
@@ -297,6 +304,20 @@ export function createMockVoice(options: MockVoiceOptions, { emit, schedule }: M
     onLiveEvent: (listener) => {
       liveListeners.add(listener);
       return () => liveListeners.delete(listener);
+    },
+    getGeminiLiveStatus: async () => ({ available: geminiKeySaved }),
+    setGeminiLiveKey: async ({ key }) => {
+      geminiKeySaved = key !== null;
+      return { available: geminiKeySaved };
+    },
+    startGeminiLive: async () => {
+      throw new Error(sourceText("error.voice.speech.providerUnreachable", { provider: "Google" }));
+    },
+    askGeminiLive: async () => undefined,
+    stopGeminiLive: async () => undefined,
+    onGeminiLiveEvent: (listener) => {
+      geminiListeners.add(listener);
+      return () => geminiListeners.delete(listener);
     },
   };
   return { voice };

@@ -17,6 +17,8 @@ export const messages = {
     "Ce workflow contient des étapes d’une version plus récente d’OpenBot. Mettez OpenBot à jour pour le modifier.",
   "error.workflow.nodeUnsupported":
     "Cette version d’OpenBot ne peut pas encore exécuter les étapes d’image, de fichier et de message.",
+  "error.workflow.approvalAlone":
+    "Une étape d’approbation ne peut pas s’exécuter seule. Lance le workflow, ou lance-le à partir de cette étape.",
   "error.workflow.interrupted": "OpenBot s’est arrêté pendant cette étape. Relancez-la.",
   "error.workflow.agentMissing": "Choisissez un agent pour cette étape.",
   "error.workflow.handoffFailed": "OpenBot n’a pas pu envoyer cette étape à son agent.",
@@ -48,11 +50,27 @@ export const messages = {
   "error.workflow.providerBusy": "Le fournisseur est occupé. Attendez quelques minutes, puis relancez l’étape.",
   "error.workflow.providerOffline":
     "OpenBot n’a pas pu joindre le fournisseur. Vérifiez la connexion internet, puis relancez l’étape.",
+  "error.workflow.providerBilling":
+    "Le compte n’a plus de crédit, ou son forfait n’inclut pas ce modèle. Vérifiez le forfait, ou choisissez un autre modèle.",
+  "error.workflow.modelRefused": "Le fournisseur ne permet pas ce modèle pour ce compte. Choisissez un autre modèle.",
+  "error.workflow.modelRefusedReason":
+    'Choisissez un autre modèle. Le fournisseur ne permet pas ce modèle pour ce compte : "{reason}"',
+  "error.workflow.contentBlocked":
+    "Le fournisseur a bloqué l’entrée. Modifiez l’entrée ou le prompt, puis relancez l’étape.",
+  "error.workflow.inputTooLong":
+    "L’entrée est trop longue pour ce modèle. Raccourcissez-la, ou choisissez un autre modèle.",
+  "error.workflow.requestRefused": "Le fournisseur n’a pas accepté cette étape. Choisissez un autre modèle.",
+  "error.workflow.requestRefusedReason":
+    'Choisissez un autre modèle. Le fournisseur n’a pas accepté cette étape : "{reason}"',
+  "error.workflow.providerRefused":
+    'Choisissez un autre modèle, ou relancez l’étape. Le fournisseur a dit : "{reason}"',
   "error.workflow.modelBusy": "Une autre requête au modèle est en cours. Relancez l’étape bientôt.",
   "error.workflow.mediaFailed": "Le modèle n’a pas pu créer l’image ou la vidéo. Relancez l’étape.",
   "error.workflow.mediaNotMade": "Le modèle n’a pas créé l’image ou la vidéo. Sa réponse : {answer}",
   "error.workflow.pictureMissing": "L’image n’est plus sur le serveur. Envoyez-la de nouveau.",
   "error.workflow.pictureType": "Utilisez une image PNG, JPEG ou WebP.",
+  "error.workflow.assetType":
+    "Utilisez une image PNG, JPEG ou WebP, une vidéo MP4 ou MOV, ou un fichier audio MP3, M4A, WAV, AAC, OGG ou FLAC.",
   "error.workflow.mediaInputMissing": "Une image d’une étape précédente n’est pas disponible. Relancez cette étape.",
   "error.workflow.mediaEmptyRequest":
     "Écrivez une description, ou exécutez les étapes précédentes pour qu’un texte ou une image arrive.",
@@ -74,6 +92,20 @@ export const messages = {
     "Cette sortie agit sur le message Slack qui a lancé l’exécution. Lancez l’exécution depuis une mention Slack ou choisissez Publier dans un salon.",
   "error.workflow.telegramNoMessage":
     "Cette sortie agit sur le message Telegram qui a lancé l’exécution. Lancez l’exécution depuis une mention Telegram ou choisissez Publier dans la discussion.",
+  "error.workflow.emailNoMessage":
+    "Cette sortie répond à l’e-mail qui a lancé l’exécution. Lancez l’exécution depuis un nouvel e-mail dans cette boîte mail ou choisissez Nouvel e-mail.",
+  "error.workflow.emailNoRecipient": "Ajoutez une adresse dans À.",
+  "error.workflow.emailNoSubject": "Ajoutez un objet à l’e-mail.",
+  "error.workflow.emailMailboxGone":
+    "La boîte mail de cette sortie a été supprimée. Choisissez à nouveau une boîte mail.",
+  "error.workflow.emailOff":
+    "OpenBot ne peut pas se connecter à la boîte mail pour le moment. Vérifiez la boîte mail dans E-mail, puis réessayez.",
+  "error.workflow.emailRefused":
+    "Le serveur de messagerie a refusé l’e-mail. Vérifiez les adresses et la taille de l’e-mail.",
+  "error.workflow.emailUncertain":
+    "L’e-mail s’est arrêté en route. Il a peut-être été envoyé. Regardez dans le dossier Envoyés avant de réessayer.",
+  "error.workflow.emailDisabled":
+    "L’e-mail est désactivé sur ce serveur. Un propriétaire ou un administrateur peut l’activer dans les paramètres du serveur.",
   "error.workflow.outputConnectionOff":
     "La connexion de messagerie de cette sortie est désactivée ou supprimée. Choisissez à nouveau un lieu.",
   "error.workflow.outputNotRunning":

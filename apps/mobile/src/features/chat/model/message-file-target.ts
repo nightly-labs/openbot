@@ -1,4 +1,5 @@
 import { fileReferenceName, isFileReference } from "@openbot/brand/file-reference";
+import { isMaskedLinkTarget } from "@openbot/contracts/masked-text";
 import { parseFinishedChatMarkdown, walkChatMarkdown } from "./chat-markdown-parser";
 
 export type MessageFileTarget = { kind: "shared"; path: string } | { kind: "workspace"; agentId: string; path: string };
@@ -9,6 +10,7 @@ export interface MessageFileDirectory {
 }
 
 export function webLink(href: string): string | null {
+  if (isMaskedLinkTarget(href)) return null;
   try {
     const url = new URL(href);
     return ["https:", "http:", "mailto:", "tel:"].includes(url.protocol) ? url.href : null;
@@ -37,13 +39,18 @@ export function messageFileDirectory(body: string): MessageFileDirectory | null 
   return folders.size === 1 ? (folders.values().next().value ?? null) : null;
 }
 
+export function isMessageFileReference(text: string): boolean {
+  const written = text.trim();
+  return isFileReference(written) && !webLink(written) && !isMaskedLinkTarget(written);
+}
+
 export function messageFileTarget(
   text: string,
   directory: MessageFileDirectory | null,
   agentId: string | undefined,
 ): { file: MessageFileTarget; written: MessageFileTarget | null } | null {
   const written = text.trim();
-  if (!isFileReference(written)) return null;
+  if (!isMessageFileReference(written)) return null;
   const shared = isSharedPath(written);
   if (shared || !directory || /^(?:~[/\\]|[/\\]|[A-Za-z]:[/\\])/u.test(written)) {
     if (shared) return { file: { kind: "shared", path: written }, written: null };
@@ -78,8 +85,24 @@ function workspaceLinkPath(value: string): string | null {
   return path;
 }
 
-export function messageLinkFileTarget(href: string, agentId: string | undefined): MessageFileTarget | null {
-  if (webLink(href)) return null;
+function withoutLinkFragment(href: string): string {
+  const fragment = href.indexOf("#");
+  if (fragment <= 0 || /[./\\]/u.test(href.slice(fragment + 1))) return href;
+  return href.slice(0, fragment);
+}
+
+export function messageLinkFileTargets(
+  href: string,
+  agentId: string | undefined,
+): { file: MessageFileTarget; written: MessageFileTarget | null } | null {
+  const linked = withoutLinkFragment(href);
+  const file = messageLinkFileTarget(linked, agentId);
+  if (!file) return null;
+  return { file, written: linked === href ? null : messageLinkFileTarget(href, agentId) };
+}
+
+function messageLinkFileTarget(href: string, agentId: string | undefined): MessageFileTarget | null {
+  if (webLink(href) || isMaskedLinkTarget(href)) return null;
   const fileUrl = fileUrlPath(href);
   const shared = decodedFileUrlPath(fileUrl ?? href).trim();
   if (shared && !/[\0\r\n]/u.test(shared) && isSharedPath(shared)) return { kind: "shared", path: shared };
@@ -88,7 +111,7 @@ export function messageLinkFileTarget(href: string, agentId: string | undefined)
 }
 
 export function isMessageFileLink(href: string): boolean {
-  return !webLink(href) && workspaceLinkPath(fileUrlPath(href) ?? href) !== null;
+  return !webLink(href) && !isMaskedLinkTarget(href) && workspaceLinkPath(fileUrlPath(href) ?? href) !== null;
 }
 
 export function messageLinkFilePath(href: string): string {
@@ -104,13 +127,14 @@ export function messageChipFileNames(body: string, agentId: string | undefined):
   if (!body.includes("`") && !body.includes("[") && !body.includes("<")) return names;
   const directory = messageFileDirectory(body);
   walkChatMarkdown(parseFinishedChatMarkdown(body), (token) => {
-    const file =
-      token.type === "link" && typeof token.href === "string"
-        ? messageLinkFileTarget(token.href, agentId)
-        : token.type === "codespan" && typeof token.text === "string"
-          ? (messageFileTarget(token.text, directory, agentId)?.file ?? null)
-          : null;
-    if (file) names.add(messageTargetFileName(file));
+    const link =
+      token.type === "link" && typeof token.href === "string" ? messageLinkFileTargets(token.href, agentId) : null;
+    const files = link
+      ? [link.file, link.written]
+      : token.type === "codespan" && typeof token.text === "string"
+        ? [messageFileTarget(token.text, directory, agentId)?.file]
+        : [];
+    for (const file of files) if (file) names.add(messageTargetFileName(file));
   });
   return names;
 }

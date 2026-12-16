@@ -4,8 +4,13 @@ import { DISCORD_ROUTE_GUILDS_LIMIT } from "./discord-route";
 import { GITHUB_DELIVERY_BODY_BYTES_LIMIT, GITHUB_DELIVERY_ID_PATTERN, GITHUB_EVENT_PATTERN } from "./github-route";
 import {
   type IceServer,
+  INGRESS_ROUTES_STATUSES,
+  type IngressRoutesStatus,
   QUEUED_DELIVERY_SEALED_LIMIT,
+  SIGNAL_GO_AWAY_WITHIN_MS_LIMIT,
   SIGNAL_PROTOCOL_VERSION,
+  SIGNAL_SESSIONS_ENDED_LIMIT,
+  SIGNAL_TEAM_RELAY_GRANT_PATTERN,
   type SignalChannel,
   type SignalServerMessage,
   SLACK_DELIVERY_BODY_BYTES_LIMIT,
@@ -18,20 +23,41 @@ import {
   TELEGRAM_UPDATE_BYTES_LIMIT,
   type TelegramCallResult,
 } from "./telegram-route";
+import type { RemoteClientRole } from "./ticket";
+import { decodeWatchRelayHttpRequest } from "./watch-relay";
 import {
+  isWebhookSignatureFormat,
   STANDARD_WEBHOOK_SIGNATURE_PATTERN,
   STANDARD_WEBHOOKS_FORMAT,
+  URL_TOKEN_WEBHOOK_FORMAT,
   WEBHOOK_DELIVERY_ID_PATTERN,
+  WEBHOOK_FORM_BODY,
   WEBHOOK_ROUTE_ID_PATTERN,
   WEBHOOK_SIGNATURE_PATTERN,
   WEBHOOK_TIMESTAMP_PATTERN,
+  WEBHOOK_URL_TOKEN_PATTERN,
+  type WebhookSignatureFormat,
 } from "./webhook-route";
+
+const WEBHOOK_FORMAT_SIGNATURES: Record<WebhookSignatureFormat, RegExp> = {
+  [STANDARD_WEBHOOKS_FORMAT]: STANDARD_WEBHOOK_SIGNATURE_PATTERN,
+  [URL_TOKEN_WEBHOOK_FORMAT]: WEBHOOK_URL_TOKEN_PATTERN,
+};
 
 export function decodeSignalServerMessage(value: unknown): SignalServerMessage | null {
   if (!isDynamicRecord(value) || value.version !== SIGNAL_PROTOCOL_VERSION || !isString(value.type)) invalid();
   const version = SIGNAL_PROTOCOL_VERSION;
   const kind = value.type;
   switch (kind) {
+    case "team-relay-unavailable":
+      return { type: kind, version, connectionId: identifier(value.connectionId) };
+    case "team-relay-grant":
+      return {
+        type: kind,
+        version,
+        connectionId: identifier(value.connectionId),
+        grant: matching(value.grant, SIGNAL_TEAM_RELAY_GRANT_PATTERN),
+      };
     case "account-profile-changed":
     case "account-servers-changed":
       return { type: kind, version };
@@ -46,7 +72,16 @@ export function decodeSignalServerMessage(value: unknown): SignalServerMessage |
         ...(value.reconnectGraceMs === undefined ? {} : { reconnectGraceMs: duration(value.reconnectGraceMs) }),
       };
     case "host-waiting":
-      return { type: kind, version, resumeToken: identifier(value.resumeToken) };
+      return {
+        type: kind,
+        version,
+        resumeToken: identifier(value.resumeToken),
+        ...(value.capabilities === undefined ? {} : { capabilities: capabilities(value.capabilities) }),
+      };
+    case "go-away":
+      return { type: kind, version, withinMs: goAwayWindow(value.withinMs) };
+    case "sessions-ended":
+      return { type: kind, version, sessionIds: sessionIdList(value.sessionIds) };
     case "peer-ready":
       return {
         type: kind,
@@ -55,9 +90,10 @@ export function decodeSignalServerMessage(value: unknown): SignalServerMessage |
         sessionId: identifier(value.sessionId),
         userId: identifier(value.userId),
         membershipId: identifier(value.membershipId),
-        role: memberRole(value.role),
+        role: clientRole(value.role),
         sessionExpiresAt: timestamp(value.sessionExpiresAt),
         resumed: flag(value.resumed),
+        ...(value.teamRelay === true ? { teamRelay: true } : {}),
       };
     case "error":
       return {
@@ -108,8 +144,10 @@ export function decodeSignalServerMessage(value: unknown): SignalServerMessage |
         bodyBase64: deliveryBody(value.bodyBase64, SLACK_DELIVERY_BODY_BYTES_LIMIT),
       };
     case "webhook-delivery": {
-      if (value.format !== undefined && value.format !== STANDARD_WEBHOOKS_FORMAT) invalid();
-      const standard = value.format === STANDARD_WEBHOOKS_FORMAT;
+      const format = value.format;
+      if (format !== undefined && !isWebhookSignatureFormat(format)) invalid();
+      if (value.bodyType !== undefined && (value.bodyType !== WEBHOOK_FORM_BODY || format !== URL_TOKEN_WEBHOOK_FORMAT))
+        invalid();
       return {
         type: kind,
         version,
@@ -117,9 +155,10 @@ export function decodeSignalServerMessage(value: unknown): SignalServerMessage |
         routeId: matching(value.routeId, WEBHOOK_ROUTE_ID_PATTERN),
         timestamp: matching(value.timestamp, WEBHOOK_TIMESTAMP_PATTERN),
         deliveryId: matching(value.deliveryId, WEBHOOK_DELIVERY_ID_PATTERN),
-        signature: matching(value.signature, standard ? STANDARD_WEBHOOK_SIGNATURE_PATTERN : WEBHOOK_SIGNATURE_PATTERN),
+        signature: matching(value.signature, format ? WEBHOOK_FORMAT_SIGNATURES[format] : WEBHOOK_SIGNATURE_PATTERN),
         bodyBase64: deliveryBody(value.bodyBase64, WEBHOOK_DELIVERY_BODY_BYTES_LIMIT),
-        ...(standard ? { format: STANDARD_WEBHOOKS_FORMAT } : {}),
+        ...(format ? { format } : {}),
+        ...(value.bodyType === WEBHOOK_FORM_BODY ? { bodyType: WEBHOOK_FORM_BODY } : {}),
       };
     }
     case "discord-session":
@@ -127,6 +166,10 @@ export function decodeSignalServerMessage(value: unknown): SignalServerMessage |
     case "webhook-ready":
     case "github-ready":
       return { type: kind, version };
+    case "ingress-routes-result":
+      return { type: kind, version, requestId: identifier(value.requestId), status: ingressRoutesStatus(value.status) };
+    case "ingress-resume":
+      return { type: kind, version, token: identifier(value.token), expiresAt: timestamp(value.expiresAt) };
     case "github-delivery":
       return {
         type: kind,
@@ -148,6 +191,20 @@ export function decodeSignalServerMessage(value: unknown): SignalServerMessage |
       if (sealed.length === 0 || sealed.length > QUEUED_DELIVERY_SEALED_LIMIT || !/^[A-Za-z0-9_-]+$/u.test(sealed))
         invalid();
       return { type: kind, version, id: identifier(value.id), sealed };
+    }
+    case "watch-delivery": {
+      const request = decodeWatchRelayHttpRequest({ v: 1, ts: value.ts, sealed: value.sealed, proof: value.proof });
+      const ticket = text(value.ticket);
+      if (!request || ticket.length === 0 || ticket.length > 8_192) invalid();
+      return {
+        type: kind,
+        version,
+        requestId: identifier(value.requestId),
+        ticket,
+        ts: request.ts,
+        proof: request.proof,
+        sealed: request.sealed,
+      };
     }
     case "telegram-delivery":
       if (value.linked !== undefined && value.linked !== true) invalid();
@@ -221,6 +278,12 @@ function duration(value: unknown): number {
   return candidate;
 }
 
+function goAwayWindow(value: unknown): number {
+  const candidate = integer(value);
+  if (candidate < 0 || candidate > SIGNAL_GO_AWAY_WITHIN_MS_LIMIT) invalid();
+  return candidate;
+}
+
 function flag(value: unknown): boolean {
   if (!isBoolean(value)) invalid();
   return value;
@@ -254,6 +317,11 @@ function guildList(value: unknown): string[] {
   return value.map(identifier);
 }
 
+function sessionIdList(value: unknown): string[] {
+  if (!Array.isArray(value) || value.length > SIGNAL_SESSIONS_ENDED_LIMIT) invalid();
+  return value.map(identifier);
+}
+
 function capabilities(value: unknown): string[] {
   if (!Array.isArray(value) || value.length > 32) invalid();
   return value.map(identifier);
@@ -276,8 +344,8 @@ function channel(value: unknown): SignalChannel {
   return value;
 }
 
-function memberRole(value: unknown): "owner" | "admin" | "member" {
-  if (value !== "owner" && value !== "admin" && value !== "member") invalid();
+function clientRole(value: unknown): RemoteClientRole {
+  if (value !== "owner" && value !== "admin" && value !== "member" && value !== "peer") invalid();
   return value;
 }
 
@@ -298,4 +366,10 @@ function iceServer(value: unknown): IceServer {
 function urlList(value: unknown): string[] {
   if (!Array.isArray(value)) invalid();
   return value.map(text);
+}
+
+function ingressRoutesStatus(value: unknown): IngressRoutesStatus {
+  const status = INGRESS_ROUTES_STATUSES.find((entry) => entry === value);
+  if (!status) invalid();
+  return status;
 }

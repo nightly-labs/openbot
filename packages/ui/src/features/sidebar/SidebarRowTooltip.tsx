@@ -21,17 +21,28 @@ export function SidebarRowTooltip(props: SidebarRowTooltipProps) {
 
 function SidebarRowTooltipRoot(props: SidebarRowTooltipProps) {
   const [open, setOpen] = createSignal(false);
+  const [pressed, setPressed] = createSignal(false);
+  const leaveRow = () => {
+    setPressed(false);
+    setOpen(false);
+  };
   return (
     <Tooltip.Root
-      open={open() && props.menuOpen !== true}
+      open={open() && !pressed() && props.menuOpen !== true}
       onOpenChange={setOpen}
       placement="right"
       gutter={10}
       openDelay={props.openDelay}
       closeDelay={0}
       skipDelayDuration={300}
+      ignoreSafeArea
     >
-      <Tooltip.Trigger as="div" class="sidebar-agent-tooltip-trigger">
+      <Tooltip.Trigger
+        as="div"
+        class="sidebar-agent-tooltip-trigger"
+        onPointerDown={() => setPressed(true)}
+        onPointerLeave={leaveRow}
+      >
         {props.children}
       </Tooltip.Trigger>
       <Tooltip.Portal>

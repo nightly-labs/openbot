@@ -3,6 +3,7 @@ import {
   type ManagedProviderId,
   pasteCodeSignInSupported,
 } from "@openbot/contracts/agent-providers";
+import { providerCliSource } from "@openbot/contracts/cli-version";
 import {
   type AgentProviderId,
   type AgentStatus,
@@ -10,25 +11,27 @@ import {
   type CustomProviderSummary,
   isManagedRuntimeProvider,
   LOCAL_SERVER_ID,
+  type ProviderAccountPoolStrategy,
   type ProviderRuntimeDownload,
+  type ProviderRuntimeStatus,
 } from "@openbot/contracts/ipc";
 import { CLAUDE_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import { CODEX_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/codex-api-key-v1";
 import { CUSTOM_PROVIDER_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-edit-v1";
 import { LIVE_VOICE_ACCOUNT_CAPABILITY } from "@openbot/contracts/team-protocol/live-voice-account-v1";
 import { PROVIDER_ACCOUNT_CODE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-code-v1";
-import { PROVIDER_ACCOUNT_KEYS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-keys-v1";
+import {
+  PROVIDER_ACCOUNT_API_KEYS_CAPABILITY,
+  PROVIDER_ACCOUNT_KEYS_CAPABILITY,
+} from "@openbot/contracts/team-protocol/provider-account-keys-v1";
+import { PROVIDER_ACCOUNT_POOL_STRATEGY_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-strategy-v1";
 import { PROVIDER_ACCOUNT_POOL_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-v1";
 import {
   type ProviderAccountRelay,
   providerAccountRelay,
 } from "@openbot/contracts/team-protocol/provider-account-relays";
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-v1";
-import {
-  PROVIDER_FROZEN_ACCOUNTS_LIMIT,
-  PROVIDER_MANY_ACCOUNTS_CAPABILITY,
-  PROVIDER_MANY_ACCOUNTS_LIMIT,
-} from "@openbot/contracts/team-protocol/provider-many-accounts-v1";
+import { peerProviderAccountLimit } from "@openbot/contracts/team-protocol/provider-many-accounts-v2";
 import { PROVIDER_SIGN_OUT_CAPABILITY } from "@openbot/contracts/team-protocol/provider-sign-out-v1";
 import { PROVIDER_USAGE_RESET_CAPABILITY } from "@openbot/contracts/team-protocol/provider-usage-reset-v1";
 import { PROVIDER_USE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-use-v1";
@@ -65,9 +68,9 @@ const Providers = createSimpleContext({
     const { activeServer } = useServers();
     const { appInfo } = usePlatform();
     const [refreshingProviders, setRefreshingProviders] = createSignal(false);
-    function systemCliVersion(provider: AgentProviderId): string | null {
+    function systemCliVersion(provider: AgentProviderId, runtime: ProviderRuntimeStatus): string | null {
       const row = agentStatus().providers?.find((candidate) => candidate.id === provider);
-      return row?.cliSource === "system" && !row.cliIncomplete ? (row.version ?? null) : null;
+      return row && providerCliSource(row, runtime) === "system" && !row.cliIncomplete ? row.version : null;
     }
     const providerAdminServerId = createMemo(() => remoteAdminServer(activeServer(), "providers-v1")?.id);
     const providerAdmin = () => providersPort().providerAdmin;
@@ -314,6 +317,9 @@ const Providers = createSimpleContext({
     const accountPoolServerId = createMemo(
       () => remoteAdminServer(activeServer(), PROVIDER_ACCOUNT_POOL_CAPABILITY)?.id,
     );
+    const accountPoolStrategyServerId = createMemo(
+      () => remoteAdminServer(activeServer(), PROVIDER_ACCOUNT_POOL_STRATEGY_CAPABILITY)?.id,
+    );
     const accountCodeServerId = createMemo(
       () => remoteAdminServer(activeServer(), PROVIDER_ACCOUNT_CODE_CAPABILITY)?.id,
     );
@@ -322,6 +328,9 @@ const Providers = createSimpleContext({
     );
     const accountKeysServerId = createMemo(
       () => remoteAdminServer(activeServer(), PROVIDER_ACCOUNT_KEYS_CAPABILITY)?.id,
+    );
+    const accountApiKeysServerId = createMemo(
+      () => remoteAdminServer(activeServer(), PROVIDER_ACCOUNT_API_KEYS_CAPABILITY)?.id,
     );
 
     const providerAccounts = createMemo<ProviderAccountActions | undefined>(() => {
@@ -341,9 +350,7 @@ const Providers = createSimpleContext({
             changed(providerAdmin().renameAccount({ provider, accountId, label }, hostServerId)),
           remove: (provider, accountId) =>
             changed(providerAdmin().removeAccount({ provider, accountId }, hostServerId)),
-          maxAccounts: serverSupportsCapability(activeServer(), PROVIDER_MANY_ACCOUNTS_CAPABILITY)
-            ? PROVIDER_MANY_ACCOUNTS_LIMIT
-            : PROVIDER_FROZEN_ACCOUNTS_LIMIT,
+          maxAccounts: peerProviderAccountLimit((capability) => serverSupportsCapability(activeServer(), capability)),
           ...(usageResetServerId() === hostServerId
             ? {
                 usageResets: (provider: AgentProviderId) => providerAdmin().usageResets(provider, hostServerId),
@@ -359,8 +366,19 @@ const Providers = createSimpleContext({
             : {}),
           ...(accountPoolServerId() === hostServerId
             ? {
-                setPool: (provider: AgentProviderId, enabled: boolean, leftOut: readonly string[]) =>
-                  changed(providerAdmin().setAccountPool({ provider, enabled, leftOut: [...leftOut] }, hostServerId)),
+                setPool: (
+                  provider: AgentProviderId,
+                  enabled: boolean,
+                  leftOut: readonly string[],
+                  strategy?: ProviderAccountPoolStrategy,
+                ) =>
+                  changed(
+                    providerAdmin().setAccountPool(
+                      { provider, enabled, leftOut: [...leftOut], ...(strategy ? { strategy } : {}) },
+                      hostServerId,
+                    ),
+                  ),
+                poolStrategy: accountPoolStrategyServerId() === hostServerId,
               }
             : {}),
           ...(liveVoiceAccountServerId() === hostServerId
@@ -374,12 +392,14 @@ const Providers = createSimpleContext({
                 connectWithCode: async (provider: AgentProviderId, accountId: string | null) =>
                   connection.connectAccountWithCode(provider, accountId),
                 pasteCodeSignIn: serverSupportsCapability(activeServer(), "providers-v3"),
+                antigravityCodeSignIn: serverSupportsCapability(activeServer(), "antigravity-account-code-sign-in-v1"),
               }
             : {}),
           ...(accountKeysServerId() === hostServerId
             ? {
                 connectKey: (provider: AgentProviderId, accountId: string | null, key: string) =>
                   changed(providerAdmin().connectAccountKey({ provider, accountId, key }, hostServerId)),
+                apiKeyAccounts: accountApiKeysServerId() === hostServerId,
               }
             : {}),
         };
@@ -396,8 +416,10 @@ const Providers = createSimpleContext({
         },
         connectWithCode: async (provider, accountId) => connection.connectAccountWithCode(provider, accountId),
         pasteCodeSignIn: pasteCodeSignInSupported(appInfo()?.platform ?? ""),
+        windowsCodeSignIn: appInfo()?.platform === "win32",
         connectKey: (provider, accountId, key) =>
           apply(providersPort().connectProviderAccountKey({ provider, accountId, key })),
+        apiKeyAccounts: true,
         cancel: async (provider, accountId) => {
           await providersPort().cancelProviderAccountSignIn({ provider, accountId });
         },
@@ -407,8 +429,16 @@ const Providers = createSimpleContext({
         usageResets: (provider) => providersPort().providerUsageResets(provider),
         resetUsage: (provider, accountId) => providersPort().resetProviderUsage({ provider, accountId }),
         signOut: (provider) => apply(providersPort().signOutProvider(provider)),
-        setPool: (provider, enabled, leftOut) =>
-          apply(providersPort().setProviderAccountPool({ provider, enabled, leftOut: [...leftOut] })),
+        setPool: (provider, enabled, leftOut, strategy) =>
+          apply(
+            providersPort().setProviderAccountPool({
+              provider,
+              enabled,
+              leftOut: [...leftOut],
+              ...(strategy ? { strategy } : {}),
+            }),
+          ),
+        poolStrategy: true,
         setLiveVoiceAccount: (accountId) => apply(providersPort().setLiveVoiceAccount({ accountId })),
         local: true,
       };
@@ -514,6 +544,15 @@ const Providers = createSimpleContext({
       };
     }
 
+    function runtimeDownload(serverId: string | undefined) {
+      if (!runtimes.providerRuntimeDownloadsAvailable()) return {};
+      return {
+        download: async (provider: AgentProviderId) => {
+          if (providerAdminServerId() === serverId) await runtimes.downloadProviderRuntime(provider);
+        },
+      };
+    }
+
     const connection = createProviderConnection({
       agentStatus,
       applyStatus: applyAgentStatus,
@@ -539,6 +578,7 @@ const Providers = createSimpleContext({
               ...(accountsAdminServerId() === serverId ? { accountSignIn: accountSignIn(serverId) } : {}),
               ...(relayed ? { accountRelay: accountRelay(serverId, relayed) } : {}),
               ...(accountCodeServerId() === serverId ? { accountCode: accountCode(serverId) } : {}),
+              ...runtimeDownload(serverId),
               relay: {
                 hostName: activeServer()?.name ?? "",
                 start: (provider) => providerAdmin().startRelaySignIn(provider, serverId),
@@ -552,7 +592,10 @@ const Providers = createSimpleContext({
               start: (provider) => providersPort().startProviderCodeLogin(provider),
               submit: (provider, code) => providerAdmin().submitCodeLogin({ provider, code }, LOCAL_SERVER_ID),
               cancel: (provider) => providersPort().cancelProviderCodeLogin(provider),
+              pasteAddress: (provider, address) =>
+                providerAdmin().pasteRelaySignIn({ provider, address }, LOCAL_SERVER_ID),
               accountCode: accountCode(LOCAL_SERVER_ID),
+              ...runtimeDownload(undefined),
             };
       },
       place: () =>

@@ -13,6 +13,11 @@ When the user invokes this skill, they approve the merge at the end, but only
 when every gate is green. Stop and ask when a gate needs a product decision,
 a force-push, or a bypass.
 
+The approval covers only the branch that it was given for. For the next
+change in the same session, stop at an open PR until the user asks again to
+merge that PR. A plan step that says "ship", or an earlier approval, is not
+approval. For a UI change, tell the user how to try it.
+
 ## Before you start
 
 - Read `AGENTS.md` and each nested `AGENTS.md` for a directory in the diff.
@@ -48,6 +53,15 @@ screenshots. When the change is a flow or has motion, also run the
 `record-demo` skill. Upload them with `gh pr create --attach` or
 `gh pr edit --attach` (gh 2.101 or later; run `gh --version`). Do not
 commit them.
+
+- Put `![alt](./path.png)` in the body file and pass the same
+  `./path.png` to `--attach`. gh replaces only a Markdown image reference
+  with the same text. It adds other files, and `<img>` tags, at the end.
+- A later `gh pr edit --body-file` with the original file removes the
+  uploaded images. Pass the same `--attach` flags again, or edit the live
+  body.
+- Before the upload, examine each image for real emails, names or other
+  private data. Ask when you are not sure.
 
 ## Gate 2 — Open the pull request
 
@@ -109,10 +123,61 @@ a PR that is behind `main` can merge when it has no merge conflict.
    the branch, resolve the conflicts, and push. Do not force-push. The merge
    starts a full NorbiAI review. Go back to Gate 3. Find the conflict
    with the checks in "While you wait", not only after CI fails.
+   For a stacked PR whose parent was squash-merged, do not use a plain
+   merge of `main`: it can duplicate or lose moved code with no conflict.
+   Use "Stacked PR after a squash merge" below.
 6. Answer each open human review thread. Do not resolve a thread that
    another person opened before you answer it.
+7. `OSV-Scanner` (workflow `Vulnerability scan`) runs on a PR only when a
+   `bun.lock`, a `package.json`, `osv-scanner.toml` or the workflow changes.
+   It fails only on an advisory with CVSS 7.0 or more that the PR adds. An
+   advisory that is already on `main` does not fail the PR: the daily scan
+   tracks it in an issue. When the job fails, fix it in this PR.
+   1. Fix only the advisories in the job summary table: the PR adds them. Do
+      not fix the advisories that are already on `main` in this PR. Run the
+      scanner version of `.github/workflows/vulnerability-scan.yml` locally
+      with `scan source --recursive --config osv-scanner.toml` to see the
+      installed and fixed versions, and scan again after each fix.
+   2. Update to a fixed version in the same major version. Change a direct
+      dependency in its `package.json`. For a package that pins the version
+      exactly, add a nested override in the root `package.json`
+      (`"<parent>": { "<package>": "<version>" }`). Do not add a global
+      override that moves a consumer to another major version. The new
+      version must be older than `minimumReleaseAge` in `bunfig.toml`.
+   3. Do not edit `bun.lock` by hand: Bun can drop the entries instead of
+      resolving them again. Run `bun install`. When it refuses a version that
+      the lockfile already has because the version is younger than
+      `minimumReleaseAge`, add that package to `minimumReleaseAgeExcludes` for
+      that one install only, then restore `bunfig.toml`.
+   4. Run `rm -rf node_modules && bun install --frozen-lockfile`, and check
+      the installed version in each place.
+   5. When the fix is only in a major version that the consumers do not
+      allow, read how they call the package. When no consumer uses the
+      vulnerable path, add `[[IgnoredVulns]]` to `osv-scanner.toml` with the
+      advisory `id`, `ignoreUntil` (at most 3 months), and a `reason` that
+      names the consumers and the path that they use. When a consumer uses
+      the vulnerable path, stop and ask the user.
+   6. When the package ships in the app, add a `### Security` item to
+      `changelog.d/<branch>.md`.
 
 Never weaken or skip a test to make CI green.
+
+### Stacked PR after a squash merge
+
+The squash commit of the parent is not an ancestor of the child, so a merge
+uses the old base. Make the tree `origin/main` plus the child changes, and
+record it as a merge with no force-push:
+
+1. Confirm that the parent tip is an ancestor of `HEAD`.
+2. With a temporary `GIT_INDEX_FILE`: `git read-tree origin/main`, then
+   `git diff --binary <parent-tip> HEAD | git apply --cached --3way`, then
+   `git write-tree`.
+3. `git merge --no-commit --no-ff -s ours origin/main`, then
+   `git read-tree -u --reset <tree>`, then `git commit`. Let the hook run.
+4. Confirm that `git diff --cached --numstat origin/main` before the commit
+   is the same as `git diff --numstat <parent-tip> <child tip>`.
+
+Then let CI run in full on the child.
 
 ## Gate 5 — Merge
 
@@ -121,7 +186,8 @@ Merge only when all of these are true on the same head SHA:
 - `gh pr view <pr> --json mergeStateStatus,reviewDecision,statusCheckRollup`
   shows `mergeStateStatus` `CLEAN`. `DIRTY` means a merge conflict: go back
   to Gate 4, step 5.
-- `Check` and `NorbiAI review` are success.
+- `Check` and `NorbiAI review` are success. `OSV-Scanner` is success, or it
+  did not run because the PR does not change dependencies.
 - No `P0` or `P1` finding remains, and no conversation is open.
 
 Then merge:
@@ -134,7 +200,9 @@ gh pr merge <pr> --squash --match-head-commit <head-sha>
 last check. The repository deletes the remote branch after the merge.
 
 Do not use `--admin`. Do not bypass branch protection. Do not delete this
-worktree or the local branch.
+worktree or the local branch. Only the users on the push allowlist of `main`
+can merge, and the protection also applies to admins. When the merge fails
+on a push restriction, give the PR to a maintainer.
 
 After the merge:
 

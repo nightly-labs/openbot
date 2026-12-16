@@ -6,6 +6,12 @@ export interface MobileBrowserTab {
   url: string;
   ownerAgentId: string | null;
   ownerThreadId: string | null;
+  popupFailure?: MobileBrowserPopupFailure;
+}
+
+interface MobileBrowserPopupFailure {
+  id: string;
+  message: string;
 }
 
 export interface MobileBrowserTabs {
@@ -13,14 +19,30 @@ export interface MobileBrowserTabs {
   activeTabId: string | null;
 }
 
+export type MobileHttpSignIns = Record<string, { origin: string; refused: boolean }>;
+
+export function mobileHttpSignIns(
+  prompts: readonly { tabId: string; origin: string; refused: boolean }[],
+): MobileHttpSignIns {
+  return Object.fromEntries(prompts.map(({ tabId, origin, refused }) => [tabId, { origin, refused }]));
+}
+
+function mobileBrowserPopupFailure(value: unknown): MobileBrowserPopupFailure | undefined {
+  if (!isDynamicRecord(value) || !isString(value.id) || !isString(value.message)) return undefined;
+  if (!value.id || !value.message.trim()) return undefined;
+  return { id: value.id, message: value.message };
+}
+
 function mobileBrowserTab(value: unknown): MobileBrowserTab | null {
   if (!isDynamicRecord(value) || !isString(value.id) || !isString(value.title) || !isString(value.url)) return null;
+  const popupFailure = mobileBrowserPopupFailure(value.popupFailure);
   return {
     id: value.id,
     title: value.title,
     url: value.url,
     ownerAgentId: isString(value.ownerAgentId) ? value.ownerAgentId : null,
     ownerThreadId: isString(value.ownerThreadId) ? value.ownerThreadId : null,
+    ...(popupFailure ? { popupFailure } : {}),
   };
 }
 
@@ -84,8 +106,12 @@ export function browserTabTitle(tab: MobileBrowserTab, untitled: string): string
 }
 
 export function browserTabHost(tab: MobileBrowserTab): string {
+  return urlHost(tab.url);
+}
+
+export function urlHost(url: string): string {
   try {
-    return new URL(tab.url).host;
+    return new URL(url).host;
   } catch {
     return "";
   }

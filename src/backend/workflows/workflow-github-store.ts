@@ -255,6 +255,17 @@ export class WorkflowGitHubStore {
     );
   }
 
+  copyRun(fromRunId: string, toRunId: string, startedAt: string): void {
+    this.#database.connection
+      .prepare(
+        `INSERT INTO workflow_github_runs (run_id, workflow_id, node_id, delivery_id, repository, number, pull_request,
+           title, caused_by_bot, started_at)
+         SELECT ?, workflow_id, node_id, delivery_id, repository, number, pull_request, title, caused_by_bot, ?
+         FROM workflow_github_runs WHERE run_id = ?`,
+      )
+      .run(toRunId, startedAt, fromRunId);
+  }
+
   runItem(runId: string): WorkflowGitHubItem | null {
     const row = databaseRow(
       this.#database.connection

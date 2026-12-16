@@ -1,12 +1,15 @@
 export function sessionBrowserUserAgent(userAgent: string): string {
-  return userAgent.replace(/\s(?:Electron|OpenBot)\/[^\s]+/gu, "").replace(/(\sChrome\/\d+)\.[\d.]+/u, "$1.0.0.0");
+  return userAgent
+    .replace(/\s(?:Electron|OpenBot)\/[^\s]+/gu, "")
+    .replace(/(\sChrome\/\d+)\.[\d.]+/u, "$1.0.0.0")
+    .replace(/\(X11; Linux [^;)]+\)/u, "(X11; Linux x86_64)");
 }
 
-export function browserRequestUserAgent(url: string, userAgent: string, electronVersion: string): string {
+export function browserRequestUserAgent(url: string, userAgent: string, appVersion: string): string {
   const cleanAgent = sessionBrowserUserAgent(userAgent);
   const hostname = URL.parse(url)?.hostname.replace(/\.+$/u, "");
   if (hostname !== "accounts.google.com") return cleanAgent;
-  return cleanAgent.replace(/(Chrome\/[^\s]+)/u, `$1 Electron/${electronVersion}`);
+  return cleanAgent.replace(/(Chrome\/[^\s]+)/u, `$1 OpenBot/${appVersion}`);
 }
 
 const GREASE_CHARACTERS = [" ", "(", ":", "-", ".", "/", ")", ";", "=", "?", "_"] as const;

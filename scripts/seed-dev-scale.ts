@@ -4,11 +4,16 @@ import {
   AVATAR_HUES,
   type ChannelMessage,
   type ChannelTask,
+  CONVERSATION_TRACE_STEP_LIMIT,
   type ConversationMessage,
+  type ConversationTraceStep,
+  type RoutineSchedule,
 } from "@openbot/contracts/ipc";
 import { isOneOf } from "@openbot/contracts/runtime-values";
 import { strToU8, zlibSync } from "fflate";
+import { AgentRoutineStore } from "../src/backend/agent-routine-store";
 import type { AgentStore } from "../src/backend/agent-store";
+import { ChannelRoutineStore } from "../src/backend/channel-routine-store";
 import { ChannelStore } from "../src/backend/channel-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import type { MailboxStore } from "../src/backend/mailbox-store";
@@ -19,11 +24,32 @@ export interface SeedScale {
   channels: number;
   channelMessages: number;
   attachments: number;
+  tools: number;
+  outputLines: number;
+  routines: number;
 }
 
-export const NO_SCALE: SeedScale = { agents: 0, messages: 0, channels: 0, channelMessages: 0, attachments: 0 };
+export const NO_SCALE: SeedScale = {
+  agents: 0,
+  messages: 0,
+  channels: 0,
+  channelMessages: 0,
+  attachments: 0,
+  tools: 0,
+  outputLines: 0,
+  routines: 0,
+};
 
-const SCALE_KEYS: readonly (keyof SeedScale)[] = ["agents", "messages", "channels", "channelMessages", "attachments"];
+const SCALE_KEYS: readonly (keyof SeedScale)[] = [
+  "agents",
+  "messages",
+  "channels",
+  "channelMessages",
+  "attachments",
+  "tools",
+  "outputLines",
+  "routines",
+];
 
 const SCALE_LIMITS: Record<keyof SeedScale, number> = {
   agents: 500,
@@ -31,6 +57,9 @@ const SCALE_LIMITS: Record<keyof SeedScale, number> = {
   channels: 100,
   channelMessages: 50_000,
   attachments: 200,
+  tools: CONVERSATION_TRACE_STEP_LIMIT,
+  outputLines: 5_000,
+  routines: 20,
 };
 
 export function parseSeedScale(raw: string): SeedScale {
@@ -49,6 +78,11 @@ export function parseSeedScale(raw: string): SeedScale {
     if (name === "channelMessages") channelMessagesSet = true;
   }
   if (!channelMessagesSet) scale.channelMessages = scale.messages;
+  if (scale.routines > 0 && scale.agents === 0 && scale.channels === 0) {
+    throw new Error(
+      "--scale routines go into the scaled agents and channels, so agents or channels must be at least 1.",
+    );
+  }
   if (scale.attachments > 0 && scale.agents === 0) {
     throw new Error("--scale attachments go into the first scaled agent, so agents must be at least 1.");
   }
@@ -119,20 +153,138 @@ function scaledRequest(index: number): string {
   return `Check ${topic} again and tell me what changed since step ${index}.`;
 }
 
-function scaledMessages(prefix: string, count: number, now: number): ConversationMessage[] {
+function scaledMessages(
+  prefix: string,
+  count: number,
+  tools: number,
+  outputLines: number,
+  now: number,
+): ConversationMessage[] {
   const messages: ConversationMessage[] = [];
   for (let index = 0; index < count; index += 1) {
     const author = index % 2 === 0 ? "user" : "assistant";
+    const createdAt = now - 60 * 60_000 - (count - index) * 60_000;
+    const turnId = tools > 0 ? `${prefix}-turn-${index - (index % 2)}` : undefined;
+    if (author === "assistant" && turnId !== undefined) {
+      messages.push(...toolTurnMessages(turnId, index, tools, outputLines, createdAt - 59_000, createdAt));
+      continue;
+    }
     messages.push({
       id: `${prefix}-${index}`,
+      ...(turnId === undefined ? {} : { turnId }),
       author,
       source: author,
       text: author === "user" ? scaledRequest(index) : scaledReply(index),
-      createdAt: new Date(now - 60 * 60_000 - (count - index) * 60_000).toISOString(),
+      createdAt: new Date(createdAt).toISOString(),
       status: "completed",
     });
   }
   return messages;
+}
+
+const NARRATIONS = [
+  "I start with the callers, so I know what the change touches.",
+  "The callers are clear. Now I read the files and run the tests.",
+  "Two tests failed on the first run. I fix the order and run them again.",
+];
+
+function toolTurnMessages(
+  turnId: string,
+  index: number,
+  tools: number,
+  outputLines: number,
+  start: number,
+  end: number,
+) {
+  const topic = TOPICS[index % TOPICS.length] ?? "the plan";
+  const span = (end - start) / (tools + 1);
+  const narrations = Math.min(NARRATIONS.length, tools);
+  const commentary = (id: string, text: string, at: number): ConversationMessage => ({
+    id,
+    turnId,
+    author: "assistant",
+    text,
+    createdAt: new Date(at).toISOString(),
+    status: "completed",
+    itemType: "commentary",
+  });
+  const messages = [
+    commentary(
+      `${turnId}:reasoning`,
+      `**Planning the check**\n\nI compare ${topic} with the last report, then run the tests for \`step ${index % 7}\`.`,
+      start + span / 2,
+    ),
+  ];
+  for (let narration = 0; narration < narrations; narration += 1) {
+    const at = start + ((narration + 1) * (end - start)) / (narrations + 1);
+    messages.push(commentary(`${turnId}:narration:${narration}`, NARRATIONS[narration] ?? "", at));
+  }
+  const steps: ConversationTraceStep[] = [];
+  for (let step = 0; step < tools; step += 1) steps.push(traceStep(index, step, start + (step + 1) * span, span));
+  messages.push({
+    id: `${turnId}:assistant`,
+    turnId,
+    author: "assistant",
+    text: `${scaledReply(index)}\n\n${largeOutput(index, outputLines)}`,
+    createdAt: new Date(end).toISOString(),
+    status: "completed",
+    itemType: "agentMessage",
+    trace: { startedAt: new Date(start).toISOString(), endedAt: new Date(end).toISOString(), steps },
+  });
+  return messages;
+}
+
+function traceStep(index: number, step: number, at: number, span: number): ConversationTraceStep {
+  const file = `src/features/step-${index % 7}/part-${step}.ts`;
+  const base = {
+    id: `toolu_${index}_${step}`,
+    kind: "tool" as const,
+    startedAt: new Date(at).toISOString(),
+    endedAt: new Date(at + span * 0.8).toISOString(),
+  };
+  if (step % 4 === 0)
+    return { ...base, text: `Search for callers of step${index}`, command: `rg -n "step${index}" src` };
+  if (step % 4 === 1) return { ...base, text: `Read ${file}` };
+  if (step % 4 === 3) return { ...base, text: `Edit ${file}` };
+  const command = `bun run test:desktop -- ${file.replace(/\.ts$/, ".test.ts")}`;
+  if (step % 8 !== 6) return { ...base, text: `Run the tests for part ${step}`, command };
+  return {
+    ...base,
+    text: `Run the tests for part ${step}`,
+    command,
+    failed: true,
+    error: `Process exited with code 1: 2 of ${12 + (step % 9)} tests failed in part-${step}.test.ts (expected 3 entries, got 2).`,
+  };
+}
+
+function largeOutput(index: number, outputLines: number): string {
+  const lines: string[] = [];
+  if (index % 4 === 3) {
+    lines.push("```text");
+    const tests = outputLines > 0 ? outputLines : 80;
+    for (let test = 0; test < tests; test += 1) {
+      const mark = test % 23 === 5 ? "\u2717" : "\u2713";
+      lines.push(
+        ` ${mark} src/features/step-${index % 7}/part-${test}.test.ts > keeps the order (${12 + (test % 40)} ms)`,
+      );
+    }
+    lines.push(` Tests  ${tests - Math.ceil(tests / 23)} passed | ${Math.ceil(tests / 23)} failed (${tests})`, "```");
+  } else {
+    lines.push("```ts");
+    const parts = outputLines > 0 ? Math.ceil(outputLines / 6) : 20;
+    for (let part = 0; part < parts; part += 1) {
+      lines.push(
+        `export function part${part}(input: readonly Entry[], limit = ${(part + 1) * 10}): Entry[] {`,
+        `  const kept = input.filter((entry) => entry.step === ${part} && entry.size < limit);`,
+        "  kept.sort((left, right) => left.createdAt.localeCompare(right.createdAt));",
+        `  return kept.slice(0, ${part + 5});`,
+        "}",
+        "",
+      );
+    }
+    lines.push("```");
+  }
+  return ["Full output:", "", ...lines].join("\n");
 }
 
 const CRC_TABLE = (() => {
@@ -253,7 +405,7 @@ export async function seedScale(options: ScaledSeedOptions): Promise<void> {
       }),
     );
     const threadId = await runCauseEffect(agentStore.ensureThreadId(agentId));
-    const messages = scaledMessages(agentId, scale.messages, now);
+    const messages = scaledMessages(agentId, scale.messages, scale.tools, scale.outputLines, now);
     if (index === 0) {
       for (let image = 0; image < scale.attachments; image += 1) {
         const attachment: AttachmentSummary = await runCauseEffect(
@@ -332,6 +484,85 @@ export async function seedScale(options: ScaledSeedOptions): Promise<void> {
       const slice = messages.slice(start, start + 200);
       const sliceTasks = tasks.filter((task) => slice.some((message) => message.id === task.requestMessageId));
       channel = store.update(channel, { messages: slice, tasks: sliceTasks }, `dev-seed:${channelId}:${start}`);
+    }
+  }
+  seedScaledRoutines(agentStore, scale, now);
+}
+
+const SCALED_SCHEDULES: readonly RoutineSchedule[] = [
+  { kind: "daily", time: "08:30" },
+  { kind: "weekdays", time: "09:15" },
+  { kind: "weekly", weekday: 3, time: "14:00" },
+  { kind: "hourly", minute: 20 },
+  { kind: "daily", time: "18:45" },
+  { kind: "monthly", day: 12, time: "11:00" },
+];
+const SCALED_RUN_HISTORY = 6;
+const SCALED_RUN_STATUSES = ["succeeded", "succeeded", "failed", "succeeded", "cancelled", "succeeded"] as const;
+
+function scaledSchedule(index: number): RoutineSchedule {
+  return SCALED_SCHEDULES[index % SCALED_SCHEDULES.length] ?? { kind: "daily", time: "09:00" };
+}
+
+function scaledRunTimes(schedule: RoutineSchedule, now: number): string[] {
+  const step = schedule.kind === "hourly" ? 60 * 60_000 : 24 * 60 * 60_000;
+  return Array.from({ length: SCALED_RUN_HISTORY }, (_, index) =>
+    new Date(Math.floor(now / step) * step - (index + 1) * step).toISOString(),
+  );
+}
+
+function seedScaledRoutines(agentStore: AgentStore, scale: SeedScale, now: number): void {
+  if (scale.routines === 0) return;
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const agentRoutines = new AgentRoutineStore(agentStore.database);
+  const channelRoutines = new ChannelRoutineStore(agentStore.database);
+  const created = new Date(now - 30 * 24 * 60 * 60_000);
+  for (let agent = 0; agent < scale.agents; agent += 1) {
+    const agentId = scaleAgentId(agent);
+    for (let index = 0; index < scale.routines; index += 1) {
+      const schedule = scaledSchedule(agent + index);
+      const routine = agentRoutines.create(
+        {
+          agentId,
+          name: `Scale routine ${agent + 1}.${index + 1}`,
+          instruction: "Write a short status note.",
+          active: false,
+          timezone,
+          schedule,
+        },
+        created,
+      );
+      scaledRunTimes(schedule, now).forEach((scheduledFor, position) => {
+        const run = agentRoutines.createRun(routine, routine.trigger.id, "scheduled", scheduledFor);
+        agentRoutines.updateRunStatus(
+          run.id,
+          SCALED_RUN_STATUSES[position % SCALED_RUN_STATUSES.length] ?? "succeeded",
+        );
+      });
+    }
+  }
+  for (let channel = 0; channel < scale.channels; channel += 1) {
+    const channelId = scaleChannelId(channel);
+    for (let index = 0; index < scale.routines; index += 1) {
+      const schedule = scaledSchedule(channel + index + 1);
+      const routine = channelRoutines.create(
+        {
+          channelId,
+          name: `Scale channel routine ${channel + 1}.${index + 1}`,
+          instruction: "Write a short status note.",
+          active: false,
+          timezone,
+          schedule,
+        },
+        created,
+      );
+      scaledRunTimes(schedule, now).forEach((scheduledFor, position) => {
+        const run = channelRoutines.createRun(routine, routine.trigger.id, "scheduled", scheduledFor);
+        channelRoutines.updateRunStatus(
+          run.id,
+          SCALED_RUN_STATUSES[position % SCALED_RUN_STATUSES.length] ?? "succeeded",
+        );
+      });
     }
   }
 }

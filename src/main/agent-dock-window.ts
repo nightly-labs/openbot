@@ -7,6 +7,7 @@ import type {
   AgentDockExtent,
   AgentDockInputRect,
   AgentDockPresentation,
+  ScreenAskTarget,
   SetAgentDockInteractiveInput,
 } from "@openbot/contracts/ipc";
 import {
@@ -21,6 +22,8 @@ import { Deferred, Effect, Schema, Semaphore } from "effect";
 import type { BrowserWindow, Display, Rectangle, Screen } from "electron";
 import { causeHelpers } from "../backend/effect-boundary";
 import { forceActivateX11Window } from "./linux-x11-activation";
+import { setX11InputShape } from "./linux-x11-input-shape";
+import { keepPanelStationary } from "./mac-panel-activation";
 import { letPointerThrough, type PointerForwardingGate } from "./pointer-forwarding-gate";
 import { sendToRenderer } from "./renderer-ipc";
 import type { WindowsTopmostKeeper } from "./windows-topmost-keeper";
@@ -32,7 +35,7 @@ const AGENT_DOCK_WINDOW_SIZE = { width: 502, height: 640 } as const;
 const DOCK_REOPEN_MAX = 3;
 const DOCK_REOPEN_WINDOW_MS = 60_000;
 
-export type AgentDockSendAction = Extract<AgentDockAction, { type: "send" }>;
+export type AgentDockSendAction = Extract<AgentDockAction, { type: "send" | "start-thread" }>;
 
 export class AgentDockFailed extends Schema.TaggedError<AgentDockFailed>()("AgentDockFailed", {
   cause: Schema.Defect(),
@@ -65,6 +68,7 @@ interface DockWindow {
   reportedExtent?: AgentDockExtent | null;
   interactive?: boolean;
   keyboard?: boolean;
+  inputShapeTimer?: ReturnType<typeof setTimeout> | undefined;
 }
 
 export class AgentDockWindowController {
@@ -95,6 +99,25 @@ export class AgentDockWindowController {
 
   get dockRendererIds(): ReadonlySet<number> {
     return new Set(this.#liveWindows().map(({ rendererId }) => rendererId));
+  }
+
+  showScreenChat(target: ScreenAskTarget, displayId: number): boolean {
+    const dock = this.#presentation;
+    if (!dock?.canAskScreen || dock.serverId !== target.serverId) return false;
+    const entry = this.#liveWindows().find((item) => item.displayId === displayId);
+    if (!entry?.window.isVisible()) return false;
+    if (this.#chatOwner !== null || entry.keyboard) {
+      if (entry.rendererId !== this.#chatOwner) return false;
+      const chat = dock.chats.find(({ seat }) => seat.kind === "agent" && seat.id === target.agentId);
+      if (!chat || chat.thread) return false;
+    }
+    const seated = dock.seats.some((seat) => seat.kind === "agent" && seat.agent.id === target.agentId);
+    if (
+      !seated &&
+      (dock.seats.length >= AGENT_DOCK_LIMITS.seats || !dock.available.some((agent) => agent.id === target.agentId))
+    )
+      return false;
+    return sendToRenderer(entry.window, IPC_ENDPOINTS.agentDock.screenChat, target);
   }
 
   #liveWindows(): DockWindow[] {
@@ -211,11 +234,25 @@ export class AgentDockWindowController {
   #applyShape(entry: DockWindow): void {
     if (!entry.shape) return;
     const rects = entry.shape.map((rect) => zoomedRect(rect, this.#zoom()));
-    if (this.#options.windowKind === "x11") entry.window.setShape(rects);
+    if (this.#options.windowKind === "x11") {
+      entry.window.setShape(rects);
+      this.#scheduleInputShape(entry);
+    }
     if (this.#options.windowKind !== "tool") return;
     if (rects.length > 0) entry.window.setShape(rects);
     this.#letPointerThrough(entry);
     if (rects.length === 0) entry.window.setShape([]);
+  }
+
+  #scheduleInputShape(entry: DockWindow): void {
+    if (this.#options.windowKind !== "x11" || entry.inputShapeTimer !== undefined) return;
+    entry.inputShapeTimer = setTimeout(() => {
+      entry.inputShapeTimer = undefined;
+      if (!this.#windows.includes(entry)) return;
+      const rects = (entry.shape ?? []).map((rect) => zoomedRect(rect, this.#zoom()));
+      const display = this.#displayOf(entry) ?? this.#options.screen.getDisplayMatching(entry.window.getBounds());
+      setX11InputShape(entry.window, rects, display.scaleFactor);
+    }, 0);
   }
 
   #letPointerThrough(entry: DockWindow): void {
@@ -304,7 +341,7 @@ export class AgentDockWindowController {
 
   performAction(rendererId: number, action: AgentDockAction): Effect.Effect<void, AgentDockFailed> {
     return Effect.suspend(() => {
-      if (action.type === "send") return this.#send(action);
+      if (action.type === "send" || action.type === "start-thread") return this.#send(action);
       if (action.type === "open-chat") {
         if (action.seat === null && this.#chatOwner !== rendererId) return Effect.void;
         const previous = this.#liveWindows().find((entry) => entry.rendererId === this.#chatOwner);
@@ -315,7 +352,12 @@ export class AgentDockWindowController {
       }
       return Effect.gen({ self: this }, function* () {
         const window = yield* this.#ensureMainWindow();
-        if (action.type === "open-agent" || action.type === "open-channel" || action.type === "open-settings") {
+        if (
+          action.type === "open-agent" ||
+          action.type === "open-browser-takeover" ||
+          action.type === "open-channel" ||
+          action.type === "open-settings"
+        ) {
           this.#options.presentMainWindow(window);
         }
         if (!sendToRenderer(window, IPC_ENDPOINTS.agentDock.action, action)) {
@@ -328,7 +370,8 @@ export class AgentDockWindowController {
   }
 
   #send(action: AgentDockSendAction): Effect.Effect<void, AgentDockFailed> {
-    const key = [action.serverId, action.seat.kind, action.seat.id, action.clientMessageId].join("\u0000");
+    const target = action.type === "send" ? [action.seat.kind, action.seat.id] : ["agent", action.agentId];
+    const key = [action.serverId, ...target, action.clientMessageId].join("\u0000");
     const existing = this.#sends.get(key);
     if (existing) return Deferred.await(existing);
     const done = Deferred.makeUnsafe<void, AgentDockFailed>();
@@ -418,9 +461,17 @@ export class AgentDockWindowController {
           window.setWindowButtonVisibility(false);
           window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
           window.setHiddenInMissionControl(true);
+          keepPanelStationary(window);
         }
         if (this.#options.windowKind === "x11") {
           window.setShape([]);
+          const restoreInputShape = () => {
+            if (owned()) this.#scheduleInputShape(entry);
+          };
+          window.on("move", restoreInputShape);
+          window.on("resize", restoreInputShape);
+          window.on("show", restoreInputShape);
+          this.#scheduleInputShape(entry);
         } else {
           letPointerThrough(this.#options.pointerForwarding, window, true);
         }

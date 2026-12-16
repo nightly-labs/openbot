@@ -100,6 +100,10 @@ async function openFixture(root: string): Promise<Fixture> {
         waitThread: () => null,
         queueHold: () => null,
         routineDeleted: () => Effect.void,
+        checkScriptSkips: () => Effect.succeed(false),
+        forkRun: (run) => {
+          Effect.runFork(run);
+        },
       },
     });
     return {

@@ -1,3 +1,5 @@
+@import "./icons.css";
+
 :where(.ui-text, .ui-heading) {
   margin: 0;
   color: var(--openbot-text-primary);
@@ -92,6 +94,35 @@
   white-space: nowrap;
 }
 
+.ui-file-name {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: pre;
+}
+
+.ui-file-name::before {
+  content: attr(data-shown);
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@supports (content: "" / "") {
+  .ui-file-name::before {
+    content: attr(data-shown) / "";
+  }
+}
+
+.ui-file-name-full {
+  display: block;
+  block-size: 1px;
+  margin-block-start: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 :where(.ui-button) {
   min-width: 0;
   display: inline-flex;
@@ -149,7 +180,6 @@
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
   flex: 0 0 auto;
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 :where(.ui-button-size-xs > svg[width="24"], .ui-button-size-sm > svg[width="24"]) {
@@ -289,7 +319,10 @@
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
   flex: 0 0 auto;
-  stroke-width: var(--openbot-icon-stroke);
+}
+
+:where(.ui-icon-button) svg:where(:not(.openbot-icon, .ui-glyph-20, .ui-glyph-16)) {
+  stroke-width: 2;
 }
 
 :where(.ui-button-size-icon-xs) svg {
@@ -467,18 +500,6 @@
   color: var(--openbot-accent-text);
 }
 
-:where(svg.lucide) {
-  stroke-width: var(--openbot-icon-stroke);
-}
-
-:where(.ui-glyph-20) {
-  stroke-width: calc(var(--openbot-icon-stroke) * 20 / 24);
-}
-
-:where(.ui-glyph-16) {
-  stroke-width: calc(var(--openbot-icon-stroke) * 16 / 24);
-}
-
 :where(.ui-checkbox) {
   position: relative;
   display: inline-flex;
@@ -523,8 +544,6 @@
 .ui-checkbox-visual svg {
   width: var(--openbot-icon-xs);
   height: var(--openbot-icon-xs);
-
-  stroke-width: 2.5;
 }
 
 :where(.ui-input, .ui-textarea, .ui-native-select) {
@@ -744,11 +763,13 @@ html.ui-textarea-resizing {
   overflow: hidden auto;
   border: 0;
   border-radius: var(--openbot-radius-md);
-  background: var(--openbot-bg-surface-raised);
+  background: var(--ui-popover-frost-bg);
+  -webkit-backdrop-filter: var(--ui-popover-frost-filter);
+  backdrop-filter: var(--ui-popover-frost-filter);
   box-shadow:
     0 4px 6px -1px var(--openbot-shadow-popover-ambient),
     0 2px 4px -2px var(--openbot-shadow-popover-ambient),
-    0 0 0 1px var(--openbot-border-strong);
+    0 0 0 1px var(--ui-menu-edge);
   color: var(--openbot-text-primary);
   transform-origin: var(--kb-select-content-transform-origin);
   animation: ui-select-content-in var(--openbot-duration-dialog) var(--openbot-ease-out) both;
@@ -788,7 +809,12 @@ html.ui-textarea-resizing {
 
 .ui-search-select-input {
   width: 100%;
+  background: var(--ui-menu-item-hover);
   padding-inline-start: var(--openbot-space-8);
+}
+
+.ui-search-select-input:not(:focus-visible, [aria-invalid="true"]) {
+  border-color: var(--ui-menu-edge);
 }
 
 .ui-search-select-root {
@@ -1267,7 +1293,7 @@ html.ui-textarea-resizing {
 :where(.ui-item-media) > svg {
   width: var(--openbot-icon-lg);
   height: var(--openbot-icon-lg);
-  stroke-width: var(--openbot-icon-stroke-lg);
+  stroke-width: 1.5;
 }
 
 .ui-item-content {
@@ -1625,7 +1651,6 @@ html.ui-textarea-resizing {
 
 .ui-progress-fill[data-indeterminate] {
   width: 35%;
-  animation: ui-progress-travel 1.4s var(--openbot-ease-in-out) infinite;
   transition: none;
 }
 
@@ -1639,8 +1664,14 @@ html.ui-textarea-resizing {
   }
 }
 
-.ui-progress-fill[data-indeterminate]:dir(rtl) {
-  animation-name: ui-progress-travel-rtl;
+@media (prefers-reduced-motion: no-preference) {
+  .ui-progress-fill[data-indeterminate] {
+    animation: ui-progress-travel 1.4s var(--openbot-ease-in-out) infinite;
+  }
+
+  .ui-progress-fill[data-indeterminate]:dir(rtl) {
+    animation-name: ui-progress-travel-rtl;
+  }
 }
 
 @keyframes ui-progress-travel-rtl {
@@ -1852,7 +1883,6 @@ html.ui-textarea-resizing {
 .ui-toast-icon {
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .ui-toast-loading-icon {
@@ -1968,6 +1998,10 @@ html.ui-textarea-resizing {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ui-progress-fill[data-indeterminate] {
+    margin-inline: auto;
+  }
+
   .ui-progress-fill,
   .ui-radial-progress-indicator {
     animation: none;
@@ -2297,21 +2331,21 @@ html.ui-textarea-resizing {
 
 :where(
   svg:is(
-    [class~="lucide-chevron-left"],
-    [class~="lucide-chevron-right"],
-    [class~="lucide-chevrons-left"],
-    [class~="lucide-chevrons-right"],
-    [class~="lucide-arrow-left"],
-    [class~="lucide-arrow-right"],
-    [class~="lucide-arrow-right-to-line"],
-    [class~="lucide-panel-left"],
-    [class~="lucide-panel-right"],
-    [class~="lucide-undo-2"],
-    [class~="lucide-redo-2"],
-    [class~="lucide-log-in"],
-    [class~="lucide-log-out"],
-    [class~="lucide-corner-down-left"],
-    [class~="lucide-message-square-reply"],
+    [class~="openbot-icon-chevron-left"],
+    [class~="openbot-icon-chevron-right"],
+    [class~="openbot-icon-chevrons-right"],
+    [class~="openbot-icon-arrow-left"],
+    [class~="openbot-icon-arrow-right"],
+    [class~="openbot-icon-arrow-left-to-line"],
+    [class~="openbot-icon-arrow-right-to-line"],
+    [class~="openbot-icon-panel-left"],
+    [class~="openbot-icon-panel-right"],
+    [class~="openbot-icon-undo-2"],
+    [class~="openbot-icon-redo-2"],
+    [class~="openbot-icon-log-in"],
+    [class~="openbot-icon-log-out"],
+    [class~="openbot-icon-corner-down-left"],
+    [class~="openbot-icon-message-square-reply"],
     .ui-rtl-mirror
   ):dir(rtl):not(.ui-kbd *)
 ) {
@@ -2340,9 +2374,11 @@ html.ui-textarea-resizing {
   z-index: var(--openbot-layer-tooltip);
   border: 0;
   border-radius: var(--openbot-radius-sm);
-  background: var(--openbot-bg-canvas);
+  background: var(--ui-popover-frost-bg);
+  -webkit-backdrop-filter: var(--ui-popover-frost-filter);
+  backdrop-filter: var(--ui-popover-frost-filter);
   box-shadow:
-    0 0 0 1px var(--openbot-border-strong),
+    0 0 0 1px var(--ui-menu-edge),
     var(--openbot-shadow-raised);
   padding: var(--openbot-space-1-5) var(--openbot-space-2);
   color: var(--openbot-text-primary);
@@ -2369,9 +2405,12 @@ html.ui-textarea-resizing {
   left: 50%;
   width: 8px;
   height: 8px;
-  background: var(--openbot-bg-canvas);
-  box-shadow: 1px 1px 0 var(--openbot-border-strong);
+  background: var(--ui-popover-frost-bg);
+  -webkit-backdrop-filter: var(--ui-popover-frost-filter);
+  backdrop-filter: var(--ui-popover-frost-filter);
+  box-shadow: 1px 1px 0 var(--ui-menu-edge);
   content: "";
+  clip-path: polygon(120% -20%, 120% 120%, -20% 120%);
   transform: translateX(-50%) rotate(45deg);
 }
 
@@ -2382,7 +2421,8 @@ html.ui-textarea-resizing {
 .ui-tooltip[data-placement="bottom"]::after {
   top: -4px;
   bottom: auto;
-  box-shadow: -1px -1px 0 var(--openbot-border-strong);
+  box-shadow: -1px -1px 0 var(--ui-menu-edge);
+  clip-path: polygon(-20% 120%, -20% -20%, 120% -20%);
 }
 
 .ui-tooltip:is([data-placement="left"], [data-placement="right"])::after {
@@ -2397,7 +2437,8 @@ html.ui-textarea-resizing {
 .ui-tooltip[data-placement="left"]::after {
   right: -4px;
   left: auto;
-  box-shadow: 1px -1px 0 var(--openbot-border-strong);
+  box-shadow: 1px -1px 0 var(--ui-menu-edge);
+  clip-path: polygon(-20% -20%, 120% -20%, 120% 120%);
   transform: translateY(-50%) rotate(45deg);
 }
 
@@ -2407,7 +2448,8 @@ html.ui-textarea-resizing {
 
 .ui-tooltip[data-placement="right"]::after {
   left: -4px;
-  box-shadow: -1px 1px 0 var(--openbot-border-strong);
+  box-shadow: -1px 1px 0 var(--ui-menu-edge);
+  clip-path: polygon(-20% -20%, -20% 120%, 120% 120%);
   transform: translateY(-50%) rotate(45deg);
 }
 
@@ -2523,7 +2565,6 @@ html.ui-textarea-resizing {
 .ui-confirm-dialog-icon svg {
   width: var(--openbot-icon-lg);
   height: var(--openbot-icon-lg);
-  stroke-width: var(--openbot-icon-stroke-lg);
 }
 
 .ui-confirm-dialog[data-tone="destructive"] .ui-confirm-dialog-icon {
@@ -2609,7 +2650,6 @@ html.ui-textarea-resizing {
 .ui-confirm-dialog-actions .ui-button svg {
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .ui-confirm-dialog-confirm.ui-button-variant-destructive {

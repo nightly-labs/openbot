@@ -4,11 +4,6 @@ import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { Image } from "expo-image";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Check from "lucide-react-native/icons/check";
-import Copy from "lucide-react-native/icons/copy";
-import Download from "lucide-react-native/icons/download";
-import Share from "lucide-react-native/icons/share";
-import X from "lucide-react-native/icons/x";
 import { useCallback, useEffect, useState } from "react";
 import { AccessibilityInfo, Modal, Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
@@ -34,6 +29,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
 import { clamp } from "@/shared/lib/worklet-math";
+import { Check, Copy, Download, Share, X } from "@/shared/ui/icons";
 import type { ImageDimensions } from "../model/image-dimensions";
 import {
   coverSize,
@@ -50,7 +46,7 @@ import {
   rubberBandClamp,
   shouldDismiss,
 } from "../model/image-viewer-geometry";
-import { knownImageDimensions, useAttachmentFile } from "./attachment-preview";
+import { knownImageDimensions, thumbhashPlaceholder, useAttachmentFile } from "./attachment-preview";
 import { ChatGlassIconButton, ChatGlassLabel } from "./chat-glass-icon-button";
 
 const OPEN_SPRING = { damping: 30, stiffness: 260, mass: 1 } as const;
@@ -237,24 +233,31 @@ export function ImageViewer({
     origin.set({ x: measured.pageX, y: measured.pageY, width: measured.width, height: measured.height });
   }
 
-  function open() {
+  function finishOpening() {
     "worklet";
-    measureOrigin();
-    hiddenSource.set(keys[index.get()] ?? null);
     const settled = (finished?: boolean) => {
       "worklet";
-      if (finished) phase.set(PHASE_OPEN);
+      if (finished && phase.get() === PHASE_OPENING) phase.set(PHASE_OPEN);
     };
     t.set(reduced ? withTiming(1, { duration: 200 }, settled) : withSpring(1, OPEN_SPRING, settled));
+  }
+
+  function open() {
+    "worklet";
+    if (phase.get() !== PHASE_OPENING) return;
+    measureOrigin();
+    hiddenSource.set(keys[index.get()] ?? null);
+    if (gestureMode.get() === MODE_DISMISS) return;
+    finishOpening();
     chrome.set(withDelay(120, withTiming(1, { duration: 200 })));
   }
 
   function startClose(velocityX: number, velocityY: number) {
     "worklet";
     if (phase.get() === PHASE_CLOSING) return;
+    if (phase.get() === PHASE_OPEN) measureOrigin();
     phase.set(PHASE_CLOSING);
     gestureMode.set(MODE_NONE);
-    measureOrigin();
     chrome.set(withTiming(0, { duration: 120 }));
     const done = (finished?: boolean) => {
       "worklet";
@@ -374,12 +377,17 @@ export function ImageViewer({
       return;
     }
     if (count > 1 && Math.abs(translationX) > Math.abs(translationY)) {
+      if (phase.get() === PHASE_OPENING) {
+        gestureMode.set(MODE_UNDECIDED);
+        return;
+      }
       gestureMode.set(MODE_PAGE);
       cancelAnimation(pageOffset);
       startX.set(pageOffset.get());
       return;
     }
     gestureMode.set(MODE_DISMISS);
+    if (phase.get() === PHASE_OPENING) cancelAnimation(t);
     chrome.set(withTiming(0, { duration: 120 }));
     scheduleOnRN(tick);
   }
@@ -388,7 +396,7 @@ export function ImageViewer({
     .maxPointers(1)
     .minDistance(8)
     .onStart((event) => {
-      if (phase.get() !== PHASE_OPEN || pinching.get()) {
+      if (phase.get() === PHASE_CLOSING || pinching.get()) {
         gestureMode.set(MODE_NONE);
         return;
       }
@@ -443,9 +451,10 @@ export function ImageViewer({
           startClose(event.velocityX, event.velocityY);
           return;
         }
-        dragX.set(withSpring(0, SETTLE_SPRING));
-        dragY.set(withSpring(0, SETTLE_SPRING));
-        shrink.set(withSpring(1, SETTLE_SPRING));
+        if (phase.get() === PHASE_OPENING) finishOpening();
+        dragX.set(reduced ? 0 : withSpring(0, SETTLE_SPRING));
+        dragY.set(reduced ? 0 : withSpring(0, SETTLE_SPRING));
+        shrink.set(reduced ? 1 : withSpring(1, SETTLE_SPRING));
         fade.set(withTiming(1, { duration: 180 }));
         chrome.set(withTiming(chromeOn.get() ? 1 : 0, { duration: 180 }));
       }
@@ -607,6 +616,7 @@ export function ImageViewer({
                 attachment={page.attachment}
                 dimensions={sizeOf(page)}
                 slot={slot}
+                current={slot === shown}
                 fit={fits[slot] ?? box}
                 step={step}
                 reduced={reduced}
@@ -775,7 +785,7 @@ function ViewerThumbnail({
   slot: number;
   position: SharedValue<number>;
 }) {
-  const file = useAttachmentFile(serverId, attachment, true);
+  const file = useAttachmentFile(serverId, attachment, true, false, true);
   const style = useAnimatedStyle(() => {
     const closeness = clamp(1 - Math.abs(position.get() - slot), 0, 1);
     return { opacity: lerp(0.5, 1, closeness), transform: [{ scale: lerp(0.82, 1, closeness) }] };
@@ -815,6 +825,7 @@ function ViewerPicture({
   attachment,
   dimensions,
   slot,
+  current,
   fit,
   step,
   reduced,
@@ -826,6 +837,7 @@ function ViewerPicture({
   attachment: AttachmentSummary;
   dimensions: ImageDimensions;
   slot: number;
+  current: boolean;
   fit: Rect;
   step: number;
   reduced: boolean;
@@ -833,7 +845,9 @@ function ViewerPicture({
   motion: ViewerMotion;
   onSize: (key: string, size: ImageDimensions) => void;
 }) {
-  const file = useAttachmentFile(serverId, attachment, true);
+  const file = useAttachmentFile(serverId, attachment, current, true);
+  const copy = useAttachmentFile(serverId, attachment, true, false, true);
+  const uri = file.uri ?? copy.uri;
   const [loaded, setLoaded] = useState(false);
   const knownWidth = file.dimensions?.width;
   const knownHeight = file.dimensions?.height;
@@ -857,7 +871,7 @@ function ViewerPicture({
     const from = motion.origin.get();
     const flies = from !== null && !reduced;
     const rect = flies ? lerpRect(from, fit, progress) : fit;
-    const visualScale = motion.scale.get() * motion.shrink.get() * (flies ? 1 : lerp(0.92, 1, settled));
+    const visualScale = motion.scale.get() * motion.shrink.get() * (flies || reduced ? 1 : lerp(0.92, 1, settled));
     const corner = flies ? lerp(originRadius, CORNER_RADIUS, progress) : CORNER_RADIUS;
     return {
       left: rect.x,
@@ -889,9 +903,11 @@ function ViewerPicture({
     <Animated.View pointerEvents="none" style={[{ position: "absolute", overflow: "hidden" }, frameStyle]}>
       <Animated.View style={[{ position: "absolute" }, pictureStyle]}>
         {loaded ? null : <View style={StyleSheet.absoluteFill} className="bg-control" />}
-        {file.uri ? (
+        {uri ? (
           <Image
-            source={file.uri}
+            source={uri}
+            placeholder={copy.uri ? { uri: copy.uri } : thumbhashPlaceholder(attachment)}
+            placeholderContentFit="cover"
             contentFit="cover"
             transition={0}
             accessible={false}

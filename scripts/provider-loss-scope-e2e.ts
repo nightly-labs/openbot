@@ -6,6 +6,7 @@ import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { getString, isRecord } from "../src/backend/protocol";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/provider-loss-scope-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-provider-loss-"));
@@ -169,8 +170,7 @@ const browser: AgentBrowserHost = {
 
 function protocol(): { method: string | null; threadId: string | null }[] {
   try {
-    return readFileSync(logPath, "utf8")
-      .split("\n")
+    return completeLines(readFileSync(logPath, "utf8"))
       .filter(Boolean)
       .map((line) => protocolEntry(JSON.parse(line)));
   } catch {
@@ -199,10 +199,7 @@ async function settle<T>(label: string, read: () => T | null | undefined | false
 }
 
 await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
-await writeFile(
-  controlPath,
-  JSON.stringify({ compactionMs: 60_000, ignoreInterrupt: false, exitDuringCompaction: true }),
-);
+await writeFile(controlPath, JSON.stringify({ compactionMs: 0, ignoreInterrupt: false, exitDuringCompaction: true }));
 const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
@@ -254,7 +251,7 @@ try {
     const status = mailbox.getDelivery(deliveryId)?.delivery.status;
     return status === "completed" || status === "failed" || status === "interrupted" ? status : null;
   });
-  check("the queued message reaches a final state after the loss", finalStatus !== null, {
+  check("the queued message completes after the loss", finalStatus === "completed", {
     finalStatus,
     error: mailbox.getDelivery(deliveryId)?.delivery.error ?? null,
   });

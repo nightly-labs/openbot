@@ -43,6 +43,7 @@ interface FirstRunState {
   finishWhenReady: boolean;
   skipped: boolean;
   analytics: boolean;
+  analyticsAsked: boolean;
   analyticsTouched: boolean;
   startNew: boolean;
   openingServer: string | null;
@@ -57,6 +58,7 @@ export function FirstRunFlow(props: FirstRunFlowProps) {
     finishWhenReady: false,
     skipped: false,
     analytics: false,
+    analyticsAsked: false,
     analyticsTouched: false,
     startNew: false,
     openingServer: null,
@@ -65,10 +67,16 @@ export function FirstRunFlow(props: FirstRunFlowProps) {
     .getAnalyticsDefault()
     .then(({ enabled }) =>
       setState((current) => {
-        if (!current.analyticsTouched) current.analytics = enabled;
+        if (current.analyticsTouched) return;
+        current.analytics = enabled;
+        current.analyticsAsked = !enabled;
       }),
     )
-    .catch(() => undefined);
+    .catch(() =>
+      setState((current) => {
+        current.analyticsAsked = true;
+      }),
+    );
   const [screenElement, setScreenElement] = createSignal<HTMLElement | undefined>();
   const providers = createSetupProviders(props, undefined, { includeFree: () => state.path !== "plan" });
   const next = createSetupNext(providers);
@@ -383,6 +391,7 @@ export function FirstRunFlow(props: FirstRunFlowProps) {
                         onStartFree={startFree}
                         onUsePlan={usePlan}
                         analytics={state.analytics}
+                        analyticsAsked={state.analyticsAsked}
                         onAnalyticsChange={(enabled) =>
                           setState((current) => {
                             current.analytics = enabled;

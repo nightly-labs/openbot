@@ -149,6 +149,7 @@ async function run() {
   const checkout = { closes: false };
   const billing = new BillingService({
     database: sqliteD1(database),
+    billing: sqliteD1(database),
     secretKey: "sk_test_none",
     webhookSecret: null,
     fetch: async (input, init) => {
@@ -227,7 +228,9 @@ async function run() {
       )
       .get(serverId);
   const pool = async (at: number) => {
-    const groups = await Effect.runPromise(readHostedPool(sqliteD1(database), at));
+    const groups = await Effect.runPromise(
+      readHostedPool({ database: sqliteD1(database), hosts: sqliteD1(database) }, at),
+    );
     const find = (location: string, product: string) =>
       groups.find((entry) => entry.location === location && entry.product === product);
     return { groups, find };
@@ -249,7 +252,9 @@ async function run() {
 
   const empty = new DatabaseSync(":memory:");
   for (const name of readdirSync(MIGRATIONS).sort()) empty.exec(readFileSync(join(MIGRATIONS, name), "utf8"));
-  const emptyGroups = await Effect.runPromise(readHostedPool(sqliteD1(empty), t0));
+  const emptyGroups = await Effect.runPromise(
+    readHostedPool({ database: sqliteD1(empty), hosts: sqliteD1(empty) }, t0),
+  );
   check("an empty pool has no group", emptyGroups.length === 0, emptyGroups);
   empty.close();
 

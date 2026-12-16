@@ -18,9 +18,6 @@ export const messages = {
   "webClient.login.wait": "انتظر قبل طلب رمز آخر.",
   "webClient.login.accountInvalid": "استجابة الحساب غير صالحة.",
   "webClient.login.responseInvalid": "استجابة تسجيل الدخول غير صالحة.",
-  "webClient.pane.navigation": "التنقل في مساحة العمل",
-  "webClient.pane.chat": "الدردشة",
-  "webClient.pane.workspace": "مساحة العمل",
   "webClient.phoneApp.title": "استخدم تطبيق OpenBot",
   "webClient.phoneApp.description":
     "على الهاتف، يعمل OpenBot بشكل أفضل في التطبيق. سجّل الدخول بالبريد الإلكتروني نفسه.",
@@ -50,6 +47,10 @@ export const messages = {
   "webClient.agent.unconfirmed": "النتيجة غير مؤكدة. أغلق هذا النموذج وتحقق من الخادم قبل المحاولة مرة أخرى.",
   "webClient.error.usageOffline": "اتصل بخادمك لعرض الاستخدام.",
   "webClient.error.desktopOnly": "هذا الإجراء متاح في تطبيق سطح المكتب.",
+  "webClient.voice.notSetUp":
+    "التعرّف على الكلام غير مُعدّ على هذا الخادم. يمكن لمالكه أو لمسؤول اختيار نموذج في إعدادات الخادم ← الوكلاء ← التعرّف على الكلام.",
+  "webClient.voice.notUnderstood":
+    "تعذّر على OpenBot فهم هذا التسجيل. تحدّث مرة أخرى. إذا تكرر ذلك، يمكن لمالك هذا الخادم أو لمسؤول اختيار نموذج آخر في إعدادات الخادم ← الوكلاء ← التعرّف على الكلام.",
   "webClient.settings.preferences.title": "التفضيلات",
   "webClient.settings.preferences.description": "اختر لغة OpenBot وأصواته في هذا المتصفح.",
   "webClient.error.checkConversation": "تحقق من المحادثة قبل الإرسال مرة أخرى.",

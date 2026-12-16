@@ -46,12 +46,72 @@ The bootstrap also creates the `openbot_credits` Product and one Price for each 
 (`openbot_credits_<n>`). `GET /v1/me/credits` returns the balance of the account and of its servers,
 `POST /v1/me/credits/checkout` with `{credits, currency, serverId?}` opens a Checkout, and
 `POST /v1/me/credits/transfer` with `{serverId, direction, credits}` moves credits between the account
-and a server that it owns. The web client uses the same routes under `/api/browser`.
-`bun run test:credits` checks them.
+and a server that it owns. `POST /v1/me/credits/redeem` with `{code, serverId?}` redeems a credit code
+for the account or for a server that the account is a member of. The web client uses the same routes
+under `/api/browser`. `bun run test:credits` checks them.
+
+Make credit codes with `bun apps/auth-api/scripts/credit-codes.ts`:
+
+```sh
+bun apps/auth-api/scripts/credit-codes.ts create --credits 500 --count 200 --expires 2027-03-31 --campaign launch-week --note "Launch" --out ~/launch-codes.csv --production --confirm-production --apply
+bun apps/auth-api/scripts/credit-codes.ts list --campaign launch-week --production
+bun apps/auth-api/scripts/credit-codes.ts disable <code id> --production --confirm-production --apply
+```
+
+A code has 16 random characters from a 32-character alphabet (80 bits), for example
+`7KQ2-M9XD-4TPA-HW3C`. The script shows each code one time. D1 keeps only the SHA-256 hash of the
+code, so nobody can read a code back from the database. `--max-redemptions <m>` lets up to `<m>`
+accounts redeem the same code, one time each (default 1). The credits are free credits that end
+`--grant-days` days after the redemption (default 365). An account can redeem each code one time and
+any number of different codes. `--count` makes up to 1000 codes in one run. `--campaign` (lower-case
+letters, digits and dashes) groups codes in `list` and in the OpenPanel Credits dashboard. `--out`
+writes the codes to a new CSV file with mode 0600 instead of the terminal. `disable` stops a code;
+credits that accounts already redeemed stay.
+
+Redemptions have hourly limits (`CREDIT_CODE_LIMITS` in `src/server/credit-codes.ts`): 30 tries and 10
+wrong codes for each account, 120 tries and 30 wrong codes for each network address (IPv6 to its /64),
+and 20 redemptions of one code from one network. Only a code that does not exist or is disabled is a
+wrong code; a used, expired or already redeemed code counts only as a try. A try over a limit gets
+`429 credit_code_attempts`.
+D1 keeps only SHA-256 hashes of the counted keys in `credit_code_limits`, and the retention job deletes
+old hours.
+Without `--apply` the script makes no change. `--local` (the default) and `--test` work the same way.
+
+Each account gets 10 welcome credits once, with no end date. They pay only for the models that the
+media gateway gives a welcome route. The Worker reaches the media generation processor only through
+the private Worker `openbot-media-gateway` (service binding `MEDIA_GATEWAY`, production only). D1 keeps
+the models, prices, holds and ledger; the gateway keeps the adapters, routes and keys. Its source is
+in the private repository [`openbot-hub/openbot-media-gateway`](https://github.com/openbot-hub/openbot-media-gateway):
+change processors, routes and welcome routes there, then deploy that Worker. Without the
+binding, as in local development, every credits model is unavailable. `bun run test:credit-media`
+checks the service against a fake gateway.
+
+Each request uses one balance. The service tries the server balance first. If it is too low,
+a model with a welcome route can use the owner's welcome credits. The host does not send the
+member who asked, so each active member can use these credits.
+
+For media and Google Apps, the server can also use the original owner's paid credits if the owner
+has only one active membership and is the only active member of that server. A server that changed
+owners cannot use paid personal credits. The service checks the host database before each new hold. It never uses the cached server list to approve a payment.
+An owner charge keeps the server ID in `credit_holds.via_server_id`. Retries use the original
+hold. No transfer occurs.
 
 The optional Worker variable `VIES_REQUESTER_VAT_ID` is the seller's EU VAT ID (for example
 `PL1234567890`). With it, the EU VIES check of a buyer's VAT ID returns a consultation number, which the
 Stripe customer keeps as proof of the check. Without it, the check works and has no number.
+When VIES does not answer, the buyer gets reverse charge at once, the ID stays pending
+(`openbot_vat_pending`), and the operators get an alert. The Worker adds the ID to the Stripe customer
+again, so that Stripe checks it again. Each Checkout checks a pending ID in VIES again for at most 5
+seconds, and the `customer.tax_id.updated` webhook applies Stripe's own VIES check when it finishes. When
+one of them confirms the ID, the pending mark goes. When one of them says the ID is not valid, the Worker
+removes the ID, the customer and its open subscriptions go back to Polish VAT, and the operators get an
+alert. An ID that VIES calls not valid at the save is refused.
+A buyer with a VAT ID also gives the company name and address in the billing form. The Worker saves them
+on the Stripe customer with `openbot_business_saved=true`. When the customer has this mark, a VAT ID of
+its country, a name and a full address, Checkout
+does not ask for the address (`billing_address_collection=auto`, no `customer_update`), so the buyer
+cannot change the country there. The page has `openbot_address_locked=true`, and the country check of a
+paid Checkout page skips it. An old app that sends no address gets the address fields in Checkout as before.
 `bun scripts/stripe-vat-migrate.ts` moves the subscriptions that used Stripe Tax to the Tax Rate; it is
 a dry run unless you give `--apply`.
 The Worker variable `BILLING_COUNTRY_REQUIRED=true` refuses a Checkout of an account with no billing
@@ -73,7 +133,7 @@ also sets the allow list from `HOSTED_SERVERS_TEST_ALLOW_LIST` and the developer
 `HOSTED_SERVERS_DEVELOPER_KEY` from `.env.dev`.
 
 `scripts/stripe-flows-e2e.ts` checks the plan flows against the sandbox and a local Worker: renewal,
-failed renewal, cancel at the period end, plan change, renew, delete, another account's server, a
+failed renewal, cancel at the period end, plan change, self-serve plan change (`plan-change-self-serve`), renew, delete, another account's server, a
 deleted customer, a refund, a dispute, the welcome email of a first plan, and the storage tiers
 (`storage-tier`, which needs the storage Prices of the bootstrap). The `license-*`
 scenarios check the license: buy, Checkout, one open Checkout page, change users, the user count,
@@ -162,11 +222,11 @@ is missing, out of date, or belongs to no article.
 The home page beam is a SolidJS port of
 [LaserFlow from React Bits](https://reactbits.dev/animations/laser-flow). Its license lets the
 website use it, but does not let this public repository contain it. The port is in the private
-`nightly-labs/openbot-laser-flow` repository. Git ignores its path here, and a checkout without it
+`openbot-hub/openbot-laser-flow` repository. Git ignores its path here, and a checkout without it
 builds a home page with no beam. To see the beam locally, clone it into that path:
 
 ```bash
-git clone git@github.com:nightly-labs/openbot-laser-flow.git apps/auth-api/src/vendor/laser-flow
+git clone git@github.com:openbot-hub/openbot-laser-flow.git apps/auth-api/src/vendor/laser-flow
 ```
 
 CI checks it out with the read-only deploy key in the `LASER_FLOW_DEPLOY_KEY` secret. Pull request
@@ -175,8 +235,21 @@ before any change when the port is missing. Never copy the file into this reposi
 
 ## Email delivery
 
-Private Email SMTP is the primary delivery method. Use a separate app password.
-Do not use the mailbox password.
+Production sends email in this order:
+
+1. Amazon SES SMTP (`email-smtp.us-east-1.amazonaws.com`) is the primary delivery method. The
+   `openbot.run` identity is verified in SES in `us-east-1`. The user name is the access key ID of
+   the IAM user that can only send as that identity, and the password is the SES SMTP password
+   made from its secret key. The quota is 50,000 messages a day and 14 a second. SES replaced Resend
+   SMTP on 2026-12-11, and Resend replaced Private Email SMTP on 2026-12-08.
+2. The Private Email backup mailboxes (`mail.privateemail.com`) send after any SES refusal that
+   another sender would not also get.
+3. Cloudflare Email Service (`EMAIL_FALLBACK`) sends when all SMTP mailboxes refuse.
+
+`EMAIL_SMTP_HOST` names the primary host and, after a comma, the host of the backup mailboxes
+(`email-smtp.us-east-1.amazonaws.com,mail.privateemail.com`). With one host, the backup mailboxes
+use the primary host, as the preview and test Workers do. The SMTP user name does not have to be an
+email address.
 
 Local development sends no email at all. Generated local defaults blank all five SMTP
 variables, which is what turns delivery off - `wrangler.jsonc` sets four of them
@@ -187,10 +260,10 @@ because `AUTH_EXPOSE_DEVELOPMENT_CODE` returns its code in the API response. To
 exercise real delivery locally, put a full set in the ignored `.dev.vars` file:
 
 ```dotenv
-EMAIL_SMTP_HOST=mail.privateemail.com
+EMAIL_SMTP_HOST=email-smtp.us-east-1.amazonaws.com
 EMAIL_SMTP_PORT=465
-EMAIL_SMTP_USERNAME=no_reply@openbot.run
-EMAIL_SMTP_PASSWORD=<PRIVATE_EMAIL_APP_PASSWORD>
+EMAIL_SMTP_USERNAME=<SES_ACCESS_KEY_ID>
+EMAIL_SMTP_PASSWORD=<SES_SMTP_PASSWORD>
 EMAIL_FROM=no_reply@openbot.run
 EMAIL_REPLY_TO=hello@openbot.run
 EMAIL_LICENSE_REPLY_TO=licenses@openbot.run
@@ -199,7 +272,7 @@ EMAIL_LICENSE_REPLY_TO=licenses@openbot.run
 Sign-in codes, invitations and welcome emails go from `EMAIL_FROM`, the `no_reply@openbot.run`
 mailbox, with `EMAIL_REPLY_TO` in `Reply-To`, so a reply goes to the team's inbox. An empty
 `EMAIL_REPLY_TO` uses `EMAIL_FROM` and adds no `Reply-To`. `EMAIL_SMTP_PASSWORD` is the password of
-the `EMAIL_SMTP_USERNAME` mailbox. The CI deploy reads it from the `EMAIL_SMTP_PASSWORD` secret of the
+the `EMAIL_SMTP_USERNAME` account (the SES SMTP password). The CI deploy reads it from the `EMAIL_SMTP_PASSWORD` secret of the
 `cloudflare-production` GitHub Environment, not from `.env.production`: when the mailbox changes,
 change both, at the time of the merge.
 
@@ -209,7 +282,77 @@ make it an alias of the `EMAIL_SMTP_USERNAME` mailbox. An empty value uses `EMAI
 does. A reply goes to `EMAIL_LICENSE_REPLY_TO` (`licenses@openbot.run` in production), or to the
 license sender when it is empty.
 
-`bun run env:set:smtp` encrypts the app password into `.env.production` only.
+When SES refuses a message (a sender limit, a refused sign-in, or a refusal of the sender or the
+message), the email goes again from the backup mailbox `EMAIL_SMTP_OVERFLOW_2_USERNAME`
+(`signin@openbot.run` in production), with that address as the sender. It does not go again after
+`smtp_delivery_unknown`, an invalid input, or a refused recipient. Its password is the `EMAIL_SMTP_OVERFLOW_2_PASSWORD` secret, in the
+same places as `EMAIL_SMTP_PASSWORD`; it is optional, and without it this mailbox is off.
+When that mailbox also refuses (each Private Email mailbox sends 500 messages an hour), the email goes from the backup mailbox
+`EMAIL_SMTP_OVERFLOW_3_USERNAME` (`sign@openbot.run` in production), with the
+`EMAIL_SMTP_OVERFLOW_3_PASSWORD` secret, set in the same way. After that, the email goes from the backup mailbox
+`EMAIL_SMTP_OVERFLOW_USERNAME` (`hello@openbot.run` in production), with the
+`EMAIL_SMTP_OVERFLOW_PASSWORD` secret, set in the same way. When all mailboxes refuse, Cloudflare Email Service sends the email from
+`EMAIL_FROM` (`EMAIL_FALLBACK`). Cloudflare also has a daily quota: past it, the binding refuses with
+`E_DAILY_LIMIT_EXCEEDED`.
+
+`bun run env:set:smtp` reads the SES SMTP password from standard input and encrypts it into
+`.env.production` only.
+
+### Bounces and spam reports
+
+Resend sends `email.sent`, `email.bounced` and `email.complained` events to
+`/v1/email/resend/webhook`. The route checks the Svix signature with the `RESEND_WEBHOOK_SECRET`
+secret (`whsec_...`, from the webhook page in Resend) and refuses an event older than 5 minutes. It
+stores each event ID once. Without the secret, the route refuses all events, and sign-in works as
+before.
+
+- A permanent bounce suppresses the address for 30 days. A spam report suppresses it with no end.
+  `mail_suppressions` keeps an HMAC of the address (key from `SITE_REPORT_HASH_SECRET`), not the
+  address.
+- Sign-in and invitations refuse a suppressed address with `422 email_undeliverable`. A mistyped
+  domain gets `400 invalid_email` with a `suggestion`. An address gets at most 10 sign-in codes in
+  one UTC day (`mail_recipient_days`). An address with no account gets 2 a day and 3 in 7 days.
+- With `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` set, a refused code (`429`) also has
+  `error.humanCheckToken`, a signed value that expires after 1 hour. The desktop app opens
+  `/human-check#t=<token>` in its own window. The web client and the browser extension show
+  `/human-check?embed=true#t=<token>` in a frame in the sign-in form; the frame page posts
+  `{ type: "openbot-human-check", step, height }` to its parent. That page shows Cloudflare Turnstile and posts the answer to
+  `POST /v1/auth/human-check`, which allows one more code (`mail_recipient_days.human_checks`, at
+  most 3 a day). After a passed check, the clients ask for the code again. Without the secrets, the
+  429 has no token. Local development uses the Turnstile
+  test keys.
+- The cron at minute 5 counts the events of the last 24 hours. With 50 sends or more, it posts to
+  `HOSTED_POOL_ALERT_WEBHOOK_URL` at 2.4% bounces (near), 3% (warning) and 5% (critical), and at
+  0.1% and 0.3% spam reports. It repeats a warning after 6 hours, and posts again when the rate goes
+  below the warning level. It does not stop the sending.
+- A D1 error in these checks lets the email go.
+
+To add the webhook, create it in Resend with the three events, then set the secret with
+`bunx wrangler secret put RESEND_WEBHOOK_SECRET` and encrypt it into `.env.production`. The CI
+deploy keeps the current value when the GitHub secret is not set.
+
+Amazon SES sends its events through the SNS topic in the `SES_EVENTS_TOPIC_ARN` var to
+`/v1/email/ses/webhook`. The route uses the same suppression list and event count as Resend:
+
+- It accepts only messages from that topic, with SNS signature version 2. It loads the signing
+  certificate only from `https://sns.<topic region>.amazonaws.com/<name>.pem`, keeps the key in
+  memory, and refuses a message older than 1 hour. It stores each SNS message ID once
+  (`sns_<MessageId>`).
+- A signed subscription confirmation opens the `SubscribeURL` only when it goes to the same SNS
+  host and topic.
+- `Send` counts as a send, a `Permanent` bounce suppresses the address for 30 days, and a
+  `Complaint` suppresses it with no end. A transient bounce is not counted, because SES does not
+  count it in its bounce rate. The route reads configuration set events (`eventType`) and identity
+  notifications (`notificationType`).
+- Without the var, the route refuses all messages with `503 webhook_unavailable`.
+
+To connect SES in the region of the identity:
+
+1. Make the SNS topic `openbot-ses-events` and set its `SignatureVersion` attribute to `2`.
+2. Subscribe `https://openbot.run/v1/email/ses/webhook` to it over HTTPS with raw message delivery
+   off. The deployed route confirms the subscription.
+3. Make a configuration set with an SNS event destination for `SEND`, `BOUNCE` and `COMPLAINT` to
+   that topic, and make it the default configuration set of the `openbot.run` identity.
 
 Production does not open the SMTP socket itself. From some Cloudflare locations, such as FSD, a
 socket to the mail host fails at once (#4578). The production Worker sends each email through the
@@ -237,7 +380,7 @@ before remote changes. Test deployments do not send account analytics.
 PKCS #1 key; convert it with `openssl pkcs8 -topk8 -nocrypt -in <key>.pem`. With the key, the
 Worker gives the desktop installation tokens, so GitHub shows `openbotgit[bot]` as the author of an
 agent's work. The key also lets `POST /v1/feedback` open an approved bug report or feature idea from the app as
-an issue in `nightly-labs/openbot`, for any signed-in account, three times a minute (`FEEDBACK_RATE_LIMITER`) and 10 times a UTC day (`feedback_daily_counts` in D1). The Worker does not store or log the text. With `sameAs`, the report is a comment on that open app issue. Before the card, `POST /v1/feedback/similar` finds open app issues with a similar title, three times a minute for each account (the same limiter, with its own key); the title is in the body, so request logs do not keep it. Each report ends with a hidden owner mark
+an issue in `openbot-hub/openbot`, for any signed-in account, three times a minute (`FEEDBACK_RATE_LIMITER`) and 10 times a UTC day (`feedback_daily_counts` in D1). The Worker does not store or log the text. With `sameAs`, the report is a comment on that open app issue. Before the card, `POST /v1/feedback/similar` finds open app issues with a similar title, three times a minute for each account (the same limiter, with its own key); the title is in the body, so request logs do not keep it. Each report ends with a hidden owner mark
 (`feedback-owner.ts`): a random value and an HMAC of it and the account ID, with a key that HKDF derives
 from the app key. `POST /v1/feedback/withdraw` takes `{ number }` and, for the account whose mark ends
 the text, deletes its comments on that issue or moves its issue to `FEEDBACK_WITHDRAWN_REPOSITORY`, a
@@ -254,6 +397,20 @@ GitHub Actions reads the remote-control secrets, `SKILLS_ADMIN_TOKEN`, `SITE_REP
 `SITE_OPERATIONS_ADMIN_TOKEN` and `SERVER_CLAIMS_ADMIN_TOKEN` from the `cloudflare-production` Environment. It includes
 them in Wrangler's temporary runtime secrets file.
 
+Cloudflare Access also protects the admin routes (`/v1/skills/admin/`, `/v1/marketplace/agents/admin/`,
+`/v1/sites/admin/` and `/v2/admin/`). When the Worker variables `CF_ACCESS_TEAM_DOMAIN` (for example
+`<team>.cloudflareaccess.com`) and `CF_ACCESS_ADMIN_AUD` (the AUD tag of the Access application) are
+set, an admin request needs a valid `Cf-Access-Jwt-Assertion` as well as the admin token. With only
+one of them set, every admin request is refused. They are not secrets: set them in `wrangler.jsonc`
+`vars` only after the Access application exists. Development keeps them empty. The Access policy
+allows only the operator emails, after an email code and a Cloudflare MFA step (TOTP, biometrics or a
+security key). Use the independent MFA setting of Access for that step. Do not write a policy rule
+that needs the `amr` claim: a sign-in with an email code has no such claim, so the rule refuses
+everyone. No policy accepts a service token. Before a script calls an admin route of
+`api.openbot.run`, sign in once with `cloudflared access login https://api.openbot.run/v2/admin/`.
+The scripts then send the short-lived token of `cloudflared access token` in `cf-access-token`
+(`scripts/cloudflare-access-headers.ts`), or the value of `CF_ACCESS_TOKEN` when it is set.
+
 `COMPANY_SIGN_IN_SECRET` (at least 32 random bytes) turns on company sign-in (OpenID Connect and
 SCIM). It encrypts each company's client secret in D1, so never change or lose it: with another
 value, each company must enter its client secret again. Without it, company sign-in answers 503 and
@@ -267,12 +424,37 @@ of each archive in `hosted_server_archives`; with another value, no archive can 
 key reads the `openbot-pool-archive-eu` bucket and nothing else. The encrypted `.env.production` has
 all three, and GitHub Actions reads them from the `cloudflare-production` Environment. When you
 change one, change it in both places and deploy the Worker.
+`BROWSER_EXTENSION_IDS` lists the ids of the published OpenBot browser extensions, separated by
+commas (a Chrome id is 32 letters from `a` to `p`). Only they get a sign-in from the web app: the
+extension opens `/app?extension=<id>&challenge=<c>&state=<s>` in its sign-in window, the person
+allows it, `/api/browser/extension/code` gives a one-time code, and the extension spends it with its
+verifier at `/v1/mobile-auth/company/exchange` (`platform: "unknown"`), as the phone does after a company sign-in. The extension first asks with no window (`&silent=1`,
+`launchWebAuthFlow` not interactive): the web app gives the code at once when this account allowed this
+extension in this browser before (`openbot.web.extension-allowed.v1` in local storage), and else answers
+`login_required` or `consent_required`, and the extension opens the window. Without the variable, production gives no extension a
+code; a development API (`AUTH_EXPOSE_DEVELOPMENT_CODE`) accepts any extension id, because an
+unpacked extension gets its id from its folder. It is not a secret: set it in `wrangler.jsonc` `vars`
+when the store gives the extension its id.
+
+`GET /v1/browser-extension/x-rules?hash=<hex>` answers the CSS selectors that the extension uses on
+X (`server/browser-extension-x-rules.ts`) as `{ hash, rules }`, with `rules: null` when the extension
+already has that hash. When X changes its page, put new selectors in that file and deploy: extensions
+take them within an hour, with no store review. It holds selectors only, never code.
 
 `SERVER_CLAIMS_ADMIN_TOKEN` lets an operator sign a new server in for a user without an email code: see
 [server claims](../../docs/self-hosted-server.md#sign-in-with-a-server-claim). Without it, the endpoint answers 401.
 The encrypted `.env.production` has it, so `scripts/hosting/leaseweb-pool.ts custom` can sign a custom
 server in for its owner. GitHub Actions reads it from the `cloudflare-production` Environment. When you
 change it, change it in both places and deploy the Worker.
+
+`STORE_REVIEW_EMAIL` and `STORE_REVIEW_CODE` give app store reviewers a sign-in that does not need an
+inbox. A sign-in that starts with this one email sends no email, and its code is `STORE_REVIEW_CODE`
+(8 characters from the sign-in code alphabet). The expiry, the 5 tries and the rate limits stay the
+same, and every other email works as before. Set both or neither: a value that is not a valid email or
+code turns the sign-in off. The account must be a member of the review server only, because each person
+who has the code can sign in to it. Change the code after a review. The encrypted `.env.production`
+has both values, and `scripts/deploy-auth-api.ts` puts them. The CI deploy keeps the values that the
+Worker has.
 
 Use `bun run api:deploy:test` for the isolated `openbot-auth-api-test` Worker
 and the `openbot-auth-test` D1 database.
@@ -294,17 +476,21 @@ Do not enable `AUTH_EXPOSE_DEVELOPMENT_CODE` in production.
 When the provider itself refuses a message with a sender limit, the Worker
 answers 429 `email_delivery_rate_limited` instead of 502, for a sign-in code and
 for a team invitation. The message is never sent in that case, so the app can
-ask again later. Namecheap Private Email allows 500 messages an hour for each
-mailbox, and every sign-in code and invitation spends that same quota.
+ask again later. SES allows 50,000 messages a day and 14 a second, and Namecheap
+Private Email allows 500 messages an hour for each backup mailbox.
 
 Production has a fallback: the `EMAIL_FALLBACK` `send_email` binding of Cloudflare Email Service.
-When SMTP surely did not send a message (a sender limit, a refusal of the sender or the message, or
+When no SMTP mailbox surely sent a message (a sender limit, a refusal of the sender or the message, or
 a connection that stopped before `DATA`), the Worker sends the same message through Cloudflare. It
 does not fall back after `smtp_delivery_unknown`, an invalid input or configuration, or a refused
 recipient. The fallback uses only the time left in the 25-second delivery budget of a sign-in code,
 and it does not start with less than 2 seconds left, as after three SMTP timeouts. When
 Cloudflare also fails, the answer stays the SMTP failure, so a sender limit keeps its 429. Each
-fallback sends an `email_fallback_sent` analytics event. Before the first deploy with the binding,
+fallback sends an `email_fallback_sent` analytics event with `reason` `smtp_refused`.
+
+A new sign-in code for an email that got a code less than 10 minutes before goes in the same order
+as the first code: SES, then the Private Email backup mailboxes, then Cloudflare. Until 2026-12-11,
+a new code went through Cloudflare first (`reason` `resend`). Before the first deploy with the binding,
 onboard `openbot.run` in the Cloudflare dashboard under Email Sending, and keep
 `allowed_sender_addresses` equal to `EMAIL_FROM` and `EMAIL_LICENSE_FROM`. The preview and test
 Workers have no fallback.
@@ -318,23 +504,58 @@ counts in each location separately, so it cannot hold a total. Without SMTP the 
 
 ## Cloudflare deployment
 
-Create the D1 database and replace the placeholder `database_id` in
-`wrangler.jsonc`. Apply remote migrations and set delivery secrets through
-Wrangler. Then deploy the Worker.
+Production uses three deployments. They share the repository and the `openbot.run` origin.
 
-```bash
-bun run api:migrate:remote
-bun run api:deploy
-```
+| Worker | Requests | Output |
+| --- | --- | --- |
+| `openbot-web` | `/app`, `/app-assets/*` and the Apple touch icon | `apps/web/dist` |
+| `openbot-landing` | Public pages, `/app-preview`, `/assets/*`, article images and feeds | `apps/landing/dist` |
+| `openbot-auth-api` | `/api/*`, `/v1/*`, `/v2/*`, OAuth, SCIM, health, `/.well-known/*` and checkout returns | `apps/auth-api/dist` |
+
+The account Worker keeps the original wildcard route and custom domains. It sends other page requests
+to `LANDING`. The more specific Cloudflare routes serve static files directly. The `/app-preview*`
+route takes precedence over `/app*`. A query string on `/app` stays in the browser. The browser
+continues to use the same origin for its session cookie and `/api/browser/*` requests.
+
+The production account build uses `@openbot/i18n/source-english` for API messages. It excludes
+the browser translation loader from the server router. The landing site and browser app keep
+the translated catalogs. The combined development server keeps its normal language settings.
+
+The site builds HTML for news, guides, comparisons and provider pages from the public content lists.
+It keeps the home page dynamic for language and referral selection. It gets current prices, public
+listings, credits, referrals and public dashboard link status through the `ACCOUNT` service binding.
+The public site and the browser app have no bindings to the account databases or signing keys.
+Keep the public read methods compatible when the Workers run
+different versions. Add a method before a page uses it. Remove a method after all callers stop using it.
+
+The three production builds use `build:account`, `build:landing` and `build:web` in this directory.
+The local server, test deployment and pull request preview still use one route tree. The production
+builds generate their own route trees under `.openbot-build/`. Keep the page sources here so the
+preview and production use the same routes. The preview and the static browser app use the same
+page component to load the renderer and the saved language. The pull request preview has no email
+password. Use it to check the signed-out screen. Use the local development server to test email sign-in.
+
+CI checks the files in each commit since the last deployment of each Worker. It includes reverted
+changes so that a late job cannot publish them again. If the deployment is older than the 64 commits
+in the checkout, CI publishes that Worker. It skips newer deployments.
+The first deployment needs the existing account Worker. CI publishes the
+site first, then the static app, then the account Worker with its new site binding. Keep the
+site and app routes in place when you roll back an individual deployment. To roll back the first
+split, first restore the previous account Worker, then remove the new route assignments. Check
+`/app`, `/app-preview`, `/join`, `/pricing`, `/guides` and `/health/live` after a change.
+
+`bun run api:deploy` deploys the account service only. It needs the public site Worker in production.
+Before each account deployment, Wrangler builds the objects Worker locally. The deployment script
+checks the tag of the active version. It skips the upload when a single version serves all requests
+and the tag matches the bundle, configuration, migrations and secrets. If the tag is missing or the
+check fails, the script deploys the objects Worker. In both cases, the account Worker binds to it.
 
 The service applies limits per email, per IP, per challenge, and per resend.
 
-A deploy replaces every file under `/assets/`. Before a production deploy, CI and `bun run api:deploy`
-run `scripts/keep-previous-assets.ts`. It copies the files of the builds that were live in the last
-24 hours from `https://openbot.run` into the new build, so a tab that is open during a deploy can
-still load code. The site keeps the list of these files in `/asset-history.json`. When the list or a
-file cannot be read, the deploy continues with fewer files, and such a tab reloads when it next loads
-code.
+Before a site or browser app deployment, CI runs `scripts/keep-previous-assets.ts`. It keeps
+previous code files for 24 hours so an open tab can still load them. Each deployment keeps its
+own list at `/asset-history.json` or `/app-assets/asset-history.json`. If a file is missing,
+the browser can reload the page to get the new code.
 
 ## Hosted sites
 
@@ -398,6 +619,11 @@ ticket names `REMOTE_SIGNAL_URL`, as before.
   places, a host gets one of the homes at most 1000 km farther from it than the nearest home, from the
   Cloudflare request location. A host keeps its home while that home is near; otherwise it moves at its
   next ticket. The variable has no effect when `REMOTE_SIGNAL_HOMES` is empty.
+- `REMOTE_SIGNAL_REBALANCE_HOMES`: home IDs, as `id,id`. When a host sends a listed home as
+  `failedSignalUrl` and that home answers `/health/ready` in 2 seconds, the ticket ignores the failure
+  and the normal rules choose the home. Use it with a go-away drain to move hosts to a new near home
+  and keep the others. Empty means each `failedSignalUrl` is a failure, as before. An unknown ID is
+  ignored.
 - `REMOTE_SIGNAL_HOME_COUNTRIES`: the homes of the hosts in a country, as `CC=id+id,...` with the
   Cloudflare country code (`request.cf.country`), for example `CN=us+au`. A host in a listed country
   gets one of its homes by the same hash, and the distance rule does not apply to it. When its home
@@ -427,10 +653,41 @@ APNs payload itself, and stores and logs nothing. An update that shows an event 
 member has an `alert` with the sound of the phone and "OpenBot" as its only text (iOS shows the text
 on Apple Watch only); a host cannot give the text.
 
+`POST /v2/remote/hosts/:hostId/android-live-update` forwards a sealed Android Live Update through
+Firebase Cloud Messaging. It takes `{ machineToken, token, sessionId, event, sealed, timestamp,
+staleAt, urgent }`, checks the host credential, its own key in `LIVE_ACTIVITY_RATE_LIMITER`
+(`live-update:host:<hostId>`) and the session, and sends a data message with no readable content:
+`liveUpdate`, `timestamp`, `staleAt` and `sealed`, with priority `HIGH` when `urgent`, a 15-minute
+TTL and the collapse key `openbot-live-update`. It needs `FCM_SERVICE_ACCOUNT` and stores and logs
+nothing.
+
 `POST /v2/remote/hosts/:hostId/notification` forwards a sealed iPhone notification in the same way.
 It has its own key in `LIVE_ACTIVITY_RATE_LIMITER`, and it sends nothing for a device session that
 has ended (`RemoteControlPlane.sessionOpen`), because the host does not learn about the end. The
 alert has "OpenBot" as its only text and `mutable-content`; the app opens the sealed bytes.
+
+`POST /v2/remote/hosts/:hostId/widget-push` takes `{ machineToken, token, environment }` and sends an
+empty Apple Watch widget push: `{"aps":{"content-changed":true}}`, with `apns-push-type: widgets` and
+the topic of `watchWidgetPushTopic` (`<APNS_TOPIC>.watchkitapp.push-type.widgets`). watchOS then reloads
+the widget, and the widget gets its data from the host over the watch direct link. It has its own key
+in `LIVE_ACTIVITY_RATE_LIMITER` and stores and logs nothing. See
+[Widget push](../../docs/architecture/watch-relay.md#widget-push).
+
+`POST /v2/remote/hosts/:hostId/wear-push` takes `{ machineToken, token, urgent }` and sends a Wear OS
+watch an FCM data message with no agent data: `data: { openbot: "watch-refresh" }`, priority `HIGH`
+when `urgent` is true, else `NORMAL`, a 1-hour TTL and the collapse key `openbot-watch-refresh`. The
+watch then gets its data from the host over the direct link. It uses the Firebase sender of the
+Android notifications, has its own key in `LIVE_ACTIVITY_RATE_LIMITER` (`wear:host:<hostId>`), and
+stores and logs nothing. See [Wear OS push](../../docs/architecture/watch-relay.md#wear-os-push).
+
+`POST /v2/remote/watch/sessions` pairs an Apple Watch with the phone account session that sends it
+(`watch_sessions` in D1). The body is `{ publicKey }`, the raw P-256 key of the watch. The answer is
+`{ watchSessionId, token, expiresAt }`; D1 keeps only the hash of the token. The watch session ends
+after 30 days, or when its phone session ends. The same key again replaces the old session, and an
+account keeps at most 5. `DELETE /v2/remote/watch/sessions/:watchSessionId` revokes one.
+`POST /v2/remote/watch/ticket` takes the watch token and a signed `{ hostId, ts, proof }`, checks the
+membership on the host, and gives an ES256 ticket with `aud: "openbot-watch"` from the remote ticket
+key. `WATCH_TICKET_RATE_LIMITER` limits each watch session to 30 tickets a minute.
 
 The relay is off until `APNS_PRIVATE_KEY` (the `.p8` key text) and `APNS_KEY_ID` are set. Create
 the key in Apple Developer > Keys with the Apple Push Notifications service, then add both to the

@@ -78,6 +78,8 @@ function customerTax(customer: z.infer<typeof customerSchema>): StripeCustomerTa
     taxExempt: exempt === "exempt" || exempt === "reverse" ? exempt : "none",
     metadata: customer.metadata ?? {},
     taxIds: customer.tax_ids?.data ?? [],
+    name: null,
+    address: null,
   };
 }
 

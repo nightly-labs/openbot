@@ -31,6 +31,19 @@ export function startingModel(
   );
 }
 
+const LIGHT_MODELS: Partial<Record<AgentProvider, readonly AgentModelId[]>> = {
+  claude: ["claude-haiku-5-5"],
+  codex: ["gpt-6-luna", "gpt-5.6-luna"],
+};
+
+export function lightModel(provider: AgentProvider, models: readonly AgentModelOption[]): AgentModelOption | null {
+  for (const id of LIGHT_MODELS[provider] ?? []) {
+    const listed = models.find((model) => model.provider === provider && model.id === id);
+    if (listed) return listed;
+  }
+  return null;
+}
+
 export function modelUnavailableError(
   model: string,
   provider: AgentProvider | undefined,
@@ -62,6 +75,7 @@ export function creationModel(
   input: Pick<CreateAgentInput, "provider" | "model">,
   models: AgentModelOption[],
   providers: readonly AgentProviderStatus[] = [],
+  startable: (model: AgentModelOption) => boolean = () => true,
 ): ModelChoice | null {
   const { provider, model: requestedId } = input;
   if (provider === undefined && requestedId === undefined) return null;
@@ -76,8 +90,10 @@ export function creationModel(
     return { provider: model.provider, model };
   }
   if (provider === undefined) return null;
+  const offered = models.filter(startable);
   const model =
-    models.find((candidate) => candidate.provider === provider && candidate.id === defaultProviderModel(provider)) ??
+    offered.find((candidate) => candidate.provider === provider && candidate.id === defaultProviderModel(provider)) ??
+    offered.find((candidate) => candidate.provider === provider) ??
     models.find((candidate) => candidate.provider === provider) ??
     null;
   if (!model) throw new Error(sourceText("error.provider.noModelNamed", { provider: providerLabel(provider) }));

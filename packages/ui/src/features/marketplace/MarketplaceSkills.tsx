@@ -31,6 +31,7 @@ import { createEffect, createMemo, createStore, For, Match, onCleanup, Show, Swi
 import { DialogAgents, type DialogSkill } from "./MarketplaceAgentsDialog";
 import { useInstalls } from "./MarketplaceCards";
 import { ListingPanel, MenuCheck, MissingNotice, SkillMark } from "./MarketplaceParts";
+import { UnusedLibrarySkills } from "./MarketplaceSkillLibrary";
 import { createGithubRead, GithubTrustNote, githubLinkOf, githubListings } from "./marketplace-github";
 import { CATEGORY_LABELS, createMarketplaceListing } from "./marketplace-listing";
 import type { MarketplaceModel } from "./marketplace-model";
@@ -543,6 +544,9 @@ function SkillCatalog(props: { scope: MarketplaceScope; rows: SkillRows; noMatch
             <OwnRows scope={props.scope} rows={rows} skills={rows.mine().slice(0, GROUP_LIMIT)} />
           </Show>
         </section>
+      </Show>
+      <Show when={nav().state.skillSource === null}>
+        <UnusedLibrarySkills model={model()} query={nav().state.query} />
       </Show>
       <ListingPanel
         listing={props.scope.skills}

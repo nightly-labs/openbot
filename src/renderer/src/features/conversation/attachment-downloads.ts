@@ -33,9 +33,14 @@ export function createAttachmentDownloads<Target>(options: {
   calls: () => AttachmentDownloadCalls;
   target: () => Target;
   onError: (error: unknown, target: Target) => void;
-}): { downloads: AttachmentDownloads; open(attachment: AttachmentSummary, action: FileAction): void } {
+}): {
+  downloads: AttachmentDownloads;
+  open(attachment: AttachmentSummary, action: FileAction, onError?: (error: unknown) => void): Promise<void>;
+} {
   const [tracked, setTracked] = createStore<Record<string, TrackedDownload>>({});
-  const unsubscribe = options.calls().subscribe?.((progress) => {
+  const running = new Map<string, Promise<void>>();
+  const initial = options.calls();
+  const unsubscribe = initial.subscribe?.((progress) => {
     const key = downloadKey(progress.serverId, progress.attachmentId);
     setTracked((draft) => {
       const state = draft[key]?.state;
@@ -46,50 +51,63 @@ export function createAttachmentDownloads<Target>(options: {
   });
   onCleanup(() => unsubscribe?.());
 
-  function open(attachment: AttachmentSummary, action: FileAction): void {
+  function open(attachment: AttachmentSummary, action: FileAction, onError?: (error: unknown) => void): Promise<void> {
     const serverId = options.serverId();
     const calls = options.calls();
     const target = options.target();
     const key = downloadKey(serverId, attachment.id);
-    const running = tracked[key];
-    if (running?.state.phase === "downloading" && running.action === action) return;
-    const shows = serverId !== LOCAL_SERVER_ID && calls.stop !== undefined && running?.state.phase !== "downloading";
+    const current = tracked[key];
+    if (current?.state.phase === "downloading" && current.action === action)
+      return running.get(key) ?? Promise.resolve();
+    const shows =
+      serverId !== LOCAL_SERVER_ID && calls.subscribe !== undefined && current?.state.phase !== "downloading";
     if (shows) {
       setTracked((draft) => {
         draft[key] = { action, state: { phase: "downloading", received: 0, total: attachment.size } };
       });
     }
-    calls.open({ attachmentId: attachment.id, action, ...(shows ? { size: attachment.size } : {}) }).then(
-      () => {
-        if (!shows) return;
-        setTracked((draft) => {
-          delete draft[key];
-        });
-      },
-      (error: unknown) => {
-        if (shows)
+    const request = calls
+      .open({ attachmentId: attachment.id, action, ...(shows ? { size: attachment.size } : {}) })
+      .then(
+        () => {
+          if (!shows) return;
           setTracked((draft) => {
-            if (normalizeMessage(error) === NO_APP_OPENED_FILE) {
-              delete draft[key];
-              return;
-            }
-            const entry = draft[key];
-            if (entry) entry.state = { phase: "failed" };
-            else draft[key] = { action, state: { phase: "failed" } };
+            delete draft[key];
           });
-        options.onError(error, target);
-      },
-    );
+        },
+        (error: unknown) => {
+          if (shows)
+            setTracked((draft) => {
+              if (normalizeMessage(error) === NO_APP_OPENED_FILE) {
+                delete draft[key];
+                return;
+              }
+              const entry = draft[key];
+              if (entry) entry.state = { phase: "failed" };
+              else draft[key] = { action, state: { phase: "failed" } };
+            });
+          if (onError) onError(error);
+          else options.onError(error, target);
+        },
+      );
+    if (!shows) return request;
+    running.set(key, request);
+    void request.then(() => {
+      if (running.get(key) === request) running.delete(key);
+    });
+    return request;
   }
 
   const downloads: AttachmentDownloads = {
     state: (attachmentId) => tracked[downloadKey(options.serverId(), attachmentId)]?.state,
-    stop: (attachment) => {
-      void options
-        .calls()
-        .stop?.(attachment.id)
-        .catch((error: unknown) => options.onError(error, options.target()));
-    },
+    stop: initial.stop
+      ? (attachment) => {
+          void options
+            .calls()
+            .stop?.(attachment.id)
+            .catch((error: unknown) => options.onError(error, options.target()));
+        }
+      : undefined,
     retry: (attachment) =>
       open(attachment, tracked[downloadKey(options.serverId(), attachment.id)]?.action ?? "download"),
   };

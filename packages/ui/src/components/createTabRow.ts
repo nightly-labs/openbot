@@ -1,5 +1,6 @@
 import { prefersReducedMotion } from "@openbot/ui/utils";
 import { createEffect, createStore } from "solid-js";
+import { createDragScrollStep } from "./createDragScroll";
 
 const EDGE_ZONE_PX = 40;
 const EDGE_SPEED_PX = 14;
@@ -9,6 +10,7 @@ export interface TabRowState {
   fadeStart: boolean;
   fadeEnd: boolean;
   frozen: number;
+  frozenRow: number;
 }
 
 export function createTabRow(options: {
@@ -17,7 +19,13 @@ export function createTabRow(options: {
   key: (tab: HTMLElement) => string;
   measured?: () => void;
 }) {
-  const [row, setRow] = createStore<TabRowState>({ hidden: [], fadeStart: false, fadeEnd: false, frozen: 0 });
+  const [row, setRow] = createStore<TabRowState>({
+    hidden: [],
+    fadeStart: false,
+    fadeEnd: false,
+    frozen: 0,
+    frozenRow: 0,
+  });
   let frame = 0;
   const tab = (key: string) => {
     const list = options.list();
@@ -59,7 +67,8 @@ export function createTabRow(options: {
     if (!frame) frame = requestAnimationFrame(measureNow);
   };
 
-  const scrollAtEdge = (x: number) => {
+  const scrollStep = createDragScrollStep();
+  const scrollAtEdge = (x: number, time: number) => {
     const list = options.list();
     if (!list) return false;
     const bounds = list.getBoundingClientRect();
@@ -69,22 +78,27 @@ export function createTabRow(options: {
         : x > bounds.right - EDGE_ZONE_PX
           ? 1 - Math.max(0, bounds.right - x) / EDGE_ZONE_PX
           : 0;
-    if (!speed) return false;
-    list.scrollLeft += speed * EDGE_SPEED_PX;
-    return true;
+    const pixels = scrollStep(speed * EDGE_SPEED_PX, time);
+    if (!pixels) return false;
+    const before = list.scrollLeft;
+    list.scrollLeft += pixels;
+    return list.scrollLeft !== before;
   };
 
   const freeze = (key: string) => {
     const width = tab(key)?.offsetWidth;
+    const rowWidth = options.list()?.offsetWidth ?? 0;
     if (width)
       setRow((state) => {
         state.frozen = width;
+        state.frozenRow = rowWidth;
       });
   };
   const unfreeze = () => {
     if (row.frozen)
       setRow((state) => {
         state.frozen = 0;
+        state.frozenRow = 0;
       });
   };
 

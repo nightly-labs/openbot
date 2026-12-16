@@ -92,3 +92,21 @@ maximize, an agent change with the panel open and closed, and the side question 
 
 An agent change closes Agent settings, Files, and a file preview (`resetPanelsForAgent` in
 `conversation-scope.ts`). The tabs stay. When the panel stays open, it then shows the last tab again.
+
+## File links
+
+A click on a file or folder link in a chat opens it in a file tab. What the person can open does not
+depend on the agent's access. The access setting limits what the agent itself can change, not what
+its user can view.
+
+- On this computer, a link opens any file or folder that the OpenBot process can read, also for a
+  Workspace only agent (`resolveLocalWorkspaceFile` and `listLocalWorkspaceDirectory` in
+  `agent-service.ts`). A relative link still finds a file in the agent's added folders.
+  "Open file externally" shows a file outside the workspace in Finder or Explorer; it does not run it.
+- An owner or admin on a joined computer opens files the same way through `/v1/workspace-files`.
+  A folder list from a joined computer (`route-workspace-directory.ts`) still shows only the workspace.
+- A read with `exactPath`, such as an inline picture that loads with no click, keeps the agent's
+  limits: the workspace and the added folders, or all files with Full access.
+- Other members read only the agent's workspace (`resolveWorkspaceFile`).
+
+`scripts/workspace-file-viewer-access-e2e.ts` checks these rules with a real host.

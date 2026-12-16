@@ -663,7 +663,6 @@
   height: var(--openbot-icon-sm);
   flex: none;
   color: var(--openbot-text-muted);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .crm-filter-search .crm-filter-search-input,
@@ -1444,7 +1443,6 @@
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
   stroke: var(--openbot-bg-control);
-  stroke-width: 2.5;
 }
 
 .crm-field dt:has(.crm-private-mark) {

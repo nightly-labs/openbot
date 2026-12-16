@@ -14,8 +14,8 @@ import { isBoundedString, isIdentifier, isNullableBoundedString } from "./ipc-bo
 import { isBoolean, isDynamicRecord, isNumber, isString } from "./runtime-values";
 
 export const INSTANCE_TRANSFER_LIMITS = {
-  archiveBytes: 2 * 1024 ** 3 - 1,
-  files: 50_000,
+  archiveBytes: 64 * 1024 ** 3,
+  files: 500_000,
   appVersion: 64,
 } as const;
 
@@ -72,6 +72,7 @@ export interface ApplyInstanceTransferInput {
 export interface CopyInstanceAgentsInput {
   fromServerId: string;
   agentIds: string[];
+  includeFiles?: boolean;
 }
 
 export interface InstanceTransferUploadProgress {
@@ -121,7 +122,7 @@ function isUniqueList<T extends string>(
 
 export function parseExportInstanceInput(value: unknown): ExportInstanceInput {
   const input = record(value, "export request");
-  if (!isUniqueList(input.agentIds, INPUT_LIMITS.agents, isIdentifier) || input.agentIds.length === 0)
+  if (!isUniqueList(input.agentIds, INPUT_LIMITS.hostAgents, isIdentifier) || input.agentIds.length === 0)
     invalid("agent selection");
   if (!isBoolean(input.includeFiles) || !isBoolean(input.includeSettings)) invalid("export request");
   for (const key of ["includeHistory", "includeChannelMessages", "includeServerPreferences"] as const)
@@ -139,7 +140,7 @@ export function parseExportInstanceInput(value: unknown): ExportInstanceInput {
 export function parseApplyInstanceTransferInput(value: unknown): ApplyInstanceTransferInput {
   const input = record(value, "import request");
   if (!isIdentifier(input.token)) invalid("import token");
-  if (!isUniqueList(input.keys, INPUT_LIMITS.agents, isAgentImportKey)) invalid("agent selection");
+  if (!isUniqueList(input.keys, INPUT_LIMITS.hostAgents, isAgentImportKey)) invalid("agent selection");
   if (!isBoolean(input.includeSettings)) invalid("import request");
   if (input.includeServerPreferences !== undefined && !isBoolean(input.includeServerPreferences))
     invalid("import request");
@@ -156,9 +157,14 @@ export function parseApplyInstanceTransferInput(value: unknown): ApplyInstanceTr
 export function parseCopyInstanceAgentsInput(value: unknown): CopyInstanceAgentsInput {
   const input = record(value, "copy request");
   if (!isIdentifier(input.fromServerId)) invalid("source server");
-  if (!isUniqueList(input.agentIds, INPUT_LIMITS.agents, isIdentifier) || input.agentIds.length === 0)
+  if (!isUniqueList(input.agentIds, INPUT_LIMITS.hostAgents, isIdentifier) || input.agentIds.length === 0)
     invalid("agent selection");
-  return { fromServerId: input.fromServerId, agentIds: input.agentIds };
+  if (input.includeFiles !== undefined && !isBoolean(input.includeFiles)) invalid("copy request");
+  return {
+    fromServerId: input.fromServerId,
+    agentIds: input.agentIds,
+    ...(input.includeFiles === false ? { includeFiles: false } : {}),
+  };
 }
 
 function decodeTransferAgent(value: unknown): InstanceTransferAgent {
@@ -189,7 +195,7 @@ function decodeTransferAgent(value: unknown): InstanceTransferAgent {
 
 export function decodeInstanceTransferSummary(value: unknown): InstanceTransferSummary {
   const summary = record(value, "transfer summary");
-  if (!Array.isArray(summary.agents) || summary.agents.length > INPUT_LIMITS.agents) invalid("transfer summary");
+  if (!Array.isArray(summary.agents) || summary.agents.length > INPUT_LIMITS.hostAgents) invalid("transfer summary");
   return { agents: summary.agents.map(decodeTransferAgent) };
 }
 
@@ -207,7 +213,7 @@ export function decodeInstanceTransferPreview(value: unknown): InstanceTransferP
     !isBoundedString(preview.appVersion, INSTANCE_TRANSFER_LIMITS.appVersion) ||
     !isNullableBoundedString(preview.exportedAt, 64) ||
     !Array.isArray(preview.agents) ||
-    preview.agents.length > INPUT_LIMITS.agents ||
+    preview.agents.length > INPUT_LIMITS.hostAgents ||
     !isBoolean(preview.hasSettings)
   )
     invalid("transfer preview");

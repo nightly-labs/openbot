@@ -19,10 +19,16 @@ export default function ServerSettingsLayout() {
       <Stack.Screen name="owner-transfer" options={{ title: t("mobile.server.route.ownerTransfer") }} />
       <Stack.Screen name="roles" options={{ title: t("mobile.server.route.roles") }} />
       <Stack.Screen name="role" options={{ title: t("mobile.server.route.role") }} />
+      <Stack.Screen name="role-agents" options={{ title: t("mobile.server.roles.addAgents") }} />
+      <Stack.Screen name="role-name" options={{ title: t("mobile.server.roles.create") }} />
+      <Stack.Screen name="openbot-mcp" options={{ title: t("mobile.server.incomingMcp.title") }} />
       <Stack.Screen name="audit" options={{ title: t("mobile.server.route.audit") }} />
       <Stack.Screen name="timezone" options={{ title: t("mobile.server.route.timezone") }} />
       <Stack.Screen name="signal-home" options={{ title: t("mobile.server.route.signalHome") }} />
       <Stack.Screen name="agents" options={{ title: t("mobile.server.route.agents") }} />
+      <Stack.Screen name="agent-default" options={{ title: t("mobile.server.route.agents") }} />
+      <Stack.Screen name="agent-setting" options={{ title: t("mobile.server.route.agents") }} />
+      <Stack.Screen name="agent-credit-limit" options={{ title: t("mobile.settings.credits.title") }} />
       <Stack.Screen name="voice-model" options={{ title: t("mobile.server.route.voiceModel") }} />
       <Stack.Screen name="connector" options={{ title: t("mobile.server.route.connectors") }} />
       <Stack.Screen
@@ -36,6 +42,9 @@ export default function ServerSettingsLayout() {
       <Stack.Screen name="storage" options={{ title: t("mobile.server.route.storage") }} />
       <Stack.Screen name="storage-files" options={{ title: t("mobile.server.route.storageFiles") }} />
       <Stack.Screen name="sites" options={{ title: t("mobile.server.route.sites") }} />
+      <Stack.Screen name="google-apps" options={{ title: t("mobile.server.route.googleApps") }} />
+      <Stack.Screen name="google-apps-limit" options={{ title: t("mobile.server.route.googleApps") }} />
+      <Stack.Screen name="credits-move" options={{ title: t("mobile.settings.credits.move.title") }} />
       <Stack.Screen name="providers" options={{ title: t("mobile.server.route.providers") }} />
       <Stack.Screen name="provider" options={{ title: t("mobile.server.route.provider") }} />
       <Stack.Screen name="provider-models" options={{ title: t("mobile.server.route.providerModels") }} />
@@ -48,6 +57,7 @@ export default function ServerSettingsLayout() {
       <Stack.Screen name="provider-environment" options={{ title: t("mobile.server.environment.title") }} />
       <Stack.Screen name="mcp-server" options={{ title: t("mobile.server.route.mcpServer") }} />
       <Stack.Screen name="mcp-server-agents" options={{ title: t("mobile.server.mcp.access.agents") }} />
+      <Stack.Screen name="logo" options={{ title: t("mobile.server.settings.logo") }} />
       <Stack.Screen name="crop-logo" options={{ title: t("mobile.server.route.cropLogo") }} />
       <Stack.Screen name="vault" options={{ title: t("mobile.server.route.vault") }} />
       <Stack.Screen name="vault-item" options={{ title: t("mobile.server.route.vault") }} />

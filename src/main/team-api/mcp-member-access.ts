@@ -1,12 +1,14 @@
 import {
   canAdministerServer,
+  MASKED_MCP_SECRET,
   type McpAccessLevel,
+  type McpKeyValue,
   type McpServerConfig,
   type TeamMemberSummary,
 } from "@openbot/contracts/ipc";
 import { MCP_MEMBER_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import { sourceText } from "@openbot/i18n/source";
-import { mcpOAuthAccountKey } from "../../backend/mcp-oauth-provider";
+import { mcpOAuthAccountKey, normalizeResource } from "../../backend/mcp-oauth-provider";
 import type { TeamApiMcpServerOwners } from "./dependencies";
 import { HttpError } from "./http-error";
 import { requireAdmin } from "./request-helpers";
@@ -33,7 +35,48 @@ export function requireOwnMcpServer(access: McpMemberAccess, mcpServerId: string
 }
 
 export function visibleMcpServers(access: McpMemberAccess, servers: McpServerConfig[]): McpServerConfig[] {
-  return access ? servers.filter((server) => seesMcpServer(access, server.id)) : servers;
+  if (!access) return servers;
+  return servers.flatMap((server) => {
+    const level = memberLevel(access, server.id);
+    if (level === "none") return [];
+    return level === "manage" ? [server] : [maskedMcpServer(server)];
+  });
+}
+
+function maskedMcpServer(server: McpServerConfig): McpServerConfig {
+  return { ...server, env: maskedPairs(server.env), headers: maskedPairs(server.headers) };
+}
+
+function maskedPairs(pairs: readonly McpKeyValue[]): McpKeyValue[] {
+  return pairs.map(({ key, value }) => ({ key, value: value ? MASKED_MCP_SECRET : value }));
+}
+
+export function restoreMaskedMcpSecrets(config: McpServerConfig, servers: readonly McpServerConfig[]): McpServerConfig {
+  const stored = servers.find((server) => server.id === config.id);
+  if (!stored) return config;
+  return {
+    ...config,
+    env: restoredPairs(config.env, stored.env),
+    headers: restoredPairs(config.headers, stored.headers),
+  };
+}
+
+function restoredPairs(sent: readonly McpKeyValue[], stored: readonly McpKeyValue[]): McpKeyValue[] {
+  return sent.map((pair) => {
+    if (pair.value !== MASKED_MCP_SECRET) return pair;
+    const kept = stored.find((candidate) => candidate.key === pair.key);
+    return kept ? { key: pair.key, value: kept.value } : pair;
+  });
+}
+
+export function mcpTestConfig(
+  access: McpMemberAccess,
+  servers: readonly McpServerConfig[],
+  config: McpServerConfig,
+): McpServerConfig {
+  const stored = servers.find((server) => server.id === config.id);
+  if (stored && access && memberLevel(access, stored.id) !== "manage") return stored;
+  return restoreMaskedMcpSecrets(config, servers);
 }
 
 export function seesMcpServer(access: McpMemberAccess, mcpServerId: string): boolean {
@@ -42,10 +85,10 @@ export function seesMcpServer(access: McpMemberAccess, mcpServerId: string): boo
 
 export function seesMcpAddress(access: McpMemberAccess, servers: readonly McpServerConfig[], url: string): boolean {
   if (!access) return true;
-  const key = signInKey(url);
+  const address = serverAddress(url);
   return !servers.some(
     (server) =>
-      server.transport === "http" && signInKey(server.url) === key && memberLevel(access, server.id) === "none",
+      server.transport === "http" && serverAddress(server.url) === address && memberLevel(access, server.id) === "none",
   );
 }
 
@@ -101,6 +144,10 @@ export function mcpSignInSharedWithOthers(
 
 function signInKey(url: string): string {
   return mcpOAuthAccountKey(url) ?? url;
+}
+
+function serverAddress(url: string): string {
+  return normalizeResource(url) ?? url;
 }
 
 function notYours(): HttpError {

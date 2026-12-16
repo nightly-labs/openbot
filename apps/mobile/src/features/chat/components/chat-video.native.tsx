@@ -4,21 +4,32 @@ import * as Sharing from "expo-sharing";
 import { createVideoPlayer, type VideoThumbnail } from "expo-video";
 import { Button, Skeleton, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Play from "lucide-react-native/icons/play";
-import VideoOff from "lucide-react-native/icons/video-off";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, useWindowDimensions, View } from "react-native";
-import Animated, { type CSSTransitionProperties, cubicBezier } from "react-native-reanimated";
+import Animated, {
+  type CSSTransitionProperties,
+  cubicBezier,
+  useAnimatedRef,
+  useAnimatedStyle,
+  useSharedValue,
+} from "react-native-reanimated";
 import { supportLog } from "@/features/support/model/support-log";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
+import { inShareSheetTurn } from "@/shared/lib/share-sheet-turn";
 import { type MobileText, useText } from "@/shared/lib/text";
+import { Play, VideoOff } from "@/shared/ui/icons";
 import { attachmentFrame, FILL, FRAME_RADIUS, MAX_FRAME_WIDTH } from "../model/attachment-frame";
 import { playbackTime } from "../model/playback-time";
 import { shareTypeOptions } from "../model/share-file-type";
-import { knownImageDimensions, rememberImageDimensions, showFileFailure } from "./attachment-preview";
+import {
+  knownImageDimensions,
+  PhotosAccessDenied,
+  rememberImageDimensions,
+  showFileFailure,
+} from "./attachment-preview";
 import { useListSettled } from "./use-list-settled";
-import { useMediaDownloadedBytes, useMediaFile } from "./use-media-file";
+import { mediaFileErrorText, useMediaDownloadedBytes, useMediaFile } from "./use-media-file";
 import { VideoDownloadRing } from "./video-download-ring";
 import { VideoViewer } from "./video-viewer";
 
@@ -146,7 +157,9 @@ export function shareMediaFile(uri: string, attachment: AttachmentSummary, text:
   return runFileAction(
     async () => {
       if (!(await Sharing.isAvailableAsync())) throw new Error(text.t("mobile.chat.attachment.sharingUnavailable"));
-      await Sharing.shareAsync(uri, { ...shareTypeOptions(uri, attachment.mimeType), dialogTitle: attachment.name });
+      await inShareSheetTurn(() =>
+        Sharing.shareAsync(uri, { ...shareTypeOptions(uri, attachment.mimeType), dialogTitle: attachment.name }),
+      );
     },
     text.t("mobile.chat.attachment.openFailed"),
     text,
@@ -165,7 +178,7 @@ export function ChatVideoAttachment({
   unknownRatio?: number;
 }) {
   const text = useText();
-  const { t, format, sourceText } = text;
+  const { t, format } = text;
   const muted = useThemeColor("muted");
   const { width } = useWindowDimensions();
   const settled = useListSettled();
@@ -175,6 +188,9 @@ export function ChatVideoAttachment({
   const [posterLoaded, setPosterLoaded] = useState(false);
   const [viewing, setViewing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const origin = useAnimatedRef();
+  const hiddenSource = useSharedValue(false);
+  const hiddenStyle = useAnimatedStyle(() => ({ opacity: hiddenSource.get() ? 0 : 1 }));
   const maxWidth = Math.min(MAX_FRAME_WIDTH, width - 80);
   const posterWidth = poster?.thumbnail.width;
   const posterHeight = poster?.thumbnail.height;
@@ -188,9 +204,11 @@ export function ChatVideoAttachment({
   const live = useMediaDownloadedBytes(serverId, attachment.id);
   const [lastReceived, setLastReceived] = useState<number | null>(null);
   if (live !== null && live !== lastReceived) setLastReceived(live);
+  else if (live === null && failed && lastReceived !== null) setLastReceived(null);
   const received = live ?? (uri || failed ? null : lastReceived);
   const downloads = lastReceived !== null;
-  const loading = !uri && !failed && received !== null;
+  const waiting = !uri && !failed;
+  const loading = waiting && received !== null;
   const progress = uri ? 1 : received !== null && attachment.size > 0 ? Math.min(1, received / attachment.size) : 0;
   const percent = Math.floor(progress * 100);
   const finishing = loading && received !== null && received >= attachment.size;
@@ -210,8 +228,7 @@ export function ChatVideoAttachment({
       async () => {
         const MediaLibrary = await import("expo-media-library").catch(() => null);
         if (!MediaLibrary) throw new Error(t("mobile.chat.attachment.photosNeedUpdate"));
-        if (!(await MediaLibrary.requestPermissionsAsync(true, ["video"])).granted)
-          throw new Error(t("mobile.chat.video.photosPermission"));
+        if (!(await MediaLibrary.requestPermissionsAsync(true, ["video"])).granted) throw new PhotosAccessDenied();
         await MediaLibrary.Asset.create(uri);
       },
       t("mobile.chat.video.saveFailed"),
@@ -223,21 +240,25 @@ export function ChatVideoAttachment({
 
   return (
     <View className={`max-w-full gap-2 ${alignment === "right" ? "items-end" : "items-start"}`}>
-      <View
+      <Animated.View
+        ref={origin}
         className="bg-control"
-        style={{
-          width: frame.width,
-          height: frame.height,
-          maxWidth: "100%",
-          borderRadius: FRAME_RADIUS,
-          borderCurve: "continuous",
-          overflow: "hidden",
-        }}
+        style={[
+          {
+            width: frame.width,
+            height: frame.height,
+            maxWidth: "100%",
+            borderRadius: FRAME_RADIUS,
+            borderCurve: "continuous",
+            overflow: "hidden",
+          },
+          hiddenStyle,
+        ]}
       >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={
-            loading
+            waiting
               ? t("mobile.chat.video.loading", { name: attachment.name })
               : t("mobile.chat.video.play", { name: attachment.name })
           }
@@ -260,7 +281,7 @@ export function ChatVideoAttachment({
             <View className="items-center justify-center gap-2 p-3" style={FILL}>
               <VideoOff size={24} color={String(muted)} />
               <Typography.Paragraph type="body-xs" align="center" className="text-muted">
-                {query.error ? sourceText(query.error.message) : t("mobile.chat.attachment.unavailable")}
+                {query.error ? mediaFileErrorText(query.error, text) : t("mobile.chat.attachment.unavailable")}
               </Typography.Paragraph>
             </View>
           ) : (
@@ -287,19 +308,19 @@ export function ChatVideoAttachment({
               <View pointerEvents="none" className="items-center justify-center" style={FILL}>
                 <Animated.View
                   className="absolute size-14 items-center justify-center rounded-full bg-black/50"
-                  style={{ opacity: loading ? 1 : 0, transform: [{ scale: swapScale(loading) }], ...SWAP_OUT }}
+                  style={{ opacity: waiting ? 1 : 0, transform: [{ scale: swapScale(waiting) }], ...SWAP_OUT }}
                 >
-                  {finishing ? (
-                    <ActivityIndicator color="white" />
-                  ) : (
+                  {loading && !finishing ? (
                     <Typography.Paragraph type="body-sm" className="font-semibold text-white" style={TABULAR}>
                       {format.percent(percent / 100)}
                     </Typography.Paragraph>
+                  ) : (
+                    <ActivityIndicator color="white" />
                   )}
                 </Animated.View>
                 <Animated.View
                   className="size-14 items-center justify-center rounded-full bg-black/50"
-                  style={{ opacity: loading ? 0 : 1, transform: [{ scale: swapScale(!loading) }], ...SWAP_IN }}
+                  style={{ opacity: waiting ? 0 : 1, transform: [{ scale: swapScale(!waiting) }], ...SWAP_IN }}
                 >
                   <Play size={26} color="white" fill="white" style={PLAY_OFFSET} />
                 </Animated.View>
@@ -323,7 +344,7 @@ export function ChatVideoAttachment({
             </>
           )}
         </Pressable>
-      </View>
+      </Animated.View>
       {failed ? (
         <Button variant="ghost" size="sm" onPress={() => void query.refetch()}>
           <Button.Label>{t("mobile.chat.video.retry")}</Button.Label>
@@ -333,6 +354,11 @@ export function ChatVideoAttachment({
         <VideoViewer
           uri={uri}
           name={attachment.name}
+          size={poster?.thumbnail ?? knownImageDimensions(attachment.id)}
+          poster={poster?.thumbnail ?? null}
+          origin={origin}
+          originRadius={FRAME_RADIUS}
+          hiddenSource={hiddenSource}
           busy={busy}
           onShare={() => void share()}
           onSave={saveToPhotos}

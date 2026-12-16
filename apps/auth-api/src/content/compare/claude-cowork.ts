@@ -6,15 +6,14 @@ const CLAUDE_HELP = "https://support.claude.com/en/articles";
 export const CLAUDE_COWORK_COMPARISON: Comparison = {
   rival: { name: "Claude Cowork", mark: "claude-cowork" },
   answer:
-    "Choose OpenBot if you want your agents on your own computer, with Claude and the other AI plans you already pay for, such as ChatGPT, Gemini or Grok: the app is free. Choose Claude Cowork if you use only Claude, and you want an agent in Anthropic's cloud that keeps working with no computer of yours on.",
+    "Choose OpenBot if you want your agents on your own computer, with Claude and the other AI plans you already pay for, such as ChatGPT, Gemini or Grok. The app is free for noncommercial use. Choose Claude Cowork if you use only Claude, and you want an agent in Anthropic's cloud that keeps working with no computer of yours on.",
   chooseOpenBot: [
     "You want Claude, ChatGPT, Gemini, Grok, Cursor, Cline, Muse Code and Pi agents in one team, or your own model.",
     "Your files and chats must stay on your own computer, not in Anthropic's cloud.",
     "You want a team of agents that give work to each other, each with its own job.",
-    "You want a free app, and source code that you can read.",
+    "You want to use the app for free for noncommercial work and read its source code.",
   ],
-  rivalPlans:
-    "Claude Cowork uses only Claude models. It needs a paid Claude plan: Pro from $17 a month, Max from $100, Team from $20 a seat, or Enterprise.",
+  rivalPlans: "Claude Cowork uses Claude models and is available with Pro, Max, Ultra, Team and Enterprise plans.",
   chooseRival: [
     "You use only Claude, and you already pay for a Claude plan.",
     "You want an agent that works in the cloud, with no computer of yours to keep on.",
@@ -34,7 +33,7 @@ export const CLAUDE_COWORK_COMPARISON: Comparison = {
       topic: "Where agents work",
       openbot: "On the computer that runs OpenBot.",
       rival:
-        "In Anthropic's cloud. From 6 October 2026, new tasks on Pro and Max run only in the cloud; tasks already started on your computer stay there.",
+        "New tasks in the unified Claude experience run in Anthropic's cloud. Some Team or Enterprise organizations with a separate Cowork experience can run desktop sessions in a local virtual machine.",
       better: "openbot",
     },
     {
@@ -48,14 +47,14 @@ export const CLAUDE_COWORK_COMPARISON: Comparison = {
       topic: "Remote access",
       openbot: OPENBOT_TEXT.remote,
       rival:
-        "Start, steer and review tasks from the Claude apps for iPhone and Android or the web, in beta. Sessions and files are saved to your Claude account.",
+        "Use the unified Claude experience on web, desktop or mobile where your plan and workspace allow it. Cloud sessions let you start work on one device and follow it on another.",
     },
     {
       icon: "refresh",
       topic: "Backup models",
       openbot: OPENBOT_TEXT.backupModels,
       rival:
-        "Claude models only. Claude changes the model only when a safety check flags a message. When you reach a limit, you wait or pay for usage credits.",
+        "Claude models only. Available models and limits depend on your plan. Some plans let you buy usage credits.",
       better: "openbot",
     },
     {
@@ -78,7 +77,7 @@ export const CLAUDE_COWORK_COMPARISON: Comparison = {
       topic: "Chat apps",
       openbot: OPENBOT_TEXT.chatApps,
       rival:
-        "Cowork has no chat app. Claude Tag, a separate Anthropic product for Team and Enterprise plans, works in Slack.",
+        "Claude Tag lets eligible Team and Enterprise users talk to Claude in Slack. Cowork can also use the Microsoft 365 connector when the workspace allows it.",
       better: "openbot",
     },
     {
@@ -91,8 +90,7 @@ export const CLAUDE_COWORK_COMPARISON: Comparison = {
     {
       icon: "lock",
       topic: "Your data",
-      openbot:
-        "Workspaces, chats and files stay in a database on your computer. The provider you choose gets the requests you send. Product analytics, with no chat content, are on by default and linked to your account when you sign in; you can turn them off.",
+      openbot: OPENBOT_TEXT.privacy,
       rival:
         "Cloud sessions and their files are saved to your Claude account; local files that a cloud session opens are processed on Anthropic's servers. On Pro and Max, you can opt out of model training.",
       better: "openbot",
@@ -103,7 +101,7 @@ export const CLAUDE_COWORK_COMPARISON: Comparison = {
       openbot:
         "Free for noncommercial use; commercial use needs a license. Your agents use the plans you already pay for.",
       rival:
-        "Needs a paid Claude plan: Pro from $17 a month, Max from $100, Team from $20 a seat, or Enterprise. Cowork uses your limits faster than chat.",
+        "Needs a paid Claude plan. Pro starts at $17 a month with annual billing, Max is $100 a month and Ultra is $200 a month. Team and Enterprise also include Cowork.",
       better: "openbot",
     },
     {
@@ -118,7 +116,7 @@ export const CLAUDE_COWORK_COMPARISON: Comparison = {
       topic: "Apps",
       openbot: OPENBOT_TEXT.apps,
       rival:
-        "The Claude desktop app for macOS and Windows, and Linux in beta. The Claude apps for iPhone and Android and the web, in beta.",
+        "The Claude desktop app for macOS and Windows, and Linux in beta, plus the web and Claude apps for iPhone and Android where available.",
     },
     {
       icon: "code",
@@ -130,27 +128,27 @@ export const CLAUDE_COWORK_COMPARISON: Comparison = {
     },
   ],
   intro:
-    "Claude Cowork is Anthropic's agent for work beyond code, built on the same agentic approach as Claude Code. It started in January 2026 as a research preview on the Mac, and on 16 September 2026 Anthropic started to roll it into Claude itself, first for Pro and Max. OpenBot also works with your Claude plan: Claude Code is one of its agents. The difference is where the agents run and how many providers you can use. Claude Cowork runs in Anthropic's cloud with Claude only. OpenBot runs a team of agents on your own computer, with Claude and the other AI plans you choose.",
+    "Claude Cowork is Anthropic's agent for knowledge work. The unified Claude experience combines chat and Cowork and is available to eligible Team and Enterprise workspaces. It is also rolling out to paid personal plans. OpenBot runs teams of agents on a computer or server you choose and lets you connect Claude Code and other providers.",
   sections: [
     {
       title: "Models and the plans you pay for",
       openbot: OPENBOT_TEXT.plansSection,
       rival:
-        "Claude Cowork runs on Claude models, and it is available on the paid Claude plans: Pro, Max, Team and Enterprise. Companies can also use it through Amazon Bedrock, Google Cloud or Microsoft Foundry. Anthropic describes no way to use models from other companies. Cowork uses your plan's limits faster than chat.",
+        "Cowork uses Claude models and is available on Pro, Max, Ultra, Team and Enterprise. Model access, usage and purchase options depend on the plan.",
       better: "openbot",
     },
     {
       title: "Where the work happens",
       openbot: OPENBOT_TEXT.workSection,
       rival:
-        "Claude Cowork sessions run in the cloud by default: the agent loop and the code run on Anthropic's servers, and sessions and files are saved to your Claude account. They keep working when you close your laptop, and scheduled tasks run with no device online. Existing desktop setups can still run sessions locally, in a Linux virtual machine on your computer, but from 6 October 2026, new tasks on Pro and Max run only in the cloud. On Team plans, cloud sessions are on by default; on Enterprise, an owner turns them on.",
+        "Cloud tasks run on Anthropic's servers and can continue when you close the app. Some Team and Enterprise organizations that keep chat and Cowork separate can run Cowork tasks in a local virtual machine with Claude Desktop. That mode needs your computer on.",
       better: "openbot",
     },
     {
       title: "Phones and remote access",
       openbot: OPENBOT_TEXT.phonesSection,
       rival:
-        "Claude Cowork runs on the web and in the Claude apps for iPhone and Android, in beta, on Pro, Max and Team plans, and on Enterprise plans where an admin turns it on. You start a task on one device, steer it from another, and pick up the result anywhere, because the session runs in Anthropic's cloud.",
+        "With the unified Claude experience, you can start and follow cloud tasks on web, desktop, iPhone or Android. Availability depends on your plan and workspace settings.",
     },
     {
       title: "How agents work as a team",
@@ -160,8 +158,7 @@ export const CLAUDE_COWORK_COMPARISON: Comparison = {
     },
     {
       title: "Data and privacy",
-      openbot:
-        "OpenBot keeps workspaces, conversations, attachments and browser data in a SQLite database on the computer that runs it. OpenBot keeps no other copy. On a hosted OpenBot server, the database is on that server in the EU. An account holds your profile, team memberships, invitations, sign-in sessions, the settings that let devices find each other, and any agent templates that you publish. Product analytics, which never include chat content, are on by default and linked to your account when you sign in; you can turn them off in Settings.",
+      openbot: OPENBOT_TEXT.privacySection,
       rival:
         "Cloud sessions and their files are saved to your Claude account. Local files that a cloud session opens through the desktop app are processed on Anthropic's servers, not only on your computer. On Pro and Max, you can opt out of model training; if you allow it, Anthropic can keep your data for up to 5 years. A deleted conversation leaves Anthropic's storage within 30 days.",
       better: "openbot",
@@ -176,27 +173,27 @@ export const CLAUDE_COWORK_COMPARISON: Comparison = {
     {
       question: "Why choose OpenBot over Claude Cowork?",
       answer:
-        "Your agents can use Claude, ChatGPT, Gemini or Grok, or your own model, and they work together as a team. OpenBot keeps your workspaces, chats and files on your own computer. The app is free, and its source code is on GitHub. Claude Cowork is the better fit when you use only Claude and want an agent with no computer of yours to keep on.",
+        "Your agents can use Claude, ChatGPT, Gemini or Grok, or your own model, and they work together as a team. OpenBot keeps your workspaces, chats and files on your own computer. The app is free for noncommercial use, and its source code is on GitHub. Claude Cowork is the better fit when you use only Claude and want an agent with no computer of yours to keep on.",
     },
     {
       question: "Can I use my Claude plan with OpenBot?",
       answer:
-        "Yes. OpenBot runs Claude Code with your own Claude plan, so the Claude plan that you pay for works in OpenBot too. Next to it, Codex uses your ChatGPT plan, Gemini a Google AI Pro or Ultra plan, Grok CLI your Grok account or an xAI API key, Cursor CLI your Cursor plan, Cline your Cline account, and Muse Code your Meta account. When a plan reaches its limit, an agent can move to a backup model on another provider. OpenBot adds no charge of its own.",
+        "Yes. OpenBot runs Claude Code with your own Claude plan, so the Claude plan that you pay for works in OpenBot too. Next to it, Codex uses your ChatGPT plan, Gemini a Google AI Pro or Ultra plan, Grok CLI your Grok account or an xAI API key, Cursor CLI your Cursor plan, Cline your Cline account, and Muse Code your Meta account. When a plan reaches its limit, an agent can move to a backup model on another provider. Provider usage, optional OpenBot services and commercial licensing have separate costs.",
     },
     {
       question: "Is Claude Cowork still a separate product?",
       answer:
-        "It is becoming part of Claude. On 16 September 2026, Anthropic started to merge Cowork and chat into one Claude, first on Pro and Max, with more plans to follow. You start a Cowork task from the same message box as a chat.",
+        "The unified Claude experience combines chat and Cowork and is generally available to eligible Team and Enterprise workspaces. The rollout also covers paid personal plans. Some organizations still keep chat and Cowork separate.",
     },
     {
       question: "Does Claude Cowork run on my computer?",
       answer:
-        "By default, no: sessions run in Anthropic's cloud, and local files that a session opens are processed on Anthropic's servers. From 6 October 2026, new tasks on Pro and Max run only in the cloud; tasks already started in a virtual machine on your computer stay there.",
+        "Cloud tasks run on Anthropic's servers. Team or Enterprise organizations that keep chat and Cowork separate can still use the local virtual machine mode where available in Claude Desktop.",
     },
     {
       question: "Is Claude Cowork free?",
       answer:
-        "No. Claude Cowork needs a paid Claude plan: Pro costs $17 a month with annual billing or $20 monthly, Max $100 or $200 a month, and Team $20 or $25 a seat for standard seats. OpenBot is free for noncommercial use, and it uses the plans you already pay for.",
+        "Cowork needs a paid Claude plan. Pro costs $20 a month, or about $17 a month with annual billing. Max costs $100 a month and Ultra costs $200 a month. Cowork is also available on Team and Enterprise. OpenBot is free for noncommercial use.",
     },
     {
       question: "Do agents keep working when my laptop is closed?",
@@ -210,6 +207,7 @@ export const CLAUDE_COWORK_COMPARISON: Comparison = {
     },
   ],
   sources: [
+    { label: "OpenBot hosted servers", url: OPENBOT_LINKS.hostedServers },
     { label: "Claude Cowork", url: "https://claude.com/product/cowork" },
     { label: "Claude Cowork and chat are now one Claude", url: "https://claude.com/blog/cowork-is-now-claude" },
     { label: "Claude Cowork for enterprise", url: "https://claude.com/blog/cowork-for-enterprise" },
@@ -270,8 +268,12 @@ export const CLAUDE_COWORK_COMPARISON: Comparison = {
     },
     { label: "Claude voice mode", url: "https://support.claude.com/en/articles/11101966-use-voice-mode" },
     { label: "Claude Tag overview", url: "https://claude.com/docs/claude-tag/overview" },
+    {
+      label: "Microsoft 365 connector for Claude",
+      url: "https://support.claude.com/en/articles/12542951-set-up-the-microsoft-365-connector",
+    },
     { label: "OpenBot privacy notes", url: OPENBOT_LINKS.privacy },
     { label: "OpenBot source code", url: OPENBOT_LINKS.repository },
   ],
-  checkedAt: "2026-10-02",
+  checkedAt: "2026-11-29",
 };

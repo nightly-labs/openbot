@@ -1,3 +1,4 @@
+import { isScreenAskShortcut } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import {
   isTalkKeyCode,
@@ -22,7 +23,8 @@ export const SHORTCUT_COMMANDS = [
   "showShortcuts",
 ] as const;
 
-export type ShortcutCommand = (typeof SHORTCUT_COMMANDS)[number];
+const ALL_SHORTCUT_COMMANDS = ["askScreen", ...SHORTCUT_COMMANDS] as const;
+export type ShortcutCommand = (typeof ALL_SHORTCUT_COMMANDS)[number];
 
 export interface ShortcutChord extends TalkKey {
   readonly code: string;
@@ -33,6 +35,7 @@ export type ShortcutOverrides = Partial<Record<ShortcutCommand, ShortcutChord>>;
 export interface ShortcutEnvironment {
   readonly platform: TalkKeyPlatform;
   readonly browser: boolean;
+  readonly development?: boolean;
 }
 
 type ShortcutModifiers = Partial<Pick<TalkKey, "ctrl" | "alt" | "shift" | "meta">> & { readonly primary?: true };
@@ -57,6 +60,10 @@ function both(code: string, modifiers: ShortcutModifiers): { mac: ShortcutChord;
 }
 
 const DEFAULTS: Record<ShortcutCommand, ShortcutDefaults> = {
+  askScreen: {
+    mac: chord("Space", { alt: true }, true),
+    other: chord("KeyQ", { alt: true }, false),
+  },
   newThread: both("KeyO", { primary: true, shift: true }),
   previousThread: both("ArrowUp", { alt: true, shift: true }),
   nextThread: both("ArrowDown", { alt: true, shift: true }),
@@ -71,6 +78,7 @@ const DEFAULTS: Record<ShortcutCommand, ShortcutDefaults> = {
 };
 
 export const SHORTCUT_TITLES: Record<ShortcutCommand, AppTextKey> = {
+  askScreen: "agent.screenAsk.title",
   newThread: "settings.shortcuts.command.newThread",
   previousThread: "settings.shortcuts.command.previousThread",
   nextThread: "settings.shortcuts.command.nextThread",
@@ -108,7 +116,9 @@ export function fixedShortcutChords(fixed: FixedShortcut, environment: ShortcutE
 
 export function defaultShortcut(command: ShortcutCommand, environment: ShortcutEnvironment): ShortcutChord {
   const defaults = DEFAULTS[command];
-  return environment.platform === "darwin" ? defaults.mac : defaults.other;
+  const shortcut = environment.platform === "darwin" ? defaults.mac : defaults.other;
+  if (command === "askScreen" && environment.development && !environment.browser) return { ...shortcut, shift: true };
+  return shortcut;
 }
 
 export function resolveShortcut(
@@ -132,6 +142,10 @@ function isFunctionKey(code: string): boolean {
 export function isValidShortcut(key: TalkKey): key is ShortcutChord {
   if (key.code === null || !isShortcutCode(key.code)) return false;
   return key.ctrl || key.alt || key.meta || isFunctionKey(key.code) || (key.shift && key.code === "Escape");
+}
+
+function validForCommand(command: ShortcutCommand, key: TalkKey): key is ShortcutChord {
+  return command === "askScreen" ? isScreenAskShortcut(key) : isValidShortcut(key);
 }
 
 const PRIMARY_RESERVED_CODES = new Set([
@@ -188,7 +202,7 @@ export function withShortcut(
   key: ShortcutChord | null,
 ): ShortcutOverrides {
   const next: ShortcutOverrides = {};
-  for (const name of SHORTCUT_COMMANDS) {
+  for (const name of ALL_SHORTCUT_COMMANDS) {
     const value = name === command ? key : overrides[name];
     if (value) next[name] = value;
   }
@@ -205,10 +219,12 @@ export function shortcutRefusal(
   key: TalkKey,
   overrides: ShortcutOverrides,
   environment: ShortcutEnvironment,
+  screenAskEnabled = false,
 ): ShortcutRefusal | null {
-  if (!isValidShortcut(key)) return { kind: "invalid" };
+  if (!validForCommand(command, key)) return { kind: "invalid" };
   if (isReservedShortcut(key, environment)) return { kind: "reserved" };
-  const owner = SHORTCUT_COMMANDS.find(
+  const commands = screenAskEnabled ? ALL_SHORTCUT_COMMANDS : SHORTCUT_COMMANDS;
+  const owner = commands.find(
     (other) => other !== command && sameShortcut(resolveShortcut(other, overrides, environment), key),
   );
   return owner ? { kind: "taken", command: owner } : null;
@@ -273,14 +289,14 @@ export function parseShortcutOverrides(value: string | null): ShortcutOverrides 
   if (typeof parsed !== "object" || parsed === null) return {};
   const overrides: ShortcutOverrides = {};
   for (const [name, entry] of Object.entries(parsed)) {
-    const command = SHORTCUT_COMMANDS.find((candidate) => candidate === name);
-    const key = command ? parseShortcutChord(entry) : null;
+    const command = ALL_SHORTCUT_COMMANDS.find((candidate) => candidate === name);
+    const key = command ? parseShortcutChord(command, entry) : null;
     if (command && key) overrides[command] = key;
   }
   return overrides;
 }
 
-function parseShortcutChord(value: unknown): ShortcutChord | null {
+function parseShortcutChord(command: ShortcutCommand, value: unknown): ShortcutChord | null {
   if (typeof value !== "object" || value === null || !("code" in value)) return null;
   const code = value.code;
   if (typeof code !== "string") return null;
@@ -291,11 +307,11 @@ function parseShortcutChord(value: unknown): ShortcutChord | null {
     meta: "meta" in value && value.meta === true,
     code,
   };
-  return isValidShortcut(key) ? key : null;
+  return validForCommand(command, key) ? key : null;
 }
 
 export function serializeShortcutOverrides(overrides: ShortcutOverrides): string {
-  const entries = SHORTCUT_COMMANDS.flatMap((command) => {
+  const entries = ALL_SHORTCUT_COMMANDS.flatMap((command) => {
     const key = overrides[command];
     return key ? [[command, { ctrl: key.ctrl, alt: key.alt, shift: key.shift, meta: key.meta, code: key.code }]] : [];
   });

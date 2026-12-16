@@ -115,12 +115,12 @@ export const messages = {
   "routine.history.ignored.filter": "Ignorada: los filtros no coinciden",
   "routine.history.ignored.inactive": "Ignorada: rutina en pausa",
   "routine.history.skipped": {
-    one: "Omitida: OpenBot estaba cerrado",
-    other: "{count} omitidas: OpenBot estaba cerrado",
+    one: "Omitida: no se ejecutó a la hora programada",
+    other: "{count} omitidas: no se ejecutaron a la hora programada",
   },
   "routine.history.skippedMore": {
-    one: "Más de {count} omitida: OpenBot estaba cerrado",
-    other: "Más de {count} omitidas: OpenBot estaba cerrado",
+    one: "Más de {count} omitida: no se ejecutaron a la hora programada",
+    other: "Más de {count} omitidas: no se ejecutaron a la hora programada",
   },
   "routine.history.ranLate": "Se ejecutó tarde a las {time}",
   "routine.history.range": "{from} – {until}",
@@ -288,6 +288,10 @@ export const messages = {
   "routine.webhook.urlPendingOffline": "Se muestra cuando el host se conecta al servidor de retransmisión.",
   "routine.webhook.relayOffline":
     "El host está desconectado. Las solicitudes a este endpoint fallan hasta que se conecte.",
+  "routine.webhook.hostRemoved":
+    "Este OpenBot se quitó de tu cuenta, así que este endpoint dejó de funcionar. Vuelve a conectarlo para obtener un endpoint nuevo y dáselo al remitente.",
+  "routine.webhook.connectAgain": "Volver a conectar",
+  "routine.webhook.connectAgainFailed": "No se pudo volver a conectar este OpenBot. Inténtalo de nuevo.",
   "routine.webhook.events": "Eventos",
   "routine.webhook.filterEvents": "Filtrar eventos",
   "routine.webhook.eventsAll": "Todos los eventos",
@@ -310,6 +314,10 @@ export const messages = {
   "routine.webhook.secretWarning": "Copia este secreto ahora. No se volverá a mostrar.",
   "routine.webhook.secretHidden": "Oculto",
   "routine.webhook.copySecret": "Copiar secreto",
+  "routine.webhook.secretUrl": "URL con secreto",
+  "routine.webhook.copySecretUrl": "Copiar URL con secreto",
+  "routine.webhook.secretUrlHint":
+    "Da esta URL a un remitente que no puede crear la firma de OpenBot, como Tally o Gumroad. Acepta cualquier cuerpo JSON o un cuerpo de formulario.",
   "routine.webhook.regenerateSecret": "Regenerar secreto de firma",
   "routine.webhook.regenerateTitle": "¿Regenerar el secreto de firma?",
   "routine.webhook.regenerateDescription":
@@ -343,6 +351,11 @@ export const messages = {
   "routine.settings.missedPolicy.runOnce": "Ejecutar una vez al abrir OpenBot",
   "routine.settings.runInThread": "Ejecutar en un hilo aparte",
   "routine.settings.runInSaveFailed": "La rutina está guardada, pero su ajuste de hilo aparte no. Inténtalo de nuevo.",
+  "routine.settings.checkScript.label": "Script de comprobación",
+  "routine.settings.checkScript.help":
+    "Antes de cada ejecución programada, OpenBot ejecuta este script de la carpeta de scripts del agente. Si el script no encuentra nada nuevo, la ejecución termina sin el modelo.",
+  "routine.settings.checkScript.remove": "Quitar script",
+  "routine.settings.checkScript.removeFailed": "No se quitó el script de comprobación. Inténtalo de nuevo.",
   "routine.settings.resultDestination": "Enviar respuestas a",
   "routine.settings.resultDestination.none": "Solo este chat",
   "routine.settings.resultDestination.place": "{connection} · {place}",
@@ -355,4 +368,12 @@ export const messages = {
   "routine.settings.discardDescription": "Se perderán los cambios no guardados de esta rutina.",
   "routine.settings.discardConfirm": "Descartar cambios",
   "routine.settings.keepEditing": "Seguir editando",
+  "routine.webhook.domainUse": "Usar tu propio dominio",
+  "routine.webhook.domainChange": "Cambiar dominio",
+  "routine.webhook.domainLabel": "Dominio del webhook",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "Un proxy en este dominio debe enviar cada solicitud sin cambios a hooks.openbot.run. Todos los endpoints de webhook de este servidor lo usan. Déjalo vacío para usar el predeterminado.",
+  "routine.webhook.domainChecking": "Comprobando el dominio…",
+  "routine.webhook.domainFailed": "No se pudo guardar el dominio.",
 } as const satisfies PartialTranslation<typeof source>;

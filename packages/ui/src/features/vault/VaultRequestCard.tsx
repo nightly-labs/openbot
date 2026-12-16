@@ -7,8 +7,9 @@ import {
 } from "@openbot/contracts/ui-blocks";
 import type { AppTextKey } from "@openbot/i18n";
 import { Button, CreditCard, Field, KeyRound, NativeSelect, UserRound } from "@openbot/ui";
-import { createSignal, createUniqueId, For, Match, onCleanup, Show, Switch, untrack } from "solid-js";
+import { createEffect, createSignal, createUniqueId, For, Match, onCleanup, Show, Switch, untrack } from "solid-js";
 import { useText } from "../../text";
+import { bindSecretFieldFocus } from "../conversation/ui-blocks/secret-field-focus";
 import { UiBlockCard } from "../conversation/ui-blocks/UiBlockCard";
 import {
   VAULT_BRAND_NAME,
@@ -36,6 +37,7 @@ export interface VaultRequestCardProps {
   busy?: boolean | undefined;
   onSave?: ((input: VaultSaveInput, scope?: string) => Promise<void>) | undefined;
   onSkip?: (() => void) | undefined;
+  onUnsavedKeyChange?: ((save: (() => Promise<boolean>) | undefined) => void) | undefined;
   elementRef?: ((element: HTMLElement | undefined) => void) | undefined;
 }
 
@@ -98,6 +100,7 @@ function ApiKeyRequestForm(props: {
   onScopeChange: (scope: string) => void;
   onSubmit: () => void;
 }) {
+  const { sourceText } = useText();
   return (
     <form
       id={props.formId}
@@ -122,12 +125,12 @@ function ApiKeyRequestForm(props: {
       </Field>
       <Show when={props.scope}>
         {(choice) => (
-          <Field label={choice().label}>
+          <Field label={sourceText(choice().label)}>
             <NativeSelect
               value={props.scopeChoice}
               onChange={(event) => props.onScopeChange(event.currentTarget.value)}
             >
-              <For each={choice().options}>{(option) => <option value={option}>{option}</option>}</For>
+              <For each={choice().options}>{(option) => <option value={option}>{sourceText(option)}</option>}</For>
             </NativeSelect>
           </Field>
         )}
@@ -137,19 +140,36 @@ function ApiKeyRequestForm(props: {
 }
 
 export function VaultRequestCard(props: VaultRequestCardProps) {
-  const { t, errorMessage } = useText();
+  const { t, errorMessage, sourceText } = useText();
   const [dialogOpen, setDialogOpen] = createSignal(false);
   const formId = createUniqueId();
   const [apiKey, setApiKey] = createSignal("");
   const [scopeChoice, setScopeChoice] = createSignal(untrack(() => props.scope?.value ?? ""));
   const [saveFailure, setSaveFailure] = createSignal<string>();
-  onCleanup(() => props.elementRef?.(undefined));
+  const [cardElement, setCardElement] = createSignal<HTMLElement>();
+  onCleanup(() => {
+    props.elementRef?.(undefined);
+    props.onUnsavedKeyChange?.(undefined);
+  });
   const pending = () => props.status === "pending";
   const keyForm = () => props.kind === "apiKey" && pending();
 
-  async function saveApiKey(): Promise<void> {
+  createEffect(
+    () => keyForm() && Boolean(props.onSave) && apiKey().trim() !== "",
+    (unsaved) => props.onUnsavedKeyChange?.(unsaved ? saveApiKey : undefined),
+  );
+
+  createEffect(
+    () => (keyForm() && props.onSave ? cardElement() : undefined),
+    (card) => {
+      if (!card) return;
+      return bindSecretFieldFocus(card, () => document.getElementById(formId)?.querySelector("input"));
+    },
+  );
+
+  async function saveApiKey(): Promise<boolean> {
     const save = props.onSave;
-    if (!save || props.busy || apiKey().trim() === "") return;
+    if (!save || !keyForm() || props.busy || apiKey().trim() === "") return false;
     setSaveFailure(undefined);
     try {
       await save(
@@ -157,8 +177,10 @@ export function VaultRequestCard(props: VaultRequestCardProps) {
         props.scope ? scopeChoice() : undefined,
       );
       setApiKey("");
+      return true;
     } catch (cause) {
       setSaveFailure(errorMessage(cause, t("vault.failed")));
+      return false;
     }
   }
 
@@ -166,8 +188,10 @@ export function VaultRequestCard(props: VaultRequestCardProps) {
 
   const savedDetail = (saved: UiVaultSavedItem | undefined) => {
     switch (props.kind) {
-      case "apiKey":
-        return [props.prefill.name, text(props.values, UI_API_KEY_SCOPE_FIELD_ID)].filter(Boolean).join(" · ");
+      case "apiKey": {
+        const scope = text(props.values, UI_API_KEY_SCOPE_FIELD_ID);
+        return [props.prefill.name, scope && sourceText(scope)].filter(Boolean).join(" · ");
+      }
       case "card": {
         if (!saved) return "";
         const masked =
@@ -203,7 +227,10 @@ export function VaultRequestCard(props: VaultRequestCardProps) {
 
   return (
     <UiBlockCard
-      elementRef={(element) => props.elementRef?.(element)}
+      elementRef={(element) => {
+        setCardElement(element);
+        props.elementRef?.(element);
+      }}
       class="vault-request"
       status={props.status}
       title={props.saved?.name || props.title}

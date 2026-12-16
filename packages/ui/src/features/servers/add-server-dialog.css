@@ -721,8 +721,8 @@
 }
 
 .add-server-ring-result svg path {
-  stroke-dasharray: 24;
-  stroke-dashoffset: 24;
+  stroke-dasharray: 31;
+  stroke-dashoffset: 31;
   animation: add-server-check-draw var(--openbot-duration-slow) var(--openbot-ease-out) var(--openbot-duration-slow)
     forwards;
 }

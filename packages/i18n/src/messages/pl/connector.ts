@@ -299,7 +299,8 @@ export const messages = {
   "connector.telegram.chatsTitle": "Czaty",
   "connector.telegram.groupDescription": "Ludzie oznaczają bota lub odpowiadają na jego wiadomości.",
   "connector.telegram.directDescription": "Każda wiadomość w tym czacie trafia do Telegram Orchestrator.",
-  "connector.telegram.helpRemoved": "Bota OpenBot nie ma już w tym czacie. Odłącz czat, a potem dodaj bota ponownie.",
+  "connector.telegram.helpRemoved":
+    "Bot został usunięty albo grupa stała się supergrupą. Połącz ją ponownie przez „Połącz czat”.",
   "connector.telegram.helpRelayUnavailable":
     "OpenBot nie może odbierać wiadomości z Telegram na tym komputerze. Zaloguj się, nadaj temu komputerowi nazwę w ustawieniach serwera i nie zamykaj OpenBot.",
   "connector.telegram.helpRelayUnavailableHost":
@@ -416,7 +417,7 @@ export const messages = {
     "Pisać mogą tylko twój czat „Wiadomość do siebie” i osoby, którym pozwolisz. Inne osoby nie dostają odpowiedzi. Gdy jest wyłączone, OpenBot odpowiada nieznanym osobom kodem.",
   "connector.whatsapp.workingMessage": "Wiadomość „Pracuję nad tym…”",
   "connector.whatsapp.workingMessageDescription":
-    "OpenBot wysyła ją, gdy agent pracuje, a potem zastępuje odpowiedzią. Żądanie, które czeka na wcześniejsze, też dostaje wiadomość o oczekiwaniu. Wyłącz, aby wysyłać tylko odpowiedź.",
+    "OpenBot wysyła ją, gdy agent pracuje, a potem zastępuje odpowiedzią. Żądanie, które czeka na wcześniejsze, też dostaje wiadomość o oczekiwaniu. Te wiadomości dostaje tylko twój czat „Wiadomość do siebie”, a nie inne czaty i grupy. Wyłącz, aby wysyłać tylko odpowiedź.",
   "connector.whatsapp.statusReactions": "Reakcje stanu",
   "connector.whatsapp.statusReactionsDescription":
     "OpenBot reaguje 👀, gdy przychodzi wiadomość, i ✅, gdy odpowiedź jest gotowa. Wyłącz, aby nie wysyłać reakcji.",
@@ -493,6 +494,11 @@ export const messages = {
   "connector.whatsapp.sendersLimit": "Numer może dopuścić maksymalnie {count} kontaktów i grup.",
   "connector.whatsapp.senderGroup": "Grupa",
   "connector.whatsapp.removeSender": "Usuń",
+  "connector.whatsapp.senderAccess": "Dostęp: {name}",
+  "connector.whatsapp.senderReplies": "Może zlecać pracę",
+  "connector.whatsapp.senderReadOnly": "Tylko odczyt",
+  "connector.whatsapp.senderMentions": "Tylko wzmianki",
+  "connector.whatsapp.senderEveryMessage": "Każda wiadomość",
   "connector.whatsapp.addContact": "Dodaj kontakt",
   "connector.whatsapp.addGroup": "Dodaj grupę",
   "connector.whatsapp.contactTitle": "Dodaj kontakt",
@@ -511,11 +517,13 @@ export const messages = {
   "connector.whatsapp.groupAdded": "Dodano",
   "connector.whatsapp.requestsTitle": "Prośby do numeru {number}",
   "connector.whatsapp.requestsDescription":
-    "Te osoby napisały na ten numer i dostały kod. Zatwierdź osobę tylko wtedy, gdy podała ci ten sam kod.",
+    "Te osoby napisały na ten numer i dostały kod. Zatwierdź osobę tylko wtedy, gdy podała ci ten sam kod. Gdy odrzucisz prośbę, ta osoba może napisać ponownie i dostać nowy kod.",
   "connector.whatsapp.requestsEmpty": "Brak próśb.",
   "connector.whatsapp.requestDetail": "Kod {code} · {number}",
   "connector.whatsapp.approve": "Zatwierdź",
   "connector.whatsapp.deny": "Odrzuć",
+  "connector.whatsapp.deniedToast": "Odrzucono prośbę od {name}",
+  "connector.whatsapp.deniedToastDetail": "Jeśli ta osoba napisze ponownie, pojawi się tu nowa prośba.",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "Udostępnij OpenBot osobny sejf 1Password przez konto usługi, aby agenci mogli logować się na strony w przeglądarce OpenBot.",

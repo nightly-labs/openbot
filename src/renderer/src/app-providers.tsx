@@ -1,8 +1,14 @@
-import { type ChatWindowTarget, LOCAL_SERVER_ID } from "@openbot/contracts/ipc";
+import {
+  type ChatWindowTarget,
+  type DashboardWindowTarget,
+  type EmailWindowTarget,
+  LOCAL_SERVER_ID,
+} from "@openbot/contracts/ipc";
 import type { JSX } from "@solidjs/web";
 import { type ParentProps, Show, untrack } from "solid-js";
 import { AnsweredPromptsProvider } from "./answered-prompts";
 import { AppBootstrap } from "./app-bootstrap";
+import { appPort } from "./app-port";
 import { AuthProvider } from "./features/account/account-context";
 import { AgentTasksProvider } from "./features/agent-tasks/agent-tasks-context";
 import { AgentThreadsProvider } from "./features/agent-threads/agent-threads-context";
@@ -13,6 +19,7 @@ import { AgentsProvider } from "./features/agents/agents-context";
 import { BrowserTabsProvider } from "./features/browser/browser-context";
 import { ServerBrowserWindowBridge } from "./features/browser/ServerBrowserWindowBridge";
 import { ChannelsProvider } from "./features/channels/channels-context";
+import { ChatChartProvider } from "./features/conversation/chat-chart";
 import { readStoredComposerDrafts } from "./features/conversation/composer-draft-storage";
 import { ConversationProvider } from "./features/conversation/conversation-context";
 import {
@@ -23,6 +30,7 @@ import {
 } from "./features/conversation/conversation-controller";
 import { ConversationControllerProvider } from "./features/conversation/conversation-controller-context";
 import { DirectMessagesProvider } from "./features/conversation/direct-messages-context";
+import { CreditModelsProvider, createCreditModels } from "./features/credits/credits-context";
 import { CustomAgentsProvider } from "./features/custom-agents/custom-agents-context";
 import { CustomProvidersProvider } from "./features/custom-providers/custom-providers-context";
 import { ProviderDetectionProvider } from "./features/custom-providers/provider-detection-context";
@@ -43,6 +51,7 @@ import { UpdatesProvider } from "./features/updates/updates-context";
 import { WhatsNewProvider } from "./features/updates/whats-new-context";
 import { UsageProvider } from "./features/usage/usage-context";
 import { WindowPageProvider } from "./features/window/window-page-context";
+import { WrappedProvider } from "./features/wrapped/wrapped-context";
 import { I18nProvider } from "./i18n-context";
 import { LayoutProvider } from "./layout";
 import { NavigationProvider } from "./navigation";
@@ -55,20 +64,26 @@ export interface AppProps {
   landingPreview?: boolean | undefined;
   peopleEnabled?: boolean | undefined;
   chatWindow?: ChatWindowTarget | null | undefined;
+  emailWindow?: EmailWindowTarget | null | undefined;
+  dashboardWindow?: DashboardWindowTarget | null | undefined;
 }
 
 export function AppProviders(props: ParentProps<AppProps>): JSX.Element {
+  const secondaryWindow = Boolean(props.chatWindow || props.emailWindow || props.dashboardWindow);
   const stableConversation = createStableConversationState(
-    { onTypingChange: props.chatWindow ? () => undefined : notifyTeamTyping },
-    !props.chatWindow,
+    { onTypingChange: secondaryWindow ? () => undefined : notifyTeamTyping },
+    !secondaryWindow,
     readStoredComposerDrafts(),
   );
-  if (!props.chatWindow) followBrowserWindowEvents(stableConversation);
+  if (!secondaryWindow) followBrowserWindowEvents(stableConversation);
+  const creditModels = createCreditModels(() => appPort().credits.getCatalog());
   return (
     <PlatformProvider
       landingPreview={props.landingPreview}
       peopleEnabled={props.peopleEnabled}
       chatWindow={props.chatWindow}
+      emailWindow={props.emailWindow}
+      dashboardWindow={props.dashboardWindow}
     >
       <I18nProvider>
         <AuthProvider>
@@ -78,9 +93,9 @@ export function AppProviders(props: ParentProps<AppProps>): JSX.Element {
                 <LayoutProvider>
                   <UpdatesProvider>
                     <CustomProvidersProvider>
-                      <CustomAgentsProvider>
-                        <ProviderDetectionProvider>
-                          <ServersProvider>
+                      <ServersProvider>
+                        <CustomAgentsProvider>
+                          <ProviderDetectionProvider>
                             <DynamicIslandProvider>
                               <ServerSettingsProvider>
                                 <RemoteDesktopProvider>
@@ -88,16 +103,20 @@ export function AppProviders(props: ParentProps<AppProps>): JSX.Element {
                                     <AnsweredPromptsProvider>
                                       <UiErrorsProvider>
                                         <UsageProvider>
-                                          <WindowPageProvider>
-                                            <AgentReadTrackingProvider>
-                                              <Show when={!props.chatWindow}>
-                                                <AppBootstrap />
-                                              </Show>
-                                              <ServerScopeBoundary stableConversation={stableConversation}>
-                                                {props.children}
-                                              </ServerScopeBoundary>
-                                            </AgentReadTrackingProvider>
-                                          </WindowPageProvider>
+                                          <CreditModelsProvider models={creditModels}>
+                                            <WindowPageProvider>
+                                              <AgentReadTrackingProvider>
+                                                <Show when={!secondaryWindow}>
+                                                  <AppBootstrap />
+                                                </Show>
+                                                <ChatChartProvider>
+                                                  <ServerScopeBoundary stableConversation={stableConversation}>
+                                                    {props.children}
+                                                  </ServerScopeBoundary>
+                                                </ChatChartProvider>
+                                              </AgentReadTrackingProvider>
+                                            </WindowPageProvider>
+                                          </CreditModelsProvider>
                                         </UsageProvider>
                                       </UiErrorsProvider>
                                     </AnsweredPromptsProvider>
@@ -105,9 +124,9 @@ export function AppProviders(props: ParentProps<AppProps>): JSX.Element {
                                 </RemoteDesktopProvider>
                               </ServerSettingsProvider>
                             </DynamicIslandProvider>
-                          </ServersProvider>
-                        </ProviderDetectionProvider>
-                      </CustomAgentsProvider>
+                          </ProviderDetectionProvider>
+                        </CustomAgentsProvider>
+                      </ServersProvider>
                     </CustomProvidersProvider>
                   </UpdatesProvider>
                 </LayoutProvider>
@@ -122,8 +141,9 @@ export function AppProviders(props: ParentProps<AppProps>): JSX.Element {
 
 function ServerScopeBoundary(props: ParentProps<ScopedConversationProps>): JSX.Element {
   const { activeServerId } = useServers();
+  const emptyWorkspace = Symbol();
   return (
-    <Show keyed when={activeServerId()}>
+    <Show keyed when={activeServerId() || emptyWorkspace}>
       <ScopedProviders stableConversation={props.stableConversation}>{props.children}</ScopedProviders>
     </Show>
   );
@@ -135,9 +155,9 @@ interface ScopedConversationProps {
 
 function ScopedProviders(props: ParentProps<ScopedConversationProps>): JSX.Element {
   const platform = usePlatform();
-  const { activeServerId } = useServers();
-  const keepSidePanelFiles = !platform.chatWindow && untrack(activeServerId) === LOCAL_SERVER_ID;
-  if (!platform.chatWindow) closeBrowserWindowWithServerScope(props.stableConversation);
+  const { activeServerId, activeServer } = useServers();
+  const keepSidePanelFiles = !platform.secondaryWindow && untrack(activeServerId) === LOCAL_SERVER_ID;
+  if (!platform.secondaryWindow) closeBrowserWindowWithServerScope(props.stableConversation);
   const conversationController = {
     ...props.stableConversation,
     ...createServerConversationState(keepSidePanelFiles),
@@ -159,12 +179,14 @@ function ScopedProviders(props: ParentProps<ScopedConversationProps>): JSX.Eleme
                               <ServerSelectionProvider>
                                 <AgentActionsProvider>
                                   <ServerScopeProvider>
-                                    <AgentEventBridge />
-                                    <Show when={!platform.chatWindow}>
+                                    <Show when={activeServer()}>
+                                      <AgentEventBridge />
+                                    </Show>
+                                    <Show when={!platform.secondaryWindow}>
                                       <DynamicIslandBridge />
                                       <ServerBrowserWindowBridge />
                                     </Show>
-                                    {props.children}
+                                    <WrappedProvider>{props.children}</WrappedProvider>
                                   </ServerScopeProvider>
                                 </AgentActionsProvider>
                               </ServerSelectionProvider>

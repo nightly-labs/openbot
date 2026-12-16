@@ -45,11 +45,19 @@ export const messages = {
   "provider.action.copyDiagnostics": "진단 정보 복사",
   "provider.action.cancelRestart": "다시 시작 취소",
   "provider.restartPending": "현재 작업이 끝나면 다시 시작돼요",
+  "provider.endpointWait.title": "엔드포인트 변경 대기 중",
+  "provider.endpointWait.agents":
+    "{name}은(는) {agents}의 백그라운드 작업이 멈추면 엔드포인트 변경 사항을 읽어요. 작업이 조용해진 뒤 최대 30분이 걸려요.",
+  "provider.endpointWait.background":
+    "{name}은(는) 에이전트의 백그라운드 작업이 멈추면 엔드포인트 변경 사항을 읽어요. 작업이 조용해진 뒤 최대 30분이 걸려요.",
+  "provider.endpointWait.restart": "다시 시작하면 지금 읽고 그 작업을 멈춰요.",
+  "provider.picker.customPendingBackground":
+    "엔드포인트의 모델을 아직 불러오지 않았어요. 제공자는 에이전트의 백그라운드 작업이 멈추면 모델을 읽어요. 어떤 에이전트인지는 서버 설정 > 제공자에서 볼 수 있어요.",
   "provider.action.install": "설치",
   "provider.action.signIn": "로그인",
   "provider.action.apiKey": "API 키",
   "provider.action.signInWithCode": "코드로 로그인",
-  "provider.action.signInMainlandChina": "{site}로 로그인 (중국)",
+  "provider.action.signInWithCodeAt": "코드로 로그인 ({site})",
   "provider.action.pasteAddress": "주소 붙여넣기",
   "provider.aria.download": "{name} 다운로드",
   "provider.aria.cancel": "{name} 취소",
@@ -64,6 +72,7 @@ export const messages = {
   "provider.aria.install": "{name} 설치",
   "provider.aria.signIn": "{name}에 로그인",
   "provider.aria.codeFallback": "코드로 {name}에 로그인",
+  "provider.aria.addressFallback": "{name} 로그인 주소 붙여넣기",
   "provider.aria.moreActions": "{name} 추가 작업",
 
   "provider.aria.use": "OpenBot에서 {name} 사용",
@@ -92,10 +101,13 @@ export const messages = {
   "provider.codeLogin.pasteExpiresIn": "기다리는 중이에요. 이 로그인은 {time} 후에 중단돼요.",
   "provider.codeLogin.linkTitle": "다른 기기에서 {name}에 로그인",
   "provider.codeLogin.pageTitle": "{name}에 로그인",
+  "provider.codeLogin.addressDescription": "브라우저에서 로그인을 완료하세요. 로그인이 끝나면 이 창이 닫힙니다.",
   "provider.codeLogin.pageDescription": "이 페이지는 {host}의 브라우저에서 열려 있어요. 여기서 로그인하세요.",
   "provider.codeLogin.relayStarting": "{host}에서 {name} 로그인을 시작하는 중…",
   "provider.codeLogin.pageOpening": "{host}에서 {name} 로그인 페이지를 여는 중…",
   "provider.codeLogin.linkStep": "{name}에 로그인하세요. OpenBot이 알아서 이어서 진행해요.",
+  "provider.codeLogin.thisComputerDescription": "이 컴퓨터의 브라우저에서 이 링크를 여세요. OpenBot이 여기서 기다려요.",
+  "provider.codeLogin.copyLink": "링크 복사",
   "provider.codeLogin.chatgptDeviceSetting":
     "컴퓨터의 ChatGPT에서 보안 설정을 열고 Codex용 기기 코드 로그인을 켜세요. 회사 계정은 워크스페이스 관리자가 켜요.",
 
@@ -103,6 +115,10 @@ export const messages = {
   "provider.useApp.description":
     "{name} 로그인은 시작한 컴퓨터로 돌아오는데, 브라우저 탭은 이를 받을 수 없어요. OpenBot 앱에서 {name}을(를) 연결하세요. 앱이 로그인을 알아서 마무리해요.",
   "provider.useApp.download": "앱 받기",
+  "provider.region.title": "{name} 계정은 어느 사이트에 있나요?",
+  "provider.region.description": "{name} 계정을 만든 사이트를 선택하세요.",
+  "provider.region.mainlandChina": "{site} (중국)",
+  "provider.region.global": "{site} (글로벌)",
 
   "provider.picker.noEndpoints": "아직 엔드포인트가 없어요",
   "provider.picker.customCounts": "{endpoints} · {agents}",
@@ -171,6 +187,7 @@ export const messages = {
   "provider.effort.xhigh": "매우 높음",
   "provider.effort.max": "최대",
   "provider.effort.ultra": "울트라",
+  "provider.effort.persistent": "지속",
 
   "provider.museKey.title": "Muse용 Meta API 키",
   "provider.museKey.description": "호스트에 Meta API 키를 저장하거나 Muse CLI로 로그인하세요.",
@@ -185,6 +202,18 @@ export const messages = {
   "provider.claudeKey.description":
     "호스트에 Anthropic API 키를 저장하세요. Anthropic이 각 요청을 Claude 플랜이 아닌 키의 API 크레딧으로 청구해요. 에이전트에서 사용하려면 에이전트의 모델 메뉴에서 'API 키' 계정을 선택하세요. Claude에 로그인하지 않은 경우 모든 에이전트가 키를 사용해요.",
   "provider.claudeKey.label": "Anthropic API 키",
+  "provider.codexAccountKey.description":
+    "Codex는 이 계정 전용으로 키를 이 컴퓨터에 저장해요. OpenAI는 각 요청을 ChatGPT 요금제가 아닌 키에 청구해요. 다른 계정은 바뀌지 않아요.",
+  "provider.codexAccountKey.descriptionHost":
+    "Codex는 이 계정 전용으로 키를 호스트에 저장해요. OpenAI는 각 요청을 ChatGPT 요금제가 아닌 키에 청구해요. 다른 계정은 바뀌지 않아요.",
+  "provider.claudeAccountKey.description":
+    "Claude는 이 계정 전용으로 키를 이 컴퓨터에 저장해요. Anthropic는 각 요청을 Claude 요금제가 아닌 키에 청구해요. 다른 계정은 바뀌지 않아요.",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude는 이 계정 전용으로 키를 호스트에 저장해요. Anthropic는 각 요청을 Claude 요금제가 아닌 키에 청구해요. 다른 계정은 바뀌지 않아요.",
+  "provider.geminiAccountKey.description":
+    "Gemini는 이 계정 전용으로 키를 이 컴퓨터에 저장해요. Google는 각 요청을 Google AI 요금제가 아닌 키에 청구해요. 다른 계정은 바뀌지 않아요.",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini는 이 계정 전용으로 키를 호스트에 저장해요. Google는 각 요청을 Google AI 요금제가 아닌 키에 청구해요. 다른 계정은 바뀌지 않아요.",
   "provider.cursorKey.title": "Cursor API 키",
   "provider.cursorKey.description":
     "두 번째부터의 Cursor 계정은 API 키를 사용해요. Cursor 대시보드의 Integrations에서 키를 만들어 여기에 붙여넣으세요. 키는 이 컴퓨터에 저장돼요.",
@@ -225,11 +254,14 @@ export const messages = {
   "provider.account.add": "계정 추가",
   "provider.account.addLabel": "{name} 계정 추가",
   "provider.account.addWithCode": "코드로 계정 추가",
+  "provider.account.addWithKey": "API 키로 계정 추가",
   "provider.account.count": { other: "계정 {count}개" },
   "provider.account.numbered": "계정 {number}",
+  "provider.account.apiKeyNumbered": "API 키 {number}",
   "provider.account.apiKey": "API 키",
   "provider.account.listLabel": "{name} 계정",
   "provider.account.usedBy": "{agents}이(가) 사용 중",
+  "provider.account.sameEmail": "{name}과(와) 같은 이메일",
   "provider.account.failed": "로그인 실패",
   "provider.account.moreActions": "{name} 추가 작업",
   "provider.account.renameLabel": "{name}의 이름",
@@ -254,6 +286,11 @@ export const messages = {
   "provider.account.pool": "계정 풀 사용",
   "provider.account.poolDescription":
     "에이전트는 사용량 한도에 가까워질 때까지 한 계정을 쓰고, 그다음 한도가 가장 먼저 초기화되는 계정을 써요.",
+  "provider.account.poolStrategy": "계정 사용 방식",
+  "provider.account.poolFillFirst": "먼저 채우기",
+  "provider.account.poolSpread": "분산",
+  "provider.account.poolSpreadDescription":
+    "에이전트가 사용량이 가장 많이 남은 계정에 나뉘어요. 다른 계정에 여유가 훨씬 많을 때만 에이전트가 계정을 바꿔요.",
   "provider.account.inUse": "사용 중",
   "provider.account.notInPool": "풀 제외",
   "provider.account.leaveOutOfPool": "풀에서 제외",
@@ -324,6 +361,16 @@ export const messages = {
   "provider.settings.update": "업데이트",
   "provider.settings.downloadLabel": "{name} 다운로드",
   "provider.settings.diagnostics": "진단",
+  "provider.settings.suggestions": "제안",
+  "provider.settings.promptSuggestions": "다음 메시지 제안",
+  "provider.settings.promptSuggestionsDescription":
+    "에이전트가 답한 뒤 입력창에 다음 메시지 제안이 표시될 수 있습니다. Tab 키를 눌러 사용하세요. 제안마다 짧은 모델 요청이 한 번 더 사용됩니다.",
+  "provider.settings.promptSuggestionsLoadFailed": "이 서버의 제안 설정을 불러오지 못했습니다.",
+  "provider.settings.voice": "음성",
+  "provider.settings.voiceAudio": "음성을 오디오로 보내기",
+  "provider.settings.voiceAudioDescription":
+    "음성 대화에서 모델이 텍스트 변환뿐 아니라 녹음도 듣습니다. 녹음은 텍스트 변환과 함께 보내지므로 모델이 변환 오류를 바로잡을 수 있습니다.",
+  "provider.settings.voiceAudioLoadFailed": "이 서버의 음성 설정을 불러올 수 없습니다.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "내 Claude Code 설정 사용",
   "provider.settings.claudeUserSetupDescription":
@@ -335,7 +382,10 @@ export const messages = {
   "provider.settings.compactWindow": "채팅 압축 크기",
   "provider.settings.compactWindowDescription":
     "채팅이 이 크기에 도달하면 Claude Code가 이전 턴을 요약해요. 낮으면 턴이 빠르고 저렴해요. 높으면 더 많은 세부 정보가 남아요. 창이 더 작은 모델은 자체 한도에서 압축해요.",
+  "provider.settings.compactWindowOpenBotDescription":
+    "채팅이 이 크기에 도달하면 OpenBot가 이전 턴을 요약해요. 낮으면 턴이 빠르고 저렴해요. 높으면 더 많은 세부 정보가 남아요. 창이 더 작은 모델은 자체 한도에서 압축해요.",
   "provider.settings.compactWindowDefault": "Claude Code 기본값",
+  "provider.settings.compactWindowModelLimit": "모델 한도",
   "provider.settings.compactWindowTokens": "토큰 {size}",
   "provider.settings.compactWindowLoadFailed": "이 서버의 압축 크기를 불러올 수 없었어요.",
   "provider.settings.environment": "환경",

@@ -39,6 +39,10 @@ export const AllEffortLevels: Story = {
   },
 };
 
+export const CodexPersistent: Story = {
+  args: { value: "gpt-6.3-astra", reasoningEffort: "persistent", onReasoningEffortChange: fn() },
+};
+
 export const LimitedEffort: Story = {
   args: {
     provider: "claude",
@@ -54,6 +58,38 @@ export const LimitedEffort: Story = {
 export const Ultrafast: Story = {
   args: {
     value: "gpt-5.6-sol",
+    reasoningEffort: "high",
+    onReasoningEffortChange: fn(),
+    fastMode: true,
+    ultrafast: true,
+    onFastModeChange: fn(),
+  },
+};
+
+const openRouterModel = (id: string, name: string, speeds: "" | "fast" | "ultrafast") => ({
+  provider: "openrouter" as const,
+  id,
+  name,
+  description: "",
+  defaultReasoningEffort: "high" as const,
+  supportedReasoningEfforts: ["low" as const, "medium" as const, "high" as const],
+  ...(speeds ? { fastServiceTier: "fast" } : {}),
+  ...(speeds === "ultrafast" ? { ultrafastServiceTier: "ultrafast" } : {}),
+});
+
+export const OpenRouterSpeed: Story = {
+  args: {
+    provider: "openrouter",
+    value: "deepseek/deepseek-v4.1-flash-1214",
+    agentStatus: {
+      ...STORY_AGENT_STATUS,
+      providers: [{ id: "openrouter", state: "available", version: "1.10.0", message: null, email: null }],
+    },
+    modelOptions: [
+      openRouterModel("deepseek/deepseek-v4.1-flash-1214", "DeepSeek: DeepSeek V4.1 Flash (1214)", "ultrafast"),
+      openRouterModel("deepseek/deepseek-v4-pro", "DeepSeek: DeepSeek V4 Pro", "fast"),
+      openRouterModel("anthropic/claude-sonnet-5.5", "Anthropic: Claude Sonnet 5.5", ""),
+    ],
     reasoningEffort: "high",
     onReasoningEffortChange: fn(),
     fastMode: true,
@@ -266,6 +302,53 @@ export const CustomTabUnlisted: Story = {
   args: {
     ...CustomTabPending.args,
     agentStatus: { ...STORY_AGENT_STATUS, providers: [{ ...openCodeStatus.providers[0], endpointsPending: false }] },
+  },
+};
+
+const qwenCodeAgent = {
+  id: "qwen-code",
+  name: "Qwen Code",
+  command: "qwen",
+  args: ["--acp"],
+  envNames: [],
+  resolvedCommand: "/usr/local/bin/qwen",
+};
+
+const qwenCodeModel = {
+  provider: "acp" as const,
+  id: "qwen-code/default",
+  name: "Qwen Code/Default",
+  description: "Custom agent model",
+  defaultReasoningEffort: "medium" as const,
+  supportedReasoningEfforts: ["medium" as const],
+};
+
+const acpStatus = { id: "acp" as const, state: "available" as const, version: null, message: null };
+
+export const CustomTabUnlistedWithAgent: Story = {
+  args: {
+    provider: "acp",
+    value: "qwen-code/default",
+    agentStatus: {
+      ...STORY_AGENT_STATUS,
+      providers: [{ ...openCodeStatus.providers[0], endpointsPending: false }, acpStatus],
+    },
+    customProviders,
+    customAgents: [qwenCodeAgent],
+    onManageProviders: fn(),
+    modelOptions: [qwenCodeModel],
+  },
+};
+
+export const CustomTabOpenCodeMissingWithAgent: Story = {
+  args: {
+    ...CustomTabUnlistedWithAgent.args,
+    agentStatus: {
+      ...STORY_AGENT_STATUS,
+      providers: [{ id: "opencode", state: "not-installed", version: null, message: null }, acpStatus],
+    },
+    runtimeStatuses: { opencode: { phase: "not-downloaded", progress: null, message: null, version: null } },
+    onDownloadProvider: fn(),
   },
 };
 

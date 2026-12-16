@@ -1,6 +1,7 @@
+import type { Stats } from "node:fs";
 import { readdir, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type AgentSummary,
@@ -94,7 +95,13 @@ export const resolveSharedFile = Effect.fn("Workspace.resolveSharedFile")(functi
 ): Effect.fn.Return<ResolvedSharedFile, AttachmentOperationError> {
   const sharedRoot = yield* attachmentCall(() => realpath(sharedRootPath));
   const candidatePath = resolve(sharedPathFromInput(sharedRootPath, inputPath));
-  const resolvedPath = yield* attachmentCall(() => realpath(candidatePath));
+  const resolvedPath = yield* attachmentCall(() => realpath(candidatePath)).pipe(
+    Effect.catch((error) => {
+      const withoutLocation = candidatePath.replace(LOCATION_SUFFIX, "");
+      if (!isMissing(error) || withoutLocation === candidatePath) return Effect.fail(error);
+      return attachmentCall(() => realpath(withoutLocation));
+    }),
+  );
   const writtenInside =
     options.followLinks === true && [sharedRootPath, sharedRoot].some((root) => isWithin(resolve(root), candidatePath));
   if (!writtenInside && !isWithin(sharedRoot, resolvedPath)) {
@@ -102,7 +109,7 @@ export const resolveSharedFile = Effect.fn("Workspace.resolveSharedFile")(functi
   }
   const metadata = yield* attachmentCall(() => stat(resolvedPath));
   if (metadata.isDirectory() && !options.allowDirectory) {
-    return yield* attachmentFailure(new Error(sourceText("error.backend.sharedPathIsFolder")));
+    return yield* refuse("not-file", sourceText("error.backend.pathIsFolder"));
   }
   if (!metadata.isFile() && !metadata.isDirectory()) {
     return yield* attachmentFailure(new Error(sourceText("error.backend.sharedPathNotFile")));
@@ -154,7 +161,7 @@ const resolveWorkspacePath = Effect.fn("Workspace.resolveWorkspacePath")(functio
       if (!isMissing(error) || options.exactPath) return Effect.fail(error);
       const requestedPath = decodePath(inputPath.trim());
       if (isAbsolute(requestedPath) || requestedPath.replaceAll("\\", "/").startsWith("~/")) return Effect.fail(error);
-      return findOutsideWorkspace(agent, workspaceRoot, candidatePath, readAllowedRoots, options).pipe(
+      return findOutsideWorkspace(agent, workspaceRoot, candidatePath, requestedPath, readAllowedRoots, options).pipe(
         Effect.flatMap((found) => (found === null ? Effect.fail(error) : Effect.succeed(found))),
       );
     }),
@@ -199,6 +206,7 @@ const findOutsideWorkspace = Effect.fn("Workspace.findOutsideWorkspace")(functio
   agent: Pick<AgentSummary, "workspacePath">,
   workspaceRoot: string,
   candidatePath: string,
+  requestedPath: string,
   readAllowedRoots: Effect.Effect<string[]>,
   options: WorkspacePathAccess & ToolHistory,
 ): Effect.fn.Return<string | null, AttachmentOperationError> {
@@ -207,17 +215,15 @@ const findOutsideWorkspace = Effect.fn("Workspace.findOutsideWorkspace")(functio
   const relativePath = isWithin(agent.workspacePath, candidatePath)
     ? relative(agent.workspacePath, candidatePath)
     : null;
-  const relativePaths =
-    relativePath === null ? [] : [...new Set([relativePath, relativePath.replace(LOCATION_SUFFIX, "")])];
+  const relativePaths = relativePath === null ? [] : withLocationVariants(relativePath);
   const inAddedFolder = yield* onlyMatch(allowedRoots, relativePaths, mayAccess);
   if (inAddedFolder !== null) return inAddedFolder;
-  const name = basename(candidatePath);
-  const withoutLocation = name.replace(LOCATION_SUFFIX, "");
+  const historyEndings =
+    relativePath === null ? withLocationVariants(withoutLeadingParents(requestedPath)) : relativePaths;
   const history = [...(options.fileHistory ?? [])].reverse();
-  const historyPaths = new Set([
-    ...history.filter((path) => basename(path) === name),
-    ...history.filter((path) => basename(path) === withoutLocation),
-  ]);
+  const historyPaths = new Set(
+    historyEndings.flatMap((linkPath) => history.filter((path) => endsWithPath(path, linkPath))),
+  );
   for (const historyPath of historyPaths) {
     const found = yield* Effect.result(attachmentCall(() => realpath(historyPath)));
     if (Result.isSuccess(found) && mayAccess(found.success)) return found.success;
@@ -227,6 +233,21 @@ const findOutsideWorkspace = Effect.fn("Workspace.findOutsideWorkspace")(functio
   const workFolders = [...new Set([...(options.workFolders ?? [])].reverse())].slice(0, WORK_FOLDER_LIMIT);
   return yield* onlyMatch(workFolders, relativePaths, mayAccess);
 });
+
+function withLocationVariants(path: string): string[] {
+  return path === "" ? [] : [...new Set([path, path.replace(LOCATION_SUFFIX, "")])];
+}
+
+function withoutLeadingParents(path: string): string {
+  const parts = normalize(path.replaceAll("\\", "/")).split(sep);
+  const first = parts.findIndex((part) => part !== ".." && part !== ".");
+  return first === -1 ? "" : parts.slice(first).join(sep);
+}
+
+function endsWithPath(path: string, ending: string): boolean {
+  const normalized = normalize(path);
+  return normalized === ending || normalized.endsWith(`${sep}${ending}`);
+}
 
 const onlyMatch = Effect.fn("Workspace.onlyMatch")(function* (
   folders: readonly string[],
@@ -265,6 +286,7 @@ export const resolveWorkspaceFile = Effect.fn("Workspace.resolveWorkspaceFile")(
   options: WorkspacePathAccess & { exactPath?: boolean } & ToolHistory = {},
 ): Effect.fn.Return<ResolvedWorkspaceFile, AttachmentOperationError> {
   const { resolvedPath, insideWorkspace, metadata } = yield* resolveWorkspacePath(agent, inputPath, options);
+  if (metadata.isDirectory()) return yield* refuse("not-file", sourceText("error.backend.pathIsFolder"));
   if (!metadata.isFile()) return yield* refuse("not-file", sourceText("error.backend.workspacePathNotFile"));
   return { path: resolvedPath, name: basename(resolvedPath), size: metadata.size, insideWorkspace };
 });
@@ -288,39 +310,43 @@ export const listWorkspaceDirectory = Effect.fn("Workspace.listWorkspaceDirector
     return inside ? `./${encode(inside)}` : ".";
   };
   const dirents = yield* attachmentCall(() => readdir(resolvedPath, { withFileTypes: true }));
-  const candidates: { name: string; target: string; kind: WorkspaceDirectoryEntry["kind"] }[] = [];
+  const links = new Map<string, Stats>();
+  yield* Effect.forEach(
+    dirents.filter((entry) => entry.isSymbolicLink() && !entry.name.includes("\\")),
+    (entry) =>
+      attachmentCall(async () => {
+        const target = await realpath(join(resolvedPath, entry.name));
+        if (mayAccess(target)) links.set(entry.name, await stat(target));
+      }).pipe(Effect.ignore),
+    { concurrency: 16, discard: true },
+  );
+  const candidates: { name: string; kind: WorkspaceDirectoryEntry["kind"] }[] = [];
   for (const dirent of dirents) {
     if (dirent.name.includes("\\")) continue;
-    const entryPath = join(resolvedPath, dirent.name);
-    if (dirent.isDirectory() || dirent.isFile()) {
-      candidates.push({ name: dirent.name, target: entryPath, kind: dirent.isDirectory() ? "directory" : "file" });
-      continue;
-    }
-    if (!dirent.isSymbolicLink()) continue;
-    const target = yield* attachmentCall(() => realpath(entryPath)).pipe(Effect.orElseSucceed(() => null));
-    if (target === null || !mayAccess(target)) continue;
-    const linked = yield* attachmentCall(() => stat(target)).pipe(Effect.orElseSucceed(() => null));
-    if (linked?.isDirectory() || linked?.isFile())
-      candidates.push({ name: dirent.name, target, kind: linked.isDirectory() ? "directory" : "file" });
+    const entry = links.get(dirent.name) ?? dirent;
+    if (entry.isDirectory() || entry.isFile())
+      candidates.push({ name: dirent.name, kind: entry.isDirectory() ? "directory" : "file" });
   }
   candidates.sort((left, right) =>
     left.kind === right.kind ? left.name.localeCompare(right.name) : left.kind === "directory" ? -1 : 1,
   );
   const shown = yield* Effect.forEach(
     candidates.slice(0, WORKSPACE_DIRECTORY_LIMIT),
-    (candidate) =>
-      attachmentCall(() => stat(candidate.target)).pipe(
+    (candidate) => {
+      const path = join(resolvedPath, candidate.name);
+      return attachmentCall(() => links.get(candidate.name) ?? stat(path)).pipe(
         Effect.map(
           (metadata): WorkspaceDirectoryEntry => ({
             name: candidate.name,
-            path: pathFor(join(resolvedPath, candidate.name)),
+            path: pathFor(path),
             kind: candidate.kind,
             size: candidate.kind === "file" ? metadata.size : 0,
             modifiedAt: Math.max(0, Math.floor(metadata.mtimeMs)),
           }),
         ),
         Effect.orElseSucceed(() => null),
-      ),
+      );
+    },
     { concurrency: 16 },
   );
   const parent = dirname(resolvedPath);

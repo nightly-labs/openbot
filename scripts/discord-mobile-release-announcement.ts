@@ -157,7 +157,7 @@ export async function liveProblem(
     return `the live /changelog does not list ${version} for ${MOBILE_STORE_NAMES[store]}`;
   }
   const { latest, live } = await getJson(
-    `${site}${MOBILE_FEATURES_PATH}?platform=${store}&version=${version}`,
+    `${site}${MOBILE_FEATURES_PATH}?platform=${store}&version=${version}&fresh=${Date.now()}`,
     (answer) => ({ latest: parseMobileLatestVersion(answer), live: parseMobileFeatureFlags(answer) }),
   );
   if (newest && latest !== version)

@@ -1,5 +1,6 @@
 import * as BackgroundTask from "expo-background-task";
 import * as TaskManager from "expo-task-manager";
+import { setRefreshOnPush } from "@/features/push-notifications/push-notification-files";
 import { supportLog, supportLogValue } from "@/features/support/model/support-log";
 import {
   BACKGROUND_REFRESH_MINUTES,
@@ -35,6 +36,7 @@ export const androidBackgroundRefresh: BackgroundRefreshNative = {
   install: () => TaskManager.defineTask(TASK_NAME, runTask),
   enable(run) {
     current = run;
+    setRefreshOnPush(true);
     void afterRegistrations(() =>
       BackgroundTask.registerTaskAsync(TASK_NAME, { minimumInterval: BACKGROUND_REFRESH_MINUTES }),
     )
@@ -49,6 +51,7 @@ export const androidBackgroundRefresh: BackgroundRefreshNative = {
     return () => {
       if (current !== run) return;
       current = null;
+      setRefreshOnPush(false);
       void afterRegistrations(() => BackgroundTask.unregisterTaskAsync(TASK_NAME)).catch(() => undefined);
     };
   },

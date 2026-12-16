@@ -1,10 +1,12 @@
 import { type ChannelMessage, type ConversationMessage, isAgentAnswer } from "@openbot/contracts/ipc";
-import { isTurnThought, type TurnStepLine, type TurnStepLines } from "@/features/workspace/model/turn-step-lines";
+import { markdownPreviewSource } from "@openbot/contracts/markdown-preview-text";
+import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
+import { isTurnThought, type TurnStepLine, type TurnStepLines } from "../../workspace/model/turn-step-lines";
 import { messageTime } from "./message-time";
 
 export type TurnThinkingStep =
   | { id: string; kind: "thought"; text: string; createdAt: string; streaming: boolean }
-  | { id: string; kind: "progress"; text: string };
+  | { id: string; kind: "progress"; text: string; error?: string | undefined };
 
 export function turnThinkingSteps(
   messages: readonly ConversationMessage[],
@@ -17,7 +19,7 @@ export function turnThinkingSteps(
   for (const line of lines) {
     const after = line.after !== null && known.has(line.after) ? line.after : null;
     const group = byThought.get(after) ?? [];
-    group.push({ id: line.id, kind: "progress", text: line.text });
+    group.push({ id: line.id, kind: "progress", text: line.text, error: line.error });
     byThought.set(after, group);
   }
   const linesAfter = (id: string | null) => byThought.get(id) ?? [];
@@ -26,7 +28,7 @@ export function turnThinkingSteps(
     steps.push({
       id: message.id,
       kind: "thought",
-      text: message.text.trim(),
+      text: markdownPreviewSource(cleanAgentMessageText(message.text).trim()),
       createdAt: message.createdAt,
       streaming: message.status === "streaming",
     });
@@ -107,7 +109,7 @@ function tallyTurns<T>(
     if (thought) {
       if (turn.thoughts === 0) turn.thoughtRowId = entry.rowId;
       turn.thoughts += 1;
-    } else if (answer) turn.answerId ??= message.id;
+    } else if (answer) turn.answerId ??= entry.rowId;
     else if (silentAnswer(message)) turn.silent = true;
     const at = messageTime(message.createdAt);
     if (!Number.isFinite(at)) continue;
@@ -128,13 +130,36 @@ export function finishedTurnSummaries(
   lines: TurnStepLines,
   previous?: ReadonlyMap<string, TurnStepsSummary>,
 ): ReadonlyMap<string, TurnStepsSummary> {
+  return turnSummaries(messages, activeTurnId, false, lines, previous);
+}
+
+export function chatTurnSummaries(
+  messages: readonly ConversationMessage[],
+  activeTurnId: string | null,
+  lines: TurnStepLines,
+  previous?: ReadonlyMap<string, TurnStepsSummary>,
+): ReadonlyMap<string, TurnStepsSummary> {
+  return turnSummaries(messages, activeTurnId, true, lines, previous);
+}
+
+function turnSummaries(
+  messages: readonly ConversationMessage[],
+  activeTurnId: string | null,
+  withLiveAnswer: boolean,
+  lines: TurnStepLines,
+  previous: ReadonlyMap<string, TurnStepsSummary> | undefined,
+): ReadonlyMap<string, TurnStepsSummary> {
   const turns = tallyTurns(messages, (message) =>
-    message.turnId === activeTurnId ? null : { rowId: message.id, message },
+    !withLiveAnswer && message.turnId === activeTurnId ? null : { rowId: message.id, message },
   );
   const summaries = new Map<string, TurnStepsSummary>();
   for (const [turnId, turn] of turns) {
     const steps = turn.thoughts + (lines[turnId]?.length ?? 0);
     if (steps === 0) continue;
+    if (turnId === activeTurnId) {
+      if (turn.answerId) summaries.set(turn.answerId, { turnId, steps, seconds: null });
+      continue;
+    }
     const rowId = turn.answerId ?? (turn.thoughts > 0 && !turn.silent ? thinkingRowId(turnId) : null);
     if (rowId) summaries.set(rowId, { turnId, steps, seconds: turnSeconds(turn) });
   }
@@ -148,9 +173,10 @@ export function answerlessTurnSummaries(
   return new Map([...summaries].filter(([rowId, summary]) => rowId === thinkingRowId(summary.turnId)));
 }
 
-export function unansweredChannelTurnSummaries(
+export function channelTurnSummaries(
   messages: readonly ChannelMessage[],
   running: (turnId: string, agentId: string) => boolean,
+  withAnswers: boolean,
   previous?: ReadonlyMap<string, TurnStepsSummary>,
 ): ReadonlyMap<string, TurnStepsSummary> {
   const authors = new Map<string, string>();
@@ -162,8 +188,10 @@ export function unansweredChannelTurnSummaries(
   const summaries = new Map<string, TurnStepsSummary>();
   for (const [turnId, turn] of turns) {
     const agentId = authors.get(turnId);
-    if (turn.thoughts === 0 || turn.answerId || turn.silent || !agentId || running(turnId, agentId)) continue;
-    summaries.set(turn.thoughtRowId, { turnId, steps: turn.thoughts, seconds: turnSeconds(turn) });
+    if (turn.thoughts === 0 || !agentId) continue;
+    const live = running(turnId, agentId);
+    const rowId = turn.answerId ? (withAnswers ? turn.answerId : null) : turn.silent || live ? null : turn.thoughtRowId;
+    if (rowId) summaries.set(rowId, { turnId, steps: turn.thoughts, seconds: live ? null : turnSeconds(turn) });
   }
   return keptSummaries(summaries, previous);
 }

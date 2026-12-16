@@ -1,4 +1,6 @@
 import { fileReferenceBadge, fileReferenceTone } from "@openbot/brand/file-reference";
+import { FileText } from "../../icons";
+import { createStaticIcon } from "../../interface-icon";
 
 export {
   type FileReferenceTone as AttachmentReferenceTone,
@@ -10,7 +12,7 @@ export function AttachmentReferenceVisual(props: { name: string }) {
   const badge = () => fileReferenceBadge(props.name);
   return (
     <span class="attachment-reference-visual" data-badge-length={badge()?.length.toString()} aria-hidden="true">
-      {badge() ? <span>{badge()}</span> : <AttachmentReferenceFileIcon />}
+      {badge() ? <span>{badge()}</span> : <FileText />}
     </span>
   );
 }
@@ -27,23 +29,7 @@ export function appendAttachmentReferenceVisual(target: HTMLElement, name: strin
     label.textContent = badge;
     visual.append(label);
   } else {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 20 20");
-    const page = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    page.setAttribute("d", "M5 2.75h6l4 4v10.5H5z");
-    const fold = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    fold.setAttribute("d", "M11 2.75v4h4M7.5 11h5M7.5 14h5");
-    svg.append(page, fold);
-    visual.append(svg);
+    visual.append(createStaticIcon("file-text"));
   }
   target.append(visual);
-}
-
-function AttachmentReferenceFileIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20">
-      <path d="M5 2.75h6l4 4v10.5H5z" />
-      <path d="M11 2.75v4h4M7.5 11h5M7.5 14h5" />
-    </svg>
-  );
 }

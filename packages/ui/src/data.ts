@@ -1,4 +1,5 @@
 import type { AgentProviderId, AgentProviderRef } from "@openbot/contracts/agent-providers";
+import type { GoogleApp, GoogleAppsStop } from "@openbot/contracts/google-apps-usage";
 import type {
   AgentAccess,
   AgentExchangeSummary,
@@ -14,11 +15,13 @@ import type {
   ClientAgentSummary,
   ConversationMemoryChange,
   ConversationMessageSender,
+  ConversationNearPayment,
   ConversationPlan,
   ConversationQuestionPrompt,
   ConversationReaction,
   ConversationSubagent,
   ConversationTurnTrace,
+  DashboardPageEventAction,
   HostedSiteConversationEvent,
   ImageGenerationInfo,
   InstalledSkill,
@@ -44,7 +47,39 @@ export type MessageKind =
   | "plan"
   | "subagents"
   | "memory-changes"
+  | "near-payment"
   | "error";
+
+export type AgentStep =
+  | { id: string; kind: "thinking"; text: string }
+  | { id: string; kind: "progress"; text: string; error?: string | undefined }
+  | { id: string; kind: "memory"; change: ConversationMemoryChange }
+  | { id: string; kind: "memory-summary"; text: string };
+
+export interface AgentStepsFacts {
+  durationMs: number;
+  failed: number;
+}
+
+export type TraceSpanKind = "model" | "tool" | "waiting" | "handoff";
+
+export type TraceSpanIcon = "agent" | "thinking" | "text" | "search" | "read" | "edit" | "command" | "web" | "tool";
+
+export interface TraceSpan {
+  id: string;
+  parentId: string | null;
+  name: string;
+  detail?: string;
+  kind: TraceSpanKind;
+  icon?: TraceSpanIcon;
+  failed?: boolean;
+  error?: string | undefined;
+  start: number;
+  end: number | null;
+  tokens?: number;
+  cachedInput?: number;
+  costUsd?: number;
+}
 
 export interface AgentMessagePlan extends ConversationPlan {
   stopped: boolean;
@@ -144,6 +179,9 @@ export type ChatActionMarkerModel =
     }
   | { kind: "marketplace-suggestion"; appId: string; timestamp: string }
   | { kind: "setting-link"; settingId: SettingLinkId; timestamp: string }
+  | { kind: "google-apps-stop"; stop: GoogleAppsStop; app: GoogleApp; timestamp: string }
+  | { kind: "dashboard-page"; action: DashboardPageEventAction; pageId: string; title: string; timestamp: string }
+  | { kind: "custom-widget"; action: "created" | "updated"; name: string; timestamp: string }
   | (SkillSuggestionEvent & { kind: "skill-suggestion"; timestamp: string })
   | { kind: "mcp-sign-in"; mcpServerId: string; timestamp: string }
   | { kind: "server-install"; name: string | null; expiresAt: number; timestamp: string }
@@ -160,7 +198,8 @@ export type ChatActionMarkerModel =
   | { kind: "model-switch"; reason: ModelSwitchReason; text: string; timestamp: string }
   | { kind: "channel-change"; text: string; timestamp: string }
   | { kind: "vault-change"; text: string; timestamp: string }
-  | { kind: "plan-continuation"; text: string; timestamp: string }
+  | { kind: "plan-continuation"; text: string; stopped: boolean; timestamp: string }
+  | { kind: "no-answer"; text: string; timestamp: string }
   | { kind: "sign-in-failure"; provider: AgentProviderId; text: string; timestamp: string }
   | {
       kind: "instructions-change";
@@ -209,6 +248,7 @@ export interface AgentMessage {
   videoGeneration?: VideoGenerationInfo | undefined;
   questionPrompt?: ConversationQuestionPrompt | undefined;
   uiBlock?: ConversationUiBlock;
+  nearPayment?: ConversationNearPayment | undefined;
   citations?: MessageCitation[];
   exchange?: AgentExchangeSummary | undefined;
   reaction?: MessageReaction | null | undefined;
@@ -266,6 +306,8 @@ export interface AgentProfile {
   avatarHue: AvatarHue | null;
   avatarColor?: AvatarColor | null;
   chatColor?: AvatarColor | undefined;
+  liveVoice?: ClientAgentSummary["liveVoice"];
+  spokenVoice?: ClientAgentSummary["spokenVoice"];
   avatarUrl: string | null;
   marketplaceSource?: NonNullable<ClientAgentSummary["marketplaceSource"]>;
   updatedAt?: string | null;

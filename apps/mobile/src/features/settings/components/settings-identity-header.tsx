@@ -1,17 +1,18 @@
 import { Input, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Camera from "lucide-react-native/icons/camera";
-import Pencil from "lucide-react-native/icons/pencil";
 import { type ReactNode, useRef, useState } from "react";
 import { Pressable, type TextInputInstance, View } from "react-native";
 import { useCSSVariable } from "uniwind";
+import { Camera, type OpenBotIcon, Pencil } from "@/shared/ui/icons";
 
 export const IDENTITY_PICTURE_SIZE = 72;
 
 export function SettingsIdentityHeader({
   picture,
   pictureLabel,
+  pictureIcon: PictureIcon = Camera,
   onPicturePress,
+  pictureDisabled,
   name,
   nameLabel,
   namePlaceholder,
@@ -23,7 +24,9 @@ export function SettingsIdentityHeader({
 }: {
   picture: ReactNode;
   pictureLabel?: string;
+  pictureIcon?: OpenBotIcon;
   onPicturePress?: () => void;
+  pictureDisabled?: boolean;
   name: string;
   nameLabel: string;
   namePlaceholder?: string;
@@ -44,13 +47,13 @@ export function SettingsIdentityHeader({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={pictureLabel}
-          accessibilityState={{ disabled }}
-          disabled={disabled}
+          accessibilityState={{ disabled: pictureDisabled ?? disabled }}
+          disabled={pictureDisabled ?? disabled}
           onPress={onPicturePress}
         >
           {picture}
           <View className="absolute -right-1.5 -bottom-1.5 size-7 items-center justify-center rounded-full border-4 border-sheet bg-grouped">
-            <Camera color={foreground} size={12} />
+            <PictureIcon color={foreground} size={12} />
           </View>
         </Pressable>
       ) : (
@@ -80,7 +83,7 @@ export function SettingsIdentityHeader({
             />
             {editing ? null : (
               <Pressable accessible={false} hitSlop={12} disabled={disabled} onPress={() => nameInput.current?.focus()}>
-                <Pencil color={muted} size={16} strokeWidth={1.75} />
+                <Pencil color={muted} size={16} />
               </Pressable>
             )}
           </View>

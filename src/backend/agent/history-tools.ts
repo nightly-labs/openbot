@@ -3,6 +3,7 @@ import {
   CONVERSATION_TRACE_STEP_LIMIT,
   type ConversationMessage,
   type ConversationTurnTrace,
+  isNoAnswerNotice,
   ROUTINE_QUIET_ANSWER_ITEM_TYPE,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
@@ -177,9 +178,9 @@ function unknownReference(argument: "messageId" | "before", input: string): z.Zo
 }
 
 function readContent(message: ConversationMessage | undefined): string {
-  return JSON.stringify(
-    message?.exchange ? { ...message, exchange: { ...message.exchange, deliveries: [] } } : message,
-  );
+  if (!message) return JSON.stringify(message);
+  const { delivery: _delivery, ...content } = message;
+  return JSON.stringify(content.exchange ? { ...content, exchange: { ...content.exchange, deliveries: [] } } : content);
 }
 
 export function isHistoryBrowse(tool: string, args: unknown): boolean {
@@ -245,6 +246,8 @@ interface HistoryEntry {
   sentTo?: string[];
   createdAt: string;
   answeredBy?: { id: string; name: string };
+  status?: "interrupted" | "failed";
+  questionStatus?: "answered" | "cancelled" | "expired" | "unresolved";
   text: string;
   offset: number;
   nextOffset: number | null;
@@ -455,7 +458,9 @@ export class HistoryTools {
     const scanLimit = search ? SEARCH_SCAN_ROWS : limit;
     const selection = {
       outgoing: true,
+      notices: true,
       acrossResets: true,
+      activeUserMessages: true,
       limit: read?.messageId ? 1 : scanLimit + 1,
       ...(cursor ? { before: cursor.anchorMessageId } : beforeMessageId ? { before: beforeMessageId } : {}),
       ...(read?.messageId ? { messageId: read.messageId } : {}),
@@ -525,6 +530,10 @@ export class HistoryTools {
         createdAt: message.createdAt,
         ...(answeredBy ? { answeredBy: { id: answeredBy.id, name: redact(answeredBy.name) } } : {}),
         ...(row.beforeReset ? { beforeNewChat: true as const } : {}),
+        ...(message.status === "interrupted" || message.status === "failed" ? { status: message.status } : {}),
+        ...(message.questionPrompt
+          ? { questionStatus: message.questionPrompt.resolution?.status ?? ("unresolved" as const) }
+          : {}),
         text: excerpt,
         offset,
         nextOffset: offset + excerpt.length < text.length ? offset + excerpt.length : null,
@@ -552,8 +561,8 @@ export class HistoryTools {
       if (read?.includeWorkSteps) {
         const session = sessions.find((candidate) => candidate.id === row.providerSessionId);
         if (session && !captures.has(session.id)) captures.set(session.id, yield* this.#options.capturedSteps(session));
-        let steps = session && message.turnId ? captures.get(session.id)?.get(message.turnId) : undefined;
-        const turnId = message.turnId;
+        const turnId = isNoAnswerNotice(message) ? undefined : message.turnId;
+        let steps = session && turnId ? captures.get(session.id)?.get(turnId) : undefined;
         if (!steps && turnId) {
           if (!traces.has(turnId)) {
             const trace = yield* toolStep(() => store.database.readTurnTrace(threadId, turnId));
@@ -603,7 +612,9 @@ export class HistoryTools {
         store.database.readAgentHistory(agentId, threadId, {
           messageId: entry.messageId,
           outgoing: true,
+          notices: true,
           acrossResets: true,
+          activeUserMessages: true,
           limit: 1,
         }),
       );

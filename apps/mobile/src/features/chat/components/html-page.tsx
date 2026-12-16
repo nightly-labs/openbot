@@ -5,7 +5,9 @@ export interface HtmlPageProps {
   source: string;
   title: string;
   mode: "screen" | "chat";
+  scripts?: boolean;
   onHeight?: (height: number) => void;
+  onFailed?: () => void;
   insets?: { top: number; bottom: number };
 }
 

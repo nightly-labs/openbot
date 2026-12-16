@@ -10,11 +10,13 @@ import type {
   TeamPresenceMember,
   UpdateTeamMemberInput,
 } from "@openbot/contracts/ipc";
+import { accountRestartsServer } from "@openbot/ui/features/servers/ServerActionItems";
 import { currentText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, flush, onCleanup } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
 import { createSimpleContext } from "../../simple-context";
 import { useAuth } from "../account/account-context";
+import { FALLBACK_SERVER_NAME } from "./hosted-server-name";
 import type { ServerSettingsSection } from "./ServerSettingsModal";
 import {
   serverCanAdminister,
@@ -24,8 +26,6 @@ import {
 } from "./server-capabilities";
 import { useServers } from "./servers-context";
 import { serverAdminPort, serversPort } from "./servers-port";
-
-const FALLBACK_SERVER_NAME = "OpenBot";
 
 function generatedServerName(user: CentralAuthUser | null): string {
   const person = (user?.name?.trim() || user?.email.split("@")[0] || "").split(/\s+/u)[0] ?? "";
@@ -388,28 +388,28 @@ const ServerSettings = createSimpleContext({
     async function leaveServer(): Promise<void> {
       const server = serverSettingsTarget();
       if (!server) throw new Error(currentText().t("server.settings.unavailable"));
-      await removeMembership(server);
+      await removeOrDelete(server);
       setServerSettingsOpen(false);
     }
 
     async function leaveConfirmedServer(): Promise<void> {
       const server = leaveConfirmServer();
       if (!server) throw new Error(currentText().t("server.settings.unavailable"));
-      if (server.thisComputer) await serversPort().localServers.delete(server.id);
-      else await removeMembership(server);
-      if (serverSettingsTarget()?.id === server.id) setServerSettingsOpen(false);
+      await removeOrDelete(server);
+      if (serverSettingsTargetId() === server.id) setServerSettingsOpen(false);
     }
 
     async function restartConfirmedServer(): Promise<void> {
       const server = restartConfirmServer();
       if (!server) throw new Error(currentText().t("server.settings.unavailable"));
       if (server.thisComputer) await serversPort().localServers.restart(server.id);
-      else if (server.hosted !== true && serverSupportsCapability(server, "host-restart-v1"))
+      else if (!accountRestartsServer(server) && serverSupportsCapability(server, "host-restart-v1"))
         await serversPort().hostAdmin.restartHost(server.id);
       else await serversPort().hostedServers.restart(server.id);
     }
 
-    async function removeMembership(server: ServerSummary): Promise<void> {
+    async function removeOrDelete(server: ServerSummary): Promise<void> {
+      if (server.kind === "local" || server.thisComputer) return serversPort().localServers.delete(server.id);
       const analytics = desktopAnalytics.scope();
       const action = server.role === "owner" ? "server_removed" : "server_left";
       try {

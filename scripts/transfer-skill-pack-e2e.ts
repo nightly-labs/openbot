@@ -154,6 +154,7 @@ try {
 
   const transferAgents: InstanceTransferOptions["agents"] = {
     listAgents: () => agents,
+    agentLimit: () => 100,
     listRoutines: () => [],
     listRoutineRuns: () => [],
     importRoutineRuns: () => [],
@@ -234,6 +235,7 @@ try {
       signedInProviders: () => [],
     },
     sharedRoot: join(root, "shared"),
+    userDataPath: root,
     appVersion: "e2e",
     timezone: () => "UTC",
   });

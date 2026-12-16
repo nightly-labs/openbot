@@ -4,11 +4,17 @@ import {
   type RouteHostState,
   sealQueuedDelivery,
 } from "@openbot/contracts/signal-protocol/ingress-queue";
-import { Deferred, Effect } from "effect";
+import { Deferred, Effect, Option } from "effect";
+
+export interface IngressHome {
+  id: string | null;
+  url: string;
+}
 
 export interface RouteWake {
   hostId: string | null;
   state: RouteHostState;
+  home?: IngressHome;
 }
 
 export type RouteWaker = (route: IngressRoute, wake: boolean) => Effect.Effect<RouteWake | null>;
@@ -25,6 +31,9 @@ export interface IngressQueueLimits {
   maximumBytesPerHost: number;
   maximumBytes: number;
   webhookWakeMilliseconds: number;
+  locateMilliseconds: number;
+  locateDeadlineMilliseconds: number;
+  locateRetryMilliseconds: number;
 }
 
 const DEFAULT_INGRESS_QUEUE_LIMITS: IngressQueueLimits = {
@@ -35,6 +44,9 @@ const DEFAULT_INGRESS_QUEUE_LIMITS: IngressQueueLimits = {
   maximumBytesPerHost: 192 * 1024,
   maximumBytes: 256 * 1024 * 1024,
   webhookWakeMilliseconds: 30 * 60_000,
+  locateMilliseconds: 30_000,
+  locateDeadlineMilliseconds: 1_500,
+  locateRetryMilliseconds: 2_000,
 };
 
 const EXPIRY_INTERVAL_MILLISECONDS = 30_000;
@@ -56,6 +68,19 @@ interface QueueEntry extends QueuedFrame {
   sentTo: string | null;
   bytes: number;
   expiresAt: number;
+}
+
+export interface HandedOverQueue {
+  keys: [string, string][];
+  entries: {
+    id: string;
+    hostId: string;
+    route: IngressRoute;
+    routeKey: string;
+    sealed: string;
+    telegramCallback: QueuedFrame["telegramCallback"];
+    expiresAt: number;
+  }[];
 }
 
 export function queueRouteKey(platform: IngressRoute["platform"], key: string): string {
@@ -105,6 +130,60 @@ export class IngressQueue {
     this.#bytes = 0;
   }
 
+  handOver(): HandedOverQueue {
+    const now = this.#now();
+    const entries: HandedOverQueue["entries"] = [];
+    for (const [hostId, queue] of this.#queues) {
+      for (const entry of queue) {
+        if (!entry.sealed || entry.expiresAt <= now) continue;
+        entries.push({
+          id: entry.id,
+          hostId,
+          route: entry.ingressRoute,
+          routeKey: entry.route,
+          sealed: entry.sealed,
+          telegramCallback: entry.telegramCallback,
+          expiresAt: entry.expiresAt,
+        });
+      }
+    }
+    const keys = [...this.#keys];
+    this.#queues.clear();
+    this.#bytes = 0;
+    return { keys, entries };
+  }
+
+  adopt(queue: HandedOverQueue): void {
+    for (const [hostId, key] of queue.keys) if (!this.#keys.has(hostId)) this.rememberKey(hostId, key);
+    const now = this.#now();
+    for (const item of queue.entries) {
+      const entries = this.#queues.get(item.hostId) ?? [];
+      const bytes = item.sealed.length;
+      if (
+        item.expiresAt <= now ||
+        entries.length >= this.#limits.maximumPerHost ||
+        this.#bytes + bytes > this.#limits.maximumBytes ||
+        entries.reduce((total, entry) => total + entry.bytes, 0) + bytes > this.#limits.maximumBytesPerHost
+      )
+        continue;
+      if (entries.some((entry) => entry.id === item.id)) continue;
+      entries.push({
+        id: item.id,
+        ingressRoute: item.route,
+        route: item.routeKey,
+        sealed: item.sealed,
+        telegramCallback: item.telegramCallback,
+        order: ++this.#order,
+        sentTo: null,
+        bytes,
+        expiresAt: Math.min(item.expiresAt, now + this.#limits.ttlMilliseconds),
+      });
+      this.#queues.set(item.hostId, entries);
+      this.#bytes += bytes;
+    }
+    if (queue.entries.length > 0) this.#startExpiry();
+  }
+
   readonly offline = Effect.fn("IngressQueue.offline")(function* (
     this: IngressQueue,
     route: IngressRoute,
@@ -145,8 +224,42 @@ export class IngressQueue {
     return started;
   }, Effect.uninterruptible);
 
+  readonly locate = Effect.fn("IngressQueue.locate")(function* (
+    this: IngressQueue,
+    route: IngressRoute,
+    routeKey: string,
+    allowLookup: () => boolean,
+  ): Effect.fn.Return<RouteWake | null> {
+    if (!this.#waker) return null;
+    const maximumAge = this.#limits.locateMilliseconds;
+    const known = this.#fresh(routeKey, this.#now(), maximumAge);
+    if (known) return known.wake;
+    if (!this.#pending.has(routeKey) && !allowLookup()) return null;
+    const answer = Deferred.makeUnsafe<RouteWake>();
+    this.#fork(
+      this.#check(route, routeKey, false, maximumAge).pipe(Effect.flatMap((wake) => Deferred.succeed(answer, wake))),
+    );
+    return yield* Deferred.await(answer).pipe(
+      Effect.timeoutOption(this.#limits.locateDeadlineMilliseconds),
+      Effect.map(Option.getOrNull),
+    );
+  });
+
   forget(routeKey: string): void {
     this.#routes.delete(routeKey);
+  }
+
+  retryLocateSoon(routeKey: string): void {
+    const known = this.#routes.get(routeKey);
+    if (!known) return;
+    const now = this.#now();
+    const retry = this.#limits.locateRetryMilliseconds;
+    if (now - known.at >= retry) {
+      this.#routes.delete(routeKey);
+      return;
+    }
+    const at = Math.min(known.at, known.at + retry - this.#limits.locateMilliseconds);
+    this.#routes.set(routeKey, { ...known, at });
   }
 
   readonly keep = Effect.fn("IngressQueue.keep")(function* (
@@ -234,15 +347,16 @@ export class IngressQueue {
     route: IngressRoute,
     routeKey: string,
     wake: boolean,
+    maximumAge?: number,
   ): Effect.fn.Return<RouteWake> {
     const now = this.#now();
-    const known = this.#fresh(routeKey, now);
+    const known = this.#fresh(routeKey, now, maximumAge);
     if (known && (known.woke || !wake || known.wake.state !== "sleeping")) return known.wake;
     const current = this.#pending.get(routeKey);
     if (current) {
       const shared = yield* Deferred.await(current.answer);
       if (!wake || current.wake || shared.state !== "sleeping") return shared;
-      return yield* this.#check(route, routeKey, wake);
+      return yield* this.#check(route, routeKey, wake, maximumAge);
     }
     const result = Deferred.makeUnsafe<RouteWake>();
     this.#pending.set(routeKey, { answer: result, wake });
@@ -259,12 +373,16 @@ export class IngressQueue {
     return answer;
   }, Effect.uninterruptible);
 
-  #fresh(routeKey: string, now: number): { wake: RouteWake; at: number; woke: boolean } | null {
+  #fresh(
+    routeKey: string,
+    now: number,
+    maximumAge = Number.POSITIVE_INFINITY,
+  ): { wake: RouteWake; at: number; woke: boolean } | null {
     const known = this.#routes.get(routeKey);
     if (!known) return null;
     const hosted = known.wake.state === "sleeping" || known.wake.state === "starting";
     const age = hosted ? this.#limits.routeCheckMilliseconds : this.#limits.otherRouteCheckMilliseconds;
-    return now - known.at < age ? known : null;
+    return now - known.at < Math.min(age, maximumAge) ? known : null;
   }
 
   #remove(hostId: string, entry: QueueEntry): void {

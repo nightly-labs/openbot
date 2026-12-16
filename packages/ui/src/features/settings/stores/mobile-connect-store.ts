@@ -5,6 +5,7 @@ import type {
   RemoteNetworkRoute,
   RemoteNetworkRouteState,
 } from "@openbot/contracts/ipc";
+import { parseMobileConnectUrl } from "@openbot/contracts/mobile-connect";
 import { createEffect, createMemo, createSignal, createStore, onCleanup, untrack } from "solid-js";
 import { currentText } from "../../../text";
 
@@ -389,13 +390,22 @@ export function createSettingsMobileConnectStore(props: MobileConnectStoreProps,
     }, MOBILE_CONNECT_SUCCESS_FEEDBACK_MS);
   }
 
+  const linkHostId = createMemo(() => {
+    const link = panels.link.link;
+    return link ? parseMobileConnectUrl(link.url)?.host?.hostId : undefined;
+  });
+
+  function usesCurrentLink(device: MobileConnectedDevice): boolean {
+    return device.via === "link" && device.connectLinkHostId === linkHostId();
+  }
+
   function newlyConnectedLinkDevice(devices: MobileConnectedDevice[]): MobileConnectedDevice | null {
     const { revealed, revealedAt, successDeviceName } = panels.link;
     if (!revealed || revealedAt === null || successDeviceName) return null;
     return (
       devices.find(
         (device) =>
-          device.via === "link" &&
+          usesCurrentLink(device) &&
           !linkBaselineSessionIds.has(device.sessionId) &&
           device.connectedAt >= revealedAt - 5_000,
       ) ?? null
@@ -465,12 +475,19 @@ export function createSettingsMobileConnectStore(props: MobileConnectStoreProps,
       state.devices.revokingSessionId = device.sessionId;
       state.devices.error = null;
     });
-    try {
-      await props.onRevokeMobileConnectedDevice(device.sessionId);
+    const list = props.onListMobileConnectedDevices;
+    const removeDevice = () =>
       setPanels((state) => {
         state.devices.devices = state.devices.devices.filter((candidate) => candidate.sessionId !== device.sessionId);
       });
+    try {
+      await props.onRevokeMobileConnectedDevice(device.sessionId);
+      removeDevice();
     } catch (error) {
+      if (await deviceGoneAfterFailedRevoke(device, list)) {
+        removeDevice();
+        return;
+      }
       setPanels((state) => {
         const text = currentText();
         state.devices.error = text.errorMessage(error, text.t("settings.mobileConnect.error.disconnect"));
@@ -479,6 +496,22 @@ export function createSettingsMobileConnectStore(props: MobileConnectStoreProps,
       setPanels((state) => {
         state.devices.revokingSessionId = null;
       });
+    }
+  }
+
+  async function deviceGoneAfterFailedRevoke(
+    device: MobileConnectedDevice,
+    list: MobileConnectStoreProps["onListMobileConnectedDevices"],
+  ): Promise<boolean> {
+    if (!list) return false;
+    try {
+      const devices = await list();
+      return (
+        list === props.onListMobileConnectedDevices &&
+        !devices.some((candidate) => candidate.sessionId === device.sessionId)
+      );
+    } catch {
+      return false;
     }
   }
 
@@ -562,6 +595,7 @@ export function createSettingsMobileConnectStore(props: MobileConnectStoreProps,
       setPanels((state) => {
         state.link.confirm = confirm;
       }),
+    linkedPhoneCount: () => panels.devices.devices.filter(usesCurrentLink).length,
     toggleLinkRevealed: () => (panels.link.revealed ? hideLink() : showLink()),
     state: panels,
   };

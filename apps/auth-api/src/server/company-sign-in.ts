@@ -6,8 +6,14 @@ import { Effect, Schema } from "effect";
 import { createRemoteJWKSet, customFetch, jwtVerify } from "jose";
 import { decodeBase64Url, deriveSecret, encodeBase64Url, hmacSha256, randomToken, sha256 } from "./crypto";
 import { mobileSessionStatements } from "./d1-auth-repository";
+import { hostD1 } from "./host-d1";
+import { d1Wrote, primaryD1 } from "./observed-d1";
 import type { RemoteFailure } from "./remote-control-plane";
+import { sessionDirectoryEntry } from "./session-directory";
 import { PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
+import type { SessionTruth } from "./session-truth";
+import { type SigninD1Settings, type SigninStore, signinStore } from "./signin-d1";
+import { allowEverySourceIp, type SourceIpAllowance } from "./source-ip-rate-limit";
 import type { AuthUser, MobileAuthDeviceIdentity, WorkerBindings } from "./types";
 
 const FLOW_TTL_MS = 10 * 60_000;
@@ -16,8 +22,8 @@ const PROVIDER_TIMEOUT_MS = 10_000;
 const MAX_DOMAINS = 20;
 const RATE_WINDOW_MS = 15 * 60_000;
 const START_EMAIL_LIMIT = 5;
-const START_IP_LIMIT = 20;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{16,128}$/u;
+const BROWSER_EXTENSION_ID_PATTERN = /^[a-p]{32}$/u;
 const RETURN_PATTERN = /^http:\/\/(?:127\.0\.0\.1|localhost):[0-9]{2,5}\/company-sign-in$/u;
 export const WEB_RETURN_PATH = "/api/browser/company/return";
 const DOMAIN_RECORD_PREFIX = "_openbot";
@@ -80,6 +86,10 @@ function providerCall<A>(operation: () => Promise<A>): Effect.Effect<A, CompanyS
 
 function invalid(message: string): CompanySignInError {
   return new CompanySignInError(400, "invalid_company_sign_in", message);
+}
+
+function tooManySignInAttempts(): CompanySignInError {
+  return new CompanySignInError(429, "rate_limited", "Too many sign-in attempts. Try again later.");
 }
 
 interface CompanySignInConnection {
@@ -183,6 +193,16 @@ function emailDomain(email: string): string {
   return email.slice(email.lastIndexOf("@") + 1);
 }
 
+function emailDomainPart(email: string): string {
+  return email.slice(email.indexOf("@") + 1);
+}
+
+const SCIM_MANAGED_USER_SQL = `SELECT
+    EXISTS(SELECT 1 FROM company_sign_in_domains WHERE host_id = ?1 AND domain = ?2) AS in_domain,
+    managed.external_id, managed.active
+  FROM (SELECT 1)
+  LEFT JOIN company_sign_in_users AS managed ON managed.host_id = ?1 AND managed.user_id = ?3`;
+
 function storedDomains(value: string): string[] {
   const parsed = JSON.parse(value);
   return Array.isArray(parsed) ? parsed.filter(isString) : [];
@@ -200,8 +220,12 @@ type JoinServer = (
 
 export class CompanySignInService {
   readonly #database: D1Database;
+  readonly #hosts: D1Database;
+  readonly #hostTruth: D1Database | null;
+  readonly #signin: SigninStore;
   readonly #secret: string | null;
   readonly #development: boolean;
+  readonly #browserExtensionIds: ReadonlySet<string>;
   readonly #fetch: Fetch;
   readonly #now: () => number;
   readonly #flushSessionRevocations: () => Effect.Effect<void, RemoteFailure>;
@@ -211,9 +235,15 @@ export class CompanySignInService {
     membershipId: string,
   ) => Effect.Effect<void, RemoteFailure>;
   readonly #joinServer: JoinServer;
+  readonly #allowSourceIp: SourceIpAllowance;
+  readonly #sessionTruth: SessionTruth | null;
 
   constructor(
-    bindings: Pick<WorkerBindings, "DB" | "COMPANY_SIGN_IN_SECRET" | "AUTH_EXPOSE_DEVELOPMENT_CODE">,
+    bindings: Pick<
+      WorkerBindings,
+      "DB" | "COMPANY_SIGN_IN_SECRET" | "AUTH_EXPOSE_DEVELOPMENT_CODE" | "BROWSER_EXTENSION_IDS"
+    > &
+      SigninD1Settings,
     options: {
       fetch?: Fetch;
       now?: () => number;
@@ -224,17 +254,31 @@ export class CompanySignInService {
         membershipId: string,
       ) => Effect.Effect<void, RemoteFailure>;
       joinServer?: JoinServer;
+      allowSourceIp?: SourceIpAllowance;
+      sessionTruth?: SessionTruth | null;
+      hostTruth?: D1Database | null;
     } = {},
   ) {
     const secret = bindings.COMPANY_SIGN_IN_SECRET?.trim();
     this.#database = bindings.DB;
+    this.#hostTruth = options.hostTruth ?? null;
+    this.#hosts = this.#hostTruth ? primaryD1(this.#hostTruth) : hostD1(bindings);
+    this.#signin = signinStore(bindings);
     this.#secret = secret && new TextEncoder().encode(secret).byteLength >= 32 ? secret : null;
     this.#development = bindings.AUTH_EXPOSE_DEVELOPMENT_CODE === "true";
+    this.#browserExtensionIds = new Set(
+      (bindings.BROWSER_EXTENSION_IDS ?? "")
+        .split(",")
+        .map((id) => id.trim())
+        .filter((id) => BROWSER_EXTENSION_ID_PATTERN.test(id)),
+    );
     this.#fetch = options.fetch ?? ((input, init) => fetch(input, init));
+    this.#sessionTruth = options.sessionTruth ?? null;
     this.#now = options.now ?? Date.now;
     this.#flushSessionRevocations = options.flushSessionRevocations ?? (() => Effect.void);
     this.#revokeMembership = options.revokeMembership ?? (() => Effect.void);
     this.#joinServer = options.joinServer ?? (() => Effect.succeed("member"));
+    this.#allowSourceIp = options.allowSourceIp ?? allowEverySourceIp;
   }
 
   readonly usesCompanySignIn = Effect.fn("CompanySignIn.usesCompanySignIn")(function* (
@@ -243,7 +287,7 @@ export class CompanySignInService {
   ) {
     if (!this.#secret) return false;
     const row = yield* storeCall(() =>
-      this.#database
+      this.#hosts
         .prepare(
           `SELECT 1 AS found FROM company_sign_in_domains
            JOIN company_sign_in_connections USING (host_id)
@@ -329,14 +373,14 @@ export class CompanySignInService {
     yield* this.#requireSecret();
     yield* this.#requireOwner(user, hostId);
     const result = yield* storeCall(() =>
-      this.#database
+      this.#hosts
         .prepare(
           "UPDATE company_sign_in_connections SET enabled = ?, updated_by_user_id = ?, updated_at = ? WHERE host_id = ?",
         )
         .bind(enabled ? 1 : 0, user.id, this.#now(), hostId)
         .run(),
     );
-    if (result.meta.changes !== 1) {
+    if (!d1Wrote(result)) {
       return yield* new CompanySignInError(409, "company_sign_in_not_tested", "Test the sign-in first.");
     }
   });
@@ -348,7 +392,7 @@ export class CompanySignInService {
   ): Effect.fn.Return<void, CompanySignInFailure> {
     yield* this.#requireOwner(user, hostId);
     yield* storeCall(() =>
-      this.#database.prepare("DELETE FROM company_sign_in_connections WHERE host_id = ?").bind(hostId).run(),
+      this.#hosts.prepare("DELETE FROM company_sign_in_connections WHERE host_id = ?").bind(hostId).run(),
     );
   });
 
@@ -362,7 +406,7 @@ export class CompanySignInService {
     const createdAt = this.#now();
     const tokenHash = yield* sha256(token).pipe(Effect.mapError(() => new CompanySignInOperationError({})));
     const result = yield* storeCall(() =>
-      this.#database
+      this.#hosts
         .prepare(
           `UPDATE company_sign_in_connections SET scim_token_hash = ?, scim_token_created_at = ?, updated_at = ?
            WHERE host_id = ?`,
@@ -370,7 +414,7 @@ export class CompanySignInService {
         .bind(tokenHash, createdAt, createdAt, hostId)
         .run(),
     );
-    if (result.meta.changes !== 1) {
+    if (!d1Wrote(result)) {
       return yield* new CompanySignInError(409, "company_sign_in_not_tested", "Test the sign-in first.");
     }
     return { token, createdAt };
@@ -383,7 +427,7 @@ export class CompanySignInService {
   ): Effect.fn.Return<void, CompanySignInFailure> {
     yield* this.#requireOwner(user, hostId);
     yield* storeCall(() =>
-      this.#database
+      this.#hosts
         .prepare(
           `UPDATE company_sign_in_connections SET scim_token_hash = NULL, scim_token_created_at = NULL, updated_at = ?
            WHERE host_id = ?`,
@@ -400,19 +444,10 @@ export class CompanySignInService {
   ): Effect.fn.Return<void, CompanySignInFailure> {
     const windowStart = Math.floor(this.#now() / RATE_WINDOW_MS) * RATE_WINDOW_MS;
     const keyHash = yield* sha256(key).pipe(Effect.mapError(() => new CompanySignInOperationError({})));
-    const row = yield* storeCall(() =>
-      this.#database
-        .prepare(
-          `INSERT INTO auth_rate_limits(key_hash, window_start, attempts) VALUES (?, ?, 1)
-           ON CONFLICT(key_hash, window_start) DO UPDATE SET attempts = attempts + 1
-           RETURNING attempts`,
-        )
-        .bind(keyHash, windowStart)
-        .first<{ attempts: number }>(),
-    );
-    if ((row?.attempts ?? limit + 1) > limit) {
-      return yield* new CompanySignInError(429, "rate_limited", "Too many sign-in attempts. Try again later.");
-    }
+    const attempts = yield* this.#signin
+      .incrementRateLimit(keyHash, windowStart, limit)
+      .pipe(Effect.mapError(() => new CompanySignInOperationError({})));
+    if (attempts > limit) return yield* tooManySignInAttempts();
   });
 
   readonly startSignIn = Effect.fn("CompanySignIn.startSignIn")(function* (
@@ -421,15 +456,15 @@ export class CompanySignInService {
     requestUrl: string,
     webOrigin?: string,
   ): Effect.fn.Return<{ authorizationUrl: string }, CompanySignInFailure> {
+    if (!(yield* this.#allowSourceIp(`company:start:ip:${input.sourceIp}`))) return yield* tooManySignInAttempts();
     yield* this.#requireSecret();
     yield* this.#validateReturn(input.returnTo, input.clientState, webOrigin, webOrigin === undefined);
     if (!TOKEN_PATTERN.test(input.clientChallenge)) return yield* invalid("The sign-in request is invalid.");
     const email = normalizeEmailAddress(input.email);
     if (!email) return yield* new CompanySignInError(400, "invalid_email", "Enter a valid email address.");
-    yield* this.#enforceRateLimit(`company:start:ip:${input.sourceIp}`, START_IP_LIMIT);
     yield* this.#enforceRateLimit(`company:start:email:${email}`, START_EMAIL_LIMIT);
     const connection = yield* storeCall(() =>
-      this.#database
+      this.#hosts
         .prepare(
           `SELECT company_sign_in_connections.* FROM company_sign_in_domains
            JOIN company_sign_in_connections USING (host_id)
@@ -522,6 +557,7 @@ export class CompanySignInService {
           )
           .bind(session.id, tokenHash, PERSISTENT_SESSION_EXPIRES_AT, now, now, codeHash, session.id),
         ...(input.device ? mobileSessionStatements(this.#database, { now, session, device: input.device }, null) : []),
+        sessionDirectoryEntry(this.#database, "auth", tokenHash),
       ]),
     );
     if (spent?.meta.changes !== 1) return yield* failed;
@@ -538,6 +574,7 @@ export class CompanySignInService {
         .bind(session.id)
         .first<UserRow>(),
     );
+    if (this.#sessionTruth) yield* this.#sessionTruth.changedNow([row?.id], now);
     if (!row) return yield* failed;
     return { sessionToken: session.token, user: mapUser(row) };
   });
@@ -550,7 +587,7 @@ export class CompanySignInService {
     if (!token?.startsWith("obscim_")) return yield* refused;
     const tokenHash = yield* sha256(token).pipe(Effect.mapError(() => new CompanySignInOperationError({})));
     const row = yield* storeCall(() =>
-      this.#database
+      this.#hosts
         .prepare("SELECT host_id, updated_by_user_id FROM company_sign_in_connections WHERE scim_token_hash = ?")
         .bind(tokenHash)
         .first<{ host_id: string; updated_by_user_id: string }>(),
@@ -564,21 +601,27 @@ export class CompanySignInService {
     hostId: string,
     lookup: { userId: string } | { email: string },
   ): Effect.fn.Return<ScimUser | null, CompanySignInFailure> {
-    const row = yield* storeCall(() =>
+    const user = yield* storeCall(() =>
       this.#database
-        .prepare(
-          `SELECT users.id, users.email, users.name, managed.external_id, managed.active
-           FROM users
-           JOIN company_sign_in_domains AS domains
-             ON domains.host_id = ? AND domains.domain = substr(users.email, instr(users.email, '@') + 1)
-           LEFT JOIN company_sign_in_users AS managed ON managed.host_id = ? AND managed.user_id = users.id
-           WHERE ${"userId" in lookup ? "users.id = ?" : "users.email = ?"} LIMIT 1`,
-        )
-        .bind(hostId, hostId, "userId" in lookup ? lookup.userId : lookup.email.trim().toLowerCase())
-        .first<{ id: string; email: string; name: string | null; external_id: string | null; active: number | null }>(),
+        .prepare(`SELECT id, email, name FROM users WHERE ${"userId" in lookup ? "id = ?" : "email = ?"} LIMIT 1`)
+        .bind("userId" in lookup ? lookup.userId : lookup.email.trim().toLowerCase())
+        .first<{ id: string; email: string; name: string | null }>(),
     );
-    if (!row) return null;
-    return { id: row.id, email: row.email, name: row.name, externalId: row.external_id, active: row.active !== 0 };
+    if (!user) return null;
+    const managed = yield* storeCall(() =>
+      this.#hosts
+        .prepare(SCIM_MANAGED_USER_SQL)
+        .bind(hostId, emailDomainPart(user.email), user.id)
+        .first<{ in_domain: number; external_id: string | null; active: number | null }>(),
+    );
+    if (managed?.in_domain !== 1) return null;
+    return {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      externalId: managed.external_id,
+      active: managed.active !== 0,
+    };
   });
 
   readonly scimCreate = Effect.fn("CompanySignIn.scimCreate")(function* (
@@ -591,27 +634,63 @@ export class CompanySignInService {
     const domains = yield* this.#domains(connection.hostId);
     if (!domains.includes(emailDomain(email))) return yield* invalid("The email domain is not in this connection.");
     const now = this.#now();
-    yield* storeCall(() =>
-      this.#database.batch([
-        this.#database
-          .prepare(
-            `INSERT INTO users(id, identity_key, email, name, avatar_url, created_at, updated_at)
+    if (this.#hostTruth)
+      yield* this.#scimCreateOnHost(this.#hostTruth, connection.hostId, input.externalId, email, now);
+    else
+      yield* storeCall(() =>
+        this.#database.batch([
+          this.#database
+            .prepare(
+              `INSERT INTO users(id, identity_key, email, name, avatar_url, created_at, updated_at)
              VALUES (?, ?, ?, NULL, NULL, ?, ?) ON CONFLICT DO NOTHING`,
-          )
-          .bind(crypto.randomUUID(), `email:${email}`, email, now, now),
-        this.#database
-          .prepare(
-            `INSERT INTO company_sign_in_users(host_id, user_id, external_id, active, updated_at)
+            )
+            .bind(crypto.randomUUID(), `email:${email}`, email, now, now),
+          this.#database
+            .prepare(
+              `INSERT INTO company_sign_in_users(host_id, user_id, external_id, active, updated_at)
              SELECT ?, id, ?, 1, ? FROM users WHERE email = ?
              ON CONFLICT(host_id, user_id) DO UPDATE SET external_id = excluded.external_id, updated_at = excluded.updated_at`,
-          )
-          .bind(connection.hostId, input.externalId, now, email),
-      ]),
-    );
+            )
+            .bind(connection.hostId, input.externalId, now, email),
+        ]),
+      );
     const user = yield* this.scimUser(connection.hostId, { email });
     if (!user) return yield* new CompanySignInOperationError({});
     if (user.active !== input.active) yield* this.scimSetActive(connection, user.id, input.active);
     return { ...user, active: input.active };
+  });
+
+  readonly #scimCreateOnHost = Effect.fn("CompanySignIn.scimCreateOnHost")(function* (
+    this: CompanySignInService,
+    hosts: D1Database,
+    hostId: string,
+    externalId: string | null,
+    email: string,
+    now: number,
+  ): Effect.fn.Return<void, CompanySignInFailure> {
+    yield* storeCall(() =>
+      this.#database
+        .prepare(
+          `INSERT INTO users(id, identity_key, email, name, avatar_url, created_at, updated_at)
+           VALUES (?, ?, ?, NULL, NULL, ?, ?) ON CONFLICT DO NOTHING`,
+        )
+        .bind(crypto.randomUUID(), `email:${email}`, email, now, now)
+        .run(),
+    );
+    const user = yield* storeCall(() =>
+      this.#database.prepare("SELECT id FROM users WHERE email = ?").bind(email).first<{ id: string }>(),
+    );
+    if (!user) return yield* new CompanySignInOperationError({});
+    yield* storeCall(() =>
+      hosts
+        .prepare(
+          `INSERT INTO company_sign_in_users(host_id, user_id, external_id, active, updated_at)
+           VALUES (?, ?, ?, 1, ?)
+           ON CONFLICT(host_id, user_id) DO UPDATE SET external_id = excluded.external_id, updated_at = excluded.updated_at`,
+        )
+        .bind(hostId, user.id, externalId, now)
+        .run(),
+    );
   });
 
   readonly scimSetActive = Effect.fn("CompanySignIn.scimSetActive")(function* (
@@ -621,17 +700,70 @@ export class CompanySignInService {
     active: boolean,
   ): Effect.fn.Return<void, CompanySignInFailure> {
     const now = this.#now();
+    if (!active) {
+      const signinCodesConsumed = yield* this.#signin.consumeUserChallenges(userId, now).pipe(
+        Effect.as(true),
+        Effect.catch(() => Effect.succeed(false)),
+      );
+      if (!signinCodesConsumed) {
+        yield* this.#revokeUserAccess(connection, userId, now);
+        yield* this.#flushSessionRevocations();
+        return yield* new CompanySignInOperationError({});
+      }
+    }
+    if (active || !this.#hostTruth) yield* this.#writeCompanyUserActive(connection.hostId, userId, active, now);
+    if (active) return yield* this.#join(connection.hostId, userId, { restore: true });
+    yield* this.#revokeUserAccess(connection, userId, now);
+    yield* this.#flushSessionRevocations();
+    if (!this.#hostTruth) return;
+    yield* this.#writeCompanyUserActive(connection.hostId, userId, false, now);
+    yield* this.#revokeUserAccess(connection, userId, now);
+    yield* this.#flushSessionRevocations();
+  });
+
+  readonly #writeCompanyUserActive = Effect.fn("CompanySignIn.writeCompanyUserActive")(function* (
+    this: CompanySignInService,
+    hostId: string,
+    userId: string,
+    active: boolean,
+    now: number,
+  ): Effect.fn.Return<void, CompanySignInFailure> {
     yield* storeCall(() =>
-      this.#database
+      this.#hosts
         .prepare(
           `INSERT INTO company_sign_in_users(host_id, user_id, external_id, active, updated_at)
            VALUES (?, ?, NULL, ?, ?)
            ON CONFLICT(host_id, user_id) DO UPDATE SET active = excluded.active, updated_at = excluded.updated_at`,
         )
-        .bind(connection.hostId, userId, active ? 1 : 0, now)
+        .bind(hostId, userId, active ? 1 : 0, now)
         .run(),
     );
-    if (active) return yield* this.#join(connection.hostId, userId, { restore: true });
+  });
+
+  readonly #revokeUserAccess = Effect.fn("CompanySignIn.revokeUserAccess")(function* (
+    this: CompanySignInService,
+    connection: { hostId: string; actorUserId: string },
+    userId: string,
+    now: number,
+  ): Effect.fn.Return<void, CompanySignInFailure> {
+    yield* this.#revokeUserSessions(userId, now);
+    const membership = yield* storeCall(() =>
+      this.#hosts
+        .prepare(
+          `SELECT membership_id FROM remote_memberships
+           WHERE host_id = ? AND user_id = ? AND status = 'active' AND role != 'owner' LIMIT 1`,
+        )
+        .bind(connection.hostId, userId)
+        .first<{ membership_id: string }>(),
+    );
+    if (membership) yield* this.#revokeMembership(connection.actorUserId, connection.hostId, membership.membership_id);
+  });
+
+  readonly #revokeUserSessions = Effect.fn("CompanySignIn.revokeUserSessions")(function* (
+    this: CompanySignInService,
+    userId: string,
+    now: number,
+  ): Effect.fn.Return<void, CompanySignInFailure> {
     yield* storeCall(() =>
       this.#database.batch([
         this.#database
@@ -648,17 +780,7 @@ export class CompanySignInService {
           .bind(now, userId),
       ]),
     );
-    const membership = yield* storeCall(() =>
-      this.#database
-        .prepare(
-          `SELECT membership_id FROM remote_memberships
-           WHERE host_id = ? AND user_id = ? AND status = 'active' AND role != 'owner' LIMIT 1`,
-        )
-        .bind(connection.hostId, userId)
-        .first<{ membership_id: string }>(),
-    );
-    if (membership) yield* this.#revokeMembership(connection.actorUserId, connection.hostId, membership.membership_id);
-    yield* this.#flushSessionRevocations();
+    if (this.#sessionTruth) yield* this.#sessionTruth.changedNow([userId], now);
   });
 
   readonly #completeFlow = Effect.fn("CompanySignIn.completeFlow")(function* (
@@ -699,7 +821,7 @@ export class CompanySignInService {
       return { status: "passed", email: identity.email };
     }
     const connection = yield* storeCall(() =>
-      this.#database
+      this.#hosts
         .prepare(
           `SELECT 1 AS found FROM company_sign_in_connections JOIN company_sign_in_domains USING (host_id)
            WHERE host_id = ? AND enabled = 1 AND domain = ? LIMIT 1`,
@@ -711,16 +833,65 @@ export class CompanySignInService {
       return yield* new CompanySignInError(409, "company_sign_in_not_found", "Company sign-in is off for this email.");
     }
     const userId = yield* this.#accountFor(metadata.issuer, identity);
-    const inactive = yield* storeCall(() =>
-      this.#database
+    const disabled = new CompanySignInError(403, "company_account_disabled", "Your company turned this account off.");
+    if (yield* this.#companyUserInactive(flow.host_id, userId)) return yield* disabled;
+    yield* this.#join(flow.host_id, userId, { restore: false });
+    const exchangeCode = yield* this.#issueCode(userId, flow.client_challenge);
+    if (this.#hostTruth && (yield* this.#companyUserInactive(flow.host_id, userId))) {
+      const codeHash = yield* sha256(exchangeCode).pipe(Effect.mapError(() => new CompanySignInOperationError({})));
+      yield* storeCall(() =>
+        this.#database
+          .prepare("UPDATE company_sign_in_codes SET redeemed_at = ? WHERE code_hash = ? AND redeemed_at IS NULL")
+          .bind(this.#now(), codeHash)
+          .run(),
+      );
+      return yield* disabled;
+    }
+    return { code: exchangeCode };
+  });
+
+  readonly #companyUserInactive = Effect.fn("CompanySignIn.companyUserInactive")(function* (
+    this: CompanySignInService,
+    hostId: string,
+    userId: string,
+  ): Effect.fn.Return<boolean, CompanySignInFailure> {
+    const row = yield* storeCall(() =>
+      this.#hosts
         .prepare("SELECT 1 AS found FROM company_sign_in_users WHERE host_id = ? AND user_id = ? AND active = 0")
-        .bind(flow.host_id, userId)
+        .bind(hostId, userId)
         .first<{ found: number }>(),
     );
-    if (inactive) {
-      return yield* new CompanySignInError(403, "company_account_disabled", "Your company turned this account off.");
+    return Boolean(row);
+  });
+
+  readonly issueBrowserExtensionCode = Effect.fn("CompanySignIn.issueBrowserExtensionCode")(function* (
+    this: CompanySignInService,
+    userId: string,
+    input: { extensionId: string; clientChallenge: string },
+  ): Effect.fn.Return<{ code: string }, CompanySignInFailure> {
+    const listed = this.#development || this.#browserExtensionIds.has(input.extensionId);
+    if (!BROWSER_EXTENSION_ID_PATTERN.test(input.extensionId) || !listed) {
+      return yield* new CompanySignInError(
+        403,
+        "browser_extension_not_allowed",
+        "This browser extension cannot sign in to OpenBot.",
+      );
     }
-    yield* this.#join(flow.host_id, userId, { restore: false });
+    if (!TOKEN_PATTERN.test(input.clientChallenge)) {
+      return yield* new CompanySignInError(
+        400,
+        "invalid_company_sign_in_code",
+        "The sign-in did not finish. Try again.",
+      );
+    }
+    return { code: yield* this.#issueCode(userId, input.clientChallenge) };
+  });
+
+  readonly #issueCode = Effect.fn("CompanySignIn.issueCode")(function* (
+    this: CompanySignInService,
+    userId: string,
+    clientChallenge: string,
+  ): Effect.fn.Return<string, CompanySignInFailure> {
     const exchangeCode = randomToken(32);
     const codeHash = yield* sha256(exchangeCode).pipe(Effect.mapError(() => new CompanySignInOperationError({})));
     const now = this.#now();
@@ -730,10 +901,10 @@ export class CompanySignInService {
           `INSERT INTO company_sign_in_codes(code_hash, user_id, client_challenge, created_at, expires_at)
            VALUES (?, ?, ?, ?, ?)`,
         )
-        .bind(codeHash, userId, flow.client_challenge, now, now + CODE_TTL_MS)
+        .bind(codeHash, userId, clientChallenge, now, now + CODE_TTL_MS)
         .run(),
     );
-    return { code: exchangeCode };
+    return exchangeCode;
   });
 
   readonly #join = Effect.fn("CompanySignIn.join")(function* (
@@ -798,8 +969,8 @@ export class CompanySignInService {
     yield* this.#requireFreeDomains(flow.host_id, domains);
     const now = this.#now();
     yield* storeCall(() =>
-      this.#database.batch([
-        this.#database
+      this.#hosts.batch([
+        this.#hosts
           .prepare(
             `INSERT INTO company_sign_in_connections(
                host_id, issuer, client_id, client_secret_ciphertext, enabled, updated_by_user_id, tested_at,
@@ -811,9 +982,9 @@ export class CompanySignInService {
                updated_at = excluded.updated_at`,
           )
           .bind(flow.host_id, issuer, flow.client_id, flow.client_secret_ciphertext, flow.user_id, now, now, now),
-        this.#database.prepare("DELETE FROM company_sign_in_domains WHERE host_id = ?").bind(flow.host_id),
+        this.#hosts.prepare("DELETE FROM company_sign_in_domains WHERE host_id = ?").bind(flow.host_id),
         ...domains.map((domain) =>
-          this.#database
+          this.#hosts
             .prepare("INSERT INTO company_sign_in_domains(domain, host_id) VALUES (?, ?)")
             .bind(domain, flow.host_id),
         ),
@@ -1061,7 +1232,7 @@ export class CompanySignInService {
     domains: string[],
   ) {
     const taken = yield* storeCall(() =>
-      this.#database
+      this.#hosts
         .prepare(
           `SELECT domain FROM company_sign_in_domains
            WHERE host_id != ? AND domain IN (SELECT value FROM json_each(?)) LIMIT 1`,
@@ -1140,7 +1311,7 @@ export class CompanySignInService {
     hostId: string,
   ) {
     const host = yield* storeCall(() =>
-      this.#database
+      this.#hosts
         .prepare("SELECT owner_user_id FROM remote_hosts WHERE host_id = ? LIMIT 1")
         .bind(hostId)
         .first<{ owner_user_id: string }>(),
@@ -1156,7 +1327,7 @@ export class CompanySignInService {
 
   readonly #connection = Effect.fn("CompanySignIn.connection")(function* (this: CompanySignInService, hostId: string) {
     return yield* storeCall(() =>
-      this.#database
+      this.#hosts
         .prepare("SELECT * FROM company_sign_in_connections WHERE host_id = ?")
         .bind(hostId)
         .first<ConnectionRow>(),
@@ -1165,7 +1336,7 @@ export class CompanySignInService {
 
   readonly #domains = Effect.fn("CompanySignIn.domains")(function* (this: CompanySignInService, hostId: string) {
     const rows = yield* storeCall(() =>
-      this.#database
+      this.#hosts
         .prepare("SELECT domain FROM company_sign_in_domains WHERE host_id = ? ORDER BY domain")
         .bind(hostId)
         .all<{ domain: string }>(),

@@ -1,7 +1,9 @@
+import { IPC_ENDPOINTS } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
-import type { IpcMainInvokeEvent } from "electron";
+import type { IpcMainInvokeEvent, WebContents } from "electron";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { type DynamicIslandWindowController, requireDynamicIslandSender } from "../dynamic-island-window";
+import { sendToRenderer } from "../renderer-ipc";
 import {
   parseBrowserTakeoverPage,
   parseDynamicIslandAction,
@@ -9,6 +11,7 @@ import {
   parseDynamicIslandInteractive,
   parseDynamicIslandPreference,
   parseDynamicIslandPresentation,
+  parseDynamicIslandPublishWake,
   parseDynamicIslandXWayland,
 } from "./app-inputs";
 import { authorizedHandler, eventHandler, type IpcGroupHandlers } from "./define-ipc-group";
@@ -45,6 +48,18 @@ export function dynamicIslandIpcHandlers({
     requireDynamicIslandSender(event.sender.id, dynamicIsland.overlayRendererIds, "Dynamic Island renderer");
   const fromChatWindow = (event: IpcMainInvokeEvent) =>
     requireDynamicIslandSender(event.sender.id, chatRendererIds(), "chat windows");
+  let publishWake: ReturnType<typeof setTimeout> | undefined;
+  const wakeAfter = (sender: WebContents, token: number, delayMs: number) => {
+    clearTimeout(publishWake);
+    publishWake = setTimeout(() => {
+      publishWake = undefined;
+      sendToRenderer(
+        { isDestroyed: () => sender.isDestroyed(), webContents: sender },
+        IPC_ENDPOINTS.dynamicIsland.publishWake,
+        token,
+      );
+    }, delayMs);
+  };
 
   return {
     dynamicIsland: {
@@ -74,6 +89,9 @@ export function dynamicIslandIpcHandlers({
       }),
       publishPresentation: authorizedHandler(fromMainRenderer, parseDynamicIslandPresentation, (_event, presentation) =>
         dynamicIsland.publish(presentation),
+      ),
+      requestPublishWake: authorizedHandler(fromMainRenderer, parseDynamicIslandPublishWake, (event, wake) =>
+        wakeAfter(event.sender, wake.token, wake.delayMs),
       ),
       getBuiltInDisplayGeometry: eventHandler((event) => {
         fromMainRenderer(event);

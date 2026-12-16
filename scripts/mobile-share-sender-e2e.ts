@@ -125,11 +125,14 @@ async function main(): Promise<void> {
       refused,
     );
     const create = fetches.find((item) => item.url === new URL("/v2/remote/sessions/", API_URL).href);
+    const createBody = create?.body ? JSON.parse(create.body) : null;
     check(
-      "the session request goes through the bridge with the bearer token",
+      "the session request goes through the bridge with the bearer token and the client key",
       create?.method === "POST" &&
         create.headers.authorization === `Bearer ${SESSION_TOKEN}` &&
-        create.body === JSON.stringify({ hostId: "host-refused" }),
+        isDynamicRecord(createBody) &&
+        createBody.hostId === "host-refused" &&
+        isString(createBody.clientPublicKey),
       create,
     );
     check("no file is read before the connection", fileReads.length === 0, fileReads);

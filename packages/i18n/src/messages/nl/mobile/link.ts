@@ -22,6 +22,7 @@ export const messages = {
   "mobile.link.unavailable.title": "Link niet beschikbaar",
   "mobile.link.unavailable.description":
     "Deze link is ongeldig, niet meer beschikbaar of wordt niet ondersteund op mobiel.",
+  "mobile.link.unavailable.home": "Naar start",
   "mobile.link.template.signInTitle": "Log in om deze agent toe te voegen",
   "mobile.link.template.signInDescription":
     "Scan de QR-code in OpenBot op je computer. Daarna kun je de agent bekijken voordat je hem toevoegt.",

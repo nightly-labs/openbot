@@ -1,35 +1,44 @@
 import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
-import { type StoredFileRow, WORKFLOW_PICTURE_TYPES, type WorkflowNode } from "@openbot/contracts/ipc";
+import {
+  type StoredFileRow,
+  WORKFLOW_ASSET_TYPES,
+  WORKFLOW_PICTURE_TYPES,
+  type WorkflowNode,
+} from "@openbot/contracts/ipc";
 import { TEAM_PROTOCOL_V2_MAX_FILE_BYTES } from "@openbot/contracts/team-protocol/v2";
 import { MOBILE_ATTACHMENT_BYTES, type RemoteFileUpload } from "@openbot/team-client/remote-peer";
 import { useQueryClient } from "@tanstack/react-query";
 import { File } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { Typography } from "heroui-native";
-import Check from "lucide-react-native/icons/check";
 import { useMemo, useState } from "react";
+import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { AttachmentThumbnail, useAttachmentFile } from "@/features/chat/components/attachment-preview";
 import { fileLimitText } from "@/features/chat/model/large-files";
 import { smallerPhoto } from "@/features/chat/model/smaller-photo";
 import { useServerStorage } from "@/features/servers/model/use-server-storage";
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
+import { failureReason } from "@/features/workflows/model/failure-reason";
 import { useWorkflowAssetsSupported } from "@/features/workflows/model/use-workflows";
 import { useWorkflowDraft, type WorkflowDraft } from "@/features/workflows/model/workflow-draft";
 import { fieldText } from "@/features/workflows/model/workflow-node-fields";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { readFileBase64 } from "@/shared/lib/read-file-base64";
 import { useText } from "@/shared/lib/text";
+import { Check } from "@/shared/ui/icons";
 
 const PAGE_SIZE = 12;
 const THUMBNAIL_SIZE = 40;
 
-function workflowPictures(files: readonly StoredFileRow[] | undefined): StoredFileRow[] {
+function workflowFiles(files: readonly StoredFileRow[] | undefined, types: ReadonlySet<string>): StoredFileRow[] {
   return (files ?? [])
-    .filter((file) => file.status === "available" && WORKFLOW_PICTURE_TYPES.has(file.mimeType))
+    .filter((file) => file.status === "available" && types.has(file.mimeType))
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
 }
 
@@ -53,12 +62,11 @@ function PictureThumbnail({ serverId, file }: { serverId: string; file: StoredFi
 
 function usePictureUpload(serverId: string, onKept: (fileId: string, name: string) => void) {
   const text = useText();
-  const { t, errorMessage } = text;
+  const { t } = text;
   const { uploadAttachment, discardAttachment, keepWorkflowPicture } = useMobileWorkspaceActions();
   const queryClient = useQueryClient();
   const queryScope = useQueryScope();
   const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   async function readPicture(uri: string, name: string): Promise<RemoteFileUpload> {
     const mimeType = attachmentMimeTypeForName(name);
@@ -76,7 +84,6 @@ function usePictureUpload(serverId: string, onKept: (fileId: string, name: strin
 
   async function upload() {
     if (uploading) return;
-    setError(null);
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
@@ -97,13 +104,18 @@ function usePictureUpload(serverId: string, onKept: (fileId: string, name: strin
       void haptics.notification("success");
       await queryClient.invalidateQueries({ queryKey: queryKeys.serverStorage(queryScope, serverId) });
     } catch (cause) {
-      setError(errorMessage(cause, t("mobile.workflow.asset.uploadFailed")));
+      showFailureAlert(
+        cause,
+        "attachment",
+        t("mobile.workflow.asset.uploadFailed"),
+        failureReason(text, cause, t("mobile.workflow.asset.uploadFailed")) ?? undefined,
+      );
     } finally {
       setUploading(false);
     }
   }
 
-  return { uploading, error, upload };
+  return { uploading, upload };
 }
 
 export function AssetFields({ node, draft }: { node: WorkflowNode; draft: WorkflowDraft }) {
@@ -116,10 +128,11 @@ export function AssetFields({ node, draft }: { node: WorkflowNode; draft: Workfl
   const editable = draft.mode !== "read-only";
   const fileId = fieldText(node, "fileId");
   const fileName = fieldText(node, "file");
-  const choose = (id: string, name: string) => setFields(node.id, { fileId: id, file: name });
-  const { uploading, error, upload } = usePictureUpload(draft.serverId, choose);
-  const pictures = useMemo(() => workflowPictures(query.data?.files), [query.data]);
-  const chosen = fileId ? pictures.find((file) => file.id === fileId) : undefined;
+  const choose = (id: string, name: string) => setFields(node.id, { fileId: id, file: name, media: undefined });
+  const { uploading, upload } = usePictureUpload(draft.serverId, choose);
+  const pictures = useMemo(() => workflowFiles(query.data?.files, WORKFLOW_PICTURE_TYPES), [query.data]);
+  const assets = useMemo(() => workflowFiles(query.data?.files, WORKFLOW_ASSET_TYPES), [query.data]);
+  const chosen = fileId ? assets.find((file) => file.id === fileId) : undefined;
   const gone = Boolean(fileId) && !chosen && !uploading && query.isSuccess && !query.data.truncated;
   const shown = pictures.slice(0, limit);
   const listed = supported && available;
@@ -132,10 +145,10 @@ export function AssetFields({ node, draft }: { node: WorkflowNode; draft: Workfl
       >
         <SettingsRow
           leading={
-            chosen ? (
+            chosen && WORKFLOW_PICTURE_TYPES.has(chosen.mimeType) ? (
               <PictureThumbnail serverId={draft.serverId} file={chosen} />
             ) : (
-              <AttachmentThumbnail name={fileName} uri={null} size={THUMBNAIL_SIZE} />
+              <AttachmentThumbnail name={chosen?.name ?? fileName} uri={null} size={THUMBNAIL_SIZE} />
             )
           }
         >
@@ -156,13 +169,18 @@ export function AssetFields({ node, draft }: { node: WorkflowNode; draft: Workfl
           </SettingsRow>
         ) : null}
       </SettingsSection>
-      {error ? <SettingsNote>{error}</SettingsNote> : null}
       {!listed ? (
         <SettingsNote>{t("mobile.workflow.asset.unsupported")}</SettingsNote>
       ) : query.isPending ? (
         <SettingsNote>{t("mobile.workflow.asset.loading")}</SettingsNote>
       ) : query.isError ? (
-        <SettingsNote>{t("mobile.workflow.asset.loadFailed")}</SettingsNote>
+        <View className="px-4">
+          <RetryLine
+            message={t("mobile.workflow.asset.loadFailed")}
+            retrying={query.isFetching}
+            onRetry={() => void query.refetch()}
+          />
+        </View>
       ) : pictures.length === 0 ? (
         <SettingsNote>{t("mobile.workflow.asset.empty")}</SettingsNote>
       ) : (
@@ -174,7 +192,7 @@ export function AssetFields({ node, draft }: { node: WorkflowNode; draft: Workfl
               disclosure={false}
               disabled={!editable || uploading}
               leading={<PictureThumbnail serverId={draft.serverId} file={file} />}
-              trailing={file.id === fileId ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+              trailing={file.id === fileId ? <Check size={18} color={accent} /> : null}
               onPress={() => {
                 if (file.id === fileId) return;
                 void haptics.selection();

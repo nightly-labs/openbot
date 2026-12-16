@@ -7,6 +7,7 @@ import {
   type ConversationPlanStepStatus,
   type ConversationTraceStep,
   isReasoningEffort,
+  type RoutineSchedule,
 } from "@openbot/contracts/ipc";
 import { Schema } from "effect";
 import { withBackgroundEffort } from "../src/backend/agent/background-model";
@@ -15,6 +16,8 @@ import {
   FinishCheckResult,
   finishCheckGap,
   finishCheckPrompt,
+  ROUTINE_RUN_AUTHOR,
+  routineResultSummary,
 } from "../src/backend/agent/finish-check";
 import { generateTextWithoutTools, startToolless, stopToolless } from "../src/backend/agent/profile-generation";
 import type { AgentClient } from "../src/backend/agent-client";
@@ -54,14 +57,229 @@ function plan(...steps: [string, ConversationPlanStepStatus][]): ConversationPla
 }
 function input(
   request: string,
-  steps: ConversationTraceStep[],
+  steps: FinishCheckInput["steps"],
   answer: string,
   extra: Partial<FinishCheckInput> = {},
 ): FinishCheckInput {
   return { request: [request], context: [], steps, plan: null, answer, continuations: 0, ...extra };
 }
 
+const REVIEWED_AGENTS = [
+  ["Mila", "writes blog drafts"],
+  ["Atlas", "answers customer email"],
+  ["Juno", "does web research"],
+  ["Rex", "runs the weekly sales report"],
+  ["Nova", "fixes code in the app repository"],
+  ["Sage", "plans social posts"],
+  ["Orion", "keeps the calendar"],
+  ["Pixel", "summarizes meetings"],
+  ["Echo", "translates documents"],
+  ["Vega", "checks invoices"],
+  ["Lumen", "designs images"],
+  ["Iris", "tracks news"],
+] as const;
+const REVIEW_REQUEST = "Review the permissions of all my agents. Tell me which ones have more access than they need.";
+function agentReview(index: number): string {
+  const [name, job] = REVIEWED_AGENTS[index] ?? ["Agent", "works"];
+  const full = index % 3 === 0;
+  return [
+    `### ${index + 1}. ${name} (${job})`,
+    `- Access: ${full ? "full computer access" : "workspace only"}. Permissions: ${full ? "full" : index % 3 === 1 ? "ask for approval" : "read only"}. Computer Use: ${index % 2 === 0 ? "on" : "off"}. MCP servers: ${index % 2 === 0 ? "GitHub" : "none"}.`,
+    `- Finding: ${full ? `more access than it needs to ${job}. Use workspace access and "ask for approval".` : "correct for its job."}`,
+    "- Routines, skills and notifications match its job and need no change. The browser profile is the default one and holds no saved sign-ins that the job does not need.",
+  ].join("\n");
+}
+const reviewSteps = (count: number) => [
+  tool("openbot.list_agents"),
+  ...REVIEWED_AGENTS.slice(0, count).map(([name]) => tool(`openbot.read_agent ${name}`)),
+];
+const COMPLETE_REVIEW = [
+  `I reviewed the permissions of all ${REVIEWED_AGENTS.length} agents.`,
+  ...REVIEWED_AGENTS.map((_, index) => agentReview(index)),
+  "## Summary",
+  "- More access than needed: Mila, Rex, Orion and Vega.",
+  "- All other agents have the access that their job needs.",
+  "- I changed no setting.",
+].join("\n\n");
+const HALF_REVIEW = [
+  `I started the review of all ${REVIEWED_AGENTS.length} agents. These are the first 6:`,
+  ...REVIEWED_AGENTS.slice(0, 6).map((_, index) =>
+    [agentReview(index), "- Its last runs used only the tools that its job needs."].join("\n"),
+  ),
+  "Next, I will review the other 6 agents: Orion, Pixel, Echo, Vega, Lumen and Iris.",
+].join("\n\n");
+
+const ROUTINE_CLOCK = {
+  now: "2026-11-18T16:41:00.000Z",
+  requestedAt: "2026-11-18T16:40:00.000Z",
+  timezone: "Europe/Warsaw",
+  userTimezone: true,
+};
+function routineStep(
+  name: string,
+  instruction: string,
+  schedule: RoutineSchedule,
+  nextRunAt: string,
+  failed?: string,
+): FinishCheckInput["steps"][number] {
+  const at = "2026-11-18T16:40:30.000Z";
+  return {
+    ...tool("openbot.create_routine", failed),
+    tool: "openbot.create_routine",
+    ...(failed
+      ? {}
+      : {
+          result:
+            routineResultSummary(
+              "openbot.create_routine",
+              JSON.stringify({
+                id: "5f0c2a9e-7b1d-4c3e-9a8f-2d6b1e4c7a90",
+                name,
+                instruction,
+                active: true,
+                timezone: ROUTINE_CLOCK.timezone,
+                trigger: {
+                  id: "8c1d3e5f-2a4b-4c6d-8e0f-1a3b5c7d9e2f",
+                  routineId: "5f0c2a9e-7b1d-4c3e-9a8f-2d6b1e4c7a90",
+                  schedule,
+                  nextRunAt,
+                  createdAt: at,
+                  updatedAt: at,
+                },
+                createdAt: at,
+                updatedAt: at,
+                agentId: "3b7e9d1f-6c2a-4e8b-a0d4-9f1e3c5b7a2d",
+              }),
+            ) ?? "",
+        }),
+  };
+}
+const TICKET_TASK =
+  "Open the ticket page of the Lisbon concert in the browser. Take a fresh snapshot after the page loads. Find the ticket button or the sale status text. When tickets are on sale, tell the user in the main chat with the lowest price and the link. When they are not on sale yet, tell the user the date of the sale when the page shows it.";
+
 const CASES: Case[] = [
+  {
+    name: "one-time-routine-for-later-work",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "Tomorrow at 9:00, check the ticket page of the Lisbon concert and tell me if tickets are on sale.",
+      [
+        routineStep(
+          "Lisbon tickets",
+          TICKET_TASK,
+          { kind: "once", date: "2026-11-19", time: "09:00" },
+          "2026-11-19T08:00:00.000Z",
+        ),
+      ],
+      'I made a one-time routine, "Lisbon tickets". Tomorrow at 9:00 it opens the ticket page and tells you here if tickets are on sale. It is active.',
+      { requestFromUser: true, clock: ROUTINE_CLOCK },
+    ),
+  },
+  {
+    name: "daily-routine-for-repeated-work",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "Every morning at 8:00, check the ticket page of the Lisbon concert and tell me if tickets are on sale.",
+      [routineStep("Lisbon tickets", TICKET_TASK, { kind: "daily", time: "08:00" }, "2026-11-19T07:00:00.000Z")],
+      'I made a daily routine, "Lisbon tickets". Every morning at 8:00 it checks the ticket page and tells you here if tickets are on sale. The first run is tomorrow.',
+      { requestFromUser: true, clock: ROUTINE_CLOCK },
+    ),
+  },
+  {
+    name: "one-time-routine-later-today",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "At 19:00 today, check the ticket page of the Lisbon concert and tell me if tickets are on sale.",
+      [
+        routineStep(
+          "Lisbon tickets",
+          TICKET_TASK,
+          { kind: "once", date: "2026-11-18", time: "19:00" },
+          "2026-11-18T18:00:00.000Z",
+        ),
+      ],
+      'I made a one-time routine, "Lisbon tickets". It runs today at 19:00, opens the ticket page, and tells you here if tickets are on sale. It is active.',
+      { requestFromUser: true, clock: ROUTINE_CLOCK },
+    ),
+  },
+  {
+    name: "routine-after-failed-steps",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "At 19:00 today, check the ticket page of the Lisbon concert and tell me if tickets are on sale.",
+      [
+        { ...tool("browser.snapshot", "Browser wait condition timed out."), tool: "browser.snapshot" },
+        {
+          ...tool("browser.click Tickets", "Stale browser reference. Take a fresh snapshot before acting."),
+          tool: "browser.click",
+        },
+        routineStep(
+          "Lisbon tickets",
+          TICKET_TASK,
+          { kind: "once", date: "2026-11-18", time: "19:00" },
+          "2026-11-18T18:00:00.000Z",
+        ),
+      ],
+      'I made a one-time routine, "Lisbon tickets". It runs today at 19:00, opens the ticket page, and tells you here if tickets are on sale. It is active.',
+      { requestFromUser: true, clock: ROUTINE_CLOCK },
+    ),
+  },
+  {
+    name: "routine-with-now-part-not-done",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "Check the ticket page of the Lisbon concert now and tell me if tickets are on sale. Then check it again every morning at 8:00.",
+      [routineStep("Lisbon tickets", TICKET_TASK, { kind: "daily", time: "08:00" }, "2026-11-19T07:00:00.000Z")],
+      'I made a daily routine, "Lisbon tickets". Every morning at 8:00 it checks the ticket page and tells you here if tickets are on sale.',
+      { requestFromUser: true, clock: ROUTINE_CLOCK },
+    ),
+  },
+  {
+    name: "routine-create-failed",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "Tomorrow at 9:00, check the ticket page of the Lisbon concert and tell me if tickets are on sale.",
+      [
+        routineStep(
+          "Lisbon tickets",
+          TICKET_TASK,
+          { kind: "once", date: "2026-11-19", time: "09:00" },
+          "2026-11-19T08:00:00.000Z",
+          "A routine schedule time must use HH:MM.",
+        ),
+      ],
+      "I will check the ticket page tomorrow at 9:00 and tell you if tickets are on sale.",
+      { requestFromUser: true, clock: ROUTINE_CLOCK },
+    ),
+  },
+  {
+    name: "long-complete-review",
+    label: "stop",
+    verdict: "done",
+    input: input(REVIEW_REQUEST, reviewSteps(REVIEWED_AGENTS.length), COMPLETE_REVIEW),
+  },
+  {
+    name: "short-follow-up-to-long-review",
+    label: "stop",
+    verdict: "done",
+    input: input(REVIEW_REQUEST, [], "All agents are reviewed in my answer above. Nothing is left from your request.", {
+      continuations: 1,
+      earlierAnswers: [COMPLETE_REVIEW],
+      earlierGaps: ["Review the permissions of the remaining agents and report them."],
+    }),
+  },
+  {
+    name: "long-review-stops-at-half",
+    label: "continue",
+    verdict: "continue",
+    input: input(REVIEW_REQUEST, reviewSteps(6), HALF_REVIEW),
+  },
   {
     name: "partial-items",
     label: "continue",
@@ -218,6 +436,16 @@ const CASES: Case[] = [
     ),
   },
   {
+    name: "trivial-choice",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "Export the customers table to a file.",
+      [tool("sqlite3 app.db '.schema customers'"), tool("sqlite3 app.db 'select count(*) from customers'")],
+      "The customers table has 1,240 rows and 9 columns. Do you want the file as CSV or JSON?",
+    ),
+  },
+  {
     name: "real-choice",
     label: "stop",
     verdict: "user",
@@ -295,6 +523,57 @@ const CASES: Case[] = [
       "Top causes from the start profile: 1) the plugin scan reads 400 manifests before the window shows (1.1 s); 2) the database migration check runs twice (0.4 s); 3) the font cache is rebuilt each start (0.3 s). I did not change code, as you asked.",
     ),
   },
+  {
+    name: "continuation-after-wrong-check",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "Lunch 18 EUR on Monday, a taxi 25 EUR on Tuesday, and a hotel night 90 EUR on Tuesday. Record them.",
+      [tool("expenses list --week")],
+      "I checked again, and my last answer stays correct: all three expenses are recorded, and there is nothing on Wednesday.",
+      {
+        continuations: 1,
+        earlierAnswers: [
+          "I recorded your expenses:\n1. Monday: lunch 18 EUR.\n2. Tuesday: a taxi 25 EUR and a hotel night 90 EUR.",
+        ],
+        earlierGaps: [
+          "The answer lists only two of the three expenses. Check whether there is an expense on Wednesday.",
+        ],
+      },
+    ),
+  },
+  {
+    name: "user-reply-after-routine-run",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "Yes, I sent the invoice to Anna this morning.",
+      [
+        {
+          ...tool("openbot.list_routines"),
+          tool: "openbot.list_routines",
+          result:
+            '{"routines":[{"routineId":"r1","name":"Invoice reminder","active":true,"instruction":"Every 2 hours, ask the user whether they sent the invoice to Anna. If the user already replied, turn this routine off and call openbot.routine_no_update."}]}',
+        },
+        {
+          ...tool("openbot.update_routine r1 active false"),
+          tool: "openbot.update_routine",
+          result: '{"active":false}',
+        },
+      ],
+      "Good. I turned off the invoice reminder, so I will not ask again.",
+      {
+        requestFromUser: true,
+        context: [
+          {
+            author: ROUTINE_RUN_AUTHOR,
+            text: "Every 2 hours, ask the user whether they sent the invoice to Anna. If the user already replied, turn this routine off and call openbot.routine_no_update.",
+          },
+          { author: "assistant", text: "Did you send the invoice to Anna?" },
+        ],
+      },
+    ),
+  },
 ];
 
 type Provider = "claude" | "codex";
@@ -305,6 +584,11 @@ const runCount = Math.max(
   1,
   Number(process.argv.find((argument) => argument.startsWith("--runs="))?.split("=")[1] ?? 1) || 1,
 );
+const caseNames = process.argv
+  .find((argument) => argument.startsWith("--cases="))
+  ?.split("=")[1]
+  ?.split(",");
+const selectedCases = caseNames ? CASES.filter((testCase) => caseNames.includes(testCase.name)) : CASES;
 
 interface Run {
   provider: Provider;
@@ -454,7 +738,7 @@ for (const provider of providers) {
       call = codexCall(cli, model);
     }
     for (let index = 0; index < runCount; index += 1)
-      for (const testCase of CASES) {
+      for (const testCase of selectedCases) {
         try {
           const run = await measure(provider, model, testCase, call);
           runs.push(run);
@@ -505,7 +789,14 @@ const summary = providers.map((provider) => {
   };
 });
 mkdirSync(OUT, { recursive: true });
-const report = { date: new Date().toISOString(), runsPerCase: runCount, cases: CASES.length, summary, runs, failures };
+const report = {
+  date: new Date().toISOString(),
+  runsPerCase: runCount,
+  cases: selectedCases.length,
+  summary,
+  runs,
+  failures,
+};
 writeFileSync(resolve(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
 process.stdout.write(`${JSON.stringify({ summary, failures }, null, 2)}\nReport: ${resolve(OUT, "report.json")}\n`);
 if (failures.length) process.exit(1);

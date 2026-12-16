@@ -64,6 +64,10 @@ export const messages = {
   "error.import.transferEmpty": "Die Datei enthält keine Agenten und keine Einstellungen.",
   "error.import.transferTooLarge":
     "Eine Übertragungsdatei muss kleiner als 2 GB sein und weniger als 50.000 Dateien enthalten. Deaktiviere die Dateien der Arbeitsbereiche oder exportiere weniger Agenten.",
+  "error.import.transferOverLimit":
+    "Eine Übertragungsdatei muss kleiner als 64 GB sein und weniger als 500.000 Dateien enthalten. Deaktiviere die Dateien der Arbeitsbereiche oder exportiere weniger Agenten.",
+  "error.import.transferHostUpdate":
+    "Dieser Server nimmt Übertragungsdateien unter 2 GB und mit weniger als 50.000 Dateien an. Aktualisiere den Server, um eine größere Datei zu senden.",
   "error.import.transferAgentInvalid": "Agent {number} in der Datei ist ungültig und wird übersprungen.",
   "error.import.transferSettingsInvalid":
     "Die App-Einstellungen in der Datei sind ungültig und werden nicht importiert.",
@@ -96,6 +100,8 @@ export const messages = {
   "error.import.transferAgentEnv": "{name}: Gib die Werte von {names} in den Einstellungen erneut ein.",
   "error.import.transferMcpValues":
     "{name}: Der MCP-Server wird deaktiviert hinzugefügt. Prüfe seinen Befehl, gib seine Werte und die vollständige Adresse erneut ein und aktiviere ihn unter Marketplace, Apps.",
+  "error.import.transferMcpSignIn":
+    "{name}: Die App wird deaktiviert hinzugefügt. Verbinde sie erneut und aktiviere sie unter Marketplace, Apps.",
   "error.import.transferValuesCleared":
     "{name}: Werte, die ein Geheimnis enthalten können, wurden aus den Argumenten oder der Adresse entfernt. Gib sie in den Einstellungen erneut ein.",
   "error.import.transferSharedKept":

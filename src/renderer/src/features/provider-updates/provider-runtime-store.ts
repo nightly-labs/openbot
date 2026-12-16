@@ -49,7 +49,11 @@ const DOWNLOAD_FAILURE_CODES: Readonly<Record<string, string>> = {
   "error.provider.installRecordMismatch": "checksum_failed",
   "error.provider.unexpectedVersion": "version_mismatch",
   "error.provider.cpuUnsupported": "cpu_unsupported",
+  "error.provider.largeMemoryPages": "large_memory_pages",
+  "error.provider.ipv6Missing": "ipv6_missing",
   "error.provider.windowsBlocked": "windows_blocked",
+  "error.provider.runtimeInstallFailed": "runtime_install_failed",
+  "error.provider.runtimeSetupFailed": "runtime_setup_failed",
   "error.provider.cliUpdateFailed": "cli_update_failed",
   "error.provider.cliActivateFailed": "cli_activate_failed",
   "error.provider.cliNewVersionNotStarted": "cli_activate_failed",
@@ -71,7 +75,7 @@ export function hostConnection(server: ServerSummary | undefined): number | unde
 }
 
 export interface ProviderCliOwners {
-  systemCliVersion?: (provider: AgentProviderId) => string | null;
+  systemCliVersion?: (provider: AgentProviderId, runtime: ProviderRuntimeStatus) => string | null;
   isLocalServer?: () => boolean;
   managesRuntimes?: () => boolean;
   hostConnection?: () => number | undefined;
@@ -94,7 +98,7 @@ export function createProviderRuntimeStore(
   function providerUpdate(provider: AgentProviderId, snapshot = providerRuntimeSnapshot()): ProviderUpdate {
     if (!isManagedRuntimeProvider(provider)) throw new Error("OpenBot does not manage this provider's CLI.");
     const runtime = snapshot.providers[provider];
-    const systemVersion = owners.systemCliVersion?.(provider) ?? null;
+    const systemVersion = owners.systemCliVersion?.(provider, runtime) ?? null;
     const availableVersion = runtime.availableVersion ?? null;
     return {
       provider,
@@ -265,8 +269,7 @@ export function createProviderRuntimeStore(
     }
   }
 
-  function refreshProviderRuntimes(): void {
-    const source = api();
+  function refreshProviderRuntimes(source: ProviderRuntimeSource | undefined): void {
     if (!source) return;
     source
       .getStatus()
@@ -282,7 +285,10 @@ export function createProviderRuntimeStore(
     void downloadProviderRuntime(provider).catch(() => undefined);
   }
 
-  async function downloadProviderRuntime(provider: AgentProviderId): Promise<void> {
+  async function downloadProviderRuntime(
+    provider: AgentProviderId,
+    presentation: "toast" | "inline" = "toast",
+  ): Promise<void> {
     if (!isManagedRuntimeProvider(provider) && !isInstallerProvider(provider)) return;
     const source = api();
     if (!source) throw new Error(currentText().t("update.provider.downloadsUnavailable"));
@@ -293,10 +299,14 @@ export function createProviderRuntimeStore(
     if (update && isUpdate) {
       updating.add(provider);
       failed.delete(provider);
-      showProviderUpdateToast(
-        { ...update, runtime: { ...update.runtime, phase: "downloading", progress: 0, message: null } },
-        () => retryDownload(provider),
-      );
+      if (presentation === "inline" && update.install) {
+        hideProviderUpdateToast(provider);
+      } else {
+        showProviderUpdateToast(
+          { ...update, runtime: { ...update.runtime, phase: "downloading", progress: 0, message: null } },
+          () => retryDownload(provider),
+        );
+      }
     }
     const analytics = desktopAnalytics.scope();
     analytics.track("provider_action", { provider, action: "download_started", result: "succeeded" });
@@ -378,22 +388,16 @@ export function createProviderRuntimeStore(
     }
     if (!source) return;
     const unsubscribe = source.onEvent((snapshot) => flush(() => applyFrom(source, snapshot)));
-    source
-      .getStatus()
-      .then((snapshot) => applyFrom(source, snapshot))
-      .catch(() => undefined);
+    refreshProviderRuntimes(source);
     return unsubscribe;
   });
 
-  let firstConnection = true;
   createEffect(
-    () => owners.hostConnection?.(),
-    (connection) => {
-      const first = firstConnection;
-      firstConnection = false;
-      if (first || connection === undefined) return;
+    () => ({ connection: owners.hostConnection?.(), source: api() }),
+    ({ connection, source }, previous) => {
+      if (!previous || connection === undefined || connection === previous.connection) return;
       hostReconnected = true;
-      refreshProviderRuntimes();
+      refreshProviderRuntimes(source);
     },
   );
 
@@ -411,7 +415,7 @@ export function createProviderRuntimeStore(
       Object.fromEntries(PROVIDERS.map((provider) => [provider, providerUpdate(provider).availableVersion])),
     providerRuntimeDownloadsAvailable: () => Boolean(api()),
     applyProviderRuntimeSnapshot,
-    refreshProviderRuntimes,
+    refreshProviderRuntimes: () => refreshProviderRuntimes(api()),
     startProviderUpdate,
     downloadProviderRuntime,
     cancelProviderRuntimeDownload,

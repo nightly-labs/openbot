@@ -270,7 +270,7 @@ export const messages = {
   "connector.telegram.chatsTitle": "צ'אטים",
   "connector.telegram.groupDescription": "אפשר לתייג את הבוט או להשיב להודעות שלו.",
   "connector.telegram.directDescription": "כל הודעה בצ'אט הזה עוברת למתזמר Telegram.",
-  "connector.telegram.helpRemoved": "הבוט של OpenBot כבר לא נמצא בצ'אט הזה. יש לנתק את הצ'אט ולהוסיף את הבוט שוב.",
+  "connector.telegram.helpRemoved": "הבוט הוסר, או שהקבוצה הפכה לקבוצת־על. יש לקשר אותה שוב דרך “קישור צ'אט”.",
   "connector.telegram.helpRelayUnavailable":
     "OpenBot לא יכול לקבל הודעות Telegram במחשב הזה. יש להתחבר, לתת למחשב הזה שם בהגדרות השרת ולהשאיר את OpenBot פתוח.",
   "connector.telegram.helpRelayUnavailableHost":
@@ -373,7 +373,7 @@ export const messages = {
     "רק הצ'אט ״הודעה לעצמך״ והאנשים שאישרת יכולים לכתוב. אנשים אחרים לא מקבלים תשובה. כשהאפשרות כבויה, OpenBot משיב לאנשים לא מוכרים עם קוד.",
   "connector.whatsapp.workingMessage": "הודעת ״עובד על זה…״",
   "connector.whatsapp.workingMessageDescription":
-    "OpenBot שולח אותה בזמן שהסוכן עובד, ואז מחליף אותה בתשובה. בקשה שממתינה לבקשה קודמת מקבלת גם הודעת המתנה. יש לכבות כדי לשלוח רק את התשובה.",
+    "OpenBot שולח אותה בזמן שהסוכן עובד, ואז מחליף אותה בתשובה. בקשה שממתינה לבקשה קודמת מקבלת גם הודעת המתנה. רק הצ'אט ״הודעה לעצמך״ מקבל את ההודעות האלה, ולא צ'אטים וקבוצות אחרים. יש לכבות כדי לשלוח רק את התשובה.",
   "connector.whatsapp.statusReactions": "תגובות סטטוס",
   "connector.whatsapp.statusReactionsDescription":
     "OpenBot מגיב עם 👀 כשהודעה מגיעה ועם ✅ כשהתשובה מוכנה. יש לכבות כדי לא לשלוח תגובות.",
@@ -446,6 +446,11 @@ export const messages = {
   "connector.whatsapp.sendersLimit": "מספר אחד יכול לאשר עד {count} אנשי קשר וקבוצות.",
   "connector.whatsapp.senderGroup": "קבוצה",
   "connector.whatsapp.removeSender": "הסרה",
+  "connector.whatsapp.senderAccess": "גישה עבור {name}",
+  "connector.whatsapp.senderReplies": "יכול לתת משימות",
+  "connector.whatsapp.senderReadOnly": "קריאה בלבד",
+  "connector.whatsapp.senderMentions": "אזכורים בלבד",
+  "connector.whatsapp.senderEveryMessage": "כל הודעה",
   "connector.whatsapp.addContact": "הוספת איש קשר",
   "connector.whatsapp.addGroup": "הוספת קבוצה",
   "connector.whatsapp.contactTitle": "הוספת איש קשר",
@@ -463,11 +468,14 @@ export const messages = {
   "connector.whatsapp.groupsNoMatch": "אין קבוצה בשם הזה.",
   "connector.whatsapp.groupAdded": "נוספה",
   "connector.whatsapp.requestsTitle": "בקשות עבור {number}",
-  "connector.whatsapp.requestsDescription": "האנשים האלה כתבו למספר וקיבלו קוד. יש לאשר אדם רק אם מסר לך את אותו קוד.",
+  "connector.whatsapp.requestsDescription":
+    "האנשים האלה כתבו למספר וקיבלו קוד. יש לאשר אדם רק אם מסר לך את אותו קוד. אחרי דחיית בקשה, האדם יכול לכתוב שוב ולקבל קוד חדש.",
   "connector.whatsapp.requestsEmpty": "אין בקשות.",
   "connector.whatsapp.requestDetail": "קוד {code} · {number}",
   "connector.whatsapp.approve": "אישור",
   "connector.whatsapp.deny": "דחייה",
+  "connector.whatsapp.deniedToast": "הבקשה של {name} נדחתה",
+  "connector.whatsapp.deniedToastDetail": "אם האדם הזה יכתוב שוב, תופיע כאן בקשה חדשה.",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "אפשר לשתף עם OpenBot כספת ייעודית של 1Password דרך חשבון שירות, כדי שסוכנים יוכלו להתחבר לאתרים בדפדפן של OpenBot.",

@@ -1,11 +1,14 @@
 import { DEFAULT_APP_LANGUAGE } from "@openbot/contracts/app-language";
 import { loadLocale, resolveLocale } from "@openbot/i18n";
 import { createLazyFileRoute } from "@tanstack/solid-router";
+import { createClientOnlyFn } from "@tanstack/solid-start";
 import { createSignal, lazy, onSettled, Show } from "solid-js";
+
+const loadPlayground = createClientOnlyFn(() => import("@openbot/renderer-preview"));
 
 const OpenBotPlayground = lazy(() =>
   Promise.all([
-    import("@openbot/renderer-preview"),
+    loadPlayground(),
     loadLocale(resolveLocale(DEFAULT_APP_LANGUAGE, navigator.language)).catch(() => undefined),
   ]).then(([module]) => ({ default: module.OpenBotPlayground })),
 );

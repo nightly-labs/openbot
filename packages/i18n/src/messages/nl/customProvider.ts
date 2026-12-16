@@ -7,7 +7,6 @@ export const messages = {
     "Installeer agents op deze server. Runtime verwijderen behoudt agentinstellingen, inloggegevens en gesprekken.",
   "customProvider.registry.search": "Register doorzoeken",
   "customProvider.registry.empty": "Geen agents gevonden voor deze zoekopdracht.",
-  "customProvider.registry.agentId": "ID van eigen agent",
   "customProvider.registry.install": "Installeren",
   "customProvider.registry.update": "Updaten",
   "customProvider.registry.remove": "Runtime verwijderen",
@@ -116,6 +115,15 @@ export const messages = {
   "customProvider.discovery.selectAll": "Alles selecteren",
   "customProvider.discovery.deselectAll": "Alles deselecteren",
   "customProvider.discovery.noMatch": "Geen model past bij je zoekopdracht.",
+  "customProvider.discovery.unlisted": {
+    one: "{count} model staat niet in deze lijst: {names}.",
+    other: "{count} modellen staan niet in deze lijst: {names}.",
+  },
+  "customProvider.discovery.unlistedMore": { one: "{count} andere", other: "{count} andere" },
+  "customProvider.discovery.removeUnlisted": {
+    one: "{count} model verwijderen",
+    other: "{count} modellen verwijderen",
+  },
   "customProvider.preset.title": "Aanbieder of agent toevoegen",
   "customProvider.preset.description": "Kies een lokale modelserver, een endpoint of een ACP-agent.",
   "customProvider.preset.heading": "Eigen toevoegen",

@@ -114,6 +114,10 @@ export function SettingsAgentDockTab(props: { model: AgentDockSettingsModel; sel
               description: "settings.agentDock.xwayland.description",
               unsupported: "settings.agentDock.xwayland.unsupported",
               restart: "settings.agentDock.xwayland.restart",
+              noCompositor: {
+                title: "settings.agentDock.noCompositor.title",
+                description: "settings.agentDock.noCompositor.description",
+              },
             }}
             onRestart={() => agentDockPort().agentDock.setXWayland({ enabled: true })}
           />
@@ -342,7 +346,7 @@ function DisplaySelect(props: {
 
   return (
     <Select<string>
-      class="settings-modal-select"
+      class="settings-modal-select settings-modal-link-select"
       options={options()}
       value={displayKey(props.value)}
       disabled={props.disabled}

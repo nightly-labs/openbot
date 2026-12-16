@@ -7,6 +7,7 @@ import {
   type RespondToApprovalInput,
   type RespondToPromptInput,
 } from "@openbot/contracts/ipc";
+import { withWholePromptText } from "@openbot/team-client/runtime-attention";
 import type { AgentMessage } from "@openbot/ui/data";
 import { createEffect, createMemo, createProjection, createSignal, mapArray } from "solid-js";
 import { toAgentMessage, toAgentMessages } from "../../app-message-projection";
@@ -18,8 +19,15 @@ import type { WebWorkspace } from "./web-client-context";
 type PromptEvent = Extract<AgentEvent, { type: "prompt" }>;
 
 function withoutPreviewUrls(message: AgentMessage): AgentMessage {
-  if (!message.attachments) return message;
-  return { ...message, attachments: message.attachments.map((attachment) => ({ ...attachment, previewUrl: null })) };
+  const { voiceRecording, ...rest } = message;
+  if (!message.attachments && !voiceRecording) return message;
+  return {
+    ...rest,
+    ...(message.attachments
+      ? { attachments: message.attachments.map((attachment) => ({ ...attachment, previewUrl: null })) }
+      : {}),
+    ...(voiceRecording ? { voiceRecording: { ...voiceRecording, previewUrl: null } } : {}),
+  };
 }
 
 export function createWebConversationView(options: {
@@ -66,7 +74,11 @@ export function createWebConversationView(options: {
       (item) =>
         item.agentId === page.agentId && item.threadId === page.threadId && !isAnswered(item.turnId, item.requestId),
     );
-    if (pending) return pending;
+    if (pending) {
+      const requestKey = promptRequestKey(pending.turnId, pending.requestId);
+      const saved = page.messages.findLast((item) => messagePromptRequestKey(item) === requestKey);
+      return withWholePromptText(pending, saved?.questionPrompt?.questions);
+    }
     const answered = answeredPrompt();
     if (
       answered &&
@@ -99,18 +111,15 @@ export function createWebConversationView(options: {
   const rows = mapArray(storedMessages, (message) => createMemo(() => row(message())), {
     keyed: (message) => message.id,
   });
-  const messages = createProjection<AgentMessage[]>(
-    () => {
-      const converted = rows();
-      return toAgentMessages(
-        storedMessages(),
-        workspace.state.selectedId ?? undefined,
-        (message, index) => converted[index]?.() ?? row(message),
-      );
-    },
-    [],
-    { key: "id" },
-  );
+  const convertedMessages = createMemo(() => {
+    const converted = rows();
+    return toAgentMessages(
+      storedMessages(),
+      workspace.state.selectedId ?? undefined,
+      (message, index) => converted[index]?.() ?? row(message),
+    );
+  });
+  const messages = createProjection<AgentMessage[]>(() => convertedMessages(), [], { key: "id" });
   const promptUiBlock = createMemo(() => {
     const question = prompt();
     const page = promptPage();

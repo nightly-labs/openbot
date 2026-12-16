@@ -17,23 +17,25 @@ import {
   uiConfirmAnswersWithPreview,
   uiConfirmPreviewEditable,
 } from "@openbot/contracts/ui-blocks";
+import { localizeGmailSendCard } from "@openbot/i18n/source";
 import { router } from "expo-router";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Check from "lucide-react-native/icons/check";
-import X from "lucide-react-native/icons/x";
 import { type ReactNode, useEffect, useState } from "react";
-import { AccessibilityInfo, View } from "react-native";
-import { useCSSVariable } from "uniwind";
+import { AccessibilityInfo, StyleSheet, View } from "react-native";
+import { useCSSVariable, useUniwind } from "uniwind";
 import { useChatCardSurface } from "@/features/chat/components/chat-bubble-fill";
 import { ChatMarkdown } from "@/features/chat/components/chat-markdown";
+import { copyToClipboard } from "@/features/chat/components/use-copy-message";
 import type { QuestionPromptController } from "@/features/chat/components/use-question-prompt";
 import { storeCodePreview } from "@/features/chat/model/code-preview-store";
 import { promptAnswerLabel } from "@/features/chat/model/question-prompt";
+import { SettingsPicker } from "@/features/settings/components/settings-controls";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { useSecondsUntil } from "@/shared/lib/countdown";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
+import { Check, X } from "@/shared/ui/icons";
 
 const DEFAULT_HOLD_MS = 800;
 const PREVIEW_MAX_HEIGHT = 240;
@@ -61,6 +63,13 @@ export function confirmBlockOf(prompt: ConversationQuestionPrompt, uiBlock: Conv
   return spec?.type === "confirm" && prompt.questions[0]?.id === UI_CONFIRM_ACTION_QUESTION_ID ? spec : null;
 }
 
+export function formTitleOf(uiBlock: ConversationUiBlock | undefined, question: string | undefined): string | null {
+  const spec = uiBlock?.spec;
+  if (spec?.type !== "form") return null;
+  const title = spec.title.trim();
+  return title && title !== question?.trim() ? title : null;
+}
+
 export function choiceBlockOf(prompt: ConversationQuestionPrompt, uiBlock: ConversationUiBlock | undefined) {
   const spec = uiBlock?.spec;
   const question = prompt.questions[0];
@@ -68,8 +77,20 @@ export function choiceBlockOf(prompt: ConversationQuestionPrompt, uiBlock: Conve
   return spec.multiple || !question.options?.length ? spec : null;
 }
 
-export function QuestionText({ question, variant }: { question: string; variant: "title" | "body" | "secondary" }) {
+export function QuestionText({
+  question,
+  variant,
+  header,
+  remoteContent = false,
+}: {
+  question: string;
+  variant: "title" | "body" | "secondary";
+  header?: string;
+  remoteContent?: boolean;
+}) {
   const secondaryColor = useCSSVariable("--openbot-text-secondary");
+  if (question.trim().includes("\n"))
+    return <ConfirmPreview markdown={question} title={header} remoteContent={remoteContent} looseTables />;
   return (
     <ChatMarkdown
       body={question}
@@ -79,8 +100,14 @@ export function QuestionText({ question, variant }: { question: string; variant:
       inline
       finished
       selectable={false}
+      remoteContent={remoteContent}
     />
   );
+}
+
+export function QuestionDetail({ detail, remoteContent = false }: { detail: string; remoteContent?: boolean }) {
+  const secondaryColor = useCSSVariable("--openbot-text-secondary");
+  return <ChatMarkdown body={detail} color={String(secondaryColor)} compact finished remoteContent={remoteContent} />;
 }
 
 export function PromptStatus({ controller, canSend }: { controller: QuestionPromptController; canSend: boolean }) {
@@ -116,7 +143,17 @@ const PREVIEW_CLIP = { maxHeight: PREVIEW_MAX_HEIGHT };
 const MAX_KNOWN_CUT_OFF = 100;
 const knownCutOff = new Map<string, boolean>();
 
-function ConfirmPreview({ markdown, title }: { markdown: string; title: string }) {
+function ConfirmPreview({
+  markdown,
+  title,
+  remoteContent = false,
+  looseTables = false,
+}: {
+  markdown: string;
+  title?: string;
+  remoteContent?: boolean;
+  looseTables?: boolean;
+}) {
   const { t } = useText();
   const [cutOff, setCutOff] = useState(() => knownCutOff.get(markdown) ?? false);
   return (
@@ -137,55 +174,105 @@ function ConfirmPreview({ markdown, title }: { markdown: string; title: string }
             finished
             animationEnabled={false}
             linkFavicons={false}
+            remoteContent={remoteContent}
+            looseTables={looseTables}
           />
         </View>
       </View>
-      {cutOff ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="self-start px-0"
-          onPress={() => {
-            const previewId = storeCodePreview({ kind: "markdown", source: markdown, title });
-            router.push({ pathname: "/code-preview/[previewId]", params: { previewId } });
-          }}
-        >
-          <Button.Label>{t("mobile.chat.question.showAllPreview")}</Button.Label>
-        </Button>
-      ) : null}
+      <View className="flex-row flex-wrap items-center gap-x-4">
+        {cutOff ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="px-0"
+            onPress={() => {
+              const previewId = storeCodePreview({
+                kind: "markdown",
+                source: markdown,
+                title,
+                remoteContent,
+                looseTables,
+              });
+              router.push({ pathname: "/code-preview/[previewId]", params: { previewId } });
+            }}
+          >
+            <Button.Label>{t("mobile.chat.question.showAllPreview")}</Button.Label>
+          </Button>
+        ) : null}
+        <CopyPreviewButton markdown={markdown} />
+      </View>
     </View>
   );
 }
 
-function FieldRow({ index, label, children }: { index: number; label: string; children: ReactNode }) {
+const COPIED_FEEDBACK_MS = 1_500;
+
+function CopyPreviewButton({ markdown }: { markdown: string }) {
+  const { t } = useText();
+  const [copiedText, setCopiedText] = useState<string | null>(null);
+  const copied = copiedText === markdown;
+  useEffect(() => {
+    if (copiedText === null) return;
+    const timer = setTimeout(() => setCopiedText(null), COPIED_FEEDBACK_MS);
+    return () => clearTimeout(timer);
+  }, [copiedText]);
+  async function copy() {
+    if (await copyToClipboard(markdown, "mobile.chat.question.copyPreviewFailed", t)) setCopiedText(markdown);
+  }
   return (
-    <View className="flex-row gap-3">
-      <View
-        className="h-6 w-6 items-center justify-center rounded-full bg-control"
-        style={{ borderCurve: "continuous" }}
-      >
-        <Typography type="body-xs" weight="medium" className="text-text-secondary">
-          {String(index + 1)}
-        </Typography>
-      </View>
-      <View className="min-w-0 flex-1 gap-0.5">
-        <Typography type="body-xs" weight="medium" className="text-text-secondary">
-          {label}
-        </Typography>
-        {children}
-      </View>
+    <Button variant="ghost" size="sm" className="px-0" onPress={() => void copy()}>
+      <Button.Label>{t(copied ? "common.copied" : "common.copy")}</Button.Label>
+    </Button>
+  );
+}
+
+function FieldRow({
+  label,
+  last,
+  compact,
+  stacked = false,
+  children,
+}: {
+  label: string;
+  last: boolean;
+  compact: boolean;
+  stacked?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <View
+      className={`min-h-11 py-1.5 ${stacked ? "gap-0.5" : "flex-row items-center gap-3"} ${last ? "" : "border-separator"}`}
+      style={last ? undefined : { borderBottomWidth: StyleSheet.hairlineWidth }}
+    >
+      <Typography type={compact ? "body-sm" : undefined} className={stacked ? undefined : "max-w-[50%] shrink"}>
+        {label}
+      </Typography>
+      {stacked ? children : <View className="min-w-0 flex-1 flex-row justify-end">{children}</View>}
     </View>
+  );
+}
+
+function FieldValue({ value, compact, stacked = false }: { value: string; compact: boolean; stacked?: boolean }) {
+  return (
+    <Typography
+      type={compact ? "body-sm" : undefined}
+      className={stacked ? "py-1 text-grouped-secondary" : "min-w-0 shrink text-right text-grouped-secondary"}
+      numberOfLines={compact ? 2 : undefined}
+    >
+      {value}
+    </Typography>
   );
 }
 
 export function ConfirmBody({
-  spec,
+  spec: sentSpec,
   compact = false,
   selectValue,
   onSelect,
   disabled = false,
   closed = false,
   previewEditor,
+  titleAccessory,
 }: {
   spec: UiConfirmBlock;
   compact?: boolean;
@@ -194,50 +281,57 @@ export function ConfirmBody({
   selectValue: (field: Extract<UiConfirmField, { select: string }>) => string;
   onSelect?: (select: string, option: string) => void;
   disabled?: boolean;
+  titleAccessory?: ReactNode;
 }) {
+  const { theme } = useUniwind();
+  const { locale } = useText();
+  const spec = localizeGmailSendCard(sentSpec, locale);
+  const fields = spec.fields ?? [];
   return (
-    <View className="gap-3">
-      <Typography weight="medium" className={spec.danger && !closed ? "text-danger-text" : undefined}>
-        {spec.title}
-      </Typography>
-      {(spec.fields?.length ?? 0) > 0 ? (
-        <View className="gap-2.5">
-          {spec.fields?.map((field, index) =>
-            "select" in field ? (
-              <FieldRow key={`select\n${field.select}`} index={index} label={field.label}>
+    <View className="gap-2">
+      <View className="flex-row items-start gap-2">
+        <Typography weight="medium" className={`min-w-0 flex-1 ${spec.danger && !closed ? "text-danger-text" : ""}`}>
+          {spec.title}
+        </Typography>
+        {titleAccessory}
+      </View>
+      {fields.length > 0 ? (
+        <View>
+          {fields.map((field, index) => {
+            const last = index === fields.length - 1;
+            if (!("select" in field))
+              return (
+                <FieldRow key={`${field.label}\n${field.value}`} label={field.label} last={last} compact={compact}>
+                  <FieldValue value={field.value} compact={compact} />
+                </FieldRow>
+              );
+            return (
+              <FieldRow
+                key={`select\n${field.select}`}
+                label={field.label}
+                last={last}
+                compact={compact}
+                stacked={!compact}
+              >
                 {onSelect && !compact ? (
-                  <View className="flex-row flex-wrap gap-1.5 pt-0.5">
-                    {field.options.map((option) => (
-                      <Button
-                        key={option}
-                        size="sm"
-                        variant={selectValue(field) === option ? "primary" : "tertiary"}
-                        className="rounded-full"
-                        isDisabled={disabled}
-                        accessibilityState={{ selected: selectValue(field) === option }}
-                        onPress={() => {
-                          void haptics.selection();
-                          onSelect(field.select, option);
-                        }}
-                      >
-                        <Button.Label>{option}</Button.Label>
-                      </Button>
-                    ))}
-                  </View>
+                  <SettingsPicker<string>
+                    value={selectValue(field)}
+                    options={field.options.map((option) => ({ value: option, label: option }))}
+                    enabled={!disabled}
+                    dark={theme === "dark"}
+                    label={field.label}
+                    fullWidth
+                    onChange={(option) => {
+                      void haptics.selection();
+                      onSelect(field.select, option);
+                    }}
+                  />
                 ) : (
-                  <Typography type="body-sm" numberOfLines={compact ? 2 : undefined}>
-                    {selectValue(field)}
-                  </Typography>
+                  <FieldValue value={selectValue(field)} compact={compact} stacked={!compact} />
                 )}
               </FieldRow>
-            ) : (
-              <FieldRow key={`${field.label}\n${field.value}`} index={index} label={field.label}>
-                <Typography type="body-sm" numberOfLines={compact ? 2 : undefined}>
-                  {field.value}
-                </Typography>
-              </FieldRow>
-            ),
-          )}
+            );
+          })}
         </View>
       ) : null}
       {previewEditor ??
@@ -287,7 +381,8 @@ export function ChatConfirmPrompt({
   canSend: boolean;
   canEditPreview?: boolean;
 }) {
-  const { t } = useText();
+  const { t, locale } = useText();
+  const shownActions = localizeGmailSendCard(spec, locale).actions;
   const card = useChatCardSurface();
   const muted = useThemeColor("muted");
   const { disabled, submit } = controller;
@@ -326,122 +421,125 @@ export function ChatConfirmPrompt({
     void submit(uiConfirmAnswersWithPreview(spec, response, draft));
   }
 
+  const closeButton = autoAnswer ? null : (
+    <Button
+      variant="ghost"
+      size="sm"
+      isIconOnly
+      className="-my-1.5 -mr-2"
+      accessibilityLabel={t("mobile.chat.question.cancelForm")}
+      isDisabled={disabled}
+      onPress={() => void submit({})}
+    >
+      <X color={String(muted)} size={18} />
+    </Button>
+  );
+
   return (
     <View className="w-full gap-2.5" accessibilityLabel={t("mobile.chat.question.form")}>
       <View
-        className={`max-w-[92%] flex-row items-start gap-2 self-start rounded-[20px] ${card.fillClass} px-4 py-3`}
+        className={`w-full max-w-[92%] gap-3 self-start rounded-[20px] ${card.fillClass} px-4 py-3`}
         style={card.style}
       >
-        <View className="min-w-0 flex-1 pt-1">
-          <ConfirmBody
-            spec={spec}
-            selectValue={selectValue}
-            disabled={disabled}
-            onSelect={(select, option) => setSelected((current) => ({ ...current, [select]: option }))}
-            previewEditor={
-              draft === undefined ? undefined : (
-                <SheetFormField
-                  label={t("mobile.chat.question.preview")}
-                  hideLabel
-                  multiline
-                  tall
-                  autoFocus
-                  editable={!disabled}
-                  maxLength={UI_BLOCK_LIMITS.preview}
-                  value={draft}
-                  onChangeText={setDraft}
-                />
-              )
-            }
-          />
-        </View>
-        {autoAnswer ? null : (
-          <Button
-            variant="ghost"
-            size="sm"
-            isIconOnly
-            accessibilityLabel={t("mobile.chat.question.cancelForm")}
-            isDisabled={disabled}
-            onPress={() => void submit({})}
-          >
-            <X color={String(muted)} size={18} />
-          </Button>
+        <ConfirmBody
+          spec={spec}
+          selectValue={selectValue}
+          disabled={disabled}
+          titleAccessory={closeButton}
+          onSelect={(select, option) => setSelected((current) => ({ ...current, [select]: option }))}
+          previewEditor={
+            draft === undefined ? undefined : (
+              <SheetFormField
+                label={t("mobile.chat.question.preview")}
+                hideLabel
+                multiline
+                tall
+                autoFocus
+                editable={!disabled}
+                maxLength={UI_BLOCK_LIMITS.preview}
+                value={draft}
+                onChangeText={setDraft}
+              />
+            )
+          }
+        />
+        {confirming ? (
+          <View className="gap-2">
+            <Typography type="body-sm" weight="medium">
+              {t("mobile.chat.question.confirmAction", { action: confirming.label })}
+            </Typography>
+            <View className="flex-row flex-wrap justify-end gap-2">
+              <Button size="sm" variant="ghost" className="rounded-full" onPress={() => setConfirming(undefined)}>
+                <Button.Label>{t("common.cancel")}</Button.Label>
+              </Button>
+              <Button
+                size="sm"
+                variant={BUTTON_VARIANT[actionStyle(confirming)]}
+                className="rounded-full"
+                isDisabled={disabled || blankDraft}
+                onPress={() => {
+                  void haptics.selection();
+                  respond(confirming);
+                }}
+              >
+                <Button.Label className="font-sans font-semibold">
+                  {t("mobile.chat.question.confirmAccept")}
+                </Button.Label>
+              </Button>
+            </View>
+          </View>
+        ) : (
+          <>
+            <View className="flex-row flex-wrap justify-end gap-2">
+              {[...shownActions].reverse().map((action) => {
+                if (draft !== undefined && opensEditor(action)) return null;
+                const held = isHeld(action);
+                return (
+                  <Button
+                    key={action.id}
+                    size="sm"
+                    variant={BUTTON_VARIANT[actionStyle(action)]}
+                    className="rounded-full"
+                    isDisabled={disabled || blankDraft}
+                    accessibilityHint={held && !screenReader ? t("mobile.chat.question.holdHint") : undefined}
+                    delayLongPress={held ? holdMs : undefined}
+                    onLongPress={
+                      held
+                        ? () => {
+                            void haptics.notification("success");
+                            respond(action);
+                          }
+                        : undefined
+                    }
+                    onPress={() => {
+                      if (held && !screenReader) return void haptics.notification("warning");
+                      void haptics.selection();
+                      if (held || action.confirm === true) setConfirming(action);
+                      else respond(action);
+                    }}
+                  >
+                    <Button.Label className="font-sans font-semibold">
+                      {autoAnswer?.actionId !== action.id || secondsLeft <= 0
+                        ? action.label
+                        : secondsLeft < 60
+                          ? t("mobile.chat.question.autoAction", { action: action.label, seconds: secondsLeft })
+                          : t("mobile.chat.question.autoActionClock", {
+                              action: action.label,
+                              time: countdownClock(secondsLeft),
+                            })}
+                    </Button.Label>
+                  </Button>
+                );
+              })}
+            </View>
+            {spec.actions.some(isHeld) && !screenReader ? (
+              <Typography type="body-xs" className="text-right text-text-secondary">
+                {t("mobile.chat.question.holdHint")}
+              </Typography>
+            ) : null}
+          </>
         )}
       </View>
-      {confirming ? (
-        <View className="gap-2">
-          <Typography type="body-sm" weight="medium">
-            {t("mobile.chat.question.confirmAction", { action: confirming.label })}
-          </Typography>
-          <View className="flex-row flex-wrap gap-2">
-            <Button
-              size="sm"
-              variant={BUTTON_VARIANT[actionStyle(confirming)]}
-              className="rounded-full"
-              isDisabled={disabled || blankDraft}
-              onPress={() => {
-                void haptics.selection();
-                respond(confirming);
-              }}
-            >
-              <Button.Label className="font-sans font-semibold">{t("mobile.chat.question.confirmAccept")}</Button.Label>
-            </Button>
-            <Button size="sm" variant="ghost" className="rounded-full" onPress={() => setConfirming(undefined)}>
-              <Button.Label>{t("common.cancel")}</Button.Label>
-            </Button>
-          </View>
-        </View>
-      ) : (
-        <>
-          <View className="flex-row flex-wrap gap-2">
-            {spec.actions.map((action) => {
-              if (draft !== undefined && opensEditor(action)) return null;
-              const held = isHeld(action);
-              return (
-                <Button
-                  key={action.id}
-                  size="sm"
-                  variant={BUTTON_VARIANT[actionStyle(action)]}
-                  className="rounded-full"
-                  isDisabled={disabled || blankDraft}
-                  accessibilityHint={held && !screenReader ? t("mobile.chat.question.holdHint") : undefined}
-                  delayLongPress={held ? holdMs : undefined}
-                  onLongPress={
-                    held
-                      ? () => {
-                          void haptics.notification("success");
-                          respond(action);
-                        }
-                      : undefined
-                  }
-                  onPress={() => {
-                    if (held && !screenReader) return void haptics.notification("warning");
-                    void haptics.selection();
-                    if (held || action.confirm === true) setConfirming(action);
-                    else respond(action);
-                  }}
-                >
-                  <Button.Label className="font-sans font-semibold">
-                    {autoAnswer?.actionId !== action.id || secondsLeft <= 0
-                      ? action.label
-                      : secondsLeft < 60
-                        ? t("mobile.chat.question.autoAction", { action: action.label, seconds: secondsLeft })
-                        : t("mobile.chat.question.autoActionClock", {
-                            action: action.label,
-                            time: countdownClock(secondsLeft),
-                          })}
-                  </Button.Label>
-                </Button>
-              );
-            })}
-          </View>
-          {spec.actions.some(isHeld) && !screenReader ? (
-            <Typography type="body-xs" className="text-text-secondary">
-              {t("mobile.chat.question.holdHint")}
-            </Typography>
-          ) : null}
-        </>
-      )}
       <PromptStatus controller={controller} canSend={canSend} />
     </View>
   );
@@ -451,10 +549,12 @@ export function ChatChoicePrompt({
   spec,
   controller,
   canSend,
+  remoteContent = false,
 }: {
   spec: UiChoiceBlock;
   controller: QuestionPromptController;
   canSend: boolean;
+  remoteContent?: boolean;
 }) {
   const { t } = useText();
   const card = useChatCardSurface();
@@ -479,7 +579,7 @@ export function ChatChoicePrompt({
     >
       <View className="flex-row items-center gap-2">
         <View className="min-w-0 flex-1">
-          <QuestionText question={spec.title} variant="title" />
+          <QuestionText question={spec.title} variant="title" remoteContent={remoteContent} />
         </View>
         <Button
           variant="ghost"

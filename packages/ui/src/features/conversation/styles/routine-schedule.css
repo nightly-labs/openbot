@@ -59,7 +59,6 @@
 .routine-trigger-icon svg {
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
-  stroke-width: 2;
 }
 
 .routine-schedule-picker[data-density="panel"] .routine-trigger-icon {
@@ -239,7 +238,7 @@
 }
 
 .routine-weekday-strip .routine-day {
-  background: var(--openbot-bg-control-active);
+  background: var(--ui-menu-item-selected);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -269,7 +268,7 @@
   width: 48px;
   height: var(--openbot-control-lg);
   border: 0;
-  background: var(--openbot-bg-control-active);
+  background: var(--ui-menu-item-selected);
   padding: 0;
   font-size: var(--openbot-text-lg);
   font-variant-numeric: tabular-nums;
@@ -284,7 +283,7 @@
   display: flex;
   margin-inline-start: var(--openbot-space-1);
   border-radius: var(--openbot-radius-md);
-  background: var(--openbot-bg-control-active);
+  background: var(--ui-menu-item-selected);
   padding: var(--openbot-space-0-5);
 }
 
@@ -645,7 +644,6 @@ code.routine-webhook-secret {
 .routine-webhook-events-toggle > svg {
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
-  stroke-width: var(--openbot-icon-stroke);
   color: var(--openbot-text-muted);
 }
 
@@ -755,10 +753,20 @@ code.routine-webhook-secret {
   font-weight: inherit;
 }
 
+.routine-webhook-domain {
+  display: grid;
+  gap: var(--openbot-space-2);
+}
+
+.routine-webhook-domain-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--openbot-space-2);
+}
+
 .routine-webhook-disclosure-icon {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .routine-webhook-filter {
@@ -812,7 +820,6 @@ code.routine-webhook-secret {
 .routine-webhook-filter-link svg {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .routine-trigger-menu {
@@ -844,8 +851,10 @@ code.routine-webhook-secret {
   color: var(--openbot-text-primary);
 }
 
-:dir(rtl) .routine-calendar-header :is(svg[class~="lucide-chevron-left"], svg[class~="lucide-chevron-right"]),
-:dir(rtl) .routine-webhook-events-toggle > svg[class~="lucide-chevron-right"],
-:dir(rtl) svg[class~="lucide-chevron-right"].routine-webhook-disclosure-icon {
+:dir(rtl)
+  .routine-calendar-header
+  :is(svg[class~="openbot-icon-chevron-left"], svg[class~="openbot-icon-chevron-right"]),
+:dir(rtl) .routine-webhook-events-toggle > svg[class~="openbot-icon-chevron-right"],
+:dir(rtl) svg[class~="openbot-icon-chevron-right"].routine-webhook-disclosure-icon {
   transform: scaleX(-1);
 }

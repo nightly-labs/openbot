@@ -1,11 +1,12 @@
 import type { BrowserDisplayState } from "@openbot/contracts/ipc";
-import BrowserLiveView from "@openbot/ui/features/browser/BrowserLiveView";
+import BrowserLiveView, { browserPageSite } from "@openbot/ui/features/browser/BrowserLiveView";
 import { useText } from "@openbot/ui/text";
 import { render } from "@solidjs/web";
 import { createSignal, onCleanup, onSettled, Show } from "solid-js";
 import "../../styles.css";
 import { syncAppearance } from "../../appearance-choice";
 import { I18nProvider } from "../../i18n-context";
+import { markSoftwareRendering } from "../../software-rendering";
 import { browserPort } from "./browser-port";
 
 const page = new URLSearchParams(window.location.search);
@@ -72,7 +73,13 @@ function BrowserPictureInPicture() {
       <div class="browser-surface browser-pip-surface" ref={surface}>
         <Show when={liveView && state().activeTabId}>
           {(tabId) => (
-            <BrowserLiveView runtime={browserPort().browser} tabId={tabId()} active clipboard={liveViewClipboard} />
+            <BrowserLiveView
+              runtime={browserPort().browser}
+              tabId={tabId()}
+              active
+              clipboard={liveViewClipboard}
+              site={browserPageSite(state().tabs.find((entry) => entry.id === tabId())?.url)}
+            />
           )}
         </Show>
         <Show when={state().tabs.length === 0}>
@@ -88,6 +95,7 @@ function BrowserPictureInPicture() {
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Browser Picture in Picture root element was not found.");
+markSoftwareRendering();
 syncAppearance();
 render(
   () => (

@@ -1,37 +1,38 @@
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import { useCallback } from "react";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
 import { MobileChatView } from "@/features/chat/components/agent-chat-view";
 import { firstParam } from "@/features/chat/components/use-conversation-message";
 import { useLeaveChat } from "@/features/chat/components/use-leave-chat";
 import { noteChatOpened } from "@/features/quick-actions/model/recent-agents";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
-import { sameAgentApartFromMessage } from "@/features/workspace/model/directory-agents";
+import { findChatAgent, sameAgentApartFromMessage } from "@/features/workspace/model/directory-agents";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import { ArrowLeft } from "@/shared/ui/icons";
 
 export function AgentChatScreen() {
   const { t } = useText();
   const leaveChat = useLeaveChat();
 
-  const { agentId, messageId, focusAt } = useLocalSearchParams<{
+  const { agentId, serverId, messageId, focusAt } = useLocalSearchParams<{
     agentId: string;
+    serverId?: string;
     messageId?: string;
     focusAt?: string;
   }>();
   const foreground = useThemeColor("foreground");
   const insets = useSafeAreaInsets();
   const resolvedAgentId = firstParam(agentId);
+  const resolvedServerId = firstParam(serverId);
   const resolvedMessageId = firstParam(messageId);
   const agent = useMobileWorkspaceSelector(
-    (current) => current.agents.find((candidate) => candidate.id === resolvedAgentId),
+    (current) => findChatAgent(current.agents, resolvedAgentId, resolvedServerId, current.activeServer.id),
     sameChatAgent,
   );
   const openedAgentId = agent?.id;
@@ -71,7 +72,7 @@ export function AgentChatScreen() {
           leaveChat();
         }}
       >
-        <ArrowLeft color={String(foreground)} size={20} strokeWidth={2} style={MIRROR_IN_RTL} />
+        <ArrowLeft color={String(foreground)} size={20} style={MIRROR_IN_RTL} />
         <Typography.Paragraph weight="semibold">{t("mobile.chat.agentUnavailable.goBack")}</Typography.Paragraph>
       </Pressable>
     </View>

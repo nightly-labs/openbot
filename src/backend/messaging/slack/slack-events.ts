@@ -7,7 +7,12 @@ export const SLACK_ACTION_IDS = {
   stop: "openbot_stop",
 } as const;
 
-export function slackInboundMessage(payload: unknown, workspaceId: string, botUserId: string): InboundMessage | null {
+export function slackInboundMessage(
+  payload: unknown,
+  workspaceId: string,
+  botUserId: string,
+  botId: string,
+): InboundMessage | null {
   if (!isDynamicRecord(payload) || payload.team_id !== workspaceId) return null;
   const event = payload.event;
   if (!isDynamicRecord(event)) return null;
@@ -18,16 +23,17 @@ export function slackInboundMessage(payload: unknown, workspaceId: string, botUs
   if (event.bot_id !== undefined || user === botUserId) return null;
   if (event.subtype !== undefined && event.subtype !== "file_share") return null;
   const threadTs = isString(event.thread_ts) ? event.thread_ts : null;
+  const text = isString(event.text) ? event.text : "";
   const base = {
     dedupKey: `${channel}:${ts}`,
     platformChannelId: channel,
     platformMessageId: ts,
     authorId: user,
-    text: plainText(isString(event.text) ? event.text : "", botUserId),
-    mentionedUserIds: slackMentionIds(isString(event.text) ? event.text : "", botUserId),
+    text: plainText(text, botUserId, botId),
+    mentionedUserIds: slackMentionIds(text, botUserId, botId),
     files: inboundFiles(event.files),
   };
-  if (event.type === "app_mention") {
+  if (event.type === "app_mention" || (event.type === "message" && addressesBotId(event, text, botUserId, botId))) {
     const threadKey = threadTs ?? ts;
     return {
       ...base,
@@ -35,6 +41,7 @@ export function slackInboundMessage(payload: unknown, workspaceId: string, botUs
       target: { platformChannelId: channel, replyThreadId: threadKey },
       isDirect: false,
       requiresLink: false,
+      mentioned: true,
     };
   }
   if (event.type !== "message") return null;
@@ -49,8 +56,8 @@ export function slackInboundMessage(payload: unknown, workspaceId: string, botUs
     };
   }
   if (!threadTs || threadTs === ts) return null;
-  if (isString(event.text) && event.text.includes(`<@${botUserId}>`)) return null;
-  const leading = isString(event.text) ? /^\s*<@([A-Z0-9]+)(?:\|[^>]*)?>/.exec(event.text) : null;
+  if (text.includes(`<@${botUserId}>`)) return null;
+  const leading = /^\s*<@([A-Z0-9]+)(?:\|[^>]*)?>/.exec(text);
   if (leading && leading[1] !== botUserId) return null;
   return {
     ...base,
@@ -107,15 +114,24 @@ function inboundFiles(value: unknown): InboundFile[] {
   );
 }
 
-export function slackMentionIds(text: string, botUserId: string): string[] {
-  const ids = [...text.matchAll(/<@([A-Z0-9]+)(?:\|[^>]*)?>/g)].map((match) => match[1] ?? "");
-  return [...new Set(ids)].filter((id) => id && id !== botUserId);
+function addressesBotId(event: DynamicRecord, text: string, botUserId: string, botId: string): boolean {
+  if (!botId || event.channel_type === "im") return false;
+  const ids = mentionedIds(text);
+  return ids.includes(botId) && !ids.includes(botUserId);
 }
 
-export function plainText(text: string, botUserId: string): string {
+function mentionedIds(text: string): string[] {
+  return [...text.matchAll(/<@([A-Z0-9]+)(?:\|[^>]*)?>/g)].map((match) => match[1] ?? "");
+}
+
+export function slackMentionIds(text: string, botUserId: string, botId: string): string[] {
+  return [...new Set(mentionedIds(text))].filter((id) => id && id !== botUserId && id !== botId);
+}
+
+export function plainText(text: string, botUserId: string, botId: string): string {
   return text
     .replaceAll(`<@${botUserId}>`, "")
-    .replace(/<@([A-Z0-9]+)(?:\|[^>]*)?>/g, "@$1")
+    .replace(/<@([A-Z0-9]+)(?:\|[^>]*)?>/g, (_match, id: string) => (botId && id === botId ? "" : `@${id}`))
     .replace(
       /<!subteam\^([A-Z0-9]+)(?:\|([^>]+))?>/g,
       (_match, id: string, label: string | undefined) => label ?? `@group:${id}`,

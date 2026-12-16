@@ -11,6 +11,8 @@ import { OPENBOT_DYNAMIC_TOOLS } from "./openbot-tools";
 import { COMPUTER_USE_GUIDE_URI, piMcpServerName } from "./pi-mcp-names";
 import { providerCall } from "./provider-client-effects";
 
+export const PI_PREPARED_COMPACTION_COMMAND = "openbot-prepared-compaction";
+
 const EXTENSION = String.raw`export default function (pi) {
   pi.on("tool_result", (event) => {
     if (event.toolName !== "tool_search" || event.isError) return undefined;
@@ -42,6 +44,46 @@ const EXTENSION = String.raw`export default function (pi) {
     });
     return { messages };
   });
+  let prepared;
+  const forgetPrepared = () => {
+    prepared = undefined;
+  };
+  pi.registerCommand(${JSON.stringify(PI_PREPARED_COMPACTION_COMMAND)}, {
+    description: "Keep a compaction that OpenBot prepared on a copy of this session",
+    handler: async (args) => {
+      const encoded = args.trim();
+      prepared = encoded ? JSON.parse(Buffer.from(encoded, "base64").toString("utf8")) : undefined;
+    },
+  });
+  pi.on("session_compact", forgetPrepared);
+  pi.on("model_select", (event) => {
+    if (prepared && event.model?.provider + "/" + event.model?.id !== prepared.model) forgetPrepared();
+  });
+  pi.on("session_shutdown", forgetPrepared);
+  pi.on("session_before_compact", (event, ctx) => {
+    const ready = prepared;
+    if (!ready || event.customInstructions) return undefined;
+    if (ctx.model?.provider + "/" + ctx.model?.id !== ready.model) return undefined;
+    if (ctx.sessionManager?.getSessionFile?.() !== ready.sessionFile) return undefined;
+    const entries = event.branchEntries ?? [];
+    const leaf = entries.findIndex((entry) => entry.id === ready.leafId);
+    const kept = entries.findIndex((entry) => entry.id === ready.firstKeptEntryId);
+    if (leaf < 0 || kept < 0 || kept > leaf) return undefined;
+    if (entries.slice(leaf + 1).some((entry) => entry.type === "compaction" || entry.type === "context_edit")) return undefined;
+    const tokensBefore = event.preparation?.tokensBefore;
+    if (!Number.isFinite(tokensBefore)) return undefined;
+    const after = ready.estimatedTokensAfter + Math.max(0, tokensBefore - ready.tokensBefore);
+    if (!(after < ready.limitTokens)) return undefined;
+    return {
+      compaction: {
+        summary: ready.summary,
+        firstKeptEntryId: ready.firstKeptEntryId,
+        tokensBefore,
+        usage: ready.usage,
+        details: ready.details,
+      },
+    };
+  });
 }
 `;
 
@@ -54,6 +96,31 @@ function piToolSearchNote(): string {
 
 function piSkillReadNote(): string {
   return ` is an MCP resource, not a file, so read cannot open it. Load read_mcp_resource with tool_search, then call it with this uri and the server that lists it. The Computer Use guide ${COMPUTER_USE_GUIDE_URI} is on server ${piMcpServerName("external", COMPUTER_USE_MCP_SERVER_NAME)}.`;
+}
+
+const PI_MCP_ATTENTION = "MCP servers need attention:";
+const PI_MCP_ATTENTION_LINE = /^\s+(\S+): (?:failed(?:: (.*))?|(needs sign-in))$/u;
+
+export interface PiMcpStartFailure {
+  name: string;
+  status: "failed";
+  error: string;
+  failureReason?: "reauthenticationRequired";
+}
+
+export function piMcpServerKeys(servers: Readonly<Record<string, ClaudeMcpServer>>): ReadonlyMap<string, string> {
+  return new Map(Object.keys(servers).map((name) => [piMcpServerName("external", name), name]));
+}
+
+export function piMcpStartFailures(message: string, keys: ReadonlyMap<string, string>): PiMcpStartFailure[] {
+  if (!message.startsWith(PI_MCP_ATTENTION)) return [];
+  return message.split("\n").flatMap((line): PiMcpStartFailure[] => {
+    const match = PI_MCP_ATTENTION_LINE.exec(line);
+    const name = match?.[1] ? keys.get(match[1]) : undefined;
+    if (!match || !name) return [];
+    if (match[3]) return [{ name, status: "failed", error: "", failureReason: "reauthenticationRequired" }];
+    return [{ name, status: "failed", error: match[2] ?? "" }];
+  });
 }
 
 export interface PiMcpExtension {

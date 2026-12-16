@@ -8,6 +8,7 @@ import type {
   DynamicIslandFailureItem,
   DynamicIslandPresentation,
   DynamicIslandPromptItem,
+  DynamicIslandQuestionItem,
   DynamicIslandTakeoverItem,
 } from "@openbot/contracts/ipc";
 import {
@@ -79,6 +80,7 @@ export interface OpenBotDynamicIslandProps {
   presentation: DynamicIslandPresentation;
   state: DynamicIslandViewState;
   displayMode?: "notch" | "island";
+  builtInDisplay?: boolean;
   notchSize?: DynamicIslandNotchSize | undefined;
   variant?: AppVariant;
   widthPercent?: number;
@@ -111,8 +113,7 @@ const IDLE_GREETING_BACKS: Record<IdleGreetingEmoji, string | undefined> = {
 };
 const IDLE_GREETING_INTERVAL = 8_000;
 const QUESTION_SWAP_EXIT_DURATION = 200;
-const QUESTION_SWAP_ENTER_DURATION = 320;
-const QUESTION_SWAP_BLUR = 6;
+const QUESTION_SWAP_ENTER_DURATION = 160;
 const QUESTION_SWAP_MIDPOINT_OPACITY = 0.55;
 const OPENBOT_COMPACT_HOVER_MOTION = {
   leadingScale: 1.22,
@@ -120,7 +121,7 @@ const OPENBOT_COMPACT_HOVER_MOTION = {
   outwardTranslateX: 10,
   translateY: 4,
 } as const;
-const QUESTION_PROGRESS_DURATION = 300;
+const QUESTION_PROGRESS_DURATION = 200;
 const QUESTION_PROGRESS_BLUR = 2;
 const COMPACT_LEADING_SIZE = 20;
 const STATUS_COMPACT_BASE_WIDTH = { notch: 412, island: 280 } as const;
@@ -131,6 +132,8 @@ const STATUS_COMPACT_AVATAR_OVERLAP = 6;
 const STATUS_COMPACT_NOTCH_EDGE_PADDING = 12;
 const STATUS_COMPACT_ISLAND_INLINE_PADDING = 8;
 const STATUS_COMPACT_BADGE_CHROME_WIDTH = 32;
+const STATUS_COMPACT_BADGE_FONT_SIZE = 13;
+const STATUS_COMPACT_NAME_FONT_SIZE = 11;
 const STATUS_COMPACT_NOTCH_MIN_WIDTH = 360;
 const STATUS_COMPACT_ISLAND_MIN_WIDTH = 212;
 const STATUS_COMPACT_NAME_MAX_WIDTH = { notch: 72, island: 96 } as const;
@@ -288,8 +291,10 @@ function compactStatusGeometry(
 
   const badge = OPENBOT_ISLAND_MODE_CONFIG[mode].badge;
   if (!badge) return undefined;
-  const badgeWidth = Math.ceil(measureCompactText(t(badge.label), 600) + STATUS_COMPACT_BADGE_CHROME_WIDTH);
-  const measuredNameWidth = agent ? measureCompactText(agent.name, 600) : 0;
+  const badgeWidth = Math.ceil(
+    measureCompactText(t(badge.label), 600, STATUS_COMPACT_BADGE_FONT_SIZE) + STATUS_COMPACT_BADGE_CHROME_WIDTH,
+  );
+  const measuredNameWidth = agent ? measureCompactText(agent.name, 600, STATUS_COMPACT_NAME_FONT_SIZE) : 0;
   const notchNameWidth = Math.min(STATUS_COMPACT_NAME_MAX_WIDTH.notch, Math.ceil(measuredNameWidth));
   const islandNameWidth = Math.min(STATUS_COMPACT_NAME_MAX_WIDTH.island, Math.ceil(measuredNameWidth));
   const workingAvatarStackWidth =
@@ -305,18 +310,10 @@ function compactStatusGeometry(
   const notchTrailingWidth = STATUS_COMPACT_NOTCH_EDGE_PADDING + badgeWidth;
   const notchWidthDelta = physicalNotchWidth - STATUS_COMPACT_NOTCH_WIDTH;
   const notchContentWidth = physicalNotchWidth + 2 * Math.max(notchLeadingWidth, notchTrailingWidth);
-  const notchWidth = clampCompactWidth(
-    notchContentWidth,
-    STATUS_COMPACT_NOTCH_MIN_WIDTH + notchWidthDelta,
-    STATUS_COMPACT_BASE_WIDTH.notch + notchWidthDelta,
-  );
+  const notchWidth = compactWidthAtLeast(notchContentWidth, STATUS_COMPACT_NOTCH_MIN_WIDTH + notchWidthDelta);
   const islandSideWidth = Math.max(islandLeadingContentWidth, badgeWidth);
   const islandContentWidth = STATUS_COMPACT_ISLAND_INLINE_PADDING * 2 + islandSideWidth * 2;
-  const islandWidth = clampCompactWidth(
-    islandContentWidth,
-    STATUS_COMPACT_ISLAND_MIN_WIDTH,
-    STATUS_COMPACT_BASE_WIDTH.island,
-  );
+  const islandWidth = compactWidthAtLeast(islandContentWidth, STATUS_COMPACT_ISLAND_MIN_WIDTH);
 
   return {
     notch: { width: notchWidth, minimum: Math.min(notchWidth, Math.ceil(notchContentWidth / 2) * 2) },
@@ -380,29 +377,29 @@ function interpolateIdleWidth(defaultWidth: number, minimum: number, percent: nu
   return Math.ceil((minimum + (defaultWidth - minimum) * progress) / 2) * 2;
 }
 
-function clampCompactWidth(width: number, minimum: number, maximum: number): number {
-  const evenWidth = Math.ceil(width / 2) * 2;
-  return Math.min(maximum, Math.max(minimum, evenWidth));
+function compactWidthAtLeast(width: number, minimum: number): number {
+  return Math.max(minimum, Math.ceil(width / 2) * 2);
 }
 
-function measureCompactText(text: string, weight: number): number {
+function measureCompactText(text: string, weight: number, fontSize: number): number {
   const hasCanvas = !navigator.userAgent.includes("jsdom");
   if (hasCanvas) {
     try {
       const canvas = document.createElement("canvas");
       const context = canvas.getContext("2d");
       if (context) {
-        context.font = `${weight} 11px Inter, -apple-system, BlinkMacSystemFont, sans-serif`;
+        context.font = `${weight} ${fontSize}px Inter, -apple-system, BlinkMacSystemFont, sans-serif`;
         return context.measureText(text).width;
       }
     } catch {}
   }
-  return Array.from(text).reduce((width, character) => {
+  const estimatedWidth = Array.from(text).reduce((width, character) => {
     if (character === " ") return width + 3;
     if (/[ilI1.,'`]/.test(character)) return width + 3.5;
     if (/[mwMW@%]/.test(character)) return width + 8.5;
     return width + 6;
   }, 0);
+  return (estimatedWidth * fontSize) / STATUS_COMPACT_NAME_FONT_SIZE;
 }
 
 export function OpenBotDynamicIsland(props: OpenBotDynamicIslandProps): JSX.Element {
@@ -598,7 +595,7 @@ export function OpenBotDynamicIsland(props: OpenBotDynamicIslandProps): JSX.Elem
       <AmbientMotion when={ambientMotion()}>
         <DynamicIsland
           label={
-            props.displayMode === "island"
+            props.displayMode === "island" && props.builtInDisplay !== true
               ? t("island.label.externalDisplay", { label: t(config().label) })
               : t(config().label)
           }
@@ -1308,23 +1305,26 @@ function QuestionContent(props: {
   const { t } = useText();
   const [questionIndex, setQuestionIndex] = createSignal(0);
   const [answers, setAnswers] = createSignal<Record<string, string[]>>({});
-  const [questionTransitioning, setQuestionTransitioning] = createSignal(false);
+  const [picks, setPicks] = createSignal<Record<string, string[]>>({});
   let questionPrompt: HTMLSpanElement | undefined;
   let questionStep: HTMLDivElement | undefined;
   let questionAnimations: Animation[] = [];
-  let questionDisposed = false;
-  let questionTransitionVersion = 0;
-  createEffect(
-    () => `${props.item.requestId}:${props.item.questions.map((question) => question.id).join(",")}`,
-    () => {
-      questionTransitionVersion += 1;
-      cancelQuestionAnimations();
-      clearQuestionHidden(questionTransitionElements());
-      setQuestionTransitioning(false);
-      setQuestionIndex(0);
-      setAnswers({});
-    },
+  let pendingAnswer: symbol | undefined;
+  const requestKey = createMemo(() =>
+    JSON.stringify([
+      props.serverId,
+      props.item.agent.id,
+      props.item.requestId,
+      props.item.questions.map((question) => question.id),
+    ]),
   );
+  createEffect(requestKey, () => {
+    resetSubmission();
+    setQuestionIndex(0);
+    setAnswers({});
+    setPicks({});
+  });
+  onCleanup(resetSubmission);
   const questions = () => props.item.questions;
   const directAnswerAvailable = createMemo(
     () =>
@@ -1346,6 +1346,19 @@ function QuestionContent(props: {
       : undefined;
   };
   const questionText = () => currentQuestion()?.question ?? props.item.detail ?? props.item.title;
+  const choosingSeveral = () => directAnswerAvailable() && currentQuestion()?.multiSelect === true;
+  const pickedLabels = (question: DynamicIslandQuestionItem): string[] => {
+    const picked = picks()[question.id] ?? [];
+    return (question.options ?? []).map((option) => option.label).filter((label) => picked.includes(label));
+  };
+  const currentPickCount = () => {
+    const question = currentQuestion();
+    return question ? pickedLabels(question).length : 0;
+  };
+  const isPicked = (label: string) => {
+    const question = currentQuestion();
+    return question ? pickedLabels(question).includes(label) : false;
+  };
   const openInOpenBot = () =>
     props.onAction({
       type: "review-attention",
@@ -1354,74 +1367,91 @@ function QuestionContent(props: {
       requestId: props.item.requestId,
     });
 
-  function answerWith(label: string): boolean | Promise<boolean> | undefined {
+  function togglePick(label: string): void {
     const question = currentQuestion();
-    if (!question || !(directAnswerAvailable() || typedAnswerAvailable()) || questionTransitioning()) return false;
-    const nextAnswers = { ...answers(), [question.id]: [label] };
-    if (questionIndex() < questions().length - 1) {
-      props.onHaptic?.();
-      void showNextQuestion(nextAnswers);
-      return;
-    }
-    return props.onAction({
-      type: "answer-prompt",
-      serverId: props.serverId,
-      agentId: props.item.agent.id,
-      requestId: props.item.requestId,
-      answers: nextAnswers,
+    if (!question || pendingAnswer) return;
+    const picked = picks()[question.id] ?? [];
+    setPicks({
+      ...picks(),
+      [question.id]: picked.includes(label) ? picked.filter((item) => item !== label) : [...picked, label],
     });
   }
 
-  async function showNextQuestion(nextAnswers: Record<string, string[]>): Promise<void> {
-    const elements = questionTransitionElements();
-    if (elements.length === 0) {
-      setAnswers(nextAnswers);
-      setQuestionIndex((index) => index + 1);
-      return;
-    }
-
-    setQuestionTransitioning(true);
-    const transitionVersion = ++questionTransitionVersion;
-    const exitAnimations = animateQuestionElements(elements, "exit");
-    if (!exitAnimations) {
-      setAnswers(nextAnswers);
-      setQuestionIndex((index) => index + 1);
-      setQuestionTransitioning(false);
-      return;
-    }
-    questionAnimations = exitAnimations;
-    await waitForAnimations(questionAnimations);
-    if (questionDisposed || transitionVersion !== questionTransitionVersion) return;
-    setQuestionHidden(elements);
-    cancelQuestionAnimations();
-    setAnswers(nextAnswers);
-    setQuestionIndex((index) => index + 1);
-    await nextAnimationFrame();
-    if (questionDisposed || transitionVersion !== questionTransitionVersion) return;
-    questionAnimations = animateQuestionElements(elements, "enter") ?? [];
-    await waitForAnimations(questionAnimations);
-    if (questionDisposed || transitionVersion !== questionTransitionVersion) return;
-    clearQuestionHidden(elements);
-    cancelQuestionAnimations();
-    setQuestionTransitioning(false);
+  function answerWith(label: string): boolean | Promise<boolean> | undefined {
+    const question = currentQuestion();
+    if (!question) return false;
+    return submitAnswer(question, question.multiSelect ? [...pickedLabels(question), label] : [label]);
   }
 
-  function questionTransitionElements(): HTMLElement[] {
-    const elements: Array<HTMLElement | undefined> = [questionPrompt, questionStep];
-    return elements.filter((element): element is HTMLElement => element !== undefined);
+  function submitPicks(): boolean | Promise<boolean> | undefined {
+    const question = currentQuestion();
+    if (!question) return false;
+    const labels = pickedLabels(question);
+    return labels.length > 0 ? submitAnswer(question, labels) : false;
   }
 
-  function cancelQuestionAnimations(): void {
+  async function submitAnswer(question: DynamicIslandQuestionItem, answer: string[]): Promise<boolean> {
+    if (!(directAnswerAvailable() || typedAnswerAvailable()) || pendingAnswer) return false;
+    const submission = Symbol();
+    pendingAnswer = submission;
+    const nextAnswers = { ...answers(), [question.id]: answer };
+    if (questionIndex() < questions().length - 1) {
+      props.onHaptic?.();
+      animateQuestion("exit");
+      if (questionAnimations.length > 0) await waitForAnimations(questionAnimations);
+      if (pendingAnswer !== submission) return false;
+      setAnswers(nextAnswers);
+      setQuestionIndex((index) => index + 1);
+      pendingAnswer = undefined;
+      animateQuestion("enter");
+      return true;
+    }
+    let sent = false;
+    try {
+      sent =
+        (await props.onAction({
+          type: "answer-prompt",
+          serverId: props.serverId,
+          agentId: props.item.agent.id,
+          requestId: props.item.requestId,
+          answers: nextAnswers,
+        })) !== false;
+      return sent;
+    } finally {
+      if (!sent && pendingAnswer === submission) pendingAnswer = undefined;
+    }
+  }
+
+  function animateQuestion(phase: "exit" | "enter"): void {
+    const previous = questionAnimations;
+    questionAnimations = [];
+    if (!prefersReducedMotion()) {
+      const entering = phase === "enter";
+      for (const element of [questionPrompt, questionStep]) {
+        if (!element?.animate) continue;
+        questionAnimations.push(
+          element.animate(
+            [
+              { opacity: entering ? QUESTION_SWAP_MIDPOINT_OPACITY : getComputedStyle(element).opacity },
+              { opacity: entering ? 1 : QUESTION_SWAP_MIDPOINT_OPACITY },
+            ],
+            {
+              duration: entering ? QUESTION_SWAP_ENTER_DURATION : QUESTION_SWAP_EXIT_DURATION,
+              easing: entering ? "cubic-bezier(0.22, 1, 0.36, 1)" : "cubic-bezier(0.4, 0, 0.6, 1)",
+              fill: entering ? "none" : "forwards",
+            },
+          ),
+        );
+      }
+    }
+    for (const animation of previous) animation.cancel();
+  }
+
+  function resetSubmission(): void {
+    pendingAnswer = undefined;
     for (const animation of questionAnimations) animation.cancel();
     questionAnimations = [];
   }
-
-  onCleanup(() => {
-    questionDisposed = true;
-    questionTransitionVersion += 1;
-    cancelQuestionAnimations();
-    clearQuestionHidden(questionTransitionElements());
-  });
 
   return (
     <div class="dynamic-island-surface-panel dynamic-island-surface-question-panel">
@@ -1455,7 +1485,13 @@ function QuestionContent(props: {
                     <Button
                       variant="ghost"
                       aria-label={t("island.question.option", { label: option.label, description: option.description })}
-                      onClick={() => answerWith(option.label)}
+                      aria-pressed={
+                        currentQuestion()?.multiSelect ? (isPicked(option.label) ? "true" : "false") : undefined
+                      }
+                      data-checked={isPicked(option.label) ? "" : undefined}
+                      onClick={() =>
+                        currentQuestion()?.multiSelect ? togglePick(option.label) : answerWith(option.label)
+                      }
                     >
                       <span class="dynamic-island-surface-question-option-index" aria-hidden="true">
                         {index() + 1}
@@ -1489,12 +1525,20 @@ function QuestionContent(props: {
         <Show when={!props.actionError && props.remainingCount > 0}>
           <small class="dynamic-island-surface-more">{t("island.moreRequests", { count: props.remainingCount })}</small>
         </Show>
+        <Show when={!props.actionError && props.remainingCount === 0 && choosingSeveral()}>
+          <small class="dynamic-island-surface-more">{t("prompt.question.chooseAll")}</small>
+        </Show>
         <Button size="sm" variant="ghost" onClick={props.onClose}>
           {t("island.action.later")}
         </Button>
-        <Button size="sm" onClick={openInOpenBot}>
+        <Button size="sm" variant={choosingSeveral() ? "ghost" : "default"} onClick={openInOpenBot}>
           {t("island.action.answerInOpenBot")}
         </Button>
+        <Show when={choosingSeveral()}>
+          <Button size="sm" disabled={currentPickCount() === 0} onClick={submitPicks}>
+            {questionIndex() < questions().length - 1 ? t("prompt.question.next") : t("common.done")}
+          </Button>
+        </Show>
       </div>
     </div>
   );
@@ -1581,7 +1625,6 @@ function QuestionProgress(props: { current: number; total: number }): JSX.Elemen
   let stack: HTMLSpanElement | undefined;
   let currentDigit: HTMLSpanElement | undefined;
   let outgoingDigit: HTMLSpanElement | undefined;
-  let previous = props.current;
   let transitionVersion = 0;
   let animations: Animation[] = [];
 
@@ -1594,13 +1637,12 @@ function QuestionProgress(props: { current: number; total: number }): JSX.Elemen
 
   createEffect(
     () => props.current,
-    (current) => {
-      const outgoing = previous;
-      previous = current;
-      if (current === outgoing || !stack || !currentDigit) return;
+    (current, outgoing) => {
+      if (outgoing === undefined || current === outgoing || !stack || !currentDigit) return;
 
       const version = ++transitionVersion;
       cancelTransition();
+      if (prefersReducedMotion()) return;
       const direction = current > outgoing ? 1 : -1;
       outgoingDigit = document.createElement("span");
       outgoingDigit.className = "dynamic-island-surface-question-progress-digit is-outgoing";
@@ -1673,54 +1715,6 @@ function QuestionProgress(props: { current: number; total: number }): JSX.Elemen
       <span aria-hidden="true"> / {props.total}</span>
     </span>
   );
-}
-
-type QuestionSwapPhase = "exit" | "enter";
-
-function animateQuestionElements(elements: HTMLElement[], phase: QuestionSwapPhase): Animation[] | undefined {
-  const entering = phase === "enter";
-  const hiddenFrame: Keyframe = {
-    opacity: QUESTION_SWAP_MIDPOINT_OPACITY,
-    filter: `blur(${QUESTION_SWAP_BLUR}px)`,
-    transform: "none",
-  };
-  const visibleFrame: Keyframe = { opacity: 1, filter: "blur(0px)", transform: "none" };
-  const animations: Animation[] = [];
-  for (const element of elements) {
-    const animate = element.animate?.bind(element);
-    if (!animate) {
-      for (const animation of animations) animation.cancel();
-      return undefined;
-    }
-    animations.push(
-      animate(entering ? [hiddenFrame, visibleFrame] : [visibleFrame, hiddenFrame], {
-        duration: entering ? QUESTION_SWAP_ENTER_DURATION : QUESTION_SWAP_EXIT_DURATION,
-        easing: entering ? "cubic-bezier(0.22, 1, 0.36, 1)" : "cubic-bezier(0.4, 0, 0.6, 1)",
-        fill: "both",
-      }),
-    );
-  }
-  return animations;
-}
-
-function setQuestionHidden(elements: HTMLElement[]): void {
-  for (const element of elements) {
-    element.style.opacity = String(QUESTION_SWAP_MIDPOINT_OPACITY);
-    element.style.filter = `blur(${QUESTION_SWAP_BLUR}px)`;
-    element.style.transform = "none";
-  }
-}
-
-function clearQuestionHidden(elements: HTMLElement[]): void {
-  for (const element of elements) {
-    element.style.removeProperty("opacity");
-    element.style.removeProperty("filter");
-    element.style.removeProperty("transform");
-  }
-}
-
-function nextAnimationFrame(): Promise<void> {
-  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
 
 function ApprovalContext(props: { item: DynamicIslandApprovalItem }): JSX.Element {

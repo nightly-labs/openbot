@@ -9,6 +9,7 @@ import { Effect, Result, Schema, Semaphore } from "effect";
 import { zipSync } from "fflate";
 import { parse as parseYaml } from "yaml";
 import type { LocalSkillListing, UnreadableLocalSkill } from "../backend/agent/skill-tools";
+import { isHeldTargetError } from "../backend/atomic-json-file";
 import { causeHelpers } from "../backend/effect-boundary";
 import { MANAGED_SKILL_SLUGS } from "./managed-skill-service";
 import {
@@ -68,11 +69,11 @@ export class LocalSkillLibrary {
   }
 
   private directory(id: string): string {
-    if (!/^local-skill-[\da-f-]{36}$/u.test(id)) throw new Error("Invalid local skill ID.");
+    if (!isLocalSkillId(id)) throw new Error("Invalid local skill ID.");
     return join(this.root, id);
   }
 
-  private revision(id: string, requested?: number): Effect.Effect<number, LocalSkillFailure> {
+  revision(id: string, requested?: number): Effect.Effect<number, LocalSkillFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<number, LocalSkillFailure> {
       if (requested !== undefined && (!Number.isSafeInteger(requested) || requested < 1))
         return yield* new LocalSkillFailure({ cause: new Error("Invalid skill revision.") });
@@ -212,11 +213,15 @@ export class LocalSkillLibrary {
   private currentAt(id: string, expectedRevision: number): Effect.Effect<MarketplaceSkillDetail, LocalSkillFailure> {
     return Effect.gen({ self: this }, function* () {
       const current = yield* this.get(id);
-      if (current.version !== expectedRevision)
-        return yield* new LocalSkillFailure({
-          cause: new Error("The skill changed. Read its latest revision before revising it."),
-        });
-      return current;
+      if (current.version === expectedRevision) return current;
+      const revisions = { revision: String(expectedRevision), latest: String(current.version) };
+      return yield* new LocalSkillFailure({
+        cause: new Error(
+          expectedRevision > current.version
+            ? sourceText("error.skill.localRevisionAhead", revisions)
+            : sourceText("error.skill.localRevisionChanged", revisions),
+        ),
+      });
     });
   }
 
@@ -230,6 +235,17 @@ export class LocalSkillLibrary {
       yield* this.publishEffect(current.id, current.version + 1, bytes);
       return yield* this.get(current.id, current.version + 1);
     });
+  }
+
+  delete(id: string): Effect.Effect<void, LocalSkillFailure> {
+    return this.serialize(
+      Effect.gen({ self: this }, function* () {
+        const directory = yield* localSync(() => this.directory(id));
+        if (!(yield* localIO(() => pathExists(directory)))) return;
+        yield* rejectLinks(this.root, directory);
+        yield* localIO(() => rm(directory, { recursive: true, force: true }));
+      }),
+    );
   }
 
   withdraw(id: string, revision: number): Effect.Effect<void, LocalSkillFailure> {
@@ -281,16 +297,22 @@ export class LocalSkillLibrary {
       yield* localIO(() => mkdir(directory, { recursive: true, mode: 0o700 }));
       yield* rejectLinks(this.root, directory);
       const stage = join(directory, `.stage-${randomUUID()}`);
-      yield* localIO(() => mkdir(stage, { mode: 0o700 }));
-      yield* Effect.gen({ self: this }, function* () {
-        yield* localIO(() => writeFile(join(stage, "bundle.zip"), bytes, { mode: 0o600, flag: "wx" }));
-        yield* localIO(() => rename(stage, join(directory, String(revision))));
+      const target = join(directory, String(revision));
+      yield* Effect.gen(function* () {
+        yield* localIO(() => mkdir(stage, { mode: 0o700 }));
+        yield* writeBundle(stage, bytes);
+        const moved = yield* Effect.result(renameHeldFolder(stage, target));
+        if (Result.isSuccess(moved)) return;
+        if (!isHeldTargetError(moved.failure.cause)) return yield* moved.failure;
+        const made = yield* Effect.result(localIO(() => mkdir(target, { mode: 0o700 })));
+        if (Result.isFailure(made)) return yield* moved.failure;
+        const written = yield* Effect.result(writeBundle(target, bytes));
+        if (Result.isSuccess(written)) return;
+        yield* localIO(() => rm(target, { recursive: true, force: true, maxRetries: 5 })).pipe(Effect.ignore);
+        return yield* moved.failure;
       }).pipe(
-        Effect.ensuring(
-          Effect.gen({ self: this }, function* () {
-            yield* localIO(() => rm(stage, { recursive: true, force: true }));
-          }).pipe(Effect.orDie),
-        ),
+        Effect.onError(() => removeUnpublishedSkill(directory)),
+        Effect.ensuring(localIO(() => rm(stage, { recursive: true, force: true, maxRetries: 5 })).pipe(Effect.ignore)),
       );
     });
   }
@@ -320,6 +342,10 @@ function withQuotedFrontmatter(bytes: Uint8Array): Uint8Array {
   return quoted ? zipSync(skillZippable({ ...files, "SKILL.md": quoted }, executable), { level: 6 }) : bytes;
 }
 
+export function isLocalSkillId(id: string): boolean {
+  return /^local-skill-[\da-f-]{36}$/u.test(id);
+}
+
 export function quotedSkillMarkdown(skillFile: Uint8Array): Uint8Array | null {
   const text = new TextDecoder("utf-8", { fatal: true }).decode(skillFile);
   const match = SKILL_FRONTMATTER.exec(text);
@@ -339,6 +365,40 @@ export function quotedSkillMarkdown(skillFile: Uint8Array): Uint8Array | null {
   const head = match[0].replace(frontmatter, () => quoted);
   return new TextEncoder().encode(`${head}${text.slice(match[0].length)}`);
 }
+
+async function pathExists(path: string): Promise<boolean> {
+  try {
+    await lstat(path);
+    return true;
+  } catch (error) {
+    if (isDynamicRecord(error) && error.code === "ENOENT") return false;
+    throw error;
+  }
+}
+
+const HELD_FOLDER_WAITS_MS: readonly number[] = [10, 50, 100, 250, 500, 1000, 1000];
+
+const renameHeldFolder = Effect.fn("LocalSkill.renameHeldFolder")(function* (from: string, to: string) {
+  for (let attempt = 0; ; attempt += 1) {
+    const renamed = yield* Effect.result(localIO(() => rename(from, to)));
+    if (Result.isSuccess(renamed)) return;
+    const wait = HELD_FOLDER_WAITS_MS[attempt];
+    if (wait === undefined || !isHeldTargetError(renamed.failure.cause)) return yield* renamed.failure;
+    yield* Effect.sleep(wait);
+  }
+});
+
+const writeBundle = (folder: string, bytes: Uint8Array) =>
+  localIO(() => writeFile(join(folder, "bundle.zip"), bytes, { mode: 0o600, flag: "wx" }));
+
+const removeUnpublishedSkill = Effect.fn("LocalSkill.removeUnpublished")(
+  function* (directory: string) {
+    const entries = yield* localIO(() => readdir(directory));
+    if (entries.some((name) => /^[1-9]\d*$/u.test(name))) return;
+    yield* localIO(() => rm(directory, { recursive: true, force: true, maxRetries: 5 }));
+  },
+  (effect) => Effect.ignore(effect),
+);
 
 const rejectLinks = Effect.fn("LocalSkill.rejectLinks")(function* (root: string, path: string) {
   let current = root;

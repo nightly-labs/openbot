@@ -18,7 +18,7 @@ import {
   Spinner,
   Text,
 } from "@openbot/ui";
-import { createEffect, createSignal, createStore, createUniqueId, For, Match, Show, Switch } from "solid-js";
+import { createEffect, createSignal, createStore, createUniqueId, For, Match, Show, Switch, untrack } from "solid-js";
 import { useText } from "../../text";
 import { DiscordTile, SlackTile } from "./brand-marks";
 import {
@@ -76,9 +76,10 @@ export interface SlackIntegrationPanelProps extends IntegrationPageSlots {
   loadError?: string | null | undefined;
   onRetry?: (() => void) | undefined;
   access?: DiscordAccessControl | undefined;
+  setup?: boolean | undefined;
 }
 
-export type WorkspacePlatform = Exclude<MessagingPlatform, "telegram" | "whatsapp">;
+export type WorkspacePlatform = Exclude<MessagingPlatform, "telegram" | "whatsapp" | "whatsapp-agent">;
 
 const STATE_HELP: Record<WorkspacePlatform, Partial<Record<MessagingConnection["state"], AppTextKey>>> = {
   slack: {
@@ -268,17 +269,22 @@ type DialogTarget = { kind: "new"; before: ReadonlySet<string> } | { kind: "exis
 
 export function SlackIntegrationPanel(props: SlackIntegrationPanelProps) {
   const { t, format } = useText();
-  const [target, setTarget] = createSignal<DialogTarget | null>(null);
+  const state = () => slackIntegrationState(props.connections, props.agents, props.platform, props.loadError);
+  const newTarget = (): DialogTarget => ({
+    kind: "new",
+    before: new Set(props.connections.map((connection) => connection.workspaceId)),
+  });
+  const [target, setTarget] = createSignal<DialogTarget | null>(
+    untrack(() => (props.setup === true && state().status === "idle" ? newTarget() : null)),
+  );
   const [disconnecting, setDisconnecting] = createSignal<MessagingConnection | null>(null);
   const [choosingRoles, setChoosingRoles] = createSignal<MessagingConnection | null>(null);
   const text = () => messagingPlatformText(props.platform);
   const avatar = () => ORCHESTRATOR_AVATAR[props.platform ?? "slack"];
-  const state = () => slackIntegrationState(props.connections, props.agents, props.platform, props.loadError);
   const access = () => (props.platform === "discord" ? props.access : undefined);
   const needsAgent = () => props.connections.find((connection) => !slackOrchestrator(connection, props.agents)) ?? null;
   const atLimit = () => props.connections.length >= MESSAGING_LIMITS.connections;
-  const openNew = () =>
-    setTarget({ kind: "new", before: new Set(props.connections.map((connection) => connection.workspaceId)) });
+  const openNew = () => setTarget(newTarget());
   const openAddAgent = () => {
     const connection = needsAgent();
     if (connection) setTarget({ kind: "existing", workspaceId: connection.workspaceId });

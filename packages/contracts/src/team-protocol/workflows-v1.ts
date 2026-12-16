@@ -13,7 +13,7 @@ import {
   oneOf,
   string,
 } from "./admin-wire";
-import { routineSchedule, routineTime } from "./events-v1";
+import { routineSchedule, routineTime, webhookUrlToken } from "./events-v1";
 import type { TeamProtocolV2Json } from "./webrtc-framing";
 
 export const WORKFLOWS_CAPABILITY = "workflows-v1";
@@ -42,14 +42,20 @@ export const WORKFLOWS_ROUTES = {
 export const WORKFLOW_STEP_TEXT_LIMIT = 32_000;
 export const WORKFLOW_RUN_STEP_LIMIT = 2_000;
 
-export type WorkflowsEvent = { type: "workflows-changed"; workflowId: string };
+export type WorkflowsEvent = { type: "workflows-changed"; workflowId: string; agentId?: string };
+
+const isEventId = (value: unknown): value is string => isString(value) && value.length > 0 && value.length <= 128;
 
 export function workflowsEvent(value: unknown): WorkflowsEvent | null {
   if (!isDynamicRecord(value) || value.type !== "workflows-changed") return null;
-  if (!isString(value.workflowId) || !value.workflowId.length || value.workflowId.length > 128) {
+  if (!isEventId(value.workflowId) || (value.agentId !== undefined && !isEventId(value.agentId))) {
     throw new Error("Invalid workflows event.");
   }
-  return { type: "workflows-changed", workflowId: value.workflowId };
+  return {
+    type: "workflows-changed",
+    workflowId: value.workflowId,
+    ...(value.agentId === undefined ? {} : { agentId: value.agentId }),
+  };
 }
 
 const timestamp = string(64);
@@ -229,6 +235,9 @@ export const WORKFLOWS_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map
   [WORKFLOWS_ROUTES.run, adminRoute(fields({ runId: identifier }), runDetail)],
   [
     WORKFLOWS_ROUTES.rotateWebhookSecret,
-    adminRoute(fields({ workflowId: identifier, nodeId: identifier }), fields({ secret })),
+    adminRoute(
+      fields({ workflowId: identifier, nodeId: identifier }),
+      fields({ secret }, { urlToken: webhookUrlToken }),
+    ),
   ],
 ]);

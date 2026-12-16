@@ -20,19 +20,20 @@ android {
 
 // Expo links `expo-notifications` as a project when it builds it from source, and otherwise as the
 // prebuilt artifact of its `local-maven-repo`, at the version of its package.
-def expoNotificationsDependency() {
-  def project = rootProject.findProject(':expo-notifications')
+def expoDependency(String name, String artifact) {
+  def project = rootProject.findProject(":${name}")
   if (project != null) return project
   def packageJson = providers.exec {
     workingDir(projectDir)
-    commandLine('node', '--print', "require.resolve('expo-notifications/package.json')")
+    commandLine('node', '--print', "require.resolve('${name}/package.json')")
   }.standardOutput.asText.get().trim()
   def version = new groovy.json.JsonSlurper().parse(new File(packageJson)).version
-  return "host.exp.exponent:expo.modules.notifications:${version}"
+  return "host.exp.exponent:${artifact}:${version}"
 }
 
 dependencies {
-  implementation expoNotificationsDependency()
+  implementation expoDependency('expo-notifications', 'expo.modules.notifications')
+  implementation expoDependency('expo-background-task', 'expo.modules.backgroundtask')
   // The version that `expo-notifications` uses.
   implementation 'com.google.firebase:firebase-messaging:25.0.1'
 }

@@ -1,7 +1,6 @@
 import { router } from "expo-router";
 import { useIsFocused } from "expo-router/react-navigation";
 import { Button, Typography } from "heroui-native";
-import Star from "lucide-react-native/icons/star";
 import { useCallback, useEffect, useState } from "react";
 import { BackHandler, Pressable, ScrollView, View } from "react-native";
 import Animated, {
@@ -14,7 +13,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
-
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { SIGN_IN_CONTROL_HEIGHT, useSignInColors } from "@/features/auth/components/sign-in-colors";
 import { finishRatingAsk, openStoreReview, openXPost } from "@/features/rating-ask/model/rating-ask";
 import { BLOUB_MOVE_MS, BLOUB_RADIUS, useBloubColors } from "@/shared/components/bloub-stage/bloub-look";
@@ -30,6 +29,7 @@ import { isIOS } from "@/shared/lib/platform";
 import { SPLASH_EASE_OUT } from "@/shared/lib/splash-motion";
 import { useText } from "@/shared/lib/text";
 import { useAppActive } from "@/shared/lib/use-app-active";
+import { Star } from "@/shared/ui/icons";
 
 type Rating = 1 | 2 | 3 | 4 | 5;
 const STARS: readonly Rating[] = [1, 2, 3, 4, 5];
@@ -105,7 +105,7 @@ function RatingStar({
       onPress={() => onPress(value)}
     >
       <Animated.View style={style}>
-        <Star size={STAR_SIZE} color={on ? color : emptyColor} fill={on ? color : emptyColor} strokeWidth={1.5} />
+        <Star size={STAR_SIZE} color={on ? color : emptyColor} fill={on ? color : emptyColor} />
       </Animated.View>
     </Pressable>
   );
@@ -123,7 +123,6 @@ export function RatingAskScreen() {
   const [thanks, setThanks] = useState<"rated" | "feedback" | null>(null);
   const [opening, setOpening] = useState(false);
   const [closing, setClosing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const open = useSharedValue(0);
 
   const measured = viewport.height > 0;
@@ -191,13 +190,11 @@ export function RatingAskScreen() {
 
   function rate(value: Rating) {
     void haptics.selection();
-    setError(null);
     setRating(value);
   }
 
   async function submit(destination: "store" | "x") {
     if (opening) return;
-    setError(null);
     setOpening(true);
     try {
       if (destination === "store") await openStoreReview();
@@ -205,8 +202,8 @@ export function RatingAskScreen() {
       void haptics.notification("success");
       finishRatingAsk();
       setThanks(destination === "store" ? "rated" : "feedback");
-    } catch {
-      setError(t("mobile.app.rate.openFailed"));
+    } catch (error) {
+      showFailureAlert(error, "other", t("mobile.app.rate.openFailed"));
     } finally {
       setOpening(false);
     }
@@ -320,16 +317,6 @@ export function RatingAskScreen() {
                       {t("mobile.app.rate.notNow")}
                     </Button.Label>
                   </Button>
-                  {error ? (
-                    <Typography.Paragraph
-                      type="body-sm"
-                      align="center"
-                      className="text-danger-text"
-                      accessibilityRole="alert"
-                    >
-                      {error}
-                    </Typography.Paragraph>
-                  ) : null}
                 </Animated.View>
               </>
             )}

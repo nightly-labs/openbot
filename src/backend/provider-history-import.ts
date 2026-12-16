@@ -3,8 +3,10 @@ import { type AgentProviderId, type ConversationMessage, ROUTINE_QUIET_ANSWER_IT
 import { Duration, Effect } from "effect";
 import { generatedMediaKind } from "./agent/image-generation";
 import {
+  isFillerAnswer,
   isNoUpdateAnswer,
   isNoUpdateToolCall,
+  isRoutineNoUpdateLookalike,
   isTextAnswer,
   keptQuietAnswer,
   quietNarration,
@@ -14,6 +16,7 @@ import {
 import { mergeProviderHistoryMessages, messagesFromThreadItems, threadTurnBaseTime } from "./conversation-snapshots";
 import { databaseRow, decodeConversationMessageJson, requiredStringColumn } from "./database/database-rows";
 import type { DeliveryContext } from "./mailbox-store";
+import { runIdOrigins } from "./message-run-ids";
 import type { ThreadItem } from "./protocol";
 import { type ProviderClientOperationError, providerFailure, providerSync } from "./provider-client-effects";
 import type {
@@ -69,10 +72,13 @@ export interface ProviderHistoryImportInput {
   retired?: boolean;
   findDelivery(deliveryId: string): DeliveryContext | null;
   findMessageDelivery(messageId: string): DeliveryContext | null;
+  redactModelText(text: string): string;
   quietRoutineDelivery(deliveryId: string): boolean;
   quietTeammateThread?: boolean;
   continuesQuietRun?(delivery: DeliveryContext["delivery"]): boolean;
   requestAnswered?(deliveryId: string): boolean;
+  requestReplied?(deliveryId: string): boolean;
+  followsUpOwnAnswer?(delivery: DeliveryContext["delivery"]): boolean;
 }
 
 export interface ProviderHistoryImportResult {
@@ -242,7 +248,12 @@ function importCompletedTurn(
         ? yield* routineTurnAnswers(input, fragment.turnId)
         : "none";
     const keep = routine === "none" ? null : keptRoutineMessage(routine, input.provider);
-    const liveTurnId = fragment.liveTurnId ?? fragment.turnId;
+    const liveTurnId =
+      fragment.liveTurnId ??
+      (input.provider === "claude"
+        ? storedPromptTurnId(input.database, input.publicThreadId, fragment.turnId)
+        : null) ??
+      fragment.turnId;
     const toLiveTurn = (message: ConversationMessage): ConversationMessage =>
       liveTurnId !== fragment.turnId && message.turnId === fragment.turnId
         ? { ...message, turnId: liveTurnId }
@@ -293,7 +304,9 @@ function importCompletedTurn(
           input.findMessageDelivery,
         ),
       };
-      const pageMessages = (keep === null ? partial.messages : partial.messages.flatMap(keep)).map(toLiveTurn);
+      const pageMessages = (keep === null ? partial.messages : partial.messages.flatMap(keep)).map((message) =>
+        maskedReply(toLiveTurn(message), input.redactModelText),
+      );
       const reconciled =
         input.provider === "claude"
           ? mergeProviderHistoryMessages(
@@ -328,17 +341,27 @@ function importCompletedTurn(
   });
 }
 
-type RoutineTurnAnswers = "none" | "answered" | "image" | "quiet";
+function maskedReply(message: ConversationMessage, redact: (text: string) => string): ConversationMessage {
+  return message.author === "assistant" && message.text ? { ...message, text: redact(message.text) } : message;
+}
+
+type RoutineTurnAnswers = "none" | "answered" | "image" | "quiet" | "replied";
 
 function routineTurnAnswers(
   input: ProviderHistoryImportInput,
   turnId: string,
 ): Effect.Effect<RoutineTurnAnswers, ProviderClientOperationError> {
+  const followsUpOwnAnswer = (delivery: DeliveryContext["delivery"]) => input.followsUpOwnAnswer?.(delivery) === true;
   return Effect.gen(function* () {
     let routine: boolean | undefined;
     let requestsOnly = true;
     let markers = 0;
+    let lookalikes = 0;
+    let lookalikeFillers = 0;
+    let routineOnly = true;
     let reported = false;
+    let filler = false;
+    let replied = true;
     let noUpdateCalled = false;
     let failureReported = false;
     let imageGenerated = false;
@@ -359,14 +382,24 @@ function routineTurnAnswers(
           routine =
             delivery !== undefined &&
             ((input.quietTeammateThread === true &&
-              quietTeammateTurnDelivery(delivery, (request) => input.requestAnswered?.(request.id) === true)) ||
+              quietTeammateTurnDelivery(
+                delivery,
+                (request) => input.requestAnswered?.(request.id) === true,
+                followsUpOwnAnswer,
+              )) ||
               (delivery.sender.kind === "routine" && input.quietRoutineDelivery(delivery.id)) ||
               continuesQuietRun);
           requestsOnly &&= delivery !== undefined && teammateRequest(delivery);
+          routineOnly &&= delivery?.sender.kind === "routine";
+          replied &&= delivery !== undefined && input.requestReplied?.(delivery.id) === true;
           if (delivery?.status === "completed" && delivery.error !== null) failureReported = true;
         }
         if (item.type === "agentMessage" && typeof item.text === "string" && item.text && item.phase !== "commentary") {
           if (isNoUpdateAnswer(item.text)) markers += 1;
+          else if (isRoutineNoUpdateLookalike(item.text)) {
+            lookalikes += 1;
+            if (isFillerAnswer(item.text)) lookalikeFillers += 1;
+          } else if (isFillerAnswer(item.text)) filler = true;
           else reported = true;
         }
         if (generatedMediaKind(item)) imageGenerated = true;
@@ -378,10 +411,17 @@ function routineTurnAnswers(
       afterIndex = last.itemIndex;
     }
     if (!routine || (needsNoUpdate && !noUpdateCalled)) return "none";
+    if (!routineOnly && lookalikeFillers > 0) filler = true;
+    if (!routineOnly && lookalikes > lookalikeFillers) reported = true;
     if (failureReported) return "answered";
-    if (noUpdateCalled) return imageGenerated ? "image" : "quiet";
-    if (requestsOnly) return imageGenerated || reported || storedTurnReport(input, turnId) ? "answered" : "quiet";
-    return markers > 0 && !reported && !imageGenerated ? "quiet" : "answered";
+    if (noUpdateCalled) return imageGenerated ? "image" : requestsOnly && replied && filler ? "replied" : "quiet";
+    if (requestsOnly)
+      return imageGenerated || reported || (filler && !replied) || storedTurnReport(input, turnId)
+        ? "answered"
+        : filler
+          ? "replied"
+          : "quiet";
+    return markers + lookalikes > 0 && !reported && !filler && !imageGenerated ? "quiet" : "answered";
   });
 }
 
@@ -401,7 +441,8 @@ function keptRoutineMessage(routine: Exclude<RoutineTurnAnswers, "none">, provid
   const narration = quietNarration(provider);
   return (message: ConversationMessage): ConversationMessage[] => {
     if (message.author !== "assistant") return [message];
-    if (routine === "quiet") {
+    if (routine === "replied" && isTextAnswer(message) && isFillerAnswer(message.text)) return [];
+    if (routine === "quiet" || routine === "replied") {
       return keptQuietAnswer(message) || narration(message)
         ? [{ ...message, itemType: ROUTINE_QUIET_ANSWER_ITEM_TYPE }]
         : [];
@@ -409,6 +450,45 @@ function keptRoutineMessage(routine: Exclude<RoutineTurnAnswers, "none">, provid
     if (routine === "image") return isTextAnswer(message) ? [] : [message];
     return message.itemType === "commentary" || !isNoUpdateAnswer(message.text) ? [message] : [];
   };
+}
+
+function storedPromptTurnId(
+  database: ProviderHistoryImportDatabase,
+  threadId: string,
+  messageId: string,
+): string | null {
+  const row = databaseRow(
+    database.connection
+      .prepare(
+        `SELECT turn_id FROM projection_thread_messages
+         WHERE thread_id = ? AND message_id = ? AND author <> 'assistant' AND turn_id IS NOT NULL
+         LIMIT 1`,
+      )
+      .get(threadId, messageId),
+  );
+  return row ? requiredStringColumn(row, "turn_id") : storedRunOriginTurnId(database, threadId, messageId);
+}
+
+function storedRunOriginTurnId(
+  database: ProviderHistoryImportDatabase,
+  threadId: string,
+  messageId: string,
+): string | null {
+  const origins = runIdOrigins(messageId).slice(1);
+  if (origins.length === 0) return null;
+  const turnIds = database.connection
+    .prepare(
+      `SELECT DISTINCT turn_id FROM projection_thread_messages
+       WHERE thread_id = ? AND message_id IN (${origins.map(() => "?").join(", ")})
+         AND author <> 'assistant' AND turn_id IS NOT NULL
+       LIMIT 2`,
+    )
+    .all(threadId, ...origins)
+    .flatMap((row) => {
+      const value = databaseRow(row);
+      return value ? [requiredStringColumn(value, "turn_id")] : [];
+    });
+  return turnIds.length === 1 ? (turnIds[0] ?? null) : null;
 }
 
 function readStoredTurnMessages(

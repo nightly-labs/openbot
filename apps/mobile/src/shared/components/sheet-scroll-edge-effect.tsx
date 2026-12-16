@@ -4,6 +4,7 @@ import { View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
 import { ProgressiveSheetBlur } from "@/shared/components/progressive-sheet-blur";
+import { useEdgeMaskWidth } from "@/shared/lib/edge-mask-width";
 import { isIOS } from "@/shared/lib/platform";
 
 interface SheetScrollEdgeEffectProps {
@@ -13,6 +14,7 @@ interface SheetScrollEdgeEffectProps {
 }
 
 export function SheetScrollEdgeEffect({ style, edge = "top", surface = "canvas" }: SheetScrollEdgeEffectProps) {
+  const maskWidth = useEdgeMaskWidth();
   if (isIOS) return <ProgressiveSheetBlur style={style} edge={edge} surface={surface} />;
 
   return (
@@ -20,7 +22,7 @@ export function SheetScrollEdgeEffect({ style, edge = "top", surface = "canvas" 
       <MaskedView
         style={{ flex: 1 }}
         maskElement={
-          <Svg height="100%" width="100%">
+          <Svg height="100%" width={maskWidth}>
             <Defs>
               <LinearGradient
                 id="sheet-scroll-edge-mask"
@@ -37,7 +39,7 @@ export function SheetScrollEdgeEffect({ style, edge = "top", surface = "canvas" 
                 <Stop offset="1" stopColor="#000000" stopOpacity="0" />
               </LinearGradient>
             </Defs>
-            <Rect fill="url(#sheet-scroll-edge-mask)" height="100%" width="100%" />
+            <Rect fill="url(#sheet-scroll-edge-mask)" height="100%" width={maskWidth} />
           </Svg>
         }
       >

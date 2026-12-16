@@ -40,7 +40,6 @@
 .language-wheel-arrows svg {
   width: var(--openbot-icon-lg);
   height: var(--openbot-icon-lg);
-  stroke-width: var(--openbot-icon-stroke-lg);
 }
 
 .language-wheel {
@@ -137,38 +136,19 @@
 .language-wheel-continue svg {
   width: var(--openbot-icon-lg);
   height: var(--openbot-icon-lg);
-  transition: translate var(--openbot-duration-normal) var(--openbot-ease-out);
-  stroke-width: var(--openbot-icon-stroke-lg);
 }
 
 .language-wheel-continue:hover:not(:disabled) {
   background: var(--openbot-surface-light);
 }
 
-.language-wheel-continue:is(:hover, :focus-visible):not(:disabled) svg {
-  translate: var(--openbot-space-1) 0;
-}
-
-.language-wheel-continue:active:not(:disabled) svg {
-  translate: var(--openbot-space-2) 0;
-}
-
 .language-wheel-continue svg:dir(rtl) {
   transform: scaleX(-1);
 }
 
-.language-wheel-continue:is(:hover, :focus-visible):not(:disabled) svg:dir(rtl) {
-  translate: calc(var(--openbot-space-1) * -1) 0;
-}
-
-.language-wheel-continue:active:not(:disabled) svg:dir(rtl) {
-  translate: calc(var(--openbot-space-2) * -1) 0;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .language-wheel-item,
-  .language-wheel-name,
-  .language-wheel-continue svg {
+  .language-wheel-name {
     transition: none;
   }
 }

@@ -18,15 +18,10 @@ export function cx(...values: ClassValue[]): string {
     .join(" ");
 }
 
-export function truncateMiddle(value: string, maxLength: number): string {
-  if (value.length <= maxLength) return value;
-  const visibleLength = maxLength - 1;
-  const startLength = Math.ceil((visibleLength * 2) / 3);
-  const endLength = visibleLength - startLength;
-  return `${value.slice(0, startLength)}…${value.slice(-endLength)}`;
-}
-
 export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
+export const NO_SPACE_SCRIPT =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
 
 export function prefersReducedMotion(): boolean {
   return window.matchMedia?.(REDUCED_MOTION_QUERY).matches ?? false;

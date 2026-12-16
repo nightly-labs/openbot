@@ -5,6 +5,7 @@ import {
   type ChannelMessage,
   type ChannelPage,
   type ChannelTask,
+  type ChannelTaskWait,
   type ChannelThread,
   type ConversationQuestionPrompt,
   channelRoutineRequest,
@@ -144,8 +145,11 @@ export function channelWorkers(
 ): ChannelWorker[] {
   const ids = new Set<string>();
   const active = new Set<string>();
+  const starting = new Set(page.startingTaskIds);
   for (const task of page.tasks) {
     if (task.state === "running" && task.ownerAgentId) ids.add(task.ownerAgentId);
+    if (starting.has(task.id) && task.ownerAgentId && !pausedAgentIds.has(task.ownerAgentId))
+      ids.add(task.ownerAgentId);
     if (task.state === "queued" || task.state === "running" || task.state === "waiting") active.add(task.id);
   }
   for (const entry of page.messages)
@@ -187,6 +191,11 @@ export function stoppedChannelTasks(page: ChannelPage): (ChannelTask & { runAgen
       ),
     ],
   }));
+}
+
+export function channelWaitMessageId(page: ChannelPage, wait: ChannelTaskWait): string | null {
+  const messageId = page.tasks.find((task) => task.id === wait.taskId)?.requestMessageId;
+  return messageId && page.messages.some((entry) => entry.id === messageId) ? messageId : null;
 }
 
 export function activeChannelRuns(page: ChannelPage): string[] {
@@ -272,14 +281,30 @@ export function channelBrowserTakeover(
   return takeovers.findLast((request) => channelOwnsRequest(page, threads, request));
 }
 
+function ownMessagesAfter(page: ChannelPage, sequenceBefore: number, isOwnSender: (memberId: string) => boolean) {
+  return page.messages.filter(
+    (entry) => entry.sequence > sequenceBefore && entry.author.kind === "member" && isOwnSender(entry.author.id),
+  );
+}
+
 export function sentChannelMessageId(
   page: ChannelPage,
   sequenceBefore: number,
   text: string,
   isOwnSender: (memberId: string) => boolean,
 ): string | null {
-  const own = page.messages.filter(
-    (entry) => entry.sequence > sequenceBefore && entry.author.kind === "member" && isOwnSender(entry.author.id),
-  );
+  const own = ownMessagesAfter(page, sequenceBefore, isOwnSender);
   return (own.find((entry) => entry.message.text === text) ?? own[0])?.id ?? null;
+}
+
+export function laterSentChannelMessageId(
+  page: ChannelPage,
+  sequenceBefore: number | null,
+  text: string,
+  isOwnSender: (memberId: string) => boolean,
+): string | null {
+  const own = ownMessagesAfter(page, sequenceBefore ?? 0, isOwnSender);
+  const sameText = own.filter((entry) => entry.message.text === text);
+  const candidates = sameText.length || sequenceBefore === null ? sameText : own;
+  return candidates.length === 1 ? (candidates[0]?.id ?? null) : null;
 }

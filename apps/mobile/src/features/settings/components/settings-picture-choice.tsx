@@ -1,9 +1,9 @@
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Check from "lucide-react-native/icons/check";
 import { type ReactNode, useState } from "react";
 import { Pressable, View } from "react-native";
 import { haptics } from "@/shared/lib/haptics";
+import { Check } from "@/shared/ui/icons";
 
 export interface SettingsPictureOption<T> {
   value: T;
@@ -60,7 +60,7 @@ export function SettingsPictureChoice<T extends string | boolean>({
                 </Typography>
                 {checked ? (
                   <View className="size-[22px] items-center justify-center rounded-full bg-accent">
-                    <Check size={14} strokeWidth={3} color={checkColor} />
+                    <Check size={14} color={checkColor} />
                   </View>
                 ) : (
                   <View className="size-[22px] rounded-full border-[1.5px] border-grouped-secondary" />

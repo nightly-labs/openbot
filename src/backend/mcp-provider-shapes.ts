@@ -1,27 +1,24 @@
-import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { access } from "node:fs/promises";
 import { homedir } from "node:os";
 import { delimiter, isAbsolute, join } from "node:path";
-import { promisify } from "node:util";
 import {
   type AgentProviderId,
   COMPUTER_USE_MCP_SERVER_ID,
   COMPUTER_USE_MCP_SERVER_NAME,
+  GITHUB_CONNECTOR_MCP_SERVER_ID,
   isReservedMcpServerName,
   type McpServerConfig,
   type McpTransport,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
-import { Deferred, Effect, Schema } from "effect";
-import { agentLaunchPath, isExecutable, isWindowsRunnable } from "./cli";
+import { Deferred, Effect, Option, Schema } from "effect";
+import { agentLaunchPath, isExecutable, isWindowsRunnable, windowsPathExtensions } from "./cli";
 import { causeHelpers } from "./effect-boundary";
 import { isMissingFileError } from "./file-errors";
 import type { McpOperationError } from "./mcp-effects";
 import { getRecord } from "./protocol";
-
-const execFileAsync = promisify(execFile);
 
 export type McpServerSource = (agentId?: string | null) => readonly McpServerConfig[];
 
@@ -29,6 +26,7 @@ export interface McpToolRuntimes {
   readonly binDirectories: readonly string[];
   readonly commandAliases: Readonly<Record<string, string>>;
   readonly catalogCommand?: (config: McpServerConfig) => McpCatalogCommand | "pending" | null;
+  readonly managedCommand?: (command: string) => string | "pending" | null;
 }
 
 interface McpCatalogCommand {
@@ -55,6 +53,11 @@ export type McpEndpointSource = (
   agentId: string | null,
 ) => Effect.Effect<McpEndpoint | McpEndpointRefusal, McpOperationError>;
 
+export type McpReconnectSource = (mcpServerId: string) => number;
+
+export const MCP_RECONNECT_HEADER = "X-OpenBot-Reconnect";
+export const GITHUB_TEXT_PAGES_HEADER = "x-openbot-github-text-pages";
+
 type McpDropReason =
   | "command_not_found"
   | "working_directory_unsupported"
@@ -62,7 +65,9 @@ type McpDropReason =
   | "provider_limit"
   | "unusable"
   | "failed_to_start"
-  | "failed_in_provider";
+  | "failed_in_provider"
+  | "unsupported_schema"
+  | "schema_check_pending";
 
 export interface McpServerDrop {
   name: string;
@@ -167,7 +172,10 @@ export const usableMcpServer = Effect.fnUntraced(function* (
       authorization: null,
       proxied: false,
     };
-  const command = (yield* resolveMcpCommand(config.command, path)) ?? tools.commandAliases[config.command.trim()];
+  const command =
+    (yield* resolveMcpCommand(config.command, path)) ??
+    tools.commandAliases[config.command.trim()] ??
+    currentManagedCommand(config.command, tools);
   if (!command)
     return {
       config,
@@ -185,6 +193,13 @@ export const usableMcpServer = Effect.fnUntraced(function* (
     proxied: false,
   };
 });
+
+function currentManagedCommand(command: string, tools: McpToolRuntimes): string | null {
+  const expanded = expandHomePath(command);
+  if (!isAbsolute(expanded)) return null;
+  const current = tools.managedCommand?.(expanded) ?? null;
+  return current === "pending" ? null : current;
+}
 
 function appendToolRuntimes(path: string | null, binDirectories: readonly string[]): string | null {
   if (binDirectories.length === 0) return path;
@@ -253,29 +268,35 @@ export function pickWindowsExecutable(stdout: string, pathext: string | undefine
 
 const lookUpMcpCommand = Effect.fn("McpShape.lookUpCommand")(
   function* (trimmed: string, path: string | null) {
-    if (process.platform === "win32") {
-      const { stdout } = yield* mcpShapeIo(() =>
-        execFileAsync("where.exe", [trimmed], {
-          timeout: 5_000,
-          maxBuffer: 64 * 1024,
-          ...(path === null ? {} : { env: { ...process.env, PATH: path } }),
-        }),
-      );
-      return pickWindowsExecutable(stdout, process.env.PATHEXT);
-    }
-    if (trimmed.includes("/")) return null;
-    for (const folder of (path ?? process.env.PATH ?? "").split(delimiter)) {
+    const windows = process.platform === "win32";
+    if (trimmed.includes("/") || (windows && trimmed.includes("\\"))) return null;
+    const names = windows ? windowsCommandNames(trimmed, process.env.PATHEXT) : [trimmed];
+    const value = path ?? process.env.PATH ?? "";
+    let notRunnable: string | null = null;
+    for (const folder of windows ? windowsPathEntries(value) : value.split(delimiter)) {
       if (!isAbsolute(folder)) continue;
-      const candidate = join(folder, trimmed);
-      const found = yield* isExecutable(candidate).pipe(
-        Effect.timeoutOrElse({ duration: COMMAND_FILE_CHECK_MS, orElse: () => Effect.succeed(false) }),
-      );
-      if (found) return candidate;
+      for (const name of names) {
+        const candidate = join(folder, name);
+        const found = yield* isExecutable(candidate).pipe(Effect.timeoutOption(COMMAND_FILE_CHECK_MS));
+        if (Option.isNone(found)) break;
+        if (!found.value) continue;
+        if (!windows || isWindowsRunnable(candidate, process.env.PATHEXT)) return candidate;
+        notRunnable ??= candidate;
+      }
     }
-    return null;
+    return notRunnable;
   },
   Effect.catch(() => Effect.succeed(null)),
 );
+
+function windowsPathEntries(value: string): string[] {
+  return (value.match(/(?:"[^"]*"|[^;"])+/gu) ?? []).map((entry) => entry.replaceAll('"', "").trim());
+}
+
+function windowsCommandNames(command: string, pathext: string | undefined): string[] {
+  if (isWindowsRunnable(command, pathext)) return [command];
+  return [...windowsPathExtensions(pathext).map((extension) => `${command}${extension}`), command];
+}
 
 export const needsManagedRuntime = Effect.fn("McpShape.needsManagedRuntime")(function* (
   config: McpServerConfig,
@@ -283,7 +304,9 @@ export const needsManagedRuntime = Effect.fn("McpShape.needsManagedRuntime")(fun
 ) {
   if (config.transport !== "stdio") return false;
   if (tools.catalogCommand?.(config) === "pending") return true;
-  if (isAbsolute(expandHomePath(config.command))) return false;
+  const command = expandHomePath(config.command);
+  if (isAbsolute(command))
+    return tools.managedCommand?.(command) === "pending" && (yield* isMissingCommandFile(command));
   const resolved = yield* usableMcpServer(config, tools);
   return resolved.error !== undefined && resolved.reason === "command_not_found";
 });
@@ -545,9 +568,12 @@ export function codexMcpServers(
         ...(server.workingDirectory ? { cwd: server.workingDirectory } : {}),
       };
     } else {
+      const headers = mcpHandoffHeaders(server);
+      if (server.config.id === GITHUB_CONNECTOR_MCP_SERVER_ID && server.url.startsWith("http://127.0.0.1:"))
+        headers[GITHUB_TEXT_PAGES_HEADER] = "1";
       record[name] = {
         url: server.url,
-        http_headers: mcpHandoffHeaders(server),
+        http_headers: headers,
       };
     }
   }

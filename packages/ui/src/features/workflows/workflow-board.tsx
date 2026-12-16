@@ -7,10 +7,14 @@ import {
   type WorkflowAnswerScope,
   type WorkflowAnswerSource,
   type WorkflowGraph,
+  type WorkflowWebhookSecret,
   workflowAnswerProblems,
   workflowAnswerSources,
+  workflowAssetClipMedia,
+  workflowAssetType,
   workflowInputAnswerFields,
 } from "@openbot/contracts/ipc";
+import { ATTACHMENT_PREVIEW_EDGE } from "@openbot/contracts/team-protocol/attachment-preview-v1";
 import type { AppTextKey, AppTranslate } from "@openbot/i18n";
 import { Button, Kbd, LabelTooltip, Repeat, X } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
@@ -27,7 +31,6 @@ import {
   useContext,
 } from "solid-js";
 import { useText } from "../../text";
-import { prefersReducedMotion } from "../../utils";
 import type { WorkflowGitHubCanvas } from "./workflow-github";
 import type { Box } from "./workflow-ink";
 import type { WorkflowLoop } from "./workflow-loops";
@@ -56,6 +59,37 @@ export type WfnFields = Record<string, WfnFieldValue>;
 export interface WfnPoint {
   x: number;
   y: number;
+}
+
+const STILL_PICTURE = /^image\/(?:png|jpeg|webp|avif|bmp)$/;
+
+function readAsDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function pictureCopy(file: File): Promise<string | undefined> {
+  if (!STILL_PICTURE.test(file.type)) return undefined;
+  const bitmap = await createImageBitmap(file).catch(() => undefined);
+  if (!bitmap) return undefined;
+  try {
+    const scale = Math.min(1, ATTACHMENT_PREVIEW_EDGE / Math.max(bitmap.width, bitmap.height));
+    const canvas = new OffscreenCanvas(
+      Math.max(1, Math.round(bitmap.width * scale)),
+      Math.max(1, Math.round(bitmap.height * scale)),
+    );
+    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const small = await canvas.convertToBlob({ type: "image/webp", quality: 0.85 });
+    return await readAsDataUrl(small);
+  } catch {
+    return undefined;
+  } finally {
+    bitmap.close();
+  }
 }
 
 function edgePath(from: WfnPoint, to: WfnPoint): string {
@@ -202,7 +236,7 @@ export interface WfnBoard {
   field: (id: string, key: string) => WfnFieldValue | undefined;
   setField: (id: string, key: string, value: WfnFieldValue, typing?: boolean) => void;
   setFields: (id: string, values: WfnFields) => void;
-  githubTriggers: (id: string) => string[];
+  triggersBefore: (id: string, trigger: string) => string[];
   answerNames: (id: string) => readonly string[];
   answerSources: (id: string) => readonly WorkflowAnswerSource[];
   answerProblems: (id: string) => readonly WorkflowAnswerProblem[];
@@ -210,6 +244,7 @@ export interface WfnBoard {
   duplicate?: ((id: string) => void) | undefined;
   status: (id: string) => WfnRunStatus | undefined;
   waiting: (id: string) => boolean;
+  startedAt: (id: string) => string | undefined;
   progress: (id: string) => WorkflowAgentProgress | undefined;
   error: (id: string) => string | undefined;
   retry?: ((id: string) => void) | undefined;
@@ -221,8 +256,9 @@ export interface WfnBoard {
   schedule: (id: string) => RoutineSchedule | undefined;
   setSchedule: (id: string, schedule: RoutineSchedule) => void;
   endScheduleEdit: () => void;
-  rotateWebhookSecret?: ((id: string) => Promise<string>) | undefined;
+  rotateWebhookSecret?: ((id: string) => Promise<WorkflowWebhookSecret>) | undefined;
   runStep: (id: string) => void;
+  waitsForEarlier: (id: string) => boolean;
   stopStep?: ((id: string) => void) | undefined;
   running: () => boolean;
   toolbarBelow: (id: string, bar: { width: number; height: number }) => boolean;
@@ -230,12 +266,15 @@ export interface WfnBoard {
   step: (id: string) => string | undefined;
   uploads: () => readonly StoredFileRow[];
   upload: (file: File) => Promise<StoredFileRow>;
+  localCopy: (file: File) => Promise<string | undefined>;
+  localCopyOf: (fileId: string) => string | undefined;
   dropFiles?: ((id: string, files: readonly File[]) => void) | undefined;
   resizable: boolean;
   size: (id: string) => WfnSize | undefined;
   stretch: (id: string) => WfnStretch;
   resetSize?: ((id: string) => void) | undefined;
   results: (id: string) => readonly WfnResult[];
+  listsResults: (id: string) => boolean;
   pending: (id: string) => readonly WfnPending[];
   creditsShort: (id: string) => boolean;
   markCreditsShort: (id: string, short: boolean) => void;
@@ -285,6 +324,7 @@ export interface BoardOptions {
   dropFiles?: (id: string, files: readonly File[]) => void;
   status?: (id: string) => WfnRunStatus | undefined;
   waiting?: (id: string) => boolean;
+  startedAt?: (id: string) => string | undefined;
   progress?: (id: string) => WorkflowAgentProgress | undefined;
   error?: (id: string) => string | undefined;
   retry?: (id: string) => void;
@@ -293,8 +333,9 @@ export interface BoardOptions {
   schedule?: (id: string) => RoutineSchedule | undefined;
   setSchedule?: (id: string, schedule: RoutineSchedule) => void;
   endScheduleEdit?: () => void;
-  rotateWebhookSecret?: ((id: string) => Promise<string>) | undefined;
+  rotateWebhookSecret?: ((id: string) => Promise<WorkflowWebhookSecret>) | undefined;
   runStep?: (id: string) => void;
+  waitsForEarlier?: (id: string) => boolean;
   stopStep?: (id: string) => void;
   running?: () => boolean;
   toolbarBelow?: (id: string, bar: { width: number; height: number }) => boolean;
@@ -308,6 +349,7 @@ export interface BoardOptions {
   focus?: () => string | null;
   results?: Record<string, readonly WfnResult[]> | undefined;
   resultsOf?: (id: string) => readonly WfnResult[];
+  listsResults?: (id: string) => boolean;
   pendingOf?: (id: string) => readonly WfnPending[];
   fields?: Record<string, WfnFields> | undefined;
   features?: () => WorkflowFeatures | undefined;
@@ -449,7 +491,8 @@ const NO_ANSWER_PROBLEMS: readonly WorkflowAnswerProblem[] = [];
 
 const NO_PENDING: readonly WfnPending[] = [];
 
-export const showsStrip = (board: WfnBoard, id: string) => board.results(id).length + board.pending(id).length > 1;
+export const showsStrip = (board: WfnBoard, id: string) =>
+  board.listsResults(id) && board.results(id).length + board.pending(id).length > 1;
 
 export const makingTake = (board: WfnBoard, id: string): WfnPending | undefined => {
   const takes = board.pending(id);
@@ -823,9 +866,62 @@ export function createBoard(options: BoardOptions) {
   };
 
   const [uploads, setUploads] = createSignal<readonly StoredFileRow[]>([]);
+  const copies = new Map<File, Promise<string | undefined>>();
+  const clipCopies = new Set<string>();
+  const readyCopies = new Map<File, string>();
+  const [keptCopies, setKeptCopies] = createSignal<ReadonlyMap<string, string>>(new Map());
+  const localCopy = (file: File) => {
+    const known = copies.get(file);
+    if (known) return known;
+    if (isVideo(file)) {
+      const url = clipCopy(file);
+      const ready = Promise.resolve(url);
+      copies.set(file, ready);
+      readyCopies.set(file, url);
+      return ready;
+    }
+    const made = options.catalogs().previewWhileUploading ? pictureCopy(file) : Promise.resolve(undefined);
+    copies.set(file, made);
+    void made.then((url) => {
+      if (url && copies.get(file) === made) readyCopies.set(file, url);
+    });
+    return made;
+  };
+  const isVideo = (file: File) => workflowAssetClipMedia(workflowAssetType(file, true) ?? "") === "video";
+  const clipCopy = (file: File) => {
+    const url = URL.createObjectURL(file);
+    clipCopies.add(url);
+    return url;
+  };
+  const dropCopy = (file: File) => {
+    const made = copies.get(file);
+    if (!made) return;
+    copies.delete(file);
+    readyCopies.delete(file);
+    void made.then((url) => {
+      if (!url || !clipCopies.delete(url)) return;
+      URL.revokeObjectURL(url);
+    });
+  };
+  const keepCopy = (file: File, id: string, fallback: string | undefined) => {
+    const url = readyCopies.get(file) ?? fallback;
+    copies.delete(file);
+    readyCopies.delete(file);
+    if (url) setKeptCopies((kept) => new Map(kept).set(id, url));
+  };
   const upload = async (file: File): Promise<StoredFileRow> => {
     const host = options.catalogs().upload;
-    if (host) return host(file);
+    if (host) {
+      void localCopy(file);
+      const row = await host(file).catch((error: unknown) => {
+        dropCopy(file);
+        throw error;
+      });
+      const original =
+        options.catalogs().previewWhileUploading || row.previewKind !== "image" ? undefined : row.previewUrl;
+      keepCopy(file, row.id, original ?? undefined);
+      return row;
+    }
     const image = file.type.startsWith("image/");
     const row: StoredFileRow = {
       id: crypto.randomUUID(),
@@ -843,6 +939,7 @@ export function createBoard(options: BoardOptions) {
       status: "available",
       deletable: false,
     };
+    keepCopy(file, row.id, undefined);
     setUploads((list) => [row, ...list]);
     return row;
   };
@@ -871,7 +968,7 @@ export function createBoard(options: BoardOptions) {
       if (state.locked.length > 0) lockAll(state.locked, false);
     },
     field: (id, key) => state.fields[id]?.[key],
-    githubTriggers: (id) => {
+    triggersBefore: (id, trigger) => {
       const found: string[] = [];
       const seen = new Set([id]);
       let layer = [id];
@@ -880,7 +977,7 @@ export function createBoard(options: BoardOptions) {
         for (const edge of state.edges) {
           if (!layer.includes(edge.to) || seen.has(edge.from) || state.removed.includes(edge.from)) continue;
           seen.add(edge.from);
-          if (state.fields[edge.from]?.trigger === "github") found.push(edge.from);
+          if (state.fields[edge.from]?.trigger === trigger) found.push(edge.from);
           else next.push(edge.from);
         }
         layer = next;
@@ -924,6 +1021,7 @@ export function createBoard(options: BoardOptions) {
     github: () => options.github?.(),
     status: (id) => options.status?.(id),
     waiting: (id) => options.waiting?.(id) ?? false,
+    startedAt: (id) => options.startedAt?.(id),
     progress: (id) => options.progress?.(id),
     error: (id) => options.error?.(id),
     retry: options.retry,
@@ -937,6 +1035,7 @@ export function createBoard(options: BoardOptions) {
       unpick(id);
       options.runStep?.(id);
     },
+    waitsForEarlier: (id) => options.waitsForEarlier?.(id) ?? false,
     stopStep: options.stopStep,
     running: () => options.running?.() ?? false,
     toolbarBelow: (id, bar) => options.toolbarBelow?.(id, bar) ?? false,
@@ -944,12 +1043,15 @@ export function createBoard(options: BoardOptions) {
     step: (id) => options.step?.(id),
     uploads,
     upload,
+    localCopy,
+    localCopyOf: (fileId) => keptCopies().get(fileId),
     dropFiles: options.dropFiles,
     resizable: options.size !== undefined,
     size: (id) => options.size?.(id),
     stretch: (id) => options.stretch?.(id) ?? "x",
     resetSize: options.resetSize,
     results: (id) => resultsOf(id),
+    listsResults: (id) => options.listsResults?.(id) ?? true,
     pending: (id) => options.pendingOf?.(id) ?? NO_PENDING,
     creditsShort: (id) => creditsShort().has(id),
     markCreditsShort,
@@ -1015,8 +1117,10 @@ export function createBoard(options: BoardOptions) {
       ports.set(key, entry);
       const nodeElement = entry.element.closest("[data-node-id]");
       if (nodeElement) resize.observe(nodeElement);
+      resize.observe(entry.element);
       schedule();
       return () => {
+        resize.unobserve(entry.element);
         if (ports.get(key) === entry) ports.delete(key);
         if (nodeElement && ![...ports.values()].some((other) => other.node === entry.node))
           resize.unobserve(nodeElement);
@@ -1205,11 +1309,23 @@ export function createBoard(options: BoardOptions) {
     schedule();
   };
 
+  const cancelPortDrag = (stop: () => void) => {
+    stop();
+    suppressPress = true;
+    const release = () =>
+      setTimeout(() => {
+        suppressPress = false;
+      });
+    window.addEventListener("pointerup", release, { once: true, capture: true });
+    window.addEventListener("pointercancel", release, { once: true, capture: true });
+  };
+
   onSettled(() => {
     const onKey = (event: KeyboardEvent) => {
       const active = document.activeElement;
       if (options.root && !inCanvas(options.root(), active)) return;
       if (event.key === "Escape" && (state.pending || state.edge)) {
+        if (stopDrag) cancelPortDrag(stopDrag);
         setState((draft) => {
           draft.pending = null;
           draft.draft = null;
@@ -1237,6 +1353,10 @@ export function createBoard(options: BoardOptions) {
       resize.disconnect();
       cancelAnimationFrame(frame);
       for (const row of untrack(uploads)) if (row.previewUrl) URL.revokeObjectURL(row.previewUrl);
+      for (const url of clipCopies) URL.revokeObjectURL(url);
+      clipCopies.clear();
+      readyCopies.clear();
+      copies.clear();
     };
   });
 
@@ -1266,7 +1386,6 @@ export function createBoard(options: BoardOptions) {
       if (id !== null || draft.removing !== null) draft.removing = id;
     });
   const showsActions = (id: string) => state.edge === id || (state.hover === id && state.pending === null);
-  const motion = !prefersReducedMotion();
 
   const shapeOf = (edge: WfnEdge, from: WfnPoint, to: WfnPoint) => {
     const loop = options.loops?.().get(edge.id);
@@ -1390,7 +1509,6 @@ export function createBoard(options: BoardOptions) {
         data-removing={
           state.removing === props.edge.id || isDoomed(props.edge.from) || isDoomed(props.edge.to) ? "" : undefined
         }
-        data-motion={motion ? "" : undefined}
         data-build={options.buildState?.(props.edge.id)}
       >
         <path class="wfn-edge-line" d={props.path} />

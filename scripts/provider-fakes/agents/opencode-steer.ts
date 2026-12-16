@@ -7,7 +7,12 @@ const MODELS = {
 const steers = process.env.FAKE_NO_STEERING !== "1";
 const neverRunning = process.env.FAKE_NEVER_RUNNING === "1";
 const idleSteer = process.env.FAKE_IDLE_STEER;
+const replyIds = process.env.FAKE_REPLY_IDS === "1";
+const workAfterSteer = process.env.FAKE_WORK_AFTER_STEER === "1";
+const steersPerTurn = Number(process.env.FAKE_STEERS_PER_TURN ?? "1");
+const heldReply = process.env.FAKE_HELD_REPLY === "1";
 const open = new Map<string, AcpRequest>();
+const steered = new Map<string, number>();
 let count = 0;
 
 function text(blocks: AcpRequest["params"]["prompt"]): string {
@@ -16,6 +21,34 @@ function text(blocks: AcpRequest["params"]["prompt"]): string {
     .join("")
     .replace(/^[\s\S]*<\/openbot-developer-instructions>/u, "")
     .trim();
+}
+
+function sayInMessage(peer: AcpPeer, sessionId: string, messageId: string, value: string): void {
+  peer.update(sessionId, { sessionUpdate: "agent_message_chunk", messageId, content: { type: "text", text: value } });
+}
+
+function answerSteer(peer: AcpPeer, sessionId: string, steer: string): void {
+  const index = (steered.get(sessionId) ?? 0) + 1;
+  steered.set(sessionId, index);
+  if (index === 1) sayInMessage(peer, sessionId, "msg-ready", heldReply ? "</think>Ready." : "dy.");
+  setTimeout(() => {
+    sayInMessage(peer, sessionId, `msg-answer-${index}`, `answer: ${steer}`);
+    if (index < steersPerTurn) return;
+    const prompt = open.get(sessionId);
+    open.delete(sessionId);
+    if (workAfterSteer) {
+      peer.update(sessionId, {
+        sessionUpdate: "tool_call",
+        toolCallId: "tool-2",
+        title: "Switch branch",
+        kind: "execute",
+        status: "in_progress",
+      });
+      peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "tool-2", status: "completed" });
+      sayInMessage(peer, sessionId, "msg-done", "done");
+    }
+    if (prompt) peer.reply(prompt, { stopReason: "end_turn" });
+  }, 200);
 }
 
 function finish(peer: AcpPeer, sessionId: string, reply: string): void {
@@ -45,6 +78,15 @@ serveFakeAcpAgent(
       const sessionId = request.params.sessionId ?? "";
       const prompt = text(request.params.prompt);
       logEntry({ event: "prompt", sessionId, text: prompt });
+      if (replyIds && /(^|>)ask$/u.test(prompt)) {
+        open.set(sessionId, request);
+        if (heldReply) {
+          sayInMessage(peer, sessionId, "msg-before", "Before.");
+          sayInMessage(peer, sessionId, "msg-ready", "<think>Plan");
+          peer.update(sessionId, { sessionUpdate: "usage_update", used: 100, size: 1000 });
+        } else sayInMessage(peer, sessionId, "msg-ready", "Rea");
+        return;
+      }
       if (!/(^|>)work$/u.test(prompt)) {
         peer.say(sessionId, "ok");
         peer.reply(request, { stopReason: "end_turn" });
@@ -92,7 +134,8 @@ serveFakeAcpAgent(
         return;
       }
       peer.reply(request, { outcome: "injected" });
-      finish(peer, sessionId, `steered: ${text(blocks)}`);
+      if (replyIds) answerSteer(peer, sessionId, text(blocks));
+      else finish(peer, sessionId, `steered: ${text(blocks)}`);
     },
   },
   {

@@ -12,6 +12,7 @@ import type { AgentService } from "../backend/agent-service";
 import type { BrowserHost } from "../backend/browser-host";
 import type { MailboxStore } from "../backend/mailbox-store";
 import { type ArchiveOperationError, archiveCall, archiveFailure, archiveSync } from "./archive-effects";
+import { writeDirectoryZip } from "./directory-zip";
 import type { ResourceMonitor } from "./resource-monitor";
 import type { StartAttemptsSummary } from "./start-attempts";
 import { TraceFile } from "./trace-file";
@@ -29,8 +30,15 @@ interface MaintenanceContext {
   parentWindow: BrowserWindow | null;
   translate: AppTranslate;
 }
+interface ExportDataContext {
+  service: Pick<AgentService, "listAgents" | "readConversation" | "listQueue" | "listMemories">;
+  mailbox: Pick<MailboxStore, "listExportAttachments">;
+  parentWindow: BrowserWindow | null;
+  translate: AppTranslate;
+}
+
 export const exportOpenBotData = Effect.fn("Archive.exportOpenBotData")(function* (
-  context: Pick<MaintenanceContext, "service" | "mailbox" | "parentWindow" | "translate">,
+  context: ExportDataContext,
 ): Effect.fn.Return<ExportResult, ArchiveOperationError> {
   const destination = yield* chooseExportDestinationEffect(
     context.parentWindow,
@@ -106,10 +114,14 @@ export const exportOpenBotData = Effect.fn("Archive.exportOpenBotData")(function
               `Compress-Archive -LiteralPath '${powerShellLiteral(exportRoot)}' -DestinationPath '${powerShellLiteral(archiveCandidate)}' -Force`,
             ]),
           ).pipe(Effect.uninterruptible);
-        } else {
+        } else if (process.platform === "darwin") {
           yield* archiveCall(() =>
             execFileAsync("/usr/bin/ditto", ["-c", "-k", "--keepParent", exportRoot, archiveCandidate]),
           ).pipe(Effect.uninterruptible);
+        } else {
+          yield* archiveCall(() => writeDirectoryZip(exportRoot, archiveCandidate, "OpenBot Backup")).pipe(
+            Effect.uninterruptible,
+          );
         }
         yield* archiveCall(() => rename(archiveCandidate, destination)).pipe(Effect.uninterruptible);
         return { saved: true };
@@ -126,6 +138,7 @@ export const exportOpenBotData = Effect.fn("Archive.exportOpenBotData")(function
 function powerShellLiteral(value: string): string {
   return value.replaceAll("'", "''");
 }
+
 export const exportDiagnostics = Effect.fn("Archive.exportDiagnostics")(function* (
   context: Pick<
     MaintenanceContext,

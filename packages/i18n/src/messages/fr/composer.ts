@@ -8,6 +8,13 @@ export const messages = {
   "composer.feedbackFix.body":
     "Correction du rapport #{number}. Envoyez la demande, ou annulez pour garder le rapport tel quel.",
   "composer.feedbackFix.cancel": "Annuler",
+  "composer.browserTab.opened": "{name} a ouvert {title} dans le navigateur.",
+  "composer.browserTab.openedMany": {
+    one: "{name} a ouvert {count} page dans le navigateur.",
+    other: "{name} a ouvert {count} pages dans le navigateur.",
+  },
+  "composer.browserTab.open": "Ouvrir la page",
+  "composer.browserTab.hide": "Masquer",
   "composer.providerWait.offlineTitle": "Pas de connexion Internet",
   "composer.providerWait.offline":
     "{provider} ne peut pas répondre tant que cet ordinateur n’est pas de nouveau en ligne.",
@@ -29,6 +36,12 @@ export const messages = {
   "composer.imageInput.label": "Activer les images pour {model}",
   "composer.imageInput.pending": "Activation…",
   "composer.imageInput.action": "Activer les images",
+  "composer.imageModel.body":
+    "{model} ne reçoit que du texte, il ne voit donc pas les images jointes. {target} peut lire les images.",
+  "composer.imageModel.bodyNoTarget":
+    "{model} ne reçoit que du texte, il ne voit donc pas les images jointes. Choisissez un modèle qui peut lire les images.",
+  "composer.imageModel.pending": "Changement…",
+  "composer.imageModel.action": "Utiliser {target}",
   "composer.usageLimit.credits":
     "Vous avez utilisé toute la limite de votre forfait {provider}. Vos agents utilisent maintenant vos crédits.",
   "composer.usageLimit.creditsResets":
@@ -94,6 +107,10 @@ export const messages = {
   "composer.placeholder.message": "Écrire à {name}",
   "composer.placeholder.messageAgent": "Écrire à l’agent",
   "composer.placeholder.answer": "Saisissez votre réponse",
+  "composer.suggestion.key": "Tab",
+  "composer.suggestion.use": "Utiliser le message suggéré",
+  "composer.suggestion.description":
+    "Message suggéré : {text}. Appuyez sur Tab pour l’utiliser ou sur Échap pour le retirer.",
   "composer.add.label": "Ajouter à la demande",
   "composer.add.files": "Joindre des fichiers",
   "composer.add.teach": "Enseigner une tâche",
@@ -108,10 +125,16 @@ export const messages = {
   "composer.voice.limitSoon": "L’enregistrement s’arrête dans {seconds} secondes.",
   "composer.voice.limitReached":
     "L’enregistrement s’est arrêté à la limite de 10 minutes. Ce que vous avez dit est dans le message.",
+  "composer.voice.microphoneStopped": "Le micro s’est arrêté. Ce que vous avez dit jusque-là est dans le message.",
+  "composer.voice.languageNotice":
+    "La dictée détecte seule la langue, parmi 25 langues européennes comme l’anglais. Pour une autre langue, ou si vos mots sortent dans la mauvaise langue, utilisez un modèle plus grand ({size}). Le texte s’affiche alors après l’arrêt.",
+  "composer.voice.languageNotice.action": "Je parle une autre langue",
   "composer.send.saveQueued": "Enregistrer le message en attente",
   "composer.send.voice": "Envoyer le message vocal",
   "composer.send.message": "Envoyer le message",
   "composer.send.answer": "Envoyer la réponse",
+  "composer.send.nextQuestion": "Question suivante",
+  "composer.send.answers": "Envoyer les réponses",
   "composer.send.stop": "Arrêter l’agent",
   "composer.send.hint.enter": "Envoyer (Entrée). Maj+Entrée ajoute une nouvelle ligne.",
   "composer.send.hint.modEnterMac": "Envoyer (⌘Entrée). Entrée ajoute une nouvelle ligne.",
@@ -138,6 +161,14 @@ export const messages = {
   "composer.voice.prepareFailed": "Impossible de préparer le modèle vocal. Réessayez.",
   "composer.voice.noSpeechRecorded": "Aucune parole n’a été enregistrée.",
   "composer.voice.noSpeechDetected": "Aucune parole n’a été détectée.",
+  "composer.voice.silentMicrophone": "Le microphone « {microphone} » n’a envoyé aucun son.",
+  "composer.voice.silentMicrophoneUnnamed": "Le microphone n’a envoyé aucun son.",
+  "composer.voice.silentMicrophoneHelp.mac":
+    "Ouvrez Réglages Système → Son et choisissez votre microphone sous Entrée. Vérifiez aussi que le microphone est autorisé dans Réglages Système → Confidentialité et sécurité → Microphone.",
+  "composer.voice.silentMicrophoneHelp.windows":
+    "Ouvrez Paramètres → Système → Son et choisissez votre microphone sous Entrée.",
+  "composer.voice.silentMicrophoneHelp.linux":
+    "Ouvrez les réglages du son de l’ordinateur et choisissez votre microphone comme périphérique d’entrée.",
   "composer.voice.readFailed": "Impossible de lire la réponse à voix haute.",
   "composer.voice.languageUnsupported":
     "Impossible de lire la réponse à voix haute. Cette langue n’est pas encore disponible.",
@@ -151,9 +182,16 @@ export const messages = {
   "composer.fastMode.confirmDescription":
     "Claude répond plus vite, mais chaque token coûte plus cher. Avec un abonnement Claude, le mode rapide utilise toujours des crédits d’utilisation, même s’il reste de l’utilisation dans votre forfait.",
   "composer.fastMode.confirm": "Activer",
+  "composer.unsavedKey.title": "Enregistrer la clé d'abord ?",
+  "composer.unsavedKey.description":
+    "Vous avez saisi une clé dans le formulaire, mais vous ne l'avez pas enregistrée. Si vous envoyez votre message maintenant, le formulaire se ferme et la clé est perdue.",
+  "composer.unsavedKey.save": "Enregistrer et envoyer",
+  "composer.unsavedKey.send": "Envoyer sans la clé",
   "composer.context.label": "Contexte rempli à {percent}",
   "composer.context.labelEstimated": "Contexte rempli à environ {percent}",
   "composer.context.labelCompacting": "Compactage du contexte",
+  "composer.context.labelUnknown": "Taille du contexte encore inconnue",
+  "composer.context.unknown": "La taille du contexte s'affiche après la prochaine réponse.",
   "composer.context.title": "Contexte",
   "composer.context.percent": "Rempli à {percent}",
   "composer.context.tokens": "{used} jetons sur {total}",
@@ -172,6 +210,8 @@ export const messages = {
   "composer.compaction.estimated": "Progression estimée",
   "composer.context.noAuto": "Cet agent ne compacte pas son contexte.",
   "composer.context.lastCompaction": "Dernier compactage : {before} → {after} jetons",
+  "composer.context.newChatHint":
+    "Pour une nouvelle tâche, lancez une nouvelle discussion. L’agent repart alors de zéro, pas d’un résumé.",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
   "composer.newChat.action": "Nouvelle discussion",
   "composer.context.compact": "Compacter",

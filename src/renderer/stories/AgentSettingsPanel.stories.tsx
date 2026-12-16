@@ -54,6 +54,12 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 export const Working: Story = { args: { working: true } };
+export const SendsEmailWithoutAsking: Story = {
+  args: { emailSendWithoutAsking: { checked: true, onChange: fn() } },
+};
+export const Voices: Story = {
+  args: { voiceEditable: true, agent: { ...STORY_AGENT, liveVoice: "juniper", spokenVoice: "F2" } },
+};
 export const FastMode: Story = {
   args: {
     agent: { ...STORY_AGENT, provider: "codex", model: "gpt-6-luna", reasoningEffort: "high", fastMode: true },

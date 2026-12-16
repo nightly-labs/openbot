@@ -4,15 +4,15 @@ import { type Comparison, OPENBOT_LANGUAGE_COUNT, OPENBOT_TEXT } from "./compari
 export const VIKTOR_COMPARISON: Comparison = {
   rival: { name: "Viktor", mark: "viktor" },
   answer:
-    "Choose OpenBot if you want a team of AI agents on your own computer, with your data in a database that you hold and the AI plans you already pay for: the app is free, and there are no credits to buy. Choose Viktor if you want one AI coworker in Slack or Microsoft Teams that runs in the cloud, connects to thousands of business apps, and comes with a SOC 2 report.",
+    "Choose OpenBot if you want a team of AI agents on your own computer, with conversations and working files stored on your own computer and the AI plans you already pay for. The app is free for noncommercial use. Choose Viktor if you want one AI coworker in Slack or Microsoft Teams that runs in the cloud, connects to thousands of business apps, and comes with a SOC 2 report.",
   chooseOpenBot: [
     "Your chats, files and company data must stay on your own computer, not on a service's servers in the US.",
     "You already pay for ChatGPT, Claude, Gemini, Grok, Cursor, Cline or Muse Code, and you do not want to pay for each task again in credits.",
     "You want a team of agents, each with its own job and model, not one assistant for the whole company.",
-    "You want a free app that you can download today, with source code that you can read.",
+    "You want a free download for noncommercial use and access to the source code.",
   ],
   rivalPlans:
-    "You choose from the models that Viktor offers, from OpenAI, Anthropic, Google and xAI, or connect your own OpenRouter key. An admin sets the default model for the workspace. You pay in credits: up to $100 in free credits to start, then a Team plan from $50 a month for 20,000 credits.",
+    "You choose from the models that Viktor offers, from OpenAI, Anthropic, Google and xAI, or connect your own OpenRouter key. An admin sets the default model for the workspace. Credits are shared across the workspace. The amount of free starter credits and the paid tiers you can choose depend on your workspace.",
   chooseRival: [
     "Your team works in Slack or Microsoft Teams, and you want one AI coworker that everyone mentions there.",
     "You need a ready connection to many business apps, such as Salesforce, HubSpot and Google Ads.",
@@ -32,23 +32,22 @@ export const VIKTOR_COMPARISON: Comparison = {
       icon: "tag",
       topic: "Price",
       openbot:
-        "Free for noncommercial use; commercial use needs a license. Your agents use the plans you already pay for, so there is no charge for each task.",
+        "Free for noncommercial use; commercial use needs a license. Your agents use the plans you already pay for, with optional OpenBot services priced separately.",
       rival:
-        "Up to $100 in free credits, then from $50 a month for 20,000 credits. Viktor says that 40,000 credits are about 80 to 400 tasks, and scheduled tasks use credits too.",
+        "Viktor gives new workspaces starter credits. Published plan examples include $25 a month for 10,000 credits and $50 for 20,000. The tiers you can buy depend on your workspace, and scheduled tasks use credits too.",
       better: "openbot",
     },
     {
       icon: "laptop",
       topic: "Where agents work",
-      openbot: "On the computer that runs OpenBot, or on a hosted OpenBot server in the EU.",
+      openbot: `On your computer, a server you manage, or a hosted OpenBot server. ${OPENBOT_TEXT.hostingRegions}`,
       rival: "On Viktor's own cloud computer for your workspace, in the US.",
       better: "openbot",
     },
     {
       icon: "lock",
       topic: "Your data",
-      openbot:
-        "Workspaces, chats and files stay in a database on your computer. The provider you choose gets the requests you send. Product analytics, with no chat content, are on by default and linked to your account when you sign in; you can turn them off.",
+      openbot: OPENBOT_TEXT.privacy,
       rival:
         "Stored in the US. Viktor can read all messages in the Slack channels it joins, not only those that mention it, and can get up to about 90 days of earlier history. EU data residency is only on Enterprise contracts.",
       better: "openbot",
@@ -80,8 +79,9 @@ export const VIKTOR_COMPARISON: Comparison = {
       icon: "phone",
       topic: "How you talk to it",
       openbot:
-        "The desktop app, and apps for iPhone and Android over an encrypted connection between your devices. Agents can also answer in Slack, Discord and Telegram.",
-      rival: "In Slack, Microsoft Teams or Discord, or in the Viktor web app.",
+        "The desktop app, and apps for iPhone and Android over an encrypted connection between your devices. Agents can also answer in Slack, Discord, Telegram and WhatsApp.",
+      rival:
+        "In Slack, Microsoft Teams, Discord, by email or on the web. Viktor has apps for macOS, Windows, Linux and Android. On iPhone you can use the web, email or a supported chat app.",
     },
     {
       icon: "refresh",
@@ -96,8 +96,7 @@ export const VIKTOR_COMPARISON: Comparison = {
       topic: "Logins and payments",
       openbot: OPENBOT_TEXT.logins,
       rival:
-        "Viktor keeps the OAuth tokens and API keys of your apps in encrypted vaults and adds them on its servers, so the model does not see them. It states no saved passwords, password manager or payment cards for its browser.",
-      better: "openbot",
+        "Viktor keeps the OAuth tokens and API keys of your apps in encrypted vaults and adds them on its servers, so the model does not see them. You can also ask Viktor to fill a named login or payment card from your password manager after you explicitly authorize it in the conversation.",
     },
     {
       icon: "mic",
@@ -109,7 +108,7 @@ export const VIKTOR_COMPARISON: Comparison = {
     {
       icon: "globe",
       topic: "Who can use it",
-      openbot: `Anyone, in any country: OpenBot has no region lock. Each AI provider sets the countries for its own plan. The desktop app is in ${OPENBOT_LANGUAGE_COUNT} languages, and hosted servers run in the EU.`,
+      openbot: `Anyone, in any country: OpenBot has no region lock. Each AI provider sets the countries for its own plan. The desktop app is in ${OPENBOT_LANGUAGE_COUNT} languages. ${OPENBOT_TEXT.hostingRegions}`,
       rival: "Businesses only: its terms say that the service is not for consumers.",
       better: "openbot",
     },
@@ -126,9 +125,9 @@ export const VIKTOR_COMPARISON: Comparison = {
   sections: [
     {
       title: "Models and what you pay",
-      openbot: `${OPENBOT_TEXT.plansList} OpenBot is free for noncommercial use, so a busy month does not cost more.`,
+      openbot: `${OPENBOT_TEXT.plansList} OpenBot is free for noncommercial use. Usage charges depend on your provider and the optional OpenBot services you use.`,
       rival:
-        "Viktor offers models from OpenAI, Anthropic, Google and xAI, and an admin sets the default model for the workspace. You can also connect your own OpenRouter key; those models are billed to your OpenRouter account. You cannot use a ChatGPT or Claude plan that you already pay for. You pay in credits, shared by the whole workspace. You start with up to $100 in free credits. The Team plan starts at $50 a month for 20,000 credits and goes up to $50,000 a month for 20 million credits; Enterprise has custom prices. Viktor says that a quick Slack question uses about 50 to 100 credits, a deep research report 500 to 2,000, and a full project 2,000 to 5,000. Scheduled tasks use credits each time they run, and unused credits roll over for one month only.",
+        "Viktor offers models from OpenAI, Anthropic, Google and xAI, and an admin sets the default model for the workspace. You can also connect your own OpenRouter key; those models are billed to your OpenRouter account. You cannot use a ChatGPT or Claude plan that you already pay for. You pay in credits, shared by the whole workspace. Viktor gives new workspaces starter credits. Their amount and the available paid tiers vary by workspace. Published examples include $25 a month for 10,000 credits and $50 for 20,000. Enterprise has custom pricing. Viktor says that a quick Slack question uses about 50 to 100 credits, a deep research report 500 to 2,000, and a full project 2,000 to 5,000. Scheduled tasks use credits each time they run, and unused credits roll over for one month only.",
       better: "openbot",
     },
     {
@@ -140,8 +139,7 @@ export const VIKTOR_COMPARISON: Comparison = {
     },
     {
       title: "What it reads, and who holds your data",
-      openbot:
-        "OpenBot keeps workspaces, conversations, attachments and browser data in a SQLite database on the computer that runs it. OpenBot keeps no other copy. On a hosted OpenBot server, the database is on that server in the EU. An account holds your profile, team memberships, invitations, sign-in sessions, the settings that let devices find each other, and any agent templates that you publish. Product analytics, which never include chat content, are on by default and linked to your account when you sign in; you can turn them off in Settings.",
+      openbot: OPENBOT_TEXT.privacySection,
       rival:
         "Viktor's privacy policy says that it reads all messages in the Slack channels it joins, not only the messages that mention it, and that it can get up to about 90 days of earlier history when it joins. A user can give it wider search access, which can include private channels and direct messages. Data is stored with cloud providers in US regions, and the policy names more than 30 other services that process it. Viktor says that it does not train foundation models on your data, but it can use your data for small internal models, such as one that chooses the model for a task.",
       better: "openbot",
@@ -157,7 +155,7 @@ export const VIKTOR_COMPARISON: Comparison = {
     {
       title: "Approvals and responsibility",
       openbot:
-        "OpenBot agents show a draft before they send a message for you. They send it after you approve it, or when you or a routine that you set up tells them to send. Before a payment, an agent reads back the item, price and total and asks you to confirm. A new agent has Full access: it does not ask before it runs a command. Set an agent to Ask first, and that agent asks you first; you answer in the chat or from a notification on your phone.",
+        "OpenBot agents show a draft before they send a message for you. They send it after you approve it, or when you or a routine that you set up tells them to send. Before a payment, an agent reads back the item, price and total and asks you to confirm. In agent settings, choose Workspace only, Ask first or Full access. The level and provider determine which actions require approval.",
       rival:
         "Some built-in actions, such as joining a Slack channel, always need approval in Viktor. For each integration tool, an admin chooses if it runs on its own, needs approval, or never runs, and a user who can edit that tool can click Always approve (not in Microsoft Teams). Viktor's terms make you responsible for all messages and actions sent or taken through your account, and you must defend Viktor against third-party claims that come from any action it takes through a connected app under the permissions you set.",
     },
@@ -179,7 +177,7 @@ export const VIKTOR_COMPARISON: Comparison = {
     {
       question: "How much does Viktor cost?",
       answer:
-        "Viktor gives up to $100 in free credits. Then the Team plan starts at $50 a month for 20,000 credits; Viktor says that 40,000 credits are about 80 to 400 tasks. Enterprise has custom prices. OpenBot is free for noncommercial use, and it uses the AI plans you already pay for, with no credits.",
+        "Viktor gives new workspaces starter credits. Published examples include $25 a month for 10,000 credits and $50 for 20,000. Check your workspace for the plans you can buy. Enterprise has custom pricing. OpenBot is free for noncommercial use, and it uses the AI plans you already pay for, with optional OpenBot services priced separately.",
     },
     {
       question: "Can I use my ChatGPT or Claude plan with Viktor?",
@@ -189,12 +187,12 @@ export const VIKTOR_COMPARISON: Comparison = {
     {
       question: "Does Viktor read all my Slack messages?",
       answer:
-        "Viktor's privacy policy says that it reads all messages in the channels it joins, not only those that mention it, and up to about 90 days of earlier history. A user can give it wider access, which can include private channels and direct messages. OpenBot keeps your workspaces, chats and files in a database on your own computer.",
+        "Viktor's privacy policy says that it reads all messages in the channels it joins, not only those that mention it, and up to about 90 days of earlier history. A user can give it wider access, which can include private channels and direct messages. OpenBot stores conversations and workspace files on the computer or server running it.",
     },
     {
       question: "Where does Viktor store my data?",
       answer:
-        "In the US: Viktor is hosted on AWS in us-east-1, and EU data residency is only on Enterprise contracts. OpenBot keeps your data on your computer, or on a hosted OpenBot server in the EU that you choose.",
+        "In the US: Viktor is hosted on AWS in us-east-1, and EU data residency is only on Enterprise contracts. OpenBot keeps your data on your computer, or on a hosted OpenBot server.",
     },
     {
       question: "Do agents keep working when my laptop is closed?",
@@ -208,6 +206,7 @@ export const VIKTOR_COMPARISON: Comparison = {
     },
   ],
   sources: [
+    { label: "OpenBot hosted servers", url: OPENBOT_LINKS.hostedServers },
     { label: "Viktor", url: "https://viktor.com/" },
     { label: "Viktor pricing", url: "https://viktor.com/pricing" },
     { label: "Viktor security", url: "https://viktor.com/security" },
@@ -221,8 +220,14 @@ export const VIKTOR_COMPARISON: Comparison = {
     { label: "Viktor settings", url: "https://viktor.com/docs/settings-overview" },
     { label: "Viktor: running out of credits", url: "https://viktor.com/docs/running-out-of-credits" },
     { label: "Viktor: what Viktor can do", url: "https://viktor.com/docs/what-viktor-can-do" },
+    { label: "Viktor plans and workspace credits", url: "https://viktor.com/docs/plans-and-credits" },
+    { label: "Viktor password-manager fill", url: "https://viktor.com/changelog/2026-11-13-password-manager-fill" },
+    {
+      label: "Viktor desktop and phone apps",
+      url: "https://viktor.com/help/category/getting-started/desktop-and-phone-apps",
+    },
     { label: "OpenBot privacy notes", url: OPENBOT_LINKS.privacy },
     { label: "OpenBot source code", url: OPENBOT_LINKS.repository },
   ],
-  checkedAt: "2026-10-23",
+  checkedAt: "2026-11-29",
 };

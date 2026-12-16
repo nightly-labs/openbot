@@ -8,6 +8,9 @@ export const messages = {
   "preview.panel.openExternally": "Abrir archivo externamente",
   "preview.panel.download": "Descargar archivo",
   "preview.panel.reveal": "Mostrar archivo en Finder",
+  "preview.panel.transfer.title": "Descargando del servidor",
+  "preview.panel.transfer.speed": "{size}/s",
+  "preview.panel.transfer.timeLeft": "quedan {time}",
   "preview.panel.close": "Cerrar vista previa",
   "preview.panel.back": "Atrás",
   "preview.panel.rawMarkdown": "Mostrar código fuente de Markdown",
@@ -24,6 +27,8 @@ export const messages = {
   "preview.tooLarge.description":
     "La vista previa llega hasta 100 MB. Puedes abrir este archivo en su aplicación predeterminada.",
   "preview.spreadsheet.readFailed": "No se pudo leer esta hoja de cálculo.",
+  "preview.spreadsheet.tooLarge":
+    "Esta hoja de cálculo es demasiado grande para la vista previa. Abre o descarga el archivo para verla completa.",
   "preview.spreadsheet.truncated": "Vista previa limitada a las primeras {rows} filas y {columns} columnas.",
   "preview.document.readFailed": "No se pudo leer este documento.",
   "preview.document.empty": "Este documento no tiene texto que mostrar.",

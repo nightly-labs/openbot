@@ -84,7 +84,7 @@ export function InstallOpenBotVPS() {
       <pre>
         <code>
           {
-            "curl -fsSL \\\n  https://raw.githubusercontent.com/nightly-labs/openbot/main/scripts/install-server.sh |\n  sudo bash"
+            "curl -fsSL \\\n  https://raw.githubusercontent.com/openbot-hub/openbot/main/scripts/install-server.sh |\n  sudo bash"
           }
         </code>
       </pre>
@@ -134,7 +134,7 @@ export function InstallOpenBotVPS() {
       <pre>
         <code>
           {
-            "mkdir openbot-vps\ncd openbot-vps\ncurl -fsSLO \\\n  https://raw.githubusercontent.com/nightly-labs/openbot/main/docker/compose.yaml\ncurl -fsSLO \\\n  https://raw.githubusercontent.com/nightly-labs/openbot/main/docker/seccomp.json\nsudo docker compose up -d"
+            "mkdir openbot-vps\ncd openbot-vps\ncurl -fsSLO \\\n  https://raw.githubusercontent.com/openbot-hub/openbot/main/docker/compose.yaml\ncurl -fsSLO \\\n  https://raw.githubusercontent.com/openbot-hub/openbot/main/docker/seccomp.json\nsudo docker compose up -d"
           }
         </code>
       </pre>
@@ -174,8 +174,11 @@ export function InstallOpenBotVPS() {
       <h2>3. Open the server in OpenBot</h2>
 
       <p>
-        Open the OpenBot desktop app or <Link to="/app">OpenBot in your browser</Link> and sign in to the same account.
-        Find <strong>OpenBot VPS</strong> in the server list and select it.
+        Open the OpenBot desktop app or{" "}
+        <Link to="/app" reloadDocument>
+          OpenBot in your browser
+        </Link>{" "}
+        and sign in to the same account. Find <strong>OpenBot VPS</strong> in the server list and select it.
       </p>
 
       <p>
@@ -335,6 +338,12 @@ export function InstallOpenBotVPS() {
         another service user, back up that user's actual home instead.
       </p>
 
+      <p>
+        OpenBot also keeps a root-only copy of the keyring at <code>/srv/openbot-keyring</code>, and restores it if
+        something on the server damages the keyring. Your backup does not need it. Before you restore a backup from
+        another server onto this VPS, delete <code>/srv/openbot-keyring</code>.
+      </p>
+
       <p>Stop OpenBot before making a consistent copy, then start it again when the copy is complete:</p>
 
       <pre>
@@ -406,8 +415,17 @@ export function InstallOpenBotVPS() {
         <strong>Can I move my existing agents to the VPS?</strong> Yes. If you administer both servers, open{" "}
         <strong>Transfer</strong> in <strong>Server settings</strong> in the desktop app and choose{" "}
         <strong>Copy to another server</strong>. Pick the server that has the agents and choose this VPS as the
-        destination. You can copy the agents in one step without handling a file. ZIP import still works. To read a
-        local Hermes folder, use the OpenBot desktop app on the computer where the folder is stored.
+        destination. You can copy the agents in one step without handling a file. You can also import a ZIP.
+      </p>
+      <p>
+        <strong>Can I import Hermes profiles from this VPS?</strong> Yes. If Hermes runs on this VPS and you are an
+        owner or admin, open <strong>Server settings → Import → Hermes Agent</strong> in the desktop or browser app and
+        choose <strong>Read the server</strong>. The server needs OpenBot 0.67.0 or later. If Hermes runs on a different
+        machine, export the profiles there and import the ZIP on this VPS. See the{" "}
+        <Link to="/guides/$slug" params={{ slug: "import-hermes-agents" }}>
+          Hermes import guide
+        </Link>
+        .
       </p>
     </>
   );

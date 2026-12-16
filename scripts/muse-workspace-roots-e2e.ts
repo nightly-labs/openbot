@@ -7,13 +7,14 @@ import { EXPECTED_SCHEMA_FINGERPRINT } from "@muse-code/sdk";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MuseAgentClient } from "../src/backend/muse-client";
 import { type AppServerNotification, getString, isRecord } from "../src/backend/protocol";
+import { completeLines } from "./complete-lines";
 
 const phase = process.argv.slice(2)[0];
 assert.ok(
   process.argv.length === 3 && (phase === "--phase=before" || phase === "--phase=after"),
   "Use --phase=before or --phase=after.",
 );
-const out = resolve(import.meta.dirname, ".openbot-build/muse-workspace-roots-e2e", phase.slice(8));
+const out = resolve(import.meta.dirname, "../.openbot-build/muse-workspace-roots-e2e", phase.slice(8));
 const deadlineMs = 8_000;
 
 const fixture = `#!${process.execPath}
@@ -61,6 +62,11 @@ lines.on("line", (line) => {
     }
     sessionId = p.sessionId;
     result({ session: { sessionId } });
+    return;
+  }
+  if (message.method === "task/list") {
+    if (!sessionId || p.sessionId !== sessionId) return reject("session mismatch");
+    result({ tasks: [] });
     return;
   }
   if (message.method === "session/read") {
@@ -154,8 +160,7 @@ function running(pid: number): boolean {
 }
 
 async function entries(file: string): Promise<Entry[]> {
-  return (await readFile(file, "utf8"))
-    .split("\n")
+  return completeLines(await readFile(file, "utf8"))
     .filter(Boolean)
     .map((line: string) => JSON.parse(line));
 }
@@ -281,7 +286,9 @@ try {
             "The SDK stops its child through EOF.",
           );
           assert.deepEqual(
-            result.requests.filter((entry) => entry.event === "request").map((entry) => entry.method),
+            result.requests
+              .filter((entry) => entry.event === "request" && entry.method !== "task/list")
+              .map((entry) => entry.method),
             [
               "initialize",
               "initialized",

@@ -30,3 +30,7 @@
   background-color: color-mix(in srgb, var(--openbot-bg-canvas) 35%, transparent);
   content: "";
 }
+
+.chat-backdrop-page::after {
+  background-color: color-mix(in srgb, var(--openbot-bg-canvas) 70%, transparent);
+}

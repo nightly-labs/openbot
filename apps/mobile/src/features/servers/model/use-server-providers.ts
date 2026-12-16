@@ -9,7 +9,10 @@ import { type QueryKey, skipToken, useQuery, useQueryClient } from "@tanstack/re
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { type ProviderAdmin, providerRows } from "@/features/servers/model/provider-admin";
-import { useMobileWorkspace, useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
+import {
+  useMobileWorkspaceActions,
+  useMobileWorkspaceSelector,
+} from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
@@ -18,9 +21,8 @@ const RUNTIME_POLL_MS = 1000;
 const STATUS_POLL_MS = 3000;
 
 export function useProviderAdmin(serverId: string) {
-  const { canManageProviders } = useMobileWorkspace();
+  const available = useMobileWorkspaceSelector((workspace) => workspace.canManageProviders(serverId));
   const { providerAdmin } = useMobileWorkspaceActions();
-  const available = canManageProviders(serverId);
   const admin = useMemo(() => (available ? providerAdmin(serverId) : null), [available, providerAdmin, serverId]);
   return { available, admin };
 }
@@ -146,12 +148,15 @@ export function useRefreshProviderAccounts(serverId: string) {
 
 export function useHostProviderDefault(serverId: string, setting: ProviderAdmin["defaultProvider"]) {
   const queryScope = useQueryScope();
-  const { current, saving, error, save } = useProviderSetting(queryKeys.providerDefault(queryScope, serverId), setting);
+  const { current, saving, error, failure, save } = useProviderSetting(
+    queryKeys.providerDefault(queryScope, serverId),
+    setting,
+  );
   const choose = (provider: AgentProviderId) => {
     if (!setting || saving || provider === current.data?.provider) return;
     save(provider);
   };
-  return { current, saving, error, choose };
+  return { current, saving, error, failure, choose };
 }
 
 export function useProviderSetting<T, V>(
@@ -168,10 +173,12 @@ export function useProviderSetting<T, V>(
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<unknown>(undefined);
   const save = (value: V) => {
     if (!setting) return;
     setSaving(true);
     setError(null);
+    setFailure(undefined);
     setting
       .set(value)
       .then(async (saved) => {
@@ -181,11 +188,12 @@ export function useProviderSetting<T, V>(
       })
       .catch((cause: unknown) => {
         setError(errorMessage(cause, t("mobile.server.providers.actionFailed")));
+        setFailure(cause);
         void haptics.notification("error");
       })
       .finally(() => setSaving(false));
   };
-  return { current, saving, error, save };
+  return { current, saving, error, failure, save };
 }
 
 export function useProviderKeyState(serverId: string, admin: ProviderAdmin | null, provider: AgentProviderId | null) {

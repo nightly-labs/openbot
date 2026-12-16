@@ -1,6 +1,7 @@
 import { PROVIDER_ID_PATTERN } from "../agent-providers";
 import { type DynamicRecord, isBoolean, isDynamicRecord, isNumber, isString } from "../runtime-values";
 import { TEAM_PROTOCOL_CAPABILITY_LIMITS } from "./capability-limits";
+import { teamRoutePathname } from "./route-pathname";
 
 export interface ProviderAwareProfile {
   readonly providers: readonly string[] | "open";
@@ -335,7 +336,7 @@ function isTeamProtocolProviderAwareKnownEvent(
     case "bots-changed":
       return (
         Array.isArray(value.bots) &&
-        value.bots.length <= 100 &&
+        value.bots.length <= 500 &&
         value.bots.every((bot) => isProviderAwareBotSummary(profile, bot))
       );
     case "memories-changed":
@@ -792,16 +793,16 @@ function isProviderAwareRuntimeSnapshot(value: unknown): value is TeamProtocolPr
   return (
     isTeamProtocolProviderAwareJsonObject(value) &&
     Array.isArray(value.bots) &&
-    value.bots.length <= 100 &&
+    value.bots.length <= 500 &&
     value.bots.every(isProviderAwareRuntimeBot) &&
     Array.isArray(value.activeTurns) &&
-    value.activeTurns.length <= 100 &&
+    value.activeTurns.length <= 500 &&
     value.activeTurns.every(isProviderAwareRuntimeTurn) &&
     Array.isArray(value.work) &&
     value.work.length <= 7 &&
     value.work.every(isProviderAwareRuntimeWork) &&
     Array.isArray(value.latestMessages) &&
-    value.latestMessages.length <= 100 &&
+    value.latestMessages.length <= 500 &&
     value.latestMessages.every(isProviderAwareRuntimeMessage) &&
     isBoolean(value.attentionComplete) &&
     Array.isArray(value.pendingPrompts) &&
@@ -815,7 +816,7 @@ function isProviderAwareRuntimeSnapshot(value: unknown): value is TeamProtocolPr
     value.pendingBrowserTakeovers.every(isProviderAwareBrowserTakeover) &&
     value.pendingPrompts.length + value.pendingApprovals.length + value.pendingBrowserTakeovers.length <= 4 &&
     Array.isArray(value.failedTurns) &&
-    value.failedTurns.length <= 100 &&
+    value.failedTurns.length <= 500 &&
     value.failedTurns.every(isProviderAwareFailedTurn)
   );
 }
@@ -2050,7 +2051,7 @@ export function teamProtocolProviderAwareHttpRoute(
   method: string,
   path: string,
 ): TeamProtocolProviderAwareHttpRoute | null {
-  const pathname = new URL(path, "http://openbot.invalid").pathname;
+  const pathname = teamRoutePathname(path);
   const exact: Record<string, TeamProtocolProviderAwareHttpRoute> = {
     "GET /v1/compatibility": "GET compatibility",
     "GET /v1/identity": "GET identity",

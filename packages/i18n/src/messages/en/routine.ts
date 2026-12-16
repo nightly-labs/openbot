@@ -114,10 +114,13 @@ export const messages = defineMessages("routine", {
   "routine.history.ignored.eventType": "Ignored: other event type",
   "routine.history.ignored.filter": "Ignored: filters did not match",
   "routine.history.ignored.inactive": "Ignored: routine paused",
-  "routine.history.skipped": { one: "Skipped: OpenBot was closed", other: "{count} skipped: OpenBot was closed" },
+  "routine.history.skipped": {
+    one: "Skipped: did not run at the scheduled time",
+    other: "{count} skipped: did not run at the scheduled time",
+  },
   "routine.history.skippedMore": {
-    one: "More than {count} skipped: OpenBot was closed",
-    other: "More than {count} skipped: OpenBot was closed",
+    one: "More than {count} skipped: did not run at the scheduled time",
+    other: "More than {count} skipped: did not run at the scheduled time",
   },
   "routine.history.ranLate": "Ran late at {time}",
   "routine.history.range": "{from} – {until}",
@@ -286,6 +289,10 @@ export const messages = defineMessages("routine", {
   "routine.webhook.urlPending": "Making the endpoint…",
   "routine.webhook.urlPendingOffline": "Shown when the host connects to the relay.",
   "routine.webhook.relayOffline": "The host is offline. Requests to this endpoint fail until it connects.",
+  "routine.webhook.hostRemoved":
+    "This OpenBot was removed from your account, so this endpoint stopped working. Connect it again to get a new endpoint, and give it to the sender.",
+  "routine.webhook.connectAgain": "Connect again",
+  "routine.webhook.connectAgainFailed": "This OpenBot could not connect again. Try again.",
   "routine.webhook.events": "Events",
   "routine.webhook.filterEvents": "Filter events",
   "routine.webhook.eventsAll": "All events",
@@ -305,6 +312,10 @@ export const messages = defineMessages("routine", {
   "routine.webhook.secretWarning": "Copy this secret now. It is not shown again.",
   "routine.webhook.secretHidden": "Hidden",
   "routine.webhook.copySecret": "Copy secret",
+  "routine.webhook.secretUrl": "URL with secret",
+  "routine.webhook.copySecretUrl": "Copy URL with secret",
+  "routine.webhook.secretUrlHint":
+    "Give this URL to a sender that cannot make the OpenBot signature, such as Tally or Gumroad. It accepts any JSON body or a form body.",
   "routine.webhook.regenerateSecret": "Regenerate signing secret",
   "routine.webhook.regenerateTitle": "Regenerate the signing secret?",
   "routine.webhook.regenerateDescription":
@@ -327,7 +338,7 @@ export const messages = defineMessages("routine", {
   "routine.webhook.secretGiven": "{name} has the new signing secret.",
   "routine.webhook.stepDone": "Done",
   "routine.webhook.stepUrl": "Copy the endpoint into the sending service",
-  "routine.webhook.stepUrlHint": "The sender makes a POST request with a JSON body of at most 64 KiB.",
+  "routine.webhook.stepUrlHint": "The sender makes a POST request with a JSON body of at most 512 KiB.",
   "routine.webhook.saveForUrl": "Save and get the endpoint",
   "routine.webhook.stepSecret": "Add the signing secret to the sender",
   "routine.webhook.stepSecretHint":
@@ -359,6 +370,11 @@ export const messages = defineMessages("routine", {
   "routine.settings.missedPolicy.runOnce": "Run once when OpenBot opens",
   "routine.settings.runInThread": "Run in a separate thread",
   "routine.settings.runInSaveFailed": "The routine is saved, but its separate thread setting is not. Try again.",
+  "routine.settings.checkScript.label": "Check script",
+  "routine.settings.checkScript.help":
+    "Before each scheduled run, OpenBot runs this script from the agent's scripts folder. When the script finds nothing new, the run ends without the model.",
+  "routine.settings.checkScript.remove": "Remove script",
+  "routine.settings.checkScript.removeFailed": "The check script was not removed. Try again.",
   "routine.settings.resultDestination": "Send answers to",
   "routine.settings.resultDestination.none": "Only this chat",
   "routine.settings.resultDestination.place": "{connection} · {place}",
@@ -370,4 +386,12 @@ export const messages = defineMessages("routine", {
   "routine.settings.discardDescription": "Your unsaved changes to this routine will be lost.",
   "routine.settings.discardConfirm": "Discard changes",
   "routine.settings.keepEditing": "Keep editing",
+  "routine.webhook.domainUse": "Use your own domain",
+  "routine.webhook.domainChange": "Change domain",
+  "routine.webhook.domainLabel": "Webhook domain",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "A proxy on this domain must send each request unchanged to hooks.openbot.run. All webhook endpoints on this server use it. Leave empty to use the default.",
+  "routine.webhook.domainChecking": "Checking the domain…",
+  "routine.webhook.domainFailed": "Could not save the domain.",
 });

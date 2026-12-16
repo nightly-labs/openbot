@@ -84,11 +84,18 @@ export function createCreditMediaGateway({
     const id = hostId();
     return id && auth.hostSiteCredential(id) ? { kind: "server", hostId: id } : null;
   };
-  const payers = (): Payer[] => {
-    const server = serverPayer();
-    const personal: Payer[] = !serverWallet && auth.hasSession() ? [{ kind: "personal" }] : [];
-    return server ? [server, ...personal] : personal;
+  const personalPayers = (): Payer[] => (!serverWallet && auth.hasSession() ? [{ kind: "personal" }] : []);
+  const personal = gatewayFor(auth, personalPayers);
+  return {
+    ...gatewayFor(auth, () => {
+      const server = serverPayer();
+      return server ? [server, ...personalPayers()] : personalPayers();
+    }),
+    personal: { ...personal, available: () => serverPayer() !== null && personal.available() },
   };
+}
+
+function gatewayFor(auth: CreditMediaAuth, payers: () => Payer[]): CreditMediaGateway {
   const payer = (): Payer | null => payers()[0] ?? null;
   const noPayer = () =>
     new CreditMediaGatewayFailed({
