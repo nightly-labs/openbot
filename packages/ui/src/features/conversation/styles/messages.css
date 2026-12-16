@@ -1364,11 +1364,6 @@ button.chat-action-target:active,
   width: 100%;
 }
 
-.chat-action-marker-routine-run-group > .chat-action-marker-summary > .chat-action-marker-content {
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
 .chat-action-run-group-details {
   display: inline-flex;
   flex: 0 0 auto;
