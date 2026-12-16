@@ -867,8 +867,6 @@ export const messages = {
   "mobile.agent.instructionsFile.readFailed": "Nie udało się odczytać pliku instrukcji.",
   "mobile.agent.instructionsFile.loading": "Wczytywanie pliku instrukcji…",
   "mobile.agent.instructionsFile.unsupported": "Ten host nie może edytować pliku instrukcji ze zdalnego urządzenia.",
-  "mobile.agent.edit.offlineBody":
-    "Możesz wprowadzać zmiany, gdy serwer się połączy. Twoje zmiany zostaną, dopóki nie zamkniesz tego okna.",
   "mobile.agent.runtime.modelsFailed": "Nie udało się wczytać modeli.",
   "mobile.agent.record.changeFailedTitle": "Nie udało się zmienić rutyny",
   "mobile.agent.record.resultDestination.saveFailedTitle": "Nie udało się zmienić miejsca odpowiedzi",

@@ -566,6 +566,7 @@ export const messages = {
   "mobile.server.settings.dataSection": "Datos",
   "mobile.server.settings.peopleSection": "Personas",
   "mobile.server.settings.moveSection": "Importar y transferir",
+  "mobile.server.settings.manageSection": "Administrar",
   "mobile.server.settings.serverSection": "Servidor",
   "mobile.server.settings.timezone": "Zona horaria",
   "mobile.server.settings.timezoneAutomatic": "Automática",
@@ -618,17 +619,13 @@ export const messages = {
   "mobile.server.settings.voiceModelDownload": "Descargar",
   "mobile.server.settings.voiceModelCancel": "Detener descarga",
   "mobile.server.settings.voiceModelRemove": "Quitar",
-  "mobile.server.settings.keySection": "Clave del servidor",
-  "mobile.server.settings.keyChanged": "Último cambio",
+  "mobile.server.settings.keyChanged": "Último cambio de clave",
   "mobile.server.settings.keyChange": "Cambiar clave",
   "mobile.server.settings.keyChanging": "Cambiando la clave…",
   "mobile.server.settings.keyConfirmTitle": "¿Cambiar la clave de {name}?",
   "mobile.server.settings.keyConfirmBody":
     "El servidor crea una clave nueva. La clave actual y la nueva firman el cambio, así que las apps vinculadas siguen vinculadas y pasan a la clave nueva al volver a conectarse. Los enlaces de Mobile Connect de antes del cambio dejan de funcionar. Hazlo si el archivo de clave del servidor se copió o quedó expuesto.",
   "mobile.server.settings.keyConfirm": "Cambiar",
-  "mobile.server.settings.keyDescription":
-    "Cambia la clave si el archivo de clave del servidor se copió o quedó expuesto. Los miembros siguen vinculados.",
-  "mobile.server.settings.keySigned": "La clave anterior y la clave nueva firmaron este cambio.",
   "mobile.server.settings.keyChangedNow":
     "Clave del servidor cambiada. Las apps de los miembros pasan a la clave nueva al volver a conectarse.",
   "mobile.server.settings.keyFollowing":

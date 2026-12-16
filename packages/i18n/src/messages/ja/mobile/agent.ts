@@ -789,7 +789,6 @@ export const messages = {
   "mobile.agent.instructionsFile.readFailed": "指示ファイルを読み込めませんでした。",
   "mobile.agent.instructionsFile.loading": "指示ファイルを読み込んでいます…",
   "mobile.agent.instructionsFile.unsupported": "このホストでは、リモートデバイスから指示ファイルを編集できません。",
-  "mobile.agent.edit.offlineBody": "サーバーに接続すると変更できます。編集内容はこのシートを閉じるまで残ります。",
   "mobile.agent.runtime.modelsFailed": "モデルを読み込めませんでした。",
   "mobile.agent.record.changeFailedTitle": "ルーティンを変更できませんでした",
   "mobile.agent.record.resultDestination.saveFailedTitle": "回答の送信先を変更できませんでした",

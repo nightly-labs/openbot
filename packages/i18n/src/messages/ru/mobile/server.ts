@@ -627,6 +627,7 @@ export const messages = {
   "mobile.server.settings.dataSection": "Данные",
   "mobile.server.settings.peopleSection": "Люди",
   "mobile.server.settings.moveSection": "Импорт и перенос",
+  "mobile.server.settings.manageSection": "Управление",
   "mobile.server.settings.serverSection": "Сервер",
   "mobile.server.settings.timezone": "Часовой пояс",
   "mobile.server.settings.timezoneAutomatic": "Автоматически",
@@ -679,17 +680,13 @@ export const messages = {
   "mobile.server.settings.voiceModelDownload": "Скачать",
   "mobile.server.settings.voiceModelCancel": "Остановить",
   "mobile.server.settings.voiceModelRemove": "Удалить",
-  "mobile.server.settings.keySection": "Ключ сервера",
-  "mobile.server.settings.keyChanged": "Последнее изменение",
+  "mobile.server.settings.keyChanged": "Последняя смена ключа",
   "mobile.server.settings.keyChange": "Сменить ключ",
   "mobile.server.settings.keyChanging": "Смена ключа…",
   "mobile.server.settings.keyConfirmTitle": "Сменить ключ сервера {name}?",
   "mobile.server.settings.keyConfirmBody":
     "Сервер создаст новый ключ. Текущий и новый ключ оба подпишут изменение, поэтому связанные приложения останутся связанными и перейдут на новый ключ при следующем подключении. Ссылки Mobile Connect, созданные до изменения, перестанут работать. Сделайте это, если файл ключа сервера был скопирован или раскрыт.",
   "mobile.server.settings.keyConfirm": "Сменить",
-  "mobile.server.settings.keyDescription":
-    "Смените ключ, если файл ключа сервера был скопирован или раскрыт. Участники останутся связанными.",
-  "mobile.server.settings.keySigned": "Предыдущий и новый ключи подписали это изменение.",
   "mobile.server.settings.keyChangedNow":
     "Ключ сервера изменён. Приложения участников перейдут на новый ключ при следующем подключении.",
   "mobile.server.settings.keyFollowing":

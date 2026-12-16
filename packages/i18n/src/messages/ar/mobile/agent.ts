@@ -884,7 +884,6 @@ export const messages = {
   "mobile.agent.instructionsFile.readFailed": "تعذّرت قراءة ملف التعليمات.",
   "mobile.agent.instructionsFile.loading": "جارٍ تحميل ملف التعليمات…",
   "mobile.agent.instructionsFile.unsupported": "لا يستطيع هذا المضيف تعديل ملف التعليمات من جهاز بعيد.",
-  "mobile.agent.edit.offlineBody": "يمكنك إجراء التغييرات عند اتصال الخادم. تبقى تعديلاتك حتى تغلق هذه الورقة.",
   "mobile.agent.runtime.modelsFailed": "تعذّر تحميل النماذج.",
   "mobile.agent.record.changeFailedTitle": "تعذّر تغيير المهمة الدورية",
   "mobile.agent.record.resultDestination.saveFailedTitle": "تعذّر تغيير وجهة الإجابات",

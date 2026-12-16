@@ -795,7 +795,6 @@ export const messages = {
   "mobile.agent.instructionsFile.readFailed": "לא ניתן לקרוא את קובץ ההוראות.",
   "mobile.agent.instructionsFile.loading": "טוען את קובץ ההוראות…",
   "mobile.agent.instructionsFile.unsupported": "המארח הזה לא יכול לערוך את קובץ ההוראות מהתקן מרוחק.",
-  "mobile.agent.edit.offlineBody": "אפשר לבצע שינויים כשהשרת יתחבר. העריכות שלך נשמרות עד לסגירת החלונית הזו.",
   "mobile.agent.runtime.modelsFailed": "לא ניתן לטעון את המודלים.",
   "mobile.agent.record.changeFailedTitle": "לא ניתן לשנות את השגרה",
   "mobile.agent.record.resultDestination.saveFailedTitle": "לא ניתן לשנות לאן התשובות נשלחות",

@@ -559,6 +559,7 @@ export const messages = {
   "mobile.server.settings.dataSection": "データ",
   "mobile.server.settings.peopleSection": "ユーザー",
   "mobile.server.settings.moveSection": "インポートと移行",
+  "mobile.server.settings.manageSection": "管理",
   "mobile.server.settings.serverSection": "サーバー",
   "mobile.server.settings.timezone": "タイムゾーン",
   "mobile.server.settings.timezoneAutomatic": "自動",
@@ -610,17 +611,13 @@ export const messages = {
   "mobile.server.settings.voiceModelDownload": "ダウンロード",
   "mobile.server.settings.voiceModelCancel": "ダウンロードを停止",
   "mobile.server.settings.voiceModelRemove": "削除",
-  "mobile.server.settings.keySection": "サーバーキー",
-  "mobile.server.settings.keyChanged": "最終変更",
+  "mobile.server.settings.keyChanged": "キーの最終変更",
   "mobile.server.settings.keyChange": "キーを変更",
   "mobile.server.settings.keyChanging": "キーを変更しています…",
   "mobile.server.settings.keyConfirmTitle": "{name} のキーを変更しますか？",
   "mobile.server.settings.keyConfirmBody":
     "サーバーが新しいキーを作成します。現在のキーと新しいキーの両方が変更に署名するため、ペアリング済みのアプリはペアリングを保ったまま、次に接続したときに新しいキーへ切り替わります。変更前の Mobile Connect リンクは使えなくなります。サーバーのキーファイルがコピーまたは漏えいした場合に実行してください。",
   "mobile.server.settings.keyConfirm": "変更",
-  "mobile.server.settings.keyDescription":
-    "サーバーのキーファイルがコピーまたは漏えいした場合はキーを変更してください。メンバーのペアリングは保たれます。",
-  "mobile.server.settings.keySigned": "以前のキーと新しいキーの両方がこの変更に署名しました。",
   "mobile.server.settings.keyChangedNow":
     "サーバーキーを変更しました。メンバーのアプリは次に接続したときに新しいキーへ切り替わります。",
   "mobile.server.settings.keyFollowing":

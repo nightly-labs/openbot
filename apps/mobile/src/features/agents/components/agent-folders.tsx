@@ -106,6 +106,7 @@ export function AgentFoldersRow({
     <SettingsRow
       leading={<RowIcon icon={Folder} />}
       supportingText={value}
+      disabled={!available}
       onPress={() =>
         router.push({
           pathname: "/agent-info/[agentId]/folders",

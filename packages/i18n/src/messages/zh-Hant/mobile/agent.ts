@@ -766,7 +766,6 @@ export const messages = {
   "mobile.agent.instructionsFile.readFailed": "無法讀取指令檔案。",
   "mobile.agent.instructionsFile.loading": "正在載入指令檔案…",
   "mobile.agent.instructionsFile.unsupported": "此主機無法從遠端裝置編輯指令檔案。",
-  "mobile.agent.edit.offlineBody": "伺服器連線後即可更改。你的修改會保留到你關閉此頁面為止。",
   "mobile.agent.runtime.modelsFailed": "無法載入模型。",
   "mobile.agent.record.changeFailedTitle": "無法更改自動化任務",
   "mobile.agent.record.resultDestination.saveFailedTitle": "無法更改回答的傳送位置",

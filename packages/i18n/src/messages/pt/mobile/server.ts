@@ -568,6 +568,7 @@ export const messages = {
   "mobile.server.settings.dataSection": "Dados",
   "mobile.server.settings.peopleSection": "Pessoas",
   "mobile.server.settings.moveSection": "Importação e transferência",
+  "mobile.server.settings.manageSection": "Gerenciar",
   "mobile.server.settings.serverSection": "Servidor",
   "mobile.server.settings.timezone": "Fuso horário",
   "mobile.server.settings.timezoneAutomatic": "Automático",
@@ -621,17 +622,13 @@ export const messages = {
   "mobile.server.settings.voiceModelDownload": "Baixar",
   "mobile.server.settings.voiceModelCancel": "Parar download",
   "mobile.server.settings.voiceModelRemove": "Remover",
-  "mobile.server.settings.keySection": "Chave do servidor",
-  "mobile.server.settings.keyChanged": "Última alteração",
+  "mobile.server.settings.keyChanged": "Última alteração da chave",
   "mobile.server.settings.keyChange": "Alterar chave",
   "mobile.server.settings.keyChanging": "Alterando a chave…",
   "mobile.server.settings.keyConfirmTitle": "Alterar a chave de {name}?",
   "mobile.server.settings.keyConfirmBody":
     "O servidor cria uma chave nova. A chave atual e a nova assinam a alteração, então os apps pareados continuam pareados e passam para a chave nova ao se conectar de novo. Links do Mobile Connect de antes da alteração param de funcionar. Faça isso se o arquivo de chave do servidor foi copiado ou exposto.",
   "mobile.server.settings.keyConfirm": "Alterar",
-  "mobile.server.settings.keyDescription":
-    "Altere a chave se o arquivo de chave do servidor foi copiado ou exposto. Os membros continuam pareados.",
-  "mobile.server.settings.keySigned": "A chave anterior e a chave nova assinaram esta alteração.",
   "mobile.server.settings.keyChangedNow":
     "Chave do servidor alterada. Os apps dos membros passam para a chave nova ao se conectar de novo.",
   "mobile.server.settings.keyFollowing":
