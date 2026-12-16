@@ -148,7 +148,7 @@ export function ThreadTabs(props: ThreadHeaderProps) {
       for (const tab of element.querySelectorAll("[data-outside]")) tab.removeAttribute("data-outside");
     };
     const markOutsideTabs = () => {
-      if (element.querySelector(":focus-visible")) {
+      if (drag?.moving || element.querySelector(":focus-visible")) {
         showAllTabs();
         return;
       }
@@ -346,6 +346,7 @@ export function ThreadTabs(props: ThreadHeaderProps) {
       if (!current.moving) {
         if (Math.hypot(current.x - current.startX, event.clientY - current.startY) < DRAG_START) return;
         current.moving = true;
+        showAllTabs();
         element.setAttribute("data-dragging", "");
         element.querySelector(`[data-thread-id="${CSS.escape(current.id)}"]`)?.setAttribute("data-dragged", "");
         current.frame = requestAnimationFrame(autoScroll);
