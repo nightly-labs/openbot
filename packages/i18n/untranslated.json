@@ -1569,6 +1569,23 @@
     "tr",
     "zh"
   ],
+  "error.backend.mcpHtmlLogin": ["ar", "de", "es", "fr", "he", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
+  "error.backend.mcpHtmlLoginRejected": [
+    "ar",
+    "de",
+    "es",
+    "fr",
+    "he",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "ru",
+    "th",
+    "tr",
+    "zh"
+  ],
   "error.backend.mcpOAuthRequestRefused": [
     "ar",
     "de",
@@ -5602,6 +5619,23 @@
     "tr",
     "zh"
   ],
+  "mobile.server.incomingMcp.noActivity": [
+    "ar",
+    "de",
+    "es",
+    "fr",
+    "he",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "ru",
+    "th",
+    "tr",
+    "zh"
+  ],
   "mobile.server.incomingMcp.noAgents": [
     "ar",
     "de",
@@ -5620,23 +5654,6 @@
     "zh"
   ],
   "mobile.server.incomingMcp.noAgentsMatch": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "mobile.server.incomingMcp.noActivity": [
     "ar",
     "de",
     "es",
