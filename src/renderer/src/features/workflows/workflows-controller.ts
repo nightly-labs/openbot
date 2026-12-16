@@ -27,6 +27,7 @@ import {
 import type { AppTextKey } from "@openbot/i18n";
 import { toast } from "@openbot/ui";
 import type { WorkflowCanvasProps } from "@openbot/ui/features/workflows/WorkflowCanvas";
+import { showWorkflowDeleteToast } from "@openbot/ui/features/workflows/WorkflowDeleteUndoToast";
 import type { WorkflowCanvasTabs } from "@openbot/ui/features/workflows/WorkflowTabs";
 import type { WorkflowBuild } from "@openbot/ui/features/workflows/workflow-build";
 import {
@@ -244,6 +245,12 @@ export function createWorkflowsController(
   const [opening, setOpening] = createSignal<string>();
   const [updating, setUpdating] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
+  const [deleting, setDeleting] = createSignal<ReadonlySet<string>>(new Set());
+  const [none, setNone] = createSignal(false);
+  const shownSummaries = createMemo(() => {
+    const hidden = deleting();
+    return hidden.size === 0 ? summaries() : summaries().filter((summary) => !hidden.has(summary.id));
+  });
   const playBuild = (workflowId: string, agentId: string, before: WorkflowGraph | null) =>
     setBuild((last) => ({ key: (last?.key ?? 0) + 1, workflowId, agentId, before }));
 
@@ -489,6 +496,7 @@ export function createWorkflowsController(
     const ticket = ++opens;
     current = workflowId;
     limit = RUN_PAGE;
+    setNone(false);
     const known = cached(workflowId);
     if (known) show(known);
     await readOpening(workflowId, ticket, listed);
@@ -639,8 +647,9 @@ export function createWorkflowsController(
   );
   const shownTabs = () => {
     const open = stored()?.detail.summary.id;
+    const hidden = deleting();
     const known = new Set(summaries().map((summary) => summary.id));
-    return tabIds().filter((id) => id === open || known.has(id));
+    return tabIds().filter((id) => !hidden.has(id) && (id === open || known.has(id)));
   };
   const closeTabs = (keep: (id: string, index: number) => boolean, fallback: string) => {
     const ids = shownTabs();
@@ -909,6 +918,7 @@ export function createWorkflowsController(
     const stopSpots = host.onSpot(receiveSpot);
     window.addEventListener("focus", onFocus);
     window.addEventListener("pagehide", leaveSpot);
+    window.addEventListener("pagehide", keepPendingDeletes);
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       stop();
@@ -918,9 +928,11 @@ export function createWorkflowsController(
       stopSpotSweep();
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("pagehide", leaveSpot);
+      window.removeEventListener("pagehide", keepPendingDeletes);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       if (refreshTimer !== undefined) clearTimeout(refreshTimer);
       flush();
+      keepPendingDeletes();
       disposed = true;
     };
   });
@@ -954,8 +966,7 @@ export function createWorkflowsController(
       await load(found.id, list);
       return;
     }
-    const created = await writes.then(() => host.workflows.create({ title: t("workflow.canvas.untitled") }));
-    if (ticket === opens) await load(created.summary.id);
+    showNone();
   };
   void Promise.resolve()
     .then(openFirst)
@@ -966,7 +977,7 @@ export function createWorkflowsController(
   createEffect(
     () => requested?.workflowId(),
     (workflowId) => {
-      if (workflowId === undefined || current === "") return;
+      if (workflowId === undefined || (current === "" && !untrack(none))) return;
       requested?.taken();
       if (workflowId === current) return;
       flush();
@@ -1046,6 +1057,88 @@ export function createWorkflowsController(
     },
   };
 
+  const showDeleting = (workflowId: string, hidden: boolean) =>
+    setDeleting((ids) => {
+      const next = new Set(ids);
+      if (hidden) next.add(workflowId);
+      else next.delete(workflowId);
+      return next;
+    });
+  const dropSummary = (workflowId: string) => {
+    const list = summaries().filter((summary) => summary.id !== workflowId);
+    library = list;
+    setSummaries(list);
+    pruneTabs(list);
+    const entry = hostKey === undefined ? undefined : cache.get(hostKey);
+    if (!entry) return;
+    entry.library = list;
+    entry.workflows.delete(workflowId);
+  };
+  const showNone = () => {
+    opens += 1;
+    current = "";
+    closePreview();
+    setStored(undefined);
+    setNone(true);
+  };
+  const workflowAfter = (workflowId: string) => {
+    const listed = untrack(shownSummaries);
+    const rest = listed.filter((summary) => summary.id !== workflowId);
+    const ids = untrack(shownTabs);
+    const at = ids.indexOf(workflowId);
+    const neighbor = [...ids.slice(at + 1), ...ids.slice(0, Math.max(at, 0)).reverse()].find((id) =>
+      rest.some((summary) => summary.id === id),
+    );
+    const index = listed.findIndex((summary) => summary.id === workflowId);
+    return neighbor ?? rest[Math.min(Math.max(index, 0), rest.length - 1)]?.id;
+  };
+  const commitDelete = (workflowId: string) => {
+    queued(() => tracked("delete", () => host.workflows.delete(workflowId))).then(
+      () => {
+        dropSummary(workflowId);
+        showDeleting(workflowId, false);
+      },
+      () => {
+        showDeleting(workflowId, false);
+        if (!disposed && untrack(none)) open(workflowId);
+      },
+    );
+  };
+  let keepDeletes: (() => void)[] = [];
+  const keepPendingDeletes = () => {
+    const keeps = keepDeletes;
+    keepDeletes = [];
+    for (const keep of keeps) keep();
+  };
+  const removeWorkflow = (workflowId: string) => {
+    flush();
+    keepPendingDeletes();
+    const shown = stored()?.detail.summary;
+    const title =
+      (shown?.id === workflowId ? shown.title : undefined) ??
+      untrack(summaries).find((summary) => summary.id === workflowId)?.title ??
+      "";
+    const next = workflowAfter(workflowId);
+    const wasOpen = workflowId === current;
+    showDeleting(workflowId, true);
+    if (wasOpen) {
+      if (next === undefined) showNone();
+      else open(next);
+    }
+    const keep = showWorkflowDeleteToast(title, {
+      onUndo: () => {
+        keepDeletes = keepDeletes.filter((entry) => entry !== keep);
+        showDeleting(workflowId, false);
+        if (!disposed && (wasOpen || current === "")) open(workflowId);
+      },
+      onKeep: () => {
+        keepDeletes = keepDeletes.filter((entry) => entry !== keep);
+        commitDelete(workflowId);
+      },
+    });
+    keepDeletes.push(keep);
+  };
+
   const props: WorkflowsControllerProps = {
     get resetKey() {
       return resetKey();
@@ -1063,7 +1156,7 @@ export function createWorkflowsController(
       return preview();
     },
     get library() {
-      return summaries();
+      return shownSummaries();
     },
     tabs,
     onSpot: reportSpot,
@@ -1177,26 +1270,7 @@ export function createWorkflowsController(
         return queued(() => host.workflows.exportFile(workflowId));
       };
     },
-    onDelete: (workflowId) => {
-      flush();
-      return queued(async () => {
-        const before = await host.workflows.list();
-        const index = before.findIndex((summary) => summary.id === workflowId);
-        await tracked("delete", () => host.workflows.delete(workflowId));
-        if (hostKey !== undefined) cache.get(hostKey)?.workflows.delete(workflowId);
-        if (disposed || workflowId !== current) return;
-        const rest = before.filter((summary) => summary.id !== workflowId);
-        const ids = untrack(shownTabs);
-        const at = ids.indexOf(workflowId);
-        const neighbor = [...ids.slice(at + 1), ...ids.slice(0, Math.max(at, 0)).reverse()].find((id) =>
-          rest.some((summary) => summary.id === id),
-        );
-        const next = neighbor ?? rest[Math.min(Math.max(index, 0), rest.length - 1)]?.id;
-        const opened = next ?? (await host.workflows.create({ title: t("workflow.canvas.untitled") })).summary.id;
-        closePreview();
-        await load(opened);
-      });
-    },
+    onDelete: removeWorkflow,
   };
 
   const uploadPicture = (file: File) =>
@@ -1210,6 +1284,7 @@ export function createWorkflowsController(
 
   return {
     detail: () => stored()?.detail,
+    none,
     failed,
     places,
     channels,

@@ -15,6 +15,7 @@ import {
 import { Spinner } from "@openbot/ui";
 import { providerAvailability, providerTurnedOff } from "@openbot/ui/components/provider-model-options";
 import { WorkflowCanvas } from "@openbot/ui/features/workflows/WorkflowCanvas";
+import { WorkflowsEmpty } from "@openbot/ui/features/workflows/WorkflowsEmpty";
 import type { WorkflowAgentProgress } from "@openbot/ui/features/workflows/workflow-board";
 import {
   WORKFLOW_FEATURES_V1,
@@ -331,11 +332,20 @@ export function WorkflowsCanvas(props: {
     <Show
       when={workflows.detail()}
       fallback={
-        <main class="window-page workflows-notice">
-          <Show when={!workflows.failed()}>
-            <Spinner size="lg" label={t("workflow.canvas.opening")} />
-          </Show>
-        </main>
+        <Show
+          when={workflows.none()}
+          fallback={
+            <main class="window-page workflows-notice">
+              <Show when={!workflows.failed()}>
+                <Spinner size="lg" label={t("workflow.canvas.opening")} />
+              </Show>
+            </main>
+          }
+        >
+          <main class="window-page workflows-notice wfn-stage wfn-canvas" data-frame="window">
+            <WorkflowsEmpty onCreate={() => void workflows.props.onCreate({ title: t("workflow.canvas.untitled") })} />
+          </main>
+        </Show>
       }
     >
       {(workflow) => (
