@@ -168,7 +168,8 @@ export function AgentRuntimeFields({
   const providerChoices = Array.from(
     new Set(models.data?.filter((option) => !isCustom(option)).map((option) => option.provider)),
   );
-  const hasCustomChoice = customSelected || Boolean(models.data?.some(isCustom));
+  const hasCustomChoice =
+    customSelected || Boolean(models.data?.some((option) => option.listing !== "kept" && isCustom(option)));
   const ownModels = accounts.find((account) => account.id === accountId)?.models ?? [];
   const accountModels = poolModels.length ? [...ownModels, ...poolModels] : ownModels;
   const options = withAccountModels(models.data?.filter((option) => option.provider === provider) ?? [], accountModels);
@@ -238,7 +239,11 @@ export function AgentRuntimeFields({
                       : option.provider === value && !isCustom(option)),
                 );
                 if (next)
-                  onChange({ provider: next.provider, model: next.id, reasoningEffort: next.defaultReasoningEffort });
+                  onChange({
+                    ...(next.provider === provider ? {} : { provider: next.provider }),
+                    model: next.id,
+                    reasoningEffort: next.defaultReasoningEffort,
+                  });
               }}
             />
           }
