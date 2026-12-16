@@ -4,6 +4,8 @@ import {
   type AgentSummary,
   type Channel,
   CRM_LIMITS,
+  type CrmCustomer,
+  type CrmCustomerPage,
   DASHBOARD_LIMITS,
   graphAgentIds,
   LIBRARY_FOLDER_LIMITS,
@@ -815,10 +817,20 @@ export function registerMcpActions(host: McpActionHost, { grant, sender, registe
         return { cardId, revision: updated.revision };
       }),
   );
+  const allCustomers = Effect.fn("OpenBotMcp.allCustomers")(function* () {
+    const customers: CrmCustomer[] = [];
+    let after: number | null = null;
+    do {
+      const page: CrmCustomerPage = yield* crm.customers(after === null ? {} : { after });
+      customers.push(...page.customers);
+      after = page.next;
+    } while (after !== null);
+    return customers;
+  });
   register("crm", "list_customers", "List shared CRM customer names and statuses.", {}, false, () =>
     Effect.gen(function* () {
       if (!(yield* crm.settings()).enabled || (!linked && !selected.size)) return { customers: [] };
-      const customers = linked ? (yield* crm.customers({})).customers : yield* crm.customersByIds([...selected]);
+      const customers = linked ? yield* allCustomers() : yield* crm.customersByIds([...selected]);
       const ids = new Set(visibleAgents().map((item) => item.id));
       return {
         customers: customers
