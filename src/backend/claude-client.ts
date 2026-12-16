@@ -4456,7 +4456,7 @@ function rememberClaudeModelScopedNames(value: unknown): void {
     if (isDynamicRecord(bucket) && isString(bucket.display_name)) claudeModelScopedNames.add(bucket.display_name);
 }
 
-function claudeHasOwnWeeklyLimit(model: string | null): boolean {
+export function claudeHasOwnWeeklyLimit(model: string | null): boolean {
   const modelWords = claudeNameWords(model ?? "");
   return [...claudeModelScopedNames].some((name) => claudeBucketCoversModel(name, modelWords));
 }

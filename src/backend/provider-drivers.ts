@@ -55,7 +55,7 @@ import type { AgentClient } from "./agent-client";
 import { ANTIGRAVITY_TOKEN_FILE, importAntigravityToken, readAntigravityEmail } from "./antigravity-token-import";
 import { readAntigravityUsage } from "./antigravity-usage";
 import { CodexAppServerClient } from "./app-server-client";
-import { ClaudeAgentClient } from "./claude-client";
+import { ClaudeAgentClient, claudeHasOwnWeeklyLimit } from "./claude-client";
 import { claudeUserConfigDirectory } from "./claude-user-config";
 import {
   type AgentCliInfo,
@@ -225,6 +225,7 @@ export interface ProviderHomeAccountSupport {
   };
   supports?(cli: AgentCliInfo): boolean;
   readonly usageLeavesSession?: boolean;
+  readonly modelHasOwnUsageWindow?: (model: string) => boolean;
   readonly readIdleUsage?: (
     cli: AgentCliInfo,
     context: ProviderClientContext,
@@ -916,6 +917,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       codeSignIn: { flow: "paste", command: CLAUDE_CODE_SIGN_IN },
       signOut: { argv: ["auth", "logout"], env: CLAUDE_COMMAND_ENV, timeoutMs: 30_000 },
       keyAccount: { variable: "ANTHROPIC_API_KEY", checkKey: checkAnthropicApiKey },
+      modelHasOwnUsageWindow: claudeHasOwnWeeklyLimit,
     },
     catalog: { modelName: claudeModelName, modelFields: serviceTierFields },
     resolveCli: resolveClaudeCli,

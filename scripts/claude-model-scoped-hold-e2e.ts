@@ -61,6 +61,7 @@ const { normalizeAccountUsage } = await import("../src/backend/agent/account-usa
 const { UsageLimitGate } = await import("../src/backend/agent/usage-limit-gate");
 const { AgentStore } = await import("../src/backend/agent-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
+const { ProviderAccounts } = await import("../src/backend/agent/provider-accounts");
 
 interface FakeWindow {
   utilization: number;
@@ -193,6 +194,15 @@ try {
 
   const blindHaiku = await readerCase("model_scoped absent for Haiku", HAIKU, shared());
   check("an absent model_scoped keeps a Haiku reading known", [blindHaiku.usedPercent, blindHaiku.unknown], [2, false]);
+
+  const accounts = ProviderAccounts.support("claude");
+  const ownWindow = (model: string) =>
+    accounts && "modelHasOwnUsageWindow" in accounts ? (accounts.modelHasOwnUsageWindow?.(model) ?? false) : false;
+  check(
+    "extra Claude accounts know that Fable has its own usage window",
+    [ownWindow(FABLE), ownWindow(HAIKU)],
+    [true, false],
+  );
 
   answer = { rate_limits_available: true, rate_limits: { ...shared(), model_scoped: [bucket("Fable", 100, 72)] } };
   const namedReset = Math.floor(Date.now() / 1_000) + 72 * 3_600;

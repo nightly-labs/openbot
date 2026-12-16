@@ -897,9 +897,10 @@ export class ProviderAccounts {
       });
     const kept = this.#usage.get(accountId)?.limit;
     const quota = kept && usageQuotaForModel(kept, model);
-    return {
-      limits: kept && quota ? [{ ...kept, primary: quota.primary, secondary: quota.secondary }] : [],
-    } satisfies AccountUsage;
+    const limits = kept && quota ? [{ ...kept, primary: quota.primary, secondary: quota.secondary }] : [];
+    return homeSupport(provider)?.modelHasOwnUsageWindow?.(model)
+      ? ({ limits, modelWindowUnknown: true } satisfies ModelAccountUsage)
+      : ({ limits } satisfies ModelAccountUsage);
   }).bind(this);
 
   readonly usageResets = Effect.fn("ProviderAccounts.usageResets")(function* (
