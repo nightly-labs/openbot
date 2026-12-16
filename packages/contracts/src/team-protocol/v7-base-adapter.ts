@@ -69,6 +69,7 @@ export function encodeTeamProtocolV7BaseCurrentEvent(
     subagents?: boolean;
     promptMultiSelect?: boolean;
     videoGeneration?: boolean;
+    remoteSender?: boolean;
   } = {},
 ): string | null {
   if (event.type === "turn-progress") return JSON.stringify(toWireAgentKeys(copyJsonValue(event)));

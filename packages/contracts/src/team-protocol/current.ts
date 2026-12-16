@@ -266,6 +266,7 @@ import { QUEUE_WELCOME_CAPABILITY } from "./queue-welcome-v1";
 import { QUIET_TURN_CAPABILITY } from "./quiet-turn-v1";
 import { TEAM_REASONING_EFFORTS_CAPABILITY } from "./reasoning-efforts-v1";
 import { TEAM_PERSISTENT_REASONING_CAPABILITY } from "./reasoning-efforts-v2";
+import { REMOTE_AGENT_BRIDGE_CAPABILITY } from "./remote-agent-bridge-v1";
 import { REMOTE_CHAT_CONTENT_CAPABILITY } from "./remote-chat-content-v1";
 import { teamRoutePathname } from "./route-pathname";
 import { ROUTINE_CALENDAR_CAPABILITY } from "./routine-calendar-v1";
@@ -587,6 +588,7 @@ export {
   PUSH_NOTIFICATION_THREADS_CAPABILITY,
   PUSH_NOTIFICATIONS_CAPABILITY,
   QUIET_TURN_CAPABILITY,
+  REMOTE_AGENT_BRIDGE_CAPABILITY,
   ROUTINE_CALENDAR_CAPABILITY,
   ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY,
   ROUTINE_CHECK_SCRIPTS_CAPABILITY,
@@ -1129,6 +1131,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY, V10],
   [WORKFLOWS_CONCURRENCY_CAPABILITY, V10],
   [ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY, V10],
+  [REMOTE_AGENT_BRIDGE_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

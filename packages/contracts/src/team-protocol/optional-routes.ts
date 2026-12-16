@@ -172,6 +172,7 @@ import { PUSH_NOTIFICATION_THREADS_CODECS } from "./push-notification-threads-v1
 import { PUSH_NOTIFICATION_VOICE_CALL_CODECS } from "./push-notification-voice-call-v1";
 import { ANDROID_PUSH_NOTIFICATIONS_CODECS } from "./push-notifications-android-v1";
 import { PUSH_NOTIFICATIONS_CODECS } from "./push-notifications-v1";
+import { REMOTE_AGENT_BRIDGE_CODECS } from "./remote-agent-bridge-v1";
 import { REMOTE_CHAT_CONTENT_CODECS } from "./remote-chat-content-v1";
 import { teamRoutePathname } from "./route-pathname";
 import { ROUTINE_CALENDAR_CODECS } from "./routine-calendar-v1";
@@ -278,6 +279,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...HOST_SHARED_INSTRUCTIONS_CODECS,
   ...HOST_KEY_ROTATION_CODECS,
   ...LOCAL_SERVERS_CODECS,
+  ...REMOTE_AGENT_BRIDGE_CODECS,
   ...AGENT_MEMORY_LIMIT_CODECS,
   ...MEMORY_REVIEW_CODECS,
   ...SKILL_LEARNING_CODECS,

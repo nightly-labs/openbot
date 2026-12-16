@@ -391,6 +391,7 @@ import {
   teamPeerReasoningEfforts,
   withPeerReasoningEfforts,
 } from "@openbot/contracts/team-protocol/reasoning-efforts-v2";
+import { REMOTE_AGENT_BRIDGE_CAPABILITY } from "@openbot/contracts/team-protocol/remote-agent-bridge-v1";
 import {
   REMOTE_CHAT_CONTENT_CAPABILITY,
   REMOTE_CHAT_CONTENT_EVENT,
@@ -710,6 +711,11 @@ import { routeProviderUsageReset } from "./team-api/route-provider-usage-reset";
 import { routeProviderUse } from "./team-api/route-provider-use";
 import { routeProviders } from "./team-api/route-providers";
 import { routePushNotifications } from "./team-api/route-push-notifications";
+import {
+  remoteAgentBridgePeerPath,
+  routeRemoteAgentBridge,
+  routeRemoteAgentBridgePeer,
+} from "./team-api/route-remote-agent-bridge";
 import { routeRemoteChatContent } from "./team-api/route-remote-chat-content";
 import { routeRemoteScreen } from "./team-api/route-remote-screen";
 import { routeRoutineCalendar, routeRoutineCalendarWorkflows } from "./team-api/route-routine-calendar";
@@ -1689,6 +1695,19 @@ export class TeamApiServer {
         return this.#json(response, 200, result);
       }
 
+      if (remoteAgentBridgePeerPath(url.pathname)) {
+        await routeRemoteAgentBridgePeer(
+          request,
+          url.pathname,
+          request.socket.remoteAddress ?? "local",
+          this.#options.admin,
+          (status, value) => {
+            this.#json(response, status, value);
+          },
+        );
+        return;
+      }
+
       const token = bearerToken(request.headers.authorization);
       const authenticated = token ? this.#options.store.authenticateSession(token) : null;
       if (!authenticated || !token) {
@@ -1960,6 +1979,7 @@ export class TeamApiServer {
       if ((await routeHostSharedInstructions(context, this.#options.admin)) === "handled") return;
       if ((await routeHostKeyRotation(context, this.#options.admin)) === "handled") return;
       if ((await routeLocalServers(context, this.#options.admin)) === "handled") return;
+      if ((await routeRemoteAgentBridge(context, this.#options.admin)) === "handled") return;
       if ((await routeAgentMemoryLimit(context, this.#options.admin)) === "handled") return;
       if ((await routeMemoryReview(context, this.#options.admin)) === "handled") return;
       if ((await routeSkillLearning(context, this.#options.admin)) === "handled") return;
@@ -3940,6 +3960,7 @@ export class TeamApiServer {
           return this.#options.channels !== undefined;
         if (capability === "remote-desktop-setup")
           return this.#options.remoteScreen?.checkSetup !== undefined && this.#options.remoteScreen?.test !== undefined;
+        if (capability === REMOTE_AGENT_BRIDGE_CAPABILITY) return this.#options.admin?.remoteAgentBridge !== undefined;
         if (capability === MCP_SERVERS_CAPABILITY) return this.#options.mcpServers !== undefined;
         if (capability === ATTACHMENT_PREVIEW_CAPABILITY) return this.#options.attachmentPreviews !== undefined;
         if (capability === ATTACHMENT_THUMBHASH_CAPABILITY)

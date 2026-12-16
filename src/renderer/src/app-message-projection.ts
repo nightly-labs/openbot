@@ -140,6 +140,7 @@ export function toAgentMessage(message: ConversationMessage, ownerAgentId?: stri
     ...(message.uiBlock ? { uiBlock: message.uiBlock } : {}),
     ...(message.nearPayment ? { nearPayment: message.nearPayment } : {}),
     ...(message.exchange === undefined ? {} : { exchange: message.exchange }),
+    ...(message.remoteSender === undefined ? {} : { remoteSender: message.remoteSender }),
     ...(message.reaction === undefined ? {} : { reaction: message.reaction }),
     reactions:
       message.reactions ?? (message.reaction ? [{ emoji: message.reaction, actor: { kind: "user" as const } }] : []),

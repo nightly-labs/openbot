@@ -175,6 +175,7 @@ import {
   isRecord,
   PROVIDER_STOPPED_WAITING,
 } from "../protocol";
+import { parseRemoteAgentId } from "../remote-agent-bridge";
 import { handleRoutineFlowTool, type RoutineFlowTools } from "../routine-flows/routine-flow-tools";
 import type { StoredStateFailure } from "../stored-state-effects";
 import { type VaultItems, vaultClosedText } from "../vault-items";
@@ -556,6 +557,18 @@ const MAC_PERMISSION_NAMES: Record<MacPermissionId, string> = {
 
 export interface OpenBotToolRouterHooks {
   listAgents(): AgentSummary[];
+  remoteAgents?: {
+    list(): Effect.Effect<{ id: string; name: string }[], ToolOperationFailed>;
+    deliver(input: {
+      senderAgentId: string;
+      senderAgentName: string;
+      recipients: { linkId: string; agentId: string }[];
+      text: string;
+      paths: string[];
+      replyToMessageId: string | null;
+      expectsReply?: boolean;
+    }): Effect.Effect<{ messageIds: string[] }, ToolOperationFailed>;
+  };
   listModels(): AgentModelOption[];
   hiddenModels?(provider: AgentProvider): ReadonlySet<string> | undefined;
   agentModels(choice: Pick<AgentModelChoice, "provider" | "providerAccountId">): AgentModelOption[];
@@ -2873,6 +2886,7 @@ export class OpenBotToolRouter {
     if (params.tool === "list_agents") {
       const unresolved = this.#mailbox.unresolvedAgentIds();
       const openWaits = this.#waits.countByAgent();
+      const remoteListed = this.#hooks.remoteAgents ? yield* this.#hooks.remoteAgents.list() : [];
       const requesterIds = this.#memberRequesters(senderAgentId, params.turnId);
       const agents = this.#reachableAgents(senderAgentId, requesterIds).map((agent) => {
         const deliveries = this.#mailbox.listQueue(agent.id).deliveries;
@@ -2902,7 +2916,19 @@ export class OpenBotToolRouter {
           ...(openWaits.has(agent.id) ? { openWaits: openWaits.get(agent.id) } : {}),
         };
       });
-      return openBotToolResult({ agents });
+      return openBotToolResult({
+        agents: [
+          ...agents,
+          ...remoteListed.map((agent) => ({
+            id: agent.id,
+            name: agent.name,
+            title: "",
+            description: "",
+            status: "ready" as const,
+            queuedMessages: 0,
+          })),
+        ],
+      });
     }
 
     if (params.tool === "list_models") {
@@ -4934,10 +4960,17 @@ export class OpenBotToolRouter {
         throw new Error("Duplicate recipients are not allowed.");
       }
       if (recipientValues.includes(senderAgentId)) throw new Error("An agent cannot message itself.");
+      const remoteRecipients: { linkId: string; agentId: string }[] = [];
+      const localRecipients: string[] = [];
+      for (const recipient of recipientValues) {
+        const remote = parseRemoteAgentId(recipient);
+        if (remote) remoteRecipients.push(remote);
+        else localRecipients.push(recipient);
+      }
       const requesterIds = this.#memberRequesters(senderAgentId, params.turnId);
       const agents = this.#reachableAgents(senderAgentId, requesterIds);
       const known = new Map(agents.map((agent) => [agent.id, agent]));
-      for (const recipient of recipientValues) {
+      for (const recipient of localRecipients) {
         const agent = known.get(recipient);
         if (!agent)
           throw new Error(
@@ -5014,11 +5047,36 @@ export class OpenBotToolRouter {
       const taskId = answerTaskId && this.#tasks.threadId(answerTaskId) !== null ? answerTaskId : undefined;
       const messaging = this.#mailbox.answerReturn(answeredRequestIds, recipientValues);
       const text = params.arguments.text;
+      const senderName = agents.find((agent) => agent.id === senderAgentId)?.name ?? senderAgentId;
+      const remoteSent =
+        remoteRecipients.length === 0
+          ? null
+          : yield* this.#hooks.remoteAgents?.deliver({
+              senderAgentId,
+              senderAgentName: senderName,
+              recipients: remoteRecipients,
+              text,
+              paths,
+              replyToMessageId: replyTo,
+              ...(expectsReply === undefined ? {} : { expectsReply }),
+            }) ??
+              Effect.fail(new ToolOperationFailed({ cause: new Error("This host cannot message a linked server.") }));
+      if (localRecipients.length === 0) {
+        return {
+          success: true,
+          contentItems: [
+            {
+              type: "inputText",
+              text: JSON.stringify({ messageIds: remoteSent?.messageIds ?? [], deliveries: [] }),
+            },
+          ],
+        };
+      }
       const receipt = yield* this.#mailbox
         .enqueue({
           sender: { kind: "agent", agentId: senderAgentId },
           ...(requesterIds.length > 0 ? { requesterIds } : {}),
-          recipientAgentIds: recipientValues,
+          recipientAgentIds: localRecipients,
           text,
           sourcePaths: paths,
           replyToMessageId: replyTo,

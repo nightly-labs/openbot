@@ -123,6 +123,10 @@ import { MESSAGE_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/messag
 import { NEAR_WALLET_CAPABILITY } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import { OWNER_TRANSFER_CAPABILITY } from "@openbot/contracts/team-protocol/owner-transfer-v1";
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-v1";
+import {
+  REMOTE_AGENT_BRIDGE_CAPABILITY,
+  REMOTE_AGENT_BRIDGE_ROUTES,
+} from "@openbot/contracts/team-protocol/remote-agent-bridge-v1";
 import { REMOTE_CHAT_CONTENT_CAPABILITY } from "@openbot/contracts/team-protocol/remote-chat-content-v1";
 import { ROUTINE_RECOVERY_CAPABILITY } from "@openbot/contracts/team-protocol/routine-recovery-v1";
 import { ROUTINE_RUN_PLACE_CAPABILITY } from "@openbot/contracts/team-protocol/routine-run-place-v1";
@@ -412,6 +416,14 @@ import type { HostMemoryLimitCalls } from "../servers/ServerMemoryLimitSetting";
 import type { HostMemoryReviewCalls } from "../servers/ServerMemoryReviewSetting";
 import type { OwnerTransferCalls } from "../servers/ServerOwnerTransferSection";
 import { refreshMissingPlanDates, ServerPlanReminder } from "../servers/ServerPlanReminder";
+import {
+  decodeBridgeInvite,
+  decodeBridgeInvites,
+  decodeBridgeLink,
+  decodeBridgeLinks,
+  decodeBridgeReachStatus,
+  type RemoteAgentBridgeCalls,
+} from "../servers/ServerRemoteAgentsSection";
 import type { HostAgentAccessCalls } from "../servers/ServerRolesSection";
 import type { ServerHostedSitesOptions, ServerSettingsSection } from "../servers/ServerSettingsModal";
 import type { HostSharedInstructionsCalls } from "../servers/ServerSharedInstructionsSetting";
@@ -2079,6 +2091,28 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       runTeamEffect(
         setHostUpdateEarlyAccess(hostRequest(serverId), earlyAccess).pipe(Effect.mapError((error) => error.cause)),
       ),
+  };
+  const remoteAgentBridgeCalls: RemoteAgentBridgeCalls = {
+    list: async (serverId) => {
+      const request = hostRequest(serverId);
+      const invites = await request("POST", REMOTE_AGENT_BRIDGE_ROUTES.invites, decodeBridgeInvites, {});
+      const links = await request("POST", REMOTE_AGENT_BRIDGE_ROUTES.links, decodeBridgeLinks, {});
+      return { invites, links };
+    },
+    reachStatus: (serverId) =>
+      hostRequest(serverId)("POST", REMOTE_AGENT_BRIDGE_ROUTES.reachStatus, decodeBridgeReachStatus, {}),
+    prepareReach: (serverId) =>
+      hostRequest(serverId)("POST", REMOTE_AGENT_BRIDGE_ROUTES.prepareReach, decodeBridgeReachStatus, {}),
+    createInvite: (serverId) =>
+      hostRequest(serverId)("POST", REMOTE_AGENT_BRIDGE_ROUTES.createInvite, decodeBridgeInvite, {}),
+    revokeInvite: async (inviteId, serverId) => {
+      await hostRequest(serverId)("POST", REMOTE_AGENT_BRIDGE_ROUTES.revokeInvite, () => undefined, { inviteId });
+    },
+    redeem: (code, serverId) =>
+      hostRequest(serverId)("POST", REMOTE_AGENT_BRIDGE_ROUTES.redeem, decodeBridgeLink, { code }),
+    revokeLink: async (linkId, serverId) => {
+      await hostRequest(serverId)("POST", REMOTE_AGENT_BRIDGE_ROUTES.revokeLink, () => undefined, { linkId });
+    },
   };
   const hostUpdateEarlyAccess = () =>
     workspace.state.capabilities.includes(HOST_UPDATE_EARLY_ACCESS_CAPABILITY) && serverRoleCanAdminister(server());
@@ -4452,6 +4486,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         providers={providerSettings()}
                         hostUpdate={{ calls: hostUpdateCalls, earlyAccess: hostUpdateEarlyAccess() }}
                         hostTimezone={{ calls: hostTimezoneCalls }}
+                        remoteAgentBridge={
+                          workspace.state.capabilities.includes(REMOTE_AGENT_BRIDGE_CAPABILITY)
+                            ? remoteAgentBridgeCalls
+                            : undefined
+                        }
                         hostVoiceModel={{ calls: hostVoiceModelCalls }}
                         geminiLiveKey={{ calls: geminiLiveKeyCalls }}
                         hostSignalHome={{ calls: hostSignalHomeCalls }}

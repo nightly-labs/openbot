@@ -120,6 +120,7 @@ import type { ServerMemoryReviewOptions } from "./ServerMemoryReviewSetting";
 import { createServerMemorySection } from "./ServerMemorySection";
 import { createServerOwnerTransferSection, type OwnerTransferCalls } from "./ServerOwnerTransferSection";
 import { type ServerPersonalityOptions, ServerPersonalitySetting } from "./ServerPersonalitySetting";
+import { type RemoteAgentBridgeCalls, ServerRemoteAgentsSection } from "./ServerRemoteAgentsSection";
 import { createServerRolesSection, type ServerAgentAccessOptions } from "./ServerRolesSection";
 import { type ServerRoutineFeedOptions, ServerRoutineFeedPanel } from "./ServerRoutineFeedPanel";
 import {
@@ -181,6 +182,7 @@ export interface ServerSettingsModalProps {
   hostVoiceModel?: ServerVoiceModelOptions | undefined;
   geminiLiveKey?: ServerGeminiLiveKeyOptions | undefined;
   hostSignalHome?: ServerSignalHomeOptions | undefined;
+  remoteAgentBridge?: RemoteAgentBridgeCalls | undefined;
   hostTurnLimits?: ServerTurnLimitsOptions | undefined;
   hostAgentLimit?: ServerAgentLimitOptions | undefined;
   mediaApprovalCredits?: ServerMediaApprovalOptions | undefined;
@@ -248,8 +250,19 @@ export type ServerSettingsSection =
   | "transfer"
   | "routines"
   | "browser-profiles"
-  | "experimental";
+  | "experimental"
+  | "remote-agents";
 type Section = ServerSettingsSection;
+
+const desktopRemoteAgentBridgeCalls: RemoteAgentBridgeCalls = {
+  list: (serverId) => window.openbot.remoteAgentBridge.list(serverId),
+  reachStatus: (serverId) => window.openbot.remoteAgentBridge.reachStatus(serverId),
+  prepareReach: (serverId) => window.openbot.remoteAgentBridge.prepareReach(serverId),
+  createInvite: (serverId) => window.openbot.remoteAgentBridge.createInvite(serverId),
+  revokeInvite: (inviteId, serverId) => window.openbot.remoteAgentBridge.revokeInvite(inviteId, serverId),
+  redeem: (code, serverId) => window.openbot.remoteAgentBridge.redeem(code, serverId),
+  revokeLink: (linkId, serverId) => window.openbot.remoteAgentBridge.revokeLink(linkId, serverId),
+};
 
 const sections = {
   general: { title: "server.settings.generalTitle", description: "server.settings.generalDescription" },
@@ -274,6 +287,10 @@ const sections = {
   experimental: {
     title: "server.settings.experimentalTitle",
     description: "server.settings.experimentalDescription",
+  },
+  "remote-agents": {
+    title: "server.settings.remoteAgentsTitle",
+    description: "server.settings.remoteAgentsDescription",
   },
 } as const satisfies Record<Section, { title: AppTextKey; description: AppTextKey }>;
 
@@ -340,6 +357,7 @@ const NAV_SECTIONS: ReadonlyArray<{ value: Section; icon: typeof Settings; group
   { value: "import", icon: Download, group: "server.settings.group.server" },
   { value: "transfer", icon: ArrowLeftRight, group: "server.settings.group.server" },
   { value: "experimental", icon: FlaskConical, group: "server.settings.group.server" },
+  { value: "remote-agents", icon: ArrowLeftRight, group: "server.settings.group.server" },
 ];
 
 export function ServerSettingsModal(props: ServerSettingsModalProps) {
@@ -569,6 +587,8 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
         return Boolean(props.browserProfiles);
       case "experimental":
         return experimentalAvailable();
+      case "remote-agents":
+        return serverCanAdminister(props.server, "remote-agent-bridge-v1");
     }
   };
   const sectionMatches = (value: Section): boolean => {
@@ -774,7 +794,8 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
         value === "transfer" ||
         value === "routines" ||
         value === "browser-profiles" ||
-        value === "experimental"
+        value === "experimental" ||
+        value === "remote-agents"
       )
         setSection(value);
     },
@@ -1174,6 +1195,18 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
                 </Show>
               </ItemGroup>
             </SettingsSection>
+          </Tabs.Content>
+        </Show>
+        <Show when={sectionSupported("remote-agents")}>
+          <Tabs.Content
+            value="remote-agents"
+            class="settings-modal-tab-panel server-settings-panel"
+            data-tab="remote-agents"
+          >
+            <ServerRemoteAgentsSection
+              serverId={props.server.id}
+              calls={props.remoteAgentBridge ?? desktopRemoteAgentBridgeCalls}
+            />
           </Tabs.Content>
         </Show>
       </SettingsDialogShell>
