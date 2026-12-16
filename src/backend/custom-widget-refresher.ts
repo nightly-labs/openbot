@@ -250,7 +250,7 @@ export class CustomWidgetRefresher {
           (saved): CustomWidgetRefreshResult =>
             saved.updatedAt === at ? { status: "refreshed", widget: saved } : { status: "stopped" },
         ),
-        Effect.orElseSucceed((): CustomWidgetRefreshResult => ({ status: "gone" })),
+        Effect.orElseSucceed(() => ({ status: "gone" }) satisfies CustomWidgetRefreshResult),
       ),
     );
   }

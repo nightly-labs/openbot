@@ -273,7 +273,7 @@ const NEXT_AFTER_REFRESH_SET =
 const NEXT_AFTER_HEALTH_SET =
   "The iPhone reads Apple Health and updates this widget by itself; you cannot test it here. Do not offer a routine for it.";
 
-function nextAfterRefresh(refresh: CustomWidgetRefreshInput | null | undefined): string | null {
+function nextAfterRefresh(refresh: CustomWidgetRefreshInput | null | undefined) {
   if (refresh?.source === "command") return NEXT_AFTER_REFRESH_SET;
   if (refresh?.source === "health") return NEXT_AFTER_HEALTH_SET;
   return null;
