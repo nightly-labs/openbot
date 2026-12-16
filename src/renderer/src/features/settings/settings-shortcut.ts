@@ -1,3 +1,5 @@
+import { shortcutKey } from "@openbot/contracts/shortcut-key";
+
 interface SettingsShortcutKey {
   readonly key: string;
   readonly metaKey: boolean;
@@ -7,5 +9,5 @@ interface SettingsShortcutKey {
 }
 
 export function isOpenSettingsShortcut(event: SettingsShortcutKey): boolean {
-  return event.key === "," && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey;
+  return shortcutKey(event) === "," && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey;
 }

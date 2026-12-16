@@ -1,5 +1,6 @@
 import { knownImageSize } from "@openbot/contracts/image-size";
 import type { AttachmentSummary } from "@openbot/contracts/ipc";
+import { shortcutKey } from "@openbot/contracts/shortcut-key";
 import { ATTACHMENT_PREVIEW_EDGE } from "@openbot/contracts/team-protocol/attachment-preview-v1";
 import { Button, ChevronLeft, ChevronRight, Dialog, Spinner, toast, X } from "@openbot/ui";
 import { prefersReducedMotion } from "@openbot/ui/utils";
@@ -959,9 +960,9 @@ export function ImageLightbox(props: {
             else if (event.key === "End") selectImage(images().length - 1);
             else if (isCopyKey(event) && !selectsText(event.currentTarget)) copy();
             else if (event.metaKey || event.ctrlKey || event.altKey) return;
-            else if (event.key === "+" || event.key === "=") zoomBy(ZOOM_STEP);
-            else if (event.key === "-") zoomBy(1 / ZOOM_STEP);
-            else if (event.key === "0") move(FIT, true);
+            else if (shortcutKey(event) === "+" || shortcutKey(event) === "=") zoomBy(ZOOM_STEP);
+            else if (shortcutKey(event) === "-") zoomBy(1 / ZOOM_STEP);
+            else if (shortcutKey(event) === "0") move(FIT, true);
             else return;
             event.preventDefault();
           }}

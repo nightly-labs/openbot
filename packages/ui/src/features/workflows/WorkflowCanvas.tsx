@@ -23,6 +23,7 @@ import {
   workflowFieldsWithoutIds,
   workflowStepFields,
 } from "@openbot/contracts/ipc";
+import { shortcutKey } from "@openbot/contracts/shortcut-key";
 import type { AppTextKey, AppTranslate } from "@openbot/i18n";
 import {
   BringToFront,
@@ -3555,7 +3556,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       if (active?.closest(":popover-open") || !inCanvas(root, active)) return;
       const editing = isEditable(active);
       const mod = event.metaKey || event.ctrlKey;
-      const key = event.key.toLowerCase();
+      const key = shortcutKey(event);
       const ids = group();
       const inMenu = Boolean(active?.closest("[data-wfn-portal]"));
       const node = active instanceof HTMLElement ? active.closest<HTMLElement>("[data-node-id]") : null;
@@ -3582,7 +3583,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
           if (event.key === "Escape" && following()) return stopFollow;
           if (event.key === "Escape") return previewing() ? closeVersion : undefined;
           if (event.shiftKey && event.code === "Digit1") return () => fitView(true);
-          return mod && event.key !== "Enter" ? withMod[event.key] : undefined;
+          return mod && event.key !== "Enter" ? (withMod[event.key] ?? withMod[key]) : undefined;
         }
         if (mod && key === "f") return openSearch;
         if (mod && key === "/") return toggleHud;
@@ -3594,7 +3595,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
         if (mod && !editing && key === "g" && event.shiftKey && ids.length > 0) return () => ungroup(ids);
         if (mod && !editing && key === "g" && ids.length > 1) return () => groupNodes(ids);
         if (mod && !editing && ids.length > 0 && onNodes[key]) return () => onNodes[key]?.(ids);
-        if (mod) return withMod[event.key];
+        if (mod) return withMod[event.key] ?? withMod[key];
         if (event.key === "Escape" && editing && node && !inMenu) return () => node.focus();
         if (editing || event.altKey) return undefined;
         if (arrow && ids.length > 0 && onCanvas(active)) {

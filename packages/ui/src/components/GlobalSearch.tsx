@@ -1,6 +1,7 @@
 import { agentMentionRank } from "@openbot/contracts/agent-mention-rank";
 import { expandAttachmentReferences } from "@openbot/contracts/attachment-references";
 import { expandChatTagReferences } from "@openbot/contracts/chat-tag-references";
+import { shortcutKey } from "@openbot/contracts/shortcut-key";
 import type { AppTextKey } from "@openbot/i18n";
 import {
   ArrowDown,
@@ -790,7 +791,7 @@ export function GlobalSearch(props: GlobalSearchProps) {
       return;
     }
     if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
-    const index = Number(event.key) - 1;
+    const index = Number(shortcutKey(event)) - 1;
     if (!Number.isInteger(index) || index < 0 || index > 8) return;
     event.preventDefault();
     activate(flatResults()[index]);
