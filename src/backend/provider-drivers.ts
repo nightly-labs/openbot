@@ -1751,8 +1751,12 @@ function discoveryFolder(agentId: string): string {
 
 function cursorDiscoveryFolder(): string {
   const folder = discoveryFolder("cursor");
-  trustCursorFolder(folder);
-  return folder;
+  try {
+    trustCursorFolder(folder);
+    return folder;
+  } catch {
+    return folder;
+  }
 }
 
 const CUSTOM_AGENTS_CLI: AgentCliInfo = { executable: "", version: "", source: "system" };
