@@ -130,7 +130,12 @@
 
 .vault-secret .ui-textarea {
   font-family: var(--openbot-font-mono);
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.vault-secret:has(.ui-textarea) .ui-icon-button {
+  inset-block-start: var(--openbot-space-1);
 }
 
 .vault-secret .ui-icon-button {
