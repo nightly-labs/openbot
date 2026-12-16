@@ -54,7 +54,7 @@ import { handoffHasHistory } from "./handoff-history";
 import type { LiveVoiceRelayed } from "./live-voice";
 import type { MailboxSync } from "./mailbox-sync";
 import type { MemoryHold } from "./memory-hold";
-import { userLanguageSample } from "./openbot-personality";
+import { isLanguageSample, userLanguageSample } from "./openbot-personality";
 import type { PlanContinuation } from "./plan-continuation";
 import type { ProfileSave } from "./profile-save";
 import { isPlanLimitDiagnostic, providerResetDelayMs, usageLimitCause } from "./provider-diagnostics";
@@ -1230,9 +1230,11 @@ export class DrainScheduler {
         reference = yield* this.#hooks.apiReference(client, delivery.text).pipe(Effect.interruptible);
         if (this.#hooks.isStopping() || this.#mailbox.getDelivery(delivery.id)?.delivery.status !== "starting") return;
       }
-      const userText = batch.findLast(
-        (item) => item.delivery.sender.kind === "user" && item.delivery.text.trim().length > 0,
-      )?.delivery.text;
+      const userText =
+        channelDelivery || messagingDelivery
+          ? undefined
+          : batch.findLast((item) => item.delivery.sender.kind === "user" && isLanguageSample(item.delivery.text))
+              ?.delivery.text;
       const startTurn = (providerThreadId: string) =>
         Effect.gen({ self: this }, function* () {
           yield* drainStep(requireServedModel(this.#providers.configRevision(client)));

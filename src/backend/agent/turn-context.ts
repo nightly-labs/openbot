@@ -73,7 +73,12 @@ export class TurnContext {
   take(threadId: string, params: unknown, command = false): string[] {
     if (isDynamicRecord(params) && isString(params.openBotStopNote))
       this.#stopNotes.set(threadId, params.openBotStopNote);
-    if (isDynamicRecord(params) && isString(params.userLanguageSample) && params.userLanguageSample.length > 0)
+    if (
+      !command &&
+      isDynamicRecord(params) &&
+      isString(params.userLanguageSample) &&
+      params.userLanguageSample.length > 0
+    )
       this.#userLanguageSamples.set(threadId, params.userLanguageSample);
     const stopNote = command ? undefined : this.#stopNotes.get(threadId);
     if (stopNote !== undefined) this.#stopNotes.delete(threadId);

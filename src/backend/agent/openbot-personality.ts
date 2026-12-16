@@ -50,6 +50,11 @@ export const REPLY_LANGUAGE_START = "<openbot_reply_language>";
 
 const USER_LANGUAGE_SAMPLE_CHARACTERS = 160;
 
+export function isLanguageSample(text: string): boolean {
+  const trimmed = text.trim();
+  return trimmed.length > 0 && !trimmed.startsWith("/");
+}
+
 export function userLanguageSample(text: string): string {
   return Array.from(text.replace(/[<>]/gu, " ").replace(/\s+/gu, " ").trim())
     .slice(0, USER_LANGUAGE_SAMPLE_CHARACTERS)
