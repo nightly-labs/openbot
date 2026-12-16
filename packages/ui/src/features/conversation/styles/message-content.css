@@ -1365,7 +1365,7 @@
   border-radius: var(--openbot-radius-xs);
   background: none;
   padding: 0;
-  cursor: var(--openbot-action-cursor, pointer);
+  cursor: pointer;
 }
 
 .message-reply-context .message-reply-open:focus-visible {
@@ -1570,7 +1570,7 @@
 
 .ui-button.message-file-reference {
   height: 22px;
-  cursor: var(--openbot-action-cursor, pointer);
+  cursor: pointer;
 }
 
 .ui-button.message-file-reference:focus-visible,

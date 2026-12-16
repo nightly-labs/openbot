@@ -143,6 +143,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "{amount} בשרת הזה",
   "mobile.server.drawer.credits.label": "קרדיטים: {personal} שלך, {server} ב-{name}",
   "mobile.server.drawer.credits.labelPersonal": "קרדיטים: {personal} שלך",
+  "mobile.server.drawer.credits.labelServer": "קרדיטים: {server} ב-{name}",
   "mobile.server.drawer.credits.hint": "פתיחת הקרדיטים שלך והקרדיטים של השרתים שלך",
   "mobile.server.drawer.close": "סגירת מגירת השרתים",
   "mobile.server.invite.noExpiry": "{role} · ללא תפוגה",
@@ -1370,11 +1371,13 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "נוספה",
   "mobile.server.connectors.whatsapp.requestsTitle": "בקשות עבור {number}",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "האנשים האלה כתבו למספר וקיבלו קוד. יש לאשר אדם רק אם מסר לך את אותו קוד.",
+    "האנשים האלה כתבו למספר וקיבלו קוד. יש לאשר אדם רק אם מסר לך את אותו קוד. אחרי דחיית בקשה, האדם יכול לכתוב שוב ולקבל קוד חדש.",
   "mobile.server.connectors.whatsapp.requestsEmpty": "אין בקשות.",
   "mobile.server.connectors.whatsapp.requestDetail": "קוד {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "אישור",
   "mobile.server.connectors.whatsapp.deny": "דחייה",
+  "mobile.server.connectors.whatsapp.denied": "הבקשה של {name} נדחתה",
+  "mobile.server.connectors.whatsapp.deniedDetail": "אם האדם הזה יכתוב שוב, תופיע כאן בקשה חדשה.",
   "mobile.server.settings.providers": "ספקים",
   "mobile.server.settings.providersConnected": { one: "אחד מחובר", two: "שניים מחוברים", other: "{count} מחוברים" },
   "mobile.server.providers.description": "ספקי ה-AI של המחשב שמריץ את השרת הזה.",
@@ -1546,9 +1549,13 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "כשצ׳אט עם הקשר של 100K טוקנים או יותר לא פעיל עם מטמון של שעה, הסוכן מכווץ את ההקשר לפני שהמטמון פג. כך ההודעה הבאה לא קוראת שוב את כל ההקשר בלי מטמון.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "לא ניתן לטעון את הגדרת הכיווץ של השרת הזה.",
+  "mobile.server.providers.backgroundCompaction": "כיווץ ברקע",
+  "mobile.server.providers.backgroundCompactionHint":
+    "סוכני Claude ו-Pi מכינים כיווץ בזמן שהם עובדים, כך שצ׳אט ארוך לא מחכה לו. כל כיווץ מוכן הוא קריאה נוספת למודל.",
+  "mobile.server.providers.backgroundCompactionLoadFailed": "לא ניתן לטעון את הגדרת הכיווץ ברקע של השרת הזה.",
   "mobile.server.providers.promptSuggestions": "הצעה להודעה הבאה",
   "mobile.server.providers.promptSuggestionsHint":
-    "אחרי תשובה של Claude או Codex, תיבת הכתיבה מציגה הצעה להודעה הבאה. כל הצעה משתמשת בבקשה קצרה נוספת למודל.",
+    "אחרי תשובה של סוכן, תיבת הכתיבה יכולה להציג הצעה להודעה הבאה. כל הצעה משתמשת בבקשה קצרה נוספת למודל.",
   "mobile.server.providers.promptSuggestionsLoadFailed": "לא ניתן לטעון את הגדרת ההצעות של השרת הזה.",
   "mobile.server.providers.compactWindow": "כיווץ צ׳אטים ב־",
   "mobile.server.providers.compactWindowHint":
@@ -2328,7 +2335,7 @@ export const messages = {
   "mobile.server.googleApps.limitAmount": "מגבלה",
   "mobile.server.googleApps.creditsUnit": "קרדיטים",
   "mobile.server.googleApps.limitOn": "כשהשרת משתמש ב-{limit} בחודש, הקריאות לאפליקציות Google נעצרות עד {date}.",
-  "mobile.server.googleApps.limitOff": "אין מגבלה. הקריאות לאפליקציות Google משתמשות בקרדיטים של השרת עד שהם נגמרים.",
+  "mobile.server.googleApps.limitOff": "אין מגבלה. הקריאות לאפליקציות Google משתמשות בקרדיטים עד שהם נגמרים.",
   "mobile.server.googleApps.limitInvalid": "צריך להקליד מספר שלם מ-0 עד {max}.",
   "mobile.server.googleApps.appsSection": "לפי אפליקציה",
   "mobile.server.googleApps.app.gmail": "Gmail",

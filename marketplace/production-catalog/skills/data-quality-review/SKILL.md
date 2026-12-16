@@ -54,6 +54,7 @@ Intended use: <calculation>. Row = <meaning>. Key = <fields>.
 Verdict: PASS | WARN | FAIL
 
 | Check | Result | Affected | Evidence | Blocks |
+| --- | --- | --- | --- | --- |
 | Duplicates | FAIL | 214 rows | order_id 1043, 1044 repeat | revenue totals |
 | Time zones | WARN | all rows | no zone stated; times end at 23:00 | daily counts at day edges |
 

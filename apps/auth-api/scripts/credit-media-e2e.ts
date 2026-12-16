@@ -42,7 +42,7 @@ console.error = (...values: unknown[]) => {
 
 type WelcomeStart = "used" | "unissued";
 
-function migratedDatabase(welcome: WelcomeStart = "used"): DatabaseSync {
+function migratedDatabase(welcome: WelcomeStart = "used", shared = false): DatabaseSync {
   const database = new DatabaseSync(":memory:");
   database.exec("PRAGMA foreign_keys = ON");
   for (const name of readdirSync(MIGRATIONS).sort()) database.exec(readFileSync(join(MIGRATIONS, name), "utf8"));
@@ -59,6 +59,7 @@ function migratedDatabase(welcome: WelcomeStart = "used"): DatabaseSync {
            ('purchase:outsider', '${OUTSIDER}', NULL, 500, 'purchase', '${OUTSIDER}', 'cs_outsider', 1),
            ('transfer:studio', NULL, '${SERVER_ID}', 2000, 'transfer', '${OWNER}', 'studio', 1);
   `);
+  if (shared) addMember(database);
   if (welcome === "used") {
     for (const user of [OWNER, OUTSIDER]) {
       database
@@ -69,6 +70,15 @@ function migratedDatabase(welcome: WelcomeStart = "used"): DatabaseSync {
     }
   }
   return database;
+}
+
+function addMember(database: DatabaseSync) {
+  database.exec(`
+    INSERT INTO users(id, identity_key, email, created_at, updated_at)
+    VALUES ('member', 'email:member@example.test', 'member@example.test', 1, 1);
+    INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at)
+    VALUES ('m-member', '${SERVER_ID}', 'member', 'member', 'active', 1, 1);
+  `);
 }
 
 function addModels(database: DatabaseSync) {
@@ -352,7 +362,7 @@ function multipart(request: DynamicRecord | string, files: { role: string; value
 }
 
 async function gatewayFlow() {
-  const database = migratedDatabase();
+  const database = migratedDatabase("used", true);
   addModels(database);
   let clock = 1_000_000;
   const upstream = routedGateway();
@@ -1217,8 +1227,174 @@ async function routingFlow() {
   );
 }
 
-async function welcomeRouteFlow() {
+async function personalServerFlow() {
+  const database = migratedDatabase();
+  addModels(database);
+  const gateway = routedGateway();
+  const service = new CreditMediaService({
+    database: sqliteD1(database),
+    billing: sqliteD1(database),
+    gateway: new HttpMediaGateway(gateway.fetch),
+    now: () => 1_000_000,
+  });
+  const owner: CreditMediaPayer = { wallet: "personal", userId: OWNER };
+  const server: CreditMediaPayer = { wallet: "server", serverId: SERVER_ID };
+  const balance = async (payer: CreditMediaPayer) => (await run(service.balance(payer))).available;
+  const hold = (id: string) =>
+    database
+      .prepare("SELECT user_id, server_id, via_server_id, funding, status FROM credit_holds WHERE job_id = ?")
+      .get(id);
+  const image = submission("image-one");
+  const before = await balance(server);
+  await run(service.submit(server, null, image));
+  check(
+    "a private server uses its existing credits first and does not add the two balances",
+    before === 300 && hold(image.request.jobId)?.server_id === SERVER_ID && (await balance(owner)) === 300,
+    { before, hold: hold(image.request.jobId) },
+  );
+  gateway.complete(gateway.lastJobId(), 1);
+  await run(service.job(server, image.request.jobId));
+  database
+    .prepare(
+      "INSERT INTO credit_ledger(entry_id, server_id, amount_tenths, kind, reference, created_at) VALUES ('move:out', ?, -1985, 'transfer', 'out', 2)",
+    )
+    .run(SERVER_ID);
+  const job = submission("video-one", { duration: 5 });
+  const started = await run(service.submit(server, null, job));
+  const paid = hold(started.jobId);
+  const retry = await run(service.submit(server, null, job));
+  const hidden = await failure(service.job(owner, started.jobId));
+  check(
+    "a private server can use the owner's paid credits once without a transfer",
+    paid?.user_id === OWNER &&
+      paid.via_server_id === SERVER_ID &&
+      paid.server_id === null &&
+      paid.funding === "paid" &&
+      started.credits === 17.5 &&
+      retry.jobId === started.jobId &&
+      (await balance(owner)) === 282.5 &&
+      (await balance(server)) === 282.5 &&
+      hidden.code === "media_job_not_found" &&
+      gateway.submits.filter((item) => item.request.jobId === started.jobId).length === 1,
+    { paid, started, retry, hidden },
+  );
+  const changed = await failure(service.submit(server, null, submission("image-one", { jobId: started.jobId })));
+  const outsider = await failure(service.submit(server, OUTSIDER, submission("image-one")));
+  check(
+    "a different request cannot reuse the hold and an outsider cannot spend it",
+    changed.code === "credits_job_conflict" && outsider.code === "credits_spend_member",
+    { changed, outsider },
+  );
+  gateway.complete(gateway.lastJobId(), 1);
+  addMember(database);
+  const completed = await run(service.job(server, started.jobId));
+  const denied = await failure(service.submit(server, null, submission("image-one")));
+  const deniedMember = await failure(service.submit(server, "member", submission("image-one")));
+  check(
+    "sharing a server stops new personal payments and hides the personal balance without changing an earlier charge",
+    completed.status === "completed" &&
+      hold(started.jobId)?.status === "charged" &&
+      (await balance(owner)) === 282.5 &&
+      (await balance(server)) === 0 &&
+      denied.code === "credits_spend_not_enough" &&
+      deniedMember.code === "credits_spend_not_enough",
+    { completed, denied, deniedMember },
+  );
+  database.exec(`
+    UPDATE remote_memberships SET status = 'revoked' WHERE membership_id = 'm-member';
+    INSERT INTO remote_hosts(host_id, owner_user_id, name, created_at, updated_at) VALUES ('other-host', '${OUTSIDER}', 'Other', 1, 1);
+    INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at)
+    VALUES ('other-membership', 'other-host', '${OWNER}', 'member', 'active', 1, 1);
+  `);
+  const multiple = await failure(service.submit(server, null, submission("image-one")));
+  check(
+    "a second active server keeps paid personal credits separate",
+    multiple.code === "credits_spend_not_enough" && (await balance(server)) === 0,
+    multiple,
+  );
+  database.exec("UPDATE remote_memberships SET status = 'revoked' WHERE membership_id = 'other-membership'");
+  const failed = await run(service.submit(server, null, submission("image-one")));
+  gateway.fail(gateway.lastJobId(), "content_policy");
+  const released = await run(service.job(server, failed.jobId));
+  check(
+    "a failed personal payment releases the hold on the owner's balance",
+    released.credits === 0 && (await balance(owner)) === 282.5 && (await balance(server)) === 282.5,
+    released,
+  );
+  database.exec("UPDATE remote_memberships SET status = 'revoked' WHERE membership_id = 'm-owner'");
+  const revoked = await failure(service.submit(server, null, submission("image-one")));
+  check(
+    "a revoked owner membership cannot fund new requests",
+    revoked.code === "credits_spend_not_enough" && (await balance(server)) === 0,
+    revoked,
+  );
+  database.close();
+}
+
+async function personalFundingFlow() {
   const database = migratedDatabase("unissued");
+  database.exec(`
+    UPDATE credit_ledger SET amount_tenths = 100 WHERE entry_id IN ('purchase:owner', 'transfer:studio');
+  `);
+  addModels(database);
+  const gateway = routedGateway();
+  gateway.route("router", "image-one", { welcome: "tasks" });
+  const service = new CreditMediaService({
+    database: sqliteD1(database),
+    billing: sqliteD1(database),
+    gateway: new HttpMediaGateway(gateway.fetch),
+    now: () => 1_000_000,
+  });
+  const server: CreditMediaPayer = { wallet: "server", serverId: SERVER_ID };
+  const before = await run(service.balance(server));
+  const denied = await failure(service.submit(server, null, submission("video-one", { duration: 5 })));
+  check(
+    "a paid request cannot combine server, personal and welcome credits",
+    before.available === 20 &&
+      before.welcome === 10 &&
+      denied.code === "credits_spend_not_enough" &&
+      gateway.submits.length === 0,
+    { before, denied },
+  );
+  database
+    .prepare(
+      "INSERT INTO credit_ledger(entry_id, server_id, amount_tenths, kind, reference, created_at) VALUES ('move:out', ?, -100, 'transfer', 'out', 2)",
+    )
+    .run(SERVER_ID);
+  const request = submission("image-one");
+  await run(service.submit(server, null, request));
+  const free = gateway.submits.at(-1)?.request;
+  const after = await run(service.balance(server));
+  check(
+    "an eligible request uses the owner's welcome credits before paid personal credits",
+    free?.funding === "welcome" && after.available === 18.5 && after.welcome === 8.5,
+    { free, after },
+  );
+  database.exec(`
+    UPDATE remote_memberships SET status = 'revoked' WHERE membership_id = 'm-owner';
+    UPDATE remote_hosts SET owner_user_id = '${OUTSIDER}' WHERE host_id = '${SERVER_ID}';
+    INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at)
+    VALUES ('m-new', '${SERVER_ID}', '${OUTSIDER}', 'owner', 'active', 2, 2);
+  `);
+  const switched = await run(service.balance(server));
+  const payment = await failure(service.submit(server, null, submission("video-one", { duration: 5 })));
+  const next = await run(service.balance({ wallet: "personal", userId: OUTSIDER }));
+  const previous = await run(service.balance({ wallet: "personal", userId: OWNER }));
+  check(
+    "a machine with a new owner cannot use either owner's paid credits even without a transfer record",
+    switched.available === 10 &&
+      switched.welcome === 10 &&
+      payment.code === "credits_spend_not_enough" &&
+      next.available === 60 &&
+      previous.available === 18.5 &&
+      previous.welcome === 8.5,
+    { switched, payment, next, previous },
+  );
+  database.close();
+}
+
+async function welcomeRouteFlow() {
+  const database = migratedDatabase("unissued", true);
   addModels(database);
   const gateway = routedGateway();
   gateway.route("router", "image-one", { welcome: "tasks" });
@@ -1351,12 +1527,6 @@ async function welcomeRouteFlow() {
     { paidOnServer, tooBig },
   );
 
-  database.exec(`
-    INSERT INTO users(id, identity_key, email, created_at, updated_at)
-    VALUES ('member', 'email:member@example.test', 'member@example.test', 1, 1);
-    INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at)
-    VALUES ('m-member', '${SERVER_ID}', 'member', 'member', 'active', 1, 1);
-  `);
   const outsiderJob = await failure(service.submit(studio, OUTSIDER, submission("image-one")));
   const memberSubmission = submission("image-one");
   await run(service.submit(studio, "member", memberSubmission));
@@ -1384,6 +1554,8 @@ try {
   await mkdir(OUT, { recursive: true });
   await gatewayFlow();
   await routingFlow();
+  await personalServerFlow();
+  await personalFundingFlow();
   await welcomeRouteFlow();
   passed = checks.every((item) => item.passed);
 } finally {

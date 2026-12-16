@@ -189,6 +189,7 @@ export function createMockAuth(options: MockAuthOptions, { emit }: MockRuntime) 
       return clone(authState);
     },
     openCompanySignIn: async () => clone(authState),
+    openHumanCheck: async () => true,
     getCompanySignIn: async () => clone(companySignIn),
     testCompanySignIn: async (input) => {
       companySignIn = {

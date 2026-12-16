@@ -144,6 +144,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "Bu sunucuda: {amount}",
   "mobile.server.drawer.credits.label": "Krediler: sizin {personal}, {name}: {server}",
   "mobile.server.drawer.credits.labelPersonal": "Krediler: sizin {personal}",
+  "mobile.server.drawer.credits.labelServer": "Krediler: {name}: {server}",
   "mobile.server.drawer.credits.hint": "Kredilerinizi ve sunucularınızın kredilerini açar",
   "mobile.server.drawer.close": "Sunucu menüsünü kapat",
   "mobile.server.invite.noExpiry": "{role} · Süresiz",
@@ -1211,11 +1212,13 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "Eklendi",
   "mobile.server.connectors.whatsapp.requestsTitle": "{number} için istekler",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "Bu kişiler numaraya yazdı ve bir kod aldı. Bir kişiyi yalnızca size aynı kodu verdiyse onaylayın.",
+    "Bu kişiler numaraya yazdı ve bir kod aldı. Bir kişiyi yalnızca size aynı kodu verdiyse onaylayın. Bir isteği reddederseniz kişi yeni bir kod almak için yeniden yazabilir.",
   "mobile.server.connectors.whatsapp.requestsEmpty": "İstek yok.",
   "mobile.server.connectors.whatsapp.requestDetail": "Kod {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "Onayla",
   "mobile.server.connectors.whatsapp.deny": "Reddet",
+  "mobile.server.connectors.whatsapp.denied": "İstek reddedildi: {name}",
+  "mobile.server.connectors.whatsapp.deniedDetail": "Bu kişi yeniden yazarsa burada yeni bir istek görünür.",
   "mobile.server.settings.providers": "Sağlayıcılar",
   "mobile.server.settings.providersConnected": { one: "{count} bağlı", other: "{count} bağlı" },
   "mobile.server.providers.description": "Bu sunucuyu çalıştıran bilgisayarın yapay zekâ sağlayıcıları.",
@@ -1377,9 +1380,13 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "100K veya daha fazla token bağlamı olan bir sohbet 1 saatlik önbellekle boşta olduğunda, ajan önbelleğin süresi dolmadan bağlamı sıkıştırır. Böylece sonraki mesaj tüm bağlamı önbelleksiz yeniden okumaz.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "Bu sunucunun sıkıştırma ayarı yüklenemedi.",
+  "mobile.server.providers.backgroundCompaction": "Arka planda sıkıştırma",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Claude ve Pi ajanları çalışırken bir sıkıştırma hazırlar, böylece uzun bir sohbet bunu beklemez. Hazırlanan her sıkıştırma bir model çağrısı daha demektir.",
+  "mobile.server.providers.backgroundCompactionLoadFailed": "Bu sunucunun arka planda sıkıştırma ayarı yüklenemedi.",
   "mobile.server.providers.promptSuggestions": "Sonraki mesajı öner",
   "mobile.server.providers.promptSuggestionsHint":
-    "Claude veya Codex yanıtından sonra mesaj kutusu önerilen bir sonraki mesajı gösterir. Her öneri bir kısa model isteği daha kullanır.",
+    "Bir ajan yanıt verdikten sonra mesaj kutusu önerilen bir sonraki mesajı gösterebilir. Her öneri bir kısa model isteği daha kullanır.",
   "mobile.server.providers.promptSuggestionsLoadFailed": "Bu sunucunun öneri ayarı yüklenemedi.",
   "mobile.server.providers.compactWindow": "Sohbetleri sıkıştırma boyutu",
   "mobile.server.providers.compactWindowHint":
@@ -2004,7 +2011,7 @@ export const messages = {
   "mobile.server.googleApps.limitOn":
     "Sunucu bir ayda {limit} kullandığında Google uygulaması çağrıları {date} tarihine kadar durur.",
   "mobile.server.googleApps.limitOff":
-    "Sınır yok. Google uygulaması çağrıları, kredi kalmayana kadar sunucu kredilerini kullanır.",
+    "Sınır yok. Google uygulaması çağrıları, kredi kalmayana kadar kredileri kullanır.",
   "mobile.server.googleApps.limitInvalid": "0 ile {max} arasında bir tam sayı yazın.",
   "mobile.server.googleApps.appsSection": "Uygulamaya göre",
   "mobile.server.googleApps.app.gmail": "Gmail",

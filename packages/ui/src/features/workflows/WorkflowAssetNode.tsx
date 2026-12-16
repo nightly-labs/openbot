@@ -25,6 +25,7 @@ import {
 import { createSignal, createStore, For, onCleanup, Show, untrack } from "solid-js";
 import { createScrollFades } from "../../components/createScrollFades";
 import { useText } from "../../text";
+import { prefersReducedMotion } from "../../utils";
 import { ImageLightbox, type ImageLightboxOpening } from "../conversation/ImageLightbox";
 import { VideoPlayer } from "../conversation/VideoPlayer";
 import { usePictureShape } from "./picture-shape";
@@ -236,7 +237,7 @@ function LibraryGrid(props: {
     if (event.button !== 0 || !scroller) return;
     const at = event.clientY - event.currentTarget.getBoundingClientRect().top;
     const step = scroller.clientHeight * 0.9;
-    scroller.scrollBy({ top: at < thumb.offset ? -step : step, behavior: "smooth" });
+    scroller.scrollBy({ top: at < thumb.offset ? -step : step, behavior: prefersReducedMotion() ? "auto" : "smooth" });
   };
   return (
     <div class="wfn-scroll">

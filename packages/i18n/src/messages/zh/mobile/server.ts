@@ -141,6 +141,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "该服务器 {amount}",
   "mobile.server.drawer.credits.label": "积分：你的 {personal}，{name} 上的 {server}",
   "mobile.server.drawer.credits.labelPersonal": "积分：你的 {personal}",
+  "mobile.server.drawer.credits.labelServer": "积分：{name} 上的 {server}",
   "mobile.server.drawer.credits.hint": "打开你的积分和你的服务器的积分",
   "mobile.server.drawer.close": "收起服务器抽屉",
   "mobile.server.invite.noExpiry": "{role} · 永不过期",
@@ -1278,11 +1279,13 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "已添加",
   "mobile.server.connectors.whatsapp.requestsTitle": "{number} 的请求",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "这些人给该号码发了消息并收到了代码。只有当对方给你的代码相同时才批准。",
+    "这些人给该号码发了消息并收到了代码。只有当对方给你的代码相同时才批准。拒绝请求后，对方可以再次发消息来获取新代码。",
   "mobile.server.connectors.whatsapp.requestsEmpty": "没有请求。",
   "mobile.server.connectors.whatsapp.requestDetail": "代码 {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "批准",
   "mobile.server.connectors.whatsapp.deny": "拒绝",
+  "mobile.server.connectors.whatsapp.denied": "已拒绝 {name} 的请求",
+  "mobile.server.connectors.whatsapp.deniedDetail": "如果对方再次发消息，这里会显示新的请求。",
   "mobile.server.settings.providers": "服务商",
   "mobile.server.settings.providersConnected": {
     other: "{count} 个已连接",
@@ -1451,9 +1454,13 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "当上下文达到 10 万个令牌或更多的聊天在 1 小时缓存下处于空闲状态时，智能体会在缓存过期前压缩上下文。这样下一条消息就不会在没有缓存的情况下重新读取完整上下文。",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "无法加载此服务器的压缩设置。",
+  "mobile.server.providers.backgroundCompaction": "后台压缩",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Claude 和 Pi 助手会在工作时准备压缩，这样长对话无需等待压缩。每次准备的压缩都会多一次模型调用。",
+  "mobile.server.providers.backgroundCompactionLoadFailed": "无法加载该服务器的后台压缩设置。",
   "mobile.server.providers.promptSuggestions": "建议下一条消息",
   "mobile.server.providers.promptSuggestionsHint":
-    "Claude 或 Codex 回复后，输入框会显示建议的下一条消息。每条建议会多使用一次简短的模型请求。",
+    "助手回复后，输入框可能会显示建议的下一条消息。每条建议会多使用一次简短的模型请求。",
   "mobile.server.providers.promptSuggestionsLoadFailed": "无法加载此服务器的建议设置。",
   "mobile.server.providers.compactWindow": "压缩聊天的大小",
   "mobile.server.providers.compactWindowHint":
@@ -2203,7 +2210,7 @@ export const messages = {
   "mobile.server.googleApps.limitAmount": "上限",
   "mobile.server.googleApps.creditsUnit": "积分",
   "mobile.server.googleApps.limitOn": "服务器一个月内用掉 {limit} 后，Google 应用调用会停止，直到 {date}。",
-  "mobile.server.googleApps.limitOff": "无上限。Google 应用调用会使用服务器积分，直到积分用完。",
+  "mobile.server.googleApps.limitOff": "无上限。Google 应用调用会在积分用完时停止。",
   "mobile.server.googleApps.limitInvalid": "请输入 0 到 {max} 之间的整数。",
   "mobile.server.googleApps.appsSection": "按应用",
   "mobile.server.googleApps.app.gmail": "Gmail",

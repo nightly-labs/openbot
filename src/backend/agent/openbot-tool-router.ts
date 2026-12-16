@@ -246,8 +246,11 @@ import type { DrainScheduler } from "./drain-scheduler";
 import {
   type AgentEmail,
   AgentEmailTools,
+  EMAIL_AUTO_SEND_AFTER_MS,
   EMAIL_SEND_ACTION_ID,
+  EMAIL_SEND_ALWAYS_ACTION_ID,
   EMAIL_TOOL_NAMES,
+  type EmailToolContext,
   emailSendCardSpec,
 } from "./email-tool";
 import { handleExternalMemoryTool } from "./external-memory";
@@ -335,6 +338,7 @@ import {
 } from "./setting-links";
 import { type AgentSidebar, handleSidebarTool, SIDEBAR_TOOL_NAMES } from "./sidebar-tools";
 import { LOCAL_SKILL_TOOL_DEFINITIONS, type LocalSkillTools, runLocalSkillTool } from "./skill-tools";
+import { keepTeammateApprovals, teammateLimits } from "./teammate-limits";
 import { isDynamicToolCall } from "./thread-items";
 import { toolCallIdempotencyKey } from "./tool-call-idempotency";
 import {
@@ -1547,22 +1551,41 @@ export class OpenBotToolRouter {
       this.#mailbox.turnServesExternalChat(agentId, params.turnId)
     )
       return openBotToolFailure(EMAIL_EXTERNAL_CHAT);
-    const plan = yield* this.#email.planSend(params.arguments, {
-      workspacePath: () => this.#conversation.requireKnownAgent(agentId).workspacePath,
-      redact: (text) => this.#hooks.redactMcpForAgent(text),
-    });
+    const plan = yield* this.#email.planSend(
+      params.arguments,
+      this.#emailContext(agentId, params.turnId, params.threadId),
+    );
     if (plan.kind === "result") return plan.response;
-    const spec = emailSendCardSpec(plan.card);
+    const automatic = yield* this.#email.sendsWithoutAsking(agentId);
+    const spec = emailSendCardSpec(plan.card, automatic ? "automatic" : "ask");
     if (!spec)
       return openBotToolFailure(
         "The email is too long to show. Make the text or the list of recipients shorter, or save it as a draft.",
       );
     const { letter } = plan;
-    this.#attention.surfaceUiBlock(client, request, {
-      blockId: randomUUID(),
-      spec,
-      confirmed: { actionId: EMAIL_SEND_ACTION_ID, members: true, run: () => this.#email.send(letter) },
-    });
+    this.#attention.surfaceUiBlock(
+      client,
+      request,
+      {
+        blockId: randomUUID(),
+        spec,
+        confirmed: {
+          actionId: EMAIL_SEND_ACTION_ID,
+          members: true,
+          run: (responder) =>
+            responder?.automatic ? this.#email.sendWithoutAsking(agentId, letter) : this.#email.send(letter),
+          ...(automatic
+            ? {}
+            : {
+                alternative: {
+                  actionId: EMAIL_SEND_ALWAYS_ACTION_ID,
+                  run: () => this.#email.sendAndStopAsking(agentId, letter),
+                },
+              }),
+        },
+      },
+      automatic ? { actionId: EMAIL_SEND_ACTION_ID, afterMs: EMAIL_AUTO_SEND_AFTER_MS, allowed: true } : undefined,
+    );
     return null;
   });
 
@@ -3049,11 +3072,11 @@ export class OpenBotToolRouter {
         this.#mailbox.turnServesExternalChat(senderAgentId, params.turnId)
       )
         return openBotToolFailure(EMAIL_EXTERNAL_CHAT);
-      const workspace = this.#conversation.requireKnownAgent(senderAgentId).workspacePath;
-      return yield* this.#email.handle(params.tool, params.arguments, {
-        workspacePath: () => workspace,
-        redact: (text) => this.#hooks.redactMcpForAgent(text),
-      });
+      return yield* this.#email.handle(
+        params.tool,
+        params.arguments,
+        this.#emailContext(senderAgentId, params.turnId, params.threadId),
+      );
     }
 
     if (params.tool === WORKFLOW_ANSWER_TOOL)
@@ -4114,6 +4137,16 @@ export class OpenBotToolRouter {
     return { success: false, contentItems: [{ type: "inputText", text }] };
   }
 
+  #emailContext(agentId: string, turnId: string, threadId: string): EmailToolContext {
+    return {
+      workspacePath: () => this.#conversation.requireKnownAgent(agentId).workspacePath,
+      redact: (text) => this.#hooks.redactMcpForAgent(text),
+      agentId,
+      turnId,
+      requestedByAdministrator: () => this.#requestedByAdministrator(agentId, turnId, threadId),
+    };
+  }
+
   #remoteMember(messageId: string): boolean {
     const member = this.#mailbox.senderMember(messageId);
     return member !== undefined && (this.#channels.hooks.remotePerson?.(member.id) ?? false);
@@ -4403,10 +4436,7 @@ export class OpenBotToolRouter {
       const reasoningEffort = args.reasoningEffort ?? (inherited ? caller.reasoningEffort : undefined);
       const lateEffort = requested === null ? args.reasoningEffort : undefined;
       const sectionId = this.#sidebarLayout?.getSnapshot().agentAssignments[senderAgentId] ?? null;
-      const limits: Pick<UpdateAgentInput, "access" | "computerUse"> = {
-        ...(workspaceAccessEnforced(caller) ? { access: "workspace" } : {}),
-        ...(agentComputerUseEnabled(caller) ? {} : { computerUse: false }),
-      };
+      const limits = teammateLimits(caller);
       const { messagingReturn, senderTaskId } = this.#turnRequestContext(senderAgentId, params.turnId, params.threadId);
       const request: TeammateRequestSender = {
         agentId: senderAgentId,
@@ -4434,10 +4464,7 @@ export class OpenBotToolRouter {
           (agent) =>
             Effect.gen({ self: this }, function* () {
               if (assign) yield* assign(agent.id).pipe(toToolOperationFailed);
-              if (!this.#approvalAutomation.autoApproves(caller.id) && this.#approvalAutomation.autoApproves(agent.id))
-                yield* this.#approvalAutomation
-                  .set({ agentId: agent.id, autoApprove: false })
-                  .pipe(toToolOperationFailed);
+              yield* keepTeammateApprovals(this.#approvalAutomation, caller.id, agent.id).pipe(toToolOperationFailed);
               if (lateEffort !== undefined) {
                 const models = this.#hooks.listModels();
                 const model = models.find(

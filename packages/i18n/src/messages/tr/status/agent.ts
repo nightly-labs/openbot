@@ -184,4 +184,6 @@ export const messages = {
   "status.agent.gmailSend.textVersion": "Yalnızca düz metin gösteren e-posta uygulamaları bu sürümü gösterir:",
   "status.agent.gmailSend.send": "E-postayı gönder",
   "status.agent.gmailSend.cancel": "Gönderme",
+  "status.agent.gmailSend.sendAlways": "Gönder, bir daha sorma",
+  "status.agent.gmailSend.automaticTitle": "Bu e-posta gönderiliyor",
 } as const satisfies PartialTranslation<typeof source>;

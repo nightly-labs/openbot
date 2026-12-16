@@ -34,6 +34,7 @@ import {
   decodeDetectedModelServers,
   decodeDiscoverModelsResult,
   decodeHostedServer,
+  decodeHostedServerLatency,
   decodeInstalledFonts,
   decodeMobileConnectedDevices,
   decodeMobileConnectTicket,
@@ -117,6 +118,9 @@ const voiceServer = {
 };
 
 const valid: [string, (value: unknown) => unknown, unknown][] = [
+  ["server latency null", decodeHostedServerLatency, null],
+  ["server latency 1", decodeHostedServerLatency, 1],
+  ["server latency 6000", decodeHostedServerLatency, 6000],
   ["an opened custom server checkout", decodeCustomServerCheckoutResult, { opened: true }],
   ["a custom server checkout with no link", decodeCustomServerCheckoutResult, { opened: false }],
   [
@@ -352,6 +356,19 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
       issue: { code: "invalid_email", message: "Enter a valid email address.", suggestion: "ada@gmail.com" },
     } satisfies CentralAuthState,
   ],
+  [
+    "account error with a human check link",
+    decodeCentralAuthState,
+    {
+      status: "error",
+      issue: {
+        code: "rate_limited",
+        message: "Wait.",
+        retryAfterSeconds: 3_600,
+        humanCheckUrl: "https://openbot.run/human-check#t=token",
+      },
+    } satisfies CentralAuthState,
+  ],
   ["Mobile Connect ticket", decodeMobileConnectTicket, { qrData: "openbot://mobile-connect", expiresAt: 1 }],
   [
     "connected devices",
@@ -441,6 +458,11 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
 ];
 
 const malformed: [string, (value: unknown) => unknown, unknown][] = [
+  ["server latency 0", decodeHostedServerLatency, 0],
+  ["server latency 1.5", decodeHostedServerLatency, 1.5],
+  ["server latency 6001", decodeHostedServerLatency, 6001],
+  ["server latency 10", decodeHostedServerLatency, "10"],
+  ["server latency Number.NaN", decodeHostedServerLatency, Number.NaN],
   ["a custom server checkout without a result", decodeCustomServerCheckoutResult, {}],
   ["a custom server checkout with a text result", decodeCustomServerCheckoutResult, { opened: "yes" }],
   [
@@ -704,6 +726,11 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
       status: "signed_in",
       user: { id: "user-1", email: "user@example.com", name: null, avatarUrl: null, chatColor: "red;x:url(a)" },
     },
+  ],
+  [
+    "a human check link that is not a web address",
+    decodeCentralAuthState,
+    { status: "error", issue: { code: "rate_limited", message: "Wait.", humanCheckUrl: "javascript:alert(1)" } },
   ],
   ["a model list with an empty id", decodeDiscoverModelsResult, { models: [{ id: "" }] }],
   [

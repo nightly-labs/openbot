@@ -35,6 +35,7 @@ import { AgentFolderBrowser, AgentFolders, AgentFoldersRow } from "@/features/ag
 import {
   AgentBuiltinMemoryField,
   AgentBusyMessageField,
+  AgentEmailSendField,
   AgentHostPermissionFields,
   AgentNewChatAllowedField,
   AgentPlanCardField,
@@ -168,6 +169,7 @@ function AgentForm({
     canManageAgentTaskLimit,
     canManageAgentNewChat,
     canManageAgentPlanCard,
+    canManageAgentEmailSend,
     canManageAgentBuiltinMemory,
     canManageAgentMemorySource,
     canManageBrowserProfiles,
@@ -190,6 +192,7 @@ function AgentForm({
     canManageAgentTaskLimit(agent.serverId) ||
     canManageAgentNewChat(agent.serverId) ||
     canManageAgentPlanCard(agent.serverId) ||
+    canManageAgentEmailSend(agent.serverId) ||
     canManageAgentBuiltinMemory(agent.serverId) ||
     canManageAgentMemorySource(agent.serverId);
   const showWorkspace = Boolean(agent.workspacePath) || canManageBrowserProfiles(agent.serverId);
@@ -485,6 +488,7 @@ function AgentForm({
               <AgentTaskLimitField agent={agent} server={host} available={available} />
               <AgentNewChatAllowedField agent={agent} server={host} available={available} />
               <AgentPlanCardField agent={agent} server={host} available={available} />
+              <AgentEmailSendField agent={agent} server={host} available={available} />
               {canManageAgentMemorySource(agent.serverId) ? (
                 <AgentMemorySourceField agent={agent} server={host} available={available} />
               ) : (

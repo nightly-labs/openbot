@@ -219,6 +219,40 @@ export const messages = {
   "marketplace.plugin.aave.prompt.usdcRates": "¿Qué paga más por USDC ahora mismo, Aave V3 o V4 en Ethereum?",
   "marketplace.plugin.aave.prompt.healthFactor":
     "¿Cuál es el factor de salud de 0x0a42b2f3a0d54157dbd7cc346335a4f1909fc02c y a qué distancia está de la liquidación?",
+  "marketplace.plugin.t3Code.tagline": "Inicia y sigue hilos de T3 Code",
+  "marketplace.plugin.t3Code.description":
+    "Los agentes inician hilos de T3 Code en tus proyectos, esperan a que terminen y leen sus resultados. T3 Code decide qué puede hacer OpenBot: Read only, Supervised o Full access.",
+  "marketplace.plugin.t3Code.app": "Hilos, proyectos y modelos de un entorno de T3 Code.",
+  "marketplace.plugin.t3Code.prompt.launch":
+    "Inicia en mi proyecto un hilo de T3 Code que corrija la prueba que falla.",
+  "marketplace.plugin.t3Code.prompt.wait":
+    "Espera a que terminen mis hilos de T3 Code y dime cuáles necesitan una respuesta.",
+  "marketplace.plugin.t3Code.prompt.list": "¿Qué hilos de T3 Code se están ejecutando ahora?",
+  "marketplace.t3Code.steps": "Pasos",
+  "marketplace.t3Code.step.where": "Ubicación",
+  "marketplace.t3Code.step.signIn": "Iniciar sesión",
+  "marketplace.t3Code.step.agents": "Agentes",
+  "marketplace.t3Code.where.title": "¿Dónde se ejecuta T3 Code?",
+  "marketplace.t3Code.where.description": "OpenBot se conecta al servidor MCP de ese T3 Code.",
+  "marketplace.t3Code.where.choice": "Dónde se ejecuta T3 Code",
+  "marketplace.t3Code.where.here": "Este equipo",
+  "marketplace.t3Code.where.server": "Servidor {name}",
+  "marketplace.t3Code.where.found": "Encontrado",
+  "marketplace.t3Code.where.looking": "Buscando",
+  "marketplace.t3Code.where.notRunning": "Inactivo",
+  "marketplace.t3Code.where.foundHint": "{address} · versión {version}",
+  "marketplace.t3Code.where.notRunningHint": "Abre T3 Code en este equipo para usarlo aquí.",
+  "marketplace.t3Code.where.notRunningServerHint": "Inicia T3 Code en {name} para usarlo allí.",
+  "marketplace.t3Code.where.other": "Otro equipo",
+  "marketplace.t3Code.where.otherHint": "Usa su URL de MCP de T3 Code › Settings › Sharing & access.",
+  "marketplace.t3Code.where.address": "URL de MCP",
+  "marketplace.t3Code.where.invalid": "Pega la URL de MCP que muestra T3 Code.",
+  "marketplace.t3Code.where.notSecure":
+    "El inicio de sesión necesita una dirección https. Activa T3 Connect en T3 Code y usa su URL de MCP.",
+  "marketplace.t3Code.agents.title": "Elige los agentes que usan T3 Code",
+  "marketplace.t3Code.agents.description":
+    "Solo estos agentes obtienen las herramientas de T3 Code. Puedes cambiarlo más tarde en esta página.",
+  "marketplace.t3Code.agents.label": "Agentes que pueden usar T3 Code",
   "marketplace.plugin.canva.tagline": "Diseños, recursos y exportaciones",
   "marketplace.plugin.canva.description":
     "Canva permite a los usuarios crear y editar diseños con palabras, buscar en su propia biblioteca de diseños, subir y organizar recursos, exportar en el formato que necesita cada canal y dejar comentarios donde está el trabajo. Cada usuario inicia sesión en su propia cuenta de Canva, y el agente puede hacer lo que esa cuenta puede hacer.",

@@ -127,7 +127,13 @@ async function main(): Promise<void> {
     drafts: { read: () => Effect.succeed(null), discard: () => Effect.void },
   });
   const tools = new AgentEmailTools(() => service);
-  const context = { workspacePath: () => workspace, redact: redactPostText };
+  const context = {
+    workspacePath: () => workspace,
+    redact: redactPostText,
+    agentId: "agent-live-smoke",
+    turnId: "turn-live-smoke",
+    requestedByAdministrator: () => true,
+  };
   const steps: Step[] = [];
 
   async function call(tool: string, args: unknown): Promise<Answer> {

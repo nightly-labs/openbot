@@ -11,6 +11,7 @@ export const messages = {
     "Сохранённое значение {value} недоступно. Выберите другое значение или сбросьте его.",
   "mobile.agent.session.pending": "Изменения вступят в силу на следующем ходе.",
   "mobile.agent.pin.pin": "Закрепить",
+  "mobile.agent.pin.pinToTop": "Закрепить вверху",
   "mobile.agent.pin.unpin": "Открепить",
   "mobile.agent.pin.pinInFolder": "Закрепить в папке",
   "mobile.agent.pin.unpinFromFolder": "Открепить в папке",
@@ -446,6 +447,9 @@ export const messages = {
   "mobile.agent.browserProfile.movedNote":
     "Входы на сайты остаются в старом профиле. Агенту нужно снова войти на эти сайты.",
   "mobile.agent.browserProfile.saveFailed": "OpenBot не удалось изменить профиль браузера агента.",
+  "mobile.agent.emailSend.label": "Отправлять письма без вопроса",
+  "mobile.agent.emailSend.footer":
+    "Агент отправляет письма с ваших аккаунтов без карточки подтверждения. Каждое отправленное письмо видно в чате.",
   "mobile.agent.planCard.label": "Показывать план перед долгими задачами",
   "mobile.agent.planCard.footer":
     "Перед долгой задачей агент показывает свой план. Он начинает через 10 с или когда вы нажимаете «Начать».",

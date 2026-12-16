@@ -11,6 +11,7 @@ export const messages = {
     "保存された値 {value} は利用できません。別の値を選択するか、リセットしてください。",
   "mobile.agent.session.pending": "変更は次のターンから適用されます。",
   "mobile.agent.pin.pin": "ピン留め",
+  "mobile.agent.pin.pinToTop": "一番上にピン留め",
   "mobile.agent.pin.unpin": "ピン留めを解除",
   "mobile.agent.pin.pinInFolder": "フォルダ内でピン留め",
   "mobile.agent.pin.unpinFromFolder": "フォルダ内のピン留めを解除",
@@ -421,6 +422,9 @@ export const messages = {
   "mobile.agent.browserProfile.movedNote":
     "サイトへのサインインは古いプロファイルに残ります。エージェントはこれらのサイトに再度サインインする必要があります。",
   "mobile.agent.browserProfile.saveFailed": "OpenBot はエージェントのブラウザープロファイルを変更できませんでした。",
+  "mobile.agent.emailSend.label": "確認せずにメールを送信",
+  "mobile.agent.emailSend.footer":
+    "エージェントは確認カードなしでアカウントからメールを送信します。送信した各メールはチャットに表示されます。",
   "mobile.agent.planCard.label": "長いタスクの前に計画を表示",
   "mobile.agent.planCard.footer":
     "長いタスクの前に、エージェントが計画を表示します。10 秒後、または開始を押すと始まります。",

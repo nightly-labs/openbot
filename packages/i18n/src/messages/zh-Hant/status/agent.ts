@@ -233,6 +233,8 @@ export const messages = {
   "status.agent.gmailSend.textVersion": "只顯示純文字的郵件應用會顯示這個版本：",
   "status.agent.gmailSend.send": "傳送郵件",
   "status.agent.gmailSend.cancel": "不傳送",
+  "status.agent.gmailSend.sendAlways": "傳送，不再詢問",
+  "status.agent.gmailSend.automaticTitle": "正在傳送此郵件",
   "status.agent.importedChatTitle": "匯入的對話",
   "status.agent.takeoverLateCompleted": "我已完成分頁 {tabId} 中的瀏覽器接管。請重新取得快照並繼續。",
   "status.agent.takeoverLateCancelled": "我已取消分頁 {tabId} 中的瀏覽器接管。在我提出之前，不要再次嘗試。",

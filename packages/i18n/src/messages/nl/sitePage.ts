@@ -88,6 +88,23 @@ export const messages = {
     "OpenBot kan dit type toegangssleutel niet gebruiken. Probeer een andere toegangssleutel.",
   "sitePage.nearSign.failure.tooLarge": "De handtekening is te groot om naar OpenBot te sturen.",
   "sitePage.nearSign.failure.failed": "De ondertekening is niet afgerond. Probeer het opnieuw.",
+  "sitePage.humanCheck.pageTitle": "Bevestig dat je een persoon bent",
+  "sitePage.humanCheck.eyebrow": "Inlogcode",
+  "sitePage.humanCheck.loading": "Controle laden",
+  "sitePage.humanCheck.intro":
+    "Voltooi de controle hieronder. Daarna kan OpenBot nog een inlogcode naar je e-mailadres sturen.",
+  "sitePage.humanCheck.working": "Controleren…",
+  "sitePage.humanCheck.doneTitle": "Controle voltooid",
+  "sitePage.humanCheck.doneBody": "Ga terug naar OpenBot en kies opnieuw Code versturen. Kijk ook in je spammap.",
+  "sitePage.humanCheck.failed": "De controle is niet gelukt. Probeer het opnieuw.",
+  "sitePage.humanCheck.expiredTitle": "Deze link werkt niet",
+  "sitePage.humanCheck.expiredBody":
+    "Ga terug naar OpenBot en verstuur opnieuw een code om een nieuwe link te krijgen.",
+  "sitePage.humanCheck.limitTitle": "Vandaag geen controles meer",
+  "sitePage.humanCheck.limitBody":
+    "Je hebt vandaag alle controles voor dit e-mailadres gebruikt. Probeer het morgen opnieuw of gebruik een ander e-mailadres.",
+  "sitePage.humanCheck.unavailableTitle": "De controle is niet beschikbaar",
+  "sitePage.humanCheck.unavailableBody": "Probeer het over een paar minuten opnieuw.",
   "sitePage.report.pageTitle": "Een gehoste site melden — OpenBot",
   "sitePage.report.title": "Een gehoste site melden",
   "sitePage.report.intro": "Stuur een melding over schadelijke of onrechtmatige inhoud op een openbot.site-adres.",

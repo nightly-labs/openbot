@@ -145,6 +145,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "{amount} en este servidor",
   "mobile.server.drawer.credits.label": "Créditos: {personal} tuyos, {server} en {name}",
   "mobile.server.drawer.credits.labelPersonal": "Créditos: {personal} tuyos",
+  "mobile.server.drawer.credits.labelServer": "Créditos: {server} en {name}",
   "mobile.server.drawer.credits.hint": "Abre tus créditos y los de tus servidores",
   "mobile.server.drawer.close": "Cerrar el panel de servidores",
   "mobile.server.invite.noExpiry": "{role} · Sin caducidad",
@@ -1235,11 +1236,14 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "Añadido",
   "mobile.server.connectors.whatsapp.requestsTitle": "Solicitudes para {number}",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "Estas personas escribieron al número y recibieron un código. Aprueba a una persona solo si te dio el mismo código.",
+    "Estas personas escribieron al número y recibieron un código. Aprueba a una persona solo si te dio el mismo código. Si rechazas una solicitud, la persona puede volver a escribir para recibir un código nuevo.",
   "mobile.server.connectors.whatsapp.requestsEmpty": "No hay solicitudes.",
   "mobile.server.connectors.whatsapp.requestDetail": "Código {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "Aprobar",
   "mobile.server.connectors.whatsapp.deny": "Rechazar",
+  "mobile.server.connectors.whatsapp.denied": "Solicitud de {name} rechazada",
+  "mobile.server.connectors.whatsapp.deniedDetail":
+    "Si esta persona vuelve a escribir, aquí aparecerá una nueva solicitud.",
   "mobile.server.settings.providers": "Proveedores",
   "mobile.server.settings.providersConnected": { one: "{count} conectado", other: "{count} conectados" },
   "mobile.server.providers.description": "Los proveedores de IA del equipo que ejecuta este servidor.",
@@ -1403,9 +1407,14 @@ export const messages = {
     "Cuando un chat con 100K o más tokens de contexto está inactivo con una caché de 1 hora, el agente compacta el contexto antes de que caduque la caché. Así el siguiente mensaje no vuelve a leer todo el contexto sin caché.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "No se pudo cargar el ajuste de compactación de este servidor.",
+  "mobile.server.providers.backgroundCompaction": "Compactación en segundo plano",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Los agentes de Claude y Pi preparan una compactación mientras trabajan, para que un chat largo no tenga que esperarla. Cada compactación preparada es una llamada más al modelo.",
+  "mobile.server.providers.backgroundCompactionLoadFailed":
+    "No se pudo cargar el ajuste de compactación en segundo plano de este servidor.",
   "mobile.server.providers.promptSuggestions": "Sugerir el siguiente mensaje",
   "mobile.server.providers.promptSuggestionsHint":
-    "Tras una respuesta de Claude o Codex, el cuadro de mensaje muestra una sugerencia para el siguiente mensaje. Cada sugerencia usa una solicitud corta más al modelo.",
+    "Tras la respuesta de un agente, el cuadro de mensaje puede mostrar una sugerencia para el siguiente mensaje. Cada sugerencia usa una solicitud corta más al modelo.",
   "mobile.server.providers.promptSuggestionsLoadFailed": "No se pudo cargar el ajuste de sugerencias de este servidor.",
   "mobile.server.providers.compactWindow": "Compactar chats en",
   "mobile.server.providers.compactWindowHint":
@@ -2037,7 +2046,7 @@ export const messages = {
   "mobile.server.googleApps.limitOn":
     "Cuando el servidor usa {limit} en un mes, las llamadas a las apps de Google se detienen hasta el {date}.",
   "mobile.server.googleApps.limitOff":
-    "Sin límite. Las llamadas a las apps de Google usan créditos del servidor hasta que no quede ninguno.",
+    "Sin límite. Las llamadas a las apps de Google usan créditos hasta que no quede ninguno.",
   "mobile.server.googleApps.limitInvalid": "Escribe un número entero de 0 a {max}.",
   "mobile.server.googleApps.appsSection": "Por app",
   "mobile.server.googleApps.app.gmail": "Gmail",

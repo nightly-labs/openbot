@@ -11,6 +11,7 @@ export const messages = {
     "Opgeslagen waarde {value} is niet beschikbaar. Kies een andere waarde of herstel deze.",
   "mobile.agent.session.pending": "Wijzigingen gelden vanaf de volgende beurt.",
   "mobile.agent.pin.pin": "Vastzetten",
+  "mobile.agent.pin.pinToTop": "Bovenaan vastzetten",
   "mobile.agent.pin.unpin": "Losmaken",
   "mobile.agent.pin.pinInFolder": "Vastzetten in map",
   "mobile.agent.pin.unpinFromFolder": "Losmaken uit map",
@@ -420,6 +421,9 @@ export const messages = {
   "mobile.agent.browserProfile.movedNote":
     "Logins bij sites blijven in het oude profiel. De agent moet opnieuw inloggen op deze sites.",
   "mobile.agent.browserProfile.saveFailed": "OpenBot kon het browserprofiel van de agent niet wijzigen.",
+  "mobile.agent.emailSend.label": "E-mail verzenden zonder te vragen",
+  "mobile.agent.emailSend.footer":
+    "De agent verzendt e-mail vanuit je accounts zonder bevestigingskaart. Je ziet elke verzonden e-mail in de chat.",
   "mobile.agent.planCard.label": "Plan tonen vóór lange taken",
   "mobile.agent.planCard.footer":
     "Vóór een lange taak toont de agent zijn plan. Hij begint na 10 s, of als je op Starten drukt.",

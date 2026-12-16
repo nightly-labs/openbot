@@ -11,6 +11,7 @@ export const messages = {
     "Der gespeicherte Wert {value} ist nicht verfügbar. Wähle einen anderen Wert oder setze ihn zurück.",
   "mobile.agent.session.pending": "Änderungen gelten ab dem nächsten Durchlauf.",
   "mobile.agent.pin.pin": "Anheften",
+  "mobile.agent.pin.pinToTop": "Oben anheften",
   "mobile.agent.pin.unpin": "Lösen",
   "mobile.agent.pin.pinInFolder": "Im Ordner anheften",
   "mobile.agent.pin.unpinFromFolder": "Im Ordner lösen",
@@ -428,6 +429,9 @@ export const messages = {
   "mobile.agent.browserProfile.movedNote":
     "Anmeldungen bei Websites bleiben im alten Profil. Der Agent muss sich bei diesen Websites erneut anmelden.",
   "mobile.agent.browserProfile.saveFailed": "OpenBot konnte das Browser-Profil des Agenten nicht ändern.",
+  "mobile.agent.emailSend.label": "E-Mails ohne Nachfrage senden",
+  "mobile.agent.emailSend.footer":
+    "Der Agent sendet E-Mails von Ihren Konten ohne Bestätigungskarte. Jede gesendete E-Mail sehen Sie im Chat.",
   "mobile.agent.planCard.label": "Plan vor langen Aufgaben zeigen",
   "mobile.agent.planCard.footer":
     "Vor einer langen Aufgabe zeigt der Agent seinen Plan. Er beginnt nach 10 s oder wenn du auf Start drückst.",

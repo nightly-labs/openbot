@@ -9,6 +9,7 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.session.unavailable": "Saved value {value} is not available. Select another value or reset it.",
   "mobile.agent.session.pending": "Changes apply on the next turn.",
   "mobile.agent.pin.pin": "Pin",
+  "mobile.agent.pin.pinToTop": "Pin to top",
   "mobile.agent.pin.unpin": "Unpin",
   "mobile.agent.pin.pinInFolder": "Pin in folder",
   "mobile.agent.pin.unpinFromFolder": "Unpin from folder",
@@ -411,6 +412,9 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.browserProfile.movedNote":
     "Site sign-ins stay in the old profile. The agent must sign in to these sites again.",
   "mobile.agent.browserProfile.saveFailed": "OpenBot could not change the browser profile of the agent.",
+  "mobile.agent.emailSend.label": "Send email without asking",
+  "mobile.agent.emailSend.footer":
+    "The agent sends email from your accounts without a confirmation card. You see each sent email in the chat.",
   "mobile.agent.planCard.label": "Show the plan before long tasks",
   "mobile.agent.planCard.footer":
     "Before a long task, the agent shows its plan. It starts after 10 s, or when you press Start.",

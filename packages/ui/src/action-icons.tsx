@@ -19,10 +19,16 @@ export const ArrowDown = /*#__PURE__*/ interfaceIcon("arrow-down", () => drawIco
 
 export const ArrowUp = /*#__PURE__*/ interfaceIcon("arrow-up", () => drawIcon(shapes.ArrowUp));
 
+export const ArrowUpToLine = /*#__PURE__*/ interfaceIcon("arrow-up-to-line", () => drawIcon(shapes.ArrowUpToLine));
+
 export const ArrowUpRight = /*#__PURE__*/ interfaceIcon("arrow-up-right", () => drawIcon(shapes.ArrowUpRight));
 
 export const ArrowRightToLine = /*#__PURE__*/ interfaceIcon("arrow-right-to-line", () =>
   drawIcon(shapes.ArrowRightToLine),
+);
+
+export const ArrowLeftToLine = /*#__PURE__*/ interfaceIcon("arrow-left-to-line", () =>
+  drawIcon(shapes.ArrowLeftToLine),
 );
 
 export const ArrowLeftRight = /*#__PURE__*/ interfaceIcon("arrow-left-right", () => drawIcon(shapes.ArrowLeftRight));

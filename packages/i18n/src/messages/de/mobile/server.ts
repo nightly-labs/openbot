@@ -148,6 +148,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "Dieser Server: {amount}",
   "mobile.server.drawer.credits.label": "Credits: deine {personal}, {server} auf {name}",
   "mobile.server.drawer.credits.labelPersonal": "Credits: deine {personal}",
+  "mobile.server.drawer.credits.labelServer": "Credits: {server} auf {name}",
   "mobile.server.drawer.credits.hint": "Öffnet deine Credits und die Credits deiner Server",
   "mobile.server.drawer.close": "Serverleiste schließen",
   "mobile.server.invite.noExpiry": "{role} · Kein Ablaufdatum",
@@ -1254,11 +1255,14 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "Hinzugefügt",
   "mobile.server.connectors.whatsapp.requestsTitle": "Anfragen für {number}",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "Diese Personen haben an die Nummer geschrieben und einen Code bekommen. Genehmige eine Person nur, wenn sie dir denselben Code gegeben hat.",
+    "Diese Personen haben an die Nummer geschrieben und einen Code bekommen. Genehmige eine Person nur, wenn sie dir denselben Code gegeben hat. Wenn du eine Anfrage ablehnst, kann die Person erneut schreiben und bekommt einen neuen Code.",
   "mobile.server.connectors.whatsapp.requestsEmpty": "Keine Anfragen.",
   "mobile.server.connectors.whatsapp.requestDetail": "Code {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "Genehmigen",
   "mobile.server.connectors.whatsapp.deny": "Ablehnen",
+  "mobile.server.connectors.whatsapp.denied": "Anfrage von {name} abgelehnt",
+  "mobile.server.connectors.whatsapp.deniedDetail":
+    "Wenn diese Person erneut schreibt, erscheint hier eine neue Anfrage.",
   "mobile.server.settings.providers": "Anbieter",
   "mobile.server.settings.providersConnected": { one: "{count} verbunden", other: "{count} verbunden" },
   "mobile.server.providers.description": "Die KI-Anbieter des Computers, auf dem dieser Server läuft.",
@@ -1423,9 +1427,14 @@ export const messages = {
     "Wenn ein Chat mit 100K oder mehr Tokens Kontext mit einem 1-Stunden-Cache inaktiv ist, komprimiert der Agent den Kontext, bevor der Cache abläuft. Dann liest die nächste Nachricht nicht den ganzen Kontext erneut ohne Cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Die Komprimierungseinstellung dieses Servers konnte nicht geladen werden.",
+  "mobile.server.providers.backgroundCompaction": "Komprimierung im Hintergrund",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Claude- und Pi-Agenten bereiten eine Komprimierung vor, während sie arbeiten, damit ein langer Chat nicht darauf wartet. Jede vorbereitete Komprimierung ist ein weiterer Modellaufruf.",
+  "mobile.server.providers.backgroundCompactionLoadFailed":
+    "Die Einstellung für die Komprimierung im Hintergrund konnte für diesen Server nicht geladen werden.",
   "mobile.server.providers.promptSuggestions": "Nächste Nachricht vorschlagen",
   "mobile.server.providers.promptSuggestionsHint":
-    "Nach einer Antwort von Claude oder Codex zeigt das Eingabefeld einen Vorschlag für die nächste Nachricht. Jeder Vorschlag braucht eine weitere kurze Modellanfrage.",
+    "Nach der Antwort eines Agenten kann das Eingabefeld einen Vorschlag für die nächste Nachricht zeigen. Jeder Vorschlag braucht eine weitere kurze Modellanfrage.",
   "mobile.server.providers.promptSuggestionsLoadFailed":
     "Die Vorschlagseinstellung dieses Servers konnte nicht geladen werden.",
   "mobile.server.providers.compactWindow": "Chats komprimieren bei",
@@ -2068,8 +2077,7 @@ export const messages = {
   "mobile.server.googleApps.creditsUnit": "Credits",
   "mobile.server.googleApps.limitOn":
     "Wenn der Server in einem Monat {limit} verbraucht, stoppen Google-App-Aufrufe bis {date}.",
-  "mobile.server.googleApps.limitOff":
-    "Kein Limit. Google-App-Aufrufe verbrauchen Server-Credits, bis keine mehr übrig sind.",
+  "mobile.server.googleApps.limitOff": "Kein Limit. Google-App-Aufrufe verbrauchen Credits, bis keine mehr übrig sind.",
   "mobile.server.googleApps.limitInvalid": "Gib eine ganze Zahl von 0 bis {max} ein.",
   "mobile.server.googleApps.appsSection": "Nach App",
   "mobile.server.googleApps.app.gmail": "Gmail",

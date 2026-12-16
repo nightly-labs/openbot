@@ -213,6 +213,8 @@ export const messages = {
     "O Signal não enviou servidores de retransmissão para esta conexão. Tente novamente mais tarde.",
   "error.remote.iceFailed":
     "Não foi possível estabelecer uma conexão direta com o computador anfitrião. Um firewall, VPN ou proxy pode bloqueá-la.",
+  "error.remote.hostPrivateNetwork":
+    "O computador anfitrião ofereceu só endereços da rede privada (Tailscale ou o mesmo Wi-Fi), e este dispositivo não consegue alcançá-los. Conecte este dispositivo a essa rede. Se o anfitrião usa Rede privada, defina no anfitrião Mobile Connect > Como os dispositivos se conectam como Pelo OpenBot.",
   "error.remote.iceDisconnected": "A conexão direta com o computador anfitrião foi perdida.",
   "error.remote.webrtcBlocked":
     "Este dispositivo bloqueia a conexão de que o OpenBot precisa. Se o Modo de Isolamento estiver ativado, desative-o para o OpenBot em Ajustes > Privacidade e Segurança > Modo de Isolamento.",

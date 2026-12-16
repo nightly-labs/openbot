@@ -90,6 +90,7 @@ export const messages = {
   "conversation.threads.name": "Nom du fil",
   "conversation.threads.closeTab": "Fermer l’onglet",
   "conversation.threads.closeOthers": "Fermer les autres onglets",
+  "conversation.threads.closeLeft": "Fermer les onglets à gauche",
   "conversation.threads.closeRight": "Fermer les onglets à droite",
   "conversation.threads.toSide": "Ouvrir à côté du chat",
   "conversation.threads.toChat": "Ouvrir dans le chat",

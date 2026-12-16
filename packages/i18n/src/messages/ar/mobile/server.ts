@@ -149,6 +149,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "على هذا الخادم {amount}",
   "mobile.server.drawer.credits.label": "الأرصدة: لديك {personal}، و{server} على {name}",
   "mobile.server.drawer.credits.labelPersonal": "الأرصدة: لديك {personal}",
+  "mobile.server.drawer.credits.labelServer": "الأرصدة: {server} على {name}",
   "mobile.server.drawer.credits.hint": "يفتح أرصدتك وأرصدة خوادمك",
   "mobile.server.drawer.close": "إغلاق درج الخوادم",
   "mobile.server.invite.noExpiry": "{role} · بلا انتهاء صلاحية",
@@ -1526,11 +1527,13 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "تمت الإضافة",
   "mobile.server.connectors.whatsapp.requestsTitle": "طلبات {number}",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "كتب هؤلاء الأشخاص إلى الرقم وحصلوا على رمز. وافق على شخص فقط إذا أعطاك الرمز نفسه.",
+    "كتب هؤلاء الأشخاص إلى الرقم وحصلوا على رمز. وافق على شخص فقط إذا أعطاك الرمز نفسه. إذا رفضت طلبًا، يمكن للشخص أن يكتب مرة أخرى ليحصل على رمز جديد.",
   "mobile.server.connectors.whatsapp.requestsEmpty": "لا توجد طلبات.",
   "mobile.server.connectors.whatsapp.requestDetail": "الرمز {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "موافقة",
   "mobile.server.connectors.whatsapp.deny": "رفض",
+  "mobile.server.connectors.whatsapp.denied": "تم رفض طلب {name}",
+  "mobile.server.connectors.whatsapp.deniedDetail": "إذا كتب هذا الشخص مرة أخرى، فسيظهر هنا طلب جديد.",
   "mobile.server.settings.providers": "المزوّدون",
   "mobile.server.settings.providersConnected": {
     zero: "لا مزوّدين متصلين",
@@ -1710,9 +1713,13 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "عندما تكون محادثة ذات سياق من 100 ألف رمز أو أكثر خاملة مع ذاكرة تخزين مؤقت لمدة ساعة، يضغط الوكيل السياق قبل انتهاء ذاكرة التخزين المؤقت. عندها لا تقرأ الرسالة التالية السياق الكامل مرة أخرى بدون ذاكرة تخزين مؤقت.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "تعذّر تحميل إعداد الضغط لهذا الخادم.",
+  "mobile.server.providers.backgroundCompaction": "الضغط في الخلفية",
+  "mobile.server.providers.backgroundCompactionHint":
+    "يُعِدّ وكلاء Claude وPi الضغط أثناء عملهم، فلا تنتظره المحادثة الطويلة. كل ضغط مُعَدّ هو استدعاء إضافي للنموذج.",
+  "mobile.server.providers.backgroundCompactionLoadFailed": "تعذّر تحميل إعداد الضغط في الخلفية لهذا الخادم.",
   "mobile.server.providers.promptSuggestions": "اقتراح الرسالة التالية",
   "mobile.server.providers.promptSuggestionsHint":
-    "بعد رد من Claude أو Codex، يعرض مربع الكتابة رسالة تالية مقترحة. كل اقتراح يستخدم طلبًا قصيرًا إضافيًا للنموذج.",
+    "بعد رد الوكيل، يمكن أن يعرض مربع الكتابة رسالة تالية مقترحة. كل اقتراح يستخدم طلبًا قصيرًا إضافيًا للنموذج.",
   "mobile.server.providers.promptSuggestionsLoadFailed": "تعذر تحميل إعداد الاقتراحات لهذا الخادم.",
   "mobile.server.providers.compactWindow": "ضغط المحادثات عند",
   "mobile.server.providers.compactWindowHint":
@@ -2620,7 +2627,7 @@ export const messages = {
   "mobile.server.googleApps.limitAmount": "الحد",
   "mobile.server.googleApps.creditsUnit": "رصيد",
   "mobile.server.googleApps.limitOn": "عندما يستخدم الخادم {limit} في شهر، تتوقف استدعاءات تطبيقات Google حتى {date}.",
-  "mobile.server.googleApps.limitOff": "بلا حد. تستخدم استدعاءات تطبيقات Google أرصدة الخادم حتى تنفد.",
+  "mobile.server.googleApps.limitOff": "بلا حد. تستخدم استدعاءات تطبيقات Google الأرصدة المتاحة حتى تنفد.",
   "mobile.server.googleApps.limitInvalid": "اكتب عددًا صحيحًا من 0 إلى {max}.",
   "mobile.server.googleApps.appsSection": "حسب التطبيق",
   "mobile.server.googleApps.app.gmail": "Gmail",

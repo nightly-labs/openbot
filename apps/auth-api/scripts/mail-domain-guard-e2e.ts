@@ -111,13 +111,13 @@ try {
   const review = await signIn(`review@${MISSING_DOMAIN}`);
   check("store review sign-in still works on its own address", review.result.accepted && !review.sent, review.result);
 
-  const typoInvite = await outcome(auth.ensureReceivesMail("friend@gmial.com"));
+  const typoInvite = await outcome(auth.admitInviteRecipient("friend@gmial.com"));
   check(
     "an invitation refuses a mistyped domain",
     !typoInvite.accepted && typoInvite.code === "invalid_email",
     typoInvite,
   );
-  const goodInvite = await outcome(auth.ensureReceivesMail("friend@gmail.com"));
+  const goodInvite = await outcome(auth.admitInviteRecipient("friend@gmail.com"));
   check("an invitation allows a real domain", goodInvite.accepted, goodInvite);
   const transfer = await outcome(auth.enforceTeamInviteRateLimit("user-1", `owner@${MISSING_DOMAIN}`, nextSourceIp()));
   check("an owner transfer does not need a mail domain", transfer.accepted, transfer);

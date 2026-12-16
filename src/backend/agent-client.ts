@@ -29,6 +29,11 @@ export interface DiagnosticOrigin {
   readonly shown?: boolean;
 }
 
+export interface AppliedCompaction {
+  readonly externalThreadId: string;
+  readonly contextTokens: number;
+}
+
 export interface AgentClient {
   readonly provider: AgentProvider;
   readonly cliVersion?: string;
@@ -60,6 +65,16 @@ export interface AgentClient {
   runsTurn?(externalThreadId: string, turnId: string): boolean;
   blockedThreads?(): ReadonlySet<string>;
   readonly replaceForNextTurn?: (threadIds: readonly string[]) => Effect.Effect<boolean>;
+  prepareCompaction?(
+    externalThreadId: string,
+    limitTokens: number,
+  ): Effect.Effect<boolean | null, ProviderClientOperationError>;
+  discardPreparedCompaction?(externalThreadId: string): Effect.Effect<void>;
+  applyPreparedCompaction?(
+    externalThreadId: string,
+    requested: boolean,
+  ): Effect.Effect<AppliedCompaction | null, ProviderClientOperationError>;
+  holdsPreparedCompaction?(externalThreadId: string): boolean;
   start(): void;
   stop(): Effect.Effect<void, ProviderClientOperationError>;
   markTurnsStoppedForShutdown?(): void;
@@ -92,6 +107,11 @@ export interface AgentClient {
     value: AgentSessionSettingValue,
   ): Effect.Effect<AgentSessionSettingsSnapshot, ProviderClientOperationError>;
   readUsageText?(model: string, prompt: string): Effect.Effect<string | null, ProviderClientOperationError>;
+  samplePromptSuggestion?(
+    externalThreadId: string,
+    turnId: string,
+    prompt: string,
+  ): Effect.Effect<string | null, ProviderClientOperationError>;
   request<T>(
     method: string,
     params: unknown,

@@ -51,6 +51,8 @@ export const messages = {
   "error.team.routeNotFound": "لم يُعثر على المسار.",
   "error.team.requestFailed": "فشل الطلب.",
   "error.team.tooManySignInAttempts": "محاولات تسجيل دخول كثيرة جدًا. أعد المحاولة لاحقًا.",
+  "error.team.newAddressSignInLimit":
+    "لا يوجד حساب OpenBot لعنوان البريد الإلكتروني هذا بعد، لذلك يتلقى عددًا قليلًا فقط من رموز تسجيل الدخول. حاول مرة أخرى لاحقًا.",
   "error.team.clientUpdateRequired": "حدّث عميل OpenBot هذا قبل الاتصال بهذا المضيف.",
   "error.team.hostUpdateRequired": "حدّث OpenBot على المضيف قبل الاتصال.",
   "error.team.serverSafeMode": "هذا الخادم في الوضع الآمن لأن OpenBot لا يبدأ عليه.",
@@ -154,6 +156,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "هذا الاتصال لا يدعم حجم ضغط Claude.",
   "error.team.contextCompactionSizesUnsupported": "هذا الاتصال لا يدعم حجم الضغط لهذا المزود.",
   "error.team.cacheExpiryCompactionUnsupported": "هذا الاتصال لا يدعم الضغط قبل انتهاء ذاكرة التخزين المؤقت.",
+  "error.team.backgroundCompactionUnsupported": "هذا الاتصال لا يدعم الضغط في الخلفية.",
   "error.team.promptSuggestionsUnsupported": "هذا الاتصال لا يدعم اقتراحات الرسالة التالية.",
   "error.team.mediaApprovalCreditsUnsupported": "هذا الاتصال لا يدعم حد الموافقة على الأرصدة.",
   "error.team.mediaApprovalCreditsInvalid": "أدخل عددًا صحيحًا من الأرصدة من 0 إلى 100,000.",

@@ -33,6 +33,7 @@ import {
   type AnswerWhatsAppRequestInput,
   agentVoiceChangeBody,
   assertStorageUsageScope,
+  type BackgroundCompactionSetting,
   type BackgroundProcess,
   type BitwardenConnectorStatus,
   type BitwardenHostConnectInput,
@@ -362,6 +363,10 @@ import { AGENT_SESSION_SETTINGS_ROUTES } from "@openbot/contracts/team-protocol/
 import { AGENT_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/agent-update-v1";
 import { AGENT_VOICES_ROUTES, decodeAgentVoicesSnapshot } from "@openbot/contracts/team-protocol/agent-voices-v1";
 import {
+  BACKGROUND_COMPACTION_ROUTES,
+  decodeBackgroundCompactionResponse,
+} from "@openbot/contracts/team-protocol/background-compaction-v1";
+import {
   BACKGROUND_PROCESSES_ROUTES,
   decodeBackgroundProcessesResponse,
 } from "@openbot/contracts/team-protocol/background-processes-v1";
@@ -487,6 +492,11 @@ import { SKILL_LIBRARY_ROUTES } from "@openbot/contracts/team-protocol/skill-lib
 import { SKILLS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/skills-admin-v1";
 import { STORAGE_CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/storage-channel-v1";
 import { STORAGE_ROUTES } from "@openbot/contracts/team-protocol/storage-v1";
+import {
+  decodeT3CodeFindResponse,
+  T3_CODE_ROUTES,
+  type T3CodeRuntime,
+} from "@openbot/contracts/team-protocol/t3-code-v1";
 import type { TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import { VAULT_IMPORT_ROUTES } from "@openbot/contracts/team-protocol/vault-import-v1";
 import { VAULT_ROUTES } from "@openbot/contracts/team-protocol/vault-v1";
@@ -1237,6 +1247,23 @@ export function setHostCacheExpiryCompaction(
   );
 }
 
+export function getHostBackgroundCompaction(
+  request: TeamApiRequest,
+): Effect.Effect<BackgroundCompactionSetting, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", BACKGROUND_COMPACTION_ROUTES.settings, decodeBackgroundCompactionResponse, {}),
+  );
+}
+
+export function setHostBackgroundCompaction(
+  request: TeamApiRequest,
+  enabled: boolean,
+): Effect.Effect<BackgroundCompactionSetting, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", BACKGROUND_COMPACTION_ROUTES.update, decodeBackgroundCompactionResponse, { enabled }),
+  );
+}
+
 export function getHostPromptSuggestions(
   request: TeamApiRequest,
 ): Effect.Effect<PromptSuggestionsSetting, TeamAdminRequestError> {
@@ -1415,6 +1442,10 @@ export function setHostProviderDefault(
   return adminCall(() =>
     request("POST", PROVIDER_DEFAULT_ROUTES.update, decodeHostProviderDefault, { provider, model }),
   );
+}
+
+export function findT3Code(request: TeamApiRequest): Effect.Effect<T3CodeRuntime | null, TeamAdminRequestError> {
+  return adminCall(() => request("POST", T3_CODE_ROUTES.find, decodeT3CodeFindResponse, {}));
 }
 
 export function listMcpServers(request: TeamApiRequest): Effect.Effect<McpServerConfig[], TeamAdminRequestError> {

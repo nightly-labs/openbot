@@ -138,10 +138,13 @@ export function UiConfirmBlock(props: UiConfirmBlockProps) {
       ? t("uiBlock.confirm.autoActionLabel", { action: action.label, seconds: left })
       : t("uiBlock.confirm.autoActionClock", { action: action.label, time: countdownClock(left) });
   };
-  const outcome = () =>
-    autoAnswer()?.done && state().outcome
-      ? t("uiBlock.outcome.autoAnswered", { outcome: state().outcome ?? "" })
-      : state().outcome;
+  const outcome = () => {
+    const answered = state().outcome;
+    if (!autoAnswer()?.done || !answered) return answered;
+    return autoAnswer()?.allowed
+      ? t("uiBlock.outcome.autoAllowed", { outcome: answered })
+      : t("uiBlock.outcome.autoAnswered", { outcome: answered });
+  };
 
   const [selected, setSelected] = createSignal<Record<string, string>>({});
   const [draft, setDraft] = createSignal<string>();

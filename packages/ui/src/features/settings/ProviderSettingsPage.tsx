@@ -4,6 +4,7 @@ import {
   isManagedRuntimeProvider,
   type ManagedProviderId,
   poolsProviderAccounts,
+  suggestsNextMessage,
 } from "@openbot/contracts/agent-providers";
 import {
   type AgentModelId,
@@ -658,7 +659,7 @@ function ProviderPage(props: PageProps) {
         <Show when={props.option.id === "claude" && props.claudeUserSetup}>
           {(setup) => <ClaudeUserSetupSection setup={setup()} disabled={props.disabled} />}
         </Show>
-        <Show when={(props.option.id === "claude" || props.option.id === "codex") && props.promptSuggestions}>
+        <Show when={suggestsNextMessage(props.option.id) && props.promptSuggestions}>
           {(suggestions) => <PromptSuggestionsSection suggestions={suggestions()} disabled={props.disabled} />}
         </Show>
         <Show when={voiceAudio()}>

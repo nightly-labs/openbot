@@ -192,17 +192,18 @@ Read [packages/ui/AGENTS.md](packages/ui/AGENTS.md) before changing shared UI.
 Phones use the native app (`apps/mobile`). The desktop renderer, the web client and `packages/ui`
 are designed for a computer screen only.
 
-- Do not design, style, write stories or take screenshots for these surfaces at a phone width, and
-  do not list phone gaps in reports. A narrow desktop window and the compact sidebar stay in scope.
-  The narrowest window is the `minWidth` in `src/main/main-window.ts`: 960 px for the main window
-  and 380 px for a separate chat window. Design the web client for 960 px and wider too.
-  On a tiling Linux desktop (`src/main/linux-tiling-desktop.ts`) the compositor sets the size and
-  the windows have no minimum. Below 721 px the main window zooms out, so its layout stays at
-  least 721 CSS px wide and keeps the desktop layout.
+- Do not design for a phone and do not list phone gaps in reports. A narrow window stays in scope.
+  The narrowest main window and chat window are 380 px wide (`NARROWEST_LAYOUT_WIDTH` in
+  `src/main/linux-tiling-desktop.ts`). Below 721 px the main window of the desktop app and the web
+  client show one pane at a time: the agent list or the chat (`narrow-window.ts` and the
+  `data-narrow-pane` rules in `features/window/window.css`). Keep it working on both. The desktop
+  main window and the web client keep their window frame and their page rail at every width
+  (`app-frame-edge-layout`); the rail's Agents button changes the pane. The chat windows drop the
+  frame below 721 px. On a tiling Linux desktop (`src/main/linux-tiling-desktop.ts`) the
+  compositor sets the size and the windows have no minimum. Below 380 px the main window zooms
+  out, so its layout stays at least 380 CSS px wide.
 - On a phone (narrow screen and touch pointer), the web client opens on `WebPhoneAppScreen`, which
-  links to the App Store and Google Play. "Continue in browser" keeps the old phone layout
-  (`WebMobileNavigation` and the `max-width: 720px` rules in `web-client.css`). Keep it working;
-  do not add to it.
+  links to the App Store and Google Play. "Continue in browser" uses the narrow layout.
 - Put a phone feature in `apps/mobile`. [Joined servers](#joined-servers) says when one is needed.
 - The public site (`apps/auth-api` pages other than `/app`) stays responsive: phone visitors read it.
 
@@ -248,7 +249,8 @@ as a routine completion or PR step.
    mobile typecheck, or parallel checks. Leave broad type validation to CI and state what remains
    unverified.
 4. Do not run `bun run format`: it rewrites the whole repository. Use
-   `biome check --write --max-diagnostics=none <paths>` for changed files.
+   `biome check --write --max-diagnostics=none <paths>` for changed files. It skips the rules that
+   scan the whole project; CI runs them from `biome.full.json`.
 5. The pre-commit hook (`.githooks/pre-commit`) runs `check:staged` (and `check:ci-shards --fix`
    when `.github/workflows/ci.yml` is staged), `check:ui`, and
    `scripts/staged-typecheck.ts` when the commit stages code. The script runs, one at a time, only

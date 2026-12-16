@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { homedir, tmpdir } from "node:os";
@@ -98,9 +98,10 @@ const api = createServer((request, response) => {
 });
 await new Promise<void>((done) => api.listen(0, "127.0.0.1", done));
 
+const claudePath = process.env.OPENBOT_E2E_CLAUDE_CLI ?? join(homedir(), ".local", "bin", "claude");
 process.env.HOME = home;
 process.env.CLAUDE_CONFIG_DIR = join(home, ".claude");
-process.env.OPENBOT_CLAUDE_PATH = process.env.OPENBOT_E2E_CLAUDE_CLI ?? join(homedir(), ".local", "bin", "claude");
+process.env.OPENBOT_CLAUDE_PATH = claudePath;
 const address = api.address();
 process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
 process.env.ANTHROPIC_API_KEY = "sk-ant-e2e";
@@ -335,19 +336,20 @@ try {
   const drops = join(providerState, "claude-turn-drops");
   const saved = readdirSync(drops);
   if (saved.length !== 1) report.failures.push(`third refusal: ${saved.length} saved drops, not 1.`);
-  for (const file of saved)
-    writeFileSync(
-      join(drops, file),
-      JSON.stringify({ resumeSessionAt: crypto.randomUUID(), resumeDropsTurn: crypto.randomUUID() }),
-    );
+  for (const file of saved) {
+    const path = join(drops, file);
+    const drop = JSON.parse(readFileSync(path, "utf8"));
+    writeFileSync(path, JSON.stringify({ ...drop, resumeDropsTurn: crypto.randomUUID() }));
+  }
   agents = await startService();
-  expect(
-    "after a rejected drop",
-    await send("after a rejected drop", agent.id, "E2E-after a rejected drop"),
-    "failed",
-    [DROPPED],
-    false,
-  );
+  const resumed = await send("after a rejected drop", agent.id, "E2E-after a rejected drop");
+  if (!resumed.sentToClaude?.some((text) => text.includes("E2E-after the restart")))
+    report.failures.push("The resumed session lost the previous message.");
+  if (resumed.sentToClaude?.some((text) => text.includes(BLOCKED))) {
+    expect("after a rejected drop", resumed, "failed", [DROPPED], false);
+  } else {
+    expect("after a rejected drop", resumed, "completed", [], true);
+  }
 
   const first = await runCauseEffect(
     agents.createAgent({

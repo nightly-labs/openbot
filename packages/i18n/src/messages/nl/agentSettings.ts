@@ -252,6 +252,10 @@ export const messages = {
     "Laat de agent een nieuwe chat starten als de chat lang wordt. Hij slaat eerst notities op.",
   "agentSettings.quickAcknowledgement.title": "Plan tonen vóór lange taken",
   "agentSettings.quickAcknowledgement.description": "Vóór een lange taak toont de agent zijn plan.",
+  "agentSettings.emailSendWithoutAsking.title": "E-mail verzenden zonder te vragen",
+  "agentSettings.emailSendWithoutAsking.description":
+    "De agent verzendt e-mail vanuit je accounts zonder bevestigingskaart. Je ziet elke verzonden e-mail in de chat.",
+  "agentSettings.emailSendWithoutAsking.failed": "Kan de e-mailinstelling niet wijzigen. Probeer het opnieuw.",
   "agentSettings.builtinMemory.title": "OpenBot-geheugen",
   "agentSettings.builtinMemory.description":
     "De agent bewaart en leest zijn eigen herinneringen. Zet dit uit om alleen een geheugen-app zoals Mem0 te gebruiken. Bewaarde herinneringen blijven.",

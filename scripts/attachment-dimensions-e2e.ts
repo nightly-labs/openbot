@@ -36,6 +36,7 @@ import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { SidebarLayoutStore } from "../src/backend/sidebar-layout-store";
 import type { TeamApiBrowser } from "../src/main/team-api/dependencies";
+import { writeFakeCodex } from "./dev-automation/bench-fake-codex";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/attachment-dimensions-e2e");
 const HOST_VERSION = "0.0.0-e2e";
@@ -449,6 +450,8 @@ function findAttachment(value: unknown, name: string, depth = 0): WireAttachment
 }
 
 try {
+  const codex = await writeFakeCodex(join(root, "codex"), { deltaMs: 1, deltas: 1 });
+  Object.assign(process.env, codex.environment);
   host = await startHost();
   const token = await login();
 
@@ -495,50 +498,6 @@ try {
         sizes: checkSizes(routeAttachments(route, (await read(route, { token })).body), true),
       });
     return seen;
-  });
-
-  await step("the first live event for a new picture has its size", async () => {
-    const socket = new WebSocket(`ws://127.0.0.1:${current().port}${TEAM_API_ROUTES.events}`, [
-      TEAM_PROTOCOL_V1_WEBSOCKET,
-      `openbot-token.${token}`,
-    ]);
-    try {
-      await new Promise<void>((resolveOpen, reject) => {
-        socket.addEventListener("open", () => resolveOpen(), { once: true });
-        socket.addEventListener("error", () => reject(new Error("The event socket did not open.")), { once: true });
-      });
-      socket.send(
-        JSON.stringify({
-          type: "agent-event-scope",
-          includeConversations: true,
-          capabilities: CURRENT.filter((capability) => capability !== "agent-runtime-snapshots"),
-        }),
-      );
-      const firstEvent = new Promise<{ type: string; picture: WireAttachment }>((resolveEvent, reject) => {
-        socket.addEventListener("message", (message) => {
-          const value = JSON.parse(String(message.data));
-          const picture = findAttachment(value, LIVE_PICTURE.name);
-          if (picture && isDynamicRecord(value)) resolveEvent({ type: String(value.type), picture });
-        });
-        socket.addEventListener("close", () => reject(new Error("The event socket closed.")), { once: true });
-      });
-      const [draft] = await runCauseEffect(
-        current().mailbox.prepareImportedAttachments(
-          [],
-          [{ name: LIVE_PICTURE.name, mimeType: LIVE_PICTURE.mimeType, bytes: LIVE_PICTURE.bytes }],
-        ),
-      );
-      assert.ok(draft, "The live picture was not prepared.");
-      await runCauseEffect(
-        current().agents.sendMessage({ agentId, text: "live picture", attachmentDraftIds: [draft.id] }),
-      );
-      const { type, picture } = await firstEvent;
-      assert.equal(picture.width, LIVE_PICTURE.expected.width, `The ${type} event has the wrong width.`);
-      assert.equal(picture.height, LIVE_PICTURE.expected.height, `The ${type} event has the wrong height.`);
-      return { event: type, width: picture.width, height: picture.height };
-    } finally {
-      socket.close();
-    }
   });
 
   await step("the desktop decoder for a joined server over HTTPS keeps the sizes", async () => {
@@ -685,6 +644,50 @@ try {
       });
     }
     return seen;
+  });
+
+  await step("the first live event for a new picture has its size", async () => {
+    const socket = new WebSocket(`ws://127.0.0.1:${current().port}${TEAM_API_ROUTES.events}`, [
+      TEAM_PROTOCOL_V1_WEBSOCKET,
+      `openbot-token.${token}`,
+    ]);
+    try {
+      await new Promise<void>((resolveOpen, reject) => {
+        socket.addEventListener("open", () => resolveOpen(), { once: true });
+        socket.addEventListener("error", () => reject(new Error("The event socket did not open.")), { once: true });
+      });
+      socket.send(
+        JSON.stringify({
+          type: "agent-event-scope",
+          includeConversations: true,
+          capabilities: CURRENT.filter((capability) => capability !== "agent-runtime-snapshots"),
+        }),
+      );
+      const [draft] = await runCauseEffect(
+        current().mailbox.prepareImportedAttachments(
+          [],
+          [{ name: LIVE_PICTURE.name, mimeType: LIVE_PICTURE.mimeType, bytes: LIVE_PICTURE.bytes }],
+        ),
+      );
+      assert.ok(draft, "The live picture was not prepared.");
+      const firstEvent = new Promise<{ type: string; picture: WireAttachment }>((resolveEvent, reject) => {
+        socket.addEventListener("message", (message) => {
+          const value = JSON.parse(String(message.data));
+          const picture = findAttachment(value, LIVE_PICTURE.name);
+          if (picture && isDynamicRecord(value)) resolveEvent({ type: String(value.type), picture });
+        });
+        socket.addEventListener("close", () => reject(new Error("The event socket closed.")), { once: true });
+      });
+      const [{ type, picture }] = await Promise.all([
+        firstEvent,
+        runCauseEffect(current().agents.sendMessage({ agentId, text: "live picture", attachmentDraftIds: [draft.id] })),
+      ]);
+      assert.equal(picture.width, LIVE_PICTURE.expected.width, `The ${type} event has the wrong width.`);
+      assert.equal(picture.height, LIVE_PICTURE.expected.height, `The ${type} event has the wrong height.`);
+      return { event: type, width: picture.width, height: picture.height };
+    } finally {
+      socket.close();
+    }
   });
 
   report.passed = true;

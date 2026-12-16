@@ -50,6 +50,8 @@ export const messages = {
   "error.team.routeNotFound": "Böyle bir rota yok.",
   "error.team.requestFailed": "İstek tamamlanamadı.",
   "error.team.tooManySignInAttempts": "Çok fazla oturum açma denemesi yapıldı. Daha sonra tekrar deneyin.",
+  "error.team.newAddressSignInLimit":
+    "Bu e-posta adresinin henüz bir OpenBot hesabı yok, bu yüzden yalnızca birkaç oturum açma kodu alır. Daha sonra tekrar deneyin.",
   "error.team.clientUpdateRequired": "Bu ana makineyle bağlantı kurmadan önce OpenBot istemcisi güncellenmeli.",
   "error.team.hostUpdateRequired": "Bağlanmak için önce ana makinedeki OpenBot'u güncelleyin.",
   "error.team.serverSafeMode": "OpenBot bu sunucuda başlamadığı için sunucu güvenli moddadır.",
@@ -159,6 +161,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "Bu bağlantı Claude sıkıştırma boyutunu desteklemiyor.",
   "error.team.contextCompactionSizesUnsupported": "Bu bağlantı bu sağlayıcının sıkıştırma boyutunu desteklemiyor.",
   "error.team.cacheExpiryCompactionUnsupported": "Bu bağlantı önbelleğin süresi dolmadan sıkıştırmayı desteklemiyor.",
+  "error.team.backgroundCompactionUnsupported": "Bu bağlantı arka planda sıkıştırmayı desteklemiyor.",
   "error.team.promptSuggestionsUnsupported": "Bu bağlantı sonraki mesaj önerilerini desteklemiyor.",
   "error.team.mediaApprovalCreditsUnsupported": "Bu bağlantı kredi onay sınırını desteklemiyor.",
   "error.team.mediaApprovalCreditsInvalid": "0 ile 100.000 arasında tam sayı olarak kredi girin.",

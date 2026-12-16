@@ -1,5 +1,44 @@
 [
   {
+    "version": "0.90.0",
+    "date": "2026-12-15",
+    "notices": [
+      "Yeni sunucu özelliklerini kullanmak için katıldığınız sunucuyu 0.90.0 sürümüne güncelleyin.",
+      "Daha önce Meta Ads bağladıysanız, yeniden bağlayın."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Ajanlar, E-posta sayfasında postayla çalışabilir. Postaları bulur, okur, sıralar ve yanıtlar; bir e-posta gitmeden önce Gönder'e basarsınız.",
+          "İş akışları yeni bir e-postada başlayabilir ve onu yanıtlayabilir. “Yeni e-postaları yanıtla” şablonu her yanıtı kontrol etmeniz için taslak olarak kaydeder.",
+          "Katıldığınız bir sunucudaki ajanlar kendi bilgisayarınızı kullanabilir. Sunucunun ayarları › Genel ayarlar bölümünde “Bu bilgisayarı ajanlarla paylaş” seçeneğini açın.",
+          "Katıldığınız bir sunucudaki ajanlar, paylaştığınız bilgisayarda da Bilgisayar Kullanımı’nı kullanabilir. Önce sizden onay ister; menü çubuğundaki “Tüm Bilgisayar Kullanımını durdur” onları durdurur.",
+          "Bir ajanın ayarlarında “Kendiliğinden kontrol eder” seçeneğini açın. Ajan, günde dört kez sizin ilgilenmeniz gereken şeyleri kontrol eder ve yalnızca bir şey bulduğunda yazar.",
+          "Sesli bir sohbette OpenBot, kaydınızı ses dinleyebilen bir modele gönderebilir. Sunucunun ayarları › Model sağlayıcıları bölümünde sağlayıcı için “Sesi ses kaydı olarak gönder” seçeneğini açın."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Ajanlar arka plan işlerini kendi mesaj dizilerinde tutar. Bir mesaj dizisinin yanıtı ana sohbette hemen görünür.",
+          "Bir sohbet ve her mesaj dizisi sekmesi, başka bir sohbete geçip geri döndüğünüzde okuma konumunuzu korur.",
+          "OpenAI ile oturum açmış bir Codex ajanı, çalışırken uzun bir sohbetin özetini hazırlar; böylece artık “Bağlam sıkıştırılıyor” ifadesini beklemezsiniz.",
+          "Bir ajan, kendi sohbetinde olduğu gibi bir görev mesaj dizisinde ve dallandırılmış bir sohbette de Bilgisayar Kullanımı’nı kullanabilir.",
+          "Ana pencereyi 380 px genişliğe kadar daraltabilirsiniz. 721 px’in altında ajan listesini veya sohbeti gösterir."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Bilgisayar Kullanımı, pencerelerinizi olduğu yerde bırakır ve ajanın imleci daha doğal hareket eder.",
+          "Uzun bir sohbette yanıt, web istemcisinde akıcı biçimde görünür.",
+          "Windows'ta, birçok Gemini hesabınız olduğunda uygulama artık birkaç dakikada bir birkaç saniyeliğine donmaz."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.89.0",
     "date": "2026-12-13",
     "notices": ["Yeni sunucu özelliklerini kullanmak için katıldığınız sunucuyu 0.89.0 sürümüne güncelleyin."],

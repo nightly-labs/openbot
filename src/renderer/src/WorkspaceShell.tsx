@@ -11,7 +11,6 @@ import { createServerPaywall } from "@openbot/ui/features/servers/ServerPaywall"
 import { serverPlanBlocks, serverPlanScreenShown } from "@openbot/ui/features/servers/ServerPlanEnd";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, Show } from "solid-js";
-import { useAgentPointer } from "./agent-pointer";
 import { appPort } from "./app-port";
 import { useAccountUsagePolling } from "./features/account/account-usage-polling";
 import { AgentDockHost, useAgentDockPlacement } from "./features/agent-dock/AgentDockHost";
@@ -112,7 +111,6 @@ export function WorkspaceShell(props: {
     return "agent";
   });
   const agentChatOpen = () => middlePane() === "agent";
-  useAgentPointer(() => (agentChatOpen() && windowPage.page() === "agents" ? activeAgent() : undefined));
   if (chatWindow) {
     createEffect(
       () => activeAgent()?.name,
@@ -226,10 +224,11 @@ export function WorkspaceShell(props: {
   const sidebarShown = () => !secondaryWindow && !fullScreenServer();
   const topRowControls = () => {
     const server = activeServer();
+    const topRowShown = sidebarShown() && !layout.narrowWindow();
     return {
-      history: sidebarShown(),
-      toggle: sidebarShown(),
-      update: sidebarShown() && server !== undefined && serverUpdateBadge(server.id) !== null,
+      history: topRowShown,
+      toggle: topRowShown,
+      update: topRowShown && server !== undefined && serverUpdateBadge(server.id) !== null,
     };
   };
   const blockedRemoteServer = createMemo(() => {
@@ -428,7 +427,8 @@ export function WorkspaceShell(props: {
         return true;
       },
       toggleSidebar: () => {
-        if (layout.sidebarClosed()) layout.expandSidebar();
+        if (layout.narrowWindow()) windowPage.toggleAgentList();
+        else if (layout.sidebarClosed()) layout.expandSidebar();
         else layout.setSidebarClosed(true);
         return true;
       },
@@ -448,6 +448,10 @@ export function WorkspaceShell(props: {
     if (dashboardWindow) return "app-frame-dashboard-window";
     return windowAgentDock() ? "app-frame-agent-dock" : undefined;
   };
+  const frameNarrowPane = () => {
+    if (secondaryWindow) return undefined;
+    return windowPage.page() === "agents" ? layout.narrowPane() : "conversation";
+  };
 
   return (
     <ConnectorsProvider>
@@ -458,6 +462,8 @@ export function WorkspaceShell(props: {
           class={frameClass()}
           empty={emptyWorkspace() ? <WorkspaceServerChoices /> : undefined}
           compact={layout.leftPanelCompact()}
+          narrowPane={frameNarrowPane()}
+          narrowEdge={!secondaryWindow}
           initialLoading={!serversLoaded() || (!scope.connection.synced && !savedWorkspaceShown())}
           connection={
             <>

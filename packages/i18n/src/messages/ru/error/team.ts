@@ -53,6 +53,8 @@ export const messages = {
   "error.team.routeNotFound": "Такого маршрута нет.",
   "error.team.requestFailed": "Запрос не выполнен.",
   "error.team.tooManySignInAttempts": "Слишком много попыток входа. Повторите попытку позже.",
+  "error.team.newAddressSignInLimit":
+    "У этого адреса эл. почты ещё нет аккаунта OpenBot, поэтому он получает только несколько кодов входа. Попробуйте позже.",
   "error.team.clientUpdateRequired": "Прежде чем подключаться к этому хосту, обновите этот клиент OpenBot.",
   "error.team.hostUpdateRequired": "Прежде чем подключаться, обновите OpenBot на хосте.",
   "error.team.serverSafeMode": "Этот сервер находится в безопасном режиме, потому что OpenBot на нём не запускается.",
@@ -162,6 +164,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "Это подключение не поддерживает размер сжатия Claude.",
   "error.team.contextCompactionSizesUnsupported": "Это подключение не поддерживает размер сжатия для этого провайдера.",
   "error.team.cacheExpiryCompactionUnsupported": "Это подключение не поддерживает сжатие до истечения кэша.",
+  "error.team.backgroundCompactionUnsupported": "Это подключение не поддерживает фоновое сжатие.",
   "error.team.promptSuggestionsUnsupported": "Это подключение не поддерживает подсказки следующего сообщения.",
   "error.team.mediaApprovalCreditsUnsupported": "Это подключение не поддерживает порог подтверждения кредитов.",
   "error.team.mediaApprovalCreditsInvalid": "Введите целое число кредитов от 0 до 100 000.",

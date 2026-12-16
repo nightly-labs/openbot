@@ -350,7 +350,7 @@ export const messages = {
   "provider.settings.suggestions": "Подсказки",
   "provider.settings.promptSuggestions": "Предлагать следующее сообщение",
   "provider.settings.promptSuggestionsDescription":
-    "После ответа Claude или Codex поле ввода показывает предложенное следующее сообщение. Нажмите Tab, чтобы использовать его. Каждая подсказка использует ещё один короткий запрос к модели.",
+    "После ответа агента поле ввода может показать предложенное следующее сообщение. Нажмите Tab, чтобы использовать его. Каждая подсказка использует ещё один короткий запрос к модели.",
   "provider.settings.promptSuggestionsLoadFailed": "Не удалось загрузить настройку подсказок этого сервера.",
   "provider.settings.voice": "Голос",
   "provider.settings.voiceAudio": "Отправлять голос как аудио",

@@ -106,11 +106,16 @@ export function BillingDetailsFields(props: {
   const countryValue = `${countryLabel}-value`;
   let root: HTMLDivElement | undefined;
   const listMount = () => root?.closest("[role=dialog],[role=alertdialog]") ?? undefined;
-  const regionNames = createMemo(() => new Intl.DisplayNames([locale()], { type: "region" }));
-  const countryName = (code: string) => regionNames().of(code) ?? code;
   const countries = createMemo(() => {
+    const regionNames = new Intl.DisplayNames([locale()], { type: "region" });
     const collator = new Intl.Collator(locale());
-    return [...BILLING_COUNTRIES].sort((a, b) => collator.compare(countryName(a), countryName(b)));
+    return BILLING_COUNTRIES.map((code) => ({ code, name: regionNames.of(code) ?? code })).sort((a, b) =>
+      collator.compare(a.name, b.name),
+    );
+  });
+  const selectedCountry = createMemo(() => {
+    const code = props.value.country;
+    return code === null ? null : (countries().find((country) => country.code === code) ?? { code, name: code });
   });
   const companyLabel = `billing-details-company-${createUniqueId()}`;
   const companyValue = `${companyLabel}-value`;
@@ -130,21 +135,22 @@ export function BillingDetailsFields(props: {
     <div ref={root} class="billing-details-fields">
       <div class="ui-field billing-details-wide">
         <Label id={countryLabel}>{t("billing.details.country")}</Label>
-        <SearchSelect<string>
+        <SearchSelect
           options={countries()}
-          value={props.value.country}
-          label={countryName}
+          value={selectedCountry()}
+          optionValue={(country) => country.code}
+          label={(country) => country.name}
           disabled={props.disabled}
           mount={listMount()}
           aria-labelledby={`${countryLabel} ${countryValue}`}
-          onChange={(country) => props.onChange({ ...props.value, country })}
+          onChange={(country) => props.onChange({ ...props.value, country: country.code })}
         >
           <span
             id={countryValue}
             class="ui-select-value billing-details-country"
             data-empty={props.value.country === null ? "" : undefined}
           >
-            {props.value.country === null ? t("billing.details.countryPlaceholder") : countryName(props.value.country)}
+            {selectedCountry()?.name ?? t("billing.details.countryPlaceholder")}
           </span>
         </SearchSelect>
       </div>

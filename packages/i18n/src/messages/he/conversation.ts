@@ -90,6 +90,7 @@ export const messages = {
   "conversation.threads.name": "שם השרשור",
   "conversation.threads.closeTab": "סגירת הלשונית",
   "conversation.threads.closeOthers": "סגירת הלשוניות האחרות",
+  "conversation.threads.closeLeft": "סגירת הלשוניות משמאל",
   "conversation.threads.closeRight": "סגירת הלשוניות מימין",
   "conversation.threads.toSide": "פתיחה לצד הצ'אט",
   "conversation.threads.toChat": "פתיחה בצ'אט",

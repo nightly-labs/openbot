@@ -70,8 +70,13 @@ body {
 
 html:not(:has(.web-app)) {
   min-width: 320px;
-  scroll-behavior: smooth;
   scroll-padding-top: var(--site-header-offset);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not(:has(.web-app)) {
+    scroll-behavior: smooth;
+  }
 }
 
 body:not(:has(.web-app)) {
@@ -11738,6 +11743,43 @@ html:has(.landing-machine:target) {
 
 .near-sign-summary {
   overflow-wrap: anywhere;
+}
+
+.human-check-widget:not([hidden]) {
+  display: flex;
+  justify-content: center;
+  min-height: 65px;
+  margin-top: 8px;
+}
+
+:root:has(.human-check-embed),
+:root:has(.human-check-embed) body {
+  min-width: 0;
+  min-height: 0;
+  background: transparent;
+}
+
+.human-check-embed {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.human-check-embed .human-check-widget:not([hidden]) {
+  margin-top: 0;
+}
+
+.human-check-embed-status {
+  margin: 0;
+  color: var(--openbot-text-secondary);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.human-check-embed-status.is-alert {
+  color: var(--openbot-danger-text);
 }
 
 .brand-hero-row {

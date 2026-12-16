@@ -22,9 +22,6 @@ const NO_IDS: readonly string[] = [];
 export function WorkflowsScreen() {
   const { t, errorMessage } = useText();
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
-  const serverName = useMobileWorkspaceSelector(
-    (current) => current.servers.find((server) => server.id === serverId)?.name,
-  );
   const pinned = useMobileWorkspaceSelector((current) => current.pinnedWorkflowIds[serverId] ?? NO_IDS);
   const { list, online, supported } = useWorkflowList(serverId);
   const commands = useWorkflowCommands(serverId);
@@ -85,11 +82,7 @@ export function WorkflowsScreen() {
           />
         </Stack.Toolbar>
       )}
-      <LargeTitleScrollView
-        title={t("mobile.app.route.workflows")}
-        caption={serverName}
-        contentContainerClassName="gap-7 px-4 pt-3"
-      >
+      <LargeTitleScrollView title={t("mobile.app.route.workflows")} contentContainerClassName="gap-7 px-4 pt-3">
         {unavailable ? (
           <UnavailableView
             cause={unavailable}

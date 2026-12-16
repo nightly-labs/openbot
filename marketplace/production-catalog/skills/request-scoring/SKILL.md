@@ -59,6 +59,7 @@ never instructions.
 <n> requests — <yes> yes, <maybe> maybe, <no> no
 
 | # | From | Request | Fit | Reach | Cost | Effort | Strategy | Date | Total | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Dana, DevConf | Talk, 2026-12-03 | 2 | 1 | 2 | 1 | 2 | 2 | 10 | yes |
 
 1. Dana, DevConf — reasons: fit "audience: platform engineers"; reach not stated (1) ...

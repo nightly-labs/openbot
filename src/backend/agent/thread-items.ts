@@ -530,6 +530,13 @@ export function openBotTool(item: ThreadItem): string | null {
   return item.type === "dynamicToolCall" || item.type === "mcpToolCall" ? getString(item, "tool") : null;
 }
 
+const TOOL_LOADING_NAMES: ReadonlySet<string> = new Set(["toolsearch", "tool_search", "tool_describe"]);
+
+function isToolLoading(item: ThreadItem, openBot: string | null): boolean {
+  const name = (getString(item, "name") ?? getString(item, "tool") ?? "").toLowerCase();
+  return TOOL_LOADING_NAMES.has(name) || (openBot !== null && TOOL_LOADING_NAMES.has(openBot));
+}
+
 function browserTool(item: ThreadItem): string | null {
   const bridged = bridgedTool(item);
   if (bridged) return bridged.namespace === OPENBOT_BROWSER_NAMESPACE ? bridged.tool : null;
@@ -749,6 +756,9 @@ export function toolProgressText(item: ThreadItem, completed: boolean): string |
   if (description) return redactText(description);
   const label = completed ? null : stepLabel(item);
   if (label) return label;
+  if (isToolLoading(item, openBot)) {
+    return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.toolStepWorking");
+  }
   if (/(search|browser|fetch|navigate|open_url|web)/u.test(descriptor)) {
     return completed ? sourceText("status.agent.sourcesReviewing") : sourceText("status.agent.sourcesSearching");
   }

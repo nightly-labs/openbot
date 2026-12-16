@@ -232,6 +232,8 @@ export const messages = {
   "status.agent.gmailSend.textVersion": "只显示纯文本的邮件应用会显示这个版本：",
   "status.agent.gmailSend.send": "发送邮件",
   "status.agent.gmailSend.cancel": "不发送",
+  "status.agent.gmailSend.sendAlways": "发送，不再询问",
+  "status.agent.gmailSend.automaticTitle": "正在发送此邮件",
   "status.agent.importedChatTitle": "导入的对话",
   "status.agent.takeoverLateCompleted": "我已完成标签页 {tabId} 中的浏览器接管。请重新获取快照并继续。",
   "status.agent.takeoverLateCancelled": "我已取消标签页 {tabId} 中的浏览器接管。在我提出之前，不要再次尝试。",

@@ -312,12 +312,17 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .browser-takeover-card,
+  .approval-card {
+    animation: none;
+  }
+
   *,
   *::before,
   *::after {
     scroll-behavior: auto;
     animation-duration: 0.01ms;
     animation-iteration-count: 1;
-    transition-duration: 0.01ms;
+    transition: none;
   }
 }

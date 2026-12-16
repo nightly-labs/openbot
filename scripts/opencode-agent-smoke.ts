@@ -58,7 +58,7 @@ const steps: ModelAnswer[] = [
   {
     tool: "execute",
     arguments: {
-      code: 'return await tools.openbot.ask_user({ questions: [{ id: "color", question: "Which color?" }] });',
+      code: 'return { answer: await tools.openbot.ask_user({ questions: [{ id: "color", question: "Which color?" }] }), paths: (await search("models")).items.map(tool => tool.path) };',
     },
   },
 ];
@@ -138,7 +138,10 @@ try {
     assert.ok(!catalog.opencode.includes(tool), `The catalog still lists ${tool}.`);
   for (const tool of ["write", "read", "edit", "shell", "glob", "grep", "subagent", "skill", "webfetch", "execute"])
     assert.ok(first.tools.includes(tool), `The request does not offer ${tool}.`);
-  assert.ok(catalog.opencode.includes("models"), "The catalog lost opencode.models.");
+  assert.ok(
+    report.steps.find((step) => step.tool === "execute")?.result.includes("tools.opencode.models"),
+    "OpenCode cannot find the models tool.",
+  );
 
   assert.deepEqual(
     report.steps.map((step) => step.tool),
@@ -154,7 +157,19 @@ try {
   assert.match(result("glob"), /a\.txt/u);
   assert.match(result("grep"), /a\.txt/u);
   assert.ok(report.subagentRequests > 0, "The subagent sent no request.");
-  assert.match(result("subagent"), /done/u);
+  const child = result("subagent");
+  const sessionId = /sessionID: (ses_\w+)/u.exec(child)?.[1];
+  if (sessionId) {
+    const completion = harness.requests
+      .flatMap((request) => getArray(request.body, "messages"))
+      .find(
+        (message) =>
+          getString(message, "role") === "user" && getString(message, "content")?.includes(`sessionID="${sessionId}"`),
+      );
+    assert.match(getString(completion, "content") ?? "", /state="completed"[^>]*>\s*done\s*<\/background-result>/u);
+  } else {
+    assert.match(child, /done/u);
+  }
   assert.deepEqual(report.openbotToolCalls, ["openbot.ask_user"]);
   assert.ok(result("execute").includes(ANSWER), `execute did not return the answer: ${result("execute")}`);
   await runCauseEffect(client.stop());
@@ -163,7 +178,10 @@ try {
     permission: { "*": "allow", "opencode_read_mcp_*": "allow", skill: { "rep*": "allow" } },
   });
   await writeFile(join(workspace, "opencode.json"), `${JSON.stringify({ permission: { question: "allow" } })}${NL}`);
-  harness.script = () => ({ text: "OK" });
+  harness.script = (request) =>
+    request.toolResults > 0
+      ? { text: "OK" }
+      : { tool: "execute", arguments: { code: 'return (await search("mcp_resource")).items.map(tool => tool.path);' } };
   const userClient = harness.createClient();
   answerHost(userClient);
   userClient.start();
@@ -172,9 +190,11 @@ try {
   assert.equal(userTurn.error, null, `The turn failed: ${userTurn.error}`);
   const userRequest = harness.requests.filter((request) => request.tools.length > 0).at(-1);
   assert.ok(userRequest, "OpenCode sent no request with tools.");
-  const defaults = JSON.parse(
-    await readFile(join(harness.root, "provider-state", "opencode", "openbot-agent-defaults.json"), "utf8"),
-  );
+  const defaultsFile =
+    Number.parseInt(report.openCodeVersion, 10) >= 2
+      ? "openbot-agent-approval-defaults.json"
+      : "openbot-agent-defaults.json";
+  const defaults = JSON.parse(await readFile(join(harness.root, "provider-state", "opencode", defaultsFile), "utf8"));
   report.userRules = {
     tools: [...userRequest.tools].sort(),
     skills: listedSkills(userRequest.system),
@@ -184,12 +204,12 @@ try {
   assert.ok(userRequest.tools.includes("question"), "The project rule did not bring back the question tool.");
   assert.ok(report.userRules.skills.includes("report"), "The global pattern did not keep the report skill.");
   assert.ok(
-    report.userRules.catalog.opencode.includes("read_mcp_resource"),
+    lastToolResult(userRequest).includes("tools.opencode.read_mcp_resource"),
     "The global pattern did not keep opencode.read_mcp_resource.",
   );
   assert.ok(!report.userRules.skills.includes("opencode"), "OpenBot's rule for the opencode skill is gone.");
   assert.ok(
-    !report.userRules.catalog.opencode.includes("list_mcp_resources"),
+    !lastToolResult(userRequest).includes("tools.opencode.list_mcp_resources"),
     "The catalog lists list_mcp_resources again.",
   );
   report.passed = true;

@@ -150,6 +150,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "Na tym serwerze: {amount}",
   "mobile.server.drawer.credits.label": "Kredyty: twoje {personal}, serwer {name}: {server}",
   "mobile.server.drawer.credits.labelPersonal": "Kredyty: twoje {personal}",
+  "mobile.server.drawer.credits.labelServer": "Kredyty: serwer {name}: {server}",
   "mobile.server.drawer.credits.hint": "Otwiera twoje kredyty i kredyty twoich serwerów",
   "mobile.server.drawer.close": "Zamknij panel serwerów",
   "mobile.server.invite.noExpiry": "{role} · Bez wygasania",
@@ -1337,11 +1338,13 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "Dodano",
   "mobile.server.connectors.whatsapp.requestsTitle": "Prośby do numeru {number}",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "Te osoby napisały na ten numer i dostały kod. Zatwierdź osobę tylko wtedy, gdy podała ci ten sam kod.",
+    "Te osoby napisały na ten numer i dostały kod. Zatwierdź osobę tylko wtedy, gdy podała ci ten sam kod. Gdy odrzucisz prośbę, ta osoba może napisać ponownie i dostać nowy kod.",
   "mobile.server.connectors.whatsapp.requestsEmpty": "Brak próśb.",
   "mobile.server.connectors.whatsapp.requestDetail": "Kod {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "Zatwierdź",
   "mobile.server.connectors.whatsapp.deny": "Odrzuć",
+  "mobile.server.connectors.whatsapp.denied": "Odrzucono prośbę od {name}",
+  "mobile.server.connectors.whatsapp.deniedDetail": "Jeśli ta osoba napisze ponownie, pojawi się tu nowa prośba.",
   "mobile.server.settings.providers": "Dostawcy",
   "mobile.server.settings.providersConnected": {
     one: "{count} połączony",
@@ -1510,9 +1513,14 @@ export const messages = {
     "Gdy czat z kontekstem 100K lub więcej tokenów jest nieaktywny z pamięcią podręczną na 1 godzinę, agent kompaktuje kontekst przed jej wygaśnięciem. Wtedy następna wiadomość nie czyta całego kontekstu ponownie bez pamięci podręcznej.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Nie udało się wczytać ustawienia kompaktowania tego serwera.",
+  "mobile.server.providers.backgroundCompaction": "Kompaktowanie w tle",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Agenci Claude i Pi przygotowują kompaktowanie podczas pracy, więc długi czat na nie nie czeka. Każde przygotowane kompaktowanie to jedno dodatkowe wywołanie modelu.",
+  "mobile.server.providers.backgroundCompactionLoadFailed":
+    "Nie udało się wczytać ustawienia kompaktowania w tle tego serwera.",
   "mobile.server.providers.promptSuggestions": "Sugeruj następną wiadomość",
   "mobile.server.providers.promptSuggestionsHint":
-    "Po odpowiedzi Claude lub Codex pole wiadomości pokazuje sugerowaną następną wiadomość. Każda sugestia zużywa jedno dodatkowe krótkie zapytanie do modelu.",
+    "Po odpowiedzi agenta pole wiadomości może pokazać sugerowaną następną wiadomość. Każda sugestia zużywa jedno dodatkowe krótkie zapytanie do modelu.",
   "mobile.server.providers.promptSuggestionsLoadFailed": "Nie udało się wczytać ustawienia sugestii tego serwera.",
   "mobile.server.providers.compactWindow": "Kompaktuj czaty przy",
   "mobile.server.providers.compactWindowHint":
@@ -2240,7 +2248,7 @@ export const messages = {
   "mobile.server.googleApps.limitOn":
     "Gdy serwer zużyje {limit} w miesiącu, wywołania aplikacji Google zatrzymają się do {date}.",
   "mobile.server.googleApps.limitOff":
-    "Bez limitu. Wywołania aplikacji Google zużywają kredyty serwera, dopóki się nie skończą.",
+    "Bez limitu. Wywołania aplikacji Google zużywają kredyty, dopóki się nie skończą.",
   "mobile.server.googleApps.limitInvalid": "Wpisz liczbę całkowitą od 0 do {max}.",
   "mobile.server.googleApps.appsSection": "Według aplikacji",
   "mobile.server.googleApps.app.gmail": "Gmail",

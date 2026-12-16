@@ -48,6 +48,7 @@ description: "Review a screen and return ranked, concrete fixes across hierarchy
 Screen: <name or address> — Task: <one sentence> — Source: <tab, Figma frame, or image>
 
 | # | Impact | Effort | Where | Problem | Why it matters | Change |
+| --- | --- | --- | --- | --- | --- | --- |
 | 1 | 3 | 1 | Primary button, footer | Grey on grey, contrast about 2.1:1 | Users miss the main action | Use the primary color; reach 4.5:1 |
 | 2 | 2 | 1 | Page title | "Dashboard" says nothing about the task | Users do not know where they are | "Unpaid invoices" |
 

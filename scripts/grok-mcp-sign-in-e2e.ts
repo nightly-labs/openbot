@@ -110,7 +110,7 @@ try {
       setTimeout(
         () => reject(new Error("Grok did not report the failed MCP server on both paths.")),
         STATUS_TIMEOUT_MS,
-      ),
+      ).unref(),
     ),
   ]);
 

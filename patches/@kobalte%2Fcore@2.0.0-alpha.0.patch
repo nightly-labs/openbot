@@ -606,8 +606,20 @@ index 52f73307c4ea3f22ea36f3ab05379730b2e116bd..862a2d44793ee509e75cd24d3270609f
  			bubbles: true,
  			cancelable: true
  		}));
+diff --git a/dist/index/BQnkAZma.d.ts b/dist/index/BQnkAZma.d.ts
+index cda5ec4233ce017b026e3d0ab1f96854d6d10ef9..a8ee99b8b89a0d97c20bb1a752a328552b9fcf1f 100644
+--- a/dist/index/BQnkAZma.d.ts
++++ b/dist/index/BQnkAZma.d.ts
+@@ -374,6 +374,7 @@ interface MenuSubTriggerOptions {
+   textValue?: string;
+   /** Whether the sub menu trigger is disabled. */
+   disabled?: boolean;
++  onSelect?: () => void;
+ }
+ interface MenuSubTriggerCommonProps<T extends HTMLElement = HTMLElement> {
+   id: string;
 diff --git a/dist/menu-sub-trigger/CUZ7UcrE.js b/dist/menu-sub-trigger/CUZ7UcrE.js
-index 2304a4c0cedafe7d0b501e14a6097c19cc1de6ab..39dc1e4b2954c1fa2d1fdc0b2f0232cf3dfc22ab 100644
+index 2304a4c0cedafe7d0b501e14a6097c19cc1de6ab..f8bd2afe1c58928eee6e60233ae4d0d339c8e559 100644
 --- a/dist/menu-sub-trigger/CUZ7UcrE.js
 +++ b/dist/menu-sub-trigger/CUZ7UcrE.js
 @@ -127,9 +127,9 @@ function Menu(props) {
@@ -633,7 +645,46 @@ index 2304a4c0cedafe7d0b501e14a6097c19cc1de6ab..39dc1e4b2954c1fa2d1fdc0b2f0232cf
  	});
  	const handleClick = () => {
  		if (optionalMenubarContext !== void 0) {
-@@ -1187,7 +1187,7 @@ function MenuSubTrigger(props) {
+@@ -1079,7 +1079,7 @@ function MenuSubTrigger(props) {
+ 	const rootContext = useMenuRootContext();
+ 	const context = useMenuContext();
+ 	const mergedProps = merge({ id: rootContext.generateId(`sub-trigger-${createUniqueId()}`) }, props);
+-	const others = omit(mergedProps, "ref", "id", "textValue", "disabled", "onPointerMove", "onPointerLeave", "onPointerDown", "onPointerUp", "onClick", "onKeyDown", "onMouseDown", "onFocus");
++	const others = omit(mergedProps, "ref", "id", "textValue", "disabled", "onSelect", "onPointerMove", "onPointerLeave", "onPointerDown", "onPointerUp", "onClick", "onKeyDown", "onMouseDown", "onFocus");
+ 	let openTimeoutId = null;
+ 	const clearOpenTimeout = () => {
+ 		if (isServer) return;
+@@ -1102,8 +1102,16 @@ function MenuSubTrigger(props) {
+ 		allowsDifferentPressOrigin: true,
+ 		disabled: () => mergedProps.disabled
+ 	}, ref);
++	const select = () => {
++		mergedProps.onSelect?.();
++		context.close(true);
++	};
+ 	const onClick = (e) => {
+ 		callHandler(e, mergedProps.onClick);
++		if (mergedProps.onSelect && !mergedProps.disabled && (e.pointerType === "mouse" || e.detail === 0)) {
++			select();
++			return;
++		}
+ 		if (!context.isOpen() && !mergedProps.disabled) context.open(true);
+ 	};
+ 	const onPointerMove = (e) => {
+@@ -1161,6 +1169,12 @@ function MenuSubTrigger(props) {
+ 		callHandler(e, mergedProps.onKeyDown);
+ 		if (e.repeat) return;
+ 		if (mergedProps.disabled) return;
++		if (mergedProps.onSelect && SELECTION_KEYS.includes(e.key)) {
++			e.stopPropagation();
++			e.preventDefault();
++			select();
++			return;
++		}
+ 		if (SUB_OPEN_KEYS.open(direction(), rootContext.orientation()).includes(e.key)) {
+ 			e.stopPropagation();
+ 			e.preventDefault();
+@@ -1187,7 +1201,7 @@ function MenuSubTrigger(props) {
  	createEffect(() => context.parentMenuContext()?.pointerGraceTimeoutId(), (pointerGraceTimer) => {
  		return () => {
  			window.clearTimeout(pointerGraceTimer);
@@ -643,7 +694,7 @@ index 2304a4c0cedafe7d0b501e14a6097c19cc1de6ab..39dc1e4b2954c1fa2d1fdc0b2f0232cf
  	});
  	createEffect(() => mergedProps.id, (id) => context.registerTriggerId(id));
 diff --git a/dist/menu-sub-trigger/Cj4RVVP4.jsx b/dist/menu-sub-trigger/Cj4RVVP4.jsx
-index b0a38568346e4997cc03f97803f316dd5cdebae1..41c8c904a0938b14d76d27e833dbf3e56da87df5 100644
+index b0a38568346e4997cc03f97803f316dd5cdebae1..e79a445f22c509e1520588ebd2b35dbe4dd704f5 100644
 --- a/dist/menu-sub-trigger/Cj4RVVP4.jsx
 +++ b/dist/menu-sub-trigger/Cj4RVVP4.jsx
 @@ -127,9 +127,9 @@ function Menu(props) {
@@ -669,7 +720,46 @@ index b0a38568346e4997cc03f97803f316dd5cdebae1..41c8c904a0938b14d76d27e833dbf3e5
  	});
  	const handleClick = () => {
  		if (optionalMenubarContext !== void 0) {
-@@ -998,7 +998,7 @@ function MenuSubTrigger(props) {
+@@ -890,7 +890,7 @@ function MenuSubTrigger(props) {
+ 	const rootContext = useMenuRootContext();
+ 	const context = useMenuContext();
+ 	const mergedProps = merge({ id: rootContext.generateId(`sub-trigger-${createUniqueId()}`) }, props);
+-	const others = omit(mergedProps, "ref", "id", "textValue", "disabled", "onPointerMove", "onPointerLeave", "onPointerDown", "onPointerUp", "onClick", "onKeyDown", "onMouseDown", "onFocus");
++	const others = omit(mergedProps, "ref", "id", "textValue", "disabled", "onSelect", "onPointerMove", "onPointerLeave", "onPointerDown", "onPointerUp", "onClick", "onKeyDown", "onMouseDown", "onFocus");
+ 	let openTimeoutId = null;
+ 	const clearOpenTimeout = () => {
+ 		if (isServer) return;
+@@ -913,8 +913,16 @@ function MenuSubTrigger(props) {
+ 		allowsDifferentPressOrigin: true,
+ 		disabled: () => mergedProps.disabled
+ 	}, ref);
++	const select = () => {
++		mergedProps.onSelect?.();
++		context.close(true);
++	};
+ 	const onClick = (e) => {
+ 		callHandler(e, mergedProps.onClick);
++		if (mergedProps.onSelect && !mergedProps.disabled && (e.pointerType === "mouse" || e.detail === 0)) {
++			select();
++			return;
++		}
+ 		if (!context.isOpen() && !mergedProps.disabled) context.open(true);
+ 	};
+ 	const onPointerMove = (e) => {
+@@ -972,6 +980,12 @@ function MenuSubTrigger(props) {
+ 		callHandler(e, mergedProps.onKeyDown);
+ 		if (e.repeat) return;
+ 		if (mergedProps.disabled) return;
++		if (mergedProps.onSelect && SELECTION_KEYS.includes(e.key)) {
++			e.stopPropagation();
++			e.preventDefault();
++			select();
++			return;
++		}
+ 		if (SUB_OPEN_KEYS.open(direction(), rootContext.orientation()).includes(e.key)) {
+ 			e.stopPropagation();
+ 			e.preventDefault();
+@@ -998,7 +1012,7 @@ function MenuSubTrigger(props) {
  	createEffect(() => context.parentMenuContext()?.pointerGraceTimeoutId(), (pointerGraceTimer) => {
  		return () => {
  			window.clearTimeout(pointerGraceTimer);

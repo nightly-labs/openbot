@@ -1,4 +1,4 @@
-import { poolsProviderAccounts } from "@openbot/contracts/agent-providers";
+import { poolsProviderAccounts, suggestsNextMessage } from "@openbot/contracts/agent-providers";
 import {
   type AgentProviderId,
   type AgentProviderStatus,
@@ -509,7 +509,10 @@ export function ServerProviderScreen() {
       admin.cacheExpiryCompaction ? (
         <CacheExpiryCompactionSection serverId={serverId} setting={admin.cacheExpiryCompaction} />
       ) : null}
-      {(provider === "claude" || provider === "codex") && !off && admin.promptSuggestions ? (
+      {(provider === "claude" || provider === "pi") && !off && admin.backgroundCompaction ? (
+        <BackgroundCompactionSection serverId={serverId} setting={admin.backgroundCompaction} />
+      ) : null}
+      {suggestsNextMessage(provider) && !off && admin.promptSuggestions ? (
         <PromptSuggestionsSection serverId={serverId} setting={admin.promptSuggestions} />
       ) : null}
       {!off && admin.compactWindow?.covers(provider) && isContextCompactionSizeProvider(provider) ? (
@@ -712,6 +715,46 @@ function CacheExpiryCompactionSection({
           value={current.data?.enabled === true}
           disabled={saving || !current.isSuccess}
           label={t("mobile.server.providers.cacheExpiryCompaction")}
+          dark={theme === "dark"}
+          onValueChange={(enabled) => save(enabled)}
+        />
+      </SettingsRow>
+    </ProviderSettingSection>
+  );
+}
+
+function BackgroundCompactionSection({
+  serverId,
+  setting,
+}: {
+  serverId: string;
+  setting: NonNullable<ProviderAdmin["backgroundCompaction"]>;
+}) {
+  const { t, errorMessage } = useText();
+  const { theme } = useUniwind();
+  const queryScope = useQueryScope();
+  const { current, saving, error, failure, save } = useProviderSetting(
+    queryKeys.providerBackgroundCompaction(queryScope, serverId),
+    setting,
+  );
+  return (
+    <ProviderSettingSection
+      footer={t("mobile.server.providers.backgroundCompactionHint")}
+      loadFailed={
+        current.isError
+          ? errorMessage(current.error, t("mobile.server.providers.backgroundCompactionLoadFailed"))
+          : null
+      }
+      retrying={current.isFetching}
+      onRetry={() => void current.refetch()}
+      saveError={error}
+      saveFailure={failure}
+    >
+      <SettingsRow leading={<RowIcon icon={Minimize2} />}>
+        <SettingsSwitch
+          value={current.data?.enabled === true}
+          disabled={saving || !current.isSuccess}
+          label={t("mobile.server.providers.backgroundCompaction")}
           dark={theme === "dark"}
           onValueChange={(enabled) => save(enabled)}
         />

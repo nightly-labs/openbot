@@ -10,6 +10,7 @@ export const messages = {
   "mobile.agent.session.unavailable": "הערך השמור {value} אינו זמין. יש לבחור ערך אחר או לאפס אותו.",
   "mobile.agent.session.pending": "השינויים חלים בתור הבא.",
   "mobile.agent.pin.pin": "הצמדה",
+  "mobile.agent.pin.pinToTop": "הצמדה למעלה",
   "mobile.agent.pin.unpin": "ביטול הצמדה",
   "mobile.agent.pin.pinInFolder": "הצמדה בתיקייה",
   "mobile.agent.pin.unpinFromFolder": "ביטול הצמדה בתיקייה",
@@ -412,6 +413,8 @@ export const messages = {
     "כל פרופיל שומר התחברויות ועוגיות משלו. שינוי סוגר את הלשוניות הפתוחות של הסוכן.",
   "mobile.agent.browserProfile.movedNote": "ההתחברויות לאתרים נשארות בפרופיל הישן. הסוכן צריך להתחבר שוב לאתרים האלה.",
   "mobile.agent.browserProfile.saveFailed": "OpenBot לא הצליח לשנות את פרופיל הדפדפן של הסוכן.",
+  "mobile.agent.emailSend.label": "שליחת אימייל בלי לשאול",
+  "mobile.agent.emailSend.footer": "הסוכן שולח אימייל מהחשבונות שלך בלי כרטיס אישור. כל אימייל שנשלח מופיע בצ'אט.",
   "mobile.agent.planCard.label": "הצגת התוכנית לפני משימות ארוכות",
   "mobile.agent.planCard.footer":
     "לפני משימה ארוכה הסוכן מציג את התוכנית שלו. היא מתחילה אחרי 10 שניות, או כשלוחצים על התחלה.",

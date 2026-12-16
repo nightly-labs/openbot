@@ -150,6 +150,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "На этом сервере: {amount}",
   "mobile.server.drawer.credits.label": "Кредиты: ваши {personal}, сервер {name}: {server}",
   "mobile.server.drawer.credits.labelPersonal": "Кредиты: ваши {personal}",
+  "mobile.server.drawer.credits.labelServer": "Кредиты: сервер {name}: {server}",
   "mobile.server.drawer.credits.hint": "Открывает ваши кредиты и кредиты ваших серверов",
   "mobile.server.drawer.close": "Скрыть панель серверов",
   "mobile.server.invite.noExpiry": "{role} · Без срока действия",
@@ -1330,11 +1331,13 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "Добавлена",
   "mobile.server.connectors.whatsapp.requestsTitle": "Запросы на {number}",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "Эти люди написали на номер и получили код. Одобряйте человека, только если он назвал вам тот же код.",
+    "Эти люди написали на номер и получили код. Одобряйте человека, только если он назвал вам тот же код. Если вы отклоните запрос, человек может написать снова и получить новый код.",
   "mobile.server.connectors.whatsapp.requestsEmpty": "Запросов нет.",
   "mobile.server.connectors.whatsapp.requestDetail": "Код {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "Одобрить",
   "mobile.server.connectors.whatsapp.deny": "Отклонить",
+  "mobile.server.connectors.whatsapp.denied": "Запрос от {name} отклонён",
+  "mobile.server.connectors.whatsapp.deniedDetail": "Если этот человек напишет снова, здесь появится новый запрос.",
   "mobile.server.settings.providers": "Провайдеры",
   "mobile.server.settings.providersConnected": {
     one: "{count} подключён",
@@ -1501,9 +1504,14 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "Когда чат с контекстом от 100K токенов простаивает с кэшем на 1 час, агент сжимает контекст до истечения кэша. Тогда следующее сообщение не читает весь контекст заново без кэша.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "Не удалось загрузить настройку сжатия этого сервера.",
+  "mobile.server.providers.backgroundCompaction": "Фоновое сжатие",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Агенты Claude и Pi готовят сжатие во время работы, поэтому длинный чат его не ждёт. Каждое подготовленное сжатие — это ещё один вызов модели.",
+  "mobile.server.providers.backgroundCompactionLoadFailed":
+    "Не удалось загрузить настройку фонового сжатия этого сервера.",
   "mobile.server.providers.promptSuggestions": "Предлагать следующее сообщение",
   "mobile.server.providers.promptSuggestionsHint":
-    "После ответа Claude или Codex поле ввода показывает предложенное следующее сообщение. Каждая подсказка использует ещё один короткий запрос к модели.",
+    "После ответа агента поле ввода может показать предложенное следующее сообщение. Каждая подсказка использует ещё один короткий запрос к модели.",
   "mobile.server.providers.promptSuggestionsLoadFailed": "Не удалось загрузить настройку подсказок этого сервера.",
   "mobile.server.providers.compactWindow": "Сжимать чаты при",
   "mobile.server.providers.compactWindowHint":
@@ -2229,7 +2237,7 @@ export const messages = {
   "mobile.server.googleApps.limitOn":
     "Когда сервер использует {limit} за месяц, вызовы приложений Google останавливаются до {date}.",
   "mobile.server.googleApps.limitOff":
-    "Без лимита. Вызовы приложений Google используют кредиты сервера, пока они не закончатся.",
+    "Без лимита. Вызовы приложений Google используют кредиты, пока они не закончатся.",
   "mobile.server.googleApps.limitInvalid": "Введите целое число от 0 до {max}.",
   "mobile.server.googleApps.appsSection": "По приложениям",
   "mobile.server.googleApps.app.gmail": "Gmail",

@@ -8,6 +8,7 @@ import { Schema } from "effect";
 import { BILLING_D1_TABLES } from "../src/server/billing-d1-tables";
 import { checkBillingD1 } from "./billing-d1-check";
 import { freePort } from "./local-ports";
+import { holdLongTimers, PROBE_CLOCK_SOURCE, passHeldTimers } from "./probe-clock";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const OUT = join(ROOT, ".openbot-build", "billing-d1-dual-write");
@@ -30,6 +31,7 @@ const SQL_PATH = "/__billing-dual/sql";
 const MODE_PATH = "/__billing-dual/mode";
 const DIFF_PATH = "/__billing-dual/diff";
 const SCHEDULED_PATH = "/__billing-dual/scheduled";
+const CLOCK_PATH = "/__billing-dual/clock";
 const JOB_CHARGED = "00000000-0000-4000-8000-00000000d0de";
 const JOB_RELEASED = "00000000-0000-4000-8000-0000000fd11e";
 const JOB_WRITE_CHARGED = "00000000-0000-4000-8000-0000000a11ce";
@@ -44,6 +46,7 @@ const PROBE_TABLES = BILLING_D1_TABLES.map((entry) => ({ name: entry.name, colum
 
 const PROBE_SOURCE = `import { env as globalEnv } from "cloudflare:workers";
 import worker from "./index.js";
+${PROBE_CLOCK_SOURCE}
 export * from "./index.js";
 
 const TABLES = ${JSON.stringify(PROBE_TABLES)};
@@ -244,6 +247,8 @@ async function diff(env) {
 export default {
   ...worker,
   async fetch(request, env, ctx) {
+    const clocked = await probeClock(request, "${CLOCK_PATH}");
+    if (clocked) return clocked;
     const path = new URL(request.url).pathname;
     if (path === "${CONTROL_PATH}") {
       const body = await request.json();
@@ -608,6 +613,7 @@ interface Step {
   name: string;
   status: number;
   counts: Counts;
+  heldWaitsPassed?: number;
 }
 
 interface Session {
@@ -1411,6 +1417,7 @@ async function scenario(app: string) {
       };
       const burst = async (label: string) => {
         await takeCounts(worker);
+        await holdLongTimers(`${worker.origin}${CLOCK_PATH}`, true);
         const scheduled = fetch(`${worker.origin}${SCHEDULED_PATH}?cron=${encodeURIComponent(COPY_CRON)}`).then(
           async (response) => {
             await response.arrayBuffer();
@@ -1428,9 +1435,17 @@ async function scenario(app: string) {
             ),
           ),
         );
+        const heldWaitsPassed = await passHeldTimers(`${worker.origin}${CLOCK_PATH}`, scheduled);
+        await holdLongTimers(`${worker.origin}${CLOCK_PATH}`, false);
         const tickStatus = await scheduled;
         const counts = await takeCounts(worker);
-        steps.push({ phase, name: `${label} (cron with ${BURST_TRANSFERS} transfers)`, status: tickStatus, counts });
+        steps.push({
+          phase,
+          name: `${label} (cron with ${BURST_TRANSFERS} transfers)`,
+          status: tickStatus,
+          counts,
+          heldWaitsPassed,
+        });
         return { tickStatus, statuses: transfers.map((result) => result.status) };
       };
       const spendKept = (

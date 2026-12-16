@@ -10,6 +10,7 @@ export const messages = {
   "mobile.agent.session.unavailable": "Kayıtlı {value} değeri kullanılamıyor. Başka bir değer seçin veya sıfırlayın.",
   "mobile.agent.session.pending": "Değişiklikler sonraki turda uygulanır.",
   "mobile.agent.pin.pin": "Üste sabitle",
+  "mobile.agent.pin.pinToTop": "En üste sabitle",
   "mobile.agent.pin.unpin": "Sabitlemeyi bırak",
   "mobile.agent.pin.pinInFolder": "Klasörde sabitle",
   "mobile.agent.pin.unpinFromFolder": "Klasörde sabitlemeyi kaldır",
@@ -428,6 +429,9 @@ export const messages = {
   "mobile.agent.browserProfile.movedNote":
     "Sitelerdeki oturumlar eski profilde kalır. Ajanın bu sitelerde yeniden oturum açması gerekir.",
   "mobile.agent.browserProfile.saveFailed": "OpenBot ajanın tarayıcı profilini değiştiremedi.",
+  "mobile.agent.emailSend.label": "E-postaları sormadan gönder",
+  "mobile.agent.emailSend.footer":
+    "Ajan, onay kartı olmadan hesaplarınızdan e-posta gönderir. Gönderilen her e-postayı sohbette görürsünüz.",
   "mobile.agent.planCard.label": "Uzun görevlerden önce planı göster",
   "mobile.agent.planCard.footer":
     "Uzun bir görevden önce ajan planını gösterir. 10 sn sonra veya Başlat'a bastığınızda başlar.",
