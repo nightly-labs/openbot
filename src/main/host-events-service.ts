@@ -234,6 +234,7 @@ function refused(
 
 function deliveryResult(received: ReceivedDelivery): WebhookDeliveryResult {
   if (received.kind === "too-large") return "too_large";
+  if (received.kind === "queued") return "started";
   return received.kind === "bad-answer" ? "bad_body" : received.kind;
 }
 
@@ -245,6 +246,7 @@ function deliveryAgeMs(timestamp: string, now: number): number | null {
 function deliveryStatus(result: ReceivedDelivery) {
   switch (result.kind) {
     case "started":
+    case "queued":
     case "ignored":
       return 202;
     case "duplicate":

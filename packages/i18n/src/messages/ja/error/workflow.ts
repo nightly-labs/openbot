@@ -80,6 +80,9 @@ export const messages = {
   "error.workflow.stepMissing": "このステップはもう存在しません。",
   "error.workflow.nodeMissing": "この手順はワークフローにありません。",
   "error.workflow.runMissing": "この実行はもう存在しません。",
+  "error.workflow.queuedMissing": "この待機中のイベントはもうありません。",
+  "error.workflow.githubItemBusy":
+    "この Issue またはプルリクエストの実行がまだ開いています。その実行が終わると、このイベントが始まります。",
   "error.workflow.notRetryable": "再実行できるのは、失敗または停止したステップだけです。",
   "error.workflow.noDecision": "このステップは判断を待っていません。",
   "error.workflow.outputPlaceMissing": "この出力のメッセージングの投稿先を選んでください。",
