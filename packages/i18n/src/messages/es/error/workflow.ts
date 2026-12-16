@@ -76,6 +76,7 @@ export const messages = {
   "error.workflow.stepMissing": "Este paso ya no existe.",
   "error.workflow.nodeMissing": "Este paso no está en el flujo de trabajo.",
   "error.workflow.runMissing": "Esta ejecución ya no existe.",
+  "error.workflow.queuedMissing": "Este evento en espera ya no existe.",
   "error.workflow.notRetryable": "Solo un paso que falló o se detuvo puede ejecutarse de nuevo.",
   "error.workflow.noDecision": "Este paso no espera una decisión.",
   "error.workflow.outputPlaceMissing": "Elige un lugar de mensajería para esta salida.",

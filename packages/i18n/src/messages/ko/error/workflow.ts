@@ -70,6 +70,7 @@ export const messages = {
   "error.workflow.stepMissing": "이 단계는 더 이상 존재하지 않아요.",
   "error.workflow.nodeMissing": "이 단계는 워크플로에 없어요.",
   "error.workflow.runMissing": "이 실행은 더 이상 존재하지 않아요.",
+  "error.workflow.queuedMissing": "이 대기 중인 이벤트가 더 이상 없습니다.",
   "error.workflow.notRetryable": "실패했거나 중지된 단계만 다시 실행할 수 있어요.",
   "error.workflow.noDecision": "이 단계는 결정을 기다리고 있지 않아요.",
   "error.workflow.outputPlaceMissing": "이 출력의 메시징 위치를 선택하세요.",

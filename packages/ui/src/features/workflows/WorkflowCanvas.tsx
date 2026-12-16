@@ -5,6 +5,7 @@ import {
   WORKFLOW_FILE_MAX_BYTES,
   WORKFLOW_GROUP_FIELDS,
   WORKFLOW_STEP_NAME_FIELD,
+  type WorkflowConcurrency,
   type WorkflowDetail,
   type WorkflowFile,
   type WorkflowFileSaveResult,
@@ -12,6 +13,8 @@ import {
   type WorkflowFoldersSnapshot,
   type WorkflowGraph,
   type WorkflowNodeKind,
+  type WorkflowQueuePage,
+  type WorkflowRun,
   type WorkflowStep,
   type WorkflowSummary,
   type WorkflowTriggerState,
@@ -115,6 +118,7 @@ import { NoteNode } from "./WorkflowNoteNode";
 import { OutputNode } from "./WorkflowOutputNode";
 import { type PickerGroup, PickerMenu, pickerMatches } from "./WorkflowPicker";
 import { PromptNode } from "./WorkflowPromptNode";
+import { WorkflowRunsDrawer } from "./WorkflowRunsDrawer";
 import { WorkflowSearch } from "./WorkflowSearch";
 import { SHAPES, ShapeIcon, ShapeNode, ShapeSurface, shapeSize } from "./WorkflowShapeNode";
 import {
@@ -282,6 +286,16 @@ export interface WorkflowCanvasProps {
   onCreate: (input: { title: string; graph?: WorkflowGraph; paused?: true }) => Promise<boolean>;
   onRename: (workflowId: string, title: string) => void;
   onSetPaused?: ((workflowId: string, paused: boolean) => Promise<boolean>) | undefined;
+  onSetConcurrency?: ((workflowId: string, concurrency: WorkflowConcurrency) => Promise<boolean>) | undefined;
+  onStopAllRuns?: ((workflowId: string) => Promise<unknown>) | undefined;
+  onRunQueued?: ((workflowId: string, queueId: string) => Promise<unknown>) | undefined;
+  onRemoveQueued?: ((workflowId: string, queueId: string) => Promise<unknown>) | undefined;
+  onClearQueue?: ((workflowId: string) => Promise<unknown>) | undefined;
+  onQueryQueue?:
+    | ((input: { workflowId: string; limit: number; offset?: number; query?: string }) => Promise<WorkflowQueuePage>)
+    | undefined;
+  defaultRunsOpen?: boolean | undefined;
+  onRunsOpenChange?: ((open: boolean) => void) | undefined;
   onExport?: ((workflowId: string) => Promise<WorkflowFileSaveResult>) | undefined;
   onDelete: (workflowId: string) => Promise<unknown>;
   tabs?: WorkflowCanvasTabs | undefined;
@@ -1518,9 +1532,16 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
   const zoomTo = (scale: number) =>
     glideTo(zoomAround(scale, { x: view().width / 2, y: view().height / 2 }, target()), "step");
   const zoomBy = (factor: number) => zoomTo(target().scale * factor);
+  const [runsOpen, setRunsOpen] = createSignal(props.defaultRunsOpen === true);
+  const runsDrawerOpen = () => runsOpen() && !previewing();
+  const updateRunsOpen = (next: boolean) => {
+    setRunsOpen(next);
+    props.onRunsOpenChange?.(next);
+  };
+  const effectiveFitCover = () => Math.max(props.fitCover?.() ?? 0, runsDrawerOpen() ? 368 : 0);
   const fitView = (byUser: boolean) => {
     const { width: full, height } = view();
-    const width = full - Math.min(props.fitCover?.() ?? 0, full / 2);
+    const width = full - Math.min(effectiveFitCover(), full / 2);
     const boxes = [
       ...live().flatMap((node) => {
         const box = boxOf(node.id);
@@ -1550,15 +1571,12 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     else moveCamera(next, false);
     fitted = true;
   };
-  createEffect(
-    () => props.fitCover?.() ?? 0,
-    (cover, previous) => {
-      if (previous === undefined || cover === previous || !(fitted || !cameraMoved)) return;
-      untrack(() => {
-        if (!following()) fitView(true);
-      });
-    },
-  );
+  createEffect(effectiveFitCover, (cover, previous) => {
+    if (previous === undefined || cover === previous || !(fitted || !cameraMoved)) return;
+    untrack(() => {
+      if (!following()) fitView(true);
+    });
+  });
 
   const endTidy = (land: boolean) => {
     const goals = tidyGoals;
@@ -1704,6 +1722,10 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
   };
 
   const canRun = () => !props.readOnly && !props.opening && live().some((node) => isWorkflowStepKind(node.kind));
+  const runItems = createMemo(
+    () => new Map(props.github?.history().runs.map((entry) => [entry.runId, `#${entry.item.number}`]) ?? []),
+  );
+  const itemOfRun = (run: WorkflowRun) => run.item ?? runItems().get(run.id);
   const pastRuns = (): readonly HudRun[] =>
     props.runs.runs.flatMap(({ run }) =>
       run.endedAt === null
@@ -1714,35 +1736,26 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
               at: run.startedAt,
               status: run.status,
               seconds: Math.max(0, (Date.parse(run.endedAt) - Date.parse(run.startedAt)) / 1000),
-              item: runItems().get(run.id),
+              item: itemOfRun(run),
             },
           ],
     );
-  const runItems = createMemo(
-    () => new Map(props.github?.history().runs.map((entry) => [entry.runId, `#${entry.item.number}`]) ?? []),
-  );
   const openRuns = (): readonly HudRun[] =>
     props.runs.runs.flatMap(({ run }) =>
       run.endedAt === null
-        ? [{ number: run.number, at: run.startedAt, status: run.status, seconds: null, item: runItems().get(run.id) }]
+        ? [{ number: run.number, at: run.startedAt, status: run.status, seconds: null, item: itemOfRun(run) }]
         : [],
     );
+  const queuedItems = () => props.runs.queued ?? [];
   const waitingEvents = () =>
-    props.github?.history().deliveries.filter((delivery) => delivery.outcome === "waiting").length ?? 0;
-  const progress = () => {
-    const total = live().filter((node) => isWorkflowStepKind(node.kind)).length;
-    const detail = openRun();
-    if (!detail) return { done: 0, total };
-    const newest = new Map<string, string>();
-    for (const step of [...detail.steps].sort((left, right) => left.attempt - right.attempt))
-      newest.set(step.nodeId, step.status);
-    const done = [...newest.values()].filter((status) => status === "done" || status === "skipped").length;
-    return { done: Math.min(done, total), total };
-  };
-  const stopRun = () => {
-    const detail = openRun();
-    if (detail) props.onStopRun(detail.run.id);
-  };
+    props.runs.queuedTotal ??
+    props.runs.queued?.length ??
+    props.github?.history().deliveries.filter((delivery) => delivery.outcome === "waiting").length ??
+    0;
+  const concurrencySetting = (): WorkflowConcurrency => props.workflow.summary.concurrency ?? { mode: "skip" };
+  const concurrencySupported = () => !props.readOnly && props.onSetConcurrency !== undefined;
+  const showRunsButton = () =>
+    pastRuns().length > 0 || openRuns().length > 0 || waitingEvents() > 0 || canRun() || concurrencySupported();
 
   const current = (): HudStep | undefined => {
     const shown = live().flatMap((node) => {
@@ -3719,6 +3732,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
         data-hud-hidden={ui.hidden ? "" : undefined}
         data-frame={props.frame}
         data-composer={composerId() ? "" : undefined}
+        data-runs-drawer-open={runsDrawerOpen() ? "" : undefined}
         aria-label={t("workflow.canvas.label", { name: name() })}
         onPointerDown={(event) => {
           if (deleted()) return;
@@ -4310,15 +4324,10 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
           pastRuns={pastRuns()}
           openRuns={openRuns()}
           waiting={waitingEvents()}
-          olderRuns={props.runs.nextBefore !== null}
-          onLoadOlderRuns={props.onLoadOlderRuns}
+          runsOpen={runsDrawerOpen()}
+          onToggleRuns={() => updateRunsOpen(!runsOpen())}
+          showRunsButton={showRunsButton()}
           step={current()}
-          onShowStep={showNode}
-          canRun={canRun()}
-          running={running()}
-          progress={progress()}
-          onRun={() => props.onRun({})}
-          onStop={stopRun}
           paused={paused()}
           updating={props.updating === true && !previewing()}
           onResume={resumeAction()}
@@ -4326,6 +4335,51 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
             <Show when={peers().length > 0}>
               <PresenceBar self={self()} peers={peers()} following={following()} onFollow={toggleFollow} />
             </Show>
+          }
+        />
+
+        <WorkflowRunsDrawer
+          open={runsDrawerOpen()}
+          onClose={() => updateRunsOpen(false)}
+          workflowId={openId()}
+          runs={props.runs.runs}
+          olderRuns={props.runs.nextBefore !== null}
+          onLoadOlderRuns={props.onLoadOlderRuns}
+          queued={queuedItems()}
+          queuedTotal={waitingEvents()}
+          concurrency={concurrencySetting()}
+          concurrencySupported={concurrencySupported()}
+          canRun={canRun()}
+          paused={paused()}
+          viewing={board.viewing()}
+          runItem={itemOfRun}
+          onView={board.view}
+          onRun={() => props.onRun({})}
+          onResume={resumeAction()}
+          onStopRun={props.onStopRun}
+          onStopAllRuns={
+            !props.readOnly && props.onStopAllRuns ? () => void props.onStopAllRuns?.(openId()) : undefined
+          }
+          onRetryStep={props.onRetry}
+          onRunQueued={
+            !props.readOnly && props.onRunQueued ? (queueId) => void props.onRunQueued?.(openId(), queueId) : undefined
+          }
+          onRemoveQueued={
+            !props.readOnly && props.onRemoveQueued
+              ? (queueId) => void props.onRemoveQueued?.(openId(), queueId)
+              : undefined
+          }
+          onClearQueue={!props.readOnly && props.onClearQueue ? () => void props.onClearQueue?.(openId()) : undefined}
+          onQueryQueue={
+            props.onQueryQueue
+              ? (input) =>
+                  props.onQueryQueue?.({ workflowId: openId(), ...input }) ?? Promise.resolve({ items: [], total: 0 })
+              : undefined
+          }
+          onSetConcurrency={
+            !props.readOnly && props.onSetConcurrency
+              ? (concurrency) => props.onSetConcurrency?.(openId(), concurrency) ?? Promise.resolve(false)
+              : undefined
           }
         />
 

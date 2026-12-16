@@ -81,6 +81,7 @@ export const messages = {
   "error.workflow.stepMissing": "Cette étape n’existe plus.",
   "error.workflow.nodeMissing": "Cette étape n’est pas dans le workflow.",
   "error.workflow.runMissing": "Cette exécution n’existe plus.",
+  "error.workflow.queuedMissing": "Cet événement en attente n'existe plus.",
   "error.workflow.notRetryable": "Seule une étape en échec ou arrêtée peut être relancée.",
   "error.workflow.noDecision": "Cette étape n’attend pas de décision.",
   "error.workflow.outputPlaceMissing": "Choisissez un lieu de messagerie pour cette sortie.",

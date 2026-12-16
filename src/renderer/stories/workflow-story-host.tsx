@@ -45,12 +45,16 @@ function mergeRuns(fixture: WorkflowRunView | undefined, live: WorkflowRunPage):
   if (!fixture) return live;
   const offset = Math.max(0, ...fixture.runs.map((entry) => entry.run.number));
   const renumbered = live.runs.map((entry) => ({ ...entry, run: { ...entry.run, number: entry.run.number + offset } }));
+  const queued = [...(live.queued ?? []), ...(fixture.queued ?? [])];
+  const queuedTotal =
+    (live.queuedTotal ?? live.queued?.length ?? 0) + (fixture.queuedTotal ?? fixture.queued?.length ?? 0);
   return {
     runs: [...renumbered, ...fixture.runs].sort((left, right) => newestFirst(left.run.startedAt, right.run.startedAt)),
     soloSteps: [...live.soloSteps, ...fixture.soloSteps].sort((left, right) =>
       newestFirst(left.startedAt, right.startedAt),
     ),
     nextBefore: live.nextBefore,
+    ...(queued.length > 0 ? { queued, queuedTotal } : {}),
   };
 }
 
@@ -171,6 +175,7 @@ export function storyWorkflowHost(workflows: readonly StoryWorkflow[]): Workflow
     answersSupported: () => true,
     stepSettingsSupported: () => true,
     pauseSupported: () => true,
+    concurrencySupported: () => true,
     portableSupported: () => true,
     foldersSupported: () => true,
     folders: () => api.folders(),
@@ -199,6 +204,7 @@ export function WorkflowStory(props: {
   features?: WorkflowFeatures;
   catalogs?: WorkflowCatalogs;
   presence?: WorkflowPresence;
+  defaultRunsOpen?: boolean;
 }) {
   const story = createWorkflowsController(storyWorkflowHost(untrack(() => props.workflows)));
   const features = () => props.features ?? WORKFLOW_FEATURES_V1;
@@ -211,6 +217,7 @@ export function WorkflowStory(props: {
           catalogs={props.catalogs ?? STORY_CATALOGS}
           github={story.github}
           presence={props.presence}
+          defaultRunsOpen={props.defaultRunsOpen}
           {...story.props}
         />
       )}

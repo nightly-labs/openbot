@@ -56,6 +56,7 @@ export const messages = {
   "error.workflow.stepMissing": "该步骤已不存在。",
   "error.workflow.nodeMissing": "该步骤不在工作流中。",
   "error.workflow.runMissing": "该运行已不存在。",
+  "error.workflow.queuedMissing": "此排队事件已不存在。",
   "error.workflow.notRetryable": "只有失败或已停止的步骤可以再次运行。",
   "error.workflow.noDecision": "该步骤不等待决定。",
   "error.workflow.outputPlaceMissing": "为该输出选择一个消息发送位置。",

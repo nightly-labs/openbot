@@ -31,6 +31,7 @@ import {
 } from "../database/database-rows";
 import type { OpenBotDatabase } from "../openbot-database";
 import { webhookReceiptCutoff } from "../webhook-route-store";
+import { WorkflowQueueStore } from "./workflow-queue-store";
 import { workflowTransaction } from "./workflow-transaction";
 
 export interface StoredWorkflowRun extends WorkflowRun {
@@ -126,10 +127,12 @@ export interface WorkflowStepEnd {
 export class WorkflowRunStore {
   readonly #database: OpenBotDatabase;
   readonly #createId: () => string;
+  readonly queue: WorkflowQueueStore;
 
   constructor(options: { database: OpenBotDatabase; createId?: () => string }) {
     this.#database = options.database;
     this.#createId = options.createId ?? (() => crypto.randomUUID());
+    this.queue = new WorkflowQueueStore(options);
   }
 
   startRun(

@@ -81,6 +81,7 @@ export const messages = {
   "error.workflow.stepMissing": "Deze stap bestaat niet meer.",
   "error.workflow.nodeMissing": "Deze stap staat niet in de workflow.",
   "error.workflow.runMissing": "Deze run bestaat niet meer.",
+  "error.workflow.queuedMissing": "Deze wachtende gebeurtenis bestaat niet meer.",
   "error.workflow.notRetryable": "Alleen een stap die is mislukt of gestopt, kan opnieuw worden uitgevoerd.",
   "error.workflow.noDecision": "Deze stap wacht niet op een beslissing.",
   "error.workflow.outputPlaceMissing": "Kies een berichtenplek voor deze uitvoer.",

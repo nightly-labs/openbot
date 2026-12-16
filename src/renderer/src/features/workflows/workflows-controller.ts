@@ -5,6 +5,7 @@ import {
   isWorkflowBuilderAgentId,
   type StoredFileRow,
   WORKFLOW_AUTO_VERSION_INTERVAL_MS,
+  type WorkflowConcurrency,
   type WorkflowDetail,
   type WorkflowFolderAction,
   type WorkflowFoldersSnapshot,
@@ -12,6 +13,7 @@ import {
   type WorkflowGitHubRepositoryOptions,
   type WorkflowGraph,
   type WorkflowNodeKind,
+  type WorkflowQueuedEvent,
   type WorkflowRunDetail,
   type WorkflowRunPage,
   type WorkflowSaveResult,
@@ -123,6 +125,7 @@ const sameRun = (left: WorkflowRunDetail, right: WorkflowRunDetail): boolean => 
     one.error !== other.error ||
     one.startedAt !== other.startedAt ||
     one.endedAt !== other.endedAt ||
+    one.item !== other.item ||
     left.steps.length !== right.steps.length
   )
     return false;
@@ -132,13 +135,25 @@ const sameRun = (left: WorkflowRunDetail, right: WorkflowRunDetail): boolean => 
   });
 };
 
-type RunPageLike = Pick<WorkflowRunPage, "nextBefore"> & {
+type RunPageLike = Pick<WorkflowRunPage, "nextBefore" | "queuedTotal"> & {
   readonly runs: readonly WorkflowRunDetail[];
   readonly soloSteps: readonly WorkflowStep[];
+  readonly queued?: readonly WorkflowQueuedEvent[];
 };
+
+const sameQueued = (left: WorkflowQueuedEvent, right: WorkflowQueuedEvent | undefined): boolean =>
+  right !== undefined &&
+  left.id === right.id &&
+  left.nodeId === right.nodeId &&
+  left.source === right.source &&
+  left.item === right.item &&
+  left.receivedAt === right.receivedAt;
 
 const sameRunPage = (left: RunPageLike, right: RunPageLike): boolean =>
   left.nextBefore === right.nextBefore &&
+  left.queuedTotal === right.queuedTotal &&
+  (left.queued?.length ?? 0) === (right.queued?.length ?? 0) &&
+  (left.queued ?? []).every((entry, index) => sameQueued(entry, right.queued?.[index])) &&
   left.soloSteps.length === right.soloSteps.length &&
   left.runs.length === right.runs.length &&
   left.runs.every((run, index) => {
@@ -1169,6 +1184,63 @@ export function createWorkflowsController(
             return false;
           },
         );
+    },
+    get onSetConcurrency() {
+      if (!host.concurrencySupported()) return undefined;
+      return (workflowId: string, concurrency: WorkflowConcurrency) =>
+        host.workflows
+          .setConcurrency({
+            workflowId,
+            mode: concurrency.mode,
+            ...(concurrency.limit === undefined ? {} : { limit: concurrency.limit }),
+          })
+          .then(
+            (summary) => {
+              putDetail(workflowId, (detail) => ({ ...detail, summary }));
+              return true;
+            },
+            (error: unknown) => {
+              report(error);
+              return false;
+            },
+          );
+    },
+    get onStopAllRuns() {
+      if (!host.concurrencySupported()) return undefined;
+      return (workflowId: string) =>
+        host.workflows.stopAllRuns(workflowId).catch((error: unknown) => {
+          report(error);
+          return undefined;
+        });
+    },
+    get onRunQueued() {
+      if (!host.concurrencySupported()) return undefined;
+      return (workflowId: string, queueId: string) =>
+        host.workflows.runQueued({ workflowId, queueId }).catch((error: unknown) => {
+          report(error);
+          return undefined;
+        });
+    },
+    get onRemoveQueued() {
+      if (!host.concurrencySupported()) return undefined;
+      return (workflowId: string, queueId: string) =>
+        host.workflows.removeQueued({ workflowId, queueId }).catch((error: unknown) => {
+          report(error);
+          return undefined;
+        });
+    },
+    get onClearQueue() {
+      if (!host.concurrencySupported()) return undefined;
+      return (workflowId: string) =>
+        host.workflows.clearQueue(workflowId).catch((error: unknown) => {
+          report(error);
+          return undefined;
+        });
+    },
+    get onQueryQueue() {
+      if (!host.concurrencySupported()) return undefined;
+      return (input: { workflowId: string; limit: number; offset?: number; query?: string }) =>
+        host.workflows.queue(input);
     },
     get onExport() {
       if (!host.portableSupported()) return undefined;
