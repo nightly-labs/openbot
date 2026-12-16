@@ -509,7 +509,7 @@ class DiscordAdapter implements MessagingAdapter {
         ? { op: "deleteThread", ...thread }
         : { op: "updateThread", ...thread, ...threadEdit(change) },
       ignoreAnswer,
-    );
+    ).pipe(Effect.tap(() => Effect.sync(() => this.#places.delete(placeId))));
   }
 
   canChangePosts(placeId: string, userId: string): Effect.Effect<boolean, MessagingAdapterError> {

@@ -272,6 +272,7 @@ const namedRolesSchema = z.array(
   }),
 );
 const botMemberSchema = z.object({ roles: z.array(snowflakeSchema) });
+const memberRolesSchema = botMemberSchema.extend({ communication_disabled_until: z.string().nullish() });
 const POSTABLE_CHANNEL_TYPES = new Set([0, 5]);
 const PRIVATE_THREAD_TYPE = 12;
 const THREAD_TYPES = new Set([10, 11, PRIVATE_THREAD_TYPE]);
@@ -281,6 +282,7 @@ const ALL_PERMISSIONS = (1n << 64n) - 1n;
 const ADMINISTRATOR = 1n << 3n;
 const VIEW_CHANNEL = 1n << 10n;
 const SEND_MESSAGES = 1n << 11n;
+const READ_MESSAGE_HISTORY = 1n << 16n;
 const SEND_MESSAGES_IN_THREADS = 1n << 38n;
 const userSchema = z.object({
   id: snowflakeSchema,
@@ -425,10 +427,7 @@ export function makeDiscordApi(transport: DiscordTransport, state: DiscordState)
     channelId: string,
     schema: z.ZodType<A>,
   ) =>
-    transport.request({ method: "GET", route: `/channels/${channelId}` }).pipe(
-      Effect.mapError((error) =>
-        error.status === 403 || error.status === 404 ? failure(403, "forbidden") : fromTransport(error),
-      ),
+    send({ method: "GET", route: `/channels/${channelId}` }).pipe(
       Effect.flatMap((value) => decode(schema, value)),
       Effect.filterOrFail(
         (place) => place.guild_id === guildId,
@@ -463,7 +462,11 @@ export function makeDiscordApi(transport: DiscordTransport, state: DiscordState)
     }
     const staysArchived = archived ?? wasArchived;
     yield* send({ method: "PATCH", route, body: { ...edits, ...(wasArchived ? { archived: false } : {}) } });
-    if (staysArchived) yield* send({ method: "PATCH", route, body: { archived: true } });
+    if (changes.name !== undefined) state.rememberChannel(request.channelId, request.guildId, changes.name);
+    if (staysArchived)
+      yield* send({ method: "PATCH", route, body: { archived: true } }).pipe(
+        Effect.mapError(() => failure(502, "discord_failed")),
+      );
     return {};
   });
 
@@ -480,8 +483,13 @@ export function makeDiscordApi(transport: DiscordTransport, state: DiscordState)
     );
     if (guild.owner_id === request.userId) return { permissions: ALL_PERMISSIONS.toString() };
     const member = yield* send({ method: "GET", route: `/guilds/${request.guildId}/members/${request.userId}` }).pipe(
-      Effect.flatMap((value) => decode(botMemberSchema, value)),
+      Effect.flatMap((value) => decode(memberRolesSchema, value)),
+      Effect.catchIf(
+        (error) => error.code === "not_found",
+        () => Effect.succeed(null),
+      ),
     );
+    if (!member) return { permissions: "0" };
     const memberRoles = new Set(member.roles);
     let base = 0n;
     for (const role of guild.roles)
@@ -494,7 +502,9 @@ export function makeDiscordApi(transport: DiscordTransport, state: DiscordState)
       memberRoles,
       request.userId,
     );
-    return { permissions: permissions.toString() };
+    if ((permissions & VIEW_CHANNEL) !== VIEW_CHANNEL) return { permissions: "0" };
+    const timedOut = Date.parse(member.communication_disabled_until ?? "") > Date.now();
+    return { permissions: (timedOut ? permissions & (VIEW_CHANNEL | READ_MESSAGE_HISTORY) : permissions).toString() };
   });
 
   const call = Effect.fn("DiscordApi.call")(function* (

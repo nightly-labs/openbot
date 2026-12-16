@@ -252,6 +252,8 @@ const EMPTY_MESSAGE_TEXT = "(The message has no text.)";
 const CONTEXT_TIMEOUT_MS = 5_000;
 const HISTORY_TIMEOUT_MS = 15_000;
 const HISTORY_NO_ANSWER = "The platform did not answer, or it limits reads now. Try again in a minute.";
+const POST_CHANGE_NO_ANSWER =
+  "Discord did not answer in time. The change can be applied already: check the post before you try again.";
 const POST_CHANGE_OTHER_PLACE =
   "Only a member of this Discord server who has Manage Threads in the post, or the OpenBot user, can ask for this change. The post did not change. Tell the person that.";
 
@@ -493,7 +495,10 @@ export class MessagingThreads {
     if (call.tool === "messaging_change_post") {
       const askers = this.#postChangeAskers(agentId, turn, record.connectionId);
       if ("error" in askers) return openBotToolFailure(askers.error);
-      const changed = yield* outbound.changePost(record.connectionId, call.place, call.change, askers.ids);
+      const changed = yield* outbound.changePost(record.connectionId, call.place, call.change, askers.ids).pipe(
+        Effect.timeout(HISTORY_TIMEOUT_MS),
+        Effect.catch(() => Effect.succeed({ error: POST_CHANGE_NO_ANSWER })),
+      );
       return "error" in changed ? openBotToolFailure(changed.error) : openBotToolResult(changed);
     }
     if (call.tool === "messaging_history") {

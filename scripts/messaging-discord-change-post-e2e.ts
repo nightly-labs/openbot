@@ -47,6 +47,10 @@ const ARCHIVED_POST = "120000000000000002";
 const TEXT_THREAD = "120000000000000003";
 const OTHER_GUILD_POST = "120000000000000004";
 const DOOMED_POST = "120000000000000005";
+const STAFF_FORUM = "110000000000000003";
+const STAFF_POST = "120000000000000006";
+const FLAKY_POST = "120000000000000007";
+const MISSING_POST = "120000000000000099";
 const MOD_ROLE = "130000000000000001";
 const HELPER_ROLE = "130000000000000002";
 const ADMIN_ROLE = "130000000000000003";
@@ -56,6 +60,8 @@ const HELPER = "140000000000000003";
 const MEMBER = "140000000000000004";
 const DENIED_MOD = "140000000000000005";
 const ADMIN = "140000000000000006";
+const TIMED_OUT_MOD = "140000000000000007";
+const GONE_MEMBER = "140000000000000008";
 const AGENT = "agent-change-post-e2e";
 const SECRET = "change-post-secret-6b1e0c9a";
 registerSecretValue(SECRET);
@@ -76,7 +82,6 @@ const report: { steps: Step[]; passed: boolean; unverified: string[] } = {
   unverified: [
     "Discord itself: a fake REST client keeps the channels, so Discord's own checks of a thread change are not run.",
     "An agent turn: the check calls the tool as the tool router does, and no provider runs.",
-    "A Discord member who has a timeout: Signal does not remove the permissions of a timeout.",
   ],
 };
 
@@ -154,16 +159,26 @@ for (const channel of [
   thread(TEXT_THREAD, TEXT),
   thread(OTHER_GUILD_POST, FORUM, OTHER_GUILD),
   thread(DOOMED_POST, FORUM),
+  {
+    id: STAFF_FORUM,
+    guild_id: GUILD,
+    type: 15,
+    name: "staff",
+    permission_overwrites: [{ id: GUILD, type: 0, allow: "0", deny: (1n << 10n).toString() }],
+  },
+  thread(STAFF_POST, STAFF_FORUM),
+  thread(FLAKY_POST, FORUM, GUILD, true),
 ])
   channels.set(channel.id, channel);
 
-const members = new Map<string, string[]>([
-  [OWNER, []],
-  [MOD, [MOD_ROLE]],
-  [HELPER, [HELPER_ROLE]],
-  [MEMBER, []],
-  [DENIED_MOD, [MOD_ROLE]],
-  [ADMIN, [ADMIN_ROLE]],
+const members = new Map<string, { roles: string[]; communication_disabled_until?: string }>([
+  [OWNER, { roles: [] }],
+  [MOD, { roles: [MOD_ROLE] }],
+  [HELPER, { roles: [HELPER_ROLE] }],
+  [MEMBER, { roles: [] }],
+  [DENIED_MOD, { roles: [MOD_ROLE] }],
+  [ADMIN, { roles: [ADMIN_ROLE] }],
+  [TIMED_OUT_MOD, { roles: [MOD_ROLE], communication_disabled_until: new Date(Date.now() + 3_600_000).toISOString() }],
 ]);
 const guild = {
   id: GUILD,
@@ -200,6 +215,8 @@ const rest: DiscordTransport = {
       if (input.method !== "GET") writes.push({ method: input.method, route: input.route, body: input.body });
       if (channelRoute && !channel) return Effect.fail(new DiscordTransportError({ status: 404 }));
       if (channel && input.method === "GET") return Effect.succeed(structuredClone(channel));
+      if (channel?.id === FLAKY_POST && input.method === "PATCH" && record(input.body).archived === true)
+        return Effect.fail(new DiscordTransportError({ status: 429, retryAfterMs: 10 }));
       if (channel && input.method === "PATCH") return applyPatch(channel, record(input.body));
       if (channel && input.method === "DELETE") {
         channels.delete(channel.id);
@@ -207,8 +224,8 @@ const rest: DiscordTransport = {
       }
       if (input.method === "GET" && input.route === `/guilds/${GUILD}`) return Effect.succeed(structuredClone(guild));
       const member = /^\/guilds\/[0-9]+\/members\/([0-9]+)$/u.exec(input.route)?.[1];
-      const roles = member ? members.get(member) : undefined;
-      if (input.method === "GET" && roles) return Effect.succeed({ roles });
+      const found = member ? members.get(member) : undefined;
+      if (input.method === "GET" && found) return Effect.succeed(structuredClone(found));
       return Effect.fail(new DiscordTransportError({ status: 404 }));
     }),
 };
@@ -435,6 +452,34 @@ try {
       return sent.result;
     });
 
+    await step("a wrong post id says that the post does not exist", async () => {
+      const sent = await change(threads, { connection, place: MISSING_POST, action: "lock" });
+      assert.equal(sent.success, false);
+      assert.deepEqual(sent.writes, []);
+      assert.match(String(sent.result.error), /no post or thread with that id/u);
+      return sent.result;
+    });
+
+    await step("after a rename, Signal gives the new name of the post", async () => {
+      const sent = await change(threads, { connection, place: POST, action: "rename", name: "Renamed post" });
+      assert.ok(sent.success, JSON.stringify(sent.result));
+      const named = await Effect.runPromise(signalApi.call({ op: "channel", guildId: GUILD, channelId: POST }, null));
+      assert.deepEqual(named, { name: "Renamed post" });
+      return named;
+    });
+
+    await step("when Discord refuses to close a post again, the tool says that the post can be open", async () => {
+      const sent = await change(threads, { connection, place: FLAKY_POST, action: "rename", name: "Flaky" });
+      assert.equal(sent.success, false);
+      assert.match(String(sent.result.error), /closed post can be open now/u);
+      assert.equal(
+        sent.writes.filter((write) => record(write.body).archived === true).length,
+        1,
+        "The host retried the change after a part of it was applied.",
+      );
+      return sent.result;
+    });
+
     await step("wrong arguments are refused before Signal", async () => {
       const cases: DynamicRecord[] = [
         { connection, place: POST, action: "rename" },
@@ -480,13 +525,13 @@ try {
     }
 
     await step("in a Discord chat, a member without Manage Threads cannot change a post", async () => {
-      for (const authorId of [MEMBER, DENIED_MOD]) {
+      for (const authorId of [MEMBER, DENIED_MOD, TIMED_OUT_MOD, GONE_MEMBER]) {
         const sent = await change(threads, { connection, place: POST, action: "lock" }, await askedBy(authorId));
         assert.equal(sent.success, false, `${authorId} locked the post.`);
         assert.deepEqual(sent.writes, [], "The change reached Discord.");
         assert.match(String(sent.result.error), /does not have Manage Threads/u);
       }
-      return { refused: [MEMBER, DENIED_MOD] };
+      return { refused: [MEMBER, DENIED_MOD, TIMED_OUT_MOD, GONE_MEMBER] };
     });
 
     await step(
@@ -500,6 +545,25 @@ try {
         return { allowed: [MOD, HELPER, ADMIN, OWNER] };
       },
     );
+
+    await step(
+      "in a Discord chat, a moderator cannot change a post of a forum that the moderator cannot see",
+      async () => {
+        const sent = await change(threads, { connection, place: STAFF_POST, action: "delete" }, await askedBy(MOD));
+        assert.equal(sent.success, false, "A moderator changed a hidden post.");
+        assert.deepEqual(sent.writes, []);
+        assert.ok(channels.has(STAFF_POST));
+        assert.match(String(sent.result.error), /does not have Manage Threads/u);
+        return sent.result;
+      },
+    );
+
+    await step("in a Discord chat, a wrong post id says that the post does not exist", async () => {
+      const sent = await change(threads, { connection, place: MISSING_POST, action: "lock" }, await askedBy(MOD));
+      assert.equal(sent.success, false);
+      assert.match(String(sent.result.error), /no post or thread with that id/u);
+      return sent.result;
+    });
 
     await step("the chat turn of a linked thread with no known person changes nothing", async () => {
       const sent = await change(
