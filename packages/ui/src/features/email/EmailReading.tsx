@@ -478,7 +478,7 @@ function ThreadHeading(props: { view: EmailViewState; item: EmailListItem }) {
                 aria-pressed={onlySender() ? "true" : "false"}
                 onClick={() => view.setSender(onlySender() ? null : props.item.from.address)}
               >
-                {name()} <span>{props.item.from.address}</span>
+                {name()} <span class="email-heading-address">{props.item.from.address}</span>
               </LabelTooltipTrigger>
             </LabelTooltip>
           </EmailAddressMenu>
@@ -494,7 +494,7 @@ function ThreadHeading(props: { view: EmailViewState; item: EmailListItem }) {
                   }
                 >
                   <FolderMark icon={view.folder(props.item.accountId, props.item.folderPath)?.icon ?? null} />
-                  {label()}
+                  <span class="email-heading-label">{label()}</span>
                 </LabelTooltipTrigger>
               </LabelTooltip>
             )}
@@ -509,7 +509,7 @@ function ThreadHeading(props: { view: EmailViewState; item: EmailListItem }) {
                   onClick={() => view.setPlace({ kind: "tag", tagId: tag.id })}
                 >
                   <TagMark hue={tag.hue} />
-                  {tag.name}
+                  <span class="email-heading-label">{tag.name}</span>
                 </LabelTooltipTrigger>
               </LabelTooltip>
             )}
