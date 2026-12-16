@@ -52,7 +52,6 @@ jobs:
       storybook: ${{ steps.lanes.outputs.storybook }}
       schema: ${{ steps.lanes.outputs.schema }}
       surfaces: ${{ steps.lanes.outputs.surfaces }}
-      mobile_sync: ${{ steps.lanes.outputs.mobile_sync }}
       ci_runner: ${{ env.CI_RUNNER }}
       overflow_runner: ${{ steps.overflow.outputs.runner || env.CI_RUNNER }}
     steps:
@@ -118,7 +117,6 @@ jobs:
           lane storybook '^(src|apps/(auth-api|status)|\.storybook|resources|marketplace|build)/'
           lane schema '^(src/backend/|scripts/released-schema-fixtures\.ts$)'
           lane surfaces '^(apps/(browser-extension|obsidian-plugin|mobile|mobile-updates|site-router|status)|remote|scripts)/'
-          lane mobile_sync '^apps/mobile/src/features/workspace/sync/'
           cat "$GITHUB_OUTPUT"
 
       - name: Choose the runner of the overflow lanes
@@ -166,7 +164,7 @@ jobs:
           REF: ${{ github.ref }}
           LANES: ${{ toJSON(steps.lanes.outputs) }}
         run: |
-          flags="$(jq -r '[.code, .docs, .desktop, .api, .remote, .storybook, .schema, .surfaces, .mobile_sync] | join(",")' <<<"$LANES")"
+          flags="$(jq -r '[.code, .docs, .desktop, .api, .remote, .storybook, .schema, .surfaces] | join(",")' <<<"$LANES")"
           tree="$(git rev-parse 'HEAD^2^{tree}')"
           declare -A lane=([check]=tree [browser]=code [tests-desktop]=code [signal-e2e]=code [team-api-routes-e2e]=code [reverse-actions-e2e]=code [provider-fakes-e2e]=code [surfaces]=code [mobile-runtime]=code [api]=code [storybook]=code)
           declare -A shards=([check]=1 [browser]=1 [tests-desktop]=1 [signal-e2e]=1 [team-api-routes-e2e]=1 [reverse-actions-e2e]=1 [provider-fakes-e2e]=1 [surfaces]=1 [mobile-runtime]=1 [api]=1 [storybook]=1)
@@ -382,6 +380,15 @@ jobs:
         if: matrix.shard == 1 || matrix.shard == 0
         run: bun run test:signal
 
+      - name: Upload the Signal E2E report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: signal-security-e2e-${{ matrix.shard }}
+          path: |
+            .openbot-build/signal-security-e2e/
+          if-no-files-found: ignore
+
       - name: Remember that this job passed
         if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
         uses: ./.github/actions/ci-pass
@@ -394,7 +401,7 @@ jobs:
     # display or external service.
     name: Team API routes E2E
     needs: detect
-    if: ${{ (needs.detect.outputs.desktop == 'true' || needs.detect.outputs.mobile_sync == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'team-api-routes-e2e') }}
+    if: ${{ (needs.detect.outputs.desktop == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'team-api-routes-e2e') }}
     runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
@@ -416,6 +423,17 @@ jobs:
       - name: Run the joined-server sync over WebRTC E2E test
         if: ${{ !cancelled() }}
         run: bun run test:remote-sync-webrtc
+
+      - name: Upload the Team API routes E2E report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: team-api-routes-e2e
+          path: |
+            .openbot-build/team-api-routes-e2e/
+            .openbot-build/remote-server-sync-e2e/
+            .openbot-build/remote-server-sync-webrtc-e2e/
+          if-no-files-found: ignore
 
       - name: Remember that this job passed
         if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
@@ -607,18 +625,6 @@ jobs:
       - name: Validate the remote Compose files
         run: bun run remote:check:compose
 
-      - name: Run the Live Activity send window E2E test
-        if: ${{ !cancelled() && needs.detect.outputs.mobile_sync != 'true' && needs.detect.outputs.desktop != 'true' && needs.detect.outputs.api != 'true' }}
-        run: bun run test:live-activity-send-window
-
-      - name: Upload the Live Activity send window report
-        if: ${{ !cancelled() && needs.detect.outputs.mobile_sync != 'true' && needs.detect.outputs.desktop != 'true' && needs.detect.outputs.api != 'true' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: live-activity-send-window-report-surfaces
-          path: .openbot-build/live-activity-send-window-e2e/
-          if-no-files-found: ignore
-          retention-days: 7
 
       - name: Run the share extension page E2E test
         if: ${{ !cancelled() }}
