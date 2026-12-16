@@ -144,17 +144,34 @@ export function ThreadTabs(props: ThreadHeaderProps) {
     const element = list;
     if (!element) return;
     let drag: TabDrag | null = null;
-    const markOutsideTabs = () => {
-      const start = element.scrollLeft;
-      const end = start + element.clientWidth;
-      const focused = document.activeElement;
-      for (const tab of element.querySelectorAll<HTMLElement>(".agent-threads-tab")) {
-        const outside = tab.offsetLeft + tab.offsetWidth <= start || tab.offsetLeft >= end;
-        tab.toggleAttribute("data-outside", outside && tab.tabIndex < 0 && !tab.contains(focused));
-      }
-    };
     const showAllTabs = () => {
       for (const tab of element.querySelectorAll("[data-outside]")) tab.removeAttribute("data-outside");
+    };
+    const markOutsideTabs = () => {
+      if (element.querySelector(":focus-visible")) {
+        showAllTabs();
+        return;
+      }
+      const start = element.scrollLeft;
+      const end = start + element.clientWidth;
+      const marks = [...element.querySelectorAll<HTMLElement>(".agent-threads-tab")].map((tab) => ({
+        tab,
+        outside: tab.offsetLeft + tab.offsetWidth <= start || tab.offsetLeft >= end,
+      }));
+      for (const { tab, outside } of marks) tab.toggleAttribute("data-outside", outside);
+    };
+    let markFrame = 0;
+    const markSoon = () => {
+      cancelAnimationFrame(markFrame);
+      markFrame = requestAnimationFrame(markOutsideTabs);
+    };
+    const onTabKey = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      showAllTabs();
+      markSoon();
+    };
+    const onTabSlid = (event: TransitionEvent) => {
+      if (event.propertyName === "transform") markSoon();
     };
     const edges = () => {
       const max = element.scrollWidth - element.clientWidth;
@@ -205,12 +222,10 @@ export function ThreadTabs(props: ThreadHeaderProps) {
     measure();
     const frame = requestAnimationFrame(() => setReady(true));
 
-    let markFrame = 0;
     const onKey = (event: KeyboardEvent) => {
       keyAt = event.key === "Tab" ? Number.NEGATIVE_INFINITY : performance.now();
       showAllTabs();
-      cancelAnimationFrame(markFrame);
-      markFrame = requestAnimationFrame(markOutsideTabs);
+      markSoon();
     };
     const keepFocus = (event: FocusEvent) => {
       if (performance.now() - keyAt > 500) return;
@@ -234,10 +249,14 @@ export function ThreadTabs(props: ThreadHeaderProps) {
       props.onMove(id, index);
       flush();
       measure();
+      let slides = false;
       for (const [tab, left] of before) {
         const offset = left - tab.getBoundingClientRect().left;
-        if (Math.abs(offset) > 0.5) tab.style.transform = `translateX(${offset}px)`;
+        if (Math.abs(offset) <= 0.5) continue;
+        tab.style.transform = `translateX(${offset}px)`;
+        slides = true;
       }
+      if (slides) showAllTabs();
       element.getBoundingClientRect();
       for (const tab of before.keys()) {
         tab.style.transition = "";
@@ -407,7 +426,11 @@ export function ThreadTabs(props: ThreadHeaderProps) {
       setTimeout(endChoice);
     };
     for (const type of CHOICE_EVENTS) element.addEventListener(type, choose, { capture: true });
-    element.addEventListener("keydown", onKey, { capture: true });
+    element.addEventListener("keydown", onKey);
+    element.addEventListener("focusin", markSoon);
+    element.addEventListener("focusout", markSoon);
+    element.addEventListener("transitionend", onTabSlid);
+    document.addEventListener("keydown", onTabKey, true);
     element.addEventListener("scroll", edges, { passive: true });
     element.addEventListener("pointerdown", onDragStart);
     element.addEventListener("wheel", onWheel, { passive: false });
@@ -422,7 +445,11 @@ export function ThreadTabs(props: ThreadHeaderProps) {
         element.removeEventListener(type, choose, { capture: true });
         window.removeEventListener(type, endChoice);
       }
-      element.removeEventListener("keydown", onKey, { capture: true });
+      element.removeEventListener("keydown", onKey);
+      element.removeEventListener("focusin", markSoon);
+      element.removeEventListener("focusout", markSoon);
+      element.removeEventListener("transitionend", onTabSlid);
+      document.removeEventListener("keydown", onTabKey, true);
       element.removeEventListener("scroll", edges);
       element.removeEventListener("pointerdown", onDragStart);
       element.removeEventListener("wheel", onWheel);
