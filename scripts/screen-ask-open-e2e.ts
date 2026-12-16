@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { Schema } from "effect";
 import type { Page } from "playwright-core";
-import { argument, connectChannelE2e, writeReport } from "./channel-e2e-support";
+import { argument, connectChannelE2e, waitFor, writeReport } from "./channel-e2e-support";
 import { findBrowserProcessId } from "./dev-automation/cdp-client";
 
 assert.equal(process.platform, "darwin", "This check needs macOS.");
@@ -23,8 +23,8 @@ if (!existsSync(probe) || statSync(probe).mtimeMs < statSync(source).mtimeMs) {
 
 const ProbeReport = Schema.Struct({
   display: Schema.Tuple([Schema.Number, Schema.Number]),
-  visibleMs: Schema.NullOr(Schema.Number),
-  firstChangeMs: Schema.NullOr(Schema.Number),
+  visibleMs: Schema.optional(Schema.Number),
+  firstChangeMs: Schema.optional(Schema.Number),
   maxChanged: Schema.Number,
   settledChanged: Schema.Number,
   settledShift: Schema.Struct({ dx: Schema.Number, dy: Schema.Number, changed: Schema.Number }),
@@ -51,7 +51,7 @@ const { target, savedWelcome } = await page.evaluate(async (key) => {
   if (!agent) throw new Error("Create a development agent.");
   if (!(await window.openbot.computerUse.hasScreenRecordingAccess())) throw new Error("Allow Screen Recording.");
   const savedWelcome = localStorage.getItem(key);
-  localStorage.setItem(key, "1");
+  localStorage.setItem(key, "seen");
   return { target: { serverId: server.id, agentId: agent.id }, savedWelcome };
 }, welcomeKey);
 
@@ -81,13 +81,8 @@ async function standbyReady(): Promise<boolean> {
   return false;
 }
 
-async function waitForStandby(): Promise<boolean> {
-  const deadline = Date.now() + 10_000;
-  while (Date.now() < deadline) {
-    if (await standbyReady()) return true;
-    await page.waitForTimeout(100);
-  }
-  return false;
+function waitForStandby(): Promise<boolean> {
+  return waitFor(page, "standby selection window", standbyReady, Boolean, 10_000).catch(() => false);
 }
 
 async function measure(run: number): Promise<ProbeReport> {
@@ -104,15 +99,9 @@ async function measure(run: number): Promise<ProbeReport> {
 }
 
 async function dismiss(): Promise<void> {
-  const deadline = Date.now() + 5_000;
-  let picker = await visibleSelection();
-  while (!picker && Date.now() < deadline) {
-    await page.waitForTimeout(50);
-    picker = await visibleSelection();
-  }
-  if (picker) await picker.keyboard.press("Escape").catch(() => undefined);
-  while ((await visibleSelection()) && Date.now() < deadline) await page.waitForTimeout(50);
-  assert.equal(await visibleSelection(), undefined, "The selection window did not close.");
+  const picker = await waitFor(page, "visible selection window", visibleSelection, Boolean, 5_000);
+  await picker?.keyboard.press("Escape").catch(() => undefined);
+  await waitFor(page, "closed selection window", visibleSelection, (shown) => shown === undefined, 5_000);
 }
 
 const results: (Omit<ProbeReport, "frames"> & { run: number; standby: boolean })[] = [];

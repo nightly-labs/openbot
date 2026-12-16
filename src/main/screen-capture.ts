@@ -215,7 +215,7 @@ export class ScreenCapturer implements ScreenCaptureHost {
         ),
       );
     }
-    const { image, name } = yield* this.#displayImage(display, displays);
+    const { image, name } = yield* this.#displayImage(display, displays, false);
     if (request.target !== "region") return yield* this.#encode(Effect.succeed(image), name);
     const pixels = regionPixels(display, image.getSize(), request.region);
     return yield* this.#encode(
@@ -235,7 +235,7 @@ export class ScreenCapturer implements ScreenCaptureHost {
     const displays = this.#options.displays();
     const display = displays.find(({ id }) => String(id) === displayId);
     if (!display) return yield* failure(sourceText("error.agent.screenCaptureDisplayMissing"));
-    const { image } = yield* this.#displayImage(display, displays);
+    const { image } = yield* this.#displayImage(display, displays, true);
     return yield* Effect.try({
       try: (): ScreenAskImage => {
         const result = bounded(image, SCREEN_ASK_MAX_PIXELS);
@@ -250,8 +250,9 @@ export class ScreenCapturer implements ScreenCaptureHost {
     this: ScreenCapturer,
     display: CaptureDisplay,
     displays: CaptureDisplay[],
+    allowDirect: boolean,
   ) {
-    const direct = this.#directImage(display);
+    const direct = allowDirect ? this.#directImage(display) : undefined;
     if (direct) return { image: direct, name: display.label || String(display.id) };
     const desktop = yield* this.#desktopImage(display, displays);
     if (desktop && desktop !== "refused") return { image: desktop, name: display.label || String(display.id) };

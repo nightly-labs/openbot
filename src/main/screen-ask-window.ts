@@ -320,6 +320,7 @@ export class ScreenAskWindowController {
 
   #wantsStandby(): boolean {
     return (
+      process.platform === "darwin" &&
       this.available &&
       !this.#standbyFailed &&
       !this.#selection &&
@@ -400,7 +401,10 @@ export class ScreenAskWindowController {
 
   interrupt(): void {
     const entry = this.#selection;
-    if (!entry?.opened) return;
+    if (!entry?.opened) {
+      this.#clearDraft();
+      return;
+    }
     if (entry.sending) {
       this.#clearDraft();
       entry.closeAfterSend = true;
