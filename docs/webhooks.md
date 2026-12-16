@@ -95,6 +95,19 @@ The body must be UTF-8 and at most 512 KiB. A server on a version before this li
 64 KiB. When the JSON of `data` is longer than 60,000 characters, the agent gets the start of the data
 and the path of a file on the server that has all of it. Filters still read all of the data.
 
+### Workflow webhook triggers
+
+A workflow webhook trigger uses the same URL, headers and signature. When the trigger has fields,
+`type` is optional (without it, the event type is `webhook`), and the body can give the fields in
+`data`, or at the top level when the body has no `data` key, the same as a run started from the app:
+
+```json
+{ "name": "Ada", "question": "When?" }
+```
+
+Each required field must have a value of its type, or the response is `400`. A field named `data`
+must be inside `data`.
+
 ### Event type and filters
 
 In the routine editor, select **Filter events** to add an event type or a filter. With no event type
