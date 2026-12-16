@@ -4,9 +4,13 @@ import type { messages as source } from "../en/computerUse";
 export const messages = {
   "computerUse.permission.screenRecording.title": "화면 기록",
   "computerUse.permission.screenRecording.description": "OpenBot이 앱 창을 볼 수 있어요.",
+  "computerUse.permission.screenRecording.stillMissing":
+    "스위치가 이미 켜져 있으면 '화면 및 시스템 오디오 기록'에서 −로 OpenBot을 제거하고 다시 추가하세요. 그런 다음 OpenBot을 다시 시작하세요.",
   "computerUse.permission.screenRecording.pane": "화면 및 시스템 오디오 기록",
   "computerUse.permission.accessibility.title": "손쉬운 사용",
   "computerUse.permission.accessibility.description": "OpenBot이 클릭하고 입력할 수 있어요.",
+  "computerUse.permission.accessibility.stillMissing":
+    "스위치가 이미 켜져 있으면 '손쉬운 사용'에서 −로 OpenBot을 제거하고 다시 추가하세요.",
   "computerUse.permission.accessibility.pane": "손쉬운 사용",
   "computerUse.error.check": "OpenBot이 컴퓨터 제어를 확인하지 못했어요.",
   "computerUse.error.openSettings": "OpenBot이 시스템 설정을 열지 못했어요.",
