@@ -16,6 +16,7 @@ import {
   type WebhookSignatureFormat,
 } from "@openbot/contracts/signal-protocol/webhook-route";
 import { EVENTS_CODECS, EVENTS_ROUTES } from "@openbot/contracts/team-protocol/events-v1";
+import { redactText } from "@openbot/logging";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { completeLines } from "./complete-lines";
@@ -809,6 +810,10 @@ try {
   );
   pass("A Tally body with another URL token is refused", senderStatuses.tallyWrongToken === 401);
   pass(
+    "A log line masks the URL token of a secret that the host used",
+    !redactText(`url ${urlToken(senderSecret)}`).includes(urlToken(senderSecret)),
+  );
+  pass(
     "A form body with the URL token starts the routine, and a filter reads its fields",
     senderStatuses.form === 202 && formReceipt?.status === "started" && formReceipt.eventType === "webhook",
   );
@@ -869,6 +874,10 @@ try {
   const regenerated = await Effect.runPromise(events.rotateSecret({ owner, id: result.routineId }));
   pass("A regenerated secret updates the agent's key", (await keyValue()) === regenerated.secret);
   pass("A regenerated secret comes with its URL token", regenerated.urlToken === urlToken(regenerated.secret));
+  pass(
+    "A log line masks the URL token of a regenerated secret",
+    regenerated.urlToken !== undefined && !redactText(`url ${regenerated.urlToken}`).includes(regenerated.urlToken),
+  );
   const rotatedOnWire = EVENTS_CODECS.get(EVENTS_ROUTES.rotateSecret)?.response(200, regenerated);
   pass(
     "The Team API client keeps the URL token of a regenerated secret",

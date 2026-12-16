@@ -153,6 +153,10 @@ export function WorkflowTriggerScreen() {
     setTriggerProblem(problem);
     if (!problem) setSchedule(node.id, routineScheduleFromDraft(next));
   };
+  const savedWebhookUrl = async () => {
+    const reloaded = await saved.refetch();
+    return reloaded.data?.triggers.find((state) => state.nodeId === node.id)?.webhookUrl ?? null;
+  };
   const makeSecret = async () => {
     if (!draft.workflowId) return;
     const text = currentText();
@@ -162,7 +166,7 @@ export function WorkflowTriggerScreen() {
         draft.serverId,
       );
       void haptics.notification("success");
-      const webhookUrl = savedTrigger?.webhookUrl;
+      const webhookUrl = savedTrigger?.webhookUrl ?? (await savedWebhookUrl());
       const secretUrl = webhookUrl && urlToken ? webhookUrlWithToken(webhookUrl, urlToken) : null;
       Alert.alert(text.t("mobile.workflow.webhook.secretTitle"), secret, [
         { text: text.t("mobile.workflow.webhook.copySecret"), onPress: () => copyWithHaptic(secret) },

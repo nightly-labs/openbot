@@ -184,6 +184,11 @@ const SENDER_SECRET_PATTERN = /^[\x21-\x7e]{16,1024}$/u;
 
 type TestEventData = { [key: string]: TestEventData | EventScalar };
 
+function registerWebhookSecret(secret: string): void {
+  registerSecretValue(secret);
+  registerSecretValue(webhookUrlToken(secret));
+}
+
 function testEventData(filters: readonly EventFilter[]): EventJsonValue {
   const root: TestEventData = Object.create(null);
   for (const { pointer, value } of filters) {
@@ -563,7 +568,7 @@ export class HostEventsService implements HostEventsApi {
     const route = yield* this.#requireRoute(input);
     const secret = yield* eventStep(() => {
       const value = this.#options.cipher.decrypt(Buffer.from(route.secretCiphertext, "base64"));
-      registerSecretValue(value);
+      registerWebhookSecret(value);
       return value;
     });
     const eventType = routine.trigger.eventType ?? TEST_EVENT_TYPE;
@@ -758,7 +763,7 @@ export class HostEventsService implements HostEventsApi {
     const secret = yield* Effect.result(
       eventStep(() => {
         const value = this.#options.cipher.decrypt(Buffer.from(route.secretCiphertext, "base64"));
-        registerSecretValue(value);
+        registerWebhookSecret(value);
         return value;
       }),
     );
@@ -907,7 +912,7 @@ export class HostEventsService implements HostEventsApi {
 
   readonly #encrypt = Effect.fn("HostEvents.encrypt")(function* (this: HostEventsService, secret: string) {
     return yield* eventStep(() => {
-      registerSecretValue(secret);
+      registerWebhookSecret(secret);
       return this.#options.cipher.encrypt(secret).toString("base64");
     });
   });
