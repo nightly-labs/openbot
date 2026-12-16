@@ -528,6 +528,8 @@ export const messages = {
   "workflow.canvas.label": "워크플로 캔버스: {name}",
   "workflow.canvas.untitled": "제목 없는 워크플로",
   "workflow.canvas.opening": "워크플로 여는 중…",
+  "workflow.canvas.failed.title": "이 워크플로를 열 수 없어요",
+  "workflow.canvas.failed.body": "다시 시도하거나 다른 워크플로를 열어 주세요.",
   "workflow.canvas.updating": "업데이트 중…",
   "workflow.canvas.copyOf": "{name} 사본",
   "workflow.canvas.step": "단계",

@@ -12,9 +12,11 @@ import {
   workflowCatalogMediaModel,
   workflowCatalogSource,
 } from "@openbot/contracts/ipc";
+import { classifyFailure } from "@openbot/telemetry";
 import { Spinner } from "@openbot/ui";
 import { providerAvailability, providerTurnedOff } from "@openbot/ui/components/provider-model-options";
 import { WorkflowCanvas } from "@openbot/ui/features/workflows/WorkflowCanvas";
+import { WorkflowOpenFailed } from "@openbot/ui/features/workflows/WorkflowOpenFailed";
 import type { WorkflowAgentProgress } from "@openbot/ui/features/workflows/workflow-board";
 import {
   WORKFLOW_FEATURES_V1,
@@ -23,8 +25,9 @@ import {
 } from "@openbot/ui/features/workflows/workflow-model";
 import type { WorkflowPresence } from "@openbot/ui/features/workflows/workflow-presence";
 import { currentText, useText } from "@openbot/ui/text";
-import { createEffect, createMemo, createSignal, onCleanup, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, Errored, onCleanup, onSettled, Show, untrack } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
+import { reportNotification } from "../../error-reports";
 import { WorkflowBuilder } from "./WorkflowBuilder";
 import { mediaServiceAccountName, noteMediaStepEnded } from "./workflow-media-credits";
 import { createWorkflowsController, type WorkflowRequest } from "./workflows-controller";
@@ -327,6 +330,25 @@ export function WorkflowsCanvas(props: {
   });
   const builderShown = () => props.admin && props.host.builderSupported() && !workflows.readOnly();
   const [builderCover, setBuilderCover] = createSignal(0);
+  const [failedId, setFailedId] = createSignal<string>();
+  const canvasShown = (workflowId: string) => failedId() !== workflowId;
+  const canvasFailed = (workflowId: string, error: () => unknown) => {
+    reportNotification({
+      operation: "routine",
+      source: "system",
+      severity: "error",
+      presentation: "alert",
+      cause_code: classifyFailure(untrack(error)),
+    });
+    workflows.markOpenFailed(workflowId);
+    setFailedId(workflowId);
+  };
+  const retryCanvas = (workflowId: string) => {
+    void workflows.retryOpen(workflowId).then((opened) => {
+      if (opened && failedId() === workflowId) setFailedId(undefined);
+    });
+  };
+  const createWorkflow = () => void workflows.props.onCreate({ title: t("workflow.canvas.untitled") });
   return (
     <Show
       when={workflows.detail()}
@@ -340,20 +362,46 @@ export function WorkflowsCanvas(props: {
     >
       {(workflow) => (
         <>
-          <WorkflowCanvas
-            workflow={workflow()}
-            features={features()}
-            catalogs={catalogs}
-            github={workflows.github}
-            frame="window"
-            server={props.serverId}
-            readOnly={workflows.readOnly()}
-            agentProgress={props.agentProgress}
-            presence={presence()}
-            fitCover={builderCover}
-            {...workflows.props}
-            onRotateWebhookSecret={props.admin ? workflows.props.onRotateWebhookSecret : undefined}
-          />
+          <Show
+            when={canvasShown(workflow().summary.id)}
+            fallback={
+              <WorkflowOpenFailed
+                workflows={workflows.props.library}
+                failedId={workflow().summary.id}
+                onRetry={() => retryCanvas(workflow().summary.id)}
+                onOpen={workflows.props.onSelect}
+                onCreate={createWorkflow}
+              />
+            }
+          >
+            <Errored
+              fallback={(error) => (
+                <CanvasFailure
+                  onFailed={() =>
+                    canvasFailed(
+                      untrack(() => workflow().summary.id),
+                      error,
+                    )
+                  }
+                />
+              )}
+            >
+              <WorkflowCanvas
+                workflow={workflow()}
+                features={features()}
+                catalogs={catalogs}
+                github={workflows.github}
+                frame="window"
+                server={props.serverId}
+                readOnly={workflows.readOnly()}
+                agentProgress={props.agentProgress}
+                presence={presence()}
+                fitCover={builderCover}
+                {...workflows.props}
+                onRotateWebhookSecret={props.admin ? workflows.props.onRotateWebhookSecret : undefined}
+              />
+            </Errored>
+          </Show>
           <Show when={builderShown() ? workflow().summary.id : undefined} keyed>
             {(workflowId) => (
               <WorkflowBuilder
@@ -372,4 +420,9 @@ export function WorkflowsCanvas(props: {
       )}
     </Show>
   );
+}
+
+function CanvasFailure(props: { onFailed: () => void }) {
+  onSettled(() => props.onFailed());
+  return null;
 }

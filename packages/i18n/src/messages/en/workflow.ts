@@ -532,6 +532,8 @@ export const messages = defineMessages("workflow", {
   "workflow.canvas.label": "Workflow canvas: {name}",
   "workflow.canvas.untitled": "Untitled workflow",
   "workflow.canvas.opening": "Opening workflow…",
+  "workflow.canvas.failed.title": "This workflow could not open",
+  "workflow.canvas.failed.body": "Try again, or open another workflow.",
   "workflow.canvas.updating": "Updating…",
   "workflow.canvas.copyOf": "{name} copy",
   "workflow.canvas.step": "Step",

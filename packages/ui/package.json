@@ -382,6 +382,7 @@
     "./features/workflows/workflow-node-parts": "./src/features/workflows/workflow-node-parts.tsx",
     "./features/workflows/workflow-tool-art": "./src/features/workflows/workflow-tool-art.tsx",
     "./features/workflows/WorkflowPicker": "./src/features/workflows/WorkflowPicker.tsx",
+    "./features/workflows/WorkflowOpenFailed": "./src/features/workflows/WorkflowOpenFailed.tsx",
     "./features/wrapped/WrappedDialog": "./src/features/wrapped/WrappedDialog.tsx",
     "./features/wrapped/WrappedEntry": "./src/features/wrapped/WrappedEntry.tsx",
     "./features/wrapped/wrapped-story": "./src/features/wrapped/wrapped-story.ts",

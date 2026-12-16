@@ -54,10 +54,10 @@ function edgePath(from: SampleNode, to: SampleNode) {
   return `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`;
 }
 
-export function nextWorkflowAfterDelete(
-  workflows: readonly SwitcherWorkflow[],
+export function nextWorkflowAfterDelete<T extends { id: string }>(
+  workflows: readonly T[],
   deletedId: string,
-): SwitcherWorkflow | undefined {
+): T | undefined {
   const index = workflows.findIndex((workflow) => workflow.id === deletedId);
   const rest = workflows.filter((workflow) => workflow.id !== deletedId);
   return rest[Math.min(Math.max(index, 0), rest.length - 1)];
