@@ -77,7 +77,7 @@ plugin({
 const { TeamApiServer } = await import("../src/main/team-api-server");
 const { AGENT_ACCESS_FILE, AgentAccessStore } = await import("../src/main/agent-access-store");
 const { TeamStore } = await import("../src/main/team-store");
-const { localRoutineCalendar } = await import("../src/main/local-routine-calendar");
+const { localRoutineCalendar, localWorkflowCalendar } = await import("../src/main/local-routine-calendar");
 
 interface Step {
   name: string;
@@ -424,6 +424,17 @@ try {
       return entries;
     },
     (entries) => entries.map((entry) => ({ name: entry.name, next: entry.runs[0], runs: entry.runs.length })),
+  );
+
+  await step(
+    "local: the workflow-only reload gives the same workflow runs as the full calendar",
+    async () => {
+      const { workflows } = current();
+      const entries = await runCauseEffect(localWorkflowCalendar(workflows, range));
+      assert.deepEqual(entries, local);
+      return entries;
+    },
+    (entries) => entries.map((entry) => ({ name: entry.name, runs: entry.runs.length })),
   );
 
   await step(

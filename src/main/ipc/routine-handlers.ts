@@ -70,7 +70,7 @@ import { Effect } from "effect";
 import type { AgentService } from "../../backend/agent-service";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { WorkflowsHandle } from "../../backend/workflows/workflows";
-import { localRoutineCalendar } from "../local-routine-calendar";
+import { localRoutineCalendar, localWorkflowCalendar } from "../local-routine-calendar";
 import {
   decodeAgentSummaries,
   decodeRoutine,
@@ -201,19 +201,14 @@ export function routineIpcHandlers({
                 : null;
               return fromHost ?? calendar(input, remoteCalendarSource(remoteServers, serverId));
             })(),
-            remoteServers.supportsCapability(serverId, ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY)
-              ? runCauseEffect(
-                  remoteServers.request(
-                    serverId,
-                    ROUTINE_CALENDAR_WORKFLOWS_ROUTES.workflows,
-                    decodeRoutineCalendarWorkflowsResponse,
-                    { method: "POST", body },
-                  ),
-                )
-              : null,
+            remoteWorkflowCalendar(remoteServers, serverId, input),
           ]);
           return withWorkflows(routines, scheduledWorkflows);
         },
+      }),
+      routineCalendarWorkflows: scopedHandler(parseRoutineCalendar, {
+        local: (input) => runCauseEffect(localWorkflowCalendar(workflows, input)),
+        remote: async (input, serverId) => (await remoteWorkflowCalendar(remoteServers, serverId, input)) ?? [],
       }),
     },
   };
@@ -365,6 +360,25 @@ export async function withOnceRoutines<R>(
   if (!remoteServers.supportsCapability(serverId, ROUTINES_ONCE_CAPABILITY)) return runCauseEffect(released);
   const [list, once] = await Promise.all([runCauseEffect(released), listOnce(remoteOnceSend(remoteServers, serverId))]);
   return [...list, ...once];
+}
+
+async function remoteWorkflowCalendar(
+  remoteServers: RemoteServerManager,
+  serverId: string,
+  input: { from: string; to: string },
+) {
+  if (!remoteServers.supportsCapability(serverId, ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY)) return null;
+  return runCauseEffect(
+    remoteServers.request(
+      serverId,
+      ROUTINE_CALENDAR_WORKFLOWS_ROUTES.workflows,
+      decodeRoutineCalendarWorkflowsResponse,
+      {
+        method: "POST",
+        body: { from: input.from, to: input.to },
+      },
+    ),
+  );
 }
 
 function withWorkflows(routines: RoutineCalendar, workflows: RoutineCalendar["workflows"] | null): RoutineCalendar {

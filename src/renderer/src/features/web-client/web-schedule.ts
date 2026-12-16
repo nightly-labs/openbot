@@ -14,7 +14,7 @@ import { runTeamEffect } from "@openbot/team-client";
 import { buildRoutineCalendar, type RoutineCalendarSource } from "@openbot/team-client/routine-calendar";
 import { type TeamApiRequest, TeamRequestError, teamAgentRoutinesApi } from "@openbot/team-client/team-api-requests";
 import { Effect } from "effect";
-import { changesSchedule, type ScheduleSource } from "../schedule/schedule-port";
+import { type ScheduleSource, scheduleChange } from "../schedule/schedule-port";
 import type { WebWorkspace } from "./web-client-context";
 
 export function webScheduleSource(
@@ -58,7 +58,20 @@ export function webScheduleSource(
     };
   }
 
+  const showsWorkflows = () => workspace.state.capabilities.includes(ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY);
+
+  async function workflows(input: { from: string; to: string }, serverId: string) {
+    if (!showsWorkflows()) return null;
+    return hostRequest(serverId)(
+      "POST",
+      ROUTINE_CALENDAR_WORKFLOWS_ROUTES.workflows,
+      decodeRoutineCalendarWorkflowsResponse,
+      { from: input.from, to: input.to },
+    );
+  }
+
   return {
+    workflows: async (input, serverId) => (await workflows(input, serverId)) ?? [],
     calendar: async (input, serverId) => {
       const body = { from: input.from, to: input.to };
       const routines = async () => {
@@ -76,25 +89,17 @@ export function webScheduleSource(
           )
         );
       };
-      const [calendar, workflows] = await Promise.all([
-        routines(),
-        workspace.state.capabilities.includes(ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY)
-          ? hostRequest(serverId)(
-              "POST",
-              ROUTINE_CALENDAR_WORKFLOWS_ROUTES.workflows,
-              decodeRoutineCalendarWorkflowsResponse,
-              body,
-            )
-          : null,
-      ]);
-      return workflows?.length ? { ...calendar, workflows } : calendar;
+      const [calendar, scheduled] = await Promise.all([routines(), workflows(input, serverId)]);
+      return scheduled?.length ? { ...calendar, workflows: scheduled } : calendar;
     },
     onStale(serverId, stale) {
       const stopEvents = workspace.onHostEvent((event) => {
-        if (workspace.state.host?.hostId === serverId && changesSchedule(event)) stale();
+        if (workspace.state.host?.hostId !== serverId) return;
+        const change = scheduleChange(event, showsWorkflows);
+        if (change) stale(change);
       });
       const stopResync = workspace.onHostResync(() => {
-        if (workspace.state.host?.hostId === serverId) stale();
+        if (workspace.state.host?.hostId === serverId) stale("calendar");
       });
       return () => {
         stopEvents();

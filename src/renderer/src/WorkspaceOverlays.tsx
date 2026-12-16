@@ -514,7 +514,7 @@ function HostedUpsell(props: AccountProps) {
   function localActiveRoutineIds(): Promise<readonly string[] | null> {
     if (untrack(activeServer)?.kind !== "local") return Promise.resolve(null);
     const from = Date.now() + 60_000;
-    return desktopScheduleSource()
+    return desktopScheduleSource(() => true)
       .calendar({ from: new Date(from).toISOString(), to: new Date(from + 60_000).toISOString() }, LOCAL_SERVER_ID)
       .then((calendar) => calendar.routines.filter((routine) => routine.active).map((routine) => routine.id));
   }

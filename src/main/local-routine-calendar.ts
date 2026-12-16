@@ -13,7 +13,7 @@ import { RoutineFeedAgentNotFound } from "./routine-feed-server";
 
 const FEED_DAYS = 30;
 
-export function localRoutineCalendarSource(service: AgentService): RoutineCalendarSource<never> {
+function localRoutineCalendarSource(service: AgentService): RoutineCalendarSource<never> {
   return {
     owners: () =>
       Effect.sync(() => {
@@ -39,18 +39,27 @@ export function localRoutineCalendarSource(service: AgentService): RoutineCalend
   };
 }
 
+export const localWorkflowCalendar = Effect.fn("RoutineCalendar.localWorkflows")(function* (
+  workflows: Pick<WorkflowsHandle, "scheduledTriggers">,
+  input: { from: string; to: string },
+) {
+  const triggers = yield* workflows.scheduledTriggers();
+  return buildWorkflowCalendar(triggers, { from: new Date(input.from), to: new Date(input.to) }, new Date());
+});
+
 export const localRoutineCalendar = Effect.fn("RoutineCalendar.local")(function* (
   service: AgentService,
   workflows: Pick<WorkflowsHandle, "scheduledTriggers">,
   input: { from: string; to: string },
 ) {
-  const range = { from: new Date(input.from), to: new Date(input.to) };
-  const now = new Date();
-  const [calendar, triggers] = yield* Effect.all([
-    buildRoutineCalendar(range, now, localRoutineCalendarSource(service)),
-    workflows.scheduledTriggers(),
+  const [calendar, scheduled] = yield* Effect.all([
+    buildRoutineCalendar(
+      { from: new Date(input.from), to: new Date(input.to) },
+      new Date(),
+      localRoutineCalendarSource(service),
+    ),
+    localWorkflowCalendar(workflows, input),
   ]);
-  const scheduled = buildWorkflowCalendar(triggers, range, now);
   const result: RoutineCalendar = scheduled.length ? { ...calendar, workflows: scheduled } : calendar;
   return result;
 });

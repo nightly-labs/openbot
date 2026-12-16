@@ -2,6 +2,7 @@ import type {
   RoutineCalendar as HostCalendar,
   RoutineCalendarInput,
   RoutineCalendarRunStatus,
+  RoutineCalendarWorkflow,
 } from "@openbot/contracts/ipc";
 import {
   RoutineCalendar,
@@ -16,6 +17,7 @@ import { useNavigation } from "../../navigation";
 import { useAgents } from "../agents/agents-context";
 import { useChannels } from "../channels/channels-context";
 import type { RoutinesPort } from "../conversation/routines-port";
+import { serverSupportsCapability } from "../servers/server-capabilities";
 import { useServers } from "../servers/servers-context";
 import { createPageHeaderFrame } from "../window/page-header-frame";
 import { useWindowPage } from "../window/window-page-context";
@@ -46,6 +48,32 @@ interface ScheduleViewProps extends SchedulePanelProps {
 
 function rangeAround(first: number, last: number): RoutineCalendarInput {
   return { from: new Date(first - DAY).toISOString(), to: new Date(last + 2 * DAY).toISOString() };
+}
+
+function coalesced(run: () => Promise<void>): () => void {
+  let running = false;
+  let again = false;
+  return () => {
+    if (running) {
+      again = true;
+      return;
+    }
+    running = true;
+    void (async () => {
+      try {
+        do {
+          again = false;
+          await run();
+        } while (again);
+      } finally {
+        running = false;
+      }
+    })();
+  };
+}
+
+function sameWorkflows(current: readonly RoutineCalendarWorkflow[], next: readonly RoutineCalendarWorkflow[]): boolean {
+  return JSON.stringify(current) === JSON.stringify(next);
 }
 
 function calendarStatus(status: RoutineCalendarRunStatus, routineActive: boolean): RoutineCalendarStatus {
@@ -99,7 +127,12 @@ export function SchedulePanel(props: SchedulePanelProps) {
   return (
     <ScheduleView
       {...props}
-      source={desktopScheduleSource()}
+      source={desktopScheduleSource((serverId) =>
+        serverSupportsCapability(
+          servers().find((server) => server.id === serverId),
+          "routine-calendar-workflows-v1",
+        ),
+      )}
       agents={agentList()}
       channels={channels.state.channels}
       channelsSupported={channels.supported()}
@@ -122,11 +155,13 @@ export function ScheduleView(props: ScheduleViewProps) {
   });
   let range = rangeAround(Date.now() - 7 * DAY, Date.now() + 7 * DAY);
   let generation = 0;
-  let refreshing = false;
-  let refreshAgain = false;
+  let workflowGeneration = 0;
+  const refresh = coalesced(() => load(true));
+  const refreshWorkflows = coalesced(loadWorkflows);
 
   async function load(background = false): Promise<void> {
     const request = ++generation;
+    const workflowRequest = workflowGeneration;
     const serverId = props.serverId;
     if (!background)
       setState((draft) => {
@@ -140,6 +175,7 @@ export function ScheduleView(props: ScheduleViewProps) {
         draft.calendar = calendar;
         draft.phase = "ready";
       });
+      if (workflowRequest !== workflowGeneration) refreshWorkflows();
     } catch {
       if (request !== generation || (background && state.calendar && state.phase !== "loading")) return;
       setState((draft) => {
@@ -148,20 +184,24 @@ export function ScheduleView(props: ScheduleViewProps) {
     }
   }
 
-  async function refresh(): Promise<void> {
-    if (refreshing) {
-      refreshAgain = true;
+  async function loadWorkflows(): Promise<void> {
+    const request = generation;
+    const workflowRequest = ++workflowGeneration;
+    const serverId = props.serverId;
+    const workflows = await props.source.workflows({ ...range }, serverId).catch(() => null);
+    const current = state.calendar;
+    if (
+      !workflows ||
+      !current ||
+      request !== generation ||
+      workflowRequest !== workflowGeneration ||
+      props.serverId !== serverId ||
+      sameWorkflows(current.workflows ?? [], workflows)
+    )
       return;
-    }
-    refreshing = true;
-    try {
-      do {
-        refreshAgain = false;
-        await load(true);
-      } while (refreshAgain);
-    } finally {
-      refreshing = false;
-    }
+    setState((draft) => {
+      if (draft.calendar) draft.calendar.workflows = workflows;
+    });
   }
 
   const visibleRoutines = createMemo(() =>
@@ -233,7 +273,9 @@ export function ScheduleView(props: ScheduleViewProps) {
         draft.calendar = null;
       });
       void load();
-      const unsubscribe = props.source.onStale(serverId, () => void refresh());
+      const unsubscribe = props.source.onStale(serverId, (change) =>
+        change === "workflows" ? refreshWorkflows() : refresh(),
+      );
       return () => {
         generation++;
         unsubscribe();
@@ -248,11 +290,7 @@ export function ScheduleView(props: ScheduleViewProps) {
   const create = createMemo(() => {
     const ports = props.routinePorts;
     return ports
-      ? scheduleRoutineCreate(
-          ports,
-          () => void refresh(),
-          () => actionToast.warning(t("routine.settings.runInSaveFailed")),
-        )
+      ? scheduleRoutineCreate(ports, refresh, () => actionToast.warning(t("routine.settings.runInSaveFailed")))
       : undefined;
   });
 

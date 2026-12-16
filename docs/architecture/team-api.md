@@ -748,6 +748,10 @@ passed has no next run and is not in the list. When the response is larger
 than the WebRTC body budget, the host answers `tooLarge: true` and the client shows no workflows.
 `decodeRoutineCalendarWorkflowsResponse` gives `RoutineCalendar["workflows"]`. Without the capability,
 the desktop with a joined server and the web client do not send the request and show only routines.
+With the capability, a `workflows-changed` event makes the Schedule page read only this route
+again, not the routines, and the page keeps its calendar when the workflow list did not change, so
+the run and step events of a workflow do not draw the page again. Without the capability the page
+does not reload on `workflows-changed`.
 The mobile Schedule screen does not show workflows yet: it reads only the `routine-calendar-v1` route. The released `routine-calendar-v1` response does not change.
 
 The optional `routine-run-command-v1` capability (protocol 9 only) adds
