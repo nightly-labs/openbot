@@ -6,7 +6,12 @@ import type {
 } from "@openbot/contracts/ipc";
 import { AGENT_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-access-v1";
 import { Alert, AlertContent, AlertDescription } from "@openbot/ui";
-import { type RoleAgent, type ServerRolePage, ServerRolesPanel } from "@openbot/ui/features/servers/ServerRoles";
+import {
+  type RoleAgent,
+  type RoleFolders,
+  type ServerRolePage,
+  ServerRolesPanel,
+} from "@openbot/ui/features/servers/ServerRoles";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createStore, Show, untrack } from "solid-js";
@@ -18,6 +23,7 @@ export type HostAgentAccessCalls = Pick<OpenBotDesktopApi["hostAdmin"], "getAgen
 export interface ServerAgentAccessOptions {
   calls?: HostAgentAccessCalls;
   listAgents: () => Promise<readonly RoleAgent[]>;
+  folders?: () => RoleFolders | undefined;
 }
 
 interface RolesState {
@@ -25,6 +31,7 @@ interface RolesState {
   agents: readonly RoleAgent[];
   loadError: string | null;
   page: ServerRolePage;
+  narrow: boolean;
 }
 
 export interface ServerRolesSection {
@@ -57,6 +64,7 @@ export function createServerRolesSection(host: ServerSettingsSectionHost, visibl
     agents: [],
     loadError: null,
     page: { kind: "list" },
+    narrow: false,
   });
   let generation = 0;
 
@@ -148,17 +156,23 @@ export function createServerRolesSection(host: ServerSettingsSectionHost, visibl
               agents={[...state.agents]}
               everyone={snapshot().everyone ?? {}}
               roles={snapshot().roles ?? []}
+              folders={props.agentAccess?.folders?.()}
               page={state.page}
               disabled={Boolean(busy())}
               menuMount={host.menuMount()}
               onPage={setPage}
+              onNarrow={(narrow) =>
+                setState((draft) => {
+                  draft.narrow = narrow;
+                })
+              }
               onCreate={() => {
                 const id = crypto.randomUUID();
                 save(
                   (change) => {
                     change.roles.push({ id, name: t("server.roles.newRole"), agents: {}, memberIds: [] });
                   },
-                  () => setPage({ kind: "role", roleId: id }),
+                  () => setPage({ kind: "role", roleId: id, rename: true }),
                 );
               }}
               onRename={(roleId, name) =>
@@ -196,6 +210,7 @@ export function createServerRolesSection(host: ServerSettingsSectionHost, visibl
     Panel,
     crumb() {
       const page = state.page;
+      if (!state.narrow) return null;
       const back = () => setPage({ kind: "list" });
       if (page.kind === "everyone") return { title: t("server.roles.everyone"), back };
       if (page.kind !== "role") return null;
@@ -217,6 +232,7 @@ export function createServerRolesSection(host: ServerSettingsSectionHost, visibl
         draft.agents = [];
         draft.loadError = null;
         draft.page = { kind: "list" };
+        draft.narrow = false;
       });
     },
   };
