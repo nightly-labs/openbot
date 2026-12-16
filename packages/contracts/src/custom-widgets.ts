@@ -12,6 +12,7 @@ import { type DynamicRecord, isDynamicRecord, isNumber, isString } from "./runti
 
 export const CUSTOM_WIDGET_LIMITS = {
   widgets: 40,
+  visibleWidgets: 80,
   name: 32,
   value: 12,
   caption: 48,
@@ -337,7 +338,7 @@ export function decodeCustomWidgetSnapshot(value: unknown): CustomWidgetSnapshot
   if (!isDynamicRecord(value)) invalid("widgets");
   if (!isNumber(value.revision) || !Number.isSafeInteger(value.revision) || value.revision < 0)
     invalid("widgets revision");
-  if (!Array.isArray(value.widgets) || value.widgets.length > CUSTOM_WIDGET_LIMITS.widgets) invalid("widgets");
+  if (!Array.isArray(value.widgets) || value.widgets.length > CUSTOM_WIDGET_LIMITS.visibleWidgets) invalid("widgets");
   const seen = new Set<string>();
   const widgets = value.widgets.map(decodeCustomWidget).filter((widget) => {
     if (seen.has(widget.id)) return false;
