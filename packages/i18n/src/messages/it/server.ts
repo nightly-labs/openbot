@@ -312,6 +312,9 @@ export const messages = {
   "server.role.owner": "Proprietario",
   "server.settings.generalTitle": "Generale",
   "server.settings.generalDescription": "Gestisci nome, logo e preferenze di questo server.",
+  "server.settings.vaultTitle": "Cassaforte",
+  "server.settings.vaultDescription":
+    "Salva accessi, carte e dati di contatto che ogni agente su questo server può compilare nelle pagine.",
   "server.settings.membersTitle": "Membri",
   "server.settings.membersDescription": "Pubblica questo server, invita persone e gestisci l'accesso.",
   "server.settings.desktopTitle": "Desktop remoto",
@@ -500,6 +503,9 @@ export const messages = {
   "server.settings.rolesTitle": "Permessi",
   "server.settings.rolesDescription":
     "Scegli gli agenti che i membri possono usare. Un membro ha l’accesso più alto tra Tutti e i suoi ruoli. Proprietari e admin possono usare tutti gli agenti.",
+  "server.settings.auditTitle": "Registro di controllo",
+  "server.settings.auditDescription":
+    "Modifiche a membri, ruoli e accesso agli agenti di questo server, dalla più recente. L’host conserva le ultime 500 modifiche.",
   "server.settings.remoteOnline": "L’host è online. La pubblicazione è controllata dal suo proprietario.",
   "server.settings.remoteOffline": "L’host è offline. La pubblicazione è controllata dal suo proprietario.",
   "server.settings.reachable": "Raggiungibile da internet. Possono accedere solo le persone invitate.",

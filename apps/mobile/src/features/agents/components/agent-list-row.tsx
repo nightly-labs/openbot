@@ -1,3 +1,4 @@
+import { isAgentStoredEmptyPreview } from "@openbot/contracts/ipc";
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import { type Href, Link } from "expo-router";
 import { Typography } from "heroui-native";
@@ -122,7 +123,11 @@ const AgentRowBody = memo(function AgentRowBody({
   const agentChatPreview = useAgentChatPreview(agent);
   const activity = useAgentRowActivity(agent.id);
   const waitingChannel = useWaitingChannel(activity, agent.serverId);
-  const lastMessage = useMemo(() => markdownPreviewText(agent.preview), [agent.preview]);
+  const lastMessage = useMemo(() => {
+    if (isAgentStoredEmptyPreview(agent.preview)) return t("mobile.agent.noMessages");
+    return markdownPreviewText(agent.preview);
+  }, [agent.preview, t]);
+
   const unreadCount = useAgentListUnreadCount(agent.id);
   const unreadThreads = useAgentListUnreadThreadCount(agent.id);
   const unreadTotal = unreadCount + unreadThreads;
