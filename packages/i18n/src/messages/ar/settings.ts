@@ -941,6 +941,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "عرض اختصارات لوحة المفاتيح",
   "settings.shortcuts.command.openSettings": "فتح الإعدادات",
   "settings.shortcuts.command.stopAllAgents": "إيقاف كل الوكلاء",
+  "settings.shortcuts.command.switchAgent": "تبديل الوكيل",
   "settings.shortcuts.command.switchServer": "تبديل الخادم",
   "settings.shortcuts.command.zoom": "التكبير",
   "settings.shortcuts.refused.invalid": "أضف مفتاح تعديل",
