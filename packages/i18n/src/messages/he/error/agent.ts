@@ -229,4 +229,6 @@ export const messages = {
   "error.agent.retryUnavailable": "אי אפשר לנסות שוב את התור הזה עכשיו.",
   "error.agent.retryModelUnavailable": "המודל הזה לא זמין עכשיו לסוכן הזה.",
   "error.agent.memorySourceAccount": "יש להתחבר קודם לאפליקציית הזיכרון עבור הסוכן הזה.",
+  "error.agent.agentImportUnavailable": "Agent import is not available on this host.",
+  "error.agent.agentImportDeclined": "The user declined the agent import. Nothing was imported.",
 } as const satisfies PartialTranslation<typeof source>;

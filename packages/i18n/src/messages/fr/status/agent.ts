@@ -194,4 +194,7 @@ export const messages = {
   "status.agent.gmailSend.cancel": "Ne pas envoyer",
   "status.agent.gmailSend.sendAlways": "Envoyer, ne plus demander",
   "status.agent.gmailSend.automaticTitle": "Envoi de cet e-mail",
+  "status.agent.agentImportApply":
+    "Import {count} agents from a {source} export: {names}. Their skills, routines, memories and workspace files come with them.",
+  "status.agent.agentImportChannels": " Group chats: {names}.",
 } as const satisfies PartialTranslation<typeof source>;

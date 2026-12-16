@@ -235,4 +235,6 @@ export const messages = {
   "error.agent.retryUnavailable": "Bu tur şu anda yeniden denenemez.",
   "error.agent.retryModelUnavailable": "Bu model şu anda bu ajan için kullanılamıyor.",
   "error.agent.memorySourceAccount": "Önce bu ajan için bellek uygulamasında oturum açın.",
+  "error.agent.agentImportUnavailable": "Agent import is not available on this host.",
+  "error.agent.agentImportDeclined": "The user declined the agent import. Nothing was imported.",
 } as const satisfies PartialTranslation<typeof source>;

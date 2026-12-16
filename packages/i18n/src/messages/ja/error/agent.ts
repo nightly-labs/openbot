@@ -251,4 +251,6 @@ export const messages = {
   "error.agent.retryUnavailable": "このターンは今は再試行できません。",
   "error.agent.retryModelUnavailable": "このモデルは今このエージェントで使用できません。",
   "error.agent.memorySourceAccount": "先にこのエージェントでメモリーアプリにサインインしてください。",
+  "error.agent.agentImportUnavailable": "Agent import is not available on this host.",
+  "error.agent.agentImportDeclined": "The user declined the agent import. Nothing was imported.",
 } as const satisfies PartialTranslation<typeof source>;

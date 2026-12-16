@@ -250,4 +250,7 @@ export const messages = defineMessages("status.agent", {
     "I finished the browser takeover in tab {tabId}. Take a fresh snapshot and continue.",
   "status.agent.takeoverLateCancelled":
     "I cancelled the browser takeover in tab {tabId}. Do not try it again until I ask.",
+  "status.agent.agentImportApply":
+    "Import {count} agents from a {source} export: {names}. Their skills, routines, memories and workspace files come with them.",
+  "status.agent.agentImportChannels": " Group chats: {names}.",
 });

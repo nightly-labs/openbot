@@ -255,4 +255,6 @@ export const messages = {
   "error.agent.retryUnavailable": "Questo turno non può essere ripetuto ora.",
   "error.agent.retryModelUnavailable": "Questo modello ora non è disponibile per questo agente.",
   "error.agent.memorySourceAccount": "Prima accedi all'app di memoria per questo agente.",
+  "error.agent.agentImportUnavailable": "L'importazione agenti non è disponibile su questo host.",
+  "error.agent.agentImportDeclined": "L'utente ha rifiutato l'importazione. Non è stato importato nulla.",
 } as const satisfies PartialTranslation<typeof source>;
