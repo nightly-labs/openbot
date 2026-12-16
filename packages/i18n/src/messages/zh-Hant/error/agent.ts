@@ -7,6 +7,11 @@ export const messages = {
     "此請求無法使用歷史記錄。請重新讀取最近的歷史記錄，頻道工作請使用 channel_history。",
   "error.agent.historyArgumentsInvalid":
     "歷史記錄引數不正確：{detail} 請更正引數後重試。openbot.tool_describe 可提供架構。",
+  "error.agent.browserArgumentsInvalid":
+    "瀏覽器引數不正確（{tool}）：{detail} {hint}請更正引數後重試。openbot.tool_describe 可提供架構。",
+  "error.agent.browserArgumentsInvalidUser": "智慧體使用了無效的瀏覽器引數。它將更正呼叫並繼續。",
+  "error.agent.browserArgumentsHintUrlWithoutTab":
+    "要開啟新頁面，請僅用 url 呼叫 open。要在現有分頁中載入 URL，請先呼叫 list_tabs，再用 tabId 和 url 呼叫 navigate。 ",
   "error.agent.toolRequestInvalid": "工具發現的引數無效。請使用宣告的結構和原始的限定工具名稱。",
   "error.agent.toolCallArgumentsNotObject":
     "工具未執行。在 tool_call 中，arguments 必須是 JSON 物件，而不是文字。請將 arguments 作為物件，再次傳送呼叫。",
