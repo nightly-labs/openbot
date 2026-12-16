@@ -37,7 +37,9 @@ export const messages = {
   "error.voice.speech.modelRequired": "Scarica il modello di sintesi vocale in Impostazioni → Voce.",
   "error.voice.speech.timedOut": "La lettura ad alta voce della risposta è scaduta.",
   "error.voice.speech.failed": "OpenBot non è riuscito a leggere la risposta ad alta voce.",
+  "error.voice.speech.providerFailed": "{provider} non ha inviato l'audio. Riprova.",
   "error.voice.speech.providerRefused": "{provider} ha rifiutato di creare l’audio: {reason}",
+  "error.voice.speech.providerUnreachable": "Impossibile connettersi a {provider}. Controlla la connessione.",
   "error.voice.recordingNotKept": "OpenBot non è riuscito a conservare la registrazione vocale.",
   "error.voice.live.timedOut": "La voce dal vivo di Codex non si è avviata in tempo. Riprova.",
   "error.voice.live.failed": "La voce dal vivo si è interrotta: {reason}",
@@ -66,6 +68,12 @@ export const messages = {
   "error.voice.geminiLive.badAnswer": "Google ha inviato una risposta che OpenBot non riesce a leggere. Riprova.",
   "error.voice.geminiLive.connectionLost":
     "La voce dal vivo di Gemini ha perso la connessione. Riattiva il microfono per avviarla di nuovo.",
+  "error.voice.server.routeOff": "Il server vocale non è configurato per questo. Controlla Impostazioni → Voce.",
+  "error.voice.server.keyRefused": "{host} ha rifiutato la chiave API.",
+  "error.voice.server.invalidAnswer": "{host} non ha inviato una risposta compatibile con OpenAI.",
+  "error.voice.server.invalidAudio":
+    "{host} ha inviato audio che OpenBot non può riprodurre. Usa un server che invia WAV.",
+  "error.voice.server.tooLarge": "La risposta di {host} è troppo grande.",
   "error.voice.server.modelUnsupported":
     "{host} non può trascrivere con {model}. In Impostazioni → Voce, scegli un altro modello di dettatura per il server vocale.",
 } as const satisfies PartialTranslation<typeof source>;
