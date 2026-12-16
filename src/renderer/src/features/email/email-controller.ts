@@ -101,6 +101,7 @@ function plainSendInput(input: EmailSendInput): EmailSendInput {
     from: input.from,
     to: [...input.to],
     cc: [...input.cc],
+    ...(input.bcc?.length ? { bcc: [...input.bcc] } : {}),
     subject: input.subject,
     text: input.text,
     replyTo: input.replyTo && { folderPath: input.replyTo.folderPath, uid: input.replyTo.uid },
@@ -1554,6 +1555,9 @@ export function createEmailController(
     },
     get canUseDomainRules() {
       return features().domainRules;
+    },
+    get canUseBcc() {
+      return features().bcc;
     },
     async setRule(accountId, match, folderPath) {
       const change: EmailChange =

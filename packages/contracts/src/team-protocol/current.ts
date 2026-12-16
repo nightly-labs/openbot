@@ -141,6 +141,7 @@ import { DASHBOARD_CAPABILITY, DASHBOARD_NUMBER_FORMS_CAPABILITY } from "./dashb
 import { DISCORD_ACCESS_CAPABILITY } from "./discord-access-v1";
 import { EMAIL_DRAFTS_CAPABILITY } from "./email-drafts-v1";
 import {
+  EMAIL_BCC_CAPABILITY,
   EMAIL_CAPABILITY,
   EMAIL_DOMAIN_RULES_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
@@ -1111,6 +1112,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [AGENT_EMAIL_SEND_CAPABILITY, V10],
   [SPOKEN_MESSAGE_CAPABILITY, V10],
   [STOPPED_NOTICE_TURN_CAPABILITY, V10],
+  [EMAIL_BCC_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);
