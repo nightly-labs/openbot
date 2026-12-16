@@ -1298,6 +1298,7 @@ export class DrainScheduler {
             effort: agent.reasoningEffort,
             sessionSettings: sessionSettingsOverrides(this.#store.get(agent.id) ?? agent),
             clientUserMessageId: delivery.id,
+            ...(client.isolatedExecutors && agent.access === "workspace" ? { executorAgentId: agent.id } : {}),
             ...((context.resumeAfterUsageLimit || planNote !== undefined) && client.provider !== "codex"
               ? { clientTurnId: randomUUID() }
               : {}),

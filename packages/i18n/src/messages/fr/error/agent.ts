@@ -216,6 +216,9 @@ export const messages = {
     "Ce serveur manque de mémoire. Votre message attend dans la file et démarre quand la mémoire est libre.",
   "error.agent.workspaceOnlyToolMissing":
     "« Espace de travail uniquement » nécessite {tool}, qu’OpenBot n’a pas trouvé. Installez-le, ou choisissez « Accès complet » dans les réglages de l’agent.",
+  "error.agent.executorUnavailable":
+    "OpenBot n’a pas pu vérifier l’environnement d’exécution isolé de Codex pour cet agent.",
+  "error.agent.executorCommandFailed": "Une commande a échoué dans l’environnement d’exécution isolé de Codex.",
   "error.agent.codexSandboxUnavailable":
     "« Espace de travail uniquement » nécessite le bac à sable de Codex, que Codex ne peut pas démarrer sur cet ordinateur : les commandes de l’agent échouent. Choisissez « Demander d’abord » ou « Accès complet » dans les réglages de l’agent.",
   "error.agent.codexSandboxLinkRefused":

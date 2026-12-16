@@ -70,6 +70,7 @@ import type { ConversationRuntime } from "./conversation-runtime";
 import { agentNamesById } from "./delivery-content";
 import {
   developerInstructionParts,
+  ISOLATED_EXECUTOR_INSTRUCTIONS,
   memoryContext,
   type SectionTeammates,
   type VaultContents,
@@ -806,7 +807,7 @@ export class ThreadLifecycle {
     publicThreadId: string,
   ) {
     yield* checkAgentFolders(agent);
-    const mcpServers = this.#agentMcpServers(agent, publicThreadId);
+    const mcpServers = this.#agentMcpServers(agent, client, publicThreadId);
     const toolRuntimes = this.#toolRuntimes();
     const own = yield* this.codexOwnServersEffect(client, mcpServers, toolRuntimes);
     const environment = this.#agentEnvironment();
@@ -836,6 +837,7 @@ export class ThreadLifecycle {
       approvalPolicy: this.approvalPolicy(agent),
       approvalsReviewer: "user",
       sandbox: codexSandboxMode(agent),
+      ...(client.isolatedExecutors && agent.access === "workspace" ? { executorAgentId: agent.id } : {}),
       ...this.#workspaceOnlyParam(agent, client),
       ...this.#computerUseParam(agent, client),
       ...this.#mcpAgentParam(agent, client),
@@ -854,7 +856,7 @@ export class ThreadLifecycle {
         [...new Set([...workspace.runtimeWorkspaceRoots.slice(2), ...unwritableAgentFolders(agent)])],
       ),
       serviceName: "openbot",
-      dynamicTools: visibleDynamicTools(client.provider),
+      dynamicTools: visibleDynamicTools(client.provider, client.isolatedExecutors),
     };
     return { agent, mcpServers, toolRuntimes, own, environment, proxy, instructionsFile, params };
   });
@@ -901,7 +903,17 @@ export class ThreadLifecycle {
           const approvals = this.#toolApprovals(mcpServers, own);
           yield* this.#writeToolManifest(
             externalThreadId,
-            this.toolFingerprint(agent, mcpServers, own, approvals, toolRuntimes, environment, proxy, instructionsFile),
+            this.toolFingerprint(
+              client,
+              agent,
+              mcpServers,
+              own,
+              approvals,
+              toolRuntimes,
+              environment,
+              proxy,
+              instructionsFile,
+            ),
             approvals,
           );
         } else if (client.mcpToolsFixedAtStart?.(externalThreadId)) {
@@ -1091,6 +1103,14 @@ export class ThreadLifecycle {
         tools: CODEX_TOOLS_CONFIG,
         model_reasoning_effort: agent.reasoningEffort,
         ...codexFeaturesConfig(client.cliVersion),
+        ...(client.isolatedExecutors
+          ? {
+              "features.apps": false,
+              "features.plugins": false,
+              "features.remote_plugin": false,
+              "features.mcp_tool_list_changed": false,
+            }
+          : {}),
         ...codexPromptSettings(own.read),
         ...CODEX_UNFIT_PLUGINS_OFF,
         ...((yield* codexKeepsHostedWebSearch(client)) ? {} : CODEX_HOSTED_WEB_SEARCH_OFF),
@@ -1124,7 +1144,8 @@ export class ThreadLifecycle {
     const servers = (own: CodexOwnTransports) => codexMcpServers(usable, own).servers;
     return yield* codexDisabledServers(() => readCodexMcpConfig(client, servers).pipe(toMcpShapeFailed)).pipe(
       Effect.catch((failure) => {
-        if (Object.keys(servers({})).length === 0) return Effect.succeed(NO_CODEX_OWN_SERVERS);
+        if (!client.isolatedExecutors && Object.keys(servers({})).length === 0)
+          return Effect.succeed(NO_CODEX_OWN_SERVERS);
         if (isProviderTimeout(failure.cause) || !client.running) {
           return Effect.fail(
             new ThreadOperationFailed({
@@ -1142,7 +1163,7 @@ export class ThreadLifecycle {
           new ThreadOperationFailed({
             cause: new Error(
               sourceText(
-                configs.every((server) => server.id === COMPUTER_USE_MCP_SERVER_ID)
+                configs.length > 0 && configs.every((server) => server.id === COMPUTER_USE_MCP_SERVER_ID)
                   ? "error.provider.computerUseConfig"
                   : "error.provider.mcpConfig",
               ),
@@ -1154,6 +1175,7 @@ export class ThreadLifecycle {
   });
 
   private toolFingerprint(
+    client: AgentClient,
     agent: AgentSummary,
     configs: readonly McpServerConfig[],
     { disabled }: CodexOwnServers,
@@ -1174,7 +1196,8 @@ export class ThreadLifecycle {
     return createHash("sha256")
       .update(
         JSON.stringify([
-          visibleDynamicTools(agent.provider),
+          visibleDynamicTools(agent.provider, client.isolatedExecutors),
+          ...(client.isolatedExecutors ? [ISOLATED_EXECUTOR_INSTRUCTIONS] : []),
           mcpFingerprintValues(configs),
           Object.keys(disabled).sort(),
           approvals,
@@ -1236,7 +1259,7 @@ export class ThreadLifecycle {
     const file = this.#claudeTurnContext(client) ? (yield* this.#instructionsFile(agent, client)).file : null;
     return JSON.stringify([
       this.#sectionTeammates(agent.id),
-      this.#passwordVaultConnected(),
+      !client.isolatedExecutors && this.#passwordVaultConnected(),
       file && [file.fileName, file.text, file.truncated],
     ]);
   }).bind(this);
@@ -1262,8 +1285,8 @@ export class ThreadLifecycle {
     );
   }
 
-  #agentMcpServers(agent: AgentSummary, publicThreadId: string): readonly McpServerConfig[] {
-    if (this.#mcpTaskThread(publicThreadId)) return [];
+  #agentMcpServers(agent: AgentSummary, client: AgentClient, publicThreadId: string): readonly McpServerConfig[] {
+    if (client.isolatedExecutors || this.#mcpTaskThread(publicThreadId)) return [];
     return agentMcpServers(this.#mcpServers(agent.id), agentComputerUseEnabled(agent));
   }
 
@@ -1319,7 +1342,7 @@ export class ThreadLifecycle {
       return true;
     const fingerprint = yield* threadStep(() =>
       this.#mcpSetFingerprint(
-        this.#agentMcpServers(agent, this.#conversation.publicThreadId(agent.id, sessionId)),
+        this.#agentMcpServers(agent, client, this.#conversation.publicThreadId(agent.id, sessionId)),
         this.#toolRuntimes(),
       ),
     );
@@ -1354,7 +1377,7 @@ export class ThreadLifecycle {
       return yield* stored.failure;
     }
     yield* checkAgentFolders(agent);
-    const configs = this.#agentMcpServers(agent, this.#conversation.publicThreadId(agent.id, sessionId));
+    const configs = this.#agentMcpServers(agent, client, this.#conversation.publicThreadId(agent.id, sessionId));
     const toolRuntimes = this.#toolRuntimes();
     const own = yield* this.codexOwnServersEffect(client, configs, toolRuntimes);
     const proxy = yield* this.#proxyFingerprint(configs);
@@ -1370,6 +1393,7 @@ export class ThreadLifecycle {
           (legacySection) =>
             storedFingerprint ===
             this.toolFingerprint(
+              client,
               agent,
               configs,
               own,
@@ -1383,7 +1407,7 @@ export class ThreadLifecycle {
         ),
       );
     const fingerprint = yield* threadStep(() =>
-      this.toolFingerprint(agent, configs, own, approvals, toolRuntimes, environment, proxy, instructionsFile),
+      this.toolFingerprint(client, agent, configs, own, approvals, toolRuntimes, environment, proxy, instructionsFile),
     );
     if (storedFingerprint === fingerprint) return true;
     if (section && (yield* matches(approvals, [section]))) {
@@ -1420,7 +1444,8 @@ export class ThreadLifecycle {
       computerUseNotReady:
         agentComputerUseEnabled(agent) && !mcpServers.some((config) => config.id === COMPUTER_USE_MCP_SERVER_ID),
       sideThread,
-      passwordVault: this.#passwordVaultConnected(),
+      isolatedExecutors: client.isolatedExecutors === true,
+      passwordVault: !client.isolatedExecutors && this.#passwordVaultConnected(),
       vaultItems: this.#vaultItems(agent.id),
       serverHost: this.#serverHost,
       hostedStorageGb: this.#hostedStorageGb(),
@@ -1499,6 +1524,7 @@ export class ThreadLifecycle {
     agent: AgentSummary,
     client: AgentClient,
   ) {
+    if (client.isolatedExecutors) return [];
     const named = client.provider === "codex" || agentProviderDescriptor(client.provider).homeSkills === "instructions";
     if (!named) return [];
     return yield* userSkillFolderNames(join(agent.workspacePath, ".agents", "skills"));
@@ -1510,7 +1536,7 @@ export class ThreadLifecycle {
   ) {
     const enforced = workspaceAccessEnforced(agent);
     const read =
-      client.provider === "claude" && enforced
+      client.isolatedExecutors || (client.provider === "claude" && enforced)
         ? []
         : agentProviderDescriptor(client.provider).workspaceInstructionFiles;
     const file = yield* promptInstructionsFile(agent.workspacePath, read);
@@ -1545,7 +1571,7 @@ export class ThreadLifecycle {
   ): Effect.fn.Return<DynamicRecord, ThreadOperationFailed> {
     const publicThreadId = this.#conversation.publicThreadId(agent.id, externalThreadId);
     yield* checkAgentFolders(agent);
-    const configs = this.#agentMcpServers(agent, publicThreadId);
+    const configs = this.#agentMcpServers(agent, client, publicThreadId);
     const toolRuntimes = this.#toolRuntimes();
     const instructionsFile = yield* this.#instructionsFile(agent, client);
     const { sharedRoot, ...workspace } = yield* providerWorkspace(
@@ -1562,6 +1588,7 @@ export class ThreadLifecycle {
       approvalPolicy: this.approvalPolicy(agent),
       approvalsReviewer: "user",
       sandbox: codexSandboxMode(agent),
+      ...(client.isolatedExecutors && agent.access === "workspace" ? { executorAgentId: agent.id } : {}),
       ...this.#workspaceOnlyParam(agent, client),
       ...this.#computerUseParam(agent, client),
       ...this.#mcpAgentParam(agent, client),

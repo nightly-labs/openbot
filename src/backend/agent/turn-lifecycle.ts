@@ -527,6 +527,7 @@ export class TurnLifecycle {
   });
   #scope = Scope.makeUnsafe();
   readonly #turnAssociations = new Map<string, Deferred.Deferred<void, TurnOperationFailed>>();
+  readonly #routineExecutorFailures = new Set<string>();
   readonly #turnErrors = new Map<string, string>();
   readonly #turnCauses = new Map<string, CauseCode>();
   readonly #freshSessionTurns = new Set<string>();
@@ -859,6 +860,7 @@ export class TurnLifecycle {
     this.fileHistory.clear();
     this.#failedTurns.clear();
     this.#turnAssociations.clear();
+    this.#routineExecutorFailures.clear();
     this.#turnErrors.clear();
     this.#turnCauses.clear();
     this.#freshSessionTurns.clear();
@@ -2255,6 +2257,16 @@ export class TurnLifecycle {
         const turnId = getString(params, "turnId");
         const item = getRecord(params, "item");
         if (!turnId || !item) return;
+        if (
+          source.isolatedExecutors &&
+          notification.method === "item/completed" &&
+          this.#conversation.isRoutineSession(threadId) &&
+          item.type === "commandExecution" &&
+          typeof item.exitCode === "number" &&
+          item.exitCode < 0
+        ) {
+          this.#routineExecutorFailures.add(turnId);
+        }
         const workspace = this.#store.get(agentId)?.workspacePath;
         if (notification.method === "item/completed" && item.status === "completed" && workspace) {
           const written = writesFiles(item) ? getArray(params, "filePaths").filter(isString) : [];
@@ -2396,6 +2408,8 @@ export class TurnLifecycle {
         if (!turnId || this.#completingTurns.has(turnId) || this.#endedTurns.has(turnId)) return;
         this.#releaseQuietAnswers(turnId);
         const reported = getString(turn, "status") ?? "completed";
+        const commandFailed = this.#routineExecutorFailures.delete(turnId) && reported === "completed";
+        if (commandFailed) this.#turnErrors.set(turnId, sourceText("error.agent.executorCommandFailed"));
         if (
           reported === "interrupted" &&
           turn?.quietStop === true &&
@@ -2416,7 +2430,8 @@ export class TurnLifecycle {
             : (reported === "interrupted" &&
                   (this.#compactionFailures.get(turnId)?.stalled || this.#failoverTurns.get(turnId)?.movesToBackup) &&
                   !this.#hooks.turnStopped(agentId, this.#taskForThread(agentId, threadId), turnId)) ||
-                noAnswer
+                noAnswer ||
+                commandFailed
               ? "failed"
               : reported;
         if (status !== "failed") this.#dropCapacityHandOff(turnId);
@@ -3047,6 +3062,7 @@ export class TurnLifecycle {
     if (!this.#failoverTurns.get(turnId)?.movesToBackup) return false;
     this.forgetOpenBotStop(turnId);
     this.#failoverTurns.delete(turnId);
+    this.#routineExecutorFailures.delete(turnId);
     this.#turnErrors.delete(turnId);
     this.#turnCauses.delete(turnId);
     return true;
@@ -3362,6 +3378,7 @@ export class TurnLifecycle {
         });
       }
       const reportedError = this.#turnErrors.get(turnId);
+      this.#routineExecutorFailures.delete(turnId);
       this.#turnErrors.delete(turnId);
       const failureCause = this.#turnCauses.get(turnId);
       this.#turnCauses.delete(turnId);

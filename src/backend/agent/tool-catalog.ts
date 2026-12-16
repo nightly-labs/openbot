@@ -8,6 +8,7 @@ import type { DynamicToolNamespace } from "../local-mcp-bridge";
 import { OPENBOT_DYNAMIC_TOOLS, OPENBOT_TOOL_DEFINITIONS } from "../openbot-tools";
 import { type DynamicToolCallParams, isRecord, qualifiedToolName } from "../protocol";
 import { advertisedJsonSchema } from "./advertised-json-schema";
+import { ROUTINE_NO_UPDATE_TOOL, ROUTINE_REPORT_FAILURE_TOOL } from "./routine-quiet-runs";
 import { nullStructuredItemPaths, withSchemaTypes } from "./schema-typed-arguments";
 import { toolGuidance } from "./tool-guidance";
 
@@ -229,7 +230,22 @@ export function visibleToolDefinitions(provider: AgentProviderId) {
   return OWN_WEB_SEARCH_PROVIDERS.has(provider) ? OWN_WEB_SEARCH_TOOL_DEFINITIONS : ALL_TOOL_DEFINITIONS;
 }
 
-export function visibleDynamicTools(provider: AgentProviderId) {
+export function isolatedExecutorTool(namespace: string | null, tool: string) {
+  return (
+    namespace === "openbot" &&
+    (tool === "attach_files_to_response" || tool === ROUTINE_NO_UPDATE_TOOL || tool === ROUTINE_REPORT_FAILURE_TOOL)
+  );
+}
+
+const ISOLATED_TOOLS = ALL_DYNAMIC_TOOLS.filter(({ name }) => name === "openbot").map(({ name, type, tools }) => ({
+  name,
+  type,
+  description: "OpenBot attachments and routine status.",
+  tools: tools.filter((tool) => isolatedExecutorTool(name, tool.name)),
+}));
+
+export function visibleDynamicTools(provider: AgentProviderId, isolatedExecutors = false) {
+  if (isolatedExecutors) return ISOLATED_TOOLS;
   if (provider === "kimi") return KIMI_DYNAMIC_TOOLS;
   if (provider === "antigravity") return ANTIGRAVITY_DYNAMIC_TOOLS;
   return OWN_WEB_SEARCH_PROVIDERS.has(provider) ? OWN_WEB_SEARCH_DYNAMIC_TOOLS : ALL_DYNAMIC_TOOLS;

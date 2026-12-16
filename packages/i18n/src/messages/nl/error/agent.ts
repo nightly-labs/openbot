@@ -213,6 +213,8 @@ export const messages = {
     "Deze server heeft weinig geheugen. Je bericht wacht in de wachtrij en start zodra er geheugen vrij is.",
   "error.agent.workspaceOnlyToolMissing":
     "Alleen werkruimte heeft {tool} nodig, maar OpenBot heeft dit niet gevonden. Installeer het, of kies Volledige toegang in de instellingen van de agent.",
+  "error.agent.executorUnavailable": "OpenBot kon de geïsoleerde Codex-uitvoeromgeving van deze agent niet verifiëren.",
+  "error.agent.executorCommandFailed": "Een opdracht in de geïsoleerde Codex-uitvoeromgeving is mislukt.",
   "error.agent.codexSandboxUnavailable":
     "Alleen werkruimte heeft de Codex-sandbox nodig, maar Codex kan die op deze computer niet starten, dus de opdrachten van de agent mislukken. Kies Eerst vragen of Volledige toegang in de instellingen van de agent.",
   "error.agent.codexSandboxLinkRefused":
