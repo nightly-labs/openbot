@@ -97,6 +97,7 @@ interface LinkRowProps {
   pathname:
     | "/server-settings/members"
     | "/server-settings/roles"
+    | "/server-settings/openbot-mcp"
     | "/server-settings/audit"
     | "/server-settings/vault"
     | "/server-settings/storage"
@@ -108,6 +109,7 @@ interface LinkRowProps {
 
 export function ServerPeopleSection({ server }: { server: MobileServer }) {
   const { t } = useText();
+  const incoming = useServerFlag(server.id, "canManageOpenBotMcp");
   const memberCount = useMobileWorkspaceSelector((workspace) => workspace.memberCountByServer[server.id]);
   return (
     <SettingsSection title={t("mobile.server.settings.peopleSection")}>
@@ -133,6 +135,14 @@ export function ServerPeopleSection({ server }: { server: MobileServer }) {
         pathname="/server-settings/roles"
         serverId={server.id}
       />
+      {incoming ? (
+        <LinkRow
+          label={t("mobile.server.incomingMcp.title")}
+          icon={AppWindow}
+          pathname="/server-settings/openbot-mcp"
+          serverId={server.id}
+        />
+      ) : null}
       <LinkRow
         label={t("mobile.server.route.audit")}
         icon={RotateCcwClock}

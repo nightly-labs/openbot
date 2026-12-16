@@ -53,11 +53,13 @@ import {
 } from "@openbot/contracts/ipc";
 import { decodeRecord, requiredString } from "@openbot/contracts/ipc-decoding";
 import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
+import { decodeMcpLinkResult } from "@openbot/contracts/openbot-mcp";
 import { isValidSemver } from "@openbot/contracts/release-version";
 import { AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
 import { AGENT_THREAD_FILES_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-files-v1";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import { CLIENT_COMPUTER_USE_CAPABILITY } from "@openbot/contracts/team-protocol/client-computer-v1";
+import { OPENBOT_MCP_LINK_ROUTE } from "@openbot/contracts/team-protocol/openbot-mcp-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactSecrets, registerSecretValue, toLogValue } from "@openbot/logging";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client";
@@ -231,6 +233,7 @@ import {
   cacheExpiryCompactionControl,
   createCacheExpiryCompactionPreferenceStore,
 } from "./cache-expiry-compaction-preference-store";
+import { CentralAuthOperationError } from "./central-auth-effects";
 import {
   authApiRateLimit,
   type CentralAuthManager,
@@ -474,6 +477,7 @@ import { NotificationRulesStore } from "./notification-rules-store";
 import { OnePasswordConnectorService } from "./onepassword-connector-service";
 import { OnePasswordConnectorStore } from "./onepassword-connector-store";
 import { routeOnePasswordFetchThroughSession } from "./onepassword-fetch";
+import { OpenBotMcpServer } from "./openbot-mcp-server";
 import { EncryptedRecordStore } from "./password-managers/encrypted-record-store";
 import { PasswordManagersService } from "./password-managers/password-managers-service";
 import { managedProtonPassCli } from "./password-managers/proton-pass-cli-installer";
@@ -780,6 +784,7 @@ const TEARDOWN_ORDER = {
   githubConnector: 107,
   linkAccount: 107.5,
   nearWallet: 107.6,
+  openbotMcp: 107.75,
   automation: 108,
   storageUsage: 109,
   service: 110,
@@ -903,6 +908,7 @@ export interface ApplicationServices {
   sidebarPins: SidebarPinStore;
   agentAccess: AgentAccessStore;
   mcpAccess: McpAccessControl;
+  openbotMcp: OpenBotMcpServer;
   serverAudit: ServerAuditStore;
   serverTimezone: ServerTimezonePreferenceStore;
   hostSignalHome: HostSignalHomeService;
@@ -984,6 +990,14 @@ export interface ApplicationServices {
   teamStore: TeamStore;
   appliedAccount: CentralAuthState;
   centralAuthInitialization: Effect.Effect<CentralAuthState, RemoteWorkflowError>;
+}
+
+class LinkSessionEnded extends Error {
+  readonly status = 404;
+
+  constructor() {
+    super(sourceText("error.mcp.linkUnavailable"));
+  }
 }
 
 function emailPostFailure(code: EmailErrorCode): MessagingPostFailure {
@@ -3005,6 +3019,127 @@ export async function createApplicationServices({
   const turnAnswer = (agentId: string, turnId: string): string | null =>
     latestTurnAnswer(store.database.readTurnAssistantMessages(agentId, turnId), turnId)?.text ?? null;
   const agentInstructions = createAgentInstructionsFiles(service);
+  const linkHostId = (): string | null => {
+    const hostId = teamStore.getIdentity()?.serverId;
+    return hostId && centralAuth.hostSiteCredential(hostId) ? hostId : null;
+  };
+  const linkBridge = new TeamWebRtcBridge({
+    developmentUrl: process.env.ELECTRON_RENDERER_URL ?? null,
+    iceTransportPolicy: "all",
+  });
+  teardown.push(TEARDOWN_ORDER.teamWebRtcBridge, "the server link WebRTC bridge", () =>
+    runCauseEffect(linkBridge.stop()),
+  );
+  const linkUnavailable = () =>
+    Effect.fail(new CentralAuthOperationError({ cause: new Error(sourceText("error.mcp.linkUnavailable")) }));
+  const startLink = (targetHostId: string, clientPublicKey: string) => {
+    const own = linkHostId();
+    return own ? centralAuth.startLinkSession(own, targetHostId, clientPublicKey) : linkUnavailable();
+  };
+  const linkTransport = new TeamWebRtcClientTransport({
+    bridge: linkBridge,
+    listHosts: () => Effect.succeed([]),
+    startSession: startLink,
+    issueTicket: () => Effect.fail(new CentralAuthOperationError({ cause: new LinkSessionEnded() })),
+    endSession: () => Effect.void,
+    createInvite: linkUnavailable,
+    listInvites: linkUnavailable,
+    previewInvite: linkUnavailable,
+    acceptInvite: linkUnavailable,
+    revokeInvite: linkUnavailable,
+    listMembers: linkUnavailable,
+    updateMember: linkUnavailable,
+    removeMember: linkUnavailable,
+    removeOwnedHost: linkUnavailable,
+    setHostHidden: linkUnavailable,
+    getPrincipalId: () => linkHostId() ?? "",
+    controlPlaneUrl: centralAuth.resolveApiUrl("/"),
+    downloadHostLogo: linkUnavailable,
+    transferDirectory: join(app.getPath("userData"), "link-transfers"),
+  });
+  const pinnedLinkHosts = new Set<string>();
+  linkTransport.on("error", (hostId, code, message) => {
+    pinnedLinkHosts.delete(hostId);
+    logger.warn("A server link connection failed.", { code, message: message.slice(0, 500) });
+  });
+  const pinLinkHostKey = (targetHostId: string) => {
+    const own = linkHostId();
+    if (pinnedLinkHosts.has(targetHostId)) return Effect.void;
+    if (!own) return linkUnavailable();
+    return centralAuth.linkHostKey(own, targetHostId).pipe(
+      Effect.flatMap((key) => {
+        if (!key) return linkUnavailable();
+        linkTransport.pinHostKey(targetHostId, key);
+        pinnedLinkHosts.add(targetHostId);
+        return Effect.void;
+      }),
+    );
+  };
+  const openbotMcp = new OpenBotMcpServer(store.mcpRoot, {
+    agents: service,
+    mailbox,
+    turnAnswer,
+    cli: join(app.isPackaged ? process.resourcesPath : join(app.getAppPath(), "resources"), "cli", "openbot-mcp.mjs"),
+    publicOrigin: process.env.OPENBOT_MCP_PUBLIC_ORIGIN,
+    savePeer: (input) => service.saveMcpServer(input),
+    removeServer: (input) => service.removeMcpServer(input),
+    listServers: () => service.listMcpServers(),
+    hostId: linkHostId,
+    linkRequest: (hostId, body) =>
+      pinLinkHostKey(hostId).pipe(
+        Effect.andThen(
+          linkTransport.request(hostId, OPENBOT_MCP_LINK_ROUTE, {
+            method: "POST",
+            body: { body },
+            timeoutMs: 60_000,
+          }),
+        ),
+        Effect.flatMap((result) => Effect.try(() => decodeMcpLinkResult(result))),
+      ),
+    resources: () => [
+      ...libraryFoldersService.snapshot().folders.map(({ id, name }) => ({ id, name, action: "library" })),
+      ...workflowStore.list().map(({ id, title }) => ({ id, name: title, action: "workflows" })),
+      ...service
+        .listAgents()
+        .flatMap((agent) =>
+          service
+            .listRoutines(agent.id)
+            .map(({ id, name }) => ({ id, name: `${agent.name} · ${name}`, action: "routines" })),
+        ),
+      ...service.channels.store
+        .list("")
+        .filter((item) => !item.archived)
+        .map(({ id, name }) => ({ id, name, action: "channels" })),
+      ...dashboardService.snapshot().cards.map(({ id, title }) => ({ id, name: title, action: "dashboard" })),
+      ...service
+        .listMcpServers()
+        .filter((config) => config.enabled && config.name.startsWith("peer-"))
+        .map(({ id, name }) => ({ id, name, action: "delegate" })),
+    ],
+    cost: (agentId, turnId, since) => store.database.usage.readTurnTotals(agentId, turnId, since)?.costUsd ?? null,
+    files: (agentId, turnId) =>
+      store.database.readTurnAssistantMessages(agentId, turnId).flatMap((message) => message.attachments ?? []),
+    actions: () => ({
+      agents: service,
+      workflows: workflowRuntime,
+      workflowStore,
+      library: libraryFoldersService,
+      dashboard: dashboardService,
+      crm,
+      team: host,
+      tables,
+      release: hostRelease,
+      update: scheduledUpdate,
+      routineAnswer: (run) => {
+        const delivery = run.deliveryId && mailbox.getDelivery(run.deliveryId)?.delivery;
+        return delivery && delivery.recipientAgentId === run.agentId && delivery.turnId
+          ? turnAnswer(run.agentId, delivery.turnId)
+          : null;
+      },
+      instructions: agentInstructions,
+    }),
+  });
+  teardown.push(TEARDOWN_ORDER.openbotMcp, "the OpenBot MCP server", () => Effect.runPromise(openbotMcp.stop()));
   const automation = new AutomationServer({
     root: store.automationRoot,
     listAgents: () => service.listAgents(),
@@ -4177,6 +4312,7 @@ export async function createApplicationServices({
     mcpServers: service,
     mcpServerOwners,
     mcpAccess,
+    openbotMcp,
     mcpSignIns: mcpHostSignIns,
     signInRelay: signInRelayHost,
     connectors: { github: githubConnector, messaging },
@@ -4473,6 +4609,10 @@ export async function createApplicationServices({
       );
     },
     verifyRemoteSessionTicket: (ticket) => centralAuth.verifyRemoteSessionTicket(ticket).pipe(toRemoteWorkflowError),
+    teamHostLink: {
+      allowed: (peerHostId) => openbotMcp.linkAllowed(peerHostId),
+      handle: (peerHostId, body) => openbotMcp.handleLink(peerHostId, body),
+    },
     endRemoteSession: (sessionId) => centralAuth.endRemoteSession(sessionId).pipe(toRemoteWorkflowError),
     remoteControlPlaneUrl: centralAuth.resolveApiUrl("/"),
     createRemoteInvite: (hostId, input) => centralAuth.createRemoteInvite(hostId, input).pipe(toRemoteWorkflowError),
@@ -5361,6 +5501,7 @@ export async function createApplicationServices({
       if (quitting()) return;
       yield* eventsRuntime.start();
       yield* automation.sync();
+      yield* openbotMcp.start();
       yield* routineFlowRuntime.sweep();
       yield* workflowRuntime.sweep();
       yield* routineResultRuntime.recover();
@@ -5655,6 +5796,7 @@ export async function createApplicationServices({
     sidebarPins,
     agentAccess,
     mcpAccess,
+    openbotMcp,
     serverAudit,
     serverTimezone,
     hostSignalHome,

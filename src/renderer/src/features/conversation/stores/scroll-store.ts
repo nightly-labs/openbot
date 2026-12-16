@@ -25,6 +25,7 @@ import { groupAgentMessageMarkers, markOpenAgentMessages, teammateTurnAnswers } 
 import type { ConversationProps, ConversationTarget } from "../conversation-types";
 import { summarizeHostedSiteMessages } from "../hosted-site-timeline";
 import {
+  chatProgressOrVisualUpdate,
   type NarrationItemFilter,
   narrationRows,
   placeTurnRowsByTime,
@@ -150,12 +151,16 @@ export function createScrollStore(deps: ScrollStoreDeps) {
   const foldedAnswerIds = createMemo(
     () => new Set([...updateAnswers().values()].flatMap((answers) => answers.map((answer) => answer.id))),
   );
+  const shownUpdate = (progressUpdates: boolean): NarrationItemFilter => {
+    if (!progressUpdates) return visualUpdate;
+    return deps.props.channel ? progressOrVisualUpdate : chatProgressOrVisualUpdate;
+  };
   const shownMessages = createMemo(() => {
     const progressUpdates = deps.props.responseStyle === "natural";
     const turnRowsList: AgentMessage[][] = [];
     const listed = deps.props.messages.flatMap((message) => {
       if (message.kind === "thinking") {
-        const rows = progressRows(message, progressUpdates ? progressOrVisualUpdate : visualUpdate);
+        const rows = progressRows(message, shownUpdate(progressUpdates));
         const showsSteps =
           message.turnId &&
           !thinkingRowHiddenTurns().has(message.turnId) &&

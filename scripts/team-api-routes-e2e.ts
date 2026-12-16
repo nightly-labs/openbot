@@ -571,6 +571,7 @@ import {
   NOTIFICATION_RULES_ROUTES,
 } from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { OPENBOT_CREDITS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/openbot-credits-events-v1";
+import { OPENBOT_MCP_CAPABILITY, OPENBOT_MCP_ROUTE } from "@openbot/contracts/team-protocol/openbot-mcp-v1";
 import { optionalRouteCodec } from "@openbot/contracts/team-protocol/optional-routes";
 import {
   PASSWORD_MANAGERS_CAPABILITY,
@@ -750,6 +751,7 @@ import { decodeTeamProtocolV10WebRtcHttpResponse } from "@openbot/contracts/team
 import { VAULT_IMPORT_CAPABILITY, VAULT_IMPORT_ROUTES } from "@openbot/contracts/team-protocol/vault-import-v1";
 import { VAULT_MEMBER_SAVE_CAPABILITY } from "@openbot/contracts/team-protocol/vault-member-save-v1";
 import { VAULT_CAPABILITY, VAULT_ROUTES } from "@openbot/contracts/team-protocol/vault-v1";
+import { SPOKEN_MESSAGE_CAPABILITY, SPOKEN_MESSAGE_ROUTES } from "@openbot/contracts/team-protocol/spoken-message-v1";
 import { VAULT_V2_CAPABILITY, VAULT_V2_ROUTES } from "@openbot/contracts/team-protocol/vault-v2";
 import { VAULT_V3_CAPABILITY, VAULT_V3_ROUTES } from "@openbot/contracts/team-protocol/vault-v3";
 import { VAULT_V4_CAPABILITY, VAULT_V4_ROUTES } from "@openbot/contracts/team-protocol/vault-v4";
@@ -3946,6 +3948,13 @@ try {
     dashboardPages,
     store,
     agents: fakeAgents,
+    openbotMcp: {
+      manage: (input) =>
+        Effect.sync(() => {
+          record("manageOpenBotMcp", input.action);
+          return { agents: [], actions: ["tasks"], grants: [], activity: [] };
+        }),
+    },
     agentTasks: fakeAgentTasks,
     agentAccess,
     mailbox,
@@ -6850,6 +6859,35 @@ try {
       "with 100 agents an older client still works, and an admin returns the agent limit to the default",
       olderAtLimit.status === 200 && adminReset.status === 200 && isDeepStrictEqual(adminReset.body, defaults),
       [summary(olderAtLimit), summary(adminReset)],
+    );
+  }
+
+  {
+    const options = { capabilities: [OPENBOT_MCP_CAPABILITY], protocol: TEAM_PROTOCOL_V10, json: { action: "list" } };
+    const unsupported = await call("POST", OPENBOT_MCP_ROUTE, {
+      ...options,
+      token: owner.sessionToken,
+      capabilities: [],
+    });
+    const member = await call("POST", OPENBOT_MCP_ROUTE, { ...options, token: bobToken });
+    const admin = await call("POST", OPENBOT_MCP_ROUTE, { ...options, token: adaToken });
+    const malformed = await call("POST", OPENBOT_MCP_ROUTE, {
+      ...options,
+      token: owner.sessionToken,
+      json: { action: "decide" },
+    });
+    const result = await call("POST", OPENBOT_MCP_ROUTE, { ...options, token: owner.sessionToken });
+    check(
+      "the owner and an admin can manage incoming MCP access with a supported request, and a member cannot",
+      unsupported.status === 400 &&
+        member.status === 403 &&
+        admin.status === 200 &&
+        malformed.status === 400 &&
+        result.status === 200 &&
+        isDeepStrictEqual(field(admin.body, "actions"), ["tasks"]) &&
+        isDeepStrictEqual(field(result.body, "actions"), ["tasks"]) &&
+        isDeepStrictEqual(callsOf("manageOpenBotMcp"), [["list"], ["list"]]),
+      [summary(unsupported), summary(member), summary(admin), summary(malformed), summary(result)],
     );
   }
 
@@ -10417,6 +10455,50 @@ try {
         errorIs(deafAgent, 400, sourceText("error.team.voiceAudioUnsupported")) &&
         voiceSends().length === 3,
       [summary(missing), summary(hiddenAgent), summary(viewOnly), summary(deafAgent)],
+    );
+  }
+
+  {
+    const spokenV10 = { capabilities: [AGENT_HIDDEN_CAPABILITY, SPOKEN_MESSAGE_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const unsupported = await call("POST", SPOKEN_MESSAGE_ROUTES.send, {
+      token: bobToken,
+      json: { agentId: "agent-ada", text: "One moment" },
+      capabilities: [AGENT_HIDDEN_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const sendsBefore = callsOf("sendMessage").length;
+    const sent = await call("POST", SPOKEN_MESSAGE_ROUTES.send, {
+      token: bobToken,
+      json: { agentId: "agent-ada", text: "One moment", clientMessageId: "client-spoken" },
+      ...spokenV10,
+    });
+    const missing = await call("POST", SPOKEN_MESSAGE_ROUTES.send, {
+      token: bobToken,
+      json: { agentId: "agent-none", text: "One moment" },
+      ...spokenV10,
+    });
+    const spokenSends = callsOf("sendMessage").slice(sendsBefore);
+    check(
+      "a spoken turn of a voice call reaches the agent marked as spoken, so it keeps the open card (#31649)",
+      list(field(compatibility.body, "capabilities")).includes(SPOKEN_MESSAGE_CAPABILITY) &&
+        errorIs(unsupported, 400, sourceText("error.team.spokenMessagesUnsupported")) &&
+        sent.status === 202 &&
+        errorIs(missing, 404, sourceText("error.team.agentNotFound")) &&
+        isDeepStrictEqual(spokenSends, [
+          [
+            {
+              agentId: "agent-ada",
+              text: "One moment",
+              attachmentDraftIds: [],
+              replyToMessageId: null,
+              clientMessageId: "client-spoken",
+              spoken: true,
+            },
+            { id: bobId, name: "Bob" },
+          ],
+        ]),
+      [summary(compatibility), summary(unsupported), summary(sent), summary(missing), spokenSends],
     );
   }
 

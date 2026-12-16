@@ -230,6 +230,7 @@ import { type TruthAddBackCut, truthAddBackCuts } from "./truth-add-back-cuts";
 import type { AuthUser, WorkerBindings } from "./types";
 
 const TICKET_TTL_SECONDS = 180;
+const PEER_SESSION_TTL_MS = 10 * 60_000;
 const MEMBERSHIP_REVOKE_SKEW_SECONDS = 10;
 const LEGACY_SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/u;
 const truthCopiedHosts = new WeakSet<RemoteHostRow>();
@@ -778,7 +779,7 @@ interface RemoteSessionRow extends RemoteMembershipRow {
 
 export type RemoteResumeClaims = Pick<
   RemoteTicketClaims,
-  "sessionId" | "hostId" | "userId" | "membershipId" | "role" | "authEpoch" | "sessionExpiresAt"
+  "sessionId" | "hostId" | "userId" | "membershipId" | "role" | "authEpoch" | "sessionExpiresAt" | "peerHostId"
 >;
 
 export const REMOTE_RESUME_BATCH_LIMIT = 100;
@@ -862,6 +863,24 @@ function hostResumeClaimsMatch(claims: RemoteResumeClaims, host: RemoteResumeHos
       claims.userId === host.owner_user_id &&
       claims.membershipId === `${host.host_id}:host` &&
       claims.authEpoch === host.auth_epoch,
+  );
+}
+
+function peerResumeClaimsMatch(
+  claims: RemoteResumeClaims,
+  target: RemoteHostRow | null,
+  peer: RemoteHostRow | null,
+): boolean {
+  return Boolean(
+    target?.machine_token_hash &&
+      peer?.machine_token_hash &&
+      peer.host_id !== target.host_id &&
+      claims.peerHostId === peer.host_id &&
+      claims.sessionId.startsWith(`peer-${peer.host_id}-`) &&
+      claims.membershipId === `${peer.host_id}:peer` &&
+      claims.userId === target.owner_user_id &&
+      peer.owner_user_id === target.owner_user_id &&
+      claims.authEpoch === target.auth_epoch,
   );
 }
 
@@ -1762,10 +1781,11 @@ export class RemoteTicketSigner {
       hostId: string;
       userId: string;
       membershipId: string;
-      role: RemoteMemberRole | "host";
+      role: RemoteTicketClaims["role"];
       authEpoch: number;
       sessionExpiresAt: number;
       clientPublicKey?: string;
+      peerHostId?: string;
       signal?: string;
       googleMcpDailyUnits?: number | null;
       now: number;
@@ -1786,6 +1806,7 @@ export class RemoteTicketSigner {
         protocolMaximum: REMOTE_TICKET_PROTOCOL_VERSION,
         sessionExpiresAt: Math.floor(input.sessionExpiresAt / 1_000),
         ...(input.clientPublicKey ? { clientPublicKey: input.clientPublicKey } : {}),
+        ...(input.peerHostId ? { peerHostId: input.peerHostId } : {}),
         ...(input.signal ? { signal: input.signal } : {}),
         ...(input.googleMcpDailyUnits ? { googleMcpDailyUnits: input.googleMcpDailyUnits } : {}),
       } satisfies Omit<RemoteTicketClaims, "aud" | "jti" | "iat" | "exp">)
@@ -4422,6 +4443,7 @@ export class RemoteControlPlane {
       const dependencies = yield* RemoteDependencies;
       const now = dependencies.now();
       if (!resumeClaimsLive(claims, now)) return false;
+      if (claims.role === "peer") return yield* this.#peerClaimsMatch(claims);
       const source = dependencies.truthSource;
       if (source) return (yield* this.#objectClaimsMatch(source, [claims], now))[0] === true;
       const copies = yield* this.#hostCopies(resumeCopyRequests([claims]), now);
@@ -4494,6 +4516,18 @@ export class RemoteControlPlane {
     ): Effect.fn.Return<boolean[], RemoteFailure, RemoteDependencies> {
       const dependencies = yield* RemoteDependencies;
       const now = dependencies.now();
+      if (batch.some((claims) => claims.role === "peer")) {
+        const others = batch.filter((claims) => claims.role !== "peer");
+        const valid = others.length === 0 ? [] : yield* this.validateResumeClaimsBatch(others);
+        const peers = yield* Effect.forEach(
+          batch.filter((claims) => claims.role === "peer"),
+          (claims) => (resumeClaimsLive(claims, now) ? this.#peerClaimsMatch(claims) : Effect.succeed(false)),
+          { concurrency: HOST_TRUTH_READ_CONCURRENCY },
+        );
+        let other = 0;
+        let peer = 0;
+        return batch.map((claims) => (claims.role === "peer" ? peers[peer++] : valid[other++]) === true);
+      }
       const source = dependencies.truthSource;
       if (source) return yield* this.#objectClaimsMatch(source, batch, now);
       const live = batch.filter((claims) => resumeClaimsLive(claims, now));
@@ -5125,6 +5159,76 @@ export class RemoteControlPlane {
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
+
+  readonly issuePeerTicket = Effect.fn("RemoteControlPlane.issuePeerTicket")(
+    function* (
+      this: RemoteControlPlane,
+      hostId: string,
+      machineToken: string,
+      input: { targetHostId: string; clientPublicKey: string } | { targetHostId: string; keyOnly: true },
+    ) {
+      const dependencies = yield* RemoteDependencies;
+      const host = yield* this.authenticateHost(hostId, machineToken);
+      const target = input.targetHostId === hostId ? null : yield* this.#peerHost(input.targetHostId);
+      if (!target?.machine_token_hash || target.owner_user_id !== host.owner_user_id)
+        return yield* new RemoteControlPlaneError(404, "host_not_found", "The remote host does not exist.");
+      if ("keyOnly" in input) return { hostId: target.host_id, hostPublicKey: target.device_public_key ?? null };
+      const clientPublicKey = yield* remoteValidate(() =>
+        requiredText(input.clientPublicKey, 8_192, "client public key"),
+      );
+      const signal = dependencies.signal;
+      if (!signal) return yield* remoteSignalNotConfigured();
+      const home = configuredSignalHome(signal, target.signal_home);
+      const now = dependencies.now();
+      const sessionId = `peer-${hostId}-${crypto.randomUUID()}`;
+      const expiresAt = now + PEER_SESSION_TTL_MS;
+      const issued = yield* dependencies.signer.issue({
+        sessionId,
+        hostId: target.host_id,
+        userId: host.owner_user_id,
+        membershipId: `${hostId}:peer`,
+        role: "peer",
+        authEpoch: target.auth_epoch,
+        sessionExpiresAt: expiresAt,
+        clientPublicKey,
+        peerHostId: hostId,
+        ...(home ? { signal: home.id } : {}),
+        now,
+      });
+      return {
+        sessionId,
+        hostId: target.host_id,
+        expiresAt,
+        sessionTicket: { ...issued, signalUrl: home?.url ?? signal.entryUrl },
+        hostPublicKey: target.device_public_key ?? null,
+      };
+    },
+    (operation) => operation.pipe(Effect.provide(this.#layer)),
+  ).bind(this);
+
+  readonly #peerHost = Effect.fn("RemoteControlPlane.peerHost")(function* (
+    this: RemoteControlPlane,
+    hostId: string,
+  ): Effect.fn.Return<RemoteHostRow | null, RemoteFailure, RemoteDependencies> {
+    const dependencies = yield* RemoteDependencies;
+    const row = yield* this.#host(hostId);
+    const source = dependencies.truthSource;
+    if (!row || !source) return row;
+    const answer = yield* source.host(hostId, dependencies.now());
+    if (answer.state === "unavailable") return yield* hostTruthUnavailable();
+    return answer.state === "valid" ? { ...row, ...answer.host } : null;
+  });
+
+  readonly #peerClaimsMatch = Effect.fn("RemoteControlPlane.peerClaimsMatch")(function* (
+    this: RemoteControlPlane,
+    claims: RemoteResumeClaims,
+  ): Effect.fn.Return<boolean, RemoteFailure, RemoteDependencies> {
+    if (claims.peerHostId === undefined) return false;
+    const [target, peer] = yield* Effect.all([this.#peerHost(claims.hostId), this.#peerHost(claims.peerHostId)], {
+      concurrency: 2,
+    });
+    return peerResumeClaimsMatch(claims, target, peer);
+  });
 
   readonly issueSlackRoute = Effect.fn("RemoteControlPlane.issueSlackRoute")(
     function* (

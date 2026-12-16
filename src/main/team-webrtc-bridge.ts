@@ -36,7 +36,7 @@ interface TeamWebRtcBridgeEvents {
       sessionId: string;
       userId: string;
       membershipId: string;
-      role: RemoteMemberRole;
+      role: RemoteMemberRole | "peer";
       sessionExpiresAt: number;
     },
   ];
@@ -103,7 +103,7 @@ const bridgeMessageSchema = z
     sessionId: z.string().optional(),
     userId: z.string().optional(),
     membershipId: z.string().optional(),
-    role: z.enum(["owner", "admin", "member"]).optional(),
+    role: z.enum(["owner", "admin", "member", "peer"]).optional(),
     sessionExpiresAt: z.number().int().positive().optional(),
     localFingerprint: z.string().min(1).max(256).optional(),
     remoteFingerprint: z.string().min(1).max(256).optional(),

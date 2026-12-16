@@ -243,6 +243,7 @@ import {
   SIDEBAR_PINS_ROUTES,
 } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import { SKILL_LEARNING_CAPABILITY, SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
+import { SPOKEN_MESSAGE_CAPABILITY, SPOKEN_MESSAGE_ROUTES } from "@openbot/contracts/team-protocol/spoken-message-v1";
 import { USAGE_CREDITS_CAPABILITY, USAGE_CREDITS_ROUTES } from "@openbot/contracts/team-protocol/usage-credits-v1";
 import {
   VOICE_MESSAGE_AUDIO_CAPABILITY,
@@ -1465,7 +1466,26 @@ export function agentIpcHandlers({
             );
           }
           const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-          const { voiceRecordingDraftId, ...message } = input;
+          const { voiceRecordingDraftId, spoken, ...message } = input;
+          if (spoken && remoteServers.supportsCapability(serverId, SPOKEN_MESSAGE_CAPABILITY)) {
+            if (
+              voiceRecordingDraftId !== undefined &&
+              !remoteServers.supportsCapability(serverId, VOICE_MESSAGE_AUDIO_CAPABILITY)
+            )
+              throw new Error(sourceText("error.team.voiceAudioUnsupported"));
+            return runCauseEffect(
+              remoteServers.request(serverId, SPOKEN_MESSAGE_ROUTES.send, decodeQueuedMessageReceipt, {
+                method: "POST",
+                body: {
+                  agentId: input.agentId,
+                  text: input.text,
+                  ...(voiceRecordingDraftId === undefined ? {} : { voiceRecordingDraftId }),
+                  ...(input.clientMessageId === undefined ? {} : { clientMessageId: input.clientMessageId }),
+                  timezone,
+                },
+              }),
+            );
+          }
           if (voiceRecordingDraftId !== undefined) {
             if (!remoteServers.supportsCapability(serverId, VOICE_MESSAGE_AUDIO_CAPABILITY))
               throw new Error(sourceText("error.team.voiceAudioUnsupported"));

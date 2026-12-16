@@ -604,6 +604,7 @@ export function parseSendMessage(value: unknown): SendMessageInput {
   ) {
     throw new Error("Invalid voice recording draft.");
   }
+  if (value.spoken !== undefined && value.spoken !== true) throw new Error("Invalid spoken flag.");
   return {
     agentId: requireString(value.agentId, "agentId"),
     text: value.text,
@@ -612,6 +613,7 @@ export function parseSendMessage(value: unknown): SendMessageInput {
     ...(clientMessageId === undefined ? {} : { clientMessageId }),
     ...(taskId === undefined ? {} : { taskId }),
     ...(voiceRecordingDraftId === undefined ? {} : { voiceRecordingDraftId }),
+    ...(value.spoken === true ? { spoken: true } : {}),
   };
 }
 
