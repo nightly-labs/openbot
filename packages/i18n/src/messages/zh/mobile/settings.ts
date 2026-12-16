@@ -110,7 +110,7 @@ export const messages = {
   "mobile.settings.credits.activity.plus": "+{amount}",
   "mobile.settings.credits.activity.minus": "−{amount}",
   "mobile.settings.credits.footer": "助手和工作流使用积分生成图片和视频。",
-  "mobile.settings.credits.serversFooter": "你可以在你的个人账户和你拥有的服务器之间转移积分。",
+  "mobile.settings.credits.serversFooter": "你可以在个人账户和你拥有的服务器之间转移积分。",
   "mobile.settings.credits.move.title": "转移积分",
   "mobile.settings.credits.move.choose": "选择服务器",
   "mobile.settings.credits.moveHint": "在你的个人账户和你拥有的服务器之间。",

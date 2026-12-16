@@ -111,7 +111,7 @@ export const messages = {
   "mobile.settings.credits.activity.plus": "+{amount}",
   "mobile.settings.credits.activity.minus": "−{amount}",
   "mobile.settings.credits.footer": "助手和工作流使用點數生成圖片和影片。",
-  "mobile.settings.credits.serversFooter": "你可以在你的個人帳戶和你擁有的伺服器之間轉移點數。",
+  "mobile.settings.credits.serversFooter": "你可以在個人帳戶和你擁有的伺服器之間轉移點數。",
   "mobile.settings.credits.move.title": "轉移點數",
   "mobile.settings.credits.move.choose": "選擇伺服器",
   "mobile.settings.credits.moveHint": "在你的個人帳戶和你擁有的伺服器之間。",

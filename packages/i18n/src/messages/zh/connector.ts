@@ -439,7 +439,7 @@ export const messages = {
   "connector.whatsappAgent.disconnectKept": "该助手及其对话会保留在 OpenBot 中。",
   "connector.whatsappAgent.legacyLabel": "将号码关联为设备",
   "connector.whatsappAgent.legacyDescription":
-    "如果要在群组中使用，或 WhatsApp 中没有“助手”选项，请使用这种方式。OpenBot 会将一个 WhatsApp 号码关联为设备，你允许的人和群组可以给它发消息。",
+    "如果要在群组中使用，或 WhatsApp 中没有“助手”选项，请使用这种方式。OpenBot 会通过“已关联的设备”关联一个 WhatsApp 号码，你允许的人和群组可以给该号码发消息。",
   "connector.whatsappAgent.linkNumberInstead": "改为关联号码",
   "connector.whatsapp.sendersTitle": "谁可以给 {number} 发消息",
   "connector.whatsapp.sendersDescription": "这些联系人和群组可以给你的助手分配工作。",

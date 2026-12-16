@@ -441,7 +441,7 @@ export const messages = {
   "connector.whatsappAgent.disconnectKept": "該助手及其對話會保留在 OpenBot 中。",
   "connector.whatsappAgent.legacyLabel": "將號碼關聯為裝置",
   "connector.whatsappAgent.legacyDescription":
-    "如果要在群組中使用，或 WhatsApp 中沒有「助手」選項，請使用這種方式。OpenBot 會將一個 WhatsApp 號碼關聯為裝置，你允許的人和群組可以給它發訊息。",
+    "如果要在群組中使用，或 WhatsApp 中沒有「助手」選項，請使用這種方式。OpenBot 會透過「已關聯的裝置」關聯一個 WhatsApp 號碼，你允許的人和群組可以給該號碼發訊息。",
   "connector.whatsappAgent.linkNumberInstead": "改為關聯號碼",
   "connector.whatsapp.sendersTitle": "誰可以給 {number} 發訊息",
   "connector.whatsapp.sendersDescription": "這些聯絡人和群組可以給你的助手分配工作。",
