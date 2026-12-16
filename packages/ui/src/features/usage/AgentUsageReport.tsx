@@ -139,6 +139,13 @@ export function AgentUsageReport(props: {
     ]),
   );
   const bucket = createMemo(() => usageBucket(props.result.daily.length));
+
+  const cursorUnmetered = createMemo(() => {
+    const rows = models().filter((model) => model.provider === "cursor");
+    const turns = rows.reduce((sum, model) => sum + model.turns, 0);
+    const processed = rows.reduce((sum, model) => sum + model.processedTokens, 0);
+    return turns > 0 && processed === 0;
+  });
   const share = (amount: number | null) => {
     const total = cost() ? totals().estimatedCostUsd : analyticsTokens(totals());
     return amount === null || total === null
@@ -154,6 +161,11 @@ export function AgentUsageReport(props: {
   }
   return (
     <>
+      <Show when={cursorUnmetered()}>
+        <p class="agent-usage-notice" role="status">
+          {t("usage.cursorPerTurnUnavailable")}
+        </p>
+      </Show>
       <Show
         when={totals().turns || totals().userMessages || totals().processedTokens}
         fallback={

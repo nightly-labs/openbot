@@ -585,6 +585,8 @@ export const messages = {
   "mobile.agent.usage.noModels": "Nessun utilizzo di modelli registrato in questo intervallo.",
   "mobile.agent.usage.partial":
     "Dati incompleti: {missingUsage} turni senza dati di utilizzo, {incomplete} record non completi, {unpriced} record senza una stima della spesa.",
+  "mobile.agent.usage.cursorPerTurnUnavailable":
+    "Cursor non riporta token né costo per turno tramite la CLI. La quota del piano è in Limiti piano.",
   "mobile.agent.usage.costNote":
     "Costo equivalente all'API in USD. Questa stima esclude gli addebiti dell'abbonamento, gli strumenti e le spese per i contenuti multimediali.",
   "mobile.agent.usage.tokensNote":

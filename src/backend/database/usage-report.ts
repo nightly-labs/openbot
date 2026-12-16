@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { agentProviderReportsPerTurnUsage, isKnownAgentProvider } from "@openbot/contracts/agent-providers";
 import {
   type AnalyticsProviderDay,
   type AnalyticsSkill,
@@ -264,11 +265,29 @@ export function recordCost(row: DynamicRecord, tokens: UsageTokens): number | nu
     ).cost
   );
 }
+function missingMeteredTurns(turns: Set<string>, usageTurns: Set<string>): number {
+  let missing = 0;
+  for (const turn of turns) {
+    if (usageTurns.has(turn)) continue;
+    try {
+      const fields = JSON.parse(turn);
+      if (Array.isArray(fields) && isKnownAgentProvider(fields[1])) {
+        if (!agentProviderReportsPerTurnUsage(fields[1])) continue;
+      }
+    } catch {
+      missing++;
+      continue;
+    }
+    missing++;
+  }
+  return missing;
+}
+
 function finish(item: Bucket): AnalyticsTotals {
   return {
     ...item.values,
     sessions: item.sessions.size,
     turns: item.turns.size,
-    missingUsageTurns: [...item.turns].filter((turn) => !item.usageTurns.has(turn)).length,
+    missingUsageTurns: missingMeteredTurns(item.turns, item.usageTurns),
   };
 }
