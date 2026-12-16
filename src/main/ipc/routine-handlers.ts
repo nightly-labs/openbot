@@ -5,6 +5,7 @@ import {
   decodeChannelRoutines,
   decodeChannelSummaries,
   type Routine,
+  type RoutineCalendar,
   type RoutineCalendarOwner,
   type RoutineRunPlace,
   type UpdateRoutineInput,
@@ -16,6 +17,11 @@ import {
   ROUTINE_CALENDAR_CAPABILITY,
   ROUTINE_CALENDAR_ROUTES,
 } from "@openbot/contracts/team-protocol/routine-calendar-v1";
+import {
+  decodeRoutineCalendarWorkflowsResponse,
+  ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY,
+  ROUTINE_CALENDAR_WORKFLOWS_ROUTES,
+} from "@openbot/contracts/team-protocol/routine-calendar-workflows-v1";
 import {
   decodeRemovedRoutineCheckScript,
   decodeRoutineCheckScripts,
@@ -63,7 +69,8 @@ import {
 import { Effect } from "effect";
 import type { AgentService } from "../../backend/agent-service";
 import { runCauseEffect } from "../../backend/effect-boundary";
-import { localRoutineCalendarSource } from "../local-routine-calendar";
+import type { WorkflowsHandle } from "../../backend/workflows/workflows";
+import { localRoutineCalendar } from "../local-routine-calendar";
 import {
   decodeAgentSummaries,
   decodeRoutine,
@@ -91,11 +98,13 @@ const runPlaceLogger = createOpenBotLogger("routine-run-place");
 interface RoutineIpcDependencies {
   service: AgentService;
   remoteServers: RemoteServerManager;
+  workflows: Pick<WorkflowsHandle, "scheduledTriggers">;
 }
 
 export function routineIpcHandlers({
   service,
   remoteServers,
+  workflows,
 }: RoutineIpcDependencies): Pick<IpcGroupHandlers, "agentRoutines"> {
   return {
     agentRoutines: {
@@ -177,17 +186,33 @@ export function routineIpcHandlers({
         },
       }),
       routineCalendar: scopedHandler(parseRoutineCalendar, {
-        local: (input) => calendar(input, localRoutineCalendarSource(service)),
+        local: (input) => runCauseEffect(localRoutineCalendar(service, workflows, input)),
         remote: async (input, serverId) => {
-          const fromHost = remoteServers.supportsCapability(serverId, ROUTINE_CALENDAR_CAPABILITY)
-            ? await runCauseEffect(
-                remoteServers.request(serverId, ROUTINE_CALENDAR_ROUTES.calendar, decodeRoutineCalendarResponse, {
-                  method: "POST",
-                  body: { from: input.from, to: input.to },
-                }),
-              )
-            : null;
-          return fromHost ?? calendar(input, remoteCalendarSource(remoteServers, serverId));
+          const body = { from: input.from, to: input.to };
+          const [routines, scheduledWorkflows] = await Promise.all([
+            (async () => {
+              const fromHost = remoteServers.supportsCapability(serverId, ROUTINE_CALENDAR_CAPABILITY)
+                ? await runCauseEffect(
+                    remoteServers.request(serverId, ROUTINE_CALENDAR_ROUTES.calendar, decodeRoutineCalendarResponse, {
+                      method: "POST",
+                      body,
+                    }),
+                  )
+                : null;
+              return fromHost ?? calendar(input, remoteCalendarSource(remoteServers, serverId));
+            })(),
+            remoteServers.supportsCapability(serverId, ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY)
+              ? runCauseEffect(
+                  remoteServers.request(
+                    serverId,
+                    ROUTINE_CALENDAR_WORKFLOWS_ROUTES.workflows,
+                    decodeRoutineCalendarWorkflowsResponse,
+                    { method: "POST", body },
+                  ),
+                )
+              : null,
+          ]);
+          return withWorkflows(routines, scheduledWorkflows);
         },
       }),
     },
@@ -340,6 +365,10 @@ export async function withOnceRoutines<R>(
   if (!remoteServers.supportsCapability(serverId, ROUTINES_ONCE_CAPABILITY)) return runCauseEffect(released);
   const [list, once] = await Promise.all([runCauseEffect(released), listOnce(remoteOnceSend(remoteServers, serverId))]);
   return [...list, ...once];
+}
+
+function withWorkflows(routines: RoutineCalendar, workflows: RoutineCalendar["workflows"] | null): RoutineCalendar {
+  return workflows?.length ? { ...routines, workflows } : routines;
 }
 
 function calendar(input: { from: string; to: string }, source: RoutineCalendarSource<RemoteWorkflowError>) {

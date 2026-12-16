@@ -39,6 +39,7 @@ interface ScheduleViewProps extends SchedulePanelProps {
   channelsSupported: boolean;
   onOpenAgent: (agentId: string) => void;
   onOpenRoutine: (routine: ScheduleRoutine) => void;
+  onOpenWorkflow: (workflowId: string) => void;
   onCreateRoutine: (agentId: string) => void;
   routinePorts?: ((agentId: string) => RoutinesPort) | undefined;
 }
@@ -104,6 +105,7 @@ export function SchedulePanel(props: SchedulePanelProps) {
       channelsSupported={channels.supported()}
       onOpenAgent={selectAgent}
       onOpenRoutine={openRoutine}
+      onOpenWorkflow={(workflowId) => windowPage.openWorkflows(null, { serverId: props.serverId, workflowId })}
       onCreateRoutine={createRoutine}
       routinePorts={routinePorts()}
     />
@@ -148,21 +150,41 @@ export function ScheduleView(props: ScheduleViewProps) {
     (state.calendar?.routines ?? []).filter((routine) => props.channelsSupported || routine.owner.kind !== "channel"),
   );
 
+  const workflows = createMemo(
+    () =>
+      new Map(
+        (state.calendar?.workflows ?? []).map((workflow) => [
+          `workflow:${workflow.workflowId}:${workflow.nodeId}`,
+          workflow,
+        ]),
+      ),
+  );
+
   const routines = createMemo<RoutineCalendarRoutine[]>(() => {
     const members = new Map(
       props.channels.map((channel) => [channel.id, channel.members.map((member) => member.agentId)]),
     );
-    return visibleRoutines().map((routine) => ({
-      id: routine.id,
-      name: routine.name,
-      agentIds: routine.owner.kind === "agent" ? [routine.owner.agentId] : (members.get(routine.owner.channelId) ?? []),
-      schedule: routine.schedule,
-    }));
+    return [
+      ...visibleRoutines().map((routine) => ({
+        id: routine.id,
+        name: routine.name,
+        agentIds:
+          routine.owner.kind === "agent" ? [routine.owner.agentId] : (members.get(routine.owner.channelId) ?? []),
+        schedule: routine.schedule,
+      })),
+      ...[...workflows()].map(([id, workflow]) => ({
+        id,
+        name: workflow.name,
+        agentIds: [],
+        schedule: workflow.schedule,
+        kind: "workflow" as const,
+      })),
+    ];
   });
 
   const runs = createMemo(() => {
     const active = new Map(visibleRoutines().map((routine) => [routine.id, routine.active]));
-    return (state.calendar?.runs ?? [])
+    const routineRuns = (state.calendar?.runs ?? [])
       .filter((run) => active.has(run.routineId))
       .map((run) => ({
         id: run.id,
@@ -170,9 +192,18 @@ export function ScheduleView(props: ScheduleViewProps) {
         at: run.at,
         status: calendarStatus(run.status, active.get(run.routineId) ?? false),
       }));
+    const workflowRuns = [...workflows()].flatMap(([routineId, workflow]) =>
+      workflow.runs.map((at) => ({ id: `${routineId}@${at}`, routineId, at, status: "active" as const })),
+    );
+    return [...routineRuns, ...workflowRuns];
   });
 
   function openRoutine(routineId: string): void {
+    const workflow = workflows().get(routineId);
+    if (workflow) {
+      props.onOpenWorkflow(workflow.workflowId);
+      return;
+    }
     const routine = state.calendar?.routines.find((candidate) => candidate.id === routineId);
     if (routine) props.onOpenRoutine(routine);
   }

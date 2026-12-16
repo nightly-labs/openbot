@@ -10,6 +10,7 @@ export function changesSchedule(event: AgentEvent | TeamRealtimeEvent): boolean 
     event.type === "routines-changed" ||
     event.type === "channel-routines-changed" ||
     event.type === "agents-changed" ||
+    event.type === "workflows-changed" ||
     (event.type === "turn-completed" && event.origin === "routine")
   );
 }

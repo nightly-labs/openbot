@@ -4,8 +4,10 @@ import {
   type RoutineCalendar,
   type RoutineCalendarOwner,
   type RoutineCalendarRun,
+  type RoutineCalendarWorkflow,
   type RoutineFields,
   type RoutineRunFields,
+  type RoutineSchedule,
 } from "@openbot/contracts/ipc";
 import { errorReference } from "@openbot/user-errors/reference";
 import { Effect } from "effect";
@@ -111,4 +113,72 @@ function routineRuns(
     cursor = next;
   }
   return runs;
+}
+
+export interface WorkflowCalendarTrigger {
+  workflowId: string;
+  nodeId: string;
+  title: string;
+  schedule: RoutineSchedule;
+  timezone: string;
+  nextDueAt: string;
+}
+
+export function buildWorkflowCalendar(
+  triggers: readonly WorkflowCalendarTrigger[],
+  range: { from: Date; to: Date },
+  now: Date,
+  upcomingRunLimit?: number,
+): RoutineCalendarWorkflow[] {
+  return triggers.flatMap((trigger) => {
+    const runs = upcomingTimes(
+      trigger.schedule,
+      trigger.timezone,
+      Math.max(range.from.getTime() - 1, now.getTime(), Date.parse(trigger.nextDueAt) - 1),
+      range,
+      upcomingRunLimit,
+    );
+    if (!runs.length) return [];
+    return [
+      {
+        workflowId: trigger.workflowId,
+        nodeId: trigger.nodeId,
+        name: trigger.title,
+        timezone: trigger.timezone,
+        schedule: trigger.schedule,
+        runs: runs.map((at) => at.toISOString()),
+      },
+    ];
+  });
+}
+
+function upcomingTimes(
+  schedule: RoutineSchedule,
+  timezone: string,
+  start: number,
+  range: { from: Date; to: Date },
+  upcomingRunLimit: number | undefined,
+): Date[] {
+  try {
+    validateStoredRoutineSchedule(schedule, timezone);
+  } catch {
+    return [];
+  }
+  const rangeRuns =
+    Math.ceil((range.to.getTime() - range.from.getTime()) / (ROUTINE_MINIMUM_INTERVAL_MINUTES * 60_000)) + 1;
+  const maxRuns = upcomingRunLimit === undefined ? rangeRuns : Math.min(upcomingRunLimit, rangeRuns);
+  const times: Date[] = [];
+  let cursor = new Date(start);
+  while (times.length < maxRuns) {
+    let next: Date;
+    try {
+      next = nextValidRoutineOccurrence(schedule, timezone, cursor);
+    } catch {
+      break;
+    }
+    if (next.getTime() >= range.to.getTime()) break;
+    times.push(next);
+    cursor = next;
+  }
+  return times;
 }

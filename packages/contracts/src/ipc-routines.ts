@@ -344,9 +344,19 @@ export interface RoutineCalendarRun {
   status: RoutineCalendarRunStatus;
 }
 
+export interface RoutineCalendarWorkflow {
+  workflowId: string;
+  nodeId: string;
+  name: string;
+  timezone: string;
+  schedule: RoutineSchedule;
+  runs: string[];
+}
+
 export interface RoutineCalendar {
   routines: RoutineCalendarRoutine[];
   runs: RoutineCalendarRun[];
+  workflows?: RoutineCalendarWorkflow[];
 }
 
 const ROUTINE_CALENDAR_RUN_STATUSES = [
@@ -389,13 +399,28 @@ function isRoutineCalendarRun(value: unknown): value is RoutineCalendarRun {
   );
 }
 
+export function isRoutineCalendarWorkflow(value: unknown): value is RoutineCalendarWorkflow {
+  return (
+    isDynamicRecord(value) &&
+    isString(value.workflowId) &&
+    isString(value.nodeId) &&
+    isString(value.name) &&
+    isString(value.timezone) &&
+    isRoutineSchedule(value.schedule) &&
+    Array.isArray(value.runs) &&
+    value.runs.every((at) => isString(at) && !Number.isNaN(Date.parse(at)))
+  );
+}
+
 export function isRoutineCalendar(value: unknown): value is RoutineCalendar {
   return (
     isDynamicRecord(value) &&
     Array.isArray(value.routines) &&
     value.routines.every(isRoutineCalendarRoutine) &&
     Array.isArray(value.runs) &&
-    value.runs.every(isRoutineCalendarRun)
+    value.runs.every(isRoutineCalendarRun) &&
+    (value.workflows === undefined ||
+      (Array.isArray(value.workflows) && value.workflows.every(isRoutineCalendarWorkflow)))
   );
 }
 

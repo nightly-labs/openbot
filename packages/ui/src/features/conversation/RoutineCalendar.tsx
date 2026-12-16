@@ -26,6 +26,7 @@ import {
   Plus,
   Skeleton,
   SlidingTabs,
+  Workflow,
   X,
 } from "@openbot/ui";
 import { PageHeader, type PageHeaderFrame } from "@openbot/ui/features/window/PageHeader";
@@ -50,6 +51,7 @@ export interface RoutineCalendarRoutine {
   name: string;
   agentIds: string[];
   schedule: RoutineSchedule;
+  kind?: "workflow";
 }
 
 export interface RoutineCalendarRun {
@@ -475,14 +477,19 @@ export function RoutineCalendar(props: RoutineCalendarProps) {
                                       variant="ghost"
                                       class="routine-planner-run"
                                       data-status={entry.run.status}
-                                      aria-label={t("routine.calendar.runLabel", {
-                                        name: entry.routine.name,
-                                        time: timeText(entry.run.at),
-                                        status: statusText(entry.run.status),
-                                      })}
+                                      aria-label={t(
+                                        entry.routine.kind === "workflow"
+                                          ? "routine.calendar.workflowRunLabel"
+                                          : "routine.calendar.runLabel",
+                                        {
+                                          name: entry.routine.name,
+                                          time: timeText(entry.run.at),
+                                          status: statusText(entry.run.status),
+                                        },
+                                      )}
                                       onClick={() => props.onOpenRoutine(entry.routine.id)}
                                     >
-                                      <RoutineCalendarStatusMark status={entry.run.status} />
+                                      <RoutineCalendarStatusMark status={entry.run.status} kind={entry.routine.kind} />
                                       <span class="routine-planner-run-time">{timeText(entry.run.at)}</span>
                                       <span class="routine-planner-run-name">{entry.routine.name}</span>
                                       <RoutineCalendarAvatars agents={entry.agents} />
@@ -647,19 +654,22 @@ interface RoutineCalendarEntryProps {
 function RoutineCalendarEntry(props: RoutineCalendarEntryProps) {
   const text = useText();
   const { t } = text;
+  const workflow = () => props.entry.routine.kind === "workflow";
   return (
     <li class="routine-planner-entry" data-status={props.entry.run.status}>
       <Button
         variant="ghost"
         class="routine-planner-entry-main"
-        aria-label={t("routine.card.open", { name: props.entry.routine.name })}
+        aria-label={t(workflow() ? "routine.calendar.openWorkflow" : "routine.card.open", {
+          name: props.entry.routine.name,
+        })}
         onClick={() => props.onOpenRoutine(props.entry.routine.id)}
       >
-        <RoutineCalendarStatusMark status={props.entry.run.status} />
+        <RoutineCalendarStatusMark status={props.entry.run.status} kind={props.entry.routine.kind} />
         <span class="routine-planner-entry-text">
           <span class="routine-planner-entry-name">{props.entry.routine.name}</span>
           <span class="routine-planner-entry-meta">
-            {t("routine.calendar.entryMeta", {
+            {t(workflow() ? "routine.calendar.workflowEntryMeta" : "routine.calendar.entryMeta", {
               when: props.when,
               schedule: routineScheduleSummary(props.entry.routine.schedule, false, text),
               status: props.statusText(props.entry.run.status),
@@ -696,10 +706,13 @@ function RoutineCalendarAvatars(props: { agents: RoutineCalendarAgent[] }) {
   );
 }
 
-function RoutineCalendarStatusMark(props: { status: RoutineCalendarStatus }) {
+function RoutineCalendarStatusMark(props: { status: RoutineCalendarStatus; kind?: "workflow" | undefined }) {
   return (
-    <span class="routine-planner-status" data-status={props.status} aria-hidden="true">
+    <span class="routine-planner-status" data-status={props.status} data-kind={props.kind} aria-hidden="true">
       <Switch fallback={<span class="routine-planner-status-dot" />}>
+        <Match when={props.kind === "workflow"}>
+          <Workflow />
+        </Match>
         <Match when={props.status === "paused"}>
           <CirclePause />
         </Match>
