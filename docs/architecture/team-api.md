@@ -748,7 +748,7 @@ passed has no next run and is not in the list. When the response is larger
 than the WebRTC body budget, the host answers `tooLarge: true` and the client shows no workflows.
 `decodeRoutineCalendarWorkflowsResponse` gives `RoutineCalendar["workflows"]`. Without the capability,
 the desktop with a joined server and the web client do not send the request and show only routines.
-The mobile app has no Schedule page. The released `routine-calendar-v1` response does not change.
+The mobile Schedule screen does not show workflows yet: it reads only the `routine-calendar-v1` route. The released `routine-calendar-v1` response does not change.
 
 The optional `routine-run-command-v1` capability (protocol 9 only) adds
 `POST /v1/admin/routines/run-command` (`agentId`, `routineId`). It answers `command`, the command that
