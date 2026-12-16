@@ -4,6 +4,7 @@ import { type AcpRequest, logEntry, serveFakeAcpAgent } from "../acp-agent";
 const MODELS = [
   { value: "gpt-5.6-sol[context=272k,reasoning=medium,fast=false]", name: "GPT-5.6 Sol" },
   { value: "gpt-5.6-sol[context=272k,reasoning=high,fast=false]", name: "GPT-5.6 Sol High" },
+  { value: "gpt-5.6-sol[context=272k,reasoning=low,fast=false]", name: "GPT-5.6 Sol Low" },
 ];
 
 let current = MODELS[0]?.value ?? "";
@@ -29,19 +30,24 @@ const failNextSet = (request: AcpRequest): boolean => {
   return true;
 };
 
+const sessionSetup = () => ({
+  configOptions: configOptions(),
+  models: {
+    availableModels: MODELS.map((model) => ({ modelId: model.value, name: model.name })),
+    currentModelId: current,
+  },
+});
+
 serveFakeAcpAgent({
   initialize: (request, peer) =>
     peer.reply(request, { protocolVersion: 1, agentCapabilities: { loadSession: true }, authMethods: [] }),
   "session/new": (request, peer) => {
     count += 1;
-    peer.reply(request, {
-      sessionId: `s-${process.pid}-${count}`,
-      configOptions: configOptions(),
-      models: {
-        availableModels: MODELS.map((model) => ({ modelId: model.value, name: model.name })),
-        currentModelId: current,
-      },
-    });
+    peer.reply(request, { sessionId: `s-${process.pid}-${count}`, ...sessionSetup() });
+  },
+  "session/load": (request, peer) => {
+    logEntry({ method: request.method, value: request.params.sessionId ?? "" });
+    peer.reply(request, sessionSetup());
   },
   "session/set_config_option": (request, peer) => {
     const value = request.params.value ?? "";

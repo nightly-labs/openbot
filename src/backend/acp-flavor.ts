@@ -622,6 +622,7 @@ export const CURSOR_ACP_FLAVOR: AcpFlavor = {
   turnFailure: cursorTurnFailure,
   failureCause: (error) => (CURSOR_STREAM_FAILURE.test(errorText(error)) ? "network" : null),
   processWideModel: true,
+  sessionProcesses: true,
   mcpServersLoadWithSession: true,
   enableMcpServers: enableCursorMcpServers,
   serverToolTitle: true,

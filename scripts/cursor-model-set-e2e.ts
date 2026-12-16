@@ -10,8 +10,10 @@ import { installFakeAgent, readJsonl, runTurn, startThread, stopClients, type Tu
 const OUT = resolve(import.meta.dirname, "../.openbot-build/cursor-model-set-e2e");
 const MEDIUM = "gpt-5.6-sol[context=272k,reasoning=medium,fast=false]";
 const HIGH = "gpt-5.6-sol[context=272k,reasoning=high,fast=false]";
+const LOW = "gpt-5.6-sol[context=272k,reasoning=low,fast=false]";
+const SET = "session/set_config_option";
 
-interface SetEntry {
+interface LogEntry {
   method: string;
   value: string;
   failed?: boolean;
@@ -19,7 +21,7 @@ interface SetEntry {
 
 interface Step {
   name: string;
-  sets: SetEntry[];
+  entries: LogEntry[];
   turn?: TurnResult;
 }
 
@@ -52,13 +54,23 @@ try {
   let seen = 0;
   const step = async (name: string, action: () => Promise<TurnResult | undefined>): Promise<Step> => {
     const turn = await action();
-    const all = await readJsonl<SetEntry>(log);
-    const result: Step = { name, sets: all.slice(seen), ...(turn ? { turn } : {}) };
+    const all = await readJsonl<LogEntry>(log);
+    const result: Step = { name, entries: all.slice(seen), ...(turn ? { turn } : {}) };
     seen = all.length;
     report.steps.push(result);
     return result;
   };
-  const values = (entry: Step) => entry.sets.map((set) => set.value);
+  const values = (entry: Step) => entry.entries.filter((logged) => logged.method === SET).map((logged) => logged.value);
+  const reopened = (entry: Step) => entry.entries.some((logged) => logged.method === "session/load");
+  const setsOnlyInNewProcess = async (name: string, thread: string, model: string) => {
+    const turn = await step(name, () => runTurn(client, thread, { model, text: "ping" }));
+    assert.deepEqual(
+      values(turn),
+      reopened(turn) ? [model] : [],
+      "A turn sends a model set only when its session opened again in a new process.",
+    );
+    assert.equal(turn.turn?.reply, `Model: ${model}`, "The turn runs on its own model.");
+  };
 
   let first = "";
   const open = await step("open thread 1 on medium", async () => {
@@ -81,56 +93,61 @@ try {
   });
   assert.deepEqual(values(other), [HIGH], "A thread on another model sets it.");
 
-  const back = await step("turn on thread 1 after thread 2", () =>
-    runTurn(client, first, { model: MEDIUM, text: "ping" }),
-  );
-  assert.deepEqual(values(back), [MEDIUM], "A turn after another thread changed the model sets its own again.");
-  assert.equal(back.turn?.reply, `Model: ${MEDIUM}`, "The turn runs on its own model.");
+  await setsOnlyInNewProcess("turn on thread 1 after thread 2", first, MEDIUM);
 
   await writeFile(failFlag, "");
   const failed = await step("turn on thread 2 with a failed set", () =>
-    runTurn(client, second, { model: HIGH, text: "ping" }).catch((error: unknown) => ({
+    runTurn(client, second, { model: MEDIUM, text: "ping" }).catch((error: unknown) => ({
       reply: "",
       error: error instanceof Error ? error.message : String(error),
       status: null,
     })),
   );
   assert.deepEqual(
-    failed.sets.map((set) => set.failed === true),
+    failed.entries.filter((logged) => logged.method === SET).map((logged) => logged.failed === true),
     [true],
     "The model set of this turn fails.",
   );
   assert.match(failed.turn?.error ?? "", /Invalid model value/, "The turn reports the failure.");
 
   const retried = await step("turn on thread 2 after the failed set", () =>
-    runTurn(client, second, { model: HIGH, text: "ping" }),
+    runTurn(client, second, { model: MEDIUM, text: "ping" }),
   );
-  assert.deepEqual(values(retried), [HIGH], "After a failed set, the next turn sends the set again.");
-  assert.equal(retried.turn?.reply, `Model: ${HIGH}`, "The turn runs on its model.");
+  assert.deepEqual(values(retried), [MEDIUM], "After a failed set, the next turn sends the set again.");
+  assert.equal(retried.turn?.reply, `Model: ${MEDIUM}`, "The turn runs on its model.");
   assert.equal(retried.turn?.status, "completed", "The turn completes.");
 
   await writeFile(reorderFlag, "");
-  const overlap = await step("overlapping turns on thread 1 and thread 2", async () => {
-    const first1 = runTurn(client, first, { model: MEDIUM, text: "ping" });
+  const overlapReplies: string[] = [];
+  const overlap = await step("overlapping model changes on thread 1 and thread 2", async () => {
+    const turn1 = runTurn(client, first, { model: HIGH, text: "ping" });
     await new Promise<void>((resolveWait) => {
       const poll = setInterval(async () => {
-        if ((await readJsonl<SetEntry>(log)).length > seen) {
+        if ((await readJsonl<LogEntry>(log)).slice(seen).some((logged) => logged.method === SET)) {
           clearInterval(poll);
           resolveWait();
         }
       }, 10);
     });
-    const second2 = runTurn(client, second, { model: HIGH, text: "ping" });
-    await Promise.all([first1, second2]);
+    const turn2 = runTurn(client, second, { model: LOW, text: "ping" });
+    for (const turn of await Promise.all([turn1, turn2])) overlapReplies.push(turn.reply);
     return undefined;
   });
-  assert.deepEqual(values(overlap), [MEDIUM, HIGH], "Both turns set their model.");
-  await rm(reorderFlag);
-  const afterOverlap = await step("turn on thread 1 after the overlap", () =>
-    runTurn(client, first, { model: MEDIUM, text: "ping" }),
+  assert.deepEqual(values(overlap).toSorted(), [HIGH, LOW], "Both turns set their model.");
+  assert.deepEqual(
+    overlapReplies,
+    [`Model: ${HIGH}`, `Model: ${LOW}`],
+    "Two threads that change their models at the same time each run on their own model.",
   );
-  assert.deepEqual(values(afterOverlap), [MEDIUM], "After overlapping sets, the next turn sends its set.");
-  assert.equal(afterOverlap.turn?.reply, `Model: ${MEDIUM}`, "The turn runs on its own model.");
+  await rm(reorderFlag);
+
+  await setsOnlyInNewProcess("turn on thread 2 after the overlap", second, LOW);
+  await setsOnlyInNewProcess("turn on thread 1 after the overlap", first, HIGH);
+
+  const again = await step("next turn on thread 1", () => runTurn(client, first, { model: HIGH, text: "ping" }));
+  assert.equal(reopened(again), false, "The session of the thread that ran last keeps its process.");
+  assert.deepEqual(values(again), [], "A turn on the model its process runs on sends no model set.");
+  assert.equal(again.turn?.reply, `Model: ${HIGH}`, "The turn runs on its own model.");
 
   report.passed = true;
 } finally {

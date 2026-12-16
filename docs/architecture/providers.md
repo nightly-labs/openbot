@@ -1520,6 +1520,14 @@ hooks, rules, MCP and permission files there and in the CLI config folder, and t
 `.workspace-trusted` and `mcp-approvals.json` files in each folder in `projects`. Migration 24 adds
 `cursor` to `projection_provider_sessions`.
 
+The Cursor CLI keeps one model for its whole process (`processWideModel`), not one for each session.
+So each Cursor session runs in a `cursor-agent` process of its own (`sessionProcesses`). In one shared
+process, a turn set its model and another agent's turn changed it before the first prompt ran, so the
+first agent ran on the other agent's model (#30362). An idle session closes with its process and
+loads again in a new one (`session/load`). `AcpConfiguration` remembers the model of each process
+connection, so a turn sends `session/set_config_option` only when the model of its process changes
+(#3800).
+
 The CLI holds one sign-in for each computer user: `auth.json` in a fixed folder, or the login
 Keychain on macOS, and `CURSOR_CONFIG_DIR` moves only its settings. So a Cursor account after the
 first is not a home folder but one Cursor API key (`ProviderKeyAccountSupport` in
