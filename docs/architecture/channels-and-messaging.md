@@ -991,6 +991,10 @@ transport for its events. `messaging-types.ts` is the seam; the core never reads
   key prefixes and JWTs; a registered secret only as a whole token, so a saved value inside a word,
   an email address or a domain stays, because a match inside a word hides normal text; labeled
   passwords that are not registered and email addresses stay).
+  `messaging_change_post` goes the same way to the adapter's `changePost`. In a turn that serves an
+  external chat (`MailboxStore.externalChatOrigins`, also through teammates), each origin must be of
+  the same connection, and its author must have Manage Threads in the place (`canChangePosts`).
+  A turn of a linked thread with no origin is refused.
   A `messaging_history` call that names a connection and a place goes the same way
   (`isMessagingOutboundCall`): `MessagingService` reads the adapter's `recent` only for a place that
   `places` lists. `outboundTool` refuses this read in a thread that has a messaging link, and in a
@@ -1084,8 +1088,11 @@ the token and does the platform work for the hosts:
   the install again.
 - **Calls.** After `ready`, Signal sends the socket a `discord-session` token. The host's adapter
   (`discord-driver.ts`) sends typed operations (`DiscordApiRequest`: post, edit, delete, react, list
-  messages, names, a private reply to a button press, upload) to `POST /v1/discord/api` with that
-  bearer. Signal accepts an operation only for a guild routed to that socket, and only for a channel
+  messages, names, a private reply to a button press, upload, change or delete a thread, and the
+  permissions of a member in a channel) to `POST /v1/discord/api` with that bearer. `updateThread`
+  and `deleteThread` read the channel first and change only a thread (types 10 to 12) of the routed
+  guild; a pin needs a forum or media parent. `memberPermissions` computes the member's permissions
+  from the guild owner, the roles and the overwrites of the channel, or of the thread's parent. Signal accepts an operation only for a guild routed to that socket, and only for a channel
   of that guild, and makes the call with `@discordjs/rest`. A new text post allows only user mentions,
   so it pings each user that it mentions, never a role or `@everyone`. Other posts and edits ping
   nobody. Attachments are signed CDN addresses, which the host downloads directly.

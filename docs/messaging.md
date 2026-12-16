@@ -359,6 +359,27 @@ routine prompt, for example "post the summary to #bot-inflow on Discord".
 - Discord listing needs a Signal that knows the `listChannels` call. An older Signal refuses it
   with `invalid_request`; posting works with any Signal.
 
+## Discord forum posts that an agent changes
+
+`openbot.messaging_change_post` changes a forum post or a thread of a connected Discord server.
+`place` is the ID of the post. `action` is `rename` (with `name`, at most 100 characters), `lock`,
+`unlock`, `close`, `reopen`, `pin`, `unpin` (forum posts only) or `delete`. A delete removes the post
+and all its messages, and cannot be undone.
+
+- The OpenBot user's own chats, channels and routines can change any post that the bot can change.
+- In a turn that answers a Discord message, also through a teammate, each person who asked must
+  have **Manage Threads** in that place. Signal reads the person's roles and the permissions of the
+  forum. The server owner and an administrator always have it. A person of another connection
+  cannot ask.
+- A workflow with a Discord trigger runs its agent as a routine. The member check does not apply to
+  it.
+- A name is redacted before it leaves this computer.
+- Signal changes only a thread of the linked Discord server, never a channel. A change to a closed
+  post reopens it for the change and closes it again.
+- The bot needs **Manage Threads**. A new install asks for it. A Discord server that installed
+  OpenBot before needs a Discord admin to give it to the OpenBot role in **Server Settings → Roles**.
+- An older Signal refuses the call with `invalid_request`.
+
 ## Limits
 
 These limits are for Slack. Discord's are in [apps/discord-app/README.md](../apps/discord-app/README.md#limits-of-discord),

@@ -1,4 +1,5 @@
 import { open, rm } from "node:fs/promises";
+import { DISCORD_MANAGE_THREADS } from "@openbot/contracts/discord-app";
 import {
   DISCORD_LIST_MESSAGES_LIMIT,
   DISCORD_MESSAGE_TEXT_LIMIT,
@@ -11,6 +12,7 @@ import {
   decodeDiscordHistory,
   decodeDiscordMessageId,
   decodeDiscordName,
+  decodeDiscordPermissions,
   decodeDiscordRoles,
 } from "@openbot/contracts/signal-protocol/discord-api";
 import { sourceText } from "@openbot/i18n/source";
@@ -30,8 +32,10 @@ import type {
   MessagingDriverOptions,
   MessagingIngress,
   MessagingPlaces,
+  PostChange,
   RecentMessages,
   StatusReaction,
+  ThreadChange,
 } from "../messaging-types";
 import { DiscordApiError, MessagingAdapterError } from "../messaging-types";
 import {
@@ -498,6 +502,23 @@ class DiscordAdapter implements MessagingAdapter {
     return /^[0-9]+$/.test(userId) ? `<@${userId}>` : userId;
   }
 
+  changePost(placeId: string, change: PostChange): Effect.Effect<void, MessagingAdapterError> {
+    const thread = { guildId: this.#guildId, channelId: placeId };
+    return this.#call(
+      change.action === "delete"
+        ? { op: "deleteThread", ...thread }
+        : { op: "updateThread", ...thread, ...threadEdit(change) },
+      ignoreAnswer,
+    );
+  }
+
+  canChangePosts(placeId: string, userId: string): Effect.Effect<boolean, MessagingAdapterError> {
+    return this.#call(
+      { op: "memberPermissions", guildId: this.#guildId, channelId: placeId, userId },
+      decodeDiscordPermissions,
+    ).pipe(Effect.map((permissions) => (permissions & DISCORD_MANAGE_THREADS) === DISCORD_MANAGE_THREADS));
+  }
+
   #call<A>(
     request: DiscordApiRequest,
     decode: (value: unknown) => A,
@@ -531,6 +552,24 @@ export function discordDriver(options: { ingress?: MessagingIngress } = {}): Mes
       return new DiscordTransport(options.ingress, identity.workspaceId);
     },
   };
+}
+
+function threadEdit(
+  change: ThreadChange,
+): Pick<Extract<DiscordApiRequest, { op: "updateThread" }>, "name" | "locked" | "archived" | "pinned"> {
+  switch (change.action) {
+    case "rename":
+      return { name: change.name };
+    case "lock":
+    case "unlock":
+      return { locked: change.action === "lock" };
+    case "close":
+    case "reopen":
+      return { archived: change.action === "close" };
+    case "pin":
+    case "unpin":
+      return { pinned: change.action === "pin" };
+  }
 }
 
 function buttons(body: MessageBody): DiscordButton[] {

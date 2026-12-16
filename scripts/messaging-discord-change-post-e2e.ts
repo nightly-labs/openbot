@@ -1,0 +1,566 @@
+import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { DISCORD_BOT_PERMISSIONS, DISCORD_MANAGE_THREADS } from "@openbot/contracts/discord-app";
+import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
+import type { DiscordApiErrorCode, DiscordApiRequest } from "@openbot/contracts/signal-protocol/discord-api";
+import { registerSecretValue } from "@openbot/logging";
+import { Effect } from "effect";
+import {
+  type DiscordRestRequest,
+  type DiscordTransport,
+  DiscordTransportError,
+  decodeDiscordApiRequest,
+  makeDiscordApi,
+} from "../remote/api/src/discord-api";
+import { DiscordState } from "../remote/api/src/discord-events";
+import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { AgentService } from "../src/backend/agent-service";
+import { AgentStore } from "../src/backend/agent-store";
+import { runCauseEffect } from "../src/backend/effect-boundary";
+import { MailboxStore } from "../src/backend/mailbox-store";
+import { discordDriver } from "../src/backend/messaging/discord/discord-driver";
+import { type MessagingCredentials, MessagingService } from "../src/backend/messaging/messaging-service";
+import { MessagingThreads } from "../src/backend/messaging/messaging-threads";
+import {
+  DiscordApiError,
+  MessagingAdapterError,
+  type MessagingIngress,
+} from "../src/backend/messaging/messaging-types";
+import { OpenBotDatabase } from "../src/backend/openbot-database";
+import { SidebarLayoutStore } from "../src/backend/sidebar-layout-store";
+
+const OUT = resolve(import.meta.dirname, "../.openbot-build/messaging-discord-change-post-e2e");
+const REPORT = join(OUT, "report.json");
+const root = await mkdtemp(join(tmpdir(), "openbot-messaging-discord-change-post-"));
+const userData = join(root, "user-data");
+const home = join(root, "home");
+const APP = "300000000000000001";
+const GUILD = "100000000000000001";
+const OTHER_GUILD = "100000000000000002";
+const FORUM = "110000000000000001";
+const TEXT = "110000000000000002";
+const POST = "120000000000000001";
+const ARCHIVED_POST = "120000000000000002";
+const TEXT_THREAD = "120000000000000003";
+const OTHER_GUILD_POST = "120000000000000004";
+const DOOMED_POST = "120000000000000005";
+const MOD_ROLE = "130000000000000001";
+const HELPER_ROLE = "130000000000000002";
+const ADMIN_ROLE = "130000000000000003";
+const OWNER = "140000000000000001";
+const MOD = "140000000000000002";
+const HELPER = "140000000000000003";
+const MEMBER = "140000000000000004";
+const DENIED_MOD = "140000000000000005";
+const ADMIN = "140000000000000006";
+const AGENT = "agent-change-post-e2e";
+const SECRET = "change-post-secret-6b1e0c9a";
+registerSecretValue(SECRET);
+
+const VIEW_AND_SEND = (1n << 10n) | (1n << 11n);
+const MANAGE_THREADS = (1n << 34n).toString();
+
+interface Step {
+  name: string;
+  passed: boolean;
+  detail?: unknown;
+  error?: string;
+}
+
+const report: { steps: Step[]; passed: boolean; unverified: string[] } = {
+  steps: [],
+  passed: false,
+  unverified: [
+    "Discord itself: a fake REST client keeps the channels, so Discord's own checks of a thread change are not run.",
+    "An agent turn: the check calls the tool as the tool router does, and no provider runs.",
+    "A Discord member who has a timeout: Signal does not remove the permissions of a timeout.",
+  ],
+};
+
+async function step(name: string, run: () => Promise<unknown>): Promise<void> {
+  const entry: Step = { name, passed: false };
+  report.steps.push(entry);
+  try {
+    entry.detail = await run();
+    entry.passed = true;
+  } catch (error) {
+    entry.error = error instanceof Error ? error.message : String(error);
+    throw error;
+  }
+}
+
+const unused = () => Effect.die(new Error("Not used by this check."));
+const browser: AgentBrowserHost = {
+  listTabs: () => [],
+  toolCanUseTab: () => false,
+  beginTakeover: unused,
+  endTakeover: () => {},
+  userControlTabFor: () => null,
+  awaitUserControlRelease: unused,
+  resolveUploadTarget: unused,
+  handleDynamicTool: unused,
+  onChanged: () => () => {},
+  onControlChanged: () => () => {},
+  onDocumentChanged: () => () => {},
+  clearControls: () => {},
+  endControl: () => {},
+  close: () => Effect.void,
+  clearAgentSession: () => Effect.void,
+  shareTab: () => undefined,
+  unshareThread: () => undefined,
+  agentTab: () => null,
+};
+
+interface FakeChannel {
+  id: string;
+  guild_id: string;
+  type: number;
+  name: string;
+  parent_id?: string;
+  flags?: number;
+  thread_metadata?: { archived: boolean; locked: boolean };
+  permission_overwrites?: { id: string; type: number; allow: string; deny: string }[];
+}
+
+const channels = new Map<string, FakeChannel>();
+function thread(id: string, parent: string, guild = GUILD, archived = false): FakeChannel {
+  return {
+    id,
+    guild_id: guild,
+    type: 11,
+    name: `post ${id.slice(-1)}`,
+    parent_id: parent,
+    flags: 0,
+    thread_metadata: { archived, locked: false },
+  };
+}
+for (const channel of [
+  {
+    id: FORUM,
+    guild_id: GUILD,
+    type: 15,
+    name: "help",
+    permission_overwrites: [
+      { id: HELPER_ROLE, type: 0, allow: MANAGE_THREADS, deny: "0" },
+      { id: DENIED_MOD, type: 1, allow: "0", deny: MANAGE_THREADS },
+    ],
+  },
+  { id: TEXT, guild_id: GUILD, type: 0, name: "general" },
+  thread(POST, FORUM),
+  thread(ARCHIVED_POST, FORUM, GUILD, true),
+  thread(TEXT_THREAD, TEXT),
+  thread(OTHER_GUILD_POST, FORUM, OTHER_GUILD),
+  thread(DOOMED_POST, FORUM),
+])
+  channels.set(channel.id, channel);
+
+const members = new Map<string, string[]>([
+  [OWNER, []],
+  [MOD, [MOD_ROLE]],
+  [HELPER, [HELPER_ROLE]],
+  [MEMBER, []],
+  [DENIED_MOD, [MOD_ROLE]],
+  [ADMIN, [ADMIN_ROLE]],
+]);
+const guild = {
+  id: GUILD,
+  owner_id: OWNER,
+  roles: [
+    { id: GUILD, permissions: VIEW_AND_SEND.toString() },
+    { id: MOD_ROLE, permissions: MANAGE_THREADS },
+    { id: HELPER_ROLE, permissions: "0" },
+    { id: ADMIN_ROLE, permissions: (1n << 3n).toString() },
+  ],
+};
+
+const hostRequests: DiscordApiRequest[] = [];
+const writes: { method: string; route: string; body?: unknown }[] = [];
+
+function applyPatch(channel: FakeChannel, body: DynamicRecord) {
+  const metadata = channel.thread_metadata ?? { archived: false, locked: false };
+  const others = Object.keys(body).filter((key) => key !== "archived");
+  if (metadata.archived && body.archived !== false && others.length)
+    return Effect.fail(new DiscordTransportError({ status: 400 }));
+  if (typeof body.name === "string") channel.name = body.name;
+  if (typeof body.flags === "number") channel.flags = body.flags;
+  if (typeof body.locked === "boolean") metadata.locked = body.locked;
+  if (typeof body.archived === "boolean") metadata.archived = body.archived;
+  channel.thread_metadata = metadata;
+  return Effect.succeed(structuredClone(channel));
+}
+
+const rest: DiscordTransport = {
+  request: (input: DiscordRestRequest) =>
+    Effect.suspend<unknown, DiscordTransportError, never>(() => {
+      const channelRoute = /^\/channels\/([0-9]+)$/u.exec(input.route);
+      const channel = channelRoute?.[1] ? channels.get(channelRoute[1]) : undefined;
+      if (input.method !== "GET") writes.push({ method: input.method, route: input.route, body: input.body });
+      if (channelRoute && !channel) return Effect.fail(new DiscordTransportError({ status: 404 }));
+      if (channel && input.method === "GET") return Effect.succeed(structuredClone(channel));
+      if (channel && input.method === "PATCH") return applyPatch(channel, record(input.body));
+      if (channel && input.method === "DELETE") {
+        channels.delete(channel.id);
+        return Effect.succeed(structuredClone(channel));
+      }
+      if (input.method === "GET" && input.route === `/guilds/${GUILD}`) return Effect.succeed(structuredClone(guild));
+      const member = /^\/guilds\/[0-9]+\/members\/([0-9]+)$/u.exec(input.route)?.[1];
+      const roles = member ? members.get(member) : undefined;
+      if (input.method === "GET" && roles) return Effect.succeed({ roles });
+      return Effect.fail(new DiscordTransportError({ status: 404 }));
+    }),
+};
+
+const signal = new DiscordState(APP);
+const gateway = (t: string, d: unknown): Parameters<DiscordState["handle"]>[0] =>
+  JSON.parse(JSON.stringify({ op: 0, s: 1, t, d }));
+signal.handle(
+  gateway("READY", {
+    v: 10,
+    user: { id: APP, username: "OpenBot", bot: true },
+    application: { id: APP, flags: 0 },
+    guilds: [{ id: GUILD, unavailable: true }],
+    session_id: "session",
+    resume_gateway_url: "wss://gateway.discord.gg",
+    shard: [0, 1],
+  }),
+);
+signal.handle(gateway("GUILD_CREATE", { id: GUILD, name: "Help desk", channels: [] }));
+const signalApi = makeDiscordApi(rest, signal);
+
+const ingress: MessagingIngress = {
+  acquire: () => () => {},
+  state: () => "online",
+  onState: () => () => {},
+  handle: () => {},
+  telegram: { available: () => false, call: unused, download: unused, upload: unused },
+  reconnect: () => {},
+  onDiscordRoutes: () => () => {},
+  onLinkedRoutes: () => () => {},
+  discord: (request, decode) => {
+    hostRequests.push(request);
+    const decoded = decodeDiscordApiRequest(JSON.parse(JSON.stringify(request)));
+    const refused = (code: DiscordApiErrorCode) =>
+      Effect.fail(new MessagingAdapterError({ cause: new DiscordApiError(request.op, code) }));
+    if (!decoded) return refused("invalid_request");
+    return signalApi.call(decoded, null).pipe(
+      Effect.map((result) => decode(JSON.parse(JSON.stringify(result)))),
+      Effect.catch((failure) => refused(failure.code)),
+    );
+  },
+};
+
+const values = new Map<string, Record<string, string>>();
+const credentials: MessagingCredentials = {
+  keys: () => [...values.keys()],
+  status: (connectionId) => (values.has(connectionId) ? "saved" : "missing"),
+  get: (connectionId) => values.get(connectionId) ?? null,
+  set: (connectionId, value) => Effect.sync(() => void values.set(connectionId, value)),
+  clear: (connectionId) => Effect.sync(() => void values.delete(connectionId)),
+  retain: () => Effect.void,
+};
+
+async function boot<T>(use: (threads: MessagingThreads, mailbox: MailboxStore) => Promise<T>): Promise<T> {
+  const database = new OpenBotDatabase(userData);
+  const store = new AgentStore(userData, home, database);
+  const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
+  const sidebar = new SidebarLayoutStore(join(userData, "sidebar-layout.json"));
+  await runCauseEffect(sidebar.initialize());
+  await runCauseEffect(store.initialize());
+  await runCauseEffect(mailbox.initialize());
+  const agents = new AgentService({ store, mailbox, browser, sidebarLayout: sidebar });
+  const threads = new MessagingThreads(store.database, mailbox, {
+    schedule: () => {},
+    queueChanged: () => {},
+    busy: () => false,
+    laneBusy: () => false,
+    interrupt: unused,
+    forgetThread: () => Effect.void,
+    ownChat: () => false,
+    appendSystemMessage: () => {},
+    contextSession: () => null,
+    progressUpdates: () => null,
+  });
+  const messaging = new MessagingService({
+    threads,
+    agents: {
+      listAgents: () => agents.listAgents(),
+      respondToApproval: (input) => agents.respondToApproval(input),
+      approvalExecutionThreadId: (requestId) => agents.approvalExecutionThreadId(requestId),
+      onEvent: () => () => {},
+      createAgentProfile: (input) => agents.createAgentProfile(input),
+      createMemory: (input) => agents.createMemory(input),
+      ensureDeletable: (agentId) => agents.ensureAgentDeletable(agentId),
+      deleteAgent: (agentId) => agents.deleteAgent(agentId),
+      sidebarChatIds: () => agents.sidebarChatIds(),
+    },
+    credentials,
+    drivers: [discordDriver({ ingress })],
+    downloadsRoot: join(userData, "messaging-downloads"),
+    ingress,
+    sidebar,
+  });
+  await runCauseEffect(messaging.start());
+  try {
+    return await use(threads, mailbox);
+  } finally {
+    await runCauseEffect(messaging.stop());
+    await runCauseEffect(agents.stop());
+    database.close();
+  }
+}
+
+function record(value: unknown): DynamicRecord {
+  assert.ok(isDynamicRecord(value), "The value is not an object.");
+  return value;
+}
+
+const OWNER_TURN = { threadId: "thread-owner-e2e", turnId: "turn-owner-e2e" };
+
+async function change(
+  threads: MessagingThreads,
+  args: DynamicRecord,
+  turn: { threadId: string; turnId: string } = OWNER_TURN,
+) {
+  const before = { requests: hostRequests.length, writes: writes.length };
+  const response = await runCauseEffect(
+    threads.outboundTool(AGENT, turn, "messaging_change_post", args, () => Effect.succeed([])),
+  );
+  return {
+    success: response.success,
+    result: record(JSON.parse(response.contentItems[0]?.text ?? "{}")),
+    requests: hostRequests.slice(before.requests),
+    writes: writes.slice(before.writes),
+  };
+}
+
+function post(id: string): FakeChannel {
+  const found = channels.get(id);
+  assert.ok(found, `The post ${id} is missing.`);
+  return found;
+}
+
+try {
+  await boot(async (threads) => {
+    const connection = threads.store.ensureConnection("discord", GUILD, "Help desk");
+    threads.store.updateConnection(connection.connectionId, { enabled: true });
+    await runCauseEffect(
+      credentials.set(connection.connectionId, { guildId: GUILD, guildName: "Help desk", appId: APP }),
+    );
+  });
+
+  await boot(async (threads, mailbox) => {
+    const connection = threads.store.connections()[0]?.connectionId ?? "";
+    assert.ok(connection, "The Discord connection is missing.");
+
+    await step("the install asks Discord for Manage Threads", async () => {
+      const permissions = BigInt(DISCORD_BOT_PERMISSIONS);
+      assert.equal(permissions & DISCORD_MANAGE_THREADS, DISCORD_MANAGE_THREADS);
+      return { permissions: DISCORD_BOT_PERMISSIONS };
+    });
+
+    await step("the OpenBot user renames a post, and a secret in the name is masked", async () => {
+      const sent = await change(threads, { connection, place: POST, action: "rename", name: `Fixed: ${SECRET}` });
+      assert.ok(sent.success, JSON.stringify(sent.result));
+      assert.deepEqual(sent.result, { changed: "rename" });
+      assert.deepEqual(sent.writes, [
+        { method: "PATCH", route: `/channels/${POST}`, body: { name: "Fixed: [redacted]" } },
+      ]);
+      assert.equal(post(POST).name, "Fixed: [redacted]");
+      assert.ok(!JSON.stringify(sent.requests).includes(SECRET), "A secret reached Signal.");
+      return { name: post(POST).name };
+    });
+
+    await step("lock, unlock, close, reopen, pin and unpin each send one change", async () => {
+      const expected: [string, DynamicRecord][] = [
+        ["lock", { locked: true }],
+        ["unlock", { locked: false }],
+        ["close", { archived: true }],
+        ["reopen", { archived: false }],
+        ["pin", { flags: 2 }],
+        ["unpin", { flags: 0 }],
+      ];
+      for (const [action, body] of expected) {
+        const sent = await change(threads, { connection, place: POST, action });
+        assert.ok(sent.success, `${action}: ${JSON.stringify(sent.result)}`);
+        assert.deepEqual(sent.writes, [{ method: "PATCH", route: `/channels/${POST}`, body }], action);
+      }
+      return { actions: expected.map(([action]) => action) };
+    });
+
+    await step("a change to a closed post reopens it for the change and closes it again", async () => {
+      const sent = await change(threads, { connection, place: ARCHIVED_POST, action: "lock" });
+      assert.ok(sent.success, JSON.stringify(sent.result));
+      assert.deepEqual(
+        sent.writes.map((write) => write.body),
+        [{ locked: true, archived: false }, { archived: true }],
+      );
+      const renamed = await change(threads, { connection, place: ARCHIVED_POST, action: "rename", name: "Solved" });
+      assert.ok(renamed.success, JSON.stringify(renamed.result));
+      assert.deepEqual(
+        renamed.writes.map((write) => write.body),
+        [{ name: "Solved", archived: false }, { archived: true }],
+      );
+      assert.equal(post(ARCHIVED_POST).thread_metadata?.archived, true);
+      assert.equal(post(ARCHIVED_POST).name, "Solved");
+      return { archived: true };
+    });
+
+    await step("Signal refuses a channel that is not a thread, and changes nothing", async () => {
+      for (const action of ["delete", "lock"]) {
+        const sent = await change(threads, { connection, place: TEXT, action });
+        assert.equal(sent.success, false, `${action} changed a text channel.`);
+        assert.deepEqual(sent.writes, [], `${action} reached Discord.`);
+        assert.match(String(sent.result.error), /must be a forum post or a thread/u);
+      }
+      assert.ok(channels.has(TEXT), "The text channel was deleted.");
+      return { refused: 2 };
+    });
+
+    await step("pin works only on a forum post", async () => {
+      const sent = await change(threads, { connection, place: TEXT_THREAD, action: "pin" });
+      assert.equal(sent.success, false);
+      assert.deepEqual(sent.writes, []);
+      return sent.result;
+    });
+
+    await step("Signal refuses a post of another Discord server", async () => {
+      const sent = await change(threads, { connection, place: OTHER_GUILD_POST, action: "delete" });
+      assert.equal(sent.success, false);
+      assert.deepEqual(sent.writes, []);
+      assert.ok(channels.has(OTHER_GUILD_POST));
+      assert.match(String(sent.result.error), /Manage Threads permission/u);
+      return sent.result;
+    });
+
+    await step("wrong arguments are refused before Signal", async () => {
+      const cases: DynamicRecord[] = [
+        { connection, place: POST, action: "rename" },
+        { connection, place: POST, action: "lock", name: "x" },
+        { connection, place: POST, action: "archive" },
+        { connection, place: POST, action: "rename", name: "n".repeat(101) },
+        { connection, place: POST, action: "rename", name: "   " },
+        { connection: "no-such-connection", place: POST, action: "lock" },
+      ];
+      for (const args of cases) {
+        const sent = await change(threads, args);
+        assert.equal(sent.success, false, `Accepted ${JSON.stringify(args).slice(0, 80)}`);
+        assert.equal(sent.requests.length, 0, "A refused call reached Signal.");
+      }
+      return { refused: cases.length };
+    });
+
+    const link = threads.store.ensureLink({
+      connectionId: connection,
+      agentId: "agent-orchestrator-e2e",
+      platformChannelId: POST,
+      threadKey: "conversation-e2e",
+      isDirect: false,
+      title: "help",
+    });
+    let turns = 0;
+    async function askedBy(authorId: string, linkId = link.linkId) {
+      turns += 1;
+      const turnId = `turn-asked-${turns}`;
+      const receipt = await runCauseEffect(
+        mailbox.enqueue({
+          sender: { kind: "agent", agentId: "agent-orchestrator-e2e" },
+          recipientAgentIds: [AGENT],
+          text: "Lock the post.",
+          messagingReturn: { linkId, authorId, authorName: "Member", platformMessageId: `m${turns}` },
+        }),
+      );
+      const delivery = receipt.deliveries[0];
+      assert.ok(delivery, "The request made no delivery.");
+      await runCauseEffect(mailbox.markStarting(delivery.id));
+      await runCauseEffect(mailbox.markRunning(delivery.id, turnId));
+      return { threadId: `thread-teammate-${turns}`, turnId };
+    }
+
+    await step("in a Discord chat, a member without Manage Threads cannot change a post", async () => {
+      for (const authorId of [MEMBER, DENIED_MOD]) {
+        const sent = await change(threads, { connection, place: POST, action: "lock" }, await askedBy(authorId));
+        assert.equal(sent.success, false, `${authorId} locked the post.`);
+        assert.deepEqual(sent.writes, [], "The change reached Discord.");
+        assert.match(String(sent.result.error), /does not have Manage Threads/u);
+      }
+      return { refused: [MEMBER, DENIED_MOD] };
+    });
+
+    await step(
+      "in a Discord chat, a moderator, a forum helper, the admin and the owner can change a post",
+      async () => {
+        for (const authorId of [MOD, HELPER, ADMIN, OWNER]) {
+          const sent = await change(threads, { connection, place: POST, action: "lock" }, await askedBy(authorId));
+          assert.ok(sent.success, `${authorId}: ${JSON.stringify(sent.result)}`);
+          assert.equal(sent.writes.length, 1);
+        }
+        return { allowed: [MOD, HELPER, ADMIN, OWNER] };
+      },
+    );
+
+    await step("the chat turn of a linked thread with no known person changes nothing", async () => {
+      const sent = await change(
+        threads,
+        { connection, place: POST, action: "delete" },
+        { threadId: link.threadId, turnId: "turn-linked-unknown" },
+      );
+      assert.equal(sent.success, false);
+      assert.equal(sent.requests.length, 0);
+      return sent.result;
+    });
+
+    await step("a person of another connection cannot change a post of this server", async () => {
+      const other = threads.store.ensureConnection("discord", OTHER_GUILD, "Elsewhere");
+      const otherLink = threads.store.ensureLink({
+        connectionId: other.connectionId,
+        agentId: "agent-orchestrator-e2e",
+        platformChannelId: OTHER_GUILD_POST,
+        threadKey: "elsewhere-e2e",
+        isDirect: false,
+        title: "elsewhere",
+      });
+      const sent = await change(
+        threads,
+        { connection, place: POST, action: "delete" },
+        await askedBy(OWNER, otherLink.linkId),
+      );
+      assert.equal(sent.success, false);
+      assert.equal(sent.requests.length, 0);
+      assert.ok(channels.has(POST));
+      return sent.result;
+    });
+
+    await step("a moderator deletes a post", async () => {
+      const sent = await change(threads, { connection, place: DOOMED_POST, action: "delete" }, await askedBy(MOD));
+      assert.ok(sent.success, JSON.stringify(sent.result));
+      assert.deepEqual(sent.writes, [{ method: "DELETE", route: `/channels/${DOOMED_POST}`, body: undefined }]);
+      assert.equal(channels.has(DOOMED_POST), false);
+      return sent.result;
+    });
+  });
+
+  await step("Signal refuses an invalid thread change that a host sends", async () => {
+    const base = { op: "updateThread", guildId: GUILD, channelId: POST };
+    assert.ok(decodeDiscordApiRequest({ ...base, locked: true }), "A valid change was refused.");
+    for (const request of [
+      base,
+      { ...base, name: "" },
+      { ...base, name: "n".repeat(101) },
+      { ...base, locked: true, flags: 2 },
+      { op: "deleteThread", guildId: GUILD, channelId: POST, name: "x" },
+      { op: "memberPermissions", guildId: GUILD, channelId: POST },
+    ])
+      assert.equal(decodeDiscordApiRequest(request), null, `Signal accepted ${JSON.stringify(request).slice(0, 120)}`);
+    return { refused: 6 };
+  });
+
+  report.passed = true;
+} finally {
+  mkdirSync(OUT, { recursive: true });
+  writeFileSync(REPORT, `${JSON.stringify(report, null, 2)}\n`);
+  await rm(root, { recursive: true, force: true });
+}
+process.stdout.write(`Discord change post check passed. Report: ${REPORT}\n`);

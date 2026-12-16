@@ -14,6 +14,8 @@ export const DISCORD_ATTACHMENTS_LIMIT = 10;
 
 export const DISCORD_ROLES_LIMIT = 250;
 
+export const DISCORD_THREAD_NAME_LIMIT = 100;
+
 export const DISCORD_QUOTE_TEXT_LIMIT = 4_000;
 
 const QUOTE_DECODE_LIMIT = 8_000;
@@ -141,6 +143,17 @@ export type DiscordApiRequest =
   | { op: "listChannels"; guildId: string }
   | { op: "listRoles"; guildId: string }
   | { op: "interactionReply"; guildId: string; interactionId: string; content: string }
+  | {
+      op: "updateThread";
+      guildId: string;
+      channelId: string;
+      name?: string | undefined;
+      locked?: boolean | undefined;
+      archived?: boolean | undefined;
+      pinned?: boolean | undefined;
+    }
+  | { op: "deleteThread"; guildId: string; channelId: string }
+  | { op: "memberPermissions"; guildId: string; channelId: string; userId: string }
   | {
       op: "upload";
       guildId: string;
@@ -380,6 +393,12 @@ export function decodeDiscordRoles(value: unknown): DiscordRoleSummary[] {
     const item = record(entry);
     return { id: snowflake(item.id), name: text(item.name) };
   });
+}
+
+export function decodeDiscordPermissions(value: unknown): bigint {
+  const permissions = text(record(value).permissions);
+  if (!/^[0-9]{1,30}$/u.test(permissions)) invalid();
+  return BigInt(permissions);
 }
 
 export function decodeDiscordApiError(value: unknown): DiscordApiErrorBody["error"] | null {

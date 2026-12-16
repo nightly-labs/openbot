@@ -7,6 +7,7 @@ import {
   DISCORD_LIST_MESSAGES_LIMIT,
   DISCORD_MESSAGE_TEXT_LIMIT,
   DISCORD_ROLES_LIMIT,
+  DISCORD_THREAD_NAME_LIMIT,
   type DiscordApiErrorCode,
   type DiscordApiRequest,
   type DiscordButton,
@@ -128,6 +129,24 @@ const discordApiRequestSchema = z.discriminatedUnion("op", [
     interactionId: snowflakeSchema,
     content: contentSchema,
   }),
+  z
+    .strictObject({
+      op: z.literal("updateThread"),
+      guildId: snowflakeSchema,
+      channelId: snowflakeSchema,
+      name: z.string().trim().min(1).max(DISCORD_THREAD_NAME_LIMIT).optional(),
+      locked: z.boolean().optional(),
+      archived: z.boolean().optional(),
+      pinned: z.boolean().optional(),
+    })
+    .refine((request) => Object.keys(threadChanges(request)).length > 0),
+  z.strictObject({ op: z.literal("deleteThread"), guildId: snowflakeSchema, channelId: snowflakeSchema }),
+  z.strictObject({
+    op: z.literal("memberPermissions"),
+    guildId: snowflakeSchema,
+    channelId: snowflakeSchema,
+    userId: snowflakeSchema,
+  }),
   z.strictObject({
     op: z.literal("upload"),
     guildId: snowflakeSchema,
@@ -188,6 +207,7 @@ type DiscordApiResult =
   | { messages: DiscordHistoryMessage[] }
   | DiscordChannelList
   | { roles: DiscordRoleSummary[] }
+  | { permissions: string }
   | Record<string, never>;
 
 export interface DiscordApi {
@@ -227,6 +247,22 @@ const activeThreadsSchema = z.object({
   members: z.array(z.object({ id: snowflakeSchema.optional() })).optional(),
 });
 const rolesSchema = z.array(z.object({ id: snowflakeSchema, permissions: permissionsSchema }));
+const threadSchema = z.object({
+  id: snowflakeSchema,
+  guild_id: snowflakeSchema.optional(),
+  type: z.number().int(),
+  parent_id: snowflakeSchema.nullish(),
+  flags: z.number().int().nonnegative().optional(),
+  thread_metadata: z.object({ archived: z.boolean() }).optional(),
+});
+const placeSchema = z.object({
+  id: snowflakeSchema,
+  guild_id: snowflakeSchema.optional(),
+  type: z.number().int(),
+  parent_id: snowflakeSchema.nullish(),
+  permission_overwrites: z.array(overwriteSchema).optional(),
+});
+const guildSchema = z.object({ owner_id: snowflakeSchema, roles: rolesSchema });
 const namedRolesSchema = z.array(
   z.object({
     id: snowflakeSchema,
@@ -238,6 +274,10 @@ const namedRolesSchema = z.array(
 const botMemberSchema = z.object({ roles: z.array(snowflakeSchema) });
 const POSTABLE_CHANNEL_TYPES = new Set([0, 5]);
 const PRIVATE_THREAD_TYPE = 12;
+const THREAD_TYPES = new Set([10, 11, PRIVATE_THREAD_TYPE]);
+const FORUM_TYPES = new Set([15, 16]);
+const PINNED_THREAD_FLAG = 1 << 1;
+const ALL_PERMISSIONS = (1n << 64n) - 1n;
 const ADMINISTRATOR = 1n << 3n;
 const VIEW_CHANNEL = 1n << 10n;
 const SEND_MESSAGES = 1n << 11n;
@@ -320,6 +360,20 @@ function fromTransport(error: DiscordTransportError): DiscordApiFailure {
   return failure(502, "discord_failed");
 }
 
+function threadChanges(request: {
+  name?: string | undefined;
+  locked?: boolean | undefined;
+  archived?: boolean | undefined;
+  pinned?: boolean | undefined;
+}) {
+  return {
+    ...(request.name !== undefined ? { name: request.name } : {}),
+    ...(request.locked !== undefined ? { locked: request.locked } : {}),
+    ...(request.archived !== undefined ? { archived: request.archived } : {}),
+    ...(request.pinned !== undefined ? { pinned: request.pinned } : {}),
+  };
+}
+
 function components(buttons: DiscordButton[]) {
   return buttons.length === 0
     ? []
@@ -364,6 +418,83 @@ export function makeDiscordApi(transport: DiscordTransport, state: DiscordState)
     const channel = { guildId, name: fetched.name ?? "" };
     state.rememberChannel(channelId, guildId, channel.name);
     return channel;
+  });
+
+  const guildPlace = <A extends { guild_id?: string | undefined }>(
+    guildId: string,
+    channelId: string,
+    schema: z.ZodType<A>,
+  ) =>
+    transport.request({ method: "GET", route: `/channels/${channelId}` }).pipe(
+      Effect.mapError((error) =>
+        error.status === 403 || error.status === 404 ? failure(403, "forbidden") : fromTransport(error),
+      ),
+      Effect.flatMap((value) => decode(schema, value)),
+      Effect.filterOrFail(
+        (place) => place.guild_id === guildId,
+        () => failure(403, "forbidden"),
+      ),
+    );
+
+  const guildThread = Effect.fn("DiscordApi.guildThread")(function* (guildId: string, channelId: string) {
+    const thread = yield* guildPlace(guildId, channelId, threadSchema);
+    if (!THREAD_TYPES.has(thread.type)) return yield* failure(400, "invalid_request");
+    return thread;
+  });
+
+  const updateThread = Effect.fn("DiscordApi.updateThread")(function* (
+    request: Extract<DiscordApiRequest, { op: "updateThread" }>,
+  ) {
+    const thread = yield* guildThread(request.guildId, request.channelId);
+    const { pinned, archived, ...changes } = threadChanges(request);
+    let flags: number | undefined;
+    if (pinned !== undefined) {
+      const parent = thread.parent_id ? yield* guildPlace(request.guildId, thread.parent_id, placeSchema) : null;
+      if (!parent || !FORUM_TYPES.has(parent.type)) return yield* failure(400, "invalid_request");
+      const current = thread.flags ?? 0;
+      flags = pinned ? current | PINNED_THREAD_FLAG : current & ~PINNED_THREAD_FLAG;
+    }
+    const edits = { ...changes, ...(flags !== undefined ? { flags } : {}) };
+    const route = `/channels/${request.channelId}` as const;
+    const wasArchived = thread.thread_metadata?.archived === true;
+    if (Object.keys(edits).length === 0) {
+      yield* send({ method: "PATCH", route, body: { archived } });
+      return {};
+    }
+    const staysArchived = archived ?? wasArchived;
+    yield* send({ method: "PATCH", route, body: { ...edits, ...(wasArchived ? { archived: false } : {}) } });
+    if (staysArchived) yield* send({ method: "PATCH", route, body: { archived: true } });
+    return {};
+  });
+
+  const memberPermissions = Effect.fn("DiscordApi.memberPermissions")(function* (
+    request: Extract<DiscordApiRequest, { op: "memberPermissions" }>,
+  ) {
+    const place = yield* guildPlace(request.guildId, request.channelId, placeSchema);
+    const source =
+      THREAD_TYPES.has(place.type) && place.parent_id
+        ? yield* guildPlace(request.guildId, place.parent_id, placeSchema)
+        : place;
+    const guild = yield* send({ method: "GET", route: `/guilds/${request.guildId}` }).pipe(
+      Effect.flatMap((value) => decode(guildSchema, value)),
+    );
+    if (guild.owner_id === request.userId) return { permissions: ALL_PERMISSIONS.toString() };
+    const member = yield* send({ method: "GET", route: `/guilds/${request.guildId}/members/${request.userId}` }).pipe(
+      Effect.flatMap((value) => decode(botMemberSchema, value)),
+    );
+    const memberRoles = new Set(member.roles);
+    let base = 0n;
+    for (const role of guild.roles)
+      if (role.id === request.guildId || memberRoles.has(role.id)) base |= BigInt(role.permissions);
+    if ((base & ADMINISTRATOR) === ADMINISTRATOR) return { permissions: ALL_PERMISSIONS.toString() };
+    const permissions = overwritten(
+      base,
+      source.permission_overwrites ?? [],
+      request.guildId,
+      memberRoles,
+      request.userId,
+    );
+    return { permissions: permissions.toString() };
   });
 
   const call = Effect.fn("DiscordApi.call")(function* (
@@ -512,6 +643,14 @@ export function makeDiscordApi(transport: DiscordTransport, state: DiscordState)
         });
         return {};
       }
+      case "updateThread":
+        return yield* updateThread(request);
+      case "deleteThread":
+        yield* guildThread(request.guildId, request.channelId);
+        yield* send({ method: "DELETE", route: `/channels/${request.channelId}` });
+        return {};
+      case "memberPermissions":
+        return yield* memberPermissions(request);
       case "upload": {
         if (!file) return yield* failure(400, "invalid_request");
         yield* guildChannel(request.guildId, request.channelId);
@@ -541,6 +680,16 @@ function channelPermissions(
   botId: string,
 ): bigint {
   if ((base & ADMINISTRATOR) === ADMINISTRATOR) return VIEW_CHANNEL | SEND_MESSAGES | SEND_MESSAGES_IN_THREADS;
+  return overwritten(base, overwrites, guildId, memberRoles, botId);
+}
+
+function overwritten(
+  base: bigint,
+  overwrites: readonly z.infer<typeof overwriteSchema>[],
+  guildId: string,
+  memberRoles: ReadonlySet<string>,
+  memberId: string,
+): bigint {
   let permissions = base;
   const everyone = overwrites.find((overwrite) => overwrite.id === guildId);
   if (everyone) permissions = (permissions & ~BigInt(everyone.deny)) | BigInt(everyone.allow);
@@ -552,7 +701,7 @@ function channelPermissions(
       deny |= BigInt(overwrite.deny);
     }
   permissions = (permissions & ~deny) | allow;
-  const own = overwrites.find((overwrite) => overwrite.type === 1 && overwrite.id === botId);
+  const own = overwrites.find((overwrite) => overwrite.type === 1 && overwrite.id === memberId);
   if (own) permissions = (permissions & ~BigInt(own.deny)) | BigInt(own.allow);
   return permissions;
 }

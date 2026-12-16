@@ -2683,36 +2683,42 @@ export class MailboxStore {
   }
 
   turnServesExternalChat(agentId: string, turnId: string): boolean {
+    return this.externalChatOrigins(agentId, turnId).length > 0;
+  }
+
+  externalChatOrigins(agentId: string, turnId: string): MessagingOrigin[] {
     const sourceTurnIds = this.#sourceTurnIds();
     const messages = this.#messagesById();
     const seen = new Set<string>();
-    const serves = (agent: string, turn: string, activeOnly: boolean): boolean => {
+    const origins: MessagingOrigin[] = [];
+    const collect = (agent: string, turn: string, activeOnly: boolean): void => {
       const key = `${agent}:${turn}`;
-      if (seen.has(key)) return false;
+      if (seen.has(key)) return;
       seen.add(key);
-      return this.#state.deliveries.some((delivery) => {
-        if (delivery.recipientAgentId !== agent) return false;
+      for (const delivery of this.#state.deliveries) {
+        if (delivery.recipientAgentId !== agent) continue;
         if (activeOnly) {
-          if (delivery.turnId !== turn || (delivery.status !== "starting" && delivery.status !== "running"))
-            return false;
+          if (delivery.turnId !== turn || (delivery.status !== "starting" && delivery.status !== "running")) continue;
         } else if (
           delivery.turnId !== turn &&
           delivery.resumeAfterUsageLimit?.previousTurnIds.includes(turn) !== true &&
           delivery.planContinuation?.turnIds.includes(turn) !== true
         )
-          return false;
+          continue;
         const message = messages.get(delivery.messageId);
-        if (!message) return false;
-        if (message.messaging || message.messagingReturn) return true;
+        if (!message) continue;
+        const origin = message.messaging ?? message.messagingReturn;
+        if (origin) {
+          origins.push(structuredClone(origin));
+          continue;
+        }
         const sourceTurn = sourceTurnIds.get(message.id);
-        return (
-          message.sender.kind === "agent" &&
-          sourceTurn !== undefined &&
-          serves(message.sender.agentId, sourceTurn, false)
-        );
-      });
+        if (message.sender.kind === "agent" && sourceTurn !== undefined)
+          collect(message.sender.agentId, sourceTurn, false);
+      }
     };
-    return serves(agentId, turnId, true);
+    collect(agentId, turnId, true);
+    return origins;
   }
 
   findDeliveriesByTurn(agentId: string, turnId: string): DeliveryContext[] {

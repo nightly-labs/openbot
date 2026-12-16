@@ -85,6 +85,7 @@ import {
   type MessagingDriver,
   type MessagingIngress,
   type MessagingTransport,
+  type PostChange,
   type RecentMessages,
   type StatusReaction,
   TelegramCallError,
@@ -313,6 +314,8 @@ export class MessagingService {
       discord: (connectionId, send) => this.#outboundDiscord(connectionId, send),
       telegram: (connectionId, send) => this.#outboundTelegram(connectionId, send),
       slack: (connectionId, send) => this.#outboundSlack(connectionId, send),
+      changePost: (connectionId, placeId, change, askerIds) =>
+        this.#outboundChangePost(connectionId, placeId, change, askerIds),
     });
     this.#ingress?.handle((workspaceId, delivery) => this.deliver(workspaceId, delivery));
     const records = this.#threads.store.connections();
@@ -2037,6 +2040,29 @@ export class MessagingService {
       : { ...posted, skippedFiles };
   });
 
+  readonly #outboundChangePost = Effect.fn("MessagingService.outboundChangePost")(function* (
+    this: MessagingService,
+    connectionId: string,
+    placeId: string,
+    change: PostChange,
+    askerIds: readonly string[],
+  ) {
+    const live = this.#live.get(connectionId);
+    if (!live?.identity) return { error: MESSAGING_NOT_RUNNING };
+    const adapter = live.adapter;
+    if (!adapter.changePost || !adapter.canChangePosts) return { error: POST_CHANGE_DISCORD_ONLY };
+    for (const askerId of askerIds) {
+      const allowed = yield* adapter.canChangePosts(placeId, askerId).pipe(Effect.catch(() => Effect.succeed(null)));
+      if (allowed === null) return { error: POST_CHANGE_UNCHECKED };
+      if (!allowed) return { error: POST_CHANGE_NOT_MODERATOR };
+    }
+    const applied = change.action === "rename" ? { ...change, name: redactPostText(change.name) } : change;
+    return yield* adapter.changePost(placeId, applied).pipe(
+      Effect.as({ changed: change.action }),
+      Effect.catch((failure) => Effect.succeed({ error: postChangeRefusal(failure) })),
+    );
+  });
+
   readonly #outboundDiscord = Effect.fn("MessagingService.outboundDiscord")(function* (
     this: MessagingService,
     connectionId: string,
@@ -2765,6 +2791,32 @@ const WHATSAPP_LOCAL_REFUSALS = new Map([
 
 const DISCORD_NOT_LINKED =
   "This Discord server is not linked to this OpenBot server now. Another OpenBot server of the user may answer there. Tell the user to open Marketplace, then Apps, then Discord, and to select Reconnect for this Discord server if this server must answer there.";
+
+const POST_CHANGE_DISCORD_ONLY =
+  "Only a Discord forum post or thread can be renamed, locked, closed, pinned or deleted. Use the connection of a Discord server.";
+
+const POST_CHANGE_UNCHECKED =
+  "OpenBot could not check the Discord permissions of the person who asked, so the post did not change. Try again in a minute.";
+
+const POST_CHANGE_NOT_MODERATOR =
+  "The person who asked does not have Manage Threads in this place, so the post did not change. Tell the person that only a moderator can ask for this change.";
+
+const POST_CHANGE_REFUSALS = new Map([
+  [
+    "forbidden",
+    "Discord refused the change. The OpenBot bot needs the Manage Threads permission in this place: a Discord admin gives it to the OpenBot role in Server Settings, then Roles. Or the place is not in this Discord server.",
+  ],
+  [
+    "invalid_request",
+    "Discord refused the change. The place must be a forum post or a thread, pin and unpin work only on a forum post, and Discord keeps one pinned post in each forum.",
+  ],
+  ["not_found", "Discord has no post with that id in this server."],
+]);
+
+function postChangeRefusal(failure: MessagingAdapterError): string {
+  const cause = failure.cause;
+  return (cause instanceof DiscordApiError ? POST_CHANGE_REFUSALS.get(cause.code) : undefined) ?? refusal(failure);
+}
 
 const TELEGRAM_RELAY_REFUSALS = new Map([
   [
