@@ -279,7 +279,7 @@
     flex: 1 1 0;
   }
 
-  .server-roles-agent .server-roles-agent-level {
+  .server-roles-agent .server-roles-row-level {
     min-width: 0;
     width: auto;
   }
@@ -330,11 +330,28 @@
   }
 }
 
+.server-roles-icon {
+  color: var(--openbot-text-secondary);
+}
+
+.server-roles-member-count {
+  min-width: 72px;
+  text-align: end;
+}
+
 .server-roles-level {
   min-width: 128px;
 }
 
 .server-roles-agent-level {
+  min-width: 176px;
+}
+
+.server-roles-level-source {
+  color: var(--openbot-text-secondary);
+}
+
+.server-roles-agent .server-roles-row-level {
   min-width: 140px;
 }
 

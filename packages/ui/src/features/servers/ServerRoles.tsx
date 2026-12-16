@@ -182,7 +182,7 @@ function AgentLevelRow(props: {
         >
           <SelectTrigger
             size="sm"
-            class="server-roles-level server-roles-agent-level"
+            class="server-roles-level server-roles-row-level"
             aria-label={t("server.roles.agentLevel", { role: props.scope.title, agent: props.agent.name })}
           >
             <SelectValue<AgentAccessLevel>>{(state) => t(LEVEL_LABELS[state.selectedOption()])}</SelectValue>
@@ -212,6 +212,8 @@ function FolderGroup(props: {
   const { t } = useText();
   const bodyId = () => `server-roles-folder-${props.node.id}`;
   const closed = () => props.collapsed(props.node.id);
+  const expanded = () => (closed() ? "false" : "true");
+  const collapsedMark = () => (closed() ? "" : undefined);
   return (
     <section class="server-roles-folder" data-depth={String(props.depth)} aria-label={props.node.name}>
       <Button
@@ -219,7 +221,7 @@ function FolderGroup(props: {
         variant="ghost"
         size="sm"
         class="server-roles-folder-toggle"
-        aria-expanded={closed() ? "false" : "true"}
+        aria-expanded={expanded()}
         aria-controls={bodyId()}
         onClick={() => props.onToggle(props.node.id)}
       >
@@ -232,11 +234,7 @@ function FolderGroup(props: {
         <Show when={closed()}>
           <span class="server-roles-folder-count">{t("sidebar.section.count", { count: props.node.total })}</span>
         </Show>
-        <ChevronDown
-          class="server-roles-folder-chevron"
-          data-collapsed={closed() ? "" : undefined}
-          aria-hidden="true"
-        />
+        <ChevronDown class="server-roles-folder-chevron" data-collapsed={collapsedMark()} aria-hidden="true" />
       </Button>
       <Show when={!closed()}>
         <div id={bodyId()} class="server-roles-folder-body">
@@ -399,6 +397,12 @@ function RoleNameField(props: { name: string; disabled: boolean; onDone: (name: 
     <Input
       ref={(element: HTMLInputElement) => {
         field = element;
+        element.addEventListener("keydown", (event) => {
+          if (event.key !== "Enter" && event.key !== "Escape") return;
+          event.preventDefault();
+          event.stopPropagation();
+          finish(event.key === "Enter");
+        });
       }}
       class="server-roles-rename"
       aria-label={t("server.roles.name")}
@@ -407,16 +411,6 @@ function RoleNameField(props: { name: string; disabled: boolean; onDone: (name: 
       disabled={props.disabled}
       onValueChange={setDraft}
       onBlur={() => finish(true)}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") {
-          event.preventDefault();
-          finish(true);
-        } else if (event.key === "Escape") {
-          event.preventDefault();
-          event.stopPropagation();
-          finish(false);
-        }
-      }}
     />
   );
 }
@@ -559,8 +553,9 @@ export function ServerRolesPanel(props: ServerRolesPanelProps) {
     return all.filter((entry) => !search || entry.name.toLocaleLowerCase().includes(search));
   };
   const selectedId = () => selectedRole()?.id ?? "everyone";
-  const showList = () => !narrow() || props.page.kind === "list";
-  const showDetail = () => !narrow() || props.page.kind !== "list";
+  const listPage = () => props.page.kind === "list" || (props.page.kind === "role" && !selectedRole());
+  const showList = () => !narrow() || listPage();
+  const showDetail = () => !narrow() || !listPage();
 
   const row = (agent: RoleAgent) => (
     <AgentLevelRow
@@ -594,30 +589,35 @@ export function ServerRolesPanel(props: ServerRolesPanelProps) {
       >
         <ul class="server-roles-nav-list">
           <For each={entries()}>
-            {(entry) => (
-              <li>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  class="server-roles-nav-item"
-                  aria-current={entry.id === selectedId() ? "true" : undefined}
-                  data-selected={entry.id === selectedId() ? "" : undefined}
-                  onClick={() => props.onPage(entry.page)}
-                >
-                  <Show when={entry.role} fallback={<UsersRound class="server-roles-nav-icon" aria-hidden="true" />}>
-                    <ShieldCheck class="server-roles-nav-icon" aria-hidden="true" />
-                  </Show>
-                  <span class="server-roles-nav-text">
-                    <span class="server-roles-nav-name">{entry.name}</span>
-                    <span class="server-roles-nav-detail">{entry.detail}</span>
-                  </span>
-                  <span class="server-roles-nav-count" aria-hidden="true">
-                    {givenBy(entry.role).length}
-                  </span>
-                  <span class="sr-only">{t("server.roles.agentCount", { count: givenBy(entry.role).length })}</span>
-                </Button>
-              </li>
-            )}
+            {(entry) => {
+              const current = () => entry.id === selectedId();
+              const currentMark = () => (current() ? "true" : undefined);
+              const selectedMark = () => (current() ? "" : undefined);
+              return (
+                <li>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    class="server-roles-nav-item"
+                    aria-current={currentMark()}
+                    data-selected={selectedMark()}
+                    onClick={() => props.onPage(entry.page)}
+                  >
+                    <Show when={entry.role} fallback={<UsersRound class="server-roles-nav-icon" aria-hidden="true" />}>
+                      <ShieldCheck class="server-roles-nav-icon" aria-hidden="true" />
+                    </Show>
+                    <span class="server-roles-nav-text">
+                      <span class="server-roles-nav-name">{entry.name}</span>
+                      <span class="server-roles-nav-detail">{entry.detail}</span>
+                    </span>
+                    <span class="server-roles-nav-count" aria-hidden="true">
+                      {givenBy(entry.role).length}
+                    </span>
+                    <span class="sr-only">{t("server.roles.agentCount", { count: givenBy(entry.role).length })}</span>
+                  </Button>
+                </li>
+              );
+            }}
           </For>
         </ul>
       </Show>
@@ -638,6 +638,7 @@ export function ServerRolesPanel(props: ServerRolesPanelProps) {
     const current = scope();
     const role = current.role;
     const others = () => props.agents.filter((agent) => everyone(agent.id) === DEFAULT_LEVEL).length;
+    const renameTarget = () => (role && renaming() ? role : undefined);
     return (
       <div class="server-roles-detail">
         <div class="server-roles-detail-head">
@@ -646,7 +647,7 @@ export function ServerRolesPanel(props: ServerRolesPanelProps) {
           </Show>
           <div class="server-roles-detail-title">
             <Show
-              when={role && renaming() ? role : undefined}
+              when={renameTarget()}
               fallback={
                 <Heading as="h3" size="md" class="server-roles-detail-name">
                   {current.title}
