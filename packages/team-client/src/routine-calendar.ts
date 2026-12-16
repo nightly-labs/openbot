@@ -85,32 +85,21 @@ function routineRuns(
     made.add(at);
     runs.push({ id: run.id, routineId: routine.id, at: new Date(at).toISOString(), status: run.status });
   }
-  try {
-    validateStoredRoutineSchedule(routine.trigger.schedule, routine.timezone);
-  } catch {
-    return runs;
-  }
-  const rangeRuns =
-    Math.ceil((range.to.getTime() - range.from.getTime()) / (ROUTINE_MINIMUM_INTERVAL_MINUTES * 60_000)) + 1;
-  const maxRuns = upcomingRunLimit === undefined ? rangeRuns : Math.min(upcomingRunLimit, rangeRuns);
-  let cursor = new Date(Math.max(range.from.getTime() - 1, now.getTime()));
-  for (let count = 0; count < maxRuns; count += 1) {
-    let next: Date;
-    try {
-      next = nextValidRoutineOccurrence(routine.trigger.schedule, routine.timezone, cursor);
-    } catch {
-      break;
-    }
-    if (next.getTime() >= range.to.getTime()) break;
-    if (!made.has(next.getTime())) {
-      runs.push({
-        id: `${routine.id}@${next.toISOString()}`,
-        routineId: routine.id,
-        at: next.toISOString(),
-        status: "scheduled",
-      });
-    }
-    cursor = next;
+  const upcoming = upcomingOccurrences(
+    routine.trigger.schedule,
+    routine.timezone,
+    Math.max(range.from.getTime() - 1, now.getTime()),
+    range,
+    upcomingRunLimit,
+  );
+  for (const next of upcoming ?? []) {
+    if (made.has(next.getTime())) continue;
+    runs.push({
+      id: `${routine.id}@${next.toISOString()}`,
+      routineId: routine.id,
+      at: next.toISOString(),
+      status: "scheduled",
+    });
   }
   return runs;
 }
@@ -131,14 +120,14 @@ export function buildWorkflowCalendar(
   upcomingRunLimit?: number,
 ): RoutineCalendarWorkflow[] {
   return triggers.flatMap((trigger) => {
-    if (!validSchedule(trigger.schedule, trigger.timezone)) return [];
-    const runs = upcomingTimes(
+    const runs = upcomingOccurrences(
       trigger.schedule,
       trigger.timezone,
       Math.max(range.from.getTime() - 1, now.getTime(), Date.parse(trigger.nextDueAt) - 1),
       range,
       upcomingRunLimit,
     );
+    if (!runs) return [];
     return [
       {
         workflowId: trigger.workflowId,
@@ -152,22 +141,18 @@ export function buildWorkflowCalendar(
   });
 }
 
-function validSchedule(schedule: RoutineSchedule, timezone: string): boolean {
-  try {
-    validateStoredRoutineSchedule(schedule, timezone);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function upcomingTimes(
+function upcomingOccurrences(
   schedule: RoutineSchedule,
   timezone: string,
   start: number,
   range: { from: Date; to: Date },
   upcomingRunLimit: number | undefined,
-): Date[] {
+): Date[] | null {
+  try {
+    validateStoredRoutineSchedule(schedule, timezone);
+  } catch {
+    return null;
+  }
   const rangeRuns =
     Math.ceil((range.to.getTime() - range.from.getTime()) / (ROUTINE_MINIMUM_INTERVAL_MINUTES * 60_000)) + 1;
   const maxRuns = upcomingRunLimit === undefined ? rangeRuns : Math.min(upcomingRunLimit, rangeRuns);
