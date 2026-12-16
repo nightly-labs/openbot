@@ -3,7 +3,7 @@ import { chmod, mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from "no
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { isDiscoverModelsResult } from "@openbot/contracts/ipc";
+import { detectedModelServerKey, isDiscoverModelsResult } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { type CustomProviderCipher, CustomProviderStore } from "../src/main/custom-provider-store";
@@ -39,7 +39,12 @@ interface ListedModel {
   max_model_len?: number;
 }
 
-async function fakeServer(models: (string | ListedModel)[], redirectTo?: string): Promise<FakeServer> {
+async function fakeServer(
+  models: (string | ListedModel)[],
+  redirectTo?: string,
+  answers?: readonly string[],
+  refused?: readonly string[],
+): Promise<FakeServer> {
   const seen: Seen[] = [];
   const server: Server = createServer((request: IncomingMessage, response) => {
     seen.push({
@@ -49,6 +54,14 @@ async function fakeServer(models: (string | ListedModel)[], redirectTo?: string)
     });
     if (redirectTo) {
       response.writeHead(302, { location: `${redirectTo}/models` }).end();
+      return;
+    }
+    if (refused?.includes(request.url ?? "")) {
+      response.writeHead(401, { "content-type": "application/json" }).end('{"message":"bad key"}');
+      return;
+    }
+    if (answers && !answers.includes(request.url ?? "")) {
+      response.writeHead(404, { "content-type": "application/json" }).end('{"message":"not found"}');
       return;
     }
     response.writeHead(200, { "content-type": "application/json" });
@@ -85,6 +98,7 @@ interface Report {
   };
   headers?: Record<string, boolean>;
   disabled?: { requestsSent: number; savedAcrossRestart: boolean };
+  versionedAddress?: Record<string, string | undefined>;
   catalog?: unknown[];
 }
 
@@ -382,6 +396,61 @@ try {
     { id: "unknown-model" },
     { id: "local/big-model", contextWindow: 32_768 },
   ]);
+
+  const bothPaths = await fakeServer(["root-and-v1"], undefined, ["/models", "/v1/models"]);
+  const rootOnly = await fakeServer(["root-only"], undefined, ["/models"]);
+  const hiddenServer = await fakeServer(["hidden"], undefined, ["/models", "/v1/models"]);
+  const keyed = await fakeServer([], undefined, [], ["/v1/models"]);
+  servers.push(bothPaths, rootOnly, hiddenServer, keyed);
+  const bare = (server: FakeServer) => server.baseUrl.slice(0, -"/v1".length);
+  const discoveredBoth = await Effect.runPromise(
+    detection.discoverModels({ baseUrl: `${bare(bothPaths)}/`, apiKey: null, headers: [] }),
+  );
+  assert.ok(isDiscoverModelsResult(discoveredBoth), "The preload decoder accepts a list with an address.");
+  assert.equal(discoveredBoth.baseUrl, bothPaths.baseUrl, "A bare address that also answers /v1 gets /v1.");
+  const discoveredRoot = await Effect.runPromise(
+    detection.discoverModels({ baseUrl: bare(rootOnly), apiKey: null, headers: [] }),
+  );
+  assert.equal(discoveredRoot.baseUrl, bare(rootOnly), "A bare address with no /v1 list stays as typed.");
+  assert.deepEqual(
+    discoveredRoot.models.map((model) => model.id),
+    ["root-only"],
+  );
+  const keyedFailure = await Effect.runPromise(
+    Effect.flip(detection.discoverModels({ baseUrl: bare(keyed), apiKey: "sk-wrong", headers: [] })),
+  );
+  assert.equal(keyedFailure._tag, "ModelServerRejected", "A refused key at /v1 beats a missing list at the root.");
+  const explicit = await Effect.runPromise(
+    detection.discoverModels({ baseUrl: bothPaths.baseUrl, apiKey: null, headers: [] }),
+  );
+  assert.equal(explicit.baseUrl, bothPaths.baseUrl, "An address with a path stays as typed.");
+  await runCauseEffect(
+    settings.set({
+      enabled: true,
+      addresses: [bare(bothPaths), bothPaths.baseUrl, bare(hiddenServer)],
+      folders: [],
+      hiddenIds: [detectedModelServerKey(bare(hiddenServer))],
+    }),
+  );
+  const versionedScan = await Effect.runPromise(detection.scanModelServers());
+  const scannedBoth = versionedScan.filter((server) => server.baseUrl.startsWith(bare(bothPaths)));
+  assert.deepEqual(
+    scannedBoth.map((server) => server.baseUrl),
+    [bothPaths.baseUrl],
+    "The scan saves the /v1 address once.",
+  );
+  assert.ok(
+    versionedScan.some((server) => server.baseUrl === bare(hiddenServer)),
+    "A hidden address keeps its key, so it stays hidden.",
+  );
+  report.versionedAddress = {
+    discoveredBare: discoveredBoth.baseUrl,
+    discoveredRootOnly: discoveredRoot.baseUrl,
+    discoveredExplicit: explicit.baseUrl,
+    keyedFailure: keyedFailure.message,
+    scannedBare: scannedBoth[0]?.baseUrl,
+    scannedHidden: versionedScan.find((server) => server.baseUrl.startsWith(bare(hiddenServer)))?.baseUrl,
+  };
 
   const before = primary.seen.length;
   await runCauseEffect(settings.set({ ...settings.get(), enabled: false }));

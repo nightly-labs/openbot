@@ -82,7 +82,7 @@ export const PROVIDER_DETECTION_CODECS: ReadonlyMap<string, OptionalRouteCodec> 
         },
         { savedProviderId: identifier },
       ),
-      fields({ models }),
+      fields({ models }, { baseUrl: string(2048) }),
     ),
   ],
 ]);

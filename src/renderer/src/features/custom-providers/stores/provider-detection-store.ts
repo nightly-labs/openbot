@@ -301,13 +301,12 @@ export function createProviderDetectionStore(options: ProviderDetectionStoreOpti
     discoverModels: async (endpoint) => {
       const group = options.api();
       if (!group) throw new Error(currentText().t("customProvider.discovery.empty"));
-      const result = await group.discoverModels({
+      return await group.discoverModels({
         baseUrl: endpoint.baseUrl,
         apiKey: endpoint.apiKey?.trim() ? endpoint.apiKey : null,
         headers: endpoint.headers.filter((header) => header.name.trim()),
         ...(endpoint.savedProviderId === undefined ? {} : { savedProviderId: endpoint.savedProviderId }),
       });
-      return result.models;
     },
     checkAgent: agentCheck(),
   };

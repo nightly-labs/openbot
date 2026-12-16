@@ -10,6 +10,7 @@ import {
   type CustomProviderDraft,
   type CustomProviderEndpoint,
   type DiscoveredModel,
+  type FoundModels,
   savedHeaderDrafts,
   tokenCountText,
 } from "./custom-provider-form";
@@ -55,7 +56,7 @@ export interface DetectedProviderApi {
   hide: (provider: DetectedProvider) => void;
   showHidden: () => void;
   scan?: (() => void) | undefined;
-  discoverModels?: ((endpoint: CustomProviderEndpoint) => Promise<readonly DiscoveredModel[]>) | undefined;
+  discoverModels?: ((endpoint: CustomProviderEndpoint) => Promise<FoundModels>) | undefined;
   checkAgent?: ((value: CustomAcpAgentDraft, savedAgentId?: string) => Promise<AcpAgentCheck>) | undefined;
 }
 

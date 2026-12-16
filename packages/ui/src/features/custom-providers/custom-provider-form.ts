@@ -14,6 +14,7 @@ import {
   CUSTOM_PROVIDER_LIMITS,
   CUSTOM_PROVIDER_REASONING_EFFORTS,
   composedCustomModelId,
+  customProviderEndpointKey,
   isAgentModel,
   isCustomProviderContextWindow,
   isCustomProviderHeaderName,
@@ -381,11 +382,22 @@ export function fillFoundValues(
   }
 }
 
+export interface FoundModels {
+  baseUrl?: string | undefined;
+  models: readonly DiscoveredModel[];
+}
+
 export type ModelDiscovery =
   | { status: "idle" }
   | { status: "loading" }
-  | { status: "found"; models: readonly DiscoveredModel[] }
+  | ({ status: "found" } & FoundModels)
   | { status: "failed"; message: string };
+
+export function versionedBaseUrl(typed: string, found: string | undefined): string | undefined {
+  if (!found) return undefined;
+  const key = customProviderEndpointKey(typed);
+  return key !== null && customProviderEndpointKey(found) === `${key}/v1` ? found : undefined;
+}
 
 export function customProviderEndpoint(draft: CustomProviderDraft): CustomProviderEndpoint {
   const value = customProviderValue(draft);

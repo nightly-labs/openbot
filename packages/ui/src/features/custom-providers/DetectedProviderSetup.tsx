@@ -83,7 +83,7 @@ export function DetectedProviderSetup(props: DetectedProviderSetupProps) {
     const saved = models();
     try {
       const request = saved?.added ? { ...endpoint, savedProviderId: saved.id } : endpoint;
-      setDiscovery({ status: "found", models: await discoverModels(request) });
+      setDiscovery({ status: "found", ...(await discoverModels(request)) });
     } catch (error) {
       setDiscovery({ status: "failed", message: errorMessage(error, t("customProvider.discovery.empty")) });
     }

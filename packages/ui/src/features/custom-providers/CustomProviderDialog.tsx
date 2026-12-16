@@ -60,6 +60,7 @@ import {
   tokenCountRestText,
   tokenCountText,
   validateCustomProvider,
+  versionedBaseUrl,
 } from "./custom-provider-form";
 import { FoundModelPicker } from "./FoundModelPicker";
 import { ModelChoiceMenu } from "./ModelChoiceMenu";
@@ -399,6 +400,15 @@ export function CustomProviderDialog(props: CustomProviderDialogProps) {
     const fill = fillNextList;
     fillNextList = false;
     if (!fill || list.status !== "found") return;
+    const baseUrl = untrack(() =>
+      askedEndpoint() === endpointKey() ? versionedBaseUrl(draft.baseUrl, list.baseUrl) : undefined,
+    );
+    if (baseUrl) {
+      setAskedEndpoint(untrack(() => JSON.stringify(customProviderEndpoint({ ...draft, baseUrl }))));
+      setDraft((state) => {
+        state.baseUrl = baseUrl;
+      });
+    }
     const models = list.models;
     if (models.length > 0) setPicking(true);
     if (!untrack(() => props.contextWindows)) return;

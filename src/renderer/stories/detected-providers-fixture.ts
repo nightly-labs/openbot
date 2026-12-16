@@ -129,7 +129,7 @@ export function createStoryDetection(initial: ProviderDetection, options: StoryD
         const server = STORY_DETECTED_PROVIDERS.find(
           (provider) => provider.kind === "models" && provider.baseUrl === endpoint.baseUrl.trim(),
         );
-        return server?.kind === "models" ? server.models : [];
+        return { models: server?.kind === "models" ? server.models : [] };
       }),
     checkAgent: (value) =>
       reply(() => ({

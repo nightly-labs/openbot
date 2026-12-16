@@ -46,6 +46,10 @@ class ModelServerRejected extends Schema.TaggedError<ModelServerRejected>()("Mod
   message: Schema.String,
 }) {}
 
+class ModelListNotFound extends Schema.TaggedError<ModelListNotFound>()("ModelListNotFound", {
+  message: Schema.String,
+}) {}
+
 class InvalidModelList extends Schema.TaggedError<InvalidModelList>()("InvalidModelList", {
   message: Schema.String,
 }) {}
@@ -58,6 +62,7 @@ export type ProbeError =
   | ModelServerUnavailable
   | ModelServerTimeout
   | ModelServerRejected
+  | ModelListNotFound
   | InvalidModelList
   | ModelListTooLarge;
 
@@ -90,6 +95,11 @@ export const probeModels = Effect.fn("ModelServerProbe.probe")(function* (
         }
         if (response.status === 401 || response.status === 403) {
           return yield* new ModelServerRejected({ message: sourceText("error.provider.discoveryRefused", { host }) });
+        }
+        if (response.status === 404) {
+          return yield* new ModelListNotFound({
+            message: sourceText("error.provider.discoveryHttp", { host, status: String(response.status) }),
+          });
         }
         if (!response.ok) {
           return yield* new ModelServerRejected({
