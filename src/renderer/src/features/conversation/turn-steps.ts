@@ -214,6 +214,38 @@ export function turnAnswers(messages: readonly AgentMessage[]): Map<string, Turn
   return answers;
 }
 
+export interface TurnAnswerLookup {
+  get(turnId: string): TurnAnswer | undefined;
+}
+
+export function createTurnAnswers(messages: () => readonly AgentMessage[]): TurnAnswerLookup {
+  const known = new Map<string, { keys: readonly string[]; answer: TurnAnswer }>();
+  const answerMessages = createMemo(() => {
+    const turns = new Map<string, AgentMessage[]>();
+    for (const message of messages()) {
+      if (message.turnId === undefined || !isTurnAnswer(message)) continue;
+      const turn = turns.get(message.turnId);
+      if (turn) turn.push(message);
+      else turns.set(message.turnId, [message]);
+    }
+    for (const turnId of known.keys()) if (!turns.has(turnId)) known.delete(turnId);
+    return turns;
+  });
+  return {
+    get(turnId) {
+      const turn = answerMessages().get(turnId);
+      if (!turn) return undefined;
+      const keys = turn.map(answerNarrationKey);
+      const at = turn[0]?.createdAt;
+      const previous = known.get(turnId);
+      if (previous && previous.answer.at === at && sameList(previous.keys, keys)) return previous.answer;
+      const answer = { texts: new Set(keys), at };
+      known.set(turnId, { keys, answer });
+      return answer;
+    },
+  };
+}
+
 export function liftedVisualIds(thinking: AgentMessage, answer: TurnAnswer | undefined): Set<string> {
   const items = (thinking.items ?? []).flatMap((text, index) => {
     const id = thinking.itemIds?.[index];
@@ -233,6 +265,7 @@ export function createTurnSteps(deps: {
   const seenAt = new Map<string, number>();
   const lists = new Map<string, AgentStep[]>();
   const knownTimed = new Map<string, { inputs: TimedStepInputs; timed: TimedStep[] }>();
+  const turnAnswerLookup = createTurnAnswers(deps.messages);
   const sources = createMemo(() => {
     const thinking = new Map<string, AgentMessage>();
     const memory = new Map<string, AgentMessage>();
@@ -268,15 +301,14 @@ export function createTurnSteps(deps: {
       if (!thinking.has(turnId) && !memory.has(turnId) && !lines[turnId] && !traces.has(turnId)) lists.delete(turnId);
     for (const turnId of knownTimed.keys())
       if (!thinking.has(turnId) && !lines[turnId] && !traces.has(turnId)) knownTimed.delete(turnId);
-    const answered = turnAnswers(deps.messages());
-    return { thinking, memory, subagents, answers, answered, silent, answerTimes, startTimes, traces, sent, replies };
+    return { thinking, memory, subagents, answers, silent, answerTimes, startTimes, traces, sent, replies };
   });
 
   function timedSteps(turnId: string): TimedStep[] {
-    const { thinking, answered, traces } = sources();
+    const { thinking, traces } = sources();
     const thoughts = thinking.get(turnId);
     const items = thoughts?.items ?? [];
-    const answer = answered.get(turnId);
+    const answer = turnAnswerLookup.get(turnId);
     const inputs: TimedStepInputs = {
       thoughts,
       items: [...items],
