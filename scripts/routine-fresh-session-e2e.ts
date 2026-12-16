@@ -43,6 +43,8 @@ const ROUTINE_INPUT_LIMIT = 10_000;
 const ROUTINE_MARK = "ROUTINE-CHECK";
 const SECOND_MARK = "ROUTINE-SECOND";
 const SUBAGENT_MARK = "SUBAGENT-RUN";
+const TASK_START_MARK = "START-LOG-TASK";
+const TASK_BRIEF_MARK = "LOG-TASK-BRIEF";
 const VAULT_ORIGIN = "https://routine.openbot.test";
 const VAULT_LOGIN = "routine-login";
 const PASSWORD = "fixture-routine-password";
@@ -125,6 +127,8 @@ const answer = (message) => {
       const second = text.includes(${JSON.stringify(SECOND_MARK)});
       const subagent = text.includes(${JSON.stringify(SUBAGENT_MARK)});
       const routine = !second && text.includes(${JSON.stringify(ROUTINE_MARK)});
+      const startsTask = text.includes(${JSON.stringify(TASK_START_MARK)});
+      const briefed = !startsTask && text.includes(${JSON.stringify(TASK_BRIEF_MARK)});
       const reply = second ? "Second routine report: the docs are current." : routine ? "Routine report " + (++reports) + ": the build is green." : "Done.";
       const answerTurn = () => {
         if (subagent) {
@@ -157,6 +161,10 @@ const answer = (message) => {
         secret("password", true),
       ] : second ? [
         { tool: "await_event", arguments: { note: "Report when the docs change." } },
+      ] : startsTask ? [
+        { tool: "start_task", arguments: { title: "Check the logs", brief: ${JSON.stringify(TASK_BRIEF_MARK)} + ": check the logs after the alert and report." } },
+      ] : briefed ? [
+        { tool: "await_event", arguments: { note: "Log check runs." } },
       ] : [];
       callNext({ threadId: params.threadId, turnId, calls, finish });
       return;
@@ -229,6 +237,7 @@ const report: {
   runStatuses?: string[];
   runMarkersInChat?: string[];
   waitInRoutineThread?: unknown[];
+  waitInStartedTask?: unknown;
   digestInNextTurn?: { marker: boolean; answers: string[] };
   chatRoutine?: { threads: number; answersInChat: number; runStatus: string };
   checks: { name: string; passed: boolean }[];
@@ -774,6 +783,24 @@ try {
   pass(
     "A routine with no run place answers in the chat and gets no thread",
     report.chatRoutine.threads === 0 && report.chatRoutine.answersInChat === 1 && chatRunStatus === "succeeded",
+  );
+
+  await send(agent.id, `${TASK_START_MARK}: start a task that checks the logs.`, "chat turn that starts a task");
+  const briefTurn = await waitFor("the started task's first turn", () =>
+    fakeEntries().find((entry) => entry.method === "turn/start" && entry.text?.includes(TASK_BRIEF_MARK)),
+  );
+  const taskWait = await waitFor("the started task's wait result", () =>
+    fakeEntries().find(
+      (entry) => entry.method === "tool-result" && entry.tool === "await_event" && entry.turnId === briefTurn.turnId,
+    ),
+  );
+  const startedTask = agents.listTasks(agent.id).tasks.find((task) => task.title === "Check the logs");
+  report.waitInStartedTask = taskWait.result ?? taskWait.error ?? null;
+  pass(
+    "A side thread that the agent started can open a wait",
+    taskWait.result?.success === true &&
+      startedTask?.origin === "agent" &&
+      agents.listWaits(agent.id).waits.some((wait) => wait.note === "Log check runs."),
   );
   report.passed = true;
 } catch (error) {
