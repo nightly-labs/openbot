@@ -49,6 +49,7 @@ import { PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY } from "@openbot/contracts/team-pr
 import { ROUTINE_QUIET_ANSWERS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-quiet-answers-v1";
 import { SETTING_LINK_MARKERS_CAPABILITY } from "@openbot/contracts/team-protocol/setting-link-markers-v1";
 import { teamSideRouteCodec } from "@openbot/contracts/team-protocol/side-routes";
+import { noticeMessageForPeer } from "@openbot/contracts/team-protocol/stopped-notice-turn-v1";
 import {
   TEAM_CAPABILITIES_HEADER,
   TEAM_PROTOCOL_V1,
@@ -158,7 +159,9 @@ export function conversationSnapshotForCapabilities(
 ): ConversationSnapshot {
   return {
     ...snapshot,
-    messages: snapshot.messages.filter((message) => markerSupported(message.itemType, capabilities)),
+    messages: snapshot.messages
+      .filter((message) => markerSupported(message.itemType, capabilities))
+      .map((message) => noticeMessageForPeer(message, capabilities)),
   };
 }
 
@@ -166,7 +169,9 @@ export function conversationForCapabilities(
   conversation: ConversationWithReadState,
   capabilities: ReadonlySet<string>,
 ): ConversationWithReadState {
-  const messages = conversation.messages.filter((message) => markerSupported(message.itemType, capabilities));
+  const messages = conversation.messages
+    .filter((message) => markerSupported(message.itemType, capabilities))
+    .map((message) => noticeMessageForPeer(message, capabilities));
   if (!conversation.readState) return { ...conversation, messages };
   return {
     ...conversation,
