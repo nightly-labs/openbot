@@ -357,7 +357,8 @@ const BASE_STYLE = [
   "--border:rgba(127,127,127,.3);--card:rgba(127,127,127,.12);--radius:12px;",
   "--font-sans:system-ui,sans-serif;--font-mono:ui-monospace,monospace;scrollbar-width:none}",
   "::-webkit-scrollbar{display:none}",
-  "body{margin:0;color:var(--foreground);font:14px/1.5 var(--font-sans)}",
+  ":where(html){color:var(--foreground)}",
+  "body{margin:0;font:14px/1.5 var(--font-sans)}",
   "img:not(a img,button img,label img){cursor:zoom-in}",
 ].join("");
 
