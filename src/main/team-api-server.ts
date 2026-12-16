@@ -293,6 +293,7 @@ import { CUSTOM_AGENTS_CAPABILITY } from "@openbot/contracts/team-protocol/custo
 import { CUSTOM_PROVIDER_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-edit-v1";
 import { CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-harness-choice-v1";
 import { CUSTOM_PROVIDER_HARNESS_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
+import { CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-model-settings-v1";
 import { DASHBOARD_PAGES_CAPABILITY } from "@openbot/contracts/team-protocol/dashboard-pages-v1";
 import { DASHBOARD_CAPABILITY, DASHBOARD_NUMBER_FORMS_CAPABILITY } from "@openbot/contracts/team-protocol/dashboard-v1";
 import { EMAIL_DRAFTS_CAPABILITY } from "@openbot/contracts/team-protocol/email-drafts-v1";
@@ -4064,7 +4065,8 @@ export class TeamApiServer {
           capability === PROVIDER_USE_CAPABILITY ||
           capability === CUSTOM_PROVIDER_HARNESS_CAPABILITY ||
           capability === CUSTOM_PROVIDER_EDIT_CAPABILITY ||
-          capability === CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY
+          capability === CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY ||
+          capability === CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY
         )
           return this.#options.admin?.providers !== undefined;
         if (

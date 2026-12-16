@@ -34,6 +34,7 @@ interface DetectedProvidersProps {
   takenAgentIds?: readonly string[] | undefined;
   disabled?: boolean | undefined;
   onServer?: boolean | undefined;
+  modelSettings?: boolean | undefined;
   onSaved?: ((kind: DetectedProvider["kind"], restart: CustomProviderRestart | undefined) => void) | undefined;
 }
 
@@ -170,6 +171,7 @@ export function DetectedProviders(props: DetectedProvidersProps) {
         provider={setupFor()}
         api={props.api}
         host={props.onServer}
+        modelSettings={props.modelSettings}
         takenProviderIds={props.takenProviderIds}
         takenAgentIds={props.takenAgentIds}
         onClose={() => setSetupFor(null)}

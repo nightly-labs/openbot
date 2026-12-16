@@ -48,6 +48,7 @@ export interface SetupProviderProps {
   agentStatus: AgentStatus;
   hostProviders?: boolean | undefined;
   customProviderHarnessChoice?: boolean | undefined;
+  customProviderModelSettings?: boolean | undefined;
   refreshingProviders?: boolean | undefined;
   providerRuntimeStatuses?: Partial<Record<AgentProviderId, ProviderRuntimeStatus>> | undefined;
   providerAvailableVersions?: Partial<Record<AgentProviderId, string | null>> | undefined;
@@ -692,7 +693,7 @@ export function SetupProviderPicker(props: SetupProviderPickerProps) {
       <Show when={source().onAddCustomProvider}>
         <CustomProviderDialog
           open={props.providers.host.state.open}
-          contextWindows={!source().hostProviders}
+          contextWindows={!source().hostProviders || Boolean(source().customProviderModelSettings)}
           harnesses={props.providers.harnesses()}
           onDownloadHarness={
             source().onDownloadProvider ? (harness) => void props.providers.downloadHarness(harness) : undefined
