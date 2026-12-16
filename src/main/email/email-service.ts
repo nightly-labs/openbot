@@ -1326,7 +1326,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
         if (!access.account.savesSent) {
           const sent = yield* sentFolder(session, folders);
           if (sent.created) yield* folderList(session, accountId, true);
-          yield* appendSent(session, sent.path, message.raw);
+          yield* appendSent(session, sent.path, message.ownCopy);
         }
         if (replyTo) yield* markAnswered(session, replyTo).pipe(Effect.ignore);
         if (draft && draft.folderPath === knownDraftsFolder(folders, accountId)) yield* removeDraft(session, draft);

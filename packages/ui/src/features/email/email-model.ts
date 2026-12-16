@@ -82,6 +82,7 @@ export interface EmailDraftContent {
   from: string;
   to: string[];
   cc: string[];
+  bcc?: string[];
   subject: string;
   text: string;
   replyTo: EmailMessageRef | null;
@@ -127,6 +128,7 @@ export interface EmailModel {
   archive(key: string): void;
   fileSender(accountId: string, address: string, folderPath: string | null): void;
   readonly canUseDomainRules: boolean;
+  readonly canUseBcc: boolean;
   setRule(accountId: string, match: EmailSenderMatch, folderPath: string | null): Promise<boolean>;
   createFolder(accountId: string, parentPath: string | null, name: string): Promise<string | null>;
   renameFolder(accountId: string, path: string, name: string): void;

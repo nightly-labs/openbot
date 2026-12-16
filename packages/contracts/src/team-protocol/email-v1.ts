@@ -60,6 +60,7 @@ export const EMAIL_DOMAIN_RULES_CAPABILITY = "email-domain-rules-v1";
 
 export const EMAIL_MULTI_ACCOUNT_CAPABILITY = "email-multi-account-v1";
 
+export const EMAIL_BCC_CAPABILITY = "email-bcc-v1";
 export const EMAIL_LINKS_CAPABILITY = "email-links-v1";
 
 export const EMAIL_ROUTES = {

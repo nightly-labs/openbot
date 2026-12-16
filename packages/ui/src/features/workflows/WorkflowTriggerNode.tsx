@@ -1,3 +1,4 @@
+import type { WorkflowWebhookSecret } from "@openbot/contracts/ipc";
 import {
   type RoutineScheduleDraft,
   routineScheduleFromDraft,
@@ -7,7 +8,7 @@ import { Button, CopyButton, Play, toast, Zap } from "@openbot/ui";
 import { createSignal, Show, untrack } from "solid-js";
 import { useText } from "../../text";
 import { RoutineSchedulePicker } from "../conversation/RoutineSchedulePicker";
-import { RoutineWebhookSecretField } from "../conversation/RoutineWebhookEndpoint";
+import { RoutineWebhookSecretField, routineWebhookSecretUrl } from "../conversation/RoutineWebhookEndpoint";
 import { AnswerAction, AnswerProblems } from "./workflow-answer-parts";
 import { useBoard } from "./workflow-board";
 import { DiscordTriggerRows } from "./workflow-discord-parts";
@@ -62,7 +63,7 @@ export function TriggerNode(props: {
     setEdited(draft);
     board.setSchedule(props.id, routineScheduleFromDraft(draft));
   };
-  const [secret, setSecret] = createSignal<string | null>(null);
+  const [secret, setSecret] = createSignal<WorkflowWebhookSecret | null>(null);
   const [creating, setCreating] = createSignal(false);
   const rotate = async () => {
     const make = board.rotateWebhookSecret;
@@ -189,7 +190,8 @@ export function TriggerNode(props: {
           >
             <div class="wfn-settings-block">
               <RoutineWebhookSecretField
-                secret={secret()}
+                secret={secret()?.secret ?? null}
+                secretUrl={routineWebhookSecretUrl(props.webhookUrl, secret()?.urlToken)}
                 onSecretDismiss={() => setSecret(null)}
                 onRegenerateSecret={rotate}
               />

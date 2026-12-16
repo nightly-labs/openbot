@@ -56,6 +56,7 @@ export interface EmailFeatures {
   files: boolean;
   signatureCards: boolean;
   domainRules: boolean;
+  bcc: boolean;
   links: boolean;
 }
 
