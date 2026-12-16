@@ -1,8 +1,9 @@
 import type { AgentProviderId, AgentProviderRef } from "@openbot/contracts/agent-providers";
 import { chatVisualReply } from "@openbot/contracts/chat-visual";
 import {
+  claudeAsideNotesWithLaterNote,
+  isChatProgressItemId,
   isNarrationItemId,
-  isProgressBubbleItemId,
   liftsVisualBlock,
   narrationKey,
   showsNarration,
@@ -10,6 +11,7 @@ import {
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
 import { itemTypeCountsAsUnread } from "@openbot/contracts/conversation-read";
 import { coordinatorText } from "@openbot/contracts/coordinator-text";
+import { type CustomWidgetEventAction, customWidgetEvent } from "@openbot/contracts/custom-widgets";
 import { feedbackRequest, feedbackSentIssue } from "@openbot/contracts/feedback";
 import type {
   AgentContextState,
@@ -120,6 +122,7 @@ export type ChatMessage =
   | { id: string; kind: "plan-stopped"; text: string }
   | { id: string; kind: "app-suggestion"; appId: string }
   | { id: string; kind: "mcp-sign-in"; mcpServerId: string }
+  | { id: string; kind: "custom-widget"; action: CustomWidgetEventAction; widgetId: string; name: string }
   | {
       id: string;
       kind: "skill";
@@ -317,14 +320,17 @@ export interface ProgressUpdates {
   provider: (agentId: string | undefined) => AgentProviderRef | undefined;
 }
 
+const NO_ASIDE_NOTES: ReadonlySet<string> = new Set();
+
 function shownProgressUpdate(
   message: ConversationMessage,
   provider: AgentProviderRef | undefined,
   shown: Set<string>,
+  asidesWithLaterNote: ReadonlySet<string>,
 ): boolean {
   return (
     message.status !== "streaming" &&
-    isProgressBubbleItemId(message.id, provider) &&
+    isChatProgressItemId(message.id, provider, asidesWithLaterNote) &&
     showsNarration(message.text, shown)
   );
 }
@@ -339,9 +345,10 @@ function shownUpdate(
   progressUpdates: ProgressUpdates | undefined,
   provider: AgentProviderRef | undefined,
   shown: Set<string>,
+  asidesWithLaterNote: ReadonlySet<string> = NO_ASIDE_NOTES,
 ): boolean {
   return (
-    (progressUpdates !== undefined && shownProgressUpdate(message, provider, shown)) ||
+    (progressUpdates !== undefined && shownProgressUpdate(message, provider, shown, asidesWithLaterNote)) ||
     shownVisualUpdate(message, shown)
   );
 }
@@ -392,6 +399,7 @@ function progressBubble(id: string, message: ConversationMessage): Extract<ChatM
 
 const projectedSuggestions = new WeakMap<ConversationMessage, ChatMessage>();
 const projectedSignIns = new WeakMap<ConversationMessage, ChatMessage>();
+const projectedWidgets = new WeakMap<ConversationMessage, ChatMessage>();
 
 function suggestedApp(message: ConversationMessage): string | null {
   const appId = marketplaceSuggestionEvent(message)?.appId;
@@ -753,6 +761,9 @@ export function projectChatMessages(
   const quietAnswers = quietAnswersByRun(sorted);
   const answered = answerTimes(sorted);
   const shownNotes = turnShownNotes(sorted);
+  const asidesWithLaterNote = progressUpdates
+    ? claudeAsideNotesWithLaterNote(sorted.map((message) => message.id))
+    : NO_ASIDE_NOTES;
   const replacedIds = replacedConversationPlans(
     sorted.map((message) => ({
       id: message.id,
@@ -802,6 +813,19 @@ export function projectChatMessages(
           id: message.id,
           kind: "mcp-sign-in",
           mcpServerId: signIn.mcpServerId,
+        })),
+      );
+      continue;
+    }
+    const widget = customWidgetEvent(message);
+    if (widget) {
+      result.push(
+        projectedMarker(projectedWidgets, message, () => ({
+          id: message.id,
+          kind: "custom-widget",
+          action: widget.action,
+          widgetId: widget.widgetId,
+          name: message.text.trim(),
         })),
       );
       continue;
@@ -878,7 +902,13 @@ export function projectChatMessages(
       }
       const update =
         beforeAnswer(message, answered) &&
-        shownUpdate(message, progressUpdates, progressUpdates?.provider(undefined), shownNotes(key));
+        shownUpdate(
+          message,
+          progressUpdates,
+          progressUpdates?.provider(undefined),
+          shownNotes(key),
+          asidesWithLaterNote,
+        );
       thinking.steps.push({
         id: message.id,
         text: cleanAgentMessageText(message.text),

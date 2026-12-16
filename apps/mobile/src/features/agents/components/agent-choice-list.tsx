@@ -2,8 +2,6 @@ import type { AvatarColor, AvatarHue } from "@openbot/contracts/ipc";
 import { Stack } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Check from "lucide-react-native/icons/check";
-import EllipsisVertical from "lucide-react-native/icons/ellipsis-vertical";
 import { memo, useLayoutEffect, useMemo, useRef } from "react";
 import { View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
@@ -11,6 +9,7 @@ import { BloubAvatarThumbnail } from "@/features/agents/components/bloub-avatar"
 import { SettingsRow } from "@/features/settings/components/settings-content";
 import { MenuView } from "@/shared/components/menu-view";
 import { isAndroid } from "@/shared/lib/platform";
+import { Check, EllipsisVertical } from "@/shared/ui/icons";
 
 export const AgentChoiceRow = memo(function AgentChoiceRow({
   id,

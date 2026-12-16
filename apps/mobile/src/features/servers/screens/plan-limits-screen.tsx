@@ -13,6 +13,7 @@ import {
   planLimitListedWindowLabel,
   planLimitName,
   planLimitResetDate,
+  planLimitUnavailableText,
   planLimitWindowKey,
   usePlanLimits,
 } from "@/features/servers/model/plan-limits";
@@ -37,6 +38,13 @@ export function PlanLimitsScreen() {
               {planLimitName(row, accounts, t)}
             </Typography.Paragraph>
           </View>
+          {row.unavailable ? (
+            <View className="px-4 py-3">
+              <Typography.Paragraph className="text-grouped-secondary">
+                {planLimitUnavailableText(row.unavailable, t)}
+              </Typography.Paragraph>
+            </View>
+          ) : null}
           {row.listedWindows.map((window, index) => (
             <PlanLimitWindowRow key={planLimitWindowKey(window, index)} window={window} />
           ))}

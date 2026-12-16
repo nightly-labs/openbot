@@ -17,15 +17,6 @@ import { keepPreviousData, type UseQueryResult, useQuery, useQueryClient } from 
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Check from "lucide-react-native/icons/check";
-import CornerLeftUp from "lucide-react-native/icons/corner-left-up";
-import Folder from "lucide-react-native/icons/folder";
-import HardDrive from "lucide-react-native/icons/hard-drive";
-import House from "lucide-react-native/icons/house";
-import Lock from "lucide-react-native/icons/lock";
-import Plus from "lucide-react-native/icons/plus";
-import TriangleAlert from "lucide-react-native/icons/triangle-alert";
-import X from "lucide-react-native/icons/x";
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import { PERMISSION_LABEL, useAgentAdminSettings } from "@/features/agents/components/agent-access-fields";
@@ -47,6 +38,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import { Check, CornerLeftUp, Folder, HardDrive, House, Lock, Plus, TriangleAlert, X } from "@/shared/ui/icons";
 
 type BrowseMode = "add" | "exclude" | "locate";
 
@@ -114,6 +106,7 @@ export function AgentFoldersRow({
     <SettingsRow
       leading={<RowIcon icon={Folder} />}
       supportingText={value}
+      disabled={!available}
       onPress={() =>
         router.push({
           pathname: "/agent-info/[agentId]/folders",

@@ -1,10 +1,6 @@
 import { base64ToBytes } from "@openbot/team-client/base64";
 import { Stack } from "expo-router";
 import { Typography } from "heroui-native";
-import Download from "lucide-react-native/icons/download";
-import Mic from "lucide-react-native/icons/mic";
-import Square from "lucide-react-native/icons/square";
-import Trash2 from "lucide-react-native/icons/trash-2";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useUniwind } from "uniwind";
@@ -17,6 +13,7 @@ import { isIOS } from "@/shared/lib/platform";
 import { speechRecognition } from "@/shared/lib/speech-recognition";
 import { showConfirmSheet, showPermissionSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
+import { Download, Mic, Square, Trash2 } from "@/shared/ui/icons";
 import { speechNative } from "../model/speech-native";
 import {
   deleteVoiceProfile,

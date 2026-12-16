@@ -155,7 +155,6 @@
 .usage-rail-panel .account-usage-window-bar {
   height: var(--openbot-space-1);
   background: var(--ui-menu-edge);
-  overflow: hidden;
 }
 
 .usage-rail-panel .account-usage-window-fill {

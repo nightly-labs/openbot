@@ -3,11 +3,11 @@ import { APP_INTERFACE_SIZES, type AppInterfaceSize, type AvatarColor, isAvatarC
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Check from "lucide-react-native/icons/check";
 import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useUniwind } from "uniwind";
 import { UsageSegments } from "@/features/agents/components/usage-segments";
+import { useMobileSession } from "@/features/auth/context/mobile-session-context";
 import { readableOn } from "@/features/onboarding/model/onboarding-colors";
 import { AppIconSection } from "@/features/settings/components/app-icon-row";
 import { AppearancePreview } from "@/features/settings/components/appearance-preview";
@@ -33,7 +33,9 @@ import {
   type MessageColorMode,
   type MessageColorStyle,
   type MessageColorValue,
+  saveCustomMessageColor,
   saveMessageColor,
+  useCustomMessageColor,
   useMessageColor,
 } from "@/features/settings/model/message-color";
 import {
@@ -46,6 +48,7 @@ import { PauseSlider } from "@/features/voice/components/pause-slider";
 import { haptics } from "@/shared/lib/haptics";
 import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
+import { Check } from "@/shared/ui/icons";
 
 const PRESET_LABELS = {
   red: "mobile.agent.appearance.hue.red",
@@ -146,11 +149,18 @@ function ThemeSection() {
 function MessageColorSection({ dark }: { dark: boolean }) {
   const { t } = useText();
   const messageColor = useMessageColor();
+  const customColor = useCustomMessageColor();
+  const { session, updateProfile } = useMobileSession();
   const { failure, fail, clear } = useSaveFailure();
   const changeMessageColor = (change: Partial<MessageColorValue>, { haptic = true } = {}) => {
     clear();
     if (haptic) void haptics.selection();
     void saveMessageColor(change).catch(fail);
+  };
+  const changeCustomColor = (color: AvatarColor) => {
+    clear();
+    void haptics.selection();
+    void saveCustomMessageColor(color, session ? (chatColor) => updateProfile({ chatColor }) : null).catch(fail);
   };
   return (
     <SettingsSection
@@ -171,9 +181,7 @@ function MessageColorSection({ dark }: { dark: boolean }) {
         ).map(([mode, label]) => ({
           value: mode,
           label,
-          picture: (play: number) => (
-            <MessageColorPicture mode={mode} customColor={messageColor.customColor} play={play} />
-          ),
+          picture: (play: number) => <MessageColorPicture mode={mode} customColor={customColor} play={play} />,
         }))}
         onChange={(mode) => changeMessageColor({ mode }, { haptic: false })}
       />
@@ -184,7 +192,7 @@ function MessageColorSection({ dark }: { dark: boolean }) {
           accessibilityLabel={t("mobile.settings.appearance.messageColorCustom")}
         >
           {CHAT_COLOR_PRESETS.map(({ id, value: color }) => {
-            const checked = color === messageColor.customColor;
+            const checked = color === customColor;
             return (
               <Pressable
                 key={id}
@@ -194,7 +202,7 @@ function MessageColorSection({ dark }: { dark: boolean }) {
                 disabled={!messageColor.ready}
                 hitSlop={4}
                 onPress={() => {
-                  if (!checked) changeMessageColor({ customColor: color });
+                  if (!checked) changeCustomColor(color);
                 }}
               >
                 {({ pressed }) => (
@@ -212,10 +220,10 @@ function MessageColorSection({ dark }: { dark: boolean }) {
       ) : null}
       {messageColor.mode === "custom" ? (
         <MessageColorPicker
-          value={messageColor.customColor}
+          value={customColor}
           disabled={!messageColor.ready}
           dark={dark}
-          onChange={(customColor) => changeMessageColor({ customColor })}
+          onChange={changeCustomColor}
         />
       ) : null}
       {messageColor.mode === "none" ? null : (

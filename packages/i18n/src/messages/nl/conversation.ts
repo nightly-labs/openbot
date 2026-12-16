@@ -90,6 +90,7 @@ export const messages = {
   "conversation.threads.name": "Naam van thread",
   "conversation.threads.closeTab": "Tabblad sluiten",
   "conversation.threads.closeOthers": "Andere tabbladen sluiten",
+  "conversation.threads.closeLeft": "Tabbladen links sluiten",
   "conversation.threads.closeRight": "Tabbladen rechts sluiten",
   "conversation.threads.toSide": "Naast de chat openen",
   "conversation.threads.toChat": "In de chat openen",
@@ -135,7 +136,6 @@ export const messages = {
   "conversation.threads.deleteUndo.action": "Ongedaan maken",
   "conversation.sidePanel.pane.settings": "Agentinstellingen",
   "conversation.sidePanel.pane.question": "Zijvraag",
-  "conversation.sidePanel.pane.voice": "Spraak",
   "conversation.sidePanel.pane.subagent": "Subagent",
   "conversation.sideQuestion.emptyTitle": "Vraag iets over deze chat",
   "conversation.sideQuestion.emptyBody":
@@ -172,6 +172,7 @@ export const messages = {
   "conversation.voice.end": "Spraakgesprek beëindigen",
   "conversation.voice.error": "Het spraakgesprek kan niet starten.",
   "conversation.voice.notSent": "Het bericht is niet verstuurd. Spreek opnieuw.",
+  "conversation.voice.openSettings": "Spraakinstellingen",
   "conversation.voice.replyFailed": "De agent kon niet antwoorden. De chat toont de reden.",
   "conversation.voice.offline": "De server is niet verbonden. Het gesprek gaat verder zodra hij weer verbonden is.",
   "conversation.speech.label": "{name} leest het antwoord voor",

@@ -1,8 +1,13 @@
 import type { RoutineCalendarOwner } from "@openbot/contracts/ipc";
 import type { AppTranslate } from "@openbot/i18n";
-import { buildRoutineCalendar, type RoutineCalendarSource } from "@openbot/team-client/routine-calendar";
+import {
+  buildRoutineCalendar,
+  buildWorkflowCalendar,
+  type RoutineCalendarSource,
+} from "@openbot/team-client/routine-calendar";
 import { Effect } from "effect";
 import type { AgentService } from "../backend/agent-service";
+import type { WorkflowsHandle } from "../backend/workflows/workflows";
 import { routineFeedIcs } from "./routine-feed-ics";
 import { RoutineFeedAgentNotFound } from "./routine-feed-server";
 
@@ -33,6 +38,14 @@ export function localRoutineCalendarSource(service: AgentService): RoutineCalend
       ),
   };
 }
+
+export const localWorkflowCalendar = Effect.fn("RoutineCalendar.localWorkflows")(function* (
+  workflows: Pick<WorkflowsHandle, "scheduledTriggers">,
+  input: { from: string; to: string },
+) {
+  const triggers = yield* workflows.scheduledTriggers();
+  return buildWorkflowCalendar(triggers, { from: new Date(input.from), to: new Date(input.to) }, new Date());
+});
 
 export function localRoutineFeedDocument(service: AgentService, translate: AppTranslate) {
   return Effect.fn("RoutineFeed.document")(function* (agentId: string | null) {

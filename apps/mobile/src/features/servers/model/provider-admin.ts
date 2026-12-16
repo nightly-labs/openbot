@@ -10,6 +10,7 @@ import {
   type AgentStatus,
   agentProviderDescriptor,
   agentProviderName,
+  type BackgroundCompactionSetting,
   type CacheExpiryCompactionSetting,
   CONTEXT_COMPACTION_SIZE_PROVIDERS,
   type ContextCompactionSizes,
@@ -56,6 +57,7 @@ import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { ACP_REGISTRY_CAPABILITY, ACP_REGISTRY_ROUTES } from "@openbot/contracts/team-protocol/acp-registry-v1";
 import { ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-account-code-sign-in-v1";
 import { ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-code-sign-in-v1";
+import { BACKGROUND_COMPACTION_CAPABILITY } from "@openbot/contracts/team-protocol/background-compaction-v1";
 import { CACHE_EXPIRY_COMPACTION_CAPABILITY } from "@openbot/contracts/team-protocol/cache-expiry-compaction-v1";
 import { CLAUDE_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import { CLAUDE_COMPACT_WINDOW_CAPABILITY } from "@openbot/contracts/team-protocol/claude-compact-window-v1";
@@ -132,6 +134,7 @@ import {
   deleteCustomAgent,
   deleteCustomProvider,
   downloadProviderRuntime,
+  getHostBackgroundCompaction,
   getHostCacheExpiryCompaction,
   getHostContextCompactionSizes,
   getHostModelVisibility,
@@ -152,6 +155,7 @@ import {
   resetProviderUsage,
   saveCustomAgent,
   saveCustomProvider,
+  setHostBackgroundCompaction,
   setHostCacheExpiryCompaction,
   setHostContextCompactionSize,
   setHostModelVisibility,
@@ -596,6 +600,13 @@ export function createProviderAdmin(request: TeamApiRequest, capabilities: reado
           read: (): Promise<CacheExpiryCompactionSetting> => runTeamRequest(getHostCacheExpiryCompaction(request)),
           set: (enabled: boolean): Promise<CacheExpiryCompactionSetting> =>
             runTeamRequest(setHostCacheExpiryCompaction(request, enabled)),
+        }
+      : null,
+    backgroundCompaction: has(BACKGROUND_COMPACTION_CAPABILITY)
+      ? {
+          read: (): Promise<BackgroundCompactionSetting> => runTeamRequest(getHostBackgroundCompaction(request)),
+          set: (enabled: boolean): Promise<BackgroundCompactionSetting> =>
+            runTeamRequest(setHostBackgroundCompaction(request, enabled)),
         }
       : null,
     promptSuggestions: has(PROMPT_SUGGESTION_CAPABILITY)

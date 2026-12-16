@@ -1,0 +1,140 @@
+{
+  "connection test start": [
+    "main primary: SELECT owner_user_id FROM remote_hosts WHERE host_id = ? LIMIT 1",
+    "main primary: SELECT domain FROM company_sign_in_domains WHERE host_id != ? AND domain IN (SELECT value FROM json_each(?)) LIMIT 1",
+    "main primary: INSERT INTO company_sign_in_flows( state_hash, purpose, host_id, user_id, issuer, client_id, client_secret_ciphertext, domains_json, verifier, nonce, return_to, client_state, client_challenge, created_at, expires_at ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+  ],
+  "connection test finish": [
+    "main primary: DELETE FROM company_sign_in_flows WHERE state_hash = ? RETURNING *",
+    "main primary: SELECT owner_user_id FROM remote_hosts WHERE host_id = ? LIMIT 1",
+    "main primary: SELECT domain FROM company_sign_in_domains WHERE host_id != ? AND domain IN (SELECT value FROM json_each(?)) LIMIT 1",
+    "main primary batch: INSERT INTO company_sign_in_connections( host_id, issuer, client_id, client_secret_ciphertext, enabled, updated_by_user_id, tested_at, created_at, updated_at ) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?) ON CONFLICT(host_id) DO UPDATE SET issuer = excluded.issuer, client_id = excluded.client_id, client_secret_ciphertext = excluded.client_secret_ciphertext, updated_by_user_id = excluded.updated_by_user_id, tested_at = excluded.tested_at, updated_at = excluded.updated_at",
+    "main primary batch: DELETE FROM company_sign_in_domains WHERE host_id = ?",
+    "main primary batch: INSERT INTO company_sign_in_domains(domain, host_id) VALUES (?, ?)",
+    "main primary batch: INSERT INTO company_sign_in_domains(domain, host_id) VALUES (?, ?)"
+  ],
+  "settings": [
+    "main primary: SELECT owner_user_id FROM remote_hosts WHERE host_id = ? LIMIT 1",
+    "main primary: SELECT * FROM company_sign_in_connections WHERE host_id = ?",
+    "main primary: SELECT domain FROM company_sign_in_domains WHERE host_id = ? ORDER BY domain"
+  ],
+  "enable": [
+    "main primary: SELECT owner_user_id FROM remote_hosts WHERE host_id = ? LIMIT 1",
+    "main primary: UPDATE company_sign_in_connections SET enabled = ?, updated_by_user_id = ?, updated_at = ? WHERE host_id = ?"
+  ],
+  "uses company sign-in": [
+    "main primary: SELECT 1 AS found FROM company_sign_in_domains JOIN company_sign_in_connections USING (host_id) WHERE company_sign_in_domains.domain = ? AND company_sign_in_connections.enabled = 1 LIMIT 1"
+  ],
+  "create SCIM token": [
+    "main primary: SELECT owner_user_id FROM remote_hosts WHERE host_id = ? LIMIT 1",
+    "main primary: UPDATE company_sign_in_connections SET scim_token_hash = ?, scim_token_created_at = ?, updated_at = ? WHERE host_id = ?"
+  ],
+  "SCIM connection": [
+    "main primary: SELECT host_id, updated_by_user_id FROM company_sign_in_connections WHERE scim_token_hash = ?"
+  ],
+  "sign-in start": [
+    "main primary: INSERT INTO auth_rate_limits(key_hash, window_start, attempts) VALUES (?, ?, 1) ON CONFLICT(key_hash, window_start) DO UPDATE SET attempts = attempts + 1 RETURNING attempts",
+    "main primary: SELECT company_sign_in_connections.* FROM company_sign_in_domains JOIN company_sign_in_connections USING (host_id) WHERE company_sign_in_domains.domain = ? AND company_sign_in_connections.enabled = 1 LIMIT 1",
+    "main primary: SELECT domain FROM company_sign_in_domains WHERE host_id = ? ORDER BY domain",
+    "main primary: INSERT INTO company_sign_in_flows( state_hash, purpose, host_id, user_id, issuer, client_id, client_secret_ciphertext, domains_json, verifier, nonce, return_to, client_state, client_challenge, created_at, expires_at ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+  ],
+  "sign-in finish": [
+    "main primary: DELETE FROM company_sign_in_flows WHERE state_hash = ? RETURNING *",
+    "main primary: SELECT 1 AS found FROM company_sign_in_connections JOIN company_sign_in_domains USING (host_id) WHERE host_id = ? AND enabled = 1 AND domain = ? LIMIT 1",
+    "main primary: SELECT user_id FROM company_sign_in_identities WHERE issuer = ? AND subject = ?",
+    "main primary batch: INSERT INTO users(id, identity_key, email, name, avatar_url, created_at, updated_at) VALUES (?, ?, ?, NULL, NULL, ?, ?) ON CONFLICT DO NOTHING",
+    "main primary batch: INSERT INTO company_sign_in_identities(issuer, subject, user_id, created_at) SELECT ?, ?, id, ? FROM users WHERE email = ? ON CONFLICT DO NOTHING",
+    "main primary: SELECT user_id FROM company_sign_in_identities WHERE issuer = ? AND subject = ?",
+    "main primary: SELECT 1 AS found FROM company_sign_in_users WHERE host_id = ? AND user_id = ? AND active = 0",
+    "main primary: SELECT membership_id, role, status FROM remote_memberships WHERE host_id = ? AND user_id = ? LIMIT 1",
+    "main primary: SELECT owner_user_id FROM remote_hosts WHERE host_id = ?",
+    "main primary: SELECT user_id AS owner_id, users, status, current_period_end FROM licenses WHERE user_id = ? AND status IN ('active', 'trialing', 'past_due', 'unpaid', 'paused') ORDER BY updated_at DESC",
+    "main primary: SELECT l.member_limit FROM server_member_limits l LEFT JOIN remote_hosts lh ON lh.host_id = l.server_id AND lh.owner_user_id = l.owner_user_id LEFT JOIN hosted_servers lhs ON lhs.server_id = l.server_id AND lhs.owner_user_id = l.owner_user_id WHERE l.server_id = ? AND (lh.host_id IS NOT NULL OR lhs.server_id IS NOT NULL)",
+    "main primary: SELECT (SELECT ph.owner_user_id FROM remote_hosts ph WHERE ph.host_id = ?1) AS payer_owner_user_id, (SELECT json_group_array(pt.from_user_id) FROM remote_owner_transfers pt WHERE pt.host_id = ?1 AND pt.status = 'accepted') AS payer_transfer_from_user_ids, (SELECT phs.owner_user_id FROM hosted_servers phs WHERE phs.server_id = ?1) AS payer_hosted_owner_user_id, (SELECT phs.legacy_member_limits FROM hosted_servers phs WHERE phs.server_id = ?1) AS payer_legacy_member_limits",
+    "main primary: SELECT 'license' AS kind, l.user_id AS key_id, l.user_id, NULL AS plan, l.users, l.status, l.current_period_end, l.updated_at FROM licenses l WHERE l.user_id IN (SELECT value FROM json_each(?1)) AND l.status IN ('active', 'trialing', 'past_due', 'unpaid', 'paused') UNION ALL SELECT 'subscription' AS kind, s.server_id AS key_id, s.user_id, s.plan, NULL AS users, s.status, s.current_period_end, s.updated_at FROM billing_subscriptions s WHERE s.server_id IN (SELECT value FROM json_each(?2)) AND s.status IN ('active', 'trialing', 'past_due')",
+    "main primary batch: INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at) SELECT ?, ?, ?, 'member', 'active', ?, ? WHERE ( EXISTS(SELECT 1 FROM remote_memberships WHERE host_id = ? AND user_id = ? AND status = 'active') OR (SELECT COUNT(*) FROM remote_memberships WHERE host_id = ? AND status = 'active') < ? ) ON CONFLICT(host_id, user_id) DO UPDATE SET role = 'member', status = 'active', updated_at = excluded.updated_at, removed_at = NULL, hidden_at = NULL WHERE remote_memberships.status = 'revoked' AND remote_memberships.role <> 'owner'",
+    "main primary batch: UPDATE remote_sessions SET ended_at = ? WHERE host_id = ? AND user_id = ? AND ended_at IS NULL AND EXISTS( SELECT 1 FROM remote_memberships WHERE host_id = ? AND user_id = ? AND status = 'active' AND membership_id = ? AND updated_at = ? )",
+    "main primary batch: INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at, attempted_at) SELECT ?, ?, ?, 0, ?, ? WHERE EXISTS( SELECT 1 FROM remote_memberships WHERE host_id = ? AND user_id = ? AND status = 'active' AND membership_id = ? AND updated_at = ? )",
+    "main primary: SELECT event_id, payload, attempts, pending_targets, created_at FROM remote_auth_events WHERE event_id IN (SELECT value FROM json_each(?)) ORDER BY created_at",
+    "main primary: UPDATE remote_auth_events SET next_attempt_at = ?, pending_targets = NULL WHERE event_id = ?",
+    "main primary: INSERT INTO company_sign_in_codes(code_hash, user_id, client_challenge, created_at, expires_at) VALUES (?, ?, ?, ?, ?)"
+  ],
+  "sign-in exchange": [
+    "main primary batch: UPDATE company_sign_in_codes SET redeemed_at = ?, session_id = ? WHERE code_hash = ? AND client_challenge = ? AND redeemed_at IS NULL AND expires_at > ?",
+    "main primary batch: INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at) SELECT ?, user_id, ?, ?, ?, ? FROM company_sign_in_codes WHERE code_hash = ? AND session_id = ?",
+    "main primary batch: INSERT OR IGNORE INTO session_token_directory(token_hash, user_id, kind, session_id, created_at) SELECT token_hash, user_id, 'auth', id, created_at FROM auth_sessions WHERE token_hash = ?",
+    "main primary: SELECT users.id, users.email, users.name, users.avatar_url, users.analytics_enabled, users.chat_color FROM auth_sessions JOIN users ON users.id = auth_sessions.user_id WHERE auth_sessions.id = ?"
+  ],
+  "SCIM create": [
+    "main primary: SELECT domain FROM company_sign_in_domains WHERE host_id = ? ORDER BY domain",
+    "main primary batch: INSERT INTO users(id, identity_key, email, name, avatar_url, created_at, updated_at) VALUES (?, ?, ?, NULL, NULL, ?, ?) ON CONFLICT DO NOTHING",
+    "main primary batch: INSERT INTO company_sign_in_users(host_id, user_id, external_id, active, updated_at) SELECT ?, id, ?, 1, ? FROM users WHERE email = ? ON CONFLICT(host_id, user_id) DO UPDATE SET external_id = excluded.external_id, updated_at = excluded.updated_at",
+    "main primary: SELECT id, email, name FROM users WHERE email = ? LIMIT 1",
+    "main primary: SELECT EXISTS(SELECT 1 FROM company_sign_in_domains WHERE host_id = ?1 AND domain = ?2) AS in_domain, managed.external_id, managed.active FROM (SELECT 1) LEFT JOIN company_sign_in_users AS managed ON managed.host_id = ?1 AND managed.user_id = ?3"
+  ],
+  "SCIM deactivate": [
+    "main primary: INSERT INTO company_sign_in_users(host_id, user_id, external_id, active, updated_at) VALUES (?, ?, NULL, ?, ?) ON CONFLICT(host_id, user_id) DO UPDATE SET active = excluded.active, updated_at = excluded.updated_at",
+    "main primary batch: UPDATE auth_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL",
+    "main primary batch: UPDATE company_sign_in_codes SET redeemed_at = ? WHERE user_id = ? AND redeemed_at IS NULL",
+    "main primary batch: UPDATE email_login_challenges SET consumed_at = ? WHERE email = (SELECT email FROM users WHERE id = ?) AND consumed_at IS NULL",
+    "main primary: SELECT membership_id FROM remote_memberships WHERE host_id = ? AND user_id = ? AND status = 'active' AND role != 'owner' LIMIT 1",
+    "main primary: SELECT membership_id, host_id, user_id, role, status FROM remote_memberships WHERE membership_id = ?",
+    "main primary: SELECT membership_id, host_id, user_id, role, status FROM remote_memberships WHERE host_id = ? AND user_id = ? AND status = 'active' LIMIT 1",
+    "main primary: SELECT owner_user_id FROM remote_hosts WHERE host_id = ?",
+    "main primary: SELECT user_id AS owner_id, users, status, current_period_end FROM licenses WHERE user_id = ? AND status IN ('active', 'trialing', 'past_due', 'unpaid', 'paused') ORDER BY updated_at DESC",
+    "main primary: SELECT l.member_limit FROM server_member_limits l LEFT JOIN remote_hosts lh ON lh.host_id = l.server_id AND lh.owner_user_id = l.owner_user_id LEFT JOIN hosted_servers lhs ON lhs.server_id = l.server_id AND lhs.owner_user_id = l.owner_user_id WHERE l.server_id = ? AND (lh.host_id IS NOT NULL OR lhs.server_id IS NOT NULL)",
+    "main primary: SELECT (SELECT ph.owner_user_id FROM remote_hosts ph WHERE ph.host_id = ?1) AS payer_owner_user_id, (SELECT json_group_array(pt.from_user_id) FROM remote_owner_transfers pt WHERE pt.host_id = ?1 AND pt.status = 'accepted') AS payer_transfer_from_user_ids, (SELECT phs.owner_user_id FROM hosted_servers phs WHERE phs.server_id = ?1) AS payer_hosted_owner_user_id, (SELECT phs.legacy_member_limits FROM hosted_servers phs WHERE phs.server_id = ?1) AS payer_legacy_member_limits",
+    "main primary: SELECT 'license' AS kind, l.user_id AS key_id, l.user_id, NULL AS plan, l.users, l.status, l.current_period_end, l.updated_at FROM licenses l WHERE l.user_id IN (SELECT value FROM json_each(?1)) AND l.status IN ('active', 'trialing', 'past_due', 'unpaid', 'paused') UNION ALL SELECT 'subscription' AS kind, s.server_id AS key_id, s.user_id, s.plan, NULL AS users, s.status, s.current_period_end, s.updated_at FROM billing_subscriptions s WHERE s.server_id IN (SELECT value FROM json_each(?2)) AND s.status IN ('active', 'trialing', 'past_due')",
+    "main primary batch: UPDATE remote_memberships SET status = ?, updated_at = ?, removed_at = CASE WHEN status = 'revoked' AND removed_at > 0 THEN removed_at ELSE ? END WHERE membership_id = ? AND status = ? AND role != 'owner'",
+    "main primary batch: UPDATE remote_invites SET revoked_at = ? WHERE host_id = ? AND created_by_user_id = ? AND revoked_at IS NULL AND (used_at IS NULL OR max_uses IS NULL) AND EXISTS(SELECT 1 FROM remote_memberships WHERE membership_id = ? AND status = ? AND updated_at = ?)",
+    "main primary batch: INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at) SELECT lower(hex(randomblob(16))), json_object('type', 'remote-session-ended', 'hostId', host_id, 'sessionId', session_id), ?, 0, ? FROM remote_sessions WHERE host_id = ? AND user_id = ? AND ended_at IS NULL AND EXISTS(SELECT 1 FROM remote_memberships WHERE membership_id = ? AND status = ? AND updated_at = ?)",
+    "main primary batch: UPDATE remote_sessions SET ended_at = ? WHERE host_id = ? AND user_id = ? AND ended_at IS NULL AND EXISTS(SELECT 1 FROM remote_memberships WHERE membership_id = ? AND status = ? AND updated_at = ?)",
+    "main primary batch: INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at, attempted_at) SELECT ?, ?, ?, 0, ?, ? WHERE EXISTS(SELECT 1 FROM remote_memberships WHERE membership_id = ? AND status = ? AND updated_at = ?)",
+    "main primary batch: INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at, attempted_at) SELECT ?, ?, ?, 0, ?, ? WHERE EXISTS(SELECT 1 FROM remote_memberships WHERE membership_id = ? AND status = ? AND updated_at = ?)",
+    "main primary: SELECT event_id, payload, attempts, pending_targets, created_at FROM remote_auth_events WHERE event_id IN (SELECT value FROM json_each(?)) ORDER BY created_at",
+    "main primary: UPDATE remote_auth_events SET next_attempt_at = ?, attempted_at = ? WHERE event_id IN ( SELECT event_id FROM remote_auth_events WHERE next_attempt_at <= ? AND pending_targets IS NOT ? AND pending_targets IS NOT ? ORDER BY created_at LIMIT ? ) RETURNING event_id, payload, attempts, pending_targets, created_at",
+    "main primary: UPDATE remote_auth_events SET next_attempt_at = ?, pending_targets = NULL WHERE event_id = ?",
+    "main primary: UPDATE remote_auth_events SET next_attempt_at = ?, pending_targets = NULL WHERE event_id = ?"
+  ],
+  "refused sign-in start": [
+    "main primary: INSERT INTO auth_rate_limits(key_hash, window_start, attempts) VALUES (?, ?, 1) ON CONFLICT(key_hash, window_start) DO UPDATE SET attempts = attempts + 1 RETURNING attempts",
+    "main primary: SELECT company_sign_in_connections.* FROM company_sign_in_domains JOIN company_sign_in_connections USING (host_id) WHERE company_sign_in_domains.domain = ? AND company_sign_in_connections.enabled = 1 LIMIT 1",
+    "main primary: SELECT domain FROM company_sign_in_domains WHERE host_id = ? ORDER BY domain",
+    "main primary: INSERT INTO company_sign_in_flows( state_hash, purpose, host_id, user_id, issuer, client_id, client_secret_ciphertext, domains_json, verifier, nonce, return_to, client_state, client_challenge, created_at, expires_at ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+  ],
+  "refused sign-in finish": [
+    "main primary: DELETE FROM company_sign_in_flows WHERE state_hash = ? RETURNING *",
+    "main primary: SELECT 1 AS found FROM company_sign_in_connections JOIN company_sign_in_domains USING (host_id) WHERE host_id = ? AND enabled = 1 AND domain = ? LIMIT 1",
+    "main primary: SELECT user_id FROM company_sign_in_identities WHERE issuer = ? AND subject = ?",
+    "main primary: SELECT 1 AS found FROM company_sign_in_users WHERE host_id = ? AND user_id = ? AND active = 0"
+  ],
+  "SCIM reactivate": [
+    "main primary: INSERT INTO company_sign_in_users(host_id, user_id, external_id, active, updated_at) VALUES (?, ?, NULL, ?, ?) ON CONFLICT(host_id, user_id) DO UPDATE SET active = excluded.active, updated_at = excluded.updated_at",
+    "main primary: SELECT membership_id, role, status FROM remote_memberships WHERE host_id = ? AND user_id = ? LIMIT 1",
+    "main primary: SELECT owner_user_id FROM remote_hosts WHERE host_id = ?",
+    "main primary: SELECT user_id AS owner_id, users, status, current_period_end FROM licenses WHERE user_id = ? AND status IN ('active', 'trialing', 'past_due', 'unpaid', 'paused') ORDER BY updated_at DESC",
+    "main primary: SELECT l.member_limit FROM server_member_limits l LEFT JOIN remote_hosts lh ON lh.host_id = l.server_id AND lh.owner_user_id = l.owner_user_id LEFT JOIN hosted_servers lhs ON lhs.server_id = l.server_id AND lhs.owner_user_id = l.owner_user_id WHERE l.server_id = ? AND (lh.host_id IS NOT NULL OR lhs.server_id IS NOT NULL)",
+    "main primary: SELECT (SELECT ph.owner_user_id FROM remote_hosts ph WHERE ph.host_id = ?1) AS payer_owner_user_id, (SELECT json_group_array(pt.from_user_id) FROM remote_owner_transfers pt WHERE pt.host_id = ?1 AND pt.status = 'accepted') AS payer_transfer_from_user_ids, (SELECT phs.owner_user_id FROM hosted_servers phs WHERE phs.server_id = ?1) AS payer_hosted_owner_user_id, (SELECT phs.legacy_member_limits FROM hosted_servers phs WHERE phs.server_id = ?1) AS payer_legacy_member_limits",
+    "main primary: SELECT 'license' AS kind, l.user_id AS key_id, l.user_id, NULL AS plan, l.users, l.status, l.current_period_end, l.updated_at FROM licenses l WHERE l.user_id IN (SELECT value FROM json_each(?1)) AND l.status IN ('active', 'trialing', 'past_due', 'unpaid', 'paused') UNION ALL SELECT 'subscription' AS kind, s.server_id AS key_id, s.user_id, s.plan, NULL AS users, s.status, s.current_period_end, s.updated_at FROM billing_subscriptions s WHERE s.server_id IN (SELECT value FROM json_each(?2)) AND s.status IN ('active', 'trialing', 'past_due')",
+    "main primary batch: INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at) SELECT ?, ?, ?, 'member', 'active', ?, ? WHERE ( EXISTS(SELECT 1 FROM remote_memberships WHERE host_id = ? AND user_id = ? AND status = 'active') OR (SELECT COUNT(*) FROM remote_memberships WHERE host_id = ? AND status = 'active') < ? ) ON CONFLICT(host_id, user_id) DO UPDATE SET role = 'member', status = 'active', updated_at = excluded.updated_at, removed_at = NULL, hidden_at = NULL WHERE remote_memberships.status = 'revoked' AND remote_memberships.role <> 'owner'",
+    "main primary batch: UPDATE remote_sessions SET ended_at = ? WHERE host_id = ? AND user_id = ? AND ended_at IS NULL AND EXISTS( SELECT 1 FROM remote_memberships WHERE host_id = ? AND user_id = ? AND status = 'active' AND membership_id = ? AND updated_at = ? )",
+    "main primary batch: INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at, attempted_at) SELECT ?, ?, ?, 0, ?, ? WHERE EXISTS( SELECT 1 FROM remote_memberships WHERE host_id = ? AND user_id = ? AND status = 'active' AND membership_id = ? AND updated_at = ? )",
+    "main primary: SELECT event_id, payload, attempts, pending_targets, created_at FROM remote_auth_events WHERE event_id IN (SELECT value FROM json_each(?)) ORDER BY created_at",
+    "main primary: UPDATE remote_auth_events SET next_attempt_at = ?, pending_targets = NULL WHERE event_id = ?"
+  ],
+  "revoke SCIM token": [
+    "main primary: SELECT owner_user_id FROM remote_hosts WHERE host_id = ? LIMIT 1",
+    "main primary: UPDATE company_sign_in_connections SET scim_token_hash = NULL, scim_token_created_at = NULL, updated_at = ? WHERE host_id = ?"
+  ],
+  "disable": [
+    "main primary: SELECT owner_user_id FROM remote_hosts WHERE host_id = ? LIMIT 1",
+    "main primary: UPDATE company_sign_in_connections SET enabled = ?, updated_by_user_id = ?, updated_at = ? WHERE host_id = ?"
+  ],
+  "uses company sign-in when off": [
+    "main primary: SELECT 1 AS found FROM company_sign_in_domains JOIN company_sign_in_connections USING (host_id) WHERE company_sign_in_domains.domain = ? AND company_sign_in_connections.enabled = 1 LIMIT 1"
+  ],
+  "remove": [
+    "main primary: SELECT owner_user_id FROM remote_hosts WHERE host_id = ? LIMIT 1",
+    "main primary: DELETE FROM company_sign_in_connections WHERE host_id = ?"
+  ]
+}

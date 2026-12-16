@@ -1,7 +1,6 @@
 import { type CreditServerWallet, creditsFromTenths, creditsMovable, creditTenths } from "@openbot/contracts/credits";
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import ArrowUpDown from "lucide-react-native/icons/arrow-up-down";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type LayoutRectangle, Pressable, TextInput, type TextStyle, View } from "react-native";
 import Animated, { cubicBezier } from "react-native-reanimated";
@@ -29,6 +28,7 @@ import { useReducedMotion } from "@/shared/lib/motion";
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
+import { ArrowUpDown } from "@/shared/ui/icons";
 
 const MAX_MOVE_CREDITS = 9_999_999;
 const PLAIN_NUMBER = { useGrouping: false } as const satisfies Intl.NumberFormatOptions;
@@ -572,7 +572,7 @@ function RouteRow({
         ) : null}
       </Animated.View>
       <View className="min-w-0 flex-1">
-        <Typography.Paragraph numberOfLines={1}>{name}</Typography.Paragraph>
+        <Typography.Paragraph numberOfLines={2}>{name}</Typography.Paragraph>
         <Typography.Paragraph type="body-xs" numberOfLines={1} className="text-grouped-secondary">
           {balance}
         </Typography.Paragraph>

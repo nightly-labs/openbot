@@ -30,6 +30,8 @@ export const messages = {
   "settings.movingFaces.title": "Bewegte Agentengesichter",
   "settings.movingFaces.description":
     "Agentengesichter blinzeln und bewegen sich. Auf einem Computer ohne GPU sind sie anfangs still.",
+  "settings.iconAnimations.title": "Symbolanimationen",
+  "settings.iconAnimations.description": "Symbole hüpfen, wenn du den Mauszeiger über ein Bedienelement bewegst.",
   "settings.startupAnimation.title": "Startanimation",
   "settings.startupAnimation.description": "Zeigt die Agentenanimation, während OpenBot startet.",
   "settings.logoColor.title": "Logofarbe",
@@ -926,6 +928,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "Tastenkürzel anzeigen",
   "settings.shortcuts.command.openSettings": "Einstellungen öffnen",
   "settings.shortcuts.command.stopAllAgents": "Alle Agenten stoppen",
+  "settings.shortcuts.command.switchAgent": "Agent wechseln",
   "settings.shortcuts.command.switchServer": "Server wechseln",
   "settings.shortcuts.command.zoom": "Zoom",
   "settings.shortcuts.refused.invalid": "Füge eine Sondertaste hinzu",

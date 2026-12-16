@@ -1,6 +1,6 @@
 import type { DynamicIslandStateChangeReason, DynamicIslandViewState } from "@openbot/ui";
+import { BatteryFull, Bot, Wifi } from "@openbot/ui/icons";
 import type { JSX } from "@solidjs/web";
-import { BatteryFull, Bot, Wifi } from "lucide-solid";
 import { type Accessor, createSignal, untrack } from "solid-js";
 
 interface DynamicIslandStoryPreviewContext {

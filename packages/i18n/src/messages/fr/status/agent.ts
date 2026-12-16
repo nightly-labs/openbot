@@ -9,6 +9,8 @@ export const messages = {
   "status.agent.instructionsChanged": "A mis à jour ses instructions",
   "status.agent.modelSwitchedForLimit": "Limite d’utilisation atteinte. Passage à {model}.",
   "status.agent.modelReturnedAfterLimit": "Limite d’utilisation terminée. Retour à {model}.",
+  "status.agent.modelTriedAfterLimit":
+    "Retour à {model} pour un nouvel essai. Le fournisseur n’indique pas si la limite d’utilisation est terminée.",
   "status.agent.routineSkippedRunOpen": "Non exécutée : la dernière exécution n’était pas terminée",
   "status.agent.routineSkippedUsageLimit": "Non exécutée : limite d’utilisation atteinte",
   "status.agent.modelSwitchedForError": "Erreur du fournisseur. Passage à {model}.",
@@ -116,6 +118,7 @@ export const messages = {
   "status.agent.skillUsing": "Utilisation de la compétence {name}…",
   "status.agent.backdropSetting": "Changement de l’arrière-plan…",
   "status.agent.dashboardUpdating": "Mise à jour du Tableau de bord…",
+  "status.agent.widgetUpdating": "Mise à jour d’un widget d’écran d’accueil…",
   "status.agent.skillReading": "Lecture d’une compétence…",
   "status.agent.toolStepFailed":
     "Une étape avec un outil a échoué ; j’examine le résultat et je décide de la suite à essayer…",
@@ -190,4 +193,6 @@ export const messages = {
     "Les applications de messagerie qui n'affichent que du texte brut affichent cette version :",
   "status.agent.gmailSend.send": "Envoyer l'e-mail",
   "status.agent.gmailSend.cancel": "Ne pas envoyer",
+  "status.agent.gmailSend.sendAlways": "Envoyer, ne plus demander",
+  "status.agent.gmailSend.automaticTitle": "Envoi de cet e-mail",
 } as const satisfies PartialTranslation<typeof source>;

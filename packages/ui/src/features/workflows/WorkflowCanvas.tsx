@@ -5,6 +5,7 @@ import {
   WORKFLOW_FILE_MAX_BYTES,
   WORKFLOW_GROUP_FIELDS,
   WORKFLOW_STEP_NAME_FIELD,
+  type WorkflowConcurrency,
   type WorkflowDetail,
   type WorkflowFile,
   type WorkflowFileSaveResult,
@@ -12,11 +13,14 @@ import {
   type WorkflowFoldersSnapshot,
   type WorkflowGraph,
   type WorkflowNodeKind,
+  type WorkflowQueuePage,
+  type WorkflowRun,
   type WorkflowStep,
   type WorkflowSummary,
   type WorkflowTriggerState,
   type WorkflowVersion,
   type WorkflowVersionKind,
+  type WorkflowWebhookSecret,
   workflowAssetClipMedia,
   workflowAssetType,
   workflowFieldsWithoutIds,
@@ -31,6 +35,7 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   ClipboardPaste,
+  ConfirmDialog,
   ContextMenu,
   Copy,
   CopyPlus,
@@ -83,10 +88,12 @@ import { useText } from "../../text";
 import {
   type AddItem,
   addGroups,
-  addOption,
   dropKinds,
+  fitsPort,
   insertKinds,
   KIND_LABEL,
+  searchOption,
+  typeItems,
   WorkflowAddMenu,
   WorkflowDropMenu,
 } from "./WorkflowAddMenu";
@@ -103,7 +110,6 @@ import {
   WorkflowCanvasHeader,
 } from "./WorkflowCanvasHud";
 import { ConditionNode } from "./WorkflowConditionNode";
-import { showWorkflowDeleteToast } from "./WorkflowDeleteUndoToast";
 import { ImageNode } from "./WorkflowImageNode";
 import { WorkflowImportDialog } from "./WorkflowImportDialog";
 import { LlmNode } from "./WorkflowLlmNode";
@@ -113,6 +119,7 @@ import { NoteNode } from "./WorkflowNoteNode";
 import { OutputNode } from "./WorkflowOutputNode";
 import { type PickerGroup, PickerMenu, pickerMatches } from "./WorkflowPicker";
 import { PromptNode } from "./WorkflowPromptNode";
+import { WorkflowRunsDrawer } from "./WorkflowRunsDrawer";
 import { WorkflowSearch } from "./WorkflowSearch";
 import { SHAPES, ShapeIcon, ShapeNode, ShapeSurface, shapeSize } from "./WorkflowShapeNode";
 import {
@@ -123,7 +130,6 @@ import {
   WorkflowCorner,
   WorkflowSwitcher,
 } from "./WorkflowSwitcher";
-import { nextWorkflowAfterDelete, WorkflowsEmpty } from "./WorkflowsEmpty";
 import { type WorkflowCanvasTabs, type WorkflowTab, WorkflowTabs } from "./WorkflowTabs";
 import { TextNode } from "./WorkflowTextNode";
 import { TriggerNode } from "./WorkflowTriggerNode";
@@ -211,6 +217,7 @@ import {
   ToolAction,
   translated,
 } from "./workflow-node-parts";
+import { emailReplyFields, presetFields, repliesToEmail } from "./workflow-node-types";
 import { CardPictureLoading } from "./workflow-picture";
 import {
   BuilderCursor,
@@ -271,7 +278,7 @@ export interface WorkflowCanvasProps {
   onStopRun: (runId: string) => void;
   onRetry: (stepId: string) => void;
   onDecide: (stepId: string, approved: boolean) => Promise<unknown>;
-  onRotateWebhookSecret?: ((nodeId: string) => Promise<string>) | undefined;
+  onRotateWebhookSecret?: ((nodeId: string) => Promise<WorkflowWebhookSecret>) | undefined;
   onLoadOlderRuns: () => void;
   onRestoreVersion: (versionId: string) => void;
   onPreviewVersion?: ((versionId: string | null) => void) | undefined;
@@ -279,8 +286,18 @@ export interface WorkflowCanvasProps {
   onCreate: (input: { title: string; graph?: WorkflowGraph; paused?: true }) => Promise<boolean>;
   onRename: (workflowId: string, title: string) => void;
   onSetPaused?: ((workflowId: string, paused: boolean) => Promise<boolean>) | undefined;
+  onSetConcurrency?: ((workflowId: string, concurrency: WorkflowConcurrency) => Promise<boolean>) | undefined;
+  onStopAllRuns?: ((workflowId: string) => Promise<unknown>) | undefined;
+  onRunQueued?: ((workflowId: string, queueId: string) => Promise<unknown>) | undefined;
+  onRemoveQueued?: ((workflowId: string, queueId: string) => Promise<unknown>) | undefined;
+  onClearQueue?: ((workflowId: string) => Promise<unknown>) | undefined;
+  onQueryQueue?:
+    | ((input: { workflowId: string; limit: number; offset?: number; query?: string }) => Promise<WorkflowQueuePage>)
+    | undefined;
+  defaultRunsOpen?: boolean | undefined;
+  onRunsOpenChange?: ((open: boolean) => void) | undefined;
   onExport?: ((workflowId: string) => Promise<WorkflowFileSaveResult>) | undefined;
-  onDelete: (workflowId: string) => Promise<unknown>;
+  onDelete: (workflowId: string) => void;
   tabs?: WorkflowCanvasTabs | undefined;
   folders?: WorkflowFoldersSnapshot | undefined;
   onFolderAction?: ((action: WorkflowFolderAction) => void) | undefined;
@@ -713,7 +730,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     duplicate: (id) => duplicateNodes([id]),
     resetSize: (id) => resetSize(id),
     beforeChange: () => commit(),
-    canChange: () => !editsBlocked() && !deleted(),
+    canChange: () => !editsBlocked(),
     root: () => root,
     retry: (id) => {
       const step = stepOf(id);
@@ -974,38 +991,22 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       if (!untrack(renaming)) setName(title);
     },
   );
-  const [deleted, setDeleted] = createSignal(false);
   const composerId = createMemo(() => {
     const id = board.selected();
-    return id && !frozen() && !deleted() && !board.isRemoved(id) && kindOf(id) === "image" ? id : null;
+    return id && !frozen() && !board.isRemoved(id) && kindOf(id) === "image" ? id : null;
   });
-  let closeDelete: (() => void) | undefined;
   let workflowMenu: HTMLButtonElement | undefined;
-  const deleteWorkflow = () => {
-    if (deleted()) return;
-    const id = props.workflow.summary.id;
+  const [deleting, setDeleting] = createSignal<{ id: string; title: string }>();
+  const askDelete = (id: string, title: string) => {
     canvas.endTyping();
-    setDeleted(true);
-    closeDelete = showWorkflowDeleteToast(name(), {
-      onUndo: () => {
-        closeDelete = undefined;
-        setDeleted(false);
-        requestAnimationFrame(() => workflowMenu?.focus());
-      },
-      onKeep: () => {
-        closeDelete = undefined;
-        props.onDelete(id).catch(() => {
-          if (props.workflow.summary.id === id) setDeleted(false);
-        });
-      },
-    });
+    setDeleting({ id, title });
   };
-  onCleanup(() => closeDelete?.());
-  createEffect(deleted, (hidden) => {
-    for (const layer of Array.from(root?.children ?? [])) {
-      if (!layer.classList.contains("wfn-none")) layer.toggleAttribute("inert", hidden);
-    }
-  });
+  const deleteWorkflow = () => askDelete(props.workflow.summary.id, name());
+  const confirmDelete = () => {
+    const target = deleting();
+    setDeleting(undefined);
+    if (target) props.onDelete(target.id);
+  };
   const [ui, setUi] = createStore<{
     tool: Tool;
     draw: DrawMode;
@@ -1114,7 +1115,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     untrack(() => props.onGraphChange(next));
   };
   createEffect(
-    () => (editsBlocked() || deleted() ? undefined : graph()),
+    () => (editsBlocked() ? undefined : graph()),
     (next) => {
       if (next) send(next);
     },
@@ -1219,7 +1220,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     }
     const merged = asSaved(mergeWorkflowGraphs(before, graphFromSnapshot(capture()), theirs));
     mergeIn(merged);
-    if (!editsBlocked() && !deleted() && !gesturing()) send(merged);
+    if (!editsBlocked() && !gesturing()) send(merged);
   };
   createEffect(
     () => [resetToken(), props.workflow.graph] as const,
@@ -1227,12 +1228,6 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       if (token === baseToken) untrack(() => takeHostGraph(incoming));
     },
   );
-  const workflowId = createMemo(() => props.workflow.summary.id);
-  createEffect(workflowId, () => {
-    closeDelete?.();
-    setDeleted(false);
-  });
-
   const openId = () => props.workflow.summary.id;
   const serverKey = () => props.server ?? "";
   const listed = (): readonly SwitcherWorkflow[] => {
@@ -1267,6 +1262,10 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     else if (action === "import") importInput?.click();
     else if (action === "delete") deleteWorkflow();
     else if (action !== `open:${openId()}`) props.onSelect(action.slice("open:".length));
+  };
+  const deleteTab = (workflowId: string) => {
+    if (workflowId === openId()) onSwitcher("delete");
+    else askDelete(workflowId, tabItems().find((tab) => tab.id === workflowId)?.title ?? "");
   };
   let importInput: HTMLInputElement | undefined;
   const [importing, setImporting] = createSignal<WorkflowFile>();
@@ -1515,9 +1514,16 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
   const zoomTo = (scale: number) =>
     glideTo(zoomAround(scale, { x: view().width / 2, y: view().height / 2 }, target()), "step");
   const zoomBy = (factor: number) => zoomTo(target().scale * factor);
+  const [runsOpen, setRunsOpen] = createSignal(props.defaultRunsOpen === true);
+  const runsDrawerOpen = () => runsOpen() && !previewing();
+  const updateRunsOpen = (next: boolean) => {
+    setRunsOpen(next);
+    props.onRunsOpenChange?.(next);
+  };
+  const effectiveFitCover = () => Math.max(props.fitCover?.() ?? 0, runsDrawerOpen() ? 368 : 0);
   const fitView = (byUser: boolean) => {
     const { width: full, height } = view();
-    const width = full - Math.min(props.fitCover?.() ?? 0, full / 2);
+    const width = full - Math.min(effectiveFitCover(), full / 2);
     const boxes = [
       ...live().flatMap((node) => {
         const box = boxOf(node.id);
@@ -1547,15 +1553,12 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     else moveCamera(next, false);
     fitted = true;
   };
-  createEffect(
-    () => props.fitCover?.() ?? 0,
-    (cover, previous) => {
-      if (previous === undefined || cover === previous || !(fitted || !cameraMoved)) return;
-      untrack(() => {
-        if (!following()) fitView(true);
-      });
-    },
-  );
+  createEffect(effectiveFitCover, (cover, previous) => {
+    if (previous === undefined || cover === previous || !(fitted || !cameraMoved)) return;
+    untrack(() => {
+      if (!following()) fitView(true);
+    });
+  });
 
   const endTidy = (land: boolean) => {
     const goals = tidyGoals;
@@ -1685,7 +1688,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     }
     return goals;
   };
-  const canTidy = () => !editsBlocked() && !deleted() && live().length > 1;
+  const canTidy = () => !editsBlocked() && live().length > 1;
   const tidyUp = () => {
     if (!canTidy() || tidyGoals) return;
     stopGesture();
@@ -1701,6 +1704,10 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
   };
 
   const canRun = () => !props.readOnly && !props.opening && live().some((node) => isWorkflowStepKind(node.kind));
+  const runItems = createMemo(
+    () => new Map(props.github?.history().runs.map((entry) => [entry.runId, `#${entry.item.number}`]) ?? []),
+  );
+  const itemOfRun = (run: WorkflowRun) => run.item ?? runItems().get(run.id);
   const pastRuns = (): readonly HudRun[] =>
     props.runs.runs.flatMap(({ run }) =>
       run.endedAt === null
@@ -1711,35 +1718,26 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
               at: run.startedAt,
               status: run.status,
               seconds: Math.max(0, (Date.parse(run.endedAt) - Date.parse(run.startedAt)) / 1000),
-              item: runItems().get(run.id),
+              item: itemOfRun(run),
             },
           ],
     );
-  const runItems = createMemo(
-    () => new Map(props.github?.history().runs.map((entry) => [entry.runId, `#${entry.item.number}`]) ?? []),
-  );
   const openRuns = (): readonly HudRun[] =>
     props.runs.runs.flatMap(({ run }) =>
       run.endedAt === null
-        ? [{ number: run.number, at: run.startedAt, status: run.status, seconds: null, item: runItems().get(run.id) }]
+        ? [{ number: run.number, at: run.startedAt, status: run.status, seconds: null, item: itemOfRun(run) }]
         : [],
     );
+  const queuedItems = () => props.runs.queued ?? [];
   const waitingEvents = () =>
-    props.github?.history().deliveries.filter((delivery) => delivery.outcome === "waiting").length ?? 0;
-  const progress = () => {
-    const total = live().filter((node) => isWorkflowStepKind(node.kind)).length;
-    const detail = openRun();
-    if (!detail) return { done: 0, total };
-    const newest = new Map<string, string>();
-    for (const step of [...detail.steps].sort((left, right) => left.attempt - right.attempt))
-      newest.set(step.nodeId, step.status);
-    const done = [...newest.values()].filter((status) => status === "done" || status === "skipped").length;
-    return { done: Math.min(done, total), total };
-  };
-  const stopRun = () => {
-    const detail = openRun();
-    if (detail) props.onStopRun(detail.run.id);
-  };
+    props.runs.queuedTotal ??
+    props.runs.queued?.length ??
+    props.github?.history().deliveries.filter((delivery) => delivery.outcome === "waiting").length ??
+    0;
+  const concurrencySetting = (): WorkflowConcurrency => props.workflow.summary.concurrency ?? { mode: "skip" };
+  const concurrencySupported = () => !props.readOnly && props.onSetConcurrency !== undefined;
+  const showRunsButton = () =>
+    pastRuns().length > 0 || openRuns().length > 0 || waitingEvents() > 0 || canRun() || concurrencySupported();
 
   const current = (): HudStep | undefined => {
     const shown = live().flatMap((node) => {
@@ -1825,7 +1823,11 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     setPositions((draft) => {
       draft[id] = point ? snapPoint(point) : freePlace(NEW_NODE, id);
     });
-    canvas.putFields(id, { ...fields, ...hostDefaults(kind, props.catalogs, props.features, fields) });
+    canvas.putFields(id, {
+      ...fields,
+      ...hostDefaults(kind, props.catalogs, props.features, fields),
+      ...presetFields(kind, fields, props.catalogs),
+    });
     setNodes((list) => [...list, kind === "trigger" ? { id, kind, schedule: newTriggerSchedule() } : { id, kind }]);
     if (!point)
       afterLayout(() => {
@@ -2280,7 +2282,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     return { x: at.x - room.x, y: at.y - room.y };
   };
   const addFiles = (files: readonly StoredFileRow[], from?: WfnPoint) => {
-    if (files.length === 0 || deleted() || frozen() || !allows("asset")) return;
+    if (files.length === 0 || frozen() || !allows("asset")) return;
     const start = rowsStart(files.length, from);
     commit();
     const release = edits.join();
@@ -2327,7 +2329,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
   };
   const insertFiles = (chosen: readonly File[], from?: WfnPoint) => {
     const files = takenFiles(chosen);
-    if (files.length === 0 || deleted() || frozen() || !allows("asset")) return;
+    if (files.length === 0 || frozen() || !allows("asset")) return;
     if (starting()) setBlankFor(openId());
     const start = snapPoint(rowsStart(files.length, from));
     const places = rowPlaces(files.length, start);
@@ -2362,7 +2364,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     if (files.length === 0) return;
     void uploadAll(files).then((stored) => {
       const [first, ...rest] = stored;
-      if (!first || deleted() || frozen() || board.isRemoved(id) || !allows("asset")) return;
+      if (!first || frozen() || board.isRemoved(id) || !allows("asset")) return;
       const box = boxOf(id);
       const entry = groupIndex().get(id);
       const start = box ? rowsRightOf(box, rest.length, entry?.id) : undefined;
@@ -2582,7 +2584,11 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     return addGroups(allowed)
       .map((group) => ({
         label: group.label,
-        items: group.items.filter((item) => kinds.includes(item) && pickerMatches(addOption(t, item), words)),
+        items: group.items
+          .filter((item) => kinds.includes(item))
+          .flatMap((item) => (words ? [item, ...(typeItems(item, props.features) ?? [])] : [item]))
+          .filter((item) => !("start" in open) || fitsPort(item, open.start))
+          .filter((item) => pickerMatches(searchOption(t, item), words)),
       }))
       .filter((group) => group.items.length > 0);
   };
@@ -2607,6 +2613,11 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
   const dropConnected = () => {
     const open = drop();
     return open !== undefined && ("edge" in open || "start" in open);
+  };
+  const presetLinked = (id: string, item: AddItem, from: string) => {
+    const emailBefore = board.field(from, "trigger") === "email" || board.triggersBefore(from, "email").length > 0;
+    if (!repliesToEmail(item.kind, item.fields, emailBefore)) return;
+    canvas.putFields(id, { ...canvas.fields(id), ...emailReplyFields(props.catalogs) });
   };
   const pickDrop = (item: AddItem) => {
     const open = drop();
@@ -2639,6 +2650,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
         });
       }
       canvas.attach(start, id);
+      if (start.side === "out") presetLinked(id, item, start.node);
       canvas.select([id]);
       release();
     }, release);
@@ -3480,7 +3492,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       const owner =
         active instanceof HTMLElement ? active.closest<HTMLElement>("[data-node-id]")?.dataset.nodeId : undefined;
       const ids = copying ?? (owner ? targets(owner) : group());
-      if (deleted() || !inCanvas(root, active) || (!copying && selectsText())) return;
+      if (!inCanvas(root, active) || (!copying && selectsText())) return;
       if (ids.length === 0 || !event.clipboardData) return;
       const clip = collect(ids);
       if (clip.nodes.length === 0) return;
@@ -3497,7 +3509,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       const pictures = [...(data?.files ?? [])];
       if (pictures.length === 0 || (!inCanvas(root, active) && isEditable(active))) return;
       event.stopPropagation();
-      if (deleted() || editsBlocked() || !allows("asset") || !props.features.uploads) return;
+      if (editsBlocked() || !allows("asset") || !props.features.uploads) return;
       if (isEditable(active) && data?.types.includes("text/plain")) return;
       event.preventDefault();
       const start = pointer ? toWorld(pointer) : undefined;
@@ -3505,7 +3517,6 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     };
     const takesFiles = (event: DragEvent) =>
       event.dataTransfer?.types.includes("Files") === true &&
-      !deleted() &&
       !editsBlocked() &&
       allows("asset") &&
       props.features.uploads === true &&
@@ -3529,7 +3540,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
         pastePictures(event);
         return;
       }
-      if (deleted() || editsBlocked() || !inCanvas(root, document.activeElement)) return;
+      if (editsBlocked() || !inCanvas(root, document.activeElement)) return;
       event.preventDefault();
       pasteNodes(pointer && toWorld(pointer));
     };
@@ -3554,7 +3565,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     };
     const onShortcut = (event: KeyboardEvent) => {
       const active = document.activeElement;
-      if (deleted() || active?.closest(":popover-open") || !inCanvas(root, active)) return;
+      if (active?.closest(":popover-open") || !inCanvas(root, active)) return;
       const editing = isEditable(active);
       const mod = event.metaKey || event.ctrlKey;
       const key = event.key.toLowerCase();
@@ -3695,16 +3706,15 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       <main
         ref={root}
         class="wfn-stage wfn-canvas"
-        data-deleted={deleted() ? "" : undefined}
         data-preview={previewing() ? "" : undefined}
         data-tool={ui.tool}
         data-draw={ui.tool === "draw" ? ui.draw : undefined}
         data-hud-hidden={ui.hidden ? "" : undefined}
         data-frame={props.frame}
         data-composer={composerId() ? "" : undefined}
+        data-runs-drawer-open={runsDrawerOpen() ? "" : undefined}
         aria-label={t("workflow.canvas.label", { name: name() })}
         onPointerDown={(event) => {
-          if (deleted()) return;
           const outside = document.activeElement;
           const pressedInView = event.target instanceof Node && viewport?.contains(event.target) === true;
           if (
@@ -3728,7 +3738,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
           if (!panning && ui.tool === "select") canvas.selectFrom(event.target, event.shiftKey);
         }}
         onFocusIn={(event) => {
-          if (!pressing && !deleted()) canvas.selectFrom(event.target);
+          if (!pressing) canvas.selectFrom(event.target);
         }}
       >
         <ContextMenu.Root modal={false}>
@@ -4264,13 +4274,15 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
             />
           )}
         </Show>
-        <Show when={deleted()}>
-          <WorkflowsEmpty
-            next={nextWorkflowAfterDelete(listed(), openId())}
-            onOpen={(workflowId) => onSwitcher(`open:${workflowId}`)}
-            onCreate={() => onSwitcher("new")}
-          />
-        </Show>
+        <ConfirmDialog
+          open={deleting() !== undefined}
+          initialFocus="cancel"
+          title={t("workflow.canvas.deleteConfirm.title", { name: deleting()?.title ?? "" })}
+          description={t("workflow.canvas.deleteConfirm.body")}
+          confirmLabel={t("workflow.canvas.switcher.delete")}
+          onCancel={() => setDeleting(undefined)}
+          onConfirm={confirmDelete}
+        />
 
         <WorkflowCanvasHeader
           frame={props.frame}
@@ -4284,6 +4296,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
                 onOpen={(workflowId) => onSwitcher(`open:${workflowId}`)}
                 onNew={() => onSwitcher("new")}
                 onRename={renameTab}
+                onDelete={deleteTab}
               />
             </Show>
           }
@@ -4293,15 +4306,10 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
           pastRuns={pastRuns()}
           openRuns={openRuns()}
           waiting={waitingEvents()}
-          olderRuns={props.runs.nextBefore !== null}
-          onLoadOlderRuns={props.onLoadOlderRuns}
+          runsOpen={runsDrawerOpen()}
+          onToggleRuns={() => updateRunsOpen(!runsOpen())}
+          showRunsButton={showRunsButton()}
           step={current()}
-          onShowStep={showNode}
-          canRun={canRun()}
-          running={running()}
-          progress={progress()}
-          onRun={() => props.onRun({})}
-          onStop={stopRun}
           paused={paused()}
           updating={props.updating === true && !previewing()}
           onResume={resumeAction()}
@@ -4309,6 +4317,51 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
             <Show when={peers().length > 0}>
               <PresenceBar self={self()} peers={peers()} following={following()} onFollow={toggleFollow} />
             </Show>
+          }
+        />
+
+        <WorkflowRunsDrawer
+          open={runsDrawerOpen()}
+          onClose={() => updateRunsOpen(false)}
+          workflowId={openId()}
+          runs={props.runs.runs}
+          olderRuns={props.runs.nextBefore !== null}
+          onLoadOlderRuns={props.onLoadOlderRuns}
+          queued={queuedItems()}
+          queuedTotal={props.runs.queued === undefined ? 0 : waitingEvents()}
+          concurrency={concurrencySetting()}
+          concurrencySupported={concurrencySupported()}
+          canRun={canRun()}
+          paused={paused()}
+          viewing={board.viewing()}
+          runItem={itemOfRun}
+          onView={board.view}
+          onRun={() => props.onRun({})}
+          onResume={resumeAction()}
+          onStopRun={props.onStopRun}
+          onStopAllRuns={
+            !props.readOnly && props.onStopAllRuns ? () => void props.onStopAllRuns?.(openId()) : undefined
+          }
+          onRetryStep={props.onRetry}
+          onRunQueued={
+            !props.readOnly && props.onRunQueued ? (queueId) => void props.onRunQueued?.(openId(), queueId) : undefined
+          }
+          onRemoveQueued={
+            !props.readOnly && props.onRemoveQueued
+              ? (queueId) => void props.onRemoveQueued?.(openId(), queueId)
+              : undefined
+          }
+          onClearQueue={!props.readOnly && props.onClearQueue ? () => void props.onClearQueue?.(openId()) : undefined}
+          onQueryQueue={
+            props.onQueryQueue
+              ? (input) =>
+                  props.onQueryQueue?.({ workflowId: openId(), ...input }) ?? Promise.resolve({ items: [], total: 0 })
+              : undefined
+          }
+          onSetConcurrency={
+            !props.readOnly && props.onSetConcurrency
+              ? (concurrency) => props.onSetConcurrency?.(openId(), concurrency) ?? Promise.resolve(false)
+              : undefined
           }
         />
 
@@ -4470,7 +4523,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
             <Search />
           </HudButton>
           <WorkflowAddMenu
-            allowed={props.features.kinds}
+            features={props.features}
             getAnchorRect={hudBarRect}
             onAdd={(item) => addNode(item.kind, undefined, item.fields)}
           />

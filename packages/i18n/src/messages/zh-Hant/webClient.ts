@@ -19,9 +19,6 @@ export const messages = {
   "webClient.login.wait": "請稍等片刻，再請求新的驗證碼。",
   "webClient.login.accountInvalid": "帳號返回的響應無效。",
   "webClient.login.responseInvalid": "登入返回的響應無效。",
-  "webClient.pane.navigation": "工作區導航欄",
-  "webClient.pane.chat": "聊天",
-  "webClient.pane.workspace": "工作區",
   "webClient.phoneApp.title": "使用 OpenBot 應用",
   "webClient.phoneApp.description": "在手機上，OpenBot 在應用中效果最好。請使用同一電子郵件登入。",
   "webClient.phoneApp.ios": "下載 iPhone 版",
@@ -51,6 +48,8 @@ export const messages = {
   "webClient.error.desktopOnly": "此操作僅在桌面應用中可用。",
   "webClient.voice.notSetUp":
     "此伺服器尚未設定語音識別。伺服器所有者或管理員可以在 伺服器設定 → 助手 → 語音識別 中選擇模型。",
+  "webClient.voice.notUnderstood":
+    "OpenBot 沒能聽懂這段錄音。請再說一次。如果反覆出現，該伺服器的所有者或管理員可以在 伺服器設定 → 助手 → 語音識別 中選擇其他模型。",
   "webClient.settings.preferences.title": "偏好",
   "webClient.settings.preferences.description": "選擇 OpenBot 在此瀏覽器中的語言和聲音。",
   "webClient.error.checkConversation": "請先檢查對話，再重新發送。",

@@ -1,13 +1,15 @@
 import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { KeyOnlyProviderId } from "@openbot/contracts/agent-providers";
 import { Effect, Semaphore } from "effect";
+import { isOpenRouterServiceTier, OPENROUTER_SERVICE_TIERS } from "./openrouter-service-tiers";
 import type { PiMcpExtension } from "./pi-mcp";
 import { providerCall } from "./provider-client-effects";
 
 const FOLDER_PREFIX = "openbot-pi-key-";
 const KEY_FILE = "key";
+const SERVICE_TIER_FILE = "service-tier";
 
 const KEY_FILE_READER = `import { readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -134,11 +136,23 @@ export default function (pi) {${readKey("deepseek")}
 export default function (pi) {${readKey("openrouter")}
   pi.registerProvider("openrouter", { apiKey, headers: { Authorization: "Bearer " + literal, "x-api-key": literal } });
   const OUTPUT_CAP = 128000;
+  const tierPath = extensionPath ? join(dirname(extensionPath), "${SERVICE_TIER_FILE}") : undefined;
+  const serviceTier = () => {
+    try {
+      const tier = readFileSync(tierPath, "utf8");
+      return ${JSON.stringify(OPENROUTER_SERVICE_TIERS)}.includes(tier) ? tier : undefined;
+    } catch {
+      return undefined;
+    }
+  };
   pi.on("before_provider_request", (event) => {
     const payload = event.payload;
-    const field = ["max_tokens", "max_completion_tokens"].find((name) => payload?.[name] > OUTPUT_CAP);
-    if (!field || (payload.thinking?.budget_tokens ?? 0) >= OUTPUT_CAP) return undefined;
-    return { ...payload, [field]: OUTPUT_CAP };
+    if (!payload || typeof payload !== "object") return undefined;
+    const tier = serviceTier();
+    const field = ["max_tokens", "max_completion_tokens"].find((name) => payload[name] > OUTPUT_CAP);
+    const capped = field && (payload.thinking?.budget_tokens ?? 0) < OUTPUT_CAP ? { [field]: OUTPUT_CAP } : undefined;
+    if (!capped && !tier) return undefined;
+    return { ...payload, ...capped, ...(tier ? { service_tier: tier } : {}) };
   });
 }
 `,
@@ -193,4 +207,14 @@ export const createPiKeyExtension = Effect.fn("PiKeyProviders.createExtension")(
     secrets: [key],
     close: () => removeFolder(folder),
   } satisfies PiMcpExtension;
+});
+
+export const writePiServiceTier = Effect.fn("PiKeyProviders.writeServiceTier")(function* (
+  extensionPath: string,
+  tier: unknown,
+) {
+  const path = join(dirname(extensionPath), SERVICE_TIER_FILE);
+  yield* providerCall(() =>
+    isOpenRouterServiceTier(tier) ? writeFile(path, tier, { mode: 0o600 }) : rm(path, { force: true }),
+  );
 });

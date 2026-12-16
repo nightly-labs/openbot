@@ -31,6 +31,8 @@ export const messages = {
   "settings.movingFaces.title": "Visages d’agents animés",
   "settings.movingFaces.description":
     "Les visages des agents clignent et bougent. Immobiles au départ sur un ordinateur sans GPU.",
+  "settings.iconAnimations.title": "Animation des icônes",
+  "settings.iconAnimations.description": "Les icônes rebondissent au survol des commandes.",
   "settings.startupAnimation.title": "Animation de démarrage",
   "settings.startupAnimation.description": "Affiche l’animation des agents pendant l’ouverture d’OpenBot.",
   "settings.logoColor.title": "Couleur du logo",
@@ -921,6 +923,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "Afficher les raccourcis clavier",
   "settings.shortcuts.command.openSettings": "Ouvrir les réglages",
   "settings.shortcuts.command.stopAllAgents": "Arrêter tous les agents",
+  "settings.shortcuts.command.switchAgent": "Changer d’agent",
   "settings.shortcuts.command.switchServer": "Changer de serveur",
   "settings.shortcuts.command.zoom": "Zoom",
   "settings.shortcuts.refused.invalid": "Ajoutez une touche de modification",

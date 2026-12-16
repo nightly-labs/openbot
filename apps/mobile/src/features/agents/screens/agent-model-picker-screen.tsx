@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { router, Stack } from "expo-router";
 import { Typography } from "heroui-native";
-import Check from "lucide-react-native/icons/check";
 import { useEffect, useState } from "react";
 import { type NativeScrollEvent, type NativeSyntheticEvent, View } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -20,6 +19,7 @@ import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { isIOS } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
+import { Check } from "@/shared/ui/icons";
 
 const PAGE_SIZE = 100;
 const END_DISTANCE = 600;
@@ -45,7 +45,7 @@ export function AgentModelPickerScreen() {
   const words = search.trim().toLocaleLowerCase().split(/\s+/u).filter(Boolean);
   const options = withAccountModels(
     models.data?.filter(
-      (option) => option.provider === request?.provider && (option.listing !== "kept" || option.id === request?.model),
+      (option) => request?.shows(option) === true && (option.listing !== "kept" || option.id === request.model),
     ) ?? [],
     request?.accountModels ?? [],
   );

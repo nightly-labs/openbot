@@ -4,7 +4,7 @@ import {
   serializeAttachmentReference,
 } from "@openbot/contracts/attachment-references";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type { DraftAttachment } from "@openbot/contracts/ipc";
+import type { AttachmentImportFile, DraftAttachment } from "@openbot/contracts/ipc";
 import {
   type ComposerPasteResult,
   type ComposerSelection,
@@ -50,6 +50,7 @@ export function createThreadComposerActions(deps: ThreadComposerActionsDeps) {
     const entry = imports.get(requestId);
     imports.delete(requestId);
     entry?.end();
+    if (entry) deps.setPastePreviews((list) => list.filter((preview) => preview.id !== requestId));
     return entry?.key;
   }
 
@@ -138,7 +139,7 @@ export function createThreadComposerActions(deps: ThreadComposerActionsDeps) {
     discard(unreferenced, serverId);
   }
 
-  function claimImport(requestId: string, serverId: string): boolean {
+  function claimImport(requestId: string, serverId: string, files: AttachmentImportFile[]): boolean {
     const key = openDraftKey();
     if (!key) return false;
     if (!deps.props.threads?.acceptsFiles) {
@@ -147,6 +148,10 @@ export function createThreadComposerActions(deps: ThreadComposerActionsDeps) {
     }
     if (currentConversationTarget(deps.props)?.serverId !== serverId) return false;
     trackImport(requestId, key);
+    const previews = files.flatMap(({ name, preview }) =>
+      preview ? [{ id: requestId, draftKey: key, name, preview }] : [],
+    );
+    if (previews.length) deps.setPastePreviews((list) => [...list, ...previews]);
     return true;
   }
 
@@ -272,6 +277,29 @@ export function createThreadComposerActions(deps: ThreadComposerActionsDeps) {
     return sent;
   }
 
+  async function sendCardFile(taskId: string, body: string, file: File): Promise<boolean> {
+    const target = currentConversationTarget(deps.props);
+    const threads = deps.props.threads;
+    const sendTo = threads?.side.thread(taskId)?.onSend;
+    if (!target || !threads?.acceptsFiles || !sendTo) return false;
+    const attachments = await importPastedFiles(
+      [file],
+      () => 0,
+      (data) => conversationRuntime(deps.props).agent.importAttachmentData(data, target.serverId),
+    ).catch(() => []);
+    if (attachments.length === 0) return false;
+    if (
+      await sendTo(
+        body,
+        attachments.map((attachment) => attachment.id),
+        null,
+      )
+    )
+      return true;
+    discard(attachments, target.serverId);
+    return false;
+  }
+
   return {
     openDraftKey,
     sideDraftKey,
@@ -287,5 +315,6 @@ export function createThreadComposerActions(deps: ThreadComposerActionsDeps) {
     setText,
     setReply,
     send,
+    sendCardFile,
   };
 }

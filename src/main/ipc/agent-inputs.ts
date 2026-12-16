@@ -575,7 +575,7 @@ export function parseSendMessage(value: unknown): SendMessageInput {
   }
   if (!isString(value.text)) throw new Error("text is required.");
   if (value.text.length > INPUT_LIMITS.messageText) throw new Error(sourceText("error.agent.messageTooLong"));
-  if (!value.text.trim() && attachmentDraftIds.length === 0) {
+  if (!value.text.trim() && attachmentDraftIds.length === 0 && value.voiceRecordingDraftId === undefined) {
     throw new Error(sourceText("error.agent.messageOrAttachmentRequired"));
   }
   const replyToMessageId = value.replyToMessageId ?? null;
@@ -603,6 +603,7 @@ export function parseSendMessage(value: unknown): SendMessageInput {
   ) {
     throw new Error("Invalid voice recording draft.");
   }
+  if (value.spoken !== undefined && value.spoken !== true) throw new Error("Invalid spoken flag.");
   return {
     agentId: requireString(value.agentId, "agentId"),
     text: value.text,
@@ -611,11 +612,14 @@ export function parseSendMessage(value: unknown): SendMessageInput {
     ...(clientMessageId === undefined ? {} : { clientMessageId }),
     ...(taskId === undefined ? {} : { taskId }),
     ...(voiceRecordingDraftId === undefined ? {} : { voiceRecordingDraftId }),
+    ...(value.spoken === true ? { spoken: true } : {}),
   };
 }
 
 export function parseStartAgentTask(value: unknown): StartAgentTaskInput {
   const { agentId, text, attachmentDraftIds, clientMessageId } = parseSendMessage(value);
+  if (!text.trim() && !attachmentDraftIds?.length)
+    throw new Error(sourceText("error.agent.messageOrAttachmentRequired"));
   return {
     agentId,
     text,

@@ -1,8 +1,8 @@
 import { type ConversationMemoryChange, countConversationMemoryChanges } from "@openbot/contracts/ipc";
-import Bookmark from "lucide-react-native/icons/bookmark";
 import type { ChatMessage } from "@/features/chat/model/chat-messages";
 import type { MobileText } from "@/shared/lib/text";
 import { useText } from "@/shared/lib/text";
+import { Bookmark } from "@/shared/ui/icons";
 import { ACTIVITY_ICON_SIZE, ChatActivityLine, useActivityColors } from "./chat-activity-line";
 
 type MemoryChangesMessage = Extract<ChatMessage, { kind: "memory-changes" }>;

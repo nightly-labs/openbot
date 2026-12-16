@@ -387,6 +387,11 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Toon de CRM-pagina aan eigenaren en beheerders, laat agents het CRM lezen en synchroniseer Stripe. Als je het uitzet, blijven de gegevens bewaard.",
+  "server.settings.backgroundCompaction": "Comprimeren op de achtergrond",
+  "server.settings.backgroundCompactionDescription":
+    "Claude- en Pi-agents bereiden een compressie voor terwijl ze werken, zodat een lange chat er niet op wacht. Elke voorbereide compressie is een extra modelaanroep.",
+  "server.settings.backgroundCompactionLoadFailed":
+    "De instelling voor comprimeren op de achtergrond van deze server kon niet worden geladen.",
   "server.settings.email": "E-mail",
   "server.settings.emailDescription":
     "Toon de e-mailpagina aan alle leden en controleer de mailboxen op nieuwe mail. Als je het uitzet, blijven de accounts bewaard.",
@@ -589,7 +594,6 @@ export const messages = {
   "server.members.rolesOf": "Rollen van {name}: {roles}",
   "server.roles.everyone": "Iedereen",
   "server.roles.allMembers": "Alle leden",
-  "server.roles.title": { other: "Rollen – {count}" },
   "server.roles.create": "Rol maken",
   "server.roles.newRole": "Nieuwe rol",
   "server.roles.delete": "Verwijderen",
@@ -597,15 +601,27 @@ export const messages = {
   "server.roles.deleteDescription": "Leden met deze rol verliezen de agents die ze erdoor krijgen.",
   "server.roles.name": "Rolnaam",
   "server.roles.agents": "Agents",
-  "server.roles.noAgents": "Deze server heeft geen agents.",
-  "server.roles.open": "Open {name}",
   "server.roles.memberCount": { one: "{count} lid", other: "{count} leden" },
-  "server.roles.agentList": "Agents: {names}",
   "server.roles.agentLevel": "Toegang van {role} tot {agent}",
-  "server.roles.changeInEveryone": "Wijzigen in Iedereen",
-  "server.roles.setAll": "Alles instellen",
-  "server.roles.setAllLabel": "Alles instellen: toegang van {role} tot alle agents",
   "server.roles.loadFailed": "Kan de rollen van deze server niet laden.",
+  "server.roles.listLabel": "Rollen",
+  "server.roles.search": "Rollen zoeken",
+  "server.roles.noMatch": "Geen rol komt overeen met ‘{query}’.",
+  "server.roles.agentCount": { one: "{count} agent", other: "{count} agents" },
+  "server.roles.agentsTitle": { other: "Agents – {count}" },
+  "server.roles.otherAgents": { other: "Andere agents – {count}" },
+  "server.roles.everyoneLevel": "Iedereen: {level}",
+  "server.roles.addAgents": "Agents toevoegen",
+  "server.roles.addAgentsTo": "Agents toevoegen aan {role}",
+  "server.roles.addCount": { one: "{count} agent toevoegen", other: "{count} agents toevoegen" },
+  "server.roles.chooseAgents": "Kies agents",
+  "server.roles.levelToGive": "Toegang",
+  "server.roles.removeAgent": "{agent} uit {role} verwijderen",
+  "server.roles.actions": "Acties voor {role}",
+  "server.roles.rename": "Hernoemen",
+  "server.roles.deleteRole": "Rol verwijderen",
+  "server.roles.noRoleAgents": "Deze rol geeft geen toegang tot agents.",
+  "server.roles.noEveryoneAgents": "Alle agents hebben de standaardtoegang.",
   "server.audit.changes": "Wijzigingen",
   "server.audit.filter": "Soort wijziging",
   "server.audit.filterAll": "Alle wijzigingen",
@@ -752,7 +768,7 @@ export const messages = {
   "server.update.path.container":
     "Haal op de Docker-host de nieuwe OpenBot-image op en maak de container opnieuw met dezelfde datavolumes. Wacht eerst tot actief werk klaar is. Behoud de bestaande volumes om je gegevens te bewaren.",
   "server.update.path.manual":
-    "Deze installatie kan zichzelf niet vervangen. Vraag de beheerder van de host om de compatibele release te installeren vanaf github.com/nightly-labs/openbot/releases. Behoud de bestaande OpenBot-gegevens.",
+    "Deze installatie kan zichzelf niet vervangen. Vraag de beheerder van de host om de compatibele release te installeren vanaf github.com/openbot-hub/openbot/releases. Behoud de bestaande OpenBot-gegevens.",
   "server.update.path.unavailable":
     "Dit is een ontwikkelbuild. Gebruik een geïnstalleerde OpenBot-release om naar updates te zoeken.",
   "server.update.check": "Zoek naar updates",
@@ -905,6 +921,8 @@ export const messages = {
   "server.settings.computerAccess": "Deze computer delen met agents",
   "server.settings.computerAccessDescription":
     "Agents op deze server kunnen dan opdrachten uitvoeren, bestanden lezen en schrijven, pagina's openen en screenshots maken op deze computer als je dat vraagt. Alleen je eigen berichten kunnen dit gebruiken, en alleen zolang OpenBot hier open is.",
+  "server.settings.computerAccessComputerUseDescription":
+    "Agents op deze server kunnen dan op deze computer opdrachten uitvoeren, bestanden lezen en schrijven, pagina's openen, schermafbeeldingen maken en je apps met muis en toetsenbord bedienen via Computer Use, als je dat vraagt. Alleen je eigen berichten kunnen dit gebruiken, en alleen zolang OpenBot hier open is.",
   "server.settings.computerAccessMode": "Goedkeuring",
   "server.settings.computerAccessAsk": "Elke keer vragen",
   "server.settings.computerAccessFull": "Volledige toegang",
@@ -923,6 +941,8 @@ export const messages = {
   "server.computer.approve.open": "Open {target}",
   "server.computer.approve.screenshot": "Maak een screenshot van het hoofdscherm",
   "server.computer.approve.rename": "Wijzig de naam van deze computer in {name}",
+  "server.computer.approve.computerUse":
+    "Gebruik de muis, het toetsenbord en het scherm van deze computer: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "Weigeren",
   "server.computer.approve.allow": "Toestaan",
   "server.computer.approve.always": "Deze agent altijd toestaan",

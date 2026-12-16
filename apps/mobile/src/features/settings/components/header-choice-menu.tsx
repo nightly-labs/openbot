@@ -1,13 +1,13 @@
 import { Stack } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
 import { useMemo, useRef } from "react";
 import { View } from "react-native";
 import { useUniwind } from "uniwind";
 import { MenuView } from "@/shared/components/menu-view";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
+import { ChevronDown } from "@/shared/ui/icons";
 
 export interface HeaderChoice<Value extends string> {
   value: Value;

@@ -283,7 +283,7 @@ function BuilderComposer(props: { session: WorkflowBuilderSessionApi; selected: 
   );
   const context = () => props.selected.filter((step) => !removed().has(step.id));
   const rowFiles = () => rowAttachments(props.session.draft(), props.session.attachments());
-  const hasRow = () => rowFiles().length > 0;
+  const hasRow = () => rowFiles().length > 0 || props.session.pendingImages().length > 0;
   let form: HTMLFormElement | undefined;
   let label: HTMLDivElement | undefined;
   let compactWidth = 0;
@@ -343,6 +343,7 @@ function BuilderComposer(props: { session: WorkflowBuilderSessionApi; selected: 
       >
         <ComposerAttachmentRow
           attachments={rowFiles()}
+          pending={props.session.pendingImages()}
           removeDisabled={false}
           onRemove={(attachment) => props.session.removeAttachment(attachment.id)}
         />
@@ -711,6 +712,7 @@ export function WorkflowBuilder(props: {
   graph: WorkflowGraph | undefined;
   models: readonly ClientAgentModelOption[];
   status: WorkflowCatalogs["status"];
+  runsOpen?: boolean | undefined;
   onCover: (pixels: number) => void;
 }) {
   const session = createWorkflowBuilderSession({
@@ -722,6 +724,12 @@ export function WorkflowBuilder(props: {
     models: () => props.models,
   });
   const [minimized, setMinimized] = createSignal(true);
+  createEffect(
+    () => props.runsOpen === true,
+    (open) => {
+      if (open) setMinimized(true);
+    },
+  );
   return (
     <WorkflowBuilderOverlay session={session}>
       <BuilderPanel

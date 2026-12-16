@@ -313,6 +313,8 @@ export const messages = {
   "chat.marker.marketplaceSuggestion": "اقترح تطبيقًا من المتجر",
   "chat.marker.settingLink": "عرض إعدادًا",
   "chat.marker.dashboardPage": "عرض صفحة في لوحة المعلومات",
+  "chat.marker.customWidgetCreated": "تم إنشاء أداة الشاشة الرئيسية {name}. افتح OpenBot على هاتفك لإضافتها.",
+  "chat.marker.customWidgetUpdated": "تم تغيير أداة الشاشة الرئيسية {name}. يعرض هاتفك التغيير.",
   "chat.dashboardPage.created": "صفحة جديدة في لوحة المعلومات",
   "chat.dashboardPage.updated": "صفحة محدّثة في لوحة المعلومات",
   "chat.dashboardPage.shown": "صفحة لوحة المعلومات",

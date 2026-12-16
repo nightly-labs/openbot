@@ -21,6 +21,7 @@ import { Effect, Exit, Result, Schema, Scope } from "effect";
 import type { AgentProvider } from "../agent-client";
 import { causeHelpers } from "../effect-boundary";
 import { GoogleMcpUsage, type McpToolMeter } from "../google-mcp-usage";
+import { OPENCODE_SENDS_MCP_FORMS_SINCE, openCodeHidesMcpForms } from "../mcp-approval-filter";
 import type { McpOperationError } from "../mcp-effects";
 import { McpHandoffLog } from "../mcp-handoff-log";
 import {
@@ -51,6 +52,7 @@ import {
 } from "../mcp-provider-shapes";
 import {
   type ModelTextMask,
+  mcpModelTextValues,
   mcpSecretValues,
   modelTextMask,
   redactMcpModelText,
@@ -95,7 +97,9 @@ export interface McpGatewayOptions {
   credentials: ProviderClientContext;
   computerUseMcpServer: (agentId?: string) => McpServerConfig | null;
   githubConnector?: GitHubConnectorSource | null;
-  agents?: () => ReadonlyArray<{ id: string; name: string }>;
+  agents?: () => ReadonlyArray<{ id: string; name: string; provider?: AgentProvider }>;
+  providerVersion?: (provider: AgentProvider) => string | null;
+  openCodeSendsMcpFormsSince?: string | null;
   logger: Logger;
   hooks: McpGatewayHooks;
 }
@@ -130,7 +134,12 @@ export class McpGateway {
     this.#logger = options.logger;
     this.#hooks = options.hooks;
     const oauth = this.#oauth;
-    const agents = options.agents;
+    const agentOf = (agentKey: string) =>
+      options.agents?.().find((agent) => mcpOAuthProxyAgentKey(agent.id) === agentKey);
+    const sendsFormsSince =
+      options.openCodeSendsMcpFormsSince === undefined
+        ? OPENCODE_SENDS_MCP_FORMS_SINCE
+        : options.openCodeSendsMcpFormsSince;
     this.#proxy = new McpOAuthProxy({
       settings: credentials.mcpOAuthProxySettings ?? null,
       target: (route) => this.#proxyTarget(route),
@@ -138,15 +147,17 @@ export class McpGateway {
       scopeRefused: (url, rejected, scope) => (oauth ? oauth.recordScopeRefusal(url, rejected, scope) : Effect.void),
       signInEnded: (url) => !oauth?.signedIn(url),
       googleAppsStopped: (agentKey, stop) => {
-        const agentId = agents?.().find((agent) => mcpOAuthProxyAgentKey(agent.id) === agentKey)?.id;
+        const agentId = agentOf(agentKey)?.id;
         if (agentId) this.#hooks.googleAppsStopped?.(agentId, stop);
       },
+      hidesElicitation: (agentKey) =>
+        agentOf(agentKey)?.provider === "opencode" &&
+        openCodeHidesMcpForms(options.providerVersion?.("opencode") ?? null, sendsFormsSince),
       ...(credentials.appVersion
         ? {
             client: {
               version: credentials.appVersion,
-              agentName: (agentKey) =>
-                agents?.().find((agent) => mcpOAuthProxyAgentKey(agent.id) === agentKey)?.name ?? null,
+              agentName: (agentKey) => agentOf(agentKey)?.name ?? null,
             },
           }
         : {}),
@@ -752,15 +763,19 @@ export class McpGateway {
   }
 
   redactModelText(text: string): string {
-    return redactMcpModelText(text, this.#secretValues());
+    return redactMcpModelText(text, this.#modelTextValues());
   }
 
   modelTextMask(): ModelTextMask {
-    return modelTextMask(this.#secretValues());
+    return modelTextMask(this.#modelTextValues());
   }
 
   #secretValues(): string[] {
     return [...mcpSecretValues(this.#servers.list()), ...this.#handoff.values()];
+  }
+
+  #modelTextValues(): string[] {
+    return [...mcpModelTextValues(this.#servers.list()), ...this.#handoff.modelTextValues()];
   }
 }
 

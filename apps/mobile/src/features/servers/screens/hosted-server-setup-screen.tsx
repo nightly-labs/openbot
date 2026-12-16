@@ -3,9 +3,6 @@ import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { router, useLocalSearchParams } from "expo-router";
 import { Button, Spinner, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Circle from "lucide-react-native/icons/circle";
-import CircleCheck from "lucide-react-native/icons/circle-check";
-import CircleX from "lucide-react-native/icons/circle-x";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppState, View } from "react-native";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
@@ -22,6 +19,7 @@ import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspac
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { haptics } from "@/shared/lib/haptics";
 import { currentText, useText } from "@/shared/lib/text";
+import { Circle, CircleCheck, CircleX } from "@/shared/ui/icons";
 
 const POLL_INTERVAL_MS = 3_000;
 const DETAIL_MS = 2_000;

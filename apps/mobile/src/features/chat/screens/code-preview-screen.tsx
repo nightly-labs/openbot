@@ -1,20 +1,11 @@
+import { parseChatChart } from "@openbot/contracts/chat-chart";
 import { GlassView } from "expo-glass-effect";
 import * as Linking from "expo-linking";
 import { router, useLocalSearchParams } from "expo-router";
 import { Button, Spinner, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import AppWindow from "lucide-react-native/icons/app-window";
-import ArrowLeft from "lucide-react-native/icons/arrow-left";
-import ChevronLeft from "lucide-react-native/icons/chevron-left";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
-import CodeXml from "lucide-react-native/icons/code-xml";
-import Ellipsis from "lucide-react-native/icons/ellipsis";
-import FileCode from "lucide-react-native/icons/file-code";
-import FileText from "lucide-react-native/icons/file-text";
-import Sheet from "lucide-react-native/icons/sheet";
-import Workflow from "lucide-react-native/icons/workflow";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { FlatList, View, type ViewStyle } from "react-native";
+import { FlatList, ScrollView, useWindowDimensions, View, type ViewStyle } from "react-native";
 import Animated, { cubicBezier, Easing, Keyframe } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useUniwind } from "uniwind";
@@ -34,11 +25,13 @@ import HtmlPreview from "@/features/chat/components/html-preview.dom";
 import { PdfPreview } from "@/features/chat/components/pdf-preview";
 import { RemoteContentHold } from "@/features/chat/components/remote-content-hold";
 import { copyToClipboard } from "@/features/chat/components/use-copy-message";
+import { chatChartSource } from "@/features/chat/model/chat-chart-table";
 import { type CodePreviewEntry, codePreview } from "@/features/chat/model/code-preview-store";
 import { type MarkdownPreviewPart, markdownPreviewSeries } from "@/features/chat/model/markdown-preview-parts";
 import { loadMermaidDiagram, useMermaidDiagram } from "@/features/chat/model/mermaid-diagrams";
 import { webLink } from "@/features/chat/model/message-file-target";
 import { textPreviewParts } from "@/features/chat/model/text-preview-parts";
+import { ChartView, chartScrolls, clearChartTooltips } from "@/shared/components/chart-view";
 import { type MenuAction, MenuView } from "@/shared/components/menu-view";
 import { SheetScrollEdgeEffect } from "@/shared/components/sheet-scroll-edge-effect";
 import { expoGoDomOptions } from "@/shared/lib/expo-go-dom";
@@ -47,6 +40,19 @@ import { useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { useLiquidGlass } from "@/shared/lib/use-liquid-glass";
+import {
+  AppWindow,
+  ArrowLeft,
+  ChartColumn,
+  ChevronLeft,
+  ChevronRight,
+  CodeXml,
+  Ellipsis,
+  FileCode,
+  FileText,
+  Sheet,
+  Workflow,
+} from "@/shared/ui/icons";
 
 type PreviewView = "preview" | "code";
 
@@ -78,7 +84,8 @@ function PreviewContent({ entry }: { entry: CodePreviewEntry }) {
   const liquidGlass = useLiquidGlass();
   const { theme } = useUniwind();
   const [foreground, background, fieldBackground] = useThemeColor(["foreground", "background", "default"]);
-  const switchable = entry.kind === "html" || entry.kind === "mermaid" || entry.kind === "markdown";
+  const switchable =
+    entry.kind === "html" || entry.kind === "mermaid" || entry.kind === "markdown" || entry.kind === "chart";
   const documentFile = entry.kind === "pdf" || entry.kind === "spreadsheet";
   const [view, setView] = useState<PreviewView>(entry.kind === "text" ? "code" : "preview");
   const [codeOpened, setCodeOpened] = useState(view === "code");
@@ -96,14 +103,18 @@ function PreviewContent({ entry }: { entry: CodePreviewEntry }) {
       ? t("mobile.chat.preview.htmlTitle")
       : entry.kind === "mermaid"
         ? t("mobile.chat.preview.mermaidTitle")
-        : t("mobile.chat.preview.markdownTitle"));
+        : entry.kind === "chart"
+          ? t("mobile.chat.chart.title")
+          : t("mobile.chat.preview.markdownTitle"));
   const headerTitle =
     view === "code" && switchable
       ? entry.kind === "html"
         ? t("mobile.chat.preview.htmlCode")
         : entry.kind === "mermaid"
           ? t("mobile.chat.preview.mermaidCode")
-          : t("mobile.chat.preview.markdownCode")
+          : entry.kind === "chart"
+            ? t("mobile.chat.preview.chartCode")
+            : t("mobile.chat.preview.markdownCode")
       : title;
   const HeaderIcon =
     view === "code" && switchable
@@ -112,11 +123,13 @@ function PreviewContent({ entry }: { entry: CodePreviewEntry }) {
         ? AppWindow
         : entry.kind === "mermaid"
           ? Workflow
-          : entry.kind === "text"
-            ? FileCode
-            : entry.kind === "spreadsheet"
-              ? Sheet
-              : FileText;
+          : entry.kind === "chart"
+            ? ChartColumn
+            : entry.kind === "text"
+              ? FileCode
+              : entry.kind === "spreadsheet"
+                ? Sheet
+                : FileText;
   const textParts = useMemo(() => (codeOpened ? textPreviewParts(entry.source) : null), [codeOpened, entry.source]);
   const [textPart, setTextPart] = useState(0);
   const partCount = textParts?.length ?? 0;
@@ -208,6 +221,14 @@ function PreviewContent({ entry }: { entry: CodePreviewEntry }) {
           <MarkdownPreview
             source={entry.source}
             remoteContent={remoteContent}
+            looseTables={entry.looseTables === true}
+            insets={{ top: headerBottom, bottom: insets.bottom }}
+          />
+        ) : entry.kind === "chart" ? (
+          <ChartPreview
+            source={entry.source}
+            language={entry.language}
+            title={title}
             insets={{ top: headerBottom, bottom: insets.bottom }}
           />
         ) : entry.kind === "mermaid" ? (
@@ -385,6 +406,9 @@ function GlassCapsule({
 }
 
 const PART_GAP = 10;
+const CHART_SIDE_SPACE = 16;
+const CHART_MIN_HEIGHT = 240;
+const CHART_HEIGHT_SHARE = 1.25;
 
 function PageFailed({ file }: { file: NonNullable<CodePreviewEntry["file"]> }) {
   const { t } = useText();
@@ -403,10 +427,12 @@ function PageFailed({ file }: { file: NonNullable<CodePreviewEntry["file"]> }) {
 function MarkdownPreview({
   source,
   remoteContent,
+  looseTables,
   insets,
 }: {
   source: string;
   remoteContent: boolean;
+  looseTables: boolean;
   insets: { top: number; bottom: number };
 }) {
   const sides = useSafeAreaInsets();
@@ -440,12 +466,68 @@ function MarkdownPreview({
           {item.kind === "code" ? (
             <ScrollingCodeBlock text={item.text} pieces={item.pieces} language={item.language} />
           ) : (
-            <ChatMarkdown body={item.source} color={undefined} finished selectable remoteContent={remoteContent} />
+            <ChatMarkdown
+              body={item.source}
+              color={undefined}
+              finished
+              selectable
+              remoteContent={remoteContent}
+              looseTables={looseTables}
+            />
           )}
         </View>
       )}
       ListFooterComponent={series.next === null ? undefined : <Spinner className="self-center pt-4" />}
     />
+  );
+}
+
+function ChartPreview({
+  source,
+  language,
+  title,
+  insets,
+}: {
+  source: string;
+  language: string | undefined;
+  title: string;
+  insets: { top: number; bottom: number };
+}) {
+  const { t } = useText();
+  const sides = useSafeAreaInsets();
+  const screen = useWindowDimensions();
+  const shownSource = useMemo(() => chatChartSource(source, language), [source, language]);
+  const spec = useMemo(() => parseChatChart(shownSource), [shownSource]);
+  const width = screen.width - sides.left - sides.right - CHART_SIDE_SPACE * 2;
+  const room = screen.height - insets.top - insets.bottom - CHART_SIDE_SPACE * 2;
+  const height = Math.max(CHART_MIN_HEIGHT, Math.min(room, Math.round(width * CHART_HEIGHT_SHARE)));
+  return (
+    <ScrollView
+      contentInsetAdjustmentBehavior="never"
+      onScrollBeginDrag={() => clearChartTooltips()}
+      alwaysBounceVertical={false}
+      scrollIndicatorInsets={{ top: insets.top, bottom: insets.bottom }}
+      contentContainerStyle={{
+        flexGrow: 1,
+        justifyContent: "center",
+        paddingTop: insets.top + CHART_SIDE_SPACE,
+        paddingBottom: insets.bottom + CHART_SIDE_SPACE,
+        paddingLeft: sides.left + CHART_SIDE_SPACE,
+        paddingRight: sides.right + CHART_SIDE_SPACE,
+      }}
+    >
+      <ChartView
+        source={shownSource}
+        title={title}
+        height={height}
+        scroll={chartScrolls(spec?.type ?? null)}
+        unavailable={
+          <Typography.Paragraph className="text-center text-muted">
+            {t("mobile.chat.preview.chartFailed")}
+          </Typography.Paragraph>
+        }
+      />
+    </ScrollView>
   );
 }
 

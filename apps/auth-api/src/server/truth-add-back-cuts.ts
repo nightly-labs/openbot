@@ -14,7 +14,8 @@ export type TruthAddBackCut =
   | "hosted-lifecycle"
   | "credits"
   | "register"
-  | "ingress";
+  | "ingress"
+  | "ticket-host";
 
 const CUTS: readonly TruthAddBackCut[] = [
   "ticket",
@@ -33,6 +34,7 @@ const CUTS: readonly TruthAddBackCut[] = [
   "credits",
   "register",
   "ingress",
+  "ticket-host",
 ];
 
 export interface TruthAddBackCutBindings {
@@ -46,11 +48,12 @@ export function truthAddBackCuts(bindings: TruthAddBackCutBindings): ReadonlySet
   return new Set(CUTS.filter((cut) => named.has(cut)));
 }
 
-export type TruthAddBackHostD1Mode = "shadow" | "compare";
+export type TruthAddBackHostD1Mode = "shadow" | "compare" | "read";
 
 const HOST_D1_MEMBERS: ReadonlyMap<string, TruthAddBackHostD1Mode> = new Map([
   ["host-d1-shadow", "shadow"],
   ["host-d1-compare", "compare"],
+  ["host-d1-read", "read"],
 ]);
 
 export function truthAddBackHostD1Mode(bindings: TruthAddBackCutBindings): TruthAddBackHostD1Mode | null {

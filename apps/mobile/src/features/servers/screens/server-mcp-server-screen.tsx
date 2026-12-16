@@ -3,10 +3,6 @@ import type { McpServerConfig, McpTestResult, McpTransport } from "@openbot/cont
 import { matchingSourceKeys } from "@openbot/i18n/source";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import LogIn from "lucide-react-native/icons/log-in";
-import LogOut from "lucide-react-native/icons/log-out";
-import PlugZap from "lucide-react-native/icons/plug-zap";
-import Trash2 from "lucide-react-native/icons/trash";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useUniwind } from "uniwind";
@@ -48,6 +44,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
+import { LogIn, LogOut, PlugZap, Trash2 } from "@/shared/ui/icons";
 
 const SIGN_IN_ERRORS = new Set([
   "error.backend.mcpSignInRequired",

@@ -90,6 +90,7 @@ export const messages = {
   "conversation.threads.name": "Mesaj dizisi adı",
   "conversation.threads.closeTab": "Sekmeyi kapat",
   "conversation.threads.closeOthers": "Diğer sekmeleri kapat",
+  "conversation.threads.closeLeft": "Soldaki sekmeleri kapat",
   "conversation.threads.closeRight": "Sağdaki sekmeleri kapat",
   "conversation.threads.toSide": "Sohbetin yanında aç",
   "conversation.threads.toChat": "Sohbette aç",
@@ -136,7 +137,6 @@ export const messages = {
   "conversation.threads.deleteUndo.action": "Geri al",
   "conversation.sidePanel.pane.settings": "Ajan ayarları",
   "conversation.sidePanel.pane.question": "Yan soru",
-  "conversation.sidePanel.pane.voice": "Ses",
   "conversation.sidePanel.pane.subagent": "Alt ajan",
   "conversation.sideQuestion.emptyTitle": "Bu sohbet hakkında sor",
   "conversation.sideQuestion.emptyBody":
@@ -173,6 +173,7 @@ export const messages = {
   "conversation.voice.end": "Sesli konuşmayı bitir",
   "conversation.voice.error": "Sesli konuşma başlatılamadı.",
   "conversation.voice.notSent": "Mesaj gönderilmedi. Yeniden konuş.",
+  "conversation.voice.openSettings": "Ses ayarları",
   "conversation.voice.replyFailed": "Ajan yanıt veremedi. Nedeni sohbette görünüyor.",
   "conversation.voice.offline": "Sunucu bağlı değil. Yeniden bağlandığında konuşma devam eder.",
   "conversation.speech.label": "{name} yanıtı sesli okuyor",

@@ -33,7 +33,7 @@ All text uses Inter, the desktop and web font, with the system font as fallback.
 | Search integrated with navigation | `Stack.SearchBar` and native toolbar search slots | Do not place a HeroUI input inside a handmade navigation bar. The home search field and the Marketplace field are the documented exceptions; see [Home search](#home-search) and [Marketplace search](#marketplace-search). |
 | Header and bottom toolbar actions or menus | `Stack.Toolbar` native items | Let the platform render placement, materials, menus, and interaction behavior. |
 | Route-level modals and form sheets | Expo Router native presentations | Prefer native modal or form-sheet presentation over a custom full-screen overlay. |
-| Native pickers, switches, sliders, menus, and grouped system forms | `@expo/ui` | Use when the interaction should look and behave like a platform control. Keep every `@expo/ui` tree inside `Host`. Import `MenuView` from `@/shared/components/menu-view`, not `@expo/ui/community/menu`. iOS keeps the native menu. Android draws the HeroUI `Menu`, because the Material menu takes the device palette and shape, and shows a Lucide icon for each SF Symbol `image` that the component maps. Add the mapping when you use a new symbol. |
+| Native pickers, switches, sliders, menus, and grouped system forms | `@expo/ui` | Use when the interaction should look and behave like a platform control. Keep every `@expo/ui` tree inside `Host`. Import `MenuView` from `@/shared/components/menu-view`. iOS keeps the native menu. Android draws the HeroUI `Menu` to keep the app palette and shape. It shows an OpenBot icon for each mapped SF Symbol `image`. Add the mapping when you use a new symbol. |
 | Large or unbounded data lists | React Native `FlatList` or an approved virtualized list. The chat uses Legend List (`@legendapp/list`) | Do not use a non-virtualized component for feeds or large search results. |
 | Custom in-content glass surface | `expo-glass-effect` | Use sparingly, only when glass is part of the product content rather than navigation chrome. Provide non-glass and reduced-transparency behavior. |
 
@@ -48,7 +48,7 @@ Native ownership takes priority over HeroUI for navigation chrome. HeroUI owners
 (on iOS; Android draws the bar header blur of the big header, and the solid Material bar before Android 12). Android pads the list by the header height, because it has no content inset.
 - Avoid forcing opaque colors or bespoke backgrounds onto native chrome unless the product requirement explicitly calls for it. Let the operating system adapt materials to the platform version, appearance, accessibility settings, and scroll state.
 - Treat older iOS versions and Android as first-class fallbacks. The interface must remain complete and readable when Liquid Glass is unavailable or reduced transparency is enabled.
-- Use platform-native icons in native navigation (`sf` on iOS and the corresponding Material icon on Android). Use the existing application icon convention for HeroUI content.
+- Use platform-native icons in native navigation (`sf` on iOS and the corresponding Material icon on Android). For HeroUI content, import OpenBot icons from `@/shared/ui/icons`.
 
 ### Big headers
 
@@ -109,6 +109,32 @@ Agent and channel rows on Home use `ChatRowHeading` (`features/agents/components
   (`AvatarCutout`), so the backdrop shows through it. A row paints the ring with the row color,
   because a row is opaque.
 - Home shows no server name. The drawer shows the servers.
+
+### Threads
+
+The Threads screen (`features/servers/screens/server-tasks-screen.tsx`) groups the open threads by
+agent. Each heading shows a small agent picture, the agent name and a chevron. The picture uses
+the same badges as Home for work, unread replies and requests that need the user. The agent
+that needs the user, works or has new replies comes first. Under the heading are its 3 most important
+threads (needs the user, working, new replies, failed, waiting, then the newest), and "more" opens the
+threads of that agent.
+
+- Agent names use 14 pt semibold in the secondary text color. A screen reader announces the
+  total thread count. The "more" link shows how many threads remain.
+- A thin line separates agent groups. Each group has 12 pt of space on each side of the line.
+  Thread rows and the "more" link start at the 20 pt page margin. Grouped titles use 16 pt
+  primary text, regular for read threads and semibold for unread threads. Times use 13 pt
+  regular with tabular digits. The single-agent list keeps its dividers between threads.
+- The first line shows the title and time. The second line shows the status. A request for
+  user input uses the warning color and the same text as Home. It comes from the attention
+  queue or a live thread wait. Progress uses the thinking shine. New replies use the accent
+  color and errors use the danger color. Queued threads show the reason for the wait.
+  A completed, read thread shows “Done” in muted text. The “more” link also uses muted text.
+- A title that the model still names shows the thinking shine. The new title fades in.
+- The threads of one agent show its picture beside the big title. Neither screen shows the server name.
+- The rows move with `LinearTransition` on the UI thread.
+- The + of all threads opens the agent search sheet (`new-task`); an agent opens its draft thread, the
+  same page as "New thread" in the agent chat. The + of one agent opens that draft thread directly.
 
 ### Marketplace search
 

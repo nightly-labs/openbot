@@ -9,6 +9,8 @@ export const messages = {
   "status.agent.instructionsChanged": "Heeft zijn instructies bijgewerkt",
   "status.agent.modelSwitchedForLimit": "Gebruikslimiet bereikt. Overgeschakeld naar {model}.",
   "status.agent.modelReturnedAfterLimit": "Gebruikslimiet voorbij. Teruggeschakeld naar {model}.",
+  "status.agent.modelTriedAfterLimit":
+    "Teruggeschakeld naar {model} om het opnieuw te proberen. De provider laat niet zien of de gebruikslimiet voorbij is.",
   "status.agent.routineSkippedRunOpen": "Overgeslagen: de vorige uitvoering was nog niet klaar",
   "status.agent.routineSkippedUsageLimit": "Overgeslagen: gebruikslimiet bereikt",
   "status.agent.modelSwitchedForError": "Fout bij de aanbieder. Overgeschakeld naar {model}.",
@@ -115,6 +117,7 @@ export const messages = {
   "status.agent.skillUsing": "Gebruikt de vaardigheid {name}…",
   "status.agent.backdropSetting": "Achtergrond wordt gewijzigd…",
   "status.agent.dashboardUpdating": "Dashboard bijwerken…",
+  "status.agent.widgetUpdating": "Widget voor het beginscherm bijwerken…",
   "status.agent.skillReading": "Leest een vaardigheid…",
   "status.agent.toolStepFailed":
     "Een stap met een tool is mislukt; ik bekijk het resultaat en bepaal wat ik hierna probeer…",
@@ -219,4 +222,6 @@ export const messages = {
   "status.agent.gmailSend.textVersion": "Mail-apps die alleen platte tekst tonen, tonen deze versie:",
   "status.agent.gmailSend.send": "E-mail versturen",
   "status.agent.gmailSend.cancel": "Niet versturen",
+  "status.agent.gmailSend.sendAlways": "Versturen, niet meer vragen",
+  "status.agent.gmailSend.automaticTitle": "Deze e-mail wordt verstuurd",
 } as const satisfies PartialTranslation<typeof source>;

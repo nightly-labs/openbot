@@ -405,11 +405,16 @@ export class MobileConversationStore {
     this.#publish(page.agentId, replayed?.entry ?? next);
   }
 
-  openExchangesBeforeLatest(agentId: string): string[] {
+  unsettledRowsBeforeLatest(agentId: string): string[] {
     const current = this.#entries.get(agentId);
     const firstId = this.#latestPages.get(agentId)?.firstId;
     const first = current && firstId ? current.messages.findIndex((message) => message.id === firstId) : -1;
-    return current && first > 0 ? openExchangesOutside(current.messages.slice(0, first), []) : [];
+    if (!current || first <= 0) return [];
+    const before = current.messages.slice(0, first);
+    const endedStreaming = before.flatMap((message) =>
+      message.status === "streaming" && message.turnId !== current.activeTurnId ? [message.id] : [],
+    );
+    return [...new Set([...openExchangesOutside(before, []), ...endedStreaming])];
   }
 
   replaceMessage(page: ConversationPage, messageId: string) {

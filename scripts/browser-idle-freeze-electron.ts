@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { redactText } from "@openbot/logging";
+import { Effect } from "effect";
 import { app, BrowserWindow, type WebContents, webContents } from "electron";
 import { z } from "zod";
 import { BrowserHost } from "../src/backend/browser-host";
@@ -92,7 +94,11 @@ async function main(): Promise<void> {
       webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
     });
     const statePath = join(fixtureRoot, "tabs.json");
-    const hostOptions = { tabSleep: { sweepMs: 100, awakeGraceMs: 10 * 60_000, freezeMs: FREEZE_MS } };
+    let lowMemory = false;
+    const hostOptions = {
+      idleMemoryLow: Effect.sync(() => lowMemory),
+      tabSleep: { sweepMs: 100, awakeGraceMs: 10 * 60_000, freezeMs: FREEZE_MS, lowMemoryMs: 0 },
+    };
     browser = new BrowserHost(window, join(fixtureRoot, "downloads"), statePath, hostOptions);
     const host = browser;
     const params = (tool: string, args: DynamicToolCallParams["arguments"]): DynamicToolCallParams => ({
@@ -127,7 +133,7 @@ async function main(): Promise<void> {
             tabId: tab.id,
             script: `
               const before = await evaluate("readTicks()");
-              await sleep(500);
+              await waitFor(async () => (await evaluate("readTicks()")) > before);
               const after = await evaluate("readTicks()");
               const lifecycle = await evaluate("window.lifecycle");
               return { before, after, lifecycle };
@@ -156,14 +162,7 @@ async function main(): Promise<void> {
     await runCauseEffect(host.setVisible({ visible: true, bounds: VIEW_BOUNDS }));
     const shownTicks = ticks(contents);
     await waitForTicks(contents, (value) => value > shownTicks, "The shown tab did not thaw.");
-    const awakeFrom = ticks(contents);
-    const awakeUntil = Date.now() + FREEZE_MS + STILL_WINDOW_MS;
-    await waitForTicks(
-      contents,
-      (value) => value > awakeFrom && Date.now() >= awakeUntil,
-      "The shown selected tab was frozen.",
-      awakeUntil + STATE_DEADLINE_MS,
-    );
+    await expectAwake(contents, "The shown selected tab was frozen.");
     recordCases("shown-selected-tab-stays-awake");
     await runCauseEffect(host.setVisible({ visible: false }));
 
@@ -220,7 +219,7 @@ async function main(): Promise<void> {
             tabId: independent.tabId,
             script: `
               const before = await evaluate("readTicks()");
-              await sleep(500);
+              await waitFor(async () => (await evaluate("readTicks()")) > before);
               const after = await evaluate("readTicks()");
               const lifecycle = await evaluate("window.lifecycle");
               return { before, after, lifecycle };
@@ -235,15 +234,30 @@ async function main(): Promise<void> {
     phase("linked-tab-stays-awake");
     const linked = await openFromPage("linked", `${origin}/timer?linked`);
     assert(linked.contents.opener, "The rel=opener tab has no link to its opener.");
-    const linkedFrom = ticks(linked.contents);
-    const linkedUntil = Date.now() + FREEZE_MS + STILL_WINDOW_MS;
-    await waitForTicks(
-      linked.contents,
-      (value) => value > linkedFrom && Date.now() >= linkedUntil,
-      "The tab with a live link to its opener was frozen.",
-      linkedUntil + STATE_DEADLINE_MS,
-    );
+    await expectAwake(linked.contents, "The tab with a live link to its opener was frozen.");
     recordCases("linked-page-opened-tab-stays-awake");
+
+    phase("low-memory-sleep");
+    lowMemory = true;
+    await once(shown, "destroyed", { signal: AbortSignal.timeout(STATE_DEADLINE_MS) });
+    assert(!linked.contents.isDestroyed() && !launcher.isDestroyed(), "A linked tab went to sleep.");
+    recordCases("low-memory-unloads-idle-tab", "low-memory-keeps-linked-tabs-loaded");
+    await runCauseEffect(restored.close(linked.tabId));
+    if (!launcher.isDestroyed()) await once(launcher, "destroyed", { signal: AbortSignal.timeout(STATE_DEADLINE_MS) });
+    lowMemory = false;
+    assert(!independent.contents.isDestroyed(), "An independent popup went to sleep.");
+    assert.equal(restored.activeTabId, launcherTab.id);
+    recordCases("opener-can-sleep-after-last-linked-popup-closes");
+
+    phase("close-hidden-selection");
+    await runCauseEffect(restored.close(independent.tabId));
+    await runCauseEffect(restored.close(launcherTab.id));
+    assert.equal(restored.activeTabId, tab.id);
+    assert.equal(restored.tabProcessIds().length, 0, "Closing a hidden tab loaded its replacement.");
+    recordCases("hidden-replacement-stays-asleep");
+    await runCauseEffect(restored.setVisible({ visible: true, bounds: VIEW_BOUNDS }));
+    await waitForContents(timerUrl, "The replacement tab did not load when shown.");
+    recordCases("shown-replacement-loads");
 
     const report = {
       status: "passed",
@@ -314,6 +328,13 @@ async function waitForTicks(
     if (Date.now() >= deadline) throw new Error(message);
     await nextTitle(contents, Math.min(deadline, Date.now() + 250));
   }
+}
+
+async function expectAwake(contents: WebContents, message: string): Promise<void> {
+  const until = Date.now() + FREEZE_MS + STILL_WINDOW_MS;
+  while (Date.now() < until) await nextTitle(contents, until);
+  const before = ticks(contents);
+  await waitForTicks(contents, (value) => value > before, message);
 }
 
 async function waitForStill(contents: WebContents, message: string): Promise<number> {

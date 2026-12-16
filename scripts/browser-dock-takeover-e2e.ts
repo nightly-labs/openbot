@@ -202,6 +202,16 @@ try {
   assert.ok(!(await fieldHasFocus(page)), "A box that opens again by itself must not take the focus from the page.");
   report.cases.push("Take over hides the box, and I’m done shows it again without the focus.");
 
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    await page.emulateMedia({ reducedMotion });
+    await openStory(page, "step-request");
+    await tab.click();
+    await page.keyboard.type("First word");
+    const field = page.getByRole("textbox", { name: /^Message to / });
+    assert.equal(await field.innerText(), "First word", "The box must accept text as soon as the user opens it.");
+    report.cases.push(`The message box accepts the first word with reduced motion set to ${reducedMotion}.`);
+  }
+
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? error.message : String(error);

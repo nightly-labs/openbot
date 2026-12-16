@@ -3,21 +3,23 @@ import {
   Bell,
   BellOff,
   CheckCheck,
+  ChevronRight,
   CircleDot,
   ContextMenu,
   Copy,
+  CopyPlus,
+  Ellipsis,
   MessageCirclePlus,
   Moon,
-  Pin,
-  PinOff,
   RotateCcw,
+  Upload,
 } from "@openbot/ui";
 import { Show } from "solid-js";
 import type { AgentProfile } from "../../data";
 import { useText } from "../../text";
-import { SidebarFolderPinItem } from "./SidebarFolderPinItem";
 import { DeleteIcon, EditIcon } from "./SidebarIcons";
 import { SidebarMoveToSubmenu } from "./SidebarMoveToSubmenu";
+import { SidebarPinSubmenu } from "./SidebarPinSubmenu";
 import type { SidebarPinnedItem } from "./sidebar-pins";
 import { useSidebarScope } from "./sidebar-scope";
 
@@ -56,18 +58,7 @@ export function SidebarAgentContextMenu(menuProps: { agent: AgentProfile; pinned
           </Show>
           <ContextMenu.Separator />
         </Show>
-        <ContextMenu.Item
-          data-cuelume-tap="toggle"
-          onSelect={() => (menuProps.pinned ? props.onUnpin(ref()) : props.onPin(ref()))}
-        >
-          <Show when={menuProps.pinned} fallback={<Pin class="agent-context-icon size-4" aria-hidden="true" />}>
-            <PinOff class="agent-context-icon size-4" aria-hidden="true" />
-          </Show>
-          <span>{menuProps.pinned ? t("sidebar.unpin") : t("sidebar.pin")}</span>
-        </ContextMenu.Item>
-        <Show when={!menuProps.pinned && !menuProps.userHidden}>
-          <SidebarFolderPinItem item={ref()} />
-        </Show>
+        <SidebarPinSubmenu item={ref()} pinned={menuProps.pinned} folderPinAllowed={!menuProps.userHidden} />
         <Show when={unread() && props.onMarkAgentRead}>
           {(markRead) => (
             <ContextMenu.Item onSelect={() => markRead()(menuProps.agent.id)}>
@@ -99,42 +90,69 @@ export function SidebarAgentContextMenu(menuProps: { agent: AgentProfile; pinned
           <EditIcon />
           <span>{t("sidebar.agentMenu.edit")}</span>
         </ContextMenu.Item>
-        <Show when={props.duplicateSupported !== false && props.onDuplicateAgent}>
-          <ContextMenu.Item
-            disabled={props.duplicatingAgentIds?.has(menuProps.agent.id) ?? false}
-            onSelect={() => void props.onDuplicateAgent?.(menuProps.agent.id).catch(() => undefined)}
-          >
-            <Copy class="agent-context-icon size-4" aria-hidden="true" />
-            <span>
-              {props.duplicatingAgentIds?.has(menuProps.agent.id)
-                ? t("sidebar.agentMenu.duplicating")
-                : t("sidebar.agentMenu.duplicate")}
-            </span>
-          </ContextMenu.Item>
-        </Show>
         <SidebarMoveToSubmenu chatId={menuProps.agent.id} />
-        <Show when={!menuProps.userHidden && props.onHideAgent}>
-          <ContextMenu.Item onSelectAfterClose={() => props.onHideAgent?.(menuProps.agent.id)}>
-            <Moon class="agent-context-icon size-4" aria-hidden="true" />
-            <span>{t("sidebar.agentMenu.hide")}</span>
-          </ContextMenu.Item>
-        </Show>
         <Show when={menuProps.userHidden && props.onRestoreAgent}>
           <ContextMenu.Item onSelectAfterClose={() => props.onRestoreAgent?.(menuProps.agent.id)}>
             <RotateCcw class="agent-context-icon size-4" aria-hidden="true" />
             <span>{restoreLabel()}</span>
           </ContextMenu.Item>
         </Show>
-        <Show when={props.deleteSupported !== false}>
-          <ContextMenu.Separator />
-          <ContextMenu.Item
-            class="ui-action-menu-danger agent-context-danger"
-            onSelect={() => openDelete("agent", menuProps.agent.id)}
-          >
-            <DeleteIcon />
-            <span>{t("sidebar.agentMenu.delete")}</span>
-          </ContextMenu.Item>
-        </Show>
+        <ContextMenu.Separator />
+        <ContextMenu.Sub>
+          <ContextMenu.SubTrigger>
+            <Ellipsis class="agent-context-icon size-4" aria-hidden="true" />
+            <span>{t("sidebar.agentMenu.more")}</span>
+            <ChevronRight class="agent-context-submenu-chevron size-4" aria-hidden="true" />
+          </ContextMenu.SubTrigger>
+          <ContextMenu.Portal>
+            <ContextMenu.SubContent
+              class="ui-action-menu agent-context-menu agent-context-submenu"
+              aria-label={t("sidebar.agentMenu.more")}
+            >
+              <Show when={!menuProps.userHidden && props.onPublishAgent}>
+                {(publish) => (
+                  <ContextMenu.Item onSelectAfterClose={() => publish()(menuProps.agent.id)}>
+                    <Upload class="agent-context-icon size-4" aria-hidden="true" />
+                    <span>{t("sidebar.agentMenu.publish")}</span>
+                  </ContextMenu.Item>
+                )}
+              </Show>
+              <ContextMenu.Item onSelect={() => void navigator.clipboard.writeText(menuProps.agent.id)}>
+                <Copy class="agent-context-icon size-4" aria-hidden="true" />
+                <span>{t("sidebar.agentMenu.copyId")}</span>
+              </ContextMenu.Item>
+              <Show when={props.duplicateSupported !== false && props.onDuplicateAgent}>
+                <ContextMenu.Item
+                  disabled={props.duplicatingAgentIds?.has(menuProps.agent.id) ?? false}
+                  onSelect={() => void props.onDuplicateAgent?.(menuProps.agent.id).catch(() => undefined)}
+                >
+                  <CopyPlus class="agent-context-icon size-4" aria-hidden="true" />
+                  <span>
+                    {props.duplicatingAgentIds?.has(menuProps.agent.id)
+                      ? t("sidebar.agentMenu.duplicating")
+                      : t("sidebar.agentMenu.duplicate")}
+                  </span>
+                </ContextMenu.Item>
+              </Show>
+              <Show when={!menuProps.userHidden && props.onHideAgent}>
+                <ContextMenu.Item onSelectAfterClose={() => props.onHideAgent?.(menuProps.agent.id)}>
+                  <Moon class="agent-context-icon size-4" aria-hidden="true" />
+                  <span>{t("sidebar.agentMenu.hide")}</span>
+                </ContextMenu.Item>
+              </Show>
+              <Show when={props.deleteSupported !== false}>
+                <ContextMenu.Separator />
+                <ContextMenu.Item
+                  class="ui-action-menu-danger agent-context-danger"
+                  onSelect={() => openDelete("agent", menuProps.agent.id)}
+                >
+                  <DeleteIcon />
+                  <span>{t("sidebar.agentMenu.delete")}</span>
+                </ContextMenu.Item>
+              </Show>
+            </ContextMenu.SubContent>
+          </ContextMenu.Portal>
+        </ContextMenu.Sub>
       </ContextMenu.Content>
     </ContextMenu.Portal>
   );

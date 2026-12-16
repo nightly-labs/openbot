@@ -18,9 +18,6 @@ export const messages = {
   "webClient.login.wait": "Aguarde antes de pedir outro código.",
   "webClient.login.accountInvalid": "A resposta da conta é inválida.",
   "webClient.login.responseInvalid": "A resposta de login é inválida.",
-  "webClient.pane.navigation": "Navegação da área de trabalho",
-  "webClient.pane.chat": "Chat",
-  "webClient.pane.workspace": "Área de trabalho",
   "webClient.phoneApp.title": "Use o app OpenBot",
   "webClient.phoneApp.description": "No celular, o OpenBot funciona melhor no app. Entre com o mesmo e-mail.",
   "webClient.phoneApp.ios": "Baixar para iPhone",
@@ -54,6 +51,8 @@ export const messages = {
   "webClient.error.desktopOnly": "Esta ação só existe no app para computador.",
   "webClient.voice.notSetUp":
     "O reconhecimento de fala não está configurado neste servidor. O proprietário ou um administrador pode escolher um modelo em Configurações do servidor → Agentes → Reconhecimento de fala.",
+  "webClient.voice.notUnderstood":
+    "O OpenBot não entendeu esta gravação. Fale de novo. Se isso continuar, o proprietário ou um administrador deste servidor pode escolher outro modelo em Configurações do servidor → Agentes → Reconhecimento de fala.",
   "webClient.settings.preferences.title": "Preferências",
   "webClient.settings.preferences.description": "Defina o idioma e os sons do OpenBot neste navegador.",
   "webClient.error.checkConversation": "Verifique a conversa antes de enviar de novo.",

@@ -1,4 +1,3 @@
-import Plus from "lucide-react-native/icons/plus";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
@@ -6,6 +5,7 @@ import { useCSSVariable } from "uniwind";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
+import { Plus } from "@/shared/ui/icons";
 
 export const FLOW_CARD_WIDTH = 236;
 const LANE_PADDING = 8;

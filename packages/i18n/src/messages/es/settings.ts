@@ -30,6 +30,8 @@ export const messages = {
   "settings.movingFaces.title": "Caras de agentes en movimiento",
   "settings.movingFaces.description":
     "Las caras de los agentes parpadean y se mueven. Empiezan quietas en un equipo sin GPU.",
+  "settings.iconAnimations.title": "Animación de iconos",
+  "settings.iconAnimations.description": "Los iconos rebotan al pasar el puntero sobre un control.",
   "settings.startupAnimation.title": "Animación de inicio",
   "settings.startupAnimation.description": "Muestra la animación de agentes mientras se abre OpenBot.",
   "settings.logoColor.title": "Color del logotipo",
@@ -919,6 +921,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "Mostrar atajos de teclado",
   "settings.shortcuts.command.openSettings": "Abrir ajustes",
   "settings.shortcuts.command.stopAllAgents": "Detener todos los agentes",
+  "settings.shortcuts.command.switchAgent": "Cambiar de agente",
   "settings.shortcuts.command.switchServer": "Cambiar de servidor",
   "settings.shortcuts.command.zoom": "Zoom",
   "settings.shortcuts.refused.invalid": "Añade una tecla modificadora",

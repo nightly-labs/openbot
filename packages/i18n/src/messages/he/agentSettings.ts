@@ -240,6 +240,9 @@ export const messages = {
   "agentSettings.links.files": "קבצים",
   "agentSettings.links.routines": "שגרות",
   "agentSettings.links.routinesCount": { one: "אחת הוגדרה", two: "שתיים הוגדרו", other: "{count} הוגדרו" },
+  "agentSettings.checkIn.label": "בודק מיוזמתו",
+  "agentSettings.checkIn.routineName": "בדיקה יזומה",
+  "agentSettings.checkIn.failed": "לא ניתן לשנות את הבדיקה היזומה. נסה שוב.",
   "agentSettings.runtime.workspaceNote":
     "סביבת עבודה בלבד מגבילה כתיבה לסביבת העבודה של הסוכן הזה, לתיקייה המשותפת ולתיקיות הזמניות. קריאה ורשת נשארות זמינות.",
   "agentSettings.runtime.workspaceEnforcedCommand": "פקודה שחייבת לכתוב בחוץ שואלת אותך קודם.",
@@ -255,6 +258,10 @@ export const messages = {
   "agentSettings.agentNewChat.description": "לאפשר לסוכן להתחיל צ'אט חדש כשהצ'אט שלו מתארך. קודם הוא שומר הערות.",
   "agentSettings.quickAcknowledgement.title": "הצגת התוכנית לפני משימות ארוכות",
   "agentSettings.quickAcknowledgement.description": "לפני משימה ארוכה, הסוכן מציג את התוכנית שלו.",
+  "agentSettings.emailSendWithoutAsking.title": "שליחת אימייל בלי לשאול",
+  "agentSettings.emailSendWithoutAsking.description":
+    "הסוכן שולח אימייל מהחשבונות שלך בלי כרטיס אישור. כל אימייל שנשלח מופיע בצ'אט.",
+  "agentSettings.emailSendWithoutAsking.failed": "לא ניתן לשנות את הגדרת האימייל. נסה שוב.",
   "agentSettings.builtinMemory.title": "הזיכרון של OpenBot",
   "agentSettings.builtinMemory.description":
     "הסוכן שומר וקורא את הזיכרונות שלו. כבו כדי להשתמש רק באפליקציית זיכרון, כמו Mem0. הזיכרונות השמורים נשארים.",

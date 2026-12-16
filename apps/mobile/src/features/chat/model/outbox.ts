@@ -33,6 +33,7 @@ export interface OutboxMessage {
   error: string | null;
   returned: boolean;
   stopped: boolean;
+  spoken?: true;
 }
 
 const OUTBOX_RETRY_WINDOW_MS = 12 * 60 * 60 * 1000;
@@ -229,5 +230,6 @@ function decodeOutboxMessage(value: unknown): OutboxMessage | null {
     error: value.error,
     returned: value.returned,
     stopped: value.stopped === true,
+    ...(value.spoken === true ? { spoken: true } : {}),
   };
 }

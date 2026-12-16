@@ -149,8 +149,23 @@ const scripts = [
   ...HOST_TABLE_SCRIPTS.map((name) => ({ name, runtime: process.execPath })),
   ...NODE_HOST_TABLE_SCRIPTS.map((name) => ({ name, runtime: "node" })),
 ].filter(({ name }) => selected.size === 0 || selected.has(name));
-for (const { name, runtime } of scripts) {
-  const { code, output } = await runScript(name, runtime);
+const SHARED_RUNNERS = 3;
+const ALONE_IN_ORDER = [
+  "host-list-copy",
+  "auth-event-push",
+  "session-idle-expiry",
+  "signal-host-home-ingress",
+  "revocation-latency",
+];
+const entries = [...scripts.entries()];
+const aloneQueue = ALONE_IN_ORDER.flatMap((alone) => entries.filter(([, { name }]) => name === alone)).values();
+const sharedQueue = entries.filter(([, { name }]) => !ALONE_IN_ORDER.includes(name)).values();
+const finished: { index: number; name: string; code: number | null; output: string }[] = [];
+async function runQueued(queue: Iterable<[number, { name: string; runtime: string }]>): Promise<void> {
+  for (const [index, { name, runtime }] of queue) finished.push({ index, name, ...(await runScript(name, runtime)) });
+}
+await Promise.all([runQueued(aloneQueue), ...Array.from({ length: SHARED_RUNNERS }, () => runQueued(sharedQueue))]);
+for (const { name, code, output } of finished.sort((left, right) => left.index - right.index)) {
   checks.push({
     name: `${name}-e2e passes with host D1 capture on`,
     passed: code === 0,

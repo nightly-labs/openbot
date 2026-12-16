@@ -28,6 +28,7 @@ type ServerComputerAccessCalls = Pick<OpenBotDesktopApi["agent"], "getComputerAc
 export interface ServerComputerAccessOptions {
   calls: ServerComputerAccessCalls;
   onServersChanged: OpenBotDesktopApi["servers"]["onEvent"];
+  computerUse: boolean;
 }
 
 const ACCESS_LABEL = {
@@ -112,7 +113,14 @@ export function ServerComputerAccessSetting(
           <Item>
             <ItemContent>
               <ItemTitle id="server-settings-computer-access-label">{t("server.settings.computerAccess")}</ItemTitle>
-              <ItemDescription>{loadError() ?? t("server.settings.computerAccessDescription")}</ItemDescription>
+              <ItemDescription>
+                {loadError() ??
+                  t(
+                    props.computerUse
+                      ? "server.settings.computerAccessComputerUseDescription"
+                      : "server.settings.computerAccessDescription",
+                  )}
+              </ItemDescription>
             </ItemContent>
             <Show when={setting()}>
               {(current) => (

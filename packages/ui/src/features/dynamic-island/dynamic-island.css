@@ -47,6 +47,13 @@
   --dynamic-island-bottom-radius: 24px;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .dynamic-island {
+    --openbot-duration-island-content: 0s;
+    --openbot-duration-island-content-exit: 0s;
+  }
+}
+
 .dynamic-island[data-layout-state="expanded"],
 .dynamic-island[data-hovered="true"] {
   filter: drop-shadow(0 0 10px var(--openbot-shadow-dynamic-island));

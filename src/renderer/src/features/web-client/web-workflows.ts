@@ -36,6 +36,10 @@ import { WORKFLOWS_ANSWERS_CAPABILITY } from "@openbot/contracts/team-protocol/w
 import { WORKFLOWS_CHANNELS_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-channels-v1";
 import { WORKFLOWS_CHATS_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-chats-v1";
 import {
+  WORKFLOWS_CONCURRENCY_CAPABILITY,
+  WORKFLOWS_CONCURRENCY_ROUTES,
+} from "@openbot/contracts/team-protocol/workflows-concurrency-v1";
+import {
   WORKFLOWS_CREDIT_MEDIA_UNAVAILABLE_CAPABILITY,
   WORKFLOWS_CREDIT_MEDIA_UNAVAILABLE_ROUTES,
 } from "@openbot/contracts/team-protocol/workflows-credit-media-unavailable-v1";
@@ -90,7 +94,7 @@ import {
 } from "@openbot/contracts/team-protocol/workflows-sunra-v1";
 import { WORKFLOWS_CAPABILITY, WORKFLOWS_ROUTES } from "@openbot/contracts/team-protocol/workflows-v1";
 import { runTeamEffect } from "@openbot/team-client";
-import { base64ToBytes, bytesToBase64 } from "@openbot/team-client/base64";
+import { base64ToBytes } from "@openbot/team-client/base64";
 import { decodeRemoteEmailOverview, decodeRemoteEmailSettings } from "@openbot/team-client/email-decoding";
 import {
   getHostAgentAccess,
@@ -124,12 +128,16 @@ import {
   decodeRemoteWorkflowMediaProviders,
   decodeRemoteWorkflowMediaUnavailable,
   decodeRemoteWorkflowPicture,
+  decodeRemoteWorkflowQueueCleared,
+  decodeRemoteWorkflowQueuePage,
+  decodeRemoteWorkflowQueueRemoved,
   decodeRemoteWorkflowRunDetail,
   decodeRemoteWorkflowRunPage,
   decodeRemoteWorkflowSaveResult,
   decodeRemoteWorkflowSecret,
   decodeRemoteWorkflowStep,
   decodeRemoteWorkflowStepSettings,
+  decodeRemoteWorkflowStoppedAll,
   decodeRemoteWorkflowSummary,
   decodeRemoteWorkflowVersionGraph,
   decodeRemoteWorkflowVersions,
@@ -150,6 +158,7 @@ import {
   workflowEmailMailboxes,
 } from "../workflows/workflows-port";
 import { withoutPreviewUrls } from "./web-agent-threads";
+import type { WebAttachmentMedia } from "./web-attachment-media";
 import { openWebLink } from "./web-attachments";
 
 export interface WebWorkflowHostOptions {
@@ -161,7 +170,8 @@ export interface WebWorkflowHostOptions {
   onReconnect: (listener: () => void) => () => void;
   setSpot: (input: WorkflowSpotInput) => void;
   githubConnector: GitHubConnectorPort;
-  attachmentMedia: AttachmentMediaSource | undefined;
+  hostId: () => string | undefined;
+  attachmentMedia: WebAttachmentMedia;
   previewMedia: AttachmentMediaSource | undefined;
   download: (attachmentId: string) => Promise<{ base64: string }>;
   saveFile: (file: { name: string; blob: Blob }) => void;
@@ -224,6 +234,10 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
   };
   const postMedia = async <T>(path: string, decode: (value: unknown) => T, body: unknown): Promise<T> => {
     if (!has(WORKFLOWS_MEDIA_CAPABILITY)) throw tooOld();
+    return post(path, decode, body);
+  };
+  const postConcurrency = async <T>(path: string, decode: (value: unknown) => T, body: unknown): Promise<T> => {
+    if (!has(WORKFLOWS_CONCURRENCY_CAPABILITY)) throw tooOld();
     return post(path, decode, body);
   };
   const foldersSupported = () => has(WORKFLOWS_CAPABILITY) && has(WORKFLOW_FOLDERS_CAPABILITY);
@@ -327,6 +341,8 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
         if (!has(WORKFLOWS_PAUSE_CAPABILITY)) throw tooOld();
         return post(WORKFLOWS_PAUSE_ROUTES.pause, decodeRemoteWorkflowSummary, input);
       },
+      setConcurrency: (input) =>
+        postConcurrency(WORKFLOWS_CONCURRENCY_ROUTES.setConcurrency, decodeRemoteWorkflowSummary, input),
       exportFile,
       delete: (workflowId) => post(WORKFLOWS_ROUTES.delete, empty, { workflowId }),
       saveGraph: (input) => post(WORKFLOWS_ROUTES.saveGraph, decodeRemoteWorkflowSaveResult, input),
@@ -337,10 +353,19 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
       runStep: (input) => post(WORKFLOWS_ROUTES.runStep, decodeRemoteWorkflowStep, input),
       stopStep: (stepId) => post(WORKFLOWS_ROUTES.stopStep, empty, { stepId }),
       stopRun: (runId) => post(WORKFLOWS_ROUTES.stopRun, empty, { runId }),
+      stopAllRuns: (workflowId) =>
+        postConcurrency(WORKFLOWS_CONCURRENCY_ROUTES.stopAllRuns, decodeRemoteWorkflowStoppedAll, { workflowId }),
       retryStep: (input) => post(WORKFLOWS_ROUTES.retryStep, decodeRemoteWorkflowStep, input),
       decide: (input) => post(WORKFLOWS_ROUTES.decide, empty, input),
       runs: (input) => post(WORKFLOWS_ROUTES.runs, decodeRemoteWorkflowRunPage, input),
       run: (runId) => post(WORKFLOWS_ROUTES.run, decodeRemoteWorkflowRunDetail, { runId }),
+      queue: (input) => postConcurrency(WORKFLOWS_CONCURRENCY_ROUTES.queue, decodeRemoteWorkflowQueuePage, input),
+      runQueued: (input) =>
+        postConcurrency(WORKFLOWS_CONCURRENCY_ROUTES.runQueued, decodeRemoteWorkflowRunDetail, input),
+      removeQueued: (input) =>
+        postConcurrency(WORKFLOWS_CONCURRENCY_ROUTES.removeQueued, decodeRemoteWorkflowQueueRemoved, input),
+      clearQueue: (workflowId) =>
+        postConcurrency(WORKFLOWS_CONCURRENCY_ROUTES.clearQueue, decodeRemoteWorkflowQueueCleared, { workflowId }),
       stepSettings: async (stepId) => {
         if (!has(WORKFLOWS_STEP_SETTINGS_CAPABILITY)) throw tooOld();
         return post(WORKFLOWS_STEP_SETTINGS_ROUTES.read, decodeRemoteWorkflowStepSettings, { stepId });
@@ -427,7 +452,8 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
               uploadAttachmentDraft(request, {
                 name: file.name,
                 mimeType: file.type || "application/octet-stream",
-                base64: bytesToBase64(new Uint8Array(await file.arrayBuffer())),
+                base64: "",
+                bytes: new Uint8Array(await file.arrayBuffer()),
                 maxBytes: TEAM_PROTOCOL_V2_MAX_FILE_BYTES,
               }).pipe(Effect.mapError((error) => error.cause)),
             ),
@@ -522,13 +548,16 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
     async uploadPicture(file) {
       if (!has(WORKFLOWS_MEDIA_CAPABILITY)) throw tooOld();
       const mimeType = checkPicture(file, TEAM_PROTOCOL_V2_MAX_FILE_BYTES, clipsSupported());
+      const hostId = options.hostId();
       const bytes = new Uint8Array(await file.arrayBuffer());
+      if (!hostId || options.hostId() !== hostId) throw new Error(currentText().t("webClient.error.hostChanged"));
       const request = options.request();
       const draft = await runTeamEffect(
         uploadAttachmentDraft(request, {
           name: file.name,
           mimeType,
-          base64: bytesToBase64(bytes),
+          base64: "",
+          bytes,
           maxBytes: TEAM_PROTOCOL_V2_MAX_FILE_BYTES,
         }).pipe(Effect.mapError((error) => error.cause)),
       );
@@ -540,6 +569,8 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
         ).catch(() => undefined);
         throw error;
       });
+      if (options.hostId() === hostId && bytes.byteLength === draft.size)
+        options.attachmentMedia.keep({ ...draft, id: fileId }, bytes);
       return keptPicture(fileId, file, mimeType, null);
     },
     githubSupported,
@@ -553,9 +584,12 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
     answersSupported: () => has(WORKFLOWS_ANSWERS_CAPABILITY),
     stepSettingsSupported: () => has(WORKFLOWS_STEP_SETTINGS_CAPABILITY),
     pauseSupported: () => has(WORKFLOWS_PAUSE_CAPABILITY),
+    concurrencySupported: () => has(WORKFLOWS_CONCURRENCY_CAPABILITY),
     portableSupported: () => has(WORKFLOWS_PORTABLE_CAPABILITY),
     mediaUrl,
     mediaPreviewUrl(attachmentId) {
+      const full = options.attachmentMedia.url(attachmentId);
+      if (full) return full;
       const previews = options.previewMedia;
       const key = `preview:${attachmentId}`;
       if (!previews || !has(ATTACHMENT_PREVIEW_CAPABILITY) || unloaded().has(key)) {

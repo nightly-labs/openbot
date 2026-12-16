@@ -314,6 +314,7 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "Los nombres de encabezado no pueden tener espacios ni símbolos como : ( ) /. Usa un nombre como Authorization y pon la clave o el token en Valor.",
   "error.backend.mcpServerNoAnswer": "El servidor no respondió en {seconds} segundos.",
+  "error.backend.mcpServerNoAnswerWithOutput": "El servidor no respondió en {seconds} segundos. Escribió: {detail}",
   "error.backend.mcpSignInNotAccepted": "El servidor no aceptó ese inicio de sesión.",
   "error.backend.mcpSignInGrantRefused":
     "El servidor no aceptó el inicio de sesión. Inicia sesión de nuevo. Si el problema continúa, comprueba que tu cuenta esté en el mismo sitio o región que esta app.",
@@ -445,6 +446,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "Esta carpeta no se puede mover ahí.",
   "error.backend.dashboardCardLimit": "El Panel solo puede tener {limit} tarjetas.",
   "error.backend.dashboardCardGone": "La tarjeta no existe o ya se quitó.",
+  "error.backend.customWidgetLimit": "Este servidor solo puede guardar {limit} widgets de la pantalla de inicio.",
+  "error.backend.customWidgetGone": "El widget no existe o ya se eliminó.",
+  "error.backend.customWidgetPictureGone": "La imagen del widget no existe o ya se reemplazó.",
   "error.backend.dashboardCardSize": "La tarjeta no puede tener este tamaño.",
   "error.backend.dashboardChart": "El gráfico de la tarjeta no es válido.",
   "error.backend.dashboardContent": "El título o el contenido de la tarjeta está vacío o es demasiado largo.",
@@ -455,6 +459,8 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "Inicia sesión en OpenBot para publicar una página.",
   "error.backend.dashboardPageContent":
     "El título o el texto de la página está vacío o es demasiado largo, o sus fuentes o su rutina no son válidas.",
+  "error.backend.dashboardPageMasked":
+    "OpenBot oculta los secretos cuando muestra una página y ocultaría parte de este texto, por ejemplo el valor de un campo llamado key. Cambia el nombre del campo o quita el secreto y vuelve a escribir la página.",
   "error.backend.workflowFolderLimit": "Un servidor puede tener hasta {limit} carpetas de flujos de trabajo.",
   "error.backend.workflowFolderPlacementLimit": "Hay demasiados flujos de trabajo en las carpetas.",
   "error.backend.sectionNameDuplicate": "Los nombres de las secciones deben ser únicos.",

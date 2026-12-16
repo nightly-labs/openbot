@@ -1,6 +1,4 @@
 import { Typography } from "heroui-native";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { type ReactNode, useState } from "react";
 import { type AccessibilityState, Pressable, View } from "react-native";
 import Animated, { cubicBezier } from "react-native-reanimated";
@@ -8,6 +6,7 @@ import { useCSSVariable } from "uniwind";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import { ChevronDown, ChevronRight } from "@/shared/ui/icons";
 
 export const ACTIVITY_ICON_SIZE = 14;
 export const CHEVRON_SIZE = 12;

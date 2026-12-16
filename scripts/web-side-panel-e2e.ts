@@ -131,7 +131,10 @@ async function desktopStates(browser: Browser, client: Client, width: number) {
     await settled(page);
 
     const before = await page.locator(".conversation-panel .settings-panel").evaluate((element) => element.clientWidth);
-    const handle = await page.locator(".conversation-panel .right-panel-resizer").boundingBox();
+    const resizer = page.locator(".conversation-panel .right-panel-resizer");
+    const maximum = Number(await resizer.getAttribute("aria-valuemax"));
+    assert.ok(maximum >= before, `${client}: invalid resize limit.`);
+    const handle = await resizer.boundingBox();
     assert.ok(handle, `${client}: the settings pane has no resize handle.`);
     await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
     await page.mouse.down();
@@ -154,7 +157,7 @@ async function desktopStates(browser: Browser, client: Client, width: number) {
     await page.locator(".side-panel-header").waitFor({ state: "detached" });
     const closedAgain = await toggle.getAttribute("aria-expanded");
 
-    return { closed, launcher, states, panelWidth, resize: { before, after }, focusAfterDelete, closedAgain };
+    return { closed, launcher, states, panelWidth, resize: { before, after, maximum }, focusAfterDelete, closedAgain };
   } finally {
     await page.close();
   }
@@ -224,8 +227,9 @@ try {
         result.states.maximized,
       );
       check(
-        `${client} ${width}: the resize handle widens the pane`,
-        result.resize.after - result.resize.before === RESIZE_BY,
+        `${client} ${width}: the resize handle respects the available space`,
+        result.resize.after === Math.min(result.resize.maximum, result.resize.before + RESIZE_BY) &&
+          (width !== DESKTOP_WIDTHS[0] || result.resize.after - result.resize.before === RESIZE_BY),
         result.resize,
       );
       check(

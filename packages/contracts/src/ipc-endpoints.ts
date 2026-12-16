@@ -53,6 +53,7 @@ import type {
   AgentBackupModelSettings,
   AgentBuiltinMemorySettings,
   AgentDefaultsOverview,
+  AgentEmailSendSettings,
   AgentFastModeSettings,
   AgentHostSettings,
   AgentNewChatSettings,
@@ -62,6 +63,7 @@ import type {
   UpdateAgentBackupModelsInput,
   UpdateAgentBuiltinMemoryInput,
   UpdateAgentDefaultsInput,
+  UpdateAgentEmailSendInput,
   UpdateAgentFastModeInput,
   UpdateAgentHostSettingsInput,
   UpdateAgentNewChatInput,
@@ -247,6 +249,7 @@ import type {
   PreviewWorkspaceFileInput,
   WorkspaceDirectory,
 } from "./ipc-attachments";
+import type { BackgroundCompactionSetting } from "./ipc-background-compaction";
 import type { BitwardenConnectorStatus, BitwardenHostConnectInput } from "./ipc-bitwarden-connector";
 import type {
   BrowserBounds,
@@ -649,6 +652,7 @@ import type {
   Routine,
   RoutineCalendar,
   RoutineCalendarInput,
+  RoutineCalendarWorkflow,
   RoutineFeed,
   RoutineRun,
   TestRoutineInput,
@@ -658,6 +662,7 @@ import type {
   ScreenAskChat,
   ScreenAskDraft,
   ScreenAskReplies,
+  ScreenAskShortcut,
   ScreenAskSnapshot,
   ScreenAskStatus,
   ScreenAskTarget,
@@ -758,12 +763,14 @@ import type {
   GeminiLiveStop,
   HostVoiceModel,
   HostVoiceModelChange,
+  SetVoiceAudioInput,
   SpeechApiKeyInput,
   SpeechAudio,
   SpeechInput,
   SpeechModelStatus,
   SpeechSettings,
   VoiceApiKeyInput,
+  VoiceAudioSetting,
   VoiceLiveEvent,
   VoiceLiveSession,
   VoiceLiveStart,
@@ -800,10 +807,13 @@ import type {
 import type {
   CreateWorkflowInput,
   DecideWorkflowStepInput,
+  RemoveWorkflowQueuedInput,
   RenameWorkflowInput,
   RetryWorkflowStepInput,
+  RunWorkflowQueuedInput,
   RunWorkflowStepInput,
   SaveWorkflowGraphInput,
+  SetWorkflowConcurrencyInput,
   SetWorkflowPausedInput,
   StartWorkflowRunInput,
   WorkflowDetail,
@@ -813,12 +823,16 @@ import type {
   WorkflowMediaPrice,
   WorkflowMediaPriceRequest,
   WorkflowMediaProviders,
+  WorkflowQueueClearResult,
+  WorkflowQueueInput,
+  WorkflowQueuePage,
   WorkflowRunDetail,
   WorkflowRunPage,
   WorkflowRunsInput,
   WorkflowSaveResult,
   WorkflowStep,
   WorkflowStepSettings,
+  WorkflowStopAllRunsResult,
   WorkflowSummary,
   WorkflowTriggerInput,
   WorkflowVersion,
@@ -834,12 +848,14 @@ import type {
 } from "./license";
 import type { MarketplaceListingLink } from "./marketplace-links";
 import type { AccountSession, MobileConnectedDevice, MobileConnectLink, MobileConnectTicket } from "./mobile-connect";
+import type { McpManagementInput, McpManagementState } from "./openbot-mcp";
 import type { AcceptedOwnerTransfer, OwnerTransfer } from "./owner-transfer";
 import type { PluginCatalog } from "./plugin-catalog";
 import type { ReferralPageRequest, ReferralState } from "./referral";
 import type { AgentActiveQueues } from "./team-protocol/agent-active-queues-v1";
 import type { ChannelCompactAvailability } from "./team-protocol/channel-compact-availability-v1";
 import type { ProviderAccountsReload } from "./team-protocol/provider-accounts-events-v1";
+import type { T3CodeRuntime } from "./team-protocol/t3-code-v1";
 import type { WorkflowSpotInput } from "./team-protocol/workflow-presence-v1";
 
 declare const payloadType: unique symbol;
@@ -1099,6 +1115,7 @@ export const IPC_ENDPOINTS = {
   },
   screenAsk: {
     configure: request<ScreenAskWorkspace | null, ScreenAskStatus>()("screen-ask:configure"),
+    previewShortcut: request<ScreenAskShortcut | null, ScreenAskStatus>()("screen-ask:preview-shortcut"),
     open: request<ChatWindowTarget, void>()("screen-ask:open"),
     takeSnapshot: request<undefined, ScreenAskSnapshot>()("screen-ask:take-snapshot"),
     ready: request<undefined, void>()("screen-ask:ready"),
@@ -1129,7 +1146,10 @@ export const IPC_ENDPOINTS = {
   },
   computerUse: {
     getState: request<undefined, ComputerUseState>()("computer-use:get-state"),
+    hasScreenRecordingAccess: request<undefined, boolean>()("computer-use:has-screen-recording-access"),
+    reopenPermissionPane: request<MacPermissionId, void>()("computer-use:reopen-permission-pane"),
     openPermissionPane: request<MacPermissionId, ComputerUseState>()("computer-use:open-permission-pane"),
+    setPermissionGuideVisible: request<boolean, void>()("computer-use:set-permission-guide-visible"),
     closePermissionHelp: request<undefined, void>()("computer-use:close-permission-help"),
     getPermissionApp: request<undefined, ComputerUsePermissionApp | null>()("computer-use:get-permission-app"),
     startPermissionAppDrag: request<undefined, void>()("computer-use:start-permission-app-drag"),
@@ -1485,10 +1505,18 @@ export const IPC_ENDPOINTS = {
     setCacheExpiryCompaction: scopedRequest<boolean, CacheExpiryCompactionSetting, "required">()(
       "host-admin:set-cache-expiry-compaction",
     ),
+    getBackgroundCompaction: scopedQuery<BackgroundCompactionSetting, "required">()(
+      "host-admin:get-background-compaction",
+    ),
+    setBackgroundCompaction: scopedRequest<boolean, BackgroundCompactionSetting, "required">()(
+      "host-admin:set-background-compaction",
+    ),
     getPromptSuggestions: scopedQuery<PromptSuggestionsSetting, "required">()("host-admin:get-prompt-suggestions"),
     setPromptSuggestions: scopedRequest<boolean, PromptSuggestionsSetting, "required">()(
       "host-admin:set-prompt-suggestions",
     ),
+    getVoiceAudio: scopedQuery<VoiceAudioSetting, "required">()("host-admin:get-voice-audio"),
+    setVoiceAudio: scopedRequest<SetVoiceAudioInput, VoiceAudioSetting, "required">()("host-admin:set-voice-audio"),
     getMediaApprovalCredits: scopedQuery<MediaApprovalCreditsSetting, "required">()(
       "host-admin:get-media-approval-credits",
     ),
@@ -1672,6 +1700,7 @@ export const IPC_ENDPOINTS = {
   },
   hostedServers: {
     list: request<undefined, HostedServerList>()("hosted-servers:list"),
+    measureLatency: request<string, number | null>()("hosted-servers:measure-latency"),
     plans: request<undefined, HostedServerCatalog>()("hosted-servers:plans"),
     create: request<CreateHostedServerInput, HostedServerSummary>()("hosted-servers:create"),
     openCheckout: request<string, HostedServerSummary>()("hosted-servers:open-checkout"),
@@ -1732,6 +1761,7 @@ export const IPC_ENDPOINTS = {
     revokeMobileConnectedDevice: request<string, void>()("auth:revoke-mobile-connected-device"),
     logout: request<undefined, CentralAuthState>()("auth:logout"),
     openCompanySignIn: request<undefined, CentralAuthState>()("auth:open-company-sign-in"),
+    openHumanCheck: request<undefined, boolean>()("auth:open-human-check"),
     getCompanySignIn: request<string, CompanySignInSettings>()("auth:company-sign-in:get"),
     testCompanySignIn: request<TestCompanySignInInput, TestCompanySignInResult>()("auth:company-sign-in:test"),
     cancelCompanySignInTest: request<undefined, void>()("auth:company-sign-in:cancel-test"),
@@ -1783,6 +1813,7 @@ export const IPC_ENDPOINTS = {
     getRuntimeSnapshot: scopedQuery<AgentRuntimeSnapshot | null>()("agent:get-runtime-snapshot"),
     getAnalytics: scopedRequest<AgentAnalyticsInput, AgentAnalytics | null, "required">()("agent:get-analytics"),
     getHostAnalytics: scopedRequest<HostAnalyticsInput, HostAnalytics | null, "required">()("host:get-analytics"),
+    getMemberMessageStats: scopedQuery<SentMessageStats | null, "required">()("agent:get-member-message-stats"),
     getServerRecap: scopedRequest<ServerRecapRequest, ServerRecap | null, "required">()("host:get-recap"),
     getUsage: scopedRequest<string | undefined, AccountUsage>()("agent:get-usage"),
     listModels: scopedQuery<ClientAgentModelOption[]>()("agent:list-models"),
@@ -1939,6 +1970,9 @@ export const IPC_ENDPOINTS = {
     listRoutineRuns: scopedRequest<ListRoutineRunsInput, RoutineRun[]>()("agent:list-routine-runs"),
     automationRunCommand: scopedRequest<TestRoutineInput, string>()("agent:automation-run-command"),
     routineCalendar: scopedRequest<RoutineCalendarInput, RoutineCalendar>()("agent:routine-calendar"),
+    routineCalendarWorkflows: scopedRequest<RoutineCalendarInput, RoutineCalendarWorkflow[]>()(
+      "agent:routine-calendar-workflows",
+    ),
   },
   channelMemories: {
     listChannelMemories: scopedRequest<string, ChannelMemory[]>()("agent:channel-memories:list"),
@@ -1970,6 +2004,12 @@ export const IPC_ENDPOINTS = {
     create: scopedRequest<CreateWorkflowInput, WorkflowDetail>()("workflows:create"),
     rename: scopedRequest<RenameWorkflowInput, WorkflowSummary>()("workflows:rename"),
     setPaused: scopedRequest<SetWorkflowPausedInput, WorkflowSummary>()("workflows:setPaused"),
+    setConcurrency: scopedRequest<SetWorkflowConcurrencyInput, WorkflowSummary>()("workflows:set-concurrency"),
+    queue: scopedRequest<WorkflowQueueInput, WorkflowQueuePage>()("workflows:queue"),
+    runQueued: scopedRequest<RunWorkflowQueuedInput, WorkflowRunDetail>()("workflows:run-queued"),
+    removeQueued: scopedRequest<RemoveWorkflowQueuedInput, boolean>()("workflows:remove-queued"),
+    clearQueue: scopedRequest<string, WorkflowQueueClearResult>()("workflows:clear-queue"),
+    stopAllRuns: scopedRequest<string, WorkflowStopAllRunsResult>()("workflows:stop-all-runs"),
     exportFile: scopedRequest<string, WorkflowFileSaveResult>()("workflows:export-file"),
     delete: scopedRequest<string, void>()("workflows:delete"),
     saveGraph: scopedRequest<SaveWorkflowGraphInput, WorkflowSaveResult>()("workflows:save-graph"),
@@ -2035,6 +2075,7 @@ export const IPC_ENDPOINTS = {
     apply: scopedRequest<EmailChange, EmailApplyResult>()("email:apply"),
     send: scopedRequest<EmailSendInput, EmailSendResult>()("email:send"),
     saveAttachment: scopedRequest<EmailAttachmentInput, boolean>()("email:save-attachment"),
+    previewPdf: scopedRequest<EmailAttachmentInput, string | null>()("email:preview-pdf"),
     inlinePicture: scopedRequest<EmailAttachmentInput, EmailInlinePicture>()("email:inline-picture"),
     saveDraft: scopedRequest<EmailDraftInput, EmailDraftResult>()("email:save-draft"),
     deleteDraft: scopedRequest<EmailDraftRef, EmailSendResult>()("email:delete-draft"),
@@ -2207,6 +2248,10 @@ export const IPC_ENDPOINTS = {
     updateAgentPlanCard: scopedRequest<UpdateAgentPlanCardInput, AgentPlanCardSettings>()(
       "agent:admin:update-plan-card",
     ),
+    getAgentEmailSend: scopedRequest<string, AgentEmailSendSettings>()("agent:admin:get-email-send"),
+    updateAgentEmailSend: scopedRequest<UpdateAgentEmailSendInput, AgentEmailSendSettings>()(
+      "agent:admin:update-email-send",
+    ),
     getAgentBuiltinMemory: scopedRequest<string, AgentBuiltinMemorySettings>()("agent:admin:get-builtin-memory"),
     updateAgentBuiltinMemory: scopedRequest<UpdateAgentBuiltinMemoryInput, AgentBuiltinMemorySettings>()(
       "agent:admin:update-builtin-memory",
@@ -2271,6 +2316,7 @@ export const IPC_ENDPOINTS = {
     ),
   },
   mcpServers: {
+    manageOpenBotMcp: scopedRequest<McpManagementInput, McpManagementState, "required">()("servers:openbot-mcp:manage"),
     listMcpServers: scopedQuery<McpServerConfig[], "required">()("servers:mcp:list"),
     saveMcpServer: scopedRequest<SaveMcpServerInput, McpServerConfig[], "required">()("servers:mcp:save"),
     removeMcpServer: scopedRequest<RemoveMcpServerInput, McpServerConfig[], "required">()("servers:mcp:remove"),
@@ -2335,6 +2381,9 @@ export const IPC_ENDPOINTS = {
     chooseHermes: request<undefined, HermesImportPreview | null>()("agent-import:choose-hermes"),
     applyHermes: scopedRequest<ApplyHermesImportInput, AgentImportResult, "required">()("agent-import:apply-hermes"),
     discardHermes: scopedRequest<string, void, "required">()("agent-import:discard-hermes"),
+  },
+  t3Code: {
+    find: scopedQuery<T3CodeRuntime | null, "required">()("t3-code:find"),
   },
   instanceTransfer: {
     summary: scopedQuery<InstanceTransferSummary, "required">()("instance-transfer:summary"),
@@ -2475,6 +2524,7 @@ export const IPC_GROUP_PATHS = {
   mcpServers: "agent",
   storage: "storage",
   agentImport: "agentImport",
+  t3Code: "t3Code",
   instanceTransfer: "instanceTransfer",
   plugins: "plugins",
   marketplace: "marketplace",

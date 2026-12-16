@@ -90,6 +90,7 @@ export const messages = {
   "conversation.threads.name": "スレッド名",
   "conversation.threads.closeTab": "タブを閉じる",
   "conversation.threads.closeOthers": "他のタブを閉じる",
+  "conversation.threads.closeLeft": "左のタブを閉じる",
   "conversation.threads.closeRight": "右のタブを閉じる",
   "conversation.threads.toSide": "チャットの横に開く",
   "conversation.threads.toChat": "チャットで開く",
@@ -133,7 +134,6 @@ export const messages = {
   "conversation.threads.deleteUndo.action": "元に戻す",
   "conversation.sidePanel.pane.settings": "エージェントの設定",
   "conversation.sidePanel.pane.question": "サイド質問",
-  "conversation.sidePanel.pane.voice": "音声",
   "conversation.sidePanel.pane.subagent": "サブエージェント",
   "conversation.sideQuestion.emptyTitle": "このチャットについて質問",
   "conversation.sideQuestion.emptyBody":
@@ -170,6 +170,7 @@ export const messages = {
   "conversation.voice.end": "音声会話を終了",
   "conversation.voice.error": "音声会話を開始できませんでした。",
   "conversation.voice.notSent": "メッセージを送信できませんでした。もう一度話してください。",
+  "conversation.voice.openSettings": "音声設定",
   "conversation.voice.replyFailed": "エージェントが応答できませんでした。理由はチャットに表示されています。",
   "conversation.voice.offline": "サーバーに接続していません。再接続すると会話を続けます。",
   "conversation.speech.label": "{name} が返信を読み上げています",

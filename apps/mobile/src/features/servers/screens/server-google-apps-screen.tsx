@@ -1,26 +1,17 @@
+import { serverCreditBalances } from "@openbot/contracts/credits";
 import {
   GOOGLE_APPS,
   GOOGLE_APPS_DEFAULT_LIMIT,
-  GOOGLE_APPS_LIMIT_MAX,
   GOOGLE_APPS_SEARCH_CALLS,
   GOOGLE_APPS_TIER_CHANGE_MONTH,
   type GoogleApp,
   type GoogleAppsUsage,
   googleAppsMonthStart,
   googleAppsTierChanged,
-  isGoogleAppsLimit,
 } from "@openbot/contracts/google-apps-usage";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { router, useLocalSearchParams } from "expo-router";
-import { Input, Typography } from "heroui-native";
-import type { LucideIcon } from "lucide-react-native";
-import Calendar from "lucide-react-native/icons/calendar";
-import Coins from "lucide-react-native/icons/coins";
-import Gauge from "lucide-react-native/icons/gauge";
-import HardDrive from "lucide-react-native/icons/hard-drive";
-import Mail from "lucide-react-native/icons/mail";
-import Plus from "lucide-react-native/icons/plus";
-import { useState } from "react";
+import { Typography } from "heroui-native";
 import { View } from "react-native";
 import { useUniwind } from "uniwind";
 import { HostSettingSection } from "@/features/servers/components/host-setting-section";
@@ -39,8 +30,9 @@ import {
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
 import { type MobileText, useText } from "@/shared/lib/text";
+import { Calendar, Coins, Gauge, HardDrive, Mail, type OpenBotIcon, Plus } from "@/shared/ui/icons";
 
-const APP_ROWS: Record<GoogleApp, { label: MobileTextKey; icon: LucideIcon }> = {
+const APP_ROWS: Record<GoogleApp, { label: MobileTextKey; icon: OpenBotIcon }> = {
   gmail: { label: "mobile.server.googleApps.app.gmail", icon: Mail },
   calendar: { label: "mobile.server.googleApps.app.calendar", icon: Calendar },
   drive: { label: "mobile.server.googleApps.app.drive", icon: HardDrive },
@@ -56,13 +48,6 @@ function callsText({ t, format }: Text, calls: number): string {
 
 function creditsText({ t, format }: Text, credits: number): string {
   return t("mobile.server.googleApps.credits", { count: credits, amount: format.number(credits) });
-}
-
-function limitOf(text: string): number | null {
-  const trimmed = text.trim();
-  if (!/^\d+$/.test(trimmed)) return null;
-  const credits = Number(trimmed);
-  return isGoogleAppsLimit(credits) ? credits : null;
 }
 
 export function ServerGoogleAppsScreen() {
@@ -194,14 +179,28 @@ function MonthBar({ month, freeCalls }: { month: GoogleAppsMonth; freeCalls: num
 function CreditsSection({ serverId }: { serverId: string }) {
   const text = useText();
   const credits = useCreditsState();
-  const wallet = credits.data?.available ? credits.data.servers.find((item) => item.serverId === serverId) : undefined;
+  if (!credits.data?.available) return null;
+  const wallet = credits.data.servers.find((item) => item.serverId === serverId);
   if (!wallet) return null;
+  const balances = serverCreditBalances(credits.data, wallet);
+  const shared = balances.personal === null;
   return (
-    <SettingsSection title={text.t("mobile.server.googleApps.creditsSection")}>
-      <SettingsRow leading={<RowIcon icon={Coins} />} disclosure={false} value={creditsText(text, wallet.balance)}>
-        <Typography.Paragraph>{text.t("mobile.server.googleApps.balance")}</Typography.Paragraph>
-      </SettingsRow>
-      {wallet.role === "owner" ? (
+    <SettingsSection
+      title={text.t(shared ? "mobile.server.googleApps.creditsSection" : "mobile.settings.credits.title")}
+    >
+      {shared || balances.server > 0 ? (
+        <SettingsRow leading={<RowIcon icon={Coins} />} disclosure={false} value={creditsText(text, balances.server)}>
+          <Typography.Paragraph>
+            {text.t(shared ? "mobile.server.googleApps.balance" : "mobile.server.googleApps.creditsSection")}
+          </Typography.Paragraph>
+        </SettingsRow>
+      ) : null}
+      {balances.personal !== null ? (
+        <SettingsRow leading={<RowIcon icon={Coins} />} disclosure={false} value={creditsText(text, balances.personal)}>
+          <Typography.Paragraph>{text.t("mobile.settings.credits.yours")}</Typography.Paragraph>
+        </SettingsRow>
+      ) : null}
+      {shared && wallet.role === "owner" ? (
         <SettingsRow
           leading={<RowIcon icon={Plus} />}
           supportingText={text.t("mobile.server.googleApps.addCreditsHint")}
@@ -227,22 +226,10 @@ function LimitSection({
   const { t, format } = text;
   const { theme } = useUniwind();
   const { setGoogleAppsLimit } = useMobileWorkspaceActions();
-  const [draft, setDraft] = useState<string | null>(null);
   const limit = usage.limitCredits;
-  const shown = draft ?? (limit === null ? "" : String(limit));
-  const invalid = draft !== null && limitOf(draft) === null;
 
-  function commit() {
-    if (limit === null || draft === null) return;
-    const credits = limitOf(draft);
-    if (credits === null) return;
-    setDraft(null);
-    if (credits !== limit) setting.save(() => setGoogleAppsLimit({ limitCredits: credits }, serverId));
-  }
-
-  const footer = invalid
-    ? t("mobile.server.googleApps.limitInvalid", { max: format.number(GOOGLE_APPS_LIMIT_MAX) })
-    : limit === null
+  const footer =
+    limit === null
       ? t("mobile.server.googleApps.limitOff")
       : t("mobile.server.googleApps.limitOn", {
           limit: creditsText(text, limit),
@@ -264,7 +251,6 @@ function LimitSection({
           dark={theme === "dark"}
           onValueChange={(on) => {
             if (on === (limit !== null)) return;
-            setDraft(null);
             setting.save(() => setGoogleAppsLimit({ limitCredits: on ? GOOGLE_APPS_DEFAULT_LIMIT : null }, serverId));
           }}
         />
@@ -272,26 +258,9 @@ function LimitSection({
       {limit === null ? null : (
         <SettingsRow
           leading={<RowIcon icon={Coins} />}
-          disclosure={false}
-          trailing={
-            <View className="flex-row items-center gap-2">
-              <Input
-                accessibilityLabel={t("mobile.server.googleApps.limitAmount")}
-                value={shown}
-                editable={!setting.saving}
-                keyboardType="number-pad"
-                returnKeyType="done"
-                maxLength={6}
-                textAlign="right"
-                isInvalid={invalid}
-                className="w-24"
-                onChangeText={setDraft}
-                onSubmitEditing={commit}
-                onBlur={commit}
-              />
-              <Typography.Paragraph>{t("mobile.server.googleApps.creditsUnit")}</Typography.Paragraph>
-            </View>
-          }
+          value={creditsText(text, limit)}
+          disabled={setting.saving}
+          onPress={() => router.push({ pathname: "/server-settings/google-apps-limit", params: { serverId } })}
         >
           <Typography.Paragraph>{t("mobile.server.googleApps.limitAmount")}</Typography.Paragraph>
         </SettingsRow>

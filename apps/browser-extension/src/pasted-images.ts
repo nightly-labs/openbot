@@ -35,7 +35,7 @@ export function createPastedImages(options: {
   onError: (error: unknown) => void;
 }) {
   const [ready, setReady] = createSignal<AttachmentSummary[]>([]);
-  const [pending, setPending] = createSignal<ComposerPendingImage[]>([]);
+  const [pending, setPending] = createSignal<(ComposerPendingImage & { url: string })[]>([]);
   let queue = Promise.resolve();
   let generation = 0;
 
@@ -45,7 +45,7 @@ export function createPastedImages(options: {
       const id = crypto.randomUUID();
       const url = URL.createObjectURL(file);
       const current = generation;
-      setPending((list) => [...list, { id, name: file.name, url }]);
+      setPending((list) => [...list, { id, name: file.name, url, preview: Promise.resolve(url) }]);
       queue = queue.then(async () => {
         try {
           if (current !== generation) {

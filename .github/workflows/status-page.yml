@@ -38,7 +38,7 @@ jobs:
   update:
     name: Check and publish
     if: >-
-      github.repository == 'nightly-labs/openbot' && (
+      github.repository_id == '1332461149' && (
         github.event_name == 'schedule' ||
         github.event_name == 'workflow_dispatch' ||
         (
@@ -165,7 +165,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/status/dist
-          key: status-page-${{ hashFiles('apps/status/**', 'packages/brand/**', 'apps/auth-api/public/favicon-32x32.png', 'apps/auth-api/public/apple-touch-icon.png', 'bun.lock') }}
+          key: status-page-${{ hashFiles('apps/status/**', 'packages/brand/**', 'packages/ui/src/*icons*', 'packages/ui/src/interface-icon.tsx', 'packages/ui/src/styles/icons.css', 'packages/ui/package.json', 'apps/auth-api/public/favicon-32x32.png', 'apps/auth-api/public/apple-touch-icon.png', 'bun.lock') }}
 
       - name: Build the page
         if: steps.publish.outputs.publish == 'true' && steps.build-cache.outputs.cache-hit != 'true'
@@ -308,7 +308,7 @@ jobs:
     name: Report failed checks
     needs: [update, deploy]
     if: >-
-      always() && github.repository == 'nightly-labs/openbot' &&
+      always() && github.repository_id == '1332461149' &&
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     concurrency:
       group: status-page-alert
@@ -358,7 +358,7 @@ jobs:
     name: Start the next check run
     needs: update
     if: >-
-      !cancelled() && github.repository == 'nightly-labs/openbot' && github.ref == 'refs/heads/main' &&
+      !cancelled() && github.repository_id == '1332461149' && github.ref == 'refs/heads/main' &&
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 10

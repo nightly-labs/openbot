@@ -30,6 +30,8 @@ export const messages = {
   "settings.movingFaces.title": "Volti degli agenti animati",
   "settings.movingFaces.description":
     "I volti degli agenti sbattono le palpebre e si muovono. All’inizio sono fermi su un computer senza GPU.",
+  "settings.iconAnimations.title": "Animazioni delle icone",
+  "settings.iconAnimations.description": "Le icone rimbalzano quando passi il puntatore su un controllo.",
   "settings.startupAnimation.title": "Animazione di avvio",
   "settings.startupAnimation.description": "Mostra l’animazione degli agenti mentre OpenBot si apre.",
   "settings.logoColor.title": "Colore del logo OpenBot",
@@ -917,6 +919,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "Mostra le scorciatoie da tastiera",
   "settings.shortcuts.command.openSettings": "Apri le impostazioni",
   "settings.shortcuts.command.stopAllAgents": "Ferma tutti gli agenti",
+  "settings.shortcuts.command.switchAgent": "Cambia agente",
   "settings.shortcuts.command.switchServer": "Cambia server",
   "settings.shortcuts.command.zoom": "Zoom",
   "settings.shortcuts.refused.invalid": "Aggiungi un tasto modificatore",

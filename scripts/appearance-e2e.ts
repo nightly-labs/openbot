@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { type AppAppearance, type AppAppearancePreference, isAppAppearance } from "@openbot/contracts/app-appearance";
@@ -17,7 +16,7 @@ declare global {
 }
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/appearance");
-const CANVAS = { dark: "#1a1a1a", light: "#f5f5f6" } as const;
+const CANVAS = { dark: "#141414", light: "#f5f5f6" } as const;
 const LABEL = {
   system: en["settings.appearance.theme.system"],
   light: en["settings.appearance.theme.light"],
@@ -61,7 +60,7 @@ async function openSettings(page: Page) {
     await page.keyboard.press(process.platform === "darwin" ? "Meta+Comma" : "Control+Comma");
   await settingsTitle(page).waitFor();
   const appearance = page.getByRole("tab", { name: en["settings.appearance.title"], exact: true });
-  if (await appearance.isVisible()) await appearance.click();
+  await appearance.click();
   await themeButton(page).waitFor();
 }
 
@@ -81,6 +80,19 @@ async function chooseAppearance(page: Page, next: AppAppearance) {
   );
 }
 
+async function waitForClearPage(page: Page, clear: boolean) {
+  await page.waitForFunction(
+    (expected) => (getComputedStyle(document.body).backgroundColor === "rgba(0, 0, 0, 0)") === expected,
+    clear,
+  );
+}
+
+async function chooseBackdrop(page: Page, name: string) {
+  await openSettings(page);
+  await page.getByRole("button", { name: new RegExp(`^${en["settings.chatBackdrop.title"]} `) }).click();
+  await page.getByRole("option", { name, exact: true }).click();
+}
+
 async function chooseTransparentWindow(page: Page, next: boolean) {
   await openSettings(page);
   const toggle = page.getByRole("switch", { name: en["settings.appearance.transparentWindow.title"] });
@@ -91,15 +103,44 @@ async function chooseTransparentWindow(page: Page, next: boolean) {
     next,
   );
   await page.waitForFunction(
-    (expected) => document.documentElement.hasAttribute("data-openbot-window-glass") === expected,
+    (expected) => localStorage.getItem("openbot.transparentWindow") === String(expected),
     next,
   );
 }
 
+async function changeWhileLoading(page: Page, next: boolean) {
+  const url = new URL("/appearance-load.svg", page.url()).href;
+  const release = Promise.withResolvers<void>();
+  const script = await page.addInitScript((src) => {
+    document.addEventListener("readystatechange", () => {
+      if (document.readyState !== "interactive") return;
+      const image = new Image();
+      image.hidden = true;
+      image.src = src;
+      document.body.append(image);
+    });
+  }, url);
+  await page.route(url, async (route) => {
+    await release.promise;
+    await route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg"/>' });
+  });
+  try {
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: en["app.rail.settings"], exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => document.readyState), "interactive");
+    await page.evaluate((transparentWindow) => window.openbot.setAppAppearancePreference({ transparentWindow }), next);
+  } finally {
+    release.resolve();
+    await script.dispose();
+    await page.unroute(url);
+  }
+  await page.waitForLoadState("load");
+  await waitForClearPage(page, next);
+}
+
 async function captureWindow(page: Page, name: string): Promise<string> {
-  const bounds = await page.evaluate(() => [window.screenX, window.screenY, window.outerWidth, window.outerHeight]);
   const path = resolve(OUT, `${name}.png`);
-  execFileSync("screencapture", ["-x", "-o", `-R${bounds.join(",")}`, path]);
+  await page.screenshot({ path, omitBackground: true });
   return path;
 }
 
@@ -133,9 +174,11 @@ assert.equal(
   "Bring the dev app window to the front first.",
 );
 const original = await savedPreference(page);
+const originalBackdrop = await page.evaluate(() => localStorage.getItem("openbot:chat-backdrop"));
 const results = [];
 const glass = [];
 try {
+  if (originalBackdrop !== null) await chooseBackdrop(page, en["settings.chatBackdrop.none"]);
   if (original.transparentWindow)
     await page.evaluate(() => window.openbot.setAppAppearancePreference({ transparentWindow: false }));
   for (const appearance of ["light", "dark"] as const) {
@@ -175,6 +218,7 @@ try {
     for (const appearance of ["light", "dark"] as const) {
       await chooseAppearance(page, appearance);
       await chooseTransparentWindow(page, true);
+      await waitForClearPage(page, true);
       await closeSettings(page);
       const shown = await waitForScheme(page, appearance);
       assert.equal(shown.bodyBackground, "rgba(0, 0, 0, 0)", "The page under a transparent window is not clear.");
@@ -191,6 +235,7 @@ try {
       });
     }
     await chooseTransparentWindow(page, false);
+    await waitForClearPage(page, false);
     await closeSettings(page);
     const shown = await waitForScheme(page, "dark");
     assert.notEqual(
@@ -209,11 +254,41 @@ try {
       shown,
       capture: await captureWindow(page, "solid-dark"),
     });
+    await chooseBackdrop(page, en["settings.chatBackdrop.snowfall"]);
+    await waitForClearPage(page, true);
+    await chooseTransparentWindow(page, true);
+    await chooseTransparentWindow(page, false);
+    await waitForClearPage(page, true);
+    glass.push({ transparentWindow: false, backdrop: "snowfall", shown: await shownPalette(page) });
+    await chooseTransparentWindow(page, true);
+    await chooseBackdrop(page, en["settings.chatBackdrop.none"]);
+    await waitForClearPage(page, true);
+    await chooseTransparentWindow(page, false);
+    await waitForClearPage(page, false);
+    await closeSettings(page);
+    for (const transparentWindow of [true, false]) {
+      await changeWhileLoading(page, transparentWindow);
+      glass.push({ transparentWindow, changedWhileLoading: true, shown: await shownPalette(page) });
+    }
   }
 } finally {
   await page.emulateMedia({ colorScheme: null });
   await page.evaluate((preference) => window.openbot.setAppAppearancePreference(preference), original);
-  writeFileSync(resolve(OUT, "report.json"), `${JSON.stringify({ original, results, glass }, null, 2)}\n`);
+  const restoreBackdrop = await page.evaluate((saved) => {
+    const key = "openbot:chat-backdrop";
+    if (localStorage.getItem(key) === saved) return false;
+    if (saved === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, saved);
+    return true;
+  }, originalBackdrop);
+  if (restoreBackdrop) await page.reload();
+  const backdropRestored = await page.evaluate(
+    (saved) => localStorage.getItem("openbot:chat-backdrop") === saved,
+    originalBackdrop,
+  );
+  const report = { original, hadBackdrop: originalBackdrop !== null, backdropRestored, results, glass };
+  writeFileSync(resolve(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   await session.close();
+  assert.ok(backdropRestored, "The original backdrop was not restored.");
 }
 logger.info(`Checked Light, Dark, System and Transparent window. Wrote ${resolve(OUT, "report.json")}.`);

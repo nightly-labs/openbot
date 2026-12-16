@@ -16,6 +16,7 @@ import { useDirectMessages } from "./features/conversation/direct-messages-conte
 import { useServers } from "./features/servers/servers-context";
 import { usePresence } from "./features/team/team-context";
 import { useWindowPage } from "./features/window/window-page-context";
+import { createGlobalSearchVisibility } from "./global-search-visibility";
 import { usePlatform } from "./platform";
 import { createScopeGuard } from "./scope-lifetime";
 import { createSimpleContext } from "./simple-context";
@@ -54,7 +55,7 @@ const Navigation = createSimpleContext({
       markAgentMessagesRead,
     } = useConversation();
 
-    const [globalSearchOpen, setGlobalSearchOpen] = createSignal(false);
+    const search = createGlobalSearchVisibility();
     const [messageFocusRequest, setMessageFocusRequest] = createSignal<{
       agentId: string;
       messageId: string;
@@ -109,15 +110,6 @@ const Navigation = createSimpleContext({
       setAgentSetupError(null);
       setSettingsRequest(null);
       await openDirectConversation(memberId);
-    }
-
-    let globalSearchOpener: HTMLElement | null = null;
-
-    function setGlobalSearchVisibility(open: boolean): void {
-      if (open && !globalSearchOpen()) {
-        globalSearchOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      }
-      setGlobalSearchOpen(open);
     }
 
     const searchHitThreads = new Map<string, string>();
@@ -296,9 +288,11 @@ const Navigation = createSimpleContext({
       selectDirectMember,
       openAgentMessage,
       messageFocusRequest,
-      globalSearchOpen,
-      setGlobalSearchVisibility,
-      globalSearchOpener: () => globalSearchOpener,
+      globalSearchOpen: search.open,
+      setGlobalSearchVisibility: search.setOpen,
+      globalSearchOpener: search.opener,
+      globalSearchOpenedByKeyboard: search.openedByKeyboard,
+      openSearchFromSidebar: search.openFromSidebar,
       searchGlobalMessages,
       selectGlobalSearchMessage,
       chatHistory: {

@@ -320,6 +320,10 @@ when a server is idle or boat stops a sandbox; and `error` and `deleted`. The Wo
    Then it cancels the open plan now, with no refund. A Stripe failure stops the delete (502), so
    the user does not pay for a deleted server. Then it deletes the sandbox and its Remote host. The D1 row stays with `desired_state = 'deleted'`, so a sandbox is never
    left without a record.
+   When boat refuses the sandbox delete, the cron tries it again. Each tick takes at most 20 such
+   rows, the oldest `updated_at` first. A failed attempt sets `updated_at` to the tick time, so the
+   row goes to the end of the queue and a sandbox that boat always refuses does not block the
+   deletes after it.
 
 ## Providers
 
@@ -335,7 +339,7 @@ a Claude subscription on a server, read [provider terms](provider-terms.md#claud
 
 ## Members
 
-The plan sets the number of active members, owner included: Starter 1, Standard 5 and Pro 10
+The plan sets the number of active members, owner included: Starter 1, Standard 5 and Pro 25
 (`BILLING_PLANS`). A host with no plan, such as a self-hosted server, takes the users of its owner's
 license (`ownerLicenseForHost`): Starter 1, Team 2 to 25. Only a license that is `active`, `trialing`, or
 `past_due` until the end of its period gives these seats. A host with no plan and no such license has 3
@@ -498,6 +502,16 @@ servers, their webhooks and the cron continue.
 
 The cron runs each 5 minutes in production. An idle server stops 15 to 30 minutes after its last
 use (a focus ping is use only for 30 minutes after the last user action or a new focus period), and the checks that repair a missed webhook run at most 5 minutes late.
+
+Each queue of the cron (claims, webhook deliveries, plans, abandoned checkouts, archived unpaid
+servers, failed setups, lost starts, idle stops, scheduled starts, retention, stuck rows, scheduled
+deletes, ended plans and deletes) is a separate step. A failed step logs `Hosted server step failed.`
+with its name, and the next steps still run. The run still ends as a failure with the first error.
+When the plan refresh fails, the abandoned checkout and archived unpaid steps do not run in that
+tick, because they use the plan data. The plan checks read their candidate rows in pages of 500
+(`PICK_PAGE_SIZE`), after the last key of the previous page, and stop when they have the 20 rows of
+the tick. A tick reads each candidate row at most once, and no query parameter grows with the number
+of servers.
 
 ### Sales reports
 
@@ -1177,10 +1191,58 @@ as `user` with mode 0755. It did not change a current hook, kept a hook that Ope
 stopped `openbot.service` in 0.3 seconds and ended with 0. After the resume (a new boot ID), the
 flag was gone, OpenBot ran, and `openbot.db` passed `quick_check`.
 
+## Custom server checkout
+
+**Customize server** on the pricing page and in the app shows the monthly price for a custom
+server. The catalog in `packages/contracts/src/configured-server.ts` uses Leaseweb sizes
+4, 5 and 6. Check each region in the provider configurator before updating it. Store amounts in
+minor units, or whole yen for JPY. The exchange rates are the 2026-12-14 ECB reference rates.
+Multiply the base price by eight and round to the nearest ten in the billing currency. Multiply
+the extra disk price by four and round to the nearest unit. Add the two amounts. The price
+excludes tax and licenses.
+
+The app selects the lowest measured latency until the user selects a location. A check
+uses the median of three requests after one initial request. Desktop checks the data center.
+Browsers check a regional endpoint because the data center test hosts do not support HTTPS.
+San Francisco uses a test host in San Jose.
+
+**Continue to Stripe** uses the normal hosted server checkout. The public page passes the
+selection to the app. Sign-in, billing details and consent follow the same rules as other
+server purchases. The Worker validates the selection and calculates the monthly amount.
+Stripe stores the configuration in the session and subscription metadata. The order uses
+Pro limits and the selected disk capacity. The standard plan and disk changes do not apply.
+
+Payment starts the subscription. Delivery usually takes 12 hours and can take up to 48 hours.
+An operator prepares each machine after payment. The Worker does not select a machine from
+stock or start a sandbox for these orders. The private Discord channel receives the account
+email, order ID, location, hardware, disk upgrade, total storage and monthly amount.
+Only a new paid custom order mentions the operator role in Discord.
+Use the order list to check for work even if Discord did not receive a message.
+
+1. Run `bun scripts/hosting/leaseweb-pool.ts orders` with the operator environment. Check
+   the server ID and specifications. The list shows paid orders in request order.
+2. Buy the specified Leaseweb machine and disk upgrade. Use only a new machine with no
+   reference. Follow the [pool procedure](#leaseweb-vps) to add and prepare it. The
+   `add` command records `rootDiskSize` in GB. A machine with unknown capacity cannot
+   serve an order. The `custom` command creates a separate server and must not be used here.
+3. Run `bun scripts/hosting/leaseweb-pool.ts deliver <server ID> <VPS ID>` without
+   `--apply`. Check the order ID and machine. Add `--apply` to reserve that machine.
+   If it stops reporting before assignment, repeat the command with a replacement after
+   150 seconds. The command keeps the original reservation if the machine is still ready.
+4. The Worker checks the subscription and the selected machine before it issues the claim
+   for the original owner. It accepts only the selected product and location with sufficient
+   disk space. The order leaves the list when the Worker assigns the machine. Check
+   `status` for the start. A restore also needs an explicit assignment.
+
+Run `bun scripts/custom-server-checkout-e2e.ts <local account service URL>` to check the
+pricing page and the order link. Run `bun apps/auth-api/scripts/configured-server-checkout-e2e.ts`
+to check payment, cancellation, a repeated webhook and assignment with local Stripe responses.
+The reports are in `.openbot-build/custom-server-checkout/`.
+
 ## Leaseweb VPS
 
 The Worker orders no Leaseweb server: the operator buys each VPS and adds it to a pool. A Leaseweb VPS
-runs all the time, so it has no stop and no resume. A new hosted server starts on a ready machine of
+runs all the time, so it has no stop and no resume. A new standard server starts on a ready machine of
 the pool, and in a boat sandbox when the pool has none
 ([A new server on a pool machine](#a-new-server-on-a-pool-machine)). An operator can move one hosted
 server at a time from boat to a VPS; [Move a server from boat](#move-a-server-from-boat) has the
@@ -1544,7 +1606,7 @@ bunx @dotenvx/dotenvx@2.38.2 run --quiet -f .env.production -fk <root>/.env.keys
 
 ### A new server on a pool machine
 
-A customer who pays gets a server at once: on a machine of the pool when one is ready, and in a boat
+A customer who pays for a standard plan gets a server at once: on a machine of the pool when one is ready, and in a boat
 sandbox when none is. A server that starts on boat moves to a VPS later
 ([Move a server from boat](#move-a-server-from-boat)). Developer decision, 2026-11-13.
 
@@ -2528,7 +2590,8 @@ Each message is one line: an emoji and a bold word for the event, then the parts
 | A restore fails: the machine reports it, the machine has no `restoreVersion`, or no report comes in 3 hours | `🛠️ **Pool restore lost** · <plan> server · <server ID prefix> · machine <host ID> · <reason>` | Examine the machine; it can have customer data. `prepare --reinstall` it. |
 | An archived server waits for a restore machine: no ready machine, or `restore_failures` reached 2 | `🛠️ **Restore waits** · <plan> server · <currency> · <server ID prefix> · <reason>` | Add or `prepare` a machine, or examine the archive and set `restore_failures = 0`. |
 | A machine reports a finished restore | `♻️ **Restored** · <plan> server · <server ID prefix> · machine <host ID> · <time>` | None. |
-| A server plan starts (a new subscription) | ``🆕 **New** server · `<email>` · <plan> · <amount>`` | None. |
+| A configured server subscription starts | @operator 🆕 **New** custom server · email · location · product · vCPU · RAM · storage · amount · server ID | Prepare the machine for the [paid order](#custom-server-checkout). |
+| A standard server plan starts (a new subscription) | ``🆕 **New** server · `<email>` · <plan> · <amount>`` | None. |
 | A license starts (a new subscription) | ``🆕 **New** license · `<email>` · <tier> · <n> users · <amount>`` | None. |
 | A subscription starts with a free trial | ``🧪 **Trial** <server or license> · `<email>` · ...`` | None. |
 | The owner cancels the renewal of a server plan or a license | ``🚪 **Cancelled** <server or license> · `<email>` · ... · ends <date>`` | None. |

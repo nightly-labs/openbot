@@ -133,6 +133,7 @@ export const messages = {
     "Bir modelin bağlam penceresi {min} ile {max} arasında tam sayı bir token sayısı olmalıdır.",
   "error.provider.maxOutputInvalid":
     "Bir modelin en fazla çıktısı {min} ile {max} arasında tam sayı bir token sayısı olmalıdır.",
+  "error.provider.maxOutputAboveWindow": "Bir modelin en fazla çıktısı, bağlam penceresinden küçük olmalı.",
   "error.provider.reasoningEffortsInvalid": "Bir modelin efor düzeyleri geçerli değil.",
   "error.provider.inputsInvalid": "Bir modelin girdi türleri geçerli değil.",
   "error.provider.headersTooMany": "Başlık sayısı fazla.",
@@ -502,6 +503,8 @@ export const messages = {
     "{provider}, güvenlik kuralları nedeniyle bu mesajı engelledi. {provider} sonraki mesajlarınızı da engellerse yeni bir sohbet başlatın.",
   "error.provider.codexAudioRefused":
     "Bu model ses dinleyemez, bu yüzden bu sohbetteki sesi kabul etmedi. OpenBot, sohbet geçmişiyle yeni bir Codex oturumu başlattı. Devam etmek için isteğinizi yeniden gönderin ve ajandan ses olmadan çalışmasını isteyin. Sesi kontrol etmek için ajanın model menüsünde ses dinleyebilen bir model seçin.",
+  "error.provider.codexAudioUnreadable":
+    "Model bu sohbetteki sesi okuyamadı. OpenBot, sohbet geçmişiyle yeni bir Codex oturumu başlattı. Tekrar deneyin. Bir ses dosyası gönderdiyseniz, başka bir dosya gönderin.",
   "error.provider.codexAccountSettingsUnreadable":
     "Codex, ChatGPT hesabınızın ayarlarını yükleyemediği için ajan durdu. Tekrar deneyin. Yine durursa Sunucu ayarları → Sağlayıcılar bölümünde ChatGPT için Yeniden bağlan'ı seçin.",
   "error.provider.imageTooSmall":
@@ -716,6 +719,12 @@ export const messages = {
   "error.provider.museSignIn": "Devam etmek için ana makinede Muse'da oturum açın.",
   "error.provider.inceptionSignIn": "Devam etmek için bir Inception API anahtarı ekleyin.",
   "error.provider.deepseekSignIn": "Devam etmek için bir DeepSeek API anahtarı ekleyin.",
+  "error.provider.openrouterKeyLimit":
+    "Bu istek kayıtlı OpenRouter API anahtarının harcama sınırını aşıyor. OpenRouter'da Keys sayfasından sınırı kontrol edin.",
+  "error.provider.openrouterInFlightBudget":
+    "Etkin istekleriniz OpenRouter'ın geçici harcama sınırına ulaştı. Biraz bekleyip tekrar deneyin.",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter bu isteği reddetti. OpenRouter'da Keys bölümünden API anahtarının sınırını, Credits bölümünden bakiyenizi kontrol edin. Daha ucuz bir model de deneyebilirsiniz.",
   "error.provider.openrouterSignIn": "Devam etmek için bir OpenRouter API anahtarı ekleyin.",
   "error.provider.terminalLoginFailed":
     "Oturum açma terminali açılamadı. Bu ana makinede sağlayıcı CLI'sini açıp orada oturum açın, ardından sağlayıcıları yenileyin.",

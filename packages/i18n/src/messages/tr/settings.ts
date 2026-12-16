@@ -30,6 +30,8 @@ export const messages = {
   "settings.movingFaces.title": "Hareketli ajan yüzleri",
   "settings.movingFaces.description":
     "Ajan yüzleri göz kırpar ve hareket eder. GPU’su olmayan bir bilgisayarda başta durağandır.",
+  "settings.iconAnimations.title": "Simge animasyonları",
+  "settings.iconAnimations.description": "İşaretçiyi bir denetimin üzerine getirdiğinizde simgeler zıplar.",
   "settings.startupAnimation.title": "Açılış animasyonu",
   "settings.startupAnimation.description": "OpenBot açılırken ajan animasyonunu gösterir.",
   "settings.logoColor.title": "Logo rengi",
@@ -905,6 +907,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "Klavye kısayollarını göster",
   "settings.shortcuts.command.openSettings": "Ayarları aç",
   "settings.shortcuts.command.stopAllAgents": "Tüm ajanları durdur",
+  "settings.shortcuts.command.switchAgent": "Ajan değiştir",
   "settings.shortcuts.command.switchServer": "Sunucu değiştir",
   "settings.shortcuts.command.zoom": "Yakınlaştırma",
   "settings.shortcuts.refused.invalid": "Bir değiştirici tuş ekleyin",

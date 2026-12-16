@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { createFileRoute } from "@tanstack/solid-router";
 import { Effect } from "effect";
 import { runApiResponse } from "../../../server/effect-runtime";
-import { hostD1 } from "../../../server/host-d1";
+import { hostD1DisplayReads } from "../../../server/host-d1";
 import { readJsonObject } from "../../../server/json-body";
 import { apiError, authErrorResponse, json, requestAccountAnalytics, requestUser } from "../../../server/request-auth";
 import { readServerUsageReport, recordServerUsage } from "../../../server/server-usage";
@@ -21,7 +21,7 @@ export const Route = createFileRoute("/v1/me/server-usage")({
             const bindings = requireWorkerBindings(env);
             return json(
               yield* recordServerUsage(
-                { database: bindings.DB, hosts: hostD1(bindings) },
+                { database: bindings.DB, hosts: hostD1DisplayReads(bindings) },
                 requestAccountAnalytics(),
                 user.id,
                 report,

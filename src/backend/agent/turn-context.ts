@@ -11,7 +11,7 @@ import {
   savedLoginsUpdate,
   sectionTeammatesUpdate,
 } from "./developer-instructions";
-import { COMPACTION_LANGUAGE_REMINDER, NATURAL_TURN_REMINDER } from "./openbot-personality";
+import { compactionLanguageReminder, NATURAL_TURN_REMINDER } from "./openbot-personality";
 
 export class TurnContext {
   readonly #memories = new Map<string, { current: MemoryContext; delivered: MemoryContext | null }>();
@@ -31,6 +31,7 @@ export class TurnContext {
   readonly #compacted = new Set<string>();
   readonly #reminded = new Set<string>();
   readonly #restored = new Map<string, InstructionsFileText | null>();
+  readonly #userLanguageSamples = new Map<string, string>();
 
   set(threadId: string, params: unknown, resume: boolean): void {
     if (isDynamicRecord(params) && params.turnStyleReminder === true) this.#styleReminders.add(threadId);
@@ -69,12 +70,16 @@ export class TurnContext {
     else this.#teammates.set(threadId, { current: section, delivered: resume ? undefined : null });
   }
 
-  noteStop(threadId: string, params: unknown): void {
+  take(threadId: string, params: unknown, command = false): string[] {
     if (isDynamicRecord(params) && isString(params.openBotStopNote))
       this.#stopNotes.set(threadId, params.openBotStopNote);
-  }
-
-  take(threadId: string, command = false): string[] {
+    if (
+      !command &&
+      isDynamicRecord(params) &&
+      isString(params.userLanguageSample) &&
+      params.userLanguageSample.length > 0
+    )
+      this.#userLanguageSamples.set(threadId, params.userLanguageSample);
     const stopNote = command ? undefined : this.#stopNotes.get(threadId);
     if (stopNote !== undefined) this.#stopNotes.delete(threadId);
     this.#restored.delete(threadId);
@@ -94,7 +99,8 @@ export class TurnContext {
           file ? instructionsFileUpdate(file.delivered, file.current) : null,
           logins ? savedLoginsUpdate(logins.delivered, logins.current) : null,
           this.#styleReminders.has(threadId) ? NATURAL_TURN_REMINDER : null,
-          this.#compacted.has(threadId) ? COMPACTION_LANGUAGE_REMINDER : null,
+          this.#compacted.has(threadId) ? compactionLanguageReminder(this.#userLanguageSamples.get(threadId)) : null,
+          isDynamicRecord(params) && isString(params.openBotApiReference) ? params.openBotApiReference : null,
         ].filter((block): block is string => block !== null);
     if (memory) memory.delivered = command ? null : memory.current;
     if (!command) {
@@ -143,7 +149,10 @@ export class TurnContext {
     if (file) file.delivered = sent;
     if (this.#compacted.delete(threadId)) this.#reminded.add(threadId);
     else this.#restored.set(threadId, sent);
-    return [sent ? instructionsFileUpdate(undefined, sent) : null, COMPACTION_LANGUAGE_REMINDER]
+    return [
+      sent ? instructionsFileUpdate(undefined, sent) : null,
+      compactionLanguageReminder(this.#userLanguageSamples.get(threadId)),
+    ]
       .filter((block): block is string => block !== null)
       .join("\n\n");
   }
@@ -160,6 +169,7 @@ export class TurnContext {
     this.#compacted.delete(threadId);
     this.#reminded.delete(threadId);
     this.#restored.delete(threadId);
+    this.#userLanguageSamples.delete(threadId);
   }
 }
 

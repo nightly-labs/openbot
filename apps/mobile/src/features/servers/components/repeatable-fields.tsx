@@ -1,13 +1,12 @@
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Plus from "lucide-react-native/icons/plus";
-import X from "lucide-react-native/icons/x";
 import { type ReactNode, useRef, useState } from "react";
 import { type TextInputProps, View } from "react-native";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { haptics } from "@/shared/lib/haptics";
+import { Plus, X } from "@/shared/ui/icons";
 
 export interface PairItem {
   key: string;

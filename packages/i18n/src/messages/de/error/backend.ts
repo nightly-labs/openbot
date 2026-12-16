@@ -329,6 +329,8 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "Header-Namen dürfen keine Leerzeichen oder Zeichen wie : ( ) / enthalten. Verwende einen Namen wie Authorization und trage den Schlüssel oder das Token unter Wert ein.",
   "error.backend.mcpServerNoAnswer": "Der Server hat innerhalb von {seconds} Sekunden nicht geantwortet.",
+  "error.backend.mcpServerNoAnswerWithOutput":
+    "Der Server hat innerhalb von {seconds} Sekunden nicht geantwortet. Er schrieb: {detail}",
   "error.backend.mcpSignInNotAccepted": "Der Server hat diese Anmeldung nicht akzeptiert.",
   "error.backend.mcpSignInGrantRefused":
     "Der Server hat die Anmeldung nicht akzeptiert. Melde dich erneut an. Wenn das Problem bleibt, prüfe, ob dein Konto auf derselben Site oder in derselben Region wie diese App ist.",
@@ -463,6 +465,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "Dieser Ordner kann nicht dorthin verschoben werden.",
   "error.backend.dashboardCardLimit": "Das Dashboard kann nur {limit} Karten enthalten.",
   "error.backend.dashboardCardGone": "Die Karte existiert nicht oder wurde bereits entfernt.",
+  "error.backend.customWidgetLimit": "Dieser Server kann nur {limit} Home-Bildschirm-Widgets speichern.",
+  "error.backend.customWidgetGone": "Das Widget existiert nicht oder wurde bereits entfernt.",
+  "error.backend.customWidgetPictureGone": "Das Widget-Bild existiert nicht oder wurde bereits ersetzt.",
   "error.backend.dashboardCardSize": "Die Karte kann diese Größe nicht haben.",
   "error.backend.dashboardChart": "Das Diagramm auf der Karte ist ungültig.",
   "error.backend.dashboardContent": "Titel oder Inhalt der Karte ist leer oder zu lang.",
@@ -473,6 +478,8 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "Melde dich bei OpenBot an, um eine Seite zu veröffentlichen.",
   "error.backend.dashboardPageContent":
     "Titel oder Text der Seite ist leer oder zu lang, oder ihre Quellen oder Routine sind ungültig.",
+  "error.backend.dashboardPageMasked":
+    "OpenBot verbirgt Geheimnisse, wenn es eine Seite zeigt, und würde einen Teil dieses Textes verbergen, zum Beispiel den Wert eines Feldes namens key. Benenne das Feld um oder entferne das Geheimnis und schreibe die Seite dann erneut.",
   "error.backend.workflowFolderLimit": "Ein Server kann bis zu {limit} Workflow-Ordner haben.",
   "error.backend.workflowFolderPlacementLimit": "In den Ordnern sind zu viele Workflows.",
   "error.backend.sectionNameDuplicate": "Abschnittsnamen müssen eindeutig sein.",

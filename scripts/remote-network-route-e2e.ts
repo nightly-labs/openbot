@@ -3,8 +3,8 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import type { RemoteNetworkRoute } from "@openbot/contracts/ipc";
 import { translateFor } from "@openbot/i18n";
+import { isPrivateNetworkAddress } from "@openbot/team-client/ice-diagnostics";
 import { type Browser, chromium, type Page } from "playwright-core";
-import { isPrivateNetworkAddress } from "../src/renderer/src/features/team/team-webrtc-private-network";
 import { argument, connectChannelE2e, WAIT_MS, waitFor, writeReport } from "./channel-e2e-support";
 
 const NAME = "remote-network-route-e2e";

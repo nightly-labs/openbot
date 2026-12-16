@@ -4,13 +4,15 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { getPlatformProxy } from "wrangler";
 import { pruneExpiredAuthData } from "../src/server/auth-data-retention";
 import { AuthService, AuthServiceError } from "../src/server/auth-service";
 import { D1AuthRepository } from "../src/server/d1-auth-repository";
 import { EmailDeliveryError } from "../src/server/email-delivery";
-import { createD1MailGuard, mailAddressHasher } from "../src/server/mail-guard";
+import { HumanCheckError, recordHumanCheck } from "../src/server/human-check";
+import { createD1MailGuard, humanCheckTokens, mailAddressHasher } from "../src/server/mail-guard";
 import { checkMailReputation } from "../src/server/mail-reputation-alert";
 import { handleResendWebhook, ResendWebhookError } from "../src/server/resend-webhook";
 import { handleSesWebhook, SesWebhookError } from "../src/server/ses-webhook";
@@ -25,6 +27,9 @@ const START = Date.UTC(2026, 11, 9, 1, 0, 0);
 const SES_TOPIC = "arn:aws:sns:us-east-1:123456789012:openbot-ses-events";
 const SNS_ORIGIN = "https://sns.us-east-1.amazonaws.com";
 const SES_CERT_URL = `${SNS_ORIGIN}/SimpleNotificationService-e2e.pem`;
+const TURNSTILE_PASS_SECRET = "1x0000000000000000000000000000000AA";
+const TURNSTILE_FAIL_SECRET = "2x0000000000000000000000000000000AA";
+const TURNSTILE_TEST_RESPONSE = "XXXX.DUMMY.TOKEN.XXXX";
 const SUBSCRIBE_URL = `${SNS_ORIGIN}/?Action=ConfirmSubscription&TopicArn=${encodeURIComponent(SES_TOPIC)}&Token=e2e-token`;
 
 const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
@@ -34,7 +39,15 @@ const check = (name: string, passed: boolean, detail?: unknown) => {
 
 type Outcome =
   | { accepted: true; value: string | null }
-  | { accepted: false; code: string; status?: number; suggestion?: string; retryAfterSeconds?: number };
+  | {
+      accepted: false;
+      code: string;
+      status?: number;
+      message?: string;
+      suggestion?: string;
+      retryAfterSeconds?: number;
+      humanCheckToken?: string;
+    };
 
 const refusal = (error: Error): Outcome => {
   if (error instanceof AuthServiceError) {
@@ -42,10 +55,13 @@ const refusal = (error: Error): Outcome => {
       accepted: false,
       code: error.code,
       status: error.status,
+      message: error.message,
       ...(error.suggestion === undefined ? {} : { suggestion: error.suggestion }),
       ...(error.retryAfterSeconds === undefined ? {} : { retryAfterSeconds: error.retryAfterSeconds }),
+      ...(error.humanCheckToken === undefined ? {} : { humanCheckToken: error.humanCheckToken }),
     };
   }
+  if (error instanceof HumanCheckError) return { accepted: false, code: error.code, status: error.status };
   if (error instanceof ResendWebhookError) return { accepted: false, code: error.code, status: error.status };
   if (error instanceof SesWebhookError) return { accepted: false, code: error.code, status: error.status };
   return { accepted: false, code: error.message };
@@ -62,6 +78,9 @@ const outcome = <A, E extends Error>(effect: Effect.Effect<A, E>): Promise<Outco
   );
 
 const failedWith = (result: Outcome, code: string) => !result.accepted && result.code === code;
+const refusedWithText = (result: Outcome, text: string) => !result.accepted && result.message === text;
+const NEW_ADDRESS_LIMIT_TEXT = sourceText("error.team.newAddressSignInLimit");
+const SIGN_IN_LIMIT_TEXT = sourceText("error.team.tooManySignInAttempts");
 
 interface ResendTestEvent {
   readonly type: string;
@@ -200,7 +219,7 @@ try {
     const { result, delivered } = await signIn(email);
     check(`sign-in sends the code to the real domain of ${email}`, result.accepted && delivered, result);
   }
-  const inviteTypo = await outcome(auth.ensureReceivesMail("friend@outlok.com"));
+  const inviteTypo = await outcome(auth.admitInviteRecipient("friend@outlok.com"));
   check(
     "an invitation to a mistyped domain also gets the suggestion",
     failedWith(inviteTypo, "invalid_email") && !inviteTypo.accepted && inviteTypo.suggestion === "friend@outlook.com",
@@ -333,7 +352,7 @@ try {
       !suppressedSignIn.delivered,
     suppressedSignIn.result,
   );
-  const suppressedInvite = await outcome(auth.ensureReceivesMail("BOUNCE@gmail.com"));
+  const suppressedInvite = await outcome(auth.admitInviteRecipient("BOUNCE@gmail.com"));
   check("an invitation to a hard-bounced address is refused", failedWith(suppressedInvite, "email_undeliverable"));
   const otherSignIn = await signIn("other@gmail.com");
   check("sign-in to another address still sends", otherSignIn.result.accepted && otherSignIn.delivered);
@@ -595,28 +614,45 @@ try {
     fetched,
   );
 
+  const secondsToMidnight = () => Math.ceil((Math.ceil(clock / DAY_MS) * DAY_MS - clock) / 1_000);
+  const startOfNextDay = () => Math.ceil(clock / DAY_MS) * DAY_MS + 60 * 60_000;
+  const sendsTo = async (email: string) =>
+    countRows(
+      "SELECT COALESCE(SUM(sends), 0) AS n FROM mail_recipient_days WHERE address_hash = ?",
+      await Effect.runPromise(addressHash(email)),
+    );
+
   const capped = "capped@gmail.com";
+  await database
+    .prepare(
+      "INSERT INTO users(id, identity_key, email, name, avatar_url, created_at, updated_at) VALUES (?, ?, ?, NULL, NULL, ?, ?)",
+    )
+    .bind("capped-user", `email:${capped}`, capped, clock, clock)
+    .run();
+  clock = startOfNextDay();
   const capResults: Outcome[] = [];
   for (let attempt = 0; attempt < 10; attempt += 1) {
     clock += 16 * 60_000;
     capResults.push((await signIn(capped)).result);
   }
   check(
-    "sign-in sends 10 codes to one address in one UTC day",
+    "sign-in sends 10 codes in one UTC day to an address that has an account",
     capResults.every((result) => result.accepted),
     capResults.filter((result) => !result.accepted),
   );
   clock += 16 * 60_000;
   const eleventh = await signIn(capped);
-  const secondsToMidnight = Math.ceil((Math.ceil(clock / DAY_MS) * DAY_MS - clock) / 1_000);
+  const accountMidnight = secondsToMidnight();
   check(
     "the 11th code on the same day is refused with Retry-After until midnight UTC",
     failedWith(eleventh.result, "rate_limited") &&
+      refusedWithText(eleventh.result, SIGN_IN_LIMIT_TEXT) &&
       !eleventh.result.accepted &&
-      eleventh.result.retryAfterSeconds === secondsToMidnight &&
+      eleventh.result.retryAfterSeconds === accountMidnight &&
       !eleventh.delivered,
-    { result: eleventh.result, secondsToMidnight },
+    { result: eleventh.result, secondsToMidnight: accountMidnight },
   );
+  check("a refused code does not add to the count", (await sendsTo(capped)) === 10);
   clock = Math.ceil(clock / DAY_MS) * DAY_MS + 60_000;
   const nextDay = await signIn(capped);
   check("the cap starts again on the next UTC day", nextDay.result.accepted && nextDay.delivered, nextDay.result);
@@ -624,6 +660,218 @@ try {
   check(
     "the daily count is stored per address hash and day",
     (await countRows("SELECT COUNT(*) AS n FROM mail_recipient_days WHERE address_hash = ?", capHash)) === 2,
+  );
+
+  const fresh = "fresh@gmail.com";
+  clock = startOfNextDay();
+  const firstFreshDay = Math.floor(clock / DAY_MS);
+  const freshFirst = await signIn(fresh);
+  clock += 16 * 60_000;
+  const freshSecond = await signIn(fresh);
+  check(
+    "sign-in sends 2 codes in one UTC day to an address with no account",
+    freshFirst.result.accepted && freshFirst.delivered && freshSecond.result.accepted && freshSecond.delivered,
+    { freshFirst: freshFirst.result, freshSecond: freshSecond.result },
+  );
+  clock += 16 * 60_000;
+  const freshThird = await signIn(fresh);
+  const freshMidnight = secondsToMidnight();
+  check(
+    "the 3rd code on the same day to an address with no account is refused until midnight UTC",
+    failedWith(freshThird.result, "rate_limited") &&
+      refusedWithText(freshThird.result, NEW_ADDRESS_LIMIT_TEXT) &&
+      !freshThird.result.accepted &&
+      freshThird.result.retryAfterSeconds === freshMidnight &&
+      !freshThird.delivered &&
+      (await sendsTo(fresh)) === 2,
+    { result: freshThird.result, secondsToMidnight: freshMidnight },
+  );
+  clock = startOfNextDay();
+  const freshNextDay = await signIn(fresh);
+  check(
+    "the address with no account gets its 3rd code on the next day",
+    freshNextDay.result.accepted && freshNextDay.delivered,
+    freshNextDay.result,
+  );
+  clock = startOfNextDay();
+  const freshFourth = await signIn(fresh);
+  const freshReopens = Math.ceil(((firstFreshDay + 7) * DAY_MS - clock) / 1_000);
+  check(
+    "after 3 codes in 7 days an address with no account gets no code until its first code is 7 days old",
+    failedWith(freshFourth.result, "rate_limited") &&
+      refusedWithText(freshFourth.result, NEW_ADDRESS_LIMIT_TEXT) &&
+      !freshFourth.result.accepted &&
+      freshFourth.result.retryAfterSeconds === freshReopens &&
+      !freshFourth.delivered &&
+      (await sendsTo(fresh)) === 3,
+    { result: freshFourth.result, freshReopens },
+  );
+  clock = (firstFreshDay + 6) * DAY_MS + 23 * 60 * 60_000;
+  const freshDayBefore = await signIn(fresh);
+  check(
+    "the address with no account is still refused on day 6",
+    failedWith(freshDayBefore.result, "rate_limited") && !freshDayBefore.delivered,
+    freshDayBefore.result,
+  );
+  clock = (firstFreshDay + 7) * DAY_MS + 60_000;
+  const freshReopened = await signIn(fresh);
+  check(
+    "the address with no account gets a code again when its first code is 7 days old",
+    freshReopened.result.accepted && freshReopened.delivered,
+    freshReopened.result,
+  );
+  const freshRetention = await Effect.runPromise(pruneExpiredAuthData(database, clock));
+  check("retention keeps the counts that the 7-day limit reads", (await sendsTo(fresh)) === 2, freshRetention);
+
+  check(
+    "a refusal has no check link when Turnstile is not configured",
+    !freshThird.result.accepted && freshThird.result.humanCheckToken === undefined,
+    freshThird.result,
+  );
+
+  const humanGuard = createD1MailGuard(database, addressHash, humanCheckTokens("mail-bounce-guard-e2e-secret"));
+  const humanAuth = new AuthService({
+    repository: new D1AuthRepository(database),
+    delivery: { send: (message) => Effect.sync(() => void sent.push(message.email)) },
+    now: () => clock,
+    mailGuard: humanGuard,
+  });
+  const humanSignIn = async (email: string) => {
+    clock += 16 * 60_000;
+    const before = sent.length;
+    const result = await outcome(humanAuth.startEmailSignIn(email, nextSourceIp()));
+    return { result, delivered: sent.length > before };
+  };
+  const passCheck = (
+    token: unknown,
+    options: { secret?: string; fetch?: (input: string, init: RequestInit) => Promise<Response> } = {},
+  ) =>
+    outcome(
+      recordHumanCheck(
+        {
+          mailGuard: humanGuard,
+          turnstileSecret: options.secret ?? TURNSTILE_PASS_SECRET,
+          fetch: options.fetch ?? ((input, init) => fetch(input, init)),
+          allowSourceIp: () => Effect.succeed(true),
+          now: () => clock,
+        },
+        { token, response: TURNSTILE_TEST_RESPONSE, sourceIp: "198.51.100.200", remoteIp: null },
+      ),
+    );
+  const tokenOf = (result: Outcome) => (result.accepted ? undefined : result.humanCheckToken);
+  const human = "human@gmail.com";
+  clock = startOfNextDay();
+  await humanSignIn(human);
+  await humanSignIn(human);
+  const humanThird = await humanSignIn(human);
+  const firstToken = tokenOf(humanThird.result);
+  check(
+    "the refused 3rd code to a new address carries a check token",
+    failedWith(humanThird.result, "rate_limited") && typeof firstToken === "string" && !humanThird.delivered,
+    { code: humanThird.result.accepted ? null : humanThird.result.code, token: typeof firstToken },
+  );
+  const failedCheck = await passCheck(firstToken, { secret: TURNSTILE_FAIL_SECRET });
+  const afterFailed = await humanSignIn(human);
+  check(
+    "a Turnstile answer that siteverify refuses gives no extra code",
+    failedWith(failedCheck, "human_check_failed") && failedWith(afterFailed.result, "rate_limited"),
+    { failedCheck, afterFailed: afterFailed.result.accepted },
+  );
+  const changedToken = `${(firstToken ?? "").slice(0, -1)}${firstToken?.endsWith("A") ? "B" : "A"}`;
+  const changedCheck = await passCheck(changedToken);
+  const garbage = await passCheck("not-a-token");
+  check(
+    "a changed or malformed token is refused as expired",
+    failedWith(changedCheck, "human_check_expired") && failedWith(garbage, "human_check_expired"),
+    { changedCheck, garbage },
+  );
+  const offline = await passCheck(firstToken, {
+    fetch: () => Promise.reject(new Error("offline")),
+  });
+  check(
+    "a siteverify that cannot be reached answers unavailable",
+    failedWith(offline, "human_check_unavailable"),
+    offline,
+  );
+  const passed = await passCheck(firstToken);
+  const extra = await humanSignIn(human);
+  const afterExtra = await humanSignIn(human);
+  check(
+    "a passed check sends exactly one more code that day",
+    passed.accepted && extra.result.accepted && extra.delivered && failedWith(afterExtra.result, "rate_limited"),
+    { passed, extra: extra.result, afterExtra: afterExtra.result.accepted },
+  );
+  const secondToken = tokenOf(afterExtra.result);
+  await passCheck(secondToken);
+  await humanSignIn(human);
+  const thirdRefusal = await humanSignIn(human);
+  const thirdToken = tokenOf(thirdRefusal.result);
+  await passCheck(thirdToken);
+  await humanSignIn(human);
+  const capped4 = await humanSignIn(human);
+  const overLimit = await passCheck(thirdToken);
+  check(
+    "after 3 checks in one day the refusal has no check token and a 4th check is refused",
+    failedWith(capped4.result, "rate_limited") &&
+      tokenOf(capped4.result) === undefined &&
+      failedWith(overLimit, "human_check_limit") &&
+      (await sendsTo(human)) === 5,
+    { capped4: capped4.result, overLimit },
+  );
+  clock += 61 * 60_000;
+  const late = await passCheck(thirdToken);
+  check("a check token older than 1 hour is refused as expired", failedWith(late, "human_check_expired"), late);
+
+  clock = startOfNextDay();
+  const sharedIp = "203.0.113.7";
+  const ipResults: Outcome[] = [];
+  for (let index = 1; index <= 5; index += 1) {
+    ipResults.push(await outcome(auth.startEmailSignIn(`new-${index}@gmail.com`, sharedIp)));
+  }
+  const beforeSixth = sent.length;
+  const sixthNewAddress = await outcome(auth.startEmailSignIn("new-6@gmail.com", sharedIp));
+  check(
+    "one IP address gets codes for 5 addresses with no account in 15 minutes",
+    ipResults.every((result) => result.accepted),
+    ipResults,
+  );
+  check(
+    "the 6th address with no account from the same IP address is refused and is not counted",
+    failedWith(sixthNewAddress, "rate_limited") &&
+      sent.length === beforeSixth &&
+      (await sendsTo("new-6@gmail.com")) === 0,
+    sixthNewAddress,
+  );
+  const accountFromSharedIp = await outcome(auth.startEmailSignIn(capped, sharedIp));
+  check(
+    "the same IP address still gets a code for an address that has an account",
+    accountFromSharedIp.accepted,
+    accountFromSharedIp,
+  );
+
+  clock = startOfNextDay();
+  const invited = "invited@gmail.com";
+  const firstInvite = await outcome(auth.admitInviteRecipient(invited));
+  const secondInvite = await outcome(auth.admitInviteRecipient(invited));
+  const thirdInvite = await outcome(auth.admitInviteRecipient(invited));
+  check(
+    "invitations to an address with no account use the same daily limit",
+    firstInvite.accepted && secondInvite.accepted && failedWith(thirdInvite, "rate_limited"),
+    { firstInvite, secondInvite, thirdInvite },
+  );
+  clock += 16 * 60_000;
+  const invitedSignIn = await signIn(invited);
+  check(
+    "a sign-in code after 2 invitations on the same day is refused",
+    failedWith(invitedSignIn.result, "rate_limited") && !invitedSignIn.delivered,
+    invitedSignIn.result,
+  );
+  await Effect.runPromise(auth.releaseInviteRecipient(invited));
+  const releasedSignIn = await signIn(invited);
+  check(
+    "a released invitation gives its place back",
+    releasedSignIn.result.accepted && releasedSignIn.delivered,
+    releasedSignIn.result,
   );
 
   const failingAuth = new AuthService({
@@ -646,7 +894,7 @@ try {
   );
 
   await database.prepare("ALTER TABLE mail_suppressions RENAME TO mail_suppressions_offline").run();
-  const failOpen = await Effect.runPromise(mailGuard.admitSignInCode("bounce@gmail.com", clock));
+  const failOpen = await Effect.runPromise(mailGuard.admitRecipient("bounce@gmail.com", clock));
   const failOpenInvite = await Effect.runPromise(mailGuard.isSuppressed("bounce@gmail.com", clock));
   await database.prepare("ALTER TABLE mail_suppressions_offline RENAME TO mail_suppressions").run();
   check(

@@ -2,10 +2,6 @@ import type { ConversationQuestionPrompt } from "@openbot/contracts/ipc";
 import { type ConversationUiBlock, UI_CHOICE_QUESTION_ID } from "@openbot/contracts/ui-blocks";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Check from "lucide-react-native/icons/check";
-import ChevronLeft from "lucide-react-native/icons/chevron-left";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
-import X from "lucide-react-native/icons/x";
 import { View } from "react-native";
 import { useChatCardSurface } from "@/features/chat/components/chat-bubble-fill";
 import { ChatHealthRequest } from "@/features/chat/components/chat-health-request";
@@ -33,6 +29,7 @@ import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import { Check, ChevronLeft, ChevronRight, X } from "@/shared/ui/icons";
 
 export function ChatQuestionPrompt({
   serverId,
@@ -106,6 +103,7 @@ export function ChatQuestionPrompt({
           <QuestionText
             question={formTitle ?? prompt.questions[0]?.question ?? ""}
             variant="body"
+            header={formTitle ? undefined : prompt.questions[0]?.header}
             remoteContent={remoteContent}
           />
         )}
@@ -129,9 +127,12 @@ export function ChatQuestionPrompt({
             {resolution.status === "answered"
               ? confirm && prompt.questions[0]
                 ? uiBlock?.state.autoAnswer?.done
-                  ? t("mobile.chat.question.autoAnswered", {
-                      outcome: promptAnswerLabel(prompt.questions[0], resolution, t),
-                    })
+                  ? t(
+                      uiBlock.state.autoAnswer.allowed
+                        ? "mobile.chat.question.autoAllowed"
+                        : "mobile.chat.question.autoAnswered",
+                      { outcome: promptAnswerLabel(prompt.questions[0], resolution, t) },
+                    )
                   : promptAnswerLabel(prompt.questions[0], resolution, t)
                 : t("mobile.chat.question.answersSent")
               : resolution.status === "cancelled"
@@ -145,7 +146,12 @@ export function ChatQuestionPrompt({
         ) : (
           prompt.questions.map((item) => (
             <View key={item.id} className="gap-1">
-              <QuestionText question={item.question} variant="secondary" remoteContent={remoteContent} />
+              <QuestionText
+                question={item.question}
+                variant="secondary"
+                header={item.header}
+                remoteContent={remoteContent}
+              />
               {resolution.status === "answered" ? (
                 <Typography>
                   {item.id === UI_CHOICE_QUESTION_ID
@@ -200,7 +206,12 @@ export function ChatQuestionPrompt({
         {pageTitle ? <QuestionText question={pageTitle} variant="title" remoteContent={remoteContent} /> : null}
         {givenQuestions.map((item) => (
           <View key={item.id} className="gap-0.5 pb-1">
-            <QuestionText question={item.question} variant="secondary" remoteContent={remoteContent} />
+            <QuestionText
+              question={item.question}
+              variant="secondary"
+              header={item.header}
+              remoteContent={remoteContent}
+            />
             <Typography type="body-sm" weight="medium">
               {promptAnswerLabel(item, givenResolution, t)}
             </Typography>
@@ -209,6 +220,7 @@ export function ChatQuestionPrompt({
         <QuestionText
           question={question.question}
           variant={pageTitle ? "body" : "title"}
+          header={question.header}
           remoteContent={remoteContent}
         />
         {question.detail ? <QuestionDetail detail={question.detail} remoteContent={remoteContent} /> : null}

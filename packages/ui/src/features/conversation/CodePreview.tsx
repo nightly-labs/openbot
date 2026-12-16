@@ -266,6 +266,12 @@ function PreviewDialog(props: {
   let body: HTMLDivElement | undefined;
   let frame: number | undefined;
   let closing = false;
+  const animations: Animation[] = [];
+
+  const cancelAnimations = () => {
+    for (const animation of animations) animation.cancel();
+    animations.length = 0;
+  };
 
   const originTransform = (): string | undefined => {
     const origin = props.origin();
@@ -280,51 +286,66 @@ function PreviewDialog(props: {
 
   const open = () => {
     frame = undefined;
+    if (closing) return;
     if (!surface?.isConnected || !backdrop) {
       frame = requestAnimationFrame(open);
       return;
     }
     const from = originTransform();
     surface.dataset.shown = "";
-    backdrop.animate([{ opacity: 0 }, { opacity: 1 }], BACKDROP_IN);
+    animations.push(backdrop.animate([{ opacity: 0 }, { opacity: 1 }], BACKDROP_IN));
     if (from) {
-      surface.animate([{ transform: from }, { transform: "none" }], ZOOM_IN);
-      body?.animate([{ opacity: 0 }, { opacity: 1 }], CONTENT_FADE_IN);
+      animations.push(surface.animate([{ transform: from }, { transform: "none" }], ZOOM_IN));
+      if (body) animations.push(body.animate([{ opacity: 0 }, { opacity: 1 }], CONTENT_FADE_IN));
     } else {
-      surface.animate([{ opacity: 0 }, { opacity: 1 }], IMAGE_FADE_IN);
+      animations.push(surface.animate([{ opacity: 0 }, { opacity: 1 }], IMAGE_FADE_IN));
     }
   };
 
   const close = () => {
     if (closing) return;
     closing = true;
-    if (!surface || !backdrop) {
+    if (!surface?.isConnected || !backdrop || animations.length === 0) {
       props.onClosed();
       return;
     }
+    const { transform, opacity } = getComputedStyle(surface);
+    const backdropOpacity = getComputedStyle(backdrop).opacity;
+    const bodyOpacity = body && getComputedStyle(body).opacity;
+    cancelAnimations();
     const to = originTransform();
-    const animations = [backdrop.animate([{ opacity: 1 }, { opacity: 0 }], BACKDROP_OUT)];
+    animations.push(backdrop.animate([{ opacity: backdropOpacity }, { opacity: 0 }], BACKDROP_OUT));
     if (to) {
       animations.push(
-        surface.animate([{ transform: "none" }, { transform: to }], ZOOM_OUT),
-        surface.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], {
+        surface.animate([{ transform }, { transform: to }], ZOOM_OUT),
+        surface.animate([{ opacity }, { opacity, offset: 0.6 }, { opacity: 0 }], {
           duration: ZOOM_OUT_DURATION,
           fill: "forwards",
         }),
       );
-      if (body) animations.push(body.animate([{ opacity: 1 }, { opacity: 0 }], CONTENT_FADE_OUT));
     } else {
-      animations.push(surface.animate([{ opacity: 1 }, { opacity: 0 }], CONTENT_FADE_OUT));
+      animations.push(
+        surface.animate(
+          [
+            { transform, opacity },
+            { transform, opacity: 0 },
+          ],
+          CONTENT_FADE_OUT,
+        ),
+      );
     }
-    void Promise.all(animations.map((animation) => animation.finished))
-      .catch(() => undefined)
-      .then(props.onClosed);
+    if (body && bodyOpacity)
+      animations.push(body.animate([{ opacity: bodyOpacity }, { opacity: 0 }], CONTENT_FADE_OUT));
+    void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
+      if (surface?.isConnected) props.onClosed();
+    });
   };
 
   onSettled(() => {
     open();
     return () => {
       if (frame !== undefined) cancelAnimationFrame(frame);
+      cancelAnimations();
     };
   });
 

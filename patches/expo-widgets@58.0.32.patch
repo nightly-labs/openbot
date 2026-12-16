@@ -1,0 +1,404 @@
+diff --git a/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt b/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt
+index 3df9e4a4d92155a00d3f5652d17d20be10bef1c1..9869f006c1a8d0bd3aaccd4264349c2a5de23768 100644
+--- a/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt
++++ b/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt
+@@ -4,6 +4,8 @@ package expo.modules.widgets
+ 
+ import android.annotation.SuppressLint
+ import android.content.Context
++import android.content.Intent
++import android.net.Uri
+ import android.graphics.Color as AndroidColor
+ import androidx.compose.ui.unit.DpSize
+ import androidx.compose.ui.unit.TextUnit
+@@ -67,6 +69,7 @@ import androidx.glance.TintColorFilterParams
+ import androidx.glance.GlanceModifier
+ import androidx.glance.action.clickable
+ import androidx.glance.appwidget.CheckboxDefaults
++import androidx.glance.appwidget.action.actionStartActivity
+ import androidx.glance.appwidget.cornerRadius
+ import androidx.glance.appwidget.EmittableCheckBox
+ import androidx.glance.appwidget.EmittableCircularProgressIndicator
+@@ -419,6 +422,10 @@ private fun ModifierType.toPeekModifier(converterContext: ConverterContext): Gla
+     "background" -> asRecord<BackgroundParams>(converterContext)?.color?.toGlanceColorProvider()
+       ?.let { GlanceModifier.background(it) }
+     "cornerRadius" -> asRecord<CornerRadiusParams>(converterContext)?.let { GlanceModifier.cornerRadius(it.radius.dp) }
++    "widgetURL" -> this["url"]?.asString()?.let { url ->
++      val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(converterContext.applicationContext.packageName)
++      GlanceModifier.clickable(actionStartActivity(intent))
++    }
+     // Unsupported Expo UI modifiers are ignored until they have exact Glance semantics.
+     else -> null
+   } ?: GlanceModifier
+diff --git a/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt b/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt
+index edabde8f51b3bd9162b634e46f2f09686c3a3b8a..fe78ea23b7236ea2c128c6ff30c051621bea829f 100644
+--- a/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt
++++ b/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt
+@@ -25,7 +25,8 @@ internal class ExpoWidgetsPeekWidget(
+     val layout = WidgetsLayoutRegistry.layout(appContext, widgetName)
+       ?: return createErrorRoot("No layout found for $widgetName")
+     val props = WidgetsLayoutRegistry.props(appContext, widgetName)
+-    val environment = getWidgetEnvironment(appContext)
++    val environment = getWidgetEnvironment(appContext) +
++      ("widgetSize" to mapOf("width" to size.width.value.toDouble(), "height" to size.height.value.toDouble()))
+     val node = evaluateLayout(appContext, layout, props, environment)
+ 
+     return node.toPeekRoot(appContext, InteractionSource.Widget(widgetName), size)
+diff --git a/build/Widgets.types.d.ts b/build/Widgets.types.d.ts
+index 4c474bb2730376c8e182159c096a6031da4864de..bee604cf42f88941680f195f761b35e62e8da6a2 100644
+--- a/build/Widgets.types.d.ts
++++ b/build/Widgets.types.d.ts
+@@ -29,12 +29,13 @@ export type ActivityFamily = 'small' | 'medium';
+  * - `systemMedium` - Medium widget (4x2 grid).
+  * - `systemLarge` - Large widget (4x4 grid).
+  * - `systemExtraLarge` - Extra large widget (iPad only, 6x4 grid).
++ * - `systemExtraLargePortrait` - Tall extra large widget (iPhone, iOS 27+, 4x6 grid).
+  * - `accessoryCircular` - Circular accessory widget for the Lock Screen.
+  * - `accessoryRectangular` - Rectangular accessory widget for the Lock Screen.
+  * - `accessoryInline` - Inline accessory widget for the Lock Screen.
+  * @platform iOS
+  */
+-export type WidgetFamily = 'systemSmall' | 'systemMedium' | 'systemLarge' | 'systemExtraLarge' | 'accessoryCircular' | 'accessoryRectangular' | 'accessoryInline';
++export type WidgetFamily = 'systemSmall' | 'systemMedium' | 'systemLarge' | 'systemExtraLarge' | 'systemExtraLargePortrait' | 'accessoryCircular' | 'accessoryRectangular' | 'accessoryInline';
+ export type WidgetEnvironment<T extends object | undefined = undefined> = {
+     /**
+      * The date of this timeline entry.
+@@ -88,6 +89,10 @@ export type WidgetEnvironment<T extends object | undefined = undefined> = {
+      * @platform iOS 17+
+      */
+     configuration: T;
++    widgetSize?: {
++        width: number;
++        height: number;
++    };
+ };
+ /**
+  * @platform ios
+diff --git a/ios/Widgets/Buttons.swift b/ios/Widgets/Buttons.swift
+index 55fb9b3d5fa04d38ab8c2a8b3de7f7656afc401e..91a16a66f90087b1cb0e9a5f283fee8bb229088b 100644
+--- a/ios/Widgets/Buttons.swift
++++ b/ios/Widgets/Buttons.swift
+@@ -9,29 +9,45 @@ final class ButtonProps: ExpoUI.ButtonProps {
+   @Field var environmentString: String?
+ }
+ 
++public protocol ExpoWidgetsIntentButtonProvider {
++  static func button(target: String, label: AnyView) -> AnyView?
++}
++
+ @available(iOS 17.0, *)
+ struct WidgetButtonView: ExpoSwiftUI.View {
+   @ObservedObject var props: ButtonProps
+ 
+   var body: some View {
+-    SwiftUI.Button(
+-      role: props.role?.toNativeRole(),
+-      intent: WidgetUserInteraction(
+-        source: props.source,
+-        target: props.target,
+-        entryIndex: props.entryIndex,
+-        environmentString: props.environmentString
+-      )
+-    ) {
+-      if let label = props.label {
+-        if let systemImage = props.systemImage {
+-          Label(title: { Text(label) }, icon: { Image(systemName: systemImage) })
+-        } else {
+-          Text(label)
+-        }
++    if let target = props.target,
++      let provider = NSClassFromString("ExpoWidgetsIntentButtons") as? ExpoWidgetsIntentButtonProvider.Type,
++      let button = provider.button(target: target, label: AnyView(content))
++    {
++      button
++    } else {
++      SwiftUI.Button(
++        role: props.role?.toNativeRole(),
++        intent: WidgetUserInteraction(
++          source: props.source,
++          target: props.target,
++          entryIndex: props.entryIndex,
++          environmentString: props.environmentString
++        )
++      ) {
++        content
++      }
++    }
++  }
++
++  @ViewBuilder
++  private var content: some View {
++    if let label = props.label {
++      if let systemImage = props.systemImage {
++        Label(title: { Text(label) }, icon: { Image(systemName: systemImage) })
+       } else {
+-        Children()
++        Text(label)
+       }
++    } else {
++      Children()
+     }
+   }
+ }
+diff --git a/ios/Widgets/Utils.swift b/ios/Widgets/Utils.swift
+index 76b2199c2d3f879463fed5d2bd49038b0428a2e7..70b6475fdb00eda1f25b986f242965cbd16b3e24 100644
+--- a/ios/Widgets/Utils.swift
++++ b/ios/Widgets/Utils.swift
+@@ -121,11 +121,14 @@ func getLiveActivityEnvironment(for environment: EnvironmentValues, in context:
+   var env: [String: Any] = [
+     "colorScheme": "\(environment.colorScheme)",
+     "isLuminanceReduced": environment.isLuminanceReduced,
+-    "isActivityFullscreen": environment.isActivityFullscreen,
++    "isActivityFullscreen": false,
+     "isStale": context.isStale
+   ]
+ 
+   if #available(iOS 18.0, *) {
++    // OpenBot patch: the SDK back-deploys this getter before iOS 17.0 only. iOS 17 WidgetKit does
++    // not export it, so the weak symbol is null there and the widget extension jumps to 0x0.
++    env["isActivityFullscreen"] = environment.isActivityFullscreen
+     env["isActivityUpdateReduced"] = environment.isActivityUpdateReduced
+     env["activityFamily"] = "\(environment.activityFamily)"
+   }
+diff --git a/plugin/build/android/withAndroidWidgetFiles.js b/plugin/build/android/withAndroidWidgetFiles.js
+index 0fcc4a9ece4fa35c507984d0c3bf0bc2e4d4617b..751e6db6810b6ed49027ed1ef183de5ba9138bc2 100644
+--- a/plugin/build/android/withAndroidWidgetFiles.js
++++ b/plugin/build/android/withAndroidWidgetFiles.js
+@@ -122,6 +122,14 @@ const withAndroidWidgetFiles = (config, widgets)=>{
+                     _fs().rmSync(widgetInfoPath);
+                 }
+                 _fs().writeFileSync(_path().join(xmlDirectory, `${(0, _resourceNames.getWidgetInfoResourceName)(widget)}.xml`), createWidgetInfoXml(widget));
++                const previewImage = widget.android?.previewImage;
++                if (previewImage) {
++                    const drawableDirectory = _path().join(projectRoot, 'app/src/main/res/drawable-nodpi');
++                    _fs().mkdirSync(drawableDirectory, {
++                        recursive: true
++                    });
++                    _fs().copyFileSync(_path().resolve(config.modRequest.projectRoot, previewImage), _path().join(drawableDirectory, `${getWidgetPreviewResourceName(widget)}.png`));
++                }
+             }
+             return config;
+         }
+@@ -154,11 +162,12 @@ const createWidgetInfoXml = (widget)=>{
+   android:targetCellHeight="${android.targetCellHeight}"
+   android:updatePeriodMillis="0"
+   android:initialLayout="@layout/expo_widgets_initial_layout"
+-  android:description="@string/${(0, _resourceNames.getWidgetDescriptionResourceName)(widget)}"
++${widget.android?.previewImage ? `  android:previewImage="@drawable/${getWidgetPreviewResourceName(widget)}"\n` : ''}  android:description="@string/${(0, _resourceNames.getWidgetDescriptionResourceName)(widget)}"
+   android:resizeMode="${getWidgetResizeMode(widget)}"
+   android:widgetCategory="home_screen" />
+ `;
+ };
++const getWidgetPreviewResourceName = (widget)=>`${(0, _resourceNames.getWidgetInfoResourceName)(widget)}_preview`;
+ const getWidgetResizeMode = (widget)=>{
+     const resizeMode = widget.android?.resizeMode;
+     switch(resizeMode){
+diff --git a/plugin/build/ios/withWidgetSourceFiles.js b/plugin/build/ios/withWidgetSourceFiles.js
+index a43f48f6ac5697dae18a30e69b76030e1505e0cb..2a4862ebe4dabef71668de5a9cf6f15d39e1804f 100644
+--- a/plugin/build/ios/withWidgetSourceFiles.js
++++ b/plugin/build/ios/withWidgetSourceFiles.js
+@@ -318,6 +318,22 @@ ${parameter.values.map((value)=>{
+     return ${JSON.stringify(parameter.default)}
+   }
+ }`;
++const IOS_27_FAMILIES = new Set([
++    'systemExtraLargePortrait'
++]);
++const familyList = (families)=>`[${families.map((family)=>`.${family}`).join(', ')}]`;
++const supportedFamiliesSwift = (families)=>{
++    const older = families.filter((family)=>!IOS_27_FAMILIES.has(family));
++    if (older.length === families.length) return familyList(families);
++    return `{ () -> [WidgetFamily] in
++      #if compiler(>=6.4)
++      if #available(iOS 27.0, *) {
++        return ${familyList(families)}
++      }
++      #endif
++      return ${familyList(older)}
++    }()`;
++};
+ const widgetSwift = (widget)=>{
+     const configuration = widget.ios?.configuration ?? widget.configuration;
+     const supportedFamilies = widget.ios?.supportedFamilies ?? widget.supportedFamilies ?? [];
+@@ -335,7 +351,7 @@ struct ${widget.name}: Widget {
+     }
+     .configurationDisplayName(${JSON.stringify(widget.displayName)})
+     .description(${JSON.stringify(widget.description)})
+-    .supportedFamilies([.${supportedFamilies.join(', .')}])${contentMarginsDisabled ? '\n    .contentMarginsDisabled()' : ''}
++    .supportedFamilies(${supportedFamiliesSwift(supportedFamilies)})${contentMarginsDisabled ? '\n    .contentMarginsDisabled()' : ''}
+   }
+ }`;
+     return `import WidgetKit
+@@ -453,7 +469,7 @@ struct ${widget.name}: Widget {
+     }
+     .configurationDisplayName(${JSON.stringify(widget.displayName)})
+     .description(${JSON.stringify(widget.description)})
+-    .supportedFamilies([.${supportedFamilies.join(', .')}])${contentMarginsDisabled ? '\n    .contentMarginsDisabled()' : ''}
++    .supportedFamilies(${supportedFamiliesSwift(supportedFamilies)})${contentMarginsDisabled ? '\n    .contentMarginsDisabled()' : ''}
+   }
+ }`;
+ };
+diff --git a/plugin/build/types/WidgetFamily.type.d.ts b/plugin/build/types/WidgetFamily.type.d.ts
+index 089c4d48d1c07b13fd8ceec45aa80f5435c2ec15..f354cc425029fb0555fd5025f3985878ef4d22ec 100644
+--- a/plugin/build/types/WidgetFamily.type.d.ts
++++ b/plugin/build/types/WidgetFamily.type.d.ts
+@@ -3,6 +3,7 @@ export declare const WidgetFamily: {
+     readonly systemMedium: "systemMedium";
+     readonly systemLarge: "systemLarge";
+     readonly systemExtraLarge: "systemExtraLarge";
++    readonly systemExtraLargePortrait: "systemExtraLargePortrait";
+     readonly accessoryCircular: "accessoryCircular";
+     readonly accessoryRectangular: "accessoryRectangular";
+     readonly accessoryInline: "accessoryInline";
+diff --git a/plugin/build/types/WidgetFamily.type.js b/plugin/build/types/WidgetFamily.type.js
+index c9c497eaf9f72d43711b7ab329164c4b0cbec6c1..b994a800caca3ada4c989c51c0db080728b9b82a 100644
+--- a/plugin/build/types/WidgetFamily.type.js
++++ b/plugin/build/types/WidgetFamily.type.js
+@@ -13,6 +13,7 @@ const WidgetFamily = {
+     systemMedium: 'systemMedium',
+     systemLarge: 'systemLarge',
+     systemExtraLarge: 'systemExtraLarge',
++    systemExtraLargePortrait: 'systemExtraLargePortrait',
+     accessoryCircular: 'accessoryCircular',
+     accessoryRectangular: 'accessoryRectangular',
+     accessoryInline: 'accessoryInline'
+diff --git a/plugin/src/android/withAndroidWidgetFiles.ts b/plugin/src/android/withAndroidWidgetFiles.ts
+index 3b8f154a3c701a900b5f374a92642ba5b342080c..1c709ee10913b0e0fa11a6e8f76da345c415db59 100644
+--- a/plugin/src/android/withAndroidWidgetFiles.ts
++++ b/plugin/src/android/withAndroidWidgetFiles.ts
+@@ -66,6 +66,16 @@ const withAndroidWidgetFiles: ConfigPlugin<WidgetConfig[]> = (config, widgets) =
+           path.join(xmlDirectory, `${getWidgetInfoResourceName(widget)}.xml`),
+           createWidgetInfoXml(widget)
+         );
++
++        const previewImage = widget.android?.previewImage;
++        if (previewImage) {
++          const drawableDirectory = path.join(projectRoot, 'app/src/main/res/drawable-nodpi');
++          fs.mkdirSync(drawableDirectory, { recursive: true });
++          fs.copyFileSync(
++            path.resolve(config.modRequest.projectRoot, previewImage),
++            path.join(drawableDirectory, `${getWidgetPreviewResourceName(widget)}.png`)
++          );
++        }
+       }
+ 
+       return config;
+@@ -106,12 +116,15 @@ const createWidgetInfoXml = (widget: WidgetConfig): string => {
+   android:targetCellHeight="${android.targetCellHeight}"
+   android:updatePeriodMillis="0"
+   android:initialLayout="@layout/expo_widgets_initial_layout"
+-  android:description="@string/${getWidgetDescriptionResourceName(widget)}"
++${widget.android?.previewImage ? `  android:previewImage="@drawable/${getWidgetPreviewResourceName(widget)}"\n` : ''}  android:description="@string/${getWidgetDescriptionResourceName(widget)}"
+   android:resizeMode="${getWidgetResizeMode(widget)}"
+   android:widgetCategory="home_screen" />
+ `;
+ };
+ 
++const getWidgetPreviewResourceName = (widget: WidgetConfig): string =>
++  `${getWidgetInfoResourceName(widget)}_preview`;
++
+ const getWidgetResizeMode = (widget: WidgetConfig): string => {
+   const resizeMode = widget.android?.resizeMode;
+   switch (resizeMode) {
+diff --git a/plugin/src/ios/withWidgetSourceFiles.ts b/plugin/src/ios/withWidgetSourceFiles.ts
+index 33a8283dda4344993aac2f42828abce2671a37b8..fc6724e1be4cdc9f275a8855bd388348f1609e74 100644
+--- a/plugin/src/ios/withWidgetSourceFiles.ts
++++ b/plugin/src/ios/withWidgetSourceFiles.ts
+@@ -344,6 +344,24 @@ ${parameter.values
+   }
+ }`;
+ 
++const IOS_27_FAMILIES: ReadonlySet<string> = new Set(['systemExtraLargePortrait']);
++
++const familyList = (families: readonly string[]): string =>
++  `[${families.map((family) => `.${family}`).join(', ')}]`;
++
++const supportedFamiliesSwift = (families: readonly string[]): string => {
++  const older = families.filter((family) => !IOS_27_FAMILIES.has(family));
++  if (older.length === families.length) return familyList(families);
++  return `{ () -> [WidgetFamily] in
++      #if compiler(>=6.4)
++      if #available(iOS 27.0, *) {
++        return ${familyList(families)}
++      }
++      #endif
++      return ${familyList(older)}
++    }()`;
++};
++
+ const widgetSwift = (widget: WidgetConfig): string => {
+   const configuration = widget.ios?.configuration ?? widget.configuration;
+   const supportedFamilies = widget.ios?.supportedFamilies ?? widget.supportedFamilies ?? [];
+@@ -363,7 +381,7 @@ struct ${widget.name}: Widget {
+     }
+     .configurationDisplayName(${JSON.stringify(widget.displayName)})
+     .description(${JSON.stringify(widget.description)})
+-    .supportedFamilies([.${supportedFamilies.join(', .')}])${contentMarginsDisabled ? '\n    .contentMarginsDisabled()' : ''}
++    .supportedFamilies(${supportedFamiliesSwift(supportedFamilies)})${contentMarginsDisabled ? '\n    .contentMarginsDisabled()' : ''}
+   }
+ }`;
+   return `import WidgetKit
+@@ -489,7 +507,7 @@ struct ${widget.name}: Widget {
+     }
+     .configurationDisplayName(${JSON.stringify(widget.displayName)})
+     .description(${JSON.stringify(widget.description)})
+-    .supportedFamilies([.${supportedFamilies.join(', .')}])${contentMarginsDisabled ? '\n    .contentMarginsDisabled()' : ''}
++    .supportedFamilies(${supportedFamiliesSwift(supportedFamilies)})${contentMarginsDisabled ? '\n    .contentMarginsDisabled()' : ''}
+   }
+ }`;
+ };
+diff --git a/plugin/src/types/WidgetConfig.type.ts b/plugin/src/types/WidgetConfig.type.ts
+index 71fc39d8d1e16db09b55716d956109882f787654..082a67dd7751406cc2796b20c21dc3c0e2d8e354 100644
+--- a/plugin/src/types/WidgetConfig.type.ts
++++ b/plugin/src/types/WidgetConfig.type.ts
+@@ -31,6 +31,7 @@ export type WidgetConfig = {
+     targetCellHeight?: number;
+     resizeMode?: 'none' | 'horizontal' | 'vertical' | 'both';
+     initialLayout?: string;
++    previewImage?: string;
+   } | null;
+ };
+ 
+diff --git a/plugin/src/types/WidgetFamily.type.ts b/plugin/src/types/WidgetFamily.type.ts
+index 15639c1b306c85994f62cb024aaf439a3c24e85f..54f58749acf7e502ed631513ca1e2af694495931 100644
+--- a/plugin/src/types/WidgetFamily.type.ts
++++ b/plugin/src/types/WidgetFamily.type.ts
+@@ -3,6 +3,7 @@ export const WidgetFamily = {
+   systemMedium: 'systemMedium',
+   systemLarge: 'systemLarge',
+   systemExtraLarge: 'systemExtraLarge',
++  systemExtraLargePortrait: 'systemExtraLargePortrait',
+   accessoryCircular: 'accessoryCircular',
+   accessoryRectangular: 'accessoryRectangular',
+   accessoryInline: 'accessoryInline',
+diff --git a/src/Widgets.types.ts b/src/Widgets.types.ts
+index 690d0695c726dd4f260ba3aeb4edb82b9a72cd39..d3fa4e5813687e788229417cf0f5fa93dd99e152 100644
+--- a/src/Widgets.types.ts
++++ b/src/Widgets.types.ts
+@@ -34,6 +34,7 @@ export type ActivityFamily = 'small' | 'medium';
+  * - `systemMedium` - Medium widget (4x2 grid).
+  * - `systemLarge` - Large widget (4x4 grid).
+  * - `systemExtraLarge` - Extra large widget (iPad only, 6x4 grid).
++ * - `systemExtraLargePortrait` - Tall extra large widget (iPhone, iOS 27+, 4x6 grid).
+  * - `accessoryCircular` - Circular accessory widget for the Lock Screen.
+  * - `accessoryRectangular` - Rectangular accessory widget for the Lock Screen.
+  * - `accessoryInline` - Inline accessory widget for the Lock Screen.
+@@ -44,6 +45,7 @@ export type WidgetFamily =
+   | 'systemMedium'
+   | 'systemLarge'
+   | 'systemExtraLarge'
++  | 'systemExtraLargePortrait'
+   | 'accessoryCircular'
+   | 'accessoryRectangular'
+   | 'accessoryInline';
+@@ -101,6 +103,10 @@ export type WidgetEnvironment<T extends object | undefined = undefined> = {
+    * @platform iOS 17+
+    */
+   configuration: T;
++  widgetSize?: {
++    width: number;
++    height: number;
++  };
+ };
+ 
+ /**

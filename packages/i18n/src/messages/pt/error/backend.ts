@@ -313,6 +313,8 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "Os nomes de cabeçalho não podem ter espaços nem símbolos como : ( ) /. Use um nome como Authorization e coloque a chave ou o token em Valor.",
   "error.backend.mcpServerNoAnswer": "O servidor ficou {seconds} segundos sem responder.",
+  "error.backend.mcpServerNoAnswerWithOutput":
+    "O servidor ficou {seconds} segundos sem responder. Ele escreveu: {detail}",
   "error.backend.mcpSignInNotAccepted": "O servidor não aceitou esse login.",
   "error.backend.mcpSignInGrantRefused":
     "O servidor não aceitou o login. Entre novamente. Se o problema continuar, verifique se sua conta está no mesmo site ou região que este app.",
@@ -452,6 +454,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "Esta pasta não pode ser movida para lá.",
   "error.backend.dashboardCardLimit": "O Painel pode ter apenas {limit} cartões.",
   "error.backend.dashboardCardGone": "O cartão não existe ou já foi removido.",
+  "error.backend.customWidgetLimit": "Este servidor pode guardar apenas {limit} widgets da tela de início.",
+  "error.backend.customWidgetGone": "O widget não existe ou já foi removido.",
+  "error.backend.customWidgetPictureGone": "A imagem do widget não existe ou já foi substituída.",
   "error.backend.dashboardCardSize": "O cartão não pode ter este tamanho.",
   "error.backend.dashboardChart": "O gráfico do cartão não é válido.",
   "error.backend.dashboardContent": "O título ou o conteúdo do cartão está vazio ou é longo demais.",
@@ -462,6 +467,8 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "Entre no OpenBot para publicar uma página.",
   "error.backend.dashboardPageContent":
     "O título ou o texto da página está vazio ou é longo demais, ou suas fontes ou sua rotina não são válidas.",
+  "error.backend.dashboardPageMasked":
+    "O OpenBot oculta segredos quando mostra uma página e ocultaria parte deste texto, como o valor de um campo chamado key. Renomeie o campo ou remova o segredo e depois escreva a página de novo.",
   "error.backend.workflowFolderLimit": "Um servidor pode ter até {limit} pastas de fluxos de trabalho.",
   "error.backend.workflowFolderPlacementLimit": "Há fluxos de trabalho demais nas pastas.",
   "error.backend.sectionNameDuplicate": "Os nomes das seções devem ser únicos.",

@@ -271,6 +271,9 @@ export const messages = {
     many: "Skonfigurowane: {count}",
     other: "Skonfigurowane: {count}",
   },
+  "agentSettings.checkIn.label": "Sprawdza sam z siebie",
+  "agentSettings.checkIn.routineName": "Sprawdzanie",
+  "agentSettings.checkIn.failed": "Nie udało się zmienić sprawdzania. Spróbuj ponownie.",
   "agentSettings.runtime.workspaceNote":
     "Tryb „Tylko obszar roboczy” ogranicza zapis do obszaru roboczego tego agenta, folderu współdzielonego i folderów tymczasowych. Odczyt i sieć pozostają dostępne.",
   "agentSettings.runtime.workspaceEnforcedCommand":
@@ -289,6 +292,10 @@ export const messages = {
     "Agent może rozpocząć nowy czat, gdy jego czat staje się długi. Najpierw zapisuje notatki.",
   "agentSettings.quickAcknowledgement.title": "Pokaż plan przed długimi zadaniami",
   "agentSettings.quickAcknowledgement.description": "Przed długim zadaniem agent pokazuje swój plan.",
+  "agentSettings.emailSendWithoutAsking.title": "Wysyłaj e-maile bez pytania",
+  "agentSettings.emailSendWithoutAsking.description":
+    "Agent wysyła e-maile z Twoich kont bez karty potwierdzenia. Każdy wysłany e-mail widzisz na czacie.",
+  "agentSettings.emailSendWithoutAsking.failed": "Nie udało się zmienić ustawienia e-maila. Spróbuj ponownie.",
   "agentSettings.builtinMemory.title": "Pamięć OpenBot",
   "agentSettings.builtinMemory.description":
     "Agent zapisuje i czyta własne wspomnienia. Wyłącz, aby używać tylko aplikacji pamięci, takiej jak Mem0. Zapisane wspomnienia zostają.",
