@@ -1,5 +1,5 @@
 import type { EmailLink } from "@openbot/contracts/email-links";
-import { createSignal } from "solid-js";
+import { createSignal, untrack } from "solid-js";
 
 export interface EmailThreadRequest {
   serverId: string;
@@ -35,5 +35,5 @@ export function emailThreadRequest(serverId: string): EmailThreadRequest | null 
 }
 
 export function takeEmailThreadRequest(request: EmailThreadRequest): void {
-  if (threadRequest() === request) setThreadRequest(null);
+  if (untrack(threadRequest) === request) setThreadRequest(null);
 }

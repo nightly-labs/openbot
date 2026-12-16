@@ -57,11 +57,12 @@ export function EmailScreen(props: {
     };
   });
   createEffect(
-    () => emailThreadRequest(props.serverId),
+    () => (model.data.overview === null ? null : emailThreadRequest(props.serverId)),
     (request) => {
       if (!request) return;
-      takeEmailThreadRequest(request);
-      void model.openLink(request.accountId, request.messageId);
+      void model.openLink(request.accountId, request.messageId).then((done) => {
+        if (done) takeEmailThreadRequest(request);
+      });
     },
   );
   return (

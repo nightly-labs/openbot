@@ -342,7 +342,7 @@ export function createEmailController(
   features: () => EmailFeatures,
   serverId: string,
   linkTarget: () => EmailLinkTarget | null,
-): EmailModel & { openLink(accountId: string, messageId: string): Promise<void> } {
+): EmailModel & { openLink(accountId: string, messageId: string): Promise<boolean> } {
   const { t, format, errorMessage } = useText();
   const memory = savedMemory(host, serverId);
   const [data, setData] = createStore<EmailData>(restoredData(memory));
@@ -1317,20 +1317,21 @@ export function createEmailController(
     }
   }
 
-  async function openLink(accountId: string, messageId: string): Promise<void> {
+  async function openLink(accountId: string, messageId: string): Promise<boolean> {
     const run = ++linkRun;
     if (data.overview === null) await loadOverview();
     const overview = data.overview;
-    if (disposed || run !== linkRun || overview === null) return;
+    if (disposed || run !== linkRun || overview === null) return false;
     if (!overview.accounts.some((account) => account.id === accountId)) {
       toast.error(t("email.link.notFound"));
-      return;
+      return true;
     }
     const located = await locateLinked(accountId, messageId);
-    if (disposed || run !== linkRun || located === undefined) return;
+    if (disposed || run !== linkRun) return false;
+    if (located === undefined) return true;
     if (located === null) {
       toast.error(t("email.link.notFound"));
-      return;
+      return true;
     }
     const target = toItem(located);
     setData((draft) => {
@@ -1341,7 +1342,7 @@ export function createEmailController(
     });
     clearTimeout(searchTimer);
     await loadThreads("reset");
-    if (disposed || run !== linkRun) return;
+    if (disposed || run !== linkRun) return false;
     if (!item(target.key)) {
       setData((draft) => {
         draft.threads = newestFirst([...snapshot(draft.threads), target]);
@@ -1351,6 +1352,7 @@ export function createEmailController(
     }
     show(target.key);
     markThreadRead(target.key);
+    return true;
   }
 
   async function copyLink(target: EmailListItem, form: EmailLinkForm): Promise<void> {
