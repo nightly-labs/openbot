@@ -331,6 +331,8 @@ export function WorkflowRunsDrawer(props: WorkflowRunsDrawerProps) {
   const totalCount = createMemo(() => props.runs.length + props.queuedTotal);
   const showSearch = createMemo(() => totalCount() > SEARCH_THRESHOLD || normalizedQuery().length > 0);
 
+  const showsEverything = createMemo(() => statusFilter() === "all" && normalizedQuery().length === 0);
+
   const filteredOpen = createMemo(() => {
     const filter = statusFilter();
     if (filter === "failed") return [];
@@ -729,12 +731,12 @@ export function WorkflowRunsDrawer(props: WorkflowRunsDrawerProps) {
                       collapsed={collapsed().running}
                       onToggle={() => toggleSection("running")}
                       trailing={
-                        <Show when={filteredOpen().length >= 2 && props.onStopAllRuns}>
+                        <Show when={showsEverything() && openRuns().length >= 2 && props.onStopAllRuns}>
                           {(stopAll) => (
                             <ConfirmBatchAction
                               label={t("workflow.runs.stopAll")}
                               confirmLabel={t("workflow.runs.stopAllConfirm", {
-                                count: format.number(filteredOpen().length),
+                                count: format.number(openRuns().length),
                               })}
                               confirming={confirmStopAll()}
                               onStart={() => setConfirmStopAll(true)}
@@ -807,7 +809,7 @@ export function WorkflowRunsDrawer(props: WorkflowRunsDrawerProps) {
                       collapsed={collapsed().waiting}
                       onToggle={() => toggleSection("waiting")}
                       trailing={
-                        <Show when={filteredQueuedTotal() > 0 && props.onClearQueue}>
+                        <Show when={showsEverything() && filteredQueuedTotal() > 0 && props.onClearQueue}>
                           {(clearAll) => (
                             <ConfirmBatchAction
                               label={t("workflow.runs.clear")}

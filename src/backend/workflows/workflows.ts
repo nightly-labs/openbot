@@ -2285,6 +2285,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
 
         const startWaiting = Effect.fn("Workflows.startWaiting")(function* (workflowId: string) {
           const detail = store.detail(workflowId);
+          if (detail?.summary.paused) return;
           const capped =
             detail?.summary.concurrency?.mode === "queue" || detail?.summary.concurrency?.mode === "parallel";
           for (const delivery of github.waiting(workflowId)) {
@@ -2296,7 +2297,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
                 node.id === delivery.nodeId &&
                 githubTriggerRepositories(node).some((name) => name.toLowerCase() === repository),
             );
-            if (!detail || !trigger || detail.summary.paused) github.endWaiting(delivery, { reason: "refused" });
+            if (!detail || !trigger) github.endWaiting(delivery, { reason: "refused" });
             else if (delivery.causedByBot && chainTooLong(delivery.item))
               github.endWaiting(delivery, { reason: "chain" });
             else {
