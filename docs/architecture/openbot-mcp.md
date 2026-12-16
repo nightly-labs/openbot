@@ -135,8 +135,9 @@ publishing it. Keep the grant and receipt records on the receiving host.
   `peerHostId: A`, plus B's public key, which A pins. Signal sends a peer only to a host that said
   `peerClients: true`. B opens no member session for it. It answers only the compatibility read and
   `POST /v1/openbot-mcp/link`, and only while it has a link grant for A. The grant covers all
-  eligible agents and all actions except delegation. A exposes B to its agents as an MCP server at
-  `http://127.0.0.1:<port>/link/<B>/mcp` with a local bearer token. A response is limited to 1.5 MiB.
+  agents that are not hidden, also with Full access or Computer Use, and all actions except
+  delegation. A exposes B to its agents as an MCP server at `http://127.0.0.1:<port>/link/<B>/mcp`
+  with a local bearer token. A response is limited to 1.5 MiB.
 - **Private hosts.** A local adapter or peer needs an encrypted path to a joined host.
   Evaluate [Team transport](team-api.md) for this path. Its [current ticket](../../src/main/team-webrtc-host-peer.ts)
   opens a member session. A restricted ticket and routing for MCP calls are new work. Never

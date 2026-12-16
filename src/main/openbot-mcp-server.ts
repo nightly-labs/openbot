@@ -80,7 +80,8 @@ export class OpenBotMcpServer {
       this.#access
         .linkGrant(peerHostId)
         .pipe(Effect.map((latest) => !this.#stopped && latest !== null && isDeepStrictEqual(latest.grant, grant)));
-    const mcp = this.#tools.server(grant, senderId, active);
+    const label = (yield* this.#access.linkName(grant.name)) ?? grant.name;
+    const mcp = this.#tools.server(grant, senderId, active, label);
     const http = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
     const request = new Request("http://openbot-link/mcp", {
       method: "POST",

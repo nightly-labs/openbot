@@ -182,7 +182,7 @@ export class McpAccess {
           yield* removeServer({ mcpServerId: config.id });
         yield* mcpCall(() => unlink(path));
       }
-      return yield* this.audit(name, "unlink", "ok");
+      return yield* this.#record(outgoing?.name ?? name, "unlink", "ok");
     }
     yield* this.#prepare();
     const port = yield* start();
@@ -223,7 +223,7 @@ export class McpAccess {
         },
       }).pipe(Effect.onError(() => mcpCall(() => unlink(path)).pipe(Effect.ignore)));
     }
-    return yield* this.audit(name, "link", "ok");
+    return yield* this.#record(input.peerName, "link", "ok");
   }).bind(this);
 
   readonly #existing = Effect.fn("McpAccess.existing")(function* (this: McpAccess, name: string) {
@@ -266,13 +266,23 @@ export class McpAccess {
   }).bind(this);
 
   audit(name: string, action: string, outcome: string) {
+    return this.linkName(name).pipe(Effect.flatMap((label) => this.#record(label ?? name, action, outcome)));
+  }
+
+  readonly linkName = Effect.fn("McpAccess.linkName")(function* (this: McpAccess, name: string) {
+    if (!name.startsWith("link-")) return null;
+    const links = yield* this.#links().pipe(Effect.orElseSucceed(() => []));
+    return links.find((link) => mcpLinkGrantName(link.hostId) === name)?.name ?? null;
+  }).bind(this);
+
+  #record(name: string, action: string, outcome: string) {
     const path = join(this.root, "activity.json");
     return this.#logWrites.withPermit(
       this.#activity().pipe(
         Effect.flatMap((events) => {
           events.unshift({
             at: new Date().toISOString(),
-            name,
+            name: redactText(name).slice(0, 256),
             action: redactText(action).slice(0, 128) || "unknown",
             outcome,
           });

@@ -2,7 +2,7 @@ import { open } from "node:fs/promises";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type { AttachmentSummary, McpServerConfig, QueueDelivery } from "@openbot/contracts/ipc";
+import type { AgentSummary, AttachmentSummary, McpServerConfig, QueueDelivery } from "@openbot/contracts/ipc";
 import { containsSecret, redactText, toLogValue } from "@openbot/logging";
 import { Effect, Result } from "effect";
 import { z } from "zod";
@@ -42,6 +42,12 @@ const start = z.strictObject({ agentId: id, ...message, delegated: z.boolean().o
 const follow = z.strictObject({ taskRef: id, ...message });
 const readOnly = { readOnlyHint: true, openWorldHint: false };
 const running = (status: string) => ["queued", "starting", "running"].includes(status);
+
+function askAgentDescription(agent: Pick<AgentSummary, "name" | "title" | "description">): string {
+  const about = redactText(agent.description || agent.title);
+  const task = `Start a new task with the agent ${redactText(agent.name)}. Use a unique requestId, then call wait_for_task with the returned receipt to read the agent's answer.`;
+  return about ? `${task} About this agent: ${about}` : task;
+}
 
 export interface OpenBotMcpOptions {
   agents: Pick<
@@ -115,11 +121,11 @@ export class OpenBotMcpTools {
     this.#access = access;
   }
 
-  server(grant: McpTaskGrant, senderId: string, active: () => Effect.Effect<boolean>) {
+  server(grant: McpTaskGrant, senderId: string, active: () => Effect.Effect<boolean>, label = grant.name) {
     const server = new McpServer({ name: "openbot", version: "1.1.0" });
     const access = this.#access;
     const { agents, mailbox, turnAnswer, files, actions } = access.options;
-    const sender = { id: senderId, name: `MCP · ${grant.name}` };
+    const sender = { id: senderId, name: `MCP · ${redactText(label).slice(0, 256)}` };
     const has = (action: string) => grant.actions.some((entry) => entry === action);
     const visible = () => agents.listAgents().filter((agent) => permitsMcpTasks(grant, agent));
     const allowed = (agentId: string) => visible().some((agent) => agent.id === agentId);
@@ -329,7 +335,7 @@ export class OpenBotMcpTools {
         server.registerTool(
           name,
           {
-            description: redactText(agent.description || agent.title || agent.name),
+            description: askAgentDescription(agent),
             inputSchema: z.strictObject(message),
           },
           (input) => run(name, submit({ ...input, agentId: agent.id }), true),

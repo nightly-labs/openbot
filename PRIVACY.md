@@ -283,10 +283,11 @@ stop active work or undo changes or schedules that the client made.
 ### Server links
 
 The owner can link two servers of the same account in Server Settings → MCP access. Each linked
-server gets a grant for the other server, for all of its agents that can take MCP tasks, including
-agents added later, and for all MCP actions except delegation. Each server also saves an MCP
-connection to the other server for its own agents. A linked server can read and change what that
-grant allows: tasks, files, chats, memories, channels, records, agent settings and member information.
+server gets a grant for the other server, for all of its agents that are not hidden, also agents with
+Full access or Computer Use and agents added later, and for all MCP actions except delegation. Each
+server also saves an MCP connection to the other server for its own agents. A linked server can read
+and change what that grant allows: tasks, files, chats, memories, channels, records, agent settings
+and member information.
 
 To call a linked server, the calling server asks the account service for a short-lived ticket. It
 sends its host ID, its host credential and the ID of the other server. The account service checks

@@ -86,8 +86,8 @@ access → Server links**. Turn on the switch for a pair of servers. The app lin
 6 or more servers, each row is one other server, and **Link all** links this server with all of them.
 
 - A link works both ways. The agents on each server get an MCP server for the other server and can
-  use all of its MCP tools, for all agents that can take MCP tasks, also agents added later.
-  Delegation to a third server is off.
+  use all of its MCP tools, for all agents that are not hidden, also agents added later. This includes
+  agents with **Full access** or **Computer Use**. Delegation to a third server is off.
 - No API key, invitation or public address is necessary. The servers connect through Signal, as the
   apps do. Both servers must have this update, and the server must be published to the account.
 - A sleeping hosted server links when it is online again. Open the panel again to finish the link.

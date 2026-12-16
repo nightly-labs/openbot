@@ -66,13 +66,19 @@ export function mcpGrantExpired(grant: McpTaskGrant): boolean {
 }
 
 export function permitsMcpTasks(grant: McpTaskGrant, agent: AgentSummary): boolean {
-  return (grant.allAgents === true || grant.agentIds.includes(agent.id)) && mcpEligible(agent);
+  return (
+    (grant.allAgents === true || grant.agentIds.includes(agent.id)) &&
+    (grant.peerHostId ? mcpLinkEligible(agent) : mcpEligible(agent))
+  );
+}
+
+function mcpLinkEligible(agent: AgentSummary): boolean {
+  return !agent.hiddenAt && !isWorkflowBuilderAgentId(agent.id);
 }
 
 export function mcpEligible(agent: AgentSummary): boolean {
   return (
-    !agent.hiddenAt &&
-    !isWorkflowBuilderAgentId(agent.id) &&
+    mcpLinkEligible(agent) &&
     agent.access === "workspace" &&
     !agent.additionalFolders?.length &&
     agent.computerUse === false
