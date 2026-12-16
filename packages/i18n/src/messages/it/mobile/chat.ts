@@ -524,6 +524,7 @@ export const messages = {
   "mobile.chat.activityGroup.group": "{items} con",
   "mobile.chat.activityGroup.show": "Mostra {items} con {agents}",
   "mobile.chat.activityGroup.hide": "Nascondi {items} con {agents}",
+  "mobile.chat.exchange.remoteSender": "{name} su {server}",
   "mobile.chat.exchange.agentCount": {
     one: "{count} agente",
     other: "{count} agenti",

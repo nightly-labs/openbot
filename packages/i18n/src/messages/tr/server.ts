@@ -290,6 +290,22 @@ export const messages = {
   "server.select.failedDescription": "Sunucu değiştirilemedi. Yeniden deneyin.",
   "server.select.openAgentFailed": "{name} açılamadı. Kenar çubuğunda bulabilirsiniz.",
   "server.settings.unavailable": "Bu sunucuya şu an ulaşılamıyor.",
+  "server.settings.remoteAgentsTitle": "Bağlı sunucular",
+  "server.settings.remoteAgentsDescription":
+    "Bu sunucudaki aracılar, bağlı bir sunucudaki aracılara mesaj ve dosya gönderebilir.",
+  "server.settings.remoteAgentsCreate": "Bağlantı kodu oluştur",
+  "server.settings.remoteAgentsPaste": "Kodu kullan",
+  "server.settings.remoteAgentsRevoke": "Kaldır",
+  "server.settings.remoteAgentsExpires": "{date} tarihinde sona erer",
+  "server.settings.remoteAgentsEmpty": "Bağlı sunucu yok.",
+  "server.settings.remoteAgentsCode": "Bağlantı kodu",
+  "server.settings.remoteAgentsCrossNetworkTitle": "Ağlar arası bağlantı",
+  "server.settings.remoteAgentsCrossNetworkDescription":
+    "Bu bilgisayarda Tailscale kullanın. OpenBot tailnette yalnızca bağlı sunucu yollarını açar ve bu adresi bağlantı kodlarına yazar.",
+  "server.settings.remoteAgentsCrossNetworkPrepare": "Ağlar arası bağlantıyı hazırla",
+  "server.settings.remoteAgentsCrossNetworkReady": "Başka ağ için hazır",
+  "server.settings.remoteAgentsCrossNetworkPending": "Tailscale açık; hazırlık yok",
+  "server.settings.remoteAgentsCrossNetworkNoTailscale": "Tailscale bağlı değil",
   "server.settings.identityRefreshFailed": "Sunucunun kimliği tazelenemedi.",
   "server.settings.loadFailed": "Sunucunun ayarları getirilemedi.",
   "server.settings.identityLocalOnly":

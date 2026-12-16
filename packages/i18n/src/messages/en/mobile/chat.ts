@@ -512,6 +512,7 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.activityGroup.group": "{items} with",
   "mobile.chat.activityGroup.show": "Show {items} with {agents}",
   "mobile.chat.activityGroup.hide": "Hide {items} with {agents}",
+  "mobile.chat.exchange.remoteSender": "{name} on {server}",
   "mobile.chat.exchange.agentCount": { one: "{count} agent", other: "{count} agents" },
   "mobile.chat.exchange.group": { one: "{count} message with", other: "{count} messages with" },
   "mobile.chat.exchange.showMessages": {

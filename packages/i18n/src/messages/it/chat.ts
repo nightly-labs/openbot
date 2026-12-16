@@ -463,6 +463,7 @@ export const messages = {
   "chat.video.unmute": "Riattiva audio del video",
   "chat.message.you": "Tu",
   "chat.message.agentFallback": "Agente",
+  "chat.exchange.remoteSender": "{name} su {server}",
   "chat.message.memberFallback": "Persona del team",
   "chat.message.attachment": "File allegato",
   "chat.message.showFull": "Mostra tutto il messaggio",
