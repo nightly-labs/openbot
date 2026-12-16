@@ -222,6 +222,9 @@ export function ContextUsageMeter(props: {
                   )}
                 </Show>
               </Popover.Description>
+              <Show when={props.newChat && props.usage.lastCompaction}>
+                <p class="context-meter-note">{t("composer.context.newChatHint")}</p>
+              </Show>
             </Show>
             <Show when={compactError()}>
               {(message) => (
