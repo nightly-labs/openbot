@@ -177,12 +177,18 @@ interface HostedCandidate {
   owner_user_id: string;
   unpaid: number;
   manual_delivery: number;
+  sort_key: string | number | null;
+}
+
+interface HostedPickOrder {
+  column: "updated_at" | "plan_ended_at";
+  descending: boolean;
 }
 
 interface HostedPick {
   condition: string;
   binds: readonly (string | number)[];
-  order: string | null;
+  order: HostedPickOrder | null;
   keep: (candidate: HostedCandidate, plans: ServerPlans | undefined) => boolean;
   limit: number;
 }
@@ -215,36 +221,65 @@ function serverPlanFacts(
   );
 }
 
+function pickPage(order: HostedPickOrder | null) {
+  if (order === null)
+    return {
+      sortKey: "server_id",
+      order: "server_id",
+      after: " AND server_id > ?",
+      afterBinds: (cursor: HostedCandidate) => [cursor.server_id],
+    };
+  const direction = order.descending ? "DESC" : "ASC";
+  return {
+    sortKey: order.column,
+    order: `${order.column} ${direction}, server_id ${direction}`,
+    after: ` AND (${order.column}, server_id) ${order.descending ? "<" : ">"} (?, ?)`,
+    afterBinds: (cursor: HostedCandidate) => [cursor.sort_key, cursor.server_id],
+  };
+}
+
+function readPickPage(
+  hosts: D1Database,
+  pick: HostedPick,
+  page: ReturnType<typeof pickPage>,
+  cursor: HostedCandidate | null,
+): Effect.Effect<HostedCandidate[], HostedFailure> {
+  return hostedCall(() =>
+    hosts
+      .prepare(
+        `SELECT server_id, owner_user_id, (observed_state = 'awaiting_payment' OR desired_state = 'stopped') AS unpaid,
+         (configuration IS NOT NULL AND delivery_host IS NULL AND start_requested_at IS NOT NULL
+           AND observed_state = 'awaiting_payment' AND desired_state = 'running') AS manual_delivery,
+         ${page.sortKey} AS sort_key
+         FROM hosted_servers WHERE (${pick.condition})${cursor === null ? "" : page.after}
+         ORDER BY ${page.order} LIMIT ${PICK_PAGE_SIZE}`,
+      )
+      .bind(...pick.binds, ...(cursor === null ? [] : page.afterBinds(cursor)))
+      .all<HostedCandidate>(),
+  ).pipe(Effect.map((candidates) => candidates.results));
+}
+
 const pickHostedRows = Effect.fn("HostedServerService.pickHostedRows")(function* (
   databases: { readonly database: D1Database; readonly hosts: D1Database },
   pick: HostedPick,
   now: number,
 ) {
-  const order = pick.order === null ? "server_id" : `${pick.order}, server_id`;
+  const page = pickPage(pick.order);
   const picked = new Set<string>();
-  for (let offset = 0; picked.size < pick.limit; offset += PICK_PAGE_SIZE) {
-    const candidates = yield* hostedCall(() =>
-      databases.hosts
-        .prepare(
-          `SELECT server_id, owner_user_id, (observed_state = 'awaiting_payment' OR desired_state = 'stopped') AS unpaid,
-           (configuration IS NOT NULL AND delivery_host IS NULL AND start_requested_at IS NOT NULL
-             AND observed_state = 'awaiting_payment' AND desired_state = 'running') AS manual_delivery
-           FROM hosted_servers WHERE ${pick.condition} ORDER BY ${order} LIMIT ${PICK_PAGE_SIZE} OFFSET ${offset}`,
-        )
-        .bind(...pick.binds)
-        .all<HostedCandidate>(),
-    );
-    if (candidates.results.length === 0) break;
+  for (let cursor: HostedCandidate | null = null; picked.size < pick.limit; ) {
+    const candidates: HostedCandidate[] = yield* readPickPage(databases.hosts, pick, page, cursor);
+    if (candidates.length === 0) break;
     const plans = yield* serverPlanFacts(
       databases.database,
-      candidates.results.map((candidate) => candidate.server_id),
+      candidates.map((candidate) => candidate.server_id),
       now,
     );
-    for (const candidate of candidates.results) {
+    for (const candidate of candidates) {
       if (picked.size >= pick.limit) break;
       if (pick.keep(candidate, plans.get(candidate.server_id))) picked.add(candidate.server_id);
     }
-    if (candidates.results.length < PICK_PAGE_SIZE) break;
+    if (candidates.length < PICK_PAGE_SIZE) break;
+    cursor = candidates.at(-1) ?? null;
   }
   if (picked.size === 0) return [];
   const rows = yield* hostedCall(() =>
@@ -681,7 +716,7 @@ export class HostedServerService {
         {
           condition: `owner_user_id = ? AND ${UNPAID_CONDITION}`,
           binds: [user.id],
-          order: "updated_at DESC",
+          order: { column: "updated_at", descending: true },
           keep: (_candidate, plans) => !plans?.open,
           limit: 1,
         },
@@ -2037,10 +2072,12 @@ export class HostedServerService {
         });
       const billing = dependencies.billing;
       if (billing) {
+        let plansRefreshed = false;
         yield* step(
           "plans",
           Effect.gen({ self: this }, function* () {
             yield* billing.refreshLapsedPlans(now).pipe(Effect.mapError(hostedFailure));
+            plansRefreshed = true;
             const planChanged = yield* pickHostedRows(
               dependencies,
               {
@@ -2063,6 +2100,12 @@ export class HostedServerService {
                 if (change === "stopped") result.stopped += 1;
               }),
             );
+          }),
+        );
+        yield* step(
+          "abandoned checkouts",
+          Effect.gen({ self: this }, function* () {
+            if (!plansRefreshed) return;
             const abandoned = yield* pickHostedRows(
               dependencies,
               {
@@ -2079,6 +2122,12 @@ export class HostedServerService {
                 if (yield* this.#removeUnpaid(row, now)) result.abandoned += 1;
               }),
             );
+          }),
+        );
+        yield* step(
+          "archived unpaid",
+          Effect.gen({ self: this }, function* () {
+            if (!plansRefreshed) return;
             if (dependencies.hostTruth) yield* this.#stopArchivedUnpaid(dependencies.hostTruth, now);
             else
               yield* hostedCall(() =>
@@ -2359,7 +2408,7 @@ export class HostedServerService {
             {
               condition: `${HAS_POOL_DATA_SQL} AND desired_state = 'stopped' AND plan_ended_at <= ?`,
               binds: [now - OPERATOR_HOST_DATA_KEPT_MS],
-              order: "plan_ended_at",
+              order: { column: "plan_ended_at", descending: false },
               keep: (_candidate, plans) => plans !== undefined && !plans.open,
               limit: TICK_BATCH_SIZE,
             },

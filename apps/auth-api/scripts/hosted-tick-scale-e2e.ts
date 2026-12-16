@@ -15,7 +15,8 @@ const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const T0 = Date.UTC(2026, 11, 16, 12);
 const FAILING_SANDBOX = "bx_failing_";
-const CANDIDATE_PAGE = "ORDER BY server_id LIMIT 500 OFFSET";
+const CANDIDATE_PAGE = "AS sort_key";
+const KEY_PAGE = "server_id > ?";
 const CLAIM_SWEEP = "claim_token_hash IS NOT NULL AND claim_expires_at <= ?";
 
 const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
@@ -167,12 +168,18 @@ async function candidatesComeInPages() {
   state.server("zz-abandoned", { desired: "running", observed: "awaiting_payment", updatedAt: old });
   const exit = await state.tick(T0);
   const pages = state.queries.filter((query) => query.includes(CANDIDATE_PAGE)).length;
+  const keyPages = state.queries.filter((query) => query.includes(KEY_PAGE)).length;
+  const offsetPages = state.queries.filter((query) => query.includes("OFFSET")).length;
   check(
     "an abandoned checkout after more than two pages of candidates is removed",
     Exit.isSuccess(exit) && state.observed("zz-abandoned") === "deleted",
     { observed: state.observed("zz-abandoned"), exit: Exit.isSuccess(exit) ? "success" : "failure" },
   );
-  check("the candidate reads come in pages of 500", pages >= 6, { pages });
+  check("the candidate reads come in key pages of 500", pages >= 6 && keyPages >= 4 && offsetPages === 0, {
+    pages,
+    keyPages,
+    offsetPages,
+  });
   const kept = state.database
     .prepare(
       "SELECT COUNT(*) AS count FROM hosted_servers WHERE server_id LIKE 'held-%' AND observed_state = 'awaiting_payment'",
