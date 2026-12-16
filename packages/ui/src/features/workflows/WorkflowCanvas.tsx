@@ -83,10 +83,11 @@ import { useText } from "../../text";
 import {
   type AddItem,
   addGroups,
-  addOption,
   dropKinds,
   insertKinds,
   KIND_LABEL,
+  searchOption,
+  typeItems,
   WorkflowAddMenu,
   WorkflowDropMenu,
 } from "./WorkflowAddMenu";
@@ -211,6 +212,7 @@ import {
   ToolAction,
   translated,
 } from "./workflow-node-parts";
+import { presetFields } from "./workflow-node-types";
 import { CardPictureLoading } from "./workflow-picture";
 import {
   BuilderCursor,
@@ -1825,7 +1827,11 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     setPositions((draft) => {
       draft[id] = point ? snapPoint(point) : freePlace(NEW_NODE, id);
     });
-    canvas.putFields(id, { ...fields, ...hostDefaults(kind, props.catalogs, props.features, fields) });
+    canvas.putFields(id, {
+      ...fields,
+      ...hostDefaults(kind, props.catalogs, props.features, fields),
+      ...presetFields(kind, fields, props.catalogs),
+    });
     setNodes((list) => [...list, kind === "trigger" ? { id, kind, schedule: newTriggerSchedule() } : { id, kind }]);
     if (!point)
       afterLayout(() => {
@@ -2582,7 +2588,10 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     return addGroups(allowed)
       .map((group) => ({
         label: group.label,
-        items: group.items.filter((item) => kinds.includes(item) && pickerMatches(addOption(t, item), words)),
+        items: group.items
+          .filter((item) => kinds.includes(item))
+          .flatMap((item) => (words ? (typeItems(item, props.features) ?? [item]) : [item]))
+          .filter((item) => pickerMatches(searchOption(t, item), words)),
       }))
       .filter((group) => group.items.length > 0);
   };
@@ -4470,7 +4479,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
             <Search />
           </HudButton>
           <WorkflowAddMenu
-            allowed={props.features.kinds}
+            features={props.features}
             getAnchorRect={hudBarRect}
             onAdd={(item) => addNode(item.kind, undefined, item.fields)}
           />
