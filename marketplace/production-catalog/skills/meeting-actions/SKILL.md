@@ -57,7 +57,9 @@ Decisions
 1. <decision> — "<quote>" (<timestamp or line>)
 
 Commitments
+
 | Owner | Task | Due | Status | Evidence |
+| --- | --- | --- | --- | --- |
 | Ana | Send the revised quote | 2026-11-06 (said: Friday) | firm | "I'll send it Friday" 00:14:32 |
 | no owner | Book the venue | no date | unclear: no owner | "someone needs to book it" 00:21:05 |
 

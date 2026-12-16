@@ -66,6 +66,7 @@ import {
   WORKFLOWS_CREDIT_MEDIA_CODECS,
   WORKFLOWS_CREDIT_MEDIA_ROUTES,
 } from "@openbot/contracts/team-protocol/workflows-credit-media-v1";
+import { WORKFLOWS_EMAIL_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-email-v1";
 import {
   WORKFLOWS_HIGGSFIELD_CAPABILITY,
   WORKFLOWS_HIGGSFIELD_CODECS,
@@ -147,6 +148,7 @@ import { WorkflowRunStore } from "../src/backend/workflows/workflow-run-store";
 import { WorkflowStore } from "../src/backend/workflows/workflow-store";
 import { workflowScheduleDueAt } from "../src/backend/workflows/workflow-triggers";
 import { createWorkflows, type WorkflowsHandle } from "../src/backend/workflows/workflows";
+import { createEmailService } from "../src/main/email/email-service";
 import { LibraryFoldersService } from "../src/main/library-folders-service";
 import type { TeamApiBrowser } from "../src/main/team-api/dependencies";
 import { createWorkflowFileExporter } from "../src/main/workflow-file-export";
@@ -243,6 +245,7 @@ const MEMBER = { username: "member-user", password: "member-password-123" };
 const STEP_DEADLINE_MS = 30_000;
 const WEBHOOK_URL = "https://relay.example.test/hooks/e2e";
 const SECRET = "whsec-e2e-not-a-real-secret";
+const URL_TOKEN = "e2e-url-token-".padEnd(43, "x");
 const LONG_ANSWER = "a".repeat(40_000);
 const NO_MODEL = "No model step runs in this check.";
 const modelReplies: string[] = [];
@@ -397,6 +400,7 @@ const teamBrowser: TeamApiBrowser = {
 
 const root = await mkdtemp(join(tmpdir(), "openbot-workflow-team-api-"));
 const userData = join(root, "user-data");
+const emailDirectory = join(root, "email-user-data");
 const home = join(root, "home");
 const FAKE_CODEX = `#!/usr/bin/env node
 if (process.argv.includes("--version")) {
@@ -588,6 +592,7 @@ async function startHost(): Promise<Host> {
       timezone: () => "UTC",
     }),
   );
+  mkdirSync(emailDirectory, { recursive: true });
   const server = new TeamApiServer({
     store: team,
     agents,
@@ -609,6 +614,19 @@ async function startHost(): Promise<Host> {
       diskUse: unused,
     },
     libraryFolders,
+    email: createEmailService({
+      directory: emailDirectory,
+      cipher: {
+        canPersist: () => true,
+        encrypt: (value: string) => Buffer.from(value, "utf8"),
+        decrypt: (value: Buffer) => value.toString("utf8"),
+      },
+      onChanged: () => {},
+      onTemplatesChanged: () => {},
+      onSyncChanged: () => {},
+      generateText: () => Effect.succeed(""),
+      drafts: { read: () => Effect.succeed(null), discard: () => Effect.void },
+    }),
     workflowSpotStaleMs: SPOT_STALE_MS,
     onWorkflowSpot: (event) => {
       for (const listener of [...localSpotListeners]) listener(event);
@@ -626,7 +644,7 @@ async function startHost(): Promise<Host> {
             }),
           ),
         ),
-      rotateWorkflowSecret: () => Effect.succeed({ secret: SECRET }),
+      rotateWorkflowSecret: () => Effect.succeed({ secret: SECRET, urlToken: URL_TOKEN }),
       files: createWorkflowFileExporter({
         agents: () => agents.listAgents(),
         channelName: () => null,
@@ -1357,6 +1375,62 @@ try {
     return { denied, owner: 200, capability: WORKFLOWS_CHATS_CAPABILITY };
   });
 
+  await step("email: workflows-email-v1 goes to protocol 10; only an owner adds email nodes", async () => {
+    const capabilities = async (protocol: number) =>
+      list(
+        record((await call("GET", TEAM_API_ROUTES.compatibility, { protocol })).body, "compatibility").capabilities,
+        "capabilities",
+      );
+    assert.ok((await capabilities(TEAM_PROTOCOL_V10)).includes(WORKFLOWS_EMAIL_CAPABILITY));
+    assert.ok(!(await capabilities(TEAM_PROTOCOL_V9)).includes(WORKFLOWS_EMAIL_CAPABILITY));
+    const before = Number((await ok(WORKFLOWS_ROUTES.get, member, { workflowId: ids.open })).revision);
+    const base = agentGraph(open);
+    const mail: WorkflowGraph = withOutput(
+      {
+        ...base,
+        nodes: [
+          ...base.nodes,
+          {
+            id: "email-trigger",
+            kind: "trigger",
+            at: at(-300),
+            fields: {
+              trigger: "email",
+              connectionId: "mailbox-e2e",
+              folder: "INBOX",
+              from: "",
+              text: "order",
+              files: "any",
+            },
+          },
+        ],
+      },
+      {
+        id: "email-output",
+        kind: "output",
+        at: at(600),
+        fields: { target: "email", connectionId: "trigger", action: "reply", mode: "draft", to: "" },
+      },
+    );
+    const denied = await refused(
+      WORKFLOWS_ROUTES.saveGraph,
+      member,
+      { workflowId: ids.open, baseRevision: before, graph: mail },
+      403,
+      "error.team.adminRequired",
+    );
+    const owner = await ok(WORKFLOWS_ROUTES.saveGraph, ownerToken, {
+      workflowId: ids.open,
+      baseRevision: before,
+      graph: mail,
+    });
+    assert.equal(owner.ok, true);
+    const saved = await ok(WORKFLOWS_ROUTES.get, ownerToken, { workflowId: ids.open });
+    const nodes = JSON.stringify(record(saved.graph, "graph").nodes);
+    assert.ok(nodes.includes("mailbox-e2e") && nodes.includes("email-output"), nodes);
+    return { denied, owner: 200, capability: WORKFLOWS_EMAIL_CAPABILITY };
+  });
+
   await step("channels: workflows-channels-v1 goes to protocol 9; only an owner adds a channel output", async () => {
     const capabilities = async (protocol: number) =>
       list(
@@ -1770,26 +1844,36 @@ try {
     },
   );
 
-  await step("webhook: the URL goes to the owner only, and only the owner makes a new secret", async () => {
-    const graph: WorkflowGraph = {
-      nodes: [{ id: "hook", kind: "trigger", at: at(0), fields: { trigger: "webhook" } }, agentNode("agent", open)],
-      edges: [{ id: "edge", from: "hook", to: "agent", type: "text" }],
-      strokes: [],
-    };
-    const hook = await hostWorkflow("Webhook", graph);
-    const urlOf = (detail: JsonObject) =>
-      record(
-        list(detail.triggers, "triggers").find((row) => record(row, "trigger").nodeId === "hook"),
-        "trigger",
-      ).webhookUrl;
-    assert.equal(urlOf(await ok(WORKFLOWS_ROUTES.get, ownerToken, { workflowId: hook.id })), WEBHOOK_URL);
-    assert.equal(urlOf(await ok(WORKFLOWS_ROUTES.get, member, { workflowId: hook.id })), null);
-    const rotate = { workflowId: hook.id, nodeId: "hook" };
-    const denied = await refused(WORKFLOWS_ROUTES.rotateWebhookSecret, member, rotate, 403, "error.team.adminRequired");
-    const rotated = await ok(WORKFLOWS_ROUTES.rotateWebhookSecret, ownerToken, rotate);
-    assert.equal(rotated.secret, SECRET);
-    return { ownerUrl: "shown", memberUrl: null, memberRotate: denied, ownerRotate: 200 };
-  });
+  await step(
+    "webhook: the URL goes to the owner only, and only the owner makes a new secret and its URL token",
+    async () => {
+      const graph: WorkflowGraph = {
+        nodes: [{ id: "hook", kind: "trigger", at: at(0), fields: { trigger: "webhook" } }, agentNode("agent", open)],
+        edges: [{ id: "edge", from: "hook", to: "agent", type: "text" }],
+        strokes: [],
+      };
+      const hook = await hostWorkflow("Webhook", graph);
+      const urlOf = (detail: JsonObject) =>
+        record(
+          list(detail.triggers, "triggers").find((row) => record(row, "trigger").nodeId === "hook"),
+          "trigger",
+        ).webhookUrl;
+      assert.equal(urlOf(await ok(WORKFLOWS_ROUTES.get, ownerToken, { workflowId: hook.id })), WEBHOOK_URL);
+      assert.equal(urlOf(await ok(WORKFLOWS_ROUTES.get, member, { workflowId: hook.id })), null);
+      const rotate = { workflowId: hook.id, nodeId: "hook" };
+      const denied = await refused(
+        WORKFLOWS_ROUTES.rotateWebhookSecret,
+        member,
+        rotate,
+        403,
+        "error.team.adminRequired",
+      );
+      const rotated = await ok(WORKFLOWS_ROUTES.rotateWebhookSecret, ownerToken, rotate);
+      assert.equal(rotated.secret, SECRET);
+      assert.equal(rotated.urlToken, URL_TOKEN);
+      return { ownerUrl: "shown", memberUrl: null, memberRotate: denied, ownerRotate: 200 };
+    },
+  );
 
   await step("run: a member's run crosses with its step output clipped to the wire limit", async () => {
     const started = await ok(WORKFLOWS_ROUTES.startRun, member, { workflowId: ids.open, requestId: requestId() });

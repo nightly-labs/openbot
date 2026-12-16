@@ -1,9 +1,6 @@
 import { usePathname } from "expo-router";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Fingerprint from "lucide-react-native/icons/fingerprint-pattern";
-import LockKeyhole from "lucide-react-native/icons/lock-keyhole";
-import ScanFace from "lucide-react-native/icons/scan-face";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Alert, BackHandler, StyleSheet, useWindowDimensions, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -25,7 +22,6 @@ import {
 import { appLockEnabled, PIN_LENGTH } from "@/features/app-lock/model/app-lock-storage";
 import { type DeviceUnlockKind, deviceUnlockKind } from "@/features/app-lock/model/device-unlock";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
-import { showSessionNotice } from "@/features/auth/model/session-notice";
 import { BloubBlock } from "@/shared/components/bloub-stage/bloub-block";
 import { useBloubColors } from "@/shared/components/bloub-stage/bloub-look";
 import { SaveError } from "@/shared/components/save-error";
@@ -36,6 +32,7 @@ import { useReducedMotion } from "@/shared/lib/motion";
 import { isIOS } from "@/shared/lib/platform";
 import { type MobileText, useText } from "@/shared/lib/text";
 import { useAppActive } from "@/shared/lib/use-app-active";
+import { Fingerprint, LockKeyhole, ScanFace } from "@/shared/ui/icons";
 
 const SHOW_ATTEMPTS_LEFT = 5;
 const LOCK_EXIT_MS = 560;
@@ -176,26 +173,22 @@ function LockScreen({ leaving, onHeaderLayout }: { leaving: boolean; onHeaderLay
     return () => clearInterval(timer);
   }, [blockedUntil]);
 
-  const signOutNow = useCallback(
-    async (afterTooManyAttempts: boolean) => {
-      setBusy(true);
-      try {
-        await forgetAppLockAndSignOut(signOut);
-        if (afterTooManyAttempts) showSessionNotice("tooManyPins");
-      } catch {
-        setMessage(t("mobile.auth.error.signOutUnconfirmed"));
-        void haptics.notification("error");
-      } finally {
-        setBusy(false);
-      }
-    },
-    [signOut, t],
-  );
+  const signOutNow = useCallback(async () => {
+    setBusy(true);
+    try {
+      await forgetAppLockAndSignOut(signOut);
+    } catch {
+      setMessage(t("mobile.auth.error.signOutUnconfirmed"));
+      void haptics.notification("error");
+    } finally {
+      setBusy(false);
+    }
+  }, [signOut, t]);
 
   const confirmSignOut = () =>
     Alert.alert(t("mobile.appLock.lock.signOutTitle"), t("mobile.appLock.lock.signOutBody"), [
       { text: t("common.cancel"), style: "cancel" },
-      { text: t("mobile.appLock.lock.signOut"), style: "destructive", onPress: () => void signOutNow(false) },
+      { text: t("mobile.appLock.lock.signOut"), style: "destructive", onPress: () => void signOutNow() },
     ]);
 
   const promptDevice = useCallback(async () => {
@@ -230,7 +223,7 @@ function LockScreen({ leaving, onHeaderLayout }: { leaving: boolean; onHeaderLay
             : t("mobile.appLock.lock.wrongPin"),
         );
       } else if (result === "tooManyAttempts") {
-        await signOutNow(true);
+        await signOutNow();
       } else if (result === "unavailable") {
         setMessage(t("mobile.appLock.lock.pinMissing"));
       } else if (result === "failed") {

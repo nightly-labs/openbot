@@ -1,4 +1,4 @@
-import { isKnownAgentProvider, providerDisplayName } from "@openbot/contracts/agent-providers";
+import { agentHearsAudio, isKnownAgentProvider, providerDisplayName } from "@openbot/contracts/agent-providers";
 import {
   type FileQuoteTarget,
   fileQuoteId,
@@ -90,6 +90,7 @@ import {
   pendingSendMessage,
 } from "./stores/pending-send-store";
 import { createQueueStore } from "./stores/queue-store";
+import { createReadingPlaceStore } from "./stores/reading-place-store";
 import { createReplyJumpStore } from "./stores/reply-jump-store";
 import { createScrollStore } from "./stores/scroll-store";
 import { createSearchStore } from "./stores/search-store";
@@ -1100,6 +1101,26 @@ export function createConversationViewScope(props: ConversationProps) {
     scrollToIndex: (index) => messageVirtualizer.scrollToIndex(index),
     setStickToLatest,
   });
+  const readingPlace = createReadingPlaceStore({
+    identity: () => `${props.server?.id ?? "local"}:${conversationOwnerId(props) ?? ""}`,
+    loaded: () => props.loaded,
+    covered: sideThreadOpen,
+    messageFocusPending: () => {
+      const request = props.messageFocusRequest;
+      return request !== null && request.agentId === props.agent?.id && !handledMessageFocusRequests.has(request);
+    },
+    unreadBoundaryMessageId,
+    scrollElement: () => scrollElement,
+    timelineMessages,
+    timelineIndexById,
+    scrollToIndex: (index) => messageVirtualizer.scrollToIndex(index),
+    followsLatest: () => stickToLatest,
+    leaveLatest,
+    placed: (element) => {
+      updateScrollFade(element);
+      updateUnreadDividerVisibility();
+    },
+  });
   createEffect(chatSearchOpen, (open) => {
     if (open) messageVirtualizer.drawAllRows();
   });
@@ -1159,7 +1180,9 @@ export function createConversationViewScope(props: ConversationProps) {
   createEffect(threadSearchOpen, (open) => {
     if (open && untrack(chatSearchOpen)) closeChatSearch(false);
   });
+  const sidePanelMaximized = () => sidePanelOpen() && sidePanel().maximized;
   const handleChatSearchShortcut = (event: KeyboardEvent) => {
+    if (sidePanelMaximized()) return;
     (sideThreadOpen() ? threadSearch : search).handleChatSearchShortcut(event);
   };
   const threadQueue = createThreadQueue({
@@ -1903,7 +1926,8 @@ export function createConversationViewScope(props: ConversationProps) {
       const threadKey = event.type === "started" ? undefined : threadComposer.releaseImport(event.requestId);
       if (event.type === "started") {
         if (!retried && threadComposer.openDraftKey() !== undefined) {
-          if (threadComposer.claimImport(event.requestId, event.serverId)) importSounds.started(event.requestId);
+          if (threadComposer.claimImport(event.requestId, event.serverId, event.files))
+            importSounds.started(event.requestId);
           return;
         }
         const target = retried?.target ?? currentTarget();
@@ -1972,6 +1996,11 @@ export function createConversationViewScope(props: ConversationProps) {
       if (browserExpandedOpen() && !props.globalOverlayOpen) {
         event.preventDefault();
         setActiveRightPanel("browser");
+        return;
+      }
+      if (sidePanelMaximized()) {
+        event.preventDefault();
+        hideBrowserPanel();
         return;
       }
       if (threadSearchOpen() && sideThreadOpen()) {
@@ -2182,6 +2211,13 @@ export function createConversationViewScope(props: ConversationProps) {
     if (thread.panelThreadId) openPanelThread(thread.panelThreadId);
     flush();
     requestDraftFocus(thread.draftKey);
+  }
+
+  function addThreadPageText(threadId: string, text: string) {
+    const draftKey = threadComposer.sideDraftKey(threadId);
+    if (!draftKey) return;
+    props.threads?.header.onOpen(threadId);
+    addToSideDraft({ draftKey }, (draft) => draftWithPageText(draft, text));
   }
 
   function addPreviewPageText(text: string) {
@@ -2913,6 +2949,7 @@ export function createConversationViewScope(props: ConversationProps) {
     if (!readerLeftLatest && element.scrollHeight - element.scrollTop - element.clientHeight <= 80) {
       stickToLatest = true;
     }
+    readingPlace.remember(element);
   };
   function noteReaderIntent(up: boolean) {
     readerIntent = { up, at: performance.now() };
@@ -3025,6 +3062,12 @@ export function createConversationViewScope(props: ConversationProps) {
       agentId,
       serverId: props.server?.id ?? "local",
       voice: conversationRuntime(props).voice,
+      agent: conversationRuntime(props).agent,
+      hearsAudio: () => {
+        if (actions.composerAnswersPrompt()) return false;
+        const agent = props.agent?.id === agentId ? props.agent : props.agents.find((item) => item.id === agentId);
+        return agent !== undefined && agentHearsAudio(agent, props.modelOptions);
+      },
       submit: (draft, target, submittedSnapshot, voice) =>
         actions.submitMessage(draft, target, submittedSnapshot, voice),
       serverOnline: () => props.server?.kind !== "remote" || props.server.state === "online",
@@ -3194,6 +3237,7 @@ export function createConversationViewScope(props: ConversationProps) {
     toggleSubagentPanel,
     sidePanel,
     sidePanelOpen,
+    sidePanelMaximized,
     setSidePanelMaximized,
     openSidePanelPane,
     toggleSidePanel,
@@ -3280,6 +3324,7 @@ export function createConversationViewScope(props: ConversationProps) {
     replyTarget,
     replyToMessage,
     addPageText,
+    addThreadPageText,
     addPreviewPageText,
     setPageContext,
     setPreviewPageContext,

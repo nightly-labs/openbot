@@ -63,7 +63,7 @@ export const messages = {
   "provider.action.signIn": "Anmelden",
   "provider.action.apiKey": "API-Schlüssel",
   "provider.action.signInWithCode": "Mit Code anmelden",
-  "provider.action.signInMainlandChina": "Mit {site} anmelden (China)",
+  "provider.action.signInWithCodeAt": "Mit Code anmelden ({site})",
   "provider.action.pasteAddress": "Adresse einfügen",
   "provider.aria.download": "{name} herunterladen",
   "provider.aria.cancel": "{name} abbrechen",
@@ -121,6 +121,10 @@ export const messages = {
   "provider.useApp.description":
     "Die Anmeldung bei {name} kehrt zu dem Computer zurück, der sie gestartet hat, und ein Browser-Tab kann sie nicht empfangen. Verbinde {name} in der OpenBot-App. Die App schließt die Anmeldung selbst ab.",
   "provider.useApp.download": "App herunterladen",
+  "provider.region.title": "Wo ist dein {name}-Konto?",
+  "provider.region.description": "Wähle die Website, auf der du dein {name}-Konto erstellt hast.",
+  "provider.region.mainlandChina": "{site} (China)",
+  "provider.region.global": "{site} (global)",
   "provider.picker.noEndpoints": "Noch keine Endpunkte",
   "provider.picker.customCounts": "{endpoints} · {agents}",
   "provider.picker.agentModel": "Agentenmodell",
@@ -336,9 +340,14 @@ export const messages = {
   "provider.settings.suggestions": "Vorschläge",
   "provider.settings.promptSuggestions": "Nächste Nachricht vorschlagen",
   "provider.settings.promptSuggestionsDescription":
-    "Nach einer Antwort von Claude oder Codex zeigt das Eingabefeld einen Vorschlag für die nächste Nachricht. Drücke Tab, um ihn zu übernehmen. Jeder Vorschlag braucht eine weitere kurze Modellanfrage.",
+    "Nach der Antwort eines Agenten kann das Eingabefeld einen Vorschlag für die nächste Nachricht zeigen. Drücke Tab, um ihn zu übernehmen. Jeder Vorschlag braucht eine weitere kurze Modellanfrage.",
   "provider.settings.promptSuggestionsLoadFailed":
     "Die Vorschlagseinstellung dieses Servers konnte nicht geladen werden.",
+  "provider.settings.voice": "Sprache",
+  "provider.settings.voiceAudio": "Sprache als Audio senden",
+  "provider.settings.voiceAudioDescription":
+    "In einem Sprachgespräch hört das Modell deine Aufnahme, nicht nur das Transkript. Die Aufnahme wird mit dem Transkript gesendet, damit das Modell Fehler im Transkript korrigieren kann.",
+  "provider.settings.voiceAudioLoadFailed": "Die Spracheinstellung dieses Servers konnte nicht geladen werden.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Mein Claude-Code-Setup verwenden",
   "provider.settings.claudeUserSetupDescription":

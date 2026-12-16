@@ -219,7 +219,9 @@
 .agent-import-picker-copy {
   display: flex;
   min-width: 0;
+  flex: 1 1 auto;
   flex-direction: column;
+  white-space: normal;
   gap: var(--openbot-space-0-5);
 }
 
@@ -372,7 +374,7 @@ label.agent-import-row:has(input:disabled) {
   height: var(--openbot-icon-sm);
 }
 
-.agent-import-back.ui-button > svg[class~="lucide-arrow-left"]:dir(rtl) {
+.agent-import-back.ui-button > svg[class~="openbot-icon-arrow-left"]:dir(rtl) {
   transform: scaleX(-1);
 }
 

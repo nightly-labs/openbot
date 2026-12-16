@@ -48,6 +48,7 @@ async function main(): Promise<void> {
   await putOptionalSecretSet("HOSTED_ARCHIVE_KEY_SECRET", "B2_WORKER_KEY_ID_EU", "B2_WORKER_APPLICATION_KEY_EU");
   await putOptionalSecret("SERVER_CLAIMS_ADMIN_TOKEN");
   await putOptionalSecretSet("STORE_REVIEW_EMAIL", "STORE_REVIEW_CODE");
+  await putOptionalSecretSet("TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY");
   if (!cloudflareEnvironment) await putOptionalSecret("HOSTED_POOL_ALERT_WEBHOOK_URL");
   await putOptionalSecretSet("SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET", "SLACK_STATE_SECRET");
   await putOptionalSecretSet("SLACK_ROUTE_PRIVATE_JWK", "SLACK_ROUTE_KEY_ID");
@@ -74,6 +75,9 @@ async function main(): Promise<void> {
   });
   await run(wranglerExecutable, ["d1", "migrations", "apply", "APPS_DB", "--remote", ...environmentArgs], {
     label: "Remote apps D1 migrations",
+  });
+  await run(wranglerExecutable, ["d1", "migrations", "apply", "HOST_DB", "--remote", ...environmentArgs], {
+    label: "Remote host D1 migrations",
   });
   await run(wranglerExecutable, ["d1", "migrations", "apply", "SIGNIN_DB", "--remote", ...environmentArgs], {
     label: "Remote sign-in D1 migrations",

@@ -35,6 +35,7 @@ import { useMessageBackdropAction } from "./message-backdrop";
 import { useThreadNearPaymentCard } from "./NearPaymentThreadCard";
 import { classicThreadRows, naturalThreadRows, questionContextRows } from "./narration-rows";
 import { nearWalletApi, useNearPaymentApproval } from "./near-payment-approval";
+import { threadReadingPlaces } from "./reading-places";
 import { useThreadSettingLinkCard } from "./SettingLinkChatCard";
 import { withQuestionContext } from "./stores/scroll-store";
 import { createThreadQuestionCard } from "./ThreadQuestionCard";
@@ -82,6 +83,9 @@ export function ConversationThread() {
     shownSubagentId,
     toggleSubagentPanel,
     browserTabs,
+    channel,
+    canTeachBrowserTask,
+    openBrowserTeach,
   } = useConversationViewScope();
   const remoteChatContent = useRemoteChatContent();
   const backdropAction = useMessageBackdropAction(conversationRuntime(props));
@@ -89,6 +93,7 @@ export function ConversationThread() {
     taskId === undefined ? undefined : props.backgroundWorkSince?.(taskId);
   const { t, errorMessage } = useText();
   const { card: nearPaymentCard } = useNearPaymentApproval(() => nearWalletApi(props.server, props.runtime));
+  const readingPlaces = createMemo(() => threadReadingPlaces(props.server?.id ?? LOCAL_SERVER_ID));
   const [picker, setPicker] = createSignal<HTMLInputElement>();
   const failureToast = (fallback: AppTextKey) => ({
     onError: (error: unknown) => {
@@ -101,15 +106,12 @@ export function ConversationThread() {
   const takeoverShown = () => props.browserTakeover !== undefined || browserTakeoverResolution() !== null;
   const locationAsked = () => browserTabs().some((tab) => tab.permissionRequest !== undefined);
   const hasAttention = createMemo(() => takeoverShown() || locationAsked() || props.prompt !== undefined);
-  const messages = createProjection<AgentMessage[]>(
-    () => {
-      const conversation = props.threads?.conversation;
-      const messages = conversation?.messages.filter((message) => message.questionPrompt?.resolution !== null);
-      return messages ? toAgentMessages(messages, props.agent?.id) : [];
-    },
-    [],
-    { key: "id" },
-  );
+  const convertedMessages = createMemo(() => {
+    const conversation = props.threads?.conversation;
+    const messages = conversation?.messages.filter((message) => message.questionPrompt?.resolution !== null);
+    return messages ? toAgentMessages(messages, props.agent?.id) : [];
+  });
+  const messages = createProjection<AgentMessage[]>(() => convertedMessages(), [], { key: "id" });
   const streamHeld = createTurnStreamHold(() => props.threads?.open?.activeTurnId);
   const shownMessages = createMemo(() =>
     withQuestionContext(
@@ -178,6 +180,11 @@ export function ConversationThread() {
       if (text) threadComposer.setText(threadComposer.openDraftKey(), "");
       openSideQuestion(text);
     };
+  };
+  const teachTask = (threads: ConversationThreads) => {
+    const threadId = threads.open?.id;
+    if (channel || !threadId || !canTeachBrowserTask()) return undefined;
+    return () => void openBrowserTeach(threadId);
   };
   const shownAt = untrack(threadFocusRequest);
   const focusRequest = () => {
@@ -289,6 +296,7 @@ export function ConversationThread() {
           </Show>
           <AgentThreadView
             scrollRef={setThreadScrollElement}
+            readingPlaces={readingPlaces()}
             leaveLatestRequest={threadSearchReveal()}
             failureText={props.server && props.server.kind !== "local" ? remoteAgentError : undefined}
             showFullMessage={(message) =>
@@ -322,6 +330,7 @@ export function ConversationThread() {
               )
             }
             onAttachFiles={current().threads.acceptsFiles ? openPicker : undefined}
+            onTeach={teachTask(current().threads)}
             onSideQuestion={askSideQuestion()}
             voice={threadVoice(threadComposer.openDraftKey())}
             focusRequest={focusRequest()}

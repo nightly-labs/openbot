@@ -13,7 +13,9 @@ import {
   formatCreditCode,
   parseCreditActivity,
   parseCreditRedeemRequest,
+  parseCreditsState,
   parseCreditTransferRequest,
+  personalCreditServer,
 } from "@openbot/contracts/credits";
 import { Effect } from "effect";
 import { createAccountAnalytics } from "../src/server/account-analytics";
@@ -359,6 +361,37 @@ async function harness(welcome: WelcomeStart = "used", now?: () => number) {
     creditEvents,
     sent: () => sent,
   };
+}
+
+async function personalCreditAccess() {
+  const { database, state } = await harness();
+  const personal = async () => {
+    const credits = parseCreditsState(await state(OWNER.id));
+    return credits ? personalCreditServer(credits)?.serverId : undefined;
+  };
+  const shared = await personal();
+  database.exec("UPDATE remote_memberships SET status = 'revoked' WHERE membership_id = 'm-member'");
+  const single = await personal();
+  database.exec(`
+    INSERT INTO remote_hosts(host_id, owner_user_id, name, created_at, updated_at)
+    VALUES ('other-host', '${OWNER.id}', 'Other', 1, 1);
+    INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at)
+    VALUES ('other-member', 'other-host', '${OWNER.id}', 'owner', 'active', 1, 1);
+  `);
+  const multiple = await personal();
+  database.exec(`
+    UPDATE remote_memberships SET status = 'revoked' WHERE membership_id = 'other-member';
+    INSERT INTO remote_owner_transfers(transfer_id, host_id, from_user_id, to_user_id, to_email, status, created_at, expires_at, updated_at)
+    VALUES ('accepted', '${SERVER_ID}', '${MEMBER.id}', '${OWNER.id}', '${OWNER.email}', 'accepted', 1, 3, 2);
+  `);
+  const transferred = await personal();
+  check("a past transfer keeps server and personal credits separate", transferred === undefined, { transferred });
+  check(
+    "only the owner's one private server reports personal credit access",
+    shared === undefined && single === SERVER_ID && multiple === undefined,
+    { shared, single, multiple },
+  );
+  database.close();
 }
 
 async function walletsAndTransfers() {
@@ -1492,6 +1525,7 @@ async function freeMonthlyCredits() {
     { shortMonth, yearInFebruary },
   );
   const { database, credits, deliver, session, state, analytics, creditEvents } = await harness();
+  database.exec("UPDATE billing_d1_capture SET enabled = 1 WHERE id = 1");
   const start = Date.now();
   let clock = start;
   const d1 = sqliteD1(database);
@@ -1534,7 +1568,12 @@ async function freeMonthlyCredits() {
   const year = (await grantRows(OUTSIDER.id))[0];
   check(
     "a paid license gives free credits to its owner, and a trial gives none",
-    first.issued === 2 && (await grantRows(MEMBER.id)).length === 0 && team !== undefined && year !== undefined,
+    first.issued === 2 &&
+      database.prepare("SELECT count(*) AS n FROM billing_d1_changes WHERE table_name = 'credit_grants'").get()?.n ===
+        2 &&
+      (await grantRows(MEMBER.id)).length === 0 &&
+      team !== undefined &&
+      year !== undefined,
     { first, team, year },
   );
   check(
@@ -2234,6 +2273,7 @@ async function creditCodes() {
 
 let passed = false;
 try {
+  await personalCreditAccess();
   await walletsAndTransfers();
   await holdsAndSpending();
   await holdLimits();

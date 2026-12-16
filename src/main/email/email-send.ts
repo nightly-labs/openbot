@@ -49,12 +49,16 @@ export interface ReplyHeaders {
 
 export interface ComposedMessage {
   raw: Buffer;
+  ownCopy: Buffer;
   messageId: string;
   envelope: { from: string; to: string[] };
 }
 
-export type ComposeInput = Pick<EmailSendInput, "from" | "to" | "cc" | "subject" | "text" | "template"> & {
+export type EmailAutoSubmitted = "auto-replied" | "auto-generated";
+
+export type ComposeInput = Pick<EmailSendInput, "from" | "to" | "cc" | "bcc" | "subject" | "text" | "template"> & {
   card?: EmailSignatureCard | null;
+  automatic?: EmailAutoSubmitted | null;
 };
 
 function smtpOptions(access: MailAccess): SMTPTransportOptions {
@@ -202,10 +206,12 @@ export const composeMessage = Effect.fn("EmailSend.compose")(function* (
   const body = yield* htmlBody(input, readPicture);
   const attachments = [...(body?.attachments ?? []), ...files];
   const messageId = `<${randomUUID()}@${domainOf(input.from) || "localhost"}>`;
+  const bcc = input.bcc ?? [];
   const composer = new MailComposer({
     from: { name: account.name, address: input.from },
     to: input.to,
     cc: input.cc,
+    ...(bcc.length > 0 ? { bcc } : {}),
     subject: input.subject,
     text: input.text,
     ...(body ? { html: body.html } : {}),
@@ -213,17 +219,40 @@ export const composeMessage = Effect.fn("EmailSend.compose")(function* (
     messageId,
     ...(reply ? { inReplyTo: reply.inReplyTo, references: reply.references } : {}),
     ...(attachments.length > 0 ? { attachments } : {}),
+    ...(input.automatic ? { headers: { "Auto-Submitted": input.automatic } } : {}),
     xMailer: false,
     disableFileAccess: true,
     disableUrlAccess: true,
   });
-  const raw = yield* Effect.tryPromise({ try: () => composer.compile().build(), catch: () => emailError("server") });
+  const node = composer.compile();
+  const raw = yield* Effect.tryPromise({ try: () => node.build(), catch: () => emailError("server") });
+  const ownCopy =
+    bcc.length > 0
+      ? yield* Effect.tryPromise({
+          try: () => {
+            node.keepBcc = true;
+            return node.build();
+          },
+          catch: () => emailError("server"),
+        })
+      : raw;
   return {
     raw,
+    ownCopy,
     messageId,
-    envelope: { from: input.from, to: [...input.to, ...input.cc] },
+    envelope: { from: input.from, to: uniqueAddresses([...input.to, ...input.cc, ...bcc]) },
   } satisfies ComposedMessage;
 });
+
+function uniqueAddresses(addresses: readonly string[]): string[] {
+  const seen = new Set<string>();
+  return addresses.filter((address) => {
+    const key = address.trim().toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 
 interface PoolOptions extends SMTPPool.Options {
   idleTimeout: number;

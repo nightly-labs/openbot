@@ -49,6 +49,9 @@ function developmentSecret(): string {
   return randomBytes(32).toString("hex");
 }
 
+const TURNSTILE_TEST_SITE_KEY = "1x00000000000000000000AA";
+const TURNSTILE_TEST_SECRET_KEY = "1x0000000000000000000000000000000AA";
+
 export function createDevelopmentDefaults(): Record<string, string> {
   const tickets = createDevelopmentTicketKeyPair();
   return {
@@ -63,6 +66,8 @@ export function createDevelopmentDefaults(): Record<string, string> {
     EMAIL_SMTP_PASSWORD: "",
     SKILLS_ADMIN_TOKEN: developmentSecret(),
     SITE_REPORT_HASH_SECRET: developmentSecret(),
+    TURNSTILE_SITE_KEY: TURNSTILE_TEST_SITE_KEY,
+    TURNSTILE_SECRET_KEY: TURNSTILE_TEST_SECRET_KEY,
     COMPANY_SIGN_IN_SECRET: developmentSecret(),
     REMOTE_AUTH_WEBHOOK_SECRET: developmentSecret(),
     REMOTE_TICKET_PRIVATE_JWK: tickets.privateJwk,
@@ -123,15 +128,19 @@ export function setDevelopmentOverrides(
   }
 }
 
-const ADDED_SECRET_NAMES = ["COMPANY_SIGN_IN_SECRET"] as const;
+const ADDED_DEFAULTS: Record<string, () => string> = {
+  COMPANY_SIGN_IN_SECRET: developmentSecret,
+  TURNSTILE_SITE_KEY: () => TURNSTILE_TEST_SITE_KEY,
+  TURNSTILE_SECRET_KEY: () => TURNSTILE_TEST_SECRET_KEY,
+};
 
 function addMissingSecrets(paths: DevelopmentStatePaths, state: DevelopmentState): DevelopmentState {
-  if (ADDED_SECRET_NAMES.every((name) => state.defaults[name])) return state;
+  if (Object.keys(ADDED_DEFAULTS).every((name) => state.defaults[name])) return state;
   const lock = acquireStateLock(paths.lock);
   try {
     const current = readStateIfPresent(paths.state) ?? state;
     const defaults = { ...current.defaults };
-    for (const name of ADDED_SECRET_NAMES) defaults[name] ||= developmentSecret();
+    for (const [name, create] of Object.entries(ADDED_DEFAULTS)) defaults[name] ||= create();
     const next: DevelopmentState = { ...current, defaults };
     publishState(paths.state, next);
     return next;

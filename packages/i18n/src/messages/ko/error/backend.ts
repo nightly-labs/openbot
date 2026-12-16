@@ -290,6 +290,7 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "헤더 이름에는 공백이나 : ( ) / 같은 기호를 쓸 수 없어요. Authorization 같은 이름을 쓰고 키나 토큰은 값에 넣어 주세요.",
   "error.backend.mcpServerNoAnswer": "서버가 {seconds}초 안에 응답하지 않았어요.",
+  "error.backend.mcpServerNoAnswerWithOutput": "서버가 {seconds}초 안에 응답하지 않았어요. 출력: {detail}",
   "error.backend.mcpSignInNotAccepted": "서버가 해당 로그인을 수락하지 않았어요.",
   "error.backend.mcpSignInGrantRefused":
     "서버가 로그인을 받아들이지 않았습니다. 다시 로그인하세요. 문제가 계속되면 계정이 이 앱과 같은 사이트 또는 리전에 있는지 확인하세요.",
@@ -415,6 +416,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "이 폴더는 그곳으로 옮길 수 없어요.",
   "error.backend.dashboardCardLimit": "대시보드에는 카드를 {limit}개까지만 둘 수 있어요.",
   "error.backend.dashboardCardGone": "카드가 없거나 이미 삭제되었어요.",
+  "error.backend.customWidgetLimit": "이 서버에는 홈 화면 위젯을 {limit}개까지만 저장할 수 있습니다.",
+  "error.backend.customWidgetGone": "위젯이 없거나 이미 삭제되었습니다.",
+  "error.backend.customWidgetPictureGone": "위젯 사진이 없거나 이미 바뀌었습니다.",
   "error.backend.dashboardCardSize": "카드를 이 크기로 할 수 없어요.",
   "error.backend.dashboardChart": "카드의 차트가 올바르지 않아요.",
   "error.backend.dashboardContent": "카드 제목이나 내용이 비어 있거나 너무 길어요.",

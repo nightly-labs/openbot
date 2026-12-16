@@ -145,6 +145,15 @@ export const MicrophoneBlocked: Story = {
   args: { muted: true, error: "OpenBot cannot use the microphone. Allow it in System Settings." },
 };
 
+export const NotUnderstood: Story = {
+  args: {
+    talkMode: "open",
+    error:
+      "OpenBot could not understand this recording. Speak again, or check the language and the speech recognition model in Settings → Voice.",
+    onOpenVoiceSettings: fn(),
+  },
+};
+
 export const ServerOffline: Story = {
   args: {
     phase: "offline",

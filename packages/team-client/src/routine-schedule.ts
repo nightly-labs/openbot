@@ -9,6 +9,8 @@ import { sourceText } from "@openbot/i18n/source";
 const MINIMUM_INTERVAL_MS = ROUTINE_MINIMUM_INTERVAL_MINUTES * 60_000;
 const MAX_SEARCH_DAYS = 366 * 5;
 const formatterCache = new Map<string, Intl.DateTimeFormat>();
+const ZONED_PARTS_LIMIT = 20_000;
+const zonedPartsCache = new Map<string, Map<number, Readonly<CalendarParts>>>();
 
 interface CalendarParts {
   year: number;
@@ -289,7 +291,21 @@ function zonedDateTimeCandidates(parts: CalendarParts, timezone: string): Date[]
   return result.sort((left, right) => left.getTime() - right.getTime());
 }
 
-function zonedParts(date: Date, timezone: string): CalendarParts {
+function zonedParts(date: Date, timezone: string): Readonly<CalendarParts> {
+  const instant = date.getTime();
+  let known = zonedPartsCache.get(timezone);
+  const cached = known?.get(instant);
+  if (cached) return cached;
+  const parts = formattedZonedParts(date, timezone);
+  if (!known || known.size >= ZONED_PARTS_LIMIT) {
+    known = new Map();
+    zonedPartsCache.set(timezone, known);
+  }
+  known.set(instant, parts);
+  return parts;
+}
+
+function formattedZonedParts(date: Date, timezone: string): CalendarParts {
   let formatter = formatterCache.get(timezone);
   if (!formatter) {
     formatter = new Intl.DateTimeFormat("en-US", {

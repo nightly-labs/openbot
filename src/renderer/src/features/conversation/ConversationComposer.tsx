@@ -72,6 +72,7 @@ import { reportErrorBanner, reportNotification } from "../../error-reports";
 import { deviceSendShortcut, sendShortcutAriaKey, sendShortcutHintKey } from "../../send-shortcut-preference";
 import { readableAgentError } from "../agents/agent-error-text";
 import { customProviderRestartMessage } from "../custom-providers/custom-provider-restart";
+import { screenAskForChat } from "../screen-ask/screen-ask-preference";
 import { speechReading } from "../speech/speech-playback";
 import { stopSpokenReply } from "../speech/speech-replies";
 import { ConversationBrowserTabNotice } from "./ConversationBrowserTabNotice";
@@ -198,6 +199,7 @@ export function ConversationComposer() {
   const [skillPickerRequest, setSkillPickerRequest] = createSignal(0);
   const pickSkill = () => (channel ? undefined : () => setSkillPickerRequest((current) => current + 1));
   const teachTask = () => (channel || !canTeachBrowserTask() ? undefined : () => void openBrowserTeach());
+  const askScreen = () => (channel ? undefined : screenAskForChat(props.server?.id, props.agent?.id));
   const askSideQuestion = () => {
     if (channel || !sideQuestionAvailable()) return undefined;
     return () => {
@@ -207,8 +209,6 @@ export function ConversationComposer() {
       openSideQuestion(text);
     };
   };
-  const openVoiceConversation = () =>
-    voiceConversationAvailable() && !voiceConversationOpen() ? toggleVoiceConversation : undefined;
   const callVoice = (): ComposerSendVoice | undefined => {
     if (!(props.agent || channel) || !voiceConversationAvailable() || voicePhase() === "recording") return undefined;
     return voiceConversationOpen() ? "end" : "start";
@@ -221,6 +221,7 @@ export function ConversationComposer() {
       upload.files.map((file, index) => ({
         key: `${upload.requestId}:${index}`,
         uploadId: upload.requestId,
+        preview: file.preview,
         name: file.name,
         size: file.size,
         sent: upload.files.length === 1 ? upload.sent : null,
@@ -1079,10 +1080,10 @@ export function ConversationComposer() {
               }
               attachDisabled={attachmentBusy()}
               onAttach={openAttachmentPicker}
+              onAskScreen={askScreen()}
               onPickSkill={pickSkill()}
               onTeach={teachTask()}
               onSideQuestion={askSideQuestion()}
-              onVoice={openVoiceConversation()}
               newChat={newChatMenuItem()}
             />
             <div class="composer-primary-actions">

@@ -1,8 +1,9 @@
 # Session truth copy
 
-Status: read phase. `SESSION_TRUTH_MODE` is `read` in production and `off` in `env.preview` and
-`env.test`. `SESSION_TRUTH_SOURCE` is `d1` everywhere. `ACTIVITY_TRUTH_MODE` is `object` in
-production (from 2026-12-12, `off` before) and `env.test`, and `off` in `env.preview` (see [Activity truth](#activity-truth)).
+Status: object source. `SESSION_TRUTH_MODE` is `read` in production and `off` in `env.preview` and
+`env.test`. `SESSION_TRUTH_SOURCE` is `object` in production (from 2026-12-12, `d1` before) and `d1`
+in `env.preview` and `env.test`. `ACTIVITY_TRUTH_MODE` is `object` in production (from 2026-12-12,
+`off` before) and `env.test`, and `off` in `env.preview` (see [Activity truth](#activity-truth)).
 With `SESSION_TRUTH_SOURCE` `d1`, D1 stays the source of truth in every mode. In `read` mode, the
 object can give the answer of the access-token check, and D1 gives every other answer. Step 5.4 of
 the D1 load plan. With `SESSION_TRUTH_SOURCE` `object`, the object is the source of truth for each
@@ -193,7 +194,8 @@ session ticket and the session start use the object only through `TICKET_TRUTH_M
 The object answer has the profile fields, so a valid read makes no D1 statement. When the last use
 in the object is from an earlier UTC day, the read also updates `last_used_at` in D1 and touches the
 object. So in read mode, D1 and the object each write the last use at most once a day. A sampled read is checked against the D1 primary
-(`read.verified` and `diff.read.*`). Sessions that changed in the last 60 s are skipped.
+(`read.verified` and `diff.read.*`). Sessions that changed in the last 120 s (the change list bound of the
+session cache) are skipped.
 
 With `TRUTH_LOCAL_CACHE` `on`, a valid object answer is kept in the Cache API of the location for
 at most 60 s. See [Local answer cache](host-truth-shadow.md#local-answer-cache).
@@ -237,7 +239,25 @@ write for each session each day.
 A revoke reaches the object before the response: the auth repository, sign-out, an owner transfer,
 a hosted server claim or delete, and a company sign-in all wait for the sync. When the sync fails,
 the Worker marks the user stale, and the outbox and the change-list cron repair it. So a revoke
-takes effect in at most 60 s, and the existing auth-event path tells the clients.
+takes effect in at most 120 s (the change list bound of the session cache), and the existing auth-event path tells the clients.
+
+### Fewer object reads
+
+These rules decrease the calls to the object and add no time before a revoke takes effect:
+
+- When a check by session token reads the object, the Worker keeps the answer under the token key
+  and also under the session key. So a next check by access token of the same session uses the
+  cache. The cache checks each entry against the session and the user (not against the key), so the
+  second key has the same invalidation as the first.
+- When two or more checks in one isolate read the same session of the same user at the same time,
+  they share one object read. The Worker removes the shared read when it settles, and it shares a
+  read for at most 2 s. A check that starts after that reads the object again. The read again after
+  a repair is never shared. Only a check with a cache mark shares a read. A strict check, such as
+  the check of an account write, has no cache mark: it always makes its own object read, so it sees
+  a revoke that a shared read in flight started before.
+- `POST /v2/remote/sessions/` finds the owner of the caller token from the session check of the same
+  request when that check read the object. When the session cache answered the check, the route
+  reads the object as before.
 
 ### Backfill and check before the switch
 
@@ -269,7 +289,8 @@ prune and the support queries read D1 as before. D1 has each write in this step.
 
 - A user with more than 500 open web sessions: the snapshot has the newest 500, so an older session
   is `missing` in the object and gets 401. The snapshot keeps the open sessions first.
-- The ticket truth (`TICKET_TRUTH_MODE`) and the session start keep their own path.
+- The ticket truth (`TICKET_TRUTH_MODE`) and the session start keep their own path. The `/v1/live`
+  ticket uses the same ticket truth as the HTTP ticket route.
 
 ## Activity truth
 
@@ -385,7 +406,7 @@ made or revoked in the last 60 s are skipped. The object counts each difference 
 
 `diff.*` and the failure kinds are written at once. The other counts collect in the isolate. With
 `TRUTH_COUNTER_SINK` `d1`, the isolate writes them by the `*/1` cron or by the next count after
-300 s. With `object`, it sends them to the counter sink after 60 s (see
+300 s. With `object`, it sends them to the counter sink after 300 s (see
 [Counter sink](#counter-sink)). Read them with a read-only query:
 
 ```sql
@@ -408,7 +429,7 @@ same object (see [host truth counter sink](host-truth-shadow.md#counter-sink)).
 | Value | Effect |
 | --- | --- |
 | `d1` (`preview`) | Each isolate writes its counts to D1 with one upsert. This is the earlier behaviour. |
-| `object` (production since 2026-12-05, and `test`) | Each isolate sends its counts to the sink after 60 s, or by the `*/1` cron. The sink adds them and writes all of them to D1 with one batch about once a minute (alarm). |
+| `object` (production since 2026-12-05, and `test`) | Each isolate sends its counts to the sink after 300 s, or by the `*/1` cron. The sink adds them and writes all of them to D1 with one batch about once a minute (alarm). |
 
 - The sink uses the same upsert SQL and the same tables (`session_truth_counters`,
   `host_truth_differences`), so the gate queries do not change.

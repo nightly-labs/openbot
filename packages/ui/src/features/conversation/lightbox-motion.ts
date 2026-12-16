@@ -108,6 +108,7 @@ export function createTileMotion() {
     tiles.delete(tile);
   };
   return {
+    has: (tile: HTMLElement) => tiles.has(tile),
     hide(tile: HTMLElement, duration: number) {
       settle(tile);
       const animation = tile.animate([{ opacity: 1 }, { opacity: 0 }], {
@@ -117,9 +118,9 @@ export function createTileMotion() {
       });
       tiles.set(tile, { animations: [animation] });
     },
-    recede(tile: HTMLElement, from: DOMRect, instant: boolean) {
+    recede(tile: HTMLElement, from: DOMRect, instant: boolean, bounds?: DOMRect) {
       settle(tile);
-      const shift = tileShift(from, tile.getBoundingClientRect());
+      const shift = tileShift(from, bounds ?? tile.getBoundingClientRect());
       const { fade, move } = tileKeyframes(shift);
       const timing = (motion: { duration: number; easing: string }): KeyframeAnimationOptions => ({
         ...motion,

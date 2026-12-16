@@ -40,6 +40,7 @@ const config: KnipConfig = {
     "browser-harness",
     "vm_stat",
     "dbus-run-session",
+    "dbus-daemon",
     "xcode-select",
     "sips",
     "iconutil",
@@ -101,6 +102,9 @@ const config: KnipConfig = {
     },
     "apps/browser-extension": {
       entry: ["src/x-content.ts"],
+    },
+    "apps/obsidian-plugin": {
+      entry: ["src/main.ts", "styles.css", "adapters/**/*.ts"],
     },
     "apps/site-router": {
       project: ["src/**/*.ts"],

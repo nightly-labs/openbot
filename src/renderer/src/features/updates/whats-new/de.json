@@ -1,5 +1,75 @@
 [
   {
+    "version": "0.90.0",
+    "date": "2026-12-15",
+    "notices": [
+      "Aktualisiere deinen verbundenen Server auf 0.90.0, um die neuen Serverfunktionen zu nutzen.",
+      "Wenn du Meta Ads schon einmal verbunden hast, verbinde Meta Ads erneut."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Agenten können auf der E-Mail-Seite mit deinen E-Mails arbeiten. Sie finden, lesen, sortieren und beantworten E-Mails, und du drückst auf Senden, bevor eine E-Mail verschickt wird.",
+          "Workflows können bei einer neuen E-Mail starten und sie beantworten. Die Vorlage „Neue E-Mails beantworten“ speichert jede Antwort als Entwurf, den du prüfen kannst.",
+          "Agenten auf einem verbundenen Server können deinen eigenen Computer nutzen. Schalte „Diesen Computer mit Agenten teilen“ unter Servereinstellungen › Allgemein ein.",
+          "Agenten auf einem verbundenen Server können auch die Computersteuerung auf deinem geteilten Computer nutzen. Sie fragen dich vorher um Erlaubnis, und „Alle Computersteuerung stoppen“ in der Menüleiste stoppt sie.",
+          "Schalte in den Einstellungen eines Agenten „Meldet sich selbst“ ein. Der Agent sieht viermal am Tag nach, was deine Aufmerksamkeit braucht, und schreibt nur, wenn er etwas findet.",
+          "In einer Sprachunterhaltung kann OpenBot deine Aufnahme an ein Modell senden, das Audio hören kann. Schalte „Sprache als Audio senden“ für den Anbieter unter Servereinstellungen › Anbieter ein."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agenten führen Hintergrundarbeit in eigenen Threads aus. Die Antwort eines Threads erscheint sofort im Hauptchat.",
+          "Ein Chat und jeder Thread-Tab merken sich deine Leseposition, wenn du zu einem anderen Chat wechselst und zurückkommst.",
+          "Ein Codex-Agent mit OpenAI-Anmeldung erstellt die Zusammenfassung eines langen Chats, während er arbeitet. Du wartest deshalb nicht mehr auf „Kontext wird komprimiert“.",
+          "Ein Agent kann die Computersteuerung in einem Aufgaben-Thread und in einer Abzweigung nutzen, wie in seinem eigenen Chat.",
+          "Du kannst das Hauptfenster bis auf 380 px schmal machen. Unter 721 px zeigt es die Agentenliste oder den Chat."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Die Computersteuerung lässt deine Fenster dort, wo sie sind, und der Cursor des Agenten bewegt sich natürlicher.",
+          "In einem langen Chat im Webclient wird eine Antwort flüssig gestreamt.",
+          "Unter Windows friert die App nicht mehr einige Sekunden alle paar Minuten ein, wenn du viele Gemini-Konten hast."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.89.0",
+    "date": "2026-12-13",
+    "notices": ["Aktualisiere deinen verbundenen Server auf 0.89.0, um die neuen Serverfunktionen zu nutzen."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Stelle einem Agenten eine Frage zu einem Teil deines Bildschirms. Drücke Option+Space auf dem Mac oder Alt+Q unter Windows oder Linux, wähle einen Bereich aus und tippe oder diktiere deine Frage.",
+          "Dashboard-Seiten. Bitte einen Agenten, eine Seite mit Zahlen, Diagrammen, Tabellen und Schaltflächen zu erstellen, und veröffentliche sie im Web, wenn du willst.",
+          "Nachdem ein Claude- oder Codex-Agent geantwortet hat, kann das Nachrichtenfeld eine vorgeschlagene nächste Nachricht zeigen. Drücke Tab, um sie zu verwenden.",
+          "Codex-Agenten auf GPT-6.3 Astra können den Modus „Dauerhaft“ nutzen, um an einer langen Aufgabe weiterzuarbeiten, ohne eine neue Nachricht von dir.",
+          "Du kannst den lokalen Standardserver löschen und innerhalb von 30 Tagen wiederherstellen."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Verbundene Server verbinden sich schneller, auch nach einer Trennung, und senden weniger Daten.",
+          "Die Seitenleiste zeigt für jeden Anbieter einen Nutzungsring. Wähle einen Ring, um Kontolimits und Zurücksetzzeiten zu vergleichen."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Stoppen beendet jetzt einen Claude-Agenten, der an einem langen Schritt arbeitet, samt seinen wartenden Nachrichten.",
+          "Gemini fordert dich nach einem kurzen Netzwerkausfall nicht mehr zur erneuten Anmeldung auf."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.88.0",
     "date": "2026-12-10",
     "notices": ["Aktualisiere deinen verbundenen Server auf 0.88.0, um die neuen Serverfunktionen zu nutzen."],

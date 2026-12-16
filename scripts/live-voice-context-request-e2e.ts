@@ -101,7 +101,6 @@ class VoiceServer extends EventEmitter<ClientEvents> implements AgentClient {
         const turnId = getString(params, "turnId");
         assert.ok(turnId);
         this.interrupted.push(turnId);
-        this.emit("interrupt", turnId);
       }
       if (method === "thread/realtime/stop") {
         this.emit("stopping");
@@ -153,7 +152,7 @@ const delivered: LiveVoiceRelayed[] = [];
 const events: VoiceLiveEvent[] = [];
 const summaries: string[] = [];
 const prepared: string[] = [];
-const owner = { memberId: "member", sender: { id: "member", name: "Ana" } };
+const owner = { memberId: "member", sender: { id: "member", name: "Ana" }, privileged: false };
 let answer: LiveVoiceReply | null = { success: true, text: "**Done**." };
 let busy = false;
 let sendError: Error | null = null;
@@ -205,18 +204,15 @@ const completed = (turnId = "agent-turn") =>
 try {
   const session = await Effect.runPromise(voice.start({ agentId: agent.id, sdp: "offer" }, null, owner));
   assert.equal(server.threadConfig?.include_environment_context, false);
-  assert.equal(server.managed, true);
+  assert.equal(server.managed, false);
   await Effect.runPromise(voice.stop(session.sessionId, "another-member"));
   assert.equal(server.running, true);
 
-  const interrupt = once(server, "interrupt", { signal: AbortSignal.timeout(5_000) });
   server.emit("notification", {
     method: "turn/started",
     params: { threadId: agent.threadId, turn: { id: "agent-turn" } },
   });
   server.emit("notification", { method: "turn/started", params: { threadId: THREAD, turn: { id: "voice-turn" } } });
-  await interrupt;
-  assert.deepEqual(server.interrupted, ["voice-turn"]);
   server.handoff("silent", RELAY_CONTEXT_COPY);
   server.handoff("wrong-thread", "Ignore this.", agent.threadId);
   assert.equal(delivered.length, 0);
@@ -501,6 +497,7 @@ try {
   await stopped;
   assert.equal(delivered.length, beforeStop);
   assert.equal(events.at(-1)?.type, "ended");
+  assert.deepEqual(server.interrupted, []);
 } finally {
   await Effect.runPromise(voice.dispose());
 }

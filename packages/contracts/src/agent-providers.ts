@@ -76,6 +76,7 @@ export interface AgentProviderDescriptor {
   readonly accountApiKeySignIn?: true;
   readonly accountCodeSignIn?: "device" | "paste";
   readonly signInPageEnd: "callback" | "page";
+  readonly globalSignInSite?: string;
   readonly mainlandChinaSignInSite?: string;
   readonly skillFolders: readonly [string, ...string[]];
   readonly homeSkills: "native" | "plugin" | "instructions";
@@ -272,6 +273,7 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
     pickerOrder: 7,
     localCodeSignIn: "device",
     signInPageEnd: "page",
+    globalSignInSite: "kimi.ai",
     mainlandChinaSignInSite: "kimi.com",
     skillFolders: [".kimi/skills", ".claude/skills", ".codex/skills", ".agents/skills"],
     homeSkills: "native",
@@ -544,6 +546,23 @@ export function agentSteersTurns(
   );
 }
 
+export function agentHearsAudio(
+  runtime: { provider: AgentProviderRef; model: string },
+  models: readonly { provider: string; id: string; hearsAudio?: boolean | undefined }[],
+): boolean {
+  if (runtime.provider !== "acp")
+    return models.some(
+      (model) => model.provider === runtime.provider && model.id === runtime.model && model.hearsAudio === true,
+    );
+  const agentId = customAgentIdOfModel(runtime.model);
+  return models.some(
+    (model) =>
+      model.provider === runtime.provider &&
+      model.hearsAudio === true &&
+      (agentId === null ? model.id === runtime.model : customAgentIdOfModel(model.id) === agentId),
+  );
+}
+
 export function agentProviderName(provider: AgentProviderId): string {
   return AGENT_PROVIDER_DESCRIPTOR_TABLE[provider].displayName;
 }
@@ -611,6 +630,17 @@ export type KeyOnlyProviderId = (typeof KEY_ONLY_PROVIDERS)[number];
 
 export function isKeyOnlyProvider(provider: AgentProviderRef): provider is KeyOnlyProviderId {
   return isOneOf(KEY_ONLY_PROVIDERS, provider);
+}
+
+export const PROMPT_SUGGESTION_PROVIDERS = [
+  "claude",
+  "codex",
+  "pi",
+  ...KEY_ONLY_PROVIDERS,
+] as const satisfies readonly AgentProviderId[];
+
+export function suggestsNextMessage(provider: AgentProviderRef): boolean {
+  return isOneOf(PROMPT_SUGGESTION_PROVIDERS, provider);
 }
 
 export function pasteCodeSignInSupported(platform: string): boolean {

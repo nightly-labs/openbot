@@ -42,6 +42,7 @@ function accountDeletionRemote(database: D1Database, remote: DeletionControlPlan
 
 export function createAccountDeletion(input: {
   database: D1Database;
+  hosts: D1Database;
   repository: Pick<D1AuthRepository, "closeAccount">;
   remote: () => DeletionControlPlane;
   avatars: R2Bucket | null;
@@ -50,8 +51,9 @@ export function createAccountDeletion(input: {
   const avatars = input.avatars;
   return new AccountDeletion({
     database: input.database,
+    hosts: input.hosts,
     now: Date.now,
-    remote: () => accountDeletionRemote(input.database, input.remote()),
+    remote: () => accountDeletionRemote(input.hosts, input.remote()),
     closeAccount: (userId, at) => input.repository.closeAccount(userId, at),
     removeAvatar: (userId, avatarUrl) => (avatars ? deleteStoredAvatar(avatars, userId, avatarUrl) : Effect.void),
     profileChanged: input.profileChanged,

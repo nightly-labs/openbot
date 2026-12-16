@@ -23,7 +23,7 @@ const HOST_TOKEN_LIMIT = 512;
 const REQUEST_BODY_LIMIT = 1024;
 
 export const GOOGLE_APPS_PAID_SQL = `SELECT COALESCE(SUM(charged_tenths), 0) AS tenths FROM credit_holds
-  WHERE job_id >= ?1 AND job_id < ?2 AND +server_id = ?3 AND status = 'charged'`;
+  WHERE job_id >= ?1 AND job_id < ?2 AND COALESCE(server_id, via_server_id) = ?3 AND status = 'charged'`;
 
 interface GoogleAppsReceiptInput {
   hostId: string;
@@ -34,6 +34,7 @@ interface GoogleAppsReceiptInput {
 
 export interface GoogleAppsCreditsOptions {
   database: D1Database;
+  hosts?: D1Database;
   billing: D1Database;
   now: () => number;
   receipt: (input: GoogleAppsReceiptInput) => Effect.Effect<string, RemoteFailure>;
@@ -114,9 +115,8 @@ export class GoogleAppsCreditsService {
   ): Effect.fn.Return<GoogleAppsCredits, Failure> {
     yield* this.#requireOpenMonth(request.month);
     const jobId = `${googleAppsJobPrefix(serverId, request.month)}${request.requestId}`;
-    const held = yield* this.#spending.hold({
+    const held = yield* this.#spending.holdForServer(serverId, {
       jobId,
-      wallet: { serverId },
       actorUserId: null,
       modelId: GOOGLE_APPS_MODEL_ID,
       credits: request.credits,

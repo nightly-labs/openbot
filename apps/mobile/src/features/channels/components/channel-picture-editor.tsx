@@ -9,10 +9,6 @@ import {
 import * as Crypto from "expo-crypto";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import type { LucideIcon } from "lucide-react-native";
-import ImagePlus from "lucide-react-native/icons/image-plus";
-import RotateCcw from "lucide-react-native/icons/rotate-ccw";
-import Trash2 from "lucide-react-native/icons/trash";
 import { type ReactNode, useRef, useState } from "react";
 import { View } from "react-native";
 import { ChoiceCell, HUE_LABELS } from "@/features/agents/components/agent-appearance-picker";
@@ -22,6 +18,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { pickAvatarPhoto } from "@/shared/lib/pick-avatar-photo";
 import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
+import { ImagePlus, type OpenBotIcon, RotateCcw, Trash2 } from "@/shared/ui/icons";
 import { CHANNEL_ICONS, DEFAULT_CHANNEL_ICON_HUE, knownChannelIcon } from "../model/channel-icons";
 import type { MobileChannelStore } from "../model/channel-store";
 import { ChannelAvatar, ChannelIconTile } from "./channel-avatar";
@@ -208,7 +205,7 @@ function IconAction({
   small = false,
 }: {
   label: string;
-  icon: LucideIcon;
+  icon: OpenBotIcon;
   disabled: boolean;
   onPress: () => void;
   small?: boolean;

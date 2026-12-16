@@ -163,6 +163,7 @@ export const messages = {
   "chat.marker.openRoutine": "ルーティン {name} を開く",
   "chat.marker.openRoutineThread": "スレッドを開く",
   "chat.marker.openRoutineThreadOf": "{name} のスレッドを開く",
+  "chat.marker.openThread": "スレッド {name} を開く",
   "chat.marker.unavailable": "利用不可",
   "chat.marker.contextReset": "新しいチャットを開始しました",
   "chat.marker.instructionsView": "表示",
@@ -210,6 +211,10 @@ export const messages = {
   "chat.marker.marketplaceSuggestion": "マーケットプレイスのアプリを提案しました",
   "chat.marker.settingLink": "設定を表示しました",
   "chat.marker.dashboardPage": "ダッシュボードのページを表示しました",
+  "chat.marker.customWidgetCreated":
+    "ホーム画面ウィジェット「{name}」を作成しました。スマートフォンで OpenBot を開いて追加してください。",
+  "chat.marker.customWidgetUpdated":
+    "ホーム画面ウィジェット「{name}」を変更しました。スマートフォンに変更が表示されます。",
   "chat.dashboardPage.created": "ダッシュボードの新しいページ",
   "chat.dashboardPage.updated": "更新されたダッシュボードのページ",
   "chat.dashboardPage.shown": "ダッシュボードのページ",

@@ -52,6 +52,7 @@ import { D1AuthRepository } from "./d1-auth-repository";
 import { withD1ReplicaReads } from "./d1-request-session";
 import { runApiEffect } from "./effect-runtime";
 import { hostCopySinkName } from "./host-copy-sink-shard";
+import { hostD1WriteTruth } from "./host-d1";
 import { HostListCopy, type HostListCopyReply } from "./host-list-copy";
 import { outboxRetriesSpent, outboxRetryAt } from "./host-truth-outbox";
 import { OBJECT_RESTORE_RESTART, type ObjectRestorePoint, objectRestorePoint } from "./object-restore-point";
@@ -359,15 +360,19 @@ export class AccountLive extends DurableObject<WorkerBindings> {
             activity: sessionActivity(this.env, (work) =>
               this.ctx.waitUntil(runApiEffect(work).catch(() => undefined)),
             ),
+            hostTruth: hostD1WriteTruth(this.env),
           })
-        : new D1AuthRepository(this.env.DB);
+        : new D1AuthRepository(this.env.DB, { hostTruth: hostD1WriteTruth(this.env) });
     return this.#auth;
   }
 
   #remoteControlPlane(): RemoteControlPlane {
     this.#remote ??= new RemoteControlPlane(requireWorkerBindings(this.env), {
       schedule: (work) => this.ctx.waitUntil(runApiEffect(work).catch(() => undefined)),
-      ticketTruth: null,
+      localTicketAccount: {
+        owns: (userId) => this.env.ACCOUNT_LIVE?.idFromName(userId).equals(this.ctx.id) ?? false,
+        read: (input, now) => this.#sessionTruth().ticketRead(input, now),
+      },
     });
     return this.#remote;
   }

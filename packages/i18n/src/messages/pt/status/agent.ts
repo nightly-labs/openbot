@@ -9,6 +9,8 @@ export const messages = {
   "status.agent.instructionsChanged": "Atualizou suas instruções",
   "status.agent.modelSwitchedForLimit": "Limite de uso atingido. O modelo mudou para {model}.",
   "status.agent.modelReturnedAfterLimit": "O limite de uso terminou. O modelo voltou para {model}.",
+  "status.agent.modelTriedAfterLimit":
+    "O modelo voltou para {model} para tentar de novo. O provedor não mostrou se o limite de uso terminou.",
   "status.agent.routineSkippedRunOpen": "Pulada: a última execução ainda não tinha terminado",
   "status.agent.routineSkippedUsageLimit": "Pulada: o limite de uso foi atingido",
   "status.agent.modelSwitchedForError": "Erro do provedor. O modelo mudou para {model}.",
@@ -113,6 +115,7 @@ export const messages = {
   "status.agent.skillUsing": "Usando a habilidade {name}…",
   "status.agent.backdropSetting": "Mudando o fundo…",
   "status.agent.dashboardUpdating": "Atualizando o Painel…",
+  "status.agent.widgetUpdating": "Atualizando um widget da tela de início…",
   "status.agent.skillReading": "Lendo uma habilidade…",
   "status.agent.toolStepFailed":
     "Uma etapa de ferramenta falhou; revisando o resultado e decidindo o que tentar em seguida…",
@@ -183,4 +186,6 @@ export const messages = {
   "status.agent.gmailSend.textVersion": "Os apps de e-mail que mostram só texto simples mostram esta versão:",
   "status.agent.gmailSend.send": "Enviar e-mail",
   "status.agent.gmailSend.cancel": "Não enviar",
+  "status.agent.gmailSend.sendAlways": "Enviar e não perguntar de novo",
+  "status.agent.gmailSend.automaticTitle": "Enviando este e-mail",
 } as const satisfies PartialTranslation<typeof source>;

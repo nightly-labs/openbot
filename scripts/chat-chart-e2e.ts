@@ -258,26 +258,43 @@ function checkSamples(check: (name: string, passed: boolean, detail: unknown) =>
   );
 }
 
-async function checkMobileTables(check: (name: string, passed: boolean, detail: unknown) => void): Promise<void> {
+async function checkMobileCharts(check: (name: string, passed: boolean, detail: unknown) => void): Promise<void> {
   const { parseChatMarkdownDocument } = await import("../apps/mobile/src/features/chat/model/chat-markdown-parser");
-  const { withChatChartTables } = await import("../apps/mobile/src/features/chat/model/chat-chart-table");
+  const { chatChartSource, chatChartTable, chatChartTableTokens, closedChatChart } = await import(
+    "../apps/mobile/src/features/chat/model/chat-chart-table"
+  );
   const formatNumber = (value: number) => new Intl.NumberFormat("en").format(value);
-  const closed = withChatChartTables(parseChatMarkdownDocument(fenced(SAMPLES.pie)), formatNumber);
-  const open = withChatChartTables(parseChatMarkdownDocument(["```chart", ...SAMPLES.pie].join("\n")), formatNumber);
-  const typedFence = withChatChartTables(parseChatMarkdownDocument("```gauge\nvalue,max\n73,100\n```"), formatNumber);
-  const table = closed.find((token): token is Tokens.Table => token.type === "table");
+  const codeOf = (markdown: string) =>
+    parseChatMarkdownDocument(markdown).find((token): token is Tokens.Code => token.type === "code");
+  const closed = codeOf(fenced(SAMPLES.pie));
+  const open = codeOf(["```chart", ...SAMPLES.pie].join("\n"));
+  const typedFence = codeOf("```gauge\nvalue,max\n73,100\n```");
+  const closedSpec = closed ? closedChatChart(closed) : null;
+  const typedSpec = typedFence ? closedChatChart(typedFence) : null;
+  const shownTyped = typedFence ? parseChatChart(chatChartSource(typedFence.text, typedFence.lang)) : null;
+  const shownClosed = closed ? parseChatChart(chatChartSource(closed.text, closed.lang)) : null;
+  const table = closed && closedSpec ? chatChartTable(closedSpec, closed.raw, formatNumber) : null;
   const detail = {
-    closed: closed.map((token) => token.type),
-    open: open.map((token) => token.type),
-    typedFence: typedFence.map((token) => token.type),
+    closed: closedSpec?.type ?? null,
+    open: open ? closedChatChart(open) : "no code token",
+    typedFence: typedSpec?.type ?? null,
+    viewClosed: shownClosed?.type ?? null,
+    viewTyped: shownTyped?.type ?? null,
     firstRow: table?.rows[0]?.map((cell) => cell.text) ?? null,
+    inBubble:
+      closed && closedSpec
+        ? chatChartTableTokens(closedSpec, closed.raw, formatNumber).map((token) => token.type)
+        : null,
   };
   check(
-    "mobile shows a closed chart block as its title and a table, and an open one as code",
-    detail.closed.join() === "paragraph,table" &&
-      detail.open.join() === "code" &&
-      detail.typedFence.join() === "table" &&
-      detail.firstRow?.join() === "Scout,42,000",
+    "mobile draws a closed chart block with the chart view, shows it as a title and a table inside a bubble, keeps an open one as code, and copies its values as a table",
+    detail.closed === "pie" &&
+      detail.open === null &&
+      detail.typedFence === "gauge" &&
+      detail.viewClosed === "pie" &&
+      detail.viewTyped === "gauge" &&
+      detail.firstRow?.join() === "Scout,42,000" &&
+      detail.inBubble?.join() === "paragraph,table",
     detail,
   );
 }
@@ -297,7 +314,7 @@ async function run(): Promise<void> {
     if (!passed) process.exitCode = 1;
   };
   checkSamples(check);
-  await checkMobileTables(check);
+  await checkMobileCharts(check);
   if (process.argv.includes("--parse-only")) {
     finish();
     return;

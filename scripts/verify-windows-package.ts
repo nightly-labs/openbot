@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { access, lstat, mkdtemp, readFile, rm } from "node:fs/promises";
+import { access, lstat, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -178,7 +178,11 @@ if (requireSignature) {
     throw new Error("app-update.yml must name exactly one publisher.");
   }
   const publisherName = publisherNames[0];
-  for (const path of [...ownExecutables, resolve(resourcesPath, "cua-driver/win32/x64/cua-driver.exe")]) {
+  for (const path of [
+    ...ownExecutables,
+    resolve(resourcesPath, "cua-driver/win32/x64/cua-driver.exe"),
+    ...(await nativeLibraries(appPath)),
+  ]) {
     verifyAuthenticode(path, "Valid", publisherName);
   }
 } else {
@@ -222,6 +226,16 @@ async function assertAbsent(path: string): Promise<void> {
     return;
   }
   throw new Error(`Provider runtime must not be packaged: ${path}`);
+}
+
+async function nativeLibraries(root: string): Promise<string[]> {
+  const libraries = (await readdir(root, { recursive: true }))
+    .filter((path) => /\.(dll|node)$/i.test(path))
+    .map((path) => resolve(root, path));
+  for (const name of ["ffmpeg.dll", "vk_swiftshader.dll"]) {
+    if (!libraries.includes(resolve(root, name))) throw new Error(`The package has no ${name}.`);
+  }
+  return libraries;
 }
 
 function powerShellLiteral(value: string): string {

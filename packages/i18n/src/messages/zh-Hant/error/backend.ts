@@ -261,6 +261,7 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "標頭名稱不能包含空格或 : ( ) / 等符號。請使用 Authorization 這樣的名稱，並將金鑰或令牌填入「值」。",
   "error.backend.mcpServerNoAnswer": "該伺服器在 {seconds} 秒內沒有響應。",
+  "error.backend.mcpServerNoAnswerWithOutput": "該伺服器在 {seconds} 秒內沒有響應。它輸出了：{detail}",
   "error.backend.mcpSignInNotAccepted": "該伺服器不接受此次登入。",
   "error.backend.mcpSignInGrantRefused":
     "伺服器未接受此次登入。請重新登入。如果問題仍然存在，請確認你的帳號與此應用位於同一站點或區域。",
@@ -374,6 +375,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "無法將此資料夾移到那裡。",
   "error.backend.dashboardCardLimit": "儀表板最多隻能有 {limit} 張卡片。",
   "error.backend.dashboardCardGone": "卡片不存在或已被移除。",
+  "error.backend.customWidgetLimit": "此伺服器最多可儲存 {limit} 個主螢幕小元件。",
+  "error.backend.customWidgetGone": "該小元件不存在或已被移除。",
+  "error.backend.customWidgetPictureGone": "該小元件圖片不存在或已被替換。",
   "error.backend.dashboardCardSize": "卡片不能使用這個尺寸。",
   "error.backend.dashboardChart": "卡片上的圖表無效。",
   "error.backend.dashboardContent": "卡片標題或內容為空或過長。",

@@ -73,7 +73,9 @@ Findings
 2. Possible duplicate — ...
 
 All recurring charges
+
 | Merchant | Amount | Interval | Last | Next | Card |
+| --- | --- | --- | --- | --- | --- |
 ```
 
 ## Approvals and stop conditions

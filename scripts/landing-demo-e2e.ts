@@ -139,7 +139,7 @@ const site = givenOrigin
         String(port),
         "--strictPort",
       ],
-      { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] },
+      { cwd: ROOT, env: { ...process.env, NO_COLOR: "1" }, stdio: ["ignore", "pipe", "pipe"] },
     );
 let siteOutput = "";
 site?.stdout?.on("data", (chunk: Buffer) => {

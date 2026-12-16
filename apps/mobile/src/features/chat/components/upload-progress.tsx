@@ -1,5 +1,4 @@
 import { useThemeColor } from "heroui-native/hooks";
-import Check from "lucide-react-native/icons/check";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import Animated, {
@@ -14,6 +13,7 @@ import Animated, {
 import Svg, { Circle } from "react-native-svg";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
+import { Check } from "@/shared/ui/icons";
 
 const GLIDE = 180;
 const EASE_OUT = cubicBezier(0.23, 1, 0.32, 1);

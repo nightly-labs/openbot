@@ -207,6 +207,7 @@ interface WakeCli {
 const LAUNCH_START_CONCURRENCY = 2;
 const SIGN_IN_FILE_POLL_MS = 2_000;
 const SIGN_IN_RECHECK_DELAYS_MS: readonly number[] = [5_000, 10_000, 20_000];
+const LONG_SIGN_IN_RECHECK_DELAYS_MS: readonly number[] = [...SIGN_IN_RECHECK_DELAYS_MS, 60_000, 120_000, 300_000];
 
 function releasedUsageKey(provider: AgentProvider, model: string): string {
   return `${provider}\u0000${model}`;
@@ -429,6 +430,7 @@ export class ProviderRuntime implements ProviderPort {
   readonly #redactMcp: (text: string) => string;
   readonly #reportMcpSignIn: ((provider: AgentProvider, server: string, signInText: string) => void) | null;
   readonly #recordMcpStartFailure: ((config: McpServerConfig) => void) | null;
+  readonly #mcpAwaitsSignIn: ((config: McpServerConfig) => boolean) | null;
   readonly #configRevisions = new WeakMap<AgentClient, number>();
   readonly #cli = new Map<AgentProvider, AgentCliInfo>();
   readonly #cliSources = new Map<AgentProvider, Pick<AgentCliInfo, "source" | "incomplete">>();
@@ -535,6 +537,7 @@ export class ProviderRuntime implements ProviderPort {
     redactMcp: (text: string) => string;
     reportMcpSignIn?: (provider: AgentProvider, server: string, signInText: string) => void;
     recordMcpStartFailure?: (config: McpServerConfig) => void;
+    mcpAwaitsSignIn?: (config: McpServerConfig) => boolean;
     accounts?: ProviderAccountStore;
     idleRelease?: ProviderIdleRelease;
   }) {
@@ -558,6 +561,7 @@ export class ProviderRuntime implements ProviderPort {
     this.#redactMcp = options.redactMcp;
     this.#reportMcpSignIn = options.reportMcpSignIn ?? null;
     this.#recordMcpStartFailure = options.recordMcpStartFailure ?? null;
+    this.#mcpAwaitsSignIn = options.mcpAwaitsSignIn ?? null;
     this.#codexLogin = new CodexLoginFlow({
       bundledExecutable: () => this.#bundledExecutables.codex,
       installedChosen: () => this.#installedChosen.has("codex") || this.#installedFallback.has("codex"),
@@ -4453,7 +4457,10 @@ export class ProviderRuntime implements ProviderPort {
     if (config?.id === COMPUTER_USE_MCP_SERVER_ID) this.#reportComputerUseFailure(client.provider);
     if (!config || !server) return;
     this.#recordMcpStartFailure?.(config);
-    const signIn = getString(params, "failureReason") === "reauthenticationRequired" || isMcpSignInDiagnostic(message);
+    const signIn =
+      getString(params, "failureReason") === "reauthenticationRequired" ||
+      isMcpSignInDiagnostic(message) ||
+      this.#mcpAwaitsSignIn?.(config) === true;
     this.#reportMcpServerFailure(client.provider, server, message, signIn);
   }
 
@@ -4485,7 +4492,7 @@ export class ProviderRuntime implements ProviderPort {
     const attempts = this.#restartAttempts.get(client.provider) ?? 0;
     const stopped = startStopped || attempts >= 3;
     const providers = updateProviderStatus(this.#status.providers, client.provider, {
-      state: "error",
+      state: error instanceof ProviderSignInError ? "sign-in-required" : "error",
       version: this.#cli.get(client.provider)?.version ?? null,
       message: startStopped
         ? this.#startStoppedMessage(client.provider, error.message)
@@ -4680,6 +4687,22 @@ export class ProviderRuntime implements ProviderPort {
     return this.#signInRechecks.has(provider);
   }
 
+  recheckSignInsAfterWake(): void {
+    if (this.#hooks.isStopping()) return;
+    for (const driver of BUILT_IN_PROVIDER_DRIVERS) {
+      const provider = driver.id;
+      if (
+        !driver.hasSavedSignIn?.() ||
+        !this.signInRequired(provider) ||
+        this.#signInRechecks.has(provider) ||
+        this.#cliLogin.has(provider) ||
+        this.#providerConnectionCommands.has(provider)
+      )
+        continue;
+      this.#recheckSignIn(provider, true);
+    }
+  }
+
   #firstSignInFailure(provider: AgentProvider): boolean {
     if (!requireProviderDriver(provider).rechecksFirstSignInFailure) return false;
     if (this.#firstSignInFailureRechecked.has(provider)) return false;
@@ -4691,7 +4714,9 @@ export class ProviderRuntime implements ProviderPort {
     const current = this.#signInRechecks.get(provider);
     if ((!current && !woke) || current?.timer) return;
     const attempts = current?.attempts ?? 0;
-    const delayMs = SIGN_IN_RECHECK_DELAYS_MS[attempts];
+    const delayMs = (
+      requireProviderDriver(provider).hasSavedSignIn?.() ? LONG_SIGN_IN_RECHECK_DELAYS_MS : SIGN_IN_RECHECK_DELAYS_MS
+    )[attempts];
     if (delayMs === undefined) {
       this.#signInRechecks.delete(provider);
       return;

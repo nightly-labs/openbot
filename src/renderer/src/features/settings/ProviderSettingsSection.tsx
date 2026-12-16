@@ -79,6 +79,7 @@ import { createHostDefaultProvider, type HostDefaultProviderSource } from "./pro
 import { createProviderModelVisibility, type ProviderModelVisibilitySource } from "./provider-model-visibility";
 import { createProviderPromptCache, type ProviderPromptCacheSource } from "./provider-prompt-cache";
 import { createProviderPromptSuggestions, type ProviderPromptSuggestionsSource } from "./provider-prompt-suggestions";
+import { createProviderVoiceAudio, type ProviderVoiceAudioSource } from "./provider-voice-audio";
 import { createSettingsGeneralStore, type SettingsGeneralStore } from "./stores/general-store";
 
 interface DefaultProviderSettings extends Pick<AppSetupState, "preferredProvider" | "preferredModel"> {
@@ -121,6 +122,7 @@ interface ProviderSettingsSectionProps {
   promptCache?: ProviderPromptCache | undefined;
   claudeUserSetup?: ProviderClaudeUserSetup | undefined;
   promptSuggestions?: ProviderSwitchSetting | undefined;
+  voiceAudio?: ((provider: AgentProviderId) => ProviderSwitchSetting | undefined) | undefined;
   compactionSize?: ((provider: AgentProviderId) => ProviderCompactionSize | undefined) | undefined;
   environment?: ((provider: AgentProviderId) => ProviderEnvironmentControl | undefined) | undefined;
   modelVisibility?: ((provider: AgentProviderId) => ProviderModelVisibilityControl) | undefined;
@@ -300,6 +302,7 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
         promptCache={props.promptCache}
         claudeUserSetup={props.claudeUserSetup}
         promptSuggestions={props.promptSuggestions}
+        voiceAudio={props.voiceAudio}
         compactionSize={props.compactionSize}
         environment={props.environment}
         modelVisibility={props.modelVisibility}
@@ -508,7 +511,7 @@ export interface HostProviderSettings {
   agentStatus: AgentStatus;
   providerRuntimeStatuses?: Partial<Record<AgentProviderId, ProviderRuntimeStatus>> | undefined;
   providerAvailableVersions?: Partial<Record<AgentProviderId, string | null>> | undefined;
-  onDownloadProvider?: ((provider: AgentProviderId) => void | Promise<void>) | undefined;
+  onDownloadProvider?: ((provider: AgentProviderId, presentation?: "inline") => void | Promise<void>) | undefined;
   onCancelProviderDownload?: ((provider: AgentProviderId) => void | Promise<void>) | undefined;
   onUpdateProvider?: ((provider: AgentProviderId) => void | Promise<void>) | undefined;
   onRestartProvider?: ((provider: AgentProviderId) => void | Promise<void>) | undefined;
@@ -552,6 +555,7 @@ export function HostProviderSettingsPanel(
     promptCache?: ProviderPromptCacheSource | undefined;
     claudeUserSetup?: ProviderClaudeUserSetupSource | undefined;
     promptSuggestions?: ProviderPromptSuggestionsSource | undefined;
+    voiceAudio?: ProviderVoiceAudioSource | undefined;
     compactionSizes?: ProviderContextCompactionSizesSource | undefined;
     providerEnvironment?: ProviderEnvironmentSource | undefined;
     modelVisibility?: ProviderModelVisibilitySource | undefined;
@@ -573,6 +577,10 @@ export function HostProviderSettingsPanel(
   );
   const promptSuggestions = createProviderPromptSuggestions(
     () => props.promptSuggestions,
+    () => props.agentStatus,
+  );
+  const voiceAudio = createProviderVoiceAudio(
+    () => props.voiceAudio,
     () => props.agentStatus,
   );
   const compactionSize = createProviderContextCompactionSizes(
@@ -658,6 +666,7 @@ export function HostProviderSettingsPanel(
         promptCache={promptCache()}
         claudeUserSetup={claudeUserSetup()}
         promptSuggestions={promptSuggestions()}
+        voiceAudio={voiceAudio()}
         compactionSize={compactionSize()}
         environment={environment()}
         modelVisibility={modelVisibility()}

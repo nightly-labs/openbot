@@ -15,6 +15,7 @@ import {
   type EmailDeliveryError,
 } from "./email-delivery";
 import type { LicenseEmailInput } from "./email-templates";
+import { hostD1Rows, hostD1WriteTruth } from "./host-d1";
 import { createHostedPoolAlert } from "./hosted-pool-alert";
 import {
   type HostedServerBindings,
@@ -28,6 +29,8 @@ import { sessionTruth } from "./session-truth";
 import type { SmtpFailure } from "./smtp-email-delivery";
 import type { WorkerBindings } from "./types";
 import { ViesClient } from "./vies-client";
+
+const CUSTOM_SERVER_OPERATOR_ROLE_ID = "885535120361140275";
 
 export type HostedBillingBindings = HostedServerBindings &
   EmailDeliveryBindings &
@@ -51,6 +54,8 @@ export type HostedBillingBindings = HostedServerBindings &
       | "SESSION_TRUTH_COMPARE_SAMPLE"
       | "SESSION_TRUTH_SWEEP_USERS"
       | "SERVER_WALLET_CACHE"
+      | "HOST_DB"
+      | "HOST_D1_MODE"
     >
   >;
 
@@ -77,6 +82,7 @@ export function createHostedBilling(
     bindings,
     options.schedule,
   );
+  const hostTruth = hostD1WriteTruth(bindings);
   const secretKey = bindings.STRIPE_SECRET_KEY?.trim();
   const sales =
     bindings.OPENPANEL_CLIENT_ID?.trim() && bindings.OPENPANEL_CLIENT_SECRET?.trim()
@@ -90,6 +96,8 @@ export function createHostedBilling(
   const billing = secretKey
     ? new BillingService({
         database: bindings.DB,
+        hosts: hostD1Rows(bindings),
+        hostTruth,
         billing: billingD1(bindings),
         billingReads: billingD1Reads(bindings),
         walletCopy: billingWalletCopy(bindings, options.schedule),
@@ -124,7 +132,13 @@ export function createHostedBilling(
         }),
         ...(operatorAlert
           ? {
-              onPurchase: (purchase) => options.schedule(operatorAlert(purchaseAlertText(purchase))),
+              onPurchase: (purchase) => {
+                const needsSetup =
+                  purchase.product === "server" && purchase.custom && purchase.event === "started" && !purchase.trial;
+                options.schedule(
+                  operatorAlert(purchaseAlertText(purchase), needsSetup ? CUSTOM_SERVER_OPERATOR_ROLE_ID : undefined),
+                );
+              },
               onCreditPurchase: (purchase) => options.schedule(operatorAlert(creditPurchaseAlertText(purchase))),
               onVatMismatch: (text) => options.schedule(operatorAlert(vatAlertText(text))),
             }
@@ -139,6 +153,7 @@ export function createHostedBilling(
   const hosting = new HostedServerService(bindings, {
     removeHost: options.removeHost,
     developerKey: options.developerKey ?? null,
+    hostTruth,
     billing,
     analytics,
     schedule: options.schedule,

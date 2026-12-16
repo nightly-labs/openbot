@@ -241,6 +241,9 @@ export const messages = {
   "agentSettings.links.files": "Fichiers",
   "agentSettings.links.routines": "Routines",
   "agentSettings.links.routinesCount": { one: "{count} configurée", other: "{count} configurées" },
+  "agentSettings.checkIn.label": "Fait le point seul",
+  "agentSettings.checkIn.routineName": "Point régulier",
+  "agentSettings.checkIn.failed": "Impossible de modifier le point régulier. Réessayez.",
   "agentSettings.runtime.workspaceNote":
     "« Espace de travail uniquement » limite les écritures à l’espace de travail de cet agent, au dossier partagé et aux dossiers temporaires. La lecture et le réseau restent disponibles.",
   "agentSettings.runtime.workspaceEnforcedCommand": "Une commande qui doit écrire à l’extérieur vous demande d’abord.",
@@ -258,6 +261,10 @@ export const messages = {
     "L’agent peut démarrer une nouvelle discussion quand la sienne devient longue. Il enregistre d’abord des notes.",
   "agentSettings.quickAcknowledgement.title": "Montrer le plan avant les longues tâches",
   "agentSettings.quickAcknowledgement.description": "Avant une longue tâche, l’agent montre son plan.",
+  "agentSettings.emailSendWithoutAsking.title": "Envoyer des e-mails sans demander",
+  "agentSettings.emailSendWithoutAsking.description":
+    "L'agent envoie des e-mails depuis vos comptes sans carte de confirmation. Vous voyez chaque e-mail envoyé dans le chat.",
+  "agentSettings.emailSendWithoutAsking.failed": "Impossible de modifier le réglage des e-mails. Réessayez.",
   "agentSettings.builtinMemory.title": "Mémoire OpenBot",
   "agentSettings.builtinMemory.description":
     "L’agent enregistre et lit ses propres souvenirs. Désactivez-la pour utiliser seulement une app de mémoire, comme Mem0. Les souvenirs enregistrés restent.",

@@ -7,6 +7,10 @@ import {
   type ServerSummary,
 } from "@openbot/contracts/ipc";
 import { BROWSER_PROFILES_CAPABILITY } from "@openbot/contracts/team-protocol/browser-profiles-v1";
+import {
+  CLIENT_COMPUTER_CAPABILITY,
+  CLIENT_COMPUTER_USE_CAPABILITY,
+} from "@openbot/contracts/team-protocol/client-computer-v1";
 import { NEAR_WALLET_CAPABILITY } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import { OWNER_TRANSFER_CAPABILITY } from "@openbot/contracts/team-protocol/owner-transfer-v1";
 import { PROVIDER_DETECTION_CAPABILITY } from "@openbot/contracts/team-protocol/provider-detection-v1";
@@ -17,7 +21,7 @@ import { VAULT_V3_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v3";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client/remote-directory";
 import { classifyFailure } from "@openbot/telemetry";
 import { isAgentAccount } from "@openbot/ui/components/provider-accounts";
-import { creditsRailWallet } from "@openbot/ui/features/credits/credits-store";
+import { serverCreditPayment } from "@openbot/ui/features/credits/credits-store";
 import type { AcpRegistrySettingsApi } from "@openbot/ui/features/custom-providers/AcpRegistrySettings";
 import type { CustomAgentSettingsApi } from "@openbot/ui/features/custom-providers/CustomAgentSettings";
 import { providerDiagnosticsText } from "@openbot/ui/features/provider-diagnostics/provider-diagnostics";
@@ -30,6 +34,7 @@ import { createEffect, createMemo, createSignal, Loading, onCleanup, Show, untra
 import { actionToast } from "./action-toast";
 import { desktopAnalytics } from "./analytics";
 import { appPort } from "./app-port";
+import { ProviderSignInDialogs } from "./components/ProviderSignInDialogs";
 import { useAuth } from "./features/account/account-context";
 import { ExtensionSignInPrompt } from "./features/account/ExtensionSignInPrompt";
 import { useAgents } from "./features/agents/agents-context";
@@ -136,6 +141,7 @@ export function WorkspaceOverlays(props: AccountProps) {
       <LeaveServer />
       <RestartServer />
       <ServerSettings />
+      <TransferSignInDialogs />
       <AppSettings account={props.account} />
       <GlobalMessageSearch />
       <RemoteDesktop />
@@ -557,6 +563,11 @@ function RestartServer() {
   );
 }
 
+function TransferSignInDialogs() {
+  const { connection } = useProviders();
+  return <ProviderSignInDialogs api={connection} opener="transfer" />;
+}
+
 function ServerSettings() {
   const windowPage = useWindowPage();
   const usageRows = usePlanLimitRows();
@@ -574,6 +585,7 @@ function ServerSettings() {
   const { selectServer } = useServerSelection();
   const { setPendingAgentSelection } = useServerSwitch();
   const { agentList, agentStatus } = useAgents();
+  const { sidebarLayout } = useSidebar();
   const { setupState, saveSetup } = useSetup();
   const { setSkillsMarketplaceOpen, setPendingPluginSlug, setPendingPluginConnect } = useSettings();
   const {
@@ -942,23 +954,23 @@ function ServerSettings() {
 
   function serverCreditWallet(server: ServerSummary) {
     const menu = windowPage.creditsMenu();
-    const wallet = creditsRailWallet(menu.state, server, menu.localServerId);
-    return wallet?.serverId ? wallet : null;
+    return serverCreditPayment(menu.state, server.kind === "remote" ? server.id : (menu.localServerId ?? null));
   }
   function googleAppsOptions(server: ServerSummary): ServerGoogleAppsOptions {
     return {
-      balance: () => serverCreditWallet(server)?.balance ?? null,
+      balances: () => serverCreditWallet(server).balances,
       onBuy: windowPage.creditsAvailable()
-        ? () => windowPage.openCredits(serverCreditWallet(server)?.serverId ?? null)
+        ? () => windowPage.openCredits(serverCreditWallet(server).serverId)
         : undefined,
     };
   }
 
+  const serverSettingsVisible = () => serverSettingsOpen() && windowPage.settingsPlacement("server") !== undefined;
   return (
     <Show when={serverSettingsTarget()}>
       {(server) => (
         <ServerSettingsOverlay
-          open={serverSettingsOpen() && windowPage.settingsPlacement("server") !== undefined}
+          open={serverSettingsVisible()}
           page={windowPage.settingsPlacement("server")}
           sectionQuery={windowPage.serverSettingsQuery()}
           openFirstSectionRequest={windowPage.openFirstServerSectionRequest()}
@@ -1047,11 +1059,18 @@ function ServerSettings() {
           hostPromptCacheTtl={{}}
           claudeUserSetup={{}}
           promptSuggestions={{}}
+          backgroundCompaction={{}}
+          voiceAudio={{}}
           compactionSizes={{}}
           providerEnvironment={{}}
           hostModelVisibility={{}}
           hostDefaultProvider={{}}
-          agentAccess={{ listAgents: () => appPort().agent.listAgents(server().id) }}
+          agentAccess={{
+            listAgents: () => appPort().agent.listAgents(server().id),
+            folders: () => (server().id === activeServer()?.id ? sidebarLayout() : undefined),
+          }}
+          openbotMcp={appPort().agent}
+          linkServers={servers}
           serverAudit={{ listAgents: () => appPort().agent.listAgents(server().id) }}
           agentDefaults={{ listAgents: () => appPort().agent.listAgents(server().id) }}
           initialSection={serverSettingsSection()}
@@ -1068,7 +1087,7 @@ function ServerSettings() {
           instanceTransfer={
             server().kind === "local"
               ? {
-                  onSignIn: (provider) => void connection.connect(provider),
+                  onSignIn: (provider) => void connection.connect(provider, "transfer"),
                   history: true,
                   fullCopy: true,
                   copy: copyOptions(),
@@ -1092,6 +1111,15 @@ function ServerSettings() {
           browserProfiles={
             serverCanAdminister(server(), BROWSER_PROFILES_CAPABILITY)
               ? { store: browserProfiles(), listAgents: () => appPort().agent.listAgents(server().id) }
+              : undefined
+          }
+          computerAccess={
+            server().kind === "remote" && serverSupportsCapability(server(), CLIENT_COMPUTER_CAPABILITY)
+              ? {
+                  calls: window.openbot.agent,
+                  onServersChanged: window.openbot.servers.onEvent,
+                  computerUse: serverSupportsCapability(server(), CLIENT_COMPUTER_USE_CAPABILITY),
+                }
               : undefined
           }
           vault={vault()}
@@ -1175,10 +1203,11 @@ function AppSettings(props: AccountProps) {
     preferencesLoadFailed,
     reloadPreferences,
   } = useSettings();
+  const appSettingsVisible = () => appSettingsOpen() && windowPage.settingsPlacement("personal") !== undefined;
   return (
     <Loading>
       <SettingsModal
-        open={appSettingsOpen() && windowPage.settingsPlacement("personal") !== undefined}
+        open={appSettingsVisible()}
         page={windowPage.settingsPlacement("personal")}
         value={generalSettings()}
         onValueChange={updateGeneralSettings}
@@ -1268,13 +1297,20 @@ function GlobalMessageSearch() {
       hiddenAgentIds: userHiddenAgentIds(),
     }),
   );
-  const { globalSearchOpen, searchGlobalMessages, setGlobalSearchVisibility, selectAgent, selectGlobalSearchMessage } =
-    useNavigation();
+  const {
+    globalSearchOpen,
+    globalSearchOpenedByKeyboard,
+    searchGlobalMessages,
+    setGlobalSearchVisibility,
+    selectAgent,
+    selectGlobalSearchMessage,
+  } = useNavigation();
   const sources = useGlobalSearchSources(globalSearchOpen);
 
   return (
     <GlobalSearchOverlay
       open={globalSearchOpen()}
+      openedByKeyboard={globalSearchOpenedByKeyboard()}
       agents={agents()}
       channels={sources.channels()}
       routines={sources.routines()}

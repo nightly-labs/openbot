@@ -4,6 +4,7 @@ import { INPUT_LIMITS } from "./input-limits";
 import { integerInRange, isBoundedString, isFiniteNumber, isIdentifier } from "./ipc-bounded-values";
 import { isRoutineSchedule, type RoutineSchedule } from "./ipc-routines";
 import { type DynamicRecord, isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "./runtime-values";
+import { isOptionalWebhookUrlToken } from "./signal-protocol/webhook-route";
 
 export function isWorkflowFormat(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 1;
@@ -46,6 +47,7 @@ export const WORKFLOW_TRIGGER_TYPES = [
   "discord",
   "telegram",
   "slack",
+  "email",
 ] as const;
 export type WorkflowTriggerType = (typeof WORKFLOW_TRIGGER_TYPES)[number];
 
@@ -58,6 +60,7 @@ export const WORKFLOW_OUTPUT_TARGETS = [
   "telegram",
   "slack",
   "chat-channel",
+  "email",
 ] as const;
 export type WorkflowOutputTarget = (typeof WORKFLOW_OUTPUT_TARGETS)[number];
 
@@ -674,6 +677,7 @@ export const WORKFLOW_RUN_SOURCES = [
   "discord",
   "telegram",
   "slack",
+  "email",
 ] as const;
 export type WorkflowRunSource = (typeof WORKFLOW_RUN_SOURCES)[number];
 
@@ -830,6 +834,7 @@ export interface WorkflowTriggerInput {
 
 export interface WorkflowWebhookSecret {
   secret: string;
+  urlToken?: string;
 }
 
 export const WORKFLOW_MAX_COORDINATE = 1_000_000;
@@ -1162,7 +1167,12 @@ export function isWorkflowTriggerInput(value: unknown): value is WorkflowTrigger
 }
 
 export function isWorkflowWebhookSecret(value: unknown): value is WorkflowWebhookSecret {
-  return isDynamicRecord(value) && isBoundedString(value.secret, INPUT_LIMITS.identifier) && value.secret.length > 0;
+  return (
+    isDynamicRecord(value) &&
+    isBoundedString(value.secret, INPUT_LIMITS.identifier) &&
+    value.secret.length > 0 &&
+    isOptionalWebhookUrlToken(value.urlToken)
+  );
 }
 
 export interface WorkflowMediaProviders {

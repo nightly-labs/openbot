@@ -19,6 +19,8 @@ export const messages = defineMessages("status.agent", {
   "status.agent.instructionsChanged": "Updated its instructions",
   "status.agent.modelSwitchedForLimit": "Usage limit reached. Switched to {model}.",
   "status.agent.modelReturnedAfterLimit": "Usage limit ended. Switched back to {model}.",
+  "status.agent.modelTriedAfterLimit":
+    "Switched back to {model} to try it again. The provider did not show if the usage limit ended.",
   "status.agent.routineSkippedRunOpen": "Skipped: the last run had not finished",
   "status.agent.routineSkippedUsageLimit": "Skipped: usage limit reached",
   "status.agent.modelSwitchedForError": "Provider error. Switched to {model}.",
@@ -140,6 +142,7 @@ export const messages = defineMessages("status.agent", {
   "status.agent.skillUsing": "Using the skill {name}…",
   "status.agent.backdropSetting": "Changing the backdrop…",
   "status.agent.dashboardUpdating": "Updating the Dashboard…",
+  "status.agent.widgetUpdating": "Updating a Home Screen widget…",
   "status.agent.skillReading": "Reading a skill…",
   "status.agent.toolStepFailed": "A tool step failed; reviewing the result and deciding what to try next…",
   "status.agent.toolResultReviewing": "Reviewing the latest tool result…",
@@ -241,6 +244,8 @@ export const messages = defineMessages("status.agent", {
   "status.agent.gmailSend.textVersion": "Mail apps that show only plain text show this version:",
   "status.agent.gmailSend.send": "Send email",
   "status.agent.gmailSend.cancel": "Don't send",
+  "status.agent.gmailSend.sendAlways": "Send, don't ask again",
+  "status.agent.gmailSend.automaticTitle": "Sending this email",
   "status.agent.importedChatTitle": "Imported chat",
   "status.agent.takeoverLateCompleted":
     "I finished the browser takeover in tab {tabId}. Take a fresh snapshot and continue.",

@@ -1,6 +1,5 @@
 import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
 import { Typography } from "heroui-native";
-import Check from "lucide-react-native/icons/check";
 import { useCSSVariable } from "uniwind";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { ChannelAvatar } from "@/features/channels/components/channel-avatar";
@@ -8,6 +7,7 @@ import { AttachmentThumbnail } from "@/features/chat/components/attachment-previ
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-context";
 import { useText } from "@/shared/lib/text";
+import { Check } from "@/shared/ui/icons";
 import type { IncomingShare } from "../model/incoming-share";
 import { type ShareTarget, sameShareTarget } from "../model/last-share-target";
 import type { ShareChoice } from "../model/share-choice";

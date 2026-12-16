@@ -1,5 +1,5 @@
 /**
- * The CMap files of pdfjs-dist 6.4.299, as base64, for the Android PDF preview.
+ * The CMap files of pdfjs-dist 6.5.438, as base64, for the Android PDF preview.
  *
  * Generated from node_modules/pdfjs-dist/cmaps by scripts/build-pdf-cmaps.ts.
  * Do not edit by hand: run bun scripts/build-pdf-cmaps.ts, or
@@ -45,6 +45,6 @@
 import { PDF_CMAPS_PART_1 } from "./pdf-cmaps-part-1.generated";
 import { PDF_CMAPS_PART_2 } from "./pdf-cmaps-part-2.generated";
 
-export const PDFJS_CMAPS_VERSION = "6.4.299";
+export const PDFJS_CMAPS_VERSION = "6.5.438";
 
 export const PDF_CMAP_PARTS = [PDF_CMAPS_PART_1, PDF_CMAPS_PART_2];

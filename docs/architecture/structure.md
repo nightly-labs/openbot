@@ -8,6 +8,7 @@ apps/
   landing/           Public site Worker, static article generation and the account service binding
   web/               Static browser app at /app and its own assets
   browser-extension/ Chrome side panel (Manifest V3) that chats with the agents of a joined server, as the phone app does, and sends X posts to the X agent
+  obsidian-plugin/   Obsidian sidebar for a joined server. The Community directory reads the manifest from openbot-hub/openbot-obsidian.
   discord-app/       Developer Portal settings of the OpenBot Discord app (no code)
   mobile/            Expo React Native client for remote team hosts
   mobile-updates/    Cloudflare Worker that gives the mobile app its over-the-air updates from private R2 storage

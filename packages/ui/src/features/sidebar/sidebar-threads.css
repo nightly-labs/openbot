@@ -114,7 +114,7 @@
 }
 
 .sidebar-thread-row.ui-button[aria-current]:not(:disabled) {
-  background: var(--openbot-bg-surface);
+  background: var(--sidebar-row-selected);
   color: var(--openbot-text-primary);
 }
 
@@ -279,7 +279,7 @@
   }
 
   .sidebar-threads[data-open] .sidebar-thread-item {
-    transition-delay: calc(var(--sidebar-thread-index, 0) * 20ms);
+    transition-delay: min(calc(var(--sidebar-thread-index, 0) * 20ms), 80ms);
   }
 
   .sidebar-threads-toggle-icon,

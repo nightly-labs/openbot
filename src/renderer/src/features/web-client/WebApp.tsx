@@ -127,6 +127,15 @@ function companySignInIssue(code: string) {
   return { code, message: sourceText(companySignInErrorKey(code)) };
 }
 
+const HUMAN_CHECK_TOKEN = /^[A-Za-z0-9_.-]{1,200}$/;
+
+function humanCheckLink(token: unknown): { humanCheckUrl?: string } {
+  if (!isString(token) || !HUMAN_CHECK_TOKEN.test(token)) return {};
+  const url = new URL("/human-check", window.location.origin);
+  url.hash = `t=${token}`;
+  return { humanCheckUrl: url.toString() };
+}
+
 function takeAgentTemplateLink(): string | null {
   const url = new URL(window.location.href);
   if (!url.searchParams.has(WEB_APP_AGENT_TEMPLATE_PARAM)) return null;
@@ -361,6 +370,9 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
             ? { suggestion: value.error.suggestion }
             : {}),
           ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
+          ...humanCheckLink(
+            isDynamicRecord(value) && isDynamicRecord(value.error) ? value.error.humanCheckToken : null,
+          ),
         };
         setState((draft) => {
           draft.login = draft.login.status === "code_sent" ? { ...draft.login, issue } : { status: "error", issue };
@@ -400,6 +412,14 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
       chatColor: isAvatarColor(value.user.chatColor) ? value.user.chatColor : null,
     };
   }
+  let analyticsRegionUserId: string | null = null;
+  function recordAnalyticsRegion(userId: string) {
+    if (analyticsRegionUserId === userId) return;
+    analyticsRegionUserId = userId;
+    void accountCalls.recordAnalyticsRegion().catch(() => {
+      if (analyticsRegionUserId === userId) analyticsRegionUserId = null;
+    });
+  }
   async function followAccountAnalytics(answer: boolean | null | undefined) {
     const module = await import("./web-analytics");
     if (webAccountPending()) return module.sendWebAnalyticsChoice(accountCalls);
@@ -431,6 +451,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
           draft.account = account;
         });
         void followAccountAnalytics(account.analyticsEnabled).catch(() => undefined);
+        recordAnalyticsRegion(account.id);
       }
     } catch (error) {
       if (!disposed && generation === sessionGeneration) {
@@ -579,6 +600,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
       draft.account = account;
     });
     void followAccountAnalytics(account.analyticsEnabled).catch(() => undefined);
+    recordAnalyticsRegion(account.id);
   }
   async function logout() {
     await request("logout", {});
@@ -650,6 +672,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
                       inviteField
                       initialInviteCode={readReferralCode(() => window.localStorage, Date.now()) ?? undefined}
                       revealed={!loadingShown()}
+                      embedHumanCheck
                       onOpenCompanySignIn={() =>
                         state.login.status === "company_sign_in"
                           ? openCompanySignIn(state.login.email)

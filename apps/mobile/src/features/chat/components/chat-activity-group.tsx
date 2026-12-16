@@ -1,5 +1,3 @@
-import CircleX from "lucide-react-native/icons/circle-x";
-import Layers from "lucide-react-native/icons/layers";
 import { useContext } from "react";
 import { View } from "react-native";
 import {
@@ -9,6 +7,7 @@ import {
   activityRuns,
 } from "@/features/chat/model/chat-messages";
 import { useText } from "@/shared/lib/text";
+import { CircleX, Layers } from "@/shared/ui/icons";
 import { ACTIVITY_ICON_SIZE, ChatActivityLine, ExpandChevron, useActivityColors } from "./chat-activity-line";
 import {
   AgentStack,

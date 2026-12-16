@@ -427,7 +427,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     return agentId ? deleteAgentMessage(agentId, messageId) : Promise.resolve();
   };
   const deleteMessageAction = () => (messageDeleteSupported() ? deleteActiveAgentMessage : undefined);
-  const messagePinsAction = () => (activeServerSupportsCapability(MESSAGE_PINS_CAPABILITY) ? messagePins : undefined);
+  const messagePinsAction = () => (activeServerSupportsCapability(MESSAGE_PINS_CAPABILITY) ? messagePins() : undefined);
   const searchThreadsAction = () =>
     activeServerSupportsCapability(THREAD_MESSAGE_SEARCH_CAPABILITY) ? searchActiveAgentThreads : undefined;
   function searchActiveAgentThreads(query: string) {
@@ -675,7 +675,9 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
         sendToChannel={sendToChannel()}
         onLoadOlder={() => void loadOlderAgentMessages()}
         onLoadLatest={() => (activeAgent() ? loadLatestAgentMessages(activeAgent()?.id ?? "") : Promise.resolve())}
-        onRestAtLatest={(stillAtLatest) => void releaseOlderAgentMessages(stillAtLatest)}
+        onRestAtLatest={(stillAtLatest, oldestMessageInView) =>
+          void releaseOlderAgentMessages(stillAtLatest, oldestMessageInView)
+        }
         onSentMessageMissing={readMissingSentMessages}
         onSearchMessages={(query) =>
           activeAgent()

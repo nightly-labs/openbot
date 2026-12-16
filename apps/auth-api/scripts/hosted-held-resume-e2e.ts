@@ -86,7 +86,10 @@ async function wakeWith(resume: ResumeAnswer, command: CommandAnswer) {
   );
   const scheduled: Promise<void>[] = [];
   const wake = Effect.runPromise(service.wake(OWNER, SERVER_ID));
-  const first = await Promise.race([wake, delay(5_000).then(() => null)]);
+  const timeout = new AbortController();
+  const first = await Promise.race([wake, delay(5_000, null, { signal: timeout.signal })]).finally(() =>
+    timeout.abort(),
+  );
   const replyBeforeCommand = first !== null && !commandEnded;
   release();
   const reply = first ?? (await wake);

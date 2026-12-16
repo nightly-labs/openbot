@@ -6,7 +6,9 @@ import {
   ItemDescription,
   ItemGroup,
   ItemTitle,
+  Pencil,
   SettingsSection,
+  Switch,
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
@@ -38,12 +40,21 @@ export interface KeyboardShortcutsSettingsProps {
   overrides: ShortcutOverrides;
   onChange: (command: ShortcutCommand, key: ShortcutChord | null) => void;
   onResetAll: () => void;
+  screenAsk?: ScreenShortcutSettings | undefined;
+}
+
+interface ScreenShortcutSettings {
+  enabled: boolean;
+  unavailable: ShortcutChord | null;
+  onEnabledChange: (enabled: boolean) => void;
+  onRecordingChange?: (recording: boolean) => void;
 }
 
 interface ShortcutRowProps {
   command: ShortcutCommand;
   environment: ShortcutEnvironment;
   overrides: ShortcutOverrides;
+  screenAsk?: ScreenShortcutSettings | undefined;
   onChange: (key: ShortcutChord | null) => void;
 }
 
@@ -56,23 +67,37 @@ function heldModifiers(event: KeyboardEvent): TalkKey | null {
   return { ctrl: event.ctrlKey, alt: event.altKey, shift: event.shiftKey, meta: event.metaKey, code: null };
 }
 
-function ShortcutRow(props: ShortcutRowProps): JSX.Element {
+type RecorderProps = Omit<ShortcutRowProps, "screenAsk" | "command"> & {
+  screenAsk?: Omit<ScreenShortcutSettings, "onEnabledChange"> | undefined;
+};
+
+function createShortcutRecorder(props: RecorderProps, command: ShortcutCommand) {
   const { t } = useText();
   const [recording, setRecording] = createSignal(false);
   const [pressed, setPressed] = createSignal<TalkKey | null>(null);
   const [refusal, setRefusal] = createSignal<ShortcutRefusal | null>(null);
   let recorder!: HTMLDivElement;
+  let recordingChange: ((recording: boolean) => void) | undefined;
   const keysId = `keyboard-shortcut-keys-${createUniqueId()}`;
-  const title = () => t(SHORTCUT_TITLES[props.command]);
-  const current = () => resolveShortcut(props.command, props.overrides, props.environment);
-  const isDefault = () => sameShortcut(current(), defaultShortcut(props.command, props.environment));
-  const refusedState = () => (refusal() === null ? undefined : "true");
+  const title = () => t(SHORTCUT_TITLES[command]);
+  const current = () => resolveShortcut(command, props.overrides, props.environment);
+  const screenControl = () => (command === "askScreen" ? props.screenAsk : undefined);
+  const isDefault = () => sameShortcut(current(), defaultShortcut(command, props.environment));
+  const refusedState = () => (refusal() ? "true" : undefined);
   const recordingState = () => (recording() ? "true" : "false");
 
   const refusalText = (value: ShortcutRefusal): string => {
     if (value.kind === "invalid") return t("settings.shortcuts.refused.invalid");
     if (value.kind === "reserved") return t("settings.shortcuts.refused.reserved");
     return t("settings.shortcuts.refused.taken", { command: t(SHORTCUT_TITLES[value.command]) });
+  };
+  const problem = () => {
+    const refused = refusal();
+    if (refused) return refusalText(refused);
+    const key = screenControl()?.unavailable;
+    if (key && !recording()) {
+      return t("agent.screenAsk.taken", { shortcut: shortcutText(key, props.environment.platform, t) });
+    }
   };
 
   const swallow = (event: KeyboardEvent) => {
@@ -92,7 +117,7 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
       return;
     }
     const chord: ShortcutChord = { ...talkKeyOfEvent(event), code: shortcutCodeOfEvent(event) };
-    const refused = shortcutRefusal(props.command, chord, props.overrides, props.environment);
+    const refused = shortcutRefusal(command, chord, props.overrides, props.environment, props.screenAsk?.enabled);
     if (refused) {
       setPressed(chord);
       setRefusal(refused);
@@ -100,7 +125,7 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
     }
     stop();
     if (sameShortcut(chord, current())) return;
-    props.onChange(sameShortcut(chord, defaultShortcut(props.command, props.environment)) ? null : chord);
+    props.onChange(sameShortcut(chord, defaultShortcut(command, props.environment)) ? null : chord);
   };
   const up = (event: KeyboardEvent) => {
     swallow(event);
@@ -112,10 +137,11 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
 
   const reset = () => {
     const refused = shortcutRefusal(
-      props.command,
-      defaultShortcut(props.command, props.environment),
+      command,
+      defaultShortcut(command, props.environment),
       props.overrides,
       props.environment,
+      props.screenAsk?.enabled,
     );
     if (refused) setRefusal(refused);
     else props.onChange(null);
@@ -126,6 +152,8 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
     setPressed(null);
     setRefusal(null);
     setRecording(true);
+    recordingChange = props.screenAsk?.onRecordingChange;
+    recordingChange?.(true);
     window.addEventListener("keydown", down, true);
     window.addEventListener("keyup", up, true);
     window.addEventListener("blur", stop);
@@ -135,6 +163,8 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
   function stop(): void {
     if (!recording()) return;
     setRecording(false);
+    recordingChange?.(false);
+    recordingChange = undefined;
     setPressed(null);
     setRefusal(null);
     window.removeEventListener("keydown", down, true);
@@ -145,63 +175,112 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
 
   onCleanup(stop);
 
+  const control = (mode: "settings" | "welcome") => (
+    <div class="keyboard-shortcut-recorder" ref={recorder}>
+      <span id={keysId} class="sr-only">
+        {shortcutText(current(), props.environment.platform, t)}
+      </span>
+      <Show when={mode === "settings" && !isDefault() && !recording()}>
+        <Button variant="ghost" size="sm" type="button" onClick={reset}>
+          {t("settings.shortcuts.reset")}
+        </Button>
+      </Show>
+      <Button
+        variant="ghost"
+        size="sm"
+        type="button"
+        class="keyboard-shortcut-button"
+        aria-label={t("settings.shortcuts.change", { command: title() })}
+        aria-describedby={keysId}
+        aria-pressed={recordingState()}
+        data-refused={refusedState()}
+        onClick={start}
+        onBlur={stop}
+      >
+        <Show
+          when={recording()}
+          fallback={
+            <>
+              <TalkKeyCaps
+                binding={{ key: current(), platform: props.environment.platform }}
+                class="keyboard-shortcut-caps"
+              />
+              <Show when={mode === "welcome"}>
+                <Pencil aria-hidden="true" />
+              </Show>
+            </>
+          }
+        >
+          <Show
+            when={pressed()}
+            fallback={<span class="keyboard-shortcut-prompt">{t("settings.shortcuts.recording")}</span>}
+          >
+            {(key) => (
+              <TalkKeyCaps
+                binding={{ key: key(), platform: props.environment.platform }}
+                class="keyboard-shortcut-caps"
+              />
+            )}
+          </Show>
+        </Show>
+      </Button>
+    </div>
+  );
+  return { title, problem, control };
+}
+
+export function ScreenShortcutRecorder(props: RecorderProps): JSX.Element {
+  const { t } = useText();
+  const { control, problem } = createShortcutRecorder(props, "askScreen");
+  return (
+    <>
+      {control("welcome")}
+      <Show when={problem()} fallback={<span>{t("agent.screenAsk.shortcut")}</span>}>
+        {(message) => (
+          <span role="alert" class="keyboard-shortcut-refusal">
+            {message()}
+          </span>
+        )}
+      </Show>
+    </>
+  );
+}
+
+function ShortcutRow(props: ShortcutRowProps): JSX.Element {
+  const { t } = useText();
+  const { title, problem, control } = createShortcutRecorder(props, props.command);
+  const screenControl = () => (props.command === "askScreen" ? props.screenAsk : undefined);
   return (
     <Item data-settings-row={SHORTCUT_TITLES[props.command]} class="settings-modal-row">
       <ItemContent>
         <ItemTitle>{title()}</ItemTitle>
-        <Show when={refusal()}>
+        <Show
+          when={problem()}
+          fallback={
+            <Show when={screenControl()}>
+              <ItemDescription>{t("agent.screenAsk.shortcut")}</ItemDescription>
+            </Show>
+          }
+        >
           {(value) => (
             <ItemDescription class="keyboard-shortcut-refusal" role="alert">
-              {refusalText(value())}
+              {value()}
             </ItemDescription>
           )}
         </Show>
       </ItemContent>
       <ItemActions>
-        <div class="keyboard-shortcut-recorder" ref={recorder}>
-          <span id={keysId} class="sr-only">
-            {shortcutText(current(), props.environment.platform, t)}
-          </span>
-          <Show when={!isDefault() && !recording()}>
-            <Button variant="ghost" size="sm" type="button" onClick={reset}>
-              {t("settings.shortcuts.reset")}
-            </Button>
-          </Show>
-          <Button
-            variant="ghost"
-            size="sm"
-            type="button"
-            class="keyboard-shortcut-button"
-            aria-label={t("settings.shortcuts.change", { command: title() })}
-            aria-describedby={keysId}
-            aria-pressed={recordingState()}
-            data-refused={refusedState()}
-            onClick={start}
-            onBlur={stop}
-          >
-            <Show
-              when={recording()}
-              fallback={
-                <TalkKeyCaps
-                  binding={{ key: current(), platform: props.environment.platform }}
-                  class="keyboard-shortcut-caps"
-                />
-              }
-            >
-              <Show
-                when={pressed()}
-                fallback={<span class="keyboard-shortcut-prompt">{t("settings.shortcuts.recording")}</span>}
-              >
-                {(key) => (
-                  <TalkKeyCaps
-                    binding={{ key: key(), platform: props.environment.platform }}
-                    class="keyboard-shortcut-caps"
-                  />
-                )}
-              </Show>
-            </Show>
-          </Button>
-        </div>
+        {control("settings")}
+        <Show when={screenControl()}>
+          {(control) => (
+            <Switch
+              size="sm"
+              checked={control().enabled}
+              onChange={(value) => control().onEnabledChange(value)}
+              aria-label={title()}
+            />
+          )}
+        </Show>
       </ItemActions>
     </Item>
   );
@@ -230,7 +309,9 @@ function FixedShortcutCaps(props: { fixed: FixedShortcut; environment: ShortcutE
 
 export function KeyboardShortcutsSettings(props: KeyboardShortcutsSettingsProps): JSX.Element {
   const { t } = useText();
-  const changed = () => SHORTCUT_COMMANDS.some((command) => props.overrides[command] !== undefined);
+  const changed = () =>
+    (props.screenAsk && props.overrides.askScreen !== undefined) ||
+    SHORTCUT_COMMANDS.some((command) => props.overrides[command] !== undefined);
 
   return (
     <>
@@ -245,12 +326,22 @@ export function KeyboardShortcutsSettings(props: KeyboardShortcutsSettingsProps)
         }
       >
         <ItemGroup class="settings-modal-card">
+          <Show when={props.screenAsk}>
+            <ShortcutRow
+              command="askScreen"
+              environment={props.environment}
+              overrides={props.overrides}
+              screenAsk={props.screenAsk}
+              onChange={(key) => props.onChange("askScreen", key)}
+            />
+          </Show>
           <For each={SHORTCUT_COMMANDS}>
             {(command) => (
               <ShortcutRow
                 command={command}
                 environment={props.environment}
                 overrides={props.overrides}
+                screenAsk={props.screenAsk}
                 onChange={(key) => props.onChange(command, key)}
               />
             )}

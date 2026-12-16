@@ -233,6 +233,7 @@ export const messages = {
   "chat.marker.openRoutine": "Otwórz rutynę {name}",
   "chat.marker.openRoutineThread": "Otwórz wątek",
   "chat.marker.openRoutineThreadOf": "Otwórz wątek {name}",
+  "chat.marker.openThread": "Otwórz wątek {name}",
   "chat.marker.unavailable": "Niedostępne",
   "chat.marker.contextReset": "Rozpoczęto nowy czat",
   "chat.marker.instructionsView": "Pokaż",
@@ -281,6 +282,9 @@ export const messages = {
   "chat.marker.marketplaceSuggestion": "Zaproponowano aplikację z Marketplace",
   "chat.marker.settingLink": "Pokazano ustawienie",
   "chat.marker.dashboardPage": "Pokazano stronę Pulpitu",
+  "chat.marker.customWidgetCreated":
+    "Utworzono widżet ekranu głównego {name}. Otwórz OpenBot na telefonie, aby go dodać.",
+  "chat.marker.customWidgetUpdated": "Zmieniono widżet ekranu głównego {name}. Telefon pokazuje zmianę.",
   "chat.dashboardPage.created": "Nowa strona Pulpitu",
   "chat.dashboardPage.updated": "Zaktualizowana strona Pulpitu",
   "chat.dashboardPage.shown": "Strona Pulpitu",

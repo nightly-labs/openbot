@@ -35,11 +35,17 @@ const turnLog = join(root, "claude-turns.jsonl");
 const failingFile = join(root, "failing.json");
 const refusedModelsFile = join(root, "refused-models.json");
 const usageWindowFile = join(root, "usage-window-end");
+const usageReadLog = join(root, "usage-reads.jsonl");
+const usageReadModeFile = join(root, "usage-read-mode");
+const clockOffsetFile = join(root, "clock-offset");
+const heldTurnFile = join(root, "held-turn-release");
 const claudeExecutable = join(root, "claude");
 const codexExecutable = join(root, "codex");
 const codexLog = join(root, "codex-turns.jsonl");
 const workLog = join(root, "work.jsonl");
 const CODEX_MODEL = defaultProviderModel("codex");
+const GROK_MODEL = "grok-4.6";
+const GROK_REQUEST_TIMEOUT_MS = 4_000;
 const PRIMARY: AgentModelId = defaultProviderModel("claude");
 const BACKUP: AgentModelId = PRIMARY === "claude-sonnet-5-5" ? "claude-opus-5-5" : "claude-sonnet-5-5";
 const PROVIDER_ERROR =
@@ -58,6 +64,10 @@ process.env.OPENBOT_CLAUDE_PATH = claudeExecutable;
 process.env.CLAUDE_CONFIG_DIR = defaultClaudeConfig;
 process.env.OPENBOT_CODEX_PATH = codexExecutable;
 process.env.CODEX_HOME = join(home, ".codex");
+const grokExecutable = join(root, "bin", "grok");
+const grokControl = join(root, "grok-control");
+const grokLog = join(root, "grok.jsonl");
+process.env.OPENBOT_GROK_PATH = grokExecutable;
 mkdirSync(home, { recursive: true });
 
 const { AgentService } = await import("../src/backend/agent-service");
@@ -69,6 +79,8 @@ const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const { ProviderAccountStore } = await import("../src/backend/agent/provider-account-store");
 const { importProviderHistory } = await import("../src/backend/provider-history-import");
+const { NO_PROVIDER_CREDENTIALS, requireProviderDriver } = await import("../src/backend/provider-drivers");
+const { installFakeAgent } = await import("./provider-fakes/host");
 
 const STAND_IN_CLAUDE = `#!/usr/bin/env node
 const fs = require("node:fs");
@@ -321,6 +333,7 @@ const active = new Map();
 let reset = false;
 let balanceOnly = false;
 const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
+const clock = () => Date.now() + (Number(fs.existsSync(${JSON.stringify(clockOffsetFile)}) ? fs.readFileSync(${JSON.stringify(clockOffsetFile)}, "utf8") : "0") || 0);
 const config = { config: { mcp_servers: {} }, layers: [{ name: { type: "user", file: "/fake/.codex/config.toml", profile: null }, version: "1", config: { mcp_servers: {} } }] };
 const answer = (request) => {
   const params = request.params ?? {};
@@ -330,10 +343,18 @@ const answer = (request) => {
     case "initialize": return reply({});
     case "account/read": return reply({ account: { type: "chatgpt", email: "codex@example.com" } });
     case "account/rateLimits/read": {
-      const now = Math.floor(Date.now() / 1000);
+      const now = Math.floor(clock() / 1000);
       const windowEnd = Number(fs.readFileSync(${JSON.stringify(usageWindowFile)}, "utf8")) || null;
       const full = windowEnd === null ? !reset && !balanceOnly : now < windowEnd;
-      return reply({ rateLimits: { limitId: "codex", primary: { usedPercent: full ? 100 : 0, windowDurationMins: 300, resetsAt: windowEnd ?? now + 3600 }, secondary: null }, rateLimitsByLimitId: null });
+      const mode = fs.existsSync(${JSON.stringify(usageReadModeFile)}) ? fs.readFileSync(${JSON.stringify(usageReadModeFile)}, "utf8") : "";
+      fs.appendFileSync(${JSON.stringify(usageReadLog)}, JSON.stringify({ at: clock(), full, mode }) + "\\n");
+      const answer = () => reply({ rateLimits: { limitId: "codex", primary: { usedPercent: full ? 100 : 0, windowDurationMins: 300, resetsAt: windowEnd ?? now + 3600 }, secondary: null }, rateLimitsByLimitId: null });
+      if (mode === "fail") return write({ id: request.id, error: { code: -32603, message: "Usage is not available now." } });
+      if (mode === "slow") return setTimeout(() => {
+        fs.appendFileSync(${JSON.stringify(usageReadLog)}, JSON.stringify({ at: clock(), full, mode: "slow-answer" }) + "\\n");
+        answer();
+      }, 15000);
+      return answer();
     }
     case "account/rateLimitResetCredit/consume": reset = true; return reply({ outcome: "reset" });
     case "model/list": return reply({ data: [{ model: ${JSON.stringify(CODEX_MODEL)}, displayName: "Codex" }] });
@@ -375,6 +396,15 @@ const answer = (request) => {
           if (!current.includes("usage-tool-only")) item({ type: "agentMessage", id: randomUUID(), phase: "commentary", text: "Checkpoint saved for " + caseId + ". Only the final step remains." });
         }
         if (current.includes("usage-wait")) return;
+        if (current.includes("held-turn")) {
+          const release = () => {
+            if (!fs.existsSync(${JSON.stringify(heldTurnFile)})) return setTimeout(release, 25);
+            item({ type: "agentMessage", id: randomUUID(), phase: "final_answer", text: "Done." });
+            finish("completed");
+            active.delete(turn.id);
+          };
+          return release();
+        }
         if (current.includes("capacity-")) {
           const error = { message: "Reconnecting... 2/5", codexErrorInfo: { responseStreamDisconnected: { httpStatusCode: null } }, additionalDetails: "Selected model is at capacity. Please try a different model." };
           write({ method: "error", params: { threadId: thread.id, turnId: turn.id, error, willRetry: true } });
@@ -626,6 +656,73 @@ function readLog<T>(path: string): T[] {
   }
 }
 
+const PARKED_TIMER_MS = 60_000;
+const CLOCK_STEP_MS = 30_000;
+const realNow = Date.now.bind(Date);
+const realSetTimeout = globalThis.setTimeout;
+const realClearTimeout = globalThis.clearTimeout;
+type Timer = ReturnType<typeof setTimeout>;
+const parkedTimers = new Map<Timer, { due: number; run: () => void }>();
+const rearmedTimers = new Map<Timer, Timer>();
+let clockOffset = 0;
+let clockParks = false;
+
+Object.assign(globalThis, {
+  setTimeout: (handler: (...args: unknown[]) => void, delay = 0, ...args: unknown[]) => {
+    const timer = realSetTimeout(handler, delay, ...args);
+    if (clockParks && delay >= PARKED_TIMER_MS)
+      parkedTimers.set(timer, { due: Date.now() + delay, run: () => handler(...args) });
+    return timer;
+  },
+  clearTimeout: (timer: Timer | undefined) => {
+    if (timer === undefined) return;
+    parkedTimers.delete(timer);
+    realClearTimeout(rearmedTimers.get(timer) ?? timer);
+    rearmedTimers.delete(timer);
+  },
+});
+Date.now = () => realNow() + clockOffset;
+
+function moveClock(byMs: number) {
+  clockOffset += byMs;
+  writeFileSync(clockOffsetFile, String(clockOffset));
+}
+
+function startClockControl() {
+  clockParks = true;
+}
+
+function stopClockControl() {
+  clockParks = false;
+  for (const [handle, timer] of parkedTimers) {
+    realClearTimeout(handle);
+    rearmedTimers.set(handle, realSetTimeout(timer.run, Math.max(0, timer.due - Date.now())));
+  }
+  parkedTimers.clear();
+}
+
+async function settle() {
+  for (let pass = 0; pass < 4; pass += 1) await new Promise((done) => realSetTimeout(done, 25));
+}
+
+async function advanceClockUntil<T>(label: string, read: () => T | null | undefined | false, limitMs: number) {
+  const end = Date.now() + limitMs;
+  for (;;) {
+    await settle();
+    const value = read();
+    if (value) return value;
+    if (Date.now() >= end) throw new Error(`Timed out waiting for ${label} after ${limitMs / 60_000} clock minutes.`);
+    const nextDue = Math.min(...[...parkedTimers.values()].map((timer) => timer.due));
+    moveClock(Math.max(0, Math.min(Date.now() + CLOCK_STEP_MS, nextDue) - Date.now()));
+    const due = [...parkedTimers].filter(([, timer]) => timer.due <= Date.now()).sort(([, a], [, b]) => a.due - b.due);
+    for (const [handle, timer] of due) {
+      parkedTimers.delete(handle);
+      realClearTimeout(handle);
+      timer.run();
+    }
+  }
+}
+
 interface CodexTurn {
   model: string;
   threadId: string;
@@ -636,6 +733,7 @@ interface CodexTurn {
 
 await writeFile(claudeExecutable, STAND_IN_CLAUDE, { mode: 0o755 });
 await writeFile(codexExecutable, STAND_IN_CODEX, { mode: 0o755 });
+await installFakeAgent(grokExecutable, "grok-settings-hang", { FAKE_LOG: grokLog, FAKE_CONTROL: grokControl });
 failing([]);
 writeFileSync(usageWindowFile, "");
 const database = new OpenBotDatabase(userData);
@@ -651,9 +749,13 @@ function startService(providerAccounts?: InstanceType<typeof ProviderAccountStor
     browser,
     ...(providerAccounts ? { providerAccounts } : {}),
     preferredProvider: "claude",
-    offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "claude" && provider !== "codex"),
+    offProviders: AGENT_PROVIDERS.filter(
+      (provider) => provider !== "claude" && provider !== "codex" && provider !== "grok",
+    ),
     clientFactory: (provider, cli, _confinement, accountEnvironment) => {
       if (provider === "codex") return new CodexAppServerClient(cli.executable, 30000);
+      if (provider === "grok")
+        return requireProviderDriver("grok").createClient(cli, GROK_REQUEST_TIMEOUT_MS, NO_PROVIDER_CREDENTIALS);
       const client = new ClaudeStandIn(cli, accountEnvironment);
       clients.push(client);
       return client;
@@ -1529,6 +1631,109 @@ try {
     }
   });
 
+  await check("after a limit ends, the agent stays on its backup while the usage window is still full", async () => {
+    await restart();
+    const agent = await createCodex("Window still full", automaticBackups);
+    const limitEnd = Math.floor(Date.now() / 1000) + 5;
+    writeFileSync(usageWindowFile, String(limitEnd));
+    try {
+      const sent = send(agent.id, "usage-empty usage-window-balance case:window-still-full");
+      await waitFor("the agent to move to its backup", () => agentOf(agent.id).provider === "claude", 30_000);
+      const windowEnd = Math.floor(Date.now() / 1000) + 45;
+      writeFileSync(usageWindowFile, String(windowEnd));
+      const outcome = await sent;
+      assert.equal(outcome.status, "completed", `The task completes on its backup: ${outcome.error}`);
+      const fullRead = await waitFor(
+        "a usage read after the limit ended",
+        () => readLog<{ at: number; full: boolean }>(usageReadLog).find((read) => read.at >= limitEnd * 1_000 + 30_000),
+        90_000,
+      );
+      assert.equal(fullRead.full, true, "The usage read still shows a full window.");
+      const next = await send(agent.id, "Next step case:window-still-full-next");
+      assert.equal(next.status, "completed", `The next message completes: ${next.error}`);
+      assert.equal(agentOf(agent.id).provider, "claude", "The agent stays on its backup while the window is full.");
+      assert.deepEqual(
+        await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["usage-limit-ended"]),
+        [],
+        "The chat does not say that the limit ended.",
+      );
+      await waitFor(
+        "the agent to go back after the window ends",
+        () => agentOf(agent.id).provider === "codex",
+        120_000,
+      );
+      const own =
+        service.listModels().find((option) => option.provider === "codex" && option.id === CODEX_MODEL)?.name ??
+        CODEX_MODEL;
+      const ended = await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["usage-limit-ended"]);
+      assert.deepEqual(ended, [sourceText("status.agent.modelReturnedAfterLimit", { model: `ChatGPT · ${own}` })]);
+      assert.ok(Date.now() >= windowEnd * 1_000, "The agent goes back only after the usage window ends.");
+      return { limitEnd, windowEnd, fullReadAt: fullRead.at, ended };
+    } finally {
+      writeFileSync(usageWindowFile, "");
+    }
+  });
+
+  await check(
+    "a failed or slow usage read does not bring the agent back and does not stop its backup work",
+    async () => {
+      await restart();
+      const agent = await createCodex("Unread window", automaticBackups);
+      writeFileSync(usageWindowFile, String(Math.floor(Date.now() / 1000) + 5));
+      try {
+        const sent = send(agent.id, "usage-empty usage-window-balance case:unread-window");
+        await waitFor("the agent to move to its backup", () => agentOf(agent.id).provider === "claude", 30_000);
+        const outcome = await sent;
+        assert.equal(outcome.status, "completed", `The task completes on its backup: ${outcome.error}`);
+        writeFileSync(usageReadModeFile, "fail");
+        const restartedAt = Date.now();
+        await restart();
+        const failedRead = await waitFor(
+          "a failed usage read after the restart",
+          () =>
+            readLog<{ at: number; mode: string }>(usageReadLog).find(
+              (read) => read.mode === "fail" && read.at >= restartedAt,
+            ),
+          30_000,
+        );
+        const afterFail = await send(agent.id, "Next step case:unread-window-next");
+        assert.equal(afterFail.status, "completed", `The next message completes: ${afterFail.error}`);
+        assert.equal(agentOf(agent.id).provider, "claude", "A failed usage read does not bring the agent back.");
+        assert.deepEqual(
+          await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["usage-limit-ended"]),
+          [],
+          "The chat does not say that the limit ended.",
+        );
+        writeFileSync(usageReadModeFile, "slow");
+        const slowStartedAt = Date.now();
+        await restart();
+        const slowRead = await waitFor(
+          "a slow usage read after the next restart",
+          () =>
+            readLog<{ at: number; mode: string }>(usageReadLog).find(
+              (read) => read.mode === "slow" && read.at >= slowStartedAt,
+            ),
+          30_000,
+        );
+        const duringRead = await send(agent.id, "Work during the read case:unread-window-during");
+        const answeredAt = Date.now();
+        assert.equal(duringRead.status, "completed", `The message completes on the backup: ${duringRead.error}`);
+        assert.ok(answeredAt < slowRead.at + 15_000, "The backup answers while the usage read still runs.");
+        assert.equal(agentOf(agent.id).provider, "claude", "The backup does the work while the usage read runs.");
+        await waitFor("the agent to go back after the slow read", () => agentOf(agent.id).provider === "codex", 60_000);
+        const own =
+          service.listModels().find((option) => option.provider === "codex" && option.id === CODEX_MODEL)?.name ??
+          CODEX_MODEL;
+        const ended = await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["usage-limit-ended"]);
+        assert.deepEqual(ended, [sourceText("status.agent.modelReturnedAfterLimit", { model: `ChatGPT · ${own}` })]);
+        return { failedReadAt: failedRead.at, slowReadAt: slowRead.at, answeredAt, ended };
+      } finally {
+        writeFileSync(usageWindowFile, "");
+        writeFileSync(usageReadModeFile, "");
+      }
+    },
+  );
+
   await check("without a backup, a spent balance shows its reason in the chat", async () => {
     await restart();
     const agent = await createCodex("Spent balance alone");
@@ -2309,6 +2514,277 @@ try {
     assert.deepEqual(nextModels, [BACKUP], "The next message does not try the refused sign-in again.");
     await restart();
     return { models: ran.map((turn) => turn.model), shown, nextModels };
+  });
+
+  const ownCodex = () =>
+    `ChatGPT · ${service.listModels().find((option) => option.provider === "codex" && option.id === CODEX_MODEL)?.name ?? CODEX_MODEL}`;
+  const failedReads = (from: number, to: number) =>
+    readLog<{ at: number; mode: string }>(usageReadLog)
+      .filter((read) => read.mode === "fail" && read.at >= from && read.at <= to)
+      .map((read) => read.at);
+  const minutes = (ms: number) => Math.round(ms / 6_000) / 10;
+
+  await check(
+    "with no usage reading, the agent tries its own model only after the hold, and each failed try doubles the hold",
+    async () => {
+      await restart();
+      writeFileSync(usageWindowFile, "");
+      writeFileSync(usageReadModeFile, "fail");
+      const agent = await createCodex("Unread limit", automaticBackups);
+      startClockControl();
+      try {
+        const rounds: { holdMinutes: number; backAfterMinutes: number; readGapsMinutes: number[] }[] = [];
+        for (const [round, holdMs] of [
+          [1, 10 * 60_000],
+          [2, 20 * 60_000],
+          [3, 40 * 60_000],
+        ] as const) {
+          const limitedAt = Date.now();
+          const outcome = await send(agent.id, `usage-empty case:unread-limit-${round}`);
+          assert.equal(outcome.status, "completed", `The task completes on its backup: ${outcome.error}`);
+          assert.equal(agentOf(agent.id).provider, "claude", "The agent works on its backup.");
+          const backAt = await advanceClockUntil(
+            `the agent to try its own model (round ${round})`,
+            () => agentOf(agent.id).provider === "codex" && Date.now(),
+            6 * 60 * 60_000,
+          );
+          const reads = failedReads(limitedAt, backAt);
+          const gaps = reads.slice(1).map((at, index) => at - (reads[index] ?? at));
+          assert.ok(backAt - limitedAt >= holdMs, `Round ${round} waits at least ${minutes(holdMs)} minutes.`);
+          assert.ok(reads.length >= 1, `Round ${round} reads the usage before the try.`);
+          assert.ok(
+            gaps.every((gap) => gap >= 5 * 60_000),
+            `Round ${round} reads again only after 5 minutes or more: ${gaps.map(minutes).join(", ")}.`,
+          );
+          rounds.push({
+            holdMinutes: minutes(holdMs),
+            backAfterMinutes: minutes(backAt - limitedAt),
+            readGapsMinutes: gaps.map(minutes),
+          });
+        }
+        const tried = sourceText("status.agent.modelTriedAfterLimit", { model: ownCodex() });
+        assert.deepEqual(
+          await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["usage-limit-ended"]),
+          [tried, tried, tried],
+          "Each return says that it is a try, and none says that the limit ended.",
+        );
+        const work = await send(agent.id, "Plain work case:after-try");
+        assert.equal(work.status, "completed", `A turn on the own model completes: ${work.error}`);
+        assert.equal(agentOf(agent.id).provider, "codex", "The agent stays on its own model.");
+        const limitedAt = Date.now();
+        const again = await send(agent.id, "usage-empty case:unread-limit-after-proof");
+        assert.equal(again.status, "completed", `The task completes on its backup: ${again.error}`);
+        const backAt = await advanceClockUntil(
+          "the agent to try its own model after a completed turn",
+          () => agentOf(agent.id).provider === "codex" && Date.now(),
+          6 * 60 * 60_000,
+        );
+        assert.ok(backAt - limitedAt >= 10 * 60_000, "The first hold after a completed turn is 10 minutes or more.");
+        assert.ok(
+          backAt - limitedAt < 80 * 60_000,
+          `A completed turn starts the holds again from the shortest one: ${minutes(backAt - limitedAt)} minutes.`,
+        );
+        return { rounds, afterCompletedTurnMinutes: minutes(backAt - limitedAt) };
+      } finally {
+        stopClockControl();
+        writeFileSync(usageReadModeFile, "");
+      }
+    },
+  );
+
+  await check("a free usage reading brings the agent back and says that the limit ended", async () => {
+    await restart();
+    writeFileSync(usageWindowFile, "");
+    const agent = await createCodex("Free reading", automaticBackups);
+    startClockControl();
+    try {
+      const limitedAt = Date.now();
+      const outcome = await send(agent.id, "usage-empty case:free-reading");
+      assert.equal(outcome.status, "completed", `The task completes on its backup: ${outcome.error}`);
+      assert.equal(agentOf(agent.id).provider, "claude", "The agent works on its backup.");
+      writeFileSync(usageWindowFile, "1");
+      const backAt = await advanceClockUntil(
+        "the agent to go back after a free reading",
+        () => agentOf(agent.id).provider === "codex" && Date.now(),
+        6 * 60 * 60_000,
+      );
+      assert.deepEqual(
+        await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["usage-limit-ended"]),
+        [sourceText("status.agent.modelReturnedAfterLimit", { model: ownCodex() })],
+        "The chat says that the limit ended.",
+      );
+      return { backAfterMinutes: minutes(backAt - limitedAt) };
+    } finally {
+      stopClockControl();
+      writeFileSync(usageWindowFile, "");
+    }
+  });
+
+  await check(
+    "a turn that started before the limit and completes after it does not bring another agent back",
+    async () => {
+      await restart();
+      writeFileSync(usageWindowFile, "");
+      await rm(heldTurnFile, { force: true });
+      const limited = await createCodex("Limited first", automaticBackups);
+      const older = await createCodex("Older turn", automaticBackups);
+      const olderSent = send(older.id, "held-turn case:older-turn");
+      await waitFor("the older turn to start", () =>
+        readLog<CodexTurn>(codexLog).some((turn) => turn.input.includes("case:older-turn")),
+      );
+      const outcome = await send(limited.id, "usage-empty case:limited-first");
+      assert.equal(outcome.status, "completed", `The task completes on its backup: ${outcome.error}`);
+      assert.equal(agentOf(limited.id).provider, "claude", "The limited agent works on its backup.");
+      writeFileSync(heldTurnFile, "release");
+      const olderOutcome = await olderSent;
+      assert.equal(olderOutcome.status, "completed", `The older turn completes: ${olderOutcome.error}`);
+      const next = await send(limited.id, "Next step case:limited-first-next");
+      assert.equal(next.status, "completed", `The next message completes: ${next.error}`);
+      assert.equal(agentOf(limited.id).provider, "claude", "The limited agent stays on its backup.");
+      assert.deepEqual(
+        await markers(limited.id, MODEL_SWITCH_ITEM_TYPES["usage-limit-ended"]),
+        [],
+        "The chat does not say that the limit ended.",
+      );
+      return { olderTurn: olderOutcome.status };
+    },
+  );
+
+  await check(
+    "a turn that started before a later limit on the same model does not bring another agent back",
+    async () => {
+      await restart();
+      writeFileSync(usageWindowFile, "");
+      await rm(heldTurnFile, { force: true });
+      const limited = await createCodex("Burst first", automaticBackups);
+      const older = await createCodex("Burst older");
+      const later = await createCodex("Burst later");
+      const outcome = await send(limited.id, "usage-empty case:burst-first");
+      assert.equal(outcome.status, "completed", `The task completes on its backup: ${outcome.error}`);
+      assert.equal(agentOf(limited.id).provider, "claude", "The limited agent works on its backup.");
+      const olderSent = send(older.id, "held-turn case:burst-older");
+      await waitFor("the older turn to start", () =>
+        readLog<CodexTurn>(codexLog).some((turn) => turn.input.includes("case:burst-older")),
+      );
+      const laterReceipt = await runCauseEffect(
+        service.sendMessage({ agentId: later.id, text: "usage-empty case:burst-later", attachmentDraftIds: [] }),
+      );
+      const laterDelivery = laterReceipt.deliveries[0]?.id ?? "";
+      await waitFor(
+        "the later agent to get the limit on the same model",
+        () =>
+          readLog<CodexTurn>(codexLog).some((turn) => turn.input.includes("case:burst-later") && turn.limited) &&
+          !["starting", "running"].includes(mailbox.getDelivery(laterDelivery)?.delivery.status ?? "running"),
+      );
+      writeFileSync(heldTurnFile, "release");
+      const olderOutcome = await olderSent;
+      assert.equal(olderOutcome.status, "completed", `The older turn completes: ${olderOutcome.error}`);
+      const next = await send(limited.id, "Next step case:burst-first-next");
+      assert.equal(next.status, "completed", `The next message completes: ${next.error}`);
+      assert.equal(agentOf(limited.id).provider, "claude", "The limited agent stays on its backup.");
+      assert.deepEqual(
+        await markers(limited.id, MODEL_SWITCH_ITEM_TYPES["usage-limit-ended"]),
+        [],
+        "The chat does not say that the limit ended.",
+      );
+      await runCauseEffect(service.deleteAgent(later.id));
+      return { olderTurn: olderOutcome.status };
+    },
+  );
+
+  await check("agents that wait for the same model share one usage read and all go back", async () => {
+    await restart();
+    writeFileSync(usageWindowFile, "");
+    const waiting = [
+      await createCodex("Shared read one", automaticBackups),
+      await createCodex("Shared read two", automaticBackups),
+      await createCodex("Shared read three", automaticBackups),
+    ];
+    for (const agent of waiting) {
+      const outcome = await send(agent.id, `usage-empty case:shared-read-${agent.name.split(" ").at(-1)}`);
+      assert.equal(outcome.status, "completed", `The task completes on its backup: ${outcome.error}`);
+      assert.equal(agentOf(agent.id).provider, "claude", "The agent works on its backup.");
+    }
+    writeFileSync(usageWindowFile, "1");
+    writeFileSync(usageReadModeFile, "slow");
+    try {
+      const restartedAt = Date.now();
+      await restart();
+      await waitFor(
+        "the agents to go back",
+        () => waiting.every((agent) => agentOf(agent.id).provider === "codex"),
+        60_000,
+      );
+      const reads = readLog<{ at: number; mode: string }>(usageReadLog).filter(
+        (read) => read.mode === "slow" && read.at >= restartedAt,
+      );
+      assert.ok(
+        reads.length <= 2,
+        `The agents wait for one usage read, next to the read when Codex starts: ${reads.length} reads.`,
+      );
+      const ended = sourceText("status.agent.modelReturnedAfterLimit", { model: ownCodex() });
+      for (const agent of waiting)
+        assert.deepEqual(
+          await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["usage-limit-ended"]),
+          [ended],
+          "Each agent says once that the limit ended.",
+        );
+      return { reads: reads.length };
+    } finally {
+      writeFileSync(usageWindowFile, "");
+      writeFileSync(usageReadModeFile, "");
+    }
+  });
+
+  await check("a backup that does not answer before the turn passes the message to the next backup", async () => {
+    await restart();
+    writeFileSync(grokControl, "hang");
+    try {
+      const agent = await createCodex("Grok timeout", {
+        automatic: true,
+        order: [
+          { provider: "grok", model: GROK_MODEL },
+          { provider: "claude", model: PRIMARY },
+        ],
+      });
+      const since = events.length;
+      const before = turns().length;
+      const receipt = await runCauseEffect(
+        service.sendMessage({ agentId: agent.id, text: "usage-limited case:grok-timeout" }),
+      );
+      const deliveryId = receipt.deliveries[0]?.id;
+      assert.ok(deliveryId, "The message has a delivery.");
+      const status = await waitFor(
+        "the message to end",
+        () => {
+          const value = mailbox.getDelivery(deliveryId)?.delivery.status;
+          return value === "completed" || value === "failed" ? value : null;
+        },
+        GROK_REQUEST_TIMEOUT_MS + 20_000,
+      );
+      assert.equal(
+        status,
+        "completed",
+        `The message runs on the next backup: ${mailbox.getDelivery(deliveryId)?.delivery.error}`,
+      );
+      assert.ok(
+        readLog<{ event: string; hang?: boolean }>(grokLog).some(
+          (entry) => entry.event === "session/set_model" && entry.hang === true,
+        ),
+        "Grok got the message first and did not answer its model setting.",
+      );
+      assert.deepEqual(
+        turns()
+          .slice(before)
+          .map((turn) => turn.model),
+        [PRIMARY],
+      );
+      assert.equal(agentOf(agent.id).provider, "claude", "The agent stays on the backup that answered.");
+      assert.deepEqual(errorsFor(agent.id, since), [], "The message does not fail with the Grok timeout.");
+      return { status, provider: agentOf(agent.id).provider };
+    } finally {
+      writeFileSync(grokControl, "");
+    }
   });
 
   report.passed = true;

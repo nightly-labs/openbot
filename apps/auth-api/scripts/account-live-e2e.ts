@@ -34,7 +34,7 @@ const RATE_LIMITERS = [
   "NEAR_RELAY_RATE_LIMITER",
   "NEAR_CREATE_RATE_LIMITER",
 ];
-const USERS = ["alice", "bob", "carol", "dave", "erin", "frank", "gina"] as const;
+const USERS = ["alice", "bob", "carol", "dave", "erin", "frank", "gina", "hana", "ivan"] as const;
 const LARGE_HOST_COUNT = 1_500;
 const LARGE_NAME_LENGTH = 40;
 const TOO_LARGE_HOST_COUNT = 4_000;
@@ -75,7 +75,7 @@ function seedSql(): string {
     ]),
     `INSERT INTO remote_hosts(host_id, owner_user_id, name, machine_token_hash, device_public_key, auth_epoch, created_at, updated_at) VALUES (${quote(HOST_ID)}, 'alice', ${quote(HOST_ID)}, ${quote(tokenHash("host-live-machine-token"))}, 'host-live-device-key', 1, 1, 1);`,
     `INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at) VALUES (${quote(`${HOST_ID}:alice`)}, ${quote(HOST_ID)}, 'alice', 'owner', 'active', 1, 1);`,
-    ...["bob", "erin"].map(
+    ...["bob", "erin", "hana", "ivan"].map(
       (userId) =>
         `INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at) VALUES (${quote(`${HOST_ID}:${userId}`)}, ${quote(HOST_ID)}, ${quote(userId)}, 'member', 'active', 1, 1);`,
     ),
@@ -84,6 +84,8 @@ function seedSql(): string {
     remoteSessionSql("session-bob", "bob", null),
     remoteSessionSql("session-bob-ended", "bob", 1),
     remoteSessionSql("session-erin", "erin", null),
+    remoteSessionSql("session-hana", "hana", null),
+    remoteSessionSql("session-ivan", "ivan", null),
   ].join("\n");
 }
 
@@ -131,6 +133,10 @@ async function startProbe(): Promise<Unstable_DevWorker> {
           { name: "ACCOUNT_LIVE_TICKETS_OFF", class_name: "TicketsOffAccountLive" },
           { name: "ACCOUNT_LIVE_HOSTS_OFF", class_name: "HostsOffAccountLive" },
           { name: "ACCOUNT_LIVE_SIGN_IN", class_name: "SignInStateAccountLive" },
+          { name: "ACCOUNT_LIVE_TRUTH", class_name: "TruthAccountLive" },
+          { name: "ACCOUNT_LIVE_TRUTH_DOWN", class_name: "DownTruthAccountLive" },
+          { name: "HOST_STATE_TRUTH", class_name: "SourceHostState" },
+          { name: "HOST_STATE_DOWN", class_name: "DownHostState" },
         ],
       },
       migrations: [
@@ -141,6 +147,10 @@ async function startProbe(): Promise<Unstable_DevWorker> {
             "TicketsOffAccountLive",
             "HostsOffAccountLive",
             "SignInStateAccountLive",
+            "TruthAccountLive",
+            "DownTruthAccountLive",
+            "SourceHostState",
+            "DownHostState",
           ],
         },
       ],
@@ -829,6 +839,52 @@ try {
     "browser socket refuses a session of another sign-in",
     isError(webLegacy.reply, webLegacy.id, 403, "session_inactive"),
     webLegacy,
+  );
+
+  await probe({ op: "truth-sync", userId: "hana", hostId: HOST_ID, objects: "truth" });
+  const hanaTruth = await open(liveUrl, { ...bearer("hana"), "x-probe-live": "truth" });
+  await hanaTruth.next();
+  const truthTicket = await requestTicket(hanaTruth, "session-hana");
+  const truthTicketAgain = await requestTicket(hanaTruth, "session-hana");
+  check(
+    "with the object truth, a valid session gets a ticket on /v1/live",
+    typeof truthTicket.reply === "object" &&
+      truthTicket.reply.type === "ticket" &&
+      typeof truthTicketAgain.reply === "object" &&
+      truthTicketAgain.reply.type === "ticket",
+    { first: truthTicket.reply, again: truthTicketAgain.reply },
+  );
+  const truthCalls = await probe({ op: "truth-calls", userId: "hana", hostId: HOST_ID, objects: "truth" });
+  const repeatTicket = await requestTicket(hanaTruth, "session-hana");
+  const repeatCalls = await probe({ op: "truth-calls", userId: "hana", hostId: HOST_ID, objects: "truth" });
+  check(
+    "with the object truth, a ticket reads the account copy in the object and writes 0 object rows",
+    typeof repeatTicket.reply === "object" &&
+      repeatTicket.reply.type === "ticket" &&
+      repeatCalls.ticketCalls === 0 &&
+      repeatCalls.rowsWritten === truthCalls.rowsWritten &&
+      repeatCalls.hostRowsWritten === truthCalls.hostRowsWritten,
+    { reply: repeatTicket.reply, before: truthCalls, after: repeatCalls },
+  );
+  const truthEnded = await probe({ op: "truth-end", userId: "hana", hostId: HOST_ID, sessionId: "session-hana" });
+  const endedTicket = await requestTicket(hanaTruth, "session-hana");
+  check(
+    "with the object truth, an ended session is refused at once while D1 still has the old row",
+    truthEnded.copiedToD1 === true && isError(endedTicket.reply, endedTicket.id, 403, "session_inactive"),
+    { truthEnded, reply: endedTicket.reply },
+  );
+
+  await probe({ op: "truth-sync", userId: "ivan", hostId: HOST_ID, objects: "truth-down" });
+  const ivanDown = await open(liveUrl, { ...bearer("ivan"), "x-probe-live": "truth-down" });
+  await ivanDown.next();
+  const downTicket = await requestTicket(ivanDown, "session-ivan");
+  check(
+    "with the object truth, a host object outage gives a retryable 503, not a sign-in refusal",
+    typeof downTicket.reply === "object" &&
+      downTicket.reply.type === "ticket-error" &&
+      downTicket.reply.id === downTicket.id &&
+      downTicket.reply.status === 503,
+    downTicket.reply,
   );
 
   const clientSteps = await clientProbe({

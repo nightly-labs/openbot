@@ -1,11 +1,6 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { GlassView } from "expo-glass-effect";
 import { Typography } from "heroui-native";
-import type { LucideIcon } from "lucide-react-native";
-import Camera from "lucide-react-native/icons/camera";
-import Images from "lucide-react-native/icons/images";
-import Paperclip from "lucide-react-native/icons/paperclip";
-import Sparkles from "lucide-react-native/icons/sparkles";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler, Keyboard, Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { Pressable as GesturePressable } from "react-native-gesture-handler";
@@ -28,6 +23,7 @@ import { NATIVE_BAR_HEIGHT } from "@/shared/lib/native-bar";
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
 import { END_X } from "@/shared/lib/text-direction";
+import { Camera, Images, type OpenBotIcon, Paperclip, Sparkles } from "@/shared/ui/icons";
 import { saveCameraPreviewSize, useCameraPreferences } from "../model/camera-preferences";
 import { documentScannerAvailable, type ScannedPage } from "../model/document-scanner";
 import { ChatCameraContent } from "./chat-camera-panel";
@@ -78,7 +74,7 @@ function AttachmentOption({
   disabled: boolean;
   foreground: ViewStyle["backgroundColor"];
   glyph?: ReactNode;
-  icon?: LucideIcon;
+  icon?: OpenBotIcon;
   index: number;
   label: string;
   onPress: () => void;

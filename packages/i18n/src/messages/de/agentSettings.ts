@@ -245,6 +245,9 @@ export const messages = {
     one: "{count} eingerichtet",
     other: "{count} eingerichtet",
   },
+  "agentSettings.checkIn.label": "Meldet sich selbst",
+  "agentSettings.checkIn.routineName": "Check-in",
+  "agentSettings.checkIn.failed": "Check-in konnte nicht geändert werden. Versuche es erneut.",
   "agentSettings.runtime.workspaceNote":
     "„Nur Arbeitsbereich“ beschränkt Schreibzugriffe auf den Arbeitsbereich dieses Agenten, den gemeinsamen Ordner und temporäre Ordner. Lesen und Netzwerkzugriff bleiben verfügbar.",
   "agentSettings.runtime.workspaceEnforcedCommand": "Ein Befehl, der außerhalb schreiben muss, fragt dich zuerst.",
@@ -262,6 +265,11 @@ export const messages = {
     "Der Agent darf einen neuen Chat starten, wenn sein Chat lang wird. Er speichert vorher Notizen.",
   "agentSettings.quickAcknowledgement.title": "Plan vor langen Aufgaben zeigen",
   "agentSettings.quickAcknowledgement.description": "Vor einer langen Aufgabe zeigt der Agent seinen Plan.",
+  "agentSettings.emailSendWithoutAsking.title": "E-Mails ohne Nachfrage senden",
+  "agentSettings.emailSendWithoutAsking.description":
+    "Der Agent sendet E-Mails von Ihren Konten ohne Bestätigungskarte. Jede gesendete E-Mail sehen Sie im Chat.",
+  "agentSettings.emailSendWithoutAsking.failed":
+    "Die E-Mail-Einstellung konnte nicht geändert werden. Versuchen Sie es erneut.",
   "agentSettings.builtinMemory.title": "OpenBot-Erinnerungen",
   "agentSettings.builtinMemory.description":
     "Der Agent speichert und liest eigene Erinnerungen. Schalte dies aus, um nur eine Gedächtnis-App wie Mem0 zu nutzen. Gespeicherte Erinnerungen bleiben.",

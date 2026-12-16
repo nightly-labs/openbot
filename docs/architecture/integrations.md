@@ -149,6 +149,8 @@ probe are not changed.
 | Address | `http://127.0.0.1:<port>/mcp/<route>/<agent>`. The route is a digest of the row id and its URL, so a changed URL is a new route. The agent segment is a digest of the agent id (`mcpOAuthProxyAgentKey`). `/mcp/<route>` with no agent segment stays valid: Codex sessions from before the segment hold it. |
 | Bearer | An HMAC of the route and the agent segment with the proxy secret. A bearer opens one route for one agent only. It is compared with `timingSafeEqual` and registered for redaction. |
 | Identity | The `clientInfo` of each `initialize` becomes `{ name: "openbot", title: "<agent name> (OpenBot)", version, websiteUrl }`; the name is read at each `initialize`, so a rename shows in the next session. With no known agent the title is `OpenBot`. `User-Agent` is `OpenBot/<version>` unless the row sets one. A body that is not JSON, is a batch, or is larger than 64 KiB goes through unchanged. |
+| Approval forms | For an agent whose provider is OpenCode, the proxy removes `elicitation` from the `capabilities` of `initialize` and from the `io.modelcontextprotocol/clientCapabilities` of each request's `_meta`, also in a batch. OpenCode up to 2.5.1 and its dev builds of 2026-12-14 offer forms but keep a server's form away from OpenBot (the form gets the session `"global"`), so a call that needs approval (Google Calendar `delete_event`) waited until the turn stopped (#30817, anomalyco/opencode#66682). Without the offer the server refuses at once. A refusal for approval in the answer to a tool call (a JSON-RPC error whose `data.requiredCapabilities` has `elicitation`, or an error result with Google's "requires user confirmation" or `CONFIRMATION_REQUIRED` text) becomes `error.backend.mcpApprovalUnavailable`, in a JSON or an event-stream answer. The provider and the OpenCode version are read at each request. |
+| Approval forms: end of the filter | `OPENCODE_SENDS_MCP_FORMS_SINCE` in `src/backend/mcp-approval-filter.ts` is `null`: no tested OpenCode release sends these forms, so the filter applies to every version. When a release does, run `OPENCODE_CLI=<that binary> OPENCODE_REQUIRE_FORMS=1 bun run test:opencode-mcp-approval`; it checks that the approval request reaches OpenBot and that approve, decline and Stop end the call. When it passes, set the constant to that version. Then the filter applies only to an older version, and to a version that OpenBot cannot read (unknown, not `x.y.z`, or a dev build, which reads as `0.0.0`). |
 | Refused with 403 | A `Host` that is not `127.0.0.1:<port>` or `localhost:<port>`, an unknown path, a wrong bearer. |
 | Upstream | The row's URL and its headers, with the current token. The provider's `Authorization` and cookies are not sent. Only same-origin 307 and 308 redirects are followed, at most 3. |
 | Server answers 401 | One `McpOAuth.refreshAccessToken`, then one retry with the new token. |
@@ -438,7 +440,7 @@ A server that registers only the clients it approved, and that approved OpenBot'
 address and the issuer that discovery finds. Both must match: any server can name an issuer in its
 metadata, and the token goes to the server that asked for it. Meta Ads (`https://www.facebook.com/ads`) is one: its registration endpoint answers
 "Dynamic registration is not available for this client", and it refuses every `http` redirect,
-loopback too. Its client is the OpenBot Meta app 1479376854168579, with no secret. Its redirect is
+loopback too. Its client is the OpenBot Meta app 1139966428441871, with no secret. Its redirect is
 `https://openbot.run/oauth/mcp-callback`
 ([`mcp-callback.ts`](../../apps/auth-api/src/routes/oauth/mcp-callback.ts)), which answers 302 to
 `http://127.0.0.1:28417/mcp-auth` with the query unchanged. So the grant still arrives at the MCP
@@ -503,9 +505,14 @@ keeps the count of each app, the paid credits and the monthly credit limit
 written when the default was 500 credits (`GOOGLE_APPS_PREVIOUS_DEFAULT_LIMIT`); when its limit is
 500, the host reads it as 5,000. When a call does not fit, the host buys a block of credits at
 `/v1/google-apps/credits` of the account service, as the host, with the month, a random request ID
-and the block size (`credits`, 1 to `GOOGLE_APPS_BULK_CREDITS`; 1 when it is missing). The account service charges the server credits with a hold and a charge of model `google-apps`
-and job ID `google-apps:<serverId>:<month>:<requestId>`, and answers with the credits paid this
-month and a receipt: an ES256 JWT of the remote ticket key with the claims `hid`, `month` and `paid`,
+and the block size (`credits`, 1 to `GOOGLE_APPS_BULK_CREDITS`, with 1 as the default).
+The account service charges the server if it can pay for the full block. Otherwise it can use
+paid personal credits if the original owner has only one active membership and is the only active
+member. A server that changed owners cannot use paid personal credits. For the usage estimate,
+each balance pays for whole blocks. Two partial credits cannot pay for one block.
+Both use model `google-apps` and job ID `google-apps:<serverId>:<month>:<requestId>`. The receipt
+includes blocks from both sources. The service returns the credits paid this month and the receipt,
+an ES256 JWT of the remote ticket key with the claims `hid`, `month` and `paid`,
 the audience `GOOGLE_APPS_RECEIPT_AUDIENCE` and an expiry of 62 days. When the signer fails, the
 receipt is `null` and the answer stays valid. The host keeps the paid credits that its receipt covers
 (`receiptPaid`). When the paid credits are more, it reads them again before a count, at most once
@@ -576,6 +583,31 @@ The callback URL is `http://127.0.0.1:28417/mcp-auth`. On a joined server, the h
 On this computer, Connect opens Linear's page in the browser and the grant comes back on port 28417.
 On a joined server with `sign-in-relay-v1`, the Marketplace installs the app on the host, and the
 page opens in this computer's browser through the relay.
+
+### T3 Code: an app with an address that the user chooses
+
+T3 Code (pingdotgg/t3code) has one MCP server for each environment, at `<environment address>/mcp`,
+with an OAuth sign-in. A catalog listing cannot ask for an address and then sign in (see
+`marketplace/plugin-catalog/README.md`, GitLab), so T3 Code is a built-in app of the renderer
+(`src/renderer/src/features/settings/t3-code-app.ts`), not a catalog entry. It has the slug
+`t3-code`, and its row is the MCP server row named `t3-code`. The listing takes the address of that
+row, so the usual plugin matching, sign-in states, agent access and Disconnect work unchanged.
+
+Connect opens a wizard (`packages/ui/src/features/marketplace/T3CodeConnect.tsx`):
+
+1. **Where it runs.** "This computer" is the computer that runs the host. The host reads
+   `$T3CODE_HOME/userdata/server-runtime.json` (default `~/.t3`), which a running T3 Code writes,
+   and gives its loopback `origin` plus `/mcp` when its `pid` is alive
+   (`src/main/t3-code-finder.ts`, IPC `t3-code:find`, Team API `POST /v1/admin/t3-code/find` with
+   `t3-code-v1`, admin only). "Another computer" takes a pasted MCP URL. It must be https, or http on
+   a loopback address: the MCP OAuth client refuses plain http on a network address.
+2. **Sign in.** The normal MCP sign-in dialog, with the wizard's step bar. T3 Code approves OpenBot
+   with a T3 Connect account, a browser that it trusts, or a pairing code.
+3. **Agents.** Only when the host has `mcp-access-v1` and the user can manage it: the agents that
+   get the T3 Code tools, saved as the access of the new row.
+
+A host without `t3-code-v1` still connects T3 Code through the address field. When the row's
+address changes, Connect asks to replace the old row, as for other apps.
 
 ## Add a connector
 
@@ -1151,3 +1183,108 @@ The Team API E2E (`scripts/team-api-routes-e2e.ts`, "A member's shared Chrome ta
 capability, presence, delivery to one session, foreign and late answers, denial, timeout, refusals,
 the snapshot after `open` and `navigate`, a failed read after a click, `run_script` steps, and the end
 of a presence.
+
+## Agents on the member's computer
+
+A member who uses OpenBot on a joined server (a VPS, a hosted server or another member's computer) can
+let the agents of that server use the member's own computer: a shell, files, the default apps and a
+screenshot (`client-computer-v1`, `packages/contracts/src/team-protocol/client-computer-v1.ts`). The
+work runs on the computer that owns it, as in [t3code](https://github.com/pingdotgg/t3code): the host
+sends a typed command, and the desktop app runs it with a deadline and sends back the result. No new
+data channel is necessary. The model is the same as for the member's Chrome (above).
+
+- **Setting.** Server Settings > General > "Share this computer with agents"
+  (`ServerComputerAccessSetting.tsx`), per joined server, off by default. "Approval" is "Ask each time"
+  (the default) or "Full access"; the second lets the people who control the server control this
+  computer, and the setting says so. The desktop keeps the choice in `computerSharing` of the stored
+  server (`remote-server-store.ts`); the IPC endpoints are `agent.getComputerAccess` and
+  `agent.setComputerAccess`. The setting shows only for a joined server with the capability.
+- **Computer id and name.** The desktop makes one random computer id (`computerId`, a UUID) and keeps
+  it with an optional name (`computerName`) in the stored servers file; all joined servers see the same
+  id and name. The default name is the first label of the host name (on macOS, hyphens become spaces).
+  The "Computer name" field under the setting renames it (1 to 80 characters, spaces collapsed); an
+  empty field goes back to the default name.
+- **Presence.** `ClientComputerClient` (`src/main/client-computer-client.ts`) sends
+  `POST /v1/client-computer/presence` (`{ sharing, computer: { id, name, platform, home, shell, access } }`)
+  when the setting changes, and every 30 s. `ClientComputerHub` (`src/main/client-computer-hub.ts`) keeps
+  it per member and logical session, with the same end rules as `ClientBrowserHub`: `sharing: false`, the
+  last event connection of the session closes and does not come back in 10 s, or 75 s with no presence.
+  A member can share more than one computer. The hub lists them newest first, one per computer id, and
+  sends each command to the session of the computer that the tool chose.
+- **Commands.** The hub sends each command as the `client-computer-command` event to the event
+  connections of that session that read the capability, and to no other member. The desktop answers
+  with `POST /v1/client-computer/result`; the hub accepts the answer only from the same member and
+  session. The hub waits for 120 s for the approval, 15 s for the end of the command and the post, and
+  the command's time: `timeoutMs` (1 s to 10 min, default 2 min) for `run`, else 60 s.
+- **Tool** (`src/backend/agent/client-computer-tools.ts`). `user_computer` is an `openbot` tool
+  (`openbot.tool_call`) with the actions `run`, `read_file`, `write_file`, `list_directory`, `open`,
+  `screenshot`, `list_machines`, `rename_machine`, `computer_tools` and `computer_use`. Only a turn whose messages all come from one human
+  member who shares a computer can use it; that turn gets a note in its prompt with the name, platform,
+  home folder, shell and approval mode of each shared computer. `machine` (a name or an id) chooses the
+  computer; it is necessary when the member shares more than one, and an unknown or shared name gives a
+  text with the names. `list_machines` answers on the host and sends nothing to a computer.
+  `rename_machine` sends the `rename` command, which needs the same approval as the other actions. A
+  rename to the current name answers on the host, and a name that another shared computer has fails
+  there. A turn of many people, a routine run or a message from another agent reaches no
+  computer. A failure text that the computer sends is redacted before the model sees it.
+- **Approval.** In "Ask each time" mode, the desktop shows one native question at a time (Deny / Allow /
+  "Always allow this agent") with the agent, the server and the full command, target or written text. The question never cuts
+  the text: a `run` command, an `open` target or a `write_file` text longer than 1,500 characters, or a
+  written text with a format character or a control character other than tab and line breaks, or a `cwd` or `path` longer than 1,500 characters or with any control or format character (a line break included), fails with no question, and the agent is told to write in
+  parts with `append: true` and to put a long command in a script file. Commands, paths and targets
+  that hold NUL or a format character (`\p{Cf}`, such as a bidirectional control) are refused on the
+  host and on the desktop, and so is NUL in a written text, so hidden text cannot change what the person reads. "Always allow this agent" lasts for that agent
+  and server until the app quits, the mode changes or sharing stops. The approval deadline counts from
+  the arrival of the command, so a question that waits behind another one cannot run a command that the
+  host already stopped waiting for. Turning sharing off closes the open questions and stops the running
+  commands of that server, and the host answers "not shared". When the host stops waiting for a command
+  (the agent turn stops or its deadline ends), it sends the same event with `{ id, cancel: true }`, and
+  the desktop closes the question or stops the command and sends no result.
+- **Execution.** `run` starts the user's login shell (`$SHELL -lc`, `/bin/sh` when `SHELL` is not an
+  absolute path; PowerShell on Windows) in its own process group, with no input. At the deadline it
+  ends the whole group (`SIGTERM`, then `SIGKILL` after 2 s; `taskkill /T` on Windows). The result has
+  the exit code and the start and end of the output (150 KB at most, terminal control characters
+  removed). `read_file` reads at most 150 KB of a regular file (also when the size is 0, as in `/proc`), refuses
+  other file types and does not read a binary file; a picture comes back as a JPEG. `list_directory` shows at most 1000 entries. `open` passes `http`, `https` and `mailto` links to
+  the default browser and opens other targets as a path. `screenshot` captures the main display as a
+  JPEG of at most 700,000 base64 characters. `~` and relative paths start at the home folder.
+- **Computer Use** (`client-computer-use-v1`). A desktop that has Computer Use running (the
+  `cua-driver` daemon, both macOS grants) and a host with the capability sends `computerUse: true` in
+  the presence. Then the tool has two more actions: `computer_tools` gives the names of the driver
+  tools, or the input schema of one tool, with no approval; `computer_use` sends `{ tool, arguments }`
+  (a name of at most 64 characters, arguments of at most 200,000 characters as JSON) and needs the
+  same approval as the other actions. The host refuses both with "not shared" for a computer without
+  the flag, because an older desktop cannot decode them. The desktop (`src/main/client-computer-use.ts`)
+  sends the call through the tap socket of the agent session `remote:<serverId>:<agentId>`, so the
+  member sees the agent cursor, the rim glow and the agent name and color (`agentColor` in the command
+  event) as for a local agent. In "Ask" mode, "Allow" covers one call, and "Always allow this agent"
+  covers the agent until sharing stops. The approval shows the tool name and the arguments as JSON,
+  with the same 1,500-character and hidden-character limits as `run`. One agent's calls run one at a
+  time on its session. The tray "Stop" item stops the agent and ends its session; the next call
+  asks again, also after "Always" and in "Full access" mode. The tools that change the driver, record
+  the screen or start a session are refused with no question. When Computer Use stops on the desktop,
+  all sessions end. A `get_window_state` picture is at most 1568 px on its long side and comes
+  back as a JPEG. The host waits 90 s for a `computer_use` command. The session ends after 5 minutes
+  with no call, or when sharing stops. After it sends the tool list, the desktop sends one
+  `list_windows` call to the driver in the background and discards the answer. The first full
+  `list_windows` of a driver process takes about 0.5 s, so the agent's first call then takes about
+  40 ms. It does not take a screenshot. The turn note names the tool `openbot.user_computer` and says
+  that `computer_tools` and `computer_use` are actions of it, not separate tools. Server Settings
+  shows a sharing description that mentions the mouse and keyboard only when the host has
+  `client-computer-use-v1`.
+
+The web client and the phone app cannot run commands on their device, so they do not share a computer.
+A message that the member sends from them can still use a computer that the same member shares
+from the desktop app. When no computer is shared, the agent tells the person to turn on the setting in
+the desktop app.
+
+`scripts/team-api-routes-e2e.ts` checks the capability, presence decoding, delivery to one session,
+foreign and late answers, denial, a missing file, a timeout, refusals and the end of a presence through
+the Team API. `scripts/client-computer-e2e.ts` (`bun run test:client-computer`) connects a real hub to a
+real client with the real shell and disk in a temporary folder, and checks the approval answers, file
+actions, the end of a process group at its deadline, full access, and the end of sharing during an
+open question. It writes `.openbot-build/client-computer-e2e/report.json`.
+`scripts/client-computer-use-e2e.ts` connects a real hub and client to the real `cua-driver` daemon
+and tap, and checks the presence flag, the tool list, a call through the agent tap session, the tray
+name and Stop, and the approval after a Stop. It writes
+`.openbot-build/client-computer-use-e2e/report.json`.

@@ -42,7 +42,14 @@ and state which default you set aside. Do not argue by citing this file.
   OpenBot sends it to the model, uses the same rule. Decided by the developer on 2026-11-26. The reply
   and thinking text of a Pi agent in the chat also uses it. Decided by the developer on 2026-11-26. The
   reply and thinking text of every other agent in the chat also uses it. Decided by the developer on
-  2026-12-05.
+  2026-12-05. The reply and thinking text of an agent in the chat does not mask a saved app server
+  address: an `http` or `https` origin with no path, query, user name or password, saved under a
+  setting or header name that is not a secret name (`mcpShownServerOrigins`). Logs, exports and the
+  other send paths still mask it. Decided by the developer on 2026-12-14. The reply and thinking text
+  of an agent in the chat masks the values of its app servers (setting, header and address query
+  values) only as whole tokens, not inside a word, an email address or a domain (`wholeTokenMask`).
+  Logs, exports and the other send paths still mask them everywhere. Decided by the developer on
+  2026-12-16.
 - **Keep PolyForm Noncommercial 1.0.0.** Do not add incompatible dependencies or relicense files.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md#security-sensitive-changes) when a change touches the trust
@@ -99,6 +106,15 @@ adding a module or moving ownership between workspaces.
   app storage on Android. With the app lock on, the widgets keep no agent data. Sign-out and session
   expiry delete it, and server removal removes the data of that server. Decided by the developer on
   2026-11-30.
+  The custom Home Screen widget of the phone also keeps a copy of each widget that an agent made for
+  its user (`home_screen_widget`): its name, layout or design, values, background pictures, the
+  pictures that the phone draws for the Android widget, update time, the widget that the user chose
+  for the Android widget, and the Apple Health values that the iPhone reads for a widget with a Health
+  refresh, in `custom-widgets.json` in the App Group on iOS and in the app
+  storage on Android (`apps/mobile/src/features/widgets/model/custom-widget-cache.ts`). The host keeps the widgets in `openbot-custom-widgets-v1.json`
+  with the refresh command of each widget, and their pictures in `custom-widgets/`, and is the source of truth. With the app lock on, the widgets keep no widget data. Sign-out and
+  session expiry delete it, server removal removes the data of that server, and widget removal
+  removes that widget. Decided by the developer on 2026-12-15.
 - Cloudflare holds accounts, avatars, host configuration, memberships, invitations, and logical
   sessions; it does not hold chats, files, or commands. It also holds the signed JavaScript bundles
   of mobile over-the-air updates (`apps/mobile-updates`), which are public code and have no user data.
@@ -108,7 +124,7 @@ adding a module or moving ownership between workspaces.
   the same way. Both pass them through in transit only: they do not store or log them, and the
   account service keeps only the credit hold record. The processor adapters, routes, upstream model
   IDs and keys are in the private repository
-  [`nightly-labs/openbot-media-gateway`](https://github.com/nightly-labs/openbot-media-gateway) and
+  [`openbot-hub/openbot-media-gateway`](https://github.com/openbot-hub/openbot-media-gateway) and
   its Worker secrets, never in this repository. To change a processor, a route, a welcome route or
   the active upstream, work in that repository and deploy its Worker as its README says.
   Exception: the crypto wallet sends its NEAR Intents Agent API calls through the account service
@@ -166,7 +182,7 @@ windows, its OS dialogs or its native notifications.
 - Keep business authorization and validation in domain operations, and centralize public error mapping.
 - The database host may import `effect` in addition to `node:*`. It remains a separate killable process
   and must not import Electron or the application database. Effect cannot interrupt blocked SQLite.
-- Test through injected boundaries and include affected tests in CI selections. Mobile and browser
+- Test through injected boundaries and run the affected tests locally. Mobile and browser
   application workflow migration is outside this change; shared package consumers still need checks.
 
 ## Shared UI
@@ -189,17 +205,18 @@ Read [packages/ui/AGENTS.md](packages/ui/AGENTS.md) before changing shared UI.
 Phones use the native app (`apps/mobile`). The desktop renderer, the web client and `packages/ui`
 are designed for a computer screen only.
 
-- Do not design, style, write stories or take screenshots for these surfaces at a phone width, and
-  do not list phone gaps in reports. A narrow desktop window and the compact sidebar stay in scope.
-  The narrowest window is the `minWidth` in `src/main/main-window.ts`: 960 px for the main window
-  and 380 px for a separate chat window. Design the web client for 960 px and wider too.
-  On a tiling Linux desktop (`src/main/linux-tiling-desktop.ts`) the compositor sets the size and
-  the windows have no minimum. Below 721 px the main window zooms out, so its layout stays at
-  least 721 CSS px wide and keeps the desktop layout.
+- Do not design for a phone and do not list phone gaps in reports. A narrow window stays in scope.
+  The narrowest main window and chat window are 380 px wide (`NARROWEST_LAYOUT_WIDTH` in
+  `src/main/linux-tiling-desktop.ts`). Below 721 px the main window of the desktop app and the web
+  client show one pane at a time: the agent list or the chat (`narrow-window.ts` and the
+  `data-narrow-pane` rules in `features/window/window.css`). Keep it working on both. The desktop
+  main window and the web client keep their window frame and their page rail at every width
+  (`app-frame-edge-layout`); the rail's Agents button changes the pane. The chat windows drop the
+  frame below 721 px. On a tiling Linux desktop (`src/main/linux-tiling-desktop.ts`) the
+  compositor sets the size and the windows have no minimum. Below 380 px the main window zooms
+  out, so its layout stays at least 380 CSS px wide.
 - On a phone (narrow screen and touch pointer), the web client opens on `WebPhoneAppScreen`, which
-  links to the App Store and Google Play. "Continue in browser" keeps the old phone layout
-  (`WebMobileNavigation` and the `max-width: 720px` rules in `web-client.css`). Keep it working;
-  do not add to it.
+  links to the App Store and Google Play. "Continue in browser" uses the narrow layout.
 - Put a phone feature in `apps/mobile`. [Joined servers](#joined-servers) says when one is needed.
 - The public site (`apps/auth-api` pages other than `/app`) stays responsive: phone visitors read it.
 
@@ -245,7 +262,8 @@ as a routine completion or PR step.
    mobile typecheck, or parallel checks. Leave broad type validation to CI and state what remains
    unverified.
 4. Do not run `bun run format`: it rewrites the whole repository. Use
-   `biome check --write --max-diagnostics=none <paths>` for changed files.
+   `biome check --write --max-diagnostics=none <paths>` for changed files. It skips the rules that
+   scan the whole project; CI runs them from `biome.full.json`.
 5. The pre-commit hook (`.githooks/pre-commit`) runs `check:staged` (and `check:ci-shards --fix`
    when `.github/workflows/ci.yml` is staged), `check:ui`, and
    `scripts/staged-typecheck.ts` when the commit stages code. The script runs, one at a time, only
@@ -411,6 +429,11 @@ risks since the last release.
   `scripts/*-e2e.ts` or `scripts/*-smoke.ts`) that drives the real app, process or service. At the
   end, it writes a verifiable and repeatable artifact, such as a JSON report or a screenshot under
   `.openbot-build/`.
+- CI runs only the crucial paths: the static checks, the vitest files of the protected areas, the
+  Team API wire contract, one smoke test for each surface, provider conformance, and the core
+  account service tests ([check coverage](docs/development-checks.md#check-coverage)). Do not add
+  an E2E test to `.github/workflows/ci.yml` unless the developer asks. Run the E2E tests that a
+  change affects locally, and name them in the PR.
 - Vitest files are permitted only for these protected areas:
   - Database migrations: data-preservation fixtures for every affected released schema, plus the
     failure and rollback cases that [src/backend/AGENTS.md](src/backend/AGENTS.md) lists. A

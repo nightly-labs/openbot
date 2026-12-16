@@ -71,7 +71,7 @@ export const messages = {
   "provider.action.signIn": "Войти",
   "provider.action.apiKey": "Ключ API",
   "provider.action.signInWithCode": "Войти с помощью кода",
-  "provider.action.signInMainlandChina": "Войти через {site} (Китай)",
+  "provider.action.signInWithCodeAt": "Войти по коду ({site})",
   "provider.action.pasteAddress": "Вставить адрес",
   "provider.aria.download": "Скачать {name}",
   "provider.aria.cancel": "Отменить {name}",
@@ -131,6 +131,10 @@ export const messages = {
   "provider.useApp.description":
     "Вход в {name} возвращается на компьютер, который его начал, а вкладка браузера не может его принять. Подключите {name} в приложении OpenBot. Приложение завершит вход само.",
   "provider.useApp.download": "Загрузить приложение",
+  "provider.region.title": "Где ваш аккаунт {name}?",
+  "provider.region.description": "Выберите сайт, на котором вы создали аккаунт {name}.",
+  "provider.region.mainlandChina": "{site} (Китай)",
+  "provider.region.global": "{site} (глобальный)",
   "provider.picker.noEndpoints": "Эндпоинтов ещё нет",
   "provider.picker.customCounts": "{endpoints} · {agents}",
   "provider.picker.agentModel": "Модель для агента",
@@ -346,8 +350,13 @@ export const messages = {
   "provider.settings.suggestions": "Подсказки",
   "provider.settings.promptSuggestions": "Предлагать следующее сообщение",
   "provider.settings.promptSuggestionsDescription":
-    "После ответа Claude или Codex поле ввода показывает предложенное следующее сообщение. Нажмите Tab, чтобы использовать его. Каждая подсказка использует ещё один короткий запрос к модели.",
+    "После ответа агента поле ввода может показать предложенное следующее сообщение. Нажмите Tab, чтобы использовать его. Каждая подсказка использует ещё один короткий запрос к модели.",
   "provider.settings.promptSuggestionsLoadFailed": "Не удалось загрузить настройку подсказок этого сервера.",
+  "provider.settings.voice": "Голос",
+  "provider.settings.voiceAudio": "Отправлять голос как аудио",
+  "provider.settings.voiceAudioDescription":
+    "В голосовом разговоре модель слышит вашу запись, а не только расшифровку. Запись отправляется вместе с расшифровкой, поэтому модель может исправить ошибки расшифровки.",
+  "provider.settings.voiceAudioLoadFailed": "Не удалось загрузить настройку голоса этого сервера.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Использовать мою настройку Claude Code",
   "provider.settings.claudeUserSetupDescription":

@@ -260,6 +260,7 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "ชื่อส่วนหัวต้องไม่มีช่องว่างหรือสัญลักษณ์ เช่น : ( ) / ใช้ชื่ออย่าง Authorization แล้วใส่คีย์หรือโทเค็นใน “ค่า”",
   "error.backend.mcpServerNoAnswer": "เซิร์ฟเวอร์ไม่ตอบภายใน {seconds} วินาที",
+  "error.backend.mcpServerNoAnswerWithOutput": "เซิร์ฟเวอร์ไม่ตอบภายใน {seconds} วินาที เซิร์ฟเวอร์เขียนว่า: {detail}",
   "error.backend.mcpSignInNotAccepted": "เซิร์ฟเวอร์ไม่ยอมรับการลงชื่อเข้าใช้นั้น",
   "error.backend.mcpSignInGrantRefused":
     "เซิร์ฟเวอร์ไม่ยอมรับการลงชื่อเข้าใช้ ลงชื่อเข้าใช้อีกครั้ง หากยังมีปัญหา ตรวจสอบว่าบัญชีของคุณอยู่ในไซต์หรือภูมิภาคเดียวกับแอปนี้",
@@ -391,6 +392,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "ย้ายโฟลเดอร์นี้ไปที่นั่นไม่ได้",
   "error.backend.dashboardCardLimit": "แดชบอร์ดมีการ์ดได้เพียง {limit} ใบ",
   "error.backend.dashboardCardGone": "ไม่มีการ์ดนี้ หรือถูกนำออกไปแล้ว",
+  "error.backend.customWidgetLimit": "เซิร์ฟเวอร์นี้เก็บวิดเจ็ตหน้าจอโฮมได้สูงสุด {limit} รายการ",
+  "error.backend.customWidgetGone": "ไม่มีวิดเจ็ตนี้ หรือถูกลบไปแล้ว",
+  "error.backend.customWidgetPictureGone": "ไม่มีรูปภาพของวิดเจ็ตนี้ หรือถูกแทนที่ไปแล้ว",
   "error.backend.dashboardCardSize": "การ์ดไม่สามารถมีขนาดนี้ได้",
   "error.backend.dashboardChart": "แผนภูมิบนการ์ดไม่ถูกต้อง",
   "error.backend.dashboardContent": "ชื่อหรือเนื้อหาของการ์ดว่างเปล่าหรือยาวเกินไป",

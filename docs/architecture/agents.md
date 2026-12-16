@@ -278,11 +278,10 @@ thread. For another side thread, only the phone push uses it (see
 adapters drop this event, so a remote client gets no notification for a turn in a side thread. The released `agent-tasks-v1` routes do not send
 `routineId`; only this computer's IPC list has it.
 
-A routine thread is a side thread, but its runs keep Computer Use when the agent has it on: a
-scheduled run that drives a desktop app has no person to continue the step in the chat. The
-routine thread and the chat of one agent can then drive the screen at the same time, as two agents
-can. A channel thread keeps Computer Use too (see [channels](channels-and-messaging.md)). Only
-`start_task` tasks and branches run without it. The runs of a routine thread also keep the tools of
+Each side thread has the same Computer Use as the agent's chat when the agent has it on: a
+`start_task` task, a branch, a routine thread and a channel thread (see
+[channels](channels-and-messaging.md)). A side thread and the chat of one agent can then drive the
+screen at the same time, as two agents can. The runs of a routine thread also keep the tools of
 the chat that side threads do not have: `OpenBotToolRouter` does not count a routine thread as an
 execution thread, so a run can call `await_event` and `start_task`. A side thread that the user
 opened can call `await_event` too, but not `start_task`. A thread that the agent started cannot. A wait keeps no thread column: `AgentWaits`
@@ -429,6 +428,30 @@ changed, on this computer and on a joined host.
   replies to (`discordTriggerFiles` in `discord-matching.ts`). GitHub has no attachment API for an App
   token, so `attachFiles` in `github-rest.ts` commits them, before the change is recorded as sent, with the Git Data API to the orphan `openbot-attachments` branch, which has no workflow files
   and so starts no Actions. A file that it cannot copy keeps its Discord link, which expires.
+- An email trigger starts a run for each new email in a mailbox of the Email page that matches it
+  (`email-matching.ts`): folder, sender (addresses or `@domain`), a word of the subject, and only
+  mail with files. The email watcher gives only mail that arrived in the last 24 hours and skips mail
+  from the mailbox's own addresses. It also skips automatic replies (`Auto-Submitted: auto-replied`,
+  `Precedence: auto_reply`) and other automatic mail from a mailbox of the same server, so two
+  workflows cannot answer each other without end. The folder choice shows only the inbox and the
+  folders that a sender rule of the Email page moves mail to, because the watcher sees only these.
+  Mail that arrives while OpenBot is off is not given. A workflow
+  keeps one open run: another email is skipped, and the same email (its `Message-ID`, or folder and
+  UID) starts no second run. The run payload is the email as data, not instructions, with at most
+  `WORKFLOW_EMAIL_BODY_LIMIT` characters of text. An email output replies in the thread of the
+  trigger email or sends a new email to the `To` addresses with a subject, and sends it or saves it as
+  a draft. `To`, the subject and the message take `{{name}}` values, such as `{{from}}`. It uses the
+  trigger's mailbox (`connectionId: "trigger"`) or a chosen mailbox, through its SMTP server. A sent
+  reply has `Auto-Submitted: auto-replied` and a sent new email has `Auto-Submitted: auto-generated`.
+  On the board, a new email output after an email trigger replies with the trigger's mailbox; with no
+  email trigger before it, it sends a new email, and "Reply in the thread" shows a warning. A trigger
+  or output takes the only mailbox when the server has one. The board offers email steps only while
+  the server has a mailbox. The "Answer new email" template (`workflow-start.tsx`) saves the agent's
+  reply as a draft. The "Add node" search also matches the trigger and output type names. While Email is off, the step fails with
+  `error.workflow.emailDisabled`. It has no row in `workflow_output_deliveries`: it sends at most once, and a restart
+  during the send fails the step as interrupted, so the error asks the user to look in Sent first. A
+  graph with an email node has workflow format 5. Export clears a chosen mailbox, and a transfer asks
+  for a new link.
 - Typed answers (`ipc-workflow-answers.ts` in the contracts, `workflow-answers.ts` in the backend) are
   plain text in `node.fields`, so the wire and the database do not change, and a client that does not
   know them keeps them. `answer` on an agent, a model step or a webhook trigger lists the fields of
@@ -456,7 +479,7 @@ changed, on this computer and on a joined host.
   of an output takes the value of that field. An output with a message sends the filled message in
   place of its input; a GitHub output with `item: input` reads the number from the message. Only
   the names that a connected step before it declares are replaced. A schedule, GitHub, Discord,
-  Telegram or Slack trigger with no answer spec gives fixed fields (`workflowTriggerFields` in
+  Telegram, Slack or email trigger with no answer spec gives fixed fields (`workflowTriggerFields` in
   `packages/contracts/src/ipc-workflow-trigger-fields.ts`), read from its event JSON or, for a
   schedule, from its run text (`workflowScheduleRecord`). These built-in fields do not make the
   step typed: an unknown `{{name}}` after such a trigger stays as it is. A declared field with the
@@ -631,6 +654,14 @@ does not move the switch.
   invoice in another currency, or with a billing interval that the CRM does not have, is skipped and
   counted. Disconnect deletes the key and the source; the rows stay and become editable, and a new
   connection links them again by `source_ref`.
+
+## Email tools
+
+Agents read, search, sort and send the mail of the Email page with `email_mailboxes`,
+`email_find`, `email_read`, `email_update`, `email_organize`, `email_templates` and `email_send`
+(`agent/email-tool.ts`). The `sendMode` argument of `email_mailboxes` sets the send mode. A send waits for a press on a confirm card, which every
+member may press. When the user lets the agent send without asking, the card sends by itself after
+a countdown. See [Agents](email.md#agents).
 
 ## Hidden agents
 
@@ -975,9 +1006,8 @@ instead, as on desktop: a finished task stays with its result until the person c
 opens the task.
 
 Shared writes: each task thread owns its own browser tabs and tab queue. Computer Use is an MCP
-server that the provider starts, so OpenBot cannot queue its calls; `ThreadLifecycle` starts a task
-session without it, and the instructions send desktop work to the agent's own chat. A routine thread
-is the exception (see above). Tasks share the
+server that the provider starts, so OpenBot cannot queue its calls; each task session gets it as the
+agent's chat does, and they can drive the screen at the same time (see above). Tasks share the
 workspace, and OpenBot does not lock files; the `start_task` guidance warns the agent about this.
 
 A provider, account or custom-agent change that a user or an agent asks for while a turn, a task or
@@ -1142,6 +1172,18 @@ A turn that a failed sign-in, a rate limit, a payment error (`billing`, such as 
 provider that does not answer, a dropped connection or a timeout ended after work started continues
 on the backup model, with the work steps of the turn, as after a usage limit, when the agent is set
 to switch without asking (#8406, #14512, #22000).
+A timeout before the turn starts does the same for a message in the agent's own chat or in a task: a
+provider that does not answer a session or model setting (`TimeoutError`, such as
+`error.provider.acpSettingsTimedOut`) or a new session that does not open
+(`ProviderSessionOpenTimedOutError` for ACP `session/new`, or Codex `thread/start`). An ACP agent
+that writes nothing while a session opens, also for `session/load` or `session/resume`, ends with a
+`TimeoutError` (`error.provider.acpUnresponsive`) and moves too. An ACP `session/load` or
+`session/resume` that is slow while the agent still writes, a Pi or Claude `RequestTimeoutError`,
+and a channel or external chat message still fail as before. `DrainScheduler` holds that
+model as a provider error (`UsageLimitGate.failed`), puts the message back in the queue, and the
+next ready backup runs it. Before, the message failed and the agent stayed on the model that did not
+answer, so each new message failed too. With no ready backup, the message fails with the error as
+before (#32557).
 A failed sign-in (`authentication`) holds the whole provider account, not only the model that failed,
 when one sign-in covers the account (a provider with `ProviderAccounts.support`: ChatGPT, Claude,
 Grok, Antigravity and Cursor). `UsageLimitGate.isFailed` is then true for each model of that account

@@ -30,6 +30,8 @@ export const messages = {
   "settings.movingFaces.title": "Hareketli ajan yüzleri",
   "settings.movingFaces.description":
     "Ajan yüzleri göz kırpar ve hareket eder. GPU’su olmayan bir bilgisayarda başta durağandır.",
+  "settings.iconAnimations.title": "Simge animasyonları",
+  "settings.iconAnimations.description": "İşaretçiyi bir denetimin üzerine getirdiğinizde simgeler zıplar.",
   "settings.startupAnimation.title": "Açılış animasyonu",
   "settings.startupAnimation.description": "OpenBot açılırken ajan animasyonunu gösterir.",
   "settings.logoColor.title": "Logo rengi",
@@ -98,7 +100,7 @@ export const messages = {
   "settings.keepRunning.title": "OpenBot kapatılınca arka planda çalışmayı sürdürsün",
   "settings.keepRunning.description": "Pencereyi kapattıktan sonra etkin görevler çalışmaya devam eder.",
   "settings.menuBar.title": "OpenBot’u menü çubuğunda göster",
-  "settings.menuBar.description": "OpenBot’u menü çubuğundaki bir simgeden açın veya kapatın.",
+  "settings.menuBar.description": "Menü çubuğundan ekran hakkında soru sorun veya OpenBot’u açın.",
   "settings.keepAwake.title": "Bilgisayarı uyanık tut",
   "settings.keepAwake.description":
     "Bilgisayar prize takılıyken rutinler zamanında çalışır. Ekran yine de kapanabilir.",

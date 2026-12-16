@@ -1,10 +1,6 @@
 import type { MobileTextKey, MobileTranslate } from "@openbot/i18n/mobile";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import type { LucideIcon } from "lucide-react-native";
-import MessageCircleQuestionMark from "lucide-react-native/icons/message-circle-question-mark";
-import MousePointer2 from "lucide-react-native/icons/mouse-pointer-2";
-import ShieldCheck from "lucide-react-native/icons/shield-check";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { useAvatarHole } from "@/features/agents/components/avatar-cutout";
@@ -12,12 +8,13 @@ import { FeltCount, FeltSurface } from "@/features/agents/components/felt-surfac
 import type { MobileAgentWaitReason } from "@/features/workspace/model/agent-activity";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
+import { MessageCircleQuestionMark, MousePointer2, type OpenBotIcon, ShieldCheck } from "@/shared/ui/icons";
 
 const WAIT_ICON = {
   question: MessageCircleQuestionMark,
   approval: ShieldCheck,
   takeover: MousePointer2,
-} as const satisfies Record<MobileAgentWaitReason, LucideIcon>;
+} as const satisfies Record<MobileAgentWaitReason, OpenBotIcon>;
 
 const WAIT_RING = 3;
 
@@ -50,7 +47,15 @@ export function agentListStateLabel(
   return label;
 }
 
-export function AgentWaitBadge({ reason, size = 20 }: { reason: MobileAgentWaitReason; size?: number }) {
+export function AgentWaitBadge({
+  reason,
+  size = 20,
+  ringColor,
+}: {
+  reason: MobileAgentWaitReason;
+  size?: number;
+  ringColor?: string;
+}) {
   const [background] = useThemeColor(["background"]);
   const [warning, cream] = useCSSVariable(["--openbot-felt-amber-bottom", "--openbot-felt-cream"]);
   const Icon = WAIT_ICON[reason];
@@ -64,7 +69,7 @@ export function AgentWaitBadge({ reason, size = 20 }: { reason: MobileAgentWaitR
         right: -1 - WAIT_RING,
         bottom: -1 - WAIT_RING,
         padding: WAIT_RING,
-        backgroundColor: reportHole ? "transparent" : background,
+        backgroundColor: reportHole ? "transparent" : (ringColor ?? background),
       }}
     >
       <View

@@ -12,6 +12,7 @@ import { Sidebar } from "@openbot/ui/features/sidebar/Sidebar";
 import { HelpMenu } from "@openbot/ui/features/updates/HelpMenu";
 import { PageRail, type PageRailPage } from "@openbot/ui/features/window/PageRail";
 import { WorkflowCanvas } from "@openbot/ui/features/workflows/WorkflowCanvas";
+import { WorkflowsEmpty } from "@openbot/ui/features/workflows/WorkflowsEmpty";
 import {
   WORKFLOW_FEATURES_V1,
   type WorkflowCatalogs,
@@ -19,6 +20,7 @@ import {
 } from "@openbot/ui/features/workflows/workflow-model";
 import type { WorkflowPresence } from "@openbot/ui/features/workflows/workflow-presence";
 import type { WorkflowRunView } from "@openbot/ui/features/workflows/workflow-run-view";
+import { currentText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createSignal, Show, untrack } from "solid-js";
 import { fn } from "storybook/test";
@@ -158,6 +160,7 @@ export function storyWorkflowHost(workflows: readonly StoryWorkflow[]): Workflow
     discordServers: async () => [],
     telegramChats: async () => [],
     slackWorkspaces: async () => [],
+    emailMailboxes: async () => [],
     agentLevels: async () => null,
     githubSupported: () => true,
     githubManageSupported: () => true,
@@ -193,6 +196,18 @@ export function storyWorkflowHost(workflows: readonly StoryWorkflow[]): Workflow
   };
 }
 
+function WorkflowStoryEmpty(props: { story: ReturnType<typeof createWorkflowsController> }) {
+  return (
+    <Show when={props.story.none()}>
+      <main class="window-page workflows-notice wfn-stage wfn-canvas" data-frame="window">
+        <WorkflowsEmpty
+          onCreate={() => void props.story.props.onCreate({ title: currentText().t("workflow.canvas.untitled") })}
+        />
+      </main>
+    </Show>
+  );
+}
+
 export function WorkflowStory(props: {
   workflows: readonly StoryWorkflow[];
   features?: WorkflowFeatures;
@@ -202,7 +217,7 @@ export function WorkflowStory(props: {
   const story = createWorkflowsController(storyWorkflowHost(untrack(() => props.workflows)));
   const features = () => props.features ?? WORKFLOW_FEATURES_V1;
   return (
-    <Show when={story.detail()}>
+    <Show when={story.detail()} fallback={<WorkflowStoryEmpty story={story} />}>
       {(workflow) => (
         <WorkflowCanvas
           workflow={workflow()}
@@ -304,7 +319,7 @@ export function WorkflowInAppStory(props: {
   const features = () => props.features ?? WORKFLOW_FEATURES_V1;
   return (
     <WorkflowAppWindow>
-      <Show when={story.detail()}>
+      <Show when={story.detail()} fallback={<WorkflowStoryEmpty story={story} />}>
         {(workflow) => (
           <WorkflowCanvas
             workflow={workflow()}

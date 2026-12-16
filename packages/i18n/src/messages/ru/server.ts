@@ -380,13 +380,17 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Показывать страницу CRM владельцам и администраторам, разрешить агентам читать CRM и синхронизировать Stripe. При выключении данные сохраняются.",
-  "server.settings.experimentalEmail": "Почта",
-  "server.settings.experimentalEmailDescription":
+  "server.settings.backgroundCompaction": "Фоновое сжатие",
+  "server.settings.backgroundCompactionDescription":
+    "Агенты Claude и Pi готовят сжатие во время работы, поэтому длинный чат его не ждёт. Каждое подготовленное сжатие — это ещё один вызов модели.",
+  "server.settings.backgroundCompactionLoadFailed": "Не удалось загрузить настройку фонового сжатия этого сервера.",
+  "server.settings.email": "Почта",
+  "server.settings.emailDescription":
     "Показывать страницу «Почта» всем участникам и проверять ящики на новые письма. При выключении учётные записи сохраняются.",
-  "server.settings.experimentalEmailDefault": "Почтовый ящик по умолчанию",
-  "server.settings.experimentalEmailDefaultDescription":
+  "server.settings.emailDefault": "Почтовый ящик по умолчанию",
+  "server.settings.emailDefaultDescription":
     "Страница почты открывается на этом ящике. Приложения прошлых версий показывают только этот ящик.",
-  "server.settings.experimentalMailboxEmpty": "Сначала подключите почтовый ящик.",
+  "server.settings.emailMailboxEmpty": "Сначала подключите почтовый ящик.",
   "server.settings.agentDefaultsTitle": "Настройки агентов по умолчанию",
   "server.settings.threadsCard": "Ветки и часовой пояс",
   "server.settings.creditsCard": "Кредиты",
@@ -592,7 +596,6 @@ export const messages = {
     "{name} может быть отключён от этого сервера, и тогда нужно будет подключиться снова.",
   "server.roles.everyone": "Все",
   "server.roles.allMembers": "Все участники",
-  "server.roles.title": { other: "Роли – {count}" },
   "server.roles.create": "Создать роль",
   "server.roles.newRole": "Новая роль",
   "server.roles.delete": "Удалить",
@@ -600,20 +603,42 @@ export const messages = {
   "server.roles.deleteDescription": "Участники с этой ролью потеряют агентов, которых она им даёт.",
   "server.roles.name": "Название роли",
   "server.roles.agents": "Агенты",
-  "server.roles.noAgents": "На этом сервере нет агентов.",
-  "server.roles.open": "Открыть {name}",
   "server.roles.memberCount": {
     one: "{count} участник",
     few: "{count} участника",
     many: "{count} участников",
     other: "{count} участника",
   },
-  "server.roles.agentList": "Агенты: {names}",
   "server.roles.agentLevel": "Доступ роли {role} к агенту {agent}",
-  "server.roles.changeInEveryone": "Изменить в «Все»",
-  "server.roles.setAll": "Задать всем",
-  "server.roles.setAllLabel": "Задать всем: доступ {role} ко всем агентам",
   "server.roles.loadFailed": "Не удалось загрузить роли этого сервера.",
+  "server.roles.listLabel": "Роли",
+  "server.roles.search": "Поиск ролей",
+  "server.roles.noMatch": "Нет ролей по запросу «{query}».",
+  "server.roles.agentCount": {
+    one: "{count} агент",
+    few: "{count} агента",
+    many: "{count} агентов",
+    other: "{count} агента",
+  },
+  "server.roles.agentsTitle": { other: "Агенты – {count}" },
+  "server.roles.otherAgents": { other: "Другие агенты – {count}" },
+  "server.roles.everyoneLevel": "Все: {level}",
+  "server.roles.addAgents": "Добавить агентов",
+  "server.roles.addAgentsTo": "Добавить агентов в роль {role}",
+  "server.roles.addCount": {
+    one: "Добавить {count} агента",
+    few: "Добавить {count} агента",
+    many: "Добавить {count} агентов",
+    other: "Добавить {count} агента",
+  },
+  "server.roles.chooseAgents": "Выберите агентов",
+  "server.roles.levelToGive": "Доступ",
+  "server.roles.removeAgent": "Убрать {agent} из роли {role}",
+  "server.roles.actions": "Действия для роли {role}",
+  "server.roles.rename": "Переименовать",
+  "server.roles.deleteRole": "Удалить роль",
+  "server.roles.noRoleAgents": "Эта роль не даёт доступа ни к одному агенту.",
+  "server.roles.noEveryoneAgents": "У всех агентов доступ по умолчанию.",
   "server.agentAccess.level.none": "Нет доступа",
   "server.agentAccess.level.view": "Просмотр",
   "server.agentAccess.level.chat": "Чат",
@@ -744,7 +769,7 @@ export const messages = {
   "server.update.path.container":
     "На хосте Docker скачайте новый образ OpenBot и создайте контейнер заново с теми же томами данных. Сначала дождитесь завершения активной работы. Сохраните существующие тома, чтобы не потерять данные.",
   "server.update.path.manual":
-    "Эта установка не может обновить себя сама. Попросите администратора хоста установить совместимый релиз с github.com/nightly-labs/openbot/releases. Сохраните существующие данные OpenBot.",
+    "Эта установка не может обновить себя сама. Попросите администратора хоста установить совместимый релиз с github.com/openbot-hub/openbot/releases. Сохраните существующие данные OpenBot.",
   "server.update.path.unavailable":
     "Это сборка для разработки. Чтобы проверять обновления, используйте установленный выпуск OpenBot.",
   "server.update.check": "Искать обновления",
@@ -894,4 +919,36 @@ export const messages = {
   "server.settings.remoteChatContent": "Загружать внешний контент в чатах",
   "server.settings.remoteChatContentDescription":
     "Показывать в чатах изображения, значки сайтов, диаграммы и страницы, которые загружают контент с других сайтов. Когда это выключено, такой контент загружается только после нажатия, поэтому другие сайты не узнают, когда открывается чат. Это действует для всех на этом сервере.",
+  "server.settings.computerAccessTitle": "Ваш компьютер",
+  "server.settings.computerAccess": "Открыть агентам доступ к этому компьютеру",
+  "server.settings.computerAccessDescription":
+    "Тогда агенты на этом сервере смогут выполнять команды, читать и записывать файлы, открывать страницы и делать снимки экрана на этом компьютере, когда вы их попросите. Это доступно только вашим собственным сообщениям и только пока OpenBot открыт здесь.",
+  "server.settings.computerAccessComputerUseDescription":
+    "Агенты на этом сервере смогут выполнять команды, читать и записывать файлы, открывать страницы, делать снимки экрана и управлять вашими приложениями мышью и клавиатурой через Computer Use на этом компьютере, когда вы их попросите. Использовать это могут только ваши собственные сообщения и только пока OpenBot открыт здесь.",
+  "server.settings.computerAccessMode": "Подтверждение",
+  "server.settings.computerAccessAsk": "Спрашивать каждый раз",
+  "server.settings.computerAccessFull": "Полный доступ",
+  "server.settings.computerAccessAskDescription":
+    "OpenBot спрашивает вас перед каждым действием. Вы можете всегда разрешать агенту, пока не отключите доступ или не закроете OpenBot.",
+  "server.settings.computerAccessFullDescription":
+    "Агенты выполняют действия без вопросов. Используйте это только на сервере, которому вы доверяете: те, кто им управляет, смогут управлять и этим компьютером.",
+  "server.settings.computerAccessLoadFailed": "Не удалось загрузить настройку доступа к компьютеру.",
+  "server.computer.approve.title": "Агент хочет использовать этот компьютер",
+  "server.computer.approve.message": "{agent} на {server} хочет сделать это на вашем компьютере:",
+  "server.computer.approve.run": "Выполнить команду в {folder}:\n\n{command}",
+  "server.computer.approve.readFile": "Прочитать файл {path}",
+  "server.computer.approve.writeFile": "Записать файл {path}:\n\n{text}",
+  "server.computer.approve.appendFile": "Добавить текст в файл {path}:\n\n{text}",
+  "server.computer.approve.listDirectory": "Показать содержимое папки {path}",
+  "server.computer.approve.open": "Открыть {target}",
+  "server.computer.approve.screenshot": "Сделать снимок основного экрана",
+  "server.computer.approve.rename": "Переименовать этот компьютер в {name}",
+  "server.computer.approve.computerUse":
+    "Использовать мышь, клавиатуру и экран этого компьютера: {tool}\n\n{arguments}",
+  "server.computer.approve.deny": "Запретить",
+  "server.computer.approve.allow": "Разрешить",
+  "server.computer.approve.always": "Всегда разрешать этому агенту",
+  "server.settings.computerName": "Имя компьютера",
+  "server.settings.computerNameDescription":
+    "Агенты используют это имя для этого компьютера. Все серверы, которым вы его открываете, видят одно и то же имя. Оставьте поле пустым, чтобы использовать системное имя.",
 } as const satisfies PartialTranslation<typeof source>;

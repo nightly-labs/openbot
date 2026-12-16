@@ -5,7 +5,11 @@ import { expect, it, vi } from "vitest";
 const bridge = vi.hoisted(() => {
   vi.stubGlobal("window", { addEventListener: () => {}, location: { search: "" } });
   const api: { current: OpenBotDesktopApi | null } = { current: null };
-  return { api, listeners: new Map<string, Set<(event: null, payload: unknown) => void>>() };
+  return {
+    api,
+    invoke: vi.fn<() => Promise<unknown>>(),
+    listeners: new Map<string, Set<(event: null, payload: unknown) => void>>(),
+  };
 });
 vi.mock("electron", () => ({
   contextBridge: {
@@ -15,6 +19,7 @@ vi.mock("electron", () => ({
   },
   webUtils: {},
   ipcRenderer: {
+    invoke: bridge.invoke,
     on: (channel: string, callback: (event: null, payload: unknown) => void) => {
       const listeners = bridge.listeners.get(channel) ?? new Set();
       listeners.add(callback);
@@ -46,13 +51,17 @@ const placement = {
 
 const other = { ...placement, id: "agent-b", x: 900, cursor: null, covered: [] };
 
+const named = { ...other, id: "agent-c", agent: { name: "Scout", color: "#3b93f0" } };
+
+const pressed = { ...placement, id: "agent-d", cursor: { x: 40, y: 60, pressedAt: 1_765_000_000_000 } };
+
 it("delivers the placements of each agent and refuses a list that has an invalid placement", () => {
   if (!bridge.api.current) throw new Error("The preload API was not exposed.");
   const drawn = vi.fn();
   const stop = bridge.api.current.computerUse.onHighlightPlacement(drawn);
 
-  send([placement, other]);
-  expect(drawn).toHaveBeenCalledWith([placement, other]);
+  send([placement, other, named, pressed]);
+  expect(drawn).toHaveBeenCalledWith([placement, other, named, pressed]);
 
   expect(() => send(placement)).toThrow("Invalid Computer Use highlight placement.");
   expect(() => send([{ ...placement, id: 7 }])).toThrow("Invalid Computer Use highlight placement.");
@@ -61,10 +70,24 @@ it("delivers the placements of each agent and refuses a list that has an invalid
     "Invalid Computer Use highlight placement.",
   );
   expect(() => send([{ ...placement, cursor: { x: 40 } }])).toThrow("Invalid Computer Use highlight placement.");
+  expect(() => send([{ ...placement, cursor: { x: 40, y: 60, pressedAt: "now" } }])).toThrow(
+    "Invalid Computer Use highlight placement.",
+  );
+  expect(() => send([{ ...placement, cursor: { x: 40, y: 60, pressedAt: Number.NaN } }])).toThrow(
+    "Invalid Computer Use highlight placement.",
+  );
   expect(() => send([{ ...placement, covered: {} }])).toThrow("Invalid Computer Use highlight placement.");
   expect(() => send([{ ...placement, covered: [{ x: 100, y: 200, width: 300 }] }])).toThrow(
     "Invalid Computer Use highlight placement.",
   );
+  expect(() => send([{ ...named, agent: { name: "Scout" } }])).toThrow("Invalid Computer Use highlight placement.");
+  expect(() => send([{ ...named, agent: { name: 7, color: "#3b93f0" } }])).toThrow(
+    "Invalid Computer Use highlight placement.",
+  );
+  expect(() => send([{ ...named, agent: { name: "Scout", color: "red; background: url(x)" } }])).toThrow(
+    "Invalid Computer Use highlight placement.",
+  );
+  expect(() => send([{ ...named, agent: null }])).toThrow("Invalid Computer Use highlight placement.");
   expect(drawn).toHaveBeenCalledTimes(1);
 
   send([]);
@@ -73,4 +96,13 @@ it("delivers the placements of each agent and refuses a list that has an invalid
   stop();
   send([placement]);
   expect(drawn).toHaveBeenCalledTimes(2);
+});
+
+it("accepts only a boolean for OpenBot's Screen Recording access", async () => {
+  if (!bridge.api.current) throw new Error("The preload API was not exposed.");
+  const { computerUse } = bridge.api.current;
+  bridge.invoke.mockResolvedValueOnce(false).mockResolvedValueOnce(true).mockResolvedValueOnce("false");
+  await expect(computerUse.hasScreenRecordingAccess()).resolves.toBe(false);
+  await expect(computerUse.hasScreenRecordingAccess()).resolves.toBe(true);
+  await expect(computerUse.hasScreenRecordingAccess()).rejects.toThrow("Invalid Screen Recording permission.");
 });

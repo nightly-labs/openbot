@@ -63,7 +63,7 @@ export const messages = {
   "provider.action.signIn": "Iniciar sesión",
   "provider.action.apiKey": "Clave de API",
   "provider.action.signInWithCode": "Usar código",
-  "provider.action.signInMainlandChina": "Entrar con {site} (China)",
+  "provider.action.signInWithCodeAt": "Usar código ({site})",
   "provider.action.pasteAddress": "Pegar la dirección",
   "provider.aria.download": "Descargar {name}",
   "provider.aria.cancel": "Cancelar {name}",
@@ -120,6 +120,10 @@ export const messages = {
   "provider.useApp.description":
     "El inicio de sesión de {name} vuelve al equipo que lo inició, y una pestaña del navegador no puede recibirlo. Conecta {name} en la app de OpenBot. La app termina el inicio de sesión sola.",
   "provider.useApp.download": "Descargar la app",
+  "provider.region.title": "¿Dónde está tu cuenta de {name}?",
+  "provider.region.description": "Elige el sitio donde creaste tu cuenta de {name}.",
+  "provider.region.mainlandChina": "{site} (China)",
+  "provider.region.global": "{site} (global)",
   "provider.picker.noEndpoints": "Aún no hay endpoints",
   "provider.picker.customCounts": "{endpoints} · {agents}",
   "provider.picker.agentModel": "Modelo del agente",
@@ -332,8 +336,13 @@ export const messages = {
   "provider.settings.suggestions": "Sugerencias",
   "provider.settings.promptSuggestions": "Sugerir el siguiente mensaje",
   "provider.settings.promptSuggestionsDescription":
-    "Tras una respuesta de Claude o Codex, el cuadro de mensaje muestra una sugerencia para el siguiente mensaje. Pulsa Tab para usarla. Cada sugerencia usa una solicitud corta más al modelo.",
+    "Tras la respuesta de un agente, el cuadro de mensaje puede mostrar una sugerencia para el siguiente mensaje. Pulsa Tab para usarla. Cada sugerencia usa una solicitud corta más al modelo.",
   "provider.settings.promptSuggestionsLoadFailed": "No se pudo cargar el ajuste de sugerencias de este servidor.",
+  "provider.settings.voice": "Voz",
+  "provider.settings.voiceAudio": "Enviar la voz como audio",
+  "provider.settings.voiceAudioDescription":
+    "En una conversación de voz, el modelo oye tu grabación, no solo la transcripción. La grabación se envía con la transcripción, así el modelo puede corregir errores de la transcripción.",
+  "provider.settings.voiceAudioLoadFailed": "No se pudo cargar el ajuste de voz de este servidor.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Usar mi configuración de Claude Code",
   "provider.settings.claudeUserSetupDescription":

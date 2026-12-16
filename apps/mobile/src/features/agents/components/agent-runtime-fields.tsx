@@ -19,7 +19,13 @@ import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 import { useUniwind } from "uniwind";
 import { type AgentHostFieldsProps, AgentSpeedField } from "@/features/agents/components/agent-host-fields";
-import { useAgentModelPicker, withAccountModels } from "@/features/agents/model/agent-model-picker";
+import {
+  type CustomEndpointIds,
+  customEndpointIds,
+  isCustomEndpointModel,
+  useAgentModelPicker,
+  withAccountModels,
+} from "@/features/agents/model/agent-model-picker";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import {
   PLAN_LIMIT_RESET_FORMAT,
@@ -27,6 +33,7 @@ import {
   planLimitWindowLabel,
   usePlanLimits,
 } from "@/features/servers/model/plan-limits";
+import { useProviderAdmin, useServerCustomProviders } from "@/features/servers/model/use-server-providers";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { SettingsPicker } from "@/features/settings/components/settings-controls";
 import {
@@ -50,6 +57,8 @@ const EFFORT_LABELS = {
   persistent: "mobile.agent.runtime.effort.persistent",
 } as const satisfies Record<AgentReasoningEffort, MobileTextKey>;
 
+const CUSTOM_PROVIDER_CHOICE = "custom-endpoint";
+
 const MAX_PICKER_LABEL = 28;
 function shortLabel(text: string): string {
   const characters = Array.from(text);
@@ -72,6 +81,12 @@ export function useProviderAccounts(agent: MobileAgent, enabled: boolean) {
     staleTime: 0,
   });
   return { queryKey, accounts: canManage ? (accounts.data ?? null) : null };
+}
+
+function useCustomEndpointIds(serverId: string, enabled: boolean): CustomEndpointIds {
+  const { admin } = useProviderAdmin(serverId);
+  const { list } = useServerCustomProviders(serverId, enabled ? admin : null);
+  return customEndpointIds(list.data);
 }
 
 export function useProviderAccountName() {
@@ -147,6 +162,14 @@ export function AgentRuntimeFields({
     enabled: available,
     retry: false,
   });
+  const customIds = useCustomEndpointIds(serverId, available);
+  const isCustom = (option: Pick<AgentModelOption, "provider" | "id">) => isCustomEndpointModel(option, customIds);
+  const customSelected = provider !== undefined && model !== undefined && isCustom({ provider, id: model });
+  const providerChoices = Array.from(
+    new Set(models.data?.filter((option) => !isCustom(option)).map((option) => option.provider)),
+  );
+  const hasCustomChoice =
+    customSelected || Boolean(models.data?.some((option) => option.listing !== "kept" && isCustom(option)));
   const ownModels = accounts.find((account) => account.id === accountId)?.models ?? [];
   const accountModels = poolModels.length ? [...ownModels, ...poolModels] : ownModels;
   const options = withAccountModels(models.data?.filter((option) => option.provider === provider) ?? [], accountModels);
@@ -161,6 +184,7 @@ export function AgentRuntimeFields({
   const openModelPicker = useAgentModelPicker((state) => state.open);
   const chooseModel = (next: AgentModelOption) => {
     onChange({
+      ...(next.provider === provider ? {} : { provider: next.provider }),
       model: next.id,
       reasoningEffort:
         reasoningEffort && next.supportedReasoningEfforts.includes(reasoningEffort)
@@ -174,7 +198,7 @@ export function AgentRuntimeFields({
         <SettingsRow
           trailing={
             <SettingsPicker<string>
-              value={provider ?? ""}
+              value={customSelected ? CUSTOM_PROVIDER_CHOICE : (provider ?? "")}
               options={
                 foreignProvider !== undefined
                   ? [
@@ -185,7 +209,7 @@ export function AgentRuntimeFields({
                     ]
                   : [
                       ...(hostDefault ? [{ value: "", label: t("mobile.agent.runtime.hostDefault") }] : []),
-                      ...(!models.data?.some((option) => option.provider === provider) && showsModel
+                      ...(!customSelected && !providerChoices.some((value) => value === provider) && showsModel
                         ? [
                             {
                               value: provider ?? "",
@@ -193,10 +217,10 @@ export function AgentRuntimeFields({
                             },
                           ]
                         : []),
-                      ...Array.from(new Set(models.data?.map((option) => option.provider))).map((value) => ({
-                        value,
-                        label: agentProviderName(value),
-                      })),
+                      ...providerChoices.map((value) => ({ value, label: agentProviderName(value) })),
+                      ...(hasCustomChoice
+                        ? [{ value: CUSTOM_PROVIDER_CHOICE, label: t("mobile.agent.runtime.customProvider") }]
+                        : []),
                     ]
               }
               enabled={foreignProvider === undefined && available && !saving && Boolean(models.data?.length)}
@@ -207,9 +231,19 @@ export function AgentRuntimeFields({
                   onChange({ provider: undefined, model: undefined, reasoningEffort: undefined });
                   return;
                 }
-                const next = models.data?.find((option) => option.provider === value && option.listing !== "kept");
+                const next = models.data?.find(
+                  (option) =>
+                    option.listing !== "kept" &&
+                    (value === CUSTOM_PROVIDER_CHOICE
+                      ? isCustom(option)
+                      : option.provider === value && !isCustom(option)),
+                );
                 if (next)
-                  onChange({ provider: next.provider, model: next.id, reasoningEffort: next.defaultReasoningEffort });
+                  onChange({
+                    ...(next.provider === provider ? {} : { provider: next.provider }),
+                    model: next.id,
+                    reasoningEffort: next.defaultReasoningEffort,
+                  });
               }}
             />
           }
@@ -246,7 +280,14 @@ export function AgentRuntimeFields({
             value={shortLabel(selected?.name ?? model ?? t("mobile.agent.runtime.unavailable"))}
             onPress={() => {
               if (!provider) return;
-              openModelPicker({ serverId, provider, model, accountModels, choose: chooseModel });
+              openModelPicker({
+                serverId,
+                provider,
+                model,
+                accountModels: customSelected ? [] : accountModels,
+                shows: customSelected ? isCustom : (option) => option.provider === provider && !isCustom(option),
+                choose: chooseModel,
+              });
               router.push(modelPickerRoute);
             }}
           >

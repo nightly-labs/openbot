@@ -2,7 +2,7 @@ import type { AgentProviderId } from "./agent-providers";
 import type { ConversationMessage } from "./ipc-conversation-messages";
 import { isDynamicRecord, isOneOf, isString } from "./runtime-values";
 
-const ISSUE_FORM = "https://github.com/nightly-labs/openbot/issues/new?template=";
+const ISSUE_FORM = "https://github.com/openbot-hub/openbot/issues/new?template=";
 
 export const FEEDBACK_CHECK_CAPABILITY = "feedback-check-v1";
 
@@ -10,7 +10,7 @@ export function feedbackChatPath(path: string, openingChat: boolean): string {
   return openingChat ? `${path}${path.includes("?") ? "&" : "?"}chat=1` : path;
 }
 
-export const FEEDBACK_REPOSITORY = "nightly-labs/openbot";
+export const FEEDBACK_REPOSITORY = "openbot-hub/openbot";
 
 export const FEEDBACK_KINDS = ["bug", "idea"] as const;
 export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];

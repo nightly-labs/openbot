@@ -162,7 +162,7 @@ const decide = (text, model) => {
     const run = nextRun(mode);
     if (mode === "channel-narration-only" || mode === "channel-narration-after-step") return { kind: "narration", mode, after: true, only: mode === "channel-narration-only", calls: [], empty: false, reply: "" };
     if (mode === "late-quiet" || mode === "late-user" || mode === "thread-ack-quiet") return { kind: "result", mode, calls: [{ tool: "routine_no_update", arguments: {} }], empty: true, reply: "" };
-    const empty = (mode === "empty-until-note" && !text.includes(EMPTY_NOTE)) || mode === "empty-always" || mode === "pending-empty" || mode === "repeat-new" || (mode === "repeat" && run > 1) || mode === "thread-empty-always" || mode === "chat-empty-always" || mode === "channel-empty-always" || ((mode === "empty-once" || mode === "thread-empty-once" || mode === "chat-empty-once" || mode === "channel-empty-once") && run === 1) || (mode === "empty-on-primary" && model === PRIMARY) || (mode === "restart-replay" && run > 1);
+    const empty = (mode === "empty-until-note" && !text.includes(EMPTY_NOTE)) || mode === "empty-always" || mode === "pending-empty" || mode === "repeat-new" || (mode === "repeat" && run > 1) || mode === "thread-empty-always" || mode === "chat-empty-always" || mode === "channel-empty-always" || ((mode === "empty-once" || mode === "thread-empty-once" || mode === "chat-empty-once" || mode === "channel-empty-once") && run === 1) || ((mode === "empty-on-primary" || mode === "channel-retry-backup") && model === PRIMARY) || (mode === "restart-replay" && run > 1);
     return { kind: "result", mode, calls: [], empty, crash: mode === "restart-replay" && run === 1, reply: "Team done." };
   }
   const named = /<<CALLS([\\s\\S]*?)CALLS>>/.exec(text);
@@ -586,6 +586,11 @@ async function askInChannel(leadId: string, mode: string) {
       person,
     ),
   );
+  if (mode === "channel-retry-backup") {
+    await runCauseEffect(
+      agents.channels.command({ type: "set-retry", channelId, rule: "backup", operationId: randomUUID() }, person),
+    );
+  }
   await runCauseEffect(
     agents.channels.command(
       {
@@ -600,6 +605,22 @@ async function askInChannel(leadId: string, mode: string) {
       person,
     ),
   );
+  if (mode === "channel-retry-backup") {
+    for (const attempt of [1, 2, 3]) {
+      const current = await waitFor("a scheduled channel retry", () =>
+        agents.channels.store
+          .tasks(channelId)
+          .find((item) => item.retry?.attempt === attempt && item.retry.at !== null),
+      );
+      if (attempt === 1) continue;
+      await runCauseEffect(
+        agents.channels.command(
+          { type: "retry-now", channelId, taskId: current.id, revision: current.revision, operationId: randomUUID() },
+          person,
+        ),
+      );
+    }
+  }
   const task = await waitFor(`the ${mode} channel task to end`, () =>
     agents.channels.store
       .tasks(channelId)
@@ -1359,6 +1380,30 @@ try {
     return outcome;
   });
 
+  await check("an opted-in channel retries an empty turn three times before switching to the backup", async () => {
+    const worker = await createAgent("Retry agent");
+    await runCauseEffect(
+      agents.updateAgent({
+        agentId: worker.id,
+        backupModels: {
+          automatic: true,
+          order: [
+            { provider: "codex", model: PRIMARY },
+            { provider: "codex", model: BACKUP },
+          ],
+        },
+      }),
+    );
+    const outcome = await askInChannel(worker.id, "channel-retry-backup");
+    assert.deepEqual(
+      outcome.turns.map((turn) => turn.model),
+      [PRIMARY, PRIMARY, PRIMARY, PRIMARY, BACKUP],
+    );
+    assert.equal(outcome.state, "completed");
+    assert.equal(outcome.reply, "Team done.");
+    return outcome;
+  });
+
   const narrationInChannel = async (mode: string) => {
     const outcome = await askInChannel(lead.id, mode);
     const runs = fakeTurns().filter((turn) => turn.mode === mode).length;
@@ -1412,17 +1457,35 @@ try {
     },
   );
 
-  await check("an empty main-chat turn for the report of the agent's own task ends quietly", async () => {
-    const outcome = await taskReportTurn(lead.id, "report-quiet", () =>
-      runCauseEffect(agents.sendMessage({ agentId: lead.id, text: "ASK-LEAD-TASK mode:report-quiet" })),
+  await check("the answer of the agent's own task shows in the main chat with no report turn", async () => {
+    const mode = "report-quiet";
+    const since = events.length;
+    const taskAnswers = async () =>
+      (await runCauseEffect(agents.readConversation(lead.id))).messages.filter((message) =>
+        message.id.startsWith("task-report:"),
+      );
+    const before = new Set((await taskAnswers()).map((message) => message.id));
+    await runCauseEffect(agents.sendMessage({ agentId: lead.id, text: `ASK-LEAD-TASK mode:${mode}` }));
+    await waitFor("the task turn to end", () =>
+      events
+        .slice(since)
+        .some(
+          (event) =>
+            event.type === "thread-turn-completed" &&
+            event.turn.agentId === lead.id &&
+            event.turn.status === "completed",
+        ),
     );
-    assert.equal(outcome.turns.length, 1, `The report turn does not run again: ${JSON.stringify(outcome)}`);
-    assert.ok(
-      outcome.completed.status === "completed" && outcome.completed.quiet === true,
-      `The report turn completes quietly: ${JSON.stringify(outcome)}`,
-    );
+    await waitFor("the lead to be idle", () => agents.listQueue(lead.id).deliveries.every((d) => ended(d.status)));
+    const shown = (await taskAnswers()).filter((message) => !before.has(message.id));
+    const outcome = {
+      turns: fakeTurns().filter((turn) => turn.kind === "report" && turn.mode === mode),
+      errors: errorsFor(lead.id, since),
+      shown: shown.map((message) => message.text),
+    };
+    assert.deepEqual(outcome.shown, ["All good."], `The task answer shows once: ${JSON.stringify(outcome)}`);
+    assert.equal(outcome.turns.length, 0, `No report turn runs: ${JSON.stringify(outcome)}`);
     assert.deepEqual(outcome.errors, [], `No error shows: ${JSON.stringify(outcome)}`);
-    assert.deepEqual(outcome.rows, [], `The main chat gets no new row: ${JSON.stringify(outcome)}`);
     return outcome;
   });
 

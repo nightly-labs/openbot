@@ -10,6 +10,7 @@ import { decodeRecord } from "@openbot/contracts/ipc-decoding";
 import { isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { addAttachmentDimensions } from "@openbot/contracts/team-protocol/attachment-dimensions-v1";
+import type { ClientComputerEvent } from "@openbot/contracts/team-protocol/client-computer-v1";
 import {
   supportsTeamCapability,
   type TeamCurrentCapability,
@@ -39,6 +40,7 @@ import {
   type TeamProtocolV1CurrentClientEvent,
 } from "@openbot/contracts/team-protocol/v1-adapter";
 import { decodeTeamProtocolV8BaseCurrentEvent } from "@openbot/contracts/team-protocol/v8-base-adapter";
+import { addVoiceRecordings } from "@openbot/contracts/team-protocol/voice-message-audio-v1";
 import type { WorkflowSpotControl } from "@openbot/contracts/team-protocol/workflow-presence-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { REMOTE_WAKE_PROBE_TIMEOUT_MS } from "@openbot/team-client/remote-recovery";
@@ -121,6 +123,7 @@ export interface RemoteEventStreamOptions {
   onMachineAlert: (serverId: string, event: MachineAlertEvent) => void;
   onLiveVoice: (serverId: string, event: LiveVoiceEvent) => void;
   onGeminiLive: (serverId: string, event: GeminiLiveVoiceEvent) => void;
+  onClientComputerCommand: (serverId: string, event: ClientComputerEvent) => void;
   onOffline: (serverId: string) => void;
   onChanged: () => void;
   onEventsOpen: (serverId: string) => void;
@@ -147,6 +150,7 @@ export class RemoteEventStream {
   readonly #onMachineAlert: RemoteEventStreamOptions["onMachineAlert"];
   readonly #onLiveVoice: RemoteEventStreamOptions["onLiveVoice"];
   readonly #onGeminiLive: RemoteEventStreamOptions["onGeminiLive"];
+  readonly #onClientComputerCommand: RemoteEventStreamOptions["onClientComputerCommand"];
   readonly #onOffline: RemoteEventStreamOptions["onOffline"];
   readonly #onChanged: RemoteEventStreamOptions["onChanged"];
   readonly #onEventsOpen: RemoteEventStreamOptions["onEventsOpen"];
@@ -187,6 +191,7 @@ export class RemoteEventStream {
     this.#onMachineAlert = options.onMachineAlert;
     this.#onLiveVoice = options.onLiveVoice;
     this.#onGeminiLive = options.onGeminiLive;
+    this.#onClientComputerCommand = options.onClientComputerCommand;
     this.#onOffline = options.onOffline;
     this.#onChanged = options.onChanged;
     this.#onEventsOpen = options.onEventsOpen;
@@ -718,6 +723,7 @@ export class RemoteEventStream {
             const event = queueWelcome ? withQueueEventWelcome(decoded.event, value) : decoded.event;
             if (this.#advertises(serverId, SKILL_LEARNING_CAPABILITY)) addSkillSuggestionNames(event, value);
             if (this.#advertises(serverId, TEAM_PROMPT_DETAIL_CAPABILITY)) addPromptQuestionDetails(event, value);
+            addVoiceRecordings(event, value);
             addAttachmentDimensions(event, value);
             if (event.type === "team-identity") {
               this.#onServerIdentity(serverId, { serverName: event.serverName, logoVersion: event.logoVersion });
@@ -740,6 +746,8 @@ export class RemoteEventStream {
             } else if (event.type === "gemini-live-voice") {
               this.#onGeminiLive(serverId, event);
             } else if (event.type === "client-browser-command") {
+            } else if (event.type === "client-computer-command") {
+              this.#onClientComputerCommand(serverId, event);
             } else {
               if (!agentEventsReady) {
                 if (bufferedAgentEvents.length >= REMOTE_EVENT_INITIAL_BUFFER_LIMIT) {

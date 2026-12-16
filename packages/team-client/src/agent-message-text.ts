@@ -2,11 +2,11 @@ const COMPLETE_INTERNAL_CITATION = /\u{e200}cite(?:\u{e202}[^\u{e201}]*)?\u{e201
 const STREAMING_INTERNAL_CITATION = /\u{e200}(?:c(?:i(?:t(?:e(?:\u{e202}[^\u{e201}]*)?)?)?)?)?$/u;
 
 const FILE_CITATION_OR_CODE =
-  /(```[\s\S]*?(?:```|$)|`[^`\r\n]*`)|(?<![:\\]):codex-file-citation\{(?:(\s*(?:[A-Za-z_][\w-]*=(?:"[^"<>\r\n]*"|[^\s"<>{}]+)(?:\s+[A-Za-z_][\w-]*=(?:"[^"<>\r\n]*"|[^\s"<>{}]+))*\s*)?)\}|[^}\r\n]{0,4096}$)/gu;
+  /(```[\s\S]*?(?:```|$)|`[^`\r\n]*`)|:codex-file-citation\{(?:(\s*(?:[A-Za-z_][\w-]*=(?:"[^"<>\r\n]*"|[^\s"<>{}]+)(?:\s+[A-Za-z_][\w-]*=(?:"[^"<>\r\n]*"|[^\s"<>{}]+))*\s*)?)\}|[^}\r\n]{0,4096}$)/gu;
 const FILE_CITATION_ATTRIBUTE = /([A-Za-z_][\w-]*)=(?:"([^"]*)"|(\S+))/gu;
 const LABEL_MARKDOWN = /[\\`*_[\]<>~$&|]/gu;
 const MEMORY_CITATION_OR_CODE =
-  /(```[\s\S]*?(?:```|$)|`[^`\r\n]*`)|(?<!\s)(\s*)<oai-mem-(?:citation\s*>((?:(?!<oai-mem-citation)[\s\S])*?)(<\/oai-mem-citation\s*>|$)|(?:c(?:i(?:t(?:a(?:t(?:i(?:o(?:n\s*)?)?)?)?)?)?)?)?$)/gu;
+  /(```[\s\S]*?(?:```|$)|`[^`\r\n]*`)|(\s*)<oai-mem-(?:citation\s*>((?:(?!<oai-mem-citation)[\s\S])*?)(<\/oai-mem-citation\s*>|$)|(?:c(?:i(?:t(?:a(?:t(?:i(?:o(?:n\s*)?)?)?)?)?)?)?)?$)|\s+/gu;
 const CITATION_ENTRIES_TAG = "<citation_entries>";
 
 export function cleanAgentMessageText(message: string): string {
@@ -14,10 +14,13 @@ export function cleanAgentMessageText(message: string): string {
   if (!text.includes("\u{e200}") && !text.includes(":codex-file-citation{")) return text;
   const cleaned = text.replace(COMPLETE_INTERNAL_CITATION, "").replace(STREAMING_INTERNAL_CITATION, "");
   if (!cleaned.includes(":codex-file-citation{")) return cleaned;
-  return cleaned.replace(FILE_CITATION_OR_CODE, (match, code: string | undefined, attributes: string | undefined) => {
-    if (code !== undefined) return match;
-    return attributes === undefined ? "" : (fileCitationLink(attributes) ?? match);
-  });
+  return cleaned.replace(
+    FILE_CITATION_OR_CODE,
+    (match, code: string | undefined, attributes: string | undefined, offset: number) => {
+      if (code !== undefined || cleaned[offset - 1] === ":" || cleaned[offset - 1] === "\\") return match;
+      return attributes === undefined ? "" : (fileCitationLink(attributes) ?? match);
+    },
+  );
 }
 
 function withoutMemoryCitations(text: string): string {
@@ -32,10 +35,10 @@ function withoutMemoryCitations(text: string): string {
       close: string | undefined,
       offset: number,
     ) => {
-      if (code !== undefined) return match;
+      if (code !== undefined || leading === undefined) return match;
       if (body !== undefined && close === "" && !startsLikeCitationEntries(body)) return match;
       const next = text[offset + match.length];
-      return next === undefined || /\s/u.test(next) ? "" : (leading ?? "");
+      return next === undefined || /\s/u.test(next) ? "" : leading;
     },
   );
 }

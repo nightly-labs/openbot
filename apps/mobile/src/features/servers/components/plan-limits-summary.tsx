@@ -7,6 +7,7 @@ import {
   planLimitListedWindowLabel,
   planLimitName,
   planLimitResetDate,
+  planLimitUnavailableText,
   planLimitWindowKey,
   usePlanLimits,
 } from "@/features/servers/model/plan-limits";
@@ -34,6 +35,11 @@ export function PlanLimitsSummary({ serverId }: { serverId: string }) {
           <View className="flex-row items-center" style={{ gap: RING_GAP }}>
             <PlanLimitRing row={row} size={RING_SIZE} />
             <View className="min-w-0 flex-1 gap-1">
+              {row.unavailable ? (
+                <Typography type="body-sm" className="text-grouped-secondary">
+                  {planLimitUnavailableText(row.unavailable, t)}
+                </Typography>
+              ) : null}
               {row.listedWindows.map((window, index) => {
                 const resetsAt = planLimitResetDate(window);
                 return (

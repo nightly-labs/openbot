@@ -375,13 +375,18 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Muestra la página del CRM a propietarios y administradores, permite que los agentes lean el CRM y sincroniza Stripe. Al desactivarlo, los datos se conservan.",
-  "server.settings.experimentalEmail": "Correo",
-  "server.settings.experimentalEmailDescription":
+  "server.settings.backgroundCompaction": "Compactación en segundo plano",
+  "server.settings.backgroundCompactionDescription":
+    "Los agentes de Claude y Pi preparan una compactación mientras trabajan, para que un chat largo no tenga que esperarla. Cada compactación preparada es una llamada más al modelo.",
+  "server.settings.backgroundCompactionLoadFailed":
+    "No se pudo cargar el ajuste de compactación en segundo plano de este servidor.",
+  "server.settings.email": "Correo",
+  "server.settings.emailDescription":
     "Muestra la página de Correo a todos los miembros y revisa los buzones en busca de correo nuevo. Al desactivarlo, las cuentas se conservan.",
-  "server.settings.experimentalEmailDefault": "Buzón predeterminado",
-  "server.settings.experimentalEmailDefaultDescription":
+  "server.settings.emailDefault": "Buzón predeterminado",
+  "server.settings.emailDefaultDescription":
     "La página de correo se abre en este buzón. Las apps de una versión anterior solo muestran este buzón.",
-  "server.settings.experimentalMailboxEmpty": "Conecta primero un buzón.",
+  "server.settings.emailMailboxEmpty": "Conecta primero un buzón.",
   "server.settings.agentDefaultsTitle": "Predeterminados de agentes",
   "server.settings.threadsCard": "Hilos y zona horaria",
   "server.settings.creditsCard": "Créditos",
@@ -578,7 +583,6 @@ export const messages = {
     "{name} puede quedar desconectado de este servidor y tendrá que conectarse de nuevo.",
   "server.roles.everyone": "Todos",
   "server.roles.allMembers": "Todos los miembros",
-  "server.roles.title": { other: "Roles – {count}" },
   "server.roles.create": "Crear rol",
   "server.roles.newRole": "Nuevo rol",
   "server.roles.delete": "Eliminar",
@@ -586,15 +590,27 @@ export const messages = {
   "server.roles.deleteDescription": "Los miembros con este rol pierden los agentes que les da.",
   "server.roles.name": "Nombre del rol",
   "server.roles.agents": "Agentes",
-  "server.roles.noAgents": "Este servidor no tiene agentes.",
-  "server.roles.open": "Abrir {name}",
   "server.roles.memberCount": { one: "{count} miembro", other: "{count} miembros" },
-  "server.roles.agentList": "Agentes: {names}",
   "server.roles.agentLevel": "Acceso de {role} a {agent}",
-  "server.roles.changeInEveryone": "Cambiar en Todos",
-  "server.roles.setAll": "Aplicar a todos",
-  "server.roles.setAllLabel": "Aplicar a todos: acceso de {role} a todos los agentes",
   "server.roles.loadFailed": "No se pudieron cargar los roles de este servidor.",
+  "server.roles.listLabel": "Roles",
+  "server.roles.search": "Buscar roles",
+  "server.roles.noMatch": "Ningún rol coincide con «{query}».",
+  "server.roles.agentCount": { one: "{count} agente", other: "{count} agentes" },
+  "server.roles.agentsTitle": { other: "Agentes – {count}" },
+  "server.roles.otherAgents": { other: "Otros agentes – {count}" },
+  "server.roles.everyoneLevel": "Todos: {level}",
+  "server.roles.addAgents": "Añadir agentes",
+  "server.roles.addAgentsTo": "Añadir agentes a {role}",
+  "server.roles.addCount": { one: "Añadir {count} agente", other: "Añadir {count} agentes" },
+  "server.roles.chooseAgents": "Elige agentes",
+  "server.roles.levelToGive": "Acceso",
+  "server.roles.removeAgent": "Quitar {agent} de {role}",
+  "server.roles.actions": "Acciones de {role}",
+  "server.roles.rename": "Renombrar",
+  "server.roles.deleteRole": "Eliminar rol",
+  "server.roles.noRoleAgents": "Este rol no da acceso a ningún agente.",
+  "server.roles.noEveryoneAgents": "Todos los agentes tienen el acceso predeterminado.",
   "server.agentAccess.level.none": "Sin acceso",
   "server.agentAccess.level.view": "Puede ver",
   "server.agentAccess.level.chat": "Puede chatear",
@@ -720,7 +736,7 @@ export const messages = {
   "server.update.path.container":
     "En el host de Docker, descarga la nueva imagen de OpenBot y vuelve a crear el contenedor con los mismos volúmenes de datos. Espera primero a que termine el trabajo activo. Conserva los volúmenes existentes para preservar tus datos.",
   "server.update.path.manual":
-    "Esta instalación no puede reemplazarse a sí misma. Pide al administrador del host que instale la versión compatible de github.com/nightly-labs/openbot/releases. Conserva los datos existentes de OpenBot.",
+    "Esta instalación no puede reemplazarse a sí misma. Pide al administrador del host que instale la versión compatible de github.com/openbot-hub/openbot/releases. Conserva los datos existentes de OpenBot.",
   "server.update.path.unavailable":
     "Esta es una versión de desarrollo. Usa una versión instalada de OpenBot para buscar actualizaciones.",
   "server.update.check": "Buscar actualizaciones",
@@ -870,4 +886,36 @@ export const messages = {
   "server.settings.remoteChatContent": "Cargar contenido remoto en los chats",
   "server.settings.remoteChatContentDescription":
     "Muestra en los chats imágenes, iconos de sitios, diagramas y páginas que cargan contenido de otros sitios web. Si está desactivado, este contenido solo se carga tras un clic, así otros sitios web no saben cuándo se abre un chat. Se aplica a todos en este servidor.",
+  "server.settings.computerAccessTitle": "Tu equipo",
+  "server.settings.computerAccess": "Compartir este equipo con los agentes",
+  "server.settings.computerAccessDescription":
+    "Así, los agentes de este servidor pueden ejecutar comandos, leer y escribir archivos, abrir páginas y hacer capturas de pantalla en este equipo cuando se lo pidas. Solo tus propios mensajes pueden usarlo, y solo mientras OpenBot esté abierto aquí.",
+  "server.settings.computerAccessComputerUseDescription":
+    "Los agentes de este servidor podrán ejecutar comandos, leer y escribir archivos, abrir páginas, hacer capturas de pantalla y usar tus apps con el ratón y el teclado mediante Computer Use en este ordenador cuando se lo pidas. Solo tus propios mensajes pueden usarlo, y solo mientras OpenBot esté abierto aquí.",
+  "server.settings.computerAccessMode": "Aprobación",
+  "server.settings.computerAccessAsk": "Preguntar cada vez",
+  "server.settings.computerAccessFull": "Acceso total",
+  "server.settings.computerAccessAskDescription":
+    "OpenBot te pregunta antes de cada acción. Puedes permitir siempre a un agente hasta que desactives el uso compartido o cierres OpenBot.",
+  "server.settings.computerAccessFullDescription":
+    "Los agentes realizan acciones sin preguntar. Úsalo solo en un servidor en el que confíes: quienes lo controlan podrán controlar también este equipo.",
+  "server.settings.computerAccessLoadFailed": "No se pudo cargar el ajuste para compartir el equipo.",
+  "server.computer.approve.title": "Un agente quiere usar este equipo",
+  "server.computer.approve.message": "{agent} en {server} quiere hacer esto en tu equipo:",
+  "server.computer.approve.run": "Ejecutar un comando en {folder}:\n\n{command}",
+  "server.computer.approve.readFile": "Leer el archivo {path}",
+  "server.computer.approve.writeFile": "Escribir el archivo {path}:\n\n{text}",
+  "server.computer.approve.appendFile": "Añadir texto al archivo {path}:\n\n{text}",
+  "server.computer.approve.listDirectory": "Mostrar el contenido de la carpeta {path}",
+  "server.computer.approve.open": "Abrir {target}",
+  "server.computer.approve.screenshot": "Hacer una captura de la pantalla principal",
+  "server.computer.approve.rename": "Cambiar el nombre de este ordenador a {name}",
+  "server.computer.approve.computerUse":
+    "Usar el ratón, el teclado y la pantalla de este ordenador: {tool}\n\n{arguments}",
+  "server.computer.approve.deny": "Rechazar",
+  "server.computer.approve.allow": "Permitir",
+  "server.computer.approve.always": "Permitir siempre a este agente",
+  "server.settings.computerName": "Nombre del ordenador",
+  "server.settings.computerNameDescription":
+    "Los agentes usan este nombre para este ordenador. Todos los servidores con los que lo compartes ven el mismo nombre. Déjalo vacío para usar el nombre del sistema.",
 } as const satisfies PartialTranslation<typeof source>;

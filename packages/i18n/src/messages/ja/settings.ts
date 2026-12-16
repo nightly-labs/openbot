@@ -30,6 +30,8 @@ export const messages = {
   "settings.movingFaces.title": "動くエージェントの顔",
   "settings.movingFaces.description":
     "エージェントの顔がまばたきして動きます。GPU のないコンピュータでは最初は止まっています。",
+  "settings.iconAnimations.title": "アイコンのアニメーション",
+  "settings.iconAnimations.description": "ボタンなどにポインターを合わせると、アイコンが弾みます。",
   "settings.startupAnimation.title": "起動アニメーション",
   "settings.startupAnimation.description": "OpenBot の起動中にエージェントのアニメーションを表示します。",
   "settings.logoColor.title": "ロゴの色",
@@ -98,7 +100,7 @@ export const messages = {
   "settings.keepRunning.title": "OpenBot をバックグラウンドで実行し続ける",
   "settings.keepRunning.description": "ウィンドウを閉じたあとも実行中のタスクを続けます。",
   "settings.menuBar.title": "OpenBot をメニューバーに表示",
-  "settings.menuBar.description": "メニューバーのアイコンから OpenBot を開いたり終了したりします。",
+  "settings.menuBar.description": "メニューバーから画面について質問したり、OpenBotを開いたりできます。",
   "settings.keepAwake.title": "このコンピュータをスリープさせない",
   "settings.keepAwake.description":
     "電源に接続している間、ルーティンが予定どおりに実行されます。ディスプレイはオフになることがあります。",

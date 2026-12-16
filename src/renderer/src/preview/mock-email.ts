@@ -37,6 +37,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import demoCardLogoUrl from "../assets/openbot-logo-production.png?inline";
+import { buildPdf } from "./mock-pdf";
 
 export interface MockEmailMessage extends EmailMessage {
   accountId: string;
@@ -1068,6 +1069,7 @@ export function mockEmail(
         from: { name: account.name, address: from },
         to: input.to.map(person),
         cc: input.cc.map(person),
+        ...(input.bcc?.length ? { bcc: input.bcc.map(person) } : {}),
         subject: input.subject,
         at: new Date().toISOString(),
         text: input.text,
@@ -1101,6 +1103,7 @@ export function mockEmail(
         from: { name: account.name, address: input.from.trim() },
         to: input.to.map(person),
         cc: input.cc.map(person),
+        ...(input.bcc?.length ? { bcc: input.bcc.map(person) } : {}),
         subject: input.subject,
         at: new Date().toISOString(),
         text: input.text,
@@ -1201,6 +1204,12 @@ export function mockEmail(
       return matching(input.accountId, [input.ref]).some((message) =>
         message.attachments.some((attachment) => attachment.part === input.part),
       );
+    },
+    previewPdf: async (input) => {
+      const found = matching(input.accountId, [input.ref]).some((message) =>
+        message.attachments.some((file) => file.part === input.part && file.type === "application/pdf"),
+      );
+      return found ? URL.createObjectURL(new Blob([buildPdf()], { type: "application/pdf" })) : null;
     },
     inlinePicture: async (input) => {
       const found = matching(input.accountId, [input.ref]).some((message) =>

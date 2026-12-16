@@ -30,6 +30,8 @@ export const messages = {
   "settings.movingFaces.title": "Caras de agentes en movimiento",
   "settings.movingFaces.description":
     "Las caras de los agentes parpadean y se mueven. Empiezan quietas en un equipo sin GPU.",
+  "settings.iconAnimations.title": "Animación de iconos",
+  "settings.iconAnimations.description": "Los iconos rebotan al pasar el puntero sobre un control.",
   "settings.startupAnimation.title": "Animación de inicio",
   "settings.startupAnimation.description": "Muestra la animación de agentes mientras se abre OpenBot.",
   "settings.logoColor.title": "Color del logotipo",
@@ -99,7 +101,7 @@ export const messages = {
   "settings.keepRunning.title": "Mantener OpenBot en segundo plano",
   "settings.keepRunning.description": "Mantener las tareas activas al cerrar la ventana.",
   "settings.menuBar.title": "Mostrar OpenBot en la barra de menús",
-  "settings.menuBar.description": "Abre o cierra OpenBot desde un icono en la barra de menús.",
+  "settings.menuBar.description": "Pregunta sobre la pantalla o abre OpenBot desde la barra de menús.",
   "settings.keepAwake.title": "Mantener el ordenador activo",
   "settings.keepAwake.description":
     "Las rutinas se ejecutan a tiempo mientras el ordenador está conectado a la corriente. La pantalla puede apagarse.",

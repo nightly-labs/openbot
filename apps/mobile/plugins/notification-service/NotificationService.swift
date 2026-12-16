@@ -41,6 +41,7 @@ final class NotificationService: UNNotificationServiceExtension {
       if let sealed, notification.kind == "reply", notification.hasPreview {
         PushInbox.store(id: request.identifier, serverId: notification.serverId, sealed: sealed)
       }
+      if let badge = AppBadge.next(for: notification.kind) { content.badge = badge }
       content.title = notification.title
       content.body = notification.body
       if let serverName = notification.serverName { content.subtitle = serverName }
@@ -318,6 +319,24 @@ struct NotificationKeys {
     var base64 = value.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
     while base64.count % 4 != 0 { base64.append("=") }
     return Data(base64Encoded: base64).map { Array($0) }
+  }
+}
+
+enum AppBadge {
+  private static let file = "push-notification-badge.json"
+  private static let unreadKinds: Set<String> = ["reply", "failed"]
+
+  static func next(for kind: String) -> NSNumber? {
+    guard unreadKinds.contains(kind), let url = NotificationKeys.appGroupFile(file) else { return nil }
+    let saved = (try? Data(contentsOf: url))
+      .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    let current = saved?["version"] as? Int == 1 ? (saved?["count"] as? Int ?? 0) : 0
+    let count = max(0, current) + 1
+    guard
+      let data = try? JSONSerialization.data(withJSONObject: ["version": 1, "count": count]),
+      (try? data.write(to: url, options: [.atomic, .noFileProtection])) != nil
+    else { return nil }
+    return NSNumber(value: count)
   }
 }
 

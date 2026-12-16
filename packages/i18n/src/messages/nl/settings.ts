@@ -30,6 +30,9 @@ export const messages = {
   "settings.movingFaces.title": "Bewegende agentgezichten",
   "settings.movingFaces.description":
     "Agentgezichten knipperen en bewegen. Staan eerst stil op een computer zonder GPU.",
+  "settings.iconAnimations.title": "Pictogramanimaties",
+  "settings.iconAnimations.description":
+    "Pictogrammen springen op als je de aanwijzer over een bedieningselement beweegt.",
   "settings.startupAnimation.title": "Startanimatie",
   "settings.startupAnimation.description": "Toon de agentanimatie terwijl OpenBot opent.",
   "settings.logoColor.title": "Logokleur",
@@ -98,7 +101,7 @@ export const messages = {
   "settings.keepRunning.title": "Laat OpenBot op de achtergrond draaien",
   "settings.keepRunning.description": "Laat actieve taken doorlopen nadat je het venster sluit.",
   "settings.menuBar.title": "OpenBot in de menubalk tonen",
-  "settings.menuBar.description": "Open of stop OpenBot via een symbool in de menubalk.",
+  "settings.menuBar.description": "Stel een vraag over het scherm of open OpenBot via de menubalk.",
   "settings.keepAwake.title": "Houd deze computer wakker",
   "settings.keepAwake.description":
     "Routines starten op tijd zolang de computer op netstroom is aangesloten. Het scherm kan nog steeds uitgaan.",

@@ -1120,21 +1120,27 @@ try {
   await call("off", { op: "session-count", kind: "probe.sink" }, objectSink);
   clock.now += 60_000;
   await call("off", { op: "session-count", kind: "probe.sink" }, objectSink);
+  await call("off", { op: "sink-flush" });
+  const sessionAfterMinute = await sessionCounts();
+  clock.now += 240_000;
+  await call("off", { op: "session-count", kind: "probe.sink" }, objectSink);
   const sessionBeforeFlush = await sessionCounts();
   await call("off", { op: "sink-flush" });
   const sessionAfterFlush = await sessionCounts();
   check(
-    "sink object: the session counters go to the sink every 60 s and reach D1 with the exact count at the sink flush",
-    sessionBeforeFlush["probe.sink"] === undefined && sessionAfterFlush["probe.sink"] === 2,
-    { beforeFlush: sessionBeforeFlush, afterFlush: sessionAfterFlush },
+    "sink object: the isolate keeps the session counters for 300 s, then they reach D1 with the exact count at the sink flush",
+    sessionAfterMinute["probe.sink"] === undefined &&
+      sessionBeforeFlush["probe.sink"] === undefined &&
+      sessionAfterFlush["probe.sink"] === 3,
+    { afterMinute: sessionAfterMinute, beforeFlush: sessionBeforeFlush, afterFlush: sessionAfterFlush },
   );
 
-  clock.now += 60_000;
+  clock.now += 300_000;
   await call("off", { op: "session-count", kind: "probe.direct" }, brokenSink);
   const sessionBroken = await sessionCounts();
   check(
     "sink object: when the sink call fails, the session counters are written to D1 directly",
-    sessionBroken["probe.direct"] === 1 && sessionBroken["probe.sink"] === 2,
+    sessionBroken["probe.direct"] === 1 && sessionBroken["probe.sink"] === 3,
     { broken: sessionBroken },
   );
   report.sink = {

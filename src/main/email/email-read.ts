@@ -107,6 +107,7 @@ function baseMessage(folderPath: string, fetched: FetchMessageObject, own: ReadO
     from,
     to: (envelope?.to ?? []).slice(0, EMAIL_LIMITS.recipients).map(person),
     cc: (envelope?.cc ?? []).slice(0, EMAIL_LIMITS.recipients).map(person),
+    bcc: (envelope?.bcc ?? []).slice(0, EMAIL_LIMITS.recipients).map(person),
     subject: (envelope?.subject ?? "").slice(0, EMAIL_LIMITS.subject),
     at: new Date(messageTime(fetched)).toISOString(),
     unread: !(fetched.flags?.has("\\Seen") ?? false),
@@ -132,6 +133,7 @@ const parseFull = Effect.fn("EmailRead.full")(function* (
     from: fromParsed,
     to: email.to ? people(email.to) : base.to,
     cc: email.cc ? people(email.cc) : base.cc,
+    bcc: email.bcc ? people(email.bcc) : base.bcc,
     subject: (email.subject ?? base.subject).slice(0, EMAIL_LIMITS.subject),
     outgoing,
     text: body.text,
@@ -269,6 +271,27 @@ const readUnknown = Effect.fn("EmailRead.unknown")(function* (
   }
   read.push(...(yield* readSources(session, folderPath, rest, own)));
   return read;
+});
+
+export const readOneMessage = Effect.fn("EmailRead.one")(function* (
+  session: ImapSession,
+  ref: EmailMessageRef,
+  owner: EmailOwner,
+) {
+  const own: ReadOwner = { address: owner.address, aliases: owner.aliases, catchAll: owner.catchAll, sentFolder: null };
+  const read = yield* session.withMailbox(ref.folderPath, () => readUnknown(session, ref.folderPath, [ref.uid], own));
+  return read[0]?.message ?? null;
+});
+
+export const findMessageUid = Effect.fn("EmailRead.findUid")(function* (
+  session: ImapSession,
+  folderPath: string,
+  messageId: string,
+) {
+  const found = yield* session.withMailbox(folderPath, () =>
+    session.call((client) => client.search({ header: { "message-id": messageId } }, { uid: true })),
+  );
+  return [...(found || [])].sort((left, right) => right - left)[0] ?? null;
 });
 
 const readFolder = Effect.fn("EmailRead.folder")(function* (

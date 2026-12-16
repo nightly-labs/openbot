@@ -30,6 +30,7 @@ import {
   storageTierOf,
 } from "@openbot/contracts/billing";
 import type { BillingDetails, BillingDetailsRequest } from "@openbot/contracts/billing-details";
+import { parseConfiguredServer } from "@openbot/contracts/configured-server";
 import {
   CUSTOM_SERVER_METADATA_KIND,
   CUSTOM_SERVER_PAID_STATUSES,
@@ -107,6 +108,7 @@ import {
   type LicenseSync,
   ordersLicense,
 } from "./license-service";
+import { d1Wrote } from "./observed-d1";
 import { Referrals } from "./referrals";
 import type { RemoteFailure } from "./remote-control-plane";
 import type { ServerWalletCache } from "./server-wallet-cache";
@@ -165,10 +167,119 @@ export const POOL_PRODUCT_OF_PLAN: Record<BillingPlanId, string> = {
 const POOL_PRODUCT_OF_PLAN_SQL = `CASE hs.plan ${Object.entries(POOL_PRODUCT_OF_PLAN)
   .map(([plan, product]) => `WHEN '${plan}' THEN '${product}'`)
   .join(" ")} END`;
-const PLAN_MOVE_PENDING_SQL = `hs.desired_state = 'running' AND hs.observed_state = 'running'
+const PLAN_MOVE_PENDING_SQL = `hs.configuration IS NULL AND hs.desired_state = 'running' AND hs.observed_state = 'running'
   AND hs.move_started_at IS NULL AND hs.deletion_scheduled_at IS NULL AND o.product < ${POOL_PRODUCT_OF_PLAN_SQL}`;
 
 export const BILLING_UNAVAILABLE_STATE: BillingState = { available: false, hasCustomer: false, servers: [] };
+
+type ServerPlanHostColumns =
+  | "server_name"
+  | "configuration"
+  | "on_operator_host"
+  | "storage_tier"
+  | "hosted"
+  | "move_pending"
+  | "move_requested";
+
+type ServerPlanSubscriptionRow = Omit<ServerPlanRow, ServerPlanHostColumns> & { updated_at: number };
+
+type ListedServerPlanRow = ServerPlanRow & { updated_at: number };
+
+type ServerPlanHostRow = Pick<ServerPlanRow, "stripe_subscription_id" | ServerPlanHostColumns>;
+
+const SERVER_PLAN_SUBSCRIPTIONS_SQL = `SELECT stripe_subscription_id, server_id, plan, interval, currency, amount, status,
+    current_period_end, cancel_at_period_end, scheduled_plan, updated_at
+  FROM billing_subscriptions
+  WHERE user_id = ? AND status IN ${OPEN_STATUSES_SQL}`;
+
+const SERVER_PLAN_HOSTS_SQL = `SELECT s.stripe_subscription_id, h.name AS server_name,
+    hs.configuration,hs.operator_host IS NOT NULL AS on_operator_host,
+    COALESCE(hs.storage_tier, 0) AS storage_tier,
+    hs.server_id IS NOT NULL AND hs.desired_state <> 'deleted' AS hosted,
+    ${PLAN_MOVE_PENDING_SQL} AS move_pending, hs.move_requested_at IS NOT NULL AS move_requested
+  FROM (SELECT json_extract(value, '$.id') AS stripe_subscription_id, json_extract(value, '$.server') AS server_id,
+      ?1 AS user_id
+    FROM json_each(?2)) s
+  LEFT JOIN remote_hosts h ON h.host_id = s.server_id AND ${subscriptionPaysForOwnerSql("s", "h.owner_user_id")}
+  LEFT JOIN hosted_servers hs ON hs.server_id = s.server_id AND hs.owner_user_id = s.user_id
+  LEFT JOIN operator_hosts o ON o.host_id = hs.operator_host AND o.removed_at IS NULL`;
+
+const NO_SERVER_PLAN_HOST: Omit<ServerPlanHostRow, "stripe_subscription_id"> = {
+  server_name: null,
+  configuration: null,
+  on_operator_host: 0,
+  storage_tier: 0,
+  hosted: 0,
+  move_pending: null,
+  move_requested: 0,
+};
+
+const OWNED_SUBSCRIPTION_SERVER_SQL = `SELECT server_id FROM billing_subscriptions
+  WHERE stripe_subscription_id = ? AND user_id = ? AND stripe_customer_id = ?
+    AND status = 'active' AND cancel_at_period_end = 0 AND server_id IS NOT NULL`;
+
+const OWNED_HOSTED_SERVER_SQL = `SELECT server_id FROM hosted_servers
+  WHERE server_id = ?1 AND owner_user_id = ?2 AND configuration IS NULL AND desired_state <> 'deleted'
+    AND (?3 IS NULL OR (operator_host IS NOT NULL AND COALESCE(storage_tier, 0) < ?3))`;
+
+const ownedHostedServer = Effect.fn("BillingService.ownedHostedServer")(function* (
+  databases: { readonly database: D1Database; readonly hosts: D1Database },
+  owned: {
+    subscriptionId: string;
+    userId: string;
+    customerId: string;
+    storageBelow: number | null;
+  },
+) {
+  const subscription = yield* billingCall(() =>
+    databases.database
+      .prepare(OWNED_SUBSCRIPTION_SERVER_SQL)
+      .bind(owned.subscriptionId, owned.userId, owned.customerId)
+      .first<{ server_id: string }>(),
+  );
+  if (!subscription) return null;
+  return yield* billingCall(() =>
+    databases.hosts
+      .prepare(OWNED_HOSTED_SERVER_SQL)
+      .bind(subscription.server_id, owned.userId, owned.storageBelow)
+      .first<{ server_id: string }>(),
+  );
+});
+
+function asciiNoCase(value: string): string {
+  return value.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+}
+
+function serverPlanOrder(left: ListedServerPlanRow, right: ListedServerPlanRow): number {
+  if ((left.server_name === null) !== (right.server_name === null)) return left.server_name === null ? 1 : -1;
+  const leftName = asciiNoCase(left.server_name ?? "");
+  const rightName = asciiNoCase(right.server_name ?? "");
+  if (leftName !== rightName) return leftName < rightName ? -1 : 1;
+  return right.updated_at - left.updated_at;
+}
+
+const serverPlanRows = Effect.fn("BillingService.serverPlanRows")(function* (
+  databases: { readonly database: D1Database; readonly hosts: D1Database },
+  userId: string,
+) {
+  const subscriptions = yield* billingCall(() =>
+    databases.database.prepare(SERVER_PLAN_SUBSCRIPTIONS_SQL).bind(userId).all<ServerPlanSubscriptionRow>(),
+  );
+  if (subscriptions.results.length === 0) return [];
+  const hosts = yield* billingCall(() =>
+    databases.hosts
+      .prepare(SERVER_PLAN_HOSTS_SQL)
+      .bind(
+        userId,
+        JSON.stringify(subscriptions.results.map((row) => ({ id: row.stripe_subscription_id, server: row.server_id }))),
+      )
+      .all<ServerPlanHostRow>(),
+  );
+  const byId = new Map(hosts.results.map((row) => [row.stripe_subscription_id, row]));
+  return subscriptions.results
+    .map((row): ListedServerPlanRow => ({ ...row, ...NO_SERVER_PLAN_HOST, ...byId.get(row.stripe_subscription_id) }))
+    .sort(serverPlanOrder);
+});
 
 interface ServerPlanRow {
   stripe_subscription_id: string;
@@ -181,6 +292,7 @@ interface ServerPlanRow {
   status: string;
   current_period_end: number | null;
   cancel_at_period_end: number;
+  configuration: string | null;
   on_operator_host: number;
   storage_tier: number;
   scheduled_plan: string | null;
@@ -212,6 +324,8 @@ export interface SubscriptionSync {
 
 export interface BillingServiceOptions {
   database: D1Database;
+  hosts?: D1Database;
+  hostTruth?: D1Database | null;
   billing: D1Database;
   billingReads?: D1Database | null;
   walletCopy?: BillingWalletCopy | null;
@@ -289,6 +403,7 @@ export interface CustomServerCheckoutRequest {
 }
 
 export interface CheckoutRequest {
+  configuration?: string;
   user: { id: string; email: string };
   serverId: string;
   plan: BillingPlanId;
@@ -306,6 +421,8 @@ class BillingDependencies extends Context.Service<
   BillingDependencies,
   {
     database: D1Database;
+    hosts: D1Database;
+    hostTruth: D1Database | null;
     stripe: StripeClient;
     now: () => number;
     onSubscriptionSynced: ((sync: SubscriptionSync) => Effect.Effect<void, HostedFailure | RemoteFailure>) | null;
@@ -351,6 +468,8 @@ export class BillingService {
     this.#countryRequired = options.countryRequired ?? false;
     this.#layer = Layer.succeed(BillingDependencies, {
       database,
+      hosts: options.hostTruth ?? options.hosts ?? database,
+      hostTruth: options.hostTruth ?? null,
       stripe,
       now,
       onSubscriptionSynced,
@@ -367,6 +486,7 @@ export class BillingService {
     });
     this.credits = new CreditService({
       database,
+      hosts: options.hosts ?? database,
       billing: options.billing,
       billingReads: options.billingReads ?? null,
       walletCopy: options.walletCopy ?? null,
@@ -381,6 +501,7 @@ export class BillingService {
     });
     this.license = new LicenseService({
       database,
+      hosts: options.hosts ?? database,
       stripe,
       secretKey: options.secretKey,
       trialEnd: options.licenseTrialEnd ?? null,
@@ -539,9 +660,33 @@ export class BillingService {
       request: CheckoutRequest,
     ): Effect.fn.Return<{ sessionId: string; url: string }, BillingError | BillingOperationError, BillingDependencies> {
       const dependencies = yield* BillingDependencies;
-      const price = (yield* this.#prices()).get(billingLookupKey(request.plan, request.interval));
-      const amount = priceAmount(price, request.currency);
-      if (!price || amount === null) return yield* plansUnavailable();
+      const configured = parseConfiguredServer(request.configuration);
+      if (
+        request.configuration !== undefined &&
+        (!configured ||
+          configured.currency !== request.currency ||
+          request.plan !== "pro" ||
+          request.interval !== "month" ||
+          request.license)
+      )
+        return yield* plansUnavailable();
+      const price = configured
+        ? undefined
+        : (yield* this.#prices()).get(billingLookupKey(request.plan, request.interval));
+      const amount = configured?.amount ?? priceAmount(price, request.currency);
+      if (amount === null) return yield* plansUnavailable();
+      const line = configured
+        ? {
+            inlinePrice: {
+              productName: `OpenBot · ${configured.location.code} · ${configured.machine.cpu} vCPU · ${configured.machine.ram} GB RAM · ${configured.storageGb} GB NVMe`,
+              amount,
+              interval: request.interval,
+            },
+          }
+        : price
+          ? { priceId: price.id }
+          : null;
+      if (!line) return yield* plansUnavailable();
       const order = request.license;
       const licensePlan = order ? { tier: order.tier, interval: request.interval, bundle: true } : null;
       const licensePrice = licensePlan ? yield* this.license.price(licensePlan) : null;
@@ -563,6 +708,7 @@ export class BillingService {
         : null;
       const trial = orderMetadata !== null && trialEnd !== null;
       const metadata = {
+        ...(request.configuration ? { openbot_configuration: request.configuration } : {}),
         ...(trial
           ? {
               ...orderMetadata,
@@ -577,7 +723,7 @@ export class BillingService {
       const session = yield* this.#stripeCall(() =>
         dependencies.stripe.createCheckoutSession({
           customerId,
-          priceId: price.id,
+          ...line,
           currency: request.currency,
           userId: request.user.id,
           serverId: request.serverId,
@@ -934,37 +1080,15 @@ export class BillingService {
       userId: string,
     ): Effect.fn.Return<BillingState, BillingError | BillingOperationError, BillingDependencies> {
       const dependencies = yield* BillingDependencies;
-      const [customer, rows] = yield* Effect.all(
-        [
-          this.#customerId(userId),
-          billingCall(() =>
-            dependencies.database
-              .prepare(
-                `SELECT s.stripe_subscription_id, s.server_id, h.name AS server_name, s.plan, s.interval, s.currency,
-                  s.amount, s.status, s.current_period_end, s.cancel_at_period_end,
-                  hs.operator_host IS NOT NULL AS on_operator_host,
-                  COALESCE(hs.storage_tier, 0) AS storage_tier, s.scheduled_plan,
-                  hs.server_id IS NOT NULL AND hs.desired_state <> 'deleted' AS hosted,
-                  ${PLAN_MOVE_PENDING_SQL} AS move_pending, hs.move_requested_at IS NOT NULL AS move_requested
-           FROM billing_subscriptions s
-           LEFT JOIN remote_hosts h ON h.host_id = s.server_id AND ${subscriptionPaysForOwnerSql("s", "h.owner_user_id")}
-           LEFT JOIN hosted_servers hs ON hs.server_id = s.server_id AND hs.owner_user_id = s.user_id
-           LEFT JOIN operator_hosts o ON o.host_id = hs.operator_host AND o.removed_at IS NULL
-           WHERE s.user_id = ? AND s.status IN ${OPEN_STATUSES_SQL}
-           ORDER BY h.name IS NULL, h.name COLLATE NOCASE, s.updated_at DESC`,
-              )
-              .bind(userId)
-              .all<ServerPlanRow>(),
-          ),
-        ],
-        { concurrency: "unbounded" },
-      );
-      const prices = rows.results.some(
+      const [customer, rows] = yield* Effect.all([this.#customerId(userId), serverPlanRows(dependencies, userId)], {
+        concurrency: "unbounded",
+      });
+      const prices = rows.some(
         (row) => canChangePlan(row) || (canBuyStorage(row) && storageTierOf(row.storage_tier) < 2),
       )
         ? yield* this.#prices().pipe(Effect.catch(() => Effect.succeed(NO_PRICES)))
         : NO_PRICES;
-      const servers = rows.results.flatMap((row) => {
+      const servers = rows.flatMap((row) => {
         const server = serverPlan(row, prices);
         return server ? [server] : [];
       });
@@ -1019,18 +1143,12 @@ export class BillingService {
       const dependencies = yield* BillingDependencies;
       const customerId = yield* this.#customerId(userId);
       if (!customerId) return yield* storageUnavailable();
-      const owned = yield* billingCall(() =>
-        dependencies.database
-          .prepare(
-            `SELECT s.server_id FROM billing_subscriptions s
-         JOIN hosted_servers hs ON hs.server_id = s.server_id AND hs.owner_user_id = s.user_id
-         WHERE s.stripe_subscription_id = ? AND s.user_id = ? AND s.stripe_customer_id = ?
-           AND s.status = 'active' AND s.cancel_at_period_end = 0
-           AND hs.operator_host IS NOT NULL AND hs.desired_state <> 'deleted' AND COALESCE(hs.storage_tier, 0) < ?`,
-          )
-          .bind(request.subscriptionId, userId, customerId, request.tier)
-          .first<{ server_id: string }>(),
-      );
+      const owned = yield* ownedHostedServer(dependencies, {
+        subscriptionId: request.subscriptionId,
+        userId,
+        customerId,
+        storageBelow: request.tier,
+      });
       if (!owned) return yield* storageUnavailable();
       const current = yield* this.#stripeCall(() => dependencies.stripe.getSubscription(request.subscriptionId));
       const serverItem = subscriptionServerItem(current);
@@ -1194,24 +1312,57 @@ export class BillingService {
       request: BillingPlanMoveRequest,
     ): Effect.fn.Return<BillingState, BillingError | BillingOperationError, BillingDependencies> {
       const dependencies = yield* BillingDependencies;
-      const requested = yield* billingCall(() =>
-        dependencies.database
-          .prepare(
-            `UPDATE hosted_servers SET move_requested_at = COALESCE(move_requested_at, ?)
+      const hostTruth = dependencies.hostTruth;
+      const requested = hostTruth
+        ? yield* this.#requestOrderedPlanMove(hostTruth, userId, request.subscriptionId)
+        : yield* billingCall(() =>
+            dependencies.database
+              .prepare(
+                `UPDATE hosted_servers SET move_requested_at = COALESCE(move_requested_at, ?)
            WHERE server_id = (
              SELECT hs.server_id FROM billing_subscriptions s
              JOIN hosted_servers hs ON hs.server_id = s.server_id AND hs.owner_user_id = s.user_id
              JOIN operator_hosts o ON o.host_id = hs.operator_host AND o.removed_at IS NULL
              WHERE s.stripe_subscription_id = ? AND s.user_id = ? AND s.status = 'active' AND ${PLAN_MOVE_PENDING_SQL})`,
-          )
-          .bind(dependencies.now(), request.subscriptionId, userId)
-          .run(),
-      );
-      if (requested.meta.changes !== 1) return yield* planChangeUnavailable();
+              )
+              .bind(dependencies.now(), request.subscriptionId, userId)
+              .run(),
+          );
+      if (!d1Wrote(requested)) return yield* planChangeUnavailable();
       return yield* this.getState(userId);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
+
+  readonly #requestOrderedPlanMove = Effect.fn("BillingService.requestOrderedPlanMove")(function* (
+    hostTruth: D1Database,
+    userId: string,
+    subscriptionId: string,
+  ): Effect.fn.Return<D1Result | null, BillingError | BillingOperationError, BillingDependencies> {
+    const dependencies = yield* BillingDependencies;
+    const subscription = yield* billingCall(() =>
+      dependencies.database
+        .prepare(
+          `SELECT server_id FROM billing_subscriptions
+           WHERE stripe_subscription_id = ? AND user_id = ? AND status = 'active' AND server_id IS NOT NULL`,
+        )
+        .bind(subscriptionId, userId)
+        .first<{ server_id: string }>(),
+    );
+    if (!subscription) return null;
+    return yield* billingCall(() =>
+      hostTruth
+        .prepare(
+          `UPDATE hosted_servers SET move_requested_at = COALESCE(move_requested_at, ?)
+           WHERE server_id = (
+             SELECT hs.server_id FROM hosted_servers hs
+             JOIN operator_hosts o ON o.host_id = hs.operator_host AND o.removed_at IS NULL
+             WHERE hs.server_id = ? AND hs.owner_user_id = ? AND ${PLAN_MOVE_PENDING_SQL})`,
+        )
+        .bind(dependencies.now(), subscription.server_id, userId)
+        .run(),
+    );
+  });
 
   readonly #planChangeTarget = Effect.fn("BillingService.planChangeTarget")(function* (
     this: BillingService,
@@ -1221,17 +1372,12 @@ export class BillingService {
     const dependencies = yield* BillingDependencies;
     const customerId = yield* this.#customerId(userId);
     if (!customerId) return yield* planChangeUnavailable();
-    const owned = yield* billingCall(() =>
-      dependencies.database
-        .prepare(
-          `SELECT s.server_id FROM billing_subscriptions s
-         JOIN hosted_servers hs ON hs.server_id = s.server_id AND hs.owner_user_id = s.user_id
-         WHERE s.stripe_subscription_id = ? AND s.user_id = ? AND s.stripe_customer_id = ?
-           AND s.status = 'active' AND s.cancel_at_period_end = 0 AND hs.desired_state <> 'deleted'`,
-        )
-        .bind(request.subscriptionId, userId, customerId)
-        .first<{ server_id: string }>(),
-    );
+    const owned = yield* ownedHostedServer(dependencies, {
+      subscriptionId: request.subscriptionId,
+      userId,
+      customerId,
+      storageBelow: null,
+    });
     if (!owned) return yield* planChangeUnavailable();
     const subscription = yield* this.#stripeCall(() => dependencies.stripe.getSubscription(request.subscriptionId));
     const serverItem = subscriptionServerItem(subscription);
@@ -1478,8 +1624,15 @@ export class BillingService {
       if (Exit.isFailure(granted)) console.warn("billing: license credits wait for the next sweep", { subscriptionId });
       return synced;
     }
-    const key = price ? planLookupKey(price) : null;
+    const configuration = subscription.metadata.openbot_configuration;
+    const configured = parseConfiguredServer(configuration);
     const currency = subscription.currency.toLowerCase();
+    const key =
+      configured && configured.currency === currency && price?.recurring?.interval === "month" && !price.lookup_key
+        ? ({ plan: "pro", interval: "month" } as const)
+        : price && configuration === undefined
+          ? planLookupKey(price)
+          : null;
     if (!key || !isBillingCurrency(currency) || !isOneOf(BILLING_SUBSCRIPTION_STATUSES, subscription.status)) {
       console.warn("billing: subscription is not an OpenBot plan", { subscriptionId });
       return null;
@@ -1488,6 +1641,18 @@ export class BillingService {
     if (!ownerId) return null;
     const metadataServerId = subscription.metadata[BILLING_METADATA.serverId];
     const serverId = metadataServerId && SERVER_ID_PATTERN.test(metadataServerId) ? metadataServerId : null;
+    if (configured) {
+      if (!serverId) return null;
+      const match = yield* billingCall(() =>
+        dependencies.hosts
+          .prepare(
+            "SELECT server_id FROM hosted_servers WHERE server_id = ? AND owner_user_id = ? AND configuration = ?",
+          )
+          .bind(serverId, ownerId, configuration)
+          .first<{ server_id: string }>(),
+      );
+      if (!match) return null;
+    }
     const previous = yield* billingCall(() =>
       dependencies.database
         .prepare(
@@ -1601,7 +1766,11 @@ export class BillingService {
           changedAt: readAt,
         })
         .pipe(Effect.catch(() => Effect.sync(() => console.warn("billing: billing history change was not saved"))));
-    const event = purchaseEvent(action);
+    let event = purchaseEvent(action);
+    if (configured) {
+      if (event === "started" && subscription.status !== "active") event = null;
+      if (!event && subscription.status === "active" && previous?.status !== "active") event = "started";
+    }
     if (event) {
       yield* reportPurchase(
         { database: dependencies.database, now: dependencies.now, send: this.#onPurchase },
@@ -1613,6 +1782,7 @@ export class BillingService {
           cancelRequest: subscription.canceled_at ?? null,
           ...(event === "ended" ? { endReason: planEndReason(previous) } : {}),
           product: "server",
+          ...(configured && serverId ? { custom: { serverId, order: configured } } : {}),
           plan: key.plan,
           interval: key.interval,
           currency,
@@ -1674,7 +1844,7 @@ export class BillingService {
         )
         .run(),
     );
-    if (stored.meta.changes !== 1) return;
+    if (!d1Wrote(stored)) return;
     const changed = dependencies.onCustomServerChanged;
     if (changed) {
       yield* changed(serverId).pipe(
@@ -1700,17 +1870,24 @@ export class BillingService {
           .run(),
       );
       if (claim.meta.changes !== 1) return;
-      const account = yield* billingCall(() =>
-        dependencies.database
-          .prepare(
-            `SELECT u.email, s.name AS server_name FROM users u
-             JOIN hosted_servers s ON s.server_id = ? AND s.owner_user_id = u.id
-             WHERE u.id = ?`,
-          )
-          .bind(serverId, userId)
-          .first<{ email: string; server_name: string }>(),
+      const [user, server] = yield* Effect.all(
+        [
+          billingCall(() =>
+            dependencies.database
+              .prepare("SELECT email FROM users WHERE id = ?")
+              .bind(userId)
+              .first<{ email: string }>(),
+          ),
+          billingCall(() =>
+            dependencies.hosts
+              .prepare("SELECT name FROM hosted_servers WHERE server_id = ? AND owner_user_id = ?")
+              .bind(serverId, userId)
+              .first<{ name: string }>(),
+          ),
+        ],
+        { concurrency: "unbounded" },
       );
-      if (account) send({ email: account.email, plan, serverName: account.server_name });
+      if (user && server) send({ email: user.email, plan, serverName: server.name });
     },
     (operation) =>
       operation.pipe(
@@ -1880,7 +2057,7 @@ function planLookupKey(price: {
 }
 
 function canChangePlan(row: ServerPlanRow): boolean {
-  return row.hosted === 1 && row.status === "active" && row.cancel_at_period_end !== 1;
+  return row.configuration === null && row.hosted === 1 && row.status === "active" && row.cancel_at_period_end !== 1;
 }
 
 function planOptions(
@@ -1900,7 +2077,12 @@ function planOptions(
 }
 
 function canBuyStorage(row: ServerPlanRow): boolean {
-  return row.on_operator_host === 1 && row.status === "active" && row.cancel_at_period_end !== 1;
+  return (
+    row.configuration === null &&
+    row.on_operator_host === 1 &&
+    row.status === "active" &&
+    row.cancel_at_period_end !== 1
+  );
 }
 
 function serverPlan(row: ServerPlanRow, prices: ReadonlyMap<string, StripePrice>): BillingServerPlan | null {
@@ -1925,7 +2107,7 @@ function serverPlan(row: ServerPlanRow, prices: ReadonlyMap<string, StripePrice>
     status: row.status,
     currentPeriodEnd: row.current_period_end,
     cancelAtPeriodEnd: row.cancel_at_period_end === 1,
-    storageGb: storageTierGb(row.plan, storageTier),
+    storageGb: parseConfiguredServer(row.configuration)?.storageGb ?? storageTierGb(row.plan, storageTier),
     ...(canBuyStorage(row)
       ? { storageUpgrades: storageUpgrades(row.plan, row.interval, row.currency, storageTier, row.amount, prices) }
       : {}),

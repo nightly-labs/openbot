@@ -21,14 +21,13 @@ import {
   vec,
 } from "@shopify/react-native-skia";
 import { Typography } from "heroui-native";
-import Film from "lucide-react-native/icons/film";
-import ImageIcon from "lucide-react-native/icons/image";
 import { useEffect, useMemo, useState } from "react";
 import { type LayoutChangeEvent, View } from "react-native";
 import Animated, { FadeInDown, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { type CreditPackPalette, formatMinorMoney, withAlpha } from "@/features/settings/model/credit-pack-look";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
+import { Film, Image as ImageIcon } from "@/shared/ui/icons";
 
 const STAR =
   "M12 2.5c.9 0 1.3.8 1.6 1.9.8 3.1 2.9 5.2 6 6 1.1.3 1.9.7 1.9 1.6s-.8 1.3-1.9 1.6c-3.1.8-5.2 2.9-6 6-.3 1.1-.7 1.9-1.6 1.9s-1.3-.8-1.6-1.9c-.8-3.1-2.9-5.2-6-6C3.3 13.3 2.5 12.9 2.5 12s.8-1.3 1.9-1.6c3.1-.8 5.2-2.9 6-6 .3-1.1.7-1.9 1.6-1.9Z";

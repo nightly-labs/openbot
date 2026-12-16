@@ -121,6 +121,7 @@ import {
   saveRemoteWorkspaceFrame,
 } from "../servers/remote-workspace-frame";
 import { followsServerUpdate } from "../servers/server-update-flow";
+import { noteLicenseReminderSend } from "../settings/license-reminder";
 import { createSidebarPreferences } from "../sidebar/sidebar-preferences";
 import { defaultSidebarLayout } from "../sidebar/sidebar-sections";
 import { createHostRestartToasts, type HostRestartView } from "../updates/host-restart-toast";
@@ -2252,14 +2253,26 @@ export function createWebWorkspace(
     attachmentDraftIds: string[],
     replyToMessageId: string | null = null,
     clientMessageId?: string,
+    voiceRecordingDraftId?: string,
+    spoken?: boolean,
   ): Promise<{ messageId: string } | { error: string }> {
     const { t, errorMessage } = currentText();
     if (state.status !== "online") return { error: t("chat.errorStatus.send") };
     if (text.length > INPUT_LIMITS.messageText) return { error: t("webClient.error.messageTooLong") };
     const current = generation;
+    const sender = props.accountId;
+    const hostId = state.host?.hostId;
     let messageId: string;
     try {
-      messageId = await runtime.send(id, text, attachmentDraftIds, replyToMessageId, clientMessageId);
+      messageId = await runtime.send(
+        id,
+        text,
+        attachmentDraftIds,
+        replyToMessageId,
+        clientMessageId,
+        voiceRecordingDraftId,
+        spoken,
+      );
     } catch (error) {
       return { error: errorMessage(error, t("webClient.error.deliveryUnconfirmed")) };
     }
@@ -2267,6 +2280,7 @@ export function createWebWorkspace(
       refresh().catch((error: unknown) => {
         if (current === generation) report(error);
       });
+    if (hostId) noteLicenseReminderSend(sender, hostId);
     return { messageId };
   }
   function markRead() {
@@ -2935,7 +2949,7 @@ export function createWebWorkspace(
       const id = selectedId;
       return id ? run(() => load(id, true).catch(() => undefined)) : Promise.resolve();
     },
-    async releaseOlder(stillAtLatest: () => boolean) {
+    async releaseOlder(stillAtLatest: () => boolean, oldestMessageInView: string | undefined) {
       const id = selectedId;
       const releases = () => {
         const item = id ? state.conversations[id] : undefined;
@@ -2948,6 +2962,7 @@ export function createWebWorkspace(
       const current = generation;
       const page = await runtime.conversation(id).catch(() => null);
       if (!page || disposed || current !== generation || selectedId !== id || !stillAtLatest() || !releases()) return;
+      if (oldestMessageInView && !page.messages.some((message) => message.id === oldestMessageInView)) return;
       setState((draft) => {
         const item = draft.conversations[id];
         if (!item?.page || page.agentId !== id || page.threadId !== item.page.threadId) return;

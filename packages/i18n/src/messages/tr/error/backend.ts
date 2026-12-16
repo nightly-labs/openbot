@@ -295,6 +295,7 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "Başlık adları boşluk veya : ( ) / gibi simgeler içeremez. Authorization gibi bir ad kullanın ve anahtarı ya da belirteci Değer alanına girin.",
   "error.backend.mcpServerNoAnswer": "Sunucudan {seconds} saniye içinde yanıt gelmedi.",
+  "error.backend.mcpServerNoAnswerWithOutput": "Sunucudan {seconds} saniye içinde yanıt gelmedi. Yazdığı: {detail}",
   "error.backend.mcpSignInNotAccepted": "Sunucu bu girişi kabul etmedi.",
   "error.backend.mcpSignInGrantRefused":
     "Sunucu oturum açmayı kabul etmedi. Yeniden oturum açın. Sorun devam ederse hesabınızın bu uygulamayla aynı sitede veya bölgede olduğundan emin olun.",
@@ -423,6 +424,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "Bu klasör oraya taşınamaz.",
   "error.backend.dashboardCardLimit": "Pano yalnızca {limit} kart tutabilir.",
   "error.backend.dashboardCardGone": "Kart yok veya zaten kaldırılmış.",
+  "error.backend.customWidgetLimit": "Bu sunucu en fazla {limit} Ana Ekran widget'ı tutabilir.",
+  "error.backend.customWidgetGone": "Widget yok veya zaten kaldırılmış.",
+  "error.backend.customWidgetPictureGone": "Widget görseli yok veya zaten değiştirilmiş.",
   "error.backend.dashboardCardSize": "Kart bu boyutta olamaz.",
   "error.backend.dashboardChart": "Karttaki grafik geçerli değil.",
   "error.backend.dashboardContent": "Kartın başlığı veya içeriği boş ya da çok uzun.",

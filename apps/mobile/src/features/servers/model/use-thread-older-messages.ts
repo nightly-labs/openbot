@@ -145,6 +145,7 @@ export function useThreadOlderMessages({
     hasOlder,
     olderCursor: hasOlder ? oldestId : null,
     olderLoading: loading,
+    olderChecking: allowed && oldestId !== null && !known,
     olderError: paging.error,
     loadOlder,
     forget,

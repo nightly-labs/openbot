@@ -4,8 +4,8 @@ const SWEEP_TYPE = "theme-sweep";
 const SWEEP_MS = 1200;
 const AHEAD = 0.14;
 const BEHIND = 0.32;
-const REVEAL_LAG = 0.03;
-const REVEAL = 0.14;
+const REVEAL_LAG = 0.1;
+const REVEAL_SOFTNESS = 0.07;
 const END_RADIUS = (1 + BEHIND * 2) / 0.86;
 const RIPPLE_ID = "theme-sweep-ripple";
 const CREST = 0.09;
@@ -108,6 +108,7 @@ void main() {
   float t = u_time;
   float s;
   float around = 0.0;
+  float cover = 0.0;
   if (u_circle > 0.5) {
     vec2 p = (gl_FragCoord.xy - u_origin) / u_resolution.y;
     float distanceFromOrigin = length(p);
@@ -123,14 +124,17 @@ void main() {
     around = 0.3 * smoothstep(0.05, 0.4, u_radius) * sin(angle * 3.0 + t * 1.5);
   } else {
     if (u_down > 0.5) uv.y = 1.0 - uv.y;
-    float x = uv.x - 0.5 + 0.05 * sin(uv.y * 6.0 + t * 2.5) + 0.02 * sin(uv.y * 13.0 - t * 3.6);
+    float across = uv.x - 0.5;
+    float edge = (u_radius - ${REVEAL_LAG.toFixed(3)}) * sqrt(1.0 - across * across);
+    cover = 1.0 - smoothstep(0.0, ${REVEAL_SOFTNESS.toFixed(3)}, abs(uv.y - edge));
+    float x = across + 0.05 * sin(uv.y * 6.0 + t * 2.5) + 0.02 * sin(uv.y * 13.0 - t * 3.6);
     float radius = u_radius * (1.0 + 0.08 * sin(uv.x * 7.0 - t * 3.2) + 0.04 * sin(uv.x * 15.0 + t * 4.1)
       + 0.02 * sin(uv.x * 29.0 - t * 5.3));
     float k = length(vec2(x, uv.y / max(radius, 0.001)));
     s = (k - 1.0) * u_radius;
   }
   float reach = (s > 0.0 ? AHEAD : BEHIND) * u_spread;
-  float alpha = exp(-(s * s) / (reach * reach)) * u_alpha;
+  float alpha = mix(exp(-(s * s) / (reach * reach)) * u_alpha, 1.0, cover);
 
   vec2 warp = uv + 0.08 * vec2(sin(uv.y * 5.0 + t * 1.7), sin(uv.x * 6.0 - t * 2.1));
   float hue = u_progress * 0.75 + s * 0.9 + around + 0.1 * sin(warp.x * 7.0 + warp.y * 4.0 + t * 2.0);
@@ -242,17 +246,11 @@ function sweepAlpha(progress: number): number {
   return 0.8 * smoothstep(0, 0.12, progress);
 }
 
-function maskStop(radius: number, offset: number): string {
-  return `${Math.max(0, 1 + offset / radius) * 100}%`;
-}
-
-function sweepProperties(radius: number, down: boolean): Keyframe {
-  return {
-    "--theme-sweep-origin": down ? "0%" : "100%",
-    "--theme-sweep-radius": `${radius * 100}%`,
-    "--theme-sweep-reveal-from": maskStop(radius, -REVEAL_LAG - REVEAL),
-    "--theme-sweep-reveal-to": maskStop(radius, -REVEAL_LAG),
-  };
+function sweepClip(radius: number, down: boolean, previous: boolean): Keyframe {
+  const edge = Math.max(0, radius - REVEAL_LAG);
+  const ellipse = `100% ${edge * 100}% at 50% ${down ? "0%" : "100%"}`;
+  if (!previous) return { clipPath: `ellipse(${ellipse})` };
+  return { maskImage: `radial-gradient(${ellipse}, transparent 100%, var(--openbot-mask-solid) 100%)` };
 }
 
 interface Ripple {
@@ -450,19 +448,26 @@ export function sweepTheme(apply: () => void): void {
   void transition.ready
     .then(() => {
       if (stopped) return;
-      const mask = new KeyframeEffect(root, null, {
-        duration: SWEEP_MS,
-        pseudoElement: "::view-transition-new(root)",
-      });
-      const clock = new Animation(mask);
-      clock.play();
+      const startClip = (previous: boolean) => {
+        const initial = sweepClip(radiusAt(0), down, previous);
+        return root.animate([initial, initial], {
+          duration: SWEEP_MS,
+          pseudoElement: previous ? "::view-transition-old(root)" : "::view-transition-new(root)",
+        });
+      };
+      const clock = startClip(false);
+      const old = root.hasAttribute("data-openbot-window-glass") ? startClip(true) : undefined;
       const tick = () => {
         if (stopped) return;
         const elapsed = Number(clock.currentTime ?? 0);
         const progress = Math.min(1, elapsed / SWEEP_MS);
         const radius = radiusAt(progress);
-        const properties = sweepProperties(radius, down);
-        mask.setKeyframes([properties, properties]);
+        const clip = sweepClip(radius, down, false);
+        if (clock.effect instanceof KeyframeEffect) clock.effect.setKeyframes([clip, clip]);
+        if (old?.effect instanceof KeyframeEffect) {
+          const outside = sweepClip(radius, down, true);
+          old.effect.setKeyframes([outside, outside]);
+        }
         band.draw(radius, progress, elapsed / 1000, sweepAlpha(progress));
         ripple.draw(radius, progress);
         if (progress < 1) frame = requestAnimationFrame(tick);

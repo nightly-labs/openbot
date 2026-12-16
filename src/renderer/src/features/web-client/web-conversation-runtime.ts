@@ -6,6 +6,7 @@ import {
   type AttachmentDownloadProgress,
   type AttachmentImportEvent,
   type AttachmentSummary,
+  decodeAgentEmailSendSettings,
   decodeSaveSkillSuggestionResult,
   type RetryTurnInput,
   type SaveSkillSuggestionInput,
@@ -13,11 +14,16 @@ import {
   type TeamRealtimeEvent,
   type TestRoutineInput,
 } from "@openbot/contracts/ipc";
+import {
+  AGENT_EMAIL_SEND_CAPABILITY,
+  AGENT_EMAIL_SEND_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-email-send-v1";
 import { AGENT_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-folders-v1";
 import { AGENT_INSTRUCTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-instructions-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
 import { AGENT_MEMORY_SOURCE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-source-v1";
 import { AGENT_TURN_RETRY_CAPABILITY } from "@openbot/contracts/team-protocol/agent-turn-retry-v1";
+import { emailEvent } from "@openbot/contracts/team-protocol/email-v1";
 import {
   decodeFeedbackWithdrawResult,
   FEEDBACK_WITHDRAW_CAPABILITY,
@@ -72,11 +78,12 @@ import {
   type TeamApiRequest,
   teamAgentRoutinesApi,
 } from "@openbot/team-client/team-api-requests";
+import { composerFilePreview } from "@openbot/ui/features/conversation/composer-file-preview";
 import { currentText } from "@openbot/ui/text";
 import { Effect } from "effect";
 import { onCleanup } from "solid-js";
 import type { SkillCatalogCalls } from "../../skills-port";
-import type { ConversationRuntime } from "../conversation/conversation-runtime";
+import type { AgentEmailSendCalls, ConversationRuntime } from "../conversation/conversation-runtime";
 import { webEventRoutinesApi } from "../conversation/routine-webhooks-api";
 import type { FilesPort } from "../files/files-port";
 import {
@@ -86,7 +93,7 @@ import {
   webAgentMemoryLimit,
   webRoutineResultsCalls,
 } from "./web-agent-settings";
-import { createWebAttachmentMedia } from "./web-attachment-media";
+import { createWebAttachmentMedia, type WebAttachmentMedia } from "./web-attachment-media";
 import { createWebAttachmentFiles, openWebLink } from "./web-attachments";
 import { webBrowserProfileCalls } from "./web-browser-profiles";
 import { webDictationPort } from "./web-dictation";
@@ -141,6 +148,7 @@ function webHostAdmin(
   webhookAgentSecretEnabled?: () => boolean,
   memorySourceEnabled?: () => boolean,
   webhookDomainEnabled?: () => boolean,
+  emailSendEnabled?: () => boolean,
 ): NonNullable<ConversationRuntime["admin"]> {
   const eventRoutines = webEventRoutinesApi(
     (...args) => request()(...args),
@@ -154,7 +162,19 @@ function webHostAdmin(
     () => webhookDomainEnabled?.() === true,
   );
   const memorySource = webMemorySourceApi(request, onHostEvent);
+  const emailSend: AgentEmailSendCalls = {
+    read: (agentId) => request()("POST", AGENT_EMAIL_SEND_ROUTES.settings, decodeAgentEmailSendSettings, { agentId }),
+    update: ({ agentId, sendWithoutAsking }) =>
+      request()("POST", AGENT_EMAIL_SEND_ROUTES.update, decodeAgentEmailSendSettings, { agentId, sendWithoutAsking }),
+    subscribe: (listener) =>
+      onHostEvent?.((event) => {
+        if (emailEvent(event)) listener();
+      }) ?? (() => {}),
+  };
   return {
+    get emailSend() {
+      return emailSendEnabled?.() === true ? emailSend : undefined;
+    },
     get memorySource() {
       return memorySourceEnabled?.() === true ? memorySource : undefined;
     },
@@ -235,7 +255,7 @@ export function createWebConversationRuntime(
   storageCalls?: () => FilesPort,
   skillCatalog?: () => SkillCatalogCalls,
   imageCopiesSupported?: () => boolean | undefined,
-): ConversationRuntime {
+): ConversationRuntime & { attachmentMedia: WebAttachmentMedia } {
   const routineRequest = adminRequest ? sharedRoutineReads(adminRequest, onHostEvent) : undefined;
   const routinesOnceEnabled = () => hasCapability?.(ROUTINES_ONCE_CAPABILITY) === true;
   const routinePauseReasonsEnabled = () => hasCapability?.(ROUTINE_PAUSE_REASONS_CAPABILITY) === true;
@@ -294,7 +314,9 @@ export function createWebConversationRuntime(
       type: "started",
       serverId,
       requestId,
-      files: retryable ? files.map((file) => ({ name: file.name, size: file.size })) : [],
+      files: retryable
+        ? files.map((file) => ({ name: file.name, size: file.size, preview: composerFilePreview(file) }))
+        : [],
     });
   async function importPick(files: readonly File[]) {
     const serverId = hostId();
@@ -647,6 +669,7 @@ export function createWebConversationRuntime(
             canAdminister?.(AGENT_MEMORY_SOURCE_CAPABILITY) === true &&
             hasCapability?.(SIGN_IN_RELAY_CAPABILITY) === true,
           () => eventsEnabled?.() === true && hasCapability?.(WEBHOOK_DOMAIN_CAPABILITY) === true,
+          () => canAdminister?.(AGENT_EMAIL_SEND_CAPABILITY) === true,
         )
       : undefined,
   };

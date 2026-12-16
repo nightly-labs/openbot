@@ -74,6 +74,7 @@ export interface GeminiLiveVoiceHooks {
     agentId: string,
     relayed: LiveVoiceRelayed,
     sender: LiveVoiceOwner["sender"],
+    privileged: boolean,
   ): Effect.Effect<string, { readonly cause: unknown }>;
   reply(agentId: string, deliveryId: string): LiveVoiceReply | null;
   emit(event: GeminiLiveEvent, memberId: string | null): void;
@@ -203,7 +204,12 @@ export class GeminiLiveVoice {
     const heard = heardLines(input.heard);
     const said = heard.flatMap((line) => (line.role === "user" ? [line.text] : [])).join("\n");
     const sent = yield* this.#hooks
-      .send(session.agentId, { shown: said || request, request, heard }, session.owner?.sender)
+      .send(
+        session.agentId,
+        { shown: said || request, request, heard },
+        session.owner?.sender,
+        session.owner?.privileged ?? true,
+      )
       .pipe(Effect.result);
     if (!this.#asks.has(pending)) return;
     if (Result.isFailure(sent)) {

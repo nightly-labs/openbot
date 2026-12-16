@@ -12,10 +12,6 @@ import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import type { LucideIcon } from "lucide-react-native";
-import Cpu from "lucide-react-native/icons/cpu";
-import HardDrive from "lucide-react-native/icons/hard-drive";
-import MemoryStick from "lucide-react-native/icons/memory-stick";
 import { Pressable, View } from "react-native";
 import Svg, { Circle, G } from "react-native-svg";
 import { useCSSVariable } from "uniwind";
@@ -26,6 +22,7 @@ import { SettingsSection } from "@/features/settings/components/settings-content
 import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
 import { haptics } from "@/shared/lib/haptics";
 import { type MobileText, useText } from "@/shared/lib/text";
+import { Cpu, HardDrive, MemoryStick, type OpenBotIcon } from "@/shared/ui/icons";
 
 const RING_SIZE = 36;
 const RING_STROKE = 2.5;
@@ -37,7 +34,7 @@ const METRIC_LABELS = {
   disk: "mobile.server.machine.disk",
 } as const satisfies Record<MachineMetric, MobileTextKey>;
 
-const METRIC_ICONS: Record<MachineMetric, LucideIcon> = { cpu: Cpu, memory: MemoryStick, disk: HardDrive };
+const METRIC_ICONS: Record<MachineMetric, OpenBotIcon> = { cpu: Cpu, memory: MemoryStick, disk: HardDrive };
 
 const METRIC_ORDER = ["cpu", "memory", "disk"] as const satisfies readonly MachineMetric[];
 

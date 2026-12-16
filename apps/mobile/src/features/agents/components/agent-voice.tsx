@@ -3,7 +3,6 @@ import type { MobileTranslate } from "@openbot/i18n/mobile";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
-import AudioLines from "lucide-react-native/icons/audio-lines";
 import { useState } from "react";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { useAgentAccessLevels } from "@/features/servers/model/use-server-roles";
@@ -16,9 +15,11 @@ import {
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import { serverRowShown } from "@/features/workspace/model/server-row-state";
 import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
+import { AudioLines } from "@/shared/ui/icons";
 
 function useAgentLiveVoice(agent: MobileAgent) {
   const { loadAgentVoices } = useMobileWorkspaceActions();
@@ -46,16 +47,30 @@ function agentVoiceLabel(voice: CodexLiveVoice | null, t: MobileTranslate): stri
   return voice ? gptLiveVoiceLabel(voice, t) : t("mobile.agent.voice.default");
 }
 
-export function AgentLiveVoiceRow({ agent }: { agent: MobileAgent }) {
+export function AgentLiveVoiceRow({ agent, available }: { agent: MobileAgent; available: boolean }) {
   const { t } = useText();
-  const { supported, live, failed } = useAgentLiveVoice(agent);
-  if (!supported) return null;
+  const { live, failed } = useAgentLiveVoice(agent);
+  const shown = useMobileWorkspaceSelector((workspace) =>
+    serverRowShown(
+      workspace,
+      agent.serverId,
+      (checks) => checks.canUseAgentVoices(agent.serverId) && checks.canUseLiveVoice(agent.serverId),
+    ),
+  );
+  if (!shown) return null;
   return (
     <SettingsRow
       leading={<RowIcon icon={AudioLines} />}
       supportingText={
-        failed ? t("mobile.agent.voice.loadFailed") : live === undefined ? undefined : agentVoiceLabel(live, t)
+        failed
+          ? available
+            ? t("mobile.agent.voice.loadFailed")
+            : undefined
+          : live === undefined
+            ? undefined
+            : agentVoiceLabel(live, t)
       }
+      disabled={!available}
       onPress={() =>
         router.push({
           pathname: "/agent-info/[agentId]/voice",

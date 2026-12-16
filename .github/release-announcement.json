@@ -1,10 +1,10 @@
 {
-  "version": "0.88.0",
+  "version": "0.90.0",
   "highlights": [
-    "Update your joined server to 0.88.0 to use the new server features.",
-    "Chat with the workflow builder next to the workflow canvas, and see each step that it changes.",
-    "Talk to any agent with Gemini Live voice: turn it on in Settings > Voice and add your Gemini API key.",
-    "The Usage page shows how much your ChatGPT, Claude, Gemini and Grok plans save compared with API prices.",
-    "A long chat no longer gets slow after you scroll far up and back down."
+    "Update your joined server to 0.90.0 to use the new server features.",
+    "Ask an agent to read, sort and answer the mail on your Email page. You confirm each email before it is sent.",
+    "Make a workflow that starts on a new email and saves a draft reply for you to check.",
+    "Let agents on a joined server use your own computer: turn on Share this computer with agents in Server Settings > General.",
+    "Agents keep background work in their own threads, and the answer of a thread shows in the main chat at once."
   ]
 }

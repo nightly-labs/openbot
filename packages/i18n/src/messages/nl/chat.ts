@@ -166,6 +166,7 @@ export const messages = {
   "chat.marker.openRoutine": "Routine {name} openen",
   "chat.marker.openRoutineThread": "Thread openen",
   "chat.marker.openRoutineThreadOf": "Thread van {name} openen",
+  "chat.marker.openThread": "Thread {name} openen",
   "chat.marker.unavailable": "Niet beschikbaar",
   "chat.marker.contextReset": "Nieuwe chat gestart",
   "chat.marker.instructionsView": "Bekijken",
@@ -214,6 +215,9 @@ export const messages = {
   "chat.marker.marketplaceSuggestion": "Stelde een app uit de marktplaats voor",
   "chat.marker.settingLink": "Toonde een instelling",
   "chat.marker.dashboardPage": "Toonde een Dashboard-pagina",
+  "chat.marker.customWidgetCreated":
+    "Beginschermwidget {name} gemaakt. Open OpenBot op je telefoon om hem toe te voegen.",
+  "chat.marker.customWidgetUpdated": "Beginschermwidget {name} gewijzigd. Je telefoon toont de wijziging.",
   "chat.dashboardPage.created": "Nieuwe Dashboard-pagina",
   "chat.dashboardPage.updated": "Bijgewerkte Dashboard-pagina",
   "chat.dashboardPage.shown": "Dashboard-pagina",

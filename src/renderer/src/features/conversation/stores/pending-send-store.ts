@@ -22,6 +22,7 @@ export interface PendingSend {
   retrySafe: boolean;
   unconfirmed: boolean;
   voiceRecordingDraftId: string | null;
+  spoken: boolean;
   queued: boolean;
   sentDuringWelcome: boolean;
   late: boolean;
@@ -118,12 +119,13 @@ export function createPendingSendStore() {
   function add(
     target: ConversationTarget,
     input: Pick<PendingSend, "draft" | "text" | "retrySafe"> &
-      Partial<Pick<PendingSend, "voiceRecordingDraftId" | "queued" | "sentDuringWelcome">>,
+      Partial<Pick<PendingSend, "voiceRecordingDraftId" | "spoken" | "queued" | "sentDuringWelcome">>,
     deliver: DeliverPendingSend,
   ): void {
     const key = composerDraftKey(target);
     const send: PendingSend = {
       voiceRecordingDraftId: null,
+      spoken: false,
       queued: false,
       sentDuringWelcome: false,
       ...input,

@@ -50,6 +50,8 @@ export const messages = {
   "error.team.routeNotFound": "경로를 찾을 수 없어요.",
   "error.team.requestFailed": "요청에 실패했어요.",
   "error.team.tooManySignInAttempts": "로그인 시도가 너무 많아요. 나중에 다시 시도해 주세요.",
+  "error.team.newAddressSignInLimit":
+    "이 이메일 주소에는 아직 OpenBot 계정이 없어서 로그인 코드를 몇 번만 받을 수 있어요. 나중에 다시 시도하세요.",
   "error.team.clientUpdateRequired": "이 호스트에 연결하기 전에 이 OpenBot 클라이언트를 업데이트해 주세요.",
   "error.team.hostUpdateRequired": "연결하기 전에 호스트의 OpenBot을 업데이트해 주세요.",
   "error.team.serverSafeMode": "이 서버에서 OpenBot이 시작되지 않아 안전 모드로 실행 중입니다.",
@@ -76,12 +78,16 @@ export const messages = {
   "error.team.agentHideUnsupported": "이 연결에서는 에이전트 숨기기를 지원하지 않아요.",
   "error.team.agentColorsUnsupported": "이 연결에서는 에이전트 색상을 지원하지 않아요.",
   "error.team.agentVoicesUnsupported": "이 연결에서는 에이전트 음성을 지원하지 않아요.",
+  "error.team.voiceAudioUnsupported": "이 연결에서는 음성 녹음을 모델에 보낼 수 없습니다.",
+  "error.team.spokenMessagesUnsupported": "이 연결에서는 음성 통화의 메시지를 보낼 수 없습니다.",
   "error.team.chatColorsUnsupported": "이 연결에서는 채팅 색상을 지원하지 않아요.",
   "error.team.routineRunPlaceUnsupported": "이 연결에서는 루틴이 실행되는 위치를 바꿀 수 없어요.",
   "error.team.routinePauseReasonsUnsupported": "이 연결에서는 루틴이 일시 정지된 이유를 표시할 수 없어요.",
   "error.team.activeQueuesUnsupported": "이 연결에서는 모든 에이전트의 대기열을 표시할 수 없습니다.",
   "error.team.routinesOnceUnsupported": "이 연결에서는 한 번 실행되는 루틴을 저장할 수 없어요.",
   "error.team.routineRunCommandUnsupported": "이 연결에서는 루틴 실행 명령을 가져올 수 없어요.",
+  "error.team.routineCalendarUnsupported": "이 연결에서는 루틴 일정을 불러올 수 없습니다.",
+  "error.team.routineCalendarInvalid": "루틴 일정 요청이 올바르지 않습니다.",
   "error.team.threadQueueUnsupported": "이 연결에서는 사이드 스레드의 대기열을 표시할 수 없어요.",
   "error.team.threadRequestsUnsupported":
     "이 연결에서는 사이드 스레드가 다른 에이전트에게 보낸 요청을 표시할 수 없어요.",
@@ -95,6 +101,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "이 연결에서는 폴더 안의 폴더를 지원하지 않아요.",
   "error.team.libraryFoldersUnsupported": "이 연결에서는 라이브러리 폴더를 지원하지 않아요.",
   "error.team.dashboardUnsupported": "이 연결에서는 대시보드를 지원하지 않아요.",
+  "error.team.customWidgetsUnsupported": "이 연결은 홈 화면 위젯을 지원하지 않습니다.",
   "error.team.dashboardPagesUnsupported": "이 연결에서는 대시보드 페이지를 지원하지 않아요.",
   "error.team.workflowFoldersUnsupported": "이 연결은 워크플로 폴더를 지원하지 않아요.",
   "error.team.agentNotificationLevelsUnsupported":
@@ -117,6 +124,9 @@ export const messages = {
     "이 서버는 Codex 라이브 음성을 지원하지 않아요. 서버를 실행하는 컴퓨터에서 OpenBot을 업데이트해 주세요.",
   "error.team.geminiLiveVoiceUnsupported":
     "이 서버는 Gemini 라이브 음성을 지원하지 않아요. 서버를 실행하는 컴퓨터에서 OpenBot을 업데이트해 주세요.",
+  "error.team.clientComputerUnsupported":
+    "이 서버는 공유 컴퓨터를 지원하지 않아요. 서버를 실행하는 컴퓨터에서 OpenBot을 업데이트해 주세요.",
+  "error.team.clientComputerCommandUnknown": "에이전트가 더 이상 내 컴퓨터에서 이 작업을 기다리지 않아요.",
   "error.team.routineFlowsUnsupported":
     "이 서버는 루틴 플로우를 지원하지 않아요. 서버를 실행하는 컴퓨터에서 OpenBot을 업데이트해 주세요.",
   "error.team.routineCanvasTooLarge":
@@ -151,6 +161,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "이 연결은 Claude 압축 크기를 지원하지 않아요.",
   "error.team.contextCompactionSizesUnsupported": "이 연결은 이 제공자의 압축 크기를 지원하지 않아요.",
   "error.team.cacheExpiryCompactionUnsupported": "이 연결은 캐시가 만료되기 전 압축을 지원하지 않아요.",
+  "error.team.backgroundCompactionUnsupported": "이 연결은 백그라운드 압축을 지원하지 않아요.",
   "error.team.promptSuggestionsUnsupported": "이 연결은 다음 메시지 제안을 지원하지 않습니다.",
   "error.team.mediaApprovalCreditsUnsupported": "이 연결은 크레딧 승인 한도를 지원하지 않아요.",
   "error.team.mediaApprovalCreditsInvalid": "0에서 100,000 사이의 정수로 크레딧을 입력해 주세요.",

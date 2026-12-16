@@ -21,12 +21,12 @@ After switching from the isolated linker to the hoisted linker, move the old
 from the repository root. A normal install can retain old workspace symlinks and cause
 the local fingerprint to differ from the clean EAS installation.
 
-Expo 58.0.25 is patched in `patches/expo@58.0.25.patch` so a DOM component ignores a props
+Expo 58.1.2 is patched in `patches/expo@58.1.2.patch` so a DOM component ignores a props
 message that it sends before Android mounts its web view, or after Android removes it. Android
 rejects these calls, and the rejection shows as a console error. The DOM component asks for the
 props again when it is ready.
 
-expo-splash-screen 58.0.14 is patched in `patches/expo-splash-screen@58.0.14.patch` so Android 12
+expo-splash-screen 58.0.15 is patched in `patches/expo-splash-screen@58.0.15.patch` so Android 12
 and 13 get no splash exit animation listener. With the listener, the platform hides the starting
 window on the first draw, and the app crashes when that window is already gone. Gradle links the
 prebuilt AAR of an Expo module and ignores a patch to its Kotlin source, so
@@ -39,7 +39,7 @@ Expo modules by default, so a patch to Expo Swift code needs `expo.autolinking.i
 extend `NativeMethods`, which React Native 0.87 removed from its types, so `MaskedView` was not a
 valid JSX component. Remove the patch when a release fixes the types.
 
-react-native-screens 4.30.1 is patched in `patches/react-native-screens@4.30.1.patch` so the full
+react-native-screens 4.31.0 is patched in `patches/react-native-screens@4.31.0.patch` so the full
 screen swipe back of a chat waits for a gesture handler pan in the top screen to fail. The swipe back
 starts anywhere in the chat, and a swipe to the right on a message bubble still replies. Without
 the patch, no rule sets which of the two recognizers gets the swipe. Remove the patch when a
@@ -665,6 +665,50 @@ uses the same control channel. Build the app with `EXPO_PUBLIC_OPENBOT_SCREEN_ME
 `--offline` opens the chats with the host stopped, and `--once` skips the second open. Use
 `--agents=` and `--channels=` to choose the chats and `--baseline=<earlier report>` to compare.
 It writes `.openbot-build/mobile-chat-perf/<label>.json`.
+
+### Workspace cache: start and background
+
+`scripts/mobile-workspace-cache-perf-e2e.ts` measures the encrypted workspace cache
+(`src/features/workspace/model/workspace-cache.ts`) in a Release build through
+`src/features/screen-metrics/workspace-cache-perf-probe.ts`. Build the app with
+`EXPO_PUBLIC_OPENBOT_SCREEN_METRICS=1`, `EXPO_PUBLIC_OPENBOT_WORKLOAD_CONTROL=http://127.0.0.1:<port>`
+and `EXPO_PUBLIC_OPENBOT_WORKLOAD_CONTROL_AT_BOOT=1`, then run
+`bun scripts/mobile-workspace-cache-perf-e2e.ts --control=<port> --relaunch=<command>`. On Android,
+run `adb reverse tcp:<port> tcp:<port>` first.
+
+The probe signs the app in to an account service that does not answer (`http://127.0.0.1:9`) and
+writes a cached workspace of 60 agents, 30 chats and 12 channels with 50 messages each. Use a
+simulator or emulator that is signed out: the probe does not replace a real session.
+
+- Cold start (`--cold-boots`): the script starts the app again and reads the times of the cache
+  marks in `src/features/screen-metrics/perf-marks.ts`. `cacheWaitMs` is the time that the start
+  path waits for the cache. `startToAgentsMs` and `startToPagesMs` go from the first workspace
+  render until the saved agents and chats are in the stores.
+- Background: the time of a full write and of a write after one chat changed (`light` and `heavy`
+  data), and the longest frame during each write.
+- Read: the time to read the saved workspace and all its chats with a new cache object.
+
+It writes `.openbot-build/mobile-workspace-cache-perf/<label>.json`. Use `--baseline=<earlier
+report>` to compare. `scripts/mobile-workspace-cache-e2e.ts` checks the upgrade and rollback of the
+cache files against the code of `main` and of the first released format.
+
+### Routine schedule
+
+`scripts/mobile-routines-perf-e2e.ts` measures how fast the Schedule screen of a server loads, through
+`src/features/screen-metrics/routines-perf-probe.ts`. It has the same switch and control channel as
+the probes above. Build the app with `EXPO_PUBLIC_OPENBOT_SCREEN_METRICS=1` and
+`EXPO_PUBLIC_OPENBOT_WORKLOAD_CONTROL=http://127.0.0.1:<port>`, open the agent list, then run
+`bun scripts/mobile-routines-perf-e2e.ts --control=<port> --label=<name>`.
+
+- For each added latency in `--latencies=` (default `0,150,400` ms), it opens the screen `--runs=`
+  times (default 3) with an empty cache, and one time with the cache. The latency is added before
+  each team request, so a slow network costs as much as its round trips.
+- The report has the time until the routines show, the time until all loaded weeks arrive, the
+  number of team requests, and the blocked frame time and the longest frame while the screen loads.
+
+For a host with many routines, seed it with `bun run dev:seed --scale=agents:40,channels:10,routines:3`.
+The seeded routines are inactive, so they do not start agent turns. Use `--baseline=<earlier report>`
+to compare. It writes `.openbot-build/mobile-routines-perf/<label>.json`.
 
 ## EAS
 

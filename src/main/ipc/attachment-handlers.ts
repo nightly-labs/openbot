@@ -93,6 +93,7 @@ export interface AttachmentIpcDependencies {
     | "downloadSharedFile"
     | "downloadWorkspaceFile"
     | "uploadAttachment"
+    | "finishAttachmentDraft"
   >;
   getMainWindow: () => BrowserWindow | null;
   translate: AppTranslate;
@@ -204,10 +205,12 @@ export function attachmentIpcHandlers({
       }),
       discardDraftAttachment: scopedHandler(parseAttachmentId, {
         local: (attachmentId) => runCauseEffect(service.discardDraftAttachment(attachmentId)),
-        remote: (attachmentId, serverId) =>
-          runCauseEffect(
+        remote: async (attachmentId, serverId) => {
+          await runCauseEffect(
             remoteServers.request(serverId, TEAM_API_ROUTES.attachment(attachmentId), decodeVoid, { method: "DELETE" }),
-          ),
+          );
+          remoteServers.finishAttachmentDraft(serverId, attachmentId);
+        },
       }),
       downloadAttachments: payloadHandler(agentRequest(parseDownloadAttachments), async (scoped) => {
         const parsed = scoped.payload;
@@ -393,10 +396,10 @@ async function cacheRemoteFile(
   cacheKeyInput: string,
   downloaded: { name: string; bytes: Uint8Array },
 ): Promise<string> {
-  const cacheRoot = join(app.getPath("userData"), directory);
-  await mkdir(cacheRoot, { recursive: true, mode: 0o700 });
   const cacheKey = createHash("sha256").update(cacheKeyInput).digest("hex");
-  const target = join(cacheRoot, `${cacheKey}-${safeFileName(downloaded.name) || "file"}`);
+  const cacheFolder = join(app.getPath("userData"), directory, cacheKey);
+  await mkdir(cacheFolder, { recursive: true, mode: 0o700 });
+  const target = join(cacheFolder, safeFileName(downloaded.name) || "file");
   await writeFile(target, downloaded.bytes, { mode: 0o600 });
   await chmod(target, 0o600);
   return target;
@@ -489,7 +492,7 @@ const uploadRemotePaths = Effect.fn("AttachmentIpc.uploadRemotePaths")(function*
         Effect.map((bytes) => ({
           name: basename(path),
           mimeType: mimeTypeForName(path),
-          bytes: new Uint8Array(bytes),
+          bytes,
         })),
       ),
     { concurrency: "unbounded" },
@@ -518,7 +521,7 @@ const uploadRemoteImports = Effect.fn("AttachmentIpc.uploadRemoteImports")(funct
         Effect.map((bytes) => ({
           name: basename(path),
           mimeType: mimeTypeForName(path),
-          bytes: new Uint8Array(bytes),
+          bytes,
         })),
       ),
     { concurrency: "unbounded" },

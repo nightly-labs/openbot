@@ -21,7 +21,10 @@ export interface EmailPreferences {
   domainRules: EmailDomainRule[];
   icons: EmailFolderIcon[];
   order: EmailOrder;
+  agentsSendWithoutAsking: string[];
 }
+
+export const AGENTS_SEND_WITHOUT_ASKING = 500;
 
 function isIdentifier(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= 128;
@@ -35,6 +38,11 @@ function decodeOrder(value: unknown, known: readonly EmailTag[]): EmailOrder {
     ? value.folders.filter(isEmailFolderPlace).slice(0, EMAIL_LIMITS.folders * EMAIL_LIMITS.accounts)
     : [];
   return { tags, folders };
+}
+
+function decodeAgentIds(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter(isIdentifier))].slice(0, AGENTS_SEND_WITHOUT_ASKING);
 }
 
 function decodePreferences(parsed: unknown): EmailPreferences | null {
@@ -51,13 +59,14 @@ function decodePreferences(parsed: unknown): EmailPreferences | null {
     ? parsed.icons.filter(isEmailFolderIcon).slice(0, EMAIL_LIMITS.folders * EMAIL_LIMITS.accounts)
     : [];
   return {
-    enabled: parsed.enabled === true,
+    enabled: parsed.enabled !== false,
     defaultAccountId: isIdentifier(parsed.defaultAccountId) ? parsed.defaultAccountId : null,
     tags,
     rules,
     domainRules,
     icons,
     order: decodeOrder(parsed.order, tags),
+    agentsSendWithoutAsking: decodeAgentIds(parsed.agentsSendWithoutAsking),
   };
 }
 
@@ -68,13 +77,14 @@ export class EmailPreferenceStore {
     this.#store = new PreferenceStore({
       path,
       defaultValue: {
-        enabled: false,
+        enabled: true,
         defaultAccountId: null,
         tags: [],
         rules: [],
         domainRules: [],
         icons: [],
         order: { tags: [], folders: [] },
+        agentsSendWithoutAsking: [],
       },
       decode: decodePreferences,
     });
@@ -94,6 +104,7 @@ export class EmailPreferenceStore {
       domainRules: [...value.domainRules],
       icons: [...value.icons],
       order: { tags: [...value.order.tags], folders: [...value.order.folders] },
+      agentsSendWithoutAsking: [...value.agentsSendWithoutAsking],
     };
   }
 

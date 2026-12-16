@@ -1,4 +1,5 @@
 import { createSignal, onCleanup } from "solid-js";
+import { createDragScrollStep } from "../../components/createDragScroll";
 
 export interface MarqueeBox {
   left: number;
@@ -85,16 +86,18 @@ export function createMarqueeSelection(options: MarqueeSelectionOptions) {
     options.onChange(ids);
   }
 
-  function scrollStep(): void {
+  const dragScroll = createDragScrollStep();
+  function scrollStep(time: number): void {
     const current = drag;
     if (!current || !scroller) return;
     const frame = scroller.getBoundingClientRect();
     const above = frame.top + SCROLL_EDGE - current.clientY;
     const below = current.clientY - (frame.bottom - SCROLL_EDGE);
     const depth = above > 0 ? -Math.min(above, SCROLL_EDGE) : below > 0 ? Math.min(below, SCROLL_EDGE) : 0;
-    if (depth !== 0) {
+    const step = dragScroll((depth / SCROLL_EDGE) * SCROLL_SPEED, time);
+    if (step !== 0) {
       const before = scroller.scrollTop;
-      scroller.scrollTop += (depth / SCROLL_EDGE) * SCROLL_SPEED;
+      scroller.scrollTop += step;
       if (scroller.scrollTop !== before) {
         current.contentHeight = scroller.scrollHeight;
         current.items = measureItems();

@@ -51,6 +51,7 @@ description: "Compare products or vendors against criteria chosen from the decis
 Decision: <one sentence>. Checked <date>.
 
 | Criterion (must/nice) | Option A | Option B | Option C |
+| --- | --- | --- | --- |
 | SSO on the team plan (must) | Meets [1] | Partial: Enterprise only [4] | unknown |
 | Price, 10 seats, monthly (must) | USD 120 per month, Team plan, checked 2026-10-31 [2] | Contact sales [5] | ... |
 

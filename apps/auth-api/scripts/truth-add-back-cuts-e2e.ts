@@ -12,9 +12,11 @@ import type {
   ProbeAlarmCopy,
   ProbeBillingTruth,
   ProbeFlush,
+  ProbeIngress,
   ProbeNotice,
   ProbeObjectState,
   ProbeOptions,
+  ProbeRaceStep,
   ProbeRequest,
   SignalCall,
 } from "./host-truth-source-worker";
@@ -33,6 +35,11 @@ const OBJECT_CLASSES = ["SourceHostState", "FastOutboxHostState", "SwitchHostSta
 const FEED_TABLE = /\bauth_session_changes\b/u;
 const OWNER_READ = /\b(auth_sessions|session_token_directory)\b/u;
 const OLD_USE_AT = 86_400_000;
+const INGRESS_OWNER = "ingress-owner";
+const INGRESS_HOST = "h-ingress";
+const INGRESS_LAG_HOST = "h-ingress-lag";
+const INGRESS_ROUTE = "wr-ingress-owner";
+const INGRESS_HOME_URL = "wss://home.signal.probe.test";
 
 const CANDIDATES = 24;
 const candidates = (prefix: string) => Array.from({ length: CANDIDATES }, (_, index) => `${prefix}${index + 1}`);
@@ -45,6 +52,16 @@ const COPY_FAIL_TRIGGER = "probe_copy_fail";
 const ACTIVITY_FAIL_TRIGGER = "probe_activity_fail";
 
 const USERS = ["owner", "a", "b", "c", "d", "e", "f", "g", "h", "i"] as const;
+const REGISTER_REPEAT = "h-register-repeat";
+const REGISTER_ROTATE = "h-register-rotate";
+const REGISTER_OTHER = "h-register-other";
+const REGISTER_TRANSFER = "h-register-transfer";
+const REGISTER_REMOVED = "h-register-removed";
+const REGISTER_RENAMED = "h-register-renamed";
+const REGISTER_NEW = "h-register-new";
+const REGISTER_RESERVED = "h-register-reserved";
+const REGISTER_RESERVED_OWN = "h-register-reserved-own";
+const REGISTER_RESERVED_DELETED = "h-register-reserved-deleted";
 const HOSTS = [
   "h-ticket",
   "h-remove",
@@ -56,12 +73,24 @@ const HOSTS = [
   "h-members-down",
   BATCH_REVOKE,
   BATCH_MEMBER,
+  REGISTER_REPEAT,
+  REGISTER_ROTATE,
+  REGISTER_OTHER,
+  REGISTER_TRANSFER,
+  REGISTER_REMOVED,
+  REGISTER_RENAMED,
   ...BATCH_CANDIDATES,
 ];
 
+const RESERVATIONS = [
+  { hostId: REGISTER_RESERVED, owner: "a", state: "running" },
+  { hostId: REGISTER_RESERVED_OWN, owner: "owner", state: "running" },
+  { hostId: REGISTER_RESERVED_DELETED, owner: "owner", state: "deleted" },
+] as const;
+
 type SideName = "cuts" | "old";
 
-const ALL_CUTS = "ticket,flush,notices,start,owner,batch,activity,list,members,credits";
+const ALL_CUTS = "ticket,flush,notices,start,owner,batch,activity,list,members,credits,register,ingress";
 
 const SIDES: Record<SideName, string> = { cuts: ALL_CUTS, old: "off" };
 
@@ -96,6 +125,7 @@ interface ProbeResult {
   rows?: Record<string, string | number | null>[];
   names?: string[];
   changes?: ProbeAccountChange[];
+  ingress?: ProbeIngress;
   d1: D1Call[];
   backgroundD1: D1Call[];
   signal: SignalCall[];
@@ -138,6 +168,24 @@ function seedSql(usedAt: number): string {
       `INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at, revoked_at) VALUES (${quote(`auth-${userId}`)}, ${quote(userId)}, ${quote(signInHash(userId))}, ${FAR_FUTURE}, 1, ${OLD_USE_AT}, ${revokedAt});`,
     );
   }
+  for (const reservation of RESERVATIONS) {
+    rows.push(
+      `INSERT INTO hosted_servers(server_id, owner_user_id, name, size, plan, billing_interval, currency, desired_state, observed_state, idempotency_key, created_at, updated_at) VALUES (${quote(reservation.hostId)}, ${quote(reservation.owner)}, ${quote(reservation.hostId)}, 'default', 'standard', 'month', 'eur', ${quote(reservation.state)}, 'running', ${quote(`${reservation.hostId}-key`)}, 1, 1);`,
+    );
+  }
+  rows.push(
+    `INSERT INTO users(id, identity_key, email, name, created_at, updated_at) VALUES (${quote(INGRESS_OWNER)}, ${quote(`email:${INGRESS_OWNER}@example.test`)}, ${quote(`${INGRESS_OWNER}@example.test`)}, ${quote(INGRESS_OWNER)}, 1, 1);`,
+  );
+  for (const hostId of [INGRESS_HOST, INGRESS_LAG_HOST]) {
+    rows.push(
+      `INSERT INTO remote_hosts(host_id, owner_user_id, name, machine_token_hash, device_public_key, auth_epoch, signal_home, created_at, updated_at) VALUES (${quote(hostId)}, ${quote(INGRESS_OWNER)}, ${quote(hostId)}, ${quote(tokenHash(`token-${hostId}`))}, ${quote(`key-${hostId}`)}, 1, 'probe-home', 1, 1);`,
+    );
+  }
+  rows.push(
+    `INSERT INTO webhook_routes(route_id, host_id, account_id, connected_at, revoked_at) VALUES (${quote(INGRESS_ROUTE)}, ${quote(INGRESS_HOST)}, ${quote(INGRESS_OWNER)}, 2, NULL);`,
+    `INSERT INTO webhook_routes(route_id, host_id, account_id, connected_at, revoked_at) VALUES ('wr-ingress-other', ${quote(INGRESS_HOST)}, 'a', 3, NULL);`,
+    `INSERT INTO webhook_routes(route_id, host_id, account_id, connected_at, revoked_at) VALUES ('wr-ingress-revoked', ${quote(INGRESS_HOST)}, ${quote(INGRESS_OWNER)}, 4, 5);`,
+  );
   rows.push(
     `INSERT INTO licenses(stripe_subscription_id, user_id, stripe_customer_id, users, currency, status, current_period_end, cancel_at_period_end, updated_at) VALUES ('sub-license', 'owner', 'cus-owner', 50, 'eur', 'active', ${FAR_FUTURE}, 0, 1);`,
   );
@@ -303,6 +351,47 @@ async function sameShard(
   }
   throw new Error("No sink shard holds 6 candidates.");
 }
+
+const OWNER_MEMBERSHIP_WRITE = /^INSERT INTO remote_memberships\b/u;
+
+function registerStatements(result: ProbeResult): string[] {
+  return [...result.d1, ...result.backgroundD1].map((call) => call.sql);
+}
+
+function registerCount(result: ProbeResult) {
+  const sql = registerStatements(result);
+  return {
+    ok: result.ok,
+    code: result.code,
+    statements: sql.length,
+    ownerMembershipWrites: sql.filter((statement) => OWNER_MEMBERSHIP_WRITE.test(statement)).length,
+    sql,
+  };
+}
+
+const REGISTER_REPEAT_STATEMENTS = { cuts: 1, old: 3 };
+const REGISTER_ROTATE_STATEMENTS = { cuts: 8, old: 11 };
+const INGRESS: ProbeOptions = { ...OBJECT, signalHomes: "on" };
+const INGRESS_LAGGING: ProbeOptions = { ...INGRESS, laggingReplica: "on" };
+const PRIMARY_SESSIONS = new Set(["primary", "first-primary"]);
+const INGRESS_HOME_READ = /\bSELECT signal_home, ingress_signal_home FROM remote_hosts WHERE host_id = \?/u;
+const INGRESS_ROUTE_READ = /\bFROM webhook_routes\b/u;
+
+function ingressReads(result: ProbeResult, read: RegExp, primary: boolean): number {
+  return result.d1.filter((call) => PRIMARY_SESSIONS.has(call.session) === primary && read.test(call.sql)).length;
+}
+
+function ingressSummary(result: ProbeResult) {
+  return {
+    ok: result.ok,
+    code: result.code,
+    ingress: result.ingress,
+    reads: result.d1.filter((call) => INGRESS_HOME_READ.test(call.sql) || INGRESS_ROUTE_READ.test(call.sql)),
+  };
+}
+
+const ownerRoutesOnly = (result: ProbeResult) =>
+  JSON.stringify(result.ingress?.webhookRoutes) === JSON.stringify([INGRESS_ROUTE]);
 
 const CREDIT_BOOKMARK_READ = /^SELECT 1$/u;
 
@@ -812,6 +901,182 @@ async function runSide(side: SideName): Promise<SideResult> {
       { revoke: ownerRevoke.ok, start: { ok: ownerRevoked.ok, code: ownerRevoked.code } },
     );
 
+    const register = (
+      hostId: string,
+      extra: { userId?: string; rotate?: boolean; name?: string; race?: ProbeRaceStep[] } = {},
+    ) => call(OBJECT, { op: "register", hostId, name: extra.name ?? hostId, ...extra });
+    const hostRow = async (hostId: string) =>
+      (await d1("SELECT owner_user_id, machine_token_hash, auth_epoch FROM remote_hosts WHERE host_id = ?", [hostId]))
+        .rows?.[0] ?? null;
+    const memberRow = async (hostId: string, userId: string) =>
+      (
+        await d1("SELECT membership_id, role, status FROM remote_memberships WHERE host_id = ? AND user_id = ?", [
+          hostId,
+          userId,
+        ])
+      ).rows?.[0] ?? null;
+    const activeOwner = (row: Awaited<ReturnType<typeof memberRow>>) =>
+      row?.role === "owner" && row.status === "active";
+
+    const repeat = registerCount(await register(REGISTER_REPEAT));
+    check(
+      `register cut: a repeat register of an owned host with its stored credential makes ${REGISTER_REPEAT_STATEMENTS.cuts} D1 statement`,
+      true,
+      repeat.ok && repeat.statements === REGISTER_REPEAT_STATEMENTS.cuts && repeat.ownerMembershipWrites === 0,
+      { ...repeat, expected: REGISTER_REPEAT_STATEMENTS },
+    );
+    check(
+      side === "cuts"
+        ? "register cut: the repeat register makes fewer D1 statements than the old code"
+        : "register cut off: the repeat register makes the old number of D1 statements",
+      false,
+      repeat.ok && repeat.statements === REGISTER_REPEAT_STATEMENTS[side],
+      { statements: repeat.statements, expected: REGISTER_REPEAT_STATEMENTS },
+    );
+
+    const rotateBefore = await hostRow(REGISTER_ROTATE);
+    const rotate = registerCount(await register(REGISTER_ROTATE, { rotate: true }));
+    const rotateAfter = await hostRow(REGISTER_ROTATE);
+    check(
+      `register cut: a repeat register of an owned host with a new credential makes ${REGISTER_ROTATE_STATEMENTS.cuts} D1 statements and no owner membership write`,
+      true,
+      rotate.ok && rotate.statements === REGISTER_ROTATE_STATEMENTS.cuts && rotate.ownerMembershipWrites === 0,
+      { ...rotate, expected: REGISTER_ROTATE_STATEMENTS },
+    );
+    check(
+      "register cut: a register with a new credential rotates the credential, increases the auth epoch and keeps the owner",
+      false,
+      rotate.ok &&
+        rotate.statements === REGISTER_ROTATE_STATEMENTS[side] &&
+        rotateAfter?.owner_user_id === "owner" &&
+        rotateAfter.machine_token_hash !== rotateBefore?.machine_token_hash &&
+        rotateAfter.auth_epoch === Number(rotateBefore?.auth_epoch) + 1 &&
+        activeOwner(await memberRow(REGISTER_ROTATE, "owner")),
+      { statements: rotate.statements, expected: REGISTER_ROTATE_STATEMENTS, before: rotateBefore, after: rotateAfter },
+    );
+
+    const created = registerCount(await register(REGISTER_NEW));
+    const createdHost = await hostRow(REGISTER_NEW);
+    const createdOwner = await memberRow(REGISTER_NEW, "owner");
+    check(
+      "register cut: a first register creates the host and the owner membership",
+      false,
+      created.ok &&
+        created.ownerMembershipWrites === 1 &&
+        createdHost?.owner_user_id === "owner" &&
+        createdHost.auth_epoch === 1 &&
+        activeOwner(createdOwner),
+      { ...created, host: createdHost, owner: createdOwner },
+    );
+
+    const otherBefore = await hostRow(REGISTER_OTHER);
+    const other = registerCount(await register(REGISTER_OTHER, { userId: "a", rotate: true }));
+    const otherAfter = await hostRow(REGISTER_OTHER);
+    check(
+      "register cut: a register by a member that is not the owner is refused and changes nothing",
+      false,
+      !other.ok &&
+        other.code === "host_owner_mismatch" &&
+        other.statements === 1 &&
+        JSON.stringify(otherAfter) === JSON.stringify(otherBefore) &&
+        (await memberRow(REGISTER_OTHER, "a"))?.role === "member",
+      { ...other, before: otherBefore, after: otherAfter },
+    );
+
+    const reserved = registerCount(await register(REGISTER_RESERVED));
+    const reservedDeleted = registerCount(await register(REGISTER_RESERVED_DELETED));
+    const reservedOwn = registerCount(await register(REGISTER_RESERVED_OWN));
+    check(
+      "register cut: a register of a host that another account reserved, or of a deleted reservation, is refused, and the owner of a reservation can register it",
+      false,
+      !reserved.ok &&
+        reserved.code === "host_owner_mismatch" &&
+        (await hostRow(REGISTER_RESERVED)) === null &&
+        !reservedDeleted.ok &&
+        reservedDeleted.code === "host_owner_mismatch" &&
+        (await hostRow(REGISTER_RESERVED_DELETED)) === null &&
+        reservedOwn.ok &&
+        (await hostRow(REGISTER_RESERVED_OWN))?.owner_user_id === "owner" &&
+        activeOwner(await memberRow(REGISTER_RESERVED_OWN, "owner")),
+      { reserved, reservedDeleted, reservedOwn },
+    );
+
+    const transferBefore = await hostRow(REGISTER_TRANSFER);
+    const transfer = registerCount(
+      await register(REGISTER_TRANSFER, {
+        rotate: true,
+        race: [
+          { sql: "UPDATE remote_hosts SET owner_user_id = 'a' WHERE host_id = ?", binds: [REGISTER_TRANSFER] },
+          {
+            sql: "UPDATE remote_memberships SET role = CASE user_id WHEN 'a' THEN 'owner' ELSE 'member' END, status = CASE user_id WHEN 'a' THEN 'active' ELSE 'revoked' END WHERE host_id = ? AND user_id IN ('owner', 'a')",
+            binds: [REGISTER_TRANSFER],
+          },
+        ],
+      }),
+    );
+    const transferAfter = await hostRow(REGISTER_TRANSFER);
+    const transferOwner = await memberRow(REGISTER_TRANSFER, "owner");
+    check(
+      "register cut: an owner transfer between the read and the write refuses the register and does not give the owner role back",
+      false,
+      !transfer.ok &&
+        transfer.code === "host_owner_mismatch" &&
+        transferAfter?.owner_user_id === "a" &&
+        transferAfter.machine_token_hash === transferBefore?.machine_token_hash &&
+        transferOwner?.role === "member" &&
+        transferOwner.status === "revoked",
+      { ...transfer, before: transferBefore, after: transferAfter, owner: transferOwner },
+    );
+
+    const renamed = registerCount(
+      await register(REGISTER_RENAMED, {
+        name: `${REGISTER_RENAMED} 2`,
+        race: [
+          {
+            sql: "DELETE FROM remote_memberships WHERE host_id = ? AND user_id = 'owner'",
+            binds: [REGISTER_RENAMED],
+          },
+        ],
+      }),
+    );
+    check(
+      "register cut: an owner membership removed before a rename with the stored credential refuses the register",
+      false,
+      !renamed.ok &&
+        renamed.code === "remote_permission_denied" &&
+        (await memberRow(REGISTER_RENAMED, "owner")) === null,
+      renamed,
+    );
+
+    const dropBefore = await hostRow(REGISTER_REMOVED);
+    const dropRegister = registerCount(
+      await register(REGISTER_REMOVED, {
+        rotate: true,
+        race: [
+          {
+            sql: "UPDATE remote_hosts SET machine_token_hash = NULL, device_public_key = NULL WHERE host_id = ?",
+            binds: [REGISTER_REMOVED],
+          },
+          { sql: "DELETE FROM remote_memberships WHERE host_id = ?", binds: [REGISTER_REMOVED] },
+        ],
+      }),
+    );
+    const dropAfter = await hostRow(REGISTER_REMOVED);
+    const dropOwner = await memberRow(REGISTER_REMOVED, "owner");
+    check(
+      side === "cuts"
+        ? "register cut: a host removal between the read and the write refuses the register, sets no credential and gives no owner membership"
+        : "register cut off: a host removal between the read and the write gives the owner membership back",
+      false,
+      side === "cuts"
+        ? !dropRegister.ok &&
+            dropRegister.code === "host_owner_mismatch" &&
+            dropAfter?.machine_token_hash === null &&
+            dropOwner === null
+        : dropRegister.ok && activeOwner(dropOwner),
+      { ...dropRegister, before: dropBefore, after: dropAfter, owner: dropOwner },
+    );
+
     const creditChange = async (billing: ProbeBillingTruth) => {
       const userId = `credit-${billing}`;
       const changed = await call(OBJECT, { op: "credit-change", userId, billing });
@@ -843,6 +1108,58 @@ async function runSide(side: SideName): Promise<SideResult> {
         credits,
       );
     }
+
+    const ingressTicket = (options: ProbeOptions, hostId: string, bookmark: boolean) =>
+      call(options, { op: "ingress-tickets", hostId, token: `token-${hostId}`, bookmark });
+    const marked = await ingressTicket(INGRESS, INGRESS_HOST, true);
+    check(
+      "ingress cut: with a client bookmark, an ingress ticket reads the home row and the routes from no primary session",
+      true,
+      marked.ok &&
+        ownerRoutesOnly(marked) &&
+        marked.ingress?.signalUrl === INGRESS_HOME_URL &&
+        ingressReads(marked, INGRESS_HOME_READ, false) === 1 &&
+        ingressReads(marked, INGRESS_ROUTE_READ, false) === 1 &&
+        ingressReads(marked, INGRESS_HOME_READ, true) + ingressReads(marked, INGRESS_ROUTE_READ, true) === 0,
+      ingressSummary(marked),
+    );
+    const unmarked = await ingressTicket(INGRESS, INGRESS_HOST, false);
+    check(
+      "ingress cut: without a client bookmark, an ingress ticket reads the home row from no primary session",
+      true,
+      unmarked.ok &&
+        unmarked.ingress?.signalUrl === INGRESS_HOME_URL &&
+        ingressReads(unmarked, INGRESS_HOME_READ, false) === 1 &&
+        ingressReads(unmarked, INGRESS_HOME_READ, true) === 0,
+      ingressSummary(unmarked),
+    );
+    check(
+      "ingress cut: without a client bookmark, the routes come from the primary and hold only routes of the host owner",
+      false,
+      unmarked.ok && ownerRoutesOnly(unmarked) && ingressReads(unmarked, INGRESS_ROUTE_READ, true) === 1,
+      ingressSummary(unmarked),
+    );
+    const lagging = await ingressTicket(INGRESS_LAGGING, INGRESS_LAG_HOST, true);
+    check(
+      "ingress cut: when the replica has no home row, the ticket reads the primary and keeps the stored home",
+      false,
+      lagging.ok &&
+        lagging.ingress?.signalUrl === INGRESS_HOME_URL &&
+        ingressReads(lagging, INGRESS_HOME_READ, true) === 1,
+      ingressSummary(lagging),
+    );
+    const wrongToken = await call(INGRESS, {
+      op: "ingress-tickets",
+      hostId: INGRESS_HOST,
+      token: `token-${INGRESS_LAG_HOST}`,
+      bookmark: true,
+    });
+    check(
+      "ingress cut: a wrong machine token gets no ingress ticket",
+      false,
+      !wrongToken.ok,
+      ingressSummary(wrongToken),
+    );
   } finally {
     await worker.stop();
   }

@@ -191,7 +191,7 @@ export class OutboxStore {
 
   add(
     target: OutboxTarget,
-    input: { text: string; replyToMessageId: string | null; files: readonly ChatAttachment[] },
+    input: { text: string; replyToMessageId: string | null; files: readonly ChatAttachment[]; spoken?: boolean },
     replaces: readonly string[] = [],
   ): OutboxMessage {
     const clientMessageId = this.options.randomId();
@@ -220,6 +220,7 @@ export class OutboxStore {
       error: null,
       returned: false,
       stopped: false,
+      ...(input.spoken ? { spoken: true as const } : {}),
     };
     this.memoryFiles.set(clientMessageId, files);
     this.messages = [...this.messages, message];

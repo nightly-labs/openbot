@@ -228,6 +228,7 @@ export const messages = {
   "chat.marker.openRoutine": "Перейти к регулярной задаче {name}",
   "chat.marker.openRoutineThread": "Открыть ветку",
   "chat.marker.openRoutineThreadOf": "Открыть ветку {name}",
+  "chat.marker.openThread": "Открыть ветку {name}",
   "chat.marker.unavailable": "Нет доступа",
   "chat.marker.contextReset": "Новый чат начат",
   "chat.marker.instructionsView": "Показать",
@@ -276,6 +277,9 @@ export const messages = {
   "chat.marker.marketplaceSuggestion": "Предложено приложение из маркетплейса",
   "chat.marker.settingLink": "Показан параметр",
   "chat.marker.dashboardPage": "Показана страница Панели",
+  "chat.marker.customWidgetCreated":
+    "Создан виджет экрана «Домой» {name}. Откройте OpenBot на телефоне, чтобы добавить его.",
+  "chat.marker.customWidgetUpdated": "Виджет экрана «Домой» {name} изменён. Телефон показывает изменение.",
   "chat.dashboardPage.created": "Новая страница Панели",
   "chat.dashboardPage.updated": "Обновлённая страница Панели",
   "chat.dashboardPage.shown": "Страница Панели",

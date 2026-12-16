@@ -101,6 +101,7 @@ function plainSendInput(input: EmailSendInput): EmailSendInput {
     from: input.from,
     to: [...input.to],
     cc: [...input.cc],
+    ...(input.bcc?.length ? { bcc: [...input.bcc] } : {}),
     subject: input.subject,
     text: input.text,
     replyTo: input.replyTo && { folderPath: input.replyTo.folderPath, uid: input.replyTo.uid },
@@ -1548,11 +1549,15 @@ export function createEmailController(
     get canSuggest() {
       return features().suggest;
     },
+    canPreviewPdf: navigator.pdfViewerEnabled !== false,
     get canUseFiles() {
       return features().files;
     },
     get canUseDomainRules() {
       return features().domainRules;
+    },
+    get canUseBcc() {
+      return features().bcc;
     },
     async setRule(accountId, match, folderPath) {
       const change: EmailChange =
@@ -1838,6 +1843,9 @@ export function createEmailController(
       if (url === undefined)
         requestInlinePicture(key, { accountId, ref: { folderPath: ref.folderPath, uid: ref.uid }, part });
       return url ?? null;
+    },
+    previewPdf(accountId, ref, part) {
+      return host.previewPdf({ accountId, ref: { folderPath: ref.folderPath, uid: ref.uid }, part });
     },
     async saveAttachment(accountId, ref, part) {
       try {

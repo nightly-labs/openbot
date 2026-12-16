@@ -10,6 +10,7 @@ import {
 } from "@openbot/contracts/hosted-servers";
 import type { HostedServersDesktopApi } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
+import { measureRegionalLatency } from "@openbot/ui/features/billing/custom-server";
 import { currentText } from "@openbot/ui/text";
 import type { AddServerResume } from "../servers/AddServerOverlay";
 import { savedPromotionCode } from "./web-billing";
@@ -64,10 +65,15 @@ export function createWebHostedServerCalls(
       await send(serverPath(input.serverId, "lifecycle"), { body: JSON.stringify(input) });
     },
     list: () => request("servers", parseHostedServerList),
+    measureLatency: measureRegionalLatency,
     plans: () => request("plans", parseHostedServerCatalog),
     createServerClaim: () => request(SERVER_CLAIMS_PATH, parseServerClaim, { body: "{}" }),
     async create({ requestId, ...input }) {
-      const body = JSON.stringify({ ...input, ...savedPromotionCode() });
+      const body = JSON.stringify({
+        ...input,
+        plan: input.configuration ? "custom" : input.plan,
+        ...savedPromotionCode(),
+      });
       return open(
         await request("servers", parseHostedServerCheckout, { body, headers: { "Idempotency-Key": requestId } }),
       );

@@ -1,7 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { ServerNotificationLevel, TeamRole } from "@openbot/contracts/ipc";
 import { LOCAL_SERVER_ID } from "@openbot/contracts/ipc";
 import { isString } from "@openbot/contracts/runtime-values";
+import type { ClientComputerAccess } from "@openbot/contracts/team-protocol/client-computer-v1";
 import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result, Semaphore } from "effect";
@@ -223,6 +225,7 @@ export class RemoteServerStore implements RemoteServerDirectory {
     this.#forgetUnreadable(serverId);
     this.#state.servers = this.#state.servers.filter((server) => server.id !== serverId);
     this.#state.browserEgressServerIds = this.#state.browserEgressServerIds.filter((id) => id !== serverId);
+    delete this.#state.computerSharing[serverId];
     if (this.#state.activeServerId === serverId) this.setActiveServerId(LOCAL_SERVER_ID);
     this.#selectFallback();
     yield* this.persist();
@@ -271,6 +274,9 @@ export class RemoteServerStore implements RemoteServerDirectory {
     servers: readonly StoredRemoteServerView[],
   ): Effect.fn.Return<void, RemoteWorkflowError> {
     this.#state.servers = [...servers];
+    this.#state.computerSharing = Object.fromEntries(
+      Object.entries(this.#state.computerSharing).filter(([serverId]) => this.has(serverId)),
+    );
     if (this.#state.activeServerId !== LOCAL_SERVER_ID && !this.has(this.#state.activeServerId)) {
       this.setActiveServerId(LOCAL_SERVER_ID);
     }
@@ -363,6 +369,59 @@ export class RemoteServerStore implements RemoteServerDirectory {
     );
   });
 
+  computerSharing(serverId: string): ClientComputerAccess | null {
+    return this.#state.computerSharing[serverId] ?? null;
+  }
+
+  sharedComputerServerIds(): string[] {
+    return Object.keys(this.#state.computerSharing).filter((serverId) => this.has(serverId));
+  }
+
+  computerId(): string {
+    this.#state.computerId ??= randomUUID();
+    return this.#state.computerId;
+  }
+
+  computerName(): string | null {
+    return this.#state.computerName;
+  }
+
+  readonly setComputerName = Effect.fn("RemoteStore.setComputerName")(function* (
+    this: RemoteServerStore,
+    name: string | null,
+  ): Effect.fn.Return<void, RemoteWorkflowError> {
+    yield* this.#writes.withPermit(
+      Effect.uninterruptible(
+        Effect.gen({ self: this }, function* () {
+          const computerId = this.computerId();
+          yield* this.#writeSnapshot({ ...structuredClone(this.#state), computerId, computerName: name });
+          this.#state.computerName = name;
+        }),
+      ),
+    );
+  });
+
+  readonly setComputerSharing = Effect.fn("RemoteStore.setComputerSharing")(function* (
+    this: RemoteServerStore,
+    serverId: string,
+    access: ClientComputerAccess | null,
+  ): Effect.fn.Return<void, RemoteWorkflowError> {
+    yield* this.#writes.withPermit(
+      Effect.uninterruptible(
+        Effect.gen({ self: this }, function* () {
+          if (!this.has(serverId))
+            return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.serverNotFound")) });
+          const computerSharing = { ...this.#state.computerSharing };
+          delete computerSharing[serverId];
+          if (access) computerSharing[serverId] = access;
+          const computerId = this.computerId();
+          yield* this.#writeSnapshot({ ...structuredClone(this.#state), computerSharing, computerId });
+          this.#state.computerSharing = computerSharing;
+        }),
+      ),
+    );
+  });
+
   readonly #writeNotificationsEffect = Effect.fn("RemoteStore.writeNotifications")(function* (
     this: RemoteServerStore,
     serverId: string,
@@ -394,6 +453,9 @@ export class RemoteServerStore implements RemoteServerDirectory {
             mutedServerIds: [...this.#state.mutedServerIds],
             serverNotifications: structuredClone(this.#state.serverNotifications),
             browserEgressServerIds: [...this.#state.browserEgressServerIds],
+            computerSharing: { ...this.#state.computerSharing },
+            computerId: this.#state.computerId,
+            computerName: this.#state.computerName,
           }),
         ),
       ),

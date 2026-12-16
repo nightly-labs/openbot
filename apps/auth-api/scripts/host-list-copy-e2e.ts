@@ -16,7 +16,8 @@ const MIGRATIONS = join(APP, "migrations");
 const WRANGLER = join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "wrangler.cmd" : "wrangler");
 const OUT = join(ROOT, ".openbot-build", "host-list-copy-e2e");
 const FAR_FUTURE = 4_102_444_800_000;
-const REVOKE_LIMIT_MS = 60_000;
+const REVOKE_LIMIT_MS = 130_000;
+const COPY_KEPT_MS = 100_000;
 const REVOKE_POLL_MS = 2_000;
 const TICKET_KEY_ID = "ticket-copy-1";
 const HOST_A = "host-copy-a";
@@ -75,6 +76,7 @@ function seedSql(): string {
     membershipSql("bob", "member"),
     membershipSql("carol", "member"),
     membershipSql("dave", "member"),
+    ...(process.env.HOST_D1_CAPTURE === "on" ? ["UPDATE host_d1_capture SET enabled = 1 WHERE id = 1;"] : []),
   ].join("\n");
 }
 
@@ -212,10 +214,6 @@ interface Queries {
   other: number;
   object: number;
   sql: string[];
-}
-
-function wait(milliseconds: number): Promise<void> {
-  return new Promise((resolveWait) => setTimeout(resolveWait, milliseconds));
 }
 
 class Probe {
@@ -428,16 +426,21 @@ async function onMode(offBody: string): Promise<void> {
     await probe.mutate({ op: "revoke-member-silently", membershipId: `${HOST_A}:dave` });
     const daveKept = await probe.list("dave");
     let goneAfter: number | null = null;
-    while (Date.now() - revokedAt <= REVOKE_LIMIT_MS) {
+    for (let offsetMs = 0; Date.now() - revokedAt + offsetMs <= REVOKE_LIMIT_MS; offsetMs += REVOKE_POLL_MS) {
+      await probe.mutate({ op: "set-clock-offset", userId: "dave", offsetMs });
       if (host(await probe.list("dave"), HOST_A) === undefined) {
-        goneAfter = Date.now() - revokedAt;
+        goneAfter = Date.now() - revokedAt + offsetMs;
         break;
       }
-      await wait(REVOKE_POLL_MS);
     }
     check(
       "with no notice, the copy keeps the host until it is too old",
       host(daveBefore, HOST_A) !== undefined && host(daveKept, HOST_A) !== undefined,
+    );
+    check(
+      `with no notice, the copy keeps the host for more than ${COPY_KEPT_MS / 1000} s`,
+      goneAfter === null || goneAfter > COPY_KEPT_MS,
+      { goneAfter },
     );
     check(
       `with no notice, a removed member loses the host in ${REVOKE_LIMIT_MS / 1000} s or less`,

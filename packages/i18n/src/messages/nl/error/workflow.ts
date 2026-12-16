@@ -93,6 +93,19 @@ export const messages = {
     "Deze uitvoer werkt op het Slack-bericht dat de run startte. Start de run vanuit een vermelding in Slack, of kies Posten in kanaal.",
   "error.workflow.telegramNoMessage":
     "Deze uitvoer werkt op het Telegram-bericht dat de run startte. Start de run vanuit een vermelding in Telegram, of kies Posten in chat.",
+  "error.workflow.emailNoMessage":
+    "Deze uitvoer beantwoordt de e-mail die de run startte. Start de run vanuit een nieuwe e-mail in deze mailbox, of kies Nieuwe e-mail.",
+  "error.workflow.emailNoRecipient": "Voeg een adres toe in Aan.",
+  "error.workflow.emailNoSubject": "Voeg een onderwerp toe aan de e-mail.",
+  "error.workflow.emailMailboxGone": "De mailbox van deze uitvoer is verwijderd. Kies opnieuw een mailbox.",
+  "error.workflow.emailOff":
+    "OpenBot kan nu geen verbinding maken met de mailbox. Controleer de mailbox in E-mail en probeer het opnieuw.",
+  "error.workflow.emailRefused":
+    "De mailserver heeft de e-mail geweigerd. Controleer de adressen en de grootte van de e-mail.",
+  "error.workflow.emailUncertain":
+    "De e-mail is onderweg gestopt. Mogelijk is hij verstuurd. Kijk in de map Verzonden voordat je het opnieuw probeert.",
+  "error.workflow.emailDisabled":
+    "E-mail staat uit op deze server. Een eigenaar of beheerder kan het aanzetten in de serverinstellingen.",
   "error.workflow.outputConnectionOff":
     "De berichtenverbinding van deze uitvoer staat uit of is verwijderd. Kies opnieuw een plek.",
   "error.workflow.outputNotRunning": "De berichtenverbinding draait nu niet. Probeer het opnieuw als hij draait.",

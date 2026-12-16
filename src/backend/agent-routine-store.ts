@@ -120,6 +120,10 @@ export class AgentRoutineStore extends RoutineStore {
     return this.activeRunRows(agentId, routineId).map(toRun);
   }
 
+  openRunDeliveryIds(agentId: string): ReadonlySet<string> {
+    return new Set(this.openRunRows(agentId).flatMap((run) => (run.handleId ? [run.handleId] : [])));
+  }
+
   due(now = new Date(), excludedAgentIds: ReadonlySet<string> = new Set()): DueRoutineTrigger[] {
     return this.dueRoutines(now, excludedAgentIds).map((entry) => ({
       routine: toRoutine(entry.routine),
@@ -138,14 +142,9 @@ export class AgentRoutineStore extends RoutineStore {
     return toRun(this.createRunRow(runSource(routine), triggerId, start, scheduledFor));
   }
 
-  skipOccurrences(
-    { agentId, ...fields }: Routine,
-    due: Date,
-    scheduledFor: Date,
-    nextRunAt: Date,
-    reason: string,
-  ): void {
-    this.skipOccurrenceRow({ ...fields, ownerId: agentId }, due, scheduledFor, nextRunAt, reason);
+  recordDue({ agentId, ...fields }: Routine, now: Date, skipReason: string | null): RoutineRun | null {
+    const run = this.recordDueRun({ ...fields, ownerId: agentId }, now, skipReason);
+    return run ? toRun(run) : null;
   }
 
   receiveWebhook(agentId: string, routineId: string, event: ReceivedWebhookEvent): WebhookReceiveResult<RoutineRun> {

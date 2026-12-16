@@ -54,7 +54,7 @@ export const messages = {
   "provider.action.signIn": "Inloggen",
   "provider.action.apiKey": "API-sleutel",
   "provider.action.signInWithCode": "Inloggen met code",
-  "provider.action.signInMainlandChina": "Inloggen met {site} (China)",
+  "provider.action.signInWithCodeAt": "Inloggen met code ({site})",
   "provider.action.pasteAddress": "Plak het adres",
   "provider.aria.download": "{name} downloaden",
   "provider.aria.cancel": "{name} annuleren",
@@ -110,6 +110,10 @@ export const messages = {
   "provider.useApp.description":
     "Het inloggen bij {name} keert terug naar de computer die het startte, en een browsertabblad kan dat niet ontvangen. Verbind {name} in de OpenBot-app. De app rondt het inloggen vanzelf af.",
   "provider.useApp.download": "App downloaden",
+  "provider.region.title": "Waar staat je {name}-account?",
+  "provider.region.description": "Kies de site waar je je {name}-account hebt gemaakt.",
+  "provider.region.mainlandChina": "{site} (China)",
+  "provider.region.global": "{site} (wereldwijd)",
   "provider.picker.noEndpoints": "Nog geen endpoints",
   "provider.picker.customCounts": "{endpoints} · {agents}",
   "provider.picker.agentModel": "Agentmodel",
@@ -367,8 +371,13 @@ export const messages = {
   "provider.settings.suggestions": "Suggesties",
   "provider.settings.promptSuggestions": "Volgend bericht voorstellen",
   "provider.settings.promptSuggestionsDescription":
-    "Na een antwoord van Claude of Codex toont het invoerveld een voorgesteld volgend bericht. Druk op Tab om het te gebruiken. Elke suggestie gebruikt één extra korte modelaanvraag.",
+    "Na een antwoord van een agent kan het invoerveld een voorgesteld volgend bericht tonen. Druk op Tab om het te gebruiken. Elke suggestie gebruikt één extra korte modelaanvraag.",
   "provider.settings.promptSuggestionsLoadFailed": "Kan de suggestie-instelling van deze server niet laden.",
+  "provider.settings.voice": "Spraak",
+  "provider.settings.voiceAudio": "Spraak als audio sturen",
+  "provider.settings.voiceAudioDescription":
+    "In een spraakgesprek hoort het model je opname, niet alleen het transcript. De opname gaat samen met het transcript, zodat het model fouten in het transcript kan verbeteren.",
+  "provider.settings.voiceAudioLoadFailed": "Kan de spraakinstelling van deze server niet laden.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Mijn Claude Code-configuratie gebruiken",
   "provider.settings.claudeUserSetupDescription":

@@ -1,4 +1,3 @@
-import { Host } from "@expo/ui";
 import { eventFilterDraftsValid, eventFiltersFromDrafts } from "@openbot/contracts/event-filter-value";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
@@ -15,7 +14,7 @@ import {
   type UpdateRoutineInput,
   type RoutineWebhookTrigger as WebhookTriggerFields,
 } from "@openbot/contracts/ipc";
-import type { EventRoutineOwner } from "@openbot/contracts/ipc-events";
+import type { EventRoutineOwner, WebhookSecret } from "@openbot/contracts/ipc-events";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { routineOnceInstant } from "@openbot/team-client/routine-schedule";
 import {
@@ -28,7 +27,6 @@ import {
 import { type QueryKey, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
-import Check from "lucide-react-native/icons/check";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
@@ -46,12 +44,14 @@ import { AppSwitch } from "@/shared/components/app-switch";
 import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
+import { SwitchHost } from "@/shared/components/switch-host";
 import { haptics } from "@/shared/lib/haptics";
 import { useNativeLabelFont } from "@/shared/lib/native-label-font";
 import { useSaveFailure } from "@/shared/lib/save-failure";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
+import { Check } from "@/shared/ui/icons";
 import { type RoutineResultChoice, RoutineResultDestinationSection } from "./routine-result-destination";
 import { RoutineScheduleFields } from "./routine-schedule-fields";
 import { type RoutineTriggerChoice, RoutineTriggerPicker } from "./routine-trigger-picker";
@@ -381,7 +381,7 @@ export function RoutineEditor({
   const [givenTo, setGivenTo] = useState<string | null>(null);
   const [testStarted, setTestStarted] = useState(false);
   const [activeOverride, setActiveOverride] = useState<boolean | null>(null);
-  const [secret, setSecret] = useState<string | null>(null);
+  const [secret, setSecret] = useState<WebhookSecret | null>(null);
   const [created, setCreated] = useState<WebhookRoutine | null>(null);
   const keepOpen = useRef(false);
   const eventOwner = { kind: port ? "channel" : "agent", id: agent.id } as const;
@@ -529,7 +529,12 @@ export function RoutineEditor({
         ...(missedRuns && trigger === "schedule" && (!routine || missedPolicyChanged) ? { missedPolicy } : {}),
       };
       const result = await workspace.saveEventRoutine(input, agent.serverId);
-      if (result.secret || result.routine.trigger.kind === "schedule") setSecret(result.secret);
+      if (result.secret || result.routine.trigger.kind === "schedule")
+        setSecret(
+          result.secret
+            ? { secret: result.secret, ...(result.urlToken === undefined ? {} : { urlToken: result.urlToken }) }
+            : null,
+        );
       if (!routine && isWebhookRoutine(result.routine)) {
         keepOpen.current = true;
         setCreated(result.routine);
@@ -640,7 +645,8 @@ export function RoutineEditor({
         <RoutineWebhookTrigger
           header={triggerPicker}
           url={savedWebhook ? savedWebhook.trigger.url : undefined}
-          secret={secret}
+          secret={secret?.secret ?? null}
+          urlToken={secret?.urlToken}
           eventType={eventType}
           filters={filters}
           disabled={disabled}
@@ -657,7 +663,7 @@ export function RoutineEditor({
                       agent.serverId,
                     );
                     setGivenTo(null);
-                    setSecret(rotated.secret);
+                    setSecret(rotated);
                   })
               : undefined
           }
@@ -742,7 +748,7 @@ export function RoutineEditor({
         <SettingsSection>
           <SettingsRow
             trailing={
-              <Host matchContents colorScheme={theme === "dark" ? "dark" : "light"}>
+              <SwitchHost matchContents colorScheme={theme === "dark" ? "dark" : "light"}>
                 <AppSwitch
                   label={t("mobile.agent.record.enabled")}
                   value={activeOverride ?? routine.active}
@@ -750,7 +756,7 @@ export function RoutineEditor({
                   modifiers={nativeLabelFont}
                   onValueChange={toggleActive}
                 />
-              </Host>
+              </SwitchHost>
             }
           >
             <Typography.Paragraph>{t("mobile.agent.record.routine")}</Typography.Paragraph>

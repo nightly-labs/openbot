@@ -9,6 +9,7 @@ export const messages = {
   "status.agent.instructionsChanged": "更新了它的指令",
   "status.agent.modelSwitchedForLimit": "已達到用量上限。已切換到 {model}。",
   "status.agent.modelReturnedAfterLimit": "用量上限已結束。已切換回 {model}。",
+  "status.agent.modelTriedAfterLimit": "已切換回 {model} 以重試。供應商未顯示用量上限是否已結束。",
   "status.agent.routineSkippedRunOpen": "已跳過：上一次執行尚未結束",
   "status.agent.routineSkippedUsageLimit": "已跳過：已達到使用額度上限",
   "status.agent.modelSwitchedForError": "供應商出錯。已切換到 {model}。",
@@ -105,6 +106,7 @@ export const messages = {
   "status.agent.skillUsing": "正在呼叫技能 {name}…",
   "status.agent.backdropSetting": "正在更改背景…",
   "status.agent.dashboardUpdating": "正在更新儀表板…",
+  "status.agent.widgetUpdating": "正在更新主螢幕小元件…",
   "status.agent.skillReading": "正在閱讀技能…",
   "status.agent.toolStepFailed": "一個工具步驟失敗；正在檢視結果並決定下一步嘗試什麼…",
   "status.agent.toolResultReviewing": "正在分析剛才的工具結果…",
@@ -204,4 +206,6 @@ export const messages = {
   "status.agent.gmailSend.textVersion": "只顯示純文字的郵件應用會顯示這個版本：",
   "status.agent.gmailSend.send": "傳送郵件",
   "status.agent.gmailSend.cancel": "不傳送",
+  "status.agent.gmailSend.sendAlways": "傳送，不再詢問",
+  "status.agent.gmailSend.automaticTitle": "正在傳送此郵件",
 } as const satisfies PartialTranslation<typeof source>;

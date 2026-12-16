@@ -1,4 +1,5 @@
 @import "./rail-usage.css";
+@import "./rail-icon.css";
 
 .window-rail {
   position: relative;
@@ -45,8 +46,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--openbot-space-1-5);
-
+  gap: var(--openbot-space-1);
   -webkit-app-region: no-drag;
 }
 
@@ -93,26 +93,34 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: var(--openbot-radius-lg);
+  border-radius: var(--openbot-radius-md);
   background: transparent;
   padding: 0;
-  color: var(--openbot-text-muted);
+  color: var(--navigation-icon, var(--openbot-text-placeholder));
   font: inherit;
   cursor: pointer;
   -webkit-app-region: no-drag;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .window-rail-button {
+    transition:
+      background-color var(--openbot-duration-fast) var(--openbot-ease-out),
+      color var(--openbot-duration-fast) var(--openbot-ease-out);
+  }
+}
+
 @media (hover: hover) and (pointer: fine) {
-  .window-rail-button:hover {
-    background: var(--openbot-bg-control-hover);
+  .window-rail-button:has(> .rail-icon):hover:not(:disabled) {
+    background: var(--openbot-hover);
     color: var(--openbot-text-primary);
   }
 }
 
 .window-rail-button[aria-current="page"],
 .window-rail-button[aria-current="page"]:hover:not(:disabled):not([data-disabled]) {
-  background: var(--openbot-bg-control-active);
-  color: var(--openbot-text-primary);
+  background: color-mix(in srgb, var(--openbot-text-primary) 10%, transparent);
+  color: var(--openbot-text-secondary);
 }
 
 .window-rail-button:focus-visible {
@@ -124,6 +132,7 @@
   width: var(--openbot-icon-lg);
   height: var(--openbot-icon-lg);
 }
+
 .window-rail-notice {
   position: absolute;
   top: var(--openbot-space-1-5);
@@ -132,6 +141,7 @@
   height: var(--openbot-space-2);
   border-radius: var(--openbot-radius-pill);
   background: var(--openbot-badge-new);
+  box-shadow: 0 0 0 2px var(--openbot-bg-frame);
 }
 
 .account-usage-popover.window-rail-usage-card {
@@ -240,27 +250,16 @@
   justify-content: center;
 }
 
-.credit-rail-icon .credit-icon {
-  transition:
-    rotate var(--openbot-duration-overlay) var(--openbot-ease-out),
-    scale var(--openbot-duration-overlay) var(--openbot-ease-out);
-}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :where(:root:not([data-openbot-still-icons])) .credit-rail-icon .credit-icon {
+    transition:
+      rotate var(--openbot-duration-overlay) var(--openbot-ease-out),
+      scale var(--openbot-duration-overlay) var(--openbot-ease-out);
+  }
 
-@media (hover: hover) and (pointer: fine) {
-  .credit-rail-icon:hover .credit-icon {
+  :where(:root:not([data-openbot-still-icons])) .credit-rail-icon:hover .credit-icon {
     rotate: 90deg;
     scale: 1.12;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .credit-rail-icon .credit-icon {
-    transition: none;
-  }
-
-  .credit-rail-icon:hover .credit-icon {
-    rotate: none;
-    scale: none;
   }
 }
 

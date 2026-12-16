@@ -1,5 +1,6 @@
-import type { AppTextKey } from "@openbot/i18n";
+import { type AppTextKey, matchingSourceKeys } from "@openbot/i18n";
 import { currentText } from "@openbot/ui/text";
+import { normalizeMessage } from "@openbot/user-errors/reference";
 import { currentDevicePlatform } from "../../send-shortcut-preference";
 
 export type VoiceStopNotice = "limit" | "microphone";
@@ -34,6 +35,10 @@ export function voiceCaptureError(error: unknown) {
 export function voiceTranscriptionError(error: unknown): string {
   const { t, errorMessage } = currentText();
   return errorMessage(error, t("composer.voice.transcribeFailed"));
+}
+
+export function notUnderstoodError(error: unknown): boolean {
+  return matchingSourceKeys(normalizeMessage(error)).includes("error.voice.notUnderstood");
 }
 
 export function microphoneName(stream: MediaStream | undefined): string {

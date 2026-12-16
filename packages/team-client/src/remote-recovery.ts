@@ -5,6 +5,7 @@ import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import { errorReference } from "@openbot/user-errors/reference";
 import { Effect, Result, Schema } from "effect";
 import { HOST_PRESENCE_OFFLINE_RETRY_MS } from "./account-live-presence";
+import { type ClientTimer, clientRuntime } from "./client-runtime";
 import { runTeamEffect } from "./effect-boundary";
 import { REMOTE_REQUEST_MAX_WAIT_MILLISECONDS } from "./remote-path-watch";
 
@@ -114,6 +115,7 @@ const SAFE_CONNECTION_ERRORS = new Set(
       "error.remote.signalClosed",
       "error.remote.relayUnavailable",
       "error.remote.iceFailed",
+      "error.remote.hostPrivateNetwork",
       "error.remote.connectionServiceUnreachable",
       "error.remote.deviceConnectionServiceUnreachable",
       "error.remote.serverAnswerTimeout",
@@ -223,10 +225,10 @@ export function createRemoteConnectionRecovery(
   let lastAttemptAt = 0;
   let retryAt: number | null = null;
   let retryDelay: number | null = null;
-  let timer: ReturnType<typeof setTimeout> | null = null;
+  let timer: ClientTimer | null = null;
 
   function cancelTimer() {
-    if (timer !== null) clearTimeout(timer);
+    if (timer !== null) clientRuntime.clearTimeout(timer);
     timer = null;
   }
 
@@ -279,7 +281,7 @@ export function createRemoteConnectionRecovery(
       remainingSeconds: Math.ceil(remaining / 1000),
     });
     if (timer !== null || remaining === 0) return;
-    timer = setTimeout(
+    timer = clientRuntime.setTimeout(
       () => {
         timer = null;
         scheduleRetry();
@@ -289,7 +291,10 @@ export function createRemoteConnectionRecovery(
   }
 
   const run = Effect.fn("RemoteRecovery.run")(function* () {
-    while (yield* attemptOnce()) {}
+    let again: boolean;
+    do {
+      again = yield* attemptOnce();
+    } while (again);
   });
 
   const attemptOnce = Effect.fn("RemoteRecovery.attempt")(function* () {
@@ -528,8 +533,8 @@ export function startRemoteRequestDeadline(
   lastAnswerAt: () => number,
   lastProgressAt: () => number,
   expire: () => void,
-  rearm: (timer: ReturnType<typeof setTimeout>) => void,
-): ReturnType<typeof setTimeout> {
+  rearm: (timer: ClientTimer) => void,
+): ClientTimer {
   const sentAt = performance.now();
   const limitAt = sentAt + Math.max(timeoutMs, REMOTE_REQUEST_MAX_WAIT_MILLISECONDS);
   const answerIdleMs = Math.max(timeoutMs, REMOTE_ANSWER_IDLE_MAX_MILLISECONDS);
@@ -538,9 +543,9 @@ export function startRemoteRequestDeadline(
     const answeredAt = Math.max(sentAt, lastAnswerAt());
     const next = Math.min(Math.max(answeredAt, lastProgressAt()) + timeoutMs, answeredAt + answerIdleMs, limitAt);
     if (now >= next) expire();
-    else rearm(setTimeout(check, next - now));
+    else rearm(clientRuntime.setTimeout(check, next - now));
   };
-  return setTimeout(check, timeoutMs);
+  return clientRuntime.setTimeout(check, timeoutMs);
 }
 
 export function remoteWorkspaceReadTimeout(method: string, path: string): number | undefined {
