@@ -669,6 +669,12 @@
       "detailSha256": "3aad003c72e3b47041b018fac97b75186d8383498c570e97ad360d922c565396"
     },
     {
+      "slug": "deepsearch",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "642b3f5a7549274d9237d33c4a741a7927f214ef1d8f4603546a8d1c330e0d05"
+    },
+    {
       "slug": "deepwiki",
       "version": "1.0.0",
       "featured": false,

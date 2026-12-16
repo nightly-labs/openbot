@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "4ae390ec5bf6c265f0bc55ad2ba52e4fe672983c14071b3096a9942971e585bc",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -685,6 +685,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "3aad003c72e3b47041b018fac97b75186d8383498c570e97ad360d922c565396",
+    },
+    {
+      slug: "deepsearch",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "642b3f5a7549274d9237d33c4a741a7927f214ef1d8f4603546a8d1c330e0d05",
     },
     {
       slug: "deepwiki",
@@ -5773,6 +5779,49 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://deepledger.ai",
     privacyPolicyUrl: "https://deepledger.ai/privacy",
     termsUrl: "https://deepledger.ai/terms",
+    skills: [],
+  },
+  deepsearch: {
+    slug: "deepsearch",
+    name: "DeepSearch",
+    tagline: "People and company research",
+    description:
+      "DeepSearch lets agents research a person's public footprint from a name, phone, email, or username, compare the candidate matches instead of guessing, and build a dossier where every claim carries its source. It also researches companies, finds where a photo appears in public sources, and looks up vehicles by VIN and street addresses as places. Each user signs in to their own DeepSearch account through the browser.",
+    category: "research",
+    creatorName: "DeepSearch",
+    iconUrl: "https://deepsearch.app/icon.png",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-find-person",
+        text: "Find the public footprint of the person behind this email address, and compare the candidate matches before picking one.",
+      },
+      {
+        id: "prompt-dossier",
+        text: "Build a sourced dossier on this person, and mark every claim you are unsure about.",
+      },
+      {
+        id: "prompt-company",
+        text: "Research this company: what it does, who leads it, and where it appears in public sources.",
+      },
+    ],
+    apps: [
+      {
+        id: "app-deepsearch-mcp",
+        name: "DeepSearch",
+        description: "People and company research with sources, over DeepSearch's MCP server with browser sign-in.",
+        iconUrl: "https://deepsearch.app/icon.png",
+        server: {
+          name: "deepsearch",
+          transport: "http",
+          url: "https://deepsearch.app/api/mcp",
+          auth: [{ id: "deepsearch-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://deepsearch.app",
+    privacyPolicyUrl: "https://deepsearch.app/privacy",
+    termsUrl: "https://deepsearch.app/terms",
     skills: [],
   },
   deepwiki: {
