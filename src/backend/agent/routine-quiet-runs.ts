@@ -20,9 +20,9 @@ const HERMES_SILENT_MARKER = "[silent]";
 
 const FILLER_ANSWERS = new Set(["empty", "no output", "no reply", "no_reply", "no response", "no text"]);
 
-const NO_UPDATE_LOOKALIKE_PHRASES = ["no update", "no updates", "silent", "no reply"];
+const NO_UPDATE_LOOKALIKE_PHRASES = ["no update", "no updates", "routine no update", "silent", "no reply"];
 
-const NO_UPDATE_LOOKALIKE_MAX_LENGTH = 24;
+const NO_UPDATE_LOOKALIKE_MAX_LENGTH = 32;
 
 const BRACKETS_ONLY = /^[\s[\](){}<>`]+$/;
 

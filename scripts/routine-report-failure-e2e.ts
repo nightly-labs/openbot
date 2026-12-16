@@ -993,7 +993,16 @@ try {
     };
   };
   const lookalikes = [];
-  for (const answer of ["[NO_UPDATE]", "(NO UPDATE)", "[[]]", "`no-update`", "[NO_UPDATES]", "NO_REPLY"])
+  for (const answer of [
+    "[NO_UPDATE]",
+    "(NO UPDATE)",
+    "[[]]",
+    "`no-update`",
+    "[NO_UPDATES]",
+    "NO_REPLY",
+    "<!-- routine_no_update -->",
+    "routine_no_update",
+  ])
     lookalikes.push(await lookalikeRun(`Lookalike ${answer}`, answer));
   pass(
     "A quiet script run that answers only a no-update lookalike folds the answer and sends no routine turn",
