@@ -132,9 +132,20 @@
   align-items: center;
 }
 
-.vault-secret .ui-input {
+.vault-secret .ui-input,
+.vault-secret .ui-textarea {
   flex: 1;
   padding-inline-end: var(--openbot-space-8);
+}
+
+.vault-secret .ui-textarea {
+  font-family: var(--openbot-font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.vault-secret:has(.ui-textarea) .ui-icon-button {
+  inset-block-start: var(--openbot-space-1);
 }
 
 .vault-secret .ui-icon-button {
