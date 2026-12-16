@@ -507,7 +507,7 @@ export const runTabAction = Effect.fn("BrowserTab.action")(
           );
           const result = Effect.gen(function* () {
             yield* withTimeout(
-              Fiber.join(completion),
+              keepDrawnDuring(tab, Fiber.join(completion)),
               Math.max(0, deadline - Date.now()) + OPERATION_DEADLINE_BACKSTOP_MS,
               timeoutMessage,
             ).pipe(
@@ -526,7 +526,7 @@ export const runTabAction = Effect.fn("BrowserTab.action")(
               const settle = yield* Effect.forkIn(tab.engine.settle(settleTimeout, startedAt), tab.scope, {
                 startImmediately: true,
               });
-              yield* withTimeout(Fiber.join(settle), settleTimeout, timeoutMessage).pipe(
+              yield* withTimeout(keepDrawnDuring(tab, Fiber.join(settle)), settleTimeout, timeoutMessage).pipe(
                 Effect.onInterrupt(() =>
                   Effect.sync(() => {
                     if (tab.engine.cancelPendingCommands()) settle.interruptUnsafe();
