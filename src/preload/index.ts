@@ -1935,6 +1935,7 @@ const openbotApi: OpenBotDesktopApi = {
   }),
   emailLinks: bridgeGroup(IPC_ENDPOINTS.emailLinks, {
     takePending: decodePendingEmailLink,
+    openInMainWindow: decodeVoid,
     open: dropInvalid(decodePendingEmailLink),
   }),
   host: bridgeGroup(IPC_ENDPOINTS.host, {

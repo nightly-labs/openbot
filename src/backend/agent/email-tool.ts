@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { extname, join } from "node:path";
-import { createOpenBotEmailUrl, createWebAppEmailUrl } from "@openbot/contracts/email-links";
+import { createOpenBotEmailUrl, createWebAppEmailUrl, emailLinkFromParts } from "@openbot/contracts/email-links";
 import {
   canSendFromEmailAddress,
   EMAIL_FOLDER_ROLES,
@@ -149,6 +149,7 @@ const LINKS_UNAVAILABLE = "This OpenBot server has no server ID yet, so it canno
 const LINK_NOTE =
   "Give the user link as a Markdown link. It opens the email on the Email page of this server in the OpenBot app or at openbot.run, for people who can see this mailbox. appLink opens the desktop app directly.";
 const NO_MESSAGE_ID = "This email has no Message-ID, so it cannot have a link.";
+const NO_LINK = "OpenBot cannot make a link with the IDs of this email.";
 
 const address = z.string().trim().max(EMAIL_LIMITS.address);
 const mailbox = address.min(1).describe("address, alias or name; omit for all");
@@ -720,7 +721,8 @@ export class AgentEmailTools {
             if (!handle || !ref) return { id, error: UNKNOWN_ID };
             const { messageId } = yield* email.messageLink({ accountId: handle.accountId, ref });
             if (messageId === null) return { id, subject: handle.subject, error: NO_MESSAGE_ID };
-            const link = { serverId: target.serverId, accountId: handle.accountId, messageId };
+            const link = emailLinkFromParts(target.serverId, handle.accountId, messageId);
+            if (!link) return { id, subject: handle.subject, error: NO_LINK };
             return {
               id,
               subject: handle.subject,

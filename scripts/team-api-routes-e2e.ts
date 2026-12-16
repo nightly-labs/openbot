@@ -6648,6 +6648,16 @@ try {
         ...links,
       }),
     ]);
+    const signedOutLinks = await Promise.all([
+      call("POST", EMAIL_LINK_ROUTES.messageLink, { json: linkRequest, ...links }),
+      call("POST", EMAIL_LINK_ROUTES.locate, { json: locateRequest, ...links }),
+      call("POST", EMAIL_LINK_ROUTES.locate, { token: "not-a-session-token", json: locateRequest, ...links }),
+    ]);
+    check(
+      "the email link routes refuse a request with no session or a session that is not valid",
+      signedOutLinks.every((reply) => reply.status === 401),
+      signedOutLinks.map(summary),
+    );
     check(
       "a member with email-links-v1 asks the host for an email link and for the thread of a link; an older client and a request that is not valid are refused",
       memberLink.status === 404 &&

@@ -198,6 +198,7 @@ const LOCATE_ROLE_RANK: Readonly<Record<EmailFolderRole, number>> = {
   drafts: 8,
 };
 const LOCATE_PLAIN_RANK = 4;
+const LOCATE_FOLDER_ERRORS: ReadonlySet<EmailErrorCode> = new Set(["missing", "server", "timeout"]);
 
 function foldersToSearch(list: FolderList): EmailFolder[] {
   const rank = (folder: EmailFolder) => (folder.role === null ? LOCATE_PLAIN_RANK : LOCATE_ROLE_RANK[folder.role]);
@@ -1476,7 +1477,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
       folderPath,
     ).pipe(
       Effect.catchIf(
-        (error) => error.code === "missing",
+        (error) => LOCATE_FOLDER_ERRORS.has(error.code),
         () => Effect.succeed(null),
       ),
     );

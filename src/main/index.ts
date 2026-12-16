@@ -1164,6 +1164,7 @@ function registerIpcHandlers({
     }),
     ...emailLinkIpcHandlers({
       takePending: () => takePendingDeepLink("email")?.link ?? null,
+      openInMainWindow: (link) => acceptDeepLink({ kind: "email", link }),
     }),
     ...memoryIpcHandlers({ service, remoteServers }),
     ...sharedTableIpcHandlers({ service, remoteServers }),

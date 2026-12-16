@@ -173,9 +173,14 @@ const ServerSelection = createSimpleContext({
       windowPage.openEmail(null);
     }
 
+    function emailLinkFailed(): void {
+      actionToast.error(currentText().t("email.link.openFailed"));
+    }
+
     onSettled(() => {
-      if (secondaryWindow) return;
-      const open = (link: EmailLink) => void openLinkedEmail(link).catch(() => undefined);
+      if (secondaryWindow)
+        return setEmailLinkOpener((link) => void appPort().emailLinks.openInMainWindow(link).catch(emailLinkFailed));
+      const open = (link: EmailLink) => void openLinkedEmail(link).catch(emailLinkFailed);
       const stopOpener = setEmailLinkOpener(open);
       const stopEvents = appPort().emailLinks.onOpen(open);
       void appPort()

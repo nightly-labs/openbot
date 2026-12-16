@@ -2395,6 +2395,7 @@ export const IPC_ENDPOINTS = {
   },
   emailLinks: {
     takePending: request<undefined, EmailLink | null>()("email-links:take-pending"),
+    openInMainWindow: request<EmailLink, void>()("email-links:open-in-main-window"),
     open: event<EmailLink>()("email-links:open"),
   },
   host: {

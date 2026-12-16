@@ -1343,16 +1343,29 @@ export function createEmailController(
     clearTimeout(searchTimer);
     await loadThreads("reset");
     if (disposed || run !== linkRun) return false;
-    if (!item(target.key)) {
+    const listed = listedThreadOf(target);
+    if (!listed) {
       setData((draft) => {
         draft.threads = newestFirst([...snapshot(draft.threads), target]);
         draft.keptUnread = target.key;
       });
       flush();
     }
-    show(target.key);
-    markThreadRead(target.key);
+    const key = listed?.key ?? target.key;
+    show(key);
+    markThreadRead(key);
     return true;
+  }
+
+  function listedThreadOf(target: EmailListItem): EmailListItem | undefined {
+    return snapshot(data.threads).find(
+      (entry) =>
+        entry.key === target.key ||
+        (entry.accountId === target.accountId &&
+          entry.refs.some((ref) =>
+            target.refs.some((own) => own.folderPath === ref.folderPath && own.uid === ref.uid),
+          )),
+    );
   }
 
   async function copyLink(target: EmailListItem, form: EmailLinkForm): Promise<void> {

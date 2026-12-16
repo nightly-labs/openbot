@@ -1803,13 +1803,14 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     requestEmailThread({ serverId: link.serverId, accountId: link.accountId, messageId: link.messageId });
     await openHostPage(link.serverId, "email", null);
   }
-  onSettled(() => setEmailLinkOpener((link) => void openLinkedEmail(link).catch(() => undefined)));
+  const emailLinkFailed = () => actionToast.error(t("email.link.openFailed"));
+  onSettled(() => setEmailLinkOpener((link) => void openLinkedEmail(link).catch(emailLinkFailed)));
   createEffect(
     () => (workspace.state.hostsLoaded ? props.emailLink : null),
     (link) => {
       if (!link) return;
       props.onEmailLinkConsumed?.();
-      void openLinkedEmail(link).catch(() => undefined);
+      void openLinkedEmail(link).catch(emailLinkFailed);
     },
   );
   const [billingOpen, setBillingOpen] = createSignal(false);
