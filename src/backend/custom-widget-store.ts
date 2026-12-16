@@ -236,7 +236,7 @@ export class CustomWidgetStore {
       const loaded = yield* readVersionedJsonFile(this.#path, CUSTOM_WIDGETS_FORMAT);
       this.#writePath = loaded.writePath;
       this.#state = loaded.value ?? structuredClone(EMPTY);
-      yield* this.#removeLoosePictureFolders();
+      if (loaded.state === "loaded") yield* this.#removeLoosePictureFolders();
     });
   }
 
