@@ -741,8 +741,9 @@ try {
         ...(form ? { bodyType: "form" as const } : {}),
       }),
     );
+  const senderRoutineId = result.routineId;
   const setSenderTrigger = (label: string, eventType: string, filters: { pointer: string; value: string }[]) =>
-    callTool(label, agent.id, { __tool: "update_webhook_routine", routineId: result.routineId, eventType, filters });
+    callTool(label, agent.id, { __tool: "update_webhook_routine", routineId: senderRoutineId, eventType, filters });
   const senderStatuses: Record<string, number> = {};
   await setSenderTrigger("tally trigger", "FORM_RESPONSE", [{ pointer: "/data/formName", value: "Signup" }]);
   const tallyEventId = `tally-${randomUUID()}`;
