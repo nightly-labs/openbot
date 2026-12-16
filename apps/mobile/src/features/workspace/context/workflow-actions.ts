@@ -1,10 +1,6 @@
 import type { WorkflowGraph, WorkflowNodeSize } from "@openbot/contracts/ipc";
 import type { TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import {
-  WEBHOOK_SENDER_FORMATS_CAPABILITY,
-  withSenderFormatsUrlToken,
-} from "@openbot/contracts/team-protocol/webhook-sender-formats-v1";
-import {
   WORKFLOWS_GITHUB_CAPABILITY,
   WORKFLOWS_GITHUB_ROUTES,
 } from "@openbot/contracts/team-protocol/workflows-github-v1";
@@ -40,11 +36,7 @@ import {
   loadWorkflowMediaModels,
   loadWorkflowMediaPrice,
 } from "@/features/workspace/context/workflow-media-models";
-import {
-  hasCapability,
-  requireCapability,
-  type ServerCapabilities,
-} from "@/features/workspace/model/server-capabilities";
+import { requireCapability, type ServerCapabilities } from "@/features/workspace/model/server-capabilities";
 import { ignoreResponse } from "@/features/workspace/model/workspace-records";
 import type { MobileWorkspaceContextValue } from "@/features/workspace/model/workspace-types";
 import type { WorkspaceSyncCollections } from "@/features/workspace/sync/workspace-sync";
@@ -163,14 +155,11 @@ export function createWorkflowActions({
       send(serverId, WORKFLOWS_ROUTES.retryStep, decodeRemoteWorkflowStep, { stepId, requestId: Crypto.randomUUID() }),
     decideWorkflowStep: (input, serverId) =>
       send(serverId, WORKFLOWS_ROUTES.decide, ignoreResponse, { stepId: input.stepId, approved: input.approved }),
-    rotateWorkflowWebhookSecret: async (input, serverId) =>
-      withSenderFormatsUrlToken(
-        await send(serverId, WORKFLOWS_ROUTES.rotateWebhookSecret, decodeRemoteWorkflowSecret, {
-          workflowId: input.workflowId,
-          nodeId: input.nodeId,
-        }),
-        hasCapability(capabilities, serverId, WEBHOOK_SENDER_FORMATS_CAPABILITY),
-      ),
+    rotateWorkflowWebhookSecret: (input, serverId) =>
+      send(serverId, WORKFLOWS_ROUTES.rotateWebhookSecret, decodeRemoteWorkflowSecret, {
+        workflowId: input.workflowId,
+        nodeId: input.nodeId,
+      }),
     loadWorkflowVersions: (workflowId, serverId) =>
       send(serverId, WORKFLOWS_ROUTES.versions, decodeRemoteWorkflowVersions, { workflowId }),
     loadWorkflowVersionGraph: (input, serverId) =>

@@ -16,7 +16,6 @@ import type {
   WebhookSecret,
   WebhookTestResult,
 } from "@openbot/contracts/ipc-events";
-import { withSenderFormatsUrlToken } from "@openbot/contracts/team-protocol/webhook-sender-formats-v1";
 import { runTeamEffect } from "@openbot/team-client";
 import {
   deleteEventRoutine,
@@ -130,7 +129,6 @@ export function webEventRoutinesApi(
   pauseReasons: () => boolean = () => false,
   agentSecret: () => boolean = () => false,
   domain: () => boolean = () => false,
-  senderFormats: () => boolean = () => false,
 ): EventRoutinesApi {
   const run = <A>(effect: Effect.Effect<A, { readonly cause: unknown }>): Promise<A> =>
     runTeamEffect(effect.pipe(Effect.mapError((error) => error.cause)));
@@ -160,15 +158,10 @@ export function webEventRoutinesApi(
     },
     getStatus: () => run(getEventStatus(request)),
     listRoutines: (input) => run(listEventRoutines(request, input, recovery(), runPlaces(), once(), pauseReasons())),
-    saveRoutine: async (input) =>
-      withSenderFormatsUrlToken(
-        await run(saveEventRoutine(request, input, recovery(), runPlaces(), once())),
-        senderFormats(),
-      ),
+    saveRoutine: (input) => run(saveEventRoutine(request, input, recovery(), runPlaces(), once())),
     deleteRoutine: (input) => run(deleteEventRoutine(request, input)),
     testRoutine: (input) => run(testEventRoutine(request, input)),
-    rotateSecret: async (input) =>
-      withSenderFormatsUrlToken(await run(rotateEventRoutineSecret(request, input)), senderFormats()),
+    rotateSecret: (input) => run(rotateEventRoutineSecret(request, input)),
     listActivity: (input) => run(listEventActivity(request, input)),
   };
 }

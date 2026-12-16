@@ -19,10 +19,6 @@ import { EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
 import { ROUTINE_RESULTS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-results-v1";
 import { decodeTeamProtocolV2Json, TEAM_PROTOCOL_V2_MAX_FILE_BYTES } from "@openbot/contracts/team-protocol/v2";
 import {
-  WEBHOOK_SENDER_FORMATS_CAPABILITY,
-  withSenderFormatsUrlToken,
-} from "@openbot/contracts/team-protocol/webhook-sender-formats-v1";
-import {
   WORKFLOW_BUILDER_CAPABILITY,
   WORKFLOW_BUILDER_ROUTES,
 } from "@openbot/contracts/team-protocol/workflow-builder-v1";
@@ -351,11 +347,7 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
         if (!has(WORKFLOWS_STEP_SETTINGS_CAPABILITY)) throw tooOld();
         return post(WORKFLOWS_STEP_SETTINGS_ROUTES.read, decodeRemoteWorkflowStepSettings, { stepId });
       },
-      rotateWebhookSecret: async (input) =>
-        withSenderFormatsUrlToken(
-          await post(WORKFLOWS_ROUTES.rotateWebhookSecret, decodeRemoteWorkflowSecret, input),
-          has(WEBHOOK_SENDER_FORMATS_CAPABILITY),
-        ),
+      rotateWebhookSecret: (input) => post(WORKFLOWS_ROUTES.rotateWebhookSecret, decodeRemoteWorkflowSecret, input),
       githubCatalog: () => postGitHub(WORKFLOWS_GITHUB_ROUTES.catalog, decodeRemoteWorkflowGitHubCatalog, {}),
       githubOptions: (input) => postGitHub(WORKFLOWS_GITHUB_ROUTES.options, decodeRemoteWorkflowGitHubOptions, input),
       githubHistory: (workflowId) =>

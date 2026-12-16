@@ -262,8 +262,8 @@ owner or admin changes a Slack node (`route-workflows.ts`).
   a secret that it made, so no migration is necessary. The answer is empty. For a host without the
   capability, the editor and the chat card leave out the button.
 - Remote hosts with `webhook-sender-formats-v1` accept the `url-token` format, and
-  return `urlToken` with a new secret. The capability has no route. A client drops `urlToken` from a
-  host without it (`withSenderFormatsUrlToken`), so it shows no URL with secret.
+  return `urlToken` with a new secret. The capability has no route. Only these hosts send `urlToken`,
+  so a client shows the URL with secret when the answer has it.
 - Remote hosts with `webhook-domain-v1` (`WEBHOOK_DOMAIN_ROUTES`) also read and set the custom
   webhook domain of the host (`HostEventsService.getWebhookDomain` and `setWebhookDomain`). Both
   routes need a host administrator. The host normalizes the domain (`normalizeWebhookDomain`: a
@@ -299,7 +299,7 @@ owner or admin changes a Slack node (`route-workflows.ts`).
   `base64url(HMAC-SHA256(secret, "openbot-webhook-url-token-v1"))` (`webhookUrlToken`), so it needs no
   stored column and changes with the secret. The host returns it as the optional `urlToken` with a
   new secret (`saveRoutine`, `rotateSecret`, `rotate-webhook-secret`); a client shows the URL with
-  secret only when the host has `webhook-sender-formats-v1` and sent it. The host takes the body's
+  secret only when the host sent it. The host takes the body's
   `eventId` or `event_id` as the delivery ID when it matches `WEBHOOK_DELIVERY_ID_PATTERN`, so a
   sender retry is a duplicate. The event type is the first string of `type`, `eventType`,
   `event_type` or `event`, else `webhook`, and `data` is the complete body. nginx logs no request to a token path.
