@@ -105,6 +105,7 @@ import {
   leavesWorkUndone,
   type PlanContinuation,
   type TurnPlanMark,
+  usedToolsInRecentRequests,
   waitsForUser,
 } from "./plan-continuation";
 import { PLAN_UPDATED_METHOD, planFromNotification } from "./plan-updates";
@@ -3811,10 +3812,20 @@ export class TurnLifecycle {
       const heldNoAnswerNotice = turnShowsResult ? undefined : this.#heldNoAnswerNotice(requestTurnIds);
       const checkedAnswer =
         latestAssistant?.text ?? (heldNoAnswerNotice !== undefined && toolSteps.length > 0 ? "" : undefined);
+      const continuesRecentWork =
+        checkedAnswer !== undefined &&
+        !waitsForUser(checkedAnswer) &&
+        deliveries.length > 0 &&
+        deliveries.every(({ delivery }) => delivery.sender.kind === "user") &&
+        usedToolsInRecentRequests(snapshot.messages);
       const finishCheck: FinishCheckMode =
         checkedAnswer === undefined ||
         this.#hooks.checkFinish === undefined ||
-        (toolSteps.length === 0 && !leavesWorkUndone(checkedAnswer) && !awaitsEarlierRequest && origin === null)
+        (toolSteps.length === 0 &&
+          !leavesWorkUndone(checkedAnswer) &&
+          !awaitsEarlierRequest &&
+          origin === null &&
+          !continuesRecentWork)
           ? "no"
           : continueMode;
       const proposed =

@@ -809,8 +809,6 @@ export const messages = {
   "mobile.agent.instructionsFile.readFailed": "Talimat dosyası okunamadı.",
   "mobile.agent.instructionsFile.loading": "Talimat dosyası yükleniyor…",
   "mobile.agent.instructionsFile.unsupported": "Bu ana bilgisayar, talimat dosyasını uzak bir cihazdan düzenleyemez.",
-  "mobile.agent.edit.offlineBody":
-    "Sunucu bağlandığında değişiklik yapabilirsiniz. Düzenlemeleriniz bu sayfayı kapatana kadar kalır.",
   "mobile.agent.runtime.modelsFailed": "Modeller yüklenemedi.",
   "mobile.agent.record.changeFailedTitle": "Rutin değiştirilemedi",
   "mobile.agent.record.resultDestination.saveFailedTitle": "Yanıtların gideceği yer değiştirilemedi",

@@ -6,7 +6,7 @@ import {
   type SpeechSpeed,
   type SpeechVoice,
 } from "@openbot/contracts/ipc";
-import { speechLanguageOf } from "@openbot/contracts/speech-language";
+import { speechLanguageOf, writtenInNorwegian } from "@openbot/contracts/speech-language";
 import { SUPERTONIC_DENOISING_STEPS } from "@openbot/contracts/speech-models";
 import { speechTextFromMarkdown } from "@openbot/contracts/speech-text";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
@@ -247,12 +247,17 @@ export function streamReply(handlers: ReplyHandlers, choice?: ReplyVoiceChoice):
     await native?.load(directory, SUPERTONIC_THREADS);
     const speaker = SPEECH_VOICES.indexOf(supertonicVoice);
     let language: SpeechLanguage | null = null;
+    let norwegian = false;
+    let heard = "";
     for (let index = 0; ; index++) {
       const part = await nextPart(index);
       if (part === null) return;
       const text = index === 0 ? speechTextFromMarkdown(markdownSoFar) : part;
       const detected = speechLanguageOf(text, language ?? fallbackLanguage());
-      language = detected ?? (language === "ja" ? "ja" : null);
+      const scandinavian = detected === "da" || detected === "sv";
+      heard = `${heard} ${text}`;
+      norwegian ||= scandinavian && writtenInNorwegian(heard);
+      language = norwegian && scandinavian ? "da" : (detected ?? (language === "ja" ? "ja" : null));
       if (!language) return end("language");
       native?.speak(idOf(index), part, language, speaker, SUPERTONIC_DENOISING_STEPS);
     }

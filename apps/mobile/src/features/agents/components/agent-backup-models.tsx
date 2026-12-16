@@ -30,6 +30,7 @@ import {
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import { serverRowShown } from "@/features/workspace/model/server-row-state";
 import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { LoadFailedView, RetryLine, UnavailableView } from "@/shared/components/states/state-views";
@@ -73,13 +74,17 @@ function useBackupModelSummary() {
 export function AgentBackupModelsRow(props: BackupModelsProps) {
   const { t } = useText();
   const summary = useBackupModelSummary();
-  const { canManage, current } = useAgentBackupModels(props);
+  const { current } = useAgentBackupModels(props);
   const { agent } = props;
-  if (!canManage) return null;
+  const shown = useMobileWorkspaceSelector((workspace) =>
+    serverRowShown(workspace, agent.serverId, (checks) => checks.canManageAgentBackupModels(agent.serverId)),
+  );
+  if (!shown) return null;
   return (
     <SettingsRow
       leading={<RowIcon icon={ArrowLeftRight} />}
       supportingText={current ? summary(current.backupModels) : undefined}
+      disabled={!props.available}
       onPress={() =>
         router.push({
           pathname: "/agent-info/[agentId]/backup-models",

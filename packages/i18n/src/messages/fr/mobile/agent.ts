@@ -816,8 +816,6 @@ export const messages = {
   "mobile.agent.instructionsFile.loading": "Chargement du fichier d’instructions…",
   "mobile.agent.instructionsFile.unsupported":
     "Cet hôte ne peut pas modifier le fichier d’instructions depuis un appareil distant.",
-  "mobile.agent.edit.offlineBody":
-    "Vous pourrez faire des modifications quand le serveur sera connecté. Vos modifications restent jusqu’à la fermeture de cette fenêtre.",
   "mobile.agent.runtime.modelsFailed": "Impossible de charger les modèles.",
   "mobile.agent.record.changeFailedTitle": "Impossible de modifier la routine",
   "mobile.agent.record.resultDestination.saveFailedTitle": "Impossible de modifier la destination des réponses",
