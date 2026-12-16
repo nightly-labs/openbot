@@ -3644,6 +3644,7 @@ export class MailboxStore {
                 return attachment ? { attachmentId: attachment.id, name: attachment.name } : null;
               });
               message.attachments = replacementAttachments;
+              delete message.reactionAnswer;
               this.#keptMessageFiles = undefined;
               if (message.sender.kind === "user") setSenderMember(message, sender);
               if (editId) {
@@ -3675,6 +3676,7 @@ export class MailboxStore {
           const error = updated.failure.cause;
           message.text = previous.text;
           message.attachments = previous.attachments;
+          if (previous.reactionAnswer) message.reactionAnswer = true;
           this.#keptMessageFiles = undefined;
           setSenderMember(message, previous.senderMember);
           if (editId) {

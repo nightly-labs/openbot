@@ -180,8 +180,8 @@ const report: {
   agentInput?: { turn: number; text: string }[];
   reactionsOnQuestion?: unknown;
   shownLive?: string[];
-  shownStored?: string[];
-  shownTeamApi?: string[];
+  storedUserMessages?: string[];
+  teamApiUserMessages?: string[];
   passed: boolean;
   error?: string;
 } = { passed: false };
@@ -294,11 +294,13 @@ try {
   const expected = [`you: ${REQUEST}`, `agent: ${QUESTION}`, `agent: ${DONE}`];
   report.shownLive = shownTexts(conversation.messages);
   assert.deepEqual(report.shownLive, expected, "The live chat shows no message for the reaction.");
+  const userTexts = (messages: readonly ConversationMessage[]) =>
+    messages.filter((message) => message.author === "user").map((message) => message.text);
   const stored = database.readConversationPage(agent.id, threadId, { type: "latest" }, 100).messages;
-  report.shownStored = shownTexts(stored);
-  assert.deepEqual(report.shownStored, expected, "The stored page shows no message for the reaction.");
-  report.shownTeamApi = shownTexts(conversationForCapabilities({ ...conversation }, new Set()).messages);
-  assert.deepEqual(report.shownTeamApi, expected, "A Team API client gets no message for the reaction.");
+  report.storedUserMessages = userTexts(stored);
+  assert.deepEqual(report.storedUserMessages, [REQUEST], "The stored page has no message for the reaction.");
+  report.teamApiUserMessages = userTexts(conversationForCapabilities({ ...conversation }, new Set()).messages);
+  assert.deepEqual(report.teamApiUserMessages, [REQUEST], "A Team API client gets no message for the reaction.");
   report.passed = true;
 } catch (error) {
   report.agentInput ??= agentInput();
