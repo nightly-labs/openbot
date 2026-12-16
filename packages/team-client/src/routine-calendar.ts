@@ -131,6 +131,7 @@ export function buildWorkflowCalendar(
   upcomingRunLimit?: number,
 ): RoutineCalendarWorkflow[] {
   return triggers.flatMap((trigger) => {
+    if (!validSchedule(trigger.schedule, trigger.timezone)) return [];
     const runs = upcomingTimes(
       trigger.schedule,
       trigger.timezone,
@@ -138,7 +139,6 @@ export function buildWorkflowCalendar(
       range,
       upcomingRunLimit,
     );
-    if (!runs.length) return [];
     return [
       {
         workflowId: trigger.workflowId,
@@ -152,6 +152,15 @@ export function buildWorkflowCalendar(
   });
 }
 
+function validSchedule(schedule: RoutineSchedule, timezone: string): boolean {
+  try {
+    validateStoredRoutineSchedule(schedule, timezone);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function upcomingTimes(
   schedule: RoutineSchedule,
   timezone: string,
@@ -159,11 +168,6 @@ function upcomingTimes(
   range: { from: Date; to: Date },
   upcomingRunLimit: number | undefined,
 ): Date[] {
-  try {
-    validateStoredRoutineSchedule(schedule, timezone);
-  } catch {
-    return [];
-  }
   const rangeRuns =
     Math.ceil((range.to.getTime() - range.from.getTime()) / (ROUTINE_MINIMUM_INTERVAL_MINUTES * 60_000)) + 1;
   const maxRuns = upcomingRunLimit === undefined ? rangeRuns : Math.min(upcomingRunLimit, rangeRuns);

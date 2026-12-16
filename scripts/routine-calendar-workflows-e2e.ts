@@ -3,7 +3,12 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { AgentAccessChange, RoutineCalendarWorkflow, WorkflowGraph } from "@openbot/contracts/ipc";
+import type {
+  AgentAccessChange,
+  RoutineCalendarWorkflow,
+  RoutineSchedule,
+  WorkflowGraph,
+} from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { TEAM_APP_VERSION_HEADER, TEAM_PROTOCOL_VERSION_HEADER } from "@openbot/contracts/team-protocol";
@@ -319,18 +324,45 @@ const scheduledGraph = (agentId: string | null): WorkflowGraph => ({
   strokes: [],
 });
 
-async function hostWorkflow(title: string, agentId: string | null): Promise<string> {
+const triggerGraph = (
+  triggers: { id: string; fields: WorkflowGraph["nodes"][number]["fields"]; schedule?: RoutineSchedule }[],
+): WorkflowGraph => ({
+  nodes: triggers.flatMap((trigger, index) => [
+    {
+      id: trigger.id,
+      kind: "trigger" as const,
+      at: { x: 0, y: index * 200 },
+      fields: trigger.fields,
+      ...(trigger.schedule ? { schedule: trigger.schedule } : {}),
+    },
+    {
+      id: `${trigger.id}-notify`,
+      kind: "output" as const,
+      at: { x: 300, y: index * 200 },
+      fields: { target: "notify" },
+    },
+  ]),
+  edges: triggers.map((trigger) => ({
+    id: `${trigger.id}-edge`,
+    from: trigger.id,
+    to: `${trigger.id}-notify`,
+    type: "text" as const,
+  })),
+  strokes: [],
+});
+
+async function saveWorkflow(title: string, graph: WorkflowGraph): Promise<string> {
   const { workflows } = current();
   const created = await runCauseEffect(workflows.create({ title }));
   const saved = await runCauseEffect(
-    workflows.saveGraph({
-      workflowId: created.summary.id,
-      baseRevision: created.revision,
-      graph: scheduledGraph(agentId),
-    }),
+    workflows.saveGraph({ workflowId: created.summary.id, baseRevision: created.revision, graph }),
   );
   assert.ok(saved.ok, `Saving ${title} conflicted.`);
   return created.summary.id;
+}
+
+function hostWorkflow(title: string, agentId: string | null): Promise<string> {
+  return saveWorkflow(title, scheduledGraph(agentId));
 }
 
 function assertDailyAtNine(entry: RoutineCalendarWorkflow, range: { from: string; to: string }) {
@@ -442,6 +474,64 @@ try {
     assert.equal(response.status, 400);
     return response.status;
   });
+
+  await step(
+    "edge cases: each schedule trigger of a workflow, in its time zone; no past one-shot and no manual-only workflow",
+    async () => {
+      const several = await saveWorkflow(
+        "Several schedules",
+        triggerGraph([
+          { id: "utc", fields: { trigger: "schedule", timezone: "UTC" }, schedule: { kind: "daily", time: "09:00" } },
+          {
+            id: "tokyo",
+            fields: { trigger: "schedule", timezone: "Asia/Tokyo" },
+            schedule: { kind: "daily", time: "09:00" },
+          },
+          {
+            id: "past",
+            fields: { trigger: "schedule", timezone: "UTC" },
+            schedule: { kind: "once", date: "2026-01-01", time: "09:00" },
+          },
+        ]),
+      );
+      const manual = await saveWorkflow("Manual only", triggerGraph([{ id: "start", fields: { trigger: "manual" } }]));
+      const { agents, workflows } = current();
+      const local = (await runCauseEffect(localRoutineCalendar(agents, workflows, range))).workflows ?? [];
+      const remote = await remoteWorkflows(ownerToken, range);
+      assert.deepEqual(remote, local);
+      assert.ok(!local.some((entry) => entry.workflowId === manual), "A manual-only workflow is in the calendar.");
+      const entries = local.filter((entry) => entry.workflowId === several);
+      assert.deepEqual(
+        entries.map((entry) => [entry.nodeId, entry.timezone]),
+        [
+          ["tokyo", "Asia/Tokyo"],
+          ["utc", "UTC"],
+        ],
+      );
+      const tokyo = entries[0];
+      assert.ok(tokyo && tokyo.runs.length >= 7, "The Tokyo trigger has too few runs.");
+      for (const run of tokyo.runs) assert.equal(run.slice(11, 16), "00:00", `${run} is not 09:00 in Tokyo.`);
+      return entries.map((entry) => ({ node: entry.nodeId, timezone: entry.timezone, next: entry.runs[0] }));
+    },
+  );
+
+  await step(
+    "past range: each scheduled workflow stays listed with no runs, so the calendar does not show its empty state",
+    async () => {
+      const past = { from: new Date(now - 8 * DAY_MS).toISOString(), to: new Date(now - DAY_MS).toISOString() };
+      const { agents, workflows } = current();
+      const local = (await runCauseEffect(localRoutineCalendar(agents, workflows, past))).workflows ?? [];
+      assert.deepEqual(await remoteWorkflows(ownerToken, past), local);
+      const morning = local.find((entry) => entry.workflowId === ids.morning);
+      assert.ok(morning, "The Morning report workflow is not listed for a past range.");
+      assert.ok(
+        local.every((entry) => entry.runs.length === 0),
+        "A past range has workflow runs.",
+      );
+      assert.ok(!local.some((entry) => entry.workflowId === ids.paused), "A paused workflow is listed.");
+      return local.map((entry) => ({ name: entry.name, runs: entry.runs.length }));
+    },
+  );
 
   report.passed = true;
 } catch (error) {
