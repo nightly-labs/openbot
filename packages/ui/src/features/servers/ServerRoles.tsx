@@ -38,7 +38,7 @@ import {
   X,
 } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
-import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onSettled, Show, untrack } from "solid-js";
 import type { AgentProfile } from "../../data";
 import { useText } from "../../text";
 import { AgentAvatar } from "../agents/AgentAvatar";
@@ -264,7 +264,7 @@ function AddAgentsDialog(props: {
 }) {
   const { t } = useText();
   const [chosen, setChosen] = createSignal<ReadonlySet<string>>(new Set());
-  const [level, setLevel] = createSignal<AgentAccessLevel>(props.scope.role ? "manage" : "chat");
+  const [level, setLevel] = createSignal<AgentAccessLevel>(untrack(() => (props.scope.role ? "manage" : "chat")));
   const levelBlocked = (option: AgentAccessLevel) => !props.scope.role && option === DEFAULT_LEVEL;
   const blocked = (agent: RoleAgent) =>
     props.scope.role !== null && agentAccessRank(everyoneLevel(props.everyone, agent.id)) >= agentAccessRank(level());
