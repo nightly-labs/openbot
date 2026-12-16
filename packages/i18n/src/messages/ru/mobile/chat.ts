@@ -754,6 +754,7 @@ export const messages = {
   "mobile.chat.queue.cancelUpload": "Отменить отправку из очереди",
   "mobile.chat.queue.waitingTitle": "Ждём агента",
   "mobile.chat.queue.repliesTitle": "Ждём ответы",
+  "mobile.chat.queue.repliesEnded": "Запросы завершены",
   "mobile.chat.queue.providerRestart": "Ожидание перезапуска {provider}",
   "mobile.chat.queue.signIn": "Ожидание входа в {provider}",
   "mobile.chat.queue.usageLimit": "Лимит использования исчерпан",

@@ -612,6 +612,7 @@ export const messages = {
   "mobile.chat.queue.cancelUpload": "ยกเลิกการอัปโหลดในคิว",
   "mobile.chat.queue.waitingTitle": "กำลังรอเอเจนต์",
   "mobile.chat.queue.repliesTitle": "กำลังรอคำตอบ",
+  "mobile.chat.queue.repliesEnded": "คำขอสิ้นสุดแล้ว",
   "mobile.chat.queue.providerRestart": "กำลังรอให้ {provider} เริ่มใหม่",
   "mobile.chat.queue.signIn": "กำลังรอการลงชื่อเข้าใช้ {provider}",
   "mobile.chat.queue.usageLimit": "ถึงขีดจำกัดการใช้งานแล้ว",

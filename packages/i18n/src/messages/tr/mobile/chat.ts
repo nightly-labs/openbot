@@ -648,6 +648,7 @@ export const messages = {
   "mobile.chat.queue.cancelUpload": "Sıradaki yüklemeyi iptal et",
   "mobile.chat.queue.waitingTitle": "Ajanın işi bitirmesi bekleniyor",
   "mobile.chat.queue.repliesTitle": "Cevaplar bekleniyor",
+  "mobile.chat.queue.repliesEnded": "İstekler sona erdi",
   "mobile.chat.queue.providerRestart": "{provider} yeniden başlatılması bekleniyor",
   "mobile.chat.queue.signIn": "{provider} oturumu bekleniyor",
   "mobile.chat.queue.usageLimit": "Kullanım sınırına ulaşıldı",

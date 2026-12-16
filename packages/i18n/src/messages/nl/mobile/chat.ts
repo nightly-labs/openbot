@@ -615,6 +615,7 @@ export const messages = {
   "mobile.chat.queue.cancelUpload": "Annuleer upload in wachtrij",
   "mobile.chat.queue.waitingTitle": "Wachten op de agent",
   "mobile.chat.queue.repliesTitle": "Wachten op antwoorden",
+  "mobile.chat.queue.repliesEnded": "Verzoeken beëindigd",
   "mobile.chat.queue.providerRestart": "Wachten tot {provider} herstart",
   "mobile.chat.queue.signIn": "Wacht op aanmelding bij {provider}",
   "mobile.chat.queue.usageLimit": "Gebruikslimiet bereikt",
