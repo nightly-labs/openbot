@@ -238,8 +238,8 @@ export function createEmailView(
     }),
     (current) => {
       if (current.loading || current.composing) return;
-      if (current.selectedKey !== null && current.keys.includes(current.selectedKey)) return;
-      model.preview(current.keys[0] ?? null);
+      if (current.selectedKey === null || current.keys.includes(current.selectedKey)) return;
+      model.preview(null);
     },
   );
 
@@ -284,6 +284,7 @@ export function createEmailView(
       draft.composing = false;
       draft.sender = null;
     });
+    if (!isPlace(place)) model.preview(null);
     model.setPlace(place);
   };
   const setScope = (accountId: string) => {
