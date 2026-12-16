@@ -325,6 +325,7 @@
     "test:pi-slow-start": "bun scripts/pi-slow-start-e2e.ts",
     "test:pi-long-instructions": "bun scripts/pi-long-instructions-e2e.ts",
     "test:custom-provider-pi": "bun scripts/custom-provider-pi-harness-e2e.ts",
+    "test:mistral-usage-cost": "bun scripts/mistral-usage-cost-e2e.ts",
     "test:pi-usage-cost": "bun scripts/pi-usage-cost-e2e.ts",
     "test:pi-mcp-deferred": "bun scripts/pi-mcp-deferred-e2e.ts",
     "test:pi-mcp-workspace-only": "bun scripts/pi-mcp-workspace-only-e2e.ts",
@@ -497,6 +498,7 @@
     "test:claude-steer-now": "bun scripts/claude-steer-now-e2e.ts && bun scripts/claude-steer-now-e2e.ts --held=takeover && bun scripts/claude-steer-now-e2e.ts --held=api-key && bun scripts/claude-steer-now-e2e.ts --held=thinking && bun scripts/claude-steer-now-e2e.ts --held=reply",
     "test:claude-process-crash": "bun scripts/claude-process-crash-e2e.ts",
     "test:question-steer-order": "bun scripts/question-steer-order-e2e.ts",
+    "test:stopped-notice-order": "bun scripts/stopped-notice-order-e2e.ts",
     "test:waiting-turn-slots": "bun scripts/waiting-turn-slots-e2e.ts",
     "test:steer-before-turn-id": "bun scripts/steer-before-turn-id-e2e.ts",
     "test:provider-session-reuse": "bun scripts/provider-session-reuse-e2e.ts",
@@ -935,7 +937,8 @@
     "expo-router@58.0.35": "patches/expo-router@58.0.35.patch",
     "expo-speech-recognition@58.2.0": "patches/expo-speech-recognition@58.2.0.patch",
     "expo-network@58.0.6": "patches/expo-network@58.0.6.patch",
-    "@norbert_bodziony/bloub@0.7.0": "patches/@norbert_bodziony%2Fbloub@0.7.0.patch"
+    "@norbert_bodziony/bloub@0.7.0": "patches/@norbert_bodziony%2Fbloub@0.7.0.patch",
+    "expo-sharing@58.0.24": "patches/expo-sharing@58.0.24.patch"
   },
   "trustedDependencies": [
     "electron-winstaller",

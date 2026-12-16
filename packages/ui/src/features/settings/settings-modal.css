@@ -167,6 +167,7 @@
   height: 100%;
   min-height: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--openbot-space-6);
   overflow-y: auto;
@@ -177,6 +178,8 @@
 
 .settings-modal-tab-panel {
   display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--openbot-space-6);
   animation: settings-modal-tab-in var(--openbot-duration-fast) var(--openbot-ease-out) both;
@@ -257,6 +260,10 @@
   line-height: var(--openbot-leading-md);
 }
 
+.settings-modal .ui-item-title {
+  white-space: normal;
+}
+
 .settings-modal .ui-item-description {
   overflow: visible;
   text-overflow: clip;
@@ -265,6 +272,52 @@
 
 .settings-modal :where(.ui-item-content, .ui-switch-copy) {
   gap: var(--openbot-space-0-5);
+}
+
+.settings-modal .ui-item {
+  flex-wrap: wrap;
+  row-gap: var(--openbot-space-2);
+}
+
+.settings-modal .ui-item > .ui-item-content {
+  min-width: min(13rem, 100%);
+  flex: 1 1 0;
+}
+
+.settings-modal .ui-item:has(> .ui-item-media) > .ui-item-content {
+  min-width: min(10rem, 100%);
+}
+
+.settings-modal .ui-item > .ui-item-actions {
+  max-width: 100%;
+  min-width: 0;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  margin-inline-start: auto;
+}
+
+.settings-modal .ui-switch-field > .ui-switch-copy {
+  flex: 1 1 auto;
+}
+
+.settings-modal .ui-settings-section > * {
+  min-width: 0;
+}
+
+.settings-modal .ui-settings-section-header {
+  flex-wrap: wrap;
+  row-gap: var(--openbot-space-2);
+}
+
+.settings-modal .ui-settings-section-copy {
+  min-width: min(13rem, 100%);
+  flex: 1 1 0;
+}
+
+.settings-modal .ui-settings-section-actions {
+  max-width: 100%;
+  flex-wrap: wrap;
+  margin-inline-start: auto;
 }
 
 .settings-modal :where(.ui-button, .ui-input, .ui-textarea, .ui-native-select) {
@@ -464,6 +517,7 @@
 
 :is(.app-settings-modal-shell, .server-settings-modal-shell) .settings-modal-select {
   width: 168px;
+  max-width: 100%;
 }
 
 .settings-backdrop-control {

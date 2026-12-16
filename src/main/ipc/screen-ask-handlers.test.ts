@@ -36,7 +36,7 @@ const selection = { x: 10, y: 30, width: 120, height: 60 };
 const chat = { ...target, messageId: "message-1", selection };
 const snapshot: ScreenAskSnapshot = {
   workspace,
-  png: Uint8Array.of(1, 2, 3),
+  image: { bgra: new Uint8Array(4), width: 1, height: 1 },
   workArea: { x: 0, y: 0, width: 1920, height: 1080 },
   cursor: { x: 20, y: 40 },
 };

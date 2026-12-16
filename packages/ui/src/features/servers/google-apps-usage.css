@@ -21,6 +21,7 @@
 }
 
 .google-apps-bar {
+  min-width: 0;
   --google-apps-bar-free: var(--openbot-text-secondary);
   --google-apps-bar-credits: var(--openbot-chart-1);
   --google-apps-bar-over: var(--openbot-warning);
@@ -48,9 +49,10 @@
 
 .google-apps-bar-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--openbot-space-3);
+  gap: var(--openbot-space-1) var(--openbot-space-3);
 }
 
 .google-apps-bar-value {
@@ -71,7 +73,6 @@
   font-size: var(--openbot-text-sm);
   font-weight: var(--openbot-weight-medium);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 .google-apps-bar-plot {
