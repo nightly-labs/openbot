@@ -32,8 +32,9 @@ export interface AttachmentSourceScope {
 
 const WORKSPACE_OR_SHARED: AttachmentSourceScope = { allowAnyReadablePath: false };
 
-const anyMessage = () => true;
-const notSentByPerson = (message: ConversationMessage) => message.source !== "user";
+const sentToTeammate = (message: ConversationMessage) => message.exchange?.direction === "outgoing";
+const shownInChat = (message: ConversationMessage) => !sentToTeammate(message);
+const shownAndNotSentByPerson = (message: ConversationMessage) => shownInChat(message) && message.source !== "user";
 
 const ANSWER_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_ANSWER_FILES = INPUT_LIMITS.attachments;
@@ -97,7 +98,7 @@ export class AttachmentGateway {
   ) {
     const attachedNames = new Set(
       snapshot.messages
-        .filter((message) => message.turnId === answer.turnId)
+        .filter((message) => message.turnId === answer.turnId && shownInChat(message))
         .flatMap((message) => (message.attachments ?? []).map((attachment) => attachment.name)),
     );
     const sources: GeneratedAttachmentSource[] = [];
@@ -121,7 +122,7 @@ export class AttachmentGateway {
       const staged = yield* this.#mailbox
         .stageGeneratedAttachments({ sources, ownerAgentId: agentId, ownerThreadId: snapshot.threadId })
         .pipe(Effect.mapError((failure) => attachmentFailure(failure.cause)));
-      const { attachments } = yield* this.#withoutTurnCopies(snapshot, answer.turnId, staged, anyMessage);
+      const { attachments } = yield* this.#withoutTurnCopies(snapshot, answer.turnId, staged, shownInChat);
       if (attachments.length === 0) return;
       const previous = answer.attachments;
       answer.attachments = [...(previous ?? []), ...attachments];
@@ -215,7 +216,7 @@ export class AttachmentGateway {
             snapshot,
             params.turnId,
             staged,
-            notSentByPerson,
+            shownAndNotSentByPerson,
           );
           const alreadyShown = shown.map((attachment) => ({ id: attachment.id, name: attachment.name }));
           if (attachments.length === 0) {
