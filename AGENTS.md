@@ -45,7 +45,11 @@ and state which default you set aside. Do not argue by citing this file.
   2026-12-05. The reply and thinking text of an agent in the chat does not mask a saved app server
   address: an `http` or `https` origin with no path, query, user name or password, saved under a
   setting or header name that is not a secret name (`mcpShownServerOrigins`). Logs, exports and the
-  other send paths still mask it. Decided by the developer on 2026-12-14.
+  other send paths still mask it. Decided by the developer on 2026-12-14. The reply and thinking text
+  of an agent in the chat masks the values of its app servers (setting, header and address query
+  values) only as whole tokens, not inside a word, an email address or a domain (`wholeTokenMask`).
+  Logs, exports and the other send paths still mask them everywhere. Decided by the developer on
+  2026-12-16.
 - **Keep PolyForm Noncommercial 1.0.0.** Do not add incompatible dependencies or relicense files.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md#security-sensitive-changes) when a change touches the trust
