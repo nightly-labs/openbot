@@ -244,6 +244,8 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "Windows が空の画像を返しました。コンピューターのロックを解除し、保護されたコンテンツを閉じるようユーザーに依頼してください。組織のポリシーによって画面キャプチャが止められている場合もあります。",
   "error.agent.screenCaptureFailed": "画面キャプチャに失敗しました。もう一度お試しください。",
+  "error.agent.screenCaptureDenied":
+    "デスクトップが OpenBot のスクリーンショットを許可しませんでした。デスクトップのプライバシー設定で OpenBot のスクリーンショットを許可してから、もう一度お試しください。",
   "error.agent.terminalNoAgent": "このエージェントのフォルダーはこのコンピューターにありません。",
   "error.agent.terminalFailed": "ターミナルを起動できませんでした。",
   "error.agent.retryUnavailable": "このターンは今は再試行できません。",

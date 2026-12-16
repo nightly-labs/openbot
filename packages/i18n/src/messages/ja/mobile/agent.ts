@@ -219,6 +219,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "署名シークレット (非表示)",
   "mobile.agent.webhook.secretOnce": "このシークレットを今すぐコピーしてください。再表示されません。",
   "mobile.agent.webhook.copySecret": "シークレットをコピー",
+  "mobile.agent.webhook.secretUrl": "シークレット付き URL",
+  "mobile.agent.webhook.copySecretUrl": "シークレット付き URL をコピー",
+  "mobile.agent.webhook.secretUrlHint":
+    "OpenBot の署名を作成できない送信元（Tally や Gumroad など）には、この URL を渡します。任意の JSON 本文またはフォーム形式の本文を受け付けます。",
   "mobile.agent.webhook.copyFailed": "コピーできませんでした。もう一度お試しください。",
   "mobile.agent.webhook.rotate": "署名シークレットを再生成",
   "mobile.agent.webhook.events": "イベント",
@@ -317,6 +321,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "{name} を使うには OpenBot を更新してください",
   "mobile.agent.runtime.hostDefault": "ホストの既定",
   "mobile.agent.runtime.provider": "プロバイダー",
+  "mobile.agent.runtime.customProvider": "カスタム",
   "mobile.agent.runtime.account": "アカウント",
   "mobile.agent.runtime.accountNumbered": "アカウント {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "APIキー {number}",
@@ -422,6 +427,9 @@ export const messages = {
   "mobile.agent.browserProfile.movedNote":
     "サイトへのサインインは古いプロファイルに残ります。エージェントはこれらのサイトに再度サインインする必要があります。",
   "mobile.agent.browserProfile.saveFailed": "OpenBot はエージェントのブラウザープロファイルを変更できませんでした。",
+  "mobile.agent.emailSend.label": "確認せずにメールを送信",
+  "mobile.agent.emailSend.footer":
+    "エージェントは確認カードなしでアカウントからメールを送信します。送信した各メールはチャットに表示されます。",
   "mobile.agent.planCard.label": "長いタスクの前に計画を表示",
   "mobile.agent.planCard.footer":
     "長いタスクの前に、エージェントが計画を表示します。10 秒後、または開始を押すと始まります。",

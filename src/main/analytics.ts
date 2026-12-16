@@ -1545,7 +1545,7 @@ function sanitizeHostProperty(name: HostEventName, key: string, value: unknown):
   }
   if (name === "system_webhook_delivery") {
     if (key === "owner_kind") return isOneOf(["agent", "channel", "workflow"] as const, value) ? value : undefined;
-    if (key === "format") return isOneOf(["openbot", "standard"] as const, value) ? value : undefined;
+    if (key === "format") return isOneOf(["openbot", "standard", "url-token"] as const, value) ? value : undefined;
     if (key === "result") return isOneOf(WEBHOOK_DELIVERY_RESULTS, value) ? value : undefined;
     if (key === "ignored_reason") return isOneOf(WEBHOOK_IGNORED_REASONS, value) ? value : undefined;
     if (key === "status_code") return isOneOf(WEBHOOK_DELIVERY_STATUSES, value) ? value : undefined;

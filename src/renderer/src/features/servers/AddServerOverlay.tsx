@@ -54,9 +54,13 @@ const PRIVACY_URL = "https://openbot.run/privacy";
 const TERMS_URL = "https://openbot.run/terms";
 
 const SETUP_POLL_INTERVAL_MS = 3_000;
+const DELIVERY_POLL_INTERVAL_MS = 60_000;
 const RAIL_ANSWER_WAIT_MS = 60_000;
 
-type AddServerCalls = Pick<HostedServersDesktopApi, "list" | "plans" | "create" | "openCheckout" | "wake">;
+type AddServerCalls = Pick<
+  HostedServersDesktopApi,
+  "measureLatency" | "list" | "plans" | "create" | "openCheckout" | "wake"
+>;
 
 interface AddServerRead {
   catalog: HostedServerCatalog;
@@ -129,6 +133,7 @@ function dialogOrderOf(order: PricingOrder | null, state: LicenseState | null): 
   if (order.license && !ownLicense && !licenseOfferOf(state)) return null;
   return {
     plan: order.server,
+    configuration: order.configuration,
     billing: order.interval === "year" ? "yearly" : "monthly",
     currency,
     license: ownLicense ? undefined : (order.license ?? undefined),
@@ -236,7 +241,10 @@ function AddServerSession(
     draft.paid = resume?.paid ?? false;
     const needsCountry = untrack(() => props.billingDetails) !== undefined && !details?.country;
     const order = resume ? null : (untrack(() => props.order) ?? null);
-    const needsPage = needsCountry || (isWithdrawalConsumer(details) && order?.server != null);
+    const needsPage =
+      (order?.configuration && licenseState?.currency && licenseState.currency !== order.currency) ||
+      needsCountry ||
+      (isWithdrawalConsumer(details) && order?.server != null);
     draft.order = needsPage ? null : dialogOrderOf(order, licenseState);
     draft.pageOrder = needsPage ? order : null;
     draft.licenseOffer = licenseOfferOf(licenseState);
@@ -305,6 +313,7 @@ function AddServerSession(
       case "creating":
         return "creating";
       case "starting":
+        return server.deliveryPending ? "delivery" : "starting";
       case "waking":
         return "starting";
       case "stopping":
@@ -328,11 +337,12 @@ function AddServerSession(
   createEffect(
     () => {
       const status = setupStatus();
-      return status !== null && status !== "ready" && status !== "error";
+      if (status === null || status === "ready" || status === "error") return null;
+      return status === "delivery" ? DELIVERY_POLL_INTERVAL_MS : SETUP_POLL_INTERVAL_MS;
     },
-    (shouldPoll) => {
-      if (!shouldPoll) return;
-      const timer = window.setInterval(() => void refresh(), SETUP_POLL_INTERVAL_MS);
+    (interval) => {
+      if (interval === null) return;
+      const timer = window.setInterval(() => void refresh(), interval);
       return () => window.clearInterval(timer);
     },
   );
@@ -383,7 +393,14 @@ function AddServerSession(
 
   function create(input: CreateHostedServerInput): Promise<CreatedHostedServer> {
     const interval: BillingInterval = input.billing === "yearly" ? "year" : "month";
-    return createPlan(input.plan, interval, HOSTED_BILLING_CURRENCY[input.currency], input.license ?? null, false);
+    return createPlan(
+      input.plan,
+      interval,
+      HOSTED_BILLING_CURRENCY[input.currency],
+      input.license ?? null,
+      false,
+      input.configuration,
+    );
   }
 
   async function createPlan(
@@ -392,10 +409,13 @@ function AddServerSession(
     currency: BillingCurrency,
     license: LicenseOrder | null,
     earlyStart: boolean,
+    configuration?: string,
   ): Promise<CreatedHostedServer> {
-    const choice = license
-      ? `${plan}:${interval}:${currency}:${license.tier}:${license.users}`
-      : `${plan}:${interval}:${currency}`;
+    const choice =
+      configuration ??
+      (license
+        ? `${plan}:${interval}:${currency}:${license.tier}:${license.users}`
+        : `${plan}:${interval}:${currency}`);
     const key = requestIds.get(choice) ?? { requestId: crypto.randomUUID(), serverId: null };
     requestIds.set(choice, key);
     trackPlans("plan_selected", { plan, interval, currency });
@@ -406,6 +426,7 @@ function AddServerSession(
         interval,
         currency,
         requestId: key.requestId,
+        ...(configuration ? { configuration } : {}),
         ...(entryPoint ? { entryPoint } : {}),
         ...(license ? { license } : {}),
         ...(earlyStart ? { earlyStart: true } : {}),
@@ -468,6 +489,7 @@ function AddServerSession(
           order.currency,
           state.ownLicense ? null : order.license,
           consent.earlyStart,
+          order.configuration,
         );
       } else if (order.license) {
         const license = props.license;
@@ -582,6 +604,19 @@ function AddServerSession(
                   overlay={props.pricingPage === undefined}
                   headerFrame={props.pricingPage ? headerFrame() : undefined}
                   plans={state.catalog}
+                  customServer={{
+                    get disabled() {
+                      return state.ordering || serverLimit() != null;
+                    },
+                    measureLatency: (code) => props.calls.measureLatency(code),
+                    initialConfiguration: state.pageOrder?.configuration,
+                    get completed() {
+                      return state.server !== null;
+                    },
+                    get error() {
+                      return state.orderError?.message;
+                    },
+                  }}
                   currency={pageCurrency(plans())}
                   currencyLocked={state.currency !== null}
                   used={state.licenseOffer?.used}
@@ -658,7 +693,7 @@ function newestInSetup(
   let newest: HostedServerSummary | undefined;
   for (const server of servers) {
     if (server.state !== "creating" && server.state !== "starting" && server.state !== "waking") continue;
-    if (rail.some((entry) => entry.id === server.serverId)) continue;
+    if (server.deliveryPending || rail.some((entry) => entry.id === server.serverId)) continue;
     if (!newest || server.createdAt > newest.createdAt) newest = server;
   }
   return newest;

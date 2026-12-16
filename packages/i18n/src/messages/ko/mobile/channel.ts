@@ -2,6 +2,16 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/channel";
 
 export const messages = {
+  "mobile.channel.retry.when": "에이전트가 응답하지 않을 때",
+  "mobile.channel.retry.wait": "직접 재개할 때까지 대기",
+  "mobile.channel.retry.backup": "최대 3회 재시도 후 예비 모델 사용",
+  "mobile.channel.retry.lead": "최대 3회 재시도 후 채널 리더에게 할당",
+  "mobile.channel.retry.now": "지금 재시도",
+  "mobile.channel.retry.pause": "일시 중지",
+  "mobile.channel.retry.all": "모두 계속",
+  "mobile.channel.retry.pauseAll": "모든 재시도 일시 중지",
+  "mobile.channel.retry.settings": "재시도 설정",
+  "mobile.channel.retry.cost": "한 턴에 0.25달러를 초과하면 한 번만 재시도합니다.",
   "mobile.channel.route.info": "정보",
   "mobile.channel.route.memories": "메모리",
   "mobile.channel.route.memory": "메모리",
@@ -23,6 +33,10 @@ export const messages = {
   "mobile.channel.task.resume": "재개",
   "mobile.channel.task.reassign": "다시 할당",
   "mobile.channel.task.cancel": "작업 취소",
+  "mobile.channel.task.assignmentLoop":
+    "{names} 사이에서 이 작업이 너무 많이 넘겨졌습니다. 반복을 막기 위해 중단했습니다.",
+  "mobile.channel.task.assignmentLoopMembers":
+    "멤버들이 이 작업을 서로 너무 많이 넘겼습니다. 반복을 막기 위해 중단했습니다.",
   "mobile.channel.actions.historyStale": "작업은 변경됐지만 채팅 기록을 새로 고칠 수 없었어요.",
   "mobile.channel.actions.refreshFailed": "작업 기록을 새로 고칠 수 없어요. 다시 시도해 주세요.",
   "mobile.channel.actions.changeFailed": "이 작업을 변경할 수 없어요. 다시 시도해 주세요.",

@@ -9,6 +9,7 @@ import {
   redactText,
   registerSecretValue,
   toSecretSafeValue,
+  wholeTokenMask,
 } from "@openbot/logging";
 import { mcpEnvironment } from "./mcp-provider-shapes";
 
@@ -38,7 +39,7 @@ export function redactMcpRecord(record: unknown, values: Iterable<string>): LogV
 }
 
 export function redactMcpModelText(text: string, values: Iterable<string>): string {
-  return maskValues(redactPostText(text), values);
+  return wholeValueMask(values)(redactPostText(text));
 }
 
 export interface ModelTextMask {
@@ -47,18 +48,27 @@ export interface ModelTextMask {
 }
 
 export function modelTextMask(values: readonly string[]): ModelTextMask {
+  const maskWholeValues = wholeValueMask(values);
   return {
-    mask: (text) => redactMcpModelText(text, values),
+    mask: (text) => maskWholeValues(redactPostText(text)),
     holdBack: Math.max(longestSpacedSecretLength(), longestSpacedValue(values)),
   };
 }
 
 const CONFIG_LITERALS = new Set(["true", "false", "null", "none"]);
 
+function isMaskedValue(value: string): boolean {
+  return value.length >= 4 && !CONFIG_LITERALS.has(value.toLowerCase());
+}
+
+function wholeValueMask(values: Iterable<string>): (text: string) => string {
+  return wholeTokenMask([...values].filter(isMaskedValue), MASK);
+}
+
 function maskValues(text: string, values: Iterable<string>): string {
   let result = text;
   for (const value of values) {
-    if (value.length < 4 || CONFIG_LITERALS.has(value.toLowerCase())) continue;
+    if (!isMaskedValue(value)) continue;
     result = result.split(value).join(MASK);
   }
   return result;

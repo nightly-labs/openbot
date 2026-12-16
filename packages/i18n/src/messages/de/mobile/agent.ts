@@ -224,6 +224,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "Signaturgeheimnis, verborgen",
   "mobile.agent.webhook.secretOnce": "Kopiere dieses Geheimnis jetzt. Es wird nicht erneut angezeigt.",
   "mobile.agent.webhook.copySecret": "Geheimnis kopieren",
+  "mobile.agent.webhook.secretUrl": "URL mit Geheimnis",
+  "mobile.agent.webhook.copySecretUrl": "URL mit Geheimnis kopieren",
+  "mobile.agent.webhook.secretUrlHint":
+    "Gib diese URL einem Absender, der die OpenBot-Signatur nicht erstellen kann, z. B. Tally oder Gumroad. Sie akzeptiert jeden JSON-Body oder einen Formular-Body.",
   "mobile.agent.webhook.copyFailed": "Kopieren fehlgeschlagen. Versuche es erneut.",
   "mobile.agent.webhook.rotate": "Signaturgeheimnis neu erstellen",
   "mobile.agent.webhook.events": "Ereignisse",
@@ -323,6 +327,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "Aktualisieren Sie OpenBot, um {name} zu verwenden",
   "mobile.agent.runtime.hostDefault": "Host-Standard",
   "mobile.agent.runtime.provider": "Anbieter",
+  "mobile.agent.runtime.customProvider": "Benutzerdefiniert",
   "mobile.agent.runtime.account": "Konto",
   "mobile.agent.runtime.accountNumbered": "Konto {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "API-Schlüssel {number}",
@@ -429,6 +434,9 @@ export const messages = {
   "mobile.agent.browserProfile.movedNote":
     "Anmeldungen bei Websites bleiben im alten Profil. Der Agent muss sich bei diesen Websites erneut anmelden.",
   "mobile.agent.browserProfile.saveFailed": "OpenBot konnte das Browser-Profil des Agenten nicht ändern.",
+  "mobile.agent.emailSend.label": "E-Mails ohne Nachfrage senden",
+  "mobile.agent.emailSend.footer":
+    "Der Agent sendet E-Mails von Ihren Konten ohne Bestätigungskarte. Jede gesendete E-Mail sehen Sie im Chat.",
   "mobile.agent.planCard.label": "Plan vor langen Aufgaben zeigen",
   "mobile.agent.planCard.footer":
     "Vor einer langen Aufgabe zeigt der Agent seinen Plan. Er beginnt nach 10 s oder wenn du auf Start drückst.",

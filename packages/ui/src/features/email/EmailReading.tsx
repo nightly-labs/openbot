@@ -67,6 +67,8 @@ import {
   newestDraft,
   paragraphsOf,
   replyTarget,
+  restoredDraftList,
+  restoredDraftText,
   senderName,
   sentMessages,
   snippetOf,
@@ -476,7 +478,7 @@ function ThreadHeading(props: { view: EmailViewState; item: EmailListItem }) {
                 aria-pressed={onlySender() ? "true" : "false"}
                 onClick={() => view.setSender(onlySender() ? null : props.item.from.address)}
               >
-                {name()} <span>{props.item.from.address}</span>
+                {name()} <span class="email-heading-address">{props.item.from.address}</span>
               </LabelTooltipTrigger>
             </LabelTooltip>
           </EmailAddressMenu>
@@ -492,7 +494,7 @@ function ThreadHeading(props: { view: EmailViewState; item: EmailListItem }) {
                   }
                 >
                   <FolderMark icon={view.folder(props.item.accountId, props.item.folderPath)?.icon ?? null} />
-                  {label()}
+                  <span class="email-heading-label">{label()}</span>
                 </LabelTooltipTrigger>
               </LabelTooltip>
             )}
@@ -507,7 +509,7 @@ function ThreadHeading(props: { view: EmailViewState; item: EmailListItem }) {
                   onClick={() => view.setPlace({ kind: "tag", tagId: tag.id })}
                 >
                   <TagMark hue={tag.hue} />
-                  {tag.name}
+                  <span class="email-heading-label">{tag.name}</span>
                 </LabelTooltipTrigger>
               </LabelTooltip>
             )}
@@ -824,6 +826,7 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
       fromField={<ReplyFrom account={account()} value={from()} onChange={changeFrom} />}
       onDiscard={() => {
         lastText = "";
+        lastCc = [];
         view.model.discardDraft(key);
       }}
       onSend={(draft, restore) => {
@@ -843,12 +846,20 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
             ...(draft.signature ? { signature: draft.signature } : {}),
           },
           () => {
+            const newerText = untrack(() => view.state.replies[key] ?? "");
+            const newerFiles = untrack(() => view.state.replyFiles[key] ?? []);
+            const newerCc = untrack(() => view.state.replyCc[key] ?? []);
             restore();
-            lastText = draft.text;
-            lastCc = draft.cc;
-            view.setReply(key, draft.text);
-            view.setReplyFiles(key, draft.attachments);
-            view.setReplyCc(key, draft.cc);
+            const text = restoredDraftText(draft.text, newerText);
+            const cc = restoredDraftList(draft.cc, newerCc, (address) => address.toLowerCase());
+            lastText = text;
+            lastCc = cc;
+            view.setReply(key, text);
+            view.setReplyFiles(
+              key,
+              restoredDraftList(draft.attachments, newerFiles, (file) => file.id),
+            );
+            view.setReplyCc(key, cc);
             if (view.data.selectedKey !== key) view.select(key);
           },
           key,

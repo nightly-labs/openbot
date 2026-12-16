@@ -54,6 +54,9 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 export const Working: Story = { args: { working: true } };
+export const SendsEmailWithoutAsking: Story = {
+  args: { emailSendWithoutAsking: { checked: true, onChange: fn() } },
+};
 export const Voices: Story = {
   args: { voiceEditable: true, agent: { ...STORY_AGENT, liveVoice: "juniper", spokenVoice: "F2" } },
 };

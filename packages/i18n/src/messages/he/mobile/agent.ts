@@ -213,6 +213,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "סוד חתימה, מוסתר",
   "mobile.agent.webhook.secretOnce": "יש להעתיק את הסוד הזה עכשיו. הוא לא יוצג שוב.",
   "mobile.agent.webhook.copySecret": "העתקת הסוד",
+  "mobile.agent.webhook.secretUrl": "כתובת עם הסוד",
+  "mobile.agent.webhook.copySecretUrl": "העתקת הכתובת עם הסוד",
+  "mobile.agent.webhook.secretUrlHint":
+    "יש לתת את הכתובת הזו לשולח שאינו יכול ליצור את חתימת OpenBot, כמו Tally או Gumroad. היא מקבלת כל גוף JSON או גוף טופס.",
   "mobile.agent.webhook.copyFailed": "לא ניתן להעתיק. יש לנסות שוב.",
   "mobile.agent.webhook.rotate": "יצירת סוד חתימה חדש",
   "mobile.agent.webhook.events": "אירועים",
@@ -309,6 +313,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "יש לעדכן את OpenBot כדי להשתמש ב-{name}",
   "mobile.agent.runtime.hostDefault": "ברירת מחדל של המארח",
   "mobile.agent.runtime.provider": "ספק",
+  "mobile.agent.runtime.customProvider": "מותאם אישית",
   "mobile.agent.runtime.account": "חשבון",
   "mobile.agent.runtime.accountNumbered": "חשבון {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "מפתח API {number}",
@@ -413,6 +418,8 @@ export const messages = {
     "כל פרופיל שומר התחברויות ועוגיות משלו. שינוי סוגר את הלשוניות הפתוחות של הסוכן.",
   "mobile.agent.browserProfile.movedNote": "ההתחברויות לאתרים נשארות בפרופיל הישן. הסוכן צריך להתחבר שוב לאתרים האלה.",
   "mobile.agent.browserProfile.saveFailed": "OpenBot לא הצליח לשנות את פרופיל הדפדפן של הסוכן.",
+  "mobile.agent.emailSend.label": "שליחת אימייל בלי לשאול",
+  "mobile.agent.emailSend.footer": "הסוכן שולח אימייל מהחשבונות שלך בלי כרטיס אישור. כל אימייל שנשלח מופיע בצ'אט.",
   "mobile.agent.planCard.label": "הצגת התוכנית לפני משימות ארוכות",
   "mobile.agent.planCard.footer":
     "לפני משימה ארוכה הסוכן מציג את התוכנית שלו. היא מתחילה אחרי 10 שניות, או כשלוחצים על התחלה.",

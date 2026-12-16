@@ -221,6 +221,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "Ondertekeningsgeheim, verborgen",
   "mobile.agent.webhook.secretOnce": "Kopieer dit geheim nu. Het wordt niet opnieuw getoond.",
   "mobile.agent.webhook.copySecret": "Kopieer geheim",
+  "mobile.agent.webhook.secretUrl": "URL met geheim",
+  "mobile.agent.webhook.copySecretUrl": "URL met geheim kopiëren",
+  "mobile.agent.webhook.secretUrlHint":
+    "Geef deze URL aan een afzender die de OpenBot-handtekening niet kan maken, zoals Tally of Gumroad. Deze accepteert elke JSON-body of een formulierbody.",
   "mobile.agent.webhook.copyFailed": "Kan niet kopiëren. Probeer het opnieuw.",
   "mobile.agent.webhook.rotate": "Ondertekeningsgeheim opnieuw genereren",
   "mobile.agent.webhook.events": "Gebeurtenissen",
@@ -317,6 +321,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "Werk OpenBot bij om {name} te gebruiken",
   "mobile.agent.runtime.hostDefault": "Hoststandaard",
   "mobile.agent.runtime.provider": "Aanbieder",
+  "mobile.agent.runtime.customProvider": "Eigen",
   "mobile.agent.runtime.account": "Account",
   "mobile.agent.runtime.accountNumbered": "Account {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "API-sleutel {number}",
@@ -421,6 +426,9 @@ export const messages = {
   "mobile.agent.browserProfile.movedNote":
     "Logins bij sites blijven in het oude profiel. De agent moet opnieuw inloggen op deze sites.",
   "mobile.agent.browserProfile.saveFailed": "OpenBot kon het browserprofiel van de agent niet wijzigen.",
+  "mobile.agent.emailSend.label": "E-mail verzenden zonder te vragen",
+  "mobile.agent.emailSend.footer":
+    "De agent verzendt e-mail vanuit je accounts zonder bevestigingskaart. Je ziet elke verzonden e-mail in de chat.",
   "mobile.agent.planCard.label": "Plan tonen vóór lange taken",
   "mobile.agent.planCard.footer":
     "Vóór een lange taak toont de agent zijn plan. Hij begint na 10 s, of als je op Starten drukt.",

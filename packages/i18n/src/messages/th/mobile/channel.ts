@@ -2,6 +2,16 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/channel";
 
 export const messages = {
+  "mobile.channel.retry.when": "เมื่อเอเจนต์ไม่ตอบ",
+  "mobile.channel.retry.wait": "รอฉัน",
+  "mobile.channel.retry.backup": "ลองใหม่สูงสุด 3 ครั้ง แล้วใช้โมเดลสำรอง",
+  "mobile.channel.retry.lead": "ลองใหม่สูงสุด 3 ครั้ง แล้วมอบหมายให้หัวหน้าช่อง",
+  "mobile.channel.retry.now": "ลองใหม่ตอนนี้",
+  "mobile.channel.retry.pause": "หยุดชั่วคราว",
+  "mobile.channel.retry.all": "ทำต่อทั้งหมด",
+  "mobile.channel.retry.pauseAll": "หยุดการลองใหม่ทั้งหมดชั่วคราว",
+  "mobile.channel.retry.settings": "ตั้งค่าการลองใหม่",
+  "mobile.channel.retry.cost": "หากรอบนั้นมีค่าใช้จ่ายเกิน 0.25 ดอลลาร์สหรัฐ ให้ลองใหม่เพียงครั้งเดียว",
   "mobile.channel.route.info": "ข้อมูล",
   "mobile.channel.route.memories": "ความจำ",
   "mobile.channel.route.memory": "ความจำ",
@@ -23,6 +33,8 @@ export const messages = {
   "mobile.channel.task.resume": "ทำต่อ",
   "mobile.channel.task.reassign": "มอบหมายใหม่",
   "mobile.channel.task.cancel": "ยกเลิกงาน",
+  "mobile.channel.task.assignmentLoop": "{names} ส่งงานนี้ต่อกันไปมาหลายครั้งเกินไป งานจึงหยุดเพื่อป้องกันการวนซ้ำ",
+  "mobile.channel.task.assignmentLoopMembers": "สมาชิกส่งงานนี้ต่อกันไปมาหลายครั้งเกินไป งานจึงหยุดเพื่อป้องกันการวนซ้ำ",
   "mobile.channel.actions.historyStale": "งานถูกเปลี่ยนแล้ว แต่รีเฟรชประวัติแชทไม่สำเร็จ",
   "mobile.channel.actions.refreshFailed": "รีเฟรชประวัติงานไม่สำเร็จ ลองอีกครั้ง",
   "mobile.channel.actions.changeFailed": "เปลี่ยนงานนี้ไม่สำเร็จ ลองอีกครั้ง",

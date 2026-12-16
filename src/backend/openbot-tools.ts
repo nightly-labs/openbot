@@ -35,6 +35,11 @@ import { USER_COMPUTER_ACTIONS, USER_COMPUTER_TOOL } from "./agent/client-comput
 import { setCommitCoAuthorToolSchema } from "./agent/commit-co-author-tool";
 import { CREDIT_MEDIA_TOOL_DEFINITIONS } from "./agent/credit-media-tools";
 import { CRM_TOOL_DEFINITIONS } from "./agent/crm-tool";
+import {
+  CUSTOM_WIDGET_TOOL,
+  CUSTOM_WIDGET_TOOL_DESCRIPTION,
+  customWidgetToolSchema,
+} from "./agent/custom-widget-tools";
 import { DASHBOARD_PAGE_TOOL_DESCRIPTION, dashboardPageToolSchema } from "./agent/dashboard-page-tools";
 import { dashboardToolSchema } from "./agent/dashboard-tools";
 import { DATA_TOOL_DEFINITIONS } from "./agent/data-tools";
@@ -121,15 +126,17 @@ const VISUAL_PAGE_ACTIONS = [
 
 const userComputerToolShape = {
   action: z.enum(USER_COMPUTER_ACTIONS),
-  machine: z.string().optional().describe("Computer name, if they share more than one."),
-  command: z.string().optional().describe("run: the shell command."),
+  machine: z.string().optional().describe("Computer name, if several."),
+  command: z.string().optional(),
   cwd: z.string().optional().describe("run: working folder; default home."),
   timeoutMs: z.number().int().optional().describe("run: 1000-600000; default 120000."),
   path: z.string().optional().describe("File or folder; ~ is home."),
-  text: z.string().optional().describe("write_file: the text."),
+  text: z.string().optional(),
   append: z.boolean().optional().describe("write_file: add at the end."),
   target: z.string().optional().describe("open: a URL or path."),
   name: z.string().optional().describe("rename_machine: the new name."),
+  tool: z.string().optional(),
+  arguments: z.unknown().optional(),
 };
 
 export const htmlRenderToolSchema = z.object({
@@ -440,6 +447,11 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     name: "set_backdrop",
     description: `Put a full-screen HTML scene behind the user's whole OpenBot window. Use it only when the user asks to set or change the backdrop. Each call replaces your last page, so send the whole new page. It runs in the html_render sandbox with no clicks or keys: build no controls. Fill the frame and follow resize. Keep the center plain because the chat shows over it, and draw no text. Animate with requestAnimationFrame and stop for prefers-reduced-motion. The user can undo it. Do not repeat the page in your reply.`,
     shape: setBackdropToolSchema.shape,
+  },
+  {
+    name: CUSTOM_WIDGET_TOOL,
+    description: CUSTOM_WIDGET_TOOL_DESCRIPTION,
+    shape: customWidgetToolSchema.shape,
   },
   {
     name: "list_capture_sources",

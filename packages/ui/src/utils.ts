@@ -20,6 +20,9 @@ export function cx(...values: ClassValue[]): string {
 
 export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
+export const NO_SPACE_SCRIPT =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+
 export function prefersReducedMotion(): boolean {
   return window.matchMedia?.(REDUCED_MOTION_QUERY).matches ?? false;
 }

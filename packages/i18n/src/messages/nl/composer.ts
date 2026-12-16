@@ -205,6 +205,8 @@ export const messages = {
   "composer.compaction.estimated": "Geschatte voortgang",
   "composer.context.noAuto": "Deze agent comprimeert zijn context niet.",
   "composer.context.lastCompaction": "Laatste compressie: {before} → {after} tokens",
+  "composer.context.newChatHint":
+    "Start voor een nieuwe taak een nieuwe chat. De agent begint dan opnieuw, niet vanuit een samenvatting.",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
   "composer.newChat.action": "Nieuwe chat",
   "composer.context.compact": "Nu comprimeren",

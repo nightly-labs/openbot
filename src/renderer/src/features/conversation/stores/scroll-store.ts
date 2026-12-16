@@ -25,6 +25,7 @@ import { groupAgentMessageMarkers, markOpenAgentMessages, teammateTurnAnswers } 
 import type { ConversationProps, ConversationTarget } from "../conversation-types";
 import { summarizeHostedSiteMessages } from "../hosted-site-timeline";
 import {
+  chatProgressOrVisualUpdate,
   type NarrationItemFilter,
   narrationRows,
   placeTurnRowsByTime,
@@ -150,12 +151,16 @@ export function createScrollStore(deps: ScrollStoreDeps) {
   const foldedAnswerIds = createMemo(
     () => new Set([...updateAnswers().values()].flatMap((answers) => answers.map((answer) => answer.id))),
   );
+  const shownUpdate = (progressUpdates: boolean): NarrationItemFilter => {
+    if (!progressUpdates) return visualUpdate;
+    return deps.props.channel ? progressOrVisualUpdate : chatProgressOrVisualUpdate;
+  };
   const shownMessages = createMemo(() => {
     const progressUpdates = deps.props.responseStyle === "natural";
     const turnRowsList: AgentMessage[][] = [];
     const listed = deps.props.messages.flatMap((message) => {
       if (message.kind === "thinking") {
-        const rows = progressRows(message, progressUpdates ? progressOrVisualUpdate : visualUpdate);
+        const rows = progressRows(message, shownUpdate(progressUpdates));
         const showsSteps =
           message.turnId &&
           !thinkingRowHiddenTurns().has(message.turnId) &&
@@ -432,6 +437,19 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     return messages.findLastIndex((message) => message.id === lastId) !== -1;
   }
 
+  function oldestMessageNearView(element = deps.elements.scrollElement()): string | undefined {
+    if (!element) return undefined;
+    const keepFrom = element.getBoundingClientRect().top - element.clientHeight;
+    const rows = untrack(timelineMessages);
+    const storedIds = new Set(deps.props.messages.map((message) => message.id));
+    let first = rows.length;
+    for (const row of element.querySelectorAll<HTMLElement>(".virtual-chat-row[data-index]")) {
+      const index = Number(row.dataset.index);
+      if (Number.isInteger(index) && index < first && row.getBoundingClientRect().bottom > keepFrom) first = index;
+    }
+    return rows.slice(first).find((message) => storedIds.has(message.id))?.id;
+  }
+
   function updateScrollFade(element = deps.elements.scrollElement()) {
     if (!element) return;
     scrollFades.measure();
@@ -454,7 +472,9 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     (scrolledAt) => {
       if (scrolledAt === null) return;
       const timer = setTimeout(() => {
-        if (deps.sticky.getStickToLatest()) deps.props.onRestAtLatest?.(deps.sticky.getStickToLatest);
+        if (deps.sticky.getStickToLatest()) {
+          deps.props.onRestAtLatest?.(deps.sticky.getStickToLatest, oldestMessageNearView());
+        }
       }, LATEST_REST_MS);
       return () => clearTimeout(timer);
     },

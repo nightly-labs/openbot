@@ -6,6 +6,7 @@ import { type AccountAnalytics, NO_ACCOUNT_ANALYTICS } from "./account-analytics
 import { billingWalletChanged } from "./billing-copy-notice";
 import { type BillingError, BillingOperationError, billingCall } from "./billing-errors";
 import { ledgerTenthsSql } from "./credit-balance-snapshots";
+import { d1Wrote } from "./observed-d1";
 import { replicaFirstRow } from "./token-owner-reads";
 
 function welcomeEmailStatement(database: D1Database, userId: string): D1PreparedStatement {
@@ -284,7 +285,7 @@ export class CreditGrants {
             .bind(grantId),
         ]),
       );
-      if (inserted?.meta.changes !== 1) continue;
+      if (!d1Wrote(inserted)) continue;
       issued += 1;
       billingWalletChanged(license.user_id);
       this.#analytics.track(license.user_id, {
@@ -455,7 +456,7 @@ export class CreditGrants {
             .bind(row.grant_id),
         ]),
       );
-      if (closed?.meta.changes !== 1) continue;
+      if (!d1Wrote(closed)) continue;
       expired += 1;
       if (row.user_id !== null) changed.push(row.user_id);
       for (const entry of lost?.results ?? []) this.#trackExpired(yield* this.#withAccount(entry));

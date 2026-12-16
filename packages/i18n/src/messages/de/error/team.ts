@@ -85,6 +85,7 @@ export const messages = {
   "error.team.agentColorsUnsupported": "Diese Verbindung unterstützt keine Agentenfarben.",
   "error.team.agentVoicesUnsupported": "Diese Verbindung unterstützt keine Agentenstimmen.",
   "error.team.voiceAudioUnsupported": "Diese Verbindung kann keine Sprachaufnahmen an Modelle senden.",
+  "error.team.spokenMessagesUnsupported": "Diese Verbindung kann keine Nachrichten aus einem Sprachanruf senden.",
   "error.team.chatColorsUnsupported": "Diese Verbindung unterstützt keine Chatfarben.",
   "error.team.routineRunPlaceUnsupported": "Diese Verbindung kann nicht ändern, wo eine Routine läuft.",
   "error.team.routinePauseReasonsUnsupported": "Diese Verbindung kann nicht zeigen, warum eine Routine pausiert ist.",
@@ -111,6 +112,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "Diese Verbindung unterstützt keine Ordner in Ordnern.",
   "error.team.libraryFoldersUnsupported": "Diese Verbindung unterstützt keine Bibliotheksordner.",
   "error.team.dashboardUnsupported": "Diese Verbindung unterstützt das Dashboard nicht.",
+  "error.team.customWidgetsUnsupported": "Diese Verbindung unterstützt keine Home-Bildschirm-Widgets.",
   "error.team.dashboardPagesUnsupported": "Diese Verbindung unterstützt keine Dashboard-Seiten.",
   "error.team.workflowFoldersUnsupported": "Diese Verbindung unterstützt keine Workflow-Ordner.",
   "error.team.agentNotificationLevelsUnsupported":
@@ -176,6 +178,7 @@ export const messages = {
     "Diese Verbindung unterstützt die Komprimierungsgröße für diesen Anbieter nicht.",
   "error.team.cacheExpiryCompactionUnsupported":
     "Diese Verbindung unterstützt das Komprimieren vor Ablauf des Caches nicht.",
+  "error.team.backgroundCompactionUnsupported": "Diese Verbindung unterstützt die Komprimierung im Hintergrund nicht.",
   "error.team.promptSuggestionsUnsupported": "Diese Verbindung unterstützt keine Vorschläge für die nächste Nachricht.",
   "error.team.mediaApprovalCreditsUnsupported": "Diese Verbindung unterstützt die Credit-Freigabegrenze nicht.",
   "error.team.mediaApprovalCreditsInvalid": "Gib eine ganze Zahl an Credits von 0 bis 100.000 ein.",

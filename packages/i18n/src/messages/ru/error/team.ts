@@ -82,6 +82,7 @@ export const messages = {
   "error.team.agentColorsUnsupported": "Это подключение не поддерживает цвета агентов.",
   "error.team.agentVoicesUnsupported": "Это подключение не поддерживает голоса агентов.",
   "error.team.voiceAudioUnsupported": "Это подключение не может отправлять голосовые записи моделям.",
+  "error.team.spokenMessagesUnsupported": "Это подключение не может отправлять сообщения из голосового звонка.",
   "error.team.chatColorsUnsupported": "Это подключение не поддерживает цвета чата.",
   "error.team.routineRunPlaceUnsupported": "Это подключение не может изменить, где выполняется регулярная задача.",
   "error.team.routinePauseReasonsUnsupported":
@@ -104,6 +105,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "Это подключение не поддерживает папки в папках.",
   "error.team.libraryFoldersUnsupported": "Это подключение не поддерживает папки Библиотеки.",
   "error.team.dashboardUnsupported": "Это подключение не поддерживает Панель.",
+  "error.team.customWidgetsUnsupported": "Это подключение не поддерживает виджеты экрана «Домой».",
   "error.team.dashboardPagesUnsupported": "Это подключение не поддерживает страницы Панели.",
   "error.team.workflowFoldersUnsupported": "Это подключение не поддерживает папки рабочих процессов.",
   "error.team.agentNotificationLevelsUnsupported":
@@ -164,6 +166,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "Это подключение не поддерживает размер сжатия Claude.",
   "error.team.contextCompactionSizesUnsupported": "Это подключение не поддерживает размер сжатия для этого провайдера.",
   "error.team.cacheExpiryCompactionUnsupported": "Это подключение не поддерживает сжатие до истечения кэша.",
+  "error.team.backgroundCompactionUnsupported": "Это подключение не поддерживает фоновое сжатие.",
   "error.team.promptSuggestionsUnsupported": "Это подключение не поддерживает подсказки следующего сообщения.",
   "error.team.mediaApprovalCreditsUnsupported": "Это подключение не поддерживает порог подтверждения кредитов.",
   "error.team.mediaApprovalCreditsInvalid": "Введите целое число кредитов от 0 до 100 000.",

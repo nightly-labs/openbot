@@ -245,6 +245,28 @@ export function parseUpdateAgentPlanCardInput(value: unknown): UpdateAgentPlanCa
   return { agentId: value.agentId, quickAcknowledgement: value.quickAcknowledgement };
 }
 
+export interface AgentEmailSendSettings {
+  emailEnabled: boolean;
+  sendWithoutAsking: boolean;
+}
+
+export interface UpdateAgentEmailSendInput {
+  agentId: string;
+  sendWithoutAsking: boolean;
+}
+
+export function decodeAgentEmailSendSettings(value: unknown): AgentEmailSendSettings {
+  if (!isDynamicRecord(value) || !isBoolean(value.emailEnabled) || !isBoolean(value.sendWithoutAsking))
+    throw new Error("Invalid email send setting.");
+  return { emailEnabled: value.emailEnabled, sendWithoutAsking: value.sendWithoutAsking };
+}
+
+export function parseUpdateAgentEmailSendInput(value: unknown): UpdateAgentEmailSendInput {
+  if (!isDynamicRecord(value) || !isIdentifier(value.agentId) || !isBoolean(value.sendWithoutAsking))
+    throw new Error("Invalid email send setting.");
+  return { agentId: value.agentId, sendWithoutAsking: value.sendWithoutAsking };
+}
+
 export interface AgentBuiltinMemorySettings {
   memory: boolean;
 }

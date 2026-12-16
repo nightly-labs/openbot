@@ -15,6 +15,7 @@ import {
   decodeAgentBrowserProfile,
   decodeAgentBuiltinMemorySettings,
   decodeAgentDefaultsOverview,
+  decodeAgentEmailSendSettings,
   decodeAgentExclusionChangeFromMain,
   decodeAgentFastModeSettings,
   decodeAgentFolderBrowse,
@@ -27,6 +28,7 @@ import {
   decodeAgentNewChatSettings,
   decodeAgentPlanCardSettings,
   decodeAgentProfileDraft,
+  decodeBackgroundCompactionSetting,
   decodeBrowserProfileList,
   decodeBrowserProfileSummary,
   decodeBrowserProxySummary,
@@ -140,6 +142,7 @@ import {
   decodeWebhookSecret,
   decodeWebhookTestResult,
 } from "@openbot/contracts/ipc-events";
+import { decodeMcpManagementState } from "@openbot/contracts/openbot-mcp";
 import { decodeAcceptedOwnerTransfer, decodeOwnerTransfer } from "@openbot/contracts/owner-transfer";
 import { decodeChannelCompactAvailability } from "@openbot/contracts/team-protocol/channel-compact-availability-v1";
 import { composerFilePreview } from "@openbot/ui/features/conversation/composer-file-preview";
@@ -239,6 +242,7 @@ import {
   decodeGitHubConnectorStatus,
   decodeHostedServer,
   decodeHostedServerCatalog,
+  decodeHostedServerLatency,
   decodeHostedServerList,
   decodeHostedSite,
   decodeHostedSiteList,
@@ -1381,6 +1385,7 @@ const openbotApi: OpenBotDesktopApi = {
     lifecycle: decodeVoid,
     list: decodeHostedServerList,
     plans: decodeHostedServerCatalog,
+    measureLatency: decodeHostedServerLatency,
     create: decodeHostedServer,
     openCheckout: decodeHostedServer,
     openCustomCheckout: decodeCustomServerCheckoutResult,
@@ -1587,6 +1592,8 @@ const openbotApi: OpenBotDesktopApi = {
     setPromptCacheTtl: decodePromptCacheTtlSetting,
     getCacheExpiryCompaction: decodeCacheExpiryCompactionSetting,
     setCacheExpiryCompaction: decodeCacheExpiryCompactionSetting,
+    getBackgroundCompaction: decodeBackgroundCompactionSetting,
+    setBackgroundCompaction: decodeBackgroundCompactionSetting,
     getPromptSuggestions: decodePromptSuggestionsSetting,
     setPromptSuggestions: decodePromptSuggestionsSetting,
     getVoiceAudio: decodeVoiceAudioSetting,
@@ -1690,6 +1697,7 @@ const openbotApi: OpenBotDesktopApi = {
       listChannelRoutineRuns: decodeChannelRoutineRuns,
     }),
     ...bridgeGroup(IPC_ENDPOINTS.mcpServers, {
+      manageOpenBotMcp: decodeMcpManagementState,
       listMcpServers: decodeMcpServerConfigs,
       saveMcpServer: decodeMcpServerConfigs,
       removeMcpServer: decodeMcpServerConfigs,
@@ -1723,6 +1731,8 @@ const openbotApi: OpenBotDesktopApi = {
       unpublishAgentTemplate: decodeVoid,
       getAgentPlanCard: decodeAgentPlanCardSettings,
       updateAgentPlanCard: decodeAgentPlanCardSettings,
+      getAgentEmailSend: decodeAgentEmailSendSettings,
+      updateAgentEmailSend: decodeAgentEmailSendSettings,
       getAgentBuiltinMemory: decodeAgentBuiltinMemorySettings,
       updateAgentBuiltinMemory: decodeAgentBuiltinMemorySettings,
       getAgentMemorySource: decodeAgentMemorySourceSettings,

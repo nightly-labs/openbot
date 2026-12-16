@@ -231,6 +231,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "Sekret podpisu, ukryty",
   "mobile.agent.webhook.secretOnce": "Skopiuj ten sekret teraz. Nie zostanie pokazany ponownie.",
   "mobile.agent.webhook.copySecret": "Kopiuj sekret",
+  "mobile.agent.webhook.secretUrl": "URL z sekretem",
+  "mobile.agent.webhook.copySecretUrl": "Kopiuj URL z sekretem",
+  "mobile.agent.webhook.secretUrlHint":
+    "Podaj ten adres URL nadawcy, który nie może utworzyć podpisu OpenBot, np. Tally lub Gumroad. Przyjmuje on dowolną treść JSON lub treść formularza.",
   "mobile.agent.webhook.copyFailed": "Nie udało się skopiować. Spróbuj ponownie.",
   "mobile.agent.webhook.rotate": "Wygeneruj nowy sekret podpisu",
   "mobile.agent.webhook.events": "Zdarzenia",
@@ -338,6 +342,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "Zaktualizuj OpenBot, aby używać {name}",
   "mobile.agent.runtime.hostDefault": "Domyślne hosta",
   "mobile.agent.runtime.provider": "Dostawca",
+  "mobile.agent.runtime.customProvider": "Własny",
   "mobile.agent.runtime.account": "Konto",
   "mobile.agent.runtime.accountNumbered": "Konto {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "Klucz API {number}",
@@ -446,6 +451,9 @@ export const messages = {
   "mobile.agent.browserProfile.movedNote":
     "Logowania do witryn zostają w starym profilu. Agent musi ponownie zalogować się na tych witrynach.",
   "mobile.agent.browserProfile.saveFailed": "OpenBot nie mógł zmienić profilu przeglądarki agenta.",
+  "mobile.agent.emailSend.label": "Wysyłaj e-maile bez pytania",
+  "mobile.agent.emailSend.footer":
+    "Agent wysyła e-maile z Twoich kont bez karty potwierdzenia. Każdy wysłany e-mail widzisz na czacie.",
   "mobile.agent.planCard.label": "Pokaż plan przed długimi zadaniami",
   "mobile.agent.planCard.footer":
     "Przed długim zadaniem agent pokazuje swój plan. Zaczyna po 10 s lub po naciśnięciu Start.",

@@ -219,7 +219,9 @@
 .agent-import-picker-copy {
   display: flex;
   min-width: 0;
+  flex: 1 1 auto;
   flex-direction: column;
+  white-space: normal;
   gap: var(--openbot-space-0-5);
 }
 

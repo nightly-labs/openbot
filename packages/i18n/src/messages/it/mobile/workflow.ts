@@ -100,6 +100,7 @@ export const messages = {
   "mobile.workflow.webhook.newSecret": "Crea nuovo segreto",
   "mobile.workflow.webhook.secretTitle": "Segreto del webhook",
   "mobile.workflow.webhook.copySecret": "Copia",
+  "mobile.workflow.webhook.copySecretUrl": "Copia l’URL",
   "mobile.workflow.webhook.secretFailed": "Impossibile creare il segreto",
   "mobile.workflow.output.notify": "Notifica",
   "mobile.workflow.output.channel": "Luogo di messaggistica",

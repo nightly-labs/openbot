@@ -1,5 +1,44 @@
 [
   {
+    "version": "0.90.0",
+    "date": "2026-12-15",
+    "notices": [
+      "Update your joined server to 0.90.0 to use the new server features.",
+      "If you connected Meta Ads before, connect it again."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Agents can work with the mail on the Email page. They find, read, sort and answer mail, and you press Send before an email goes out.",
+          "Workflows can start on a new email and answer it. The \"Answer new email\" template saves each reply as a draft for you to check.",
+          "Agents on a joined server can use your own computer. Turn on \"Share this computer with agents\" in Server Settings > General.",
+          "Agents on a joined server can also use Computer Use on your shared computer. They ask for your approval first, and Stop in the menu bar stops them.",
+          "Turn on \"Check in on its own\" in an agent's settings. The agent looks four times a day for what needs you, and writes only when it finds something.",
+          "In a voice conversation, OpenBot can send your recording to a model that can hear audio. Turn on \"Send voice as audio\" for the provider in Server Settings > Providers."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agents keep background work in their own threads. The answer of a thread shows in the main chat at once.",
+          "A chat and each thread tab keep your reading place when you go to another chat and come back.",
+          "A Codex agent with an OpenAI sign-in prepares the summary of a long chat while it works, so you no longer wait on \"Compacting context\".",
+          "An agent can use Computer Use in a task thread and in a branch, as it does in its own chat.",
+          "You can make the main window as narrow as 380 px. Below 721 px it shows the agent list or the chat."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Computer Use leaves your windows where they are, and the agent cursor moves more naturally.",
+          "A reply streams smoothly in a long chat in the web client.",
+          "On Windows, the app no longer freezes for some seconds every few minutes when you have many Gemini accounts."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.89.0",
     "date": "2026-12-13",
     "notices": ["Update your joined server to 0.89.0 to use the new server features."],

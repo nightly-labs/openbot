@@ -282,6 +282,11 @@ agent's next tool call, the tap first sends `start_session` with the old session
 connection, which revives the session, and drops that answer. A `session_begin` from another
 connection does not revive it.
 
+When the user turns off Computer Use in the agent's settings, `AgentService` sends the same stop
+(`stopComputerUse`), so a running turn loses Computer Use at once. The next turn starts without
+the Computer Use server. Turning Computer Use on again during that turn does not end the stop.
+`bun run test:computer-use-side-thread` checks that only a change from on to off sends the stop.
+
 A stop stays on the host. A joined server's agent uses the server's display, which the client user
 does not see. The chat Stop of the client already stops that turn through the Team API. A client
 tray item would need a new Team API capability for a display that the client does not show.
@@ -330,6 +335,17 @@ HID report state and misses a press shorter than one report, so the daemon gets
 mirroir-mcp 50 ms for the same reason. A longer hold also suits an `NSButton` tracking loop, which
 the driver's own note says can miss a shorter one. When a driver release fixes the window routes,
 the rule can go.
+
+### Agents of a joined server
+
+An agent of a joined server can use Computer Use on the member's desktop through `user_computer`
+(`client-computer-use-v1`, see [Agents on the member's computer](integrations.md#agents-on-the-members-computer)).
+`RemoteComputerUse` (`src/main/client-computer-use.ts`) opens one driver client for each server agent,
+on the tap socket of the session ID `remote:<serverId>:<agentId>`
+(`CuaDriverRuntime.computerUseAddress`). The tap thus lists it with the local sessions, and the rim,
+the cursor, the press rings and the name tag work the same. The name and the color come from the
+command; the highlight and the tray read them with `label`. A remote session also keeps the display
+awake while it is active. Stop in the tray ends the session and the next call asks again.
 
 ### Agent display on a server
 

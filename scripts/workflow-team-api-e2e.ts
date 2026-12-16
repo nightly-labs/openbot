@@ -245,6 +245,7 @@ const MEMBER = { username: "member-user", password: "member-password-123" };
 const STEP_DEADLINE_MS = 30_000;
 const WEBHOOK_URL = "https://relay.example.test/hooks/e2e";
 const SECRET = "whsec-e2e-not-a-real-secret";
+const URL_TOKEN = "e2e-url-token-".padEnd(43, "x");
 const LONG_ANSWER = "a".repeat(40_000);
 const NO_MODEL = "No model step runs in this check.";
 const modelReplies: string[] = [];
@@ -643,7 +644,7 @@ async function startHost(): Promise<Host> {
             }),
           ),
         ),
-      rotateWorkflowSecret: () => Effect.succeed({ secret: SECRET }),
+      rotateWorkflowSecret: () => Effect.succeed({ secret: SECRET, urlToken: URL_TOKEN }),
       files: createWorkflowFileExporter({
         agents: () => agents.listAgents(),
         channelName: () => null,
@@ -1843,26 +1844,36 @@ try {
     },
   );
 
-  await step("webhook: the URL goes to the owner only, and only the owner makes a new secret", async () => {
-    const graph: WorkflowGraph = {
-      nodes: [{ id: "hook", kind: "trigger", at: at(0), fields: { trigger: "webhook" } }, agentNode("agent", open)],
-      edges: [{ id: "edge", from: "hook", to: "agent", type: "text" }],
-      strokes: [],
-    };
-    const hook = await hostWorkflow("Webhook", graph);
-    const urlOf = (detail: JsonObject) =>
-      record(
-        list(detail.triggers, "triggers").find((row) => record(row, "trigger").nodeId === "hook"),
-        "trigger",
-      ).webhookUrl;
-    assert.equal(urlOf(await ok(WORKFLOWS_ROUTES.get, ownerToken, { workflowId: hook.id })), WEBHOOK_URL);
-    assert.equal(urlOf(await ok(WORKFLOWS_ROUTES.get, member, { workflowId: hook.id })), null);
-    const rotate = { workflowId: hook.id, nodeId: "hook" };
-    const denied = await refused(WORKFLOWS_ROUTES.rotateWebhookSecret, member, rotate, 403, "error.team.adminRequired");
-    const rotated = await ok(WORKFLOWS_ROUTES.rotateWebhookSecret, ownerToken, rotate);
-    assert.equal(rotated.secret, SECRET);
-    return { ownerUrl: "shown", memberUrl: null, memberRotate: denied, ownerRotate: 200 };
-  });
+  await step(
+    "webhook: the URL goes to the owner only, and only the owner makes a new secret and its URL token",
+    async () => {
+      const graph: WorkflowGraph = {
+        nodes: [{ id: "hook", kind: "trigger", at: at(0), fields: { trigger: "webhook" } }, agentNode("agent", open)],
+        edges: [{ id: "edge", from: "hook", to: "agent", type: "text" }],
+        strokes: [],
+      };
+      const hook = await hostWorkflow("Webhook", graph);
+      const urlOf = (detail: JsonObject) =>
+        record(
+          list(detail.triggers, "triggers").find((row) => record(row, "trigger").nodeId === "hook"),
+          "trigger",
+        ).webhookUrl;
+      assert.equal(urlOf(await ok(WORKFLOWS_ROUTES.get, ownerToken, { workflowId: hook.id })), WEBHOOK_URL);
+      assert.equal(urlOf(await ok(WORKFLOWS_ROUTES.get, member, { workflowId: hook.id })), null);
+      const rotate = { workflowId: hook.id, nodeId: "hook" };
+      const denied = await refused(
+        WORKFLOWS_ROUTES.rotateWebhookSecret,
+        member,
+        rotate,
+        403,
+        "error.team.adminRequired",
+      );
+      const rotated = await ok(WORKFLOWS_ROUTES.rotateWebhookSecret, ownerToken, rotate);
+      assert.equal(rotated.secret, SECRET);
+      assert.equal(rotated.urlToken, URL_TOKEN);
+      return { ownerUrl: "shown", memberUrl: null, memberRotate: denied, ownerRotate: 200 };
+    },
+  );
 
   await step("run: a member's run crosses with its step output clipped to the wire limit", async () => {
     const started = await ok(WORKFLOWS_ROUTES.startRun, member, { workflowId: ids.open, requestId: requestId() });

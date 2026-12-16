@@ -2957,6 +2957,24 @@ export class MailboxStore {
     return this.#messageById(messageId)?.expectsReply !== false;
   }
 
+  taskHasSender(taskId: string, match: (memberId: string) => boolean) {
+    return this.#state.messages.some(
+      (message) => message.taskId === taskId && message.senderMember && match(message.senderMember.id),
+    );
+  }
+
+  deliveriesForMember(memberId: string) {
+    return this.#state.deliveries
+      .filter((delivery) => this.senderMember(delivery.messageId)?.id === memberId)
+      .map(({ id, recipientAgentId, turnId, status, createdAt }) => ({
+        id,
+        recipientAgentId,
+        turnId,
+        status,
+        createdAt,
+      }));
+  }
+
   senderMember(messageId: string): ConversationMessageSender | undefined {
     return this.#messageById(messageId)?.senderMember;
   }

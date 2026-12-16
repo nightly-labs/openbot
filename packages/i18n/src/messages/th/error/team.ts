@@ -77,6 +77,7 @@ export const messages = {
   "error.team.agentColorsUnsupported": "การเชื่อมต่อนี้ไม่รองรับสีของเอเจนต์",
   "error.team.agentVoicesUnsupported": "การเชื่อมต่อนี้ไม่รองรับเสียงของเอเจนต์",
   "error.team.voiceAudioUnsupported": "การเชื่อมต่อนี้ส่งเสียงที่บันทึกไปยังโมเดลไม่ได้",
+  "error.team.spokenMessagesUnsupported": "การเชื่อมต่อนี้ส่งข้อความจากการโทรด้วยเสียงไม่ได้",
   "error.team.chatColorsUnsupported": "การเชื่อมต่อนี้ไม่รองรับสีแชท",
   "error.team.routineRunPlaceUnsupported": "การเชื่อมต่อนี้ไม่สามารถเปลี่ยนตำแหน่งที่งานประจำทำงาน",
   "error.team.routinePauseReasonsUnsupported": "การเชื่อมต่อนี้ไม่สามารถแสดงเหตุผลที่งานประจำหยุดชั่วคราว",
@@ -97,6 +98,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "การเชื่อมต่อนี้ไม่รองรับโฟลเดอร์ซ้อนในโฟลเดอร์",
   "error.team.libraryFoldersUnsupported": "การเชื่อมต่อนี้ไม่รองรับโฟลเดอร์คลัง",
   "error.team.dashboardUnsupported": "การเชื่อมต่อนี้ไม่รองรับแดชบอร์ด",
+  "error.team.customWidgetsUnsupported": "การเชื่อมต่อนี้ไม่รองรับวิดเจ็ตหน้าจอโฮม",
   "error.team.dashboardPagesUnsupported": "การเชื่อมต่อนี้ไม่รองรับหน้าแดชบอร์ด",
   "error.team.workflowFoldersUnsupported": "การเชื่อมต่อนี้ไม่รองรับโฟลเดอร์เวิร์กโฟลว์",
   "error.team.agentNotificationLevelsUnsupported":
@@ -155,6 +157,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "การเชื่อมต่อนี้ไม่รองรับขนาดการบีบอัดของ Claude",
   "error.team.contextCompactionSizesUnsupported": "การเชื่อมต่อนี้ไม่รองรับขนาดการบีบอัดของผู้ให้บริการนี้",
   "error.team.cacheExpiryCompactionUnsupported": "การเชื่อมต่อนี้ไม่รองรับการบีบอัดก่อนแคชหมดอายุ",
+  "error.team.backgroundCompactionUnsupported": "การเชื่อมต่อนี้ไม่รองรับการบีบอัดเบื้องหลัง",
   "error.team.promptSuggestionsUnsupported": "การเชื่อมต่อนี้ไม่รองรับการแนะนำข้อความถัดไป",
   "error.team.mediaApprovalCreditsUnsupported": "การเชื่อมต่อนี้ไม่รองรับขีดจำกัดการอนุมัติเครดิต",
   "error.team.mediaApprovalCreditsInvalid": "ป้อนจำนวนเครดิตเป็นจำนวนเต็มตั้งแต่ 0 ถึง 100,000",

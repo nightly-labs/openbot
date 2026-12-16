@@ -48,11 +48,33 @@ export const USER_LANGUAGE_LINE =
 
 export const REPLY_LANGUAGE_START = "<openbot_reply_language>";
 
-export const COMPACTION_LANGUAGE_REMINDER = [
-  REPLY_LANGUAGE_START,
-  `Your context was summarized. ${USER_LANGUAGE_LINE} Do not use the summary's language.`,
-  "</openbot_reply_language>",
-].join("\n");
+const USER_LANGUAGE_SAMPLE_CHARACTERS = 160;
+
+export function isLanguageSample(text: string): boolean {
+  const trimmed = text.trim();
+  return trimmed.length > 0 && !trimmed.startsWith("/");
+}
+
+export function userLanguageSample(text: string): string {
+  return Array.from(text.replace(/[<>]/gu, " ").replace(/\s+/gu, " ").trim())
+    .slice(0, USER_LANGUAGE_SAMPLE_CHARACTERS)
+    .join("");
+}
+
+export function compactionLanguageReminder(sample: string | undefined): string {
+  return [
+    REPLY_LANGUAGE_START,
+    `Your context was summarized. ${USER_LANGUAGE_LINE} Do not use the summary's language.`,
+    ...(sample
+      ? [
+          `The user's latest message started: ${JSON.stringify(sample)}. Unless your instructions name a reply language, write in the language of that message.`,
+        ]
+      : []),
+    "</openbot_reply_language>",
+  ].join("\n");
+}
+
+export const COMPACTION_LANGUAGE_REMINDER = compactionLanguageReminder(undefined);
 
 export const OPENBOT_REPLY_LANGUAGE_RULE =
   "Write all user text, also after tool results, OpenBot notes, or teammate messages, in your instructions' reply language, else the user's chat language, else your earlier language.";

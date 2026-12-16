@@ -14,6 +14,7 @@ const STEP_MS = 5_000;
 
 interface FlowProps {
   startOpen?: boolean;
+  deliveryPending?: boolean;
   failFirstTry?: boolean;
   serverLimit?: number;
   licenseOffer?: { used: number; trialEnd?: number };
@@ -110,7 +111,8 @@ function AddServerFlow(props: FlowProps) {
         <AddServerDialog
           plans={PLANS}
           recommendedPlan="standard"
-          setupStatus={setupStatus()}
+          setupStatus={props.deliveryPending ? "delivery" : setupStatus()}
+          resume={props.deliveryPending ? { serverId: "custom", name: "Cloud server" } : undefined}
           serverLimit={props.serverLimit}
           licenseOffer={props.licenseOffer}
           onManageServers={() => setManageNote(true)}
@@ -194,6 +196,10 @@ export const DialogOpen: Story = {
 
 export const InBrowser: Story = {
   render: () => <AddServerFlow startOpen browser />,
+};
+
+export const CustomDelivery: Story = {
+  render: () => <AddServerFlow startOpen deliveryPending />,
 };
 
 export const SetupFails: Story = {

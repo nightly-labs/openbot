@@ -1,4 +1,5 @@
 import { MASKED_WEBHOOK_SECRET } from "@openbot/contracts/event-filter-value";
+import { webhookUrlWithToken } from "@openbot/contracts/signal-protocol/webhook-route";
 import {
   Bot,
   Button,
@@ -58,8 +59,16 @@ export interface RoutineWebhookAgentSecret {
   give: () => Promise<void>;
 }
 
+export function routineWebhookSecretUrl(
+  url: string | null | undefined,
+  urlToken: string | null | undefined,
+): string | null {
+  return url && urlToken ? webhookUrlWithToken(url, urlToken) : null;
+}
+
 export interface RoutineWebhookSecretFieldProps {
   secret: string | null;
+  secretUrl?: string | null | undefined;
   onSecretDismiss: () => void;
   onRegenerateSecret: () => Promise<void>;
   onUseSenderSecret?: ((secret: string) => Promise<void>) | undefined;
@@ -201,6 +210,30 @@ export function RoutineWebhookSecretField(props: RoutineWebhookSecretFieldProps)
           </Show>
         </span>
       </div>
+      <Show when={props.secret ? props.secretUrl : null}>
+        {(secretUrl) => (
+          <>
+            <div class="routine-webhook-field">
+              <span class="routine-webhook-label">{t("routine.webhook.secretUrl")}</span>
+              <code class="routine-webhook-value routine-webhook-secret" title={secretUrl()}>
+                {secretUrl().replace(/^https:\/\//, "")}
+              </code>
+              <span class="routine-webhook-actions">
+                <CopyButton
+                  value={secretUrl()}
+                  label={t("routine.webhook.copySecretUrl")}
+                  copiedLabel={t("common.copied")}
+                  iconOnly
+                  onCopy={() => props.onCopy?.()}
+                />
+              </span>
+            </div>
+            <Text variant="caption" tone="muted" class="routine-webhook-note">
+              {t("routine.webhook.secretUrlHint")}
+            </Text>
+          </>
+        )}
+      </Show>
       <Show when={props.secret}>
         <div class="routine-webhook-note routine-webhook-secret-note">
           <Text variant="caption" tone="warning">
@@ -290,6 +323,7 @@ export interface RoutineWebhookEndpointProps {
   url: string | null;
   connected: boolean | null;
   secret: string | null;
+  urlToken?: string | undefined;
   onSecretDismiss: () => void;
   onRegenerateSecret: () => Promise<void>;
   onUseSenderSecret?: ((secret: string) => Promise<void>) | undefined;
@@ -308,6 +342,7 @@ export function RoutineWebhookEndpoint(props: RoutineWebhookEndpointProps) {
       </Show>
       <RoutineWebhookSecretField
         secret={props.secret}
+        secretUrl={routineWebhookSecretUrl(props.url, props.urlToken)}
         onSecretDismiss={props.onSecretDismiss}
         onRegenerateSecret={props.onRegenerateSecret}
         onUseSenderSecret={props.onUseSenderSecret}

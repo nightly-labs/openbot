@@ -47,6 +47,7 @@ interface ProbeResult {
   hostD1: D1Call[];
   hostDisplay: boolean;
   hostDbRows?: { hosts: number; memberships: number; sessions: number };
+  listingCalls?: { reads: number; fills: number };
 }
 
 function tokenHash(token: string): string {
@@ -294,7 +295,7 @@ interface MeasuredModes {
 
 interface SessionsReport {
   tickets?: MeasuredModes & { sessions: number; ticketsPerMode: number; simulatedMinutes: number };
-  hostList?: MeasuredModes & { hosts: number; callsPerMode: number };
+  hostList?: MeasuredModes & { hosts: number; callsPerMode: number; objectListings: { reads: number; fills: number } };
   validateBatch?: MeasuredModes & { claims: number; callsPerMode: number };
   revocation?: Partial<Record<Mode, RevocationDetail>>;
 }
@@ -402,21 +403,28 @@ try {
 
   const listCounts = { off: counter(), read: counter() };
   const listMismatches: unknown[] = [];
+  const objectListings = { reads: 0, fills: 0 };
   for (let index = 0; index < 10; index += 1) {
     const off = await listHosts("off");
     const read = await listHosts("read");
     count(listCounts.off, off);
     count(listCounts.read, read);
+    objectListings.reads += read.listingCalls?.reads ?? 1;
+    objectListings.fills += read.listingCalls?.fills ?? 1;
     if (!off.ok || off.hosts?.length !== LIST_HOSTS.length || !same(off, read)) {
       listMismatches.push({ index, off: answer(off), read: answer(read) });
     }
     clock.now += 30_000;
   }
-  report.hostList = { hosts: LIST_HOSTS.length, callsPerMode: listCounts.read.calls, ...listCounts };
+  report.hostList = { hosts: LIST_HOSTS.length, callsPerMode: listCounts.read.calls, ...listCounts, objectListings };
   check(
-    "host list of 5 hosts, 10 calls: flag read gives the same answer and reads fewer D1 rows than flag off",
-    listMismatches.length === 0 && listCounts.read.rowsRead < listCounts.off.rowsRead,
-    { ...listCounts, mismatches: listMismatches },
+    "host list of 5 hosts, 10 calls: flag read gives the same answer as flag off, with no more D1 rows or primary queries, and makes no HostState listing read or fill",
+    listMismatches.length === 0 &&
+      listCounts.read.rowsRead <= listCounts.off.rowsRead &&
+      listCounts.read.primary <= listCounts.off.primary &&
+      objectListings.reads === 0 &&
+      objectListings.fills === 0,
+    { ...listCounts, objectListings, mismatches: listMismatches },
   );
 
   const batchClaims = [
@@ -816,10 +824,7 @@ try {
     { before: limits(licenseBefore), read: limits(licenseRead), off: limits(licenseOff) },
   );
 
-  const listingReads = (result: ProbeResult) =>
-    result.d1.filter((call) => call.sql.includes("AS key_handovers")).map((call) => call.session);
   const listerSession = await startSession("read", LISTER, LIST_HOSTS[0] ?? "h-list-0");
-  const listedBeforeEnd = await listHosts("read");
   const listerEnd = await call("read", { op: "end-session", userId: LISTER, sessionId: listerSession.sessionId });
   const listedAfterEnd = await listHosts("read");
   const listedOff = await listHosts("off");
@@ -829,17 +834,30 @@ try {
     sessionId: listerSession.sessionId,
   });
   check(
-    "flag read: a session end keeps the listing copy, so the next host list reads no listing from D1, and the ended session is refused",
-    listedBeforeEnd.ok &&
-      listerEnd.ok &&
-      listedAfterEnd.ok &&
-      same(listedOff, listedAfterEnd) &&
-      listingReads(listedAfterEnd).length === 0 &&
-      listerOpen.open === false,
+    "flag read: after a session end, the host list equals flag off and the ended session is refused",
+    listerEnd.ok && listedAfterEnd.ok && same(listedOff, listedAfterEnd) && listerOpen.open === false,
+    { endedOpen: listerOpen.open ?? null },
+  );
+
+  const listingCalls = (result: ProbeResult) => result.listingCalls ?? { reads: -1, fills: -1 };
+  const readList = await listHosts("read");
+  const readLicenseChange = await call("read", { op: "license-changed", ownerUserId: OWNER.id, users: 5 });
+  const readListAfter = await listHosts("read");
+  const offListAfter = await listHosts("off");
+  check(
+    "flag read: the host list makes no HostState listing read or fill, and shows a license change at once",
+    readList.ok &&
+      listingCalls(readList).reads === 0 &&
+      listingCalls(readList).fills === 0 &&
+      readLicenseChange.ok &&
+      same(offListAfter, readListAfter) &&
+      listingCalls(readListAfter).reads === 0 &&
+      JSON.stringify(limits(readList)) !== JSON.stringify(limits(readListAfter)),
     {
-      listingReadsBefore: listingReads(listedBeforeEnd),
-      listingReadsAfter: listingReads(listedAfterEnd),
-      endedOpen: listerOpen.open ?? null,
+      listing: listingCalls(readList),
+      listingAfter: listingCalls(readListAfter),
+      limitsBefore: limits(readList),
+      limitsAfter: limits(readListAfter),
     },
   );
 } finally {

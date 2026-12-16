@@ -199,6 +199,7 @@ export const messages = {
   "composer.compaction.estimated": "التقدم التقديري",
   "composer.context.noAuto": "لا يضغط هذا الوكيل سياقه.",
   "composer.context.lastCompaction": "آخر ضغط: {before} ← {after} رمز",
+  "composer.context.newChatHint": "لمهمة جديدة، ابدأ دردشة جديدة. عندها يبدأ الوكيل من جديد، لا من ملخص.",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
   "composer.newChat.action": "دردشة جديدة",
   "composer.context.compact": "الضغط الآن",

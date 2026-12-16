@@ -80,6 +80,7 @@ export const messages = {
   "error.team.agentColorsUnsupported": "هذا الاتصال لا يدعم ألوان الوكلاء.",
   "error.team.agentVoicesUnsupported": "هذا الاتصال لا يدعم أصوات الوكلاء.",
   "error.team.voiceAudioUnsupported": "لا يمكن لهذا الاتصال إرسال التسجيلات الصوتية إلى النماذج.",
+  "error.team.spokenMessagesUnsupported": "لا يمكن لهذا الاتصال إرسال رسائل من مكالمة صوتية.",
   "error.team.chatColorsUnsupported": "ألوان الدردشة غير مدعومة في هذا الاتصال.",
   "error.team.routineRunPlaceUnsupported": "لا يمكن لهذا الاتصال تغيير مكان تشغيل المهمة الدورية.",
   "error.team.routinePauseReasonsUnsupported": "لا يمكن لهذا الاتصال عرض سبب إيقاف المهمة الدورية مؤقتًا.",
@@ -100,6 +101,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "المجلدات داخل المجلدات غير مدعومة في هذا الاتصال.",
   "error.team.libraryFoldersUnsupported": "مجلدات المكتبة غير مدعومة في هذا الاتصال.",
   "error.team.dashboardUnsupported": "لوحة المعلومات غير مدعومة في هذا الاتصال.",
+  "error.team.customWidgetsUnsupported": "هذا الاتصال لا يدعم أدوات الشاشة الرئيسية.",
   "error.team.dashboardPagesUnsupported": "صفحات لوحة المعلومات غير مدعومة في هذا الاتصال.",
   "error.team.workflowFoldersUnsupported": "لا يدعم هذا الاتصال مجلدات مسارات العمل.",
   "error.team.agentNotificationLevelsUnsupported":
@@ -156,6 +158,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "هذا الاتصال لا يدعم حجم ضغط Claude.",
   "error.team.contextCompactionSizesUnsupported": "هذا الاتصال لا يدعم حجم الضغط لهذا المزود.",
   "error.team.cacheExpiryCompactionUnsupported": "هذا الاتصال لا يدعم الضغط قبل انتهاء ذاكرة التخزين المؤقت.",
+  "error.team.backgroundCompactionUnsupported": "هذا الاتصال لا يدعم الضغط في الخلفية.",
   "error.team.promptSuggestionsUnsupported": "هذا الاتصال لا يدعم اقتراحات الرسالة التالية.",
   "error.team.mediaApprovalCreditsUnsupported": "هذا الاتصال لا يدعم حد الموافقة على الأرصدة.",
   "error.team.mediaApprovalCreditsInvalid": "أدخل عددًا صحيحًا من الأرصدة من 0 إلى 100,000.",

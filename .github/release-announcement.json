@@ -1,10 +1,10 @@
 {
-  "version": "0.89.0",
+  "version": "0.90.0",
   "highlights": [
-    "Update your joined server to 0.89.0 to use the new server features.",
-    "Ask an agent about part of your screen: press Option+Space on Mac or Alt+Q on Windows or Linux and select an area.",
-    "Ask an agent to make a Dashboard page with numbers, charts, tables and buttons, and publish it to the web.",
-    "After a Claude or Codex agent replies, press Tab to use its suggested next message.",
-    "Joined servers connect and reconnect faster, and send less data."
+    "Update your joined server to 0.90.0 to use the new server features.",
+    "Ask an agent to read, sort and answer the mail on your Email page. You confirm each email before it is sent.",
+    "Make a workflow that starts on a new email and saves a draft reply for you to check.",
+    "Let agents on a joined server use your own computer: turn on Share this computer with agents in Server Settings > General.",
+    "Agents keep background work in their own threads, and the answer of a thread shows in the main chat at once."
   ]
 }

@@ -5,16 +5,13 @@ import type { SidebarPinnedItem } from "./sidebar-pins";
 import { useSidebarScope } from "./sidebar-scope";
 
 export function SidebarFolderPinItem(itemProps: { item: SidebarPinnedItem }) {
-  const { chatIsFolderPinned, customSectionById, props } = useSidebarScope();
+  const { chatIsFolderPinned, customSectionById, props, setMenuPin } = useSidebarScope();
   const { t } = useText();
   const pinned = () => chatIsFolderPinned(itemProps.item);
   const inFolder = () => customSectionById().has(props.layout.agentAssignments[itemProps.item.id] ?? "");
   return (
     <Show when={props.onFolderPin && props.onFolderUnpin && inFolder()}>
-      <ContextMenu.Item
-        data-cuelume-tap="toggle"
-        onSelect={() => (pinned() ? props.onFolderUnpin?.(itemProps.item) : props.onFolderPin?.(itemProps.item))}
-      >
+      <ContextMenu.Item data-cuelume-tap="toggle" onSelect={() => setMenuPin(itemProps.item, !pinned(), "folder")}>
         <Show when={pinned()} fallback={<Pin class="agent-context-icon size-4" aria-hidden="true" />}>
           <PinOff class="agent-context-icon size-4" aria-hidden="true" />
         </Show>

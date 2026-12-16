@@ -233,6 +233,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "سر التوقيع، مخفي",
   "mobile.agent.webhook.secretOnce": "انسخ هذا السر الآن. لن يظهر مرة أخرى.",
   "mobile.agent.webhook.copySecret": "نسخ السر",
+  "mobile.agent.webhook.secretUrl": "الرابط مع السر",
+  "mobile.agent.webhook.copySecretUrl": "نسخ الرابط مع السر",
+  "mobile.agent.webhook.secretUrlHint":
+    "أعطِ هذا الرابط لمرسل لا يمكنه إنشاء توقيع OpenBot، مثل Tally أو Gumroad. يقبل أي نص JSON أو نص نموذج (form).",
   "mobile.agent.webhook.copyFailed": "تعذّر النسخ. حاول مرة أخرى.",
   "mobile.agent.webhook.rotate": "إعادة إنشاء سر التوقيع",
   "mobile.agent.webhook.events": "الأحداث",
@@ -343,6 +347,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "حدّث OpenBot لاستخدام {name}",
   "mobile.agent.runtime.hostDefault": "الإعداد الافتراضي للمضيف",
   "mobile.agent.runtime.provider": "المزوّد",
+  "mobile.agent.runtime.customProvider": "مخصص",
   "mobile.agent.runtime.account": "الحساب",
   "mobile.agent.runtime.accountNumbered": "الحساب {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "مفتاح API {number}",
@@ -451,6 +456,8 @@ export const messages = {
   "mobile.agent.browserProfile.movedNote":
     "تبقى عمليات تسجيل الدخول إلى المواقع في ملف التعريف القديم. يجب أن يسجّل الوكيل الدخول إلى هذه المواقع مرة أخرى.",
   "mobile.agent.browserProfile.saveFailed": "تعذّر على OpenBot تغيير ملف تعريف المتصفح للوكيل.",
+  "mobile.agent.emailSend.label": "إرسال البريد دون سؤال",
+  "mobile.agent.emailSend.footer": "يرسل الوكيل البريد من حساباتك دون بطاقة تأكيد. ترى كل رسالة مرسلة في الدردشة.",
   "mobile.agent.planCard.label": "عرض الخطة قبل المهام الطويلة",
   "mobile.agent.planCard.footer": "قبل مهمة طويلة، يعرض الوكيل خطته. يبدأ بعد 10 ث، أو عندما تضغط «بدء».",
   "mobile.agent.memorySource.title": "الذاكرة",

@@ -2,6 +2,16 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/channel";
 
 export const messages = {
+  "mobile.channel.retry.when": "Aucune réponse de l’agent",
+  "mobile.channel.retry.wait": "M’attendre",
+  "mobile.channel.retry.backup": "Réessayer jusqu’à 3 fois, puis utiliser un modèle de secours",
+  "mobile.channel.retry.lead": "Réessayer jusqu’à 3 fois, puis confier la tâche au responsable du canal",
+  "mobile.channel.retry.now": "Réessayer maintenant",
+  "mobile.channel.retry.pause": "Suspendre",
+  "mobile.channel.retry.all": "Tout reprendre",
+  "mobile.channel.retry.pauseAll": "Suspendre tous les essais",
+  "mobile.channel.retry.settings": "Paramètres des essais",
+  "mobile.channel.retry.cost": "Un seul nouvel essai si le tour coûte plus de 0,25 USD.",
   "mobile.channel.route.info": "Infos",
   "mobile.channel.route.memories": "Souvenirs",
   "mobile.channel.route.memory": "Souvenir",
@@ -23,6 +33,10 @@ export const messages = {
   "mobile.channel.task.resume": "Reprendre",
   "mobile.channel.task.reassign": "Réattribuer",
   "mobile.channel.task.cancel": "Annuler la tâche",
+  "mobile.channel.task.assignmentLoop":
+    "{names} se sont passé cette tâche trop de fois. Elle a été arrêtée pour éviter une boucle.",
+  "mobile.channel.task.assignmentLoopMembers":
+    "Les membres se sont passé cette tâche trop de fois. Elle a été arrêtée pour éviter une boucle.",
   "mobile.channel.actions.historyStale":
     "La tâche a été modifiée, mais l’historique de la discussion n’a pas pu être actualisé.",
   "mobile.channel.actions.refreshFailed": "Impossible d’actualiser l’historique de la tâche. Réessayez.",

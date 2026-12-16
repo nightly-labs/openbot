@@ -113,8 +113,7 @@ const IDLE_GREETING_BACKS: Record<IdleGreetingEmoji, string | undefined> = {
 };
 const IDLE_GREETING_INTERVAL = 8_000;
 const QUESTION_SWAP_EXIT_DURATION = 200;
-const QUESTION_SWAP_ENTER_DURATION = 320;
-const QUESTION_SWAP_BLUR = 6;
+const QUESTION_SWAP_ENTER_DURATION = 160;
 const QUESTION_SWAP_MIDPOINT_OPACITY = 0.55;
 const OPENBOT_COMPACT_HOVER_MOTION = {
   leadingScale: 1.22,
@@ -122,7 +121,7 @@ const OPENBOT_COMPACT_HOVER_MOTION = {
   outwardTranslateX: 10,
   translateY: 4,
 } as const;
-const QUESTION_PROGRESS_DURATION = 300;
+const QUESTION_PROGRESS_DURATION = 200;
 const QUESTION_PROGRESS_BLUR = 2;
 const COMPACT_LEADING_SIZE = 20;
 const STATUS_COMPACT_BASE_WIDTH = { notch: 412, island: 280 } as const;
@@ -1307,24 +1306,25 @@ function QuestionContent(props: {
   const [questionIndex, setQuestionIndex] = createSignal(0);
   const [answers, setAnswers] = createSignal<Record<string, string[]>>({});
   const [picks, setPicks] = createSignal<Record<string, string[]>>({});
-  const [questionTransitioning, setQuestionTransitioning] = createSignal(false);
   let questionPrompt: HTMLSpanElement | undefined;
   let questionStep: HTMLDivElement | undefined;
   let questionAnimations: Animation[] = [];
-  let questionDisposed = false;
-  let questionTransitionVersion = 0;
-  createEffect(
-    () => `${props.item.requestId}:${props.item.questions.map((question) => question.id).join(",")}`,
-    () => {
-      questionTransitionVersion += 1;
-      cancelQuestionAnimations();
-      clearQuestionHidden(questionTransitionElements());
-      setQuestionTransitioning(false);
-      setQuestionIndex(0);
-      setAnswers({});
-      setPicks({});
-    },
+  let pendingAnswer: symbol | undefined;
+  const requestKey = createMemo(() =>
+    JSON.stringify([
+      props.serverId,
+      props.item.agent.id,
+      props.item.requestId,
+      props.item.questions.map((question) => question.id),
+    ]),
   );
+  createEffect(requestKey, () => {
+    resetSubmission();
+    setQuestionIndex(0);
+    setAnswers({});
+    setPicks({});
+  });
+  onCleanup(resetSubmission);
   const questions = () => props.item.questions;
   const directAnswerAvailable = createMemo(
     () =>
@@ -1369,7 +1369,7 @@ function QuestionContent(props: {
 
   function togglePick(label: string): void {
     const question = currentQuestion();
-    if (!question || questionTransitioning()) return;
+    if (!question || pendingAnswer) return;
     const picked = picks()[question.id] ?? [];
     setPicks({
       ...picks(),
@@ -1390,73 +1390,68 @@ function QuestionContent(props: {
     return labels.length > 0 ? submitAnswer(question, labels) : false;
   }
 
-  function submitAnswer(question: DynamicIslandQuestionItem, answer: string[]): boolean | Promise<boolean> | undefined {
-    if (!(directAnswerAvailable() || typedAnswerAvailable()) || questionTransitioning()) return false;
+  async function submitAnswer(question: DynamicIslandQuestionItem, answer: string[]): Promise<boolean> {
+    if (!(directAnswerAvailable() || typedAnswerAvailable()) || pendingAnswer) return false;
+    const submission = Symbol();
+    pendingAnswer = submission;
     const nextAnswers = { ...answers(), [question.id]: answer };
     if (questionIndex() < questions().length - 1) {
       props.onHaptic?.();
-      void showNextQuestion(nextAnswers);
-      return;
-    }
-    return props.onAction({
-      type: "answer-prompt",
-      serverId: props.serverId,
-      agentId: props.item.agent.id,
-      requestId: props.item.requestId,
-      answers: nextAnswers,
-    });
-  }
-
-  async function showNextQuestion(nextAnswers: Record<string, string[]>): Promise<void> {
-    const elements = questionTransitionElements();
-    if (elements.length === 0) {
+      animateQuestion("exit");
+      if (questionAnimations.length > 0) await waitForAnimations(questionAnimations);
+      if (pendingAnswer !== submission) return false;
       setAnswers(nextAnswers);
       setQuestionIndex((index) => index + 1);
-      return;
+      pendingAnswer = undefined;
+      animateQuestion("enter");
+      return true;
     }
-
-    setQuestionTransitioning(true);
-    const transitionVersion = ++questionTransitionVersion;
-    const exitAnimations = animateQuestionElements(elements, "exit");
-    if (!exitAnimations) {
-      setAnswers(nextAnswers);
-      setQuestionIndex((index) => index + 1);
-      setQuestionTransitioning(false);
-      return;
+    let sent = false;
+    try {
+      sent =
+        (await props.onAction({
+          type: "answer-prompt",
+          serverId: props.serverId,
+          agentId: props.item.agent.id,
+          requestId: props.item.requestId,
+          answers: nextAnswers,
+        })) !== false;
+      return sent;
+    } finally {
+      if (!sent && pendingAnswer === submission) pendingAnswer = undefined;
     }
-    questionAnimations = exitAnimations;
-    await waitForAnimations(questionAnimations);
-    if (questionDisposed || transitionVersion !== questionTransitionVersion) return;
-    setQuestionHidden(elements);
-    cancelQuestionAnimations();
-    setAnswers(nextAnswers);
-    setQuestionIndex((index) => index + 1);
-    await nextAnimationFrame();
-    if (questionDisposed || transitionVersion !== questionTransitionVersion) return;
-    questionAnimations = animateQuestionElements(elements, "enter") ?? [];
-    await waitForAnimations(questionAnimations);
-    if (questionDisposed || transitionVersion !== questionTransitionVersion) return;
-    clearQuestionHidden(elements);
-    cancelQuestionAnimations();
-    setQuestionTransitioning(false);
   }
 
-  function questionTransitionElements(): HTMLElement[] {
-    const elements: Array<HTMLElement | undefined> = [questionPrompt, questionStep];
-    return elements.filter((element): element is HTMLElement => element !== undefined);
+  function animateQuestion(phase: "exit" | "enter"): void {
+    const previous = questionAnimations;
+    questionAnimations = [];
+    if (!prefersReducedMotion()) {
+      const entering = phase === "enter";
+      for (const element of [questionPrompt, questionStep]) {
+        if (!element?.animate) continue;
+        questionAnimations.push(
+          element.animate(
+            [
+              { opacity: entering ? QUESTION_SWAP_MIDPOINT_OPACITY : getComputedStyle(element).opacity },
+              { opacity: entering ? 1 : QUESTION_SWAP_MIDPOINT_OPACITY },
+            ],
+            {
+              duration: entering ? QUESTION_SWAP_ENTER_DURATION : QUESTION_SWAP_EXIT_DURATION,
+              easing: entering ? "cubic-bezier(0.22, 1, 0.36, 1)" : "cubic-bezier(0.4, 0, 0.6, 1)",
+              fill: entering ? "none" : "forwards",
+            },
+          ),
+        );
+      }
+    }
+    for (const animation of previous) animation.cancel();
   }
 
-  function cancelQuestionAnimations(): void {
+  function resetSubmission(): void {
+    pendingAnswer = undefined;
     for (const animation of questionAnimations) animation.cancel();
     questionAnimations = [];
   }
-
-  onCleanup(() => {
-    questionDisposed = true;
-    questionTransitionVersion += 1;
-    cancelQuestionAnimations();
-    clearQuestionHidden(questionTransitionElements());
-  });
 
   return (
     <div class="dynamic-island-surface-panel dynamic-island-surface-question-panel">
@@ -1630,7 +1625,6 @@ function QuestionProgress(props: { current: number; total: number }): JSX.Elemen
   let stack: HTMLSpanElement | undefined;
   let currentDigit: HTMLSpanElement | undefined;
   let outgoingDigit: HTMLSpanElement | undefined;
-  let previous = props.current;
   let transitionVersion = 0;
   let animations: Animation[] = [];
 
@@ -1643,13 +1637,12 @@ function QuestionProgress(props: { current: number; total: number }): JSX.Elemen
 
   createEffect(
     () => props.current,
-    (current) => {
-      const outgoing = previous;
-      previous = current;
-      if (current === outgoing || !stack || !currentDigit) return;
+    (current, outgoing) => {
+      if (outgoing === undefined || current === outgoing || !stack || !currentDigit) return;
 
       const version = ++transitionVersion;
       cancelTransition();
+      if (prefersReducedMotion()) return;
       const direction = current > outgoing ? 1 : -1;
       outgoingDigit = document.createElement("span");
       outgoingDigit.className = "dynamic-island-surface-question-progress-digit is-outgoing";
@@ -1722,54 +1715,6 @@ function QuestionProgress(props: { current: number; total: number }): JSX.Elemen
       <span aria-hidden="true"> / {props.total}</span>
     </span>
   );
-}
-
-type QuestionSwapPhase = "exit" | "enter";
-
-function animateQuestionElements(elements: HTMLElement[], phase: QuestionSwapPhase): Animation[] | undefined {
-  const entering = phase === "enter";
-  const hiddenFrame: Keyframe = {
-    opacity: QUESTION_SWAP_MIDPOINT_OPACITY,
-    filter: `blur(${QUESTION_SWAP_BLUR}px)`,
-    transform: "none",
-  };
-  const visibleFrame: Keyframe = { opacity: 1, filter: "blur(0px)", transform: "none" };
-  const animations: Animation[] = [];
-  for (const element of elements) {
-    const animate = element.animate?.bind(element);
-    if (!animate) {
-      for (const animation of animations) animation.cancel();
-      return undefined;
-    }
-    animations.push(
-      animate(entering ? [hiddenFrame, visibleFrame] : [visibleFrame, hiddenFrame], {
-        duration: entering ? QUESTION_SWAP_ENTER_DURATION : QUESTION_SWAP_EXIT_DURATION,
-        easing: entering ? "cubic-bezier(0.22, 1, 0.36, 1)" : "cubic-bezier(0.4, 0, 0.6, 1)",
-        fill: "both",
-      }),
-    );
-  }
-  return animations;
-}
-
-function setQuestionHidden(elements: HTMLElement[]): void {
-  for (const element of elements) {
-    element.style.opacity = String(QUESTION_SWAP_MIDPOINT_OPACITY);
-    element.style.filter = `blur(${QUESTION_SWAP_BLUR}px)`;
-    element.style.transform = "none";
-  }
-}
-
-function clearQuestionHidden(elements: HTMLElement[]): void {
-  for (const element of elements) {
-    element.style.removeProperty("opacity");
-    element.style.removeProperty("filter");
-    element.style.removeProperty("transform");
-  }
-}
-
-function nextAnimationFrame(): Promise<void> {
-  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
 
 function ApprovalContext(props: { item: DynamicIslandApprovalItem }): JSX.Element {
