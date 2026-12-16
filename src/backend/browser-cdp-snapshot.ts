@@ -1030,7 +1030,7 @@ export function fallbackRole(node: CdpResult): string {
   if (attributes.type === "radio") return "radio";
   if (attributes.type === "range") return "slider";
   if (attributes.type === "number") return "spinbutton";
-  if (["button", "submit", "reset", "image"].includes(attributes.type ?? "")) return "button";
+  if (["button", "submit", "reset", "image", "file"].includes(attributes.type?.toLowerCase() ?? "")) return "button";
   return "textbox";
 }
 
@@ -1040,7 +1040,14 @@ export function controlIdentity(
   visibleText: string,
 ): { role: string; name: string } {
   if (ax && ax.ignored !== true) {
-    return { role: axValue(ax.role).toLowerCase() || fallbackRole(node), name: axValue(ax.name).slice(0, 500) };
+    const axRole = axValue(ax.role).toLowerCase();
+    const attributes = nodeAttributes(node.attributes);
+    const fileInput = (stringValue(node.localName) || stringValue(node.nodeName)).toLowerCase() === "input" &&
+      attributes.type?.toLowerCase() === "file";
+    return {
+      role: fileInput && !ACTIONABLE_ROLES.has(axRole) ? "button" : axRole || fallbackRole(node),
+      name: axValue(ax.name).slice(0, 500),
+    };
   }
   const attributes = nodeAttributes(node.attributes);
   const role = fallbackRole(node);
