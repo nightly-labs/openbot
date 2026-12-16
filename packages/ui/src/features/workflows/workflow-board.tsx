@@ -128,6 +128,7 @@ export interface WfnResult {
   value: string;
   failed?: boolean;
   branch?: string;
+  inputShortened?: boolean;
 }
 
 export interface WfnPending {

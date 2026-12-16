@@ -677,6 +677,12 @@ export function ResultField(props: { id: string; running: boolean }) {
           </Show>
           <Show when={live()}>{(progress) => <LiveProgress id={props.id} progress={progress()} />}</Show>
         </div>
+        <Show when={!props.running && board.shown(props.id)?.inputShortened}>
+          <p class="wfn-alert" data-tone="warning">
+            <TriangleAlert aria-hidden="true" />
+            <span class="wfn-alert-text">{t("workflow.node.result.inputShortened")}</span>
+          </p>
+        </Show>
       </Field>
     </Show>
   );
