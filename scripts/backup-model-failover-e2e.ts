@@ -44,6 +44,8 @@ const codexExecutable = join(root, "codex");
 const codexLog = join(root, "codex-turns.jsonl");
 const workLog = join(root, "work.jsonl");
 const CODEX_MODEL = defaultProviderModel("codex");
+const GROK_MODEL = "grok-4.6";
+const GROK_REQUEST_TIMEOUT_MS = 4_000;
 const PRIMARY: AgentModelId = defaultProviderModel("claude");
 const BACKUP: AgentModelId = PRIMARY === "claude-sonnet-5-5" ? "claude-opus-5-5" : "claude-sonnet-5-5";
 const PROVIDER_ERROR =
@@ -62,6 +64,10 @@ process.env.OPENBOT_CLAUDE_PATH = claudeExecutable;
 process.env.CLAUDE_CONFIG_DIR = defaultClaudeConfig;
 process.env.OPENBOT_CODEX_PATH = codexExecutable;
 process.env.CODEX_HOME = join(home, ".codex");
+const grokExecutable = join(root, "bin", "grok");
+const grokControl = join(root, "grok-control");
+const grokLog = join(root, "grok.jsonl");
+process.env.OPENBOT_GROK_PATH = grokExecutable;
 mkdirSync(home, { recursive: true });
 
 const { AgentService } = await import("../src/backend/agent-service");
@@ -73,6 +79,8 @@ const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const { ProviderAccountStore } = await import("../src/backend/agent/provider-account-store");
 const { importProviderHistory } = await import("../src/backend/provider-history-import");
+const { NO_PROVIDER_CREDENTIALS, requireProviderDriver } = await import("../src/backend/provider-drivers");
+const { installFakeAgent } = await import("./provider-fakes/host");
 
 const STAND_IN_CLAUDE = `#!/usr/bin/env node
 const fs = require("node:fs");
@@ -725,6 +733,7 @@ interface CodexTurn {
 
 await writeFile(claudeExecutable, STAND_IN_CLAUDE, { mode: 0o755 });
 await writeFile(codexExecutable, STAND_IN_CODEX, { mode: 0o755 });
+await installFakeAgent(grokExecutable, "grok-settings-hang", { FAKE_LOG: grokLog, FAKE_CONTROL: grokControl });
 failing([]);
 writeFileSync(usageWindowFile, "");
 const database = new OpenBotDatabase(userData);
@@ -740,9 +749,13 @@ function startService(providerAccounts?: InstanceType<typeof ProviderAccountStor
     browser,
     ...(providerAccounts ? { providerAccounts } : {}),
     preferredProvider: "claude",
-    offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "claude" && provider !== "codex"),
+    offProviders: AGENT_PROVIDERS.filter(
+      (provider) => provider !== "claude" && provider !== "codex" && provider !== "grok",
+    ),
     clientFactory: (provider, cli, _confinement, accountEnvironment) => {
       if (provider === "codex") return new CodexAppServerClient(cli.executable, 30000);
+      if (provider === "grok")
+        return requireProviderDriver("grok").createClient(cli, GROK_REQUEST_TIMEOUT_MS, NO_PROVIDER_CREDENTIALS);
       const client = new ClaudeStandIn(cli, accountEnvironment);
       clients.push(client);
       return client;
@@ -2720,6 +2733,57 @@ try {
     } finally {
       writeFileSync(usageWindowFile, "");
       writeFileSync(usageReadModeFile, "");
+    }
+  });
+
+  await check("a backup that does not answer before the turn passes the message to the next backup", async () => {
+    await restart();
+    writeFileSync(grokControl, "hang");
+    try {
+      const agent = await createCodex("Grok timeout", {
+        automatic: true,
+        order: [
+          { provider: "grok", model: GROK_MODEL },
+          { provider: "claude", model: PRIMARY },
+        ],
+      });
+      const since = events.length;
+      const before = turns().length;
+      const receipt = await runCauseEffect(
+        service.sendMessage({ agentId: agent.id, text: "usage-limited case:grok-timeout" }),
+      );
+      const deliveryId = receipt.deliveries[0]?.id;
+      assert.ok(deliveryId, "The message has a delivery.");
+      const status = await waitFor(
+        "the message to end",
+        () => {
+          const value = mailbox.getDelivery(deliveryId)?.delivery.status;
+          return value === "completed" || value === "failed" ? value : null;
+        },
+        GROK_REQUEST_TIMEOUT_MS + 20_000,
+      );
+      assert.equal(
+        status,
+        "completed",
+        `The message runs on the next backup: ${mailbox.getDelivery(deliveryId)?.delivery.error}`,
+      );
+      assert.ok(
+        readLog<{ event: string; hang?: boolean }>(grokLog).some(
+          (entry) => entry.event === "session/set_model" && entry.hang === true,
+        ),
+        "Grok got the message first and did not answer its model setting.",
+      );
+      assert.deepEqual(
+        turns()
+          .slice(before)
+          .map((turn) => turn.model),
+        [PRIMARY],
+      );
+      assert.equal(agentOf(agent.id).provider, "claude", "The agent stays on the backup that answered.");
+      assert.deepEqual(errorsFor(agent.id, since), [], "The message does not fail with the Grok timeout.");
+      return { status, provider: agentOf(agent.id).provider };
+    } finally {
+      writeFileSync(grokControl, "");
     }
   });
 
