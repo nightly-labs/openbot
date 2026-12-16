@@ -262,6 +262,7 @@ export function ThreadTabs(props: ThreadHeaderProps) {
         tab.style.transition = "";
         tab.style.transform = "";
       }
+      if (slides && ![...before.keys()].some((tab) => tab.getAnimations().length > 0)) markSoon();
       if (focused instanceof HTMLElement && focused !== document.activeElement) focused.focus();
     };
     move = (id, step) => {
@@ -431,6 +432,7 @@ export function ThreadTabs(props: ThreadHeaderProps) {
     element.addEventListener("focusin", markSoon);
     element.addEventListener("focusout", markSoon);
     element.addEventListener("transitionend", onTabSlid);
+    element.addEventListener("transitioncancel", onTabSlid);
     document.addEventListener("keydown", onTabKey, true);
     element.addEventListener("scroll", edges, { passive: true });
     element.addEventListener("pointerdown", onDragStart);
@@ -450,6 +452,7 @@ export function ThreadTabs(props: ThreadHeaderProps) {
       element.removeEventListener("focusin", markSoon);
       element.removeEventListener("focusout", markSoon);
       element.removeEventListener("transitionend", onTabSlid);
+      element.removeEventListener("transitioncancel", onTabSlid);
       document.removeEventListener("keydown", onTabKey, true);
       element.removeEventListener("scroll", edges);
       element.removeEventListener("pointerdown", onDragStart);
