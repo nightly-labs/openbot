@@ -219,6 +219,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "簽名金鑰，已隱藏",
   "mobile.agent.webhook.secretOnce": "請立即複製此金鑰。它不會再次顯示。",
   "mobile.agent.webhook.copySecret": "複製此金鑰",
+  "mobile.agent.webhook.secretUrl": "帶金鑰的 URL",
+  "mobile.agent.webhook.copySecretUrl": "複製帶金鑰的 URL",
+  "mobile.agent.webhook.secretUrlHint":
+    "請將此 URL 提供給無法生成 OpenBot 簽名的傳送方（如 Tally 或 Gumroad）。它接受任意 JSON 正文或表單正文。",
   "mobile.agent.webhook.copyFailed": "無法複製。請重試。",
   "mobile.agent.webhook.rotate": "重新生成簽名用金鑰",
   "mobile.agent.webhook.events": "事件",
@@ -762,7 +766,6 @@ export const messages = {
   "mobile.agent.instructionsFile.readFailed": "無法讀取指令檔案。",
   "mobile.agent.instructionsFile.loading": "正在載入指令檔案…",
   "mobile.agent.instructionsFile.unsupported": "此主機無法從遠端裝置編輯指令檔案。",
-  "mobile.agent.edit.offlineBody": "伺服器連線後即可更改。你的修改會保留到你關閉此頁面為止。",
   "mobile.agent.runtime.modelsFailed": "無法載入模型。",
   "mobile.agent.record.changeFailedTitle": "無法更改自動化任務",
   "mobile.agent.record.resultDestination.saveFailedTitle": "無法更改回答的傳送位置",

@@ -100,6 +100,7 @@ export const messages = defineMessages("error.team", {
   "error.team.sidebarFoldersUnsupported": "Folders in folders are not supported by this connection.",
   "error.team.libraryFoldersUnsupported": "Library folders are not supported by this connection.",
   "error.team.dashboardUnsupported": "The Dashboard is not supported by this connection.",
+  "error.team.customWidgetsUnsupported": "Home Screen widgets are not supported by this connection.",
   "error.team.dashboardPagesUnsupported": "Dashboard pages are not supported by this connection.",
   "error.team.workflowFoldersUnsupported": "Workflow folders are not supported by this connection.",
   "error.team.agentNotificationLevelsUnsupported":

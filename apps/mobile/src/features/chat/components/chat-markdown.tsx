@@ -72,7 +72,7 @@ import {
 import { plainMentionParts } from "../model/chat-mentions";
 import { storeCodePreview } from "../model/code-preview-store";
 import { isMessageFileLink, isMessageFileReference, messageLinkFilePath, webLink } from "../model/message-file-target";
-import { createReplyReveal, finishedReplyReveal } from "../model/reply-reveal";
+import { createReplyReveal, finishedReplyReveal, receivedTable } from "../model/reply-reveal";
 import { tableCsv } from "../model/table-copy";
 import { useSolidChatFill } from "./chat-bubble-fill";
 import { ChatCodeBlock } from "./chat-code-block";
@@ -790,10 +790,11 @@ function MarkdownTable({
   const [headerHeight, setHeaderHeight] = useState(0);
   const letterSize = CHAT_TEXT_STYLES[presentation.type].fontSize * presentation.fontScale;
   const characterWidth = letterSize * TABLE_CHARACTER_WIDTH;
+  const sizing = receivedTable(token);
   const contentWidths = useMemo(
     () =>
-      token.header.map((_, column) => {
-        const cells = [token.header, ...token.rows].map((row) => row[column]);
+      sizing.header.map((_, column) => {
+        const cells = [sizing.header, ...sizing.rows].map((row) => row[column]);
         const longest = Math.max(...cells.map((cell) => graphemes(decodeHtmlEntities(cell?.text ?? "")).length));
         const longestWordEms = Math.max(...cells.map(longestTableWordEms));
         return Math.min(
@@ -805,7 +806,7 @@ function MarkdownTable({
           ),
         );
       }),
-    [token, characterWidth, letterSize],
+    [sizing, characterWidth, letterSize],
   );
   const contentTotal = contentWidths.reduce((total, width) => total + width, 0);
   const grow = Math.max(1, (frameWidth - TABLE_INSET * 2) / Math.max(1, contentTotal));
@@ -1403,12 +1404,12 @@ export const ChatMarkdown = memo(function ChatMarkdown({
     () => (finished ? finishedReplyReveal(tokens) : createReplyReveal(tokens)),
     [tokens, finished],
   );
-  const { tokens: visibleTokens, playing } = useReplyPlayback(reveal, playback);
+  const { tokens: visibleTokens, playing, flushed } = useReplyPlayback(reveal, playback);
   const themeForeground = useThemeColor("foreground");
   const textColor = String(useCSSVariable("--openbot-text-primary"));
   const chipBackground = tone?.chip ?? withAlpha(textColor, "14");
   const codeColor = tone?.foreground ?? themeForeground;
-  const animateTail = (streaming || playing) && animationEnabled && textReveal;
+  const animateTail = (streaming || playing) && !flushed && animationEnabled && textReveal;
   const presentation = useMemo<TextPresentation>(
     () => ({
       selectable,

@@ -585,6 +585,7 @@ function ServerSettings() {
   const { selectServer } = useServerSelection();
   const { setPendingAgentSelection } = useServerSwitch();
   const { agentList, agentStatus } = useAgents();
+  const { sidebarLayout } = useSidebar();
   const { setupState, saveSetup } = useSetup();
   const { setSkillsMarketplaceOpen, setPendingPluginSlug, setPendingPluginConnect } = useSettings();
   const {
@@ -1067,7 +1068,10 @@ function ServerSettings() {
           providerEnvironment={{}}
           hostModelVisibility={{}}
           hostDefaultProvider={{}}
-          agentAccess={{ listAgents: () => appPort().agent.listAgents(server().id) }}
+          agentAccess={{
+            listAgents: () => appPort().agent.listAgents(server().id),
+            folders: () => (server().id === activeServer()?.id ? sidebarLayout() : undefined),
+          }}
           openbotMcp={appPort().agent}
           linkServers={servers}
           serverAudit={{ listAgents: () => appPort().agent.listAgents(server().id) }}

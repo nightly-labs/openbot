@@ -88,6 +88,7 @@ export function createDraftSlots(host: EmailHost, onSaved: (id: string) => void)
         from: content.from,
         to: [...content.to],
         cc: [...content.cc],
+        ...(content.bcc?.length ? { bcc: [...content.bcc] } : {}),
         subject: content.subject,
         text: content.text,
         replyTo: content.replyTo && plainRef(content.replyTo),

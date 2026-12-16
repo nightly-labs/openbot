@@ -1,3 +1,4 @@
+import { customWidgetEvent } from "@openbot/contracts/custom-widgets";
 import { feedbackRequest, feedbackSentIssue } from "@openbot/contracts/feedback";
 import { serverInstallEvent } from "@openbot/contracts/hosted-servers";
 import type { ConversationMessage, ConversationSearchPage, QueueDeliveryStatus } from "@openbot/contracts/ipc";
@@ -463,6 +464,9 @@ function chatActionMarker(
   if (settingLink) return { kind: "setting-link", settingId: settingLink.settingId, timestamp: message.createdAt };
   const googleAppsStop = googleAppsStopEvent(message);
   if (googleAppsStop) return { kind: "google-apps-stop", ...googleAppsStop, timestamp: message.createdAt };
+  const customWidget = customWidgetEvent(message);
+  if (customWidget)
+    return { kind: "custom-widget", action: customWidget.action, name: message.text, timestamp: message.createdAt };
   const dashboardPage = dashboardPageEvent(message);
   if (dashboardPage)
     return { kind: "dashboard-page", ...dashboardPage, title: message.text, timestamp: message.createdAt };

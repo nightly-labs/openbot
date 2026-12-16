@@ -20,7 +20,7 @@ credentials stay valid until you revoke them. A client can start paid work if it
    authorization headers and redirect locations out of logs and traces. Disable caching.
    Limit the request rate at the proxy. Use a firewall or private network to restrict
    who can reach the proxy when possible.
-4. As the server owner, create a grant in Server Settings. Check that the metadata
+4. As the server owner or an admin, create a grant in Server Settings. Check that the metadata
    at `https://mcp.example.org/.well-known/oauth-protected-resource/mcp` names the correct
    host and resource. Replace the example origin throughout this guide.
 

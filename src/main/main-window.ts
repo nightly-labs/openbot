@@ -64,6 +64,7 @@ import {
   keepPanelStationary,
   keepPanelThroughAppHide,
   preventPanelActivation,
+  showPanelWithoutAnimation,
 } from "./mac-panel-activation";
 import { frontSystemSettingsWindow, type SettingsWindow } from "./mac-system-settings-window";
 import {
@@ -921,6 +922,7 @@ export function createScreenAskWindow(bounds: Rectangle): BrowserWindow {
   window.setAlwaysOnTop(true, process.platform === "darwin" ? "screen-saver" : "normal");
   window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
   keepPanelStationary(window);
+  showPanelWithoutAnimation(window);
   window.setBounds(bounds, false);
   window.webContents.setZoomFactor(1);
   return window;

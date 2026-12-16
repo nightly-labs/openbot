@@ -1,4 +1,4 @@
-import type { ServerSummary } from "@openbot/contracts/ipc";
+import { canAdministerServer, type ServerSummary } from "@openbot/contracts/ipc";
 import { Alert, AlertContent, AlertDescription } from "@openbot/ui";
 import { type ServerLinkNode, type ServerLinkState, ServerLinks } from "@openbot/ui/features/servers/ServerLinks";
 import { useText } from "@openbot/ui/text";
@@ -13,8 +13,8 @@ function pairKey(first: string, second: string) {
   return [first, second].sort().join("|");
 }
 
-function ownedServer(server: LinkServer) {
-  return server.kind === "local" || server.role === "owner";
+function managedServer(server: LinkServer) {
+  return server.kind === "local" || canAdministerServer(server.role);
 }
 
 export function OpenBotMcpLinks(props: {
@@ -34,7 +34,7 @@ export function OpenBotMcpLinks(props: {
   }>({ hosts: {}, own: untrack(() => [...props.links]), pending: {}, busy: false, error: "" });
 
   const current = () => props.servers.find((server) => server.id === props.serverId);
-  const others = () => props.servers.filter((server) => server.id !== props.serverId && ownedServer(server));
+  const others = () => props.servers.filter((server) => server.id !== props.serverId && managedServer(server));
   const asleep = (server: LinkServer) => server.state === "offline";
   const hostOf = (serverId: string): string | null => {
     if (serverId === props.serverId) return props.hostId;

@@ -1,90 +1,32 @@
-import type { AppTranslate } from "@openbot/i18n";
+import type { WorkflowWebhookSecret } from "@openbot/contracts/ipc";
 import {
   type RoutineScheduleDraft,
   routineScheduleFromDraft,
   routineScheduleToDraft,
 } from "@openbot/team-client/routine-schedule-draft";
-import {
-  Button,
-  CalendarClock,
-  CopyButton,
-  MessageSquare,
-  MousePointerClick,
-  Play,
-  toast,
-  Webhook,
-  Zap,
-} from "@openbot/ui";
+import { Button, CopyButton, Play, toast, Zap } from "@openbot/ui";
 import { createSignal, Show, untrack } from "solid-js";
 import { useText } from "../../text";
 import { RoutineSchedulePicker } from "../conversation/RoutineSchedulePicker";
-import { RoutineWebhookSecretField } from "../conversation/RoutineWebhookEndpoint";
+import { RoutineWebhookSecretField, routineWebhookSecretUrl } from "../conversation/RoutineWebhookEndpoint";
 import { AnswerAction, AnswerProblems } from "./workflow-answer-parts";
 import { useBoard } from "./workflow-board";
-import { DISCORD_TRIGGER_DEFAULTS, DiscordIcon, DiscordTriggerRows } from "./workflow-discord-parts";
-import { EmailIcon, EmailTriggerRows, emailTriggerDefaults } from "./workflow-email-parts";
-import { GITHUB_TRIGGER_DEFAULTS, GitHubIcon, GitHubTriggerRows, useGitHubTriggerReady } from "./workflow-github-parts";
+import { DiscordTriggerRows } from "./workflow-discord-parts";
+import { EmailTriggerRows, emailTriggerDefaults } from "./workflow-email-parts";
+import { GitHubTriggerRows, useGitHubTriggerReady } from "./workflow-github-parts";
 import { knownTimeZone, localTimeZone, newTriggerSchedule, stableJson } from "./workflow-history";
-import { type Choice, NodeShell, NodeToolbar, oneOf, useField, useLocked, useStepRun } from "./workflow-node-parts";
+import { NodeShell, NodeToolbar, oneOf, useField, useLocked, useStepRun } from "./workflow-node-parts";
+import {
+  HOST_TYPES,
+  TRIGGER_CHOICES,
+  TRIGGER_DEFAULTS,
+  TRIGGER_TYPES,
+  type TriggerType,
+  triggerOffered,
+} from "./workflow-node-types";
 import { PlaceRow, SettingRow, SettingRows, SettingsFoot, StaticRow } from "./workflow-setting-rows";
-import { SLACK_TRIGGER_DEFAULTS, SlackIcon, SlackTriggerRows } from "./workflow-slack-parts";
-import { TELEGRAM_TRIGGER_DEFAULTS, TelegramIcon, TelegramTriggerRows } from "./workflow-telegram-parts";
-
-type TriggerType =
-  | "schedule"
-  | "manual"
-  | "webhook"
-  | "message"
-  | "github"
-  | "discord"
-  | "telegram"
-  | "slack"
-  | "email";
-
-const TRIGGERS = (t: AppTranslate): readonly Choice<TriggerType>[] => [
-  {
-    value: "schedule",
-    label: t("workflow.trigger.type.schedule"),
-    icon: () => <CalendarClock aria-hidden="true" />,
-  },
-  {
-    value: "manual",
-    label: t("workflow.trigger.type.manual"),
-    icon: () => <MousePointerClick aria-hidden="true" />,
-  },
-  { value: "webhook", label: t("workflow.trigger.type.webhook"), icon: () => <Webhook aria-hidden="true" /> },
-  {
-    value: "message",
-    label: t("workflow.trigger.type.message"),
-    icon: () => <MessageSquare aria-hidden="true" />,
-  },
-  { value: "github", label: t("workflow.trigger.type.github"), icon: () => <GitHubIcon /> },
-  { value: "discord", label: t("workflow.trigger.type.discord"), icon: () => <DiscordIcon /> },
-  { value: "telegram", label: t("workflow.trigger.type.telegram"), icon: () => <TelegramIcon /> },
-  { value: "slack", label: t("workflow.trigger.type.slack"), icon: () => <SlackIcon /> },
-  { value: "email", label: t("workflow.trigger.type.email"), icon: () => <EmailIcon /> },
-];
-
-const TRIGGER_TYPES: readonly TriggerType[] = [
-  "schedule",
-  "manual",
-  "webhook",
-  "message",
-  "github",
-  "discord",
-  "telegram",
-  "slack",
-  "email",
-];
-
-const HOST_TYPES: readonly TriggerType[] = ["github", "discord", "telegram", "slack", "email"];
-
-const TRIGGER_DEFAULTS: Partial<Record<TriggerType, Record<string, string>>> = {
-  github: GITHUB_TRIGGER_DEFAULTS,
-  discord: DISCORD_TRIGGER_DEFAULTS,
-  telegram: TELEGRAM_TRIGGER_DEFAULTS,
-  slack: SLACK_TRIGGER_DEFAULTS,
-};
+import { SlackTriggerRows } from "./workflow-slack-parts";
+import { TelegramTriggerRows } from "./workflow-telegram-parts";
 
 export function TriggerNode(props: {
   id: string;
@@ -108,11 +50,7 @@ export function TriggerNode(props: {
     if (!defaults || (board.field(props.id, "event") !== undefined && !fromOther)) return setTrigger(value);
     board.setFields(props.id, { trigger: value, ...defaults });
   };
-  const offered = (type: TriggerType) => {
-    const triggers = board.features()?.triggers;
-    if (type === trigger()) return true;
-    return HOST_TYPES.includes(type) ? triggers?.includes(type) === true : (triggers?.includes(type) ?? true);
-  };
+  const offered = (type: TriggerType) => type === trigger() || triggerOffered(type, board.features()?.triggers);
   const [edited, setEdited] = createSignal<RoutineScheduleDraft>();
   const schedule = () => {
     const saved = board.schedule(props.id) ?? newTriggerSchedule();
@@ -125,7 +63,7 @@ export function TriggerNode(props: {
     setEdited(draft);
     board.setSchedule(props.id, routineScheduleFromDraft(draft));
   };
-  const [secret, setSecret] = createSignal<string | null>(null);
+  const [secret, setSecret] = createSignal<WorkflowWebhookSecret | null>(null);
   const [creating, setCreating] = createSignal(false);
   const rotate = async () => {
     const make = board.rotateWebhookSecret;
@@ -196,7 +134,10 @@ export function TriggerNode(props: {
           <SettingRow
             name={t("workflow.trigger.type")}
             value={trigger()}
-            choices={TRIGGERS(t).filter((choice) => offered(choice.value))}
+            choices={TRIGGER_CHOICES.filter((choice) => offered(choice.value)).map((choice) => ({
+              ...choice,
+              label: t(choice.label),
+            }))}
             disabled={locked()}
             onChange={chooseTrigger}
           />
@@ -249,7 +190,8 @@ export function TriggerNode(props: {
           >
             <div class="wfn-settings-block">
               <RoutineWebhookSecretField
-                secret={secret()}
+                secret={secret()?.secret ?? null}
+                secretUrl={routineWebhookSecretUrl(props.webhookUrl, secret()?.urlToken)}
                 onSecretDismiss={() => setSecret(null)}
                 onRegenerateSecret={rotate}
               />

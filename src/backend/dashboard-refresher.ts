@@ -51,7 +51,7 @@ interface Slot {
 
 type CommandFailure = Error & { code?: string | number | null; killed?: boolean };
 
-function runShellCommand(run: DashboardCommandRun): Promise<string> {
+export function runShellCommand(run: DashboardCommandRun): Promise<string> {
   const { command, context, timeout, signal } = run;
   if (PROVIDER_PROCESS_GROUP)
     return readProcessGroupOutput("/bin/sh", ["-c", command], {
@@ -108,7 +108,7 @@ export function dashboardCommandEnvironment(path: string | null): NodeJS.Process
   return environment;
 }
 
-function commandFailure(error: unknown): DashboardRefreshFailure {
+export function commandFailure(error: unknown): DashboardRefreshFailure {
   const failure: CommandFailure = error instanceof Error ? error : new Error(String(error));
   if (failure instanceof RangeError || failure.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") return "output";
   if (failure.killed) return "timeout";

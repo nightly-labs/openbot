@@ -27,7 +27,8 @@
           "expo-camera",
           "expo-background-task",
           "expo-image-loader",
-          "expo-document-picker"
+          "expo-document-picker",
+          "expo-sharing"
         ]
       }
     }
