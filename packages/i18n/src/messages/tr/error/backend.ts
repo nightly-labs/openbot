@@ -125,6 +125,7 @@ export const messages = {
     "Bu istek yönlendirme bağlamı sınırını aşıyor. Bir üye seçin ya da daha kısa bir istek iletin.",
   "error.backend.channelTaskMemberRequired": "Bu göreve bir üye seçin.",
   "error.backend.channelTaskStopped": "Durduruldu. Bu göreve devam edin veya yeniden atayın.",
+  "error.backend.channelTaskFailed": "Ajan bu görevi tamamlayamadı.",
   "error.backend.channelSteerUnconfirmed":
     "Ajan yeni mesajını aldığını onaylamadı. Son yanıtını kontrol et, sonra bu göreve devam et veya görevi yeniden ata.",
   "error.backend.channelRoutingUnreadable": "Lider bu mesajı yönlendiremedi. Bir üyeye yeniden atayın.",
