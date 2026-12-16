@@ -12,6 +12,7 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/host-signal-home-fol
 const HOST_ID = "host-signal-home-follow-e2e";
 const SIGNAL_URLS = { a: "wss://signal-a.e2e.invalid", b: "wss://signal-b.e2e.invalid" };
 const MOVE_WAIT_MS = 30_000;
+const FIRST_MOVE_WAIT_MS = 60_000;
 const POLL_MS = 50;
 const HEALTH_CHECK_MS = 100;
 
@@ -63,10 +64,12 @@ class AccountService {
   storedHome: SignalHome = "a";
   lostAnswers = 0;
   keepsHome = false;
+  beforeAnswer: (() => void) | null = null;
   readonly requests: TicketRequest[] = [];
 
   readonly renewSignal = (_hostId: string, failedSignalUrl?: string) =>
     Effect.suspend(() => {
+      this.beforeAnswer?.();
       if (!this.keepsHome && failedSignalUrl === SIGNAL_URLS[this.storedHome])
         this.storedHome = otherHome(this.storedHome);
       const answerReachedHost = this.lostAnswers === 0;
@@ -235,7 +238,11 @@ async function sameHomeScenario(): Promise<ScenarioTrace> {
       if (bridge.ticket === startTicket) bridge.reconnectWithSavedTicketAndClose(HOST_ID);
     }, 2_000);
     try {
-      await until(() => account.requests.length >= 1, "The request for a new home after the closes");
+      await until(
+        () => account.requests.length >= 1,
+        "The request for a new home after the closes",
+        FIRST_MOVE_WAIT_MS,
+      );
       await until(() => readies > readiesBefore, "A ready Signal socket after the request for a new home");
     } finally {
       clearInterval(closeTimer);
@@ -254,6 +261,63 @@ async function sameHomeScenario(): Promise<ScenarioTrace> {
     );
   } catch (error) {
     record("same home scenario", false, error instanceof Error ? error.message : String(error));
+  } finally {
+    bridge.off("signalReady", onReady);
+    await Effect.runPromise(gateway.dispose().pipe(Effect.catch(() => Effect.void)));
+    rmSync(work, { recursive: true, force: true });
+  }
+  return { ticketRequests: account.requests, bridgeCommands: bridge.commands };
+}
+
+async function readyDuringRequestScenario(): Promise<ScenarioTrace> {
+  const work = mkdtempSync(join(tmpdir(), "openbot-host-signal-ready-during-request-"));
+  const account = new AccountService();
+  account.keepsHome = true;
+  const bridge = new ScriptedBridge();
+  const gateway = new TeamWebRtcHostGateway({
+    bridge,
+    store: new TeamStore(join(work, "team.json")),
+    appVersion: "0.0.0-e2e",
+    transferDirectory: join(work, "transfers"),
+    renewSignal: account.renewSignal,
+  });
+  let readies = 0;
+  const onReady = () => {
+    readies += 1;
+  };
+  bridge.on("signalReady", onReady);
+  account.beforeAnswer = () => {
+    bridge.commands.push(`ticket request ${account.requests.length + 1}`);
+    if (account.requests.length === 0) bridge.reconnectWithSavedTicket(HOST_ID);
+  };
+  try {
+    await Effect.runPromise(
+      gateway.start({ hostId: HOST_ID, signalUrl: SIGNAL_URLS.a, ticket: hostTicket("a"), localApiPort: 1 }),
+    );
+    const startTicket = bridge.ticket;
+    bridge.closeSignal(HOST_ID);
+    await until(() => account.requests.length >= 1, "The first request for a new home", FIRST_MOVE_WAIT_MS);
+    const readiesAfterFirst = readies;
+    bridge.closeSignal(HOST_ID);
+    await until(() => account.requests.length >= 2, "The second request for a new home", FIRST_MOVE_WAIT_MS);
+    await until(() => readies > readiesAfterFirst, "A ready Signal socket after the second request");
+    const firstRequest = bridge.commands.indexOf("ticket request 1");
+    const secondRequest = bridge.commands.indexOf("ticket request 2");
+    const movesBetween = bridge.commands
+      .slice(firstRequest, secondRequest)
+      .filter((command) => command.startsWith("move"));
+    record(
+      "when the socket is ready again during the request for a new home, the host keeps that socket",
+      firstRequest >= 0 &&
+        secondRequest > firstRequest &&
+        movesBetween.length === 0 &&
+        bridge.commands.slice(secondRequest).includes(`move ${SIGNAL_URLS.a}`) &&
+        bridge.ticket !== startTicket &&
+        !bridge.commands.some((command) => command.startsWith("disconnect")),
+      `requests ${JSON.stringify(account.requests)}, commands ${bridge.commands.join(" | ")}`,
+    );
+  } catch (error) {
+    record("ready during request scenario", false, error instanceof Error ? error.message : String(error));
   } finally {
     bridge.off("signalReady", onReady);
     await Effect.runPromise(gateway.dispose().pipe(Effect.catch(() => Effect.void)));
@@ -330,6 +394,7 @@ async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
   const follow = await followScenario();
   const sameHome = await sameHomeScenario();
+  const readyDuringRequest = await readyDuringRequestScenario();
   const health = await healthScenario();
   const passed = checks.every((check) => check.passed);
   const report = {
@@ -338,6 +403,7 @@ async function main(): Promise<void> {
     checks,
     follow,
     sameHome,
+    readyDuringRequest,
     health,
   };
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
