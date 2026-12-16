@@ -100,6 +100,7 @@ export function providerIpcHandlers({
       refreshAgentProviders: payloadHandler(optionalPayload(parseRefreshProvidersInput), (input) =>
         runCauseEffect(service.refreshProviders({ automatic: input?.automatic === true })),
       ),
+      recheckMissingProviders: handler(() => runCauseEffect(service.recheckMissingProviders())),
       restartProvider: payloadHandler(parseProviderId, (provider) => runCauseEffect(service.restartProvider(provider))),
       cancelProviderRestart: payloadHandler(parseProviderId, async (provider) =>
         service.cancelProviderRestart(provider),

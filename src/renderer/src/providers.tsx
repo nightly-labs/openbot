@@ -265,6 +265,14 @@ const Providers = createSimpleContext({
       }
     }
 
+    async function recheckMissingProviders(): Promise<void> {
+      const server = activeServer();
+      if (server?.kind !== "local") return;
+      if (refreshingProviders() || agentStatus().phase === "starting" || agentStatus().phase === "restarting") return;
+      const status = await providersPort().recheckMissingProviders();
+      if (activeServer()?.id === server.id) flush(() => applyAgentStatus(status));
+    }
+
     const providerUseServerId = createMemo(() => remoteAdminServer(activeServer(), PROVIDER_USE_CAPABILITY)?.id);
     const [hostProviderUse, setHostProviderUse] = createSignal<{ serverId: string; off: AgentProviderId[] }>();
     let providerUseVersion = 0;
@@ -634,6 +642,7 @@ const Providers = createSimpleContext({
       connection,
       openProviderInstallGuide,
       refreshAgentProviders,
+      recheckMissingProviders,
       setProviderOn,
       measureProviderDownload,
       removeProviderDownload,

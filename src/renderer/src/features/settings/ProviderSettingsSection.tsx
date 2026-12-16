@@ -64,7 +64,7 @@ import {
 } from "@openbot/ui/features/settings/ProviderSettingsPage";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
-import { createEffect, createMemo, createSignal, createStore, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, createStore, onCleanup, Show, untrack } from "solid-js";
 import { ProviderSignInDialogs } from "../../components/ProviderSignInDialogs";
 import type { ProviderConnectionApi } from "../../components/provider-connection-api";
 import { useLayout } from "../../layout";
@@ -544,7 +544,52 @@ export interface HostProviderSettings {
   detectionSettingsError?: string | null | undefined;
   onShown?: (() => void) | undefined;
   refreshCustomProviders?: (() => void) | undefined;
+  onRecheckMissingProviders?: (() => Promise<void>) | undefined;
   usage?: readonly AccountUsageProviderRow[] | undefined;
+}
+
+const MISSING_PROVIDER_RECHECK_GAP_MS = 15_000;
+
+function recheckMissingProvidersOnFocus(
+  status: () => AgentStatus | undefined,
+  recheck: () => (() => Promise<void>) | undefined,
+): void {
+  let armed = false;
+  let lastRecheckAt = 0;
+  let gapTimer: ReturnType<typeof setTimeout> | undefined;
+  const missing = () =>
+    status()?.providers?.some((row) => row.state === "not-installed" && !row.off && row.id !== "acp") === true;
+  const clearGapTimer = () => {
+    if (gapTimer) clearTimeout(gapTimer);
+    gapTimer = undefined;
+  };
+  const blur = () => {
+    clearGapTimer();
+    armed = recheck() !== undefined && missing();
+  };
+  const focus = () => {
+    const run = recheck();
+    if (!armed || !run) return;
+    const wait = lastRecheckAt + MISSING_PROVIDER_RECHECK_GAP_MS - Date.now();
+    if (wait > 0) {
+      clearGapTimer();
+      gapTimer = setTimeout(() => {
+        gapTimer = undefined;
+        if (document.hasFocus()) focus();
+      }, wait);
+      return;
+    }
+    armed = false;
+    lastRecheckAt = Date.now();
+    void run().catch(() => undefined);
+  };
+  window.addEventListener("blur", blur);
+  window.addEventListener("focus", focus);
+  onCleanup(() => {
+    clearGapTimer();
+    window.removeEventListener("blur", blur);
+    window.removeEventListener("focus", focus);
+  });
 }
 
 export function HostProviderSettingsPanel(
@@ -563,6 +608,10 @@ export function HostProviderSettingsPanel(
   },
 ) {
   const hostDefaultProvider = createHostDefaultProvider(() => props.hostDefaultProvider);
+  recheckMissingProvidersOnFocus(
+    () => props.agentStatus,
+    () => props.onRecheckMissingProviders,
+  );
   const promptCache = createProviderPromptCache(
     () => props.promptCache,
     () => props.agentStatus,

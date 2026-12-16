@@ -6,6 +6,7 @@ export interface ProvidersPort {
   connectProviderInMainlandChina: OpenBotDesktopApi["connectProviderInMainlandChina"];
   cancelProviderSignIn: OpenBotDesktopApi["cancelProviderSignIn"];
   refreshAgentProviders: OpenBotDesktopApi["refreshAgentProviders"];
+  recheckMissingProviders: OpenBotDesktopApi["recheckMissingProviders"];
   setProviderOn: OpenBotDesktopApi["setProviderOn"];
   restartProvider: OpenBotDesktopApi["restartProvider"];
   cancelProviderRestart: OpenBotDesktopApi["cancelProviderRestart"];

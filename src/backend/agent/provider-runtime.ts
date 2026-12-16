@@ -485,6 +485,7 @@ export class ProviderRuntime implements ProviderPort {
   #signInChecking = false;
   #status: AgentStatus = structuredClone(INITIAL_STATUS);
   #providerRefresh: Deferred.Deferred<AgentStatus, ProviderOperationFailed> | null = null;
+  #missingRecheck: Deferred.Deferred<AgentStatus> | null = null;
   readonly #codexLogin: CodexLoginFlow;
   readonly #cliLogin: CliLoginFlow;
   #providerActivation = Semaphore.makeUnsafe(1);
@@ -1830,6 +1831,60 @@ export class ProviderRuntime implements ProviderPort {
     this.#resetRestarts(provider);
     this.#startFailures.delete(provider);
     yield* this.#startProvider(provider, { preserveCheckErrors: true, refreshRuntimeInBackground: true });
+    return this.status();
+  }).bind(this);
+
+  readonly recheckMissingProviders = Effect.fn("ProviderRuntime.recheckMissingProviders")(function* (
+    this: ProviderRuntime,
+  ) {
+    if (this.#missingRecheck) return yield* Deferred.await(this.#missingRecheck);
+    const completion = Deferred.makeUnsafe<AgentStatus>();
+    this.#missingRecheck = completion;
+    const exit = yield* Effect.exit(this.#recheckMissingProviders());
+    yield* Deferred.done(completion, exit);
+    if (this.#missingRecheck === completion) this.#missingRecheck = null;
+    return yield* exit;
+  }, Effect.uninterruptible).bind(this);
+
+  readonly #recheckMissingProviders = Effect.fn("ProviderRuntime.recheckMissingProviders.run")(function* (
+    this: ProviderRuntime,
+  ) {
+    if (
+      this.#providerRefresh ||
+      this.#status.phase === "starting" ||
+      this.#status.phase === "restarting" ||
+      this.#codexLogin.pending ||
+      this.#cliLogin.size > 0 ||
+      this.#providerConnectionCommands.size > 0
+    )
+      return this.status();
+    const missing = (this.#status.providers ?? [])
+      .filter(
+        (row) =>
+          row.state === "not-installed" &&
+          row.id !== "acp" &&
+          !this.#off.has(row.id) &&
+          !this.#clients.has(row.id) &&
+          !this.#providerStarts.has(row.id) &&
+          BUILT_IN_PROVIDER_DRIVERS.some((driver) => driver.id === row.id),
+      )
+      .map((row) => row.id);
+    if (missing.length === 0) return this.status();
+    forgetWindowsLookups();
+    const installed = yield* Effect.filter(
+      missing,
+      (provider) =>
+        this.#resolveProviderCli(provider).pipe(
+          Effect.as(true),
+          Effect.catch((failure) =>
+            Effect.succeed(!(failure.cause instanceof CodexCliError && failure.cause.code === "missing")),
+          ),
+        ),
+      { concurrency: 4 },
+    );
+    yield* Effect.forEach(installed, (provider) => this.refreshProvider(provider).pipe(Effect.ignore), {
+      discard: true,
+    });
     return this.status();
   }).bind(this);
 
