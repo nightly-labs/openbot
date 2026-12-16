@@ -397,7 +397,7 @@ export const messages = {
   "billing.credits.activity.refund": "购买已退款",
   "billing.credits.activity.movedTo": "转到 {name}",
   "billing.credits.activity.movedFrom": "从 {name} 转入",
-  "billing.credits.activity.yourCredits": "你的积分",
+  "billing.credits.activity.yourCredits": "你的个人账户",
   "billing.credits.activity.ownerCredits": "所有者的积分",
   "billing.credits.activity.someServer": "一个服务器",
   "billing.credits.activity.member": "一位成员",

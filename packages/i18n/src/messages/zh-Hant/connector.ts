@@ -411,9 +411,9 @@ export const messages = {
   "connector.whatsapp.keep": "保持關聯",
   "connector.whatsapp.close": "關閉",
   "connector.whatsappAgent.description":
-    "在你自己的 WhatsApp 聊天中與 OpenBot 助手對話。WhatsApp 會在「設定 > 助手」中為每個助手提供一個金鑰。",
+    "在你自己的 WhatsApp 聊天中與 OpenBot 助手對話。它不能在群組中發訊息。WhatsApp 會在「設定 > 助手」中為每個助手提供一個金鑰。",
   "connector.whatsappAgent.descriptionHost":
-    "在你自己的 WhatsApp 聊天中與該伺服器上的助手對話。WhatsApp 會在「設定 > 助手」中為每個助手提供一個金鑰。",
+    "在你自己的 WhatsApp 聊天中與該伺服器上的助手對話。它不能在群組中發訊息。WhatsApp 會在「設定 > 助手」中為每個助手提供一個金鑰。",
   "connector.whatsappAgent.summary": { other: "WhatsApp 中有 {count} 個助手" },
   "connector.whatsappAgent.attentionTitle": { other: "{count} 個 WhatsApp 助手需要處理" },
   "connector.whatsappAgent.connect": "連線 WhatsApp",
@@ -426,7 +426,7 @@ export const messages = {
   "connector.whatsappAgent.newKey": "重新連線",
   "connector.whatsappAgent.dialogTitle": "連線 WhatsApp 助手",
   "connector.whatsappAgent.dialogDescription":
-    "只有你可以在 WhatsApp 中給該助手發訊息。訊息會經過 WhatsApp 的伺服器，沒有端到端加密。",
+    "只有你可以在 WhatsApp 中給該助手發訊息，而且它不能在群組中發訊息。訊息會經過 WhatsApp 的伺服器，沒有端到端加密。",
   "connector.whatsappAgent.stepSettings": "在手機上的 WhatsApp 中，開啟「設定」，然後開啟「助手」",
   "connector.whatsappAgent.stepAdd": "點選「新增助手」，輸入名稱，然後複製 API 金鑰",
   "connector.whatsappAgent.stepPaste": "在這裡貼上金鑰，並選擇負責回答的助手",
@@ -439,9 +439,9 @@ export const messages = {
     "OpenBot 會刪除該金鑰，並停止讀取這個 WhatsApp 聊天。若要同時從 WhatsApp 中移除該助手，請在「設定 > 助手」中刪除它。",
   "connector.whatsappAgent.disconnectEffect": "你將無法再在 WhatsApp 中給 {name} 發訊息。",
   "connector.whatsappAgent.disconnectKept": "該助手及其對話會保留在 OpenBot 中。",
-  "connector.whatsappAgent.legacyLabel": "舊版：把號碼作為裝置關聯",
+  "connector.whatsappAgent.legacyLabel": "將號碼關聯為裝置",
   "connector.whatsappAgent.legacyDescription":
-    "舊方式。OpenBot 透過QR 碼把一個 WhatsApp 號碼作為已關聯的裝置關聯，你允許的人可以給它發訊息。",
+    "如果要在群組中使用，或 WhatsApp 中沒有「助手」選項，請使用這種方式。OpenBot 會將一個 WhatsApp 號碼關聯為裝置，你允許的人和群組可以給它發訊息。",
   "connector.whatsappAgent.linkNumberInstead": "改為關聯號碼",
   "connector.whatsapp.sendersTitle": "誰可以給 {number} 發訊息",
   "connector.whatsapp.sendersDescription": "這些聯絡人和群組可以給你的助手分配工作。",

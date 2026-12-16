@@ -409,9 +409,9 @@ export const messages = {
   "connector.whatsapp.keep": "保持关联",
   "connector.whatsapp.close": "关闭",
   "connector.whatsappAgent.description":
-    "在你自己的 WhatsApp 聊天中与 OpenBot 助手对话。WhatsApp 会在“设置 > 助手”中为每个助手提供一个密钥。",
+    "在你自己的 WhatsApp 聊天中与 OpenBot 助手对话。它不能在群组中发消息。WhatsApp 会在“设置 > 助手”中为每个助手提供一个密钥。",
   "connector.whatsappAgent.descriptionHost":
-    "在你自己的 WhatsApp 聊天中与该服务器上的助手对话。WhatsApp 会在“设置 > 助手”中为每个助手提供一个密钥。",
+    "在你自己的 WhatsApp 聊天中与该服务器上的助手对话。它不能在群组中发消息。WhatsApp 会在“设置 > 助手”中为每个助手提供一个密钥。",
   "connector.whatsappAgent.summary": { other: "WhatsApp 中有 {count} 个助手" },
   "connector.whatsappAgent.attentionTitle": { other: "{count} 个 WhatsApp 助手需要处理" },
   "connector.whatsappAgent.connect": "连接 WhatsApp",
@@ -424,7 +424,7 @@ export const messages = {
   "connector.whatsappAgent.newKey": "重新连接",
   "connector.whatsappAgent.dialogTitle": "连接 WhatsApp 助手",
   "connector.whatsappAgent.dialogDescription":
-    "只有你可以在 WhatsApp 中给该助手发消息。消息会经过 WhatsApp 的服务器，没有端到端加密。",
+    "只有你可以在 WhatsApp 中给该助手发消息，而且它不能在群组中发消息。消息会经过 WhatsApp 的服务器，没有端到端加密。",
   "connector.whatsappAgent.stepSettings": "在手机上的 WhatsApp 中，打开“设置”，然后打开“助手”",
   "connector.whatsappAgent.stepAdd": "点击“添加助手”，输入名称，然后复制 API 密钥",
   "connector.whatsappAgent.stepPaste": "在这里粘贴密钥，并选择负责回答的助手",
@@ -437,9 +437,9 @@ export const messages = {
     "OpenBot 会删除该密钥，并停止读取这个 WhatsApp 聊天。若要同时从 WhatsApp 中移除该助手，请在“设置 > 助手”中删除它。",
   "connector.whatsappAgent.disconnectEffect": "你将无法再在 WhatsApp 中给 {name} 发消息。",
   "connector.whatsappAgent.disconnectKept": "该助手及其对话会保留在 OpenBot 中。",
-  "connector.whatsappAgent.legacyLabel": "旧版：把号码作为设备关联",
+  "connector.whatsappAgent.legacyLabel": "将号码关联为设备",
   "connector.whatsappAgent.legacyDescription":
-    "旧方式。OpenBot 通过二维码把一个 WhatsApp 号码作为已关联的设备关联，你允许的人可以给它发消息。",
+    "如果要在群组中使用，或 WhatsApp 中没有“助手”选项，请使用这种方式。OpenBot 会将一个 WhatsApp 号码关联为设备，你允许的人和群组可以给它发消息。",
   "connector.whatsappAgent.linkNumberInstead": "改为关联号码",
   "connector.whatsapp.sendersTitle": "谁可以给 {number} 发消息",
   "connector.whatsapp.sendersDescription": "这些联系人和群组可以给你的助手分配工作。",
