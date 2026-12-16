@@ -33,6 +33,7 @@ export const messages = defineMessages("customProvider", {
   "customProvider.error.contextWindowInvalid": "Enter a whole number of tokens from {min} to {max}.",
   "customProvider.error.maxOutputInvalid": "Enter a whole number of tokens from {min} to {max}.",
   "customProvider.error.maxOutputNeedsWindow": "Max output needs a context window.",
+  "customProvider.error.maxOutputAboveWindow": "Max output must be less than the context window.",
   "customProvider.error.headerNameRequired": "Enter a header name.",
   "customProvider.error.headerNameInvalid": "Use a valid HTTP header name.",
   "customProvider.error.headerDuplicate": "This provider already sets {name}.",

@@ -118,32 +118,6 @@ export function createCustomProviderChanges({
     };
   };
 
-  const withKeptModelSettings = (
-    input: UpdateCustomProviderInput,
-    kept: ReadonlyMap<string, readonly CustomProviderModelSettingKey[]>,
-  ): UpdateCustomProviderInput => {
-    const saved = savedModels(input.id);
-    return {
-      ...input,
-      models: input.models.map((model) => {
-        const before = saved.get(model.id);
-        const keys = new Set(kept.get(model.id));
-        if (!before || !keys.size) return model;
-        return {
-          ...model,
-          ...(keys.has("contextWindow") && before.contextWindow !== undefined
-            ? { contextWindow: before.contextWindow }
-            : {}),
-          ...(keys.has("maxOutput") && before.maxOutput !== undefined ? { maxOutput: before.maxOutput } : {}),
-          ...(keys.has("reasoningEfforts") && before.reasoningEfforts !== undefined
-            ? { reasoningEfforts: before.reasoningEfforts }
-            : {}),
-          ...(keys.has("inputs") && before.inputs !== undefined ? { inputs: before.inputs } : {}),
-        };
-      }),
-    };
-  };
-
   return {
     list: () => customProviders.list(),
     save: (input) =>
@@ -170,7 +144,8 @@ export function createCustomProviderChanges({
     update: (input) => serialize(() => update(input)),
     peerUpdate: (input) => serialize(() => update(withSavedModelSettings(input))),
     peerHarnessUpdate: (input, harness) => serialize(() => update({ ...withSavedModelSettings(input), harness })),
-    peerModelSettingsUpdate: (input, kept) => serialize(() => update(withKeptModelSettings(input, kept))),
+    peerModelSettingsUpdate: (input, kept) =>
+      serialize(() => update(withKeptModelSettings(input, kept, customProviders.list()))),
     remove: (id) =>
       serialize(() =>
         Effect.fn("CustomProviderChanges.remove")(function* () {
@@ -192,6 +167,35 @@ export function createCustomProviderChanges({
           };
         })().pipe(Effect.uninterruptible),
       ),
+  };
+}
+
+export function withKeptModelSettings(
+  input: UpdateCustomProviderInput,
+  kept: ReadonlyMap<string, readonly CustomProviderModelSettingKey[]>,
+  providers: readonly CustomProviderSummary[],
+): UpdateCustomProviderInput {
+  const saved = new Map(
+    (providers.find((provider) => provider.id === input.id)?.models ?? []).map((model) => [model.id, model]),
+  );
+  return {
+    ...input,
+    models: input.models.map((model) => {
+      const before = saved.get(model.id);
+      const keys = new Set(kept.get(model.id));
+      if (!before || !keys.size) return model;
+      return {
+        ...model,
+        ...(keys.has("contextWindow") && before.contextWindow !== undefined
+          ? { contextWindow: before.contextWindow }
+          : {}),
+        ...(keys.has("maxOutput") && before.maxOutput !== undefined ? { maxOutput: before.maxOutput } : {}),
+        ...(keys.has("reasoningEfforts") && before.reasoningEfforts !== undefined
+          ? { reasoningEfforts: before.reasoningEfforts }
+          : {}),
+        ...(keys.has("inputs") && before.inputs !== undefined ? { inputs: before.inputs } : {}),
+      };
+    }),
   };
 }
 

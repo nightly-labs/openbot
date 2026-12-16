@@ -16,6 +16,7 @@ import {
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
   type ProviderRuntimeSnapshot,
   type ProviderRuntimeStatus,
+  type UpdateCustomProviderInput,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isOneOf } from "@openbot/contracts/runtime-values";
 import {
@@ -64,8 +65,10 @@ import { Effect } from "effect";
 import { normalizePastedCode } from "../../backend/agent/cli-code-login";
 import { AgentLifecycleFailed } from "../../backend/agent-service";
 import { runCauseEffect } from "../../backend/effect-boundary";
+import { withKeptModelSettings } from "../custom-provider-changes";
 import { parseProviderId } from "../ipc/app-inputs";
 import {
+  checkModelOutputFitsWindow,
   parseDeleteCustomProvider,
   parseSaveCustomProvider,
   parseUpdateCustomProvider,
@@ -270,7 +273,9 @@ export async function routeProviders(
       }
       case CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customUpdate: {
         const input = parsed(parseUpdateCustomProvider, modelSettingsBody(body));
-        const result = await runCauseEffect(customProviders.peerModelSettingsUpdate(input, keptModelSettings(body)));
+        const kept = keptModelSettings(body);
+        parsed(() => checkKeptModelOutputs(withKeptModelSettings(input, kept, customProviders.list()), kept), body);
+        const result = await runCauseEffect(customProviders.peerModelSettingsUpdate(input, kept));
         return json(200, wireResult(url.pathname, result));
       }
       case CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES.customSave: {
@@ -389,6 +394,16 @@ function keptModelSettings(body: DynamicRecord): Map<string, CustomProviderModel
     );
   }
   return kept;
+}
+
+function checkKeptModelOutputs(
+  input: UpdateCustomProviderInput,
+  kept: ReadonlyMap<string, readonly CustomProviderModelSettingKey[]>,
+): void {
+  for (const model of input.models) {
+    const keys = kept.get(model.id) ?? [];
+    if (!keys.includes("contextWindow") || !keys.includes("maxOutput")) checkModelOutputFitsWindow(model);
+  }
 }
 
 function harnessChoiceBody(body: DynamicRecord): DynamicRecord {
