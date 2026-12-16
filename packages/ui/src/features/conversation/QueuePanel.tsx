@@ -31,6 +31,10 @@ interface QueuePanelProps {
   variant?: "docked" | "floating";
 }
 
+function runsInNewThread(delivery: QueueDelivery): boolean {
+  return delivery.sender.kind === "user";
+}
+
 interface DragSlot {
   id: string;
   centerY: number;
@@ -524,7 +528,7 @@ export function QueuePanel(props: QueuePanelProps) {
                           );
                         }}
                       </Show>
-                      <Show when={props.onRunAsTask}>
+                      <Show when={runsInNewThread(delivery) && props.onRunAsTask}>
                         {(runAsTask) => (
                           <LabelTooltip content={t("queue.item.runAsTask")}>
                             <LabelTooltipTrigger
