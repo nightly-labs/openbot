@@ -427,8 +427,12 @@ function replaceWithLink(link: LinkFile, path: string, target: string): Effect.E
   );
 }
 
+const LINE_BREAK = /\r\n|\r|\n/u;
+
 function keyFileText(value: string): string {
-  return value.includes("\n") && !value.endsWith("\n") ? `${value}\n` : value;
+  if (!LINE_BREAK.test(value)) return value;
+  const lines = value.split(LINE_BREAK).map((line) => line.trimEnd());
+  return `${lines.join("\n").trim()}\n`;
 }
 
 function writeIfChanged(path: string, value: string): Effect.Effect<void, AgentApiKeyFailed> {

@@ -104,13 +104,35 @@ function addSecretForms(forms: Set<string>, values: Iterable<string>, options: {
 }
 
 const SECRET_LINE = /^[A-Za-z0-9+/=._-]{16,}$/u;
+const SECRET_PART = /[A-Za-z0-9+/=._-]{16,}/gu;
+const ARMOR_LINE = /^-----(BEGIN|END) [A-Z0-9 ]{1,40}-----$/u;
+const ARMORED_DATA_LINE = /^[A-Za-z0-9+/=]+$/u;
 
 function tokenLines(value: string): string[] {
   if (!/[\r\n]/u.test(value)) return [];
-  return value
+  const lines = value
     .split(/\r?\n|\r/u)
     .map((line) => line.trim())
-    .filter((line) => SECRET_LINE.test(line));
+    .filter((line) => line !== "");
+  const forms = [lines.join("\n")];
+  let armored = false;
+  for (const [index, line] of lines.entries()) {
+    const armor = ARMOR_LINE.exec(line);
+    if (armor) armored = armor[1] === "BEGIN";
+    else if (SECRET_LINE.test(line)) forms.push(line);
+    else if (!armored) continue;
+    else if (!ARMORED_DATA_LINE.test(line)) forms.push(...(line.match(SECRET_PART) ?? []));
+    else if (line.length >= MIN_REGISTERED_SECRET_LENGTH) forms.push(line);
+    else forms.push(...neighborForms(lines, index));
+  }
+  return forms;
+}
+
+function neighborForms(lines: readonly string[], index: number): string[] {
+  const line = lines[index] ?? "";
+  const before = lines[index - 1];
+  const after = lines[index + 1];
+  return [before === undefined ? "" : `${before}\n${line}`, after === undefined ? "" : `${line}\n${after}`];
 }
 
 function rebuildRegisteredSecretPattern(): void {

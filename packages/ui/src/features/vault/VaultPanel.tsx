@@ -1087,7 +1087,7 @@ function SecretInput(props: {
   }
   const lines = () => props.field === "key" && LINE_BREAK.test(props.value);
   function pasteLines(event: ClipboardEvent & { currentTarget: HTMLInputElement }): void {
-    const text = event.clipboardData?.getData("text") ?? "";
+    const text = (event.clipboardData?.getData("text") ?? "").replace(/\r\n?/gu, "\n");
     if (props.field !== "key" || !LINE_BREAK.test(text)) return;
     event.preventDefault();
     const input = event.currentTarget;

@@ -968,6 +968,63 @@ try {
     };
   });
 
+  await step("a key pasted with CRLF, spaces, blank lines or a passphrase gives a file that ssh accepts", async () => {
+    const keyFolder = await mkdtemp(join(root, "ssh-variants-"));
+    const makeKey = async (name: string, args: readonly string[]) => {
+      const file = join(keyFolder, name);
+      await runTool("ssh-keygen", ["-q", "-C", "e2e", "-f", file, ...args]);
+      return readFile(file, "utf8");
+    };
+    const ed25519 = await makeKey("ed25519", ["-t", "ed25519", "-N", ""]);
+    const variants = [
+      { name: "CRLF_KEY", canonical: ed25519, pasted: ed25519.replaceAll("\n", "\r\n"), passphrase: "" },
+      { name: "SPACED_KEY", canonical: ed25519, pasted: ed25519.replaceAll("\n", "  \n"), passphrase: "" },
+      { name: "BLANK_LINES_KEY", canonical: ed25519, pasted: `\n\n${ed25519}\n\n`, passphrase: "" },
+      {
+        name: "PASSPHRASE_KEY",
+        canonical: await makeKey("passphrase", ["-t", "ed25519", "-N", "e2e-pass"]),
+        passphrase: "e2e-pass",
+      },
+      { name: "RSA_4096_KEY", canonical: await makeKey("rsa", ["-t", "rsa", "-b", "4096", "-N", ""]), passphrase: "" },
+      {
+        name: "PEM_ENCRYPTED_KEY",
+        canonical: await makeKey("pem", ["-t", "rsa", "-b", "2048", "-m", "PEM", "-N", "e2e-pass"]),
+        passphrase: "e2e-pass",
+      },
+    ];
+    const { vault, keys } = await vaultRegistry("ssh-variants");
+    const results: Record<string, { bytes: number; lines: number }> = {};
+    for (const variant of variants) {
+      await Effect.runPromise(
+        vault.save(
+          decodeVaultSaveInput({
+            kind: "apiKey",
+            id: null,
+            name: variant.name,
+            notes: "",
+            key: variant.pasted ?? variant.canonical,
+            agents: null,
+          }),
+        ),
+      );
+      const path = (await Effect.runPromise(keys.list(AGENT))).find((key) => key.name === variant.name)?.path;
+      assert.ok(path, `${variant.name} has no file`);
+      assert.ok((await readFile(path)).equals(Buffer.from(variant.canonical, "utf8")), `${variant.name} file differs`);
+      await runTool("ssh-keygen", ["-y", "-P", variant.passphrase, "-f", path]);
+      const keyLines = variant.canonical.split("\n");
+      const headless = variant.canonical.replace(/^-----BEGIN[^\n]*\n/u, "");
+      const hidden = keyLines.filter(
+        (line) => line !== "" && !line.startsWith("-----") && line !== "Proc-Type: 4,ENCRYPTED",
+      );
+      for (const rules of [redactPostText, redactText]) {
+        const shown = rules(headless).split("\n");
+        for (const line of hidden) assert.ok(!shown.includes(line), `${variant.name} shows a key line`);
+      }
+      results[variant.name] = { bytes: Buffer.byteLength(variant.canonical), lines: keyLines.length - 1 };
+    }
+    return results;
+  });
+
   await step("a typed key that the form cannot read keeps the form open, and saves nothing", async () => {
     const { keys, registry: unreadRegistry } = await vaultRegistry("unread");
     const spec = apiKeyFormSpec({ name: "UNREAD_TOKEN", title: "Unread token", vault: true });
