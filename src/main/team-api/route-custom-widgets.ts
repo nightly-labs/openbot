@@ -11,7 +11,7 @@ import { runCauseEffect } from "../../backend/effect-boundary";
 import type { TeamApiCustomWidgets } from "./dependencies";
 import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
-import { readJson } from "./request-helpers";
+import { readJson, requireAgentLevel } from "./request-helpers";
 import { dashboardAgentShown } from "./route-dashboard";
 
 export interface CustomWidgetRouteDependencies {
@@ -72,6 +72,7 @@ export async function routeCustomWidgets(
   const action = parsedAction(body);
   const widget = widgets.find(action.widgetId);
   if (!widget || !shown(widget)) throw new HttpError(404, sourceText("error.backend.customWidgetGone"));
+  requireAgentLevel(context, widget.agentId, "chat");
   try {
     await runCauseEffect(widgets.apply(action));
   } catch (error) {

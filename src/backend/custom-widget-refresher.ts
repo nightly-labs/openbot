@@ -86,7 +86,7 @@ export class CustomWidgetRefresher {
   readonly #sources: CustomWidgetRefresherSources;
   readonly #runCommand: (run: DashboardCommandRun) => Promise<string>;
   readonly #slots = new Map<string, Slot>();
-  readonly #manual = new Map<string, Promise<CustomWidgetRefreshResult>>();
+  readonly #manual = new Map<string, { running: Promise<CustomWidgetRefreshResult>; controller: AbortController }>();
   #timer: ReturnType<typeof setTimeout> | null = null;
   #stopListening: (() => void) | null = null;
   #disposed = false;
@@ -110,14 +110,14 @@ export class CustomWidgetRefresher {
       if (!widget) return Promise.resolve<CustomWidgetRefreshResult>({ status: "gone" });
       if (widget.refresh?.source !== "command" || widget.refreshCommand === undefined)
         return Promise.resolve<CustomWidgetRefreshResult>({ status: "unsupported" });
-      const running = this.#manual.get(widgetId);
-      if (running) return running;
-      const command = widget.refreshCommand;
-      const next = this.#execute(widgetId, command, new AbortController().signal).finally(() =>
+      const manual = this.#manual.get(widgetId);
+      if (manual) return manual.running;
+      const controller = new AbortController();
+      const running = this.#execute(widgetId, widget.refreshCommand, controller.signal).finally(() =>
         this.#manual.delete(widgetId),
       );
-      this.#manual.set(widgetId, next);
-      return next;
+      this.#manual.set(widgetId, { running, controller });
+      return running;
     });
   }
 
@@ -130,6 +130,8 @@ export class CustomWidgetRefresher {
       this.#timer = null;
       for (const slot of this.#slots.values()) slot.controller?.abort();
       this.#slots.clear();
+      for (const manual of this.#manual.values()) manual.controller.abort();
+      this.#manual.clear();
     });
   }
 
@@ -216,7 +218,8 @@ export class CustomWidgetRefresher {
 
   async #execute(widgetId: string, command: string, signal: AbortSignal): Promise<CustomWidgetRefreshResult> {
     const widget = this.#sources.store.find(widgetId);
-    if (!widget || widget.refreshCommand !== command) return { status: "gone" };
+    if (!widget) return { status: "gone" };
+    if (widget.refreshCommand !== command) return { status: "stopped" };
     if (widget.body.layout !== "design")
       return this.#failed(widgetId, "output", "Only a widget with a design can refresh its values.");
     let output: string;
@@ -224,13 +227,16 @@ export class CustomWidgetRefresher {
       const context = await Effect.runPromise(this.#sources.context(widget.agentId));
       output = await this.#runCommand({ command, context, timeout: RUN_TIMEOUT_MS, signal });
     } catch (error) {
-      if (signal.aborted) return { status: "gone" };
+      if (signal.aborted) return { status: "stopped" };
       return this.#failed(widgetId, commandFailure(error), clip(failureText(error)));
     }
     const raw = outputValues(output);
     if (raw === null) return this.#failed(widgetId, "output", clip(`${OUTPUT_HINT} The output was: ${output.trim()}`));
+    if (signal.aborted) return { status: "stopped" };
     const current = this.#sources.store.find(widgetId);
-    if (current?.body.layout !== "design" || current.refreshCommand !== command) return { status: "gone" };
+    if (!current) return { status: "gone" };
+    if (current.body.layout !== "design" || current.refreshCommand !== command) return { status: "stopped" };
+    const at = new Date().toISOString();
     const change = changeCustomWidgetValues(current.body.design, raw);
     if (change.status === "invalid")
       return this.#failed(
@@ -239,8 +245,11 @@ export class CustomWidgetRefresher {
         clip([change.summary, ...change.problems.map((problem) => `${problem.path}: ${problem.message}`)].join("\n")),
       );
     return Effect.runPromise(
-      this.#sources.store.recordRefresh(widgetId, { at: new Date().toISOString(), design: change.design }).pipe(
-        Effect.map((saved): CustomWidgetRefreshResult => ({ status: "refreshed", widget: saved })),
+      this.#sources.store.recordRefresh(widgetId, { at, design: change.design, basedOn: current.updatedAt }).pipe(
+        Effect.map(
+          (saved): CustomWidgetRefreshResult =>
+            saved.updatedAt === at ? { status: "refreshed", widget: saved } : { status: "stopped" },
+        ),
         Effect.orElseSucceed((): CustomWidgetRefreshResult => ({ status: "gone" })),
       ),
     );

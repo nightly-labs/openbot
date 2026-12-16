@@ -25019,14 +25019,19 @@ try {
     assert.ok(bobAccountId, "bob has no account for the widget check.");
     const posted: string[] = [];
     const previewPages: { html: string; width: number; appearance: string }[] = [];
-    const tool = async (args: Parameters<typeof runCustomWidgetTool>[1], ownerIds: readonly string[]) => {
+    const tool = async (
+      args: Parameters<typeof runCustomWidgetTool>[1],
+      ownerIds: readonly string[],
+      routineTurn = false,
+    ) => {
       const response = await Effect.runPromise(
         runCustomWidgetTool(customWidgetStore, args, {
           agentId: "agent-ada",
           threadId: "thread-ada",
           ownerIds,
           createRefusal: null,
-          mayUse: (widget) => ownerIds.some((id) => widget.ownerIds.includes(id)),
+          routineTurn,
+          mayUse: (widget) => routineTurn || ownerIds.some((id) => widget.ownerIds.includes(id)),
           onSaved: (action, widget) => posted.push(`${action}:${widget.id}`),
           readPicture: (path) =>
             Effect.try({
@@ -25558,6 +25563,35 @@ try {
           health: { type: "steps", days: 7, keys: { total: "steps", daily: "week", labels: "days" } },
         }),
       [scheduledCreate, scheduledRan, healthMissing, healthCreate, healthRefresh, summary(healthOff)],
+    );
+    const blankName = await tool({ action: "create", name: "   ", layout: "text", text: "Hi" }, [bobId]);
+    const blankRename = await tool({ action: "update", widgetId: refreshId, name: "  " }, [bobId]);
+    const routineValues = await tool({ action: "values", widgetId: refreshId, values: { temp: "7°" } }, [], true);
+    const routineRemove = await tool({ action: "remove", widgetId: refreshId }, [], true);
+    const routineUpdate = await tool({ action: "update", widgetId: refreshId, name: "Taken" }, [], true);
+    const levelsBefore = accessLevels;
+    accessLevels = { revision: 203, everyone: { "agent-ada": "view" }, roles: [] };
+    const viewRead = await read(bobToken);
+    const viewRename = await act(bobToken, { type: "rename", widgetId: refreshId, name: "Viewer" });
+    const viewRefresh = await act(bobToken, { type: "refresh", widgetId: refreshId });
+    accessLevels = { ...levelsBefore, revision: 204 };
+    const afterGuards = customWidgetStore.find(refreshId);
+    check(
+      "the tool refuses a name of only spaces; a routine turn changes values but cannot remove or update a widget; a member with view access reads the widget but cannot change or refresh it",
+      !blankName.success &&
+        !blankRename.success &&
+        routineValues.success &&
+        !routineRemove.success &&
+        !routineUpdate.success &&
+        JSON.stringify(routineRemove.result).includes("routine") &&
+        viewRead.status === 200 &&
+        widgetIds(viewRead).includes(refreshId) &&
+        viewRename.status === 403 &&
+        viewRefresh.status === 403 &&
+        afterGuards?.name === "Live weather" &&
+        afterGuards.body.layout === "design" &&
+        afterGuards.body.design.values?.temp === "7°",
+      [blankName, blankRename, routineValues, routineRemove, routineUpdate, summary(viewRename), summary(viewRefresh)],
     );
     for (const id of [refreshId, scheduledId, healthId]) await tool({ action: "remove", widgetId: id }, [bobId]);
 

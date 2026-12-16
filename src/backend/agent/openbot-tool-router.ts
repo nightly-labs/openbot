@@ -2785,6 +2785,7 @@ export class OpenBotToolRouter {
         threadId: executionThreadId,
         ownerIds: requesters,
         createRefusal: this.#customWidgetCreateRefusal(executionThreadId, requesters),
+        routineTurn,
         mayUse: (widget) => routineTurn || requesters.some((id) => widget.ownerIds.includes(id)),
         onSaved: (action, widget) =>
           this.#postCustomWidgetCard(senderAgentId, executionThreadId, params.turnId, action, widget),
@@ -4327,10 +4328,9 @@ export class OpenBotToolRouter {
     return true;
   }
 
-  #readCustomWidgetPicture(agentId: string, path: string): Effect.Effect<Uint8Array, CustomWidgetInputFailed> {
-    const chatFile = this.#mailbox
-      .listStoredFiles()
-      .some((file) => file.agentId === agentId && file.path === path.trim());
+  #readCustomWidgetPicture(agentId: string, givenPath: string): Effect.Effect<Uint8Array, CustomWidgetInputFailed> {
+    const path = givenPath.trim();
+    const chatFile = this.#mailbox.listStoredFiles().some((file) => file.agentId === agentId && file.path === path);
     return Effect.acquireUseRelease(
       this.#attachments.openSources(agentId, [path], { allowAnyReadablePath: chatFile }),
       ([source]) =>

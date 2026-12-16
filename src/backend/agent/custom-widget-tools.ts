@@ -22,6 +22,7 @@ import {
   type CustomWidgetLayout,
   decodeCustomWidgetBody,
   decodeCustomWidgetHealthSource,
+  decodeCustomWidgetName,
 } from "@openbot/contracts/custom-widgets";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
@@ -139,6 +140,7 @@ export interface CustomWidgetToolContext {
   threadId: string;
   ownerIds: readonly string[];
   createRefusal: string | null;
+  routineTurn: boolean;
   mayUse: (widget: StoredCustomWidget) => boolean;
   onSaved: (action: CustomWidgetSavedAction, widget: CustomWidget) => void;
   readPicture: (path: string) => Effect.Effect<Uint8Array, CustomWidgetInputFailed>;
@@ -510,6 +512,19 @@ function saveDesign(
   );
 }
 
+const NAME_REFUSED = `name has 1 to ${CUSTOM_WIDGET_LIMITS.name} characters that are not only spaces.`;
+
+const ROUTINE_ACTIONS: ReadonlySet<CustomWidgetToolArguments["action"]> = new Set(["list", "values", "refresh"]);
+
+function widgetName(name: string | undefined): string | undefined | null {
+  if (name === undefined) return undefined;
+  try {
+    return decodeCustomWidgetName(name);
+  } catch {
+    return null;
+  }
+}
+
 function createWidget(
   widgets: AgentCustomWidgets,
   args: CustomWidgetToolArguments,
@@ -520,6 +535,8 @@ function createWidget(
     if (args.widgetId !== undefined) return openBotToolFailure("create takes no widgetId.");
     if (args.name === undefined)
       return openBotToolFailure("create needs name and a design or a layout with its fields.");
+    const name = widgetName(args.name);
+    if (!name) return openBotToolFailure(NAME_REFUSED);
     let body: CustomWidgetBody;
     let pictures: CustomWidgetPictureFile[] = [];
     if (designGiven(args)) {
@@ -544,7 +561,7 @@ function createWidget(
         agentId: context.agentId,
         threadId: context.threadId,
         ownerIds: context.ownerIds,
-        name: args.name,
+        name,
         accent: args.accent ?? "blue",
         body,
         pictures,
@@ -581,6 +598,8 @@ function updateWidget(
       args.refresh === undefined
     )
       return openBotToolFailure("update needs name, accent, a design, refresh, or all fields of the layout.");
+    const name = widgetName(args.name);
+    if (name === null) return openBotToolFailure(NAME_REFUSED);
     let body: CustomWidgetBody | undefined;
     let pictures: CustomWidgetPictureFile[] = [];
     if (withDesign) {
@@ -610,7 +629,7 @@ function updateWidget(
     if (iconProblem) return openBotToolFailure(iconProblem);
     return yield* widgets
       .update(current.id, {
-        ...(args.name === undefined ? {} : { name: args.name }),
+        ...(name === undefined ? {} : { name }),
         ...(args.accent === undefined ? {} : { accent: args.accent }),
         ...(body === undefined ? {} : { body }),
         ...(refresh === undefined ? {} : { refresh }),
@@ -668,6 +687,8 @@ function refreshResponse(result: CustomWidgetRefreshResult): OpenBotToolResponse
       `The refresh command failed (${result.failure}). Fix it and call refresh again.\n${result.detail}`,
     );
   if (result.status === "gone") return openBotToolFailure(NOT_FOUND);
+  if (result.status === "stopped")
+    return openBotToolFailure("The refresh stopped because the widget changed. Call refresh again.");
   return openBotToolFailure("This OpenBot cannot run widget refresh commands.");
 }
 
@@ -681,6 +702,8 @@ export function runCustomWidgetTool(
     const current = args.widgetId === undefined ? undefined : widgets.find(args.widgetId);
     return current && usable(current) ? current : undefined;
   };
+  if (context.routineTurn && !ROUTINE_ACTIONS.has(args.action))
+    return failed("A routine can only list widgets, change their values and refresh them.");
   switch (args.action) {
     case "list":
       return Effect.succeed(

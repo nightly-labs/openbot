@@ -70,13 +70,14 @@ export type CustomWidgetRefreshInput =
   | { source: "health"; health: CustomWidgetHealthSource; on: boolean };
 
 export type CustomWidgetRefreshRecord =
-  | { at: string; design: CustomWidgetDesign }
+  | { at: string; design: CustomWidgetDesign; basedOn: string }
   | { at: string; failure: CustomWidgetRefreshFailure };
 
 export type CustomWidgetRefreshResult =
   | { status: "refreshed"; widget: CustomWidget }
   | { status: "failed"; failure: CustomWidgetRefreshFailure; detail: string }
   | { status: "gone" }
+  | { status: "stopped" }
   | { status: "unsupported" };
 
 export type CustomWidgetRefreshRunner = (widgetId: string) => Effect.Effect<CustomWidgetRefreshResult>;
@@ -270,7 +271,10 @@ export class CustomWidgetStore {
   create(input: CustomWidgetCreate): Effect.Effect<CustomWidget, StoredStateFailure> {
     return this.#enqueue(
       Effect.gen({ self: this }, function* () {
-        if (this.#state.widgets.length >= CUSTOM_WIDGET_LIMITS.widgets) return yield* Effect.fail(refused("limit"));
+        const owned = this.#state.widgets.filter((widget) =>
+          widget.ownerIds.some((ownerId) => input.ownerIds.includes(ownerId)),
+        );
+        if (owned.length >= CUSTOM_WIDGET_LIMITS.widgets) return yield* Effect.fail(refused("limit"));
         const now = this.#now();
         const widget: StoredCustomWidget = withRefresh(
           {
@@ -353,6 +357,7 @@ export class CustomWidgetStore {
       if (widget.refresh?.source !== "command") return widget;
       if ("failure" in record)
         return { ...widget, refresh: { ...widget.refresh, failure: record.failure, failedAt: record.at } };
+      if (widget.updatedAt !== record.basedOn) return widget;
       const { failure: _failure, failedAt: _failedAt, ...refresh } = widget.refresh;
       return {
         ...widget,
