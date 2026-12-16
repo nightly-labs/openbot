@@ -124,7 +124,7 @@ export function ServerRoleScreen() {
       if (target) target.agents[agentId] = next;
     });
   };
-  const groups = roleFolderGroups(assigned, layout, t("mobile.agent.section.unassigned"));
+  const groups = roleFolderGroups(assigned, layout);
   const summary = t("mobile.server.roles.summary", {
     members: role
       ? t("mobile.server.roles.memberCount", { count: role.memberIds.length })

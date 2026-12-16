@@ -88,7 +88,7 @@ export function ServerRoleAgentsScreen() {
   const query = search.trim().toLocaleLowerCase();
   const shown = candidates.filter((agent) => !query || agent.name.toLocaleLowerCase().includes(query));
   const picked = candidates.filter((agent) => chosen.has(agent.id) && !blocked(agent.id)).map((agent) => agent.id);
-  const groups = roleFolderGroups(shown, layout, t("mobile.agent.section.unassigned"));
+  const groups = roleFolderGroups(shown, layout);
   const toggle = (agentId: string) => {
     const next = new Set(chosen);
     if (next.has(agentId)) next.delete(agentId);

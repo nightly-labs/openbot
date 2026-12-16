@@ -22,7 +22,6 @@ function inLayoutOrder<Agent extends { id: string }>(agents: readonly Agent[], a
 export function roleFolderGroups<Agent extends { id: string }>(
   agents: readonly Agent[],
   layout: SidebarLayoutSnapshot | null | undefined,
-  unassignedName: string,
 ): RoleFolderGroup<Agent>[] {
   if (!layout || layout.sections.length === 0)
     return agents.length > 0 ? [{ id: SIDEBAR_UNASSIGNED_SECTION_ID, name: null, agents: [...agents] }] : [];
@@ -45,8 +44,7 @@ export function roleFolderGroups<Agent extends { id: string }>(
   return folderIds.flatMap((id) => {
     const folderAgents = byFolder.get(id) ?? [];
     if (folderAgents.length === 0) return [];
-    const name =
-      id === SIDEBAR_UNASSIGNED_SECTION_ID ? unassignedName : sidebarFolderPath(layout, parents, id).join(" / ");
+    const name = id === SIDEBAR_UNASSIGNED_SECTION_ID ? null : sidebarFolderPath(layout, parents, id).join(" / ");
     return [{ id, name, agents: folderAgents }];
   });
 }
