@@ -120,6 +120,7 @@ export const messages = {
   "error.provider.modelIdDuplicate": "มีสองโมเดลที่ใช้ ID เดียวกัน",
   "error.provider.contextWindowInvalid": "หน้าต่างบริบทของโมเดลต้องเป็นจำนวนเต็มของโทเค็นตั้งแต่ {min} ถึง {max}",
   "error.provider.maxOutputInvalid": "เอาต์พุตสูงสุดของโมเดลต้องเป็นจำนวนเต็มของโทเค็นตั้งแต่ {min} ถึง {max}",
+  "error.provider.maxOutputAboveWindow": "เอาต์พุตสูงสุดของโมเดลต้องน้อยกว่าหน้าต่างบริบทของโมเดล",
   "error.provider.reasoningEffortsInvalid": "ระดับการใช้เหตุผลของโมเดลไม่ถูกต้อง",
   "error.provider.inputsInvalid": "ประเภทอินพุตของโมเดลไม่ถูกต้อง",
   "error.provider.headersTooMany": "มีเฮดเดอร์มากเกินไป",
