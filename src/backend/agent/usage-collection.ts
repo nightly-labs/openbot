@@ -143,14 +143,14 @@ export function collectProviderUsage(
     });
     return;
   }
-  if (session.provider === "acp") {
+  if (session.provider === "acp" || session.provider === "mistral") {
     usage.record({
       agentId: agent.id,
       sessionId: session.id,
       turnId,
       provider: session.provider,
       model,
-      counterId: `${session.id}:acp:${getString(params, "promptId") ?? turnId}`,
+      counterId: `${session.id}:${session.provider}:${getString(params, "promptId") ?? turnId}`,
       costCounterId: `${session.id}:grok`,
       baseline: false,
       tokens: acpTokens(value),
@@ -159,8 +159,7 @@ export function collectProviderUsage(
     });
     return;
   }
-  const sessionCost =
-    session.provider === "pi" || session.provider === "mistral" || isKeyOnlyProvider(session.provider);
+  const sessionCost = session.provider === "pi" || isKeyOnlyProvider(session.provider);
   const reportedCost = sessionCost && isDynamicRecord(params) ? cost(params.cost) : null;
   usage.record({
     agentId: agent.id,

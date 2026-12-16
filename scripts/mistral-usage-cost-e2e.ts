@@ -111,6 +111,11 @@ try {
       passed: false,
     };
     report.cases.push(entry);
+    assert.deepEqual(
+      entry.tokens,
+      { uncachedInput: sent.input - sent.cached, cachedInput: sent.cached, cacheCreation: 0, output: sent.output },
+      `${name}: the record keeps the tokens of this turn`,
+    );
     if (expectedCost === null) assert.equal(cost, null, `${name}: the turn must stay unpriced`);
     else {
       assert.ok(cost !== null && Math.abs(cost - expectedCost) < 1e-12, `${name}: cost ${cost}, not ${expectedCost}`);
@@ -129,6 +134,25 @@ try {
 
   const unpriced = await open(UNPRICED);
   await turn("model with no rates", unpriced, { input: 9_000, cached: 0, output: 500 }, null);
+
+  const older = await open(PRICED);
+  const olderSession = sessions.get(older);
+  assert.ok(olderSession);
+  database.usage.record({
+    agentId: "agent-e2e",
+    sessionId: olderSession.id,
+    turnId: "turn-before-upgrade",
+    provider: "mistral",
+    model: PRICED,
+    counterId: `${olderSession.id}:grok`,
+    baseline: false,
+    tokens: { uncachedInput: 7_000, cachedInput: 0, cacheCreation: 0, output: 700 },
+    reportedCost: null,
+  });
+  const afterUpgrade = { input: 2_000, cached: 0, output: 100 };
+  await turn("first turn after an older release", older, afterUpgrade, null);
+  const next = { input: 3_000, cached: 1_000, output: 300 };
+  await turn("next turn after an older release", older, next, price(next));
 
   reader.close();
   database.close();
