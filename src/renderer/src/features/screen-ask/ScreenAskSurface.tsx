@@ -130,8 +130,8 @@ export function ScreenAskSurface() {
   );
 
   async function load() {
-    const { workspace, png, cursor, workArea, draft } = await port.screenAsk.takeSnapshot();
-    const { view, targets } = await showScreenImage(canvas, png);
+    const { workspace, image, cursor, workArea, draft } = await port.screenAsk.takeSnapshot();
+    const { view, targets } = showScreenImage(canvas, image);
     setState((s) => {
       s.agentId = workspace.agentId;
       s.draft = draft ?? "";
