@@ -1,5 +1,4 @@
 import { NO_ANSWER_NOTICE_ITEM_TYPE } from "../ipc-conversation-events";
-import type { ConversationMessage } from "../ipc-conversation-messages";
 import { copyJsonValue } from "../json-value";
 import { isDynamicRecord } from "../runtime-values";
 
@@ -38,13 +37,4 @@ function withoutTurns(value: StoppedNoticeTurnJson): StoppedNoticeTurnJson {
 export function noticeTurnsForPeer<T>(value: T, capabilities: ReadonlySet<string>): T | StoppedNoticeTurnJson {
   if (capabilities.has(STOPPED_NOTICE_TURN_CAPABILITY) || !hasNoticeWithTurn(value)) return value;
   return withoutTurns(copyJsonValue(value));
-}
-
-export function noticeMessageForPeer(
-  message: ConversationMessage,
-  capabilities: ReadonlySet<string>,
-): ConversationMessage {
-  if (capabilities.has(STOPPED_NOTICE_TURN_CAPABILITY) || !isNoticeWithTurn(message)) return message;
-  const { turnId: _turnId, ...notice } = message;
-  return notice;
 }

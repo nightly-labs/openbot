@@ -2672,7 +2672,7 @@ export class TeamApiServer {
                         type: optional.type,
                         cards: this.#memberDashboardCards(agents(), protocol, connection.capabilities, member),
                       }
-                    : optional,
+                    : noticeTurnsForPeer(optional, connection.capabilities),
         );
         if (connection.capabilities.has(TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY))
           outgoing = withAttachmentDimensions(

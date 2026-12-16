@@ -953,7 +953,30 @@ try {
         old: turnsIn(older.frames.find((frame) => found(frame, notice.id) !== null)),
       };
       assert.deepEqual(overEvents, { full: expected, old: legacy });
-      return { capability: STOPPED_NOTICE_TURN_CAPABILITY, overHttp, overWebRtc, overEvents };
+
+      const isTaskFrame = (frame: unknown) =>
+        isRecord(frame) && frame.type === "agent-task-conversation" && found(frame, notice.id) !== null;
+      hostAgents.emit("event", {
+        type: "agent-task-conversation",
+        taskId: "task-stopped-notice",
+        snapshot: {
+          agentId: source.id,
+          threadId: "thread-task-stopped-notice",
+          activeTurnId: null,
+          revision: 1,
+          messages,
+        },
+      });
+      await Promise.all([
+        modern.until(() => modern.frames.some(isTaskFrame)),
+        older.until(() => older.frames.some(isTaskFrame)),
+      ]);
+      const overTaskEvents = {
+        full: turnsIn(modern.frames.find(isTaskFrame)),
+        old: turnsIn(older.frames.find(isTaskFrame)),
+      };
+      assert.deepEqual(overTaskEvents, { full: expected, old: legacy });
+      return { capability: STOPPED_NOTICE_TURN_CAPABILITY, overHttp, overWebRtc, overEvents, overTaskEvents };
     } finally {
       modern.socket.close();
       older.socket.close();
