@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { AgentEvent, BrowserTab, ConversationSnapshot } from "@openbot/contracts/ipc";
 import { type UiBlockSpec, uiBlockAnswersFromResponse } from "@openbot/contracts/ui-blocks";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { AttentionRegistry, type AttentionRegistryOptions } from "../src/backend/agent/attention-registry";
 import { ownerCardWaitingResult, vaultRequestFormSpec } from "../src/backend/agent/prompts";
 import { DIRECT_BROWSER_TOOL_DEFINITIONS, discoverTools } from "../src/backend/agent/tool-catalog";
@@ -12,9 +12,13 @@ import { CodexAppServerClient } from "../src/backend/app-server-client";
 import { browserFailure } from "../src/backend/browser-effects";
 import type { AgentScriptTab, PreparedBrowserSecret } from "../src/backend/browser-host";
 import { runCauseEffect } from "../src/backend/effect-boundary";
+import type { PasswordVault } from "../src/backend/password-vault";
+import { passwordVaultRouter } from "../src/backend/password-vault-router";
 import { type AppServerRequest, PROVIDER_STOPPED_WAITING, type RequestId } from "../src/backend/protocol";
 import { OnePasswordConnectorService } from "../src/main/onepassword-connector-service";
 import { OnePasswordConnectorStore } from "../src/main/onepassword-connector-store";
+import { EncryptedRecordStore } from "../src/main/password-managers/encrypted-record-store";
+import { ProtonPassDriver, protonPassRecordSchema } from "../src/main/password-managers/proton-pass-driver";
 import { VaultService } from "../src/main/vault-service";
 import { VaultStore } from "../src/main/vault-store";
 
@@ -1120,6 +1124,80 @@ try {
       return { fills: fills.length, manualSteps: count("browser-takeover-requested") - shown };
     } finally {
       await runCauseEffect(connector.dispose());
+      await runCauseEffect(store.clear());
+    }
+  });
+
+  await step("an expired Proton Pass key is unreadable in list_logins, with its connect button (#32106)", async () => {
+    const cipher = {
+      encrypt: (value: string) => Buffer.from(value).reverse(),
+      decrypt: (value: Buffer) => Buffer.from(value).reverse().toString(),
+    };
+    const store = new EncryptedRecordStore({
+      path: join(OUT, "protonpass.json"),
+      cipher,
+      decode: Schema.decodeUnknownSync(protonPassRecordSchema),
+      unreadable: "unreadable",
+    });
+    await runCauseEffect(
+      store.write(
+        {
+          token: "fixture-token",
+          encryptionKey: "fixture-key",
+          agentName: null,
+          vaultNames: ["Shared with OpenBot"],
+          method: "key",
+          expiresAt: 1,
+          connectedAt: 0,
+        },
+        () => true,
+      ),
+    );
+    const cliCalls: string[][] = [];
+    const protonPass = new ProtonPassDriver({
+      store,
+      dataDirectory: join(OUT, "protonpass-data"),
+      hostName: "test",
+      installCli: null,
+      runCli: async (_executable, args) => {
+        cliCalls.push([...args]);
+        return { code: 1, stdout: "", stderr: "" };
+      },
+    });
+    await runCauseEffect(protonPass.load());
+    const openBotVault: PasswordVault = {
+      connected: () => true,
+      loginsFor: () => Effect.succeed([]),
+      secretFor: () => Effect.succeed(null),
+    };
+    const routed = new AttentionRegistry({
+      ...registryOptions,
+      passwordVault: passwordVaultRouter([
+        { prefix: "protonpass:", name: "Proton Pass", vault: protonPass },
+        { prefix: "openbot:", name: "the OpenBot Vault", vault: openBotVault },
+      ]),
+    });
+    try {
+      const listed = await runCauseEffect(
+        routed.listVaultLogins({
+          threadId: THREAD,
+          ownerAgentId: AGENT,
+          turnId: "turn-protonpass",
+          callId: "list",
+          namespace: "openbot_browser",
+          tool: "list_logins",
+          arguments: { tabId: TAB },
+        }),
+      );
+      const text = listed.contentItems?.find((item) => item.type === "inputText")?.text ?? "";
+      const answer: { unreadable?: string[]; next?: string } = JSON.parse(text);
+      assert.deepEqual(answer.unreadable, ["Proton Pass"], "an expired Proton Pass key was skipped with no note");
+      assert.match(answer.next ?? "", /suggest_marketplace_app/u);
+      assert.match(answer.next ?? "", /protonpass/u);
+      assert.deepEqual(cliCalls, []);
+      return answer;
+    } finally {
+      await runCauseEffect(protonPass.dispose());
       await runCauseEffect(store.clear());
     }
   });
