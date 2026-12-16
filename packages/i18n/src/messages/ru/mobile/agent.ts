@@ -339,6 +339,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "Обновите OpenBot, чтобы использовать {name}",
   "mobile.agent.runtime.hostDefault": "По умолчанию на хосте",
   "mobile.agent.runtime.provider": "Провайдер",
+  "mobile.agent.runtime.customProvider": "Другой",
   "mobile.agent.runtime.account": "Аккаунт",
   "mobile.agent.runtime.accountNumbered": "Аккаунт {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "API-ключ {number}",
@@ -447,6 +448,9 @@ export const messages = {
   "mobile.agent.browserProfile.movedNote":
     "Входы на сайты остаются в старом профиле. Агенту нужно снова войти на эти сайты.",
   "mobile.agent.browserProfile.saveFailed": "OpenBot не удалось изменить профиль браузера агента.",
+  "mobile.agent.emailSend.label": "Отправлять письма без вопроса",
+  "mobile.agent.emailSend.footer":
+    "Агент отправляет письма с ваших аккаунтов без карточки подтверждения. Каждое отправленное письмо видно в чате.",
   "mobile.agent.planCard.label": "Показывать план перед долгими задачами",
   "mobile.agent.planCard.footer":
     "Перед долгой задачей агент показывает свой план. Он начинает через 10 с или когда вы нажимаете «Начать».",

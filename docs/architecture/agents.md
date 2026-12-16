@@ -658,8 +658,10 @@ does not move the switch.
 ## Email tools
 
 Agents read, search, sort and send the mail of the Email page with `email_mailboxes`,
-`email_find`, `email_read`, `email_update`, `email_organize`, `email_templates` and `email_send` (`agent/email-tool.ts`). A send waits for a press on a confirm card,
-which every member may press. See [Agents](email.md#agents).
+`email_find`, `email_read`, `email_update`, `email_organize`, `email_templates` and `email_send`
+(`agent/email-tool.ts`). The `sendMode` argument of `email_mailboxes` sets the send mode. A send waits for a press on a confirm card, which every
+member may press. When the user lets the agent send without asking, the card sends by itself after
+a countdown. See [Agents](email.md#agents).
 
 ## Hidden agents
 

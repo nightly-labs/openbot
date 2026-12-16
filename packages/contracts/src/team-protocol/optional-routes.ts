@@ -8,6 +8,7 @@ import { AGENT_BACKUP_MODELS_CODECS } from "./agent-backup-models-v1";
 import { AGENT_BUILTIN_MEMORY_CODECS } from "./agent-builtin-memory-v1";
 import { AGENT_COLORS_CODECS } from "./agent-colors-v1";
 import { AGENT_DEFAULTS_CODECS } from "./agent-defaults-v1";
+import { AGENT_EMAIL_SEND_CODECS } from "./agent-email-send-v1";
 import { AGENT_FAST_MODE_CODECS } from "./agent-fast-mode-v1";
 import { AGENT_FOLDERS_CODECS } from "./agent-folders-v1";
 import { AGENT_HIDDEN_CODECS } from "./agent-hidden-v1";
@@ -193,6 +194,7 @@ import { SIGN_IN_RELAY_CODECS } from "./sign-in-relay-v1";
 import { SKILL_LEARNING_CODECS } from "./skill-learning-v1";
 import { SKILL_LIBRARY_CODECS } from "./skill-library-v1";
 import { SKILLS_ADMIN_CODECS } from "./skills-admin-v1";
+import { SPOKEN_MESSAGE_CODECS } from "./spoken-message-v1";
 import { STORAGE_CHANNEL_CODECS } from "./storage-channel-v1";
 import { STORAGE_DISK_CODECS } from "./storage-disk-v1";
 import { STORAGE_USER_FILES_CODECS } from "./storage-user-files-v1";
@@ -279,6 +281,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...PROMPT_CACHE_TTL_CODECS,
   ...MODEL_STEERING_CODECS,
   ...VOICE_MESSAGE_AUDIO_CODECS,
+  ...SPOKEN_MESSAGE_CODECS,
   ...AGENT_MODEL_INPUTS_CODECS,
   ...PROVIDER_MODEL_SOURCE_CODECS,
   ...MODEL_VISIBILITY_CODECS,
@@ -408,6 +411,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...NOTIFICATION_RULES_CODECS,
   ...SIDEBAR_PINS_CODECS,
   ...AGENT_PLAN_CARD_CODECS,
+  ...AGENT_EMAIL_SEND_CODECS,
   ...AGENT_BUILTIN_MEMORY_CODECS,
   ...AGENT_MEMORY_SOURCE_CODECS,
   ...AGENT_DEFAULTS_CODECS,

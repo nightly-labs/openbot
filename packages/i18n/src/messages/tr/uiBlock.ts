@@ -3,6 +3,7 @@ import type { messages as source } from "../en/uiBlock";
 
 export const messages = {
   "uiBlock.status.waiting": "Sizi bekliyor",
+  "uiBlock.outcome.autoAllowed": "{outcome} (izin verildiği gibi sormadan)",
   "uiBlock.confirm.autoActionClock": "{action} · {time}",
   "uiBlock.health.summary": "Sağlık · {types}",
   "uiBlock.health.onPhoneRead": "Bu verileri paylaşmak için bu sohbeti iPhone’undaki OpenBot’ta aç.",

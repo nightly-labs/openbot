@@ -309,6 +309,7 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.runtime.updateToUse": "Update OpenBot to use {name}",
   "mobile.agent.runtime.hostDefault": "Host default",
   "mobile.agent.runtime.provider": "Provider",
+  "mobile.agent.runtime.customProvider": "Custom",
   "mobile.agent.runtime.account": "Account",
   "mobile.agent.runtime.accountNumbered": "Account {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "API key {number}",
@@ -412,6 +413,9 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.browserProfile.movedNote":
     "Site sign-ins stay in the old profile. The agent must sign in to these sites again.",
   "mobile.agent.browserProfile.saveFailed": "OpenBot could not change the browser profile of the agent.",
+  "mobile.agent.emailSend.label": "Send email without asking",
+  "mobile.agent.emailSend.footer":
+    "The agent sends email from your accounts without a confirmation card. You see each sent email in the chat.",
   "mobile.agent.planCard.label": "Show the plan before long tasks",
   "mobile.agent.planCard.footer":
     "Before a long task, the agent shows its plan. It starts after 10 s, or when you press Start.",

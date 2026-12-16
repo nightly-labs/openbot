@@ -149,6 +149,7 @@ export const messages = {
   "mobile.chat.question.autoAction": "{action} · {seconds} שנ'",
   "mobile.chat.question.autoActionClock": "{action} · {time}",
   "mobile.chat.question.autoAnswered": "{outcome} (אף אחד לא השיב בזמן)",
+  "mobile.chat.question.autoAllowed": "{outcome} (בלי לשאול, כפי שהותר)",
   "mobile.chat.question.formCancelled": "הטופס בוטל",
   "mobile.chat.question.formExpired": "תוקף הטופס פג",
   "mobile.chat.question.form": "טופס שאלות",

@@ -160,6 +160,7 @@ export interface AgentSettingsPanelProps {
   newChatEditable?: boolean;
   quickAcknowledgementEditable?: boolean;
   builtinMemoryEditable?: boolean;
+  emailSendWithoutAsking?: AgentEmailSendSwitch | undefined;
   voiceEditable?: boolean;
   fastMode?: boolean | undefined;
   ultrafast?: boolean | undefined;
@@ -204,6 +205,11 @@ export interface AgentSettingsPanelProps {
   onStartNewChat?: (() => Promise<void>) | undefined;
   onDeleteHistory?: (() => Promise<void>) | undefined;
   onDeleteAgent?: ((agentId: string) => Promise<void>) | undefined;
+}
+
+export interface AgentEmailSendSwitch {
+  checked: boolean;
+  onChange: (next: boolean) => void;
 }
 
 export interface AgentBrowserProfileOptions {
@@ -1671,6 +1677,22 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                     onChange={(next) => void saveQuickAcknowledgement(next)}
                   />
                 </div>
+              </Show>
+              <Show when={props.emailSendWithoutAsking}>
+                {(emailSend) => (
+                  <div class="agent-settings-notifications">
+                    <div>
+                      <strong>{t("agentSettings.emailSendWithoutAsking.title")}</strong>
+                      <span>{t("agentSettings.emailSendWithoutAsking.description")}</span>
+                    </div>
+                    <Switch
+                      size="sm"
+                      aria-label={t("agentSettings.emailSendWithoutAsking.title")}
+                      checked={emailSend().checked}
+                      onChange={(next) => emailSend().onChange(next)}
+                    />
+                  </div>
+                )}
               </Show>
               <Show when={props.builtinMemoryEditable}>
                 <div class="agent-settings-notifications">

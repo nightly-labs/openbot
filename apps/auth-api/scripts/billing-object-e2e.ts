@@ -458,7 +458,20 @@ function decodedText<T>(source: string, text: string, decode: (text: string) => 
   }
 }
 
+const D1_BUSY_TRIES = 5;
+
 async function d1(worker: Worker, sql: string): Promise<readonly Record<string, Json>[]> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await d1Once(worker, sql);
+    } catch (error) {
+      if (attempt >= D1_BUSY_TRIES || !String(error).includes("SQLITE_BUSY")) throw error;
+      await new Promise((done) => setTimeout(done, 100 * attempt));
+    }
+  }
+}
+
+async function d1Once(worker: Worker, sql: string): Promise<readonly Record<string, Json>[]> {
   const output = await run(
     "bunx",
     [

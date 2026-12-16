@@ -145,6 +145,7 @@ import {
   promptQuestionsProblem,
   promptResolution,
   questionPromptText,
+  SPOKEN_TURN_PROMPT_NOTE,
   uiBlockPromptResult,
   userMessagePromptResult,
   validPromptQuestions,
@@ -193,6 +194,10 @@ function closesForUserMessage(
   );
 }
 
+function staysOpenForSpeech(pending: PendingPrompt): boolean {
+  return pending.uiBlock !== undefined && pending.autoAnswer === undefined;
+}
+
 function waitsForPrivilegedAnswer(pending: PendingPrompt): boolean {
   return pending.uiBlock !== undefined && uiBlockHasPrivilegedAction(pending.uiBlock.spec);
 }
@@ -234,7 +239,11 @@ export interface SurfacedUiBlock {
   confirmed?: {
     actionId: string;
     members?: true;
-    run: () => Effect.Effect<ConfirmedActionOutput, { readonly cause: unknown }>;
+    run: (responder: PromptResponder | undefined) => Effect.Effect<ConfirmedActionOutput, { readonly cause: unknown }>;
+    alternative?: {
+      actionId: string;
+      run: () => Effect.Effect<ConfirmedActionOutput, { readonly cause: unknown }>;
+    };
   };
   location?: true;
   health?: UiBlockHealthRequest;
@@ -1137,7 +1146,7 @@ export class AttentionRegistry {
     const responder = this.#memberConfirmResponder(input.requestId, person);
     const saved = yield* this.#saveApiKeyAnswer(input, responder);
     const savedItem = yield* this.#saveVaultAnswer(input, responder);
-    const done = yield* this.#runConfirmedAction(input, responder);
+    const done = yield* this.#runConfirmedAction(input, responder, person);
     yield* attentionStep(() => {
       const pending = this.#prompts.get(input.requestId);
       if (saved && pending !== saved.pending) return;
@@ -1342,6 +1351,7 @@ export class AttentionRegistry {
     this: AttentionRegistry,
     input: RespondToPromptInput,
     responder: PromptResponder | undefined,
+    person: PromptResponder | undefined,
   ) {
     const answer = yield* attentionStep(() => {
       const pending = this.#prompts.get(input.requestId);
@@ -1351,11 +1361,19 @@ export class AttentionRegistry {
       const edit = uiConfirmPreviewEdit(pending.uiBlock.spec, input.answers);
       if (!edit) return null;
       const response = uiBlockAnswer(pending.uiBlock.spec, edit.answers, responder);
-      if (response?.actionId !== confirmed.actionId) return null;
-      if (responder && !responder.privileged)
+      const alternative = confirmed.alternative;
+      const chosenAlternative = alternative !== undefined && response?.actionId === alternative.actionId;
+      const run =
+        response?.actionId === confirmed.actionId
+          ? () => confirmed.run(responder)
+          : chosenAlternative
+            ? alternative.run
+            : null;
+      if (!run) return null;
+      if ((responder && !responder.privileged) || (chosenAlternative && person && !person.privileged))
         throw new ForbiddenAttentionAnswer(sourceText("error.backend.uiBlockActionNotAllowed"));
       pending.saving = true;
-      return { pending, run: confirmed.run };
+      return { pending, run };
     });
     if (!answer) return null;
     const output = yield* answer.run().pipe(
@@ -2719,7 +2737,7 @@ export class AttentionRegistry {
     client: AgentClient,
     request: AppServerRequest,
     block: SurfacedUiBlock,
-    autoAnswer?: { actionId: string; afterMs: number },
+    autoAnswer?: { actionId: string; afterMs: number; allowed?: true },
   ): void {
     const threadId = getString(request.params, "threadId");
     const turnId = getString(request.params, "turnId");
@@ -2729,6 +2747,7 @@ export class AttentionRegistry {
     const auto: UiBlockAutoAnswer | undefined = autoAnswer && {
       actionId: autoAnswer.actionId,
       at: new Date(Date.now() + autoAnswer.afterMs).toISOString(),
+      ...(autoAnswer.allowed ? { allowed: true } : {}),
     };
     const uiBlock = normalizeConversationUiBlock({
       version: UI_BLOCK_VERSION,
@@ -2804,13 +2823,28 @@ export class AttentionRegistry {
     if (!pending?.uiBlock || !pending.autoAnswer) return;
     const answers = uiBlockAnswersFromResponse(pending.uiBlock.spec, { actionId: pending.autoAnswer.state.actionId });
     const report = (error: unknown) =>
-      Effect.sync(() => logger.warn("Unable to give a block its auto answer", { error: toLogValue(error) }));
+      Effect.sync(() => {
+        logger.warn("Unable to give a block its auto answer", { error: toLogValue(error) });
+        this.#endAutoAnswer(requestId);
+      });
     Effect.runFork(
       this.respondToPrompt({ requestId, answers }, AUTOMATIC_RESPONDER).pipe(
         Effect.catch((failure) => report(failure)),
         Effect.catchDefect(report),
       ),
     );
+  }
+
+  #endAutoAnswer(requestId: RequestId): void {
+    const pending = this.#prompts.get(requestId);
+    if (!pending?.autoAnswer) return;
+    clearTimeout(pending.autoAnswer.timer);
+    delete pending.autoAnswer;
+    const snapshot = this.#conversation.ensureSnapshot(pending.agentId, pending.publicThreadId);
+    const message = snapshot.messages.find((candidate) => candidate.id === pending.messageId);
+    if (message?.uiBlock?.state.status !== "pending") return;
+    message.uiBlock.state = { status: "pending" };
+    this.#conversation.emitConversation(snapshot);
   }
 
   surfacePrompt(client: AgentClient, request: AppServerRequest): void {
@@ -2965,7 +2999,13 @@ export class AttentionRegistry {
     );
   }
 
-  releaseForUserMessage(agentId: string, publicThreadId: string, turnId: string, privileged = true): void {
+  releaseForUserMessage(
+    agentId: string,
+    publicThreadId: string,
+    turnId: string,
+    privileged = true,
+    spoken = false,
+  ): void {
     let changed = false;
     for (const [requestId, pending] of this.#prompts) {
       if (!closesForUserMessage(pending, agentId, publicThreadId, turnId)) continue;
@@ -2974,19 +3014,25 @@ export class AttentionRegistry {
         !privileged &&
         waitsForPrivilegedAnswer(pending) &&
         this.#detachForLateAnswer(requestId, pending, OWNER_DECISION_PROMPT_NOTE);
+      const keptForSpeech =
+        !keptForOwner &&
+        spoken &&
+        staysOpenForSpeech(pending) &&
+        this.#detachForLateAnswer(requestId, pending, SPOKEN_TURN_PROMPT_NOTE);
       if (keptForOwner) pending.heldForOwner = true;
-      else this.#closeForUserMessage(requestId, pending);
+      else if (!keptForSpeech) this.#closeForUserMessage(requestId, pending);
       changed = true;
     }
     if (changed) this.#emitRuntimeSnapshot();
   }
 
-  closeDetachedForUserMessage(agentId: string, publicThreadId: string, privileged = true): void {
+  closeDetachedForUserMessage(agentId: string, publicThreadId: string, privileged = true, spoken = false): void {
     let changed = false;
     for (const [requestId, pending] of this.#prompts) {
       if (!pending.detached || pending.saving) continue;
       if (pending.agentId !== agentId || pending.publicThreadId !== publicThreadId) continue;
       if (!privileged && waitsForPrivilegedAnswer(pending)) continue;
+      if (spoken && staysOpenForSpeech(pending)) continue;
       if (!this.#closeForUserMessage(requestId, pending)) continue;
       this.#noteClosedPrompt(pending);
       changed = true;

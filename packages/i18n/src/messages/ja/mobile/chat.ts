@@ -144,6 +144,7 @@ export const messages = {
   "mobile.chat.question.autoAction": "{action} · {seconds}秒",
   "mobile.chat.question.autoActionClock": "{action} · {time}",
   "mobile.chat.question.autoAnswered": "{outcome}（時間内に回答がありませんでした）",
+  "mobile.chat.question.autoAllowed": "{outcome}（許可どおり確認なし）",
   "mobile.chat.question.formCancelled": "フォームはキャンセルされました",
   "mobile.chat.question.formExpired": "フォームの期限が切れました",
   "mobile.chat.question.form": "質問フォーム",

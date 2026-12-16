@@ -82,6 +82,7 @@ export const messages = {
   "error.team.agentColorsUnsupported": "Deze verbinding ondersteunt geen agentkleuren.",
   "error.team.agentVoicesUnsupported": "Deze verbinding ondersteunt geen agentstemmen.",
   "error.team.voiceAudioUnsupported": "Deze verbinding kan geen spraakopnames naar modellen sturen.",
+  "error.team.spokenMessagesUnsupported": "Deze verbinding kan geen berichten uit een spraakgesprek versturen.",
   "error.team.chatColorsUnsupported": "Deze verbinding ondersteunt geen chatkleuren.",
   "error.team.routineRunPlaceUnsupported": "Deze verbinding kan niet wijzigen waar een routine wordt uitgevoerd.",
   "error.team.routinePauseReasonsUnsupported": "Deze verbinding kan niet tonen waarom een routine is gepauzeerd.",

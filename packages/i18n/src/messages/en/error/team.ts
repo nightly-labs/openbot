@@ -79,6 +79,7 @@ export const messages = defineMessages("error.team", {
   "error.team.agentColorsUnsupported": "Agent colors are not supported by this connection.",
   "error.team.agentVoicesUnsupported": "Agent voices are not supported by this connection.",
   "error.team.voiceAudioUnsupported": "This connection cannot send voice recordings to models.",
+  "error.team.spokenMessagesUnsupported": "This connection cannot send messages from a voice call.",
   "error.team.chatColorsUnsupported": "Chat colors are not supported by this connection.",
   "error.team.routineRunPlaceUnsupported": "This connection cannot change where a routine runs.",
   "error.team.routinePauseReasonsUnsupported": "This connection cannot show why a routine is paused.",

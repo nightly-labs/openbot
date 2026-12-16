@@ -327,6 +327,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "Atualize o OpenBot para usar {name}",
   "mobile.agent.runtime.hostDefault": "Padrão do anfitrião",
   "mobile.agent.runtime.provider": "Provedor",
+  "mobile.agent.runtime.customProvider": "Customizado",
   "mobile.agent.runtime.account": "Conta",
   "mobile.agent.runtime.accountNumbered": "Conta {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "Chave de API {number}",
@@ -435,6 +436,9 @@ export const messages = {
   "mobile.agent.browserProfile.movedNote":
     "Os logins nos sites ficam no perfil antigo. O agente precisa entrar nesses sites novamente.",
   "mobile.agent.browserProfile.saveFailed": "O OpenBot não conseguiu alterar o perfil do navegador do agente.",
+  "mobile.agent.emailSend.label": "Enviar e-mails sem perguntar",
+  "mobile.agent.emailSend.footer":
+    "O agente envia e-mails das suas contas sem um cartão de confirmação. Você vê cada e-mail enviado no chat.",
   "mobile.agent.planCard.label": "Mostrar o plano antes de tarefas longas",
   "mobile.agent.planCard.footer":
     "Antes de uma tarefa longa, o agente mostra o plano. Ele começa após 10 s ou quando você toca em Iniciar.",

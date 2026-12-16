@@ -143,6 +143,7 @@ export const messages = {
   "mobile.chat.question.autoAction": "{action} · {seconds} 秒",
   "mobile.chat.question.autoActionClock": "{action} · {time}",
   "mobile.chat.question.autoAnswered": "{outcome}（無人及時回答）",
+  "mobile.chat.question.autoAllowed": "{outcome}（已允許，未詢問）",
   "mobile.chat.question.formCancelled": "表單已撤銷",
   "mobile.chat.question.formExpired": "表單已失效",
   "mobile.chat.question.form": "問題表單",
