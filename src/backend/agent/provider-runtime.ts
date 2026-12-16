@@ -5004,7 +5004,7 @@ export class ProviderRuntime implements ProviderPort {
       this.#keepUsage(client.provider, usage);
       this.#usageGate(client.provider).succeeded();
     }
-    if (emit) this.#emit({ type: "usage-changed", usage: structuredClone(usage) });
+    if (emit) this.#emit({ type: "usage-changed", usage: { limits: structuredClone(usage.limits) } });
     return structuredClone(usage);
   });
 
