@@ -98,6 +98,7 @@ export const messages = {
   "mobile.workflow.webhook.newSecret": "Yeni anahtar oluştur",
   "mobile.workflow.webhook.secretTitle": "Webhook gizli anahtarı",
   "mobile.workflow.webhook.copySecret": "Kopyala",
+  "mobile.workflow.webhook.copySecretUrl": "URL’yi kopyala",
   "mobile.workflow.webhook.secretFailed": "Gizli anahtar oluşturulamadı",
   "mobile.workflow.output.notify": "Bildirim",
   "mobile.workflow.output.channel": "Mesajlaşma yeri",

@@ -213,6 +213,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "סוד חתימה, מוסתר",
   "mobile.agent.webhook.secretOnce": "יש להעתיק את הסוד הזה עכשיו. הוא לא יוצג שוב.",
   "mobile.agent.webhook.copySecret": "העתקת הסוד",
+  "mobile.agent.webhook.secretUrl": "כתובת עם הסוד",
+  "mobile.agent.webhook.copySecretUrl": "העתקת הכתובת עם הסוד",
+  "mobile.agent.webhook.secretUrlHint":
+    "יש לתת את הכתובת הזו לשולח שאינו יכול ליצור את חתימת OpenBot, כמו Tally או Gumroad. היא מקבלת כל גוף JSON או גוף טופס.",
   "mobile.agent.webhook.copyFailed": "לא ניתן להעתיק. יש לנסות שוב.",
   "mobile.agent.webhook.rotate": "יצירת סוד חתימה חדש",
   "mobile.agent.webhook.events": "אירועים",

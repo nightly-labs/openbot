@@ -221,6 +221,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "Ondertekeningsgeheim, verborgen",
   "mobile.agent.webhook.secretOnce": "Kopieer dit geheim nu. Het wordt niet opnieuw getoond.",
   "mobile.agent.webhook.copySecret": "Kopieer geheim",
+  "mobile.agent.webhook.secretUrl": "URL met geheim",
+  "mobile.agent.webhook.copySecretUrl": "URL met geheim kopiëren",
+  "mobile.agent.webhook.secretUrlHint":
+    "Geef deze URL aan een afzender die de OpenBot-handtekening niet kan maken, zoals Tally of Gumroad. Deze accepteert elke JSON-body of een formulierbody.",
   "mobile.agent.webhook.copyFailed": "Kan niet kopiëren. Probeer het opnieuw.",
   "mobile.agent.webhook.rotate": "Ondertekeningsgeheim opnieuw genereren",
   "mobile.agent.webhook.events": "Gebeurtenissen",
