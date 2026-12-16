@@ -220,6 +220,8 @@ export const messages = {
   "mobile.agent.webhook.secret": "Ondertekeningsgeheim",
   "mobile.agent.webhook.secretHidden": "Ondertekeningsgeheim, verborgen",
   "mobile.agent.webhook.secretOnce": "Kopieer dit geheim nu. Het wordt niet opnieuw getoond.",
+  "mobile.agent.webhook.secretUnreadable":
+    "OpenBot kan het ondertekeningsgeheim van deze routine niet lezen en weigert daarom elk verzoek. Genereer het geheim opnieuw en geef het nieuwe geheim aan de afzender.",
   "mobile.agent.webhook.copySecret": "Kopieer geheim",
   "mobile.agent.webhook.copyFailed": "Kan niet kopiëren. Probeer het opnieuw.",
   "mobile.agent.webhook.rotate": "Ondertekeningsgeheim opnieuw genereren",

@@ -211,6 +211,8 @@ export const messages = {
   "mobile.agent.webhook.secret": "ข้อมูลลับสำหรับลงนาม",
   "mobile.agent.webhook.secretHidden": "ข้อมูลลับสำหรับลงนาม ซ่อนอยู่",
   "mobile.agent.webhook.secretOnce": "คัดลอกข้อมูลลับนี้ตอนนี้ จะไม่แสดงอีก",
+  "mobile.agent.webhook.secretUnreadable":
+    "OpenBot อ่านข้อมูลลับสำหรับลงนามของงานประจำนี้ไม่ได้ จึงปฏิเสธทุกคำขอ สร้างข้อมูลลับใหม่ แล้วส่งข้อมูลลับใหม่ให้ผู้ส่ง",
   "mobile.agent.webhook.copySecret": "คัดลอกข้อมูลลับ",
   "mobile.agent.webhook.copyFailed": "คัดลอกไม่สำเร็จ ลองอีกครั้ง",
   "mobile.agent.webhook.rotate": "สร้างข้อมูลลับสำหรับลงนามใหม่",

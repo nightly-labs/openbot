@@ -232,6 +232,8 @@ export const messages = {
   "mobile.agent.webhook.secret": "سر التوقيع",
   "mobile.agent.webhook.secretHidden": "سر التوقيع، مخفي",
   "mobile.agent.webhook.secretOnce": "انسخ هذا السر الآن. لن يظهر مرة أخرى.",
+  "mobile.agent.webhook.secretUnreadable":
+    "لا يستطيع OpenBot قراءة سر التوقيع لهذه المهمة الدورية، لذا يرفض كل طلب. أعد إنشاء السر، ثم أعطِ السر الجديد للمرسِل.",
   "mobile.agent.webhook.copySecret": "نسخ السر",
   "mobile.agent.webhook.copyFailed": "تعذّر النسخ. حاول مرة أخرى.",
   "mobile.agent.webhook.rotate": "إعادة إنشاء سر التوقيع",

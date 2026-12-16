@@ -216,6 +216,8 @@ export const messages = {
   "mobile.agent.webhook.secret": "签名用密钥",
   "mobile.agent.webhook.secretHidden": "签名密钥，已隐藏",
   "mobile.agent.webhook.secretOnce": "请立即复制此密钥。它不会再次显示。",
+  "mobile.agent.webhook.secretUnreadable":
+    "OpenBot 无法读取该自动化任务的签名密钥，因此会拒绝每个请求。请重新生成密钥，并将新密钥提供给发送方。",
   "mobile.agent.webhook.copySecret": "复制此密钥",
   "mobile.agent.webhook.copyFailed": "无法复制。请重试。",
   "mobile.agent.webhook.rotate": "重新生成签名用密钥",

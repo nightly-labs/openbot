@@ -218,6 +218,8 @@ export const messages = {
   "mobile.agent.webhook.secret": "簽名用金鑰",
   "mobile.agent.webhook.secretHidden": "簽名金鑰，已隱藏",
   "mobile.agent.webhook.secretOnce": "請立即複製此金鑰。它不會再次顯示。",
+  "mobile.agent.webhook.secretUnreadable":
+    "OpenBot 無法讀取該自動化任務的簽名金鑰，因此會拒絕每個請求。請重新生成金鑰，並將新金鑰提供給傳送方。",
   "mobile.agent.webhook.copySecret": "複製此金鑰",
   "mobile.agent.webhook.copyFailed": "無法複製。請重試。",
   "mobile.agent.webhook.rotate": "重新生成簽名用金鑰",

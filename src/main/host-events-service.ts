@@ -149,7 +149,11 @@ function eventFailure(message: string): HostEventsFailure {
   return new HostEventsFailure({ cause: new Error(message) });
 }
 
-function eventRoutine(owner: EventRoutineOwner, record: OwnedRoutineRecord): EventRoutine {
+function eventRoutine(
+  owner: EventRoutineOwner,
+  record: OwnedRoutineRecord,
+  unreadableSecrets: ReadonlySet<string>,
+): EventRoutine {
   const { ownerId: _ownerId, checkScript: _checkScript, trigger, ...fields } = record;
   return {
     ...fields,
@@ -157,7 +161,13 @@ function eventRoutine(owner: EventRoutineOwner, record: OwnedRoutineRecord): Eve
     trigger:
       trigger.kind === "schedule"
         ? { kind: "schedule", schedule: trigger.schedule }
-        : { kind: "webhook", url: trigger.url, eventType: trigger.eventType, filters: trigger.filters },
+        : {
+            kind: "webhook",
+            url: trigger.url,
+            eventType: trigger.eventType,
+            filters: trigger.filters,
+            ...(unreadableSecrets.has(record.id) ? { secretUnreadable: true as const } : {}),
+          },
   };
 }
 
@@ -318,10 +328,24 @@ export class HostEventsService implements HostEventsApi {
     input: ListEventRoutinesInput,
   ) {
     yield* this.#requireOwner(input.owner);
-    return yield* eventStep(() =>
-      this.#options.routines.list(input.owner).map((record) => eventRoutine(input.owner, record)),
-    );
+    return yield* eventStep(() => {
+      const unreadable = this.#unreadableSecrets(input.owner);
+      return this.#options.routines.list(input.owner).map((record) => eventRoutine(input.owner, record, unreadable));
+    });
   }).bind(this);
+
+  #unreadableSecrets(owner: EventRoutineOwner): Set<string> {
+    const unreadable = new Set<string>();
+    for (const route of this.#options.routines.routes.list()) {
+      if (route.owner.kind !== owner.kind || route.owner.id !== owner.id) continue;
+      try {
+        this.#options.cipher.decrypt(Buffer.from(route.secretCiphertext, "base64"));
+      } catch {
+        unreadable.add(route.routineId);
+      }
+    }
+    return unreadable;
+  }
 
   readonly saveRoutine = Effect.fn("HostEvents.saveRoutine")(function* (
     this: HostEventsService,
@@ -330,7 +354,8 @@ export class HostEventsService implements HostEventsApi {
     const { saved, secret } = yield* this.#saveRecord(input);
     yield* this.syncRoutes({ all: false });
     const current = yield* eventStep(() => this.#options.routines.get(input.owner, saved.id) ?? saved);
-    return { routine: eventRoutine(input.owner, current), secret };
+    const unreadable = yield* eventStep(() => this.#unreadableSecrets(input.owner));
+    return { routine: eventRoutine(input.owner, current, unreadable), secret };
   }).bind(this);
 
   readonly deleteRoutine = Effect.fn("HostEvents.deleteRoutine")(
@@ -389,7 +414,8 @@ export class HostEventsService implements HostEventsApi {
     const keep = keys !== undefined && (give || (yield* toHostEventsFailure(keys.has(input.owner.id, name))));
     const secretCiphertext = yield* this.#encrypt(secret);
     yield* eventStep(() => routes.rotateSecret(input.owner, input.id, secretCiphertext));
-    if (!keys || !keep) return;
+    const routinesChanged = Effect.sync(() => this.#options.routines.changed(input.owner));
+    if (!keys || !keep) return yield* routinesChanged;
     yield* toHostEventsFailure(keys.save(input.owner.id, name, secret)).pipe(
       Effect.tapError(() =>
         eventStep(() => routes.rotateSecret(input.owner, input.id, old.secretCiphertext)).pipe(
@@ -398,6 +424,7 @@ export class HostEventsService implements HostEventsApi {
           ),
         ),
       ),
+      Effect.ensuring(routinesChanged),
     );
   });
 

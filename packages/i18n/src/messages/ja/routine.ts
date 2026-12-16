@@ -280,6 +280,8 @@ export const messages = {
     "ホストはオフラインです。接続するまで、このエンドポイントへのリクエストは失敗します。",
   "routine.webhook.hostRemoved":
     "この OpenBot はアカウントから削除されたため、このエンドポイントは使えなくなりました。もう一度接続して新しいエンドポイントを取得し、送信元に設定してください。",
+  "routine.webhook.secretUnreadable":
+    "OpenBot はこのルーティンの署名シークレットを読み取れないため、すべてのリクエストを拒否しています。シークレットを再生成し、新しいシークレットを送信元に設定してください。",
   "routine.webhook.connectAgain": "再接続",
   "routine.webhook.connectAgainFailed": "この OpenBot を再接続できませんでした。もう一度お試しください。",
   "routine.webhook.events": "イベント",

@@ -5,13 +5,14 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentEvent, routineConversationEvent } from "@openbot/contracts/ipc";
-import type { EventActivity, EventRoutine } from "@openbot/contracts/ipc-events";
+import { decodeEventRoutines, type EventActivity, type EventRoutine } from "@openbot/contracts/ipc-events";
 import {
   STANDARD_WEBHOOKS_FORMAT,
   WEBHOOK_DELIVERY_ID_HEADER,
   WEBHOOK_SIGNATURE_HEADER,
   WEBHOOK_TIMESTAMP_HEADER,
 } from "@openbot/contracts/signal-protocol/webhook-route";
+import { EVENTS_CODECS, EVENTS_ROUTES } from "@openbot/contracts/team-protocol/events-v1";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { completeLines } from "./complete-lines";
@@ -187,6 +188,11 @@ const report: {
     statuses: Record<string, number>;
     activity: EventActivity[];
   };
+  unreadableSecret?: {
+    statuses: Record<string, number>;
+    flagged: { host: boolean; teamApi: boolean; afterRegenerate: boolean };
+    activity: EventActivity[];
+  };
   agentKey?: {
     name: string;
     answer: unknown;
@@ -273,12 +279,17 @@ const agents = new AgentService({
   agentApiKeys: apiKeys,
   webhookRoutines: () => agentWebhookRoutineWriter(events),
 });
+let keychainKey = "sealed";
 const events = new HostEventsService({
   routines: agents.routineRecords,
   agentKeys: hostAgentWebhookKeys(apiKeys, (agentId) => store.list().find((agent) => agent.id === agentId)?.name),
   cipher: {
-    encrypt: (value) => Buffer.from(`sealed:${Buffer.from(value).toString("base64")}`),
-    decrypt: (value) => Buffer.from(value.toString().slice("sealed:".length), "base64").toString(),
+    encrypt: (value) => Buffer.from(`${keychainKey}:${Buffer.from(value).toString("base64")}`),
+    decrypt: (value) => {
+      const text = value.toString();
+      if (!text.startsWith(`${keychainKey}:`)) throw new Error("The keychain key changed.");
+      return Buffer.from(text.slice(keychainKey.length + 1), "base64").toString();
+    },
   },
   relay: {
     connected: () => relayUp,
@@ -490,6 +501,49 @@ try {
   pass("The card's secret is standard base64", /^whsec_[A-Za-z0-9+/]{43}=$/.test(secret));
   pass("A Standard Webhooks sender signs with the card's secret", cardStandard.status === 202);
   pass("An older base64url secret signs after the sender converts it", legacyStandard.status === 202);
+
+  const flaggedIn = (routines: readonly EventRoutine[]) =>
+    routines.some(
+      (item) =>
+        item.id === result.routineId && item.trigger.kind === "webhook" && item.trigger.secretUnreadable === true,
+    );
+  const listedNow = () => Effect.runPromise(events.listRoutines({ owner }));
+  const teamApiList = EVENTS_CODECS.get(EVENTS_ROUTES.listRoutines);
+  assert.ok(teamApiList, "The Team API has no codec for the routine list.");
+  const activityBefore = (await Effect.runPromise(events.listActivity({ owner, routineId: result.routineId }))).length;
+  keychainKey = "new-mac";
+  const unreadableStatuses: Record<string, number> = {};
+  unreadableStatuses.lostKey = (await deliver(secret)).status;
+  const hostList = await listedNow();
+  const teamApiRoutines = decodeEventRoutines(teamApiList.response(200, JSON.parse(JSON.stringify(hostList))));
+  const routinesChangedBefore = agentEvents.filter((event) => event.type === "routines-changed").length;
+  const replaced = await Effect.runPromise(events.rotateSecret({ owner, id: result.routineId }));
+  const routinesChangedAfter = agentEvents.filter((event) => event.type === "routines-changed").length;
+  const afterRegenerate = await listedNow();
+  unreadableStatuses.regenerated = (await deliver(replaced.secret)).status;
+  const unreadableActivity = await Effect.runPromise(events.listActivity({ owner, routineId: result.routineId }));
+  keychainKey = "sealed";
+  await Effect.runPromise(events.setSecret({ owner, id: result.routineId, secret }));
+  report.unreadableSecret = {
+    statuses: unreadableStatuses,
+    flagged: {
+      host: flaggedIn(hostList),
+      teamApi: flaggedIn(teamApiRoutines),
+      afterRegenerate: flaggedIn(afterRegenerate),
+    },
+    activity: unreadableActivity,
+  };
+  pass("A secret that the host cannot read still gets 503", unreadableStatuses.lostKey === 503);
+  pass("The routine list marks the secret that the host cannot read", flaggedIn(hostList));
+  pass("The mark reaches a Team API client", flaggedIn(teamApiRoutines));
+  pass(
+    "A secret that the host can read has no mark",
+    !(await listedNow()).some((item) => item.trigger.kind === "webhook" && item.trigger.secretUnreadable),
+  );
+  pass("Regenerating the secret tells clients to reload the routines", routinesChangedAfter > routinesChangedBefore);
+  pass("Regenerating the secret removes the mark", !flaggedIn(afterRegenerate));
+  pass("The regenerated secret starts the routine", unreadableStatuses.regenerated === 202);
+  pass("No activity is recorded for the refused request", unreadableActivity.length === activityBefore + 1);
 
   const listedByTool = await callTool("list", agent.id, { __tool: "list_routines" });
   pass(

@@ -110,6 +110,10 @@ const jsonPointer = (value: unknown): TeamProtocolV2Json => {
   }
   return pointer;
 };
+const unreadableFlag = (value: unknown): TeamProtocolV2Json => {
+  if (value !== true) throw new Error("Invalid webhook secret state.");
+  return value;
+};
 const filter = fields({ pointer: jsonPointer, value: eventScalar });
 const filters = list(filter, 128);
 const scheduleTrigger = fields({ kind: oneOf("schedule"), schedule: routineSchedule });
@@ -119,7 +123,10 @@ const triggerInput = variant({
 });
 export const routineTrigger = variant({
   schedule: scheduleTrigger,
-  webhook: fields({ kind: oneOf("webhook"), url: nullable(string(2_048)), eventType: nullable(eventType), filters }),
+  webhook: fields(
+    { kind: oneOf("webhook"), url: nullable(string(2_048)), eventType: nullable(eventType), filters },
+    { secretUnreadable: unreadableFlag },
+  ),
 });
 const owner = variant({
   agent: fields({ kind: oneOf("agent"), id: identifier }),

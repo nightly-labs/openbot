@@ -288,6 +288,8 @@ export const messages = {
     "O computador anfitrião está offline. Requisições a este endpoint falham até que ele se conecte.",
   "routine.webhook.hostRemoved":
     "Este OpenBot foi removido da sua conta, então este endpoint parou de funcionar. Conecte-o novamente para obter um endpoint novo e passe-o ao remetente.",
+  "routine.webhook.secretUnreadable":
+    "O OpenBot não consegue ler o segredo de assinatura desta rotina, então recusa cada requisição. Regenere o segredo e passe o novo segredo ao remetente.",
   "routine.webhook.connectAgain": "Conectar de novo",
   "routine.webhook.connectAgainFailed": "Não foi possível conectar este OpenBot de novo. Tente novamente.",
   "routine.webhook.events": "Eventos",

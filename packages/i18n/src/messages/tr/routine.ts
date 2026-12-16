@@ -295,6 +295,8 @@ export const messages = {
     "Ana makine çevrim dışı. Bağlanana kadar bu uç noktaya gelen istekler başarısız olur.",
   "routine.webhook.hostRemoved":
     "Bu OpenBot hesabınızdan kaldırıldı, bu yüzden bu uç nokta artık çalışmıyor. Yeni bir uç nokta almak için yeniden bağlayın ve onu gönderene verin.",
+  "routine.webhook.secretUnreadable":
+    "OpenBot bu rutinin imzalama gizli anahtarını okuyamıyor, bu yüzden her isteği reddediyor. Gizli anahtarı yeniden oluşturun ve yenisini gönderene verin.",
   "routine.webhook.connectAgain": "Yeniden bağla",
   "routine.webhook.connectAgainFailed": "Bu OpenBot yeniden bağlanamadı. Tekrar deneyin.",
   "routine.webhook.events": "Olaylar",

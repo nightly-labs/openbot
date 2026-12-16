@@ -29,6 +29,7 @@ export interface RoutineWebhookTriggerProps {
   onRegenerateSecret: () => Promise<void>;
   onUseSenderSecret?: ((secret: string) => Promise<void>) | undefined;
   agentSecret?: RoutineWebhookAgentSecret | undefined;
+  secretUnreadable?: boolean | undefined;
   domain?: RoutineWebhookDomain | undefined;
   menu?: JSX.Element;
   onSave?: (() => void) | undefined;
@@ -292,6 +293,7 @@ export function RoutineWebhookTrigger(props: RoutineWebhookTriggerProps) {
                   onRegenerateSecret={props.onRegenerateSecret}
                   onUseSenderSecret={senderSecretAction()}
                   agentSecret={agentSecretAction()}
+                  secretUnreadable={props.secretUnreadable}
                   onCopy={() =>
                     setSteps((state) => {
                       state.secretCopied = true;

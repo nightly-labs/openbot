@@ -212,6 +212,8 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.webhook.secret": "Signing secret",
   "mobile.agent.webhook.secretHidden": "Signing secret, hidden",
   "mobile.agent.webhook.secretOnce": "Copy this secret now. It is not shown again.",
+  "mobile.agent.webhook.secretUnreadable":
+    "OpenBot cannot read the signing secret of this routine, so it rejects every request. Regenerate the secret, and give the new secret to the sender.",
   "mobile.agent.webhook.copySecret": "Copy secret",
   "mobile.agent.webhook.copyFailed": "Could not copy. Try again.",
   "mobile.agent.webhook.rotate": "Regenerate signing secret",

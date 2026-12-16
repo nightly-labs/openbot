@@ -284,6 +284,8 @@ export const messages = {
 
   "routine.webhook.hostRemoved":
     "本 OpenBot 已從你的帳戶中移除，因此該端點已失效。請重新連線以取得新端點，並將其提供給傳送方。",
+  "routine.webhook.secretUnreadable":
+    "OpenBot 無法讀取該自動化任務的簽名金鑰，因此會拒絕每個請求。請重新生成金鑰，並將新金鑰提供給傳送方。",
   "routine.webhook.connectAgain": "重新連線",
   "routine.webhook.connectAgainFailed": "無法重新連線本 OpenBot。請重試。",
   "routine.webhook.events": "觸發事件",
