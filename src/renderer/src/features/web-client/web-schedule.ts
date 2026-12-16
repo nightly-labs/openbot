@@ -60,37 +60,33 @@ export function webScheduleSource(
 
   const showsWorkflows = () => workspace.state.capabilities.includes(ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY);
 
-  async function workflows(input: { from: string; to: string }, serverId: string) {
-    if (!showsWorkflows()) return null;
-    return hostRequest(serverId)(
-      "POST",
-      ROUTINE_CALENDAR_WORKFLOWS_ROUTES.workflows,
-      decodeRoutineCalendarWorkflowsResponse,
-      { from: input.from, to: input.to },
-    );
-  }
-
   return {
-    workflows: async (input, serverId) => (await workflows(input, serverId)) ?? [],
+    workflows: async (input, serverId) =>
+      showsWorkflows()
+        ? ((await hostRequest(serverId)(
+            "POST",
+            ROUTINE_CALENDAR_WORKFLOWS_ROUTES.workflows,
+            decodeRoutineCalendarWorkflowsResponse,
+            { from: input.from, to: input.to },
+          )) ?? [])
+        : [],
     calendar: async (input, serverId) => {
-      const body = { from: input.from, to: input.to };
-      const routines = async () => {
-        const fromHost = workspace.state.capabilities.includes(ROUTINE_CALENDAR_CAPABILITY)
-          ? await hostRequest(serverId)("POST", ROUTINE_CALENDAR_ROUTES.calendar, decodeRoutineCalendarResponse, body)
-          : null;
-        return (
-          fromHost ??
-          runTeamEffect(
-            buildRoutineCalendar(
-              { from: new Date(input.from), to: new Date(input.to) },
-              new Date(),
-              source(serverId),
-            ).pipe(Effect.mapError((error) => error.cause)),
-          )
-        );
-      };
-      const [calendar, scheduled] = await Promise.all([routines(), workflows(input, serverId)]);
-      return scheduled?.length ? { ...calendar, workflows: scheduled } : calendar;
+      const fromHost = workspace.state.capabilities.includes(ROUTINE_CALENDAR_CAPABILITY)
+        ? await hostRequest(serverId)("POST", ROUTINE_CALENDAR_ROUTES.calendar, decodeRoutineCalendarResponse, {
+            from: input.from,
+            to: input.to,
+          })
+        : null;
+      return (
+        fromHost ??
+        runTeamEffect(
+          buildRoutineCalendar(
+            { from: new Date(input.from), to: new Date(input.to) },
+            new Date(),
+            source(serverId),
+          ).pipe(Effect.mapError((error) => error.cause)),
+        )
+      );
     },
     onStale(serverId, stale) {
       const stopEvents = workspace.onHostEvent((event) => {

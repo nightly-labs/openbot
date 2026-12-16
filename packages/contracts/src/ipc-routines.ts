@@ -356,7 +356,6 @@ export interface RoutineCalendarWorkflow {
 export interface RoutineCalendar {
   routines: RoutineCalendarRoutine[];
   runs: RoutineCalendarRun[];
-  workflows?: RoutineCalendarWorkflow[];
 }
 
 const ROUTINE_CALENDAR_RUN_STATUSES = [
@@ -418,9 +417,7 @@ export function isRoutineCalendar(value: unknown): value is RoutineCalendar {
     Array.isArray(value.routines) &&
     value.routines.every(isRoutineCalendarRoutine) &&
     Array.isArray(value.runs) &&
-    value.runs.every(isRoutineCalendarRun) &&
-    (value.workflows === undefined ||
-      (Array.isArray(value.workflows) && value.workflows.every(isRoutineCalendarWorkflow)))
+    value.runs.every(isRoutineCalendarRun)
   );
 }
 

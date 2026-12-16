@@ -14,7 +14,11 @@ import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { TEAM_APP_VERSION_HEADER, TEAM_PROTOCOL_VERSION_HEADER } from "@openbot/contracts/team-protocol";
 import { AGENT_ACCESS_CODECS, AGENT_ACCESS_ROUTES } from "@openbot/contracts/team-protocol/agent-access-v1";
 import { teamCapabilitiesForProtocol, teamCapabilityHeaders } from "@openbot/contracts/team-protocol/current";
-import { ROUTINE_CALENDAR_CODECS, ROUTINE_CALENDAR_ROUTES } from "@openbot/contracts/team-protocol/routine-calendar-v1";
+import {
+  decodeRoutineCalendarResponse,
+  ROUTINE_CALENDAR_CODECS,
+  ROUTINE_CALENDAR_ROUTES,
+} from "@openbot/contracts/team-protocol/routine-calendar-v1";
 import {
   decodeRoutineCalendarWorkflowsResponse,
   ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY,
@@ -23,6 +27,7 @@ import {
 } from "@openbot/contracts/team-protocol/routine-calendar-workflows-v1";
 import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import { sourceText } from "@openbot/i18n/source";
+import { buildRoutineCalendar } from "@openbot/team-client/routine-calendar";
 import { plugin } from "bun";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -77,7 +82,7 @@ plugin({
 const { TeamApiServer } = await import("../src/main/team-api-server");
 const { AGENT_ACCESS_FILE, AgentAccessStore } = await import("../src/main/agent-access-store");
 const { TeamStore } = await import("../src/main/team-store");
-const { localRoutineCalendar, localWorkflowCalendar } = await import("../src/main/local-routine-calendar");
+const { localRoutineCalendarSource, localWorkflowCalendar } = await import("../src/main/local-routine-calendar");
 
 interface Step {
   name: string;
@@ -185,6 +190,7 @@ interface Host {
 }
 
 let host: Host | null = null;
+let failWorkflowRead = false;
 
 async function startHost(): Promise<Host> {
   const database = new OpenBotDatabase(userData);
@@ -232,6 +238,10 @@ async function startHost(): Promise<Host> {
     agentAccess: access,
     workflows: {
       ...workflows,
+      scheduledTriggers: () =>
+        failWorkflowRead
+          ? Effect.die(new Error("The workflow read fails in this check."))
+          : workflows.scheduledTriggers(),
       rotateWorkflowSecret: () => Effect.die(new Error("No webhook secret rotates in this check.")),
     },
   });
@@ -410,9 +420,8 @@ try {
   const local = await step(
     "local: the calendar of this computer has the next runs of the enabled workflows",
     async () => {
-      const { agents, workflows } = current();
-      const calendar = await runCauseEffect(localRoutineCalendar(agents, workflows, range));
-      const entries = calendar.workflows ?? [];
+      const { workflows } = current();
+      const entries = await runCauseEffect(localWorkflowCalendar(workflows, range));
       assert.deepEqual(
         entries.map((entry) => entry.name),
         ["Closed report", "Morning report"],
@@ -424,17 +433,6 @@ try {
       return entries;
     },
     (entries) => entries.map((entry) => ({ name: entry.name, next: entry.runs[0], runs: entry.runs.length })),
-  );
-
-  await step(
-    "local: the workflow-only reload gives the same workflow runs as the full calendar",
-    async () => {
-      const { workflows } = current();
-      const entries = await runCauseEffect(localWorkflowCalendar(workflows, range));
-      assert.deepEqual(entries, local);
-      return entries;
-    },
-    (entries) => entries.map((entry) => ({ name: entry.name, runs: entry.runs.length })),
   );
 
   await step(
@@ -464,6 +462,69 @@ try {
     const body = codec.response(response.status, response.body);
     assert.ok(isDynamicRecord(body) && !("workflows" in body), JSON.stringify(body));
     return Object.keys(body);
+  });
+
+  await step("failed workflow read: the routines still load, on this computer and through the Team API", async () => {
+    const { agents } = current();
+    const owner = (
+      await runCauseEffect(
+        agents.createAgentProfile({
+          name: "Routines",
+          description: "Routines",
+          avatarSeed: "routines",
+          avatarHue: null,
+        }),
+      )
+    ).id;
+    const routine = agents.createRoutine({
+      agentId: owner,
+      name: "Daily check",
+      instruction: "Check the queue.",
+      active: true,
+      timezone: "UTC",
+      schedule: { kind: "daily", time: "08:00" },
+    });
+    failWorkflowRead = true;
+    try {
+      const failing = {
+        scheduledTriggers: () => Effect.die(new Error("The workflow read fails in this check.")),
+      };
+      await assert.rejects(runCauseEffect(localWorkflowCalendar(failing, range)));
+      const local = await runCauseEffect(
+        buildRoutineCalendar(
+          { from: new Date(range.from), to: new Date(range.to) },
+          new Date(),
+          localRoutineCalendarSource(agents),
+        ),
+      );
+      assert.ok(
+        local.routines.some((entry) => entry.id === routine.id),
+        "The local routine calendar lost the routine.",
+      );
+      const workflowsResponse = await call(ROUTINE_CALENDAR_WORKFLOWS_ROUTES.workflows, {
+        token: ownerToken,
+        body: range,
+      });
+      assert.ok(workflowsResponse.status >= 500, `The failed workflow read returned ${workflowsResponse.status}.`);
+      const codec = ROUTINE_CALENDAR_CODECS.get(ROUTINE_CALENDAR_ROUTES.calendar);
+      assert.ok(codec, "No routine-calendar-v1 codec.");
+      const routinesResponse = await call(ROUTINE_CALENDAR_ROUTES.calendar, { token: ownerToken, body: range });
+      assert.equal(routinesResponse.status, 200, `The routine calendar returned ${routinesResponse.status}.`);
+      const remote = decodeRoutineCalendarResponse(codec.response(routinesResponse.status, routinesResponse.body));
+      assert.ok(remote, "The host said that the routine calendar is too large.");
+      assert.ok(
+        remote.routines.some((entry) => entry.id === routine.id),
+        "The Team API routine calendar lost the routine.",
+      );
+      return {
+        workflowStatus: workflowsResponse.status,
+        localRoutines: local.routines.length,
+        remoteRoutines: remote.routines.length,
+        remoteRuns: remote.runs.filter((run) => run.routineId === routine.id).length,
+      };
+    } finally {
+      failWorkflowRead = false;
+    }
   });
 
   await step("old client: a client without the capability gets a refusal", async () => {
@@ -506,8 +567,8 @@ try {
         ]),
       );
       const manual = await saveWorkflow("Manual only", triggerGraph([{ id: "start", fields: { trigger: "manual" } }]));
-      const { agents, workflows } = current();
-      const local = (await runCauseEffect(localRoutineCalendar(agents, workflows, range))).workflows ?? [];
+      const { workflows } = current();
+      const local = await runCauseEffect(localWorkflowCalendar(workflows, range));
       const remote = await remoteWorkflows(ownerToken, range);
       assert.deepEqual(remote, local);
       assert.ok(!local.some((entry) => entry.workflowId === manual), "A manual-only workflow is in the calendar.");
@@ -530,8 +591,8 @@ try {
     "past range: each scheduled workflow stays listed with no runs, so the calendar does not show its empty state",
     async () => {
       const past = { from: new Date(now - 8 * DAY_MS).toISOString(), to: new Date(now - DAY_MS).toISOString() };
-      const { agents, workflows } = current();
-      const local = (await runCauseEffect(localRoutineCalendar(agents, workflows, past))).workflows ?? [];
+      const { workflows } = current();
+      const local = await runCauseEffect(localWorkflowCalendar(workflows, past));
       assert.deepEqual(await remoteWorkflows(ownerToken, past), local);
       const morning = local.find((entry) => entry.workflowId === ids.morning);
       assert.ok(morning, "The Morning report workflow is not listed for a past range.");

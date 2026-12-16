@@ -149,24 +149,29 @@ export function ScheduleView(props: ScheduleViewProps) {
   const { t } = useText();
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const [now, setNow] = createSignal(new Date());
-  const [state, setState] = createStore<{ phase: "loading" | "ready" | "error"; calendar: HostCalendar | null }>({
+  const [state, setState] = createStore<{
+    phase: "loading" | "ready" | "error";
+    calendar: HostCalendar | null;
+    workflows: RoutineCalendarWorkflow[];
+  }>({
     phase: "loading",
     calendar: null,
+    workflows: [],
   });
   let range = rangeAround(Date.now() - 7 * DAY, Date.now() + 7 * DAY);
   let generation = 0;
   let workflowGeneration = 0;
   const refresh = coalesced(() => load(true));
-  const refreshWorkflows = coalesced(loadWorkflows);
+  const refreshWorkflows = coalesced(() => loadWorkflows());
 
   async function load(background = false): Promise<void> {
     const request = ++generation;
-    const workflowRequest = workflowGeneration;
     const serverId = props.serverId;
     if (!background)
       setState((draft) => {
         draft.phase = "loading";
       });
+    void loadWorkflows(background ? null : []);
     try {
       const calendar = await props.source.calendar({ ...range }, serverId);
       if (request !== generation || props.serverId !== serverId) return;
@@ -175,7 +180,6 @@ export function ScheduleView(props: ScheduleViewProps) {
         draft.calendar = calendar;
         draft.phase = "ready";
       });
-      if (workflowRequest !== workflowGeneration) refreshWorkflows();
     } catch {
       if (request !== generation || (background && state.calendar && state.phase !== "loading")) return;
       setState((draft) => {
@@ -184,23 +188,18 @@ export function ScheduleView(props: ScheduleViewProps) {
     }
   }
 
-  async function loadWorkflows(): Promise<void> {
-    const request = generation;
-    const workflowRequest = ++workflowGeneration;
+  async function loadWorkflows(onFailure: RoutineCalendarWorkflow[] | null = null): Promise<void> {
+    const request = ++workflowGeneration;
     const serverId = props.serverId;
-    const workflows = await props.source.workflows({ ...range }, serverId).catch(() => null);
-    const current = state.calendar;
-    if (
-      !workflows ||
-      !current ||
-      request !== generation ||
-      workflowRequest !== workflowGeneration ||
-      props.serverId !== serverId ||
-      sameWorkflows(current.workflows ?? [], workflows)
-    )
-      return;
+    const workflows = await props.source.workflows({ ...range }, serverId).catch(() => onFailure);
+    if (!workflows || request !== workflowGeneration || props.serverId !== serverId) return;
+    showWorkflows(workflows);
+  }
+
+  function showWorkflows(workflows: RoutineCalendarWorkflow[]): void {
+    if (sameWorkflows(state.workflows, workflows)) return;
     setState((draft) => {
-      if (draft.calendar) draft.calendar.workflows = workflows;
+      draft.workflows = workflows;
     });
   }
 
@@ -209,13 +208,7 @@ export function ScheduleView(props: ScheduleViewProps) {
   );
 
   const workflows = createMemo(
-    () =>
-      new Map(
-        (state.calendar?.workflows ?? []).map((workflow) => [
-          `workflow:${workflow.workflowId}:${workflow.nodeId}`,
-          workflow,
-        ]),
-      ),
+    () => new Map(state.workflows.map((workflow) => [`workflow:${workflow.workflowId}:${workflow.nodeId}`, workflow])),
   );
 
   const routines = createMemo<RoutineCalendarRoutine[]>(() => {
@@ -271,6 +264,7 @@ export function ScheduleView(props: ScheduleViewProps) {
     (serverId) => {
       setState((draft) => {
         draft.calendar = null;
+        draft.workflows = [];
       });
       void load();
       const unsubscribe = props.source.onStale(serverId, (change) =>
