@@ -157,9 +157,11 @@ function AgentForm({
 }) {
   const { t, errorMessage } = useText();
   const workspace = useMobileWorkspace();
-  const { updateAgent, setAgentAvatar, canStartNewChat, canDeleteChatHistory, canSetAgentNotificationLevel } =
-    workspace;
+  const { updateAgent, setAgentAvatar } = workspace;
   const {
+    canStartNewChat,
+    canDeleteChatHistory,
+    canSetAgentNotificationLevel,
     canManageSharedTables,
     canPublishAgent,
     canManageAgentInstructions,

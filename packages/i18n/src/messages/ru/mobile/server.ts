@@ -680,7 +680,7 @@ export const messages = {
   "mobile.server.settings.voiceModelDownload": "Скачать",
   "mobile.server.settings.voiceModelCancel": "Остановить",
   "mobile.server.settings.voiceModelRemove": "Удалить",
-  "mobile.server.settings.keyChanged": "Последнее изменение",
+  "mobile.server.settings.keyChanged": "Последняя смена ключа",
   "mobile.server.settings.keyChange": "Сменить ключ",
   "mobile.server.settings.keyChanging": "Смена ключа…",
   "mobile.server.settings.keyConfirmTitle": "Сменить ключ сервера {name}?",

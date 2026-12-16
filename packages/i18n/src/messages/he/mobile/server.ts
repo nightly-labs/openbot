@@ -629,7 +629,7 @@ export const messages = {
   "mobile.server.settings.voiceModelDownload": "הורדה",
   "mobile.server.settings.voiceModelCancel": "עצירת ההורדה",
   "mobile.server.settings.voiceModelRemove": "הסרה",
-  "mobile.server.settings.keyChanged": "השינוי האחרון",
+  "mobile.server.settings.keyChanged": "החלפת המפתח האחרונה",
   "mobile.server.settings.keyChange": "החלפת מפתח",
   "mobile.server.settings.keyChanging": "מחליף מפתח…",
   "mobile.server.settings.keyConfirmTitle": "להחליף את המפתח של {name}?",

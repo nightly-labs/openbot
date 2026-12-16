@@ -585,7 +585,7 @@ export const messages = {
   "mobile.server.settings.voiceModelDownload": "ดาวน์โหลด",
   "mobile.server.settings.voiceModelCancel": "หยุดดาวน์โหลด",
   "mobile.server.settings.voiceModelRemove": "นำออก",
-  "mobile.server.settings.keyChanged": "เปลี่ยนล่าสุด",
+  "mobile.server.settings.keyChanged": "เปลี่ยนคีย์ล่าสุด",
   "mobile.server.settings.keyChange": "เปลี่ยนคีย์",
   "mobile.server.settings.keyChanging": "กำลังเปลี่ยนคีย์…",
   "mobile.server.settings.keyConfirmTitle": "เปลี่ยนคีย์ของ {name} ไหม",

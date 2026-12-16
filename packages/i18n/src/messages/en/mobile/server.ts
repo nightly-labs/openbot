@@ -607,7 +607,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.settings.voiceModelDownload": "Download",
   "mobile.server.settings.voiceModelCancel": "Stop download",
   "mobile.server.settings.voiceModelRemove": "Remove",
-  "mobile.server.settings.keyChanged": "Last change",
+  "mobile.server.settings.keyChanged": "Last key change",
   "mobile.server.settings.keyChange": "Change key",
   "mobile.server.settings.keyChanging": "Changing key…",
   "mobile.server.settings.keyConfirmTitle": "Change the key of {name}?",

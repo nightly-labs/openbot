@@ -611,7 +611,7 @@ export const messages = {
   "mobile.server.settings.voiceModelDownload": "ダウンロード",
   "mobile.server.settings.voiceModelCancel": "ダウンロードを停止",
   "mobile.server.settings.voiceModelRemove": "削除",
-  "mobile.server.settings.keyChanged": "最終変更",
+  "mobile.server.settings.keyChanged": "キーの最終変更",
   "mobile.server.settings.keyChange": "キーを変更",
   "mobile.server.settings.keyChanging": "キーを変更しています…",
   "mobile.server.settings.keyConfirmTitle": "{name} のキーを変更しますか？",

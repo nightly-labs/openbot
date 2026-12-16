@@ -15,6 +15,7 @@ import {
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import { serverRowShown } from "@/features/workspace/model/server-row-state";
 import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
@@ -48,8 +49,15 @@ function agentVoiceLabel(voice: CodexLiveVoice | null, t: MobileTranslate): stri
 
 export function AgentLiveVoiceRow({ agent, available }: { agent: MobileAgent; available: boolean }) {
   const { t } = useText();
-  const { supported, live, failed } = useAgentLiveVoice(agent);
-  if (!supported) return null;
+  const { live, failed } = useAgentLiveVoice(agent);
+  const shown = useMobileWorkspaceSelector((workspace) =>
+    serverRowShown(
+      workspace,
+      agent.serverId,
+      (checks) => checks.canUseAgentVoices(agent.serverId) && checks.canUseLiveVoice(agent.serverId),
+    ),
+  );
+  if (!shown) return null;
   return (
     <SettingsRow
       leading={<RowIcon icon={AudioLines} />}

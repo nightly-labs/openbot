@@ -244,7 +244,7 @@ export function ServerConnectionSection({
     return action.perform(operation, failure);
   }
   return (
-    <SettingsSection title={t("mobile.server.settings.manageSection")} footer={restarted}>
+    <SettingsSection title={t("mobile.server.settings.manageSection")}>
       <SettingsRow
         leading={<RowIcon icon={RefreshCcw} tone="accent" />}
         disclosure={false}
@@ -273,6 +273,7 @@ export function ServerConnectionSection({
         <SettingsRow
           leading={<RowIcon icon={RotateCcw} tone="accent" />}
           disclosure={false}
+          description={restarted ?? undefined}
           disabled={busy || (selfHosted && !online)}
           onPress={() =>
             showConfirmSheet(

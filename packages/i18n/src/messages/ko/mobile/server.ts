@@ -599,7 +599,7 @@ export const messages = {
   "mobile.server.settings.voiceModelDownload": "다운로드",
   "mobile.server.settings.voiceModelCancel": "다운로드 중지",
   "mobile.server.settings.voiceModelRemove": "제거",
-  "mobile.server.settings.keyChanged": "마지막 변경",
+  "mobile.server.settings.keyChanged": "마지막 키 변경",
   "mobile.server.settings.keyChange": "키 변경",
   "mobile.server.settings.keyChanging": "키를 변경하는 중…",
   "mobile.server.settings.keyConfirmTitle": "{name}의 키를 변경할까요?",

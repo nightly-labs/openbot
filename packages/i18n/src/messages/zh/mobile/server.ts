@@ -600,7 +600,7 @@ export const messages = {
   "mobile.server.settings.voiceModelDownload": "下载",
   "mobile.server.settings.voiceModelCancel": "停止下载",
   "mobile.server.settings.voiceModelRemove": "移除",
-  "mobile.server.settings.keyChanged": "上次更改",
+  "mobile.server.settings.keyChanged": "上次更改密钥",
   "mobile.server.settings.keyChange": "更改密钥",
   "mobile.server.settings.keyChanging": "正在更改密钥…",
   "mobile.server.settings.keyConfirmTitle": "要更改 {name} 的密钥吗？",

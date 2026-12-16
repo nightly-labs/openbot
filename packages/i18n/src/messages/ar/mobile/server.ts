@@ -713,7 +713,7 @@ export const messages = {
   "mobile.server.settings.voiceModelDownload": "تنزيل",
   "mobile.server.settings.voiceModelCancel": "إيقاف التنزيل",
   "mobile.server.settings.voiceModelRemove": "إزالة",
-  "mobile.server.settings.keyChanged": "آخر تغيير",
+  "mobile.server.settings.keyChanged": "آخر تغيير للمفتاح",
   "mobile.server.settings.keyChange": "تغيير المفتاح",
   "mobile.server.settings.keyChanging": "جارٍ تغيير المفتاح…",
   "mobile.server.settings.keyConfirmTitle": "هل تريد تغيير مفتاح {name}؟",

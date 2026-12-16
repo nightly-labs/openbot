@@ -624,7 +624,7 @@ export const messages = {
   "mobile.server.settings.voiceModelDownload": "Télécharger",
   "mobile.server.settings.voiceModelCancel": "Arrêter",
   "mobile.server.settings.voiceModelRemove": "Supprimer",
-  "mobile.server.settings.keyChanged": "Dernier changement",
+  "mobile.server.settings.keyChanged": "Dernier changement de clé",
   "mobile.server.settings.keyChange": "Changer la clé",
   "mobile.server.settings.keyChanging": "Changement de la clé…",
   "mobile.server.settings.keyConfirmTitle": "Changer la clé de {name} ?",

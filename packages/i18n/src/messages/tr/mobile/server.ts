@@ -618,7 +618,7 @@ export const messages = {
   "mobile.server.settings.voiceModelDownload": "İndir",
   "mobile.server.settings.voiceModelCancel": "İndirmeyi durdur",
   "mobile.server.settings.voiceModelRemove": "Kaldır",
-  "mobile.server.settings.keyChanged": "Son değişiklik",
+  "mobile.server.settings.keyChanged": "Son anahtar değişikliği",
   "mobile.server.settings.keyChange": "Anahtarı değiştir",
   "mobile.server.settings.keyChanging": "Anahtar değiştiriliyor…",
   "mobile.server.settings.keyConfirmTitle": "{name} anahtarı değiştirilsin mi?",
