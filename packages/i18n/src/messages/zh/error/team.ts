@@ -98,6 +98,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "当前连接不支持文件夹嵌套。",
   "error.team.libraryFoldersUnsupported": "当前连接不支持资料库文件夹。",
   "error.team.dashboardUnsupported": "当前连接不支持仪表板。",
+  "error.team.customWidgetsUnsupported": "此连接不支持主屏幕小组件。",
   "error.team.dashboardPagesUnsupported": "当前连接不支持仪表板页面。",
   "error.team.workflowFoldersUnsupported": "此连接不支持工作流文件夹。",
   "error.team.agentNotificationLevelsUnsupported":

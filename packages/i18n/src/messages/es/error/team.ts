@@ -108,6 +108,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "Esta conexión no permite carpetas dentro de carpetas.",
   "error.team.libraryFoldersUnsupported": "Esta conexión no permite carpetas de la Biblioteca.",
   "error.team.dashboardUnsupported": "Esta conexión no permite el Panel.",
+  "error.team.customWidgetsUnsupported": "Esta conexión no admite widgets de la pantalla de inicio.",
   "error.team.dashboardPagesUnsupported": "Esta conexión no permite las páginas del Panel.",
   "error.team.workflowFoldersUnsupported": "Esta conexión no admite carpetas de flujos de trabajo.",
   "error.team.agentNotificationLevelsUnsupported":

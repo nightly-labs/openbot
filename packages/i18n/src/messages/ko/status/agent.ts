@@ -111,6 +111,7 @@ export const messages = {
   "status.agent.skillUsing": "스킬 {name}을(를) 사용하는 중…",
   "status.agent.backdropSetting": "배경을 변경하는 중…",
   "status.agent.dashboardUpdating": "대시보드를 업데이트하는 중…",
+  "status.agent.widgetUpdating": "홈 화면 위젯 업데이트 중…",
   "status.agent.skillReading": "스킬을 읽는 중…",
   "status.agent.toolStepFailed": "도구 단계가 실패했어요. 결과를 살펴보고 다음에 무엇을 시도할지 정하고 있어요…",
   "status.agent.toolResultReviewing": "최신 도구 결과를 살펴보고 있어요…",

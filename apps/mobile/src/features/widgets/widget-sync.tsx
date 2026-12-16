@@ -15,6 +15,7 @@ import { showsOnline } from "@/features/workspace/model/server-status";
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
 import { currentText, type MobileText, useText } from "@/shared/lib/text";
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
+import { CustomWidgetSync, resetCustomWidget } from "./custom-widget-sync";
 import { resetWidgetLinks } from "./model/widget-links";
 import { removeWidgetPictures, syncWidgetPictures, widgetPicture } from "./model/widget-pictures";
 import { buildWidgetProps, type ServerRoutines, WIDGET_ROUTINE_LIMIT, type WidgetPropsSet } from "./model/widget-props";
@@ -105,6 +106,7 @@ export function resetWidgets(): void {
   const kit = widgetKit();
   if (!kit) return;
   removeWidgetPictures(kit.dir);
+  resetCustomWidget(kit);
   configureAgents(kit, [firstAgentOption(currentText().t)]);
   const now = Date.now();
   sendWidgets(
@@ -128,7 +130,12 @@ export function resetWidgets(): void {
 export function WidgetSync(props: WidgetSyncProps): ReactNode {
   const kit = widgetKit();
   const lockKnown = useAppLock((state) => state.status !== "loading");
-  return kit && lockKnown ? <WidgetKitSync kit={kit} {...props} /> : null;
+  return kit && lockKnown ? (
+    <>
+      <WidgetKitSync kit={kit} {...props} />
+      <CustomWidgetSync kit={kit} servers={props.servers} serversReady={props.serversReady} agents={props.agents} />
+    </>
+  ) : null;
 }
 
 function WidgetKitSync({

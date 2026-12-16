@@ -117,6 +117,7 @@ export const messages = {
   "status.agent.skillUsing": "Fähigkeit {name} wird verwendet…",
   "status.agent.backdropSetting": "Hintergrund wird geändert…",
   "status.agent.dashboardUpdating": "Dashboard wird aktualisiert…",
+  "status.agent.widgetUpdating": "Home-Bildschirm-Widget wird aktualisiert…",
   "status.agent.skillReading": "Fähigkeit wird gelesen…",
   "status.agent.toolStepFailed":
     "Ein Tool-Schritt ist fehlgeschlagen; ich prüfe das Ergebnis und entscheide, was ich als Nächstes versuche…",
