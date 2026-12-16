@@ -244,6 +244,7 @@ export function createWorkflowsController(
   const [opening, setOpening] = createSignal<string>();
   const [updating, setUpdating] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
+  const [empty, setEmpty] = createSignal(false);
   const playBuild = (workflowId: string, agentId: string, before: WorkflowGraph | null) =>
     setBuild((last) => ({ key: (last?.key ?? 0) + 1, workflowId, agentId, before }));
 
@@ -409,7 +410,7 @@ export function createWorkflowsController(
   const read = async (workflowId: string, agentId?: string, listed?: readonly WorkflowSummary[], ticket?: number) => {
     const superseded = () => workflowId !== current || (ticket !== undefined && ticket !== opens);
     const seen = edits;
-    const details = workflowId === current ? readDetail(workflowId) : undefined;
+    const details = workflowId !== "" && workflowId === current ? readDetail(workflowId) : undefined;
     details?.catch(() => undefined);
     const list = listed ?? (await host.workflows.list());
     if (disposed) return;
@@ -489,9 +490,14 @@ export function createWorkflowsController(
     const ticket = ++opens;
     current = workflowId;
     limit = RUN_PAGE;
+    setEmpty(false);
     const known = cached(workflowId);
     if (known) show(known);
-    await readOpening(workflowId, ticket, listed);
+    try {
+      await readOpening(workflowId, ticket, listed);
+    } finally {
+      if (!disposed && ticket === opens && stored() === undefined) showEmpty();
+    }
   };
 
   const loadAfterWrites = (task: () => Promise<unknown>) => {
@@ -628,6 +634,18 @@ export function createWorkflowsController(
     const known = new Set(list.map((summary) => summary.id));
     const kept = untrack(tabIds).filter((id) => id === current || known.has(id));
     if (kept.length !== untrack(tabIds).length) keepTabs(kept);
+  };
+  const showEmpty = (list?: readonly WorkflowSummary[]) => {
+    current = "";
+    setStored(undefined);
+    if (list) {
+      library = list;
+      setSummaries(list);
+      pruneTabs(list);
+      const entry = hostKey === undefined ? undefined : cache.get(hostKey);
+      if (entry) entry.library = list;
+    }
+    setEmpty(true);
   };
   createEffect(
     () => stored()?.detail.summary.id,
@@ -954,8 +972,7 @@ export function createWorkflowsController(
       await load(found.id, list);
       return;
     }
-    const created = await writes.then(() => host.workflows.create({ title: t("workflow.canvas.untitled") }));
-    if (ticket === opens) await load(created.summary.id);
+    showEmpty(list);
   };
   void Promise.resolve()
     .then(openFirst)
@@ -966,7 +983,7 @@ export function createWorkflowsController(
   createEffect(
     () => requested?.workflowId(),
     (workflowId) => {
-      if (workflowId === undefined || current === "") return;
+      if (workflowId === undefined || (current === "" && !untrack(empty))) return;
       requested?.taken();
       if (workflowId === current) return;
       flush();
@@ -1192,9 +1209,13 @@ export function createWorkflowsController(
           rest.some((summary) => summary.id === id),
         );
         const next = neighbor ?? rest[Math.min(Math.max(index, 0), rest.length - 1)]?.id;
-        const opened = next ?? (await host.workflows.create({ title: t("workflow.canvas.untitled") })).summary.id;
         closePreview();
-        await load(opened);
+        if (next !== undefined) {
+          await load(next);
+          return;
+        }
+        opens += 1;
+        showEmpty(rest);
       });
     },
   };
@@ -1211,6 +1232,11 @@ export function createWorkflowsController(
   return {
     detail: () => stored()?.detail,
     failed,
+    empty,
+    next: () => {
+      const first = summaries()[0];
+      return first && { id: first.id, title: first.title, steps: first.steps, paused: first.paused === true };
+    },
     places,
     channels,
     discord,

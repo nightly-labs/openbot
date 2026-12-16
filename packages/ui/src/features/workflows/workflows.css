@@ -1766,6 +1766,7 @@
 }
 
 .workflows-notice {
+  position: relative;
   display: flex;
   height: 100%;
   min-width: 0;
@@ -1777,6 +1778,10 @@
   background: var(--openbot-bg-canvas);
   color: var(--openbot-text-muted);
   font-size: var(--openbot-text-md);
+}
+
+.workflows-notice > .wfn-none > .wfn-none-pitch {
+  pointer-events: auto;
 }
 
 .wfi-section {
