@@ -12,7 +12,7 @@ profile can also read local credentials.
 
 ## Use Server Settings
 
-1. On desktop or web, open **Server Settings → MCP access → New connection** as the owner.
+1. On desktop or web, open **Server Settings → MCP access → New connection** as the owner or an admin.
    Give each client a different name. All eligible agents start selected. Clear **Select all**
    to choose individual agents. If more than 100 agents qualify, select up to 100 manually.
    Agents added later need separate access. Choose permissions. **More options** shows the
@@ -81,8 +81,8 @@ delegated task cannot use this route to delegate again.
 
 ## Link your own servers
 
-When one account owns two or more servers, the owner can link them in **Server settings → MCP
-access → Server links**. Turn on the switch for a pair of servers. The app links both servers. With
+When one account owns two or more servers, the owner or an admin of those servers can link them in
+**Server settings → MCP access → Server links**. Turn on the switch for a pair of servers. The app links both servers. With
 6 or more servers, each row is one other server, and **Link all** links this server with all of them.
 
 - A link works both ways. The agents on each server get an MCP server for the other server and can

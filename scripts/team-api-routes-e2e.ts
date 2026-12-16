@@ -6872,14 +6872,15 @@ try {
     });
     const result = await call("POST", OPENBOT_MCP_ROUTE, { ...options, token: owner.sessionToken });
     check(
-      "only the owner can manage incoming MCP access with a supported request",
+      "the owner and an admin can manage incoming MCP access with a supported request, and a member cannot",
       unsupported.status === 400 &&
         member.status === 403 &&
-        admin.status === 403 &&
+        admin.status === 200 &&
         malformed.status === 400 &&
         result.status === 200 &&
+        isDeepStrictEqual(field(admin.body, "actions"), ["tasks"]) &&
         isDeepStrictEqual(field(result.body, "actions"), ["tasks"]) &&
-        isDeepStrictEqual(callsOf("manageOpenBotMcp"), [["list"]]),
+        isDeepStrictEqual(callsOf("manageOpenBotMcp"), [["list"], ["list"]]),
       [summary(unsupported), summary(member), summary(admin), summary(malformed), summary(result)],
     );
   }

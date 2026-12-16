@@ -5,9 +5,9 @@ Design proposal, 2026-12-15. The [setup guide](../openbot-mcp.md) and
 The design below also covers future work.
 
 The main process owns the listener, OAuth exchange, grant management, task tools and scoped
-actions in `src/main/openbot-mcp-*.ts`. The owner manages grants through the optional
+actions in `src/main/openbot-mcp-*.ts`. The owner and admins manage grants through the optional
 `openbot-mcp-v1` Team API capability on protocol 10. Clients send jobs directly to the host.
-The owner selects the scopes once. The server checks the key, allowed transport,
+The owner or an admin selects the scopes once. The server checks the key, allowed transport,
 tools and targets on each call. API keys and peer credentials stay valid until revoked.
 OAuth access, invitations and authorization codes have separate time limits.
 A permitted write runs on its first submission.

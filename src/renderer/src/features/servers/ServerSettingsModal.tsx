@@ -1,13 +1,14 @@
-import type {
-  AvatarImageInput,
-  HostedSitesDesktopApi,
-  HostStatus,
-  InviteSummary,
-  ServerAppearance,
-  ServerSummary,
-  TeamInviteSummary,
-  TeamPresenceMember,
-  UpdateTeamMemberInput,
+import {
+  type AvatarImageInput,
+  canAdministerServer,
+  type HostedSitesDesktopApi,
+  type HostStatus,
+  type InviteSummary,
+  type ServerAppearance,
+  type ServerSummary,
+  type TeamInviteSummary,
+  type TeamPresenceMember,
+  type UpdateTeamMemberInput,
 } from "@openbot/contracts/ipc";
 import { BACKGROUND_COMPACTION_CAPABILITY } from "@openbot/contracts/team-protocol/background-compaction-v1";
 import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
@@ -480,7 +481,8 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
   const mcpAvailable = () =>
     Boolean(props.openbotMcp) &&
     actionsAvailable() &&
-    (local() || (props.server.role === "owner" && serverSupportsCapability(props.server, OPENBOT_MCP_CAPABILITY)));
+    (local() ||
+      (canAdministerServer(props.server.role) && serverSupportsCapability(props.server, OPENBOT_MCP_CAPABILITY)));
   const availableInitialSection = (): Section | null =>
     props.initialSection === "updates" && !props.hostUpdate ? null : (props.initialSection ?? null);
   const published = () => (local() ? props.hostStatus?.phase === "online" : props.server.state === "online");
