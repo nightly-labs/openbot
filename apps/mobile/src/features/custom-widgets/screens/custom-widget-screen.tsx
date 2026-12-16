@@ -10,6 +10,8 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 import { useUniwind } from "uniwind";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
+import { useAppLock } from "@/features/app-lock/model/app-lock";
+import { appLockEnabled } from "@/features/app-lock/model/app-lock-storage";
 import {
   SettingsContent,
   SettingsNote,
@@ -93,7 +95,9 @@ export function CustomWidgetScreen() {
   const kit = widgetKit();
   const canChange = Boolean(group?.online && group.supported);
   const commandRefresh = widget?.refresh?.source === "command";
-  const canRefreshNow = widget?.refresh?.source === "health" ? Boolean(kit) && !isAndroid : canChange;
+  const widgetDataLocked = useAppLock((state) => state.status !== "ready" || appLockEnabled(state.config));
+  const canRefreshNow =
+    widget?.refresh?.source === "health" ? Boolean(kit) && !isAndroid && !widgetDataLocked : canChange;
 
   async function refreshNow() {
     if (!widget?.refresh || refreshLock.current) return;

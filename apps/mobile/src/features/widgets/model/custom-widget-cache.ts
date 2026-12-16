@@ -3,6 +3,8 @@ import { type CustomWidget, decodeCustomWidgetSnapshot } from "@openbot/contract
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { File } from "expo-file-system";
 import { create } from "zustand";
+import { useAppLock } from "@/features/app-lock/model/app-lock";
+import { appLockEnabled } from "@/features/app-lock/model/app-lock-storage";
 import { supportLog, supportLogValue } from "@/features/support/model/support-log";
 
 const CACHE_FILE = "custom-widgets.json";
@@ -92,7 +94,13 @@ export function loadSavedCustomWidgets(dir: string): void {
   useSavedCustomWidgets.setState({ ...(file ? readCache(file) : EMPTY), loadedFrom: dir });
 }
 
+export function customWidgetDataLocked(): boolean {
+  const lock = useAppLock.getState();
+  return lock.status !== "ready" || appLockEnabled(lock.config);
+}
+
 function update(dir: string, change: (current: SavedCustomWidgets) => SavedCustomWidgets): void {
+  if (customWidgetDataLocked()) return;
   const { loadedFrom: _loaded, ...current } = useSavedCustomWidgets.getState();
   const next = change(current);
   if (

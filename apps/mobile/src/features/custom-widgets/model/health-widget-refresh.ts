@@ -4,7 +4,11 @@ import { HEALTH_UNITS, parseHealthReadAnswer } from "@openbot/contracts/health";
 import { nativeHealth } from "@/features/chat/model/health-native";
 import { healthAvailable } from "@/features/chat/model/health-request";
 import { supportLog, supportLogValue } from "@/features/support/model/support-log";
-import { saveCustomWidgetHealthValues, useSavedCustomWidgets } from "@/features/widgets/model/custom-widget-cache";
+import {
+  customWidgetDataLocked,
+  saveCustomWidgetHealthValues,
+  useSavedCustomWidgets,
+} from "@/features/widgets/model/custom-widget-cache";
 import { customWidgetKey } from "@/features/widgets/model/custom-widget-props";
 import type { MobileText } from "@/shared/lib/text";
 
@@ -57,7 +61,7 @@ async function readHealthWidget(
   text: MobileText,
   mayAsk: boolean,
 ): Promise<HealthWidgetRefresh> {
-  if (!nativeHealth || !healthAvailable()) return "unavailable";
+  if (!nativeHealth || !healthAvailable() || customWidgetDataLocked()) return "unavailable";
   try {
     const types = [source.type];
     if (await nativeHealth.needsAuthorization(types, [])) {
