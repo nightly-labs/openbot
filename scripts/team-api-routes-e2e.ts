@@ -25780,6 +25780,52 @@ try {
       [unchanged, cleared, revisionAfterSameWrite],
     );
 
+    const keyedItems = (name: string) =>
+      `<script>const items = [{"n":1,"${name}":"item-1"},{"n":2,"${name}":"item-2"}];</script>`;
+    const pageCountBeforeKeyed = dashboardPagesStore.getSnapshot().pages.length;
+    const revisionBeforeKeyed = dashboardPagesStore.getSnapshot().revision;
+    const keyedNew = await tool("agent-ada", { action: "write", title: "Approvals", html: keyedItems("key") });
+    const keyedUpdate = await tool("agent-ada", { action: "write", pageId: "page-1", html: keyedItems("keys") });
+    const labeledSecret = await tool("agent-ada", {
+      action: "write",
+      pageId: "page-1",
+      markdown: "Admin password: sample-value-31804",
+    });
+    const afterRefused = dashboardPagesStore.getSnapshot();
+    const keptPage = await readPage(bobToken, "page-1");
+    const cidPage = await tool("agent-ada", { action: "write", pageId: "page-1", html: keyedItems("cid") });
+    const cidRead = await readPage(bobToken, "page-1");
+    const restored = await tool("agent-ada", { action: "write", pageId: "page-1", markdown });
+    const restoredRead = await readPage(bobToken, "page-1");
+    const maskedRefusal = sourceText("error.backend.dashboardPageMasked");
+    check(
+      "a write that the read masking would change is refused with a clear reason and keeps the page, and the same items under another field name keep distinct ids",
+      !keyedNew.success &&
+        keyedNew.result.error === maskedRefusal &&
+        !keyedUpdate.success &&
+        keyedUpdate.result.error === maskedRefusal &&
+        !labeledSecret.success &&
+        labeledSecret.result.error === maskedRefusal &&
+        !String(labeledSecret.result.error).includes("sample-value-31804") &&
+        afterRefused.pages.length === pageCountBeforeKeyed &&
+        afterRefused.revision === revisionBeforeKeyed &&
+        field(keptPage.body, "page", "markdown") === markdown &&
+        cidPage.success &&
+        field(cidRead.body, "page", "html") === keyedItems("cid") &&
+        restored.success &&
+        field(restoredRead.body, "page", "markdown") === markdown,
+      [
+        keyedNew,
+        keyedUpdate,
+        labeledSecret,
+        summary(keptPage),
+        cidPage,
+        summary(cidRead),
+        restored,
+        summary(restoredRead),
+      ],
+    );
+
     const madeMain = await actPage(bobToken, { type: "set-main", pageId: "page-2" });
     const listedMain = await listPages(bobToken);
     const unknownMain = await actPage(bobToken, { type: "set-main", pageId: "page-missing" });
@@ -25955,19 +26001,25 @@ try {
     );
 
     const secret = "ghp_e2eDashboardSecret1234567890";
-    await tool("agent-ada", {
-      action: "write",
-      pageId: "page-1",
-      markdown: `${markdown}\n\nKey: ${secret}\n\n<script>alert(1)</script>`,
-    });
+    const secretMarkdown = `${markdown}\n\nKey: ${secret}\n\n<script>alert(1)</script>`;
+    const secretRefused = await tool("agent-ada", { action: "write", pageId: "page-1", markdown: secretMarkdown });
+    await Effect.runPromise(
+      dashboardPagesStore.mutate({
+        type: "write",
+        edit: { title: false, content: true },
+        page: { id: "page-1", agentId: "agent-ada", title: "Weekly report", markdown: secretMarkdown },
+      }),
+    );
     const published = await actPage(adaToken, { type: "publish", pageId: "page-1" });
     const firstUpload = siteCalls[0];
     const publicUrl = "https://openbot.run/artifacts/weekly-report-a1b2c3d4e5";
     const publishedSummary = list(field(published.body, "pages")).find((page) => field(page, "id") === "page-1");
     const publishedRead = await readPage(bobToken, "page-1");
     check(
-      "an admin publishes a Markdown page: the host uploads one static page in the host language with its sources line, no secret, no script and no action link, removes the temporary folder, and every member sees the public link",
-      published.status === 200 &&
+      "an agent cannot write a secret into a page, and an admin publishes a Markdown page saved with a secret: the host uploads one static page in the host language with its sources line, no secret, no script and no action link, removes the temporary folder, and every member sees the public link",
+      !secretRefused.success &&
+        !JSON.stringify(secretRefused.result).includes(secret) &&
+        published.status === 200 &&
         field(publishedSummary, "publicUrl") === publicUrl &&
         field(field(publishedRead.body, "page"), "publicUrl") === publicUrl &&
         firstUpload?.call === "publish" &&
@@ -25983,7 +26035,7 @@ try {
         readdirSync(artifactFolder).length === 0 &&
         !JSON.stringify(publishedRead.body).includes(secret) &&
         dashboardPagesStore.getSnapshot().pages.find((page) => page.id === "page-1")?.published?.siteId === "site-1",
-      [summary(published), summary(publishedRead), firstUpload?.html.slice(0, 400)],
+      [secretRefused, summary(published), summary(publishedRead), firstUpload?.html.slice(0, 400)],
     );
 
     const beforeAgentChange = siteCalls.length;

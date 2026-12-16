@@ -447,6 +447,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.dashboardPagePublishUnavailable": "Sign in to OpenBot to publish a page.",
   "error.backend.dashboardPageContent":
     "The page title or text is empty or too long, or its sources or routine are not valid.",
+  "error.backend.dashboardPageMasked":
+    "OpenBot hides secrets when it shows a page, and it would hide part of this text, such as the value of a field named key. Rename the field or remove the secret, then write the page again.",
   "error.backend.workflowFolderLimit": "A server can have up to {limit} workflow folders.",
   "error.backend.workflowFolderPlacementLimit": "Too many workflows are in folders.",
   "error.backend.sectionNameDuplicate": "Section names must be unique.",
