@@ -13,6 +13,9 @@ export const messages = {
   "status.provider.retryUnreachableAgain": "{provider} がサーバーに接続できないため、再試行しています。",
   "status.provider.retryServerErrorAgain":
     "{provider} のサーバーが混雑しているか、エラーが発生しています。{provider} が再試行しています。",
+  "status.provider.retryEmptyAnswer": "モデルが {provider} に空の応答を返しました。再試行 {attempt}/{maxAttempts}。",
+  "status.provider.retryEmptyAnswerAgain":
+    "モデルが {provider} に空の応答を返しました。{provider} が再試行しています。",
   "status.provider.modelRetryUnreachable":
     "{provider} がモデルプロバイダーに接続できません。再試行しています: {attempt} 回目。",
   "status.provider.modelRetryServerError":
