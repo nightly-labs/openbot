@@ -101,6 +101,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "이 연결에서는 폴더 안의 폴더를 지원하지 않아요.",
   "error.team.libraryFoldersUnsupported": "이 연결에서는 라이브러리 폴더를 지원하지 않아요.",
   "error.team.dashboardUnsupported": "이 연결에서는 대시보드를 지원하지 않아요.",
+  "error.team.customWidgetsUnsupported": "이 연결은 홈 화면 위젯을 지원하지 않습니다.",
   "error.team.dashboardPagesUnsupported": "이 연결에서는 대시보드 페이지를 지원하지 않아요.",
   "error.team.workflowFoldersUnsupported": "이 연결은 워크플로 폴더를 지원하지 않아요.",
   "error.team.agentNotificationLevelsUnsupported":

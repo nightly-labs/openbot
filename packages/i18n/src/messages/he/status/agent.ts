@@ -109,6 +109,7 @@ export const messages = {
   "status.agent.skillUsing": "משתמש במיומנות {name}…",
   "status.agent.backdropSetting": "משנה את הרקע…",
   "status.agent.dashboardUpdating": "מעדכן את לוח המחוונים…",
+  "status.agent.widgetUpdating": "מעדכן ווידג׳ט של מסך הבית…",
   "status.agent.skillReading": "קורא מיומנות…",
   "status.agent.toolStepFailed": "שלב בכלי נכשל; בודק את התוצאה ומחליט מה לנסות עכשיו…",
   "status.agent.toolResultReviewing": "בודק את התוצאה האחרונה של הכלי…",

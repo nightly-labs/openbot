@@ -95,6 +95,43 @@ The same capability sends the `dashboard-changed` event with the number of cards
 deleted agent loses its cards. A host without the capability reads as null, and a change is refused
 before any request. The instance transfer does not carry the cards.
 
+The optional `custom-widgets-v1` capability (`team-protocol/custom-widgets-v1.ts`, protocol 10 only)
+adds `POST /v1/custom-widgets` and `POST /v1/custom-widgets/actions` for the custom Home Screen
+widgets of the phone app. Only agents make widgets and change their values, with the
+`openbot.home_screen_widget` tool. A widget has a name, an accent name and a body: one fixed layout
+(`number`, `progress`, `list` or `text`) with short values, or a `design`
+(`packages/contracts/src/custom-widget-design.ts`). A design is a small tree of stacks, text with a
+system text style, dates, icons, shapes, charts, progress and pictures for each size: small, medium,
+large and tall extra large (iPhone with iOS 27 and Android), with a background color, gradient or
+picture, and named values that a routine
+changes with the `values` action. The host decodes each design and checks it before it saves it:
+every value and picture that the tree names exists, text contrast against the background behind it,
+and that the fixed content fits each size inside the system margins. The phone draws the tree with
+WidgetKit on iOS and Glance on Android, and draws on Android as pictures what Glance cannot draw.
+The host keeps the pictures in `custom-widgets/<widgetId>/` in its user data; `POST
+/v1/custom-widgets/picture` sends one, with its hash, so the phone downloads it only when it changes. An agent makes a
+widget only in its own chat, and the people who sent the messages of that turn own it. A routine of
+the agent can change its values. The host keeps the widgets in `openbot-custom-widgets-v1.json` in its
+user data (`src/backend/custom-widget-store.ts`). A member reads and changes only the widgets that
+they own, of agents that they can see; other widgets get 404. Users rename and remove widgets. The
+same capability sends the `custom-widgets-changed` event, with no data. A deleted agent loses its
+widgets. The instance transfer does not carry the widgets.
+
+A design widget can also have a `refresh` that keeps its values current with no model turn
+(`src/backend/custom-widget-refresher.ts`). A `command` refresh is a shell command that the agent
+writes, such as a script in its workspace. The host runs it in the agent's workspace folder, like a
+Dashboard refresh command, every `everyMinutes` (15 minutes to 1 day) while it is on, and when the
+owner or the agent asks for an update. The last output line is `{"values": {...}}`; the host checks
+the values with the same rules as the `values` action. A failed run keeps the last values and saves
+the failure kind and time on the widget. The command stays on the host: clients get only `on`,
+`everyMinutes` and the last result. A `health` refresh names an Apple Health total, the number of
+days and the value keys to fill. The iPhone reads Apple Health itself, keeps the values on the
+phone, and merges them into the widget there; the host never gets them. The owner turns a refresh
+on or off and changes its interval with the `autoRefresh` action, and asks for an update with the
+`refresh` action. A design icon with `action: "refresh"` is a refresh button on the Home Screen: it
+opens `openbot://widget/refresh`, and the app updates that widget. A small iPhone widget has one tap
+target, so a tap on it updates it when its design has a refresh button.
+
 A number card (`stat`) can also have a `change` (text, direction and tone), a `trend` (2 to 60
 values, drawn as a line) or a `progress` (value, max, and the `bar` or `ring` shape), and a `numbers`
 card shows 2 to 4 values with labels side by side. Older clients refuse unknown keys, so the host
@@ -377,7 +414,7 @@ answers 409 with `error.voice.live.startFailed`: the next step and at most 160 c
 redacted reason. The host log keeps the longer redacted reason. A phone that gets 500 from an older
 host shows `error.voice.live.hostFailed`.
 
-The host starts a temporary voice thread with `clientManagedHandoffs`. OpenBot supplies the voice
+The host starts a temporary voice thread with Codex-managed handoffs. OpenBot supplies the voice
 instructions without the chat history. The voice can answer simple questions and follow-ups about
 the call directly. These exchanges do not start an agent turn or create chat messages. The voice
 must ask the agent for tasks, chat history, files, tools, private or current information, and any
@@ -386,8 +423,12 @@ call as context. It masks secrets in the request and the context before it sends
 Only the new request appears as the member's message.
 
 The host sends each new `handoff_request` directly to the selected agent through the usual chat
-queue. If Codex starts an automatic text turn on the temporary voice thread, the host interrupts
-that turn. The agent keeps its own thread, tools and permissions.
+queue. Codex also starts a short relay turn on the temporary voice thread for each handoff. The
+relay only replies "Sent to the agent.", and Codex adds that reply to the handoff, so the voice
+sees each delegation as answered. With client-managed handoffs (0.89.0), no delegation got a
+reply, and after some minutes the voice stopped passing requests on (#31291). The spoken answer
+still comes from the host through `appendSpeech`. The agent keeps its own thread, tools and
+permissions.
 
 At the first words, the host can load an idle Codex chat on its existing connection. This step
 does not start an agent turn. The host waits for a handoff before it sends a request. It can use
@@ -1430,6 +1471,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `custom-provider-harness-v1` | List, add and remove custom endpoints as `providers-v1` does; each endpoint in a response names its harness (`opencode` or `pi`). A save names no harness: a new endpoint runs on OpenCode | `providerAdmin` |
 | `custom-provider-edit-v1` | List, add, edit and remove custom endpoints. A list names each endpoint's harness and header names. An edit changes the name, address, models, key and headers; no key keeps the saved key, and `value: null` keeps a saved header value. The host keeps the harness and the limits of each kept model. Protocol 9 only | `providerAdmin` |
 | `custom-provider-harness-choice-v1` | The routes of `custom-provider-edit-v1`, and a save or an edit names the harness (`opencode` or `pi`). A save runs the new endpoint on that harness; an edit moves the endpoint and the agents on each kept model to it. The host keeps the limits of each kept model. Protocol 9 only | `providerAdmin` |
+| `custom-provider-model-settings-v1` | The routes of `custom-provider-harness-choice-v1` under `/v1/admin/providers/custom-model-settings/`, and each model also has `contextWindow`, `maxOutput`, `reasoningEfforts` and `inputs`. In an edit, a value sets the field, `null` clears it, and an absent field keeps the saved value. The released routes still send `{ id, name }` for each model. A client of a host without it hides the model fields. Protocol 10 only | `providerAdmin` |
 | `custom-agents-v1` | List, add, replace and remove the host's custom ACP agents. The host starts each command on its computer. An environment value goes only in a save body; a response names the variables only, and `value: null` keeps a saved value. Protocol 9 only | `providerAdmin` |
 | `claude-api-key-v1` | No routes. The host saves an Anthropic API key for Claude through the `providers-v1` key routes | `providerAdmin` |
 | `codex-api-key-v1` | No routes. The host logs Codex in with an OpenAI API key sent through the `apiKeySet` route of `providers-v1`, `-v5` or `-v8` | `providerAdmin` |
@@ -1481,6 +1523,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `server-audit-v1` | Read the changes to the members, roles and agent access of the server (see [Audit log](#audit-log)). Protocol 9 only | `hostAdmin` |
 | `server-recap-v1` | Read the Your Year with OpenBot recap of the server (see [Server recap](#server-recap)). Every member. Protocol 10 only | `agent` |
 | `routine-calendar-v1` | Read the routine calendar of a range in one request (see the Team API notes). Every member, with the visibility of the agent and channel lists. Protocol 10 only | `agent` |
+| `routine-calendar-workflows-v1` | Read the next runs of the workflows with a schedule trigger in a range (see the Team API notes). Every member, with the visibility of the workflow list. Protocol 10 only | `agent` |
 | `discord-access-v1` | Read and set which Discord roles can use OpenBot in a Discord server; list its roles | `messaging` |
 | `events-v1` | Manage webhook routines, their secrets, and activity | `events` |
 | `routine-recovery-v1` | Read and set a routine's missed-run policy; read its runs with the missed occurrences | `events` |
@@ -1488,6 +1531,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `routine-results-whatsapp-v1` | No route or field of its own. The `routine-results-v1` answers can name `whatsapp`, so the options list the host's WhatsApp numbers and a routine can send its answers to one. The host sends WhatsApp only to a client that sends it. Protocol 10 only | none |
 | `webhook-tests-v1` | Send one signed test event to a webhook routine | `events` |
 | `webhook-sender-secret-v1` | Set a webhook routine's signing secret to a secret that the sender made | `events` |
+| `webhook-sender-formats-v1` | No route of its own. The host accepts requests with a URL token, and the answers that make a new routine or workflow webhook secret carry `urlToken`. Only a host with it sends `urlToken`, so a client shows the URL with secret when the answer has it. Protocol 10 only | `events` |
 | `webhook-agent-secret-v1` | Give a new signing secret of an agent's webhook routine to that agent as an API key. The answer has only the key name | `events` |
 | `vault-v1` | The host's Vault: list, add, change and delete logins, cards and contact info; show one saved password, card number or security code; reset a Vault that the host cannot read. No CSV import. A change sends `vault-changed` with no data, so a client reads the list again | `vault` |
 | `vault-v2` | All of `vault-v1`, under `/v1/admin/vault/v2/`, and API keys as a fourth item kind: list each key's variable name and notes, add, change and delete keys, and show one saved key. The host leaves API keys out of every `vault-v1` answer, and `vault-v1` cannot delete or show one, so an older client keeps a valid list. It uses the `vault-changed` event of `vault-v1` | `vault` |

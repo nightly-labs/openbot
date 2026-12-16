@@ -149,6 +149,55 @@ async function waitFor<T>(read: () => Promise<T>, done: (value: T) => boolean, t
   }
 }
 
+function readReplies(page: Page): Promise<boolean> {
+  return page.evaluate(() => window.openbot.voice.getSpeechSettings().then((settings) => settings.readReplies));
+}
+
+function voiceNote(page: Page, key: "settings.voice.speech.serverSpeaks" | "settings.voice.speech.serverVoice") {
+  return page.getByRole("tabpanel").getByText(t(key), { exact: true });
+}
+
+async function checkReadRepliesTurnedOn(page: Page) {
+  const turnedOn = await waitFor(
+    () => readReplies(page),
+    (value) => value,
+  );
+  const readRepliesSwitch = page
+    .getByRole("tabpanel")
+    .getByRole("switch", { name: t("settings.voice.speech.readReplies.title"), exact: true });
+  check(
+    "saving the server with Spoken replies turns on Read replies aloud",
+    turnedOn && (await readRepliesSwitch.getAttribute("aria-checked")) === "true",
+    { readRepliesBefore, turnedOn },
+  );
+  check(
+    "the Reply voice card says that the server reads replies aloud",
+    (await voiceNote(page, "settings.voice.speech.serverSpeaks").count()) === 1,
+  );
+  if (readRepliesBefore !== false) {
+    skipped.push(
+      "Read replies aloud turn-on, turn-off and Edit: Read replies aloud was already on before the server was saved.",
+    );
+    return;
+  }
+  await page.getByRole("tabpanel").getByText(t("settings.voice.speech.readReplies.title"), { exact: true }).click();
+  const turnedOff = await waitFor(
+    () => readReplies(page),
+    (value) => !value,
+  );
+  const serverVoiceShown = await voiceNote(page, "settings.voice.speech.serverVoice")
+    .waitFor()
+    .then(
+      () => true,
+      () => false,
+    );
+  check(
+    "with Read replies aloud off, the Reply voice card no longer says that replies are read aloud",
+    !turnedOff && serverVoiceShown && (await voiceNote(page, "settings.voice.speech.serverSpeaks").count()) === 0,
+    { turnedOff, serverVoiceShown },
+  );
+}
+
 function settingsTitle(page: Page) {
   return page.getByRole("heading", { level: 1, name: t("app.settingsPage.title"), exact: true });
 }
@@ -222,9 +271,11 @@ const session = await connectToDevApp(instance.remoteDebuggingPort, logger, {
 const page = session.page;
 page.setDefaultTimeout(15_000);
 let saved: VoiceServerSettings | null = null;
+let readRepliesBefore: boolean | null = null;
 try {
   assert.equal(await page.evaluate(() => document.documentElement.lang), "en", "Set the app language to English.");
   assert.equal(await server(page), null, "Remove the voice server in Settings → Voice first.");
+  readRepliesBefore = await readReplies(page);
 
   await openVoiceTab(page);
   await setUpServer(page);
@@ -264,6 +315,7 @@ try {
     .getByText(t("settings.voice.model.serverDictates"), { exact: true })
     .count();
   check("the Model row says that the server takes dictation", notes === 1, notes);
+  await checkReadRepliesTurnedOn(page);
   const language = page
     .locator('[data-settings-row="settings.voice.language.section"]')
     .getByRole("button", { name: t("settings.voice.language.section") });
@@ -453,6 +505,8 @@ try {
     afterEdit?.routes.dictation === false && afterEdit.routes.speech && afterEdit.hasApiKey,
     afterEdit,
   );
+  if (readRepliesBefore === false)
+    check("an Edit that keeps Spoken replies on keeps Read replies aloud off", !(await readReplies(page)));
   const summaryAfterEdit = (await serverSection(page).innerText()).replace(/\s+/gu, " ");
   check(
     "the Voice tab no longer shows server dictation",
@@ -500,6 +554,13 @@ try {
   if (await open.isVisible().catch(() => false)) await open.click().catch(() => undefined);
   if (saved !== null)
     await page.evaluate(() => window.openbot.voice.setServer({ server: null })).catch(() => undefined);
+  if (readRepliesBefore === false)
+    await page
+      .evaluate(async () => {
+        const settings = await window.openbot.voice.getSpeechSettings();
+        if (settings.readReplies) await window.openbot.voice.setSpeechSettings({ ...settings, readReplies: false });
+      })
+      .catch(() => undefined);
   await session.close();
   await fake.stop(true);
 }

@@ -32,6 +32,7 @@ export const messages = {
   "customProvider.error.contextWindowInvalid": "請輸入 {min} 到 {max} 之間的整數個 token。",
   "customProvider.error.maxOutputInvalid": "請輸入 {min} 到 {max} 之間的整數個 token。",
   "customProvider.error.maxOutputNeedsWindow": "最大輸出需要上下文視窗。",
+  "customProvider.error.maxOutputAboveWindow": "最大輸出必須小於上下文視窗。",
   "customProvider.error.headerNameRequired": "輸入請求標頭名稱。",
   "customProvider.error.headerNameInvalid": "使用有效的 HTTP 請求標頭名稱。",
   "customProvider.error.headerDuplicate": "該供應商已設定 {name}。",

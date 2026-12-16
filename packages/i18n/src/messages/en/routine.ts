@@ -228,6 +228,9 @@ export const messages = defineMessages("routine", {
   "routine.calendar.loadFailed": "Could not load routines.",
   "routine.calendar.tomorrowAt": "Tomorrow at {time}",
   "routine.calendar.entryMeta": "{when} · {schedule} · {status}",
+  "routine.calendar.workflowRunLabel": "Workflow {name}, {time}, {status}",
+  "routine.calendar.openWorkflow": "Open workflow {name}",
+  "routine.calendar.workflowEntryMeta": "Workflow · {when} · {schedule} · {status}",
   "routine.calendar.openAgent": "Open {name}",
   "routine.calendar.completed": "Completed",
   "routine.calendar.new": "New routine",
@@ -312,6 +315,10 @@ export const messages = defineMessages("routine", {
   "routine.webhook.secretWarning": "Copy this secret now. It is not shown again.",
   "routine.webhook.secretHidden": "Hidden",
   "routine.webhook.copySecret": "Copy secret",
+  "routine.webhook.secretUrl": "URL with secret",
+  "routine.webhook.copySecretUrl": "Copy URL with secret",
+  "routine.webhook.secretUrlHint":
+    "Give this URL to a sender that cannot make the OpenBot signature, such as Tally or Gumroad. It accepts any JSON body or a form body.",
   "routine.webhook.regenerateSecret": "Regenerate signing secret",
   "routine.webhook.regenerateTitle": "Regenerate the signing secret?",
   "routine.webhook.regenerateDescription":

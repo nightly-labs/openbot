@@ -319,8 +319,13 @@ run sends 0 billing and 0 copy statements to the main D1.
 
 ## Billing hot reads
 
-Status: `compare` in production (`BILLING_OBJECT_MODE`) since 2026-12-11, with
-`BILLING_OBJECT_COMPARE_SAMPLE` 1 (stage 3; 10 before, in stage 2). `off` in `env.preview`. `compare` in `env.test` (`BILLING_OBJECT_COMPARE_SAMPLE` 1). The billing truth does not move: the ledger stays in the
+Status: production sets `read` (`BILLING_OBJECT_MODE`, stage 4). Before that, `compare` from
+2026-12-11, with `BILLING_OBJECT_COMPARE_SAMPLE` 1 (stage 3; 10 before, in stage 2). The first gate
+for stage 4 (1 day of stage 3 after the stale mark, #30668) did not pass: the copy missed license
+grants. The cause was the reverse triggers of `BILLING_DB`. D1 counts the rows that a trigger writes
+in `meta.changes`, so the exact check of the grant insert skipped the wallet notice. #32409 fixed it
+(live 2026-12-16 08:07Z). In the next 9 h, about 160,000 compares gave no new
+`billing.compare.different`, and the switch merged on 2026-12-16. `off` in `env.preview`. `compare` in `env.test` (`BILLING_OBJECT_COMPARE_SAMPLE` 1). The billing truth does not move: the ledger stays in the
 billing truth database (the main D1, or `BILLING_DB` in `write`). Only the personal wallet of
 `GET /v1/me/credits` can come from a copy.
 

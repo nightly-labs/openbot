@@ -257,6 +257,7 @@ export function createSettingsVoiceStore(active: () => boolean) {
       .voice.setServer({ server: input })
       .then((server) => {
         setServer(server);
+        if (!spoke && server?.routes.speech && state.speech.settings?.readReplies === false) setReadReplies(true);
         if (spoke && !server?.routes.speech && state.speech.settings?.readReplies && supertonicMissing())
           downloadSpeech();
         return true;

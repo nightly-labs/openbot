@@ -32,6 +32,7 @@ import { channelLane, type DeliveryContext, laneChannelId, type MailboxStore, ME
 import type { MessagingThreads } from "../messaging/messaging-threads";
 import { decodeTurnResponse } from "../protocol";
 import { ProviderSignInError } from "../provider-client-effects";
+import { TimeoutError } from "../with-timeout";
 import { type automaticApiReference, referenceBlock } from "./api-reference";
 import type { ContextCompaction } from "./context-compaction";
 import type { ConversationRuntime } from "./conversation-runtime";
@@ -53,7 +54,9 @@ import type { DuplicationGate } from "./duplication-gate";
 import { handoffHasHistory } from "./handoff-history";
 import type { LiveVoiceRelayed } from "./live-voice";
 import type { MailboxSync } from "./mailbox-sync";
+import { isMcpTaskSender, permitsMcpTasks, readMcpTaskGrant } from "./mcp-task-access";
 import type { MemoryHold } from "./memory-hold";
+import { isLanguageSample, userLanguageSample } from "./openbot-personality";
 import type { PlanContinuation } from "./plan-continuation";
 import type { ProfileSave } from "./profile-save";
 import { isPlanLimitDiagnostic, providerResetDelayMs, usageLimitCause } from "./provider-diagnostics";
@@ -1229,6 +1232,11 @@ export class DrainScheduler {
         reference = yield* this.#hooks.apiReference(client, delivery.text).pipe(Effect.interruptible);
         if (this.#hooks.isStopping() || this.#mailbox.getDelivery(delivery.id)?.delivery.status !== "starting") return;
       }
+      const userText =
+        channelDelivery || messagingDelivery
+          ? undefined
+          : batch.findLast((item) => item.delivery.sender.kind === "user" && isLanguageSample(item.delivery.text))
+              ?.delivery.text;
       const startTurn = (providerThreadId: string) =>
         Effect.gen({ self: this }, function* () {
           yield* drainStep(requireServedModel(this.#providers.configRevision(client)));
@@ -1246,6 +1254,13 @@ export class DrainScheduler {
             writeAreas,
             runtimeWorkspaceRoots,
           ).pipe(toDeliveryStartFailed);
+          const senderId = this.#mailbox.senderMember(delivery.messageId)?.id;
+          if (senderId && isMcpTaskSender(senderId)) {
+            const grant = yield* readMcpTaskGrant(this.#store.mcpRoot, senderId);
+            const current = this.#store.get(agent.id);
+            if (!grant || !current || !permitsMcpTasks(grant, current) || !permitsMcpTasks(grant, agent))
+              return yield* new DeliveryStartFailed({ cause: new Error(sourceText("error.backend.threadNotFound")) });
+          }
           return yield* this.#threads
             .requestWithArchivedThreadRecovery(
               agent,
@@ -1269,6 +1284,7 @@ export class DrainScheduler {
                 ...this.#threads.writeAreasParam(agent, client),
                 input: inputForThread(providerThreadId),
                 ...(reference ? { openBotApiReference: referenceBlock(reference) } : {}),
+                ...(userText ? { userLanguageSample: userLanguageSample(userText) } : {}),
                 ...stopNoteFor(providerThreadId),
                 cwd,
                 runtimeWorkspaceRoots,
@@ -1318,8 +1334,9 @@ export class DrainScheduler {
         model: agent.model,
         run: runAccountOf(agent),
       });
+      const turnStartedAt = new Date().toISOString();
       for (const item of batch)
-        yield* this.#mailbox.markRunning(item.delivery.id, response.turn.id).pipe(toDeliveryStartFailed);
+        yield* this.#mailbox.markRunning(item.delivery.id, response.turn.id, turnStartedAt).pipe(toDeliveryStartFailed);
       if (shownReportsSent) this.#tasks.reportsNoted(shownReports);
       if (sentRecapWorkSteps.size > 0)
         yield* this.#mailbox.markContinuationRecapsSent(agent.id, sentRecapWorkSteps, laneId).pipe(
@@ -1508,6 +1525,36 @@ export class DrainScheduler {
                 ),
               ),
             );
+            return;
+          }
+          if (
+            (error instanceof TimeoutError || sessionOpenTimedOut) &&
+            !channelDelivery &&
+            !messagingDelivery &&
+            this.#hooks.mayFailOver(delivery.recipientAgentId)
+          ) {
+            const timeout = error instanceof Error ? error.message : String(error);
+            this.#usageLimits.failed(
+              delivery.recipientAgentId,
+              requestedModel,
+              null,
+              false,
+              false,
+              false,
+              timeout,
+              false,
+              false,
+              requestedRun,
+            );
+            logger.warn("The provider did not answer before the turn. The agent moves to its backup model.", {
+              agentId: delivery.recipientAgentId,
+              model: requestedModel,
+              reason: this.#hooks.redactMcp(timeout),
+            });
+            for (const item of batch) yield* this.#mailbox.restoreQueued(item.delivery.id).pipe(toDeliveryStartFailed);
+            this.#mailboxSync.emitQueue(delivery.recipientAgentId);
+            if (!this.#hooks.followUsageLimit(delivery.recipientAgentId))
+              this.#providerTurnHolds.add(laneKey({ agentId: delivery.recipientAgentId, taskId: laneId }));
             return;
           }
           const detail = this.#hooks.redactMcp(error instanceof Error ? error.message : String(error));

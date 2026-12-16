@@ -27,6 +27,7 @@ import type {
   VoiceLiveEvent,
   VoiceTranscriptionResult,
 } from "@openbot/contracts/ipc";
+import type { McpManagementInput, McpManagementState } from "@openbot/contracts/openbot-mcp";
 import type { TeamClientUseKind } from "@openbot/contracts/team-protocol/client-kind-v1";
 import type { WatchRelaySetup } from "@openbot/contracts/team-protocol/watch-relay-v1";
 import type { WorkflowSpotEvent } from "@openbot/contracts/team-protocol/workflow-presence-v1";
@@ -36,6 +37,7 @@ import type { AgentService } from "../../backend/agent-service";
 import type { BrowserHost } from "../../backend/browser-host";
 import type { ChannelService } from "../../backend/channel-service";
 import type { CrmPeopleOperations } from "../../backend/crm/crm-handle";
+import type { CustomWidgetStore } from "../../backend/custom-widget-store";
 import type { MailboxStore } from "../../backend/mailbox-store";
 import type { MessagingService } from "../../backend/messaging/messaging-service";
 import type { RoutineFlowsHandle } from "../../backend/routine-flows/routine-flows";
@@ -240,6 +242,10 @@ export type TeamApiAgents = TeamApiAgentMethods & {
   off: (event: "event", listener: (event: AgentEvent, memberId?: string) => void) => void;
 };
 
+export interface TeamApiOpenBotMcp {
+  manage(input: McpManagementInput): Effect.Effect<McpManagementState, unknown>;
+}
+
 export type TeamApiMcpServers = Pick<
   AgentService,
   "listMcpServers" | "saveMcpServer" | "removeMcpServer" | "setMcpServerEnabled" | "testMcpServer"
@@ -349,6 +355,7 @@ export type TeamApiDashboardPages = Pick<
   DashboardPagesService,
   "list" | "read" | "change" | "removeAgent" | "canPublish"
 >;
+export type TeamApiCustomWidgets = Pick<CustomWidgetStore, "snapshot" | "find" | "apply" | "readPicture">;
 export type TeamApiWorkflowFolders = Pick<WorkflowFoldersService, "read" | "change">;
 export type TeamApiMachine = Pick<
   MachineAlertMonitor,
@@ -456,10 +463,12 @@ export type TeamApiWorkflows = Pick<
   WorkflowsHandle,
   | "list"
   | "listWithGraphs"
+  | "scheduledTriggers"
   | "get"
   | "create"
   | "rename"
   | "setPaused"
+  | "setConcurrency"
   | "remove"
   | "saveGraph"
   | "versions"
@@ -469,10 +478,15 @@ export type TeamApiWorkflows = Pick<
   | "runStep"
   | "stopStep"
   | "stopRun"
+  | "stopAllRuns"
   | "retryStep"
   | "decide"
   | "runs"
   | "run"
+  | "queue"
+  | "runQueued"
+  | "removeQueued"
+  | "clearQueue"
   | "stepSettings"
   | "workflowOf"
   | "githubHistory"
@@ -776,6 +790,7 @@ export interface TeamApiOptions {
   onClientMessage?: ((client: TeamClientUseKind) => void) | undefined;
   events?: HostEventsApi | undefined;
   channels?: ChannelService | undefined;
+  openbotMcp?: TeamApiOpenBotMcp | undefined;
   mcpServers?: TeamApiMcpServers | undefined;
   mcpServerOwners?: TeamApiMcpServerOwners | undefined;
   mcpAccess?: TeamApiMcpAccess | undefined;
@@ -796,6 +811,7 @@ export interface TeamApiOptions {
   libraryFolders?: TeamApiLibraryFolders;
   dashboard?: TeamApiDashboard;
   dashboardPages?: TeamApiDashboardPages;
+  customWidgets?: TeamApiCustomWidgets;
   workflowFolders?: TeamApiWorkflowFolders;
   machine?: TeamApiMachine;
   backgroundProcesses?: TeamApiBackgroundProcesses;

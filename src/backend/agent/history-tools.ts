@@ -3,6 +3,7 @@ import {
   CONVERSATION_TRACE_STEP_LIMIT,
   type ConversationMessage,
   type ConversationTurnTrace,
+  isNoAnswerNotice,
   ROUTINE_QUIET_ANSWER_ITEM_TYPE,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
@@ -560,8 +561,8 @@ export class HistoryTools {
       if (read?.includeWorkSteps) {
         const session = sessions.find((candidate) => candidate.id === row.providerSessionId);
         if (session && !captures.has(session.id)) captures.set(session.id, yield* this.#options.capturedSteps(session));
-        let steps = session && message.turnId ? captures.get(session.id)?.get(message.turnId) : undefined;
-        const turnId = message.turnId;
+        const turnId = isNoAnswerNotice(message) ? undefined : message.turnId;
+        let steps = session && turnId ? captures.get(session.id)?.get(turnId) : undefined;
         if (!steps && turnId) {
           if (!traces.has(turnId)) {
             const trace = yield* toolStep(() => store.database.readTurnTrace(threadId, turnId));

@@ -2785,6 +2785,12 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         const { agent } = await api.agentTemplates.install(input);
         return { id: agent.id, name: agent.name };
       },
+      manageOpenBotMcp: async () => ({
+        grants: [],
+        agents: [],
+        activity: [],
+        actions: ["tasks", "control"],
+      }),
       listMcpServers: async () => clone(mcpServers),
       saveMcpServer: async ({ config }) => {
         const normalized = normalizeMcpConfig(config);
@@ -3233,6 +3239,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       automationRunCommand: async (input) =>
         `curl -sS -X POST "$(cat '/mock/automation/url')/v1/agents/${input.agentId}/routines/${input.routineId}/run" -H @'/mock/automation/headers' -H 'Content-Type: application/json' -d '{"payload":""}'`,
       routineCalendar: async (input) => mockRoutineCalendar(input, routines, routineRuns),
+      routineCalendarWorkflows: async () => [],
       readConversation: async (agentId) => ({
         ...clone(getSnapshot(agentId)),
         readState: conversationReadState(agentId),

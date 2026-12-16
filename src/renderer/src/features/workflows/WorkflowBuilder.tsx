@@ -712,6 +712,7 @@ export function WorkflowBuilder(props: {
   graph: WorkflowGraph | undefined;
   models: readonly ClientAgentModelOption[];
   status: WorkflowCatalogs["status"];
+  runsOpen?: boolean | undefined;
   onCover: (pixels: number) => void;
 }) {
   const session = createWorkflowBuilderSession({
@@ -723,6 +724,12 @@ export function WorkflowBuilder(props: {
     models: () => props.models,
   });
   const [minimized, setMinimized] = createSignal(true);
+  createEffect(
+    () => props.runsOpen === true,
+    (open) => {
+      if (open) setMinimized(true);
+    },
+  );
   return (
     <WorkflowBuilderOverlay session={session}>
       <BuilderPanel

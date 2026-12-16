@@ -36,6 +36,10 @@ import { WORKFLOWS_ANSWERS_CAPABILITY } from "@openbot/contracts/team-protocol/w
 import { WORKFLOWS_CHANNELS_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-channels-v1";
 import { WORKFLOWS_CHATS_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-chats-v1";
 import {
+  WORKFLOWS_CONCURRENCY_CAPABILITY,
+  WORKFLOWS_CONCURRENCY_ROUTES,
+} from "@openbot/contracts/team-protocol/workflows-concurrency-v1";
+import {
   WORKFLOWS_CREDIT_MEDIA_UNAVAILABLE_CAPABILITY,
   WORKFLOWS_CREDIT_MEDIA_UNAVAILABLE_ROUTES,
 } from "@openbot/contracts/team-protocol/workflows-credit-media-unavailable-v1";
@@ -124,12 +128,16 @@ import {
   decodeRemoteWorkflowMediaProviders,
   decodeRemoteWorkflowMediaUnavailable,
   decodeRemoteWorkflowPicture,
+  decodeRemoteWorkflowQueueCleared,
+  decodeRemoteWorkflowQueuePage,
+  decodeRemoteWorkflowQueueRemoved,
   decodeRemoteWorkflowRunDetail,
   decodeRemoteWorkflowRunPage,
   decodeRemoteWorkflowSaveResult,
   decodeRemoteWorkflowSecret,
   decodeRemoteWorkflowStep,
   decodeRemoteWorkflowStepSettings,
+  decodeRemoteWorkflowStoppedAll,
   decodeRemoteWorkflowSummary,
   decodeRemoteWorkflowVersionGraph,
   decodeRemoteWorkflowVersions,
@@ -226,6 +234,10 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
   };
   const postMedia = async <T>(path: string, decode: (value: unknown) => T, body: unknown): Promise<T> => {
     if (!has(WORKFLOWS_MEDIA_CAPABILITY)) throw tooOld();
+    return post(path, decode, body);
+  };
+  const postConcurrency = async <T>(path: string, decode: (value: unknown) => T, body: unknown): Promise<T> => {
+    if (!has(WORKFLOWS_CONCURRENCY_CAPABILITY)) throw tooOld();
     return post(path, decode, body);
   };
   const foldersSupported = () => has(WORKFLOWS_CAPABILITY) && has(WORKFLOW_FOLDERS_CAPABILITY);
@@ -329,6 +341,8 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
         if (!has(WORKFLOWS_PAUSE_CAPABILITY)) throw tooOld();
         return post(WORKFLOWS_PAUSE_ROUTES.pause, decodeRemoteWorkflowSummary, input);
       },
+      setConcurrency: (input) =>
+        postConcurrency(WORKFLOWS_CONCURRENCY_ROUTES.setConcurrency, decodeRemoteWorkflowSummary, input),
       exportFile,
       delete: (workflowId) => post(WORKFLOWS_ROUTES.delete, empty, { workflowId }),
       saveGraph: (input) => post(WORKFLOWS_ROUTES.saveGraph, decodeRemoteWorkflowSaveResult, input),
@@ -339,10 +353,19 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
       runStep: (input) => post(WORKFLOWS_ROUTES.runStep, decodeRemoteWorkflowStep, input),
       stopStep: (stepId) => post(WORKFLOWS_ROUTES.stopStep, empty, { stepId }),
       stopRun: (runId) => post(WORKFLOWS_ROUTES.stopRun, empty, { runId }),
+      stopAllRuns: (workflowId) =>
+        postConcurrency(WORKFLOWS_CONCURRENCY_ROUTES.stopAllRuns, decodeRemoteWorkflowStoppedAll, { workflowId }),
       retryStep: (input) => post(WORKFLOWS_ROUTES.retryStep, decodeRemoteWorkflowStep, input),
       decide: (input) => post(WORKFLOWS_ROUTES.decide, empty, input),
       runs: (input) => post(WORKFLOWS_ROUTES.runs, decodeRemoteWorkflowRunPage, input),
       run: (runId) => post(WORKFLOWS_ROUTES.run, decodeRemoteWorkflowRunDetail, { runId }),
+      queue: (input) => postConcurrency(WORKFLOWS_CONCURRENCY_ROUTES.queue, decodeRemoteWorkflowQueuePage, input),
+      runQueued: (input) =>
+        postConcurrency(WORKFLOWS_CONCURRENCY_ROUTES.runQueued, decodeRemoteWorkflowRunDetail, input),
+      removeQueued: (input) =>
+        postConcurrency(WORKFLOWS_CONCURRENCY_ROUTES.removeQueued, decodeRemoteWorkflowQueueRemoved, input),
+      clearQueue: (workflowId) =>
+        postConcurrency(WORKFLOWS_CONCURRENCY_ROUTES.clearQueue, decodeRemoteWorkflowQueueCleared, { workflowId }),
       stepSettings: async (stepId) => {
         if (!has(WORKFLOWS_STEP_SETTINGS_CAPABILITY)) throw tooOld();
         return post(WORKFLOWS_STEP_SETTINGS_ROUTES.read, decodeRemoteWorkflowStepSettings, { stepId });
@@ -561,6 +584,7 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
     answersSupported: () => has(WORKFLOWS_ANSWERS_CAPABILITY),
     stepSettingsSupported: () => has(WORKFLOWS_STEP_SETTINGS_CAPABILITY),
     pauseSupported: () => has(WORKFLOWS_PAUSE_CAPABILITY),
+    concurrencySupported: () => has(WORKFLOWS_CONCURRENCY_CAPABILITY),
     portableSupported: () => has(WORKFLOWS_PORTABLE_CAPABILITY),
     mediaUrl,
     mediaPreviewUrl(attachmentId) {

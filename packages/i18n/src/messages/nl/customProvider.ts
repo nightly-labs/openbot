@@ -36,6 +36,7 @@ export const messages = {
   "customProvider.error.contextWindowInvalid": "Voer een geheel aantal tokens in van {min} tot {max}.",
   "customProvider.error.maxOutputInvalid": "Voer een geheel aantal tokens in van {min} tot {max}.",
   "customProvider.error.maxOutputNeedsWindow": "De maximale output heeft een contextvenster nodig.",
+  "customProvider.error.maxOutputAboveWindow": "De maximale output moet kleiner zijn dan het contextvenster.",
   "customProvider.error.headerNameRequired": "Voer een headernaam in.",
   "customProvider.error.headerNameInvalid": "Gebruik een geldige HTTP-headernaam.",
   "customProvider.error.headerDuplicate": "Deze aanbieder stelt {name} al in.",

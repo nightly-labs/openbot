@@ -507,11 +507,12 @@ export function OrderForm(props: OrderFormProps) {
     setServerId(choice);
     const plan = plans().find((item) => item.id === choice);
     if (!plan) return;
-    if (!teamFits()) {
+    const planTeamMax = Math.min(LICENSE_MAX_USERS, plan.memberLimit);
+    if (planTeamMax < minTeam()) {
       if (license() === "team") setLicense(starterFits() ? "starter" : "none");
       return;
     }
-    setMembers(clamp(members(), minTeam(), teamMax()));
+    setMembers(clamp(members(), minTeam(), planTeamMax));
   };
   const pickLicense = (choice: LicenseChoice) => setLicense(choice);
   const hasServers = () => plans().length > 0;

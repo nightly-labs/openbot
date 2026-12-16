@@ -1,6 +1,8 @@
 import { ServerRail } from "@openbot/ui/features/servers/ServerRail";
+import { numberedShortcutIndex, SHORTCUT_COMMANDS } from "@openbot/ui/features/settings/keyboard-shortcuts";
 import { onSettled, Show } from "solid-js";
 import { playActionSound } from "../../action-sounds";
+import { matchesShortcut, shortcutEnvironment } from "../../keyboard-shortcut-preference";
 import { useLayout } from "../../layout";
 import { usePlatform } from "../../platform";
 import { useServerActions } from "./server-actions";
@@ -22,22 +24,18 @@ export function WorkspaceServerRail() {
 
   onSettled(() => {
     const handleServerShortcut = (event: KeyboardEvent) => {
-      const isMac = platform.appInfo()?.platform === "darwin";
       if (
         platform.landingPreview ||
         !platform.appInfo() ||
         event.defaultPrevented ||
         event.isComposing ||
-        event.repeat ||
-        event.altKey ||
-        event.shiftKey ||
-        (isMac ? !event.metaKey || event.ctrlKey : !event.ctrlKey || event.metaKey) ||
-        !/^[1-9]$/.test(event.key)
+        event.repeat
       ) {
         return;
       }
-      const server = orderedServers()[Number(event.key) - 1];
-      if (!server) return;
+      const index = numberedShortcutIndex(event, "switchServer", shortcutEnvironment());
+      const server = index === null ? undefined : orderedServers()[index];
+      if (!server || SHORTCUT_COMMANDS.some((command) => matchesShortcut(event, command))) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       if (server.active) return;

@@ -36,6 +36,7 @@ export const messages = {
   "customProvider.error.contextWindowInvalid": "Inserisci un numero intero di token tra {min} e {max}.",
   "customProvider.error.maxOutputInvalid": "Inserisci un numero intero di token tra {min} e {max}.",
   "customProvider.error.maxOutputNeedsWindow": "L’output massimo richiede una finestra di contesto.",
+  "customProvider.error.maxOutputAboveWindow": "L’output massimo deve essere minore della finestra di contesto.",
   "customProvider.error.headerNameRequired": "Inserisci un nome per l’header.",
   "customProvider.error.headerNameInvalid": "Il nome dell’intestazione HTTP non è valido.",
   "customProvider.error.headerDuplicate": "{name} è già impostato per questo provider.",

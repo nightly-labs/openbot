@@ -204,6 +204,8 @@ export const messages = {
   "composer.compaction.estimated": "Tahmini ilerleme",
   "composer.context.noAuto": "Bu ajan bağlamını sıkıştırmaz.",
   "composer.context.lastCompaction": "Son sıkıştırma: {before} → {after} token",
+  "composer.context.newChatHint":
+    "Yeni bir görev için yeni bir sohbet başlatın. Ajan böylece bir özetten değil, baştan başlar.",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
   "composer.newChat.action": "Yeni sohbet",
   "composer.context.compact": "Şimdi sıkıştır",

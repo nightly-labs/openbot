@@ -69,7 +69,7 @@ export function SidebarChromeExtensionCard(props: {
       <div class="sidebar-mobile-app-platforms sidebar-chrome-actions">
         <Button type="button" size="sm" onClick={() => props.onAdd()}>
           <PlatformLogo platform="chrome" class="sidebar-mobile-app-platform-logo" />
-          {t("sidebar.chromeExtension.add")}
+          <span class="sidebar-mobile-app-button-label">{t("sidebar.chromeExtension.add")}</span>
         </Button>
       </div>
     </section>

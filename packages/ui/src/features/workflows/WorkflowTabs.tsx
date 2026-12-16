@@ -37,6 +37,7 @@ export function WorkflowTabs(props: {
   onOpen: (workflowId: string) => void;
   onNew: () => void;
   onRename: (workflowId: string, title: string) => void;
+  onDelete: (workflowId: string) => void;
 }) {
   const { t } = useText();
   const threads = () => props.tabs.map(asThread);
@@ -58,6 +59,7 @@ export function WorkflowTabs(props: {
         onMove={(id, index) => props.control?.onMove(id, index)}
         onRestore={props.onOpen}
         onRename={props.readOnly ? undefined : props.onRename}
+        onDelete={props.readOnly ? undefined : props.onDelete}
         tabText={{
           list: t("workflow.canvas.tabs.list"),
           actions: t("workflow.canvas.tabs.actions"),

@@ -217,6 +217,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "签名密钥，已隐藏",
   "mobile.agent.webhook.secretOnce": "请立即复制此密钥。它不会再次显示。",
   "mobile.agent.webhook.copySecret": "复制此密钥",
+  "mobile.agent.webhook.secretUrl": "带密钥的 URL",
+  "mobile.agent.webhook.copySecretUrl": "复制带密钥的 URL",
+  "mobile.agent.webhook.secretUrlHint":
+    "请将此 URL 提供给无法生成 OpenBot 签名的发送方（如 Tally 或 Gumroad）。它接受任意 JSON 正文或表单正文。",
   "mobile.agent.webhook.copyFailed": "无法复制。请重试。",
   "mobile.agent.webhook.rotate": "重新生成签名用密钥",
   "mobile.agent.webhook.events": "事件",
@@ -760,7 +764,6 @@ export const messages = {
   "mobile.agent.instructionsFile.readFailed": "无法读取指令文件。",
   "mobile.agent.instructionsFile.loading": "正在加载指令文件…",
   "mobile.agent.instructionsFile.unsupported": "此主机无法从远程设备编辑指令文件。",
-  "mobile.agent.edit.offlineBody": "服务器连接后即可更改。你的修改会保留到你关闭此页面为止。",
   "mobile.agent.runtime.modelsFailed": "无法加载模型。",
   "mobile.agent.record.changeFailedTitle": "无法更改自动化任务",
   "mobile.agent.record.resultDestination.saveFailedTitle": "无法更改回答的发送位置",
