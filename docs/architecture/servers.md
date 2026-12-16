@@ -117,6 +117,21 @@ they own, of agents that they can see; other widgets get 404. Users rename and r
 same capability sends the `custom-widgets-changed` event, with no data. A deleted agent loses its
 widgets. The instance transfer does not carry the widgets.
 
+A design widget can also have a `refresh` that keeps its values current with no model turn
+(`src/backend/custom-widget-refresher.ts`). A `command` refresh is a shell command that the agent
+writes, such as a script in its workspace. The host runs it in the agent's workspace folder, like a
+Dashboard refresh command, every `everyMinutes` (15 minutes to 1 day) while it is on, and when the
+owner or the agent asks for an update. The last output line is `{"values": {...}}`; the host checks
+the values with the same rules as the `values` action. A failed run keeps the last values and saves
+the failure kind and time on the widget. The command stays on the host: clients get only `on`,
+`everyMinutes` and the last result. A `health` refresh names an Apple Health total, the number of
+days and the value keys to fill. The iPhone reads Apple Health itself, keeps the values on the
+phone, and merges them into the widget there; the host never gets them. The owner turns a refresh
+on or off and changes its interval with the `autoRefresh` action, and asks for an update with the
+`refresh` action. A design icon with `action: "refresh"` is a refresh button on the Home Screen: it
+opens `openbot://widget/refresh`, and the app updates that widget. A small iPhone widget has one tap
+target, so a tap on it updates it when its design has a refresh button.
+
 A number card (`stat`) can also have a `change` (text, direction and tone), a `trend` (2 to 60
 values, drawn as a line) or a `progress` (value, max, and the `bar` or `ring` shape), and a `numbers`
 card shows 2 to 4 values with labels side by side. Older clients refuse unknown keys, so the host

@@ -1,4 +1,10 @@
-import { type CustomWidgetDesign, decodeCustomWidgetDesign, WIDGET_DESIGN_LIMITS } from "./custom-widget-design";
+import {
+  type CustomWidgetDesign,
+  decodeCustomWidgetDesign,
+  WIDGET_DESIGN_LIMITS,
+  widgetValueKeyIsValid,
+} from "./custom-widget-design";
+import { HEALTH_TOTAL_TYPES, type HealthTotalType } from "./health";
 import { INPUT_LIMITS } from "./input-limits";
 import { isIdentifier } from "./ipc-bounded-values";
 import type { ConversationMessage } from "./ipc-conversation-messages";
@@ -71,6 +77,39 @@ export type CustomWidgetBody =
   | CustomWidgetTextBody
   | CustomWidgetDesignBody;
 
+export const CUSTOM_WIDGET_REFRESH_MINUTES = [15, 30, 60, 180, 360, 720, 1440] as const;
+export const CUSTOM_WIDGET_REFRESH_FAILURES = ["start", "exit", "timeout", "output"] as const;
+export const CUSTOM_WIDGET_HEALTH_DAYS = 7;
+export const CUSTOM_WIDGET_HEALTH_TYPES = HEALTH_TOTAL_TYPES;
+export const CUSTOM_WIDGET_HEALTH_KEYS = ["total", "amount", "daily", "labels"] as const;
+
+export type CustomWidgetRefreshMinutes = (typeof CUSTOM_WIDGET_REFRESH_MINUTES)[number];
+export type CustomWidgetRefreshFailure = (typeof CUSTOM_WIDGET_REFRESH_FAILURES)[number];
+export type CustomWidgetHealthKey = (typeof CUSTOM_WIDGET_HEALTH_KEYS)[number];
+
+export interface CustomWidgetHealthSource {
+  type: HealthTotalType;
+  days: number;
+  keys: Partial<Record<CustomWidgetHealthKey, string>>;
+}
+
+export interface CustomWidgetCommandRefresh {
+  source: "command";
+  on: boolean;
+  everyMinutes: CustomWidgetRefreshMinutes;
+  refreshedAt?: string;
+  failure?: CustomWidgetRefreshFailure;
+  failedAt?: string;
+}
+
+export interface CustomWidgetHealthRefresh {
+  source: "health";
+  on: boolean;
+  health: CustomWidgetHealthSource;
+}
+
+export type CustomWidgetRefresh = CustomWidgetCommandRefresh | CustomWidgetHealthRefresh;
+
 export interface CustomWidget {
   id: string;
   agentId: string;
@@ -78,6 +117,7 @@ export interface CustomWidget {
   name: string;
   accent: CustomWidgetAccent;
   body: CustomWidgetBody;
+  refresh?: CustomWidgetRefresh;
   createdAt: string;
   updatedAt: string;
 }
@@ -89,7 +129,9 @@ export interface CustomWidgetSnapshot {
 
 export type CustomWidgetAction =
   | { type: "rename"; widgetId: string; name: string }
-  | { type: "remove"; widgetId: string };
+  | { type: "remove"; widgetId: string }
+  | { type: "refresh"; widgetId: string }
+  | { type: "autoRefresh"; widgetId: string; on: boolean; everyMinutes?: CustomWidgetRefreshMinutes };
 
 export const EMPTY_CUSTOM_WIDGETS: CustomWidgetSnapshot = { revision: 0, widgets: [] };
 
@@ -230,10 +272,51 @@ export function decodeCustomWidgetAccent(value: unknown): CustomWidgetAccent {
   return oneOf(value, CUSTOM_WIDGET_ACCENTS, "widget color");
 }
 
+export function decodeCustomWidgetRefreshMinutes(value: unknown): CustomWidgetRefreshMinutes {
+  return CUSTOM_WIDGET_REFRESH_MINUTES.find((minutes) => minutes === value) ?? invalid("widget refresh interval");
+}
+
+export function decodeCustomWidgetHealthSource(value: unknown): CustomWidgetHealthSource {
+  const input = exact(value, ["type", "days", "keys"], "widget health source");
+  const days = finite(input.days, "widget health days");
+  if (!Number.isInteger(days) || days < 1 || days > CUSTOM_WIDGET_HEALTH_DAYS) invalid("widget health days");
+  const keys = exact(input.keys, CUSTOM_WIDGET_HEALTH_KEYS, "widget health keys");
+  const decodedKeys: Partial<Record<CustomWidgetHealthKey, string>> = {};
+  for (const name of CUSTOM_WIDGET_HEALTH_KEYS) {
+    const key = keys[name];
+    if (key === undefined) continue;
+    if (!isString(key) || !widgetValueKeyIsValid(key)) invalid("widget health key");
+    decodedKeys[name] = key;
+  }
+  if (Object.keys(decodedKeys).length === 0) invalid("widget health keys");
+  return { type: oneOf(input.type, CUSTOM_WIDGET_HEALTH_TYPES, "widget health type"), days, keys: decodedKeys };
+}
+
+export function decodeCustomWidgetRefresh(value: unknown): CustomWidgetRefresh {
+  if (!isDynamicRecord(value)) invalid("widget refresh");
+  if (value.source === "health") {
+    const input = exact(value, ["source", "on", "health"], "widget refresh");
+    if (typeof input.on !== "boolean") invalid("widget refresh");
+    return { source: "health", on: input.on, health: decodeCustomWidgetHealthSource(input.health) };
+  }
+  const input = exact(value, ["source", "on", "everyMinutes", "refreshedAt", "failure", "failedAt"], "widget refresh");
+  if (input.source !== "command" || typeof input.on !== "boolean") invalid("widget refresh");
+  const refresh: CustomWidgetCommandRefresh = {
+    source: "command",
+    on: input.on,
+    everyMinutes: decodeCustomWidgetRefreshMinutes(input.everyMinutes),
+  };
+  if (input.refreshedAt !== undefined) refresh.refreshedAt = time(input.refreshedAt, "widget refresh time");
+  if (input.failure !== undefined)
+    refresh.failure = oneOf(input.failure, CUSTOM_WIDGET_REFRESH_FAILURES, "widget refresh failure");
+  if (input.failedAt !== undefined) refresh.failedAt = time(input.failedAt, "widget refresh time");
+  return refresh;
+}
+
 export function decodeCustomWidget(value: unknown): CustomWidget {
   const input = exact(
     value,
-    ["id", "agentId", "threadId", "name", "accent", "body", "createdAt", "updatedAt"],
+    ["id", "agentId", "threadId", "name", "accent", "body", "refresh", "createdAt", "updatedAt"],
     "widget",
   );
   const widget: CustomWidget = {
@@ -246,6 +329,7 @@ export function decodeCustomWidget(value: unknown): CustomWidget {
     updatedAt: time(input.updatedAt, "widget time"),
   };
   if (input.threadId !== undefined) widget.threadId = identifier(input.threadId, "widget chat");
+  if (input.refresh !== undefined) widget.refresh = decodeCustomWidgetRefresh(input.refresh);
   return widget;
 }
 
@@ -274,9 +358,21 @@ export function parseCustomWidgetAction(value: unknown): CustomWidgetAction {
         name: decodeCustomWidgetName(input.name),
       };
     }
-    case "remove": {
+    case "remove":
+    case "refresh": {
       const input = exact(value, ["type", "widgetId"], "widget action");
-      return { type: "remove", widgetId: identifier(input.widgetId, "widget id") };
+      return { type: value.type, widgetId: identifier(input.widgetId, "widget id") };
+    }
+    case "autoRefresh": {
+      const input = exact(value, ["type", "widgetId", "on", "everyMinutes"], "widget action");
+      if (typeof input.on !== "boolean") invalid("widget action");
+      const action: CustomWidgetAction = {
+        type: "autoRefresh",
+        widgetId: identifier(input.widgetId, "widget id"),
+        on: input.on,
+      };
+      if (input.everyMinutes !== undefined) action.everyMinutes = decodeCustomWidgetRefreshMinutes(input.everyMinutes);
+      return action;
     }
     default:
       return invalid("widget action");

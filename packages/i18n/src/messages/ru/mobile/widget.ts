@@ -81,6 +81,32 @@ export const messages = {
     "Нажмите и удерживайте экран «Домой», коснитесь «Править», затем «Добавить виджет». Найдите OpenBot и добавьте «Custom widget». Затем нажмите и удерживайте виджет, коснитесь «Изменить виджет» и выберите этот виджет.",
   "mobile.widget.custom.settings.howAndroid":
     "Нажмите и удерживайте главный экран и коснитесь «Виджеты». Найдите OpenBot и перетащите «Custom widget» на главный экран. Чтобы показать этот виджет, выберите выше «Показывать в виджете Android».",
+  "mobile.widget.custom.refresh.title": "Обновления",
+  "mobile.widget.custom.refresh.auto": "Обновлять автоматически",
+  "mobile.widget.custom.refresh.interval": "Обновление",
+  "mobile.widget.custom.refresh.every15": "Каждые 15 минут",
+  "mobile.widget.custom.refresh.every30": "Каждые 30 минут",
+  "mobile.widget.custom.refresh.every60": "Каждый час",
+  "mobile.widget.custom.refresh.every180": "Каждые 3 часа",
+  "mobile.widget.custom.refresh.every360": "Каждые 6 часов",
+  "mobile.widget.custom.refresh.every720": "Каждые 12 часов",
+  "mobile.widget.custom.refresh.every1440": "Раз в день",
+  "mobile.widget.custom.refresh.now": "Обновить сейчас",
+  "mobile.widget.custom.refresh.updating": "Обновление",
+  "mobile.widget.custom.refresh.lastFailed": "Последнее обновление не удалось",
+  "mobile.widget.custom.refresh.failure.start": "Скрипт не запустился.",
+  "mobile.widget.custom.refresh.failure.exit": "Скрипт остановился с ошибкой.",
+  "mobile.widget.custom.refresh.failure.timeout": "Скрипт выполнялся слишком долго.",
+  "mobile.widget.custom.refresh.failure.output": "Скрипт не вернул допустимые значения.",
+  "mobile.widget.custom.refresh.commandFooter":
+    "{server} запускает скрипт агента, чтобы обновить этот виджет. Токены агента не расходуются. Если выключить, виджет сохранит последние значения.",
+  "mobile.widget.custom.refresh.healthFooter":
+    "Этот iPhone читает Apple Health, чтобы обновить этот виджет. Значения остаются на этом телефоне.",
+  "mobile.widget.custom.refresh.healthIphoneOnly": "Обновления через Apple Health работают только на iPhone.",
+  "mobile.widget.custom.refresh.failedTitle": "Не удалось обновить виджет",
+  "mobile.widget.custom.refresh.healthPermission":
+    "Разрешите OpenBot читать эти данные в Apple Health и повторите попытку.",
+  "mobile.widget.custom.refresh.changeFailed": "Не удалось изменить настройку обновления.",
   "mobile.widget.custom.settings.remove": "Удалить виджет",
   "mobile.widget.custom.settings.removeTitle": "Удалить {name}?",
   "mobile.widget.custom.settings.removeBody":

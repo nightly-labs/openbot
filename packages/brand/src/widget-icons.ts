@@ -27,6 +27,7 @@ import {
   Mail,
   MessageCircle,
   Moon,
+  RefreshCw,
   Server,
   Sparkles,
   Star,
@@ -160,4 +161,5 @@ export const WIDGET_ICON_SHAPES: Record<WidgetIconName, readonly IconShape[]> = 
     path("M4.5 10V8A1.5 1.5 0 0 1 6 6.5h2A1.5 1.5 0 0 1 9.5 8v2"),
   ],
   sparkles: still(Sparkles),
+  refresh: still(RefreshCw),
 };

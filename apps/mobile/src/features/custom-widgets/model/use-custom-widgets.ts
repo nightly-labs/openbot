@@ -2,7 +2,7 @@ import type { CustomWidget, CustomWidgetAction, CustomWidgetSnapshot } from "@op
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
-import { useSavedCustomWidgets } from "@/features/widgets/model/custom-widget-cache";
+import { useSavedCustomWidgets, withHealthValues } from "@/features/widgets/model/custom-widget-cache";
 import { useMobileWorkspaceActions, useMobileWorkspaceSelector } from "@/features/workspace/context/workspace-store";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { showsOnline } from "@/features/workspace/model/server-status";
@@ -33,6 +33,7 @@ export function useCustomWidgetServers(enabled = true): CustomWidgetServer[] {
       .join("\n"),
   );
   const saved = useSavedCustomWidgets((state) => state.servers);
+  const health = useSavedCustomWidgets((state) => state.health);
   const listed = useMemo(() => {
     const supported = new Set(supportedKey ? supportedKey.split("\n") : []);
     return servers
@@ -57,7 +58,7 @@ export function useCustomWidgetServers(enabled = true): CustomWidgetServer[] {
       online,
       supported,
       loaded,
-      widgets: loaded ?? kept,
+      widgets: (loaded ?? kept)?.map((widget) => withHealthValues(server.id, widget, health)) ?? null,
       saved: loaded === null && kept !== null,
       loading: Boolean(result?.isLoading),
       error: result?.error ?? null,

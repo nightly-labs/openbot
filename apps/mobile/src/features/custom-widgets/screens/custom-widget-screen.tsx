@@ -1,8 +1,14 @@
+import {
+  CUSTOM_WIDGET_REFRESH_MINUTES,
+  type CustomWidget,
+  type CustomWidgetRefreshMinutes,
+} from "@openbot/contracts/custom-widgets";
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import { useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Alert, Pressable, View } from "react-native";
+import { useUniwind } from "uniwind";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import {
   SettingsContent,
@@ -10,6 +16,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from "@/features/settings/components/settings-content";
+import { SettingsPicker, SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { chooseAndroidCustomWidget, useSavedCustomWidgets } from "@/features/widgets/model/custom-widget-cache";
 import { customWidgetKey } from "@/features/widgets/model/custom-widget-props";
@@ -18,17 +25,56 @@ import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
-import { currentText, useText } from "@/shared/lib/text";
-import { Check, LayoutGrid, MessageCircle, Trash2 } from "@/shared/ui/icons";
+import { currentText, type MobileText, useText } from "@/shared/lib/text";
+import { Check, LayoutGrid, MessageCircle, RefreshCw, Trash2 } from "@/shared/ui/icons";
 import { CUSTOM_WIDGET_SIZES, CustomWidgetPreview, customWidgetPreviewSize } from "../components/custom-widget-preview";
 import { openCustomWidgetChat } from "../model/custom-widget-templates";
+import { type HealthWidgetRefresh, refreshHealthWidget } from "../model/health-widget-refresh";
 import { useCustomWidgetChange, useCustomWidgetServers } from "../model/use-custom-widgets";
 import { customWidgetTime } from "./custom-widgets-screen";
+
+const INTERVAL_KEYS = {
+  15: "mobile.widget.custom.refresh.every15",
+  30: "mobile.widget.custom.refresh.every30",
+  60: "mobile.widget.custom.refresh.every60",
+  180: "mobile.widget.custom.refresh.every180",
+  360: "mobile.widget.custom.refresh.every360",
+  720: "mobile.widget.custom.refresh.every720",
+  1440: "mobile.widget.custom.refresh.every1440",
+} as const satisfies Record<CustomWidgetRefreshMinutes, string>;
+
+const FAILURE_KEYS = {
+  start: "mobile.widget.custom.refresh.failure.start",
+  exit: "mobile.widget.custom.refresh.failure.exit",
+  timeout: "mobile.widget.custom.refresh.failure.timeout",
+  output: "mobile.widget.custom.refresh.failure.output",
+} as const;
+
+function lastFailure(widget: CustomWidget): keyof typeof FAILURE_KEYS | null {
+  const refresh = widget.refresh;
+  if (refresh?.source !== "command" || !refresh.failure || !refresh.failedAt) return null;
+  return refresh.refreshedAt && Date.parse(refresh.refreshedAt) > Date.parse(refresh.failedAt) ? null : refresh.failure;
+}
+
+function healthFailureText(result: Exclude<HealthWidgetRefresh, "refreshed">, text: MobileText): string {
+  if (result === "needsPermission") return text.t("mobile.widget.custom.refresh.healthPermission");
+  if (result === "unavailable") return text.t("mobile.widget.custom.refresh.healthIphoneOnly");
+  return text.t("mobile.widget.custom.settings.tryAgain");
+}
 
 export function CustomWidgetScreen() {
   const text = useText();
   const { t } = text;
-  const { serverId, widgetId } = useLocalSearchParams<{ serverId: string; widgetId: string }>();
+  const {
+    serverId,
+    widgetId,
+    refresh: refreshParam,
+  } = useLocalSearchParams<{
+    serverId: string;
+    widgetId: string;
+    refresh?: string;
+  }>();
+  const { theme } = useUniwind();
   const ink = String(useThemeColor("foreground"));
   const groups = useCustomWidgetServers();
   const group = groups.find((item) => item.server.id === serverId);
@@ -38,10 +84,82 @@ export function CustomWidgetScreen() {
   const androidChoice = useSavedCustomWidgets((state) => state.androidChoice);
   const change = useCustomWidgetChange(serverId);
   const [removing, setRemoving] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [savingRefresh, setSavingRefresh] = useState(false);
   const [previewWidth, setPreviewWidth] = useState(0);
   const lock = useRef(false);
+  const refreshLock = useRef(false);
+  const linkRefreshed = useRef(false);
   const kit = widgetKit();
   const canChange = Boolean(group?.online && group.supported);
+  const commandRefresh = widget?.refresh?.source === "command";
+  const canRefreshNow = widget?.refresh?.source === "health" ? Boolean(kit) && !isAndroid : canChange;
+
+  async function refreshNow() {
+    if (!widget?.refresh || refreshLock.current) return;
+    refreshLock.current = true;
+    setRefreshing(true);
+    const failure = currentText();
+    try {
+      if (widget.refresh.source === "health") {
+        const result = kit ? await refreshHealthWidget(kit.dir, serverId, widget, failure, true) : "unavailable";
+        if (result !== "refreshed") {
+          Alert.alert(failure.t("mobile.widget.custom.refresh.failedTitle"), healthFailureText(result, failure));
+          return;
+        }
+      } else {
+        const snapshot = await change({ type: "refresh", widgetId: widget.id });
+        const refreshed = snapshot.widgets.find((item) => item.id === widget.id);
+        const failed = refreshed ? lastFailure(refreshed) : null;
+        if (failed) {
+          void haptics.notification("error");
+          Alert.alert(failure.t("mobile.widget.custom.refresh.failedTitle"), failure.t(FAILURE_KEYS[failed]));
+          return;
+        }
+      }
+      void haptics.notification("success");
+    } catch (error) {
+      showFailureAlert(
+        error,
+        "settings",
+        failure.t("mobile.widget.custom.refresh.failedTitle"),
+        failure.errorMessage(error, failure.t("mobile.widget.custom.settings.tryAgain")),
+      );
+    } finally {
+      refreshLock.current = false;
+      setRefreshing(false);
+    }
+  }
+
+  async function changeRefresh(on: boolean, everyMinutes?: CustomWidgetRefreshMinutes) {
+    if (!widget) return;
+    setSavingRefresh(true);
+    try {
+      await change(
+        everyMinutes === undefined
+          ? { type: "autoRefresh", widgetId: widget.id, on }
+          : { type: "autoRefresh", widgetId: widget.id, on, everyMinutes },
+      );
+      void haptics.selection();
+    } catch (error) {
+      const failure = currentText();
+      showFailureAlert(
+        error,
+        "settings",
+        failure.t("mobile.widget.custom.refresh.changeFailed"),
+        failure.errorMessage(error, failure.t("mobile.widget.custom.settings.tryAgain")),
+      );
+    } finally {
+      setSavingRefresh(false);
+    }
+  }
+
+  const linkRefreshReady = widget?.refresh?.source === "health" || (commandRefresh && canChange);
+  useEffect(() => {
+    if (refreshParam !== "1" || !linkRefreshReady || linkRefreshed.current) return;
+    linkRefreshed.current = true;
+    void refreshNow();
+  });
 
   if (!widget) {
     return (
@@ -137,6 +255,70 @@ export function CustomWidgetScreen() {
           <Typography.Paragraph>{t("mobile.widget.custom.settings.updated")}</Typography.Paragraph>
         </SettingsRow>
       </SettingsSection>
+      {widget.refresh ? (
+        <SettingsSection
+          title={t("mobile.widget.custom.refresh.title")}
+          footer={
+            widget.refresh.source === "command"
+              ? t("mobile.widget.custom.refresh.commandFooter", { server: group?.server.name ?? "" })
+              : isAndroid
+                ? t("mobile.widget.custom.refresh.healthIphoneOnly")
+                : t("mobile.widget.custom.refresh.healthFooter")
+          }
+        >
+          <SettingsRow>
+            <SettingsSwitch
+              value={widget.refresh.on}
+              disabled={!canChange || savingRefresh}
+              label={t("mobile.widget.custom.refresh.auto")}
+              dark={theme === "dark"}
+              onValueChange={(on) => void changeRefresh(on)}
+            />
+          </SettingsRow>
+          {widget.refresh.source === "command" ? (
+            <SettingsRow
+              trailing={
+                <SettingsPicker<CustomWidgetRefreshMinutes>
+                  value={widget.refresh.everyMinutes}
+                  options={CUSTOM_WIDGET_REFRESH_MINUTES.map((minutes) => ({
+                    value: minutes,
+                    label: t(INTERVAL_KEYS[minutes]),
+                  }))}
+                  enabled={canChange && !savingRefresh && widget.refresh.on}
+                  dark={theme === "dark"}
+                  label={t("mobile.widget.custom.refresh.interval")}
+                  onChange={(minutes) => {
+                    if (widget.refresh?.source === "command" && minutes !== widget.refresh.everyMinutes)
+                      void changeRefresh(widget.refresh.on, minutes);
+                  }}
+                />
+              }
+            >
+              <Typography.Paragraph>{t("mobile.widget.custom.refresh.interval")}</Typography.Paragraph>
+            </SettingsRow>
+          ) : null}
+          {commandRefresh && lastFailure(widget) ? (
+            <SettingsRow supportingText={t(FAILURE_KEYS[lastFailure(widget) ?? "output"])}>
+              <Typography.Paragraph className="text-danger-text">
+                {t("mobile.widget.custom.refresh.lastFailed")}
+              </Typography.Paragraph>
+            </SettingsRow>
+          ) : null}
+          {canRefreshNow ? (
+            <SettingsRow
+              leading={<RowIcon icon={RefreshCw} />}
+              disabled={refreshing || removing}
+              disclosure={false}
+              accessibilityLabel={refreshing ? t("mobile.widget.custom.refresh.updating") : undefined}
+              onPress={() => void refreshNow()}
+            >
+              <Typography.Paragraph>
+                {refreshing ? t("mobile.widget.custom.refresh.updating") : t("mobile.widget.custom.refresh.now")}
+              </Typography.Paragraph>
+            </SettingsRow>
+          ) : null}
+        </SettingsSection>
+      ) : null}
       <SettingsSection>
         <SettingsRow
           leading={<RowIcon icon={MessageCircle} />}

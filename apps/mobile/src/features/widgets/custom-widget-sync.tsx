@@ -3,6 +3,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PixelRatio, Platform } from "react-native";
 import { useAppLock } from "@/features/app-lock/model/app-lock";
 import { appLockEnabled } from "@/features/app-lock/model/app-lock-storage";
+import {
+  HEALTH_WIDGET_AUTO_REFRESH_MS,
+  healthWidgetRefreshedAt,
+  refreshHealthWidget,
+} from "@/features/custom-widgets/model/health-widget-refresh";
 import { useCustomWidgetServers } from "@/features/custom-widgets/model/use-custom-widgets";
 import { supportLog, supportLogValue } from "@/features/support/model/support-log";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/workspace-store";
@@ -22,6 +27,7 @@ import {
   loadSavedCustomWidgets,
   saveServerCustomWidgets,
   useSavedCustomWidgets,
+  withHealthValues,
 } from "./model/custom-widget-cache";
 import { type DesignArtKind, type DesignArtPlan, resolveCustomWidgetDesign } from "./model/custom-widget-design";
 import {
@@ -38,6 +44,7 @@ import {
   type CustomWidgetServerInput,
   customWidgetOptions,
 } from "./model/custom-widget-props";
+import { widgetRefreshUrl } from "./model/widget-links";
 import type { WidgetKit } from "./widget-kit.types";
 
 const SEND_DELAY_MS = 600;
@@ -148,7 +155,9 @@ export function CustomWidgetSync({
       locked
         ? []
         : servers.flatMap((server) => {
-            const widgets = loaded.get(server.id) ?? saved.servers[server.id];
+            const widgets = (loaded.get(server.id) ?? saved.servers[server.id])?.map((widget) =>
+              withHealthValues(server.id, widget, saved.health),
+            );
             return widgets ? [{ serverId: server.id, serverName: server.name, widgets }] : [];
           }),
     [locked, servers, loaded, saved],
@@ -174,6 +183,21 @@ export function CustomWidgetSync({
       stopped = true;
     };
   }, [kit.dir, locked, savedLoaded, shown, loadCustomWidgetPicture]);
+
+  const healthTried = useRef(new Map<string, number>());
+  useEffect(() => {
+    if (locked || !savedLoaded || !foreground) return;
+    const now = Date.now();
+    for (const { serverId, widgets } of shown)
+      for (const widget of widgets) {
+        if (widget.refresh?.source !== "health" || !widget.refresh.on) continue;
+        const key = `${serverId}/${widget.id}`;
+        const at = Math.max(healthWidgetRefreshedAt(serverId, widget.id) ?? 0, healthTried.current.get(key) ?? 0);
+        if (now - at < HEALTH_WIDGET_AUTO_REFRESH_MS) continue;
+        healthTried.current.set(key, now);
+        void refreshHealthWidget(kit.dir, serverId, widget, currentText(), false);
+      }
+  }, [kit.dir, locked, savedLoaded, foreground, shown]);
 
   useEffect(() => {
     if (locked || !serversReady || !savedLoaded) return;
@@ -208,13 +232,14 @@ export function CustomWidgetSync({
       now,
       text,
       dir: kit.dir,
-      design: (_serverId, widget, chosen) =>
+      design: (serverId, widget, chosen) =>
         widget.body.layout !== "design" || (android && !chosen)
           ? null
           : resolveCustomWidgetDesign({
               design: widget.body.design,
               text,
               now,
+              ...(widget.refresh ? { refreshUrl: widgetRefreshUrl(serverId, widget.id) } : {}),
               picture: (key) =>
                 widget.body.layout === "design" ? savedCustomWidgetPicture(files, widget.body.design, key) : "",
               art: plan,

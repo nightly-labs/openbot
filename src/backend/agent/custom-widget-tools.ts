@@ -1,7 +1,6 @@
 import {
   type CustomWidgetDesign,
   decodeCustomWidgetDesign,
-  decodeWidgetValues,
   WIDGET_CONTENT_MARGIN,
   WIDGET_CORNER_RADIUS,
   WIDGET_DESIGN_FAMILIES,
@@ -13,21 +12,28 @@ import {
 } from "@openbot/contracts/custom-widget-design";
 import {
   CUSTOM_WIDGET_ACCENTS,
+  CUSTOM_WIDGET_HEALTH_DAYS,
+  CUSTOM_WIDGET_HEALTH_TYPES,
   CUSTOM_WIDGET_LAYOUTS,
   CUSTOM_WIDGET_LIMITS,
+  CUSTOM_WIDGET_REFRESH_MINUTES,
   type CustomWidget,
   type CustomWidgetBody,
   type CustomWidgetLayout,
   decodeCustomWidgetBody,
+  decodeCustomWidgetHealthSource,
 } from "@openbot/contracts/custom-widgets";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect, Result, Schema } from "effect";
 import { z } from "zod";
 import {
+  CUSTOM_WIDGET_COMMAND_LIMIT,
   CustomWidgetChangeRefused,
   type CustomWidgetPictureFile,
   type CustomWidgetPictureType,
+  type CustomWidgetRefreshInput,
+  type CustomWidgetRefreshResult,
   type CustomWidgetStore,
   customWidgetPictureHash,
   type StoredCustomWidget,
@@ -35,7 +41,9 @@ import {
 import type { DynamicToolResult } from "../protocol";
 import { StoredStateFailure } from "../stored-state-effects";
 import {
+  changeCustomWidgetValues,
   checkCustomWidgetDesign,
+  customWidgetRefreshIcons,
   WIDGET_APPEARANCES,
   type WidgetAppearance,
   type WidgetDesignProblem,
@@ -48,10 +56,10 @@ export const CUSTOM_WIDGET_TOOL = "home_screen_widget";
 
 export type AgentCustomWidgets = Pick<
   CustomWidgetStore,
-  "snapshot" | "find" | "create" | "update" | "remove" | "removeAgent" | "readPicture"
+  "snapshot" | "find" | "create" | "update" | "remove" | "removeAgent" | "readPicture" | "refreshNow"
 >;
 
-export const CUSTOM_WIDGET_TOOL_DESCRIPTION = `Make and update the user's Home Screen widgets of the OpenBot phone app (iOS and Android). Use it for every widget request; never build a page or file for one. For a custom look, give design: a background (color, gradient, or a picture you made with tone and dim) and one part tree for each of small, medium, large and extraLarge, with values for the data. The phone draws it natively inside the system margins. OpenBot checks each design for legible contrast, missing values and pictures, and size fit, and refuses it with the path of each problem. Always call preview and look at the images before create or a design update. pictures maps a picture key to a PNG, JPEG or WebP file up to 1 MB. values changes only the values of a saved design: use it in routines. Simple layouts without design: number, progress, list, text. list gives the widgets of the people who asked. create works only in your own chat. For the user's place, use openbot.request_location. After create, tell the user to add the OpenBot "Custom widget" from the Home Screen widget gallery and choose this widget (iPhone: touch and hold it, then Edit Widget), or to see it at Settings > Widgets.`;
+export const CUSTOM_WIDGET_TOOL_DESCRIPTION = `Make and update the user's Home Screen widgets of the OpenBot phone app (iOS and Android). Use it for every widget request; never build a page or file for one. For a custom look, give design: a background (color, gradient, or a picture you made with tone and dim) and one part tree for each of small, medium, large and extraLarge, with values for the data. The phone draws it natively inside the system margins. OpenBot checks each design for legible contrast, missing values and pictures, and size fit, and refuses it with the path of each problem. Always call preview and look at the images before create or a design update. pictures maps a picture key to a PNG, JPEG or WebP file up to 1 MB. values sets the values of a saved design; refresh updates them. Simple layouts without design: number, progress, list, text. list gives the widgets of the people who asked. create works only in your own chat. For the user's place, use openbot.request_location. After create, tell the user to add the OpenBot "Custom widget" from the Home Screen widget gallery and choose this widget (iPhone: touch and hold it, then Edit Widget), or to see it at Settings > Widgets.`;
 
 const WIDGET_EXAMPLE = [
   'P={"type":"hstack","spacing":6,"children":[{"type":"icon","name":{"value":"icon"},"size":20,"color":"#FFFFFF"},{"type":"text","text":"{city}","style":"footnote","weight":"semibold","color":"#FFFFFF"}]}',
@@ -66,45 +74,44 @@ const inside = (family: WidgetDesignFamily) =>
   `${family} ${WIDGET_FAMILY_SIZES[family].width - 2 * WIDGET_CONTENT_MARGIN}x${WIDGET_FAMILY_SIZES[family].height - 2 * WIDGET_CONTENT_MARGIN}`;
 
 export const CUSTOM_WIDGET_GUIDANCE = [
-  "List first and update a match instead of making a second widget. Write short labels in the user's language. Never put secrets or private data that the user did not ask for on a widget: the Home Screen shows it.",
-  `Follow the Apple and Android widget guidelines: one clear focus, read at a glance, real data, legible text, no decoration that hides the data. OpenBot adds the ${WIDGET_CONTENT_MARGIN} pt margins and ${WIDGET_CORNER_RADIUS} pt corners: add no outer padding, and keep inner radii at 16 or less. Space inside the margins, in pt: ${WIDGET_DESIGN_FAMILIES.map(inside).join(", ")}. Design all four sizes. extraLarge is tall (a full iPhone Home Screen page, a tall Android widget): use its height for more data, such as more rows or a second chart, not a stretched large.`,
+  "List first and update a match instead of making a second widget. Write short labels in the user's language. Show no secrets or private data that the user did not ask for: the Home Screen shows it.",
+  `Follow the Apple and Android widget guidelines: one clear focus, read at a glance, real data, legible text, no decoration that hides the data. OpenBot adds the ${WIDGET_CONTENT_MARGIN} pt margins and ${WIDGET_CORNER_RADIUS} pt corners: add no outer padding, and keep inner radii at 16 or less. Space inside the margins, in pt: ${WIDGET_DESIGN_FAMILIES.map(inside).join(", ")}. Design all four sizes. extraLarge is tall (a full iPhone Home Screen page): use its height for more data, such as more rows or a second chart.`,
   "Parts: vstack, hstack, zstack (children, spacing, align, padding, background, radius, fill), text (text with {key} slots, style, weight, design, color, lines, align), date (date, display time, date, relative or timer), icon, picture, shape, chart (bar, line or area; points, labels), progress (bar or ring, label), spacer. Spacing is 8 when not given; vstack aligns at the start, hstack at the center; the root fills the space. Text styles go from caption2 (11 pt) to largeTitle (34 pt).",
-  "A polished background is a gradient of 2 or 3 near colors, or a picture: ask generate_image for a scenic picture with no text, about 1000 px, and give its tone (dark or light) and a dim from 0 to 0.7.",
+  "A polished background is a gradient of 2 or 3 near colors, or a picture: ask generate_image for a scenic picture with no text, about 1000 px; give its tone (dark or light) and dim (0 to 0.7).",
   "OpenBot checks contrast in light and dark mode: text below title3 needs 4.5:1, larger text, icons, charts and progress 3:1. Chart and progress labels use their part color. A picture counts as #595959 (tone dark) or #C8C8C8 (tone light), darkened by dim. primary, secondary and tertiary change with the mode: on a fixed color, a gradient or a picture use hex or {light, dark} colors. Put no text over a picture part.",
-  'Put changing data in values: {key} in text, {"value": key} for a date, an icon name, chart points and labels, and a progress value. A routine then calls action values with only the new values.',
-  "Call preview, look at both images, fix each problem, then create with the same design and pictures. For the user's place, use openbot.request_location. Without a custom look, the layouts number, progress, list and text also work.",
-  `Weather example (P, T, S and C are parts used more than once):\n${WIDGET_EXAMPLE}`,
+  'Put changing data in values: {key} in text, {"value": key} for a date, an icon name, chart points and labels, and a progress value.',
+  'refresh keeps values current with no model: {command, everyMinutes}, last output line {"values": {...}}, test with action refresh; or {health} for Apple Health. Icon action refresh refreshes.',
+  "Call preview, look at both images, fix each problem, then create with the same design and pictures. Without a custom look, the layouts number, progress, list and text also work.",
+  `Weather example (P, T, S and C are reused parts):\n${WIDGET_EXAMPLE}`,
 ].join("\n");
 
 const widgetIdArgument = z.string().min(1).max(INPUT_LIMITS.identifier);
 
 export const customWidgetToolSchema = z.strictObject({
-  action: z.enum(["list", "preview", "create", "update", "values", "remove"]),
+  action: z.enum(["list", "preview", "create", "update", "values", "refresh", "remove"]),
   widgetId: widgetIdArgument.optional(),
   name: z.string().min(1).max(CUSTOM_WIDGET_LIMITS.name).optional(),
   accent: z.enum(CUSTOM_WIDGET_ACCENTS).optional(),
   layout: z.enum(CUSTOM_WIDGET_LAYOUTS).optional(),
-  design: z
-    .record(z.string(), z.unknown())
-    .describe("{ background, families: { small, medium, large, extraLarge }, values }. See the guidance.")
-    .optional(),
+  design: z.record(z.string(), z.unknown()).describe("{ background, families, values }. See the guidance.").optional(),
   pictures: z
     .record(z.string(), z.string().min(1).max(INPUT_LIMITS.path))
-    .describe("Picture key to the path of a file in your workspace or from generate_image.")
+    .describe("Picture key to a file path in your workspace.")
     .optional(),
-  values: z.record(z.string(), z.unknown()).describe("values: the design values to change.").optional(),
+  values: z.record(z.string(), z.unknown()).describe("The values to change.").optional(),
+  refresh: z.record(z.string(), z.unknown()).nullable().optional(),
   value: z
     .union([z.string().min(1).max(CUSTOM_WIDGET_LIMITS.value), z.number()])
-    .describe("number: the text to show, such as 1,240 or 72%. progress: the current amount.")
+    .describe("number: text such as 1,240 or 72%. progress: the amount.")
     .optional(),
-  max: z.number().positive().describe("progress: the goal amount.").optional(),
+  max: z.number().positive().describe("progress: the goal.").optional(),
   caption: z.string().min(1).max(CUSTOM_WIDGET_LIMITS.caption).optional(),
   trend: z
     .strictObject({
       points: z.array(z.number().min(0)).min(CUSTOM_WIDGET_LIMITS.minTrendPoints).max(CUSTOM_WIDGET_LIMITS.trendPoints),
       labels: z.array(z.string().min(1).max(CUSTOM_WIDGET_LIMITS.trendLabel)).optional(),
     })
-    .describe("number: the last values, oldest first, with optional labels such as Mon.")
+    .describe("number: last values, oldest first; labels such as Mon.")
     .optional(),
   items: z
     .array(
@@ -164,7 +171,10 @@ const LAYOUT_CONTENT: Record<FixedLayout, readonly ContentField[]> = {
 };
 
 const NEXT_AFTER_CREATE =
-  'Tell the user to add the OpenBot "Custom widget" from the Home Screen widget gallery and choose this widget (on iPhone: touch and hold the widget, then Edit Widget), or to find it in the app at Settings > Widgets. To keep it current, offer a routine that updates it.';
+  'Tell the user to add the OpenBot "Custom widget" from the Home Screen widget gallery and choose this widget (on iPhone: touch and hold the widget, then Edit Widget), or to find it in the app at Settings > Widgets.';
+
+const NEXT_WITHOUT_REFRESH =
+  "If its data changes, offer to keep it current with refresh: a command, or Apple Health on iPhone. Offer a routine only when an update needs your judgment.";
 
 const NOT_FOUND = "No widget of yours for this person has this widgetId. List the widgets first.";
 
@@ -241,15 +251,74 @@ function listedContent(body: CustomWidgetBody) {
   }
 }
 
-function listedWidget(widget: CustomWidget) {
+function listedWidget(widget: CustomWidget, command?: string) {
   return {
     widgetId: widget.id,
     name: widget.name,
     accent: widget.accent,
     layout: widget.body.layout,
     ...listedContent(widget.body),
+    ...(widget.refresh === undefined
+      ? {}
+      : { refresh: command === undefined ? widget.refresh : { ...widget.refresh, command } }),
     updatedAt: widget.updatedAt,
   };
+}
+
+const NEXT_AFTER_REFRESH_SET =
+  "Call action refresh with this widgetId now. It runs the command once and shows its values or its error.";
+
+const NEXT_AFTER_HEALTH_SET =
+  "The iPhone reads Apple Health and updates this widget by itself; you cannot test it here. Do not offer a routine for it.";
+
+function nextAfterRefresh(refresh: CustomWidgetRefreshInput | null | undefined): string | null {
+  if (refresh?.source === "command") return NEXT_AFTER_REFRESH_SET;
+  if (refresh?.source === "health") return NEXT_AFTER_HEALTH_SET;
+  return null;
+}
+
+const REFRESH_FORM = `refresh is {command, everyMinutes: ${CUSTOM_WIDGET_REFRESH_MINUTES.join("|")}, on?} or {health: {type: ${CUSTOM_WIDGET_HEALTH_TYPES.join("|")}, days: 1-${CUSTOM_WIDGET_HEALTH_DAYS}, keys: {total?, amount?, daily?, labels?}}, on?}. The command runs in your workspace with no model; its last output line is {"values": {...}}. The iPhone fills the health keys: total (text), amount (number, today), daily (numbers, oldest first), labels (weekday letters).`;
+
+function refreshInput(
+  args: CustomWidgetToolArguments,
+  design: CustomWidgetDesign | null,
+  current: StoredCustomWidget | undefined,
+): CustomWidgetRefreshInput | null | undefined | string {
+  const given = args.refresh;
+  if (given === undefined || given === null) return given;
+  if (!design) return "refresh works only for a widget with a design.";
+  const { command, everyMinutes, health, on: givenOn, ...extra } = given;
+  if (Object.keys(extra).length > 0 || (givenOn !== undefined && typeof givenOn !== "boolean")) return REFRESH_FORM;
+  const on = typeof givenOn === "boolean" ? givenOn : current?.refresh?.on !== false;
+  if (command !== undefined) {
+    const minutes = CUSTOM_WIDGET_REFRESH_MINUTES.find((value) => value === everyMinutes);
+    if (
+      health !== undefined ||
+      typeof command !== "string" ||
+      command.trim().length === 0 ||
+      command.length > CUSTOM_WIDGET_COMMAND_LIMIT ||
+      minutes === undefined
+    )
+      return REFRESH_FORM;
+    return { source: "command", command, everyMinutes: minutes, on };
+  }
+  if (everyMinutes !== undefined) return REFRESH_FORM;
+  let source: ReturnType<typeof decodeCustomWidgetHealthSource>;
+  try {
+    source = decodeCustomWidgetHealthSource(health);
+  } catch (error) {
+    return `${error instanceof Error ? error.message : "refresh.health is not valid."} ${REFRESH_FORM}`;
+  }
+  const missing = Object.values(source.keys).filter((key) => key !== undefined && design.values?.[key] === undefined);
+  if (missing.length > 0)
+    return `refresh.health.keys: the design values have no ${missing.join(", ")}. Give each key a first value in design.values.`;
+  return { source: "health", health: source, on };
+}
+
+function refreshIconProblem(design: CustomWidgetDesign | null, refreshes: boolean) {
+  return design && !refreshes && customWidgetRefreshIcons(design)
+    ? "The design has a refresh icon, but the widget has no refresh. Give refresh, or remove the action of the icon."
+    : null;
 }
 
 function refused(failure: StoredStateFailure) {
@@ -465,6 +534,11 @@ function createWidget(
       if (typeof fixed === "string") return openBotToolFailure(fixed);
       body = fixed;
     }
+    const design = body.layout === "design" ? body.design : null;
+    const refresh = refreshInput(args, design, undefined);
+    if (typeof refresh === "string") return openBotToolFailure(refresh);
+    const iconProblem = refreshIconProblem(design, Boolean(refresh));
+    if (iconProblem) return openBotToolFailure(iconProblem);
     return yield* widgets
       .create({
         agentId: context.agentId,
@@ -474,11 +548,16 @@ function createWidget(
         accent: args.accent ?? "blue",
         body,
         pictures,
+        ...(refresh ? { refresh } : {}),
       })
       .pipe(
         Effect.tap((widget) => Effect.sync(() => context.onSaved("created", widget))),
         Effect.map((widget) =>
-          openBotToolResult({ status: "created", widget: listedWidget(widget), next: NEXT_AFTER_CREATE }),
+          openBotToolResult({
+            status: "created",
+            widget: listedWidget(widget, refresh?.source === "command" ? refresh.command : undefined),
+            next: [nextAfterRefresh(refresh) ?? NEXT_WITHOUT_REFRESH, NEXT_AFTER_CREATE].join(" "),
+          }),
         ),
         Effect.catch(refused),
       );
@@ -494,8 +573,14 @@ function updateWidget(
   return Effect.gen(function* () {
     const withDesign = designGiven(args);
     const withContent = !withDesign && (args.layout !== undefined || contentGiven(args));
-    if (!withDesign && !withContent && args.name === undefined && args.accent === undefined)
-      return openBotToolFailure("update needs name, accent, a design, or all fields of the layout.");
+    if (
+      !withDesign &&
+      !withContent &&
+      args.name === undefined &&
+      args.accent === undefined &&
+      args.refresh === undefined
+    )
+      return openBotToolFailure("update needs name, accent, a design, refresh, or all fields of the layout.");
     let body: CustomWidgetBody | undefined;
     let pictures: CustomWidgetPictureFile[] = [];
     if (withDesign) {
@@ -512,16 +597,34 @@ function updateWidget(
       if (typeof fixed === "string") return openBotToolFailure(fixed);
       body = fixed;
     }
+    const nextBody = body ?? current.body;
+    const design = nextBody.layout === "design" ? nextBody.design : null;
+    const refresh = refreshInput(args, design, current);
+    if (typeof refresh === "string") return openBotToolFailure(refresh);
+    if (refresh === undefined && !design && current.refresh)
+      return openBotToolFailure("A widget without a design cannot keep refresh. Give refresh null too.");
+    const iconProblem = refreshIconProblem(
+      design,
+      refresh === undefined ? current.refresh !== undefined : refresh !== null,
+    );
+    if (iconProblem) return openBotToolFailure(iconProblem);
     return yield* widgets
       .update(current.id, {
         ...(args.name === undefined ? {} : { name: args.name }),
         ...(args.accent === undefined ? {} : { accent: args.accent }),
         ...(body === undefined ? {} : { body }),
+        ...(refresh === undefined ? {} : { refresh }),
         pictures,
       })
       .pipe(
         Effect.tap((widget) => Effect.sync(() => context.onSaved("updated", widget))),
-        Effect.map((widget) => openBotToolResult({ status: "updated", widget: listedWidget(widget) })),
+        Effect.map((widget) =>
+          openBotToolResult({
+            status: "updated",
+            widget: listedWidget(widget, widgets.find(widget.id)?.refreshCommand),
+            ...(nextAfterRefresh(refresh) ? { next: nextAfterRefresh(refresh) } : {}),
+          }),
+        ),
         Effect.catch(refused),
       );
   });
@@ -535,28 +638,37 @@ function updateValues(
   const saved = savedDesign(current);
   if (!saved) return failed("values works only for a widget with a design. Use update for this widget.");
   if (args.values === undefined || Object.keys(args.values).length === 0) return failed("values needs values.");
-  let values: CustomWidgetDesign["values"];
-  try {
-    values = decodeWidgetValues({ ...saved.values, ...decodeWidgetValues(args.values) });
-  } catch (error) {
-    if (error instanceof WidgetDesignError)
-      return Effect.succeed(
-        designFailure("The values are not valid.", [
-          { path: error.path, message: error.message.slice(error.path.length + 2) },
-        ]),
-      );
-    throw error;
-  }
-  const design: CustomWidgetDesign = { ...saved, values };
-  const problems = checkCustomWidgetDesign(design);
-  if (problems.length > 0)
-    return Effect.succeed(designFailure("OpenBot refused the values because the design does not fit them.", problems));
-  return widgets.update(current.id, { body: { layout: "design", design } }).pipe(
+  const change = changeCustomWidgetValues(saved, args.values);
+  if (change.status === "invalid") return Effect.succeed(designFailure(change.summary, change.problems));
+  return widgets.update(current.id, { body: { layout: "design", design: change.design } }).pipe(
     Effect.map((widget) =>
-      openBotToolResult({ status: "updated", widgetId: widget.id, values, updatedAt: widget.updatedAt }),
+      openBotToolResult({ status: "updated", widgetId: widget.id, values: change.values, updatedAt: widget.updatedAt }),
     ),
     Effect.catch(refused),
   );
+}
+
+function refreshWidget(widgets: AgentCustomWidgets, current: StoredCustomWidget): ToolEffect {
+  if (current.refresh?.source === "health")
+    return failed("The iPhone refreshes this widget from Apple Health. The host cannot run it.");
+  if (current.refresh?.source !== "command") return failed("This widget has no refresh. Give refresh with update.");
+  return widgets.refreshNow(current.id).pipe(Effect.map(refreshResponse));
+}
+
+function refreshResponse(result: CustomWidgetRefreshResult): OpenBotToolResponse {
+  if (result.status === "refreshed")
+    return openBotToolResult({
+      status: "refreshed",
+      widgetId: result.widget.id,
+      values: result.widget.body.layout === "design" ? result.widget.body.design.values : undefined,
+      refreshedAt: result.widget.updatedAt,
+    });
+  if (result.status === "failed")
+    return openBotToolFailure(
+      `The refresh command failed (${result.failure}). Fix it and call refresh again.\n${result.detail}`,
+    );
+  if (result.status === "gone") return openBotToolFailure(NOT_FOUND);
+  return openBotToolFailure("This OpenBot cannot run widget refresh commands.");
 }
 
 export function runCustomWidgetTool(
@@ -573,7 +685,9 @@ export function runCustomWidgetTool(
     case "list":
       return Effect.succeed(
         openBotToolResult({
-          widgets: widgets.snapshot(usable).widgets.map(listedWidget),
+          widgets: widgets
+            .snapshot(usable)
+            .widgets.map((widget) => listedWidget(widget, widgets.find(widget.id)?.refreshCommand)),
           widgetLimit: CUSTOM_WIDGET_LIMITS.widgets,
         }),
       );
@@ -586,12 +700,14 @@ export function runCustomWidgetTool(
       return createWidget(widgets, args, context);
     case "update":
     case "values":
+    case "refresh":
     case "remove": {
       if (args.widgetId === undefined) return failed(`${args.action} needs widgetId.`);
       const current = target();
       if (!current) return failed(NOT_FOUND);
       if (args.action === "update") return updateWidget(widgets, current, args, context);
       if (args.action === "values") return updateValues(widgets, current, args);
+      if (args.action === "refresh") return refreshWidget(widgets, current);
       return widgets
         .remove(current.id)
         .pipe(Effect.as(openBotToolResult({ status: "removed", widgetId: current.id })), Effect.catch(refused));

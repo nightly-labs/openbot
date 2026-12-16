@@ -112,6 +112,7 @@ import { createConversationSearch } from "../backend/conversation-search";
 import { type CrmHandle, createCrm } from "../backend/crm/crm";
 import { CrmError } from "../backend/crm/crm-handle";
 import { stripeSource } from "../backend/crm/crm-stripe";
+import { CustomWidgetRefresher } from "../backend/custom-widget-refresher";
 import { CUSTOM_WIDGET_PICTURES_FOLDER, CUSTOM_WIDGETS_FILE, CustomWidgetStore } from "../backend/custom-widget-store";
 import { DASHBOARD_PAGES_FILE, DashboardPagesStore } from "../backend/dashboard-pages-store";
 import { DashboardRefresher, dashboardCommandEnvironment } from "../backend/dashboard-refresher";
@@ -777,6 +778,7 @@ const TEARDOWN_ORDER = {
   crm: 103.75,
   email: 103.8,
   dashboardRefresh: 103.9,
+  customWidgetRefresh: 103.92,
   dashboardPagePublisher: 103.95,
   routineFeed: 104,
   mcpOAuthRedirect: 105,
@@ -1757,6 +1759,15 @@ export async function createApplicationServices({
   await runCauseEffect(dashboardPages.initialize());
   const customWidgets = new CustomWidgetStore(join(workspaceData, CUSTOM_WIDGETS_FILE));
   await runCauseEffect(customWidgets.initialize());
+  const customWidgetRefresher = new CustomWidgetRefresher({
+    store: customWidgets,
+    context: (agentId) =>
+      agentLaunchPath().pipe(
+        Effect.orElseSucceed(() => null),
+        Effect.map((path) => ({ cwd: store.get(agentId)?.workspacePath, env: dashboardCommandEnvironment(path) })),
+      ),
+  });
+  customWidgets.bindRefresher((widgetId) => customWidgetRefresher.runNow(widgetId));
   const dashboardPagesService = new DashboardPagesService(dashboardPages);
   const dashboardPagePublisher = new DashboardPagePublisher({
     store: dashboardPages,
@@ -3595,6 +3606,10 @@ export async function createApplicationServices({
   dashboardRefresher.start();
   teardown.push(TEARDOWN_ORDER.dashboardRefresh, "the Dashboard updates", () =>
     Effect.runPromise(dashboardRefresher.dispose()),
+  );
+  customWidgetRefresher.start();
+  teardown.push(TEARDOWN_ORDER.customWidgetRefresh, "the Home Screen widget updates", () =>
+    Effect.runPromise(customWidgetRefresher.dispose()),
   );
   await runCauseEffect(
     libraryFolders.reconcileFiles(new Set(mailbox.listStoredFiles().map((stored) => stored.attachment.id))),

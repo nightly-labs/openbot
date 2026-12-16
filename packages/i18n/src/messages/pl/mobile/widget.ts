@@ -81,6 +81,32 @@ export const messages = {
     "Przytrzymaj ekran początkowy, stuknij Edytuj, a potem Dodaj widżet. Znajdź OpenBot i dodaj Custom widget. Następnie przytrzymaj widżet, stuknij Edytuj widżet i wybierz ten widżet.",
   "mobile.widget.custom.settings.howAndroid":
     "Przytrzymaj ekran główny i stuknij Widżety. Znajdź OpenBot i przeciągnij Custom widget na ekran główny. Aby pokazać ten widżet, wybierz powyżej Pokaż w widżecie Androida.",
+  "mobile.widget.custom.refresh.title": "Aktualizacje",
+  "mobile.widget.custom.refresh.auto": "Aktualizuj automatycznie",
+  "mobile.widget.custom.refresh.interval": "Aktualizuj",
+  "mobile.widget.custom.refresh.every15": "Co 15 minut",
+  "mobile.widget.custom.refresh.every30": "Co 30 minut",
+  "mobile.widget.custom.refresh.every60": "Co godzinę",
+  "mobile.widget.custom.refresh.every180": "Co 3 godziny",
+  "mobile.widget.custom.refresh.every360": "Co 6 godzin",
+  "mobile.widget.custom.refresh.every720": "Co 12 godzin",
+  "mobile.widget.custom.refresh.every1440": "Raz dziennie",
+  "mobile.widget.custom.refresh.now": "Aktualizuj teraz",
+  "mobile.widget.custom.refresh.updating": "Aktualizowanie",
+  "mobile.widget.custom.refresh.lastFailed": "Ostatnia aktualizacja nie powiodła się",
+  "mobile.widget.custom.refresh.failure.start": "Skrypt się nie uruchomił.",
+  "mobile.widget.custom.refresh.failure.exit": "Skrypt zatrzymał się z błędem.",
+  "mobile.widget.custom.refresh.failure.timeout": "Skrypt działał zbyt długo.",
+  "mobile.widget.custom.refresh.failure.output": "Skrypt nie zwrócił prawidłowych wartości.",
+  "mobile.widget.custom.refresh.commandFooter":
+    "{server} uruchamia skrypt agenta, aby zaktualizować ten widżet. Nie zużywa tokenów agenta. Po wyłączeniu widżet zachowa ostatnie wartości.",
+  "mobile.widget.custom.refresh.healthFooter":
+    "Ten iPhone odczytuje Apple Health, aby zaktualizować ten widżet. Wartości zostają na tym telefonie.",
+  "mobile.widget.custom.refresh.healthIphoneOnly": "Aktualizacje z Apple Health działają tylko na iPhonie.",
+  "mobile.widget.custom.refresh.failedTitle": "Nie udało się zaktualizować widżetu",
+  "mobile.widget.custom.refresh.healthPermission":
+    "Zezwól OpenBot na odczyt tych danych w Apple Health i spróbuj ponownie.",
+  "mobile.widget.custom.refresh.changeFailed": "Nie udało się zmienić ustawienia aktualizacji.",
   "mobile.widget.custom.settings.remove": "Usuń widżet",
   "mobile.widget.custom.settings.removeTitle": "Usunąć {name}?",
   "mobile.widget.custom.settings.removeBody":

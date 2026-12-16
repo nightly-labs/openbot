@@ -82,6 +82,32 @@ export const messages = {
     "Maintenez le doigt sur l’écran d’accueil, touchez Modifier, puis Ajouter un widget. Trouvez OpenBot et ajoutez Custom widget. Maintenez ensuite le doigt sur le widget, touchez Modifier le widget et choisissez ce widget.",
   "mobile.widget.custom.settings.howAndroid":
     "Maintenez le doigt sur l’écran d’accueil et touchez Widgets. Trouvez OpenBot et faites glisser Custom widget sur l’écran d’accueil. Pour afficher ce widget, choisissez Afficher dans le widget Android ci-dessus.",
+  "mobile.widget.custom.refresh.title": "Mises à jour",
+  "mobile.widget.custom.refresh.auto": "Mettre à jour automatiquement",
+  "mobile.widget.custom.refresh.interval": "Mettre à jour",
+  "mobile.widget.custom.refresh.every15": "Toutes les 15 minutes",
+  "mobile.widget.custom.refresh.every30": "Toutes les 30 minutes",
+  "mobile.widget.custom.refresh.every60": "Toutes les heures",
+  "mobile.widget.custom.refresh.every180": "Toutes les 3 heures",
+  "mobile.widget.custom.refresh.every360": "Toutes les 6 heures",
+  "mobile.widget.custom.refresh.every720": "Toutes les 12 heures",
+  "mobile.widget.custom.refresh.every1440": "Une fois par jour",
+  "mobile.widget.custom.refresh.now": "Mettre à jour maintenant",
+  "mobile.widget.custom.refresh.updating": "Mise à jour",
+  "mobile.widget.custom.refresh.lastFailed": "Échec de la dernière mise à jour",
+  "mobile.widget.custom.refresh.failure.start": "Le script ne s’est pas lancé.",
+  "mobile.widget.custom.refresh.failure.exit": "Le script s’est arrêté avec une erreur.",
+  "mobile.widget.custom.refresh.failure.timeout": "Le script a pris trop de temps.",
+  "mobile.widget.custom.refresh.failure.output": "Le script n’a pas donné de valeurs valides.",
+  "mobile.widget.custom.refresh.commandFooter":
+    "{server} exécute le script de l’agent pour mettre à jour ce widget. Il n’utilise aucun token de l’agent. Si vous le désactivez, le widget garde ses dernières valeurs.",
+  "mobile.widget.custom.refresh.healthFooter":
+    "Cet iPhone lit Apple Health pour mettre à jour ce widget. Les valeurs restent sur ce téléphone.",
+  "mobile.widget.custom.refresh.healthIphoneOnly": "Les mises à jour avec Apple Health ne fonctionnent que sur iPhone.",
+  "mobile.widget.custom.refresh.failedTitle": "Impossible de mettre à jour le widget",
+  "mobile.widget.custom.refresh.healthPermission":
+    "Autorisez OpenBot à lire ces données dans Apple Health, puis réessayez.",
+  "mobile.widget.custom.refresh.changeFailed": "Impossible de modifier le réglage de mise à jour.",
   "mobile.widget.custom.settings.remove": "Supprimer le widget",
   "mobile.widget.custom.settings.removeTitle": "Supprimer {name} ?",
   "mobile.widget.custom.settings.removeBody":

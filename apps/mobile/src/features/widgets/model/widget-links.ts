@@ -16,6 +16,11 @@ export function widgetCustomWidgetsUrl(): string {
   return `${WIDGET_URL}/custom-widgets`;
 }
 
+export function widgetRefreshUrl(serverId: string, widgetId: string): string {
+  const params = new URLSearchParams({ server: serverId, widget: widgetId });
+  return `${WIDGET_URL}/refresh?${params.toString()}`;
+}
+
 const WIDGET_COMPOSE_ACTIONS = ["ask", "camera", "photos", "dictate", "voice"] as const;
 
 export type WidgetComposeAction = (typeof WIDGET_COMPOSE_ACTIONS)[number];
@@ -56,7 +61,8 @@ export type WidgetTarget =
   | { type: "compose"; serverId: string; agentId: string; action: WidgetComposeAction }
   | { type: "routines"; serverId: string }
   | { type: "shortcutSettings" }
-  | { type: "customWidgets" };
+  | { type: "customWidgets" }
+  | { type: "refreshWidget"; serverId: string; widgetId: string };
 
 function widgetTarget(path: string): WidgetTarget | null {
   const url = widgetUrl(path);
@@ -65,6 +71,10 @@ function widgetTarget(path: string): WidgetTarget | null {
   const serverId = url?.searchParams.get("server");
   if (!url || !serverId) return null;
   if (url.pathname === "/routines") return { type: "routines", serverId };
+  if (url.pathname === "/refresh") {
+    const widgetId = url.searchParams.get("widget");
+    return widgetId ? { type: "refreshWidget", serverId, widgetId } : null;
+  }
   const agentId = url.searchParams.get("agent");
   if (!agentId) return null;
   if (url.pathname === "/chat") {

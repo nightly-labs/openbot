@@ -261,7 +261,7 @@ function customWidgetLayout(props: CustomWidgetProps, environment: WidgetEnviron
               key={node.key}
               source={{ uri: artOf(node.art) }}
               contentScale="fit"
-              modifiers={[size(node.size, node.size)]}
+              modifiers={[size(node.size, node.size), ...(node.url ? [open(node.url)] : [])]}
             />
           ) : (
             <Spacer key={node.key} modifiers={[size(node.size, node.size)]} />

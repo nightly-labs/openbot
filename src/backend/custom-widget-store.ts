@@ -1,13 +1,17 @@
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { WidgetPictureInfo } from "@openbot/contracts/custom-widget-design";
+import type { CustomWidgetDesign, WidgetPictureInfo } from "@openbot/contracts/custom-widget-design";
 import {
   CUSTOM_WIDGET_LIMITS,
   type CustomWidget,
   type CustomWidgetAccent,
   type CustomWidgetAction,
   type CustomWidgetBody,
+  type CustomWidgetHealthSource,
+  type CustomWidgetRefresh,
+  type CustomWidgetRefreshFailure,
+  type CustomWidgetRefreshMinutes,
   type CustomWidgetSnapshot,
   decodeCustomWidget,
 } from "@openbot/contracts/custom-widgets";
@@ -54,9 +58,28 @@ function designPictures(widget: Pick<CustomWidget, "body">): WidgetPictureInfo[]
 
 const STORED_VERSION = 1;
 
+export const CUSTOM_WIDGET_COMMAND_LIMIT = 2000;
+
 export interface StoredCustomWidget extends CustomWidget {
   ownerIds: string[];
+  refreshCommand?: string;
 }
+
+export type CustomWidgetRefreshInput =
+  | { source: "command"; command: string; everyMinutes: CustomWidgetRefreshMinutes; on: boolean }
+  | { source: "health"; health: CustomWidgetHealthSource; on: boolean };
+
+export type CustomWidgetRefreshRecord =
+  | { at: string; design: CustomWidgetDesign }
+  | { at: string; failure: CustomWidgetRefreshFailure };
+
+export type CustomWidgetRefreshResult =
+  | { status: "refreshed"; widget: CustomWidget }
+  | { status: "failed"; failure: CustomWidgetRefreshFailure; detail: string }
+  | { status: "gone" }
+  | { status: "unsupported" };
+
+export type CustomWidgetRefreshRunner = (widgetId: string) => Effect.Effect<CustomWidgetRefreshResult>;
 
 interface StoredCustomWidgets {
   revision: number;
@@ -92,10 +115,51 @@ function decodeOwnerIds(value: unknown): string[] {
   return [...new Set(ids)];
 }
 
+function decodeRefreshCommand(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || value.trim().length === 0 || value.length > CUSTOM_WIDGET_COMMAND_LIMIT)
+    throw new Error("Invalid widget refresh command.");
+  return value;
+}
+
 function decodeStoredWidget(value: unknown): StoredCustomWidget {
   if (!isDynamicRecord(value)) throw new Error("Invalid widget.");
-  const { ownerIds, ...widget } = value;
-  return { ...decodeCustomWidget(widget), ownerIds: decodeOwnerIds(ownerIds) };
+  const { ownerIds, refreshCommand, ...widget } = value;
+  const command = decodeRefreshCommand(refreshCommand);
+  const decoded = decodeCustomWidget(widget);
+  if (decoded.refresh?.source === "command" && command === undefined) delete decoded.refresh;
+  return {
+    ...decoded,
+    ownerIds: decodeOwnerIds(ownerIds),
+    ...(command === undefined || decoded.refresh?.source !== "command" ? {} : { refreshCommand: command }),
+  };
+}
+
+function refreshOf(
+  input: CustomWidgetRefreshInput,
+  previous: CustomWidgetRefresh | undefined,
+): Pick<StoredCustomWidget, "refresh" | "refreshCommand"> {
+  if (input.source === "health")
+    return { refresh: { source: "health", on: input.on, health: structuredClone(input.health) } };
+  const kept = previous?.source === "command" ? previous : undefined;
+  return {
+    refresh: {
+      source: "command",
+      on: input.on,
+      everyMinutes: input.everyMinutes,
+      ...(kept?.refreshedAt === undefined ? {} : { refreshedAt: kept.refreshedAt }),
+    },
+    refreshCommand: input.command,
+  };
+}
+
+function withRefresh(
+  widget: StoredCustomWidget,
+  input: CustomWidgetRefreshInput | null | undefined,
+): StoredCustomWidget {
+  if (input === undefined) return widget;
+  const { refresh: _refresh, refreshCommand: _command, ...rest } = widget;
+  return input === null ? rest : { ...rest, ...refreshOf(input, widget.refresh) };
 }
 
 function decodeStored(file: DynamicRecord): StoredCustomWidgets {
@@ -127,6 +191,7 @@ export interface CustomWidgetCreate {
   accent: CustomWidgetAccent;
   body: CustomWidgetBody;
   pictures?: readonly CustomWidgetPictureFile[];
+  refresh?: CustomWidgetRefreshInput;
 }
 
 export interface CustomWidgetUpdate {
@@ -134,9 +199,14 @@ export interface CustomWidgetUpdate {
   accent?: CustomWidgetAccent;
   body?: CustomWidgetBody;
   pictures?: readonly CustomWidgetPictureFile[];
+  refresh?: CustomWidgetRefreshInput | null;
 }
 
-function publicWidget({ ownerIds: _ownerIds, ...widget }: StoredCustomWidget): CustomWidget {
+export function publicCustomWidget({
+  ownerIds: _ownerIds,
+  refreshCommand: _refreshCommand,
+  ...widget
+}: StoredCustomWidget): CustomWidget {
   return structuredClone(widget);
 }
 
@@ -149,6 +219,7 @@ export class CustomWidgetStore {
   readonly #listeners = new Set<() => void>();
   readonly #newId: () => string;
   readonly #now: () => string;
+  #refreshRunner: CustomWidgetRefreshRunner | null = null;
 
   constructor(path: string, options: { newId?: () => string; now?: () => string } = {}) {
     this.#path = path;
@@ -175,13 +246,25 @@ export class CustomWidgetStore {
     };
   }
 
+  all(): StoredCustomWidget[] {
+    return structuredClone(this.#state.widgets);
+  }
+
+  bindRefresher(runner: CustomWidgetRefreshRunner): void {
+    this.#refreshRunner = runner;
+  }
+
+  refreshNow(widgetId: string): Effect.Effect<CustomWidgetRefreshResult> {
+    return this.#refreshRunner ? this.#refreshRunner(widgetId) : Effect.succeed({ status: "unsupported" });
+  }
+
   find(widgetId: string): StoredCustomWidget | undefined {
     const widget = this.#state.widgets.find((candidate) => candidate.id === widgetId);
     return widget ? structuredClone(widget) : undefined;
   }
 
   snapshot(shown: (widget: StoredCustomWidget) => boolean): CustomWidgetSnapshot {
-    return { revision: this.#state.revision, widgets: this.#state.widgets.filter(shown).map(publicWidget) };
+    return { revision: this.#state.revision, widgets: this.#state.widgets.filter(shown).map(publicCustomWidget) };
   }
 
   create(input: CustomWidgetCreate): Effect.Effect<CustomWidget, StoredStateFailure> {
@@ -189,23 +272,26 @@ export class CustomWidgetStore {
       Effect.gen({ self: this }, function* () {
         if (this.#state.widgets.length >= CUSTOM_WIDGET_LIMITS.widgets) return yield* Effect.fail(refused("limit"));
         const now = this.#now();
-        const widget: StoredCustomWidget = {
-          id: this.#newId(),
-          agentId: input.agentId,
-          ...(input.threadId === undefined ? {} : { threadId: input.threadId }),
-          name: input.name,
-          accent: input.accent,
-          body: structuredClone(input.body),
-          createdAt: now,
-          updatedAt: now,
-          ownerIds: [...new Set(input.ownerIds)],
-        };
+        const widget: StoredCustomWidget = withRefresh(
+          {
+            id: this.#newId(),
+            agentId: input.agentId,
+            ...(input.threadId === undefined ? {} : { threadId: input.threadId }),
+            name: input.name,
+            accent: input.accent,
+            body: structuredClone(input.body),
+            createdAt: now,
+            updatedAt: now,
+            ownerIds: [...new Set(input.ownerIds)],
+          },
+          input.refresh,
+        );
         yield* this.#writePictures(widget.id, input.pictures ?? []);
         yield* this.#commit({ revision: this.#state.revision + 1, widgets: [...this.#state.widgets, widget] }).pipe(
           Effect.onError(() => this.#removePictureFolder(widget.id)),
         );
         yield* this.#prunePictures(widget);
-        return publicWidget(widget);
+        return publicCustomWidget(widget);
       }),
     );
   }
@@ -215,27 +301,85 @@ export class CustomWidgetStore {
       Effect.gen({ self: this }, function* () {
         const current = this.#state.widgets.find((widget) => widget.id === widgetId);
         if (!current) return yield* Effect.fail(refused("unknown-widget"));
-        const next: StoredCustomWidget = {
-          ...current,
-          ...(update.name === undefined ? {} : { name: update.name }),
-          ...(update.accent === undefined ? {} : { accent: update.accent }),
-          ...(update.body === undefined ? {} : { body: structuredClone(update.body) }),
-          updatedAt: this.#now(),
-        };
+        const next: StoredCustomWidget = withRefresh(
+          {
+            ...current,
+            ...(update.name === undefined ? {} : { name: update.name }),
+            ...(update.accent === undefined ? {} : { accent: update.accent }),
+            ...(update.body === undefined ? {} : { body: structuredClone(update.body) }),
+            updatedAt: this.#now(),
+          },
+          update.refresh,
+        );
         yield* this.#writePictures(widgetId, update.pictures ?? []);
         yield* this.#commit({
           revision: this.#state.revision + 1,
           widgets: this.#state.widgets.map((widget) => (widget.id === widgetId ? next : widget)),
         });
         yield* this.#prunePictures(next);
-        return publicWidget(next);
+        return publicCustomWidget(next);
       }),
     );
   }
 
   apply(action: CustomWidgetAction): Effect.Effect<void, StoredStateFailure> {
-    if (action.type === "rename") return this.update(action.widgetId, { name: action.name }).pipe(Effect.asVoid);
-    return this.remove(action.widgetId);
+    switch (action.type) {
+      case "rename":
+        return this.update(action.widgetId, { name: action.name }).pipe(Effect.asVoid);
+      case "remove":
+        return this.remove(action.widgetId);
+      case "autoRefresh":
+        return this.#change(action.widgetId, (widget) => {
+          if (!widget.refresh) return widget;
+          if (widget.refresh.source === "health") return { ...widget, refresh: { ...widget.refresh, on: action.on } };
+          return {
+            ...widget,
+            refresh: {
+              ...widget.refresh,
+              on: action.on,
+              ...(action.everyMinutes === undefined ? {} : { everyMinutes: action.everyMinutes }),
+            },
+          };
+        });
+      case "refresh":
+        return this.refreshNow(action.widgetId).pipe(
+          Effect.flatMap((result) => (result.status === "gone" ? Effect.fail(refused("unknown-widget")) : Effect.void)),
+        );
+    }
+  }
+
+  recordRefresh(widgetId: string, record: CustomWidgetRefreshRecord): Effect.Effect<CustomWidget, StoredStateFailure> {
+    return this.#change(widgetId, (widget) => {
+      if (widget.refresh?.source !== "command") return widget;
+      if ("failure" in record)
+        return { ...widget, refresh: { ...widget.refresh, failure: record.failure, failedAt: record.at } };
+      const { failure: _failure, failedAt: _failedAt, ...refresh } = widget.refresh;
+      return {
+        ...widget,
+        body: { layout: "design", design: structuredClone(record.design) },
+        refresh: { ...refresh, refreshedAt: record.at },
+        updatedAt: record.at,
+      };
+    });
+  }
+
+  #change(
+    widgetId: string,
+    change: (widget: StoredCustomWidget) => StoredCustomWidget,
+  ): Effect.Effect<CustomWidget, StoredStateFailure> {
+    return this.#enqueue(
+      Effect.gen({ self: this }, function* () {
+        const current = this.#state.widgets.find((widget) => widget.id === widgetId);
+        if (!current) return yield* Effect.fail(refused("unknown-widget"));
+        const next = change(current);
+        if (next !== current)
+          yield* this.#commit({
+            revision: this.#state.revision + 1,
+            widgets: this.#state.widgets.map((widget) => (widget.id === widgetId ? next : widget)),
+          });
+        return publicCustomWidget(next);
+      }),
+    );
   }
 
   remove(widgetId: string): Effect.Effect<void, StoredStateFailure> {

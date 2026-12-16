@@ -82,6 +82,32 @@ export const messages = {
     "Houd het beginscherm ingedrukt, tik op Wijzig en daarna op Voeg widget toe. Zoek OpenBot en voeg Custom widget toe. Houd daarna de widget ingedrukt, tik op Wijzig widget en kies deze widget.",
   "mobile.widget.custom.settings.howAndroid":
     "Houd het startscherm ingedrukt en tik op Widgets. Zoek OpenBot en sleep Custom widget naar het startscherm. Kies hierboven Tonen in de Android-widget om deze widget te tonen.",
+  "mobile.widget.custom.refresh.title": "Updates",
+  "mobile.widget.custom.refresh.auto": "Automatisch bijwerken",
+  "mobile.widget.custom.refresh.interval": "Bijwerken",
+  "mobile.widget.custom.refresh.every15": "Elke 15 minuten",
+  "mobile.widget.custom.refresh.every30": "Elke 30 minuten",
+  "mobile.widget.custom.refresh.every60": "Elk uur",
+  "mobile.widget.custom.refresh.every180": "Elke 3 uur",
+  "mobile.widget.custom.refresh.every360": "Elke 6 uur",
+  "mobile.widget.custom.refresh.every720": "Elke 12 uur",
+  "mobile.widget.custom.refresh.every1440": "Eén keer per dag",
+  "mobile.widget.custom.refresh.now": "Nu bijwerken",
+  "mobile.widget.custom.refresh.updating": "Bijwerken bezig",
+  "mobile.widget.custom.refresh.lastFailed": "Laatste update mislukt",
+  "mobile.widget.custom.refresh.failure.start": "Het script is niet gestart.",
+  "mobile.widget.custom.refresh.failure.exit": "Het script is gestopt met een fout.",
+  "mobile.widget.custom.refresh.failure.timeout": "Het script duurde te lang.",
+  "mobile.widget.custom.refresh.failure.output": "Het script gaf geen geldige waarden.",
+  "mobile.widget.custom.refresh.commandFooter":
+    "{server} voert het script van de agent uit om deze widget bij te werken. Het gebruikt geen agenttokens. Als je dit uitzet, houdt de widget zijn laatste waarden.",
+  "mobile.widget.custom.refresh.healthFooter":
+    "Deze iPhone leest Apple Health om deze widget bij te werken. De waarden blijven op deze telefoon.",
+  "mobile.widget.custom.refresh.healthIphoneOnly": "Updates met Apple Health werken alleen op iPhone.",
+  "mobile.widget.custom.refresh.failedTitle": "Kan de widget niet bijwerken",
+  "mobile.widget.custom.refresh.healthPermission":
+    "Geef OpenBot toestemming om deze gegevens in Apple Health te lezen en probeer het opnieuw.",
+  "mobile.widget.custom.refresh.changeFailed": "Kan de update-instelling niet wijzigen.",
   "mobile.widget.custom.settings.remove": "Widget verwijderen",
   "mobile.widget.custom.settings.removeTitle": "{name} verwijderen?",
   "mobile.widget.custom.settings.removeBody":

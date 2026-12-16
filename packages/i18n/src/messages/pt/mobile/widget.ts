@@ -81,6 +81,32 @@ export const messages = {
     "Toque e segure a Tela de Início, toque em Editar e depois em Adicionar Widget. Encontre o OpenBot e adicione Custom widget. Depois toque e segure o widget, toque em Editar Widget e escolha este widget.",
   "mobile.widget.custom.settings.howAndroid":
     "Toque e segure a tela inicial e toque em Widgets. Encontre o OpenBot e arraste Custom widget para a tela inicial. Para mostrar este widget, escolha Mostrar no widget do Android acima.",
+  "mobile.widget.custom.refresh.title": "Atualizações",
+  "mobile.widget.custom.refresh.auto": "Atualizar automaticamente",
+  "mobile.widget.custom.refresh.interval": "Atualizar",
+  "mobile.widget.custom.refresh.every15": "A cada 15 minutos",
+  "mobile.widget.custom.refresh.every30": "A cada 30 minutos",
+  "mobile.widget.custom.refresh.every60": "A cada hora",
+  "mobile.widget.custom.refresh.every180": "A cada 3 horas",
+  "mobile.widget.custom.refresh.every360": "A cada 6 horas",
+  "mobile.widget.custom.refresh.every720": "A cada 12 horas",
+  "mobile.widget.custom.refresh.every1440": "Uma vez por dia",
+  "mobile.widget.custom.refresh.now": "Atualizar agora",
+  "mobile.widget.custom.refresh.updating": "Atualizando",
+  "mobile.widget.custom.refresh.lastFailed": "A última atualização falhou",
+  "mobile.widget.custom.refresh.failure.start": "O script não iniciou.",
+  "mobile.widget.custom.refresh.failure.exit": "O script parou com um erro.",
+  "mobile.widget.custom.refresh.failure.timeout": "O script demorou demais.",
+  "mobile.widget.custom.refresh.failure.output": "O script não retornou valores válidos.",
+  "mobile.widget.custom.refresh.commandFooter":
+    "{server} executa o script do agente para atualizar este widget. Ele não usa tokens do agente. Se você desativar, o widget mantém os últimos valores.",
+  "mobile.widget.custom.refresh.healthFooter":
+    "Este iPhone lê o Apple Health para atualizar este widget. Os valores ficam neste telefone.",
+  "mobile.widget.custom.refresh.healthIphoneOnly": "As atualizações com o Apple Health funcionam apenas no iPhone.",
+  "mobile.widget.custom.refresh.failedTitle": "Não foi possível atualizar o widget",
+  "mobile.widget.custom.refresh.healthPermission":
+    "Permita que o OpenBot leia esses dados no Apple Health e tente de novo.",
+  "mobile.widget.custom.refresh.changeFailed": "Não foi possível alterar a configuração de atualização.",
   "mobile.widget.custom.settings.remove": "Remover widget",
   "mobile.widget.custom.settings.removeTitle": "Remover {name}?",
   "mobile.widget.custom.settings.removeBody":

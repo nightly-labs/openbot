@@ -2,7 +2,7 @@ import type { CustomWidget } from "@openbot/contracts/custom-widgets";
 import type { MobileText } from "@/shared/lib/text";
 import type { CustomWidgetDesignProps } from "./custom-widget-design";
 import { type CustomWidgetView, customWidgetView } from "./custom-widget-view";
-import { widgetChatUrl, widgetCustomWidgetsUrl, widgetHomeUrl } from "./widget-links";
+import { widgetChatUrl, widgetCustomWidgetsUrl, widgetHomeUrl, widgetRefreshUrl } from "./widget-links";
 
 type CustomWidgetStatus = "ready" | "locked" | "signedOut";
 
@@ -20,6 +20,7 @@ export interface CustomWidgetCard extends CustomWidgetView {
   created: number;
   updated: string;
   url: string;
+  refreshUrl: string;
   design: CustomWidgetDesignProps | null;
 }
 
@@ -87,6 +88,7 @@ function card(
     created: Date.parse(widget.createdAt),
     updated: input.text.t("mobile.widget.updated", { time: time(at, input.text, input.now) }),
     url: widgetChatUrl(server.serverId, widget.agentId, widget.threadId),
+    refreshUrl: widget.refresh ? widgetRefreshUrl(server.serverId, widget.id) : "",
     design: widget.body.layout === "design" && input.design ? input.design(server.serverId, widget, chosen) : null,
   };
 }

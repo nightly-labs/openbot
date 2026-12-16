@@ -1,5 +1,6 @@
 import {
   type CustomWidgetDesign,
+  decodeWidgetValues,
   fillWidgetText,
   mixWidgetColors,
   WIDGET_BAR_HEIGHT,
@@ -13,6 +14,7 @@ import {
   WIDGET_TEXT_STYLES,
   type WidgetBackground,
   type WidgetColor,
+  WidgetDesignError,
   type WidgetDesignFamily,
   type WidgetFontDesign,
   type WidgetFontWeight,
@@ -483,4 +485,35 @@ export function checkCustomWidgetDesign(design: CustomWidgetDesign): WidgetDesig
     checkFit(family, node, design.values ?? {}, problems);
   }
   return problems;
+}
+
+export type CustomWidgetValuesChange =
+  | { status: "ok"; design: CustomWidgetDesign; values: Record<string, WidgetValue> }
+  | { status: "invalid"; summary: string; problems: WidgetDesignProblem[] };
+
+export function changeCustomWidgetValues(design: CustomWidgetDesign, raw: unknown): CustomWidgetValuesChange {
+  let values: Record<string, WidgetValue>;
+  try {
+    values = decodeWidgetValues({ ...design.values, ...decodeWidgetValues(raw) });
+  } catch (error) {
+    if (!(error instanceof WidgetDesignError)) throw error;
+    return {
+      status: "invalid",
+      summary: "The values are not valid.",
+      problems: [{ path: error.path, message: error.message.slice(error.path.length + 2) }],
+    };
+  }
+  const next: CustomWidgetDesign = { ...design, values };
+  const problems = checkCustomWidgetDesign(next);
+  return problems.length > 0
+    ? { status: "invalid", summary: "OpenBot refused the values because the design does not fit them.", problems }
+    : { status: "ok", design: next, values };
+}
+
+export function customWidgetRefreshIcons(design: CustomWidgetDesign): boolean {
+  const visit = (node: WidgetNode): boolean =>
+    node.type === "icon"
+      ? node.action === "refresh"
+      : "children" in node && node.children.some((child) => visit(child));
+  return WIDGET_DESIGN_FAMILIES.some((family) => visit(design.families[family]));
 }

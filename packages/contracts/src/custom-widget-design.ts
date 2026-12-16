@@ -134,6 +134,7 @@ export const WIDGET_ICONS = {
   dumbbell: "dumbbell.fill",
   bed: "bed.double.fill",
   sparkles: "sparkles",
+  refresh: "arrow.clockwise",
 } as const;
 export type WidgetIconName = keyof typeof WIDGET_ICONS;
 
@@ -189,6 +190,7 @@ export interface WidgetIconNode {
   name: WidgetBound<WidgetIconName>;
   size: number;
   color?: WidgetColor;
+  action?: "refresh";
 }
 
 export interface WidgetPictureNode {
@@ -280,6 +282,10 @@ const HEX = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/u;
 const VALUE_KEY = /^[a-zA-Z][a-zA-Z0-9_]{0,23}$/u;
 const PICTURE_KEY = /^[a-z][a-z0-9-]{0,23}$/u;
 const TEXT_SLOT = /\{([a-zA-Z][a-zA-Z0-9_]{0,23})\}/gu;
+
+export function widgetValueKeyIsValid(key: string): boolean {
+  return VALUE_KEY.test(key);
+}
 
 function only(value: unknown, names: readonly string[], path: string): DynamicRecord {
   if (!isDynamicRecord(value)) fail(path, "must be an object");
@@ -449,7 +455,7 @@ function decodeNode(value: unknown, path: string, depth: number, state: DecodeSt
       return node;
     }
     case "icon": {
-      const input = only(value, ["type", "name", "size", "color"], path);
+      const input = only(value, ["type", "name", "size", "color", "action"], path);
       const node: WidgetIconNode = {
         type: "icon",
         name: bound(input.name, `${path}.name`, (raw, at) => keyOf(WIDGET_ICONS, raw, at)),
@@ -457,6 +463,7 @@ function decodeNode(value: unknown, path: string, depth: number, state: DecodeSt
       };
       const iconColor = optional(input.color, (raw) => color(raw, `${path}.color`));
       if (iconColor !== undefined) node.color = iconColor;
+      if (input.action !== undefined) node.action = oneOf(input.action, ["refresh"] as const, `${path}.action`);
       return node;
     }
     case "picture": {

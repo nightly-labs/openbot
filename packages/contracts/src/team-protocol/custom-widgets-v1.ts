@@ -2,6 +2,7 @@ import {
   type CustomWidget,
   type CustomWidgetAction,
   type CustomWidgetBody,
+  type CustomWidgetRefresh,
   decodeCustomWidgetPicture,
   decodeCustomWidgetSnapshot,
   parseCustomWidgetAction,
@@ -63,6 +64,27 @@ function bodyJson(body: CustomWidgetBody): TeamProtocolV2Json {
   }
 }
 
+function refreshJson(refresh: CustomWidgetRefresh): TeamProtocolV2Json {
+  if (refresh.source === "health") {
+    const keys: { [key: string]: TeamProtocolV2Json } = {};
+    for (const [name, key] of Object.entries(refresh.health.keys)) if (key !== undefined) keys[name] = key;
+    return {
+      source: refresh.source,
+      on: refresh.on,
+      health: { type: refresh.health.type, days: refresh.health.days, keys },
+    };
+  }
+  const json: { [key: string]: TeamProtocolV2Json } = {
+    source: refresh.source,
+    on: refresh.on,
+    everyMinutes: refresh.everyMinutes,
+  };
+  if (refresh.refreshedAt !== undefined) json.refreshedAt = refresh.refreshedAt;
+  if (refresh.failure !== undefined) json.failure = refresh.failure;
+  if (refresh.failedAt !== undefined) json.failedAt = refresh.failedAt;
+  return json;
+}
+
 function widgetJson(widget: CustomWidget): TeamProtocolV2Json {
   const json: { [key: string]: TeamProtocolV2Json } = {
     id: widget.id,
@@ -74,13 +96,22 @@ function widgetJson(widget: CustomWidget): TeamProtocolV2Json {
     updatedAt: widget.updatedAt,
   };
   if (widget.threadId !== undefined) json.threadId = widget.threadId;
+  if (widget.refresh !== undefined) json.refresh = refreshJson(widget.refresh);
   return json;
 }
 
 function actionJson(action: CustomWidgetAction): TeamProtocolV2Json {
-  return action.type === "rename"
-    ? { type: action.type, widgetId: action.widgetId, name: action.name }
-    : { type: action.type, widgetId: action.widgetId };
+  switch (action.type) {
+    case "rename":
+      return { type: action.type, widgetId: action.widgetId, name: action.name };
+    case "autoRefresh":
+      return action.everyMinutes === undefined
+        ? { type: action.type, widgetId: action.widgetId, on: action.on }
+        : { type: action.type, widgetId: action.widgetId, on: action.on, everyMinutes: action.everyMinutes };
+    case "remove":
+    case "refresh":
+      return { type: action.type, widgetId: action.widgetId };
+  }
 }
 
 const snapshot: AdminDecoder = (input) => {

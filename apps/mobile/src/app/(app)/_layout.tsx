@@ -370,11 +370,16 @@ function AuthenticatedStack() {
         openShortcutTarget({ screen: "settings" });
         return;
       }
-      if (target.type === "customWidgets") {
+      if (target.type === "customWidgets" || target.type === "refreshWidget") {
         whenUnlocked(() => {
           closeDrawer();
           if (router.canDismiss()) router.dismissAll();
           router.push("/settings/widgets");
+          if (target.type === "refreshWidget")
+            router.push({
+              pathname: "/settings/widget",
+              params: { serverId: target.serverId, widgetId: target.widgetId, refresh: "1" },
+            });
         });
         return;
       }

@@ -837,6 +837,7 @@ import type { BrowserTabSession } from "../src/backend/browser-state";
 import { ChannelImages } from "../src/backend/channel-images";
 import { ChannelService } from "../src/backend/channel-service";
 import { ConversationSearchBusy, ConversationSearchTimedOut } from "../src/backend/conversation-search";
+import { CustomWidgetRefresher } from "../src/backend/custom-widget-refresher";
 import { CUSTOM_WIDGETS_FILE, CustomWidgetStore } from "../src/backend/custom-widget-store";
 import { DASHBOARD_PAGES_FILE, DashboardPagesStore } from "../src/backend/dashboard-pages-store";
 import { DashboardRefresher, dashboardCommandEnvironment } from "../src/backend/dashboard-refresher";
@@ -1619,6 +1620,11 @@ let nextWidgetNumber = 0;
 const customWidgetStore = new CustomWidgetStore(join(root, CUSTOM_WIDGETS_FILE), {
   newId: () => `widget-${++nextWidgetNumber}`,
 });
+const customWidgetRefresher = new CustomWidgetRefresher({
+  store: customWidgetStore,
+  context: () => Effect.succeed({ cwd: root, env: dashboardCommandEnvironment(null) }),
+});
+customWidgetStore.bindRefresher((widgetId) => customWidgetRefresher.runNow(widgetId));
 const dashboardPages = new DashboardPagesService(dashboardPagesStore);
 const dashboardPageRoutine: DashboardPageRoutine = {
   id: "routine-ada-report",
@@ -25372,6 +25378,188 @@ try {
         JSON.stringify(wrongKind.result).includes("values.hourly"),
       [valuesUpdate, wrongKind],
     );
+
+    const refreshIcon = { type: "icon", name: "refresh", size: 16, color: white, action: "refresh" };
+    const refreshDesign = {
+      ...weatherDesign,
+      families: {
+        ...weatherDesign.families,
+        small: { type: "vstack", children: [{ ...place, children: [...place.children, refreshIcon] }, { type: "spacer" }, ...now] },
+      },
+    };
+    const goodCommand = `printf '%s\\n' 'reading the forecast' '{"values":{"temp":"5°","summary":"Snow"}}'`;
+    const iconWithoutRefresh = await tool(
+      { action: "create", name: "Icon only", design: refreshDesign, pictures: { sky: skyPath } },
+      [bobId],
+    );
+    const refreshCreate = await tool(
+      {
+        action: "create",
+        name: "Live weather",
+        design: refreshDesign,
+        pictures: { sky: skyPath },
+        refresh: { command: goodCommand, everyMinutes: 15, on: false },
+      },
+      [bobId],
+    );
+    const refreshId = String(field(refreshCreate.result, "widget", "widgetId"));
+    const agentRefresh = await tool({ action: "refresh", widgetId: refreshId }, [bobId]);
+    const afterRefresh = customWidgetStore.find(refreshId);
+    const refreshedRead = await read(bobToken);
+    const wireWidget = list(field(refreshedRead.body, "widgets")).find((widget) => field(widget, "id") === refreshId);
+    const agentList = await tool({ action: "list" }, [bobId]);
+    const listedRefresh = list(field(agentList.result, "widgets")).find(
+      (widget) => field(widget, "widgetId") === refreshId,
+    );
+    check(
+      "an agent gives a design widget a refresh command and a refresh icon, tests it with action refresh, and the values change with no model; a refresh icon without a refresh is refused, and the command never leaves the host",
+      !iconWithoutRefresh.success &&
+        JSON.stringify(iconWithoutRefresh.result).includes("refresh icon") &&
+        refreshCreate.success &&
+        String(field(refreshCreate.result, "next")).includes("action refresh") &&
+        agentRefresh.success &&
+        field(agentRefresh.result, "values", "temp") === "5°" &&
+        afterRefresh?.body.layout === "design" &&
+        afterRefresh.body.design.values?.summary === "Snow" &&
+        afterRefresh.body.design.values?.city === "Warsaw" &&
+        afterRefresh.refresh?.source === "command" &&
+        typeof afterRefresh.refresh.refreshedAt === "string" &&
+        afterRefresh.refreshCommand === goodCommand &&
+        field(wireWidget, "refresh", "source") === "command" &&
+        field(wireWidget, "refresh", "on") === false &&
+        field(wireWidget, "refresh", "everyMinutes") === 15 &&
+        typeof field(wireWidget, "refresh", "refreshedAt") === "string" &&
+        !JSON.stringify(refreshedRead.body).includes("reading the forecast") &&
+        field(listedRefresh, "refresh", "command") === goodCommand,
+      [iconWithoutRefresh, refreshCreate, agentRefresh, summary(refreshedRead), listedRefresh],
+    );
+
+    const autoOn = await act(bobToken, { type: "autoRefresh", widgetId: refreshId, on: true, everyMinutes: 60 });
+    const autoOnWidget = customWidgetStore.find(refreshId)?.refresh;
+    const badInterval = await act(bobToken, { type: "autoRefresh", widgetId: refreshId, on: true, everyMinutes: 7 });
+    const foreignAuto = await act(adaToken, { type: "autoRefresh", widgetId: refreshId, on: false });
+    const failingSet = await tool(
+      { action: "update", widgetId: refreshId, refresh: { command: "echo broken >&2; exit 3", everyMinutes: 60 } },
+      [bobId],
+    );
+    const failingAgent = await tool({ action: "refresh", widgetId: refreshId }, [bobId]);
+    const garbageSet = await tool(
+      { action: "update", widgetId: refreshId, refresh: { command: "echo hello", everyMinutes: 60 } },
+      [bobId],
+    );
+    const garbageRoute = await act(bobToken, { type: "refresh", widgetId: refreshId });
+    const garbageWire = list(field(garbageRoute.body, "widgets")).find((widget) => field(widget, "id") === refreshId);
+    const wrongValuesSet = await tool(
+      {
+        action: "update",
+        widgetId: refreshId,
+        refresh: { command: `echo '{"values":{"hourly":"many"}}'`, everyMinutes: 60 },
+      },
+      [bobId],
+    );
+    const wrongValues = await tool({ action: "refresh", widgetId: refreshId }, [bobId]);
+    const keptValues = customWidgetStore.find(refreshId)?.body;
+    check(
+      "the owner turns automatic refresh on with an interval from the phone; a bad interval and another member are refused; a failing command, output that is not values JSON and values that do not fit keep the last values and save the failure",
+      autoOn.status === 200 &&
+        autoOnWidget?.source === "command" &&
+        autoOnWidget.on &&
+        autoOnWidget.everyMinutes === 60 &&
+        badInterval.status === 400 &&
+        errorIs(foreignAuto, 404, sourceText("error.backend.customWidgetGone")) &&
+        failingSet.success &&
+        !failingAgent.success &&
+        JSON.stringify(failingAgent.result).includes("(exit)") &&
+        JSON.stringify(failingAgent.result).includes("broken") &&
+        garbageSet.success &&
+        garbageRoute.status === 200 &&
+        field(garbageWire, "refresh", "failure") === "output" &&
+        typeof field(garbageWire, "refresh", "failedAt") === "string" &&
+        wrongValuesSet.success &&
+        !wrongValues.success &&
+        JSON.stringify(wrongValues.result).includes("values.hourly") &&
+        keptValues?.layout === "design" &&
+        keptValues.design.values?.temp === "5°",
+      [summary(autoOn), summary(badInterval), summary(foreignAuto), failingAgent, summary(garbageRoute), wrongValues],
+    );
+
+    const scheduledCommand = `echo '{"values":{"temp":"-2°"}}'`;
+    const scheduledCreate = await tool(
+      {
+        action: "create",
+        name: "Scheduled weather",
+        design: refreshDesign,
+        pictures: { sky: skyPath },
+        refresh: { command: scheduledCommand, everyMinutes: 15 },
+      },
+      [bobId],
+    );
+    const scheduledId = String(field(scheduledCreate.result, "widget", "widgetId"));
+    const scheduledTemp = () => {
+      const body = customWidgetStore.find(scheduledId)?.body;
+      return body?.layout === "design" ? body.design.values?.temp : undefined;
+    };
+    customWidgetRefresher.start();
+    const scheduledRan = await new Promise<boolean>((resolve) => {
+      if (scheduledTemp() === "-2°") return resolve(true);
+      const timer = setTimeout(() => {
+        stop();
+        resolve(false);
+      }, 15_000);
+      const stop = customWidgetStore.onChanged(() => {
+        if (scheduledTemp() !== "-2°") return;
+        clearTimeout(timer);
+        stop();
+        resolve(true);
+      });
+    });
+    await Effect.runPromise(customWidgetRefresher.dispose());
+    const healthDesign = {
+      ...weatherDesign,
+      values: { ...weatherDesign.values, steps: "0", week: [0, 0, 0, 0, 0, 0, 0], days: ["M", "T", "W", "T", "F", "S", "S"] },
+    };
+    const healthMissing = await tool(
+      {
+        action: "create",
+        name: "Steps",
+        design: weatherDesign,
+        pictures: { sky: skyPath },
+        refresh: { health: { type: "steps", days: 7, keys: { total: "steps" } } },
+      },
+      [bobId],
+    );
+    const healthCreate = await tool(
+      {
+        action: "create",
+        name: "Steps",
+        design: healthDesign,
+        pictures: { sky: skyPath },
+        refresh: { health: { type: "steps", days: 7, keys: { total: "steps", daily: "week", labels: "days" } } },
+      },
+      [bobId],
+    );
+    const healthId = String(field(healthCreate.result, "widget", "widgetId"));
+    const healthRefresh = await tool({ action: "refresh", widgetId: healthId }, [bobId]);
+    const healthOff = await act(bobToken, { type: "autoRefresh", widgetId: healthId, on: false });
+    const healthWire = list(field(healthOff.body, "widgets")).find((widget) => field(widget, "id") === healthId);
+    check(
+      "the host runs an automatic refresh by itself; an Apple Health source needs its keys in the design values, reaches the phone with its keys, and the host does not run it",
+      scheduledCreate.success &&
+        scheduledRan &&
+        !healthMissing.success &&
+        JSON.stringify(healthMissing.result).includes("steps") &&
+        healthCreate.success &&
+        !healthRefresh.success &&
+        JSON.stringify(healthRefresh.result).includes("Apple Health") &&
+        healthOff.status === 200 &&
+        isDeepStrictEqual(field(healthWire, "refresh"), {
+          source: "health",
+          on: false,
+          health: { type: "steps", days: 7, keys: { total: "steps", daily: "week", labels: "days" } },
+        }),
+      [scheduledCreate, scheduledRan, healthMissing, healthCreate, healthRefresh, summary(healthOff)],
+    );
+    for (const id of [refreshId, scheduledId, healthId]) await tool({ action: "remove", widgetId: id }, [bobId]);
 
     const darkText = { type: "text", text: "Fine", style: "body", color: "#1C1C1E" };
     const brokenDesign = {

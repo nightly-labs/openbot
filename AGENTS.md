@@ -108,10 +108,11 @@ adding a module or moving ownership between workspaces.
   2026-11-30.
   The custom Home Screen widget of the phone also keeps a copy of each widget that an agent made for
   its user (`home_screen_widget`): its name, layout or design, values, background pictures, the
-  pictures that the phone draws for the Android widget, update time, and the widget that the user chose
-  for the Android widget, in `custom-widgets.json` in the App Group on iOS and in the app
+  pictures that the phone draws for the Android widget, update time, the widget that the user chose
+  for the Android widget, and the Apple Health values that the iPhone reads for a widget with a Health
+  refresh, in `custom-widgets.json` in the App Group on iOS and in the app
   storage on Android (`apps/mobile/src/features/widgets/model/custom-widget-cache.ts`). The host keeps the widgets in `openbot-custom-widgets-v1.json`
-  and their pictures in `custom-widgets/`, and is the source of truth. With the app lock on, the widgets keep no widget data. Sign-out and
+  with the refresh command of each widget, and their pictures in `custom-widgets/`, and is the source of truth. With the app lock on, the widgets keep no widget data. Sign-out and
   session expiry delete it, server removal removes the data of that server, and widget removal
   removes that widget. Decided by the developer on 2026-12-15.
 - Cloudflare holds accounts, avatars, host configuration, memberships, invitations, and logical

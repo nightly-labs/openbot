@@ -5,6 +5,7 @@ import {
   Gauge,
   HStack,
   Image,
+  Link,
   ProgressView,
   Rectangle,
   RoundedRectangle,
@@ -275,8 +276,8 @@ function customWidgetLayout(
               ]}
             />
           );
-        case "icon":
-          return (
+        case "icon": {
+          const icon = (
             <Image
               key={node.key}
               systemName={node.symbol}
@@ -284,6 +285,14 @@ function customWidgetLayout(
               modifiers={[foregroundStyle(paintOf(node.color)), frame({ width: node.size, height: node.size })]}
             />
           );
+          return node.url && !small ? (
+            <Link key={node.key} destination={node.url}>
+              {icon}
+            </Link>
+          ) : (
+            icon
+          );
+        }
         case "picture":
           return node.file ? (
             <Image
@@ -482,7 +491,7 @@ function customWidgetLayout(
           frame({ maxWidth: huge, maxHeight: huge, alignment: "topLeading" }),
           dynamicTypeSize({ min: "large", max: "large" }),
           containerBackground(full ? paintOf(design.background) : colorOf(design.background), "widget"),
-          widgetURL(chosen.url),
+          widgetURL(small && tree.refreshes && chosen.refreshUrl ? chosen.refreshUrl : chosen.url),
         ]}
       >
         {photo ? (
@@ -752,6 +761,7 @@ const PREVIEW_PROPS: CustomWidgetProps = {
       created: 0,
       updated: "",
       url: "openbot://widget",
+      refreshUrl: "",
       design: null,
     },
   ],

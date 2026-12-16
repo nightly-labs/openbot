@@ -82,6 +82,32 @@ export const messages = {
     "ホーム画面を長押しして「編集」、「ウィジェットを追加」の順にタップします。OpenBot を探して「Custom widget」を追加します。次にウィジェットを長押しして「ウィジェットを編集」をタップし、このウィジェットを選びます。",
   "mobile.widget.custom.settings.howAndroid":
     "ホーム画面を長押しして「ウィジェット」をタップします。OpenBot を探して「Custom widget」をホーム画面にドラッグします。このウィジェットを表示するには、上の「Android ウィジェットに表示」を選びます。",
+  "mobile.widget.custom.refresh.title": "アップデート",
+  "mobile.widget.custom.refresh.auto": "自動で更新",
+  "mobile.widget.custom.refresh.interval": "更新",
+  "mobile.widget.custom.refresh.every15": "15分ごと",
+  "mobile.widget.custom.refresh.every30": "30分ごと",
+  "mobile.widget.custom.refresh.every60": "1時間ごと",
+  "mobile.widget.custom.refresh.every180": "3時間ごと",
+  "mobile.widget.custom.refresh.every360": "6時間ごと",
+  "mobile.widget.custom.refresh.every720": "12時間ごと",
+  "mobile.widget.custom.refresh.every1440": "1日1回",
+  "mobile.widget.custom.refresh.now": "今すぐ更新",
+  "mobile.widget.custom.refresh.updating": "更新中",
+  "mobile.widget.custom.refresh.lastFailed": "前回の更新に失敗しました",
+  "mobile.widget.custom.refresh.failure.start": "スクリプトを開始できませんでした。",
+  "mobile.widget.custom.refresh.failure.exit": "スクリプトがエラーで停止しました。",
+  "mobile.widget.custom.refresh.failure.timeout": "スクリプトに時間がかかりすぎました。",
+  "mobile.widget.custom.refresh.failure.output": "スクリプトが有効な値を返しませんでした。",
+  "mobile.widget.custom.refresh.commandFooter":
+    "{server} がエージェントのスクリプトを実行して、このウィジェットを更新します。エージェントのトークンは使いません。オフにすると、ウィジェットは最後の値を保ちます。",
+  "mobile.widget.custom.refresh.healthFooter":
+    "この iPhone は Apple Health を読み取って、このウィジェットを更新します。値はこの電話から出ません。",
+  "mobile.widget.custom.refresh.healthIphoneOnly": "Apple Health による更新は iPhone でのみ使えます。",
+  "mobile.widget.custom.refresh.failedTitle": "ウィジェットを更新できませんでした",
+  "mobile.widget.custom.refresh.healthPermission":
+    "OpenBot が Apple Health でこのデータを読み取ることを許可して、もう一度お試しください。",
+  "mobile.widget.custom.refresh.changeFailed": "更新の設定を変更できませんでした。",
   "mobile.widget.custom.settings.remove": "ウィジェットを削除",
   "mobile.widget.custom.settings.removeTitle": "{name} を削除しますか？",
   "mobile.widget.custom.settings.removeBody":

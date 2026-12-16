@@ -108,6 +108,7 @@ export interface DesignIcon extends DesignBox {
   size: number;
   color: DesignPaint;
   art: DesignArt | null;
+  url: string;
 }
 
 export interface DesignPicture extends DesignBox {
@@ -175,6 +176,7 @@ export type DesignNode =
 export interface DesignFamilyProps {
   root: DesignStack;
   art: DesignArt | null;
+  refreshes: boolean;
 }
 
 export interface CustomWidgetDesignProps {
@@ -201,6 +203,7 @@ export interface DesignResolveInput {
   now: number;
   picture: (key: string) => string;
   art: DesignArtPlan | null;
+  refreshUrl?: string;
 }
 
 export const DESIGN_BAR_FILL = 0.64;
@@ -261,6 +264,7 @@ interface Context {
   text: MobileText;
   now: number;
   picture: (key: string) => string;
+  refreshUrl: string;
 }
 
 function channels(hex: string): [number, number, number, number] {
@@ -531,6 +535,7 @@ function resolveNode(
         size: node.size,
         color: colorPaint(node.color ?? "primary", ground, "fore"),
         art: null,
+        url: node.action === "refresh" ? context.refreshUrl : "",
       };
     }
     case "picture":
@@ -810,6 +815,11 @@ function isPictureBackground(value: WidgetBackground): value is WidgetPictureBac
   return typeof value !== "string" && "picture" in value;
 }
 
+function hasRefreshIcon(node: DesignNode): boolean {
+  if (node.type === "icon") return node.url !== "";
+  return "children" in node && node.children.some(hasRefreshIcon);
+}
+
 function familyProps(
   input: DesignResolveInput,
   family: WidgetDesignFamily,
@@ -826,11 +836,21 @@ function familyProps(
   );
   place(root, size.width - WIDGET_CONTENT_MARGIN * 2, size.height - WIDGET_CONTENT_MARGIN * 2);
   if (input.art) attachArt(root, input.art);
-  return { root, art: backgroundArt(input.art, family, background, picture, dim) };
+  return {
+    root,
+    art: backgroundArt(input.art, family, background, picture, dim),
+    refreshes: Boolean(context.refreshUrl) && hasRefreshIcon(root),
+  };
 }
 
 export function resolveCustomWidgetDesign(input: DesignResolveInput): CustomWidgetDesignProps {
-  const context: Context = { values: input.design.values, text: input.text, now: input.now, picture: input.picture };
+  const context: Context = {
+    values: input.design.values,
+    text: input.text,
+    now: input.now,
+    picture: input.picture,
+    refreshUrl: input.refreshUrl ?? "",
+  };
   const base = input.design.background;
   const neutral: Ground = { light: SYSTEM_BACKGROUND.light, dark: SYSTEM_BACKGROUND.dark };
   const picture = isPictureBackground(base) ? input.picture(base.picture) : "";
