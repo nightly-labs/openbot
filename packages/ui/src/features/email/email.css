@@ -1546,7 +1546,8 @@
   resize: none;
 }
 
-.email-composer:has(> .email-composer-settings) .email-composer-text {
+.email-composer:has(> .email-composer-settings) .email-composer-text,
+.email-composer:has(> .email-composer-settings) .email-composer-reply-fields {
   padding-inline-end: var(--openbot-control-md);
 }
 
