@@ -533,6 +533,28 @@ describe("replaceSecretValueGroup", () => {
     replaceSecretValueGroup("test-short", [{ values: ["shrt"] }]);
     expect(redactText("shrt")).toBe("shrt");
   });
+
+  it("masks a saved multi-line key whole and each of its lines alone", () => {
+    const lines = [
+      "b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW",
+      "QyNTUxOQAAACBq9xLm3Vt7Rk2Wc8Yh5Pz0aJfE1uNsTbG4dKoXyQmZ6wAAAJg8Fv1JPBb9",
+      "SQAAAAtzc2gtZWQyNTUxOQ==",
+    ];
+    const key = ["-----BEGIN OPENSSH PRIVATE KEY-----", ...lines, "-----END OPENSSH PRIVATE KEY-----", ""].join("\n");
+    replaceSecretValueGroup("test-ssh-key", [{ values: [key.trim()], allowShort: true }]);
+    try {
+      for (const rules of [redactText, redactSecrets, redactPostText]) {
+        expect(rules(`key:\n${key}done`)).not.toContain(lines[1]);
+        for (const line of lines) {
+          expect(rules(`line ${line} found`)).toBe("line [redacted] found");
+          expect(rules(`line\n${line}\nfound`)).toBe("line\n[redacted]\nfound");
+        }
+      }
+      expect(redactPostText("-----END OPENSSH PRIVATE KEY-----")).toBe("-----END OPENSSH PRIVATE KEY-----");
+    } finally {
+      replaceSecretValueGroup("test-ssh-key", []);
+    }
+  });
 });
 
 describe("containsSecretBesidesSavedValues", () => {

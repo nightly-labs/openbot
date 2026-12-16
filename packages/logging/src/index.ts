@@ -96,10 +96,20 @@ export function replaceSecretValueGroup(group: string, sets: readonly SecretValu
 function addSecretForms(forms: Set<string>, values: Iterable<string>, options: { allowShort?: boolean }): void {
   for (const value of values) {
     if (!value || (!options.allowShort && value.length < MIN_REGISTERED_SECRET_LENGTH)) continue;
-    for (const form of [value, JSON.stringify(value).slice(1, -1), uriEncoded(value)]) {
+    for (const form of [value, JSON.stringify(value).slice(1, -1), uriEncoded(value), ...tokenLines(value)]) {
       if (form) forms.add(form);
     }
   }
+}
+
+const SECRET_LINE = /^[A-Za-z0-9+/=._-]{16,}$/u;
+
+function tokenLines(value: string): string[] {
+  if (!/[\r\n]/u.test(value)) return [];
+  return value
+    .split(/\r?\n|\r/u)
+    .map((line) => line.trim())
+    .filter((line) => SECRET_LINE.test(line));
 }
 
 function rebuildRegisteredSecretPattern(): void {

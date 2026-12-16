@@ -1,12 +1,22 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { lstat, mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { AgentEvent, ConversationSnapshot } from "@openbot/contracts/ipc";
 import { type UiBlockSpec, uiBlockAnswersFromResponse } from "@openbot/contracts/ui-blocks";
-import { redactText } from "@openbot/logging";
+import { redactPostText, redactText } from "@openbot/logging";
 import { Effect } from "effect";
+
+function runTool(command: string, args: readonly string[]): Promise<string> {
+  return new Promise((done, fail) =>
+    execFile(command, args, (error, stdout, stderr) =>
+      error ? fail(new Error(`${error.message} ${stderr}`)) : done(stdout),
+    ),
+  );
+}
+
 import { AttentionRegistry, type PromptResponder } from "../src/backend/agent/attention-registry";
 import {
   API_KEY_FIELD_ID,
@@ -880,6 +890,82 @@ try {
     assert.deepEqual(vault.items.apiKeys("agent-4"), []);
     assert.deepEqual(await Effect.runPromise(keys.list("agent-4")), []);
     await assert.rejects(stat(join(root, "private-api-keys", ".vault", "agent-4", "PRIVATE_TOKEN")));
+  });
+
+  await step("a pasted SSH private key reaches the agent as a file that ssh accepts", async () => {
+    const keyFolder = await mkdtemp(join(root, "ssh-key-"));
+    const keyFile = join(keyFolder, "id_ed25519");
+    await runTool("ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-C", "e2e", "-f", keyFile]);
+    const pasted = await readFile(keyFile, "utf8");
+    const publicKey = (await readFile(`${keyFile}.pub`, "utf8")).split(" ").slice(0, 2).join(" ");
+    assert.ok(pasted.endsWith("\n") && pasted.trim().split("\n").length > 3, "the test key is not multi-line");
+    const { vault, keys, registry: sshRegistry } = await vaultRegistry("ssh");
+    const checkFile = async (path: string) => {
+      assert.ok((await readFile(path)).equals(Buffer.from(pasted, "utf8")), "the key file differs from the key");
+      assert.equal((await stat(path)).mode & 0o777, 0o600);
+      const derived = (await runTool("ssh-keygen", ["-y", "-f", path])).trim().split(" ").slice(0, 2).join(" ");
+      assert.equal(derived, publicKey);
+    };
+    await Effect.runPromise(
+      vault.save(
+        decodeVaultSaveInput({
+          kind: "apiKey",
+          id: null,
+          name: "DEPLOY_SSH_KEY",
+          notes: "",
+          key: pasted,
+          agents: null,
+        }),
+      ),
+    );
+    const listed = await Effect.runPromise(keys.list(AGENT));
+    const panelPath = join(root, "ssh-api-keys", ".vault", AGENT, "DEPLOY_SSH_KEY");
+    assert.equal(listed.find((key) => key.name === "DEPLOY_SSH_KEY")?.path, panelPath);
+    await checkFile(panelPath);
+    assert.equal((await stat(join(root, "ssh-api-keys", ".vault", AGENT))).mode & 0o777, 0o700);
+    await Effect.runPromise(keys.list(AGENT));
+    await checkFile(panelPath);
+
+    const spec = apiKeyFormSpec({ name: "CHAT_SSH_KEY", title: "Deploy key", vault: true });
+    assert.ok(spec);
+    const id = nextRequest++;
+    sshRegistry.surfaceUiBlock(
+      client,
+      { id, method: "item/tool/call", params: { threadId: THREAD, turnId: "turn-ssh" } },
+      { blockId: `block-${id}`, spec, apiKey: { name: "CHAT_SSH_KEY", vault: true } },
+    );
+    await runCauseEffect(
+      sshRegistry.respondToPrompt(
+        {
+          requestId: id,
+          answers: uiBlockAnswersFromResponse(spec, {
+            actionId: "submit",
+            values: { [API_KEY_FIELD_ID]: pasted, [API_KEY_SCOPE_FIELD_ID]: "All agents (Vault)" },
+          }),
+        },
+        ADMIN,
+      ),
+    );
+    const chatPath = join(root, "ssh-api-keys", ".vault", AGENT, "CHAT_SSH_KEY");
+    assert.equal(agentAnswer(client.answers.get(id)).path, chatPath);
+    await checkFile(chatPath);
+
+    const lines = pasted.trim().split("\n");
+    const bodyLines = lines.slice(1, -1);
+    for (const rules of [redactText, redactPostText]) {
+      for (const text of rules(`The file holds:\n${pasted}done`).split("\n"))
+        for (const line of bodyLines) assert.ok(!text.includes(line), "a line of the key is in a masked reply");
+      for (const line of bodyLines) assert.equal(rules(`line\n${line}\nok`), "line\n[redacted]\nok");
+    }
+    for (const raw of client.answers.values())
+      for (const line of bodyLines) assert.ok(!raw.includes(line), "a line of the key is in a result");
+    return {
+      bytes: Buffer.byteLength(pasted),
+      lines: lines.length,
+      finalNewline: true,
+      mode: "0600",
+      sshKeygen: "accepted",
+    };
   });
 
   await step("a typed key that the form cannot read keeps the form open, and saves nothing", async () => {
