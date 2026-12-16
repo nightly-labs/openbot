@@ -872,6 +872,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "แสดงปุ่มลัดแป้นพิมพ์",
   "settings.shortcuts.command.openSettings": "เปิดการตั้งค่า",
   "settings.shortcuts.command.stopAllAgents": "หยุดเอเจนต์ทั้งหมด",
+  "settings.shortcuts.command.switchAgent": "สลับเอเจนต์",
   "settings.shortcuts.command.switchServer": "สลับเซิร์ฟเวอร์",
   "settings.shortcuts.command.zoom": "ซูม",
   "settings.shortcuts.refused.invalid": "เพิ่มปุ่มปรับแต่ง",

@@ -913,6 +913,7 @@ export const messages = defineMessages("settings", {
   "settings.shortcuts.command.showShortcuts": "Show keyboard shortcuts",
   "settings.shortcuts.command.openSettings": "Open settings",
   "settings.shortcuts.command.stopAllAgents": "Stop all agents",
+  "settings.shortcuts.command.switchAgent": "Switch agent",
   "settings.shortcuts.command.switchServer": "Switch server",
   "settings.shortcuts.command.zoom": "Zoom",
   "settings.shortcuts.refused.invalid": "Add a modifier key",

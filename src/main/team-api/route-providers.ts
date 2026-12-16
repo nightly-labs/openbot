@@ -330,7 +330,7 @@ const ROUTES = new Set<string>([
   ...MODEL_SETTINGS_ROUTES,
 ]);
 
-function providersCapability(pathname: string): string {
+function providersCapability(pathname: string) {
   if (MODEL_SETTINGS_ROUTES.has(pathname)) return CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY;
   if (CHOICE_ROUTES.has(pathname)) return CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY;
   if (EDIT_ROUTES.has(pathname)) return CUSTOM_PROVIDER_EDIT_CAPABILITY;
