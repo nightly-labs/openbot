@@ -1172,6 +1172,13 @@ A turn that a failed sign-in, a rate limit, a payment error (`billing`, such as 
 provider that does not answer, a dropped connection or a timeout ended after work started continues
 on the backup model, with the work steps of the turn, as after a usage limit, when the agent is set
 to switch without asking (#8406, #14512, #22000).
+A timeout before the turn starts does the same for a message in the agent's own chat or in a task: a
+provider that does not answer a session or model setting (`TimeoutError`, such as
+`error.provider.acpSettingsTimedOut`) or a session that does not open. `DrainScheduler` holds that
+model as a provider error (`UsageLimitGate.failed`), puts the message back in the queue, and the
+next ready backup runs it. Before, the message failed and the agent stayed on the model that did not
+answer, so each new message failed too. With no ready backup, the message fails with the error as
+before (#32557).
 A failed sign-in (`authentication`) holds the whole provider account, not only the model that failed,
 when one sign-in covers the account (a provider with `ProviderAccounts.support`: ChatGPT, Claude,
 Grok, Antigravity and Cursor). `UsageLimitGate.isFailed` is then true for each model of that account
