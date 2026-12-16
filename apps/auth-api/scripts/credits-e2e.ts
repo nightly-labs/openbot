@@ -1525,6 +1525,7 @@ async function freeMonthlyCredits() {
     { shortMonth, yearInFebruary },
   );
   const { database, credits, deliver, session, state, analytics, creditEvents } = await harness();
+  database.exec("UPDATE billing_d1_capture SET enabled = 1 WHERE id = 1");
   const start = Date.now();
   let clock = start;
   const d1 = sqliteD1(database);
@@ -1567,7 +1568,12 @@ async function freeMonthlyCredits() {
   const year = (await grantRows(OUTSIDER.id))[0];
   check(
     "a paid license gives free credits to its owner, and a trial gives none",
-    first.issued === 2 && (await grantRows(MEMBER.id)).length === 0 && team !== undefined && year !== undefined,
+    first.issued === 2 &&
+      database.prepare("SELECT count(*) AS n FROM billing_d1_changes WHERE table_name = 'credit_grants'").get()?.n ===
+        2 &&
+      (await grantRows(MEMBER.id)).length === 0 &&
+      team !== undefined &&
+      year !== undefined,
     { first, team, year },
   );
   check(
