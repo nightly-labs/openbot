@@ -77,6 +77,15 @@ export interface DueWorkflowTrigger {
   dueAt: string;
 }
 
+export interface ScheduledWorkflowTrigger {
+  workflowId: string;
+  nodeId: string;
+  title: string;
+  schedule: RoutineSchedule;
+  timezone: string | null;
+  nextDueAt: string;
+}
+
 export interface WorkflowStoreOptions {
   database: OpenBotDatabase;
   createId?: () => string;
@@ -261,6 +270,32 @@ export class WorkflowStore {
         .get(),
     );
     return row ? optionalStringColumn(row, "due") : null;
+  }
+
+  scheduledTriggers(): ScheduledWorkflowTrigger[] {
+    return databaseRows(
+      this.#database.connection
+        .prepare(
+          `SELECT t.workflow_id, t.node_id, t.schedule_json, t.timezone, t.next_due_at, w.title
+           FROM workflow_triggers AS t JOIN workflows AS w ON w.workflow_id = t.workflow_id
+           WHERE t.kind = 'schedule' AND t.next_due_at IS NOT NULL AND w.paused = 0
+           ORDER BY w.title, t.workflow_id, t.node_id`,
+        )
+        .all(),
+    ).flatMap((row) => {
+      const schedule = readJson(row.schedule_json, isRoutineSchedule);
+      if (!schedule) return [];
+      return [
+        {
+          workflowId: requiredStringColumn(row, "workflow_id"),
+          nodeId: requiredStringColumn(row, "node_id"),
+          title: requiredStringColumn(row, "title"),
+          schedule,
+          timezone: optionalStringColumn(row, "timezone"),
+          nextDueAt: requiredStringColumn(row, "next_due_at"),
+        },
+      ];
+    });
   }
 
   dueTriggers(now: Date): DueWorkflowTrigger[] {

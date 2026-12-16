@@ -186,7 +186,7 @@ import {
   type WorkflowRunStore,
   type WorkflowStepEnd,
 } from "./workflow-run-store";
-import { type WorkflowStore, WorkflowStoreError } from "./workflow-store";
+import { type ScheduledWorkflowTrigger, type WorkflowStore, WorkflowStoreError } from "./workflow-store";
 import {
   prepareWorkflowSchedules,
   type ScheduledWorkflowStart,
@@ -431,6 +431,7 @@ interface WorkflowsShape {
     { summary: WorkflowSummary; graph: WorkflowGraph; needsNewerApp?: true }[],
     WorkflowFailed
   >;
+  scheduledTriggers(): Effect.Effect<(ScheduledWorkflowTrigger & { timezone: string })[], WorkflowFailed>;
   get(workflowId: string): Effect.Effect<WorkflowDetail, WorkflowFailed>;
   create(input: CreateWorkflowInput, agentId?: string): Effect.Effect<WorkflowDetail, WorkflowFailed>;
   createCopy(input: CreateWorkflowInput): Effect.Effect<WorkflowDetail, WorkflowFailed>;
@@ -1663,6 +1664,11 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           return yield* attempt(() => store.listWithGraphs());
         });
 
+        const scheduledTriggers = Effect.fn("Workflows.scheduledTriggers")(function* () {
+          const triggers = yield* attempt(() => store.scheduledTriggers());
+          return triggers.map((trigger) => ({ ...trigger, timezone: trigger.timezone ?? dependencies.timezone() }));
+        });
+
         const prepareGraph = (graph: WorkflowGraph) =>
           withoutStaleGitHubRepositories(prepareWorkflowSchedules(graph, dependencies.timezone(), now()));
 
@@ -2892,6 +2898,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
         return Workflows.of({
           list,
           listWithGraphs,
+          scheduledTriggers,
           get,
           create,
           createCopy,
