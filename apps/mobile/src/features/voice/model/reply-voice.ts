@@ -254,9 +254,10 @@ export function streamReply(handlers: ReplyHandlers, choice?: ReplyVoiceChoice):
       if (part === null) return;
       const text = index === 0 ? speechTextFromMarkdown(markdownSoFar) : part;
       const detected = speechLanguageOf(text, language ?? fallbackLanguage());
+      const scandinavian = detected === "da" || detected === "sv";
       heard = `${heard} ${text}`;
-      norwegian ||= (detected === "da" || detected === "sv") && writtenInNorwegian(heard);
-      language = norwegian ? "da" : (detected ?? (language === "ja" ? "ja" : null));
+      norwegian ||= scandinavian && writtenInNorwegian(heard);
+      language = norwegian && scandinavian ? "da" : (detected ?? (language === "ja" ? "ja" : null));
       if (!language) return end("language");
       native?.speak(idOf(index), part, language, speaker, SUPERTONIC_DENOISING_STEPS);
     }
