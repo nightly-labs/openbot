@@ -2675,7 +2675,11 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           let total = 0;
           while (items.length < count) {
             const want = Math.min(100, count - items.length);
-            const page = runs.queue.list(workflowId, { limit: want, offset: items.length, query });
+            const page = runs.queue.list(workflowId, {
+              limit: want,
+              offset: items.length,
+              ...(query === undefined ? {} : { query }),
+            });
             total = page.total;
             items.push(...page.items.map(publicQueuedEvent));
             if (page.items.length < want) break;
