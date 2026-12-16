@@ -1,5 +1,39 @@
 [
   {
+    "version": "0.91.0",
+    "date": "2026-12-16",
+    "notices": ["Atualize o servidor em que você entrou para a versão 0.91.0 para usar os novos recursos do servidor."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Você pode conectar apps confiáveis e outros servidores do OpenBot em Configurações de servidor › MCP access. Escolha os agentes e as ações de cada chave.",
+          "Execuções de um mesmo gatilho de fluxo de trabalho podem rodar ao mesmo tempo ou esperar em uma fila. O painel Execuções na tela mostra as execuções abertas e os eventos na fila.",
+          "Agentes podem criar widgets para a Tela de Início do app de celular, com texto, ícones, gráficos e uma imagem de fundo.",
+          "Você pode deixar um agente enviar e-mails sem perguntar toda vez. Cada e-mail mostra uma contagem regressiva curta, e “Não enviar” a interrompe.",
+          "Ative as novas tentativas automáticas nas configurações do canal. Quando um agente não responde, o servidor tenta de novo até três vezes.",
+          "O e-mail tem destinatários em Cco, e uma resposta pode ter destinatários em Cc sem “Responder a todos”."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "“O agente inicia novos chats” vem ativado por padrão. Quando um chat fica longo, o agente salva notas e inicia um novo chat.",
+          "Configurações e Configurações de servidor cabem em janelas estreitas.",
+          "Configurações de servidor › Permissões mostra as funções à esquerda e os agentes da função selecionada à direita."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "O OpenBot abre no Windows com o Smart App Control ativado.",
+          "O app não trava mais por segundos seguidos quando agentes executaram uma rotina muitas vezes.",
+          "O Cursor volta a conectar com o Cursor CLI 2026.12.14 e versões posteriores."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.90.0",
     "date": "2026-12-15",
     "notices": [

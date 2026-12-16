@@ -1,5 +1,41 @@
 [
   {
+    "version": "0.91.0",
+    "date": "2026-12-16",
+    "notices": [
+      "Mettez à jour le serveur que vous avez rejoint en version 0.91.0 pour utiliser les nouvelles fonctions du serveur."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Connectez des applications de confiance et d’autres serveurs OpenBot dans Réglages du serveur › MCP access. Vous choisissez les agents et les actions pour chaque clé.",
+          "Les exécutions d’un même déclencheur peuvent tourner en même temps ou attendre dans une file. Le panneau Exécutions du canevas affiche les exécutions ouvertes et les événements en file d’attente.",
+          "Les agents peuvent concevoir des widgets d’écran d’accueil pour l’app téléphone, avec du texte, des icônes, des graphiques et une image de fond.",
+          "Vous pouvez laisser un agent envoyer des e-mails sans demander à chaque fois. Chaque e-mail affiche un court compte à rebours, et « Ne pas envoyer » annule l’envoi.",
+          "Activez les nouvelles tentatives automatiques dans les réglages du canal. Quand un agent ne répond pas, le serveur réessaie jusqu’à trois fois.",
+          "Les e-mails ont des destinataires en Cci, et une réponse peut avoir des destinataires en Cc sans « Répondre à tous »."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "« L’agent démarre de nouvelles discussions » est activé par défaut. Quand une discussion devient longue, l’agent enregistre des notes et démarre une nouvelle discussion.",
+          "Réglages et Réglages du serveur s’adaptent aux fenêtres étroites.",
+          "Réglages du serveur › Autorisations affiche les rôles à gauche et les agents du rôle sélectionné à droite."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot s’ouvre sous Windows quand Smart App Control est activé.",
+          "L’app ne se fige plus pendant des secondes lorsque des agents ont exécuté une routine de nombreuses fois.",
+          "Cursor se reconnecte avec Cursor CLI 2026.12.14 et les versions ultérieures."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.90.0",
     "date": "2026-12-15",
     "notices": [

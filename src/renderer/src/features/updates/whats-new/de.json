@@ -1,5 +1,39 @@
 [
   {
+    "version": "0.91.0",
+    "date": "2026-12-16",
+    "notices": ["Aktualisiere deinen verbundenen Server auf 0.91.0, um die neuen Serverfunktionen zu nutzen."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Verbinde vertrauenswürdige Apps und andere OpenBot-Server unter Servereinstellungen › MCP access. Du wählst die Agenten und Aktionen für jeden Schlüssel.",
+          "Workflow-Läufe desselben Auslösers können gleichzeitig laufen oder in einer Warteschlange warten. Der Bereich „Läufe“ auf der Arbeitsfläche zeigt die offenen Läufe und die wartenden Ereignisse.",
+          "Agenten können Widgets für den Home-Bildschirm der Telefon-App gestalten, mit Text, Symbolen, Diagrammen und einem Hintergrundbild.",
+          "Du kannst einem Agenten erlauben, E-Mails ohne Rückfrage zu senden. Jede E-Mail zeigt einen kurzen Countdown, und „Nicht senden“ hält sie an.",
+          "Schalte automatische Wiederholungen in den Kanaleinstellungen ein. Wenn ein Agent keine Antwort gibt, versucht der Server es bis zu dreimal erneut.",
+          "E-Mails haben Bcc-Empfänger, und eine Antwort kann Cc-Empfänger haben, ohne „Allen antworten“ zu wählen."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "„Agent startet neue Chats“ ist standardmäßig eingeschaltet. Wenn ein Chat lang wird, speichert der Agent Notizen und startet einen neuen Chat.",
+          "Einstellungen und Servereinstellungen passen sich schmalen Fenstern an.",
+          "Servereinstellungen › Berechtigungen zeigt links die Rollen und rechts die Agenten der gewählten Rolle."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot öffnet sich unter Windows, wenn Smart App Control eingeschaltet ist.",
+          "Die App friert nicht mehr für Sekunden ein, wenn Agenten eine Routine schon oft ausgeführt haben.",
+          "Cursor verbindet sich mit Cursor CLI 2026.12.14 und neueren Versionen wieder."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.90.0",
     "date": "2026-12-15",
     "notices": [

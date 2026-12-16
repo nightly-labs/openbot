@@ -1,5 +1,39 @@
 [
   {
+    "version": "0.91.0",
+    "date": "2026-12-16",
+    "notices": ["Yeni sunucu özelliklerini kullanmak için katıldığınız sunucuyu 0.91.0 sürümüne güncelleyin."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Sunucunun ayarları › MCP access bölümünden güvenilen uygulamaları ve diğer OpenBot sunucularını bağlayın. Her anahtar için ajanları ve işlemleri siz seçersiniz.",
+          "Aynı tetikleyicinin iş akışı çalıştırmaları aynı anda çalışabilir ya da sırada bekleyebilir. Tuvaldeki Çalıştırmalar paneli açık çalıştırmaları ve sıradaki olayları gösterir.",
+          "Ajanlar telefon uygulaması için Ana ekran widget’ları tasarlayabilir; metin, simge, grafik ve arka plan resmi ekleyebilir.",
+          "Ajanın her seferinde sormadan e-posta göndermesine izin verebilirsiniz. Her e-posta kısa bir geri sayım gösterir ve “Gönderme” onu durdurur.",
+          "Kanal ayarlarında otomatik yeniden denemeyi açın. Bir ajan yanıt vermezse sunucu en fazla üç kez yeniden dener.",
+          "E-postaya “Gizli” alıcılar eklenebilir ve bir yanıta “Tümünü yanıtla” kullanmadan “Bilgi” alıcıları eklenebilir."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "“Ajan yeni sohbetler başlatır” varsayılan olarak açıktır. Bir sohbet uzadığında ajan notlarını kaydeder ve yeni bir sohbet başlatır.",
+          "Ayarlar ve Sunucunun ayarları dar pencerelere sığar.",
+          "Sunucunun ayarları › İzinler bölümünde solda roller, sağda seçili rolün ajanları görünür."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot, Smart App Control açıkken Windows'ta açılır.",
+          "Ajanlar bir rutini çok kez çalıştırdığında uygulama artık birkaç saniyeliğine donmaz.",
+          "Cursor, Cursor CLI 2026.12.14 ve sonraki sürümleriyle yeniden bağlanır."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.90.0",
     "date": "2026-12-15",
     "notices": [
