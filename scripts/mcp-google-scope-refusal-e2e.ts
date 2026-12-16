@@ -29,6 +29,7 @@ const ROWS = {
   shared: `${GMAIL}#account-shared`,
   own: `${GMAIL}#account-own`,
   mixed: `${GMAIL}#account-mixed`,
+  declined: `${GMAIL}#account-declined`,
   bare: `${GMAIL}#account-bare`,
   stuck: `${GMAIL}#account-stuck`,
   stuckMixed: `${GMAIL}#account-stuck-mixed`,
@@ -217,6 +218,17 @@ const records = new Map<string, McpOAuthRecord>([
     }),
   ],
   [keyOf(ROWS.mixed), signedInRecord("mixed")],
+  [
+    keyOf(ROWS.declined),
+    signedInRecord("declined", {
+      tokens: {
+        access_token: "ya29.e2e-declined",
+        token_type: "Bearer",
+        refresh_token: "1//e2e-declined",
+        scope: [...APP_SCOPES].filter((name) => name !== MODIFY_SCOPE).join(" "),
+      },
+    }),
+  ],
   [keyOf(ROWS.bare), signedInRecord("bare")],
   [keyOf(ROWS.stuck), signedInRecord("stuck", { neededScope: SETTINGS_SCOPE })],
   [keyOf(ROWS.stuckMixed), signedInRecord("stuck-mixed", { neededScope: `${MODIFY_SCOPE} ${SETTINGS_SCOPE}` })],
@@ -315,12 +327,20 @@ try {
     return text;
   });
 
-  await step("a refusal that names an app scope too keeps only the app scopes", async () => {
+  await step("a refusal that also names an app scope that the sign-in holds keeps the sign-in", async () => {
     const outcome = await runCauseEffect(created.callTool(row(ROWS.mixed), "update_settings", {}));
+    assert.deepEqual(outcome, { error: UNAVAILABLE });
+    assert.equal(records.get(keyOf(ROWS.mixed))?.neededScope, undefined);
+    assert.equal(oauth.needsSignIn(ROWS.mixed), false);
+    return JSON.stringify(outcome);
+  });
+
+  await step("a refusal that names an app scope that the user declined asks again for that scope only", async () => {
+    const outcome = await runCauseEffect(created.callTool(row(ROWS.declined), "update_settings", {}));
     assert.deepEqual(outcome, { error: SCOPE_NEEDED });
-    assert.equal(records.get(keyOf(ROWS.mixed))?.neededScope, MODIFY_SCOPE);
-    assert.equal(oauth.needsSignIn(ROWS.mixed), true);
-    return `stored ${records.get(keyOf(ROWS.mixed))?.neededScope}`;
+    assert.equal(records.get(keyOf(ROWS.declined))?.neededScope, MODIFY_SCOPE);
+    assert.equal(oauth.needsSignIn(ROWS.declined), true);
+    return `stored ${records.get(keyOf(ROWS.declined))?.neededScope}`;
   });
 
   await step("a refusal that names no scope keeps today's new sign-in", async () => {

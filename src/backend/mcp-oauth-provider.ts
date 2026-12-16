@@ -41,6 +41,7 @@ import { runCauseEffect } from "./effect-boundary";
 import {
   GOOGLE_MCP_SCOPES,
   type GoogleSignIn,
+  grantableScope,
   isGoogleSignInApp,
   scopesWithin,
   withGoogleTokenBroker,
@@ -313,7 +314,8 @@ export class McpOAuth implements McpOAuthAuthority {
     const key = mcpOAuthAccountKey(url);
     const stored = key === null ? null : yield* mcpSync(() => this.#options.storage.read(key));
     const appScope = key === null ? undefined : this.#googleSignInAppScope(mcpOAuthServerUrl(key), stored?.app);
-    const named = scope !== null && appScope !== undefined ? scopesWithin(scope, appScope) : scope;
+    const named =
+      scope !== null && appScope !== undefined ? grantableScope(scope, appScope, stored?.tokens?.scope) : scope;
     if (named === "") return "unavailable";
     if (key === null || stored?.tokens?.access_token !== rejected) return "sign-in";
     const union = scopeUnion(stored.neededScope, named);

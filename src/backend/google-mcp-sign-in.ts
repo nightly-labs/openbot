@@ -44,12 +44,23 @@ export interface GoogleSignIn {
   usage: GoogleMcpUsage;
 }
 
+function scopeNames(scope: string): string[] {
+  return scope.split(/\s+/).filter(Boolean);
+}
+
 export function scopesWithin(scope: string, allowed: string): string {
-  const permitted = new Set(allowed.split(/\s+/));
-  return scope
-    .split(/\s+/)
+  const permitted = new Set(scopeNames(allowed));
+  return scopeNames(scope)
     .filter((name) => permitted.has(name))
     .join(" ");
+}
+
+export function grantableScope(scope: string, allowed: string, granted: string | undefined): string {
+  const named = scopeNames(scope);
+  const within = scopeNames(scopesWithin(scope, allowed));
+  const held = new Set(scopeNames(granted ?? ""));
+  const grantsMore = within.length === named.length || granted === undefined || within.some((name) => !held.has(name));
+  return grantsMore ? within.join(" ") : "";
 }
 
 export function isGoogleSignInApp(resource: string, app: { clientSecret?: string | undefined }): boolean {
