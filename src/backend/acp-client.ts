@@ -198,6 +198,8 @@ const ACP_TURN_STALL_MS = 5 * 60_000;
 
 const ACP_COMPACTION_STALL_MS = 60 * 60_000;
 
+export const CURSOR_TURN_STALL_MS = 30 * 60_000;
+
 const ACP_MODEL_RETRY_GRACE = 1.2;
 
 const ACP_FIRST_UPDATE_MS = 3 * 60_000;
@@ -1816,12 +1818,16 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   #initializeConnection(
     connection: ClientSideConnection,
   ): Effect.Effect<InitializeResponse, ProviderClientOperationError> {
+    const flavorCapabilities = {
+      ...OPENBOT_ACP_CLIENT_CAPABILITIES,
+      ...this.#flavor.clientCapabilities,
+    };
     const capabilities = this.options.promptSuggestions?.()
       ? {
-          ...OPENBOT_ACP_CLIENT_CAPABILITIES,
-          session: { ...OPENBOT_ACP_CLIENT_CAPABILITIES.session, promptSuggestions: {} },
+          ...flavorCapabilities,
+          session: { ...flavorCapabilities.session, promptSuggestions: {} },
         }
-      : OPENBOT_ACP_CLIENT_CAPABILITIES;
+      : flavorCapabilities;
     return providerCall(() =>
       connection.initialize({
         protocolVersion: 1,
