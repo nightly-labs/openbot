@@ -142,6 +142,7 @@ import {
 import { SIGN_IN_RELAY_CAPABILITY } from "@openbot/contracts/team-protocol/sign-in-relay-v1";
 import { SKILL_LEARNING_CAPABILITY } from "@openbot/contracts/team-protocol/skill-learning-v1";
 import { SKILLS_ADMIN_CAPABILITY } from "@openbot/contracts/team-protocol/skills-admin-v1";
+import { SPOKEN_MESSAGE_CAPABILITY, SPOKEN_MESSAGE_ROUTES } from "@openbot/contracts/team-protocol/spoken-message-v1";
 import { UI_BLOCK_PREVIEW_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/ui-block-preview-edit-v1";
 import type { TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import { VAULT_IMPORT_CAPABILITY } from "@openbot/contracts/team-protocol/vault-import-v1";
@@ -3202,22 +3203,25 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         replyToMessageId = null,
         targetServerId,
         clientMessageId,
+        spoken = false,
       ) => {
         const serverId = agentServerId(agentId, targetServerId);
+        const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        const spokenRoute =
+          spoken &&
+          attachmentDraftIds.length === 0 &&
+          replyToMessageId === null &&
+          hasCapability(serverCapabilities.current, serverId, SPOKEN_MESSAGE_CAPABILITY);
         const receipt = await request(
           "POST",
-          TEAM_API_ROUTES.agent.messages(agentId),
+          spokenRoute ? SPOKEN_MESSAGE_ROUTES.send : TEAM_API_ROUTES.agent.messages(agentId),
           (value) => {
             if (!isQueuedMessageReceipt(value)) throw new Error("The host returned an invalid message receipt.");
             return value;
           },
-          {
-            text,
-            attachmentDraftIds,
-            replyToMessageId,
-            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-            ...(clientMessageId ? { clientMessageId } : {}),
-          },
+          spokenRoute
+            ? { agentId, text, timezone, ...(clientMessageId ? { clientMessageId } : {}) }
+            : { text, attachmentDraftIds, replyToMessageId, timezone, ...(clientMessageId ? { clientMessageId } : {}) },
           serverId,
         );
         return conversationMessageId(receipt, agentId);

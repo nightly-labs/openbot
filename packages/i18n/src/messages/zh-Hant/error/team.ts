@@ -78,6 +78,7 @@ export const messages = {
   "error.team.agentColorsUnsupported": "目前連線不支援助手顏色。",
   "error.team.agentVoicesUnsupported": "目前連線不支援助手聲音。",
   "error.team.voiceAudioUnsupported": "目前連線無法將語音錄音傳送給模型。",
+  "error.team.spokenMessagesUnsupported": "此連線無法傳送語音通話中的訊息。",
   "error.team.chatColorsUnsupported": "目前連線不支援聊天顏色。",
   "error.team.routineRunPlaceUnsupported": "目前連線無法更改自動化任務的執行位置。",
   "error.team.routinePauseReasonsUnsupported": "目前連線無法顯示自動化任務暫停的原因。",

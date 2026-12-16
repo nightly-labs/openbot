@@ -8565,9 +8565,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       targetThreadId !== null &&
       waitingTurnId !== null &&
       this.#attention.asksUserInTurn(agent.id, targetThreadId, waitingTurnId);
+    const spoken = relayed !== undefined || input.spoken === true;
     if (targetThreadId) {
       if (!welcome && !agentSetup && !lateAnswer)
-        this.#attention.closeDetachedForUserMessage(agent.id, targetThreadId, privileged);
+        this.#attention.closeDetachedForUserMessage(agent.id, targetThreadId, privileged, spoken);
       this.#noteClosedQuestions(
         delivery.delivery.id,
         targetThreadId,
@@ -8577,7 +8578,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const releaseQuestions = Effect.sync(() => {
       if (!targetThreadId) return;
       if (waitingTurnId && !this.#stopHolds(agent.id, task?.taskId ?? null, waitingTurnId))
-        this.#attention.releaseForUserMessage(agent.id, targetThreadId, waitingTurnId, privileged);
+        this.#attention.releaseForUserMessage(agent.id, targetThreadId, waitingTurnId, privileged, spoken);
     });
     const openWelcome =
       !task && !welcome && !agentSetup && !lateAnswer && !answersQuestion && delivery.delivery.sender.kind === "user"

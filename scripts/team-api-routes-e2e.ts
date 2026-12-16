@@ -750,6 +750,7 @@ import { decodeTeamProtocolV10WebRtcHttpResponse } from "@openbot/contracts/team
 import { VAULT_IMPORT_CAPABILITY, VAULT_IMPORT_ROUTES } from "@openbot/contracts/team-protocol/vault-import-v1";
 import { VAULT_MEMBER_SAVE_CAPABILITY } from "@openbot/contracts/team-protocol/vault-member-save-v1";
 import { VAULT_CAPABILITY, VAULT_ROUTES } from "@openbot/contracts/team-protocol/vault-v1";
+import { SPOKEN_MESSAGE_CAPABILITY, SPOKEN_MESSAGE_ROUTES } from "@openbot/contracts/team-protocol/spoken-message-v1";
 import { VAULT_V2_CAPABILITY, VAULT_V2_ROUTES } from "@openbot/contracts/team-protocol/vault-v2";
 import { VAULT_V3_CAPABILITY, VAULT_V3_ROUTES } from "@openbot/contracts/team-protocol/vault-v3";
 import { VAULT_V4_CAPABILITY, VAULT_V4_ROUTES } from "@openbot/contracts/team-protocol/vault-v4";
@@ -10411,6 +10412,50 @@ try {
         errorIs(deafAgent, 400, sourceText("error.team.voiceAudioUnsupported")) &&
         voiceSends().length === 3,
       [summary(missing), summary(hiddenAgent), summary(viewOnly), summary(deafAgent)],
+    );
+  }
+
+  {
+    const spokenV10 = { capabilities: [AGENT_HIDDEN_CAPABILITY, SPOKEN_MESSAGE_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const unsupported = await call("POST", SPOKEN_MESSAGE_ROUTES.send, {
+      token: bobToken,
+      json: { agentId: "agent-ada", text: "One moment" },
+      capabilities: [AGENT_HIDDEN_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const sendsBefore = callsOf("sendMessage").length;
+    const sent = await call("POST", SPOKEN_MESSAGE_ROUTES.send, {
+      token: bobToken,
+      json: { agentId: "agent-ada", text: "One moment", clientMessageId: "client-spoken" },
+      ...spokenV10,
+    });
+    const missing = await call("POST", SPOKEN_MESSAGE_ROUTES.send, {
+      token: bobToken,
+      json: { agentId: "agent-none", text: "One moment" },
+      ...spokenV10,
+    });
+    const spokenSends = callsOf("sendMessage").slice(sendsBefore);
+    check(
+      "a spoken turn of a voice call reaches the agent marked as spoken, so it keeps the open card (#31649)",
+      list(field(compatibility.body, "capabilities")).includes(SPOKEN_MESSAGE_CAPABILITY) &&
+        errorIs(unsupported, 400, sourceText("error.team.spokenMessagesUnsupported")) &&
+        sent.status === 202 &&
+        errorIs(missing, 404, sourceText("error.team.agentNotFound")) &&
+        isDeepStrictEqual(spokenSends, [
+          [
+            {
+              agentId: "agent-ada",
+              text: "One moment",
+              attachmentDraftIds: [],
+              replyToMessageId: null,
+              clientMessageId: "client-spoken",
+              spoken: true,
+            },
+            { id: bobId, name: "Bob" },
+          ],
+        ]),
+      [summary(compatibility), summary(unsupported), summary(sent), summary(missing), spokenSends],
     );
   }
 
