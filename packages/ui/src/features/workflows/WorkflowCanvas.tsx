@@ -2691,7 +2691,6 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
         });
       }
       canvas.splice(edge.id, id);
-      presetLinked(id, item, edge.from);
       canvas.select([id]);
       release();
     }, release);
