@@ -14,6 +14,7 @@ import {
 import { Effect, type Scope } from "effect";
 import { isMailboxMessageCopy } from "../conversation-snapshots";
 import { withoutQueuePositions } from "../database/conversation-writer";
+import { turnStartedAt } from "../delivery-turn-start";
 import type { MailboxStore } from "../mailbox-store";
 import type { OpenBotDatabase } from "../openbot-database";
 import type { ConversationRuntime } from "./conversation-runtime";
@@ -78,6 +79,9 @@ export class MailboxSync {
       context.delivery.turnId;
     if (turnId === null) delete message.turnId;
     else message.turnId = turnId;
+    const started = turnStartedAt(context.turnStarts, turnId).turnStartedAt;
+    if (started === undefined) delete message.turnStartedAt;
+    else message.turnStartedAt = started;
     if (turnId !== null && turnId !== deliveryId)
       for (const note of snapshot.messages)
         if (note.turnId === deliveryId && modelSwitchReason(note) !== null) note.turnId = turnId;

@@ -824,6 +824,7 @@ export const messages = {
   "settings.voice.speech.model.xai.description":
     "ส่งข้อความคำตอบไปยัง xAI ใช้ API key ของคุณเอง และ xAI จะเรียกเก็บเงินทุกครั้งที่ใช้",
   "settings.voice.speech.serverSpeaks": "ตอนนี้เซิร์ฟเวอร์เสียงของคุณอ่านคำตอบออกเสียง",
+  "settings.voice.speech.serverVoice": "เซิร์ฟเวอร์เสียงของคุณสร้างคำตอบด้วยเสียง",
   "settings.voice.speech.section": "คำตอบด้วยเสียง",
   "settings.voice.speech.model.description": "อ่านคำตอบออกเสียงบนคอมพิวเตอร์นี้ ใน 31 ภาษา",
   "settings.voice.speech.model.kokoro.description":
@@ -874,6 +875,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "แสดงปุ่มลัดแป้นพิมพ์",
   "settings.shortcuts.command.openSettings": "เปิดการตั้งค่า",
   "settings.shortcuts.command.stopAllAgents": "หยุดเอเจนต์ทั้งหมด",
+  "settings.shortcuts.command.switchAgent": "สลับเอเจนต์",
   "settings.shortcuts.command.switchServer": "สลับเซิร์ฟเวอร์",
   "settings.shortcuts.command.zoom": "ซูม",
   "settings.shortcuts.refused.invalid": "เพิ่มปุ่มปรับแต่ง",

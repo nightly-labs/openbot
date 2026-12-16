@@ -909,6 +909,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "Sneltoetsen tonen",
   "settings.shortcuts.command.openSettings": "Instellingen openen",
   "settings.shortcuts.command.stopAllAgents": "Alle agents stoppen",
+  "settings.shortcuts.command.switchAgent": "Agent wisselen",
   "settings.shortcuts.command.switchServer": "Server wisselen",
   "settings.shortcuts.command.zoom": "Zoom",
   "settings.shortcuts.refused.invalid": "Voeg een speciale toets toe",

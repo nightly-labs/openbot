@@ -410,6 +410,12 @@ import {
   CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES,
 } from "@openbot/contracts/team-protocol/custom-provider-harness-choice-v1";
 import {
+  CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY,
+  CUSTOM_PROVIDER_MODEL_SETTINGS_CODECS,
+  CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES,
+  decodeCustomProviderModelSettingsSummaries,
+} from "@openbot/contracts/team-protocol/custom-provider-model-settings-v1";
+import {
   CUSTOM_PROVIDER_HARNESS_CAPABILITY,
   CUSTOM_PROVIDER_HARNESS_CODECS,
   CUSTOM_PROVIDER_HARNESS_ROUTES,
@@ -4356,6 +4362,14 @@ try {
               record("peerHarnessUpdateCustomProvider", input, harness);
               customEndpoints = customEndpoints.map((endpoint) =>
                 endpoint.id === input.id ? { ...endpoint, name: input.name, harness } : endpoint,
+              );
+              return customEndpointResult();
+            }),
+          peerModelSettingsUpdate: (input, kept) =>
+            Effect.sync(() => {
+              record("peerModelSettingsUpdateCustomProvider", input, [...kept.entries()]);
+              customEndpoints = customEndpoints.map((endpoint) =>
+                endpoint.id === input.id ? { ...endpoint, name: input.name, models: input.models } : endpoint,
               );
               return customEndpointResult();
             }),
@@ -16863,6 +16877,214 @@ try {
       summary(choiceDeleted),
     );
 
+    const settings = {
+      token: adaToken,
+      capabilities: [CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    };
+    const settingsDecoded = (route: string, reply: Reply) =>
+      CUSTOM_PROVIDER_MODEL_SETTINGS_CODECS.get(route)?.response(200, reply.body);
+    const settingsCompatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    check(
+      "the host advertises custom-provider-model-settings-v1 to a protocol 10 peer only",
+      list(field(settingsCompatibility.body, "capabilities")).includes(CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY) &&
+        !list(field(compatibility.body, "capabilities")).includes(CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY),
+      [summary(settingsCompatibility), summary(compatibility)],
+    );
+    const labSettings = { ...lab, models: [{ id: "qwen3-coder", name: "Qwen3 Coder", contextWindow: 131072 }] };
+    const fullModel = {
+      id: "gpt-oss",
+      name: "GPT-OSS",
+      contextWindow: 131072,
+      maxOutput: 8192,
+      reasoningEfforts: ["low", "high"],
+      inputs: ["image", "pdf"],
+    };
+    const settingsSaved = await call("POST", CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customSave, {
+      ...settings,
+      json: {
+        id: "studio",
+        name: "Studio Local",
+        baseUrl: "http://127.0.0.1:11434/v1",
+        apiKey: null,
+        models: [
+          fullModel,
+          { id: "tiny", name: "Tiny", contextWindow: null, maxOutput: null, reasoningEfforts: [], inputs: null },
+        ],
+        headers: [],
+        harness: "pi",
+      },
+    });
+    const studioSettings = {
+      id: "studio",
+      name: "Studio Local",
+      baseUrl: "http://127.0.0.1:11434/v1",
+      hasApiKey: false,
+      models: [fullModel, { id: "tiny", name: "Tiny", reasoningEfforts: [] }],
+      harness: "pi",
+      headerNames: [],
+    };
+    check(
+      "a save on the model settings route keeps the four model fields and drops the null ones",
+      settingsSaved.status === 200 &&
+        isDeepStrictEqual(callsOf("saveCustomProvider").at(-1), ["studio", "pi"]) &&
+        isDeepStrictEqual(settingsDecoded(CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customSave, settingsSaved), {
+          providers: [labSettings, studioSettings],
+          restart: "not-running",
+        }),
+      summary(settingsSaved),
+    );
+    const settingsListed = await call("POST", CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customList, {
+      ...settings,
+      json: {},
+    });
+    const choiceAfterSettings = await call("POST", CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES.customList, {
+      ...choice,
+      json: {},
+    });
+    const editAfterSettings = await call("POST", CUSTOM_PROVIDER_EDIT_ROUTES.customList, { ...edit, json: {} });
+    const studioReleased = {
+      ...studioSettings,
+      models: [
+        { id: "gpt-oss", name: "GPT-OSS" },
+        { id: "tiny", name: "Tiny" },
+      ],
+    };
+    check(
+      "the model settings list returns the four fields, and the released lists send the same bytes as before",
+      settingsListed.status === 200 &&
+        isDeepStrictEqual(settingsListed.body, [labSettings, studioSettings]) &&
+        isDeepStrictEqual(decodeCustomProviderModelSettingsSummaries(settingsListed.body), [
+          labSettings,
+          studioSettings,
+        ]) &&
+        isDeepStrictEqual(choiceAfterSettings.body, [lab, studioReleased]) &&
+        isDeepStrictEqual(editAfterSettings.body, [lab, studioReleased]),
+      [summary(settingsListed), summary(choiceAfterSettings), summary(editAfterSettings)],
+    );
+    const settingsUpdated = await call("POST", CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customUpdate, {
+      ...settings,
+      json: {
+        id: "studio",
+        name: "Studio",
+        baseUrl: "http://127.0.0.1:11434/v1",
+        models: [
+          { id: "gpt-oss", name: "GPT-OSS", contextWindow: 65536, reasoningEfforts: null },
+          { id: "tiny", name: "Tiny" },
+        ],
+      },
+    });
+    check(
+      "an update on the model settings route sends a value, clears a null and keeps an absent field",
+      settingsUpdated.status === 200 &&
+        isDeepStrictEqual(callsOf("peerModelSettingsUpdateCustomProvider"), [
+          [
+            {
+              id: "studio",
+              name: "Studio",
+              baseUrl: "http://127.0.0.1:11434/v1",
+              models: [
+                { id: "gpt-oss", name: "GPT-OSS", contextWindow: 65536 },
+                { id: "tiny", name: "Tiny" },
+              ],
+            },
+            [
+              ["gpt-oss", ["maxOutput", "inputs"]],
+              ["tiny", ["contextWindow", "maxOutput", "reasoningEfforts", "inputs"]],
+            ],
+          ],
+        ]),
+      [summary(settingsUpdated), callsOf("peerModelSettingsUpdateCustomProvider")],
+    );
+    const outputAboveWindow = await call("POST", CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customSave, {
+      ...settings,
+      json: {
+        id: "wide",
+        name: "Wide",
+        baseUrl: "http://127.0.0.1:11434/v1",
+        apiKey: null,
+        models: [{ id: "wide", name: "Wide", contextWindow: 8192, maxOutput: 8192 }],
+        headers: [],
+        harness: "opencode",
+      },
+    });
+    const keptWindowBelowOutput = await call("POST", CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customUpdate, {
+      ...settings,
+      json: {
+        id: "studio",
+        name: "Studio",
+        baseUrl: "http://127.0.0.1:11434/v1",
+        models: [
+          { id: "gpt-oss", name: "GPT-OSS", maxOutput: 70000 },
+          { id: "tiny", name: "Tiny" },
+        ],
+      },
+    });
+    check(
+      "the host refuses a max output that is not less than the sent or the kept context window",
+      errorIs(outputAboveWindow, 400, sourceText("error.provider.maxOutputAboveWindow")) &&
+        errorIs(keptWindowBelowOutput, 400, sourceText("error.provider.maxOutputAboveWindow")) &&
+        !callsOf("saveCustomProvider").some((saved) => isDeepStrictEqual(saved, ["wide", "opencode"])) &&
+        callsOf("peerModelSettingsUpdateCustomProvider").length === 1,
+      [summary(outputAboveWindow), summary(keptWindowBelowOutput)],
+    );
+    check(
+      "a client drops an unknown effort, an unknown input and a bad number from a newer host",
+      isDeepStrictEqual(
+        decodeCustomProviderModelSettingsSummaries([
+          {
+            ...studioSettings,
+            models: [
+              {
+                id: "gpt-oss",
+                name: "GPT-OSS",
+                contextWindow: -1,
+                maxOutput: 4096,
+                reasoningEfforts: ["ultra", "high"],
+                inputs: ["video"],
+              },
+            ],
+          },
+        ]),
+        [
+          {
+            ...studioSettings,
+            models: [{ id: "gpt-oss", name: "GPT-OSS", maxOutput: 4096, reasoningEfforts: ["high"] }],
+          },
+        ],
+      ),
+      "lenient decode",
+    );
+    const choiceOnly = await call("POST", CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customUpdate, {
+      ...choice,
+      json: { id: "studio", name: "Studio", baseUrl: "http://127.0.0.1:11434/v1", models: [] },
+    });
+    const settingsMember = await call("POST", CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customUpdate, {
+      ...settings,
+      token: bobToken,
+      json: { id: "studio", name: "Studio", baseUrl: "http://127.0.0.1:11434/v1", models: [] },
+    });
+    check(
+      "the model settings route with only custom-provider-harness-choice-v1 gets 400, and a member gets 403",
+      errorIs(choiceOnly, 400, sourceText("error.team.providersUnsupported")) &&
+        errorIs(settingsMember, 403, sourceText("error.team.adminRequired")) &&
+        callsOf("peerModelSettingsUpdateCustomProvider").length === 1,
+      [summary(choiceOnly), summary(settingsMember)],
+    );
+    const settingsDeleted = await call("POST", CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customDelete, {
+      ...settings,
+      json: { id: "studio" },
+    });
+    check(
+      "an admin removes the endpoint on the model settings route",
+      settingsDeleted.status === 200 &&
+        isDeepStrictEqual(settingsDecoded(CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customDelete, settingsDeleted), {
+          providers: [labSettings],
+          restart: "not-running",
+        }),
+      summary(settingsDeleted),
+    );
+
     const store = new CustomProviderStore({
       path: join(root, "custom-providers.json"),
       cipher: { ...fakeCipher, canPersist: () => true },
@@ -16952,6 +17174,67 @@ try {
           },
         ]),
       [harnesses, store.list()],
+    );
+    await Effect.runPromise(
+      changes.peerModelSettingsUpdate(
+        {
+          id: "spark",
+          name: "Spark Lab",
+          baseUrl: "http://spark.local:8080/v1",
+          models: [
+            { id: "qwen3-coder", name: "Qwen3", maxOutput: 4096, reasoningEfforts: ["high"] },
+            { id: "gpt-oss", name: "GPT-OSS", inputs: ["image"] },
+          ],
+        },
+        new Map([
+          ["qwen3-coder", ["contextWindow", "inputs"] as const],
+          ["gpt-oss", ["contextWindow", "maxOutput", "reasoningEfforts"] as const],
+        ]),
+      ),
+    );
+    check(
+      "a joined admin's model settings edit sets new values and keeps the absent fields",
+      isDeepStrictEqual(store.configs(), [
+        {
+          id: "spark",
+          name: "Spark Lab",
+          baseUrl: "http://spark.local:8080/v1",
+          apiKey: "sk-spark-host",
+          models: [
+            { id: "qwen3-coder", name: "Qwen3", contextWindow: 131072, maxOutput: 4096, reasoningEfforts: ["high"] },
+            { id: "gpt-oss", name: "GPT-OSS", inputs: ["image"] },
+          ],
+          headers: [{ name: "X-Tenant", value: "acme" }],
+          harness: "opencode",
+        },
+      ]),
+      store.list(),
+    );
+    await Effect.runPromise(
+      changes.peerModelSettingsUpdate(
+        {
+          id: "spark",
+          name: "Spark Lab",
+          baseUrl: "http://spark.local:8080/v1",
+          models: [{ id: "qwen3-coder", name: "Qwen3" }],
+        },
+        new Map([["qwen3-coder", []]]),
+      ),
+    );
+    check(
+      "a joined admin's model settings edit with null fields clears the saved values",
+      isDeepStrictEqual(store.configs(), [
+        {
+          id: "spark",
+          name: "Spark Lab",
+          baseUrl: "http://spark.local:8080/v1",
+          apiKey: "sk-spark-host",
+          models: [{ id: "qwen3-coder", name: "Qwen3" }],
+          headers: [{ name: "X-Tenant", value: "acme" }],
+          harness: "opencode",
+        },
+      ]),
+      store.list(),
     );
   }
 
@@ -25780,6 +26063,52 @@ try {
       [unchanged, cleared, revisionAfterSameWrite],
     );
 
+    const keyedItems = (name: string) =>
+      `<script>const items = [{"n":1,"${name}":"item-1"},{"n":2,"${name}":"item-2"}];</script>`;
+    const pageCountBeforeKeyed = dashboardPagesStore.getSnapshot().pages.length;
+    const revisionBeforeKeyed = dashboardPagesStore.getSnapshot().revision;
+    const keyedNew = await tool("agent-ada", { action: "write", title: "Approvals", html: keyedItems("key") });
+    const keyedUpdate = await tool("agent-ada", { action: "write", pageId: "page-1", html: keyedItems("keys") });
+    const labeledSecret = await tool("agent-ada", {
+      action: "write",
+      pageId: "page-1",
+      markdown: "Admin password: sample-value-31804",
+    });
+    const afterRefused = dashboardPagesStore.getSnapshot();
+    const keptPage = await readPage(bobToken, "page-1");
+    const cidPage = await tool("agent-ada", { action: "write", pageId: "page-1", html: keyedItems("cid") });
+    const cidRead = await readPage(bobToken, "page-1");
+    const restored = await tool("agent-ada", { action: "write", pageId: "page-1", markdown });
+    const restoredRead = await readPage(bobToken, "page-1");
+    const maskedRefusal = sourceText("error.backend.dashboardPageMasked");
+    check(
+      "a write that the read masking would change is refused with a clear reason and keeps the page, and the same items under another field name keep distinct ids",
+      !keyedNew.success &&
+        keyedNew.result.error === maskedRefusal &&
+        !keyedUpdate.success &&
+        keyedUpdate.result.error === maskedRefusal &&
+        !labeledSecret.success &&
+        labeledSecret.result.error === maskedRefusal &&
+        !String(labeledSecret.result.error).includes("sample-value-31804") &&
+        afterRefused.pages.length === pageCountBeforeKeyed &&
+        afterRefused.revision === revisionBeforeKeyed &&
+        field(keptPage.body, "page", "markdown") === markdown &&
+        cidPage.success &&
+        field(cidRead.body, "page", "html") === keyedItems("cid") &&
+        restored.success &&
+        field(restoredRead.body, "page", "markdown") === markdown,
+      [
+        keyedNew,
+        keyedUpdate,
+        labeledSecret,
+        summary(keptPage),
+        cidPage,
+        summary(cidRead),
+        restored,
+        summary(restoredRead),
+      ],
+    );
+
     const madeMain = await actPage(bobToken, { type: "set-main", pageId: "page-2" });
     const listedMain = await listPages(bobToken);
     const unknownMain = await actPage(bobToken, { type: "set-main", pageId: "page-missing" });
@@ -25955,19 +26284,25 @@ try {
     );
 
     const secret = "ghp_e2eDashboardSecret1234567890";
-    await tool("agent-ada", {
-      action: "write",
-      pageId: "page-1",
-      markdown: `${markdown}\n\nKey: ${secret}\n\n<script>alert(1)</script>`,
-    });
+    const secretMarkdown = `${markdown}\n\nKey: ${secret}\n\n<script>alert(1)</script>`;
+    const secretRefused = await tool("agent-ada", { action: "write", pageId: "page-1", markdown: secretMarkdown });
+    await Effect.runPromise(
+      dashboardPagesStore.mutate({
+        type: "write",
+        edit: { title: false, content: true },
+        page: { id: "page-1", agentId: "agent-ada", title: "Weekly report", markdown: secretMarkdown },
+      }),
+    );
     const published = await actPage(adaToken, { type: "publish", pageId: "page-1" });
     const firstUpload = siteCalls[0];
     const publicUrl = "https://openbot.run/artifacts/weekly-report-a1b2c3d4e5";
     const publishedSummary = list(field(published.body, "pages")).find((page) => field(page, "id") === "page-1");
     const publishedRead = await readPage(bobToken, "page-1");
     check(
-      "an admin publishes a Markdown page: the host uploads one static page in the host language with its sources line, no secret, no script and no action link, removes the temporary folder, and every member sees the public link",
-      published.status === 200 &&
+      "an agent cannot write a secret into a page, and an admin publishes a Markdown page saved with a secret: the host uploads one static page in the host language with its sources line, no secret, no script and no action link, removes the temporary folder, and every member sees the public link",
+      !secretRefused.success &&
+        !JSON.stringify(secretRefused.result).includes(secret) &&
+        published.status === 200 &&
         field(publishedSummary, "publicUrl") === publicUrl &&
         field(field(publishedRead.body, "page"), "publicUrl") === publicUrl &&
         firstUpload?.call === "publish" &&
@@ -25983,7 +26318,7 @@ try {
         readdirSync(artifactFolder).length === 0 &&
         !JSON.stringify(publishedRead.body).includes(secret) &&
         dashboardPagesStore.getSnapshot().pages.find((page) => page.id === "page-1")?.published?.siteId === "site-1",
-      [summary(published), summary(publishedRead), firstUpload?.html.slice(0, 400)],
+      [secretRefused, summary(published), summary(publishedRead), firstUpload?.html.slice(0, 400)],
     );
 
     const beforeAgentChange = siteCalls.length;

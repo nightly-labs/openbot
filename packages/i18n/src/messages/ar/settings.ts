@@ -893,6 +893,7 @@ export const messages = {
   "settings.voice.apiKey.remove": "إزالة المفتاح",
   "settings.voice.apiKey.saveFailed": "تعذّر حفظ مفتاح API. حاول مرة أخرى.",
   "settings.voice.apiKey.removeFailed": "تعذّرت إزالة مفتاح API. حاول مرة أخرى.",
+  "settings.voice.speech.serverVoice": "يُنشئ خادم الصوت لديك الردود المنطوقة.",
   "settings.voice.speech.section": "الردود المنطوقة",
   "settings.voice.speech.model.description": "يقرأ الردود بصوت عالٍ على هذا الحاسوب، في 31 لغة.",
   "settings.voice.speech.model.kokoro.description":
@@ -943,6 +944,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "عرض اختصارات لوحة المفاتيح",
   "settings.shortcuts.command.openSettings": "فتح الإعدادات",
   "settings.shortcuts.command.stopAllAgents": "إيقاف كل الوكلاء",
+  "settings.shortcuts.command.switchAgent": "تبديل الوكيل",
   "settings.shortcuts.command.switchServer": "تبديل الخادم",
   "settings.shortcuts.command.zoom": "التكبير",
   "settings.shortcuts.refused.invalid": "أضف مفتاح تعديل",

@@ -887,6 +887,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "키보드 단축키 보기",
   "settings.shortcuts.command.openSettings": "설정 열기",
   "settings.shortcuts.command.stopAllAgents": "모든 에이전트 중지",
+  "settings.shortcuts.command.switchAgent": "에이전트 전환",
   "settings.shortcuts.command.switchServer": "서버 전환",
   "settings.shortcuts.command.zoom": "확대/축소",
   "settings.shortcuts.refused.invalid": "보조 키를 추가하세요",

@@ -925,6 +925,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "Afficher les raccourcis clavier",
   "settings.shortcuts.command.openSettings": "Ouvrir les réglages",
   "settings.shortcuts.command.stopAllAgents": "Arrêter tous les agents",
+  "settings.shortcuts.command.switchAgent": "Changer d’agent",
   "settings.shortcuts.command.switchServer": "Changer de serveur",
   "settings.shortcuts.command.zoom": "Zoom",
   "settings.shortcuts.refused.invalid": "Ajoutez une touche de modification",

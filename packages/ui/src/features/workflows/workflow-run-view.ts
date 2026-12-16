@@ -1,9 +1,17 @@
-import type { WorkflowRunDetail, WorkflowRunStatus, WorkflowStep, WorkflowStepStatus } from "@openbot/contracts/ipc";
+import type {
+  WorkflowQueuedEvent,
+  WorkflowRunDetail,
+  WorkflowRunStatus,
+  WorkflowStep,
+  WorkflowStepStatus,
+} from "@openbot/contracts/ipc";
 
 export interface WorkflowRunView {
   runs: readonly WorkflowRunDetail[];
   soloSteps: readonly WorkflowStep[];
   nextBefore: string | null;
+  queued?: readonly WorkflowQueuedEvent[];
+  queuedTotal?: number;
 }
 
 export const EMPTY_WORKFLOW_RUN_VIEW: WorkflowRunView = { runs: [], soloSteps: [], nextBefore: null };

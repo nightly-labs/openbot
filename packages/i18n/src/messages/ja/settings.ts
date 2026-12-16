@@ -902,6 +902,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "キーボードショートカットを表示",
   "settings.shortcuts.command.openSettings": "設定を開く",
   "settings.shortcuts.command.stopAllAgents": "すべてのエージェントを停止",
+  "settings.shortcuts.command.switchAgent": "エージェントを切り替え",
   "settings.shortcuts.command.switchServer": "サーバーを切り替え",
   "settings.shortcuts.command.zoom": "ズーム",
   "settings.shortcuts.refused.invalid": "修飾キーを追加してください",

@@ -863,6 +863,7 @@ export const messages = defineMessages("settings", {
   "settings.voice.speech.model.xai.description":
     "Sends the reply text to xAI. Uses your own API key, and xAI bills each use.",
   "settings.voice.speech.serverSpeaks": "Your voice server reads replies aloud now.",
+  "settings.voice.speech.serverVoice": "Your voice server makes spoken replies.",
   "settings.voice.speech.section": "Spoken replies",
   "settings.voice.speech.model.description": "Reads replies aloud on this computer, in 31 languages.",
   "settings.voice.speech.model.kokoro.description":
@@ -915,6 +916,7 @@ export const messages = defineMessages("settings", {
   "settings.shortcuts.command.showShortcuts": "Show keyboard shortcuts",
   "settings.shortcuts.command.openSettings": "Open settings",
   "settings.shortcuts.command.stopAllAgents": "Stop all agents",
+  "settings.shortcuts.command.switchAgent": "Switch agent",
   "settings.shortcuts.command.switchServer": "Switch server",
   "settings.shortcuts.command.zoom": "Zoom",
   "settings.shortcuts.refused.invalid": "Add a modifier key",

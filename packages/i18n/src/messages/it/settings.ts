@@ -921,6 +921,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "Mostra le scorciatoie da tastiera",
   "settings.shortcuts.command.openSettings": "Apri le impostazioni",
   "settings.shortcuts.command.stopAllAgents": "Ferma tutti gli agenti",
+  "settings.shortcuts.command.switchAgent": "Cambia agente",
   "settings.shortcuts.command.switchServer": "Cambia server",
   "settings.shortcuts.command.zoom": "Zoom",
   "settings.shortcuts.refused.invalid": "Aggiungi un tasto modificatore",

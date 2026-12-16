@@ -947,6 +947,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "Pokaż skróty klawiszowe",
   "settings.shortcuts.command.openSettings": "Otwórz ustawienia",
   "settings.shortcuts.command.stopAllAgents": "Zatrzymaj wszystkich agentów",
+  "settings.shortcuts.command.switchAgent": "Przełącz agenta",
   "settings.shortcuts.command.switchServer": "Przełącz serwer",
   "settings.shortcuts.command.zoom": "Powiększenie",
   "settings.shortcuts.refused.invalid": "Dodaj klawisz modyfikujący",

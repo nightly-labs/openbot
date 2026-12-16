@@ -854,6 +854,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "显示键盘快捷键",
   "settings.shortcuts.command.openSettings": "打开设置",
   "settings.shortcuts.command.stopAllAgents": "停止所有助手",
+  "settings.shortcuts.command.switchAgent": "切换智能体",
   "settings.shortcuts.command.switchServer": "切换服务器",
   "settings.shortcuts.command.zoom": "缩放",
   "settings.shortcuts.refused.invalid": "请添加修饰键",

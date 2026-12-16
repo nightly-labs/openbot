@@ -12,17 +12,28 @@ import {
   ROUTINE_CALENDAR_ROUTES,
   ROUTINE_CALENDAR_TOO_LARGE,
 } from "@openbot/contracts/team-protocol/routine-calendar-v1";
+import {
+  encodeRoutineCalendarWorkflowsWire,
+  ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY,
+  ROUTINE_CALENDAR_WORKFLOWS_ROUTES,
+  ROUTINE_CALENDAR_WORKFLOWS_TOO_LARGE,
+} from "@openbot/contracts/team-protocol/routine-calendar-workflows-v1";
 import { sourceText } from "@openbot/i18n/source";
-import { buildRoutineCalendar, type RoutineCalendarSource } from "@openbot/team-client/routine-calendar";
+import {
+  buildRoutineCalendar,
+  buildWorkflowCalendar,
+  type RoutineCalendarSource,
+} from "@openbot/team-client/routine-calendar";
 import { Effect } from "effect";
 import type { ChannelService } from "../../backend/channel-service";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { parseRoutineCalendar } from "../ipc/agent-inputs";
-import type { TeamApiAgents } from "./dependencies";
+import type { TeamApiAgents, TeamApiWorkflows } from "./dependencies";
 import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
 import { readJson, WEBRTC_FRAME_BODY_BUDGET } from "./request-helpers";
 import { seesChannel } from "./route-channels";
+import { runWorkflowEffect, visibleWorkflowIds } from "./workflow-visibility";
 
 export type RoutineCalendarAgents = Pick<
   TeamApiAgents,
@@ -79,6 +90,30 @@ export async function routeRoutineCalendar(
   return json(
     200,
     Buffer.byteLength(JSON.stringify(wire)) <= WEBRTC_FRAME_BODY_BUDGET ? wire : ROUTINE_CALENDAR_TOO_LARGE,
+  );
+}
+
+export async function routeRoutineCalendarWorkflows(
+  context: TeamApiRequestContext,
+  workflows: Pick<TeamApiWorkflows, "get" | "listWithGraphs" | "scheduledTriggers"> | undefined,
+  agents: Pick<TeamApiAgents, "listAgents">,
+  hiddenAgentIds: ReadonlySet<string>,
+): Promise<RouteOutcome> {
+  const { method, url, capabilities, request, json } = context;
+  if (method !== "POST" || url.pathname !== ROUTINE_CALENDAR_WORKFLOWS_ROUTES.workflows) return "unmatched";
+  if (!workflows || !capabilities.has(ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY))
+    throw new HttpError(400, sourceText("error.team.routineCalendarUnsupported"));
+  const input = calendarRequest(await readJson(request));
+  const visible = await visibleWorkflowIds(context, workflows, agents, hiddenAgentIds);
+  const triggers = (await runWorkflowEffect(workflows.scheduledTriggers())).filter((trigger) =>
+    visible.has(trigger.workflowId),
+  );
+  const wire = encodeRoutineCalendarWorkflowsWire(
+    buildWorkflowCalendar(triggers, { from: input.from, to: input.to }, new Date(), input.upcomingRunLimit),
+  );
+  return json(
+    200,
+    Buffer.byteLength(JSON.stringify(wire)) <= WEBRTC_FRAME_BODY_BUDGET ? wire : ROUTINE_CALENDAR_WORKFLOWS_TOO_LARGE,
   );
 }
 
