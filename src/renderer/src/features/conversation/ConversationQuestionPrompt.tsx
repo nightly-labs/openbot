@@ -20,6 +20,7 @@ export function ConversationQuestionPrompt(props: {
     keepUnsentPromptAnswer,
     keepTypedPromptAnswers,
     typedPromptAnswersOfOpenPrompt,
+    beginPromptAnswerSubmit,
   } = useConversationViewScope();
   let cachedPrompt: { key: string; prompt: NonNullable<ConversationProps["prompt"]> } | null = null;
   const promptKey = (prompt: NonNullable<ConversationProps["prompt"]>) =>
@@ -50,7 +51,18 @@ export function ConversationQuestionPrompt(props: {
         const presentResolution = () =>
           view.onPromptResolutionPresented?.(entry.prompt.agentId, entry.prompt.turnId, entry.prompt.requestId);
         const keepDrafts = (drafts: Record<string, string> | undefined) => {
-          if (keyedPrompt() === entry) keepTypedPromptAnswers(drafts);
+          if (drafts === undefined || keyedPrompt() === entry) keepTypedPromptAnswers(drafts, entry.key);
+        };
+        const submitAnswer = async (answers: Record<string, string[]>, options?: PromptAnswerOptions) => {
+          const finish = beginPromptAnswerSubmit(entry.key);
+          try {
+            const accepted = await answer(answers, options);
+            finish(accepted);
+            return accepted;
+          } catch (error) {
+            finish(false);
+            throw error;
+          }
         };
         return (
           <Loading>
@@ -64,7 +76,7 @@ export function ConversationQuestionPrompt(props: {
                   drafts={typedPromptAnswersOfOpenPrompt()}
                   onDraftsChange={keepDrafts}
                   sendShortcut={deviceSendShortcut(view.platform)}
-                  onSubmit={answer}
+                  onSubmit={submitAnswer}
                   onResolutionPresented={presentResolution}
                   onOpenLink={(url) => void openExternalMessageUrl(url)}
                 />
@@ -78,7 +90,7 @@ export function ConversationQuestionPrompt(props: {
                   onSelectAgent={view.onSelectAgent}
                   onOpenLink={(url) => void openExternalMessageUrl(url)}
                   elementRef={(element) => props.elementRef?.(element)}
-                  onAnswer={answer}
+                  onAnswer={submitAnswer}
                   canEditPreview={serverSupportsCapability(view.server, UI_BLOCK_PREVIEW_EDIT_CAPABILITY)}
                   onUnsentPreviewChange={keepUnsentPromptAnswer}
                   onUnsavedKeyChange={props.onUnsavedKeyChange}

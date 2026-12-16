@@ -398,6 +398,7 @@ export function AgentEventBridge() {
             pending?.type === "browser-takeover-requested" ||
             (pending?.type === "prompt" &&
               (pending.detached ||
+                pending.turnId !== event.turnId ||
                 activeServerId() !== LOCAL_SERVER_ID ||
                 promptRequestKey(pending.turnId, pending.requestId) === submittedRequestKey))
           ) {

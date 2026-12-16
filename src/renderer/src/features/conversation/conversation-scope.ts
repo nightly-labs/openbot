@@ -101,6 +101,7 @@ import { createThreadComposerActions } from "./stores/thread-composer-actions";
 import { createThreadQueue } from "./stores/thread-queue-edit";
 import { createVoiceConversation } from "./stores/voice-conversation-store";
 import { createVoiceStore } from "./stores/voice-store";
+import { UnsentPromptDraftTracker } from "./unsent-prompt-drafts";
 import { claimVoiceLanguageNotice } from "./voice-language-notice";
 import { voiceStopNoticeText } from "./voice-status";
 
@@ -1451,37 +1452,39 @@ export function createConversationViewScope(props: ConversationProps) {
   };
   const composerHasText = () => Boolean(currentDraft().text.trim() || voiceLiveText().trim());
   const [draftHeldPromptKey, setDraftHeldPromptKey] = createSignal<string | null>(null);
-  let unsentPromptAnswer: { chat: string; key: string; text: string } | undefined;
-  const typedPromptAnswers = new Map<string, Record<string, string>>();
-  const typedPromptAnswersKey = () => {
-    const key = openPromptKey();
-    return key === null ? null : JSON.stringify([openChatKey(), key]);
+  const promptDrafts = new UnsentPromptDraftTracker();
+  const rescueDraftText = (target: ConversationTarget, text: string, holdKey: string | null) => {
+    const draftKey = composerDraftKey(target);
+    setDrafts((current) => ({
+      ...current,
+      [draftKey]: appendDraftText(current[draftKey] ?? EMPTY_DRAFT, text),
+    }));
+    if (holdKey !== null) setDraftHeldPromptKey(holdKey);
   };
-  const keepTypedPromptAnswers = (drafts: Record<string, string> | undefined) => {
-    const key = typedPromptAnswersKey();
-    if (key === null) return;
-    if (drafts) typedPromptAnswers.set(key, drafts);
-    else typedPromptAnswers.delete(key);
+  const keepTypedPromptAnswers = (drafts: Record<string, string> | undefined, promptKey = openPromptKey()) => {
+    promptDrafts.keepTyped(openChatKey(), promptKey, drafts);
   };
-  const typedPromptAnswersOfOpenPrompt = () => {
-    const key = typedPromptAnswersKey();
-    return key === null ? undefined : typedPromptAnswers.get(key);
-  };
+  const typedPromptAnswersOfOpenPrompt = () => promptDrafts.typedOf(openChatKey(), openPromptKey());
   const keepUnsentPromptAnswer = (text: string | undefined) => {
-    const key = openPromptKey();
-    unsentPromptAnswer = text === undefined || key === null ? undefined : { chat: openChatKey(), key, text };
+    promptDrafts.keepPreview(openChatKey(), openPromptKey(), text);
+  };
+  const beginPromptAnswerSubmit = (promptKey: string) => {
+    const chat = openChatKey();
+    const target = currentConversationTarget(props);
+    const finish = promptDrafts.beginSubmit(chat, promptKey);
+    return (accepted: boolean) => {
+      const currentChat = openChatKey();
+      const rescued = finish(accepted, currentChat === chat ? openPromptKey() : promptKey);
+      if (rescued && target) rescueDraftText(target, rescued, currentChat === chat ? openPromptKey() : null);
+    };
   };
   createEffect(
     () => ({ chat: openChatKey(), key: openPromptKey(), target: currentConversationTarget(props) }),
     ({ chat, key, target }) => {
-      const unsent = unsentPromptAnswer;
-      if (!unsent || unsent.chat !== chat || unsent.key === key || !target) return;
-      unsentPromptAnswer = undefined;
-      const draftKey = composerDraftKey(target);
-      setDrafts((current) => ({
-        ...current,
-        [draftKey]: appendDraftText(current[draftKey] ?? EMPTY_DRAFT, unsent.text),
-      }));
+      if (!target) return;
+      const resolution = promptDrafts.syncOpenPrompt(chat, key);
+      if (!resolution) return;
+      rescueDraftText(target, resolution.text, resolution.holdNewPrompt ? key : null);
     },
   );
   let lastOpenPrompt: { chat: string; key: string | null } | undefined;
@@ -3377,6 +3380,7 @@ export function createConversationViewScope(props: ConversationProps) {
     keepUnsentPromptAnswer,
     keepTypedPromptAnswers,
     typedPromptAnswersOfOpenPrompt,
+    beginPromptAnswerSubmit,
     keepUnsavedKey,
     handleRoutineSettingsRequest,
     setShowComposerActions,
