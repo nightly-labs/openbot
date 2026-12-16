@@ -410,6 +410,8 @@ export const messages = {
     "OpenBot no pudo iniciar su conexión local de inicio de sesión para este servidor. Reinicia OpenBot y vuelve a intentarlo.",
   "error.backend.mcpOAuthSignInNeeded":
     "El inicio de sesión en este servidor MCP ha terminado. El usuario debe volver a iniciar sesión en OpenBot.",
+  "error.backend.mcpOAuthScopeUnavailable":
+    "El servidor MCP necesita más acceso para esta solicitud del que puede dar el inicio de sesión de Google de OpenBot. El inicio de sesión se mantiene para las otras herramientas, y un nuevo inicio de sesión no puede dar este acceso. El usuario puede hacer esta acción en la propia app, por ejemplo en su página web, o guardar su propia app de inicio de sesión para este servidor en OpenBot.",
   "error.backend.mcpServerUnreachable": "OpenBot no pudo conectar con el servidor. Revisa la URL y tu red.",
   "error.backend.mcpServerCertificateUntrusted":
     "OpenBot no confía en el certificado de seguridad de este servidor. Asegúrate de que el ordenador que ejecuta OpenBot confíe en él. Si lo marcaste como de confianza después de abrir OpenBot, cierra OpenBot en ese ordenador y vuelve a abrirlo.",

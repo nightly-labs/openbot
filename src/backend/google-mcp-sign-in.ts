@@ -44,6 +44,14 @@ export interface GoogleSignIn {
   usage: GoogleMcpUsage;
 }
 
+export function scopesWithin(scope: string, allowed: string): string {
+  const permitted = new Set(allowed.split(/\s+/));
+  return scope
+    .split(/\s+/)
+    .filter((name) => permitted.has(name))
+    .join(" ");
+}
+
 export function isGoogleSignInApp(resource: string, app: { clientSecret?: string | undefined }): boolean {
   return Object.hasOwn(GOOGLE_MCP_SCOPES, resource) && app.clientSecret === undefined;
 }
