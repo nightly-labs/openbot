@@ -2644,7 +2644,7 @@ export class AttentionRegistry {
           connected: true,
           logins,
           unreadable,
-          next: `OpenBot could not read the saved logins of ${unreadable.join(", ")}, so this list can be incomplete. Tell the user which of them could not be read. ${CONNECT_PASSWORD_MANAGER} Use a listed login only when it is the account for the task; else use submit_secret without loginId.`,
+          next: `OpenBot could not read the saved logins of ${unreadable.join(", ")}, so this list can be incomplete. Tell the user which of them could not be read: the page of each password manager in Marketplace shows what to do. Use a listed login only when it is the account for the task; else use submit_secret without loginId.`,
         }
       : logins === null
         ? {
