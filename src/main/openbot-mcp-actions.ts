@@ -49,7 +49,7 @@ export interface McpActionHost {
     | "listTables"
   >;
   workflows: Pick<TeamApiWorkflows, "startRun" | "run" | "runs" | "workflowOf" | "stopRun" | "setPaused">;
-  workflowStore: Pick<WorkflowStore, "detail">;
+  workflowStore: Pick<WorkflowStore, "detail" | "list">;
   team: Pick<HostService, "listMembers" | "updateMember">;
   update: () => Pick<RequestedUpdate, "snapshot" | "requestWhenIdle" | "cancel">;
   routineAnswer: (run: RoutineRun) => string | null;
@@ -58,7 +58,7 @@ export interface McpActionHost {
   dashboard: Pick<DashboardService, "snapshot" | "change" | "forAgents">;
   instructions: Pick<AgentInstructionsFiles, "read" | "save">;
   tables: Pick<AgentTables, "query" | "execute">;
-  crm: Pick<TeamApiCrm, "customersByIds" | "settings" | "apply">;
+  crm: Pick<TeamApiCrm, "customers" | "customersByIds" | "settings" | "apply">;
 }
 
 const id = z.string().min(1).max(INPUT_LIMITS.identifier);
@@ -98,7 +98,9 @@ function workflowToolName(workflowId: string) {
 
 export function registerMcpActions(host: McpActionHost, { grant, sender, register }: McpActionContext) {
   const { agents, workflows, workflowStore, team, library, dashboard, tables, crm } = host;
-  const resources = new Set(grant.resourceIds);
+  const linked = grant.peerHostId !== undefined;
+  const selected = new Set(grant.resourceIds);
+  const resources = { has: (id: string) => linked || selected.has(id) };
   const visibleAgents = () => agents.listAgents().filter((item) => permitsMcpTasks(grant, item));
   const requireAgent = (agentId: string) => {
     const target = visibleAgents().find((item) => item.id === agentId);
@@ -217,7 +219,8 @@ export function registerMcpActions(host: McpActionHost, { grant, sender, registe
 
   const visibleWorkflows = () => {
     const ids = new Set(visibleAgents().map((item) => item.id));
-    return [...resources].flatMap((workflowId) => {
+    const workflowIds = linked ? workflowStore.list().map((item) => item.id) : [...selected];
+    return workflowIds.flatMap((workflowId) => {
       const detail = workflowStore.detail(workflowId);
       if (!detail || detail.needsNewerApp || !graphAgentIds(detail.graph).every((target) => ids.has(target))) return [];
       return [{ ...detail.summary, revision: detail.revision, tool: workflowToolName(workflowId) }];
@@ -425,7 +428,8 @@ export function registerMcpActions(host: McpActionHost, { grant, sender, registe
   };
   register("channels", "list_channels", "List shared channels and their agents.", {}, false, () =>
     mcpSync(() => {
-      const channels = agents.channels.store.summaries(sender.id, [...resources]);
+      const channelIds = linked ? agents.channels.store.ids() : [...selected];
+      const channels = agents.channels.store.summaries(sender.id, channelIds);
       return {
         channels: channels
           .filter(allowedChannel)
@@ -813,8 +817,8 @@ export function registerMcpActions(host: McpActionHost, { grant, sender, registe
   );
   register("crm", "list_customers", "List shared CRM customer names and statuses.", {}, false, () =>
     Effect.gen(function* () {
-      if (!(yield* crm.settings()).enabled || !resources.size) return { customers: [] };
-      const customers = yield* crm.customersByIds([...resources]);
+      if (!(yield* crm.settings()).enabled || (!linked && !selected.size)) return { customers: [] };
+      const customers = linked ? (yield* crm.customers({})).customers : yield* crm.customersByIds([...selected]);
       const ids = new Set(visibleAgents().map((item) => item.id));
       return {
         customers: customers

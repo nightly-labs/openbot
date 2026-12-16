@@ -48,7 +48,7 @@ export function actionFixture(agents: AgentService, tables: AgentTables): McpAct
       stopRun: unexpected,
       setPaused: unexpected,
     },
-    workflowStore: { detail: unexpected },
+    workflowStore: { detail: unexpected, list: unexpected },
     team: { listMembers: unexpected, updateMember: unexpected },
     update: unexpected,
     routineAnswer: unexpected,
@@ -57,7 +57,7 @@ export function actionFixture(agents: AgentService, tables: AgentTables): McpAct
     dashboard: { snapshot: unexpected, change: unexpected, forAgents: unexpected },
     instructions: createAgentInstructionsFiles(agents),
     tables,
-    crm: { customersByIds: unexpected, settings: unexpected, apply: unexpected },
+    crm: { customers: unexpected, customersByIds: unexpected, settings: unexpected, apply: unexpected },
   };
 }
 
