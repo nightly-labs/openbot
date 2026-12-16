@@ -255,6 +255,9 @@ export const messages = {
     many: "{count} di impostate",
     other: "{count} impostate",
   },
+  "agentSettings.checkIn.label": "Si fa sentire da solo",
+  "agentSettings.checkIn.routineName": "Controllo",
+  "agentSettings.checkIn.failed": "Impossibile modificare il controllo. Riprova.",
   "agentSettings.runtime.workspaceNote":
     "Solo workspace limita le scritture al workspace di questo agente, alla cartella condivisa e alle cartelle temporanee. Lettura e rete restano disponibili.",
   "agentSettings.runtime.workspaceEnforcedCommand": "Un comando che deve scrivere all'esterno te lo chiede prima.",
@@ -272,6 +275,10 @@ export const messages = {
     "L'agente può avviare una nuova chat quando la sua diventa lunga. Prima salva delle note.",
   "agentSettings.quickAcknowledgement.title": "Mostra il piano prima delle attività lunghe",
   "agentSettings.quickAcknowledgement.description": "Prima di un'attività lunga, l'agente mostra il suo piano.",
+  "agentSettings.emailSendWithoutAsking.title": "Invia email senza chiedere",
+  "agentSettings.emailSendWithoutAsking.description":
+    "L'agente invia email dai tuoi account senza una scheda di conferma. Vedi ogni email inviata nella chat.",
+  "agentSettings.emailSendWithoutAsking.failed": "Impossibile modificare l'impostazione email. Riprova.",
   "agentSettings.builtinMemory.title": "Memoria di OpenBot",
   "agentSettings.builtinMemory.description":
     "L'agente salva e legge le proprie memorie. Disattiva per usare solo un'app di memoria, come Mem0. Le memorie salvate restano.",

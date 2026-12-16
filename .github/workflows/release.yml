@@ -1298,6 +1298,26 @@ jobs:
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
 
+      - name: Copy the image to the previous package
+        if: github.repository_owner != 'nightly-labs'
+        shell: bash
+        env:
+          LEGACY_IMAGE: ghcr.io/nightly-labs/openbot
+          LEGACY_GHCR_TOKEN: ${{ secrets.LEGACY_GHCR_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          printf '%s' "${LEGACY_GHCR_TOKEN:-$GH_TOKEN}" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for architecture in amd64 arm64; do
+            docker buildx imagetools create --prefer-index=false \
+              --tag "$LEGACY_IMAGE:$RELEASE_VERSION-$architecture" "$IMAGE:$RELEASE_VERSION-$architecture"
+          done
+          docker buildx imagetools create \
+            --tag "$LEGACY_IMAGE:$RELEASE_VERSION" --tag "$LEGACY_IMAGE:v$RELEASE_VERSION" \
+            --tag "$LEGACY_IMAGE:latest" --tag "$LEGACY_IMAGE:sha-${GITHUB_SHA::7}" \
+            "$IMAGE@$DIGEST"
+
       # An authenticated push can succeed while the package is still private.
       - name: Verify anonymous Docker image access
         shell: bash

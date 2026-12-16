@@ -94,6 +94,17 @@ export function PlanLimitRing({
         ) : null}
         <G mask={cutout ? `url(#${maskId})` : undefined}>
           <G rotation={-90} origin={`${center}, ${center}`}>
+            {row.unavailable ? (
+              <Circle
+                cx={center}
+                cy={center}
+                r={outer}
+                stroke={track}
+                strokeOpacity={0.15}
+                strokeWidth={stroke}
+                fill="none"
+              />
+            ) : null}
             {windows.map((window, index) => {
               const radius = outer - index * spacing;
               return (

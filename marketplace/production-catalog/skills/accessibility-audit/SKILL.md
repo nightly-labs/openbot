@@ -55,6 +55,7 @@ Accessibility audit — <address> — <date and time> — task: <main task>
 Result: <n> blockers, <n> serious, <n> minor. This is not a conformance statement.
 
 | # | Severity | WCAG | Where | Finding | Evidence | Fix |
+| --- | --- | --- | --- | --- | --- | --- |
 | 1 | Blocker | 2.1.2 | Date picker | Tab cannot leave the picker | Screenshot 3; focus stays on day 14 | Close on Escape; return focus to the field |
 | 2 | Serious | 1.4.3 | Help text | Grey text 3.5:1 | #8a8a8a on #ffffff | Use #6b6b6b (5.3:1) |
 

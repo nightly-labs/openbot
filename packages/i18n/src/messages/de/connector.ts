@@ -494,11 +494,13 @@ export const messages = {
   "connector.whatsapp.groupAdded": "Hinzugefügt",
   "connector.whatsapp.requestsTitle": "Anfragen für {number}",
   "connector.whatsapp.requestsDescription":
-    "Diese Personen haben an die Nummer geschrieben und einen Code bekommen. Genehmige eine Person nur, wenn sie dir denselben Code gegeben hat.",
+    "Diese Personen haben an die Nummer geschrieben und einen Code bekommen. Genehmige eine Person nur, wenn sie dir denselben Code gegeben hat. Wenn du eine Anfrage ablehnst, kann die Person erneut schreiben und bekommt einen neuen Code.",
   "connector.whatsapp.requestsEmpty": "Keine Anfragen.",
   "connector.whatsapp.requestDetail": "Code {code} · {number}",
   "connector.whatsapp.approve": "Genehmigen",
   "connector.whatsapp.deny": "Ablehnen",
+  "connector.whatsapp.deniedToast": "Anfrage von {name} abgelehnt",
+  "connector.whatsapp.deniedToastDetail": "Wenn diese Person erneut schreibt, erscheint hier eine neue Anfrage.",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "Teile einen eigenen 1Password-Tresor über ein Dienstkonto mit OpenBot. So können sich Agenten im OpenBot-Browser auf Websites anmelden.",

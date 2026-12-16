@@ -11,32 +11,30 @@
   min-height: 0;
 }
 
-@media (min-width: 721px) {
-  .app-frame-edge > .window-page > .library-panel {
-    grid-template-rows: var(--left-header-height) minmax(0, 1fr);
-  }
+.app-frame-edge-layout > .window-page > .library-panel {
+  grid-template-rows: var(--left-header-height) minmax(0, 1fr);
+}
 
-  .app-frame-edge > .window-page > .library-panel > * {
-    grid-row: 2;
-    pointer-events: auto;
-  }
+.app-frame-edge-layout > .window-page > .library-panel > * {
+  grid-row: 2;
+  pointer-events: auto;
+}
 
-  .app-frame-edge > .window-page > .library-panel > .library-panel-content[data-folders] {
-    --library-head-height: var(--left-header-height);
-    --library-side-row: 2;
+.app-frame-edge-layout > .window-page > .library-panel > .library-panel-content[data-folders] {
+  --library-head-height: var(--left-header-height);
+  --library-side-row: 2;
 
-    grid-row: 1 / -1;
-    pointer-events: none;
-  }
+  grid-row: 1 / -1;
+  pointer-events: none;
+}
 
-  .app-frame-edge
-    > .window-page
-    > .library-panel
-    > .library-panel-content[data-folders]
-    :is(.library-side, .library-frame, .library-path, .library-path-tools) {
-    pointer-events: auto;
-    -webkit-app-region: no-drag;
-  }
+.app-frame-edge-layout
+  > .window-page
+  > .library-panel
+  > .library-panel-content[data-folders]
+  :is(.library-side, .library-frame, .library-path, .library-path-tools) {
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
 }
 
 .library-panel-content[inert] {

@@ -1,4 +1,10 @@
-import { isScreenAskChat, isScreenAskDraft, isScreenAskReplies, isScreenAskWorkspace } from "@openbot/contracts/ipc";
+import {
+  isScreenAskChat,
+  isScreenAskDraft,
+  isScreenAskReplies,
+  isScreenAskShortcut,
+  isScreenAskWorkspace,
+} from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { IpcMainInvokeEvent } from "electron";
 import type { ScreenAskWindowController } from "../screen-ask-window";
@@ -10,6 +16,7 @@ export interface ScreenAskIpcDependencies {
     ScreenAskWindowController,
     | "rendererId"
     | "configure"
+    | "previewShortcut"
     | "open"
     | "takeSnapshot"
     | "ready"
@@ -53,6 +60,14 @@ export function screenAskIpcHandlers({
           throw new Error("Invalid screen selection workspace.");
         },
         (_event, workspace) => screenAsk.configure(workspace),
+      ),
+      previewShortcut: authorizedHandler(
+        fromSelection,
+        (value) => {
+          if (value === null || isScreenAskShortcut(value)) return value;
+          throw new Error("Invalid screen selection shortcut.");
+        },
+        (_event, shortcut) => screenAsk.previewShortcut(shortcut),
       ),
       open: authorizedHandler(fromLauncher, parseChatWindowTarget, (_event, target) => screenAsk.open(target)),
       takeSnapshot: eventHandler((event) => {

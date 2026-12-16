@@ -302,6 +302,7 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "Nazwy nagłówków nie mogą zawierać spacji ani symboli, takich jak : ( ) /. Użyj nazwy takiej jak Authorization, a klucz lub token wpisz w polu Wartość.",
   "error.backend.mcpServerNoAnswer": "Serwer nie odpowiedział w ciągu {seconds} s.",
+  "error.backend.mcpServerNoAnswerWithOutput": "Serwer nie odpowiedział w ciągu {seconds} s. Napisał: {detail}",
   "error.backend.mcpSignInNotAccepted": "Serwer nie zaakceptował tego logowania.",
   "error.backend.mcpSignInGrantRefused":
     "Serwer nie zaakceptował logowania. Zaloguj się ponownie. Jeśli problem nie ustąpi, sprawdź, czy Twoje konto jest w tej samej witrynie lub regionie co ta aplikacja.",
@@ -431,6 +432,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "Tego folderu nie można tam przenieść.",
   "error.backend.dashboardCardLimit": "Pulpit może mieć tylko {limit} kart.",
   "error.backend.dashboardCardGone": "Karta nie istnieje lub została już usunięta.",
+  "error.backend.customWidgetLimit": "Limit widżetów ekranu głównego na tym serwerze to {limit}.",
+  "error.backend.customWidgetGone": "Widżet nie istnieje lub został już usunięty.",
+  "error.backend.customWidgetPictureGone": "Obraz widżetu nie istnieje lub został już zastąpiony.",
   "error.backend.dashboardCardSize": "Karta nie może mieć tego rozmiaru.",
   "error.backend.dashboardChart": "Wykres na karcie jest nieprawidłowy.",
   "error.backend.dashboardContent": "Tytuł lub treść karty jest pusta albo za długa.",

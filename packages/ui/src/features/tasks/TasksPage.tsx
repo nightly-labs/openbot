@@ -433,7 +433,7 @@ function TasksSidePanel(props: {
         });
         onSettled(() => {
           const closeOnEscape = (event: KeyboardEvent) => {
-            if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+            if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || view.closing) return;
             const target = event.target instanceof Element ? event.target : null;
             if (target?.closest("[role=dialog], [role=alertdialog], [role=menu], [role=listbox]")) return;
             if (
@@ -455,6 +455,7 @@ function TasksSidePanel(props: {
             class="tasks-page-side"
             style={{ "--tasks-page-side-width": `${width()}px` }}
             data-closing={view.closing ? "" : undefined}
+            inert={props.taskId === null}
             onTransitionEnd={(event) => {
               if (event.target === event.currentTarget && event.propertyName === "flex-basis" && view.closing) {
                 finishClose();

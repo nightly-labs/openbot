@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -109,9 +110,12 @@ async function run(alertUrl: string | undefined) {
       planChanged: () => Effect.void,
       licenseChanged: () => Effect.void,
       schedule: (effect) => work.push(Effect.runPromise(effect)),
+      now: () => clock.now,
       fetch: async (input, init) => {
         if (input === ALERT_URL) {
-          alerts.push(String(JSON.parse(String(init.body)).content));
+          const message = JSON.parse(String(init.body));
+          assert.deepEqual(message.allowed_mentions, { parse: [] });
+          alerts.push(String(message.content));
           return new Response(null, { status: 204 });
         }
         const url = new URL(input);
@@ -136,7 +140,7 @@ async function run(alertUrl: string | undefined) {
   let sent = 0;
   const deliver = async (type: string, object: { id: string; [key: string]: unknown }, eventId?: string) => {
     sent += 1;
-    const created = Math.floor(Date.now() / 1000);
+    const created = Math.floor(clock.now / 1000);
     const payload = JSON.stringify({ id: eventId ?? `evt_${sent}`, type, created, data: { object } });
     const signature = createHmac("sha256", WEBHOOK_SECRET).update(`${created}.${payload}`).digest("hex");
     await Effect.runPromise(billing.handleWebhook(payload, `t=${created},v1=${signature}`));

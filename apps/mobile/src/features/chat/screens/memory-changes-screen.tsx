@@ -2,14 +2,10 @@ import type { ConversationMemoryChange, ConversationMemoryChangeAction } from "@
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import type { LucideIcon } from "lucide-react-native";
-import BookmarkPlus from "lucide-react-native/icons/bookmark-plus";
-import BookmarkX from "lucide-react-native/icons/bookmark-x";
-import CircleSlash from "lucide-react-native/icons/circle-slash";
-import Pencil from "lucide-react-native/icons/pencil";
 import { View } from "react-native";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { useText } from "@/shared/lib/text";
+import { BookmarkPlus, BookmarkX, CircleSlash, type OpenBotIcon, Pencil } from "@/shared/ui/icons";
 import { memoryChangesSummary } from "../components/chat-memory-changes";
 import { type SubagentColors, useSubagentColors } from "../components/chat-subagents";
 import { firstParam, useConversationMessage } from "../components/use-conversation-message";
@@ -23,7 +19,7 @@ const ACTION_LABELS = {
   notChanged: "mobile.chat.memory.action.notChanged",
 } as const satisfies Record<ConversationMemoryChangeAction, MobileTextKey>;
 
-const ACTION_ICONS: Record<ConversationMemoryChangeAction, LucideIcon> = {
+const ACTION_ICONS: Record<ConversationMemoryChangeAction, OpenBotIcon> = {
   saved: BookmarkPlus,
   updated: Pencil,
   forgotten: BookmarkX,

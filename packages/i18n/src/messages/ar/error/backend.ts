@@ -280,6 +280,7 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "لا يمكن أن تحتوي أسماء الترويسات على مسافات أو رموز مثل : ( ) /. استخدم اسمًا مثل Authorization، وضع المفتاح أو الرمز المميز في القيمة.",
   "error.backend.mcpServerNoAnswer": "لم يُجب الخادم خلال {seconds} ثانية.",
+  "error.backend.mcpServerNoAnswerWithOutput": "لم يُجب الخادم خلال {seconds} ثانية. كتب: {detail}",
   "error.backend.mcpSignInNotAccepted": "لم يقبل الخادم تسجيل الدخول هذا.",
   "error.backend.mcpSignInGrantRefused":
     "لم يقبل الخادم تسجيل الدخول. سجّل الدخول مرة أخرى. إذا استمرت المشكلة، فتأكد من أن حسابك على نفس الموقع أو المنطقة التي يستخدمها هذا التطبيق.",
@@ -404,6 +405,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "لا يمكن نقل هذا المجلد إلى هناك.",
   "error.backend.dashboardCardLimit": "يمكن أن تحتوي لوحة المعلومات على {limit} بطاقة فقط.",
   "error.backend.dashboardCardGone": "البطاقة غير موجودة أو تمت إزالتها بالفعل.",
+  "error.backend.customWidgetLimit": "يمكن لهذا الخادم الاحتفاظ بـ {limit} من أدوات الشاشة الرئيسية فقط.",
+  "error.backend.customWidgetGone": "الأداة غير موجودة أو أُزيلت بالفعل.",
+  "error.backend.customWidgetPictureGone": "صورة الأداة غير موجودة أو استُبدلت بالفعل.",
   "error.backend.dashboardCardSize": "لا يمكن أن تكون البطاقة بهذا الحجم.",
   "error.backend.dashboardChart": "المخطط في البطاقة غير صالح.",
   "error.backend.dashboardContent": "عنوان البطاقة أو محتواها فارغ أو طويل جدًا.",

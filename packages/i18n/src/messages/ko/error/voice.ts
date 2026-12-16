@@ -17,6 +17,8 @@ export const messages = {
   "error.voice.prepareRequired":
     "로컬 음성 받아쓰기를 사용할 수 없어요. `bun run voice:prepare`를 실행한 후 OpenBot을 다시 시작해 주세요.",
   "error.voice.transcriptionFailed": "OpenBot이 이 녹음을 받아쓰지 못했어요.",
+  "error.voice.notUnderstood":
+    "OpenBot이 이 녹음을 알아듣지 못했어요. 다시 말하거나 설정 → 음성에서 언어와 음성 인식 모델을 확인해 주세요.",
   "error.voice.videoModelMissing": "설정 → 음성에 녹음용 음성 인식 모델이 설정되어 있지 않아요.",
   "error.voice.videoModelMissingServer":
     "이 서버에 음성 인식 모델이 설정되어 있지 않아요. 소유자나 관리자가 서버 설정의 음성 인식에서 모델을 설정할 수 있어요.",

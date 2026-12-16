@@ -14,7 +14,7 @@ import { NETWORK_FAILURE_TEXT } from "./acp-sign-in";
 import type { GeneratedMediaKind } from "./agent/image-generation";
 import { PLAN_APPROVE, PLAN_STOP, PLAN_UNANSWERED, planApprovalQuestion } from "./agent/plan-approval";
 import { isPlanLimitDiagnostic } from "./agent/provider-diagnostics";
-import { enableCursorMcpServers } from "./cursor-mcp-disabled";
+import { enableCursorMcpServers, trustCursorFolder } from "./cursor-mcp-disabled";
 import { grokMediaItem, grokMediaKind, grokMediaToolKind } from "./grok-media";
 import { grokMcpServerName } from "./mcp-provider-shapes";
 import { isRecord, type ThreadItem } from "./protocol";
@@ -134,6 +134,7 @@ export interface AcpFlavor {
   sessionFiles?(argv: readonly string[], sessionId: string): readonly string[];
   effortCategories?: readonly string[];
   promptMediaBase64Bytes?: number;
+  modelHearsAudio?(modelId: string): boolean;
   sessionProcesses?: true;
   modelsLoadWithSession?: true;
   sessionProcessesBefore?: string;
@@ -198,13 +199,14 @@ export interface AcpFlavor {
   ownMcpServerNames?(cwd: string, argv: readonly string[]): readonly string[];
   mcpServerLimit?: number;
   enableMcpServers?(cwd: string, names: readonly string[]): void;
+  trustFolder?(cwd: string): void;
   mcpToolCallLimitMs?: number;
   mcpToolsFixedAtStart?: true;
   catalogAsMcpTools?: true;
   toolCallRunsHiddenMcpTools?: true;
   quietAnswerMarker?: true;
   openCodeExecute?: true;
-  contextCompaction?: "handoff";
+  contextCompaction?: "handoff" | "events";
   compactsItself?: true;
   reopenKeepsPrompts?: true;
   keepsFailedPrompts?: true;
@@ -219,6 +221,7 @@ export interface AcpFlavor {
   mcpCallInputNamesServer?: true;
   bridgeToolsWithoutCard?: true;
   toolNameInTitle?: true;
+  serverToolTitle?: true;
   sessionMeta?: NewSessionRequest["_meta"];
   workspaceAsAdditionalDirectory?: true;
   loadInsteadOfResume?: { missing(response: LoadSessionResponse): boolean };
@@ -622,6 +625,8 @@ export const CURSOR_ACP_FLAVOR: AcpFlavor = {
   processWideModel: true,
   mcpServersLoadWithSession: true,
   enableMcpServers: enableCursorMcpServers,
+  trustFolder: trustCursorFolder,
+  serverToolTitle: true,
 };
 
 const KIMI_CODE_TOOL_CALL_TURN = /^\d+:/u;

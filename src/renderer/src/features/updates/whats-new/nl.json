@@ -1,5 +1,44 @@
 [
   {
+    "version": "0.90.0",
+    "date": "2026-12-15",
+    "notices": [
+      "Werk je aangesloten server bij naar 0.90.0 om de nieuwe serverfuncties te gebruiken.",
+      "Als je Meta Ads eerder hebt verbonden, verbind het dan opnieuw."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Agents kunnen met de mail op de pagina E-mail werken. Ze zoeken, lezen, sorteren en beantwoorden mail, en jij drukt op Verzenden voordat een e-mail wordt verstuurd.",
+          "Workflows kunnen starten bij een nieuwe e-mail en die beantwoorden. De sjabloon “Nieuwe e-mail beantwoorden” slaat elk antwoord op als concept, zodat jij het kunt controleren.",
+          "Agents op een aangesloten server kunnen je eigen computer gebruiken. Zet “Deze computer delen met agents” aan in Serverinstellingen › Algemeen.",
+          "Agents op een aangesloten server kunnen ook computerbesturing gebruiken op je gedeelde computer. Ze vragen je eerst om toestemming, en “Alle computerbesturing stoppen” in de menubalk stopt ze.",
+          "Zet “Meldt zich zelf” aan in de instellingen van een agent. De agent kijkt vier keer per dag naar wat jouw aandacht nodig heeft en schrijft alleen als hij iets vindt.",
+          "In een spraakgesprek kan OpenBot je opname naar een model sturen dat audio kan horen. Zet “Spraak als audio sturen” aan voor de aanbieder in Serverinstellingen › Aanbieders."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agents houden achtergrondwerk in hun eigen threads. Het antwoord van een thread verschijnt meteen in de hoofdchat.",
+          "Een chat en elk tabblad van een thread onthouden je leesplaats als je naar een andere chat gaat en terugkomt.",
+          "Een Codex-agent met een OpenAI-aanmelding maakt de samenvatting van een lange chat terwijl hij werkt, zodat je niet meer wacht op “Context comprimeren”.",
+          "Een agent kan computerbesturing gebruiken in een taakthread en in een afgetakte chat, zoals in zijn eigen chat.",
+          "Je kunt het hoofdvenster zo smal maken als 380 px. Onder 721 px toont het de lijst met agents of de chat."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Computerbesturing laat je vensters staan waar ze zijn, en de cursor van de agent beweegt natuurlijker.",
+          "Een antwoord streamt soepel in een lange chat in de webclient.",
+          "Op Windows bevriest de app niet meer enkele seconden om de paar minuten als je veel Gemini-accounts hebt."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.89.0",
     "date": "2026-12-13",
     "notices": ["Werk je aangesloten server bij naar 0.89.0 om de nieuwe serverfuncties te gebruiken."],

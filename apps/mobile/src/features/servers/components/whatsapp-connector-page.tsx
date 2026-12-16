@@ -9,9 +9,7 @@ import {
 import type { UseQueryResult } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
-import UserRound from "lucide-react-native/icons/user-round";
-import UsersRound from "lucide-react-native/icons/users-round";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { Alert } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { BloubAvatarThumbnail } from "@/features/agents/components/bloub-avatar";
@@ -34,9 +32,20 @@ import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-w
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { type MobileText, useText } from "@/shared/lib/text";
+import { UserRound, UsersRound } from "@/shared/ui/icons";
 
 const AVATAR_SIZE = 32;
 const ICON_SIZE = 20;
+
+interface DeniedRequest {
+  serverId: string;
+  workspaceId: string;
+  request: WhatsAppPairingRequest;
+}
+
+function requestName(request: WhatsAppPairingRequest): string {
+  return request.name || maskedWhatsAppNumber(request.senderId);
+}
 
 function numberNote({ t, format }: MobileText, connection: MessagingConnection, account: WhatsAppAccount | undefined) {
   if (connection.retryAt)
@@ -84,6 +93,7 @@ export function WhatsAppConnectorPage({
     answerWhatsAppRequest,
   } = useMobileWorkspaceActions();
   const action = useConnectorAction(query.refetch);
+  const [denied, setDenied] = useState<DeniedRequest | null>(null);
   const overview = query.data;
   if (!overview) return <ConnectorLoading query={query} />;
   const { connections, accounts } = overview;
@@ -180,9 +190,12 @@ export function WhatsAppConnectorPage({
   };
   const answerRequest = (workspaceId: string, request: WhatsAppPairingRequest) => {
     const answer = (approve: boolean) =>
-      run(() => answerWhatsAppRequest({ workspaceId, code: request.code, approve }, serverId));
+      run(async () => {
+        await answerWhatsAppRequest({ workspaceId, code: request.code, approve }, serverId);
+        if (!approve) setDenied({ serverId, workspaceId, request });
+      });
     Alert.alert(
-      request.name || maskedWhatsAppNumber(request.senderId),
+      requestName(request),
       t("mobile.server.connectors.whatsapp.requestDetail", {
         code: request.code,
         number: maskedWhatsAppNumber(request.senderId),
@@ -193,6 +206,14 @@ export function WhatsAppConnectorPage({
         { text: t("mobile.server.connectors.whatsapp.approve"), onPress: () => answer(true) },
       ],
     );
+  };
+  const deniedIn = (workspaceId: string, settings: WhatsAppAccount) => {
+    if (!denied || denied.serverId !== serverId || denied.workspaceId !== workspaceId) return null;
+    const senderId = denied.request.senderId;
+    const answered =
+      settings.pendingRequests.some((request) => request.senderId === senderId) ||
+      settings.allowedSenders.some((sender) => sender.id === senderId);
+    return answered ? null : denied.request;
   };
   const failure = action.error
     ? errorMessage(
@@ -387,6 +408,7 @@ export function WhatsAppConnectorPage({
         const number = whatsappNumberName(connection);
         const senders = settings.allowedSenders;
         const atCap = senders.length >= MESSAGING_LIMITS.allowedSenders;
+        const deniedRequest = deniedIn(workspaceId, settings);
         const addSender = (pathname: "/server-settings/whatsapp-contact" | "/server-settings/whatsapp-group") =>
           router.push({ pathname, params: { serverId, workspaceId } });
         return (
@@ -474,12 +496,21 @@ export function WhatsAppConnectorPage({
                     })}
                     onPress={() => answerRequest(workspaceId, request)}
                   >
-                    <Typography.Paragraph>
-                      {request.name || maskedWhatsAppNumber(request.senderId)}
-                    </Typography.Paragraph>
+                    <Typography.Paragraph>{requestName(request)}</Typography.Paragraph>
                   </SettingsRow>
                 ))}
-                {settings.pendingRequests.length === 0 ? (
+                {deniedRequest ? (
+                  <SettingsRow
+                    disclosure={false}
+                    leading={<UserRound size={ICON_SIZE} color={muted} />}
+                    supportingText={t("mobile.server.connectors.whatsapp.deniedDetail")}
+                  >
+                    <Typography.Paragraph>
+                      {t("mobile.server.connectors.whatsapp.denied", { name: requestName(deniedRequest) })}
+                    </Typography.Paragraph>
+                  </SettingsRow>
+                ) : null}
+                {settings.pendingRequests.length === 0 && !deniedRequest ? (
                   <SettingsRow disclosure={false}>
                     <Typography.Paragraph className="text-grouped-secondary">
                       {t("mobile.server.connectors.whatsapp.requestsEmpty")}

@@ -1,25 +1,6 @@
 import type { MobileTranslate } from "@openbot/i18n/mobile";
 import type { Href } from "expo-router";
 import { Typography } from "heroui-native";
-import type { LucideIcon } from "lucide-react-native";
-import CalendarClock from "lucide-react-native/icons/calendar-clock";
-import ChartArea from "lucide-react-native/icons/chart-area";
-import Check from "lucide-react-native/icons/check";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
-import Folder from "lucide-react-native/icons/folder";
-import GalleryVerticalEnd from "lucide-react-native/icons/gallery-vertical-end";
-import LayoutDashboard from "lucide-react-native/icons/layout-dashboard";
-import ListChecks from "lucide-react-native/icons/list-checks";
-import Monitor from "lucide-react-native/icons/monitor";
-import Pin from "lucide-react-native/icons/pin";
-import PinOff from "lucide-react-native/icons/pin-off";
-import Plus from "lucide-react-native/icons/plus";
-import Settings from "lucide-react-native/icons/settings";
-import Sparkles from "lucide-react-native/icons/sparkles";
-import Store from "lucide-react-native/icons/store";
-import UsersRound from "lucide-react-native/icons/users-round";
-import Waypoints from "lucide-react-native/icons/waypoints";
 import {
   Fragment,
   memo,
@@ -73,6 +54,27 @@ import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { typeScale } from "@/shared/lib/type-scale";
+import {
+  CalendarClock,
+  ChartArea,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Folder,
+  GalleryVerticalEnd,
+  LayoutDashboard,
+  ListChecks,
+  Monitor,
+  type OpenBotIcon,
+  Pin,
+  PinOff,
+  Plus,
+  Settings,
+  Sparkles,
+  Store,
+  UsersRound,
+  Waypoints,
+} from "@/shared/ui/icons";
 import { SERVER_AVATAR_CORNER_RATIO } from "../model/server-logo";
 import { DrawerCredits } from "./drawer-credits";
 import { DrawerHeaderBlur } from "./drawer-header-blur";
@@ -661,7 +663,7 @@ export const ServerDrawerContent = memo(function ServerDrawerContent({
       </View>
 
       <View className="mr-6 pt-2">
-        <DrawerCredits serverId={activeServer?.id ?? null} open={open} onNavigate={onNavigate} />
+        <DrawerCredits server={activeServer ?? null} open={open} onNavigate={onNavigate} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${displayName}, ${session.user.email}`}
@@ -694,7 +696,7 @@ export const ServerDrawerContent = memo(function ServerDrawerContent({
 });
 
 interface DrawerTool {
-  icon: LucideIcon;
+  icon: OpenBotIcon;
   label: string;
   value?: string | null;
   accentValue?: boolean;
@@ -913,7 +915,7 @@ function DrawerEditRow({
   onMove,
   onPinnedChange,
 }: {
-  icon: LucideIcon;
+  icon: OpenBotIcon;
   label: string;
   pinned: boolean;
   canMoveUp: boolean;
@@ -1023,7 +1025,7 @@ function DrawerDivider() {
 }
 
 interface DrawerRowProps {
-  icon: LucideIcon;
+  icon: OpenBotIcon;
   label: string;
   value?: string | null;
   accentValue?: boolean;

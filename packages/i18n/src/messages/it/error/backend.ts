@@ -314,6 +314,8 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "I nomi delle intestazioni non possono contenere spazi o simboli come : ( ) /. Usa un nome come Authorization e inserisci la chiave o il token in Valore.",
   "error.backend.mcpServerNoAnswer": "Nessuna risposta dal server entro {seconds} secondi.",
+  "error.backend.mcpServerNoAnswerWithOutput":
+    "Nessuna risposta dal server entro {seconds} secondi. Ha scritto: {detail}",
   "error.backend.mcpSignInNotAccepted": "Il server non ha accettato quell’accesso.",
   "error.backend.mcpSignInGrantRefused":
     "Il server non ha accettato l'accesso. Accedi di nuovo. Se il problema continua, verifica che il tuo account sia sullo stesso sito o nella stessa regione di questa app.",
@@ -443,6 +445,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "Questa cartella non può essere spostata lì.",
   "error.backend.dashboardCardLimit": "La Dashboard può contenere solo {limit} schede.",
   "error.backend.dashboardCardGone": "La scheda non esiste o è già stata rimossa.",
+  "error.backend.customWidgetLimit": "Questo server può contenere solo {limit} widget della schermata Home.",
+  "error.backend.customWidgetGone": "Il widget non esiste o è già stato rimosso.",
+  "error.backend.customWidgetPictureGone": "L’immagine del widget non esiste o è già stata sostituita.",
   "error.backend.dashboardCardSize": "La scheda non può avere questa dimensione.",
   "error.backend.dashboardChart": "Il grafico della scheda non è valido.",
   "error.backend.dashboardContent": "Il titolo o il contenuto della scheda è vuoto o troppo lungo.",

@@ -195,6 +195,8 @@ export const messages = {
   "error.remote.signalClosed": "أُغلق الاتصال بـ Signal قبل أن يرد المضيف.",
   "error.remote.relayUnavailable": "لم يرسل Signal أي خوادم ترحيل لهذا الاتصال. أعد المحاولة لاحقًا.",
   "error.remote.iceFailed": "تعذّر إنشاء اتصال مباشر بالمضيف. قد يحظره جدار حماية أو VPN أو وكيل.",
+  "error.remote.hostPrivateNetwork":
+    "عرض المضيف عناوين شبكة خاصة فقط (Tailscale أو شبكة Wi-Fi نفسها)، ولا يستطيع هذا الجهاز الوصول إليها. اتصل بهذه الشبكة من هذا الجهاز. إذا كان المضيف يستخدم شبكة خاصة، فاضبط على المضيف Mobile Connect > كيف تتصل الأجهزة على عبر OpenBot.",
   "error.remote.iceDisconnected": "فُقد الاتصال المباشر بالمضيف.",
   "error.remote.webrtcBlocked":
     "هذا الجهاز يحظر الاتصال الذي يحتاجه OpenBot. إذا كان نمط المنع قيد التشغيل، فأوقفه لـ OpenBot في الإعدادات > الخصوصية والأمن > نمط المنع.",

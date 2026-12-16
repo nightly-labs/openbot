@@ -4,8 +4,6 @@ import * as Sharing from "expo-sharing";
 import { createVideoPlayer, type VideoThumbnail } from "expo-video";
 import { Button, Skeleton, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Play from "lucide-react-native/icons/play";
-import VideoOff from "lucide-react-native/icons/video-off";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, useWindowDimensions, View } from "react-native";
 import Animated, {
@@ -18,7 +16,9 @@ import Animated, {
 import { supportLog } from "@/features/support/model/support-log";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
+import { inShareSheetTurn } from "@/shared/lib/share-sheet-turn";
 import { type MobileText, useText } from "@/shared/lib/text";
+import { Play, VideoOff } from "@/shared/ui/icons";
 import { attachmentFrame, FILL, FRAME_RADIUS, MAX_FRAME_WIDTH } from "../model/attachment-frame";
 import { playbackTime } from "../model/playback-time";
 import { shareTypeOptions } from "../model/share-file-type";
@@ -157,7 +157,9 @@ export function shareMediaFile(uri: string, attachment: AttachmentSummary, text:
   return runFileAction(
     async () => {
       if (!(await Sharing.isAvailableAsync())) throw new Error(text.t("mobile.chat.attachment.sharingUnavailable"));
-      await Sharing.shareAsync(uri, { ...shareTypeOptions(uri, attachment.mimeType), dialogTitle: attachment.name });
+      await inShareSheetTurn(() =>
+        Sharing.shareAsync(uri, { ...shareTypeOptions(uri, attachment.mimeType), dialogTitle: attachment.name }),
+      );
     },
     text.t("mobile.chat.attachment.openFailed"),
     text,

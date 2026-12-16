@@ -14,11 +14,6 @@ import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { GlassView } from "expo-glass-effect";
 import { Button, Spinner, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import ArrowUp from "lucide-react-native/icons/arrow-up";
-import Globe from "lucide-react-native/icons/globe";
-import KeyRound from "lucide-react-native/icons/key-round";
-import MapPin from "lucide-react-native/icons/map-pin";
-import X from "lucide-react-native/icons/x";
 import { type ReactNode, useState } from "react";
 import { Pressable, TextInput, View, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -28,6 +23,7 @@ import { InactiveRequestError } from "@/features/workspace/model/pending-approva
 import { haptics } from "@/shared/lib/haptics";
 import { selectionColorProps } from "@/shared/lib/selection-color";
 import { useText } from "@/shared/lib/text";
+import { ArrowUp, Globe, KeyRound, MapPin, X } from "@/shared/ui/icons";
 
 const VAULT_SKIP_TEXT = {
   "agent-script": "mobile.chat.browserSecret.vaultSkip.agentScript",

@@ -30,6 +30,8 @@ import {
 } from "@expo/ui/swift-ui/modifiers";
 import { createWidget, type WidgetEnvironment, widgetsDirectory } from "expo-widgets";
 import type { ReactElement } from "react";
+import { customWidget } from "./custom-widget-layout.ios";
+import { withoutNulls } from "./model/native-widget-props";
 import type { WidgetAgent, WidgetProps, WidgetRoutine } from "./model/widget-props";
 import { routineTimeline } from "./model/widget-props";
 import type { WidgetKit, WidgetKitConfiguration } from "./widget-kit.types";
@@ -753,5 +755,11 @@ export const nativeWidgets: WidgetKit = {
   },
   configure(options: WidgetKitConfiguration) {
     favoriteAgents.setConfigurationParameterEnum("agent", options.agents);
+  },
+  updateCustom(props) {
+    customWidget.updateSnapshot(withoutNulls(props));
+  },
+  configureCustom(options) {
+    customWidget.setConfigurationParameterEnum("widget", options);
   },
 };

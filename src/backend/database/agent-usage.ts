@@ -16,7 +16,14 @@ import { estimateUsageCost } from "../agent/usage-pricing";
 import { type DatabaseCore, supersedeAggregateEvents } from "./database-core";
 import { databaseRow, databaseRows, requiredStringColumn } from "./database-rows";
 import { readServerRecaps, type ServerRecapQuery } from "./server-recap";
-import { readUsageReport, recordCost, TOKEN_KEYS, usageCollectionStartedAt } from "./usage-report";
+import { cachedStatement } from "./statement-cache";
+import {
+  readMemberMessageStats,
+  readUsageReport,
+  recordCost,
+  TOKEN_KEYS,
+  usageCollectionStartedAt,
+} from "./usage-report";
 
 export interface UsageSample {
   agentId: string;
@@ -339,6 +346,10 @@ export class AgentUsage {
     return readUsageReport(this.#core.connection, raw);
   }
 
+  readMemberMessageStats() {
+    return readMemberMessageStats(this.#core.connection);
+  }
+
   readRecaps(query: ServerRecapQuery): ServerRecap[] {
     return readServerRecaps(this.#core.connection, query);
   }
@@ -358,8 +369,11 @@ export function recordUsageMessage(
       (message.itemType && message.itemType !== "agentMessage" && message.itemType !== "final_answer"))
   )
     return;
-  db.prepare(`INSERT OR IGNORE INTO agent_usage_activity
-    SELECT ?, ?, '', ?, ?, ?, ?, ? WHERE ? >= (SELECT applied_at FROM schema_migrations WHERE version = 15)`).run(
+  cachedStatement(
+    db,
+    `INSERT OR IGNORE INTO agent_usage_activity
+    SELECT ?, ?, '', ?, ?, ?, ?, ? WHERE ? >= (SELECT applied_at FROM schema_migrations WHERE version = 15)`,
+  ).run(
     agentId,
     `message:${message.id}`,
     message.turnId ?? "",
@@ -376,6 +390,8 @@ function reportedCostBasis(provider: string) {
   if (provider === "grok") return "Grok CLI prompt cost report";
   if (provider === "pi" || KEY_ONLY_PROVIDERS.some((id) => id === provider))
     return "Pi session cost report; rates of Pi's model list, not subscription charges";
+  if (provider === "mistral")
+    return "Mistral Vibe session cost report; rates of the Mistral model list, not subscription charges";
   if (provider === "acp") return "Custom agent session cost report";
   return "Claude SDK list-price estimate; https://platform.claude.com/docs/en/about-claude/pricing; verified 2026-09-07";
 }

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -14,6 +15,7 @@ import {
   type McpServerConfig,
 } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
+import { automaticApiReference } from "../src/backend/agent/api-reference";
 import type { AgentClientFactory } from "../src/backend/agent/provider-runtime";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { AgentClient, DiagnosticOrigin } from "../src/backend/agent-client";
@@ -22,6 +24,7 @@ import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecode
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
 import { completeLines } from "./complete-lines";
+import { referenceTask, telegramPage } from "./provider-fakes/api-reference";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/provider-session-reuse-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-session-reuse-"));
@@ -31,6 +34,7 @@ const claudeSpawns = join(root, "claude-spawns.jsonl");
 const claudeMessages = join(root, "claude-messages.jsonl");
 const fakeCodex = join(root, "codex");
 const codexLog = join(root, "codex.jsonl");
+const searchMode = join(root, "web-search");
 const codexConfig = join(root, "codex-mcp-servers.json");
 const mcpScript = join(root, "echo-mcp.js");
 const agyInstall = join(root, "antigravity");
@@ -129,7 +133,8 @@ process.stdout.on("error", (error) => {
 const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
 const answer = (message) => {
   const params = message.params || {};
-  log({ method: message.method, threadId: params.threadId ?? null });
+  const reference=params.input?.find?.(item=>item.text?.startsWith("<openbot_api_reference>"));
+  log({ method: message.method, threadId: params.threadId ?? null, reference: Boolean(reference), member: reference?.text.includes("workspace_mode"), choices: reference?.text.includes("compact-view") && reference?.text.includes("expanded-view") });
   switch (message.method) {
     case "initialize": return write({ id: message.id, result: {} });
     case "account/read": return write({ id: message.id, result: { account: { type: "chatgpt", email: "codex@example.com" } } });
@@ -138,7 +143,7 @@ const answer = (message) => {
     case "plugin/list": return write({ id: message.id, result: { marketplaces: [] } });
     case "config/read": {
       const servers = JSON.parse(fs.readFileSync(${JSON.stringify(codexConfig)}, "utf8"));
-      return write({ id: message.id, result: { config: { mcp_servers: servers }, layers: [{ name: { type: "user", file: "/fake/.codex/config.toml", profile: null }, version: "1", config: { mcp_servers: servers } }] } });
+      return write({ id: message.id, result: { config: { web_search: fs.existsSync(${JSON.stringify(searchMode)}) ? fs.readFileSync(${JSON.stringify(searchMode)}, "utf8") : "disabled", mcp_servers: servers }, layers: [{ name: { type: "user", file: "/fake/.codex/config.toml", profile: null }, version: "1", config: { mcp_servers: servers } }] } });
     }
     case "config/batchWrite": return write({ id: message.id, result: {} });
     case "thread/start": return write({ id: message.id, result: { thread: { id: "thread-" + (++threads), turns: [] } } });
@@ -302,6 +307,7 @@ interface PromptReport {
 }
 
 interface CaseDetails {
+  references?: boolean[];
   sessionRows?: { session: string; state: string }[];
   spawns?: { resume: string | null; sessionId: string }[];
   secondTurnHasHandoff?: boolean | null;
@@ -384,6 +390,7 @@ async function runCase(
   provider: AgentProviderId,
   run: (profile: Profile, details: CaseDetails) => Promise<void>,
   clientFactory?: AgentClientFactory,
+  apiReference?: typeof automaticApiReference,
 ): Promise<void> {
   const result: CaseReport = { name, passed: false, details: {} };
   report.cases.push(result);
@@ -398,6 +405,7 @@ async function runCase(
     offProviders: AGENT_PROVIDERS.filter((candidate) => candidate !== provider),
     timezone: () => "UTC",
     ...(clientFactory ? { clientFactory } : {}),
+    ...(apiReference ? { apiReference } : {}),
   });
   let connection: DatabaseSync | null = null;
   const sqlite = () => {
@@ -625,6 +633,187 @@ try {
     assert.equal(counts.afterPromptTurn4, 3, "A tool set to ask every time replaces the Codex session.");
   });
 
+  const urls: string[] = [];
+  const registry = "https://registry.npmjs.org";
+  const dependencies = new Map([
+    [
+      "rest",
+      {
+        "1.2.3": { dependencies: { "@octokit/plugin-rest-endpoint-methods": "^2.0.0" } },
+        "1.2.4": { dependencies: { "@octokit/plugin-rest-endpoint-methods": "https://example.org" } },
+      },
+    ],
+    ["plugin-rest-endpoint-methods", { "2.0.0": { dependencies: { "@octokit/types": "~3.1.0" } } }],
+    ["types", { "3.1.1": { dependencies: { "@octokit/openapi-types": "^4.1.0" } }, "3.2.0": {} }],
+    ["openapi-types", { "4.1.0": {}, "4.10.0": {}, "4.9.0": {}, "4.11.0-beta.1": {}, "5.0.0": {} }],
+  ]);
+  const archive = (file: string, text: string) => {
+    mkdirSync(join(root, "package"), { recursive: true });
+    writeFileSync(join(root, "package", file), text);
+    return new Response(new Uint8Array(execFileSync("tar", ["-czf", "-", "-C", root, `package/${file}`])));
+  };
+  await runCase(
+    "codex-reference-retrieval",
+    "codex",
+    async (profile, details) => {
+      writeFileSync(codexConfig, "{}");
+      const turns = () =>
+        entries<{ method: string; reference: boolean; member?: boolean; choices?: boolean }>(codexLog).filter(
+          (row) => row.method === "turn/start",
+        );
+      const before = turns().length;
+      const agent = await createAgent(profile.agents, "Reference", "codex");
+      const task = "Write code for Telegram Bot API 10.5. Build the workspace parameters for user private-example.";
+      await sendTurn(profile, agent.id, task);
+      writeFileSync(searchMode, "live");
+      await sendTurn(profile, agent.id, task);
+      await sendTurn(profile, agent.id, `${task} Do not search the web.`);
+      await sendTurn(profile, agent.id, `${task} Use local files only.`);
+      await sendTurn(profile, agent.id, "Write release notes for Telegram Bot API 10.5.");
+      await sendTurn(profile, agent.id, "Write Python code for openai 1.2.3.");
+      await sendTurn(profile, agent.id, "Write the same code for Telegram Bot API.");
+      await sendTurn(profile, agent.id, "Tell me the release date of Telegram Bot API 10.5.");
+      await sendTurn(profile, agent.id, "Write code for Telegram Bot API 10.4. Build the workspace parameters.");
+      await sendTurn(profile, agent.id, "Write code for @private/client@1.2.3.");
+      await sendTurn(profile, agent.id, "Write code for stripe@1.2.3 using the public types.");
+      await sendTurn(profile, agent.id, "Write code for openai@1.2.3 using the public types.");
+      const search = "Write code for @slack/web-api@1.2.3. Set workspace options and disable semantic search.";
+      await sendTurn(profile, agent.id, search);
+      await sendTurn(profile, agent.id, `${search} Do not search the web.`);
+      await sendTurn(
+        profile,
+        agent.id,
+        "Write code for @slack/web-api@1.2.3. Disable web search and use local options.",
+      );
+      await sendTurn(profile, agent.id, "Write code for @supabase/supabase-js@1.2.3. Set workspace options.");
+      await sendTurn(
+        profile,
+        agent.id,
+        "Write code for @octokit/rest@1.2.3. Build rest.repos.getWorkspace parameters.",
+      );
+      await sendTurn(
+        profile,
+        agent.id,
+        "Write code for @octokit/rest@1.2.4. Build rest.repos.getWorkspace parameters.",
+      );
+      await sendTurn(profile, agent.id, "Write code for @slack/web-api@1.2.3. Set geodesic distance options.");
+      writeFileSync(searchMode, "cached");
+      await sendTurn(profile, agent.id, task);
+      const sent = turns().slice(before);
+      details.references = sent.map((row) => row.reference);
+      assert.ok(sent.length >= 21);
+      assert.deepEqual(
+        sent.filter((row) => row.reference),
+        [sent[2], sent[13], sent[16], sent[17]],
+      );
+      assert.ok(sent.filter((row) => row.reference).every((row) => row.member));
+      assert.ok(sent[16]?.choices);
+      assert.deepEqual(urls, [
+        "https://core.telegram.org/bots/api",
+        "https://core.telegram.org/bots/api",
+        "https://registry.npmjs.org/stripe/-/stripe-1.2.3.tgz",
+        "https://registry.npmjs.org/openai/-/openai-1.2.3.tgz",
+        `${registry}/@slack/web-api/-/web-api-1.2.3.tgz`,
+        `${registry}/@supabase/supabase-js/-/supabase-js-1.2.3.tgz`,
+        ...Array.from(dependencies.keys(), (name) => `${registry}/@octokit%2F${name}`),
+        `${registry}/@octokit/openapi-types/-/openapi-types-4.10.0.tgz`,
+        `${registry}/@octokit%2Frest`,
+        `${registry}/@slack/web-api/-/web-api-1.2.3.tgz`,
+      ]);
+    },
+    undefined,
+    (client, text) =>
+      automaticApiReference(client, text, async (url, options) => {
+        urls.push(url);
+        assert.equal(options.redirect, "error");
+        assert.equal(options.credentials, "omit");
+        if (url.startsWith(`${registry}/@octokit%2F`)) {
+          const versions = dependencies.get(url.slice(url.indexOf("%2F") + 3));
+          return Response.json({ versions });
+        }
+        if (url.includes("/@slack/"))
+          return archive(
+            "index.d.mts",
+            "/** Does not set geodesic distance options. */\nexport interface WorkspaceOptions { workspace_mode: string; }",
+          );
+        if (url.includes("/@supabase/"))
+          return archive(
+            "index.d.cts",
+            [
+              "export type WorkspaceOptions = {",
+              "  workspace_mode?: ViewStyle;",
+              "};",
+              ...Array.from({ length: 90 }, (_, i) => `export type Label${i} = string;`),
+              "type ViewStyle = 'compact-view' | 'expanded-view';",
+            ].join("\n"),
+          );
+        if (url.includes("/@octokit/"))
+          return archive(
+            "types.d.ts",
+            `export interface operations {
+  "repos/get-workspace": {
+    requestBody: {
+      content: {
+        "application/json": {
+          workspace_mode: string;
+        };
+      };
+    };
+    responses: {};
+  };
+}`,
+          );
+        if (url.endsWith(".tgz"))
+          return url.includes("/stripe/") ? new Response("invalid archive") : new Response("", { status: 404 });
+        return new Response(telegramPage);
+      }),
+  );
+
+  for (const provider of ["claude", "antigravity"] as const) {
+    const requests: string[] = [];
+    await runCase(
+      `${provider}-reference-retrieval`,
+      provider,
+      async (profile, details) => {
+        const log = provider === "claude" ? claudeMessages : agyLog;
+        const prompts = () => entries<{ text: string }>(log).map((entry) => entry.text);
+        const agent = await createAgent(
+          profile.agents,
+          "Reference",
+          provider,
+          provider === "claude" ? CLAUDE_MODEL : undefined,
+        );
+        const before = prompts().length;
+        const task = referenceTask;
+        const messages = [task, `${task} Work offline.`, "Write notes about Telegram Bot API 10.5.", `/help ${task}`];
+        for (const message of messages) await sendTurn(profile, agent.id, message);
+        const sent = prompts().slice(before);
+        details.references = sent.map((text) => text.includes("<openbot_api_reference>"));
+        assert.deepEqual(details.references, [true, false, false, false]);
+        assert.ok(sent[0]?.includes("workspace_mode") && sent[0].includes(task));
+        assert.deepEqual(requests, ["https://core.telegram.org/bots/api"]);
+        const threadId = profile.store.get(agent.id)?.threadId;
+        assert.ok(threadId);
+        const history = profile.store.database.readConversationPage(
+          agent.id,
+          threadId,
+          { type: "latest" },
+          100,
+        ).messages;
+        assert.deepEqual(
+          history.filter((item) => item.author === "user").map((item) => item.text),
+          ["first-turn", ...messages],
+        );
+      },
+      provider === "claude" ? (_provider, cli) => new ClaudeStandIn(cli) : undefined,
+      (client, text) =>
+        automaticApiReference(client, text, async (url) => {
+          requests.push(url);
+          return new Response(telegramPage);
+        }),
+    );
+  }
+
   await runCase("antigravity-channel-delta", "antigravity", async (profile, details) => {
     const { agents } = profile;
     const agent = await createAgent(agents, "Gemini reuse", "antigravity");
@@ -710,7 +899,7 @@ try {
   const stopService = (profile: Profile) => runCauseEffect(profile.agents.stop());
   await runGroupCase("codex-stop-ends-process-group", "codex", stopService);
 
-  report.passed = report.cases.length === 5 && report.cases.every((entry) => entry.passed);
+  report.passed = report.cases.length === 8 && report.cases.every((entry) => entry.passed);
 } finally {
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);

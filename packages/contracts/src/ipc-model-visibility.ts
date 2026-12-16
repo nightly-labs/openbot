@@ -149,6 +149,16 @@ export function withSteeringModels<Model extends { provider: string; id: string;
   );
 }
 
+export function withAudioModels<Model extends { provider: string; id: string; hearsAudio?: boolean }>(
+  models: readonly Model[],
+  hearing: readonly AgentSteeringModel[],
+): Model[] {
+  const keys = new Set(hearing.map((entry) => `${entry.provider}\u0000${entry.id}`));
+  return models.map((model) =>
+    keys.has(`${model.provider}\u0000${model.id}`) ? { ...model, hearsAudio: true } : model,
+  );
+}
+
 export interface AgentModelInputsEntry {
   provider: AgentProviderRef;
   id: AgentModelId;

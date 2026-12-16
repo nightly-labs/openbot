@@ -1,5 +1,6 @@
 import { Effect, Result, Schema } from "effect";
 import { primaryD1, replicaD1 } from "./observed-d1";
+import { RequestSessionOwners } from "./request-session-owners";
 import { type SessionOwnerSharing, sessionTokenOwner } from "./session-directory";
 import type { SessionTruth } from "./session-truth";
 
@@ -79,6 +80,14 @@ export const liveTokenOwners = Effect.fn("TokenOwnerReads.liveOwners")(function*
   const owners = new Map<string, string>();
   let pending = [...new Set(input.hashes)].filter((hash) => !deadTokens.has(hash));
   const truth = input.sessionTruth?.source === "object" ? input.sessionTruth : null;
+  const known = truth ? yield* RequestSessionOwners : undefined;
+  if (known) {
+    for (const hash of pending) {
+      const userId = known.get(hash);
+      if (userId !== undefined) owners.set(hash, userId);
+    }
+    pending = pending.filter((hash) => !owners.has(hash));
+  }
   if (truth && pending.length > 0) {
     const answers = yield* Effect.forEach(
       pending,

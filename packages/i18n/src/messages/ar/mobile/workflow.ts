@@ -118,6 +118,7 @@ export const messages = {
   "mobile.workflow.webhook.newSecret": "إنشاء سر جديد",
   "mobile.workflow.webhook.secretTitle": "سر الـ webhook",
   "mobile.workflow.webhook.copySecret": "نسخ",
+  "mobile.workflow.webhook.copySecretUrl": "نسخ الرابط",
   "mobile.workflow.webhook.secretFailed": "تعذّر إنشاء سر",
   "mobile.workflow.output.notify": "إشعار",
   "mobile.workflow.output.channel": "مكان المراسلة",

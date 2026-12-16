@@ -21,6 +21,7 @@ ON CONFLICT(day, kind) DO UPDATE SET count = host_truth_differences.count + excl
 
 export const TRUTH_COUNTER_SINK_NAME = "truth-counters";
 export const TRUTH_COUNTER_SINK_FLUSH_MS = 60_000;
+export const TRUTH_COUNTER_SEND_MS = 300_000;
 const TRUTH_COUNTER_SINK_CALL_LIMIT = "5 seconds";
 
 export function truthCounterDay(now: number): string {

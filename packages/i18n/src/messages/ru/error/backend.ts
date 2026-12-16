@@ -304,6 +304,7 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "Имена заголовков не могут содержать пробелы и символы вроде : ( ) /. Используйте имя вроде Authorization, а ключ или токен укажите в поле «Значение».",
   "error.backend.mcpServerNoAnswer": "Сервер не отозвался за {seconds} с.",
+  "error.backend.mcpServerNoAnswerWithOutput": "Сервер не отозвался за {seconds} с. Он написал: {detail}",
   "error.backend.mcpSignInNotAccepted": "Сервер отклонил этот вход.",
   "error.backend.mcpSignInGrantRefused":
     "Сервер не принял вход. Войдите снова. Если проблема повторится, убедитесь, что ваш аккаунт находится на том же сайте или в том же регионе, что и это приложение.",
@@ -432,6 +433,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "Эту папку нельзя туда переместить.",
   "error.backend.dashboardCardLimit": "На Панели может быть только {limit} карточек.",
   "error.backend.dashboardCardGone": "Карточка не существует или уже удалена.",
+  "error.backend.customWidgetLimit": "Лимит виджетов экрана «Домой» на этом сервере: {limit}.",
+  "error.backend.customWidgetGone": "Виджет не существует или уже удалён.",
+  "error.backend.customWidgetPictureGone": "Изображение виджета не существует или уже заменено.",
   "error.backend.dashboardCardSize": "Карточка не может быть такого размера.",
   "error.backend.dashboardChart": "Диаграмма на карточке недопустима.",
   "error.backend.dashboardContent": "Заголовок или содержимое карточки пустые или слишком длинные.",

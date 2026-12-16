@@ -1,0 +1,24 @@
+.window-rail-button > .rail-icon {
+  stroke-width: 1.65;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.window-rail-button[aria-current="page"] > .rail-icon {
+  stroke-width: 1.8;
+}
+
+.window-rail-button[aria-current="page"] .icon-solid,
+.window-rail-button[aria-expanded="true"] > .openbot-icon-circle-question-mark .icon-solid {
+  fill: currentcolor;
+}
+
+.window-rail-button[aria-expanded="true"]
+  > .openbot-icon-circle-question-mark
+  :is([data-icon-motion="question"], [data-icon-motion="point"]) {
+  color: var(--openbot-bg-frame);
+}
+
+.window-rail-button[aria-current="page"] .icon-detail {
+  stroke: var(--openbot-bg-frame);
+}

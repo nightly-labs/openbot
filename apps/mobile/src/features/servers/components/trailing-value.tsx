@@ -1,8 +1,8 @@
 import { Typography } from "heroui-native";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import { ChevronRight } from "@/shared/ui/icons";
 
 const TONE_CLASS = {
   warning: "shrink text-warning-text",

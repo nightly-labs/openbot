@@ -90,6 +90,7 @@ export const messages = {
   "conversation.threads.name": "Thread-Name",
   "conversation.threads.closeTab": "Tab schließen",
   "conversation.threads.closeOthers": "Andere Tabs schließen",
+  "conversation.threads.closeLeft": "Tabs links schließen",
   "conversation.threads.closeRight": "Tabs rechts schließen",
   "conversation.threads.toSide": "Neben dem Chat öffnen",
   "conversation.threads.toChat": "Im Chat öffnen",
@@ -137,7 +138,6 @@ export const messages = {
   "conversation.threads.deleteUndo.action": "Rückgängig",
   "conversation.sidePanel.pane.settings": "Agenteneinstellungen",
   "conversation.sidePanel.pane.question": "Nebenfrage",
-  "conversation.sidePanel.pane.voice": "Sprache",
   "conversation.sidePanel.pane.subagent": "Subagent",
   "conversation.sideQuestion.emptyTitle": "Frage zu diesem Chat",
   "conversation.sideQuestion.emptyBody":
@@ -174,6 +174,7 @@ export const messages = {
   "conversation.voice.end": "Sprachgespräch beenden",
   "conversation.voice.error": "Das Sprachgespräch konnte nicht starten.",
   "conversation.voice.notSent": "Die Nachricht wurde nicht gesendet. Sprich noch einmal.",
+  "conversation.voice.openSettings": "Diktateinstellungen",
   "conversation.voice.replyFailed": "Der Agent konnte nicht antworten. Der Chat zeigt den Grund.",
   "conversation.voice.offline":
     "Der Server ist nicht verbunden. Das Gespräch geht weiter, sobald er wieder verbunden ist.",

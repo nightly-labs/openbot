@@ -1,26 +1,28 @@
 import type { AgentProviderId } from "@openbot/contracts/agent-providers";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { Typography } from "heroui-native";
-import type { LucideIcon } from "lucide-react-native";
-import ArrowLeftRight from "lucide-react-native/icons/arrow-left-right";
-import CircleCheck from "lucide-react-native/icons/circle-check";
-import CirclePause from "lucide-react-native/icons/circle-pause";
-import CircleX from "lucide-react-native/icons/circle-x";
-import FileText from "lucide-react-native/icons/file-text";
-import Globe from "lucide-react-native/icons/globe";
-import Hash from "lucide-react-native/icons/hash";
-import KeyRound from "lucide-react-native/icons/key-round";
-import ListChecks from "lucide-react-native/icons/list-checks";
-import LogIn from "lucide-react-native/icons/log-in";
-import MessageCircle from "lucide-react-native/icons/message-circle";
-import MessageCircleX from "lucide-react-native/icons/message-circle-x";
-import Puzzle from "lucide-react-native/icons/puzzle";
-import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import { createContext, useContext } from "react";
 import { Pressable, View } from "react-native";
 import type { ChatMessage, ChatNoticeKind, CompactionMarker } from "@/features/chat/model/chat-messages";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
+import {
+  ArrowLeftRight,
+  CircleCheck,
+  CirclePause,
+  CircleX,
+  FileText,
+  Globe,
+  Hash,
+  KeyRound,
+  ListChecks,
+  LogIn,
+  MessageCircle,
+  MessageCircleX,
+  type OpenBotIcon,
+  Puzzle,
+  TriangleAlert,
+} from "@/shared/ui/icons";
 import { ACTIVITY_ICON_SIZE, type ActivityColors, ChatActivityLine, useActivityColors } from "./chat-activity-line";
 import { ChatAgentNotice } from "./chat-agent-notice";
 import { openLinkUrl } from "./chat-markdown";
@@ -178,7 +180,7 @@ const NOTICE_ICONS = {
   "feedback-request": MessageCircle,
   "feedback-sent": MessageCircle,
   "feedback-withdrawn": MessageCircleX,
-} as const satisfies Record<ChatNoticeKind, LucideIcon>;
+} as const satisfies Record<ChatNoticeKind, OpenBotIcon>;
 
 function noticeAction(message: NoticeRow, actions: ChatEventActions): (() => void) | null {
   if (message.notice === "instructions-change") return actions.openInstructions;

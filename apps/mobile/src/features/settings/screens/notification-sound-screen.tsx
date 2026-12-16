@@ -1,7 +1,6 @@
 import { NOTIFICATION_SOUNDS } from "@openbot/contracts/notification-relay";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Check from "lucide-react-native/icons/check";
 import { useUniwind } from "uniwind";
 import { pushNotificationsNative } from "@/features/push-notifications/push-notifications-native";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
@@ -16,6 +15,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
 import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
+import { Check } from "@/shared/ui/icons";
 
 export function NotificationSoundScreen() {
   const { t } = useText();

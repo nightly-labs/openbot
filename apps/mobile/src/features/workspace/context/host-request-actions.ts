@@ -1,4 +1,5 @@
 import { isAvatarMimeType } from "@openbot/contracts/avatar-images";
+import { decodeCustomWidgetPicture, decodeCustomWidgetSnapshot } from "@openbot/contracts/custom-widgets";
 import { FEEDBACK_CHECK_CAPABILITY } from "@openbot/contracts/feedback";
 import {
   type AvatarColor,
@@ -10,6 +11,7 @@ import {
   decodeAgentBackupModelSettings,
   decodeAgentBuiltinMemorySettings,
   decodeAgentDefaultsOverview,
+  decodeAgentEmailSendSettings,
   decodeAgentFastModels,
   decodeAgentFastModeSettings,
   decodeAgentHostSettings,
@@ -39,6 +41,8 @@ import {
   isRoutineRun,
   LEGACY_RESPONSE_STYLE,
   MCP_SERVERS_CAPABILITY,
+  type RoutineCalendar,
+  type RoutineCalendarInput,
   type RoutineCalendarOwner,
   type RoutineFields,
   type SetAgentHiddenInput,
@@ -72,6 +76,10 @@ import {
   decodeAgentColorsSnapshot,
 } from "@openbot/contracts/team-protocol/agent-colors-v1";
 import { AGENT_DEFAULTS_CAPABILITY, AGENT_DEFAULTS_ROUTES } from "@openbot/contracts/team-protocol/agent-defaults-v1";
+import {
+  AGENT_EMAIL_SEND_CAPABILITY,
+  AGENT_EMAIL_SEND_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-email-send-v1";
 import {
   AGENT_FAST_MODE_CAPABILITY,
   AGENT_FAST_MODE_ROUTES,
@@ -164,6 +172,7 @@ import {
   TEAM_SVG_ATTACHMENTS_CAPABILITY,
   TEAM_ZIP_ATTACHMENTS_CAPABILITY,
 } from "@openbot/contracts/team-protocol/current";
+import { CUSTOM_WIDGETS_CAPABILITY, CUSTOM_WIDGETS_ROUTES } from "@openbot/contracts/team-protocol/custom-widgets-v1";
 import { DASHBOARD_CAPABILITY, DASHBOARD_ROUTES } from "@openbot/contracts/team-protocol/dashboard-v1";
 import { EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/events-v1";
 import { GOOGLE_APPS_USAGE_CAPABILITY } from "@openbot/contracts/team-protocol/google-apps-usage-v1";
@@ -212,6 +221,7 @@ import {
 } from "@openbot/contracts/team-protocol/model-visibility-kept-v1";
 import { NOTIFICATION_RULES_CAPABILITY } from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { ONEPASSWORD_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/onepassword-connector-v1";
+import { OPENBOT_MCP_CAPABILITY } from "@openbot/contracts/team-protocol/openbot-mcp-v1";
 import { PASSWORD_MANAGERS_CAPABILITY } from "@openbot/contracts/team-protocol/password-managers-v1";
 import { PROVIDER_ACCOUNT_MODELS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-models-v1";
 import { PROVIDER_ACCOUNT_POOL_MODELS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-models-v1";
@@ -220,6 +230,13 @@ import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/p
 import { PROVIDERS_ADMIN_CAPABILITY } from "@openbot/contracts/team-protocol/providers-v1";
 import { TEAM_QUEUE_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/queue-edit-v1";
 import { REMOTE_CHAT_CONTENT_CAPABILITY } from "@openbot/contracts/team-protocol/remote-chat-content-v1";
+import {
+  compactRoutineCalendar,
+  decodeCompactRoutineCalendar,
+  decodeRoutineCalendarResponse,
+  ROUTINE_CALENDAR_CAPABILITY,
+  ROUTINE_CALENDAR_ROUTES,
+} from "@openbot/contracts/team-protocol/routine-calendar-v1";
 import {
   decodeRemovedRoutineCheckScript,
   decodeRoutineCheckScripts,
@@ -355,6 +372,7 @@ import {
   listProviderAccountsWithModels,
   listRoutineResultOptions,
   listSharedTables,
+  manageOpenBotMcp,
   messagingConnectorAddOrchestrator,
   messagingConnectorComplete,
   messagingConnectorConnect,
@@ -492,6 +510,7 @@ import { isConnectionStop } from "@/features/workspace/model/connection-waits";
 import { decodeConversationSearchPage } from "@/features/workspace/model/conversation";
 import { type QueryScope, queryKeys } from "@/features/workspace/model/query-keys";
 import { attachmentDownloadKey, type DownloadQueue } from "@/features/workspace/model/request-lanes";
+import { sharedRoutineReads } from "@/features/workspace/model/routine-read-cache";
 import { saveAgentRecord } from "@/features/workspace/model/save-agent-record";
 import {
   hasCapability,
@@ -547,6 +566,7 @@ type HostRequestActions = Pick<
   | "loadAgentRoutines"
   | "loadOnceAgentRoutines"
   | "loadRoutineCalendar"
+  | "loadCompactRoutineCalendar"
   | "listEventRoutines"
   | "saveEventRoutine"
   | "loadRoutineResultOptions"
@@ -590,6 +610,9 @@ type HostRequestActions = Pick<
   | "changeLibraryFolders"
   | "loadDashboard"
   | "changeDashboard"
+  | "loadCustomWidgets"
+  | "changeCustomWidget"
+  | "loadCustomWidgetPicture"
   | "loadServerDisk"
   | "loadMachineMetrics"
   | "clearServerStorage"
@@ -605,6 +628,8 @@ type HostRequestActions = Pick<
   | "updateAgentNewChat"
   | "loadAgentPlanCard"
   | "updateAgentPlanCard"
+  | "loadAgentEmailSend"
+  | "updateAgentEmailSend"
   | "loadAgentBuiltinMemory"
   | "updateAgentBuiltinMemory"
   | "loadAgentMemorySource"
@@ -755,6 +780,7 @@ type HostRequestActions = Pick<
   | "loadHostedSites"
   | "deleteHostedSite"
   | "providerAdmin"
+  | "manageOpenBotMcp"
   | "listMcpServers"
   | "saveMcpServer"
   | "removeMcpServer"
@@ -886,6 +912,8 @@ export function createHostRequestChecks(capabilities: ServerCapabilities): HostR
     canReadServerStorage: (serverId) => has(serverId, STORAGE_CAPABILITY),
     canOrganizeLibrary: (serverId) => has(serverId, STORAGE_CAPABILITY) && has(serverId, LIBRARY_FOLDERS_CAPABILITY),
     canUseDashboard: (serverId) => has(serverId, DASHBOARD_CAPABILITY),
+    canUseCustomWidgets: (serverId) => has(serverId, CUSTOM_WIDGETS_CAPABILITY),
+    canLoadRoutineCalendar: (serverId) => has(serverId, ROUTINE_CALENDAR_CAPABILITY),
     canControlComputer: (serverId) => has(serverId, REMOTE_DESKTOP_CAPABILITY),
     canSetAgentNotificationLevel: (serverId) => has(serverId, AGENT_NOTIFICATION_LEVELS_CAPABILITY),
     canSetNotificationRules: (serverId) => has(serverId, NOTIFICATION_RULES_CAPABILITY),
@@ -959,6 +987,26 @@ export function createHostRequestActions({
     (serverId: string): RoutinesOncePost =>
     (path, decode, body) =>
       teamApi(serverId)("POST", path, decode, body);
+  const builtRoutineCalendar = (
+    input: RoutineCalendarInput,
+    serverId: string,
+    owners?: readonly RoutineCalendarOwner[],
+    upcomingRunLimit?: number,
+  ) =>
+    runTeamRequest(
+      buildRoutineCalendar(
+        { from: new Date(input.from), to: new Date(input.to) },
+        new Date(),
+        routineCalendarSource(
+          sharedRoutineReads(queryScope, serverId, teamApi(serverId)),
+          has(serverId, CHANNEL_CHATS_CAPABILITY),
+          onceRoutines(serverId),
+          owners,
+        ),
+        upcomingRunLimit,
+        OLDER_HOST_CALENDAR_REQUESTS,
+      ),
+    );
   const routineResultsAdmin = (serverId: string) =>
     capabilityApi(serverId, ROUTINE_RESULTS_CAPABILITY, "mobile.agent.record.resultDestinationUnsupported");
   const checkScriptsAdmin = (serverId: string) =>
@@ -1377,6 +1425,10 @@ export function createHostRequestActions({
         capabilityApi(serverId, PROVIDERS_ADMIN_CAPABILITY, "mobile.server.providers.unsupported"),
         capabilities.get(serverId) ?? [],
       ),
+    manageOpenBotMcp: async (input, serverId) =>
+      runTeamRequest(
+        manageOpenBotMcp(capabilityApi(serverId, OPENBOT_MCP_CAPABILITY, "mobile.server.mcp.unsupported"), input),
+      ),
     listMcpServers: async (serverId) => runTeamRequest(listMcpServers(mcpAdmin(serverId))),
     saveMcpServer: async (config, serverId) => runTeamRequest(saveMcpServer(mcpAdmin(serverId), { config })),
     removeMcpServer: async (mcpServerId, serverId) =>
@@ -1609,20 +1661,32 @@ export function createHostRequestActions({
             serverId,
           ),
       ),
-    loadRoutineCalendar: (input, serverId, owners, upcomingRunLimit) =>
-      runTeamRequest(
-        buildRoutineCalendar(
-          { from: new Date(input.from), to: new Date(input.to) },
-          new Date(),
-          routineCalendarSource(
-            teamApi(serverId),
-            capabilities.get(serverId)?.includes(CHANNEL_CHATS_CAPABILITY) ?? false,
-            capabilities.get(serverId)?.includes(ROUTINES_ONCE_CAPABILITY) ?? false,
-            owners,
-          ),
-          upcomingRunLimit,
-        ),
-      ),
+    loadRoutineCalendar: async (input, serverId, owners, upcomingRunLimit) => {
+      if (has(serverId, ROUTINE_CALENDAR_CAPABILITY)) {
+        const calendar = await teamApi(serverId)(
+          "POST",
+          ROUTINE_CALENDAR_ROUTES.calendar,
+          decodeRoutineCalendarResponse,
+          {
+            ...hostCalendarRange(input),
+            ...(upcomingRunLimit === undefined ? {} : { upcomingRunLimit }),
+          },
+        );
+        if (calendar) return owners ? ownersCalendar(calendar, owners) : calendar;
+      }
+      return builtRoutineCalendar(input, serverId, owners, upcomingRunLimit);
+    },
+    loadCompactRoutineCalendar: async (input, serverId) => {
+      const fromHost = has(serverId, ROUTINE_CALENDAR_CAPABILITY)
+        ? await teamApi(serverId)(
+            "POST",
+            ROUTINE_CALENDAR_ROUTES.calendar,
+            decodeCompactRoutineCalendar,
+            hostCalendarRange(input),
+          )
+        : null;
+      return fromHost ?? compactRoutineCalendar(await builtRoutineCalendar(input, serverId));
+    },
     loadHostAnalytics: (input, serverId) =>
       runTeamRequest(readHostAnalytics(teamApi(serverId), capabilities.get(serverId) ?? [], input)),
     searchMessages: (query, serverId, cursor) =>
@@ -1768,6 +1832,24 @@ export function createHostRequestActions({
         serverId,
       );
     },
+    loadCustomWidgets: async (serverId) => {
+      requireCapability(capabilities, serverId, CUSTOM_WIDGETS_CAPABILITY, "mobile.widget.custom.unsupported");
+      return request("POST", CUSTOM_WIDGETS_ROUTES.read, decodeCustomWidgetSnapshot, {}, serverId);
+    },
+    changeCustomWidget: async (action, serverId) => {
+      requireCapability(capabilities, serverId, CUSTOM_WIDGETS_CAPABILITY, "mobile.widget.custom.unsupported");
+      return request(
+        "POST",
+        CUSTOM_WIDGETS_ROUTES.actions,
+        decodeCustomWidgetSnapshot,
+        decodeTeamProtocolV2Json(action),
+        serverId,
+      );
+    },
+    loadCustomWidgetPicture: async (serverId, widgetId, key) => {
+      requireCapability(capabilities, serverId, CUSTOM_WIDGETS_CAPABILITY, "mobile.widget.custom.unsupported");
+      return request("POST", CUSTOM_WIDGETS_ROUTES.picture, decodeCustomWidgetPicture, { widgetId, key }, serverId);
+    },
     loadServerDisk: async (serverId) => {
       if (has(serverId, STORAGE_USER_FILES_CAPABILITY))
         return request("POST", STORAGE_USER_FILES_ROUTES.disk, decodeStorageDisk, {}, serverId);
@@ -1845,6 +1927,14 @@ export function createHostRequestActions({
     updateAgentPlanCard: async (input, serverId) => {
       requireCapability(capabilities, serverId, AGENT_PLAN_CARD_CAPABILITY, "mobile.agent.host.unsupported");
       return request("POST", AGENT_PLAN_CARD_ROUTES.update, decodeAgentPlanCardSettings, { ...input }, serverId);
+    },
+    loadAgentEmailSend: async (agentId, serverId) =>
+      has(serverId, AGENT_EMAIL_SEND_CAPABILITY)
+        ? request("POST", AGENT_EMAIL_SEND_ROUTES.settings, decodeAgentEmailSendSettings, { agentId }, serverId)
+        : null,
+    updateAgentEmailSend: async (input, serverId) => {
+      requireCapability(capabilities, serverId, AGENT_EMAIL_SEND_CAPABILITY, "mobile.agent.host.unsupported");
+      return request("POST", AGENT_EMAIL_SEND_ROUTES.update, decodeAgentEmailSendSettings, { ...input }, serverId);
     },
     loadAgentBuiltinMemory: async (agentId, serverId) =>
       has(serverId, AGENT_BUILTIN_MEMORY_CAPABILITY)
@@ -2213,6 +2303,24 @@ export function createHostRequestActions({
       ),
   };
   return { checks, actions };
+}
+
+const OLDER_HOST_CALENDAR_REQUESTS = 24;
+
+function hostCalendarRange(input: RoutineCalendarInput): { from: string; to: string } {
+  const from = Date.parse(input.from);
+  return { from: input.from, to: new Date(Math.max(Date.parse(input.to), from + 1)).toISOString() };
+}
+
+function ownersCalendar(calendar: RoutineCalendar, owners: readonly RoutineCalendarOwner[]): RoutineCalendar {
+  const wanted = new Set(owners.map(routineOwnerKey));
+  const routines = calendar.routines.filter((routine) => wanted.has(routineOwnerKey(routine.owner)));
+  const routineIds = new Set(routines.map((routine) => routine.id));
+  return { routines, runs: calendar.runs.filter((run) => routineIds.has(run.routineId)) };
+}
+
+function routineOwnerKey(owner: RoutineCalendarOwner): string {
+  return owner.kind === "agent" ? `agent:${owner.agentId}` : `channel:${owner.channelId}`;
 }
 
 function routineCalendarSource(

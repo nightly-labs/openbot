@@ -42,8 +42,8 @@ export class ServerPanel {
       const host = this.hosts.find((entry) => entry.hostId === id);
       if (host && host.hostId !== this.host?.hostId) this.switchHost(host);
     });
-    iconButton(header, "refresh-cw", t("webClient.notice.refreshHosts"), () => void this.listHosts());
-    const logout = iconButton(header, "log-out", t("account.menu.signOut"), signOut);
+    iconButton(header, "openbot-refresh", t("webClient.notice.refreshHosts"), () => void this.listHosts());
+    const logout = iconButton(header, "openbot-sign-out", t("account.menu.signOut"), signOut);
     logout.title = `${t("account.menu.signOut")} · ${session.email}\n${session.apiUrl}`;
     this.agentSelect = select(root, t("chat.message.agentFallback"), (id) => this.openAgent(id));
     this.agentSelect.hidden = true;

@@ -276,6 +276,7 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "שמות כותרות לא יכולים להכיל רווחים או סמלים כמו : ( ) /. השתמשו בשם כמו Authorization, והזינו את המפתח או האסימון בשדה ערך.",
   "error.backend.mcpServerNoAnswer": "השרת לא ענה תוך {seconds} שניות.",
+  "error.backend.mcpServerNoAnswerWithOutput": "השרת לא ענה תוך {seconds} שניות. הוא כתב: {detail}",
   "error.backend.mcpSignInNotAccepted": "השרת לא קיבל את ההתחברות הזו.",
   "error.backend.mcpSignInGrantRefused":
     "השרת לא קיבל את ההתחברות. התחבר שוב. אם הבעיה נמשכת, ודא שהחשבון שלך נמצא באותו אתר או אזור כמו האפליקציה הזו.",
@@ -398,6 +399,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "אי אפשר להעביר את התיקייה הזו לשם.",
   "error.backend.dashboardCardLimit": "לוח המחוונים יכול להכיל רק {limit} כרטיסים.",
   "error.backend.dashboardCardGone": "הכרטיס לא קיים או שכבר הוסר.",
+  "error.backend.customWidgetLimit": "השרת הזה יכול לשמור רק {limit} ווידג׳טים של מסך הבית.",
+  "error.backend.customWidgetGone": "הווידג׳ט לא קיים או שכבר הוסר.",
+  "error.backend.customWidgetPictureGone": "התמונה של הווידג׳ט לא קיימת או שכבר הוחלפה.",
   "error.backend.dashboardCardSize": "הכרטיס לא יכול להיות בגודל הזה.",
   "error.backend.dashboardChart": "התרשים בכרטיס אינו תקין.",
   "error.backend.dashboardContent": "הכותרת או התוכן של הכרטיס ריקים או ארוכים מדי.",

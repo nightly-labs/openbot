@@ -114,10 +114,12 @@ function causes(error: unknown): unknown[] {
 }
 
 async function loadedAfterEnd(session: string): Promise<void> {
+  const deadline = Date.now() + WAIT_MS;
   for (;;) {
     const entries = await readJsonl<{ event: string; session: string }>(log);
     const ended = entries.findIndex((entry) => entry.event === "background-ended" && entry.session === session);
     if (ended >= 0 && entries.slice(ended).some((entry) => entry.event === "load" && entry.session === session)) return;
+    if (Date.now() > deadline) throw new Error("The fake did not reload the session after the background turn ended.");
     await new Promise((next) => setTimeout(next, 200));
   }
 }

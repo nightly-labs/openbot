@@ -14,6 +14,7 @@ const ROOT = resolve(import.meta.dirname, "../../..");
 const APP = join(ROOT, "apps", "auth-api");
 const PROBE_WORKER = join(APP, "scripts", "host-state-object-worker.ts");
 const MIGRATIONS = join(APP, "migrations");
+const HOST_MIGRATIONS = join(APP, "migrations-hosts");
 const WRANGLER = join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "wrangler.cmd" : "wrangler");
 
 type Mode = "off" | "write" | "read";
@@ -43,6 +44,10 @@ interface ProbeResult {
   hosts?: ListedHost[];
   rowsRead: number;
   d1: D1Call[];
+  hostD1: D1Call[];
+  hostDisplay: boolean;
+  hostDbRows?: { hosts: number; memberships: number; sessions: number };
+  listingCalls?: { reads: number; fills: number };
 }
 
 function tokenHash(token: string): string {
@@ -85,6 +90,12 @@ async function startProbe(input: { out: string; name: string; vars: Record<strin
           database_id: `host-state-${input.name}`,
           migrations_dir: MIGRATIONS,
         },
+        {
+          binding: "HOST_DB",
+          database_name: "openbot-hosts",
+          database_id: `host-state-hosts-${input.name}`,
+          migrations_dir: HOST_MIGRATIONS,
+        },
       ],
       durable_objects: {
         bindings: [
@@ -99,6 +110,7 @@ async function startProbe(input: { out: string; name: string; vars: Record<strin
   const env = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" };
   const wrangler = (args: string[]) => run(WRANGLER, args, { cwd: work, env, maxBuffer: 64 * 1024 * 1024 });
   await wrangler(["d1", "migrations", "apply", "openbot-auth", "--local", "--persist-to", state, "-c", config]);
+  await wrangler(["d1", "migrations", "apply", "openbot-hosts", "--local", "--persist-to", state, "-c", config]);
   const seed = join(work, "seed.sql");
   await writeFile(seed, input.seed);
   await wrangler(["d1", "execute", "openbot-auth", "--local", "--persist-to", state, "-c", config, "--file", seed]);
@@ -118,11 +130,15 @@ function caller(worker: Unstable_DevWorker, clock: { now: number }) {
     broken = false,
     failInvalidate = false,
     laggingReplica = false,
+    hostReads = false,
   ): Promise<ProbeResult> => {
     const response = await worker.fetch("http://probe.test/", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ options: { mode, broken, clock: clock.now, failInvalidate, laggingReplica }, request }),
+      body: JSON.stringify({
+        options: { mode, broken, clock: clock.now, failInvalidate, laggingReplica, hostReads },
+        request,
+      }),
     });
     const text = await response.text();
     if (!response.headers.get("content-type")?.includes("application/json")) {
@@ -144,6 +160,8 @@ const OWNER = { id: "owner", email: "owner@example.test", name: "Owner" };
 const AUTH_USER = { ...OWNER, avatarUrl: null, analyticsEnabled: null, chatColor: null };
 const LISTER = "lister";
 const BOOKMARK_HOST = "h-bookmark";
+const SPLIT_HOST = "h-split";
+const SPLIT_NEW_HOST = "h-split-new";
 const PRIMARY_SESSIONS: readonly string[] = ["primary", "first-primary"];
 
 const steps: { name: string; passed: boolean; detail?: unknown }[] = [];
@@ -166,6 +184,8 @@ function seedSql(start: number, periodEnd: number): string {
     "h-retry",
     "h-broken",
     BOOKMARK_HOST,
+    SPLIT_HOST,
+    SPLIT_NEW_HOST,
   ];
   const members = new Map<string, string[]>([
     ...Object.values(TICKET_HOSTS).map((hostId): [string, string[]] => [hostId, MEMBERS]),
@@ -174,6 +194,8 @@ function seedSql(start: number, periodEnd: number): string {
     ["h-retry", ["m0"]],
     ["h-broken", MEMBERS],
     [BOOKMARK_HOST, ["m0", "m1"]],
+    [SPLIT_HOST, ["m0", "m1"]],
+    [SPLIT_NEW_HOST, ["m0"]],
   ]);
   const rows = users.flatMap((userId) => [
     `INSERT INTO users(id, identity_key, email, name, created_at, updated_at) VALUES (${quote(userId)}, ${quote(`email:${userId}@example.test`)}, ${quote(`${userId}@example.test`)}, ${quote(userId)}, 1, 1);`,
@@ -273,7 +295,7 @@ interface MeasuredModes {
 
 interface SessionsReport {
   tickets?: MeasuredModes & { sessions: number; ticketsPerMode: number; simulatedMinutes: number };
-  hostList?: MeasuredModes & { hosts: number; callsPerMode: number };
+  hostList?: MeasuredModes & { hosts: number; callsPerMode: number; objectListings: { reads: number; fills: number } };
   validateBatch?: MeasuredModes & { claims: number; callsPerMode: number };
   revocation?: Partial<Record<Mode, RevocationDetail>>;
 }
@@ -381,21 +403,28 @@ try {
 
   const listCounts = { off: counter(), read: counter() };
   const listMismatches: unknown[] = [];
+  const objectListings = { reads: 0, fills: 0 };
   for (let index = 0; index < 10; index += 1) {
     const off = await listHosts("off");
     const read = await listHosts("read");
     count(listCounts.off, off);
     count(listCounts.read, read);
+    objectListings.reads += read.listingCalls?.reads ?? 1;
+    objectListings.fills += read.listingCalls?.fills ?? 1;
     if (!off.ok || off.hosts?.length !== LIST_HOSTS.length || !same(off, read)) {
       listMismatches.push({ index, off: answer(off), read: answer(read) });
     }
     clock.now += 30_000;
   }
-  report.hostList = { hosts: LIST_HOSTS.length, callsPerMode: listCounts.read.calls, ...listCounts };
+  report.hostList = { hosts: LIST_HOSTS.length, callsPerMode: listCounts.read.calls, ...listCounts, objectListings };
   check(
-    "host list of 5 hosts, 10 calls: flag read gives the same answer and reads fewer D1 rows than flag off",
-    listMismatches.length === 0 && listCounts.read.rowsRead < listCounts.off.rowsRead,
-    { ...listCounts, mismatches: listMismatches },
+    "host list of 5 hosts, 10 calls: flag read gives the same answer as flag off, with no more D1 rows or primary queries, and makes no HostState listing read or fill",
+    listMismatches.length === 0 &&
+      listCounts.read.rowsRead <= listCounts.off.rowsRead &&
+      listCounts.read.primary <= listCounts.off.primary &&
+      objectListings.reads === 0 &&
+      objectListings.fills === 0,
+    { ...listCounts, objectListings, mismatches: listMismatches },
   );
 
   const batchClaims = [
@@ -644,6 +673,93 @@ try {
     },
   );
 
+  const splitRemoved = await startSession("read", "m1", SPLIT_HOST);
+  const copied = await call("read", { op: "copy-to-hosts", hostId: SPLIT_HOST });
+  const splitCall = (request: ProbeRequest) => call("read", request, false, false, false, true);
+  const warmUp = await splitCall({ op: "state", hostId: SPLIT_HOST });
+  const newHostTicket = await splitCall({ op: "ticket", hostId: SPLIT_NEW_HOST, token: hostToken(SPLIT_NEW_HOST) });
+  const newSessionStart = await splitCall({
+    op: "session-start",
+    userId: "m0",
+    hostId: SPLIT_NEW_HOST,
+    authSessionHash: tokenHash(signInToken("m0")),
+  });
+  const newSessionId = newSessionStart.sessionId ?? "";
+  const newSessionTicket = await splitCall({
+    op: "session-ticket",
+    sessionId: newSessionId,
+    signedInTokenHash: tokenHash(signInToken("m0")),
+  });
+  const newSessionOpen = await splitCall({ op: "session-open", hostId: SPLIT_NEW_HOST, sessionId: newSessionId });
+  const splitRemoval = await splitCall({
+    op: "revoke-member",
+    hostId: SPLIT_HOST,
+    actorUserId: OWNER.id,
+    membershipId: `${SPLIT_HOST}:m1`,
+  });
+  const removedTicket = await splitCall({
+    op: "session-ticket",
+    sessionId: splitRemoved.sessionId,
+    signedInTokenHash: tokenHash(signInToken("m1")),
+  });
+  const removedOpen = await splitCall({ op: "session-open", hostId: SPLIT_HOST, sessionId: splitRemoved.sessionId });
+  const behindNew = await call("read", {
+    op: "host-db-rows",
+    hostId: SPLIT_NEW_HOST,
+    membershipId: `${SPLIT_NEW_HOST}:m0`,
+    sessionId: newSessionId,
+  });
+  const behindRemoved = await call("read", {
+    op: "host-db-rows",
+    hostId: SPLIT_HOST,
+    membershipId: `${SPLIT_HOST}:m1`,
+    sessionId: splitRemoved.sessionId,
+  });
+  const splitResults = [
+    newHostTicket,
+    newSessionStart,
+    newSessionTicket,
+    newSessionOpen,
+    splitRemoval,
+    removedTicket,
+    removedOpen,
+  ];
+  const hostTableReads = splitResults.flatMap((result) =>
+    result.hostD1.filter((entry) => !entry.sql.includes("host_d1_backfill")).map((entry) => entry.sql),
+  );
+  check(
+    "host D1 read with a copy that is behind: a new host ticket, a new session ticket and a membership removal see the main D1 at once, and only display reads use HOST_DB",
+    copied.ok &&
+      warmUp.hostDisplay === false &&
+      splitResults.every((result) => result.hostDisplay) &&
+      behindNew.hostDbRows?.hosts === 0 &&
+      behindNew.hostDbRows.memberships === 0 &&
+      behindNew.hostDbRows.sessions === 0 &&
+      behindRemoved.hostDbRows?.memberships === 1 &&
+      behindRemoved.hostDbRows.sessions === 1 &&
+      newHostTicket.ok &&
+      newSessionStart.ok &&
+      newSessionTicket.ok &&
+      newSessionOpen.open === true &&
+      splitRemoval.ok &&
+      removedTicket.code === "session_inactive" &&
+      removedOpen.open === false &&
+      hostTableReads.length === 0,
+    {
+      copied: copied.ok,
+      display: { warmUp: warmUp.hostDisplay, after: splitResults.map((result) => result.hostDisplay) },
+      hostDb: { newHost: behindNew.hostDbRows ?? null, removed: behindRemoved.hostDbRows ?? null },
+      newHostTicket: newHostTicket.ok ? "issued" : newHostTicket.code,
+      newSession: {
+        start: newSessionStart.ok,
+        ticket: newSessionTicket.ok ? "issued" : newSessionTicket.code,
+        open: newSessionOpen.open ?? null,
+      },
+      removal: { ok: splitRemoval.ok, ticket: removedTicket.code ?? "issued", open: removedOpen.open ?? null },
+      hostTableReads,
+    },
+  );
+
   const brokenSessions = await Promise.all(MEMBERS.map((userId) => startSession("off", userId, "h-broken")));
   const brokenMismatches: unknown[] = [];
   const compareBroken = (name: string, off: ProbeResult, broken: ProbeResult) => {
@@ -708,10 +824,7 @@ try {
     { before: limits(licenseBefore), read: limits(licenseRead), off: limits(licenseOff) },
   );
 
-  const listingReads = (result: ProbeResult) =>
-    result.d1.filter((call) => call.sql.includes("AS key_handovers")).map((call) => call.session);
   const listerSession = await startSession("read", LISTER, LIST_HOSTS[0] ?? "h-list-0");
-  const listedBeforeEnd = await listHosts("read");
   const listerEnd = await call("read", { op: "end-session", userId: LISTER, sessionId: listerSession.sessionId });
   const listedAfterEnd = await listHosts("read");
   const listedOff = await listHosts("off");
@@ -721,17 +834,30 @@ try {
     sessionId: listerSession.sessionId,
   });
   check(
-    "flag read: a session end keeps the listing copy, so the next host list reads no listing from D1, and the ended session is refused",
-    listedBeforeEnd.ok &&
-      listerEnd.ok &&
-      listedAfterEnd.ok &&
-      same(listedOff, listedAfterEnd) &&
-      listingReads(listedAfterEnd).length === 0 &&
-      listerOpen.open === false,
+    "flag read: after a session end, the host list equals flag off and the ended session is refused",
+    listerEnd.ok && listedAfterEnd.ok && same(listedOff, listedAfterEnd) && listerOpen.open === false,
+    { endedOpen: listerOpen.open ?? null },
+  );
+
+  const listingCalls = (result: ProbeResult) => result.listingCalls ?? { reads: -1, fills: -1 };
+  const readList = await listHosts("read");
+  const readLicenseChange = await call("read", { op: "license-changed", ownerUserId: OWNER.id, users: 5 });
+  const readListAfter = await listHosts("read");
+  const offListAfter = await listHosts("off");
+  check(
+    "flag read: the host list makes no HostState listing read or fill, and shows a license change at once",
+    readList.ok &&
+      listingCalls(readList).reads === 0 &&
+      listingCalls(readList).fills === 0 &&
+      readLicenseChange.ok &&
+      same(offListAfter, readListAfter) &&
+      listingCalls(readListAfter).reads === 0 &&
+      JSON.stringify(limits(readList)) !== JSON.stringify(limits(readListAfter)),
     {
-      listingReadsBefore: listingReads(listedBeforeEnd),
-      listingReadsAfter: listingReads(listedAfterEnd),
-      endedOpen: listerOpen.open ?? null,
+      listing: listingCalls(readList),
+      listingAfter: listingCalls(readListAfter),
+      limitsBefore: limits(readList),
+      limitsAfter: limits(readListAfter),
     },
   );
 } finally {

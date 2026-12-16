@@ -11,6 +11,7 @@ export const messages = {
     "Zapisana wartość {value} jest niedostępna. Wybierz inną wartość lub ją zresetuj.",
   "mobile.agent.session.pending": "Zmiany zadziałają w następnej turze.",
   "mobile.agent.pin.pin": "Przypnij",
+  "mobile.agent.pin.pinToTop": "Przypnij na górze",
   "mobile.agent.pin.unpin": "Odepnij",
   "mobile.agent.pin.pinInFolder": "Przypnij w folderze",
   "mobile.agent.pin.unpinFromFolder": "Odepnij w folderze",
@@ -230,6 +231,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "Sekret podpisu, ukryty",
   "mobile.agent.webhook.secretOnce": "Skopiuj ten sekret teraz. Nie zostanie pokazany ponownie.",
   "mobile.agent.webhook.copySecret": "Kopiuj sekret",
+  "mobile.agent.webhook.secretUrl": "URL z sekretem",
+  "mobile.agent.webhook.copySecretUrl": "Kopiuj URL z sekretem",
+  "mobile.agent.webhook.secretUrlHint":
+    "Podaj ten adres URL nadawcy, który nie może utworzyć podpisu OpenBot, np. Tally lub Gumroad. Przyjmuje on dowolną treść JSON lub treść formularza.",
   "mobile.agent.webhook.copyFailed": "Nie udało się skopiować. Spróbuj ponownie.",
   "mobile.agent.webhook.rotate": "Wygeneruj nowy sekret podpisu",
   "mobile.agent.webhook.events": "Zdarzenia",
@@ -337,6 +342,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "Zaktualizuj OpenBot, aby używać {name}",
   "mobile.agent.runtime.hostDefault": "Domyślne hosta",
   "mobile.agent.runtime.provider": "Dostawca",
+  "mobile.agent.runtime.customProvider": "Własny",
   "mobile.agent.runtime.account": "Konto",
   "mobile.agent.runtime.accountNumbered": "Konto {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "Klucz API {number}",
@@ -445,6 +451,9 @@ export const messages = {
   "mobile.agent.browserProfile.movedNote":
     "Logowania do witryn zostają w starym profilu. Agent musi ponownie zalogować się na tych witrynach.",
   "mobile.agent.browserProfile.saveFailed": "OpenBot nie mógł zmienić profilu przeglądarki agenta.",
+  "mobile.agent.emailSend.label": "Wysyłaj e-maile bez pytania",
+  "mobile.agent.emailSend.footer":
+    "Agent wysyła e-maile z Twoich kont bez karty potwierdzenia. Każdy wysłany e-mail widzisz na czacie.",
   "mobile.agent.planCard.label": "Pokaż plan przed długimi zadaniami",
   "mobile.agent.planCard.footer":
     "Przed długim zadaniem agent pokazuje swój plan. Zaczyna po 10 s lub po naciśnięciu Start.",
@@ -675,6 +684,10 @@ export const messages = {
   "mobile.agent.add.descriptionLabel": "W czym ma pomagać ten agent?",
   "mobile.agent.add.descriptionPlaceholder": "Planowanie podróży, porównywanie opcji albo pomoc w codziennej pracy.",
   "mobile.agent.add.nameRequired": "Wpisz nazwę tego agenta.",
+  "mobile.agent.add.providerSetupTitle": "Najpierw skonfiguruj dostawcę",
+  "mobile.agent.add.providerSetupManage": "Otwórz Dostawców, aby go skonfigurować, a potem utwórz agenta ponownie.",
+  "mobile.agent.add.providerSetupAsk": "Poproś właściciela serwera o konfigurację, a potem spróbuj ponownie.",
+  "mobile.agent.add.openProviders": "Otwórz Dostawców",
   "mobile.agent.edit.loading": "Wczytywanie agenta…",
   "mobile.agent.edit.gone": "Ten agent nie jest już dostępny na tym hoście.",
   "mobile.agent.edit.failed": "OpenBot nie mógł zaktualizować tego agenta.",
@@ -854,8 +867,6 @@ export const messages = {
   "mobile.agent.instructionsFile.readFailed": "Nie udało się odczytać pliku instrukcji.",
   "mobile.agent.instructionsFile.loading": "Wczytywanie pliku instrukcji…",
   "mobile.agent.instructionsFile.unsupported": "Ten host nie może edytować pliku instrukcji ze zdalnego urządzenia.",
-  "mobile.agent.edit.offlineBody":
-    "Możesz wprowadzać zmiany, gdy serwer się połączy. Twoje zmiany zostaną, dopóki nie zamkniesz tego okna.",
   "mobile.agent.runtime.modelsFailed": "Nie udało się wczytać modeli.",
   "mobile.agent.record.changeFailedTitle": "Nie udało się zmienić rutyny",
   "mobile.agent.record.resultDestination.saveFailedTitle": "Nie udało się zmienić miejsca odpowiedzi",

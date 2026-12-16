@@ -218,12 +218,9 @@ export class MailboxSync {
   }
 
   #reconcileThread(agent: AgentSummary, threadId: string): boolean {
-    const page = this.#database.readConversationPage(agent.id, agent.threadId, { type: "latest" }, 100);
+    const page = this.#database.readLatestConversation(agent.id, threadId);
     const persisted: ConversationSnapshot = {
-      agentId: page.agentId,
-      threadId: page.threadId,
-      activeTurnId: page.activeTurnId,
-      revision: page.revision,
+      ...page,
       messages: page.messages.map((message) => ({ ...message })),
     };
     const oldest = persisted.messages[0]?.createdAt;
@@ -274,10 +271,10 @@ export class MailboxSync {
 
   emitQueue(agentId: string): void {
     const queue = this.queueSnapshot(agentId);
-    let routinesChanged = false;
-    for (const delivery of [...queue.deliveries, ...this.#mailbox.taskRoutineDeliveries(agentId)]) {
-      if (this.#routines.reconcileDelivery(delivery)) routinesChanged = true;
-    }
+    const routinesChanged = this.#routines.reconcileDeliveries(agentId, [
+      ...queue.deliveries,
+      ...this.#mailbox.taskRoutineDeliveries(agentId),
+    ]);
     this.#hooks.emit({ type: "queue-changed", snapshot: queue });
     if (routinesChanged) this.#routines.stateChanged(agentId);
     this.#emitThreadRequests();

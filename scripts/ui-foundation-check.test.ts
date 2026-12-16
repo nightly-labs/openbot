@@ -21,11 +21,12 @@ describe("ui foundation check", () => {
     expect([...failures].sort()).toEqual(
       [
         "components/Bad.tsx: use a components/ui control instead of a native element",
-        "components/Bad.tsx: Kobalte/Lucide imports are allowed only in components/ui",
+        "components/Bad.tsx: Kobalte imports are allowed only in components/ui",
         "components/Bad.tsx: a hand-rolled switch is forbidden; use components/ui/Switch",
         "components/Bad.tsx: a colour literal in an inline style is forbidden; use a palette token",
         "components/Bad.tsx: font-size, radius and transition in an inline style must use tokens",
-        "components/Icons.tsx: Kobalte/Lucide imports are allowed only in components/ui",
+        "components/Icons.tsx: use OpenBot icons instead of an external icon library",
+        "components/ui/icons.tsx: use OpenBot icons instead of an external icon library",
         "components/ui/complex.tsx: a Kobalte namespace must go through an adapter, not a direct alias",
         "components/ui/features/Bad.tsx: use a components/ui control instead of a native element",
         "components/ui-kit/Sneaky.tsx: use a components/ui control instead of a native element",
@@ -42,7 +43,7 @@ describe("ui foundation check", () => {
         "components/branches/InlineTransition.tsx: font-size, radius and transition in an inline style must use tokens",
         "components/branches/InlineTransitionDuration.tsx: font-size, radius and transition in an inline style must use tokens",
         "styles/unreachable.css: .identifier-panel is not reachable from any markup; delete the rule",
-        "styles/unreachable.css: .lucide-unimported-glyph is not reachable from any markup; delete the rule",
+        "styles/unreachable.css: .openbot-icon-undefined-glyph is not reachable from any markup; delete the rule",
         "styles/unreachable.css: .unreachable-panel is not reachable from any markup; delete the rule",
         budget("hand-rolled composite ARIA roles", 9),
         budget("colour literals outside the palette", 6),

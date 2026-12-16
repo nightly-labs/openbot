@@ -316,6 +316,8 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "Headernamen mogen geen spaties of tekens zoals : ( ) / bevatten. Gebruik een naam zoals Authorization en zet de sleutel of het token bij Waarde.",
   "error.backend.mcpServerNoAnswer": "De server reageerde niet binnen {seconds} seconden.",
+  "error.backend.mcpServerNoAnswerWithOutput":
+    "De server reageerde niet binnen {seconds} seconden. Hij schreef: {detail}",
   "error.backend.mcpSignInNotAccepted": "De server heeft die inlog niet geaccepteerd.",
   "error.backend.mcpSignInGrantRefused":
     "De server heeft de aanmelding niet geaccepteerd. Meld je opnieuw aan. Als het probleem blijft, controleer dan of je account op dezelfde site of in dezelfde regio staat als deze app.",
@@ -447,6 +449,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "Deze map kan daar niet naartoe worden verplaatst.",
   "error.backend.dashboardCardLimit": "Het Dashboard kan maar {limit} kaarten bevatten.",
   "error.backend.dashboardCardGone": "De kaart bestaat niet of is al verwijderd.",
+  "error.backend.customWidgetLimit": "Deze server kan maar {limit} widgets voor het beginscherm bewaren.",
+  "error.backend.customWidgetGone": "De widget bestaat niet of is al verwijderd.",
+  "error.backend.customWidgetPictureGone": "De afbeelding van de widget bestaat niet of is al vervangen.",
   "error.backend.dashboardCardSize": "De kaart kan deze grootte niet hebben.",
   "error.backend.dashboardChart": "De grafiek op de kaart is ongeldig.",
   "error.backend.dashboardContent": "De titel of inhoud van de kaart is leeg of te lang.",

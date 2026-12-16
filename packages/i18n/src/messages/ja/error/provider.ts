@@ -515,6 +515,8 @@ export const messages = {
     "{provider} が安全ルールによりこのメッセージをブロックしました。次のメッセージも {provider} にブロックされる場合は、新しいチャットを開始してください。",
   "error.provider.codexAudioRefused":
     "このモデルは音声を聞けないため、このチャットの音声を受け付けませんでした。OpenBot はチャット履歴を引き継いだ新しい Codex セッションを開始しました。続けるには、リクエストをもう一度送信し、音声を使わずに作業するようエージェントに頼んでください。音声を確認するには、エージェントのモデルメニューで音声を聞けるモデルを選択してください。",
+  "error.provider.codexAudioUnreadable":
+    "モデルはこのチャット内の音声を読み取れませんでした。OpenBot はチャット履歴を引き継いだ新しい Codex セッションを開始しました。もう一度お試しください。音声ファイルを送った場合は、別のファイルを送ってください。",
   "error.provider.codexAccountSettingsUnreadable":
     "Codex が ChatGPT アカウントの設定を読み込めなかったため、エージェントが停止しました。もう一度お試しください。再び停止する場合は、サーバー設定 → プロバイダーで ChatGPT の「再接続」を選択してください。",
   "error.provider.imageTooSmall":
@@ -741,6 +743,12 @@ export const messages = {
   "error.provider.museSignIn": "続行するには、ホストコンピューターで Muse にサインインしてください。",
   "error.provider.inceptionSignIn": "続行するには、Inception API キーを追加してください。",
   "error.provider.deepseekSignIn": "続けるには DeepSeek API キーを追加してください。",
+  "error.provider.openrouterKeyLimit":
+    "このリクエストは、保存した OpenRouter API キーの利用額上限を超えています。OpenRouter の「Keys」ページで上限を確認してください。",
+  "error.provider.openrouterInFlightBudget":
+    "処理中のリクエストが OpenRouter の一時的な利用額上限に達しました。少し待ってからもう一度お試しください。",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter がこのリクエストを拒否しました。OpenRouter の「Keys」で API キーの利用額上限を、「Credits」で残高を確認してください。より安いモデルを試すこともできます。",
   "error.provider.openrouterSignIn": "続けるには OpenRouter API キーを追加してください。",
   "error.provider.terminalLoginFailed":
     "サインイン用のターミナルを開けませんでした。このホストでプロバイダーの CLI を開いてサインインしてから、プロバイダーを更新してください。",

@@ -18,9 +18,6 @@ export const messages = {
   "webClient.login.wait": "Wacht even voordat je een nieuwe code aanvraagt.",
   "webClient.login.accountInvalid": "Het antwoord van de accountdienst is ongeldig.",
   "webClient.login.responseInvalid": "Het antwoord op het inloggen is ongeldig.",
-  "webClient.pane.navigation": "Navigatie in werkruimte",
-  "webClient.pane.chat": "Chat",
-  "webClient.pane.workspace": "Werkruimte",
   "webClient.phoneApp.title": "Gebruik de OpenBot-app",
   "webClient.phoneApp.description":
     "Op een telefoon werkt OpenBot het best in de app. Log in met hetzelfde e-mailadres.",
@@ -54,6 +51,8 @@ export const messages = {
   "webClient.error.desktopOnly": "Deze actie is beschikbaar in de desktop-app.",
   "webClient.voice.notSetUp":
     "Spraakherkenning is niet ingesteld op deze server. De eigenaar of een beheerder kan een model kiezen in Serverinstellingen → Agents → Spraakherkenning.",
+  "webClient.voice.notUnderstood":
+    "OpenBot kon deze opname niet verstaan. Spreek opnieuw. Gebeurt dit vaker, dan kan de eigenaar of een beheerder van deze server een ander model kiezen in Serverinstellingen → Agents → Spraakherkenning.",
   "webClient.settings.preferences.title": "Voorkeuren",
   "webClient.settings.preferences.description": "Kies de taal en geluiden van OpenBot in deze browser.",
   "webClient.error.checkConversation": "Controleer het gesprek voordat je opnieuw verstuurt.",

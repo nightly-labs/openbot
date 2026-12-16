@@ -377,6 +377,11 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Affiche la page CRM aux propriétaires et administrateurs, permet aux agents de lire le CRM et synchronise Stripe. Si vous le désactivez, les données restent.",
+  "server.settings.backgroundCompaction": "Compactage en arrière-plan",
+  "server.settings.backgroundCompactionDescription":
+    "Les agents Claude et Pi préparent un compactage pendant qu’ils travaillent, pour qu’une longue discussion n’ait pas à l’attendre. Chaque compactage préparé est un appel de modèle de plus.",
+  "server.settings.backgroundCompactionLoadFailed":
+    "Impossible de charger le réglage de compactage en arrière-plan de ce serveur.",
   "server.settings.email": "E-mail",
   "server.settings.emailDescription":
     "Affiche la page E-mail à tous les membres et vérifie les nouveaux messages dans les boîtes. Si vous le désactivez, les comptes restent.",
@@ -574,7 +579,6 @@ export const messages = {
   "server.members.roleChangeDescription": "{name} peut être déconnecté de ce serveur et devra alors se reconnecter.",
   "server.roles.everyone": "Tout le monde",
   "server.roles.allMembers": "Tous les membres",
-  "server.roles.title": { other: "Rôles – {count}" },
   "server.roles.create": "Créer un rôle",
   "server.roles.newRole": "Nouveau rôle",
   "server.roles.delete": "Supprimer",
@@ -582,15 +586,27 @@ export const messages = {
   "server.roles.deleteDescription": "Les membres avec ce rôle perdent les agents qu’il leur donne.",
   "server.roles.name": "Nom du rôle",
   "server.roles.agents": "Agents",
-  "server.roles.noAgents": "Ce serveur n’a aucun agent.",
-  "server.roles.open": "Ouvrir {name}",
   "server.roles.memberCount": { one: "{count} membre", other: "{count} membres" },
-  "server.roles.agentList": "Agents : {names}",
   "server.roles.agentLevel": "Accès de {role} à {agent}",
-  "server.roles.changeInEveryone": "Modifier dans Tout le monde",
-  "server.roles.setAll": "Tout définir",
-  "server.roles.setAllLabel": "Tout définir : accès de {role} à tous les agents",
   "server.roles.loadFailed": "Impossible de charger les rôles de ce serveur.",
+  "server.roles.listLabel": "Rôles",
+  "server.roles.search": "Rechercher des rôles",
+  "server.roles.noMatch": "Aucun rôle ne correspond à « {query} ».",
+  "server.roles.agentCount": { one: "{count} agent", other: "{count} agents" },
+  "server.roles.agentsTitle": { other: "Agents – {count}" },
+  "server.roles.otherAgents": { other: "Autres agents – {count}" },
+  "server.roles.everyoneLevel": "Tout le monde : {level}",
+  "server.roles.addAgents": "Ajouter des agents",
+  "server.roles.addAgentsTo": "Ajouter des agents à {role}",
+  "server.roles.addCount": { one: "Ajouter {count} agent", other: "Ajouter {count} agents" },
+  "server.roles.chooseAgents": "Choisir des agents",
+  "server.roles.levelToGive": "Accès",
+  "server.roles.removeAgent": "Retirer {agent} de {role}",
+  "server.roles.actions": "Actions pour {role}",
+  "server.roles.rename": "Renommer",
+  "server.roles.deleteRole": "Supprimer le rôle",
+  "server.roles.noRoleAgents": "Ce rôle ne donne accès à aucun agent.",
+  "server.roles.noEveryoneAgents": "Tous les agents ont l’accès par défaut.",
   "server.agentAccess.level.none": "Aucun accès",
   "server.agentAccess.level.view": "Peut voir",
   "server.agentAccess.level.chat": "Peut discuter",
@@ -716,7 +732,7 @@ export const messages = {
   "server.update.path.container":
     "Sur l’hôte Docker, récupérez la nouvelle image OpenBot et recréez le conteneur avec les mêmes volumes de données. Attendez d’abord la fin du travail en cours. Conservez les volumes existants pour préserver vos données.",
   "server.update.path.manual":
-    "Cette installation ne peut pas se remplacer elle-même. Demandez à l’administrateur de l’hôte d’installer la version compatible depuis github.com/nightly-labs/openbot/releases. Conservez les données OpenBot existantes.",
+    "Cette installation ne peut pas se remplacer elle-même. Demandez à l’administrateur de l’hôte d’installer la version compatible depuis github.com/openbot-hub/openbot/releases. Conservez les données OpenBot existantes.",
   "server.update.path.unavailable":
     "Ceci est un build de développement. Utilisez une version installée d’OpenBot pour rechercher des mises à jour.",
   "server.update.check": "Rechercher des mises à jour",
@@ -870,6 +886,8 @@ export const messages = {
   "server.settings.computerAccess": "Partager cet ordinateur avec les agents",
   "server.settings.computerAccessDescription":
     "Les agents de ce serveur peuvent alors exécuter des commandes, lire et écrire des fichiers, ouvrir des pages et faire des captures d’écran sur cet ordinateur quand vous le leur demandez. Seuls vos propres messages peuvent l’utiliser, et seulement tant qu’OpenBot est ouvert ici.",
+  "server.settings.computerAccessComputerUseDescription":
+    "Les agents de ce serveur peuvent alors exécuter des commandes, lire et écrire des fichiers, ouvrir des pages, prendre des captures d'écran et utiliser vos apps à la souris et au clavier avec Computer Use sur cet ordinateur quand vous le leur demandez. Seuls vos propres messages peuvent l'utiliser, et seulement tant qu'OpenBot est ouvert ici.",
   "server.settings.computerAccessMode": "Approbation",
   "server.settings.computerAccessAsk": "Demander à chaque fois",
   "server.settings.computerAccessFull": "Accès complet",
@@ -888,6 +906,8 @@ export const messages = {
   "server.computer.approve.open": "Ouvrir {target}",
   "server.computer.approve.screenshot": "Faire une capture de l’écran principal",
   "server.computer.approve.rename": "Renommer cet ordinateur en {name}",
+  "server.computer.approve.computerUse":
+    "Utiliser la souris, le clavier et l'écran de cet ordinateur : {tool}\n\n{arguments}",
   "server.computer.approve.deny": "Refuser",
   "server.computer.approve.allow": "Autoriser",
   "server.computer.approve.always": "Toujours autoriser cet agent",

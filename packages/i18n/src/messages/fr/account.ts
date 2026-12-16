@@ -81,6 +81,15 @@ export const messages = {
   "account.login.checkAgainIn": "Revérifier dans {time}",
   "account.login.sendCode": "Envoyer le code",
   "account.login.tryAgainIn": "Réessayez dans {time}",
+  "account.login.tryAgainInHours": { one: "Réessayez dans {count} heure", other: "Réessayez dans {count} heures" },
+  "account.login.tryAgainInDays": { one: "Réessayez dans {count} jour", other: "Réessayez dans {count} jours" },
+  "account.login.humanCheck": "Confirmer que je suis une personne",
+  "account.login.humanCheckOpen": "Terminez la vérification dans la nouvelle fenêtre",
+  "account.login.humanCheckFailed": "La vérification ne s’est pas ouverte. Réessayez.",
+  "account.login.humanCheckHint":
+    "Les codes ne sont pas arrivés ? Regardez dans votre dossier de spam. Ou effectuez une courte vérification pour recevoir un autre code.",
+  "account.login.spamHint":
+    "Vous n’avez pas reçu le code ? Regardez dans votre dossier de spam ou de courrier indésirable.",
   "account.login.checkingDelivery": "Vérification de la livraison…",
   "account.login.sendingCode": "Envoi du code…",
   "account.login.localData": "Vos discussions et fichiers restent sur l’ordinateur qui exécute OpenBot.",

@@ -1,17 +1,10 @@
 import type { PageHeaderFrame } from "@openbot/ui/features/window/PageHeader";
-import { type Accessor, createSignal, onSettled } from "solid-js";
+import type { Accessor } from "solid-js";
 import { usePlatform } from "../../platform";
-
-const NARROW_QUERY = "(max-width: 720px)";
+import { createNarrowWindow } from "./narrow-window";
 
 export function createPageHeaderFrame(): Accessor<PageHeaderFrame | undefined> {
   const platform = usePlatform();
-  const query = window.matchMedia?.(NARROW_QUERY);
-  const [narrow, setNarrow] = createSignal(query?.matches ?? false);
-  onSettled(() => {
-    const change = () => setNarrow(query?.matches ?? false);
-    query?.addEventListener("change", change);
-    return () => query?.removeEventListener("change", change);
-  });
+  const narrow = createNarrowWindow();
   return () => (platform.appInfo() !== null && !narrow() ? "window" : undefined);
 }

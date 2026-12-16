@@ -8,6 +8,8 @@ export const messages = {
   "status.agent.instructionsChanged": "حدّث تعليماته",
   "status.agent.modelSwitchedForLimit": "تم بلوغ حد الاستخدام. تم التبديل إلى {model}.",
   "status.agent.modelReturnedAfterLimit": "انتهى حد الاستخدام. تمت العودة إلى {model}.",
+  "status.agent.modelTriedAfterLimit":
+    "تمت العودة إلى {model} لتجربته مرة أخرى. لم يُظهر المزوّد ما إذا كان حد الاستخدام قد انتهى.",
   "status.agent.routineSkippedRunOpen": "تشغيل متخطى: لم يكن التشغيل السابق قد انتهى",
   "status.agent.routineSkippedUsageLimit": "تشغيل متخطى: تم بلوغ حد الاستخدام",
   "status.agent.modelSwitchedForError": "خطأ في المزوّد. تم التبديل إلى {model}.",
@@ -116,6 +118,7 @@ export const messages = {
   "status.agent.skillUsing": "جارٍ استخدام المهارة {name}…",
   "status.agent.backdropSetting": "جارٍ تغيير الخلفية…",
   "status.agent.dashboardUpdating": "جارٍ تحديث لوحة المعلومات…",
+  "status.agent.widgetUpdating": "جارٍ تحديث أداة على الشاشة الرئيسية…",
   "status.agent.skillReading": "جارٍ قراءة مهارة…",
   "status.agent.toolStepFailed": "فشلت خطوة أداة؛ جارٍ مراجعة النتيجة وتحديد ما يجب تجربته بعد ذلك…",
   "status.agent.toolResultReviewing": "جارٍ مراجعة آخر نتيجة أداة…",
@@ -216,4 +219,6 @@ export const messages = {
   "status.agent.gmailSend.textVersion": "تطبيقات البريد التي تعرض النص العادي فقط تعرض هذه النسخة:",
   "status.agent.gmailSend.send": "إرسال الرسالة",
   "status.agent.gmailSend.cancel": "عدم الإرسال",
+  "status.agent.gmailSend.sendAlways": "إرسال وعدم السؤال مرة أخرى",
+  "status.agent.gmailSend.automaticTitle": "جارٍ إرسال هذه الرسالة",
 } as const satisfies PartialTranslation<typeof source>;

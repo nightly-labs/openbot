@@ -1,10 +1,5 @@
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
-import CircleX from "lucide-react-native/icons/circle-x";
-import Search from "lucide-react-native/icons/search";
-import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
-import X from "lucide-react-native/icons/x";
 import { useRef } from "react";
 import { Keyboard, Pressable, TextInput, type TextInputInstance, View } from "react-native";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
@@ -22,6 +17,7 @@ import { useText } from "@/shared/lib/text";
 import { fieldDirectionStyle } from "@/shared/lib/text-direction";
 import { typeScale } from "@/shared/lib/type-scale";
 import { useLiquidGlass } from "@/shared/lib/use-liquid-glass";
+import { ChevronDown, CircleX, Search, SlidersHorizontal, X } from "@/shared/ui/icons";
 import {
   CATEGORY_LABELS,
   isMarketplaceFiltered,

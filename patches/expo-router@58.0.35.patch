@@ -1,0 +1,22 @@
+diff --git a/ios/LinkPreview/LinkPreviewNativeView.swift b/ios/LinkPreview/LinkPreviewNativeView.swift
+index 766f317ffa2c08b081ceeac6d3ce8ad8b9b524b7..65e0153c15a0689298b014bccd84a3191870b427 100644
+--- a/ios/LinkPreview/LinkPreviewNativeView.swift
++++ b/ios/LinkPreview/LinkPreviewNativeView.swift
+@@ -261,7 +261,16 @@ class PreviewViewController: UIViewController {
+   }
+ 
+   override func loadView() {
+-    self.view = linkPreviewNativePreview
++    let container = UIView()
++    container.addSubview(linkPreviewNativePreview)
++    self.view = container
++  }
++
++  override func viewDidLayoutSubviews() {
++    super.viewDidLayoutSubviews()
++    if linkPreviewNativePreview.superview === view {
++      linkPreviewNativePreview.frame = view.bounds
++    }
+   }
+ 
+   @available(*, unavailable)

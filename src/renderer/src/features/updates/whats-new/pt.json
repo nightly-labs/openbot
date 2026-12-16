@@ -1,5 +1,44 @@
 [
   {
+    "version": "0.90.0",
+    "date": "2026-12-15",
+    "notices": [
+      "Atualize o servidor em que você entrou para a versão 0.90.0 para usar os novos recursos do servidor.",
+      "Se você conectou o Meta Ads antes, conecte-o de novo."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Os agentes podem trabalhar com o e-mail na página E-mail. Eles encontram, leem, organizam e respondem e-mails, e você pressiona Enviar antes de um e-mail sair.",
+          "Fluxos de trabalho podem começar com um novo e-mail e respondê-lo. O modelo “Responder a novos e-mails” salva cada resposta como rascunho para você revisar.",
+          "Agentes em um servidor em que você entrou podem usar o seu computador. Ative “Compartilhar este computador com os agentes” em Configurações de servidor › Geral.",
+          "Agentes em um servidor em que você entrou também podem usar o Uso do computador no seu computador compartilhado. Eles pedem sua aprovação antes, e “Parar” na barra de menus os interrompe.",
+          "Ative “Verifica por conta própria” nas configurações de um agente. O agente verifica quatro vezes por dia o que precisa de você e só escreve quando encontra algo.",
+          "Em uma conversa por voz, o OpenBot pode enviar sua gravação para um modelo que entende áudio. Ative “Enviar a voz como áudio” para o provedor em Configurações de servidor › Provedores."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Os agentes mantêm o trabalho em segundo plano nos próprios tópicos. A resposta de um tópico aparece no chat principal de imediato.",
+          "Um chat e cada aba de tópico mantêm o seu ponto de leitura quando você vai para outro chat e volta.",
+          "Um agente do Codex com login da OpenAI prepara o resumo de um chat longo enquanto trabalha, então você não espera mais por “Compactando o contexto”.",
+          "Um agente pode usar o Uso do computador em um tópico de tarefa e em um chat ramificado, como faz no próprio chat.",
+          "Você pode reduzir a janela principal até 380 px de largura. Abaixo de 721 px, ela mostra a lista de agentes ou o chat."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "O Uso do computador deixa suas janelas onde estão, e o cursor do agente se move de modo mais natural.",
+          "Uma resposta aparece de forma fluida em um chat longo no cliente web.",
+          "No Windows, o app não trava mais por alguns segundos a cada poucos minutos quando você tem muitas contas do Gemini."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.89.0",
     "date": "2026-12-13",
     "notices": ["Atualize o servidor em que você entrou para a versão 0.89.0 para usar os novos recursos do servidor."],

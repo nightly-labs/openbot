@@ -79,6 +79,23 @@ export const messages = {
   "sitePage.nearSign.failure.keyType": "لا يمكن لـ OpenBot استخدام هذا النوع من مفاتيح المرور. جرّب مفتاح مرور آخر.",
   "sitePage.nearSign.failure.tooLarge": "التوقيع أكبر من أن يُرسل إلى OpenBot.",
   "sitePage.nearSign.failure.failed": "لم يكتمل التوقيع. حاول مرة أخرى.",
+  "sitePage.humanCheck.pageTitle": "أكّد أنك إنسان",
+  "sitePage.humanCheck.eyebrow": "رمز تسجيل الدخول",
+  "sitePage.humanCheck.loading": "جارٍ تحميل التحقق",
+  "sitePage.humanCheck.intro":
+    "أكمل التحقق أدناه. بعد ذلك يمكن لـ OpenBot إرسال رمز تسجيل دخول آخر إلى بريدك الإلكتروني.",
+  "sitePage.humanCheck.working": "جارٍ التحقق…",
+  "sitePage.humanCheck.doneTitle": "اكتمل التحقق",
+  "sitePage.humanCheck.doneBody":
+    "عد إلى OpenBot واختر «إرسال الرمز» مرة أخرى. وتحقق أيضًا من مجلد الرسائل غير المرغوب فيها.",
+  "sitePage.humanCheck.failed": "لم ينجح التحقق. حاول مرة أخرى.",
+  "sitePage.humanCheck.expiredTitle": "هذا الرابط لا يعمل",
+  "sitePage.humanCheck.expiredBody": "عد إلى OpenBot وأرسل رمزًا مرة أخرى للحصول على رابط جديد.",
+  "sitePage.humanCheck.limitTitle": "لا مزيد من عمليات التحقق اليوم",
+  "sitePage.humanCheck.limitBody":
+    "استخدمت كل عمليات التحقق لهذا البريد الإلكتروني اليوم. حاول مرة أخرى غدًا أو استخدم بريدًا إلكترونيًا آخر.",
+  "sitePage.humanCheck.unavailableTitle": "التحقق غير متاح",
+  "sitePage.humanCheck.unavailableBody": "حاول مرة أخرى بعد بضع دقائق.",
   "sitePage.report.pageTitle": "الإبلاغ عن موقع مستضاف — OpenBot",
   "sitePage.report.title": "الإبلاغ عن موقع مستضاف",
   "sitePage.report.intro": "أرسل بلاغًا عن محتوى ضار أو غير قانوني على عنوان openbot.site.",

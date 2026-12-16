@@ -519,6 +519,8 @@ export const messages = {
     "{provider} a bloqué ce message à cause de ses règles de sécurité. Si {provider} bloque aussi vos prochains messages, démarrez une nouvelle discussion.",
   "error.provider.codexAudioRefused":
     "Ce modèle ne peut pas écouter l’audio, il n’a donc pas accepté le son de ce chat. OpenBot a démarré une nouvelle session Codex avec l’historique du chat. Pour continuer, renvoyez votre demande et demandez à l’agent de travailler sans le son. Pour vérifier le son, choisissez dans le menu des modèles de l’agent un modèle qui peut écouter l’audio.",
+  "error.provider.codexAudioUnreadable":
+    "Le modèle n’a pas pu lire le son de ce chat. OpenBot a démarré une nouvelle session Codex avec l’historique du chat. Réessayez. Si vous avez envoyé un fichier audio, envoyez-en un autre.",
   "error.provider.codexAccountSettingsUnreadable":
     "Codex n’a pas pu charger les réglages de votre compte ChatGPT, l’agent s’est donc arrêté. Réessayez. S’il s’arrête encore, sélectionnez Reconnecter pour ChatGPT dans Réglages du serveur → Fournisseurs.",
   "error.provider.imageTooSmall":
@@ -736,6 +738,12 @@ export const messages = {
   "error.provider.museSignIn": "Connectez-vous à Muse sur l’ordinateur hôte pour continuer.",
   "error.provider.inceptionSignIn": "Ajoutez une clé d’API Inception pour continuer.",
   "error.provider.deepseekSignIn": "Ajoutez une clé d’API DeepSeek pour continuer.",
+  "error.provider.openrouterKeyLimit":
+    "Cette demande dépasse le plafond de dépenses de la clé API OpenRouter enregistrée. Vérifiez ce plafond dans la page Keys d’OpenRouter.",
+  "error.provider.openrouterInFlightBudget":
+    "Vos demandes en cours ont atteint le plafond de dépenses temporaire d’OpenRouter. Patientez un instant, puis réessayez.",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter a refusé cette demande. Dans OpenRouter, vérifiez le plafond de la clé API sous Keys et le solde sous Credits. Vous pouvez aussi essayer un modèle moins cher.",
   "error.provider.openrouterSignIn": "Ajoutez une clé d’API OpenRouter pour continuer.",
   "error.provider.terminalLoginFailed":
     "Le terminal de connexion n’a pas pu s’ouvrir. Ouvrez la CLI du fournisseur sur cet hôte et connectez-vous-y, puis actualisez les fournisseurs.",

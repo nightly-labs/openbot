@@ -1,3 +1,4 @@
+import { Pause, Play, Volume2, VolumeX } from "@openbot/ui/icons";
 import { createSignal, For, onSettled, Show } from "solid-js";
 import { slotted } from "../../lib/text-slots";
 import {
@@ -504,19 +505,7 @@ function Machine(props: { text: MachineCopy }) {
                     setSound(!sound());
                   }}
                 >
-                  <svg
-                    class="machine-icon"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M3 9h4l5-4v14l-5-4H3Z" />
-                    <path d={sound() ? "M16 8q3 4 0 8M19 5q6 7 0 14" : "M16 10l5 5m0-5-5 5"} />
-                  </svg>
+                  {sound() ? <Volume2 class="machine-icon" /> : <VolumeX class="machine-icon" />}
                 </button>
                 <button
                   type="button"
@@ -524,9 +513,7 @@ function Machine(props: { text: MachineCopy }) {
                   title={playing() ? copy().pause : copy().play}
                   onClick={() => playback(!playing())}
                 >
-                  <svg class="machine-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d={playing() ? "M6 5h4v14H6zm8 0h4v14h-4z" : "M6 4v16l14-8z"} />
-                  </svg>
+                  {playing() ? <Pause class="machine-icon" /> : <Play class="machine-icon" />}
                 </button>
               </div>
             </div>

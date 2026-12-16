@@ -11,6 +11,7 @@ import {
   decodeAgentBrowserProfile,
   decodeAgentBuiltinMemorySettings,
   decodeAgentDefaultsOverview,
+  decodeAgentEmailSendSettings,
   decodeAgentMemorySourceSettings,
   decodeAgentPlanCardSettings,
   decodeAgentSpeedSettings,
@@ -38,6 +39,7 @@ import {
   parseUpdateAgentBrowserProfileInput,
   parseUpdateAgentBuiltinMemoryInput,
   parseUpdateAgentDefaultsInput,
+  parseUpdateAgentEmailSendInput,
   parseUpdateAgentFastModeInput,
   parseUpdateAgentHostSettingsInput,
   parseUpdateAgentMemorySourceInput,
@@ -56,6 +58,10 @@ import {
   AGENT_BUILTIN_MEMORY_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-builtin-memory-v1";
 import { AGENT_DEFAULTS_CAPABILITY, AGENT_DEFAULTS_ROUTES } from "@openbot/contracts/team-protocol/agent-defaults-v1";
+import {
+  AGENT_EMAIL_SEND_CAPABILITY,
+  AGENT_EMAIL_SEND_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-email-send-v1";
 import {
   AGENT_FAST_MODE_CAPABILITY,
   AGENT_FAST_MODE_ROUTES,
@@ -237,6 +243,14 @@ export function agentAdminIpcHandlers({
       updateAgentPlanCard: scopedHandler(parseUpdateAgentPlanCardInput, {
         local: (input) => runCauseEffect(hostSettings.updatePlanCard(input)),
         remote: (input, serverId) => remotePlanCard(serverId, AGENT_PLAN_CARD_ROUTES.update, input),
+      }),
+      getAgentEmailSend: scopedHandler((value) => requireString(value, "agentId"), {
+        local: (agentId) => runCauseEffect(hostSettings.readEmailSend(agentId)),
+        remote: (agentId, serverId) => remoteEmailSend(serverId, AGENT_EMAIL_SEND_ROUTES.settings, { agentId }),
+      }),
+      updateAgentEmailSend: scopedHandler(parseUpdateAgentEmailSendInput, {
+        local: (input) => runCauseEffect(hostSettings.updateEmailSend(input)),
+        remote: (input, serverId) => remoteEmailSend(serverId, AGENT_EMAIL_SEND_ROUTES.update, input),
       }),
       getAgentBuiltinMemory: scopedHandler((value) => requireString(value, "agentId"), {
         local: (agentId) => hostSettings.readBuiltinMemory(agentId),
@@ -484,6 +498,14 @@ export function agentAdminIpcHandlers({
     if (!remoteServers.supportsCapability(serverId, AGENT_PLAN_CARD_CAPABILITY))
       throw new Error(sourceText("error.team.agentSettingsUnsupported"));
     return runCauseEffect(remoteServers.request(serverId, path, decodeAgentPlanCardSettings, { method: "POST", body }));
+  }
+
+  function remoteEmailSend(serverId: string, path: string, body: unknown) {
+    if (!remoteServers.supportsCapability(serverId, AGENT_EMAIL_SEND_CAPABILITY))
+      throw new Error(sourceText("error.team.agentSettingsUnsupported"));
+    return runCauseEffect(
+      remoteServers.request(serverId, path, decodeAgentEmailSendSettings, { method: "POST", body }),
+    );
   }
 
   function remoteBuiltinMemory(serverId: string, path: string, body: unknown) {

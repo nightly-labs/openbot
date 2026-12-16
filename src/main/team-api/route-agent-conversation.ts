@@ -1,7 +1,8 @@
 import { FEEDBACK_CHECK_CAPABILITY } from "@openbot/contracts/feedback";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import { isMessageReaction } from "@openbot/contracts/ipc";
+import { canAdministerServer, isMessageReaction } from "@openbot/contracts/ipc";
 import { isString } from "@openbot/contracts/runtime-values";
+import { TEAM_HISTORY_EXTENT_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import { CONVERSATION_READS_SYNC_COLLECTION } from "@openbot/contracts/team-protocol/sync-collections";
 import { AGENT_MESSAGES_SYNC_LOG } from "@openbot/contracts/team-protocol/sync-logs";
 import { syncName } from "@openbot/contracts/team-protocol/sync-v1";
@@ -67,7 +68,7 @@ export async function routeAgentConversation(
           member.id,
           anchor,
           limit,
-          exclusions,
+          { ...exclusions, history: capabilities.has(TEAM_HISTORY_EXTENT_CAPABILITY) ? "exact" : "cursor" },
           capabilities.has(FEEDBACK_CHECK_CAPABILITY) && url.searchParams.get("chat") === "1" ? "chat" : "background",
         ),
       );
@@ -132,6 +133,7 @@ export async function routeAgentConversation(
             memberSender(member),
             isString(body.timezone) ? body.timezone : undefined,
             context.fromChrome,
+            canAdministerServer(member.role),
           ),
         ),
       ),
@@ -151,6 +153,7 @@ export async function routeAgentConversation(
           emoji,
         },
         memberSender(member),
+        canAdministerServer(member.role),
       ),
     );
     return empty(204);

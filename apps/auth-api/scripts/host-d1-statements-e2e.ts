@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import { APPS_D1_TABLES } from "../src/server/apps-d1-tables";
@@ -50,6 +50,13 @@ function tableDatabases(): Map<string, Database> {
   for (const table of APPS_D1_TABLES) tables.set(table.name, "apps");
   for (const table of BILLING_D1_TABLES) tables.set(table.name, "billing");
   for (const table of HOST_D1_TABLES) tables.set(table.name, "host");
+  for (const file of readdirSync(join(AUTH_API, "migrations-hosts"))) {
+    const sql = readFileSync(join(AUTH_API, "migrations-hosts", file), "utf8");
+    for (const match of sql.matchAll(/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?["`]?([a-z_0-9]+)/giu)) {
+      const name = match[1];
+      if (name && !tables.has(name)) tables.set(name, "host");
+    }
+  }
   return tables;
 }
 
@@ -309,7 +316,13 @@ const keptStatements = all.filter((finding) => kept.has(finding.key));
 const keptReads = keptStatements.filter((finding) => !finding.write);
 const hostModes =
   /export type HostD1Mode = ([^;]+);/u.exec(readFileSync(join(AUTH_API, "src/server/host-d1.ts"), "utf8"))?.[1] ?? "";
-const crossingLeft = kept.size + pending.size;
+const writeModeTests = [...kept.values()].flatMap((entry) => (entry.writeModeTest ? [entry.writeModeTest] : []));
+const missingWriteModeTests = [...new Set(writeModeTests)].filter(
+  (name) =>
+    !existsSync(join(AUTH_API, "scripts", `${name}-e2e.ts`)) ||
+    !readFileSync(join(ROOT, "package.json"), "utf8").includes(`"test:${name}"`),
+);
+const crossingLeft = [...kept.values()].filter((entry) => !entry.writeModeTest).length + pending.size;
 
 check("the scan finds SQL in the account service", files.length > 0 && constants.size > 0);
 check("each statement that joins a host table with another database is listed", unlisted.length === 0, unlisted);
@@ -318,6 +331,11 @@ check("each pending entry still matches a statement", stalePending.length === 0,
 check("no entry is both kept and pending", doubleListed.length === 0, doubleListed);
 check("kept entries are writes, not reads", keptReads.length === 0, keptReads);
 check("host modes are known", hostModes.includes('"off"'), hostModes);
+check(
+  "each kept entry with a write mode path names an E2E script and its package script",
+  missingWriteModeTests.length === 0,
+  missingWriteModeTests,
+);
 check(
   "no host write mode while a listed statement still joins the two databases",
   crossingLeft === 0 || !hostModes.includes('"write"'),
@@ -330,6 +348,7 @@ const report = {
     files: files.length,
     crossing: all.length,
     kept: all.filter((finding) => kept.has(finding.key)).length,
+    keptWithWriteModePath: writeModeTests.length,
     pending: all.filter((finding) => pending.has(finding.key)).length,
     unlisted: unlisted.length,
   },

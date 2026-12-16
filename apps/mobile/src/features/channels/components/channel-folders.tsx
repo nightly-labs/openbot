@@ -9,9 +9,6 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Folder from "lucide-react-native/icons/folder";
-import Plus from "lucide-react-native/icons/plus";
-import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import { useState } from "react";
 import {
   alertFolderFailure,
@@ -30,6 +27,7 @@ import { LoadFailedView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
+import { Folder, Plus, TriangleAlert } from "@/shared/ui/icons";
 
 export interface ChannelFolderTarget {
   serverId: string;

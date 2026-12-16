@@ -293,6 +293,9 @@ export const messages = {
     many: "{count} مهمةً دورية مضبوطة",
     other: "{count} مهمة دورية مضبوطة",
   },
+  "agentSettings.checkIn.label": "يتابع من تلقاء نفسه",
+  "agentSettings.checkIn.routineName": "متابعة",
+  "agentSettings.checkIn.failed": "تعذّر تغيير المتابعة. حاول مرة أخرى.",
   "agentSettings.runtime.workspaceNote":
     "يحصر خيار «مساحة العمل فقط» الكتابة في مساحة عمل هذا الوكيل والمجلد المشترك والمجلدات المؤقتة. وتبقى القراءة والشبكة متاحتين.",
   "agentSettings.runtime.workspaceEnforcedCommand": "الأمر الذي يجب أن يكتب خارجها يسألك أولًا.",
@@ -308,6 +311,10 @@ export const messages = {
   "agentSettings.agentNewChat.description": "السماح للوكيل ببدء دردشة جديدة عندما تطول دردشته. يحفظ ملاحظات أولًا.",
   "agentSettings.quickAcknowledgement.title": "عرض الخطة قبل المهام الطويلة",
   "agentSettings.quickAcknowledgement.description": "قبل مهمة طويلة، يعرض الوكيل خطته.",
+  "agentSettings.emailSendWithoutAsking.title": "إرسال البريد دون سؤال",
+  "agentSettings.emailSendWithoutAsking.description":
+    "يرسل الوكيل البريد من حساباتك دون بطاقة تأكيد. ترى كل رسالة مرسلة في الدردشة.",
+  "agentSettings.emailSendWithoutAsking.failed": "تعذّر تغيير إعداد البريد. حاول مرة أخرى.",
   "agentSettings.builtinMemory.title": "ذاكرة OpenBot",
   "agentSettings.builtinMemory.description":
     "يحفظ الوكيل ذكرياته ويقرؤها. أوقفها لاستخدام تطبيق ذاكرة فقط، مثل Mem0. تبقى الذكريات المحفوظة.",

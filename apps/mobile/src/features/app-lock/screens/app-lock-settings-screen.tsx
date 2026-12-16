@@ -1,6 +1,5 @@
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
-import Check from "lucide-react-native/icons/check";
 import { useEffect, useState } from "react";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
@@ -17,6 +16,7 @@ import { type DeviceUnlockKind, deviceUnlockKind } from "@/features/app-lock/mod
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { type MobileText, useText } from "@/shared/lib/text";
+import { Check } from "@/shared/ui/icons";
 
 function lockAfterLabel(ms: number, t: MobileText["t"]): string {
   if (ms === 0) return t("mobile.appLock.lockAfter.immediately");

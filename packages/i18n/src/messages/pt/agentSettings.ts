@@ -244,6 +244,9 @@ export const messages = {
     one: "{count} definida",
     other: "{count} definidas",
   },
+  "agentSettings.checkIn.label": "Verifica por conta própria",
+  "agentSettings.checkIn.routineName": "Verificação",
+  "agentSettings.checkIn.failed": "Não foi possível alterar a verificação. Tente novamente.",
   "agentSettings.runtime.workspaceNote":
     "Somente o espaço de trabalho limita as gravações ao espaço de trabalho deste agente, à pasta compartilhada e às pastas temporárias. A leitura e a rede continuam disponíveis.",
   "agentSettings.runtime.workspaceEnforcedCommand":
@@ -262,6 +265,10 @@ export const messages = {
     "Permite que o agente inicie um novo chat quando o chat dele ficar longo. Ele salva notas antes.",
   "agentSettings.quickAcknowledgement.title": "Mostrar o plano antes de tarefas longas",
   "agentSettings.quickAcknowledgement.description": "Antes de uma tarefa longa, o agente mostra o plano.",
+  "agentSettings.emailSendWithoutAsking.title": "Enviar e-mails sem perguntar",
+  "agentSettings.emailSendWithoutAsking.description":
+    "O agente envia e-mails das suas contas sem um cartão de confirmação. Você vê cada e-mail enviado no chat.",
+  "agentSettings.emailSendWithoutAsking.failed": "Não foi possível alterar a configuração de e-mail. Tente novamente.",
   "agentSettings.builtinMemory.title": "Memória do OpenBot",
   "agentSettings.builtinMemory.description":
     "O agente salva e lê as próprias memórias. Desative para usar só um app de memória, como o Mem0. As memórias salvas continuam.",

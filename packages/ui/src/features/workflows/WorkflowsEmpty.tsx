@@ -1,10 +1,10 @@
 import type { AppTextKey } from "@openbot/i18n";
 import { Bot, Button, Image, Plus, Send, Sparkles, Zap } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
-import { createSignal, For, onSettled, Show } from "solid-js";
+import { createEffect, createSignal, For, onSettled } from "solid-js";
+import { useAmbientMotion } from "../../ambient-motion";
 import { useText } from "../../text";
 import { prefersReducedMotion } from "../../utils";
-import type { SwitcherWorkflow } from "./WorkflowSwitcher";
 
 const STEP_MS = 1100;
 const LENGTH = 12;
@@ -53,32 +53,27 @@ function edgePath(from: SampleNode, to: SampleNode) {
   return `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`;
 }
 
-export function nextWorkflowAfterDelete(
-  workflows: readonly SwitcherWorkflow[],
-  deletedId: string,
-): SwitcherWorkflow | undefined {
-  const index = workflows.findIndex((workflow) => workflow.id === deletedId);
-  const rest = workflows.filter((workflow) => workflow.id !== deletedId);
-  return rest[Math.min(Math.max(index, 0), rest.length - 1)];
-}
-
-export function WorkflowsEmpty(props: {
-  next: SwitcherWorkflow | undefined;
-  onOpen: (workflowId: string) => void;
-  onCreate: () => void;
-}) {
+export function WorkflowsEmpty(props: { onCreate: () => void }) {
   const { t } = useText();
   const [tick, setTick] = createSignal(0);
   const [still, setStill] = createSignal(false);
+  const reducedMotion = prefersReducedMotion();
+  const ambient = useAmbientMotion();
   onSettled(() => {
-    if (prefersReducedMotion()) {
+    if (reducedMotion) {
       setStill(true);
       setTick(STILL);
       return;
     }
-    const timer = window.setInterval(() => setTick((value) => value + 1), STEP_MS);
-    return () => window.clearInterval(timer);
   });
+  createEffect(
+    () => !reducedMotion && ambient(),
+    (playing) => {
+      if (!playing) return;
+      const timer = window.setInterval(() => setTick((value) => value + 1), STEP_MS);
+      return () => window.clearInterval(timer);
+    },
+  );
   const step = () => tick() % LENGTH;
 
   const title = () => {
@@ -107,13 +102,6 @@ export function WorkflowsEmpty(props: {
           <Plus aria-hidden="true" />
           {t("workflow.canvas.switcher.new")}
         </Button>
-        <Show when={props.next}>
-          {(next) => (
-            <Button type="button" variant="ghost" class="wfn-none-open" onClick={() => props.onOpen(next().id)}>
-              <span class="wfn-none-open-name">{t("workflow.canvas.none.open", { name: next().title })}</span>
-            </Button>
-          )}
-        </Show>
       </div>
     </div>
   );

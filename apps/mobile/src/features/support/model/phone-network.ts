@@ -69,7 +69,6 @@ function vpnName(entry: InterfaceAddress) {
   if (a === 10 && b === 2 && c === 0 && d === 2) return "probably Proton VPN";
   if (a === 10 && b === 14 && c === 0 && d === 2) return "probably Surfshark";
   if (a === 172 && b === 16 && c === 0 && d === 2) return "probably Cloudflare WARP";
-  if (a === 10 && b >= 64 && b <= 127) return "probably Mullvad";
   return null;
 }
 

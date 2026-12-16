@@ -7,6 +7,10 @@ import { RemoteControlPlane } from "../src/server/remote-control-plane";
 import type { AuthUser, WorkerBindings } from "../src/server/types";
 import { createWorkerHandler } from "../src/server/worker-handler";
 
+const realNow = Date.now.bind(Date);
+let clockOffsetMs = 0;
+Date.now = () => realNow() + clockOffsetMs;
+
 class CountedStatement implements D1PreparedStatement {
   constructor(
     readonly source: D1PreparedStatement,
@@ -122,6 +126,10 @@ export class CountedAccountLive extends AccountLive {
     return this.#queries.splice(0);
   }
 
+  setClockOffset(offsetMs: number): void {
+    clockOffsetMs = offsetMs;
+  }
+
   overload(on: boolean): void {
     this.#database.overloaded = on;
     this.changed(["servers"], null);
@@ -129,6 +137,7 @@ export class CountedAccountLive extends AccountLive {
 }
 
 interface ProbeBindings extends WorkerBindings {
+  readonly ACCOUNT_LIVE?: DurableObjectNamespace<CountedAccountLive>;
   readonly ACCOUNT_LIVE_COUNTED: DurableObjectNamespace<CountedAccountLive>;
 }
 
@@ -149,6 +158,7 @@ function inEnv<T>(next: ProbeBindings, work: () => Promise<T>): Promise<T> {
 export type ProbeRequest =
   | { op: "queries"; userId: string }
   | { op: "overload-object"; userId: string; on: boolean }
+  | { op: "set-clock-offset"; userId: string; offsetMs: number }
   | { op: "object-host-list"; user: AuthUser }
   | {
       op: "handover-statement";
@@ -194,6 +204,13 @@ async function probe(request: ProbeRequest, env: ProbeBindings): Promise<ProbeRe
   if (request.op === "overload-object") {
     const namespace = env.ACCOUNT_LIVE_COUNTED;
     await namespace.get(namespace.idFromName(request.userId)).overload(request.on);
+    return { ok: true };
+  }
+  if (request.op === "set-clock-offset") {
+    clockOffsetMs = request.offsetMs;
+    for (const namespace of [env.ACCOUNT_LIVE, env.ACCOUNT_LIVE_COUNTED]) {
+      if (namespace) await namespace.get(namespace.idFromName(request.userId)).setClockOffset(request.offsetMs);
+    }
     return { ok: true };
   }
   if (request.op === "object-host-list") {

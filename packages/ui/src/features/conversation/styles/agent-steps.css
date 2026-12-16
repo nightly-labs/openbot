@@ -61,7 +61,7 @@
   display: flex;
   height: auto;
   min-width: 0;
-  max-width: 100%;
+  flex-shrink: 1;
   align-items: center;
   gap: var(--openbot-space-1-5);
   margin-inline-start: calc(-1 * var(--openbot-space-1-5));
@@ -293,11 +293,11 @@
   }
 }
 
-:dir(rtl) svg[class~="lucide-chevron-right"].agent-steps-chevron {
+:dir(rtl) svg[class~="openbot-icon-chevron-right"].agent-steps-chevron {
   transform: scaleX(-1);
 }
 
-:dir(rtl) .agent-steps-header[aria-expanded="true"] svg[class~="lucide-chevron-right"].agent-steps-chevron,
-:dir(rtl) .agent-step-error-toggle[aria-expanded="true"] svg[class~="lucide-chevron-right"].agent-steps-chevron {
+:dir(rtl) .agent-steps-header[aria-expanded="true"] svg[class~="openbot-icon-chevron-right"].agent-steps-chevron,
+:dir(rtl) .agent-step-error-toggle[aria-expanded="true"] svg[class~="openbot-icon-chevron-right"].agent-steps-chevron {
   rotate: -90deg;
 }

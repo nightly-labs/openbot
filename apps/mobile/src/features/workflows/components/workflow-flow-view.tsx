@@ -1,7 +1,5 @@
 import type { WorkflowGraph, WorkflowNode, WorkflowStep } from "@openbot/contracts/ipc";
 import { Typography } from "heroui-native";
-import CornerDownLeft from "lucide-react-native/icons/corner-down-left";
-import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import { Fragment, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -30,6 +28,7 @@ import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import type { MenuAction } from "@/shared/components/menu-view";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
+import { CornerDownLeft, TriangleAlert } from "@/shared/ui/icons";
 
 const GROUPED_RADIUS = 16;
 

@@ -187,6 +187,8 @@ export const messages = {
   "error.remote.signalClosed": "主機還沒回應，與 Signal 的連線就斷開了。",
   "error.remote.relayUnavailable": "Signal 沒有為此連線提供中繼伺服器。請稍後再試。",
   "error.remote.iceFailed": "無法與該主機建立直接連線。防火牆、VPN 或代理可能會阻止它。",
+  "error.remote.hostPrivateNetwork":
+    "該主機只提供了私有網路（Tailscale 或同一 Wi-Fi）的地址，此裝置無法訪問這些地址。請將此裝置連線到該網路。如果主機使用 私有網路，請在主機上將 Mobile Connect > 裝置的連線方式 設為 經由 OpenBot 中轉。",
   "error.remote.iceDisconnected": "與該主機的直接連線已斷開。",
   "error.remote.webrtcBlocked":
     "此裝置阻止了 OpenBot 所需的連線。如果已開啟鎖定模式，請在「設定」>「隱私與安全性」>「鎖定模式」中為 OpenBot 關閉它。",

@@ -1,9 +1,5 @@
 import type { WorkflowStep } from "@openbot/contracts/ipc";
 import { Typography } from "heroui-native";
-import CircleCheck from "lucide-react-native/icons/circle-check";
-import CircleX from "lucide-react-native/icons/circle-x";
-import LoaderCircle from "lucide-react-native/icons/loader-circle";
-import UserRoundCheck from "lucide-react-native/icons/user-round-check";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
@@ -21,6 +17,7 @@ import { stepStatusLabel } from "@/features/workflows/model/workflow-steps";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
+import { CircleCheck, CircleX, LoaderCircle, UserRoundCheck } from "@/shared/ui/icons";
 
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
 const AnimatedLine = Animated.createAnimatedComponent(Line);

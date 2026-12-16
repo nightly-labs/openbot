@@ -243,7 +243,9 @@ export class AttachmentFiles {
               name,
               copied.size,
               targetPath,
-              yield* sha256File(targetPath).pipe(Effect.mapError((error) => attachmentFailure(error.cause))),
+              yield* sha256File(targetPath, copied.size).pipe(
+                Effect.mapError((error) => attachmentFailure(error.cause)),
+              ),
               yield* heifSafeFileMimeType(name, targetPath),
             ),
             createdAt: new Date().toISOString(),
@@ -350,7 +352,9 @@ export class AttachmentFiles {
               name,
               copied.size,
               join(finalRoot, name),
-              yield* sha256File(targetPath).pipe(Effect.mapError((error) => attachmentFailure(error.cause))),
+              yield* sha256File(targetPath, copied.size).pipe(
+                Effect.mapError((error) => attachmentFailure(error.cause)),
+              ),
               yield* heifSafeFileMimeType(name, targetPath),
             ),
           );
@@ -417,7 +421,7 @@ export class AttachmentFiles {
       const id = randomUUID();
       const name = uniqueName(sanitizeName(source.path), usedNames);
       const generatedRoot = join(this.#transfersRoot, "generated", id);
-      return { id, name, source, generatedRoot, targetPath: join(generatedRoot, name) };
+      return { id, name, source, generatedRoot, targetPath: join(generatedRoot, fileNameOutsideAsarArchives(name)) };
     });
 
     let completed = false;
@@ -440,7 +444,9 @@ export class AttachmentFiles {
               entry.name,
               copied.size,
               entry.targetPath,
-              yield* sha256File(entry.targetPath).pipe(Effect.mapError((error) => attachmentFailure(error.cause))),
+              yield* sha256File(entry.targetPath, copied.size).pipe(
+                Effect.mapError((error) => attachmentFailure(error.cause)),
+              ),
             ),
             ...(input.ownerAgentId ? { ownerAgentId: input.ownerAgentId } : {}),
             ...(input.ownerThreadId !== undefined ? { ownerThreadId: input.ownerThreadId } : {}),
@@ -514,7 +520,7 @@ export class AttachmentFiles {
             name,
             stored.size,
             targetPath,
-            yield* sha256File(targetPath).pipe(Effect.mapError((error) => attachmentFailure(error.cause))),
+            yield* sha256File(targetPath, stored.size).pipe(Effect.mapError((error) => attachmentFailure(error.cause))),
             input.mimeType,
           ),
           ...(input.ownerAgentId ? { ownerAgentId: input.ownerAgentId } : {}),
@@ -599,8 +605,9 @@ const resolveManagedAttachmentEffect = Effect.fn("Attachments.resolveManagedAtta
       const fingerprint = fileFingerprint(canonicalPath, attachment.sha256, metadata);
       if (!verifiedFiles.has(fingerprint)) {
         if (
-          (yield* sha256File(canonicalPath).pipe(Effect.mapError((error) => attachmentFailure(error.cause)))) !==
-          attachment.sha256
+          (yield* sha256File(canonicalPath, attachment.size).pipe(
+            Effect.mapError((error) => attachmentFailure(error.cause)),
+          )) !== attachment.sha256
         )
           return null;
         if (isSettled(metadata)) rememberVerifiedFile(fingerprint);
@@ -728,6 +735,10 @@ function safeArchiveSegment(value: string): string {
       .replace(/^\.+/, "")
       .slice(0, 120) || "item"
   );
+}
+
+function fileNameOutsideAsarArchives(name: string): string {
+  return extname(name).toLowerCase() === ".asar" ? `${name}_` : name;
 }
 
 function uniqueName(name: string, used: Set<string>): string {

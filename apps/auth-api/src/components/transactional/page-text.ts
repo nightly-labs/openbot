@@ -148,6 +148,27 @@ export function nearSignText(t: AppTranslate) {
 
 export type NearSignText = ReturnType<typeof nearSignText>;
 
+export function humanCheckText(t: AppTranslate) {
+  return {
+    pageTitle: t("sitePage.humanCheck.pageTitle"),
+    eyebrow: t("sitePage.humanCheck.eyebrow"),
+    loading: t("sitePage.humanCheck.loading"),
+    intro: t("sitePage.humanCheck.intro"),
+    working: t("sitePage.humanCheck.working"),
+    doneTitle: t("sitePage.humanCheck.doneTitle"),
+    doneBody: t("sitePage.humanCheck.doneBody"),
+    failed: t("sitePage.humanCheck.failed"),
+    expiredTitle: t("sitePage.humanCheck.expiredTitle"),
+    expiredBody: t("sitePage.humanCheck.expiredBody"),
+    limitTitle: t("sitePage.humanCheck.limitTitle"),
+    limitBody: t("sitePage.humanCheck.limitBody"),
+    unavailableTitle: t("sitePage.humanCheck.unavailableTitle"),
+    unavailableBody: t("sitePage.humanCheck.unavailableBody"),
+  };
+}
+
+export type HumanCheckText = ReturnType<typeof humanCheckText>;
+
 export function nearSignedText(t: AppTranslate) {
   return {
     pageTitle: t("sitePage.nearSign.pageTitle"),

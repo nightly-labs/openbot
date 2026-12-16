@@ -1,5 +1,4 @@
 import { ListGroup, Typography } from "heroui-native";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { Children, type PropsWithChildren, type ReactNode, useState } from "react";
 import {
   type AccessibilityActionEvent,
@@ -15,22 +14,26 @@ import { useFontScale } from "@/shared/lib/font-scale";
 import { haptics } from "@/shared/lib/haptics";
 import type { SaveFailure } from "@/shared/lib/save-failure";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import { ChevronRight } from "@/shared/ui/icons";
 
 export function SettingsContent({
   children,
   androidNativeHeader,
   androidHeaderClearAtTop,
   onScroll,
+  scrollEnabled,
 }: PropsWithChildren<{
   androidNativeHeader?: boolean;
   androidHeaderClearAtTop?: boolean;
   onScroll?: ScrollViewProps["onScroll"];
+  scrollEnabled?: boolean;
 }>) {
   return (
     <SheetScrollView
       androidNativeHeader={androidNativeHeader}
       androidHeaderClearAtTop={androidHeaderClearAtTop}
       onScroll={onScroll}
+      scrollEnabled={scrollEnabled}
       scrollEdgeEffect={false}
       contentContainerClassName="gap-7 px-4 pb-safe-offset-5 pt-5"
       keyboardDismissMode="interactive"

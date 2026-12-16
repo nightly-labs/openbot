@@ -107,7 +107,7 @@ export function IsOpenBotOpenSource() {
       <p>
         The repository is{" "}
         <a href={OPENBOT_LINKS.repository} target="_blank" rel={EXTERNAL_LINK_REL}>
-          github.com/nightly-labs/openbot
+          github.com/openbot-hub/openbot
         </a>
         . The ready-to-use builds for macOS, Windows and Linux are on the{" "}
         <a href={OPENBOT_LINKS.releases} target="_blank" rel={EXTERNAL_LINK_REL}>
