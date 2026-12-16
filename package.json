@@ -630,6 +630,7 @@
     "test:messaging-telegram-mentions": "bun scripts/messaging-telegram-mentions-e2e.ts",
     "test:messaging-slack-ping-reply": "bun scripts/messaging-slack-ping-reply-e2e.ts",
     "test:turn-input": "bun scripts/turn-input-e2e.ts",
+    "test:turn-started-at": "bun scripts/turn-started-at-e2e.ts",
     "test:analytics-redaction": "bun scripts/analytics-redaction-e2e.ts",
     "test:remote-connect-analytics": "bun scripts/remote-connect-analytics-e2e.ts",
     "test:mobile-reconnect": "bun scripts/mobile-reconnect-e2e.ts",
