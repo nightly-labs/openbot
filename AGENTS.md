@@ -169,7 +169,7 @@ windows, its OS dialogs or its native notifications.
 - Keep business authorization and validation in domain operations, and centralize public error mapping.
 - The database host may import `effect` in addition to `node:*`. It remains a separate killable process
   and must not import Electron or the application database. Effect cannot interrupt blocked SQLite.
-- Test through injected boundaries and include affected tests in CI selections. Mobile and browser
+- Test through injected boundaries and run the affected tests locally. Mobile and browser
   application workflow migration is outside this change; shared package consumers still need checks.
 
 ## Shared UI
@@ -416,6 +416,11 @@ risks since the last release.
   `scripts/*-e2e.ts` or `scripts/*-smoke.ts`) that drives the real app, process or service. At the
   end, it writes a verifiable and repeatable artifact, such as a JSON report or a screenshot under
   `.openbot-build/`.
+- CI runs only the crucial paths: the static checks, the vitest files of the protected areas, the
+  Team API wire contract, one smoke test for each surface, provider conformance, and the core
+  account service tests ([check coverage](docs/development-checks.md#check-coverage)). Do not add
+  an E2E test to `.github/workflows/ci.yml` unless the developer asks. Run the E2E tests that a
+  change affects locally, and name them in the PR.
 - Vitest files are permitted only for these protected areas:
   - Database migrations: data-preservation fixtures for every affected released schema, plus the
     failure and rollback cases that [src/backend/AGENTS.md](src/backend/AGENTS.md) lists. A

@@ -495,8 +495,7 @@ less than 30 s after its open, can wait more than 3 s and send a false `offline`
 `bun run test:host-live-client` (`scripts/host-live-client-e2e.ts`) drives the real service against
 a local Bun WebSocket server and writes `.openbot-build/host-live-client/report.json`. It checks the
 path and the bearer, the reconnect delay after a server close, ping and pong, the backoff after
-failed opens, 404, 401, 403, a new credential, sign-out and shutdown. CI runs it in the Signal E2E
-job.
+failed opens, 404, 401, 403, a new credential, sign-out and shutdown. It is a manual check.
 
 ### Presence client
 
@@ -524,7 +523,7 @@ the shared client, the desktop account live connection and `RemoteServerManager`
 server, and the shared recovery and router directly. It writes
 `.openbot-build/account-live-presence-client/report.json`. It checks the cap, an older `at`, offline
 and the slow retry, `online` in about 1 s, an unknown host, `offline` while Signal is connected, and
-no host list. It does not drive the web or mobile UI. CI runs it in the Signal E2E job.
+no host list. It does not drive the web or mobile UI. It is a manual check.
 
 ## Live Activity pushes
 
