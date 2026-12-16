@@ -7,6 +7,7 @@ import {
   serializeChatTagReference,
 } from "@openbot/contracts/chat-tag-references";
 import { isProgressBubbleItemId } from "@openbot/contracts/conversation-narration";
+import { parseWebAppEmailUrl } from "@openbot/contracts/email-links";
 import {
   type AgentModelChoice,
   AUTOMATIC_VOICE_LANGUAGE,
@@ -46,6 +47,7 @@ import { actionToast } from "../../action-toast";
 import { matchesShortcut } from "../../keyboard-shortcut-preference";
 import { holdNativeBrowserPage, reserveNativeBrowserPageInset } from "../../native-browser-page";
 import { createScopeGuard } from "../../scope-lifetime";
+import { openEmailLink } from "../email/email-link-requests";
 import { serverSupportsCapability } from "../servers/server-capabilities";
 import { codexLiveAccess } from "../speech/codex-live-access";
 import { followDictatedChannelReply } from "../speech/speech-replies";
@@ -2816,6 +2818,8 @@ export function createConversationViewScope(props: ConversationProps) {
   });
 
   async function openExternalMessageUrl(url: string, options: { ownBrowser?: boolean; fromThread?: boolean } = {}) {
+    const emailLink = parseWebAppEmailUrl(url);
+    if (emailLink && openEmailLink(emailLink)) return;
     const target = currentTarget();
     const runtime = conversationRuntime(props);
     try {

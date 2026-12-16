@@ -2,6 +2,7 @@ import { isKnownAgentProvider, providerDisplayName } from "@openbot/contracts/ag
 import type { AppAppearance } from "@openbot/contracts/app-appearance";
 import type { AppLanguage } from "@openbot/contracts/app-language";
 import type { CreditMediaGenerationKind } from "@openbot/contracts/credit-media";
+import { type EmailLink, emailLinkWebOrigin } from "@openbot/contracts/email-links";
 import { HOSTED_SERVER_CONTACT_URL } from "@openbot/contracts/hosted-servers";
 import {
   type AddedAgent,
@@ -91,6 +92,7 @@ import {
   EMAIL_CAPABILITY,
   EMAIL_DOMAIN_RULES_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
+  EMAIL_LINKS_CAPABILITY,
   EMAIL_MULTI_ACCOUNT_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
   EMAIL_SIGNATURE_CARDS_CAPABILITY,
@@ -284,6 +286,7 @@ import {
   Switch,
   untrack,
 } from "solid-js";
+import { writeClipboardText } from "../../clipboard";
 import { createGlobalSearchVisibility } from "../../global-search-visibility";
 import { matchesShortcut } from "../../keyboard-shortcut-preference";
 import { queuedDeliveriesInOrder } from "../../queue-reconciliation";
@@ -386,6 +389,7 @@ import { requestDashboardPage } from "../dashboard/dashboard-pages-store";
 import type { DashboardPort } from "../dashboard/dashboard-port";
 import { dashboardUpdatePrompt } from "../dashboard/dashboard-prompt";
 import { createEmailEnabled } from "../email/email-enabled";
+import { requestEmailThread, setEmailLinkOpener } from "../email/email-link-requests";
 import type { FilesPort } from "../files/files-port";
 import { hostSetupProviderProps } from "../onboarding/host-setup-provider-props";
 import { createRoutineTimezonePrompt } from "../schedule/routine-timezone-prompt";
@@ -574,6 +578,8 @@ type WebWorkspaceProps = {
   onPluginSlugConsumed?: () => void;
   marketplaceListing?: MarketplaceListingLink | null;
   onMarketplaceListingConsumed?: () => void;
+  emailLink?: EmailLink | null;
+  onEmailLinkConsumed?: () => void;
   start?: WebAppStart | null;
   onStartConsumed?: () => void;
   billingReturn?: boolean;
@@ -1786,6 +1792,23 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     () => props.marketplaceListing,
     (link) => {
       if (link) openMarketplace();
+    },
+  );
+  async function openLinkedEmail(link: EmailLink): Promise<void> {
+    if (!workspace.state.hosts.some((host) => host.hostId === link.serverId)) {
+      actionToast.error(t("email.link.noServer"));
+      return;
+    }
+    requestEmailThread({ serverId: link.serverId, accountId: link.accountId, messageId: link.messageId });
+    await openHostPage(link.serverId, "email", null);
+  }
+  onSettled(() => setEmailLinkOpener((link) => void openLinkedEmail(link).catch(() => undefined)));
+  createEffect(
+    () => (workspace.state.hostsLoaded ? props.emailLink : null),
+    (link) => {
+      if (!link) return;
+      props.onEmailLinkConsumed?.();
+      void openLinkedEmail(link).catch(() => undefined);
     },
   );
   const [billingOpen, setBillingOpen] = createSignal(false);
@@ -3961,6 +3984,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                                 files: workspace.state.capabilities.includes(EMAIL_FILES_CAPABILITY),
                                 signatureCards: workspace.state.capabilities.includes(EMAIL_SIGNATURE_CARDS_CAPABILITY),
                                 domainRules: workspace.state.capabilities.includes(EMAIL_DOMAIN_RULES_CAPABILITY),
+                                links: workspace.state.capabilities.includes(EMAIL_LINKS_CAPABILITY),
                               })}
                               drafts={() => workspace.state.capabilities.includes(EMAIL_DRAFTS_CAPABILITY)}
                               templates={() => workspace.state.capabilities.includes(EMAIL_TEMPLATES_CAPABILITY)}
@@ -3974,6 +3998,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                               models={models}
                               sendShortcut={deviceSendShortcut()}
                               people={() => workspace.state.presence?.members ?? []}
+                              linkTarget={() => ({
+                                serverId: target().id,
+                                webOrigin: emailLinkWebOrigin(window.location.origin),
+                                copy: writeClipboardText,
+                              })}
                             />
                           </Loading>
                         </Show>

@@ -105,6 +105,7 @@ import { customProviderIpcHandlers } from "./ipc/custom-provider-handlers";
 import { registerIpcGroups } from "./ipc/define-ipc-group";
 import { dynamicIslandIpcHandlers } from "./ipc/dynamic-island-handlers";
 import { emailIpcHandlers } from "./ipc/email-handlers";
+import { emailLinkIpcHandlers } from "./ipc/email-link-handlers";
 import { eventsIpcHandlers } from "./ipc/events-handlers";
 import { githubConnectorIpcHandlers } from "./ipc/github-connector-handlers";
 import { hostAdminIpcHandlers } from "./ipc/host-admin-handlers";
@@ -1161,6 +1162,9 @@ function registerIpcHandlers({
     ...marketplaceLinkIpcHandlers({
       takePendingListing: () => takePendingDeepLink("marketplace")?.link ?? null,
     }),
+    ...emailLinkIpcHandlers({
+      takePending: () => takePendingDeepLink("email")?.link ?? null,
+    }),
     ...memoryIpcHandlers({ service, remoteServers }),
     ...sharedTableIpcHandlers({ service, remoteServers }),
     ...routineIpcHandlers({ service, remoteServers }),
@@ -1531,6 +1535,8 @@ function sendDeepLink(window: BrowserWindow, link: RendererDeepLink): boolean {
       return sendToRenderer(window, IPC_ENDPOINTS.agentTemplates.openLink, link.id);
     case "marketplace":
       return sendToRenderer(window, IPC_ENDPOINTS.marketplace.openListing, link.link);
+    case "email":
+      return sendToRenderer(window, IPC_ENDPOINTS.emailLinks.open, link.link);
   }
 }
 

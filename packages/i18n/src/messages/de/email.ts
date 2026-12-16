@@ -307,4 +307,13 @@ export const messages = {
   "email.connect.cancel": "Abbrechen",
   "email.connect.taken": "{address} ist bereits verbunden.",
   "email.connect.connected": "{address} verbunden",
+  "email.action.copyLink": "Link kopieren",
+  "email.action.copyAppLink": "App-Link kopieren",
+  "email.link.copied": "Link kopiert",
+  "email.link.copyFailed": "Der Link konnte nicht kopiert werden.",
+  "email.link.unavailable": "Diese E-Mail hat keine Message-ID und kann daher keinen Link haben.",
+  "email.link.notFound":
+    "OpenBot findet diese E-Mail nicht. Sie wurde gelöscht oder liegt in einem Postfach, das du nicht sehen kannst.",
+  "email.link.openFailed": "Die E-Mail konnte nicht geöffnet werden.",
+  "email.link.noServer": "Du bist kein Mitglied des OpenBot-Servers dieser E-Mail.",
 } as const satisfies PartialTranslation<typeof source>;

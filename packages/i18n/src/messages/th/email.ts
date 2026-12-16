@@ -302,4 +302,12 @@ export const messages = {
   "email.connect.cancel": "ยกเลิก",
   "email.connect.taken": "เชื่อมต่อ {address} อยู่แล้ว",
   "email.connect.connected": "เชื่อมต่อ {address} แล้ว",
+  "email.action.copyLink": "คัดลอกลิงก์",
+  "email.action.copyAppLink": "คัดลอกลิงก์แอป",
+  "email.link.copied": "คัดลอกลิงก์แล้ว",
+  "email.link.copyFailed": "คัดลอกลิงก์ไม่ได้",
+  "email.link.unavailable": "อีเมลนี้ไม่มีรหัสข้อความ จึงสร้างลิงก์ไม่ได้",
+  "email.link.notFound": "OpenBot หาอีเมลนี้ไม่พบ อีเมลถูกลบ หรืออยู่ในกล่องจดหมายที่คุณมองไม่เห็น",
+  "email.link.openFailed": "เปิดอีเมลไม่ได้",
+  "email.link.noServer": "คุณไม่ได้เป็นสมาชิกของเซิร์ฟเวอร์ OpenBot ของอีเมลนี้",
 } as const satisfies PartialTranslation<typeof source>;

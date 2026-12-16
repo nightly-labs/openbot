@@ -305,4 +305,12 @@ export const messages = {
   "email.connect.cancel": "キャンセル",
   "email.connect.taken": "{address} はすでに接続されています。",
   "email.connect.connected": "{address} を接続しました",
+  "email.action.copyLink": "リンクをコピー",
+  "email.action.copyAppLink": "アプリのリンクをコピー",
+  "email.link.copied": "リンクをコピーしました",
+  "email.link.copyFailed": "リンクをコピーできませんでした。",
+  "email.link.unavailable": "このメールにはメッセージ ID がないため、リンクを作れません。",
+  "email.link.notFound": "OpenBot はこのメールを見つけられません。削除されたか、表示できないメールボックスにあります。",
+  "email.link.openFailed": "メールを開けませんでした。",
+  "email.link.noServer": "このメールの OpenBot サーバーのメンバーではありません。",
 } as const satisfies PartialTranslation<typeof source>;

@@ -11,6 +11,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { EMAIL_DRAFTS_ROUTES } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
+  EMAIL_LINK_ROUTES,
   EMAIL_ROUTES,
   EMAIL_SIGNATURE_CARD_ROUTES,
   EMAIL_TEMPLATE_ROUTES,
@@ -27,6 +28,8 @@ import {
   decodeRemoteEmailDraftResult,
   decodeRemoteEmailEnhanceResult,
   decodeRemoteEmailListPage,
+  decodeRemoteEmailLocateResult,
+  decodeRemoteEmailMessageLinkResult,
   decodeRemoteEmailOverview,
   decodeRemoteEmailPictureData,
   decodeRemoteEmailPictureResult,
@@ -96,6 +99,8 @@ export function webEmailHost(options: WebEmailHostOptions): EmailHost {
     addPicture: (input) => post(EMAIL_TEMPLATE_ROUTES.addPicture, decodeRemoteEmailPictureResult, input),
     picture: (input) => post(EMAIL_TEMPLATE_ROUTES.picture, decodeRemoteEmailPictureData, input),
     suggest: (input) => post(EMAIL_ROUTES.suggest, decodeRemoteEmailSuggestResult, input),
+    messageLink: (input) => post(EMAIL_LINK_ROUTES.messageLink, decodeRemoteEmailMessageLinkResult, input),
+    locate: (input) => post(EMAIL_LINK_ROUTES.locate, decodeRemoteEmailLocateResult, input),
     async saveAttachment(input) {
       save(await attachment(input));
       return true;

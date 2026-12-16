@@ -431,6 +431,8 @@ import {
   EMAIL_FILES_CAPABILITY,
   EMAIL_MULTI_ACCOUNT_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
+  EMAIL_LINK_ROUTES,
+  EMAIL_LINKS_CAPABILITY,
   EMAIL_ROUTES,
   EMAIL_SIGNATURE_CARD_ROUTES,
   EMAIL_SIGNATURE_CARDS_CAPABILITY,
@@ -6616,6 +6618,48 @@ try {
         invalidAttachment.map(summary),
         summary(sendUnknownFile),
         summary(sendDuplicateFiles),
+      ],
+    );
+    const links = { capabilities: [EMAIL_CAPABILITY, EMAIL_LINKS_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const linkRequest = { accountId: "account-none", ref: { folderPath: "INBOX", uid: 7 } };
+    const locateRequest = { accountId: "account-none", messageId: "<order-42@acme.test>" };
+    const [memberLink, memberLocate, linkWithoutCapability, locateWithoutCapability] = await Promise.all([
+      call("POST", EMAIL_LINK_ROUTES.messageLink, { token: bobToken, json: linkRequest, ...links }),
+      call("POST", EMAIL_LINK_ROUTES.locate, { token: bobToken, json: locateRequest, ...links }),
+      call("POST", EMAIL_LINK_ROUTES.messageLink, { token: bobToken, json: linkRequest, ...email }),
+      call("POST", EMAIL_LINK_ROUTES.locate, { token: bobToken, json: locateRequest, ...email }),
+    ]);
+    const invalidLinks = await Promise.all([
+      call("POST", EMAIL_LINK_ROUTES.messageLink, {
+        token: bobToken,
+        json: { ...linkRequest, ref: { folderPath: "INBOX", uid: 0 } },
+        ...links,
+      }),
+      call("POST", EMAIL_LINK_ROUTES.messageLink, { token: bobToken, json: { ...linkRequest, extra: true }, ...links }),
+      call("POST", EMAIL_LINK_ROUTES.locate, {
+        token: bobToken,
+        json: { ...locateRequest, messageId: "order-42@acme.test" },
+        ...links,
+      }),
+      call("POST", EMAIL_LINK_ROUTES.locate, {
+        token: bobToken,
+        json: { ...locateRequest, messageId: "<order 42@acme.test>" },
+        ...links,
+      }),
+    ]);
+    check(
+      "a member with email-links-v1 asks the host for an email link and for the thread of a link; an older client and a request that is not valid are refused",
+      memberLink.status === 404 &&
+        memberLocate.status === 404 &&
+        errorIs(linkWithoutCapability, 400, sourceText("error.email.serverTooOld")) &&
+        errorIs(locateWithoutCapability, 400, sourceText("error.email.serverTooOld")) &&
+        invalidLinks.every((reply) => reply.status === 400),
+      [
+        summary(memberLink),
+        summary(memberLocate),
+        summary(linkWithoutCapability),
+        summary(locateWithoutCapability),
+        invalidLinks.map(summary),
       ],
     );
     const drafts = { capabilities: [EMAIL_CAPABILITY, EMAIL_DRAFTS_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };

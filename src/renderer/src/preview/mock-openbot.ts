@@ -3978,6 +3978,13 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         return () => undefined;
       },
     },
+    emailLinks: {
+      takePending: async () => null,
+      onOpen: (listener) => {
+        void listener;
+        return () => undefined;
+      },
+    },
     host: mockTeam.host,
     events: mockEvents,
     hostAdmin: {

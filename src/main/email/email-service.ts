@@ -20,6 +20,10 @@ import type {
   EmailFolderRole,
   EmailListInput,
   EmailListPage,
+  EmailLocateInput,
+  EmailLocateResult,
+  EmailMessageLinkInput,
+  EmailMessageLinkResult,
   EmailMessageRef,
   EmailOwner,
   EmailPictureData,
@@ -82,7 +86,14 @@ import { draftReplyHeaders, draftsFolder, knownDraftsFolder, removeDraft, writeD
 import { emailError } from "./email-errors";
 import { type FolderList, folderWithRole, listFolders, versionTracksChanges, versionValidity } from "./email-folders";
 import { closeImap, connectImap, ImapPool, type ImapSession, type MailAccess } from "./email-imap";
-import { type CachedListing, type ListedPage, listMessages, withoutFlags } from "./email-list";
+import {
+  type CachedListing,
+  type ListedPage,
+  listMessages,
+  locateThreadMessages,
+  messageIdOf,
+  withoutFlags,
+} from "./email-list";
 import type {
   EmailArrivalListener,
   EmailError,
@@ -173,6 +184,27 @@ interface MorePage {
   readonly page: ListedPage;
   readonly version: string | null;
   readonly at: number;
+}
+
+const LOCATE_FOLDER_LIMIT = 60;
+const LOCATE_ROLE_RANK: Readonly<Record<EmailFolderRole, number>> = {
+  inbox: 0,
+  archive: 1,
+  all: 2,
+  sent: 3,
+  flagged: 7,
+  junk: 5,
+  trash: 6,
+  drafts: 8,
+};
+const LOCATE_PLAIN_RANK = 4;
+
+function foldersToSearch(list: FolderList): EmailFolder[] {
+  const rank = (folder: EmailFolder) => (folder.role === null ? LOCATE_PLAIN_RANK : LOCATE_ROLE_RANK[folder.role]);
+  return list.folders
+    .filter((folder) => folder.selectable)
+    .sort((left, right) => rank(left) - rank(right))
+    .slice(0, LOCATE_FOLDER_LIMIT);
 }
 
 function morePageKey(input: EmailListInput): string | null {
@@ -1418,6 +1450,65 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     });
   });
 
+  const messageLink = Effect.fn("EmailService.messageLink")(function* (input: EmailMessageLinkInput) {
+    yield* load;
+    yield* requireAccess(input.accountId);
+    const listed = listedIds.get(
+      listedKey({ accountId: input.accountId, folderPath: input.ref.folderPath }, input.ref.uid),
+    );
+    if (listed !== undefined) return { messageId: listed } satisfies EmailMessageLinkResult;
+    const messageId = yield* withSession(
+      input.accountId,
+      (session) => messageIdOf(session, input.ref.folderPath, input.ref.uid),
+      input.ref.folderPath,
+    );
+    return { messageId } satisfies EmailMessageLinkResult;
+  });
+
+  const locateIn = Effect.fn("EmailService.locateIn")(function* (
+    access: MailAccess,
+    input: EmailLocateInput,
+    folderPath: string,
+  ) {
+    const located = yield* withSession(
+      input.accountId,
+      (session) => locateThreadMessages(session, folderPath, input.messageId),
+      folderPath,
+    ).pipe(
+      Effect.catchIf(
+        (error) => error.code === "missing",
+        () => Effect.succeed(null),
+      ),
+    );
+    if (!located) return null;
+    rememberIds(input.accountId, located.messages);
+    const summaries = summarizeThreads(
+      input.accountId,
+      folderPath,
+      access.account,
+      located.messages,
+      preferences.get().tags,
+    );
+    return (
+      summaries.find((summary) =>
+        summary.refs.some((ref) => ref.folderPath === folderPath && ref.uid === located.target.uid),
+      ) ?? null
+    );
+  });
+
+  const locate = Effect.fn("EmailService.locate")(function* (input: EmailLocateInput) {
+    yield* load;
+    const access = yield* requireAccess(input.accountId);
+    const folders =
+      sync.cachedFolders(input.accountId) ??
+      (yield* withSession(input.accountId, (session) => folderList(session, input.accountId, false)));
+    for (const folder of foldersToSearch(folders)) {
+      const thread = yield* locateIn(access, input, folder.path);
+      if (thread) return { thread } satisfies EmailLocateResult;
+    }
+    return { thread: null } satisfies EmailLocateResult;
+  });
+
   const attachment = Effect.fn("EmailService.attachment")(function* (input: EmailAttachmentInput) {
     yield* load;
     return yield* withSession(input.accountId, (session) => downloadAttachment(session, input));
@@ -1572,6 +1663,8 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     picture: gated(picture),
     suggest: gated(suggest),
     attachment: gated(attachment),
+    messageLink: gated(messageLink),
+    locate: gated(locate),
     start: () => {
       const unscanned = Effect.suspend(() =>
         detectAliasesLater(

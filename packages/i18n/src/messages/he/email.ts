@@ -307,4 +307,12 @@ export const messages = {
   "email.connect.cancel": "ביטול",
   "email.connect.taken": "{address} כבר מחובר.",
   "email.connect.connected": "{address} חובר",
+  "email.action.copyLink": "העתקת קישור",
+  "email.action.copyAppLink": "העתקת קישור לאפליקציה",
+  "email.link.copied": "הקישור הועתק",
+  "email.link.copyFailed": "לא ניתן להעתיק את הקישור.",
+  "email.link.unavailable": "להודעה הזו אין מזהה הודעה, ולכן אין לה קישור.",
+  "email.link.notFound": "OpenBot לא מוצא את ההודעה הזו. היא נמחקה או נמצאת בתיבה שאינך יכול לראות.",
+  "email.link.openFailed": "לא ניתן לפתוח את ההודעה.",
+  "email.link.noServer": "אינך חבר בשרת OpenBot של ההודעה הזו.",
 } as const satisfies PartialTranslation<typeof source>;

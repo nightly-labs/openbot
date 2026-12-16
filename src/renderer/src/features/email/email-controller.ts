@@ -1,3 +1,4 @@
+import { createOpenBotEmailUrl, createWebAppEmailUrl } from "@openbot/contracts/email-links";
 import {
   EMAIL_EMPTY_TEMPLATE_LIBRARY,
   EMAIL_LIMITS,
@@ -32,6 +33,7 @@ import {
   accountById,
   EMAIL_ERROR_KEYS,
   type EmailData,
+  type EmailLinkForm,
   type EmailListItem,
   type EmailModel,
   type EmailPlace,
@@ -47,7 +49,7 @@ import {
 import { useText } from "@openbot/ui/text";
 import { createEffect, createStore, flush, onCleanup, reconcile, snapshot } from "solid-js";
 import { createDraftSlots } from "./email-draft-slots";
-import type { EmailChangeCause, EmailFeatures, EmailHost } from "./email-port";
+import type { EmailChangeCause, EmailFeatures, EmailHost, EmailLinkTarget } from "./email-port";
 
 const CHANGE_DELAY_MS = 200;
 const SEARCH_DELAY_MS = 300;
@@ -338,7 +340,8 @@ export function createEmailController(
   },
   features: () => EmailFeatures,
   serverId: string,
-): EmailModel {
+  linkTarget: () => EmailLinkTarget | null,
+): EmailModel & { openLink(accountId: string, messageId: string): Promise<void> } {
   const { t, format, errorMessage } = useText();
   const memory = savedMemory(host, serverId);
   const [data, setData] = createStore<EmailData>(restoredData(memory));
@@ -1295,6 +1298,81 @@ export function createEmailController(
     }
   }
 
+  let linkRun = 0;
+
+  function linkedPlace(overview: EmailOverview, target: EmailListItem): EmailPlace {
+    const inbox = roleFolder(overview, target.accountId, "inbox");
+    return inbox?.path === target.folderPath
+      ? INBOX
+      : { kind: "folder", accountId: target.accountId, path: target.folderPath };
+  }
+
+  async function locateLinked(accountId: string, messageId: string): Promise<EmailThreadSummary | null | undefined> {
+    try {
+      return (await host.locate({ accountId, messageId })).thread;
+    } catch (error) {
+      if (!disposed) toast.error(errorMessage(error, t("email.link.openFailed")));
+      return undefined;
+    }
+  }
+
+  async function openLink(accountId: string, messageId: string): Promise<void> {
+    const run = ++linkRun;
+    if (data.overview === null) await loadOverview();
+    const overview = data.overview;
+    if (disposed || run !== linkRun || overview === null) return;
+    if (!overview.accounts.some((account) => account.id === accountId)) {
+      toast.error(t("email.link.notFound"));
+      return;
+    }
+    const located = await locateLinked(accountId, messageId);
+    if (disposed || run !== linkRun || located === undefined) return;
+    if (located === null) {
+      toast.error(t("email.link.notFound"));
+      return;
+    }
+    const target = toItem(located);
+    setData((draft) => {
+      draft.place = linkedPlace(overview, target);
+      draft.accountScope = shownMailboxId(overview, target.accountId);
+      draft.query = "";
+      draft.keptUnread = null;
+    });
+    clearTimeout(searchTimer);
+    await loadThreads("reset");
+    if (disposed || run !== linkRun) return;
+    if (!item(target.key)) {
+      setData((draft) => {
+        draft.threads = newestFirst([...snapshot(draft.threads), target]);
+        draft.keptUnread = target.key;
+      });
+      flush();
+    }
+    show(target.key);
+    markThreadRead(target.key);
+  }
+
+  async function copyLink(target: EmailListItem, form: EmailLinkForm): Promise<void> {
+    const destination = linkTarget();
+    const ref = target.refs.at(-1);
+    if (!destination || !ref) return;
+    try {
+      const { messageId } = await host.messageLink({ accountId: target.accountId, ref: { ...ref } });
+      if (disposed) return;
+      if (messageId === null) {
+        toast.error(t("email.link.unavailable"));
+        return;
+      }
+      const link = { serverId: destination.serverId, accountId: target.accountId, messageId };
+      await destination.copy(
+        form === "app" ? createOpenBotEmailUrl(link) : createWebAppEmailUrl(link, destination.webOrigin),
+      );
+      if (!disposed) toast.success(t("email.link.copied"));
+    } catch (error) {
+      if (!disposed) toast.error(errorMessage(error, t("email.link.copyFailed")));
+    }
+  }
+
   function reload(): void {
     clearTimeout(searchTimer);
     void loadThreads("reset");
@@ -1876,5 +1954,12 @@ export function createEmailController(
     openUrl(url) {
       host.openUrl(url);
     },
+    get canLink() {
+      return features().links && linkTarget() !== null;
+    },
+    copyLink(target, form) {
+      void copyLink(target, form);
+    },
+    openLink,
   };
 }
