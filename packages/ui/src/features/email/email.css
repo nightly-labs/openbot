@@ -2259,8 +2259,7 @@
 }
 
 .email-template-row-menu,
-.email-rules-menu,
-.ui-select-content.email-security-menu {
+.email-rules-menu {
   z-index: calc(var(--openbot-layer-dialog-host) + 3);
 }
 
