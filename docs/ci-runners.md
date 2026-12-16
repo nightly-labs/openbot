@@ -45,9 +45,11 @@ Macs.
   of `check:api` from `package.json`: shard 1 runs the first and the last script (the typecheck and
   the preview build) and half of the tests that use that build (`--no-build`). Shard 5 builds the
   Worker again (`api:build:check`, about 30 s) and runs the other half: the build needs 6 GB, so
-  shards 1 and 5 use big slots. Each of the two halves takes about 405 s, and shards 1 and 5 run no
-  other test. The other test steps are in shards 2, 3, 4 and 6, and `load` starts each of these
-  shards with the time of its steps. Shards 2, 3, 4, 6 and 7 share the other scripts of `check:api`,
+  shards 1 and 5 use big slots. Each of the two halves takes about 405 s, and shards 1 and 5 run
+  no test that does not use the build. The other test steps are in shards 2, 3, 4 and 6, and `load`
+  starts each of these shards with the time of its steps. `load` also counts the steps that some
+  runs skip (revocation latency, auth event push and Live Activity send window), so these shards
+  can end earlier. Shards 2, 3, 4, 6 and 7 share the other scripts of `check:api`,
   the longest first, by the times in `weight` (other scripts count 2 s). The times are medians of
   3 green runs on `main` on 2026-12-16. With 5 shards, the slowest API shard took 14.2 minutes (p50)
   while all other jobs ended in 8.6 minutes: shard 1 ran 620 s of fixed tests, and `check:api`
