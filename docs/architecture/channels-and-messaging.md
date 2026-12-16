@@ -991,10 +991,12 @@ transport for its events. `messaging-types.ts` is the seam; the core never reads
   key prefixes and JWTs; a registered secret only as a whole token, so a saved value inside a word,
   an email address or a domain stays, because a match inside a word hides normal text; labeled
   passwords that are not registered and email addresses stay).
-  `messaging_change_post` goes the same way to the adapter's `changePost`. In a turn that serves an
-  external chat (`MailboxStore.externalChatOrigins`, also through teammates), each origin must be of
-  the same connection, and its author must have Manage Threads in the place (`canChangePosts`).
-  A turn of a linked thread with no origin is refused.
+  `messaging_change_post` goes the same way to the adapter's `changePost`. `MailboxStore.turnTrace`
+  follows the turn's deliveries back through teammates. The call is refused when a part has no known
+  start, or when a routine delivery belongs to a workflow run that a platform, a webhook or an email
+  started (`workflowRunSource` hook). Each external chat origin must be of the same connection, and
+  its author must have Manage Threads in the place (`canChangePosts`). A turn of a linked thread with
+  no origin is refused.
   A `messaging_history` call that names a connection and a place goes the same way
   (`isMessagingOutboundCall`): `MessagingService` reads the adapter's `recent` only for a place that
   `places` lists. `outboundTool` refuses this read in a thread that has a messaging link, and in a

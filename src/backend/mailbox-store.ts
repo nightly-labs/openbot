@@ -82,6 +82,12 @@ export interface MessagingOrigin {
   replyTo?: { authorName: string; text: string; sentAt: string };
 }
 
+export interface TurnTrace {
+  origins: MessagingOrigin[];
+  routineDeliveryIds: string[];
+  untraced: boolean;
+}
+
 export interface MessagingMergeInput {
   agentId: string;
   deliveryId: string;
@@ -2683,18 +2689,19 @@ export class MailboxStore {
   }
 
   turnServesExternalChat(agentId: string, turnId: string): boolean {
-    return this.externalChatOrigins(agentId, turnId).length > 0;
+    return this.turnTrace(agentId, turnId).origins.length > 0;
   }
 
-  externalChatOrigins(agentId: string, turnId: string): MessagingOrigin[] {
+  turnTrace(agentId: string, turnId: string): TurnTrace {
     const sourceTurnIds = this.#sourceTurnIds();
     const messages = this.#messagesById();
     const seen = new Set<string>();
-    const origins: MessagingOrigin[] = [];
+    const trace: TurnTrace = { origins: [], routineDeliveryIds: [], untraced: false };
     const collect = (agent: string, turn: string, activeOnly: boolean): void => {
       const key = `${agent}:${turn}`;
       if (seen.has(key)) return;
       seen.add(key);
+      let found = false;
       for (const delivery of this.#state.deliveries) {
         if (delivery.recipientAgentId !== agent) continue;
         if (activeOnly) {
@@ -2705,20 +2712,25 @@ export class MailboxStore {
           delivery.planContinuation?.turnIds.includes(turn) !== true
         )
           continue;
+        found = true;
         const message = messages.get(delivery.messageId);
-        if (!message) continue;
-        const origin = message.messaging ?? message.messagingReturn;
-        if (origin) {
-          origins.push(structuredClone(origin));
+        if (!message) {
+          trace.untraced = true;
           continue;
         }
-        const sourceTurn = sourceTurnIds.get(message.id);
-        if (message.sender.kind === "agent" && sourceTurn !== undefined)
-          collect(message.sender.agentId, sourceTurn, false);
+        const origin = message.messaging ?? message.messagingReturn;
+        if (origin) trace.origins.push(structuredClone(origin));
+        else if (message.sender.kind === "routine") trace.routineDeliveryIds.push(delivery.id);
+        else if (message.sender.kind === "agent") {
+          const sourceTurn = sourceTurnIds.get(message.id);
+          if (sourceTurn === undefined) trace.untraced = true;
+          else collect(message.sender.agentId, sourceTurn, false);
+        }
       }
+      if (!found) trace.untraced = true;
     };
     collect(agentId, turnId, true);
-    return origins;
+    return trace;
   }
 
   findDeliveriesByTurn(agentId: string, turnId: string): DeliveryContext[] {

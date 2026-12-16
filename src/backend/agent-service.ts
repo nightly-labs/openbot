@@ -2122,6 +2122,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         (options.responseStyle?.() ?? DEFAULT_RESPONSE_STYLE) === "natural"
           ? (this.#store.get(agentId)?.provider ?? null)
           : null,
+      workflowRunSource: (deliveryId) => this.#routines.workflowRunSource(deliveryId),
     });
     this.#memoryHold = new MemoryHold({
       memory: hostMemory,

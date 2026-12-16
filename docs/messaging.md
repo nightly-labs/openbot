@@ -366,13 +366,15 @@ routine prompt, for example "post the summary to #bot-inflow on Discord".
 `unlock`, `close`, `reopen`, `pin`, `unpin` (forum posts only) or `delete`. A delete removes the post
 and all its messages, and cannot be undone.
 
-- The OpenBot user's own chats, channels and routines can change any post that the bot can change.
-- In a turn that answers a Discord message, also through a teammate, each person who asked must
-  have **Manage Threads** in that place. Signal reads the person's roles and the permissions of the
-  forum. The server owner and an administrator always have it. A person of another connection
-  cannot ask.
-- A workflow with a Discord trigger runs its agent as a routine. The member check does not apply to
-  it.
+- OpenBot traces each request of the turn back to where it started, also through teammates.
+- A request of the OpenBot user, a routine, or a workflow that started by hand or on a schedule can
+  change any post that the bot can change.
+- A request from a Discord message needs **Manage Threads** in that place for each person who asked.
+  Signal reads the person's roles, timeout and the permissions of the forum. A person who cannot see
+  the forum, or who has a timeout, does not have it. The server owner and an administrator always
+  have it. A person of another connection cannot ask.
+- A workflow that a message, a webhook or an email started cannot change a post. A turn that OpenBot
+  cannot trace, such as a request of an agent whose own request is gone, cannot either.
 - A name is redacted before it leaves this computer.
 - Signal changes only a thread of the linked Discord server, never a channel. A change to a closed
   post reopens it for the change and closes it again.
