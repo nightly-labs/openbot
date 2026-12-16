@@ -8,6 +8,7 @@ import {
   parseShortcutOverrides,
   shortcutText,
 } from "@openbot/ui/features/settings/keyboard-shortcuts";
+import type { Page } from "playwright-core";
 import { argument, connectChannelE2e, waitFor, writeReport } from "./channel-e2e-support";
 import { findBrowserProcessId } from "./dev-automation/cdp-client";
 
@@ -101,6 +102,27 @@ async function checkDefaultConflict() {
     .waitFor();
 }
 
+async function shownPicker(): Promise<Page> {
+  const found = await waitFor(
+    page,
+    "the screen selection window",
+    async () => {
+      for (const item of page.context().pages()) {
+        if (!item.url().includes("surface=screen-ask")) continue;
+        const shown = await item
+          .evaluate(() => document.querySelector("canvas.screen-ask-image:not([hidden])") !== null)
+          .catch(() => false);
+        if (shown) return item;
+      }
+      return null;
+    },
+    (item) => item !== null,
+    30_000,
+  );
+  assert.ok(found);
+  return found;
+}
+
 async function checkMenuBar() {
   await closeSettings.click();
   const browser = page.context().browser();
@@ -111,10 +133,7 @@ async function checkMenuBar() {
   assert.ok(pid, "No Electron process for this development instance.");
   const helper = resolve(import.meta.dirname, "screen-ask-menu.swift");
   const [picker] = await Promise.all([
-    page.context().waitForEvent("page", {
-      predicate: (popup) => popup.url().includes("surface=screen-ask"),
-      timeout: 30_000,
-    }),
+    shownPicker(),
     promisify(execFile)("/usr/bin/swift", [helper, String(pid), title], { timeout: 25_000 }),
   ]);
   try {
@@ -143,10 +162,8 @@ async function checkWelcome() {
   const key = initial.shortcut?.code === "KeyJ" ? "u" : "j";
   const code = `Key${key.toUpperCase()}`;
   for (const first of [true, false]) {
-    const [picker] = await Promise.all([
-      page.context().waitForEvent("page", { predicate: (popup) => popup.url().includes("surface=screen-ask") }),
-      page.evaluate((target) => window.openbot.screenAsk.open(target), target),
-    ]);
+    await page.evaluate((target) => window.openbot.screenAsk.open(target), target);
+    const picker = await shownPicker();
     try {
       const change = picker.getByRole("button", { name: t("settings.shortcuts.change", { command: title }) });
       if (first) {

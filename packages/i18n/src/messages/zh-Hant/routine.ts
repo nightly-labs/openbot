@@ -309,6 +309,10 @@ export const messages = {
   "routine.webhook.secretWarning": "請立即複製此金鑰。它不會再次顯示。",
   "routine.webhook.secretHidden": "已隱去",
   "routine.webhook.copySecret": "複製該金鑰",
+  "routine.webhook.secretUrl": "帶金鑰的 URL",
+  "routine.webhook.copySecretUrl": "複製帶金鑰的 URL",
+  "routine.webhook.secretUrlHint":
+    "請將此 URL 提供給無法生成 OpenBot 簽名的傳送方（如 Tally 或 Gumroad）。它接受任意 JSON 正文或表單正文。",
   "routine.webhook.regenerateSecret": "重新生成簽名金鑰（Secret）",
   "routine.webhook.regenerateTitle": "要重新生成簽名金鑰嗎？",
   "routine.webhook.regenerateDescription": "目前金鑰會立即失效。在傳送方改用新金鑰之前，用舊金鑰簽名的請求會被拒絕。",

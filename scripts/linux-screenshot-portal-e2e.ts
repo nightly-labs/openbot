@@ -57,6 +57,7 @@ function fakeImage(width: number, height: number, crops: ScreenCaptureRectangle[
     },
     resize: (size) => fakeImage(size.width, size.height, crops),
     toPNG: () => pngHeader(width, height),
+    toBitmap: () => new Uint8Array(width * height * 4),
   };
 }
 
@@ -139,9 +140,7 @@ async function capture(
     },
     ...(desktopScreenshot && { desktopScreenshot }),
   });
-  const result = await Effect.runPromise(
-    capturer.capture({ target: "screen", displayId }, "selection").pipe(Effect.result),
-  );
+  const result = await Effect.runPromise(capturer.captureBitmap(displayId).pipe(Effect.result));
   return { result, sourceCalls };
 }
 

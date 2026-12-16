@@ -5,6 +5,8 @@ import {
   WEBHOOK_DELIVERY_ID_PATTERN,
   WEBHOOK_MAX_CLOCK_SKEW_SECONDS,
   WEBHOOK_TIMESTAMP_PATTERN,
+  WEBHOOK_URL_TOKEN_LABEL,
+  WEBHOOK_URL_TOKEN_PATTERN,
 } from "@openbot/contracts/signal-protocol/webhook-route";
 import { Schema } from "effect";
 
@@ -45,12 +47,16 @@ export function signWebhookBody(secret: string, timestamp: string, deliveryId: s
   return `${WEBHOOK_SIGNATURE_PREFIX}${signatureDigest(secret, timestamp, deliveryId, body).toString("hex")}`;
 }
 
-function verifyWebhookInput(input: WebhookSignatureInput): void {
+function verifySenderInput(input: WebhookSignatureInput): void {
   if (input.body.byteLength > WEBHOOK_DELIVERY_BODY_BYTES_LIMIT) fail("body_too_large");
   if (!WEBHOOK_TIMESTAMP_PATTERN.test(input.timestamp)) fail("invalid_timestamp");
+  if (!WEBHOOK_DELIVERY_ID_PATTERN.test(input.deliveryId)) fail("invalid_delivery_id");
+}
+
+function verifyWebhookInput(input: WebhookSignatureInput): void {
+  verifySenderInput(input);
   if (Math.abs(Number(input.timestamp) * 1000 - (input.nowMs ?? Date.now())) > WEBHOOK_MAX_CLOCK_SKEW_MS)
     fail("stale_timestamp");
-  if (!WEBHOOK_DELIVERY_ID_PATTERN.test(input.deliveryId)) fail("invalid_delivery_id");
 }
 
 export function verifyWebhookSignature(secret: string, input: WebhookSignatureInput, signature: string): void {
@@ -86,4 +92,14 @@ export function verifyStandardWebhookSignature(secret: string, input: WebhookSig
     createHmac("sha256", key).update(`${input.deliveryId}.${input.timestamp}.`).update(input.body).digest(),
   );
   if (!supplied.some((value) => expected.some((digest) => timingSafeEqual(digest, value)))) fail("invalid_signature");
+}
+
+export function webhookUrlToken(secret: string): string {
+  return createHmac("sha256", secret).update(WEBHOOK_URL_TOKEN_LABEL).digest("base64url");
+}
+
+export function verifyWebhookUrlToken(secret: string, input: WebhookSignatureInput, token: string): void {
+  verifySenderInput(input);
+  if (!WEBHOOK_URL_TOKEN_PATTERN.test(token)) fail("invalid_signature");
+  if (!timingSafeEqual(Buffer.from(webhookUrlToken(secret)), Buffer.from(token))) fail("invalid_signature");
 }

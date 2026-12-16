@@ -82,11 +82,20 @@ try {
       context.fillRect(327, 134, 53, 32);
       context.fillStyle = "#ff0000";
       context.fillRect(0, 210, window.innerWidth, 120);
-      const png = await new Promise<Blob>((resolve, reject) => {
-        source.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Cannot encode the sample."))));
-      });
+      const rgba = context.getImageData(0, 0, source.width, source.height).data;
+      const bgra = new Uint8Array(rgba.length);
+      for (let index = 0; index < rgba.length; index += 4) {
+        bgra[index] = rgba[index + 2] ?? 0;
+        bgra[index + 1] = rgba[index + 1] ?? 0;
+        bgra[index + 2] = rgba[index] ?? 0;
+        bgra[index + 3] = rgba[index + 3] ?? 0;
+      }
       const display = document.createElement("canvas");
-      const { targets, view } = await image.showScreenImage(display, new Uint8Array(await png.arrayBuffer()));
+      const { targets, view } = image.showScreenImage(display, {
+        bgra,
+        width: source.width,
+        height: source.height,
+      });
       const area = targets({ x: 180, y: 145 });
       if (!area || area.x > 140 || area.y > 140 || area.width < 250 || area.height < 70)
         throw new Error("Missing calendar card.");

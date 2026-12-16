@@ -5,7 +5,7 @@ import { manageOpenBotMcp } from "../mcp-management";
 import type { TeamApiOpenBotMcp } from "./dependencies";
 import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
-import { readJson, requireOwner } from "./request-helpers";
+import { readJson, requireAdmin } from "./request-helpers";
 
 export async function routeOpenBotMcp(
   context: TeamApiRequestContext,
@@ -15,7 +15,7 @@ export async function routeOpenBotMcp(
   if (method !== "POST" || url.pathname !== OPENBOT_MCP_ROUTE) return "unmatched";
   if (!server || !capabilities.has(OPENBOT_MCP_CAPABILITY))
     throw new HttpError(400, sourceText("error.team.mcpUnsupported"));
-  requireOwner(member);
+  requireAdmin(member);
   const body = await readJson(request);
   let input: McpManagementInput;
   try {

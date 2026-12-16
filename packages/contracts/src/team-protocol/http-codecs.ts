@@ -68,6 +68,7 @@ export interface TeamHttpCodecOptions {
   usageReadFailedReason?: boolean;
   agentPendingRuntime?: boolean;
   memoryChanges?: boolean;
+  turnStartedAt?: boolean;
   queueHold?: boolean;
   queueHoldSignIn?: boolean;
   queueWelcome?: boolean;

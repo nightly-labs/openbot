@@ -113,6 +113,7 @@ export const messages = {
   "mobile.workflow.webhook.newSecret": "Создать новый секрет",
   "mobile.workflow.webhook.secretTitle": "Секрет вебхука",
   "mobile.workflow.webhook.copySecret": "Копировать",
+  "mobile.workflow.webhook.copySecretUrl": "Копировать URL",
   "mobile.workflow.webhook.secretFailed": "Не удалось создать секрет",
   "mobile.workflow.output.notify": "Уведомление",
   "mobile.workflow.output.channel": "Место в мессенджере",

@@ -215,6 +215,9 @@ export const messages = {
   "chat.marker.marketplaceSuggestion": "Stelde een app uit de marktplaats voor",
   "chat.marker.settingLink": "Toonde een instelling",
   "chat.marker.dashboardPage": "Toonde een Dashboard-pagina",
+  "chat.marker.customWidgetCreated":
+    "Beginschermwidget {name} gemaakt. Open OpenBot op je telefoon om hem toe te voegen.",
+  "chat.marker.customWidgetUpdated": "Beginschermwidget {name} gewijzigd. Je telefoon toont de wijziging.",
   "chat.dashboardPage.created": "Nieuwe Dashboard-pagina",
   "chat.dashboardPage.updated": "Bijgewerkte Dashboard-pagina",
   "chat.dashboardPage.shown": "Dashboard-pagina",

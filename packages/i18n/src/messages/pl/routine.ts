@@ -360,6 +360,10 @@ export const messages = {
   "routine.webhook.secretWarning": "Skopiuj ten sekret teraz. Nie zostanie pokazany ponownie.",
   "routine.webhook.secretHidden": "Ukryty",
   "routine.webhook.copySecret": "Kopiuj sekret",
+  "routine.webhook.secretUrl": "URL z sekretem",
+  "routine.webhook.copySecretUrl": "Kopiuj URL z sekretem",
+  "routine.webhook.secretUrlHint":
+    "Podaj ten adres URL nadawcy, który nie może utworzyć podpisu OpenBot, np. Tally lub Gumroad. Przyjmuje on dowolną treść JSON lub treść formularza.",
   "routine.webhook.regenerateSecret": "Wygeneruj nowy sekret podpisu",
   "routine.webhook.regenerateTitle": "Wygenerować nowy sekret podpisu?",
   "routine.webhook.regenerateDescription":

@@ -349,6 +349,10 @@ export const messages = {
   "routine.webhook.secretWarning": "Скопируйте этот секрет сейчас. Повторно он не отображается.",
   "routine.webhook.secretHidden": "Скрыто",
   "routine.webhook.copySecret": "Копировать секрет",
+  "routine.webhook.secretUrl": "URL с секретом",
+  "routine.webhook.copySecretUrl": "Копировать URL с секретом",
+  "routine.webhook.secretUrlHint":
+    "Дайте этот URL отправителю, который не может создать подпись OpenBot, например Tally или Gumroad. Он принимает любое тело JSON или тело формы.",
   "routine.webhook.regenerateSecret": "Заново создать секрет подписи",
   "routine.webhook.regenerateTitle": "Заново создать секрет подписи?",
   "routine.webhook.regenerateDescription":

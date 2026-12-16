@@ -52,6 +52,7 @@ export interface EmailFeatures {
   files: boolean;
   signatureCards: boolean;
   domainRules: boolean;
+  bcc: boolean;
 }
 
 export interface EmailHost {

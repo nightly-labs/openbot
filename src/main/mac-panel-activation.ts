@@ -22,6 +22,7 @@ interface ObjcRuntime {
 const COLLECTION_BEHAVIOR_MANAGED = 1 << 2;
 const COLLECTION_BEHAVIOR_TRANSIENT = 1 << 3;
 const COLLECTION_BEHAVIOR_STATIONARY = 1 << 4;
+const ANIMATION_BEHAVIOR_NONE = 2;
 
 let runtime: ObjcRuntime | null = null;
 
@@ -115,5 +116,21 @@ export function keepPanelStationary(window: BrowserWindow): void {
     objc.sendSetUnsigned(nsWindow, setBehavior, stationary);
   } catch (error) {
     logger.warn("Unable to keep the panel off the Space switch:", toLogValue(error));
+  }
+}
+
+export function showPanelWithoutAnimation(window: BrowserWindow): void {
+  if (process.platform !== "darwin") return;
+  try {
+    const objc = objcRuntime();
+    const nsWindow = objc.sendPointer(objc.pointerOf(window.getNativeWindowHandle()), objc.sel("window"));
+    const setAnimation = objc.sel("setAnimationBehavior:");
+    if (!nsWindow || !objc.sendRespondsTo(nsWindow, objc.sel("respondsToSelector:"), setAnimation)) {
+      logger.warn("The panel window has no setAnimationBehavior: method.");
+      return;
+    }
+    objc.sendSetUnsigned(nsWindow, setAnimation, ANIMATION_BEHAVIOR_NONE);
+  } catch (error) {
+    logger.warn("Unable to turn off the panel animation:", toLogValue(error));
   }
 }

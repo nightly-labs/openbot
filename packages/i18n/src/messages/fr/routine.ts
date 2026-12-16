@@ -316,6 +316,10 @@ export const messages = {
   "routine.webhook.secretWarning": "Copiez ce secret maintenant. Il ne sera plus affiché.",
   "routine.webhook.secretHidden": "Masqué",
   "routine.webhook.copySecret": "Copier le secret",
+  "routine.webhook.secretUrl": "URL avec secret",
+  "routine.webhook.copySecretUrl": "Copier l’URL avec secret",
+  "routine.webhook.secretUrlHint":
+    "Donnez cette URL à un expéditeur qui ne peut pas créer la signature OpenBot, comme Tally ou Gumroad. Elle accepte tout corps JSON ou un corps de formulaire.",
   "routine.webhook.regenerateSecret": "Régénérer le secret de signature",
   "routine.webhook.regenerateTitle": "Régénérer le secret de signature ?",
   "routine.webhook.regenerateDescription":

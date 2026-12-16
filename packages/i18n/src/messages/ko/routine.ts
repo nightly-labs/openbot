@@ -303,6 +303,10 @@ export const messages = {
   "routine.webhook.secretWarning": "지금 이 시크릿을 복사하세요. 다시 표시되지 않아요.",
   "routine.webhook.secretHidden": "숨김",
   "routine.webhook.copySecret": "시크릿 복사",
+  "routine.webhook.secretUrl": "시크릿 포함 URL",
+  "routine.webhook.copySecretUrl": "시크릿 포함 URL 복사",
+  "routine.webhook.secretUrlHint":
+    "OpenBot 서명을 만들 수 없는 발신자(예: Tally, Gumroad)에게 이 URL을 주세요. 모든 JSON 본문이나 폼 본문을 받습니다.",
   "routine.webhook.regenerateSecret": "서명 시크릿 다시 생성",
   "routine.webhook.regenerateTitle": "서명 시크릿을 다시 생성할까요?",
   "routine.webhook.regenerateDescription":

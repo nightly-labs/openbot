@@ -304,6 +304,10 @@ export const messages = {
   "routine.webhook.secretWarning": "このシークレットを今すぐコピーしてください。再表示されません。",
   "routine.webhook.secretHidden": "非表示",
   "routine.webhook.copySecret": "シークレットをコピー",
+  "routine.webhook.secretUrl": "シークレット付き URL",
+  "routine.webhook.copySecretUrl": "シークレット付き URL をコピー",
+  "routine.webhook.secretUrlHint":
+    "OpenBot の署名を作成できない送信元（Tally や Gumroad など）には、この URL を渡します。任意の JSON 本文またはフォーム形式の本文を受け付けます。",
   "routine.webhook.regenerateSecret": "署名シークレットを再生成",
   "routine.webhook.regenerateTitle": "署名シークレットを再生成しますか？",
   "routine.webhook.regenerateDescription":

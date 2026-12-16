@@ -7554,6 +7554,7 @@ export class RemoteControlPlane {
     const racedHome = raced?.signal_home ?? null;
     if (dependencies.routeCache)
       yield* dependencies.routeCache.store<CachedSignalHome>(signalHomeKey(host.host_id), { home: racedHome }, racedAt);
+    if (racedHome !== host.signal_home) yield* this.#hostChanged(host.host_id, true, "access");
     return configuredSignalHome(signal, racedHome) ?? chosen;
   });
 
