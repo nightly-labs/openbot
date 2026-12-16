@@ -645,6 +645,8 @@ export const messages = {
   "error.provider.piOutdated":
     "Pi {version}이(가) 너무 오래되었어요. 네이티브 RPC 및 MCP 지원을 위해 Pi 1.1.0 이상을 설치하세요.",
   "error.provider.nativeMissing": "{provider} CLI가 설치되어 있지 않아요. 설정에서 다운로드하세요.",
+  "error.provider.launcherNotStarted":
+    "사용자의 {provider}는 시작할 때 프로그램을 다운로드하거나 업데이트할 수 있어서 OpenBot이 자동으로 시작하지 않았어요. 시작하려면 {provider}를 껐다가 다시 켜세요.",
   "error.provider.nativeNotStarted":
     "OpenBot이 설치된 {provider}를 찾았지만 시작되지 않았어요. {provider}를 업데이트하거나 다시 설치한 다음 다시 시도하세요.",
   "error.provider.nativeManagedNotStarted":

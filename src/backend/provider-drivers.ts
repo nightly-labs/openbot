@@ -673,6 +673,7 @@ export interface BuiltInProviderDriver {
   resolveCli(options?: {
     bundledExecutable?: string | null | undefined;
     launchProcess?: ProcessLaunch | undefined;
+    skipLaunchers?: boolean | undefined;
   }): Effect.Effect<AgentCliInfo, ProviderClientOperationError>;
   createClient(
     cli: AgentCliInfo,
@@ -1593,7 +1594,8 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       },
     },
     signInFiles: () => ["auth.json", ".env", "config.yaml"].map((name) => join(hermesHome(), name)),
-    resolveCli: (options) => resolveHermesCli({ launchProcess: options?.launchProcess }),
+    resolveCli: (options) =>
+      resolveHermesCli({ launchProcess: options?.launchProcess, skipLaunchers: options?.skipLaunchers }),
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
         launchProcess: context.launchProcess,
