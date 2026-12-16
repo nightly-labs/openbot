@@ -3,7 +3,7 @@ import type { GitHubDeliveryStatus } from "./github-route";
 import type { TelegramCallFailure, TelegramCallMethod, TelegramCallParams, TelegramCallResult } from "./telegram-route";
 import type { RemoteClientRole } from "./ticket";
 import type { WatchRelayHostStatus } from "./watch-relay";
-import type { WebhookSignatureFormat } from "./webhook-route";
+import type { WebhookBodyType, WebhookSignatureFormat } from "./webhook-route";
 
 export const SIGNAL_PROTOCOL_VERSION = 1;
 export type SignalProtocolVersion = typeof SIGNAL_PROTOCOL_VERSION;
@@ -257,5 +257,6 @@ export type SignalServerMessage =
       signature: string;
       bodyBase64: string;
       format?: WebhookSignatureFormat;
+      bodyType?: WebhookBodyType;
     }
   | SignalRelayMessage;

@@ -205,6 +205,7 @@ export const messages = {
   "composer.compaction.estimated": "Примерный прогресс",
   "composer.context.noAuto": "Этот агент не сжимает свой контекст.",
   "composer.context.lastCompaction": "Последнее сжатие: {before} → {after} токенов",
+  "composer.context.newChatHint": "Для новой задачи начните новый чат. Тогда агент начнёт заново, а не со сводки.",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
   "composer.newChat.action": "Новый чат",
   "composer.context.compact": "Сжать сейчас",

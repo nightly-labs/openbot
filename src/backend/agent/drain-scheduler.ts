@@ -56,6 +56,7 @@ import type { LiveVoiceRelayed } from "./live-voice";
 import type { MailboxSync } from "./mailbox-sync";
 import { isMcpTaskSender, permitsMcpTasks, readMcpTaskGrant } from "./mcp-task-access";
 import type { MemoryHold } from "./memory-hold";
+import { isLanguageSample, userLanguageSample } from "./openbot-personality";
 import type { PlanContinuation } from "./plan-continuation";
 import type { ProfileSave } from "./profile-save";
 import { isPlanLimitDiagnostic, providerResetDelayMs, usageLimitCause } from "./provider-diagnostics";
@@ -1231,6 +1232,11 @@ export class DrainScheduler {
         reference = yield* this.#hooks.apiReference(client, delivery.text).pipe(Effect.interruptible);
         if (this.#hooks.isStopping() || this.#mailbox.getDelivery(delivery.id)?.delivery.status !== "starting") return;
       }
+      const userText =
+        channelDelivery || messagingDelivery
+          ? undefined
+          : batch.findLast((item) => item.delivery.sender.kind === "user" && isLanguageSample(item.delivery.text))
+              ?.delivery.text;
       const startTurn = (providerThreadId: string) =>
         Effect.gen({ self: this }, function* () {
           yield* drainStep(requireServedModel(this.#providers.configRevision(client)));
@@ -1278,6 +1284,7 @@ export class DrainScheduler {
                 ...this.#threads.writeAreasParam(agent, client),
                 input: inputForThread(providerThreadId),
                 ...(reference ? { openBotApiReference: referenceBlock(reference) } : {}),
+                ...(userText ? { userLanguageSample: userLanguageSample(userText) } : {}),
                 ...stopNoteFor(providerThreadId),
                 cwd,
                 runtimeWorkspaceRoots,

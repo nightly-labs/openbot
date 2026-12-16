@@ -229,6 +229,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "Secret di firma, nascosto",
   "mobile.agent.webhook.secretOnce": "Copia subito questo secret. Non verrà mostrato di nuovo.",
   "mobile.agent.webhook.copySecret": "Copia secret",
+  "mobile.agent.webhook.secretUrl": "URL con segreto",
+  "mobile.agent.webhook.copySecretUrl": "Copia l’URL con segreto",
+  "mobile.agent.webhook.secretUrlHint":
+    "Dai questo URL a un mittente che non può creare la firma di OpenBot, come Tally o Gumroad. Accetta qualsiasi corpo JSON o un corpo di modulo.",
   "mobile.agent.webhook.copyFailed": "Copia non riuscita. Prova di nuovo.",
   "mobile.agent.webhook.rotate": "Rigenera il secret di firma",
   "mobile.agent.webhook.events": "Eventi",

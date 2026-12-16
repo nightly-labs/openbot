@@ -205,6 +205,8 @@ export const messages = {
   "composer.compaction.estimated": "Progresso estimado",
   "composer.context.noAuto": "Este agente não compacta o contexto.",
   "composer.context.lastCompaction": "Última compactação: {before} → {after} tokens",
+  "composer.context.newChatHint":
+    "Para uma nova tarefa, inicie um novo chat. Assim o agente começa do zero, não de um resumo.",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
   "composer.newChat.action": "Novo chat",
   "composer.context.compact": "Compactar agora",

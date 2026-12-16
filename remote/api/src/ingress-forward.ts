@@ -33,6 +33,7 @@ const FORWARDED_HEADERS: readonly string[] = [
   WEBHOOK_TIMESTAMP_HEADER,
   WEBHOOK_SIGNATURE_HEADER,
   ...STANDARD_WEBHOOK_HEADER_SETS.flatMap((names) => [names.deliveryId, names.timestamp, names.signature]),
+  "authorization",
   "x-slack-signature",
   "x-slack-request-timestamp",
   "x-slack-retry-num",

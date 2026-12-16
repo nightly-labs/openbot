@@ -7,6 +7,7 @@ import {
   type WorkflowAnswerScope,
   type WorkflowAnswerSource,
   type WorkflowGraph,
+  type WorkflowWebhookSecret,
   workflowAnswerProblems,
   workflowAnswerSources,
   workflowAssetClipMedia,
@@ -255,7 +256,7 @@ export interface WfnBoard {
   schedule: (id: string) => RoutineSchedule | undefined;
   setSchedule: (id: string, schedule: RoutineSchedule) => void;
   endScheduleEdit: () => void;
-  rotateWebhookSecret?: ((id: string) => Promise<string>) | undefined;
+  rotateWebhookSecret?: ((id: string) => Promise<WorkflowWebhookSecret>) | undefined;
   runStep: (id: string) => void;
   waitsForEarlier: (id: string) => boolean;
   stopStep?: ((id: string) => void) | undefined;
@@ -332,7 +333,7 @@ export interface BoardOptions {
   schedule?: (id: string) => RoutineSchedule | undefined;
   setSchedule?: (id: string, schedule: RoutineSchedule) => void;
   endScheduleEdit?: () => void;
-  rotateWebhookSecret?: ((id: string) => Promise<string>) | undefined;
+  rotateWebhookSecret?: ((id: string) => Promise<WorkflowWebhookSecret>) | undefined;
   runStep?: (id: string) => void;
   waitsForEarlier?: (id: string) => boolean;
   stopStep?: (id: string) => void;
