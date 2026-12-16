@@ -8,7 +8,7 @@ import { supportLog, supportLogValue } from "@/features/support/model/support-lo
 const CACHE_FILE = "custom-widgets.json";
 const CACHE_VERSION = 1;
 
-export interface SavedHealthValues {
+interface SavedHealthValues {
   values: Readonly<Record<string, WidgetValue>>;
   at: number;
 }

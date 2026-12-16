@@ -203,7 +203,7 @@ export interface CustomWidgetUpdate {
   refresh?: CustomWidgetRefreshInput | null;
 }
 
-export function publicCustomWidget({
+function publicCustomWidget({
   ownerIds: _ownerIds,
   refreshCommand: _refreshCommand,
   ...widget

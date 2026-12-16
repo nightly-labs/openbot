@@ -36,13 +36,13 @@ export type WidgetAppearance = "light" | "dark";
 
 export const WIDGET_APPEARANCES: readonly WidgetAppearance[] = ["light", "dark"];
 
-export const WIDGET_CONTRAST = { text: 4.5, largeText: 3, graphic: 3 } as const;
+const WIDGET_CONTRAST = { text: 4.5, largeText: 3, graphic: 3 } as const;
 
-export const WIDGET_FIT_TOLERANCE = 4;
+const WIDGET_FIT_TOLERANCE = 4;
 
-export const WIDGET_PICTURE_TONES = { dark: "#595959", light: "#C8C8C8" } as const;
+const WIDGET_PICTURE_TONES = { dark: "#595959", light: "#C8C8C8" } as const;
 
-export const WIDGET_SEMANTIC_SHADES: Record<WidgetAppearance, Record<WidgetSemanticColor, string>> = {
+const WIDGET_SEMANTIC_SHADES: Record<WidgetAppearance, Record<WidgetSemanticColor, string>> = {
   light: { primary: "#000000", secondary: "#3C3C4399", tertiary: "#3C3C434D" },
   dark: { primary: "#FFFFFF", secondary: "#EBEBF599", tertiary: "#EBEBF54D" },
 };
@@ -70,13 +70,13 @@ function hexOf(red: number, green: number, blue: number): string {
     .toUpperCase()}`;
 }
 
-export function compositeWidgetColor(foreground: string, background: string): string {
+function compositeWidgetColor(foreground: string, background: string): string {
   const alpha = alphaOf(foreground);
   const mix = (at: number) => channel(foreground, at) * alpha + channel(background, at) * (1 - alpha);
   return hexOf(mix(0), mix(2), mix(4));
 }
 
-export function dimWidgetColor(value: string, dim: number): string {
+function dimWidgetColor(value: string, dim: number): string {
   return hexOf(channel(value, 0) * (1 - dim), channel(value, 2) * (1 - dim), channel(value, 4) * (1 - dim));
 }
 
@@ -102,7 +102,7 @@ function paintShade(paint: WidgetPaint, appearance: WidgetAppearance, below: str
   return compositeWidgetColor(widgetColorShade(paint, appearance), below);
 }
 
-export function widgetBackgroundShade(background: WidgetBackground, appearance: WidgetAppearance): string {
+function widgetBackgroundShade(background: WidgetBackground, appearance: WidgetAppearance): string {
   if (typeof background !== "string" && "picture" in background)
     return dimWidgetColor(WIDGET_PICTURE_TONES[background.tone], background.dim ?? 0);
   return paintShade(background, appearance, WIDGET_SYSTEM_BACKGROUND[appearance]);
@@ -327,7 +327,7 @@ function characterWidth(character: string, size: number, weight: WidgetFontWeigh
   return size * WEIGHT_WIDTH[weight];
 }
 
-export function estimateWidgetTextWidth(
+function estimateWidgetTextWidth(
   text: string,
   style: WidgetTextStyle,
   weight: WidgetFontWeight = "regular",

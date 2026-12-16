@@ -11,7 +11,7 @@ const START_SPACING_MS = 2_000;
 const DETAIL_LIMIT = 800;
 const OUTPUT_HINT = 'The command must print one JSON line as its last line: {"values": {...}}.';
 
-export interface CustomWidgetCommandContext {
+interface CustomWidgetCommandContext {
   cwd: string | undefined;
   env: NodeJS.ProcessEnv;
 }

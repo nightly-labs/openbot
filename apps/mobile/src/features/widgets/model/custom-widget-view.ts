@@ -6,20 +6,20 @@ import {
 } from "@openbot/contracts/custom-widgets";
 import type { MobileText } from "@/shared/lib/text";
 
-export interface CustomWidgetColors {
+interface CustomWidgetColors {
   ink: string;
   inkDark: string;
   fill: string;
   fillDark: string;
 }
 
-export interface CustomWidgetBar {
+interface CustomWidgetBar {
   key: string;
   share: number;
   label: string;
 }
 
-export interface CustomWidgetRow {
+interface CustomWidgetRow {
   key: string;
   label: string;
   value: string;
@@ -76,7 +76,7 @@ export function customWidgetTextColors(dark: boolean) {
     : { primary: "#141414", secondary: "#4A4A52", track: "#0000001A" };
 }
 
-export function customWidgetColors(accent: CustomWidgetAccent): CustomWidgetColors {
+function customWidgetColors(accent: CustomWidgetAccent): CustomWidgetColors {
   const [ink, inkDark] = ACCENT_INK[accent];
   return {
     ink,

@@ -57,7 +57,7 @@ export interface CustomWidgetPropsInput {
   design?: (serverId: string, widget: CustomWidget, chosen: boolean) => CustomWidgetDesignProps | null;
 }
 
-export const NEWEST_CUSTOM_WIDGET = "newest";
+const NEWEST_CUSTOM_WIDGET = "newest";
 
 export function customWidgetKey(serverId: string, widgetId: string): string {
   return `${serverId}/${widgetId}`;

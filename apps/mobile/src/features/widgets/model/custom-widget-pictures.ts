@@ -28,7 +28,7 @@ export function customWidgetPictureName(info: Pick<WidgetPictureInfo, "hash" | "
   return `${PICTURE_FOLDER}/${info.hash}.${info.type === "image/jpeg" ? "jpg" : "png"}`;
 }
 
-export function customWidgetPictureInfo(design: CustomWidgetDesign, key: string): WidgetPictureInfo | null {
+function customWidgetPictureInfo(design: CustomWidgetDesign, key: string): WidgetPictureInfo | null {
   return design.pictures?.find((picture) => picture.key === key) ?? null;
 }
 

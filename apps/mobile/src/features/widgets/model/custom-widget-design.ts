@@ -25,11 +25,11 @@ import {
 import type { MobileText } from "@/shared/lib/text";
 import { type CustomWidgetArtSpec, customWidgetArtName } from "./custom-widget-art-spec";
 
-export type DesignLevel = "primary" | "secondary" | "tertiary" | "quaternary";
+type DesignLevel = "primary" | "secondary" | "tertiary" | "quaternary";
 export type DesignAlign = "start" | "center" | "end";
 export type DesignAxis = "v" | "h" | "z";
 
-export interface DesignPoint {
+interface DesignPoint {
   x: number;
   y: number;
 }
@@ -42,7 +42,7 @@ export interface DesignPaint {
   level: DesignLevel;
 }
 
-export interface DesignKeyed<T> {
+interface DesignKeyed<T> {
   key: string;
   value: T;
 }
@@ -74,7 +74,7 @@ export interface DesignStack extends DesignBox {
   children: DesignNode[];
 }
 
-export interface DesignText extends DesignBox {
+interface DesignText extends DesignBox {
   type: "text";
   text: string;
   style: WidgetTextStyle;
@@ -88,7 +88,7 @@ export interface DesignText extends DesignBox {
   hidden: boolean;
 }
 
-export interface DesignDate extends DesignBox {
+interface DesignDate extends DesignBox {
   type: "date";
   at: number;
   display: "time" | "date" | "relative" | "timer";
@@ -111,7 +111,7 @@ export interface DesignIcon extends DesignBox {
   url: string;
 }
 
-export interface DesignPicture extends DesignBox {
+interface DesignPicture extends DesignBox {
   type: "picture";
   file: string;
   fit: "fill" | "fit";
@@ -121,7 +121,7 @@ export interface DesignPicture extends DesignBox {
   placeholder: DesignPaint;
 }
 
-export interface DesignShape extends DesignBox {
+interface DesignShape extends DesignBox {
   type: "shape";
   shape: "rect" | "capsule" | "circle";
   paint: DesignPaint;
@@ -156,7 +156,7 @@ export interface DesignProgress extends DesignBox {
   art: DesignArt | null;
 }
 
-export interface DesignSpacer extends DesignBox {
+interface DesignSpacer extends DesignBox {
   type: "spacer";
   size: number;
   axis: DesignAxis;
@@ -173,7 +173,7 @@ export type DesignNode =
   | DesignProgress
   | DesignSpacer;
 
-export interface DesignFamilyProps {
+interface DesignFamilyProps {
   root: DesignStack;
   art: DesignArt | null;
   refreshes: boolean;
@@ -206,20 +206,20 @@ export interface DesignResolveInput {
   refreshUrl?: string;
 }
 
-export const DESIGN_BAR_FILL = 0.64;
+const DESIGN_BAR_FILL = 0.64;
 export const DESIGN_BAR_RADIUS = 1.5;
 export const DESIGN_LINE_WIDTH = 2;
 export const DESIGN_AREA_OPACITY = 0.3;
 export const DESIGN_CHART_INSET = 1;
-export const DESIGN_CHART_LABEL_HEIGHT = WIDGET_TEXT_STYLES.caption2.line;
+const DESIGN_CHART_LABEL_HEIGHT = WIDGET_TEXT_STYLES.caption2.line;
 export const DESIGN_ICON_STROKE = 1.65;
-export const DESIGN_TRACK_OPACITY = 0.2;
+const DESIGN_TRACK_OPACITY = 0.2;
 
 export function designRingStroke(size: number) {
   return Math.max(3, size / 8);
 }
 
-export function designChartY(share: number, height: number, inset: number) {
+function designChartY(share: number, height: number, inset: number) {
   return height - share * (height - inset * 2) - inset;
 }
 
@@ -285,7 +285,7 @@ function hexOf(red: number, green: number, blue: number): string {
     .toUpperCase()}`;
 }
 
-export function mixDesignColors(color: string, base: string, share: number): string {
+function mixDesignColors(color: string, base: string, share: number): string {
   const [r1, g1, b1] = channels(color);
   const [r2, g2, b2] = channels(base);
   return hexOf(r1 * share + r2 * (1 - share), g1 * share + g2 * (1 - share), b1 * share + b2 * (1 - share));

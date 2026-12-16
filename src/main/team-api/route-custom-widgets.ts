@@ -21,7 +21,7 @@ export interface CustomWidgetRouteDependencies {
   accountOf: (memberId: string) => string | null;
 }
 
-export function customWidgetRequesterIds(memberId: string, accountId: string | null): string[] {
+function customWidgetRequesterIds(memberId: string, accountId: string | null): string[] {
   return accountId ? [memberId, `local-user:${accountId}`] : [memberId];
 }
 
