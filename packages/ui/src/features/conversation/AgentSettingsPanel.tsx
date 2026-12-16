@@ -430,6 +430,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
   const automaticColorSelected = () => draft.avatar.hue === null && draft.avatar.color === null;
   let avatarPickerRoot: HTMLDivElement | undefined;
   let avatarEditor: HTMLDivElement | undefined;
+  let avatarTrigger: HTMLButtonElement | undefined;
   let avatarFileInput: HTMLInputElement | undefined;
   let lastSignature: string | undefined;
   let lastAgentId: string | undefined;
@@ -532,6 +533,28 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
     window.addEventListener("pointerdown", closeAvatarPicker);
     return () => window.removeEventListener("pointerdown", closeAvatarPicker);
   });
+
+  const avatarEditorTabbable = () =>
+    [...(avatarEditor?.querySelectorAll<HTMLElement>("button, input, [tabindex]") ?? [])].filter(
+      (element) => element.tabIndex >= 0 && !element.matches(":disabled"),
+    );
+
+  const moveTabIntoAvatarEditor = (event: KeyboardEvent) => {
+    if (event.key !== "Tab" || event.shiftKey || !draft.avatar.pickerOpen) return;
+    const first = avatarEditorTabbable()[0];
+    if (!first) return;
+    event.preventDefault();
+    first.focus();
+  };
+
+  const keepAvatarEditorInTabOrder = (event: KeyboardEvent) => {
+    if (event.key !== "Tab" || !avatarTrigger) return;
+    const tabbable = avatarEditorTabbable();
+    const edge = event.shiftKey ? tabbable[0] : tabbable.at(-1);
+    if (event.target !== edge) return;
+    if (event.shiftKey) event.preventDefault();
+    avatarTrigger.focus();
+  };
 
   onCleanup(() => {
     disposed = true;
@@ -1082,7 +1105,12 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                     })
                   }
                 >
-                  <Popover.Trigger class="agent-settings-avatar" aria-label={t("agentSettings.avatar.edit")}>
+                  <Popover.Trigger
+                    ref={(element) => (avatarTrigger = element)}
+                    class="agent-settings-avatar"
+                    onKeyDown={moveTabIntoAvatarEditor}
+                    aria-label={t("agentSettings.avatar.edit")}
+                  >
                     <AgentAvatar
                       seed={draft.avatar.seed}
                       hue={draft.avatar.hue}
@@ -1098,6 +1126,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                     <Popover.Content
                       ref={(element) => (avatarEditor = element)}
                       class="avatar-editor"
+                      onKeyDown={keepAvatarEditorInTabOrder}
                       aria-hidden={draft.avatar.pickerOpen ? undefined : "true"}
                     >
                       <Popover.Title class="sr-only">{t("agentSettings.avatar.editor")}</Popover.Title>
