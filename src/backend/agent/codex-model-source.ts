@@ -10,7 +10,7 @@ import { Effect } from "effect";
 import type { AgentClient } from "../agent-client";
 import { decodeRecordResponse, getRecord, getString, isRecord } from "../protocol";
 
-const OPENAI_PROVIDER_ID = "openai";
+export const OPENAI_PROVIDER_ID = "openai";
 
 export const CODEX_VARIABLE_PROVIDER = "openbot_environment";
 
@@ -83,6 +83,34 @@ export const readCodexRoutesToOpenai = Effect.fn("Agent.readCodexRoutesToOpenai"
 ) {
   const response = yield* client.request("config/read", { includeLayers: false }, decodeRecordResponse, timeoutMs);
   return codexRoutesToOpenai(getRecord(response, "config"));
+});
+
+const WEBSOCKET_PROTOCOLS: ReadonlyMap<string, string> = new Map([
+  ["wss:", "https:"],
+  ["ws:", "http:"],
+]);
+
+function realtimeAddress(...addresses: (string | null)[]): string | null {
+  const address = addresses.map((candidate) => candidate?.trim()).find(Boolean) ?? OPENAI_API_ADDRESS;
+  const url = URL.parse(address);
+  if (!url) return null;
+  const protocol = WEBSOCKET_PROTOCOLS.get(url.protocol) ?? url.protocol;
+  return `${protocol}//${url.host}${url.pathname.replace(/\/+$/, "")}`;
+}
+
+function codexRealtimeOnOpenai(config: unknown): boolean {
+  const openaiBaseUrl = getString(config, "openai_base_url");
+  const openai = realtimeAddress(openaiBaseUrl);
+  return (
+    openai !== null &&
+    realtimeAddress(getString(config, "experimental_realtime_webrtc_call_base_url"), openaiBaseUrl) === openai &&
+    realtimeAddress(getString(config, "experimental_realtime_ws_base_url")) === openai
+  );
+}
+
+export const readCodexRealtimeOnOpenai = Effect.fn("Agent.readCodexRealtimeOnOpenai")(function* (client: AgentClient) {
+  const response = yield* client.request("config/read", { includeLayers: false }, decodeRecordResponse);
+  return codexRealtimeOnOpenai(getRecord(response, "config"));
 });
 
 const AZURE_ROUTE_MARKERS = [

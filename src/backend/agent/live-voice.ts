@@ -24,6 +24,7 @@ import {
   getRecord,
   getString,
 } from "../protocol";
+import { OPENAI_PROVIDER_ID, readCodexRealtimeOnOpenai } from "./codex-model-source";
 import { openBotVoicePersonality } from "./openbot-personality";
 import {
   makeToollessDirectory,
@@ -292,6 +293,7 @@ export class LiveVoice {
     const sdp = yield* Effect.gen({ self: this }, function* () {
       yield* startToolless(relay.client).pipe(toLiveVoiceFailed);
       const config = yield* toollessConfig(relay.client).pipe(toLiveVoiceFailed);
+      const onOpenai = yield* readCodexRealtimeOnOpenai(relay.client).pipe(toLiveVoiceFailed);
       const thread = yield* relay.client
         .request(
           "thread/start",
@@ -305,7 +307,11 @@ export class LiveVoice {
             approvalPolicy: "never",
             dynamicTools: [],
             baseInstructions: RELAY_INSTRUCTIONS,
-            config: { ...config, include_environment_context: false },
+            config: {
+              ...config,
+              include_environment_context: false,
+              ...(onOpenai ? { model_provider: OPENAI_PROVIDER_ID } : {}),
+            },
           },
           decodeRecordResponse,
         )
