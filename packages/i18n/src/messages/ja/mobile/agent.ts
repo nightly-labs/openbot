@@ -219,6 +219,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "署名シークレット (非表示)",
   "mobile.agent.webhook.secretOnce": "このシークレットを今すぐコピーしてください。再表示されません。",
   "mobile.agent.webhook.copySecret": "シークレットをコピー",
+  "mobile.agent.webhook.secretUrl": "シークレット付き URL",
+  "mobile.agent.webhook.copySecretUrl": "シークレット付き URL をコピー",
+  "mobile.agent.webhook.secretUrlHint":
+    "OpenBot の署名を作成できない送信元（Tally や Gumroad など）には、この URL を渡します。任意の JSON 本文またはフォーム形式の本文を受け付けます。",
   "mobile.agent.webhook.copyFailed": "コピーできませんでした。もう一度お試しください。",
   "mobile.agent.webhook.rotate": "署名シークレットを再生成",
   "mobile.agent.webhook.events": "イベント",

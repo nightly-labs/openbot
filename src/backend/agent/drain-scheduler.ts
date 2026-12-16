@@ -32,6 +32,7 @@ import { channelLane, type DeliveryContext, laneChannelId, type MailboxStore, ME
 import type { MessagingThreads } from "../messaging/messaging-threads";
 import { decodeTurnResponse } from "../protocol";
 import { ProviderSignInError } from "../provider-client-effects";
+import { TimeoutError } from "../with-timeout";
 import { type automaticApiReference, referenceBlock } from "./api-reference";
 import type { ContextCompaction } from "./context-compaction";
 import type { ConversationRuntime } from "./conversation-runtime";
@@ -53,6 +54,7 @@ import type { DuplicationGate } from "./duplication-gate";
 import { handoffHasHistory } from "./handoff-history";
 import type { LiveVoiceRelayed } from "./live-voice";
 import type { MailboxSync } from "./mailbox-sync";
+import { isMcpTaskSender, permitsMcpTasks, readMcpTaskGrant } from "./mcp-task-access";
 import type { MemoryHold } from "./memory-hold";
 import { isLanguageSample, userLanguageSample } from "./openbot-personality";
 import type { PlanContinuation } from "./plan-continuation";
@@ -1252,6 +1254,13 @@ export class DrainScheduler {
             writeAreas,
             runtimeWorkspaceRoots,
           ).pipe(toDeliveryStartFailed);
+          const senderId = this.#mailbox.senderMember(delivery.messageId)?.id;
+          if (senderId && isMcpTaskSender(senderId)) {
+            const grant = yield* readMcpTaskGrant(this.#store.mcpRoot, senderId);
+            const current = this.#store.get(agent.id);
+            if (!grant || !current || !permitsMcpTasks(grant, current) || !permitsMcpTasks(grant, agent))
+              return yield* new DeliveryStartFailed({ cause: new Error(sourceText("error.backend.threadNotFound")) });
+          }
           return yield* this.#threads
             .requestWithArchivedThreadRecovery(
               agent,
@@ -1515,6 +1524,36 @@ export class DrainScheduler {
                 ),
               ),
             );
+            return;
+          }
+          if (
+            (error instanceof TimeoutError || sessionOpenTimedOut) &&
+            !channelDelivery &&
+            !messagingDelivery &&
+            this.#hooks.mayFailOver(delivery.recipientAgentId)
+          ) {
+            const timeout = error instanceof Error ? error.message : String(error);
+            this.#usageLimits.failed(
+              delivery.recipientAgentId,
+              requestedModel,
+              null,
+              false,
+              false,
+              false,
+              timeout,
+              false,
+              false,
+              requestedRun,
+            );
+            logger.warn("The provider did not answer before the turn. The agent moves to its backup model.", {
+              agentId: delivery.recipientAgentId,
+              model: requestedModel,
+              reason: this.#hooks.redactMcp(timeout),
+            });
+            for (const item of batch) yield* this.#mailbox.restoreQueued(item.delivery.id).pipe(toDeliveryStartFailed);
+            this.#mailboxSync.emitQueue(delivery.recipientAgentId);
+            if (!this.#hooks.followUsageLimit(delivery.recipientAgentId))
+              this.#providerTurnHolds.add(laneKey({ agentId: delivery.recipientAgentId, taskId: laneId }));
             return;
           }
           const detail = this.#hooks.redactMcp(error instanceof Error ? error.message : String(error));

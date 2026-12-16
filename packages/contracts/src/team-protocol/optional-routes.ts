@@ -82,6 +82,7 @@ import { CUSTOM_AGENTS_CODECS } from "./custom-agents-v1";
 import { CUSTOM_PROVIDER_EDIT_CODECS } from "./custom-provider-edit-v1";
 import { CUSTOM_PROVIDER_HARNESS_CHOICE_CODECS } from "./custom-provider-harness-choice-v1";
 import { CUSTOM_PROVIDER_HARNESS_CODECS } from "./custom-provider-harness-v1";
+import { CUSTOM_WIDGETS_CODECS } from "./custom-widgets-v1";
 import { DASHBOARD_PAGES_CODECS } from "./dashboard-pages-v1";
 import { DASHBOARD_CODECS } from "./dashboard-v1";
 import { DISCORD_ACCESS_CODECS } from "./discord-access-v1";
@@ -136,6 +137,7 @@ import { MODEL_VISIBILITY_CODECS } from "./model-visibility-v1";
 import { NEAR_WALLET_CODECS } from "./near-wallet-v1";
 import { NOTIFICATION_RULES_CODECS } from "./notification-rules-v1";
 import { ONEPASSWORD_CONNECTOR_CODECS } from "./onepassword-connector-v1";
+import { OPENBOT_MCP_CODECS } from "./openbot-mcp-v1";
 import { PASSWORD_MANAGERS_CODECS } from "./password-managers-v1";
 import { PENDING_APPROVAL_CODECS } from "./pending-approval-v1";
 import { PENDING_PROMPTS_CODECS } from "./pending-prompts-v1";
@@ -389,6 +391,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...BITWARDEN_CONNECTOR_CODECS,
   ...AGENT_ACCESS_CODECS,
   ...MCP_ACCESS_CODECS,
+  ...OPENBOT_MCP_CODECS,
   ...AGENT_HIDDEN_CODECS,
   ...AGENT_COLORS_CODECS,
   ...CHAT_COLORS_CODECS,
@@ -458,6 +461,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...LIBRARY_FOLDERS_CODECS,
   ...DASHBOARD_CODECS,
   ...DASHBOARD_PAGES_CODECS,
+  ...CUSTOM_WIDGETS_CODECS,
   ...WORKFLOW_FOLDERS_CODECS,
   ...VAULT_CODECS,
   ...BROWSER_SECRET_VAULT_CODECS,

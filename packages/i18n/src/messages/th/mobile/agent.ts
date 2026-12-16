@@ -212,6 +212,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "ข้อมูลลับสำหรับลงนาม ซ่อนอยู่",
   "mobile.agent.webhook.secretOnce": "คัดลอกข้อมูลลับนี้ตอนนี้ จะไม่แสดงอีก",
   "mobile.agent.webhook.copySecret": "คัดลอกข้อมูลลับ",
+  "mobile.agent.webhook.secretUrl": "URL พร้อมรหัสลับ",
+  "mobile.agent.webhook.copySecretUrl": "คัดลอก URL พร้อมรหัสลับ",
+  "mobile.agent.webhook.secretUrlHint":
+    "ให้ URL นี้กับผู้ส่งที่สร้างลายเซ็นของ OpenBot ไม่ได้ เช่น Tally หรือ Gumroad โดยรับเนื้อหา JSON ใดก็ได้หรือเนื้อหาแบบฟอร์ม",
   "mobile.agent.webhook.copyFailed": "คัดลอกไม่สำเร็จ ลองอีกครั้ง",
   "mobile.agent.webhook.rotate": "สร้างข้อมูลลับสำหรับลงนามใหม่",
   "mobile.agent.webhook.events": "เหตุการณ์",

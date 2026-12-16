@@ -183,6 +183,7 @@ import {
   getStorageUsage,
   listHostBackgroundProcesses,
   listHostedSites,
+  manageOpenBotMcp,
   requestHostRestart,
   setHostAgentAccess,
   setHostAgentMemoryLimit,
@@ -4465,7 +4466,21 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         providerEnvironment={{ calls: hostProviderEnvironmentCalls }}
                         hostModelVisibility={{ calls: hostModelVisibilityCalls }}
                         hostDefaultProvider={{ calls: providerAdmin.hostDefaultProviderCalls }}
-                        agentAccess={{ calls: hostAgentAccessCalls, listAgents: () => workspace.listShownAgents() }}
+                        agentAccess={{
+                          calls: hostAgentAccessCalls,
+                          listAgents: () => workspace.listShownAgents(),
+                          folders: () => workspace.state.sidebarLayout,
+                        }}
+                        linkServers={servers}
+                        openbotMcp={{
+                          listAgents: () => workspace.listShownAgents(),
+                          manageOpenBotMcp: (input, serverId) =>
+                            runTeamEffect(
+                              manageOpenBotMcp(hostRequest(serverId), input).pipe(
+                                Effect.mapError((error) => error.cause),
+                              ),
+                            ),
+                        }}
                         serverAudit={{ calls: hostServerAuditCalls, listAgents: () => workspace.listShownAgents() }}
                         agentDefaults={{
                           calls: hostAgentDefaultsCalls,

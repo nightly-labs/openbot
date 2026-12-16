@@ -215,6 +215,9 @@ export const messages = {
   "chat.marker.marketplaceSuggestion": "Aplicación de Marketplace sugerida",
   "chat.marker.settingLink": "Ajuste mostrado",
   "chat.marker.dashboardPage": "Mostró una página del Panel",
+  "chat.marker.customWidgetCreated":
+    "Se creó el widget de pantalla de inicio {name}. Abre OpenBot en tu teléfono para añadirlo.",
+  "chat.marker.customWidgetUpdated": "Se cambió el widget de pantalla de inicio {name}. Tu teléfono muestra el cambio.",
   "chat.dashboardPage.created": "Nueva página del Panel",
   "chat.dashboardPage.updated": "Página del Panel actualizada",
   "chat.dashboardPage.shown": "Página del Panel",

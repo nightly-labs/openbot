@@ -99,6 +99,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "目前連線不支援資料夾巢狀。",
   "error.team.libraryFoldersUnsupported": "目前連線不支援檔案庫資料夾。",
   "error.team.dashboardUnsupported": "目前連線不支援儀表板。",
+  "error.team.customWidgetsUnsupported": "此連線不支援主螢幕小元件。",
   "error.team.dashboardPagesUnsupported": "目前連線不支援儀表板頁面。",
   "error.team.workflowFoldersUnsupported": "此連線不支援工作流資料夾。",
   "error.team.agentNotificationLevelsUnsupported":

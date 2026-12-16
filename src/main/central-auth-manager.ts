@@ -46,6 +46,7 @@ import {
   isMobileConnectHostBinding,
   type MobileConnectHostBinding,
 } from "@openbot/contracts/mobile-connect";
+import { isMcpPeerHostId } from "@openbot/contracts/openbot-mcp";
 import {
   type AcceptedOwnerTransfer,
   decodeAcceptedOwnerTransfer,
@@ -242,8 +243,9 @@ export type VerifiedRemoteSessionTicket = Pick<
   RemoteTicketClaims,
   "sessionId" | "hostId" | "userId" | "membershipId" | "authEpoch" | "sessionExpiresAt"
 > & {
-  role: RemoteMemberRole;
+  role: RemoteMemberRole | "peer";
   clientPublicKey: string;
+  peerHostId?: string;
 };
 
 function hostListing(value: unknown) {
@@ -879,6 +881,50 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     (operation) => this.#owned(operation),
   ).bind(this);
 
+  readonly startLinkSession = Effect.fn("CentralAuth.startLinkSession")(
+    function* (
+      this: CentralAuthManager,
+      hostId: string,
+      targetHostId: string,
+      clientPublicKey: string,
+    ): Effect.fn.Return<RemoteSessionStart, CentralAuthOperationError, CentralAuthTransport> {
+      const machineToken = yield* this.#hostMachineToken(hostId);
+      return yield* this.#requestEffect(
+        `/v2/remote/hosts/${encodeURIComponent(hostId)}/peer-ticket`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ machineToken, targetHostId, clientPublicKey }),
+        },
+        decodeRemoteSessionStart,
+      );
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
+  readonly linkHostKey = Effect.fn("CentralAuth.linkHostKey")(
+    function* (
+      this: CentralAuthManager,
+      hostId: string,
+      targetHostId: string,
+    ): Effect.fn.Return<string | null, CentralAuthOperationError, CentralAuthTransport> {
+      const machineToken = yield* this.#hostMachineToken(hostId);
+      return yield* this.#requestEffect(
+        `/v2/remote/hosts/${encodeURIComponent(hostId)}/peer-ticket`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ machineToken, targetHostId, keyOnly: true }),
+        },
+        (value) => {
+          const record = isDynamicRecord(value) ? value : null;
+          return record && isString(record.hostPublicKey) && record.hostPublicKey ? record.hostPublicKey : null;
+        },
+      );
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
   readonly issueIngressTickets = Effect.fn("CentralAuth.issueIngressTickets")(
     function* (
       this: CentralAuthManager,
@@ -1353,7 +1399,10 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
         !isString(payload.hostId) ||
         !isString(payload.userId) ||
         !isString(payload.membershipId) ||
-        (payload.role !== "owner" && payload.role !== "admin" && payload.role !== "member") ||
+        (payload.role !== "owner" &&
+          payload.role !== "admin" &&
+          payload.role !== "member" &&
+          !(payload.role === "peer" && isMcpPeerHostId(payload.peerHostId))) ||
         !isNumber(payload.authEpoch) ||
         !Number.isInteger(payload.authEpoch) ||
         !isNumber(payload.sessionExpiresAt) ||
@@ -1373,6 +1422,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
         authEpoch: payload.authEpoch,
         sessionExpiresAt: payload.sessionExpiresAt,
         clientPublicKey: payload.clientPublicKey,
+        ...(payload.role === "peer" && isMcpPeerHostId(payload.peerHostId) ? { peerHostId: payload.peerHostId } : {}),
       };
     },
     (operation) => this.#owned(operation),

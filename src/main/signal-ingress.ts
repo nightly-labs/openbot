@@ -38,7 +38,8 @@ import {
 } from "@openbot/contracts/signal-protocol/telegram-route";
 import type { WatchRelayHostStatus } from "@openbot/contracts/signal-protocol/watch-relay";
 import {
-  STANDARD_WEBHOOKS_FORMAT,
+  WEBHOOK_SIGNATURE_FORMATS,
+  type WebhookBodyType,
   type WebhookSignatureFormat,
 } from "@openbot/contracts/signal-protocol/webhook-route";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
@@ -301,6 +302,7 @@ export interface WebhookIngressDelivery {
   signature: string;
   body: Uint8Array;
   format?: WebhookSignatureFormat;
+  bodyType?: WebhookBodyType;
 }
 
 interface WebhookIngressAnswer {
@@ -722,7 +724,7 @@ export class SignalIngress implements MessagingIngress {
         token: opening.token,
         ...opening.routes,
         ...(queueKey ? { queueKey: queueKey.publicKey } : {}),
-        webhookFormats: [STANDARD_WEBHOOKS_FORMAT],
+        webhookFormats: [...WEBHOOK_SIGNATURE_FORMATS],
         ...(watchRelay ? { watchRelay: true } : {}),
         ingressResume: true,
         largeSlackBodies: true,
@@ -1076,6 +1078,7 @@ export class SignalIngress implements MessagingIngress {
             signature: message.signature,
             body: Buffer.from(message.bodyBase64, "base64"),
             ...(message.format ? { format: message.format } : {}),
+            ...(message.bodyType ? { bodyType: message.bodyType } : {}),
           }).pipe(Effect.catch(() => Effect.succeed<WebhookIngressAnswer>({ status: 503 })))
         : { status: 503 as const };
       if (socket.readyState !== WebSocket.OPEN) return;

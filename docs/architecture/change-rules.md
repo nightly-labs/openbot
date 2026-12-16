@@ -80,8 +80,9 @@ safe to replay. Keep domain retry and recovery rules at their existing owners.
     line masks that exact value. The provider credential store and the MCP store (for header and
     environment names that look secret) do this. The Vault uses `replaceSecretValueGroup` instead: each
     change replaces its set of values, so a deleted item is no longer masked. The reply and thinking
-    text of every agent in the chat use `redactPostText` and the values of the agent's apps
-    (`ReplyMask`, `src/backend/agent/reply-mask.ts`), also while the text streams and when OpenBot imports
+    text of every agent in the chat use `redactPostText` and the values of the agent's apps, each value
+    only as a whole token, so a value inside a word or a domain stays (`wholeTokenMask`,
+    `ReplyMask`, `src/backend/agent/reply-mask.ts`), also while the text streams and when OpenBot imports
     the provider history at start (`src/backend/provider-history-import.ts`). `info` and above is written by default; `OPENBOT_LOG_LEVEL` changes the
     threshold. Machine-readable stdout (piped JSON, tags, harness URLs) uses
     `process.stdout.write` instead. Dev automation
