@@ -1503,7 +1503,10 @@
 }
 
 .email-composer .email-composer-text {
-  min-height: 96px;
+  field-sizing: content;
+  min-height: calc(5lh + var(--openbot-space-1) * 2);
+  max-height: max(calc(8lh + var(--openbot-space-1) * 2), 60dvh);
+  overflow-y: auto;
   padding: var(--openbot-space-1) 0;
   border: 0;
   outline: 0;
@@ -1730,8 +1733,8 @@
   border-color: var(--openbot-border-strong);
 }
 
-.email-reading-scroll > .email-composer .email-composer-text {
-  min-height: 72px;
+.email-reading-scroll > .email-composer-page .email-composer-text {
+  min-height: calc(8lh + var(--openbot-space-1) * 2);
 }
 
 .email-reading-scroll > .email-composer:has(> .email-suggest) .email-composer-text {
