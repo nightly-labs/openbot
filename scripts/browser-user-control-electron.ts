@@ -41,7 +41,7 @@ const capturePage = `<!doctype html><meta charset="utf-8"><title>Capture</title>
 <p style="top:160px">Plain page text</p>
 <button style="top:210px">Marker</button>
 <label style="position:absolute;top:260px;left:10px">Remember me <input style="position:static" type="checkbox" value="checkbox-value-fixture"></label>
-<script>window.presses = 0; addEventListener("mousedown", () => { window.presses += 1; }, true);</script>`;
+<script>window.presses = 0; window.moves = 0; addEventListener("mousedown", () => { window.presses += 1; }, true); addEventListener("mousemove", () => { window.moves += 1; }, true);</script>`;
 
 const framesPage = (frameOrigin: string) => `<!doctype html><meta charset="utf-8"><title>Frames</title>
 <style>body{margin:0}</style>
@@ -462,8 +462,21 @@ async function main(): Promise<void> {
             resolve(item.step);
           };
         });
+      const pageTakesInput = async (y: number, x: number) => {
+        const before = Number(await contents.executeJavaScript("window.moves"));
+        const limit = performance.now() + 10_000;
+        for (let step = 0; performance.now() < limit; step += 1) {
+          contents.sendInputEvent({ type: "mouseMove", x: x + (step % 2), y });
+          const moved = await contents.executeJavaScript(
+            `new Promise((resolve) => requestAnimationFrame(() => resolve(window.moves > ${before})))`,
+          );
+          if (moved === true) return;
+        }
+        assert.fail(`The page did not take input at ${x},${y}.`);
+      };
       const press = async (y: number, x = 50) => {
         const before = Number(await contents.executeJavaScript("window.presses"));
+        await pageTakesInput(y, x);
         contents.sendInputEvent({ type: "mouseMove", x, y });
         contents.sendInputEvent({ type: "mouseDown", x, y, button: "left", clickCount: 1 });
         contents.sendInputEvent({ type: "mouseUp", x, y, button: "left", clickCount: 1 });
