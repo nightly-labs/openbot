@@ -225,6 +225,8 @@
   min-width: 0;
   overflow-x: auto;
   direction: rtl;
+  margin: calc(var(--openbot-space-1) * -1);
+  padding: var(--openbot-space-1);
 }
 
 .profile-heatmap > * {
@@ -247,10 +249,6 @@
 
 .profile-heatmap-months span {
   white-space: nowrap;
-}
-
-.profile-heatmap-months span:last-child:not(:first-child) {
-  justify-self: end;
 }
 
 .profile-heatmap-grid {

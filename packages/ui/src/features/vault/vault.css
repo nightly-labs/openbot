@@ -75,7 +75,7 @@
 .vault-toolbar > .ui-sliding-tabs {
   max-width: 100%;
   overflow-x: auto;
-  scrollbar-width: none;
+  scrollbar-width: thin;
 }
 
 .vault-toolbar > .ui-sliding-tabs > * {

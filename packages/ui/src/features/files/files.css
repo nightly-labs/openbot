@@ -316,12 +316,12 @@
   flex: 1 1 0;
 }
 
-.storage-cleanup-row > :is(.storage-row-size, .ui-button) {
+.storage-cleanup-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--openbot-space-3);
   margin-inline-start: auto;
-}
-
-.storage-cleanup-row > .storage-row-size {
-  min-width: 0;
 }
 
 .storage-cleanup-row :is(.storage-row-title, .storage-row-meta) {
