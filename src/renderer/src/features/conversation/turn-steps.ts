@@ -159,17 +159,25 @@ export function isTurnAnswer(message: AgentMessage): boolean {
 }
 
 export interface TurnAnswer {
+  readonly ids: ReadonlySet<string>;
   readonly texts: ReadonlySet<string>;
   readonly at: string | undefined;
 }
 
 export function turnAnswers(messages: readonly AgentMessage[]): Map<string, TurnAnswer> {
-  const answers = new Map<string, { texts: Set<string>; at: string | undefined }>();
+  const answers = new Map<string, { ids: Set<string>; texts: Set<string>; at: string | undefined }>();
   for (const message of messages) {
     if (message.turnId === undefined || !isTurnAnswer(message)) continue;
     const answer = answers.get(message.turnId);
-    if (answer) answer.texts.add(narrationKey(message.body));
-    else answers.set(message.turnId, { texts: new Set([narrationKey(message.body)]), at: message.createdAt });
+    if (answer) {
+      answer.ids.add(message.id);
+      answer.texts.add(narrationKey(message.body));
+    } else
+      answers.set(message.turnId, {
+        ids: new Set([message.id]),
+        texts: new Set([narrationKey(message.body)]),
+        at: message.createdAt,
+      });
   }
   return answers;
 }
