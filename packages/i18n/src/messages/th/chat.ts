@@ -207,6 +207,8 @@ export const messages = {
   "chat.marker.marketplaceSuggestion": "แนะนำแอปในมาร์เก็ตเพลส",
   "chat.marker.settingLink": "แสดงการตั้งค่า",
   "chat.marker.dashboardPage": "แสดงหน้าแดชบอร์ด",
+  "chat.marker.customWidgetCreated": "สร้างวิดเจ็ตหน้าจอโฮม {name} แล้ว เปิด OpenBot บนโทรศัพท์เพื่อเพิ่ม",
+  "chat.marker.customWidgetUpdated": "เปลี่ยนวิดเจ็ตหน้าจอโฮม {name} แล้ว โทรศัพท์จะแสดงการเปลี่ยนแปลง",
   "chat.dashboardPage.created": "หน้าแดชบอร์ดใหม่",
   "chat.dashboardPage.updated": "หน้าแดชบอร์ดที่อัปเดตแล้ว",
   "chat.dashboardPage.shown": "หน้าแดชบอร์ด",

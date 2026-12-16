@@ -80,6 +80,7 @@ import {
   resolvePiCli,
 } from "./cli";
 import { clineFreeModels } from "./cline-free-models";
+import { trustCursorFolder } from "./cursor-mcp-disabled";
 import { checkCursorApiKey, readCursorUsage } from "./cursor-usage";
 import {
   CustomAcpAgentsClient,
@@ -1253,6 +1254,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         flavor: CURSOR_ACP_FLAVOR,
         argv: ["acp"],
         env: {},
+        discoveryCwd: cursorDiscoveryFolder,
         ...(confinement ? { confine: (target) => confineSpawnTarget(target, confinement, cursorStatePaths()) } : {}),
         extraEnv: () => ({
           ...context.agentEnvironment?.(),
@@ -1282,6 +1284,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         argv: ["acp"],
         profileGeneration: true,
         env: {},
+        discoveryCwd: cursorDiscoveryFolder,
         ...(context.accountEnvironment ? { extraEnv: () => ({ ...context.accountEnvironment }) } : {}),
         signInMessage: sourceText("error.provider.cursorSignIn"),
         servesModel: context.servesModel,
@@ -1754,6 +1757,16 @@ function discoveryFolder(agentId: string): string {
   const folder = join(customAgentDiscoveryRoot, agentId);
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   return folder;
+}
+
+function cursorDiscoveryFolder(): string {
+  const folder = discoveryFolder("cursor");
+  try {
+    trustCursorFolder(folder);
+    return folder;
+  } catch {
+    return folder;
+  }
 }
 
 const CUSTOM_AGENTS_CLI: AgentCliInfo = { executable: "", version: "", source: "system" };

@@ -53,6 +53,7 @@ import type {
   AgentBackupModelSettings,
   AgentBuiltinMemorySettings,
   AgentDefaultsOverview,
+  AgentEmailSendSettings,
   AgentFastModeSettings,
   AgentHostSettings,
   AgentNewChatSettings,
@@ -62,6 +63,7 @@ import type {
   UpdateAgentBackupModelsInput,
   UpdateAgentBuiltinMemoryInput,
   UpdateAgentDefaultsInput,
+  UpdateAgentEmailSendInput,
   UpdateAgentFastModeInput,
   UpdateAgentHostSettingsInput,
   UpdateAgentNewChatInput,
@@ -838,6 +840,7 @@ import type {
 } from "./license";
 import type { MarketplaceListingLink } from "./marketplace-links";
 import type { AccountSession, MobileConnectedDevice, MobileConnectLink, MobileConnectTicket } from "./mobile-connect";
+import type { McpManagementInput, McpManagementState } from "./openbot-mcp";
 import type { AcceptedOwnerTransfer, OwnerTransfer } from "./owner-transfer";
 import type { PluginCatalog } from "./plugin-catalog";
 import type { ReferralPageRequest, ReferralState } from "./referral";
@@ -2228,6 +2231,10 @@ export const IPC_ENDPOINTS = {
     updateAgentPlanCard: scopedRequest<UpdateAgentPlanCardInput, AgentPlanCardSettings>()(
       "agent:admin:update-plan-card",
     ),
+    getAgentEmailSend: scopedRequest<string, AgentEmailSendSettings>()("agent:admin:get-email-send"),
+    updateAgentEmailSend: scopedRequest<UpdateAgentEmailSendInput, AgentEmailSendSettings>()(
+      "agent:admin:update-email-send",
+    ),
     getAgentBuiltinMemory: scopedRequest<string, AgentBuiltinMemorySettings>()("agent:admin:get-builtin-memory"),
     updateAgentBuiltinMemory: scopedRequest<UpdateAgentBuiltinMemoryInput, AgentBuiltinMemorySettings>()(
       "agent:admin:update-builtin-memory",
@@ -2292,6 +2299,7 @@ export const IPC_ENDPOINTS = {
     ),
   },
   mcpServers: {
+    manageOpenBotMcp: scopedRequest<McpManagementInput, McpManagementState, "required">()("servers:openbot-mcp:manage"),
     listMcpServers: scopedQuery<McpServerConfig[], "required">()("servers:mcp:list"),
     saveMcpServer: scopedRequest<SaveMcpServerInput, McpServerConfig[], "required">()("servers:mcp:save"),
     removeMcpServer: scopedRequest<RemoveMcpServerInput, McpServerConfig[], "required">()("servers:mcp:remove"),

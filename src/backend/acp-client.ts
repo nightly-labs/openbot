@@ -2283,6 +2283,19 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
             }
             given = this.#withMcpReconnects(given, usable, ownMcpServerNames);
             let mcpServers = [...given, ...mcp.servers];
+            const trustFolder = this.#flavor.trustFolder;
+            if (trustFolder) {
+              yield* Effect.try({ try: () => trustFolder(cwd), catch: String }).pipe(
+                Effect.catch((error) =>
+                  Effect.sync(() =>
+                    this.emit(
+                      "diagnostic",
+                      this.#redact(`OpenBot could not trust the ${this.#label} folder: ${error}`),
+                    ),
+                  ),
+                ),
+              );
+            }
             const enableMcpServers = this.#flavor.enableMcpServers;
             if (enableMcpServers) {
               const names = mcp.servers.map((server) => server.name);

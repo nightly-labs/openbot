@@ -85,6 +85,7 @@ export const messages = {
   "error.team.agentColorsUnsupported": "I colori degli agenti non sono supportati da questa connessione.",
   "error.team.agentVoicesUnsupported": "Le voci degli agenti non sono supportate da questa connessione.",
   "error.team.voiceAudioUnsupported": "Questa connessione non può inviare registrazioni vocali ai modelli.",
+  "error.team.spokenMessagesUnsupported": "Questa connessione non può inviare messaggi da una chiamata vocale.",
   "error.team.chatColorsUnsupported": "I colori della chat non sono supportati da questa connessione.",
   "error.team.routineRunPlaceUnsupported": "Questa connessione non può cambiare dove viene eseguita una routine.",
   "error.team.routinePauseReasonsUnsupported": "Questa connessione non può mostrare perché una routine è in pausa.",
@@ -112,6 +113,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "Le cartelle nelle cartelle non sono supportate da questa connessione.",
   "error.team.libraryFoldersUnsupported": "Le cartelle della Libreria non sono supportate da questa connessione.",
   "error.team.dashboardUnsupported": "La Dashboard non è supportata da questa connessione.",
+  "error.team.customWidgetsUnsupported": "Questa connessione non supporta i widget della schermata Home.",
   "error.team.dashboardPagesUnsupported": "Le pagine della Dashboard non sono supportate da questa connessione.",
   "error.team.workflowFoldersUnsupported": "Questa connessione non supporta le cartelle di workflow.",
   "error.team.agentNotificationLevelsUnsupported":

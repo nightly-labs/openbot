@@ -131,6 +131,7 @@ import {
   isNoUpdateAnswer,
   isNoUpdateToolCall,
   mayBecomeNoUpdateAnswer,
+  mayBecomeRoutineNoUpdateLookalike,
   quietRunStepsMessage,
   quietTeammateDelivery,
   quietTeammateTurnDelivery,
@@ -2042,13 +2043,7 @@ export class TurnLifecycle {
     const hold =
       (held || fresh) &&
       this.#runningTurns.has(turnId) &&
-      mayBecomeNoUpdateAnswer(message.text) &&
-      this.#quietRoutineTurn(
-        agentId,
-        threadId,
-        this.#mailbox.findDeliveriesByTurn(agentId, turnId),
-        this.#noUpdateTurns.has(turnId),
-      );
+      this.#mayBecomeQuietAnswer(agentId, threadId, turnId, message.text);
     if (hold && !held) {
       const index = snapshot.messages.indexOf(message);
       if (index >= 0) snapshot.messages.splice(index, 1);
@@ -2062,6 +2057,16 @@ export class TurnLifecycle {
       snapshot.messages.push(message);
     }
     return hold;
+  }
+
+  #mayBecomeQuietAnswer(agentId: string, threadId: string, turnId: string, text: string): boolean {
+    const marker = mayBecomeNoUpdateAnswer(text);
+    if (!marker && !mayBecomeRoutineNoUpdateLookalike(text)) return false;
+    const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
+    return (
+      (marker || routineRunTurn(deliveries)) &&
+      this.#quietRoutineTurn(agentId, threadId, deliveries, this.#noUpdateTurns.has(turnId))
+    );
   }
 
   #releaseQuietAnswers(turnId: string): void {
@@ -3738,6 +3743,7 @@ export class TurnLifecycle {
                 turnId,
                 noUpdateCalled || answeredRequestTurn(deliveries, snapshot, turnId),
                 running?.client.provider ?? this.#store.get(agentId)?.provider,
+                routineRunTurn(deliveries),
               )
             : quietChannelRun
               ? settleQuietChannelTurn(snapshot, turnId)
@@ -4064,15 +4070,7 @@ export class TurnLifecycle {
         !this.#hooks.inMessagingLane(agentId, publicThreadId) &&
         (deliveries.length > 0 || snapshot.messages.some((message) => message.turnId === turnId))
       ) {
-        snapshot.messages.push({
-          id: `${turnId}:stopped`,
-          author: "system",
-          source: "system",
-          status: "completed",
-          createdAt: new Date().toISOString(),
-          itemType: NO_ANSWER_NOTICE_ITEM_TYPE,
-          text: sourceText("status.agent.turnStopped"),
-        });
+        snapshot.messages.push(turnStoppedNotice(turnId));
       }
       const provider = running?.client.provider;
       const signInExpired =
@@ -5184,6 +5182,10 @@ function answeredRequestTurn(
   );
 }
 
+function routineRunTurn(deliveries: readonly DeliveryContext[]): boolean {
+  return deliveries.length > 0 && deliveries.every(({ delivery }) => delivery.sender.kind === "routine");
+}
+
 function dropPlaceholderAnswers(snapshot: ConversationSnapshot, turnId: string, dropsFillerWords: boolean): void {
   for (let index = snapshot.messages.length - 1; index >= 0; index -= 1) {
     const message = snapshot.messages[index];
@@ -5316,6 +5318,19 @@ function isRepeatedWork(item: { type?: unknown; phase?: unknown; text?: unknown;
   if (item.type !== "agentMessage") return true;
   if (item.failureReport === true) return false;
   return item.phase !== "commentary" && hasText(item);
+}
+
+export function turnStoppedNotice(turnId: string): ConversationMessage {
+  return {
+    id: `${turnId}:stopped`,
+    turnId,
+    author: "system",
+    source: "system",
+    status: "completed",
+    createdAt: new Date().toISOString(),
+    itemType: NO_ANSWER_NOTICE_ITEM_TYPE,
+    text: sourceText("status.agent.turnStopped"),
+  };
 }
 
 function turnFailureNotice(turnId: string, failure: string, provider: AgentProviderId): ConversationMessage {

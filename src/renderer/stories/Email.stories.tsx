@@ -60,7 +60,7 @@ function EmailStory(props: { seed: MockEmailSeed; canManage?: boolean }) {
             multiAccount={() => true}
             templates={() => true}
             canReorder={() => true}
-            features={() => ({ suggest: true, files: true, signatureCards: true, domainRules: true })}
+            features={() => ({ suggest: true, files: true, signatureCards: true, domainRules: true, bcc: true })}
             drafts={() => true}
             serverId="local"
             dictation={{}}
@@ -93,7 +93,7 @@ function RulesStory(props: { domainRules: boolean }) {
       drafts: () => true,
       templates: () => true,
     },
-    () => ({ suggest: true, files: true, signatureCards: true, domainRules }),
+    () => ({ suggest: true, files: true, signatureCards: true, domainRules, bcc: true }),
     "local",
   );
   const view = createEmailView(model);

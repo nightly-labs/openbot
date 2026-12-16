@@ -15,7 +15,7 @@ const DEADLINE_MS = 60_000;
 
 interface ResponsesRequest {
   instructions?: string;
-  tools?: Array<{ name?: string; type?: string }>;
+  tools?: Array<{ name?: string; type?: string; tools?: Array<{ name: string }> }>;
   input?: Array<{ role?: string; content?: Array<{ text?: string }> }>;
 }
 
@@ -50,7 +50,13 @@ function startFakeModel() {
       const parsed: ResponsesRequest = JSON.parse(body || "{}");
       requests.push({
         bytes: body.length,
-        tools: (parsed.tools ?? []).map((tool) => tool.name ?? tool.type ?? "?").sort(),
+        tools: (parsed.tools ?? [])
+          .flatMap((tool) =>
+            tool.type === "namespace" && tool.name === "goals" && tool.tools
+              ? tool.tools.map((entry) => entry.name)
+              : (tool.name ?? tool.type ?? "?"),
+          )
+          .sort(),
         developer: (parsed.input ?? [])
           .filter((item) => item.role === "developer")
           .flatMap((item) => (item.content ?? []).map((part) => part.text ?? "")),

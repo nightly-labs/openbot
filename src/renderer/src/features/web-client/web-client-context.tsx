@@ -2254,6 +2254,7 @@ export function createWebWorkspace(
     replyToMessageId: string | null = null,
     clientMessageId?: string,
     voiceRecordingDraftId?: string,
+    spoken?: boolean,
   ): Promise<{ messageId: string } | { error: string }> {
     const { t, errorMessage } = currentText();
     if (state.status !== "online") return { error: t("chat.errorStatus.send") };
@@ -2270,6 +2271,7 @@ export function createWebWorkspace(
         replyToMessageId,
         clientMessageId,
         voiceRecordingDraftId,
+        spoken,
       );
     } catch (error) {
       return { error: errorMessage(error, t("webClient.error.deliveryUnconfirmed")) };

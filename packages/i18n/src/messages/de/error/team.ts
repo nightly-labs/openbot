@@ -85,6 +85,7 @@ export const messages = {
   "error.team.agentColorsUnsupported": "Diese Verbindung unterstützt keine Agentenfarben.",
   "error.team.agentVoicesUnsupported": "Diese Verbindung unterstützt keine Agentenstimmen.",
   "error.team.voiceAudioUnsupported": "Diese Verbindung kann keine Sprachaufnahmen an Modelle senden.",
+  "error.team.spokenMessagesUnsupported": "Diese Verbindung kann keine Nachrichten aus einem Sprachanruf senden.",
   "error.team.chatColorsUnsupported": "Diese Verbindung unterstützt keine Chatfarben.",
   "error.team.routineRunPlaceUnsupported": "Diese Verbindung kann nicht ändern, wo eine Routine läuft.",
   "error.team.routinePauseReasonsUnsupported": "Diese Verbindung kann nicht zeigen, warum eine Routine pausiert ist.",
@@ -111,6 +112,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "Diese Verbindung unterstützt keine Ordner in Ordnern.",
   "error.team.libraryFoldersUnsupported": "Diese Verbindung unterstützt keine Bibliotheksordner.",
   "error.team.dashboardUnsupported": "Diese Verbindung unterstützt das Dashboard nicht.",
+  "error.team.customWidgetsUnsupported": "Diese Verbindung unterstützt keine Home-Bildschirm-Widgets.",
   "error.team.dashboardPagesUnsupported": "Diese Verbindung unterstützt keine Dashboard-Seiten.",
   "error.team.workflowFoldersUnsupported": "Diese Verbindung unterstützt keine Workflow-Ordner.",
   "error.team.agentNotificationLevelsUnsupported":

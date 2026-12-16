@@ -486,11 +486,13 @@ export const messages = {
   "connector.whatsapp.groupAdded": "Adicionado",
   "connector.whatsapp.requestsTitle": "Solicitações para {number}",
   "connector.whatsapp.requestsDescription":
-    "Estas pessoas escreveram para o número e receberam um código. Aprove uma pessoa só quando ela passar a você o mesmo código.",
+    "Estas pessoas escreveram para o número e receberam um código. Aprove uma pessoa só quando ela passar a você o mesmo código. Se você recusar uma solicitação, a pessoa pode escrever de novo para receber um novo código.",
   "connector.whatsapp.requestsEmpty": "Nenhuma solicitação.",
   "connector.whatsapp.requestDetail": "Código {code} · {number}",
   "connector.whatsapp.approve": "Aprovar",
   "connector.whatsapp.deny": "Recusar",
+  "connector.whatsapp.deniedToast": "Solicitação de {name} recusada",
+  "connector.whatsapp.deniedToastDetail": "Se esta pessoa escrever de novo, uma nova solicitação aparece aqui.",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "Compartilhe um cofre dedicado do 1Password com o OpenBot por meio de uma conta de serviço, para que os agentes possam entrar em sites no navegador do OpenBot.",

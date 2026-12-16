@@ -131,24 +131,16 @@ async function waitForGrowth(page: Page, story: StoryCase): Promise<void> {
 }
 
 async function scrollWith(page: Page, up: boolean, input: () => Promise<void>): Promise<void> {
-  const scrolled = page.evaluate(
-    ({ scrollSelector, towardTop }) => {
+  const from = await page.locator(SCROLL).evaluate((scroll) => scroll.scrollTop);
+  await input();
+  await page.waitForFunction(
+    ({ scrollSelector, towardTop, from }) => {
       const scroll = document.querySelector<HTMLElement>(scrollSelector);
       if (!scroll) throw new Error("The conversation is missing.");
-      const from = scroll.scrollTop;
-      return new Promise((done) => {
-        const onScroll = () => {
-          if (towardTop ? scroll.scrollTop >= from : scroll.scrollTop <= from) return;
-          scroll.removeEventListener("scroll", onScroll);
-          done(undefined);
-        };
-        scroll.addEventListener("scroll", onScroll);
-      });
+      return towardTop ? scroll.scrollTop < from : scroll.scrollTop > from;
     },
-    { scrollSelector: SCROLL, towardTop: up },
+    { scrollSelector: SCROLL, towardTop: up, from },
   );
-  await input();
-  await scrolled;
 }
 
 function wheel(page: Page, deltaY: number): Promise<void> {
@@ -254,13 +246,15 @@ async function railJump(page: Page): Promise<void> {
     const link = [...document.querySelectorAll<HTMLElement>(".chat-scroll-rail-link")].at(-5);
     if (!link) throw new Error("The scroll rail has no section to jump to.");
     link.click();
-    return new Promise((done) => {
+    return new Promise((done, reject) => {
+      let frames = 0;
       let last = scroll.scrollTop;
       let still = 0;
       const step = () => {
         still = scroll.scrollTop === last ? still + 1 : 0;
         last = scroll.scrollTop;
         if (still >= 6) done(undefined);
+        else if (++frames > 1_800) reject(new Error("The scroll rail jump did not settle."));
         else requestAnimationFrame(step);
       };
       requestAnimationFrame(step);
@@ -290,6 +284,13 @@ async function checkStory(page: Page, story: StoryCase, result: StoryResult): Pr
   result.followsAfterSidewaysSwipe = await assertFollows(page, story, "new content after a sideways swipe");
 
   result.staysAtBottom = await assertStaysAtBottom(page, story);
+  await page.waitForFunction(
+    ([selector, tolerance]) => {
+      const scroll = document.querySelector(selector);
+      return scroll && scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop <= tolerance;
+    },
+    [SCROLL, TOLERANCE] as const,
+  );
 
   result.shortScrollUp = await holds(page, story, () => wheel(page, -40));
   result.longScrollUp = await holds(page, story, () => longScrollUp(page));
@@ -356,6 +357,7 @@ try {
       result.error = cause instanceof Error ? cause.message : String(cause);
     }
   }
+  assert.ok(Object.keys(report.stories).length > 0, "No story matched the filter.");
   const failures = Object.values(report.stories).flatMap((result) => (result.error ? [result.error] : []));
   report.passed = failures.length === 0;
   assert.equal(failures.length, 0, failures.join("\n"));

@@ -96,6 +96,7 @@ export const messages = defineMessages("mobile.workflow", {
   "mobile.workflow.webhook.newSecret": "Make a new secret",
   "mobile.workflow.webhook.secretTitle": "Webhook secret",
   "mobile.workflow.webhook.copySecret": "Copy",
+  "mobile.workflow.webhook.copySecretUrl": "Copy URL",
   "mobile.workflow.webhook.secretFailed": "Could not make a secret",
   "mobile.workflow.output.notify": "Notification",
   "mobile.workflow.output.channel": "Messaging place",

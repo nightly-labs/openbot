@@ -82,6 +82,7 @@ export const messages = {
   "error.team.agentColorsUnsupported": "Esta conexión no admite colores de agentes.",
   "error.team.agentVoicesUnsupported": "Esta conexión no admite voces de agentes.",
   "error.team.voiceAudioUnsupported": "Esta conexión no puede enviar grabaciones de voz a los modelos.",
+  "error.team.spokenMessagesUnsupported": "Esta conexión no puede enviar mensajes desde una llamada de voz.",
   "error.team.chatColorsUnsupported": "Esta conexión no admite colores de chat.",
   "error.team.routineRunPlaceUnsupported": "Esta conexión no puede cambiar dónde se ejecuta una rutina.",
   "error.team.routinePauseReasonsUnsupported": "Esta conexión no puede mostrar por qué una rutina está en pausa.",
@@ -107,6 +108,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "Esta conexión no permite carpetas dentro de carpetas.",
   "error.team.libraryFoldersUnsupported": "Esta conexión no permite carpetas de la Biblioteca.",
   "error.team.dashboardUnsupported": "Esta conexión no permite el Panel.",
+  "error.team.customWidgetsUnsupported": "Esta conexión no admite widgets de la pantalla de inicio.",
   "error.team.dashboardPagesUnsupported": "Esta conexión no permite las páginas del Panel.",
   "error.team.workflowFoldersUnsupported": "Esta conexión no admite carpetas de flujos de trabajo.",
   "error.team.agentNotificationLevelsUnsupported":

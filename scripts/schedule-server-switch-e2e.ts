@@ -49,7 +49,8 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   await page.goto(`${storybook}/iframe.html?id=app--playground&viewMode=story`);
-  await page.getByRole("button", { name: t("app.rail.schedule"), exact: true }).waitFor();
+  const more = page.getByRole("button", { name: t("app.rail.more"), exact: true });
+  await more.waitFor();
   await page.evaluate(() => {
     const agent = window.openbot.agent;
     window.scheduleCalendarRequests = [];
@@ -80,7 +81,8 @@ try {
   report.from = from.id;
   report.to = to.id;
 
-  await page.getByRole("button", { name: t("app.rail.schedule"), exact: true }).click();
+  await more.click();
+  await page.getByRole("menuitem", { name: t("app.rail.schedule"), exact: true }).click();
   await calendarReady(page);
   report.routinesBeforeSwitch = await visibleRoutines(page);
   assert.deepEqual(report.routinesBeforeSwitch, [`Routine@${from.id}`], "The first server's calendar is wrong.");

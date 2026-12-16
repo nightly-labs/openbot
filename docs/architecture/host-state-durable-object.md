@@ -47,7 +47,7 @@ The object also keeps the host presence sockets and the table
 | --- | --- | --- | --- |
 | `v1:credential` | 1 | Host row: token hash, `auth_epoch`, owner, device key, `signal_home`, name, logo | `authenticateHost`, `assertHostCredential`, host claims in validate-batch |
 | `v1:session:<id>` | 2 | Session, membership and host columns, and `auth_live` (the sign-in session was live at `checked_at`) | `validateResumeClaims`, validate-batch, `sessionOpen` |
-| `v1:listing` | 3 | Key handovers, owner licenses, custom member limit, plan entitlements (the 4 JSON parts of `listHosts`) | `GET /v2/remote/hosts/` |
+| `v1:listing` | 3 | Key handovers, owner licenses, custom member limit, plan entitlements (the 4 JSON parts of `listHosts`) | No reader since 2026-12-15. Before, `GET /v2/remote/hosts/` in read mode |
 | `v1:bookmark` | 4 | The newest D1 bookmark of the last fill | Each refill of the other keys |
 
 The session ticket routes (`POST /v2/remote/sessions/<id>/ticket` and the browser ticket route) do not
@@ -62,6 +62,16 @@ pending incoming owner transfers in the same statement (a `json_group_array` col
 the host list and its transfers cost 1 D1 query, not 2. The transfers have the same staleness as the
 host rows: replica lag at the client bookmark. `GET /v2/remote/owner-transfers` keeps its own query
 for older clients.
+
+From 2026-12-15, the host list does not read or fill `v1:listing` in any mode. In read mode it uses
+the same path as mode `off`: the replica first, with the primary fallback for a missing row. It reads
+the listing columns in the same D1 statement as the host rows (`LISTED_HOSTS_SQL`), plus 1 payments
+query. Before, each list in read mode made 1 object request for each listed host, and a fill for
+each host with no fresh copy. The `AccountLive` host list copy
+([Host list copy](account-live.md#host-list-copy)) keeps these D1 reads rare. The ticket, session and
+credential copies do not change. `bun run test:host-state-sessions` shows that the list in read mode
+equals mode `off`, makes no more primary queries and rows read, makes 0 listing reads and fills, and
+shows a license change at once.
 
 ## Fill and invalidation
 
@@ -82,8 +92,8 @@ for older clients.
 - A session copy is used only when its `session_host_id` and `host_id` are the host of the object.
 - The sign-in check: a copy with `auth_live = 1` is live when the session has no sign-in hash, or
   when the copy is less than 60 s old. Else one replica query on `auth_sessions` checks it. A revoked sign-in is refused within 60 s.
-- A listing copy is old when a `current_period_end` in it is in (`checked_at`, now]. So a `past_due`
-  license or plan loses its entitlement on time.
+- Before 2026-12-15, a listing copy was old when a `current_period_end` in it was in (`checked_at`,
+  now]. The host list now reads D1, so a `past_due` license or plan loses its entitlement on time.
 - Each session claim names its host, so a read needs no lookup to find the object.
 
 Change paths that invalidate:
@@ -92,7 +102,7 @@ Change paths that invalidate:
 | --- | --- |
 | 1 | `registerHost` (metadata and rotation), `revokeHostCredential`, `handOverHostKey`, `setHostLogo`, `changeMembership`, `acceptOwnerTransfer`, `deleteHost`, `issueHostTicket` (`signal_home = NULL`), `#storeSignalHome` |
 | 2 | `acceptInvite`, `joinByCompanySignIn`, `changeMembership`, `endSession`, `endUserSessions` (each host of the ended sessions) |
-| 3 | `planChanged`, `licenseChanged` (each host of the owner) |
+| 3 | None since 2026-12-15. Before, `planChanged` and `licenseChanged` (each host of the owner). No copy that a reader uses has license or plan data |
 
 `startSession` ends only expired sessions and inserts a new one, so it needs no invalidation.
 `hidden_at` changes do not change a copy.
@@ -118,8 +128,8 @@ reaches Signal within about 2 min: 60 s backoff and one cron period.
 | Key rotation, credential revoke, key handover, epoch bump | At once | 60 s (outbox retry) |
 | Session end, member removed or added | At once | 60 s (outbox retry) |
 | Sign-in session revoked | Within 60 s | 60 s (sign-in recheck) |
-| Plan or license change through Stripe sync | At once | 60 s (outbox retry) |
-| `past_due` period end | At once (period-end rule) | — |
+| Plan or license change through Stripe sync | At once (the host list reads D1) | — |
+| `past_due` period end | At once (the host list reads D1) | — |
 | Custom member limit written directly in D1, some hosted server state changes | After the recheck | 10 min plus the replica lag, display only |
 
 The last row has no invalidation hook: `server_member_limits` is written only by operator scripts,
@@ -165,7 +175,7 @@ protocol. The E2E compares the answers of mode `read` with mode `off`.
 | Case | Mode `off`: primary queries, rows read | Mode `read`: primary queries, rows read |
 | --- | ---: | ---: |
 | 100 session tickets on the production route, 10 sessions on one host, 30 min (object not read) | 100 replica | 100 replica |
-| Host list of a member of 5 hosts, 10 calls in 5 min | 10, 590 | 11, 218 |
+| Host list of a member of 5 hosts, 10 calls in 5 min (before 2026-12-15; now the same as mode `off`) | 10, 590 | 11, 218 |
 | validate-batch of 27 claims (7 host, 20 session), 10 calls in 5 min | 20, 1,410 | 2 (+8 replica), 381 |
 | Host authentication, 20 requests on one host (slice 1) | 20 | 1 |
 | Refill of a session copy or a credential copy after 10 min with no invalidation (slice 4) | 1 | 0 (1 replica at the bookmark) |
@@ -173,7 +183,7 @@ protocol. The E2E compares the answers of mode `read` with mode `off`.
 A refill writes 1 more object row than before slice 4 (the bookmark): 2 rows for one session copy.
 A check from a fresh copy writes 0 rows.
 
-The host list makes 1 more query on a fill, but each query reads 63% fewer rows. The 8 replica queries in
+Before 2026-12-15, the host list made 1 more query on a fill, but each query read 63% fewer rows. The 8 replica queries in
 validate-batch check the sign-in of session copies older than 60 s.
 
 ## D1 primary queries a minute (estimate)
@@ -185,7 +195,7 @@ validate-batch check the sign-in of session copies older than 60 s.
 | Host credential (slice 1, upper limit) | −1.82M | −1,264 |
 | After slices 1 to 3 | about 10.5M | about 7,300 |
 
-The host list removes no queries, but it removes about 63% of its rows read and its JSON work.
+Before 2026-12-15, the host list removed no queries, but it removed about 63% of its rows read and its JSON work. Now it makes no object request.
 
 ## Cost estimate at 1x of today's load
 
@@ -204,11 +214,11 @@ Object requests a day:
 
 | Source | Arithmetic | Requests a day |
 | --- | --- | ---: |
-| Host list | 1.04M calls × 2 hosts (estimate) reads + 10% fills | 2.29M |
+| Host list (0 from 2026-12-15) | 1.04M calls × 2 hosts (estimate) reads + 10% fills | 2.29M |
 | validate-batch | 459k calls × 2 hosts (estimate) | 0.92M |
 | Host authentication (slice 1) | 1.82M reads + 10% fills | 2.0M |
 | Invalidations | 0.21M host writes + 0.1M session and membership writes (estimate) | 0.31M |
-| Total | | about 5.52M a day, 166M a month |
+| Total | | about 5.52M a day, 166M a month (about 3.23M a day from 2026-12-15) |
 
 SQLite rows written a day: listing fills 0.52M (1.04M × 5 hosts × 10%, upper
 limit) + credential fills 0.53M (3,650 active hosts × 144 fills, estimate) + invalidations 0.93M

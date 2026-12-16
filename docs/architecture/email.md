@@ -338,23 +338,42 @@ optional capabilities gate the newer features:
 Capability `email-sync-v1`. The host sends `email-sync-changed` only to a client that has it. A host
 without it sends no event and no `sync` field, and the client shows no sync toast.
 
+Bcc needs the capability `email-bcc-v1`. Without it the client hides "Add Bcc" and the Bcc rows,
+and the desktop refuses a send or a draft save with Bcc to such a host. A client sends `bcc` only
+when the list is not empty, because an older host refuses an unknown field. `EmailMessage.bcc` is
+optional, and an older client ignores it.
+
 Drafts need the capability `email-drafts-v1` (`/v1/email/save-draft` and `/v1/email/delete-draft`, every
 member). Without it the client shows no Drafts place and does not save drafts, and the Drafts folder
 shows as a plain folder.
 
-## Cc and attachments
+## Cc, Bcc and attachments
 
-- New email has a Cc button on the To row. It opens a Cc row. A reply has "Reply all": it fills the
-  Cc row with the To and Cc addresses of the newest incoming message of the thread
-  (`replyAllAddresses`), less the user's own addresses and the reply recipient. The user can change
-  the row. Each field holds at most `EMAIL_LIMITS.recipients` addresses.
-- The composer sends to at most `EMAIL_LIMITS.sendRecipients` (50) different addresses in To and Cc
-  together; a reply counts its recipient too. With more, it marks the fields, shows
+- New email has "Add Cc" and "Add Bcc" buttons on the To row. Each opens its row. A saved draft
+  opens in the same composer with its Cc and Bcc rows.
+- The reply bar has one "Cc" button. It opens the Cc row of the reply, and that row has "Add Bcc".
+  The To of a reply stays the person that the user replies to. The thread keeps the Cc and Bcc
+  values of its reply (`replyCc`, `replyBcc` in `email-state.ts`) when the user goes to another
+  thread and back. Discard closes both rows.
+- "Reply all" adds the To and Cc addresses of the newest incoming message of the thread
+  (`replyAllAddresses`), less the user's own addresses and the reply recipient, to the addresses
+  that the user typed in Cc. It shows as on only when all of them are in Cc. A second click removes
+  only those addresses and keeps the typed ones. Each field holds at most `EMAIL_LIMITS.recipients`
+  addresses.
+- The composer sends to at most `EMAIL_LIMITS.sendRecipients` (50) different addresses in To, Cc and
+  Bcc together; a reply counts its recipient too. With more, it marks the fields, shows
   `email.compose.tooManyRecipients` and turns off Send. Private Email and other hosted mail servers
-  refuse a message with more recipients. "Reply all" fills all addresses, so the user removes some.
+  refuse a message with more recipients. "Reply all" adds all addresses, so the user removes some.
   The host send route keeps the `EMAIL_LIMITS.recipients` decoder limit and has no own check: a new
   error code would break clients in the support window, and the mail server refusal shows as before.
-- An open message shows its To and Cc lines.
+- Bcc (`EmailSendInput.bcc`, `EmailDraftInput.bcc`): `composeMessage`
+  (`src/main/email/email-send.ts`) builds the sent message with no `Bcc:` header, and a second copy
+  (`ownCopy`, MailComposer `keepBcc`) that keeps it. The SMTP envelope has the To, Cc and Bcc
+  addresses, each one time (case-insensitive). The service APPENDs `ownCopy` to the Sent folder when
+  it saves the sent copy itself (not `savesSent`), and the draft save APPENDs `ownCopy` to Drafts. A
+  provider that saves sent mail itself decides if its Sent copy keeps Bcc. `EmailMessage.bcc` reads
+  the header back, so the Drafts and Sent copies show it.
+- An open message shows its To and Cc lines, and its Bcc line when the copy has one.
 - `EmailAttachment.part` is the IMAP body part. `email:saveAttachment` (desktop) and
   `EMAIL_ROUTES.attachment` (`/v1/email/attachment`, every member) download one part with
   `client.download` (`src/main/email/email-attachment.ts`). The host stops at
@@ -597,7 +616,7 @@ client needs `workflows-email-v1`.
 
 ## Agents
 
-Agents read and send the mail of the server's mailboxes with seven `openbot` tools
+Agents read and send the mail of the server's mailboxes with eight `openbot` tools
 (`src/backend/agent/email-tool.ts`). They are not in the visible set; an agent finds them with
 `tool_search`. The tools run on the host, so an agent on a joined server uses the host's mailboxes,
 and no capability or client change is needed. `application-services.ts` gives the router the
@@ -645,7 +664,40 @@ and no capability or client change is needed. `application-services.ts` gives th
   Otherwise the agent gets no answer until a person presses Send on the confirm card in the chat.
   The send runs only on that press. The mailbox is a shared team inbox, so a member may press Send
   on this card (`SurfacedUiBlock.confirmed.members`); other confirm cards stay for owners and
-  admins.
+  admins. The card also has "Send, don't ask again" (`send-always`,
+  `SurfacedUiBlock.confirmed.alternative`). That press sends the mail and then lets this agent send
+  without asking. Only an owner or an admin can press it: the member rule of `members` does not apply
+  to the alternative. When the send fails, the consent does not change.
+- `email_mailboxes` shows the send mode (`sendMode`), and its `sendMode` argument sets whether the
+  agent sends without asking. `automatic` works only in
+  a turn that owners or admins started in their own chat with the agent (`#requestedByAdministrator`:
+  each delivery has the sender kind `user`, the thread is not a channel or a linked chat, and each
+  sender can administer the server; so not a routine, a workflow, another agent or a member) and
+  only before the agent read mail with `email_find` or `email_read` in that turn, so mail text of
+  that turn cannot turn it on. Mail or other tool text from an earlier turn of the thread can still
+  lead the agent to ask for it in a new admin turn; this risk is accepted, and the card and the
+  settings switch show the consent. `ask` always works.
+
+The consent is per agent, for all mailboxes, new mail and replies to any address. The host keeps the
+agent ids in `agentsSendWithoutAsking` of `email-preferences.json` (up to 500). When it adds an id,
+it removes the ids of deleted agents. An older file has no
+field and reads as empty; an older release drops the field, so its agents ask again. With the
+consent, `email_send` shows the same card with the title "Sending this email" and a 10 second
+countdown (`EMAIL_AUTO_SEND_AFTER_MS`, the UI block `autoAnswer` of plan-start cards). A person can
+press Don't send in that time; then the card presses Send by itself as `AUTOMATIC_RESPONDER`, and
+the sent card stays in the chat. The countdown has `allowed: true`, so the sent card says "without
+asking, as allowed" and not "nobody answered in time". At the end of the countdown the host reads the
+consent again (`AgentEmailTools.sendWithoutAsking`). When the consent is off, or the automatic send
+fails, the registry removes the countdown and the card waits for a person again. A client that does not read `autoAnswer` (one without
+`ui-block-auto-answer-v1`, and the desktop with a joined server, see [servers](servers.md)) shows a
+normal card, and the host still sends at the end of the countdown.
+
+A person sees and changes the consent in the agent settings: "Send email without asking" in the
+desktop and web agent settings panel, and in Advanced › Behavior of the agent on the phone. The
+switch shows only while email is on. It uses `agent:admin:get-email-send` and
+`agent:admin:update-email-send` on this computer, and `agent-email-send-v1` on a joined server
+(owners and admins). A change sends `email-changed`, so an open panel reads the value again when
+the agent or another client changes it.
 
 An id is a hash of the mailbox and the conversation; the router keeps up to 4000 of them in memory.
 After a restart the agent finds the mail again. The tools refuse a turn in an external chat (Slack,

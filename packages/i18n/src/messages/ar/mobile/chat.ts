@@ -225,6 +225,7 @@ export const messages = {
   "mobile.chat.question.autoAction": "{action} · {seconds} ث",
   "mobile.chat.question.autoActionClock": "{action} · {time}",
   "mobile.chat.question.autoAnswered": "{outcome} (لم يُجب أحد في الوقت المحدد)",
+  "mobile.chat.question.autoAllowed": "{outcome} (دون سؤال، كما سُمح بذلك)",
   "mobile.chat.question.formCancelled": "تم إلغاء النموذج",
   "mobile.chat.question.formExpired": "انتهت صلاحية النموذج",
   "mobile.chat.question.form": "نموذج الأسئلة",

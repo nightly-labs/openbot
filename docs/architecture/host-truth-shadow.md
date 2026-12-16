@@ -200,8 +200,8 @@ the life of an entry (default 30 s, at most 60 s). The 2026-11-28 decision permi
 at most 60 s.
 
 - The cache keeps only a `valid` answer. It never keeps a refusal, a fallback or a failure.
-- The key is a SHA-256 hash of `session:<id>`, `user:<id>`, `host:<id>` or
-  `credential:<host ID>:<token hash>`. A key holds no token.
+- The key is a SHA-256 hash of `session:<id>`, `user:<id>`, `host:<id>`,
+  `credential:<host ID>:<token hash>` or `hostsession:<host ID>:<session ID>`. A key holds no token.
 - A session entry is used only for the same user, before `expiresAt`, inside the idle timeout, and
   when the change guard of [Session truth read](session-truth.md#read) is false. So a D1 change of
   the session or the user, from each path and in each location, stops the entry when the change
@@ -252,6 +252,57 @@ routes) also uses the local answer cache:
 Measured in `bun run test:host-truth-source` (one location, a new isolate for each request, after
 one fill of the object): 10 checks of one credential make 10 object calls with the cache `off` and 1
 with `on`. Each host ticket makes 1 object call, also when the credential is in the cache.
+
+### Session ticket entries
+
+Before this cut, each session ticket (`POST /v2/remote/sessions/<sessionId>/ticket`) called HostState
+`readTruthSession` and AccountLive `sessionTruthTicket` at the same time. In production that was
+about 2,200 HostState calls a minute, about 28% of all HostState calls. The `ticket-host` member of
+`TRUTH_ADD_BACK_CUTS` keeps the HostState answer in the local answer cache. It is on in production
+and off in env.preview and env.test. It needs the `ticket` cut, `HOST_TRUTH_MODE` `read` and
+`TRUTH_LOCAL_CACHE` `on`.
+
+- The key is `hostsession:<host ID>:<session ID>`. The value is the `valid` HostState answer: the
+  session row (user, membership, role, sign-in hash, `expires_at`, `auth_epoch`, `signal_home`) and
+  the copy bookmark.
+- The ticket keeps only a `valid` answer (`TicketTruth.readHostSession` in `ticket-truth.ts`). It
+  never keeps `unsynced`, `stale`, `deleted`, `missing`, `closed`, `inactive`, a slow call or a
+  failed call. The old object path (`#signedInFromObject`) never writes an entry. So an object
+  outage puts nothing in the cache.
+- The entry time is the time of the ticket, before the object call.
+- The lookup also reads the purge mark of `host:<host ID>`. These changes purge that key in the
+  location where they run:
+  - a session end: `#endObjectSession` purges it after the object ends the session, and the D1
+    path goes through `#hostChanged`;
+  - a member removal and a role change: `changeMembership` ends the sessions of that member and goes
+    through `#hostChanged`;
+  - a credential revoke, a key rotation and a host delete: through `#hostChanged`;
+  - the end of all sessions of a user: through `#hostTruthChanged`.
+- On a hit, the ticket does not call HostState. All the other rules of
+  [Ticket truth](#ticket-truth) apply: the directory must agree with the answer, the bound check, the
+  change list, and the AccountLive answer. The ticket signing refuses a session after its
+  `expires_at` (`remoteSessionActive`), so an entry of an expired session gives no ticket.
+- A sign-in revoke ends the remote sessions of that sign-in and only syncs the host
+  (`remoteSessionEndPush`, `endRemoteSessionsOnHost`). It does not purge the key. The AccountLive
+  call refuses these tickets: the sign-in that owns the remote session is revoked, so
+  `sessionTruthTicket` does not answer `valid`.
+- Other locations keep an entry until its TTL ends (30 s in production, at most 60 s), inside the
+  2026-11-28 rule. Signal is the second check:
+  - A session end sends `remote-session-ended`. Signal keeps the session ID for 24 h
+    (`revokeSession`) and refuses each ticket of that session, also a ticket signed after the end,
+    and closes its connections.
+  - A credential revoke raises `auth_epoch` and sends `remote-auth-changed`. Signal keeps the new
+    epoch and refuses each ticket with a lower epoch.
+  - A member removal ends the sessions of that member, so Signal gets `remote-session-ended` for
+    each one.
+
+Counters (ticket truth counters): `ticket.host.cached` (the entry answered, with no HostState call)
+and `ticket.host.read` (the ticket called HostState). The cut off writes neither.
+
+Measured in `bun run test:host-truth-source` (one location, a new isolate for each request): 10
+tickets of one session make 11 `readTruthSession` calls with the cut off (the first ticket makes 2)
+and 1 with the cut on. After a session end, a member removal or a credential
+revoke, the next ticket calls HostState. After a session end or a member removal, it is refused.
 
 ## Backfill
 
@@ -557,9 +608,9 @@ sessions, the revoke trigger) stay on D1 and reach the object through the inline
 ### Add-back cuts
 
 `TRUTH_ADD_BACK_CUTS` (`truth-add-back-cuts.ts`) lowers the main D1 queries that the object source
-adds back. It is `list,notices,list-store,hosted-list,claim,hosted-lifecycle,credits,start,owner,activity,register,ingress,ticket,flush,batch,members,host-d1-compare` in production (`list` from 2026-12-07, `start`, `owner`, `activity`, `register` and `ingress` from 2026-12-13, `ticket`, `flush`, `batch` and `members` with `HOST_TRUTH_SOURCE` `object`, the others from 2026-12-12), `list-store,hosted-list,claim,hosted-lifecycle,credits` in env.test and `off` in env.preview
+adds back. It is `list,notices,list-store,hosted-list,claim,hosted-lifecycle,credits,start,owner,activity,register,ingress,ticket,flush,batch,members,host-d1-read,ticket-host` in production (`list` from 2026-12-07, `start`, `owner`, `activity`, `register` and `ingress` from 2026-12-13, `ticket`, `flush`, `batch` and `members` with `HOST_TRUTH_SOURCE` `object`, `ticket-host` from the first deploy after 2026-12-15, the others from 2026-12-12), `list-store,hosted-list,claim,hosted-lifecycle,credits` in env.test and `off` in env.preview
 of `wrangler.jsonc`. The value is `on` (all cuts), `off`, or a list of
-cut names separated by commas. The members `host-d1-shadow` and `host-d1-compare` are not cuts: they
+cut names separated by commas. The members `host-d1-shadow`, `host-d1-compare` and `host-d1-read` are not cuts: they
 select the mode of the host D1 split (see [Host D1 mode](host-d1.md#mode)). `truthAddBackCuts`
 ignores them, and `on` does not select them:
 
@@ -571,6 +622,9 @@ ignores them, and `on` does not select them:
   session, an inactive membership or another user refuses. When the objects do not answer, the
   ticket uses the old object path (`#signedInFromObject`). The `/v1/live` ticket in AccountLive uses
   the same path; AccountLive reads its own session copy for its user without a call to its stub.
+- **`ticket-host`.** With the `ticket` cut and `TRUTH_LOCAL_CACHE` `on`, `TicketTruth.session` keeps
+  the HostState `readTruthSession` answer in the local answer cache. The AccountLive call stays on
+  each ticket. See [Session ticket entries](#session-ticket-entries).
 - **`flush`.** The copy batch has only `COPY_SESSIONS`. The object reads the `RETURNING` rows, and
   a second batch (`CLOSED_END_EVENTS`) runs only when an open outbox row did not stay open. Each
   such row carries its close time: the `ended_at` that D1 returned, or the copy time when D1 has no

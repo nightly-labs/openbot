@@ -2,6 +2,7 @@ import {
   AGENT_TASK_LIMIT_DEFAULT,
   AGENT_TASK_LIMIT_MAX,
   type AgentBuiltinMemorySettings,
+  type AgentEmailSendSettings,
   type AgentHostSettings,
   type AgentModelOption,
   type AgentNewChatSettings,
@@ -69,6 +70,7 @@ export function useAgentHostRecord<Settings extends object, Input extends Partia
     | "task-limit"
     | "new-chat"
     | "plan-card"
+    | "email-send"
     | "builtin-memory"
     | "memory-source"
     | "backup-models"
@@ -315,6 +317,31 @@ export function AgentPlanCardField(props: AgentHostFieldsProps) {
           label={t("mobile.agent.planCard.label")}
           dark={theme === "dark"}
           onValueChange={(quickAcknowledgement) => void save(current, { quickAcknowledgement })}
+        />
+      </SettingsRow>
+      <RowSaveError error={error} cause={errorCause} />
+    </SettingsGroupRow>
+  );
+}
+
+export function AgentEmailSendField(props: AgentHostFieldsProps) {
+  const { t } = useText();
+  const { theme } = useUniwind();
+  const workspace = useMobileWorkspaceActions();
+  const { current, enabled, error, errorCause, save } = useAgentHostRecord<
+    AgentEmailSendSettings,
+    Pick<AgentEmailSendSettings, "sendWithoutAsking">
+  >(props, "email-send", workspace.loadAgentEmailSend, workspace.updateAgentEmailSend);
+  if (!current?.emailEnabled) return null;
+  return (
+    <SettingsGroupRow>
+      <SettingsRow description={t("mobile.agent.emailSend.footer")}>
+        <SettingsSwitch
+          value={current.sendWithoutAsking}
+          disabled={!enabled}
+          label={t("mobile.agent.emailSend.label")}
+          dark={theme === "dark"}
+          onValueChange={(sendWithoutAsking) => void save(current, { sendWithoutAsking })}
         />
       </SettingsRow>
       <RowSaveError error={error} cause={errorCause} />

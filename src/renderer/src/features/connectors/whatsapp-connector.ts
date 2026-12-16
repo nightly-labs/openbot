@@ -4,10 +4,12 @@ import type {
   WhatsAppAgentOverview,
   WhatsAppLinkState,
   WhatsAppOverview,
+  WhatsAppPairingRequest,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
+import { toast } from "@openbot/ui";
 import type { WhatsAppAgentSetupProps } from "@openbot/ui/features/settings/WhatsAppAgentPanel";
-import { WHATSAPP_LINK_IDLE } from "@openbot/ui/features/settings/WhatsAppIntegrationPanel";
+import { WHATSAPP_LINK_IDLE, whatsAppRequestName } from "@openbot/ui/features/settings/WhatsAppIntegrationPanel";
 import { currentText } from "@openbot/ui/text";
 import { createSignal, onCleanup, untrack } from "solid-js";
 import {
@@ -170,6 +172,13 @@ export function createWhatsAppConnector(
   };
   const run = (action: () => Promise<unknown>, track?: ConnectorAnalyticsAction) =>
     actions.run(action, { settled: reload, ...(track ? { track } : {}) });
+  const showDenied = (request: WhatsAppPairingRequest) => {
+    const { t } = currentText();
+    toast(t("connector.whatsapp.deniedToast", { name: whatsAppRequestName(request) }), {
+      id: `whatsapp-denied:${request.code}`,
+      description: t("connector.whatsapp.deniedToastDetail"),
+    });
+  };
 
   let links = 0;
   let linkStarted = false;
@@ -323,8 +332,13 @@ export function createWhatsAppConnector(
           run(() => port().setWhatsAppSenderReadOnly({ workspaceId, senderId, readOnly })),
         onSetGroupEveryMessage: (workspaceId, groupId, everyMessage) =>
           run(() => port().setWhatsAppGroupEveryMessage({ workspaceId, groupId, everyMessage })),
-        onAnswerRequest: (workspaceId, code, approve) =>
-          run(() => port().answerWhatsAppRequest({ workspaceId, code, approve })),
+        onAnswerRequest: (workspaceId, request, approve) =>
+          actions.run(() => port().answerWhatsAppRequest({ workspaceId, code: request.code, approve }), {
+            settled: reload,
+            done: () => {
+              if (!approve) showDenied(request);
+            },
+          }),
       },
     },
   };

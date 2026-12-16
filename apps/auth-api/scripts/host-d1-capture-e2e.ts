@@ -477,7 +477,7 @@ try {
     "the host-d1-read member of the production TRUTH_ADD_BACK_CUTS and the host-d1-compare member add no add-back cut",
     productionCuts.split(",").includes("host-d1-read") &&
       !productionCuts.split(",").includes("host-d1-compare") &&
-      productionCutSet.length === 16 &&
+      productionCutSet.length === 17 &&
       sameList(productionCutSet, cutSetWithoutHost) &&
       sameList(compareCutSet, cutSetWithoutHost),
     { productionCuts, cuts: productionCutSet, compareCuts: compareCutSet },

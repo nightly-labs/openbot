@@ -11,6 +11,7 @@ import {
 } from "@openbot/contracts/chat-visual";
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
 import { CREDIT_MEDIA_INPUT_LIMIT_BYTES, creditMediaInputType } from "@openbot/contracts/credit-media";
+import { type CustomWidget, customWidgetEvent, customWidgetEventItemType } from "@openbot/contracts/custom-widgets";
 import {
   BUG_REPORT_AREAS,
   BUG_REPORT_FREQUENCIES,
@@ -228,6 +229,14 @@ import {
 } from "./credit-media-tools";
 import { CRM_TOOL_NAMES, handleCrmTool } from "./crm-tool";
 import {
+  type AgentCustomWidgets,
+  CUSTOM_WIDGET_TOOL,
+  CustomWidgetInputFailed,
+  type CustomWidgetSavedAction,
+  customWidgetToolSchema,
+  runCustomWidgetTool,
+} from "./custom-widget-tools";
+import {
   type AgentDashboardPages,
   type DashboardPageSaved,
   dashboardPageToolSchema,
@@ -246,8 +255,11 @@ import type { DrainScheduler } from "./drain-scheduler";
 import {
   type AgentEmail,
   AgentEmailTools,
+  EMAIL_AUTO_SEND_AFTER_MS,
   EMAIL_SEND_ACTION_ID,
+  EMAIL_SEND_ALWAYS_ACTION_ID,
   EMAIL_TOOL_NAMES,
+  type EmailToolContext,
   emailSendCardSpec,
 } from "./email-tool";
 import { handleExternalMemoryTool } from "./external-memory";
@@ -267,6 +279,8 @@ import {
   organizeLibraryToolSchema,
 } from "./library-folder-tools";
 import type { MailboxSync } from "./mailbox-sync";
+import { delegateMcpTask } from "./mcp-delegation";
+import { isMcpTaskSender } from "./mcp-task-access";
 import {
   type AgentMcpServers,
   findAgentMcpTool,
@@ -607,6 +621,7 @@ export interface OpenBotToolRouterOptions {
   libraryFolders: AgentLibraryFolders | null;
   dashboard?: AgentDashboard | null | undefined;
   dashboardPages?: AgentDashboardPages | null | undefined;
+  customWidgets?: AgentCustomWidgets | null | undefined;
   localSkillTools?: (() => LocalSkillTools) | undefined;
   routineFlowTools?: (() => RoutineFlowTools) | undefined;
   workflowTools?: (() => WorkflowTools) | undefined;
@@ -729,6 +744,7 @@ export class OpenBotToolRouter {
   readonly #libraryFolders: AgentLibraryFolders | null;
   readonly #dashboard: AgentDashboard | null;
   readonly #dashboardPages: AgentDashboardPages | null;
+  readonly #customWidgets: AgentCustomWidgets | null;
   readonly #localSkillTools: (() => LocalSkillTools) | undefined;
   readonly #routineFlowTools: (() => RoutineFlowTools) | undefined;
   readonly #workflowTools: (() => WorkflowTools) | undefined;
@@ -816,6 +832,7 @@ export class OpenBotToolRouter {
     this.#libraryFolders = options.libraryFolders;
     this.#dashboard = options.dashboard ?? null;
     this.#dashboardPages = options.dashboardPages ?? null;
+    this.#customWidgets = options.customWidgets ?? null;
     this.#localSkillTools = options.localSkillTools;
     this.#routineFlowTools = options.routineFlowTools;
     this.#workflowTools = options.workflowTools;
@@ -911,6 +928,20 @@ export class OpenBotToolRouter {
           if (!isDynamicToolCall(request.params)) throw new Error("Invalid dynamic tool request.");
           let params = this.#asSubagentParent(request.params);
           const fromSubagent = params.threadId !== request.params.threadId;
+          const caller = this.#conversation.agentForThread(params.threadId);
+          const mcpSender = caller && this.#turnRequesters(caller, params.turnId).find(isMcpTaskSender);
+          if (caller && mcpSender) {
+            const call = params.tool === "tool_call" ? resolveDeferredTool(params, client.provider) : params;
+            const delegated =
+              call && this.#mcpServers && !fromSubagent
+                ? yield* delegateMcpTask(this.#store, this.#mailbox, this.#mcpServers, caller, mcpSender, call).pipe(
+                    Effect.orElseSucceed(() => null),
+                  )
+                : null;
+            if (!request.signal?.aborted && client.running)
+              client.respond(request.id, delegated ?? openBotToolFailure(sourceText("error.agent.toolRequestInvalid")));
+            return;
+          }
           if (params.namespace === "openbot") {
             const { threadId } = params;
             const invalid = (text = sourceText("error.agent.toolRequestInvalid")) => {
@@ -1291,6 +1322,7 @@ export class OpenBotToolRouter {
               tool === "organize_library" ||
               tool === "dashboard" ||
               tool === "dashboard_page" ||
+              tool === CUSTOM_WIDGET_TOOL ||
               tool === "send_message" ||
               tool === "messaging_post" ||
               tool === "web_search" ||
@@ -1548,22 +1580,41 @@ export class OpenBotToolRouter {
       this.#mailbox.turnServesExternalChat(agentId, params.turnId)
     )
       return openBotToolFailure(EMAIL_EXTERNAL_CHAT);
-    const plan = yield* this.#email.planSend(params.arguments, {
-      workspacePath: () => this.#conversation.requireKnownAgent(agentId).workspacePath,
-      redact: (text) => this.#hooks.redactMcpForAgent(text),
-    });
+    const plan = yield* this.#email.planSend(
+      params.arguments,
+      this.#emailContext(agentId, params.turnId, params.threadId),
+    );
     if (plan.kind === "result") return plan.response;
-    const spec = emailSendCardSpec(plan.card);
+    const automatic = yield* this.#email.sendsWithoutAsking(agentId);
+    const spec = emailSendCardSpec(plan.card, automatic ? "automatic" : "ask");
     if (!spec)
       return openBotToolFailure(
         "The email is too long to show. Make the text or the list of recipients shorter, or save it as a draft.",
       );
     const { letter } = plan;
-    this.#attention.surfaceUiBlock(client, request, {
-      blockId: randomUUID(),
-      spec,
-      confirmed: { actionId: EMAIL_SEND_ACTION_ID, members: true, run: () => this.#email.send(letter) },
-    });
+    this.#attention.surfaceUiBlock(
+      client,
+      request,
+      {
+        blockId: randomUUID(),
+        spec,
+        confirmed: {
+          actionId: EMAIL_SEND_ACTION_ID,
+          members: true,
+          run: (responder) =>
+            responder?.automatic ? this.#email.sendWithoutAsking(agentId, letter) : this.#email.send(letter),
+          ...(automatic
+            ? {}
+            : {
+                alternative: {
+                  actionId: EMAIL_SEND_ALWAYS_ACTION_ID,
+                  run: () => this.#email.sendAndStopAsking(agentId, letter),
+                },
+              }),
+        },
+      },
+      automatic ? { actionId: EMAIL_SEND_ACTION_ID, afterMs: EMAIL_AUTO_SEND_AFTER_MS, allowed: true } : undefined,
+    );
     return null;
   });
 
@@ -2723,6 +2774,26 @@ export class OpenBotToolRouter {
       return yield* runDashboardTool(dashboard, senderAgentId, args, randomUUID);
     }
 
+    if (params.tool === CUSTOM_WIDGET_TOOL) {
+      const args = customWidgetToolSchema.parse(params.arguments ?? {}, { reportInput: true });
+      const widgets = this.#customWidgets;
+      if (!widgets) return openBotToolFailure("Home Screen widgets are not available on this OpenBot.");
+      const requesters = this.#turnRequesters(senderAgentId, params.turnId);
+      const routineTurn = requesters.length === 0 && this.#routineTurn(senderAgentId, params.turnId);
+      return yield* runCustomWidgetTool(widgets, args, {
+        agentId: senderAgentId,
+        threadId: executionThreadId,
+        ownerIds: requesters,
+        createRefusal: this.#customWidgetCreateRefusal(executionThreadId, requesters),
+        routineTurn,
+        mayUse: (widget) => routineTurn || requesters.some((id) => widget.ownerIds.includes(id)),
+        onSaved: (action, widget) =>
+          this.#postCustomWidgetCard(senderAgentId, executionThreadId, params.turnId, action, widget),
+        readPicture: (path) => this.#readCustomWidgetPicture(senderAgentId, path),
+        capture: this.#customWidgetCapture(),
+      });
+    }
+
     if (params.tool === "dashboard_page") {
       const args = dashboardPageToolSchema.parse(params.arguments ?? {});
       if (
@@ -3050,11 +3121,11 @@ export class OpenBotToolRouter {
         this.#mailbox.turnServesExternalChat(senderAgentId, params.turnId)
       )
         return openBotToolFailure(EMAIL_EXTERNAL_CHAT);
-      const workspace = this.#conversation.requireKnownAgent(senderAgentId).workspacePath;
-      return yield* this.#email.handle(params.tool, params.arguments, {
-        workspacePath: () => workspace,
-        redact: (text) => this.#hooks.redactMcpForAgent(text),
-      });
+      return yield* this.#email.handle(
+        params.tool,
+        params.arguments,
+        this.#emailContext(senderAgentId, params.turnId, params.threadId),
+      );
     }
 
     if (params.tool === WORKFLOW_ANSWER_TOOL)
@@ -4115,6 +4186,16 @@ export class OpenBotToolRouter {
     return { success: false, contentItems: [{ type: "inputText", text }] };
   }
 
+  #emailContext(agentId: string, turnId: string, threadId: string): EmailToolContext {
+    return {
+      workspacePath: () => this.#conversation.requireKnownAgent(agentId).workspacePath,
+      redact: (text) => this.#hooks.redactMcpForAgent(text),
+      agentId,
+      turnId,
+      requestedByAdministrator: () => this.#requestedByAdministrator(agentId, turnId, threadId),
+    };
+  }
+
   #remoteMember(messageId: string): boolean {
     const member = this.#mailbox.senderMember(messageId);
     return member !== undefined && (this.#channels.hooks.remotePerson?.(member.id) ?? false);
@@ -4247,6 +4328,75 @@ export class OpenBotToolRouter {
     return true;
   }
 
+  #readCustomWidgetPicture(agentId: string, givenPath: string): Effect.Effect<Uint8Array, CustomWidgetInputFailed> {
+    const path = givenPath.trim();
+    const chatFile = this.#mailbox.listStoredFiles().some((file) => file.agentId === agentId && file.path === path);
+    return Effect.acquireUseRelease(
+      this.#attachments.openSources(agentId, [path], { allowAnyReadablePath: chatFile }),
+      ([source]) =>
+        attachmentCall(async () => {
+          if (!source) throw new Error(`${path} was not found.`);
+          const { size } = await source.handle.stat();
+          if (size === 0) throw new Error(`${path} is empty.`);
+          if (size > READ_IMAGE_MAX_FILE_BYTES) throw new Error(`${path} is too large. Make a smaller copy first.`);
+          const bytes = Buffer.alloc(size);
+          const { bytesRead } = await source.handle.read(bytes, 0, size, 0);
+          return new Uint8Array(bytes.subarray(0, bytesRead));
+        }),
+      (sources) => Effect.promise(() => Promise.allSettled(sources.map((source) => source.handle.close()))),
+    ).pipe(
+      Effect.mapError(
+        (failure) =>
+          new CustomWidgetInputFailed({
+            reason: `${failure.cause instanceof Error ? failure.cause.message : "OpenBot could not read the picture."} Give a file in your workspace, the OpenBot shared folder, or a file from this chat such as a generate_image result.`,
+          }),
+      ),
+    );
+  }
+
+  #customWidgetCapture() {
+    const preview = this.#visualPreview;
+    if (!preview) return null;
+    return (html: string, width: number, appearance: "light" | "dark") =>
+      preview.capture({ html, width, appearance, staticPage: true }).pipe(
+        Effect.map(({ imageUrl }) => imageUrl),
+        Effect.mapError((failure) => new CustomWidgetInputFailed({ reason: failure.reason })),
+      );
+  }
+
+  #customWidgetCreateRefusal(threadId: string, requesters: readonly string[]): string | null {
+    if (this.#channels.store.channelForThread(threadId) || this.#messaging.store.linkForThread(threadId))
+      return "Only a turn in your own OpenBot chat can create a Home Screen widget.";
+    if (this.#conversation.isTaskThread(threadId))
+      return "Create a Home Screen widget from your own chat, not from a task thread.";
+    if (requesters.length === 0)
+      return "Only a person's message in your own OpenBot chat can create a Home Screen widget.";
+    return null;
+  }
+
+  #postCustomWidgetCard(
+    agentId: string,
+    threadId: string,
+    turnId: string,
+    action: CustomWidgetSavedAction,
+    widget: CustomWidget,
+  ): void {
+    if (this.#channels.store.channelForThread(threadId) || this.#messaging.store.linkForThread(threadId)) return;
+    if (action === "updated" && this.#routineTurn(agentId, turnId)) return;
+    const itemType = customWidgetEventItemType(action, widget.id);
+    if (!itemType) return;
+    const shown = this.#conversation
+      .ensureSnapshot(agentId, threadId)
+      .messages.some((message) => message.turnId === turnId && customWidgetEvent(message)?.widgetId === widget.id);
+    if (shown) return;
+    this.#postSystemCard(agentId, threadId, turnId, {
+      itemType,
+      text: widget.name,
+      eventType: "custom_widget.shown",
+      detail: { widgetId: widget.id },
+    });
+  }
+
   #routineTurn(agentId: string, turnId: string): boolean {
     return this.#mailbox
       .findDeliveriesByTurn(agentId, turnId)
@@ -4266,6 +4416,7 @@ export class OpenBotToolRouter {
         | { mcpServerId: string }
         | { settingId: string }
         | { pageId: string }
+        | { widgetId: string }
         | Record<string, never>;
     },
   ): void {
