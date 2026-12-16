@@ -8847,6 +8847,38 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "wolfsms",
+    name: "WolfSMS",
+    tagline: "Your phone's text messages",
+    description:
+      "WolfSMS lets agents read the text messages on your Android phone or iPhone, like delivery codes and alerts. Agents can also send texts from your phone with your approval.",
+    category: "productivity",
+    creatorName: "WolfSMS",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-delivery-code", text: "What's my Amazon delivery code?" },
+      { id: "prompt-alerts", text: "Summarize this week's texts." },
+      { id: "prompt-send", text: "Text Sam that I'm running 10 minutes late." },
+    ],
+    websiteUrl: "https://usewolfsms.com",
+    privacyPolicyUrl: "https://usewolfsms.com/privacy",
+    termsUrl: "https://usewolfsms.com/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-wolfsms-mcp",
+        name: "WolfSMS",
+        description: "Text messages and linked phones, over WolfSMS's MCP server with browser sign-in.",
+        server: {
+          name: "wolfsms",
+          transport: "http",
+          url: "https://usewolfsms.com/mcp",
+          auth: [{ id: "wolfsms-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "wordpress",
     name: "WordPress.com",
     tagline: "WordPress.com sites and posts",
