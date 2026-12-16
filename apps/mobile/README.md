@@ -299,12 +299,6 @@ recent apps show a blank card. The lock screen draws in `FullWindowOverlay` on i
 Android, above sheets. Notification, Live Activity, quick action and share navigation waits until
 the user unlocks. Expo Go does not have the module: it measures with the phone clock and cannot see a phone lock.
 
-The account service turns the browser, cloud servers and billing on for each app version
-(`apps/auth-api/src/server/mobile-features-config.ts`), so a new version has them off until its flags
-are deployed. To turn a feature on in a local build, also a Release build, put
-`EXPO_PUBLIC_OPENBOT_FEATURES=browser` (a comma list of the names in `mobile-features.ts`) in
-`apps/mobile/.env.local`, which git ignores. Store builds do not set it.
-
 ## Background refresh
 
 While the user is signed in, the phone asks the system for a background refresh at most once every
