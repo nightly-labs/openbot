@@ -105,6 +105,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "Deze verbinding ondersteunt geen mappen in mappen.",
   "error.team.libraryFoldersUnsupported": "Deze verbinding ondersteunt geen bibliotheekmappen.",
   "error.team.dashboardUnsupported": "Deze verbinding ondersteunt het Dashboard niet.",
+  "error.team.customWidgetsUnsupported": "Deze verbinding ondersteunt geen widgets voor het beginscherm.",
   "error.team.dashboardPagesUnsupported": "Deze verbinding ondersteunt geen Dashboard-pagina's.",
   "error.team.workflowFoldersUnsupported": "Deze verbinding ondersteunt geen workflowmappen.",
   "error.team.agentNotificationLevelsUnsupported":

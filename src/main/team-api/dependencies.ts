@@ -37,6 +37,7 @@ import type { AgentService } from "../../backend/agent-service";
 import type { BrowserHost } from "../../backend/browser-host";
 import type { ChannelService } from "../../backend/channel-service";
 import type { CrmPeopleOperations } from "../../backend/crm/crm-handle";
+import type { CustomWidgetStore } from "../../backend/custom-widget-store";
 import type { MailboxStore } from "../../backend/mailbox-store";
 import type { MessagingService } from "../../backend/messaging/messaging-service";
 import type { RoutineFlowsHandle } from "../../backend/routine-flows/routine-flows";
@@ -354,6 +355,7 @@ export type TeamApiDashboardPages = Pick<
   DashboardPagesService,
   "list" | "read" | "change" | "removeAgent" | "canPublish"
 >;
+export type TeamApiCustomWidgets = Pick<CustomWidgetStore, "snapshot" | "find" | "apply" | "readPicture">;
 export type TeamApiWorkflowFolders = Pick<WorkflowFoldersService, "read" | "change">;
 export type TeamApiMachine = Pick<
   MachineAlertMonitor,
@@ -804,6 +806,7 @@ export interface TeamApiOptions {
   libraryFolders?: TeamApiLibraryFolders;
   dashboard?: TeamApiDashboard;
   dashboardPages?: TeamApiDashboardPages;
+  customWidgets?: TeamApiCustomWidgets;
   workflowFolders?: TeamApiWorkflowFolders;
   machine?: TeamApiMachine;
   backgroundProcesses?: TeamApiBackgroundProcesses;

@@ -1387,10 +1387,6 @@
   }
 }
 
-.wfn-stage[data-deleted] > :not(.wfn-none) {
-  visibility: hidden;
-}
-
 .wfn-none {
   position: absolute;
   inset: 0;
@@ -1554,18 +1550,6 @@
   max-width: 22rem;
   height: var(--openbot-control-lg);
   margin-top: var(--openbot-space-2);
-}
-
-.wfn-none .wfn-none-open.ui-button {
-  max-width: 22rem;
-  color: var(--openbot-text-muted);
-}
-
-.wfn-none-open-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 @container (max-width: 720px) {
@@ -1736,11 +1720,6 @@
 .wfn-canvas[data-frame="window"][data-hud-hidden] .wfn-hud-top .wfn-hud {
   visibility: visible;
   opacity: 1;
-}
-
-.wfn-canvas[data-deleted][data-frame="window"][data-hud-hidden] .wfn-hud-top,
-.wfn-canvas[data-deleted][data-frame="window"][data-hud-hidden] .wfn-hud-top .wfn-hud {
-  visibility: hidden;
 }
 
 .wfs-menu.ui-action-menu {

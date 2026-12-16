@@ -100,6 +100,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "תיקיות בתוך תיקיות אינן נתמכות בחיבור הזה.",
   "error.team.libraryFoldersUnsupported": "תיקיות הספרייה אינן נתמכות בחיבור הזה.",
   "error.team.dashboardUnsupported": "לוח המחוונים אינו נתמך בחיבור הזה.",
+  "error.team.customWidgetsUnsupported": "החיבור הזה לא תומך בווידג׳טים של מסך הבית.",
   "error.team.dashboardPagesUnsupported": "דפי לוח המחוונים אינם נתמכים בחיבור הזה.",
   "error.team.workflowFoldersUnsupported": "החיבור הזה אינו תומך בתיקיות של תהליכי עבודה.",
   "error.team.agentNotificationLevelsUnsupported":

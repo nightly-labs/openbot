@@ -31,6 +31,7 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   ClipboardPaste,
+  ConfirmDialog,
   ContextMenu,
   Copy,
   CopyPlus,
@@ -105,7 +106,6 @@ import {
   WorkflowCanvasHeader,
 } from "./WorkflowCanvasHud";
 import { ConditionNode } from "./WorkflowConditionNode";
-import { showWorkflowDeleteToast } from "./WorkflowDeleteUndoToast";
 import { ImageNode } from "./WorkflowImageNode";
 import { WorkflowImportDialog } from "./WorkflowImportDialog";
 import { LlmNode } from "./WorkflowLlmNode";
@@ -125,7 +125,6 @@ import {
   WorkflowCorner,
   WorkflowSwitcher,
 } from "./WorkflowSwitcher";
-import { nextWorkflowAfterDelete, WorkflowsEmpty } from "./WorkflowsEmpty";
 import { type WorkflowCanvasTabs, type WorkflowTab, WorkflowTabs } from "./WorkflowTabs";
 import { TextNode } from "./WorkflowTextNode";
 import { TriggerNode } from "./WorkflowTriggerNode";
@@ -283,7 +282,7 @@ export interface WorkflowCanvasProps {
   onRename: (workflowId: string, title: string) => void;
   onSetPaused?: ((workflowId: string, paused: boolean) => Promise<boolean>) | undefined;
   onExport?: ((workflowId: string) => Promise<WorkflowFileSaveResult>) | undefined;
-  onDelete: (workflowId: string) => Promise<unknown>;
+  onDelete: (workflowId: string) => void;
   tabs?: WorkflowCanvasTabs | undefined;
   folders?: WorkflowFoldersSnapshot | undefined;
   onFolderAction?: ((action: WorkflowFolderAction) => void) | undefined;
@@ -716,7 +715,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     duplicate: (id) => duplicateNodes([id]),
     resetSize: (id) => resetSize(id),
     beforeChange: () => commit(),
-    canChange: () => !editsBlocked() && !deleted(),
+    canChange: () => !editsBlocked(),
     root: () => root,
     retry: (id) => {
       const step = stepOf(id);
@@ -977,38 +976,22 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       if (!untrack(renaming)) setName(title);
     },
   );
-  const [deleted, setDeleted] = createSignal(false);
   const composerId = createMemo(() => {
     const id = board.selected();
-    return id && !frozen() && !deleted() && !board.isRemoved(id) && kindOf(id) === "image" ? id : null;
+    return id && !frozen() && !board.isRemoved(id) && kindOf(id) === "image" ? id : null;
   });
-  let closeDelete: (() => void) | undefined;
   let workflowMenu: HTMLButtonElement | undefined;
-  const deleteWorkflow = () => {
-    if (deleted()) return;
-    const id = props.workflow.summary.id;
+  const [deleting, setDeleting] = createSignal<{ id: string; title: string }>();
+  const askDelete = (id: string, title: string) => {
     canvas.endTyping();
-    setDeleted(true);
-    closeDelete = showWorkflowDeleteToast(name(), {
-      onUndo: () => {
-        closeDelete = undefined;
-        setDeleted(false);
-        requestAnimationFrame(() => workflowMenu?.focus());
-      },
-      onKeep: () => {
-        closeDelete = undefined;
-        props.onDelete(id).catch(() => {
-          if (props.workflow.summary.id === id) setDeleted(false);
-        });
-      },
-    });
+    setDeleting({ id, title });
   };
-  onCleanup(() => closeDelete?.());
-  createEffect(deleted, (hidden) => {
-    for (const layer of Array.from(root?.children ?? [])) {
-      if (!layer.classList.contains("wfn-none")) layer.toggleAttribute("inert", hidden);
-    }
-  });
+  const deleteWorkflow = () => askDelete(props.workflow.summary.id, name());
+  const confirmDelete = () => {
+    const target = deleting();
+    setDeleting(undefined);
+    if (target) props.onDelete(target.id);
+  };
   const [ui, setUi] = createStore<{
     tool: Tool;
     draw: DrawMode;
@@ -1117,7 +1100,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     untrack(() => props.onGraphChange(next));
   };
   createEffect(
-    () => (editsBlocked() || deleted() ? undefined : graph()),
+    () => (editsBlocked() ? undefined : graph()),
     (next) => {
       if (next) send(next);
     },
@@ -1222,7 +1205,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     }
     const merged = asSaved(mergeWorkflowGraphs(before, graphFromSnapshot(capture()), theirs));
     mergeIn(merged);
-    if (!editsBlocked() && !deleted() && !gesturing()) send(merged);
+    if (!editsBlocked() && !gesturing()) send(merged);
   };
   createEffect(
     () => [resetToken(), props.workflow.graph] as const,
@@ -1230,12 +1213,6 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       if (token === baseToken) untrack(() => takeHostGraph(incoming));
     },
   );
-  const workflowId = createMemo(() => props.workflow.summary.id);
-  createEffect(workflowId, () => {
-    closeDelete?.();
-    setDeleted(false);
-  });
-
   const openId = () => props.workflow.summary.id;
   const serverKey = () => props.server ?? "";
   const listed = (): readonly SwitcherWorkflow[] => {
@@ -1270,6 +1247,10 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     else if (action === "import") importInput?.click();
     else if (action === "delete") deleteWorkflow();
     else if (action !== `open:${openId()}`) props.onSelect(action.slice("open:".length));
+  };
+  const deleteTab = (workflowId: string) => {
+    if (workflowId === openId()) onSwitcher("delete");
+    else askDelete(workflowId, tabItems().find((tab) => tab.id === workflowId)?.title ?? "");
   };
   let importInput: HTMLInputElement | undefined;
   const [importing, setImporting] = createSignal<WorkflowFile>();
@@ -1688,7 +1669,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     }
     return goals;
   };
-  const canTidy = () => !editsBlocked() && !deleted() && live().length > 1;
+  const canTidy = () => !editsBlocked() && live().length > 1;
   const tidyUp = () => {
     if (!canTidy() || tidyGoals) return;
     stopGesture();
@@ -2287,7 +2268,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     return { x: at.x - room.x, y: at.y - room.y };
   };
   const addFiles = (files: readonly StoredFileRow[], from?: WfnPoint) => {
-    if (files.length === 0 || deleted() || frozen() || !allows("asset")) return;
+    if (files.length === 0 || frozen() || !allows("asset")) return;
     const start = rowsStart(files.length, from);
     commit();
     const release = edits.join();
@@ -2334,7 +2315,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
   };
   const insertFiles = (chosen: readonly File[], from?: WfnPoint) => {
     const files = takenFiles(chosen);
-    if (files.length === 0 || deleted() || frozen() || !allows("asset")) return;
+    if (files.length === 0 || frozen() || !allows("asset")) return;
     if (starting()) setBlankFor(openId());
     const start = snapPoint(rowsStart(files.length, from));
     const places = rowPlaces(files.length, start);
@@ -2369,7 +2350,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     if (files.length === 0) return;
     void uploadAll(files).then((stored) => {
       const [first, ...rest] = stored;
-      if (!first || deleted() || frozen() || board.isRemoved(id) || !allows("asset")) return;
+      if (!first || frozen() || board.isRemoved(id) || !allows("asset")) return;
       const box = boxOf(id);
       const entry = groupIndex().get(id);
       const start = box ? rowsRightOf(box, rest.length, entry?.id) : undefined;
@@ -3497,7 +3478,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       const owner =
         active instanceof HTMLElement ? active.closest<HTMLElement>("[data-node-id]")?.dataset.nodeId : undefined;
       const ids = copying ?? (owner ? targets(owner) : group());
-      if (deleted() || !inCanvas(root, active) || (!copying && selectsText())) return;
+      if (!inCanvas(root, active) || (!copying && selectsText())) return;
       if (ids.length === 0 || !event.clipboardData) return;
       const clip = collect(ids);
       if (clip.nodes.length === 0) return;
@@ -3514,7 +3495,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       const pictures = [...(data?.files ?? [])];
       if (pictures.length === 0 || (!inCanvas(root, active) && isEditable(active))) return;
       event.stopPropagation();
-      if (deleted() || editsBlocked() || !allows("asset") || !props.features.uploads) return;
+      if (editsBlocked() || !allows("asset") || !props.features.uploads) return;
       if (isEditable(active) && data?.types.includes("text/plain")) return;
       event.preventDefault();
       const start = pointer ? toWorld(pointer) : undefined;
@@ -3522,7 +3503,6 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     };
     const takesFiles = (event: DragEvent) =>
       event.dataTransfer?.types.includes("Files") === true &&
-      !deleted() &&
       !editsBlocked() &&
       allows("asset") &&
       props.features.uploads === true &&
@@ -3546,7 +3526,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
         pastePictures(event);
         return;
       }
-      if (deleted() || editsBlocked() || !inCanvas(root, document.activeElement)) return;
+      if (editsBlocked() || !inCanvas(root, document.activeElement)) return;
       event.preventDefault();
       pasteNodes(pointer && toWorld(pointer));
     };
@@ -3571,7 +3551,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     };
     const onShortcut = (event: KeyboardEvent) => {
       const active = document.activeElement;
-      if (deleted() || active?.closest(":popover-open") || !inCanvas(root, active)) return;
+      if (active?.closest(":popover-open") || !inCanvas(root, active)) return;
       const editing = isEditable(active);
       const mod = event.metaKey || event.ctrlKey;
       const key = event.key.toLowerCase();
@@ -3712,7 +3692,6 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       <main
         ref={root}
         class="wfn-stage wfn-canvas"
-        data-deleted={deleted() ? "" : undefined}
         data-preview={previewing() ? "" : undefined}
         data-tool={ui.tool}
         data-draw={ui.tool === "draw" ? ui.draw : undefined}
@@ -3721,7 +3700,6 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
         data-composer={composerId() ? "" : undefined}
         aria-label={t("workflow.canvas.label", { name: name() })}
         onPointerDown={(event) => {
-          if (deleted()) return;
           const outside = document.activeElement;
           const pressedInView = event.target instanceof Node && viewport?.contains(event.target) === true;
           if (
@@ -3745,7 +3723,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
           if (!panning && ui.tool === "select") canvas.selectFrom(event.target, event.shiftKey);
         }}
         onFocusIn={(event) => {
-          if (!pressing && !deleted()) canvas.selectFrom(event.target);
+          if (!pressing) canvas.selectFrom(event.target);
         }}
       >
         <ContextMenu.Root modal={false}>
@@ -4281,13 +4259,15 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
             />
           )}
         </Show>
-        <Show when={deleted()}>
-          <WorkflowsEmpty
-            next={nextWorkflowAfterDelete(listed(), openId())}
-            onOpen={(workflowId) => onSwitcher(`open:${workflowId}`)}
-            onCreate={() => onSwitcher("new")}
-          />
-        </Show>
+        <ConfirmDialog
+          open={deleting() !== undefined}
+          initialFocus="cancel"
+          title={t("workflow.canvas.deleteConfirm.title", { name: deleting()?.title ?? "" })}
+          description={t("workflow.canvas.deleteConfirm.body")}
+          confirmLabel={t("workflow.canvas.switcher.delete")}
+          onCancel={() => setDeleting(undefined)}
+          onConfirm={confirmDelete}
+        />
 
         <WorkflowCanvasHeader
           frame={props.frame}
@@ -4301,6 +4281,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
                 onOpen={(workflowId) => onSwitcher(`open:${workflowId}`)}
                 onNew={() => onSwitcher("new")}
                 onRename={renameTab}
+                onDelete={deleteTab}
               />
             </Show>
           }
