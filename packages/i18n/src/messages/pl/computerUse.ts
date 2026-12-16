@@ -4,9 +4,13 @@ import type { messages as source } from "../en/computerUse";
 export const messages = {
   "computerUse.permission.screenRecording.title": "Nagrywanie ekranu",
   "computerUse.permission.screenRecording.description": "Pozwala OpenBot widzieć okna aplikacji.",
+  "computerUse.permission.screenRecording.stillMissing":
+    "Jeśli przełącznik jest już włączony, usuń OpenBot z Nagrywania ekranu i dźwięku systemowego przyciskiem − i dodaj go ponownie. Następnie uruchom ponownie OpenBot.",
   "computerUse.permission.screenRecording.pane": "Nagrywanie ekranu i dźwięku systemowego",
   "computerUse.permission.accessibility.title": "Dostępność",
   "computerUse.permission.accessibility.description": "Pozwala OpenBot klikać i pisać.",
+  "computerUse.permission.accessibility.stillMissing":
+    "Jeśli przełącznik jest już włączony, usuń OpenBot z Dostępności przyciskiem − i dodaj go ponownie.",
   "computerUse.permission.accessibility.pane": "Dostępność",
   "computerUse.error.check": "OpenBot nie mógł sprawdzić Sterowania komputerem.",
   "computerUse.error.openSettings": "OpenBot nie mógł otworzyć Ustawień systemowych.",
