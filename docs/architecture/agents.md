@@ -1174,7 +1174,10 @@ on the backup model, with the work steps of the turn, as after a usage limit, wh
 to switch without asking (#8406, #14512, #22000).
 A timeout before the turn starts does the same for a message in the agent's own chat or in a task: a
 provider that does not answer a session or model setting (`TimeoutError`, such as
-`error.provider.acpSettingsTimedOut`) or a session that does not open. `DrainScheduler` holds that
+`error.provider.acpSettingsTimedOut`) or a new session that does not open
+(`ProviderSessionOpenTimedOutError` for ACP `session/new`, or Codex `thread/start`). An ACP
+`session/load` or `session/resume` that does not open, a Pi or Claude `RequestTimeoutError`, and a
+channel or external chat message still fail as before. `DrainScheduler` holds that
 model as a provider error (`UsageLimitGate.failed`), puts the message back in the queue, and the
 next ready backup runs it. Before, the message failed and the agent stayed on the model that did not
 answer, so each new message failed too. With no ready backup, the message fails with the error as
