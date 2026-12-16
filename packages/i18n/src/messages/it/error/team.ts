@@ -50,6 +50,7 @@ export const messages = {
   "error.team.bindFailed": "Impossibile mettere in ascolto l'API del team.",
   "error.team.signInRequired": "È richiesto l'accesso a OpenBot.",
   "error.team.authenticationRequired": "È necessaria l’autenticazione.",
+  "error.team.invalidRequest": "La richiesta non è valida.",
   "error.team.agentNotFound": "Nessun agente trovato.",
   "error.team.routeNotFound": "Route non trovata.",
   "error.team.requestFailed": "La richiesta è fallita.",
