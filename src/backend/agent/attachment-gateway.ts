@@ -98,7 +98,7 @@ export class AttachmentGateway {
   ) {
     const attachedNames = new Set(
       snapshot.messages
-        .filter((message) => message.turnId === answer.turnId)
+        .filter((message) => message.turnId === answer.turnId && shownInChat(message))
         .flatMap((message) => (message.attachments ?? []).map((attachment) => attachment.name)),
     );
     const sources: GeneratedAttachmentSource[] = [];
