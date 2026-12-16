@@ -330,7 +330,7 @@
   }
 
   .server-settings-invite-email-field {
-    max-width: none;
+    width: 100%;
   }
 
   .server-settings-invite-composer > .ui-button,

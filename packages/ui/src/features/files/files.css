@@ -305,12 +305,26 @@
 
 .storage-cleanup-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--openbot-space-3);
+  gap: var(--openbot-space-2) var(--openbot-space-3);
   padding: var(--openbot-space-2) var(--openbot-space-4);
 }
 
-.storage-cleanup-row .storage-row-meta {
+.storage-cleanup-row > .storage-row-copy {
+  min-width: min(13rem, 100%);
+  flex: 1 1 0;
+}
+
+.storage-cleanup-row > :is(.storage-row-size, .ui-button) {
+  margin-inline-start: auto;
+}
+
+.storage-cleanup-row > .storage-row-size {
+  min-width: 0;
+}
+
+.storage-cleanup-row :is(.storage-row-title, .storage-row-meta) {
   white-space: normal;
 }
 

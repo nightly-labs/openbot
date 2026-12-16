@@ -1,7 +1,22 @@
 .server-audit-controls {
   display: flex;
+  max-width: 100%;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--openbot-space-2);
+}
+
+.server-audit-controls > :not(.server-settings-search) {
+  width: auto;
+  flex: none;
+}
+
+.server-audit-controls > .server-settings-search {
+  min-width: 0;
+  max-width: 188px;
+  flex: 1 1 8rem;
 }
 
 .server-audit-time {
