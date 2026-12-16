@@ -175,6 +175,10 @@
     transform var(--sliding-tabs-duration) var(--sliding-tabs-ease);
 }
 
+.agent-threads-tab.ui-sliding-tabs-trigger[data-outside] {
+  visibility: hidden;
+}
+
 .agent-threads-tab-title {
   min-width: 0;
   overflow: hidden;

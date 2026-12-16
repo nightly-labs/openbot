@@ -102,6 +102,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "Klasör içinde klasör bu bağlantı tarafından desteklenmiyor.",
   "error.team.libraryFoldersUnsupported": "Kitaplık klasörleri bu bağlantı tarafından desteklenmiyor.",
   "error.team.dashboardUnsupported": "Pano bu bağlantı tarafından desteklenmiyor.",
+  "error.team.customWidgetsUnsupported": "Bu bağlantı Ana Ekran widget'larını desteklemiyor.",
   "error.team.dashboardPagesUnsupported": "Pano sayfaları bu bağlantı tarafından desteklenmiyor.",
   "error.team.workflowFoldersUnsupported": "Bu bağlantı iş akışı klasörlerini desteklemiyor.",
   "error.team.agentNotificationLevelsUnsupported":

@@ -51,6 +51,7 @@ const LABEL_MARKER = "__openbot_registered_secret_authorization";
 const MARKERS = new RegExp(`${VALUE_MARKER}|${LABEL_MARKER}`, "gu");
 const registeredSecrets = new Set<string>();
 let registeredSecretPattern: RegExp | null = null;
+let registeredSecretValues: readonly string[] = [];
 let longestSpacedSecret = 0;
 const publicValues = new Set<string>();
 
@@ -115,11 +116,18 @@ function tokenLines(value: string): string[] {
 function rebuildRegisteredSecretPattern(): void {
   const secrets = new Set(registeredSecrets);
   for (const forms of secretGroups.values()) for (const form of forms) secrets.add(form);
-  const alternatives = [...secrets]
-    .sort((left, right) => right.length - left.length)
-    .map((secret) => secret.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
-  registeredSecretPattern = alternatives.length === 0 ? null : new RegExp(alternatives.join("|"), "gu");
+  registeredSecretValues = longestFirst(secrets);
+  registeredSecretPattern = valuePattern(registeredSecretValues);
   longestSpacedSecret = longestSpacedValue(secrets);
+}
+
+function longestFirst(values: Iterable<string>): string[] {
+  return [...values].filter((value) => value.length > 0).sort((left, right) => right.length - left.length);
+}
+
+function valuePattern(longestFirstValues: readonly string[]): RegExp | null {
+  const alternatives = longestFirstValues.map((value) => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
+  return alternatives.length === 0 ? null : new RegExp(alternatives.join("|"), "gu");
 }
 
 export function longestSpacedValue(values: Iterable<string>): number {
@@ -176,11 +184,50 @@ const PERCENT_ESCAPE_BEFORE = /%[0-9A-Fa-f]{2}$/u;
 const SENTENCE_DOTS = /^\.*$/u;
 
 function maskWholeRegisteredSecrets(value: string): string {
-  const pattern = registeredSecretPattern;
+  return maskWholeMatches(value, registeredSecretPattern, registeredSecretValues, "[redacted]");
+}
+
+export function wholeTokenMask(values: Iterable<string>, replacement: string): (text: string) => string {
+  const longestFirstValues = longestFirst(new Set(values));
+  const pattern = valuePattern(longestFirstValues);
+  return (text) => maskWholeMatches(text, pattern, longestFirstValues, replacement);
+}
+
+function maskWholeMatches(
+  value: string,
+  pattern: RegExp | null,
+  longestFirstValues: readonly string[],
+  replacement: string,
+): string {
   if (!pattern) return value;
-  return value.replace(pattern, (secret: string, offset: number) =>
-    isWholeToken(value, offset, offset + secret.length) ? "[redacted]" : secret,
-  );
+  let masked = "";
+  let copied = 0;
+  pattern.lastIndex = 0;
+  for (let match = pattern.exec(value); match; match = pattern.exec(value)) {
+    const start = match.index;
+    const length = wholeValueLengthAt(value, start, longestFirstValues);
+    if (length === 0) {
+      pattern.lastIndex = nextCodePointIndex(value, start);
+      continue;
+    }
+    masked += value.slice(copied, start) + replacement;
+    copied = start + length;
+    pattern.lastIndex = copied;
+  }
+  return copied === 0 ? value : masked + value.slice(copied);
+}
+
+function nextCodePointIndex(value: string, index: number): number {
+  return index + ((value.codePointAt(index) ?? 0) > 0xffff ? 2 : 1);
+}
+
+function wholeValueLengthAt(value: string, start: number, longestFirstValues: readonly string[]): number {
+  for (const candidate of longestFirstValues) {
+    if (value.startsWith(candidate, start) && isWholeToken(value, start, start + candidate.length)) {
+      return candidate.length;
+    }
+  }
+  return 0;
 }
 
 function endsWithPercentEscape(value: string, end: number): boolean {

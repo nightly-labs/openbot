@@ -12,6 +12,8 @@ import {
 } from "@expo/ui/jetpack-compose/modifiers";
 import { createWidget, type WidgetEnvironment, widgetsDirectory } from "expo-widgets";
 import type { ReactElement } from "react";
+import { customWidget } from "./custom-widget-layout.android";
+import { withoutNulls } from "./model/native-widget-props";
 import type { WidgetAgent, WidgetProps, WidgetRoutine } from "./model/widget-props";
 import { WIDGET_NAMES, type WidgetKit } from "./widget-kit.types";
 
@@ -369,4 +371,8 @@ export const nativeWidgets: WidgetKit = {
     if (set.routines) routines.updateSnapshot(set.routines);
   },
   configure() {},
+  updateCustom(props) {
+    customWidget.updateSnapshot(withoutNulls(props));
+  },
+  configureCustom() {},
 };

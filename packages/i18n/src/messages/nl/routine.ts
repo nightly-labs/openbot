@@ -297,6 +297,10 @@ export const messages = {
   "routine.webhook.secretWarning": "Kopieer dit geheim nu. Het wordt niet opnieuw getoond.",
   "routine.webhook.secretHidden": "Verborgen",
   "routine.webhook.copySecret": "Geheim kopiëren",
+  "routine.webhook.secretUrl": "URL met geheim",
+  "routine.webhook.copySecretUrl": "URL met geheim kopiëren",
+  "routine.webhook.secretUrlHint":
+    "Geef deze URL aan een afzender die de OpenBot-handtekening niet kan maken, zoals Tally of Gumroad. Deze accepteert elke JSON-body of een formulierbody.",
   "routine.webhook.regenerateSecret": "Ondertekeningsgeheim opnieuw genereren",
   "routine.webhook.regenerateTitle": "Ondertekeningsgeheim opnieuw genereren?",
   "routine.webhook.regenerateDescription":

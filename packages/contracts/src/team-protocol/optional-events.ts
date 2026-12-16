@@ -20,6 +20,7 @@ import { type ClientBrowserCommandEvent, clientBrowserCommandEvent } from "./cli
 import { type ClientComputerEvent, clientComputerEvent } from "./client-computer-v1";
 import { withAgentTaskDeltaItemType } from "./conversation-delta-item-type-v1";
 import { type CrmEvent, crmEvent } from "./crm-v1";
+import { type CustomWidgetsEvent, customWidgetsEvent } from "./custom-widgets-v1";
 import { type DashboardPagesEvent, dashboardPagesEvent } from "./dashboard-pages-v1";
 import { type DashboardEvent, dashboardEvent } from "./dashboard-v1";
 import {
@@ -87,6 +88,7 @@ export type OptionalTeamEvent =
   | ChannelEvent
   | DashboardEvent
   | DashboardPagesEvent
+  | CustomWidgetsEvent
   | HostAppearanceEvent
   | RemoteChatContentEvent
   | HostRestartEvent
@@ -147,6 +149,7 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     channelEvent(value) ??
     dashboardEvent(value) ??
     dashboardPagesEvent(value) ??
+    customWidgetsEvent(value) ??
     hostAppearanceEvent(value) ??
     remoteChatContentEvent(value) ??
     hostRestartEvent(value) ??

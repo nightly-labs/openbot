@@ -1,5 +1,6 @@
 import { CHAT_VISUAL_ITEM_TYPE_PREFIX } from "@openbot/contracts/chat-visual";
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
+import { CUSTOM_WIDGET_EVENT_ITEM_TYPE_PREFIX } from "@openbot/contracts/custom-widgets";
 import type {
   ConversationFileSearchPage,
   ConversationFileSearchResult,
@@ -62,6 +63,7 @@ export interface ConversationMarkerExclusions {
   excludeRoutineQuietAnswers?: boolean;
   excludeSettingLinks?: boolean;
   excludeDashboardPageEvents?: boolean;
+  excludeCustomWidgetEvents?: boolean;
 }
 
 export interface ConversationPageOptions extends ConversationMarkerExclusions {
@@ -1035,6 +1037,9 @@ export function conversationMarkerSqlFilter(exclusions: ConversationMarkerExclus
     exclusions.excludeSettingLinks ? `AND COALESCE(item_type, '') NOT LIKE '${SETTING_LINK_ITEM_TYPE_PREFIX}%'` : "",
     exclusions.excludeDashboardPageEvents
       ? `AND COALESCE(item_type, '') NOT LIKE '${DASHBOARD_PAGE_EVENT_ITEM_TYPE_PREFIX}%'`
+      : "",
+    exclusions.excludeCustomWidgetEvents
+      ? `AND COALESCE(item_type, '') NOT LIKE '${CUSTOM_WIDGET_EVENT_ITEM_TYPE_PREFIX}%'`
       : "",
   ]
     .filter(Boolean)

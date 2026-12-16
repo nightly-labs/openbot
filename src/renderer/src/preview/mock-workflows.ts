@@ -41,6 +41,7 @@ import {
 import { sourceText } from "@openbot/i18n/source";
 import { nextValidRoutineOccurrence } from "@openbot/team-client/routine-schedule";
 import { workflowMediaCreditsOf, workflowMediaProvidersOf } from "@openbot/team-client/workflow-decoding";
+import { mockWebhookUrlToken } from "./mock-events";
 
 const PREVIEW_HOOKS = "https://hooks.openbot.run/wf";
 
@@ -684,7 +685,7 @@ export function mockWorkflows(
       webhooks.add(`${input.workflowId}/${input.nodeId}`);
       detail.triggers = triggersOf(input.workflowId, detail.graph);
       emit(input.workflowId);
-      return { secret: `whsec_preview_${crypto.randomUUID()}` };
+      return { secret: `whsec_preview_${crypto.randomUUID()}`, urlToken: mockWebhookUrlToken() };
     },
     keepPicture: async (draftId) => draftId,
     mediaProviders: async () =>

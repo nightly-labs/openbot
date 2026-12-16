@@ -112,6 +112,8 @@ import { createConversationSearch } from "../backend/conversation-search";
 import { type CrmHandle, createCrm } from "../backend/crm/crm";
 import { CrmError } from "../backend/crm/crm-handle";
 import { stripeSource } from "../backend/crm/crm-stripe";
+import { CustomWidgetRefresher } from "../backend/custom-widget-refresher";
+import { CUSTOM_WIDGET_PICTURES_FOLDER, CUSTOM_WIDGETS_FILE, CustomWidgetStore } from "../backend/custom-widget-store";
 import { DASHBOARD_PAGES_FILE, DashboardPagesStore } from "../backend/dashboard-pages-store";
 import { DashboardRefresher, dashboardCommandEnvironment } from "../backend/dashboard-refresher";
 import { DASHBOARD_FILE, DashboardStore } from "../backend/dashboard-store";
@@ -407,6 +409,7 @@ import { LocalSkillLibrary } from "./local-skill-library";
 import { localSkillTools } from "./local-skill-tools";
 import { createLoginItem } from "./login-item";
 import { LogoColorService } from "./logo-color-service";
+import { captureMacDisplay } from "./mac-display-capture";
 import type { MacHapticFeedback } from "./mac-haptic-feedback";
 import { macHotkeyHeldByAnotherApp } from "./mac-hotkey-probe";
 import { restartFromInstalledCopy } from "./mac-installed-copy";
@@ -775,6 +778,7 @@ const TEARDOWN_ORDER = {
   crm: 103.75,
   email: 103.8,
   dashboardRefresh: 103.9,
+  customWidgetRefresh: 103.92,
   dashboardPagePublisher: 103.95,
   routineFeed: 104,
   mcpOAuthRedirect: 105,
@@ -1463,6 +1467,12 @@ export async function createApplicationServices({
     displays: () => screen.getAllDisplays(),
     primaryDisplayId: () => screen.getPrimaryDisplay().id,
     getSources: (options) => desktopCapturer.getSources(options),
+    ...(process.platform === "darwin" && {
+      displayImage: (display) => {
+        const pixels = captureMacDisplay(display.id);
+        return pixels && nativeImage.createFromBitmap(pixels.bgra, { width: pixels.width, height: pixels.height });
+      },
+    }),
     ...(process.platform === "linux" &&
       inWaylandSession() && {
         desktopScreenshot: () =>
@@ -1478,7 +1488,7 @@ export async function createApplicationServices({
     heldByAnotherApp: macHotkeyHeldByAnotherApp,
     captureDisplay: (displayId) => {
       computerUsePermissionHelp.closeScreenRecordingHelp();
-      return screenCapturer.capture({ target: "screen", displayId }, "selection");
+      return screenCapturer.captureBitmap(displayId);
     },
     getMainWindow: windows.getMainWindow,
     presentMainWindow: showMainWindow,
@@ -1617,6 +1627,8 @@ export async function createApplicationServices({
             DASHBOARD_FILE,
             DASHBOARD_PAGES_FILE,
             DASHBOARD_PAGE_PUBLISH_FOLDER,
+            CUSTOM_WIDGETS_FILE,
+            CUSTOM_WIDGET_PICTURES_FOLDER,
             WORKFLOW_FOLDERS_FILE,
             SERVER_AUDIT_FILE,
             AGENT_ACCESS_FILE,
@@ -1745,6 +1757,17 @@ export async function createApplicationServices({
   });
   const dashboardService = new DashboardService({ store: dashboard, refresher: dashboardRefresher });
   await runCauseEffect(dashboardPages.initialize());
+  const customWidgets = new CustomWidgetStore(join(workspaceData, CUSTOM_WIDGETS_FILE));
+  await runCauseEffect(customWidgets.initialize());
+  const customWidgetRefresher = new CustomWidgetRefresher({
+    store: customWidgets,
+    context: (agentId) =>
+      agentLaunchPath().pipe(
+        Effect.orElseSucceed(() => null),
+        Effect.map((path) => ({ cwd: store.get(agentId)?.workspacePath, env: dashboardCommandEnvironment(path) })),
+      ),
+  });
+  customWidgets.bindRefresher((widgetId) => customWidgetRefresher.runNow(widgetId));
   const dashboardPagesService = new DashboardPagesService(dashboardPages);
   const dashboardPagePublisher = new DashboardPagePublisher({
     store: dashboardPages,
@@ -2856,6 +2879,7 @@ export async function createApplicationServices({
     libraryFolders: libraryFoldersService.forAgents(),
     dashboard: dashboardService.forAgents(),
     dashboardPages: dashboardPagesService.forAgents(),
+    customWidgets,
     preferredModel: setupState.preferredModel,
     developmentDefaults: appVariant === "dev",
     credentials: {
@@ -3572,14 +3596,20 @@ export async function createApplicationServices({
   workflowFolders.onChanged(() => service.notifyWorkflowFoldersChanged());
   dashboard.onChanged(() => service.notifyDashboardChanged(dashboard.cardCount()));
   dashboardPages.onChanged(() => service.notifyDashboardPagesChanged());
+  customWidgets.onChanged(() => service.notifyCustomWidgetsChanged());
   dashboardPagesService.bindRoutines((agentId) => service.listRoutines(agentId));
   const livingAgentIds = new Set(service.listAgents().map((agent) => agent.id));
   await runCauseEffect(libraryFolders.reconcileAgents(livingAgentIds));
   await runCauseEffect(dashboard.reconcileAgents(livingAgentIds));
   await runCauseEffect(dashboardPages.reconcileAgents(livingAgentIds));
+  await runCauseEffect(customWidgets.reconcileAgents(livingAgentIds));
   dashboardRefresher.start();
   teardown.push(TEARDOWN_ORDER.dashboardRefresh, "the Dashboard updates", () =>
     Effect.runPromise(dashboardRefresher.dispose()),
+  );
+  customWidgetRefresher.start();
+  teardown.push(TEARDOWN_ORDER.customWidgetRefresh, "the Home Screen widget updates", () =>
+    Effect.runPromise(customWidgetRefresher.dispose()),
   );
   await runCauseEffect(
     libraryFolders.reconcileFiles(new Set(mailbox.listStoredFiles().map((stored) => stored.attachment.id))),
@@ -4329,6 +4359,7 @@ export async function createApplicationServices({
     libraryFolders: libraryFoldersService,
     dashboard: dashboardService,
     dashboardPages: dashboardPagesService,
+    customWidgets,
     workflowFolders: workflowFoldersService,
     machine: machineAlerts,
     backgroundProcesses: {

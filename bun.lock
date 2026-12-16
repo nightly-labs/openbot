@@ -537,6 +537,7 @@
     "@norbert_bodziony/bloub@0.7.0": "patches/@norbert_bodziony%2Fbloub@0.7.0.patch",
     "expo-splash-screen@58.0.15": "patches/expo-splash-screen@58.0.15.patch",
     "@bacons/apple-targets@5.0.0": "patches/@bacons%2Fapple-targets@5.0.0.patch",
+    "expo-sharing@58.0.24": "patches/expo-sharing@58.0.24.patch",
     "@modelcontextprotocol/sdk@1.32.1": "patches/@modelcontextprotocol%2Fsdk@1.32.1.patch",
     "@openpanel/react-native@1.5.0": "patches/@openpanel%2Freact-native@1.5.0.patch",
     "@expo/cli@58.1.24": "patches/@expo%2Fcli@58.1.24.patch",

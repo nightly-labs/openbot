@@ -24,13 +24,7 @@ export function ServerOpenBotMcpScreen() {
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
   const available = useMobileWorkspaceSelector((workspace) => workspace.canManageOpenBotMcp(serverId));
   if (!available)
-    return (
-      <ServerUnavailablePage
-        serverId={serverId}
-        permits={(checks) => checks.canManageOpenBotMcp(serverId)}
-        needed="owner"
-      />
-    );
+    return <ServerUnavailablePage serverId={serverId} permits={(checks) => checks.canManageOpenBotMcp(serverId)} />;
   return <IncomingAccess key={serverId} serverId={serverId} />;
 }
 

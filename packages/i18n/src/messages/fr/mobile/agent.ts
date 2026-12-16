@@ -225,6 +225,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "Secret de signature, masqué",
   "mobile.agent.webhook.secretOnce": "Copiez ce secret maintenant. Il ne sera plus affiché.",
   "mobile.agent.webhook.copySecret": "Copier le secret",
+  "mobile.agent.webhook.secretUrl": "URL avec secret",
+  "mobile.agent.webhook.copySecretUrl": "Copier l’URL avec secret",
+  "mobile.agent.webhook.secretUrlHint":
+    "Donnez cette URL à un expéditeur qui ne peut pas créer la signature OpenBot, comme Tally ou Gumroad. Elle accepte tout corps JSON ou un corps de formulaire.",
   "mobile.agent.webhook.copyFailed": "Impossible de copier. Réessayez.",
   "mobile.agent.webhook.rotate": "Régénérer le secret de signature",
   "mobile.agent.webhook.events": "Événements",
@@ -812,8 +816,6 @@ export const messages = {
   "mobile.agent.instructionsFile.loading": "Chargement du fichier d’instructions…",
   "mobile.agent.instructionsFile.unsupported":
     "Cet hôte ne peut pas modifier le fichier d’instructions depuis un appareil distant.",
-  "mobile.agent.edit.offlineBody":
-    "Vous pourrez faire des modifications quand le serveur sera connecté. Vos modifications restent jusqu’à la fermeture de cette fenêtre.",
   "mobile.agent.runtime.modelsFailed": "Impossible de charger les modèles.",
   "mobile.agent.record.changeFailedTitle": "Impossible de modifier la routine",
   "mobile.agent.record.resultDestination.saveFailedTitle": "Impossible de modifier la destination des réponses",

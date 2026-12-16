@@ -383,6 +383,10 @@ export const messages = {
   "routine.webhook.secretWarning": "انسخ هذا السر الآن. لن يظهر مرة أخرى.",
   "routine.webhook.secretHidden": "مخفي",
   "routine.webhook.copySecret": "نسخ السر",
+  "routine.webhook.secretUrl": "الرابط مع السر",
+  "routine.webhook.copySecretUrl": "نسخ الرابط مع السر",
+  "routine.webhook.secretUrlHint":
+    "أعطِ هذا الرابط لمرسل لا يمكنه إنشاء توقيع OpenBot، مثل Tally أو Gumroad. يقبل أي نص JSON أو نص نموذج (form).",
   "routine.webhook.regenerateSecret": "إعادة إنشاء سر التوقيع",
   "routine.webhook.regenerateTitle": "إعادة إنشاء سر التوقيع؟",
   "routine.webhook.regenerateDescription":

@@ -405,6 +405,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "لا يمكن نقل هذا المجلد إلى هناك.",
   "error.backend.dashboardCardLimit": "يمكن أن تحتوي لوحة المعلومات على {limit} بطاقة فقط.",
   "error.backend.dashboardCardGone": "البطاقة غير موجودة أو تمت إزالتها بالفعل.",
+  "error.backend.customWidgetLimit": "يمكن لهذا الخادم الاحتفاظ بـ {limit} من أدوات الشاشة الرئيسية فقط.",
+  "error.backend.customWidgetGone": "الأداة غير موجودة أو أُزيلت بالفعل.",
+  "error.backend.customWidgetPictureGone": "صورة الأداة غير موجودة أو استُبدلت بالفعل.",
   "error.backend.dashboardCardSize": "لا يمكن أن تكون البطاقة بهذا الحجم.",
   "error.backend.dashboardChart": "المخطط في البطاقة غير صالح.",
   "error.backend.dashboardContent": "عنوان البطاقة أو محتواها فارغ أو طويل جدًا.",
@@ -413,6 +416,8 @@ export const messages = {
   "error.backend.dashboardPageGone": "الصفحة غير موجودة أو تمت إزالتها بالفعل.",
   "error.backend.dashboardPagePublishUnavailable": "سجّل الدخول إلى OpenBot لنشر صفحة.",
   "error.backend.dashboardPageContent": "عنوان الصفحة أو نصها فارغ أو طويل جدًا، أو مصادرها أو روتينها غير صالحة.",
+  "error.backend.dashboardPageMasked":
+    "يخفي OpenBot الأسرار عندما يعرض صفحة، وكان سيخفي جزءًا من هذا النص، مثل قيمة حقل اسمه key. غيّر اسم الحقل أو أزل السر، ثم اكتب الصفحة مرة أخرى.",
   "error.backend.workflowFolderLimit": "يمكن أن يحتوي الخادم على {limit} من مجلدات مسارات العمل كحد أقصى.",
   "error.backend.workflowFolderPlacementLimit": "توجد مسارات عمل كثيرة جدًا في المجلدات.",
   "error.backend.sectionNameDuplicate": "يجب أن تكون أسماء الأقسام فريدة.",

@@ -72,6 +72,16 @@
   margin-bottom: var(--openbot-space-1);
 }
 
+.vault-toolbar > .ui-sliding-tabs {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.vault-toolbar > .ui-sliding-tabs > * {
+  flex-shrink: 0;
+}
+
 .vault-count {
   margin-inline-start: var(--openbot-space-1-5);
   color: var(--openbot-text-muted);

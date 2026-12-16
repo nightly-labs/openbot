@@ -10,7 +10,7 @@ import {
   oneOf,
   string,
 } from "./admin-wire";
-import { routineOwner, routineTrigger, routineTriggerInput } from "./events-v1";
+import { routineOwner, routineTrigger, routineTriggerInput, webhookUrlToken } from "./events-v1";
 
 export const ROUTINE_RECOVERY_CAPABILITY = "routine-recovery-v1";
 
@@ -89,7 +89,7 @@ export const ROUTINE_RECOVERY_CODECS: ReadonlyMap<string, OptionalRouteCodec> = 
         },
         { id: identifier, limitPolicy, missedPolicy },
       ),
-      fields({ routine, secret: nullable(string(1_024)) }),
+      fields({ routine, secret: nullable(string(1_024)) }, { urlToken: webhookUrlToken }),
     ),
   ],
   [

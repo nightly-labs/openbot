@@ -5,6 +5,7 @@ import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import type { AgentExportFile } from "@/features/workspace/model/workspace-types";
 import { readFileBase64, readFileBase64Part, readFileBytes } from "@/shared/lib/read-file-base64";
+import { inShareSheetTurn } from "@/shared/lib/share-sheet-turn";
 import { currentText } from "@/shared/lib/text";
 
 const ZIP_TYPES = ["application/zip", "application/x-zip-compressed", "application/octet-stream"];
@@ -54,9 +55,11 @@ export function keepTransferFile(download: RemoteFileUpload): { uri: string; rel
 export async function shareTransferFile(uri: string): Promise<void> {
   const { t } = currentText();
   if (!(await Sharing.isAvailableAsync())) throw new Error(t("mobile.server.transfer.sharingUnavailable"));
-  await Sharing.shareAsync(uri, {
-    mimeType: "application/zip",
-    UTI: "public.zip-archive",
-    dialogTitle: t("mobile.server.transfer.export"),
-  });
+  await inShareSheetTurn(() =>
+    Sharing.shareAsync(uri, {
+      mimeType: "application/zip",
+      UTI: "public.zip-archive",
+      dialogTitle: t("mobile.server.transfer.export"),
+    }),
+  );
 }
