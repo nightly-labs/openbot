@@ -184,6 +184,7 @@ import {
   getStorageUsage,
   listHostBackgroundProcesses,
   listHostedSites,
+  manageOpenBotMcp,
   requestHostRestart,
   setHostAgentAccess,
   setHostAgentMemoryLimit,
@@ -4471,7 +4472,21 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         providerEnvironment={{ calls: hostProviderEnvironmentCalls }}
                         hostModelVisibility={{ calls: hostModelVisibilityCalls }}
                         hostDefaultProvider={{ calls: providerAdmin.hostDefaultProviderCalls }}
-                        agentAccess={{ calls: hostAgentAccessCalls, listAgents: () => workspace.listShownAgents() }}
+                        agentAccess={{
+                          calls: hostAgentAccessCalls,
+                          listAgents: () => workspace.listShownAgents(),
+                          folders: () => workspace.state.sidebarLayout,
+                        }}
+                        linkServers={servers}
+                        openbotMcp={{
+                          listAgents: () => workspace.listShownAgents(),
+                          manageOpenBotMcp: (input, serverId) =>
+                            runTeamEffect(
+                              manageOpenBotMcp(hostRequest(serverId), input).pipe(
+                                Effect.mapError((error) => error.cause),
+                              ),
+                            ),
+                        }}
                         serverAudit={{ calls: hostServerAuditCalls, listAgents: () => workspace.listShownAgents() }}
                         agentDefaults={{
                           calls: hostAgentDefaultsCalls,
@@ -4946,12 +4961,28 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     await workspace.runtime.setAvatar(agentId, image);
                     await workspace.refresh();
                   }}
-                  onSendMessage={async (text, attachments, replyTo, target, clientMessageId, voiceRecordingDraftId) => {
+                  onSendMessage={async (
+                    text,
+                    attachments,
+                    replyTo,
+                    target,
+                    clientMessageId,
+                    voiceRecordingDraftId,
+                    spoken,
+                  ) => {
                     requestWebNotificationPermission();
                     const id = target?.agentId ?? workspace.state.selectedId;
                     if (!id || (target && target.serverId !== server()?.id))
                       return { error: t("webClient.error.checkConversation") };
-                    return workspace.send(id, text, attachments, replyTo, clientMessageId, voiceRecordingDraftId);
+                    return workspace.send(
+                      id,
+                      text,
+                      attachments,
+                      replyTo,
+                      clientMessageId,
+                      voiceRecordingDraftId,
+                      spoken,
+                    );
                   }}
                   onMarkRead={workspace.markRead}
                   onMarkUnread={markUnreadFrom()}

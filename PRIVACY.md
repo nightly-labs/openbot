@@ -252,6 +252,50 @@ Channel history keeps its existing membership and task checks. Messaging history
 current link. The full conversation stays in local SQLite storage. No history text is sent to the
 account service or analytics by these tools.
 
+## Incoming MCP connections
+
+The [OpenBot MCP server](docs/openbot-mcp.md) is off by default. The owner or an admin selects the agents,
+actions and resources that each app or peer can use. The listener runs on loopback. If you
+configure [remote access](docs/openbot-mcp-remote.md), the HTTPS proxy can see requests,
+credentials, responses and files. Only use a proxy that you trust. When you accept an invitation,
+the host contacts the address in the link and saves a disabled MCP connection with a bearer token.
+
+The receiving host saves private token and grant files in your OpenBot profile. Apps running as
+your OS user can read them. It keeps up to 200 activity entries with time, client name, action
+and outcome. It keeps request hashes and task receipts to prevent duplicate work. The host sends the API
+key to the owner or admin who creates a connection. Settings can copy the key to
+the clipboard. Anyone who has the key can use its permissions immediately, including
+changes to data. API keys and peer credentials stay valid until the owner or an admin revokes them.
+Later requests for the connection list do not return the key.
+
+The host stores messages and attachments as it does for other agent tasks. The agent's provider
+processes the input. Depending on the grant, an app can get replies, files, chat messages,
+memories, channel history, records, agent settings and member information. It can keep or forward
+what it gets. A grant with delegation can also send work to another host. OpenBot masks known
+secrets in text responses. Only share files that you have checked. A file can contain private
+information that text filters cannot detect.
+
+The MCP listener does not send task content to the account service. Actions use the same services
+as the corresponding OpenBot features, including external providers and the account directory.
+Revocation blocks subsequent calls and queued task starts. It cannot recall data already sent,
+stop active work or undo changes or schedules that the client made.
+
+### Server links
+
+The owner or an admin can link two servers of the same account in Server Settings → MCP access. Each linked
+server gets a grant for the other server, for all of its agents that are not hidden, also agents with
+Full access or Computer Use and agents added later, and for all MCP actions except delegation. Each
+server also saves an MCP connection to the other server for its own agents. A linked server can read
+and change what that grant allows: tasks, files, chats, memories, channels, records, agent settings
+and member information.
+
+To call a linked server, the calling server asks the account service for a short-lived ticket. It
+sends its host ID, its host credential and the ID of the other server. The account service checks
+that one account owns both servers and returns the ticket and the other server's public key. It does
+not get or store the calls. The servers connect through Signal with WebRTC, as other Team API
+clients do, and encrypt the calls end to end. Signal sees the same connection metadata as for
+other connections. Unlinking removes the grants and connections on both servers that are online.
+
 ## Local scripts
 
 Local scripts is off by default for each agent. When enabled, scripts that run as the same OS user

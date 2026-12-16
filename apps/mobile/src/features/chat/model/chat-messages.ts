@@ -1,8 +1,9 @@
 import type { AgentProviderId, AgentProviderRef } from "@openbot/contracts/agent-providers";
 import { chatVisualReply } from "@openbot/contracts/chat-visual";
 import {
+  claudeAsideNotesWithLaterNote,
+  isChatProgressItemId,
   isNarrationItemId,
-  isProgressBubbleItemId,
   liftsVisualBlock,
   narrationKey,
   showsNarration,
@@ -317,14 +318,17 @@ export interface ProgressUpdates {
   provider: (agentId: string | undefined) => AgentProviderRef | undefined;
 }
 
+const NO_ASIDE_NOTES: ReadonlySet<string> = new Set();
+
 function shownProgressUpdate(
   message: ConversationMessage,
   provider: AgentProviderRef | undefined,
   shown: Set<string>,
+  asidesWithLaterNote: ReadonlySet<string>,
 ): boolean {
   return (
     message.status !== "streaming" &&
-    isProgressBubbleItemId(message.id, provider) &&
+    isChatProgressItemId(message.id, provider, asidesWithLaterNote) &&
     showsNarration(message.text, shown)
   );
 }
@@ -339,9 +343,10 @@ function shownUpdate(
   progressUpdates: ProgressUpdates | undefined,
   provider: AgentProviderRef | undefined,
   shown: Set<string>,
+  asidesWithLaterNote: ReadonlySet<string> = NO_ASIDE_NOTES,
 ): boolean {
   return (
-    (progressUpdates !== undefined && shownProgressUpdate(message, provider, shown)) ||
+    (progressUpdates !== undefined && shownProgressUpdate(message, provider, shown, asidesWithLaterNote)) ||
     shownVisualUpdate(message, shown)
   );
 }
@@ -753,6 +758,9 @@ export function projectChatMessages(
   const quietAnswers = quietAnswersByRun(sorted);
   const answered = answerTimes(sorted);
   const shownNotes = turnShownNotes(sorted);
+  const asidesWithLaterNote = progressUpdates
+    ? claudeAsideNotesWithLaterNote(sorted.map((message) => message.id))
+    : NO_ASIDE_NOTES;
   const replacedIds = replacedConversationPlans(
     sorted.map((message) => ({
       id: message.id,
@@ -878,7 +886,13 @@ export function projectChatMessages(
       }
       const update =
         beforeAnswer(message, answered) &&
-        shownUpdate(message, progressUpdates, progressUpdates?.provider(undefined), shownNotes(key));
+        shownUpdate(
+          message,
+          progressUpdates,
+          progressUpdates?.provider(undefined),
+          shownNotes(key),
+          asidesWithLaterNote,
+        );
       thinking.steps.push({
         id: message.id,
         text: cleanAgentMessageText(message.text),

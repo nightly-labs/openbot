@@ -1833,7 +1833,7 @@ Each step is a separate PR. Each production switch needs the developer's approva
   provider (`test:host-d1-write-company-sign-in`), not in workerd and not with a real provider.
 - The `RemoteControlPlane` and `HostState` wiring of the gate was tested only with the local D1
   adapter and a fake object context (`test:host-d1-write-rcp-wiring`), not in workerd. The workerd
-  tests of `HostState` (`test:host-state-object`, `test:host-state-sessions`) run in CI.
+  tests of `HostState` (`test:host-state-object`, `test:host-state-sessions`) are manual checks.
 - The number of host rows in production, and so the time of the first backfill. This step did not
   query a production D1.
 - The numbers in [Main D1 load](#main-d1-load) come from the engine code and the local E2E test,

@@ -238,8 +238,8 @@ export function createEmailView(
     }),
     (current) => {
       if (current.loading || current.composing) return;
-      if (current.selectedKey !== null && current.keys.includes(current.selectedKey)) return;
-      model.preview(current.keys[0] ?? null);
+      if (current.selectedKey === null || current.keys.includes(current.selectedKey)) return;
+      model.preview(null);
     },
   );
 
@@ -278,18 +278,28 @@ export function createEmailView(
   const toggleStar = (item: EmailListItem) => model.setFlags(item.key, { flagged: !item.starred });
   const toggleTag = (item: EmailListItem, tagId: string) => model.setTag(item.key, tagId, !item.tagIds.includes(tagId));
 
+  const openItem = () => data.threads.find((item) => item.key === data.selectedKey);
+  const placeHolds = (place: EmailPlace, item: EmailListItem) => {
+    if (place.kind === "folder") return item.accountId === place.accountId && item.folderPath === place.path;
+    if (place.kind === "tag") return item.tagIds.includes(place.tagId);
+    return false;
+  };
   const setPlace = (place: EmailPlace) => {
+    const open = openItem();
     setState((draft) => {
       draft.searching = false;
       draft.composing = false;
       draft.sender = null;
     });
+    if (!isPlace(place) && !(open && placeHolds(place, open))) model.preview(null);
     model.setPlace(place);
   };
   const setScope = (accountId: string) => {
+    const open = openItem();
     setState((draft) => {
       draft.sender = null;
     });
+    if (open && open.accountId !== accountId) model.preview(null);
     model.setAccountScope(accountId);
   };
   const setFilter = (filter: EmailFilter) =>

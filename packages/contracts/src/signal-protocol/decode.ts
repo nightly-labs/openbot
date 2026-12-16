@@ -23,6 +23,7 @@ import {
   TELEGRAM_UPDATE_BYTES_LIMIT,
   type TelegramCallResult,
 } from "./telegram-route";
+import type { RemoteClientRole } from "./ticket";
 import { decodeWatchRelayHttpRequest } from "./watch-relay";
 import {
   isWebhookSignatureFormat,
@@ -89,7 +90,7 @@ export function decodeSignalServerMessage(value: unknown): SignalServerMessage |
         sessionId: identifier(value.sessionId),
         userId: identifier(value.userId),
         membershipId: identifier(value.membershipId),
-        role: memberRole(value.role),
+        role: clientRole(value.role),
         sessionExpiresAt: timestamp(value.sessionExpiresAt),
         resumed: flag(value.resumed),
         ...(value.teamRelay === true ? { teamRelay: true } : {}),
@@ -343,8 +344,8 @@ function channel(value: unknown): SignalChannel {
   return value;
 }
 
-function memberRole(value: unknown): "owner" | "admin" | "member" {
-  if (value !== "owner" && value !== "admin" && value !== "member") invalid();
+function clientRole(value: unknown): RemoteClientRole {
+  if (value !== "owner" && value !== "admin" && value !== "member" && value !== "peer") invalid();
   return value;
 }
 

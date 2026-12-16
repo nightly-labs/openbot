@@ -6,6 +6,7 @@ import {
   isFillerAnswer,
   isNoUpdateAnswer,
   isNoUpdateToolCall,
+  isRoutineNoUpdateLookalike,
   isTextAnswer,
   keptQuietAnswer,
   quietNarration,
@@ -355,6 +356,9 @@ function routineTurnAnswers(
     let routine: boolean | undefined;
     let requestsOnly = true;
     let markers = 0;
+    let lookalikes = 0;
+    let lookalikeFillers = 0;
+    let routineOnly = true;
     let reported = false;
     let filler = false;
     let replied = true;
@@ -386,12 +390,16 @@ function routineTurnAnswers(
               (delivery.sender.kind === "routine" && input.quietRoutineDelivery(delivery.id)) ||
               continuesQuietRun);
           requestsOnly &&= delivery !== undefined && teammateRequest(delivery);
+          routineOnly &&= delivery?.sender.kind === "routine";
           replied &&= delivery !== undefined && input.requestReplied?.(delivery.id) === true;
           if (delivery?.status === "completed" && delivery.error !== null) failureReported = true;
         }
         if (item.type === "agentMessage" && typeof item.text === "string" && item.text && item.phase !== "commentary") {
           if (isNoUpdateAnswer(item.text)) markers += 1;
-          else if (isFillerAnswer(item.text)) filler = true;
+          else if (isRoutineNoUpdateLookalike(item.text)) {
+            lookalikes += 1;
+            if (isFillerAnswer(item.text)) lookalikeFillers += 1;
+          } else if (isFillerAnswer(item.text)) filler = true;
           else reported = true;
         }
         if (generatedMediaKind(item)) imageGenerated = true;
@@ -403,6 +411,8 @@ function routineTurnAnswers(
       afterIndex = last.itemIndex;
     }
     if (!routine || (needsNoUpdate && !noUpdateCalled)) return "none";
+    if (!routineOnly && lookalikeFillers > 0) filler = true;
+    if (!routineOnly && lookalikes > lookalikeFillers) reported = true;
     if (failureReported) return "answered";
     if (noUpdateCalled) return imageGenerated ? "image" : requestsOnly && replied && filler ? "replied" : "quiet";
     if (requestsOnly)
@@ -411,7 +421,7 @@ function routineTurnAnswers(
         : filler
           ? "replied"
           : "quiet";
-    return markers > 0 && !reported && !filler && !imageGenerated ? "quiet" : "answered";
+    return markers + lookalikes > 0 && !reported && !filler && !imageGenerated ? "quiet" : "answered";
   });
 }
 

@@ -331,8 +331,6 @@
 }
 
 .context-compaction-marker .chat-action-marker-content {
-  flex-wrap: wrap;
-  justify-content: center;
   min-width: 0;
   white-space: normal;
 }

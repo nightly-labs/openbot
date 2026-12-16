@@ -270,6 +270,8 @@ import {
   organizeLibraryToolSchema,
 } from "./library-folder-tools";
 import type { MailboxSync } from "./mailbox-sync";
+import { delegateMcpTask } from "./mcp-delegation";
+import { isMcpTaskSender } from "./mcp-task-access";
 import {
   type AgentMcpServers,
   findAgentMcpTool,
@@ -914,6 +916,20 @@ export class OpenBotToolRouter {
           if (!isDynamicToolCall(request.params)) throw new Error("Invalid dynamic tool request.");
           let params = this.#asSubagentParent(request.params);
           const fromSubagent = params.threadId !== request.params.threadId;
+          const caller = this.#conversation.agentForThread(params.threadId);
+          const mcpSender = caller && this.#turnRequesters(caller, params.turnId).find(isMcpTaskSender);
+          if (caller && mcpSender) {
+            const call = params.tool === "tool_call" ? resolveDeferredTool(params, client.provider) : params;
+            const delegated =
+              call && this.#mcpServers && !fromSubagent
+                ? yield* delegateMcpTask(this.#store, this.#mailbox, this.#mcpServers, caller, mcpSender, call).pipe(
+                    Effect.orElseSucceed(() => null),
+                  )
+                : null;
+            if (!request.signal?.aborted && client.running)
+              client.respond(request.id, delegated ?? openBotToolFailure(sourceText("error.agent.toolRequestInvalid")));
+            return;
+          }
           if (params.namespace === "openbot") {
             const { threadId } = params;
             const invalid = (text = sourceText("error.agent.toolRequestInvalid")) => {
