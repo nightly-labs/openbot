@@ -612,7 +612,7 @@ try {
   });
 
   await step(
-    "access: view reads the queue only, chat runs and clears it, manage is needed to change the mode, none sees nothing",
+    "access: view reads the queue only, chat runs and clears it, manage is needed to change the mode, Stop all skips runs of other agents, none sees nothing",
     async () => {
       const viewWorkflow = await workflow("Viewer", approvalGraph(setup.viewer));
       const chatWorkflow = await workflow("Chatter", approvalGraph(setup.chatter));
@@ -667,6 +667,27 @@ try {
       assert.equal(cleared.cleared, 1);
       const stopped = await ok(WORKFLOWS_CONCURRENCY_ROUTES.stopAllRuns, member, { workflowId: chatWorkflow });
       assert.equal(stopped.stopped, 1);
+      const mixed = await runCauseEffect(
+        current().workflows.create({ title: "Mixed", graph: approvalGraph(setup.closed) }),
+      );
+      const mixedWorkflow = mixed.summary.id;
+      await ok(WORKFLOWS_CONCURRENCY_ROUTES.setConcurrency, owner, {
+        workflowId: mixedWorkflow,
+        mode: "parallel",
+        limit: 3,
+      });
+      await deliver(mixedWorkflow, "mixed-1", "Order #1");
+      await runCauseEffect(
+        current().workflows.saveGraph({
+          workflowId: mixedWorkflow,
+          baseRevision: mixed.revision,
+          graph: approvalGraph(setup.chatter),
+        }),
+      );
+      await deliver(mixedWorkflow, "mixed-2", "Order #2");
+      const mixedStopped = await ok(WORKFLOWS_CONCURRENCY_ROUTES.stopAllRuns, member, { workflowId: mixedWorkflow });
+      assert.equal(mixedStopped.stopped, 1, "Stop all stopped a run of an agent that the member cannot use.");
+      assert.deepEqual((await runsView(owner, mixedWorkflow)).open, ["Order #1"]);
       const closedRefusals = [
         await refused(
           WORKFLOWS_CONCURRENCY_ROUTES.queue,
@@ -687,7 +708,12 @@ try {
         (await runCauseEffect(current().workflows.queue({ workflowId: closedWorkflow, limit: 10 }))).total,
         1,
       );
-      return { viewRefusals, chat: { cleared: cleared.cleared, stopped: stopped.stopped }, closedRefusals };
+      return {
+        viewRefusals,
+        chat: { cleared: cleared.cleared, stopped: stopped.stopped },
+        mixed: { stopped: mixedStopped.stopped },
+        closedRefusals,
+      };
     },
   );
 

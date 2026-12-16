@@ -26,7 +26,6 @@ const MAX_ITEM_LENGTH = 200;
 
 function trimItem(text: string): string {
   const flat = text.replace(/\s+/gu, " ").trim();
-  if (!flat) return "Trigger event";
   return flat.length <= MAX_ITEM_LENGTH ? flat : `${flat.slice(0, MAX_ITEM_LENGTH - 1)}…`;
 }
 

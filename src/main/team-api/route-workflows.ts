@@ -1,4 +1,5 @@
 import {
+  agentAccessRank,
   WORKFLOW_MEDIA_CATALOG_V1_ASPECTS,
   type WorkflowDetail,
   type WorkflowGraph,
@@ -445,7 +446,10 @@ export async function routeWorkflows(
   if (path === WORKFLOWS_CONCURRENCY_ROUTES.stopAllRuns) {
     const workflowId = stringField(body, "workflowId");
     await usableDetail(workflowId, "chat");
-    return json(200, await run(workflows.stopAllRuns(workflowId)));
+    const mayStop = (agentIds: readonly string[]) =>
+      visibleAgents(agentIds, listed()) &&
+      agentIds.every((agentId) => agentAccessRank(context.agentLevel(agentId)) >= agentAccessRank("chat"));
+    return json(200, await run(workflows.stopAllRuns(workflowId, mayStop)));
   }
   if (path === WORKFLOWS_PORTABLE_ROUTES.export && files) {
     const detail = await usableDetail(stringField(body, "workflowId"), "manage");

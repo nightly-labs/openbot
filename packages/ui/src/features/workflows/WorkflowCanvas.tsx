@@ -4328,7 +4328,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
           olderRuns={props.runs.nextBefore !== null}
           onLoadOlderRuns={props.onLoadOlderRuns}
           queued={queuedItems()}
-          queuedTotal={waitingEvents()}
+          queuedTotal={props.runs.queued === undefined ? 0 : waitingEvents()}
           concurrency={concurrencySetting()}
           concurrencySupported={concurrencySupported()}
           canRun={canRun()}

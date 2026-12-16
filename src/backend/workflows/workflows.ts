@@ -174,7 +174,7 @@ import {
 import { REPEATABLE_GITHUB_ACTIONS, type WorkflowGitHubApi } from "./workflow-github-api";
 import type { WaitingGitHubDelivery, WorkflowGitHubStore } from "./workflow-github-store";
 import { nodeTimezone } from "./workflow-graph";
-import { publicQueuedEvent, type QueuedTriggerSource } from "./workflow-queue-store";
+import { publicQueuedEvent, type QueuedTriggerSource, type StoredQueuedEvent } from "./workflow-queue-store";
 import {
   isOpenRun,
   isOpenStep,
@@ -441,7 +441,10 @@ interface WorkflowsShape {
   runQueued(input: RunWorkflowQueuedInput): Effect.Effect<WorkflowRunDetail, WorkflowFailed>;
   removeQueued(input: RemoveWorkflowQueuedInput): Effect.Effect<boolean, WorkflowFailed>;
   clearQueue(workflowId: string): Effect.Effect<WorkflowQueueClearResult, WorkflowFailed>;
-  stopAllRuns(workflowId: string): Effect.Effect<WorkflowStopAllRunsResult, WorkflowFailed>;
+  stopAllRuns(
+    workflowId: string,
+    mayStop?: (agentIds: readonly string[]) => boolean,
+  ): Effect.Effect<WorkflowStopAllRunsResult, WorkflowFailed>;
   remove(workflowId: string): Effect.Effect<void, WorkflowFailed>;
   saveGraph(input: SaveWorkflowGraphInput, agentId?: string): Effect.Effect<WorkflowSaveResult, WorkflowFailed>;
   versions(workflowId: string): Effect.Effect<WorkflowVersion[], WorkflowFailed>;
@@ -2038,7 +2041,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
             origin: (node) => ({
               source: "discord",
               dedupKey: mention.messageId,
-              item: compactLabel(mention.text) ?? `Discord · ${mention.authorName}`,
+              item: compactLabel(mention.text) ?? compactLabel(mention.authorName) ?? "",
               idempotencyKey: `discord:${node.id}:${mention.messageId}`,
               payload: workflowDiscordPayload(node.id, mention),
             }),
@@ -2056,7 +2059,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
             origin: (node) => ({
               source: "telegram",
               dedupKey: `${mention.connectionId}:${mention.messageId}`,
-              item: compactLabel(mention.text) ?? `Telegram · ${mention.authorName}`,
+              item: compactLabel(mention.text) ?? compactLabel(mention.authorName) ?? "",
               idempotencyKey: `telegram:${node.id}:${mention.connectionId}:${mention.messageId}`,
               payload: workflowTelegramPayload(node.id, mention),
             }),
@@ -2074,7 +2077,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
             origin: (node) => ({
               source: "slack",
               dedupKey: `${mention.channelId}:${mention.messageId}`,
-              item: compactLabel(mention.text) ?? `Slack · ${mention.authorName}`,
+              item: compactLabel(mention.text) ?? compactLabel(mention.authorName) ?? "",
               idempotencyKey: `slack:${node.id}:${mention.channelId}:${mention.messageId}`,
               payload: workflowSlackPayload(node.id, mention),
             }),
@@ -2122,7 +2125,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
             origin: (node) => ({
               source: "email",
               dedupKey: `${arrival.accountId}:${key}`,
-              item: compactLabel(arrival.subject) ?? compactLabel(arrival.from.name || arrival.from.address) ?? "Email",
+              item: compactLabel(arrival.subject) ?? compactLabel(arrival.from.name || arrival.from.address) ?? "",
               idempotencyKey: `email:${node.id}:${arrival.accountId}:${key}`,
               payload: workflowEmailPayload(node.id, arrival, mail),
             }),
@@ -2196,45 +2199,84 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           return null;
         });
 
+        const beginQueued = (detail: WorkflowDetail, trigger: WorkflowNode, entry: StoredQueuedEvent) =>
+          Effect.gen(function* () {
+            const started = yield* begin(
+              detail,
+              trigger,
+              {
+                source: entry.source,
+                scheduledFor: null,
+                idempotencyKey: `${entry.source}:${entry.nodeId}:${entry.dedupKey}`,
+                payload: entry.payload,
+              },
+              (run) => {
+                runs.queue.remove(entry.workflowId, entry.id);
+                if (entry.source === "webhook")
+                  runs.addWebhookReceipt({
+                    workflowId: entry.workflowId,
+                    nodeId: entry.nodeId,
+                    deliveryId: entry.dedupKey,
+                    receivedAt: entry.receivedAt,
+                    status: "started",
+                    reason: null,
+                    runId: run.id,
+                  });
+              },
+            );
+            if (!started.created) yield* attempt(() => runs.queue.remove(entry.workflowId, entry.id));
+            return started;
+          });
+
         const draining = new Set<string>();
+        const drainQueuedEvents = Effect.fn("Workflows.drainQueuedEvents")(function* (
+          workflowId: string,
+        ): Effect.fn.Return<void, WorkflowFailed> {
+          for (;;) {
+            const detail = yield* attempt(() => store.detail(workflowId));
+            if (!detail || detail.summary.paused) return;
+            const free = runLimit(detail.summary) - (yield* attempt(() => openRunCount(workflowId)));
+            if (free <= 0) return;
+            const next = yield* attempt(() => runs.queue.peekNext(workflowId, free));
+            if (next.length === 0) return;
+            for (const entry of next) {
+              const trigger = detail.graph.nodes.find((node) => node.id === entry.nodeId && node.kind === "trigger");
+              if (!trigger) {
+                yield* attempt(() => runs.queue.remove(workflowId, entry.id));
+                changed(workflowId);
+                continue;
+              }
+              const started = yield* beginQueued(detail, trigger, entry).pipe(Effect.result);
+              if (Result.isFailure(started)) {
+                if (!(started.failure.cause instanceof WorkflowStoreError)) return yield* started.failure;
+                logger.warn("A queued workflow trigger event did not start a run.", {
+                  workflowId,
+                  nodeId: entry.nodeId,
+                  queueId: entry.id,
+                  cause: String(started.failure.cause),
+                });
+                yield* attempt(() => runs.queue.remove(workflowId, entry.id));
+              }
+              changed(workflowId);
+            }
+          }
+        });
         const drainTriggerQueue: (workflowId: string) => Effect.Effect<void> = Effect.fn("Workflows.drainTriggerQueue")(
           function* (workflowId: string): Effect.fn.Return<void> {
             if (draining.has(workflowId)) return;
             draining.add(workflowId);
             try {
-              for (;;) {
-                const detail = store.detail(workflowId);
-                if (!detail || detail.summary.paused) return;
-                const free = runLimit(detail.summary) - openRunCount(workflowId);
-                if (free <= 0) return;
-                const next = runs.queue.peekNext(workflowId, free);
-                if (next.length === 0) return;
-                for (const entry of next) {
-                  const trigger = detail.graph.nodes.find(
-                    (node) => node.id === entry.nodeId && node.kind === "trigger",
-                  );
-                  runs.queue.remove(workflowId, entry.id);
-                  if (!trigger) {
-                    changed(workflowId);
-                    continue;
-                  }
-                  const started = yield* begin(detail, trigger, {
-                    source: entry.source,
-                    scheduledFor: null,
-                    idempotencyKey: `${entry.source}:${entry.nodeId}:${entry.dedupKey}`,
-                    payload: entry.payload,
-                  }).pipe(Effect.result);
-                  if (Result.isFailure(started)) {
-                    logger.warn("A queued workflow trigger event did not start a run.", {
+              yield* drainQueuedEvents(workflowId).pipe(
+                Effect.catch((failure) =>
+                  Effect.sync(() => {
+                    logger.warn("The workflow trigger queue stopped. The waiting events stay in line.", {
                       workflowId,
-                      nodeId: entry.nodeId,
-                      queueId: entry.id,
-                      cause: String(started.failure.cause),
+                      cause: String(failure.cause),
                     });
-                  }
-                  changed(workflowId);
-                }
-              }
+                    changed(workflowId);
+                  }),
+                ),
+              );
             } finally {
               draining.delete(workflowId);
             }
@@ -2692,6 +2734,8 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
                   (node) => node.id === waiting.nodeId && node.kind === "trigger",
                 );
                 if (!trigger) return yield* refuse("missing", sourceText("error.workflow.nodeMissing"));
+                if (yield* attempt(() => github.runOpen(input.workflowId, waiting.item)))
+                  return yield* refuse("refused", sourceText("error.workflow.githubItemBusy"));
                 const started = yield* beginGitHub(detail, trigger, waiting, (created) =>
                   github.endWaiting(waiting, { runId: created.id }),
                 );
@@ -2703,17 +2747,11 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
               if (!entry) return yield* refuse("missing", sourceText("error.workflow.queuedMissing"));
               const trigger = detail.graph.nodes.find((node) => node.id === entry.nodeId && node.kind === "trigger");
               if (!trigger) {
-                runs.queue.remove(input.workflowId, entry.id);
+                yield* attempt(() => runs.queue.remove(input.workflowId, entry.id));
                 changed(input.workflowId);
                 return yield* refuse("missing", sourceText("error.workflow.nodeMissing"));
               }
-              const started = yield* begin(detail, trigger, {
-                source: entry.source,
-                scheduledFor: null,
-                idempotencyKey: `${entry.source}:${entry.nodeId}:${entry.dedupKey}`,
-                payload: entry.payload,
-              });
-              runs.queue.remove(input.workflowId, entry.id);
+              const started = yield* beginQueued(detail, trigger, entry);
               changed(input.workflowId);
               return runDetail(started.run);
             }),
@@ -2754,11 +2792,20 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           );
         });
 
-        const stopAllRuns = Effect.fn("Workflows.stopAllRuns")(function* (workflowId: string) {
+        const stopAllRuns = Effect.fn("Workflows.stopAllRuns")(function* (
+          workflowId: string,
+          mayStop: (agentIds: readonly string[]) => boolean = () => true,
+        ) {
           return yield* locked(
             Effect.gen(function* () {
               yield* attempt(() => detailOf(workflowId));
-              const open = runs.openRuns().filter((candidate) => candidate.workflowId === workflowId);
+              const open = yield* attempt(() =>
+                runs
+                  .openRuns()
+                  .filter(
+                    (candidate) => candidate.workflowId === workflowId && mayStop(graphAgentIds(candidate.graph)),
+                  ),
+              );
               for (const candidate of open) yield* stopRunNow(candidate);
               return { stopped: open.length };
             }),
@@ -2943,7 +2990,7 @@ function compactLabel(text: string | null | undefined): string | undefined {
 }
 
 function webhookItemLabel(event: ReceivedWebhookEvent): string {
-  return compactLabel(event.eventType) ?? "Webhook event";
+  return compactLabel(event.eventType) ?? "";
 }
 
 function itemFromPayload(source: WorkflowRunSource, payload: string | null): string | undefined {

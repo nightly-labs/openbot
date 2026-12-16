@@ -7,8 +7,9 @@ import {
   type WorkflowQueuePage,
   type WorkflowRun,
   type WorkflowRunDetail,
+  type WorkflowRunSource,
 } from "@openbot/contracts/ipc";
-import type { AppFormat, AppTranslate } from "@openbot/i18n";
+import type { AppFormat, AppTextKey, AppTranslate } from "@openbot/i18n";
 import {
   ArrowLeft,
   Button,
@@ -36,6 +37,21 @@ import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { useText } from "../../text";
 import { timeLabel } from "./WorkflowCanvasHud";
+
+const QUEUED_SOURCE_LABEL: Record<WorkflowRunSource, AppTextKey> = {
+  manual: "workflow.trigger.type.manual",
+  schedule: "workflow.trigger.type.schedule",
+  webhook: "workflow.trigger.type.webhook",
+  github: "workflow.trigger.type.github",
+  discord: "workflow.trigger.type.discord",
+  telegram: "workflow.trigger.type.telegram",
+  slack: "workflow.trigger.type.slack",
+  email: "workflow.trigger.type.email",
+};
+
+function queuedItemLabel(t: AppTranslate, entry: WorkflowQueuedEvent): string {
+  return entry.item || t(QUEUED_SOURCE_LABEL[entry.source]);
+}
 
 type DrawerView = "runs" | "options";
 type StatusFilter = "all" | "approval" | "failed";
@@ -331,7 +347,7 @@ export function WorkflowRunsDrawer(props: WorkflowRunsDrawerProps) {
       const remote = searchedQueue();
       if (remote) return remote.items;
       return combinedQueue().filter(
-        (entry) => entry.item.toLowerCase().includes(q) || entry.source.toLowerCase().includes(q),
+        (entry) => queuedItemLabel(t, entry).toLowerCase().includes(q) || entry.source.toLowerCase().includes(q),
       );
     }
     return combinedQueue();
@@ -833,7 +849,7 @@ export function WorkflowRunsDrawer(props: WorkflowRunsDrawerProps) {
                                       <Hourglass class="wfn-runs-icon-idle" />
                                       <Play class="wfn-runs-icon-hover" />
                                     </span>
-                                    <span class="wfn-runs-row-item">{item.item}</span>
+                                    <span class="wfn-runs-row-item">{queuedItemLabel(t, item)}</span>
                                     <Show when={first()}>
                                       <span class="wfn-runs-pill-next">{t("workflow.runs.next")}</span>
                                     </Show>
@@ -847,7 +863,7 @@ export function WorkflowRunsDrawer(props: WorkflowRunsDrawerProps) {
                                   <Show when={props.onRemoveQueued}>
                                     {(removeQueued) => (
                                       <IconButton
-                                        label={t("workflow.runs.removeQueued", { item: item.item })}
+                                        label={t("workflow.runs.removeQueued", { item: queuedItemLabel(t, item) })}
                                         variant="ghost"
                                         size="icon-xs"
                                         class="wfn-runs-row-action"
