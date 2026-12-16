@@ -122,6 +122,8 @@ export function ScheduleView(props: ScheduleViewProps) {
   });
   let range = rangeAround(Date.now() - 7 * DAY, Date.now() + 7 * DAY);
   let generation = 0;
+  let refreshing = false;
+  let refreshAgain = false;
 
   async function load(background = false): Promise<void> {
     const request = ++generation;
@@ -143,6 +145,22 @@ export function ScheduleView(props: ScheduleViewProps) {
       setState((draft) => {
         draft.phase = "error";
       });
+    }
+  }
+
+  async function refresh(): Promise<void> {
+    if (refreshing) {
+      refreshAgain = true;
+      return;
+    }
+    refreshing = true;
+    try {
+      do {
+        refreshAgain = false;
+        await load(true);
+      } while (refreshAgain);
+    } finally {
+      refreshing = false;
     }
   }
 
@@ -215,7 +233,7 @@ export function ScheduleView(props: ScheduleViewProps) {
         draft.calendar = null;
       });
       void load();
-      const unsubscribe = props.source.onStale(serverId, () => void load(true));
+      const unsubscribe = props.source.onStale(serverId, () => void refresh());
       return () => {
         generation++;
         unsubscribe();
@@ -232,7 +250,7 @@ export function ScheduleView(props: ScheduleViewProps) {
     return ports
       ? scheduleRoutineCreate(
           ports,
-          () => void load(true),
+          () => void refresh(),
           () => actionToast.warning(t("routine.settings.runInSaveFailed")),
         )
       : undefined;
