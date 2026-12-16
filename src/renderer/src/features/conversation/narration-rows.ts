@@ -1,5 +1,7 @@
 import type { AgentProviderRef } from "@openbot/contracts/agent-providers";
 import {
+  claudeAsideNotesWithLaterNote,
+  isChatProgressItemId,
   isNarrationItemId,
   isProgressBubbleItemId,
   type NarrationItem,
@@ -13,14 +15,20 @@ export type NarrationItemFilter = (
   item: NarrationItem,
   provider: AgentProviderRef | undefined,
   lifted: ReadonlySet<string>,
+  asidesWithLaterNote: ReadonlySet<string>,
 ) => boolean;
 
 const progressNote: NarrationItemFilter = (item, provider) => isProgressBubbleItemId(item.id, provider);
 
 export const visualUpdate: NarrationItemFilter = (item, _provider, lifted) => lifted.has(item.id);
 
-export const progressOrVisualUpdate: NarrationItemFilter = (item, provider, lifted) =>
-  progressNote(item, provider, lifted) || visualUpdate(item, provider, lifted);
+export const progressOrVisualUpdate: NarrationItemFilter = (item, provider, lifted, asidesWithLaterNote) =>
+  progressNote(item, provider, lifted, asidesWithLaterNote) ||
+  visualUpdate(item, provider, lifted, asidesWithLaterNote);
+
+export const chatProgressOrVisualUpdate: NarrationItemFilter = (item, provider, lifted, asidesWithLaterNote) =>
+  isChatProgressItemId(item.id, provider, asidesWithLaterNote) ||
+  visualUpdate(item, provider, lifted, asidesWithLaterNote);
 
 export function narrationRows(
   thinking: AgentMessage,
@@ -33,11 +41,12 @@ export function narrationRows(
   const answer = thinking.turnId === undefined ? undefined : answers?.get(thinking.turnId);
   const shown = new Set<string>(answer?.texts);
   const lifted = answers === undefined ? new Set<string>() : liftedVisualIds(thinking, answer);
+  const asidesWithLaterNote = claudeAsideNotesWithLaterNote(thinking.itemIds ?? []);
   for (const [index, body] of items.entries()) {
     const id = thinking.itemIds?.[index];
     if (!id) continue;
     const item = { id, text: body, streaming: thinking.itemStreaming?.[index] === true };
-    if (!shownItem(item, provider, lifted) || !showsNarration(body, shown)) continue;
+    if (!shownItem(item, provider, lifted, asidesWithLaterNote) || !showsNarration(body, shown)) continue;
     const createdAt = thinking.itemCreatedAt?.[index];
     rows.push({
       id,
@@ -81,7 +90,7 @@ export function naturalThreadRows(
   provider: AgentProviderRef | undefined,
   held: (message: AgentMessage) => boolean,
 ): AgentMessage[] {
-  return threadRows(messages, provider, progressOrVisualUpdate).filter((message) => !held(message));
+  return threadRows(messages, provider, chatProgressOrVisualUpdate).filter((message) => !held(message));
 }
 
 export function classicThreadRows(
