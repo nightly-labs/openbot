@@ -13,7 +13,7 @@ import {
   oneOf,
   string,
 } from "./admin-wire";
-import { routineSchedule, routineTime } from "./events-v1";
+import { routineSchedule, routineTime, webhookUrlToken } from "./events-v1";
 import type { TeamProtocolV2Json } from "./webrtc-framing";
 
 export const WORKFLOWS_CAPABILITY = "workflows-v1";
@@ -259,6 +259,9 @@ export const WORKFLOWS_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map
   [WORKFLOWS_ROUTES.run, adminRoute(fields({ runId: identifier }), runDetail)],
   [
     WORKFLOWS_ROUTES.rotateWebhookSecret,
-    adminRoute(fields({ workflowId: identifier, nodeId: identifier }), fields({ secret })),
+    adminRoute(
+      fields({ workflowId: identifier, nodeId: identifier }),
+      fields({ secret }, { urlToken: webhookUrlToken }),
+    ),
   ],
 ]);

@@ -101,6 +101,7 @@ export const messages = {
   "mobile.workflow.webhook.newSecret": "新しいシークレットを作成",
   "mobile.workflow.webhook.secretTitle": "Webhook のシークレット",
   "mobile.workflow.webhook.copySecret": "コピー",
+  "mobile.workflow.webhook.copySecretUrl": "URL をコピー",
   "mobile.workflow.webhook.secretFailed": "シークレットを作成できませんでした",
   "mobile.workflow.output.notify": "通知",
   "mobile.workflow.output.channel": "メッセージの送信先",

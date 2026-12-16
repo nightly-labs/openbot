@@ -213,6 +213,8 @@ export const messages = {
   "chat.marker.marketplaceSuggestion": "הציע אפליקציה מהחנות",
   "chat.marker.settingLink": "הציג הגדרה",
   "chat.marker.dashboardPage": "הציג דף בלוח המחוונים",
+  "chat.marker.customWidgetCreated": "נוצר הווידג׳ט {name} למסך הבית. פתחו את OpenBot בטלפון כדי להוסיף אותו.",
+  "chat.marker.customWidgetUpdated": "הווידג׳ט {name} למסך הבית השתנה. הטלפון מציג את השינוי.",
   "chat.dashboardPage.created": "דף חדש בלוח המחוונים",
   "chat.dashboardPage.updated": "דף מעודכן בלוח המחוונים",
   "chat.dashboardPage.shown": "דף בלוח המחוונים",

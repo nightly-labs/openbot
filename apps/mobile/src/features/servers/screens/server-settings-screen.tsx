@@ -15,15 +15,13 @@ import {
   ServerConnectionSection,
   ServerDataSections,
   ServerGeneralSection,
-  ServerKeySettings,
+  ServerKeyChangedRow,
+  ServerKeyRow,
   ServerPeopleSection,
+  useServerKeyRowShown,
+  useServerListReload,
 } from "@/features/servers/screens/server-settings-sections";
-import {
-  SettingsContent,
-  SettingsNote,
-  SettingsRow,
-  SettingsSection,
-} from "@/features/settings/components/settings-content";
+import { SettingsContent, SettingsNote, SettingsRow } from "@/features/settings/components/settings-content";
 import { IDENTITY_PICTURE_SIZE, SettingsIdentityHeader } from "@/features/settings/components/settings-identity-header";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import {
@@ -31,7 +29,7 @@ import {
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
 import { useLiveServerRecovery } from "@/features/workspace/context/server-recovery-countdown";
-import type { MobileServer } from "@/features/workspace/model/workspace-types";
+import type { MobileServer, MobileWorkspaceContextValue } from "@/features/workspace/model/workspace-types";
 import { SaveError } from "@/shared/components/save-error";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { haptics } from "@/shared/lib/haptics";
@@ -57,6 +55,13 @@ export function ServerSettingsScreen() {
 
 function ServerSettingsHome({ server }: { server: MobileServer }) {
   const hostedServerIds = useOwnerHostedServerIds(server);
+  const otherVisible = useMobileWorkspaceSelector((workspace) =>
+    workspace.servers.some((item) => item.id !== server.id && !item.hidden),
+  );
+  const localKind = useMobileWorkspaceSelector((workspace) => workspace.localServerKind(server.id));
+  const exit = serverExit(server, localKind, hostedServerIds);
+  const keyShown = useServerKeyRowShown(server.id);
+  useServerListReload();
   return (
     <SettingsContent>
       {canAdministerServer(server.role) ? <ServerIdentityForm server={server} /> : <ServerHeader server={server} />}
@@ -64,10 +69,12 @@ function ServerSettingsHome({ server }: { server: MobileServer }) {
       <ServerPeopleSection server={server} />
       <ServerAiSection serverId={server.id} />
       <ServerDataSections serverId={server.id} />
-      <ServerConnectionSection server={server} hostedServerIds={hostedServerIds} />
-      <ServerVisibilitySection server={server} />
-      <ServerExitSection server={server} hostedServerIds={hostedServerIds} />
-      <ServerKeySettings server={server} />
+      <ServerConnectionSection server={server} hostedServerIds={hostedServerIds}>
+        {server.hidden === true || otherVisible ? <ServerVisibilityRow server={server} /> : null}
+        {server.keyChangedAt === undefined ? null : <ServerKeyChangedRow keyChangedAt={server.keyChangedAt} />}
+        {keyShown ? <ServerKeyRow server={server} /> : null}
+        {exit ? <ServerExitRow server={server} exit={exit} /> : null}
+      </ServerConnectionSection>
     </SettingsContent>
   );
 }
@@ -94,151 +101,102 @@ function ServerStatusLine({ server }: { server: MobileServer }) {
   );
 }
 
-function ServerVisibilitySection({ server }: { server: MobileServer }) {
+type ServerExit = "leave" | "delete" | "remove";
+
+function serverExit(
+  server: MobileServer,
+  localKind: ReturnType<MobileWorkspaceContextValue["localServerKind"]>,
+  hostedServerIds: ReadonlySet<string> | null,
+): ServerExit | null {
+  if (server.role !== "owner") return "leave";
+  if (localKind === "onComputer") return "delete";
+  return hostedServerIds && !hostedServerIds.has(server.id) ? "remove" : null;
+}
+
+function ServerVisibilityRow({ server }: { server: MobileServer }) {
   const { t } = useText();
-  const otherVisible = useMobileWorkspaceSelector((workspace) =>
-    workspace.servers.some((item) => item.id !== server.id && !item.hidden),
-  );
   const { setServerHidden } = useMobileWorkspaceActions();
   const { busy, perform } = useLockedAction();
   const hidden = server.hidden === true;
-  if (!hidden && !otherVisible) return null;
   return (
-    <SettingsSection>
-      <SettingsRow
-        leading={<RowIcon icon={hidden ? Eye : EyeOff} tone="accent" />}
-        disclosure={false}
-        disabled={busy}
-        onPress={() =>
-          void perform(
-            () => setServerHidden(server.id, !hidden),
-            (caught) =>
-              reportServerFailure(
-                caught,
-                hidden ? "mobile.server.drawer.showFailed" : "mobile.server.drawer.hideFailed",
-                server.name,
-              ),
-          )
-        }
-      >
-        <Typography.Paragraph className="text-accent">
-          {hidden ? t("mobile.server.settings.show") : t("mobile.server.settings.hide")}
-        </Typography.Paragraph>
-      </SettingsRow>
-    </SettingsSection>
+    <SettingsRow
+      leading={<RowIcon icon={hidden ? Eye : EyeOff} tone="accent" />}
+      disclosure={false}
+      disabled={busy}
+      onPress={() =>
+        void perform(
+          () => setServerHidden(server.id, !hidden),
+          (caught) =>
+            reportServerFailure(
+              caught,
+              hidden ? "mobile.server.drawer.showFailed" : "mobile.server.drawer.hideFailed",
+              server.name,
+            ),
+        )
+      }
+    >
+      <Typography.Paragraph className="text-accent">
+        {hidden ? t("mobile.server.settings.show") : t("mobile.server.settings.hide")}
+      </Typography.Paragraph>
+    </SettingsRow>
   );
 }
 
-function ServerExitSection({
-  server,
-  hostedServerIds,
-}: {
-  server: MobileServer;
-  hostedServerIds: ReadonlySet<string> | null;
-}) {
+const SERVER_EXIT = {
+  leave: {
+    icon: LogOut,
+    title: "mobile.server.settings.leaveTitle",
+    body: "mobile.server.settings.leaveBody",
+    label: "mobile.server.settings.leave",
+    failure: "mobile.server.drawer.leaveFailed",
+  },
+  delete: {
+    icon: Trash2,
+    title: "mobile.server.settings.deleteTitle",
+    body: "mobile.server.settings.deleteBody",
+    label: "mobile.server.settings.delete",
+    failure: "mobile.server.drawer.deleteFailed",
+  },
+  remove: {
+    icon: Trash2,
+    title: "mobile.server.settings.removeTitle",
+    body: "mobile.server.settings.removeBody",
+    label: "mobile.server.settings.remove",
+    failure: "mobile.server.drawer.removeFailed",
+  },
+} as const;
+
+function ServerExitRow({ server, exit }: { server: MobileServer; exit: ServerExit }) {
   const { t } = useText();
   const { leaveServer, removeServer, deleteLocalServer } = useMobileWorkspaceActions();
-  const serverId = server.id;
-  const localKind = useMobileWorkspaceSelector((workspace) => workspace.localServerKind(serverId));
   const { busy, perform } = useLockedAction();
-  if (server.role !== "owner")
-    return (
-      <SettingsSection>
-        <SettingsRow
-          leading={<RowIcon icon={LogOut} tone="danger" />}
-          disclosure={false}
-          disabled={busy}
-          onPress={() =>
-            showConfirmSheet(
-              t("mobile.server.settings.leaveTitle", { name: server.name }),
-              t("mobile.server.settings.leaveBody"),
-              [
-                { text: t("common.cancel"), style: "cancel" },
-                {
-                  text: t("mobile.server.settings.leave"),
-                  style: "destructive",
-                  onPress: () =>
-                    void perform(
-                      async () => {
-                        await leaveServer(serverId);
-                        router.dismiss();
-                      },
-                      (caught) => reportServerFailure(caught, "mobile.server.drawer.leaveFailed", server.name),
-                    ),
-                },
-              ],
-            )
-          }
-        >
-          <Typography.Paragraph className="text-danger-text">{t("mobile.server.settings.leave")}</Typography.Paragraph>
-        </SettingsRow>
-      </SettingsSection>
-    );
-  if (localKind === "onComputer")
-    return (
-      <SettingsSection>
-        <SettingsRow
-          leading={<RowIcon icon={Trash2} tone="danger" />}
-          disclosure={false}
-          disabled={busy}
-          onPress={() =>
-            showConfirmSheet(
-              t("mobile.server.settings.deleteTitle", { name: server.name }),
-              t("mobile.server.settings.deleteBody"),
-              [
-                { text: t("common.cancel"), style: "cancel" },
-                {
-                  text: t("mobile.server.settings.delete"),
-                  style: "destructive",
-                  onPress: () =>
-                    void perform(
-                      async () => {
-                        await deleteLocalServer(serverId);
-                        router.dismiss();
-                      },
-                      (caught) => reportServerFailure(caught, "mobile.server.drawer.deleteFailed", server.name),
-                    ),
-                },
-              ],
-            )
-          }
-        >
-          <Typography.Paragraph className="text-danger-text">{t("mobile.server.settings.delete")}</Typography.Paragraph>
-        </SettingsRow>
-      </SettingsSection>
-    );
-  if (!hostedServerIds || hostedServerIds.has(serverId)) return null;
+  const text = SERVER_EXIT[exit];
+  const run = { leave: leaveServer, delete: deleteLocalServer, remove: removeServer }[exit];
   return (
-    <SettingsSection>
-      <SettingsRow
-        leading={<RowIcon icon={Trash2} tone="danger" />}
-        disclosure={false}
-        disabled={busy}
-        onPress={() =>
-          showConfirmSheet(
-            t("mobile.server.settings.removeTitle", { name: server.name }),
-            t("mobile.server.settings.removeBody"),
-            [
-              { text: t("common.cancel"), style: "cancel" },
-              {
-                text: t("mobile.server.settings.remove"),
-                style: "destructive",
-                onPress: () =>
-                  void perform(
-                    async () => {
-                      await removeServer(serverId);
-                      router.dismiss();
-                    },
-                    (caught) => reportServerFailure(caught, "mobile.server.drawer.removeFailed", server.name),
-                  ),
-              },
-            ],
-          )
-        }
-      >
-        <Typography.Paragraph className="text-danger-text">{t("mobile.server.settings.remove")}</Typography.Paragraph>
-      </SettingsRow>
-    </SettingsSection>
+    <SettingsRow
+      leading={<RowIcon icon={text.icon} tone="danger" />}
+      disclosure={false}
+      disabled={busy}
+      onPress={() =>
+        showConfirmSheet(t(text.title, { name: server.name }), t(text.body), [
+          { text: t("common.cancel"), style: "cancel" },
+          {
+            text: t(text.label),
+            style: "destructive",
+            onPress: () =>
+              void perform(
+                async () => {
+                  await run(server.id);
+                  router.dismiss();
+                },
+                (caught) => reportServerFailure(caught, text.failure, server.name),
+              ),
+          },
+        ])
+      }
+    >
+      <Typography.Paragraph className="text-danger-text">{t(text.label)}</Typography.Paragraph>
+    </SettingsRow>
   );
 }
 

@@ -96,6 +96,7 @@ export const messages = {
   "mobile.workflow.webhook.newSecret": "生成新密钥",
   "mobile.workflow.webhook.secretTitle": "Webhook 密钥",
   "mobile.workflow.webhook.copySecret": "复制",
+  "mobile.workflow.webhook.copySecretUrl": "复制 URL",
   "mobile.workflow.webhook.secretFailed": "无法生成密钥",
   "mobile.workflow.output.notify": "通知",
   "mobile.workflow.output.channel": "消息渠道",

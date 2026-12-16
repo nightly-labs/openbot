@@ -181,6 +181,7 @@ export type ChatActionMarkerModel =
   | { kind: "setting-link"; settingId: SettingLinkId; timestamp: string }
   | { kind: "google-apps-stop"; stop: GoogleAppsStop; app: GoogleApp; timestamp: string }
   | { kind: "dashboard-page"; action: DashboardPageEventAction; pageId: string; title: string; timestamp: string }
+  | { kind: "custom-widget"; action: "created" | "updated"; name: string; timestamp: string }
   | (SkillSuggestionEvent & { kind: "skill-suggestion"; timestamp: string })
   | { kind: "mcp-sign-in"; mcpServerId: string; timestamp: string }
   | { kind: "server-install"; name: string | null; expiresAt: number; timestamp: string }

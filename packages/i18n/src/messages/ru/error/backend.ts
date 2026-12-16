@@ -433,6 +433,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "Эту папку нельзя туда переместить.",
   "error.backend.dashboardCardLimit": "На Панели может быть только {limit} карточек.",
   "error.backend.dashboardCardGone": "Карточка не существует или уже удалена.",
+  "error.backend.customWidgetLimit": "Лимит виджетов экрана «Домой» на этом сервере: {limit}.",
+  "error.backend.customWidgetGone": "Виджет не существует или уже удалён.",
+  "error.backend.customWidgetPictureGone": "Изображение виджета не существует или уже заменено.",
   "error.backend.dashboardCardSize": "Карточка не может быть такого размера.",
   "error.backend.dashboardChart": "Диаграмма на карточке недопустима.",
   "error.backend.dashboardContent": "Заголовок или содержимое карточки пустые или слишком длинные.",
@@ -442,6 +445,8 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "Войдите в OpenBot, чтобы опубликовать страницу.",
   "error.backend.dashboardPageContent":
     "Заголовок или текст страницы пустые или слишком длинные, или её источники или рутина недопустимы.",
+  "error.backend.dashboardPageMasked":
+    "OpenBot скрывает секреты, когда показывает страницу, и скрыл бы часть этого текста, например значение поля с именем key. Переименуйте поле или удалите секрет, затем запишите страницу снова.",
   "error.backend.workflowFolderLimit": "На сервере может быть не более {limit} папок рабочих процессов.",
   "error.backend.workflowFolderPlacementLimit": "В папках слишком много рабочих процессов.",
   "error.backend.sectionNameDuplicate": "Каждое название раздела должно быть уникальным.",

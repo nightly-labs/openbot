@@ -9,7 +9,7 @@ import {
   type SpeechLanguage,
   type SpeechVoice,
 } from "@openbot/contracts/ipc";
-import { speechLanguageOf } from "@openbot/contracts/speech-language";
+import { speechLanguageOf, writtenInNorwegian } from "@openbot/contracts/speech-language";
 import { speechTextFromMarkdown } from "@openbot/contracts/speech-text";
 import { toast } from "@openbot/ui";
 import { currentText } from "@openbot/ui/text";
@@ -537,10 +537,16 @@ function speechInput(markdown: string, fallback: SpeechLanguage, voice?: SpeechV
   if (!text) return undefined;
   const spoken = voice ? { voice } : {};
   const language = speechLanguageOf(text, fallback);
+  if (language === "da" && cloudSpeechFindsLanguage() && writtenInNorwegian(text))
+    return { text, language: null, ...spoken };
   if (language) return { text, language, ...spoken };
   if (voiceServer()?.routes.speech) return { text, language: fallback, ...spoken };
   if (speechModelFindsLanguage()) return { text, language: null, ...spoken };
   return undefined;
+}
+
+function cloudSpeechFindsLanguage(): boolean {
+  return !voiceServer()?.routes.speech && speechModelFindsLanguage();
 }
 
 async function speak(
