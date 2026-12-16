@@ -936,7 +936,8 @@
     "expo-router@58.0.35": "patches/expo-router@58.0.35.patch",
     "expo-speech-recognition@58.2.0": "patches/expo-speech-recognition@58.2.0.patch",
     "expo-network@58.0.6": "patches/expo-network@58.0.6.patch",
-    "@norbert_bodziony/bloub@0.7.0": "patches/@norbert_bodziony%2Fbloub@0.7.0.patch"
+    "@norbert_bodziony/bloub@0.7.0": "patches/@norbert_bodziony%2Fbloub@0.7.0.patch",
+    "expo-sharing@58.0.24": "patches/expo-sharing@58.0.24.patch"
   },
   "trustedDependencies": [
     "electron-winstaller",
