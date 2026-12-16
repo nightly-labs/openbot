@@ -970,6 +970,71 @@ try {
       !events.some((event) => event.type === "turn-completed" && event.turnId === quietFailedRun.delivery.turnId),
     { failedTurns, failedThread },
   );
+  const lookalikeRun = async (name: string, answer: string) => {
+    const routine = createRoutine(checker.id, name, `Check quietly. <<ANSWER${answer}ANSWER>>`);
+    const { run, delivery } = await settledRun(
+      name,
+      await runCauseEffect(
+        agents.runRoutineFromAutomation({ agentId: checker.id, routineId: routine.id, payload: "" }),
+      ),
+    );
+    const thread = routineThread(routine.id);
+    const rows = thread
+      ? agents
+          .readTask(checker.id, thread.id)
+          .messages.filter((message) => message.turnId === delivery.turnId && message.author === "assistant")
+      : [];
+    return {
+      answer,
+      status: run.status,
+      shown: shownAnswers(routine.id, delivery.turnId),
+      folded: rows.filter((message) => message.itemType === ROUTINE_QUIET_ANSWER_ITEM_TYPE).map(({ text }) => text),
+      routineTurns: routineTurns(delivery.turnId).length,
+    };
+  };
+  const lookalikes = [];
+  for (const answer of [
+    "[NO_UPDATE]",
+    "(NO UPDATE)",
+    "[[]]",
+    "`no-update`",
+    "[NO_UPDATES]",
+    "NO_REPLY",
+    "<!-- routine_no_update -->",
+    "routine_no_update",
+  ])
+    lookalikes.push(await lookalikeRun(`Lookalike ${answer}`, answer));
+  pass(
+    "A quiet script run that answers only a no-update lookalike folds the answer and sends no routine turn",
+    lookalikes.every(
+      (outcome) =>
+        outcome.status === "succeeded" &&
+        outcome.shown?.length === 0 &&
+        outcome.folded.length === 1 &&
+        outcome.folded[0] === outcome.answer &&
+        outcome.routineTurns === 0,
+    ),
+    lookalikes,
+  );
+  const reports = [];
+  for (const answer of [
+    "⚠️",
+    "No reply.",
+    "Silent",
+    "(Silent run failed: disk full)",
+    "No updates to the backup since 09:00.",
+  ])
+    reports.push(await lookalikeRun(`Report ${answer}`, answer));
+  pass(
+    "A quiet script run that answers a short real report still shows it",
+    reports.every(
+      (outcome) =>
+        outcome.status === "succeeded" &&
+        outcome.shown?.includes(outcome.answer) === true &&
+        outcome.routineTurns === 1,
+    ),
+    reports,
+  );
   const sideTask = await runCauseEffect(agents.startTask({ agentId: checker.id, text: "Hello from a side thread." }));
   const sideTurn = await waitFor("the side thread turn", () =>
     events.find((event) => event.type === "thread-turn-completed" && event.taskId === sideTask.id),
