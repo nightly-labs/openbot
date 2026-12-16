@@ -438,6 +438,7 @@ const TAKEOVER_TAB_OF_OTHER_CHAT =
   "This chat cannot use this tab. Open the page in this chat with open, then call this tool with the new tabId.";
 const TAKEOVER_LOGIN_CHECK_LIMIT_MS = 15_000;
 const USER_ANSWER_LIMIT_MS = 10 * 60_000;
+const TAKEOVER_RECOVERY_LIMIT_MS = 30_000;
 const DETACHED_QUESTION_RESTART_HOLD_MS = 24 * 60 * 60_000;
 const CLOSED_QUESTION_CHAT_LIMIT = 200;
 const CLOSED_QUESTIONS_PER_CHAT = 5;
@@ -639,6 +640,7 @@ interface PendingBrowserTakeover {
   vaultNotSaved?: true;
   secureInputFailed?: string;
   pageReloaded?: true;
+  recovering?: true;
   params: DynamicToolCallParams;
   request: BrowserTakeoverRequest;
   resolve: (result: DynamicToolResult) => void;
@@ -694,6 +696,7 @@ export interface AttentionBrowserHost {
   beginTakeover(tabId: string): Effect.Effect<boolean, BrowserOperationError>;
   endTakeover(tabId: string, completed?: boolean): void;
   takeoverSignInArrived?(tabId: string): boolean;
+  takeoverRecovery?(tabId: string): Effect.Effect<boolean> | undefined;
 }
 
 type AttentionConversation = Pick<
@@ -787,6 +790,7 @@ export class AttentionRegistry {
   readonly #fileChangeTargets = new WeakMap<AgentClient, FileChangeTargets>();
   readonly #takeovers = new Map<RequestId, PendingBrowserTakeover>();
   readonly #heldTakeoverResults = new Map<string, HeldTakeoverResult>();
+  readonly #recoveringTakeovers = new Map<string, { turnId: string; done: Deferred.Deferred<void> }>();
   readonly #heldOwnerAnswers = new Map<string, HeldOwnerAnswer>();
   readonly #handedOverCalls = new Set<RequestId>();
   readonly #loginChecks = new Map<string, { threadId: string; turnId: string; origin: string; pending?: boolean }>();
@@ -1971,6 +1975,17 @@ export class AttentionRegistry {
     if (!this.#browser.toolCanUseTab({ ...params, threadId: publicThreadId, ownerAgentId: agentId }, tabId))
       return browserTakeoverError(TAKEOVER_TAB_OF_OTHER_CHAT);
     const heldKey = heldTakeoverKey(tabId, threadId);
+    const recovering = this.#recoveringTakeovers.get(heldKey);
+    if (recovering?.turnId === turnId) {
+      const recovered = yield* Deferred.await(recovering.done).pipe(
+        Effect.as(true),
+        Effect.timeoutOrElse({
+          duration: request.answerBeforeMs ?? TAKEOVER_RECOVERY_LIMIT_MS,
+          orElse: () => Effect.succeed(false),
+        }),
+      );
+      if (!recovered) return browserTakeoverWaitingResult(params.tool, tabId);
+    }
     const held = this.#heldTakeoverResults.get(heldKey);
     if (held) {
       this.#heldTakeoverResults.delete(heldKey);
@@ -2180,7 +2195,8 @@ export class AttentionRegistry {
   }
 
   #detachBrowserTakeover(requestId: RequestId, pending: PendingBrowserTakeover): void {
-    if (this.#takeovers.get(requestId) !== pending || pending.detached || pending.released) return;
+    if ((this.#takeovers.get(requestId) !== pending && !pending.recovering) || pending.detached || pending.released)
+      return;
     const answerCall = pending.resolve;
     const { threadId, turnId, tool } = pending.params;
     const { tabId } = pending.request;
@@ -3464,8 +3480,10 @@ export class AttentionRegistry {
       pending.memberCompleted === true &&
       pending.request.reason === "sign-in-blocked" &&
       !signInMissing;
+    let recovery: Effect.Effect<boolean> | undefined;
     if (![...this.#takeovers.values()].some((candidate) => candidate.request.tabId === pending.request.tabId)) {
       this.#browser.endTakeover(pending.request.tabId, pending.personCompleted === true);
+      if (decision === "complete") recovery = this.#browser.takeoverRecovery?.(pending.request.tabId);
     }
     this.#emit({
       type: "browser-takeover-resolved",
@@ -3473,6 +3491,43 @@ export class AttentionRegistry {
       agentId: pending.request.agentId,
     });
     this.#emitRuntimeSnapshot();
+    if (!recovery) {
+      this.#answerBrowserTakeover(pending, decision, vault, signInMissing, signInUnchecked, false);
+      return;
+    }
+    const recoveringKey = heldTakeoverKey(pending.request.tabId, pending.params.threadId);
+    const recovered = { turnId: pending.params.turnId, done: Deferred.makeUnsafe<void>() };
+    pending.recovering = true;
+    this.#recoveringTakeovers.set(recoveringKey, recovered);
+    Effect.runFork(
+      recovery.pipe(
+        Effect.timeoutOrElse({ duration: TAKEOVER_RECOVERY_LIMIT_MS, orElse: () => Effect.succeed(false) }),
+        Effect.andThen((pageCleared) =>
+          Effect.sync(() =>
+            this.#answerBrowserTakeover(pending, decision, vault, signInMissing, signInUnchecked, pageCleared),
+          ),
+        ),
+        Effect.ensuring(
+          Effect.suspend(() => {
+            delete pending.recovering;
+            if (this.#recoveringTakeovers.get(recoveringKey) === recovered)
+              this.#recoveringTakeovers.delete(recoveringKey);
+            return Deferred.succeed(recovered.done, undefined);
+          }),
+        ),
+      ),
+    );
+  }
+
+  #answerBrowserTakeover(
+    pending: PendingBrowserTakeover,
+    decision: RespondToBrowserTakeoverInput["decision"],
+    vault: string | undefined,
+    signInMissing: boolean,
+    signInUnchecked: boolean,
+    pageCleared: boolean,
+  ): void {
+    const page = pageCleared ? "cleared" : pending.pageReloaded === true ? "reloaded" : undefined;
     const vaultNote = vault ?? (pending.vaultNotSaved ? TYPED_PASSWORD_NOT_SAVED : undefined);
     if (pending.released && (decision === "complete" || pending.personCancelled)) {
       const lateText = sourceText(
@@ -3484,7 +3539,7 @@ export class AttentionRegistry {
         pending.vaultSkipped,
         signInMissing,
         pending.secureInputFailed,
-        pending.pageReloaded === true,
+        page,
         signInUnchecked,
       );
       this.#sendLateAnswer(
@@ -3502,7 +3557,7 @@ export class AttentionRegistry {
         signInMissing,
         pending.personCancelled === true,
         pending.secureInputFailed,
-        pending.pageReloaded === true,
+        page,
         signInUnchecked,
       ),
     );

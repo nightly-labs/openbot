@@ -999,15 +999,24 @@ const TAKEOVER_USER_CANCELLED_NEXT =
 const TAKEOVER_PAGE_RELOADED =
   "The page did not answer because a script on it kept running, so OpenBot reloaded it before the user took over. Values that were on the page before the reload are gone.";
 
+const TAKEOVER_PAGE_CLEARED =
+  "OpenBot could not load the page again after the takeover, so it opened a blank page in this tab. Values that were on the page are gone.";
+
+const TAKEOVER_PAGE_CLEARED_NEXT =
+  "Tell the user in one short sentence that the page closed and that this step must be done again. Then open the site again in this tab and repeat the step.";
+
+export type TakeoverPageChange = "reloaded" | "cleared" | undefined;
+
 function browserTakeoverNotes(
   vault: string | undefined,
   vaultSkipped: string | undefined,
   signInMissing: boolean,
   secureInputFailed: string | undefined,
-  pageReloaded: boolean,
+  page: TakeoverPageChange,
 ) {
   return {
-    ...(pageReloaded ? { page: TAKEOVER_PAGE_RELOADED } : {}),
+    ...(page === "reloaded" ? { page: TAKEOVER_PAGE_RELOADED } : {}),
+    ...(page === "cleared" ? { page: TAKEOVER_PAGE_CLEARED } : {}),
     ...(vault ? { vault } : {}),
     ...(vaultSkipped ? { vaultSkipped } : {}),
     ...(signInMissing ? { signIn: "not-received" } : {}),
@@ -1024,17 +1033,21 @@ export function browserTakeoverLateNotes(
   vaultSkipped: string | undefined,
   signInMissing: boolean,
   secureInputFailed: string | undefined,
-  pageReloaded: boolean,
+  page: TakeoverPageChange,
   signInUnchecked = false,
 ): string {
-  const notes = browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed, pageReloaded);
-  const next = signInMissing || signInUnchecked ? completedTakeoverNext(signInMissing, signInUnchecked) : undefined;
+  const notes = browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed, page);
+  const next =
+    signInMissing || signInUnchecked || page === "cleared"
+      ? completedTakeoverNext(signInMissing, signInUnchecked, page)
+      : undefined;
   if (Object.keys(notes).length === 0 && next === undefined) return "";
   return JSON.stringify(next === undefined ? notes : { ...notes, next });
 }
 
-function completedTakeoverNext(signInMissing: boolean, signInUnchecked: boolean) {
+function completedTakeoverNext(signInMissing: boolean, signInUnchecked: boolean, page: TakeoverPageChange) {
   if (signInMissing) return TAKEOVER_SIGN_IN_MISSING_NEXT;
+  if (page === "cleared") return TAKEOVER_PAGE_CLEARED_NEXT;
   return signInUnchecked ? TAKEOVER_SIGN_IN_UNCHECKED_NEXT : "Take a fresh snapshot and continue the task.";
 }
 
@@ -1045,7 +1058,7 @@ export function browserTakeoverResult(
   signInMissing = false,
   userCancelled = false,
   secureInputFailed?: string,
-  pageReloaded = false,
+  page: TakeoverPageChange = undefined,
   signInUnchecked = false,
 ): DynamicToolResult {
   return {
@@ -1055,9 +1068,9 @@ export function browserTakeoverResult(
         type: "inputText",
         text: JSON.stringify({
           status: decision === "complete" ? "completed" : "cancelled",
-          ...browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed, pageReloaded),
+          ...browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed, page),
           ...(decision === "complete"
-            ? { next: completedTakeoverNext(signInMissing, signInUnchecked) }
+            ? { next: completedTakeoverNext(signInMissing, signInUnchecked, page) }
             : userCancelled
               ? { next: TAKEOVER_USER_CANCELLED_NEXT }
               : {}),
