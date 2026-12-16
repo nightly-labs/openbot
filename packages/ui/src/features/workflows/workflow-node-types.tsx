@@ -93,3 +93,11 @@ export function presetFields(kind: string, fields: WfnFields | undefined, catalo
   if (kind === "output" && target) return outputFields(target, catalogs);
   return {};
 }
+
+export const repliesToEmail = (kind: string, fields: WfnFields | undefined, emailTriggerBefore: boolean) =>
+  kind === "output" && fields?.target === "email" && emailTriggerBefore;
+
+export const emailReplyFields = (catalogs: WorkflowCatalogs): WfnFields => ({
+  target: "email",
+  ...emailOutputDefaults(catalogs.email ?? [], true),
+});

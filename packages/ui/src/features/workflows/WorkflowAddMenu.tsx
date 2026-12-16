@@ -194,8 +194,7 @@ export function WorkflowAddMenu(props: {
   const { t } = useText();
   const option = (item: AddItem): PickerOption<AddKey>[] => {
     const types = typeItems(item, props.features);
-    if (!types) return [addOption(t, item)];
-    if (types.length === 0) return [];
+    if (!types || types.length === 0) return [addOption(t, item)];
     return [{ ...addOption(t, item), submenu: types.map((type) => addOption(t, type)) }];
   };
   const groups = (): readonly PickerGroup<AddKey>[] =>

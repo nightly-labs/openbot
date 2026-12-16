@@ -212,7 +212,7 @@ import {
   ToolAction,
   translated,
 } from "./workflow-node-parts";
-import { presetFields } from "./workflow-node-types";
+import { emailReplyFields, presetFields, repliesToEmail } from "./workflow-node-types";
 import { CardPictureLoading } from "./workflow-picture";
 import {
   BuilderCursor,
@@ -2590,7 +2590,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
         label: group.label,
         items: group.items
           .filter((item) => kinds.includes(item))
-          .flatMap((item) => (words ? (typeItems(item, props.features) ?? [item]) : [item]))
+          .flatMap((item) => (words ? [item, ...(typeItems(item, props.features) ?? [])] : [item]))
           .filter((item) => pickerMatches(searchOption(t, item), words)),
       }))
       .filter((group) => group.items.length > 0);
@@ -2616,6 +2616,11 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
   const dropConnected = () => {
     const open = drop();
     return open !== undefined && ("edge" in open || "start" in open);
+  };
+  const presetLinked = (id: string, item: AddItem, from: string) => {
+    const emailBefore = board.field(from, "trigger") === "email" || board.triggersBefore(from, "email").length > 0;
+    if (!repliesToEmail(item.kind, item.fields, emailBefore)) return;
+    canvas.putFields(id, { ...canvas.fields(id), ...emailReplyFields(props.catalogs) });
   };
   const pickDrop = (item: AddItem) => {
     const open = drop();
@@ -2648,6 +2653,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
         });
       }
       canvas.attach(start, id);
+      if (start.side === "out") presetLinked(id, item, start.node);
       canvas.select([id]);
       release();
     }, release);
@@ -2683,6 +2689,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
         });
       }
       canvas.splice(edge.id, id);
+      presetLinked(id, item, edge.from);
       canvas.select([id]);
       release();
     }, release);
