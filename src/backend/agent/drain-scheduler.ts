@@ -53,6 +53,7 @@ import type { DuplicationGate } from "./duplication-gate";
 import { handoffHasHistory } from "./handoff-history";
 import type { LiveVoiceRelayed } from "./live-voice";
 import type { MailboxSync } from "./mailbox-sync";
+import { isMcpTaskSender, permitsMcpTasks, readMcpTaskGrant } from "./mcp-task-access";
 import type { MemoryHold } from "./memory-hold";
 import type { PlanContinuation } from "./plan-continuation";
 import type { ProfileSave } from "./profile-save";
@@ -1246,6 +1247,13 @@ export class DrainScheduler {
             writeAreas,
             runtimeWorkspaceRoots,
           ).pipe(toDeliveryStartFailed);
+          const senderId = this.#mailbox.senderMember(delivery.messageId)?.id;
+          if (senderId && isMcpTaskSender(senderId)) {
+            const grant = yield* readMcpTaskGrant(this.#store.mcpRoot, senderId);
+            const current = this.#store.get(agent.id);
+            if (!grant || !current || !permitsMcpTasks(grant, current) || !permitsMcpTasks(grant, agent))
+              return yield* new DeliveryStartFailed({ cause: new Error(sourceText("error.backend.threadNotFound")) });
+          }
           return yield* this.#threads
             .requestWithArchivedThreadRecovery(
               agent,

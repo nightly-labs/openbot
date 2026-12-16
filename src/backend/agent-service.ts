@@ -302,6 +302,7 @@ import type { AgentLibraryFolders } from "./agent/library-folder-tools";
 import { LiveVoice, type LiveVoiceOwner, type LiveVoiceRelayed, type LiveVoiceReply } from "./agent/live-voice";
 import { MailboxSync } from "./agent/mailbox-sync";
 import { type GitHubConnectorSource, McpGateway, type TestMcpServerOptions } from "./agent/mcp-gateway";
+import { isMcpTaskSender } from "./agent/mcp-task-access";
 import { agentFallbackMcpServers, type MarketplaceAppServer, mcpServersFromGateway } from "./agent/mcp-tools";
 import { MemoryHold } from "./agent/memory-hold";
 import { MEMORY_REVIEW_MESSAGES, MemoryReview } from "./agent/memory-review";
@@ -669,7 +670,11 @@ const LIVE_VOICE_RELAYED_LIMIT = 50;
 const FROM_CHROME_LIMIT = 200;
 const CLOSED_QUESTION_NOTE_LIMIT = 200;
 
-function userSendKey(sender: ConversationMessageSender | undefined, agentId: string, clientMessageId: string): string {
+export function userSendKey(
+  sender: ConversationMessageSender | undefined,
+  agentId: string,
+  clientMessageId: string,
+): string {
   return `user-send:${createHash("sha256")
     .update(JSON.stringify([sender?.id ?? null, agentId, clientMessageId]))
     .digest("hex")}`;
@@ -1738,6 +1743,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       skillRevision: () => options.skillLearning?.() === "automatic",
       sectionTeammates: (agentId) => this.sectionTeammates(agentId),
       channelThread: (threadId) => this.channels.store.channelForThread(threadId) !== null,
+      mcpTaskThread: (threadId) => {
+        const taskId = this.#tasks.taskForThread(threadId);
+        return !!taskId && mailbox.taskHasSender(taskId, isMcpTaskSender);
+      },
       branchThread: (threadId) => this.#tasks.isBranchThread(threadId),
       importedHistory: (threadId) => store.database.threadHasEvent(threadId, HISTORY_IMPORTED_EVENT),
       ...(approvalAutomation === undefined
@@ -2952,6 +2961,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   getLocalAttention(agentId: string) {
     return this.#attention.localAttention(agentId);
+  }
+
+  taskWaitsForPerson(agentId: string, taskId: string, turnId?: string): boolean {
+    const task = this.#tasks.require(agentId, taskId);
+    const active = turnId ?? this.#conversation.loadedExecutionSnapshot(task.threadId)?.activeTurnId;
+    return Boolean(active && this.#attention.hasAttentionForTurn(task.threadId, active));
   }
 
   respondToLocalAttention(agentId: string, input: LocalAttentionResponse): Effect.Effect<void, AgentLifecycleFailed> {
@@ -4415,7 +4430,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   readonly createAgentProfile = Effect.fn("AgentService.createAgentProfile")(function* (
     this: AgentService,
-    input: Omit<CreateAgentInput, "initialMessage"> & { title?: string; startOnRunnableProvider?: boolean },
+    input: Omit<CreateAgentInput, "initialMessage"> & {
+      title?: string;
+      startOnRunnableProvider?: boolean;
+      workspaceOnly?: boolean;
+    },
   ) {
     let agent = yield* this.#store
       .createAgent(input)

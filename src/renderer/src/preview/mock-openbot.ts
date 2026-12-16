@@ -2785,6 +2785,12 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         const { agent } = await api.agentTemplates.install(input);
         return { id: agent.id, name: agent.name };
       },
+      manageOpenBotMcp: async () => ({
+        grants: [],
+        agents: [],
+        activity: [],
+        actions: ["tasks", "control"],
+      }),
       listMcpServers: async () => clone(mcpServers),
       saveMcpServer: async ({ config }) => {
         const normalized = normalizeMcpConfig(config);

@@ -16,6 +16,7 @@ import {
   type ServerSummary,
   type TestMcpServerInput,
 } from "@openbot/contracts/ipc";
+import { decodeMcpManagementState, parseMcpManagementInput } from "@openbot/contracts/openbot-mcp";
 import { TEAM_BROWSER_VIEW_CAPABILITY } from "@openbot/contracts/team-protocol/browser-view-v1";
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
 import { MCP_ACCESS_CAPABILITY, MCP_ACCESS_ROUTES } from "@openbot/contracts/team-protocol/mcp-access-v1";
@@ -25,6 +26,7 @@ import {
 } from "@openbot/contracts/team-protocol/mcp-sign-in-app-v1";
 import { MCP_SIGN_IN_CAPABILITY, MCP_SIGN_IN_ROUTES } from "@openbot/contracts/team-protocol/mcp-sign-in-v1";
 import { MCP_ROUTES } from "@openbot/contracts/team-protocol/mcp-v1";
+import { OPENBOT_MCP_CAPABILITY, OPENBOT_MCP_ROUTE } from "@openbot/contracts/team-protocol/openbot-mcp-v1";
 import {
   SIGN_IN_RELAY_DEEP_LINK_CAPABILITY,
   SIGN_IN_RELAY_DEEP_LINK_ROUTES,
@@ -37,11 +39,13 @@ import { runCauseEffect } from "../../backend/effect-boundary";
 import { MCP_STDIO_PROBE_TIMEOUT_MS } from "../../backend/mcp-probe";
 import { type McpToolRuntimes, needsManagedRuntime } from "../../backend/mcp-provider-shapes";
 import { type McpAccessControl, mcpAccessSnapshot } from "../mcp-access-store";
+import { manageOpenBotMcp } from "../mcp-management";
 import type { ProviderRuntimeManager } from "../provider-runtime-manager";
 import type { ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteRequestInit } from "../remote-server-client";
 import type { RemoteWorkflowError } from "../remote-service-effects";
 import { type SignInRelayClient, type SignInRelayRemote, signInRelayRemote } from "../sign-in-relay-client";
+import type { TeamApiOpenBotMcp } from "../team-api/dependencies";
 import type { IpcGroupHandlers } from "./define-ipc-group";
 import { LOCAL_OWNER } from "./host-admin-handlers";
 import {
@@ -106,6 +110,7 @@ export const prepareToolRuntimeForTest = Effect.fn("Mcp.prepareToolRuntimeForTes
 interface McpServerIpcDependencies {
   service: McpServerService;
   mcpAccess: McpAccessControl;
+  openbotMcp: TeamApiOpenBotMcp;
   remoteServers: McpRemoteServers;
   startToolRuntimes: () => void;
   ensureToolRuntimesReady: OmitThisParameter<ProviderRuntimeManager["ensureToolRuntimesReady"]>;
@@ -121,6 +126,7 @@ const REMOTE_TEST_TIMEOUT_MS = TOOL_RUNTIME_TEST_WAIT_MS + MCP_STDIO_PROBE_TIMEO
 export function mcpServerIpcHandlers({
   service,
   mcpAccess,
+  openbotMcp,
   remoteServers,
   startToolRuntimes,
   ensureToolRuntimesReady,
@@ -221,6 +227,19 @@ export function mcpServerIpcHandlers({
 
   return {
     mcpServers: {
+      manageOpenBotMcp: scopedHandler(parseMcpManagementInput, {
+        local: (input) => manageOpenBotMcp(openbotMcp, input),
+        remote: (input, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, OPENBOT_MCP_CAPABILITY))
+            throw new Error(sourceText("error.mcp.unsupported"));
+          return runCauseEffect(
+            remoteServers.request(serverId, OPENBOT_MCP_ROUTE, decodeMcpManagementState, {
+              method: "POST",
+              body: input,
+            }),
+          );
+        },
+      }),
       listMcpServers: scopedQueryHandler({
         local: () => service.listMcpServers(),
         remote: (serverId) => {

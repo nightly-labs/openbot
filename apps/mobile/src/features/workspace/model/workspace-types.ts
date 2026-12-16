@@ -239,6 +239,7 @@ import type {
   SaveEventRoutineResult,
   WebhookSecret,
 } from "@openbot/contracts/ipc-events";
+import type { McpManagementInput, McpManagementState } from "@openbot/contracts/openbot-mcp";
 import type { AgentUsageLimits } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
 import type { AttentionQueueSnapshot } from "@openbot/contracts/team-protocol/attention-queue-v1";
 import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
@@ -664,6 +665,8 @@ export interface MobileWorkspaceContextValue {
   deleteHostedSite: (siteId: string, serverId: string) => Promise<void>;
   canManageProviders: (serverId: string) => boolean;
   providerAdmin: (serverId: string) => ProviderAdmin;
+  canManageOpenBotMcp: (serverId: string) => boolean;
+  manageOpenBotMcp: (input: McpManagementInput, serverId: string) => Promise<McpManagementState>;
   canManageMcpServers: (serverId: string) => boolean;
   listMcpServers: (serverId: string) => Promise<McpServerConfig[]>;
   saveMcpServer: (config: McpServerConfig, serverId: string) => Promise<McpServerConfig[]>;
@@ -1087,6 +1090,7 @@ type ServerCheckKey =
   | "canViewHostedSites"
   | "canDeleteHostedSites"
   | "canManageProviders"
+  | "canManageOpenBotMcp"
   | "canManageMcpServers"
   | "canRelayMcpSignIn"
   | "macAppsUnavailable"
