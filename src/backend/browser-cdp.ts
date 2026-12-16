@@ -51,7 +51,7 @@ import {
   CardValueScrub,
   collectBoundedSnapshot,
   collectFocus,
-  controlIdentity,
+  controlFingerprintIdentity,
   cssObjectMatch,
   describeTargetCandidates,
   fallbackRole,
@@ -69,7 +69,6 @@ import {
 import {
   assertBeforeDeadline,
   automationContextId,
-  axValue,
   type CdpResult,
   clamp,
   exceptionDescription,
@@ -3788,12 +3787,7 @@ export class BrowserCdpEngine {
     const ax = axNodes.find((candidate) => numberValue(candidate.backendDOMNodeId) === backendNodeId) ?? axNodes[0];
     const state = recordValue(pageState);
     const visibleText = stringValue(state?.visibleText);
-    const identity = drawnOnly
-      ? controlIdentity(node ?? {}, ax, visibleText)
-      : {
-          role: ax ? axValue(ax.role).toLowerCase() || fallbackRole(node ?? {}) : fallbackRole(node ?? {}),
-          name: ax ? axValue(ax.name).slice(0, 500) : "",
-        };
+    const identity = controlFingerprintIdentity(node ?? {}, ax, visibleText, drawnOnly);
     return {
       ...identity,
       tag: (stringValue(node?.localName) || stringValue(node?.nodeName)).toLowerCase(),

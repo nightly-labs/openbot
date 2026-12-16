@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { describe, expect, it } from "vitest";
-import { controlIdentity } from "./browser-cdp-snapshot";
+import { controlFingerprintIdentity, controlIdentity } from "./browser-cdp-snapshot";
 
 describe("browser snapshot file input identity", () => {
   const file = { localName: "input", attributes: ["type", "file", "aria-label", "Upload resume"] };
@@ -21,6 +21,23 @@ describe("browser snapshot file input identity", () => {
     expect(controlIdentity(file, { role: { value: "button" }, name: { value: "Choose file" } }, "")).toEqual({
       role: "button",
       name: "Choose file",
+    });
+  });
+
+  it("resolves strict snapshot refs with the same file input role and name", () => {
+    const ax = { role: { value: "FileUpload" }, name: { value: "Upload resume" } };
+    expect(controlFingerprintIdentity(file, ax, "", false)).toEqual(controlIdentity(file, ax, ""));
+  });
+
+  it("preserves the strict fingerprint for a non-file node without AX data", () => {
+    const button = { localName: "button", attributes: ["aria-label", "Action"] };
+    expect(controlFingerprintIdentity(button, undefined, "Action", false)).toEqual({
+      role: "button",
+      name: "",
+    });
+    expect(controlFingerprintIdentity(button, undefined, "Action", true)).toEqual({
+      role: "button",
+      name: "Action",
     });
   });
 
