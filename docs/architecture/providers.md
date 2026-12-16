@@ -734,8 +734,8 @@ and a rename, so it does not rename a folder whose program runs, and the provide
 restarts Codex when it is idle. The turn that starts the repair can still fail its commands. Each
 copy gets one repair attempt per run, so a file that an antivirus program removes again does not
 start a download loop; Settings then shows the copy as ready, or the download error and Retry when
-the download failed, and the next start checks it again. `bun run test:provider-runtime-repair` (CI
-runs it in `test:provider-update-busy`) checks the repair, the folder that stays, the restart and
+the download failed, and the next start checks it again. `bun run test:provider-runtime-repair`
+(`test:provider-update-busy` also runs it) checks the repair, the folder that stays, the restart and
 the limit.
 
 Installed runtimes live in one store per computer, `appData/OpenBot/provider-runtimes`, which is the

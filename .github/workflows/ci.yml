@@ -424,10 +424,6 @@ jobs:
           key: ${{ fromJSON(needs.detect.outputs.pass_keys)['team-api-routes-e2e'] }}-${{ matrix.shard || 1 }}
 
   reverse-actions-e2e:
-    # Runs the released Team API adapters and the reverse actions (revoke and reconnect, mute and
-    # unmute, pause and resume, hide and restore) against the real host services on a temporary
-    # profile, with loopback HTTP and WebSocket. It also starts the host stores on settings files that
-    # a power loss filled with zeros. It needs no Electron, display or external service.
     name: Team API and reverse actions E2E
     needs: detect
     if: ${{ (needs.detect.outputs.desktop == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'reverse-actions-e2e') }}
@@ -486,10 +482,6 @@ jobs:
           key: ${{ fromJSON(needs.detect.outputs.pass_keys)['reverse-actions-e2e'] }}-${{ matrix.shard || 1 }}
 
   provider-fakes-e2e:
-    # Runs the real ACP provider drivers (custom agents, OpenCode, Cline) over fake agents from
-    # `scripts/provider-fakes/`. The fakes speak ACP on stdio as the released CLIs do, or replay a
-    # recorded transcript of a released CLI, so the job needs no provider account, network or display.
-    # It also runs the agent database host start test, which starts the real host with Node.
     name: Provider fakes E2E
     needs: detect
     if: ${{ (needs.detect.outputs.desktop == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'provider-fakes-e2e') }}

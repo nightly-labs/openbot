@@ -41,7 +41,7 @@ Macs.
 - **Shards.** CI runs only the crucial paths (see
   [Development checks](development-checks.md#check-coverage)), so each sharded job runs in 1 shard. Before
   2026-12-16 CI ran about 380 test steps in 23 jobs; the API job alone needed 7 shards. Each test
-  step has `matrix.shard == 1 || matrix.shard == 0` in its `if:`. The API step runs a fixed list of
+  step of a sharded job has `matrix.shard == 1 || matrix.shard == 0` in its `if:`. The API step runs a fixed list of
   scripts on a big slot, because `api:build:check` needs 6 GB. `bun run check:api` still runs all
   API tests locally.
   Artifact names end in the shard number, except `cloudflare-preview`, which only shard 1 uploads.
