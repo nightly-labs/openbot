@@ -1524,8 +1524,9 @@ Since 2026.12.14 the CLI refuses `session/new`, `session/load` and `session/resu
 it does not trust. `--trust` trusts only the folder that the process starts in, and a confined
 process cannot write the marker that it saves. So before it opens a session, `AcpAgentClient` calls
 the flavor's `trustFolder` (`trustCursorFolder`), which writes the CLI's own
-`<data home>/projects/<slug of the real path>/.workspace-trusted` marker for the agent folder, or
-for the start folder for the model list and private prompts. The agent already works in that
+`<data home>/projects/<slug of the real path>/.workspace-trusted` marker for the agent folder. The
+model list and private prompts use an empty temporary folder (`cursorDiscoveryFolder`) that gets
+the same marker, so OpenBot never trusts the folder that it runs in. The agent already works in its
 folder, and earlier CLIs trusted every folder.
 
 The CLI holds one sign-in for each computer user: `auth.json` in a fixed folder, or the login
