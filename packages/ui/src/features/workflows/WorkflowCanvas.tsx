@@ -84,6 +84,7 @@ import {
   type AddItem,
   addGroups,
   dropKinds,
+  fitsPort,
   insertKinds,
   KIND_LABEL,
   searchOption,
@@ -2591,6 +2592,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
         items: group.items
           .filter((item) => kinds.includes(item))
           .flatMap((item) => (words ? [item, ...(typeItems(item, props.features) ?? [])] : [item]))
+          .filter((item) => !("start" in open) || fitsPort(item, open.start))
           .filter((item) => pickerMatches(searchOption(t, item), words)),
       }))
       .filter((group) => group.items.length > 0);

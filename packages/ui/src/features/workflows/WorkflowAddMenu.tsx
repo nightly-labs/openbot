@@ -29,6 +29,7 @@ import { PickerActions, type PickerGroup, PickerHeading, type PickerOption, Pick
 import type { PortRef, WfnFields, WfnPortType } from "./workflow-board";
 import type { WorkflowFeatures } from "./workflow-model";
 import {
+  HOST_TARGETS,
   type NodeTypeChoice,
   OUTPUT_CHOICES,
   outputOffered,
@@ -178,10 +179,23 @@ const NEW_PORTS: Partial<Record<AddKey, { in: readonly WfnPortType[]; out: reado
   output: { in: ["text", "image", "file"], out: [] },
 };
 
+const HOST_OUTPUT_PORTS = { in: ["text"], out: [] } as const satisfies {
+  in: readonly WfnPortType[];
+  out: readonly WfnPortType[];
+};
+
+const portsOf = (item: AddItem) =>
+  item.kind === "output" && HOST_TARGETS.some((target) => target === item.fields?.target)
+    ? HOST_OUTPUT_PORTS
+    : (NEW_PORTS[item.key] ?? NEW_PORTS[item.kind]);
+
+export const fitsPort = (item: AddItem, start: PortRef) =>
+  portsOf(item)?.[start.side === "out" ? "in" : "out"].some((type) => type === start.type) === true;
+
 const addItems = (allowed: readonly WorkflowNodeKind[]) => addGroups(allowed).flatMap((group) => group.items);
 
 export const dropKinds = (start: PortRef, allowed: readonly WorkflowNodeKind[]) =>
-  addItems(allowed).filter((item) => NEW_PORTS[item.key]?.[start.side === "out" ? "in" : "out"].includes(start.type));
+  addItems(allowed).filter((item) => fitsPort(item, start));
 
 export const insertKinds = (type: WfnPortType, allowed: readonly WorkflowNodeKind[]) =>
   addItems(allowed).filter((item) => NEW_PORTS[item.key]?.in.includes(type) && NEW_PORTS[item.key]?.out.includes(type));
