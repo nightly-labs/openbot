@@ -1,4 +1,5 @@
 import { isAvatarMimeType } from "@openbot/contracts/avatar-images";
+import { decodeCustomWidgetPicture, decodeCustomWidgetSnapshot } from "@openbot/contracts/custom-widgets";
 import { FEEDBACK_CHECK_CAPABILITY } from "@openbot/contracts/feedback";
 import {
   type AvatarColor,
@@ -171,6 +172,7 @@ import {
   TEAM_SVG_ATTACHMENTS_CAPABILITY,
   TEAM_ZIP_ATTACHMENTS_CAPABILITY,
 } from "@openbot/contracts/team-protocol/current";
+import { CUSTOM_WIDGETS_CAPABILITY, CUSTOM_WIDGETS_ROUTES } from "@openbot/contracts/team-protocol/custom-widgets-v1";
 import { DASHBOARD_CAPABILITY, DASHBOARD_ROUTES } from "@openbot/contracts/team-protocol/dashboard-v1";
 import { EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/events-v1";
 import { GOOGLE_APPS_USAGE_CAPABILITY } from "@openbot/contracts/team-protocol/google-apps-usage-v1";
@@ -608,6 +610,9 @@ type HostRequestActions = Pick<
   | "changeLibraryFolders"
   | "loadDashboard"
   | "changeDashboard"
+  | "loadCustomWidgets"
+  | "changeCustomWidget"
+  | "loadCustomWidgetPicture"
   | "loadServerDisk"
   | "loadMachineMetrics"
   | "clearServerStorage"
@@ -907,6 +912,7 @@ export function createHostRequestChecks(capabilities: ServerCapabilities): HostR
     canReadServerStorage: (serverId) => has(serverId, STORAGE_CAPABILITY),
     canOrganizeLibrary: (serverId) => has(serverId, STORAGE_CAPABILITY) && has(serverId, LIBRARY_FOLDERS_CAPABILITY),
     canUseDashboard: (serverId) => has(serverId, DASHBOARD_CAPABILITY),
+    canUseCustomWidgets: (serverId) => has(serverId, CUSTOM_WIDGETS_CAPABILITY),
     canLoadRoutineCalendar: (serverId) => has(serverId, ROUTINE_CALENDAR_CAPABILITY),
     canControlComputer: (serverId) => has(serverId, REMOTE_DESKTOP_CAPABILITY),
     canSetAgentNotificationLevel: (serverId) => has(serverId, AGENT_NOTIFICATION_LEVELS_CAPABILITY),
@@ -1825,6 +1831,24 @@ export function createHostRequestActions({
         decodeTeamProtocolV2Json(action),
         serverId,
       );
+    },
+    loadCustomWidgets: async (serverId) => {
+      requireCapability(capabilities, serverId, CUSTOM_WIDGETS_CAPABILITY, "mobile.widget.custom.unsupported");
+      return request("POST", CUSTOM_WIDGETS_ROUTES.read, decodeCustomWidgetSnapshot, {}, serverId);
+    },
+    changeCustomWidget: async (action, serverId) => {
+      requireCapability(capabilities, serverId, CUSTOM_WIDGETS_CAPABILITY, "mobile.widget.custom.unsupported");
+      return request(
+        "POST",
+        CUSTOM_WIDGETS_ROUTES.actions,
+        decodeCustomWidgetSnapshot,
+        decodeTeamProtocolV2Json(action),
+        serverId,
+      );
+    },
+    loadCustomWidgetPicture: async (serverId, widgetId, key) => {
+      requireCapability(capabilities, serverId, CUSTOM_WIDGETS_CAPABILITY, "mobile.widget.custom.unsupported");
+      return request("POST", CUSTOM_WIDGETS_ROUTES.picture, decodeCustomWidgetPicture, { widgetId, key }, serverId);
     },
     loadServerDisk: async (serverId) => {
       if (has(serverId, STORAGE_USER_FILES_CAPABILITY))

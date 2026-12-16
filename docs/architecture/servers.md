@@ -95,6 +95,28 @@ The same capability sends the `dashboard-changed` event with the number of cards
 deleted agent loses its cards. A host without the capability reads as null, and a change is refused
 before any request. The instance transfer does not carry the cards.
 
+The optional `custom-widgets-v1` capability (`team-protocol/custom-widgets-v1.ts`, protocol 10 only)
+adds `POST /v1/custom-widgets` and `POST /v1/custom-widgets/actions` for the custom Home Screen
+widgets of the phone app. Only agents make widgets and change their values, with the
+`openbot.home_screen_widget` tool. A widget has a name, an accent name and a body: one fixed layout
+(`number`, `progress`, `list` or `text`) with short values, or a `design`
+(`packages/contracts/src/custom-widget-design.ts`). A design is a small tree of stacks, text with a
+system text style, dates, icons, shapes, charts, progress and pictures for each size: small, medium,
+large and tall extra large (iPhone with iOS 27 and Android), with a background color, gradient or
+picture, and named values that a routine
+changes with the `values` action. The host decodes each design and checks it before it saves it:
+every value and picture that the tree names exists, text contrast against the background behind it,
+and that the fixed content fits each size inside the system margins. The phone draws the tree with
+WidgetKit on iOS and Glance on Android, and draws on Android as pictures what Glance cannot draw.
+The host keeps the pictures in `custom-widgets/<widgetId>/` in its user data; `POST
+/v1/custom-widgets/picture` sends one, with its hash, so the phone downloads it only when it changes. An agent makes a
+widget only in its own chat, and the people who sent the messages of that turn own it. A routine of
+the agent can change its values. The host keeps the widgets in `openbot-custom-widgets-v1.json` in its
+user data (`src/backend/custom-widget-store.ts`). A member reads and changes only the widgets that
+they own, of agents that they can see; other widgets get 404. Users rename and remove widgets. The
+same capability sends the `custom-widgets-changed` event, with no data. A deleted agent loses its
+widgets. The instance transfer does not carry the widgets.
+
 A number card (`stat`) can also have a `change` (text, direction and tone), a `trend` (2 to 60
 values, drawn as a line) or a `progress` (value, max, and the `bar` or `ring` shape), and a `numbers`
 card shows 2 to 4 values with labels side by side. Older clients refuse unknown keys, so the host

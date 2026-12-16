@@ -33,4 +33,86 @@ export const messages = {
   "mobile.widget.actions.photos": "Voeg foto's toe",
   "mobile.widget.actions.dictate": "Dicteer",
   "mobile.widget.actions.voice": "Start een spraakgesprek",
+  "mobile.widget.custom.unsupported":
+    "Deze server heeft geen widgets voor het beginscherm. Werk de server bij om ze te gebruiken.",
+  "mobile.widget.custom.trend": "Trend: {values}",
+  "mobile.widget.custom.progress": "{value} van {max}",
+  "mobile.widget.custom.updatedLabel": "Bijgewerkt",
+  "mobile.widget.custom.lockedDetail": "Open OpenBot en ontgrendel het om je widget te zien.",
+  "mobile.widget.custom.signedOutDetail": "Log in om de widgets te zien die je agents maken.",
+  "mobile.widget.custom.emptyTitle": "Nog geen widget",
+  "mobile.widget.custom.emptyDetail": "Vraag een agent in een chat om een widget voor het beginscherm te maken.",
+  "mobile.widget.custom.goneTitle": "Widget verwijderd",
+  "mobile.widget.custom.goneDetail":
+    "Wijzig deze widget om een andere te kiezen, of vraag een agent om een nieuwe te maken.",
+  "mobile.widget.custom.newest": "Nieuwste widget",
+  "mobile.widget.custom.settings.title": "Widgets",
+  "mobile.widget.custom.settings.detailTitle": "Widget",
+  "mobile.widget.custom.settings.emptyTitle": "Nog geen widgets",
+  "mobile.widget.custom.settings.emptyDetail":
+    "Vraag een agent in de chat om een widget te maken. Widgets van al je servers verschijnen hier.",
+  "mobile.widget.custom.settings.offline": "De server is offline.",
+  "mobile.widget.custom.settings.saved": "Opgeslagen kopie. De server is offline.",
+  "mobile.widget.custom.settings.loadFailed": "Kan de widgets niet laden.",
+  "mobile.widget.custom.settings.templates": "Sjablonen",
+  "mobile.widget.custom.settings.yourWidgets": "Jouw widgets",
+  "mobile.widget.custom.settings.templatesFooter":
+    "Kies een sjabloon om een agentchat te openen met een verzoek dat je kunt aanpassen.",
+  "mobile.widget.custom.settings.templatesOffline":
+    "Maak verbinding met een server met widgets voor het beginscherm om een sjabloon te gebruiken.",
+  "mobile.widget.custom.settings.chooseAgent": "Kies de agent die de widget maakt.",
+  "mobile.widget.custom.settings.removed": "Deze widget is verwijderd.",
+  "mobile.widget.custom.settings.preview": "Voorbeeld van {name}",
+  "mobile.widget.custom.size.small": "Klein",
+  "mobile.widget.custom.size.medium": "Middel",
+  "mobile.widget.custom.size.large": "Groot",
+  "mobile.widget.custom.size.extraLarge": "Extra groot",
+  "mobile.widget.custom.settings.sizesTitle": "Formaten",
+  "mobile.widget.custom.settings.sizes": "Alle formaten",
+  "mobile.widget.custom.settings.name": "Naam",
+  "mobile.widget.custom.settings.agent": "Agent",
+  "mobile.widget.custom.settings.server": "Server",
+  "mobile.widget.custom.settings.updated": "Laatste update",
+  "mobile.widget.custom.settings.openChat": "Chat openen",
+  "mobile.widget.custom.settings.androidUse": "Tonen in de Android-widget",
+  "mobile.widget.custom.settings.androidFooter":
+    "De eigen widget op je beginscherm toont deze widget. Kies je er geen, dan toont hij de nieuwste widget.",
+  "mobile.widget.custom.settings.howTitle": "Zo voeg je hem toe",
+  "mobile.widget.custom.settings.howIos":
+    "Houd het beginscherm ingedrukt, tik op Wijzig en daarna op Voeg widget toe. Zoek OpenBot en voeg Custom widget toe. Houd daarna de widget ingedrukt, tik op Wijzig widget en kies deze widget.",
+  "mobile.widget.custom.settings.howAndroid":
+    "Houd het startscherm ingedrukt en tik op Widgets. Zoek OpenBot en sleep Custom widget naar het startscherm. Kies hierboven Tonen in de Android-widget om deze widget te tonen.",
+  "mobile.widget.custom.settings.remove": "Widget verwijderen",
+  "mobile.widget.custom.settings.removeTitle": "{name} verwijderen?",
+  "mobile.widget.custom.settings.removeBody":
+    "De widget verdwijnt van je beginscherm. De agent kan hem opnieuw maken als je dat vraagt.",
+  "mobile.widget.custom.settings.removeFailed": "Kan de widget niet verwijderen",
+  "mobile.widget.custom.settings.tryAgain": "Probeer het zo opnieuw.",
+  "mobile.widget.custom.settings.renameTitle": "Widget hernoemen",
+  "mobile.widget.custom.settings.renameSave": "Naam bewaren",
+  "mobile.widget.custom.settings.renameFailed": "Kan de widget niet hernoemen.",
+  "mobile.widget.custom.settings.renameUnavailable":
+    "Maak verbinding met de server van deze widget om hem te hernoemen.",
+  "mobile.widget.custom.chat.created": "Widget voor beginscherm gemaakt",
+  "mobile.widget.custom.chat.updated": "Widget voor beginscherm gewijzigd",
+  "mobile.widget.custom.chat.openNamed": "Widget {name} openen",
+  "mobile.widget.custom.template.count.title": "Dagteller",
+  "mobile.widget.custom.template.count.detail": "Eén getal voor vandaag, met de laatste 7 dagen",
+  "mobile.widget.custom.template.count.prompt":
+    "Maak een widget voor het beginscherm die laat zien hoeveel [wat je telt] ik vandaag heb, met een trend van de laatste 7 dagen. Werk hem elke dag bij.",
+  "mobile.widget.custom.template.goal.title": "Voortgang naar doel",
+  "mobile.widget.custom.template.goal.detail": "Hoe dicht je bij een doel bent",
+  "mobile.widget.custom.template.goal.prompt":
+    "Maak een widget voor het beginscherm die mijn voortgang naar [doel] toont als waarde en streefwaarde. Werk hem bij als de waarde verandert.",
+  "mobile.widget.custom.template.list.title": "Korte lijst",
+  "mobile.widget.custom.template.list.detail": "Tot 4 items, elk met een waarde",
+  "mobile.widget.custom.template.list.prompt":
+    "Maak een widget voor het beginscherm die een korte lijst van [items] toont, met een waarde voor elk. Werk hem bij als ze veranderen.",
+  "mobile.widget.custom.template.status.title": "Statustekst",
+  "mobile.widget.custom.template.status.detail": "Eén korte zin over een onderwerp",
+  "mobile.widget.custom.template.status.prompt":
+    "Maak een widget voor het beginscherm die de status van [onderwerp] in één zin toont. Werk hem bij als de status verandert.",
+  "mobile.widget.custom.template.own.title": "Beschrijf je eigen",
+  "mobile.widget.custom.template.own.prompt":
+    "Maak een beginschermwidget die [wat je wilt zien] toont. Geef hem een verzorgd eigen ontwerp.",
 } as const satisfies PartialTranslation<typeof source>;

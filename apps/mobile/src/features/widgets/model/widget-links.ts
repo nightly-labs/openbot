@@ -6,9 +6,14 @@ export function widgetHomeUrl(): string {
   return WIDGET_URL;
 }
 
-export function widgetChatUrl(serverId: string, agentId: string): string {
+export function widgetChatUrl(serverId: string, agentId: string, threadId?: string): string {
   const params = new URLSearchParams({ server: serverId, agent: agentId });
+  if (threadId) params.set("thread", threadId);
   return `${WIDGET_URL}/chat?${params.toString()}`;
+}
+
+export function widgetCustomWidgetsUrl(): string {
+  return `${WIDGET_URL}/custom-widgets`;
 }
 
 const WIDGET_COMPOSE_ACTIONS = ["ask", "camera", "photos", "dictate", "voice"] as const;
@@ -47,20 +52,25 @@ export function isWidgetLink(path: string): boolean {
 }
 
 export type WidgetTarget =
-  | { type: "chat"; serverId: string; agentId: string }
+  | { type: "chat"; serverId: string; agentId: string; threadId?: string }
   | { type: "compose"; serverId: string; agentId: string; action: WidgetComposeAction }
   | { type: "routines"; serverId: string }
-  | { type: "shortcutSettings" };
+  | { type: "shortcutSettings" }
+  | { type: "customWidgets" };
 
 function widgetTarget(path: string): WidgetTarget | null {
   const url = widgetUrl(path);
   if (url?.pathname === "/shortcuts") return { type: "shortcutSettings" };
+  if (url?.pathname === "/custom-widgets") return { type: "customWidgets" };
   const serverId = url?.searchParams.get("server");
   if (!url || !serverId) return null;
   if (url.pathname === "/routines") return { type: "routines", serverId };
   const agentId = url.searchParams.get("agent");
   if (!agentId) return null;
-  if (url.pathname === "/chat") return { type: "chat", serverId, agentId };
+  if (url.pathname === "/chat") {
+    const threadId = url.searchParams.get("thread");
+    return threadId ? { type: "chat", serverId, agentId, threadId } : { type: "chat", serverId, agentId };
+  }
   const action = url.searchParams.get("action");
   return url.pathname === "/compose" && isComposeAction(action) ? { type: "compose", serverId, agentId, action } : null;
 }
@@ -70,6 +80,10 @@ const opener = pendingNavigation<WidgetTarget>();
 export function widgetRoute(path: string, initial: boolean): "/" | null {
   opener.receive(widgetTarget(path));
   return initial ? "/" : null;
+}
+
+export function openWidgetTarget(target: WidgetTarget): void {
+  opener.receive(target);
 }
 
 export function setWidgetNavigator(open: (target: WidgetTarget) => void): () => void {

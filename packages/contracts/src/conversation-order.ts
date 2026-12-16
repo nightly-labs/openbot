@@ -1,3 +1,4 @@
+import { CUSTOM_WIDGET_EVENT_ITEM_TYPE_PREFIX } from "./custom-widgets";
 import type { ConversationMessage } from "./ipc-conversation-messages";
 
 export function sortConversationMessages(messages: ConversationMessage[]): ConversationMessage[] {
@@ -83,5 +84,6 @@ function turnMessageRank(message: ConversationMessage): 0 | 1 | 2 | 3 {
   if (message.author === "assistant" && (message.itemType === "commentary" || message.itemType === "plan")) return 1;
   if (message.exchange?.direction === "outgoing") return 2;
   if (message.author === "assistant") return 3;
+  if (message.itemType?.startsWith(CUSTOM_WIDGET_EVENT_ITEM_TYPE_PREFIX)) return 3;
   return 2;
 }

@@ -8,7 +8,12 @@ const DEV_FEATURE_OVERRIDES: Readonly<Record<MobileFeature, boolean | null>> = {
   webViewTeamTransport: null,
 };
 
+const BUILD_FEATURES: readonly string[] = (process.env.EXPO_PUBLIC_OPENBOT_FEATURES ?? "")
+  .split(",")
+  .map((name) => name.trim());
+
 export function devFeatureOverride(feature: MobileFeature): boolean | null {
+  if (BUILD_FEATURES.includes(feature)) return true;
   return __DEV__ ? DEV_FEATURE_OVERRIDES[feature] : null;
 }
 

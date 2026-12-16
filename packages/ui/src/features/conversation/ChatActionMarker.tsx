@@ -1113,6 +1113,10 @@ function markerLabel(
       ? t("chat.marker.googleAppsLimit", { app: GOOGLE_APP_NAMES[marker.app] })
       : t("chat.marker.googleAppsCredits", { app: GOOGLE_APP_NAMES[marker.app] });
   if (marker.kind === "dashboard-page") return t("chat.marker.dashboardPage");
+  if (marker.kind === "custom-widget")
+    return marker.action === "created"
+      ? t("chat.marker.customWidgetCreated", { name: marker.name })
+      : t("chat.marker.customWidgetUpdated", { name: marker.name });
   if (marker.kind === "skill-suggestion") return t("chat.marker.skillSuggestion");
   if (marker.kind === "mcp-sign-in") return t("chat.marker.mcpSignIn");
   if (marker.kind === "server-install") return t("chat.marker.serverInstall");
@@ -1194,6 +1198,7 @@ function markerAccessibleLabel(
     marker.kind === "setting-link" ||
     marker.kind === "google-apps-stop" ||
     marker.kind === "dashboard-page" ||
+    marker.kind === "custom-widget" ||
     marker.kind === "mcp-sign-in" ||
     marker.kind === "server-install" ||
     marker.kind === "model-switch" ||

@@ -98,6 +98,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "การเชื่อมต่อนี้ไม่รองรับโฟลเดอร์ซ้อนในโฟลเดอร์",
   "error.team.libraryFoldersUnsupported": "การเชื่อมต่อนี้ไม่รองรับโฟลเดอร์คลัง",
   "error.team.dashboardUnsupported": "การเชื่อมต่อนี้ไม่รองรับแดชบอร์ด",
+  "error.team.customWidgetsUnsupported": "การเชื่อมต่อนี้ไม่รองรับวิดเจ็ตหน้าจอโฮม",
   "error.team.dashboardPagesUnsupported": "การเชื่อมต่อนี้ไม่รองรับหน้าแดชบอร์ด",
   "error.team.workflowFoldersUnsupported": "การเชื่อมต่อนี้ไม่รองรับโฟลเดอร์เวิร์กโฟลว์",
   "error.team.agentNotificationLevelsUnsupported":
