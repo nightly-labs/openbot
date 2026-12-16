@@ -144,10 +144,23 @@ export function ThreadTabs(props: ThreadHeaderProps) {
     const element = list;
     if (!element) return;
     let drag: TabDrag | null = null;
+    const markOutsideTabs = () => {
+      const start = element.scrollLeft;
+      const end = start + element.clientWidth;
+      const focused = document.activeElement;
+      for (const tab of element.querySelectorAll<HTMLElement>(".agent-threads-tab")) {
+        const outside = tab.offsetLeft + tab.offsetWidth <= start || tab.offsetLeft >= end;
+        tab.toggleAttribute("data-outside", outside && tab.tabIndex < 0 && !tab.contains(focused));
+      }
+    };
+    const showAllTabs = () => {
+      for (const tab of element.querySelectorAll("[data-outside]")) tab.removeAttribute("data-outside");
+    };
     const edges = () => {
       const max = element.scrollWidth - element.clientWidth;
       element.toggleAttribute("data-more-before", element.scrollLeft > 1);
       element.toggleAttribute("data-more-after", element.scrollLeft < max - 1);
+      markOutsideTabs();
     };
     const header = element.closest<HTMLElement>(".conversation-header");
     const overflows = () => {
@@ -163,6 +176,7 @@ export function ThreadTabs(props: ThreadHeaderProps) {
       const tab = element.querySelector<HTMLElement>('.agent-threads-tab[aria-selected="true"]');
       if (!tab) {
         setFill((current) => ({ x: current.x, width: 0 }));
+        edges();
         return;
       }
       setFill({ x: tab.offsetLeft, width: tab.offsetWidth });
@@ -191,8 +205,12 @@ export function ThreadTabs(props: ThreadHeaderProps) {
     measure();
     const frame = requestAnimationFrame(() => setReady(true));
 
+    let markFrame = 0;
     const onKey = (event: KeyboardEvent) => {
       keyAt = event.key === "Tab" ? Number.NEGATIVE_INFINITY : performance.now();
+      showAllTabs();
+      cancelAnimationFrame(markFrame);
+      markFrame = requestAnimationFrame(markOutsideTabs);
     };
     const keepFocus = (event: FocusEvent) => {
       if (performance.now() - keyAt > 500) return;
@@ -389,7 +407,7 @@ export function ThreadTabs(props: ThreadHeaderProps) {
       setTimeout(endChoice);
     };
     for (const type of CHOICE_EVENTS) element.addEventListener(type, choose, { capture: true });
-    element.addEventListener("keydown", onKey);
+    element.addEventListener("keydown", onKey, { capture: true });
     element.addEventListener("scroll", edges, { passive: true });
     element.addEventListener("pointerdown", onDragStart);
     element.addEventListener("wheel", onWheel, { passive: false });
@@ -397,13 +415,14 @@ export function ThreadTabs(props: ThreadHeaderProps) {
     document.addEventListener("pointerdown", onPointer, true);
     return () => {
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(markFrame);
       resize.disconnect();
       changes.disconnect();
       for (const type of CHOICE_EVENTS) {
         element.removeEventListener(type, choose, { capture: true });
         window.removeEventListener(type, endChoice);
       }
-      element.removeEventListener("keydown", onKey);
+      element.removeEventListener("keydown", onKey, { capture: true });
       element.removeEventListener("scroll", edges);
       element.removeEventListener("pointerdown", onDragStart);
       element.removeEventListener("wheel", onWheel);
