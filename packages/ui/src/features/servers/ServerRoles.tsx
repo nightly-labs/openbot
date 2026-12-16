@@ -138,7 +138,7 @@ interface RoleScope {
   level: (agentId: string) => AgentAccessLevel;
   floor: (agentId: string) => AgentAccessLevel | undefined;
   set: (agentIds: readonly string[], level: AgentAccessLevel) => void;
-  remove: (agentId: string) => void;
+  remove: ((agentId: string) => void) | null;
 }
 
 function AgentLevelRow(props: {
@@ -189,14 +189,18 @@ function AgentLevelRow(props: {
           </SelectTrigger>
           <SelectContent mount={props.menuMount} class="server-roles-level-menu" />
         </Select>
-        <IconButton
-          label={t("server.roles.removeAgent", { agent: props.agent.name, role: props.scope.title })}
-          variant="ghost"
-          disabled={props.disabled}
-          onClick={() => props.scope.remove(props.agent.id)}
-        >
-          <X />
-        </IconButton>
+        <Show when={props.scope.remove}>
+          {(remove) => (
+            <IconButton
+              label={t("server.roles.removeAgent", { agent: props.agent.name, role: props.scope.title })}
+              variant="ghost"
+              disabled={props.disabled}
+              onClick={() => remove()(props.agent.id)}
+            >
+              <X />
+            </IconButton>
+          )}
+        </Show>
       </span>
     </div>
   );
@@ -495,7 +499,7 @@ export function ServerRolesPanel(props: ServerRolesPanelProps) {
         level: everyone,
         floor: () => undefined,
         set: (agentIds, level) => props.onSetEveryoneLevels(levels(agentIds, level)),
-        remove: (agentId) => props.onSetEveryoneLevels(levels([agentId], DEFAULT_LEVEL)),
+        remove: null,
       };
     return {
       title: role.name,
