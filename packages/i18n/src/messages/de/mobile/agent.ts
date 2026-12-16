@@ -805,8 +805,6 @@ export const messages = {
   "mobile.agent.instructionsFile.loading": "Anweisungsdatei wird geladen…",
   "mobile.agent.instructionsFile.unsupported":
     "Dieser Host kann die Anweisungsdatei nicht von einem Remote-Gerät aus bearbeiten.",
-  "mobile.agent.edit.offlineBody":
-    "Du kannst Änderungen vornehmen, sobald der Server verbunden ist. Deine Änderungen bleiben, bis du dieses Fenster schließt.",
   "mobile.agent.runtime.modelsFailed": "Die Modelle konnten nicht geladen werden.",
   "mobile.agent.record.changeFailedTitle": "Die Routine konnte nicht geändert werden",
   "mobile.agent.record.resultDestination.saveFailedTitle": "Das Ziel der Antworten konnte nicht geändert werden",

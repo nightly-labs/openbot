@@ -866,8 +866,6 @@ export const messages = {
   "mobile.agent.instructionsFile.loading": "Загрузка файла инструкций…",
   "mobile.agent.instructionsFile.unsupported":
     "Этот хост не может редактировать файл инструкций с удалённого устройства.",
-  "mobile.agent.edit.offlineBody":
-    "Вы сможете вносить изменения, когда сервер подключится. Ваши правки сохранятся, пока вы не закроете это окно.",
   "mobile.agent.runtime.modelsFailed": "Не удалось загрузить модели.",
   "mobile.agent.record.changeFailedTitle": "Не удалось изменить регулярную задачу",
   "mobile.agent.record.resultDestination.saveFailedTitle": "Не удалось изменить, куда отправлять ответы",

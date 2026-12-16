@@ -574,6 +574,7 @@ export const messages = {
   "mobile.server.settings.dataSection": "Daten",
   "mobile.server.settings.peopleSection": "Personen",
   "mobile.server.settings.moveSection": "Import und Übertragung",
+  "mobile.server.settings.manageSection": "Verwalten",
   "mobile.server.settings.serverSection": "Server",
   "mobile.server.settings.timezone": "Zeitzone",
   "mobile.server.settings.timezoneAutomatic": "Automatisch",
@@ -627,7 +628,6 @@ export const messages = {
   "mobile.server.settings.voiceModelDownload": "Laden",
   "mobile.server.settings.voiceModelCancel": "Download stoppen",
   "mobile.server.settings.voiceModelRemove": "Entfernen",
-  "mobile.server.settings.keySection": "Serverschlüssel",
   "mobile.server.settings.keyChanged": "Letzte Änderung",
   "mobile.server.settings.keyChange": "Schlüssel ändern",
   "mobile.server.settings.keyChanging": "Schlüssel wird geändert…",
@@ -635,9 +635,6 @@ export const messages = {
   "mobile.server.settings.keyConfirmBody":
     "Der Server erstellt einen neuen Schlüssel. Der aktuelle und der neue Schlüssel signieren beide die Änderung. Gekoppelte Apps bleiben gekoppelt und wechseln beim nächsten Verbinden zum neuen Schlüssel. Mobile-Connect-Links von vor der Änderung funktionieren nicht mehr. Tu das, wenn die Schlüsseldatei des Servers kopiert oder offengelegt wurde.",
   "mobile.server.settings.keyConfirm": "Ändern",
-  "mobile.server.settings.keyDescription":
-    "Ändere den Schlüssel, wenn die Schlüsseldatei des Servers kopiert oder offengelegt wurde. Mitglieder bleiben gekoppelt.",
-  "mobile.server.settings.keySigned": "Der vorherige und der neue Schlüssel haben diese Änderung signiert.",
   "mobile.server.settings.keyChangedNow":
     "Serverschlüssel geändert. Die Apps der Mitglieder wechseln beim nächsten Verbinden zum neuen Schlüssel.",
   "mobile.server.settings.keyFollowing":

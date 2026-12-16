@@ -776,8 +776,6 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.instructionsFile.readFailed": "Could not read the instructions file.",
   "mobile.agent.instructionsFile.loading": "Loading the instructions file…",
   "mobile.agent.instructionsFile.unsupported": "This host cannot edit the instructions file from a remote device.",
-  "mobile.agent.edit.offlineBody":
-    "You can make changes when the server connects. Your edits stay until you close this sheet.",
   "mobile.agent.runtime.modelsFailed": "Could not load models.",
   "mobile.agent.record.changeFailedTitle": "Could not change the routine",
   "mobile.agent.record.resultDestination.saveFailedTitle": "Could not change where answers go",

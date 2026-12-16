@@ -664,6 +664,7 @@ export const messages = {
   "mobile.server.settings.dataSection": "البيانات",
   "mobile.server.settings.peopleSection": "الأشخاص",
   "mobile.server.settings.moveSection": "الاستيراد والنقل",
+  "mobile.server.settings.manageSection": "إدارة",
   "mobile.server.settings.serverSection": "الخادم",
   "mobile.server.settings.timezone": "المنطقة الزمنية",
   "mobile.server.settings.timezoneAutomatic": "تلقائي",
@@ -712,7 +713,6 @@ export const messages = {
   "mobile.server.settings.voiceModelDownload": "تنزيل",
   "mobile.server.settings.voiceModelCancel": "إيقاف التنزيل",
   "mobile.server.settings.voiceModelRemove": "إزالة",
-  "mobile.server.settings.keySection": "مفتاح الخادم",
   "mobile.server.settings.keyChanged": "آخر تغيير",
   "mobile.server.settings.keyChange": "تغيير المفتاح",
   "mobile.server.settings.keyChanging": "جارٍ تغيير المفتاح…",
@@ -720,8 +720,6 @@ export const messages = {
   "mobile.server.settings.keyConfirmBody":
     "ينشئ الخادم مفتاحًا جديدًا. يوقّع المفتاح الحالي والمفتاح الجديد كلاهما على التغيير، لذا تبقى التطبيقات المقترنة مقترنة وتنتقل إلى المفتاح الجديد عند اتصالها مجددًا. تتوقف روابط Mobile Connect السابقة للتغيير عن العمل. افعل ذلك إذا نُسخ ملف مفتاح الخادم أو كُشف.",
   "mobile.server.settings.keyConfirm": "تغيير المفتاح",
-  "mobile.server.settings.keyDescription": "غيّر المفتاح إذا نُسخ ملف مفتاح الخادم أو كُشف. يبقى الأعضاء مقترنين.",
-  "mobile.server.settings.keySigned": "وقّع المفتاح السابق والمفتاح الجديد كلاهما على هذا التغيير.",
   "mobile.server.settings.keyChangedNow":
     "تغيّر مفتاح الخادم. تنتقل تطبيقات الأعضاء إلى المفتاح الجديد عند اتصالها مجددًا.",
   "mobile.server.settings.keyFollowing":

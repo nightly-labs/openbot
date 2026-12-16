@@ -760,7 +760,6 @@ export const messages = {
   "mobile.agent.instructionsFile.readFailed": "无法读取指令文件。",
   "mobile.agent.instructionsFile.loading": "正在加载指令文件…",
   "mobile.agent.instructionsFile.unsupported": "此主机无法从远程设备编辑指令文件。",
-  "mobile.agent.edit.offlineBody": "服务器连接后即可更改。你的修改会保留到你关闭此页面为止。",
   "mobile.agent.runtime.modelsFailed": "无法加载模型。",
   "mobile.agent.record.changeFailedTitle": "无法更改自动化任务",
   "mobile.agent.record.resultDestination.saveFailedTitle": "无法更改回答的发送位置",

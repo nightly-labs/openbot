@@ -565,6 +565,7 @@ export const messages = {
   "mobile.server.settings.dataSection": "Gegevens",
   "mobile.server.settings.peopleSection": "Personen",
   "mobile.server.settings.moveSection": "Importeren en overdracht",
+  "mobile.server.settings.manageSection": "Beheren",
   "mobile.server.settings.serverSection": "Server",
   "mobile.server.settings.timezone": "Tijdzone",
   "mobile.server.settings.timezoneAutomatic": "Automatisch",
@@ -616,7 +617,6 @@ export const messages = {
   "mobile.server.settings.voiceModelDownload": "Downloaden",
   "mobile.server.settings.voiceModelCancel": "Download stoppen",
   "mobile.server.settings.voiceModelRemove": "Verwijderen",
-  "mobile.server.settings.keySection": "Serversleutel",
   "mobile.server.settings.keyChanged": "Laatste wijziging",
   "mobile.server.settings.keyChange": "Sleutel wijzigen",
   "mobile.server.settings.keyChanging": "Sleutel wijzigen…",
@@ -624,9 +624,6 @@ export const messages = {
   "mobile.server.settings.keyConfirmBody":
     "De server maakt een nieuwe sleutel. De huidige en de nieuwe sleutel ondertekenen allebei de wijziging, dus gekoppelde apps blijven gekoppeld en gaan bij de volgende verbinding over op de nieuwe sleutel. Mobile Connect-links van vóór de wijziging werken niet meer. Doe dit als het sleutelbestand van de server is gekopieerd of gelekt.",
   "mobile.server.settings.keyConfirm": "Wijzigen",
-  "mobile.server.settings.keyDescription":
-    "Wijzig de sleutel als het sleutelbestand van de server is gekopieerd of gelekt. Leden blijven gekoppeld.",
-  "mobile.server.settings.keySigned": "De vorige en de nieuwe sleutel hebben deze wijziging ondertekend.",
   "mobile.server.settings.keyChangedNow":
     "Serversleutel gewijzigd. Apps van leden gaan bij de volgende verbinding over op de nieuwe sleutel.",
   "mobile.server.settings.keyFollowing":

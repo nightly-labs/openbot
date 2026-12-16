@@ -745,7 +745,6 @@ export const messages = {
   "mobile.agent.instructionsFile.readFailed": "อ่านไฟล์คำสั่งไม่สำเร็จ",
   "mobile.agent.instructionsFile.loading": "กำลังโหลดไฟล์คำสั่ง…",
   "mobile.agent.instructionsFile.unsupported": "โฮสต์นี้แก้ไขไฟล์คำสั่งจากอุปกรณ์ระยะไกลไม่ได้",
-  "mobile.agent.edit.offlineBody": "คุณแก้ไขได้เมื่อเซิร์ฟเวอร์เชื่อมต่อ การแก้ไขของคุณจะอยู่จนกว่าคุณจะปิดหน้านี้",
   "mobile.agent.runtime.modelsFailed": "โหลดโมเดลไม่สำเร็จ",
   "mobile.agent.record.changeFailedTitle": "เปลี่ยนงานประจำไม่ได้",
   "mobile.agent.record.resultDestination.saveFailedTitle": "เปลี่ยนที่ส่งคำตอบไม่ได้",

@@ -46,7 +46,7 @@ function agentVoiceLabel(voice: CodexLiveVoice | null, t: MobileTranslate): stri
   return voice ? gptLiveVoiceLabel(voice, t) : t("mobile.agent.voice.default");
 }
 
-export function AgentLiveVoiceRow({ agent }: { agent: MobileAgent }) {
+export function AgentLiveVoiceRow({ agent, available }: { agent: MobileAgent; available: boolean }) {
   const { t } = useText();
   const { supported, live, failed } = useAgentLiveVoice(agent);
   if (!supported) return null;
@@ -54,8 +54,15 @@ export function AgentLiveVoiceRow({ agent }: { agent: MobileAgent }) {
     <SettingsRow
       leading={<RowIcon icon={AudioLines} />}
       supportingText={
-        failed ? t("mobile.agent.voice.loadFailed") : live === undefined ? undefined : agentVoiceLabel(live, t)
+        failed
+          ? available
+            ? t("mobile.agent.voice.loadFailed")
+            : undefined
+          : live === undefined
+            ? undefined
+            : agentVoiceLabel(live, t)
       }
+      disabled={!available}
       onPress={() =>
         router.push({
           pathname: "/agent-info/[agentId]/voice",

@@ -549,6 +549,7 @@ export const messages = {
   "mobile.server.settings.dataSection": "데이터",
   "mobile.server.settings.peopleSection": "사용자",
   "mobile.server.settings.moveSection": "가져오기 및 이전",
+  "mobile.server.settings.manageSection": "관리",
   "mobile.server.settings.serverSection": "서버",
   "mobile.server.settings.timezone": "시간대",
   "mobile.server.settings.timezoneAutomatic": "자동",
@@ -598,7 +599,6 @@ export const messages = {
   "mobile.server.settings.voiceModelDownload": "다운로드",
   "mobile.server.settings.voiceModelCancel": "다운로드 중지",
   "mobile.server.settings.voiceModelRemove": "제거",
-  "mobile.server.settings.keySection": "서버 키",
   "mobile.server.settings.keyChanged": "마지막 변경",
   "mobile.server.settings.keyChange": "키 변경",
   "mobile.server.settings.keyChanging": "키를 변경하는 중…",
@@ -606,9 +606,6 @@ export const messages = {
   "mobile.server.settings.keyConfirmBody":
     "서버가 새 키를 만들어요. 현재 키와 새 키가 모두 변경에 서명하므로 페어링된 앱은 페어링을 유지하고, 다음에 연결할 때 새 키로 바뀌어요. 변경 전의 Mobile Connect 링크는 더 이상 작동하지 않아요. 서버 키 파일이 복사되었거나 노출되었을 때 실행하세요.",
   "mobile.server.settings.keyConfirm": "변경",
-  "mobile.server.settings.keyDescription":
-    "서버 키 파일이 복사되었거나 노출되었다면 키를 변경하세요. 멤버는 페어링을 유지해요.",
-  "mobile.server.settings.keySigned": "이전 키와 새 키가 모두 이 변경에 서명했어요.",
   "mobile.server.settings.keyChangedNow": "서버 키를 변경했어요. 멤버의 앱은 다음에 연결할 때 새 키로 바뀌어요.",
   "mobile.server.settings.keyFollowing": "서버가 새 키를 사용해요. 서버 목록을 다시 불러오면 이 앱도 새 키로 바뀌어요.",
   "mobile.server.settings.keyChangeFailed": "서버 키를 변경하지 못했어요. 다시 시도하세요.",

@@ -575,6 +575,7 @@ export const messages = {
   "mobile.server.settings.dataSection": "Dati",
   "mobile.server.settings.peopleSection": "Persone",
   "mobile.server.settings.moveSection": "Importazione e trasferimento",
+  "mobile.server.settings.manageSection": "Gestisci",
   "mobile.server.settings.serverSection": "Server",
   "mobile.server.settings.timezone": "Fuso orario",
   "mobile.server.settings.timezoneAutomatic": "Automatico",
@@ -625,7 +626,6 @@ export const messages = {
   "mobile.server.settings.voiceModelDownload": "Scarica",
   "mobile.server.settings.voiceModelCancel": "Ferma download",
   "mobile.server.settings.voiceModelRemove": "Rimuovi",
-  "mobile.server.settings.keySection": "Chiave del server",
   "mobile.server.settings.keyChanged": "Ultima modifica",
   "mobile.server.settings.keyChange": "Cambia chiave",
   "mobile.server.settings.keyChanging": "Cambio della chiave…",
@@ -633,9 +633,6 @@ export const messages = {
   "mobile.server.settings.keyConfirmBody":
     "Il server crea una nuova chiave. La chiave attuale e quella nuova firmano entrambe la modifica, quindi le app associate restano associate e passano alla nuova chiave alla prossima connessione. I link Mobile Connect di prima della modifica smettono di funzionare. Fallo se il file della chiave del server è stato copiato o esposto.",
   "mobile.server.settings.keyConfirm": "Cambia",
-  "mobile.server.settings.keyDescription":
-    "Cambia la chiave se il file della chiave del server è stato copiato o esposto. I membri restano associati.",
-  "mobile.server.settings.keySigned": "La chiave precedente e la nuova chiave hanno firmato questa modifica.",
   "mobile.server.settings.keyChangedNow":
     "Chiave del server cambiata. Le app dei membri passano alla nuova chiave alla prossima connessione.",
   "mobile.server.settings.keyFollowing":

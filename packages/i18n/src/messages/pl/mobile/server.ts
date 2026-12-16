@@ -632,6 +632,7 @@ export const messages = {
   "mobile.server.settings.dataSection": "Dane",
   "mobile.server.settings.peopleSection": "Osoby",
   "mobile.server.settings.moveSection": "Import i przeniesienie",
+  "mobile.server.settings.manageSection": "Zarządzanie",
   "mobile.server.settings.serverSection": "Serwer",
   "mobile.server.settings.timezone": "Strefa czasowa",
   "mobile.server.settings.timezoneAutomatic": "Automatyczna",
@@ -684,7 +685,6 @@ export const messages = {
   "mobile.server.settings.voiceModelDownload": "Pobierz",
   "mobile.server.settings.voiceModelCancel": "Zatrzymaj",
   "mobile.server.settings.voiceModelRemove": "Usuń",
-  "mobile.server.settings.keySection": "Klucz serwera",
   "mobile.server.settings.keyChanged": "Ostatnia zmiana",
   "mobile.server.settings.keyChange": "Zmień klucz",
   "mobile.server.settings.keyChanging": "Zmienianie klucza…",
@@ -692,9 +692,6 @@ export const messages = {
   "mobile.server.settings.keyConfirmBody":
     "Serwer tworzy nowy klucz. Obecny i nowy klucz podpisują zmianę, więc sparowane aplikacje pozostają sparowane i przechodzą na nowy klucz przy następnym połączeniu. Linki Mobile Connect sprzed zmiany przestają działać. Zrób to, jeśli plik klucza serwera został skopiowany lub ujawniony.",
   "mobile.server.settings.keyConfirm": "Zmień",
-  "mobile.server.settings.keyDescription":
-    "Zmień klucz, jeśli plik klucza serwera został skopiowany lub ujawniony. Członkowie pozostają sparowani.",
-  "mobile.server.settings.keySigned": "Poprzedni i nowy klucz podpisały tę zmianę.",
   "mobile.server.settings.keyChangedNow":
     "Klucz serwera zmieniony. Aplikacje członków przechodzą na nowy klucz przy następnym połączeniu.",
   "mobile.server.settings.keyFollowing":

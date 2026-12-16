@@ -799,8 +799,6 @@ export const messages = {
   "mobile.agent.instructionsFile.loading": "Instructiebestand laden…",
   "mobile.agent.instructionsFile.unsupported":
     "Deze host kan het instructiebestand niet bewerken vanaf een extern apparaat.",
-  "mobile.agent.edit.offlineBody":
-    "Je kunt wijzigingen maken zodra de server verbonden is. Je wijzigingen blijven tot je dit venster sluit.",
   "mobile.agent.runtime.modelsFailed": "Kan de modellen niet laden.",
   "mobile.agent.record.changeFailedTitle": "Kan de routine niet wijzigen",
   "mobile.agent.record.resultDestination.saveFailedTitle": "Kan niet wijzigen waar antwoorden heen gaan",

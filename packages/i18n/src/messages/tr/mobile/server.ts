@@ -565,6 +565,7 @@ export const messages = {
   "mobile.server.settings.dataSection": "Veriler",
   "mobile.server.settings.peopleSection": "Kişiler",
   "mobile.server.settings.moveSection": "İçe aktarma ve aktarım",
+  "mobile.server.settings.manageSection": "Yönet",
   "mobile.server.settings.serverSection": "Sunucu",
   "mobile.server.settings.timezone": "Saat dilimi",
   "mobile.server.settings.timezoneAutomatic": "Otomatik",
@@ -617,7 +618,6 @@ export const messages = {
   "mobile.server.settings.voiceModelDownload": "İndir",
   "mobile.server.settings.voiceModelCancel": "İndirmeyi durdur",
   "mobile.server.settings.voiceModelRemove": "Kaldır",
-  "mobile.server.settings.keySection": "Sunucu anahtarı",
   "mobile.server.settings.keyChanged": "Son değişiklik",
   "mobile.server.settings.keyChange": "Anahtarı değiştir",
   "mobile.server.settings.keyChanging": "Anahtar değiştiriliyor…",
@@ -625,9 +625,6 @@ export const messages = {
   "mobile.server.settings.keyConfirmBody":
     "Sunucu yeni bir anahtar oluşturur. Geçerli anahtar ve yeni anahtar değişikliği birlikte imzalar; bu yüzden eşlenmiş uygulamalar eşli kalır ve yeniden bağlandıklarında yeni anahtara geçer. Değişiklikten önceki Mobile Connect bağlantıları çalışmaz. Sunucunun anahtar dosyası kopyalandıysa veya açığa çıktıysa bunu yapın.",
   "mobile.server.settings.keyConfirm": "Değiştir",
-  "mobile.server.settings.keyDescription":
-    "Sunucunun anahtar dosyası kopyalandıysa veya açığa çıktıysa anahtarı değiştirin. Üyeler eşli kalır.",
-  "mobile.server.settings.keySigned": "Önceki anahtar ve yeni anahtar bu değişikliği imzaladı.",
   "mobile.server.settings.keyChangedNow":
     "Sunucu anahtarı değiştirildi. Üyelerin uygulamaları yeniden bağlandıklarında yeni anahtara geçer.",
   "mobile.server.settings.keyFollowing":

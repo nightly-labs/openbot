@@ -557,6 +557,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.settings.dataSection": "Data",
   "mobile.server.settings.peopleSection": "People",
   "mobile.server.settings.moveSection": "Import and transfer",
+  "mobile.server.settings.manageSection": "Manage",
   "mobile.server.settings.serverSection": "Server",
   "mobile.server.settings.timezone": "Timezone",
   "mobile.server.settings.timezoneAutomatic": "Automatic",
@@ -606,7 +607,6 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.settings.voiceModelDownload": "Download",
   "mobile.server.settings.voiceModelCancel": "Stop download",
   "mobile.server.settings.voiceModelRemove": "Remove",
-  "mobile.server.settings.keySection": "Server key",
   "mobile.server.settings.keyChanged": "Last change",
   "mobile.server.settings.keyChange": "Change key",
   "mobile.server.settings.keyChanging": "Changing key…",
@@ -614,9 +614,6 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.settings.keyConfirmBody":
     "The server makes a new key. The current key and the new key both sign the change, so paired apps stay paired and change to the new key when they connect again. Mobile Connect links from before the change stop working. Do this if the key file of the server was copied or exposed.",
   "mobile.server.settings.keyConfirm": "Change key",
-  "mobile.server.settings.keyDescription":
-    "Change the key if the key file of the server was copied or exposed. Members stay paired.",
-  "mobile.server.settings.keySigned": "The previous key and the new key both signed this change.",
   "mobile.server.settings.keyChangedNow":
     "Server key changed. Apps of members change to the new key when they connect again.",
   "mobile.server.settings.keyFollowing":

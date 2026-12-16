@@ -770,7 +770,6 @@ export const messages = {
   "mobile.agent.instructionsFile.readFailed": "지침 파일을 읽을 수 없어요.",
   "mobile.agent.instructionsFile.loading": "지침 파일을 불러오는 중…",
   "mobile.agent.instructionsFile.unsupported": "이 호스트는 원격 기기에서 지침 파일을 편집할 수 없어요.",
-  "mobile.agent.edit.offlineBody": "서버가 연결되면 변경할 수 있어요. 수정한 내용은 이 시트를 닫을 때까지 유지돼요.",
   "mobile.agent.runtime.modelsFailed": "모델을 불러올 수 없어요.",
   "mobile.agent.record.changeFailedTitle": "루틴을 변경할 수 없어요",
   "mobile.agent.record.resultDestination.saveFailedTitle": "답변 보낼 곳을 변경할 수 없어요",
