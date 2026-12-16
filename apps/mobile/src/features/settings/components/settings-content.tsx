@@ -21,16 +21,19 @@ export function SettingsContent({
   androidNativeHeader,
   androidHeaderClearAtTop,
   onScroll,
+  scrollEnabled,
 }: PropsWithChildren<{
   androidNativeHeader?: boolean;
   androidHeaderClearAtTop?: boolean;
   onScroll?: ScrollViewProps["onScroll"];
+  scrollEnabled?: boolean;
 }>) {
   return (
     <SheetScrollView
       androidNativeHeader={androidNativeHeader}
       androidHeaderClearAtTop={androidHeaderClearAtTop}
       onScroll={onScroll}
+      scrollEnabled={scrollEnabled}
       scrollEdgeEffect={false}
       contentContainerClassName="gap-7 px-4 pb-safe-offset-5 pt-5"
       keyboardDismissMode="interactive"
