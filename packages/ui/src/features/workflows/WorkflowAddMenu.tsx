@@ -150,7 +150,7 @@ export const addOption = (t: AppTranslate, item: AddItem): PickerOption<AddKey> 
 
 export const searchOption = (t: AppTranslate, item: AddItem): PickerOption<AddKey> => ({
   ...addOption(t, item),
-  chips: item.tag ? [{ text: t(item.tag) }] : undefined,
+  ...(item.tag ? { chips: [{ text: t(item.tag) }] } : {}),
 });
 
 export function AddItemLabel(props: { item: AddItem }) {

@@ -32,12 +32,9 @@ export const pickerMatches = (option: PickerOption<string>, query: string) =>
     text.toLowerCase().includes(query),
   );
 
-const searchOptions = <T extends string>(option: PickerOption<T>): readonly PickerOption<T>[] =>
-  option.submenu
-    ? [
-        { ...option, submenu: undefined },
-        ...option.submenu.map((entry) => ({ ...entry, chips: [...(entry.chips ?? []), { text: option.label }] })),
-      ]
+const searchOptions = <T extends string>({ submenu, ...option }: PickerOption<T>): readonly PickerOption<T>[] =>
+  submenu
+    ? [option, ...submenu.map((entry) => ({ ...entry, chips: [...(entry.chips ?? []), { text: option.label }] }))]
     : [option];
 
 export function PickerHeading(props: { group: Pick<PickerGroup<string>, "label" | "icon"> }) {
