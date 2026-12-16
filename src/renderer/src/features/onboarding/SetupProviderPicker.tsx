@@ -678,6 +678,8 @@ export function SetupProviderPicker(props: SetupProviderPickerProps) {
                 {(api) => (
                   <DetectedProviders
                     detection={detection()}
+                    onServer={source().hostProviders}
+                    modelSettings={source().customProviderModelSettings}
                     api={api()}
                     takenProviderIds={(source().customProviders ?? []).map((provider) => provider.id)}
                     takenAgentIds={source().takenAgentIds}
