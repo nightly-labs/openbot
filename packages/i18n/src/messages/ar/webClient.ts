@@ -18,9 +18,6 @@ export const messages = {
   "webClient.login.wait": "انتظر قبل طلب رمز آخر.",
   "webClient.login.accountInvalid": "استجابة الحساب غير صالحة.",
   "webClient.login.responseInvalid": "استجابة تسجيل الدخول غير صالحة.",
-  "webClient.pane.navigation": "التنقل في مساحة العمل",
-  "webClient.pane.chat": "الدردشة",
-  "webClient.pane.workspace": "مساحة العمل",
   "webClient.phoneApp.title": "استخدم تطبيق OpenBot",
   "webClient.phoneApp.description":
     "على الهاتف، يعمل OpenBot بشكل أفضل في التطبيق. سجّل الدخول بالبريد الإلكتروني نفسه.",

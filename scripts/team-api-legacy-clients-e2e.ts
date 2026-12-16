@@ -459,7 +459,8 @@ try {
         path: "/v1/join",
         body: { inviteToken: invite.token, username: "second-user", password: MEMBER.password },
       });
-      assert.ok(reused.status >= 400 && reused.status < 500, `A used invitation joined again: ${reused.status}.`);
+      assert.equal(reused.status, 400, `A used invitation joined again: ${reused.status}.`);
+      assert.equal(record(reused.body, "reused invitation").error, sourceText("error.team.inviteInvalid"));
       const login = await v1(port, "POST", "/v1/auth/login", MEMBER);
       assert.equal(login.status, 200);
       const loginBody = record(login.body, "login");
@@ -567,7 +568,7 @@ try {
       body: { operationId: randomUUID(), name: "Renamed" },
       token: member.token,
     });
-    assert.ok(extra.status >= 400 && extra.status < 500, `An extra key was accepted: ${extra.status}.`);
+    assert.equal(extra.status, 400, `An extra key was accepted: ${extra.status}.`);
     const notUuid = await wire(port, {
       protocol: TEAM_PROTOCOL_V3,
       method: "POST",
@@ -575,7 +576,7 @@ try {
       body: { operationId: "not-a-uuid" },
       token: member.token,
     });
-    assert.ok(notUuid.status >= 400 && notUuid.status < 500, `A bad operation id was accepted: ${notUuid.status}.`);
+    assert.equal(notUuid.status, 400, `A bad operation id was accepted: ${notUuid.status}.`);
     const listed = await v1(port, "GET", "/v1/agents", undefined, member.token);
     assert.ok(Array.isArray(listed.body));
     assert.equal(listed.body.length, 2, "A refused duplicate request still made a copy.");

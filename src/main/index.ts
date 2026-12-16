@@ -137,6 +137,7 @@ import { screenAskIpcHandlers } from "./ipc/screen-ask-handlers";
 import { sharedTableIpcHandlers } from "./ipc/shared-table-handlers";
 import { skillIpcHandlers } from "./ipc/skill-handlers";
 import { storageIpcHandlers } from "./ipc/storage-handlers";
+import { t3CodeIpcHandlers } from "./ipc/t3-code-handlers";
 import { teamIpcHandlers } from "./ipc/team-handlers";
 import { terminalIpcHandlers } from "./ipc/terminal-handlers";
 import { updateIpcHandlers } from "./ipc/update-handlers";
@@ -343,6 +344,7 @@ if (configureLinuxPasswordStore())
 if (commandLineUserDataDirectory) {
   app.setPath("userData", resolve(commandLineUserDataDirectory));
 } else if (!app.isPackaged) {
+  app.commandLine.appendSwitch("disable-http-cache");
   app.setPath(
     "userData",
     join(
@@ -830,6 +832,7 @@ function registerIpcHandlers({
   browserPictureInPicture,
   detachedBrowserWindow,
   localSignIn,
+  humanCheck,
   browserDock,
   browserView,
   updater,
@@ -862,6 +865,7 @@ function registerIpcHandlers({
   remoteChatContent,
   agentAccess,
   mcpAccess,
+  openbotMcp,
   serverAudit,
   teamStore,
   serverTimezone,
@@ -872,6 +876,7 @@ function registerIpcHandlers({
   promptCacheTtl,
   claudeUserSetup,
   cacheExpiryCompaction,
+  backgroundCompaction,
   promptSuggestions,
   voiceAudio,
   mediaApprovalCredits,
@@ -1051,6 +1056,7 @@ function registerIpcHandlers({
     }),
     ...accountIpcHandlers({
       centralAuth,
+      humanCheck,
       host,
       selectedMobileHost: () =>
         remoteServers.mobileConnectHost() ?? (localServers?.defaultServerDeleted ? null : undefined),
@@ -1120,6 +1126,7 @@ function registerIpcHandlers({
         ? join(process.resourcesPath, "agent-import")
         : resolve(__dirname, "../../resources/agent-import"),
     }),
+    ...t3CodeIpcHandlers({ remoteServers }),
     ...instanceTransferIpcHandlers({
       instanceTransfer,
       remoteServers,
@@ -1203,6 +1210,7 @@ function registerIpcHandlers({
       promptCacheTtl,
       claudeUserSetup,
       cacheExpiryCompaction,
+      backgroundCompaction,
       promptSuggestions,
       voiceAudio,
       mediaApprovalCredits,
@@ -1239,6 +1247,7 @@ function registerIpcHandlers({
     ...mcpServerIpcHandlers({
       service,
       mcpAccess,
+      openbotMcp,
       remoteServers,
       startToolRuntimes: () => {
         Effect.runFork(providerRuntimes.ensureToolRuntimes());
@@ -2043,7 +2052,12 @@ if (!hasSingleInstanceLock) {
             logger.warn("Unable to stop remote control:", toLogValue(error)),
           );
         },
-        stopComputerUse: (agentId) => Effect.runFork(built.cuaDriver.stopAgentComputerUse(agentId)),
+        stopComputerUse: (agentId) =>
+          Effect.runFork(
+            built.remoteComputerUse.label(agentId)
+              ? built.remoteComputerUse.stop(agentId)
+              : built.cuaDriver.stopAgentComputerUse(agentId),
+          ),
       });
       const tray = backgroundTray;
       tray.sync(appBehavior.keepRunningInBackground);
@@ -2058,7 +2072,7 @@ if (!hasSingleInstanceLock) {
         const names = new Map(service.listAgents().map((agent) => [agent.id, agent.name]));
         tray.setComputerUse(
           sessions.flatMap(({ agentId }) => {
-            const name = names.get(agentId);
+            const name = names.get(agentId) ?? built.remoteComputerUse.label(agentId)?.name;
             return name === undefined ? [] : [{ agentId, name }];
           }),
         );

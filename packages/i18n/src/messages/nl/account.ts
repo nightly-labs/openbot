@@ -81,6 +81,20 @@ export const messages = {
   "account.login.checkAgainIn": "Opnieuw controleren over {time}",
   "account.login.sendCode": "Inlogcode sturen",
   "account.login.tryAgainIn": "Probeer het over {time} opnieuw",
+  "account.login.tryAgainInHours": {
+    one: "Probeer het over {count} uur opnieuw",
+    other: "Probeer het over {count} uur opnieuw",
+  },
+  "account.login.tryAgainInDays": {
+    one: "Probeer het over {count} dag opnieuw",
+    other: "Probeer het over {count} dagen opnieuw",
+  },
+  "account.login.humanCheck": "Bevestig dat je een persoon bent",
+  "account.login.humanCheckOpen": "Voltooi de controle in het nieuwe venster",
+  "account.login.humanCheckFailed": "De controle is niet geopend. Probeer het opnieuw.",
+  "account.login.humanCheckHint":
+    "Geen codes ontvangen? Kijk in je spammap. Of voltooi een korte controle om nog een code te krijgen.",
+  "account.login.spamHint": "Geen code ontvangen? Kijk in je spammap of map met ongewenste e-mail.",
   "account.login.checkingDelivery": "Bezorging controleren…",
   "account.login.sendingCode": "Code versturen…",
   "account.login.localData": "Je chats en bestanden blijven op de computer waarop OpenBot draait.",

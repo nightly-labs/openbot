@@ -132,6 +132,11 @@ function ThreadHeaderStory(props: HeaderFixture) {
             }
             onClose={close}
             onCloseOthers={(id) => setOrder([MAIN_THREAD_ID, ...(id === MAIN_THREAD_ID ? [] : [id])], id)}
+            onCloseToTheLeft={(id) => {
+              const index = order().indexOf(id);
+              const next = [MAIN_THREAD_ID, ...order().slice(Math.max(index, 1))];
+              setOrder(next, next.includes(state.active) ? state.active : id);
+            }}
             onCloseToTheRight={(id) => {
               const next = order().slice(0, order().indexOf(id) + 1);
               setOrder(next, next.includes(state.active) ? state.active : id);

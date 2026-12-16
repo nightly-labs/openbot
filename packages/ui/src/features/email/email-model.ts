@@ -80,6 +80,7 @@ export interface EmailDraftContent {
   from: string;
   to: string[];
   cc: string[];
+  bcc?: string[];
   subject: string;
   text: string;
   replyTo: EmailMessageRef | null;
@@ -125,6 +126,7 @@ export interface EmailModel {
   archive(key: string): void;
   fileSender(accountId: string, address: string, folderPath: string | null): void;
   readonly canUseDomainRules: boolean;
+  readonly canUseBcc: boolean;
   setRule(accountId: string, match: EmailSenderMatch, folderPath: string | null): Promise<boolean>;
   createFolder(accountId: string, parentPath: string | null, name: string): Promise<string | null>;
   renameFolder(accountId: string, path: string, name: string): void;
@@ -572,6 +574,19 @@ export function bodyBeforeSignature(text: string): string {
   const lines = text.split("\n");
   const delimiter = lines.findLastIndex((line) => SIGNATURE_LINE.test(line));
   return delimiter === -1 ? text : lines.slice(0, delimiter).join("\n");
+}
+
+export function restoredDraftText(restored: string, newer: string): string {
+  const newerBody = bodyBeforeSignature(newer).trim();
+  if (newerBody === "") return restored;
+  const restoredBody = bodyBeforeSignature(restored).trimEnd();
+  if (restoredBody.trim() === "" || restoredBody.trim() === newerBody) return newer;
+  return `${restoredBody}\n\n${newer.trimStart()}`;
+}
+
+export function restoredDraftList<T>(restored: readonly T[], newer: readonly T[], id: (item: T) => string): T[] {
+  const seen = new Set(restored.map(id));
+  return [...restored, ...newer.filter((item) => !seen.has(id(item)))];
 }
 
 export interface EmailChosenTemplate {

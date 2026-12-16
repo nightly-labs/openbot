@@ -1,4 +1,4 @@
-import type { ScreenAskRect } from "@openbot/contracts/ipc";
+import type { ScreenAskImage, ScreenAskRect } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { paintMarks, type ScreenMark } from "./screen-markup";
 import { screenTargets } from "./screen-targets";
@@ -9,14 +9,14 @@ function context(canvas: HTMLCanvasElement) {
   return drawing;
 }
 
-export async function showScreenImage(canvas: HTMLCanvasElement, bytes: Uint8Array) {
-  const image = await createImageBitmap(new Blob([Uint8Array.from(bytes)], { type: "image/png" }));
+export function showScreenImage(canvas: HTMLCanvasElement, { bgra, width, height }: ScreenAskImage) {
+  const frame = new VideoFrame(bgra, { format: "BGRA", codedWidth: width, codedHeight: height, timestamp: 0 });
   try {
-    canvas.width = image.width;
-    canvas.height = image.height;
-    context(canvas).drawImage(image, 0, 0);
+    canvas.width = width;
+    canvas.height = height;
+    context(canvas).drawImage(frame, 0, 0);
   } finally {
-    image.close();
+    frame.close();
   }
   const view = { width: window.innerWidth, height: window.innerHeight };
   const sample = document.createElement("canvas");

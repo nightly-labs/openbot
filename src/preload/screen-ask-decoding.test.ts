@@ -20,7 +20,7 @@ const agent = {
 };
 const snapshot: ScreenAskSnapshot = {
   workspace: { serverId: "local", serverName: "Local", agentId: agent.id, agents: [agent], shortcut: null },
-  png: Uint8Array.of(1, 2, 3),
+  image: { bgra: new Uint8Array(2 * 3 * 4), width: 2, height: 3 },
   workArea: { x: 0, y: 30, width: 1440, height: 900 },
   cursor: { x: 100, y: 200 },
 };
@@ -30,9 +30,11 @@ describe("screen selection bridge", () => {
   it("only exposes bounded image data and valid display coordinates", () => {
     expect(decodeScreenAskSnapshot(snapshot)).toBe(snapshot);
     for (const patch of [
-      { png: [] },
-      { png: new Uint8Array() },
-      { png: new Uint8Array(20 * 1024 * 1024 + 1) },
+      { image: { bgra: [], width: 0, height: 0 } },
+      { image: { ...snapshot.image, bgra: new Uint8Array(2 * 3 * 4 - 1) } },
+      { image: { ...snapshot.image, bgra: Array.from(snapshot.image.bgra) } },
+      { image: { ...snapshot.image, width: 2.5 } },
+      { image: { bgra: new Uint8Array(4), width: 4097, height: 2161 } },
       { draft: "a".repeat(100_001) },
       { draft: 1 },
       { workArea: { ...snapshot.workArea, x: -1 } },

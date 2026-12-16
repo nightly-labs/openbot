@@ -215,6 +215,10 @@ export const messages = {
   "chat.marker.marketplaceSuggestion": "A suggéré une app de la Marketplace",
   "chat.marker.settingLink": "A montré un réglage",
   "chat.marker.dashboardPage": "A montré une page du Tableau de bord",
+  "chat.marker.customWidgetCreated":
+    "Widget d’écran d’accueil {name} créé. Ouvrez OpenBot sur votre téléphone pour l’ajouter.",
+  "chat.marker.customWidgetUpdated":
+    "Widget d’écran d’accueil {name} modifié. Votre téléphone affiche la modification.",
   "chat.dashboardPage.created": "Nouvelle page du Tableau de bord",
   "chat.dashboardPage.updated": "Page du Tableau de bord mise à jour",
   "chat.dashboardPage.shown": "Page du Tableau de bord",

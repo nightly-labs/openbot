@@ -113,6 +113,7 @@ export const messages = {
   "status.agent.skillUsing": "{name} becerisini kullanıyor…",
   "status.agent.backdropSetting": "Arka plan değiştiriliyor…",
   "status.agent.dashboardUpdating": "Pano güncelleniyor…",
+  "status.agent.widgetUpdating": "Ana Ekran widget'ı güncelleniyor…",
   "status.agent.skillReading": "Bir beceri okuyor…",
   "status.agent.toolStepFailed":
     "Bir araç adımı başarısız oldu; sonuç inceleniyor ve sırada neyin deneneceğine karar veriliyor…",
@@ -184,4 +185,6 @@ export const messages = {
   "status.agent.gmailSend.textVersion": "Yalnızca düz metin gösteren e-posta uygulamaları bu sürümü gösterir:",
   "status.agent.gmailSend.send": "E-postayı gönder",
   "status.agent.gmailSend.cancel": "Gönderme",
+  "status.agent.gmailSend.sendAlways": "Gönder, bir daha sorma",
+  "status.agent.gmailSend.automaticTitle": "Bu e-posta gönderiliyor",
 } as const satisfies PartialTranslation<typeof source>;

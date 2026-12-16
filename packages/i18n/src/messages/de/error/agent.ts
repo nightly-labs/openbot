@@ -258,6 +258,8 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "Windows hat ein leeres Bild geliefert. Bitte den Benutzer, den Computer zu entsperren und geschützte Inhalte zu schließen. Auch eine Richtlinie der Organisation kann die Bildschirmaufnahme verhindern.",
   "error.agent.screenCaptureFailed": "Die Bildschirmaufnahme ist fehlgeschlagen. Versuche es erneut.",
+  "error.agent.screenCaptureDenied":
+    "Dein Desktop hat OpenBot kein Bildschirmfoto erlaubt. Erlaube Bildschirmfotos für OpenBot in den Datenschutzeinstellungen deines Desktops und versuche es dann erneut.",
   "error.agent.terminalNoAgent": "Der Ordner dieses Agenten ist nicht auf diesem Computer.",
   "error.agent.terminalFailed": "Das Terminal konnte nicht starten.",
   "error.agent.retryUnavailable": "Dieser Durchgang kann jetzt nicht wiederholt werden.",

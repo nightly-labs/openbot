@@ -54,6 +54,7 @@ import {
   type SidePanelPaneDrag,
   setCarriedPaneTab,
 } from "./pane-tab-drag";
+import { TabCloseMenu } from "./threads/TabCloseMenu";
 import { ThreadStatusText, ThreadTabIcon, threadAttention } from "./threads/ThreadStatusMark";
 import { ThreadTabGhost } from "./threads/ThreadTabGhost";
 import { carriedThreadTab, setCarriedThreadTab, swallowNextClick } from "./threads/thread-tab-drag";
@@ -352,6 +353,7 @@ export interface SidePanelBrowsers {
   selectedId: string | null;
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
+  onCloseMany: (ids: readonly string[]) => void;
   onMove: (id: string, index: number) => void;
 }
 
@@ -419,6 +421,13 @@ interface TabEntry {
 
 type MenuTab = { pane: SidePanelPane } | { thread: string } | { file: string } | { page: string };
 
+function menuTabKey(tab: MenuTab): string {
+  if ("pane" in tab) return `pane:${tab.pane}`;
+  if ("thread" in tab) return `thread:${tab.thread}`;
+  if ("page" in tab) return `page:${tab.page}`;
+  return `file:${tab.file}`;
+}
+
 function tabAt(target: EventTarget | null): MenuTab | null {
   const tab = target instanceof Element ? target.closest<HTMLElement>(".side-panel-tab") : null;
   const pane = tab?.dataset.value;
@@ -479,13 +488,53 @@ export function SidePanelHeader(props: SidePanelHeaderProps) {
     return pane && hasPaneActions(pane) ? pane : undefined;
   };
   const threadRemovable = () => props.threads?.onArchive !== undefined || props.threads?.onDelete !== undefined;
-  const closeMenuTab = () => {
-    const tab = liveMenuTab();
-    if (!tab) return;
+  const rowTabs = (): MenuTab[] => {
+    const pages = props.browsers?.items ?? [];
+    return [
+      ...props.panes.flatMap((pane): MenuTab[] =>
+        pane === "browser" && pages.length > 0 ? pages.map((page) => ({ page: page.id })) : [{ pane }],
+      ),
+      ...(props.threads?.items ?? []).map((thread) => ({ thread: thread.id })),
+      ...(props.files?.items ?? []).map((file) => ({ file: file.key })),
+    ];
+  };
+  const selectedTab = (): MenuTab | null => {
+    if (props.threads?.selectedId) return { thread: props.threads.selectedId };
+    if (props.files?.selectedKey) return { file: props.files.selectedKey };
+    if (props.browsers?.selectedId) return { page: props.browsers.selectedId };
+    return props.selected ? { pane: props.selected } : null;
+  };
+  const selectTab = (tab: MenuTab) => {
+    if ("pane" in tab) props.onSelect(tab.pane);
+    else if ("thread" in tab) props.threads?.onSelect(tab.thread);
+    else if ("page" in tab) props.browsers?.onSelect(tab.page);
+    else props.files?.onSelect(tab.file);
+  };
+  const closeTab = (tab: MenuTab) => {
     if ("pane" in tab) props.onClose(tab.pane);
     else if ("thread" in tab) props.threads?.onClose(tab.thread);
     else if ("page" in tab) props.browsers?.onClose(tab.page);
     else props.files?.onClose(tab.file);
+  };
+  const menuTabIndex = () => {
+    const tab = liveMenuTab();
+    return tab ? rowTabs().findIndex((entry) => menuTabKey(entry) === menuTabKey(tab)) : -1;
+  };
+  const closeMenuTab = () => {
+    const tab = liveMenuTab();
+    if (tab) closeTab(tab);
+  };
+  const closeRowTabsExcept = (keep: (index: number) => boolean) => {
+    const tab = liveMenuTab();
+    const index = menuTabIndex();
+    if (!tab || index < 0) return;
+    const closing = rowTabs().filter((_, at) => !keep(at));
+    const closingKeys = new Set(closing.map(menuTabKey));
+    const selected = selectedTab();
+    if (!selected || closingKeys.has(menuTabKey(selected))) flush(() => selectTab(tab));
+    const pageIds = closing.flatMap((entry) => ("page" in entry ? [entry.page] : []));
+    if (pageIds.length > 0) flush(() => props.browsers?.onCloseMany(pageIds));
+    for (const entry of closing) if (!("page" in entry)) flush(() => closeTab(entry));
   };
   const returnFocus = (event: Event) => {
     const back = menuReturn?.focus?.isConnected
@@ -550,10 +599,17 @@ export function SidePanelHeader(props: SidePanelHeaderProps) {
             )}
           </Show>
           <Show when={liveMenuTab()}>
-            <ContextMenu.Item class="side-panel-menu-item" onSelect={closeMenuTab}>
-              <X aria-hidden="true" />
-              {t("conversation.threads.closeTab")}
-            </ContextMenu.Item>
+            <TabCloseMenu
+              nested={menuThread() !== undefined || actionMenuPane() !== undefined}
+              itemClass="side-panel-menu-item"
+              onClose={closeMenuTab}
+              onCloseOthers={() => closeRowTabsExcept((at) => at === menuTabIndex())}
+              onCloseLeft={() => closeRowTabsExcept((at) => at >= menuTabIndex())}
+              onCloseRight={() => closeRowTabsExcept((at) => at <= menuTabIndex())}
+              hasOthers={rowTabs().length > 1}
+              hasLeft={menuTabIndex() > 0}
+              hasRight={menuTabIndex() >= 0 && menuTabIndex() < rowTabs().length - 1}
+            />
           </Show>
           <Show when={threadRemovable() && menuThreadItem()}>
             {(thread) => (
@@ -919,11 +975,11 @@ function SidePanelTabRow(
         tab.style.transform = "";
       }
     };
-    const edgeScroll = () => {
+    const edgeScroll = (time: number) => {
       const current = hold;
       if (!current?.moving) return;
       if (!current.away) {
-        tabRow.scrollAtEdge(current.x);
+        tabRow.scrollAtEdge(current.x, time);
         follow(current);
       }
       current.frame = requestAnimationFrame(edgeScroll);
@@ -955,10 +1011,21 @@ function SidePanelTabRow(
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onEnd);
       window.removeEventListener("pointercancel", onEnd);
+      window.removeEventListener("keydown", onKey, true);
     };
     const onEnd = (event: PointerEvent) => {
       const current = hold;
       if (!current || event.pointerId !== current.pointerId) return;
+      finish(current, event.type === "pointercancel");
+    };
+    const onKey = (event: KeyboardEvent) => {
+      const current = hold;
+      if (event.key !== "Escape" || !current?.moving) return;
+      event.preventDefault();
+      event.stopPropagation();
+      finish(current, true);
+    };
+    const finish = (current: TabHold, cancelled: boolean) => {
       hold = null;
       stop();
       cancelAnimationFrame(current.frame);
@@ -968,7 +1035,7 @@ function SidePanelTabRow(
       if (current.thread) setCarriedThreadTab(null);
       if (current.pane) setCarriedPaneTab(null);
       swallowNextClick();
-      if (event.type === "pointercancel") {
+      if (cancelled) {
         clearShifts(current.group);
       } else if (current.away) {
         clearShifts(current.group);
@@ -1017,6 +1084,7 @@ function SidePanelTabRow(
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onEnd);
       window.addEventListener("pointercancel", onEnd);
+      window.addEventListener("keydown", onKey, true);
     };
     const unbind = tabRow.bind(element);
     element.addEventListener("pointerdown", onStart);

@@ -1160,7 +1160,11 @@ const Conversation = createSimpleContext({
       return conversation.messages.length > OPEN_CHAT_RETAINED_MESSAGES;
     }
 
-    async function releaseOlderAgentMessages(stillAtLatest: () => boolean, agentId = activeAgent()?.id): Promise<void> {
+    async function releaseOlderAgentMessages(
+      stillAtLatest: () => boolean,
+      oldestMessageInView: string | undefined,
+      agentId = activeAgent()?.id,
+    ): Promise<void> {
       if (!agentId || !releasesOlderMessages(agentId)) return;
       const request = conversationPageRequests.get(agentId);
       const page = await conversationPort()
@@ -1172,6 +1176,7 @@ const Conversation = createSimpleContext({
         .catch(() => null);
       if (!page || !scopeIsCurrent() || conversationPageRequests.get(agentId) !== request) return;
       if (!stillAtLatest() || activeAgent()?.id !== agentId || !releasesOlderMessages(agentId)) return;
+      if (oldestMessageInView && !page.messages.some((message) => message.id === oldestMessageInView)) return;
       applyConversationPage(page, "replace", "latest");
     }
 
@@ -1225,6 +1230,7 @@ const Conversation = createSimpleContext({
       target?: { agentId: string; serverId: string },
       clientMessageId?: string,
       voiceRecordingDraftId?: string,
+      spoken?: boolean,
     ): Promise<AgentSendMessageResult> {
       const agentId = target?.agentId ?? activeAgent()?.id;
       const serverId = target?.serverId ?? activeServerId();
@@ -1238,6 +1244,7 @@ const Conversation = createSimpleContext({
         serverId,
         clientMessageId,
         voiceRecordingDraftId,
+        spoken,
       );
     }
 
@@ -1249,6 +1256,7 @@ const Conversation = createSimpleContext({
       serverId = activeServerId(),
       clientMessageId?: string,
       voiceRecordingDraftId?: string,
+      spoken?: boolean,
     ): Promise<AgentSendMessageResult> {
       const analytics = desktopAnalytics.scope();
       const properties = analyticsAgentProperties(agentId);
@@ -1261,6 +1269,7 @@ const Conversation = createSimpleContext({
           ...(replyToMessageId ? { replyToMessageId } : {}),
           ...(clientMessageId ? { clientMessageId } : {}),
           ...(voiceRecordingDraftId ? { voiceRecordingDraftId } : {}),
+          ...(spoken ? { spoken } : {}),
         };
         noteAgentRequest(serverId, agentId);
         const sender = signedInAccount();

@@ -56,6 +56,7 @@ import {
 } from "@openbot/contracts/signal-protocol/watch-relay";
 import {
   WEBHOOK_ROUTES_LIMIT,
+  type WebhookBodyType,
   type WebhookRoute,
   type WebhookSignatureFormat,
 } from "@openbot/contracts/signal-protocol/webhook-route";
@@ -190,6 +191,7 @@ interface AuthenticatedPeer {
   resumed: boolean;
   multiplex: boolean;
   teamRelay: boolean;
+  peerClients: boolean;
   slackTeams: string[];
   telegramChats: string[];
   discordGuilds: string[];
@@ -404,6 +406,7 @@ export interface WebhookDelivery {
   signature: string;
   body: Uint8Array;
   format?: WebhookSignatureFormat;
+  bodyType?: WebhookBodyType;
 }
 
 interface WebhookDeliveryResponse {
@@ -1502,6 +1505,7 @@ export class SignalService {
       signature: delivery.signature,
       bodyBase64,
       ...(delivery.format ? { format: delivery.format } : {}),
+      ...(delivery.bodyType ? { bodyType: delivery.bodyType } : {}),
     })).pipe(
       Effect.map((result): WebhookDeliveryResponse => {
         if (result?.type === "webhook-delivery-result") return { status: result.status };
@@ -2353,6 +2357,7 @@ export class SignalService {
           resumed: !usedInitialTicket || continued,
           multiplex: message.peer === "host" && message.multiplex === true,
           teamRelay: message.peer !== "ingress" && message.teamRelay === true,
+          peerClients: message.peer === "host" && message.peerClients === true,
           slackTeams: slackRoute.teams.map((team) => slackRouteKey(team.appId, team.id)),
           telegramChats: [],
           discordGuilds: discordRoute.guilds.map((guild) => guild.id),
@@ -2498,6 +2503,12 @@ export class SignalService {
           this.#fail(socket, "host_unavailable", "The host is offline.", 1013);
           return;
         }
+        if (!hostAcceptsClient(host, claims)) {
+          this.#removePeer(socket.id);
+          this.#clearPeerExpiration(socket.id);
+          this.#fail(socket, "host_unavailable", "The host does not accept server peers.", 1013);
+          return;
+        }
         const existing = this.#connectionForSession(claims.hostId, claims.sessionId);
         if (!host.multiplex && this.#hostConnectionCount(claims.hostId) > (existing === null ? 0 : 1)) {
           this.#removePeer(socket.id);
@@ -2534,7 +2545,7 @@ export class SignalService {
           sessionId: claims.sessionId,
           userId: claims.userId,
           membershipId: claims.membershipId,
-          role: memberRole(claims.role),
+          role: clientRole(claims.role),
           sessionExpiresAt: claims.sessionExpiresAt,
           resumed: peer.resumed,
         });
@@ -2894,6 +2905,7 @@ export class SignalService {
       );
       for (const client of clients) {
         if (!host.multiplex && this.#hostConnectionCount(host.claims.hostId) > 0) return;
+        if (!hostAcceptsClient(host, client.claims)) continue;
         const released = client.releasedConnectionId;
         if (released && !host.resumed) {
           client.releasedConnectionId = null;
@@ -2930,7 +2942,7 @@ export class SignalService {
           sessionId: client.claims.sessionId,
           userId: client.claims.userId,
           membershipId: client.claims.membershipId,
-          role: memberRole(client.claims.role),
+          role: clientRole(client.claims.role),
           sessionExpiresAt: client.claims.sessionExpiresAt,
           resumed: host.resumed || client.resumed,
         });
@@ -3153,9 +3165,13 @@ export class SignalService {
   }
 }
 
-function memberRole(role: RemoteTicketClaims["role"]): "owner" | "admin" | "member" {
+function clientRole(role: RemoteTicketClaims["role"]): Exclude<RemoteTicketClaims["role"], "host"> {
   if (role === "host") throw new Error("A host cannot create a client connection.");
   return role;
+}
+
+function hostAcceptsClient(host: AuthenticatedPeer, claims: RemoteTicketClaims): boolean {
+  return claims.role !== "peer" || host.peerClients;
 }
 
 function randomIdentifier(): string {

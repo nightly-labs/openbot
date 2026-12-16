@@ -89,6 +89,7 @@ export const messages = defineMessages("conversation", {
   "conversation.threads.name": "Thread name",
   "conversation.threads.closeTab": "Close tab",
   "conversation.threads.closeOthers": "Close other tabs",
+  "conversation.threads.closeLeft": "Close tabs to the left",
   "conversation.threads.closeRight": "Close tabs to the right",
   "conversation.threads.toSide": "Open beside the chat",
   "conversation.threads.toChat": "Open in the chat",

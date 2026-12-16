@@ -228,7 +228,11 @@ try {
   startedAt = Date.now();
   await startThread(client, params);
   report.secondStartMs = Date.now() - startedAt;
-  while (!(await readFile(appLog, "utf8")).includes("slow listed\n")) await setTimeout(100);
+  const deadline = Date.now() + SLOW_APP_DELAY_MS + 5_000;
+  while (!(await readFile(appLog, "utf8")).includes("slow listed\n")) {
+    if (Date.now() >= deadline) throw new Error("The slow app did not list its tools.");
+    await setTimeout(100);
+  }
   startedAt = Date.now();
   await startThread(client, params);
   report.thirdStartMs = Date.now() - startedAt;
@@ -256,6 +260,7 @@ try {
     ["elevenlabs", "agents_create_procedure"],
     ["resource", "build_list"],
   ];
+  assert.equal(report.drops.length, report.sessions.length, "Each session reports the apps it left out.");
   report.drops.forEach((drops, index) => {
     const unsupported = drops.filter((drop) => drop.reason === "unsupported_schema");
     const pending = drops.filter((drop) => drop.reason === "schema_check_pending").map((drop) => drop.name);

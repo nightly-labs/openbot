@@ -277,6 +277,29 @@ export function createThreadComposerActions(deps: ThreadComposerActionsDeps) {
     return sent;
   }
 
+  async function sendCardFile(taskId: string, body: string, file: File): Promise<boolean> {
+    const target = currentConversationTarget(deps.props);
+    const threads = deps.props.threads;
+    const sendTo = threads?.side.thread(taskId)?.onSend;
+    if (!target || !threads?.acceptsFiles || !sendTo) return false;
+    const attachments = await importPastedFiles(
+      [file],
+      () => 0,
+      (data) => conversationRuntime(deps.props).agent.importAttachmentData(data, target.serverId),
+    ).catch(() => []);
+    if (attachments.length === 0) return false;
+    if (
+      await sendTo(
+        body,
+        attachments.map((attachment) => attachment.id),
+        null,
+      )
+    )
+      return true;
+    discard(attachments, target.serverId);
+    return false;
+  }
+
   return {
     openDraftKey,
     sideDraftKey,
@@ -292,5 +315,6 @@ export function createThreadComposerActions(deps: ThreadComposerActionsDeps) {
     setText,
     setReply,
     send,
+    sendCardFile,
   };
 }

@@ -816,9 +816,10 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
   }
 
   type BrowserTeachState =
-    | { phase: "ready"; pending: boolean }
+    | { phase: "ready"; pending: boolean; threadId: string | undefined; agentId: string | undefined }
     | {
         phase: "recording";
+        threadId: string | undefined;
         tabId: string;
         agentId: string | undefined;
         startedAt: number;
@@ -867,12 +868,12 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     serverSupportsCapability(deps.props.server, BROWSER_TEACH_CAPABILITY) &&
     serverSupportsCapability(deps.props.server, BROWSER_USER_CONTROL_CAPABILITY);
 
-  async function openBrowserTeach() {
+  async function openBrowserTeach(threadId?: string) {
     if (!canTeachBrowserTask() || teach()) return;
     const tab = activeBrowserTab() ?? (await openBrowserAddress(BROWSER_NEW_TAB_URL, true));
     if (!tab || closingBrowserTabIds.has(tab.id)) return;
     deps.panels.reattachBrowserWindow();
-    setTeach({ phase: "ready", pending: false });
+    setTeach({ phase: "ready", pending: false, threadId, agentId: deps.props.agent?.id });
   }
 
   function closeBrowserTeach() {
@@ -885,12 +886,14 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     if (!tab || current?.phase !== "ready" || current.pending) return;
     const agentId = deps.props.agent?.id;
     const target = agentId ? { agentId, serverId: deps.props.server?.id ?? "local" } : undefined;
-    setTeach({ phase: "ready", pending: true });
+    const threadId = current.agentId === agentId ? current.threadId : undefined;
+    setTeach({ phase: "ready", pending: true, threadId, agentId });
     try {
       await conversationRuntime(deps.props).browser.startTeach(tab.id);
       takenBrowserTabIds.add(tab.id);
       setTeach({
         phase: "recording",
+        threadId,
         tabId: tab.id,
         agentId,
         startedAt: Date.now(),
@@ -898,16 +901,18 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
         pending: false,
       });
     } catch (error) {
-      setTeach({ phase: "ready", pending: false });
+      setTeach({ phase: "ready", pending: false, threadId, agentId });
       const text = currentText();
       deps.setComposerError(text.errorMessage(error, text.t("browser.error.teachStart")), target, error);
     }
   }
 
-  async function stopBrowserTeach(save: boolean): Promise<BrowserTeachStep[] | undefined> {
+  async function stopBrowserTeach(
+    save: boolean,
+  ): Promise<{ steps: BrowserTeachStep[]; threadId: string | undefined } | undefined> {
     const current = teach();
     if (current?.phase !== "recording" || current.pending) return undefined;
-    const { tabId } = current;
+    const { tabId, threadId } = current;
     const agentId = deps.props.agent?.id;
     const target = agentId ? { agentId, serverId: deps.props.server?.id ?? "local" } : undefined;
     setTeach({ ...current, pending: true });
@@ -917,7 +922,7 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
       setTeach(null);
       if (!save) return undefined;
       deps.panels.setActiveRightPanel("none");
-      if (steps.length > 1) return steps;
+      if (steps.length > 1) return { steps, threadId };
       toast(currentText().t("browser.error.teachEmpty"));
       return undefined;
     } catch (error) {

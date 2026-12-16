@@ -59,6 +59,7 @@ try {
   handle.session.start();
   const qr = await waitFor<string>((done) => handle.session.onQr(done), "a QR code from WhatsApp", 60_000);
   report.stages.handshake = { qr: qr.length > 20 };
+  assert.ok(report.stages.handshake.qr, "WhatsApp returned an incomplete QR code.");
   logger.info("Stage 1 passed: WhatsApp sent a QR code.");
 
   if (peer) {
@@ -113,7 +114,6 @@ try {
     report.stages.logout = true;
   }
   report.passed = true;
-  assert.ok(report.passed);
 } finally {
   for (const storeId of ["live"]) {
     const open = runtime.get(storeId);

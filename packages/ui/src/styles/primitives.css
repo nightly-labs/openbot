@@ -1651,7 +1651,6 @@ html.ui-textarea-resizing {
 
 .ui-progress-fill[data-indeterminate] {
   width: 35%;
-  animation: ui-progress-travel 1.4s var(--openbot-ease-in-out) infinite;
   transition: none;
 }
 
@@ -1665,8 +1664,14 @@ html.ui-textarea-resizing {
   }
 }
 
-.ui-progress-fill[data-indeterminate]:dir(rtl) {
-  animation-name: ui-progress-travel-rtl;
+@media (prefers-reduced-motion: no-preference) {
+  .ui-progress-fill[data-indeterminate] {
+    animation: ui-progress-travel 1.4s var(--openbot-ease-in-out) infinite;
+  }
+
+  .ui-progress-fill[data-indeterminate]:dir(rtl) {
+    animation-name: ui-progress-travel-rtl;
+  }
 }
 
 @keyframes ui-progress-travel-rtl {
@@ -1993,6 +1998,10 @@ html.ui-textarea-resizing {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ui-progress-fill[data-indeterminate] {
+    margin-inline: auto;
+  }
+
   .ui-progress-fill,
   .ui-radial-progress-indicator {
     animation: none;
@@ -2327,6 +2336,7 @@ html.ui-textarea-resizing {
     [class~="openbot-icon-chevrons-right"],
     [class~="openbot-icon-arrow-left"],
     [class~="openbot-icon-arrow-right"],
+    [class~="openbot-icon-arrow-left-to-line"],
     [class~="openbot-icon-arrow-right-to-line"],
     [class~="openbot-icon-panel-left"],
     [class~="openbot-icon-panel-right"],

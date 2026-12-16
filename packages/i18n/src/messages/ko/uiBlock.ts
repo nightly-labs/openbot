@@ -7,6 +7,7 @@ export const messages = {
   "uiBlock.outcome.expired": "제시간에 답변이 없었어요",
   "uiBlock.outcome.closed": "답변 없이 종료되었어요",
   "uiBlock.outcome.autoAnswered": "{outcome} (제시간에 답변한 사람이 없었어요)",
+  "uiBlock.outcome.autoAllowed": "{outcome} (허용된 대로 묻지 않음)",
   "uiBlock.confirm.holdHint": "버튼을 길게 눌러 확인하거나, 눌러서 두 번째 단계에서 확인하세요",
   "uiBlock.confirm.prompt": "{action}을(를) 확인할까요?",
   "uiBlock.confirm.accept": "확인",

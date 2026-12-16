@@ -344,6 +344,37 @@
               }
             },
             {
+              "name": "OpenBotCustomWidget",
+              "displayName": "Custom widget",
+              "description": "Show a widget that an agent made for you. Ask an agent in a chat to make one.",
+              "ios": {
+                "supportedFamilies": ["systemSmall", "systemMedium", "systemLarge", "systemExtraLargePortrait"],
+                "initialLayout": "./src/features/widgets/custom-widget-layout.ios.tsx",
+                "configuration": {
+                  "title": "Widget",
+                  "description": "Choose the widget to show.",
+                  "parameters": {
+                    "widget": {
+                      "title": "Widget",
+                      "type": "enum",
+                      "dynamic": true,
+                      "values": [{ "name": "Newest widget", "value": "newest" }],
+                      "default": "newest"
+                    }
+                  }
+                }
+              },
+              "android": {
+                "minWidth": 130,
+                "minHeight": 110,
+                "targetCellWidth": 2,
+                "targetCellHeight": 2,
+                "resizeMode": "both",
+                "initialLayout": "./src/features/widgets/custom-widget-layout.android.tsx",
+                "previewImage": "./assets/widgets/custom-widget.png"
+              }
+            },
+            {
               "name": "OpenBotAgentActions",
               "displayName": "Ask your agent",
               "description": "Ask the agent that you chose in Settings > Shortcuts, add a photo, dictate or start a voice conversation.",

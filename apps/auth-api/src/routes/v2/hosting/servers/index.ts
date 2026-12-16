@@ -37,6 +37,7 @@ export const Route = createFileRoute("/v2/hosting/servers/")({
                   interval: body.interval,
                   currency: body.currency,
                   entryPoint: body.entryPoint,
+                  configuration: body.configuration,
                   license: body.license,
                   earlyStart: body.earlyStart,
                 },

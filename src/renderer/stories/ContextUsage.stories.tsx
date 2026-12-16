@@ -23,6 +23,7 @@ const CODEX: ContextUsageView = {
   windowTokens: 272_000,
   autoCompactAt: 0.8,
   compacting: false,
+  compacted: true,
   lastCompaction: { beforeTokens: 219_000, afterTokens: 41_200 },
 };
 
@@ -145,7 +146,7 @@ export const RingStates: Story = {
   render: () => (
     <div style={{ display: "grid", gap: "20px" }}>
       <Row label="18% — quiet, like the other toolbar icons">
-        <Composer usage={{ ...CODEX, usedTokens: 49_000, lastCompaction: undefined }} />
+        <Composer usage={{ ...CODEX, usedTokens: 49_000, compacted: false, lastCompaction: undefined }} />
       </Row>
       <Row label="62% — visible, no action needed">
         <Composer usage={CODEX} />

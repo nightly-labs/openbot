@@ -61,7 +61,7 @@
   display: flex;
   height: auto;
   min-width: 0;
-  max-width: 100%;
+  flex-shrink: 1;
   align-items: center;
   gap: var(--openbot-space-1-5);
   margin-inline-start: calc(-1 * var(--openbot-space-1-5));

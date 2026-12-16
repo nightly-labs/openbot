@@ -1,3 +1,4 @@
+import { serverCreditBalances } from "@openbot/contracts/credits";
 import {
   GOOGLE_APPS,
   GOOGLE_APPS_DEFAULT_LIMIT,
@@ -178,14 +179,28 @@ function MonthBar({ month, freeCalls }: { month: GoogleAppsMonth; freeCalls: num
 function CreditsSection({ serverId }: { serverId: string }) {
   const text = useText();
   const credits = useCreditsState();
-  const wallet = credits.data?.available ? credits.data.servers.find((item) => item.serverId === serverId) : undefined;
+  if (!credits.data?.available) return null;
+  const wallet = credits.data.servers.find((item) => item.serverId === serverId);
   if (!wallet) return null;
+  const balances = serverCreditBalances(credits.data, wallet);
+  const shared = balances.personal === null;
   return (
-    <SettingsSection title={text.t("mobile.server.googleApps.creditsSection")}>
-      <SettingsRow leading={<RowIcon icon={Coins} />} disclosure={false} value={creditsText(text, wallet.balance)}>
-        <Typography.Paragraph>{text.t("mobile.server.googleApps.balance")}</Typography.Paragraph>
-      </SettingsRow>
-      {wallet.role === "owner" ? (
+    <SettingsSection
+      title={text.t(shared ? "mobile.server.googleApps.creditsSection" : "mobile.settings.credits.title")}
+    >
+      {shared || balances.server > 0 ? (
+        <SettingsRow leading={<RowIcon icon={Coins} />} disclosure={false} value={creditsText(text, balances.server)}>
+          <Typography.Paragraph>
+            {text.t(shared ? "mobile.server.googleApps.balance" : "mobile.server.googleApps.creditsSection")}
+          </Typography.Paragraph>
+        </SettingsRow>
+      ) : null}
+      {balances.personal !== null ? (
+        <SettingsRow leading={<RowIcon icon={Coins} />} disclosure={false} value={creditsText(text, balances.personal)}>
+          <Typography.Paragraph>{text.t("mobile.settings.credits.yours")}</Typography.Paragraph>
+        </SettingsRow>
+      ) : null}
+      {shared && wallet.role === "owner" ? (
         <SettingsRow
           leading={<RowIcon icon={Plus} />}
           supportingText={text.t("mobile.server.googleApps.addCreditsHint")}

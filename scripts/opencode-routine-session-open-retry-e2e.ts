@@ -18,34 +18,22 @@ const fakeLog = join(root, "opencode.jsonl");
 const holdNew = join(root, "hold-new");
 const agentsRoot = join(home, "OpenBot", "Agents");
 
-const SPEED = 20;
-const realNow = Date.now.bind(Date);
-const startedAt = realNow();
+const ROUTINE_WAITS_MS = new Set([5 * 60_000, 15 * 60_000, 30 * 60_000]);
+const SPEED = 300;
 const nativeSetTimeout = globalThis.setTimeout;
-const nativeSetInterval = globalThis.setInterval;
-const scaled = (delay: number | undefined) => (delay === undefined ? undefined : delay / SPEED);
-Object.defineProperty(Date, "now", {
-  value: () => startedAt + (realNow() - startedAt) * SPEED,
-  configurable: true,
-  writable: true,
-});
-Object.defineProperty(globalThis, "setTimeout", {
-  value: (handler: TimerHandler, delay?: number, ...rest: unknown[]) =>
-    nativeSetTimeout(handler, scaled(delay), ...rest),
-  configurable: true,
-  writable: true,
-});
-Object.defineProperty(globalThis, "setInterval", {
-  value: (handler: TimerHandler, delay?: number, ...rest: unknown[]) =>
-    nativeSetInterval(handler, scaled(delay), ...rest),
-  configurable: true,
-  writable: true,
-});
+function fasterSetTimeout(...args: Parameters<typeof setTimeout>) {
+  const [handler, delay, ...rest] = args;
+  const faster = typeof delay === "number" && ROUTINE_WAITS_MS.has(delay) ? delay / SPEED : delay;
+  return nativeSetTimeout(handler, faster, ...rest);
+}
+Object.defineProperty(globalThis, "setTimeout", { value: fasterSetTimeout, configurable: true, writable: true });
 
 process.env.HOME = home;
 process.env.OPENBOT_OPENCODE_PATH = fakeOpenCode;
 mkdirSync(home, { recursive: true });
 
+const { AcpAgentClient } = await import("../src/backend/acp-client");
+const { OPENCODE_ACP_FLAVOR } = await import("../src/backend/acp-flavor-opencode");
 const { AgentService } = await import("../src/backend/agent-service");
 const { AgentStore } = await import("../src/backend/agent-store");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
@@ -103,11 +91,11 @@ const browser: AgentBrowserHost = {
 };
 
 async function waitFor<T>(label: string, read: () => T | null | undefined | false, timeoutMs: number): Promise<T> {
-  const deadline = realNow() + timeoutMs;
+  const deadline = Date.now() + timeoutMs;
   for (;;) {
     const value = read();
     if (value) return value;
-    if (realNow() > deadline) throw new Error(`Timed out waiting for ${label}.`);
+    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${label}.`);
     await new Promise((done) => nativeSetTimeout(done, 50));
   }
 }
@@ -136,6 +124,15 @@ const agents = new AgentService({
   store,
   mailbox,
   browser,
+  clientFactory: (_provider, cli) =>
+    new AcpAgentClient(cli, 30_000, {
+      provider: "opencode",
+      flavor: OPENCODE_ACP_FLAVOR,
+      argv: ["acp"],
+      env: {},
+      signInMessage: "Sign in to the fake agent.",
+      turnStallMs: 2_000,
+    }),
   preferredProvider: "opencode",
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "opencode"),
 });
@@ -224,6 +221,7 @@ try {
     10_000,
   );
   report.stuck = { heldOpens: heldOpens() - heldBefore, finalStatus: secondEnd, error, runStatus: secondRun };
+  pass("The run tries to open the session four times", report.stuck.heldOpens === 4, String(report.stuck.heldOpens));
   pass("Then the run fails", secondEnd === "failed", secondEnd);
   pass(
     "The failure keeps the clear session-open text",

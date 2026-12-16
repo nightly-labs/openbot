@@ -31,6 +31,7 @@ const down = new Set();
 let failChanges = false;
 let depth = 0;
 let patched = false;
+let rawAll = null;
 const directFetch = globalThis.fetch;
 globalThis.fetch = (input, init) => {
   const url = new URL(input instanceof Request ? input.url : String(input));
@@ -106,6 +107,7 @@ function patch(env) {
     statements.set(bound, statements.get(this));
     return bound;
   };
+  rawAll = statementProto.all;
   for (const method of ["first", "all", "run", "raw"]) {
     statementProto[method] = guarded(statementProto[method], (self) => countStatement(self));
   }
@@ -270,6 +272,15 @@ export default {
       const result = counts;
       counts = emptyCounts();
       return Response.json(result);
+    }
+    if (url.pathname === "${PROBE_PREFIX}/sql") {
+      const { sql } = await request.json();
+      try {
+        const { results } = await rawAll.call(env.DB.prepare(sql));
+        return Response.json([{ results }]);
+      } catch (error) {
+        return new Response(String(error?.stack ?? error), { status: 500 });
+      }
     }
     if (url.pathname === "${PROBE_PREFIX}/changes") {
       const body = await request.json();
@@ -529,25 +540,14 @@ async function stopWorker(worker: Worker): Promise<void> {
 }
 
 async function d1(worker: Worker, sql: string): Promise<readonly Record<string, Json>[]> {
-  const output = await run(
-    "bunx",
-    [
-      "wrangler",
-      "d1",
-      "execute",
-      "DB",
-      "--local",
-      "--persist-to",
-      worker.state,
-      "--config",
-      worker.config,
-      "--json",
-      "--command",
-      sql,
-    ],
-    worker.app,
-  );
-  return decodeRows(output.slice(output.indexOf("["))).flatMap((entry) => entry.results);
+  const response = await fetch(`${worker.origin}${PROBE_PREFIX}/sql`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sql }),
+  });
+  const text = await response.text();
+  if (!response.ok) throw new Error(`SQL through the probe failed with ${response.status}: ${text.slice(0, 4_000)}`);
+  return decodeRows(text).flatMap((entry) => entry.results);
 }
 
 async function request(
@@ -610,7 +610,8 @@ async function scheduled(worker: Worker, cron: string, time = Date.now()): Promi
 }
 
 async function startEmail(worker: Worker, email: string) {
-  await d1(worker, "UPDATE email_login_challenges SET created_at = created_at - 120000; DELETE FROM auth_rate_limits");
+  await d1(worker, "UPDATE email_login_challenges SET created_at = created_at - 120000");
+  await d1(worker, "DELETE FROM auth_rate_limits");
   const response = await request(worker, "/v1/auth/email/start", { method: "POST", json: { email } });
   if (response.status !== 200) throw new Error(`The email sign-in did not start: ${JSON.stringify(response)}`);
   return decodeEmailStarted(response.body);

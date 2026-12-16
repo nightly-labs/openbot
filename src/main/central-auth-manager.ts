@@ -46,6 +46,7 @@ import {
   isMobileConnectHostBinding,
   type MobileConnectHostBinding,
 } from "@openbot/contracts/mobile-connect";
+import { isMcpPeerHostId } from "@openbot/contracts/openbot-mcp";
 import {
   type AcceptedOwnerTransfer,
   decodeAcceptedOwnerTransfer,
@@ -242,8 +243,9 @@ export type VerifiedRemoteSessionTicket = Pick<
   RemoteTicketClaims,
   "sessionId" | "hostId" | "userId" | "membershipId" | "authEpoch" | "sessionExpiresAt"
 > & {
-  role: RemoteMemberRole;
+  role: RemoteMemberRole | "peer";
   clientPublicKey: string;
+  peerHostId?: string;
 };
 
 function hostListing(value: unknown) {
@@ -879,6 +881,50 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     (operation) => this.#owned(operation),
   ).bind(this);
 
+  readonly startLinkSession = Effect.fn("CentralAuth.startLinkSession")(
+    function* (
+      this: CentralAuthManager,
+      hostId: string,
+      targetHostId: string,
+      clientPublicKey: string,
+    ): Effect.fn.Return<RemoteSessionStart, CentralAuthOperationError, CentralAuthTransport> {
+      const machineToken = yield* this.#hostMachineToken(hostId);
+      return yield* this.#requestEffect(
+        `/v2/remote/hosts/${encodeURIComponent(hostId)}/peer-ticket`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ machineToken, targetHostId, clientPublicKey }),
+        },
+        decodeRemoteSessionStart,
+      );
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
+  readonly linkHostKey = Effect.fn("CentralAuth.linkHostKey")(
+    function* (
+      this: CentralAuthManager,
+      hostId: string,
+      targetHostId: string,
+    ): Effect.fn.Return<string | null, CentralAuthOperationError, CentralAuthTransport> {
+      const machineToken = yield* this.#hostMachineToken(hostId);
+      return yield* this.#requestEffect(
+        `/v2/remote/hosts/${encodeURIComponent(hostId)}/peer-ticket`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ machineToken, targetHostId, keyOnly: true }),
+        },
+        (value) => {
+          const record = isDynamicRecord(value) ? value : null;
+          return record && isString(record.hostPublicKey) && record.hostPublicKey ? record.hostPublicKey : null;
+        },
+      );
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
   readonly issueIngressTickets = Effect.fn("CentralAuth.issueIngressTickets")(
     function* (
       this: CentralAuthManager,
@@ -1353,7 +1399,10 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
         !isString(payload.hostId) ||
         !isString(payload.userId) ||
         !isString(payload.membershipId) ||
-        (payload.role !== "owner" && payload.role !== "admin" && payload.role !== "member") ||
+        (payload.role !== "owner" &&
+          payload.role !== "admin" &&
+          payload.role !== "member" &&
+          !(payload.role === "peer" && isMcpPeerHostId(payload.peerHostId))) ||
         !isNumber(payload.authEpoch) ||
         !Number.isInteger(payload.authEpoch) ||
         !isNumber(payload.sessionExpiresAt) ||
@@ -1373,6 +1422,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
         authEpoch: payload.authEpoch,
         sessionExpiresAt: payload.sessionExpiresAt,
         clientPublicKey: payload.clientPublicKey,
+        ...(payload.role === "peer" && isMcpPeerHostId(payload.peerHostId) ? { peerHostId: payload.peerHostId } : {}),
       };
     },
     (operation) => this.#owned(operation),
@@ -2150,7 +2200,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
             if (isDefinitiveEmailCodeRequestFailure(error) && this.#emailCodeRequest === request) {
               this.#emailCodeRequest = null;
             }
-            const issue = emailCodeRequestIssue(error);
+            const issue = emailCodeRequestIssue(error, this.#options.apiUrl);
             if (existingChallenge && !UNCERTAIN_EMAIL_CODE_REQUEST_FAILURES.has(issue.code)) {
               return this.#setState({ ...existingChallenge, issue });
             }
@@ -2225,6 +2275,12 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     },
     (operation) => this.#owned(operation),
   ).bind(this);
+
+  humanCheckUrl(): string | null {
+    const state = this.#state;
+    const issue = state.status === "error" || state.status === "code_sent" ? state.issue : undefined;
+    return issue?.humanCheckUrl ?? null;
+  }
 
   openCompanySignIn(): Effect.Effect<CentralAuthState> {
     return Effect.sync(() =>
@@ -3152,6 +3208,7 @@ class AuthApiError extends Schema.TaggedError<AuthApiError>()("AuthApiError", {
   retryAfterSeconds: Schema.optional(Schema.Number),
   reference: Schema.NullOr(Schema.String),
   suggestion: Schema.optional(Schema.String),
+  humanCheckToken: Schema.optional(Schema.String),
 }) {
   constructor(
     status: number,
@@ -3160,8 +3217,9 @@ class AuthApiError extends Schema.TaggedError<AuthApiError>()("AuthApiError", {
     retryAfterSeconds?: number,
     reference?: string | null,
     suggestion?: string,
+    humanCheckToken?: string,
   ) {
-    super({ status, code, message, retryAfterSeconds, reference: reference ?? null, suggestion });
+    super({ status, code, message, retryAfterSeconds, reference: reference ?? null, suggestion, humanCheckToken });
   }
 
   static readonly fromResponseEffect = Effect.fn("CentralAuth.decodeError")(function* (response: Response) {
@@ -3180,6 +3238,7 @@ class AuthApiError extends Schema.TaggedError<AuthApiError>()("AuthApiError", {
         retryAfterSeconds,
         safeReference(value.error.reference),
         safeEmailSuggestion(value.error.suggestion),
+        safeHumanCheckToken(value.error.humanCheckToken),
       );
     }
     return new AuthApiError(
@@ -3237,6 +3296,18 @@ function centralAuthIssue(error: unknown, fallbackCode: string, fallbackMessage:
   return { code: fallbackCode, message: errorMessage(error, fallbackMessage) };
 }
 
+function safeHumanCheckToken(value: unknown): string | undefined {
+  return isString(value) && HUMAN_CHECK_TOKEN.test(value) ? value : undefined;
+}
+
+const HUMAN_CHECK_TOKEN = /^[A-Za-z0-9_.-]{1,200}$/u;
+
+function humanCheckUrl(apiUrl: string, token: string): string {
+  const url = new URL("/human-check", apiUrl);
+  url.hash = new URLSearchParams({ t: token }).toString();
+  return url.toString();
+}
+
 function safeEmailSuggestion(value: unknown): string | undefined {
   return isString(value) ? (normalizeEmailAddress(value) ?? undefined) : undefined;
 }
@@ -3271,7 +3342,13 @@ function serviceUnavailableText(error: unknown): { message: string; reference: s
   return { message: sourceText("error.auth.serviceUnavailable"), reference: "auth/unavailable" };
 }
 
-function emailCodeRequestIssue(error: unknown): CentralAuthIssue {
+function emailCodeRequestIssue(error: unknown, apiUrl: string): CentralAuthIssue {
+  if (error instanceof AuthApiError && error.humanCheckToken !== undefined) {
+    return {
+      ...authApiIssue(error),
+      humanCheckUrl: humanCheckUrl(apiUrl, error.humanCheckToken),
+    };
+  }
   if (error instanceof AuthApiError || error instanceof NetworkBlockedError) {
     return centralAuthIssue(error, "email_sign_in_start_failed", sourceText("error.auth.codeNotSent"));
   }

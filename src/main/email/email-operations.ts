@@ -106,6 +106,7 @@ export interface EmailServiceOptions {
   onSyncChanged: (accounts: EmailSyncStatus[]) => void;
   generateText: DictationGenerator;
   drafts: EmailDraftFiles;
+  agentIds?: () => readonly string[];
 }
 
 export interface EmailArrivalListener {
@@ -132,6 +133,8 @@ export interface EmailService extends EmailOperations {
   setArrivalListener(listener: EmailArrivalListener | null): void;
   readArrival(arrival: EmailArrival): Effect.Effect<EmailArrivalMail | null, EmailError>;
   sendFromWorkflow(input: EmailWorkflowSend): Effect.Effect<EmailSendResult, EmailError>;
+  sendsWithoutAsking(agentId: string): Effect.Effect<boolean, EmailError>;
+  setSendsWithoutAsking(agentId: string, allowed: boolean): Effect.Effect<void, EmailError>;
   start(): void;
   dispose(): Promise<void>;
 }

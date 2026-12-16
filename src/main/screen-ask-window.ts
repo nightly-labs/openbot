@@ -7,6 +7,7 @@ import {
   IPC_ENDPOINTS,
   type ScreenAskChat,
   type ScreenAskDraft,
+  type ScreenAskImage,
   type ScreenAskReplies,
   type ScreenAskShortcut,
   type ScreenAskSnapshot,
@@ -20,12 +21,13 @@ import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Deferred, Effect } from "effect";
 import type { BrowserWindow, Display, GlobalShortcut, Rectangle, Screen } from "electron";
-import type { ScreenCaptureFailed, ScreenCaptureImage } from "../backend/agent/screen-capture";
+import type { ScreenCaptureFailed } from "../backend/agent/screen-capture";
 import { forceActivateX11Window } from "./linux-x11-activation";
 import { sendToRenderer } from "./renderer-ipc";
 
 const logger = createOpenBotLogger("screen-ask");
 const STARTUP_LIMIT_MS = 15_000;
+const STANDBY_DELAY_MS = 1_500;
 const DRAFT_LIFETIME_MS = 60_000;
 const DARWIN_O_EXLOCK = 0x20;
 
@@ -34,13 +36,13 @@ interface ScreenAskOptions {
   screen: Pick<Screen, "getDisplayNearestPoint" | "getCursorScreenPoint">;
   shortcuts: Pick<GlobalShortcut, "register" | "unregister">;
   heldByAnotherApp: (shortcut: ScreenAskShortcut) => boolean;
-  captureDisplay: (displayId: string) => Effect.Effect<ScreenCaptureImage, ScreenCaptureFailed>;
+  captureDisplay: (displayId: string) => Effect.Effect<ScreenAskImage, ScreenCaptureFailed>;
   getMainWindow: () => BrowserWindow | null;
   presentMainWindow: (window: BrowserWindow) => void;
   createWindow: (bounds: Rectangle) => BrowserWindow;
   loadWindow: (window: BrowserWindow) => Promise<void>;
   showInDock: (target: ScreenAskTarget, displayId: number) => boolean;
-  reportFailure: (reason: "permission" | "capture" | "send") => void;
+  reportFailure: (reason: "permission" | "denied" | "capture" | "send") => void;
 }
 
 interface SelectionWindow {
@@ -53,6 +55,20 @@ interface SelectionWindow {
   closeAfterSend: boolean;
   abort: AbortController;
   target: ScreenAskTarget | null;
+  opened: boolean;
+  shown: boolean;
+  deadline: ReturnType<typeof setTimeout> | undefined;
+}
+
+function sameDisplay(a: Display, b: Display): boolean {
+  return (
+    a.id === b.id &&
+    a.scaleFactor === b.scaleFactor &&
+    a.bounds.x === b.bounds.x &&
+    a.bounds.y === b.bounds.y &&
+    a.bounds.width === b.bounds.width &&
+    a.bounds.height === b.bounds.height
+  );
 }
 
 function relativeWorkArea({ bounds, workArea }: Display): Rectangle {
@@ -83,6 +99,11 @@ function reserveMacShortcut(accelerator: string): number {
   );
 }
 
+function failureReason(reason: string): "permission" | "denied" | "capture" {
+  if (reason === sourceText("error.agent.screenCapturePermissionMissing")) return "permission";
+  return reason === sourceText("error.agent.screenCaptureDenied") ? "denied" : "capture";
+}
+
 export class ScreenAskWindowController {
   readonly #options: ScreenAskOptions;
   #workspace: ScreenAskWorkspace | null = null;
@@ -90,6 +111,9 @@ export class ScreenAskWindowController {
   #draft: ScreenAskDraft | null = null;
   #expiry: ReturnType<typeof setTimeout> | undefined;
   #registered: RegisteredShortcut | null = null;
+  #standby: ReturnType<typeof setTimeout> | undefined;
+  #used = false;
+  #standbyFailed = false;
   readonly #shortcutListeners = new Set<() => void>();
   #destroyed = false;
   readonly #followed = new WeakSet<BrowserWindow>();
@@ -153,7 +177,9 @@ export class ScreenAskWindowController {
       if (workspace?.shortcut) return "off";
       this.#selection.shortcutPreview = null;
     }
-    return this.#registerShortcut(workspace?.shortcut ?? null);
+    const status = this.#registerShortcut(workspace?.shortcut ?? null);
+    this.#scheduleStandby();
+    return status;
   }
 
   previewShortcut(shortcut: ScreenAskShortcut | null): ScreenAskStatus {
@@ -178,7 +204,7 @@ export class ScreenAskWindowController {
       if (this.#options.heldByAnotherApp(shortcut)) return "taken";
       registered = this.#options.shortcuts.register(accelerator, () => {
         if (this.#selection?.sending) return;
-        if (this.#selection && !this.#selection.target) this.close();
+        if (this.#selection?.opened && !this.#selection.target) this.close();
         else this.open();
       });
       if (!registered) return "taken";
@@ -202,11 +228,11 @@ export class ScreenAskWindowController {
       (target.serverId !== workspace.serverId || !workspace.agents.some((agent) => agent.id === target.agentId))
     )
       return;
-    if (this.#selection && !this.#selection.target) {
+    if (this.#selection?.opened && !this.#selection.target) {
       if (this.#selection.window.isVisible()) this.#selection.window.focus();
       return;
     }
-    if (this.#selection) this.close();
+    if (this.#selection?.opened) this.close();
     try {
       this.#start({ ...workspace, agentId: target?.agentId ?? workspace.agentId });
     } catch {
@@ -217,8 +243,25 @@ export class ScreenAskWindowController {
 
   #start(workspace: ScreenAskWorkspace): void {
     if (this.#draft?.serverId !== workspace.serverId || this.#draft.agentId !== workspace.agentId) this.#clearDraft();
-    const { screen, createWindow, loadWindow } = this.#options;
+    this.#cancelStandby();
+    this.#used = true;
+    this.#standbyFailed = false;
+    const { screen } = this.#options;
     const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+    const standby = this.#selection;
+    const entry = standby && sameDisplay(standby.display, display) ? standby : this.#prepare(display);
+    entry.display = display;
+    entry.opened = true;
+    entry.deadline = setTimeout(() => this.#fail(entry, "capture"), STARTUP_LIMIT_MS);
+    void Effect.runPromise(this.#capture(entry, workspace), { signal: entry.abort.signal }).catch(() =>
+      this.#fail(entry, "capture"),
+    );
+  }
+
+  #prepare(display: Display): SelectionWindow {
+    if (this.#selection) this.close();
+    this.#cancelStandby();
+    const { createWindow, loadWindow } = this.#options;
     const window = createWindow(display.bounds);
     const entry: SelectionWindow = {
       window,
@@ -230,37 +273,67 @@ export class ScreenAskWindowController {
       closeAfterSend: false,
       abort: new AbortController(),
       target: null,
+      opened: false,
+      shown: false,
+      deadline: undefined,
     };
     this.#selection = entry;
-    const deadline = setTimeout(() => this.#fail(entry, false), STARTUP_LIMIT_MS);
-    let shown = false;
     window.once("show", () => {
-      clearTimeout(deadline);
-      shown = true;
+      clearTimeout(entry.deadline);
+      entry.shown = true;
     });
     window.once("closed", () => {
-      clearTimeout(deadline);
+      clearTimeout(entry.deadline);
       if (this.#selection !== entry) return;
       this.#forget();
-      if (!shown) this.#options.reportFailure("capture");
+      if (entry.opened && !entry.shown) this.#options.reportFailure("capture");
     });
-    window.webContents.once("render-process-gone", () => this.#fail(entry, false));
+    window.webContents.once("render-process-gone", () => this.#fail(entry, "capture"));
     window.on("blur", () => {
       if (this.#selection !== entry || entry.target || !window.isVisible()) return;
       if (entry.sending) window.hide();
       else this.#dismiss();
     });
-    const prepare = Effect.all([this.#capture(entry, workspace), Effect.tryPromise(() => loadWindow(window))], {
-      concurrency: 2,
-      discard: true,
-    });
-    void Effect.runPromise(prepare, { signal: entry.abort.signal }).catch(() => this.#fail(entry, false));
+    void loadWindow(window).catch(() => this.#fail(entry, "capture"));
+    return entry;
   }
 
-  #fail(entry: SelectionWindow, permission: boolean): void {
+  #cancelStandby(): void {
+    clearTimeout(this.#standby);
+    this.#standby = undefined;
+  }
+
+  #scheduleStandby(): void {
+    if (this.#standby !== undefined || !this.#wantsStandby()) return;
+    this.#standby = setTimeout(() => {
+      this.#standby = undefined;
+      if (!this.#wantsStandby()) return;
+      const { screen } = this.#options;
+      try {
+        this.#prepare(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()));
+      } catch {
+        this.#standbyFailed = true;
+        logger.warn("Could not prepare the screen selection window.");
+      }
+    }, STANDBY_DELAY_MS);
+  }
+
+  #wantsStandby(): boolean {
+    return (
+      process.platform === "darwin" &&
+      this.available &&
+      !this.#standbyFailed &&
+      !this.#selection &&
+      this.#workspace !== null &&
+      (this.#used || this.#registered !== null)
+    );
+  }
+
+  #fail(entry: SelectionWindow, reason: "permission" | "denied" | "capture"): void {
     if (this.#selection !== entry) return;
+    if (!entry.opened) this.#standbyFailed = true;
     this.close();
-    this.#options.reportFailure(permission ? "permission" : "capture");
+    if (entry.opened) this.#options.reportFailure(reason);
   }
 
   readonly #capture = Effect.fn("ScreenAsk.capture")(function* (
@@ -273,7 +346,7 @@ export class ScreenAskWindowController {
     const result = yield* captureDisplay(String(display.id)).pipe(Effect.result);
     if (entry !== this.#selection || !entry.snapshot) return;
     if (result._tag === "Failure") {
-      this.#fail(entry, result.failure.reason === sourceText("error.agent.screenCapturePermissionMissing"));
+      this.#fail(entry, failureReason(result.failure.reason));
       return;
     }
     const point = screen.getCursorScreenPoint();
@@ -281,7 +354,7 @@ export class ScreenAskWindowController {
     yield* Deferred.succeed(entry.snapshot, {
       workspace,
       ...(this.#draft ? { draft: this.#draft.text } : {}),
-      png: result.success.png,
+      image: result.success,
       workArea: relativeWorkArea(display),
       cursor: {
         x: Math.max(0, Math.min(bounds.width - 1, point.x - bounds.x)),
@@ -305,7 +378,7 @@ export class ScreenAskWindowController {
 
   ready(): void {
     const entry = this.#selection;
-    if (!entry || entry.snapshot || entry.target || entry.sending || entry.window.isVisible()) return;
+    if (!entry?.opened || entry.snapshot || entry.target || entry.sending || entry.window.isVisible()) return;
     entry.window.show();
     entry.window.focus();
     if (process.platform === "linux") forceActivateX11Window(entry.window);
@@ -328,7 +401,11 @@ export class ScreenAskWindowController {
 
   interrupt(): void {
     const entry = this.#selection;
-    if (entry?.sending) {
+    if (!entry?.opened) {
+      this.#clearDraft();
+      return;
+    }
+    if (entry.sending) {
       this.#clearDraft();
       entry.closeAfterSend = true;
       entry.window.hide();
@@ -417,9 +494,10 @@ export class ScreenAskWindowController {
   }
 
   #forget(): void {
-    this.#clearDraft();
     const entry = this.#selection;
+    if (entry?.opened !== false) this.#clearDraft();
     this.#selection = null;
+    clearTimeout(entry?.deadline);
     entry?.abort.abort();
     if (entry?.shortcutPreview && this.available) {
       const restored = this.#registerShortcut(this.#workspace?.shortcut ?? null);
@@ -430,6 +508,7 @@ export class ScreenAskWindowController {
       entry.snapshot = null;
     }
     if (entry?.target) sendToRenderer(this.#options.getMainWindow(), IPC_ENDPOINTS.screenAsk.watch, null);
+    this.#scheduleStandby();
   }
 
   close(): void {
@@ -451,6 +530,7 @@ export class ScreenAskWindowController {
 
   destroy(): void {
     this.#destroyed = true;
+    this.#cancelStandby();
     this.#workspace = null;
     this.#replaceShortcut(null);
     this.#shortcutListeners.clear();

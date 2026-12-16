@@ -83,12 +83,13 @@ const remoteTicketClaimsSchema = z.object({
   hostId: z.string().min(1).max(256),
   userId: z.string().min(1).max(256),
   membershipId: z.string().min(1).max(256),
-  role: z.enum(["host", "owner", "admin", "member"]),
+  role: z.enum(["host", "owner", "admin", "member", "peer"]),
   authEpoch: z.number().int().nonnegative(),
   protocolMinimum: z.number().int().nonnegative(),
   protocolMaximum: z.number().int().nonnegative(),
   sessionExpiresAt: z.number().int().nonnegative(),
   clientPublicKey: z.string().min(1).max(8_192).optional(),
+  peerHostId: z.string().min(1).max(256).optional(),
   signal: z.string().min(1).max(64).optional(),
   googleMcpDailyUnits: z.number().int().positive().max(GOOGLE_MCP_MAXIMUM_DAILY_UNITS).optional(),
   iat: z.number().int().nonnegative(),
@@ -893,6 +894,7 @@ function sessionClaims(claims: RemoteTicketClaims) {
     protocolMaximum: claims.protocolMaximum,
     sessionExpiresAt: claims.sessionExpiresAt,
     ...(claims.clientPublicKey ? { clientPublicKey: claims.clientPublicKey } : {}),
+    ...(claims.peerHostId ? { peerHostId: claims.peerHostId } : {}),
     ...(claims.signal ? { signal: claims.signal } : {}),
   };
 }
@@ -910,6 +912,8 @@ function decodeTicketClaims(value: unknown, now: Date, signalId: string | null):
   if (signalId && claims.signal !== undefined && claims.signal !== signalId)
     throw new Error("The ticket belongs to another Signal.");
   if (claims.protocolMinimum > claims.protocolMaximum) throw new Error("Invalid protocol range.");
+  if ((claims.role === "peer") !== (claims.peerHostId !== undefined) || claims.peerHostId === claims.hostId)
+    throw new Error("Invalid peer host.");
   if (
     claims.protocolMinimum > REMOTE_TICKET_PROTOCOL_VERSION ||
     claims.protocolMaximum < REMOTE_TICKET_PROTOCOL_VERSION

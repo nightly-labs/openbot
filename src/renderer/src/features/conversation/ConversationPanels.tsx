@@ -46,7 +46,7 @@ import { deviceQuoteShortcut } from "../../send-shortcut-preference";
 import { serverAgentTemplatePublishCalls } from "../agent-templates/agent-templates-port";
 import { createPublishAgent } from "../agent-templates/PublishAgent";
 import { desktopBrowserProfileCalls } from "../browser/browser-profiles-port";
-import { moveBrowserTab, orderedBrowserTabs } from "../browser/browser-tab-session";
+import { closeBrowserTabsInOrder, moveBrowserTab, orderedBrowserTabs } from "../browser/browser-tab-session";
 import type { AgentFilesOptions } from "../files/AgentFilesSettings";
 import type { ChatFilesSource } from "../files/ChatFilesPanel";
 import { canManageStorage, serverHasChannelStorage, serverHasStorage } from "../files/storage-usage";
@@ -608,6 +608,15 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
       if (pageTabs().every((tab) => tab.id === tabId)) closeSidePanelPane("browser");
       void closeBrowserTab(tabId);
     },
+    onCloseMany: (tabIds) => {
+      if (pageTabs().every((tab) => tabIds.includes(tab.id))) closeSidePanelPane("browser");
+      closeBrowserTabsInOrder(
+        browserServerId(),
+        orderedBrowserTabs(browserServerId(), allBrowserTabs()),
+        tabIds,
+        (tabId) => void closeBrowserTab(tabId),
+      );
+    },
     onMove: movePageTab,
   });
   const shownThread = () => (activeRightPanel() === "thread" ? shownPanelThreadId() : null);
@@ -898,6 +907,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
               folders={folderCalls()}
               instructionsFile={instructionsCalls()}
               sessionSettingsEditable={serverCanAdminister(props.server, "agent-session-settings-v1")}
+              emailSendEditable={serverCanAdminister(props.server, "agent-email-send-v1")}
               memorySourceEditable={memorySourceEditable()}
               serverName={props.server?.name}
               adminCalls={props.runtime?.admin}

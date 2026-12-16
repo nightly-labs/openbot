@@ -4,6 +4,7 @@ import { Duration, Effect, Fiber, Option, Schema } from "effect";
 import type { AccountLive } from "./account-live-object";
 import { sha256 } from "./crypto";
 import type { HostState } from "./host-state-object";
+import type { HostTruthValidSession } from "./host-truth";
 import type { HostTruthSessionAnswer, HostTruthStartAnswer } from "./host-truth-object";
 import { clientBookmarkD1 } from "./observed-d1";
 import { SessionCache } from "./session-cache";
@@ -260,12 +261,23 @@ export interface LocalTicketAccount {
   readonly read: (input: SessionTruthTicketInput, now: number) => SessionTruthTicketRead;
 }
 
+interface TicketHostSessions {
+  readonly cached: (hostId: string, sessionId: string, now: number) => Effect.Effect<HostTruthValidSession | null>;
+  readonly keep: (
+    hostId: string,
+    sessionId: string,
+    answer: HostTruthValidSession,
+    cachedAt: number,
+  ) => Effect.Effect<void>;
+}
+
 export interface TicketTruthOptions {
   readonly schedule: TicketTruthSchedule;
   readonly repairHost: (hostId: string) => void;
   readonly repairUser: (userId: string) => void;
   readonly random?: () => number;
   readonly localAccount?: LocalTicketAccount | undefined;
+  readonly hostSessions?: TicketHostSessions | undefined;
 }
 
 export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthOptions): TicketTruth | null {
@@ -300,6 +312,27 @@ export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthO
   const countNewer = (place: string, copyBookmark: string | null, now: number) => {
     if (newerThanCopy(clientBookmarkD1(database), copyBookmark)) count(`${place}.newer`, now);
   };
+  const hostSessions = options.hostSessions;
+  const readHostSession = Effect.fn("TicketTruth.readHostSession")(function* (
+    hostId: string,
+    sessionId: string,
+    now: number,
+  ) {
+    const cached = hostSessions ? yield* hostSessions.cached(hostId, sessionId, now) : null;
+    if (cached) {
+      count("ticket.host.cached", now);
+      return cached;
+    }
+    const answer = yield* objectCall<HostTruthSessionAnswer>(
+      async () => await hostStub(hostId).readTruthSession(sessionId, now),
+    );
+    if (!hostSessions) return answer;
+    count("ticket.host.read", now);
+    if (answer.state === "valid") {
+      options.schedule(hostSessions.keep(hostId, sessionId, answer, now));
+    }
+    return answer;
+  });
 
   const session = Effect.fn("TicketTruth.session")(function* ({ account, sessionId, bound, now }: TicketSessionInput) {
     const entry = yield* readSessionDirectory(sessionId);
@@ -310,7 +343,7 @@ export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthO
     const caller = "authSessionId" in account ? { id: account.authSessionId } : { tokenHash: account.authSessionHash };
     const [host, owner] = yield* Effect.all(
       [
-        objectCall<HostTruthSessionAnswer>(async () => await hostStub(entry.hostId).readTruthSession(sessionId, now)),
+        readHostSession(entry.hostId, sessionId, now),
         askAccount(entry.userId, { caller, ownerHash: entry.authSessionHash }, now),
       ],
       { concurrency: 2 },

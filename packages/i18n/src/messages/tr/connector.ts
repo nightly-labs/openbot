@@ -486,11 +486,13 @@ export const messages = {
   "connector.whatsapp.groupAdded": "Eklendi",
   "connector.whatsapp.requestsTitle": "{number} için istekler",
   "connector.whatsapp.requestsDescription":
-    "Bu kişiler numaraya yazdı ve bir kod aldı. Bir kişiyi yalnızca size aynı kodu verdiyse onaylayın.",
+    "Bu kişiler numaraya yazdı ve bir kod aldı. Bir kişiyi yalnızca size aynı kodu verdiyse onaylayın. Bir isteği reddederseniz kişi yeni bir kod almak için yeniden yazabilir.",
   "connector.whatsapp.requestsEmpty": "İstek yok.",
   "connector.whatsapp.requestDetail": "Kod {code} · {number}",
   "connector.whatsapp.approve": "Onayla",
   "connector.whatsapp.deny": "Reddet",
+  "connector.whatsapp.deniedToast": "İstek reddedildi: {name}",
+  "connector.whatsapp.deniedToastDetail": "Bu kişi yeniden yazarsa burada yeni bir istek görünür.",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "Ajanların OpenBot tarayıcısında sitelere oturum açabilmesi için özel bir 1Password kasasını bir hizmet hesabı aracılığıyla OpenBot ile paylaşın.",

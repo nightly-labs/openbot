@@ -28,6 +28,7 @@ import {
   removeDevStackRecord,
   writeDevStackRecord,
 } from "./dev-automation/stack-registry";
+import { stopGroupWhenSupervisorExits } from "./dev-automation/supervisor-guard";
 import { attachSlackTunnels } from "./dev-slack-tunnels";
 import { attachMobileTunnels } from "./dev-tunnels";
 import {
@@ -522,6 +523,9 @@ async function runDevelopmentServices(specs: DevelopmentServiceSpec[], stack: De
       windowsVerbatimArguments: target.windowsVerbatimArguments,
     });
     processes.set(spec.name, child);
+    stopGroupWhenSupervisorExits(child.pid, (error) =>
+      logger.warn(`[${spec.name}] will keep running if this script is killed:`, error.message),
+    );
     if (stack && child.pid) {
       stack.processes.push({ name: spec.name, pid: child.pid, startedAt: Date.now() });
       writeDevStackRecord(stack);

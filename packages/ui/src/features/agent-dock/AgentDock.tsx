@@ -29,6 +29,7 @@ import {
 } from "solid-js";
 import { AmbientMotion, useAmbientMotion } from "../../ambient-motion";
 import type { AvatarMood } from "../../bloub-avatar";
+import { createDragScrollStep } from "../../components/createDragScroll";
 import { createMenuSearch } from "../../components/createMenuSearch";
 import { createScrollFades } from "../../components/createScrollFades";
 import type { ComposerAgent } from "../../data";
@@ -386,7 +387,7 @@ export function AgentDock(props: AgentDockProps) {
   const [pointerOn, setPointerOn] = createSignal(false);
   const windowMotion = useAmbientMotion();
   const ambientMotion = () => windowMotion() && (pointerOn() || dragging() || state.open !== null);
-  const seatMotion = new Map<string, { y: Spring; scale: Spring }>();
+  const seatMotion = new Map<string, { y: Spring; scale: Spring; revealTimer?: number }>();
 
   function seatSprings(id: string, y = PANEL_HEIGHT / 2) {
     let entry = seatMotion.get(id);
@@ -897,7 +898,7 @@ export function AgentDock(props: AgentDockProps) {
     dropX.to(SEAT_CENTER_X, () => dropR.to(0));
     dropY.to(targetY - scroll);
     springs.scale.jump(0);
-    window.setTimeout(() => {
+    springs.revealTimer = window.setTimeout(() => {
       springs.scale.to(1);
       motion.kick();
     }, 260);
@@ -906,9 +907,11 @@ export function AgentDock(props: AgentDockProps) {
 
   function forgetSeat(id: string) {
     const springs = seatMotion.get(id);
+    leaving.delete(id);
     seatElements.delete(id);
     seatMotion.delete(id);
     if (!springs) return;
+    clearTimeout(springs.revealTimer);
     motion.drop(springs.y);
     motion.drop(springs.scale);
   }
@@ -917,8 +920,8 @@ export function AgentDock(props: AgentDockProps) {
     if (!state.seats.includes(id) || leaving.has(id)) return;
     if (state.open === id) closeChat(false);
     const springs = seatSprings(id);
+    clearTimeout(springs.revealTimer);
     const finish = () => {
-      leaving.delete(id);
       const seats = state.seats.filter((seat) => seat !== id);
       setState((draft) => {
         draft.seats.splice(draft.seats.indexOf(id), 1);
@@ -940,12 +943,13 @@ export function AgentDock(props: AgentDockProps) {
     for (const id of state.seats) {
       if (seats.includes(id)) continue;
       if (state.open === id) closeChat(false);
-      leaving.delete(id);
       forgetSeat(id);
     }
     seats.forEach((id, index) => {
       const springs = seatSprings(id, seatCenterY(index, seats.length));
-      springs.scale.jump(1);
+      clearTimeout(springs.revealTimer);
+      if (leaving.delete(id)) springs.scale.to(1);
+      else springs.scale.jump(1);
     });
     setState((draft) => {
       draft.seats = [...seats];
@@ -987,14 +991,16 @@ export function AgentDock(props: AgentDockProps) {
       springs.y.jump(y);
       motion.kick();
     };
-    const scroll = () => {
+    const scrollStep = createDragScrollStep();
+    const scroll = (time: number) => {
       const view = seatScroll.getBoundingClientRect();
       const top = stageTop();
       const above = view.top - top + SEAT_FADE - pointerY;
       const below = pointerY - (view.bottom - top - SEAT_FADE);
-      const step = above > 0 ? -above : below > 0 ? below : 0;
+      const speed = above > 0 ? -above : Math.max(0, below);
+      const step = scrollStep(speed * SEAT_DRAG_SCROLL, time);
       const before = seatScroll.scrollTop;
-      if (step !== 0) seatScroll.scrollTop = before + step * SEAT_DRAG_SCROLL;
+      if (step !== 0) seatScroll.scrollTop = before + step;
       if (seatScroll.scrollTop !== before) follow();
       frame = requestAnimationFrame(scroll);
     };
@@ -1078,7 +1084,7 @@ export function AgentDock(props: AgentDockProps) {
         const inOrder = moved.length === ids.length && moved.every((id, index) => id === ids[index]);
         if (inOrder && removed.length + added.length === 0) return;
         endSeatDrag?.(false);
-        if (!inOrder || removed.length + added.length > 1) {
+        if (!inOrder || removed.length + added.length > 1 || prefersReducedMotion()) {
           setSeats(ids);
           return;
         }
@@ -1286,6 +1292,7 @@ export function AgentDock(props: AgentDockProps) {
     window.addEventListener("resize", reportShape);
     return () => {
       motion.stop();
+      for (const springs of seatMotion.values()) clearTimeout(springs.revealTimer);
       shelfResize = undefined;
       resized.disconnect();
       window.removeEventListener("resize", reportShape);

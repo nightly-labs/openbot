@@ -89,7 +89,10 @@ async function reachWith(options: {
   const reach = Effect.runPromise(
     options.caller === "connector" ? service.startForRoute(SERVER_ID) : service.wake(OWNER, SERVER_ID),
   ).then(() => true);
-  const first = await Promise.race([reach, delay(5_000).then(() => null)]);
+  const timeout = new AbortController();
+  const first = await Promise.race([reach, delay(5_000, null, { signal: timeout.signal })]).finally(() =>
+    timeout.abort(),
+  );
   const replyBeforeCommand = first !== null && !commandEnded;
   release();
   await reach;

@@ -61,6 +61,8 @@ import {
   isAddressList,
   recipientCount,
   resignedText,
+  restoredDraftList,
+  restoredDraftText,
   signatureText,
   validAddresses,
   withoutSignature,
@@ -71,6 +73,7 @@ import type { EmailComposeDraft, EmailViewState } from "./email-state";
 export interface EmailDraft {
   to: string[];
   cc: string[];
+  bcc: string[];
   subject: string;
   text: string;
   attachments: DraftAttachment[];
@@ -92,6 +95,8 @@ export function Composer(props: {
   initial: string;
   initialTo?: readonly string[];
   initialCc?: readonly string[];
+  initialBcc?: readonly string[];
+  canBcc?: boolean;
   replyAll?: readonly string[];
   initialSubject?: string;
   initialFiles?: readonly DraftAttachment[];
@@ -107,6 +112,7 @@ export function Composer(props: {
   onDiscard?: () => void;
   onTextChange?: (text: string) => void;
   onCcChange?: ((cc: string[]) => void) | undefined;
+  onBccChange?: ((bcc: string[]) => void) | undefined;
   onDraftChange?: (draft: EmailDraft) => void;
   draftStatus?: EmailDraftStatus | null;
   autofocus?: boolean;
@@ -158,8 +164,23 @@ export function Composer(props: {
     setCcShownSignal(shown);
     props.onCcChange?.(ccList());
   };
+  const bccLatest = {
+    text: untrack(() => props.initialBcc?.join(", ") ?? ""),
+    shown: untrack(() => (props.initialBcc?.length ?? 0) > 0),
+  };
+  const [bcc, setBccSignal] = createSignal(bccLatest.text);
+  const [bccShown, setBccShownSignal] = createSignal(bccLatest.shown);
+  const bccList = () => (bccLatest.shown ? addressList(bccLatest.text) : []);
+  const applyBcc = (text: string, shown: boolean) => {
+    bccLatest.text = text;
+    bccLatest.shown = shown;
+    setBccSignal(text);
+    setBccShownSignal(shown);
+    props.onBccChange?.(bccList());
+  };
   let toField: HTMLInputElement | undefined;
   let ccField: HTMLInputElement | undefined;
+  let bccField: HTMLInputElement | undefined;
   let textField: HTMLTextAreaElement | undefined;
   let fileField: HTMLInputElement | undefined;
   let bar: HTMLDivElement | undefined;
@@ -183,6 +204,7 @@ export function Composer(props: {
   const current = (): EmailDraft => ({
     to: addressList(untrack(to)),
     cc: ccList(),
+    bcc: bccList(),
     subject: untrack(subject).trim(),
     text: untrack(text),
     attachments: untrack(files.attached),
@@ -204,6 +226,11 @@ export function Composer(props: {
     changed({});
   };
   const clearCc = () => applyCc("", false);
+  const setBcc = (next: string) => {
+    applyBcc(next, bccLatest.shown);
+    changed({});
+  };
+  const clearBcc = () => applyBcc("", false);
   const setText = (next: string) => {
     setTextSignal(next);
     props.onTextChange?.(next);
@@ -223,7 +250,14 @@ export function Composer(props: {
     setTemplate(null);
     filledText = null;
   };
-  const discardable = () => props.compose || body().trim().length > 0;
+  const discardable = () => props.compose || body().trim().length > 0 || files.attached().length > 0;
+  const clearReply = () => {
+    clearText();
+    clearCc();
+    clearBcc();
+    const ids = files.take().map((file) => file.id);
+    if (ids.length > 0) props.files?.discardFiles(ids);
+  };
   const isBlank = () => {
     const current = untrack(text);
     return current === "" || current === blankText || current === filledText;
@@ -350,41 +384,87 @@ export function Composer(props: {
   };
   const toValid = () => !props.compose || isAddressList(to());
   const ccValid = () => !ccShown() || cc().trim().length === 0 || isAddressList(cc());
+  const bccValid = () => !bccShown() || bcc().trim().length === 0 || isAddressList(bcc());
   const hasContent = () => body().trim().length > 0 || files.attached().length > 0;
   const replyTarget = () => (props.compose ? 0 : 1);
   const recipients = () =>
-    recipientCount([props.compose ? addressList(to()) : [], ccShown() ? addressList(cc()) : []]) + replyTarget();
+    recipientCount([
+      props.compose ? addressList(to()) : [],
+      ccShown() ? addressList(cc()) : [],
+      bccShown() ? addressList(bcc()) : [],
+    ]) + replyTarget();
   const tooManyRecipients = () => recipients() > EMAIL_LIMITS.sendRecipients;
   const ready = () =>
-    hasContent() && toValid() && ccValid() && !tooManyRecipients() && !files.busy() && !dictating() && !held();
-  const replyAllVariant = () => (ccShown() ? "secondary" : "ghost");
+    hasContent() &&
+    toValid() &&
+    ccValid() &&
+    bccValid() &&
+    !tooManyRecipients() &&
+    !files.busy() &&
+    !dictating() &&
+    !held();
+  const hasAddress = (list: readonly string[], address: string) => list.some((item) => sameAddress(item, address));
+  const replyAllAdded = () => {
+    const everyone = props.replyAll ?? [];
+    const shownCc = ccShown() ? addressList(cc()) : [];
+    return everyone.length > 0 && everyone.every((address) => hasAddress(shownCc, address));
+  };
+  const replyAllVariant = () => (replyAllAdded() ? "secondary" : "ghost");
   const showCc = () => {
     setCcShown(true);
     queueMicrotask(() => ccField?.focus());
   };
-  const replyingAll = () => (ccShown() ? "true" : "false");
+  const showBcc = () => {
+    applyBcc(bccLatest.text, true);
+    queueMicrotask(() => bccField?.focus());
+  };
+  const replyingAll = () => (replyAllAdded() ? "true" : "false");
   const toggleReplyAll = () => {
-    if (untrack(ccShown)) {
-      setCcShown(false);
-      setCc("");
-      return;
+    const everyone = props.replyAll ?? [];
+    const typed = ccList();
+    if (untrack(replyAllAdded)) {
+      const kept = typed.filter((address) => !hasAddress(everyone, address));
+      applyCc(kept.join(", "), kept.length > 0);
+    } else {
+      const added = [...typed, ...everyone.filter((address) => !hasAddress(typed, address))];
+      applyCc(added.join(", "), true);
     }
-    setCc(props.replyAll?.join(", ") ?? "");
-    setCcShown(true);
+    changed({});
   };
   const ccRow = () => (
+    <div class="email-composer-field">
+      <label class="email-composer-field-input">
+        <span>{t("email.compose.cc")}</span>
+        <Input
+          ref={ccField}
+          aria-label={t("email.compose.cc")}
+          value={cc()}
+          placeholder={t("email.compose.toPlaceholder")}
+          invalid={!ccValid() || tooManyRecipients()}
+          onValueChange={setCc}
+        />
+      </label>
+      <Show when={!props.compose && props.canBcc && !bccShown()}>
+        <Button type="button" variant="ghost" size="xs" disabled={dictating()} onClick={showBcc}>
+          {t("email.compose.addBcc")}
+        </Button>
+      </Show>
+    </div>
+  );
+  const bccRow = () => (
     <label class="email-composer-field">
-      <span>{t("email.compose.cc")}</span>
+      <span>{t("email.compose.bcc")}</span>
       <Input
-        ref={ccField}
-        aria-label={t("email.compose.cc")}
-        value={cc()}
+        ref={bccField}
+        aria-label={t("email.compose.bcc")}
+        value={bcc()}
         placeholder={t("email.compose.toPlaceholder")}
-        invalid={!ccValid() || tooManyRecipients()}
-        onValueChange={setCc}
+        invalid={!bccValid() || tooManyRecipients()}
+        onValueChange={setBcc}
       />
     </label>
   );
+  const replyFieldsShown = () => !props.compose && (ccShown() || bccShown());
 
   return (
     <>
@@ -406,17 +486,23 @@ export function Composer(props: {
           if (!ready()) return;
           const draft = { ...current(), attachments: files.take(), signature: untrack(signedCardId) };
           props.onSend(draft, () => {
-            setTo(draft.to.join(", "));
-            setCc(draft.cc.join(", "));
-            setCcShown(draft.cc.length > 0);
-            setSubject(draft.subject);
-            setText(draft.text);
-            setTemplate(draft.template);
-            files.restore(draft.attachments);
+            const newer = current();
+            const cc = restoredDraftList(draft.cc, newer.cc, (address) => address.toLowerCase());
+            const bcc = restoredDraftList(draft.bcc, newer.bcc, (address) => address.toLowerCase());
+            if (newer.to.length === 0) setTo(draft.to.join(", "));
+            applyBcc(bcc.join(", "), bcc.length > 0);
+            setCc(cc.join(", "));
+            setCcShown(cc.length > 0);
+            if (newer.subject === "") setSubject(draft.subject);
+            const blank = isBlank();
+            setText(blank ? draft.text : restoredDraftText(draft.text, newer.text));
+            if (blank) setTemplate(draft.template);
+            files.restore(restoredDraftList(draft.attachments, newer.attachments, (file) => file.id));
           });
           if (!props.compose) {
             clearText();
             clearCc();
+            clearBcc();
           }
           setSuggestionsOpen(false);
         }}
@@ -445,8 +531,14 @@ export function Composer(props: {
                   {t("email.compose.addCc")}
                 </Button>
               </Show>
+              <Show when={props.canBcc && !bccShown()}>
+                <Button type="button" variant="ghost" size="xs" onClick={showBcc}>
+                  {t("email.compose.addBcc")}
+                </Button>
+              </Show>
             </div>
             <Show when={ccShown()}>{ccRow()}</Show>
+            <Show when={bccShown()}>{bccRow()}</Show>
             <label class="email-composer-field">
               <span>{t("email.compose.subject")}</span>
               <Input
@@ -459,8 +551,11 @@ export function Composer(props: {
             </label>
           </div>
         </Show>
-        <Show when={!props.compose && ccShown()}>
-          <div class="email-composer-fields">{ccRow()}</div>
+        <Show when={replyFieldsShown()}>
+          <div class="email-composer-fields email-composer-reply-fields">
+            <Show when={ccShown()}>{ccRow()}</Show>
+            <Show when={bccShown()}>{bccRow()}</Show>
+          </div>
         </Show>
         <Show when={tooManyRecipients()}>
           <p class="email-composer-error" role="alert">
@@ -581,6 +676,18 @@ export function Composer(props: {
               <ReplyAll aria-hidden="true" />
             </IconButton>
           </Show>
+          <Show when={!props.compose && !ccShown()}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              aria-label={t("email.compose.addCc")}
+              disabled={dictating()}
+              onClick={showCc}
+            >
+              {t("email.compose.cc")}
+            </Button>
+          </Show>
           <Show when={props.templateModel?.templates ? props.templateModel : undefined}>
             {(model) => (
               <EmailTemplateMenu
@@ -623,7 +730,7 @@ export function Composer(props: {
                   disabled={dictating()}
                   onClick={() => {
                     props.onDiscard?.();
-                    if (!props.compose) clearText();
+                    if (!props.compose) clearReply();
                   }}
                 >
                   <Trash2 class="email-composer-discard-icon" aria-hidden="true" />
@@ -900,12 +1007,21 @@ function composeSlot(): string {
 }
 
 export function composeContent(base: { accountId: string; from: string }, draft: EmailDraft): EmailDraftContent | null {
-  if (draft.to.length === 0 && draft.cc.length === 0 && draft.subject === "" && draft.text.trim() === "") return null;
+  if (
+    draft.to.length === 0 &&
+    draft.cc.length === 0 &&
+    draft.bcc.length === 0 &&
+    draft.subject === "" &&
+    draft.text.trim() === ""
+  )
+    return null;
+  const bcc = validAddresses(draft.bcc);
   return {
     accountId: base.accountId,
     from: base.from,
     to: validAddresses(draft.to),
     cc: validAddresses(draft.cc),
+    ...(bcc.length > 0 ? { bcc } : {}),
     subject: draft.subject,
     text: draft.text,
     replyTo: null,
@@ -917,6 +1033,7 @@ const BLANK_DRAFT: EmailComposeDraft = {
   from: "",
   to: [],
   cc: [],
+  bcc: [],
   subject: "",
   text: "",
   attachments: [],
@@ -943,6 +1060,7 @@ function NewEmailForm(props: { view: EmailViewState; draft: EmailComposeDraft })
   let last: EmailDraft = {
     to: saved.to,
     cc: saved.cc,
+    bcc: saved.bcc,
     subject: saved.subject,
     text: saved.text,
     attachments: saved.attachments,
@@ -972,6 +1090,8 @@ function NewEmailForm(props: { view: EmailViewState; draft: EmailComposeDraft })
           initial={saved.text}
           initialTo={saved.to}
           initialCc={saved.cc}
+          initialBcc={saved.bcc}
+          canBcc={view.model.canUseBcc}
           initialSubject={saved.subject}
           initialFiles={saved.attachments}
           files={fileHost()}
@@ -994,6 +1114,7 @@ function NewEmailForm(props: { view: EmailViewState; draft: EmailComposeDraft })
                 from: sender,
                 to: draft.to,
                 cc: draft.cc,
+                ...(draft.bcc.length > 0 ? { bcc: draft.bcc } : {}),
                 subject: draft.subject,
                 text: draft.text,
                 replyTo: null,

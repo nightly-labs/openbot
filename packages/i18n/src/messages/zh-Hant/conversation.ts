@@ -91,6 +91,7 @@ export const messages = {
   "conversation.threads.name": "討論串名稱",
   "conversation.threads.closeTab": "關閉分頁",
   "conversation.threads.closeOthers": "關閉其他分頁",
+  "conversation.threads.closeLeft": "關閉左側分頁",
   "conversation.threads.closeRight": "關閉右側分頁",
   "conversation.threads.toSide": "在聊天旁開啟",
   "conversation.threads.toChat": "在聊天中開啟",

@@ -1,4 +1,4 @@
-import type { WorkflowNodeKind } from "@openbot/contracts/ipc";
+import type { WorkflowNodeKind, WorkflowOutputTarget, WorkflowTriggerType } from "@openbot/contracts/ipc";
 import type { AppTextKey, AppTranslate } from "@openbot/i18n";
 import {
   Bot,
@@ -27,8 +27,17 @@ import { For, Show } from "solid-js";
 import { useText } from "../../text";
 import { PickerActions, type PickerGroup, PickerHeading, type PickerOption, PickerRow } from "./WorkflowPicker";
 import type { PortRef, WfnFields, WfnPortType } from "./workflow-board";
+import type { WorkflowFeatures } from "./workflow-model";
+import {
+  HOST_TARGETS,
+  type NodeTypeChoice,
+  OUTPUT_CHOICES,
+  outputOffered,
+  TRIGGER_CHOICES,
+  triggerOffered,
+} from "./workflow-node-types";
 
-export type AddKey = WorkflowNodeKind | "video";
+export type AddKey = WorkflowNodeKind | "video" | `trigger:${WorkflowTriggerType}` | `output:${WorkflowOutputTarget}`;
 
 export interface AddItem {
   key: AddKey;
@@ -36,7 +45,7 @@ export interface AddItem {
   label: AppTextKey;
   icon: () => JSX.Element;
   fields?: WfnFields;
-  keywords?: readonly AppTextKey[];
+  tag?: AppTextKey;
 }
 
 export const KIND_LABEL = {
@@ -61,31 +70,8 @@ const item = (kind: WorkflowNodeKind, icon: () => JSX.Element): AddItem => ({
   icon,
 });
 
-const TRIGGER_KEYWORDS = [
-  "workflow.trigger.type.schedule",
-  "workflow.trigger.type.manual",
-  "workflow.trigger.type.webhook",
-  "workflow.trigger.type.message",
-  "workflow.trigger.type.github",
-  "workflow.trigger.type.discord",
-  "workflow.trigger.type.telegram",
-  "workflow.trigger.type.slack",
-  "workflow.trigger.type.email",
-] as const satisfies readonly AppTextKey[];
-
-const OUTPUT_KEYWORDS = [
-  "workflow.node.place.channel",
-  "workflow.output.target.file",
-  "workflow.output.target.notify",
-  "workflow.output.target.github",
-  "workflow.output.target.discord",
-  "workflow.output.target.telegram",
-  "workflow.output.target.slack",
-  "workflow.output.target.email",
-] as const satisfies readonly AppTextKey[];
-
 const ITEM = {
-  trigger: { ...item("trigger", () => <Zap />), keywords: TRIGGER_KEYWORDS },
+  trigger: item("trigger", () => <Zap />),
   prompt: item("prompt", () => <MessageSquareText />),
   asset: item("asset", () => <File />),
   llm: item("llm", () => <Sparkles />),
@@ -100,11 +86,48 @@ const ITEM = {
   },
   condition: item("condition", () => <Split />),
   approval: item("approval", () => <UserCheck />),
-  output: { ...item("output", () => <Send />), keywords: OUTPUT_KEYWORDS },
+  output: item("output", () => <Send />),
   text: item("text", () => <Type />),
   note: item("note", () => <StickyNote />),
   shape: item("shape", () => <Shapes />),
-} satisfies Record<AddKey, AddItem>;
+} satisfies Record<WorkflowNodeKind | "video", AddItem>;
+
+const triggerItem = (choice: NodeTypeChoice<WorkflowTriggerType>): AddItem => ({
+  key: `trigger:${choice.value}`,
+  kind: "trigger",
+  label: choice.label,
+  icon: choice.icon,
+  fields: { trigger: choice.value },
+  tag: KIND_LABEL.trigger,
+});
+
+const outputItem = (choice: NodeTypeChoice<WorkflowOutputTarget>): AddItem => ({
+  key: `output:${choice.value}`,
+  kind: "output",
+  label: choice.label,
+  icon: choice.icon,
+  fields: { target: choice.value },
+  tag: KIND_LABEL.output,
+});
+
+const TRIGGER_ITEMS = TRIGGER_CHOICES.map((choice) => ({ value: choice.value, item: triggerItem(choice) }));
+
+const OUTPUT_ITEMS = OUTPUT_CHOICES.map((choice) => ({ value: choice.value, item: outputItem(choice) }));
+
+const ITEMS_BY_KEY = new Map<AddKey, AddItem>(
+  [...Object.values(ITEM), ...[...TRIGGER_ITEMS, ...OUTPUT_ITEMS].map((entry) => entry.item)].map((entry) => [
+    entry.key,
+    entry,
+  ]),
+);
+
+export function typeItems(item: AddItem, features: WorkflowFeatures): readonly AddItem[] | undefined {
+  if (item.key === "trigger")
+    return TRIGGER_ITEMS.filter((entry) => triggerOffered(entry.value, features.triggers)).map((entry) => entry.item);
+  if (item.key === "output")
+    return OUTPUT_ITEMS.filter((entry) => outputOffered(entry.value, features.outputs)).map((entry) => entry.item);
+  return undefined;
+}
 
 const ADD_GROUPS = [
   { label: "workflow.canvas.add.inputs", items: [ITEM.trigger, ITEM.prompt, ITEM.asset] },
@@ -123,7 +146,11 @@ export const addOption = (t: AppTranslate, item: AddItem): PickerOption<AddKey> 
   label: t(item.label),
   tile: item.icon,
   kind: item.kind,
-  searchText: item.keywords?.map((key) => t(key)).join(" ") ?? "",
+});
+
+export const searchOption = (t: AppTranslate, item: AddItem): PickerOption<AddKey> => ({
+  ...addOption(t, item),
+  ...(item.tag ? { chips: [{ text: t(item.tag) }] } : {}),
 });
 
 export function AddItemLabel(props: { item: AddItem }) {
@@ -152,25 +179,46 @@ const NEW_PORTS: Partial<Record<AddKey, { in: readonly WfnPortType[]; out: reado
   output: { in: ["text", "image", "file"], out: [] },
 };
 
+const HOST_OUTPUT_PORTS = { in: ["text"], out: [] } as const satisfies {
+  in: readonly WfnPortType[];
+  out: readonly WfnPortType[];
+};
+
+const portsOf = (item: AddItem) =>
+  item.kind === "output" && HOST_TARGETS.some((target) => target === item.fields?.target)
+    ? HOST_OUTPUT_PORTS
+    : (NEW_PORTS[item.key] ?? NEW_PORTS[item.kind]);
+
+export const fitsPort = (item: AddItem, start: PortRef) =>
+  portsOf(item)?.[start.side === "out" ? "in" : "out"].some((type) => type === start.type) === true;
+
 const addItems = (allowed: readonly WorkflowNodeKind[]) => addGroups(allowed).flatMap((group) => group.items);
 
 export const dropKinds = (start: PortRef, allowed: readonly WorkflowNodeKind[]) =>
-  addItems(allowed).filter((item) => NEW_PORTS[item.key]?.[start.side === "out" ? "in" : "out"].includes(start.type));
+  addItems(allowed).filter((item) => fitsPort(item, start));
 
 export const insertKinds = (type: WfnPortType, allowed: readonly WorkflowNodeKind[]) =>
   addItems(allowed).filter((item) => NEW_PORTS[item.key]?.in.includes(type) && NEW_PORTS[item.key]?.out.includes(type));
 
 export function WorkflowAddMenu(props: {
-  allowed: readonly WorkflowNodeKind[];
+  features: WorkflowFeatures;
   getAnchorRect: (anchor?: HTMLElement) => DOMRect | undefined;
   onAdd: (item: AddItem) => void;
 }) {
   const { t } = useText();
+  const option = (item: AddItem): PickerOption<AddKey>[] => {
+    const types = typeItems(item, props.features);
+    if (!types || types.length === 0) return [addOption(t, item)];
+    return [{ ...addOption(t, item), submenu: types.map((type) => addOption(t, type)) }];
+  };
   const groups = (): readonly PickerGroup<AddKey>[] =>
-    addGroups(props.allowed).map((group) => ({
-      label: t(group.label),
-      options: group.items.map((item) => addOption(t, item)),
-    }));
+    addGroups(props.features.kinds)
+      .map((group) => ({ label: t(group.label), options: group.items.flatMap(option) }))
+      .filter((group) => group.options.length > 0);
+  const add = (key: AddKey) => {
+    const chosen = ITEMS_BY_KEY.get(key);
+    if (chosen) props.onAdd(chosen);
+  };
   return (
     <DropdownMenu.Root placement="top" gutter={8} getAnchorRect={props.getAnchorRect} modal={false}>
       <DropdownMenu.Trigger
@@ -185,7 +233,7 @@ export function WorkflowAddMenu(props: {
           label={t("workflow.canvas.add.node")}
           groups={groups()}
           search={t("workflow.canvas.add.search")}
-          onSelect={(key) => props.onAdd(ITEM[key])}
+          onSelect={add}
         />
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
@@ -281,7 +329,7 @@ export function WorkflowDropMenu(props: {
                             data-first={item === choices()[0] ? "" : undefined}
                             onClick={() => props.onPick(item)}
                           >
-                            <PickerRow option={addOption(t, item)} />
+                            <PickerRow option={searchOption(t, item)} />
                           </Button>
                         </li>
                       )}

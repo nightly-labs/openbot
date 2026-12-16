@@ -46,7 +46,8 @@ const baseUrl = `http://127.0.0.1:${address.port}/v1`;
 process.env.HOME = home;
 process.env.CODEX_HOME = codexHome;
 process.env.OPENBOT_FAKE_OPENAI_BASE = baseUrl;
-delete process.env.OPENBOT_CODEX_PATH;
+const executable = join(root, "codex", "bin", "codex.cjs");
+process.env.OPENBOT_CODEX_PATH = executable;
 mkdirSync(codexHome, { recursive: true });
 
 const { ConversationRuntime } = await import("../src/backend/agent/conversation-runtime");
@@ -134,7 +135,6 @@ interface Report {
 
 const report: Report = { passed: false };
 
-const executable = join(root, "codex", "bin", "codex");
 await mkdir(join(root, "codex", "bin"), { recursive: true });
 await writeFile(executable, FAKE_CODEX);
 await chmod(executable, 0o755);
@@ -246,6 +246,7 @@ try {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
 } finally {
   for (const client of await runCauseEffect(providers.dispose())) await runCauseEffect(client.stop());
+  store.database.close();
   server.close();
   mkdirSync(OUT, { recursive: true });
   const text = `${JSON.stringify(report, null, 2)}\n`;

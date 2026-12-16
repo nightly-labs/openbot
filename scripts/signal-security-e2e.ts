@@ -52,6 +52,7 @@ import {
 } from "@openbot/contracts/signal-protocol/watch-relay";
 import {
   STANDARD_WEBHOOKS_FORMAT,
+  URL_TOKEN_WEBHOOK_FORMAT,
   WEBHOOK_DELIVERY_ID_HEADER,
   WEBHOOK_EVENTS_PATH,
   WEBHOOK_ROUTE_AUDIENCE,
@@ -91,6 +92,9 @@ const STANDARD_HOST_ID = "host-standard-e2e";
 const STANDARD_ROUTE = "route-standard-e2e";
 const LATE_HOST_ID = "host-late-answer-e2e";
 const LATE_ROUTE = "route-late-answer-e2e";
+const SENDER_HOST_ID = "host-sender-e2e";
+const SENDER_ROUTE = "route-sender-e2e";
+const SENDER_URL_TOKEN = randomBytes(32).toString("base64url");
 const GITHUB_WEBHOOK_SECRET = randomBytes(32).toString("hex");
 const GITHUB_HOST_ID = "host-github-e2e";
 const GITHUB_INSTALLATION = 7;
@@ -1812,6 +1816,125 @@ try {
     }
   });
 
+  await check("A URL token request reaches only a host that names the format", async () => {
+    const token = SENDER_URL_TOKEN;
+    const tallySignature = randomBytes(32).toString("base64");
+    const tallyHeader = { "Tally-Signature": tallySignature };
+    const jsonBody = JSON.stringify({ eventId: "tally-e2e", eventType: "FORM_RESPONSE", data: { fields: [] } });
+    const formBody = "sale_id=e2e&price=100&email=buyer%40example.com";
+    const post = (route: string, headers: Record<string, string>, body: string, path = "") =>
+      fetch(`${base}${WEBHOOK_EVENTS_PATH}/${route}${path}`, { method: "POST", headers, body });
+    const json = { "Content-Type": "application/json" };
+    const form = { "Content-Type": "application/x-www-form-urlencoded" };
+
+    const olderToken = await post(WEBHOOK_ROUTE, form, formBody, `/${token}`);
+    expect(olderToken.status === 401, `URL token to an older host: ${olderToken.status}`);
+    const unsignedForm = await post(WEBHOOK_ROUTE, form, formBody);
+    expect(unsignedForm.status === 415, `form with no token: ${unsignedForm.status}`);
+    const tallyForm = await post(WEBHOOK_ROUTE, { ...form, ...tallyHeader }, formBody);
+    expect(tallyForm.status === 415, `form with only a Tally signature: ${tallyForm.status}`);
+    const shortToken = await post(WEBHOOK_ROUTE, json, jsonBody, "/short");
+    expect(shortToken.status === 401, `malformed URL token: ${shortToken.status}`);
+    expect(!ingress.frames.some((frame) => frame.includes(token)), "The older host got a URL token request.");
+
+    const peer = await connect(signalUrl);
+    peer.socket.send(
+      JSON.stringify({
+        type: "hello",
+        version: 1,
+        peer: "ingress",
+        token: await remoteTicket({ hostId: SENDER_HOST_ID, membershipId: `${SENDER_HOST_ID}:host` }),
+        webhookRoute: await sign(
+          { hid: SENDER_HOST_ID, routes: [{ id: SENDER_ROUTE, linkedAt: 1_000 }] },
+          WEBHOOK_ROUTE_AUDIENCE,
+        ),
+        webhookFormats: [STANDARD_WEBHOOKS_FORMAT, URL_TOKEN_WEBHOOK_FORMAT],
+      }),
+    );
+    await peer.next((frame) => frame.includes('"type":"ready"'), "sender ingress ready");
+    const cases = [
+      {
+        name: "path token Tally JSON",
+        headers: { ...json, ...tallyHeader },
+        body: jsonBody,
+        path: `/${token}`,
+        format: URL_TOKEN_WEBHOOK_FORMAT,
+        signature: token,
+        bodyType: undefined,
+      },
+      {
+        name: "path token form",
+        headers: form,
+        body: formBody,
+        path: `/${token}`,
+        format: URL_TOKEN_WEBHOOK_FORMAT,
+        signature: token,
+        bodyType: "form",
+      },
+      {
+        name: "Bearer token JSON",
+        headers: { ...json, Authorization: `Bearer ${token}` },
+        body: jsonBody,
+        path: "",
+        format: URL_TOKEN_WEBHOOK_FORMAT,
+        signature: token,
+        bodyType: undefined,
+      },
+    ] as const;
+    const results: string[] = [];
+    try {
+      const tallyOnly = await post(SENDER_ROUTE, { ...json, ...tallyHeader }, jsonBody);
+      expect(tallyOnly.status === 401, `JSON with only a Tally signature: ${tallyOnly.status}`);
+      expect(
+        !peer.frames.some((frame) => frame.includes('"type":"webhook-delivery"')),
+        "The host got a request with only a Tally signature.",
+      );
+      results.push(`only a Tally signature ${tallyOnly.status}`);
+      for (const item of cases) {
+        const seen = peer.frames.length;
+        const response = post(SENDER_ROUTE, item.headers, item.body, item.path);
+        const frame = JSON.parse(
+          await peer.next(
+            (value) => value.includes('"type":"webhook-delivery"') && peer.frames.indexOf(value) >= seen,
+            item.name,
+          ),
+        );
+        expect(frame.format === item.format, `${item.name} format: ${frame.format}`);
+        expect(frame.signature === item.signature, `${item.name} signature was not passed on.`);
+        expect(frame.bodyType === item.bodyType, `${item.name} body type: ${frame.bodyType}`);
+        expect(Buffer.from(frame.bodyBase64, "base64").toString() === item.body, `${item.name} body changed.`);
+        expect(/^[0-9a-f-]{36}$/u.test(frame.deliveryId), `${item.name} delivery ID: ${frame.deliveryId}`);
+        expect(
+          Math.abs(Number(frame.timestamp) - Number(nowSeconds())) <= 5,
+          `${item.name} timestamp: ${frame.timestamp}`,
+        );
+        peer.socket.send(
+          JSON.stringify({ type: "webhook-delivery-result", version: 1, requestId: frame.requestId, status: 202 }),
+        );
+        const answered = await response;
+        expect(answered.status === 200, `${item.name} status: ${answered.status}`);
+        results.push(`${item.name} ${answered.status}`);
+      }
+      const seen = peer.frames.length;
+      const refused = post(SENDER_ROUTE, form, formBody, `/${token}`);
+      const frame = JSON.parse(
+        await peer.next(
+          (value) => value.includes('"type":"webhook-delivery"') && peer.frames.indexOf(value) >= seen,
+          "refused token",
+        ),
+      );
+      peer.socket.send(
+        JSON.stringify({ type: "webhook-delivery-result", version: 1, requestId: frame.requestId, status: 401 }),
+      );
+      const refusedStatus = (await refused).status;
+      expect(refusedStatus === 401, `host refusal status: ${refusedStatus}`);
+      results.push(`host refusal ${refusedStatus}`);
+    } finally {
+      peer.socket.close();
+    }
+    return `older host 401, unsigned form 415, Tally form 415, malformed 401; ${results.join(", ")}`;
+  });
+
   await check("A webhook above 64 KiB reaches only a host that takes large webhook bodies", async () => {
     const webhookIngress = async (hostId: string, routeId: string, largeWebhookBodies: boolean) => {
       const peer = await connect(signalUrl);
@@ -3196,6 +3319,11 @@ try {
     expect(framesWithToken.length === 0, `${framesWithToken.length} frames hold the token.`);
     expect(logsWithToken.length === 0, `${logsWithToken.length} log chunks hold the token.`);
     return `${allFrames.length} frames and ${serviceOutput.length} log chunks checked`;
+  });
+  await check("No log line holds a webhook URL token", async () => {
+    const logsWithToken = serviceOutput.filter((line) => line.includes(SENDER_URL_TOKEN));
+    expect(logsWithToken.length === 0, `${logsWithToken.length} log chunks hold the URL token.`);
+    return `${serviceOutput.length} log chunks checked`;
   });
 } catch (error) {
   record("Signal starts and admits a host", false, error instanceof Error ? error.message : String(error));
