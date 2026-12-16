@@ -80,6 +80,7 @@ export const messages = {
   "error.team.agentColorsUnsupported": "To połączenie nie obsługuje kolorów agentów.",
   "error.team.agentVoicesUnsupported": "To połączenie nie obsługuje głosów agentów.",
   "error.team.voiceAudioUnsupported": "To połączenie nie może wysyłać nagrań głosowych do modeli.",
+  "error.team.spokenMessagesUnsupported": "To połączenie nie może wysyłać wiadomości z rozmowy głosowej.",
   "error.team.chatColorsUnsupported": "To połączenie nie obsługuje kolorów czatu.",
   "error.team.routineRunPlaceUnsupported": "To połączenie nie może zmienić miejsca uruchamiania rutyny.",
   "error.team.routinePauseReasonsUnsupported": "To połączenie nie może pokazać, dlaczego rutyna jest wstrzymana.",
@@ -100,6 +101,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "To połączenie nie obsługuje folderów w folderach.",
   "error.team.libraryFoldersUnsupported": "To połączenie nie obsługuje folderów Biblioteki.",
   "error.team.dashboardUnsupported": "To połączenie nie obsługuje Pulpitu.",
+  "error.team.customWidgetsUnsupported": "To połączenie nie obsługuje widżetów ekranu głównego.",
   "error.team.dashboardPagesUnsupported": "To połączenie nie obsługuje stron Pulpitu.",
   "error.team.workflowFoldersUnsupported": "To połączenie nie obsługuje folderów przepływów pracy.",
   "error.team.agentNotificationLevelsUnsupported":

@@ -306,6 +306,7 @@ import { Route as V2RemoteHostsHostIdLogoRouteImport } from './routes/v2/remote/
 import { Route as V2RemoteHostsHostIdNotificationRouteImport } from './routes/v2/remote/hosts/$hostId/notification'
 import { Route as V2RemoteHostsHostIdOwnerSessionRouteImport } from './routes/v2/remote/hosts/$hostId/owner-session'
 import { Route as V2RemoteHostsHostIdOwnerTransferRouteImport } from './routes/v2/remote/hosts/$hostId/owner-transfer'
+import { Route as V2RemoteHostsHostIdPeerTicketRouteImport } from './routes/v2/remote/hosts/$hostId/peer-ticket'
 import { Route as V2RemoteHostsHostIdRevokeCredentialRouteImport } from './routes/v2/remote/hosts/$hostId/revoke-credential'
 import { Route as V2RemoteHostsHostIdSignalHomesRouteImport } from './routes/v2/remote/hosts/$hostId/signal-homes'
 import { Route as V2RemoteHostsHostIdSlackDisconnectRouteImport } from './routes/v2/remote/hosts/$hostId/slack-disconnect'
@@ -1880,6 +1881,12 @@ const V2RemoteHostsHostIdOwnerTransferRoute =
     path: '/v2/remote/hosts/$hostId/owner-transfer',
     getParentRoute: () => rootRouteImport,
   } as any)
+const V2RemoteHostsHostIdPeerTicketRoute =
+  V2RemoteHostsHostIdPeerTicketRouteImport.update({
+    id: '/v2/remote/hosts/$hostId/peer-ticket',
+    path: '/v2/remote/hosts/$hostId/peer-ticket',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const V2RemoteHostsHostIdRevokeCredentialRoute =
   V2RemoteHostsHostIdRevokeCredentialRouteImport.update({
     id: '/v2/remote/hosts/$hostId/revoke-credential',
@@ -2345,6 +2352,7 @@ export interface FileRoutesByFullPath {
   '/v2/remote/hosts/$hostId/notification': typeof V2RemoteHostsHostIdNotificationRoute
   '/v2/remote/hosts/$hostId/owner-session': typeof V2RemoteHostsHostIdOwnerSessionRoute
   '/v2/remote/hosts/$hostId/owner-transfer': typeof V2RemoteHostsHostIdOwnerTransferRoute
+  '/v2/remote/hosts/$hostId/peer-ticket': typeof V2RemoteHostsHostIdPeerTicketRoute
   '/v2/remote/hosts/$hostId/revoke-credential': typeof V2RemoteHostsHostIdRevokeCredentialRoute
   '/v2/remote/hosts/$hostId/signal-homes': typeof V2RemoteHostsHostIdSignalHomesRoute
   '/v2/remote/hosts/$hostId/slack-disconnect': typeof V2RemoteHostsHostIdSlackDisconnectRoute
@@ -2669,6 +2677,7 @@ export interface FileRoutesByTo {
   '/v2/remote/hosts/$hostId/notification': typeof V2RemoteHostsHostIdNotificationRoute
   '/v2/remote/hosts/$hostId/owner-session': typeof V2RemoteHostsHostIdOwnerSessionRoute
   '/v2/remote/hosts/$hostId/owner-transfer': typeof V2RemoteHostsHostIdOwnerTransferRoute
+  '/v2/remote/hosts/$hostId/peer-ticket': typeof V2RemoteHostsHostIdPeerTicketRoute
   '/v2/remote/hosts/$hostId/revoke-credential': typeof V2RemoteHostsHostIdRevokeCredentialRoute
   '/v2/remote/hosts/$hostId/signal-homes': typeof V2RemoteHostsHostIdSignalHomesRoute
   '/v2/remote/hosts/$hostId/slack-disconnect': typeof V2RemoteHostsHostIdSlackDisconnectRoute
@@ -2998,6 +3007,7 @@ export interface FileRoutesById {
   '/v2/remote/hosts/$hostId/notification': typeof V2RemoteHostsHostIdNotificationRoute
   '/v2/remote/hosts/$hostId/owner-session': typeof V2RemoteHostsHostIdOwnerSessionRoute
   '/v2/remote/hosts/$hostId/owner-transfer': typeof V2RemoteHostsHostIdOwnerTransferRoute
+  '/v2/remote/hosts/$hostId/peer-ticket': typeof V2RemoteHostsHostIdPeerTicketRoute
   '/v2/remote/hosts/$hostId/revoke-credential': typeof V2RemoteHostsHostIdRevokeCredentialRoute
   '/v2/remote/hosts/$hostId/signal-homes': typeof V2RemoteHostsHostIdSignalHomesRoute
   '/v2/remote/hosts/$hostId/slack-disconnect': typeof V2RemoteHostsHostIdSlackDisconnectRoute
@@ -3324,6 +3334,7 @@ export interface FileRouteTypes {
     | '/v2/remote/hosts/$hostId/notification'
     | '/v2/remote/hosts/$hostId/owner-session'
     | '/v2/remote/hosts/$hostId/owner-transfer'
+    | '/v2/remote/hosts/$hostId/peer-ticket'
     | '/v2/remote/hosts/$hostId/revoke-credential'
     | '/v2/remote/hosts/$hostId/signal-homes'
     | '/v2/remote/hosts/$hostId/slack-disconnect'
@@ -3648,6 +3659,7 @@ export interface FileRouteTypes {
     | '/v2/remote/hosts/$hostId/notification'
     | '/v2/remote/hosts/$hostId/owner-session'
     | '/v2/remote/hosts/$hostId/owner-transfer'
+    | '/v2/remote/hosts/$hostId/peer-ticket'
     | '/v2/remote/hosts/$hostId/revoke-credential'
     | '/v2/remote/hosts/$hostId/signal-homes'
     | '/v2/remote/hosts/$hostId/slack-disconnect'
@@ -3976,6 +3988,7 @@ export interface FileRouteTypes {
     | '/v2/remote/hosts/$hostId/notification'
     | '/v2/remote/hosts/$hostId/owner-session'
     | '/v2/remote/hosts/$hostId/owner-transfer'
+    | '/v2/remote/hosts/$hostId/peer-ticket'
     | '/v2/remote/hosts/$hostId/revoke-credential'
     | '/v2/remote/hosts/$hostId/signal-homes'
     | '/v2/remote/hosts/$hostId/slack-disconnect'
@@ -4201,6 +4214,7 @@ export interface RootRouteChildren {
   V2RemoteHostsHostIdNotificationRoute: typeof V2RemoteHostsHostIdNotificationRoute
   V2RemoteHostsHostIdOwnerSessionRoute: typeof V2RemoteHostsHostIdOwnerSessionRoute
   V2RemoteHostsHostIdOwnerTransferRoute: typeof V2RemoteHostsHostIdOwnerTransferRoute
+  V2RemoteHostsHostIdPeerTicketRoute: typeof V2RemoteHostsHostIdPeerTicketRoute
   V2RemoteHostsHostIdRevokeCredentialRoute: typeof V2RemoteHostsHostIdRevokeCredentialRoute
   V2RemoteHostsHostIdSignalHomesRoute: typeof V2RemoteHostsHostIdSignalHomesRoute
   V2RemoteHostsHostIdSlackDisconnectRoute: typeof V2RemoteHostsHostIdSlackDisconnectRoute
@@ -6314,6 +6328,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof V2RemoteHostsHostIdOwnerTransferRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/v2/remote/hosts/$hostId/peer-ticket': {
+      id: '/v2/remote/hosts/$hostId/peer-ticket'
+      path: '/v2/remote/hosts/$hostId/peer-ticket'
+      fullPath: '/v2/remote/hosts/$hostId/peer-ticket'
+      preLoaderRoute: typeof V2RemoteHostsHostIdPeerTicketRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/v2/remote/hosts/$hostId/revoke-credential': {
       id: '/v2/remote/hosts/$hostId/revoke-credential'
       path: '/v2/remote/hosts/$hostId/revoke-credential'
@@ -7072,6 +7093,7 @@ const rootRouteChildren: RootRouteChildren = {
   V2RemoteHostsHostIdNotificationRoute: V2RemoteHostsHostIdNotificationRoute,
   V2RemoteHostsHostIdOwnerSessionRoute: V2RemoteHostsHostIdOwnerSessionRoute,
   V2RemoteHostsHostIdOwnerTransferRoute: V2RemoteHostsHostIdOwnerTransferRoute,
+  V2RemoteHostsHostIdPeerTicketRoute: V2RemoteHostsHostIdPeerTicketRoute,
   V2RemoteHostsHostIdRevokeCredentialRoute:
     V2RemoteHostsHostIdRevokeCredentialRoute,
   V2RemoteHostsHostIdSignalHomesRoute: V2RemoteHostsHostIdSignalHomesRoute,

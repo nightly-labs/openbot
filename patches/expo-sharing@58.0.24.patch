@@ -1,0 +1,101 @@
+diff --git a/android/src/main/java/expo/modules/sharing/SharingModule.kt b/android/src/main/java/expo/modules/sharing/SharingModule.kt
+index 471b34050e7e6859cd2432b3d4cc4f21bc8fb8da..124e520f889d5dffde1cae8ba05dd7fad4f4c5cb 100644
+--- a/android/src/main/java/expo/modules/sharing/SharingModule.kt
++++ b/android/src/main/java/expo/modules/sharing/SharingModule.kt
+@@ -1,5 +1,6 @@
+ package expo.modules.sharing
+ 
++import android.content.ComponentName
+ import android.content.Context
+ import android.content.Intent
+ import android.content.pm.PackageManager
+@@ -8,6 +9,7 @@ import androidx.core.content.FileProvider
+ import expo.modules.core.errors.InvalidArgumentException
+ import expo.modules.kotlin.Promise
+ import expo.modules.kotlin.exception.Exceptions
++import expo.modules.kotlin.functions.Queues
+ import expo.modules.kotlin.modules.Module
+ import expo.modules.kotlin.modules.ModuleDefinition
+ import expo.modules.kotlin.services.FilePermissionService
+@@ -23,9 +25,7 @@ class SharingModule : Module() {
+     Name("ExpoSharing")
+ 
+     AsyncFunction("shareAsync") { url: String?, params: SharingOptions, promise: Promise ->
+-      if (pendingPromise != null) {
+-        throw SharingInProgressException()
+-      }
++      releasePendingShare()
+       try {
+         val fileToShare = getLocalFileFoUrl(url)
+         val contentUri = FileProvider.getUriForFile(
+@@ -36,10 +36,10 @@ class SharingModule : Module() {
+         val mimeType = params.mimeType
+           ?: URLConnection.guessContentTypeFromName(fileToShare.name)
+           ?: "*/*"
+-        val intent = Intent.createChooser(
+-          createSharingIntent(contentUri, mimeType),
+-          params.dialogTitle
+-        )
++        val sharingIntent = createSharingIntent(contentUri, mimeType)
++        val intent = Intent.createChooser(sharingIntent, params.dialogTitle).apply {
++          putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, ownComponents(sharingIntent))
++        }
+         val resInfoList = context.packageManager.queryIntentActivities(
+           intent,
+           PackageManager.MATCH_DEFAULT_ONLY
+@@ -48,14 +48,20 @@ class SharingModule : Module() {
+           val packageName = it.activityInfo.packageName
+           context.grantUriPermission(packageName, contentUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+         }
++        val activity = appContext.throwingActivity
+         pendingPromise = promise
+-        appContext.throwingActivity.startActivityForResult(intent, REQUEST_CODE)
++        try {
++          activity.startActivityForResult(intent, REQUEST_CODE)
++        } catch (e: Exception) {
++          pendingPromise = null
++          throw e
++        }
+       } catch (e: InvalidArgumentException) {
+         throw SharingInvalidArgsException(e.message, e)
+       } catch (e: Exception) {
+         throw SharingFailedException("Failed to share the file: ${e.message}", e)
+       }
+-    }
++    }.runOnQueue(Queues.MAIN)
+ 
+     Function("getSharedPayloads") {
+       val intent = SharingSingleton.intent
+@@ -79,13 +85,29 @@ class SharingModule : Module() {
+     }
+ 
+     OnActivityResult { _, (requestCode) ->
+-      if (requestCode == REQUEST_CODE && pendingPromise != null) {
+-        pendingPromise?.resolve(null)
+-        pendingPromise = null
++      if (requestCode == REQUEST_CODE) {
++        releasePendingShare()
+       }
+     }
++
++    OnActivityEntersForeground {
++      releasePendingShare()
++    }
+   }
+ 
++  private fun releasePendingShare() {
++    val promise = pendingPromise ?: return
++    pendingPromise = null
++    promise.resolve(null)
++  }
++
++  private fun ownComponents(intent: Intent): Array<ComponentName> =
++    context.packageManager
++      .queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
++      .filter { it.activityInfo.packageName == context.packageName }
++      .map { ComponentName(it.activityInfo.packageName, it.activityInfo.name) }
++      .toTypedArray()
++
+   @Throws(InvalidArgumentException::class)
+   private fun getLocalFileFoUrl(url: String?): File {
+     if (url == null) {

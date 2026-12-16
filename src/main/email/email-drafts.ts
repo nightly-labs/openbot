@@ -72,7 +72,7 @@ export const writeDraft = Effect.fn("EmailDrafts.write")(function* (
   const message = yield* composeMessage(account, input, reply, [], noTemplatePictures);
   const uid = yield* session.withMailbox(path, () =>
     Effect.gen(function* () {
-      const appended = yield* session.call((client) => client.append(path, message.raw, DRAFT_FLAGS, new Date()));
+      const appended = yield* session.call((client) => client.append(path, message.ownCopy, DRAFT_FLAGS, new Date()));
       const known = appended ? appended.uid : undefined;
       return known ?? (yield* savedUid(session, message.messageId));
     }),

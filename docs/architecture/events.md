@@ -261,6 +261,9 @@ owner or admin changes a Slack node (`route-workflows.ts`).
   such as Composio and Svix, make their own secret. The host encrypts the value in the same column as
   a secret that it made, so no migration is necessary. The answer is empty. For a host without the
   capability, the editor and the chat card leave out the button.
+- Remote hosts with `webhook-sender-formats-v1` accept the `url-token` format, and
+  return `urlToken` with a new secret. The capability has no route. Only these hosts send `urlToken`,
+  so a client shows the URL with secret when the answer has it.
 - Remote hosts with `webhook-domain-v1` (`WEBHOOK_DOMAIN_ROUTES`) also read and set the custom
   webhook domain of the host (`HostEventsService.getWebhookDomain` and `setWebhookDomain`). Both
   routes need a host administrator. The host normalizes the domain (`normalizeWebhookDomain`: a
@@ -288,6 +291,18 @@ owner or admin changes a Slack node (`route-workflows.ts`).
   `v1` signature (`verifyStandardWebhookSignature`) and uses the complete body as `data`. A
   routine event type also matches the top-level `event_type` string of the body
   (`ReceivedWebhookEvent.alternateEventType`); the stored and shown type stays `type`.
+- Signal also accepts a URL token in the path `/v1/webhooks/<routeId>/<token>` or in
+  `Authorization: Bearer <token>` (format `url-token`). It relays it only to a host whose hello lists
+  the format. For this format Signal makes the
+  timestamp and a random delivery ID, and the host does not check the clock. Only `url-token` takes an
+  `application/x-www-form-urlencoded` body; the delivery then has `bodyType: "form"`. The token is
+  `base64url(HMAC-SHA256(secret, "openbot-webhook-url-token-v1"))` (`webhookUrlToken`), so it needs no
+  stored column and changes with the secret. The host returns it as the optional `urlToken` with a
+  new secret (`saveRoutine`, `rotateSecret`, `rotate-webhook-secret`); a client shows the URL with
+  secret only when the host sent it. The host takes the body's
+  `eventId` or `event_id` as the delivery ID when it matches `WEBHOOK_DELIVERY_ID_PATTERN`, so a
+  sender retry is a duplicate. The event type is the first string of `type`, `eventType`,
+  `event_type` or `event`, else `webhook`, and `data` is the complete body. nginx logs no request to a token path.
 - Released schedule-only routine views do not show webhook routines. Their delete and test routes
   answer "routine gone" for a webhook routine, because they have no administrator check. Only a
   schedule routine writes a conversation event.

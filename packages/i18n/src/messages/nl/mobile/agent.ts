@@ -221,6 +221,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "Ondertekeningsgeheim, verborgen",
   "mobile.agent.webhook.secretOnce": "Kopieer dit geheim nu. Het wordt niet opnieuw getoond.",
   "mobile.agent.webhook.copySecret": "Kopieer geheim",
+  "mobile.agent.webhook.secretUrl": "URL met geheim",
+  "mobile.agent.webhook.copySecretUrl": "URL met geheim kopiëren",
+  "mobile.agent.webhook.secretUrlHint":
+    "Geef deze URL aan een afzender die de OpenBot-handtekening niet kan maken, zoals Tally of Gumroad. Deze accepteert elke JSON-body of een formulierbody.",
   "mobile.agent.webhook.copyFailed": "Kan niet kopiëren. Probeer het opnieuw.",
   "mobile.agent.webhook.rotate": "Ondertekeningsgeheim opnieuw genereren",
   "mobile.agent.webhook.events": "Gebeurtenissen",
@@ -317,6 +321,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "Werk OpenBot bij om {name} te gebruiken",
   "mobile.agent.runtime.hostDefault": "Hoststandaard",
   "mobile.agent.runtime.provider": "Aanbieder",
+  "mobile.agent.runtime.customProvider": "Eigen",
   "mobile.agent.runtime.account": "Account",
   "mobile.agent.runtime.accountNumbered": "Account {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "API-sleutel {number}",
@@ -798,8 +803,6 @@ export const messages = {
   "mobile.agent.instructionsFile.loading": "Instructiebestand laden…",
   "mobile.agent.instructionsFile.unsupported":
     "Deze host kan het instructiebestand niet bewerken vanaf een extern apparaat.",
-  "mobile.agent.edit.offlineBody":
-    "Je kunt wijzigingen maken zodra de server verbonden is. Je wijzigingen blijven tot je dit venster sluit.",
   "mobile.agent.runtime.modelsFailed": "Kan de modellen niet laden.",
   "mobile.agent.record.changeFailedTitle": "Kan de routine niet wijzigen",
   "mobile.agent.record.resultDestination.saveFailedTitle": "Kan niet wijzigen waar antwoorden heen gaan",

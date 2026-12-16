@@ -86,6 +86,7 @@ export const messages = {
   "error.team.agentColorsUnsupported": "Les couleurs d’agents ne sont pas prises en charge par cette connexion.",
   "error.team.agentVoicesUnsupported": "Les voix d’agents ne sont pas prises en charge par cette connexion.",
   "error.team.voiceAudioUnsupported": "Cette connexion ne peut pas envoyer d’enregistrements vocaux aux modèles.",
+  "error.team.spokenMessagesUnsupported": "Cette connexion ne peut pas envoyer de messages depuis un appel vocal.",
   "error.team.chatColorsUnsupported": "Les couleurs de discussion ne sont pas prises en charge par cette connexion.",
   "error.team.routineRunPlaceUnsupported": "Cette connexion ne peut pas changer l’endroit où une routine s’exécute.",
   "error.team.routinePauseReasonsUnsupported": "Cette connexion ne peut pas montrer pourquoi une routine est en pause.",
@@ -116,6 +117,7 @@ export const messages = {
   "error.team.libraryFoldersUnsupported":
     "Les dossiers de la Bibliothèque ne sont pas pris en charge par cette connexion.",
   "error.team.dashboardUnsupported": "Cette connexion ne prend pas en charge le Tableau de bord.",
+  "error.team.customWidgetsUnsupported": "Cette connexion ne prend pas en charge les widgets d’écran d’accueil.",
   "error.team.dashboardPagesUnsupported": "Cette connexion ne prend pas en charge les pages du Tableau de bord.",
   "error.team.workflowFoldersUnsupported": "Cette connexion ne prend pas en charge les dossiers de workflows.",
   "error.team.agentNotificationLevelsUnsupported":

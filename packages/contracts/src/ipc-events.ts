@@ -13,6 +13,7 @@ import {
 } from "./ipc-routines";
 import { API_KEY_NAME_PATTERN } from "./ipc-vault";
 import { isDynamicRecord, isNumber, isOneOf, isString } from "./runtime-values";
+import { isOptionalWebhookUrlToken } from "./signal-protocol/webhook-route";
 
 export type EventJsonValue =
   | string
@@ -88,10 +89,12 @@ export interface SaveEventRoutineInput {
 export interface SaveEventRoutineResult {
   routine: EventRoutine;
   secret: string | null;
+  urlToken?: string;
 }
 
 export interface WebhookSecret {
   secret: string;
+  urlToken?: string;
 }
 
 export interface AgentWebhookSecret {
@@ -266,11 +269,21 @@ function isEventRoutine(value: unknown): value is EventRoutine {
 }
 
 function isSaveEventRoutineResult(value: unknown): value is SaveEventRoutineResult {
-  return isDynamicRecord(value) && isEventRoutine(value.routine) && isNullableString(value.secret);
+  return (
+    isDynamicRecord(value) &&
+    isEventRoutine(value.routine) &&
+    isNullableString(value.secret) &&
+    isOptionalWebhookUrlToken(value.urlToken)
+  );
 }
 
 function isWebhookSecret(value: unknown): value is WebhookSecret {
-  return isDynamicRecord(value) && isString(value.secret) && value.secret.length > 0;
+  return (
+    isDynamicRecord(value) &&
+    isString(value.secret) &&
+    value.secret.length > 0 &&
+    isOptionalWebhookUrlToken(value.urlToken)
+  );
 }
 
 function isAgentWebhookSecret(value: unknown): value is AgentWebhookSecret {

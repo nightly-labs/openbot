@@ -90,7 +90,7 @@ export function SidebarMobileAppCard(props: {
           {(entry) => (
             <Button type="button" size="sm" onClick={() => props.onInstall(entry.platform)}>
               <PlatformLogo platform={entry.platform} class="sidebar-mobile-app-platform-logo" />
-              {t(entry.label)}
+              <span class="sidebar-mobile-app-button-label">{t(entry.label)}</span>
             </Button>
           )}
         </For>

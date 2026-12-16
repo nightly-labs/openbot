@@ -167,12 +167,14 @@ A tag build signs the Windows release with Azure Artifact Signing. It needs no s
   the steps after the build have no Azure session. That overlay adds
   `win.azureSignOptions` and `forceCodeSigning`. electron-builder signs `OpenBot.exe`, every `.exe` from
   `extraResources` (the remote desktop runtime and the Computer Use driver), the NSIS
-  installer, and its uninstaller. It does not sign the `.node` and `.dll` files of the voice runtime,
-  because the overlay sets no `win.signExts`. The provider CLIs are not packaged on Windows, so their
-  vendor signatures do not change.
+  installer, and its uninstaller. The overlay's `win.signExts` also signs every `.dll` and `.node`
+  file: Electron's (such as `ffmpeg.dll` and `vk_swiftshader.dll`), the native modules, and the voice
+  runtime. Smart App Control blocks an unsigned DLL, and OpenBot then does not open. The provider
+  CLIs are not packaged on Windows, so their vendor signatures do not change.
 - `verify:package:win --require-signature` requires a valid signature with the `app-update.yml`
-  publisher on each of those executables, and the next step requires the same signer on the
-  installer. A dry run requires `NotSigned` instead.
+  publisher on each of those executables and on each `.dll` and `.node` file in the package, and the
+  next step requires the same signer on the installer. A dry run requires `NotSigned` on the
+  executables instead.
 - `-f mode=windows-signing` checks the login and the signing service without a release (see
   [Publish a version](#publish-a-version) for the command).
 

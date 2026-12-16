@@ -19,6 +19,9 @@ export default function ServerSettingsLayout() {
       <Stack.Screen name="owner-transfer" options={{ title: t("mobile.server.route.ownerTransfer") }} />
       <Stack.Screen name="roles" options={{ title: t("mobile.server.route.roles") }} />
       <Stack.Screen name="role" options={{ title: t("mobile.server.route.role") }} />
+      <Stack.Screen name="role-agents" options={{ title: t("mobile.server.roles.addAgents") }} />
+      <Stack.Screen name="role-name" options={{ title: t("mobile.server.roles.create") }} />
+      <Stack.Screen name="openbot-mcp" options={{ title: t("mobile.server.incomingMcp.title") }} />
       <Stack.Screen name="audit" options={{ title: t("mobile.server.route.audit") }} />
       <Stack.Screen name="timezone" options={{ title: t("mobile.server.route.timezone") }} />
       <Stack.Screen name="signal-home" options={{ title: t("mobile.server.route.signalHome") }} />

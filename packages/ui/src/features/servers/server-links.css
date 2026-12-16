@@ -1,0 +1,246 @@
+.server-links-map-card {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: var(--openbot-space-4) 0;
+  border: 1px solid var(--openbot-border-grouped);
+  border-radius: var(--openbot-radius-grouped);
+  background-color: var(--openbot-bg-frame);
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--openbot-text-primary) 9%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 20px 20px;
+}
+
+.server-links-map {
+  position: relative;
+  width: 100%;
+  max-width: 640px;
+}
+
+.server-links-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.server-links-thread-line {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+  stroke-width: 4;
+  transition:
+    stroke-width var(--openbot-duration-normal) var(--openbot-ease-out),
+    opacity var(--openbot-duration-normal) var(--openbot-ease-out);
+}
+
+.server-links-thread[data-state="off"] .server-links-thread-line {
+  stroke: color-mix(in srgb, var(--openbot-text-primary) 28%, transparent);
+  stroke-width: 3;
+  stroke-dasharray: 0.1 10;
+}
+
+.server-links-thread[data-state="waiting"] .server-links-thread-line {
+  opacity: 0.5;
+  stroke-dasharray: 8 9;
+}
+
+.server-links-thread[data-state="linking"] .server-links-thread-line {
+  stroke-dasharray: 8 9;
+  animation: server-links-flow 700ms linear infinite;
+}
+
+.server-links-thread[data-hovered] .server-links-thread-line {
+  stroke-width: 6;
+}
+
+.server-links-thread[data-state="off"][data-hovered] .server-links-thread-line {
+  stroke: color-mix(in srgb, var(--openbot-text-primary) 55%, transparent);
+  stroke-width: 4;
+}
+
+@keyframes server-links-flow {
+  to {
+    stroke-dashoffset: -17;
+  }
+}
+
+.server-links-node {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  gap: var(--openbot-space-1);
+  width: 160px;
+  transform: translate(-50%, calc(var(--server-links-node) / -2));
+  text-align: center;
+  pointer-events: none;
+}
+
+.server-links-node-name {
+  color: var(--openbot-text-primary);
+  font-size: var(--openbot-text-sm);
+  font-weight: var(--openbot-weight-medium);
+  white-space: nowrap;
+}
+
+.server-links-plush {
+  position: relative;
+  display: grid;
+  width: var(--server-links-node);
+  height: var(--server-links-node);
+  place-items: center;
+}
+
+.server-links-plush::before {
+  position: absolute;
+  inset: -10px;
+  z-index: -1;
+  border-radius: var(--openbot-radius-pill);
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--server-links-color) 38%, transparent) 0%,
+    transparent 70%
+  );
+  content: "";
+}
+
+.server-links-plush .server-settings-plush {
+  --server-plush-logo-size: var(--server-links-node);
+}
+
+.server-links-plush .server-settings-logo {
+  width: var(--server-links-node);
+  height: var(--server-links-node);
+}
+
+.server-links-node[data-here]:is([data-density="hub"], [data-density="orbits"]) .server-links-plush::after {
+  position: absolute;
+  inset: -6px;
+  border: 2px solid color-mix(in srgb, var(--server-links-color) 70%, transparent);
+  border-radius: var(--openbot-radius-pill);
+  content: "";
+}
+
+.server-links-node:is([data-density="hub"], [data-density="orbits"]) {
+  width: 96px;
+}
+
+.server-links-node:is([data-density="hub"], [data-density="orbits"]) .server-links-node-name {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0 var(--openbot-space-1-5);
+  border-radius: var(--openbot-radius-sm);
+  background: color-mix(in srgb, var(--openbot-bg-frame) 85%, transparent);
+  color: var(--openbot-text-secondary);
+  font-size: var(--openbot-text-xs);
+  font-weight: var(--openbot-weight-regular);
+  text-overflow: ellipsis;
+}
+
+.server-links-node[data-here]:is([data-density="hub"], [data-density="orbits"]) .server-links-node-name {
+  color: var(--openbot-text-primary);
+  font-weight: var(--openbot-weight-medium);
+}
+
+.server-links-node[data-density="orbits"] {
+  pointer-events: auto;
+}
+
+.server-links-node[data-density="orbits"]:not([data-here]) .server-links-node-name {
+  position: absolute;
+  top: calc(100% + var(--openbot-space-0-5));
+  padding: var(--openbot-space-0-5) var(--openbot-space-1-5);
+  border-radius: var(--openbot-radius-sm);
+  background: var(--openbot-bg-surface-raised);
+  opacity: 0;
+  transition: opacity var(--openbot-duration-fast) var(--openbot-ease-out);
+}
+
+.server-links-node[data-density="orbits"]:hover {
+  z-index: 1;
+}
+
+.server-links-node[data-density="orbits"]:hover .server-links-node-name {
+  opacity: 1;
+}
+
+.server-links-orbit {
+  fill: none;
+  stroke: color-mix(in srgb, var(--openbot-text-primary) 7%, transparent);
+  stroke-width: 1;
+}
+
+.server-links-node[data-asleep] .server-links-plush {
+  filter: grayscale(0.85) brightness(0.7);
+}
+
+.server-links-node-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--openbot-space-1-5);
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-xs);
+}
+
+.server-links-node-here {
+  padding: var(--openbot-space-0-5) var(--openbot-space-2);
+  border-radius: var(--openbot-radius-pill);
+  background: color-mix(in srgb, var(--server-links-color) 18%, transparent);
+  color: var(--openbot-text-secondary);
+  font-size: var(--openbot-text-xs);
+}
+
+.server-links-pair-faces {
+  display: flex;
+}
+
+.server-links-pair-face .server-settings-plush {
+  --server-plush-logo-size: 28px;
+}
+
+.server-links-pair-face .server-settings-logo {
+  width: 28px;
+  height: 28px;
+}
+
+.server-links-pair-face:not(:first-child) {
+  margin-inline-start: calc(var(--openbot-space-2) * -1);
+}
+
+.server-links-row[data-hovered] {
+  background: var(--openbot-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .server-links-thread-line {
+    transition: none;
+  }
+
+  .server-links-thread[data-state="linking"] .server-links-thread-line {
+    animation: none;
+  }
+}
+
+.server-links-node[data-density="orbits"][data-link="off"] .server-links-plush {
+  filter: saturate(0.25) brightness(0.65);
+}
+
+.server-links-node[data-density="orbits"][data-link="off"] .server-links-plush::before {
+  opacity: 0;
+}
+
+.server-links-node[data-density="orbits"][data-link="waiting"] .server-links-plush::after,
+.server-links-node[data-density="orbits"][data-link="linking"] .server-links-plush::after {
+  position: absolute;
+  inset: -5px;
+  border: 2px dashed color-mix(in srgb, var(--server-links-color) 70%, transparent);
+  border-radius: var(--openbot-radius-pill);
+  content: "";
+}
+
+.server-links-node[data-density="orbits"][data-hovered] .server-links-node-name {
+  opacity: 1;
+}

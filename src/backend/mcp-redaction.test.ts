@@ -25,6 +25,41 @@ describe("redactMcpModelText", () => {
     expect(redactText("Let me bypazq it.")).toBe("Let me [redacted] it.");
     expect(redactMcpRecord({ output: "bypazq" }, [])).toEqual({ output: "[redacted]" });
   });
+
+  it("keeps a domain or word that holds an app value and masks the value as a whole token (#31807)", () => {
+    const config: McpServerConfig = {
+      id: "shop",
+      name: "Shop",
+      transport: "http",
+      enabled: true,
+      command: "",
+      args: [],
+      env: [],
+      envPassthrough: [],
+      workingDirectory: "",
+      url: "https://mcp.example/mcp?mystore",
+      headers: [],
+    };
+    const values = mcpModelTextValues([config]);
+    expect(values).toEqual(["mystore"]);
+    expect(redactMcpModelText("Stores: https://mystore.sa, https://www.mystore.com, shop-mystore.com.", values)).toBe(
+      "Stores: https://mystore.sa, https://www.mystore.com, shop-mystore.com.",
+    );
+    expect(redactMcpModelText("The label is mystore. Use `mystore` or https://mcp.example/mcp?mystore", values)).toBe(
+      "The label is •••. Use `•••` or https://mcp.example/mcp?•••",
+    );
+    expect(redactMcpRecord({ text: "https://mystore.sa" }, mcpSecretValues([config]))).toEqual({
+      text: "https://•••.sa",
+    });
+  });
+
+  it("masks a whole app value when a longer app value starts at the same place", () => {
+    expect(redactMcpModelText("abcd efghi and xabcd efgh", ["abcd", "abcd efgh"])).toBe("••• efghi and xabcd efgh");
+  });
+
+  it("ends the reply mask when an app value that starts with an emoji is inside a word", () => {
+    expect(redactMcpModelText("x🔑abcd and 🔑abcd", ["🔑abcd"])).toBe("x🔑abcd and •••");
+  });
 });
 
 describe("redactMcpRecord", () => {
