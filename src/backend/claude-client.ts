@@ -316,6 +316,8 @@ function claudeWorkspaceInstructionExcludes(cwd: string, fileNames: readonly str
   return fileNames.map((fileName) => join(cwd, fileName).replace(CLAUDE_EXCLUDE_PATTERN_CHARACTERS, "?"));
 }
 
+const CLAUDE_EFFORT_VARIABLE = "CLAUDE_CODE_EFFORT_LEVEL";
+
 const CLAUDE_OTHER_API_VARIABLES = [
   "ANTHROPIC_BASE_URL",
   "CLAUDE_CODE_USE_BEDROCK",
@@ -860,7 +862,11 @@ function claudeSignInSettings(parsed: DynamicRecord): Settings {
   const forceLoginMethod = parsed.forceLoginMethod;
   const forceLoginOrgUUID = parsed.forceLoginOrgUUID;
   const env = isDynamicRecord(parsed.env)
-    ? Object.fromEntries(Object.entries(parsed.env).filter((entry): entry is [string, string] => isString(entry[1])))
+    ? Object.fromEntries(
+        Object.entries(parsed.env).filter(
+          (entry): entry is [string, string] => isString(entry[1]) && entry[0] !== CLAUDE_EFFORT_VARIABLE,
+        ),
+      )
     : {};
   const settings: Settings = {
     ...(apiKeyHelper ? { apiKeyHelper } : {}),
