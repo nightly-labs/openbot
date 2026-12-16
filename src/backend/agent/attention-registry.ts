@@ -145,6 +145,7 @@ import {
   promptQuestionsProblem,
   promptResolution,
   questionPromptText,
+  secureSubmitAlertNote,
   uiBlockPromptResult,
   userMessagePromptResult,
   validPromptQuestions,
@@ -639,6 +640,7 @@ interface PendingBrowserTakeover {
   vaultNotSaved?: true;
   secureInputFailed?: string;
   pageReloaded?: true;
+  pageAlert?: string;
   params: DynamicToolCallParams;
   request: BrowserTakeoverRequest;
   resolve: (result: DynamicToolResult) => void;
@@ -1540,6 +1542,8 @@ export class AttentionRegistry {
         ),
       );
       if (this.#takeovers.get(input.requestId) !== pending) return;
+      const pageAlert = secret.pageAlert();
+      if (pageAlert !== undefined) pending.pageAlert = pageAlert;
       if (outcome === "submitted") {
         const vault = pending.vaultLoginId
           ? `OpenBot filled saved login ${pending.vaultLoginId}; the user did not type it.`
@@ -1552,9 +1556,10 @@ export class AttentionRegistry {
       }
       if (pending.vaultLoginId !== undefined && this.#routines.runsTurn(pending.request.turnId)) {
         const reason = pending.secureInputFailed ? ` ${pending.secureInputFailed}` : "";
+        const alert = pageAlert === undefined ? "" : ` ${secureSubmitAlertNote(pageAlert)}`;
         pending.resolve(
           browserTakeoverError(
-            `OpenBot could not finish filling saved login ${pending.vaultLoginId}.${reason} ${ROUTINE_SAVED_LOGIN_NOT_FILLED}`,
+            `OpenBot could not finish filling saved login ${pending.vaultLoginId}.${reason}${alert} ${ROUTINE_SAVED_LOGIN_NOT_FILLED}`,
           ),
         );
         this.#resolveBrowserTakeover(input.requestId, pending, "cancel");
@@ -3486,6 +3491,7 @@ export class AttentionRegistry {
         pending.secureInputFailed,
         pending.pageReloaded === true,
         signInUnchecked,
+        pending.pageAlert,
       );
       this.#sendLateAnswer(
         pending.request.agentId,
@@ -3504,6 +3510,7 @@ export class AttentionRegistry {
         pending.secureInputFailed,
         pending.pageReloaded === true,
         signInUnchecked,
+        pending.pageAlert,
       ),
     );
   }

@@ -97,6 +97,7 @@ function preparedSecret(): PreparedBrowserSecret {
             submitted.push(secret);
             return "submitted" as const;
           }),
+    pageAlert: () => undefined,
     cancel: () => {
       browserLog.push("secret-cancelled");
     },
