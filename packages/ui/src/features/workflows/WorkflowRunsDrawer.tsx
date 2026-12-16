@@ -409,7 +409,7 @@ export function WorkflowRunsDrawer(props: WorkflowRunsDrawerProps) {
     if (nextLimit <= loaded || loaded >= total || !fetcher || loadingQueue()) return;
     setLoadingQueue(true);
     const q = normalizedQuery();
-    void fetcher({ limit: PAGE_STEP, offset: loaded, ...(q ? { query: q } : {}) })
+    void fetcher({ limit: Math.min(100, nextLimit - loaded), offset: loaded, ...(q ? { query: q } : {}) })
       .then((page) => {
         if (q) {
           setSearchedQueue((previous) =>

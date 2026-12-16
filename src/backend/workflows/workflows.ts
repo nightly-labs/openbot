@@ -2623,6 +2623,23 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           return { nodeId: rest.slice(0, sep), deliveryId: rest.slice(sep + 1) };
         };
 
+        const queueHead = (
+          workflowId: string,
+          count: number,
+          query: string | undefined,
+        ): { items: WorkflowQueuedEvent[]; total: number } => {
+          const items: WorkflowQueuedEvent[] = [];
+          let total = 0;
+          while (items.length < count) {
+            const want = Math.min(100, count - items.length);
+            const page = runs.queue.list(workflowId, { limit: want, offset: items.length, query });
+            total = page.total;
+            items.push(...page.items.map(publicQueuedEvent));
+            if (page.items.length < want) break;
+          }
+          return { items, total };
+        };
+
         const listUnifiedQueue = (
           workflowId: string,
           options: { limit: number; offset?: number; query?: string },
@@ -2642,15 +2659,15 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
               receivedAt: delivery.receivedAt,
             }))
             .filter((entry) => !query || entry.item.toLowerCase().includes(query) || entry.source.includes(query));
-          const triggerPage = runs.queue.list(workflowId, { limit: 100, offset: 0, query: options.query });
-          const merged = [...triggerPage.items.map(publicQueuedEvent), ...ghItems].sort(
-            (left, right) => left.receivedAt.localeCompare(right.receivedAt) || left.id.localeCompare(right.id),
-          );
           const offset = Math.max(0, options.offset ?? 0);
           const limit = Math.max(1, Math.min(100, options.limit));
+          const triggerHead = queueHead(workflowId, offset + limit, options.query);
+          const merged = [...triggerHead.items, ...ghItems].sort(
+            (left, right) => left.receivedAt.localeCompare(right.receivedAt) || left.id.localeCompare(right.id),
+          );
           return {
             items: merged.slice(offset, offset + limit),
-            total: triggerPage.total + ghItems.length,
+            total: triggerHead.total + ghItems.length,
           };
         };
 
@@ -2690,13 +2707,13 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
                 changed(input.workflowId);
                 return yield* refuse("missing", sourceText("error.workflow.nodeMissing"));
               }
-              runs.queue.remove(input.workflowId, entry.id);
               const started = yield* begin(detail, trigger, {
                 source: entry.source,
                 scheduledFor: null,
                 idempotencyKey: `${entry.source}:${entry.nodeId}:${entry.dedupKey}`,
                 payload: entry.payload,
               });
+              runs.queue.remove(input.workflowId, entry.id);
               changed(input.workflowId);
               return runDetail(started.run);
             }),
