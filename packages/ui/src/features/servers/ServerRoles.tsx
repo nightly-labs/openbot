@@ -24,6 +24,11 @@ import {
   Heading,
   IconButton,
   Input,
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemGroup,
+  ItemTitle,
   Plus,
   Search,
   Select,
@@ -685,18 +690,18 @@ export function ServerRolesPanel(props: ServerRolesPanelProps) {
           </Show>
         </div>
         <Show when={!role}>
-          <div class="ui-item-group settings-modal-card" data-surface="default">
-            <div class="ui-item settings-modal-row" data-size="default">
-              <div class="ui-item-content">
-                <strong class="ui-item-title">{t("server.roles.otherAgents", { count: others() })}</strong>
-              </div>
-              <div class="ui-item-actions">
+          <ItemGroup class="settings-modal-card">
+            <Item class="settings-modal-row">
+              <ItemContent>
+                <ItemTitle>{t("server.roles.otherAgents", { count: others() })}</ItemTitle>
+              </ItemContent>
+              <ItemActions>
                 <Text variant="label-sm" tone="muted">
                   {t(LEVEL_LABELS[DEFAULT_LEVEL])}
                 </Text>
-              </div>
-            </div>
-          </div>
+              </ItemActions>
+            </Item>
+          </ItemGroup>
         </Show>
         <SettingsSection
           title={t("server.roles.agentsTitle", { count: assigned().length })}
@@ -714,17 +719,17 @@ export function ServerRolesPanel(props: ServerRolesPanelProps) {
             </Button>
           }
         >
-          <div class="ui-item-group settings-modal-card server-roles-agents" data-surface="default">
+          <ItemGroup class="settings-modal-card server-roles-agents">
             <Show
               when={assigned().length > 0}
               fallback={
-                <div class="ui-item server-settings-empty-row">
-                  <div class="ui-item-content">
+                <Item class="server-settings-empty-row">
+                  <ItemContent>
                     <Text variant="caption" tone="muted">
                       {role ? t("server.roles.noRoleAgents") : t("server.roles.noEveryoneAgents")}
                     </Text>
-                  </div>
-                </div>
+                  </ItemContent>
+                </Item>
               }
             >
               <Show when={tree()} fallback={<For each={assigned()}>{(agent) => row(agent)}</For>}>
@@ -743,7 +748,7 @@ export function ServerRolesPanel(props: ServerRolesPanelProps) {
                 )}
               </Show>
             </Show>
-          </div>
+          </ItemGroup>
         </SettingsSection>
       </div>
     );
