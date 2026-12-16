@@ -2023,28 +2023,24 @@ export class HostedServerService {
       };
       yield* step(
         "claims",
-        Effect.gen({ self: this }, function* () {
-          yield* hostedCall(() =>
-            dependencies.hosts
-              .prepare(
-                `UPDATE hosted_servers SET claim_token_hash = NULL
+        hostedCall(() =>
+          dependencies.hosts
+            .prepare(
+              `UPDATE hosted_servers SET claim_token_hash = NULL
              WHERE claim_token_hash IS NOT NULL AND claim_expires_at <= ?`,
-              )
-              .bind(now)
-              .run(),
-          );
-        }),
+            )
+            .bind(now)
+            .run(),
+        ),
       );
       yield* step(
         "webhook deliveries",
-        Effect.gen({ self: this }, function* () {
-          yield* hostedCall(() =>
-            dependencies.hosts
-              .prepare("DELETE FROM hosting_webhook_deliveries WHERE received_at < ?")
-              .bind(now - DELIVERY_RETENTION_MS)
-              .run(),
-          );
-        }),
+        hostedCall(() =>
+          dependencies.hosts
+            .prepare("DELETE FROM hosting_webhook_deliveries WHERE received_at < ?")
+            .bind(now - DELIVERY_RETENTION_MS)
+            .run(),
+        ),
       );
       const boat = dependencies.boat;
       if (!boat) return yield* finish();
@@ -2168,18 +2164,16 @@ export class HostedServerService {
       }
       yield* step(
         "lost creates",
-        Effect.gen({ self: this }, function* () {
-          yield* hostedCall(() =>
-            dependencies.hosts
-              .prepare(
-                `UPDATE hosted_servers SET observed_state = 'error', observed_error = 'provider_error', claim_token_hash = NULL,
+        hostedCall(() =>
+          dependencies.hosts
+            .prepare(
+              `UPDATE hosted_servers SET observed_state = 'error', observed_error = 'provider_error', claim_token_hash = NULL,
                updated_at = ?
              WHERE observed_state = 'creating' AND provider_sandbox_id IS NULL AND updated_at <= ?`,
-              )
-              .bind(now, now - CREATE_LOST_AFTER_MS)
-              .run(),
-          );
-        }),
+            )
+            .bind(now, now - CREATE_LOST_AFTER_MS)
+            .run(),
+        ),
       );
       yield* step(
         "lost pool starts",
@@ -2219,19 +2213,17 @@ export class HostedServerService {
       );
       yield* step(
         "restored machine offers",
-        Effect.gen({ self: this }, function* () {
-          yield* hostedCall(() =>
-            dependencies.hosts
-              .prepare(
-                `UPDATE operator_hosts SET assign_token_hash = NULL WHERE assign_token_hash IS NOT NULL AND EXISTS(
+        hostedCall(() =>
+          dependencies.hosts
+            .prepare(
+              `UPDATE operator_hosts SET assign_token_hash = NULL WHERE assign_token_hash IS NOT NULL AND EXISTS(
                  SELECT 1 FROM hosted_servers h WHERE h.operator_host = operator_hosts.host_id AND h.observed_state != 'starting'
                    AND EXISTS(SELECT 1 FROM hosted_server_archives a WHERE a.server_id = h.server_id
                      AND a.restored_at IS NOT NULL AND a.restored_at <= ?))`,
-              )
-              .bind(now - POOL_RESTORE_REPORT_KEPT_MS)
-              .run(),
-          );
-        }),
+            )
+            .bind(now - POOL_RESTORE_REPORT_KEPT_MS)
+            .run(),
+        ),
       );
       yield* step(
         "idle",
@@ -2389,16 +2381,14 @@ export class HostedServerService {
       );
       yield* step(
         "plan ended",
-        Effect.gen({ self: this }, function* () {
-          yield* hostedCall(() =>
-            dependencies.hosts
-              .prepare(
-                "UPDATE hosted_servers SET plan_ended_at = ? WHERE desired_state = 'stopped' AND plan_ended_at IS NULL",
-              )
-              .bind(now)
-              .run(),
-          );
-        }),
+        hostedCall(() =>
+          dependencies.hosts
+            .prepare(
+              "UPDATE hosted_servers SET plan_ended_at = ? WHERE desired_state = 'stopped' AND plan_ended_at IS NULL",
+            )
+            .bind(now)
+            .run(),
+        ),
       );
       yield* step(
         "expired",
