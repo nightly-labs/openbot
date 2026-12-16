@@ -589,7 +589,7 @@ export class TeamWebRtcHostGateway {
     logger.warn(`Host Signal socket is not ready after ${this.#lastSignalEnd ?? "a close"}; it asks for a new home.`);
     this.#signalMoves += 1;
     const fiber = this.#runtime.runFork(
-      this.#recoverSignal(hostId, this.#signalUrl ?? undefined, false, true).pipe(
+      this.#recoverSignal(hostId, this.#signalUrl ?? undefined, false, true, true).pipe(
         Effect.catch(({ cause }) =>
           Effect.sync(() => {
             if (this.#hostId !== hostId) return;
@@ -710,13 +710,15 @@ export class TeamWebRtcHostGateway {
     failedSignalUrl?: string,
     onlyToMove = false,
     keepsOpenPeers = false,
+    usesFreshTicket = false,
   ): Effect.fn.Return<void, RemoteWorkflowError, HostSignal> {
     const renew = this.#options.renewSignal;
     if (!renew) return;
     const bootstrap = yield* renew(hostId, failedSignalUrl);
     if (this.#hostId !== hostId) return;
     this.#forgetSignalHomeDoubt();
-    if (failedSignalUrl !== undefined && bootstrap.signalUrl === failedSignalUrl && !this.#signalEnded) return;
+    const sameHome = failedSignalUrl !== undefined && bootstrap.signalUrl === failedSignalUrl && !this.#signalEnded;
+    if (sameHome && !usesFreshTicket) return;
     if (onlyToMove && bootstrap.signalUrl === this.#signalUrl && !this.#signalEnded) return;
     if (keepsOpenPeers && !this.#signalEnded) {
       const moved = yield* HostSignal.use((signal) => signal.move(hostId, bootstrap.signalUrl, bootstrap.ticket)).pipe(
@@ -733,6 +735,8 @@ export class TeamWebRtcHostGateway {
         this.#signalHome = ticketSignalHome(bootstrap.ticket);
         return;
       }
+      if (sameHome)
+        return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.signalTimeout")) });
       logger.warn("Host Signal move did not get ready; the host connects again without its peers.");
     }
     yield* this.#clearPeers();
