@@ -8967,9 +8967,9 @@ const RESELL_PRO: MarketplacePluginDetail = {
   id: "plugin-resell-pro",
   slug: "resell-pro",
   name: "Resell Pro",
-  tagline: "Vinted market research",
+  tagline: "Manage your Vinted shop",
   description:
-    "Compare asking prices on Vinted with prices on listings that Resell Pro observed as sold. Check similar items by brand and country, estimate resale margins, and draft listings for review. The data covers tracked listings only. Sign in through the browser to use your account. You can also use a Resell Pro Max API key for market research only.",
+    "Sign in through the browser and link your Vinted shop to track sales and find slow-moving listings. Compare your prices with similar items observed as sold, estimate margins and draft listings. You make all edits on Vinted. Results cover tracked listings only. A Resell Pro Max API key gives access to market research only.",
   category: "data-analytics",
   creatorName: "Resell Pro",
   iconUrl: "https://resellpro.com/favicon.ico",
@@ -8989,7 +8989,7 @@ const RESELL_PRO: MarketplacePluginDetail = {
     {
       id: "app-resell-pro-mcp",
       name: "Resell Pro",
-      description: "Research Vinted listings, compare prices and estimate resale margins.",
+      description: "Track Vinted shop sales, review slow-moving listings and compare prices.",
       iconUrl: "https://resellpro.com/favicon.ico",
       server: {
         name: "resell-pro",

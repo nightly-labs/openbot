@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a33522f4b9cc33d6b6ac47de667740fa9a4b776a9d095f16604cd571d0096ac5",
+  catalogSha256: "08811fa100b27da3e88353625256ecaa50b5715d7e91f9b31be802b60b28df8d",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1296,7 +1296,7 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       slug: "resell-pro",
       version: "1.0.0",
       featured: false,
-      detailSha256: "2571a48d08dddc21b314c70e56dfe43ab52770272214b56a3a16e58933adfdb5",
+      detailSha256: "9d623ffd2b38291f62144115ad8b311e11d38efef81945ee5777f03bcd17df61",
     },
     {
       slug: "restream",
@@ -9382,9 +9382,9 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
   "resell-pro": {
     slug: "resell-pro",
     name: "Resell Pro",
-    tagline: "Vinted market research",
+    tagline: "Manage your Vinted shop",
     description:
-      "Compare asking prices on Vinted with prices on listings that Resell Pro observed as sold. Check similar items by brand and country, estimate resale margins, and draft listings for review. The data covers tracked listings only. Sign in through the browser to use your account. You can also use a Resell Pro Max API key for market research only.",
+      "Sign in through the browser and link your Vinted shop to track sales and find slow-moving listings. Compare your prices with similar items observed as sold, estimate margins and draft listings. You make all edits on Vinted. Results cover tracked listings only. A Resell Pro Max API key gives access to market research only.",
     category: "data-analytics",
     creatorName: "Resell Pro",
     iconUrl: "https://resellpro.com/favicon.ico",
@@ -9404,7 +9404,7 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
       {
         id: "app-resell-pro-mcp",
         name: "Resell Pro",
-        description: "Research Vinted listings, compare prices and estimate resale margins.",
+        description: "Track Vinted shop sales, review slow-moving listings and compare prices.",
         iconUrl: "https://resellpro.com/favicon.ico",
         server: {
           name: "resell-pro",

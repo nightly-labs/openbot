@@ -246,7 +246,9 @@ Troubleshooting:
 ## Resell Pro
 
 The [Resell Pro MCP server](https://resellpro.com/tools/mcp) uses
-`https://resellpro.com/mcp`. Use browser sign-in for OAuth. To use only
+`https://resellpro.com/mcp`. Sign in with OAuth to link your own Vinted
+shop, track sales and spot listings that may need a price change.
+You make any changes yourself on Vinted. To use only
 the market tools, Resell Pro Max users can create a personal API key in
 Settings. OpenBot sends the key in the `Authorization` header with the
 `Bearer` prefix. A key does not give access to a linked shop.
