@@ -416,7 +416,7 @@ export function createWorkflowsController(
   const read = async (workflowId: string, agentId?: string, listed?: readonly WorkflowSummary[], ticket?: number) => {
     const superseded = () => workflowId !== current || (ticket !== undefined && ticket !== opens);
     const seen = edits;
-    const details = workflowId === current ? readDetail(workflowId) : undefined;
+    const details = workflowId !== "" && workflowId === current ? readDetail(workflowId) : undefined;
     details?.catch(() => undefined);
     const list = listed ?? (await host.workflows.list());
     if (disposed) return;
@@ -427,6 +427,12 @@ export function createWorkflowsController(
       const entry = cache.get(hostKey);
       if (entry) entry.library = list;
       else cache.set(hostKey, { library: list, workflows: new Map() });
+    }
+    if (current === "" && untrack(none)) {
+      const hidden = untrack(deleting);
+      const first = list.find((summary) => !hidden.has(summary.id));
+      if (first) loadAfterWrites(() => load(first.id));
+      return;
     }
     if (superseded() || !list.some((summary) => summary.id === workflowId)) return;
     const [next, page, versions, github] = await (details ?? readDetail(workflowId));
@@ -1074,11 +1080,14 @@ export function createWorkflowsController(
     entry.library = list;
     entry.workflows.delete(workflowId);
   };
-  const showNone = () => {
+  const leaveShown = (workflowId: string) => {
     opens += 1;
-    current = "";
+    current = workflowId;
     closePreview();
     setStored(undefined);
+  };
+  const showNone = () => {
+    leaveShown("");
     setNone(true);
   };
   const workflowAfter = (workflowId: string) => {
@@ -1111,6 +1120,7 @@ export function createWorkflowsController(
     for (const keep of keeps) keep();
   };
   const removeWorkflow = (workflowId: string) => {
+    if (untrack(deleting).has(workflowId)) return;
     flush();
     keepPendingDeletes();
     const shown = stored()?.detail.summary;
@@ -1123,13 +1133,18 @@ export function createWorkflowsController(
     showDeleting(workflowId, true);
     if (wasOpen) {
       if (next === undefined) showNone();
-      else open(next);
+      else {
+        if (!cached(next)) leaveShown(next);
+        open(next);
+      }
     }
     const keep = showWorkflowDeleteToast(title, {
       onUndo: () => {
         keepDeletes = keepDeletes.filter((entry) => entry !== keep);
         showDeleting(workflowId, false);
-        if (!disposed && (wasOpen || current === "")) open(workflowId);
+        if (disposed) return;
+        if (current === "" || (wasOpen && current === next)) open(workflowId);
+        else if (!untrack(tabIds).includes(workflowId)) keepTabs([...untrack(tabIds), workflowId]);
       },
       onKeep: () => {
         keepDeletes = keepDeletes.filter((entry) => entry !== keep);

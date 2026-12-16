@@ -1722,11 +1722,6 @@
   opacity: 1;
 }
 
-.wfn-canvas[data-deleted][data-frame="window"][data-hud-hidden] .wfn-hud-top,
-.wfn-canvas[data-deleted][data-frame="window"][data-hud-hidden] .wfn-hud-top .wfn-hud {
-  visibility: hidden;
-}
-
 .wfs-menu.ui-action-menu {
   --ui-menu-panel-shadow: inset 0 1px 0 var(--ui-menu-highlight), 0 0 0 1px var(--ui-menu-edge);
 
