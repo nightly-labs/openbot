@@ -46,7 +46,7 @@ export function ServerRolesScreen() {
   const muted = String(useCSSVariable("--openbot-text-grouped-secondary"));
   const fontScale = useFontScale();
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
-  const { available, roles, everyone, list, agents, save } = useServerRoles(serverId);
+  const { available, roles, action, everyone, list, agents, save } = useServerRoles(serverId);
   const [pendingOrder, setPendingOrder] = useState<string[] | undefined>();
   const [dragging, setDragging] = useState(false);
   const heights = useRef(new Map<string, number>());
@@ -78,6 +78,7 @@ export function ServerRolesScreen() {
   const ownLevels = agents.filter((agent) => everyoneLevel(everyone, agent.id) !== "manage").length;
 
   const reorder = (ids: string[]) => {
+    if (action.isPending) return false;
     setPendingOrder(ids);
     void save((change) => {
       const roleById = new Map(change.roles.map((role) => [role.id, role]));
@@ -93,7 +94,7 @@ export function ServerRolesScreen() {
   };
   const measure = (id: string) => (event: LayoutChangeEvent) => {
     heights.current.set(id, Math.ceil(event.nativeEvent.layout.height));
-    const tallest = Math.max(0, ...heights.current.values());
+    const tallest = Math.max(0, ...order.map((roleId) => heights.current.get(roleId) ?? 0));
     if (tallest !== measuredHeight) setMeasuredHeight(tallest);
   };
 
@@ -112,7 +113,11 @@ export function ServerRolesScreen() {
           leading={<RowIcon icon={ShieldCheck} />}
           supportingText={members}
           value={format.number(count)}
-          accessibilityLabel={`${role.name}, ${members}, ${agentCount(count)}`}
+          accessibilityLabel={t("mobile.server.roles.rowLabel", {
+            name: role.name,
+            members,
+            agents: agentCount(count),
+          })}
           accessibilityActions={[
             ...(up ? [{ name: "moveUp", label: t("mobile.server.roles.moveUp") }] : []),
             ...(down ? [{ name: "moveDown", label: t("mobile.server.roles.moveDown") }] : []),
@@ -140,7 +145,11 @@ export function ServerRolesScreen() {
           leading={<RowIcon icon={UsersRound} />}
           supportingText={t("mobile.server.roles.allMembers")}
           value={format.number(ownLevels)}
-          accessibilityLabel={`${t("mobile.server.roles.everyone")}, ${t("mobile.server.roles.allMembers")}, ${agentCount(ownLevels)}`}
+          accessibilityLabel={t("mobile.server.roles.rowLabel", {
+            name: t("mobile.server.roles.everyone"),
+            members: t("mobile.server.roles.allMembers"),
+            agents: agentCount(ownLevels),
+          })}
           onPress={() => open({ everyone: "1" })}
         >
           <Typography.Paragraph>{t("mobile.server.roles.everyone")}</Typography.Paragraph>

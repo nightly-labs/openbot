@@ -1735,6 +1735,7 @@ export const messages = {
   "mobile.server.roles.searchAgents": "エージェントを検索",
   "mobile.server.roles.noMatch": "「{query}」に一致するエージェントはありません。",
   "mobile.server.roles.noCandidates": "追加できるエージェントはありません。",
+  "mobile.server.roles.rowLabel": "{name}、{members}、{agents}",
   "mobile.server.route.audit": "監査ログ",
   "mobile.server.audit.description":
     "このサーバーのメンバー、ロール、エージェントアクセスの変更を新しい順に表示します。ホストは最新の500件を保持します。",

@@ -49,7 +49,14 @@ export function ServerRoleAgentsScreen() {
   const leaving = useRef(false);
   const role = roleId ? list?.find((candidate) => candidate.id === roleId) : undefined;
 
-  useDiscardGuard(chosen.size > 0, { busy: () => action.isPending, leaving: () => leaving.current });
+  const level = levelChoice ?? (role ? "manage" : "chat");
+  const blocked = (agentId: string) =>
+    role !== undefined &&
+    everyone !== undefined &&
+    agentAccessRank(everyoneLevel(everyone, agentId)) >= agentAccessRank(level);
+  const pickedIds = [...chosen].filter((agentId) => !blocked(agentId));
+
+  useDiscardGuard(pickedIds.length > 0, { busy: () => action.isPending, leaving: () => leaving.current });
 
   if (!available)
     return <ServerUnavailablePage serverId={serverId} permits={(checks) => checks.canManageServerRoles(serverId)} />;
@@ -73,9 +80,6 @@ export function ServerRoleAgentsScreen() {
       </SettingsContent>
     );
 
-  const level = levelChoice ?? (role ? "manage" : "chat");
-  const blocked = (agentId: string) =>
-    role !== undefined && agentAccessRank(everyoneLevel(everyone, agentId)) >= agentAccessRank(level);
   const candidates = agents.filter((agent) =>
     role
       ? roleLevel(role, agent.id) === "none" && everyoneLevel(everyone, agent.id) !== "manage"

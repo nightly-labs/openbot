@@ -1915,6 +1915,7 @@ export const messages = {
   "mobile.server.roles.searchAgents": "ค้นหาเอเจนต์",
   "mobile.server.roles.noMatch": "ไม่มีเอเจนต์ที่ตรงกับ “{query}”",
   "mobile.server.roles.noCandidates": "ไม่มีเอเจนต์ที่จะเพิ่ม",
+  "mobile.server.roles.rowLabel": "{name} {members} {agents}",
   "mobile.server.route.audit": "บันทึกการตรวจสอบ",
   "mobile.server.audit.description":
     "การเปลี่ยนแปลงสมาชิก บทบาท และการเข้าถึงเอเจนต์ของเซิร์ฟเวอร์นี้ ใหม่สุดก่อน โฮสต์เก็บการเปลี่ยนแปลงล่าสุด 500 รายการ",

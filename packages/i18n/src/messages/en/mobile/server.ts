@@ -2045,6 +2045,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.roles.searchAgents": "Search agents",
   "mobile.server.roles.noMatch": "No agent matches “{query}”.",
   "mobile.server.roles.noCandidates": "No agents to add.",
+  "mobile.server.roles.rowLabel": "{name}, {members}, {agents}",
   "mobile.server.route.audit": "Audit log",
   "mobile.server.audit.description":
     "Changes to the members, roles and agent access of this server, newest first. The host keeps the newest 500 changes.",

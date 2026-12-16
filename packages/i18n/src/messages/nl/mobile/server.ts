@@ -1731,6 +1731,7 @@ export const messages = {
   "mobile.server.roles.searchAgents": "Agents zoeken",
   "mobile.server.roles.noMatch": "Geen agent komt overeen met ‘{query}’.",
   "mobile.server.roles.noCandidates": "Geen agents om toe te voegen.",
+  "mobile.server.roles.rowLabel": "{name}, {members}, {agents}",
   "mobile.server.route.audit": "Auditlog",
   "mobile.server.audit.description":
     "Wijzigingen in de leden, rollen en agenttoegang van deze server, nieuwste eerst. De host bewaart de nieuwste 500 wijzigingen.",

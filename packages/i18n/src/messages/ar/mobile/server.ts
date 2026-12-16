@@ -2317,6 +2317,7 @@ export const messages = {
   "mobile.server.roles.searchAgents": "البحث في الوكلاء",
   "mobile.server.roles.noMatch": "لا يوجد وكيل يطابق «{query}».",
   "mobile.server.roles.noCandidates": "لا وكلاء لإضافتهم.",
+  "mobile.server.roles.rowLabel": "{name}، {members}، {agents}",
   "mobile.server.route.audit": "سجل التدقيق",
   "mobile.server.audit.description":
     "التغييرات على الأعضاء والأدوار ووصول الوكلاء في هذا الخادم، الأحدث أولًا. يحتفظ المضيف بأحدث 500 تغيير.",

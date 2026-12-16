@@ -1699,6 +1699,7 @@ export const messages = {
   "mobile.server.roles.searchAgents": "에이전트 검색",
   "mobile.server.roles.noMatch": "‘{query}’와 일치하는 에이전트가 없어요.",
   "mobile.server.roles.noCandidates": "추가할 에이전트가 없어요.",
+  "mobile.server.roles.rowLabel": "{name}, {members}, {agents}",
   "mobile.server.route.audit": "감사 로그",
   "mobile.server.audit.description":
     "이 서버의 멤버, 역할, 에이전트 접근 변경 내역을 최신순으로 보여줘요. 호스트는 최근 500개의 변경 내역을 보관해요.",

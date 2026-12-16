@@ -1748,6 +1748,7 @@ export const messages = {
   "mobile.server.roles.searchAgents": "Ajan ara",
   "mobile.server.roles.noMatch": "“{query}” ile eşleşen ajan yok.",
   "mobile.server.roles.noCandidates": "Eklenecek ajan yok.",
+  "mobile.server.roles.rowLabel": "{name}, {members}, {agents}",
   "mobile.server.route.audit": "Denetim günlüğü",
   "mobile.server.audit.description":
     "Bu sunucunun üyelerinde, rollerinde ve ajan erişiminde yapılan değişiklikler, en yenisi önce. Sunucu en yeni 500 değişikliği tutar.",

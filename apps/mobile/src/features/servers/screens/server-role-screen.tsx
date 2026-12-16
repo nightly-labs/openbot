@@ -2,7 +2,7 @@ import { AGENT_ACCESS_LEVELS, type AgentAccessLevel, agentAccessRank } from "@op
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { I18nManager, Pressable, View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { AccessLevelMenu } from "@/features/servers/components/access-level-menu";
@@ -56,7 +56,11 @@ function FolderHeader({
       <Typography type="body-xs" className="shrink text-grouped-secondary" numberOfLines={1}>
         {t("mobile.server.roles.folder", { name, count })}
       </Typography>
-      <ChevronDown size={14} color={muted} style={{ transform: [{ rotate: open ? "0deg" : "-90deg" }] }} />
+      <ChevronDown
+        size={14}
+        color={muted}
+        style={{ transform: [{ rotate: open ? "0deg" : I18nManager.isRTL ? "90deg" : "-90deg" }] }}
+      />
     </Pressable>
   );
 }

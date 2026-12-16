@@ -1781,6 +1781,7 @@ export const messages = {
   "mobile.server.roles.searchAgents": "Buscar agentes",
   "mobile.server.roles.noMatch": "Ningún agente coincide con «{query}».",
   "mobile.server.roles.noCandidates": "No hay agentes para añadir.",
+  "mobile.server.roles.rowLabel": "{name}, {members}, {agents}",
   "mobile.server.route.audit": "Registro de auditoría",
   "mobile.server.audit.description":
     "Cambios en los miembros, los roles y el acceso a agentes de este servidor, los más recientes primero. El host guarda los 500 cambios más recientes.",

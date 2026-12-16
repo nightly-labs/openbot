@@ -1925,6 +1925,7 @@ export const messages = {
   "mobile.server.roles.searchAgents": "Поиск агентов",
   "mobile.server.roles.noMatch": "Нет агентов по запросу «{query}».",
   "mobile.server.roles.noCandidates": "Нет агентов для добавления.",
+  "mobile.server.roles.rowLabel": "{name}, {members}, {agents}",
   "mobile.server.route.audit": "Журнал аудита",
   "mobile.server.audit.description":
     "Изменения участников, ролей и доступа к агентам этого сервера, сначала новые. Хост хранит 500 последних изменений.",

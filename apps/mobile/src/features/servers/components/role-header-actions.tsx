@@ -1,5 +1,5 @@
-import { Stack } from "expo-router";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { Stack, useNavigation } from "expo-router";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Pressable, View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { AndroidBarIcon } from "@/features/workflows/components/workflow-header-actions";
@@ -35,6 +35,11 @@ export function RoleHeaderActions({
   const deleteLabel = t("mobile.server.roles.delete");
   const addOff = disabled || !canAdd;
   const hasMenu = menu !== null;
+  const navigation = useNavigation();
+  useEffect(() => {
+    if (!isAndroid) return;
+    return () => navigation.setOptions({ headerRight: undefined });
+  }, [navigation]);
   const latest = useRef({ onAdd, menu });
   useLayoutEffect(() => {
     latest.current = { onAdd, menu };

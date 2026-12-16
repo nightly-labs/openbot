@@ -2081,6 +2081,7 @@ export const messages = {
   "mobile.server.roles.searchAgents": "חיפוש סוכנים",
   "mobile.server.roles.noMatch": "אין סוכן שתואם ל־„{query}”.",
   "mobile.server.roles.noCandidates": "אין סוכנים להוספה.",
+  "mobile.server.roles.rowLabel": "{name}, {members}, {agents}",
   "mobile.server.route.audit": "יומן ביקורת",
   "mobile.server.audit.description":
     "שינויים בחברים, בתפקידים ובגישה לסוכנים בשרת הזה, מהחדש לישן. המארח שומר את 500 השינויים האחרונים.",

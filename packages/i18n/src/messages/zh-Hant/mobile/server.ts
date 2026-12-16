@@ -1649,6 +1649,7 @@ export const messages = {
   "mobile.server.roles.searchAgents": "搜尋助手",
   "mobile.server.roles.noMatch": "沒有與「{query}」匹配的助手。",
   "mobile.server.roles.noCandidates": "沒有可新增的助手。",
+  "mobile.server.roles.rowLabel": "{name}，{members}，{agents}",
   "mobile.server.route.audit": "審計日誌",
   "mobile.server.audit.description": "該伺服器成員、角色和智慧體訪問的變更，最新的在前。主機保留最新的 500 條變更。",
   "mobile.server.audit.unsupported": "請更新此伺服器上的 OpenBot 以檢視其審計日誌。",

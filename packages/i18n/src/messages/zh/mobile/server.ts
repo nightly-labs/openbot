@@ -1647,6 +1647,7 @@ export const messages = {
   "mobile.server.roles.searchAgents": "搜索助手",
   "mobile.server.roles.noMatch": "没有与“{query}”匹配的助手。",
   "mobile.server.roles.noCandidates": "没有可添加的助手。",
+  "mobile.server.roles.rowLabel": "{name}，{members}，{agents}",
   "mobile.server.route.audit": "审计日志",
   "mobile.server.audit.description": "该服务器成员、角色和智能体访问的变更，最新的在前。主机保留最新的 500 条变更。",
   "mobile.server.audit.unsupported": "请更新此服务器上的 OpenBot 以查看其审计日志。",
