@@ -124,7 +124,7 @@ function serverChord(code: string, mac: boolean): ShortcutChord {
   return chord(code, mac ? { meta: true, ctrl: true } : { ctrl: true, shift: true }, mac);
 }
 
-const NUMBERED_CODE = /^Digit([1-9])$/;
+const NUMBERED_CODE = /^(?:Digit|Numpad)([1-9])$/;
 
 function numberedIndex(
   key: ShortcutChord,

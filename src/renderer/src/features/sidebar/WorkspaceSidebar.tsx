@@ -295,7 +295,9 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
       ) {
         return;
       }
-      const index = numberedShortcutIndex(event, "switchAgent", shortcutEnvironment());
+      const environment = shortcutEnvironment();
+      if (environment.browser) return;
+      const index = numberedShortcutIndex(event, "switchAgent", environment);
       const agentId = index === null ? undefined : agentJumpOrder()[index];
       if (!agentId) return;
       event.preventDefault();
