@@ -231,7 +231,6 @@ export function isReservedShortcut(key: ShortcutChord, environment: ShortcutEnvi
   const mac = environment.platform === "darwin";
   const primaryOnly = (mac ? key.meta && !key.ctrl : key.ctrl && !key.meta) && !key.alt;
   if (environment.browser && isBrowserReserved(key, primaryOnly)) return true;
-  if (!environment.browser && numberedIndex(key, "switchServer", environment) !== null) return true;
   if (!primaryOnly) return false;
   if (!key.shift) return PRIMARY_RESERVED_CODES.has(key.code);
   return key.code === "KeyZ" || key.code === "KeyG";
@@ -271,6 +270,18 @@ export function shortcutRefusal(
     (other) => other !== command && sameShortcut(resolveShortcut(other, overrides, environment), key),
   );
   return owner ? { kind: "taken", command: owner } : null;
+}
+
+export function recordedShortcutRefusal(
+  command: ShortcutCommand,
+  key: ShortcutChord,
+  overrides: ShortcutOverrides,
+  environment: ShortcutEnvironment,
+  screenAskEnabled = false,
+): ShortcutRefusal | null {
+  const refusal = shortcutRefusal(command, key, overrides, environment, screenAskEnabled);
+  if (refusal || environment.browser) return refusal;
+  return numberedIndex(key, "switchServer", environment) === null ? null : { kind: "reserved" };
 }
 
 export interface ShortcutKeyEvent {

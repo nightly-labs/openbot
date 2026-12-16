@@ -21,6 +21,7 @@ import {
   type FixedShortcut,
   fixedShortcutChords,
   fixedShortcuts,
+  recordedShortcutRefusal,
   resolveShortcut,
   SHORTCUT_COMMANDS,
   SHORTCUT_TITLES,
@@ -117,7 +118,13 @@ function createShortcutRecorder(props: RecorderProps, command: ShortcutCommand) 
       return;
     }
     const chord: ShortcutChord = { ...talkKeyOfEvent(event), code: shortcutCodeOfEvent(event) };
-    const refused = shortcutRefusal(command, chord, props.overrides, props.environment, props.screenAsk?.enabled);
+    const refused = recordedShortcutRefusal(
+      command,
+      chord,
+      props.overrides,
+      props.environment,
+      props.screenAsk?.enabled,
+    );
     if (refused) {
       setPressed(chord);
       setRefusal(refused);
