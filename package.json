@@ -655,6 +655,7 @@
     "test:hosted-pool-assignment": "bun apps/auth-api/scripts/hosted-pool-assignment-e2e.ts",
     "test:hosted-pool-refill": "bun apps/auth-api/scripts/hosted-pool-refill-e2e.ts",
     "test:hosted-pool-restore": "bun apps/auth-api/scripts/hosted-pool-restore-e2e.ts",
+    "test:hosted-tick-scale": "bun apps/auth-api/scripts/hosted-tick-scale-e2e.ts",
     "test:purchase-alert": "bun apps/auth-api/scripts/purchase-alert-e2e.ts",
     "test:credits": "bun apps/auth-api/scripts/credits-e2e.ts",
     "test:credit-media": "bun apps/auth-api/scripts/credit-media-e2e.ts",
