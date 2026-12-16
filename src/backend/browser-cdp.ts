@@ -1666,6 +1666,7 @@ export class BrowserCdpEngine {
             multiple: this.multiple,
             desiredIndices: this.multiple ? uniqueDesiredIndices : uniqueDesiredIndices.slice(0, 1),
             desiredLabel,
+            desiredValue: desiredIndex === undefined ? '' : this.options[desiredIndex].value,
             selectedIndex: this.selectedIndex,
             typeaheadCycleIndices,
             enabledIndices,
@@ -1690,11 +1691,12 @@ export class BrowserCdpEngine {
         onDispatch?.();
         yield* send("DOM.focus", { backendNodeId: resolved.backendNodeId }, resolved.sessionId);
         let selectNodeId = resolved.backendNodeId;
+        let selectReplaced = false;
         if (!plan.multiple) {
           const cycleIndices = Array.isArray(plan.typeaheadCycleIndices)
             ? plan.typeaheadCycleIndices.filter(isNumber)
             : [];
-          if (!isString(plan.desiredLabel) || !isNumber(plan.selectedIndex)) {
+          if (!isString(plan.desiredLabel) || !isString(plan.desiredValue) || !isNumber(plan.selectedIndex)) {
             return yield* browserFailure(new Error("Select target returned an invalid keyboard navigation plan."));
           }
           const selectedIndex = plan.selectedIndex;
@@ -1704,44 +1706,59 @@ export class BrowserCdpEngine {
             if (targetCycleRank < 0) {
               return yield* browserFailure(new Error("Select target returned an invalid typeahead navigation plan."));
             }
-            const initial = Array.from(plan.desiredLabel)[0];
-            if (!initial) return yield* browserFailure(new Error("Select target returned an empty typeahead key."));
-            yield* this.#callOnNode(
-              send,
-              resolved.backendNodeId,
-              "function() { this.blur(); }",
-              [],
-              resolved.sessionId,
-            );
-            yield* send("DOM.focus", { backendNodeId: resolved.backendNodeId }, resolved.sessionId);
             const labels = Array.isArray(plan.labels) ? plan.labels.filter(isString) : [];
             const center = recordValue(plan.center);
-            let presses = 0;
-            for (let reads = 0; reads <= 2 * cycleIndices.length + 1; reads++) {
-              const state = yield* this.#callOnNode(
+            if (targetCycleRank > 0) {
+              yield* this.#callOnNode(
                 send,
                 selectNodeId,
-                "function() { return { connected: this.isConnected, selectedIndex: this.selectedIndex }; }",
+                `function(index) {
+                  if (!this.isConnected || this.localName !== 'select') throw new Error('Select element is no longer attached to the document.');
+                  const option = this.options[index];
+                  if (!option || option.disabled || option.parentElement?.disabled === true) throw new Error('Requested option is no longer available.');
+                  this.selectedIndex = index;
+                  this.dispatchEvent(new Event('input', { bubbles: true }));
+                  this.dispatchEvent(new Event('change', { bubbles: true }));
+                }`,
+                [firstDesiredIndex],
+                resolved.sessionId,
+              );
+              const connected = yield* this.#callOnNode(
+                send,
+                selectNodeId,
+                "function() { return this.isConnected; }",
                 [],
                 resolved.sessionId,
               );
-              if (recordValue(state)?.connected !== true) {
+              if (connected !== true) {
                 const replacement = yield* this.#replacementSelectEffect(
                   send,
                   labels,
                   numberValue(center?.x),
                   numberValue(center?.y),
+                  plan.desiredValue,
                   resolved.sessionId,
                 );
-                if (replacement === null) break;
+                if (replacement === null) {
+                  return yield* browserFailure(
+                    new Error("Select element was replaced and the new selection could not be confirmed."),
+                  );
+                }
                 selectNodeId = replacement;
-                yield* send("DOM.focus", { backendNodeId: selectNodeId }, resolved.sessionId);
-                continue;
+                selectReplaced = true;
               }
-              if (recordValue(state)?.selectedIndex === firstDesiredIndex || presses === cycleIndices.length) break;
-              yield* browserSync(() => assertBeforeDeadline(deadline));
+            } else {
+              const initial = Array.from(plan.desiredLabel)[0];
+              if (!initial) return yield* browserFailure(new Error("Select target returned an empty typeahead key."));
+              yield* this.#callOnNode(
+                send,
+                resolved.backendNodeId,
+                "function() { this.blur(); }",
+                [],
+                resolved.sessionId,
+              );
+              yield* send("DOM.focus", { backendNodeId: resolved.backendNodeId }, resolved.sessionId);
               yield* dispatchTextKey(send, initial, resolved.sessionId);
-              presses++;
             }
           } else if (firstDesiredIndex !== selectedIndex) {
             yield* dispatchShortcut(send, "Home", resolved.sessionId);
@@ -1776,14 +1793,17 @@ export class BrowserCdpEngine {
         const selected = yield* this.#callOnNode(
           send,
           selectNodeId,
-          "function() { return Array.from(this.options, (option, index) => option.selected ? index : -1).filter(index => index >= 0); }",
+          "function() { return Array.from(this.options, (option, index) => option.selected ? { index, value: option.value } : null).filter(Boolean); }",
           [],
           resolved.sessionId,
         );
-        const selectedIndices = Array.isArray(selected) ? selected.filter(isNumber) : [];
+        const selectedOptions = Array.isArray(selected) ? selected.filter(isDynamicRecord) : [];
+        const selectedIndices = selectedOptions.map((option) => numberValue(option.index));
         if (
           selectedIndices.length !== desiredIndices.length ||
-          selectedIndices.some((index, position) => index !== desiredIndices[position])
+          (selectReplaced
+            ? selectedOptions[0]?.value !== plan.desiredValue
+            : selectedIndices.some((index, position) => index !== desiredIndices[position]))
         ) {
           const unreachable =
             !plan.multiple && plan.desiredLabel === ""
@@ -3963,6 +3983,7 @@ export class BrowserCdpEngine {
     labels: string[],
     x: number,
     y: number,
+    desiredValue: string,
     sessionId?: string,
   ): Effect.fn.Return<number | null, BrowserOperationError> {
     const executionContextId = yield* automationContextId(send, sessionId);
@@ -3970,16 +3991,17 @@ export class BrowserCdpEngine {
       "Runtime.callFunctionOn",
       {
         executionContextId,
-        functionDeclaration: `function(labels, x, y) {
+        functionDeclaration: `function(labels, x, y, desiredValue) {
           const candidates = Array.from(document.querySelectorAll('select')).filter(select =>
-            !select.multiple && select.options.length === labels.length &&
-            Array.from(select.options).every((option, index) => (option.label || option.text) === labels[index]));
+            !select.multiple && (select.value === desiredValue ||
+              (select.options.length === labels.length &&
+                Array.from(select.options).every((option, index) => (option.label || option.text) === labels[index]))));
           return candidates.find(select => {
             const box = select.getBoundingClientRect();
             return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
           }) ?? null;
         }`,
-        arguments: [{ value: labels }, { value: x }, { value: y }],
+        arguments: [{ value: labels }, { value: x }, { value: y }, { value: desiredValue }],
         returnByValue: false,
       },
       sessionId,
