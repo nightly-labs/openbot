@@ -61,20 +61,27 @@ function threadStatusText(
   unread: number,
   wait: MobileAgentWaitReason | null,
   t: MobileTranslate,
+  sourceText: ReturnType<typeof useText>["sourceText"],
   errorMessage: (error: unknown, fallback: string) => string,
 ): string {
+  const progress = task.progress?.trim();
   if (state === "needsYou" && wait) return t(AGENT_WAIT_STATE[wait]);
-  if (state === "working") return task.progress?.trim() || t("mobile.server.threads.state.running");
+  if (state === "working") return progress ? sourceText(progress) : t("mobile.server.threads.state.running");
   if (state === "unread") return t("mobile.server.threads.newReplies", { count: unread });
   if (state === "problem")
-    return task.error?.trim() ? errorMessage(task.error, agentTaskStatus(task, t)) : agentTaskStatus(task, t);
+    return task.error?.trim()
+      ? errorMessage(task.error, agentTaskStatus(task, t, sourceText))
+      : agentTaskStatus(task, t, sourceText);
   if (state === "waiting")
-    return (task.hold && task.hold !== "task-limit" ? agentTaskHoldText(task, 0, t) : null) ?? agentTaskStatus(task, t);
-  return task.outcome === "completed" ? t("mobile.server.threads.state.done") : agentTaskStatus(task, t);
+    return (
+      (task.hold && task.hold !== "task-limit" ? agentTaskHoldText(task, 0, t) : null) ??
+      agentTaskStatus(task, t, sourceText)
+    );
+  return task.outcome === "completed" ? t("mobile.server.threads.state.done") : agentTaskStatus(task, t, sourceText);
 }
 
 function ThreadListRowContent({ task, unread, wait, placement, agent, onPress, menu, slotWidth }: ThreadListRowProps) {
-  const { t, format, errorMessage } = useText();
+  const { t, format, errorMessage, sourceText } = useText();
   const { theme } = useUniwind();
   const [primaryColor, secondaryColor, mutedColor, accentColor, dangerColor, warningColor] = useCSSVariable([
     "--openbot-text-primary",
@@ -98,7 +105,7 @@ function ThreadListRowContent({ task, unread, wait, placement, agent, onPress, m
   const [measuredWidth, setMeasuredWidth] = useState<number>();
   const width = slotWidth ?? measuredWidth;
   const state = threadLiveState(task, unread, wait);
-  const status = threadStatusText(task, state, unread, wait, t, errorMessage);
+  const status = threadStatusText(task, state, unread, wait, t, sourceText, errorMessage);
   const statusColor =
     state === "needsYou" ? warning : state === "unread" ? accent : state === "problem" ? danger : muted;
   const when = formatUpdatedAt(task.closedAt ?? task.updatedAt, format);
