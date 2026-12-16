@@ -240,9 +240,19 @@ export const composeMessage = Effect.fn("EmailSend.compose")(function* (
     raw,
     ownCopy,
     messageId,
-    envelope: { from: input.from, to: [...input.to, ...input.cc, ...bcc] },
+    envelope: { from: input.from, to: uniqueAddresses([...input.to, ...input.cc, ...bcc]) },
   } satisfies ComposedMessage;
 });
+
+function uniqueAddresses(addresses: readonly string[]): string[] {
+  const seen = new Set<string>();
+  return addresses.filter((address) => {
+    const key = address.trim().toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 
 interface PoolOptions extends SMTPPool.Options {
   idleTimeout: number;

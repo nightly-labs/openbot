@@ -223,6 +223,14 @@ await step("a reply with bcc keeps the thread headers and hides bcc", async () =
   assert.equal(own.inReplyTo, reply.inReplyTo);
 });
 
+await step("an address in two recipient lists gets one RCPT TO", async () => {
+  const { delivery } = await send(
+    { from: FROM, to: [TO], cc: [CC], bcc: [CC.toUpperCase(), BCC[0] ?? ""], subject: "Twice", text: "Once." },
+    null,
+  );
+  assert.deepEqual(delivery.recipients, [TO, CC, BCC[0]]);
+});
+
 await Effect.runPromise(pool.closeAll());
 await new Promise((done) => sink.close(() => done(undefined)));
 await rm(scratch, { recursive: true, force: true });

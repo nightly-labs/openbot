@@ -403,7 +403,13 @@ export function Composer(props: {
     !files.busy() &&
     !dictating() &&
     !held();
-  const replyAllVariant = () => (ccShown() ? "secondary" : "ghost");
+  const hasAddress = (list: readonly string[], address: string) => list.some((item) => sameAddress(item, address));
+  const replyAllAdded = () => {
+    const everyone = props.replyAll ?? [];
+    const shownCc = ccShown() ? addressList(cc()) : [];
+    return everyone.length > 0 && everyone.every((address) => hasAddress(shownCc, address));
+  };
+  const replyAllVariant = () => (replyAllAdded() ? "secondary" : "ghost");
   const showCc = () => {
     setCcShown(true);
     queueMicrotask(() => ccField?.focus());
@@ -412,15 +418,18 @@ export function Composer(props: {
     applyBcc(bccLatest.text, true);
     queueMicrotask(() => bccField?.focus());
   };
-  const replyingAll = () => (ccShown() ? "true" : "false");
+  const replyingAll = () => (replyAllAdded() ? "true" : "false");
   const toggleReplyAll = () => {
-    if (untrack(ccShown)) {
-      setCcShown(false);
-      setCc("");
-      return;
+    const everyone = props.replyAll ?? [];
+    const typed = ccList();
+    if (untrack(replyAllAdded)) {
+      const kept = typed.filter((address) => !hasAddress(everyone, address));
+      applyCc(kept.join(", "), kept.length > 0);
+    } else {
+      const added = [...typed, ...everyone.filter((address) => !hasAddress(typed, address))];
+      applyCc(added.join(", "), true);
     }
-    setCc(props.replyAll?.join(", ") ?? "");
-    setCcShown(true);
+    changed({});
   };
   const ccRow = () => (
     <div class="email-composer-field">
