@@ -1,6 +1,7 @@
 import { SIDEBAR_FOLDER_LEVELS, workflowTriggerFields } from "@openbot/contracts/ipc";
 import { OPENBOT_BROWSER_NAMESPACE } from "../browser-tools";
 import { ROUTINE_INSTRUCTION_RULE } from "../routine-tool-schema";
+import { CUSTOM_WIDGET_GUIDANCE } from "./custom-widget-tools";
 
 export interface ToolGuidanceOptions {
   passwordVault?: boolean;
@@ -177,6 +178,8 @@ function openbotGuidance(namespace: string, tool: string): string {
       return "Use dashboard for recurring numbers, dashboard_page for reports. List first and update a match. Keep charts and reports short. Add change, trend or progress when available. Tone reflects user benefit: fewer errors is down and good.";
     case "set_backdrop":
       return "Check the page with openbot.html_preview first when you can. Give matching bubbles colors unless the user wants the page only.";
+    case "home_screen_widget":
+      return CUSTOM_WIDGET_GUIDANCE;
     case "react_to_user_message":
       return "React to clear emotional moments. Wins, affection, gratitude, playful humor, sadness, disappointment, frustration, loneliness, and strong approval normally get one fitting reaction; do not skip them. Negative emotions get an empathetic reaction, such as ❤️, 😔, or 🫂. An emoji in your answer is not a reaction: when you use one for the user's emotion, also react. Skip neutral, informational, or routine messages, and do not react on every turn.";
     case "pin_message":

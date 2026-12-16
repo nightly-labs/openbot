@@ -104,6 +104,7 @@ export type AgentEvent =
   | { type: "library-folders-changed" }
   | { type: "dashboard-changed"; cards: number }
   | { type: "dashboard-pages-changed" }
+  | { type: "custom-widgets-changed" }
   | { type: "workflow-folders-changed" }
   | { type: "usage-credits-changed" }
   | { type: "openbot-credits-changed" }
@@ -270,6 +271,7 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
       return isNumber(value.cards) && Number.isSafeInteger(value.cards) && value.cards >= 0;
     case "crm-changed":
     case "dashboard-pages-changed":
+    case "custom-widgets-changed":
     case "email-changed":
     case "email-templates-changed":
     case "vault-changed":

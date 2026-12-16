@@ -11,6 +11,7 @@ import {
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
 import { itemTypeCountsAsUnread } from "@openbot/contracts/conversation-read";
 import { coordinatorText } from "@openbot/contracts/coordinator-text";
+import { type CustomWidgetEventAction, customWidgetEvent } from "@openbot/contracts/custom-widgets";
 import { feedbackRequest, feedbackSentIssue } from "@openbot/contracts/feedback";
 import type {
   AgentContextState,
@@ -121,6 +122,7 @@ export type ChatMessage =
   | { id: string; kind: "plan-stopped"; text: string }
   | { id: string; kind: "app-suggestion"; appId: string }
   | { id: string; kind: "mcp-sign-in"; mcpServerId: string }
+  | { id: string; kind: "custom-widget"; action: CustomWidgetEventAction; widgetId: string; name: string }
   | {
       id: string;
       kind: "skill";
@@ -397,6 +399,7 @@ function progressBubble(id: string, message: ConversationMessage): Extract<ChatM
 
 const projectedSuggestions = new WeakMap<ConversationMessage, ChatMessage>();
 const projectedSignIns = new WeakMap<ConversationMessage, ChatMessage>();
+const projectedWidgets = new WeakMap<ConversationMessage, ChatMessage>();
 
 function suggestedApp(message: ConversationMessage): string | null {
   const appId = marketplaceSuggestionEvent(message)?.appId;
@@ -810,6 +813,19 @@ export function projectChatMessages(
           id: message.id,
           kind: "mcp-sign-in",
           mcpServerId: signIn.mcpServerId,
+        })),
+      );
+      continue;
+    }
+    const widget = customWidgetEvent(message);
+    if (widget) {
+      result.push(
+        projectedMarker(projectedWidgets, message, () => ({
+          id: message.id,
+          kind: "custom-widget",
+          action: widget.action,
+          widgetId: widget.widgetId,
+          name: message.text.trim(),
         })),
       );
       continue;

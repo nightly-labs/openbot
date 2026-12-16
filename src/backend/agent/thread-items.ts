@@ -738,6 +738,8 @@ export function toolProgressText(item: ThreadItem, completed: boolean): string |
   if (openBot === "dashboard" || openBot === "dashboard_page")
     return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.dashboardUpdating");
   if (openBot === "set_backdrop") return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.backdropSetting");
+  if (openBot === "home_screen_widget")
+    return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.widgetUpdating");
   if (openBot === "read_local_skill") return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.skillReading");
   if (openBot === "send_feedback")
     return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.feedbackPreparing");

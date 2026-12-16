@@ -45,10 +45,25 @@ index edabde8f51b3bd9162b634e46f2f09686c3a3b8a..fe78ea23b7236ea2c128c6ff30c05162
  
      return node.toPeekRoot(appContext, InteractionSource.Widget(widgetName), size)
 diff --git a/build/Widgets.types.d.ts b/build/Widgets.types.d.ts
-index 4c474bb2730376c8e182159c096a6031da4864de..b29d95f43bbf88baf7884276d1df94b7964bf497 100644
+index 4c474bb2730376c8e182159c096a6031da4864de..bee604cf42f88941680f195f761b35e62e8da6a2 100644
 --- a/build/Widgets.types.d.ts
 +++ b/build/Widgets.types.d.ts
-@@ -88,6 +88,10 @@ export type WidgetEnvironment<T extends object | undefined = undefined> = {
+@@ -29,12 +29,13 @@ export type ActivityFamily = 'small' | 'medium';
+  * - `systemMedium` - Medium widget (4x2 grid).
+  * - `systemLarge` - Large widget (4x4 grid).
+  * - `systemExtraLarge` - Extra large widget (iPad only, 6x4 grid).
++ * - `systemExtraLargePortrait` - Tall extra large widget (iPhone, iOS 27+, 4x6 grid).
+  * - `accessoryCircular` - Circular accessory widget for the Lock Screen.
+  * - `accessoryRectangular` - Rectangular accessory widget for the Lock Screen.
+  * - `accessoryInline` - Inline accessory widget for the Lock Screen.
+  * @platform iOS
+  */
+-export type WidgetFamily = 'systemSmall' | 'systemMedium' | 'systemLarge' | 'systemExtraLarge' | 'accessoryCircular' | 'accessoryRectangular' | 'accessoryInline';
++export type WidgetFamily = 'systemSmall' | 'systemMedium' | 'systemLarge' | 'systemExtraLarge' | 'systemExtraLargePortrait' | 'accessoryCircular' | 'accessoryRectangular' | 'accessoryInline';
+ export type WidgetEnvironment<T extends object | undefined = undefined> = {
+     /**
+      * The date of this timeline entry.
+@@ -88,6 +89,10 @@ export type WidgetEnvironment<T extends object | undefined = undefined> = {
       * @platform iOS 17+
       */
      configuration: T;
@@ -178,6 +193,75 @@ index 0fcc4a9ece4fa35c507984d0c3bf0bc2e4d4617b..751e6db6810b6ed49027ed1ef183de5b
  const getWidgetResizeMode = (widget)=>{
      const resizeMode = widget.android?.resizeMode;
      switch(resizeMode){
+diff --git a/plugin/build/ios/withWidgetSourceFiles.js b/plugin/build/ios/withWidgetSourceFiles.js
+index a43f48f6ac5697dae18a30e69b76030e1505e0cb..2a4862ebe4dabef71668de5a9cf6f15d39e1804f 100644
+--- a/plugin/build/ios/withWidgetSourceFiles.js
++++ b/plugin/build/ios/withWidgetSourceFiles.js
+@@ -318,6 +318,22 @@ ${parameter.values.map((value)=>{
+     return ${JSON.stringify(parameter.default)}
+   }
+ }`;
++const IOS_27_FAMILIES = new Set([
++    'systemExtraLargePortrait'
++]);
++const familyList = (families)=>`[${families.map((family)=>`.${family}`).join(', ')}]`;
++const supportedFamiliesSwift = (families)=>{
++    const older = families.filter((family)=>!IOS_27_FAMILIES.has(family));
++    if (older.length === families.length) return familyList(families);
++    return `{ () -> [WidgetFamily] in
++      #if compiler(>=6.4)
++      if #available(iOS 27.0, *) {
++        return ${familyList(families)}
++      }
++      #endif
++      return ${familyList(older)}
++    }()`;
++};
+ const widgetSwift = (widget)=>{
+     const configuration = widget.ios?.configuration ?? widget.configuration;
+     const supportedFamilies = widget.ios?.supportedFamilies ?? widget.supportedFamilies ?? [];
+@@ -335,7 +351,7 @@ struct ${widget.name}: Widget {
+     }
+     .configurationDisplayName(${JSON.stringify(widget.displayName)})
+     .description(${JSON.stringify(widget.description)})
+-    .supportedFamilies([.${supportedFamilies.join(', .')}])${contentMarginsDisabled ? '\n    .contentMarginsDisabled()' : ''}
++    .supportedFamilies(${supportedFamiliesSwift(supportedFamilies)})${contentMarginsDisabled ? '\n    .contentMarginsDisabled()' : ''}
+   }
+ }`;
+     return `import WidgetKit
+@@ -453,7 +469,7 @@ struct ${widget.name}: Widget {
+     }
+     .configurationDisplayName(${JSON.stringify(widget.displayName)})
+     .description(${JSON.stringify(widget.description)})
+-    .supportedFamilies([.${supportedFamilies.join(', .')}])${contentMarginsDisabled ? '\n    .contentMarginsDisabled()' : ''}
++    .supportedFamilies(${supportedFamiliesSwift(supportedFamilies)})${contentMarginsDisabled ? '\n    .contentMarginsDisabled()' : ''}
+   }
+ }`;
+ };
+diff --git a/plugin/build/types/WidgetFamily.type.d.ts b/plugin/build/types/WidgetFamily.type.d.ts
+index 089c4d48d1c07b13fd8ceec45aa80f5435c2ec15..f354cc425029fb0555fd5025f3985878ef4d22ec 100644
+--- a/plugin/build/types/WidgetFamily.type.d.ts
++++ b/plugin/build/types/WidgetFamily.type.d.ts
+@@ -3,6 +3,7 @@ export declare const WidgetFamily: {
+     readonly systemMedium: "systemMedium";
+     readonly systemLarge: "systemLarge";
+     readonly systemExtraLarge: "systemExtraLarge";
++    readonly systemExtraLargePortrait: "systemExtraLargePortrait";
+     readonly accessoryCircular: "accessoryCircular";
+     readonly accessoryRectangular: "accessoryRectangular";
+     readonly accessoryInline: "accessoryInline";
+diff --git a/plugin/build/types/WidgetFamily.type.js b/plugin/build/types/WidgetFamily.type.js
+index c9c497eaf9f72d43711b7ab329164c4b0cbec6c1..b994a800caca3ada4c989c51c0db080728b9b82a 100644
+--- a/plugin/build/types/WidgetFamily.type.js
++++ b/plugin/build/types/WidgetFamily.type.js
+@@ -13,6 +13,7 @@ const WidgetFamily = {
+     systemMedium: 'systemMedium',
+     systemLarge: 'systemLarge',
+     systemExtraLarge: 'systemExtraLarge',
++    systemExtraLargePortrait: 'systemExtraLargePortrait',
+     accessoryCircular: 'accessoryCircular',
+     accessoryRectangular: 'accessoryRectangular',
+     accessoryInline: 'accessoryInline'
 diff --git a/plugin/src/android/withAndroidWidgetFiles.ts b/plugin/src/android/withAndroidWidgetFiles.ts
 index 3b8f154a3c701a900b5f374a92642ba5b342080c..1c709ee10913b0e0fa11a6e8f76da345c415db59 100644
 --- a/plugin/src/android/withAndroidWidgetFiles.ts
@@ -216,6 +300,53 @@ index 3b8f154a3c701a900b5f374a92642ba5b342080c..1c709ee10913b0e0fa11a6e8f76da345
  const getWidgetResizeMode = (widget: WidgetConfig): string => {
    const resizeMode = widget.android?.resizeMode;
    switch (resizeMode) {
+diff --git a/plugin/src/ios/withWidgetSourceFiles.ts b/plugin/src/ios/withWidgetSourceFiles.ts
+index 33a8283dda4344993aac2f42828abce2671a37b8..fc6724e1be4cdc9f275a8855bd388348f1609e74 100644
+--- a/plugin/src/ios/withWidgetSourceFiles.ts
++++ b/plugin/src/ios/withWidgetSourceFiles.ts
+@@ -344,6 +344,24 @@ ${parameter.values
+   }
+ }`;
+ 
++const IOS_27_FAMILIES: ReadonlySet<string> = new Set(['systemExtraLargePortrait']);
++
++const familyList = (families: readonly string[]): string =>
++  `[${families.map((family) => `.${family}`).join(', ')}]`;
++
++const supportedFamiliesSwift = (families: readonly string[]): string => {
++  const older = families.filter((family) => !IOS_27_FAMILIES.has(family));
++  if (older.length === families.length) return familyList(families);
++  return `{ () -> [WidgetFamily] in
++      #if compiler(>=6.4)
++      if #available(iOS 27.0, *) {
++        return ${familyList(families)}
++      }
++      #endif
++      return ${familyList(older)}
++    }()`;
++};
++
+ const widgetSwift = (widget: WidgetConfig): string => {
+   const configuration = widget.ios?.configuration ?? widget.configuration;
+   const supportedFamilies = widget.ios?.supportedFamilies ?? widget.supportedFamilies ?? [];
+@@ -363,7 +381,7 @@ struct ${widget.name}: Widget {
+     }
+     .configurationDisplayName(${JSON.stringify(widget.displayName)})
+     .description(${JSON.stringify(widget.description)})
+-    .supportedFamilies([.${supportedFamilies.join(', .')}])${contentMarginsDisabled ? '\n    .contentMarginsDisabled()' : ''}
++    .supportedFamilies(${supportedFamiliesSwift(supportedFamilies)})${contentMarginsDisabled ? '\n    .contentMarginsDisabled()' : ''}
+   }
+ }`;
+   return `import WidgetKit
+@@ -489,7 +507,7 @@ struct ${widget.name}: Widget {
+     }
+     .configurationDisplayName(${JSON.stringify(widget.displayName)})
+     .description(${JSON.stringify(widget.description)})
+-    .supportedFamilies([.${supportedFamilies.join(', .')}])${contentMarginsDisabled ? '\n    .contentMarginsDisabled()' : ''}
++    .supportedFamilies(${supportedFamiliesSwift(supportedFamilies)})${contentMarginsDisabled ? '\n    .contentMarginsDisabled()' : ''}
+   }
+ }`;
+ };
 diff --git a/plugin/src/types/WidgetConfig.type.ts b/plugin/src/types/WidgetConfig.type.ts
 index 71fc39d8d1e16db09b55716d956109882f787654..082a67dd7751406cc2796b20c21dc3c0e2d8e354 100644
 --- a/plugin/src/types/WidgetConfig.type.ts
@@ -228,11 +359,39 @@ index 71fc39d8d1e16db09b55716d956109882f787654..082a67dd7751406cc2796b20c21dc3c0
    } | null;
  };
  
+diff --git a/plugin/src/types/WidgetFamily.type.ts b/plugin/src/types/WidgetFamily.type.ts
+index 15639c1b306c85994f62cb024aaf439a3c24e85f..54f58749acf7e502ed631513ca1e2af694495931 100644
+--- a/plugin/src/types/WidgetFamily.type.ts
++++ b/plugin/src/types/WidgetFamily.type.ts
+@@ -3,6 +3,7 @@ export const WidgetFamily = {
+   systemMedium: 'systemMedium',
+   systemLarge: 'systemLarge',
+   systemExtraLarge: 'systemExtraLarge',
++  systemExtraLargePortrait: 'systemExtraLargePortrait',
+   accessoryCircular: 'accessoryCircular',
+   accessoryRectangular: 'accessoryRectangular',
+   accessoryInline: 'accessoryInline',
 diff --git a/src/Widgets.types.ts b/src/Widgets.types.ts
-index 690d0695c726dd4f260ba3aeb4edb82b9a72cd39..75f49879f029ee94759a39837807a16de4d00397 100644
+index 690d0695c726dd4f260ba3aeb4edb82b9a72cd39..d3fa4e5813687e788229417cf0f5fa93dd99e152 100644
 --- a/src/Widgets.types.ts
 +++ b/src/Widgets.types.ts
-@@ -101,6 +101,10 @@ export type WidgetEnvironment<T extends object | undefined = undefined> = {
+@@ -34,6 +34,7 @@ export type ActivityFamily = 'small' | 'medium';
+  * - `systemMedium` - Medium widget (4x2 grid).
+  * - `systemLarge` - Large widget (4x4 grid).
+  * - `systemExtraLarge` - Extra large widget (iPad only, 6x4 grid).
++ * - `systemExtraLargePortrait` - Tall extra large widget (iPhone, iOS 27+, 4x6 grid).
+  * - `accessoryCircular` - Circular accessory widget for the Lock Screen.
+  * - `accessoryRectangular` - Rectangular accessory widget for the Lock Screen.
+  * - `accessoryInline` - Inline accessory widget for the Lock Screen.
+@@ -44,6 +45,7 @@ export type WidgetFamily =
+   | 'systemMedium'
+   | 'systemLarge'
+   | 'systemExtraLarge'
++  | 'systemExtraLargePortrait'
+   | 'accessoryCircular'
+   | 'accessoryRectangular'
+   | 'accessoryInline';
+@@ -101,6 +103,10 @@ export type WidgetEnvironment<T extends object | undefined = undefined> = {
     * @platform iOS 17+
     */
    configuration: T;

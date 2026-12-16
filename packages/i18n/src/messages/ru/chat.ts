@@ -277,6 +277,9 @@ export const messages = {
   "chat.marker.marketplaceSuggestion": "Предложено приложение из маркетплейса",
   "chat.marker.settingLink": "Показан параметр",
   "chat.marker.dashboardPage": "Показана страница Панели",
+  "chat.marker.customWidgetCreated":
+    "Создан виджет экрана «Домой» {name}. Откройте OpenBot на телефоне, чтобы добавить его.",
+  "chat.marker.customWidgetUpdated": "Виджет экрана «Домой» {name} изменён. Телефон показывает изменение.",
   "chat.dashboardPage.created": "Новая страница Панели",
   "chat.dashboardPage.updated": "Обновлённая страница Панели",
   "chat.dashboardPage.shown": "Страница Панели",
