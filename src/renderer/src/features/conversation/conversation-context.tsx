@@ -38,6 +38,7 @@ import { attentionKey } from "../agents/agent-runtime-snapshot";
 import { useAgents } from "../agents/agents-context";
 import { useChannels } from "../channels/channels-context";
 import { useServers } from "../servers/servers-context";
+import { noteLicenseReminderSend } from "../settings/license-reminder";
 import { notifyTeamTyping } from "../team/team-typing";
 import { useWindowPage } from "../window/window-page-context";
 import { takeAttachmentKinds } from "./attachment-analytics";
@@ -129,7 +130,7 @@ const Conversation = createSimpleContext({
   name: "Conversation",
   init: () => {
     const windowPage = useWindowPage();
-    const { appFocused, chatWindow } = usePlatform();
+    const { appFocused, chatWindow, landingPreview } = usePlatform();
     const { activeServerId, activeServer } = useServers();
     const { agentChatsToMarkRead, agentChatsToRetryRead, autoReadAgentMessages } = useAgentReadTracking();
     const scopeIsCurrent = createScopeGuard();
@@ -1159,7 +1160,11 @@ const Conversation = createSimpleContext({
       return conversation.messages.length > OPEN_CHAT_RETAINED_MESSAGES;
     }
 
-    async function releaseOlderAgentMessages(stillAtLatest: () => boolean, agentId = activeAgent()?.id): Promise<void> {
+    async function releaseOlderAgentMessages(
+      stillAtLatest: () => boolean,
+      oldestMessageInView: string | undefined,
+      agentId = activeAgent()?.id,
+    ): Promise<void> {
       if (!agentId || !releasesOlderMessages(agentId)) return;
       const request = conversationPageRequests.get(agentId);
       const page = await conversationPort()
@@ -1171,6 +1176,7 @@ const Conversation = createSimpleContext({
         .catch(() => null);
       if (!page || !scopeIsCurrent() || conversationPageRequests.get(agentId) !== request) return;
       if (!stillAtLatest() || activeAgent()?.id !== agentId || !releasesOlderMessages(agentId)) return;
+      if (oldestMessageInView && !page.messages.some((message) => message.id === oldestMessageInView)) return;
       applyConversationPage(page, "replace", "latest");
     }
 
@@ -1224,10 +1230,11 @@ const Conversation = createSimpleContext({
       target?: { agentId: string; serverId: string },
       clientMessageId?: string,
       voiceRecordingDraftId?: string,
+      spoken?: boolean,
     ): Promise<AgentSendMessageResult> {
       const agentId = target?.agentId ?? activeAgent()?.id;
       const serverId = target?.serverId ?? activeServerId();
-      if (!agentId || (!body.trim() && attachmentDraftIds.length === 0))
+      if (!agentId || (!body.trim() && attachmentDraftIds.length === 0 && !voiceRecordingDraftId))
         return { error: currentText().t("chat.errorStatus.send") };
       return sendMessageToAgent(
         agentId,
@@ -1237,6 +1244,7 @@ const Conversation = createSimpleContext({
         serverId,
         clientMessageId,
         voiceRecordingDraftId,
+        spoken,
       );
     }
 
@@ -1248,6 +1256,7 @@ const Conversation = createSimpleContext({
       serverId = activeServerId(),
       clientMessageId?: string,
       voiceRecordingDraftId?: string,
+      spoken?: boolean,
     ): Promise<AgentSendMessageResult> {
       const analytics = desktopAnalytics.scope();
       const properties = analyticsAgentProperties(agentId);
@@ -1260,9 +1269,12 @@ const Conversation = createSimpleContext({
           ...(replyToMessageId ? { replyToMessageId } : {}),
           ...(clientMessageId ? { clientMessageId } : {}),
           ...(voiceRecordingDraftId ? { voiceRecordingDraftId } : {}),
+          ...(spoken ? { spoken } : {}),
         };
         noteAgentRequest(serverId, agentId);
+        const sender = signedInAccount();
         const receipt = await conversationPort().agent.sendMessage(input, serverId);
+        if (!landingPreview) noteLicenseReminderSend(sender, serverId);
         const errorKey = agentConversationKey(serverId, agentId);
         setUiErrors((current) => ({ ...current, [errorKey]: [] }));
         analytics.track("message_send", {

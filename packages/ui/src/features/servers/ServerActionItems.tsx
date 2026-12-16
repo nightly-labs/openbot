@@ -1,6 +1,6 @@
 import { canAdministerServer, type ServerNotificationLevel, type ServerSummary } from "@openbot/contracts/ipc";
 import type { AppFormat, AppTextKey, AppTranslate } from "@openbot/i18n";
-import { Bell, BellOff, ChevronRight, type ContextMenu, EyeOff, LogOut, RotateCcw, Trash2 } from "@openbot/ui";
+import { Bell, BellOff, ChevronRight, type ContextMenu, EyeOff, LogOut, RotateCcw, Server, Trash2 } from "@openbot/ui";
 import { For, Show } from "solid-js";
 import { useText } from "../../text";
 
@@ -140,7 +140,7 @@ export function ServerActionItems(
       </Show>
       <Show when={props.onOpenSettings}>
         <Menu.Item onSelect={() => props.onOpenSettings?.(props.server.id, props.trigger())}>
-          <ServerSettingsGlyph />
+          <Server class="agent-context-icon" />
           <span>{t("server.rail.settings")}</span>
         </Menu.Item>
       </Show>
@@ -187,22 +187,5 @@ export function ServerActionItems(
         </Show>
       </Show>
     </>
-  );
-}
-
-function ServerSettingsGlyph() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 20 20"
-      class="agent-context-icon ui-glyph-20"
-      fill="none"
-      stroke="currentColor"
-    >
-      <rect x="3" y="3" width="14" height="5" rx="1.5" />
-      <rect x="3" y="12" width="14" height="5" rx="1.5" />
-      <circle cx="6" cy="5.5" r=".8" />
-      <circle cx="6" cy="14.5" r=".8" />
-    </svg>
   );
 }

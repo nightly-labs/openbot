@@ -1,8 +1,8 @@
 import { useThemeColor } from "heroui-native/hooks";
-import type { LucideIcon } from "lucide-react-native";
 import { View } from "react-native";
+import type { OpenBotIcon } from "@/shared/ui/icons";
 
-export function CreditRowIcon({ icon: Icon }: { icon: LucideIcon }) {
+export function CreditRowIcon({ icon: Icon }: { icon: OpenBotIcon }) {
   const [foreground] = useThemeColor(["foreground"]);
   return (
     <View className="mr-1">

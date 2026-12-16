@@ -31,6 +31,7 @@ import { WorkspaceServerOnboarding } from "./features/onboarding/WorkspaceServer
 import { useRemoteDesktop } from "./features/remote-desktop/remote-desktop-context";
 import { createRoutineTimezonePrompt, desktopRoutineZoneTargets } from "./features/schedule/routine-timezone-prompt";
 import { ScreenAskHost } from "./features/screen-ask/ScreenAskHost";
+import { createScreenShortcutTakenToast } from "./features/screen-ask/screen-shortcut-taken-toast";
 import { DefaultServerRecovery } from "./features/servers/DefaultServerRecovery";
 import { EmptyWorkspace } from "./features/servers/EmptyWorkspace";
 import { createHostedUpsellOffline } from "./features/servers/hosted-server-upsell-controller";
@@ -223,10 +224,11 @@ export function WorkspaceShell(props: {
   const sidebarShown = () => !secondaryWindow && !fullScreenServer();
   const topRowControls = () => {
     const server = activeServer();
+    const topRowShown = sidebarShown() && !layout.narrowWindow();
     return {
-      history: sidebarShown(),
-      toggle: sidebarShown(),
-      update: sidebarShown() && server !== undefined && serverUpdateBadge(server.id) !== null,
+      history: topRowShown,
+      toggle: topRowShown,
+      update: topRowShown && server !== undefined && serverUpdateBadge(server.id) !== null,
     };
   };
   const blockedRemoteServer = createMemo(() => {
@@ -425,7 +427,8 @@ export function WorkspaceShell(props: {
         return true;
       },
       toggleSidebar: () => {
-        if (layout.sidebarClosed()) layout.expandSidebar();
+        if (layout.narrowWindow()) windowPage.toggleAgentList();
+        else if (layout.sidebarClosed()) layout.expandSidebar();
         else layout.setSidebarClosed(true);
         return true;
       },
@@ -434,6 +437,7 @@ export function WorkspaceShell(props: {
         return true;
       },
     });
+    createScreenShortcutTakenToast({ openSettings: () => settings.openAppSettings(undefined, "keyboard") });
     createHostRestartToasts(() => remoteHosts().filter((host) => !followsServerUpdate(host.id)));
     createRoutineTimezonePrompt(() => desktopRoutineZoneTargets(servers()));
   }
@@ -443,6 +447,10 @@ export function WorkspaceShell(props: {
     if (emailWindow) return "app-frame-email-window";
     if (dashboardWindow) return "app-frame-dashboard-window";
     return windowAgentDock() ? "app-frame-agent-dock" : undefined;
+  };
+  const frameNarrowPane = () => {
+    if (secondaryWindow) return undefined;
+    return windowPage.page() === "agents" ? layout.narrowPane() : "conversation";
   };
 
   return (
@@ -454,6 +462,8 @@ export function WorkspaceShell(props: {
           class={frameClass()}
           empty={emptyWorkspace() ? <WorkspaceServerChoices /> : undefined}
           compact={layout.leftPanelCompact()}
+          narrowPane={frameNarrowPane()}
+          narrowEdge={!secondaryWindow}
           initialLoading={!serversLoaded() || (!scope.connection.synced && !savedWorkspaceShown())}
           connection={
             <>

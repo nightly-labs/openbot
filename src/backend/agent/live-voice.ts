@@ -132,6 +132,7 @@ export interface LiveVoiceReply {
 export interface LiveVoiceOwner {
   readonly memberId: string;
   readonly sender: ConversationMessageSender | undefined;
+  readonly privileged: boolean;
 }
 
 interface LiveVoiceLine {
@@ -153,6 +154,7 @@ export interface LiveVoiceHooks {
     agentId: string,
     relayed: LiveVoiceRelayed,
     sender: ConversationMessageSender | undefined,
+    privileged: boolean,
   ): Effect.Effect<string, { readonly cause: unknown }>;
   reply(agentId: string, deliveryId: string): LiveVoiceReply | null;
   turn(deliveryId: string): string | null;
@@ -480,7 +482,7 @@ export class LiveVoice {
       request: this.#hooks.redactForAgent(request),
       heard: heard.map(({ role, text }) => ({ role, text: this.#hooks.redactForAgent(text) })),
     };
-    yield* this.#hooks.send(session.agentId, relayed, session.owner?.sender).pipe(
+    yield* this.#hooks.send(session.agentId, relayed, session.owner?.sender, session.owner?.privileged ?? true).pipe(
       Effect.match({
         onFailure: (failure) => {
           if (partial && pending) {

@@ -462,7 +462,12 @@ try {
       const findDeliveriesByTurn = mailbox.findDeliveriesByTurn.bind(mailbox);
       let armed = true;
       mailbox.findDeliveriesByTurn = (agentId, turnId) => {
-        if (armed && agentId === target.agentId && turnId === target.turnId) {
+        if (
+          armed &&
+          agentId === target.agentId &&
+          turnId === target.turnId &&
+          second.agents.earliestRunningTurnStartedAt() === null
+        ) {
           armed = false;
           throw injected("turn completion");
         }

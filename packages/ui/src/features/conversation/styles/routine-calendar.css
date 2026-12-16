@@ -685,7 +685,7 @@
   clip-path: inset(-0.4em -0.2em -0.4em 100%);
 }
 
-:dir(rtl) .routine-planner-nav :is(svg[class~="lucide-chevron-left"], svg[class~="lucide-chevron-right"]) {
+:dir(rtl) .routine-planner-nav :is(svg[class~="openbot-icon-chevron-left"], svg[class~="openbot-icon-chevron-right"]) {
   transform: scaleX(-1);
 }
 

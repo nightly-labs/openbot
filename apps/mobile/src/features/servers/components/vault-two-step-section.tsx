@@ -1,7 +1,6 @@
 import type { VaultLoginSummary } from "@openbot/contracts/ipc";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
-import ShieldCheck from "lucide-react-native/icons/shield-check";
 import { useEffect } from "react";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -15,6 +14,7 @@ import {
 } from "@/features/servers/model/vault-two-step";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { useText } from "@/shared/lib/text";
+import { ShieldCheck } from "@/shared/ui/icons";
 
 function twoStepSite(website: string, theSite: string): string {
   return website.trim() ? vaultLoginTitle({ website }) : theSite;

@@ -400,11 +400,14 @@ export const messages = {
   "connector.whatsapp.groupsNoMatch": "ไม่มีกลุ่มชื่อนี้",
   "connector.whatsapp.groupAdded": "เพิ่มแล้ว",
   "connector.whatsapp.requestsTitle": "คำขอสำหรับ {number}",
-  "connector.whatsapp.requestsDescription": "ผู้คนเหล่านี้เขียนถึงหมายเลขและได้รับโค้ด อนุมัติเฉพาะคนที่ให้โค้ดเดียวกันนี้กับคุณ",
+  "connector.whatsapp.requestsDescription":
+    "ผู้คนเหล่านี้เขียนถึงหมายเลขและได้รับโค้ด อนุมัติเฉพาะคนที่ให้โค้ดเดียวกันนี้กับคุณ หากปฏิเสธคำขอ บุคคลนั้นสามารถเขียนมาอีกครั้งเพื่อรับโค้ดใหม่",
   "connector.whatsapp.requestsEmpty": "ไม่มีคำขอ",
   "connector.whatsapp.requestDetail": "โค้ด {code} · {number}",
   "connector.whatsapp.approve": "อนุมัติ",
   "connector.whatsapp.deny": "ปฏิเสธ",
+  "connector.whatsapp.deniedToast": "ปฏิเสธคำขอของ {name} แล้ว",
+  "connector.whatsapp.deniedToastDetail": "หากบุคคลนี้เขียนมาอีกครั้ง คำขอใหม่จะแสดงที่นี่",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "แชร์ห้องนิรภัย 1Password เฉพาะกับ OpenBot ผ่านบัญชีบริการ เพื่อให้เอเจนต์ลงชื่อเข้าใช้เว็บไซต์ในเบราว์เซอร์ OpenBot ได้",

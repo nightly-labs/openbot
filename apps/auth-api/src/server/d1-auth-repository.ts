@@ -4,14 +4,19 @@ import { Context, Duration, Effect, Fiber, Layer, Option, Result, Schema } from 
 import {
   boundRemoteSessions,
   type EndedRemoteSession,
+  endRemoteSessionsOnHost,
   endRemoteSessionsStatement,
   missedRemoteSessionEndsStatement,
   openRemoteSessionsStatement,
+  REVOKED_ACCOUNT_SESSIONS_SQL,
   type RemoteSessionEndPush,
   type RevokeBatchRow,
+  type RevokedAccountSession,
+  revokedAccountRemoteSessions,
 } from "./auth-event-push";
 import { sha256 } from "./crypto";
 import { d1Wrote, primaryD1, replicaD1 } from "./observed-d1";
+import { RequestSessionOwners } from "./request-session-owners";
 import type { CachedSession, SessionCache, SessionCacheKey, SessionCacheSubject } from "./session-cache";
 import {
   rememberSessionTokenOwner,
@@ -23,6 +28,7 @@ import { laterUtcDay, SESSION_ACTIVITY_UPDATE_INTERVAL_MS, SESSION_IDLE_TIMEOUT_
 import type { SessionActivity, SessionTruth, SessionTruthValid } from "./session-truth";
 import { SigninStore } from "./signin-d1";
 import type {
+  AnalyticsSetting,
   AuthRepository,
   AuthUser,
   EmailChallengeRecord,
@@ -140,7 +146,8 @@ export const DELETE_ACCOUNT_ACTIVE_DAYS_SQL = "DELETE FROM account_active_days W
 
 export const CLOSE_ACCOUNT_USER_SQL = `UPDATE users
   SET email = ?3, identity_key = ?4, name = NULL, avatar_url = NULL, chat_color = NULL, analytics_enabled = 0,
-      deletion_scheduled_at = NULL, deletion_lease_until = NULL, deletion_attempts = 0, deleted_at = ?2, updated_at = ?2
+      analytics_region_default = NULL, deletion_scheduled_at = NULL, deletion_lease_until = NULL, deletion_attempts = 0,
+      deleted_at = ?2, updated_at = ?2
   WHERE id = ?1 AND deleted_at IS NULL AND deletion_scheduled_at IS NOT NULL`;
 
 export const STOP_CLOSED_ACCOUNT_EVENTS_SQL = `UPDATE billing_analytics_events
@@ -304,14 +311,46 @@ export class D1AuthRepository implements AuthRepository {
     );
   });
 
+  #endsRemoteSessions(): boolean {
+    return this.#remoteSessionEnds !== null || this.#hostTruth !== null;
+  }
+
+  readonly #revokeThenEndOnHost = Effect.fn("D1AuthRepository.revokeThenEndOnHost")(function* (
+    this: D1AuthRepository,
+    hosts: D1Database,
+    revoke: D1PreparedStatement,
+    now: number,
+  ): Effect.fn.Return<readonly RevokeBatchRow[], AuthStoreError, AuthDatabase> {
+    const database = yield* AuthDatabase;
+    const revoked = (yield* storeCall(() => revoke.all<RevokeBatchRow>())).results ?? [];
+    const ids = revoked.flatMap((row) => (row.id ? [row.id] : []));
+    if (ids.length === 0) return revoked;
+    const sessions = yield* storeCall(() =>
+      primaryD1(database).prepare(REVOKED_ACCOUNT_SESSIONS_SQL).bind(JSON.stringify(ids)).all<RevokedAccountSession>(),
+    );
+    yield* endRemoteSessionsOnHost(
+      hosts,
+      this.#remoteSessionEnds,
+      revokedAccountRemoteSessions(sessions.results ?? []),
+      now,
+    ).pipe(
+      Effect.catch(() =>
+        Effect.sync(() => console.warn("Host remote session end failed after account session revoke.")),
+      ),
+    );
+    return revoked;
+  });
+
   readonly #revokeEndingRemoteSessions = Effect.fn("D1AuthRepository.revokeEndingRemoteSessions")(function* (
     this: D1AuthRepository,
-    push: RemoteSessionEndPush,
     revoke: D1PreparedStatement,
     revoking: string,
     binds: readonly (string | number)[],
     now: number,
   ): Effect.fn.Return<readonly RevokeBatchRow[], AuthStoreError, AuthDatabase> {
+    if (this.#hostTruth) return yield* this.#revokeThenEndOnHost(this.#hostTruth, revoke, now);
+    const push = this.#remoteSessionEnds;
+    if (!push) return (yield* storeCall(() => revoke.all<RevokeBatchRow>())).results ?? [];
     const database = yield* AuthDatabase;
     const scope = boundRemoteSessions(revoking, binds);
     const open = yield* storeCall(() =>
@@ -464,11 +503,13 @@ export class D1AuthRepository implements AuthRepository {
         now,
         createdAt: owner.createdAt,
         changedSince: cache && mark !== null ? (at) => cache.changedAfter(sessionId, userId, at) : () => false,
+        shared: cache !== null && mark !== null,
       }),
     );
     if (Result.isFailure(answered)) return yield* this.#recentAnswer(locator, cache, now);
     const valid = answered.success;
     if (!valid) return null;
+    if ("tokenHash" in locator) (yield* RequestSessionOwners)?.set(locator.tokenHash, userId);
     if (this.#activity) this.#activity({ kind: "auth", userId, sessionId, lastUsedAt: valid.usedAt, now });
     else truth.touched({ userId, sessionId, lastUsedAt: valid.usedAt, now });
     const session: CachedSession = {
@@ -477,7 +518,10 @@ export class D1AuthRepository implements AuthRepository {
       expiresAt: valid.expiresAt,
       mobile: valid.mobile,
     };
-    if (cache) yield* cache.store(sessionCacheKey(locator), session, mark ?? 0, now);
+    if (cache) {
+      yield* cache.store(sessionCacheKey(locator), session, mark ?? 0, now);
+      if ("tokenHash" in locator) yield* cache.store(`session:${sessionId}`, session, mark ?? 0, now);
+    }
     return session;
   });
 
@@ -726,9 +770,8 @@ export class D1AuthRepository implements AuthRepository {
       const revoke = database
         .prepare("UPDATE auth_sessions SET revoked_at = ? WHERE token_hash = ? RETURNING id, user_id")
         .bind(now, tokenHash);
-      const push = this.#remoteSessionEnds;
-      const revoked = push
-        ? revokedSessionUsers(yield* this.#revokeEndingRemoteSessions(push, revoke, "token_hash = ?", [tokenHash], now))
+      const revoked = this.#endsRemoteSessions()
+        ? revokedSessionUsers(yield* this.#revokeEndingRemoteSessions(revoke, "token_hash = ?", [tokenHash], now))
         : (yield* storeCall(() => revoke.all<{ id: string; user_id: string }>())).results;
       yield* this.#truthChanged(
         revoked.map((row) => row.user_id),
@@ -763,11 +806,9 @@ export class D1AuthRepository implements AuthRepository {
          RETURNING id, user_id`,
         )
         .bind(now, tokenHash);
-      const push = this.#remoteSessionEnds;
-      const result = push
+      const result = this.#endsRemoteSessions()
         ? (revokedSessionUsers(
             yield* this.#revokeEndingRemoteSessions(
-              push,
               revoke,
               "token_hash = ? AND id IN (SELECT session_id FROM mobile_auth_sessions)",
               [tokenHash],
@@ -838,6 +879,48 @@ export class D1AuthRepository implements AuthRepository {
         yield* storeCall(() => database.prepare(DELETE_ACCOUNT_ACTIVE_DAYS_SQL).bind(userId).run());
       }
       return mapUser(row);
+    },
+    (operation) => operation.pipe(Effect.provide(this.#layer)),
+  ).bind(this);
+
+  readonly readUserAnalytics = Effect.fn("D1AuthRepository.readUserAnalytics")(
+    function* (
+      this: D1AuthRepository,
+      userId: string,
+    ): Effect.fn.Return<AnalyticsSetting | null, AuthStoreError, AuthDatabase> {
+      const database = yield* AuthDatabase;
+      const row = yield* storeCall(() =>
+        database
+          .prepare("SELECT analytics_enabled, analytics_region_default FROM users WHERE id = ? AND deleted_at IS NULL")
+          .bind(userId)
+          .first<{ analytics_enabled: number | null; analytics_region_default: number | null }>(),
+      );
+      if (!row) return null;
+      return {
+        enabled: row.analytics_enabled === null ? null : row.analytics_enabled === 1,
+        regionDefault: row.analytics_region_default === null ? null : row.analytics_region_default === 1,
+      };
+    },
+    (operation) => operation.pipe(Effect.provide(this.#layer)),
+  ).bind(this);
+
+  readonly recordUserAnalyticsRegion = Effect.fn("D1AuthRepository.recordUserAnalyticsRegion")(
+    function* (
+      this: D1AuthRepository,
+      userId: string,
+      onByDefault: boolean,
+    ): Effect.fn.Return<void, AuthStoreError, AuthDatabase> {
+      const database = yield* AuthDatabase;
+      const value = onByDefault ? 1 : 0;
+      yield* storeCall(() =>
+        database
+          .prepare(
+            `UPDATE users SET analytics_region_default = ?
+         WHERE id = ? AND deleted_at IS NULL AND analytics_region_default IS NOT ?`,
+          )
+          .bind(value, userId, value)
+          .run(),
+      );
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -1245,25 +1328,27 @@ export class D1AuthRepository implements AuthRepository {
       input: { userId: string; hostId: string; now: number },
     ): Effect.fn.Return<void, AuthStoreError, AuthDatabase> {
       const database = yield* AuthDatabase;
-      const [revoked] = yield* storeCall(() =>
-        database.batch<{ id: string }>([
-          database
-            .prepare(
-              `UPDATE auth_sessions SET revoked_at = ?
+      const [revoked] = this.#hostTruth
+        ? [yield* this.#revokeMobileConnectLinkOnHost(this.#hostTruth, input)]
+        : yield* storeCall(() =>
+            database.batch<{ id: string }>([
+              database
+                .prepare(
+                  `UPDATE auth_sessions SET revoked_at = ?
            WHERE user_id = ? AND revoked_at IS NULL
              AND id IN (
                SELECT session_id FROM mobile_auth_sessions WHERE user_id = ? AND connect_link_host_id = ?
              )
            RETURNING id`,
-            )
-            .bind(input.now, input.userId, input.userId, input.hostId),
-          database
-            .prepare(
-              "UPDATE mobile_connect_links SET revoked_at = ? WHERE user_id = ? AND host_id = ? AND revoked_at IS NULL",
-            )
-            .bind(input.now, input.userId, input.hostId),
-        ]),
-      );
+                )
+                .bind(input.now, input.userId, input.userId, input.hostId),
+              database
+                .prepare(
+                  "UPDATE mobile_connect_links SET revoked_at = ? WHERE user_id = ? AND host_id = ? AND revoked_at IS NULL",
+                )
+                .bind(input.now, input.userId, input.hostId),
+            ]),
+          );
       if ((revoked?.results.length ?? 0) > 0) yield* this.#truthChanged([input.userId], input.now);
       yield* this.#sessionsChanged(
         { subjects: (revoked?.results ?? []).map((row): SessionCacheSubject => `session:${row.id}`) },
@@ -1272,6 +1357,34 @@ export class D1AuthRepository implements AuthRepository {
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
+
+  readonly #revokeMobileConnectLinkOnHost = Effect.fn("D1AuthRepository.revokeMobileConnectLinkOnHost")(function* (
+    hosts: D1Database,
+    input: { userId: string; hostId: string; now: number },
+  ): Effect.fn.Return<D1Result<{ id: string }>, AuthStoreError, AuthDatabase> {
+    const database = yield* AuthDatabase;
+    yield* storeCall(() =>
+      hosts
+        .prepare(
+          "UPDATE mobile_connect_links SET revoked_at = ? WHERE user_id = ? AND host_id = ? AND revoked_at IS NULL",
+        )
+        .bind(input.now, input.userId, input.hostId)
+        .run(),
+    );
+    return yield* storeCall(() =>
+      database
+        .prepare(
+          `UPDATE auth_sessions SET revoked_at = ?
+           WHERE user_id = ? AND revoked_at IS NULL
+             AND id IN (
+               SELECT session_id FROM mobile_auth_sessions WHERE user_id = ? AND connect_link_host_id = ?
+             )
+           RETURNING id`,
+        )
+        .bind(input.now, input.userId, input.userId, input.hostId)
+        .all<{ id: string }>(),
+    );
+  });
 
   readonly redeemMobileConnectLink = Effect.fn("D1AuthRepository.redeemMobileConnectLink")(
     function* (
@@ -1317,6 +1430,9 @@ export class D1AuthRepository implements AuthRepository {
             }
           : null;
       if (!binding || !(yield* hostBindingMatches(binding))) return null;
+      if (this.#hostTruth && link) {
+        return yield* this.#redeemMobileConnectLinkOnHost(this.#hostTruth, input, link.desktop_session_id, binding);
+      }
       const tokenHash = yield* storeHash(input.session.token);
       const [created, registered, , , used] = yield* storeCall(() =>
         database.batch([
@@ -1358,6 +1474,108 @@ export class D1AuthRepository implements AuthRepository {
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
+
+  readonly #redeemMobileConnectLinkOnHost = Effect.fn("D1AuthRepository.redeemMobileConnectLinkOnHost")(function* (
+    this: D1AuthRepository,
+    hosts: D1Database,
+    input: {
+      linkHash: string;
+      now: number;
+      session: { id: string; token: string; expiresAt: number };
+      device: MobileAuthDeviceIdentity;
+    },
+    desktopSessionId: string,
+    binding: HostBindingRow,
+  ): Effect.fn.Return<MobileAuthSessionResult | null, AuthStoreError, AuthDatabase> {
+    const database = yield* AuthDatabase;
+    const tokenHash = yield* storeHash(input.session.token);
+    const [register] = mobileSessionStatements(database, input, binding.host_id);
+    if (!register) return null;
+    const [pending, registered] = yield* storeCall(() =>
+      database.batch([
+        database
+          .prepare(
+            `INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at)
+             SELECT ?, user_id, ?, ?, ?, ?
+             FROM auth_sessions
+             WHERE id = ? AND user_id = ? AND revoked_at IS NULL AND expires_at > ? AND last_used_at > ?`,
+          )
+          .bind(
+            input.session.id,
+            tokenHash,
+            input.now,
+            input.now,
+            input.now,
+            desktopSessionId,
+            binding.user_id,
+            input.now,
+            input.now - SESSION_IDLE_TIMEOUT_MS,
+          ),
+        register,
+        sessionDirectoryEntry(database, "auth", tokenHash),
+      ]),
+    );
+    if (pending?.meta.changes !== 1 || registered?.meta.changes !== 1) return null;
+    const used = yield* storeCall(() =>
+      hosts
+        .prepare(
+          `UPDATE mobile_connect_links SET last_used_at = ?, use_count = use_count + 1
+           WHERE link_hash = ? AND user_id = ? AND revoked_at IS NULL
+             AND EXISTS (
+               SELECT 1 FROM remote_hosts h
+               WHERE h.host_id = mobile_connect_links.host_id
+                 AND h.owner_user_id = mobile_connect_links.user_id AND h.device_public_key = ?
+             )`,
+        )
+        .bind(input.now, input.linkHash, binding.user_id, binding.device_public_key)
+        .run(),
+    );
+    if (!d1Wrote(used)) return null;
+    const [activated] = yield* storeCall(() =>
+      database.batch([
+        database
+          .prepare(
+            `UPDATE auth_sessions SET expires_at = ?, last_used_at = ?
+             WHERE id = ? AND user_id = ? AND revoked_at IS NULL AND expires_at = ?
+               AND EXISTS (
+                 SELECT 1 FROM mobile_auth_sessions m WHERE m.session_id = auth_sessions.id AND m.connect_link_host_id = ?
+               )
+               AND EXISTS (
+                 SELECT 1 FROM auth_sessions d
+                 WHERE d.id = ? AND d.user_id = auth_sessions.user_id AND d.revoked_at IS NULL AND d.expires_at > ?
+               )`,
+          )
+          .bind(
+            input.session.expiresAt,
+            input.now,
+            input.session.id,
+            binding.user_id,
+            input.now,
+            binding.host_id,
+            desktopSessionId,
+            input.now,
+          ),
+        database
+          .prepare(
+            `UPDATE auth_sessions SET revoked_at = ?
+             WHERE id <> ? AND revoked_at IS NULL
+               AND id IN (SELECT session_id FROM mobile_auth_sessions WHERE user_id = ? AND device_id = ?)
+               AND EXISTS (SELECT 1 FROM auth_sessions a WHERE a.id = ? AND a.revoked_at IS NULL AND a.expires_at > ?)`,
+          )
+          .bind(input.now, input.session.id, binding.user_id, input.device.id, input.session.id, input.now),
+        database
+          .prepare(
+            `DELETE FROM mobile_auth_sessions
+             WHERE session_id <> ? AND user_id = ? AND device_id = ?
+               AND EXISTS (SELECT 1 FROM auth_sessions a WHERE a.id = ? AND a.revoked_at IS NULL AND a.expires_at > ?)`,
+          )
+          .bind(input.session.id, binding.user_id, input.device.id, input.session.id, input.now),
+      ]),
+    );
+    yield* this.#truthChanged([binding.user_id], input.now);
+    if (activated?.meta.changes !== 1) return null;
+    return yield* this.#mobileSessionResult(input, binding);
+  });
 
   readonly #mobileSessionResult = Effect.fn("D1AuthRepository.mobileSessionResult")(function* (
     this: D1AuthRepository,
@@ -1539,10 +1757,9 @@ export class D1AuthRepository implements AuthRepository {
           "UPDATE auth_sessions SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL RETURNING id",
         )
         .bind(now, sessionId, userId);
-      const push = this.#remoteSessionEnds;
-      const result = push
+      const result = this.#endsRemoteSessions()
         ? (revokedSessionIds(
-            yield* this.#revokeEndingRemoteSessions(push, revoke, "id = ? AND user_id = ?", [sessionId, userId], now),
+            yield* this.#revokeEndingRemoteSessions(revoke, "id = ? AND user_id = ?", [sessionId, userId], now),
           )[0] ?? null)
         : yield* storeCall(() => revoke.first<{ id: string }>());
       if (result) {
@@ -1561,21 +1778,33 @@ export class D1AuthRepository implements AuthRepository {
       now: number,
     ): Effect.fn.Return<void, AuthStoreError, AuthDatabase> {
       const database = yield* AuthDatabase;
+      const hosts = this.#hostTruth;
+      if (hosts) {
+        yield* storeCall(() =>
+          hosts
+            .prepare("UPDATE mobile_connect_links SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL")
+            .bind(now, userId)
+            .run(),
+        );
+      }
       const revoke = database
         .prepare("UPDATE auth_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL RETURNING id")
         .bind(now, userId);
-      const push = this.#remoteSessionEnds;
-      const revoked = push
-        ? revokedSessionIds(yield* this.#revokeEndingRemoteSessions(push, revoke, "user_id = ?", [userId], now))
+      const revoked = this.#endsRemoteSessions()
+        ? revokedSessionIds(yield* this.#revokeEndingRemoteSessions(revoke, "user_id = ?", [userId], now))
         : ((yield* storeCall(() => revoke.all<{ id: string }>())).results ?? []);
       yield* storeCall(() =>
         database.batch([
           database
             .prepare("UPDATE watch_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL")
             .bind(now, userId),
-          database
-            .prepare("UPDATE mobile_connect_links SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL")
-            .bind(now, userId),
+          ...(hosts
+            ? []
+            : [
+                database
+                  .prepare("UPDATE mobile_connect_links SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL")
+                  .bind(now, userId),
+              ]),
           database.prepare("DELETE FROM company_sign_in_identities WHERE user_id = ?").bind(userId),
           database.prepare(DELETE_ACCOUNT_ACTIVE_DAYS_SQL).bind(userId),
           database.prepare(STOP_CLOSED_ACCOUNT_EVENTS_SQL).bind(userId, now),
@@ -1607,11 +1836,9 @@ export class D1AuthRepository implements AuthRepository {
          RETURNING id`,
         )
         .bind(now, sessionId, userId);
-      const push = this.#remoteSessionEnds;
-      const result = push
+      const result = this.#endsRemoteSessions()
         ? (revokedSessionIds(
             yield* this.#revokeEndingRemoteSessions(
-              push,
               revoke,
               "id = ? AND user_id = ? AND id IN (SELECT session_id FROM mobile_auth_sessions)",
               [sessionId, userId],

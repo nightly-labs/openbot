@@ -7,6 +7,7 @@ import {
   nearSignAction,
   parseNearSignFragment,
 } from "../../lib/near-sign-request";
+import { LandingIcon } from "../landing/LandingIcon";
 import { Button } from "../ui/button";
 import type { NearSignText } from "./page-text";
 import { TransactionalPage } from "./TransactionalPage";
@@ -125,10 +126,10 @@ export function NearSignView(props: {
                 <button
                   type="button"
                   class="landing-button landing-button-primary landing-button-lg"
-                  data-icon="arrow-right"
                   disabled={props.state.step === "working"}
                   onClick={() => props.onStart(current())}
                 >
+                  <LandingIcon name="arrow-right" />
                   {failure() ? props.text.tryAgain : actionLabel(props.text, current())}
                 </button>
               </div>

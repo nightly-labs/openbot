@@ -153,6 +153,15 @@ function isCodexRefusedAudio(provider: AgentProvider, message: string): boolean 
   return provider === "codex" && /\bAudio input is not (?:available|supported)\b/i.test(message);
 }
 
+function isCodexUnreadableAudio(provider: AgentProvider, message: string): boolean {
+  return (
+    provider === "codex" &&
+    /\b(?:couldn['’]?t|could not|can(?:not|['’]?t)|unable to) (?:read|process|decode) (?:the |this )?audio input\b/i.test(
+      message,
+    )
+  );
+}
+
 function isRejectedOpenCodeRequest(provider: AgentProvider, message: string): boolean {
   return (
     provider === "opencode" &&
@@ -291,6 +300,7 @@ export function refusedSessionFailure(
   if (isCodexBareBadRequest(provider, message))
     return sourceText("error.provider.codexRequestRefused", { provider: providerLabel(provider) });
   if (isCodexRefusedAudio(provider, message)) return sourceText("error.provider.codexAudioRefused");
+  if (isCodexUnreadableAudio(provider, message)) return sourceText("error.provider.codexAudioUnreadable");
   if (isImageTooSmallDiagnostic(message))
     return sourceText("error.provider.imageTooSmall", { provider: providerLabel(provider) });
   if (isImageTooLargeDiagnostic(message))
@@ -520,6 +530,13 @@ export function openBotTool(item: ThreadItem): string | null {
   return item.type === "dynamicToolCall" || item.type === "mcpToolCall" ? getString(item, "tool") : null;
 }
 
+const TOOL_LOADING_NAMES: ReadonlySet<string> = new Set(["toolsearch", "tool_search", "tool_describe"]);
+
+function isToolLoading(item: ThreadItem, openBot: string | null): boolean {
+  const name = (getString(item, "name") ?? getString(item, "tool") ?? "").toLowerCase();
+  return TOOL_LOADING_NAMES.has(name) || (openBot !== null && TOOL_LOADING_NAMES.has(openBot));
+}
+
 function browserTool(item: ThreadItem): string | null {
   const bridged = bridgedTool(item);
   if (bridged) return bridged.namespace === OPENBOT_BROWSER_NAMESPACE ? bridged.tool : null;
@@ -739,6 +756,9 @@ export function toolProgressText(item: ThreadItem, completed: boolean): string |
   if (description) return redactText(description);
   const label = completed ? null : stepLabel(item);
   if (label) return label;
+  if (isToolLoading(item, openBot)) {
+    return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.toolStepWorking");
+  }
   if (/(search|browser|fetch|navigate|open_url|web)/u.test(descriptor)) {
     return completed ? sourceText("status.agent.sourcesReviewing") : sourceText("status.agent.sourcesSearching");
   }

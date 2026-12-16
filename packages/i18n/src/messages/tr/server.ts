@@ -372,6 +372,10 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "CRM sayfasını sahiplere ve yöneticilere gösterin, ajanların CRM'i okumasına izin verin ve Stripe'ı eşitleyin. Kapattığınızda veriler kalır.",
+  "server.settings.backgroundCompaction": "Arka planda sıkıştırma",
+  "server.settings.backgroundCompactionDescription":
+    "Claude ve Pi ajanları çalışırken bir sıkıştırma hazırlar, böylece uzun bir sohbet bunu beklemez. Hazırlanan her sıkıştırma bir model çağrısı daha demektir.",
+  "server.settings.backgroundCompactionLoadFailed": "Bu sunucunun arka planda sıkıştırma ayarı yüklenemedi.",
   "server.settings.email": "E-posta",
   "server.settings.emailDescription":
     "E-posta sayfasını tüm üyelere gösterin ve posta kutularında yeni postaları denetleyin. Kapattığınızda hesaplar kalır.",
@@ -712,7 +716,7 @@ export const messages = {
   "server.update.path.container":
     "Docker ana makinesinde yeni OpenBot görüntüsünü çekin ve kapsayıcıyı aynı veri birimleriyle yeniden oluşturun. Önce etkin çalışmanın bitmesini bekleyin. Verilerinizi korumak için mevcut birimleri saklayın.",
   "server.update.path.manual":
-    "Bu kurulum kendini değiştiremez. Ana makine yöneticisinden uyumlu sürümü github.com/nightly-labs/openbot/releases adresinden yüklemesini isteyin. Mevcut OpenBot verilerini saklayın.",
+    "Bu kurulum kendini değiştiremez. Ana makine yöneticisinden uyumlu sürümü github.com/openbot-hub/openbot/releases adresinden yüklemesini isteyin. Mevcut OpenBot verilerini saklayın.",
   "server.update.path.unavailable":
     "Bu bir geliştirme derlemesidir. Güncellemeleri denetlemek için yüklü bir OpenBot sürümü kullanın.",
   "server.update.check": "Güncellemeleri denetle",
@@ -864,6 +868,8 @@ export const messages = {
   "server.settings.computerAccess": "Bu bilgisayarı ajanlarla paylaş",
   "server.settings.computerAccessDescription":
     "Böylece bu sunucudaki ajanlar, siz istediğinizde bu bilgisayarda komut çalıştırabilir, dosya okuyup yazabilir, sayfa açabilir ve ekran görüntüsü alabilir. Bunu yalnızca kendi mesajlarınız kullanabilir ve yalnızca OpenBot burada açıkken.",
+  "server.settings.computerAccessComputerUseDescription":
+    "Bu sunucudaki ajanlar, siz istediğinizde bu bilgisayarda komut çalıştırabilir, dosya okuyup yazabilir, sayfa açabilir, ekran görüntüsü alabilir ve Computer Use ile uygulamalarınızı fare ve klavyeyle kullanabilir. Bunu yalnızca kendi mesajlarınız kullanabilir ve yalnızca OpenBot burada açıkken.",
   "server.settings.computerAccessMode": "Onay",
   "server.settings.computerAccessAsk": "Her seferinde sor",
   "server.settings.computerAccessFull": "Tam erişim",
@@ -882,6 +888,8 @@ export const messages = {
   "server.computer.approve.open": "{target} öğesini aç",
   "server.computer.approve.screenshot": "Ana ekranın ekran görüntüsünü al",
   "server.computer.approve.rename": "Bu bilgisayarın adını {name} olarak değiştir",
+  "server.computer.approve.computerUse":
+    "Bu bilgisayarın faresini, klavyesini ve ekranını kullan: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "Geri çevir",
   "server.computer.approve.allow": "Kabul et",
   "server.computer.approve.always": "Bu ajana her zaman izin ver",

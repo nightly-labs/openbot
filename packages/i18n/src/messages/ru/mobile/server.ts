@@ -150,6 +150,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "На этом сервере: {amount}",
   "mobile.server.drawer.credits.label": "Кредиты: ваши {personal}, сервер {name}: {server}",
   "mobile.server.drawer.credits.labelPersonal": "Кредиты: ваши {personal}",
+  "mobile.server.drawer.credits.labelServer": "Кредиты: сервер {name}: {server}",
   "mobile.server.drawer.credits.hint": "Открывает ваши кредиты и кредиты ваших серверов",
   "mobile.server.drawer.close": "Скрыть панель серверов",
   "mobile.server.invite.noExpiry": "{role} · Без срока действия",
@@ -337,15 +338,8 @@ export const messages = {
   "mobile.server.routines.status.failed": "Сбой",
   "mobile.server.routines.status.completed": "Выполнена",
   "mobile.server.threads.unsupported": "Этот хост не поддерживает ветки. Обновите OpenBot на хосте.",
-  "mobile.server.threads.ask": "Что нужно сделать?",
-  "mobile.server.threads.chooseAgent": "Начать ветку с",
   "mobile.server.threads.agentLabel": "Начать ветку с {name}",
-  "mobile.server.threads.start": "Начать ветку",
   "mobile.server.threads.section.needsYou": "Ждёт вас",
-  "mobile.server.threads.section.working": "Работает",
-  "mobile.server.threads.section.waiting": "Ожидает",
-  "mobile.server.threads.section.unread": "Непрочитанные",
-  "mobile.server.threads.section.read": "Прочитанные",
   "mobile.server.threads.section.closed": "В архиве",
   "mobile.server.threads.showAll": { one: "Показать все ({count})", other: "Показать все ({count})" },
   "mobile.server.drawer.threadsUnread": {
@@ -361,6 +355,21 @@ export const messages = {
     other: "{count} в работе",
   },
   "mobile.server.threads.new": "Новая ветка",
+  "mobile.server.threads.newReplies": {
+    one: "{count} новый ответ",
+    few: "{count} новых ответа",
+    many: "{count} новых ответов",
+    other: "{count} нового ответа",
+  },
+  "mobile.server.threads.more": { one: "Ещё {count}", few: "Ещё {count}", many: "Ещё {count}", other: "Ещё {count}" },
+  "mobile.server.threads.agentSection": {
+    one: "{name}, {count} ветка",
+    few: "{name}, {count} ветки",
+    many: "{name}, {count} веток",
+    other: "{name}, {count} ветки",
+  },
+  "mobile.server.threads.searchAgents": "Поиск агентов",
+  "mobile.server.threads.noAgentMatches": "Нет агентов, подходящих под этот запрос.",
   "mobile.server.threads.agentTitle": "Ветки {name}",
   "mobile.server.threads.rowMetaTime": "{agent} · {status} · {when}",
   "mobile.server.threads.rowMetaTimeOnly": "{status} · {when}",
@@ -369,6 +378,7 @@ export const messages = {
   "mobile.server.threads.state.running": "Работает",
   "mobile.server.threads.state.queued": "Ожидает",
   "mobile.server.threads.state.new": "Не начата",
+  "mobile.server.threads.state.done": "Готово",
   "mobile.server.threads.state.completed": "Есть ответ",
   "mobile.server.threads.state.failed": "Не удалась",
   "mobile.server.threads.state.interrupted": "Остановлена",
@@ -607,7 +617,6 @@ export const messages = {
   "mobile.server.members.removeBody": "Доступ к {server} будет закрыт. Чтобы вернуться, понадобится новое приглашение.",
   "mobile.server.members.expires": "Истекает",
   "mobile.server.members.revokeInvitation": "Отозвать приглашение",
-  "mobile.server.settings.yourRole": "Ваша роль",
   "mobile.server.settings.memberCount": {
     one: "{count} из {limit}",
     few: "{count} из {limit}",
@@ -694,6 +703,7 @@ export const messages = {
     "Сколько веток агентов может выполняться одновременно на этом сервере. Больше веток — больше памяти.",
   "mobile.server.settings.turnLimitAutomatic": "Автоматически ({count})",
   "mobile.server.settings.turnLimitAutomaticUnlimited": "Автоматически (без ограничения)",
+  "mobile.server.settings.turnLimitAutomaticShort": "Автоматически",
   "mobile.server.settings.turnLimitUnlimited": "Без ограничения",
   "mobile.server.settings.turnLimitsLoadFailed": "Не удалось загрузить ограничения веток этого сервера.",
   "mobile.server.settings.turnLimitsSaveFailed": "Не удалось сохранить ограничение веток. Повторите попытку.",
@@ -1321,11 +1331,13 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "Добавлена",
   "mobile.server.connectors.whatsapp.requestsTitle": "Запросы на {number}",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "Эти люди написали на номер и получили код. Одобряйте человека, только если он назвал вам тот же код.",
+    "Эти люди написали на номер и получили код. Одобряйте человека, только если он назвал вам тот же код. Если вы отклоните запрос, человек может написать снова и получить новый код.",
   "mobile.server.connectors.whatsapp.requestsEmpty": "Запросов нет.",
   "mobile.server.connectors.whatsapp.requestDetail": "Код {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "Одобрить",
   "mobile.server.connectors.whatsapp.deny": "Отклонить",
+  "mobile.server.connectors.whatsapp.denied": "Запрос от {name} отклонён",
+  "mobile.server.connectors.whatsapp.deniedDetail": "Если этот человек напишет снова, здесь появится новый запрос.",
   "mobile.server.settings.providers": "Провайдеры",
   "mobile.server.settings.providersConnected": {
     one: "{count} подключён",
@@ -1492,9 +1504,14 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "Когда чат с контекстом от 100K токенов простаивает с кэшем на 1 час, агент сжимает контекст до истечения кэша. Тогда следующее сообщение не читает весь контекст заново без кэша.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "Не удалось загрузить настройку сжатия этого сервера.",
+  "mobile.server.providers.backgroundCompaction": "Фоновое сжатие",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Агенты Claude и Pi готовят сжатие во время работы, поэтому длинный чат его не ждёт. Каждое подготовленное сжатие — это ещё один вызов модели.",
+  "mobile.server.providers.backgroundCompactionLoadFailed":
+    "Не удалось загрузить настройку фонового сжатия этого сервера.",
   "mobile.server.providers.promptSuggestions": "Предлагать следующее сообщение",
   "mobile.server.providers.promptSuggestionsHint":
-    "После ответа Claude или Codex поле ввода показывает предложенное следующее сообщение. Каждая подсказка использует ещё один короткий запрос к модели.",
+    "После ответа агента поле ввода может показать предложенное следующее сообщение. Каждая подсказка использует ещё один короткий запрос к модели.",
   "mobile.server.providers.promptSuggestionsLoadFailed": "Не удалось загрузить настройку подсказок этого сервера.",
   "mobile.server.providers.compactWindow": "Сжимать чаты при",
   "mobile.server.providers.compactWindowHint":
@@ -1695,6 +1712,7 @@ export const messages = {
   "mobile.server.planLimits.resetsAt": "Сброс: {time}",
   "mobile.server.planLimits.empty": "Ни один провайдер ещё не сообщил свои лимиты.",
   "mobile.server.planLimits.notReported": "Нет данных об использовании",
+  "mobile.server.planLimits.readFailed": "Не удалось прочитать данные",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "Лимит",
   "mobile.server.planLimits.window.weekly": "Неделя",
@@ -1743,7 +1761,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "На Docker-хосте скачайте новый образ OpenBot и пересоздайте контейнер с теми же томами данных. Сначала дождитесь окончания текущей работы. Сохраните существующие тома, чтобы не потерять данные.",
   "mobile.server.update.path.manual":
-    "Эта установка не может обновить себя сама. Попросите администратора хоста поставить совместимый релиз с github.com/nightly-labs/openbot/releases. Сохраните существующие данные OpenBot.",
+    "Эта установка не может обновить себя сама. Попросите администратора хоста поставить совместимый релиз с github.com/openbot-hub/openbot/releases. Сохраните существующие данные OpenBot.",
   "mobile.server.update.path.unavailable":
     "Это сборка для разработки. Чтобы проверять обновления, используйте установленный релиз OpenBot.",
   "mobile.server.update.check": "Проверить обновления",
@@ -2219,7 +2237,7 @@ export const messages = {
   "mobile.server.googleApps.limitOn":
     "Когда сервер использует {limit} за месяц, вызовы приложений Google останавливаются до {date}.",
   "mobile.server.googleApps.limitOff":
-    "Без лимита. Вызовы приложений Google используют кредиты сервера, пока они не закончатся.",
+    "Без лимита. Вызовы приложений Google используют кредиты, пока они не закончатся.",
   "mobile.server.googleApps.limitInvalid": "Введите целое число от 0 до {max}.",
   "mobile.server.googleApps.appsSection": "По приложениям",
   "mobile.server.googleApps.app.gmail": "Gmail",

@@ -2,6 +2,7 @@ import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { SLACK_BOT_SCOPES } from "@openbot/contracts/slack-app";
 import { isRawP256PublicKey, sealSlackWorkspaceGrant } from "@openbot/contracts/slack-workspace-grant";
 import { Effect, Schema } from "effect";
+import type { AuthEventOutbox } from "./auth-event-push";
 import { decodeBase64Url, encodeBase64Url, hmacSha256, importHmacSha256Key } from "./crypto";
 import type { RemoteFailure } from "./remote-control-plane";
 import { authEventStatement } from "./remote-control-plane";
@@ -52,7 +53,6 @@ const SlackGrant = Schema.Struct({
 });
 
 export class SlackAppService {
-  readonly #database: D1Database;
   readonly #clientId: string;
   readonly #clientSecret: string;
   readonly #stateSecret: string;
@@ -60,6 +60,7 @@ export class SlackAppService {
   readonly #now: () => number;
   readonly #developmentOrigin: string | null;
   readonly #flushAuthEvents: () => Effect.Effect<void, RemoteFailure>;
+  readonly #routeWrites: { readonly database: D1Database; readonly outbox: AuthEventOutbox };
   readonly #routeCache: SignalRouteCache | null;
 
   constructor(
@@ -73,7 +74,12 @@ export class SlackAppService {
       | "SIGNAL_ROUTE_CACHE"
       | "SIGNAL_ROUTE_CACHE_TTL_S"
     >,
-    options: { fetch?: Fetch; now?: () => number; flushAuthEvents?: () => Effect.Effect<void, RemoteFailure> } = {},
+    options: {
+      fetch?: Fetch;
+      now?: () => number;
+      flushAuthEvents?: () => Effect.Effect<void, RemoteFailure>;
+      hostTruth?: D1Database | null;
+    } = {},
   ) {
     const clientId = bindings.SLACK_CLIENT_ID?.trim();
     const clientSecret = bindings.SLACK_CLIENT_SECRET?.trim();
@@ -81,7 +87,6 @@ export class SlackAppService {
     if (!clientId || !clientSecret || !stateSecret || new TextEncoder().encode(stateSecret).byteLength < 32) {
       throw new SlackAppError(503, "slack_not_configured", "The OpenBot Slack app is not configured.");
     }
-    this.#database = bindings.DB;
     this.#clientId = clientId;
     this.#clientSecret = clientSecret;
     this.#stateSecret = stateSecret;
@@ -89,6 +94,9 @@ export class SlackAppService {
     this.#now = options.now ?? Date.now;
     this.#developmentOrigin = bindings.SLACK_DEV_PUBLIC_ORIGIN?.trim() || null;
     this.#flushAuthEvents = options.flushAuthEvents ?? (() => Effect.void);
+    this.#routeWrites = options.hostTruth
+      ? { database: options.hostTruth, outbox: "host" }
+      : { database: bindings.DB, outbox: "main" };
     this.#routeCache = signalRouteCache(bindings);
   }
 
@@ -111,7 +119,7 @@ export class SlackAppService {
       return yield* new SlackAppError(400, "invalid_slack_request", "The Slack sign-in request is invalid.");
     }
     const host = yield* slackCall(() =>
-      this.#database
+      this.#routeWrites.database
         .prepare("SELECT owner_user_id FROM remote_hosts WHERE host_id = ? LIMIT 1")
         .bind(input.hostId)
         .first<{ owner_user_id: string }>(),
@@ -175,8 +183,8 @@ export class SlackAppService {
       return yield* new SlackAppError(502, "slack_exchange_failed", "Slack did not accept the install.");
     const now = this.#now();
     const [linked] = yield* slackCall(() =>
-      this.#database.batch([
-        this.#database
+      this.#routeWrites.database.batch([
+        this.#routeWrites.database
           .prepare(
             `INSERT INTO slack_workspace_routes (team_id, host_id, account_id, app_id, bot_user_id, connected_at)
            VALUES (?, ?, ?, ?, ?, ?)
@@ -186,13 +194,15 @@ export class SlackAppService {
           )
           .bind(team.id, state.h, state.u, grant.app_id, grant.bot_user_id, now),
         authEventStatement(
-          this.#database,
+          this.#routeWrites.database,
           { type: "slack-route-revoked", appId: grant.app_id, teamId: team.id, through: now - 1 },
           now,
           {
             sql: "EXISTS (SELECT 1 FROM slack_workspace_routes WHERE team_id = ? AND account_id = ? AND connected_at = ?)",
             binds: [team.id, state.u, now],
           },
+          undefined,
+          this.#routeWrites.outbox,
         ),
       ]),
     );

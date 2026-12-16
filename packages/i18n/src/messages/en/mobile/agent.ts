@@ -9,6 +9,7 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.session.unavailable": "Saved value {value} is not available. Select another value or reset it.",
   "mobile.agent.session.pending": "Changes apply on the next turn.",
   "mobile.agent.pin.pin": "Pin",
+  "mobile.agent.pin.pinToTop": "Pin to top",
   "mobile.agent.pin.unpin": "Unpin",
   "mobile.agent.pin.pinInFolder": "Pin in folder",
   "mobile.agent.pin.unpinFromFolder": "Unpin from folder",
@@ -308,6 +309,7 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.runtime.updateToUse": "Update OpenBot to use {name}",
   "mobile.agent.runtime.hostDefault": "Host default",
   "mobile.agent.runtime.provider": "Provider",
+  "mobile.agent.runtime.customProvider": "Custom",
   "mobile.agent.runtime.account": "Account",
   "mobile.agent.runtime.accountNumbered": "Account {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "API key {number}",
@@ -411,6 +413,9 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.browserProfile.movedNote":
     "Site sign-ins stay in the old profile. The agent must sign in to these sites again.",
   "mobile.agent.browserProfile.saveFailed": "OpenBot could not change the browser profile of the agent.",
+  "mobile.agent.emailSend.label": "Send email without asking",
+  "mobile.agent.emailSend.footer":
+    "The agent sends email from your accounts without a confirmation card. You see each sent email in the chat.",
   "mobile.agent.planCard.label": "Show the plan before long tasks",
   "mobile.agent.planCard.footer":
     "Before a long task, the agent shows its plan. It starts after 10 s, or when you press Start.",
@@ -606,6 +611,10 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.add.descriptionLabel": "What should this agent help with?",
   "mobile.agent.add.descriptionPlaceholder": "Plan trips, compare options, or help with everyday work.",
   "mobile.agent.add.nameRequired": "Enter a name for this agent.",
+  "mobile.agent.add.providerSetupTitle": "Set up a provider first",
+  "mobile.agent.add.providerSetupManage": "Open Providers to set it up, then create the agent again.",
+  "mobile.agent.add.providerSetupAsk": "Ask the server owner to set it up, then try again.",
+  "mobile.agent.add.openProviders": "Open Providers",
   "mobile.agent.edit.loading": "Loading agent…",
   "mobile.agent.edit.gone": "This agent is no longer available on this host.",
   "mobile.agent.edit.failed": "OpenBot could not update this agent.",

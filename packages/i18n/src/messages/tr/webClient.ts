@@ -18,9 +18,6 @@ export const messages = {
   "webClient.login.wait": "Başka bir kod istemek için biraz bekleyin.",
   "webClient.login.accountInvalid": "Hesap yanıtı geçersiz.",
   "webClient.login.responseInvalid": "Oturum açma yanıtı geçersiz.",
-  "webClient.pane.navigation": "Çalışma alanında gezinme",
-  "webClient.pane.chat": "Sohbet",
-  "webClient.pane.workspace": "Çalışma alanı",
   "webClient.phoneApp.title": "OpenBot uygulamasını kullanın",
   "webClient.phoneApp.description": "Telefonda OpenBot en iyi uygulamada çalışır. Aynı e-posta ile giriş yapın.",
   "webClient.phoneApp.ios": "iPhone için indir",
@@ -53,6 +50,8 @@ export const messages = {
   "webClient.error.desktopOnly": "Bu işlemi masaüstü uygulamasından yapabilirsiniz.",
   "webClient.voice.notSetUp":
     "Bu sunucuda konuşma tanıma ayarlanmamış. Sahibi veya bir yönetici, Sunucu ayarları → Ajanlar → Konuşma tanıma bölümünden bir model seçebilir.",
+  "webClient.voice.notUnderstood":
+    "OpenBot bu kaydı anlayamadı. Yeniden konuşun. Bu tekrar olursa, bu sunucunun sahibi veya bir yönetici Sunucu ayarları → Ajanlar → Konuşma tanıma bölümünden başka bir model seçebilir.",
   "webClient.settings.preferences.title": "Tercihler",
   "webClient.settings.preferences.description": "OpenBot'un bu tarayıcıdaki dilini ve seslerini seçin.",
   "webClient.error.checkConversation": "Yeniden göndermeden önce konuşmayı denetleyin.",

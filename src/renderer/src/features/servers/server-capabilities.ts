@@ -43,6 +43,7 @@ export function serverSupportsCapability(
       capability === "mcp-accounts-v1" ||
       capability === "mcp-member-access-v1" ||
       capability === "mcp-access-v1" ||
+      capability === "openbot-mcp-v1" ||
       capability === "live-voice-v1" ||
       capability === "sign-in-relay-v1" ||
       capability === "provider-sign-in-relay-v2" ||
@@ -80,6 +81,7 @@ export function serverSupportsCapability(
       capability === "agent-backup-model-effort-v1" ||
       capability === "agent-task-limit-v1" ||
       capability === "agent-plan-card-v1" ||
+      capability === "agent-email-send-v1" ||
       capability === "agent-builtin-memory-v1" ||
       capability === "agent-defaults-v1" ||
       capability === "browser-profiles-v1" ||
@@ -116,6 +118,7 @@ export function serverSupportsCapability(
       capability === "prompt-cache-ttl-v1" ||
       capability === "prompt-cache-ttl-pi-v1" ||
       capability === "cache-expiry-compaction-v1" ||
+      capability === "background-compaction-v1" ||
       capability === "prompt-suggestion-v1" ||
       capability === "media-approval-credits-v1" ||
       capability === "google-apps-usage-v1" ||
@@ -155,6 +158,7 @@ export function serverSupportsCapability(
       capability === "agent-thread-pages-v1" ||
       capability === "agent-thread-replies-v1" ||
       capability === "channel-task-cancel-v1" ||
+      capability === "channel-task-retry-v1" ||
       capability === "side-question-v1" ||
       capability === "side-question-threads-v1" ||
       capability === "workflows-github-v1" ||

@@ -11,8 +11,6 @@ import { type ConversationUiBlock, UI_HEALTH_FIELD_ID } from "@openbot/contracts
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Check from "lucide-react-native/icons/check";
-import HeartPulse from "lucide-react-native/icons/heart-pulse";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Linking, View } from "react-native";
 import { useChatCardSurface } from "@/features/chat/components/chat-bubble-fill";
@@ -22,6 +20,7 @@ import { answerHealthRequest, healthAvailable, writtenHealthAnswer } from "@/fea
 import { haptics } from "@/shared/lib/haptics";
 import { currentText, useText } from "@/shared/lib/text";
 import { useAppActive } from "@/shared/lib/use-app-active";
+import { Check, HeartPulse } from "@/shared/ui/icons";
 
 type AnswerMode = "once" | "always" | "automatic";
 

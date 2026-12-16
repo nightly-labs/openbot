@@ -52,6 +52,9 @@ export const messages = {
   "agent.deleteUndo.title": "{name} eliminato",
   "agent.deleteUndo.action": "Annulla",
   "agent.screenAsk.title": "Chiedi informazioni sullo schermo",
+  "agent.screenAsk.welcome":
+    "Seleziona una parte di qualsiasi app, come un grafico o un messaggio di errore. Scrivi o detta la domanda. Quando la invii, il tuo agente riceve un’immagine della sola area selezionata.",
+  "agent.screenAsk.startSelection": "Seleziona un’area",
   "agent.screenAsk.select": "Fai clic su un’area evidenziata o trascina per selezionare un’area",
   "agent.screenAsk.question": "Fai una domanda sulla selezione…",
   "agent.screenAsk.reselect": "Seleziona un’altra area",
@@ -64,6 +67,10 @@ export const messages = {
   "agent.screenAsk.cover": "Nascondi dettagli",
   "agent.screenAsk.shortcut": "Fai clic sui tasti per impostare una scorciatoia che funzioni in tutte le app.",
   "agent.screenAsk.taken": "{shortcut} non è disponibile. Prova un’altra scorciatoia.",
+  "agent.screenAsk.takenNotice.title": "{shortcut} non apre OpenBot",
+  "agent.screenAsk.takenNotice.description":
+    "Un’altra app usa {shortcut}. Scegli un’altra scorciatoia per chiedere dello schermo.",
+  "agent.screenAsk.takenNotice.action": "Scegli scorciatoia",
   "agent.screenAsk.permission":
     "In Impostazioni di Sistema, consenti a OpenBot di registrare lo schermo. Poi esci da OpenBot e riaprilo.",
   "agent.dock.label": "Dock degli agenti",

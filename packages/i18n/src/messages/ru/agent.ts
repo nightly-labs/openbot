@@ -49,6 +49,9 @@ export const messages = {
   "agent.deleteUndo.title": "Агент {name} удалён",
   "agent.deleteUndo.action": "Отменить",
   "agent.screenAsk.title": "Спросить о содержимом экрана",
+  "agent.screenAsk.welcome":
+    "Выберите часть экрана в любом приложении, например график или сообщение об ошибке. Введите вопрос или произнесите его. Когда вы отправите вопрос, агент получит снимок только выбранной области.",
+  "agent.screenAsk.startSelection": "Выбрать область",
   "agent.screenAsk.select": "Нажмите на выделенную область или выделите нужную область мышью",
   "agent.screenAsk.question": "Задайте вопрос о выделенной области…",
   "agent.screenAsk.reselect": "Выбрать другую область",
@@ -61,6 +64,10 @@ export const messages = {
   "agent.screenAsk.cover": "Скрыть детали",
   "agent.screenAsk.shortcut": "Нажмите на клавиши, чтобы задать сочетание для всех приложений.",
   "agent.screenAsk.taken": "Сочетание {shortcut} недоступно. Попробуйте другое.",
+  "agent.screenAsk.takenNotice.title": "Сочетание {shortcut} не открывает OpenBot",
+  "agent.screenAsk.takenNotice.description":
+    "Другое приложение использует {shortcut}. Выберите другое сочетание, чтобы спрашивать об экране.",
+  "agent.screenAsk.takenNotice.action": "Выбрать сочетание",
   "agent.screenAsk.permission":
     "В системных настройках разрешите OpenBot запись экрана. Затем закройте OpenBot и откройте его снова.",
   "agent.dock.label": "Док агентов",

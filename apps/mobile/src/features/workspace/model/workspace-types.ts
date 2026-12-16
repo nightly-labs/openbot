@@ -13,6 +13,7 @@ import type {
   AgentBrowserProfile,
   AgentBuiltinMemorySettings,
   AgentDefaultsOverview,
+  AgentEmailSendSettings,
   AgentExclusionChange,
   AgentFolderBrowse,
   AgentFolderChange,
@@ -190,6 +191,7 @@ import type {
   UpdateAgentBrowserProfileInput,
   UpdateAgentBuiltinMemoryInput,
   UpdateAgentDefaultsInput,
+  UpdateAgentEmailSendInput,
   UpdateAgentHostSettingsInput,
   UpdateAgentInput,
   UpdateAgentMemorySourceInput,
@@ -237,11 +239,13 @@ import type {
   SaveEventRoutineResult,
   WebhookSecret,
 } from "@openbot/contracts/ipc-events";
+import type { McpManagementInput, McpManagementState } from "@openbot/contracts/openbot-mcp";
 import type { AgentUsageLimits } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
 import type { AttentionQueueSnapshot } from "@openbot/contracts/team-protocol/attention-queue-v1";
 import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import type { LiveVoiceSessionResponse, LiveVoiceStartRequest } from "@openbot/contracts/team-protocol/live-voice-v1";
 import type { QueueEditRequest } from "@openbot/contracts/team-protocol/queue-edit-v1";
+import type { CompactRoutineCalendar } from "@openbot/contracts/team-protocol/routine-calendar-v1";
 import type { RoutineCheckScriptEntry } from "@openbot/contracts/team-protocol/routine-check-scripts-v1";
 import type { RemoteConnectionFailure, RemoteRecoveryStatus, RemoteTeamDirectoryClient } from "@openbot/team-client";
 import type { PlanLimits } from "@openbot/team-client/plan-limits";
@@ -661,6 +665,8 @@ export interface MobileWorkspaceContextValue {
   deleteHostedSite: (siteId: string, serverId: string) => Promise<void>;
   canManageProviders: (serverId: string) => boolean;
   providerAdmin: (serverId: string) => ProviderAdmin;
+  canManageOpenBotMcp: (serverId: string) => boolean;
+  manageOpenBotMcp: (input: McpManagementInput, serverId: string) => Promise<McpManagementState>;
   canManageMcpServers: (serverId: string) => boolean;
   listMcpServers: (serverId: string) => Promise<McpServerConfig[]>;
   saveMcpServer: (config: McpServerConfig, serverId: string) => Promise<McpServerConfig[]>;
@@ -729,6 +735,7 @@ export interface MobileWorkspaceContextValue {
     owners?: readonly RoutineCalendarOwner[],
     upcomingRunLimit?: number,
   ) => Promise<RoutineCalendar>;
+  loadCompactRoutineCalendar: (input: RoutineCalendarInput, serverId: string) => Promise<CompactRoutineCalendar>;
   loadAgentAnalytics: (input: AgentAnalyticsInput, serverId: string) => Promise<AgentAnalytics | null>;
   loadHostAnalytics: (input: HostAnalyticsInput, serverId: string) => Promise<HostAnalytics | null>;
   loadAgentSkills: (agentId: string, serverId: string, manage?: boolean) => Promise<InstalledSkill[] | null>;
@@ -740,6 +747,7 @@ export interface MobileWorkspaceContextValue {
   canReadServerStorage: (serverId: string) => boolean;
   canOrganizeLibrary: (serverId: string) => boolean;
   canUseDashboard: (serverId: string) => boolean;
+  canLoadRoutineCalendar: (serverId: string) => boolean;
   canReadMachineMetrics: (serverId: string) => boolean;
   loadMachineMetrics: (serverId: string) => Promise<MachineMetrics>;
   canControlComputer: (serverId: string) => boolean;
@@ -769,6 +777,9 @@ export interface MobileWorkspaceContextValue {
   canManageAgentPlanCard: (serverId: string) => boolean;
   loadAgentPlanCard: (agentId: string, serverId: string) => Promise<AgentPlanCardSettings | null>;
   updateAgentPlanCard: (input: UpdateAgentPlanCardInput, serverId: string) => Promise<AgentPlanCardSettings>;
+  canManageAgentEmailSend: (serverId: string) => boolean;
+  loadAgentEmailSend: (agentId: string, serverId: string) => Promise<AgentEmailSendSettings | null>;
+  updateAgentEmailSend: (input: UpdateAgentEmailSendInput, serverId: string) => Promise<AgentEmailSendSettings>;
   canManageAgentBuiltinMemory: (serverId: string) => boolean;
   loadAgentBuiltinMemory: (agentId: string, serverId: string) => Promise<AgentBuiltinMemorySettings | null>;
   updateAgentBuiltinMemory: (
@@ -934,6 +945,7 @@ export interface MobileWorkspaceContextValue {
     replyToMessageId?: string | null,
     serverId?: string,
     clientMessageId?: string,
+    spoken?: boolean,
   ) => Promise<string>;
   uploadAttachment: (
     agentId: string,
@@ -1020,6 +1032,7 @@ export type MobileWorkspaceCapabilityCheck =
   | "canReadServerStorage"
   | "canOrganizeLibrary"
   | "canUseDashboard"
+  | "canLoadRoutineCalendar"
   | "canControlComputer"
   | "canSetAgentNotificationLevel"
   | "canSetNotificationRules";
@@ -1077,6 +1090,7 @@ type ServerCheckKey =
   | "canViewHostedSites"
   | "canDeleteHostedSites"
   | "canManageProviders"
+  | "canManageOpenBotMcp"
   | "canManageMcpServers"
   | "canRelayMcpSignIn"
   | "macAppsUnavailable"
@@ -1103,6 +1117,7 @@ type ServerCheckKey =
   | "canManageAgentTaskLimit"
   | "canManageAgentNewChat"
   | "canManageAgentPlanCard"
+  | "canManageAgentEmailSend"
   | "canManageAgentBuiltinMemory"
   | "canManageAgentMemorySource"
   | "canManageAgentDefaults"

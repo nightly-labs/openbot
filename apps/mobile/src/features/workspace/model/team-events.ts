@@ -3,6 +3,7 @@ import { type PlanLimits, withUsageEvent } from "@openbot/team-client/plan-limit
 import { reconcilePendingRequests } from "@openbot/team-client/runtime-attention";
 import { type QueryClient, replaceEqualDeep } from "@tanstack/react-query";
 import { decodeMobileBrowserTabs, mobileHttpSignIns } from "@/features/browser/model/browser-tabs";
+import { forgetRoutineReads } from "@/features/workspace/model/routine-read-cache";
 import type { LiveWorkspaceStore } from "./live-workspace-store";
 import { AGENT_SETTINGS_PARTS, type QueryScope, queryKeys } from "./query-keys";
 import { applyMobileQueueEvent } from "./queue-cache";
@@ -98,6 +99,7 @@ export function syncEventQueries(
     event.type === "channel-routines-changed" ||
     (event.type === "turn-completed" && event.origin === "routine")
   ) {
+    forgetRoutineReads(serverId);
     void queryClient.invalidateQueries({ queryKey: queryKeys.serverRoutines(scope, serverId) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.routineWebhooks(serverId) });
   }
@@ -162,6 +164,7 @@ export function syncEventQueries(
       queryKeys.providerModels(scope, serverId),
       queryKeys.providerPromptCache(scope, serverId),
       queryKeys.providerCacheExpiryCompaction(scope, serverId),
+      queryKeys.providerBackgroundCompaction(scope, serverId),
       queryKeys.providerPromptSuggestions(scope, serverId),
       queryKeys.providerCompactWindow(scope, serverId),
       queryKeys.agentModels(scope, serverId),
@@ -195,6 +198,7 @@ function scheduleAgentsChangedQueries(queryClient: QueryClient, scope: QueryScop
 }
 
 export function invalidateAgentsChangedQueries(queryClient: QueryClient, scope: QueryScope, serverId: string): void {
+  forgetRoutineReads(serverId);
   void queryClient.invalidateQueries({ queryKey: queryKeys.serverRoutines(scope, serverId) });
   void queryClient.invalidateQueries({ queryKey: queryKeys.routineWebhooks(serverId) });
   void queryClient.invalidateQueries({ queryKey: queryKeys.serverWorkflows(scope, serverId) });

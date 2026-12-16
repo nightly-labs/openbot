@@ -375,6 +375,11 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Muestra la página del CRM a propietarios y administradores, permite que los agentes lean el CRM y sincroniza Stripe. Al desactivarlo, los datos se conservan.",
+  "server.settings.backgroundCompaction": "Compactación en segundo plano",
+  "server.settings.backgroundCompactionDescription":
+    "Los agentes de Claude y Pi preparan una compactación mientras trabajan, para que un chat largo no tenga que esperarla. Cada compactación preparada es una llamada más al modelo.",
+  "server.settings.backgroundCompactionLoadFailed":
+    "No se pudo cargar el ajuste de compactación en segundo plano de este servidor.",
   "server.settings.email": "Correo",
   "server.settings.emailDescription":
     "Muestra la página de Correo a todos los miembros y revisa los buzones en busca de correo nuevo. Al desactivarlo, las cuentas se conservan.",
@@ -720,7 +725,7 @@ export const messages = {
   "server.update.path.container":
     "En el host de Docker, descarga la nueva imagen de OpenBot y vuelve a crear el contenedor con los mismos volúmenes de datos. Espera primero a que termine el trabajo activo. Conserva los volúmenes existentes para preservar tus datos.",
   "server.update.path.manual":
-    "Esta instalación no puede reemplazarse a sí misma. Pide al administrador del host que instale la versión compatible de github.com/nightly-labs/openbot/releases. Conserva los datos existentes de OpenBot.",
+    "Esta instalación no puede reemplazarse a sí misma. Pide al administrador del host que instale la versión compatible de github.com/openbot-hub/openbot/releases. Conserva los datos existentes de OpenBot.",
   "server.update.path.unavailable":
     "Esta es una versión de desarrollo. Usa una versión instalada de OpenBot para buscar actualizaciones.",
   "server.update.check": "Buscar actualizaciones",
@@ -874,6 +879,8 @@ export const messages = {
   "server.settings.computerAccess": "Compartir este equipo con los agentes",
   "server.settings.computerAccessDescription":
     "Así, los agentes de este servidor pueden ejecutar comandos, leer y escribir archivos, abrir páginas y hacer capturas de pantalla en este equipo cuando se lo pidas. Solo tus propios mensajes pueden usarlo, y solo mientras OpenBot esté abierto aquí.",
+  "server.settings.computerAccessComputerUseDescription":
+    "Los agentes de este servidor podrán ejecutar comandos, leer y escribir archivos, abrir páginas, hacer capturas de pantalla y usar tus apps con el ratón y el teclado mediante Computer Use en este ordenador cuando se lo pidas. Solo tus propios mensajes pueden usarlo, y solo mientras OpenBot esté abierto aquí.",
   "server.settings.computerAccessMode": "Aprobación",
   "server.settings.computerAccessAsk": "Preguntar cada vez",
   "server.settings.computerAccessFull": "Acceso total",
@@ -892,6 +899,8 @@ export const messages = {
   "server.computer.approve.open": "Abrir {target}",
   "server.computer.approve.screenshot": "Hacer una captura de la pantalla principal",
   "server.computer.approve.rename": "Cambiar el nombre de este ordenador a {name}",
+  "server.computer.approve.computerUse":
+    "Usar el ratón, el teclado y la pantalla de este ordenador: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "Rechazar",
   "server.computer.approve.allow": "Permitir",
   "server.computer.approve.always": "Permitir siempre a este agente",

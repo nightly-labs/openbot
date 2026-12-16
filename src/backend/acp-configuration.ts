@@ -698,32 +698,52 @@ export function modelsFromSessionSetup(
 ): AcpModel[] {
   const options = sessionConfigOptions(response);
   const discovered = availableModels(response);
-  if (discovered.length === 0 || groupedModelOption(response)) return modelsFromConfig(options, effortCategories);
+  if (discovered.length === 0 || groupedModelOption(response))
+    return withDistinctNames(modelsFromConfig(options, effortCategories));
   const configReasoning = reasoningFromConfig(options, effortCategories);
-  return discovered.map((model) => {
-    const supportedReasoningEfforts = model.supportedReasoningEfforts ?? configReasoning.supportedReasoningEfforts;
-    const reasoningEffortWireValues = model.reasoningEffortWireValues;
-    const defaultReasoningEffort =
-      model.defaultReasoningEffort && supportedReasoningEfforts.includes(model.defaultReasoningEffort)
-        ? model.defaultReasoningEffort
-        : supportedReasoningEfforts.includes(configReasoning.defaultReasoningEffort)
-          ? configReasoning.defaultReasoningEffort
-          : (supportedReasoningEfforts[0] ?? "medium");
-    return {
-      id: model.id,
-      name: model.name,
-      description: model.description ?? "Model discovered from ACP CLI through ACP.",
-      defaultReasoningEffort,
-      supportedReasoningEfforts,
-      reasoningEffortConfigurable:
-        model.usesModelReasoningEffort ??
-        (model.supportedReasoningEfforts ? true : configReasoning.reasoningEffortConfigurable),
-      reasoningEffortWireValues:
-        reasoningEffortWireValues && reasoningEffortWireValues.size > 0
-          ? reasoningEffortWireValues
-          : configReasoning.reasoningEffortWireValues,
-      usesModelReasoningEffort: model.usesModelReasoningEffort,
-    };
+  return withDistinctNames(
+    discovered.map((model) => {
+      const supportedReasoningEfforts = model.supportedReasoningEfforts ?? configReasoning.supportedReasoningEfforts;
+      const reasoningEffortWireValues = model.reasoningEffortWireValues;
+      const defaultReasoningEffort =
+        model.defaultReasoningEffort && supportedReasoningEfforts.includes(model.defaultReasoningEffort)
+          ? model.defaultReasoningEffort
+          : supportedReasoningEfforts.includes(configReasoning.defaultReasoningEffort)
+            ? configReasoning.defaultReasoningEffort
+            : (supportedReasoningEfforts[0] ?? "medium");
+      return {
+        id: model.id,
+        name: model.name,
+        description: model.description ?? "Model discovered from ACP CLI through ACP.",
+        defaultReasoningEffort,
+        supportedReasoningEfforts,
+        reasoningEffortConfigurable:
+          model.usesModelReasoningEffort ??
+          (model.supportedReasoningEfforts ? true : configReasoning.reasoningEffortConfigurable),
+        reasoningEffortWireValues:
+          reasoningEffortWireValues && reasoningEffortWireValues.size > 0
+            ? reasoningEffortWireValues
+            : configReasoning.reasoningEffortWireValues,
+        usesModelReasoningEffort: model.usesModelReasoningEffort,
+      };
+    }),
+  );
+}
+
+function withDistinctNames(models: AcpModel[]): AcpModel[] {
+  const taken = new Set(models.map((model) => model.name.trim()));
+  const shown = new Set<string>();
+  return models.map((model) => {
+    const name = model.name.trim();
+    if (!name || !shown.has(name)) {
+      shown.add(name);
+      return model;
+    }
+    let distinct = `${name} (${model.id})`;
+    for (let count = 2; taken.has(distinct) || shown.has(distinct); count += 1)
+      distinct = `${name} (${model.id}) ${count}`;
+    shown.add(distinct);
+    return { ...model, name: distinct };
   });
 }
 
@@ -734,13 +754,20 @@ function modelsFromConfig(options: SessionConfigOption[], effortCategories: read
   );
   if (!model) return [];
   const reasoning = reasoningFromConfig(options, effortCategories);
-  return selectValues(model).map((option) => ({
-    id: option.value,
-    name: option.name,
-    description: option.description ?? "Model discovered from ACP CLI through ACP.",
-    ...reasoning,
-    usesModelReasoningEffort: null,
-  }));
+  const listed = new Set<string>();
+  return selectValues(model).flatMap((option) => {
+    if (listed.has(option.value)) return [];
+    listed.add(option.value);
+    return [
+      {
+        id: option.value,
+        name: option.name,
+        description: option.description ?? "Model discovered from ACP CLI through ACP.",
+        ...reasoning,
+        usesModelReasoningEffort: null,
+      },
+    ];
+  });
 }
 
 function reasoningFromConfig(

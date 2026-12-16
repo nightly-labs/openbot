@@ -1,4 +1,4 @@
-ORG=nightly-labs
+ORG=openbot-hub
 LABEL=openbot-ci
 EXTRA_LABELS=
 RUNNER_PREFIX=openbot-ci-1

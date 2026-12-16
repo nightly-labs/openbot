@@ -10,6 +10,7 @@ export const messages = {
   "mobile.agent.session.unavailable": "저장된 값 {value}을(를) 사용할 수 없어요. 다른 값을 선택하거나 초기화해 주세요.",
   "mobile.agent.session.pending": "변경 사항은 다음 턴부터 적용돼요.",
   "mobile.agent.pin.pin": "고정",
+  "mobile.agent.pin.pinToTop": "맨 위에 고정",
   "mobile.agent.pin.unpin": "고정 해제",
   "mobile.agent.pin.pinInFolder": "폴더에 고정",
   "mobile.agent.pin.unpinFromFolder": "폴더 고정 해제",
@@ -311,6 +312,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "{name}을(를) 사용하려면 OpenBot을 업데이트해 주세요",
   "mobile.agent.runtime.hostDefault": "호스트 기본값",
   "mobile.agent.runtime.provider": "제공자",
+  "mobile.agent.runtime.customProvider": "사용자 지정",
   "mobile.agent.runtime.account": "계정",
   "mobile.agent.runtime.accountNumbered": "계정 {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "API 키 {number}",
@@ -414,6 +416,9 @@ export const messages = {
   "mobile.agent.browserProfile.movedNote":
     "사이트 로그인 정보는 이전 프로필에 남아요. 에이전트가 이 사이트에 다시 로그인해야 해요.",
   "mobile.agent.browserProfile.saveFailed": "OpenBot이 에이전트의 브라우저 프로필을 변경하지 못했습니다.",
+  "mobile.agent.emailSend.label": "묻지 않고 이메일 보내기",
+  "mobile.agent.emailSend.footer":
+    "에이전트가 확인 카드 없이 계정에서 이메일을 보냅니다. 보낸 각 이메일은 채팅에 표시됩니다.",
   "mobile.agent.planCard.label": "긴 작업 전에 계획 표시",
   "mobile.agent.planCard.footer":
     "긴 작업 전에 에이전트가 계획을 보여줘요. 10초 후 또는 시작을 누르면 작업이 시작돼요.",
@@ -606,6 +611,10 @@ export const messages = {
   "mobile.agent.add.descriptionLabel": "이 에이전트가 어떤 일을 도와야 하나요?",
   "mobile.agent.add.descriptionPlaceholder": "여행 계획, 옵션 비교, 일상 업무 지원 등",
   "mobile.agent.add.nameRequired": "에이전트 이름을 입력해 주세요.",
+  "mobile.agent.add.providerSetupTitle": "먼저 제공자를 설정해 주세요",
+  "mobile.agent.add.providerSetupManage": "제공자를 열어 설정한 다음 에이전트를 다시 만들어 주세요.",
+  "mobile.agent.add.providerSetupAsk": "서버 소유자에게 설정을 요청한 다음 다시 시도해 주세요.",
+  "mobile.agent.add.openProviders": "제공자 열기",
   "mobile.agent.edit.loading": "에이전트 불러오는 중…",
   "mobile.agent.edit.gone": "이 에이전트는 이 호스트에서 더 이상 사용할 수 없어요.",
   "mobile.agent.edit.failed": "OpenBot이 이 에이전트를 업데이트하지 못했어요.",

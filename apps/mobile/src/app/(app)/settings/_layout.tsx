@@ -33,8 +33,6 @@ export default function SettingsLayout() {
       <Stack.Screen name="shortcuts" options={{ title: t("mobile.settings.shortcuts.title") }} />
       <Stack.Screen name="shortcut-agent" options={{ title: t("mobile.settings.shortcuts.agent") }} />
       <Stack.Screen name="haptics" options={{ title: t("mobile.settings.feedback.haptics") }} />
-      <Stack.Screen name="agents" options={{ title: t("mobile.settings.agents.title") }} />
-      <Stack.Screen name="agent-defaults" options={{ title: t("mobile.settings.agents.title") }} />
       <Stack.Screen name="notifications" options={{ title: t("mobile.settings.notifications.title") }} />
       <Stack.Screen name="notification-exception" options={{ title: t("mobile.settings.notifications.title") }} />
       <Stack.Screen name="notification-sound" options={{ title: t("mobile.settings.notifications.sound") }} />
@@ -45,6 +43,7 @@ export default function SettingsLayout() {
       <Stack.Screen name="billing" options={{ title: t("mobile.settings.billing.title") }} />
       <Stack.Screen name="server-plans" options={{ title: t("mobile.settings.offers.serverTitle") }} />
       <Stack.Screen name="credits" options={{ title: t("mobile.settings.credits.title") }} />
+      <Stack.Screen name="credits-balances" options={{ title: t("mobile.settings.credits.balances") }} />
       <Stack.Screen name="credits-buy" options={{ title: t("mobile.settings.offers.creditsTitle") }} />
       <Stack.Screen name="credits-move" options={{ title: t("mobile.settings.credits.move.title") }} />
       <Stack.Screen name="credits-activity" options={{ title: t("mobile.settings.credits.history") }} />

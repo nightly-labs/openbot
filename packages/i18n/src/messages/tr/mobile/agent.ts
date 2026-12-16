@@ -10,6 +10,7 @@ export const messages = {
   "mobile.agent.session.unavailable": "Kayıtlı {value} değeri kullanılamıyor. Başka bir değer seçin veya sıfırlayın.",
   "mobile.agent.session.pending": "Değişiklikler sonraki turda uygulanır.",
   "mobile.agent.pin.pin": "Üste sabitle",
+  "mobile.agent.pin.pinToTop": "En üste sabitle",
   "mobile.agent.pin.unpin": "Sabitlemeyi bırak",
   "mobile.agent.pin.pinInFolder": "Klasörde sabitle",
   "mobile.agent.pin.unpinFromFolder": "Klasörde sabitlemeyi kaldır",
@@ -325,6 +326,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "{name} kullanmak için OpenBot'u güncelleyin",
   "mobile.agent.runtime.hostDefault": "Ana makine varsayılanı",
   "mobile.agent.runtime.provider": "Sağlayıcı",
+  "mobile.agent.runtime.customProvider": "Kendi ayarım",
   "mobile.agent.runtime.account": "Hesap",
   "mobile.agent.runtime.accountNumbered": "Hesap {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "API anahtarı {number}",
@@ -428,6 +430,9 @@ export const messages = {
   "mobile.agent.browserProfile.movedNote":
     "Sitelerdeki oturumlar eski profilde kalır. Ajanın bu sitelerde yeniden oturum açması gerekir.",
   "mobile.agent.browserProfile.saveFailed": "OpenBot ajanın tarayıcı profilini değiştiremedi.",
+  "mobile.agent.emailSend.label": "E-postaları sormadan gönder",
+  "mobile.agent.emailSend.footer":
+    "Ajan, onay kartı olmadan hesaplarınızdan e-posta gönderir. Gönderilen her e-postayı sohbette görürsünüz.",
   "mobile.agent.planCard.label": "Uzun görevlerden önce planı göster",
   "mobile.agent.planCard.footer":
     "Uzun bir görevden önce ajan planını gösterir. 10 sn sonra veya Başlat'a bastığınızda başlar.",
@@ -634,6 +639,10 @@ export const messages = {
   "mobile.agent.add.descriptionPlaceholder":
     "Gezi planlasın, seçenekleri karşılaştırsın veya günlük işlerde yardım etsin.",
   "mobile.agent.add.nameRequired": "Ajana bir isim verin.",
+  "mobile.agent.add.providerSetupTitle": "Önce bir sağlayıcı ayarlayın",
+  "mobile.agent.add.providerSetupManage": "Ayarlamak için Sağlayıcılar’ı açın ve ajanı yeniden oluşturun.",
+  "mobile.agent.add.providerSetupAsk": "Sunucu sahibinden ayarlamasını isteyin ve yeniden deneyin.",
+  "mobile.agent.add.openProviders": "Sağlayıcılar’ı aç",
   "mobile.agent.edit.loading": "Ajan getiriliyor…",
   "mobile.agent.edit.gone": "Bu ajan artık bu ana makinede kullanılamıyor.",
   "mobile.agent.edit.failed": "OpenBot bu ajanı güncelleyemiyor.",

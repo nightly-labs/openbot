@@ -11,6 +11,7 @@ export const messages = {
     "La valeur enregistrée {value} n’est pas disponible. Sélectionnez une autre valeur ou réinitialisez-la.",
   "mobile.agent.session.pending": "Les modifications s’appliquent au prochain tour.",
   "mobile.agent.pin.pin": "Épingler",
+  "mobile.agent.pin.pinToTop": "Épingler en haut",
   "mobile.agent.pin.unpin": "Désépingler",
   "mobile.agent.pin.pinInFolder": "Épingler dans le dossier",
   "mobile.agent.pin.unpinFromFolder": "Désépingler du dossier",
@@ -323,6 +324,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "Mettez à jour OpenBot pour utiliser {name}",
   "mobile.agent.runtime.hostDefault": "Par défaut de l’hôte",
   "mobile.agent.runtime.provider": "Fournisseur",
+  "mobile.agent.runtime.customProvider": "Personnalisé",
   "mobile.agent.runtime.account": "Compte",
   "mobile.agent.runtime.accountNumbered": "Compte {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "Clé API {number}",
@@ -429,6 +431,9 @@ export const messages = {
   "mobile.agent.browserProfile.movedNote":
     "Les connexions aux sites restent dans l’ancien profil. L’agent doit se reconnecter à ces sites.",
   "mobile.agent.browserProfile.saveFailed": "OpenBot n’a pas pu modifier le profil de navigateur de l’agent.",
+  "mobile.agent.emailSend.label": "Envoyer des e-mails sans demander",
+  "mobile.agent.emailSend.footer":
+    "L'agent envoie des e-mails depuis vos comptes sans carte de confirmation. Vous voyez chaque e-mail envoyé dans le chat.",
   "mobile.agent.planCard.label": "Montrer le plan avant les longues tâches",
   "mobile.agent.planCard.footer":
     "Avant une longue tâche, l’agent montre son plan. Il commence après 10 s ou quand vous appuyez sur Démarrer.",
@@ -634,6 +639,10 @@ export const messages = {
   "mobile.agent.add.descriptionPlaceholder":
     "Planifier des voyages, comparer des options ou aider dans le travail quotidien.",
   "mobile.agent.add.nameRequired": "Saisissez un nom pour cet agent.",
+  "mobile.agent.add.providerSetupTitle": "Configurez d’abord un fournisseur",
+  "mobile.agent.add.providerSetupManage": "Ouvrez Fournisseurs pour le configurer, puis créez à nouveau l’agent.",
+  "mobile.agent.add.providerSetupAsk": "Demandez au propriétaire du serveur de le configurer, puis réessayez.",
+  "mobile.agent.add.openProviders": "Ouvrir Fournisseurs",
   "mobile.agent.edit.loading": "Chargement de l’agent…",
   "mobile.agent.edit.gone": "Cet agent n’est plus disponible sur cet hôte.",
   "mobile.agent.edit.failed": "OpenBot n’a pas pu mettre à jour cet agent.",

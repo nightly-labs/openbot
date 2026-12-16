@@ -19,6 +19,7 @@ export interface McpConnectBaseProps {
   onCancel: () => void;
   connectOnOpen?: boolean | undefined;
   alternative?: JSX.Element;
+  stepper?: JSX.Element;
 }
 
 export interface ConnectState {
@@ -75,7 +76,7 @@ export function createConnectRun(props: Pick<McpConnectBaseProps, "onTest" | "on
 }
 
 export interface McpConnectShellProps
-  extends Pick<McpConnectBaseProps, "open" | "subject" | "onCancel" | "alternative"> {
+  extends Pick<McpConnectBaseProps, "open" | "subject" | "onCancel" | "alternative" | "stepper"> {
   state: ConnectState;
   busy: () => boolean;
   description: JSX.Element;
@@ -117,6 +118,7 @@ export function McpConnectShell(props: McpConnectShellProps) {
       logo={<McpConnectMark iconUrl={props.subject.iconUrl} />}
       link={props.state.phase === "failed" ? "broken" : "connecting"}
       title={t("mcp.connect.title", { name: props.subject.name })}
+      stepper={props.stepper}
       description={props.description}
       onSubmit={props.onSubmit}
       footer={

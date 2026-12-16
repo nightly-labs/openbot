@@ -118,7 +118,6 @@
   .agent-row-agent-status-unread,
   .mention-picker,
   .mention-picker-list,
-  .mention-picker-highlight,
   .mention-picker-option[data-entering],
   .settings-panel {
     animation: none;
@@ -130,12 +129,9 @@
     transform: none;
   }
 
+  .agent-queue-panel,
   .agent-queue-item {
     animation: none;
-    transition: none;
-  }
-
-  .agent-queue-panel {
     transition: none;
   }
 

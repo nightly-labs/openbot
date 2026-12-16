@@ -11,6 +11,7 @@ export const messages = {
     "Il valore salvato {value} non è disponibile. Seleziona un altro valore o reimpostalo.",
   "mobile.agent.session.pending": "Le modifiche si applicano al turno successivo.",
   "mobile.agent.pin.pin": "Blocca in alto",
+  "mobile.agent.pin.pinToTop": "Fissa in cima",
   "mobile.agent.pin.unpin": "Rimuovi",
   "mobile.agent.pin.pinInFolder": "Fissa nella cartella",
   "mobile.agent.pin.unpinFromFolder": "Non fissare nella cartella",
@@ -334,6 +335,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "Aggiorna OpenBot per usare {name}",
   "mobile.agent.runtime.hostDefault": "Predefinito dell'host",
   "mobile.agent.runtime.provider": "Provider",
+  "mobile.agent.runtime.customProvider": "Su misura",
   "mobile.agent.runtime.account": "Account",
   "mobile.agent.runtime.accountNumbered": "Account {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "Chiave API {number}",
@@ -438,6 +440,9 @@ export const messages = {
   "mobile.agent.browserProfile.movedNote":
     "Gli accessi ai siti restano nel profilo precedente. L'agente deve accedere di nuovo a questi siti.",
   "mobile.agent.browserProfile.saveFailed": "OpenBot non è riuscito a modificare il profilo del browser dell'agente.",
+  "mobile.agent.emailSend.label": "Invia email senza chiedere",
+  "mobile.agent.emailSend.footer":
+    "L'agente invia email dai tuoi account senza una scheda di conferma. Vedi ogni email inviata nella chat.",
   "mobile.agent.planCard.label": "Mostra il piano prima delle attività lunghe",
   "mobile.agent.planCard.footer":
     "Prima di un'attività lunga, l'agente mostra il suo piano. Inizia dopo 10 s o quando premi Avvia.",
@@ -645,6 +650,10 @@ export const messages = {
   "mobile.agent.add.descriptionLabel": "Con cosa deve aiutare questo agente?",
   "mobile.agent.add.descriptionPlaceholder": "Pianifica viaggi, confronta opzioni o aiuta nel lavoro di ogni giorno.",
   "mobile.agent.add.nameRequired": "Indica un nome per questo agente.",
+  "mobile.agent.add.providerSetupTitle": "Configura prima un provider",
+  "mobile.agent.add.providerSetupManage": "Apri Provider per configurarlo, poi crea di nuovo l’agente.",
+  "mobile.agent.add.providerSetupAsk": "Chiedi al proprietario del server di configurarlo, poi riprova.",
+  "mobile.agent.add.openProviders": "Apri Provider",
   "mobile.agent.edit.loading": "Caricamento dell’agente…",
   "mobile.agent.edit.gone": "Su questo host l’agente non esiste più.",
   "mobile.agent.edit.failed": "L’aggiornamento di questo agente non è riuscito.",

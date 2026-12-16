@@ -9,11 +9,6 @@ import {
 } from "expo-camera";
 import { GlassView } from "expo-glass-effect";
 import { Typography } from "heroui-native";
-import type { LucideIcon } from "lucide-react-native";
-import Check from "lucide-react-native/icons/check";
-import ChevronLeft from "lucide-react-native/icons/chevron-left";
-import Ellipsis from "lucide-react-native/icons/ellipsis";
-import Sun from "lucide-react-native/icons/sun";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Platform, StyleSheet, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -31,6 +26,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import { Check, ChevronLeft, Ellipsis, type OpenBotIcon, Sun } from "@/shared/ui/icons";
 import { saveAutoScan, useCameraPreferences } from "../model/camera-preferences";
 import { cropToPreview } from "../model/crop-to-preview";
 import { liveDocumentScanAvailable, type ScannedPage, straightenPage } from "../model/document-scanner";
@@ -64,7 +60,7 @@ function CameraControl({
   onPress,
 }: {
   disabled?: boolean;
-  icon: LucideIcon;
+  icon: OpenBotIcon;
   label: string;
   liquidGlassAvailable: boolean;
   onPress: () => void;

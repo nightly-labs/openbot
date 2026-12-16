@@ -13,6 +13,7 @@ import {
   removeDevStackRecord,
   writeDevStackRecord,
 } from "./dev-automation/stack-registry";
+import { stopGroupWhenSupervisorExits } from "./dev-automation/supervisor-guard";
 import { findAvailablePort, stopOwnedProcesses } from "./dev-services";
 import { resolvePackageBin } from "./package-bin";
 
@@ -104,6 +105,9 @@ async function main(): Promise<void> {
     detached: process.platform !== "win32",
     windowsVerbatimArguments: target.windowsVerbatimArguments,
   });
+  stopGroupWhenSupervisorExits(child.pid, (error) =>
+    logger.warn("Storybook will keep running if this script is killed:", error.message),
+  );
   if (child.pid) {
     stack.processes.push({ name: "storybook", pid: child.pid, startedAt: Date.now() });
     writeDevStackRecord(stack);

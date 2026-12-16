@@ -1063,6 +1063,7 @@ export function MessageActions(props: {
             variant="ghost"
             type="button"
             class="message-action-button"
+            data-copied={props.copied ? "" : undefined}
             aria-label={props.copied ? t("common.copied") : t("common.copy")}
             onClick={() => onCopy()()}
           >

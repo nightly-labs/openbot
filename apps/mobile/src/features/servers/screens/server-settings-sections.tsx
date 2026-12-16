@@ -2,34 +2,13 @@ import { DEFAULT_TEAM_MEMBER_LIMIT } from "@openbot/contracts/input-limits";
 import { WAKE_RECONNECT_STATES } from "@openbot/team-client/hosted-server-wake";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
-import type { LucideIcon } from "lucide-react-native";
-import AppWindow from "lucide-react-native/icons/app-window";
-import ArrowLeftRight from "lucide-react-native/icons/arrow-left-right";
-import Bot from "lucide-react-native/icons/bot";
-import Clock from "lucide-react-native/icons/clock";
-import Download from "lucide-react-native/icons/download";
-import Earth from "lucide-react-native/icons/earth";
-import Fingerprint from "lucide-react-native/icons/fingerprint-pattern";
-import HardDrive from "lucide-react-native/icons/hard-drive";
-import KeyRound from "lucide-react-native/icons/key-round";
-import LayoutGrid from "lucide-react-native/icons/layout-grid";
-import RadioTower from "lucide-react-native/icons/radio-tower";
-import RefreshCcw from "lucide-react-native/icons/refresh-ccw";
-import RefreshCw from "lucide-react-native/icons/refresh-cw";
-import RotateCcw from "lucide-react-native/icons/rotate-ccw";
-import RotateCcwClock from "lucide-react-native/icons/rotate-ccw-clock";
-import RotateCcwKey from "lucide-react-native/icons/rotate-ccw-key";
-import ShieldCheck from "lucide-react-native/icons/shield-check";
-import Sparkles from "lucide-react-native/icons/sparkles";
-import UserRound from "lucide-react-native/icons/user-round";
-import UserRoundCog from "lucide-react-native/icons/user-round-cog";
-import UsersRound from "lucide-react-native/icons/users-round";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { confirmOwner } from "@/features/app-lock/model/app-lock";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
 import { hostedServerCalls } from "@/features/servers/api/hosted-servers";
+import { ServerAgentDefaultsSections } from "@/features/servers/components/server-agent-defaults-sections";
 import {
   ServerBrowsingMemoryRow,
   ServerMediaApprovalCreditsRow,
@@ -39,12 +18,15 @@ import {
   ServerRemoteChatContentRow,
   ServerSkillLearningRow,
 } from "@/features/servers/components/server-learning-rows";
-import { ServerSharedInstructionsSection } from "@/features/servers/components/server-shared-instructions-section";
-import { ServerAgentLimitRow, ServerTurnLimitsRows } from "@/features/servers/components/server-turn-limits-rows";
+import { ServerSharedInstructionsRow } from "@/features/servers/components/server-shared-instructions";
+import {
+  ServerAgentLimitRow,
+  ServerAgentTaskLimitRow,
+  ServerTurnLimitRow,
+} from "@/features/servers/components/server-turn-limits-rows";
 import { ServerVoiceModelRow } from "@/features/servers/components/server-voice-model-row";
 import { TrailingValue } from "@/features/servers/components/trailing-value";
-import { SERVER_ROLE_LABEL_KEYS } from "@/features/servers/model/server-role";
-import { canRestartServer, useOwnerHostedServerIds } from "@/features/servers/model/server-settings-access";
+import { canRestartServer } from "@/features/servers/model/server-settings-access";
 import { timeZoneLabel } from "@/features/servers/model/time-zones";
 import { googleAppsMonthView, useGoogleAppsUsage } from "@/features/servers/model/use-google-apps-usage";
 import { useLockedAction } from "@/features/servers/model/use-locked-action";
@@ -66,6 +48,28 @@ import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
+import {
+  AppWindow,
+  ArrowLeftRight,
+  Bot,
+  Clock,
+  Download,
+  Earth,
+  Fingerprint,
+  HardDrive,
+  KeyRound,
+  LayoutGrid,
+  type OpenBotIcon,
+  RadioTower,
+  RefreshCcw,
+  RefreshCw,
+  RotateCcw,
+  RotateCcwClock,
+  RotateCcwKey,
+  ShieldCheck,
+  Sparkles,
+  UsersRound,
+} from "@/shared/ui/icons";
 
 type ServerFlag = {
   [Key in keyof ServerChecks]: ServerChecks[Key] extends (serverId: string) => boolean ? Key : never;
@@ -89,11 +93,11 @@ function LinkRow({ label, icon, pathname, serverId, trailing }: LinkRowProps) {
 
 interface LinkRowProps {
   label: string;
-  icon: LucideIcon;
+  icon: OpenBotIcon;
   pathname:
     | "/server-settings/members"
-    | "/server-settings/owner-transfer"
     | "/server-settings/roles"
+    | "/server-settings/openbot-mcp"
     | "/server-settings/audit"
     | "/server-settings/vault"
     | "/server-settings/storage"
@@ -105,21 +109,10 @@ interface LinkRowProps {
 
 export function ServerPeopleSection({ server }: { server: MobileServer }) {
   const { t } = useText();
+  const incoming = useServerFlag(server.id, "canManageOpenBotMcp");
   const memberCount = useMobileWorkspaceSelector((workspace) => workspace.memberCountByServer[server.id]);
-  const hostedServerIds = useOwnerHostedServerIds(server);
   return (
     <SettingsSection title={t("mobile.server.settings.peopleSection")}>
-      <SettingsRow
-        disclosure={false}
-        leading={<RowIcon icon={UserRound} />}
-        trailing={
-          <Typography.Paragraph className="text-grouped-secondary">
-            {t(SERVER_ROLE_LABEL_KEYS[server.role])}
-          </Typography.Paragraph>
-        }
-      >
-        <Typography.Paragraph>{t("mobile.server.settings.yourRole")}</Typography.Paragraph>
-      </SettingsRow>
       <LinkRow
         label={t("mobile.server.settings.members")}
         icon={UsersRound}
@@ -142,20 +135,20 @@ export function ServerPeopleSection({ server }: { server: MobileServer }) {
         pathname="/server-settings/roles"
         serverId={server.id}
       />
+      {incoming ? (
+        <LinkRow
+          label={t("mobile.server.incomingMcp.title")}
+          icon={AppWindow}
+          pathname="/server-settings/openbot-mcp"
+          serverId={server.id}
+        />
+      ) : null}
       <LinkRow
         label={t("mobile.server.route.audit")}
         icon={RotateCcwClock}
         pathname="/server-settings/audit"
         serverId={server.id}
       />
-      {server.hosted === true || hostedServerIds?.has(server.id) ? null : (
-        <LinkRow
-          label={t("mobile.server.route.ownerTransfer")}
-          icon={UserRoundCog}
-          pathname="/server-settings/owner-transfer"
-          serverId={server.id}
-        />
-      )}
     </SettingsSection>
   );
 }
@@ -322,7 +315,8 @@ export function permitsAgentSettings(checks: ServerChecks, serverId: string): bo
     checks.canManageBrowsingMemory(serverId) ||
     checks.canManageRemoteChatContent(serverId) ||
     checks.canManageMediaApprovalCredits(serverId) ||
-    checks.canManageServerVoiceModel(serverId)
+    checks.canManageServerVoiceModel(serverId) ||
+    checks.canManageAgentDefaults(serverId)
   );
 }
 
@@ -336,7 +330,8 @@ export function ServerGeneralSection({ serverId }: { serverId: string }) {
   const signalHome = useServerSignalHome(serverId);
   const update = useServerUpdate(serverId, { poll: false });
   const signalHomes = signalHome.query.data;
-  const signalHomeShown = signalHome.query.isError || (signalHomes?.homes.length ?? 0) > 1;
+  const signalHomePending = signalHome.served && !signalHome.query.isError && signalHomes === undefined;
+  const signalHomeShown = signalHome.served || signalHome.query.isError || (signalHomes?.homes.length ?? 0) > 1;
   const signalHomeInUse = signalHome.served
     ? signalHomes?.homes.find((home) => home.id === signalHomes.current)
     : undefined;
@@ -361,8 +356,11 @@ export function ServerGeneralSection({ serverId }: { serverId: string }) {
         {signalHomeShown ? (
           <SettingsRow
             leading={<RowIcon icon={RadioTower} />}
+            disabled={signalHomePending}
             trailing={
-              signalHomeInUse ? (
+              signalHomePending ? (
+                <TrailingValue value={t("mobile.server.settings.signalHomeLatency", { latency: format.number(0) })} />
+              ) : signalHomeInUse ? (
                 <TrailingValue
                   tone={signalLatencyTone(signalHomeInUse.latencyMs)}
                   value={
@@ -412,19 +410,36 @@ export function ServerAgentsSection({ serverId }: { serverId: string }) {
   const remoteChatContent = useServerFlag(serverId, "canManageRemoteChatContent");
   const mediaApprovalCredits = useServerFlag(serverId, "canManageMediaApprovalCredits");
   const voiceModel = useServerFlag(serverId, "canManageServerVoiceModel");
+  const groups = [
+    [
+      turnLimits ? <ServerTurnLimitRow key="turnLimit" serverId={serverId} /> : null,
+      turnLimits ? <ServerAgentTaskLimitRow key="agentTaskLimit" serverId={serverId} /> : null,
+      agentLimit ? <ServerAgentLimitRow key="agentLimit" serverId={serverId} /> : null,
+    ],
+    [
+      personality ? <ServerPersonalityRow key="personality" serverId={serverId} /> : null,
+      sharedInstructions ? <ServerSharedInstructionsRow key="sharedInstructions" serverId={serverId} /> : null,
+      voiceModel ? <ServerVoiceModelRow key="voiceModel" serverId={serverId} /> : null,
+    ],
+    [
+      memoryLimit ? <ServerMemoryLimitRow key="memoryLimit" serverId={serverId} /> : null,
+      memoryReview ? <ServerMemoryReviewRow key="memoryReview" serverId={serverId} /> : null,
+      skillLearning ? <ServerSkillLearningRow key="skillLearning" serverId={serverId} /> : null,
+      browsingMemory ? <ServerBrowsingMemoryRow key="browsingMemory" serverId={serverId} /> : null,
+    ],
+    [
+      remoteChatContent ? <ServerRemoteChatContentRow key="remoteChatContent" serverId={serverId} /> : null,
+      mediaApprovalCredits ? <ServerMediaApprovalCreditsRow key="credits" serverId={serverId} /> : null,
+    ],
+  ];
   return (
     <>
-      {turnLimits ? <ServerTurnLimitsRows serverId={serverId} /> : null}
-      {agentLimit ? <ServerAgentLimitRow serverId={serverId} /> : null}
-      {personality ? <ServerPersonalityRow serverId={serverId} /> : null}
-      {sharedInstructions ? <ServerSharedInstructionsSection serverId={serverId} /> : null}
-      {memoryLimit ? <ServerMemoryLimitRow serverId={serverId} /> : null}
-      {memoryReview ? <ServerMemoryReviewRow serverId={serverId} /> : null}
-      {skillLearning ? <ServerSkillLearningRow serverId={serverId} /> : null}
-      {browsingMemory ? <ServerBrowsingMemoryRow serverId={serverId} /> : null}
-      {remoteChatContent ? <ServerRemoteChatContentRow serverId={serverId} /> : null}
-      {mediaApprovalCredits ? <ServerMediaApprovalCreditsRow serverId={serverId} /> : null}
-      {voiceModel ? <ServerVoiceModelRow serverId={serverId} /> : null}
+      {groups.map((rows) => {
+        const shown = rows.filter((row) => row !== null);
+        const [first] = shown;
+        return first ? <SettingsSection key={first.key}>{shown}</SettingsSection> : null;
+      })}
+      <ServerAgentDefaultsSections serverId={serverId} />
     </>
   );
 }

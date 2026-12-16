@@ -12,9 +12,8 @@ export const CHART_VIEW_MODULE = join(
   "apps",
   "mobile",
   "src",
-  "features",
-  "dashboard",
-  "model",
+  "shared",
+  "components",
   "chart-view-document.generated.ts",
 );
 

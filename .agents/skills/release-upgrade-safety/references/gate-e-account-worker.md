@@ -77,4 +77,4 @@ bun run --cwd apps/auth-api test -- test/mobile-auth-migration.test.ts
 
 `apps/auth-api` has its own vitest config, so `bun run test:desktop` does not reach it. Run the
 sibling `*-migration.test.ts` files in `apps/auth-api/test/` that cover what you touched.
-`bun run check:api` is CI's job, not yours.
+CI runs only part of `bun run check:api`. Run `bun run check:api` before a release.

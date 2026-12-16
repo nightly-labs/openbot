@@ -6,6 +6,7 @@ import type { SettingsHostedServersStore } from "../settings/stores/hosted-serve
 import { BillingServerLifecycle, type BillingServerLifecycleAction } from "./BillingServerLifecycle";
 import { BillingStorageDialog } from "./BillingStorageDialog";
 import type { BillingStore } from "./billing-store";
+import { configuredServerDescription } from "./custom-server";
 import { canChangePlan, PlanChangeDialog, type PlanMoveProgress } from "./PlanChangeDialog";
 
 const MOVE_REFRESH_INTERVAL_MS = 5_000;
@@ -141,28 +142,31 @@ export function BillingManagedServer(props: {
       }),
     });
   };
+  const planDescription = () => {
+    const configured = configuredServerDescription(props.server.configuration, t);
+    if (configured) return configured;
+    return props.plan.scheduledPlan && props.plan.currentPeriodEnd !== null
+      ? t("billing.server.summaryScheduled", {
+          plan: t(planNames[props.plan.plan]),
+          size: format.number(serverStorageGb(props.plan)),
+          next: t(planNames[props.plan.scheduledPlan]),
+          date: format.date(new Date(props.plan.currentPeriodEnd), {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+            timeZone: "UTC",
+          }),
+        })
+      : t("billing.server.summary", {
+          plan: t(planNames[props.plan.plan]),
+          size: format.number(serverStorageGb(props.plan)),
+        });
+  };
   return (
     <>
       <BillingServerLifecycle
         name={props.server.name}
-        planDescription={
-          props.plan.scheduledPlan && props.plan.currentPeriodEnd !== null
-            ? t("billing.server.summaryScheduled", {
-                plan: t(planNames[props.plan.plan]),
-                size: format.number(serverStorageGb(props.plan)),
-                next: t(planNames[props.plan.scheduledPlan]),
-                date: format.date(new Date(props.plan.currentPeriodEnd), {
-                  day: "numeric",
-                  month: "short",
-                  year: "numeric",
-                  timeZone: "UTC",
-                }),
-              })
-            : t("billing.server.summary", {
-                plan: t(planNames[props.plan.plan]),
-                size: format.number(serverStorageGb(props.plan)),
-              })
-        }
+        planDescription={planDescription()}
         price={price()}
         paidThrough={props.server.deletionScheduledAt ?? props.paidThrough}
         running={props.server.state === "running"}

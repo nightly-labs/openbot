@@ -9,6 +9,8 @@ export const messages = {
   "status.agent.instructionsChanged": "Hat seine Anweisungen aktualisiert",
   "status.agent.modelSwitchedForLimit": "Nutzungslimit erreicht. Zu {model} gewechselt.",
   "status.agent.modelReturnedAfterLimit": "Nutzungslimit beendet. Zurück zu {model} gewechselt.",
+  "status.agent.modelTriedAfterLimit":
+    "Zurück zu {model} gewechselt, um es erneut zu versuchen. Der Anbieter zeigt nicht, ob das Nutzungslimit beendet ist.",
   "status.agent.routineSkippedRunOpen": "Übersprungen: Die letzte Ausführung war noch nicht fertig",
   "status.agent.routineSkippedUsageLimit": "Übersprungen: Nutzungslimit erreicht",
   "status.agent.modelSwitchedForError": "Anbieterfehler. Zu {model} gewechselt.",
@@ -190,4 +192,6 @@ export const messages = {
   "status.agent.gmailSend.textVersion": "Mail-Apps, die nur reinen Text zeigen, zeigen diese Version:",
   "status.agent.gmailSend.send": "E-Mail senden",
   "status.agent.gmailSend.cancel": "Nicht senden",
+  "status.agent.gmailSend.sendAlways": "Senden, nicht mehr fragen",
+  "status.agent.gmailSend.automaticTitle": "Diese E-Mail wird gesendet",
 } as const satisfies PartialTranslation<typeof source>;

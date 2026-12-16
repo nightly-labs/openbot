@@ -1,0 +1,35 @@
+name: xardas backlog
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: "Dry run: only write the report (artifact xardas-backlog), change no issue"
+        type: boolean
+        default: true
+      until:
+        description: "Only issues opened before this date (YYYY-MM-DD or ISO time): when xardas triage was turned on"
+        required: false
+      limit:
+        description: "At most this many issues per run (empty: all); run it again to continue"
+        default: "1000"
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+jobs:
+  backlog:
+    if: vars.XARDAS_HOME != ''
+    runs-on: [xardas]
+    timeout-minutes: 1380
+    concurrency: xardas-backlog
+    steps:
+      - uses: openbot-hub/xardas@b23c91e7ec084ed3ab591d4f1cc23fe5b23fe31b # v1
+        with:
+          command: backlog
+          home: ${{ vars.XARDAS_HOME }}
+          dry-run: ${{ inputs.dry-run }}
+          until: ${{ inputs.until }}
+          limit: ${{ inputs.limit }}

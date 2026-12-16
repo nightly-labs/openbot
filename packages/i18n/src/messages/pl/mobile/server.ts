@@ -150,6 +150,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "Na tym serwerze: {amount}",
   "mobile.server.drawer.credits.label": "Kredyty: twoje {personal}, serwer {name}: {server}",
   "mobile.server.drawer.credits.labelPersonal": "Kredyty: twoje {personal}",
+  "mobile.server.drawer.credits.labelServer": "Kredyty: serwer {name}: {server}",
   "mobile.server.drawer.credits.hint": "Otwiera twoje kredyty i kredyty twoich serwerów",
   "mobile.server.drawer.close": "Zamknij panel serwerów",
   "mobile.server.invite.noExpiry": "{role} · Bez wygasania",
@@ -337,15 +338,8 @@ export const messages = {
   "mobile.server.routines.status.failed": "Niepowodzenie",
   "mobile.server.routines.status.completed": "Ukończona",
   "mobile.server.threads.unsupported": "Ten host nie obsługuje wątków. Zaktualizuj OpenBot na hoście.",
-  "mobile.server.threads.ask": "Co ma zostać zrobione?",
-  "mobile.server.threads.chooseAgent": "Rozpocznij wątek z",
   "mobile.server.threads.agentLabel": "Rozpocznij wątek z {name}",
-  "mobile.server.threads.start": "Rozpocznij wątek",
   "mobile.server.threads.section.needsYou": "Czeka na ciebie",
-  "mobile.server.threads.section.working": "Pracuje",
-  "mobile.server.threads.section.waiting": "Czeka",
-  "mobile.server.threads.section.unread": "Nieprzeczytane",
-  "mobile.server.threads.section.read": "Przeczytane",
   "mobile.server.threads.section.closed": "Zarchiwizowane",
   "mobile.server.threads.showAll": { one: "Pokaż wszystkie ({count})", other: "Pokaż wszystkie ({count})" },
   "mobile.server.drawer.threadsUnread": {
@@ -361,6 +355,26 @@ export const messages = {
     other: "{count} w toku",
   },
   "mobile.server.threads.new": "Nowy wątek",
+  "mobile.server.threads.newReplies": {
+    one: "{count} nowa odpowiedź",
+    few: "{count} nowe odpowiedzi",
+    many: "{count} nowych odpowiedzi",
+    other: "{count} nowej odpowiedzi",
+  },
+  "mobile.server.threads.more": {
+    one: "Jeszcze {count}",
+    few: "Jeszcze {count}",
+    many: "Jeszcze {count}",
+    other: "Jeszcze {count}",
+  },
+  "mobile.server.threads.agentSection": {
+    one: "{name}, {count} wątek",
+    few: "{name}, {count} wątki",
+    many: "{name}, {count} wątków",
+    other: "{name}, {count} wątku",
+  },
+  "mobile.server.threads.searchAgents": "Szukaj agentów",
+  "mobile.server.threads.noAgentMatches": "Żaden agent nie pasuje do wyszukiwania.",
   "mobile.server.threads.agentTitle": "Wątki: {name}",
   "mobile.server.threads.rowMetaTime": "{agent} · {status} · {when}",
   "mobile.server.threads.rowMetaTimeOnly": "{status} · {when}",
@@ -369,6 +383,7 @@ export const messages = {
   "mobile.server.threads.state.running": "Pracuje",
   "mobile.server.threads.state.queued": "Czeka",
   "mobile.server.threads.state.new": "Nie rozpoczęto",
+  "mobile.server.threads.state.done": "Gotowe",
   "mobile.server.threads.state.completed": "Odpowiedziano",
   "mobile.server.threads.state.failed": "Nie powiodło się",
   "mobile.server.threads.state.interrupted": "Zatrzymano",
@@ -607,7 +622,6 @@ export const messages = {
     "Ta osoba straci dostęp do serwera {server}. Aby dołączyć ponownie, potrzebuje nowego zaproszenia.",
   "mobile.server.members.expires": "Wygasa",
   "mobile.server.members.revokeInvitation": "Unieważnij zaproszenie",
-  "mobile.server.settings.yourRole": "Twoja rola",
   "mobile.server.settings.memberCount": {
     one: "{count} z {limit}",
     few: "{count} z {limit}",
@@ -694,6 +708,7 @@ export const messages = {
     "Ile wątków agentów może działać jednocześnie na tym serwerze. Więcej wątków zużywa więcej pamięci.",
   "mobile.server.settings.turnLimitAutomatic": "Automatycznie ({count})",
   "mobile.server.settings.turnLimitAutomaticUnlimited": "Automatycznie (bez limitu)",
+  "mobile.server.settings.turnLimitAutomaticShort": "Automatycznie",
   "mobile.server.settings.turnLimitUnlimited": "Bez limitu",
   "mobile.server.settings.turnLimitsLoadFailed": "Nie udało się wczytać limitów wątków tego serwera.",
   "mobile.server.settings.turnLimitsSaveFailed": "Nie udało się zapisać limitu wątków. Spróbuj ponownie.",
@@ -1323,11 +1338,13 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "Dodano",
   "mobile.server.connectors.whatsapp.requestsTitle": "Prośby do numeru {number}",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "Te osoby napisały na ten numer i dostały kod. Zatwierdź osobę tylko wtedy, gdy podała ci ten sam kod.",
+    "Te osoby napisały na ten numer i dostały kod. Zatwierdź osobę tylko wtedy, gdy podała ci ten sam kod. Gdy odrzucisz prośbę, ta osoba może napisać ponownie i dostać nowy kod.",
   "mobile.server.connectors.whatsapp.requestsEmpty": "Brak próśb.",
   "mobile.server.connectors.whatsapp.requestDetail": "Kod {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "Zatwierdź",
   "mobile.server.connectors.whatsapp.deny": "Odrzuć",
+  "mobile.server.connectors.whatsapp.denied": "Odrzucono prośbę od {name}",
+  "mobile.server.connectors.whatsapp.deniedDetail": "Jeśli ta osoba napisze ponownie, pojawi się tu nowa prośba.",
   "mobile.server.settings.providers": "Dostawcy",
   "mobile.server.settings.providersConnected": {
     one: "{count} połączony",
@@ -1496,9 +1513,14 @@ export const messages = {
     "Gdy czat z kontekstem 100K lub więcej tokenów jest nieaktywny z pamięcią podręczną na 1 godzinę, agent kompaktuje kontekst przed jej wygaśnięciem. Wtedy następna wiadomość nie czyta całego kontekstu ponownie bez pamięci podręcznej.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Nie udało się wczytać ustawienia kompaktowania tego serwera.",
+  "mobile.server.providers.backgroundCompaction": "Kompaktowanie w tle",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Agenci Claude i Pi przygotowują kompaktowanie podczas pracy, więc długi czat na nie nie czeka. Każde przygotowane kompaktowanie to jedno dodatkowe wywołanie modelu.",
+  "mobile.server.providers.backgroundCompactionLoadFailed":
+    "Nie udało się wczytać ustawienia kompaktowania w tle tego serwera.",
   "mobile.server.providers.promptSuggestions": "Sugeruj następną wiadomość",
   "mobile.server.providers.promptSuggestionsHint":
-    "Po odpowiedzi Claude lub Codex pole wiadomości pokazuje sugerowaną następną wiadomość. Każda sugestia zużywa jedno dodatkowe krótkie zapytanie do modelu.",
+    "Po odpowiedzi agenta pole wiadomości może pokazać sugerowaną następną wiadomość. Każda sugestia zużywa jedno dodatkowe krótkie zapytanie do modelu.",
   "mobile.server.providers.promptSuggestionsLoadFailed": "Nie udało się wczytać ustawienia sugestii tego serwera.",
   "mobile.server.providers.compactWindow": "Kompaktuj czaty przy",
   "mobile.server.providers.compactWindowHint":
@@ -1700,6 +1722,7 @@ export const messages = {
   "mobile.server.planLimits.resetsAt": "Reset {time}",
   "mobile.server.planLimits.empty": "Żaden dostawca nie podał jeszcze swoich limitów.",
   "mobile.server.planLimits.notReported": "Brak odczytu użycia",
+  "mobile.server.planLimits.readFailed": "Nie można odczytać użycia",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "Limit",
   "mobile.server.planLimits.window.weekly": "Tydzień",
@@ -1748,7 +1771,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "Na hoście Docker pobierz nowy obraz OpenBot i utwórz kontener ponownie z tymi samymi woluminami danych. Najpierw poczekaj na zakończenie aktywnej pracy. Zachowaj istniejące woluminy, aby nie stracić danych.",
   "mobile.server.update.path.manual":
-    "Ta instalacja nie może sama się zastąpić. Poproś administratora hosta o zainstalowanie zgodnego wydania z github.com/nightly-labs/openbot/releases. Zachowaj istniejące dane OpenBot.",
+    "Ta instalacja nie może sama się zastąpić. Poproś administratora hosta o zainstalowanie zgodnego wydania z github.com/openbot-hub/openbot/releases. Zachowaj istniejące dane OpenBot.",
   "mobile.server.update.path.unavailable":
     "To jest kompilacja deweloperska. Użyj zainstalowanego wydania OpenBot, aby sprawdzać aktualizacje.",
   "mobile.server.update.check": "Sprawdź aktualizacje",
@@ -2225,7 +2248,7 @@ export const messages = {
   "mobile.server.googleApps.limitOn":
     "Gdy serwer zużyje {limit} w miesiącu, wywołania aplikacji Google zatrzymają się do {date}.",
   "mobile.server.googleApps.limitOff":
-    "Bez limitu. Wywołania aplikacji Google zużywają kredyty serwera, dopóki się nie skończą.",
+    "Bez limitu. Wywołania aplikacji Google zużywają kredyty, dopóki się nie skończą.",
   "mobile.server.googleApps.limitInvalid": "Wpisz liczbę całkowitą od 0 do {max}.",
   "mobile.server.googleApps.appsSection": "Według aplikacji",
   "mobile.server.googleApps.app.gmail": "Gmail",

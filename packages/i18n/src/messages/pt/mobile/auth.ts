@@ -39,6 +39,18 @@ export const messages = {
   "mobile.auth.email.send": "Enviar código",
   "mobile.auth.email.sending": "Enviando código…",
   "mobile.auth.email.tryAgainIn": "Tente novamente em {time}",
+  "mobile.auth.email.tryAgainInHours": {
+    one: "Tente novamente em {count} hora",
+    other: "Tente novamente em {count} horas",
+  },
+  "mobile.auth.email.tryAgainInDays": {
+    one: "Tente novamente em {count} dia",
+    other: "Tente novamente em {count} dias",
+  },
+  "mobile.auth.email.humanCheck": "Confirmar que sou uma pessoa",
+  "mobile.auth.email.humanCheckHint":
+    "Os códigos não chegaram? Verifique a pasta de spam. Ou conclua uma verificação rápida para receber mais um código.",
+  "mobile.auth.email.spamHint": "Não recebeu o código? Verifique a pasta de spam ou lixo eletrônico.",
   "mobile.auth.email.checkDelivery": "Verificar entrega",
   "mobile.auth.email.checkAgainIn": "Verificar novamente em {time}",
   "mobile.auth.email.codeTitle": "Confira sua caixa de entrada",
@@ -70,8 +82,6 @@ export const messages = {
   "mobile.auth.email.error.tooManyAttempts": "Muitos códigos incorretos. Envie um novo código.",
   "mobile.auth.email.error.verifyFailed": "O OpenBot não conseguiu verificar o código. Tente novamente.",
   "mobile.auth.error.sessionEnded": "Sua sessão terminou. Entre novamente.",
-  "mobile.auth.sessionEnded.title": "Você saiu",
-  "mobile.auth.sessionEnded.signIn": "Entrar",
   "mobile.auth.error.connectionInProgress": "Outra conexão está em andamento. Aguarde o término.",
   "mobile.auth.error.invalidCode": "Este não é um código válido do Conectar celular do OpenBot.",
   "mobile.auth.error.codeOutdated": "Gere um novo código do Conectar celular em um app para computador atualizado.",

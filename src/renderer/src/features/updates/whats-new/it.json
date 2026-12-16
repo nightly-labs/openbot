@@ -1,5 +1,44 @@
 [
   {
+    "version": "0.90.0",
+    "date": "2026-12-15",
+    "notices": [
+      "Aggiorna alla versione 0.90.0 il server a cui ti sei unito per usare le nuove funzioni del server.",
+      "Se hai già collegato Meta Ads, ricollega Meta Ads."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Gli agenti possono lavorare con la posta nella pagina Email. Trovano, leggono, ordinano e rispondono alle email, e tu premi Invia prima che un’email parta.",
+          "I flussi di lavoro possono partire da una nuova email e rispondere. Il modello “Rispondi alle nuove email” salva ogni risposta come bozza da controllare.",
+          "Gli agenti su un server a cui ti sei unito possono usare il tuo computer. Attiva “Condividi questo computer con gli agenti” in Impostazioni server › Generale.",
+          "Gli agenti su un server a cui ti sei unito possono anche usare Controllo del computer sul tuo computer condiviso. Ti chiedono prima il permesso, e “Ferma tutto il Controllo del computer” nella barra dei menu li ferma.",
+          "Attiva “Si fa sentire da solo” nelle impostazioni di un agente. L’agente controlla quattro volte al giorno cosa richiede la tua attenzione e scrive solo quando trova qualcosa.",
+          "In una conversazione vocale, OpenBot può inviare la tua registrazione a un modello che può ascoltare l’audio. Attiva “Invia la voce come audio” per il provider in Impostazioni server › Provider."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Gli agenti svolgono il lavoro in background nei propri thread. La risposta di un thread appare subito nella chat principale.",
+          "Una chat e ogni scheda di thread conservano il punto in cui stavi leggendo quando passi a un’altra chat e poi torni.",
+          "Un agente Codex con accesso OpenAI prepara il riepilogo di una chat lunga mentre lavora, così non devi più aspettare “Sto compattando il contesto”.",
+          "Un agente può usare Controllo del computer in un thread di attività e in una chat ramificata, come nella sua chat.",
+          "Puoi ridurre la finestra principale fino a 380 px. Sotto i 721 px mostra l’elenco degli agenti o la chat."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Controllo del computer lascia le finestre dove sono, e il cursore dell’agente si muove in modo più naturale.",
+          "In una chat lunga, nel client web, una risposta viene trasmessa in modo fluido.",
+          "Su Windows, l’app non si blocca più per alcuni secondi ogni pochi minuti quando hai molti account Gemini."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.89.0",
     "date": "2026-12-13",
     "notices": ["Aggiorna alla versione 0.89.0 il server a cui ti sei unito per usare le nuove funzioni del server."],

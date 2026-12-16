@@ -17,8 +17,10 @@ import {
   tickHostD1,
 } from "../src/server/host-d1";
 import { HOST_D1, HOST_D1_TABLES } from "../src/server/host-d1-tables";
+import { observedD1, observedD1Session, primaryD1, replicaD1 } from "../src/server/observed-d1";
 import { recordServerUsage } from "../src/server/server-usage";
 import { truthAddBackCuts } from "../src/server/truth-add-back-cuts";
+import { requireWorkerBindings } from "../src/server/types";
 import { checkHostD1 } from "./host-d1-check";
 
 const run = promisify(execFile);
@@ -68,6 +70,7 @@ const productionCutsWithoutHost = productionCuts
   .split(",")
   .filter((name) => !name.startsWith("host-d1-"))
   .join(",");
+const compareCuts = `${productionCutsWithoutHost},host-d1-compare`;
 
 const deferred: Promise<void>[] = [];
 setD1SplitDefer((work) => {
@@ -423,13 +426,13 @@ try {
       "host-d1-write",
       "on",
       "list,host-d1-shadow,host-d1-compare",
-      `${productionCuts},host-d1-read`,
+      `${compareCuts},host-d1-read`,
       "host-d1-shadow,host-d1-read",
       productionCutsWithoutHost,
     ].map((cuts) => ({ label: `TRUTH_ADD_BACK_CUTS ${cuts}`, bindings: { TRUTH_ADD_BACK_CUTS: cuts } })),
     {
-      label: `HOST_D1_MODE off before TRUTH_ADD_BACK_CUTS ${productionCuts}`,
-      bindings: { HOST_D1_MODE: "off", TRUTH_ADD_BACK_CUTS: productionCuts },
+      label: `HOST_D1_MODE off before TRUTH_ADD_BACK_CUTS ${compareCuts}`,
+      bindings: { HOST_D1_MODE: "off", TRUTH_ADD_BACK_CUTS: compareCuts },
     },
     {
       label: "HOST_D1_MODE off before TRUTH_ADD_BACK_CUTS host-d1-read",
@@ -469,27 +472,29 @@ try {
 
   const productionCutSet = [...truthAddBackCuts({ TRUTH_ADD_BACK_CUTS: productionCuts })].sort();
   const cutSetWithoutHost = [...truthAddBackCuts({ TRUTH_ADD_BACK_CUTS: productionCutsWithoutHost })].sort();
-  const readCutSet = [...truthAddBackCuts({ TRUTH_ADD_BACK_CUTS: `${productionCutsWithoutHost},host-d1-read` })].sort();
+  const compareCutSet = [...truthAddBackCuts({ TRUTH_ADD_BACK_CUTS: compareCuts })].sort();
   check(
-    "the host-d1-compare member of the production TRUTH_ADD_BACK_CUTS and the host-d1-read member add no add-back cut",
-    productionCuts.split(",").includes("host-d1-compare") &&
-      !productionCuts.split(",").includes("host-d1-read") &&
-      productionCutSet.length === 16 &&
+    "the host-d1-read member of the production TRUTH_ADD_BACK_CUTS and the host-d1-compare member add no add-back cut",
+    productionCuts.split(",").includes("host-d1-read") &&
+      !productionCuts.split(",").includes("host-d1-compare") &&
+      productionCutSet.length === 17 &&
       sameList(productionCutSet, cutSetWithoutHost) &&
-      sameList(readCutSet, cutSetWithoutHost),
-    { productionCuts, cuts: productionCutSet, readCuts: readCutSet },
+      sameList(compareCutSet, cutSetWithoutHost),
+    { productionCuts, cuts: productionCutSet, compareCuts: compareCutSet },
   );
   check(
     "HOST_D1_MODE takes precedence over TRUTH_ADD_BACK_CUTS, and an empty HOST_D1_MODE uses TRUTH_ADD_BACK_CUTS",
-    hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "compare", TRUTH_ADD_BACK_CUTS: productionCuts }) === "compare" &&
+    hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "compare", TRUTH_ADD_BACK_CUTS: compareCuts }) === "compare" &&
       hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "shadow", TRUTH_ADD_BACK_CUTS: "host-d1-compare" }) === "shadow" &&
-      hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: " ", TRUTH_ADD_BACK_CUTS: productionCuts }) === "compare" &&
+      hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: " ", TRUTH_ADD_BACK_CUTS: compareCuts }) === "compare" &&
       hostD1Mode({ HOST_DB: hosts, TRUTH_ADD_BACK_CUTS: " host-d1-compare , list" }) === "compare" &&
       hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "read" }) === "read" &&
-      hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "read", TRUTH_ADD_BACK_CUTS: productionCuts }) === "read" &&
+      hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "read", TRUTH_ADD_BACK_CUTS: compareCuts }) === "read" &&
       hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "compare", TRUTH_ADD_BACK_CUTS: "host-d1-read" }) === "compare" &&
       hostD1Mode({ HOST_DB: hosts, TRUTH_ADD_BACK_CUTS: `${productionCutsWithoutHost},host-d1-read` }) === "read" &&
+      hostD1Mode({ HOST_DB: hosts, TRUTH_ADD_BACK_CUTS: productionCuts }) === "read" &&
       hostD1Mode({ TRUTH_ADD_BACK_CUTS: productionCuts }) === "off" &&
+      hostD1Mode({ TRUTH_ADD_BACK_CUTS: compareCuts }) === "off" &&
       hostD1Mode({ TRUTH_ADD_BACK_CUTS: "host-d1-read" }) === "off",
   );
 
@@ -562,13 +567,13 @@ try {
   const compare = {
     DB: main,
     HOST_DB: countingD1(hosts, compareCalls),
-    TRUTH_ADD_BACK_CUTS: productionCuts,
+    TRUTH_ADD_BACK_CUTS: compareCuts,
     HOST_D1_COMPARE_SAMPLE: "1",
     HOST_D1_BACKFILL_ROWS: "3",
   };
   const sampled = hostD1Main(compare);
   check(
-    "the production TRUTH_ADD_BACK_CUTS (host-d1-compare) selects compare, and the request path gets one sampled main D1 handle for each isolate",
+    "the TRUTH_ADD_BACK_CUTS with host-d1-compare selects compare, and the request path gets one sampled main D1 handle for each isolate",
     hostD1Mode(compare) === "compare" && sampled !== main && hostD1Main(compare) === sampled,
   );
   const hostRead = "SELECT host_id, name FROM remote_hosts WHERE host_id = ?1";
@@ -601,6 +606,43 @@ try {
         .prepare("SELECT DISTINCT epoch FROM host_d1_backfill WHERE phase = 'done' ORDER BY epoch")
         .all<{ epoch: number }>()
     ).results.map((row) => String(row.epoch));
+  const bucket = { get: async () => null, put: async () => null, delete: async () => undefined };
+  const limiter = { limit: async () => ({ success: true }) };
+  const routeEnv = (cuts: string) => ({
+    ...compare,
+    TRUTH_ADD_BACK_CUTS: cuts,
+    AVATARS: bucket,
+    SKILLS: bucket,
+    SITES: bucket,
+    MARKETPLACE_INGRESS_RATE_LIMITER: limiter,
+    MARKETPLACE_MUTATION_RATE_LIMITER: limiter,
+    MARKETPLACE_UPLOAD_RATE_LIMITER: limiter,
+    SITE_REPORT_RATE_LIMITER: limiter,
+    GITHUB_TOKEN_RATE_LIMITER: limiter,
+  });
+  const routeBindings = requireWorkerBindings(routeEnv(compareCuts));
+  await routeBindings.DB.prepare("SELECT host_id, name FROM remote_hosts WHERE host_id = ?1")
+    .bind("host-route")
+    .first();
+  await settleDeferred();
+  const routeQueued = await pendingCompares();
+  check(
+    "in compare, the routes that read the bindings from the cloudflare:workers env also queue sampled host reads",
+    routeBindings.DB !== observedD1(main) && sameList(routeQueued, ['["remote_hosts"]']),
+    routeQueued,
+  );
+  await hosts.prepare("DELETE FROM host_d1_compare_pending").run();
+  const routeOffCalls = compareCalls.calls;
+  const offBindings = requireWorkerBindings(routeEnv(productionCutsWithoutHost));
+  await offBindings.DB.prepare("SELECT host_id, name FROM remote_hosts WHERE host_id = ?1").bind("host-route").first();
+  await settleDeferred();
+  check(
+    "with host D1 off, the route bindings keep the observed main D1 and send no statement to HOST_DB",
+    offBindings.DB === observedD1(main) &&
+      compareCalls.calls === routeOffCalls &&
+      (await pendingCompares()).length === 0,
+    { calls: compareCalls.calls - routeOffCalls },
+  );
   const shadowEpochs = await backfillEpochs();
   await sampleReads();
   const queuedCompares = await pendingCompares();
@@ -684,7 +726,25 @@ try {
     },
   );
 
-  const readCuts = `${productionCutsWithoutHost},host-d1-read`;
+  const replicaView = replicaD1(sampled);
+  await replicaView.prepare(hostRead).bind("host-route").first();
+  await primaryD1(sampled).prepare(memberRead).bind("host-shadow").all();
+  await observedD1Session(sampled, "first-primary").prepare(hostRead).bind("host-shadow").first();
+  await replicaD1(main).prepare(memberRead).bind("host-route").all();
+  await settleDeferred();
+  const viewQueued = await pendingCompares();
+  now += 60_000;
+  const viewCompare = await Effect.runPromise(tickHostD1(compare, now));
+  check(
+    "in compare, the replica, primary and session views of the sampled handle queue their host reads, the views are kept for each isolate, and an unsampled handle queues none",
+    sameList([...viewQueued].sort(), ['["remote_hosts"]', '["remote_hosts"]', '["remote_memberships"]']) &&
+      viewCompare?.compared === 3 &&
+      replicaD1(sampled) === replicaView &&
+      (await pendingCompares()).length === 0,
+    { queued: viewQueued, tick: viewCompare },
+  );
+
+  const readCuts = productionCuts;
   const readBindings = (database: D1Database) => ({
     DB: main,
     HOST_DB: database,
@@ -758,8 +818,8 @@ try {
   );
   check(
     "a settled HOST_DB is not used in compare, or when host-d1-read and host-d1-compare are both set",
-    hostD1DisplayReads({ ...settled, TRUTH_ADD_BACK_CUTS: productionCuts }) === main &&
-      hostD1DisplayReads({ ...settled, TRUTH_ADD_BACK_CUTS: `${productionCuts},host-d1-read` }) === main &&
+    hostD1DisplayReads({ ...settled, TRUTH_ADD_BACK_CUTS: compareCuts }) === main &&
+      hostD1DisplayReads({ ...settled, TRUTH_ADD_BACK_CUTS: `${compareCuts},host-d1-read` }) === main &&
       hostD1DisplayReads({ ...settled, HOST_D1_MODE: "compare" }) === main,
   );
 

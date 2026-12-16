@@ -15,6 +15,7 @@ import {
   agentFastModeSettings,
   CHANNEL_CHATS_CAPABILITY,
   CHANNEL_TASK_CANCEL_CAPABILITY,
+  CHANNEL_TASK_RETRY_CAPABILITY,
   type ChannelSummary,
   type ClientAgentModelOption,
   canAdministerServer,
@@ -111,6 +112,11 @@ import { INSTANCE_TRANSFER_LARGE_CAPABILITY } from "@openbot/contracts/team-prot
 import { INSTANCE_TRANSFER_CAPABILITY } from "@openbot/contracts/team-protocol/instance-transfer-v1";
 import { MACHINE_RESOURCES_CAPABILITY } from "@openbot/contracts/team-protocol/machine-resources-v1";
 import { MCP_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/mcp-sign-in-v1";
+import {
+  decodeMemberMessageStats,
+  MEMBER_MESSAGE_STATS_CAPABILITY,
+  MEMBER_MESSAGE_STATS_ROUTE,
+} from "@openbot/contracts/team-protocol/member-message-stats-v1";
 import { MESSAGE_DELETE_CAPABILITY } from "@openbot/contracts/team-protocol/message-delete-v1";
 import { MESSAGE_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/message-pins-v1";
 import { NEAR_WALLET_CAPABILITY } from "@openbot/contracts/team-protocol/near-wallet-v1";
@@ -154,6 +160,7 @@ import {
   getHostAgentAccess,
   getHostAgentMemoryLimit,
   getHostAuditLog,
+  getHostBackgroundCompaction,
   getHostBrowsingMemory,
   getHostCacheExpiryCompaction,
   getHostContextCompactionSizes,
@@ -172,12 +179,15 @@ import {
   getHostTimezone,
   getHostUpdateEarlyAccess,
   getHostUpdateStatus,
+  getHostVoiceAudio,
   getStorageUsage,
   listHostBackgroundProcesses,
   listHostedSites,
+  manageOpenBotMcp,
   requestHostRestart,
   setHostAgentAccess,
   setHostAgentMemoryLimit,
+  setHostBackgroundCompaction,
   setHostBrowsingMemory,
   setHostCacheExpiryCompaction,
   setHostContextCompactionSize,
@@ -195,6 +205,7 @@ import {
   setHostTimezone,
   setHostUpdateEarlyAccess,
   setHostUpdateSettings,
+  setHostVoiceAudio,
   startHostUpdate,
   stopHostBackgroundProcess,
   updateAgentAdminSettings,
@@ -226,7 +237,9 @@ import {
   type CreditsMenu,
   createCreditsStore,
   createCreditsSummary,
-  creditsRailWallet,
+  createRailCreditMove,
+  creditsRailMenu,
+  serverCreditPayment,
 } from "@openbot/ui/features/credits/credits-store";
 import { RailMoveCreditsDialog } from "@openbot/ui/features/credits/MoveCreditsDialog";
 import { LeaveServerDialog } from "@openbot/ui/features/servers/LeaveServerDialog";
@@ -271,6 +284,7 @@ import {
   Switch,
   untrack,
 } from "solid-js";
+import { createGlobalSearchVisibility } from "../../global-search-visibility";
 import { matchesShortcut } from "../../keyboard-shortcut-preference";
 import { queuedDeliveriesInOrder } from "../../queue-reconciliation";
 import { backgroundWorkKey } from "../conversation/background-work-key";
@@ -308,8 +322,11 @@ import {
   ServerSettingsOverlay,
   SharedAgentInstallOverlay,
 } from "../../WorkspaceOverlayViews";
+import { WindowAmbientMotion } from "../../window-ambient-motion";
 import { ExtensionSignInPrompt } from "../account/ExtensionSignInPrompt";
 import { createUsageRefreshPoll } from "../account/usage-refresh-poll";
+import { serverAgentTemplatePublishCalls } from "../agent-templates/agent-templates-port";
+import { createPublishAgent } from "../agent-templates/PublishAgent";
 import { conversationThreads } from "../agent-threads/conversation-threads";
 import { sidebarAgentThreads } from "../agent-threads/sidebar-agent-threads";
 import {
@@ -386,6 +403,7 @@ import { saveRemoteFrameChannels } from "../servers/remote-workspace-frame";
 import type { HostAgentLimitCalls } from "../servers/ServerAgentLimitSetting";
 import type { HostAgentDefaultsCalls } from "../servers/ServerAgentsSection";
 import type { HostServerAuditCalls } from "../servers/ServerAuditSection";
+import type { HostBackgroundCompactionCalls } from "../servers/ServerBackgroundCompactionSetting";
 import type { HostBrowsingMemoryCalls } from "../servers/ServerBrowsingMemorySetting";
 import type { GeminiLiveKeyCalls } from "../servers/ServerGeminiLiveKeySetting";
 import type { HostGoogleAppsUsageCalls, ServerGoogleAppsOptions } from "../servers/ServerGoogleAppsPanel";
@@ -420,6 +438,7 @@ import {
   serverUpdateBadge,
   showServerUpdate,
 } from "../servers/server-update-flow";
+import { LicenseReminder } from "../settings/LicenseReminder";
 import { licenseContactUs, trackLicenseEvent } from "../settings/license-analytics";
 import type { HostClaudeUserSetupCalls } from "../settings/provider-claude-user-setup";
 import type { HostContextCompactionSizesCalls } from "../settings/provider-context-compaction-sizes";
@@ -427,6 +446,7 @@ import type { HostProviderEnvironmentCalls } from "../settings/provider-environm
 import type { HostModelVisibilityCalls } from "../settings/provider-model-visibility";
 import type { HostPromptCacheTtlCalls } from "../settings/provider-prompt-cache";
 import type { HostPromptSuggestionsCalls } from "../settings/provider-prompt-suggestions";
+import type { HostVoiceAudioCalls } from "../settings/provider-voice-audio";
 import { createCommunityCardVisibility } from "../sidebar/community-card";
 import { createSidebarAlertCards, SidebarAlertCards } from "../sidebar/SidebarAlertCards";
 import { ServerUpgradeOffer } from "../sidebar/server-upgrade-offer";
@@ -434,6 +454,7 @@ import { isReaderAuthor } from "../team/reader-identity";
 import type { ServerVaultOptions } from "../vault/ServerVaultPanel";
 import { createNearWalletStore } from "../vault/stores/near-wallet-store";
 import { createVaultStore } from "../vault/stores/vault-store";
+import type { NarrowPane } from "../window/narrow-window";
 import { RailHelpMenu } from "../window/RailHelpMenu";
 import { createRailServerResources } from "../window/rail-server-resources";
 import {
@@ -452,7 +473,6 @@ import { createWorkflowMediaCredits } from "../workflows/workflow-media-credits"
 import { createWrappedController } from "../wrapped/wrapped-controller";
 import { WebAgentSettings } from "./WebAgentSettings";
 import { WebConnectComputer } from "./WebConnectComputer";
-import { WebMobileNavigation, type WebMobilePane } from "./WebMobileNavigation";
 import { WebServerOtherTab } from "./WebServerOtherTab";
 import { createWebAccountCalls } from "./web-account";
 import type { WebAccountLiveFactory } from "./web-account-live";
@@ -511,7 +531,6 @@ const CONNECTING_STATUS: AgentStatus = {
   fullAccess: true,
 };
 const WEB_APP_INFO: AppInfo = { name: "OpenBot", version: "web", platform: "darwin", variant: "production" };
-const PHONE_QUERY = "(max-width: 720px)";
 const QUEUE_EDIT_ACCOUNT_KEY = "openbot.web.queue-edit-account";
 const SEARCH_ROUTINE_REQUESTS = 4;
 const SIDEBAR_WAIT_MS = 5000;
@@ -575,7 +594,9 @@ export function WebWorkspace(props: WebWorkspaceProps) {
     <PlatformProvider appInfo={WEB_APP_INFO}>
       <LayoutProvider>
         <CreditModelsProvider models={creditModels}>
-          <WebWorkspaceFrame {...props} />
+          <WindowAmbientMotion>
+            <WebWorkspaceFrame {...props} />
+          </WindowAmbientMotion>
         </CreditModelsProvider>
       </LayoutProvider>
     </PlatformProvider>
@@ -727,7 +748,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   });
   const [creating, setCreating] = createSignal(false);
   const [agentAvatar, setAgentAvatar] = createSignal(newAgentAvatar());
-  const [mobilePane, setMobilePane] = createSignal<WebMobilePane>("conversation");
+  const [mobilePane, setMobilePane] = createSignal<NarrowPane>("conversation");
   const [settingsRequest, setSettingsRequest] = createSignal<AgentSettingsRequest | null>(null);
   const account = createMemo(() => ({
     id: props.accountId,
@@ -903,14 +924,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       if (show) setLoadingCover(true);
     },
   );
-  const phoneQuery = window.matchMedia?.(PHONE_QUERY);
-  const [phone, setPhone] = createSignal(phoneQuery?.matches ?? false);
-  onSettled(() => {
-    const update = (event: MediaQueryListEvent) => setPhone(event.matches);
-    phoneQuery?.addEventListener("change", update);
-    return () => phoneQuery?.removeEventListener("change", update);
-  });
-  const compact = () => !phone() && layout.leftPanelCompact();
+  const phone = layout.narrowWindow;
+  const compact = layout.leftPanelCompact;
   const closeSidebar = () => layout.setSidebarClosed(true);
   const collapseSidebar = () => (phone() ? undefined : closeSidebar);
   const topRowControls = () => {
@@ -919,7 +934,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     return {
       history: false,
       toggle: sidebarShown && (compact() || collapseSidebar() !== undefined),
-      update: sidebarShown && id !== undefined && serverUpdateBadge(id) !== null,
+      update: sidebarShown && !phone() && id !== undefined && serverUpdateBadge(id) !== null,
     };
   };
   const [marketplaceOpen, setMarketplaceOpen] = createSignal(false);
@@ -1046,7 +1061,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     setNotificationFocusRequest({ serverId, nonce: ++notificationFocusNonce });
     openAccountSettings();
   }
-  const [searchOpen, setSearchOpen] = createSignal(false);
+  const searchVisibility = createGlobalSearchVisibility();
+  const searchOpen = searchVisibility.open;
   const pausedAgentIds = createMemo(() => (hiddenAgentsWork() ? noAgentIds : hiddenAgentIds()));
   const searchAgents = createMemo(() =>
     sidebarAgentOrder(workspace.profiles(), {
@@ -1067,7 +1083,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       if (!matchesShortcut(event, "globalSearch")) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      setSearchOpen((open) => !open);
+      if (!event.repeat) searchVisibility.setOpen(!searchOpen());
     };
     window.addEventListener("keydown", toggleSearch);
     return () => window.removeEventListener("keydown", toggleSearch);
@@ -1249,6 +1265,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     () => marketplaceCalls.skills,
     () => (workspace.state.synced ? workspace.state.capabilities.includes(ATTACHMENT_PREVIEW_CAPABILITY) : undefined),
   );
+  const sidebarPublishAgent = createPublishAgent(
+    (url) => void runtime.openUrl(url),
+    () => serverAgentTemplatePublishCalls(server(), runtime.admin),
+  );
+  const publishAllowed = () => runtime.admin !== undefined && serverCanAdminister(server(), "agent-publish-v1");
+  const publishAgentHandler = () => (publishAllowed() ? sidebarPublishAgent.open : undefined);
   const [searchRoutineList, setSearchRoutineList] = createSignal<GlobalSearchRoutine[]>([]);
   const [searchRoutinesLoading, setSearchRoutinesLoading] = createSignal(false);
   let searchRoutinesRequest = 0;
@@ -1427,6 +1449,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     },
   );
   const pageCovered = () => page() !== "agents";
+  const narrowPane = (): NarrowPane => (pageCovered() ? "conversation" : mobilePane());
+  const conversationHidden = () => pageCovered() || (phone() && mobilePane() === "workspace");
   const tasksOpen = () => page() === "tasks";
   function showAgents() {
     setAccountSettingsOpen(false);
@@ -1474,6 +1498,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     if (!mounts || page() !== (kind === "personal" ? "settings" : "server-settings")) return undefined;
     return mounts;
   }
+  const accountSettingsVisible = () => accountSettingsOpen() && settingsPlacement("personal") !== undefined;
+  const serverSettingsVisible = () => serverSettings.state.open && settingsPlacement("server") !== undefined;
   const scheduleSource = webScheduleSource(workspace, hostRequest);
   const tasksSource = webTasksSource(workspace, hostRequest);
   const tasksSupported = () => workspace.state.capabilities.includes(AGENT_TASKS_CAPABILITY);
@@ -1524,6 +1550,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       };
     },
     githubConnector: githubPort,
+    hostId: () => workspace.state.host?.hostId,
     attachmentMedia: runtime.attachmentMedia,
     previewMedia: workflowPreviews,
     download: (attachmentId) => workspace.runtime.download(attachmentId),
@@ -1766,6 +1793,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const billingCalls = createWebBillingCalls(props.accountFetch);
   const billing = createBillingStore(() => billingCalls, billingOpen);
   const licenseCalls = createWebLicenseCalls(props.accountFetch);
+  async function readMemberMessageStats(serverId: string) {
+    if (!workspace.state.capabilities.includes(MEMBER_MESSAGE_STATS_CAPABILITY)) return null;
+    return hostRequest(serverId)("POST", MEMBER_MESSAGE_STATS_ROUTE, decodeMemberMessageStats, {});
+  }
   const license = createLicenseStore(() => licenseCalls, billingOpen, trackLicenseEvent);
   const referralCalls = createWebReferralCalls(props.accountFetch);
   const creditsCalls = createWebCreditsCalls(props.accountFetch);
@@ -1787,13 +1818,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       if (billingOpen() || creditsOpen() !== null) void credits.load();
     }),
   );
-  const creditWallet = () => creditsRailWallet(creditsSummary.state(), server() ?? null, null);
-  const [movingCredits, setMovingCredits] = createSignal(false);
+  const creditWallet = createMemo(() => creditsRailMenu(creditsMenu(), shownServers(), selectServer));
+  const creditMove = createRailCreditMove(creditWallet);
   function creditsRailAction(): (() => void) | undefined {
-    return creditsSummary.available() ? () => openCredits(creditWallet()?.serverId ?? null) : undefined;
-  }
-  function creditMoveAction(): (() => void) | undefined {
-    return creditWallet()?.movable ? () => setMovingCredits(true) : undefined;
+    if (!creditsSummary.available()) return undefined;
+    return () => openCredits(serverCreditPayment(creditsSummary.state(), server()?.id ?? null).serverId);
   }
   function creditsMenu(): CreditsMenu {
     return { state: creditsSummary.state(), onOpen: openCredits, onRefresh: creditsSummary.refresh };
@@ -2143,10 +2172,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       ),
   };
   function googleAppsOptions(): ServerGoogleAppsOptions {
+    const payment = () => serverCreditPayment(creditsSummary.state(), server()?.id ?? null);
     return {
       calls: hostGoogleAppsUsageCalls,
-      balance: () => (creditWallet()?.serverId ? (creditWallet()?.balance ?? null) : null),
-      onBuy: creditsSummary.available() ? () => openCredits(creditWallet()?.serverId ?? null) : undefined,
+      balances: () => payment().balances,
+      onBuy: creditsSummary.available() ? () => openCredits(payment().serverId) : undefined,
     };
   }
   const creditAgents = createCreditAgentsRail({
@@ -2214,6 +2244,14 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         setHostCacheExpiryCompaction(hostRequest(serverId), enabled).pipe(Effect.mapError((error) => error.cause)),
       ),
   };
+  const hostBackgroundCompactionCalls: HostBackgroundCompactionCalls = {
+    getBackgroundCompaction: async (serverId) =>
+      runTeamEffect(getHostBackgroundCompaction(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
+    setBackgroundCompaction: async (enabled, serverId) =>
+      runTeamEffect(
+        setHostBackgroundCompaction(hostRequest(serverId), enabled).pipe(Effect.mapError((error) => error.cause)),
+      ),
+  };
   const hostPromptSuggestionsCalls: HostPromptSuggestionsCalls = {
     getPromptSuggestions: async (serverId) =>
       runTeamEffect(getHostPromptSuggestions(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
@@ -2221,6 +2259,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       runTeamEffect(
         setHostPromptSuggestions(hostRequest(serverId), enabled).pipe(Effect.mapError((error) => error.cause)),
       ),
+  };
+  const hostVoiceAudioCalls: HostVoiceAudioCalls = {
+    getVoiceAudio: async (serverId) =>
+      runTeamEffect(getHostVoiceAudio(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
+    setVoiceAudio: async (change, serverId) =>
+      runTeamEffect(setHostVoiceAudio(hostRequest(serverId), change).pipe(Effect.mapError((error) => error.cause))),
   };
   const hostClaudeUserSetupCalls: HostClaudeUserSetupCalls = {
     getClaudeUserSetup: (serverId) =>
@@ -2476,6 +2520,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     supported: channelsSupported,
     deletionSupported: () => canAdministerServer(workspace.state.host?.role),
     taskCancelSupported: () => workspace.state.capabilities.includes(CHANNEL_TASK_CANCEL_CAPABILITY),
+    taskRetrySupported: () => workspace.state.capabilities.includes(CHANNEL_TASK_RETRY_CAPABILITY),
     isolationSupported: () => workspace.state.capabilities.includes(CHANNEL_ISOLATION_CAPABILITY),
     browserSupported: () => workspace.state.capabilities.includes(CHANNEL_BROWSER_CAPABILITY),
     messageDeletionSupported: () => workspace.state.capabilities.includes(MESSAGE_DELETE_CAPABILITY),
@@ -3249,7 +3294,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   );
   createEffect(
     () => workspace.state.host?.hostId,
-    () => {
+    (hostId, previous) => {
+      if (previous && previous !== hostId) setCreditsOpen(null);
       cachedRoutines.clear();
       cachedWaits.clear();
       usageReading.reset();
@@ -3354,8 +3400,9 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     return others.find((item) => item.hostId === previousHostId())?.hostId ?? others[0]?.hostId;
   };
   function showAgentsPage() {
+    const listShown = page() === "agents" && mobilePane() === "workspace";
     showAgents();
-    setMobilePane("workspace");
+    setMobilePane(phone() && listShown ? "conversation" : "workspace");
     if (!phone() && layout.sidebarClosed()) layout.setSidebarClosed(false);
   }
   function setAgentHidden(agentId: string, hidden: boolean): void {
@@ -3416,7 +3463,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       return true;
     },
     toggleSidebar: () => {
-      if (phone()) return false;
+      if (phone()) {
+        showAgentsPage();
+        return true;
+      }
       if (layout.sidebarClosed()) layout.expandSidebar();
       else closeSidebar();
       return true;
@@ -3583,10 +3633,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                 openMarketplace();
               }}
               onCredits={creditsRailAction()}
-              creditBalance={creditWallet()?.balance}
-              creditWelcome={creditWallet()?.welcome}
-              creditWalletName={creditWallet()?.name}
-              onCreditMove={creditMoveAction()}
+              creditWallet={creditWallet()}
+              onCreditMove={creditMove.open}
               onCreditPrices={() => openCreditPrices(openWebLink)}
               creditAgents={creditAgents.agents()}
               onCreditAgentsChange={creditAgents.change()}
@@ -3612,13 +3660,15 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     wrapped={wrapped.entry()}
                     {...serverActionCallbacks}
                   />
-                  <Show when={movingCredits() ? creditWallet()?.movable : null}>
-                    {(wallet) => (
+                  <Show when={creditMove.current()}>
+                    {(move) => (
                       <RailMoveCreditsDialog
                         calls={() => creditsCalls}
-                        server={wallet()}
+                        credits={move().credits}
+                        server={move().server}
+                        direction={move().direction}
                         onChange={(state) => creditsSummary.adopt(state)}
-                        onClose={() => setMovingCredits(false)}
+                        onClose={creditMove.close}
                       />
                     )}
                   </Show>
@@ -3635,7 +3685,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
             />
             <WorkspaceFrame
               class="web-app-frame"
-              data-web-mobile-pane={mobilePane()}
+              narrowPane={narrowPane()}
+              narrowEdge
               compact={compact()}
               blockedServer={blockedServer()}
               paywall={paywall}
@@ -3964,6 +4015,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       {...serverActionCallbacks}
                     />
                   </Show>
+                  {sidebarPublishAgent.dialog()}
                   <Show when={!planScreenShown() && !paywall.server()}>
                     <Sidebar
                       agentsConnecting={!noHost() && !workspace.state.agentsLoaded}
@@ -4094,6 +4146,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       }
                       duplicatingAgentIds={new Set(workspace.state.duplicatingAgentIds)}
                       onDuplicateAgent={workspace.duplicateAgent}
+                      onPublishAgent={publishAgentHandler()}
                       deleteSupported={agentDeleteAllowed()}
                       marketplaceSupported={workspace.state.status === "online"}
                       onDeleteAgent={workspace.deleteAgent}
@@ -4106,7 +4159,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       compact={compact()}
                       onExpand={layout.expandSidebar}
                       onCollapse={collapseSidebar()}
-                      onOpenSearch={() => setSearchOpen(true)}
+                      onOpenSearch={searchVisibility.openFromSidebar}
                       onOpenMarketplace={openMarketplace}
                       footer={
                         <>
@@ -4157,7 +4210,6 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       }
                     />
                   </Show>
-                  <WebMobileNavigation activePane={mobilePane()} onChange={setMobilePane} />
                 </>
               }
               after={
@@ -4183,6 +4235,21 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         />
                       </Loading>
                     )}
+                  </Show>
+                  <Show when={!props.start && !props.billingReturn && !phone()}>
+                    <LicenseReminder
+                      accountId={props.accountId}
+                      email={props.accountEmail ?? ""}
+                      serverId={
+                        !loadingCover() && workspace.state.status === "online"
+                          ? (workspace.state.host?.hostId ?? "")
+                          : ""
+                      }
+                      readHistory={readMemberMessageStats}
+                      license={licenseCalls}
+                      billing={billingCalls}
+                      onContactUs={() => window.location.assign(HOSTED_SERVER_CONTACT_URL)}
+                    />
                   </Show>
                   <ServerPlanReminder
                     servers={servers()}
@@ -4274,7 +4341,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   <Show when={accountSettingsLoaded()}>
                     <Loading>
                       <WebAccountSettings
-                        open={accountSettingsOpen() && settingsPlacement("personal") !== undefined}
+                        open={accountSettingsVisible()}
                         page={settingsPlacement("personal")}
                         onOpenChange={setAccountSettingsOpen}
                         account={account()}
@@ -4307,7 +4374,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   <Show when={serverSettingsLoaded() && server()}>
                     {(target) => (
                       <ServerSettingsOverlay
-                        open={serverSettings.state.open && settingsPlacement("server") !== undefined}
+                        open={serverSettingsVisible()}
                         page={settingsPlacement("server")}
                         sectionQuery={serverSettingsQuery()}
                         openFirstSectionRequest={openFirstServerSectionRequest()}
@@ -4393,11 +4460,23 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         hostPromptCacheTtl={{ calls: hostPromptCacheTtlCalls }}
                         claudeUserSetup={{ calls: hostClaudeUserSetupCalls }}
                         promptSuggestions={{ calls: hostPromptSuggestionsCalls }}
+                        backgroundCompaction={{ calls: hostBackgroundCompactionCalls }}
+                        voiceAudio={{ calls: hostVoiceAudioCalls }}
                         compactionSizes={{ calls: hostContextCompactionSizesCalls }}
                         providerEnvironment={{ calls: hostProviderEnvironmentCalls }}
                         hostModelVisibility={{ calls: hostModelVisibilityCalls }}
                         hostDefaultProvider={{ calls: providerAdmin.hostDefaultProviderCalls }}
                         agentAccess={{ calls: hostAgentAccessCalls, listAgents: () => workspace.listShownAgents() }}
+                        linkServers={servers}
+                        openbotMcp={{
+                          listAgents: () => workspace.listShownAgents(),
+                          manageOpenBotMcp: (input, serverId) =>
+                            runTeamEffect(
+                              manageOpenBotMcp(hostRequest(serverId), input).pipe(
+                                Effect.mapError((error) => error.cause),
+                              ),
+                            ),
+                        }}
                         serverAudit={{ calls: hostServerAuditCalls, listAgents: () => workspace.listShownAgents() }}
                         agentDefaults={{
                           calls: hostAgentDefaultsCalls,
@@ -4485,6 +4564,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   <ChannelCreateOverlay />
                   <GlobalSearchOverlay
                     open={searchOpen()}
+                    openedByKeyboard={searchVisibility.openedByKeyboard()}
                     agents={searchAgents()}
                     channels={
                       channels.supported() ? globalSearchChannels(channels.state.channels, text.sourceText) : undefined
@@ -4494,7 +4574,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     routines={searchRoutines()}
                     routinesLoading={searchRoutinesLoading()}
                     onSelectRoutine={selectSearchRoutine}
-                    onOpenChange={setSearchOpen}
+                    onOpenChange={searchVisibility.setOpen}
                     onSelectAgent={(id) => {
                       setMobilePane("conversation");
                       void select(id);
@@ -4658,7 +4738,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         browserRuntime={workspace.runtime.browser}
                         browserTabs={workspace.state.browserTabs}
                         activeBrowserTabId={workspace.state.activeBrowserTabId}
-                        browserVisibilitySuspended={workspace.state.status !== "online" || pageCovered()}
+                        browserVisibilitySuspended={workspace.state.status !== "online" || conversationHidden()}
                         workspaceCovered={pageCovered() || hostOffline()}
                         browserControlState={workspace.state.browserControlState}
                         server={server()}
@@ -4840,7 +4920,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   noticedBrowserTabIds={noticedBrowserTabIds()}
                   onNoticeBrowserTabs={workspace.noticeBrowserTabs}
                   activeBrowserTabId={workspace.state.activeBrowserTabId}
-                  browserVisibilitySuspended={workspace.state.status !== "online" || pageCovered()}
+                  browserVisibilitySuspended={workspace.state.status !== "online" || conversationHidden()}
                   workspaceCovered={pageCovered() || hostOffline()}
                   browserControlState={workspace.state.browserControlState}
                   server={server()}
@@ -4871,12 +4951,28 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     await workspace.runtime.setAvatar(agentId, image);
                     await workspace.refresh();
                   }}
-                  onSendMessage={async (text, attachments, replyTo, target, clientMessageId) => {
+                  onSendMessage={async (
+                    text,
+                    attachments,
+                    replyTo,
+                    target,
+                    clientMessageId,
+                    voiceRecordingDraftId,
+                    spoken,
+                  ) => {
                     requestWebNotificationPermission();
                     const id = target?.agentId ?? workspace.state.selectedId;
                     if (!id || (target && target.serverId !== server()?.id))
                       return { error: t("webClient.error.checkConversation") };
-                    return workspace.send(id, text, attachments, replyTo, clientMessageId);
+                    return workspace.send(
+                      id,
+                      text,
+                      attachments,
+                      replyTo,
+                      clientMessageId,
+                      voiceRecordingDraftId,
+                      spoken,
+                    );
                   }}
                   onMarkRead={workspace.markRead}
                   onMarkUnread={markUnreadFrom()}

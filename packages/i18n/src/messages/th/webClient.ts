@@ -18,9 +18,6 @@ export const messages = {
   "webClient.login.wait": "รอสักครู่ก่อนขอรหัสใหม่",
   "webClient.login.accountInvalid": "การตอบกลับของบัญชีไม่ถูกต้อง",
   "webClient.login.responseInvalid": "การตอบกลับของการลงชื่อเข้าใช้ไม่ถูกต้อง",
-  "webClient.pane.navigation": "การนำทางเวิร์กสเปซ",
-  "webClient.pane.chat": "แชท",
-  "webClient.pane.workspace": "เวิร์กสเปซ",
   "webClient.phoneApp.title": "ใช้แอป OpenBot",
   "webClient.phoneApp.description": "บนโทรศัพท์ OpenBot ทำงานได้ดีที่สุดในแอป ลงชื่อเข้าใช้ด้วยอีเมลเดียวกัน",
   "webClient.phoneApp.ios": "ดาวน์โหลดสำหรับ iPhone",
@@ -56,6 +53,8 @@ export const messages = {
   "webClient.error.desktopOnly": "การดำเนินการนี้ใช้ได้ในแอปเดสก์ท็อป",
   "webClient.voice.notSetUp":
     "เซิร์ฟเวอร์นี้ยังไม่ได้ตั้งค่าการรู้จำเสียงพูด เจ้าของหรือผู้ดูแลเลือกโมเดลได้ใน การตั้งค่าเซิร์ฟเวอร์ → เอเจนต์ → การรู้จำเสียงพูด",
+  "webClient.voice.notUnderstood":
+    "OpenBot ฟังการบันทึกนี้ไม่เข้าใจ พูดอีกครั้ง หากเกิดขึ้นซ้ำ เจ้าของหรือผู้ดูแลเซิร์ฟเวอร์นี้เลือกโมเดลอื่นได้ใน การตั้งค่าเซิร์ฟเวอร์ → เอเจนต์ → การรู้จำเสียงพูด",
   "webClient.settings.preferences.title": "การกำหนดลักษณะ",
   "webClient.settings.preferences.description": "เลือกภาษาและเสียงของ OpenBot ในเบราว์เซอร์นี้",
   "webClient.error.checkConversation": "ตรวจสอบบทสนทนาก่อนส่งอีกครั้ง",

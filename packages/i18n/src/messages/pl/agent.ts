@@ -49,6 +49,9 @@ export const messages = {
   "agent.deleteUndo.title": "Usunięto agenta {name}",
   "agent.deleteUndo.action": "Cofnij",
   "agent.screenAsk.title": "Zapytaj o zawartość ekranu",
+  "agent.screenAsk.welcome":
+    "Zaznacz fragment dowolnej aplikacji, na przykład wykres lub komunikat o błędzie. Wpisz lub podyktuj pytanie. Gdy je wyślesz, agent otrzyma obraz tylko zaznaczonego obszaru.",
+  "agent.screenAsk.startSelection": "Zaznacz obszar",
   "agent.screenAsk.select": "Kliknij wyróżniony obszar lub przeciągnij, aby zaznaczyć fragment ekranu",
   "agent.screenAsk.question": "Zapytaj o zaznaczony obszar…",
   "agent.screenAsk.reselect": "Zaznacz inny obszar",
@@ -61,6 +64,10 @@ export const messages = {
   "agent.screenAsk.cover": "Ukryj szczegóły",
   "agent.screenAsk.shortcut": "Kliknij klawisze, aby ustawić skrót działający w każdej aplikacji.",
   "agent.screenAsk.taken": "Skrót {shortcut} jest niedostępny. Wypróbuj inny skrót.",
+  "agent.screenAsk.takenNotice.title": "Skrót {shortcut} nie otwiera OpenBot",
+  "agent.screenAsk.takenNotice.description":
+    "Inna aplikacja używa skrótu {shortcut}. Wybierz inny skrót do pytania o ekran.",
+  "agent.screenAsk.takenNotice.action": "Wybierz skrót",
   "agent.screenAsk.permission":
     "W ustawieniach systemowych zezwól aplikacji OpenBot na nagrywanie ekranu. Następnie zamknij OpenBot i otwórz go ponownie.",
   "agent.dock.label": "Dok agentów",

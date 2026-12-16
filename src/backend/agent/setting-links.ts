@@ -140,7 +140,7 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
   },
   "voice.read-replies": {
     title: "Read replies aloud",
-    place: `${APP} > Voice`,
+    place: `On a computer: ${APP} > Voice. The phone app has no switch that reads replies aloud automatically: there, the user touches and holds one reply, then taps Read aloud.`,
     about: "When the user dictates a message, OpenBot reads the agent's reply aloud.",
     words: "text to speech tts speak voice output read aloud audio say cloud elevenlabs xai api key",
   },

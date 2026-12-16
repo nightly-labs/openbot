@@ -7,6 +7,7 @@ export function MotionSwitches() {
   const { t } = useText();
   const backgroundBlur = useMotionEffect("backgroundBlur");
   const movingFaces = useMotionEffect("movingFaces");
+  const iconAnimations = useMotionEffect("iconAnimations");
   const startupAnimation = useStartupAnimation();
   return (
     <>
@@ -23,6 +24,13 @@ export function MotionSwitches() {
         onChange={(on) => setMotionEffect("movingFaces", on)}
         label={t("settings.movingFaces.title")}
         description={t("settings.movingFaces.description")}
+      />
+      <SwitchField
+        data-settings-row="settings.iconAnimations.title"
+        checked={iconAnimations()}
+        onChange={(on) => setMotionEffect("iconAnimations", on)}
+        label={t("settings.iconAnimations.title")}
+        description={t("settings.iconAnimations.description")}
       />
       <SwitchField
         data-settings-row="settings.startupAnimation.title"

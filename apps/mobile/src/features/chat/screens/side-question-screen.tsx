@@ -4,7 +4,6 @@ import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { useIsFocused, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import MessageCircleX from "lucide-react-native/icons/message-circle-x";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, useColorScheme, View } from "react-native";
 import { KeyboardGestureArea } from "react-native-keyboard-controller";
@@ -43,6 +42,7 @@ import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 import { useAppActive } from "@/shared/lib/use-app-active";
 import { useReducedTransparency } from "@/shared/lib/use-reduced-transparency";
+import { MessageCircleX } from "@/shared/ui/icons";
 
 const NO_MESSAGES: never[] = [];
 const NO_ALIASES: ReadonlyMap<string, string> = new Map();
@@ -162,9 +162,9 @@ function SideQuestionChat({ target }: { target: AgentChatTarget }) {
       setIgnoredSends((count) => count + 1);
       return false;
     }
+    motion.beginSendClosingKeyboard();
     Keyboard.dismiss();
     void haptics.impact();
-    motion.beginSend();
     askSideQuestion(
       serverId,
       agentId,

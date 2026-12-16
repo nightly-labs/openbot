@@ -430,11 +430,13 @@ export const messages = {
   "connector.whatsapp.groupAdded": "추가됨",
   "connector.whatsapp.requestsTitle": "{number}에 온 요청",
   "connector.whatsapp.requestsDescription":
-    "이 사람들은 번호에 메시지를 보내고 코드를 받았어요. 나에게 같은 코드를 알려 준 사람만 승인하세요.",
+    "이 사람들은 번호에 메시지를 보내고 코드를 받았어요. 나에게 같은 코드를 알려 준 사람만 승인하세요. 요청을 거부해도 그 사람은 다시 메시지를 보내 새 코드를 받을 수 있어요.",
   "connector.whatsapp.requestsEmpty": "요청이 없어요.",
   "connector.whatsapp.requestDetail": "코드 {code} · {number}",
   "connector.whatsapp.approve": "승인",
   "connector.whatsapp.deny": "거부",
+  "connector.whatsapp.deniedToast": "{name}의 요청을 거부했어요",
+  "connector.whatsapp.deniedToastDetail": "이 사람이 다시 메시지를 보내면 여기에 새 요청이 표시돼요.",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "서비스 계정을 통해 전용 1Password 보관함을 OpenBot과 공유하면, 에이전트가 OpenBot 브라우저에서 사이트에 로그인할 수 있어요.",

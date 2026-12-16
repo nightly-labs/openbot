@@ -17,6 +17,8 @@ export const messages = {
   "error.voice.prepareRequired":
     "Yerel ses yazıya dökme kullanılamıyor. `bun run voice:prepare` komutunu çalıştırıp OpenBot'u yeniden başlatın.",
   "error.voice.transcriptionFailed": "OpenBot bu kaydı yazıya dökemedi.",
+  "error.voice.notUnderstood":
+    "OpenBot bu kaydı anlayamadı. Yeniden konuşun veya Ayarlar → Ses bölümünde dili ve konuşma tanıma modelini kontrol edin.",
   "error.voice.videoModelMissing": "Ayarlar → Ses bölümünde kayıtlar için bir konuşma tanıma modeli ayarlanmamış.",
   "error.voice.videoModelMissingServer":
     "Bu sunucuda bir konuşma tanıma modeli ayarlanmamış. Bir sahip veya yönetici, sunucu ayarlarındaki Konuşma tanıma bölümünden bir model ayarlayabilir.",

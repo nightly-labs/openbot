@@ -2,10 +2,6 @@ import { isInstallerProvider } from "@openbot/contracts/agent-providers";
 import { isAgentProvider, type ProviderRuntimeSnapshot, providerDisplayName } from "@openbot/contracts/ipc";
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import CircleArrowUp from "lucide-react-native/icons/circle-arrow-up";
-import Plus from "lucide-react-native/icons/plus";
-import RefreshCw from "lucide-react-native/icons/refresh-cw";
-import Server from "lucide-react-native/icons/server";
 import { useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
@@ -38,6 +34,7 @@ import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { currentText, type MobileText, useText } from "@/shared/lib/text";
+import { CircleArrowUp, Plus, RefreshCw, Server } from "@/shared/ui/icons";
 
 export function providerStatusLabel(row: ProviderRow, { t, format }: Pick<MobileText, "t" | "format">): string {
   const text = providerStatusText(row);

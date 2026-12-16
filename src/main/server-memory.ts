@@ -156,7 +156,7 @@ export class ServerMemory implements HostMemory {
     this.#sample = yield* this.#read();
     if (!this.#oomKillsFile) this.#oomKillsFile = yield* findOomKillsFile();
     const sample = this.#sample;
-    if (sample && sample.available < lowBytes(sample)) this.#shortAt = this.#now();
+    if (sample && isMemoryLow(sample)) this.#shortAt = this.#now();
     this.#countOomKills();
     this.#level = this.#nextLevel();
     const stopped = yield* this.#agentProcesses.update(this.#bytesToFree(), this.#now());
@@ -231,6 +231,10 @@ const findOomKillsFile = Effect.fn("ServerMemory.findOomKillsFile")(function* ()
 function readOomKills(file: string): number | null {
   const count = OOM_KILLS.exec(optionalSync(() => readFileSync(file, "utf8")) ?? "")?.[1];
   return count === undefined ? null : Number(count);
+}
+
+export function isMemoryLow(sample: MemorySample): boolean {
+  return sample.available < lowBytes(sample);
 }
 
 function lowBytes(sample: MemorySample): number {

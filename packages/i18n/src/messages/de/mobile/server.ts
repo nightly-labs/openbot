@@ -148,6 +148,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "Dieser Server: {amount}",
   "mobile.server.drawer.credits.label": "Credits: deine {personal}, {server} auf {name}",
   "mobile.server.drawer.credits.labelPersonal": "Credits: deine {personal}",
+  "mobile.server.drawer.credits.labelServer": "Credits: {server} auf {name}",
   "mobile.server.drawer.credits.hint": "Öffnet deine Credits und die Credits deiner Server",
   "mobile.server.drawer.close": "Serverleiste schließen",
   "mobile.server.invite.noExpiry": "{role} · Kein Ablaufdatum",
@@ -309,20 +310,18 @@ export const messages = {
   "mobile.server.routines.status.failed": "Fehlgeschlagen",
   "mobile.server.routines.status.completed": "Abgeschlossen",
   "mobile.server.threads.unsupported": "Dieser Host unterstützt keine Threads. Aktualisiere OpenBot auf dem Host.",
-  "mobile.server.threads.ask": "Was soll erledigt werden?",
-  "mobile.server.threads.chooseAgent": "Thread starten mit",
   "mobile.server.threads.agentLabel": "Thread mit {name} starten",
-  "mobile.server.threads.start": "Thread starten",
   "mobile.server.threads.section.needsYou": "Braucht dich",
-  "mobile.server.threads.section.working": "Arbeitet",
-  "mobile.server.threads.section.waiting": "Wartet",
-  "mobile.server.threads.section.unread": "Ungelesen",
-  "mobile.server.threads.section.read": "Gelesen",
   "mobile.server.threads.section.closed": "Archiviert",
   "mobile.server.threads.showAll": { one: "Alle anzeigen ({count})", other: "Alle anzeigen ({count})" },
   "mobile.server.drawer.threadsUnread": { one: "{count} ungelesen", other: "{count} ungelesen" },
   "mobile.server.drawer.threadsWorking": { one: "{count} in Arbeit", other: "{count} in Arbeit" },
   "mobile.server.threads.new": "Neuer Thread",
+  "mobile.server.threads.newReplies": { one: "{count} neue Antwort", other: "{count} neue Antworten" },
+  "mobile.server.threads.more": { one: "{count} weitere", other: "{count} weitere" },
+  "mobile.server.threads.agentSection": { one: "{name}, {count} Thread", other: "{name}, {count} Threads" },
+  "mobile.server.threads.searchAgents": "Agenten suchen",
+  "mobile.server.threads.noAgentMatches": "Keine Agenten passen zu dieser Suche.",
   "mobile.server.threads.agentTitle": "Threads von {name}",
   "mobile.server.threads.rowMetaTime": "{agent} · {status} · {when}",
   "mobile.server.threads.rowMetaTimeOnly": "{status} · {when}",
@@ -331,6 +330,7 @@ export const messages = {
   "mobile.server.threads.state.running": "Arbeitet",
   "mobile.server.threads.state.queued": "Wartet",
   "mobile.server.threads.state.new": "Nicht gestartet",
+  "mobile.server.threads.state.done": "Fertig",
   "mobile.server.threads.state.completed": "Beantwortet",
   "mobile.server.threads.state.failed": "Fehlgeschlagen",
   "mobile.server.threads.state.interrupted": "Gestoppt",
@@ -569,7 +569,6 @@ export const messages = {
     "Die Person verliert den Zugriff auf {server}. Für einen erneuten Beitritt braucht sie eine neue Einladung.",
   "mobile.server.members.expires": "Läuft ab",
   "mobile.server.members.revokeInvitation": "Einladung widerrufen",
-  "mobile.server.settings.yourRole": "Deine Rolle",
   "mobile.server.settings.memberCount": { other: "{count} von {limit}" },
   "mobile.server.settings.aiSection": "KI und Tools",
   "mobile.server.settings.dataSection": "Daten",
@@ -654,6 +653,7 @@ export const messages = {
     "Wie viele Agent-Threads auf diesem Server gleichzeitig laufen können. Mehr Threads brauchen mehr Arbeitsspeicher.",
   "mobile.server.settings.turnLimitAutomatic": "Automatisch ({count})",
   "mobile.server.settings.turnLimitAutomaticUnlimited": "Automatisch (kein Limit)",
+  "mobile.server.settings.turnLimitAutomaticShort": "Automatisch",
   "mobile.server.settings.turnLimitUnlimited": "Kein Limit",
   "mobile.server.settings.turnLimitsLoadFailed": "Die Thread-Limits dieses Servers konnten nicht geladen werden.",
   "mobile.server.settings.turnLimitsSaveFailed":
@@ -1255,11 +1255,14 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "Hinzugefügt",
   "mobile.server.connectors.whatsapp.requestsTitle": "Anfragen für {number}",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "Diese Personen haben an die Nummer geschrieben und einen Code bekommen. Genehmige eine Person nur, wenn sie dir denselben Code gegeben hat.",
+    "Diese Personen haben an die Nummer geschrieben und einen Code bekommen. Genehmige eine Person nur, wenn sie dir denselben Code gegeben hat. Wenn du eine Anfrage ablehnst, kann die Person erneut schreiben und bekommt einen neuen Code.",
   "mobile.server.connectors.whatsapp.requestsEmpty": "Keine Anfragen.",
   "mobile.server.connectors.whatsapp.requestDetail": "Code {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "Genehmigen",
   "mobile.server.connectors.whatsapp.deny": "Ablehnen",
+  "mobile.server.connectors.whatsapp.denied": "Anfrage von {name} abgelehnt",
+  "mobile.server.connectors.whatsapp.deniedDetail":
+    "Wenn diese Person erneut schreibt, erscheint hier eine neue Anfrage.",
   "mobile.server.settings.providers": "Anbieter",
   "mobile.server.settings.providersConnected": { one: "{count} verbunden", other: "{count} verbunden" },
   "mobile.server.providers.description": "Die KI-Anbieter des Computers, auf dem dieser Server läuft.",
@@ -1424,9 +1427,14 @@ export const messages = {
     "Wenn ein Chat mit 100K oder mehr Tokens Kontext mit einem 1-Stunden-Cache inaktiv ist, komprimiert der Agent den Kontext, bevor der Cache abläuft. Dann liest die nächste Nachricht nicht den ganzen Kontext erneut ohne Cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Die Komprimierungseinstellung dieses Servers konnte nicht geladen werden.",
+  "mobile.server.providers.backgroundCompaction": "Komprimierung im Hintergrund",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Claude- und Pi-Agenten bereiten eine Komprimierung vor, während sie arbeiten, damit ein langer Chat nicht darauf wartet. Jede vorbereitete Komprimierung ist ein weiterer Modellaufruf.",
+  "mobile.server.providers.backgroundCompactionLoadFailed":
+    "Die Einstellung für die Komprimierung im Hintergrund konnte für diesen Server nicht geladen werden.",
   "mobile.server.providers.promptSuggestions": "Nächste Nachricht vorschlagen",
   "mobile.server.providers.promptSuggestionsHint":
-    "Nach einer Antwort von Claude oder Codex zeigt das Eingabefeld einen Vorschlag für die nächste Nachricht. Jeder Vorschlag braucht eine weitere kurze Modellanfrage.",
+    "Nach der Antwort eines Agenten kann das Eingabefeld einen Vorschlag für die nächste Nachricht zeigen. Jeder Vorschlag braucht eine weitere kurze Modellanfrage.",
   "mobile.server.providers.promptSuggestionsLoadFailed":
     "Die Vorschlagseinstellung dieses Servers konnte nicht geladen werden.",
   "mobile.server.providers.compactWindow": "Chats komprimieren bei",
@@ -1617,6 +1625,7 @@ export const messages = {
   "mobile.server.planLimits.resetsAt": "Wird am {time} zurückgesetzt",
   "mobile.server.planLimits.empty": "Noch kein Anbieter hat seine Limits gemeldet.",
   "mobile.server.planLimits.notReported": "Keine Nutzungsdaten",
+  "mobile.server.planLimits.readFailed": "Nutzung nicht lesbar",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "Limit",
   "mobile.server.planLimits.window.weekly": "Wöchentlich",
@@ -1660,7 +1669,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "Lade auf dem Docker-Host das neue OpenBot-Image herunter und erstelle den Container mit denselben Datenvolumes neu. Warte zuerst, bis aktive Aufgaben beendet sind. Behalte die vorhandenen Volumes, um deine Daten zu erhalten.",
   "mobile.server.update.path.manual":
-    "Diese Installation kann sich nicht selbst ersetzen. Bitte den Host-Administrator, die kompatible Version von github.com/nightly-labs/openbot/releases zu installieren. Behalte die vorhandenen OpenBot-Daten.",
+    "Diese Installation kann sich nicht selbst ersetzen. Bitte den Host-Administrator, die kompatible Version von github.com/openbot-hub/openbot/releases zu installieren. Behalte die vorhandenen OpenBot-Daten.",
   "mobile.server.update.path.unavailable":
     "Dies ist eine Entwicklungsversion. Verwende eine installierte OpenBot-Version, um nach Updates zu suchen.",
   "mobile.server.update.check": "Nach Updates suchen",
@@ -2068,8 +2077,7 @@ export const messages = {
   "mobile.server.googleApps.creditsUnit": "Credits",
   "mobile.server.googleApps.limitOn":
     "Wenn der Server in einem Monat {limit} verbraucht, stoppen Google-App-Aufrufe bis {date}.",
-  "mobile.server.googleApps.limitOff":
-    "Kein Limit. Google-App-Aufrufe verbrauchen Server-Credits, bis keine mehr übrig sind.",
+  "mobile.server.googleApps.limitOff": "Kein Limit. Google-App-Aufrufe verbrauchen Credits, bis keine mehr übrig sind.",
   "mobile.server.googleApps.limitInvalid": "Gib eine ganze Zahl von 0 bis {max} ein.",
   "mobile.server.googleApps.appsSection": "Nach App",
   "mobile.server.googleApps.app.gmail": "Gmail",

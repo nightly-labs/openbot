@@ -2,7 +2,6 @@ import type { BillingServerPlan, BillingSubscriptionStatus } from "@openbot/cont
 import { router, useFocusEffect } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Cloud from "lucide-react-native/icons/cloud";
 import { useCallback } from "react";
 import { View } from "react-native";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
@@ -14,6 +13,7 @@ import { LoadFailedView } from "@/shared/components/states/state-views";
 import { useRefreshedMobileFeature } from "@/shared/lib/mobile-features";
 import { distinctDetail } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
+import { Cloud } from "@/shared/ui/icons";
 
 const DATE_FORMAT = { dateStyle: "medium" } as const satisfies Intl.DateTimeFormatOptions;
 

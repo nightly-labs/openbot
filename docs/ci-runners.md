@@ -25,9 +25,9 @@ not come.
 
 A pull request from a fork runs the workflow files of the fork, so it can ask for `openbot-ci`
 itself. The Default runner group, which has these runners and the Macs, accepts only
-`nightly-labs/openbot` (organization settings, Actions, Runner groups). Each VM also checks each
+`openbot-hub/openbot` (organization settings, Actions, Runner groups). Each VM also checks each
 job before it starts: the runner calls
-`job-guard.sh` (`ACTIONS_RUNNER_HOOK_JOB_STARTED`), which accepts only `nightly-labs/openbot` and
+`job-guard.sh` (`ACTIONS_RUNNER_HOOK_JOB_STARTED`), which accepts only `openbot-hub/openbot` and
 only a push, a manual run, or a pull request from a branch of this repository that Dependabot did
 not open. For all other jobs it stops the job before the first step. Keep the repository setting
 "Require approval for all external contributors" for fork pull request workflows too.
@@ -38,21 +38,15 @@ Macs.
 
 ## Speed
 
-- **Shards.** API runs in 5 shards, Signal E2E and Team API and reverse actions E2E in 3, and
-  Provider fakes E2E and Browser smoke in 2. Tests (desktop) runs in 1: two shards of 0.5 and 2 minutes
-  spent 30 % of their time on setup on a big slot. Each test step has `matrix.shard == <n> || matrix.shard == 0` in its `if:`; the steps were spread by
-  their measured times. Give a new test step the shard with the least time. API reads the scripts
-  of `check:api` from `package.json`: shard 1 runs the first and the last script (the typecheck and
-  the preview build) and half of the tests that use that build (`--no-build`). Shard 5 builds the
-  Worker again (`api:build:check`, about 30 s) and runs the other half: the build needs 6 GB, so
-  shards 1 and 5 use big slots. Before, shard 1 ran all four tests and took 11.9 minutes (p50), twice
-  as long as the other shards. The host truth test runs
-  in shard 4, and `load` starts that shard with its time. Shards 2 to 4 share the other
-  scripts, the longest first, by the times in `weight` (other scripts count 10 s).
+- **Shards.** CI runs only the crucial paths (see
+  [Development checks](development-checks.md#check-coverage)), so each sharded job runs in 1 shard. Before
+  2026-12-16 CI ran about 380 test steps in 23 jobs; the API job alone needed 7 shards. Each test
+  step of a sharded job has `matrix.shard == 1 || matrix.shard == 0` in its `if:`. The API step runs a fixed list of
+  scripts on a big slot, because `api:build:check` needs 6 GB. `bun run check:api` still runs all
+  API tests locally.
   Artifact names end in the shard number, except `cloudflare-preview`, which only shard 1 uploads.
   On `ubuntu-latest` (forks, Dependabot, `CI_SELF_HOSTED=false`) the matrix is `[0]`, and each
-  condition is `matrix.shard == <n> || matrix.shard == 0`, so one job runs all steps, as before the
-  shards. The API step stops when a part of `check:api` is not `bun run <name>`.
+  condition is `matrix.shard == <n> || matrix.shard == 0`, so one job runs all steps.
   `bun run check:ci-shards` (in the Check job) fails when a step after the setup of a sharded
   job does not use `matrix.shard`, because such a step runs in each shard, and its artifact upload
   fails in all shards but one. `bun run check:ci-shards --fix` gives each such step the shard with
@@ -62,10 +56,10 @@ Macs.
 - **Overflow to GitHub.** The repository is public, so `ubuntu-latest` costs nothing, and the
   organization can run 20 such jobs at the same time. `detect` counts the self-hosted jobs that
   wait and the GitHub-hosted jobs (every job without an `openbot-ci`, `openbot-ci-big` or `self-hosted` label, such as release builds on macOS or Windows) that run or wait in the other runs of all workflows (step "Choose the runner of the
-  overflow lanes", output `overflow_runner`). When 4 or more self-hosted jobs wait and the 8 jobs of
+  overflow lanes", output `overflow_runner`). When 4 or more self-hosted jobs wait and the 4 jobs of
   the overflow lanes still fit under 18 GitHub-hosted jobs, the overflow lanes of this run use
-  `ubuntu-latest`: Signal E2E and Team API and reverse actions E2E (3 shards each, the largest small
-  lanes), and Tests (desktop) and Storybook build (big slots, which wait the longest). They keep
+  `ubuntu-latest`: Signal E2E and Team API and reverse actions E2E (the largest small lanes before
+  2026-12-16), and Tests (desktop) and Storybook build (big slots, which wait the longest). They keep
   their shards. The step summary gives the counts. When the step fails, the lanes stay on
   `ci_runner`. Change `BACKLOG_MIN`, `GITHUB_MAX` or `OVERFLOW_JOBS` in the step to tune it.
   These lanes take the same time on GitHub as on the self-hosted slots, or less (6 hours on
@@ -266,8 +260,8 @@ finish. `ci-host.sh check` fails on a host with `needrestart` and without this f
   image that a running VM uses.
 - The images use the Ubuntu mirror in `APT_MIRROR` and `APT_SECURITY_MIRROR` (default `mirror.hetzner.com`: `archive.ubuntu.com` did not answer from the Hetzner hosts). A host outside Hetzner sets `http://archive.ubuntu.com/ubuntu` and `http://security.ubuntu.com/ubuntu`.
 
-The hosts get GitHub tokens from the GitHub App `ob-ci-runners` (App ID `6043542`, installation
-`188671712` on `nightly-labs`). Its only permission is the organization permission "Self-hosted
+The hosts get GitHub tokens from the private GitHub App `openbot-hub-ci-runners` (App ID `6211649`, installed
+on `openbot-hub`, ID in `APP_INSTALLATION_ID`). Its only permission is the organization permission "Self-hosted
 runners: Read and write". Its private key is in `/etc/openbot-ci/github-app.pem` (root, mode 0600),
 and `APP_ID` and `APP_INSTALLATION_ID` in `/etc/openbot-ci/config` select it.
 `/opt/openbot-ci/github-token.sh` makes an installation token, keeps it in

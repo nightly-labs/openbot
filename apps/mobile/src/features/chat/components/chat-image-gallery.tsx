@@ -3,8 +3,6 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { Skeleton, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import ImageOff from "lucide-react-native/icons/image-off";
-import Images from "lucide-react-native/icons/images";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -23,6 +21,7 @@ import { useReducedMotion } from "@/shared/lib/motion";
 import { longPressDelay } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
 import { END_X } from "@/shared/lib/text-direction";
+import { ImageOff, Images } from "@/shared/ui/icons";
 import { FILL, FRAME_RADIUS, MAX_FRAME_WIDTH } from "../model/attachment-frame";
 import { sameShape } from "../model/image-dimensions";
 import type { GalleryTile } from "../model/image-gallery-layout";
@@ -31,6 +30,7 @@ import {
   dragPose,
   frontSlot,
   shouldThrow,
+  stackCardHoldsPicture,
   stackDepth,
   stackPose,
   throwProgress,
@@ -267,8 +267,16 @@ function StackCard({
   retries: Map<number, () => boolean>;
 }) {
   const muted = useThemeColor("muted");
-  const { localUri, uri, dimensions, query } = useAttachmentFile(serverId, attachment, true, false, true);
+  const [held, setHeld] = useState(() => stackCardHoldsPicture(stackDepth(slot, motion.position.get(), count), count));
+  useAnimatedReaction(
+    () => stackCardHoldsPicture(stackDepth(slot, motion.position.get(), count), count),
+    (next, previous) => {
+      if (next !== previous) scheduleOnRN(setHeld, next);
+    },
+  );
+  const { localUri, uri, dimensions, query } = useAttachmentFile(serverId, attachment, held, false, true);
   const [loaded, setLoaded] = useState(false);
+  if (!held && loaded) setLoaded(false);
   const [imageFailed, setImageFailed] = useState(false);
   const source = useChatImageSource(isViewableImage(attachment) ? attachment.id : null, FRAME_RADIUS);
   const failed = Boolean(query.error) || imageFailed;
@@ -315,7 +323,7 @@ function StackCard({
           height: CARD_HEIGHT,
           borderRadius: FRAME_RADIUS,
           borderCurve: "continuous",
-          boxShadow: "0 4px 16px rgba(0, 0, 0, 0.22)",
+          boxShadow: held ? "0 4px 16px rgba(0, 0, 0, 0.22)" : undefined,
         },
         poseStyle,
       ]}
@@ -330,7 +338,7 @@ function StackCard({
           <View className="items-center justify-center" style={FILL}>
             <ImageOff size={22} color={String(muted)} />
           </View>
-        ) : (
+        ) : held ? (
           <>
             <Skeleton isLoading={!loaded} className="rounded-none" style={FILL} />
             {shownUpload !== undefined && uri ? (
@@ -363,7 +371,7 @@ function StackCard({
               />
             </Animated.View>
           </>
-        )}
+        ) : null}
       </Animated.View>
     </Animated.View>
   );

@@ -547,13 +547,14 @@ function LicenseOffer(props: {
   );
 }
 
-function BuyLicenseDialog(props: {
+export function BuyLicenseDialog(props: {
   state: LicenseState;
   store: LicenseStore;
-  order: PricingOrder | undefined;
+  order?: PricingOrder | undefined;
   billingDetails: BillingDetailsCalls | undefined;
   onContactUs: (() => void) | undefined;
-  onClose: () => void;
+  onCheckoutClick?: () => void;
+  onClose: (reason: "dismissed" | "checkout") => void;
 }): JSX.Element {
   const { t, format } = useText();
   const start = untrack(() => props.order);
@@ -583,7 +584,7 @@ function BuyLicenseDialog(props: {
       tier: order().tier,
       interval: interval(),
     };
-    if (await props.store.openCheckout(request)) props.onClose();
+    if (await props.store.openCheckout(request)) props.onClose("checkout");
   }
   onSettled(() => {
     const license = start?.license;
@@ -610,9 +611,12 @@ function BuyLicenseDialog(props: {
       error={details.error() ?? props.store.state.actionError ?? undefined}
       onCancel={() => {
         props.store.clearActionError();
-        props.onClose();
+        props.onClose("dismissed");
       }}
-      onConfirm={confirm}
+      onConfirm={() => {
+        if (!contact()) props.onCheckoutClick?.();
+        return confirm();
+      }}
     >
       <div class="billing-license-change">
         <Show when={props.billingDetails && !contact()}>

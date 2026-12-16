@@ -61,6 +61,8 @@ import {
   isAddressList,
   recipientCount,
   resignedText,
+  restoredDraftList,
+  restoredDraftText,
   signatureText,
   validAddresses,
   withoutSignature,
@@ -223,7 +225,13 @@ export function Composer(props: {
     setTemplate(null);
     filledText = null;
   };
-  const discardable = () => props.compose || body().trim().length > 0;
+  const discardable = () => props.compose || body().trim().length > 0 || files.attached().length > 0;
+  const clearReply = () => {
+    clearText();
+    clearCc();
+    const ids = files.take().map((file) => file.id);
+    if (ids.length > 0) props.files?.discardFiles(ids);
+  };
   const isBlank = () => {
     const current = untrack(text);
     return current === "" || current === blankText || current === filledText;
@@ -406,13 +414,16 @@ export function Composer(props: {
           if (!ready()) return;
           const draft = { ...current(), attachments: files.take(), signature: untrack(signedCardId) };
           props.onSend(draft, () => {
-            setTo(draft.to.join(", "));
-            setCc(draft.cc.join(", "));
-            setCcShown(draft.cc.length > 0);
-            setSubject(draft.subject);
-            setText(draft.text);
-            setTemplate(draft.template);
-            files.restore(draft.attachments);
+            const newer = current();
+            const cc = restoredDraftList(draft.cc, newer.cc, (address) => address.toLowerCase());
+            if (newer.to.length === 0) setTo(draft.to.join(", "));
+            setCc(cc.join(", "));
+            setCcShown(cc.length > 0);
+            if (newer.subject === "") setSubject(draft.subject);
+            const blank = isBlank();
+            setText(blank ? draft.text : restoredDraftText(draft.text, newer.text));
+            if (blank) setTemplate(draft.template);
+            files.restore(restoredDraftList(draft.attachments, newer.attachments, (file) => file.id));
           });
           if (!props.compose) {
             clearText();
@@ -623,7 +634,7 @@ export function Composer(props: {
                   disabled={dictating()}
                   onClick={() => {
                     props.onDiscard?.();
-                    if (!props.compose) clearText();
+                    if (!props.compose) clearReply();
                   }}
                 >
                   <Trash2 class="email-composer-discard-icon" aria-hidden="true" />
@@ -733,7 +744,7 @@ function CleanupModelMenu(props: { cleanup: EmailDictationCleanup }) {
         null,
     );
   return (
-    <DropdownMenu.Sub overlap gutter={4}>
+    <DropdownMenu.Sub gutter={4}>
       <DropdownMenu.SubTrigger>
         <span>{t("email.compose.cleanModel")}</span>
         <span class="ui-menu-trailing">{chosen()?.name ?? t("email.compose.cleanModelAuto")}</span>

@@ -476,11 +476,13 @@ export const messages = {
   "connector.whatsapp.groupAdded": "追加済み",
   "connector.whatsapp.requestsTitle": "{number} へのリクエスト",
   "connector.whatsapp.requestsDescription":
-    "これらの人はこの番号に書き込み、コードを受け取りました。同じコードをあなたに伝えた人だけを承認してください。",
+    "これらの人はこの番号に書き込み、コードを受け取りました。同じコードをあなたに伝えた人だけを承認してください。リクエストを拒否しても、その人はもう一度書き込んで新しいコードを受け取れます。",
   "connector.whatsapp.requestsEmpty": "リクエストはありません。",
   "connector.whatsapp.requestDetail": "コード {code} · {number}",
   "connector.whatsapp.approve": "承認",
   "connector.whatsapp.deny": "拒否",
+  "connector.whatsapp.deniedToast": "{name} のリクエストを拒否しました",
+  "connector.whatsapp.deniedToastDetail": "この人がもう一度書き込むと、ここに新しいリクエストが表示されます。",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "専用の 1Password 保管庫をサービスアカウント経由で OpenBot と共有すると、エージェントが OpenBot のブラウザーでサイトにサインインできます。",

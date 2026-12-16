@@ -1,7 +1,6 @@
 import { REFERRAL_SHARE_PERCENT } from "@openbot/contracts/referral";
 import { Stack } from "expo-router";
 import { Typography } from "heroui-native";
-import Copy from "lucide-react-native/icons/copy";
 import { Share, View } from "react-native";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import { useCSSVariable, useUniwind } from "uniwind";
@@ -18,6 +17,7 @@ import { copyWithHaptic } from "@/shared/lib/clipboard";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
+import { Copy } from "@/shared/ui/icons";
 
 const EMPTY_LINK = "—";
 const CONTENT_WIDTH = { width: "100%", maxWidth: 340 } as const;

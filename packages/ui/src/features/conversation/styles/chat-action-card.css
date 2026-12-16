@@ -107,6 +107,6 @@
   text-decoration: line-through;
 }
 
-:dir(rtl) .chat-action-card-open svg[class~="lucide-chevron-right"] {
+:dir(rtl) .chat-action-card-open svg[class~="openbot-icon-chevron-right"] {
   transform: scaleX(-1);
 }

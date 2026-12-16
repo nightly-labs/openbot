@@ -1,8 +1,6 @@
 import * as Clipboard from "expo-clipboard";
 import { Stack } from "expo-router";
 import { Typography } from "heroui-native";
-import Check from "lucide-react-native/icons/check";
-import Copy from "lucide-react-native/icons/copy";
 import { useEffect, useState } from "react";
 import {
   SettingsContent,
@@ -14,6 +12,7 @@ import { AndroidHeaderButton } from "@/shared/components/android-header-button";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
+import { Check, Copy } from "@/shared/ui/icons";
 import {
   type RemoteDesktopStats,
   setRemoteDesktopStatsOpen,

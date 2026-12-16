@@ -45,6 +45,7 @@ import { TEAM_PROTOCOL_V9 } from "@openbot/contracts/team-protocol/v9";
 import { encodeTeamProtocolV9WebRtcHttpRequest } from "@openbot/contracts/team-protocol/v9-webrtc-adapter";
 import { hasTeamProtocolV10Lists, TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import { decodeTeamProtocolV10WebRtcHttpResponse } from "@openbot/contracts/team-protocol/v10-webrtc-adapter";
+import { addVoiceRecordings } from "@openbot/contracts/team-protocol/voice-message-audio-v1";
 import {
   FILE_REQUEST_ID_CAPABILITY,
   TEAM_PROTOCOL_V2_INITIAL_SYNC_LIMIT,
@@ -690,6 +691,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
                     channelIsolation: true,
                     channelPicture: true,
                     channelBrowser: true,
+                    channelTaskRetry: true,
                     providerManyAccounts: true,
                     providerManyAccountsV2: true,
                   })
@@ -811,6 +813,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
                     channelIsolation: true,
                     channelPicture: true,
                     channelBrowser: true,
+                    channelTaskRetry: true,
                     channelSeenSubtasks: true,
                     channelTaskWaits: true,
                     channelTaskWaitsV2: true,
@@ -844,6 +847,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
           addSkillSuggestionNames(body, wire.body);
           addPromptQuestionDetails(body, wire.body);
         }
+        addVoiceRecordings(body, wire.body);
         addAttachmentDimensions(body, wire.body);
         if (method === "GET" && path === "/v1/compatibility" && status === 200)
           yield* remoteDecode(() => this.#learnHostSupport(hostId, body));
@@ -1320,6 +1324,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
       };
       let signalReady = false;
       let hostSentNoCandidates = false;
+      let hostSentOnlyPrivateCandidates = false;
       const timeOut = () => {
         cleanup();
         const stage = active.authentication?.started ? "auth" : signalReady ? "ice" : "signal";
@@ -1329,15 +1334,19 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
             sourceText(
               stage === "auth" || (stage === "ice" && hostSentNoCandidates)
                 ? "error.remote.serverAnswerTimeout"
-                : stage === "ice"
-                  ? "error.remote.iceFailed"
-                  : "error.remote.connectionServiceUnreachable",
+                : stage === "ice" && hostSentOnlyPrivateCandidates
+                  ? "error.remote.hostPrivateNetwork"
+                  : stage === "ice"
+                    ? "error.remote.iceFailed"
+                    : "error.remote.connectionServiceUnreachable",
             ),
           ),
         );
       };
-      const onRemoteCandidates = (candidateHostId: string, candidates: number) => {
-        if (candidateHostId === hostId) hostSentNoCandidates = candidates === 0;
+      const onRemoteCandidates = (candidateHostId: string, candidates: number, privateOnly: boolean) => {
+        if (candidateHostId !== hostId) return;
+        hostSentNoCandidates = candidates === 0;
+        hostSentOnlyPrivateCandidates = privateOnly;
       };
       let timer = setTimeout(timeOut, CONNECT_LIMIT_MILLISECONDS);
       let hostWaited = false;
@@ -2023,6 +2032,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
           addSkillSuggestionNames(decoded.event, frame.payload);
           addPromptQuestionDetails(decoded.event, frame.payload);
         }
+        addVoiceRecordings(decoded.event, frame.payload);
         addAttachmentDimensions(decoded.event, frame.payload);
         const event = this.#hostSupport.get(hostId)?.queueWelcome
           ? withQueueEventWelcome(decoded.event, frame.payload)

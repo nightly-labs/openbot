@@ -496,6 +496,8 @@ export const messages = {
     "{provider}이(가) 안전 규칙 때문에 이 메시지를 차단했습니다. {provider}이(가) 다음 메시지도 차단하면 새 채팅을 시작하세요.",
   "error.provider.codexAudioRefused":
     "이 모델은 오디오를 들을 수 없어서 이 채팅의 소리를 받지 않았습니다. OpenBot이 채팅 기록으로 새 Codex 세션을 시작했습니다. 계속하려면 요청을 다시 보내고 에이전트에게 소리 없이 작업하라고 요청하세요. 소리를 확인하려면 에이전트의 모델 메뉴에서 오디오를 들을 수 있는 모델을 선택하세요.",
+  "error.provider.codexAudioUnreadable":
+    "모델이 이 채팅의 소리를 읽지 못했습니다. OpenBot이 채팅 기록으로 새 Codex 세션을 시작했습니다. 다시 시도하세요. 오디오 파일을 보냈다면 다른 파일을 보내세요.",
   "error.provider.codexAccountSettingsUnreadable":
     "Codex가 ChatGPT 계정 설정을 불러오지 못해서 에이전트가 멈췄어요. 다시 시도해 주세요. 다시 멈추면 서버 설정 → 제공자에서 ChatGPT의 다시 연결을 선택해 주세요.",
   "error.provider.imageTooSmall":
@@ -709,6 +711,12 @@ export const messages = {
   "error.provider.museSignIn": "계속하려면 호스트 컴퓨터에서 Muse에 로그인하세요.",
   "error.provider.inceptionSignIn": "계속하려면 Inception API 키를 추가하세요.",
   "error.provider.deepseekSignIn": "계속하려면 DeepSeek API 키를 추가하세요.",
+  "error.provider.openrouterKeyLimit":
+    "이 요청은 저장된 OpenRouter API 키의 지출 한도를 초과합니다. OpenRouter의 Keys 페이지에서 한도를 확인하세요.",
+  "error.provider.openrouterInFlightBudget":
+    "진행 중인 요청이 OpenRouter의 임시 지출 한도에 도달했습니다. 잠시 후 다시 시도하세요.",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter가 이 요청을 거부했습니다. OpenRouter의 Keys에서 API 키 한도를, Credits에서 잔액을 확인하세요. 더 저렴한 모델을 사용해 볼 수도 있습니다.",
   "error.provider.openrouterSignIn": "계속하려면 OpenRouter API 키를 추가하세요.",
   "error.provider.terminalLoginFailed":
     "로그인 터미널을 열 수 없었어요. 이 호스트에서 제공자 CLI를 열어 로그인한 후 제공자를 새로 고치세요.",

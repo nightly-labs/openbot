@@ -223,6 +223,9 @@ export const messages = {
   "agentSettings.links.files": "파일",
   "agentSettings.links.routines": "루틴",
   "agentSettings.links.routinesCount": { other: "{count}개 설정됨" },
+  "agentSettings.checkIn.label": "스스로 확인하기",
+  "agentSettings.checkIn.routineName": "정기 확인",
+  "agentSettings.checkIn.failed": "정기 확인을 변경할 수 없습니다. 다시 시도하세요.",
   "agentSettings.runtime.workspaceNote":
     "워크스페이스만 선택하면 쓰기가 이 에이전트의 워크스페이스, 공유 폴더, 임시 폴더로 제한돼요. 읽기와 네트워크는 계속 사용할 수 있어요.",
   "agentSettings.runtime.workspaceEnforcedCommand": "밖에 써야 하는 명령은 먼저 물어봐요.",
@@ -240,6 +243,10 @@ export const messages = {
     "채팅이 길어지면 에이전트가 새 채팅을 시작하도록 허용해요. 먼저 메모를 저장해요.",
   "agentSettings.quickAcknowledgement.title": "긴 작업 전에 계획 표시",
   "agentSettings.quickAcknowledgement.description": "긴 작업 전에 에이전트가 계획을 보여줘요.",
+  "agentSettings.emailSendWithoutAsking.title": "묻지 않고 이메일 보내기",
+  "agentSettings.emailSendWithoutAsking.description":
+    "에이전트가 확인 카드 없이 계정에서 이메일을 보냅니다. 보낸 각 이메일은 채팅에 표시됩니다.",
+  "agentSettings.emailSendWithoutAsking.failed": "이메일 설정을 변경할 수 없습니다. 다시 시도하세요.",
   "agentSettings.builtinMemory.title": "OpenBot 메모리",
   "agentSettings.builtinMemory.description":
     "에이전트가 자신의 메모리를 저장하고 읽어요. Mem0 같은 메모리 앱만 쓰려면 끄세요. 저장된 메모리는 그대로 남아요.",

@@ -4,12 +4,7 @@ import type { HostState } from "./host-state-object";
 import type { HostTruthMembersAnswer, HostTruthMembershipAnswer } from "./host-truth-object";
 import { primaryD1 } from "./observed-d1";
 import { locationTruthAnswerCache, type TruthAnswerCache } from "./truth-answer-cache";
-import {
-  sendTruthCounts,
-  TRUTH_COUNTER_SINK_FLUSH_MS,
-  type TruthCounterBindings,
-  truthCounterSink,
-} from "./truth-counters";
+import { sendTruthCounts, TRUTH_COUNTER_SEND_MS, type TruthCounterBindings, truthCounterSink } from "./truth-counters";
 
 type MembershipTruthMode = "compare" | "read";
 
@@ -121,7 +116,7 @@ function countLater(
 ): Effect.Effect<void> {
   pendingCounts.flushedAt ??= now;
   pendingCounts.counts.set(kind, (pendingCounts.counts.get(kind) ?? 0) + 1);
-  const flushMs = truthCounterSink(bindings) ? TRUTH_COUNTER_SINK_FLUSH_MS : COUNT_FLUSH_MS;
+  const flushMs = truthCounterSink(bindings) ? TRUTH_COUNTER_SEND_MS : COUNT_FLUSH_MS;
   return now - pendingCounts.flushedAt >= flushMs ? flushCounts(bindings, database, now) : Effect.void;
 }
 

@@ -1,9 +1,6 @@
 import { useIsFocused } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Bookmark from "lucide-react-native/icons/bookmark";
-import Brain from "lucide-react-native/icons/brain";
-import Repeat from "lucide-react-native/icons/repeat";
 import type { ComponentType } from "react";
 import { View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
@@ -19,10 +16,12 @@ import {
   mixColor,
   PLAIN_BUBBLE_SHARE,
   tintedMessageColor,
+  useCustomMessageColor,
   useMessageColor,
 } from "@/features/settings/model/message-color";
 import { useRoutineCollapsePreference } from "@/features/settings/model/routine-collapse";
 import { useText } from "@/shared/lib/text";
+import { Bookmark, Brain, Repeat } from "@/shared/ui/icons";
 
 const PREVIEW_HEIGHT = 230;
 const SAMPLE_AGENT_COLOR = "#b474f4";
@@ -51,7 +50,7 @@ export function AppearancePreview() {
   const focused = useIsFocused();
   const dark = useUniwind().theme === "dark";
   const mode = useMessageColor((state) => state.mode);
-  const customColor = useMessageColor((state) => state.customColor);
+  const customColor = useCustomMessageColor();
   const style = useMessageColor((state) => state.style);
   const seeThrough = useMessageColor((state) => state.seeThrough);
   const pageColor = useChatBackdrop((state) =>

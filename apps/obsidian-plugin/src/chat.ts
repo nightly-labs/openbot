@@ -12,7 +12,7 @@ import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
 import type { RemoteTeamEvent } from "@openbot/team-client/remote-peer";
 import { type App, Notice, Platform, setIcon } from "obsidian";
 import type { Connection } from "./connection";
-import { iconButton } from "./controls";
+import { CHAT_ICON, iconButton } from "./controls";
 import { messageText, type NoteContext, openNote, redactNote } from "./note";
 import { t } from "./text";
 
@@ -33,7 +33,7 @@ function messageRow(list: HTMLElement, message: ConversationMessage, agent: stri
   heading.createEl("strong", { text: sender });
   const body = row.createDiv({ cls: "openbot-text", text, attr: { dir: "auto" } });
   if (text)
-    iconButton(heading, "copy", t("chat.menu.copy"), () => {
+    iconButton(heading, "openbot-copy", t("chat.menu.copy"), () => {
       void navigator.clipboard.writeText(redactSecrets(body.innerText)).then(
         () => new Notice(t("common.copied")),
         () => new Notice(t("chat.actions.copyFailed")),
@@ -92,7 +92,7 @@ export class Chat {
       cls: "mod-cta",
       attr: { type: "submit", "aria-label": t("agent.dock.send"), title: t("agent.dock.send") },
     });
-    setIcon(this.send, "arrow-up");
+    setIcon(this.send, "openbot-send");
     this.editor.oninput = () => {
       this.error.empty();
       this.updateSend();
@@ -136,7 +136,7 @@ export class Chat {
     const preview = row.createEl("details");
     preview.createEl("summary", { text: this.note.label });
     preview.createDiv({ cls: "openbot-text", text: this.note.text, attr: { dir: "auto" } });
-    iconButton(row, "x", t("common.remove"), () => {
+    iconButton(row, "openbot-remove", t("common.remove"), () => {
       this.attach(null);
       this.editor.focus();
     });
@@ -156,7 +156,7 @@ export class Chat {
     }
     this.controls.disabled = true;
     this.send.setAttribute("aria-label", t("common.sending"));
-    setIcon(this.send, "ellipsis");
+    setIcon(this.send, "openbot-sending");
     this.error.empty();
     if (this.attempt?.text !== text) this.attempt = { id: crypto.randomUUID(), text };
     try {
@@ -173,7 +173,7 @@ export class Chat {
     } finally {
       this.controls.disabled = false;
       this.send.setAttribute("aria-label", t("agent.dock.send"));
-      setIcon(this.send, "arrow-up");
+      setIcon(this.send, "openbot-send");
       if (!this.closed && !Platform.isMobile) this.editor.focus();
     }
   }
@@ -197,7 +197,7 @@ export class Chat {
       for (const message of next.messages) this.append(message);
       if (!this.list.childElementCount) {
         const empty = this.list.createDiv({ cls: "openbot-empty" });
-        setIcon(empty.createDiv({ cls: "openbot-mark" }), "messages-square");
+        setIcon(empty.createDiv({ cls: "openbot-mark" }), CHAT_ICON);
         empty.createDiv({ text: t("agent.dock.empty", { name: this.agent.name }) });
       }
       this.activity.setText(next.activeTurnId ? t("agent.dock.working") : "");

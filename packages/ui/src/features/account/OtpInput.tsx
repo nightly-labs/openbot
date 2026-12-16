@@ -1,5 +1,5 @@
 import { ONE_TIME_CODE_ALPHABET, ONE_TIME_CODE_LENGTH } from "@openbot/contracts/validation";
-import { Input } from "@openbot/ui";
+import { Check, Input } from "@openbot/ui";
 import { prefersReducedMotion } from "@openbot/ui/utils";
 import { createEffect, createMemo, createSignal, createUniqueId, For, flush, Show, untrack } from "solid-js";
 import { useText } from "../../text";
@@ -338,9 +338,7 @@ export function OtpInput(props: OtpInputProps) {
             aria-live={status() === "error" ? "assertive" : "polite"}
           >
             <Show when={status() === "success"}>
-              <svg class="otp-input-success" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5 13l4 4L19 7" />
-              </svg>
+              <Check class="otp-input-success" />
             </Show>
             {content()}
           </p>

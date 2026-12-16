@@ -11,6 +11,7 @@ export const messages = {
     "Opgeslagen waarde {value} is niet beschikbaar. Kies een andere waarde of herstel deze.",
   "mobile.agent.session.pending": "Wijzigingen gelden vanaf de volgende beurt.",
   "mobile.agent.pin.pin": "Vastzetten",
+  "mobile.agent.pin.pinToTop": "Bovenaan vastzetten",
   "mobile.agent.pin.unpin": "Losmaken",
   "mobile.agent.pin.pinInFolder": "Vastzetten in map",
   "mobile.agent.pin.unpinFromFolder": "Losmaken uit map",
@@ -316,6 +317,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "Werk OpenBot bij om {name} te gebruiken",
   "mobile.agent.runtime.hostDefault": "Hoststandaard",
   "mobile.agent.runtime.provider": "Aanbieder",
+  "mobile.agent.runtime.customProvider": "Eigen",
   "mobile.agent.runtime.account": "Account",
   "mobile.agent.runtime.accountNumbered": "Account {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "API-sleutel {number}",
@@ -420,6 +422,9 @@ export const messages = {
   "mobile.agent.browserProfile.movedNote":
     "Logins bij sites blijven in het oude profiel. De agent moet opnieuw inloggen op deze sites.",
   "mobile.agent.browserProfile.saveFailed": "OpenBot kon het browserprofiel van de agent niet wijzigen.",
+  "mobile.agent.emailSend.label": "E-mail verzenden zonder te vragen",
+  "mobile.agent.emailSend.footer":
+    "De agent verzendt e-mail vanuit je accounts zonder bevestigingskaart. Je ziet elke verzonden e-mail in de chat.",
   "mobile.agent.planCard.label": "Plan tonen vóór lange taken",
   "mobile.agent.planCard.footer":
     "Vóór een lange taak toont de agent zijn plan. Hij begint na 10 s, of als je op Starten drukt.",
@@ -621,6 +626,11 @@ export const messages = {
   "mobile.agent.add.descriptionLabel": "Waarmee moet deze agent helpen?",
   "mobile.agent.add.descriptionPlaceholder": "Reizen plannen, opties vergelijken of helpen met dagelijks werk.",
   "mobile.agent.add.nameRequired": "Voer een naam in voor deze agent.",
+  "mobile.agent.add.providerSetupTitle": "Stel eerst een aanbieder in",
+  "mobile.agent.add.providerSetupManage": "Open Aanbieders om hem in te stellen en maak de agent daarna opnieuw.",
+  "mobile.agent.add.providerSetupAsk":
+    "Vraag de eigenaar van de server hem in te stellen en probeer het daarna opnieuw.",
+  "mobile.agent.add.openProviders": "Aanbieders openen",
   "mobile.agent.edit.loading": "Agent laden…",
   "mobile.agent.edit.gone": "Deze agent is niet meer beschikbaar op deze host.",
   "mobile.agent.edit.failed": "OpenBot kan deze agent niet bijwerken.",

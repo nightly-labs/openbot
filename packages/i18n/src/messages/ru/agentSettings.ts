@@ -281,6 +281,9 @@ export const messages = {
     many: "настроено: {count}",
     other: "настроено: {count}",
   },
+  "agentSettings.checkIn.label": "Проверяет сам",
+  "agentSettings.checkIn.routineName": "Проверка",
+  "agentSettings.checkIn.failed": "Не удалось изменить проверку. Повторите попытку.",
   "agentSettings.runtime.workspaceNote":
     "Режим «Рабочее пространство» ограничивает запись рабочим пространством агента, общей папкой и временными папками. Чтение и сеть остаются доступны.",
   "agentSettings.runtime.workspaceEnforcedCommand":
@@ -299,6 +302,10 @@ export const messages = {
     "Агент может начать новый чат, когда его чат становится длинным. Сначала он сохраняет заметки.",
   "agentSettings.quickAcknowledgement.title": "Показывать план перед долгими задачами",
   "agentSettings.quickAcknowledgement.description": "Перед долгой задачей агент показывает свой план.",
+  "agentSettings.emailSendWithoutAsking.title": "Отправлять письма без вопроса",
+  "agentSettings.emailSendWithoutAsking.description":
+    "Агент отправляет письма с ваших аккаунтов без карточки подтверждения. Каждое отправленное письмо видно в чате.",
+  "agentSettings.emailSendWithoutAsking.failed": "Не удалось изменить настройку почты. Попробуйте ещё раз.",
   "agentSettings.builtinMemory.title": "Память OpenBot",
   "agentSettings.builtinMemory.description":
     "Агент сохраняет и читает свою память. Выключите, чтобы использовать только приложение памяти, например Mem0. Сохранённая память остаётся.",

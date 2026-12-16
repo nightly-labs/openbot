@@ -405,6 +405,10 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "اعرض صفحة CRM للمالكين والمسؤولين، واسمح للوكلاء بقراءة CRM، وزامن Stripe. عند إيقافه تبقى البيانات.",
+  "server.settings.backgroundCompaction": "الضغط في الخلفية",
+  "server.settings.backgroundCompactionDescription":
+    "يُعِدّ وكلاء Claude وPi الضغط أثناء عملهم، فلا تنتظره المحادثة الطويلة. كل ضغط مُعَدّ هو استدعاء إضافي للنموذج.",
+  "server.settings.backgroundCompactionLoadFailed": "تعذّر تحميل إعداد الضغط في الخلفية لهذا الخادم.",
   "server.settings.email": "البريد",
   "server.settings.emailDescription":
     "اعرض صفحة البريد لكل الأعضاء، وافحص صناديق البريد بحثًا عن رسائل جديدة. عند إيقافه تبقى الحسابات.",
@@ -848,7 +852,7 @@ export const messages = {
   "server.update.path.container":
     "على مضيف Docker، اسحب صورة OpenBot الجديدة وأنشئ الحاوية مرة أخرى بأحجام البيانات نفسها. انتظر انتهاء العمل النشط أولًا. احتفظ بالأحجام الحالية للحفاظ على بياناتك.",
   "server.update.path.manual":
-    "لا يستطيع هذا التثبيت استبدال نفسه. اطلب من مسؤول المضيف تثبيت الإصدار المتوافق من github.com/nightly-labs/openbot/releases. احتفظ ببيانات OpenBot الحالية.",
+    "لا يستطيع هذا التثبيت استبدال نفسه. اطلب من مسؤول المضيف تثبيت الإصدار المتوافق من github.com/openbot-hub/openbot/releases. احتفظ ببيانات OpenBot الحالية.",
   "server.update.path.unavailable": "هذا إصدار تطوير. استخدم إصدارًا مثبّتًا من OpenBot للتحقق من وجود تحديثات.",
   "server.update.check": "التحقق من وجود تحديثات",
   "server.update.start": "التحديث عند الخمول",
@@ -997,6 +1001,8 @@ export const messages = {
   "server.settings.computerAccess": "مشاركة هذا الحاسوب مع الوكلاء",
   "server.settings.computerAccessDescription":
     "عندها يمكن للوكلاء في هذا الخادم تشغيل الأوامر وقراءة الملفات وكتابتها وفتح الصفحات والتقاط لقطات الشاشة على هذا الحاسوب عندما تطلب منهم ذلك. لا تستخدم هذه الميزة إلا رسائلك أنت، وفقط ما دام OpenBot مفتوحًا هنا.",
+  "server.settings.computerAccessComputerUseDescription":
+    "يمكن لوكلاء هذا الخادم عندها تشغيل الأوامر وقراءة الملفات وكتابتها وفتح الصفحات والتقاط لقطات الشاشة واستخدام تطبيقاتك بالفأرة ولوحة المفاتيح عبر Computer Use على هذا الكمبيوتر عندما تطلب منهم ذلك. رسائلك أنت فقط يمكنها استخدام ذلك، وفقط أثناء فتح OpenBot هنا.",
   "server.settings.computerAccessMode": "الموافقة",
   "server.settings.computerAccessAsk": "السؤال في كل مرة",
   "server.settings.computerAccessFull": "وصول كامل",
@@ -1015,6 +1021,7 @@ export const messages = {
   "server.computer.approve.open": "فتح {target}",
   "server.computer.approve.screenshot": "التقاط لقطة شاشة للشاشة الرئيسية",
   "server.computer.approve.rename": "إعادة تسمية هذا الكمبيوتر إلى {name}",
+  "server.computer.approve.computerUse": "استخدام الماوس ولوحة المفاتيح وشاشة هذا الكمبيوتر: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "رفض",
   "server.computer.approve.allow": "سماح",
   "server.computer.approve.always": "السماح دائمًا لهذا الوكيل",

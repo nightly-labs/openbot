@@ -13,6 +13,7 @@ type AgentRecordPart =
   | "task-limit"
   | "new-chat"
   | "plan-card"
+  | "email-send"
   | "builtin-memory"
   | "memory-source"
   | "fast-mode"
@@ -28,6 +29,7 @@ export const AGENT_SETTINGS_PARTS: readonly string[] = [
   "task-limit",
   "new-chat",
   "plan-card",
+  "email-send",
   "builtin-memory",
   "memory-source",
   "fast-mode",
@@ -160,6 +162,7 @@ export const queryKeys = {
   serverPersonality: (scope: QueryScope, serverId: string) => ["server-personality", ...scope, serverId],
   serverSharedInstructions: (scope: QueryScope, serverId: string) => ["server-shared-instructions", ...scope, serverId],
   serverRoles: (scope: QueryScope, serverId: string) => ["server-roles", ...scope, serverId],
+  openbotMcp: (scope: QueryScope, serverId: string) => ["openbot-mcp", ...scope, serverId],
   serverAudit: (scope: QueryScope, serverId: string) => ["server-audit", ...scope, serverId],
   serverConnector: (scope: QueryScope, serverId: string, connector: string) => [
     "server-connector",
@@ -196,6 +199,11 @@ export const queryKeys = {
   providerPromptCache: (scope: QueryScope, serverId: string) => ["provider-prompt-cache", ...scope, serverId],
   providerCacheExpiryCompaction: (scope: QueryScope, serverId: string) => [
     "provider-cache-expiry-compaction",
+    ...scope,
+    serverId,
+  ],
+  providerBackgroundCompaction: (scope: QueryScope, serverId: string) => [
+    "provider-background-compaction",
     ...scope,
     serverId,
   ],

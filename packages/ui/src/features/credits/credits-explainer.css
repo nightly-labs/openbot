@@ -497,11 +497,4 @@
 .credits-explainer .credits-explainer-prices svg {
   width: 14px;
   height: 14px;
-  transition: translate var(--openbot-duration-fast) var(--openbot-ease-out);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .credits-explainer .credits-explainer-prices:hover svg {
-    translate: 2px 0;
-  }
 }

@@ -33,19 +33,21 @@ interface ScreenAskOptions {
   available: boolean;
   screen: Pick<Screen, "getDisplayNearestPoint" | "getCursorScreenPoint">;
   shortcuts: Pick<GlobalShortcut, "register" | "unregister">;
+  heldByAnotherApp: (shortcut: ScreenAskShortcut) => boolean;
   captureDisplay: (displayId: string) => Effect.Effect<ScreenCaptureImage, ScreenCaptureFailed>;
   getMainWindow: () => BrowserWindow | null;
   presentMainWindow: (window: BrowserWindow) => void;
   createWindow: (bounds: Rectangle) => BrowserWindow;
   loadWindow: (window: BrowserWindow) => Promise<void>;
   showInDock: (target: ScreenAskTarget, displayId: number) => boolean;
-  reportFailure: (reason: "permission" | "capture" | "send") => void;
+  reportFailure: (reason: "permission" | "denied" | "capture" | "send") => void;
 }
 
 interface SelectionWindow {
   window: BrowserWindow;
   display: Display;
   snapshot: Deferred.Deferred<ScreenAskSnapshot, Error> | null;
+  shortcutPreview: "recording" | "active" | null;
   claimed: boolean;
   sending: boolean;
   closeAfterSend: boolean;
@@ -79,6 +81,11 @@ function reserveMacShortcut(accelerator: string): number {
     constants.O_RDONLY | constants.O_CREAT | constants.O_NOFOLLOW | constants.O_NONBLOCK | DARWIN_O_EXLOCK,
     0o600,
   );
+}
+
+function failureReason(reason: string): "permission" | "denied" | "capture" {
+  if (reason === sourceText("error.agent.screenCapturePermissionMissing")) return "permission";
+  return reason === sourceText("error.agent.screenCaptureDenied") ? "denied" : "capture";
 }
 
 export class ScreenAskWindowController {
@@ -147,16 +154,33 @@ export class ScreenAskWindowController {
       main.webContents.on("render-process-gone", reset);
       main.once("closed", reset);
     }
-    if (!workspace?.shortcut) {
+    if (this.#selection?.shortcutPreview === "recording") {
+      if (workspace?.shortcut) return "off";
+      this.#selection.shortcutPreview = null;
+    }
+    return this.#registerShortcut(workspace?.shortcut ?? null);
+  }
+
+  previewShortcut(shortcut: ScreenAskShortcut | null): ScreenAskStatus {
+    const entry = this.#selection;
+    if (!this.available || !entry || entry.snapshot || entry.target || entry.sending || !this.#workspace?.shortcut)
+      return "unavailable";
+    entry.shortcutPreview = shortcut ? "active" : "recording";
+    return this.#registerShortcut(shortcut);
+  }
+
+  #registerShortcut(shortcut: ScreenAskShortcut | null): ScreenAskStatus {
+    if (!shortcut) {
       this.#replaceShortcut(null);
       return "off";
     }
-    const accelerator = acceleratorFor(workspace.shortcut);
+    const accelerator = acceleratorFor(shortcut);
     if (accelerator === this.accelerator) return "on";
     let lock: number | null = null;
     let registered = false;
     try {
       if (process.platform === "darwin") lock = reserveMacShortcut(accelerator);
+      if (this.#options.heldByAnotherApp(shortcut)) return "taken";
       registered = this.#options.shortcuts.register(accelerator, () => {
         if (this.#selection?.sending) return;
         if (this.#selection && !this.#selection.target) this.close();
@@ -205,6 +229,7 @@ export class ScreenAskWindowController {
       window,
       display,
       snapshot: Deferred.makeUnsafe<ScreenAskSnapshot, Error>(),
+      shortcutPreview: null,
       claimed: false,
       sending: false,
       closeAfterSend: false,
@@ -212,7 +237,7 @@ export class ScreenAskWindowController {
       target: null,
     };
     this.#selection = entry;
-    const deadline = setTimeout(() => this.#fail(entry, false), STARTUP_LIMIT_MS);
+    const deadline = setTimeout(() => this.#fail(entry, "capture"), STARTUP_LIMIT_MS);
     let shown = false;
     window.once("show", () => {
       clearTimeout(deadline);
@@ -224,7 +249,7 @@ export class ScreenAskWindowController {
       this.#forget();
       if (!shown) this.#options.reportFailure("capture");
     });
-    window.webContents.once("render-process-gone", () => this.#fail(entry, false));
+    window.webContents.once("render-process-gone", () => this.#fail(entry, "capture"));
     window.on("blur", () => {
       if (this.#selection !== entry || entry.target || !window.isVisible()) return;
       if (entry.sending) window.hide();
@@ -234,13 +259,13 @@ export class ScreenAskWindowController {
       concurrency: 2,
       discard: true,
     });
-    void Effect.runPromise(prepare, { signal: entry.abort.signal }).catch(() => this.#fail(entry, false));
+    void Effect.runPromise(prepare, { signal: entry.abort.signal }).catch(() => this.#fail(entry, "capture"));
   }
 
-  #fail(entry: SelectionWindow, permission: boolean): void {
+  #fail(entry: SelectionWindow, reason: "permission" | "denied" | "capture"): void {
     if (this.#selection !== entry) return;
     this.close();
-    this.#options.reportFailure(permission ? "permission" : "capture");
+    this.#options.reportFailure(reason);
   }
 
   readonly #capture = Effect.fn("ScreenAsk.capture")(function* (
@@ -253,7 +278,7 @@ export class ScreenAskWindowController {
     const result = yield* captureDisplay(String(display.id)).pipe(Effect.result);
     if (entry !== this.#selection || !entry.snapshot) return;
     if (result._tag === "Failure") {
-      this.#fail(entry, result.failure.reason === sourceText("error.agent.screenCapturePermissionMissing"));
+      this.#fail(entry, failureReason(result.failure.reason));
       return;
     }
     const point = screen.getCursorScreenPoint();
@@ -401,6 +426,10 @@ export class ScreenAskWindowController {
     const entry = this.#selection;
     this.#selection = null;
     entry?.abort.abort();
+    if (entry?.shortcutPreview && this.available) {
+      const restored = this.#registerShortcut(this.#workspace?.shortcut ?? null);
+      if (restored === "taken") this.#replaceShortcut(null);
+    }
     if (entry?.snapshot) {
       Deferred.doneUnsafe(entry.snapshot, Effect.fail(new Error(sourceText("error.backend.windowUnavailable"))));
       entry.snapshot = null;

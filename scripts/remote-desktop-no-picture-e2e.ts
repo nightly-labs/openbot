@@ -91,6 +91,7 @@ async function startHost(platform: "win32" | "linux", sessionCount: number) {
   const gateway = new RemoteScreenGateway({
     platform,
     unattended: false,
+    sessionEnvironment: { DISPLAY: ":0" },
     runtimePaths: UNUSED_PATHS,
     runtimeStateDirectory: stateDirectory,
     getRuntimeCredentials: () => Effect.succeed({ username: "openbot-e2e", password: "openbot-local-e2e-only" }),
@@ -162,11 +163,11 @@ const browser = await chromium.launch(
 async function watchUntilError(viewerUrl: string): Promise<ViewerReport> {
   const page = await browser.newPage();
   try {
-    const errorReport = new Promise<ViewerReport>((resolveReport) => {
-      void page.exposeBinding("openbotNoPictureE2eReport", (_source, data: unknown) => {
-        const report = viewerReportSchema.safeParse(data);
-        if (report.success && report.data.state === "error") resolveReport(report.data);
-      });
+    await page.clock.install();
+    const errorReport = Promise.withResolvers<ViewerReport>();
+    await page.exposeBinding("openbotNoPictureE2eReport", (_source, data: unknown) => {
+      const report = viewerReportSchema.safeParse(data);
+      if (report.success && report.data.state === "error") errorReport.resolve(report.data);
     });
     await page.addInitScript(() => {
       addEventListener("message", (event) => window.openbotNoPictureE2eReport?.(event.data));
@@ -180,7 +181,9 @@ async function watchUntilError(viewerUrl: string): Promise<ViewerReport> {
     );
     await page.goto(viewerUrl);
     await page.waitForURL(/\/moonlight\/stream\.html/);
-    const [report, response] = await Promise.all([errorReport, hostHandledError]);
+    await page.waitForLoadState("load");
+    await page.clock.fastForward(61_000);
+    const [report, response] = await Promise.all([errorReport.promise, hostHandledError]);
     assert.equal(response.status(), 204);
     return report;
   } finally {

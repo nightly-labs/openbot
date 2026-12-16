@@ -695,7 +695,8 @@
 }
 
 @container wfn-video-bar (width < 300px) {
-  .wfn-node .media-generation-time {
+  .wfn-node .media-generation-time,
+  .wfn-node .media-generation-speed {
     display: none;
   }
 }
@@ -1746,7 +1747,7 @@ fieldset.wfn-picker-group {
   align-items: center;
 }
 
-.wfn-step-source-head > .lucide {
+.wfn-step-source-head > .openbot-icon {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
 }
@@ -2025,18 +2026,6 @@ fieldset.wfn-picker-group {
   transition: color var(--openbot-duration-hover) var(--openbot-ease-out);
 }
 
-.wfn-edge:is([data-tone="done"], [data-selected], [data-focus]) .wfn-edge-line {
-  stroke-dasharray: none;
-}
-
-.wfn-edge[data-motion] .wfn-edge-line {
-  animation: wfn-march 1.2s linear infinite;
-}
-
-.wfn-edge:is([data-tone="done"], [data-selected], [data-focus]) .wfn-edge-line {
-  animation: none;
-}
-
 .wfn-edge[data-focus] .wfn-edge-line {
   stroke-width: 2;
 }
@@ -2051,7 +2040,21 @@ fieldset.wfn-picker-group {
   stroke: var(--openbot-text-primary);
   stroke-width: 3;
   stroke-dasharray: 0.12 1;
-  animation: wfn-comet 1.1s var(--openbot-ease-out) infinite;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wfn-edge:not(.wfn-none-edge) .wfn-edge-line {
+    animation: wfn-march 1.2s linear infinite;
+  }
+
+  .wfn-edge-comet {
+    animation: wfn-comet 1.1s var(--openbot-ease-out) infinite;
+  }
+}
+
+.wfn-edge:is([data-tone="done"], [data-selected], [data-focus]) .wfn-edge-line {
+  stroke-dasharray: none;
+  animation: none;
 }
 
 @keyframes wfn-comet {
@@ -4670,4 +4673,10 @@ svg.wfn-shape-surface {
 
 .wfn-composer-length .ui-slider-thumb:focus-visible {
   box-shadow: 0 0 0 1px var(--openbot-text-muted);
+}
+
+:root[data-openbot-ambient-motion-paused] :is(.wfn-edge .wfn-edge-line, .wfn-edge-comet),
+:root[data-openbot-ambient-motion-paused] .wfn-node[data-status="running"] .wfn-card-frame::before,
+:root[data-openbot-ambient-motion-paused] .wfn-node[data-status="running"] .wfn-card[data-media]::after {
+  animation-play-state: paused;
 }

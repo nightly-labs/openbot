@@ -1,5 +1,44 @@
 [
   {
+    "version": "0.90.0",
+    "date": "2026-12-15",
+    "notices": [
+      "Zaktualizuj dołączony serwer do wersji 0.90.0, aby korzystać z nowych funkcji serwera.",
+      "Jeśli Meta Ads było już połączone, połącz je ponownie."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Agenci mogą pracować z pocztą na stronie Poczta. Wyszukują, czytają, sortują i odpowiadają na wiadomości, a ty naciskasz Wyślij, zanim e-mail zostanie wysłany.",
+          "Przepływy pracy mogą się uruchamiać przy nowym e-mailu i na niego odpowiadać. Szablon „Odpowiadaj na nowe e-maile” zapisuje każdą odpowiedź jako szkic, który możesz sprawdzić.",
+          "Agenci na dołączonym serwerze mogą korzystać z twojego komputera. Włącz „Udostępniaj ten komputer agentom” w Ustawieniach serwera › Ogólne.",
+          "Agenci na dołączonym serwerze mogą też korzystać ze sterowania komputerem na twoim udostępnionym komputerze. Najpierw pytają cię o zgodę, a „Zatrzymaj” na pasku menu ich zatrzymuje.",
+          "Włącz „Sprawdza sam z siebie” w ustawieniach agenta. Agent sprawdza cztery razy dziennie, czego potrzebujesz, i pisze tylko wtedy, gdy coś znajdzie.",
+          "W rozmowie głosowej OpenBot może wysłać twoje nagranie do modelu, który potrafi słyszeć dźwięk. Włącz „Wysyłaj głos jako audio” dla dostawcy w Ustawieniach serwera › Dostawcy."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agenci prowadzą pracę w tle we własnych wątkach. Odpowiedź wątku od razu pojawia się w głównym czacie.",
+          "Czat i każda karta wątku zapamiętują miejsce, w którym czytasz, gdy przejdziesz do innego czatu i wrócisz.",
+          "Agent Codex z logowaniem OpenAI przygotowuje podsumowanie długiego czatu podczas pracy, więc nie czekasz już na „Kompaktowanie kontekstu”.",
+          "Agent może używać sterowania komputerem w wątku zadania i w odgałęzionym czacie, tak jak w swoim czacie.",
+          "Możesz zwęzić główne okno do 380 px. Poniżej 721 px pokazuje listę agentów albo czat."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Sterowanie komputerem zostawia okna tam, gdzie są, a kursor agenta porusza się bardziej naturalnie.",
+          "Odpowiedź płynnie pojawia się w długim czacie w kliencie webowym.",
+          "W systemie Windows aplikacja nie zamraża się już na kilka sekund co kilka minut, gdy masz wiele kont Gemini."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.89.0",
     "date": "2026-12-13",
     "notices": ["Zaktualizuj dołączony serwer do wersji 0.89.0, aby korzystać z nowych funkcji serwera."],

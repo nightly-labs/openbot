@@ -18,7 +18,7 @@ job starts only when the author is not a bot and GitHub marks the author as `NON
    programs that run downloads, "Win+R" or "paste this into PowerShell", links to programs, and
    links to archives on unknown hosts or with a password.
 2. Ignores install commands from the hosts in `TRUSTED_HOSTS` and release downloads of
-   `nightly-labs` on GitHub, so that `curl -fsSL https://claude.ai/install.sh | bash` is not a lure.
+   `openbot-hub` and `nightly-labs` on GitHub, so that `curl -fsSL https://claude.ai/install.sh | bash` is not a lure.
 3. Does nothing when the account is 60 days old or older, or when the author has access to the
    repository.
 4. Hides a comment with no lure as off-topic. Its author is not blocked.
@@ -33,7 +33,7 @@ The script never runs the comment text. The job checks out only the script from 
 
 ## Setup
 
-The repository token can hide and delete comments. It cannot block users in the organization. For the block, the workflow needs a GitHub App that is installed on `nightly-labs`
+The repository token can hide and delete comments. It cannot block users in the organization. For the block, the workflow needs a GitHub App that is installed on `openbot-hub`
 with the organization permission **Blocking users: Read and write** and no other permission:
 
 - Repository variable `MODERATION_APP_CLIENT_ID`: the client ID of the app.
@@ -47,7 +47,7 @@ author was not blocked.
 
 ## Wrong block
 
-1. Unblock the user: `gh api -X DELETE orgs/nightly-labs/blocks/<login>`, or Organization settings >
+1. Unblock the user: `gh api -X DELETE orgs/openbot-hub/blocks/<login>`, or Organization settings >
    Moderation > Blocked users.
 2. Find the `Deleted comment body:` line in the log of the workflow run, and post the text again,
    or ask the author to post it again.

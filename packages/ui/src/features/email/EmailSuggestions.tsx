@@ -113,6 +113,7 @@ export function SuggestionPanel(props: {
       draft.describe = "open";
     });
     queueMicrotask(() => {
+      if (!open || state.describe !== "open") return;
       field?.focus();
       const chip = describeChip;
       const box = row;
@@ -123,6 +124,7 @@ export function SuggestionPanel(props: {
 
   const collapse = () => {
     if (untrack(() => state.describe) !== "open") return;
+    if (state.pending === "custom" || state.pending === "reply") cancel();
     setState((draft) => {
       draft.describe = "closing";
     });
@@ -131,7 +133,7 @@ export function SuggestionPanel(props: {
       setState((draft) => {
         draft.describe = "closed";
       });
-      describeChip?.focus();
+      if (document.activeElement === document.body || fieldBox?.contains(document.activeElement)) describeChip?.focus();
     };
     const chip = describeChip;
     const box = row;
@@ -194,6 +196,7 @@ export function SuggestionPanel(props: {
   };
 
   const submit = () => {
+    if (state.describe !== "open") return;
     const instruction = untrack(() => state.instruction).trim();
     if (instruction.length === 0) return;
     if (untrack(hasDraft)) void rewrite("custom");
@@ -347,7 +350,7 @@ export function SuggestionPanel(props: {
         </Show>
       </div>
       <Show when={state.describe !== "closed"}>
-        <div ref={fieldBox} class="email-suggest-field">
+        <div ref={fieldBox} class="email-suggest-field" inert={state.describe === "closing"}>
           <Pencil class="email-suggest-field-icon" aria-hidden="true" />
           <Input
             ref={field}

@@ -54,6 +54,8 @@ export const messages = {
   "error.team.routeNotFound": "Route non trovata.",
   "error.team.requestFailed": "La richiesta è fallita.",
   "error.team.tooManySignInAttempts": "Hai fatto troppi tentativi di accesso. Riprova più tardi.",
+  "error.team.newAddressSignInLimit":
+    "Questo indirizzo email non ha ancora un account OpenBot, quindi riceve solo pochi codici di accesso. Riprova più tardi.",
   "error.team.clientUpdateRequired": "Per connetterti a questo host devi prima aggiornare questo client OpenBot.",
   "error.team.hostUpdateRequired": "Aggiorna OpenBot sull’host prima di connetterti.",
   "error.team.serverSafeMode": "Questo server è in modalità provvisoria perché OpenBot non si avvia.",
@@ -82,6 +84,8 @@ export const messages = {
   "error.team.agentHideUnsupported": "Nascondere gli agenti non è supportato da questa connessione.",
   "error.team.agentColorsUnsupported": "I colori degli agenti non sono supportati da questa connessione.",
   "error.team.agentVoicesUnsupported": "Le voci degli agenti non sono supportate da questa connessione.",
+  "error.team.voiceAudioUnsupported": "Questa connessione non può inviare registrazioni vocali ai modelli.",
+  "error.team.spokenMessagesUnsupported": "Questa connessione non può inviare messaggi da una chiamata vocale.",
   "error.team.chatColorsUnsupported": "I colori della chat non sono supportati da questa connessione.",
   "error.team.routineRunPlaceUnsupported": "Questa connessione non può cambiare dove viene eseguita una routine.",
   "error.team.routinePauseReasonsUnsupported": "Questa connessione non può mostrare perché una routine è in pausa.",
@@ -89,6 +93,8 @@ export const messages = {
   "error.team.routinesOnceUnsupported": "Questa connessione non può salvare routine che vengono eseguite una volta.",
   "error.team.routineRunCommandUnsupported":
     "Questa connessione non può fornire il comando di esecuzione di una routine.",
+  "error.team.routineCalendarUnsupported": "Questa connessione non può caricare il calendario delle routine.",
+  "error.team.routineCalendarInvalid": "La richiesta del calendario delle routine non è valida.",
   "error.team.threadQueueUnsupported": "Questa connessione non può mostrare la coda di un thread secondario.",
   "error.team.threadRequestsUnsupported":
     "Questa connessione non può mostrare le richieste di un thread secondario ad altri agenti.",
@@ -174,6 +180,7 @@ export const messages = {
     "Questa connessione non supporta la dimensione di compattazione per questo provider.",
   "error.team.cacheExpiryCompactionUnsupported":
     "Questa connessione non supporta la compattazione prima della scadenza della cache.",
+  "error.team.backgroundCompactionUnsupported": "Questa connessione non supporta la compattazione in background.",
   "error.team.promptSuggestionsUnsupported": "Questa connessione non supporta i suggerimenti del messaggio successivo.",
   "error.team.mediaApprovalCreditsUnsupported":
     "Questa connessione non supporta la soglia di approvazione dei crediti.",

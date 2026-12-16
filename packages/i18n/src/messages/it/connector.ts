@@ -488,11 +488,13 @@ export const messages = {
   "connector.whatsapp.groupAdded": "Aggiunto",
   "connector.whatsapp.requestsTitle": "Richieste per {number}",
   "connector.whatsapp.requestsDescription":
-    "Queste persone hanno scritto al numero e hanno ricevuto un codice. Approva una persona solo se ti ha dato lo stesso codice.",
+    "Queste persone hanno scritto al numero e hanno ricevuto un codice. Approva una persona solo se ti ha dato lo stesso codice. Se rifiuti una richiesta, la persona può scrivere di nuovo per ricevere un nuovo codice.",
   "connector.whatsapp.requestsEmpty": "Nessuna richiesta.",
   "connector.whatsapp.requestDetail": "Codice {code} · {number}",
   "connector.whatsapp.approve": "Approva",
   "connector.whatsapp.deny": "Rifiuta",
+  "connector.whatsapp.deniedToast": "Richiesta di {name} rifiutata",
+  "connector.whatsapp.deniedToastDetail": "Se questa persona scrive di nuovo, qui comparirà una nuova richiesta.",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "Condividi con OpenBot una cassaforte 1Password dedicata tramite un account di servizio, così gli agenti possono accedere ai siti nel browser di OpenBot.",

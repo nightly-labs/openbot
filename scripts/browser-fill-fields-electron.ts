@@ -677,7 +677,10 @@ async function interruptionCases(
     phase(`during-input-${mode}`);
     const form = await open();
     if (mode === "close") phase("during-input-close-opened");
-    if (!mode.startsWith("owned-")) form.contents.debugger.attach("1.3");
+    if (!mode.startsWith("owned-")) {
+      if (form.contents.debugger.isAttached()) form.contents.debugger.detach();
+      form.contents.debugger.attach("1.3");
+    }
     const cancellation = mode.endsWith("cancel");
     const deadline = mode.endsWith("deadline");
     const dispatched = Deferred.makeUnsafe<void>();

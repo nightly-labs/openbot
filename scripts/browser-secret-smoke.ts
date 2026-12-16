@@ -169,11 +169,15 @@ function settlesWithin(work: Promise<unknown>, timeoutMs: number): Promise<boole
 async function runStuckSubmitScenario(browser: BrowserHost): Promise<void> {
   const results: Record<string, { passed: boolean; [detail: string]: boolean | number | string }> = {};
   for (const ending of STUCK_SUBMIT_ENDINGS) {
+    const existingIds = new Set(webContents.getAllWebContents().map((contents) => contents.id));
     const tab = await runCauseEffect(
       browser.open("https://authentication.openbot.test/hangs-on-submit", "secret-thread", "secret-agent"),
     );
     try {
-      const contents = webContents.getAllWebContents().find((item) => item.getURL() === tab.url);
+      await runCauseEffect(browser.activate(tab.id));
+      const contents = webContents
+        .getAllWebContents()
+        .find((item) => !existingIds.has(item.id) && item.getURL() === tab.url);
       if (!contents) throw new Error("Missing stuck sign-in fixture.");
       await waitForPresentedFrame(contents);
       const handoff = await runCauseEffect(

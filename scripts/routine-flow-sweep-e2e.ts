@@ -196,7 +196,7 @@ async function timed(work: () => Promise<void>): Promise<number> {
 }
 
 function linkProbe(line: string): boolean {
-  return line === "SCAN routine_flow_links USING COVERING INDEX routine_flow_links_to";
+  return /^SCAN routine_flow_links(?: EXISTS)? USING COVERING INDEX routine_flow_links_to$/.test(line);
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-routine-flow-sweep-"));

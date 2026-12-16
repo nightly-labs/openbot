@@ -1,10 +1,9 @@
 import { VOICE_AUDIO_LIMITS } from "@openbot/contracts/ipc";
+import { NO_SPACE_SCRIPT } from "./utils";
 
 const LIVE_SEGMENT_SAMPLES = 20 * VOICE_AUDIO_LIMITS.sampleRate;
 const LIVE_SPLIT_SEARCH_SAMPLES = 5 * VOICE_AUDIO_LIMITS.sampleRate;
 const SPLIT_WINDOW_SAMPLES = VOICE_AUDIO_LIMITS.sampleRate / 50;
-const NO_SPACE_SCRIPT =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
 
 export function liveSegmentEnd(samples: Float32Array, start: number): number | null {
   const limit = start + LIVE_SEGMENT_SAMPLES;

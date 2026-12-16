@@ -2,6 +2,16 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/channel";
 
 export const messages = {
+  "mobile.channel.retry.when": "عندما لا يرد الوكيل",
+  "mobile.channel.retry.wait": "انتظرني",
+  "mobile.channel.retry.backup": "أعد المحاولة حتى 3 مرات ثم استخدم نموذجًا احتياطيًا",
+  "mobile.channel.retry.lead": "أعد المحاولة حتى 3 مرات ثم أسند المهمة إلى قائد القناة",
+  "mobile.channel.retry.now": "أعد المحاولة الآن",
+  "mobile.channel.retry.pause": "إيقاف مؤقت",
+  "mobile.channel.retry.all": "متابعة الكل",
+  "mobile.channel.retry.pauseAll": "إيقاف كل المحاولات مؤقتًا",
+  "mobile.channel.retry.settings": "إعدادات إعادة المحاولة",
+  "mobile.channel.retry.cost": "أعد المحاولة مرة واحدة فقط إذا تجاوزت تكلفة الدور 0.25 دولار أمريكي.",
   "mobile.channel.route.info": "المعلومات",
   "mobile.channel.route.memories": "الذكريات",
   "mobile.channel.route.memory": "ذكرى",
@@ -30,6 +40,10 @@ export const messages = {
   "mobile.channel.task.resume": "استئناف",
   "mobile.channel.task.reassign": "إعادة التعيين",
   "mobile.channel.task.cancel": "إلغاء المهمة",
+  "mobile.channel.task.assignmentLoop":
+    "تبادل {names} هذه المهمة فيما بينهم مرات كثيرة جدًا. توقفت لمنع تكرارها بلا نهاية.",
+  "mobile.channel.task.assignmentLoopMembers":
+    "تبادل الأعضاء هذه المهمة فيما بينهم مرات كثيرة جدًا. توقفت لمنع تكرارها بلا نهاية.",
   "mobile.channel.actions.historyStale": "تم تغيير المهمة، لكن تعذّر تحديث سجل الدردشة.",
   "mobile.channel.actions.refreshFailed": "تعذّر تحديث سجل المهمة. حاول مرة أخرى.",
   "mobile.channel.actions.changeFailed": "تعذّر تغيير هذه المهمة. حاول مرة أخرى.",

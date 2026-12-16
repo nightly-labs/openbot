@@ -183,6 +183,11 @@ is not cut. A touch does not end the hover state of a chart: a tap shows the too
 keeps it until the next tap, a scroll, or a tap in another chart. The `check` CI job fails when the generated document is out of
 date; run `bun run mobile:build:chart-view` after a change to the charts, their text, the brand tokens
 or the shared UI styles. `bun run test:mobile-chart-view` draws each chart type in Chrome.
+The chat uses the same view (`apps/mobile/src/shared/components/chart-view.tsx`) for a closed chart
+block in a message, with the title and an open button above the chart and the table copy actions below
+it. The open button shows the chart on the full-screen preview page, with Preview and Code views, as for
+HTML and Mermaid blocks. A chart block inside a bubble, a list or a quote, and in other surfaces that
+use the chat Markdown, shows as its title and a table.
 
 The optional `machine-resources-v1` capability (`team-protocol/machine-resources-v1.ts`) adds the
 machine part at the top of Server settings › Storage, for an owner or admin only. `POST
@@ -1005,7 +1010,10 @@ peer encodes the local response and the events again with the same option.
 `ui-block-auto-answer-v1` (`team-protocol/ui-block-auto-answer-v1.ts`, protocol 9 only) adds
 `state.autoAnswer` to the blocks that the two capabilities above already send: the action that the
 host presses when nobody answers, its time, and `done` after the host pressed it. The plan card of
-`acknowledge_request` uses it. The frozen `ui-blocks-v1` codecs leave the key out in both
+`acknowledge_request` uses it. The optional `allowed` marks an answer that a person allowed before
+(the email send of an agent that sends without asking); the clients then say "without asking, as
+allowed" in place of "nobody answered in time". An older client drops the field and shows the older
+text, so the field needs no capability. The frozen `ui-blocks-v1` codecs leave the key out in both
 directions, so the host adds it after it encodes a response or an event (`withUiBlockAutoAnswers`),
 and the WebRTC host peer adds it again after its own encoding. A client copies it back from the wire
 value after it decodes (`addUiBlockAutoAnswers`); the shared team client does this, and the mobile
@@ -1396,6 +1404,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `agent-new-chat-v1` | Whether the agent starts a new chat itself when its chat gets long. The read gives the agent's choice or the host default; a change saves the agent's choice. Protocol 9 only | `agentAdmin` |
 | `agent-plan-card-v1` | Whether the agent shows its plan before a long task; reads the value that applies on the host. Protocol 9 only | `agentAdmin` |
 | `agent-builtin-memory-v1` | Whether the agent uses OpenBot memory (`/v1/admin/agents/builtin-memory`, `/update`). When it is off, the agent gets no saved memories, its memory tools refuse, and the memory review saves no memories; saved memories stay. A user can then connect a memory app such as Mem0. Protocol 10 only | `agentAdmin` |
+| `agent-email-send-v1` | Whether the agent sends email without asking (`/v1/admin/agents/email-send`, `/update`). The read gives `emailEnabled` and `sendWithoutAsking`; while email is off on the host, both are false and the clients hide the switch. The value is the same consent as "Send, don't ask again" and the `sendMode` of `email_mailboxes` (`agentsSendWithoutAsking` of `email-preferences.json`). Owners and admins only. Protocol 10 only | `agentAdmin` |
 | `agent-memory-source-v1` | The memory source of the agent: OpenBot, Off, Hindsight or Mem0 (`/v1/admin/agents/memory-source`, `/update`). An app source needs the agent's own MCP row `memory-<app>-<agentId>` with the app URL and an `#account-` sign-in; the host refuses another row with 400 and limits the row to no agent, so only the memory tools use it. The memory tools then save and find memories in the app; memories that OpenBot saved stay. Off writes the same `memory: false` as `agent-builtin-memory-v1`. Protocol 10 only | `agentAdmin` |
 | `agent-defaults-v1` | Server Settings › Agents of the host: the defaults of local scripts, the agent's own new chats and the plan card, the plan start time, the local script limit for each hour, the commit co-author line and "Steer agents while they work", and the own value of each visible agent. An update changes only the fields it sends; a choice sets `default`, `on` or `off` for a list of agents. Owners and admins only. Before it, these defaults were a local choice of the host. Protocol 9 only | `agentAdmin` |
 | `agent-fast-mode-v1` | Whether the agent asks for the fast service tier, and the host models that have one with the tier id (the released model list drops it). A member reads it with view access to the agent and changes it with manage access, as the model and effort. Protocol 9 only | `agentAdmin` |
@@ -1471,6 +1480,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `agent-access-v1` | Read and set the roles that give members access to agents (see [Roles](#roles)) | `hostAdmin` |
 | `server-audit-v1` | Read the changes to the members, roles and agent access of the server (see [Audit log](#audit-log)). Protocol 9 only | `hostAdmin` |
 | `server-recap-v1` | Read the Your Year with OpenBot recap of the server (see [Server recap](#server-recap)). Every member. Protocol 10 only | `agent` |
+| `routine-calendar-v1` | Read the routine calendar of a range in one request (see the Team API notes). Every member, with the visibility of the agent and channel lists. Protocol 10 only | `agent` |
 | `discord-access-v1` | Read and set which Discord roles can use OpenBot in a Discord server; list its roles | `messaging` |
 | `events-v1` | Manage webhook routines, their secrets, and activity | `events` |
 | `routine-recovery-v1` | Read and set a routine's missed-run policy; read its runs with the missed occurrences | `events` |
@@ -1832,25 +1842,35 @@ asks (`openbot-credit-asks-muted-v1.json`), the call does not hold and the agent
 the step. "Don't ask again" from an owner or an admin sets `askWhenBlocked` to false; the "Ask when
 credits are needed" switch in Server settings → Agents, on desktop, the web client and mobile, sets
 it again. From a member it mutes only that member. The button tooltip and the toast after the click
-name the scope; the owner or admin toast names the switch, and both toasts have Undo. The hover card of
-the Credits rail item also has the "Ask when credits are needed" switch on desktop and the web client:
-for an owner or an admin it sets `askWhenBlocked`, for a member it sets that member's mute
+name the scope. The owner or admin toast names the switch. Both toasts have Undo. On desktop
+and the web client, open Credits → Credit settings for the "Ask when credits are needed" switch.
+For an owner or an admin it sets `askWhenBlocked`. For a member it sets that member's mute
 (`media/muted/read` and `media/muted`). It shows only when the host has `media-approval-choice-v1`. The "Agents can use credits" switch in
-Server settings → Agents and in the hover card of the Credits rail item sets it; the rail item turns
+Server settings → Agents and in Credit settings sets it. The rail item turns
 grey while it is off. The Credits card of Server settings → Agents sets the limit for this computer,
 for a joined server and on the web client; Server settings → Agents of the mobile app sets it too. An
 owner or an admin sets a default model with "Set as default" in the approval card. An instance
 transfer moves the file with the other server preferences; it does not move the muted members file.
 The desktop and web chat, channels, agent thread views and tasks view, the in-window dock chat and the
 browser island in the chat show the hold card; after Turn on, the Credits rail item reads the new
-`agents` value without a reload. The Credits rail item shows the wallet that the agents of the
-active server pay from (`creditsRailWallet`): the wallet of the joined server, the server wallet of
-this computer when this computer is a shared server, and else the personal wallet. The hold card shows
-the same balance. Buy opens the credits page for that wallet. When the user owns the server of
-that wallet (the joined server, or the server wallet of this computer), the hover card has "Move
-credits", which opens the move dialog between the personal wallet and the server wallet. The screen dock and the browser island overlay run in the helper
-window, which has no credits balance, so they show the generic approval card. The mobile app shows a credits hold as a plain approval card: Allow continues when the balance is
-enough, and Decline skips.
+`agents` value without a reload. The hold card checks the balance available for the active server.
+
+The Credits badge and menu show the same balance. Buy in the menu selects that account or server.
+The account service marks a server with `personalCredits` only if the original owner is its
+only active member and has no other active membership. A transfer ends this access because the
+previous computer can still have the host credential. For a personal server the menu shows the personal
+balance first. If only the server has credits, the menu shows its balance. If both have credits,
+the menu shows each balance separately. A client without this flag keeps the two balances separate.
+
+The server uses its own credits first if they cover the full request. Otherwise a model with a
+welcome route can use the owner's welcome credits. Only a personal server can also use the
+owner's paid credits. The service checks current memberships for each new hold. One balance
+must cover the request. Switching servers does not transfer credits. Only the owner can move
+credits between the personal account and the server.
+
+The screen dock and the browser island overlay run in the helper window. It has no credits
+balance, so they show the generic approval card. The mobile app shows a credits hold as a plain
+approval card. Allow continues when the balance is enough. Decline skips the call.
 
 `media-approval-choice-v1` lets the approval card of the desktop and the web client show the request
 of a media approval: the model picker with prices, and chips for aspect, resolution, duration and
