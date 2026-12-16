@@ -226,6 +226,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "İmzalama gizli anahtarı, gizli",
   "mobile.agent.webhook.secretOnce": "Bu gizli anahtarı şimdi kopyalayın. Tekrar gösterilmez.",
   "mobile.agent.webhook.copySecret": "Gizli anahtarı kopyala",
+  "mobile.agent.webhook.secretUrl": "Gizli anahtarlı URL",
+  "mobile.agent.webhook.copySecretUrl": "Gizli anahtarlı URL’yi kopyala",
+  "mobile.agent.webhook.secretUrlHint":
+    "Bu URL'yi OpenBot imzasını oluşturamayan bir göndericiye verin, örneğin Tally veya Gumroad. Her JSON gövdesini veya bir form gövdesini kabul eder.",
   "mobile.agent.webhook.copyFailed": "Kopyalanamadı. Tekrar deneyin.",
   "mobile.agent.webhook.rotate": "İmzalama gizli anahtarını yeniden oluştur",
   "mobile.agent.webhook.events": "Olaylar",

@@ -1121,7 +1121,7 @@ export function createWorkflowsController(
       const workflowId = current;
       return queued(() =>
         tracked("rotate_webhook_secret", () => host.workflows.rotateWebhookSecret({ workflowId, nodeId })),
-      ).then((result) => result.secret);
+      );
     },
     onLoadOlderRuns: () => {
       limit += RUN_PAGE;

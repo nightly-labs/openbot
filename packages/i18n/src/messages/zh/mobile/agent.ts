@@ -217,6 +217,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "签名密钥，已隐藏",
   "mobile.agent.webhook.secretOnce": "请立即复制此密钥。它不会再次显示。",
   "mobile.agent.webhook.copySecret": "复制此密钥",
+  "mobile.agent.webhook.secretUrl": "带密钥的 URL",
+  "mobile.agent.webhook.copySecretUrl": "复制带密钥的 URL",
+  "mobile.agent.webhook.secretUrlHint":
+    "请将此 URL 提供给无法生成 OpenBot 签名的发送方（如 Tally 或 Gumroad）。它接受任意 JSON 正文或表单正文。",
   "mobile.agent.webhook.copyFailed": "无法复制。请重试。",
   "mobile.agent.webhook.rotate": "重新生成签名用密钥",
   "mobile.agent.webhook.events": "事件",

@@ -55,6 +55,7 @@ import { SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-le
 import { VOICE_TRANSCRIPTION_CAPABILITY } from "@openbot/contracts/team-protocol/voice-transcription-v1";
 import { WEBHOOK_AGENT_SECRET_CAPABILITY } from "@openbot/contracts/team-protocol/webhook-agent-secret-v1";
 import { WEBHOOK_DOMAIN_CAPABILITY } from "@openbot/contracts/team-protocol/webhook-domain-v1";
+import { WEBHOOK_SENDER_FORMATS_CAPABILITY } from "@openbot/contracts/team-protocol/webhook-sender-formats-v1";
 import { runTeamEffect } from "@openbot/team-client";
 import {
   deleteSharedTable,
@@ -149,6 +150,7 @@ function webHostAdmin(
   memorySourceEnabled?: () => boolean,
   webhookDomainEnabled?: () => boolean,
   emailSendEnabled?: () => boolean,
+  webhookSenderFormatsEnabled?: () => boolean,
 ): NonNullable<ConversationRuntime["admin"]> {
   const eventRoutines = webEventRoutinesApi(
     (...args) => request()(...args),
@@ -160,6 +162,7 @@ function webHostAdmin(
     () => routinePauseReasonsEnabled?.() === true,
     () => webhookAgentSecretEnabled?.() === true,
     () => webhookDomainEnabled?.() === true,
+    () => webhookSenderFormatsEnabled?.() === true,
   );
   const memorySource = webMemorySourceApi(request, onHostEvent);
   const emailSend: AgentEmailSendCalls = {
@@ -670,6 +673,7 @@ export function createWebConversationRuntime(
             hasCapability?.(SIGN_IN_RELAY_CAPABILITY) === true,
           () => eventsEnabled?.() === true && hasCapability?.(WEBHOOK_DOMAIN_CAPABILITY) === true,
           () => canAdminister?.(AGENT_EMAIL_SEND_CAPABILITY) === true,
+          () => eventsEnabled?.() === true && hasCapability?.(WEBHOOK_SENDER_FORMATS_CAPABILITY) === true,
         )
       : undefined,
   };

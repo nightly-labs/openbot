@@ -213,6 +213,10 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.webhook.secretHidden": "Signing secret, hidden",
   "mobile.agent.webhook.secretOnce": "Copy this secret now. It is not shown again.",
   "mobile.agent.webhook.copySecret": "Copy secret",
+  "mobile.agent.webhook.secretUrl": "URL with secret",
+  "mobile.agent.webhook.copySecretUrl": "Copy URL with secret",
+  "mobile.agent.webhook.secretUrlHint":
+    "Give this URL to a sender that cannot make the OpenBot signature, such as Tally or Gumroad. It accepts any JSON body or a form body.",
   "mobile.agent.webhook.copyFailed": "Could not copy. Try again.",
   "mobile.agent.webhook.rotate": "Regenerate signing secret",
   "mobile.agent.webhook.events": "Events",

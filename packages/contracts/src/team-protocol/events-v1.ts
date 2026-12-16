@@ -1,5 +1,6 @@
 import { EVENT_DELIVERY_ID_MAX_LENGTH } from "../ipc-events";
 import { isString } from "../runtime-values";
+import { WEBHOOK_URL_TOKEN_PATTERN } from "../signal-protocol/webhook-route";
 import {
   type AdminDecoder,
   adminRoute,
@@ -150,7 +151,11 @@ const routine = fields(
   },
   { limitPolicy: oneOf("wait", "skip") },
 );
-const secret = fields({ secret: string(1_024) });
+export const webhookUrlToken: AdminDecoder = (value) => {
+  if (!isString(value) || !WEBHOOK_URL_TOKEN_PATTERN.test(value)) throw new Error("Invalid webhook URL token.");
+  return value;
+};
+const secret = fields({ secret: string(1_024) }, { urlToken: webhookUrlToken });
 
 export const EVENTS_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   [EVENTS_ROUTES.status, adminRoute(empty, fields({ supported: boolean, connected: boolean }))],
@@ -169,7 +174,7 @@ export const EVENTS_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
         },
         { id: identifier, limitPolicy: oneOf("wait", "skip") },
       ),
-      fields({ routine, secret: nullable(string(1_024)) }),
+      fields({ routine, secret: nullable(string(1_024)) }, { urlToken: webhookUrlToken }),
     ),
   ],
   [EVENTS_ROUTES.deleteRoutine, adminRoute(routineRef, empty)],

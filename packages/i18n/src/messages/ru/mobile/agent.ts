@@ -232,6 +232,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "Секрет подписи, скрыт",
   "mobile.agent.webhook.secretOnce": "Скопируйте этот секрет сейчас. Повторно он не показывается.",
   "mobile.agent.webhook.copySecret": "Скопировать секрет",
+  "mobile.agent.webhook.secretUrl": "URL с секретом",
+  "mobile.agent.webhook.copySecretUrl": "Копировать URL с секретом",
+  "mobile.agent.webhook.secretUrlHint":
+    "Дайте этот URL отправителю, который не может создать подпись OpenBot, например Tally или Gumroad. Он принимает любое тело JSON или тело формы.",
   "mobile.agent.webhook.copyFailed": "Скопировать не удалось. Попробуйте ещё раз.",
   "mobile.agent.webhook.rotate": "Создать секрет подписи заново",
   "mobile.agent.webhook.events": "События",

@@ -97,6 +97,7 @@ export const messages = {
   "mobile.workflow.webhook.newSecret": "새 시크릿 만들기",
   "mobile.workflow.webhook.secretTitle": "웹훅 시크릿",
   "mobile.workflow.webhook.copySecret": "복사",
+  "mobile.workflow.webhook.copySecretUrl": "URL 복사",
   "mobile.workflow.webhook.secretFailed": "시크릿을 만들 수 없어요",
   "mobile.workflow.output.notify": "알림",
   "mobile.workflow.output.channel": "메시지 채널",

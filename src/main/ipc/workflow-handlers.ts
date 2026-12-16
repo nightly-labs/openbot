@@ -15,6 +15,10 @@ import {
   type WorkflowMediaProviders,
 } from "@openbot/contracts/ipc";
 import {
+  WEBHOOK_SENDER_FORMATS_CAPABILITY,
+  withSenderFormatsUrlToken,
+} from "@openbot/contracts/team-protocol/webhook-sender-formats-v1";
+import {
   WORKFLOW_BUILDER_CAPABILITY,
   WORKFLOW_BUILDER_ROUTES,
 } from "@openbot/contracts/team-protocol/workflow-builder-v1";
@@ -162,7 +166,8 @@ interface WorkflowRemoteServers {
       | typeof WORKFLOWS_PAUSE_CAPABILITY
       | typeof WORKFLOWS_PORTABLE_CAPABILITY
       | typeof WORKFLOW_FOLDERS_CAPABILITY
-      | typeof WORKFLOW_BUILDER_CAPABILITY,
+      | typeof WORKFLOW_BUILDER_CAPABILITY
+      | typeof WEBHOOK_SENDER_FORMATS_CAPABILITY,
   ): boolean;
   request<T>(
     serverId: string,
@@ -380,8 +385,11 @@ export function workflowIpcHandlers({
       }),
       rotateWebhookSecret: scopedHandler(parseWorkflowTrigger, {
         local: (input) => runCauseEffect(events.rotateWorkflowSecret(input)),
-        remote: (input, serverId) =>
-          remote(serverId, WORKFLOWS_ROUTES.rotateWebhookSecret, decodeRemoteWorkflowSecret, input),
+        remote: async (input, serverId) =>
+          withSenderFormatsUrlToken(
+            await remote(serverId, WORKFLOWS_ROUTES.rotateWebhookSecret, decodeRemoteWorkflowSecret, input),
+            remoteServers.supportsCapability(serverId, WEBHOOK_SENDER_FORMATS_CAPABILITY),
+          ),
       }),
       githubCatalog: scopedQueryHandler({
         local: () => runCauseEffect(github.catalog()),

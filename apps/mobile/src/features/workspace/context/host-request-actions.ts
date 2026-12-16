@@ -269,6 +269,10 @@ import { VAULT_V2_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v2";
 import { VAULT_V3_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v3";
 import { VAULT_V4_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v4";
 import { VOICE_AGENT_PREPARE_CAPABILITY } from "@openbot/contracts/team-protocol/voice-agent-prepare-v1";
+import {
+  WEBHOOK_SENDER_FORMATS_CAPABILITY,
+  withSenderFormatsUrlToken,
+} from "@openbot/contracts/team-protocol/webhook-sender-formats-v1";
 import { WHATSAPP_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-connector-v1";
 import { WHATSAPP_EVERY_MESSAGE_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-every-message-v1";
 import { WHATSAPP_READ_ONLY_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-read-only-v1";
@@ -973,6 +977,8 @@ export function createHostRequestActions({
   const eventsAdmin = (serverId: string) =>
     capabilityApi(serverId, EVENTS_CAPABILITY, "mobile.agent.record.eventsUnsupported");
   const recovery = (serverId: string) => has(serverId, ROUTINE_RECOVERY_CAPABILITY);
+  const senderFormats = (serverId: string) =>
+    has(serverId, EVENTS_CAPABILITY) && has(serverId, WEBHOOK_SENDER_FORMATS_CAPABILITY);
   const onceRoutines = (serverId: string) => has(serverId, ROUTINES_ONCE_CAPABILITY);
   const oncePost =
     (serverId: string): RoutinesOncePost =>
@@ -1457,8 +1463,13 @@ export function createHostRequestActions({
       runTeamRequest(resetAgentSessionSetting(sessionSettingsAdmin(serverId), input)),
     listEventRoutines: (owner, serverId) =>
       runTeamRequest(listEventRoutines(eventsAdmin(serverId), { owner }, recovery(serverId))),
-    saveEventRoutine: (input, serverId) =>
-      runTeamRequest(saveEventRoutine(eventsAdmin(serverId), input, recovery(serverId), false, onceRoutines(serverId))),
+    saveEventRoutine: async (input, serverId) =>
+      withSenderFormatsUrlToken(
+        await runTeamRequest(
+          saveEventRoutine(eventsAdmin(serverId), input, recovery(serverId), false, onceRoutines(serverId)),
+        ),
+        senderFormats(serverId),
+      ),
     loadRoutineResultOptions: (serverId) => runTeamRequest(listRoutineResultOptions(routineResultsAdmin(serverId))),
     loadRoutineResultDestination: (input, serverId) =>
       runTeamRequest(getRoutineResultDestination(routineResultsAdmin(serverId), input)),
@@ -1474,8 +1485,11 @@ export function createHostRequestActions({
     },
     deleteEventRoutine: (input, serverId) => runTeamRequest(deleteEventRoutine(eventsAdmin(serverId), input)),
     testEventRoutine: (input, serverId) => runTeamRequest(testEventRoutine(eventsAdmin(serverId), input)),
-    rotateEventRoutineSecret: (input, serverId) =>
-      runTeamRequest(rotateEventRoutineSecret(eventsAdmin(serverId), input)),
+    rotateEventRoutineSecret: async (input, serverId) =>
+      withSenderFormatsUrlToken(
+        await runTeamRequest(rotateEventRoutineSecret(eventsAdmin(serverId), input)),
+        senderFormats(serverId),
+      ),
     giveEventRoutineSecretToAgent: (input, serverId) =>
       runTeamRequest(giveEventRoutineSecretToAgent(eventsAdmin(serverId), input)),
     listEventActivity: (input, serverId) => runTeamRequest(listEventActivity(eventsAdmin(serverId), input)),

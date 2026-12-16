@@ -25,13 +25,23 @@ import {
 } from "./telegram-route";
 import { decodeWatchRelayHttpRequest } from "./watch-relay";
 import {
+  isWebhookSignatureFormat,
   STANDARD_WEBHOOK_SIGNATURE_PATTERN,
   STANDARD_WEBHOOKS_FORMAT,
+  URL_TOKEN_WEBHOOK_FORMAT,
   WEBHOOK_DELIVERY_ID_PATTERN,
+  WEBHOOK_FORM_BODY,
   WEBHOOK_ROUTE_ID_PATTERN,
   WEBHOOK_SIGNATURE_PATTERN,
   WEBHOOK_TIMESTAMP_PATTERN,
+  WEBHOOK_URL_TOKEN_PATTERN,
+  type WebhookSignatureFormat,
 } from "./webhook-route";
+
+const WEBHOOK_FORMAT_SIGNATURES: Record<WebhookSignatureFormat, RegExp> = {
+  [STANDARD_WEBHOOKS_FORMAT]: STANDARD_WEBHOOK_SIGNATURE_PATTERN,
+  [URL_TOKEN_WEBHOOK_FORMAT]: WEBHOOK_URL_TOKEN_PATTERN,
+};
 
 export function decodeSignalServerMessage(value: unknown): SignalServerMessage | null {
   if (!isDynamicRecord(value) || value.version !== SIGNAL_PROTOCOL_VERSION || !isString(value.type)) invalid();
@@ -133,8 +143,10 @@ export function decodeSignalServerMessage(value: unknown): SignalServerMessage |
         bodyBase64: deliveryBody(value.bodyBase64, SLACK_DELIVERY_BODY_BYTES_LIMIT),
       };
     case "webhook-delivery": {
-      if (value.format !== undefined && value.format !== STANDARD_WEBHOOKS_FORMAT) invalid();
-      const standard = value.format === STANDARD_WEBHOOKS_FORMAT;
+      const format = value.format;
+      if (format !== undefined && !isWebhookSignatureFormat(format)) invalid();
+      if (value.bodyType !== undefined && (value.bodyType !== WEBHOOK_FORM_BODY || format !== URL_TOKEN_WEBHOOK_FORMAT))
+        invalid();
       return {
         type: kind,
         version,
@@ -142,9 +154,10 @@ export function decodeSignalServerMessage(value: unknown): SignalServerMessage |
         routeId: matching(value.routeId, WEBHOOK_ROUTE_ID_PATTERN),
         timestamp: matching(value.timestamp, WEBHOOK_TIMESTAMP_PATTERN),
         deliveryId: matching(value.deliveryId, WEBHOOK_DELIVERY_ID_PATTERN),
-        signature: matching(value.signature, standard ? STANDARD_WEBHOOK_SIGNATURE_PATTERN : WEBHOOK_SIGNATURE_PATTERN),
+        signature: matching(value.signature, format ? WEBHOOK_FORMAT_SIGNATURES[format] : WEBHOOK_SIGNATURE_PATTERN),
         bodyBase64: deliveryBody(value.bodyBase64, WEBHOOK_DELIVERY_BODY_BYTES_LIMIT),
-        ...(standard ? { format: STANDARD_WEBHOOKS_FORMAT } : {}),
+        ...(format ? { format } : {}),
+        ...(value.bodyType === WEBHOOK_FORM_BODY ? { bodyType: WEBHOOK_FORM_BODY } : {}),
       };
     }
     case "discord-session":

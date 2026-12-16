@@ -280,6 +280,10 @@ export const messages = {
   "routine.webhook.secretWarning": "คัดลอกรหัสลับนี้ตอนนี้ ระบบจะไม่แสดงอีก",
   "routine.webhook.secretHidden": "ซ่อนอยู่",
   "routine.webhook.copySecret": "คัดลอกรหัสลับ",
+  "routine.webhook.secretUrl": "URL พร้อมรหัสลับ",
+  "routine.webhook.copySecretUrl": "คัดลอก URL พร้อมรหัสลับ",
+  "routine.webhook.secretUrlHint":
+    "ให้ URL นี้กับผู้ส่งที่สร้างลายเซ็นของ OpenBot ไม่ได้ เช่น Tally หรือ Gumroad โดยรับเนื้อหา JSON ใดก็ได้หรือเนื้อหาแบบฟอร์ม",
   "routine.webhook.regenerateSecret": "สร้างรหัสลับสำหรับลงนามใหม่",
   "routine.webhook.regenerateTitle": "สร้างรหัสลับสำหรับลงนามใหม่ไหม",
   "routine.webhook.regenerateDescription": "รหัสลับปัจจุบันจะใช้ไม่ได้ทันที คำขอที่ลงนามด้วยรหัสลับเดิมจะถูกปฏิเสธจนกว่าผู้ส่งจะใช้รหัสลับใหม่",

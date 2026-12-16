@@ -56,6 +56,7 @@ import {
 } from "@openbot/contracts/signal-protocol/watch-relay";
 import {
   WEBHOOK_ROUTES_LIMIT,
+  type WebhookBodyType,
   type WebhookRoute,
   type WebhookSignatureFormat,
 } from "@openbot/contracts/signal-protocol/webhook-route";
@@ -404,6 +405,7 @@ export interface WebhookDelivery {
   signature: string;
   body: Uint8Array;
   format?: WebhookSignatureFormat;
+  bodyType?: WebhookBodyType;
 }
 
 interface WebhookDeliveryResponse {
@@ -1499,6 +1501,7 @@ export class SignalService {
       signature: delivery.signature,
       bodyBase64,
       ...(delivery.format ? { format: delivery.format } : {}),
+      ...(delivery.bodyType ? { bodyType: delivery.bodyType } : {}),
     })).pipe(
       Effect.map(
         (result): WebhookDeliveryResponse =>

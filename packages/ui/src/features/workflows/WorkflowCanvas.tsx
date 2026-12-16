@@ -17,6 +17,7 @@ import {
   type WorkflowTriggerState,
   type WorkflowVersion,
   type WorkflowVersionKind,
+  type WorkflowWebhookSecret,
   workflowAssetClipMedia,
   workflowAssetType,
   workflowFieldsWithoutIds,
@@ -271,7 +272,7 @@ export interface WorkflowCanvasProps {
   onStopRun: (runId: string) => void;
   onRetry: (stepId: string) => void;
   onDecide: (stepId: string, approved: boolean) => Promise<unknown>;
-  onRotateWebhookSecret?: ((nodeId: string) => Promise<string>) | undefined;
+  onRotateWebhookSecret?: ((nodeId: string) => Promise<WorkflowWebhookSecret>) | undefined;
   onLoadOlderRuns: () => void;
   onRestoreVersion: (versionId: string) => void;
   onPreviewVersion?: ((versionId: string | null) => void) | undefined;

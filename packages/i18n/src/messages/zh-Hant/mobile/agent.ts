@@ -219,6 +219,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "簽名金鑰，已隱藏",
   "mobile.agent.webhook.secretOnce": "請立即複製此金鑰。它不會再次顯示。",
   "mobile.agent.webhook.copySecret": "複製此金鑰",
+  "mobile.agent.webhook.secretUrl": "帶金鑰的 URL",
+  "mobile.agent.webhook.copySecretUrl": "複製帶金鑰的 URL",
+  "mobile.agent.webhook.secretUrlHint":
+    "請將此 URL 提供給無法生成 OpenBot 簽名的傳送方（如 Tally 或 Gumroad）。它接受任意 JSON 正文或表單正文。",
   "mobile.agent.webhook.copyFailed": "無法複製。請重試。",
   "mobile.agent.webhook.rotate": "重新生成簽名用金鑰",
   "mobile.agent.webhook.events": "事件",

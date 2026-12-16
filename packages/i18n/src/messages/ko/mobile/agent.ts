@@ -216,6 +216,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "서명 시크릿, 숨김",
   "mobile.agent.webhook.secretOnce": "지금 이 시크릿을 복사해 주세요. 다시 표시되지 않아요.",
   "mobile.agent.webhook.copySecret": "시크릿 복사",
+  "mobile.agent.webhook.secretUrl": "시크릿 포함 URL",
+  "mobile.agent.webhook.copySecretUrl": "시크릿 포함 URL 복사",
+  "mobile.agent.webhook.secretUrlHint":
+    "OpenBot 서명을 만들 수 없는 발신자(예: Tally, Gumroad)에게 이 URL을 주세요. 모든 JSON 본문이나 폼 본문을 받습니다.",
   "mobile.agent.webhook.copyFailed": "복사할 수 없어요. 다시 시도해 주세요.",
   "mobile.agent.webhook.rotate": "서명 시크릿 재생성",
   "mobile.agent.webhook.events": "이벤트",

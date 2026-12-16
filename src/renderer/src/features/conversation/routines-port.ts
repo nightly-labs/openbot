@@ -37,6 +37,7 @@ export type RoutineEditorRecord = RoutineFields | (EventRoutine & Pick<RoutineFi
 interface RoutineSaveResult {
   routine: RoutineEditorRecord;
   secret: string | null;
+  urlToken?: string | undefined;
 }
 
 interface RoutineResultsPort {

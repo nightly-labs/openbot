@@ -97,6 +97,7 @@ export const messages = {
   "mobile.workflow.webhook.newSecret": "יצירת סוד חדש",
   "mobile.workflow.webhook.secretTitle": "סוד ה-webhook",
   "mobile.workflow.webhook.copySecret": "העתקה",
+  "mobile.workflow.webhook.copySecretUrl": "העתקת הכתובת",
   "mobile.workflow.webhook.secretFailed": "לא ניתן ליצור סוד",
   "mobile.workflow.output.notify": "התראה",
   "mobile.workflow.output.channel": "יעד הודעות",

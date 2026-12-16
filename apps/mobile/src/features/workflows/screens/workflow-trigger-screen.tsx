@@ -1,4 +1,5 @@
 import { canAdministerServer, type RoutineSchedule, type WorkflowTriggerType } from "@openbot/contracts/ipc";
+import { webhookUrlWithToken } from "@openbot/contracts/signal-protocol/webhook-route";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import {
   type RoutineScheduleDraft,
@@ -156,13 +157,18 @@ export function WorkflowTriggerScreen() {
     if (!draft.workflowId) return;
     const text = currentText();
     try {
-      const { secret } = await rotateWorkflowWebhookSecret(
+      const { secret, urlToken } = await rotateWorkflowWebhookSecret(
         { workflowId: draft.workflowId, nodeId: node.id },
         draft.serverId,
       );
       void haptics.notification("success");
+      const webhookUrl = savedTrigger?.webhookUrl;
+      const secretUrl = webhookUrl && urlToken ? webhookUrlWithToken(webhookUrl, urlToken) : null;
       Alert.alert(text.t("mobile.workflow.webhook.secretTitle"), secret, [
         { text: text.t("mobile.workflow.webhook.copySecret"), onPress: () => copyWithHaptic(secret) },
+        ...(secretUrl
+          ? [{ text: text.t("mobile.workflow.webhook.copySecretUrl"), onPress: () => copyWithHaptic(secretUrl) }]
+          : []),
         { text: text.t("common.done"), style: "cancel" },
       ]);
     } catch (error) {

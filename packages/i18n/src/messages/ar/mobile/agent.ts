@@ -233,6 +233,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "سر التوقيع، مخفي",
   "mobile.agent.webhook.secretOnce": "انسخ هذا السر الآن. لن يظهر مرة أخرى.",
   "mobile.agent.webhook.copySecret": "نسخ السر",
+  "mobile.agent.webhook.secretUrl": "الرابط مع السر",
+  "mobile.agent.webhook.copySecretUrl": "نسخ الرابط مع السر",
+  "mobile.agent.webhook.secretUrlHint":
+    "أعطِ هذا الرابط لمرسل لا يمكنه إنشاء توقيع OpenBot، مثل Tally أو Gumroad. يقبل أي نص JSON أو نص نموذج (form).",
   "mobile.agent.webhook.copyFailed": "تعذّر النسخ. حاول مرة أخرى.",
   "mobile.agent.webhook.rotate": "إعادة إنشاء سر التوقيع",
   "mobile.agent.webhook.events": "الأحداث",

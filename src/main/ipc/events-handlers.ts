@@ -11,6 +11,8 @@ import {
   type EventRoutine,
   type EventRoutineOwner,
   type ListEventRoutinesInput,
+  type SaveEventRoutineInput,
+  type SaveEventRoutineResult,
 } from "@openbot/contracts/ipc-events";
 import { EVENTS_CAPABILITY, EVENTS_ROUTES } from "@openbot/contracts/team-protocol/events-v1";
 import {
@@ -34,6 +36,10 @@ import {
   WEBHOOK_AGENT_SECRET_ROUTES,
 } from "@openbot/contracts/team-protocol/webhook-agent-secret-v1";
 import { WEBHOOK_DOMAIN_CAPABILITY, WEBHOOK_DOMAIN_ROUTES } from "@openbot/contracts/team-protocol/webhook-domain-v1";
+import {
+  WEBHOOK_SENDER_FORMATS_CAPABILITY,
+  withSenderFormatsUrlToken,
+} from "@openbot/contracts/team-protocol/webhook-sender-formats-v1";
 import {
   WEBHOOK_SENDER_SECRET_CAPABILITY,
   WEBHOOK_SENDER_SECRET_ROUTES,
@@ -81,7 +87,8 @@ interface EventsRemoteServers {
       | typeof WEBHOOK_TESTS_CAPABILITY
       | typeof WEBHOOK_SENDER_SECRET_CAPABILITY
       | typeof WEBHOOK_AGENT_SECRET_CAPABILITY
-      | typeof WEBHOOK_DOMAIN_CAPABILITY,
+      | typeof WEBHOOK_DOMAIN_CAPABILITY
+      | typeof WEBHOOK_SENDER_FORMATS_CAPABILITY,
   ): boolean;
   request<T>(
     serverId: string,
@@ -143,6 +150,39 @@ export function eventsIpcHandlers({ events, remoteServers }: EventsIpcDependenci
       }),
     );
   }
+  async function saveRemoteRoutine(input: SaveEventRoutineInput, serverId: string): Promise<SaveEventRoutineResult> {
+    const send = onceSend(serverId);
+    if (send) {
+      const once = await saveOnceEventRoutine(send, input);
+      if (once) return once;
+    } else if (input.trigger.kind === "schedule") requireReleasedScheduleOn(input.trigger.schedule, false);
+    const saved = await remote(
+      serverId,
+      recovery(serverId) ? ROUTINE_RECOVERY_ROUTES.saveRoutine : EVENTS_ROUTES.saveRoutine,
+      decodeSaveEventRoutineResult,
+      input,
+    );
+    const agentId = runPlaceAgent(serverId, input.owner);
+    if (agentId === null || input.runIn === undefined) return saved;
+    const placed = remote(serverId, ROUTINE_RUN_PLACE_ROUTES.set, decodeRoutineRunPlace, {
+      agentId,
+      routineId: saved.routine.id,
+      runIn: input.runIn,
+    });
+    const place =
+      input.id === undefined
+        ? await placed.catch(() => {
+            runPlaceLogger.warn("The run place of a new remote routine was not set. The routine runs in the chat.");
+            return { runIn: "chat" as const };
+          })
+        : await placed;
+    return { ...saved, routine: { ...saved.routine, runIn: place.runIn } };
+  }
+
+  function senderFormats(serverId: string): boolean {
+    return remoteServers.supportsCapability(serverId, WEBHOOK_SENDER_FORMATS_CAPABILITY);
+  }
+
   function onceSend(serverId: string): RoutinesOncePost | null {
     if (!remoteServers.supportsCapability(serverId, ROUTINES_ONCE_CAPABILITY)) return null;
     return (path, decode, body) =>
@@ -170,36 +210,8 @@ export function eventsIpcHandlers({ events, remoteServers }: EventsIpcDependenci
       }),
       saveRoutine: scopedHandler(parseSaveEventRoutine, {
         local: (input) => runCauseEffect(events.saveRoutine(input)),
-        remote: async (input, serverId) => {
-          const send = onceSend(serverId);
-          if (send) {
-            const once = await saveOnceEventRoutine(send, input);
-            if (once) return once;
-          } else if (input.trigger.kind === "schedule") requireReleasedScheduleOn(input.trigger.schedule, false);
-          const saved = await remote(
-            serverId,
-            recovery(serverId) ? ROUTINE_RECOVERY_ROUTES.saveRoutine : EVENTS_ROUTES.saveRoutine,
-            decodeSaveEventRoutineResult,
-            input,
-          );
-          const agentId = runPlaceAgent(serverId, input.owner);
-          if (agentId === null || input.runIn === undefined) return saved;
-          const placed = remote(serverId, ROUTINE_RUN_PLACE_ROUTES.set, decodeRoutineRunPlace, {
-            agentId,
-            routineId: saved.routine.id,
-            runIn: input.runIn,
-          });
-          const place =
-            input.id === undefined
-              ? await placed.catch(() => {
-                  runPlaceLogger.warn(
-                    "The run place of a new remote routine was not set. The routine runs in the chat.",
-                  );
-                  return { runIn: "chat" as const };
-                })
-              : await placed;
-          return { ...saved, routine: { ...saved.routine, runIn: place.runIn } };
-        },
+        remote: async (input, serverId) =>
+          withSenderFormatsUrlToken(await saveRemoteRoutine(input, serverId), senderFormats(serverId)),
       }),
       deleteRoutine: scopedHandler(parseEventRoutineRef, {
         local: (input) => runCauseEffect(events.deleteRoutine(input)),
@@ -211,7 +223,11 @@ export function eventsIpcHandlers({ events, remoteServers }: EventsIpcDependenci
       }),
       rotateSecret: scopedHandler(parseEventRoutineRef, {
         local: (input) => runCauseEffect(events.rotateSecret(input)),
-        remote: (input, serverId) => remote(serverId, EVENTS_ROUTES.rotateSecret, decodeWebhookSecret, input),
+        remote: async (input, serverId) =>
+          withSenderFormatsUrlToken(
+            await remote(serverId, EVENTS_ROUTES.rotateSecret, decodeWebhookSecret, input),
+            senderFormats(serverId),
+          ),
       }),
       setSecret: scopedHandler(parseSetWebhookSecret, {
         local: (input) => runCauseEffect(events.setSecret(input)),
