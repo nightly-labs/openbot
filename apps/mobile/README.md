@@ -193,8 +193,8 @@ WebRTC peers are discarded and authenticated again. Recovery reloads cached conv
 as agents and unread counts, including after an event-buffer reset. An interruption of Signal alone
 can resume sooner while the authenticated WebRTC connection is still healthy, without a new ticket.
 
-Chat links use a local link icon, with a smaller icon in thought-process text. Rendering links
-or Markdown images does not contact their destinations; they open only on tap.
+Finished chat messages show standalone HTTPS Markdown images when the server allows remote
+content in chats. When the setting is off or an image cannot load, the image stays a link.
 
 The Bloub loading overlay first renders a single idle pose. After commit, the animation provider
 prepares one shared 30 fps sequence in idle batches of at most four frames. Hidden loaders and
