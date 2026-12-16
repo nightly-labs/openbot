@@ -6,7 +6,7 @@ import { messageTime } from "./message-time";
 
 export type TurnThinkingStep =
   | { id: string; kind: "thought"; text: string; createdAt: string; streaming: boolean }
-  | { id: string; kind: "progress"; text: string };
+  | { id: string; kind: "progress"; text: string; error?: string | undefined };
 
 export function turnThinkingSteps(
   messages: readonly ConversationMessage[],
@@ -19,7 +19,7 @@ export function turnThinkingSteps(
   for (const line of lines) {
     const after = line.after !== null && known.has(line.after) ? line.after : null;
     const group = byThought.get(after) ?? [];
-    group.push({ id: line.id, kind: "progress", text: line.text });
+    group.push({ id: line.id, kind: "progress", text: line.text, error: line.error });
     byThought.set(after, group);
   }
   const linesAfter = (id: string | null) => byThought.get(id) ?? [];

@@ -180,6 +180,7 @@ export const messages = {
     "Questa connessione non supporta la dimensione di compattazione per questo provider.",
   "error.team.cacheExpiryCompactionUnsupported":
     "Questa connessione non supporta la compattazione prima della scadenza della cache.",
+  "error.team.backgroundCompactionUnsupported": "Questa connessione non supporta la compattazione in background.",
   "error.team.promptSuggestionsUnsupported": "Questa connessione non supporta i suggerimenti del messaggio successivo.",
   "error.team.mediaApprovalCreditsUnsupported":
     "Questa connessione non supporta la soglia di approvazione dei crediti.",

@@ -2,6 +2,16 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/channel";
 
 export const messages = {
+  "mobile.channel.retry.when": "智能体未回复时",
+  "mobile.channel.retry.wait": "等我处理",
+  "mobile.channel.retry.backup": "最多重试 3 次，然后使用备用模型",
+  "mobile.channel.retry.lead": "最多重试 3 次，然后分配给频道负责人",
+  "mobile.channel.retry.now": "立即重试",
+  "mobile.channel.retry.pause": "暂停",
+  "mobile.channel.retry.all": "全部继续",
+  "mobile.channel.retry.pauseAll": "暂停所有重试",
+  "mobile.channel.retry.settings": "重试设置",
+  "mobile.channel.retry.cost": "单轮费用超过 0.25 美元时，仅重试一次。",
   "mobile.channel.route.info": "详情",
   "mobile.channel.route.memories": "记忆",
   "mobile.channel.route.memory": "记忆",
@@ -25,6 +35,8 @@ export const messages = {
   "mobile.channel.task.resume": "恢复运行",
   "mobile.channel.task.reassign": "改派",
   "mobile.channel.task.cancel": "取消任务",
+  "mobile.channel.task.assignmentLoop": "{names} 互相传递这个任务的次数过多。为防止循环，任务已停止。",
+  "mobile.channel.task.assignmentLoopMembers": "成员互相传递这个任务的次数过多。为防止循环，任务已停止。",
   "mobile.channel.actions.historyStale": "任务已更改，但聊天历史无法刷新。",
   "mobile.channel.actions.refreshFailed": "无法刷新任务历史。请重试。",
   "mobile.channel.actions.changeFailed": "无法更改此任务。请重试。",

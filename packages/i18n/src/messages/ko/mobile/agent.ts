@@ -415,6 +415,9 @@ export const messages = {
   "mobile.agent.browserProfile.movedNote":
     "사이트 로그인 정보는 이전 프로필에 남아요. 에이전트가 이 사이트에 다시 로그인해야 해요.",
   "mobile.agent.browserProfile.saveFailed": "OpenBot이 에이전트의 브라우저 프로필을 변경하지 못했습니다.",
+  "mobile.agent.emailSend.label": "묻지 않고 이메일 보내기",
+  "mobile.agent.emailSend.footer":
+    "에이전트가 확인 카드 없이 계정에서 이메일을 보냅니다. 보낸 각 이메일은 채팅에 표시됩니다.",
   "mobile.agent.planCard.label": "긴 작업 전에 계획 표시",
   "mobile.agent.planCard.footer":
     "긴 작업 전에 에이전트가 계획을 보여줘요. 10초 후 또는 시작을 누르면 작업이 시작돼요.",

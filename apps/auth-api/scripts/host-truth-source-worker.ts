@@ -421,6 +421,7 @@ export interface ProbeOptions {
   laggingReplica?: "on";
   joined?: "hidden";
   localCache?: "on";
+  cuts?: string;
 }
 
 export interface ProbeIngress {
@@ -918,6 +919,7 @@ export default {
       TICKET_TRUTH_READ_WAIT_MS: "2000",
       ...(env.HOST_COPY_SINK === undefined ? {} : { HOST_COPY_SINK: env.HOST_COPY_SINK }),
       ...(env.TRUTH_ADD_BACK_CUTS === undefined ? {} : { TRUTH_ADD_BACK_CUTS: env.TRUTH_ADD_BACK_CUTS }),
+      ...(body.options.cuts === undefined ? {} : { TRUTH_ADD_BACK_CUTS: body.options.cuts }),
       ...(body.options.sessions ? { SESSION_TRUTH_SOURCE: body.options.sessions } : {}),
       ...(body.options.authEventPush ? { AUTH_EVENT_PUSH: body.options.authEventPush } : {}),
       ...(body.options.memberships ? { MEMBERSHIP_TRUTH_MODE: body.options.memberships } : {}),

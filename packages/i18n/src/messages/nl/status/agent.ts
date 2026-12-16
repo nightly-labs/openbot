@@ -221,4 +221,6 @@ export const messages = {
   "status.agent.gmailSend.textVersion": "Mail-apps die alleen platte tekst tonen, tonen deze versie:",
   "status.agent.gmailSend.send": "E-mail versturen",
   "status.agent.gmailSend.cancel": "Niet versturen",
+  "status.agent.gmailSend.sendAlways": "Versturen, niet meer vragen",
+  "status.agent.gmailSend.automaticTitle": "Deze e-mail wordt verstuurd",
 } as const satisfies PartialTranslation<typeof source>;

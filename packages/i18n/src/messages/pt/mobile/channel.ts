@@ -2,6 +2,16 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/channel";
 
 export const messages = {
+  "mobile.channel.retry.when": "Sem resposta do agente",
+  "mobile.channel.retry.wait": "Aguardar minha ação",
+  "mobile.channel.retry.backup": "Tentar até 3 vezes e usar um modelo de reserva",
+  "mobile.channel.retry.lead": "Tentar até 3 vezes e atribuir ao líder do canal",
+  "mobile.channel.retry.now": "Tentar agora",
+  "mobile.channel.retry.pause": "Pausar",
+  "mobile.channel.retry.all": "Continuar todas",
+  "mobile.channel.retry.pauseAll": "Pausar todas as tentativas",
+  "mobile.channel.retry.settings": "Configurar tentativas",
+  "mobile.channel.retry.cost": "Se o turno custar mais de US$ 0,25, tentar só mais uma vez.",
   "mobile.channel.route.info": "Informações",
   "mobile.channel.route.memories": "Memórias",
   "mobile.channel.route.memory": "Memória",
@@ -23,6 +33,10 @@ export const messages = {
   "mobile.channel.task.resume": "Retomar",
   "mobile.channel.task.reassign": "Reatribuir",
   "mobile.channel.task.cancel": "Cancelar tarefa",
+  "mobile.channel.task.assignmentLoop":
+    "{names} passaram esta tarefa entre si vezes demais. Ela parou para evitar um loop.",
+  "mobile.channel.task.assignmentLoopMembers":
+    "Os membros passaram esta tarefa entre si vezes demais. Ela parou para evitar um loop.",
   "mobile.channel.actions.historyStale": "A tarefa foi alterada, mas não foi possível atualizar o histórico do chat.",
   "mobile.channel.actions.refreshFailed": "Não foi possível atualizar o histórico da tarefa. Tente novamente.",
   "mobile.channel.actions.changeFailed": "Não foi possível alterar esta tarefa. Tente novamente.",

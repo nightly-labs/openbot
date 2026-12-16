@@ -574,6 +574,19 @@ export function bodyBeforeSignature(text: string): string {
   return delimiter === -1 ? text : lines.slice(0, delimiter).join("\n");
 }
 
+export function restoredDraftText(restored: string, newer: string): string {
+  const newerBody = bodyBeforeSignature(newer).trim();
+  if (newerBody === "") return restored;
+  const restoredBody = bodyBeforeSignature(restored).trimEnd();
+  if (restoredBody.trim() === "" || restoredBody.trim() === newerBody) return newer;
+  return `${restoredBody}\n\n${newer.trimStart()}`;
+}
+
+export function restoredDraftList<T>(restored: readonly T[], newer: readonly T[], id: (item: T) => string): T[] {
+  const seen = new Set(restored.map(id));
+  return [...restored, ...newer.filter((item) => !seen.has(id(item)))];
+}
+
 export interface EmailChosenTemplate {
   key: string;
   style: EmailTemplateStyle;

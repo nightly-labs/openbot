@@ -11,7 +11,12 @@
   background: var(--openbot-bg-control);
   padding: var(--openbot-space-6);
   color: var(--openbot-text-primary);
-  animation: opencode-key-dialog-in var(--openbot-duration-slow) var(--openbot-ease-out) both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .opencode-key-dialog {
+    animation: opencode-key-dialog-in var(--openbot-duration-slow) var(--openbot-ease-out) both;
+  }
 }
 
 .opencode-key-header {

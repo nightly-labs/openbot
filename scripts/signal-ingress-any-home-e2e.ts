@@ -188,7 +188,18 @@ interface IngressHomeAnswer {
 const routeHomes = new Map<string, IngressHomeAnswer>();
 const routeWakes: Array<{ routeId: string; wake: boolean; home: IngressHomeAnswer | null }> = [];
 
-function startControlPlane(port: number): Promise<Server> {
+function listen(server: Server): Promise<{ server: Server; port: number }> {
+  return new Promise((resolveServer, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      if (!address || typeof address === "string") return reject(new Error("No port."));
+      resolveServer({ server, port: address.port });
+    });
+  });
+}
+
+function startControlPlane() {
   const server = createServer(async (request, response) => {
     const body = await readBody(request);
     const timestamp = String(request.headers["openbot-timestamp"] ?? "");
@@ -213,7 +224,7 @@ function startControlPlane(port: number): Promise<Server> {
     }
     return answer(404);
   });
-  return new Promise((resolveServer) => server.listen(port, "127.0.0.1", () => resolveServer(server)));
+  return listen(server);
 }
 
 type HomeId = "a" | "b" | typeof WORKER_ID;
@@ -229,7 +240,7 @@ const serviceOutput: string[] = [];
 
 const discordRequests: Record<string, number> = {};
 
-function startDiscordRecorder(label: string, port: number): Promise<Server> {
+function startDiscordRecorder(label: string) {
   discordRequests[label] = 0;
   const server = createServer((request, response) => {
     discordRequests[label] = (discordRequests[label] ?? 0) + 1;
@@ -237,7 +248,7 @@ function startDiscordRecorder(label: string, port: number): Promise<Server> {
     response.writeHead(503, { "Content-Type": "application/json" });
     response.end("{}");
   });
-  return new Promise((resolveServer) => server.listen(port, "127.0.0.1", () => resolveServer(server)));
+  return listen(server);
 }
 
 function spawnHome(
@@ -462,25 +473,24 @@ async function revokeWebhookRoute(home: Home, routeId: string, through: number) 
 
 mkdirSync(OUT, { recursive: true });
 
-const [aSignal, aHealth, bSignal, bHealth, controlPlanePort, deadPort, workerSignal, workerHealth] = await Promise.all([
-  freePort(),
-  freePort(),
-  freePort(),
-  freePort(),
-  freePort(),
-  freePort(),
-  freePort(),
-  freePort(),
-]);
-const [aDiscordPort, bDiscordPort, workerDiscordPort] = await Promise.all([freePort(), freePort(), freePort()]);
 const discordRecorders = await Promise.all([
-  startDiscordRecorder("a", aDiscordPort),
-  startDiscordRecorder("b", bDiscordPort),
-  startDiscordRecorder(WORKER_ID, workerDiscordPort),
+  startDiscordRecorder("a"),
+  startDiscordRecorder("b"),
+  startDiscordRecorder(WORKER_ID),
+]);
+const [aDiscord, bDiscord, workerDiscord] = discordRecorders;
+const { server: plane, port: controlPlanePort } = await startControlPlane();
+const [aSignal, aHealth, bSignal, bHealth, deadPort, workerSignal, workerHealth] = await Promise.all([
+  freePort(),
+  freePort(),
+  freePort(),
+  freePort(),
+  freePort(),
+  freePort(),
+  freePort(),
 ]);
 const turnServer = await startTurnServer();
 const dnsServer = await startEntryDns();
-const plane = await startControlPlane(controlPlanePort);
 const turnPort = turnServer.address().port;
 const dnsPort = dnsServer.address().port;
 const homeA: Home = {
@@ -493,7 +503,7 @@ const homeA: Home = {
     controlPlane: controlPlanePort,
     turn: turnPort,
     dns: dnsPort,
-    discord: aDiscordPort,
+    discord: aDiscord.port,
   }),
 };
 const homeB: Home = {
@@ -506,7 +516,7 @@ const homeB: Home = {
     controlPlane: controlPlanePort,
     turn: turnPort,
     dns: dnsPort,
-    discord: bDiscordPort,
+    discord: bDiscord.port,
   }),
 };
 const workerHome: Home = {
@@ -522,7 +532,7 @@ const workerHome: Home = {
       controlPlane: controlPlanePort,
       turn: turnPort,
       dns: dnsPort,
-      discord: workerDiscordPort,
+      discord: workerDiscord.port,
     },
     { SIGNAL_ENTRY_ROLE: "never" },
   ),
@@ -875,7 +885,7 @@ try {
   homeA.child.kill("SIGTERM");
   homeB.child.kill("SIGTERM");
   workerHome.child.kill("SIGTERM");
-  for (const recorder of discordRecorders) recorder.close();
+  for (const recorder of discordRecorders) recorder.server.close();
   plane.close();
   turnServer.close();
   dnsServer.close();

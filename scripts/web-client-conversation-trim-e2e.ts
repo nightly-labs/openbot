@@ -73,6 +73,47 @@ async function openAgent(page: Page, name: string): Promise<void> {
   await idle(page);
 }
 
+async function searchWhileReceiving(page: Page) {
+  const modifier = (await page.evaluate(() => navigator.platform.includes("Mac"))) ? "Meta" : "Control";
+  const dialog = page.getByRole("dialog", { name: "Search OpenBot" });
+  await page.keyboard.down(modifier);
+  await page.keyboard.down("k");
+  await dialog.waitFor();
+  await page.keyboard.down("k");
+  await page.keyboard.up("k");
+  await page.keyboard.up(modifier);
+  await page.keyboard.type("Chief");
+  const query = dialog.getByRole("combobox");
+  check("holding the shortcut keeps search ready for typing", (await query.inputValue()) === "Chief");
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached" });
+
+  await page.keyboard.press(`${modifier}+f`);
+  const search = page.getByRole("search", { name: "Search conversation" });
+  const field = search.getByRole("searchbox");
+  await field.fill("Question 12:");
+  await page.evaluate('globalThis.openbotWebBench.stream(16, "Reply during search")');
+  await search.getByText("1/1", { exact: true }).waitFor();
+  await page.getByText("Question 12:").first().waitFor();
+  check("an incoming reply keeps the search for an older message", (await field.inputValue()) === "Question 12:");
+  await field.fill("Question");
+  await search.getByText("1/80", { exact: true }).waitFor();
+  await search.getByRole("button", { name: "Next match" }).click();
+  await search.getByText("2/80", { exact: true }).waitFor();
+  await search.getByRole("button", { name: "Previous match" }).click();
+  await search.getByText("1/80", { exact: true }).waitFor();
+  await field.fill("Question 88:");
+  await field.fill("Question 66:");
+  await search.getByText("1/1", { exact: true }).waitFor();
+  await page.getByText("Question 66:").first().waitFor();
+  check(
+    "changing the search after moving both ways opens the latest match",
+    (await field.inputValue()) === "Question 66:",
+  );
+  await field.press("Escape");
+  await search.waitFor({ state: "detached" });
+}
+
 const browser = await chromium.launch(
   browserExecutable ? { executablePath: browserExecutable } : { channel: "chrome" },
 );
@@ -115,6 +156,8 @@ try {
   await idle(page);
   const reopened = await scrollToTop(page, ["Later 5:"], "Later 0:");
   check("messages that arrived while a short conversation was closed load with no gap", reopened.reachedTop, reopened);
+  await openAgent(page, open);
+  await searchWhileReceiving(page);
   report.passed = checks.every((entry) => entry.passed);
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

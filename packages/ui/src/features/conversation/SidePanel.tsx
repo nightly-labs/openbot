@@ -975,11 +975,11 @@ function SidePanelTabRow(
         tab.style.transform = "";
       }
     };
-    const edgeScroll = () => {
+    const edgeScroll = (time: number) => {
       const current = hold;
       if (!current?.moving) return;
       if (!current.away) {
-        tabRow.scrollAtEdge(current.x);
+        tabRow.scrollAtEdge(current.x, time);
         follow(current);
       }
       current.frame = requestAnimationFrame(edgeScroll);
@@ -1011,10 +1011,21 @@ function SidePanelTabRow(
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onEnd);
       window.removeEventListener("pointercancel", onEnd);
+      window.removeEventListener("keydown", onKey, true);
     };
     const onEnd = (event: PointerEvent) => {
       const current = hold;
       if (!current || event.pointerId !== current.pointerId) return;
+      finish(current, event.type === "pointercancel");
+    };
+    const onKey = (event: KeyboardEvent) => {
+      const current = hold;
+      if (event.key !== "Escape" || !current?.moving) return;
+      event.preventDefault();
+      event.stopPropagation();
+      finish(current, true);
+    };
+    const finish = (current: TabHold, cancelled: boolean) => {
       hold = null;
       stop();
       cancelAnimationFrame(current.frame);
@@ -1024,7 +1035,7 @@ function SidePanelTabRow(
       if (current.thread) setCarriedThreadTab(null);
       if (current.pane) setCarriedPaneTab(null);
       swallowNextClick();
-      if (event.type === "pointercancel") {
+      if (cancelled) {
         clearShifts(current.group);
       } else if (current.away) {
         clearShifts(current.group);
@@ -1073,6 +1084,7 @@ function SidePanelTabRow(
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onEnd);
       window.addEventListener("pointercancel", onEnd);
+      window.addEventListener("keydown", onKey, true);
     };
     const unbind = tabRow.bind(element);
     element.addEventListener("pointerdown", onStart);

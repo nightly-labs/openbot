@@ -190,4 +190,6 @@ export const messages = {
   "status.agent.gmailSend.textVersion": "일반 텍스트만 표시하는 메일 앱에서는 이 버전이 표시됩니다:",
   "status.agent.gmailSend.send": "이메일 보내기",
   "status.agent.gmailSend.cancel": "보내지 않음",
+  "status.agent.gmailSend.sendAlways": "보내고 다시 묻지 않기",
+  "status.agent.gmailSend.automaticTitle": "이 이메일을 보내는 중",
 } as const satisfies PartialTranslation<typeof source>;

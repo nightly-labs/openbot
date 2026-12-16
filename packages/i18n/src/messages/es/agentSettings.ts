@@ -264,6 +264,10 @@ export const messages = {
     "Permite que el agente inicie un chat nuevo cuando su chat sea largo. Antes guarda notas.",
   "agentSettings.quickAcknowledgement.title": "Mostrar el plan antes de tareas largas",
   "agentSettings.quickAcknowledgement.description": "Antes de una tarea larga, el agente muestra su plan.",
+  "agentSettings.emailSendWithoutAsking.title": "Enviar correos sin preguntar",
+  "agentSettings.emailSendWithoutAsking.description":
+    "El agente envía correos desde tus cuentas sin una tarjeta de confirmación. Ves cada correo enviado en el chat.",
+  "agentSettings.emailSendWithoutAsking.failed": "No se pudo cambiar el ajuste de correo. Inténtalo de nuevo.",
   "agentSettings.builtinMemory.title": "Memoria de OpenBot",
   "agentSettings.builtinMemory.description":
     "El agente guarda y lee sus propios recuerdos. Desactívala para usar solo una app de memoria, como Mem0. Los recuerdos guardados se mantienen.",

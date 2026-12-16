@@ -169,7 +169,8 @@ export class HostedServerDesktopService {
           headers: { "Content-Type": "application/json", "Idempotency-Key": input.requestId },
           body: JSON.stringify({
             name: input.name,
-            plan: input.plan,
+            plan: input.configuration ? "custom" : input.plan,
+            configuration: input.configuration,
             interval: input.interval,
             currency: input.currency,
             ...(input.entryPoint ? { entryPoint: input.entryPoint } : {}),

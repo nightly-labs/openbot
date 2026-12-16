@@ -157,6 +157,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "هذا الاتصال لا يدعم حجم ضغط Claude.",
   "error.team.contextCompactionSizesUnsupported": "هذا الاتصال لا يدعم حجم الضغط لهذا المزود.",
   "error.team.cacheExpiryCompactionUnsupported": "هذا الاتصال لا يدعم الضغط قبل انتهاء ذاكرة التخزين المؤقت.",
+  "error.team.backgroundCompactionUnsupported": "هذا الاتصال لا يدعم الضغط في الخلفية.",
   "error.team.promptSuggestionsUnsupported": "هذا الاتصال لا يدعم اقتراحات الرسالة التالية.",
   "error.team.mediaApprovalCreditsUnsupported": "هذا الاتصال لا يدعم حد الموافقة على الأرصدة.",
   "error.team.mediaApprovalCreditsInvalid": "أدخل عددًا صحيحًا من الأرصدة من 0 إلى 100,000.",

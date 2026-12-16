@@ -10,6 +10,7 @@ import {
   decodeAgentBackupModelSettings,
   decodeAgentBuiltinMemorySettings,
   decodeAgentDefaultsOverview,
+  decodeAgentEmailSendSettings,
   decodeAgentFastModels,
   decodeAgentFastModeSettings,
   decodeAgentHostSettings,
@@ -74,6 +75,10 @@ import {
   decodeAgentColorsSnapshot,
 } from "@openbot/contracts/team-protocol/agent-colors-v1";
 import { AGENT_DEFAULTS_CAPABILITY, AGENT_DEFAULTS_ROUTES } from "@openbot/contracts/team-protocol/agent-defaults-v1";
+import {
+  AGENT_EMAIL_SEND_CAPABILITY,
+  AGENT_EMAIL_SEND_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-email-send-v1";
 import {
   AGENT_FAST_MODE_CAPABILITY,
   AGENT_FAST_MODE_ROUTES,
@@ -616,6 +621,8 @@ type HostRequestActions = Pick<
   | "updateAgentNewChat"
   | "loadAgentPlanCard"
   | "updateAgentPlanCard"
+  | "loadAgentEmailSend"
+  | "updateAgentEmailSend"
   | "loadAgentBuiltinMemory"
   | "updateAgentBuiltinMemory"
   | "loadAgentMemorySource"
@@ -1889,6 +1896,14 @@ export function createHostRequestActions({
     updateAgentPlanCard: async (input, serverId) => {
       requireCapability(capabilities, serverId, AGENT_PLAN_CARD_CAPABILITY, "mobile.agent.host.unsupported");
       return request("POST", AGENT_PLAN_CARD_ROUTES.update, decodeAgentPlanCardSettings, { ...input }, serverId);
+    },
+    loadAgentEmailSend: async (agentId, serverId) =>
+      has(serverId, AGENT_EMAIL_SEND_CAPABILITY)
+        ? request("POST", AGENT_EMAIL_SEND_ROUTES.settings, decodeAgentEmailSendSettings, { agentId }, serverId)
+        : null,
+    updateAgentEmailSend: async (input, serverId) => {
+      requireCapability(capabilities, serverId, AGENT_EMAIL_SEND_CAPABILITY, "mobile.agent.host.unsupported");
+      return request("POST", AGENT_EMAIL_SEND_ROUTES.update, decodeAgentEmailSendSettings, { ...input }, serverId);
     },
     loadAgentBuiltinMemory: async (agentId, serverId) =>
       has(serverId, AGENT_BUILTIN_MEMORY_CAPABILITY)

@@ -53,6 +53,7 @@ import type {
   AgentBackupModelSettings,
   AgentBuiltinMemorySettings,
   AgentDefaultsOverview,
+  AgentEmailSendSettings,
   AgentFastModeSettings,
   AgentHostSettings,
   AgentNewChatSettings,
@@ -62,6 +63,7 @@ import type {
   UpdateAgentBackupModelsInput,
   UpdateAgentBuiltinMemoryInput,
   UpdateAgentDefaultsInput,
+  UpdateAgentEmailSendInput,
   UpdateAgentFastModeInput,
   UpdateAgentHostSettingsInput,
   UpdateAgentNewChatInput,
@@ -247,6 +249,7 @@ import type {
   PreviewWorkspaceFileInput,
   WorkspaceDirectory,
 } from "./ipc-attachments";
+import type { BackgroundCompactionSetting } from "./ipc-background-compaction";
 import type { BitwardenConnectorStatus, BitwardenHostConnectInput } from "./ipc-bitwarden-connector";
 import type {
   BrowserBounds,
@@ -1493,6 +1496,12 @@ export const IPC_ENDPOINTS = {
     setCacheExpiryCompaction: scopedRequest<boolean, CacheExpiryCompactionSetting, "required">()(
       "host-admin:set-cache-expiry-compaction",
     ),
+    getBackgroundCompaction: scopedQuery<BackgroundCompactionSetting, "required">()(
+      "host-admin:get-background-compaction",
+    ),
+    setBackgroundCompaction: scopedRequest<boolean, BackgroundCompactionSetting, "required">()(
+      "host-admin:set-background-compaction",
+    ),
     getPromptSuggestions: scopedQuery<PromptSuggestionsSetting, "required">()("host-admin:get-prompt-suggestions"),
     setPromptSuggestions: scopedRequest<boolean, PromptSuggestionsSetting, "required">()(
       "host-admin:set-prompt-suggestions",
@@ -1682,6 +1691,7 @@ export const IPC_ENDPOINTS = {
   },
   hostedServers: {
     list: request<undefined, HostedServerList>()("hosted-servers:list"),
+    measureLatency: request<string, number | null>()("hosted-servers:measure-latency"),
     plans: request<undefined, HostedServerCatalog>()("hosted-servers:plans"),
     create: request<CreateHostedServerInput, HostedServerSummary>()("hosted-servers:create"),
     openCheckout: request<string, HostedServerSummary>()("hosted-servers:open-checkout"),
@@ -2219,6 +2229,10 @@ export const IPC_ENDPOINTS = {
     getAgentPlanCard: scopedRequest<string, AgentPlanCardSettings>()("agent:admin:get-plan-card"),
     updateAgentPlanCard: scopedRequest<UpdateAgentPlanCardInput, AgentPlanCardSettings>()(
       "agent:admin:update-plan-card",
+    ),
+    getAgentEmailSend: scopedRequest<string, AgentEmailSendSettings>()("agent:admin:get-email-send"),
+    updateAgentEmailSend: scopedRequest<UpdateAgentEmailSendInput, AgentEmailSendSettings>()(
+      "agent:admin:update-email-send",
     ),
     getAgentBuiltinMemory: scopedRequest<string, AgentBuiltinMemorySettings>()("agent:admin:get-builtin-memory"),
     updateAgentBuiltinMemory: scopedRequest<UpdateAgentBuiltinMemoryInput, AgentBuiltinMemorySettings>()(

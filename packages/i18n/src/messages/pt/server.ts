@@ -372,6 +372,11 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Mostra a página do CRM a proprietários e administradores, permite que os agentes leiam o CRM e sincroniza o Stripe. Ao desativar, os dados ficam.",
+  "server.settings.backgroundCompaction": "Compactação em segundo plano",
+  "server.settings.backgroundCompactionDescription":
+    "Os agentes Claude e Pi preparam uma compactação enquanto trabalham, para que um chat longo não precise esperar por ela. Cada compactação preparada é uma chamada a mais ao modelo.",
+  "server.settings.backgroundCompactionLoadFailed":
+    "Não foi possível carregar a configuração de compactação em segundo plano deste servidor.",
   "server.settings.email": "E-mail",
   "server.settings.emailDescription":
     "Mostra a página de E-mail a todos os membros e verifica as caixas de correio para ver se há mensagens novas. Ao desativar, as contas ficam.",
@@ -870,6 +875,8 @@ export const messages = {
   "server.settings.computerAccess": "Compartilhar este computador com os agentes",
   "server.settings.computerAccessDescription":
     "Assim, os agentes deste servidor podem executar comandos, ler e gravar arquivos, abrir páginas e tirar capturas de tela neste computador quando você pedir. Só as suas próprias mensagens podem usar isso, e só enquanto o OpenBot estiver aberto aqui.",
+  "server.settings.computerAccessComputerUseDescription":
+    "Os agentes deste servidor poderão executar comandos, ler e gravar arquivos, abrir páginas, fazer capturas de tela e usar seus apps com o mouse e o teclado pelo Computer Use neste computador quando você pedir. Só as suas próprias mensagens podem usar isso, e só enquanto o OpenBot estiver aberto aqui.",
   "server.settings.computerAccessMode": "Aprovação",
   "server.settings.computerAccessAsk": "Perguntar sempre",
   "server.settings.computerAccessFull": "Acesso total",
@@ -889,6 +896,7 @@ export const messages = {
   "server.computer.approve.open": "Abrir {target}",
   "server.computer.approve.screenshot": "Tirar uma captura da tela principal",
   "server.computer.approve.rename": "Mudar o nome deste computador para {name}",
+  "server.computer.approve.computerUse": "Usar o mouse, o teclado e a tela deste computador: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "Recusar",
   "server.computer.approve.allow": "Permitir",
   "server.computer.approve.always": "Permitir este agente sempre",

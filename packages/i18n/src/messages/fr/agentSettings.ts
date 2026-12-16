@@ -261,6 +261,10 @@ export const messages = {
     "L’agent peut démarrer une nouvelle discussion quand la sienne devient longue. Il enregistre d’abord des notes.",
   "agentSettings.quickAcknowledgement.title": "Montrer le plan avant les longues tâches",
   "agentSettings.quickAcknowledgement.description": "Avant une longue tâche, l’agent montre son plan.",
+  "agentSettings.emailSendWithoutAsking.title": "Envoyer des e-mails sans demander",
+  "agentSettings.emailSendWithoutAsking.description":
+    "L'agent envoie des e-mails depuis vos comptes sans carte de confirmation. Vous voyez chaque e-mail envoyé dans le chat.",
+  "agentSettings.emailSendWithoutAsking.failed": "Impossible de modifier le réglage des e-mails. Réessayez.",
   "agentSettings.builtinMemory.title": "Mémoire OpenBot",
   "agentSettings.builtinMemory.description":
     "L’agent enregistre et lit ses propres souvenirs. Désactivez-la pour utiliser seulement une app de mémoire, comme Mem0. Les souvenirs enregistrés restent.",

@@ -402,6 +402,8 @@ export const messages = {
   "mobile.agent.browserProfile.footer": "แต่ละโปรไฟล์เก็บการลงชื่อเข้าใช้และคุกกี้ของตัวเอง การเปลี่ยนจะปิดแท็บที่เอเจนต์เปิดอยู่",
   "mobile.agent.browserProfile.movedNote": "การลงชื่อเข้าใช้เว็บไซต์ยังอยู่ในโปรไฟล์เดิม เอเจนต์ต้องลงชื่อเข้าใช้เว็บไซต์เหล่านี้อีกครั้ง",
   "mobile.agent.browserProfile.saveFailed": "OpenBot เปลี่ยนโปรไฟล์เบราว์เซอร์ของเอเจนต์ไม่สำเร็จ",
+  "mobile.agent.emailSend.label": "ส่งอีเมลโดยไม่ถาม",
+  "mobile.agent.emailSend.footer": "เอเจนต์ส่งอีเมลจากบัญชีของคุณโดยไม่มีการ์ดยืนยัน คุณเห็นอีเมลที่ส่งแต่ละฉบับในแชท",
   "mobile.agent.planCard.label": "แสดงแผนก่อนงานที่ใช้เวลานาน",
   "mobile.agent.planCard.footer": "ก่อนเริ่มงานที่ใช้เวลานาน เอเจนต์จะแสดงแผน และเริ่มหลังจาก 10 s หรือเมื่อคุณกด “เริ่ม”",
   "mobile.agent.memorySource.title": "ความจำ",

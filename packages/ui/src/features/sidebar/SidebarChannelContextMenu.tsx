@@ -9,7 +9,7 @@ import type { SidebarPinnedItem } from "./sidebar-pins";
 import { useSidebarScope } from "./sidebar-scope";
 
 export function SidebarChannelContextMenu(menuProps: { channel: ChannelSummary; pinned: boolean }) {
-  const { openDelete, props } = useSidebarScope();
+  const { openDelete, props, setMenuPin } = useSidebarScope();
   const { t } = useText();
   const ref = (): SidebarPinnedItem => ({ kind: "channel", id: menuProps.channel.id });
   return (
@@ -21,10 +21,7 @@ export function SidebarChannelContextMenu(menuProps: { channel: ChannelSummary; 
             <span>{t("sidebar.new.channel")}</span>
           </ContextMenu.Item>
         </Show>
-        <ContextMenu.Item
-          data-cuelume-tap="toggle"
-          onSelect={() => (menuProps.pinned ? props.onUnpin(ref()) : props.onPin(ref()))}
-        >
+        <ContextMenu.Item data-cuelume-tap="toggle" onSelect={() => setMenuPin(ref(), !menuProps.pinned)}>
           <Show when={menuProps.pinned} fallback={<Pin class="agent-context-icon size-4" aria-hidden="true" />}>
             <PinOff class="agent-context-icon size-4" aria-hidden="true" />
           </Show>

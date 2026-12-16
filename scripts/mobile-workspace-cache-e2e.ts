@@ -252,26 +252,6 @@ interface CacheModule<Read> {
   WORKSPACE_CACHE_SYNC_COLLECTIONS?: ReadonlySet<string>;
 }
 
-function releasedBase() {
-  const git = (...args: string[]) =>
-    execFileSync("git", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-  const hasCache = (commit: string) => {
-    try {
-      git("cat-file", "-e", `${commit}:${CACHE_SOURCE}`);
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  for (const branch of ["origin/main", "main"]) {
-    try {
-      const base = git("merge-base", "HEAD", branch);
-      if (hasCache(base)) return base;
-    } catch {}
-  }
-  return git("rev-parse", "HEAD~1");
-}
-
 async function loadCopiedModule<Read>(source: string, folder: string): Promise<CacheModule<Read>> {
   const rewritten = source
     .replace(/from "\.\/([^"]+)"/g, (_match, name: string) => `from ${JSON.stringify(join(MODEL_DIR, name))}`)
@@ -504,7 +484,7 @@ async function check(name: string, run: () => Promise<unknown>) {
 await rm(OUT, { recursive: true, force: true });
 await mkdir(FILES, { recursive: true });
 
-const base = releasedBase();
+const base = "4e8ee4b5573f5f46c3fd56d0349f4de9defafdb4";
 const released = await loadReleasedModule<SplitRead>(base, "released");
 const current: CacheModule<SplitRead> = await import(pathToFileURL(join(MODEL_DIR, "workspace-cache.ts")).href);
 const value = workspaceValue();

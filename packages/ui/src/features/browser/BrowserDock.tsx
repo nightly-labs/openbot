@@ -195,7 +195,6 @@ export function BrowserDock(props: BrowserDockProps) {
   let tabButton: HTMLButtonElement | undefined;
   let reopen = false;
   let reopenFocus = true;
-  let showing = false;
 
   function requestShow(focusField = true) {
     queueMicrotask(() => {
@@ -331,48 +330,37 @@ export function BrowserDock(props: BrowserDockProps) {
   }
 
   async function show(focusField = true) {
-    if (untrack(phase) !== "hidden" || showing) return;
-    showing = true;
+    if (untrack(phase) !== "hidden") return;
     foldedForStep = false;
-    try {
-      await grow(focusField);
-    } finally {
-      showing = false;
-    }
-  }
-
-  async function grow(focusField: boolean) {
     reopen = false;
     const from = tab?.getBoundingClientRect();
-    if (!from || !form || prefersReducedMotion()) {
+    const reduced = prefersReducedMotion();
+    if (focusField || !from || !form || reduced) {
       setPhase("open");
       flush();
       if (focusField) fieldText()?.focus({ preventScroll: true });
+      if (!reduced) form?.animate([{ opacity: 0.65 }, { opacity: 1 }], { duration: REVEAL_MS, easing: EASE_OUT });
       closeLater(false);
       return;
     }
-    await Promise.all(
-      tabParts().map((part) =>
-        part
-          .animate([{ opacity: 1 }, { opacity: 0, filter: "blur(2px)" }], {
-            duration: TAB_FADE_MS,
-            easing: EASE_OUT,
-            fill: "forwards",
-          })
-          .finished.catch(() => undefined),
-      ),
+    const fades = tabParts().map((part) =>
+      part.animate([{ opacity: 1 }, { opacity: 0, filter: "blur(2px)" }], {
+        duration: TAB_FADE_MS,
+        easing: EASE_OUT,
+        fill: "forwards",
+      }),
     );
-    if (!mounted) return;
+    await Promise.allSettled(fades.map((fade) => fade.finished));
+    for (const fade of fades) fade.cancel();
+    if (!mounted || untrack(phase) !== "hidden") return;
     setPhase("showing");
     flush();
-    for (const part of tabParts()) for (const motion of part.getAnimations()) motion.cancel();
     const done = await glide(from, form.getBoundingClientRect(), ISLAND_OPEN);
     if (!mounted) return;
     setPhase("open");
     flush();
     fadeIn(boxParts(), 0);
     done();
-    if (focusField) fieldText()?.focus({ preventScroll: true });
     closeLater(false);
   }
 
@@ -650,7 +638,7 @@ export function BrowserDock(props: BrowserDockProps) {
           </div>
         )}
       </Show>
-      <div class="browser-dock-stack">
+      <div class="browser-dock-stack" inert={phase() === "hiding"}>
         <div
           class="agent-queue-slot"
           data-open={queueOpen() ? "true" : "false"}

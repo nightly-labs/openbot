@@ -205,4 +205,6 @@ export const messages = {
   "status.agent.gmailSend.textVersion": "只顯示純文字的郵件應用會顯示這個版本：",
   "status.agent.gmailSend.send": "傳送郵件",
   "status.agent.gmailSend.cancel": "不傳送",
+  "status.agent.gmailSend.sendAlways": "傳送，不再詢問",
+  "status.agent.gmailSend.automaticTitle": "正在傳送此郵件",
 } as const satisfies PartialTranslation<typeof source>;

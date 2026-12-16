@@ -33,6 +33,7 @@ import {
   type AnswerWhatsAppRequestInput,
   agentVoiceChangeBody,
   assertStorageUsageScope,
+  type BackgroundCompactionSetting,
   type BackgroundProcess,
   type BitwardenConnectorStatus,
   type BitwardenHostConnectInput,
@@ -361,6 +362,10 @@ import { AGENT_PUBLISH_IMAGE_BYTES, AGENT_PUBLISH_ROUTES } from "@openbot/contra
 import { AGENT_SESSION_SETTINGS_ROUTES } from "@openbot/contracts/team-protocol/agent-session-settings-v1";
 import { AGENT_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/agent-update-v1";
 import { AGENT_VOICES_ROUTES, decodeAgentVoicesSnapshot } from "@openbot/contracts/team-protocol/agent-voices-v1";
+import {
+  BACKGROUND_COMPACTION_ROUTES,
+  decodeBackgroundCompactionResponse,
+} from "@openbot/contracts/team-protocol/background-compaction-v1";
 import {
   BACKGROUND_PROCESSES_ROUTES,
   decodeBackgroundProcessesResponse,
@@ -1239,6 +1244,23 @@ export function setHostCacheExpiryCompaction(
 ): Effect.Effect<CacheExpiryCompactionSetting, TeamAdminRequestError> {
   return adminCall(() =>
     request("POST", CACHE_EXPIRY_COMPACTION_ROUTES.update, decodeCacheExpiryCompactionResponse, { enabled }),
+  );
+}
+
+export function getHostBackgroundCompaction(
+  request: TeamApiRequest,
+): Effect.Effect<BackgroundCompactionSetting, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", BACKGROUND_COMPACTION_ROUTES.settings, decodeBackgroundCompactionResponse, {}),
+  );
+}
+
+export function setHostBackgroundCompaction(
+  request: TeamApiRequest,
+  enabled: boolean,
+): Effect.Effect<BackgroundCompactionSetting, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", BACKGROUND_COMPACTION_ROUTES.update, decodeBackgroundCompactionResponse, { enabled }),
   );
 }
 

@@ -160,6 +160,7 @@ export interface AgentSettingsPanelProps {
   newChatEditable?: boolean;
   quickAcknowledgementEditable?: boolean;
   builtinMemoryEditable?: boolean;
+  emailSendWithoutAsking?: AgentEmailSendSwitch | undefined;
   voiceEditable?: boolean;
   fastMode?: boolean | undefined;
   ultrafast?: boolean | undefined;
@@ -204,6 +205,11 @@ export interface AgentSettingsPanelProps {
   onStartNewChat?: (() => Promise<void>) | undefined;
   onDeleteHistory?: (() => Promise<void>) | undefined;
   onDeleteAgent?: ((agentId: string) => Promise<void>) | undefined;
+}
+
+export interface AgentEmailSendSwitch {
+  checked: boolean;
+  onChange: (next: boolean) => void;
 }
 
 export interface AgentBrowserProfileOptions {
@@ -717,6 +723,29 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
     }
   }
 
+  async function saveAvatarLook(
+    next: Partial<Pick<AvatarEditor, "seed" | "hue" | "color">>,
+    updates: Omit<UpdateAgentInput, "agentId">,
+  ): Promise<void> {
+    const agentId = props.agent.id;
+    const previous = { seed: draft.avatar.seed, hue: draft.avatar.hue, color: draft.avatar.color };
+    const wanted = { ...previous, ...next };
+    setDraft((state) => {
+      state.avatar.seed = wanted.seed;
+      state.avatar.hue = wanted.hue;
+      state.avatar.color = wanted.color;
+    });
+    if (await saveAgentPatch(updates, agentId)) return;
+    const avatar = draft.avatar;
+    if (props.agent.id !== agentId) return;
+    if (avatar.seed !== wanted.seed || avatar.hue !== wanted.hue || avatar.color !== wanted.color) return;
+    setDraft((state) => {
+      state.avatar.seed = previous.seed;
+      state.avatar.hue = previous.hue;
+      state.avatar.color = previous.color;
+    });
+  }
+
   async function selectGeneratedAvatar(seed: string, color: string): Promise<void> {
     const seedColor = bloubAvatarProfile(seed, null).color;
     let hue: AvatarHue | null | undefined;
@@ -729,11 +758,10 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
       hue = null;
     }
     if (avatarUrl() && !(await setCustomAvatar(null))) return;
-    setDraft((state) => {
-      state.avatar.seed = seed;
-      if (hue !== undefined) state.avatar.hue = hue;
-    });
-    await saveAgentPatch(hue === undefined ? { avatarSeed: seed } : { avatarSeed: seed, avatarHue: hue });
+    await saveAvatarLook(
+      hue === undefined ? { seed } : { seed, hue },
+      hue === undefined ? { avatarSeed: seed } : { avatarSeed: seed, avatarHue: hue },
+    );
   }
 
   async function selectAvatarFace(change: {
@@ -1228,13 +1256,9 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                         aria-label={t("agentSettings.avatar.autoColor")}
                         aria-pressed={automaticColorSelected() ? "true" : "false"}
                         data-cuelume-tap="select"
-                        onClick={() => {
-                          setDraft((state) => {
-                            state.avatar.hue = null;
-                            state.avatar.color = null;
-                          });
-                          void saveAgentPatch({ avatarHue: null, avatarColor: null });
-                        }}
+                        onClick={() =>
+                          void saveAvatarLook({ hue: null, color: null }, { avatarHue: null, avatarColor: null })
+                        }
                       >
                         <span class="avatar-color-swatch avatar-color-swatch-auto">
                           {t("agentSettings.avatar.autoInitial")}
@@ -1249,13 +1273,12 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                             aria-label={t("agentSettings.avatar.hueColor", { hue: t(avatarColorChoiceLabel(option)) })}
                             aria-pressed={avatarColorSelected(option) ? "true" : "false"}
                             data-cuelume-tap="select"
-                            onClick={() => {
-                              setDraft((state) => {
-                                state.avatar.hue = option.hue;
-                                state.avatar.color = option.color;
-                              });
-                              void saveAgentPatch({ avatarHue: option.hue, avatarColor: option.color });
-                            }}
+                            onClick={() =>
+                              void saveAvatarLook(
+                                { hue: option.hue, color: option.color },
+                                { avatarHue: option.hue, avatarColor: option.color },
+                              )
+                            }
                           >
                             <span class="avatar-color-swatch" style={{ background: option.swatch }} />
                           </Button>
@@ -1654,6 +1677,22 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                     onChange={(next) => void saveQuickAcknowledgement(next)}
                   />
                 </div>
+              </Show>
+              <Show when={props.emailSendWithoutAsking}>
+                {(emailSend) => (
+                  <div class="agent-settings-notifications">
+                    <div>
+                      <strong>{t("agentSettings.emailSendWithoutAsking.title")}</strong>
+                      <span>{t("agentSettings.emailSendWithoutAsking.description")}</span>
+                    </div>
+                    <Switch
+                      size="sm"
+                      aria-label={t("agentSettings.emailSendWithoutAsking.title")}
+                      checked={emailSend().checked}
+                      onChange={(next) => emailSend().onChange(next)}
+                    />
+                  </div>
+                )}
               </Show>
               <Show when={props.builtinMemoryEditable}>
                 <div class="agent-settings-notifications">

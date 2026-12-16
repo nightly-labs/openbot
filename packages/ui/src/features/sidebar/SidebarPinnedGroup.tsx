@@ -106,14 +106,10 @@ export function SidebarPinnedGroup() {
                   }}
                   onDragEnd={stopSidebarDragging}
                   onKeyDown={(event) => {
-                    if (!event.altKey) return;
-                    if (event.key === "ArrowLeft") {
-                      event.preventDefault();
-                      movePinnedItem(key(), -1);
-                    } else if (event.key === "ArrowRight") {
-                      event.preventDefault();
-                      movePinnedItem(key(), 1);
-                    }
+                    if (!event.altKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+                    event.preventDefault();
+                    const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
+                    movePinnedItem(key(), (event.key === "ArrowRight") !== rtl ? 1 : -1);
                   }}
                 >
                   <SidebarNameTooltip

@@ -218,4 +218,6 @@ export const messages = {
   "status.agent.gmailSend.textVersion": "تطبيقات البريد التي تعرض النص العادي فقط تعرض هذه النسخة:",
   "status.agent.gmailSend.send": "إرسال الرسالة",
   "status.agent.gmailSend.cancel": "عدم الإرسال",
+  "status.agent.gmailSend.sendAlways": "إرسال وعدم السؤال مرة أخرى",
+  "status.agent.gmailSend.automaticTitle": "جارٍ إرسال هذه الرسالة",
 } as const satisfies PartialTranslation<typeof source>;

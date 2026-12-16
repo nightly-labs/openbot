@@ -1,5 +1,11 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import { type ChannelDraft, type ChannelSummary, canAdministerServer, isChannelDraft } from "@openbot/contracts/ipc";
+import {
+  type ChannelDraft,
+  type ChannelRetryRule,
+  type ChannelSummary,
+  canAdministerServer,
+  isChannelDraft,
+} from "@openbot/contracts/ipc";
 import * as Crypto from "expo-crypto";
 import { router, useLocalSearchParams } from "expo-router";
 import { usePreventRemove } from "expo-router/react-navigation";
@@ -71,6 +77,7 @@ export function ChannelFormScreen({ create = false }: { create?: boolean }) {
       channel={create ? undefined : (current ?? last.current)}
       available={available}
       unavailableCause={unavailableCause}
+      retrySupported={state.canRetryTasks}
       pictureSupported={state.canSetPicture}
       contextActionsSupported={state.canUseContextActions}
       store={state.store}
@@ -85,6 +92,7 @@ function ChannelForm({
   channel,
   available,
   unavailableCause,
+  retrySupported,
   pictureSupported,
   contextActionsSupported,
   store,
@@ -95,6 +103,7 @@ function ChannelForm({
   channel?: ChannelSummary;
   available: boolean;
   unavailableCause: UnavailableCause | null;
+  retrySupported: boolean;
   pictureSupported: boolean;
   contextActionsSupported: boolean;
   store: MobileChannelStore;
@@ -124,9 +133,13 @@ function ChannelForm({
   };
   if (!draft.members.some((member) => member.agentId === draft.leadAgentId))
     draft.leadAgentId = draft.members[0]?.agentId ?? null;
-  const dirty = (["name", "title", "instructions", "members", "leadAgentId"] as const).some(
+  const [retryEdit, setRetryEdit] = useState<ChannelRetryRule>();
+  const rule = retryEdit ?? channel?.retryRule ?? "wait";
+  const ruleChanged = retrySupported && rule !== (channel?.retryRule ?? "wait");
+  const draftChanged = (["name", "title", "instructions", "members", "leadAgentId"] as const).some(
     (key) => JSON.stringify(draft[key]) !== JSON.stringify(base[key]),
   );
+  const dirty = draftChanged || ruleChanged;
   const valid = isChannelDraft(draft);
   const choices = useMemo(() => agents.filter((agent) => agent.serverId === serverId), [agents, serverId]);
   const agentsById = useMemo(() => new Map(choices.map((agent) => [agent.id, agent])), [choices]);
@@ -176,14 +189,19 @@ function ChannelForm({
     if (operation.current?.signature !== signature) operation.current = { signature, id: Crypto.randomUUID() };
     const operationId = operation.current.id;
     void run(
-      () =>
-        store.command(serverId, {
-          type: "save",
-          operationId,
-          channelId,
-          draft: { ...draft, name: draft.name.trim() },
-          ...(!create ? { update: true } : {}),
-        }),
+      async () => {
+        if (draftChanged)
+          await store.command(serverId, {
+            type: "save",
+            operationId,
+            channelId,
+            draft: { ...draft, name: draft.name.trim() },
+            ...(!create ? { update: true } : {}),
+          });
+        if (ruleChanged)
+          await store.command(serverId, { type: "set-retry", channelId, operationId: Crypto.randomUUID(), rule });
+        setRetryEdit(undefined);
+      },
       create,
       (cause) => {
         fail(cause, errorMessage(cause, t("mobile.channel.form.saveFailed")));
@@ -333,6 +351,26 @@ function ChannelForm({
           </SettingsRow>
         ) : null}
       </SettingsSection>
+      {retrySupported && !create && !channel?.archived ? (
+        <SettingsSection title={t("mobile.channel.retry.settings")} footer={t("mobile.channel.retry.cost")}>
+          <View className="gap-2 p-4">
+            <Typography.Paragraph>{t("mobile.channel.retry.when")}</Typography.Paragraph>
+            <SettingsPicker<ChannelRetryRule>
+              value={rule}
+              enabled={!disabled}
+              dark={theme === "dark"}
+              fullWidth
+              label={t("mobile.channel.retry.when")}
+              options={[
+                { value: "wait", label: t("mobile.channel.retry.wait") },
+                { value: "backup", label: t("mobile.channel.retry.backup") },
+                { value: "lead", label: t("mobile.channel.retry.lead") },
+              ]}
+              onChange={(value) => setRetryEdit(value)}
+            />
+          </View>
+        </SettingsSection>
+      ) : null}
       {!create && !channel?.archived ? (
         <SettingsSection>
           <SettingsRow

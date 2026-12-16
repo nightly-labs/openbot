@@ -13,6 +13,7 @@ type AgentRecordPart =
   | "task-limit"
   | "new-chat"
   | "plan-card"
+  | "email-send"
   | "builtin-memory"
   | "memory-source"
   | "fast-mode"
@@ -28,6 +29,7 @@ export const AGENT_SETTINGS_PARTS: readonly string[] = [
   "task-limit",
   "new-chat",
   "plan-card",
+  "email-send",
   "builtin-memory",
   "memory-source",
   "fast-mode",
@@ -196,6 +198,11 @@ export const queryKeys = {
   providerPromptCache: (scope: QueryScope, serverId: string) => ["provider-prompt-cache", ...scope, serverId],
   providerCacheExpiryCompaction: (scope: QueryScope, serverId: string) => [
     "provider-cache-expiry-compaction",
+    ...scope,
+    serverId,
+  ],
+  providerBackgroundCompaction: (scope: QueryScope, serverId: string) => [
+    "provider-background-compaction",
     ...scope,
     serverId,
   ],

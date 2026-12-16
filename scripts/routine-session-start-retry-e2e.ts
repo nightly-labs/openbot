@@ -179,6 +179,7 @@ const agents = new AgentService({
   store,
   mailbox,
   browser,
+  requestTimeoutMs: 2_000,
   preferredProvider: "codex",
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
 });

@@ -8,6 +8,7 @@ import type {
   HostTruthHost,
   HostTruthMembership,
   HostTruthSession,
+  HostTruthSessionAnswer,
   HostTruthSnapshot,
 } from "./host-truth-object";
 import {
@@ -78,7 +79,11 @@ export interface HostTruthStore {
   forget(hostIds: readonly string[], now: number): Effect.Effect<void>;
   acceptedCredential(hostId: string, tokenHash: string, now: number): Effect.Effect<number | null>;
   keepCredential(hostId: string, tokenHash: string, checkedAt: number): Effect.Effect<void>;
+  cachedSession(hostId: string, sessionId: string, now: number): Effect.Effect<HostTruthValidSession | null>;
+  keepSession(hostId: string, sessionId: string, answer: HostTruthValidSession, cachedAt: number): Effect.Effect<void>;
 }
+
+export type HostTruthValidSession = Extract<HostTruthSessionAnswer, { readonly state: "valid" }>;
 
 interface HostTruthTarget {
   readonly database: D1Database;
@@ -641,6 +646,10 @@ function acceptedCredential(
   );
 }
 
+function sessionKey(hostId: string, sessionId: string): TruthAnswerKey {
+  return `hostsession:${hostId}:${sessionId}`;
+}
+
 export function hostTruthStore(
   bindings: HostTruthBindings,
   database: D1Database = bindings.DB,
@@ -674,6 +683,12 @@ export function hostTruthStore(
       answers ? acceptedCredential(target, answers, hostId, tokenHash, now) : Effect.succeed(null),
     keepCredential: (hostId, tokenHash, checkedAt) =>
       answers ? answers.store(credentialKey(hostId, tokenHash), checkedAt, checkedAt) : Effect.void,
+    cachedSession: (hostId, sessionId, now) =>
+      answers
+        ? answers.lookup<HostTruthValidSession>(sessionKey(hostId, sessionId), now, [`host:${hostId}`])
+        : Effect.succeed(null),
+    keepSession: (hostId, sessionId, answer, cachedAt) =>
+      answers ? answers.store(sessionKey(hostId, sessionId), answer, cachedAt) : Effect.void,
   };
 }
 

@@ -936,8 +936,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wfn-edge-line,
-  .wfn-edge-comet,
   .wfn-hud-progress,
   .wfn-stage .wfn-hud-stop {
     animation: none;

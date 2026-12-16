@@ -38,7 +38,12 @@ import { creditActivity } from "./credit-activity";
 import { CreditAudit, creditAuditCode } from "./credit-audit";
 import { type CreditCodeAttempt, redeemCreditCode } from "./credit-codes";
 import { CreditGrants, consumeGrantsSql, creditExpiring, expiringGrantsSql, moveGrantsSql } from "./credit-grants";
-import { availableTenthsSql, overdueGrantTenthsSql, paidTenthsSql } from "./credit-spending";
+import {
+  availableTenthsSql,
+  overdueGrantTenthsSql,
+  PERSONAL_CREDIT_SERVER_SQL,
+  paidTenthsSql,
+} from "./credit-spending";
 import { replicaD1 } from "./observed-d1";
 import { type ServerWalletCache, serverWalletKey } from "./server-wallet-cache";
 import {
@@ -97,6 +102,7 @@ interface ServerRow {
   server_id: string;
   name: string;
   role: string;
+  personal_credits: number;
 }
 
 interface ServerBalanceRow {
@@ -187,7 +193,8 @@ function serverWalletsStatement(database: D1Database, userId: string) {
   return database
     .prepare(
       `SELECT h.host_id AS server_id, h.name AS name,
-              CASE WHEN h.owner_user_id = ?1 THEN 'owner' ELSE m.role END AS role
+              CASE WHEN h.owner_user_id = ?1 THEN 'owner' ELSE m.role END AS role,
+              CASE WHEN h.owner_user_id = ?1 AND ${PERSONAL_CREDIT_SERVER_SQL} THEN 1 ELSE 0 END AS personal_credits
          FROM remote_hosts h
          JOIN remote_memberships m ON m.host_id = h.host_id AND m.user_id = ?1 AND m.status = 'active'
         ORDER BY h.owner_user_id = ?1 DESC, h.name COLLATE NOCASE, h.host_id`,
@@ -301,6 +308,7 @@ export class CreditService {
         role: row.role,
         balance: creditsFromTenths(walletTenths),
       };
+      if (hosts.length === 1 && row.personal_credits === 1) wallet.personalCredits = true;
       const expiring = creditExpiring(balance, walletTenths);
       if (expiring) wallet.expiring = expiring;
       return [wallet];

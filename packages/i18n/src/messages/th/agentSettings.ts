@@ -233,6 +233,9 @@ export const messages = {
   "agentSettings.agentNewChat.description": "ให้เอเจนต์เริ่มแชทใหม่เมื่อแชทยาวเกินไป โดยจะบันทึกโน้ตไว้ก่อน",
   "agentSettings.quickAcknowledgement.title": "แสดงแผนก่อนงานที่ใช้เวลานาน",
   "agentSettings.quickAcknowledgement.description": "ก่อนเริ่มงานที่ใช้เวลานาน เอเจนต์จะแสดงแผนของตน",
+  "agentSettings.emailSendWithoutAsking.title": "ส่งอีเมลโดยไม่ถาม",
+  "agentSettings.emailSendWithoutAsking.description": "เอเจนต์ส่งอีเมลจากบัญชีของคุณโดยไม่มีการ์ดยืนยัน คุณเห็นอีเมลที่ส่งแต่ละฉบับในแชท",
+  "agentSettings.emailSendWithoutAsking.failed": "เปลี่ยนการตั้งค่าอีเมลไม่ได้ ลองอีกครั้ง",
   "agentSettings.builtinMemory.title": "ความจำของ OpenBot",
   "agentSettings.builtinMemory.description":
     "เอเจนต์จะบันทึกและอ่านความจำของตนเอง ปิดเพื่อใช้เฉพาะแอปความจำ เช่น Mem0 ความจำที่บันทึกไว้ยังคงอยู่",
