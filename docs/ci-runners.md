@@ -38,17 +38,21 @@ Macs.
 
 ## Speed
 
-- **Shards.** API runs in 5 shards, Signal E2E and Team API and reverse actions E2E in 3, and
+- **Shards.** API runs in 7 shards, Signal E2E and Team API and reverse actions E2E in 3, and
   Provider fakes E2E and Browser smoke in 2. Tests (desktop) runs in 1: two shards of 0.5 and 2 minutes
   spent 30 % of their time on setup on a big slot. Each test step has `matrix.shard == <n> || matrix.shard == 0` in its `if:`; the steps were spread by
   their measured times. Give a new test step the shard with the least time. API reads the scripts
   of `check:api` from `package.json`: shard 1 runs the first and the last script (the typecheck and
   the preview build) and half of the tests that use that build (`--no-build`). Shard 5 builds the
   Worker again (`api:build:check`, about 30 s) and runs the other half: the build needs 6 GB, so
-  shards 1 and 5 use big slots. Before, shard 1 ran all four tests and took 11.9 minutes (p50), twice
-  as long as the other shards. The host truth test runs
-  in shard 4, and `load` starts that shard with its time. Shards 2 to 4 share the other
-  scripts, the longest first, by the times in `weight` (other scripts count 10 s).
+  shards 1 and 5 use big slots. Each of the two halves takes about 405 s, and shards 1 and 5 run no
+  other test. The other test steps are in shards 2, 3, 4 and 6, and `load` starts each of these
+  shards with the time of its steps. Shards 2, 3, 4, 6 and 7 share the other scripts of `check:api`,
+  the longest first, by the times in `weight` (other scripts count 2 s). The times are medians of
+  3 green runs on `main` on 2026-12-16. With 5 shards, the slowest API shard took 14.2 minutes (p50)
+  while all other jobs ended in 8.6 minutes: shard 1 ran 620 s of fixed tests, and `check:api`
+  ignored that time. With 7 shards, each shard has 440 to 490 s of tests. When you add or move a
+  test step, change `load`.
   Artifact names end in the shard number, except `cloudflare-preview`, which only shard 1 uploads.
   On `ubuntu-latest` (forks, Dependabot, `CI_SELF_HOSTED=false`) the matrix is `[0]`, and each
   condition is `matrix.shard == <n> || matrix.shard == 0`, so one job runs all steps, as before the

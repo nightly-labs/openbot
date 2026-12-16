@@ -169,7 +169,7 @@ jobs:
           flags="$(jq -r '[.code, .docs, .desktop, .api, .remote, .storybook, .schema, .surfaces, .mobile_sync] | join(",")' <<<"$LANES")"
           tree="$(git rev-parse 'HEAD^2^{tree}')"
           declare -A lane=([check]=tree [browser]=code [tests-desktop]=code [signal-e2e]=code [team-api-routes-e2e]=code [reverse-actions-e2e]=code [provider-fakes-e2e]=code [surfaces]=code [mobile-runtime]=code [api]=code [storybook]=code)
-          declare -A shards=([check]=1 [browser]=2 [tests-desktop]=1 [signal-e2e]=3 [team-api-routes-e2e]=1 [reverse-actions-e2e]=3 [provider-fakes-e2e]=2 [surfaces]=1 [mobile-runtime]=1 [api]=5 [storybook]=1)
+          declare -A shards=([check]=1 [browser]=2 [tests-desktop]=1 [signal-e2e]=3 [team-api-routes-e2e]=1 [reverse-actions-e2e]=3 [provider-fakes-e2e]=2 [surfaces]=1 [mobile-runtime]=1 [api]=7 [storybook]=1)
           keys='{}'
           passed='[]'
           for job in "${!lane[@]}"; do
@@ -2133,7 +2133,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '[1, 2, 3, 4, 5]' || '[0]') }}
+        shard: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '[1, 2, 3, 4, 5, 6, 7]' || '[0]') }}
     permissions:
       contents: read
     steps:
@@ -2172,17 +2172,18 @@ jobs:
           [ "${#scripts[@]}" -gt 2 ]
           [ "${#scripts[@]}" -eq "${#parts[@]}" ]
           last=$((${#scripts[@]} - 1))
-          declare -A weight=([test:smtp-stall]=116 [test:d1-replica-reads-all]=70 [test:access-token-revoke]=70 [test:session-read-cuts]=45 [test:host-live]=56 [test:host-state-sessions]=42 [test:d1-write-cuts]=40 [test:account-live]=40 [test:host-list-copy]=90 [test:sign-in-code-format]=37 [test:session-idle-expiry]=36 [test:host-state-object]=33 [test:uploaded-content]=31)
-          declare -A load=([2]=0 [3]=0 [4]=39)
+          declare -A weight=([test:smtp-stall]=129 [test:host-list-copy]=120 [test:d1-replica-reads-all]=112 [test:session-feed-shared]=88 [test:access-token-revoke]=78 [test:session-read-cuts]=75 [test:host-live]=64 [test:host-state-sessions]=63 [test:account-live]=59 [test:membership-truth]=55 [test:extension-sign-in-list]=52 [test:d1-write-cuts]=50 [test:session-idle-expiry]=50 [test:sign-in-code-format]=50 [test:host-state-object]=47 [test:hosted-server-d1-cuts]=44 [test:wallet-token-reads]=43 [test:catalog-site-reads]=43 [test:outbox-cuts]=41 [test:uploaded-content]=41 [test:session-ticket-replica]=26 [test:api]=13 [test:vies-check]=6 [test:apns-failure-log]=6 [test:worker-isolate-reuse]=5 [test:github-installation-tokens]=5)
+          shards=(2 3 4 6 7)
+          declare -A load=([2]=336 [3]=278 [4]=231 [6]=172 [7]=0)
           mine=()
           while read -r cost name; do
-            best=2
-            for shard in 3 4; do
+            best=${shards[0]}
+            for shard in "${shards[@]:1}"; do
               if [ "${load[$shard]}" -lt "${load[$best]}" ]; then best=$shard; fi
             done
             load[$best]=$((load[$best] + cost))
             if [ "$best" -eq "$SHARD" ]; then mine+=("$name"); fi
-          done < <(for i in $(seq 1 $((last - 1))); do echo "${weight[${scripts[$i]}]:-10} ${scripts[$i]}"; done | sort -k1,1nr -k2,2)
+          done < <(for i in $(seq 1 $((last - 1))); do echo "${weight[${scripts[$i]}]:-2} ${scripts[$i]}"; done | sort -k1,1nr -k2,2)
           if [ "$SHARD" -eq 1 ]; then mine=("${scripts[0]}" "${scripts[$last]}"); fi
           if [ "$SHARD" -eq 5 ]; then mine=("${scripts[$last]}"); fi
           if [ "$SHARD" -eq 0 ]; then mine=("${scripts[@]}"); fi
@@ -2202,18 +2203,18 @@ jobs:
           retention-days: 3
 
       - name: Run the account Worker cost E2E test
-        if: matrix.shard == 1 || matrix.shard == 0
+        if: matrix.shard == 5 || matrix.shard == 0
         run: bun run test:worker-cost
 
       - name: Run the account session revoke sweep E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:host-d1-account-revoke-sweep
 
       - name: Run the revocation latency E2E test
-        if: ${{ (!cancelled() && needs.detect.outputs.remote != 'true') && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled() && needs.detect.outputs.remote != 'true') && (matrix.shard == 6 || matrix.shard == 0) }}
         run: bun run test:revocation-latency
       - name: Upload the revocation latency report
-        if: ${{ (!cancelled() && needs.detect.outputs.remote != 'true') && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled() && needs.detect.outputs.remote != 'true') && (matrix.shard == 6 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: revocation-latency-report
@@ -2221,10 +2222,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Run the auth event push E2E test
-        if: ${{ (!cancelled() && needs.detect.outputs.remote != 'true') && (matrix.shard == 4 || matrix.shard == 0) }}
+        if: ${{ (!cancelled() && needs.detect.outputs.remote != 'true') && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:auth-event-push
       - name: Upload the auth event push report
-        if: ${{ (!cancelled() && needs.detect.outputs.remote != 'true') && (matrix.shard == 4 || matrix.shard == 0) }}
+        if: ${{ (!cancelled() && needs.detect.outputs.remote != 'true') && (matrix.shard == 3 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: auth-event-push-report
@@ -2233,7 +2234,7 @@ jobs:
           retention-days: 7
 
       - name: Upload the account Worker cost report
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 5 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: worker-cost-report
@@ -2242,10 +2243,10 @@ jobs:
           retention-days: 7
 
       - name: Run the host truth shadow E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 4 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 6 || matrix.shard == 0) }}
         run: bun run test:host-truth-shadow
       - name: Upload the host truth shadow report
-        if: ${{ (!cancelled()) && (matrix.shard == 4 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 6 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: host-truth-shadow-report
@@ -2254,10 +2255,10 @@ jobs:
           retention-days: 7
 
       - name: Run the ticket truth E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 4 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 6 || matrix.shard == 0) }}
         run: bun run test:ticket-truth
       - name: Upload the ticket truth report
-        if: ${{ (!cancelled()) && (matrix.shard == 4 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 6 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ticket-truth-report
@@ -2278,10 +2279,10 @@ jobs:
           retention-days: 7
 
       - name: Run the D1 split state cache E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:d1-split-state-cache
       - name: Upload the D1 split state cache report
-        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: d1-split-state-cache-report
@@ -2290,10 +2291,10 @@ jobs:
           retention-days: 7
 
       - name: Run the host truth source E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 4 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 6 || matrix.shard == 0) }}
         run: bun run test:host-truth-source
       - name: Upload the host truth source report
-        if: ${{ (!cancelled()) && (matrix.shard == 4 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 6 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: host-truth-source-report
@@ -2302,10 +2303,10 @@ jobs:
           retention-days: 7
 
       - name: Run the truth add-back cuts E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 4 || matrix.shard == 0) }}
         run: bun run test:truth-add-back-cuts
       - name: Upload the truth add-back cuts report
-        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 4 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: truth-add-back-cuts-report
@@ -2326,10 +2327,10 @@ jobs:
           retention-days: 7
 
       - name: Run the apps D1 dual write E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 5 || matrix.shard == 0) }}
         run: bun run test:apps-d1-dual-write
       - name: Upload the apps D1 dual write report
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 5 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: apps-d1-dual-write-report
@@ -2338,10 +2339,10 @@ jobs:
           retention-days: 7
 
       - name: Run the host D1 capture E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:host-d1-capture
       - name: Upload the host D1 capture report
-        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: host-d1-capture-report
@@ -2349,10 +2350,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Run the host D1 capture writes E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:host-d1-capture-writes
       - name: Upload the host D1 capture writes report
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: host-d1-capture-writes-report
@@ -2360,10 +2361,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Run the host D1 auth event outbox E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:host-d1-auth-event-outbox
       - name: Upload the host D1 auth event outbox report
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: host-d1-auth-event-outbox-report
@@ -2371,10 +2372,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Run the host D1 ordered writes E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:host-d1-ordered-writes
       - name: Upload the host D1 ordered writes report
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: host-d1-ordered-writes-report
@@ -2382,10 +2383,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Run the host D1 truth copy order E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:host-d1-truth-copy-order
       - name: Upload the host D1 truth copy order report
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: host-d1-truth-copy-order-report
@@ -2393,10 +2394,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Run the host D1 mobile revoke order E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:host-d1-mobile-revoke-order
       - name: Upload the host D1 mobile revoke order report
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: host-d1-mobile-revoke-order-report
@@ -2404,10 +2405,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Run the host D1 main guard E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:host-d1-main-guard
       - name: Upload the host D1 main guard report
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: host-d1-main-guard-report
@@ -2415,10 +2416,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Run the host D1 bookmarks E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:host-d1-bookmarks
       - name: Upload the host D1 bookmarks report
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: host-d1-bookmarks-report
@@ -2426,10 +2427,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Run the host D1 statements E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:host-d1-statements
       - name: Upload the host D1 statements report
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: host-d1-statements-report
@@ -2437,10 +2438,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Run the host D1 write stale reads E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:host-d1-write-stale-reads
       - name: Upload the host D1 write stale reads report
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: host-d1-write-stale-reads-report
@@ -2448,10 +2449,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Run the host D1 write host writes E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:host-d1-write-host-writes
       - name: Upload the host D1 write host writes report
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: host-d1-write-host-writes-report
@@ -2459,10 +2460,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Run the host D1 write host reads E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:host-d1-write-host-reads
       - name: Upload the host D1 write host reads report
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: host-d1-write-host-reads-report
@@ -2470,10 +2471,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Run the host D1 write outer wiring E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:host-d1-write-outer-wiring
       - name: Upload the host D1 write outer wiring report
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: host-d1-write-outer-wiring-report
@@ -2481,10 +2482,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Run the host D1 write RemoteControlPlane wiring E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:host-d1-write-rcp-wiring
       - name: Upload the host D1 write RemoteControlPlane wiring report
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: host-d1-write-rcp-wiring-report
@@ -2504,11 +2505,11 @@ jobs:
           retention-days: 7
 
       - name: Run the Live Activity send window E2E test
-        if: ${{ (!cancelled() && needs.detect.outputs.mobile_sync != 'true' && needs.detect.outputs.desktop != 'true') && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled() && needs.detect.outputs.mobile_sync != 'true' && needs.detect.outputs.desktop != 'true') && (matrix.shard == 4 || matrix.shard == 0) }}
         run: bun run test:live-activity-send-window
 
       - name: Upload the Live Activity send window report
-        if: ${{ (!cancelled() && needs.detect.outputs.mobile_sync != 'true' && needs.detect.outputs.desktop != 'true') && (matrix.shard == 1 || matrix.shard == 0) }}
+        if: ${{ (!cancelled() && needs.detect.outputs.mobile_sync != 'true' && needs.detect.outputs.desktop != 'true') && (matrix.shard == 4 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: live-activity-send-window-report-api
@@ -2543,11 +2544,11 @@ jobs:
           retention-days: 7
 
       - name: Run the billing object E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 5 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:billing-object
 
       - name: Upload the billing object report
-        if: ${{ (!cancelled()) && (matrix.shard == 5 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: billing-object-report
@@ -2569,11 +2570,11 @@ jobs:
           retention-days: 7
 
       - name: Run the sign-in D1 E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 5 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:signin-d1
 
       - name: Upload the sign-in D1 report
-        if: ${{ (!cancelled()) && (matrix.shard == 5 || matrix.shard == 0) }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: signin-d1-report
