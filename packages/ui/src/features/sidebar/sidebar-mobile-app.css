@@ -587,3 +587,20 @@
     width: auto;
   }
 }
+
+@container sidebar-card (width < 140px) {
+  .sidebar-mobile-app-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .sidebar-mobile-app-header > .sidebar-mobile-app-icon,
+  .sidebar-mobile-app-platforms .sidebar-mobile-app-platform-logo,
+  .sidebar-community-actions > .ui-button:first-child > .sidebar-community-mark {
+    display: none;
+  }
+
+  .sidebar-mobile-app-platforms > .ui-button,
+  .sidebar-community-actions > .ui-button:first-child {
+    padding-inline: var(--openbot-space-2);
+  }
+}
