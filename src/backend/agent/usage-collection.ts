@@ -159,7 +159,8 @@ export function collectProviderUsage(
     });
     return;
   }
-  const sessionCost = session.provider === "pi" || isKeyOnlyProvider(session.provider);
+  const sessionCost =
+    session.provider === "pi" || session.provider === "mistral" || isKeyOnlyProvider(session.provider);
   const reportedCost = sessionCost && isDynamicRecord(params) ? cost(params.cost) : null;
   usage.record({
     agentId: agent.id,
