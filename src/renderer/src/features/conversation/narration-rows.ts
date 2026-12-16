@@ -9,7 +9,7 @@ import {
 } from "@openbot/contracts/conversation-narration";
 import type { AgentMessage } from "@openbot/ui/data";
 import { formatMessageTime } from "../../app-message-projection";
-import { liftedVisualIds, type TurnAnswer, turnAnswers } from "./turn-steps";
+import { liftedVisualIds, sameList, type TurnAnswer, turnAnswers } from "./turn-steps";
 
 export type NarrationItemFilter = (
   item: NarrationItem,
@@ -30,11 +30,84 @@ export const chatProgressOrVisualUpdate: NarrationItemFilter = (item, provider, 
   isChatProgressItemId(item.id, provider, asidesWithLaterNote) ||
   visualUpdate(item, provider, lifted, asidesWithLaterNote);
 
+interface NarrationInputs {
+  readonly items: readonly string[];
+  readonly itemIds: readonly (string | undefined)[];
+  readonly itemCreatedAt: readonly (string | undefined)[];
+  readonly itemStreaming: readonly (boolean | undefined)[];
+  readonly turnId: string | undefined;
+  readonly senderAgentId: string | undefined;
+  readonly time: string;
+  readonly animate: boolean | undefined;
+  readonly provider: AgentProviderRef | undefined;
+  readonly shownItem: NarrationItemFilter;
+  readonly answerTexts: readonly string[];
+  readonly answerAt: string | undefined;
+}
+
+const knownNarration = new WeakMap<AgentMessage, { inputs: NarrationInputs; rows: AgentMessage[] }>();
+
+function narrationInputs(
+  thinking: AgentMessage,
+  provider: AgentProviderRef | undefined,
+  shownItem: NarrationItemFilter,
+  answer: TurnAnswer | undefined,
+): NarrationInputs {
+  const items = thinking.items ?? [];
+  return {
+    items: [...items],
+    itemIds: items.map((_, index) => thinking.itemIds?.[index]),
+    itemCreatedAt: items.map((_, index) => thinking.itemCreatedAt?.[index]),
+    itemStreaming: items.map((_, index) => thinking.itemStreaming?.[index]),
+    turnId: thinking.turnId,
+    senderAgentId: thinking.senderAgentId,
+    time: thinking.time,
+    animate: thinking.animate,
+    provider,
+    shownItem,
+    answerTexts: [...(answer?.texts ?? [])],
+    answerAt: answer?.at,
+  };
+}
+
+function sameNarrationInputs(left: NarrationInputs, right: NarrationInputs): boolean {
+  return (
+    left.turnId === right.turnId &&
+    left.senderAgentId === right.senderAgentId &&
+    left.time === right.time &&
+    left.animate === right.animate &&
+    left.provider === right.provider &&
+    left.shownItem === right.shownItem &&
+    left.answerAt === right.answerAt &&
+    sameList(left.items, right.items) &&
+    sameList(left.itemIds, right.itemIds) &&
+    sameList(left.itemCreatedAt, right.itemCreatedAt) &&
+    sameList(left.itemStreaming, right.itemStreaming) &&
+    sameList(left.answerTexts, right.answerTexts)
+  );
+}
+
 export function narrationRows(
   thinking: AgentMessage,
   provider: AgentProviderRef | undefined,
   shownItem: NarrationItemFilter = progressNote,
   answers?: ReadonlyMap<string, TurnAnswer>,
+): AgentMessage[] {
+  if (answers === undefined) return freshNarrationRows(thinking, provider, shownItem, answers);
+  const answer = thinking.turnId === undefined ? undefined : answers.get(thinking.turnId);
+  const inputs = narrationInputs(thinking, provider, shownItem, answer);
+  const known = knownNarration.get(thinking);
+  if (known && sameNarrationInputs(known.inputs, inputs)) return known.rows;
+  const rows = freshNarrationRows(thinking, provider, shownItem, answers);
+  knownNarration.set(thinking, { inputs, rows });
+  return rows;
+}
+
+function freshNarrationRows(
+  thinking: AgentMessage,
+  provider: AgentProviderRef | undefined,
+  shownItem: NarrationItemFilter,
+  answers: ReadonlyMap<string, TurnAnswer> | undefined,
 ): AgentMessage[] {
   const items = thinking.items ?? [];
   const rows: AgentMessage[] = [];
