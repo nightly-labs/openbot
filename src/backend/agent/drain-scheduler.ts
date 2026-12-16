@@ -7,6 +7,7 @@ import {
   type AgentSummary,
   CHANNEL_RESUME_ITEM_TYPE,
   type ConversationMessage,
+  REACTION_ANSWER_ITEM_TYPE,
 } from "@openbot/contracts/ipc";
 import type { ClientComputerInfo } from "@openbot/contracts/team-protocol/client-computer-v1";
 import { isFixedSourceText, matchingSourceKeys, sourceText } from "@openbot/i18n/source";
@@ -1200,10 +1201,11 @@ export class DrainScheduler {
               }
             : this.#mailbox.isWelcomeDelivery(item.id)
               ? { itemType: AGENT_WELCOME_ITEM_TYPE }
-              : // The continuation of a channel request is not a new message from the person (#8812).
-                channelDelivery && this.#channels?.resumesAfterSubtasks(item.id)
-                ? { itemType: CHANNEL_RESUME_ITEM_TYPE }
-                : {}),
+              : this.#mailbox.isReactionAnswerDelivery(item.id)
+                ? { itemType: REACTION_ANSWER_ITEM_TYPE }
+                : channelDelivery && this.#channels?.resumesAfterSubtasks(item.id)
+                  ? { itemType: CHANNEL_RESUME_ITEM_TYPE }
+                  : {}),
           ...(item.sender.kind === "routine"
             ? {
                 itemType: "routine",

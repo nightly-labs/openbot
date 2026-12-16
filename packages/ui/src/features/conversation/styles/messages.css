@@ -630,7 +630,7 @@
 }
 
 .message-entry:has(.message-reaction-anchor) > .ui-message-content {
-  padding-bottom: var(--openbot-space-3);
+  padding-bottom: var(--openbot-space-6);
 }
 
 .message-reaction-anchor .message-reaction-pill {

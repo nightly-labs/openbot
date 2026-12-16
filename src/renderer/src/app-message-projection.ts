@@ -22,6 +22,7 @@ import {
   mcpSignInEvent,
   modelSwitchReason,
   parseConversationPlanText,
+  REACTION_ANSWER_ITEM_TYPE,
   replacedConversationPlans,
   routineConversationEvent,
   routineRunConversationEvent,
@@ -204,7 +205,12 @@ export function toAgentMessages(
     if ((message.delivery?.status === "queued" || message.delivery?.status === "cancelled") && !message.routine) {
       continue;
     }
-    if (message.itemType === AGENT_WELCOME_ITEM_TYPE || message.itemType === CHANNEL_RESUME_ITEM_TYPE) continue;
+    if (
+      message.itemType === AGENT_WELCOME_ITEM_TYPE ||
+      message.itemType === CHANNEL_RESUME_ITEM_TYPE ||
+      message.itemType === REACTION_ANSWER_ITEM_TYPE
+    )
+      continue;
     if (message.author !== "assistant" || message.itemType !== "commentary") {
       result.push(convert(message, index));
       continue;
