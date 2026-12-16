@@ -754,6 +754,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   readonly #historyReplays = new Map<string, HistoryReplay>();
   readonly #backgroundReplays = new Map<string, SessionUpdate[]>();
   readonly #openingTurns = new Map<string, number>();
+  readonly #processWideTurnReleases = new WeakMap<AcpTurn, () => void>();
+  #processWideTurnQueue: Promise<void> = Promise.resolve();
   #privateSession: { connection: ClientSideConnection; sessionId: string } | null = null;
   readonly #discardedSessions = new Set<string>();
   #privateAnswer: string[] | null = null;
@@ -1816,12 +1818,16 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   #initializeConnection(
     connection: ClientSideConnection,
   ): Effect.Effect<InitializeResponse, ProviderClientOperationError> {
+    const flavorCapabilities = {
+      ...OPENBOT_ACP_CLIENT_CAPABILITIES,
+      ...this.#flavor.clientCapabilities,
+    };
     const capabilities = this.options.promptSuggestions?.()
       ? {
-          ...OPENBOT_ACP_CLIENT_CAPABILITIES,
-          session: { ...OPENBOT_ACP_CLIENT_CAPABILITIES.session, promptSuggestions: {} },
+          ...flavorCapabilities,
+          session: { ...flavorCapabilities.session, promptSuggestions: {} },
         }
-      : OPENBOT_ACP_CLIENT_CAPABILITIES;
+      : flavorCapabilities;
     return providerCall(() =>
       connection.initialize({
         protocolVersion: 1,
@@ -2904,10 +2910,43 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     );
   });
 
+  #acquireProcessWideTurn(): Effect.Effect<() => void> {
+    return Effect.suspend(() => {
+      const previous = this.#processWideTurnQueue;
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      this.#processWideTurnQueue = previous.then(() => held);
+      return Effect.promise(() => previous).pipe(
+        Effect.as(release),
+        Effect.onExit((exit) => (Exit.isSuccess(exit) ? Effect.void : Effect.sync(release))),
+      );
+    });
+  }
+
   readonly #prepareTurn = Effect.fn("AcpAgentClient.prepareTurn")(function* (
     this: AcpAgentClient,
     threadId: string,
     params: unknown,
+  ): Effect.fn.Return<{ turn: { id: string; status: string }; turnId?: string }, ProviderClientOperationError> {
+    if (!this.#flavor.processWideModel) return yield* this.#prepareTurnBody(threadId, params);
+    const release = yield* this.#acquireProcessWideTurn();
+    const gate = { release, transferred: false };
+    return yield* this.#prepareTurnBody(threadId, params, gate).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          if (!gate.transferred) release();
+        }),
+      ),
+    );
+  });
+
+  readonly #prepareTurnBody = Effect.fn("AcpAgentClient.prepareTurnBody")(function* (
+    this: AcpAgentClient,
+    threadId: string,
+    params: unknown,
+    processWideGate?: { release: () => void; transferred: boolean },
   ): Effect.fn.Return<{ turn: { id: string; status: string }; turnId?: string }, ProviderClientOperationError> {
     yield* this.#threads.wake(threadId).pipe(toProviderClientOperationError);
     for (;;) {
@@ -2960,6 +2999,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       startImmediately: true,
     });
     yield* Effect.forkIn(this.#watchStall(thread, turn), this.#scope);
+    if (processWideGate) {
+      processWideGate.transferred = true;
+      this.#processWideTurnReleases.set(turn, processWideGate.release);
+    }
     return { turn: { id: turn.id, status: "inProgress" } };
   });
 
@@ -5270,6 +5313,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     error: unknown,
   ) {
     if (thread.activeTurn !== turn || turn.completing) return;
+    const processWideRelease = this.#processWideTurnReleases.get(turn);
+    if (processWideRelease) {
+      this.#processWideTurnReleases.delete(turn);
+      processWideRelease();
+    }
     this.#releaseBeforeWakeEcho(thread, turn);
     this.#releaseHeldToolFailures(thread, turn);
     this.#forgetUnshownTools(turn);

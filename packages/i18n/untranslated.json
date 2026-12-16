@@ -3257,6 +3257,7 @@
   "marketplace.agentUpdate.others": ["ar", "de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
   "marketplace.agentUpdate.replace": ["ar", "de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
   "marketplace.agentUpdate.title": ["ar", "de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
+  "mobile.agent.runtime.fast": ["th"],
   "mobile.auth.email.error.inviteCode": [
     "ar",
     "de",
