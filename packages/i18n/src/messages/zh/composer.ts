@@ -185,6 +185,7 @@ export const messages = {
   "composer.compaction.estimated": "预计进度",
   "composer.context.noAuto": "此助手不会压缩其上下文。",
   "composer.context.lastCompaction": "上次压缩：{before} → {after} 个词元",
+  "composer.context.newChatHint": "新任务请开启新聊天。助手会重新开始，而不是从摘要继续。",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
   "composer.newChat.action": "新聊天",
   "composer.context.compact": "马上压缩",
