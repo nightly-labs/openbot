@@ -207,6 +207,7 @@ import {
 } from "./browser-tools";
 import { pageHoldsUnsentText, watchUserEdits } from "./browser-unsent-text";
 import { runCauseEffect } from "./effect-boundary";
+import type { HostProcessLimit } from "./host-memory";
 import {
   BROWSER_VALUE_MORE,
   BROWSER_VALUE_TEXT_LIMIT,
@@ -365,6 +366,10 @@ function proxyErrorInText(text: string): BrowserProxyFailure | undefined {
   if (name !== undefined) return PROXY_ERRORS.get(`net::${name}`);
   const code = chromiumErrorCode(text);
   return code === undefined ? undefined : PROXY_ERROR_CODES.get(code);
+}
+
+function processLimitText(limit: number, detail: string): string {
+  return sourceText("error.backend.browserProcessLimit", { limit, detail });
 }
 
 function certificateLoadFailure(failure: BrowserOperationError): BrowserOperationError {
@@ -680,6 +685,8 @@ export class BrowserHost {
   readonly #idleMemoryLow: Effect.Effect<boolean>;
   readonly #memoryCritical: () => boolean;
   readonly #tabLimit: () => number;
+  readonly #processLimit: HostProcessLimit | null;
+  #launchProcessLimit: number | null = null;
   readonly #idleTabSweep: NodeJS.Timeout;
   #pageChangeTimer: NodeJS.Timeout | null = null;
   #pageChangePending = false;
@@ -704,6 +711,7 @@ export class BrowserHost {
       idleMemoryLow?: Effect.Effect<boolean>;
       memoryCritical?: () => boolean;
       tabLimit?: () => number;
+      processLimit?: HostProcessLimit;
       browserProfile?: (agentId: string) => AgentBrowserProfile;
       profileExists?: (profileId: string) => boolean;
       agentChat?: (threadId: string) => BrowserAgentChat | null;
@@ -745,6 +753,7 @@ export class BrowserHost {
     this.#idleMemoryLow = options.idleMemoryLow ?? Effect.sync(this.#memoryLow);
     this.#memoryCritical = options.memoryCritical ?? (() => false);
     this.#tabLimit = options.tabLimit ?? (() => INPUT_LIMITS.browserTabs);
+    this.#processLimit = options.processLimit ?? null;
     this.#awakeTabGraceMs = options.tabSleep?.awakeGraceMs ?? AWAKE_TAB_GRACE_MS;
     this.#lowMemoryTabSleepMs = options.tabSleep?.lowMemoryMs ?? LOW_MEMORY_TAB_SLEEP_MS;
     this.#idleTabFreezeMs = options.tabSleep?.freezeMs ?? IDLE_TAB_FREEZE_MS;
@@ -1428,9 +1437,12 @@ export class BrowserHost {
             if (proxyFailure !== operationFailure) return yield* proxyFailure;
             const certificateFailure = closeOnFailure ? operationFailure : certificateLoadFailure(operationFailure);
             if (certificateFailure !== operationFailure) return yield* certificateFailure;
-            return yield* browserFailure(
-              new Error(sourceText("error.backend.browserOpenFailed", { url: normalizedUrl, reason: String(error) })),
-            );
+            const openFailed = sourceText("error.backend.browserOpenFailed", {
+              url: normalizedUrl,
+              reason: String(error),
+            });
+            const limit = this.#processLimit?.reachedLimit() ?? this.#launchProcessLimit;
+            return yield* browserFailure(new Error(limit === null ? openFailed : processLimitText(limit, openFailed)));
           }),
         ),
       );
@@ -3227,7 +3239,16 @@ export class BrowserHost {
           },
         });
         const crashKept = run.status === "page_crashed" && this.#tabs.get(tabId)?.pendingRestore === undefined;
-        let result: BrowserScriptResult = crashKept ? { ...run, error: BROWSER_PAGE_CRASH_KEPT } : run;
+        let result: BrowserScriptResult =
+          run.status === "page_crashed"
+            ? {
+                ...run,
+                error: this.#crashText(
+                  this.#tabs.get(tabId),
+                  crashKept ? BROWSER_PAGE_CRASH_KEPT : BROWSER_PAGE_CRASH_RELOADED,
+                ),
+              }
+            : run;
         let snapshot: BrowserSnapshot | undefined;
         let snapshotError: string | undefined;
         if (
@@ -4153,6 +4174,7 @@ export class BrowserHost {
     tabSession?: BrowserTabSession,
   ): BrowserHostTab {
     if (this.#destroying) throw new Error("BrowserHost is shutting down.");
+    this.#processLimit?.markStart();
     const view = this.#createView(
       popupOptions,
       this.#tabSession({
@@ -4465,6 +4487,7 @@ export class BrowserHost {
       callback(signIn.username, signIn.password);
     });
     contents.on("did-navigate", () => {
+      this.#launchProcessLimit = null;
       proxySignIns = 0;
       this.#proxySignInRefused.delete(tab);
       delete tab.httpSignInAnswer;
@@ -4635,6 +4658,10 @@ export class BrowserHost {
       if (tab.closing || tab.contents !== contents || contents.isDestroyed() || details.reason === "clean-exit") return;
       if (tab.endingSilentPage) return;
       tab.crashes = (tab.crashes ?? 0) + 1;
+      const launchFailed = details.reason === "launch-failed";
+      const reachedLimit = this.#processLimit?.reachedLimit() ?? null;
+      if (launchFailed && reachedLimit !== null) this.#launchProcessLimit = reachedLimit;
+      tab.crashProcessLimit = reachedLimit ?? (launchFailed ? this.#launchProcessLimit : null);
       if (tab.secret) return;
       const reload =
         (tab.ownerThreadId !== null || tab.ownerAgentId !== null) &&
@@ -4645,7 +4672,7 @@ export class BrowserHost {
       tab.diagnostics.add({
         kind: "load",
         level: "error",
-        message: reload ? BROWSER_PAGE_CRASH_RELOADED : BROWSER_PAGE_CRASH_KEPT,
+        message: this.#crashText(tab, reload ? BROWSER_PAGE_CRASH_RELOADED : BROWSER_PAGE_CRASH_KEPT),
       });
       if (reload) tab.pendingRestore = () => reloadCrashedPage(tab);
       this.#emitChanged();
@@ -4668,6 +4695,7 @@ export class BrowserHost {
     };
     contents.on("did-start-navigation", (details) => {
       if (!details.isMainFrame || details.isSameDocument) return;
+      this.#processLimit?.markStart();
       focusPageAtCommit = tab.focusOnCommit === true;
       focusedBeforeCommit = focusPageAtCommit ? null : this.#focusedContentsOutsideTabs();
       tab.focusOnCommit = false;
@@ -5145,6 +5173,11 @@ export class BrowserHost {
     }
   }
 
+  #crashText(tab: BrowserHostTab | undefined, text: string): string {
+    const limit = tab?.crashProcessLimit ?? null;
+    return limit === null ? text : processLimitText(limit, text);
+  }
+
   #rendererGone(tabId: string): Effect.Effect<BrowserStepOutcome> {
     return Effect.callback<BrowserStepOutcome>((resume) => {
       const contents = this.#tabs.get(tabId)?.contents;
@@ -5165,9 +5198,12 @@ export class BrowserHost {
         Effect.fail(
           browserFailure(
             new Error(
-              this.#tabs.get(tabId)?.pendingRestore === undefined
-                ? BROWSER_PAGE_CRASH_KEPT
-                : BROWSER_PAGE_CRASH_RELOADED,
+              this.#crashText(
+                this.#tabs.get(tabId),
+                this.#tabs.get(tabId)?.pendingRestore === undefined
+                  ? BROWSER_PAGE_CRASH_KEPT
+                  : BROWSER_PAGE_CRASH_RELOADED,
+              ),
             ),
           ),
         ),

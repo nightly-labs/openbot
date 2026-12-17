@@ -543,6 +543,8 @@ export const messages = defineMessages("error.backend", {
     "This server is low on memory, so the browser cannot open another tab. Close a tab, or wait for other agents to finish.",
   "error.backend.browserNoMemory":
     "This server is almost out of memory, so the browser cannot open a tab now. Wait for other agents to finish, then try again.",
+  "error.backend.browserProcessLimit":
+    "The browser could not run this page, probably because this server reached its limit of {limit} processes and threads. Ask the owner of the server to raise that limit, for example the process limit of its container, and then restart OpenBot. {detail}",
   "error.backend.browserOpenFailed": "Unable to open {url}: {reason}",
   "error.backend.popupSecureInput":
     "Popups are blocked during secure input. Finish or cancel secure input, then retry from the page.",

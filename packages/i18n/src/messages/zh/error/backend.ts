@@ -466,6 +466,8 @@ export const messages = {
   "error.backend.browserLowMemory":
     "该服务器内存不足，因此浏览器无法再打开标签页。请关闭一个标签页，或等其他助手完成。",
   "error.backend.browserNoMemory": "该服务器内存几乎耗尽，浏览器现在无法打开标签页。请等其他助手结束后再试。",
+  "error.backend.browserProcessLimit":
+    "浏览器无法运行此页面，可能是因为该服务器已达到 {limit} 个进程和线程的上限。请让服务器所有者提高此上限，例如其容器的进程上限，然后重启 OpenBot。{detail}",
   "error.backend.browserOpenFailed": "打不开 {url}：{reason}",
   "error.backend.popupSecureInput": "安全输入期间会阻止弹出窗口。请完成或取消安全输入，然后在页面上重试。",
   "error.backend.popupUnsupportedType": "不支持此类弹出窗口。请使用页面上的普通链接或登录按钮。",
