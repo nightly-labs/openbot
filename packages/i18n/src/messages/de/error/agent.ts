@@ -96,6 +96,8 @@ export const messages = {
     "Das Modell „{model}“ unterstützt den Denkaufwand „{effort}“ nicht. Unterstützte Stufen: {efforts}.",
   "error.agent.reasoningEffortNotConfigurable":
     "Das Modell „{model}“ hat keine Einstellung für den Denkaufwand. Du kannst ihn deshalb nicht ändern.",
+  "error.agent.reasoningEffortsPending":
+    "OpenBot hat die Denkaufwand-Stufen des Modells „{model}“ noch nicht gelesen. Stelle jetzt nur das Modell ein und stelle den Denkaufwand in einigen Minuten erneut ein.",
   "error.agent.noStartingModelInSettings":
     "{provider} hat kein verfügbares Modell, und kein anderer angemeldeter Anbieter hat eines. Melde dich bei einem Anbieter an oder ändere den Standardanbieter unter Servereinstellungen → Anbieter.",
   "error.agent.noStartingModel":

@@ -86,6 +86,8 @@ export const messages = {
     "“{model}” modeli “{effort}” akıl yürütme çabasını desteklemiyor. Desteklenen çabalar: {efforts}.",
   "error.agent.reasoningEffortNotConfigurable":
     '"{model}" modelinin akıl yürütme eforu ayarı yok, bu yüzden eforunu değiştiremezsiniz.',
+  "error.agent.reasoningEffortsPending":
+    'OpenBot, "{model}" modelinin akıl yürütme eforlarını henüz okumadı. Modeli şimdi efor olmadan ayarlayın, eforu birkaç dakika sonra yeniden ayarlayın.',
   "error.agent.noStartingModelInSettings":
     "{provider} için kullanılabilir model yok ve oturum açılmış diğer sağlayıcılarda da yok. Bir sağlayıcıda oturum açın veya Sunucu ayarları → Sağlayıcılar bölümünden varsayılan sağlayıcıyı değiştirin.",
   "error.agent.noStartingModel":

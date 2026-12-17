@@ -74,6 +74,8 @@ export const messages = {
     "你的模型「{model}」目前不在模型清單中，因此新智慧體無法使用它啟動。請幾秒後重試，或將 provider 和 model 設為 list_models 顯示的模型。",
   "error.agent.reasoningEffortUnsupported": "模型「{model}」不支援「{effort}」推理強度。可用的強度有：{efforts}。",
   "error.agent.reasoningEffortNotConfigurable": "模型「{model}」沒有推理強度設定，因此無法更改其推理強度。",
+  "error.agent.reasoningEffortsPending":
+    "OpenBot 尚未讀取模型「{model}」的推理強度。請先只設置模型、不設定推理強度，幾分鐘後再設定推理強度。",
   "error.agent.noStartingModelInSettings":
     "{provider} 沒有可用的模型，其他已登入的供應商也沒有。請登入一個供應商，或在「伺服器設定 > 供應商」中更改預設供應商。",
   "error.agent.noStartingModel":

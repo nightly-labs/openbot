@@ -73,6 +73,8 @@ export const messages = {
     "โมเดล “{model}” ของคุณไม่อยู่ในรายการโมเดลตอนนี้ เอเจนต์ใหม่จึงเริ่มด้วยโมเดลนี้ไม่ได้ ลองอีกครั้งในอีกไม่กี่วินาที หรือตั้ง provider และ model เป็นโมเดลที่ list_models แสดง",
   "error.agent.reasoningEffortUnsupported": "โมเดล “{model}” ไม่รองรับระดับการใช้เหตุผล “{effort}” ระดับที่รองรับ: {efforts}",
   "error.agent.reasoningEffortNotConfigurable": "โมเดล “{model}” ไม่มีการตั้งค่าระดับการใช้เหตุผล คุณจึงเปลี่ยนระดับไม่ได้",
+  "error.agent.reasoningEffortsPending":
+    "OpenBot ยังไม่ได้อ่านระดับการใช้เหตุผลของโมเดล “{model}” ตั้งค่าโมเดลตอนนี้โดยไม่ระบุระดับ แล้วตั้งค่าระดับอีกครั้งในอีกไม่กี่นาที",
   "error.agent.noStartingModelInSettings":
     "{provider} ไม่มีโมเดลที่ใช้ได้ และไม่มีผู้ให้บริการอื่นที่ลงชื่อเข้าใช้แล้วที่มีโมเดล ลงชื่อเข้าใช้ผู้ให้บริการ หรือเปลี่ยนผู้ให้บริการเริ่มต้นใน การตั้งค่าเซิร์ฟเวอร์ → ผู้ให้บริการ",
   "error.agent.noStartingModel":

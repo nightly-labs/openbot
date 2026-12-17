@@ -88,6 +88,8 @@ export const messages = {
     "O modelo “{model}” não oferece suporte ao esforço de raciocínio “{effort}”. Esforços compatíveis: {efforts}.",
   "error.agent.reasoningEffortNotConfigurable":
     'O modelo "{model}" não tem configuração de esforço de raciocínio, então não é possível alterá-lo.',
+  "error.agent.reasoningEffortsPending":
+    'O OpenBot ainda não leu os níveis de esforço de raciocínio do modelo "{model}". Defina agora o modelo sem esforço e defina o esforço novamente em alguns minutos.',
   "error.agent.noStartingModelInSettings":
     "{provider} não tem nenhum modelo disponível, e nenhum outro provedor conectado tem um. Entre em um provedor ou altere o provedor padrão em Configurações do servidor → Provedores.",
   "error.agent.noStartingModel":

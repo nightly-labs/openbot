@@ -89,6 +89,8 @@ export const messages = {
     "El modelo «{model}» no admite el nivel de razonamiento «{effort}». Niveles admitidos: {efforts}.",
   "error.agent.reasoningEffortNotConfigurable":
     "El modelo «{model}» no tiene ajuste de nivel de razonamiento, así que no puedes cambiarlo.",
+  "error.agent.reasoningEffortsPending":
+    "OpenBot aún no ha leído los niveles de razonamiento del modelo «{model}». Configura ahora el modelo sin nivel y vuelve a configurar el nivel en unos minutos.",
   "error.agent.noStartingModelInSettings":
     "{provider} no tiene ningún modelo disponible, y ningún otro proveedor conectado tiene uno. Inicia sesión en un proveedor o cambia el proveedor predeterminado en Ajustes del servidor → Proveedores.",
   "error.agent.noStartingModel":

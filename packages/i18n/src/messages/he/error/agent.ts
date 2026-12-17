@@ -77,6 +77,8 @@ export const messages = {
   "error.agent.reasoningEffortUnsupported":
     'המודל "{model}" אינו תומך ברמת החשיבה "{effort}". הרמות הנתמכות: {efforts}.',
   "error.agent.reasoningEffortNotConfigurable": 'למודל "{model}" אין הגדרה של רמת חשיבה, ולכן אי אפשר לשנות אותה.',
+  "error.agent.reasoningEffortsPending":
+    'OpenBot עדיין לא קרא את רמות החשיבה של המודל "{model}". יש להגדיר עכשיו את המודל בלי רמה, ולהגדיר את הרמה שוב בעוד כמה דקות.',
   "error.agent.noStartingModelInSettings":
     "אין מודל זמין ב-{provider}, וגם לאף ספק מחובר אחר אין. יש להתחבר לספק, או לשנות את ספק ברירת המחדל בהגדרות השרת ← ספקים.",
   "error.agent.noStartingModel":

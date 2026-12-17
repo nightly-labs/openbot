@@ -133,6 +133,7 @@ export interface AgentModelOption {
   defaultReasoningEffort: AgentReasoningEffort;
   supportedReasoningEfforts: AgentReasoningEffort[];
   reasoningEffortConfigurable?: boolean;
+  reasoningEffortsPending?: boolean;
   fastServiceTier?: string;
   ultrafastServiceTier?: string;
   listing?: AgentModelListing;

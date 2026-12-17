@@ -90,6 +90,8 @@ export const messages = {
     "モデル「{model}」は推論レベル「{effort}」に対応していません。対応している推論レベル: {efforts}。",
   "error.agent.reasoningEffortNotConfigurable":
     "モデル「{model}」には推論レベルの設定がないため、推論レベルを変更できません。",
+  "error.agent.reasoningEffortsPending":
+    "OpenBot はモデル「{model}」の推論レベルをまだ読み取っていません。今は推論レベルなしでモデルだけを設定し、数分後にもう一度推論レベルを設定してください。",
   "error.agent.noStartingModelInSettings":
     "{provider} に使用できるモデルがなく、サインイン済みのほかのプロバイダーにもありません。プロバイダーにサインインするか、サーバー設定 → プロバイダーでデフォルトのプロバイダーを変更してください。",
   "error.agent.noStartingModel":

@@ -84,6 +84,8 @@ export const messages = {
     "Модель «{model}» не поддерживает уровень рассуждений «{effort}». Поддерживаются: {efforts}.",
   "error.agent.reasoningEffortNotConfigurable":
     "У модели «{model}» нет настройки уровня усилий, поэтому его нельзя изменить.",
+  "error.agent.reasoningEffortsPending":
+    "OpenBot ещё не прочитал уровни усилий модели «{model}». Сейчас задайте модель без уровня, а уровень задайте снова через несколько минут.",
   "error.agent.noStartingModelInSettings":
     "У {provider} нет доступных моделей, и у других подключённых провайдеров их тоже нет. Войдите в аккаунт провайдера или измените провайдера по умолчанию в разделе Настройки сервера → Провайдеры.",
   "error.agent.noStartingModel":
