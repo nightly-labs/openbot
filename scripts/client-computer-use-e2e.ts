@@ -107,6 +107,7 @@ async function main() {
       renameComputer: () => Effect.void,
       sharedServerIds: () => (settings.sharing ? [SERVER_ID] : []),
       access: (serverId) => (serverId === SERVER_ID && settings.sharing ? settings.access : null),
+      delegation: () => null,
       computerUseHost: () => settings.hostHasComputerUse,
       serverName: () => "Team VPS",
       post: (_serverId, route, body) =>

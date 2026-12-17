@@ -1721,7 +1721,11 @@ read, write and list files, open links and files in your apps, and take a screen
 display. It is off by default, and you turn it on for each server in Server Settings > General. While
 it is on, the app tells the server a random computer id, the computer's name, its system, your home folder, your shell and
 the approval mode, through the same encrypted connection, when they change and every 30 seconds. Only
-a message that you send yourself can make an agent use your computer. In "Ask each time" mode, the app
+a message that you send yourself can make an agent use your computer, unless you also turn on "Work
+that no person sends" for that server. Then the agents that you choose, or all agents that you can use
+on that server, can also use your computer in routines, in channel tasks and when another agent asks
+them; the app tells the server the list of chosen agent ids or "all". This is off by default, and it
+stops when you turn sharing off. In "Ask each time" mode, the app
 asks you before each action (Deny, Allow, Always allow this agent); "Always allow this agent" lasts until the app quits.
 In "Full access" mode, the app does not ask, so the people who control the server can control this
 computer. What an action returns goes to your server and to the model provider of the agent: command

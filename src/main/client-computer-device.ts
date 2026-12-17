@@ -106,7 +106,10 @@ export function electronComputerDevice(options: ClientComputerDeviceOptions): Cl
       const { response } = await options.dialog.showMessageBox({
         type: "question",
         title: t("server.computer.approve.title"),
-        message: t("server.computer.approve.message", { agent: request.agentName, server: request.serverName }),
+        message: t(request.delegated ? "server.computer.approve.delegatedMessage" : "server.computer.approve.message", {
+          agent: request.agentName,
+          server: request.serverName,
+        }),
         detail: approvalDetail(t, request.command),
         buttons: [
           t("server.computer.approve.deny"),

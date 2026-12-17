@@ -1199,6 +1199,22 @@ data channel is necessary. The model is the same as for the member's Chrome (abo
   computer, and the setting says so. The desktop keeps the choice in `computerSharing` of the stored
   server (`remote-server-store.ts`); the IPC endpoints are `agent.getComputerAccess` and
   `agent.setComputerAccess`. The setting shows only for a joined server with the capability.
+- **Work that no person sends** (`client-computer-delegation-v1`). Under the setting, "Work that no
+  person sends" is "No agents" (the default), "All agents" or "Chosen agents" with a switch for each
+  agent of `agent.listAgents`. The desktop keeps the choice in `computerDelegation` of the stored
+  servers file, only while sharing is on: turning sharing off deletes it. The presence then holds
+  `delegation: { agents: "all" }` or `delegation: { agents: [agentId, ...] }` (1 to 500 ids); an empty
+  or bad list fails the presence. The desktop sends it, and shows the choice, only to a host with the
+  capability. The hub (`delegatedComputers`) gives an agent the computers whose delegation names it,
+  or says "all", of members for whom the host gives that agent an access level other than "none". The
+  tool uses them only in a turn with no message from a person (a routine run, a channel task or
+  workflow step, or a request from another agent); such a turn gets a note in its prompt
+  (`delegatedComputerTurnNote`). A turn with a message from a person still reaches only that person's
+  own computers. The command event then has `delegated: true`, and the desktop runs it only when its
+  own setting allows that agent, so a host cannot widen the choice. "Ask each time" still asks, and the
+  question says that no person sent the request. `rename_machine` is refused in such a turn. Turning
+  sharing off or quitting the app ends the presence and all delegated use, and the Computer Use
+  "Stop" item works as for other calls.
 - **Computer id and name.** The desktop makes one random computer id (`computerId`, a UUID) and keeps
   it with an optional name (`computerName`) in the stored servers file; all joined servers see the same
   id and name. The default name is the first label of the host name (on macOS, hyphens become spaces).
@@ -1226,7 +1242,7 @@ data channel is necessary. The model is the same as for the member's Chrome (abo
   `rename_machine` sends the `rename` command, which needs the same approval as the other actions. A
   rename to the current name answers on the host, and a name that another shared computer has fails
   there. A turn of many people, a routine run or a message from another agent reaches no
-  computer. A failure text that the computer sends is redacted before the model sees it.
+  computer, unless a member allows the agent for work that no person sends (above). A failure text that the computer sends is redacted before the model sees it.
 - **Approval.** In "Ask each time" mode, the desktop shows one native question at a time (Deny / Allow /
   "Always allow this agent") with the agent, the server and the full command, target or written text. The question never cuts
   the text: a `run` command, an `open` target or a `write_file` text longer than 1,500 characters, or a
@@ -1282,8 +1298,10 @@ the desktop app.
 foreign and late answers, denial, a missing file, a timeout, refusals and the end of a presence through
 the Team API. `scripts/client-computer-e2e.ts` (`bun run test:client-computer`) connects a real hub to a
 real client with the real shell and disk in a temporary folder, and checks the approval answers, file
-actions, the end of a process group at its deadline, full access, and the end of sharing during an
-open question. It writes `.openbot-build/client-computer-e2e/report.json`.
+actions, the end of a process group at its deadline, full access, the end of sharing during an
+open question, and work that no person sends: off by default, chosen and all agents, the host access
+filter, approval in ask mode, a refused rename, a refused delegated command that the computer did not
+allow, and the end of delegated use when sharing stops. It writes `.openbot-build/client-computer-e2e/report.json`.
 `scripts/client-computer-use-e2e.ts` connects a real hub and client to the real `cua-driver` daemon
 and tap, and checks the presence flag, the tool list, a call through the agent tap session, the tray
 name and Stop, and the approval after a Stop. It writes

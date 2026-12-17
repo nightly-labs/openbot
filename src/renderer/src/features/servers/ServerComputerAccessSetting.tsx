@@ -1,8 +1,9 @@
-import type { ComputerAccessSetting, OpenBotDesktopApi } from "@openbot/contracts/ipc";
+import type { AgentSummary, ComputerAccessSetting, OpenBotDesktopApi } from "@openbot/contracts/ipc";
 import {
   CLIENT_COMPUTER_ACCESS,
   CLIENT_COMPUTER_LIMITS,
   type ClientComputerAccess,
+  type ClientComputerDelegation,
 } from "@openbot/contracts/team-protocol/client-computer-v1";
 import {
   Input,
@@ -21,7 +22,7 @@ import {
   Switch,
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
-import { createEffect, createSignal, onCleanup, Show, untrack } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 
 type ServerComputerAccessCalls = Pick<OpenBotDesktopApi["agent"], "getComputerAccess" | "setComputerAccess">;
 
@@ -29,12 +30,37 @@ export interface ServerComputerAccessOptions {
   calls: ServerComputerAccessCalls;
   onServersChanged: OpenBotDesktopApi["servers"]["onEvent"];
   computerUse: boolean;
+  listAgents: () => Promise<readonly Pick<AgentSummary, "id" | "name">[]>;
 }
 
 const ACCESS_LABEL = {
   ask: "server.settings.computerAccessAsk",
   full: "server.settings.computerAccessFull",
 } as const;
+
+const DELEGATION_MODES = ["off", "all", "chosen"] as const;
+type DelegationMode = (typeof DELEGATION_MODES)[number];
+
+const DELEGATION_LABEL = {
+  off: "server.settings.computerDelegationOff",
+  all: "server.settings.computerDelegationAll",
+  chosen: "server.settings.computerDelegationChosen",
+} as const;
+
+const DELEGATION_DESCRIPTION = {
+  off: "server.settings.computerDelegationDescription",
+  all: "server.settings.computerDelegationAllDescription",
+  chosen: "server.settings.computerDelegationChosenDescription",
+} as const;
+
+function delegationMode(delegation: ClientComputerDelegation | null): DelegationMode {
+  if (delegation === null) return "off";
+  return delegation.agents === "all" ? "all" : "chosen";
+}
+
+function chosenAgents(delegation: ClientComputerDelegation | null): readonly string[] {
+  return delegation === null || delegation.agents === "all" ? [] : delegation.agents;
+}
 
 export function ServerComputerAccessSetting(
   props: ServerComputerAccessOptions & {
@@ -47,6 +73,9 @@ export function ServerComputerAccessSetting(
   const { t, errorMessage } = useText();
   const [setting, setSetting] = createSignal<ComputerAccessSetting | null>(null);
   const [loadError, setLoadError] = createSignal<string | null>(null);
+  const [agents, setAgents] = createSignal<readonly Pick<AgentSummary, "id" | "name">[] | null>(null);
+  const [agentsError, setAgentsError] = createSignal<string | null>(null);
+  const [choosing, setChoosing] = createSignal(false);
   let generation = 0;
 
   createEffect(
@@ -55,6 +84,9 @@ export function ServerComputerAccessSetting(
       const current = ++generation;
       setSetting(null);
       setLoadError(null);
+      setAgents(null);
+      setAgentsError(null);
+      setChoosing(false);
       untrack(() => props.calls)
         .getComputerAccess(serverId)
         .then(
@@ -69,8 +101,29 @@ export function ServerComputerAccessSetting(
     },
   );
 
+  createEffect(
+    () => (setting()?.delegationAvailable === true && setting()?.sharing === true ? props.serverId : null),
+    (serverId) => {
+      if (serverId === null || agents() !== null) return;
+      untrack(() => props.listAgents)().then(
+        (list) => {
+          if (serverId === props.serverId) setAgents(list);
+        },
+        (error: unknown) => {
+          if (serverId === props.serverId)
+            setAgentsError(errorMessage(error, t("server.settings.computerDelegationAgentsLoadFailed")));
+        },
+      );
+    },
+  );
+
   function sameSetting(left: ComputerAccessSetting | null, right: ComputerAccessSetting): boolean {
-    return left?.sharing === right.sharing && left.access === right.access && left.name === right.name;
+    return (
+      left?.sharing === right.sharing &&
+      left.access === right.access &&
+      left.name === right.name &&
+      JSON.stringify(left.delegation) === JSON.stringify(right.delegation)
+    );
   }
 
   function refresh(): void {
@@ -105,6 +158,28 @@ export function ServerComputerAccessSetting(
   }
 
   const label = (access: ClientComputerAccess | null) => (access === null ? "" : t(ACCESS_LABEL[access]));
+  const delegationLabel = (mode: DelegationMode | null) => (mode === null ? "" : t(DELEGATION_LABEL[mode]));
+  const mode = (current: ComputerAccessSetting) =>
+    choosing() && current.delegation === null ? "chosen" : delegationMode(current.delegation);
+
+  const chosenSetting = () => {
+    const current = setting();
+    return current?.sharing && current.delegationAvailable && mode(current) === "chosen" ? current : null;
+  };
+
+  function chooseMode(current: ComputerAccessSetting, next: DelegationMode): void {
+    setChoosing(next === "chosen");
+    if (next === "off" && current.delegation !== null) save({ ...current, delegation: null });
+    if (next === "all") save({ ...current, delegation: { agents: "all" } });
+    if (next === "chosen" && current.delegation?.agents === "all") save({ ...current, delegation: null });
+  }
+
+  function toggleAgent(current: ComputerAccessSetting, agentId: string, allowed: boolean): void {
+    const others = chosenAgents(current.delegation).filter((id) => id !== agentId);
+    const next = allowed ? [...others, agentId] : others;
+    setChoosing(true);
+    save({ ...current, delegation: next.length ? { agents: next } : null });
+  }
 
   return (
     <Show when={setting() !== null || loadError() !== null}>
@@ -169,6 +244,76 @@ export function ServerComputerAccessSetting(
                   </Select>
                 </ItemActions>
               </Item>
+            )}
+          </Show>
+          <Show when={setting()?.sharing && setting()?.delegationAvailable ? setting() : null}>
+            {(current) => (
+              <Item>
+                <ItemContent>
+                  <ItemTitle id="server-settings-computer-delegation-label">
+                    {t("server.settings.computerDelegation")}
+                  </ItemTitle>
+                  <ItemDescription>{t(DELEGATION_DESCRIPTION[mode(current())])}</ItemDescription>
+                </ItemContent>
+                <ItemActions>
+                  <Select<DelegationMode>
+                    class="settings-modal-select"
+                    options={[...DELEGATION_MODES]}
+                    value={mode(current())}
+                    disabled={props.disabled}
+                    placement="bottom-end"
+                    onChange={(next) => {
+                      if (next !== null && next !== mode(current())) chooseMode(current(), next);
+                    }}
+                    itemComponent={(item) => (
+                      <SelectItem item={item.item}>{delegationLabel(item.item.rawValue)}</SelectItem>
+                    )}
+                  >
+                    <SelectTrigger size="sm" aria-labelledby="server-settings-computer-delegation-label">
+                      <SelectValue<DelegationMode>>
+                        {(state) => delegationLabel(state.selectedOption() ?? null)}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent mount={props.menuMount} />
+                  </Select>
+                </ItemActions>
+              </Item>
+            )}
+          </Show>
+          <Show when={chosenSetting()}>
+            {(current) => (
+              <>
+                <Show
+                  when={
+                    agentsError() ?? (agents()?.length === 0 ? t("server.settings.computerDelegationNoAgents") : null)
+                  }
+                >
+                  {(message) => (
+                    <Item>
+                      <ItemContent>
+                        <ItemDescription>{message()}</ItemDescription>
+                      </ItemContent>
+                    </Item>
+                  )}
+                </Show>
+                <For each={agents() ?? []}>
+                  {(agent) => (
+                    <Item>
+                      <ItemContent>
+                        <ItemTitle id={`server-settings-computer-delegation-agent-${agent.id}`}>{agent.name}</ItemTitle>
+                      </ItemContent>
+                      <ItemActions>
+                        <Switch
+                          checked={chosenAgents(current().delegation).includes(agent.id)}
+                          disabled={props.disabled}
+                          onChange={(allowed) => toggleAgent(current(), agent.id, allowed)}
+                          aria-labelledby={`server-settings-computer-delegation-agent-${agent.id}`}
+                        />
+                      </ItemActions>
+                    </Item>
+                  )}
+                </For>
+              </>
             )}
           </Show>
           <Show when={setting()?.sharing ? setting() : null}>

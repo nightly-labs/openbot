@@ -3,7 +3,10 @@ import { readFile } from "node:fs/promises";
 import type { ServerNotificationLevel, TeamRole } from "@openbot/contracts/ipc";
 import { LOCAL_SERVER_ID } from "@openbot/contracts/ipc";
 import { isString } from "@openbot/contracts/runtime-values";
-import type { ClientComputerAccess } from "@openbot/contracts/team-protocol/client-computer-v1";
+import type {
+  ClientComputerAccess,
+  ClientComputerDelegation,
+} from "@openbot/contracts/team-protocol/client-computer-v1";
 import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result, Semaphore } from "effect";
@@ -226,6 +229,7 @@ export class RemoteServerStore implements RemoteServerDirectory {
     this.#state.servers = this.#state.servers.filter((server) => server.id !== serverId);
     this.#state.browserEgressServerIds = this.#state.browserEgressServerIds.filter((id) => id !== serverId);
     delete this.#state.computerSharing[serverId];
+    delete this.#state.computerDelegation[serverId];
     if (this.#state.activeServerId === serverId) this.setActiveServerId(LOCAL_SERVER_ID);
     this.#selectFallback();
     yield* this.persist();
@@ -276,6 +280,9 @@ export class RemoteServerStore implements RemoteServerDirectory {
     this.#state.servers = [...servers];
     this.#state.computerSharing = Object.fromEntries(
       Object.entries(this.#state.computerSharing).filter(([serverId]) => this.has(serverId)),
+    );
+    this.#state.computerDelegation = Object.fromEntries(
+      Object.entries(this.#state.computerDelegation).filter(([serverId]) => this.has(serverId)),
     );
     if (this.#state.activeServerId !== LOCAL_SERVER_ID && !this.has(this.#state.activeServerId)) {
       this.setActiveServerId(LOCAL_SERVER_ID);
@@ -373,6 +380,10 @@ export class RemoteServerStore implements RemoteServerDirectory {
     return this.#state.computerSharing[serverId] ?? null;
   }
 
+  computerDelegation(serverId: string): ClientComputerDelegation | null {
+    return this.#state.computerSharing[serverId] ? (this.#state.computerDelegation[serverId] ?? null) : null;
+  }
+
   sharedComputerServerIds(): string[] {
     return Object.keys(this.#state.computerSharing).filter((serverId) => this.has(serverId));
   }
@@ -405,6 +416,7 @@ export class RemoteServerStore implements RemoteServerDirectory {
     this: RemoteServerStore,
     serverId: string,
     access: ClientComputerAccess | null,
+    delegation: ClientComputerDelegation | null = null,
   ): Effect.fn.Return<void, RemoteWorkflowError> {
     yield* this.#writes.withPermit(
       Effect.uninterruptible(
@@ -414,9 +426,18 @@ export class RemoteServerStore implements RemoteServerDirectory {
           const computerSharing = { ...this.#state.computerSharing };
           delete computerSharing[serverId];
           if (access) computerSharing[serverId] = access;
+          const computerDelegation = { ...this.#state.computerDelegation };
+          delete computerDelegation[serverId];
+          if (access && delegation) computerDelegation[serverId] = delegation;
           const computerId = this.computerId();
-          yield* this.#writeSnapshot({ ...structuredClone(this.#state), computerSharing, computerId });
+          yield* this.#writeSnapshot({
+            ...structuredClone(this.#state),
+            computerSharing,
+            computerDelegation,
+            computerId,
+          });
           this.#state.computerSharing = computerSharing;
+          this.#state.computerDelegation = computerDelegation;
         }),
       ),
     );
@@ -454,6 +475,7 @@ export class RemoteServerStore implements RemoteServerDirectory {
             serverNotifications: structuredClone(this.#state.serverNotifications),
             browserEgressServerIds: [...this.#state.browserEgressServerIds],
             computerSharing: { ...this.#state.computerSharing },
+            computerDelegation: structuredClone(this.#state.computerDelegation),
             computerId: this.#state.computerId,
             computerName: this.#state.computerName,
           }),

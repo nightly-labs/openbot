@@ -119,6 +119,7 @@ import {
 } from "@openbot/contracts/team-protocol/client-browser-v1";
 import {
   CLIENT_COMPUTER_CAPABILITY,
+  CLIENT_COMPUTER_DELEGATION_CAPABILITY,
   CLIENT_COMPUTER_USE_CAPABILITY,
   type ClientComputerEvent,
 } from "@openbot/contracts/team-protocol/client-computer-v1";
@@ -3950,7 +3951,11 @@ export class TeamApiServer {
         if (capability === GEMINI_LIVE_VOICE_CAPABILITY) return this.#options.geminiLive !== undefined;
         if (capability === VOICE_TRANSCRIPTION_CAPABILITY) return this.#options.voiceTranscription !== undefined;
         if (capability === CLIENT_BROWSER_CAPABILITY) return this.#options.clientBrowser !== undefined;
-        if (capability === CLIENT_COMPUTER_CAPABILITY || capability === CLIENT_COMPUTER_USE_CAPABILITY)
+        if (
+          capability === CLIENT_COMPUTER_CAPABILITY ||
+          capability === CLIENT_COMPUTER_USE_CAPABILITY ||
+          capability === CLIENT_COMPUTER_DELEGATION_CAPABILITY
+        )
           return this.#options.clientComputer !== undefined;
         if (capability === MCP_ACCOUNTS_CAPABILITY)
           return this.#options.mcpServers !== undefined && this.#options.mcpSignIns !== undefined;

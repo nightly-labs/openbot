@@ -1807,6 +1807,7 @@ export async function createApplicationServices({
   const clientComputer = new ClientComputerHub(
     undefined,
     (agentId) => computerUseHighlightAgent(store.get(agentId)).agent?.color ?? null,
+    (memberId, agentId) => host.channelPersonAgentLevel(memberId, agentId) !== "none",
   );
   teardown.push(TEARDOWN_ORDER.clientComputer, "the shared computers of members", () => clientComputer.dispose());
   const hostMemory =
@@ -5114,6 +5115,7 @@ export async function createApplicationServices({
       sharedServerIds: () => remoteServers.sharedComputerServerIds(),
       computerUseHost: (serverId) => remoteServers.supportsCapability(serverId, CLIENT_COMPUTER_USE_CAPABILITY),
       access: (serverId) => remoteServers.computerSharingAccess(serverId),
+      delegation: (serverId) => remoteServers.computerSharingDelegation(serverId),
       serverName: (serverId) => remoteServers.list().find((server) => server.id === serverId)?.name ?? serverId,
       post: (serverId, route, body) => remoteServers.postClientComputer(serverId, route, body),
     },

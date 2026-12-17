@@ -35,18 +35,30 @@ export class ClientComputerFailed extends Schema.TaggedError<ClientComputerFaile
   message: Schema.String,
 }) {}
 
+export interface DelegatedClientComputer {
+  memberId: string;
+  computer: ClientComputerInfo;
+}
+
 export interface ClientComputer {
   computers(memberId: string): readonly ClientComputerInfo[];
+  delegatedComputers(agentId: string): readonly DelegatedClientComputer[];
   call(
     memberId: string,
     computerId: string,
     agent: { id: string; name: string },
     command: ClientComputerCommand,
+    delegated?: boolean,
   ): Effect.Effect<ClientComputerResult, ClientComputerFailed>;
 }
 
 const NOT_SHARED =
   "The person who sent this message does not share a computer with this server now. Tell the person to open OpenBot on their computer and turn on Server Settings > General > Share this computer with agents. Do not try another way to reach their computer.";
+
+const NOT_DELEGATED =
+  "No person sent this work, and no member lets you use their computer for work that no person sent. A member can allow it in Server Settings > General > Your computer > Work that no person sends. Do not try another way to reach a computer.";
+
+const DELEGATED_RENAME = "rename_machine needs a request from the person who shares the computer.";
 
 const FAILURES: Record<ClientComputerFailureCode, string> = {
   denied: "The person denied this action on their computer. Do not try it again in another way; tell the person.",
@@ -221,15 +233,42 @@ export function userComputerTurnNote(computers: readonly ClientComputerInfo[]): 
   ].join(" ");
 }
 
+export function delegatedComputerTurnNote(computers: readonly ClientComputerInfo[]): string {
+  const list = computers.map(describedComputer).join("; ");
+  const shared =
+    computers.length === 1
+      ? `No person sent this message. A member lets you use their computer also for this kind of work: ${list}.`
+      : `No person sent this message. Members let you use ${computers.length} of their computers also for this kind of work: ${list}. Give machine (the computer's name or id) in each call.`;
+  return [
+    shared,
+    `To use it, call openbot.tool_call with tool "openbot.${USER_COMPUTER_TOOL}" and an action: run (a shell command), read_file, write_file, list_directory, open (a URL or a file in the person's apps), screenshot or list_machines.`,
+    "Use a member's computer only when the work needs that computer. Your own shell, files and browser are on the server. The member can deny an action or stop sharing at any time. A denied action is final.",
+    ...(computers.some((computer) => computer.computerUse) ? [COMPUTER_USE_NOTE] : []),
+  ].join(" ");
+}
+
+function sharedComputers(
+  computer: ClientComputer,
+  requesters: readonly string[],
+  agentId: string,
+  delegated: boolean,
+): readonly DelegatedClientComputer[] {
+  const memberId = computerRequester(requesters);
+  if (memberId) return computer.computers(memberId).map((info) => ({ memberId, computer: info }));
+  return delegated ? computer.delegatedComputers(agentId) : [];
+}
+
 export const runUserComputerTool = Effect.fn("runUserComputerTool")(function* (
   computer: ClientComputer | null,
   requesters: readonly string[],
   agent: { id: string; name: string },
   args: unknown,
+  delegated = false,
 ) {
-  const memberId = computerRequester(requesters);
-  const computers = computer && memberId ? computer.computers(memberId) : [];
-  if (!computer || !memberId || computers.length === 0) return failure(NOT_SHARED);
+  const byPerson = computerRequester(requesters) !== null;
+  const shared = computer ? sharedComputers(computer, requesters, agent.id, delegated) : [];
+  const computers = shared.map((entry) => entry.computer);
+  if (!computer || computers.length === 0) return failure(byPerson || !delegated ? NOT_SHARED : NOT_DELEGATED);
   if (isRecord(args) && args.action === "list_machines")
     return { success: true, contentItems: [{ type: "inputText", text: machinesText(computers) }] };
   const command = userComputerCommand(args);
@@ -237,11 +276,14 @@ export const runUserComputerTool = Effect.fn("runUserComputerTool")(function* (
   const target = chosenComputer(computers, isRecord(args) ? args.machine : undefined);
   if (isString(target)) return failure(target);
   if (clientComputerNeedsComputerUse(command) && !target.computerUse) return failure(computerUseMissing(target));
+  if (command.kind === "rename" && !byPerson) return failure(DELEGATED_RENAME);
   if (command.kind === "rename") {
     const renamed = renameCheck(computers, target, command.name);
     if (renamed) return renamed;
   }
-  return yield* computer.call(memberId, target.id, agent, command).pipe(
+  const owner = shared.find((entry) => entry.computer === target);
+  if (!owner) return failure(NOT_SHARED);
+  return yield* computer.call(owner.memberId, target.id, agent, command, !byPerson).pipe(
     Effect.map((result): DynamicToolResult => {
       const items = resultItems(result);
       return { success: true, contentItems: items.length ? items : [{ type: "inputText", text: "Done." }] };

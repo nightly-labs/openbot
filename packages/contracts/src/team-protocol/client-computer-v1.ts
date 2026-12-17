@@ -3,6 +3,7 @@ import { adminRoute, empty, type OptionalRouteCodec } from "./admin-wire";
 
 export const CLIENT_COMPUTER_CAPABILITY = "client-computer-v1";
 export const CLIENT_COMPUTER_USE_CAPABILITY = "client-computer-use-v1";
+export const CLIENT_COMPUTER_DELEGATION_CAPABILITY = "client-computer-delegation-v1";
 
 export const CLIENT_COMPUTER_ROUTES = {
   presence: "/v1/client-computer/presence",
@@ -21,6 +22,8 @@ export const CLIENT_COMPUTER_LIMITS = {
   path: 4_096,
   shell: 200,
   agentName: 200,
+  agentId: 128,
+  delegatedAgents: 500,
   commandId: 128,
   command: 20_000,
   runMinMs: 1_000,
@@ -41,6 +44,8 @@ export type ClientComputerPlatform = (typeof CLIENT_COMPUTER_PLATFORMS)[number];
 export const CLIENT_COMPUTER_ACCESS = ["ask", "full"] as const;
 export type ClientComputerAccess = (typeof CLIENT_COMPUTER_ACCESS)[number];
 
+export type ClientComputerDelegation = { agents: "all" } | { agents: string[] };
+
 export type ClientComputerInfo = {
   id: string;
   name: string;
@@ -49,6 +54,7 @@ export type ClientComputerInfo = {
   shell: string;
   access: ClientComputerAccess;
   computerUse?: true;
+  delegation?: ClientComputerDelegation;
 };
 
 export type ClientComputerPresence = { sharing: false } | { sharing: true; computer: ClientComputerInfo };
@@ -73,6 +79,7 @@ export type ClientComputerCommandEvent = {
   agentName: string;
   agentColor: string | null;
   command: ClientComputerCommand;
+  delegated?: true;
 };
 
 export type ClientComputerCancelEvent = {
@@ -143,6 +150,23 @@ function openTarget(value: unknown): string {
   return /^[A-Za-z]:[\\/]/u.test(target) ? target : invalid();
 }
 
+export function clientComputerDelegates(
+  delegation: ClientComputerDelegation | null | undefined,
+  agentId: string,
+): boolean {
+  if (!delegation) return false;
+  return delegation.agents === "all" || delegation.agents.includes(agentId);
+}
+
+export function decodeClientComputerDelegation(value: unknown): ClientComputerDelegation {
+  if (!isDynamicRecord(value)) return invalid();
+  if (value.agents === "all") return { agents: "all" };
+  if (!Array.isArray(value.agents) || value.agents.length < 1) return invalid();
+  if (value.agents.length > CLIENT_COMPUTER_LIMITS.delegatedAgents) return invalid();
+  const agents = value.agents.map((agentId) => text(agentId, CLIENT_COMPUTER_LIMITS.agentId, 1));
+  return { agents: [...new Set(agents)] };
+}
+
 export function decodeClientComputerInfo(value: unknown): ClientComputerInfo {
   if (!isDynamicRecord(value) || !isOneOf(CLIENT_COMPUTER_PLATFORMS, value.platform)) return invalid();
   if (!isOneOf(CLIENT_COMPUTER_ACCESS, value.access)) return invalid();
@@ -154,6 +178,7 @@ export function decodeClientComputerInfo(value: unknown): ClientComputerInfo {
     shell: text(value.shell, CLIENT_COMPUTER_LIMITS.shell),
     access: value.access,
     ...(value.computerUse === true ? { computerUse: true as const } : {}),
+    ...(value.delegation === undefined ? {} : { delegation: decodeClientComputerDelegation(value.delegation) }),
   };
 }
 
@@ -235,10 +260,11 @@ export function clientComputerEvent(value: unknown): ClientComputerEvent | null 
   return {
     type: CLIENT_COMPUTER_EVENT,
     id: text(value.id, CLIENT_COMPUTER_LIMITS.commandId, 1),
-    agentId: text(value.agentId, 128, 1),
+    agentId: text(value.agentId, CLIENT_COMPUTER_LIMITS.agentId, 1),
     agentName: text(value.agentName, CLIENT_COMPUTER_LIMITS.agentName),
     agentColor: clientComputerAgentColor(value.agentColor),
     command: decodeClientComputerCommand(value.command),
+    ...(value.delegated === true ? { delegated: true as const } : {}),
   };
 }
 

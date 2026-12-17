@@ -896,8 +896,22 @@ export const messages = {
   "server.settings.computerAccessFullDescription":
     "Les agents effectuent les actions sans poser de question. Utilisez ce mode uniquement sur un serveur de confiance : les personnes qui le contrôlent peuvent alors contrôler cet ordinateur.",
   "server.settings.computerAccessLoadFailed": "Impossible de charger le réglage de partage de l’ordinateur.",
+  "server.settings.computerDelegation": "Travail sans demande d’une personne",
+  "server.settings.computerDelegationDescription":
+    "Vous pouvez laisser les agents utiliser aussi cet ordinateur dans les routines, dans les tâches de canal et quand un autre agent le leur demande. Le réglage d’approbation ci-dessus ne change pas. Désactivez le partage pour arrêter tout usage.",
+  "server.settings.computerDelegationOff": "Aucun agent",
+  "server.settings.computerDelegationAll": "Tous les agents",
+  "server.settings.computerDelegationChosen": "Agents choisis",
+  "server.settings.computerDelegationAllDescription":
+    "Tous les agents que vous pouvez utiliser sur ce serveur, y compris ceux ajoutés plus tard, peuvent utiliser cet ordinateur dans les routines, dans les tâches de canal et quand un autre agent le leur demande.",
+  "server.settings.computerDelegationChosenDescription":
+    "Seuls les agents que vous activez ci-dessous peuvent utiliser cet ordinateur dans les routines, dans les tâches de canal et quand un autre agent le leur demande.",
+  "server.settings.computerDelegationNoAgents": "Aucun agent ne peut être choisi.",
+  "server.settings.computerDelegationAgentsLoadFailed": "Impossible de charger les agents.",
   "server.computer.approve.title": "Un agent veut utiliser cet ordinateur",
   "server.computer.approve.message": "{agent} sur {server} veut faire ceci sur votre ordinateur :",
+  "server.computer.approve.delegatedMessage":
+    "{agent} sur {server} veut faire ceci sur votre ordinateur. Aucune personne n’a envoyé cette demande : elle vient d’une routine, d’une tâche de canal ou d’un autre agent.",
   "server.computer.approve.run": "Exécuter une commande dans {folder} :\n\n{command}",
   "server.computer.approve.readFile": "Lire le fichier {path}",
   "server.computer.approve.writeFile": "Écrire le fichier {path} :\n\n{text}",

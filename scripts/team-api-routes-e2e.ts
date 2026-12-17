@@ -354,6 +354,7 @@ import {
 } from "@openbot/contracts/team-protocol/client-browser-v1";
 import {
   CLIENT_COMPUTER_CAPABILITY,
+  CLIENT_COMPUTER_DELEGATION_CAPABILITY,
   CLIENT_COMPUTER_ROUTES,
   CLIENT_COMPUTER_USE_CAPABILITY,
   type ClientComputerCommandEvent,
@@ -24307,6 +24308,13 @@ try {
         !list(field(older.body, "capabilities")).includes(CLIENT_COMPUTER_CAPABILITY),
       [summary(compatibility), summary(older)],
     );
+    check(
+      "the host advertises client-computer-delegation-v1 to a protocol 10 peer only",
+      decodeTeamProtocolSupportExpanded(compatibility.body).capabilities.includes(
+        CLIENT_COMPUTER_DELEGATION_CAPABILITY,
+      ) && !list(field(older.body, "capabilities")).includes(CLIENT_COMPUTER_DELEGATION_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
     const computer = {
       id: "machine-bob-mac",
       name: "bob-mac",
@@ -24349,6 +24357,30 @@ try {
         noId.status === 400 &&
         sharedComputer(bobId) === null,
       [summary(unsupported), summary(badPlatform), summary(badAccess), summary(badName), summary(noId)],
+    );
+    const emptyDelegation = await call("POST", CLIENT_COMPUTER_ROUTES.presence, {
+      token: bobToken,
+      ...v10,
+      json: { sharing: true, computer: { ...computer, delegation: { agents: [] } } },
+    });
+    const badDelegation = await call("POST", CLIENT_COMPUTER_ROUTES.presence, {
+      token: bobToken,
+      ...v10,
+      json: { sharing: true, computer: { ...computer, delegation: { agents: "everyone" } } },
+    });
+    const badDelegatedAgent = await call("POST", CLIENT_COMPUTER_ROUTES.presence, {
+      token: bobToken,
+      ...v10,
+      json: { sharing: true, computer: { ...computer, delegation: { agents: [""] } } },
+    });
+    check(
+      "a presence with an empty or bad list of delegated agents shares nothing",
+      emptyDelegation.status === 400 &&
+        badDelegation.status === 400 &&
+        badDelegatedAgent.status === 400 &&
+        sharedComputer(bobId) === null &&
+        clientComputer.delegatedComputers("agent-ada").length === 0,
+      [summary(emptyDelegation), summary(badDelegation), summary(badDelegatedAgent)],
     );
 
     const openComputerSocket = async (token: string, capabilities: string[]) => {

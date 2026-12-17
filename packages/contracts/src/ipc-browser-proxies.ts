@@ -5,6 +5,8 @@ import {
   CLIENT_COMPUTER_ACCESS,
   CLIENT_COMPUTER_LIMITS,
   type ClientComputerAccess,
+  type ClientComputerDelegation,
+  decodeClientComputerDelegation,
 } from "./team-protocol/client-computer-v1";
 
 export const BROWSER_PROXY_LIMIT = 50;
@@ -332,6 +334,8 @@ export interface ComputerAccessSetting {
   sharing: boolean;
   access: ClientComputerAccess;
   name: string;
+  delegationAvailable: boolean;
+  delegation: ClientComputerDelegation | null;
 }
 
 export function decodeComputerAccessSetting(value: unknown): ComputerAccessSetting {
@@ -340,10 +344,17 @@ export function decodeComputerAccessSetting(value: unknown): ComputerAccessSetti
     typeof value.sharing !== "boolean" ||
     !isOneOf(CLIENT_COMPUTER_ACCESS, value.access) ||
     typeof value.name !== "string" ||
-    value.name.length > CLIENT_COMPUTER_LIMITS.name * 2
+    value.name.length > CLIENT_COMPUTER_LIMITS.name * 2 ||
+    typeof value.delegationAvailable !== "boolean"
   )
     throw new Error("Invalid computer access.");
-  return { sharing: value.sharing, access: value.access, name: value.name };
+  return {
+    sharing: value.sharing,
+    access: value.access,
+    name: value.name,
+    delegationAvailable: value.delegationAvailable,
+    delegation: value.delegation === null ? null : decodeClientComputerDelegation(value.delegation),
+  };
 }
 
 export function decodeOptionalComputerAccessSetting(value: unknown): ComputerAccessSetting | null {
