@@ -248,6 +248,7 @@ export const CREDIT_MODEL_COSTS: readonly CreditModelCost[] = [
     variant: "768p",
   },
   { modelId: "veo-3.1-fast", name: "Veo 3.1 Fast", maker: "google", kind: "video", unit: "clip", credits: 9 },
+  { modelId: "muse-video-2", name: "Muse Video 2", maker: "meta", kind: "video", unit: "clip", credits: 9 },
   { modelId: "kling-2.6", name: "Kling 2.6", maker: "kling", kind: "video", unit: "clip", credits: 9 },
   {
     modelId: "minimax-h3",
