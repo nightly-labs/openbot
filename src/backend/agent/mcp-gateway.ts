@@ -813,7 +813,14 @@ function dropText(provider: AgentProvider, drop: McpServerDrop): string {
     });
   if (drop.reason === "command_not_found" && isProgramPath(drop.detail))
     return sourceText("error.backend.mcpServerProgramMissing", { name: drop.name });
-  return sourceText(DROP_TEXT[drop.reason], { provider: providerLabel(provider), name: drop.name });
+  const names = { provider: providerLabel(provider), name: drop.name };
+  if (drop.reason === "failed_to_start") {
+    const tool = sourceTextValues(drop.detail, "error.backend.mcpToolSchemaRefused")?.tool;
+    if (tool !== undefined) return sourceText("error.backend.mcpServerToolSchemaUnsupported", { ...names, tool });
+    if (matchingSourceKeys(drop.detail).includes("error.backend.mcpServerStartAbandoned"))
+      return sourceText("error.backend.mcpServerTimedOutInProvider", names);
+  }
+  return sourceText(DROP_TEXT[drop.reason], names);
 }
 
 const DROP_TEXT = {
