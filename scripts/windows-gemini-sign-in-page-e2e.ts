@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Deferred, Effect } from "effect";
@@ -18,6 +18,7 @@ const report: {
   passed: boolean;
   page: { kind: "local" | "google" | "other"; path: string; useWebSocket: string | null } | null;
   error?: string;
+  probe?: { opener: string; stdout: string; stderr: string };
 } = { version: VERSION, passed: false, page: null };
 
 const root = await mkdtemp(join(tmpdir(), "openbot-windows-gemini-sign-in-"));
@@ -33,21 +34,71 @@ async function installRuntime(): Promise<string> {
   return join(folder, "antigravity.exe");
 }
 
+function runtimeEnv(home: string): Record<string, string> {
+  return {
+    WSL_DISTRO_NAME: "OpenBot",
+    ...ANTIGRAVITY_UPDATE_ENV,
+    HOME: home,
+    USERPROFILE: home,
+    APPDATA: join(home, "AppData", "Roaming"),
+    LOCALAPPDATA: join(home, "AppData", "Local"),
+  };
+}
+
+function runtimeArgv(home: string): string[] {
+  return ["acp", `--gemini-dir=${join(home, ".gemini")}`, "--app-data-dir=antigravity-acp"];
+}
+
+async function probeRuntime(executable: string, home: string) {
+  const folder = join(root, "probe");
+  await mkdir(folder, { recursive: true });
+  await mkdir(join(home, "AppData", "Roaming"), { recursive: true });
+  await mkdir(join(home, "AppData", "Local"), { recursive: true });
+  await writeFile(
+    join(folder, "rundll32.cmd"),
+    [
+      "@echo off",
+      'set "PROBE=%~dp0calls"',
+      "setlocal EnableDelayedExpansion",
+      '>>"!PROBE!" echo(!CMDCMDLINE!',
+      "exit 0",
+      "",
+    ].join("\r\n"),
+  );
+  const pathKey = Object.keys(process.env).findLast((name) => name.toUpperCase() === "PATH") ?? "PATH";
+  const child = spawn(executable, runtimeArgv(home), {
+    env: { ...process.env, ...runtimeEnv(home), [pathKey]: `${folder};${process.env[pathKey] ?? ""}` },
+    stdio: ["pipe", "pipe", "pipe"],
+    windowsHide: true,
+  });
+  let stdout = "";
+  let stderr = "";
+  child.stdout.on("data", (chunk) => {
+    stdout += String(chunk);
+  });
+  child.stderr.on("data", (chunk) => {
+    stderr += String(chunk);
+  });
+  const line = (text: string) => child.stdin.write(`${text}\n`);
+  line(
+    '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{},"clientInfo":{"name":"openbot","version":"0.1.0"}}}',
+  );
+  await new Promise((done) => setTimeout(done, 5_000));
+  line('{"jsonrpc":"2.0","id":2,"method":"authenticate","params":{"methodId":"oauth-personal"}}');
+  await new Promise((done) => setTimeout(done, 45_000));
+  if (child.pid) execFileSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+  const opener = await readFile(join(folder, "calls"), "utf8").catch(() => "(no rundll32 call)");
+  return { opener, stdout: stdout.slice(-4_000), stderr: stderr.slice(-6_000) };
+}
+
 function firstOpenedPage(executable: string, home: string) {
   return Effect.scoped(
     Effect.gen(function* () {
       const opened = yield* Deferred.make<string>();
       const login = yield* startAcpAuthentication({
         executable,
-        argv: ["acp", `--gemini-dir=${join(home, ".gemini")}`, "--app-data-dir=antigravity-acp"],
-        env: {
-          WSL_DISTRO_NAME: "OpenBot",
-          ...ANTIGRAVITY_UPDATE_ENV,
-          HOME: home,
-          USERPROFILE: home,
-          APPDATA: join(home, "AppData", "Roaming"),
-          LOCALAPPDATA: join(home, "AppData", "Local"),
-        },
+        argv: runtimeArgv(home),
+        env: runtimeEnv(home),
         methodId: "oauth-personal",
         timeoutMs: PAGE_TIMEOUT_MS,
         openSignInPage: {
@@ -63,10 +114,11 @@ function firstOpenedPage(executable: string, home: string) {
   );
 }
 
+const home = join(root, "home");
+let executable: string | null = null;
 try {
   assert.equal(process.platform, "win32", "this check runs on Windows");
-  const executable = await installRuntime();
-  const home = join(root, "home");
+  executable = await installRuntime();
   await mkdir(join(home, "AppData", "Roaming"), { recursive: true });
   await mkdir(join(home, "AppData", "Local"), { recursive: true });
   const page = new URL(await Effect.runPromise(firstOpenedPage(executable, home)));
@@ -85,9 +137,10 @@ try {
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
   process.exitCode = 1;
+  if (executable) report.probe = await probeRuntime(executable, join(root, "probe-home"));
 } finally {
   await mkdir(OUT, { recursive: true });
   await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-  await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+  process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+  await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }).catch(() => undefined);
 }
-process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
