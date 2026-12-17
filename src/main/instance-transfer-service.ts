@@ -485,7 +485,7 @@ export class InstanceTransferService {
       const webhookRoutines = yield* this.#readWebhookRoutines({ kind: "agent", id: agent.id });
       let history: string | null = null;
       if (input.includeHistory) {
-        const exported = yield* exportHistory(this.options.agents, agent.id, prefix, keys, entries);
+        const exported = yield* exportHistory(this.options.agents, agent.id, agent.name, prefix, keys, entries);
         history = exported.index;
         bytes += exported.bytes;
       }
@@ -528,9 +528,10 @@ export class InstanceTransferService {
     const channelMessages = Effect.fn("InstanceTransfer.channelMessages")(function* (
       port: TransferChannelHistory,
       channelId: string,
+      owner: string,
       prefix: string,
     ) {
-      const exported = yield* exportChannelMessages(port, resolveFile, channelId, prefix, keys, entries);
+      const exported = yield* exportChannelMessages(port, resolveFile, channelId, owner, prefix, keys, entries);
       bytes += exported.bytes;
       return {
         ...(exported.parts.length > 0 ? { messages: exported.parts } : {}),
@@ -589,7 +590,7 @@ export class InstanceTransferService {
           Effect.map((webhookRoutines) => (webhookRoutines.length > 0 ? { webhookRoutines } : {})),
         )),
         ...((input.includeChannelMessages ?? input.includeHistory)
-          ? yield* channelMessages(channelPort, channel.id, channelPrefix(key))
+          ? yield* channelMessages(channelPort, channel.id, channel.title, channelPrefix(key))
           : {}),
       });
     }

@@ -24,7 +24,7 @@ import { messageFiles, withRoutineCopies } from "../backend/agent-history-transf
 import type { MailboxStore } from "../backend/mailbox-store";
 import { type ArchiveFile, extractEntryEffect, readEntriesEffect, withArchive } from "./agent-archive";
 import { type ArchiveOperationError, archiveCall, archiveFailure } from "./archive-effects";
-import type { TransferZipEntry } from "./transfer-zip-writer";
+import { type TransferZipEntry, transferFileLabel } from "./transfer-zip-writer";
 
 const PART_MESSAGES = 200;
 const PART_MAX_BYTES = 64 * 1024 * 1024;
@@ -65,6 +65,7 @@ interface IndexFile {
 export const exportHistory = Effect.fn("InstanceTransfer.exportHistory")(function* (
   agents: TransferHistoryAgents,
   agentId: string,
+  owner: string,
   prefix: string,
   agentKeys: ReadonlyMap<string, string>,
   entries: HistoryEntry[],
@@ -82,6 +83,7 @@ export const exportHistory = Effect.fn("InstanceTransfer.exportHistory")(functio
       (id) => agents.resolveTransferFile(id),
       messages,
       `${folder}/files/`,
+      owner,
       files,
       fileIds,
       entries,
@@ -184,6 +186,7 @@ const addMessageFiles = Effect.fn("InstanceTransfer.addMessageFiles")(function* 
   resolveFile: TransferHistoryAgents["resolveTransferFile"],
   messages: readonly ConversationMessage[],
   folder: string,
+  owner: string,
   files: IndexFile[],
   fileIds: Set<string>,
   entries: HistoryEntry[],
@@ -197,7 +200,7 @@ const addMessageFiles = Effect.fn("InstanceTransfer.addMessageFiles")(function* 
     const path = `${folder}${files.length + 1}`;
     files.push({ id: attachment.id, path, name: file.name, mimeType: file.mimeType });
     bytes += attachment.size;
-    entries.push({ name: path, path: file.path });
+    entries.push({ name: path, path: file.path, describe: () => transferFileLabel(owner, file.name) });
   }
   return bytes;
 });
@@ -343,6 +346,7 @@ export const exportChannelMessages = Effect.fn("InstanceTransfer.exportChannelMe
   channels: TransferChannelHistory,
   resolveFile: TransferHistoryAgents["resolveTransferFile"],
   channelId: string,
+  owner: string,
   prefix: string,
   agentKeys: ReadonlyMap<string, string>,
   entries: HistoryEntry[],
@@ -362,6 +366,7 @@ export const exportChannelMessages = Effect.fn("InstanceTransfer.exportChannelMe
     resolveFile,
     messages.map((entry) => entry.message),
     `${prefix}files/`,
+    owner,
     files,
     fileIds,
     entries,
