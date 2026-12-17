@@ -66,6 +66,7 @@ export interface EmailData {
   failed: boolean;
   place: EmailPlace;
   accountScope: string | null;
+  allInboxes: boolean;
   query: string;
   threads: EmailListItem[];
   loading: boolean;
@@ -118,6 +119,7 @@ export interface EmailModel {
   reorderFolders(accountId: string, paths: string[]): void;
   setPlace(place: EmailPlace): void;
   setAccountScope(accountId: string): void;
+  showAllInboxes(): void;
   setQuery(query: string): void;
   loadMore(): void;
   select(key: string | null): void;
@@ -279,6 +281,14 @@ export function shownMailboxId(overview: EmailOverview | null | undefined, chose
   const preferred = overview?.defaultAccountId;
   if (preferred && accounts.some((entry) => entry.id === preferred)) return preferred;
   return accounts[0]?.id ?? null;
+}
+
+export function listedMailboxId(
+  overview: EmailOverview | null | undefined,
+  scope: { accountScope: string | null; allInboxes: boolean },
+): string | null {
+  if (scope.allInboxes && (overview?.accounts.length ?? 0) > 1) return null;
+  return shownMailboxId(overview, scope.accountScope);
 }
 
 const GREETING = /^(hi|hello|hey|dear)\b[^.!?]*,$/iu;

@@ -37,7 +37,11 @@ again.
 A server has up to `EMAIL_LIMITS.accounts` (10) mailboxes. Each mailbox is one account in
 `email-accounts.json`. An add beyond the limit fails with `limit`; a duplicate address fails with
 `duplicate`. The Email page shows one mailbox at a time, and the account menu at the bottom of the
-sidebar selects it. The selection only changes the client view: every account keeps syncing in the
+sidebar selects it. With two or more mailboxes, the menu also has All Inboxes at the top. It shows
+the mail of every mailbox in one list, newest first, with the mailbox name on each row, and the
+folders of each mailbox in the sidebar. The client merges the lists of each mailbox; the host routes
+do not change. A reply and a move use the mailbox of the message, and New email sends from the
+default mailbox. The selection only changes the client view: every account keeps syncing in the
 background.
 
 The server has one default mailbox, stored as `defaultAccountId` in `email-preferences.json`. An

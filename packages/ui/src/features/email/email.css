@@ -963,6 +963,16 @@
   color: var(--openbot-text-muted);
 }
 
+.email-row-account {
+  overflow: hidden;
+  max-width: 40%;
+  flex: 0 1 auto;
+  color: var(--openbot-text-muted);
+  font-size: var(--email-text-tiny);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .email-mark {
   display: inline-flex;
   width: 28px;
