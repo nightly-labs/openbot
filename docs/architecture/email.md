@@ -150,6 +150,15 @@ Each request uses HTTPS only, a 5 s deadline and a size limit. The parser takes 
   field for the part before `@`. A reply starts on the primary address or an alias that got the
   newest message of the thread (To or Cc), else the address of the newest sent message; then, with
   `catchAll`, the same search for an address on the domain; else the primary address.
+- To, Cc and Bcc use `RecipientField` (`packages/ui/src/features/email/EmailRecipientField.tsx`). Each
+  address is a chip with a remove button; a select on the address moves it back into the text for
+  an edit. A comma, a semicolon, a new line, Enter, Tab, a space after a full address and a blur
+  make chips (`typedRecipients`, `recipientsIn` in `email-model.ts`). A paste accepts
+  `Name <address>`, quoted names with commas and `mailto:`. An address that is in the field already
+  (case is ignored) is not added again. An incorrect address stays as a red chip, and Send stays off
+  until it is removed or corrected. The Cc row always shows, in a new email and in a reply. The Bcc
+  row always shows when the host has `email-bcc-v1`, or when a draft has Bcc addresses. The send
+  and draft contracts do not change: they still get a list of addresses.
 - A watcher keeps one more connection in IDLE on the inbox (NOOP every 2 minutes when the server has
   no IDLE). After an event it waits 1 s, so that a burst of events makes one load. New mail applies
   the rules: a sender rule for the exact address wins; else the domain rule with the longest domain

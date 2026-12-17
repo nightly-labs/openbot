@@ -292,16 +292,70 @@ export function snippetOf(text: string): string {
     .replace(/\s+/gu, " ");
 }
 
-export function addressList(text: string): string[] {
-  return text
-    .split(",")
-    .map((part) => part.trim())
-    .filter(Boolean);
+const RECIPIENT_SEPARATORS = new Set([",", ";", "\n", "\r", "\t"]);
+
+function recipientParts(text: string): string[] {
+  const parts: string[] = [];
+  let part = "";
+  let quoted = false;
+  let angled = false;
+  for (const char of text) {
+    if (char === '"' && !angled) quoted = !quoted;
+    else if (char === "<" && !quoted) angled = true;
+    else if (char === ">" && !quoted) angled = false;
+    if (!quoted && !angled && RECIPIENT_SEPARATORS.has(char)) {
+      parts.push(part);
+      part = "";
+    } else part += char;
+  }
+  parts.push(part);
+  return parts;
 }
 
-export function isAddressList(text: string): boolean {
-  const parts = addressList(text);
-  return parts.length > 0 && parts.every((part) => isEmailAddress(part));
+function bareRecipient(token: string): string {
+  const trimmed = token.trim();
+  const angled = /<([^<>]*)>/u.exec(trimmed)?.[1] ?? trimmed;
+  return angled
+    .trim()
+    .replace(/^mailto:/iu, "")
+    .replace(/^["']+|["']+$/gu, "")
+    .trim();
+}
+
+function recipientsOfPart(part: string): string[] {
+  const trimmed = part.trim();
+  if (trimmed === "") return [];
+  if (/<[^<>]*>/u.test(trimmed)) return [bareRecipient(trimmed)];
+  const words = trimmed.split(/\s+/u).map(bareRecipient).filter(Boolean);
+  const addresses = words.filter((word) => isEmailAddress(word));
+  if (addresses.length === words.length || addresses.length === 1) return addresses;
+  return [bareRecipient(trimmed)];
+}
+
+export function recipientsIn(text: string): string[] {
+  return recipientParts(text).flatMap(recipientsOfPart);
+}
+
+export function typedRecipients(text: string): { done: string[]; rest: string } {
+  const parts = recipientParts(text);
+  const rest = parts.pop() ?? "";
+  const done = parts.flatMap(recipientsOfPart);
+  const word = bareRecipient(rest);
+  if (/\s$/u.test(rest) && !rest.includes("<") && !rest.includes('"') && isEmailAddress(word))
+    return { done: [...done, word], rest: "" };
+  return { done, rest };
+}
+
+export function withRecipients(list: readonly string[], added: readonly string[]): string[] {
+  const seen = new Set(list.map((address) => address.toLowerCase()));
+  const next = [...list];
+  for (const address of added) {
+    const key = address.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    next.push(address);
+  }
+  return next;
 }
 
 export function recipientCount(lists: readonly (readonly string[])[]): number {
