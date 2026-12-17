@@ -30,7 +30,7 @@ import type { EventRoutine } from "@openbot/contracts/ipc-events";
 import { type DynamicRecord, isBoolean } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText } from "@openbot/logging";
-import { nextRoutineOccurrence, RoutineInputError } from "@openbot/team-client/routine-schedule";
+import { nextValidRoutineOccurrence, RoutineInputError } from "@openbot/team-client/routine-schedule";
 import { Effect, Schema } from "effect";
 import { AgentRoutineStore } from "../agent-routine-store";
 import type { AgentStore } from "../agent-store";
@@ -376,18 +376,24 @@ export class RoutineScheduler implements RoutineDueSource {
   skipStaleRun(deliveryId: string, now = Date.now()): boolean {
     if (this.#limitHeldDeliveries.has(deliveryId)) return false;
     const run = this.#routines.runForDelivery(deliveryId);
-    if (!run || !this.#startsTooLate(run, deliveryId, now)) return false;
+    if (!run) return false;
     try {
-      withDatabaseTransaction(
-        this.#store.database,
+      if (!this.#startsTooLate(run, deliveryId, now)) return false;
+      const reason = sourceText("status.agent.routineSkippedTooLate");
+      this.#transitionRunWithConversation(
+        run,
+        "cancelled",
+        reason,
         () => {
           this.#mailbox.cancelNow(run.agentId, deliveryId);
-          this.#routines.skipQueuedRun(run.id, sourceText("status.agent.routineSkippedTooLate"));
+          return this.#routines.skipQueuedRun(run.id, reason);
         },
         () => this.#mailbox.restorePersistedState(),
       );
     } catch (error) {
-      this.#hooks.emitError("routine_scheduler_failed", error, run.agentId);
+      logger.warn("OpenBot could not check whether a queued routine run is too late. The run starts.", {
+        error: error instanceof Error ? error.message : String(error),
+      });
       return false;
     }
     this.#hooks.emitQueue(run.agentId);
@@ -419,7 +425,7 @@ export class RoutineScheduler implements RoutineDueSource {
     const scheduledFor = new Date(run.scheduledFor);
     return (
       now - scheduledFor.getTime() >= STALE_RUN_MIN_DELAY_MS &&
-      nextRoutineOccurrence(routine.trigger.schedule, routine.timezone, scheduledFor).getTime() <= now
+      nextValidRoutineOccurrence(routine.trigger.schedule, routine.timezone, scheduledFor).getTime() <= now
     );
   }
 
@@ -1472,22 +1478,28 @@ export class RoutineScheduler implements RoutineDueSource {
     run: RoutineRun,
     status: RoutineRunConversationEventStatus,
     error: string | null = null,
+    update = () => this.#routines.updateRunStatus(run.id, status, error),
+    onRollback?: () => void,
   ): RoutineRun {
     if (run.status === status && run.error === error) return run;
     const database = this.#store.database;
-    return this.#conversation.withConversationTransaction(run.agentId, ({ threadId, snapshot: nextSnapshot }) => {
-      const transition = this.#appendRunTransition(nextSnapshot, run, status, error);
-      sortConversationMessages(nextSnapshot.messages);
-      nextSnapshot.revision = database.appendConversationMessage({
-        agentId: run.agentId,
-        threadId,
-        activeTurnId: nextSnapshot.activeTurnId,
-        message: transition.message,
-        eventType: `routine.run-${status}`,
-        detail: { routineId: run.routineId, runId: run.id, status },
-      });
-      return { result: transition.run, snapshot: nextSnapshot };
-    });
+    return this.#conversation.withConversationTransaction(
+      run.agentId,
+      ({ threadId, snapshot: nextSnapshot }) => {
+        const transition = this.#appendRunTransition(nextSnapshot, run, status, error, update);
+        sortConversationMessages(nextSnapshot.messages);
+        nextSnapshot.revision = database.appendConversationMessage({
+          agentId: run.agentId,
+          threadId,
+          activeTurnId: nextSnapshot.activeTurnId,
+          message: transition.message,
+          eventType: `routine.run-${status}`,
+          detail: { routineId: run.routineId, runId: run.id, status },
+        });
+        return { result: transition.run, snapshot: nextSnapshot };
+      },
+      onRollback,
+    );
   }
 
   #appendRunTransition(
@@ -1495,8 +1507,9 @@ export class RoutineScheduler implements RoutineDueSource {
     run: RoutineRun,
     status: RoutineRunConversationEventStatus,
     error: string | null = null,
+    update = () => this.#routines.updateRunStatus(run.id, status, error),
   ): { run: RoutineRun; message: ConversationMessage } {
-    const updated = this.#routines.updateRunStatus(run.id, status, error);
+    const updated = update();
     const message: ConversationMessage = {
       id: randomUUID(),
       author: "system",

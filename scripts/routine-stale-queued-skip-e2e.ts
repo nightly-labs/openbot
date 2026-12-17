@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { AGENT_PROVIDERS, type RoutineRun } from "@openbot/contracts/ipc";
+import { AGENT_PROVIDERS, type RoutineRun, routineRunConversationEventItemType } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -268,6 +268,12 @@ function skippedTooLate(entry: RoutineRun | false): boolean {
   );
 }
 
+async function chatShowsSkip(service: Service, agentId: string, run: RoutineRun): Promise<boolean> {
+  const conversation = await runCauseEffect(service.agents.readConversation(agentId));
+  const itemType = routineRunConversationEventItemType("cancelled", run.routineId, run.id);
+  return conversation.messages.some((message) => message.itemType === itemType);
+}
+
 async function queueBehindLongTask(service: Service, agentId: string, routineIds: readonly string[]) {
   await rm(fakeRelease, { force: true });
   await writeFile(fakeHold, "");
@@ -373,6 +379,7 @@ try {
     deliveryStatus(service, staleEnd.deliveryId) === "cancelled",
     deliveryStatus(service, staleEnd.deliveryId),
   );
+  pass("The chat shows that the skipped run ended", await chatShowsSkip(service, desk.id, staleEnd));
   pass("A run-once routine still runs its late run", catchUpEnd.status === "succeeded", catchUpEnd.status);
   pass("A run inside its own time slot still runs late", recentEnd.status === "succeeded", recentEnd.status);
   pass("A run that is less than one hour late still runs", hourlyEnd.status === "succeeded", hourlyEnd.status);
