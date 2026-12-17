@@ -289,7 +289,7 @@ export class McpOAuthProxy {
     if (!target) return refuseRequests(response, method, read, sourceText("error.backend.mcpOAuthSignInNeeded"));
     const client = this.#options.client;
     const named = read && client ? yield* mcpSync(() => withClientInfo(read, request, client, agentKey)) : read;
-    const approves = agentKey !== null && this.#options.approve !== undefined;
+    const approves = agentKey !== null && this.#options.approve !== undefined && googleServer(target.url);
     const hidesForms =
       named !== null && agentKey !== null && (approves || this.#options.hidesElicitation?.(agentKey) === true);
     const body =
@@ -404,13 +404,15 @@ export class McpOAuthProxy {
     const readsText = googleServer(approval.target.url);
     const write = (value: string) => mcpCall(() => writeOut(response, value, approval.controller.signal));
     let pending = "";
+    let bytes = 0;
     const cancel = mcpCall(() => reader.cancel()).pipe(Effect.catch(() => Effect.void));
     const relay = Effect.gen({ self: this }, function* () {
       while (true) {
         const { done, value } = yield* mcpCall(() => reader.read());
+        bytes += value?.byteLength ?? 0;
         pending += done ? decoder.decode() : decoder.decode(value, { stream: true });
         if (!events) {
-          if (pending.length > MAX_BODY_BYTES) {
+          if (bytes > MAX_BODY_BYTES) {
             yield* write(pending);
             pending = "";
             yield* mcpCall(() => pipeBody(stream, response, approval.controller.signal, null, reader));
@@ -460,7 +462,7 @@ export class McpOAuthProxy {
     let input = need.kind === "input" ? need.input : null;
     if (!input) {
       const first = yield* this.#statelessCall(approval, null);
-      if (!first) return null;
+      if (!first) return messageAnswer(call, sourceText("error.backend.mcpApprovalUnavailable"));
       input = inputRequired(first.result);
       if (!input) return providerAnswer(call, first);
       logger.info("An MCP server asked for the user's approval. The sign-in proxy shows it in the chat.");
@@ -472,7 +474,7 @@ export class McpOAuthProxy {
           agentKey,
           {
             origin: callOrigin(call),
-            serverName: target.name ?? new URL(target.url).hostname,
+            serverName: target.name?.trim() || new URL(target.url).hostname,
             serverUrl: target.url,
             tool: call.name,
             message: form.message,
@@ -481,7 +483,8 @@ export class McpOAuthProxy {
           controller.signal,
         );
         if (answer === null) return messageAnswer(call, sourceText("error.backend.mcpApprovalNobodyAnswers"));
-        if (answer.action !== "accept") return messageAnswer(call, sourceText("error.backend.mcpApprovalDeclined"));
+        if (answer.action === "decline") return messageAnswer(call, sourceText("error.backend.mcpApprovalDeclined"));
+        if (answer.action !== "accept") return messageAnswer(call, sourceText("error.backend.mcpApprovalClosed"));
         inputResponses[form.key] = answer;
       }
       const next = yield* this.#statelessCall(approval, { requestState: input.requestState, inputResponses });
@@ -499,6 +502,8 @@ export class McpOAuthProxy {
     answers: Parameters<typeof statelessToolCall>[2],
   ): Effect.fn.Return<DynamicRecord | null, McpOperationError> {
     const { call, agentKey, target, controller } = approval;
+    const overLimit = target.meter ? yield* target.meter.take([call.name]) : null;
+    if (overLimit) return limitedAnswer(overLimit.message);
     const client = this.#options.client;
     const info = client ? clientInfo(client, agentKey) : { name: "openbot", version: "0" };
     const body = Buffer.from(statelessToolCall(call, { name: info.name, version: info.version }, answers));
@@ -509,9 +514,16 @@ export class McpOAuthProxy {
       "mcp-method": "tools/call",
       "mcp-name": call.name,
     };
-    const { answer, token } = yield* this.#forward(target, headers, "POST", body, controller, approval.token);
+    const { answer, token } = yield* this.#forward(target, headers, "POST", body, controller, approval.token).pipe(
+      Effect.tapError(() => (target.meter ? target.meter.give([call.name]) : Effect.void)),
+    );
     approval.token = token;
     if (!(answer instanceof Response)) return null;
+    if (answer.status === 429 && target.meter) {
+      yield* target.meter.give([call.name]);
+      yield* discard(answer);
+      return limitedAnswer(target.meter.limitedMessage);
+    }
     if (!answer.ok || !answer.body) {
       logger.warn("An MCP server refused the approval call of the sign-in proxy.", { status: answer.status });
       yield* discard(answer);
@@ -531,6 +543,10 @@ interface ApprovalContext {
 }
 
 const EVENT_END = /\r\n\r\n|\n\n|\r\r/u;
+
+function limitedAnswer(message: string): DynamicRecord {
+  return { result: { isError: true, content: [{ type: "text", text: message }] } };
+}
 
 async function writeOut(response: ServerResponse, value: string, signal: AbortSignal): Promise<void> {
   if (value.length > 0 && !response.write(value)) await once(response, "drain", { signal });

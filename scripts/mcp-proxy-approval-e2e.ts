@@ -104,7 +104,7 @@ function inputRequired(state: string): DynamicRecord {
 function toolAnswer(message: DynamicRecord): DynamicRecord {
   const call = params(message);
   const args = isDynamicRecord(call.arguments) ? call.arguments : {};
-  const needsApproval = call.name === "delete_event" || call.name === "delete_twice";
+  const needsApproval = ["delete_event", "delete_twice", "broken_event", "limited_event"].includes(String(call.name));
   if (!needsApproval) return { result: { content: [{ type: "text", text: `listed ${String(args.eventId)}` }] } };
   if (meta(message)[PROTOCOL_META] !== STATELESS)
     return { result: { isError: true, content: [{ type: "text", text: LEGACY_REFUSAL }] } };
@@ -155,6 +155,12 @@ function startServer(): Promise<Server> {
         : toolAnswer(message)),
     };
     const args = isDynamicRecord(message.params) ? message.params.arguments : undefined;
+    const name = isDynamicRecord(message.params) ? message.params.name : undefined;
+    if (meta(message)[PROTOCOL_META] === STATELESS && (name === "broken_event" || name === "limited_event")) {
+      response.writeHead(name === "broken_event" ? 500 : 429, { "content-type": "application/json" });
+      response.end(JSON.stringify({ error: "refused" }));
+      return;
+    }
     if (isDynamicRecord(args) && args.stream === true) {
       response.writeHead(200, { "content-type": "text/event-stream" });
       const progress = { jsonrpc: "2.0", method: "notifications/progress", params: { progressToken: 7, progress: 1 } };
@@ -312,9 +318,15 @@ try {
     url: GOOGLE_CALENDAR,
     headers: [],
   });
-  const exchange = async (agentId: string, body: DynamicRecord, signal?: AbortSignal) => {
+  const localRow: McpServerConfig = store.save({
+    ...row,
+    id: "",
+    name: "Local calendar",
+    url: `http://127.0.0.1:${address.port}/mcp`,
+  });
+  const exchange = async (agentId: string, body: DynamicRecord, signal?: AbortSignal, server = row) => {
     assert.ok(gateway);
-    const endpoint = await runCauseEffect(gateway.endpoint(row, agentId));
+    const endpoint = await runCauseEffect(gateway.endpoint(server, agentId));
     assert.ok("proxied" in endpoint && endpoint.proxied, "the server goes through the sign-in proxy");
     const response = await fetch(endpoint.url, {
       method: "POST",
@@ -482,6 +494,38 @@ try {
       "agent-opencode",
     ]);
     return results.map(({ agentId, answer }) => `${agentId}: ${text(answer)}`).join(" | ");
+  });
+  await step("a server that is not from Google keeps the provider's own approval forms", async () => {
+    const before = seen.length;
+    const askedBefore = asked.length;
+    const [answer] = await exchange("agent-claude", statelessCall(201, "delete_event"), undefined, localRow);
+    const sent = sentSince(before);
+    assert.equal(sent.length, 1, "no approval call from the proxy");
+    assert.deepEqual(meta(sent[0] ?? {})[CAPABILITIES_META], { elicitation: { form: {} }, sampling: {} });
+    assert.equal(result(answer).resultType, "input_required", "the provider gets the form");
+    assert.equal(asked.length, askedBefore, "no OpenBot card");
+    return String(result(answer).resultType);
+  });
+
+  await step("when Google refuses the approval call, the agent gets a plain message", async () => {
+    const askedBefore = asked.length;
+    const [answer] = await exchange("agent-codex", legacyCall(211, "broken_event"));
+    assert.equal(asked.length, askedBefore);
+    assert.equal(text(answer), sourceText("error.backend.mcpApprovalUnavailable"));
+    return text(answer);
+  });
+
+  await step("when Google limits the approval call, the agent gets the limit message", async () => {
+    const [answer] = await exchange("agent-codex", legacyCall(221, "limited_event"));
+    assert.equal(text(answer), sourceText("error.backend.googleMcpLimited", { service: "Google Calendar" }));
+    return text(answer);
+  });
+
+  await step("a closed card is not told as a refusal", async () => {
+    answers.push(async () => ({ action: "cancel", content: null }));
+    const [answer] = await exchange("agent-codex", legacyCall(231, "delete_event"));
+    assert.equal(text(answer), sourceText("error.backend.mcpApprovalClosed"));
+    return text(answer);
   });
 } catch (error) {
   failures.push(error instanceof Error ? (error.stack ?? error.message) : String(error));

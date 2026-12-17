@@ -782,12 +782,12 @@ export class TurnLifecycle {
       ([, running]) =>
         running.threadId === origin.threadId || (origin.itemId !== null && running.openMcpTools.has(origin.itemId)),
     );
-    const calling =
-      exact.length > 0 ? exact : turns.filter(([, running]) => [...running.openMcpTools.values()].includes(tool));
-    const [turnId, running] = (calling.length > 0 ? calling : turns).toSorted(
-      ([, left], [, right]) => right.startedAt - left.startedAt,
-    )[0] ?? [null, null];
-    return turnId && running ? { provider: running.client.provider, threadId: running.threadId, turnId } : null;
+    const calling = turns.filter(([, running]) => [...running.openMcpTools.values()].includes(tool));
+    const candidates = [exact, calling, turns].find((group) => group.length > 0) ?? [];
+    const [match] = candidates;
+    if (!match || candidates.length > 1) return null;
+    const [turnId, running] = match;
+    return { provider: running.client.provider, threadId: running.threadId, turnId };
   }
 
   startedTask(turnId: string): void {
