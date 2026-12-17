@@ -23,6 +23,61 @@ const EXTENSION = String.raw`export default function (pi) {
     if (!/^@?skill:\/\//iu.test(path)) return undefined;
     return { block: true, reason: path.replace(/^@/u, "") + ${JSON.stringify(piSkillReadNote())} };
   });
+  const PLAN_ENTRY = "openbot-plan-v1";
+  const PLAN_STATUSES = ["pending", "in_progress", "completed"];
+  pi.registerTool({
+    name: "update_plan",
+    label: "Update plan",
+    description: "Create or replace this session's task checklist. Call this tool directly by name; it is not available through the tool catalog. For work with several steps, call it before acting and after meaningful progress. Pass the full list each time; use pending, in_progress, or completed. This only records a plan; it never executes a step.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      required: ["plan"],
+      properties: {
+        plan: {
+          type: "array",
+          minItems: 1,
+          maxItems: 20,
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["step", "status"],
+            properties: {
+              step: { type: "string", minLength: 1, maxLength: 240 },
+              status: { type: "string", enum: PLAN_STATUSES },
+            },
+          },
+        },
+      },
+    },
+    async execute(_callId, args, _signal, _onUpdate) {
+      if (!Array.isArray(args?.plan) || args.plan.length < 1 || args.plan.length > 20)
+        throw new Error("Provide 1-20 plan steps.");
+      const plan = args.plan.map((row) => {
+        if (
+          typeof row?.step !== "string" ||
+          !row.step.trim() ||
+          row.step.length > 240 ||
+          !PLAN_STATUSES.includes(row.status)
+        )
+          throw new Error("Invalid plan step or status.");
+        return { step: row.step.trim(), status: row.status };
+      });
+      if (plan.filter((row) => row.status === "in_progress").length > 1)
+        throw new Error("Only one plan step can be in progress.");
+      if (new Set(plan.map((row) => row.step)).size !== plan.length) throw new Error("Use unique plan steps.");
+      pi.appendEntry(PLAN_ENTRY, { plan });
+      return {
+        content: [
+          {
+            type: "text",
+            text: plan.map((row, index) => (index + 1) + ". [" + row.status + "] " + row.step).join("\n"),
+          },
+        ],
+        details: { plan },
+      };
+    },
+  });
   const slot = Symbol.for("openbot.pi.mcpServers");
   globalThis[slot] ??= JSON.parse(process.env.OPENBOT_PI_MCP_SERVERS || "[]");
   delete process.env.OPENBOT_PI_MCP_SERVERS;
