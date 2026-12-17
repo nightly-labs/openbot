@@ -49,6 +49,7 @@ export const SETTING_LINK_SCOPES = {
   "agent.memories": "agent",
   "agent.skills": "agent",
   "agent.routines": "agent",
+  "agent.check-in": "agent",
   "agent.notification-level": "agent",
   "agent.access": "agent",
   "agent.computer-use": "agent",
