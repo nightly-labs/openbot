@@ -45,11 +45,11 @@ const USER_CONTROL_HELD =
   "The person still controls this tab, so this action did not run. Do not act on this tab now. To wait more, call a browser tool on this tab again: it waits until the person gives control back.";
 const ONLY_WEB_PAGES = "Agents can use only web pages (http and https).";
 const PAGE_STILL_LOADING =
-  "The page in this tab is still loading, so this action did not run. Wait, then try again, or close the tab.";
+  "The page in this tab is still loading, so this action did not run. Wait with wait_for and a time, then try again, or close the tab.";
 const PAGE_NOT_LOADED =
   "The page in this tab did not load. Close the tab, then open the page again or tell the person.";
 const EMPTY_TAB_CLOSED =
-  "The page did not load, so OpenBot closed the empty tab. Check the address, or tell the person.";
+  "No web page loaded at this address, so OpenBot closed the empty tab. Check the address, or tell the person.";
 const OPENED_TAB_KEY = "openedTab:";
 
 interface Frame {
@@ -743,9 +743,11 @@ async function documentReady(tabId: number): Promise<boolean> {
   return answer?.ready === true;
 }
 
+const waitsForTime = (command: ClientBrowserCommand) => command.kind === "wait_for" && "ms" in command;
+
 async function sharedTab(
   tabId: string,
-  kind: ClientBrowserCommand["kind"],
+  command: ClientBrowserCommand,
   agentId: string,
 ): Promise<{ id: number; tab: chrome.tabs.Tab; url: string }> {
   const id = Number(tabId);
@@ -755,8 +757,8 @@ async function sharedTab(
   const pending = tabAddress(tab);
   const url = pending ?? (await openedTabUrl(id, agentId));
   if (!url) throw new BrowserCommandError("failed", ONLY_WEB_PAGES);
-  if (kind !== "close_tab") throw new BrowserCommandError("failed", pending ? PAGE_STILL_LOADING : PAGE_NOT_LOADED);
-  return { id, tab, url };
+  if (command.kind === "close_tab" || (pending && waitsForTime(command))) return { id, tab, url };
+  throw new BrowserCommandError("failed", pending ? PAGE_STILL_LOADING : PAGE_NOT_LOADED);
 }
 
 function result(text: string, tab: chrome.tabs.Tab | null, image: string | null = null): ClientBrowserResult {
@@ -774,7 +776,7 @@ export async function runCommand(command: ClientBrowserCommand, context: Command
   overlayLabels = context.labels;
   if (command.kind === "open") return openTab(command.url, context);
   groupTab = context.addToGroup;
-  const { id, tab, url } = await sharedTab(command.tabId, command.kind, context.agentId);
+  const { id, tab, url } = await sharedTab(command.tabId, command, context.agentId);
   tabLabels.set(id, context.labels);
   const started = Date.now();
   running.set(id, (running.get(id) ?? 0) + 1);
@@ -859,7 +861,8 @@ async function openTab(url: string, context: CommandContext): Promise<ClientBrow
   if (!tab) throw new BrowserCommandError("not-found", "The tab closed.");
   if (isWebUrl(tab.url)) return result(`Opened ${tab.url} in a new tab of the OpenBot group.`, tab);
   if (isWebUrl(tab.pendingUrl)) {
-    await rememberOpenedTab(created.id, context.agentId, url);
+    await rememberOpenedTab(created.id, context.agentId, tab.pendingUrl);
+    if (isWebUrl((await chrome.tabs.get(created.id).catch(() => null))?.url)) forgetOpenedTab(created.id);
     return result(`${tab.pendingUrl} is still loading in a new tab of the OpenBot group.`, tab);
   }
   await chrome.tabs.remove(created.id).catch(() => undefined);

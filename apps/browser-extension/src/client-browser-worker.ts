@@ -438,7 +438,7 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
   });
 
   chrome.tabs.onUpdated.addListener((_tabId, change) => {
-    if (change.groupId !== undefined || change.url || change.title) changed();
+    if (change.groupId !== undefined || change.url || change.title || change.status === "complete") changed();
   });
   chrome.tabs.onRemoved.addListener(() => changed());
   function holdDownload(item: chrome.downloads.DownloadItem, suggest: () => void): true | undefined {
