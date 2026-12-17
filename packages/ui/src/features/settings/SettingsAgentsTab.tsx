@@ -289,25 +289,25 @@ export function SettingsAgentsTab(props: SettingsAgentsTabProps) {
             }
           >
             <ItemGroup class="settings-modal-card">
-              <For each={props.agents}>
+              <For each={props.agents} keyed={(item) => item.id}>
                 {(agent) => (
                   <Item class="settings-modal-row">
                     <ItemMedia>
                       <span class="integrations-agent-face" data-size="md">
-                        <AgentAvatar agent={agent} motion="idle" />
+                        <AgentAvatar agent={agent()} motion="idle" />
                       </span>
                     </ItemMedia>
                     <ItemContent>
-                      <ItemTitle>{agent.name}</ItemTitle>
+                      <ItemTitle>{agent().name}</ItemTitle>
                     </ItemContent>
                     <ItemActions>
                       <Select<AgentDefaultChoice>
                         options={CHOICES}
-                        value={agentDefaultChoice(agent, setting)}
+                        value={agentDefaultChoice(agent(), setting)}
                         placement="bottom-end"
                         onChange={(choice) => {
-                          if (choice && choice !== agentDefaultChoice(agent, setting))
-                            props.onChoiceChange([agent.id], setting, choice);
+                          if (choice && choice !== agentDefaultChoice(agent(), setting))
+                            props.onChoiceChange([agent().id], setting, choice);
                         }}
                         itemComponent={(item) => (
                           <SelectItem item={item.item}>{choiceLabel(setting, item.item.rawValue)}</SelectItem>
@@ -316,7 +316,7 @@ export function SettingsAgentsTab(props: SettingsAgentsTabProps) {
                         <SelectTrigger
                           size="sm"
                           class="server-roles-level"
-                          aria-label={t("settings.agentDefaults.agentLabel", { setting: title(), agent: agent.name })}
+                          aria-label={t("settings.agentDefaults.agentLabel", { setting: title(), agent: agent().name })}
                         >
                           <SelectValue<AgentDefaultChoice>>
                             {(state) => choiceLabel(setting, state.selectedOption())}
