@@ -344,6 +344,8 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider} завершил ход без ответа. В канале нажмите «Продолжить», чтобы снова запустить задачу, или «Переназначить», чтобы передать её другому участнику.",
   "error.provider.acpProcessStopped": "{provider} остановился, не успев ответить. Отправьте сообщение ещё раз.",
+  "error.provider.acpProcessStoppedWithOutput":
+    "{provider} остановился, не успев ответить. Отправьте сообщение ещё раз. Он написал: {detail}",
   "error.provider.lowMemoryStopped":
     "{provider} остановился, когда на этом сервере было мало памяти. Пусть одновременно работает меньше агентов, затем отправьте сообщение ещё раз.",
   "error.provider.lowMemoryStoppedHosted":
