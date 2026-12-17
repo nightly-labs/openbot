@@ -28,6 +28,8 @@ export const messages = defineMessages("browser", {
   "browser.panel.label": "Browser",
   "browser.empty.title": "Open a page",
   "browser.empty.description": "The agent can browse here while it works.",
+  "browser.pageStopped.title": "The page stopped",
+  "browser.pageStopped.description": "Reload the page to continue.",
   "browser.address.label": "Browser address",
   "browser.address.placeholder": "Search Google or enter a URL",
   "browser.tabs.label": "Browser tabs",

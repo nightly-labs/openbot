@@ -53,6 +53,7 @@ export const messages = {
     "OpenBot non è riuscito a finire di inserire la password o il codice. I campi potrebbero essere di nuovo vuoti. Digita di nuovo tutti i valori e completa ogni controllo sulla pagina. Termina l’accesso, poi ricarica la pagina del browser prima di scegliere «Ho finito». L’ispezione della pagina resta bloccata finché la pagina non viene ricaricata.",
   "prompt.browser.continuing": "{name} sta proseguendo.",
   "prompt.browser.cancelledBody": "Il passaggio nel browser è stato interrotto.",
+  "prompt.browser.pageStopped": "La pagina si è interrotta. Ricaricala per continuare.",
   "prompt.browser.pendingBody":
     "Apri la pagina per completare l’accesso, la verifica o il consenso. Poi lascia continuare {name}.",
   "prompt.browser.openPage": "Apri {title}",

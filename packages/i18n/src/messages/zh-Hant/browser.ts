@@ -30,6 +30,8 @@ export const messages = {
   "browser.panel.label": "瀏覽器",
   "browser.empty.title": "開啟頁面",
   "browser.empty.description": "助手工作時可以在這裡瀏覽。",
+  "browser.pageStopped.title": "頁面已停止執行",
+  "browser.pageStopped.description": "重新載入頁面以繼續。",
   "browser.address.label": "瀏覽器位址列",
   "browser.address.placeholder": "在 Google 中搜尋或輸入網址",
   "browser.tabs.label": "瀏覽器的分頁",

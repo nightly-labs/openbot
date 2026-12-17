@@ -29,6 +29,8 @@ export const messages = {
   "browser.panel.label": "Браузер",
   "browser.empty.title": "Перейдите на страницу",
   "browser.empty.description": "Здесь агент может просматривать сайты во время работы.",
+  "browser.pageStopped.title": "Страница перестала работать",
+  "browser.pageStopped.description": "Обновите страницу, чтобы продолжить.",
   "browser.address.label": "Адресная строка браузера",
   "browser.address.placeholder": "Введите запрос для Google или адрес",
   "browser.tabs.label": "Вкладки в браузере",

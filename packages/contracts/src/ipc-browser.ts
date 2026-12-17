@@ -16,6 +16,7 @@ export interface BrowserTab {
   popupFailure?: { id: string; message: string };
   permissionRequest?: BrowserPermissionRequest;
   userControl?: true;
+  pageStopped?: true;
   canGoBack?: boolean;
   canGoForward?: boolean;
   httpSignIn?: BrowserHttpSignIn;

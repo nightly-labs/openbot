@@ -107,6 +107,9 @@ export default function BrowserFullView(props: BrowserFullViewProps) {
     },
   );
 
+  const pageStopped = () => props.activeTab?.pageStopped === true && !props.pageShownElsewhere;
+  createEffect(pageStopped, (stopped) => (stopped ? cover() : undefined));
+
   createEffect(
     () => viewOpen() && settled() && covers().size === 0 && !overlapped() && !props.pageShownElsewhere,
     (shown) => props.onSurface(shown ? surfaceElement : undefined),
@@ -358,6 +361,17 @@ export default function BrowserFullView(props: BrowserFullViewProps) {
                     capturePreview={props.pageShownElsewhere?.capturePreview}
                     onOpen={(tabId) => props.pageShownElsewhere?.onShowHere(tabId)}
                   />
+                </div>
+              )}
+            </Show>
+            <Show when={pageStopped() && props.activeTab}>
+              {(tab) => (
+                <div class="browser-empty-state browser-page-stopped" role="alert">
+                  <strong>{t("browser.pageStopped.title")}</strong>
+                  <span>{t("browser.pageStopped.description")}</span>
+                  <Button size="sm" onClick={() => props.onReload(tab().id)}>
+                    {t("browser.reload")}
+                  </Button>
                 </div>
               )}
             </Show>

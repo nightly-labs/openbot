@@ -53,6 +53,7 @@ export const messages = {
     "OpenBot no pudo terminar de escribir la contraseña o el código. Los campos pueden estar vacíos otra vez. Escribe todos los valores de nuevo y completa cualquier verificación de la página. Completa el inicio de sesión y vuelve a cargar la página del navegador antes de elegir «He terminado». La inspección de la página permanece bloqueada hasta que se vuelva a cargar.",
   "prompt.browser.continuing": "{name} está continuando.",
   "prompt.browser.cancelledBody": "El paso del navegador se canceló.",
+  "prompt.browser.pageStopped": "La página se detuvo. Recárgala para continuar.",
   "prompt.browser.pendingBody":
     "Abre la página para completar el inicio de sesión, la verificación o el consentimiento. Después, permite que {name} continúe.",
   "prompt.browser.openPage": "Abrir {title}",

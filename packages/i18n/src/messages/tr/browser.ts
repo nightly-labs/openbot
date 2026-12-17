@@ -29,6 +29,8 @@ export const messages = {
   "browser.panel.label": "Tarayıcı",
   "browser.empty.title": "Sayfa açarak başlayın",
   "browser.empty.description": "Ajan, çalışırken burada gezinebilir.",
+  "browser.pageStopped.title": "Sayfa durdu",
+  "browser.pageStopped.description": "Devam etmek için sayfayı yeniden yükleyin.",
   "browser.address.label": "Tarayıcı adres çubuğu",
   "browser.address.placeholder": "Google'da arama yapın ya da URL girin",
   "browser.tabs.label": "Tarayıcının sekmeleri",

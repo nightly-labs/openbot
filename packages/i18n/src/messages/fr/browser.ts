@@ -29,6 +29,8 @@ export const messages = {
   "browser.panel.label": "Navigateur",
   "browser.empty.title": "Ouvrez une page",
   "browser.empty.description": "L’agent peut naviguer ici pendant qu’il travaille.",
+  "browser.pageStopped.title": "La page s’est arrêtée",
+  "browser.pageStopped.description": "Actualisez la page pour continuer.",
   "browser.address.label": "Adresse du navigateur",
   "browser.address.placeholder": "Recherchez sur Google ou saisissez une URL",
   "browser.tabs.label": "Onglets du navigateur",
