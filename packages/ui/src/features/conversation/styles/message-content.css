@@ -40,10 +40,6 @@
   margin-top: var(--openbot-space-3);
 }
 
-.message-content-blocks > .message-markdown {
-  line-height: calc(var(--openbot-leading-lg) * var(--message-text-scale, 1) * var(--openbot-chat-line-spacing, 1));
-}
-
 :where(.message-content-blocks, .file-preview-markdown)
   > .message-markdown
   > .message-markdown-heading:not(:first-child) {
