@@ -338,7 +338,7 @@ export class HistoryTools {
       return openBotToolResult({
         now: new Date(now).toISOString(),
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
-        threads: [...(main ? [main] : []), ...page.map((item) => item.entry).filter(shown)].sort((left, right) =>
+        threads: [...(main ? [main] : []), ...page.map((item) => item.entry)].sort((left, right) =>
           (right.lastActivityAt ?? "").localeCompare(left.lastActivityAt ?? ""),
         ),
         more,
