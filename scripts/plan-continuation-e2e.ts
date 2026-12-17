@@ -828,6 +828,9 @@ try {
       "Name resolution failed. I'll fix it.",
       "Give me a moment. I'll check it.",
       "Give me a sec — I'll look into it.",
+      "Give me a few minutes. I'll check it.",
+      "Give me 5 minutes. I'll check it.",
+      "Give me some time. I'll look into it.",
     ];
     for (const answer of answers) {
       const mark = loggedTurns().length;
