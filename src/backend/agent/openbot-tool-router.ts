@@ -375,6 +375,7 @@ import { unknownAgentMessage } from "./unknown-agent";
 import { handleUpdateAgentsTool } from "./update-agents-tool";
 import { READ_VIDEO_DEFAULT_FRAMES, readVideoToolSchema, type VideoReaderHost } from "./video-reader";
 import { visualPageText } from "./visual-page-text";
+import { handleWhatsAppReadOnlyTool, isWhatsAppReadOnlyRequest } from "./whatsapp-read-only-tool";
 
 const logger = createOpenBotLogger("openbot-tool-router");
 
@@ -2595,6 +2596,12 @@ export class OpenBotToolRouter {
     }
 
     const executionThreadId = this.#conversation.publicThreadId(senderAgentId, params.threadId);
+    if (params.tool === "messaging_change_post" && isWhatsAppReadOnlyRequest(params.arguments))
+      return yield* handleWhatsAppReadOnlyTool(params, {
+        store: this.#messaging.store,
+        requestedByAdministrator: this.#requestedByAdministrator(senderAgentId, params.turnId, params.threadId),
+        approve: (reason) => this.#ownerApproval(client, request, params, senderAgentId, reason),
+      });
     if (
       isMessagingOutboundCall(params.tool, params.arguments) ||
       (params.tool === "messaging_history" &&

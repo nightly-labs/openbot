@@ -64,6 +64,8 @@ export const messages = {
     "將 {agents} 移到瀏覽器設定檔 {profile}。它們會使用其中的登入資訊和 Cookie。它們開啟的分頁會關閉。",
   "status.agent.commitCoAuthorOff": "不再將 OpenBot 作為共同作者新增到所有智慧體的提交中。",
   "status.agent.commitCoAuthorOn": "重新將 OpenBot 作為共同作者新增到所有智慧體的提交中。",
+  "status.agent.whatsappReadOnly":
+    "將 WhatsApp 號碼 {number} 上的 {place} 設為只讀。OpenBot 會繼續讀取，但不再在那裡發帖或回覆。",
   "status.agent.browserProfileNew":
     "新建瀏覽器設定檔 {profile} 並將 {agents} 移到其中。它沒有登入資訊。它們開啟的分頁會關閉。",
   "status.agent.browserProfileShared":
