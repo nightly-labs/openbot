@@ -73,7 +73,7 @@ export const buildRoutineCalendar = Effect.fn("RoutineCalendar.build")(function*
   };
 });
 
-function dayFinder(timeZone: string): (at: number) => CalendarDay {
+export function dayFinder(timeZone: string): (at: number) => CalendarDay {
   const days = new Map<number, CalendarDay>();
   return (at) => {
     const bucket = Math.floor(at / DAY_BUCKET_MS);

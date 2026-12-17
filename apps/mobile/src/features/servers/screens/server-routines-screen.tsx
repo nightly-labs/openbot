@@ -1,6 +1,7 @@
 import type { RoutineCalendarRoutine, RoutineCalendarRunStatus } from "@openbot/contracts/ipc";
 import { type CompactRoutineCalendar, scheduledRunId } from "@openbot/contracts/team-protocol/routine-calendar-v1";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
+import { dayFinder } from "@openbot/team-client/routine-calendar";
 import {
   addCalendarDays,
   type CalendarDay,
@@ -64,20 +65,7 @@ interface Entry {
 
 type WeekEntries = ReadonlyMap<CalendarDay, Entry[]>;
 
-const DAY_BUCKET_MS = 15 * 60_000;
 const weekEntriesCache = new WeakMap<CompactRoutineCalendar, Map<string, WeekEntries>>();
-
-function dayFinder(timeZone: string): (at: number) => CalendarDay {
-  const days = new Map<number, CalendarDay>();
-  return (at) => {
-    const bucket = Math.floor(at / DAY_BUCKET_MS);
-    const known = days.get(bucket);
-    if (known) return known;
-    const day = calendarDayOf(new Date(bucket * DAY_BUCKET_MS), timeZone);
-    days.set(bucket, day);
-    return day;
-  };
-}
 
 function weekEntries(calendar: CompactRoutineCalendar, weekStart: CalendarDay, timeZone: string): WeekEntries {
   const key = `${timeZone}\n${weekStart}`;
