@@ -929,6 +929,15 @@ export const messages = {
   "settings.tab.keyboard.description": "Bu cihazdaki klavye kısayollarını değiştirin.",
   "settings.shortcuts.section": "Kısayollar",
   "settings.shortcuts.fixed.section": "Sabit kısayollar",
+  "settings.shortcuts.command.readSelection": "Seçili metni sesli oku",
+  "settings.shortcuts.readSelection.description":
+    "Bir uygulamada metni seçip hoparlör simgesine tıklayın. Okumayı başlatmak veya durdurmak için kısayolu da kullanabilirsiniz. OpenBot gerektiğinde Supertonic 3 modelini (145 MB) indirir.",
+  "settings.shortcuts.readSelection.permission":
+    "Sistem Ayarları > Gizlilik ve Güvenlik > Erişilebilirlik bölümünde OpenBot’a izin verin.",
+  "settings.shortcuts.readSelection.empty": "Seçime erişim izni veren bir uygulamada metin seçip tekrar deneyin.",
+  "settings.shortcuts.readSelection.tooLong": "Tek seferde en fazla 100.000 karakter seçin.",
+  "settings.shortcuts.readSelection.unsupported": "Supertonic bu dilde okuyamıyor.",
+  "settings.shortcuts.readSelection.failed": "Seçili metin sesli okunamadı.",
   "settings.shortcuts.command.newThread": "Yeni mesaj dizisi",
   "settings.shortcuts.command.previousThread": "Önceki mesaj dizisi",
   "settings.shortcuts.command.nextThread": "Sonraki mesaj dizisi",

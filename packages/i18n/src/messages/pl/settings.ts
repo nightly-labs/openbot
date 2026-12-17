@@ -969,6 +969,16 @@ export const messages = {
   "settings.tab.keyboard.description": "Zmień skróty klawiszowe na tym urządzeniu.",
   "settings.shortcuts.section": "Skróty",
   "settings.shortcuts.fixed.section": "Stałe skróty",
+  "settings.shortcuts.command.readSelection": "Czytaj zaznaczony tekst na głos",
+  "settings.shortcuts.readSelection.description":
+    "Zaznacz tekst w aplikacji i kliknij ikonę głośnika. Możesz też użyć skrótu, aby rozpocząć lub zatrzymać czytanie. W razie potrzeby OpenBot pobierze model Supertonic 3 (145 MB).",
+  "settings.shortcuts.readSelection.permission":
+    "Zezwól aplikacji OpenBot na dostęp w Ustawieniach systemowych > Prywatność i ochrona > Dostępność.",
+  "settings.shortcuts.readSelection.empty":
+    "Zaznacz tekst w aplikacji, która udostępnia zaznaczenie, i spróbuj ponownie.",
+  "settings.shortcuts.readSelection.tooLong": "Zaznacz maksymalnie 100 000 znaków naraz.",
+  "settings.shortcuts.readSelection.unsupported": "Supertonic nie obsługuje tego języka.",
+  "settings.shortcuts.readSelection.failed": "Nie udało się odczytać zaznaczonego tekstu na głos.",
   "settings.shortcuts.command.newThread": "Nowy wątek",
   "settings.shortcuts.command.previousThread": "Poprzedni wątek",
   "settings.shortcuts.command.nextThread": "Następny wątek",
