@@ -96,6 +96,7 @@ const waits = new AgentWaits({
       conversation.requireKnownAgent(agentId);
     },
     isSideThread: (agentId, taskId) => tasks.isSideThread(agentId, taskId),
+    isWaitThread: (agentId, taskId) => tasks.isWaitThread(agentId, taskId),
   },
 });
 const timer = new RoutineTimer(
@@ -123,7 +124,7 @@ const scheduler = new RoutineScheduler({
     excludedAgents: () => new Set(),
     isRunning: () => false,
     usageLimited: () => false,
-    routineThread: () => null,
+    routineThread: (agentId, routineId, routineName) => tasks.routineThread(agentId, routineId, routineName),
     waitThread: (agentId, taskId) => tasks.waitThread(agentId, taskId),
     queueHold: () => null,
     routineDeleted: () => Effect.void,
@@ -327,6 +328,98 @@ try {
     assert.ok(promptText(agent.id, handoff).includes("Perform the task below now"), "A handoff does its task.");
     await finish(agent.id, [run.deliveryId, wakeDeliveryId, handoff]);
     return { runDelivery: run.deliveryId, sideDelivery: wakeDeliveryId, handoff };
+  });
+
+  const watcher = scheduler.create(
+    parseCreateRoutine({
+      agentId: agent.id,
+      name: "Morning check",
+      instruction: "Check the deploy queue.",
+      active: false,
+      timezone: "UTC",
+      schedule: { kind: "custom", expression: "0 8 * * *" },
+      runIn: "thread",
+    }),
+    { recordConversationEvent: false },
+  );
+  const openedWatcherThread = tasks.routineThread(agent.id, watcher.id, watcher.name);
+  assert.ok(openedWatcherThread, "The routine thread exists.");
+  const watcherThread = openedWatcherThread;
+
+  async function waitInRoutineThread(note: string): Promise<string> {
+    const receipt = await runCauseEffect(
+      mailbox.enqueue({
+        taskId: watcherThread.taskId,
+        sender: {
+          kind: "routine",
+          routineId: watcher.id,
+          runId: crypto.randomUUID(),
+          routineName: watcher.name,
+          scheduledFor: new Date().toISOString(),
+        },
+        recipientAgentIds: [agent.id],
+        text: "Check the deploy queue.",
+        draftIds: [],
+        replyToMessageId: null,
+      }),
+    );
+    const delivery = receipt.deliveries[0];
+    assert.ok(delivery, "The routine run has a delivery.");
+    const turnId = `routine-thread-wait-turn-${++turn}`;
+    await runCauseEffect(mailbox.markStarting(delivery.id));
+    await runCauseEffect(mailbox.markRunning(delivery.id, turnId));
+    const opened = awaitEvent(agent.id, watcherThread.threadId, turnId, note);
+    assert.equal(opened.success, true, "await_event works in a routine thread.");
+    return String(opened.value.waitId);
+  }
+
+  function assertWokenInRoutineThread(waitId: string, runDeliveryId: string | null | undefined): string {
+    const wakeDeliveryId = waits.list(agent.id).waits.find((wait) => wait.id === waitId)?.wakeDeliveryId;
+    assert.ok(wakeDeliveryId && wakeDeliveryId !== runDeliveryId, "The routine thread gets its own message.");
+    assert.equal(deliveryTask(wakeDeliveryId), watcherThread.taskId, "The wait continues in its routine thread.");
+    assert.deepEqual(
+      scheduler.wokenWaits(wakeDeliveryId).map((wait) => wait.id),
+      [waitId],
+    );
+    assert.equal(scheduler.continuesWait(wakeDeliveryId), true, "The message continues the wait.");
+    assert.ok(
+      !promptText(agent.id, wakeDeliveryId).includes("Perform the task below now"),
+      "The routine thread does not run the waking routine's task.",
+    );
+    return wakeDeliveryId;
+  }
+
+  await step("A routine run of another routine continues a routine-thread wait in that thread", async () => {
+    const waitId = await waitInRoutineThread("Deploy finishes");
+    const run = await runCauseEffect(
+      scheduler.runWithPayload({ agentId: agent.id, routineId: routine.id, payload: "deployed", source: "script" }),
+    );
+    assert.equal(deliveryTask(run.deliveryId), null, "The run stays in the agent's own chat.");
+    const wakeDeliveryId = assertWokenInRoutineThread(waitId, run.deliveryId);
+    await finish(agent.id, [run.deliveryId, wakeDeliveryId]);
+    waits.cancel(agent.id, waitId);
+    return { runDelivery: run.deliveryId, routineThreadDelivery: wakeDeliveryId };
+  });
+
+  await step("A script event that names a routine-thread wait opens the archived routine thread", async () => {
+    const waitId = await waitInRoutineThread("Release is signed");
+    threads.close(watcherThread.taskId);
+    const run = await runCauseEffect(
+      scheduler.runWithPayload({
+        agentId: agent.id,
+        routineId: routine.id,
+        payload: "signed",
+        source: "script",
+        waitId,
+      }),
+    );
+    assert.equal(deliveryTask(run.deliveryId), null, "The run stays in its usual place.");
+    assert.equal(threads.task(watcherThread.taskId)?.closedAt, null, "The routine thread is open again.");
+    assert.equal(threads.task(watcherThread.taskId)?.title, watcherThread.title, "The routine thread keeps its name.");
+    const wakeDeliveryId = assertWokenInRoutineThread(waitId, run.deliveryId);
+    await finish(agent.id, [run.deliveryId, wakeDeliveryId]);
+    waits.cancel(agent.id, waitId);
+    return { runDelivery: run.deliveryId, routineThreadDelivery: wakeDeliveryId };
   });
 
   await step("A thread that the agent started is not a side thread for waits", async () => {

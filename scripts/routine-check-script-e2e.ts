@@ -92,6 +92,7 @@ async function openFixture(access: AgentAccess = "full"): Promise<Fixture> {
       hasRoutine: () => true,
       requireKnownAgent: () => {},
       isSideThread: () => false,
+      isWaitThread: () => false,
     },
   });
   const counter = { scriptRuns: 0 };

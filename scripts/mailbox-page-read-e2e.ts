@@ -203,6 +203,7 @@ try {
       hasRoutine: () => true,
       requireKnownAgent: () => {},
       isSideThread: () => false,
+      isWaitThread: () => false,
     },
   });
   const routines = new RoutineScheduler({

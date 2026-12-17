@@ -38,6 +38,7 @@ export interface AgentWaitsHooks {
   hasRoutine(agentId: string): boolean;
   requireKnownAgent(agentId: string): void;
   isSideThread(agentId: string, taskId: string): boolean;
+  isWaitThread(agentId: string, taskId: string): boolean;
 }
 
 export interface AgentWaitsOptions {
@@ -220,7 +221,7 @@ export class AgentWaits {
     if (!this.#mailbox.getDelivery(wait.requestMessageId)) return undefined;
     const taskId = this.#mailbox.taskIdForDelivery(wait.requestMessageId);
     if (taskId === null) return null;
-    return this.#hooks.isSideThread(wait.agentId, taskId) ? taskId : undefined;
+    return this.#hooks.isWaitThread(wait.agentId, taskId) ? taskId : undefined;
   }
 
   #sideThreadOf(wait: AgentWait): string | null {

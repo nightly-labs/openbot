@@ -1095,6 +1095,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           this.#conversation.requireKnownAgent(agentId);
         },
         isSideThread: (agentId, taskId) => this.#tasks.isSideThread(agentId, taskId),
+        isWaitThread: (agentId, taskId) => this.#tasks.isWaitThread(agentId, taskId),
       },
     });
     this.#routines = new RoutineScheduler({
