@@ -1,4 +1,4 @@
-import { Mic, Square } from "@openbot/ui";
+import { Mic, Stop } from "@openbot/ui";
 import { createSignal, For, onSettled } from "solid-js";
 
 const WAVE_BAR = 3;
@@ -20,7 +20,7 @@ export function DictationMic(props: { active: boolean; disabled: boolean; label:
       onClick={() => props.onPress()}
     >
       <Mic size={17} stroke-width={1.8} class="ch-mic-glyph" aria-hidden="true" />
-      <Square size={12} stroke-width={2} class="ch-mic-stop" aria-hidden="true" />
+      <Stop size={12} stroke-width={2} class="ch-mic-stop" aria-hidden="true" />
     </button>
   );
 }

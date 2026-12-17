@@ -676,6 +676,8 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "Gehoste server",
   "settings.profile.sessions.hostedServerNote":
     "Verbreken logt de server uit. Start de server opnieuw om hem weer in te loggen.",
+  "settings.profile.sessions.hostedServerPoolNote":
+    "Deze server blijft ingelogd. Open Facturering om hem te verwijderen.",
   "settings.profile.sessions.details": "{kind} · Ingelogd {signedIn} · Laatst actief {lastActive}",
   "settings.profile.sessions.disconnectLabel": "Verbreek sessie {name} van {signedIn}",
   "settings.profile.sessions.loadFailed": "Kan accountsessies niet laden. Probeer het opnieuw.",
@@ -968,10 +970,13 @@ export const messages = {
     "Trager. 30 talen, ook Chinees gemengd met Engels. Herkent zelf de gesproken taal.",
   "settings.voice.model.senseVoice.description": "Snel. Chinees, Kantonees, Japans, Koreaans en Engels.",
   "settings.voice.model.zipformerThai.description": "Snel. Alleen Thai. Kleine download.",
+  "settings.voice.model.lomasubOpen.description": "Minder fouten dan Zipformer Thai. Alleen Thai. Langzamer.",
   "settings.voice.language.findsItself":
     "Dit model herkent zelf de gesproken taal. Gebruik Whisper, Cohere of ElevenLabs om een taal in te stellen.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai herkent alleen Thai. Gebruik Whisper, Cohere of ElevenLabs om een taal in te stellen.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open herkent alleen Thai. Gebruik Whisper, Cohere of ElevenLabs om een taal in te stellen.",
   "settings.voice.languages.title": "Voorkeurstalen",
   "settings.voice.languages.description": "Modellen die deze talen goed kennen, staan bovenaan, als voorgesteld.",
   "settings.voice.languages.edit": "Voorkeurstalen bewerken",

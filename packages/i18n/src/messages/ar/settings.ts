@@ -695,6 +695,7 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "خادم مستضاف",
   "settings.profile.sessions.hostedServerNote":
     "يؤدي قطع الاتصال إلى تسجيل خروج الخادم. أعد تشغيل الخادم لتسجيل دخوله مرة أخرى.",
+  "settings.profile.sessions.hostedServerPoolNote": "يبقى هذا الخادم مسجّل الدخول. لحذفه، افتح الفوترة.",
   "settings.profile.sessions.details": "{kind} · سجّل الدخول {signedIn} · آخر نشاط {lastActive}",
   "settings.profile.sessions.disconnectLabel": "قطع اتصال جلسة {name} من {signedIn}",
   "settings.profile.sessions.loadFailed": "تعذّر تحميل جلسات الحساب. حاول مرة أخرى.",
@@ -1027,10 +1028,13 @@ export const messages = {
     "أبطأ. 30 لغة، ومنها الصينية الممزوجة بالإنجليزية. يتعرّف على اللغة المنطوقة بنفسه.",
   "settings.voice.model.senseVoice.description": "سريع. الصينية والكانتونية واليابانية والكورية والإنجليزية.",
   "settings.voice.model.zipformerThai.description": "سريع. التايلاندية فقط. تنزيل صغير.",
+  "settings.voice.model.lomasubOpen.description": "أخطاء أقل من Zipformer Thai. التايلاندية فقط. أبطأ.",
   "settings.voice.language.findsItself":
     "يتعرّف هذا النموذج على اللغة المنطوقة بنفسه. لتحديد لغة، استخدم Whisper أو Cohere أو ElevenLabs.",
   "settings.voice.language.thaiOnly":
     "يتعرّف Zipformer Thai على التايلاندية فقط. لتحديد لغة، استخدم Whisper أو Cohere أو ElevenLabs.",
+  "settings.voice.language.lomasubThaiOnly":
+    "يتعرّف Lomasub-open على التايلاندية فقط. لتحديد لغة، استخدم Whisper أو Cohere أو ElevenLabs.",
   "settings.voice.languages.title": "اللغات المفضلة",
   "settings.voice.languages.description": "تظهر النماذج التي تعرف هذه اللغات جيدًا أولًا، كمقترحة.",
   "settings.voice.languages.edit": "تعديل اللغات المفضلة",

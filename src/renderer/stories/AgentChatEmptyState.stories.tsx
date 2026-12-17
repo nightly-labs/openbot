@@ -1,4 +1,5 @@
 import type { RoutineFields } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import type { AgentProfile } from "@openbot/ui/data";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { StoryConversation } from "./conversation-story-support";
@@ -70,5 +71,20 @@ export const TemplateAgentNarrow: Story = {
 };
 
 export const AgentWithoutRoutine: Story = {
-  render: () => <EmptyChat agent={{ ...AGENT, description: "" }} routines={[]} />,
+  render: () => <EmptyChat agent={{ ...AGENT, title: "" }} routines={[]} />,
+};
+
+export const LongDescription: Story = {
+  render: () => (
+    <EmptyChat
+      agent={{
+        ...AGENT,
+        name: sourceText("status.messaging.discordOrchestratorName"),
+        title: sourceText("status.messaging.discordOrchestratorTitle"),
+        description: "Answer short questions in Discord. Ask a teammate for help with longer tasks.\n".repeat(24),
+      }}
+      routines={[]}
+      width="380px"
+    />
+  ),
 };

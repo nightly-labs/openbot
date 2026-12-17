@@ -655,6 +655,7 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "호스팅 서버",
   "settings.profile.sessions.hostedServerNote":
     "연결을 해제하면 서버가 로그아웃돼요. 다시 로그인하려면 서버를 재시작해 주세요.",
+  "settings.profile.sessions.hostedServerPoolNote": "이 서버는 로그인 상태로 유지돼요. 삭제하려면 결제를 열어 주세요.",
   "settings.profile.sessions.details": "{kind} · 로그인 {signedIn} · 마지막 활동 {lastActive}",
   "settings.profile.sessions.disconnectLabel": "{signedIn}에 시작된 {name} 세션 연결 해제",
   "settings.profile.sessions.loadFailed": "계정 세션을 불러올 수 없어요. 다시 시도해 주세요.",
@@ -946,10 +947,13 @@ export const messages = {
     "느려요. 30개 언어를 지원하고 영어가 섞인 중국어도 인식해요. 말하는 언어를 스스로 찾아내요.",
   "settings.voice.model.senseVoice.description": "빨라요. 중국어, 광둥어, 일본어, 한국어, 영어를 지원해요.",
   "settings.voice.model.zipformerThai.description": "빨라요. 태국어 전용이에요. 다운로드 크기가 작아요.",
+  "settings.voice.model.lomasubOpen.description": "Zipformer Thai보다 오류가 적어요. 태국어 전용이에요. 더 느려요.",
   "settings.voice.language.findsItself":
     "이 모델은 말하는 언어를 스스로 찾아내요. 언어를 지정하려면 Whisper, Cohere 또는 ElevenLabs를 사용해 주세요.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai는 태국어만 인식해요. 언어를 지정하려면 Whisper, Cohere 또는 ElevenLabs를 사용해 주세요.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open는 태국어만 인식해요. 언어를 지정하려면 Whisper, Cohere 또는 ElevenLabs를 사용해 주세요.",
   "settings.voice.languages.title": "선호 언어",
   "settings.voice.languages.description": "이 언어를 잘 아는 모델이 맨 위에 추천으로 표시됩니다.",
   "settings.voice.languages.edit": "선호 언어 편집",

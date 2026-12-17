@@ -693,6 +693,8 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "Облачный сервер",
   "settings.profile.sessions.hostedServerNote":
     "Отключение завершает сеанс сервера. Перезапустите сервер, чтобы он снова вошёл.",
+  "settings.profile.sessions.hostedServerPoolNote":
+    "Этот сервер остаётся в аккаунте. Чтобы удалить его, откройте Платежи.",
   "settings.profile.sessions.details": "{kind} · Вход: {signedIn} · Последняя активность: {lastActive}",
   "settings.profile.sessions.disconnectLabel": "Отключить сеанс {name} для {signedIn}",
   "settings.profile.sessions.loadFailed": "Не удалось загрузить сеансы аккаунта. Повторите попытку.",
@@ -1003,10 +1005,13 @@ export const messages = {
     "Медленнее. 30 языков, в том числе китайский вперемешку с английским. Сама определяет язык речи.",
   "settings.voice.model.senseVoice.description": "Быстрая. Китайский, кантонский, японский, корейский и английский.",
   "settings.voice.model.zipformerThai.description": "Быстрая. Только тайский. Небольшой объём загрузки.",
+  "settings.voice.model.lomasubOpen.description": "Меньше ошибок, чем у Zipformer Thai. Только тайский. Медленнее.",
   "settings.voice.language.findsItself":
     "Эта модель сама определяет язык речи. Чтобы задать язык, используйте Whisper, Cohere или ElevenLabs.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai распознаёт только тайский. Чтобы задать язык, используйте Whisper, Cohere или ElevenLabs.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open распознаёт только тайский. Чтобы задать язык, используйте Whisper, Cohere или ElevenLabs.",
   "settings.voice.languages.title": "Предпочтительные языки",
   "settings.voice.languages.description":
     "Модели, которые хорошо знают эти языки, показываются первыми как рекомендуемые.",

@@ -660,6 +660,11 @@ import {
   PROVIDER_USAGE_RESET_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-usage-reset-v1";
 import {
+  PROVIDER_SIGN_OUT_CAPABILITY,
+  PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY,
+  PROVIDER_SIGN_OUT_ROUTES,
+} from "@openbot/contracts/team-protocol/provider-sign-out-v1";
+import {
   PROVIDER_USE_CAPABILITY,
   PROVIDER_USE_CODECS,
   PROVIDER_USE_ROUTES,
@@ -4588,6 +4593,13 @@ try {
         Effect.sync(() => {
           record("resetProviderUsage", { provider, accountId });
           return "reset" as const;
+        }),
+    },
+    providerSignOut: {
+      signOutProvider: (provider) =>
+        Effect.sync(() => {
+          record("signOutProvider", provider);
+          return providerStatus();
         }),
     },
     sidebarPins: {
@@ -17349,6 +17361,31 @@ try {
         isDeepStrictEqual(adminReset.body, { outcome: "reset" }) &&
         isDeepStrictEqual(callsOf("resetProviderUsage"), [[{ provider: "codex", accountId: "default" }]]),
       [summary(badAccount), summary(adminReset)],
+    );
+  }
+
+  {
+    const signOutCompatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const signOutOlder = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    const signOutCapabilities = [PROVIDER_SIGN_OUT_CAPABILITY, PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY];
+    const memberSignOut = await call("POST", PROVIDER_SIGN_OUT_ROUTES.signOut, {
+      token: bobToken,
+      json: { provider: "codex" },
+      capabilities: signOutCapabilities,
+    });
+    const adminSignOut = await call("POST", PROVIDER_SIGN_OUT_ROUTES.signOut, {
+      token: adaToken,
+      json: { provider: "codex" },
+      capabilities: signOutCapabilities,
+    });
+    check(
+      "the host advertises provider-sign-out-keeps-accounts-v1 to a protocol 10 peer only, and only an admin signs a provider out",
+      list(field(signOutCompatibility.body, "capabilities")).includes(PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY) &&
+        !list(field(signOutOlder.body, "capabilities")).includes(PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY) &&
+        errorIs(memberSignOut, 403, sourceText("error.team.adminRequired")) &&
+        adminSignOut.status === 200 &&
+        isDeepStrictEqual(callsOf("signOutProvider"), [["codex"]]),
+      [summary(memberSignOut), summary(adminSignOut)],
     );
   }
 

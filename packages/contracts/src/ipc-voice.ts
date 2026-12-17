@@ -61,6 +61,7 @@ export const LOCAL_VOICE_MODEL_IDS = [
   "qwen3-asr-0.6b",
   "sense-voice-small",
   "zipformer-thai",
+  "lomasub-open",
 ] as const;
 export type LocalVoiceModelId = (typeof LOCAL_VOICE_MODEL_IDS)[number];
 
@@ -188,6 +189,14 @@ export const VOICE_MODELS: readonly VoiceModelInfo[] = [
     bytes: 160_908_963,
     supportsLanguage: false,
     livePreview: true,
+  },
+  {
+    kind: "local",
+    id: "lomasub-open",
+    name: "Lomasub-open",
+    bytes: 298_933_530,
+    supportsLanguage: false,
+    livePreview: false,
   },
   {
     kind: "cloud",

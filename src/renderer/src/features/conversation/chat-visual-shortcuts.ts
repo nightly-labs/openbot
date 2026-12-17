@@ -1,4 +1,3 @@
-import type { ChatVisualKey } from "@openbot/contracts/chat-visual";
 import {
   type NumberedShortcut,
   numberedShortcutIndex,
@@ -9,7 +8,12 @@ import { isOpenSettingsShortcut } from "../settings/settings-shortcut";
 
 const NUMBERED_SHORTCUTS: readonly NumberedShortcut[] = ["switchAgent", "switchServer"];
 
-export function isChatVisualAppShortcut(key: ChatVisualKey): boolean {
-  if (isOpenSettingsShortcut(key) || SHORTCUT_COMMANDS.some((command) => matchesShortcut(key, command))) return true;
-  return NUMBERED_SHORTCUTS.some((numbered) => numberedShortcutIndex(key, numbered, shortcutEnvironment()) !== null);
+export function isChatVisualAppShortcut(event: KeyboardEvent): boolean {
+  if (isOpenSettingsShortcut(event) || SHORTCUT_COMMANDS.some((command) => matchesShortcut(event, command)))
+    return true;
+  const environment = shortcutEnvironment();
+  return (
+    !environment.browser &&
+    NUMBERED_SHORTCUTS.some((numbered) => numberedShortcutIndex(event, numbered, environment) !== null)
+  );
 }

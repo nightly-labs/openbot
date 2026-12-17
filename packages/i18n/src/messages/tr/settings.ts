@@ -669,6 +669,7 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "Barındırılan sunucu",
   "settings.profile.sessions.hostedServerNote":
     "Bağlantıyı kesmek sunucunun oturumunu kapatır. Yeniden oturum açması için sunucuyu yeniden başlatın.",
+  "settings.profile.sessions.hostedServerPoolNote": "Bu sunucu oturum açık kalır. Silmek için Faturalama’yı açın.",
   "settings.profile.sessions.details": "{kind} · Oturum açıldı: {signedIn} · Son etkinlik: {lastActive}",
   "settings.profile.sessions.disconnectLabel": "{signedIn} tarihinde açılan {name} oturumunun bağlantısını kes",
   "settings.profile.sessions.loadFailed": "Hesap oturumları yüklenemedi. Lütfen yeniden deneyin.",
@@ -967,10 +968,13 @@ export const messages = {
     "Daha yavaş. 30 dil, İngilizceyle karışık Çince de. Konuşulan dili kendisi bulur.",
   "settings.voice.model.senseVoice.description": "Hızlı. Çince, Kantonca, Japonca, Korece ve İngilizce.",
   "settings.voice.model.zipformerThai.description": "Hızlı. Yalnızca Tayca. Küçük bir indirme.",
+  "settings.voice.model.lomasubOpen.description": "Zipformer Thai'den daha az hata. Yalnızca Tayca. Daha yavaş.",
   "settings.voice.language.findsItself":
     "Bu model konuşulan dili kendisi bulur. Bir dil belirlemek için Whisper, Cohere veya ElevenLabs kullanın.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai yalnızca Taycayı tanır. Bir dil belirlemek için Whisper, Cohere veya ElevenLabs kullanın.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open yalnızca Taycayı tanır. Bir dil belirlemek için Whisper, Cohere veya ElevenLabs kullanın.",
   "settings.voice.languages.title": "Tercih edilen diller",
   "settings.voice.languages.description": "Bu dilleri iyi bilen modeller, önerilen olarak en üstte gösterilir.",
   "settings.voice.languages.edit": "Tercih edilen dilleri düzenle",

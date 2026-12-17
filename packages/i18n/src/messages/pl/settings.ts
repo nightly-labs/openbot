@@ -695,6 +695,8 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "Hostowany serwer",
   "settings.profile.sessions.hostedServerNote":
     "Rozłączenie wylogowuje serwer. Uruchom serwer ponownie, aby go znowu zalogować.",
+  "settings.profile.sessions.hostedServerPoolNote":
+    "Ten serwer pozostaje zalogowany. Aby go usunąć, otwórz Rozliczenia.",
   "settings.profile.sessions.details": "{kind} · Zalogowano {signedIn} · Ostatnia aktywność {lastActive}",
   "settings.profile.sessions.disconnectLabel": "Odłącz sesję {name} z {signedIn}",
   "settings.profile.sessions.loadFailed": "Nie udało się wczytać sesji konta. Spróbuj ponownie.",
@@ -1006,10 +1008,13 @@ export const messages = {
     "Wolniejszy. 30 języków, także chiński mieszany z angielskim. Sam rozpoznaje język mowy.",
   "settings.voice.model.senseVoice.description": "Szybki. Chiński, kantoński, japoński, koreański i angielski.",
   "settings.voice.model.zipformerThai.description": "Szybki. Tylko tajski. Mały plik do pobrania.",
+  "settings.voice.model.lomasubOpen.description": "Mniej błędów niż Zipformer Thai. Tylko tajski. Wolniejszy.",
   "settings.voice.language.findsItself":
     "Ten model sam rozpoznaje język mowy. Aby ustawić język, użyj Whisper, Cohere lub ElevenLabs.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai rozpoznaje tylko tajski. Aby ustawić język, użyj Whisper, Cohere lub ElevenLabs.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open rozpoznaje tylko tajski. Aby ustawić język, użyj Whisper, Cohere lub ElevenLabs.",
   "settings.voice.languages.title": "Preferowane języki",
   "settings.voice.languages.description": "Modele, które dobrze znają te języki, są na górze, jako sugerowane.",
   "settings.voice.languages.edit": "Edytuj preferowane języki",

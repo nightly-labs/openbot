@@ -151,6 +151,7 @@ export class LocalMcpBridge {
   #closing: Deferred.Deferred<void, McpOperationError> | null = null;
   readonly #routes = new Map<string, BridgeRoute>();
   readonly #shared = new Map<string, string>();
+  readonly #closedShared = new Map<string, BridgeRoute>();
   #trafficEvents: Array<{ at: number; kind: TrafficKind }> = [];
   readonly #silentSockets = new Map<Socket, number>();
 
@@ -181,6 +182,20 @@ export class LocalMcpBridge {
         shared.members.push(member);
         if (shared.dropped) this.#renewToken(shared, member);
         return shared;
+      }
+      const closed = shareKey === null ? undefined : this.#closedShared.get(shareKey);
+      const closedToken = closed?.tokens.at(-1);
+      if (shareKey !== null && closed && closedToken !== undefined) {
+        this.#closedShared.delete(shareKey);
+        closed.namespace = namespace;
+        closed.members = [member];
+        closed.call = call;
+        closed.sentBy = member;
+        closed.tokens = [closedToken];
+        this.#routes.set(closedToken, closed);
+        this.#shared.set(shareKey, closedToken);
+        if (closed.dropped) this.#renewToken(closed, member);
+        return closed;
       }
       const token = randomBytes(32).toString("base64url");
       const route: BridgeRoute = {
@@ -261,8 +276,10 @@ export class LocalMcpBridge {
           route.members = route.members.filter((candidate) => candidate !== member);
           if (route.members.length > 0) continue;
           for (const token of route.tokens) this.#routes.delete(token);
-          if (route.shareKey !== null && route.tokens.includes(this.#shared.get(route.shareKey) ?? ""))
+          if (route.shareKey !== null && route.tokens.includes(this.#shared.get(route.shareKey) ?? "")) {
             this.#shared.delete(route.shareKey);
+            this.#closedShared.set(route.shareKey, route);
+          }
         }
       },
     };
@@ -285,6 +302,7 @@ export class LocalMcpBridge {
     this.#closes += 1;
     this.#routes.clear();
     this.#shared.clear();
+    this.#closedShared.clear();
     this.#trafficEvents = [];
     this.#silentSockets.clear();
     const closing = Deferred.makeUnsafe<void, McpOperationError>();

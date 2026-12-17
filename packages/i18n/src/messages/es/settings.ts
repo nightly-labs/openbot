@@ -679,6 +679,8 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "Servidor alojado",
   "settings.profile.sessions.hostedServerNote":
     "Desconectar cierra la sesión del servidor. Reinicia el servidor para volver a iniciar sesión.",
+  "settings.profile.sessions.hostedServerPoolNote":
+    "Este servidor sigue con la sesión iniciada. Para eliminarlo, abre Facturación.",
   "settings.profile.sessions.details": "{kind} · Sesión iniciada {signedIn} · Última actividad {lastActive}",
   "settings.profile.sessions.disconnectLabel": "Desconectar la sesión de {name} del {signedIn}",
   "settings.profile.sessions.loadFailed": "No se pudieron cargar las sesiones de la cuenta. Vuelve a intentarlo.",
@@ -982,10 +984,13 @@ export const messages = {
     "Más lento. 30 idiomas, también chino mezclado con inglés. Detecta el idioma hablado por sí mismo.",
   "settings.voice.model.senseVoice.description": "Rápido. Chino, cantonés, japonés, coreano e inglés.",
   "settings.voice.model.zipformerThai.description": "Rápido. Solo tailandés. Descarga pequeña.",
+  "settings.voice.model.lomasubOpen.description": "Menos errores que Zipformer Thai. Solo tailandés. Más lento.",
   "settings.voice.language.findsItself":
     "Este modelo detecta el idioma hablado por sí mismo. Para fijar un idioma, usa Whisper, Cohere o ElevenLabs.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai solo reconoce tailandés. Para fijar un idioma, usa Whisper, Cohere o ElevenLabs.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open solo reconoce tailandés. Para fijar un idioma, usa Whisper, Cohere o ElevenLabs.",
   "settings.voice.languages.title": "Idiomas preferidos",
   "settings.voice.languages.description":
     "Los modelos que conocen bien estos idiomas aparecen primero, como sugeridos.",

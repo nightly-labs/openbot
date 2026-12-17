@@ -21,19 +21,45 @@ const KEY = "sk-or-v1-stand-in$key";
 const ANSWER = "Hello from the stand-in.";
 const ANSWER_ROOM = 1024;
 
+type RefusalKind = "affordable" | "weight" | "in-flight";
+
 let affordable = 0;
+let refusalKind: RefusalKind = "affordable";
 const requests: { path: string; maxTokens: number; thinkingBudget: number | null; authorization: string | null }[] = [];
 
-const refusal = (requested: number) =>
-  Response.json(
-    {
+const WEIGHT_MESSAGE =
+  "This request's maximum cost exceeds your available credits. Add credits, or lower max_tokens or prompt size.";
+const IN_FLIGHT_MESSAGE =
+  "This request would exceed your available credits given your current in-flight requests. Retry after in-flight requests settle, or add credits.";
+
+const refusalBody = (requested: number, path: string) => {
+  if (refusalKind === "affordable")
+    return {
       error: {
         message: `This request requires more credits, or fewer max_tokens. You requested up to ${requested} tokens, but can only afford ${affordable}. To increase, visit https://openrouter.ai/settings/keys and create a key with a higher total limit`,
         code: 402,
       },
+    };
+  const message = refusalKind === "weight" ? WEIGHT_MESSAGE : IN_FLIGHT_MESSAGE;
+  if (path.endsWith("/messages"))
+    return { type: "error", error: { type: "billing_error", message, error_type: "payment_required" } };
+  return {
+    error: {
+      message,
+      code: 402,
+      metadata:
+        refusalKind === "weight"
+          ? { reason: "weight_exceeds_budget", limit_source: "openrouter_credits" }
+          : {
+              reason: "in_flight_budget_exhausted",
+              limit_source: "openrouter_in_flight_budget",
+              headers: { "Retry-After": "120" },
+            },
     },
-    { status: 402 },
-  );
+  };
+};
+
+const refusal = (requested: number, path: string) => Response.json(refusalBody(requested, path), { status: 402 });
 
 const sse = (events: [string | null, unknown][]) =>
   new Response(
@@ -91,7 +117,7 @@ const server = Bun.serve({
     const thinking = isDynamicRecord(body.thinking) ? Number(body.thinking.budget_tokens) : Number.NaN;
     const thinkingBudget = Number.isFinite(thinking) ? thinking : null;
     requests.push({ path, maxTokens, thinkingBudget, authorization: request.headers.get("authorization") });
-    if (maxTokens > affordable) return refusal(maxTokens);
+    if (maxTokens > affordable) return refusal(maxTokens, path);
     if (thinkingBudget !== null && maxTokens - thinkingBudget < ANSWER_ROOM)
       return Response.json(
         { error: { message: `max_tokens leaves less than ${ANSWER_ROOM} tokens after thinking.budget_tokens` } },
@@ -149,12 +175,14 @@ async function expectCase(
   sent: number[],
   answered: boolean,
   thinking = "off",
+  kind: RefusalKind = "affordable",
 ) {
   affordable = canAfford;
+  refusalKind = kind;
   requests.length = 0;
   const run = await runPi(model, thinking);
   const seen = requests.map((entry) => entry.maxTokens);
-  cases.push({ name, model, affordable: canAfford, ...run, requests: [...requests] });
+  cases.push({ name, model, kind, affordable: canAfford, ...run, requests: [...requests] });
   if (seen.join() !== sent.join()) failures.push(`${name}: sent max_tokens ${seen.join()}, not ${sent.join()}.`);
   if (requests.some((entry) => entry.authorization !== `Bearer ${KEY}`))
     failures.push(`${name}: a request did not carry the saved key.`);
@@ -183,6 +211,51 @@ try {
     [64_000, 17_000],
     true,
     "high",
+  );
+  await expectCase(
+    "maximum cost above the balance, 32K fits",
+    COMPLETIONS,
+    40_000,
+    [128_000, 32_000],
+    true,
+    "off",
+    "weight",
+  );
+  await expectCase(
+    "maximum cost above the balance, only 8K fits",
+    COMPLETIONS,
+    10_000,
+    [128_000, 32_000, 8_000],
+    true,
+    "off",
+    "weight",
+  );
+  await expectCase(
+    "maximum cost above the balance, nothing fits",
+    COMPLETIONS,
+    5_000,
+    [128_000, 32_000, 8_000],
+    false,
+    "off",
+    "weight",
+  );
+  await expectCase(
+    "Claude in-flight budget, billing_error shape",
+    CLAUDE,
+    10_000,
+    [128_000, 32_000, 8_000],
+    true,
+    "off",
+    "in-flight",
+  );
+  await expectCase(
+    "Claude thinking budget, maximum cost above the balance",
+    BUDGET_CLAUDE,
+    40_000,
+    [64_000, 32_000],
+    true,
+    "high",
+    "weight",
   );
 } finally {
   server.stop(true);

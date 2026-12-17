@@ -487,9 +487,10 @@ export function decodeMobileConnectedDevices(value: unknown): MobileConnectedDev
 
 export function decodeAccountSessions(value: unknown): AccountSession[] {
   return decodeList(value, "account session list", (session) => {
-    const { kind, hostedServer } = session;
+    const { kind, hostedServer, revocable } = session;
     if (!isOneOf(["desktop", "mobile"] as const, kind)) throw new Error("Invalid kind.");
     if (hostedServer !== undefined && !isBoolean(hostedServer)) throw new Error("Invalid hostedServer.");
+    if (revocable !== undefined && !isBoolean(revocable)) throw new Error("Invalid revocable.");
     return {
       sessionId: requiredString(session, "sessionId"),
       name: requiredString(session, "name"),
@@ -498,6 +499,7 @@ export function decodeAccountSessions(value: unknown): AccountSession[] {
       connectedAt: requiredNumber(session, "connectedAt"),
       lastActiveAt: requiredNumber(session, "lastActiveAt"),
       ...(hostedServer === undefined ? {} : { hostedServer }),
+      ...(revocable === undefined ? {} : { revocable }),
     };
   });
 }

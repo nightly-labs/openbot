@@ -22,6 +22,7 @@ export type RecognitionEngine =
   | "whisper-turbo"
   | "parakeet-ultra"
   | "zipformer-thai"
+  | "lomasub-open"
   | "sense-voice"
   | "groq"
   | "elevenlabs"
@@ -35,6 +36,7 @@ const RECOGNITION_ENGINES: readonly RecognitionEngine[] = [
   "whisper-turbo",
   "parakeet-ultra",
   "zipformer-thai",
+  "lomasub-open",
   "sense-voice",
   "groq",
   "elevenlabs",

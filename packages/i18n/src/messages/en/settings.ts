@@ -661,6 +661,7 @@ export const messages = defineMessages("settings", {
   "settings.profile.sessions.kind.hostedServer": "Hosted server",
   "settings.profile.sessions.hostedServerNote":
     "Disconnect signs the server out. Restart the server to sign it in again.",
+  "settings.profile.sessions.hostedServerPoolNote": "This server stays signed in. To delete it, open Billing.",
   "settings.profile.sessions.details": "{kind} · Signed in {signedIn} · Last active {lastActive}",
   "settings.profile.sessions.disconnectLabel": "Disconnect {name} session from {signedIn}",
   "settings.profile.sessions.loadFailed": "Could not load account sessions. Please try again.",
@@ -1000,10 +1001,13 @@ export const messages = defineMessages("settings", {
     "Slower. 30 languages, also Chinese mixed with English. Finds the spoken language itself.",
   "settings.voice.model.senseVoice.description": "Fast. Chinese, Cantonese, Japanese, Korean and English.",
   "settings.voice.model.zipformerThai.description": "Fast. Thai only. A small download.",
+  "settings.voice.model.lomasubOpen.description": "Fewer errors than Zipformer Thai. Thai only. Slower.",
   "settings.voice.language.findsItself":
     "This model finds the spoken language itself. To set a language, use Whisper, Cohere or ElevenLabs.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai recognizes Thai only. To set a language, use Whisper, Cohere or ElevenLabs.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open recognizes Thai only. To set a language, use Whisper, Cohere or ElevenLabs.",
   "settings.voice.languages.title": "Preferred languages",
   "settings.voice.languages.description": "Models that know these languages well show first, as suggested.",
   "settings.voice.languages.edit": "Edit preferred languages",
