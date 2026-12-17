@@ -1,6 +1,7 @@
 import type { BrowserTab } from "@openbot/contracts/ipc";
 import { Button } from "@openbot/ui";
 import { useBrowserTabTitle } from "@openbot/ui/features/browser/BrowserTabIcon";
+import { browserUntitledPageHost } from "@openbot/ui/features/browser/browser-suggestions";
 import { ComposerNotice } from "@openbot/ui/features/conversation/ComposerNotice";
 import { ComposerStackCard } from "@openbot/ui/features/conversation/ComposerStackCard";
 import { useText } from "@openbot/ui/text";
@@ -14,6 +15,7 @@ export function ConversationBrowserTabNotice() {
   const tabTitle = useBrowserTabTitle();
   const platform = usePlatform();
   const agentName = () => props.agent?.name ?? t("chat.message.agentFallback");
+  const pageName = (tab: BrowserTab) => browserUntitledPageHost(tab) ?? tabTitle(tab);
   const openPage = (tab: BrowserTab) => {
     noticeBrowserTabs();
     const chatWindow = platform.chatWindow;
@@ -25,10 +27,11 @@ export function ConversationBrowserTabNotice() {
     <ComposerStackCard when={browserTabNotice()}>
       {(notice) => (
         <ComposerNotice
+          clampBody
           body={
             notice().count > 1
               ? t("composer.browserTab.openedMany", { name: agentName(), count: notice().count })
-              : t("composer.browserTab.opened", { name: agentName(), title: tabTitle(notice().tab) })
+              : t("composer.browserTab.opened", { name: agentName(), title: pageName(notice().tab) })
           }
           action={
             <>

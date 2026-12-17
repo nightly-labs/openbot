@@ -39,6 +39,24 @@ export function browserDisplayUrl(url: string): string {
   return url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
 }
 
+export function browserUntitledPageHost(tab: Pick<BrowserTab, "title" | "url">): string | undefined {
+  const host = browserPageHost(tab.url);
+  if (!host) return undefined;
+  const title = browserDisplayUrl(tab.title.trim()).toLowerCase();
+  const titleIsAddress = !title || title === host || ["/", "?", "#"].some((mark) => title.startsWith(host + mark));
+  return titleIsAddress ? host : undefined;
+}
+
+function browserPageHost(url: string): string | undefined {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return undefined;
+    return parsed.host.replace(/^www\./i, "") || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function browserAddressUrl(value: string): string {
   const hasProtocol = /^https?:\/\//i.test(value);
   const candidate = hasProtocol ? value : `https://${value}`;
