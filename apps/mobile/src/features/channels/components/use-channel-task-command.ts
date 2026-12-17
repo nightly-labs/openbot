@@ -6,7 +6,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { ChannelHistoryRefreshError, type MobileChannelStore } from "../model/channel-store";
 
-export type ChannelTaskCommandType = "resume" | "reassign" | "cancel" | "retry-now" | "pause-retry";
+export type ChannelTaskCommandType = "stop" | "resume" | "reassign" | "cancel" | "retry-now" | "pause-retry";
 
 export function useChannelTaskCommand({
   store,

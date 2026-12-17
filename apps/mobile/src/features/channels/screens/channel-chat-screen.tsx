@@ -1,4 +1,4 @@
-import type { ChannelTaskWait, RespondToPromptInput } from "@openbot/contracts/ipc";
+import type { ChannelTask, ChannelTaskWait, RespondToPromptInput } from "@openbot/contracts/ipc";
 import { channelLimitWaits } from "@openbot/team-client/channel-limit-waits";
 import { useQuery } from "@tanstack/react-query";
 import * as Crypto from "expo-crypto";
@@ -33,8 +33,15 @@ import { useText } from "@/shared/lib/text";
 import { ChannelStoppedTaskCards } from "../components/channel-stopped-task-cards";
 import { useChannelTaskCommand } from "../components/use-channel-task-command";
 import { useChannel } from "../components/use-channels";
-import { channelStoppedRuns, channelTaskActivities, channelTasksNeedingAction } from "../model/channel-task-actions";
+import {
+  channelActiveRuns,
+  channelStoppedRuns,
+  channelTaskActivities,
+  channelTasksNeedingAction,
+} from "../model/channel-task-actions";
 import { firstUnreadChannelMessageId } from "../model/channel-unread";
+
+const NO_TASKS: readonly ChannelTask[] = [];
 
 export function ChannelChatScreen() {
   const { channelId, serverId, questionAgentId } = useLocalSearchParams<{
@@ -93,6 +100,10 @@ function ChannelChat({
     [serverAgents, channel?.members],
   );
   const stoppedRuns = useMemo(() => (archived ? [] : channelStoppedRuns(page?.tasks ?? [])), [archived, page?.tasks]);
+  const activeRuns = useMemo(
+    () => (archived ? [] : channelActiveRuns(page?.tasks ?? NO_TASKS)),
+    [archived, page?.tasks],
+  );
   const {
     pending: taskPending,
     historyPending,
@@ -104,8 +115,15 @@ function ChannelChat({
     channelId,
     online,
     archived: channel?.archived,
-    tasks: stoppedRuns,
+    tasks: page?.tasks ?? NO_TASKS,
   });
+  const stopWork = useMemo(
+    () =>
+      online && !historyPending && activeRuns.length > 0
+        ? { stopping: taskPending, stop: () => void commandTask(activeRuns, "stop") }
+        : null,
+    [online, historyPending, activeRuns, taskPending, commandTask],
+  );
   const canCancelTasks = state.canCancelTasks;
   const memberAgentIds = useMemo(() => channel?.members.map((member) => member.agentId) ?? [], [channel?.members]);
   const stoppedTaskCards = useMemo(
@@ -443,6 +461,7 @@ function ChannelChat({
       statusNotes={statusNotes}
       activities={activities}
       activeTurnId={null}
+      stopWork={stopWork}
       liveChannel={liveChannel}
       questionForm={questionForm}
       onSelectQuestion={selectPrompt}
