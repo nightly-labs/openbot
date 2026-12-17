@@ -131,6 +131,7 @@ export const messages = {
     "ลงชื่อเข้าใช้บน {page} ในเบราว์เซอร์ของคุณ เมื่อเสร็จแล้ว ให้วางที่อยู่ที่เบราว์เซอร์แสดงไว้ที่นี่ จากนั้น OpenBot จะส่งการลงชื่อเข้าใช้ไปยัง {host}",
   "mcp.signIn.relayDeviceDescription": "ลงชื่อเข้าใช้บน {page} ในเบราว์เซอร์ของคุณและทำให้เสร็จที่นั่น {host} จะรับรู้การลงชื่อเข้าใช้เอง",
   "mcp.signIn.relayOpen": "เปิดหน้าลงชื่อเข้าใช้",
+  "mcp.signIn.relayOpenOnServer": "เปิดบนเซิร์ฟเวอร์",
   "mcp.signIn.relayCopy": "คัดลอกลิงก์",
   "mcp.signIn.relayPasteHint": "หากเบราว์เซอร์ไม่กลับมาที่ OpenBot ให้คัดลอกที่อยู่ที่แสดงแล้ววางที่นี่",
   "mcp.signIn.relayPasteRequired":

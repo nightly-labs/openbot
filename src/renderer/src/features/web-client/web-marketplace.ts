@@ -159,6 +159,7 @@ export function createWebMarketplaceCalls(
       open: async (url) => relay.open(url),
       paste: (url, address) => relay.paste(url, address),
       hostTab: async (url) => hostTabs.get(url) ?? null,
+      toServer: (url) => relay.toServer(url),
     },
     addAgent: async (input, serverId) => {
       if (!serverId) throw new Error(noAgentInstall());

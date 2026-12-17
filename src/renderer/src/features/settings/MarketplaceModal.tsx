@@ -290,6 +290,7 @@ export function MarketplaceModal(props: MarketplaceModalProps) {
                       hostName={props.pluginHostName ?? ""}
                       page={relay.page}
                       onOpen={controller.openSignInRelay}
+                      onOpenOnServer={controller.signInOnServer()}
                       onPaste={controller.pasteSignInRelay}
                       onCancel={controller.cancelSignIn}
                     />

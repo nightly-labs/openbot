@@ -94,6 +94,7 @@ export function MarketplaceOverlay(props: {
         }
       : undefined,
   );
+  const pluginSignInOnServer = createMemo(() => props.server?.active === true && serverRoleCanAdminister(props.server));
   const pluginsBlocked = createMemo((): MarketplaceAppsBlock | undefined => {
     const server = props.server;
     if (server?.kind !== "remote" || pluginServerId()) return undefined;
@@ -191,6 +192,7 @@ export function MarketplaceOverlay(props: {
           pluginHostName={pluginHostName()}
           pluginSignInRelay={pluginSignInRelay()}
           pluginHostView={pluginHostView()}
+          pluginSignInOnServer={pluginSignInOnServer()}
           pluginAccounts={serverSupportsCapability(props.server, "mcp-accounts-v1")}
           pluginAccess={serverCanAdminister(props.server, "mcp-access-v1")}
           t3CodeFind={serverCanAdminister(props.server, "t3-code-v1")}

@@ -254,6 +254,14 @@ A host without `sign-in-relay-v1` falls back to the live view of `mcp-sign-in-v1
 the page in its own private tab, and the user signs in through the live view. A host with neither
 capability answers that the sign-in must be done on the host.
 
+A page that only the host can open, such as a name on the host's LAN, does not load on the client.
+For it, an owner or admin chooses "Open on the server" in the sign-in window (`openMcpSignInOnServer`
+on desktop, `WebMcpRelay.toServer` in the browser client). The button shows when the host has
+`mcp-sign-in-v1` and `browser-view`, the server is the active server, and the user is an owner or
+admin. The main process checks these conditions again before the move. After the relay delivered
+the return address, a move does not stop the sign-in. The client cancels the relay flow, and then the host opens the
+page in its own private tab, as for an `http://127.0.0.1` page (#29632).
+
 ### Rules
 
 - Only an owner or admin can use a relay route. `requireAdmin` runs on every route. With

@@ -2330,6 +2330,9 @@ export const IPC_ENDPOINTS = {
       "servers:mcp:sign-in-relay",
     ),
     openMcpSignInRelay: scopedRequest<CancelMcpSignInInput, void, "required">()("servers:mcp:open-sign-in-relay"),
+    openMcpSignInOnServer: scopedRequest<CancelMcpSignInInput, void, "required">()(
+      "servers:mcp:open-sign-in-on-server",
+    ),
     completeMcpSignInRelay: scopedRequest<CompleteMcpSignInRelayInput, void, "required">()(
       "servers:mcp:complete-sign-in-relay",
     ),

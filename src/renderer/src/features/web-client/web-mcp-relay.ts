@@ -28,6 +28,7 @@ interface RelayWait {
   view: McpSignInRelayPage;
   state: string | null;
   receive: (query: string) => void;
+  toServer: () => void;
 }
 
 export interface WebMcpRelay {
@@ -37,6 +38,7 @@ export interface WebMcpRelay {
   open: (url: string) => void;
   paste: (url: string, address: string) => Promise<void>;
   cancel: (url: string) => void;
+  toServer: (url: string) => Promise<void>;
 }
 
 export function webMcpRelay(
@@ -81,13 +83,21 @@ export function webMcpRelay(
       const pasted = new Promise<string>((resolve) => {
         receive = resolve;
       });
+      let toServer: () => void = () => undefined;
+      const movedToServer = new Promise<true>((resolve) => {
+        toServer = () => resolve(true);
+      });
       const view = { authorizeHost: page.host, url: relayPageUrl(page), listening: false, pasteable: true };
       const cancel = () => void run(cancelSignInRelay(request, flowId)).catch(() => undefined);
-      own = { cancel, page, view, state: page.searchParams.get("state"), receive };
+      own = { cancel, page, view, state: page.searchParams.get("state"), receive, toServer };
       waits.set(url, own);
       onPage(url, view);
       while (true) {
-        const query = await Promise.race([pasted, pause()]);
+        const query = await Promise.race([pasted, movedToServer, pause()]);
+        if (query === true) {
+          await run(cancelSignInRelay(request, flowId)).catch(() => undefined);
+          return hostOnly;
+        }
         if (query !== null) {
           forget();
           current = await run(completeSignInRelay(request, flowId, query));
@@ -131,6 +141,12 @@ export function webMcpRelay(
       return Promise.resolve();
     },
     cancel: (url) => waits.get(url)?.cancel(),
+    toServer: (url) => {
+      const wait = waits.get(url);
+      if (!wait) return Promise.reject(new Error(sourceText("error.mcp.relayEnded")));
+      wait.toServer();
+      return Promise.resolve();
+    },
   };
 }
 

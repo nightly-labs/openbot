@@ -158,6 +158,7 @@ export const messages = {
   "mcp.signIn.relayDeviceDescription":
     "Zaloguj się na {page} w przeglądarce i zakończ tam logowanie. {host} sam wykryje logowanie.",
   "mcp.signIn.relayOpen": "Otwórz stronę logowania",
+  "mcp.signIn.relayOpenOnServer": "Otwórz na serwerze",
   "mcp.signIn.relayCopy": "Kopiuj link",
   "mcp.signIn.relayPasteHint": "Jeśli przeglądarka nie wróci do OpenBot, skopiuj wyświetlany adres i wklej go tutaj.",
   "mcp.signIn.relayPasteRequired":

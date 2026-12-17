@@ -68,6 +68,7 @@ export function McpRelaySignIn(props: {
             hostName={open.relay.hostName}
             page={open.page}
             onOpen={() => open.relay.open(open.url)}
+            onOpenOnServer={open.relay.toServer}
             onPaste={(address) => open.relay.paste(open.url, address)}
             onCancel={() => props.onCancel(open.url)}
           />

@@ -42,6 +42,7 @@ interface McpServerRelay {
   page: (url: string) => McpSignInRelaySource | undefined;
   open: (url: string) => Promise<void>;
   paste: (url: string, address: string) => Promise<void>;
+  toServer?: (() => Promise<void>) | undefined;
 }
 
 interface McpServerHostTab {

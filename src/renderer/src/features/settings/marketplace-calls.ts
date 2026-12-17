@@ -52,6 +52,7 @@ export interface MarketplaceSignInRelay {
   open: (url: string, serverId: string) => Promise<void>;
   paste: (url: string, address: string, serverId: string) => Promise<void>;
   hostTab?: ((url: string, serverId: string) => Promise<string | null>) | undefined;
+  toServer?: ((url: string, serverId: string) => Promise<void>) | undefined;
 }
 
 export function desktopMarketplaceCalls(): MarketplaceCalls {
@@ -76,6 +77,7 @@ export function desktopMarketplaceCalls(): MarketplaceCalls {
       open: (url, serverId) => port.agent.openMcpSignInRelay({ url }, serverId),
       paste: (url, address, serverId) => port.agent.completeMcpSignInRelay({ url, address }, serverId),
       hostTab: (url, serverId) => port.agent.mcpSignInPage({ url }, serverId),
+      toServer: (url, serverId) => port.agent.openMcpSignInOnServer({ url }, serverId),
     },
     copySignInLink: (url, serverId) => port.agent.copyMcpSignInLink({ url }, serverId),
     macAutomation: (targets) => port.macAutomation.request(targets),

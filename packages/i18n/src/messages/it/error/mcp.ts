@@ -7,7 +7,7 @@ export const messages = {
   "error.mcp.redirectRefused": "L’accesso è stato rifiutato. Torna a OpenBot e riprova.",
   "error.mcp.redirectNoSignIn": "Questo accesso non è più attivo. Torna su OpenBot e avvia di nuovo l'accesso.",
   "error.mcp.redirectNotWaiting":
-    "OpenBot su questo computer non sta aspettando questo accesso. Se l'hai avviato nell'app web di OpenBot, nell'app per telefono o su un altro computer, copia l'indirizzo completo di questa pagina dalla barra degli indirizzi e incollalo lì, nella finestra di accesso. Se l'hai avviato su questo computer, torna su OpenBot e avvia di nuovo l'accesso.",
+    "OpenBot su questo computer non sta aspettando questo accesso. Se l'hai avviato nell'app web di OpenBot, nell'app per telefono o su un altro computer, copia l'indirizzo completo di questa pagina dalla barra degli indirizzi e incollalo lì, nella finestra di accesso. Se l'hai avviato su questo computer, è terminato o un accesso più recente lo ha sostituito. Torna su OpenBot e avvia di nuovo l'accesso.",
   "error.mcp.redirectSignedIn": "OpenBot ha effettuato l’accesso. Puoi chiudere questa finestra.",
   "error.mcp.redirectNotSaved": "L'accesso non è stato completato. Torna su OpenBot per vedere il motivo.",
   "error.mcp.signInFileUnreadable": "Impossibile leggere il file di accesso MCP.",

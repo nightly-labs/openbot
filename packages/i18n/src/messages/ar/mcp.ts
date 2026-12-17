@@ -156,6 +156,7 @@ export const messages = {
     "سجّل الدخول على {page} في متصفحك. عند الانتهاء، الصق هنا العنوان الذي يعرضه المتصفح. ثم يرسل OpenBot تسجيل الدخول إلى {host}.",
   "mcp.signIn.relayDeviceDescription": "سجّل الدخول على {page} في متصفحك وأكمل هناك. يرى {host} تسجيل الدخول بنفسه.",
   "mcp.signIn.relayOpen": "فتح صفحة تسجيل الدخول",
+  "mcp.signIn.relayOpenOnServer": "فتح على الخادم",
   "mcp.signIn.relayCopy": "نسخ الرابط",
   "mcp.signIn.relayPasteHint": "إذا لم يعد المتصفح إلى OpenBot، فانسخ العنوان الذي يعرضه والصقه هنا.",
   "mcp.signIn.relayPasteRequired":

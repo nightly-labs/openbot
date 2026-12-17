@@ -8,7 +8,7 @@ export const messages = {
   "error.mcp.redirectRefused": "登入被拒絕。請回到 OpenBot 後重試。",
   "error.mcp.redirectNoSignIn": "此登入已失效。請返回 OpenBot，重新開始登入。",
   "error.mcp.redirectNotWaiting":
-    "這台電腦上的 OpenBot 沒有在等待此登入。如果你是在 OpenBot 網頁版、手機應用或另一台電腦上開始的，請從位址列複製此頁面的完整地址，並貼上到那裡的登入視窗中。如果你是在這台電腦上開始的，請返回 OpenBot，重新開始登入。",
+    "這台電腦上的 OpenBot 沒有在等待此登入。如果你是在 OpenBot 網頁版、手機應用或另一台電腦上開始的，請從位址列複製此頁面的完整地址，並貼上到那裡的登入視窗中。如果你是在這台電腦上開始的，該登入已結束或已被較新的登入取代。請返回 OpenBot，重新開始登入。",
   "error.mcp.redirectSignedIn": "OpenBot 已登入。你可以關閉此視窗。",
   "error.mcp.redirectNotSaved": "登入未完成。請返回 OpenBot 檢視原因。",
   "error.mcp.signInFileUnreadable": "無法讀取 MCP 登入檔案。",

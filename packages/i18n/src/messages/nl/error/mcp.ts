@@ -7,7 +7,7 @@ export const messages = {
   "error.mcp.redirectRefused": "Het inloggen is geweigerd. Ga terug naar OpenBot en probeer het opnieuw.",
   "error.mcp.redirectNoSignIn": "Deze inlog is niet meer actief. Ga terug naar OpenBot en start de inlog opnieuw.",
   "error.mcp.redirectNotWaiting":
-    "OpenBot op deze computer wacht niet op deze inlog. Heb je de inlog gestart in de OpenBot-webapp, in de telefoonapp of op een andere computer, kopieer dan het volledige adres van deze pagina uit de adresbalk en plak het daar in het inlogvenster. Heb je de inlog op deze computer gestart, ga dan terug naar OpenBot en start de inlog opnieuw.",
+    "OpenBot op deze computer wacht niet op deze inlog. Heb je de inlog gestart in de OpenBot-webapp, in de telefoonapp of op een andere computer, kopieer dan het volledige adres van deze pagina uit de adresbalk en plak het daar in het inlogvenster. Heb je de inlog op deze computer gestart, dan is die beëindigd of vervangen door een nieuwere inlog. Ga terug naar OpenBot en start de inlog opnieuw.",
   "error.mcp.redirectSignedIn": "OpenBot is ingelogd. Je kunt dit venster sluiten.",
   "error.mcp.redirectNotSaved": "Het inloggen is niet voltooid. Ga terug naar OpenBot om te zien waarom.",
   "error.mcp.signInFileUnreadable": "Het MCP-inlogbestand is onleesbaar.",

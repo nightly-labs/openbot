@@ -152,6 +152,7 @@ export const messages = {
   "mcp.signIn.relayDeviceDescription":
     "Inicia sesión en {page} en tu navegador y termina allí. {host} detecta el inicio de sesión por sí mismo.",
   "mcp.signIn.relayOpen": "Abrir inicio de sesión",
+  "mcp.signIn.relayOpenOnServer": "Abrir en el servidor",
   "mcp.signIn.relayCopy": "Copiar enlace",
   "mcp.signIn.relayPasteHint": "Si el navegador no vuelve a OpenBot, copia la dirección que muestra y pégala aquí.",
   "mcp.signIn.relayPasteRequired":

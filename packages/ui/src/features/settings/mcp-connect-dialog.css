@@ -102,6 +102,7 @@
 
 .mcp-sign-in-relay-open {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--openbot-space-2);
   margin-top: var(--openbot-space-4);
 }

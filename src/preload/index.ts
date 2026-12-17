@@ -1721,6 +1721,7 @@ const openbotApi: OpenBotDesktopApi = {
       mcpSignInPage: decodeMcpSignInPage,
       mcpSignInRelay: decodeMcpSignInRelayPage,
       openMcpSignInRelay: decodeVoid,
+      openMcpSignInOnServer: decodeVoid,
       completeMcpSignInRelay: decodeVoid,
       cancelMcpSignIn: decodeVoid,
       copyMcpSignInLink: decodeVoid,

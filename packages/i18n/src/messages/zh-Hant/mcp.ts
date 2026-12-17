@@ -138,6 +138,7 @@ export const messages = {
     "在瀏覽器中的 {page} 登入。完成後，把瀏覽器顯示的地址貼上到這裡。然後 OpenBot 會把登入資訊傳送到{host}。",
   "mcp.signIn.relayDeviceDescription": "在瀏覽器中登入 {page} 並完成。{host} 會自動取得登入結果。",
   "mcp.signIn.relayOpen": "開啟登入頁",
+  "mcp.signIn.relayOpenOnServer": "在伺服器上開啟",
   "mcp.signIn.relayCopy": "複製連結",
   "mcp.signIn.relayPasteHint": "如果瀏覽器沒有返回 OpenBot，請複製它顯示的地址並貼上到這裡。",
   "mcp.signIn.relayPasteRequired": "OpenBot 無法自行從瀏覽器取得登入資訊。完成後，請複製瀏覽器顯示的地址並貼上到這裡。",
