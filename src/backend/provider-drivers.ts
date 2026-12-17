@@ -280,8 +280,15 @@ const CLAUDE_SIGN_IN: ProviderCliCommand = {
   failureText: claudeSignInFailure,
 };
 
+export const OPENCODE_WATCHES_FILES = process.platform !== "win32";
+
+const OPENCODE_FILE_WATCHER_OFF = { OPENCODE_DISABLE_FILEWATCHER: "1", OPENCODE_FILEWATCHER_DISABLE: "1" } as const;
+
 function opencodeEnv(cli: AgentCliInfo): Record<string, string> {
-  return cli.source === "managed" ? { OPENCODE_DISABLE_AUTOUPDATE: "1" } : {};
+  return {
+    ...(cli.source === "managed" ? { OPENCODE_DISABLE_AUTOUPDATE: "1" } : {}),
+    ...(OPENCODE_WATCHES_FILES ? {} : OPENCODE_FILE_WATCHER_OFF),
+  };
 }
 
 type ProviderSignIn =

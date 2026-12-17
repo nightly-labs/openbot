@@ -6591,6 +6591,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       );
   }
 
+  reloadRunningProviderWhenIdle(provider: AgentProvider): Effect.Effect<void> {
+    return Effect.suspend(() =>
+      this.#providers.currentClient(provider) ? this.#providers.startSettingsChanged(provider) : Effect.void,
+    ).pipe(Effect.ignore);
+  }
+
   restartProvider(provider: AgentProvider): Effect.Effect<AgentStatus, AgentLifecycleFailed> {
     return this.#providers
       .restartProviderWhenIdle(provider)
