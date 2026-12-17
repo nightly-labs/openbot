@@ -593,12 +593,14 @@ export function userMessagePromptResult(
   responseKind: "dynamic-tool" | "user-input" | "ui-block",
   blockId: string | undefined,
   userInputNote = false,
+  blockNote?: string,
 ): DynamicToolResult | { answers: Record<string, never>; note?: string } {
   if (responseKind === "user-input") return userInputNote ? { answers: {}, note: USER_MESSAGE_NOTE } : { answers: {} };
   const value = {
     status: "skipped",
     ...(blockId ? { blockId } : {}),
     next: USER_MESSAGE_NOTE,
+    ...(blockNote ? { note: blockNote } : {}),
   };
   return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
 }

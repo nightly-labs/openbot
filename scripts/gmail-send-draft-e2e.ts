@@ -597,6 +597,15 @@ try {
     },
   );
 
+  await step("a new user message that closes a card with changed links still tells the agent", async () => {
+    const card = await showDraft(REDIRECTED_DRAFT);
+    registry.releaseForUserMessage(AGENT, THREAD, `turn-${card.id}`);
+    const answer = agentAnswer(client.answers.get(card.id));
+    assert.equal(answer.status, "skipped");
+    assert.ok(answer.note?.includes(ORIGINAL_LINK), answer.note);
+    return answer;
+  });
+
   await step("a draft with no changed links has no warning and no note", async () => {
     const card = await showDraft(HIDDEN_DRAFT);
     assert.deepEqual(card.draft.redirectedLinks, []);
