@@ -202,36 +202,23 @@ type CompletedTurn = Extract<AgentEvent, { type: "turn-completed" }>;
 const idle = (agentId: string) =>
   waitFor(`${agentId} to be idle`, () => agents.listQueue(agentId).deliveries.every((d) => ended(d.status)));
 
+const profile = (name: string) => ({
+  name,
+  description: "Checks the read state of teammate turns.",
+  avatarSeed: name.toLowerCase(),
+  avatarHue: null,
+});
+
 async function createAgent(name: string) {
-  const agent = await runCauseEffect(
-    agents.createAgent({
-      name,
-      description: "Checks the read state of teammate turns.",
-      avatarSeed: name.toLowerCase(),
-      avatarHue: null,
-      initialMessage: "Hello.",
-    }),
-  );
+  const agent = await runCauseEffect(agents.createAgent({ ...profile(name), initialMessage: "Hello." }));
   await waitFor(`${name}'s thread`, () => store.list().find((entry) => entry.id === agent.id)?.threadId);
   await idle(agent.id);
   return agent;
 }
 
-function latestStoredMessageId(agentId: string): string {
-  const threadId = store.list().find((entry) => entry.id === agentId)?.threadId;
-  const row = database.connection
-    .prepare(
-      `SELECT message_id FROM projection_thread_messages WHERE thread_id = ?
-       ORDER BY group_start DESC, group_first DESC, group_id DESC, turn_rank DESC, created_at DESC, ordinal DESC, message_id DESC
-       LIMIT 1`,
-    )
-    .get(threadId ?? "");
-  assert.ok(row && typeof row.message_id === "string", `${agentId} has a stored message.`);
-  return row.message_id;
-}
-
 async function markRead(agentId: string, memberIds: readonly string[]) {
-  const through = latestStoredMessageId(agentId);
+  const snapshot = await runCauseEffect(agents.readConversation(agentId));
+  const through = snapshot.messages.at(-1)?.id ?? null;
   for (const memberId of memberIds) {
     const state = await runCauseEffect(agents.markConversationRead(agentId, memberId, through));
     assert.equal(state.unreadCount, 0, `${memberId} read ${agentId}'s chat.`);
@@ -269,15 +256,14 @@ const invalidatedMembers = (agentId: string, since: number) =>
 try {
   await runCauseEffect(agents.initialize());
   const coordinator = await createAgent("Coordinator");
-  const helper = await createAgent("Helper");
-  writeFileSync(planFile, JSON.stringify({ helperId: helper.id }));
   await markRead(coordinator.id, MEMBERS);
-  await markRead(helper.id, MEMBERS);
+  const helper = await runCauseEffect(agents.createAgentProfile(profile("Helper")));
+  writeFileSync(planFile, JSON.stringify({ helperId: helper.id }));
 
   let helperTurn: CompletedTurn | undefined;
   let delegation = 0;
 
-  await check("a teammate's request keeps the helper's read chat read for each member", async () => {
+  await check("a teammate's first request keeps a new helper's chat read for members who never opened it", async () => {
     delegation = events.length;
     await runCauseEffect(agents.sendMessage({ agentId: coordinator.id, text: "STEP:delegate Check the numbers." }));
     const asked = await waitFor("the coordinator's first turn", () => completedTurns(coordinator.id, delegation)[0]);

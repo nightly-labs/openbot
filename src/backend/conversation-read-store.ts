@@ -57,9 +57,7 @@ export class ConversationReadStore {
     const stored = this.#storedCursor(threadId, memberId);
     let state: ConversationReadState;
     if (stored === undefined) {
-      const baseline = this.#migrationCursor(threadId);
-      const initialCursor =
-        baseline && !this.#messageExists(threadId, baseline) ? this.#latestMessageId(threadId) : baseline;
+      const initialCursor = this.#initialCursor(threadId);
       this.#saveCursor(threadId, memberId, initialCursor, "initialized");
       state = this.#stateFromDatabase(threadId, initialCursor);
     } else if (stored !== null && !this.#messageExists(threadId, stored)) {
@@ -151,16 +149,14 @@ export class ConversationReadStore {
   }
 
   markTurnRead(threadId: string, turnId: string): string[] {
-    const members = this.database.connection
-      .prepare("SELECT member_id, through_message_id FROM projection_thread_reads WHERE thread_id = ?")
-      .all(threadId);
+    const members = this.database.connection.prepare("SELECT DISTINCT member_id FROM projection_thread_reads").all();
     if (!Array.isArray(members)) throw new Error("The conversation read states are malformed.");
     const moved: string[] = [];
     for (const row of members) {
       if (!isDynamicRecord(row) || !isString(row.member_id))
         throw new Error("The conversation read state is malformed.");
-      const cursor = row.through_message_id;
-      if (cursor !== null && !isString(cursor)) throw new Error("The conversation read cursor is malformed.");
+      const stored = this.#storedCursor(threadId, row.member_id);
+      const cursor = stored === undefined ? this.#initialCursor(threadId) : stored;
       const boundaryKey = cursor === null ? undefined : this.#messageOrderKey(threadId, cursor);
       if (cursor !== null && !boundaryKey) continue;
       const lastOfTurn = this.#lastUnreadOfOnlyTurn(threadId, turnId, boundaryKey);
@@ -169,6 +165,11 @@ export class ConversationReadStore {
       moved.push(row.member_id);
     }
     return moved;
+  }
+
+  #initialCursor(threadId: string): string | null {
+    const baseline = this.#migrationCursor(threadId);
+    return baseline && !this.#messageExists(threadId, baseline) ? this.#latestMessageId(threadId) : baseline;
   }
 
   #lastUnreadOfOnlyTurn(threadId: string, turnId: string, boundaryKey: MessageOrderKey | undefined): string | null {

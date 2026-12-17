@@ -166,8 +166,9 @@ Work between agents also does not make a chat unread (#22465). When a completed 
 main chat started only from other agents' messages, and none of them leads back to a person's
 request (`MailboxStore.userRequestOfReply`), the host moves the read cursor of each member over the
 messages of the turn (`ConversationReadStore.markTurnRead`). It does this only for a member who had
-no other unread message in that chat, and then sends that member `conversation-invalidated`, so each
-client loads the read state again. The host decides it, so it needs no capability and also applies
+no other unread message in that chat, also a member who has a read cursor in other chats but not yet
+in this one. Then it sends that member `conversation-invalidated`, so each client loads the read
+state again. The host decides it, so it needs no capability and also applies
 to an older client. A member with unread messages keeps them, and the turn adds to them. A failed or
 stopped turn, a turn in a side thread or a channel, and the coordinator's turn that answers a person
 still count as unread.
