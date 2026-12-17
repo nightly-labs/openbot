@@ -776,6 +776,10 @@ export class TurnLifecycle {
     return this.#runningTurns.get(turnId)?.threadId;
   }
 
+  turnClient(turnId: string): AgentClient | undefined {
+    return this.#runningTurns.get(turnId)?.client;
+  }
+
   turnForMcpTool(agentId: string, tool: string, origin: McpCallOrigin): McpToolTurn | null {
     const turns = [...this.#runningTurns].filter(([, running]) => running.agentId === agentId);
     const exact = turns.filter(
