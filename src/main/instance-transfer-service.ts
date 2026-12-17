@@ -590,7 +590,7 @@ export class InstanceTransferService {
           Effect.map((webhookRoutines) => (webhookRoutines.length > 0 ? { webhookRoutines } : {})),
         )),
         ...((input.includeChannelMessages ?? input.includeHistory)
-          ? yield* channelMessages(channelPort, channel.id, channel.title, channelPrefix(key))
+          ? yield* channelMessages(channelPort, channel.id, channel.name, channelPrefix(key))
           : {}),
       });
     }
