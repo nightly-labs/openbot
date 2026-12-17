@@ -123,6 +123,10 @@
 }
 
 .conversation-model-wait-trigger {
+  border: 1px solid transparent;
+  font-size: var(--openbot-text-sm);
+  font-weight: var(--openbot-weight-medium);
+  line-height: var(--openbot-leading-sm);
   cursor: pointer;
 }
 
