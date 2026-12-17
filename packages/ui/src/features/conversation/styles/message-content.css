@@ -951,9 +951,9 @@
   padding-block: 12px;
   color: var(--openbot-text-primary);
   font-family: var(--openbot-font-mono);
-  font-size: var(--openbot-text-md);
+  font-size: var(--message-text-md, var(--openbot-text-md));
   font-variant-numeric: tabular-nums;
-  line-height: 20px;
+  line-height: calc(20px * var(--message-text-scale, 1));
 
   overscroll-behavior-x: contain;
   tab-size: 2;

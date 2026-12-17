@@ -70,7 +70,7 @@
   --openbot-chat-line-spacing: calc(25 / 22);
 }
 
-:where(code, pre, kbd, samp) {
+:where(code, pre, kbd, samp, .xterm) {
   letter-spacing: 0;
 }
 
