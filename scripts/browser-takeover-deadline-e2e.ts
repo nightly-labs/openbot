@@ -36,6 +36,7 @@ interface AgentAnswer {
   next?: string;
   secureInput?: string;
   page?: string;
+  vaultSkipped?: string;
 }
 
 class RecordingClient extends CodexAppServerClient {
@@ -1306,6 +1307,11 @@ try {
         const answer = answerOf(await call);
         assert.equal(answer.status, "completed");
         assert.equal(vaultFills.at(-1), SECRET, `the card did not fill what the user typed for ${label}`);
+        assert.match(
+          answer.vaultSkipped ?? "",
+          /call list_logins and pass its loginId/u,
+          `the agent was not told how to fill the saved login for ${label}`,
+        );
         return answer;
       };
       const other = await typedOnCard(() => signIn({ username: "b@example.test" }), "another account");

@@ -3451,7 +3451,7 @@ export class AttentionRegistry {
         if (Result.isFailure(parsed)) return yield* parsed.failure;
         if (!loginId) {
           const candidates = ((yield* vault.loginsFor(request.origin, agentId)) ?? []).filter(fits);
-          return { chosen: false as const, several: candidates.length > 1 };
+          return { chosen: false as const, saved: candidates.length > 0, several: candidates.length > 1 };
         }
         const secret = yield* vault.secretFor(loginId, request.origin, kind, agentId);
         const listed = secret ? null : yield* Effect.result(vault.loginsFor(request.origin, agentId));
@@ -3480,7 +3480,7 @@ export class AttentionRegistry {
     if (!login.chosen)
       return skip(
         "no-login-id",
-        "the call has no loginId from list_logins, so the user types the password.",
+        `the call has no loginId from list_logins, so the user types the ${kind === "password" ? "password" : "authenticator code"}.${login.saved ? " To fill a saved login of this site, call list_logins and pass its loginId." : ""}`,
         login.several ? { card: "login-choice" } : {},
       );
     if (login.unknown)
