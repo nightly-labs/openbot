@@ -589,13 +589,17 @@ export class McpOAuthProxy {
       yield* discard(answer);
       return limitedAnswer(target.meter.limitedMessage);
     }
-    if (!answer.ok || !answer.body) {
+    const readsBody = answer.ok || answersInBody(answer.status);
+    if (!readsBody || !answer.body) {
       logger.warn("An MCP server refused the approval call of the sign-in proxy.", { status: answer.status });
       yield* discard(answer);
       return null;
     }
     const text = yield* mcpCall(() => answer.text());
-    return answerFor(text, answer.headers.get("content-type"), call.id);
+    const message = answerFor(text, answer.headers.get("content-type"), call.id);
+    if (!answer.ok && !message)
+      logger.warn("An MCP server refused the approval call of the sign-in proxy.", { status: answer.status });
+    return message;
   });
 }
 
