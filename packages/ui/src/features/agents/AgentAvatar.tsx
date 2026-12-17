@@ -75,6 +75,8 @@ const avatarSizeListeners = new WeakMap<Element, (size: number) => void>();
 let avatarResizeObserver: ResizeObserver | undefined;
 
 function observeAvatarSize(element: Element, setSize: (size: number) => void) {
+  const width = element.clientWidth > 0 ? Number.parseFloat(getComputedStyle(element).width) : 0;
+  if (width > 0 || typeof ResizeObserver === "undefined") setSize(width);
   if (typeof ResizeObserver === "undefined") return;
   avatarResizeObserver ??= new ResizeObserver((entries) => {
     requestAnimationFrame(() => {
@@ -204,7 +206,7 @@ function GeneratedAvatar(props: {
   style?: Record<string, string> | undefined;
 }) {
   let element: HTMLSpanElement | undefined;
-  const [size, setSize] = createSignal(46);
+  const [size, setSize] = createSignal<number>();
   const [interacting, setInteracting] = createSignal(false);
   const [prefersReduced, setPrefersReduced] = createSignal(prefersReducedMotion());
   const [onScreen, setOnScreen] = createSignal(true);
@@ -232,6 +234,7 @@ function GeneratedAvatar(props: {
     props.shape === undefined &&
     props.expression === undefined;
   const [hoverFace, setHoverFace] = createSignal<HoverFace | null>(null);
+  const plushReady = () => props.eyeScale !== undefined || size() !== undefined;
   const plushExpression = (id: ExpressionId) =>
     plushAvatarExpression(id, props.eyeScale === undefined ? size() : undefined);
   const appearance = createMemo(
@@ -412,7 +415,7 @@ function GeneratedAvatar(props: {
       data-breathe={flatBreathe()}
       aria-hidden="true"
     >
-      <Show when={flat()} fallback={plushAvatar()}>
+      <Show when={flat()} fallback={<Show when={plushReady()}>{plushAvatar()}</Show>}>
         <Show
           when={!reducedMotion()}
           fallback={
