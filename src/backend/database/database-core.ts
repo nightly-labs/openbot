@@ -243,6 +243,20 @@ function decodeReceiptRow(value: unknown): ReceiptRow | null {
   };
 }
 
+export function readCommandResults(db: DatabaseSync, commandIds: readonly string[]): ReadonlyMap<string, unknown> {
+  const results = new Map<string, unknown>();
+  if (!commandIds.length) return results;
+  const rows = cachedStatement(
+    db,
+    `SELECT command_id, result_json FROM orchestration_command_receipts
+     WHERE command_id IN (SELECT value FROM json_each(?))`,
+  ).all(JSON.stringify(commandIds));
+  for (const row of databaseRows(rows)) {
+    results.set(requiredStringColumn(row, "command_id"), JSON.parse(requiredStringColumn(row, "result_json")));
+  }
+  return results;
+}
+
 export function deleteReceiptsOf(db: DatabaseSync, commandIds: readonly string[]): void {
   if (commandIds.length === 0) return;
   const deleteReceipt = cachedStatement(

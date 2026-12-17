@@ -422,8 +422,9 @@ export class HostEventsService implements HostEventsApi {
   readonly saveRoutine = Effect.fn("HostEvents.saveRoutine")(function* (
     this: HostEventsService,
     input: SaveEventRoutineInput,
+    options?: { legacyChat: boolean },
   ) {
-    const { saved, secret } = yield* this.#saveRecord(input);
+    const { saved, secret } = yield* this.#saveRecord(input, options?.legacyChat === true);
     yield* this.syncRoutes({ all: false });
     const current = yield* eventStep(() => this.#options.routines.get(input.owner, saved.id) ?? saved);
     return {
@@ -822,7 +823,7 @@ export class HostEventsService implements HostEventsApi {
   }
 
   readonly #saveRecord = Effect.fn("HostEvents.saveRecord")(
-    function* (this: HostEventsService, input: SaveEventRoutineInput) {
+    function* (this: HostEventsService, input: SaveEventRoutineInput, legacyChat: boolean) {
       const { owner, trigger } = input;
       const routines = this.#options.routines;
       yield* this.#requireOwner(owner);
@@ -852,6 +853,7 @@ export class HostEventsService implements HostEventsApi {
           ...(input.limitPolicy === undefined ? {} : { limitPolicy: input.limitPolicy }),
           ...(input.missedPolicy === undefined ? {} : { missedPolicy: input.missedPolicy }),
           ...(input.runIn === undefined ? {} : { runIn: input.runIn }),
+          ...(legacyChat ? { runIn: "chat" as const, legacyChat } : {}),
         }),
       );
       if (existing && (existing.trigger.kind === "webhook") !== (trigger.kind === "webhook"))

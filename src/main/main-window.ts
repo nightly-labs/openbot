@@ -877,7 +877,8 @@ export function createDynamicIslandWindow(bounds: Rectangle, _display: Display):
   return window;
 }
 
-function createAgentPanel(bounds: Rectangle, selection: boolean): BrowserWindow {
+function createAgentPanel(bounds: Rectangle, kind: "dock" | "screen" | "speech"): BrowserWindow {
+  const selection = kind === "screen";
   const x11 = process.platform === "linux";
   const window = new BrowserWindow({
     ...bounds,
@@ -885,11 +886,12 @@ function createAgentPanel(bounds: Rectangle, selection: boolean): BrowserWindow 
     transparent: true,
     frame: false,
     alwaysOnTop: true,
-    focusable: selection || x11,
+    focusable: selection || (x11 && kind === "dock"),
+    acceptFirstMouse: kind === "speech",
     enableLargerThanScreen: selection,
     hiddenInMissionControl: true,
     resizable: false,
-    movable: false,
+    movable: kind === "speech",
     minimizable: false,
     maximizable: false,
     fullscreenable: false,
@@ -913,17 +915,27 @@ function createAgentPanel(bounds: Rectangle, selection: boolean): BrowserWindow 
   window.webContents.setZoomMode("isolated");
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event, targetUrl) => {
-    if (selection || !isTrustedRendererUrl(targetUrl)) event.preventDefault();
+    if (kind !== "dock" || !isTrustedRendererUrl(targetUrl)) event.preventDefault();
   });
   return window;
 }
 
 export function createAgentDockWindow(bounds: Rectangle): BrowserWindow {
-  return createAgentPanel(bounds, false);
+  return createAgentPanel(bounds, "dock");
+}
+
+export function createSelectionSpeechWindow(bounds: Rectangle): BrowserWindow {
+  const window = createAgentPanel(bounds, "speech");
+  window.setAlwaysOnTop(true, process.platform === "darwin" ? "floating" : "normal");
+  window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+  keepPanelStationary(window);
+  showPanelWithoutAnimation(window);
+  window.webContents.setZoomFactor(1);
+  return window;
 }
 
 export function createScreenAskWindow(bounds: Rectangle): BrowserWindow {
-  const window = createAgentPanel(bounds, true);
+  const window = createAgentPanel(bounds, "screen");
   window.setAlwaysOnTop(true, process.platform === "darwin" ? "screen-saver" : "normal");
   window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
   keepPanelStationary(window);
@@ -1267,6 +1279,12 @@ export function showMainWindow(window: BrowserWindow): void {
     presentMainWindow(window, process.platform, () => app.show(), waylandWindows);
     app.focus({ steal: true });
   });
+}
+
+export function loadSelectionSpeechRenderer(window: BrowserWindow): Promise<void> {
+  const url = helperRendererUrl(process.env.ELECTRON_RENDERER_URL);
+  url.searchParams.set("surface", "selection-speech");
+  return window.loadURL(url.toString());
 }
 
 export function loadScreenAskRenderer(window: BrowserWindow): Promise<void> {

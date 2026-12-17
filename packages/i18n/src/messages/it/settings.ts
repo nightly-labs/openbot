@@ -943,6 +943,16 @@ export const messages = {
   "settings.tab.keyboard.description": "Modifica le scorciatoie da tastiera su questo dispositivo.",
   "settings.shortcuts.section": "Scorciatoie",
   "settings.shortcuts.fixed.section": "Scorciatoie fisse",
+  "settings.shortcuts.command.readSelection": "Leggi ad alta voce il testo selezionato",
+  "settings.shortcuts.readSelection.description":
+    "Seleziona del testo in un’app e fai clic sull’icona dell’altoparlante. Puoi anche usare la scorciatoia per avviare o interrompere la lettura. Se necessario, OpenBot scarica Supertonic 3 (145 MB).",
+  "settings.shortcuts.readSelection.permission":
+    "Autorizza OpenBot in Impostazioni di Sistema > Privacy e sicurezza > Accessibilità.",
+  "settings.shortcuts.readSelection.empty":
+    "Seleziona del testo in un’app che consente di accedere alla selezione e riprova.",
+  "settings.shortcuts.readSelection.tooLong": "Seleziona fino a 100.000 caratteri alla volta.",
+  "settings.shortcuts.readSelection.unsupported": "Supertonic non può leggere in questa lingua.",
+  "settings.shortcuts.readSelection.failed": "Non è stato possibile leggere ad alta voce il testo selezionato.",
   "settings.shortcuts.command.newThread": "Nuovo thread",
   "settings.shortcuts.command.previousThread": "Thread precedente",
   "settings.shortcuts.command.nextThread": "Thread successivo",

@@ -2719,8 +2719,8 @@ textarea {
   vector-effect: non-scaling-stroke;
 }
 
-.bloub-avatar-svg:has(image) {
-  --agent-avatar-ring-color: var(--agent-avatar-outline, transparent);
+:where(.agent-avatar + .agent-avatar, .agent-avatar:has(+ .agent-avatar)) > .bloub-avatar-svg:has(image) {
+  --agent-avatar-ring-color: var(--agent-avatar-outline);
   --agent-avatar-ring-width: var(--agent-avatar-outline-width, 1.5px);
 
   filter: drop-shadow(var(--agent-avatar-ring-width) 0 0 var(--agent-avatar-ring-color))

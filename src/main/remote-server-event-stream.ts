@@ -703,6 +703,7 @@ export class RemoteEventStream {
               return;
             }
             const optional = optionalTeamEvent(value, {
+              routineCards: true,
               agentTaskUiBlocks: true,
               promptMultiSelect: true,
               deltaItemType: true,

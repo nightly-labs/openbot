@@ -1,4 +1,5 @@
 import { canAdministerServer, isReleasedRoutineSchedule } from "@openbot/contracts/ipc";
+import { ROUTINE_CARDS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-cards-v1";
 import {
   ROUTINE_RUN_PLACE_CAPABILITY,
   ROUTINE_RUN_PLACE_ROUTES,
@@ -19,7 +20,7 @@ import {
 
 export async function routeRoutineRunPlace(
   context: TeamApiRequestContext,
-  agents: Pick<TeamApiAgents, "listAgents" | "updateRoutine">,
+  agents: Pick<TeamApiAgents, "listAgents" | "updateRoutine" | "mainChatRoutineIds">,
   records: TeamApiRoutineRunPlaces | undefined,
   hiddenAgentIds: ReadonlySet<string>,
 ): Promise<RouteOutcome> {
@@ -35,14 +36,19 @@ export async function routeRoutineRunPlace(
   requireListedAgent(agents, agentId);
   const owner = { kind: "agent", id: agentId } as const;
   const admin = canAdministerServer(member.role);
+  const cards = capabilities.has(ROUTINE_CARDS_CAPABILITY);
   const shown = (routine: OwnedRoutineRecord) =>
     routine.trigger.kind === "schedule" ? isReleasedRoutineSchedule(routine.trigger.schedule) : admin;
   if (url.pathname === ROUTINE_RUN_PLACE_ROUTES.list) {
+    const mainChat = cards ? null : agents.mainChatRoutineIds(agentId);
     return json(200, {
       routines: records
         .list(owner)
         .filter(shown)
-        .map((routine) => ({ routineId: routine.id, runIn: routine.runIn ?? "chat" })),
+        .map((routine) => ({
+          routineId: routine.id,
+          runIn: mainChat ? (mainChat.has(routine.id) ? "chat" : "thread") : (routine.runIn ?? "chat"),
+        })),
     });
   }
   requireAgentLevel(context, agentId, "manage");
@@ -50,13 +56,19 @@ export async function routeRoutineRunPlace(
   const runIn = body.runIn === "thread" ? "thread" : "chat";
   const current = records.get(owner, routineId);
   if (!current || !shown(current)) throw new HttpError(404, sourceText("error.backend.routineGone"));
-  if ((current.runIn ?? "chat") !== runIn) setPlace(records, current);
+  const legacyChat = !cards && runIn === "chat";
+  const placement = legacyChat ? { legacyChat } : {};
+  if (
+    (current.runIn ?? "chat") !== runIn ||
+    (runIn === "chat" && agents.mainChatRoutineIds(agentId).has(routineId) !== legacyChat)
+  )
+    setPlace(records, current);
   return json(200, { routineId, runIn });
 
   function setPlace(store: TeamApiRoutineRunPlaces, current: OwnedRoutineRecord): void {
     try {
       if (current.trigger.kind === "schedule") {
-        agents.updateRoutine({ agentId, routineId, runIn }, { recordConversationEvent: false });
+        agents.updateRoutine({ agentId, routineId, runIn }, { recordConversationEvent: false, ...placement });
       } else {
         store.save(owner, routineId, {
           name: current.name,
@@ -66,6 +78,7 @@ export async function routeRoutineRunPlace(
           ...(current.limitPolicy === undefined ? {} : { limitPolicy: current.limitPolicy }),
           ...(current.missedPolicy === undefined ? {} : { missedPolicy: current.missedPolicy }),
           runIn,
+          ...placement,
           trigger: {
             kind: "webhook",
             eventType: current.trigger.eventType,

@@ -366,6 +366,7 @@ function isConversationDelivery(value: unknown): boolean {
 }
 
 export const ROUTINE_QUIET_ANSWER_ITEM_TYPE = "routine_quiet_answer";
+export const ROUTINE_REPORTED_ANSWER_ITEM_TYPE = "routine_reported_answer";
 
 export function routineQuietStepsItemId(turnId: string): string {
   return `${turnId}:quiet-steps`;

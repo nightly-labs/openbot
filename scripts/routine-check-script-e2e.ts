@@ -10,6 +10,7 @@ import { ROUTINE_CHECK_SCRIPT_FOLDER, runRoutineCheckScript } from "../src/backe
 import { RoutineScheduler } from "../src/backend/agent/routine-scheduler";
 import { AgentRoutineStore } from "../src/backend/agent-routine-store";
 import { AgentStore } from "../src/backend/agent-store";
+import { AgentThreadStore } from "../src/backend/agent-threads/agent-thread-store";
 import { AgentWaitStore } from "../src/backend/agent-waits/agent-wait-store";
 import { AgentWaits } from "../src/backend/agent-waits/agent-waits";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -18,6 +19,7 @@ import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { canConfineProcesses } from "../src/backend/process-confinement";
 import type { DynamicToolCallParams } from "../src/backend/protocol";
 import { RoutineTimer } from "../src/backend/routine-timer";
+import { routineTestThreads } from "./routine-test-threads";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build", "routine-check-script-e2e");
@@ -55,7 +57,7 @@ interface CaseResult {
 const ownedRoots: string[] = [];
 const cases: CaseResult[] = [];
 
-async function openFixture(access: AgentAccess = "full"): Promise<Fixture> {
+async function openFixture(access: AgentAccess = "full", limited = false): Promise<Fixture> {
   const root = await mkdtemp(join(tmpdir(), "openbot-routine-check-script-"));
   ownedRoots.push(root);
   const database = new OpenBotDatabase(join(root, "state"));
@@ -115,8 +117,8 @@ async function openFixture(access: AgentAccess = "full"): Promise<Fixture> {
       listAgents: () => store.list(),
       excludedAgents: () => deletingAgents,
       isRunning: () => false,
-      usageLimited: () => false,
-      routineThread: () => null,
+      usageLimited: () => limited,
+      routineThread: routineTestThreads(store, mailbox, conversation),
       waitThread: () => null,
       queueHold: () => null,
       routineDeleted: () => Effect.void,
@@ -172,7 +174,11 @@ function scriptsFolder(fixture: Fixture): string {
   return join(fixture.workspacePath, ROUTINE_CHECK_SCRIPT_FOLDER);
 }
 
-function everyFiveMinutes(fixture: Fixture, checkScript?: string): Routine {
+function everyFiveMinutes(
+  fixture: Fixture,
+  checkScript?: string,
+  options: { sideThreadId?: string; skipAtLimit?: boolean } = {},
+): Routine {
   return fixture.scheduler.create(
     {
       agentId: fixture.agentId,
@@ -181,10 +187,10 @@ function everyFiveMinutes(fixture: Fixture, checkScript?: string): Routine {
       active: true,
       timezone: "UTC",
       schedule: { kind: "custom", expression: "*/5 * * * *" },
-      limitPolicy: "wait",
+      limitPolicy: options.skipAtLimit ? "skip" : "wait",
       ...(checkScript === undefined ? {} : { checkScript }),
     },
-    { recordConversationEvent: false },
+    options.sideThreadId ? { sideThreadId: options.sideThreadId } : { recordConversationEvent: false },
   );
 }
 
@@ -461,6 +467,41 @@ async function slowScriptDoesNotHoldOtherRoutines(): Promise<CaseDetails> {
   }
 }
 
+function releaseThread(fixture: Fixture): string {
+  return new AgentThreadStore(fixture.store.database).create({
+    agentId: fixture.agentId,
+    title: "Releases",
+    origin: "user",
+    titleSource: "auto",
+  }).threadId;
+}
+
+function assertCancelledInThread(fixture: Fixture, run: RoutineRun, threadId: string): void {
+  const cards = (id: string) =>
+    fixture.store.database
+      .readConversation(fixture.agentId, id)
+      .messages.filter((message) => message.routine?.runId === run.id);
+  assert.equal(cards(threadId).length, 1);
+  assert.equal(cards(fixture.store.ensureThreadIdNow(fixture.agentId)).length, 0);
+}
+
+async function skipAtLimit(): Promise<CaseDetails> {
+  const fixture = await openFixture("full", true);
+  try {
+    const side = releaseThread(fixture);
+    const routine = everyFiveMinutes(fixture, undefined, { skipAtLimit: true });
+    const run = await runCauseEffect(
+      fixture.scheduler.test({ agentId: fixture.agentId, routineId: routine.id }, { sideThreadId: side }),
+    );
+    assert.equal(run.status, "cancelled");
+    assert.equal(run.deliveryId, null);
+    assertCancelledInThread(fixture, run, side);
+    return details(fixture, run, "The usage limit cancelled the run in its source thread.");
+  } finally {
+    fixture.close();
+  }
+}
+
 async function stopWhileScriptRuns(): Promise<CaseDetails> {
   const fixture = await openFixture();
   try {
@@ -470,7 +511,8 @@ async function stopWhileScriptRuns(): Promise<CaseDetails> {
       "slow-check.sh",
       [`while [ ! -f '${gate}' ]; do sleep 0.05; done`, `echo '${SKIP_LINE}'`].join("\n"),
     );
-    const routine = everyFiveMinutes(fixture, "slow-check.sh");
+    const side = releaseThread(fixture);
+    const routine = everyFiveMinutes(fixture, "slow-check.sh", { sideThreadId: side });
     await runCauseEffect(fixture.scheduler.processDue(new Date(routine.trigger.nextRunAt)));
     const waiting = latestRun(fixture, routine);
     assert.equal(waiting.status, "queued", "The run waits while its script runs.");
@@ -481,6 +523,7 @@ async function stopWhileScriptRuns(): Promise<CaseDetails> {
     await fixture.settleForkedRuns();
     const run = latestRun(fixture, routine);
     assert.equal(run.status, "cancelled", "A skip after a stop keeps the run cancelled.");
+    assertCancelledInThread(fixture, run, side);
     assert.equal(run.deliveryId, null);
     assert.deepEqual(fixture.errors, []);
     return details(fixture, run, "The person stopped the run while its script ran; it stays cancelled.");
@@ -592,6 +635,7 @@ const CASES: [string, () => Promise<CaseDetails>][] = [
   ["another agent cannot set a check script", otherAgentCannotSetScript],
   ["a slow script does not hold other routines", slowScriptDoesNotHoldOtherRoutines],
   ["a stop while the script runs keeps the run cancelled", stopWhileScriptRuns],
+  ["a usage limit cancels the run only in the source thread", skipAtLimit],
   ["a deletion while the script runs does not wake the agent", deleteWhileScriptRuns],
   ["a test run always wakes the agent", testRunAlwaysWakes],
   ["a workspace-only agent's script is confined", workspaceOnlyAgent],
