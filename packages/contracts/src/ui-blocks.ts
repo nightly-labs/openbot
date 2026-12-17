@@ -727,16 +727,19 @@ function confirmFieldLine(field: UiConfirmField): string {
   return "select" in field ? `${field.label}: ${field.options[0] ?? ""}` : `${field.label}: ${field.value}`;
 }
 
+export function confirmBlockText(spec: UiConfirmBlock): string {
+  const details = (spec.fields ?? []).map(confirmFieldLine);
+  return [spec.title, details.join("\n"), spec.preview ?? ""].filter(Boolean).join("\n\n");
+}
+
 export function uiBlockFallbackQuestions(spec: UiBlockSpec): AgentPromptQuestion[] {
   switch (spec.type) {
     case "confirm": {
-      const details = (spec.fields ?? []).map(confirmFieldLine);
-      const body = [spec.title, details.join("\n"), spec.preview ?? ""].filter(Boolean).join("\n\n");
       const questions = [
         question(
           UI_CONFIRM_ACTION_QUESTION_ID,
           spec.title,
-          body,
+          confirmBlockText(spec),
           spec.actions.map((action) => ({ label: action.label })),
         ),
       ];
