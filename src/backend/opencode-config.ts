@@ -104,12 +104,13 @@ interface OpenCodeNativeModelEntry {
   readonly limit?: { readonly context: number; readonly output: number };
   readonly capabilities?: { readonly input: readonly string[]; readonly output: readonly string[] };
   readonly variants?: readonly { readonly id: string; readonly settings: { readonly reasoningEffort: string } }[];
+  readonly compatibility?: { readonly supportsEffortUpdates: false };
 }
 
 interface OpenCodeNativeProviderEntry {
   readonly package: string;
   readonly name: string;
-  readonly compatibility: { readonly reasoningField?: "reasoning"; readonly requireReasoning: false };
+  readonly compatibility?: { readonly reasoningField?: "reasoning"; readonly requireReasoning: false };
   readonly settings: Omit<OpenCodeProviderOptions, "headers">;
   readonly headers?: Readonly<Record<string, string>>;
   readonly models: Readonly<Record<string, OpenCodeNativeModelEntry>>;
@@ -177,6 +178,10 @@ function usesResponsesApi(provider: CustomProviderConfig): boolean {
     (url.hostname.endsWith(".openai.azure.com") || url.hostname.endsWith(".services.ai.azure.com")) &&
     (url.pathname === "/openai/v1" || url.pathname === "/openai/v1/")
   );
+}
+
+function sendsEffortPerRequest(provider: CustomProviderConfig): boolean {
+  return usesResponsesApi(provider) && URL.parse(provider.baseUrl)?.hostname !== "api.openai.com";
 }
 
 function providerEntry(provider: CustomProviderConfig): OpenCodeProviderEntry {
@@ -267,28 +272,41 @@ function isGroqApi(baseUrl: string): boolean {
   return url?.protocol === "https:" && (url.hostname === "groq.com" || url.hostname.endsWith(".groq.com"));
 }
 
-function nativeProviderEntry(
-  { npm, name, options, models }: OpenCodeProviderEntry,
-  groq: boolean,
-): OpenCodeNativeProviderEntry {
+function nativeProviderCompatibility(provider: CustomProviderConfig): OpenCodeNativeProviderEntry["compatibility"] {
+  if (isGroqApi(provider.baseUrl)) return { reasoningField: "reasoning", requireReasoning: false };
+  return isMistralApi(provider.baseUrl) ? { requireReasoning: false } : undefined;
+}
+
+const EFFORT_UPDATES_OFF = { supportsEffortUpdates: false } as const;
+
+function nativeProviderEntry(provider: CustomProviderConfig): OpenCodeNativeProviderEntry {
+  const { npm, name, options, models } = providerEntry(provider);
   const { headers, ...settings } = options;
+  const compatibility = nativeProviderCompatibility(provider);
+  const modelCompatibility = sendsEffortPerRequest(provider) ? EFFORT_UPDATES_OFF : undefined;
   return {
-    package: options.apiKey && !groq ? OPENCODE_MISTRAL_PACKAGE : `aisdk:${npm}`,
+    package: options.apiKey && isMistralApi(provider.baseUrl) ? OPENCODE_MISTRAL_PACKAGE : `aisdk:${npm}`,
     name,
-    compatibility: groq ? { reasoningField: "reasoning", requireReasoning: false } : { requireReasoning: false },
+    ...(compatibility ? { compatibility } : {}),
     settings,
     ...(headers ? { headers } : {}),
-    models: Object.fromEntries(Object.entries(models).map(([id, model]) => [id, nativeModelEntry(model)])),
+    models: Object.fromEntries(
+      Object.entries(models).map(([id, model]) => [id, nativeModelEntry(model, modelCompatibility)]),
+    ),
   };
 }
 
-function nativeModelEntry({ id, name, limit, modalities, variants }: OpenCodeModelEntry): OpenCodeNativeModelEntry {
+function nativeModelEntry(
+  { id, name, limit, modalities, variants }: OpenCodeModelEntry,
+  compatibility: OpenCodeNativeModelEntry["compatibility"],
+): OpenCodeNativeModelEntry {
   return {
     ...(id ? { modelID: id } : {}),
     name,
     ...(limit ? { limit } : {}),
     ...(modalities ? { capabilities: modalities } : {}),
     ...(variants ? { variants: Object.entries(variants).map(([id, settings]) => ({ id, settings })) } : {}),
+    ...(compatibility ? { compatibility } : {}),
   };
 }
 
@@ -296,12 +314,12 @@ function nativeProviderEntries(
   providers: readonly CustomProviderConfig[],
 ): Readonly<Record<string, OpenCodeNativeProviderEntry>> | null {
   const usable = providers.filter(
-    (provider) => provider.models.length > 0 && (isMistralApi(provider.baseUrl) || isGroqApi(provider.baseUrl)),
+    (provider) =>
+      provider.models.length > 0 &&
+      (isMistralApi(provider.baseUrl) || isGroqApi(provider.baseUrl) || sendsEffortPerRequest(provider)),
   );
   if (usable.length === 0) return null;
-  return Object.fromEntries(
-    usable.map((provider) => [provider.id, nativeProviderEntry(providerEntry(provider), isGroqApi(provider.baseUrl))]),
-  );
+  return Object.fromEntries(usable.map((provider) => [provider.id, nativeProviderEntry(provider)]));
 }
 
 function mergeOpenCodeConfig(
