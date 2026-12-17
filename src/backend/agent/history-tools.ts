@@ -291,8 +291,7 @@ export class HistoryTools {
     const latest = (threadId: string, author: "user" | "assistant") =>
       store.database.readAgentHistory(agentId, threadId, { author, acrossResets: true, limit: 1 }).messages[0]
         ?.message ?? null;
-    const shown = (entry: ThreadEntry) =>
-      after === null || entry.state !== "idle" || (entry.lastActivityAt ?? "") >= after;
+    const shown = (entry: ThreadEntry) => after === null || (entry.lastActivityAt ?? "") >= after;
     const listed = yield* toolStep(() => {
       const entry = (taskId: string, threadId: string, record: AgentThreadRecord | null): ThreadEntry => {
         const request = latest(threadId, "user");
