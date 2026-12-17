@@ -1397,10 +1397,13 @@ export class MailboxStore {
     return false;
   }
 
-  #activeOrInFinishCheck(delivery: StoredDelivery): boolean {
-    if (isActiveDelivery(delivery)) return true;
-    for (const hold of this.#finishCheckHolds.values()) if (hold.deliveryIds.has(delivery.id)) return true;
+  deliveryInFinishCheck(deliveryId: string): boolean {
+    for (const hold of this.#finishCheckHolds.values()) if (hold.deliveryIds.has(deliveryId)) return true;
     return false;
+  }
+
+  #activeOrInFinishCheck(delivery: StoredDelivery): boolean {
+    return isActiveDelivery(delivery) || this.deliveryInFinishCheck(delivery.id);
   }
 
   laneActive(agentId: string, taskId: string | null): boolean {

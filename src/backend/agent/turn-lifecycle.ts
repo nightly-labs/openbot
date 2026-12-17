@@ -1155,14 +1155,18 @@ export class TurnLifecycle {
       this.#mailboxSync.syncDeliveryMessage(snapshot, delivery.id);
     }
     this.#conversation.emitConversation(snapshot);
+    this.#emitQueueOrReconcile(agentId);
+    this.#hooks.emitRuntimeSnapshot();
+  }).bind(this);
+
+  #emitQueueOrReconcile(agentId: string): void {
     try {
       this.#mailboxSync.emitQueue(agentId);
     } catch (error) {
       this.#hooks.emitError("delivery_reconciliation_pending", error, agentId);
       this.#mailboxSync.retryDeliveryReconciliation(agentId);
     }
-    this.#hooks.emitRuntimeSnapshot();
-  }).bind(this);
+  }
 
   #checkFinish(
     agentId: string,
@@ -4119,14 +4123,7 @@ export class TurnLifecycle {
       this.#dropSkippedWelcomeReply(snapshot.messages, turnId);
       this.#skippedWelcomes.delete(turnId);
       this.#conversation.emitConversation(snapshot, "turn.completed", { turnId, status: outcome });
-      if (deliveries.length > 0) {
-        try {
-          this.#mailboxSync.emitQueue(agentId);
-        } catch (error) {
-          this.#hooks.emitError("delivery_reconciliation_pending", error, agentId);
-          this.#mailboxSync.retryDeliveryReconciliation(agentId);
-        }
-      }
+      if (deliveries.length > 0) this.#emitQueueOrReconcile(agentId);
       const answersUser =
         !quiet &&
         !continuation &&
@@ -4197,7 +4194,9 @@ export class TurnLifecycle {
               Effect.sync(() => {
                 this.#completingTurns.delete(turnId);
                 this.#quietChannelTurns.delete(turnId);
-                if (this.#mailbox.releaseMainLaneAfterFinishCheck(turnId)) this.#hooks.scheduleDrain(agentId);
+                if (!this.#mailbox.releaseMainLaneAfterFinishCheck(turnId)) return;
+                this.#hooks.scheduleDrain(agentId);
+                this.#emitQueueOrReconcile(agentId);
               }),
               () => this.#closeRoutineSession(threadId, this.#archivableRoutineSessions.delete(threadId)),
             ),
@@ -4514,12 +4513,7 @@ export class TurnLifecycle {
       if (stoppedTask) keepBounded(this.#stoppedTaskDeliveries, delivery.id, { agentId, threadId: stoppedTask });
     }
     this.#conversation.emitConversation(snapshot, "turn.completed", { turnId, status: "interrupted" });
-    try {
-      this.#mailboxSync.emitQueue(agentId);
-    } catch (error) {
-      this.#hooks.emitError("delivery_reconciliation_pending", error, agentId);
-      this.#mailboxSync.retryDeliveryReconciliation(agentId);
-    }
+    this.#emitQueueOrReconcile(agentId);
     this.#hooks.emit({
       type: "turn-completed",
       agentId,

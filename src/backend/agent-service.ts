@@ -7692,6 +7692,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       case "failed":
         return { success: false, text: delivery.error ?? "The agent could not finish the request." };
       case "completed": {
+        if (this.#mailbox.deliveryInFinishCheck(deliveryId)) return null;
         const turnId = delivery.turnId;
         const answer = turnId ? this.#turnAnswer(agentId, turnId) : null;
         return {
