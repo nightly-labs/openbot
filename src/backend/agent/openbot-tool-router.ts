@@ -1246,11 +1246,13 @@ export class OpenBotToolRouter {
               const agentId = this.#conversation.agentForThread(toolRequest.params.threadId);
               if (!agentId) throw new Error("The OpenBot agent is unknown.");
               const agent = this.#conversation.requireKnownAgent(agentId);
+              const threadId = this.#conversation.publicThreadId(agentId, toolRequest.params.threadId);
               const result = yield* runUserComputerTool(
                 this.#clientComputer,
                 this.#computerRequesters(agentId, toolRequest.params.turnId),
                 { id: agentId, name: agent.name },
                 toolRequest.params.arguments,
+                this.#channels.store.channelForThread(threadId) ? "channel" : "chat",
               ).pipe(Effect.raceFirst(requestAborted(signal)));
               if (!signal?.aborted && client.running)
                 client.respond(toolRequest.id, this.#observeTool(toolRequest.params, result));

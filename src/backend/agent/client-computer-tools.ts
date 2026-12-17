@@ -48,6 +48,8 @@ export interface ClientComputer {
 const NOT_SHARED =
   "The person who sent this message does not share a computer with this server now. Tell the person to open OpenBot on their computer and turn on Server Settings > General > Share this computer with agents. Do not try another way to reach their computer.";
 
+const IN_CHANNEL = `${USER_COMPUTER_TOOL} does not work in a channel, because all members read it. Ask the person to send this request to you in your direct chat, where you can use the computer that they share. Do not try another way to reach their computer.`;
+
 const FAILURES: Record<ClientComputerFailureCode, string> = {
   denied: "The person denied this action on their computer. Do not try it again in another way; tell the person.",
   "not-shared": NOT_SHARED,
@@ -226,7 +228,9 @@ export const runUserComputerTool = Effect.fn("runUserComputerTool")(function* (
   requesters: readonly string[],
   agent: { id: string; name: string },
   args: unknown,
+  place: "chat" | "channel" = "chat",
 ) {
+  if (place === "channel") return failure(IN_CHANNEL);
   const memberId = computerRequester(requesters);
   const computers = computer && memberId ? computer.computers(memberId) : [];
   if (!computer || !memberId || computers.length === 0) return failure(NOT_SHARED);

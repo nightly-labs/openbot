@@ -1226,7 +1226,9 @@ data channel is necessary. The model is the same as for the member's Chrome (abo
   `rename_machine` sends the `rename` command, which needs the same approval as the other actions. A
   rename to the current name answers on the host, and a name that another shared computer has fails
   there. A turn of many people, a routine run or a message from another agent reaches no
-  computer. A failure text that the computer sends is redacted before the model sees it.
+  computer. A channel turn reaches no computer either, because all members read the channel: the
+  tool tells the agent to ask the person to send the request in its direct chat, as `request_location`
+  and `read_health` do. A failure text that the computer sends is redacted before the model sees it.
 - **Approval.** In "Ask each time" mode, the desktop shows one native question at a time (Deny / Allow /
   "Always allow this agent") with the agent, the server and the full command, target or written text. The question never cuts
   the text: a `run` command, an `open` target or a `write_file` text longer than 1,500 characters, or a
