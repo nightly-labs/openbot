@@ -383,6 +383,7 @@ interface AcpTurn {
   approvedEditsRan: Set<string>;
   recentSteps: AcpStep[];
   repeatedTexts: Map<AcpTextKind, { key: string; count: number }>;
+  failedPrograms: { tools: string; count: number } | null;
   quietNoUpdate: boolean;
   stopped: boolean;
   readonly stop: AbortController;
@@ -3063,6 +3064,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       approvedEditsRan: new Set(),
       recentSteps: [],
       repeatedTexts: new Map(),
+      failedPrograms: null,
       quietNoUpdate: false,
       stopped: false,
       stop: new AbortController(),
@@ -4667,6 +4669,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     failed: boolean,
   ): void {
     if (turn.unprompted || turn.recentSteps.some((recent) => recent.id === id)) return;
+    if (this.#countFailedProgram(turn, step)) {
+      this.#stopRepeatingTurn(thread, turn, "error.agent.toolLoopStopped");
+      return;
+    }
     if (!failed && waitsOrPolls(step)) {
       turn.recentSteps = [];
       turn.repeatedTexts.clear();
@@ -4680,6 +4686,17 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     );
     const repeated = repeatsSteps(turn.recentSteps);
     if (repeated) this.#stopRepeatingTurn(thread, turn, repeated);
+  }
+
+  #countFailedProgram(turn: AcpTurn, step: ThreadItem): boolean {
+    const tools = failedProgramTools(step);
+    if (tools === null) {
+      turn.failedPrograms = null;
+      return false;
+    }
+    const count = turn.failedPrograms?.tools === tools ? turn.failedPrograms.count + 1 : 1;
+    turn.failedPrograms = { tools, count };
+    return count >= ACP_REPEATED_STEPS;
   }
 
   #countRepeatedText(thread: AcpThread, turn: AcpTurn, kind: AcpTextKind, text: string): void {
@@ -5124,6 +5141,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       turn.waitingOnUser += 1;
       turn.recentSteps = [];
       turn.repeatedTexts.clear();
+      turn.failedPrograms = null;
       return request;
     }).pipe(
       Effect.ensuring(
@@ -6010,6 +6028,16 @@ function waitsOrPolls(step: ThreadItem): boolean {
   const name = isString(step.name) ? step.name : "";
   const command = isRecord(step.arguments) && isString(step.arguments.command) ? step.arguments.command : "";
   return (ACP_TOOL_IDENTIFIER.test(name) && ACP_WAITING_TOOL.test(name)) || ACP_WAITING_COMMAND.test(command);
+}
+
+function failedProgramTools(step: ThreadItem): string | null {
+  if (step.name !== "execute" || !isRecord(step.result) || !isRecord(step.result.metadata)) return null;
+  const { error, toolCalls } = step.result.metadata;
+  if (!Array.isArray(toolCalls)) return null;
+  const calls = toolCalls.filter(isRecord);
+  const failed = error === true || (calls.length > 0 && calls.every((call) => call.status === "error"));
+  if (!failed) return null;
+  return JSON.stringify([...new Set(calls.map((call) => call.tool).filter(isString))].sort());
 }
 
 function repeatsCycle(steps: readonly AcpStep[], period: number): boolean {

@@ -43,7 +43,7 @@ let calls = 0;
 const pause = () => new Promise((done) => setTimeout(done, 15));
 function lastLine(prompt) {
   const text = (prompt ?? []).map((part) => part.text ?? "").join(NL);
-  const marks = ["LOOP-TOOL", "LOOP-TEXT", "LOOP-CYCLE", "LOOP-FAIL", "LOOP-STATUS", "SAME-NOTE", "PROGRESS", "POLL", "PLAIN", "QUIET-LOOP"].map((mark) => [mark, text.lastIndexOf(mark)]);
+  const marks = ["LOOP-TOOL", "LOOP-TEXT", "LOOP-CYCLE", "LOOP-FAIL", "LOOP-STATUS", "SAME-NOTE", "PROGRESS", "POLL", "PLAIN", "QUIET-LOOP", "LOOP-PROGRAM", "PROGRAM-ERROR", "PROGRAM-SEVEN"].map((mark) => [mark, text.lastIndexOf(mark)]);
   return marks.sort((a, b) => b[1] - a[1])[0][1] >= 0 ? marks[0][0] : "PLAIN";
 }
 function step(mode, index) {
@@ -58,8 +58,23 @@ function step(mode, index) {
     return index % 2
       ? { title: "src/status.ts", rawInput: { path: "src/status.ts" }, rawOutput: { output: "export const status = 1;" } }
       : { title: "search_tools", rawInput: { query: "list skill" }, rawOutput: { output: "No match." } };
+  if (mode === "LOOP-PROGRAM") return failedProgram(index % 7);
+  if (mode === "PROGRAM-ERROR")
+    return { title: "execute", rawInput: { code: "lookup(" + index + ")" }, rawOutput: { output: "SyntaxError at line " + index, metadata: { toolCalls: [], error: true } } };
+  if (mode === "PROGRAM-SEVEN")
+    return index % 8 === 7
+      ? { title: "execute", rawInput: { code: "inbox.read({ operation: 'list' })" }, rawOutput: { output: "3 messages", metadata: { toolCalls: [{ tool: "inbox.read", status: "completed" }] } } }
+      : failedProgram(index % 8);
   if (mode === "POLL") return { title: "bash", rawInput: { command: "sleep 5 && ls dist" }, rawOutput: { output: "ls: dist: No such file" } };
   return { title: "read", rawInput: { path: "page-" + index + ".md" }, rawOutput: { output: "Page " + index } };
+}
+function failedProgram(shape) {
+  const input = { limit: shape + 1, folder: "f" + shape };
+  return {
+    title: "execute",
+    rawInput: { code: "inbox.read(" + JSON.stringify(input) + ")" },
+    rawOutput: { output: "Input validation error: missing required field 'operation'", metadata: { toolCalls: [{ tool: "inbox.read", status: "error", input }] } },
+  };
 }
 async function mcp(server, method, id, params) {
   const headers = { "content-type": "application/json", accept: "application/json, text/event-stream" };
@@ -165,6 +180,9 @@ const cases = [
   { mode: "SAME-NOTE", stop: null },
   { mode: "PROGRESS", stop: null },
   { mode: "POLL", stop: null },
+  { mode: "LOOP-PROGRAM", stop: FAILURE_STOP },
+  { mode: "PROGRAM-ERROR", stop: FAILURE_STOP },
+  { mode: "PROGRAM-SEVEN", stop: null },
 ] as const;
 
 const report: {
