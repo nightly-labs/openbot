@@ -270,7 +270,11 @@ function notificationSubject(
   const { agentId, threadId } = event;
   if (event.status === "completed") {
     const reply = preview?.reply && replyPreview(preview.reply, preview.redact);
-    return { body: reply || translate("notification.finished"), agentId, threadId };
+    return {
+      body: reply || translate("notification.finished"),
+      agentId,
+      threadId: event.routineReport?.threadId ?? threadId,
+    };
   }
   if (event.status === "failed") return { body: translate("notification.failed"), agentId, threadId };
   return null;

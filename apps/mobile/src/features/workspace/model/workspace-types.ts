@@ -185,6 +185,7 @@ import type {
   SidebarPin,
   SignInRelayStatus,
   StartWhatsAppLinkInput,
+  StopRoutineRunInput,
   StorageDisk,
   StorageUsage,
   UninstallSkillInput,
@@ -870,6 +871,7 @@ export interface MobileWorkspaceContextValue {
   searchMessages: (query: string, serverId: string, cursor?: string) => Promise<ConversationSearchPage>;
   canSearchFiles: (serverId: string) => boolean;
   searchFiles: (query: string, serverId: string, cursor?: string) => Promise<ConversationFileSearchPage>;
+  canUseRoutineCards: (serverId: string) => boolean;
   canUseTasks: (serverId: string) => boolean;
   canUseFollowUps: (serverId: string) => boolean;
   canUseAttentionQueue: (serverId: string) => boolean;
@@ -921,6 +923,11 @@ export interface MobileWorkspaceContextValue {
   followUpStatus: (serverId: string, preferences: FollowUpPreferences | null) => Promise<boolean>;
   followUpServer: (serverId: string, change: FollowUpInclusion | null) => Promise<FollowUpServerStatus>;
   followUps: (serverId: string, change?: FollowUpChange) => Promise<FollowUpSnapshot>;
+  loadArchivedRoutineTask: (
+    agentId: string,
+    target: { routineId: string } | { taskId: string },
+    serverId: string,
+  ) => Promise<AgentTask | null>;
   loadAttentionQueue: (serverId: string) => Promise<AttentionQueueSnapshot>;
   loadAgentTaskConversation: (
     input: AgentTaskInput,
@@ -942,6 +949,7 @@ export interface MobileWorkspaceContextValue {
     },
     serverId: string,
   ) => Promise<QueuedMessageReceipt>;
+  stopRoutineRun: (input: StopRoutineRunInput, serverId: string) => Promise<void>;
   controlAgentTask: (action: "stop" | "close" | "reopen", input: AgentTaskInput, serverId: string) => Promise<void>;
   renameAgentThread: (input: AgentTaskInput & { title: string }, serverId: string) => Promise<void>;
   deleteAgentThread: (input: AgentTaskInput, serverId: string) => Promise<void>;
@@ -1037,6 +1045,7 @@ export type MobileWorkspaceCapabilityCheck =
   | "canChooseNewAgentModel"
   | "canInstallAgentTemplate"
   | "canSearchFiles"
+  | "canUseRoutineCards"
   | "canUseTasks"
   | "canUseFollowUps"
   | "canUseAttentionQueue"

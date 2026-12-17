@@ -1,4 +1,4 @@
-import { isScreenAskShortcut } from "@openbot/contracts/ipc";
+import { isGlobalShortcutKey, isReservedDesktopShortcut } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import { type HotkeyChord, matchesKeyboardEvent, normalizeHotkey, PUNCTUATION_CODE_MAP } from "@tanstack/hotkeys";
 import {
@@ -25,8 +25,14 @@ export const SHORTCUT_COMMANDS = [
   "showShortcuts",
 ] as const;
 
-const ALL_SHORTCUT_COMMANDS = ["askScreen", ...SHORTCUT_COMMANDS] as const;
+const GLOBAL_SHORTCUT_COMMANDS = ["askScreen", "readSelection"] as const;
+export type GlobalShortcutCommand = (typeof GLOBAL_SHORTCUT_COMMANDS)[number];
+export const ALL_SHORTCUT_COMMANDS = [...GLOBAL_SHORTCUT_COMMANDS, ...SHORTCUT_COMMANDS] as const;
 export type ShortcutCommand = (typeof ALL_SHORTCUT_COMMANDS)[number];
+
+export function globalShortcutCommand(command: ShortcutCommand): command is GlobalShortcutCommand {
+  return command === "askScreen" || command === "readSelection";
+}
 
 export interface ShortcutChord extends TalkKey {
   readonly code: string;
@@ -66,6 +72,7 @@ const DEFAULTS: Record<ShortcutCommand, ShortcutDefaults> = {
     mac: chord("Space", { alt: true }, true),
     other: chord("KeyQ", { alt: true }, false),
   },
+  readSelection: both("KeyR", { alt: true, shift: true }),
   newThread: both("KeyO", { primary: true, shift: true }),
   previousThread: both("ArrowUp", { alt: true, shift: true }),
   nextThread: both("ArrowDown", { alt: true, shift: true }),
@@ -81,6 +88,7 @@ const DEFAULTS: Record<ShortcutCommand, ShortcutDefaults> = {
 
 export const SHORTCUT_TITLES: Record<ShortcutCommand, AppTextKey> = {
   askScreen: "agent.screenAsk.title",
+  readSelection: "settings.shortcuts.command.readSelection",
   newThread: "settings.shortcuts.command.newThread",
   previousThread: "settings.shortcuts.command.previousThread",
   nextThread: "settings.shortcuts.command.nextThread",
@@ -189,38 +197,8 @@ export function isValidShortcut(key: TalkKey): key is ShortcutChord {
 }
 
 function validForCommand(command: ShortcutCommand, key: TalkKey): key is ShortcutChord {
-  return command === "askScreen" ? isScreenAskShortcut(key) : isValidShortcut(key);
+  return globalShortcutCommand(command) ? isGlobalShortcutKey(key) : isValidShortcut(key);
 }
-
-const PRIMARY_RESERVED_CODES = new Set([
-  "KeyA",
-  "KeyC",
-  "KeyG",
-  "KeyH",
-  "KeyL",
-  "KeyM",
-  "KeyQ",
-  "KeyR",
-  "KeyT",
-  "KeyV",
-  "KeyW",
-  "KeyX",
-  "KeyZ",
-  "Comma",
-  "Period",
-  "Equal",
-  "Minus",
-  "Digit0",
-  "Digit1",
-  "Digit2",
-  "Digit3",
-  "Digit4",
-  "Digit5",
-  "Digit6",
-  "Digit7",
-  "Digit8",
-  "Digit9",
-]);
 
 const BROWSER_PRIMARY_RESERVED_CODES = new Set(["KeyN", "KeyT"]);
 
@@ -233,9 +211,7 @@ export function isReservedShortcut(key: ShortcutChord, environment: ShortcutEnvi
   const mac = environment.platform === "darwin";
   const primaryOnly = (mac ? key.meta && !key.ctrl : key.ctrl && !key.meta) && !key.alt;
   if (environment.browser && isBrowserReserved(key, primaryOnly)) return true;
-  if (!primaryOnly) return false;
-  if (!key.shift) return PRIMARY_RESERVED_CODES.has(key.code);
-  return key.code === "KeyZ" || key.code === "KeyG";
+  return isReservedDesktopShortcut(key, mac);
 }
 
 export const sameShortcut = sameTalkKey;
@@ -263,17 +239,16 @@ export function shortcutRefusal(
   key: TalkKey,
   overrides: ShortcutOverrides,
   environment: ShortcutEnvironment,
-  screenAskEnabled = false,
+  enabled: Partial<Record<GlobalShortcutCommand, boolean>> = {},
   recording?: KeyboardEvent,
 ): ShortcutRefusal | null {
   if (!validForCommand(command, key)) return { kind: "invalid" };
   if (isReservedShortcut(key, environment)) return { kind: "reserved" };
-  const commands = screenAskEnabled ? ALL_SHORTCUT_COMMANDS : SHORTCUT_COMMANDS;
-  const owner = commands.find((other) => {
-    if (other === command) return false;
+  const owner = ALL_SHORTCUT_COMMANDS.find((other) => {
+    if (other === command || (globalShortcutCommand(other) && !enabled[other])) return false;
     const binding = resolveShortcut(other, overrides, environment);
     if (sameShortcut(binding, key)) return true;
-    if (!recording || command === "askScreen" || other === "askScreen") return false;
+    if (!recording || globalShortcutCommand(command) || globalShortcutCommand(other)) return false;
     return shortcutKeyMatches(recording, binding);
   });
   if (owner) return { kind: "taken", command: owner };
@@ -315,7 +290,7 @@ function shortcutKeyMatches(event: KeyboardEvent, key: ShortcutChord): boolean {
 
 export function recordedShortcut(command: ShortcutCommand, event: KeyboardEvent): ShortcutChord | null {
   const key = { ...talkKeyOfEvent(event), code: shortcutCodeOfEvent(event) };
-  if (command === "askScreen" || !isShortcutCode(key.code)) return key;
+  if (globalShortcutCommand(command) || !isShortcutCode(key.code)) return key;
   if (key.shift && CHARACTER_CODES.has(event.key)) {
     const symbol = { ...key, shift: false };
     if (matchesKeyboardEvent(event, shortcutHotkey(symbol))) return symbol;

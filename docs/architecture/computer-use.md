@@ -1,5 +1,89 @@
 # Computer Use and remote desktop
 
+## Read selected text aloud
+
+Turn on Read selected text aloud in Settings > Keyboard. Select text in an app and click
+the speaker. The pop-up expands to show a waveform and a Stop reading button.
+The waveform follows the speech volume. The pop-up contracts and closes when reading
+stops. If you use Reduce Motion, the size changes without an animation.
+You can scroll, move a window, select other text or switch apps or workspaces while OpenBot reads
+the original text. The player stays in place. Drag the waveform to move it. Close
+hides the player for the rest of the reading. The shortcut can still stop it.
+
+Click the gear to open Read selected text aloud in Keyboard settings. The pop-up closes
+and playback continues. You can change the shortcut, select one of ten local voices and
+set the speed from 0.75× to 2×. A speed change takes effect immediately. A voice change
+starts the current part again. A part can contain several short sentences.
+
+The reader starts with the speed and local voice in Voice settings. When you change
+either value, OpenBot saves both choices on this computer for selected text only.
+The controls do not change how OpenBot reads chat replies.
+
+You can also press Option+Shift+R on Mac or Alt+Shift+R on Windows
+and Linux to start or stop reading. OpenBot saves this setting on the computer. It works
+with a local or joined workspace. The active server has no role in the request.
+
+The main process checks selection ranges and bounds with macOS Accessibility or Windows
+UI Automation. On X11 it checks for changes to the primary selection and for text formats.
+The pop-up appears near the selection or the pointer. It does not take focus.
+On desktops that cannot place a window above other apps, use the shortcut. Some apps
+do not expose the selected text or its position.
+
+`DesktopShortcut` registers each global shortcut. Only the main window can configure
+`SelectionSpeech`, request audio for an active reading, send its volume or report its end.
+Only the current pop-up can send its width or an action for the visible state. It can
+start or stop reading, open settings or close. It receives a state ID, the reading and
+closing states, the position of the small pop-up inside the player and the volume
+from the speech meter. It never receives the selected text or audio.
+The main window stops sending levels when the pop-up closes.
+
+Only a click on Read aloud or the global shortcut starts a text request. For a click,
+the main process checks that the selection still matches the pop-up. OpenBot does not
+simulate Copy or read the regular clipboard. You can select up to 100,000 characters
+(measured in UTF-16 code units). For a longer selection, OpenBot asks you to select less text.
+OpenBot masks secrets and detects the language. If the language is unsupported, the
+reader stops and shows a message.
+If the model is missing, OpenBot downloads and verifies Supertonic 3 before it sends the
+text to the main window.
+
+OpenBot starts playback as soon as the first part is ready. It groups short sentences
+and divides long ones at punctuation or spaces where possible. It prepares one part at
+a time until it has about 12 seconds of playback in the queue at the selected speed.
+OpenBot shortens the silence at the start and end of each part. At 2× speed, the model
+uses the same five denoising steps as the start of a voice reply. OpenBot discards the
+audio for each part after playback.
+
+Each `selectionSpeech.speak` request must have the active reading ID. The main process uses
+the selected voice, the detected language and `VoiceSpeechService.speakLocal`. A voice
+change cancels pending requests and assigns a new reading ID. The window discards
+queued audio and uses the text that remains in memory.
+The chat voice provider and voice server settings have no effect on the reader.
+Stop reading or a second shortcut press cancels pending speech. Editing a shortcut leaves
+the current reading active. The app stops reading and checking the selection when the
+computer sleeps or the feature is off. On macOS and Windows it also stops on screen lock.
+
+Run `bun scripts/selection-speech-e2e.ts --allow-mutations` with the development app open.
+If both default shortcuts are free, add `--swap-shortcuts` to exchange the two global
+shortcuts and check Reset all.
+On a Mac with the local speech runtime, add `--mac-selection`.
+The app needs Accessibility access. The test process needs permission
+to send keyboard events. The test selects text in a separate test window. It checks the
+pop-up, the waveform, the settings link, the shortcut, all stop controls, focus and the
+clipboard change count. It scrolls the source, moves its window and changes the
+selection while the original text plays. It changes the speed and voice during playback
+and checks the saved choices after a reload. It starts and stops a 100,000-character selection, checks
+that a longer selection does not play and reads a list of short lines to the end.
+It mutes the test audio after the meter.
+With `--cloud-replies`, the test selects ElevenLabs for replies. Use a development profile
+without an ElevenLabs API key. The test restores the voice and shortcut settings and writes
+`.openbot-build/selection-speech/report.json`.
+Use `--service=test-client` for the joined desktop. The report then goes to
+`.openbot-build/selection-speech-joined/report.json`.
+
+Run `bun run test:voice-speech --fresh-model` to test the first download in a temporary
+directory. The test changes the chat voice provider during the download and checks
+that a second reading reuses the model.
+
 ## Ask about the screen
 
 The desktop shortcut and menus start `ScreenAskWindowController` in the main process. It uses

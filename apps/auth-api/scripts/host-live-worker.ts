@@ -51,9 +51,16 @@ export class PushHostState extends MeasuredHostState {
   }
 }
 
+export class ThrowingHostState extends HostState {
+  override async fetch(): Promise<Response> {
+    throw new Error("DO transport reset");
+  }
+}
+
 interface ProbeBindings extends WorkerBindings {
   readonly HOST_STATE: DurableObjectNamespace<MeasuredHostState>;
   readonly HOST_STATE_PUSH: DurableObjectNamespace<PushHostState>;
+  readonly HOST_STATE_THROWS: DurableObjectNamespace<ThrowingHostState>;
   readonly ACCOUNT_LIVE: DurableObjectNamespace<MeasuredAccountLive>;
   readonly LIVE_ACTIVITY_RATE_LIMITER: RateLimit;
   readonly STRICT_LIVE_ACTIVITY_RATE_LIMITER: RateLimit;
@@ -121,6 +128,8 @@ export default {
       const { HOST_STATE: _unbound, ...unbound } = env;
       return hostLiveResponse(request, hostId, unbound);
     }
+    if (request.headers.get("x-probe-live") === "fetch-throws")
+      return hostLiveResponse(request, hostId, { ...env, HOST_STATE: env.HOST_STATE_THROWS });
     const objects = hostObjects(env, request.headers.get("x-probe-push") === "on");
     return hostLiveResponse(request, hostId, { ...env, HOST_STATE: objects });
   },

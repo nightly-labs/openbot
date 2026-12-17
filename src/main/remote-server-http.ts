@@ -172,6 +172,7 @@ export const requestJson = Effect.fn("RemoteHttp.requestJson")(function* <T>(
 const SIDE_ROUTE_RESPONSE_OPTIONS: TeamSideRouteOptions = {
   historyExtent: true,
   channelAttention: true,
+  routineCards: true,
   agentTaskUiBlocks: true,
   promptMultiSelect: true,
   channelIsolation: true,
