@@ -156,7 +156,8 @@ if (response.status !== 200 && response.status !== 202) {
 | `413` | The body is larger than 512 KiB (64 KiB on an older server), or the routine instruction and the event together are longer than 100,000 characters. | No. Send less data or shorten the instruction. |
 | `415` | `Content-Type` is not `application/json`. A request with the [URL token](#url-token-senders) can also use `application/x-www-form-urlencoded`. | No |
 | `429` | Too many requests to this route from your address. | Yes, later |
-| `503` | The host is offline, busy, or did not answer in 2.5 seconds. The relay does not know the route, the host cannot read the secret, or the agent or channel cannot take a run now. | Yes, later |
+| `503` | The host is offline or busy. The relay does not know the route, the host cannot read the secret, or the agent or channel cannot take a run now. | Yes, later, with the same delivery ID |
+| `504` | The relay sent the event to the host, but the host did not answer in 2.5 seconds. The host can have saved the event and started the run. | Yes, with the same delivery ID |
 
 A `202` response does not mean that the run is complete. Look at the routine history for the run
 result. The relay does not keep requests while the host is offline. If you do not retry, the event
