@@ -568,7 +568,7 @@ export class TurnLifecycle {
   readonly #quietChannelTurns = new Set<string>();
   readonly #quietEmptyAnswers = new Set<string>();
   readonly #heldNoAnswerNotices = new Map<string, HeldNoAnswerNotice>();
-  readonly #takeoverRequests = new Set<string>();
+  readonly #takeoverTurns = new Set<string>();
   readonly #quietEndTimers = new Map<string, NodeJS.Timeout>();
   readonly #quietStops = new Set<string>();
   readonly #skippedWelcomes = new Set<string>();
@@ -881,6 +881,7 @@ export class TurnLifecycle {
     this.#quietChannelTurns.clear();
     this.#quietEmptyAnswers.clear();
     this.#heldNoAnswerNotices.clear();
+    this.#takeoverTurns.clear();
     for (const timer of this.#quietEndTimers.values()) clearTimeout(timer);
     this.#quietEndTimers.clear();
     this.#quietStops.clear();
@@ -1262,15 +1263,6 @@ export class TurnLifecycle {
     const shownFiles = snapshot.messages.flatMap((message) =>
       message.turnId !== undefined && requestTurnIds.has(message.turnId) ? shownFileNames(message).map(redact) : [],
     );
-    const takeoverStep = steps.some((step) => {
-      const outcome = outcomes.get(step.id);
-      return completedTakeoverStep({
-        failed: step.failed,
-        tool: outcome?.tool ?? undefined,
-        result: outcome?.result ?? undefined,
-      });
-    });
-    if (takeoverStep) for (const { delivery } of deliveries) this.#takeoverRequests.add(delivery.id);
     const input: FinishCheckInput = {
       request,
       ...(requestFromUser ? { requestFromUser } : {}),
@@ -1297,7 +1289,7 @@ export class TurnLifecycle {
       continuations,
       ...(awaitsTeammate ? { awaitsTeammate } : {}),
       ...(this.#briefedThread(agentId, taskId, deliveries) ? { briefedThread: true } : {}),
-      ...(deliveries.some(({ delivery }) => this.#takeoverRequests.has(delivery.id)) ? { takeoverFinished: true } : {}),
+      ...([...requestTurnIds].some((id) => this.#takeoverTurns.has(id)) ? { takeoverFinished: true } : {}),
       ...(firstRequest && zone
         ? { clock: { now: new Date().toISOString(), requestedAt: firstRequest.createdAt, ...zone } }
         : {}),
@@ -3939,7 +3931,7 @@ export class TurnLifecycle {
           laneTaskId ?? (this.#laneForThread(agentId, threadId) === MESSAGING_LANE ? MESSAGING_LANE : null),
         );
         for (const id of requestTurnIds) this.#heldNoAnswerNotices.delete(id);
-        for (const { delivery } of deliveries) this.#takeoverRequests.delete(delivery.id);
+        for (const id of requestTurnIds) this.#takeoverTurns.delete(id);
         if (
           outcome === "completed" &&
           heldNoAnswerNotice !== undefined &&
@@ -5150,6 +5142,16 @@ export class TurnLifecycle {
               evidence: completed ? toolEvidence(item) : null,
             }),
       });
+      const outcome = completed ? this.#traces.toolOutcomes(turnId).get(item.id) : undefined;
+      if (
+        outcome !== undefined &&
+        completedTakeoverStep({
+          failed: failed || undefined,
+          tool: outcome.tool ?? undefined,
+          result: outcome.result ?? undefined,
+        })
+      )
+        this.#takeoverTurns.add(turnId);
     } else if (item.type === "agentMessage")
       this.#traces.observe(turnId, item.id, item.phase === "commentary" ? "reasoning" : "message", { completed });
   }

@@ -4,7 +4,7 @@ import {
   type ConversationTraceStep,
   isRoutineFields,
 } from "@openbot/contracts/ipc";
-import { sourceText } from "@openbot/i18n/source";
+import { sourceTextValues } from "@openbot/i18n/source";
 import { Option, Schema } from "effect";
 import { ROUTINE_NO_UPDATE_TOOL, ROUTINE_REPORT_FAILURE_TOOL } from "./routine-quiet-runs";
 
@@ -77,10 +77,6 @@ const ROUTINE_CHANGE_TOOL = /(?:^|[._])(?:create_routine|update_routine)$/;
 
 const TAKEOVER_TOOL = /(?:^|[._])request_takeover$/;
 
-const [LATE_TAKEOVER_START = "", LATE_TAKEOVER_END = ""] = sourceText("status.agent.takeoverLateCompleted", {
-  tabId: "\u0000",
-}).split("\u0000");
-
 const COMPLETED_TAKEOVER_RESULT = '"status":"completed"';
 
 export function completedTakeoverStep(step: Pick<FinishCheckStep, "failed" | "tool" | "result">): boolean {
@@ -96,10 +92,9 @@ function finishedTakeover(input: FinishCheckInput, tools: readonly FinishCheckSt
   return (
     input.takeoverFinished === true ||
     tools.some(completedTakeoverStep) ||
-    input.request.some((text) => {
-      const trimmed = text.trim();
-      return trimmed.startsWith(LATE_TAKEOVER_START) && trimmed.includes(LATE_TAKEOVER_END);
-    })
+    input.request.some(
+      (text) => sourceTextValues(text.trim().split("\n")[0] ?? "", "status.agent.takeoverLateCompleted") !== null,
+    )
   );
 }
 
@@ -144,6 +139,8 @@ const BrowserPageResult = Schema.Struct({
   text: Schema.String,
   title: Schema.optional(Schema.String),
   url: Schema.optional(Schema.String),
+  loading: Schema.optional(Schema.Boolean),
+  challenge: Schema.optional(Schema.Unknown),
 });
 
 export function browserPageSummary(tool: string | null, result: string): string | null {
@@ -155,7 +152,7 @@ export function browserPageSummary(tool: string | null, result: string): string 
     return null;
   }
   const page = Schema.decodeUnknownOption(BrowserPageResult)(parsed);
-  if (Option.isNone(page)) return null;
+  if (Option.isNone(page) || page.value.loading === true || page.value.challenge !== undefined) return null;
   const { text, title, url } = page.value;
   return `page "${oneLine(title ?? "")}" ${url ?? ""}: ${oneLine(text)}`;
 }
