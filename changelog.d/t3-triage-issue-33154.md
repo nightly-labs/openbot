@@ -1,3 +1,3 @@
-### Fixed
+### Changed
 
-- In **MCP access**, **New connection** showed an empty **Agents** list when no agent could take tasks from apps. It now tells you to set the agent to **Workspace only**, turn off **Computer Use** and remove its added folders.
+- In **MCP access**, **New connection** now lists all agents that are not hidden, also agents with **Full access**, **Computer Use** or added folders. Before, it showed an empty **Agents** list on most servers, because it accepted only **Workspace only** agents with **Computer Use** off. The server must also have this update.
