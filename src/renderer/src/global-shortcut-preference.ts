@@ -6,7 +6,7 @@ import {
   type ShortcutChord,
   shortcutRefusal,
 } from "@openbot/ui/features/settings/keyboard-shortcuts";
-import { createSignal } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { resetShortcuts, setShortcut, shortcutEnvironment, useShortcutOverrides } from "./keyboard-shortcut-preference";
 
 interface ShortcutChange {
@@ -25,7 +25,7 @@ function readEnabled(storageKey: string, initial: boolean): boolean {
 function globalShortcutPreference(command: GlobalShortcutCommand, storageKey: string, initial: boolean) {
   const overrides = useShortcutOverrides();
   const [enabled, setEnabled] = createSignal(readEnabled(storageKey, initial));
-  const [recording, setRecording] = createSignal(false);
+  const [suspended, setSuspended] = createSignal(false);
   const [pending, setPending] = createSignal<ShortcutChange | null>(null);
   const [rejected, setRejected] = createSignal<ShortcutChord | null>(null);
   const [status, setStatus] = createSignal<GlobalShortcutStatus>("unavailable");
@@ -36,7 +36,7 @@ function globalShortcutPreference(command: GlobalShortcutCommand, storageKey: st
   const requested = (change: ShortcutChange) => change.key ?? defaultShortcut(command, shortcutEnvironment());
 
   function shortcut(): ShortcutChord | null {
-    if (!enabled() || recording()) return null;
+    if (!enabled() || suspended()) return null;
     const change = pending();
     if (change) return requested(change);
     const key = current();
@@ -70,19 +70,31 @@ function globalShortcutPreference(command: GlobalShortcutCommand, storageKey: st
 
   function settings() {
     if (!available()) return;
-    const unavailable = enabled() && !recording() && (status() === "taken" || !shortcut());
+    const unavailable = enabled() && !suspended() && (status() === "taken" || !shortcut());
     return {
       enabled: enabled(),
       unavailable: rejected() ?? (unavailable ? current() : null),
       onEnabledChange: setShortcutEnabled,
       onRecordingChange: (value: boolean) => {
         if (value) setRejected(null);
-        setRecording(value);
+        setSuspended(value);
       },
     };
   }
 
-  return { command, available, blocked, change, configured, enabled, pending, settings, shortcut, status };
+  return {
+    command,
+    available,
+    blocked,
+    change,
+    configured,
+    enabled,
+    pending,
+    settings,
+    setSuspended,
+    shortcut,
+    status,
+  };
 }
 
 export const screenShortcut = globalShortcutPreference("askScreen", "openbot:screen-ask-shortcut", true);
@@ -93,6 +105,12 @@ export function resetKeyboardShortcuts(): void {
   const active = [screenShortcut, selectionShortcut].filter(
     (item) => item.enabled() && item.available() && overrides[item.command],
   );
+  if (active.length > 1) {
+    flush(() => {
+      for (const item of active) item.setSuspended(true);
+    });
+    for (const item of active) item.setSuspended(false);
+  }
   resetShortcuts(active.map((item) => item.command));
   for (const item of active) item.change(null);
 }

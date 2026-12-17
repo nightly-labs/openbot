@@ -63,8 +63,10 @@ describe("selection speech IPC", () => {
     expect(controller.publishLevel).not.toHaveBeenCalled();
     expect(controller.finish).not.toHaveBeenCalled();
     call("configure", main, config);
+    const withoutShortcut = { shortcut: null, controls: null };
+    call("configure", main, withoutShortcut);
     call("configure", main, null);
-    expect(controller.configure.mock.calls).toEqual([[config], [null]]);
+    expect(controller.configure.mock.calls).toEqual([[config], [withoutShortcut], [null]]);
     call("speak", main, { ...part, language: "en", localOnly: false });
     expect(controller.speak).toHaveBeenCalledWith(part);
     call("finish", main, result);
@@ -134,6 +136,7 @@ describe("selection speech IPC", () => {
   it("rejects malformed, unmodified and unknown keys and invalid playback results", () => {
     const { call, controller } = register();
     for (const key of [
+      undefined,
       "Alt+R",
       {
         code: "KeyC",

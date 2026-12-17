@@ -12,6 +12,7 @@ assert.ok(service === "app" || service === "test-client");
 const name = service === "app" ? "selection-speech" : "selection-speech-joined";
 const native = process.argv.includes("--mac-selection");
 const cloudReplies = process.argv.includes("--cloud-replies");
+const swapShortcuts = process.argv.includes("--swap-shortcuts");
 assert.ok(!cloudReplies || native, "--cloud-replies requires --mac-selection.");
 assert.ok(!native || process.platform === "darwin", "--mac-selection requires macOS.");
 const client = await connectChannelE2e(name, service);
@@ -22,6 +23,7 @@ const report = {
   service,
   recorded: false,
   conflictRejected: false,
+  exchangedShortcutsReset: swapShortcuts ? false : null,
   restoredAfterReload: false,
   exactSelection: native ? false : null,
   replyModel: "",
@@ -43,6 +45,7 @@ const report = {
   waveFollowsAudio: native ? false : null,
   keptPlayingAfterDeselection: native ? false : null,
   keptPlayingWhileWorking: native ? false : null,
+  keptPlayingWhileEditingShortcut: native ? false : null,
   settingsOpenedFromPopup: native ? false : null,
   meterStoppedAfterClose: native ? false : null,
   stoppedFromPopup: native ? false : null,
@@ -60,7 +63,7 @@ const report = {
 const enabledKey = "openbot:read-selection-shortcut";
 const shortcutsKey = "openbot:keyboard-shortcuts";
 const controlsKey = "openbot:selection-speech-controls";
-const preferences = (keys = [enabledKey, shortcutsKey, controlsKey]) =>
+const preferences = (keys = [enabledKey, shortcutsKey, controlsKey, "openbot:screen-ask-shortcut"]) =>
   page.evaluate((names) => names.map((key) => ({ key, value: localStorage.getItem(key) })), keys);
 const saved = await preferences();
 const notices = await preferences(["openbot:screen-ask-taken-shown", "openbot:read-selection-taken-shown"]);
@@ -92,6 +95,29 @@ async function openSettings() {
 async function savedBinding() {
   const values = await preferences();
   return { enabled: values[0]?.value === "on", key: parseShortcutOverrides(values[1]?.value ?? null).readSelection };
+}
+
+async function checkExchangedShortcuts() {
+  const screenTitle = t("agent.screenAsk.title");
+  const screenToggle = page.getByRole("switch", { name: screenTitle, exact: true });
+  if (await toggle.isChecked()) await toggle.press("Space");
+  if (!(await screenToggle.isChecked())) await screenToggle.press("Space");
+  await change(screenTitle).click();
+  await page.keyboard.press("Alt+Shift+r");
+  const overrides = async () =>
+    parseShortcutOverrides(await page.evaluate((key) => localStorage.getItem(key), shortcutsKey));
+  await waitFor(page, "exchange screen shortcut", overrides, (value) => value.askScreen?.code === "KeyR", 5000);
+  const screenKey = process.platform === "darwin" ? "Space" : "KeyQ";
+  await change(title).click();
+  await page.keyboard.press(screenKey === "Space" ? "Alt+Shift+Space" : "Alt+Shift+q");
+  await waitFor(page, "exchange reader shortcut", overrides, (value) => value.readSelection?.code === screenKey, 5000);
+  await toggle.press("Space");
+  await waitFor(page, "enable reader", savedBinding, (value) => value.enabled, 5000);
+  await page.getByRole("button", { name: t("settings.shortcuts.resetAll"), exact: true }).click();
+  await waitFor(page, "reset both shortcuts", overrides, (value) => !value.askScreen && !value.readSelection, 5000);
+  assert.ok(await screenToggle.isChecked());
+  assert.ok(await toggle.isChecked());
+  report.exchangedShortcutsReset = true;
 }
 
 async function installShortcut() {
@@ -475,6 +501,17 @@ async function testMacSelection() {
       await page.waitForFunction((state) => state.audio.current?.playbackRate === 0.75, events);
       assert.deepEqual(await events.evaluate((state) => [state.started, state.cancelled]), [7, 4]);
       report.speedChangedDuringPlayback = true;
+      const recorder = change(title);
+      await recorder.click();
+      const prompt = recorder.getByText(t("settings.shortcuts.recording"));
+      await prompt.waitFor();
+      await page.keyboard.press("Escape");
+      await prompt.waitFor({ state: "hidden" });
+      assert.deepEqual(
+        await events.evaluate((state) => [state.stopped, state.audio.current?.paused, state.cancelled]),
+        [false, false, 4],
+      );
+      report.keptPlayingWhileEditingShortcut = true;
       await chooseVoice(female);
       await page.waitForFunction((state) => state.started === 8 && state.cancelled === 5, events);
       await checkStopped();
@@ -615,6 +652,7 @@ try {
       30_000,
     );
   await openSettings();
+  if (swapShortcuts) await checkExchangedShortcuts();
   await installShortcut();
   if (native) {
     const savedVoice = await page.evaluate(() => window.openbot.voice.getSpeechSettings());

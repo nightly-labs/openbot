@@ -26,9 +26,7 @@
   inset: calc(var(--openbot-space-0-5) + var(--player-open) * var(--openbot-space-1));
   border-radius: var(--openbot-radius-pill);
   background: var(--openbot-bg-surface-raised);
-  box-shadow:
-    inset 0 0 0 1px var(--openbot-dialog-ring),
-    0 1px calc(2px + var(--player-open) * 3px) var(--openbot-shadow-popover-ambient);
+  box-shadow: inset 0 0 0 1px var(--openbot-dialog-ring);
   content: "";
 }
 

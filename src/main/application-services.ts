@@ -1500,6 +1500,7 @@ export async function createApplicationServices({
   const desktopShortcuts = { shortcuts: globalShortcut, heldByAnotherApp: macHotkeyHeldByAnotherApp };
   const screenAsk = new ScreenAskWindowController({
     available: windowKind !== null && !hasSeparateAgentDisplay(process.platform),
+    onShortcutRecording: (recording) => selectionSpeech.setShortcutSuspended(recording),
     screen,
     ...desktopShortcuts,
     captureDisplay: (displayId) => {

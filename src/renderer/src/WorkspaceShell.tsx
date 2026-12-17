@@ -47,7 +47,6 @@ import { serversPort } from "./features/servers/servers-port";
 import { WorkspaceServerRail } from "./features/servers/WorkspaceServerRail";
 import { useSettings } from "./features/settings/settings-context";
 import { WorkspaceSidebar } from "./features/sidebar/WorkspaceSidebar";
-import { SelectionSpeechHost } from "./features/speech/SelectionSpeechHost";
 import { TasksPanel } from "./features/tasks/TasksPanel";
 import { createHostRestartToasts, type HostRestartView, noteServerAgents } from "./features/updates/host-restart-toast";
 import { useUsage } from "./features/usage/usage-context";
@@ -509,11 +508,6 @@ export function WorkspaceShell(props: {
                 <ServerUpdateDialogHost hosts={remoteHosts()} />
                 <AgentDockHost />
                 <ScreenAskHost />
-                <SelectionSpeechHost
-                  onOpenSettings={() =>
-                    settings.openAppSettingRow("keyboard", "settings.shortcuts.command.readSelection")
-                  }
-                />
               </Show>
             </>
           }

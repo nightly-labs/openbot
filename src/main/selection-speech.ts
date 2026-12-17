@@ -44,6 +44,8 @@ interface SelectionSpeechOptions extends DesktopShortcutOptions {
 export class SelectionSpeech {
   readonly #options: SelectionSpeechOptions;
   readonly #shortcut: DesktopShortcut;
+  #shortcutKey: SelectionSpeechConfiguration["shortcut"] = null;
+  #shortcutSuspended = false;
   readonly #popup: SelectionSpeechPopup | null;
   #enabled = false;
   readonly #suspended = new Set<"lock" | "sleep">();
@@ -68,6 +70,7 @@ export class SelectionSpeech {
     if (this.#destroyed || !this.#options.available) return "unavailable";
     if (!config) {
       this.#enabled = false;
+      this.#shortcutKey = null;
       this.#popup?.disable();
       this.stop();
       return this.#shortcut.configure(null);
@@ -90,7 +93,15 @@ export class SelectionSpeech {
     }
     this.#enabled = true;
     if (!this.#suspended.size) this.#popup?.enable();
-    return this.#shortcut.configure(config.shortcut);
+    const status = this.#shortcut.configure(this.#shortcutSuspended ? null : config.shortcut);
+    if (status !== "taken") this.#shortcutKey = config.shortcut;
+    return status;
+  }
+
+  setShortcutSuspended(suspended: boolean): void {
+    if (this.#destroyed || this.#shortcutSuspended === suspended) return;
+    this.#shortcutSuspended = suspended;
+    this.#shortcut.configure(suspended ? null : this.#shortcutKey);
   }
 
   get popupRendererId(): number | undefined {

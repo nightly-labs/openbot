@@ -7,6 +7,7 @@ import {
   DEFAULT_SPEECH_SETTINGS,
   type SpeechAudio,
   type SpeechLanguage,
+  type SpeechModelStatus,
   type SpeechVoice,
   VOICE_TURN_PAUSES,
 } from "@openbot/contracts/ipc";
@@ -139,12 +140,10 @@ async function main(): Promise<void> {
   const preferencesDirectory = await mkdtemp(join(tmpdir(), "openbot-speech-smoke-"));
   const preferencesPath = join(preferencesDirectory, "speech-preference.json");
   const preferences = new SpeechPreferenceStore(preferencesPath);
+  const freshModel = process.argv.includes("--fresh-model");
   const speech = new VoiceSpeechService({
     resourcesRoot: RESOURCES_ROOT,
-    modelDirectory: join(
-      process.argv.includes("--fresh-model") ? preferencesDirectory : RESOURCES_ROOT,
-      SUPERTONIC_MODEL_DIRECTORY,
-    ),
+    modelDirectory: join(freshModel ? preferencesDirectory : RESOURCES_ROOT, SUPERTONIC_MODEL_DIRECTORY),
     preferences,
     spawnHost,
     apiKeys: {
@@ -168,15 +167,25 @@ async function main(): Promise<void> {
       if (saved !== turnPauseMs) throw new Error(`The saved pause changed from ${turnPauseMs} to ${saved} ms.`);
       savedPauses.push(saved);
     }
-    const replySettings = await Effect.runPromise(
-      speech.setSettings({ ...DEFAULT_SPEECH_SETTINGS, modelId: "elevenlabs-flash-v2.5" }),
-    );
+    const replySettings = { ...DEFAULT_SPEECH_SETTINGS, modelId: "elevenlabs-flash-v2.5" } as const;
+    if (!freshModel) await Effect.runPromise(speech.setSettings(replySettings));
     const downloadStartedAt = Date.now();
     let downloads = 0;
     const prepare = () => Effect.runPromise(speech.prepareLocalModel(() => downloads++));
-    assert.equal(await prepare(), "ready");
+    const downloading = Promise.withResolvers<boolean>();
+    const onStatus = (status: SpeechModelStatus) => {
+      if (status.phase === "downloading") downloading.resolve(true);
+    };
+    if (freshModel) speech.on("modelStatus", onStatus);
+    const first = prepare();
+    if (freshModel) {
+      assert.equal(await Promise.race([downloading.promise, first]), true);
+      speech.off("modelStatus", onStatus);
+      await Effect.runPromise(speech.setSettings(replySettings));
+    }
+    assert.equal(await first, "ready");
     const downloadMs = Date.now() - downloadStartedAt;
-    if (process.argv.includes("--fresh-model")) assert.equal(downloads, 1);
+    if (freshModel) assert.equal(downloads, 1);
     const firstDownloads = downloads;
     assert.equal(await prepare(), "ready");
     assert.equal(downloads, firstDownloads);
@@ -191,6 +200,7 @@ async function main(): Promise<void> {
     assert.equal((await Effect.runPromise(speech.getModelStatus())).modelId, replySettings.modelId);
     const selection = {
       downloads,
+      switchedReplyModelWhileDownloading: freshModel,
       replyModel: replySettings.modelId,
       peak,
       onsetMs,

@@ -6,7 +6,7 @@ Turn on Read selected text aloud in Settings > Keyboard. Select text in an app a
 the speaker. The pop-up expands to show a waveform and a Stop reading button.
 The waveform follows the speech volume. The pop-up contracts and closes when reading
 stops. If you use Reduce Motion, the size changes without an animation.
-You can scroll, move a window, select other text or switch apps while OpenBot reads
+You can scroll, move a window, select other text or switch apps or workspaces while OpenBot reads
 the original text. The player stays in place. Drag the waveform to move it. Close
 hides the player for the rest of the reading. The shortcut can still stop it.
 
@@ -57,12 +57,14 @@ Each `selectionSpeech.speak` request must have the active reading ID. The main p
 the selected voice, the detected language and `VoiceSpeechService.speakLocal`. A voice
 change cancels pending requests and assigns a new reading ID. The window discards
 queued audio and uses the text that remains in memory.
-The chat voice provider and voice server settings have no effect on the reader. Stop reading,
-a second shortcut press, screen lock, sleep or turning off the feature cancels pending speech.
-The app also stops checking the selection when the screen locks, the computer sleeps or
-the feature is off.
+The chat voice provider and voice server settings have no effect on the reader.
+Stop reading or a second shortcut press cancels pending speech. Editing a shortcut leaves
+the current reading active. The app stops reading and checking the selection when the
+computer sleeps or the feature is off. On macOS and Windows it also stops on screen lock.
 
 Run `bun scripts/selection-speech-e2e.ts --allow-mutations` with the development app open.
+If both default shortcuts are free, add `--swap-shortcuts` to exchange the two global
+shortcuts and check Reset all.
 On a Mac with the local speech runtime, add `--mac-selection`.
 The app needs Accessibility access. The test process needs permission
 to send keyboard events. The test selects text in a separate test window. It checks the
@@ -79,7 +81,8 @@ Use `--service=test-client` for the joined desktop. The report then goes to
 `.openbot-build/selection-speech-joined/report.json`.
 
 Run `bun run test:voice-speech --fresh-model` to test the first download in a temporary
-directory. The test checks that a second reading reuses the model.
+directory. The test changes the chat voice provider during the download and checks
+that a second reading reuses the model.
 
 ## Ask about the screen
 

@@ -12,8 +12,8 @@ import { stopSpokenReply } from "./speech-replies";
 const TOAST_ID = "selection-speech";
 
 export function SelectionSpeechHost(props: { onOpenSettings: () => void }) {
-  if (!window.openbot?.selectionSpeech) return null;
-  const port = speechPort().selectionSpeech;
+  const port = speechPort()?.selectionSpeech;
+  if (!port) return null;
   const platform = usePlatform();
   const { t } = useText();
   let generation = 0;
@@ -52,15 +52,16 @@ export function SelectionSpeechHost(props: { onOpenSettings: () => void }) {
     () =>
       platform.appInfoLoadedFromHost()
         ? {
-            key: selectionShortcut.shortcut(),
+            config: selectionShortcut.enabled()
+              ? { shortcut: selectionShortcut.shortcut(), controls: selectionSpeechControls() }
+              : null,
             change: selectionShortcut.pending(),
-            controls: selectionSpeechControls(),
           }
         : undefined,
     (next) => {
       if (!next) return;
       const request = ++generation;
-      void port.configure(next.key ? { shortcut: next.key, controls: next.controls } : null).then(
+      void port.configure(next.config).then(
         (status) => {
           if (request === generation) selectionShortcut.configured(status, next.change);
         },

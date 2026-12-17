@@ -83,8 +83,9 @@ export function selectionSpeechIpcHandlers({
           if (input === null) return null;
           if (
             !isObject(input) ||
-            !isGlobalShortcutKey(input.shortcut) ||
-            isReservedDesktopShortcut(input.shortcut, process.platform === "darwin")
+            (input.shortcut !== null &&
+              (!isGlobalShortcutKey(input.shortcut) ||
+                isReservedDesktopShortcut(input.shortcut, process.platform === "darwin")))
           )
             throw new Error("Invalid selection speech shortcut.");
           const { shortcut, controls } = input;

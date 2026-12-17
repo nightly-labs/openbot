@@ -28,6 +28,7 @@ const DRAFT_LIFETIME_MS = 60_000;
 
 interface ScreenAskOptions extends DesktopShortcutOptions {
   available: boolean;
+  onShortcutRecording: (recording: boolean) => void;
   screen: Pick<Screen, "getDisplayNearestPoint" | "getCursorScreenPoint">;
   captureDisplay: (displayId: string) => Effect.Effect<ScreenAskImage, ScreenCaptureFailed>;
   getMainWindow: () => BrowserWindow | null;
@@ -148,6 +149,7 @@ export class ScreenAskWindowController {
     if (this.#selection?.shortcutPreview === "recording") {
       if (workspace?.shortcut) return "off";
       this.#selection.shortcutPreview = null;
+      this.#options.onShortcutRecording(false);
     }
     const status = this.#shortcut.configure(workspace?.shortcut ?? null);
     this.#scheduleStandby();
@@ -158,6 +160,7 @@ export class ScreenAskWindowController {
     const entry = this.#selection;
     if (!this.available || !entry || entry.snapshot || entry.target || entry.sending || !this.#workspace?.shortcut)
       return "unavailable";
+    this.#options.onShortcutRecording(shortcut === null);
     entry.shortcutPreview = shortcut ? "active" : "recording";
     return this.#shortcut.configure(shortcut);
   }
@@ -441,6 +444,7 @@ export class ScreenAskWindowController {
     this.#selection = null;
     clearTimeout(entry?.deadline);
     entry?.abort.abort();
+    if (entry?.shortcutPreview === "recording") this.#options.onShortcutRecording(false);
     if (entry?.shortcutPreview && this.available) {
       const restored = this.#shortcut.configure(this.#workspace?.shortcut ?? null);
       if (restored === "taken") this.#shortcut.configure(null);

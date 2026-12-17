@@ -18,7 +18,7 @@ export interface SelectionSpeechControls {
 }
 
 export interface SelectionSpeechConfiguration {
-  shortcut: GlobalShortcutKey;
+  shortcut: GlobalShortcutKey | null;
   controls: SelectionSpeechControls | null;
 }
 

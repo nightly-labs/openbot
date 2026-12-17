@@ -96,6 +96,7 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
   readonly #requests = Semaphore.makeUnsafe(1);
   #host: VoiceSpeechHostProcess | null = null;
   #pending: PendingRequest | null = null;
+  #localModelRequests = 0;
   #nextRequestId = 1;
   #idleTimer: NodeJS.Timeout | null = null;
 
@@ -128,7 +129,7 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
     const before = this.#preferences.get().modelId;
     const saved = yield* this.#preferences.set(settings);
     if (saved.modelId !== before) {
-      if (before === SPEECH_MODEL_ID) yield* this.#model.cancel();
+      if (before === SPEECH_MODEL_ID && !this.#localModelRequests) yield* this.#model.cancel();
       yield* this.announceStatus();
     }
     return saved;
@@ -162,7 +163,16 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
     const local = yield* this.#model.getStatus();
     if (local.phase === "ready") return "ready" as const;
     onDownload();
-    const status = yield* this.#model.prepare();
+    const status = yield* Effect.acquireUseRelease(
+      Effect.sync(() => {
+        this.#localModelRequests++;
+      }),
+      () => this.#model.prepare(),
+      () =>
+        Effect.sync(() => {
+          this.#localModelRequests--;
+        }),
+    );
     return status.phase === "ready" ? ("ready" as const) : ("model" as const);
   }).bind(this);
 

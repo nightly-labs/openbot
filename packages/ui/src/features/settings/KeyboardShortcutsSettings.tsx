@@ -266,6 +266,7 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
   const { t } = useText();
   const { title, problem, control } = createShortcutRecorder(props, props.command);
   const globalControl = () => shortcutControl(props.command, props);
+  const switchSize = () => (props.command === "readSelection" ? "default" : "sm");
   return (
     <Item data-settings-row={SHORTCUT_TITLES[props.command]} class="settings-modal-row">
       <ItemContent>
@@ -296,7 +297,7 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
         <Show when={globalControl()}>
           {(control) => (
             <Switch
-              size={props.command === "readSelection" ? "default" : "sm"}
+              size={switchSize()}
               checked={control().enabled}
               onChange={(value) => control().onEnabledChange(value)}
               aria-label={title()}
