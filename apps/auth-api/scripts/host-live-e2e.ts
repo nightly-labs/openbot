@@ -181,6 +181,7 @@ async function startProbe(): Promise<Unstable_DevWorker> {
         bindings: [
           { name: "HOST_STATE", class_name: "MeasuredHostState" },
           { name: "HOST_STATE_PUSH", class_name: "PushHostState" },
+          { name: "HOST_STATE_THROWS", class_name: "ThrowingHostState" },
           { name: "ACCOUNT_LIVE", class_name: "MeasuredAccountLive" },
           { name: "APNS_PROVIDER_TOKEN", class_name: "ApnsProviderToken" },
         ],
@@ -188,7 +189,13 @@ async function startProbe(): Promise<Unstable_DevWorker> {
       migrations: [
         {
           tag: "host-live-v1",
-          new_sqlite_classes: ["MeasuredHostState", "PushHostState", "MeasuredAccountLive", "ApnsProviderToken"],
+          new_sqlite_classes: [
+            "MeasuredHostState",
+            "PushHostState",
+            "ThrowingHostState",
+            "MeasuredAccountLive",
+            "ApnsProviderToken",
+          ],
         },
       ],
       r2_buckets: ["AVATARS", "SKILLS", "SITES"].map((binding) => ({
@@ -417,6 +424,16 @@ async function livePushChecks() {
   const quietReply = await nextIsPong(quiet);
   check("an object with push off sends no hello and does not answer a push", quietReply === "pong", quietReply);
   check("push off does not reach APNs", (fakeApns.requests.get(DEVICES.sent) ?? 0) === 0, [...fakeApns.requests]);
+
+  const hostFetchThrows = await upgradeStatus(pushHostUrl(PUSH_HOST_ID), {
+    ...hostHeaders(PUSH_TOKEN),
+    "x-probe-live": "fetch-throws",
+  });
+  check(
+    "a Durable Object fetch failure on /v2/remote/hosts/:id/live answers 503, not 500",
+    hostFetchThrows === 503,
+    hostFetchThrows,
+  );
 
   const pusher = await open(pushHostUrl(PUSH_HOST_ID), { ...hostHeaders(PUSH_TOKEN), ...pushOn });
   const hello = helloFeatures(await pusher.next());
