@@ -40,7 +40,14 @@ function hostId(value: unknown): string {
 }
 
 export type McpManagementState = {
-  grants: (McpGrantSettings & { expiresAt: string | null; used: number; costUsd?: number; remote?: boolean })[];
+  grants: (McpGrantSettings & {
+    expiresAt: string | null;
+    used: number;
+    costUsd?: number;
+    remote?: boolean;
+    url?: string;
+    config?: string;
+  })[];
   agents: { id: string; name: string }[];
   resources?: { id: string; name: string; action: string }[];
   actions: string[];
@@ -140,6 +147,8 @@ export function decodeMcpManagementState(value: unknown): McpManagementState {
         ? {}
         : { costUsd: isFiniteNumber(row.costUsd) && row.costUsd >= 0 ? row.costUsd : invalid() }),
       used: integerInRange(row.used, 0, Number.MAX_SAFE_INTEGER) ? row.used : invalid(),
+      ...(row.url === undefined ? {} : { url: text(row.url, 2048) }),
+      ...(row.config === undefined ? {} : { config: text(row.config, 65536) }),
     })),
     resources:
       value.resources === undefined
