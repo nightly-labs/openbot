@@ -6,6 +6,29 @@ All notable changes to OpenBot will be documented here. The project follows
 
 ## [Unreleased]
 
+## [0.91.1] - 2026-12-17
+
+### Added
+
+- The Schedule page now also shows the next runs of the workflows that have a schedule trigger and
+  are not paused. A workflow icon and the word "Workflow" show which entries are workflows. Select
+  one to open it on the Workflows page. On a joined server, the server must also be on the new
+  version.
+
+### Fixed
+
+- 0.91.0 was not published, because a release check refused a Windows library that Microsoft signs.
+  This release has all the changes of 0.91.0, and it is the first release with the Windows Smart App
+  Control fix.
+- A hosted server that the provider did not let us delete no longer stops the deletion of other hosted servers. Before, the same failed servers were tried again at each check, and the servers after them stayed.
+- When one check of hosted servers fails, such as a payment provider error, the other checks still run. Before, one failure stopped all the checks of that run, so servers were not stopped, started or deleted on time.
+- In the Email "Add account" window, the Security lists of the incoming and outgoing servers open
+  again, so you can select SSL/TLS or STARTTLS with the mouse, the keyboard or a screen reader.
+- When you turn on Spoken replies for a voice server in Settings > Voice, "Read replies aloud" also
+  turns on, so the reply to a dictated message is spoken through your server. Before, the reply
+  stayed silent until you found and turned on the second switch. The Reply voice card no longer says
+  that your server reads replies aloud while "Read replies aloud" is off.
+
 ## [0.91.0] - 2026-12-16
 
 ### Added
