@@ -214,6 +214,7 @@ export interface ConversationProps {
     target?: ConversationTarget,
     clientMessageId?: string,
     voiceRecordingDraftId?: string,
+    spoken?: boolean,
   ) => Promise<SendMessageResult>;
   onMarkRead: () => Promise<void>;
   onMarkUnread?: ((messageId: string) => Promise<void>) | undefined;

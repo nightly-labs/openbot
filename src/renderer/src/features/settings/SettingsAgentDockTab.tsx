@@ -346,7 +346,7 @@ function DisplaySelect(props: {
 
   return (
     <Select<string>
-      class="settings-modal-select"
+      class="settings-modal-select settings-modal-link-select"
       options={options()}
       value={displayKey(props.value)}
       disabled={props.disabled}

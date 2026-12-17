@@ -142,6 +142,7 @@ import {
   decodeWebhookSecret,
   decodeWebhookTestResult,
 } from "@openbot/contracts/ipc-events";
+import { decodeMcpManagementState } from "@openbot/contracts/openbot-mcp";
 import { decodeAcceptedOwnerTransfer, decodeOwnerTransfer } from "@openbot/contracts/owner-transfer";
 import { decodeChannelCompactAvailability } from "@openbot/contracts/team-protocol/channel-compact-availability-v1";
 import { composerFilePreview } from "@openbot/ui/features/conversation/composer-file-preview";
@@ -177,6 +178,7 @@ import {
   decodeQuitShortcutHint,
   decodeRoutine,
   decodeRoutineCalendar,
+  decodeRoutineCalendarWorkflows,
   decodeRoutineFeed,
   decodeRoutineRun,
   decodeRoutineRuns,
@@ -481,11 +483,15 @@ import {
   decodeWorkflowMediaPrice,
   decodeWorkflowMediaProviders,
   decodeWorkflowPictureId,
+  decodeWorkflowQueueCleared,
+  decodeWorkflowQueuePage,
+  decodeWorkflowQueueRemoved,
   decodeWorkflowRunDetail,
   decodeWorkflowRunPage,
   decodeWorkflowSaveResult,
   decodeWorkflowStep,
   decodeWorkflowStepSettings,
+  decodeWorkflowStoppedAll,
   decodeWorkflowSummaries,
   decodeWorkflowSummary,
   decodeWorkflowVersions,
@@ -1060,6 +1066,7 @@ const openbotApi: OpenBotDesktopApi = {
     create: decodeWorkflowDetail,
     rename: decodeWorkflowSummary,
     setPaused: decodeWorkflowSummary,
+    setConcurrency: decodeWorkflowSummary,
     exportFile: decodeWorkflowFileSaveResult,
     delete: decodeVoid,
     saveGraph: decodeWorkflowSaveResult,
@@ -1070,10 +1077,15 @@ const openbotApi: OpenBotDesktopApi = {
     runStep: decodeWorkflowStep,
     stopStep: decodeVoid,
     stopRun: decodeVoid,
+    stopAllRuns: decodeWorkflowStoppedAll,
     retryStep: decodeWorkflowStep,
     decide: decodeVoid,
     runs: decodeWorkflowRunPage,
     run: decodeWorkflowRunDetail,
+    queue: decodeWorkflowQueuePage,
+    runQueued: decodeWorkflowRunDetail,
+    removeQueued: decodeWorkflowQueueRemoved,
+    clearQueue: decodeWorkflowQueueCleared,
     stepSettings: decodeWorkflowStepSettings,
     rotateWebhookSecret: decodeWorkflowWebhookSecret,
     githubCatalog: decodeWorkflowGitHubCatalog,
@@ -1679,6 +1691,7 @@ const openbotApi: OpenBotDesktopApi = {
       listRoutineRuns: decodeRoutineRuns,
       automationRunCommand: decodeAutomationRunCommand,
       routineCalendar: decodeRoutineCalendar,
+      routineCalendarWorkflows: decodeRoutineCalendarWorkflows,
     }),
     ...bridgeGroup(IPC_ENDPOINTS.channelMemories, {
       listChannelMemories: decodeChannelMemories,
@@ -1696,6 +1709,7 @@ const openbotApi: OpenBotDesktopApi = {
       listChannelRoutineRuns: decodeChannelRoutineRuns,
     }),
     ...bridgeGroup(IPC_ENDPOINTS.mcpServers, {
+      manageOpenBotMcp: decodeMcpManagementState,
       listMcpServers: decodeMcpServerConfigs,
       saveMcpServer: decodeMcpServerConfigs,
       removeMcpServer: decodeMcpServerConfigs,

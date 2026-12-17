@@ -876,6 +876,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "顯示鍵盤快速鍵",
   "settings.shortcuts.command.openSettings": "開啟設定",
   "settings.shortcuts.command.stopAllAgents": "停止所有助手",
+  "settings.shortcuts.command.switchAgent": "切換智慧體",
   "settings.shortcuts.command.switchServer": "切換伺服器",
   "settings.shortcuts.command.zoom": "縮放",
   "settings.shortcuts.refused.invalid": "請新增修飾鍵",

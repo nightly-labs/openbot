@@ -79,6 +79,7 @@ export const messages = {
   "error.team.agentColorsUnsupported": "이 연결에서는 에이전트 색상을 지원하지 않아요.",
   "error.team.agentVoicesUnsupported": "이 연결에서는 에이전트 음성을 지원하지 않아요.",
   "error.team.voiceAudioUnsupported": "이 연결에서는 음성 녹음을 모델에 보낼 수 없습니다.",
+  "error.team.spokenMessagesUnsupported": "이 연결에서는 음성 통화의 메시지를 보낼 수 없습니다.",
   "error.team.chatColorsUnsupported": "이 연결에서는 채팅 색상을 지원하지 않아요.",
   "error.team.routineRunPlaceUnsupported": "이 연결에서는 루틴이 실행되는 위치를 바꿀 수 없어요.",
   "error.team.routinePauseReasonsUnsupported": "이 연결에서는 루틴이 일시 정지된 이유를 표시할 수 없어요.",
@@ -100,6 +101,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "이 연결에서는 폴더 안의 폴더를 지원하지 않아요.",
   "error.team.libraryFoldersUnsupported": "이 연결에서는 라이브러리 폴더를 지원하지 않아요.",
   "error.team.dashboardUnsupported": "이 연결에서는 대시보드를 지원하지 않아요.",
+  "error.team.customWidgetsUnsupported": "이 연결은 홈 화면 위젯을 지원하지 않습니다.",
   "error.team.dashboardPagesUnsupported": "이 연결에서는 대시보드 페이지를 지원하지 않아요.",
   "error.team.workflowFoldersUnsupported": "이 연결은 워크플로 폴더를 지원하지 않아요.",
   "error.team.agentNotificationLevelsUnsupported":

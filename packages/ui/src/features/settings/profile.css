@@ -6,6 +6,7 @@
 
 .profile-hero {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--openbot-space-3);
 }
@@ -35,6 +36,7 @@
 
 .profile-hero-text {
   min-width: 0;
+  flex: 1 1 8rem;
 }
 
 .profile-hero-text h3 {
@@ -221,12 +223,21 @@
   flex-direction: column;
   gap: var(--openbot-space-1-5);
   min-width: 0;
+  overflow-x: auto;
+  direction: rtl;
+  margin: calc(var(--openbot-space-1) * -1);
+  padding: var(--openbot-space-1);
+}
+
+.profile-heatmap > * {
+  direction: ltr;
 }
 
 .profile-heatmap-months,
 .profile-heatmap-grid {
   direction: ltr;
   display: grid;
+  min-width: calc(var(--profile-columns) * 6px + (var(--profile-columns) - 1) * var(--openbot-space-0-5));
   grid-template-columns: repeat(var(--profile-columns), minmax(0, 1fr));
   column-gap: var(--openbot-space-0-5);
 }

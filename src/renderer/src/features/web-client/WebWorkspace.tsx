@@ -88,6 +88,7 @@ import { DASHBOARD_CAPABILITY } from "@openbot/contracts/team-protocol/dashboard
 import { DISCORD_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/discord-access-v1";
 import { EMAIL_DRAFTS_CAPABILITY } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
+  EMAIL_BCC_CAPABILITY,
   EMAIL_CAPABILITY,
   EMAIL_DOMAIN_RULES_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
@@ -183,6 +184,7 @@ import {
   getStorageUsage,
   listHostBackgroundProcesses,
   listHostedSites,
+  manageOpenBotMcp,
   requestHostRestart,
   setHostAgentAccess,
   setHostAgentMemoryLimit,
@@ -940,6 +942,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const [creditsOpen, setCreditsOpen] = createSignal<{ serverId: string | null } | null>(null);
   const [hostPage, setHostPage] = createSignal<{ view: HostPageView; trigger: HTMLElement | null } | null>(null);
   const [crmConnectorsRequest, setCrmConnectorsRequest] = createSignal<string>();
+  const [workflowRequest, setWorkflowRequest] = createSignal<{ serverId: string; workflowId: string }>();
   function canOfferServerPlans(): boolean {
     return (
       hostedServers.available() && hostedServers.loaded() && server()?.role === "owner" && server()?.hosted !== true
@@ -3499,6 +3502,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     void select(agentId);
     setSettingsRequest({ agentId, nonce: Date.now(), routine: { routineId: routine.id, name: routine.name } });
   }
+  function openScheduledWorkflow(serverId: string, workflowId: string): void {
+    setWorkflowRequest({ serverId, workflowId });
+    void openHostPage(serverId, "workflows", null);
+  }
   function createRoutine(agentId: string): void {
     setMobilePane("conversation");
     void select(agentId);
@@ -3887,6 +3894,13 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                                 }
                                 members={workspace.state.presence?.members}
                                 selfMemberId={workspace.state.memberId}
+                                request={{
+                                  workflowId: () => {
+                                    const requested = workflowRequest();
+                                    return requested?.serverId === serverId ? requested.workflowId : undefined;
+                                  },
+                                  taken: () => setWorkflowRequest(undefined),
+                                }}
                               />
                             </Loading>
                           )}
@@ -3960,6 +3974,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                                 files: workspace.state.capabilities.includes(EMAIL_FILES_CAPABILITY),
                                 signatureCards: workspace.state.capabilities.includes(EMAIL_SIGNATURE_CARDS_CAPABILITY),
                                 domainRules: workspace.state.capabilities.includes(EMAIL_DOMAIN_RULES_CAPABILITY),
+                                bcc: workspace.state.capabilities.includes(EMAIL_BCC_CAPABILITY),
                               })}
                               drafts={() => workspace.state.capabilities.includes(EMAIL_DRAFTS_CAPABILITY)}
                               templates={() => workspace.state.capabilities.includes(EMAIL_TEMPLATES_CAPABILITY)}
@@ -3992,6 +4007,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                               void select(agentId);
                             }}
                             onOpenRoutine={openRoutine}
+                            onOpenWorkflow={(workflowId) => openScheduledWorkflow(target().id, workflowId)}
                             onCreateRoutine={createRoutine}
                             routinePorts={scheduleRoutinePorts(target(), runtime)}
                           />
@@ -4465,7 +4481,21 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         providerEnvironment={{ calls: hostProviderEnvironmentCalls }}
                         hostModelVisibility={{ calls: hostModelVisibilityCalls }}
                         hostDefaultProvider={{ calls: providerAdmin.hostDefaultProviderCalls }}
-                        agentAccess={{ calls: hostAgentAccessCalls, listAgents: () => workspace.listShownAgents() }}
+                        agentAccess={{
+                          calls: hostAgentAccessCalls,
+                          listAgents: () => workspace.listShownAgents(),
+                          folders: () => workspace.state.sidebarLayout,
+                        }}
+                        linkServers={servers}
+                        openbotMcp={{
+                          listAgents: () => workspace.listShownAgents(),
+                          manageOpenBotMcp: (input, serverId) =>
+                            runTeamEffect(
+                              manageOpenBotMcp(hostRequest(serverId), input).pipe(
+                                Effect.mapError((error) => error.cause),
+                              ),
+                            ),
+                        }}
                         serverAudit={{ calls: hostServerAuditCalls, listAgents: () => workspace.listShownAgents() }}
                         agentDefaults={{
                           calls: hostAgentDefaultsCalls,
@@ -4940,12 +4970,28 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     await workspace.runtime.setAvatar(agentId, image);
                     await workspace.refresh();
                   }}
-                  onSendMessage={async (text, attachments, replyTo, target, clientMessageId, voiceRecordingDraftId) => {
+                  onSendMessage={async (
+                    text,
+                    attachments,
+                    replyTo,
+                    target,
+                    clientMessageId,
+                    voiceRecordingDraftId,
+                    spoken,
+                  ) => {
                     requestWebNotificationPermission();
                     const id = target?.agentId ?? workspace.state.selectedId;
                     if (!id || (target && target.serverId !== server()?.id))
                       return { error: t("webClient.error.checkConversation") };
-                    return workspace.send(id, text, attachments, replyTo, clientMessageId, voiceRecordingDraftId);
+                    return workspace.send(
+                      id,
+                      text,
+                      attachments,
+                      replyTo,
+                      clientMessageId,
+                      voiceRecordingDraftId,
+                      spoken,
+                    );
                   }}
                   onMarkRead={workspace.markRead}
                   onMarkUnread={markUnreadFrom()}

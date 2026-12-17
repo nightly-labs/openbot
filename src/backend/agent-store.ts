@@ -210,6 +210,7 @@ export class AgentStore {
   readonly channelImagesRoot: string;
   readonly #duplicationsRoot: string;
   readonly #automationRoot: string;
+  readonly mcpRoot: string;
   readonly #profileCreationRecovery: ProfileCreationRecovery;
   readonly #database: OpenBotDatabase;
   #state: StoredState = { version: 2, examplesInitialized: false, agents: [] };
@@ -236,6 +237,7 @@ export class AgentStore {
     this.channelImagesRoot = join(userDataPath, "avatars", "channels");
     this.#duplicationsRoot = join(userDataPath, "agent-duplications");
     this.#automationRoot = automationRoot(userDataPath);
+    this.mcpRoot = join(userDataPath, "mcp");
     this.#database = database;
     this.#agentDefaults = agentDefaults;
     this.#agentLimit = agentLimit;
@@ -360,13 +362,16 @@ export class AgentStore {
     return this.#state.agents.some((agent) => agent.id === id);
   }
 
-  createAgent(input: Omit<CreateAgentInput, "initialMessage">, profileOperationId?: string) {
+  createAgent(
+    input: Omit<CreateAgentInput, "initialMessage"> & { workspaceOnly?: boolean },
+    profileOperationId?: string,
+  ) {
     return this.#creationQueue.withPermit(this.#createAgent(input, profileOperationId));
   }
 
   #createAgent = Effect.fn("AgentStore.createAgent")(function* (
     this: AgentStore,
-    input: Omit<CreateAgentInput, "initialMessage">,
+    input: Omit<CreateAgentInput, "initialMessage"> & { workspaceOnly?: boolean },
     profileOperationId?: string,
   ): Effect.fn.Return<AgentSummary, StoredStateFailure> {
     try {
@@ -377,6 +382,10 @@ export class AgentStore {
       if (input.avatarHue !== null && !isAvatarHue(input.avatarHue)) throw new Error("Invalid avatar hue.");
       if (input.avatarColor != null && !isAvatarColor(input.avatarColor)) throw new Error("Invalid avatar color.");
       const record = this.#createRecord(`agent-${randomUUID()}`, name, "", description);
+      if (input.workspaceOnly) {
+        record.access = "workspace";
+        record.computerUse = false;
+      }
       record.avatarSeed = input.avatarSeed;
       record.avatarHue = input.avatarHue;
       applyAvatarColor(record, input.avatarHue, input.avatarColor);

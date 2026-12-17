@@ -77,6 +77,7 @@ export const messages = {
   "error.team.agentColorsUnsupported": "当前连接不支持助手颜色。",
   "error.team.agentVoicesUnsupported": "当前连接不支持助手声音。",
   "error.team.voiceAudioUnsupported": "当前连接无法将语音录音发送给模型。",
+  "error.team.spokenMessagesUnsupported": "此连接无法发送语音通话中的消息。",
   "error.team.chatColorsUnsupported": "当前连接不支持聊天颜色。",
   "error.team.routineRunPlaceUnsupported": "当前连接无法更改自动化任务的运行位置。",
   "error.team.routinePauseReasonsUnsupported": "当前连接无法显示自动化任务暂停的原因。",
@@ -97,6 +98,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "当前连接不支持文件夹嵌套。",
   "error.team.libraryFoldersUnsupported": "当前连接不支持资料库文件夹。",
   "error.team.dashboardUnsupported": "当前连接不支持仪表板。",
+  "error.team.customWidgetsUnsupported": "此连接不支持主屏幕小组件。",
   "error.team.dashboardPagesUnsupported": "当前连接不支持仪表板页面。",
   "error.team.workflowFoldersUnsupported": "此连接不支持工作流文件夹。",
   "error.team.agentNotificationLevelsUnsupported":

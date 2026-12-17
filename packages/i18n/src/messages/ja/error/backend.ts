@@ -449,6 +449,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "このフォルダーはそこへ移動できません。",
   "error.backend.dashboardCardLimit": "ダッシュボードに置けるカードは {limit} 枚までです。",
   "error.backend.dashboardCardGone": "カードが存在しないか、すでに削除されています。",
+  "error.backend.customWidgetLimit": "このサーバーに保存できるホーム画面ウィジェットは {limit} 個までです。",
+  "error.backend.customWidgetGone": "ウィジェットが存在しないか、すでに削除されています。",
+  "error.backend.customWidgetPictureGone": "ウィジェットの画像が存在しないか、すでに置き換えられています。",
   "error.backend.dashboardCardSize": "カードをこのサイズにすることはできません。",
   "error.backend.dashboardChart": "カードのグラフが無効です。",
   "error.backend.dashboardContent": "カードのタイトルまたは内容が空か、長すぎます。",
@@ -458,6 +461,8 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "ページを公開するには OpenBot にサインインしてください。",
   "error.backend.dashboardPageContent":
     "ページのタイトルまたは本文が空か長すぎます。または、ソースかルーティンが無効です。",
+  "error.backend.dashboardPageMasked":
+    "OpenBot はページを表示するときにシークレットを隠すため、このテキストの一部（たとえば key という名前のフィールドの値）が隠されます。フィールド名を変えるかシークレットを削除してから、ページをもう一度書き込んでください。",
   "error.backend.workflowFolderLimit": "1 つのサーバーに置けるワークフローのフォルダーは {limit} 個までです。",
   "error.backend.workflowFolderPlacementLimit": "フォルダー内のワークフローが多すぎます。",
   "error.backend.sectionNameDuplicate": "セクション名は重複しないようにしてください。",

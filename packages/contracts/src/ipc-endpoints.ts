@@ -652,6 +652,7 @@ import type {
   Routine,
   RoutineCalendar,
   RoutineCalendarInput,
+  RoutineCalendarWorkflow,
   RoutineFeed,
   RoutineRun,
   TestRoutineInput,
@@ -806,10 +807,13 @@ import type {
 import type {
   CreateWorkflowInput,
   DecideWorkflowStepInput,
+  RemoveWorkflowQueuedInput,
   RenameWorkflowInput,
   RetryWorkflowStepInput,
+  RunWorkflowQueuedInput,
   RunWorkflowStepInput,
   SaveWorkflowGraphInput,
+  SetWorkflowConcurrencyInput,
   SetWorkflowPausedInput,
   StartWorkflowRunInput,
   WorkflowDetail,
@@ -819,12 +823,16 @@ import type {
   WorkflowMediaPrice,
   WorkflowMediaPriceRequest,
   WorkflowMediaProviders,
+  WorkflowQueueClearResult,
+  WorkflowQueueInput,
+  WorkflowQueuePage,
   WorkflowRunDetail,
   WorkflowRunPage,
   WorkflowRunsInput,
   WorkflowSaveResult,
   WorkflowStep,
   WorkflowStepSettings,
+  WorkflowStopAllRunsResult,
   WorkflowSummary,
   WorkflowTriggerInput,
   WorkflowVersion,
@@ -840,6 +848,7 @@ import type {
 } from "./license";
 import type { MarketplaceListingLink } from "./marketplace-links";
 import type { AccountSession, MobileConnectedDevice, MobileConnectLink, MobileConnectTicket } from "./mobile-connect";
+import type { McpManagementInput, McpManagementState } from "./openbot-mcp";
 import type { AcceptedOwnerTransfer, OwnerTransfer } from "./owner-transfer";
 import type { PluginCatalog } from "./plugin-catalog";
 import type { ReferralPageRequest, ReferralState } from "./referral";
@@ -1961,6 +1970,9 @@ export const IPC_ENDPOINTS = {
     listRoutineRuns: scopedRequest<ListRoutineRunsInput, RoutineRun[]>()("agent:list-routine-runs"),
     automationRunCommand: scopedRequest<TestRoutineInput, string>()("agent:automation-run-command"),
     routineCalendar: scopedRequest<RoutineCalendarInput, RoutineCalendar>()("agent:routine-calendar"),
+    routineCalendarWorkflows: scopedRequest<RoutineCalendarInput, RoutineCalendarWorkflow[]>()(
+      "agent:routine-calendar-workflows",
+    ),
   },
   channelMemories: {
     listChannelMemories: scopedRequest<string, ChannelMemory[]>()("agent:channel-memories:list"),
@@ -1992,6 +2004,12 @@ export const IPC_ENDPOINTS = {
     create: scopedRequest<CreateWorkflowInput, WorkflowDetail>()("workflows:create"),
     rename: scopedRequest<RenameWorkflowInput, WorkflowSummary>()("workflows:rename"),
     setPaused: scopedRequest<SetWorkflowPausedInput, WorkflowSummary>()("workflows:setPaused"),
+    setConcurrency: scopedRequest<SetWorkflowConcurrencyInput, WorkflowSummary>()("workflows:set-concurrency"),
+    queue: scopedRequest<WorkflowQueueInput, WorkflowQueuePage>()("workflows:queue"),
+    runQueued: scopedRequest<RunWorkflowQueuedInput, WorkflowRunDetail>()("workflows:run-queued"),
+    removeQueued: scopedRequest<RemoveWorkflowQueuedInput, boolean>()("workflows:remove-queued"),
+    clearQueue: scopedRequest<string, WorkflowQueueClearResult>()("workflows:clear-queue"),
+    stopAllRuns: scopedRequest<string, WorkflowStopAllRunsResult>()("workflows:stop-all-runs"),
     exportFile: scopedRequest<string, WorkflowFileSaveResult>()("workflows:export-file"),
     delete: scopedRequest<string, void>()("workflows:delete"),
     saveGraph: scopedRequest<SaveWorkflowGraphInput, WorkflowSaveResult>()("workflows:save-graph"),
@@ -2298,6 +2316,7 @@ export const IPC_ENDPOINTS = {
     ),
   },
   mcpServers: {
+    manageOpenBotMcp: scopedRequest<McpManagementInput, McpManagementState, "required">()("servers:openbot-mcp:manage"),
     listMcpServers: scopedQuery<McpServerConfig[], "required">()("servers:mcp:list"),
     saveMcpServer: scopedRequest<SaveMcpServerInput, McpServerConfig[], "required">()("servers:mcp:save"),
     removeMcpServer: scopedRequest<RemoveMcpServerInput, McpServerConfig[], "required">()("servers:mcp:remove"),

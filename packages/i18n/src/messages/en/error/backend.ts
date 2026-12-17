@@ -435,6 +435,9 @@ export const messages = defineMessages("error.backend", {
   "error.backend.libraryFolderMoveInvalid": "This folder cannot go there.",
   "error.backend.dashboardCardLimit": "The Dashboard can hold only {limit} cards.",
   "error.backend.dashboardCardGone": "The card does not exist or is already removed.",
+  "error.backend.customWidgetLimit": "This server can hold only {limit} Home Screen widgets.",
+  "error.backend.customWidgetGone": "The widget does not exist or is already removed.",
+  "error.backend.customWidgetPictureGone": "The widget picture does not exist or is already replaced.",
   "error.backend.dashboardCardSize": "The card cannot have this size.",
   "error.backend.dashboardChart": "The chart on the card is not valid.",
   "error.backend.dashboardContent": "The card title or content is empty or too long.",
@@ -444,6 +447,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.dashboardPagePublishUnavailable": "Sign in to OpenBot to publish a page.",
   "error.backend.dashboardPageContent":
     "The page title or text is empty or too long, or its sources or routine are not valid.",
+  "error.backend.dashboardPageMasked":
+    "OpenBot hides secrets when it shows a page, and it would hide part of this text, such as the value of a field named key. Rename the field or remove the secret, then write the page again.",
   "error.backend.workflowFolderLimit": "A server can have up to {limit} workflow folders.",
   "error.backend.workflowFolderPlacementLimit": "Too many workflows are in folders.",
   "error.backend.sectionNameDuplicate": "Section names must be unique.",

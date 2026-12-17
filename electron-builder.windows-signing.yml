@@ -1,6 +1,9 @@
 extends: ./electron-builder.yml
 forceCodeSigning: true
 win:
+  signExts:
+    - .dll
+    - .node
   azureSignOptions:
     publisherName: SYNTHETIFY LABS SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ
     endpoint: https://eus.codesigning.azure.net/

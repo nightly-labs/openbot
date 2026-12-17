@@ -320,6 +320,10 @@ when a server is idle or boat stops a sandbox; and `error` and `deleted`. The Wo
    Then it cancels the open plan now, with no refund. A Stripe failure stops the delete (502), so
    the user does not pay for a deleted server. Then it deletes the sandbox and its Remote host. The D1 row stays with `desired_state = 'deleted'`, so a sandbox is never
    left without a record.
+   When boat refuses the sandbox delete, the cron tries it again. Each tick takes at most 20 such
+   rows, the oldest `updated_at` first. A failed attempt sets `updated_at` to the tick time, so the
+   row goes to the end of the queue and a sandbox that boat always refuses does not block the
+   deletes after it.
 
 ## Providers
 
@@ -335,7 +339,7 @@ a Claude subscription on a server, read [provider terms](provider-terms.md#claud
 
 ## Members
 
-The plan sets the number of active members, owner included: Starter 1, Standard 5 and Pro 10
+The plan sets the number of active members, owner included: Starter 1, Standard 5 and Pro 25
 (`BILLING_PLANS`). A host with no plan, such as a self-hosted server, takes the users of its owner's
 license (`ownerLicenseForHost`): Starter 1, Team 2 to 25. Only a license that is `active`, `trialing`, or
 `past_due` until the end of its period gives these seats. A host with no plan and no such license has 3
@@ -498,6 +502,16 @@ servers, their webhooks and the cron continue.
 
 The cron runs each 5 minutes in production. An idle server stops 15 to 30 minutes after its last
 use (a focus ping is use only for 30 minutes after the last user action or a new focus period), and the checks that repair a missed webhook run at most 5 minutes late.
+
+Each queue of the cron (claims, webhook deliveries, plans, abandoned checkouts, archived unpaid
+servers, failed setups, lost starts, idle stops, scheduled starts, retention, stuck rows, scheduled
+deletes, ended plans and deletes) is a separate step. A failed step logs `Hosted server step failed.`
+with its name, and the next steps still run. The run still ends as a failure with the first error.
+When the plan refresh fails, the abandoned checkout and archived unpaid steps do not run in that
+tick, because they use the plan data. The plan checks read their candidate rows in pages of 500
+(`PICK_PAGE_SIZE`), after the last key of the previous page, and stop when they have the 20 rows of
+the tick. A tick reads each candidate row at most once, and no query parameter grows with the number
+of servers.
 
 ### Sales reports
 

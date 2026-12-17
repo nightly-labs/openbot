@@ -79,6 +79,7 @@ export const messages = {
   "error.team.agentColorsUnsupported": "צבעי סוכנים אינם נתמכים בחיבור הזה.",
   "error.team.agentVoicesUnsupported": "קולות סוכנים אינם נתמכים בחיבור הזה.",
   "error.team.voiceAudioUnsupported": "החיבור הזה לא יכול לשלוח הקלטות קול למודלים.",
+  "error.team.spokenMessagesUnsupported": "החיבור הזה לא יכול לשלוח הודעות משיחה קולית.",
   "error.team.chatColorsUnsupported": "צבעי צ'אטים אינם נתמכים בחיבור הזה.",
   "error.team.routineRunPlaceUnsupported": "החיבור הזה אינו יכול לשנות היכן שגרה רצה.",
   "error.team.routinePauseReasonsUnsupported": "החיבור הזה אינו יכול להציג מדוע שגרה מושהית.",
@@ -99,6 +100,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "תיקיות בתוך תיקיות אינן נתמכות בחיבור הזה.",
   "error.team.libraryFoldersUnsupported": "תיקיות הספרייה אינן נתמכות בחיבור הזה.",
   "error.team.dashboardUnsupported": "לוח המחוונים אינו נתמך בחיבור הזה.",
+  "error.team.customWidgetsUnsupported": "החיבור הזה לא תומך בווידג׳טים של מסך הבית.",
   "error.team.dashboardPagesUnsupported": "דפי לוח המחוונים אינם נתמכים בחיבור הזה.",
   "error.team.workflowFoldersUnsupported": "החיבור הזה אינו תומך בתיקיות של תהליכי עבודה.",
   "error.team.agentNotificationLevelsUnsupported":

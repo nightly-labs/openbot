@@ -282,6 +282,9 @@ export const messages = {
   "chat.marker.marketplaceSuggestion": "Zaproponowano aplikację z Marketplace",
   "chat.marker.settingLink": "Pokazano ustawienie",
   "chat.marker.dashboardPage": "Pokazano stronę Pulpitu",
+  "chat.marker.customWidgetCreated":
+    "Utworzono widżet ekranu głównego {name}. Otwórz OpenBot na telefonie, aby go dodać.",
+  "chat.marker.customWidgetUpdated": "Zmieniono widżet ekranu głównego {name}. Telefon pokazuje zmianę.",
   "chat.dashboardPage.created": "Nowa strona Pulpitu",
   "chat.dashboardPage.updated": "Zaktualizowana strona Pulpitu",
   "chat.dashboardPage.shown": "Strona Pulpitu",

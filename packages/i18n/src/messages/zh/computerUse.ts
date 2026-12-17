@@ -4,9 +4,13 @@ import type { messages as source } from "../en/computerUse";
 export const messages = {
   "computerUse.permission.screenRecording.title": "屏幕录制",
   "computerUse.permission.screenRecording.description": "让 OpenBot 查看应用窗口。",
+  "computerUse.permission.screenRecording.stillMissing":
+    "如果开关已经打开，请用 − 从“屏幕与系统音频录制”中移除 OpenBot，然后重新添加。之后重启 OpenBot。",
   "computerUse.permission.screenRecording.pane": "屏幕与系统音频录制",
   "computerUse.permission.accessibility.title": "辅助功能",
   "computerUse.permission.accessibility.description": "让 OpenBot 可以点击和输入。",
+  "computerUse.permission.accessibility.stillMissing":
+    "如果开关已经打开，请用 − 从“辅助功能”中移除 OpenBot，然后重新添加。",
   "computerUse.permission.accessibility.pane": "辅助功能",
   "computerUse.error.check": "OpenBot 未能检查 Computer Use。",
   "computerUse.error.openSettings": "OpenBot 无法打开“系统设置”。",

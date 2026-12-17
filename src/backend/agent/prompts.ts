@@ -499,6 +499,9 @@ const DETACHED_PROMPT_NOTE =
 export const OWNER_DECISION_PROMPT_NOTE =
   "A member who cannot choose this card's owner-only action wrote a new message, so the card left this turn. It stays open in the chat until the server owner or an admin answers it or writes a new message, or OpenBot restarts, and an answer arrives as a later message, which quotes the question. If it closes with no answer, OpenBot tells you. Do not ask it again while it is open, and do not ask the member to choose its owner-only action. Follow the new message now.";
 
+export const SPOKEN_TURN_PROMPT_NOTE =
+  "The user spoke in a voice call, so the card left this turn. It stays open in the chat until the user answers it, writes a new message, you show a new card or question in this chat, or OpenBot restarts, and an answer arrives as a later message, which quotes the question. If it closes with no answer, OpenBot tells you. Do not ask it again while it is open. Follow the spoken message now.";
+
 const CLOSED_QUESTION_TITLE_LIMIT = 200;
 
 export function closedQuestionTitle(questions: readonly AgentPromptQuestion[], uiBlock: boolean): string {

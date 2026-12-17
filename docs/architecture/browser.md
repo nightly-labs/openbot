@@ -642,7 +642,7 @@ backend bundle keeps the QuickJS packages external, so the WebAssembly file load
 `node_modules`.
 
 `bun run test:browser-steps` compiles its native fixture and drives a hidden Electron process with
-loopback pages, like the fill fields check. CI runs it in the `browser` job under `xvfb-run -a`.
+loopback pages, like the fill fields check. It is a manual check; run it under `xvfb-run -a` on Linux.
 The report is `.openbot-build/browser-steps-e2e/report.json`.
 
 ### Browser sessions

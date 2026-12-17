@@ -23,6 +23,35 @@ export function isProgressBubbleItemId(id: string | undefined, provider: AgentPr
   return provider === "claude" || !TURN_ANSWER_ITEM_ID.test(id);
 }
 
+const CLAUDE_ASIDE_NOTE_PARTS = /^(.*):narration:(\d+):aside$/u;
+
+const CLAUDE_NOTE_PARTS = /^(.*):narration:(\d+)$/u;
+
+export function claudeAsideNotesWithLaterNote(ids: Iterable<string | undefined>): ReadonlySet<string> {
+  const lastNote = new Map<string, number>();
+  const asides: { id: string; turn: string; index: number }[] = [];
+  for (const id of ids) {
+    if (id === undefined) continue;
+    const aside = CLAUDE_ASIDE_NOTE_PARTS.exec(id);
+    if (aside) {
+      asides.push({ id, turn: aside[1] ?? "", index: Number(aside[2]) });
+      continue;
+    }
+    const note = CLAUDE_NOTE_PARTS.exec(id);
+    if (note) lastNote.set(note[1] ?? "", Math.max(lastNote.get(note[1] ?? "") ?? -1, Number(note[2])));
+  }
+  return new Set(asides.filter((aside) => (lastNote.get(aside.turn) ?? -1) > aside.index).map((aside) => aside.id));
+}
+
+export function isChatProgressItemId(
+  id: string | undefined,
+  provider: AgentProviderRef | undefined,
+  asidesWithLaterNote: ReadonlySet<string>,
+): boolean {
+  if (isProgressBubbleItemId(id, provider)) return true;
+  return provider === "claude" && id !== undefined && asidesWithLaterNote.has(id);
+}
+
 const CONTENT_CHARACTER = /[\p{L}\p{N}]/gu;
 
 export function narrationKey(text: string): string {

@@ -79,6 +79,7 @@ export const messages = {
   "error.team.agentColorsUnsupported": "Ajan renkleri bu bağlantı tarafından desteklenmiyor.",
   "error.team.agentVoicesUnsupported": "Ajan sesleri bu bağlantı tarafından desteklenmiyor.",
   "error.team.voiceAudioUnsupported": "Bu bağlantı ses kayıtlarını modellere gönderemez.",
+  "error.team.spokenMessagesUnsupported": "Bu bağlantı sesli aramadan mesaj gönderemez.",
   "error.team.chatColorsUnsupported": "Sohbet renkleri bu bağlantı tarafından desteklenmiyor.",
   "error.team.routineRunPlaceUnsupported": "Bu bağlantı bir rutinin nerede çalıştığını değiştiremez.",
   "error.team.routinePauseReasonsUnsupported": "Bu bağlantı bir rutinin neden duraklatıldığını gösteremez.",
@@ -101,6 +102,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "Klasör içinde klasör bu bağlantı tarafından desteklenmiyor.",
   "error.team.libraryFoldersUnsupported": "Kitaplık klasörleri bu bağlantı tarafından desteklenmiyor.",
   "error.team.dashboardUnsupported": "Pano bu bağlantı tarafından desteklenmiyor.",
+  "error.team.customWidgetsUnsupported": "Bu bağlantı Ana Ekran widget'larını desteklemiyor.",
   "error.team.dashboardPagesUnsupported": "Pano sayfaları bu bağlantı tarafından desteklenmiyor.",
   "error.team.workflowFoldersUnsupported": "Bu bağlantı iş akışı klasörlerini desteklemiyor.",
   "error.team.agentNotificationLevelsUnsupported":

@@ -266,6 +266,7 @@ export interface EmailMessage {
   from: EmailPerson;
   to: EmailPerson[];
   cc: EmailPerson[];
+  bcc?: EmailPerson[];
   subject: string;
   at: string;
   text: string;
@@ -488,6 +489,7 @@ export interface EmailSendInput {
   from: string;
   to: string[];
   cc: string[];
+  bcc?: string[];
   subject: string;
   text: string;
   replyTo: EmailMessageRef | null;
@@ -518,6 +520,7 @@ export interface EmailDraftInput {
   from: string;
   to: string[];
   cc: string[];
+  bcc?: string[];
   subject: string;
   text: string;
   replyTo: EmailMessageRef | null;
@@ -1011,6 +1014,7 @@ function isMessage(value: unknown): value is EmailMessage {
     isPerson(value.from) &&
     isListOf(value.to, EMAIL_LIMITS.recipients, isPerson) &&
     isListOf(value.cc, EMAIL_LIMITS.recipients, isPerson) &&
+    isOptional(value.bcc, (bcc): bcc is EmailPerson[] => isListOf(bcc, EMAIL_LIMITS.recipients, isPerson)) &&
     isBoundedString(value.subject, EMAIL_LIMITS.subject) &&
     isTimestamp(value.at) &&
     isBoundedString(value.text, EMAIL_LIMITS.text) &&
@@ -1450,6 +1454,10 @@ export function isEmailPictureData(value: unknown): value is EmailPictureData {
   );
 }
 
+function isAddressList(value: unknown): value is string[] {
+  return isListOf(value, EMAIL_LIMITS.recipients, isEmailAddress);
+}
+
 function isFileIds(value: unknown): value is string[] {
   return isListOf(value, EMAIL_LIMITS.sendFiles, isIdentifier) && new Set(value).size === value.length;
 }
@@ -1462,6 +1470,7 @@ export function isEmailSendInput(value: unknown): value is EmailSendInput {
       "from",
       "to",
       "cc",
+      "bcc",
       "subject",
       "text",
       "replyTo",
@@ -1475,6 +1484,7 @@ export function isEmailSendInput(value: unknown): value is EmailSendInput {
     isListOf(value.to, EMAIL_LIMITS.recipients, isEmailAddress) &&
     value.to.length > 0 &&
     isListOf(value.cc, EMAIL_LIMITS.recipients, isEmailAddress) &&
+    isOptional(value.bcc, isAddressList) &&
     isBoundedString(value.subject, EMAIL_LIMITS.subject) &&
     isBoundedString(value.text, EMAIL_LIMITS.text) &&
     isNullable(value.replyTo, isEmailMessageRef) &&
@@ -1488,11 +1498,12 @@ export function isEmailSendInput(value: unknown): value is EmailSendInput {
 export function isEmailDraftInput(value: unknown): value is EmailDraftInput {
   return (
     isDynamicRecord(value) &&
-    hasOnly(value, ["accountId", "from", "to", "cc", "subject", "text", "replyTo", "replaces"]) &&
+    hasOnly(value, ["accountId", "from", "to", "cc", "bcc", "subject", "text", "replyTo", "replaces"]) &&
     isIdentifier(value.accountId) &&
     isEmailAddress(value.from) &&
     isListOf(value.to, EMAIL_LIMITS.recipients, isEmailAddress) &&
     isListOf(value.cc, EMAIL_LIMITS.recipients, isEmailAddress) &&
+    isOptional(value.bcc, isAddressList) &&
     isBoundedString(value.subject, EMAIL_LIMITS.subject) &&
     isBoundedString(value.text, EMAIL_LIMITS.text) &&
     isNullable(value.replyTo, isEmailMessageRef) &&

@@ -1,4 +1,4 @@
-import { SCREEN_ASK_MAX_BYTES } from "@openbot/contracts/ipc";
+import { SCREEN_ASK_MAX_PIXELS, type ScreenAskImage } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect } from "effect";
@@ -15,7 +15,6 @@ import type { PortalScreenshotRefused, PortalScreenshotUnavailable } from "./lin
 const logger = createOpenBotLogger("screen-capture");
 
 const MAX_CAPTURE_PIXELS = 4_194_304;
-const MAX_SELECTION_PIXELS = 4096 * 2160;
 const MAX_LISTED_WINDOWS = 100;
 const WINDOW_THUMBNAIL_SIZE = { width: 1920, height: 1920 };
 const PORTAL_SCALE_TOLERANCE = 0.01;
@@ -26,6 +25,7 @@ export interface CaptureImage {
   crop(rectangle: ScreenCaptureRectangle): CaptureImage;
   resize(options: { width: number; height: number; quality: "good" }): CaptureImage;
   toPNG(): Uint8Array;
+  toBitmap(): Uint8Array;
 }
 
 interface CaptureSource {
@@ -52,6 +52,7 @@ export interface ScreenCapturerOptions {
     thumbnailSize: { width: number; height: number };
   }) => Promise<CaptureSource[]>;
   desktopScreenshot?: () => Effect.Effect<CaptureImage, PortalScreenshotUnavailable | PortalScreenshotRefused>;
+  displayImage?: (display: CaptureDisplay) => CaptureImage | undefined;
 }
 
 function failure(reason: string) {
@@ -121,11 +122,11 @@ function desktopCrop(
   return width > 0 && height > 0 ? { x, y, width, height } : undefined;
 }
 
-function bounded(image: CaptureImage): CaptureImage {
+function bounded(image: CaptureImage, maxPixels = MAX_CAPTURE_PIXELS): CaptureImage {
   const size = image.getSize();
   const area = size.width * size.height;
-  if (area <= MAX_CAPTURE_PIXELS) return image;
-  const scale = Math.sqrt(MAX_CAPTURE_PIXELS / area);
+  if (area <= maxPixels) return image;
+  const scale = Math.sqrt(maxPixels / area);
   return image.resize({
     width: Math.max(1, Math.floor(size.width * scale)),
     height: Math.max(1, Math.floor(size.height * scale)),
@@ -189,7 +190,6 @@ export class ScreenCapturer implements ScreenCaptureHost {
   readonly capture = Effect.fn("ScreenCapturer.capture")(function* (
     this: ScreenCapturer,
     request: ScreenCaptureRequest,
-    output: "attachment" | "selection" = "attachment",
   ): Effect.fn.Return<ScreenCaptureImage, ScreenCaptureFailed> {
     yield* this.#requirePermission(true);
     const displays = this.#options.displays();
@@ -215,8 +215,8 @@ export class ScreenCapturer implements ScreenCaptureHost {
         ),
       );
     }
-    const { image, name } = yield* this.#displayImage(display, displays);
-    if (request.target !== "region") return yield* this.#encode(Effect.succeed(image), name, output);
+    const { image, name } = yield* this.#displayImage(display, displays, false);
+    if (request.target !== "region") return yield* this.#encode(Effect.succeed(image), name);
     const pixels = regionPixels(display, image.getSize(), request.region);
     return yield* this.#encode(
       Effect.try({
@@ -227,17 +227,51 @@ export class ScreenCapturer implements ScreenCaptureHost {
     );
   });
 
+  readonly captureBitmap = Effect.fn("ScreenCapturer.captureBitmap")(function* (
+    this: ScreenCapturer,
+    displayId: string,
+  ): Effect.fn.Return<ScreenAskImage, ScreenCaptureFailed> {
+    yield* this.#requirePermission(true);
+    const displays = this.#options.displays();
+    const display = displays.find(({ id }) => String(id) === displayId);
+    if (!display) return yield* failure(sourceText("error.agent.screenCaptureDisplayMissing"));
+    const { image } = yield* this.#displayImage(display, displays, true);
+    return yield* Effect.try({
+      try: (): ScreenAskImage => {
+        const result = bounded(image, SCREEN_ASK_MAX_PIXELS);
+        const { width, height } = result.getSize();
+        return { bgra: result.toBitmap(), width, height };
+      },
+      catch: captureFailed("bitmap"),
+    });
+  });
+
   readonly #displayImage = Effect.fn("ScreenCapturer.displayImage")(function* (
     this: ScreenCapturer,
     display: CaptureDisplay,
     displays: CaptureDisplay[],
+    allowDirect: boolean,
   ) {
+    const direct = allowDirect ? this.#directImage(display) : undefined;
+    if (direct) return { image: direct, name: display.label || String(display.id) };
     const desktop = yield* this.#desktopImage(display, displays);
     if (desktop && desktop !== "refused") return { image: desktop, name: display.label || String(display.id) };
     const sourceImage = this.#sourceImage(display, displays.length);
     if (desktop !== "refused") return yield* sourceImage;
     return yield* sourceImage.pipe(Effect.mapError(() => failure(sourceText("error.agent.screenCaptureDenied"))));
   });
+
+  #directImage(display: CaptureDisplay): CaptureImage | undefined {
+    const { displayImage } = this.#options;
+    if (!displayImage) return undefined;
+    try {
+      const image = displayImage(display);
+      return image && !image.isEmpty() ? image : undefined;
+    } catch (error) {
+      logger.warn("A direct display capture failed.", { cause: toLogValue(error) });
+      return undefined;
+    }
+  }
 
   readonly #sourceImage = Effect.fn("ScreenCapturer.sourceImage")(function* (
     this: ScreenCapturer,
@@ -344,22 +378,11 @@ export class ScreenCapturer implements ScreenCaptureHost {
     );
   }
 
-  #encode(
-    image: Effect.Effect<CaptureImage, ScreenCaptureFailed>,
-    sourceName: string,
-    output: "attachment" | "selection" = "attachment",
-  ) {
+  #encode(image: Effect.Effect<CaptureImage, ScreenCaptureFailed>, sourceName: string) {
     return image.pipe(
       Effect.flatMap((captured) =>
         Effect.try({
           try: (): ScreenCaptureImage => {
-            if (output === "selection") {
-              const { width, height } = captured.getSize();
-              if (width * height <= MAX_SELECTION_PIXELS) {
-                const png = captured.toPNG();
-                if (png.byteLength <= SCREEN_ASK_MAX_BYTES) return { png, width, height, sourceName };
-              }
-            }
             const result = bounded(captured);
             const size = result.getSize();
             return { png: result.toPNG(), width: size.width, height: size.height, sourceName };

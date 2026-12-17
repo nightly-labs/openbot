@@ -231,6 +231,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "Sekret podpisu, ukryty",
   "mobile.agent.webhook.secretOnce": "Skopiuj ten sekret teraz. Nie zostanie pokazany ponownie.",
   "mobile.agent.webhook.copySecret": "Kopiuj sekret",
+  "mobile.agent.webhook.secretUrl": "URL z sekretem",
+  "mobile.agent.webhook.copySecretUrl": "Kopiuj URL z sekretem",
+  "mobile.agent.webhook.secretUrlHint":
+    "Podaj ten adres URL nadawcy, który nie może utworzyć podpisu OpenBot, np. Tally lub Gumroad. Przyjmuje on dowolną treść JSON lub treść formularza.",
   "mobile.agent.webhook.copyFailed": "Nie udało się skopiować. Spróbuj ponownie.",
   "mobile.agent.webhook.rotate": "Wygeneruj nowy sekret podpisu",
   "mobile.agent.webhook.events": "Zdarzenia",
@@ -338,6 +342,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "Zaktualizuj OpenBot, aby używać {name}",
   "mobile.agent.runtime.hostDefault": "Domyślne hosta",
   "mobile.agent.runtime.provider": "Dostawca",
+  "mobile.agent.runtime.customProvider": "Własny",
   "mobile.agent.runtime.account": "Konto",
   "mobile.agent.runtime.accountNumbered": "Konto {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "Klucz API {number}",
@@ -862,8 +867,6 @@ export const messages = {
   "mobile.agent.instructionsFile.readFailed": "Nie udało się odczytać pliku instrukcji.",
   "mobile.agent.instructionsFile.loading": "Wczytywanie pliku instrukcji…",
   "mobile.agent.instructionsFile.unsupported": "Ten host nie może edytować pliku instrukcji ze zdalnego urządzenia.",
-  "mobile.agent.edit.offlineBody":
-    "Możesz wprowadzać zmiany, gdy serwer się połączy. Twoje zmiany zostaną, dopóki nie zamkniesz tego okna.",
   "mobile.agent.runtime.modelsFailed": "Nie udało się wczytać modeli.",
   "mobile.agent.record.changeFailedTitle": "Nie udało się zmienić rutyny",
   "mobile.agent.record.resultDestination.saveFailedTitle": "Nie udało się zmienić miejsca odpowiedzi",

@@ -230,6 +230,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "Segredo de assinatura, oculto",
   "mobile.agent.webhook.secretOnce": "Copie este segredo agora. Ele não será mostrado de novo.",
   "mobile.agent.webhook.copySecret": "Copiar segredo",
+  "mobile.agent.webhook.secretUrl": "URL com segredo",
+  "mobile.agent.webhook.copySecretUrl": "Copiar URL com segredo",
+  "mobile.agent.webhook.secretUrlHint":
+    "Dê esta URL a um remetente que não pode criar a assinatura do OpenBot, como o Tally ou o Gumroad. Ela aceita qualquer corpo JSON ou um corpo de formulário.",
   "mobile.agent.webhook.copyFailed": "Não foi possível copiar. Tente de novo.",
   "mobile.agent.webhook.rotate": "Regenerar segredo de assinatura",
   "mobile.agent.webhook.events": "Eventos",
@@ -327,6 +331,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "Atualize o OpenBot para usar {name}",
   "mobile.agent.runtime.hostDefault": "Padrão do anfitrião",
   "mobile.agent.runtime.provider": "Provedor",
+  "mobile.agent.runtime.customProvider": "Customizado",
   "mobile.agent.runtime.account": "Conta",
   "mobile.agent.runtime.accountNumbered": "Conta {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "Chave de API {number}",
@@ -815,8 +820,6 @@ export const messages = {
   "mobile.agent.instructionsFile.loading": "Carregando o arquivo de instruções…",
   "mobile.agent.instructionsFile.unsupported":
     "Este host não pode editar o arquivo de instruções a partir de um dispositivo remoto.",
-  "mobile.agent.edit.offlineBody":
-    "Você pode fazer alterações quando o servidor se conectar. Suas edições ficam até você fechar esta janela.",
   "mobile.agent.runtime.modelsFailed": "Não foi possível carregar os modelos.",
   "mobile.agent.record.changeFailedTitle": "Não foi possível alterar a rotina",
   "mobile.agent.record.resultDestination.saveFailedTitle": "Não foi possível alterar para onde vão as respostas",

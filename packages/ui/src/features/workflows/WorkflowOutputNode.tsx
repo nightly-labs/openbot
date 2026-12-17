@@ -1,15 +1,14 @@
-import type { AppTextKey, AppTranslate } from "@openbot/i18n";
-import { Bell, Button, CircleCheck, FileText, Hash, Play, Send, Skeleton } from "@openbot/ui";
+import type { AppTextKey } from "@openbot/i18n";
+import { Button, CircleCheck, Play, Send, Skeleton } from "@openbot/ui";
 import { Show, untrack } from "solid-js";
 import { useText } from "../../text";
 import { AnswerProblems } from "./workflow-answer-parts";
 import { resultValue, useBoard, type WfnPortType } from "./workflow-board";
-import { DISCORD_OUTPUT_DEFAULTS, DiscordIcon, DiscordOutputRows } from "./workflow-discord-parts";
-import { EmailIcon, EmailOutputRows, emailOutputDefaults } from "./workflow-email-parts";
-import { GITHUB_OUTPUT_DEFAULTS, GitHubIcon, GitHubOutputRows, useGitHubOutputReady } from "./workflow-github-parts";
+import { DiscordOutputRows } from "./workflow-discord-parts";
+import { EmailOutputRows, emailOutputDefaults } from "./workflow-email-parts";
+import { GitHubOutputRows, useGitHubOutputReady } from "./workflow-github-parts";
 import { NameField } from "./workflow-name-field";
 import {
-  type Choice,
   FailureAlert,
   Field,
   NodeShell,
@@ -21,52 +20,17 @@ import {
   useStepRun,
   useTextField,
 } from "./workflow-node-parts";
+import {
+  HOST_TARGETS,
+  OUTPUT_CHOICES,
+  type OutputTarget,
+  outputOffered,
+  TARGET_DEFAULTS,
+  TARGET_TYPES,
+} from "./workflow-node-types";
 import { InputRow, OutputChannelRow, SettingRow, SettingRows, SettingsFoot, StaticRow } from "./workflow-setting-rows";
-import { SLACK_OUTPUT_DEFAULTS, SlackIcon, SlackOutputRows } from "./workflow-slack-parts";
-import { TELEGRAM_OUTPUT_DEFAULTS, TelegramIcon, TelegramOutputRows } from "./workflow-telegram-parts";
-
-type OutputTarget =
-  | "channel"
-  | "file"
-  | "notify"
-  | "github"
-  | "discord"
-  | "telegram"
-  | "slack"
-  | "email"
-  | "chat-channel";
-
-const TARGETS = (t: AppTranslate): readonly Choice<OutputTarget>[] => [
-  { value: "channel", label: t("workflow.node.place.channel"), icon: () => <Hash aria-hidden="true" /> },
-  { value: "file", label: t("workflow.output.target.file"), icon: () => <FileText aria-hidden="true" /> },
-  { value: "notify", label: t("workflow.output.target.notify"), icon: () => <Bell aria-hidden="true" /> },
-  { value: "github", label: t("workflow.output.target.github"), icon: () => <GitHubIcon /> },
-  { value: "discord", label: t("workflow.output.target.discord"), icon: () => <DiscordIcon /> },
-  { value: "telegram", label: t("workflow.output.target.telegram"), icon: () => <TelegramIcon /> },
-  { value: "slack", label: t("workflow.output.target.slack"), icon: () => <SlackIcon /> },
-  { value: "email", label: t("workflow.output.target.email"), icon: () => <EmailIcon /> },
-];
-
-const TARGET_TYPES: readonly OutputTarget[] = [
-  "channel",
-  "file",
-  "notify",
-  "github",
-  "discord",
-  "telegram",
-  "slack",
-  "email",
-  "chat-channel",
-];
-
-const HOST_TARGETS: readonly OutputTarget[] = ["github", "discord", "telegram", "slack", "email"];
-
-const TARGET_DEFAULTS: Partial<Record<OutputTarget, Record<string, string>>> = {
-  github: GITHUB_OUTPUT_DEFAULTS,
-  discord: DISCORD_OUTPUT_DEFAULTS,
-  telegram: TELEGRAM_OUTPUT_DEFAULTS,
-  slack: SLACK_OUTPUT_DEFAULTS,
-};
+import { SlackOutputRows } from "./workflow-slack-parts";
+import { TelegramOutputRows } from "./workflow-telegram-parts";
 
 const TEXT_ACTIONS: ReadonlySet<string> = new Set([
   "comment",
@@ -117,12 +81,8 @@ export function OutputNode(props: {
     if (!defaults || (board.field(props.id, "action") !== undefined && !fromOther)) return setTarget(value);
     board.setFields(props.id, { target: value, ...defaults });
   };
-  const offered = (value: OutputTarget) => {
-    const outputs = board.features()?.outputs;
-    if (value === target()) return true;
-    if (value === "channel" && (isChannel() || outputs?.includes("chat-channel"))) return true;
-    return HOST_TARGETS.includes(value) ? outputs?.includes(value) === true : (outputs?.includes(value) ?? true);
-  };
+  const offered = (value: OutputTarget) =>
+    value === target() || (value === "channel" && isChannel()) || outputOffered(value, board.features()?.outputs);
   const [path, setPath] = useTextField(
     () => props.id,
     "path",
@@ -180,7 +140,10 @@ export function OutputNode(props: {
           <SettingRow
             name={t("workflow.output.sendTo")}
             value={isChannel() ? "channel" : target()}
-            choices={TARGETS(t).filter((choice) => offered(choice.value))}
+            choices={OUTPUT_CHOICES.filter((choice) => offered(choice.value)).map((choice) => ({
+              ...choice,
+              label: t(choice.label),
+            }))}
             disabled={locked()}
             onChange={chooseTarget}
           />

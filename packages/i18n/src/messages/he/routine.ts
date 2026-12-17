@@ -238,6 +238,9 @@ export const messages = {
   "routine.calendar.loadFailed": "לא ניתן לטעון את השגרות.",
   "routine.calendar.tomorrowAt": "מחר ב-{time}",
   "routine.calendar.entryMeta": "{when} · {schedule} · {status}",
+  "routine.calendar.workflowRunLabel": "תהליך העבודה {name}, {time}, {status}",
+  "routine.calendar.openWorkflow": "פתיחת תהליך העבודה {name}",
+  "routine.calendar.workflowEntryMeta": "תהליך עבודה · {when} · {schedule} · {status}",
   "routine.calendar.openAgent": "פתיחת {name}",
   "routine.calendar.completed": "הושלמה",
   "routine.calendar.new": "שגרה חדשה",
@@ -321,6 +324,10 @@ export const messages = {
   "routine.webhook.secretWarning": "יש להעתיק את הסוד עכשיו. הוא לא יוצג שוב.",
   "routine.webhook.secretHidden": "מוסתר",
   "routine.webhook.copySecret": "העתקת הסוד",
+  "routine.webhook.secretUrl": "כתובת עם הסוד",
+  "routine.webhook.copySecretUrl": "העתקת הכתובת עם הסוד",
+  "routine.webhook.secretUrlHint":
+    "יש לתת את הכתובת הזו לשולח שאינו יכול ליצור את חתימת OpenBot, כמו Tally או Gumroad. היא מקבלת כל גוף JSON או גוף טופס.",
   "routine.webhook.regenerateSecret": "יצירה מחדש של סוד החתימה",
   "routine.webhook.regenerateTitle": "ליצור מחדש את סוד החתימה?",
   "routine.webhook.regenerateDescription":

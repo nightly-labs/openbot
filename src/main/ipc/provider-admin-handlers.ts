@@ -38,6 +38,13 @@ import {
   CUSTOM_PROVIDER_HARNESS_ROUTES,
 } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
 import {
+  CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY,
+  CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES,
+  customProviderModelSettingsBody,
+  decodeCustomProviderModelSettingsResult,
+  decodeCustomProviderModelSettingsSummaries,
+} from "@openbot/contracts/team-protocol/custom-provider-model-settings-v1";
+import {
   decodeLiveVoiceAccount,
   LIVE_VOICE_ACCOUNT_CAPABILITY,
   LIVE_VOICE_ACCOUNT_ROUTES,
@@ -380,7 +387,12 @@ export function providerAdminIpcHandlers({
     if (running) await Effect.runPromise(Fiber.interrupt(running.fiber));
   }
 
+  function sendsModelSettings(serverId: string): boolean {
+    return remoteServers.supportsCapability(serverId, CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY);
+  }
+
   function customRoutes(serverId: string) {
+    if (sendsModelSettings(serverId)) return CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES;
     if (remoteServers.supportsCapability(serverId, CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY))
       return CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES;
     if (remoteServers.supportsCapability(serverId, CUSTOM_PROVIDER_EDIT_CAPABILITY)) return CUSTOM_PROVIDER_EDIT_ROUTES;
@@ -666,11 +678,28 @@ export function providerAdminIpcHandlers({
       }),
       listCustomProviders: scopedQueryHandler({
         local: () => customProviders.list(),
-        remote: (serverId) => remote(serverId, customRoutes(serverId).customList, {}, decodeCustomProviderSummaries),
+        remote: (serverId) =>
+          remote(
+            serverId,
+            customRoutes(serverId).customList,
+            {},
+            sendsModelSettings(serverId) ? decodeCustomProviderModelSettingsSummaries : decodeCustomProviderSummaries,
+          ),
       }),
       saveCustomProvider: scopedHandler(parseSaveCustomProvider, {
         local: (input) => runCauseEffect(customProviders.save(input)),
         remote: (input, serverId) => {
+          if (sendsModelSettings(serverId))
+            return remote(
+              serverId,
+              CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customSave,
+              {
+                ...input,
+                models: input.models.map(customProviderModelSettingsBody),
+                harness: input.harness ?? DEFAULT_CUSTOM_PROVIDER_HARNESS,
+              },
+              decodeCustomProviderModelSettingsResult,
+            );
           const routes = customRoutes(serverId);
           const body =
             routes === CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES
@@ -682,6 +711,21 @@ export function providerAdminIpcHandlers({
       updateCustomProvider: scopedHandler(parseUpdateCustomProvider, {
         local: (input) => runCauseEffect(customProviders.update(input)),
         remote: (input, serverId) => {
+          if (sendsModelSettings(serverId))
+            return remote(
+              serverId,
+              CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customUpdate,
+              {
+                id: input.id,
+                name: input.name,
+                baseUrl: input.baseUrl,
+                models: input.models.map(customProviderModelSettingsBody),
+                ...(input.apiKey !== undefined ? { apiKey: input.apiKey } : {}),
+                ...(input.headers !== undefined ? { headers: input.headers } : {}),
+                ...(input.harness !== undefined ? { harness: input.harness } : {}),
+              },
+              decodeCustomProviderModelSettingsResult,
+            );
           if (!remoteServers.supportsCapability(serverId, CUSTOM_PROVIDER_EDIT_CAPABILITY))
             throw new Error(sourceText("error.provider.localOnly"));
           const body = {
@@ -708,7 +752,12 @@ export function providerAdminIpcHandlers({
       deleteCustomProvider: scopedHandler(parseDeleteCustomProvider, {
         local: ({ id }) => runCauseEffect(customProviders.remove(id)),
         remote: (input, serverId) =>
-          remote(serverId, customRoutes(serverId).customDelete, input, decodeCustomProviderResult),
+          remote(
+            serverId,
+            customRoutes(serverId).customDelete,
+            input,
+            sendsModelSettings(serverId) ? decodeCustomProviderModelSettingsResult : decodeCustomProviderResult,
+          ),
       }),
     },
   };

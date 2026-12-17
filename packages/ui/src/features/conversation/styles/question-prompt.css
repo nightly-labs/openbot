@@ -8,6 +8,10 @@
   padding-inline-start: calc(var(--message-author-column) + var(--openbot-space-2));
 }
 
+.question-prompt-slot:has(> *) {
+  padding-top: var(--openbot-chat-entry-gap);
+}
+
 .question-prompt-with-author:has(> *) {
   padding-block: var(--openbot-chat-entry-gap);
 }
