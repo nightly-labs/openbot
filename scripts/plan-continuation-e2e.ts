@@ -826,6 +826,8 @@ try {
       "Send me the log. Now I'll check it.",
       "Tell me which format you prefer. I'll check the logs now.",
       "Name resolution failed. I'll fix it.",
+      "Give me a moment. I'll check it.",
+      "Give me a sec — I'll look into it.",
     ];
     for (const answer of answers) {
       const mark = loggedTurns().length;
