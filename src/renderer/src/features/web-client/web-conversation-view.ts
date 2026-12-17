@@ -113,11 +113,8 @@ export function createWebConversationView(options: {
   });
   const convertedMessages = createMemo(() => {
     const converted = rows();
-    return toAgentMessages(
-      storedMessages(),
-      workspace.state.selectedId ?? undefined,
-      (message, index) => converted[index]?.() ?? row(message),
-    );
+    const convert = (message: ConversationMessage, index: number) => converted[index]?.() ?? row(message);
+    return toAgentMessages(storedMessages(), workspace.state.selectedId ?? undefined, convert, convert);
   });
   const messages = createProjection<AgentMessage[]>(() => convertedMessages(), [], { key: "id" });
   const promptUiBlock = createMemo(() => {
