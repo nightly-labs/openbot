@@ -3923,6 +3923,7 @@ export async function createApplicationServices({
     service,
     {
       library: () => skills.requireLocalLibrary(),
+      installedRevision: (agentId, skillId) => skills.installedRevision(agentId, skillId),
       installLocal: (input) => skills.installLocal(input),
     },
     () => host.channelActor(),
@@ -3945,14 +3946,22 @@ export async function createApplicationServices({
       listMcpServers: () => service.listMcpServers(),
       saveMcpServer: (config) => service.saveMcpServer({ config }),
     },
-    { library: () => skills.requireLocalLibrary(), installLocal: (input) => skills.installLocal(input) },
+    {
+      library: () => skills.requireLocalLibrary(),
+      installedRevision: (agentId, skillId) => skills.installedRevision(agentId, skillId),
+      installLocal: (input) => skills.installLocal(input),
+    },
     join(app.getPath("userData"), HERMES_IMPORT_LINKS_FILE),
     () => serverTimezone.effective(),
   );
   const instanceTransfer = new InstanceTransferService({
     agents: service,
     userDataPath: workspaceData,
-    skills: { library: () => skills.requireLocalLibrary(), installLocal: (input) => skills.installLocal(input) },
+    skills: {
+      library: () => skills.requireLocalLibrary(),
+      installedRevision: (agentId, skillId) => skills.installedRevision(agentId, skillId),
+      installLocal: (input) => skills.installLocal(input),
+    },
     sharedRoot: store.sharedRoot,
     channelActor: () => host.channelActor(),
     webhookRoutines: {

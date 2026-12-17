@@ -6,7 +6,7 @@ import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Schema } from "effect";
 import { strFromU8, unzipSync, type Zippable, zipSync } from "fflate";
-import { parse as parseYaml } from "yaml";
+import { parseDocument, parse as parseYaml } from "yaml";
 import { causeHelpers } from "../backend/effect-boundary";
 
 export const SKILL_FRONTMATTER = /^---\s*\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u;
@@ -168,6 +168,65 @@ export function isUnsafeArchivePath(name: string): boolean {
     /private.*key/iu.test(file) ||
     /\.(?:zip|tar|tgz|gz|7z|rar)$/iu.test(file)
   );
+}
+
+export function sameSkillFiles(a: Record<string, Uint8Array>, b: Record<string, Uint8Array>): boolean {
+  const names = Object.keys(a);
+  if (names.length !== Object.keys(b).length) return false;
+  return names.every((name) => {
+    const other = b[name];
+    return other !== undefined && Buffer.from(a[name] ?? []).equals(Buffer.from(other));
+  });
+}
+
+function skillMarkdownName(skillFile: Uint8Array | undefined): string {
+  const text = new TextDecoder("utf-8", { fatal: true }).decode(skillFile);
+  return String(parseDocument(text.match(SKILL_FRONTMATTER)?.[1] ?? "").get("name")).trim();
+}
+
+function withSkillMarkdownName(skillFile: Uint8Array | undefined, name: string): Uint8Array {
+  const text = new TextDecoder("utf-8", { fatal: true }).decode(skillFile);
+  const match = text.match(SKILL_FRONTMATTER);
+  const frontmatter = parseDocument(match?.[1] ?? "");
+  frontmatter.set("name", name);
+  return new TextEncoder().encode(
+    `---\n${frontmatter.toString({ lineWidth: 0 })}---\n${text.slice(match?.[0].length ?? 0)}`,
+  );
+}
+
+function numberedSkillName(name: string, number: number): string {
+  return `${name.slice(0, 56).trimEnd()} ${number}`;
+}
+
+export function numberedSkillBundle(bytes: Uint8Array, number: number): Uint8Array {
+  const { files, executable } = readSkillArchive(bytes);
+  const from = inspectArchive(bytes).slug;
+  const skillFile = withSkillMarkdownName(
+    files["SKILL.md"],
+    numberedSkillName(skillMarkdownName(files["SKILL.md"]), number),
+  );
+  const to = inspectArchive(zipSync({ "SKILL.md": skillFile })).slug;
+  const children = new Set(
+    Object.keys(files).flatMap((path) => {
+      const child = /^skills\/([^/]+)\/SKILL\.md$/u.exec(path)?.[1];
+      return child?.startsWith(`${from}-`) ? [child] : [];
+    }),
+  );
+  const renamed: Record<string, Uint8Array> = {};
+  const renamedExecutable = new Set<string>();
+  for (const [path, data] of Object.entries(files)) {
+    const [root, child = "", ...rest] = path.split("/");
+    const folder = root === "skills" && children.has(child) ? `${to}${child.slice(from.length)}` : null;
+    const target = folder ? ["skills", folder, ...rest].join("/") : path;
+    renamed[target] =
+      path === "SKILL.md"
+        ? skillFile
+        : folder && rest.join("/") === "SKILL.md" && skillMarkdownName(data) === child
+          ? withSkillMarkdownName(data, folder)
+          : data;
+    if (executable.has(path)) renamedExecutable.add(target);
+  }
+  return zipSync(skillZippable(renamed, renamedExecutable), { level: 6 });
 }
 
 export function isSkillSlugOfName(slug: string, name: string): boolean {
