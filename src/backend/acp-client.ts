@@ -348,6 +348,7 @@ interface AcpTurn {
   showedPlanOrCompaction: boolean;
   compactionRequested?: true;
   contextCompacted?: true;
+  nothingToCompact?: true;
   interruptedAnswer: string | null;
   providerError: string | null;
   signInLost: boolean;
@@ -3247,7 +3248,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         if (thread.activeTurn !== turn || turn.completing) return;
       }
       if (turn.compactionRequested && !turn.contextCompacted && !turn.stopped) {
-        yield* this.#completeTurn(thread, turn, "failed", null);
+        yield* this.#completeTurn(thread, turn, turn.nothingToCompact ? "completed" : "failed", null);
         return;
       }
       const emptyAnswerFailure =
@@ -3956,6 +3957,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       this.#compacted(thread, compactionId);
       return;
     }
+    if (thread.activeTurn?.compactionRequested && this.#flavor.compactionNoOp?.(update))
+      thread.activeTurn.nothingToCompact = true;
     const turn = thread.activeTurn ?? this.#catchOwnReply(thread, update);
     if (!turn || turn.completing) return;
     const step = turn.awaitingCommands ? ownReplyStep(update) : null;
@@ -5373,6 +5376,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       ...(unreadSteers.length > 0 ? { unreadSteers } : {}),
       ...(turn.refusedTool ? { refusedTool: true } : {}),
       ...(turn.quietStop ? { quietStop: true } : {}),
+      ...(turn.nothingToCompact && !turn.contextCompacted ? { nothingToCompact: true } : {}),
     };
     const append = thread.keepsHistory ? this.options.history?.append : undefined;
     if (append) {

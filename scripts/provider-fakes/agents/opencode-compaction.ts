@@ -15,8 +15,16 @@ const setup = (sessionId: string | undefined) => ({
   models: { availableModels: [{ modelId: MODEL, name: "Big Pickle" }], currentModelId: MODEL },
 });
 const failing = new Set<string>();
+const nothingToCompact = new Set<string>();
+const small = new Set<string>();
 let sessions = 0;
 let compactions = 0;
+
+function compactionError(sessionId: string) {
+  if (nothingToCompact.has(sessionId)) return { type: "compaction.unavailable", message: "Nothing to compact yet" };
+  if (failing.has(sessionId)) return { type: "compaction.failed", message: "The summary failed." };
+  return null;
+}
 
 serveFakeAcpAgent({
   initialize: (request, peer) =>
@@ -38,29 +46,32 @@ serveFakeAcpAgent({
     const first = blocks[0]?.text ?? "";
     if (first.startsWith("/compact")) {
       compactions += 1;
-      const failed = failing.has(sessionId);
-      logEntry({ event: "compact", sessionId, blocks: blocks.length, text: first, failed });
+      const error = compactionError(sessionId);
+      logEntry({ event: "compact", sessionId, blocks: blocks.length, text: first, failed: error !== null });
       peer.update(sessionId, {
         sessionUpdate: "session_info_update",
         _meta: {
           "opencode/compaction": {
-            status: failed ? "failed" : "completed",
+            status: error ? "failed" : "completed",
             messageId: `msg-compaction-${compactions}`,
             reason: "manual",
-            ...(failed ? { error: { type: "compaction.failed", message: "The summary failed." } } : {}),
+            ...(error ? { error } : {}),
           },
         },
       });
-      if (!failed)
+      if (!error)
         peer.update(sessionId, { sessionUpdate: "usage_update", used: COMPACTED_TOKENS, size: WINDOW_TOKENS });
       peer.reply(request, { stopReason: "end_turn" });
       return;
     }
     const text = blocks.map((block) => block.text ?? "").join(" ");
     if (text.includes("Fail first.")) failing.add(sessionId);
+    if (text.includes("Already compact.") || text.includes("Too small.")) nothingToCompact.add(sessionId);
+    if (text.includes("Already compact.")) small.add(sessionId);
     logEntry({ event: "prompt", sessionId, text: text.slice(-120) });
     peer.say(sessionId, "Done.");
-    peer.update(sessionId, { sessionUpdate: "usage_update", used: FULL_TOKENS, size: WINDOW_TOKENS });
+    const used = small.has(sessionId) ? COMPACTED_TOKENS : FULL_TOKENS;
+    peer.update(sessionId, { sessionUpdate: "usage_update", used, size: WINDOW_TOKENS });
     peer.reply(request, { stopReason: "end_turn" });
   },
 });

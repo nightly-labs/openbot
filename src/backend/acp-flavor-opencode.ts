@@ -32,11 +32,29 @@ function isOpenCodeTimeoutRetry(update: SessionUpdate): boolean {
   return isRecord(retry) && isRecord(retry.error) && /\btimed out\b/iu.test(String(retry.error.message ?? ""));
 }
 
-function openCodeFinishedCompaction(update: SessionUpdate): string | null {
+interface OpenCodeCompactionMarker {
+  readonly status?: unknown;
+  readonly messageId?: unknown;
+  readonly error?: unknown;
+}
+
+function openCodeCompaction(update: SessionUpdate): OpenCodeCompactionMarker | null {
   if (update.sessionUpdate !== "session_info_update" || !isRecord(update._meta)) return null;
   const compaction = update._meta["opencode/compaction"];
-  if (!isRecord(compaction) || compaction.status !== "completed") return null;
+  return isRecord(compaction) ? compaction : null;
+}
+
+function openCodeFinishedCompaction(update: SessionUpdate): string | null {
+  const compaction = openCodeCompaction(update);
+  if (compaction?.status !== "completed") return null;
   return typeof compaction.messageId === "string" && compaction.messageId ? compaction.messageId : null;
+}
+
+function isOpenCodeCompactionNoOp(update: SessionUpdate): boolean {
+  const compaction = openCodeCompaction(update);
+  return (
+    compaction?.status === "failed" && isRecord(compaction.error) && compaction.error.type === "compaction.unavailable"
+  );
 }
 
 function isOpenCodeAttemptRetry(update: SessionUpdate): boolean {
@@ -410,6 +428,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   retryUpdate: openCodeRetryUpdate,
   attemptRetry: isOpenCodeAttemptRetry,
   finishedCompaction: openCodeFinishedCompaction,
+  compactionNoOp: isOpenCodeCompactionNoOp,
   messagePerId: true,
   mcpServersPerDirectory: true,
   mcpConnectLimitMs: 30_000,

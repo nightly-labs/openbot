@@ -849,18 +849,29 @@ export class ContextCompaction {
     if (!enabled) this.#background.dropAll();
   }
 
-  finish(agentId: string, threadId: string, status: string): void {
+  finish(agentId: string, threadId: string, status: string, nothingToCompact = false): void {
     const budget = this.#budgets.get(threadId);
-    if (budget && status === "completed") budget.failedCompactions = 0;
-    if (budget && status !== "completed") {
+    const noOp = nothingToCompact && status === "completed";
+    const usedShare = budget && budget.contextWindow > 1 ? budget.usedTokens / budget.compactionWindow : null;
+    const alreadyCompact = noOp && usedShare !== null && usedShare < CONTEXT_COMPACTION_THRESHOLD;
+    const tooFull = noOp && usedShare !== null && !alreadyCompact;
+    const outcome = alreadyCompact || !noOp ? status : "failed";
+    if (budget && outcome === "completed") budget.failedCompactions = 0;
+    if (budget && outcome !== "completed") {
       budget.lastCompactedTokens = budget.usedTokens;
       if (budget.phase !== "stopping") {
-        logger.warn("A compaction turn did not complete.", { status });
-        this.#emitError("context_compaction_failed", sourceText("error.backend.contextCompactionFailed"), agentId);
+        logger.warn("A compaction turn did not complete.", { status, nothingToCompact: noOp });
+        const message = tooFull ? "error.provider.opencodeContextTooSmall" : "error.backend.contextCompactionFailed";
+        this.#emitError("context_compaction_failed", sourceText(message), agentId);
         this.#countFailure(threadId, agentId);
       }
     }
-    this.observeCompaction(threadId, status === "completed" ? "completed" : "failed");
+    if (alreadyCompact) logger.info("The provider had nothing to compact, so the chat is already compact.");
+    this.observeCompaction(
+      threadId,
+      outcome === "completed" ? "completed" : "failed",
+      alreadyCompact ? "none" : "context",
+    );
     this.#release(agentId, threadId);
     this.#scheduleDrain(agentId);
   }
