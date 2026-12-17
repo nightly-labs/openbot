@@ -93,6 +93,14 @@ export const messages = {
   "error.import.transferSkillLimit":
     "{name}: в файле только первые {limit} из {total} навыков, потому что у агента может быть не больше {limit} навыков.",
   "error.import.transferFilesGone": "Файлы ({number}) были удалены во время экспорта, поэтому их нет в файле.",
+  "error.import.transferFileBusy":
+    "Другая программа использует «{item}», поэтому экспорт не может это прочитать. Закройте эту программу и повторите попытку.",
+  "error.import.transferFileNoAccess":
+    "У OpenBot нет разрешения на чтение «{item}». Измените разрешения и повторите попытку.",
+  "error.import.transferFilePathLong":
+    "Путь к «{item}» слишком длинный, поэтому экспорт не может это прочитать. Переместите или переименуйте этот элемент, чтобы сократить путь, и повторите попытку.",
+  "error.import.transferFileUnreadable":
+    "Экспорт не может прочитать «{item}». Закройте программы, которые это используют, или переместите это из папки и повторите попытку.",
   "error.import.transferProviderKey": "{name}: снова введите API-ключ в настройках.",
   "error.import.transferAgentEnv": "{name}: снова введите значения {names} в настройках.",
   "error.import.transferMcpValues":

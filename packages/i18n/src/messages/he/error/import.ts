@@ -93,6 +93,13 @@ export const messages = {
   "error.import.transferSkillLimit":
     "{name}: רק {limit} המיומנויות הראשונות מתוך {total} שלו נמצאות בקובץ, כי לסוכן יכולות להיות {limit} מיומנויות.",
   "error.import.transferFilesGone": "{number} קבצים נמחקו בזמן הייצוא, ולכן הם אינם בקובץ.",
+  "error.import.transferFileBusy":
+    "תוכנה אחרת משתמשת ב-״{item}״, ולכן הייצוא לא יכול לקרוא אותו. יש לסגור את התוכנה ולנסות שוב.",
+  "error.import.transferFileNoAccess": "ל-OpenBot אין הרשאה לקרוא את ״{item}״. יש לשנות את ההרשאות ולנסות שוב.",
+  "error.import.transferFilePathLong":
+    "הנתיב של ״{item}״ ארוך מדי, ולכן הייצוא לא יכול לקרוא אותו. יש להעביר או לשנות את השם כדי לקצר את הנתיב, ולנסות שוב.",
+  "error.import.transferFileUnreadable":
+    "הייצוא לא יכול לקרוא את ״{item}״. יש לסגור את התוכנות שמשתמשות בו או להעביר אותו מהתיקייה הזו, ולנסות שוב.",
   "error.import.transferProviderKey": "{name}: יש להזין שוב את מפתח ה-API שלו בהגדרות.",
   "error.import.transferAgentEnv": "{name}: יש להזין שוב את הערכים של {names} בהגדרות.",
   "error.import.transferMcpValues":

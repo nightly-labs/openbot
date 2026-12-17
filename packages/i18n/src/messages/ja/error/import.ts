@@ -91,6 +91,14 @@ export const messages = {
     "{name}: エージェントが持てるスキルは {limit} 個までのため、{total} 個のスキルのうち最初の {limit} 個だけがファイルに含まれています。",
   "error.import.transferFilesGone":
     "エクスポートの実行中に {number} 個のファイルが削除されたため、ファイルに含まれていません。",
+  "error.import.transferFileBusy":
+    "別のプログラムが「{item}」を使用しているため、エクスポートで読み取れません。そのプログラムを閉じてから、もう一度お試しください。",
+  "error.import.transferFileNoAccess":
+    "OpenBot には「{item}」を読み取る権限がありません。権限を変更してから、もう一度お試しください。",
+  "error.import.transferFilePathLong":
+    "「{item}」のパスが長すぎるため、エクスポートで読み取れません。移動するか名前を変更してパスを短くしてから、もう一度お試しください。",
+  "error.import.transferFileUnreadable":
+    "エクスポートで「{item}」を読み取れません。それを使用しているプログラムを閉じるか、このフォルダーの外に移動してから、もう一度お試しください。",
   "error.import.transferProviderKey": "{name}: 設定で API キーを入力し直してください。",
   "error.import.transferAgentEnv": "{name}: 設定で {names} の値を入力し直してください。",
   "error.import.transferMcpValues":

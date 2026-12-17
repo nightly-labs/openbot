@@ -88,6 +88,11 @@ export const messages = {
   "error.import.transferSkillLimit":
     "{name}: ไฟล์มีเฉพาะ {limit} สกิลแรกจากทั้งหมด {total} สกิล เนื่องจากเอเจนต์มีสกิลได้ {limit} รายการ",
   "error.import.transferFilesGone": "ไฟล์ {number} ไฟล์ถูกลบระหว่างการส่งออก จึงไม่มีอยู่ในไฟล์",
+  "error.import.transferFileBusy": "โปรแกรมอื่นกำลังใช้ “{item}” การส่งออกจึงอ่านไม่ได้ ปิดโปรแกรมนั้นแล้วลองอีกครั้ง",
+  "error.import.transferFileNoAccess": "OpenBot ไม่มีสิทธิ์อ่าน “{item}” เปลี่ยนสิทธิ์แล้วลองอีกครั้ง",
+  "error.import.transferFilePathLong":
+    "พาธของ “{item}” ยาวเกินไป การส่งออกจึงอ่านไม่ได้ ย้ายหรือเปลี่ยนชื่อเพื่อให้พาธสั้นลง แล้วลองอีกครั้ง",
+  "error.import.transferFileUnreadable": "การส่งออกอ่าน “{item}” ไม่ได้ ปิดโปรแกรมที่ใช้อยู่ หรือย้ายออกจากโฟลเดอร์นี้ แล้วลองอีกครั้ง",
   "error.import.transferProviderKey": "{name}: ป้อนคีย์ API อีกครั้งในการตั้งค่า",
   "error.import.transferAgentEnv": "{name}: ป้อนค่าของ {names} อีกครั้งในการตั้งค่า",
   "error.import.transferMcpValues":

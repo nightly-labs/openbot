@@ -89,6 +89,14 @@ export const messages = {
   "error.import.transferSkillLimit":
     "{name}: bir ajan en fazla {limit} beceriye sahip olabildiği için {total} becerisinden yalnızca ilk {limit} tanesi dosyada.",
   "error.import.transferFilesGone": "Dışa aktarma sürerken {number} dosya silindi, bu yüzden dosyada değiller.",
+  "error.import.transferFileBusy":
+    "Başka bir program “{item}” öğesini kullanıyor, bu yüzden dışa aktarma onu okuyamıyor. O programı kapatın ve yeniden deneyin.",
+  "error.import.transferFileNoAccess":
+    "OpenBot'un “{item}” öğesini okuma izni yok. İzinleri değiştirin ve yeniden deneyin.",
+  "error.import.transferFilePathLong":
+    "“{item}” yolu çok uzun, bu yüzden dışa aktarma onu okuyamıyor. Yolu kısaltmak için taşıyın veya yeniden adlandırın, sonra yeniden deneyin.",
+  "error.import.transferFileUnreadable":
+    "Dışa aktarma “{item}” öğesini okuyamıyor. Onu kullanan programları kapatın veya bu klasörün dışına taşıyın, sonra yeniden deneyin.",
   "error.import.transferProviderKey": "{name}: API anahtarını Ayarlar'da yeniden girin.",
   "error.import.transferAgentEnv": "{name}: {names} değerlerini Ayarlar'da yeniden girin.",
   "error.import.transferMcpValues":
