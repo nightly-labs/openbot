@@ -61,8 +61,8 @@ The local user, server owner and administrators can control the call.
 For a joined server, enable Meet on the development host and use a client that supports the new controls.
 The desktop app and web client show the controls in the transcript panel. The phone shows them on the call in the chat.
 They stay hidden if the host does not advertise `agent-meet-v1`. Only the host opens the Meet tab.
-An updated client or host rejects a Meet command or a join link in the main chat if Meet is unavailable.
-Older clients with older hosts can forward the request to the model. Check for the instructions before you send a link.
+When Meet is off, the host sends Meet links and `/meet` text to the model as normal chat messages.
+Check that the host has Meet enabled before you send a link. A host with Meet enabled rejects commands from clients without the capability.
 This prototype does not process calendar invitations.
 
 ## Choose the speech-to-text model
@@ -219,6 +219,8 @@ The thread keeps the original words and the change. OpenBot cannot recall a sent
 Run `bun scripts/browser-call-e2e.ts --corrections` on macOS with the local speech model.
 The test uses the OpenBot browser, a local meeting page, real audio transcription and a scripted provider.
 It does not sign in to Google or send a search to the web.
+With Meet off, it checks that local messages, queued messages and Team API requests reach the model as normal chat.
+After a restart, it checks that only the linked thread reads the saved transcript, even if you rename that thread.
 It checks changes during research, file creation and reconnect. It also checks rapid corrections, duplicate names and cancellation before send.
 
 ## Test replies to speech and Meet chat

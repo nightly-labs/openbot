@@ -121,10 +121,10 @@ export async function routeAgentConversation(
     const text = stringField(body, "text", true, INPUT_LIMITS.messageText);
     const replyToMessageId = nullableString(body, "replyToMessageId");
     const attachmentDraftIds = stringArray(body, "attachmentDraftIds");
-    if (meetCommand({ text, replyToMessageId, attachmentDraftIds })) {
+    if (agents.meetEnabled && meetCommand({ text, replyToMessageId, attachmentDraftIds })) {
       if (context.fromChrome || !canAdministerServer(member.role))
         throw new HttpError(403, sourceText("status.agent.meetUnavailable"));
-      if (!agents.meetEnabled || !meetActionSupported(text, (capability) => capabilities.has(capability)))
+      if (!meetActionSupported(text, (capability) => capabilities.has(capability)))
         throw new HttpError(403, sourceText("status.agent.meetDisabled"));
     }
     return json(

@@ -16,7 +16,13 @@ import { MeetChatReplies, MeetDiscussion } from "../src/backend/agent/meet-chat"
 import { BrowserHost } from "../src/backend/browser-host";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import type { VoiceTranscriptionRequest, VoiceTranscriptionResponse } from "../src/main/voice-transcription-protocol";
-import { checkInterruptedCall, checkMeetingWorkbook, type TestChat, testTranscript } from "./browser-call-agent";
+import {
+  checkInterruptedCall,
+  checkMeetDelivery,
+  checkMeetingWorkbook,
+  type TestChat,
+  testTranscript,
+} from "./browser-call-agent";
 import { checkDesktopMeeting } from "./browser-call-desktop";
 import { connectLocalPeer, installOrganizer, localMeetingPage, playRoomAudio } from "./browser-call-page";
 import { checkMeetSpeech } from "./browser-call-voice";
@@ -48,6 +54,7 @@ const report = {
   privateDocumentVerified: false,
   stopTaskVerified: false,
   queuedRepliesVerified: false,
+  plainDeliveryVerified: false,
   correctionVerified: false,
   duplicateNamesVerified: false,
   requestCancelVerified: false,
@@ -1379,6 +1386,9 @@ async function main() {
     }
     if (corrections) {
       assert(!live && process.env.OPENBOT_CODEX_PATH === join(root, "codex"));
+      phase("send regular messages with Meet off and check transcript access after restart");
+      await checkMeetDelivery(root, host, waitFor);
+      report.plainDeliveryVerified = true;
       await runCauseEffect(host.loadUrl(a.id, `${origin}/work`));
       await testTranscript(root, host, transcribe, (chat) => checkLocalWorkThread(chat, a.page));
       return;
@@ -1578,6 +1588,7 @@ async function finish() {
           status: report.status,
           stage: report.stage,
           duplicateNamesVerified: report.duplicateNamesVerified,
+          plainDeliveryVerified: report.plainDeliveryVerified,
           correctionVerified: report.correctionVerified,
           requestCancelVerified: report.requestCancelVerified,
           draftCancelVerified: report.draftCancelVerified,

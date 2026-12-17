@@ -1903,6 +1903,7 @@ export function createWebWorkspaceRuntime(
     async send(id, text, attachmentDraftIds, replyToMessageId = null, clientMessageId, voiceRecordingDraftId, spoken) {
       const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       if (
+        capabilities.includes("agent-meet-v1") &&
         meetCommand({ text, attachmentDraftIds, replyToMessageId, voiceRecordingDraftId }) &&
         !meetActionSupported(text, (capability) => capabilities.includes(capability))
       )

@@ -43,7 +43,11 @@ function action(prompt: string) {
 }
 
 let searching = false;
-function answer(prompt: string) {
+function answer(prompt: string, input: string) {
+  if (input.includes("What color is the test room?"))
+    return input.includes("The test room is blue.") ? "The test room is blue." : "Unknown.";
+  if (!searching && !prompt.includes("Return exactly one JSON object") && !prompt.includes("Prepare private notes"))
+    return "Received.";
   if (!searching) return JSON.stringify(action(prompt));
   const city = /^weather (paris|berlin|warsaw|rome|lisbon|london|madrid)$/iu.exec(prompt.trim())?.[1]?.toLowerCase();
   if (!city) return "Unknown place.";
@@ -81,7 +85,7 @@ input.on("line", (line) => {
       const turnId = randomUUID();
       const threadId = params.threadId;
       result({ turn: { id: turnId } });
-      const text = answer(params.input[0].text);
+      const text = answer(params.input[0].text, JSON.stringify(params.input));
       if (!text) return;
       const item = { type: "agentMessage", id: randomUUID(), text, phase: "final_answer" };
       write({ method: "item/completed", params: { threadId, turnId, item } });

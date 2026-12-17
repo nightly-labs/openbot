@@ -16,6 +16,7 @@ import {
   type MeetModelId,
   type MeetModelRequest,
   type MeetModelSettings,
+  type QueuedMessageReceipt,
 } from "@openbot/contracts/ipc";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { AGENT_ARCHIVED_THREADS_ROUTES } from "@openbot/contracts/team-protocol/agent-archived-threads-v1";
@@ -28,6 +29,7 @@ import {
   TEAM_CURRENT_CAPABILITIES,
   teamCapabilityHeaders,
 } from "@openbot/contracts/team-protocol/current";
+import { teamHttpCodec } from "@openbot/contracts/team-protocol/http-codecs";
 import { TEAM_APP_VERSION_HEADER, TEAM_PROTOCOL_VERSION_HEADER } from "@openbot/contracts/team-protocol/v1";
 import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import { sourceText, sourceTextValues } from "@openbot/i18n/source";
@@ -392,6 +394,8 @@ export async function checkInterruptedCall(root: string, browser: BrowserHost) {
     assert.equal(interrupted[0]?.call.phase, "failed");
     assert.equal(interrupted[0]?.call.id, call);
     const input = { agentId: id, text: "/meet reconnect", replyToMessageId: call };
+    await assert.rejects(runCauseEffect(service.sendQueuedMessage(input)), /cannot start a call/u);
+    await assert.rejects(runCauseEffect(service.sendMessage({ ...input, taskId })), /cannot start a call/u);
     await assert.rejects(runCauseEffect(service.sendMessage(input, undefined, undefined, true)));
     await assert.rejects(runCauseEffect(service.sendMessage(input, undefined, undefined, false, false)));
     await assert.rejects(runCauseEffect(service.sendMessage({ ...input, replyToMessageId: invite })));
@@ -437,6 +441,157 @@ export async function checkInterruptedCall(root: string, browser: BrowserHost) {
   }
 }
 
+class MeetingLookupDatabase extends OpenBotDatabase {
+  readonly lookedUp: string[] = [];
+
+  override meetingMessages(agentId: string, mainThreadId: string, threadId: string, marker: string) {
+    this.lookedUp.push(threadId);
+    return super.meetingMessages(agentId, mainThreadId, threadId, marker);
+  }
+}
+
+export async function checkMeetDelivery(
+  root: string,
+  browser: BrowserHost,
+  waitFor: (check: () => Promise<boolean>) => Promise<boolean>,
+) {
+  const folder = join(root, "delivery");
+  const home = join(folder, "home");
+  const database = new MeetingLookupDatabase(folder);
+  const store = new AgentStore(folder, home, database);
+  const mailbox = new MailboxStore(folder, store.sharedRoot, database);
+  const threads = new AgentThreadStore(database);
+  const makeService = (enabled: boolean) =>
+    new AgentService({
+      store,
+      mailbox,
+      browser,
+      ...(enabled ? { meet: { browser, models: testModels(root), transcribe: () => Effect.succeed("") } } : {}),
+      preferredProvider: "codex",
+      offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
+      promptSuggestions: () => false,
+      finishCheck: false,
+    });
+  const delivered = async (receipt: QueuedMessageReceipt, text: string) => {
+    const [target] = receipt.deliveries;
+    assert(target && receipt.deliveries.length === 1);
+    const delivery = () => mailbox.getDelivery(target.id)?.delivery;
+    assert.equal(delivery()?.text, text);
+    await waitFor(async () => {
+      const current = delivery();
+      assert.notEqual(current?.status, "failed", current?.error ?? "Delivery failed.");
+      return current?.status === "completed";
+    });
+  };
+  let service = makeService(false);
+  try {
+    await runCauseEffect(service.initialize());
+    const profile = { name: "Notes", description: "Test delivery", avatarSeed: "notes", avatarHue: 245 as const };
+    const agent = await runCauseEffect(service.createAgentProfile(profile));
+    const agentId = agent.id;
+    const link = "https://meet.google.com/abc-defg-hij";
+    const text = "/meet leave";
+    const other = threads.create({ agentId, title: "Other", origin: "agent", titleSource: "agent" });
+    const meeting = threads.create({ agentId, title: "Call", origin: "agent", titleSource: "agent" });
+    threads.rename(meeting.threadId, "Renamed");
+    await delivered(await runCauseEffect(service.sendMessage({ agentId, text: link })), link);
+    await delivered(await runCauseEffect(service.sendQueuedMessage({ agentId, text })), text);
+    await delivered(await runCauseEffect(service.sendMessage({ agentId, text, taskId: other.taskId })), text);
+    const team = new TeamStore(join(folder, "team.json"));
+    await runCauseEffect(team.initialize());
+    await runCauseEffect(team.configure("Meet Test", "owner", crypto.randomUUID()));
+    const server = new TeamApiServer({
+      store: team,
+      agents: service,
+      agentTasks: service,
+      browser,
+      mailbox,
+      appVersion: "0.43.0",
+    });
+    try {
+      const port = await runCauseEffect(server.start());
+      for (const role of ["member", "admin"] as const) {
+        const session = team.openRemoteSession({
+          sessionId: crypto.randomUUID(),
+          membershipId: role,
+          userId: role,
+          role,
+        });
+        const message = role === "member" ? link : "/meet";
+        const path = TEAM_API_ROUTES.agent.messages(agentId);
+        const response = await fetch(`http://127.0.0.1:${port}${path}`, {
+          method: "POST",
+          headers: {
+            [TEAM_PROTOCOL_VERSION_HEADER]: String(TEAM_PROTOCOL_V10),
+            [TEAM_APP_VERSION_HEADER]: "0.43.0",
+            ...teamCapabilityHeaders(
+              TEAM_PROTOCOL_V10,
+              TEAM_CURRENT_CAPABILITIES.filter((cap) => cap !== AGENT_MEET_CAPABILITY),
+            ),
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.sessionToken}`,
+          },
+          body: JSON.stringify({ text: message, clientMessageId: crypto.randomUUID() }),
+        });
+        assert.equal(response.status, 202);
+        const receipt = teamHttpCodec(TEAM_PROTOCOL_V10).decodeResponse(
+          "POST",
+          path,
+          response.status,
+          await response.json(),
+        );
+        assert(isQueuedMessageReceipt(receipt));
+        await delivered(receipt, message);
+      }
+    } finally {
+      await runCauseEffect(server.stop());
+    }
+    const threadId = store.get(agentId)?.threadId;
+    assert(threadId);
+    assert.deepEqual(database.readConversationMessagesOfItemType(agentId, threadId, "call-status"), []);
+    assert.deepEqual(database.lookedUp, []);
+    const callId = crypto.randomUUID();
+    const lines: ConversationMessage[] = [
+      { id: callId, text: sourceText("status.agent.meetJoining", { guest: "Notes" }) },
+      { text: sourceText("status.agent.meetThread", { id: meeting.taskId }) },
+      { text: "The test room is blue.", itemType: "call-transcript" },
+      { text: sourceText("status.agent.meetEnded") },
+    ].map((line, index) => ({
+      author: "system",
+      source: "system",
+      id: line.id ?? crypto.randomUUID(),
+      itemType: line.itemType ?? "call-status",
+      text: line.text,
+      status: "completed",
+      createdAt: new Date(Date.now() + index).toISOString(),
+      ...(index ? { replyToMessageId: callId } : {}),
+    }));
+    database.persistConversationChanges({
+      agentId,
+      threadId,
+      activeTurnId: null,
+      changedMessages: lines,
+      eventType: "conversation.updated",
+    });
+    await runCauseEffect(service.stop());
+    service = makeService(true);
+    await runCauseEffect(service.initialize());
+    const followUp = "What color is the test room?";
+    for (const { taskId } of [other, meeting]) {
+      await delivered(await runCauseEffect(service.sendMessage({ agentId, text: followUp, taskId })), followUp);
+    }
+    assert.deepEqual(database.lookedUp, [meeting.threadId]);
+    const sent = service.readTask(agentId, meeting.taskId).messages;
+    assert(sent.some((message) => message.author === "assistant" && message.text === "The test room is blue."));
+    assert(
+      !service.readTask(agentId, other.taskId).messages.some((message) => message.text === "The test room is blue."),
+    );
+  } finally {
+    await runCauseEffect(service.stop());
+    database.close();
+  }
+}
+
 interface PendingFollowUp {
   agentId: string;
   taskId: string;
@@ -476,11 +631,8 @@ async function checkDeferredArchive(root: string, browser: BrowserHost, followUp
       await runCauseEffect(service.initialize({ beforeProviderStart }));
       const link = "https://meet.google.com/abc-defg-hij";
       for (const text of [link, `join here ${link}`, `/meet ${link}`, "/meet leave"]) {
-        await assert.rejects(runCauseEffect(service.sendMessage({ agentId, text })), /Google Meet is unavailable/u);
-        await assert.rejects(
-          runCauseEffect(service.sendQueuedMessage({ agentId, text })),
-          /Google Meet is unavailable/u,
-        );
+        await assert.rejects(runCauseEffect(service.sendMessage({ agentId, text })), /is off in OpenBot/u);
+        await assert.rejects(runCauseEffect(service.sendQueuedMessage({ agentId, text })), /is off in OpenBot/u);
       }
       assert.equal(state(), "idle");
     } finally {

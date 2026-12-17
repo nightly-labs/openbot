@@ -1533,7 +1533,7 @@ export function agentIpcHandlers({
       sendMessage: scopedHandler(parseSendMessage, {
         local: (input) => runCauseEffect(service.sendMessage(input, host.conversationSender())),
         remote: (input, serverId) => {
-          if (meetCommand(input)) {
+          if (remoteServers.supportsCapability(serverId, "agent-meet-v1") && meetCommand(input)) {
             if (input.taskId) throw new Error(sourceText("status.agent.meetUnavailable"));
             if (
               !meetActionSupported(input.text, (capability) => remoteServers.supportsCapability(serverId, capability))

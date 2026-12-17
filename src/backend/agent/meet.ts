@@ -351,6 +351,7 @@ export class AgentMeet {
   readonly #chat: MeetChat;
   readonly #summaries = new Set<Fiber.Fiber<void>>();
   readonly #commands = new Map<string, string>();
+  readonly #savedThreads = new Set<string>();
   readonly #gate = Semaphore.makeUnsafe(1);
   readonly #audio = Semaphore.makeUnsafe(1);
   #closing = false;
@@ -396,6 +397,10 @@ export class AgentMeet {
     return this.#active?.work.taskId === taskId ? this.#active.work.progress : undefined;
   }
 
+  hasTranscript(threadId: string) {
+    return this.hasWorkThread(threadId) || this.#savedThreads.has(threadId);
+  }
+
   hasWorkThread(taskId: string) {
     return this.#active?.work.taskId === taskId;
   }
@@ -421,6 +426,11 @@ export class AgentMeet {
     for (const agent of agents.list()) {
       if (!agent.threadId) continue;
       const events = agents.database.readConversationMessagesOfItemType(agent.id, agent.threadId, "call-status");
+      for (const event of events) {
+        if (event.author !== "system" || !event.replyToMessageId) continue;
+        const id = sourceTextValues(event.text, "status.agent.meetThread")?.id;
+        if (id) this.#savedThreads.add(id);
+      }
       const start = events.findLastIndex(joining);
       if (start < 0) continue;
       let call: MeetTranscript<ConversationMessage> | undefined;
@@ -517,6 +527,7 @@ export class AgentMeet {
         else work.archiveNotes(status);
       }).pipe(Effect.ignore);
     }
+    if (work.taskId) this.#savedThreads.add(work.taskId);
     if (current) this.#active = undefined;
     if (this.#chat.agents.get(agentId)) {
       if (!current?.carry && work.taskId) this.#chat.archive(agentId, work.taskId);

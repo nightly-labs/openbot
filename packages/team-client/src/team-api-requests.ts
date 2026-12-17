@@ -174,7 +174,6 @@ import { Effect, Schema } from "effect";
 import { base64ToBytes, bytesToBase64 } from "./base64";
 import type { RemoteFileUpload, RemoteFileUploadSource } from "./file-upload";
 import { copyTransfer } from "./instance-transfer-copy";
-import { meetCommand } from "./meet-transcript";
 import {
   createOnceAgentRoutine,
   createOnceChannelRoutine,
@@ -506,8 +505,6 @@ export const sendAgentTaskMessage = Effect.fn("TeamClient.sendAgentTaskMessage")
     clientMessageId?: string;
   },
 ): Effect.fn.Return<QueuedMessageReceipt, TeamRequestError> {
-  if (meetCommand({ text, taskId }))
-    return yield* new TeamRequestError({ cause: new Error(sourceText("status.agent.meetUnavailable")) });
   return yield* teamCall(() =>
     replyToMessageId
       ? request("POST", AGENT_THREAD_REPLIES_ROUTES.send, decodeTaskReceipt, {

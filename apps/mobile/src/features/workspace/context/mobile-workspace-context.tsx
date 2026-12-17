@@ -3224,6 +3224,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           replyToMessageId === null &&
           hasCapability(serverCapabilities.current, serverId, SPOKEN_MESSAGE_CAPABILITY);
         if (
+          hasCapability(serverCapabilities.current, serverId, AGENT_MEET_CAPABILITY) &&
           meetCommand({ text, replyToMessageId, attachmentDraftIds }) &&
           !meetActionSupported(text, (capability) => hasCapability(serverCapabilities.current, serverId, capability))
         )

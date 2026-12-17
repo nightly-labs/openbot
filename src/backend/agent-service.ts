@@ -2382,6 +2382,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         emitError: (code, error, agentId) => this.#emitError(code, error, agentId),
         redactMcp: (text) => this.#mcp.redact(text),
         tagReferences: (agentId, threadId) => this.#tagReferences(agentId, threadId),
+        hasMeetingTranscript: (threadId) => this.#meet?.hasTranscript(threadId) ?? false,
         liveVoiceRelayed: (deliveryId) => this.#liveVoiceRelayed.get(deliveryId) ?? null,
         fromChrome: (deliveryId) => this.#fromChrome.has(deliveryId),
         sendsVoiceAudio: (provider) => this.#sendsVoiceAudio?.(provider) === true,
@@ -8751,9 +8752,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     privileged = true,
   ): Effect.fn.Return<QueuedMessageReceipt, AgentLifecycleFailed> {
     const allowMeet = privileged && !fromChrome && !this.#stopping;
-    if (meetCommand(input) || (this.#meet && allowMeet && isMeetRetryMessage(input))) {
-      if (!this.#meet || !allowMeet || input.taskId || !this.#store.has(input.agentId))
-        return yield* this.#meetCommandError();
+    if (this.#meet && (meetCommand(input) || (allowMeet && isMeetRetryMessage(input)))) {
+      if (!allowMeet || input.taskId || !this.#store.has(input.agentId)) return yield* this.#meetCommandError();
       const handled = yield* this.#meet
         .command(input, sender)
         .pipe(
@@ -8772,7 +8772,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this: AgentService,
     input: SendMessageInput,
   ): Effect.fn.Return<QueuedMessageReceipt, AgentLifecycleFailed> {
-    if (meetCommand(input)) return yield* this.#meetCommandError();
+    if (this.#meet && meetCommand(input)) return yield* this.#meetCommandError();
     return yield* this.#sendMessageOnce(input, undefined, undefined, true);
   }).bind(this);
 

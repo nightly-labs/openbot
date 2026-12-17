@@ -198,6 +198,7 @@ that first visit when the account has one.
 With `OPENBOT_DEV_MEET=1`, a development host can join Google Meet as a guest when you send
 a meeting link by itself or after `/meet` in the main chat of an agent. Google receives the meeting code, the agent’s display name, and a video of the agent’s avatar.
 Participants can see this name and picture. The picture includes a custom avatar if you set one.
+When Meet is off, the usual chat rules apply. OpenBot can send the link or `/meet` text to the chat model.
 The avatar stays in place. Its ring brightens with speech and shows when the agent prepares a reply.
 OpenBot does not use a physical camera or microphone. It keeps incoming audio in memory for transcription.
 By default, Parakeet transcribes speech on the host. The host user, server owner or an administrator can select a different model for new calls or for one live call.
