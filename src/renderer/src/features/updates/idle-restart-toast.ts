@@ -11,7 +11,7 @@ export function createIdleRestartToast(options: {
   status: Accessor<UpdateStatus>;
   cancel: () => Promise<void>;
   openSettings: () => void;
-}): void {
+}): { showAfterNextRequest: () => void } {
   let shownWait: string | null = null;
   let closedWait: string | null = null;
   createEffect(
@@ -87,4 +87,9 @@ export function createIdleRestartToast(options: {
     shownWait = null;
     toast.dismiss(TOAST_ID);
   });
+  return {
+    showAfterNextRequest: () => {
+      closedWait = null;
+    },
+  };
 }
