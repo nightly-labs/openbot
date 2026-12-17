@@ -7,7 +7,7 @@ import {
   type NarrationItem,
   showsNarration,
   steerAnswerItemIds,
-  steerTimesByTurn,
+  steerTimesOfTurn,
 } from "@openbot/contracts/conversation-narration";
 import type { AgentMessage } from "@openbot/ui/data";
 import { formatMessageTime } from "../../app-message-projection";
@@ -50,7 +50,28 @@ export type TurnSteerLookup = ReadonlyMap<string, readonly string[]>;
 const NO_TURN_STEERS: TurnSteerLookup = new Map();
 
 export function turnSteers(rows: readonly AgentMessage[]): TurnSteerLookup {
-  return steerTimesByTurn(rows.filter((row) => row.author === "you" || row.exchange?.direction === "incoming"));
+  const turns = new Map<string, { inputTimes: string[]; otherRowTimes: string[] }>();
+  for (const row of rows) {
+    if (!row.turnId) continue;
+    let turn = turns.get(row.turnId);
+    if (!turn) {
+      turn = { inputTimes: [], otherRowTimes: [] };
+      turns.set(row.turnId, turn);
+    }
+    if ((row.author === "you" || row.exchange?.direction === "incoming") && row.createdAt)
+      turn.inputTimes.push(row.createdAt);
+    else {
+      if (row.createdAt) turn.otherRowTimes.push(row.createdAt);
+      for (const at of row.itemCreatedAt ?? []) if (at) turn.otherRowTimes.push(at);
+    }
+    if (row.turnStartedAt) turn.otherRowTimes.push(row.turnStartedAt);
+  }
+  const steers = new Map<string, readonly string[]>();
+  for (const [turnId, turn] of turns) {
+    const times = steerTimesOfTurn(turn.inputTimes, turn.otherRowTimes);
+    if (times.length > 0) steers.set(turnId, times);
+  }
+  return steers;
 }
 
 interface NarrationInputs {

@@ -57,25 +57,10 @@ export function isChatProgressItemId(
   return provider === "claude" && id !== undefined && asidesWithLaterNote.has(id);
 }
 
-export interface TurnInputTime {
-  readonly turnId?: string | undefined;
-  readonly createdAt?: string | undefined;
-}
-
-export function steerTimesByTurn(inputs: Iterable<TurnInputTime>): Map<string, readonly string[]> {
-  const times = new Map<string, string[]>();
-  for (const input of inputs) {
-    if (!input.turnId || !input.createdAt) continue;
-    const turnTimes = times.get(input.turnId);
-    if (turnTimes) turnTimes.push(input.createdAt);
-    else times.set(input.turnId, [input.createdAt]);
-  }
-  const steers = new Map<string, readonly string[]>();
-  for (const [turnId, turnTimes] of times) {
-    const later = turnTimes.sort().slice(1);
-    if (later.length > 0) steers.set(turnId, later);
-  }
-  return steers;
+export function steerTimesOfTurn(inputTimes: readonly string[], otherRowTimes: readonly string[]): string[] {
+  if (otherRowTimes.length === 0) return [];
+  const turnStart = otherRowTimes.reduce((earliest, at) => (at < earliest ? at : earliest));
+  return [...new Set(inputTimes.filter((at) => at > turnStart))].sort();
 }
 
 export interface TimedNarrationItem extends NarrationItem {
@@ -103,31 +88,51 @@ export function steerAnswerItemIds(
   return answers;
 }
 
+interface ConversationTurnRows {
+  readonly inputTimes: string[];
+  readonly otherRowTimes: string[];
+  readonly items: TimedNarrationItem[];
+}
+
+const knownSteerAnswers = new WeakMap<
+  readonly ConversationMessage[],
+  { provider: AgentProviderRef | undefined; answers: ReadonlySet<string> }
+>();
+
 export function conversationSteerAnswerIds(
   messages: readonly ConversationMessage[],
   provider: AgentProviderRef | undefined,
 ): ReadonlySet<string> {
-  const steers = steerTimesByTurn(
-    messages.filter((message) => message.author === "user" || message.exchange?.direction === "incoming"),
-  );
-  if (steers.size === 0) return NO_STEER_ANSWERS;
-  const answers = new Set<string>();
-  for (const [turnId, times] of steers) {
-    const items = messages.flatMap((message) =>
-      message.turnId === turnId && message.author === "assistant" && message.itemType === "commentary"
-        ? [
-            {
-              id: message.id,
-              text: message.text,
-              streaming: message.status === "streaming",
-              createdAt: message.createdAt,
-            },
-          ]
-        : [],
-    );
-    for (const id of steerAnswerItemIds(items, times, provider)) answers.add(id);
+  const known = knownSteerAnswers.get(messages);
+  if (known && known.provider === provider) return known.answers;
+  const turns = new Map<string, ConversationTurnRows>();
+  for (const message of messages) {
+    if (!message.turnId) continue;
+    let turn = turns.get(message.turnId);
+    if (!turn) {
+      turn = { inputTimes: [], otherRowTimes: [], items: [] };
+      turns.set(message.turnId, turn);
+    }
+    if (message.author === "user" || message.exchange?.direction === "incoming")
+      turn.inputTimes.push(message.createdAt);
+    else turn.otherRowTimes.push(message.createdAt);
+    if (message.turnStartedAt) turn.otherRowTimes.push(message.turnStartedAt);
+    if (message.author === "assistant" && message.itemType === "commentary")
+      turn.items.push({
+        id: message.id,
+        text: message.text,
+        streaming: message.status === "streaming",
+        createdAt: message.createdAt,
+      });
   }
-  return answers;
+  const answers = new Set<string>();
+  for (const turn of turns.values()) {
+    const times = steerTimesOfTurn(turn.inputTimes, turn.otherRowTimes);
+    for (const id of steerAnswerItemIds(turn.items, times, provider)) answers.add(id);
+  }
+  const result = answers.size > 0 ? answers : NO_STEER_ANSWERS;
+  knownSteerAnswers.set(messages, { provider, answers: result });
+  return result;
 }
 
 const CONTENT_CHARACTER = /[\p{L}\p{N}]/gu;
