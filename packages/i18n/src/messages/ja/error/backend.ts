@@ -182,6 +182,8 @@ export const messages = {
   "error.backend.routineGone": "このルーティンはもう存在しません。",
   "error.backend.routineCheckScriptInvalid":
     "チェックスクリプトは、エージェントの scripts フォルダー内のファイル名である必要があります。",
+  "error.backend.routineCheckScriptNeedsFullAccess":
+    "このサーバーはワークスペースのみのアクセス権を持つエージェントのチェックスクリプトを実行できないため、予定された実行のたびにエージェントが起動します。checkScript を省くか、エージェントの設定でフルアクセスを選ぶようユーザーに依頼してください。",
   "error.backend.routineRunGone": "このルーティンの実行はもう存在しません。",
   "error.backend.routineRunFailedNoReason":
     "実行はエラーで停止しましたが、理由は届いていません。実行を開いて、エージェントが何をしたかを確認してください。",

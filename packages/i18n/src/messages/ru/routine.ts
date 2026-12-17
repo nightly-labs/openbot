@@ -391,6 +391,8 @@ export const messages = {
   "routine.settings.checkScript.label": "Скрипт проверки",
   "routine.settings.checkScript.help":
     "Перед каждым запуском по расписанию OpenBot выполняет этот скрипт из папки скриптов агента. Если скрипт не находит ничего нового, запуск завершается без модели.",
+  "routine.settings.checkScript.blocked":
+    "Этот скрипт не запускается, потому что этот сервер не может запустить его для агента с доступом Рабочее пространство. Каждый запуск по расписанию запускает агента. Выберите Полный доступ в настройках агента или удалите скрипт.",
   "routine.settings.checkScript.remove": "Удалить скрипт",
   "routine.settings.checkScript.removeFailed": "Скрипт проверки не удален. Повторите попытку.",
   "routine.settings.resultDestination": "Отправлять ответы в",

@@ -376,6 +376,8 @@ export const messages = defineMessages("routine", {
   "routine.settings.checkScript.label": "Check script",
   "routine.settings.checkScript.help":
     "Before each scheduled run, OpenBot runs this script from the agent's scripts folder. When the script finds nothing new, the run ends without the model.",
+  "routine.settings.checkScript.blocked":
+    "This script does not run, because this server cannot run it for an agent with Workspace only access. Each scheduled run starts the agent. Choose Full access in the agent settings, or remove the script.",
   "routine.settings.checkScript.remove": "Remove script",
   "routine.settings.checkScript.removeFailed": "The check script was not removed. Try again.",
   "routine.settings.resultDestination": "Send answers to",

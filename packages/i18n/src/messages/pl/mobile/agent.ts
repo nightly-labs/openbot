@@ -311,6 +311,8 @@ export const messages = {
   "mobile.agent.record.checkScript": "Skrypt sprawdzający",
   "mobile.agent.record.checkScript.help":
     "Przed każdym zaplanowanym uruchomieniem OpenBot uruchamia ten skrypt z folderu skryptów agenta. Gdy skrypt nie znajdzie nic nowego, uruchomienie kończy się bez modelu.",
+  "mobile.agent.record.checkScript.blocked":
+    "Ten skrypt nie działa, ponieważ ten serwer nie może go uruchomić dla agenta z dostępem Tylko obszar roboczy. Każde zaplanowane uruchomienie uruchamia agenta. Wybierz Pełny dostęp w ustawieniach agenta albo usuń skrypt.",
   "mobile.agent.record.checkScript.remove": "Usuń skrypt",
   "mobile.agent.record.checkScript.removeFailed": "Nie usunięto skryptu sprawdzającego. Spróbuj ponownie.",
   "mobile.agent.record.resultDestination": "Wysyłaj odpowiedzi do",

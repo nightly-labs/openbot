@@ -367,6 +367,8 @@ export const messages = {
   "routine.settings.checkScript.label": "檢查指令碼",
   "routine.settings.checkScript.help":
     "每次計劃執行前，OpenBot 會執行智慧體 scripts 資料夾中的此指令碼。如果指令碼沒有發現新內容，本次執行將在不使用模型的情況下結束。",
+  "routine.settings.checkScript.blocked":
+    "此指令碼不會執行，因為此伺服器無法為「僅限工作區」存取權限的智慧體執行它。每次計劃執行都會啟動智慧體。請在智慧體設定中選擇「完全訪問」，或移除此指令碼。",
   "routine.settings.checkScript.remove": "移除指令碼",
   "routine.settings.checkScript.removeFailed": "未能移除檢查指令碼，請重試。",
   "routine.settings.resultDestination": "把回答發給",

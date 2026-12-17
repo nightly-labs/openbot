@@ -317,6 +317,8 @@ export const messages = {
   "mobile.agent.record.checkScript": "نص الفحص",
   "mobile.agent.record.checkScript.help":
     "قبل كل تشغيل مجدول، يشغّل OpenBot هذا النص من مجلد السكربتات الخاص بالوكيل. إذا لم يجد النص شيئًا جديدًا، ينتهي التشغيل دون النموذج.",
+  "mobile.agent.record.checkScript.blocked":
+    "لا يعمل هذا السكربت، لأن هذا الخادم لا يمكنه تشغيله لوكيل بوصول مساحة العمل فقط. كل تشغيل مجدول يبدأ الوكيل. اختر وصول كامل في إعدادات الوكيل، أو أزل السكربت.",
   "mobile.agent.record.checkScript.remove": "إزالة النص",
   "mobile.agent.record.checkScript.removeFailed": "لم تتم إزالة نص الفحص. أعد المحاولة.",
   "mobile.agent.record.resultDestination": "إرسال الإجابات إلى",

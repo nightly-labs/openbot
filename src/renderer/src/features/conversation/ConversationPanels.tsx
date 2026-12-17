@@ -902,6 +902,11 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
               routineCheckScripts={
                 props.server?.kind === "remote" && serverSupportsCapability(props.server, "routine-check-scripts-v1")
               }
+              processConfinementMissing={
+                props.server?.kind === "remote"
+                  ? serverSupportsCapability(props.server, "workspace-only-process-limit-v1")
+                  : props.server?.kind === "local" && props.platform !== undefined && props.platform !== "darwin"
+              }
               routineResultsServerId={routineResultsServerId()}
               routineRunCommand={routineRunCommand()}
               folders={folderCalls()}

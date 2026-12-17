@@ -184,6 +184,8 @@ export const messages = {
   "error.backend.routineGone": "Diese Routine existiert nicht mehr.",
   "error.backend.routineCheckScriptInvalid":
     "Das Prüfskript muss der Name einer Datei im Skriptordner des Agenten sein.",
+  "error.backend.routineCheckScriptNeedsFullAccess":
+    "Dieser Server kann für einen Agenten mit Zugriff Nur Arbeitsbereich kein Prüfskript ausführen, daher würde jeder geplante Lauf den Agenten starten. Lass checkScript weg oder bitte den Nutzer, in den Agenteneinstellungen Voller Zugriff zu wählen.",
   "error.backend.routineRunGone": "Dieser Routinelauf existiert nicht mehr.",
   "error.backend.routineRunFailedNoReason":
     "Der Lauf wurde mit einem Fehler beendet, aber ohne Grund. Öffne den Lauf, um zu sehen, was der Agent getan hat.",

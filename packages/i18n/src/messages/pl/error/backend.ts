@@ -174,6 +174,8 @@ export const messages = {
   "error.backend.memoryGone": "To wspomnienie już nie istnieje.",
   "error.backend.routineGone": "Ta rutyna już nie istnieje.",
   "error.backend.routineCheckScriptInvalid": "Skrypt sprawdzający musi być nazwą pliku w folderze skryptów agenta.",
+  "error.backend.routineCheckScriptNeedsFullAccess":
+    "Ten serwer nie może uruchomić skryptu sprawdzającego dla agenta z dostępem Tylko obszar roboczy, więc każde zaplanowane uruchomienie uruchomiłoby agenta. Pomiń checkScript albo poproś użytkownika o wybranie Pełny dostęp w ustawieniach agenta.",
   "error.backend.routineRunGone": "To uruchomienie rutyny już nie istnieje.",
   "error.backend.routineRunFailedNoReason":
     "Uruchomienie zatrzymało się z błędem, ale bez podanego powodu. Otwórz uruchomienie, aby zobaczyć, co zrobił agent.",

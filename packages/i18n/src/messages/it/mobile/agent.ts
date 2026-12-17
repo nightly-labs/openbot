@@ -309,6 +309,8 @@ export const messages = {
   "mobile.agent.record.checkScript": "Script di controllo",
   "mobile.agent.record.checkScript.help":
     "Prima di ogni esecuzione pianificata, OpenBot esegue questo script dalla cartella degli script dell'agente. Se lo script non trova nulla di nuovo, l'esecuzione termina senza il modello.",
+  "mobile.agent.record.checkScript.blocked":
+    "Questo script non viene eseguito, perché questo server non può eseguirlo per un agente con accesso Limitato al workspace. Ogni esecuzione pianificata avvia l’agente. Scegli Accesso totale nelle impostazioni dell’agente o rimuovi lo script.",
   "mobile.agent.record.checkScript.remove": "Rimuovi script",
   "mobile.agent.record.checkScript.removeFailed": "Lo script di controllo non è stato rimosso. Riprova.",
   "mobile.agent.record.resultDestination": "Invia le risposte a",

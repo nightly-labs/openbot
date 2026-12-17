@@ -339,6 +339,8 @@ export const messages = {
   "routine.settings.checkScript.label": "สคริปต์ตรวจสอบ",
   "routine.settings.checkScript.help":
     "ก่อนการรันตามกำหนดแต่ละครั้ง OpenBot จะรันสคริปต์นี้จากโฟลเดอร์สคริปต์ของเอเจนต์ หากสคริปต์ไม่พบสิ่งใหม่ การรันจะจบโดยไม่ใช้โมเดล",
+  "routine.settings.checkScript.blocked":
+    "สคริปต์นี้ไม่ทำงาน เพราะเซิร์ฟเวอร์นี้เรียกใช้สคริปต์ให้เอเจนต์ที่มีสิทธิ์เฉพาะเวิร์กสเปซไม่ได้ ทุกการเรียกใช้ตามกำหนดเวลาจะเริ่มเอเจนต์ เลือกเข้าถึงเต็มรูปแบบในการตั้งค่าเอเจนต์ หรือนำสคริปต์ออก",
   "routine.settings.checkScript.remove": "ลบสคริปต์",
   "routine.settings.checkScript.removeFailed": "ยังไม่ได้ลบสคริปต์ตรวจสอบ ลองอีกครั้ง",
   "routine.settings.resultDestination": "ส่งคำตอบไปที่",

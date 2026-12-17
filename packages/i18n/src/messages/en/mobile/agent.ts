@@ -283,6 +283,8 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.record.checkScript": "Check script",
   "mobile.agent.record.checkScript.help":
     "Before each scheduled run, OpenBot runs this script from the agent's scripts folder. When the script finds nothing new, the run ends without the model.",
+  "mobile.agent.record.checkScript.blocked":
+    "This script does not run, because this server cannot run it for an agent with Workspace only access. Each scheduled run starts the agent. Choose Full access in the agent settings, or remove the script.",
   "mobile.agent.record.checkScript.remove": "Remove script",
   "mobile.agent.record.checkScript.removeFailed": "The check script was not removed. Try again.",
   "mobile.agent.record.resultDestination": "Send answers to",

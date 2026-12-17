@@ -281,6 +281,8 @@ export const messages = {
   "mobile.agent.record.checkScript": "สคริปต์ตรวจสอบ",
   "mobile.agent.record.checkScript.help":
     "ก่อนการรันตามกำหนดแต่ละครั้ง OpenBot จะรันสคริปต์นี้จากโฟลเดอร์สคริปต์ของเอเจนต์ หากสคริปต์ไม่พบสิ่งใหม่ การรันจะจบโดยไม่ใช้โมเดล",
+  "mobile.agent.record.checkScript.blocked":
+    "สคริปต์นี้ไม่ทำงาน เพราะเซิร์ฟเวอร์นี้เรียกใช้สคริปต์ให้เอเจนต์ที่มีสิทธิ์เฉพาะเวิร์กสเปซไม่ได้ ทุกการเรียกใช้ตามกำหนดเวลาจะเริ่มเอเจนต์ เลือกเข้าถึงเต็มรูปแบบในการตั้งค่าเอเจนต์ หรือนำสคริปต์ออก",
   "mobile.agent.record.checkScript.remove": "ลบสคริปต์",
   "mobile.agent.record.checkScript.removeFailed": "ยังไม่ได้ลบสคริปต์ตรวจสอบ ลองอีกครั้ง",
   "mobile.agent.record.resultDestination": "ส่งคำตอบไปที่",

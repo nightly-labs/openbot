@@ -361,6 +361,8 @@ export const messages = {
   "routine.settings.checkScript.label": "Controlescript",
   "routine.settings.checkScript.help":
     "Voor elke geplande run voert OpenBot dit script uit de scriptmap van de agent uit. Als het script niets nieuws vindt, eindigt de run zonder het model.",
+  "routine.settings.checkScript.blocked":
+    "Dit script draait niet, omdat deze server het niet kan uitvoeren voor een agent met toegang Alleen werkruimte. Elke geplande run start de agent. Kies Volledige toegang in de agentinstellingen, of verwijder het script.",
   "routine.settings.checkScript.remove": "Script verwijderen",
   "routine.settings.checkScript.removeFailed": "Het controlescript is niet verwijderd. Probeer het opnieuw.",
   "routine.settings.resultDestination": "Antwoorden sturen naar",

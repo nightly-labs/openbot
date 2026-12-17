@@ -360,6 +360,8 @@ export const messages = {
   "routine.settings.checkScript.label": "Prüfskript",
   "routine.settings.checkScript.help":
     "Vor jedem geplanten Lauf führt OpenBot dieses Skript aus dem Skriptordner des Agenten aus. Findet das Skript nichts Neues, endet der Lauf ohne das Modell.",
+  "routine.settings.checkScript.blocked":
+    "Dieses Skript läuft nicht, weil dieser Server es für einen Agenten mit Zugriff Nur Arbeitsbereich nicht ausführen kann. Jeder geplante Lauf startet den Agenten. Wähle in den Agenteneinstellungen Voller Zugriff oder entferne das Skript.",
   "routine.settings.checkScript.remove": "Skript entfernen",
   "routine.settings.checkScript.removeFailed": "Das Prüfskript wurde nicht entfernt. Versuche es erneut.",
   "routine.settings.resultDestination": "Antworten senden an",

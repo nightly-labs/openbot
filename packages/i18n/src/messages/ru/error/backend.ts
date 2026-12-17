@@ -174,6 +174,8 @@ export const messages = {
   "error.backend.memoryGone": "Такой записи памяти больше нет.",
   "error.backend.routineGone": "Такой регулярной задачи больше нет.",
   "error.backend.routineCheckScriptInvalid": "Скрипт проверки должен быть именем файла в папке скриптов агента.",
+  "error.backend.routineCheckScriptNeedsFullAccess":
+    "Этот сервер не может запустить проверочный скрипт для агента с доступом Рабочее пространство, поэтому каждый запуск по расписанию запускал бы агента. Не указывайте checkScript или попросите пользователя выбрать Полный доступ в настройках агента.",
   "error.backend.routineRunGone": "Этого запуска регулярной задачи больше нет.",
   "error.backend.routineRunFailedNoReason":
     "Запуск остановился с ошибкой, но причина не пришла. Откройте запуск, чтобы увидеть, что сделал агент.",

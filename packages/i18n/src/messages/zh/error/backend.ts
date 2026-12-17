@@ -141,6 +141,8 @@ export const messages = {
   "error.backend.memoryGone": "这条记忆已不存在。",
   "error.backend.routineGone": "这个自动化任务已不存在。",
   "error.backend.routineCheckScriptInvalid": "检查脚本必须是智能体 scripts 文件夹中的文件名。",
+  "error.backend.routineCheckScriptNeedsFullAccess":
+    "此服务器无法为“仅限工作区”访问权限的智能体运行检查脚本，因此每次计划运行都会启动智能体。请省略 checkScript，或请用户在智能体设置中选择“完全访问”。",
   "error.backend.routineRunGone": "该自动化任务的此次运行已不存在。",
   "error.backend.routineRunFailedNoReason": "运行因错误而停止，但没有收到原因。打开这次运行，查看智能体做了什么。",
   "error.backend.turnNotStarted": "服务商没有开始这一轮。",

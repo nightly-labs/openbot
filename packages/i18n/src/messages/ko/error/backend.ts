@@ -165,6 +165,8 @@ export const messages = {
   "error.backend.memoryGone": "이 메모리는 더 이상 없어요.",
   "error.backend.routineGone": "이 루틴은 더 이상 없어요.",
   "error.backend.routineCheckScriptInvalid": "확인 스크립트는 에이전트의 scripts 폴더에 있는 파일 이름이어야 해요.",
+  "error.backend.routineCheckScriptNeedsFullAccess":
+    "이 서버는 워크스페이스만 접근 권한이 있는 에이전트의 확인 스크립트를 실행할 수 없어서 예약된 실행마다 에이전트가 시작됩니다. checkScript를 빼거나, 사용자에게 에이전트 설정에서 전체 접근을 선택하도록 요청하세요.",
   "error.backend.routineRunGone": "이 루틴 실행은 더 이상 없어요.",
   "error.backend.routineRunFailedNoReason":
     "실행이 오류로 멈췄지만 이유가 전달되지 않았습니다. 실행을 열어 에이전트가 한 일을 확인하세요.",

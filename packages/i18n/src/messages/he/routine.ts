@@ -382,6 +382,8 @@ export const messages = {
   "routine.settings.checkScript.label": "סקריפט בדיקה",
   "routine.settings.checkScript.help":
     "לפני כל הרצה מתוזמנת, OpenBot מריץ את הסקריפט הזה מתיקיית הסקריפטים של הסוכן. אם הסקריפט לא מוצא שום דבר חדש, ההרצה מסתיימת בלי המודל.",
+  "routine.settings.checkScript.blocked":
+    "הסקריפט הזה לא רץ, כי השרת הזה לא יכול להריץ אותו לסוכן עם גישת סביבת עבודה בלבד. כל הרצה מתוזמנת מפעילה את הסוכן. בחרו גישה מלאה בהגדרות הסוכן, או הסירו את הסקריפט.",
   "routine.settings.checkScript.remove": "הסרת הסקריפט",
   "routine.settings.checkScript.removeFailed": "סקריפט הבדיקה לא הוסר. יש לנסות שוב.",
   "routine.settings.resultDestination": "שליחת תשובות אל",

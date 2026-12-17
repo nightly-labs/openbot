@@ -401,6 +401,8 @@ export const messages = {
   "routine.settings.checkScript.label": "Skrypt sprawdzający",
   "routine.settings.checkScript.help":
     "Przed każdym zaplanowanym uruchomieniem OpenBot uruchamia ten skrypt z folderu skryptów agenta. Gdy skrypt nie znajdzie nic nowego, uruchomienie kończy się bez modelu.",
+  "routine.settings.checkScript.blocked":
+    "Ten skrypt nie działa, ponieważ ten serwer nie może go uruchomić dla agenta z dostępem Tylko obszar roboczy. Każde zaplanowane uruchomienie uruchamia agenta. Wybierz Pełny dostęp w ustawieniach agenta albo usuń skrypt.",
   "routine.settings.checkScript.remove": "Usuń skrypt",
   "routine.settings.checkScript.removeFailed": "Nie usunięto skryptu sprawdzającego. Spróbuj ponownie.",
   "routine.settings.resultDestination": "Wysyłaj odpowiedzi do",

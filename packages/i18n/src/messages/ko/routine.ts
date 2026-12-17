@@ -364,6 +364,8 @@ export const messages = {
   "routine.settings.checkScript.label": "확인 스크립트",
   "routine.settings.checkScript.help":
     "예약된 실행 전마다 OpenBot이 에이전트의 scripts 폴더에서 이 스크립트를 실행해요. 스크립트가 새로운 것을 찾지 못하면 모델 없이 실행이 끝나요.",
+  "routine.settings.checkScript.blocked":
+    "이 서버는 워크스페이스만 접근 권한이 있는 에이전트의 스크립트를 실행할 수 없어서 이 스크립트는 실행되지 않습니다. 예약된 실행마다 에이전트가 시작됩니다. 에이전트 설정에서 전체 접근을 선택하거나 스크립트를 제거하세요.",
   "routine.settings.checkScript.remove": "스크립트 제거",
   "routine.settings.checkScript.removeFailed": "확인 스크립트를 제거하지 못했어요. 다시 시도해 주세요.",
   "routine.settings.resultDestination": "답변 보낼 곳",

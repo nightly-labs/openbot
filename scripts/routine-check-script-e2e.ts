@@ -3,6 +3,7 @@ import { chmod, mkdir, mkdtemp, rm, stat, symlink, writeFile } from "node:fs/pro
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { AgentAccess, Routine, RoutineRun } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
 import { Effect } from "effect";
 import { ConversationRuntime } from "../src/backend/agent/conversation-runtime";
@@ -530,6 +531,56 @@ async function testRunAlwaysWakes(): Promise<CaseDetails> {
   }
 }
 
+async function workspaceOnlyToolRefusesUnconfinedScript(): Promise<CaseDetails> {
+  const fixture = await openFixture("workspace");
+  try {
+    await writeScript(scriptsFolder(fixture), "feed-check.sh", `echo '${SKIP_LINE}'`);
+    const routine = everyFiveMinutes(fixture, "feed-check.sh");
+    const call = (tool: string, args: DynamicToolCallParams["arguments"]) =>
+      runCauseEffect(
+        fixture.scheduler.handleTool(
+          {
+            threadId: "check-script-thread",
+            turnId: "check-script-turn",
+            callId: "check-script-call",
+            namespace: null,
+            tool,
+            arguments: args,
+          },
+          fixture.agentId,
+          () => false,
+        ),
+      );
+    const created = await call("create_routine", {
+      name: "Second feed",
+      instruction: "Report new releases.",
+      schedule: { kind: "custom", expression: "*/5 * * * *" },
+      checkScript: "feed-check.sh",
+    });
+    const updated = await call("update_routine", { routineId: routine.id, checkScript: "feed-check.sh" });
+    if (canConfineProcesses()) {
+      assert.equal(created?.success, true, "A confined host accepts the check script.");
+      assert.equal(updated?.success, true, "A confined host accepts the check script.");
+      const skipped = await scheduledRun(fixture, routine);
+      assertSkipped(skipped);
+      return details(fixture, skipped, "This platform confines the script, so the tool accepts it.");
+    }
+    const refusal = sourceText("error.backend.routineCheckScriptNeedsFullAccess");
+    assert.equal(created?.success, false, "create_routine refuses a script that cannot run.");
+    assert.ok(JSON.stringify(created?.contentItems).includes(refusal), "The refusal tells the agent why.");
+    assert.equal(fixture.scheduler.list(fixture.agentId).length, 1, "No routine was created.");
+    assert.equal(updated?.success, false, "update_routine refuses a script that cannot run.");
+    const removed = await call("update_routine", { routineId: routine.id, checkScript: null });
+    assert.equal(removed?.success, true, "The script can still be removed.");
+    assert.equal(fixture.scheduler.getRecord(fixture.agentId, routine.id)?.checkScript, undefined);
+    const woke = await scheduledRun(fixture, routine);
+    assertWoke(woke);
+    return details(fixture, woke, "This platform cannot confine the script, so the tool refuses it.");
+  } finally {
+    fixture.close();
+  }
+}
+
 async function workspaceOnlyAgent(): Promise<CaseDetails> {
   const fixture = await openFixture("workspace");
   try {
@@ -595,6 +646,7 @@ const CASES: [string, () => Promise<CaseDetails>][] = [
   ["a deletion while the script runs does not wake the agent", deleteWhileScriptRuns],
   ["a test run always wakes the agent", testRunAlwaysWakes],
   ["a workspace-only agent's script is confined", workspaceOnlyAgent],
+  ["the agent tool refuses a script that cannot be confined", workspaceOnlyToolRefusesUnconfinedScript],
 ];
 
 process.env[HOST_SECRET_NAME] = "host-only-value";

@@ -291,6 +291,8 @@ export const messages = {
   "mobile.agent.record.checkScript": "Controlescript",
   "mobile.agent.record.checkScript.help":
     "Voor elke geplande run voert OpenBot dit script uit de scriptmap van de agent uit. Als het script niets nieuws vindt, eindigt de run zonder het model.",
+  "mobile.agent.record.checkScript.blocked":
+    "Dit script draait niet, omdat deze server het niet kan uitvoeren voor een agent met toegang Alleen werkruimte. Elke geplande run start de agent. Kies Volledige toegang in de agentinstellingen, of verwijder het script.",
   "mobile.agent.record.checkScript.remove": "Script verwijderen",
   "mobile.agent.record.checkScript.removeFailed": "Het controlescript is niet verwijderd. Probeer het opnieuw.",
   "mobile.agent.record.resultDestination": "Antwoorden sturen naar",

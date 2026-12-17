@@ -446,6 +446,8 @@ export const messages = {
   "routine.settings.checkScript.label": "نص الفحص",
   "routine.settings.checkScript.help":
     "قبل كل تشغيل مجدول، يشغّل OpenBot هذا النص من مجلد السكربتات الخاص بالوكيل. إذا لم يجد النص شيئًا جديدًا، ينتهي التشغيل دون النموذج.",
+  "routine.settings.checkScript.blocked":
+    "لا يعمل هذا السكربت، لأن هذا الخادم لا يمكنه تشغيله لوكيل بوصول مساحة العمل فقط. كل تشغيل مجدول يبدأ الوكيل. اختر وصول كامل في إعدادات الوكيل، أو أزل السكربت.",
   "routine.settings.checkScript.remove": "إزالة النص",
   "routine.settings.checkScript.removeFailed": "لم تتم إزالة نص الفحص. أعد المحاولة.",
   "routine.settings.resultDestination": "إرسال الإجابات إلى",

@@ -352,6 +352,8 @@ export const messages = {
   "routine.settings.checkScript.label": "Script de verificação",
   "routine.settings.checkScript.help":
     "Antes de cada execução agendada, o OpenBot executa este script da pasta de scripts do agente. Quando o script não encontra nada novo, a execução termina sem o modelo.",
+  "routine.settings.checkScript.blocked":
+    "Este script não é executado, porque este servidor não consegue executá-lo para um agente com acesso Espaço de trabalho. Cada execução agendada inicia o agente. Escolha Acesso total nas configurações do agente ou remova o script.",
   "routine.settings.checkScript.remove": "Remover script",
   "routine.settings.checkScript.removeFailed": "O script de verificação não foi removido. Tente de novo.",
   "routine.settings.resultDestination": "Enviar respostas para",

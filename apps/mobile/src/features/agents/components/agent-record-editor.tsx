@@ -13,6 +13,7 @@ import {
   type SaveEventRoutineInput,
   type UpdateRoutineInput,
   type RoutineWebhookTrigger as WebhookTriggerFields,
+  workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
 import type { EventRoutineOwner, WebhookSecret } from "@openbot/contracts/ipc-events";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
@@ -330,11 +331,22 @@ function RoutineCheckScriptSection({
     queryKey: queryKeys.agentRoutineCheckScripts(queryScope, agent.serverId, agent.id),
     queryFn: () => workspace.loadRoutineCheckScripts(agent.id, agent.serverId),
   });
+  const processLimited = useMobileWorkspaceSelector((current) => current.workspaceOnlyProcessLimited(agent.serverId));
+  const adminSettings = useQuery({
+    retry: false,
+    queryKey: queryKeys.agentRecord(queryScope, agent.serverId, agent.id, "admin"),
+    queryFn: () => workspace.loadAgentAdminSettings(agent.id, agent.serverId),
+    enabled: processLimited,
+  });
+  const blocked = processLimited && adminSettings.data ? workspaceAccessEnforced(adminSettings.data) : false;
   const checkScript = scripts.data?.find((entry) => entry.routineId === routineId)?.checkScript;
   if (!checkScript) return null;
   return (
     <>
-      <SettingsSection title={t("mobile.agent.record.checkScript")} footer={t("mobile.agent.record.checkScript.help")}>
+      <SettingsSection
+        title={t("mobile.agent.record.checkScript")}
+        footer={t(blocked ? "mobile.agent.record.checkScript.blocked" : "mobile.agent.record.checkScript.help")}
+      >
         <SettingsRow>
           <Typography.Paragraph selectable>{`scripts/${checkScript}`}</Typography.Paragraph>
         </SettingsRow>

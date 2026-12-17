@@ -283,6 +283,8 @@ export const messages = {
   "mobile.agent.record.checkScript": "סקריפט בדיקה",
   "mobile.agent.record.checkScript.help":
     "לפני כל הרצה מתוזמנת, OpenBot מריץ את הסקריפט הזה מתיקיית הסקריפטים של הסוכן. אם הסקריפט לא מוצא שום דבר חדש, ההרצה מסתיימת בלי המודל.",
+  "mobile.agent.record.checkScript.blocked":
+    "הסקריפט הזה לא רץ, כי השרת הזה לא יכול להריץ אותו לסוכן עם גישת סביבת עבודה בלבד. כל הרצה מתוזמנת מפעילה את הסוכן. בחרו גישה מלאה בהגדרות הסוכן, או הסירו את הסקריפט.",
   "mobile.agent.record.checkScript.remove": "הסרת הסקריפט",
   "mobile.agent.record.checkScript.removeFailed": "סקריפט הבדיקה לא הוסר. יש לנסות שוב.",
   "mobile.agent.record.resultDestination": "שליחת תשובות אל",

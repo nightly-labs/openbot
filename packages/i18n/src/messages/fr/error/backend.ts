@@ -182,6 +182,8 @@ export const messages = {
   "error.backend.routineGone": "Cette routine n’existe plus.",
   "error.backend.routineCheckScriptInvalid":
     "Le script de vérification doit être le nom d’un fichier du dossier de scripts de l’agent.",
+  "error.backend.routineCheckScriptNeedsFullAccess":
+    "Ce serveur ne peut pas exécuter de script de vérification pour un agent avec l’accès Espace de travail seul, donc chaque exécution planifiée démarrerait l’agent. Omettez checkScript, ou demandez à l’utilisateur de choisir Accès complet dans les réglages de l’agent.",
   "error.backend.routineRunGone": "Cette exécution de la routine n’existe plus.",
   "error.backend.routineRunFailedNoReason":
     "L’exécution s’est arrêtée sur une erreur, sans raison indiquée. Ouvrez l’exécution pour voir ce que l’agent a fait.",

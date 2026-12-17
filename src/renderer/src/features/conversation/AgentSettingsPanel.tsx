@@ -10,6 +10,7 @@ import {
   type ServerNotificationLevel,
   type TestRoutineInput,
   userAssignedSkills,
+  workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
 import {
   Bell,
@@ -123,6 +124,7 @@ interface AgentSettingsPanelProps
   routineRunPlace?: boolean | undefined;
   routinesOnce?: boolean | undefined;
   routineCheckScripts?: boolean | undefined;
+  processConfinementMissing?: boolean | undefined;
   routineRunCommand?: ((input: TestRoutineInput) => Promise<string>) | undefined;
   routineResultsServerId?: string | RoutineResultsCalls | undefined;
   memoriesApi?: AgentMemoriesApi | undefined;
@@ -774,6 +776,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
             onOpenRun={props.onOpenRoutineRun}
             onOpenThread={props.onOpenRoutineThread}
             agentName={props.agent.name}
+            checkScriptBlocked={props.processConfinementMissing === true && workspaceAccessEnforced(props.agent)}
           />
         </div>
       </Show>

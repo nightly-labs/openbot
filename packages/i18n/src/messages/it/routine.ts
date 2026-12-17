@@ -362,6 +362,8 @@ export const messages = {
   "routine.settings.checkScript.label": "Script di controllo",
   "routine.settings.checkScript.help":
     "Prima di ogni esecuzione pianificata, OpenBot esegue questo script dalla cartella degli script dell'agente. Se lo script non trova nulla di nuovo, l'esecuzione termina senza il modello.",
+  "routine.settings.checkScript.blocked":
+    "Questo script non viene eseguito, perché questo server non può eseguirlo per un agente con accesso Limitato al workspace. Ogni esecuzione pianificata avvia l’agente. Scegli Accesso totale nelle impostazioni dell’agente o rimuovi lo script.",
   "routine.settings.checkScript.remove": "Rimuovi script",
   "routine.settings.checkScript.removeFailed": "Lo script di controllo non è stato rimosso. Riprova.",
   "routine.settings.resultDestination": "Invia le risposte a",

@@ -289,6 +289,8 @@ export const messages = {
   "mobile.agent.record.checkScript": "检查脚本",
   "mobile.agent.record.checkScript.help":
     "每次计划运行前，OpenBot 会运行智能体 scripts 文件夹中的此脚本。如果脚本没有发现新内容，本次运行将在不使用模型的情况下结束。",
+  "mobile.agent.record.checkScript.blocked":
+    "此脚本不会运行，因为此服务器无法为“仅限工作区”访问权限的智能体运行它。每次计划运行都会启动智能体。请在智能体设置中选择“完全访问”，或移除此脚本。",
   "mobile.agent.record.checkScript.remove": "移除脚本",
   "mobile.agent.record.checkScript.removeFailed": "未能移除检查脚本，请重试。",
   "mobile.agent.record.resultDestination": "将回答发送到",

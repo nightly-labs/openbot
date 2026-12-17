@@ -158,6 +158,8 @@ export const messages = {
   "error.backend.memoryGone": "هذه الذكرى لم تعد موجودة.",
   "error.backend.routineGone": "هذه المهمة الدورية لم تعد موجودة.",
   "error.backend.routineCheckScriptInvalid": "يجب أن يكون نص الفحص اسم ملف في مجلد السكربتات الخاص بالوكيل.",
+  "error.backend.routineCheckScriptNeedsFullAccess":
+    "لا يمكن لهذا الخادم تشغيل سكربت فحص لوكيل بوصول مساحة العمل فقط، لذلك كل تشغيل مجدول سيبدأ الوكيل. اترك checkScript، أو اطلب من المستخدم اختيار وصول كامل في إعدادات الوكيل.",
   "error.backend.routineRunGone": "تشغيل المهمة الدورية هذا لم يعد موجودًا.",
   "error.backend.routineRunFailedNoReason":
     "توقف التشغيل بسبب خطأ، لكن لم يصل معه أي سبب. افتح التشغيل لترى ما فعله الوكيل.",

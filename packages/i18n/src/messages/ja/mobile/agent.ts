@@ -290,6 +290,8 @@ export const messages = {
   "mobile.agent.record.checkScript": "チェックスクリプト",
   "mobile.agent.record.checkScript.help":
     "予定された各実行の前に、OpenBot はエージェントの scripts フォルダーからこのスクリプトを実行します。新しいものが見つからない場合、実行はモデルを使わずに終了します。",
+  "mobile.agent.record.checkScript.blocked":
+    "このサーバーはワークスペースのみのアクセス権を持つエージェントのスクリプトを実行できないため、このスクリプトは実行されません。予定された実行のたびにエージェントが起動します。エージェントの設定でフルアクセスを選ぶか、スクリプトを削除してください。",
   "mobile.agent.record.checkScript.remove": "スクリプトを削除",
   "mobile.agent.record.checkScript.removeFailed": "チェックスクリプトを削除できませんでした。もう一度お試しください。",
   "mobile.agent.record.resultDestination": "回答の送信先",

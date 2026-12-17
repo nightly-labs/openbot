@@ -357,6 +357,8 @@ export const messages = {
   "routine.settings.checkScript.label": "Script de comprobación",
   "routine.settings.checkScript.help":
     "Antes de cada ejecución programada, OpenBot ejecuta este script de la carpeta de scripts del agente. Si el script no encuentra nada nuevo, la ejecución termina sin el modelo.",
+  "routine.settings.checkScript.blocked":
+    "Este script no se ejecuta, porque este servidor no puede ejecutarlo para un agente con acceso Solo espacio de trabajo. Cada ejecución programada inicia el agente. Elige Acceso completo en la configuración del agente o quita el script.",
   "routine.settings.checkScript.remove": "Quitar script",
   "routine.settings.checkScript.removeFailed": "No se quitó el script de comprobación. Inténtalo de nuevo.",
   "routine.settings.resultDestination": "Enviar respuestas a",

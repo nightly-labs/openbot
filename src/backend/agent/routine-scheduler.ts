@@ -55,6 +55,7 @@ import {
   withDatabaseTransaction,
 } from "./conversation-runtime";
 import { failedRunReason, routineStatusForDelivery, type SkippedRoutineRuns } from "./delivery-content";
+import { routineCheckScriptCannotRun } from "./routine-check-script";
 import { quietRoutineRun } from "./routine-quiet-runs";
 import {
   localTimezone,
@@ -686,6 +687,14 @@ export class RoutineScheduler implements RoutineDueSource {
     return agentId;
   }
 
+  #refuseCheckScriptThatCannotRun(args: DynamicRecord, agentId: string): void {
+    const { checkScript } = args;
+    if (checkScript === undefined || checkScript === null || checkScript === "") return;
+    const agent = this.#hooks.listAgents().find((candidate) => candidate.id === agentId);
+    if (agent && routineCheckScriptCannotRun(agent))
+      throw new RoutineInputError(sourceText("error.backend.routineCheckScriptNeedsFullAccess"));
+  }
+
   readonly #handleTool = Effect.fn("RoutineScheduler.handleTool")(function* (
     this: RoutineScheduler,
     params: DynamicToolCallParams,
@@ -744,6 +753,7 @@ export class RoutineScheduler implements RoutineDueSource {
       ]);
       const agentId = this.#toolAgentId(args, senderAgentId);
       refuseCheckScriptForOtherAgent(args, agentId, senderAgentId);
+      this.#refuseCheckScriptThatCannotRun(args, agentId);
       const active = args.active === undefined ? true : args.active;
       if (!isBoolean(active)) throw new RoutineInputError("active must be a boolean.");
       const timezone =
@@ -882,6 +892,7 @@ export class RoutineScheduler implements RoutineDueSource {
         ...policies,
       };
       refuseCheckScriptForOtherAgent(args, input.agentId, senderAgentId);
+      this.#refuseCheckScriptThatCannotRun(args, input.agentId);
       let hasUpdate = Object.keys(policies).length > 0;
       if (args.name !== undefined) {
         input.name = routineToolString(args.name, "name", INPUT_LIMITS.routineName, "A routine name is required.");

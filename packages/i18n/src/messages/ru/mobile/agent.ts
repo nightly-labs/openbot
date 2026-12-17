@@ -313,6 +313,8 @@ export const messages = {
   "mobile.agent.record.checkScript": "Скрипт проверки",
   "mobile.agent.record.checkScript.help":
     "Перед каждым запуском по расписанию OpenBot выполняет этот скрипт из папки скриптов агента. Если скрипт не находит ничего нового, запуск завершается без модели.",
+  "mobile.agent.record.checkScript.blocked":
+    "Этот скрипт не запускается, потому что этот сервер не может запустить его для агента с доступом Рабочее пространство. Каждый запуск по расписанию запускает агента. Выберите Полный доступ в настройках агента или удалите скрипт.",
   "mobile.agent.record.checkScript.remove": "Удалить скрипт",
   "mobile.agent.record.checkScript.removeFailed": "Скрипт проверки не удален. Повторите попытку.",
   "mobile.agent.record.resultDestination": "Отправлять ответы в",

@@ -362,6 +362,8 @@ export const messages = {
   "routine.settings.checkScript.label": "Kontrol betiği",
   "routine.settings.checkScript.help":
     "OpenBot, planlanan her çalıştırmadan önce bu betiği ajanın betik klasöründen çalıştırır. Betik yeni bir şey bulmazsa çalıştırma model olmadan biter.",
+  "routine.settings.checkScript.blocked":
+    "Bu betik çalışmaz, çünkü bu sunucu onu Sadece çalışma alanı erişimi olan bir ajan için çalıştıramaz. Her zamanlanmış çalıştırma ajanı başlatır. Ajan ayarlarında Tam erişim'i seçin veya betiği kaldırın.",
   "routine.settings.checkScript.remove": "Betiği kaldır",
   "routine.settings.checkScript.removeFailed": "Kontrol betiği kaldırılmadı. Tekrar deneyin.",
   "routine.settings.resultDestination": "Yanıtları şuraya gönder",

@@ -152,6 +152,7 @@ interface AgentRoutinesSettingsProps {
   onOpenRun?: ((messageId: string, routineId?: string) => void) | undefined;
   onOpenThread?: ((routineId: string) => Promise<boolean>) | undefined;
   agentName?: string | undefined;
+  checkScriptBlocked?: boolean | undefined;
 }
 
 function codeUnitOrder(a: string, b: string): number {
@@ -1346,9 +1347,18 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
                         {t("routine.settings.checkScript.remove")}
                       </Button>
                     </div>
-                    <Text variant="caption" tone="muted">
-                      {t("routine.settings.checkScript.help")}
-                    </Text>
+                    <Show
+                      when={props.checkScriptBlocked}
+                      fallback={
+                        <Text variant="caption" tone="muted">
+                          {t("routine.settings.checkScript.help")}
+                        </Text>
+                      }
+                    >
+                      <Text variant="caption" tone="warning">
+                        {t("routine.settings.checkScript.blocked")}
+                      </Text>
+                    </Show>
                   </div>
                 )}
               </Show>
