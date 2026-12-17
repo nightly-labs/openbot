@@ -2153,7 +2153,13 @@ export class AttentionRegistry {
           this.#takeovers.get(requestId) === pending
         ) {
           if (this.#messagingRequestTurn(agentId, turnId)) {
-            pending.resolve(browserTakeoverError(MESSAGING_REQUEST_CARD_REFUSED));
+            pending.resolve(
+              browserTakeoverError(
+                pending.vaultSkipped
+                  ? `${pending.vaultSkipped} ${MESSAGING_REQUEST_CARD_REFUSED}`
+                  : MESSAGING_REQUEST_CARD_REFUSED,
+              ),
+            );
             this.#resolveBrowserTakeover(requestId, pending, "cancel");
           } else if (getString(args, "loginId") && this.#routines.runsTurn(turnId)) {
             pending.resolve(
@@ -3480,7 +3486,9 @@ export class AttentionRegistry {
     if (!login.chosen)
       return skip(
         "no-login-id",
-        `the call has no loginId from list_logins, so the user types the ${kind === "password" ? "password" : "authenticator code"}.${login.saved ? " To fill a saved login of this site, call list_logins and pass its loginId." : ""}`,
+        login.saved
+          ? "the call has no loginId. To fill a saved login of this site, call list_logins and pass its loginId."
+          : "the call has no loginId, and no saved login fits this site.",
         login.several ? { card: "login-choice" } : {},
       );
     if (login.unknown)
