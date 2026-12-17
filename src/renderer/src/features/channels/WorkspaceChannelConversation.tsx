@@ -152,6 +152,7 @@ function DesktopChannelConversation(props: { channelId: string; account: () => C
       unreadCount={view.unreadCount()}
       firstUnreadMessageId={view.firstUnreadMessageId()}
       loaded={view.loaded()}
+      showsKeptPage={view.showsKeptPage()}
       hasOlder={view.hasOlder()}
       unloadedHistory={view.unloadedHistory()}
       queue={undefined}

@@ -4761,6 +4761,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         unreadCount={channelView.unreadCount()}
                         firstUnreadMessageId={channelView.firstUnreadMessageId()}
                         loaded={channelView.loaded()}
+                        showsKeptPage={channelView.showsKeptPage()}
                         hasOlder={channelView.hasOlder()}
                         unloadedHistory={channelView.unloadedHistory()}
                         activeTurnId={channelView.activeTurnId()}

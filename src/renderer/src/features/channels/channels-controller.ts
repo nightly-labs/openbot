@@ -32,6 +32,7 @@ interface ChannelsState {
   listed: boolean;
   selectedId: string | null;
   page: ChannelPage | null;
+  pageKept: boolean;
   loading: boolean;
   pending: boolean;
   error: string | null;
@@ -113,6 +114,7 @@ export function createChannelsController(env: ChannelsEnvironment) {
     listed: false,
     selectedId: null,
     page: null,
+    pageKept: false,
     loading: false,
     pending: false,
     error: null,
@@ -327,6 +329,7 @@ export function createChannelsController(env: ChannelsEnvironment) {
           if (!kept.length) takeOlderWindow(state.page, page);
         } else if (withPage || !selectedExists) state.page = page;
         if (withPage || !selectedExists) state.loading = false;
+        if (page) state.pageKept = false;
         if (!failedCommand && withPage) state.error = null;
       });
       if (page) replaceLoadedPage = false;
@@ -343,6 +346,7 @@ export function createChannelsController(env: ChannelsEnvironment) {
           Object.assign(state, {
             ...failure(error, "channel.error.load"),
             loading: false,
+            pageKept: false,
           });
         });
     }
@@ -358,7 +362,13 @@ export function createChannelsController(env: ChannelsEnvironment) {
     replaceLoadedPage = kept !== null;
     flush(() =>
       setState((state) => {
-        Object.assign(state, { selectedId: channelId, page: kept, editing: null, loading: kept === null });
+        Object.assign(state, {
+          selectedId: channelId,
+          page: kept,
+          pageKept: kept !== null,
+          editing: null,
+          loading: kept === null,
+        });
         if (!failedCommand) Object.assign(state, { error: null, errorReference: null });
       }),
     );

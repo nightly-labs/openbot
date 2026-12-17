@@ -111,5 +111,11 @@ export function createReadingPlaceStore(deps: ReadingPlaceStoreDeps) {
     },
   );
 
-  return { remember };
+  function readerMoved(): void {
+    if (!placeToRestore || untrack(deps.loaded)) return;
+    cancelRestore();
+    placeToRestore = undefined;
+  }
+
+  return { remember, readerMoved };
 }

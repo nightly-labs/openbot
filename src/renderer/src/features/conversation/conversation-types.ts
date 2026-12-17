@@ -159,6 +159,7 @@ export interface ConversationProps {
   unreadCount: number;
   firstUnreadMessageId: string | null;
   loaded: boolean;
+  showsKeptPage?: boolean | undefined;
   hasOlder?: boolean | undefined;
   unloadedHistory?: UnloadedHistory | undefined;
   discontinuous?: boolean | undefined;

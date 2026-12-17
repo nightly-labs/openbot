@@ -1105,7 +1105,7 @@ export function createConversationViewScope(props: ConversationProps) {
   });
   const readingPlace = createReadingPlaceStore({
     identity: () => `${props.server?.id ?? "local"}:${conversationOwnerId(props) ?? ""}`,
-    loaded: () => props.loaded,
+    loaded: () => props.loaded && props.showsKeptPage !== true,
     covered: sideThreadOpen,
     messageFocusPending: () => {
       const request = props.messageFocusRequest;
@@ -2404,7 +2404,7 @@ export function createConversationViewScope(props: ConversationProps) {
   createEffect(
     () => ({
       identity: `${props.server?.id ?? "local"}:${conversationOwnerId(props) ?? ""}`,
-      loaded: props.loaded,
+      loaded: props.loaded && props.showsKeptPage !== true,
       live: !props.discontinuous,
       rows: timelineMessages(),
       drawn: timelineIndexById(),
@@ -2957,6 +2957,7 @@ export function createConversationViewScope(props: ConversationProps) {
   };
   function noteReaderIntent(up: boolean) {
     readerIntent = { up, at: performance.now() };
+    readingPlace.readerMoved();
     stopChatGlides();
   }
   function readerWheel(event: WheelEvent) {
