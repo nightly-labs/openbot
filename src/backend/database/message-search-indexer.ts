@@ -15,6 +15,7 @@ const FIRST_BATCH_DELAY_MS = 250;
 const SHORTEST_REST_MS = 5;
 const REST_PER_WORK = 2;
 const LONGEST_CLOSE_WAIT_MS = 5000;
+const BUSY_RETRY_MS = 1000;
 
 const PENDING_ROWS_SQL = `SELECT rowid AS pending_rowid, thread_id, message_id
   FROM thread_message_search_pending ORDER BY rowid LIMIT ${BATCH_ROWS}`;
@@ -68,37 +69,43 @@ parentPort.on("message", () => {
   if (Atomics.compareExchange(state, 0, ${IDLE}, ${RUNNING}) !== ${IDLE}) return;
   const started = performance.now();
   let failure = null;
+  let busy = false;
   let result = { indexed: 0, more: false };
   try {
     const db = new DatabaseSync(workerData.path);
     try {
       db.exec("PRAGMA busy_timeout = 5000");
+      db.exec("PRAGMA synchronous = NORMAL");
       result = indexBatch(db);
     } finally {
       db.close();
     }
   } catch (error) {
     failure = error instanceof Error ? error.message : String(error);
+    const primaryCode = typeof error?.errcode === "number" ? error.errcode & 0xff : null;
+    busy = primaryCode === 5 || primaryCode === 6;
   }
   Atomics.store(state, 0, ${IDLE});
   Atomics.notify(state, 0);
-  parentPort.postMessage({ failure, indexed: result.indexed, more: result.more, workMs: performance.now() - started });
+  parentPort.postMessage({ failure, busy, indexed: result.indexed, more: result.more, workMs: performance.now() - started });
 });
 `;
 
 interface BatchResult {
   failure: unknown;
+  busy: boolean;
   more: boolean;
   workMs: number;
 }
 
 function batchResult(message: unknown): BatchResult {
   if (typeof message !== "object" || message === null)
-    return { failure: "Invalid index result", more: false, workMs: 0 };
+    return { failure: "Invalid index result", busy: false, more: false, workMs: 0 };
   const failure = "failure" in message ? message.failure : null;
+  const busy = "busy" in message && message.busy === true;
   const more = "more" in message && message.more === true;
   const workMs = "workMs" in message && typeof message.workMs === "number" ? message.workMs : 0;
-  return { failure, more, workMs };
+  return { failure, busy, more, workMs };
 }
 
 export function indexPendingMessageSearchBatch(db: DatabaseSync): { indexed: number; more: boolean } {
@@ -228,9 +235,13 @@ export class MessageSearchIndexer {
     return worker;
   }
 
-  #indexed({ failure, more, workMs }: BatchResult): void {
+  #indexed({ failure, busy, more, workMs }: BatchResult): void {
     this.#requested = false;
     if (this.#stopped) return;
+    if (failure !== null && busy) {
+      this.#schedule(BUSY_RETRY_MS);
+      return;
+    }
     if (failure !== null) {
       this.#fail(failure);
       return;

@@ -62,7 +62,7 @@ import {
 import { piMessageItems, piPrompt, piShellCommand, piText } from "./pi-messages";
 import { PI_REQUEST_TIMEOUT_MS, PiProcessClosedError, PiRpc } from "./pi-rpc";
 import { piWindowsShellArguments } from "./pi-windows-shell";
-import type { SpawnTarget } from "./process-confinement";
+import { piAgentDirectory, type SpawnTarget } from "./process-confinement";
 import {
   type AppServerNotification,
   type AppServerRequest,
@@ -146,6 +146,7 @@ const PI_DIALOG_METHODS = ["confirm", "select", "input", "editor"];
 const PI_CATALOG_REFRESH_TIMEOUT_MS = 4_000;
 const PI_CATALOG_REFRESH_REUSE_MS = 10 * 60_000;
 const PI_MODEL_LISTING_REUSE_MS = 60_000;
+const PI_LISTING_FILES = ["auth.json", "models.json", "settings.json"];
 
 interface PiListedModel {
   id: string;
@@ -631,7 +632,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       )
         rpc.send({ type: "extension_ui_response", id: record.id, cancelled: true });
     });
-    const inputs = this.#modelListingInputs();
+    const inputs = yield* this.#modelListingInputs();
     const kept = this.#keptModelListing;
     const reusable =
       kept !== null &&
@@ -766,17 +767,28 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     return extension;
   });
 
-  #modelListingInputs(): string {
+  readonly #modelListingInputs = Effect.fn("PiAgentClient.modelListingInputs")(function* (this: PiAgentClient) {
     const keyProvider = this.options.keyProvider;
+    const extraEnv = this.options.extraEnv?.() ?? {};
+    const directory = piAgentDirectory({ ...process.env, ...extraEnv });
+    const piFiles = yield* Effect.forEach(PI_LISTING_FILES, (name) =>
+      Effect.promise(() =>
+        stat(join(directory, name)).then(
+          (stats) => `${stats.mtimeMs}:${stats.size}`,
+          () => "missing",
+        ),
+      ),
+    );
     return JSON.stringify([
       keyProvider?.id ?? null,
       keyProvider?.apiKey() ?? null,
       keyProvider ? null : (this.options.customEndpoints?.() ?? []),
       this.options.discoveryCwd?.() ?? process.cwd(),
-      this.options.extraEnv?.() ?? {},
+      extraEnv,
       this.cli.executable,
+      piFiles,
     ]);
-  }
+  });
 
   #environment(): Record<string, string> {
     const extra = this.options.extraEnv?.() ?? {};

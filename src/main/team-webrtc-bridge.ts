@@ -423,6 +423,7 @@ export class TeamWebRtcBridge extends EventEmitter<TeamWebRtcBridgeEvents> {
           `The Team WebRTC bridge did not answer ${LIVENESS_MISSES} checks. It stops, and the next connection starts it again.`,
         );
         if (processId > 0) process.kill(processId, "SIGKILL");
+        else window.webContents.forcefullyCrashRenderer();
         return true;
       });
       if (stopped) return;
