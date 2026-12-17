@@ -190,6 +190,8 @@ export const messages = {
   "status.agent.gmailSend.attachments": "Allegati",
   "status.agent.gmailSend.noSubject": "(nessun oggetto)",
   "status.agent.gmailSend.bodyCut": "L'email è più lunga. Apri la bozza in Gmail per leggerla tutta.",
+  "status.agent.gmailSend.redirectedLinks":
+    "Gmail ha cambiato i link qui sotto in link di reindirizzamento di Google. Il destinatario riceve i link di reindirizzamento. Per inviare i link originali, non inviare questa email e correggi la bozza in Gmail.",
   "status.agent.gmailSend.textVersion": "Le app di posta che mostrano solo testo semplice mostrano questa versione:",
   "status.agent.gmailSend.send": "Invia email",
   "status.agent.gmailSend.cancel": "Non inviare",

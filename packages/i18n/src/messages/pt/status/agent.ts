@@ -183,6 +183,8 @@ export const messages = {
   "status.agent.gmailSend.attachments": "Anexos",
   "status.agent.gmailSend.noSubject": "(sem assunto)",
   "status.agent.gmailSend.bodyCut": "O e-mail é mais longo. Abra o rascunho no Gmail para ler tudo.",
+  "status.agent.gmailSend.redirectedLinks":
+    "O Gmail mudou os links abaixo para links de redirecionamento do Google. O destinatário recebe os links de redirecionamento. Para enviar os links originais, não envie este e-mail e corrija o rascunho no Gmail.",
   "status.agent.gmailSend.textVersion": "Os apps de e-mail que mostram só texto simples mostram esta versão:",
   "status.agent.gmailSend.send": "Enviar e-mail",
   "status.agent.gmailSend.cancel": "Não enviar",

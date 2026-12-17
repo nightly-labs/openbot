@@ -234,6 +234,7 @@ export interface LateAnswerTarget {
 export interface SurfacedUiBlock {
   blockId: string;
   spec: UiBlockSpec;
+  note?: string;
   apiKey?: { name: string; vault?: boolean };
   vault?: { kind: UiVaultRequestKind };
   confirmed?: {
@@ -1181,8 +1182,14 @@ export class AttentionRegistry {
                 : pending.uiBlock
                   ? uiBlockPromptResult(
                       uiBlockResponse
-                        ? { status: "answered", blockId: pending.uiBlock.blockId, response: uiBlockResponse, preview }
-                        : { status: "skipped", blockId: pending.uiBlock.blockId },
+                        ? {
+                            status: "answered",
+                            blockId: pending.uiBlock.blockId,
+                            response: uiBlockResponse,
+                            preview,
+                            note: pending.uiBlock.note,
+                          }
+                        : { status: "skipped", blockId: pending.uiBlock.blockId, note: pending.uiBlock.note },
                     )
                   : pending.responseKind === "dynamic-tool"
                     ? dynamicPromptResult(pending.questions, answers)

@@ -217,6 +217,8 @@ export const messages = {
   "status.agent.gmailSend.attachments": "ไฟล์แนบ",
   "status.agent.gmailSend.noSubject": "(ไม่มีหัวเรื่อง)",
   "status.agent.gmailSend.bodyCut": "อีเมลยาวกว่านี้ เปิดฉบับร่างใน Gmail เพื่ออ่านทั้งหมด",
+  "status.agent.gmailSend.redirectedLinks":
+    "Gmail เปลี่ยนลิงก์ด้านล่างเป็นลิงก์เปลี่ยนเส้นทางของ Google ผู้รับจะได้รับลิงก์เปลี่ยนเส้นทาง หากต้องการส่งลิงก์เดิม อย่าส่งอีเมลนี้ และแก้ไขฉบับร่างใน Gmail",
   "status.agent.gmailSend.textVersion": "แอปอีเมลที่แสดงเฉพาะข้อความธรรมดาจะแสดงเวอร์ชันนี้:",
   "status.agent.gmailSend.send": "ส่งอีเมล",
   "status.agent.gmailSend.cancel": "ไม่ส่ง",

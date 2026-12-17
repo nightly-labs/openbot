@@ -185,6 +185,8 @@ export const messages = {
   "status.agent.gmailSend.attachments": "Adjuntos",
   "status.agent.gmailSend.noSubject": "(sin asunto)",
   "status.agent.gmailSend.bodyCut": "El correo es más largo. Abre el borrador en Gmail para leerlo entero.",
+  "status.agent.gmailSend.redirectedLinks":
+    "Gmail cambió los enlaces de abajo por enlaces de redirección de Google. El destinatario recibe los enlaces de redirección. Para enviar los enlaces originales, no envíes este correo y corrige el borrador en Gmail.",
   "status.agent.gmailSend.textVersion": "Las apps de correo que solo muestran texto sin formato muestran esta versión:",
   "status.agent.gmailSend.send": "Enviar correo",
   "status.agent.gmailSend.cancel": "No enviar",

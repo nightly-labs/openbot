@@ -604,8 +604,14 @@ export function userMessagePromptResult(
 }
 
 export type UiBlockPromptOutcome =
-  | { status: "answered"; blockId: string; response: UiBlockResponse; preview?: string | undefined }
-  | { status: "skipped" | "expired"; blockId: string };
+  | {
+      status: "answered";
+      blockId: string;
+      response: UiBlockResponse;
+      preview?: string | undefined;
+      note?: string | undefined;
+    }
+  | { status: "skipped" | "expired"; blockId: string; note?: string | undefined };
 
 export function uiBlockPromptResult(outcome: UiBlockPromptOutcome): DynamicToolResult {
   const value =
@@ -630,7 +636,8 @@ export function uiBlockPromptResult(outcome: UiBlockPromptOutcome): DynamicToolR
             next: "The block closed before the user answered. Ask again only if you still need the answer.",
           }
         : { status: outcome.status, blockId: outcome.blockId };
-  return { success: outcome.status !== "expired", contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
+  const noted = outcome.note ? { ...value, note: outcome.note } : value;
+  return { success: outcome.status !== "expired", contentItems: [{ type: "inputText", text: JSON.stringify(noted) }] };
 }
 
 export const API_KEY_FIELD_ID = "key";

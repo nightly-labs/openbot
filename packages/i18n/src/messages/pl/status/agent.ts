@@ -200,6 +200,8 @@ export const messages = {
   "status.agent.gmailSend.attachments": "Załączniki",
   "status.agent.gmailSend.noSubject": "(bez tematu)",
   "status.agent.gmailSend.bodyCut": "E-mail jest dłuższy. Otwórz wersję roboczą w Gmailu, aby przeczytać całość.",
+  "status.agent.gmailSend.redirectedLinks":
+    "Gmail zmienił poniższe linki na linki przekierowania Google. Odbiorca dostanie linki przekierowania. Aby wysłać oryginalne linki, nie wysyłaj tego e-maila i popraw wersję roboczą w Gmailu.",
   "status.agent.gmailSend.textVersion": "Aplikacje pocztowe, które pokazują tylko zwykły tekst, pokażą tę wersję:",
   "status.agent.gmailSend.send": "Wyślij e-mail",
   "status.agent.gmailSend.cancel": "Nie wysyłaj",

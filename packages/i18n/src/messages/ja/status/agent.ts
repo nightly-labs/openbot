@@ -185,6 +185,8 @@ export const messages = {
   "status.agent.gmailSend.attachments": "添付ファイル",
   "status.agent.gmailSend.noSubject": "(件名なし)",
   "status.agent.gmailSend.bodyCut": "メールはもっと長いです。全文は Gmail で下書きを開いて確認してください。",
+  "status.agent.gmailSend.redirectedLinks":
+    "Gmail が下のリンクを Google のリダイレクト リンクに変更しました。受信者にはリダイレクト リンクが届きます。元のリンクを送るには、このメールを送信せずに、Gmail で下書きを修正してください。",
   "status.agent.gmailSend.textVersion": "プレーンテキストだけを表示するメールアプリでは、この版が表示されます:",
   "status.agent.gmailSend.send": "メールを送信",
   "status.agent.gmailSend.cancel": "送信しない",

@@ -11,6 +11,8 @@ const GMAIL_BODY_LIMIT = 4 * 1024 * 1024;
 const GMAIL_REQUEST_TIMEOUT_MS = 20_000;
 const PREVIEW_BODY_LIMIT = 6_000;
 const PREVIEW_PART_LIMIT = 3_500;
+const REDIRECT_LIST_LIMIT = 10;
+const GMAIL_REDIRECT_LINK = /https?:\/\/(?:www\.)?google\.com\/url\?[^\s"'<>]+/giu;
 
 export interface GmailAccountToken {
   name: string;
@@ -30,6 +32,7 @@ export interface GmailDraft {
   textBody: string;
   bodyCut: boolean;
   attachments: string[];
+  redirectedLinks: string[];
 }
 
 interface GmailSent {
@@ -85,6 +88,16 @@ export const sendGmailDraft = Effect.fn("Gmail.sendDraft")(function* (
 
 export const GMAIL_SEND_ACTION_ID = "send";
 
+export function gmailRedirectNote(draft: GmailDraft): string | null {
+  if (draft.redirectedLinks.length === 0) return null;
+  return `Gmail stored these links as google.com/url redirect links, so the email has the redirect links, not these addresses: ${draft.redirectedLinks.join(", ")}. Do not say that the email has the original links.`;
+}
+
+export function gmailSentOutput(draft: GmailDraft, sent: GmailSent): Record<string, string> {
+  const note = gmailRedirectNote(draft);
+  return { status: "sent", messageId: sent.messageId, threadId: sent.threadId, ...(note ? { note } : {}) };
+}
+
 export function gmailSendCardSpec(draft: GmailDraft): UiBlockSpec | null {
   const fields = [
     ["status.agent.gmailSend.from", draft.from],
@@ -94,10 +107,14 @@ export function gmailSendCardSpec(draft: GmailDraft): UiBlockSpec | null {
     ["status.agent.gmailSend.subject", draft.subject || sourceText("status.agent.gmailSend.noSubject")],
     ["status.agent.gmailSend.attachments", draft.attachments.join(", ")],
   ] as const;
+  const redirected = draft.redirectedLinks.slice(0, REDIRECT_LIST_LIMIT).join("\n");
   const fence = "`".repeat(
-    Math.max(3, ...[...`${draft.body}${draft.textBody}`.matchAll(/`+/gu)].map((run) => run[0].length + 1)),
+    Math.max(3, ...[...`${draft.body}${draft.textBody}${redirected}`.matchAll(/`+/gu)].map((run) => run[0].length + 1)),
   );
   const block = (text: string) => `${fence}text\n${text}\n${fence}`;
+  const warning = redirected
+    ? `${sourceText("status.agent.gmailSend.redirectedLinks")}\n\n${block(redirected)}\n\n`
+    : "";
   const textVersion = draft.textBody
     ? `\n\n${sourceText("status.agent.gmailSend.textVersion")}\n\n${block(draft.textBody)}`
     : "";
@@ -108,7 +125,7 @@ export function gmailSendCardSpec(draft: GmailDraft): UiBlockSpec | null {
     fields: fields
       .filter(([, value]) => value.trim() !== "")
       .map(([label, value]) => ({ label: sourceText(label), value: value.slice(0, UI_BLOCK_LIMITS.text) })),
-    preview: `${block(draft.body)}${textVersion}${cut}`.slice(0, UI_BLOCK_LIMITS.preview),
+    preview: `${warning}${block(draft.body)}${textVersion}${cut}`.slice(0, UI_BLOCK_LIMITS.preview),
     actions: [
       { id: GMAIL_SEND_ACTION_ID, label: sourceText("status.agent.gmailSend.send"), style: "primary", confirm: true },
       { id: "cancel", label: sourceText("status.agent.gmailSend.cancel") },
@@ -210,7 +227,28 @@ function readDraft(body: unknown, draftId: string, account: GmailAccountToken): 
     textBody: text.slice(0, limit),
     bodyCut: full.length > limit || text.length > limit,
     attachments,
+    redirectedLinks: redirectTargets([plain, html]),
   };
+}
+
+function redirectTargets(parts: readonly (string | null)[]): string[] {
+  const targets = new Set<string>();
+  for (const part of parts) {
+    for (const [link] of (part ?? "").replaceAll("&amp;", "&").matchAll(GMAIL_REDIRECT_LINK)) {
+      const target = gmailRedirectTarget(link.replace(/[.,;:!?)\]}]+$/u, ""));
+      if (target) targets.add(target);
+    }
+  }
+  return [...targets];
+}
+
+function gmailRedirectTarget(link: string): string | null {
+  if (!URL.canParse(link)) return null;
+  const params = new URL(link).searchParams;
+  const target = params.get("q");
+  if (params.get("source") !== "gmail" || params.get("sa") !== "E" || !target || !URL.canParse(target)) return null;
+  const protocol = new URL(target).protocol;
+  return protocol === "https:" || protocol === "http:" ? target : null;
 }
 
 function mailText(text: string): string {

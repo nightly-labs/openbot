@@ -186,6 +186,8 @@ export const messages = {
   "status.agent.gmailSend.attachments": "Вложения",
   "status.agent.gmailSend.noSubject": "(без темы)",
   "status.agent.gmailSend.bodyCut": "Письмо длиннее. Откройте черновик в Gmail, чтобы прочитать его целиком.",
+  "status.agent.gmailSend.redirectedLinks":
+    "Gmail заменил ссылки ниже на ссылки переадресации Google. Получатель получит ссылки переадресации. Чтобы отправить исходные ссылки, не отправляйте это письмо и исправьте черновик в Gmail.",
   "status.agent.gmailSend.textVersion":
     "Почтовые приложения, которые показывают только простой текст, покажут эту версию:",
   "status.agent.gmailSend.send": "Отправить письмо",

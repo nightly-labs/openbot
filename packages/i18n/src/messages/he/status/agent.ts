@@ -207,6 +207,8 @@ export const messages = {
   "status.agent.gmailSend.attachments": "קבצים מצורפים",
   "status.agent.gmailSend.noSubject": "(ללא נושא)",
   "status.agent.gmailSend.bodyCut": "האימייל ארוך יותר. יש לפתוח את הטיוטה ב-Gmail כדי לקרוא את כולו.",
+  "status.agent.gmailSend.redirectedLinks":
+    "Gmail שינה את הקישורים שלמטה לקישורי הפניה של Google. הנמען יקבל את קישורי ההפניה. כדי לשלוח את הקישורים המקוריים, אין לשלוח את האימייל הזה, ויש לתקן את הטיוטה ב-Gmail.",
   "status.agent.gmailSend.textVersion": "אפליקציות דואר שמציגות טקסט פשוט בלבד מציגות את הגרסה הזו:",
   "status.agent.gmailSend.send": "שליחת האימייל",
   "status.agent.gmailSend.cancel": "לא לשלוח",
