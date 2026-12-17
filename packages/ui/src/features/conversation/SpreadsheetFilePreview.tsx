@@ -116,14 +116,18 @@ function EditableSheet(props: {
     const current = draft();
     const editing = props.editing;
     if (!current || !editing) return;
-    if (cancelled || (!current.busy && current.value === current.original)) {
+    const saving = current.busy && current.original !== null;
+    if (saving || (current.busy && !cancelled)) {
+      cancelled = false;
+      return;
+    }
+    if (cancelled || current.value === current.original) {
       cancelled = false;
       setDraft(null);
       flush();
       focusCell(current);
       return;
     }
-    if (current.busy) return;
     setDraft({ ...current, busy: true });
     try {
       await editing.save(cellRef(current), current.value);
