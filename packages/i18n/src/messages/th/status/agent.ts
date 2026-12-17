@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.followUpsFailedTitle": "แก้การตรวจสอบของ {pull}",
+  "status.agent.followUpsFailedReason": "การตรวจสอบ GitHub สำหรับคอมมิตล่าสุดล้มเหลว",
   "status.agent.mcpSignInPage": "{name} ขอให้คุณลงชื่อเข้าใช้ที่ `{address}` [ลงชื่อเข้าใช้]({url}) แล้วเลือก “ดำเนินการต่อ”",
   "status.agent.mcpSignInPageDoneDetail": "เอเจนต์จะลองส่งคำขออีกครั้ง",
   "status.agent.mcpSignInPageDecline": "ไม่ลงชื่อเข้าใช้",
@@ -120,6 +122,7 @@ export const messages = {
   "status.agent.skillUsing": "กำลังใช้สกิล {name}…",
   "status.agent.backdropSetting": "กำลังเปลี่ยนพื้นหลัง…",
   "status.agent.dashboardUpdating": "กำลังอัปเดตแดชบอร์ด…",
+  "status.agent.widgetUpdating": "กำลังอัปเดตวิดเจ็ตหน้าจอโฮม…",
   "status.agent.skillReading": "กำลังอ่านสกิล…",
   "status.agent.toolStepFailed": "ขั้นตอนของเครื่องมือล้มเหลว กำลังตรวจสอบผลลัพธ์และตัดสินใจว่าจะลองอะไรต่อ…",
   "status.agent.toolResultReviewing": "กำลังตรวจสอบผลลัพธ์ล่าสุดของเครื่องมือ…",
@@ -219,6 +222,8 @@ export const messages = {
   "status.agent.gmailSend.textVersion": "แอปอีเมลที่แสดงเฉพาะข้อความธรรมดาจะแสดงเวอร์ชันนี้:",
   "status.agent.gmailSend.send": "ส่งอีเมล",
   "status.agent.gmailSend.cancel": "ไม่ส่ง",
+  "status.agent.gmailSend.sendAlways": "ส่งและไม่ต้องถามอีก",
+  "status.agent.gmailSend.automaticTitle": "กำลังส่งอีเมลนี้",
   "status.agent.importedChatTitle": "แชทที่นำเข้า",
   "status.agent.takeoverLateCompleted": "ฉันควบคุมเบราว์เซอร์แทนในแท็บ {tabId} เสร็จแล้ว ถ่ายสแนปช็อตใหม่แล้วทำต่อ",
   "status.agent.takeoverLateCancelled": "ฉันยกเลิกการควบคุมเบราว์เซอร์แทนในแท็บ {tabId} แล้ว อย่าลองอีกจนกว่าฉันจะขอ",

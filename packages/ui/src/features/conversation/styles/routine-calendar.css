@@ -148,6 +148,10 @@
   background: var(--openbot-accent);
 }
 
+.routine-planner-status[data-kind="workflow"] {
+  color: var(--openbot-accent);
+}
+
 .routine-planner-status[data-status="paused"] {
   color: var(--openbot-text-muted);
 }

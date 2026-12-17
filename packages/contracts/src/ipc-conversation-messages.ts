@@ -263,6 +263,7 @@ export function conversationMessageSender(id: string, name: string): Conversatio
 export interface ConversationMessage {
   id: string;
   turnId?: string | undefined;
+  turnStartedAt?: string | undefined;
   author: ConversationMessageAuthor;
   text: string;
   createdAt: string;
@@ -311,6 +312,7 @@ export function isConversationMessage(value: unknown): value is ConversationMess
     (author === "user" || author === "assistant" || author === "agent" || author === "system") &&
     (status === "streaming" || status === "completed" || status === "failed" || status === "interrupted") &&
     (value.turnId === undefined || isIdentifier(value.turnId)) &&
+    (value.turnStartedAt === undefined || isBoundedString(value.turnStartedAt, 160)) &&
     (value.itemType === undefined || isBoundedString(value.itemType, INPUT_LIMITS.identifier)) &&
     (value.source === undefined ||
       value.source === "user" ||
@@ -364,6 +366,7 @@ function isConversationDelivery(value: unknown): boolean {
 }
 
 export const ROUTINE_QUIET_ANSWER_ITEM_TYPE = "routine_quiet_answer";
+export const ROUTINE_REPORTED_ANSWER_ITEM_TYPE = "routine_reported_answer";
 
 export function routineQuietStepsItemId(turnId: string): string {
   return `${turnId}:quiet-steps`;

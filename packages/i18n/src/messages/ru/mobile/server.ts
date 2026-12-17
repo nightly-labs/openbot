@@ -627,6 +627,7 @@ export const messages = {
   "mobile.server.settings.dataSection": "Данные",
   "mobile.server.settings.peopleSection": "Люди",
   "mobile.server.settings.moveSection": "Импорт и перенос",
+  "mobile.server.settings.manageSection": "Управление",
   "mobile.server.settings.serverSection": "Сервер",
   "mobile.server.settings.timezone": "Часовой пояс",
   "mobile.server.settings.timezoneAutomatic": "Автоматически",
@@ -679,17 +680,13 @@ export const messages = {
   "mobile.server.settings.voiceModelDownload": "Скачать",
   "mobile.server.settings.voiceModelCancel": "Остановить",
   "mobile.server.settings.voiceModelRemove": "Удалить",
-  "mobile.server.settings.keySection": "Ключ сервера",
-  "mobile.server.settings.keyChanged": "Последнее изменение",
+  "mobile.server.settings.keyChanged": "Последняя смена ключа",
   "mobile.server.settings.keyChange": "Сменить ключ",
   "mobile.server.settings.keyChanging": "Смена ключа…",
   "mobile.server.settings.keyConfirmTitle": "Сменить ключ сервера {name}?",
   "mobile.server.settings.keyConfirmBody":
     "Сервер создаст новый ключ. Текущий и новый ключ оба подпишут изменение, поэтому связанные приложения останутся связанными и перейдут на новый ключ при следующем подключении. Ссылки Mobile Connect, созданные до изменения, перестанут работать. Сделайте это, если файл ключа сервера был скопирован или раскрыт.",
   "mobile.server.settings.keyConfirm": "Сменить",
-  "mobile.server.settings.keyDescription":
-    "Смените ключ, если файл ключа сервера был скопирован или раскрыт. Участники останутся связанными.",
-  "mobile.server.settings.keySigned": "Предыдущий и новый ключи подписали это изменение.",
   "mobile.server.settings.keyChangedNow":
     "Ключ сервера изменён. Приложения участников перейдут на новый ключ при следующем подключении.",
   "mobile.server.settings.keyFollowing":
@@ -995,6 +992,19 @@ export const messages = {
   "mobile.server.connectors.github.disconnectTitle": "Отключить GitHub?",
   "mobile.server.connectors.github.disconnectBody":
     "Вход @{login} будет удалён с {host}, и все агенты потеряют инструменты GitHub, gh и git. Затем откроется GitHub, где можно отозвать доступ OpenBot.",
+  "mobile.server.connectors.github.accountsTitle": "Аккаунты",
+  "mobile.server.connectors.github.accountsFooter":
+    "Агенты используют аккаунт, у которого есть доступ к нужному репозиторию. Первый аккаунт используется по умолчанию.",
+  "mobile.server.connectors.github.addAccount": "Добавить аккаунт",
+  "mobile.server.connectors.github.addAccountFooter":
+    "Войдите в GitHub под аккаунтом, который нужно добавить, затем введите код.",
+  "mobile.server.connectors.github.removeAccount": "Удалить",
+  "mobile.server.connectors.github.removeAccountTitle": "Удалить @{login}?",
+  "mobile.server.connectors.github.expiredAccountTitle": "Вход @{login} истёк",
+  "mobile.server.connectors.github.removeAccountBody":
+    "Агенты на {host} потеряют репозитории, к которым есть доступ только у @{login}. Другие аккаунты GitHub останутся подключены. Затем откроется GitHub, где можно отозвать доступ OpenBot.",
+  "mobile.server.connectors.github.disconnectAllBody":
+    "Это удалит все аккаунты GitHub с {host}, и все агенты потеряют инструменты GitHub, gh и git. Затем откроется GitHub, где можно отозвать доступ OpenBot.",
   "mobile.server.connectors.onePassword.title": "1Password",
   "mobile.server.connectors.onePassword.description":
     "Предоставьте OpenBot на {host} доступ к отдельному хранилищу 1Password через сервисный аккаунт, чтобы агенты на {host} могли входить на сайты в его браузере.",
@@ -1331,11 +1341,13 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "Добавлена",
   "mobile.server.connectors.whatsapp.requestsTitle": "Запросы на {number}",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "Эти люди написали на номер и получили код. Одобряйте человека, только если он назвал вам тот же код.",
+    "Эти люди написали на номер и получили код. Одобряйте человека, только если он назвал вам тот же код. Если вы отклоните запрос, человек может написать снова и получить новый код.",
   "mobile.server.connectors.whatsapp.requestsEmpty": "Запросов нет.",
   "mobile.server.connectors.whatsapp.requestDetail": "Код {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "Одобрить",
   "mobile.server.connectors.whatsapp.deny": "Отклонить",
+  "mobile.server.connectors.whatsapp.denied": "Запрос от {name} отклонён",
+  "mobile.server.connectors.whatsapp.deniedDetail": "Если этот человек напишет снова, здесь появится новый запрос.",
   "mobile.server.settings.providers": "Провайдеры",
   "mobile.server.settings.providersConnected": {
     one: "{count} подключён",
@@ -1502,6 +1514,11 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "Когда чат с контекстом от 100K токенов простаивает с кэшем на 1 час, агент сжимает контекст до истечения кэша. Тогда следующее сообщение не читает весь контекст заново без кэша.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "Не удалось загрузить настройку сжатия этого сервера.",
+  "mobile.server.providers.backgroundCompaction": "Фоновое сжатие",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Агенты Claude и Pi готовят сжатие во время работы, поэтому длинный чат его не ждёт. Каждое подготовленное сжатие — это ещё один вызов модели.",
+  "mobile.server.providers.backgroundCompactionLoadFailed":
+    "Не удалось загрузить настройку фонового сжатия этого сервера.",
   "mobile.server.providers.promptSuggestions": "Предлагать следующее сообщение",
   "mobile.server.providers.promptSuggestionsHint":
     "После ответа агента поле ввода может показать предложенное следующее сообщение. Каждая подсказка использует ещё один короткий запрос к модели.",
@@ -1852,13 +1869,10 @@ export const messages = {
   "mobile.server.roles.gone": "Этой роли больше нет.",
   "mobile.server.roles.everyone": "Все",
   "mobile.server.roles.everyoneHint": "Каждый участник получает этот доступ к каждому агенту.",
-  "mobile.server.roles.roleHint":
-    "Участники с этой ролью тоже получают этот доступ. Участник получает наивысший доступ из роли «Все» и своих ролей.",
   "mobile.server.roles.title": "Роли",
   "mobile.server.roles.empty": "Ролей нет. Нажмите +, чтобы создать роль.",
   "mobile.server.roles.assignHint": "Чтобы выдать роль участнику, откройте его в разделе «Участники».",
   "mobile.server.roles.create": "Создать роль",
-  "mobile.server.roles.newRole": "Новая роль",
   "mobile.server.roles.name": "Название роли",
   "mobile.server.roles.agents": "Агенты",
   "mobile.server.roles.noAgents": "На этом сервере нет агентов.",
@@ -1875,10 +1889,6 @@ export const messages = {
     other: "{count} участника",
   },
   "mobile.server.roles.agentLevel": "Доступ роли {role} к агенту {agent}",
-  "mobile.server.roles.changeInEveryone": "Изменить в «Все»",
-  "mobile.server.roles.setAll": "Задать всем",
-  "mobile.server.roles.setAllLabel": "Задать всем: доступ {role} ко всем агентам",
-  "mobile.server.roles.mixed": "Разный",
   "mobile.server.roles.delete": "Удалить роль",
   "mobile.server.roles.deleteTitle": "Удалить {name}?",
   "mobile.server.roles.deleteBody": "Участники с этой ролью потеряют агентов, которых она им даёт.",
@@ -1891,6 +1901,41 @@ export const messages = {
   "mobile.server.roles.level.view": "Просмотр",
   "mobile.server.roles.level.chat": "Чат",
   "mobile.server.roles.level.manage": "Управление",
+  "mobile.server.roles.allMembers": "Все участники",
+  "mobile.server.roles.summary": "{members} · {agents}",
+  "mobile.server.roles.listHint":
+    "Нажмите и удерживайте роль, чтобы переместить её. Чтобы выдать роль участнику, откройте его в разделе «Участники».",
+  "mobile.server.roles.moveUp": "Выше",
+  "mobile.server.roles.moveDown": "Ниже",
+  "mobile.server.roles.otherAgents": { other: "Другие агенты – {count}" },
+  "mobile.server.roles.everyoneLevel": "Все: {level}",
+  "mobile.server.roles.folder": { other: "{name} ({count})" },
+  "mobile.server.roles.folderLabel": {
+    one: "{name}, {count} агент",
+    few: "{name}, {count} агента",
+    many: "{name}, {count} агентов",
+    other: "{name}, {count} агента",
+  },
+  "mobile.server.roles.noRoleAgents": "Эта роль не даёт доступа ни к одному агенту.",
+  "mobile.server.roles.noEveryoneAgents": "У всех агентов доступ по умолчанию.",
+  "mobile.server.roles.removeAgent": "Убрать из роли {role}",
+  "mobile.server.roles.actions": "Действия для роли {role}",
+  "mobile.server.roles.rename": "Переименовать",
+  "mobile.server.roles.saveName": "Сохранить название",
+  "mobile.server.roles.addAgents": "Добавить агентов",
+  "mobile.server.roles.addCount": {
+    one: "Добавить {count} агента",
+    few: "Добавить {count} агента",
+    many: "Добавить {count} агентов",
+    other: "Добавить {count} агента",
+  },
+  "mobile.server.roles.levelToGive": "Доступ",
+  "mobile.server.roles.addRoleHint": "Участники с ролью {role} получают этот доступ к выбранным агентам.",
+  "mobile.server.roles.addEveryoneHint": "Все участники получают этот доступ к выбранным агентам.",
+  "mobile.server.roles.searchAgents": "Поиск агентов",
+  "mobile.server.roles.noMatch": "Нет агентов по запросу «{query}».",
+  "mobile.server.roles.noCandidates": "Нет агентов для добавления.",
+  "mobile.server.roles.rowLabel": "{name}, {members}, {agents}",
   "mobile.server.route.audit": "Журнал аудита",
   "mobile.server.audit.description":
     "Изменения участников, ролей и доступа к агентам этого сервера, сначала новые. Хост хранит 500 последних изменений.",
@@ -2230,7 +2275,7 @@ export const messages = {
   "mobile.server.googleApps.limitOn":
     "Когда сервер использует {limit} за месяц, вызовы приложений Google останавливаются до {date}.",
   "mobile.server.googleApps.limitOff":
-    "Без лимита. Вызовы приложений Google используют кредиты сервера, пока они не закончатся.",
+    "Без лимита. Вызовы приложений Google используют кредиты, пока они не закончатся.",
   "mobile.server.googleApps.limitInvalid": "Введите целое число от 0 до {max}.",
   "mobile.server.googleApps.appsSection": "По приложениям",
   "mobile.server.googleApps.app.gmail": "Gmail",

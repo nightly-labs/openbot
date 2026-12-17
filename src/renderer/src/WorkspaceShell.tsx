@@ -27,6 +27,7 @@ import { useCustomAgentUsagePolling } from "./features/custom-agents/custom-agen
 import { serverHasDashboard } from "./features/dashboard/dashboard-access";
 import { serverHasEmail } from "./features/email/email-access";
 import { serverHasStorage } from "./features/files/storage-usage";
+import { createDesktopFollowUps } from "./features/follow-ups/desktop-follow-ups";
 import { WorkspaceServerOnboarding } from "./features/onboarding/WorkspaceServerOnboarding";
 import { useRemoteDesktop } from "./features/remote-desktop/remote-desktop-context";
 import { createRoutineTimezonePrompt, desktopRoutineZoneTargets } from "./features/schedule/routine-timezone-prompt";
@@ -78,6 +79,7 @@ export function WorkspaceShell(props: {
   const channels = useChannels();
   const channelOpen = () => channels.state.selectedId !== null;
   const windowPage = useWindowPage();
+  const followUps = createDesktopFollowUps();
   const usage = useUsage();
   useAccountUsagePolling();
   useCustomAgentUsagePolling();
@@ -224,10 +226,11 @@ export function WorkspaceShell(props: {
   const sidebarShown = () => !secondaryWindow && !fullScreenServer();
   const topRowControls = () => {
     const server = activeServer();
+    const topRowShown = sidebarShown() && !layout.narrowWindow();
     return {
-      history: sidebarShown(),
-      toggle: sidebarShown(),
-      update: sidebarShown() && server !== undefined && serverUpdateBadge(server.id) !== null,
+      history: topRowShown,
+      toggle: topRowShown,
+      update: topRowShown && server !== undefined && serverUpdateBadge(server.id) !== null,
     };
   };
   const blockedRemoteServer = createMemo(() => {
@@ -419,21 +422,17 @@ export function WorkspaceShell(props: {
     );
   if (!secondaryWindow) {
     useWorkspaceShortcuts({
+      canCreateAgent: () => Boolean(activeServer()) && !platform.landingPreview,
       newAgent: () => {
-        if (!activeServer() || platform.landingPreview) return false;
         channels.close();
         openAgentSetup();
-        return true;
       },
       toggleSidebar: () => {
-        if (layout.sidebarClosed()) layout.expandSidebar();
+        if (layout.narrowWindow()) windowPage.toggleAgentList();
+        else if (layout.sidebarClosed()) layout.expandSidebar();
         else layout.setSidebarClosed(true);
-        return true;
       },
-      showShortcuts: () => {
-        settings.openAppSettings(undefined, "keyboard");
-        return true;
-      },
+      showShortcuts: () => settings.openAppSettings(undefined, "keyboard"),
     });
     createScreenShortcutTakenToast({ openSettings: () => settings.openAppSettings(undefined, "keyboard") });
     createHostRestartToasts(() => remoteHosts().filter((host) => !followsServerUpdate(host.id)));
@@ -446,6 +445,10 @@ export function WorkspaceShell(props: {
     if (dashboardWindow) return "app-frame-dashboard-window";
     return windowAgentDock() ? "app-frame-agent-dock" : undefined;
   };
+  const frameNarrowPane = () => {
+    if (secondaryWindow) return undefined;
+    return windowPage.page() === "agents" ? layout.narrowPane() : "conversation";
+  };
 
   return (
     <ConnectorsProvider>
@@ -456,6 +459,8 @@ export function WorkspaceShell(props: {
           class={frameClass()}
           empty={emptyWorkspace() ? <WorkspaceServerChoices /> : undefined}
           compact={layout.leftPanelCompact()}
+          narrowPane={frameNarrowPane()}
+          narrowEdge={!secondaryWindow}
           initialLoading={!serversLoaded() || (!scope.connection.synced && !savedWorkspaceShown())}
           connection={
             <>
@@ -495,10 +500,10 @@ export function WorkspaceShell(props: {
               </Show>
             </Show>
           }
-          page={<WindowPageView />}
+          page={<WindowPageView onFollowUps={followUps.action()} />}
           after={
             <>
-              <WorkspaceOverlays account={props.account} />
+              <WorkspaceOverlays account={props.account} followUpSettings={followUps.settings()} />
               <Show when={!secondaryWindow}>
                 <ServerUpdateDialogHost hosts={remoteHosts()} />
                 <AgentDockHost />

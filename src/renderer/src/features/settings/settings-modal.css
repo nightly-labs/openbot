@@ -136,7 +136,7 @@
 
 .voice-model-cards {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
   gap: var(--openbot-space-3);
   margin-bottom: var(--openbot-space-6);
 }
@@ -179,6 +179,7 @@
 .voice-model-card-eyebrow {
   flex: 1;
   min-width: 0;
+  white-space: normal;
 }
 
 .voice-model-card-name {

@@ -461,7 +461,7 @@ const github = new GitHubMcpProxy({
   upstreamUrl: `${httpOrigin}/github`,
   secret: () => "local-page-test",
   userToken: () => Effect.succeed("local-user"),
-  botToken: () => null,
+  repositoryToken: () => null,
   canRead: () => Effect.succeed(true),
   refused: () => Effect.void,
 });

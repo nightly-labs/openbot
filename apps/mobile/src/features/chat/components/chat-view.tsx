@@ -20,7 +20,7 @@ import { showFailureAlertWithContext } from "@/features/analytics/failure-report
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { useBrowserFeature } from "@/features/browser/components/use-browser-feature";
 import { channelRecipient } from "@/features/channels/model/channel-draft";
-import type { ApprovalDecision } from "@/features/chat/components/chat-approval-card";
+import type { ApprovalDecision, ApprovalScope } from "@/features/chat/components/chat-approval-card";
 import type { MentionReference, MentionSkill } from "@/features/chat/components/chat-composer";
 import { ChatEndPullRing, useChatEndPull } from "@/features/chat/components/chat-end-pull";
 import { ChatGlassIconButton } from "@/features/chat/components/chat-glass-icon-button";
@@ -151,6 +151,7 @@ export interface ChatViewProps {
   conversation?: { messages: readonly ConversationMessage[]; activeTurnId: string | null } | null;
   liveChannel?: LiveChannel | null;
   stopTurn?: (turnId: string) => Promise<void>;
+  stopWork?: { stop: () => void; stopping: boolean } | null;
   branchPoints?: ReadonlySet<string>;
   onBranch?: (messageId: string) => Promise<void>;
   deleteMessage?: (messageId: string) => Promise<void>;
@@ -266,6 +267,7 @@ export function ChatView({
   conversation = null,
   liveChannel = null,
   stopTurn,
+  stopWork = null,
   branchPoints,
   onBranch,
   deleteMessage,
@@ -1186,8 +1188,12 @@ export function ChatView({
   const keepWorking = useCallback(() => latestKeepWorking.current(), []);
   const cancelReply = useCallback(() => setReplyTarget(null), []);
   const respondToApproval = useCallback(
-    (approval: PendingApproval, decision: ApprovalDecision) =>
-      workspace().respondToApproval(target.serverId, { requestId: approval.requestId, decision }),
+    (approval: PendingApproval, decision: ApprovalDecision, scope?: ApprovalScope) =>
+      workspace().respondToApproval(target.serverId, {
+        requestId: approval.requestId,
+        decision,
+        ...(scope ? { scope } : {}),
+      }),
     [workspace, target.serverId],
   );
   const loadWholeApproval = useCallback(
@@ -1328,6 +1334,7 @@ export function ChatView({
                 serverName={server?.name ?? ""}
                 onRespondApproval={respondToApproval}
                 readsWholeApprovals={workspace().readsWholeApprovals(target.serverId)}
+                allowsApprovalForRequest={workspace().allowsApprovalForRequest(target.serverId)}
                 onLoadWholeApproval={loadWholeApproval}
                 foreground={foreground}
                 messages={messages}
@@ -1558,11 +1565,11 @@ export function ChatView({
                     raised={raised}
                     onChangeDraft={setDraft}
                     onSend={send}
-                    onStop={requestStop}
+                    onStop={stopWork ? stopWork.stop : requestStop}
                     keyboardProgress={motion.keyboardProgress}
                     menuOpen={attachments.menuOpen}
                     menuProgress={menuProgress}
-                    stopping={stopping}
+                    stopping={stopWork ? stopWork.stopping : stopping}
                     voice={composerVoice}
                     dictation={composerDictation}
                     voiceAccent={target.kind === "agent" ? accent : undefined}

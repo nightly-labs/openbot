@@ -43,7 +43,7 @@ index 5000f2871ccda16662437b482ecb25609fa1fd2f..13093280d271cd2ae4e1aa98f8892b1f
  //#endregion
  //#region src/button/index.tsx
 diff --git a/dist/combobox-base/BFUCtj_r.jsx b/dist/combobox-base/BFUCtj_r.jsx
-index b07ca00acb0bac67977b00a8d747032ef016105c..051897ba34d6e85c5982fd33abc8f8470132c11a 100644
+index b07ca00acb0bac67977b00a8d747032ef016105c..0aaec7773b279ae386fdd0453cf79428a8308ae8 100644
 --- a/dist/combobox-base/BFUCtj_r.jsx
 +++ b/dist/combobox-base/BFUCtj_r.jsx
 @@ -14,7 +14,7 @@ import { n as listbox_exports } from "../listbox/BNC6ufaz.jsx";
@@ -55,6 +55,15 @@ index b07ca00acb0bac67977b00a8d747032ef016105c..051897ba34d6e85c5982fd33abc8f847
  import { createPresence } from "@solid-primitives/presence";
  import { Portal } from "@solidjs/web";
  import { access } from "@solid-primitives/utils";
+@@ -122,7 +122,7 @@ function ComboboxInput(props) {
+ 	};
+ 	const onKeyDown = (e) => {
+ 		callHandler(e, mergedProps.onKeyDown);
+-		if (formControlContext.isReadOnly() || isDisabled()) return;
++		if (e.isComposing || e.keyCode === 229 || e.key === "Process" || formControlContext.isReadOnly() || isDisabled()) return;
+ 		if (context.isOpen()) callHandler(e, context.onInputKeyDown);
+ 		switch (e.key) {
+ 			case "Enter":
 @@ -502,7 +502,7 @@ function ComboboxBase(props) {
  		return mergedProps.sectionComponent?.({ section });
  	};
@@ -74,7 +83,7 @@ index b07ca00acb0bac67977b00a8d747032ef016105c..051897ba34d6e85c5982fd33abc8f847
  	});
  	const dataset = createMemo(() => ({
 diff --git a/dist/combobox-base/pqkzvj0_.js b/dist/combobox-base/pqkzvj0_.js
-index 839d79ad6ae08342ddca0b8bf2782f81e77fb66c..652237085ecf7f9bb340d27d811c0ed78354b6a0 100644
+index 839d79ad6ae08342ddca0b8bf2782f81e77fb66c..8c4e449aa136a400c55e729414633b784fa272aa 100644
 --- a/dist/combobox-base/pqkzvj0_.js
 +++ b/dist/combobox-base/pqkzvj0_.js
 @@ -15,7 +15,7 @@ import { t as HiddenSelectBase } from "../hidden-select-base/DZDStUWy.js";
@@ -86,6 +95,15 @@ index 839d79ad6ae08342ddca0b8bf2782f81e77fb66c..652237085ecf7f9bb340d27d811c0ed7
  import { createPresence } from "@solid-primitives/presence";
  import { access } from "@solid-primitives/utils";
  import { callHandler } from "@kobalte/utils";
+@@ -140,7 +140,7 @@ function ComboboxInput(props) {
+ 	};
+ 	const onKeyDown = (e) => {
+ 		callHandler(e, mergedProps.onKeyDown);
+-		if (formControlContext.isReadOnly() || isDisabled()) return;
++		if (e.isComposing || e.keyCode === 229 || e.key === "Process" || formControlContext.isReadOnly() || isDisabled()) return;
+ 		if (context.isOpen()) callHandler(e, context.onInputKeyDown);
+ 		switch (e.key) {
+ 			case "Enter":
 @@ -639,7 +639,7 @@ function ComboboxBase(props) {
  		return mergedProps.sectionComponent?.({ section });
  	};
@@ -429,7 +447,7 @@ index 459d60819480f18a86c3b292291761620c37ffad..fd2ce6d7b83458dbfb195b4fb21bf198
  	return {
  		isSelected,
 diff --git a/dist/dismissable-layer/DXLD03yU.js b/dist/dismissable-layer/DXLD03yU.js
-index fde40e74ee904abceeb2c1daa3ce86f8dd9e38c8..aaf0fbe3a0798d74fa531c253194789c08e6dc48 100644
+index fde40e74ee904abceeb2c1daa3ce86f8dd9e38c8..f5ce59d0f4f6db8c8bb6dc1d037e9618a500a51d 100644
 --- a/dist/dismissable-layer/DXLD03yU.js
 +++ b/dist/dismissable-layer/DXLD03yU.js
 @@ -1,6 +1,6 @@
@@ -440,7 +458,15 @@ index fde40e74ee904abceeb2c1daa3ce86f8dd9e38c8..aaf0fbe3a0798d74fa531c253194789c
  import { interactOutside } from "@solid-primitives/interaction";
  import { createShortcut } from "@solid-primitives/keyboard";
  //#region src/dismissable-layer/dismissable-layer-context.tsx
-@@ -54,22 +54,27 @@ function DismissableLayer(props) {
+@@ -47,29 +47,34 @@ function DismissableLayer(props) {
+ 		onFocusOutside
+ 	});
+ 	createShortcut(["Escape"], (e) => {
+-		if (!e || !ref$1() || !layerStack.isTopMostLayer(ref$1())) return;
++		if (!e || e.isComposing || e.keyCode === 229 || !ref$1() || !layerStack.isTopMostLayer(ref$1())) return;
+ 		props.onEscapeKeyDown?.(e);
+ 		if (!e.defaultPrevented && props.onDismiss) {
+ 			e.preventDefault();
  			props.onDismiss();
  		}
  	}, { preventDefault: false });
@@ -479,7 +505,7 @@ index fde40e74ee904abceeb2c1daa3ce86f8dd9e38c8..aaf0fbe3a0798d74fa531c253194789c
  	});
  	createEffect(() => ({
 diff --git a/dist/dismissable-layer/RyRdwdaj.jsx b/dist/dismissable-layer/RyRdwdaj.jsx
-index 725bd171d1c95781d497718917d1dc3ebd363276..1936ec61704ce9b8aecdddbea6e7cd9f26952c65 100644
+index 725bd171d1c95781d497718917d1dc3ebd363276..74cbce5385e62e9ec2f1c85b37bd8290d50d1862 100644
 --- a/dist/dismissable-layer/RyRdwdaj.jsx
 +++ b/dist/dismissable-layer/RyRdwdaj.jsx
 @@ -1,5 +1,5 @@
@@ -489,7 +515,15 @@ index 725bd171d1c95781d497718917d1dc3ebd363276..1936ec61704ce9b8aecdddbea6e7cd9f
  import { interactOutside } from "@solid-primitives/interaction";
  import { createShortcut } from "@solid-primitives/keyboard";
  //#region src/dismissable-layer/dismissable-layer-context.tsx
-@@ -52,22 +52,27 @@ function DismissableLayer(props) {
+@@ -45,29 +45,34 @@ function DismissableLayer(props) {
+ 		onFocusOutside
+ 	});
+ 	createShortcut(["Escape"], (e) => {
+-		if (!e || !ref() || !layerStack.isTopMostLayer(ref())) return;
++		if (!e || e.isComposing || e.keyCode === 229 || !ref() || !layerStack.isTopMostLayer(ref())) return;
+ 		props.onEscapeKeyDown?.(e);
+ 		if (!e.defaultPrevented && props.onDismiss) {
+ 			e.preventDefault();
  			props.onDismiss();
  		}
  	}, { preventDefault: false });

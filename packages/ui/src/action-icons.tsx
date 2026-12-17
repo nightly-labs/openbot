@@ -27,6 +27,10 @@ export const ArrowRightToLine = /*#__PURE__*/ interfaceIcon("arrow-right-to-line
   drawIcon(shapes.ArrowRightToLine),
 );
 
+export const ArrowLeftToLine = /*#__PURE__*/ interfaceIcon("arrow-left-to-line", () =>
+  drawIcon(shapes.ArrowLeftToLine),
+);
+
 export const ArrowLeftRight = /*#__PURE__*/ interfaceIcon("arrow-left-right", () => drawIcon(shapes.ArrowLeftRight));
 
 export const ArrowDownWideNarrow = /*#__PURE__*/ interfaceIcon("arrow-down-wide-narrow", () =>
@@ -99,6 +103,8 @@ export const Reload = /*#__PURE__*/ interfaceIcon("reload", () => drawIcon(shape
 export const Play = /*#__PURE__*/ interfaceIcon("play", () => drawIcon(shapes.Play));
 
 export const Pause = /*#__PURE__*/ interfaceIcon("pause", () => drawIcon(shapes.Pause));
+
+export const Stop = /*#__PURE__*/ interfaceIcon("stop", () => drawIcon(shapes.Square));
 
 export const Pin = /*#__PURE__*/ interfaceIcon("pin", () => drawIcon(shapes.Pin));
 

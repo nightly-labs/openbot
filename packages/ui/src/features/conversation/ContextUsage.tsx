@@ -34,6 +34,7 @@ export interface ContextUsageView {
   estimated?: boolean;
   sizeUnknown?: boolean;
   compacting: boolean;
+  compacted?: boolean;
   lastCompaction?: { beforeTokens: number; afterTokens: number } | undefined;
   categories?: readonly { category: AgentContextCategory; tokens: number }[] | undefined;
 }
@@ -48,6 +49,7 @@ export function contextUsageView(state: AgentContextState | undefined): ContextU
   return {
     ...usage,
     compacting: compaction?.status === "running",
+    compacted: compaction?.status === "completed",
     ...(compaction?.status === "completed" &&
     compaction.beforeTokens !== undefined &&
     compaction.afterTokens !== undefined
@@ -222,6 +224,9 @@ export function ContextUsageMeter(props: {
                   )}
                 </Show>
               </Popover.Description>
+              <Show when={props.newChat && props.usage.compacted}>
+                <p class="context-meter-note">{t("composer.context.newChatHint")}</p>
+              </Show>
             </Show>
             <Show when={compactError()}>
               {(message) => (

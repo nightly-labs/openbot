@@ -27,7 +27,7 @@ import {
   RotateCcw,
   Search,
   Sparkles,
-  Square,
+  Stop,
   Workflow,
   X,
 } from "../../icons";
@@ -790,7 +790,7 @@ export function TraceWaterfall(props: TraceWaterfallProps) {
           </IconButton>
           <Show when={state.replay !== null}>
             <IconButton label={t("chat.trace.stopReplay")} variant="ghost" size="icon-sm" onClick={stopReplay}>
-              <Square />
+              <Stop />
             </IconButton>
           </Show>
           <Select<SpeedLevel>

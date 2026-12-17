@@ -565,6 +565,7 @@ export const messages = {
   "mobile.server.settings.dataSection": "Gegevens",
   "mobile.server.settings.peopleSection": "Personen",
   "mobile.server.settings.moveSection": "Importeren en overdracht",
+  "mobile.server.settings.manageSection": "Beheren",
   "mobile.server.settings.serverSection": "Server",
   "mobile.server.settings.timezone": "Tijdzone",
   "mobile.server.settings.timezoneAutomatic": "Automatisch",
@@ -616,17 +617,13 @@ export const messages = {
   "mobile.server.settings.voiceModelDownload": "Downloaden",
   "mobile.server.settings.voiceModelCancel": "Download stoppen",
   "mobile.server.settings.voiceModelRemove": "Verwijderen",
-  "mobile.server.settings.keySection": "Serversleutel",
-  "mobile.server.settings.keyChanged": "Laatste wijziging",
+  "mobile.server.settings.keyChanged": "Laatste sleutelwijziging",
   "mobile.server.settings.keyChange": "Sleutel wijzigen",
   "mobile.server.settings.keyChanging": "Sleutel wijzigen…",
   "mobile.server.settings.keyConfirmTitle": "Sleutel van {name} wijzigen?",
   "mobile.server.settings.keyConfirmBody":
     "De server maakt een nieuwe sleutel. De huidige en de nieuwe sleutel ondertekenen allebei de wijziging, dus gekoppelde apps blijven gekoppeld en gaan bij de volgende verbinding over op de nieuwe sleutel. Mobile Connect-links van vóór de wijziging werken niet meer. Doe dit als het sleutelbestand van de server is gekopieerd of gelekt.",
   "mobile.server.settings.keyConfirm": "Wijzigen",
-  "mobile.server.settings.keyDescription":
-    "Wijzig de sleutel als het sleutelbestand van de server is gekopieerd of gelekt. Leden blijven gekoppeld.",
-  "mobile.server.settings.keySigned": "De vorige en de nieuwe sleutel hebben deze wijziging ondertekend.",
   "mobile.server.settings.keyChangedNow":
     "Serversleutel gewijzigd. Apps van leden gaan bij de volgende verbinding over op de nieuwe sleutel.",
   "mobile.server.settings.keyFollowing":
@@ -875,6 +872,19 @@ export const messages = {
   "mobile.server.connectors.github.disconnectTitle": "GitHub ontkoppelen?",
   "mobile.server.connectors.github.disconnectBody":
     "Hiermee verwijder je de login van @{login} van {host} en verliest elke agent de GitHub-tools, gh en git. Daarna opent GitHub, waar je OpenBot kunt intrekken.",
+  "mobile.server.connectors.github.accountsTitle": "Accounts",
+  "mobile.server.connectors.github.accountsFooter":
+    "Agents gebruiken het account dat bij elke repository kan. Het eerste account is de standaard.",
+  "mobile.server.connectors.github.addAccount": "Account toevoegen",
+  "mobile.server.connectors.github.addAccountFooter":
+    "Meld je bij GitHub aan met het account dat je wilt toevoegen en typ dan de code.",
+  "mobile.server.connectors.github.removeAccount": "Verwijderen",
+  "mobile.server.connectors.github.removeAccountTitle": "@{login} verwijderen?",
+  "mobile.server.connectors.github.expiredAccountTitle": "De aanmelding van @{login} is verlopen",
+  "mobile.server.connectors.github.removeAccountBody":
+    "Agents op {host} verliezen de repositories die alleen @{login} kan bereiken. De andere GitHub-accounts blijven verbonden. Daarna opent GitHub, waar je OpenBot kunt intrekken.",
+  "mobile.server.connectors.github.disconnectAllBody":
+    "Dit verwijdert alle GitHub-accounts van {host}, en elke agent verliest de GitHub-tools, gh en git. Daarna opent GitHub, waar je OpenBot kunt intrekken.",
   "mobile.server.connectors.onePassword.title": "1Password",
   "mobile.server.connectors.onePassword.description":
     "Deel via een serviceaccount een aparte 1Password-kluis met OpenBot op {host}, zodat agents op {host} in de browser bij sites kunnen inloggen.",
@@ -1190,11 +1200,14 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "Toegevoegd",
   "mobile.server.connectors.whatsapp.requestsTitle": "Verzoeken voor {number}",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "Deze mensen schreven naar het nummer en kregen een code. Keur een persoon alleen goed als die je dezelfde code gaf.",
+    "Deze mensen schreven naar het nummer en kregen een code. Keur een persoon alleen goed als die je dezelfde code gaf. Als je een verzoek weigert, kan de persoon opnieuw schrijven en een nieuwe code krijgen.",
   "mobile.server.connectors.whatsapp.requestsEmpty": "Geen verzoeken.",
   "mobile.server.connectors.whatsapp.requestDetail": "Code {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "Goedkeuren",
   "mobile.server.connectors.whatsapp.deny": "Weigeren",
+  "mobile.server.connectors.whatsapp.denied": "Verzoek van {name} geweigerd",
+  "mobile.server.connectors.whatsapp.deniedDetail":
+    "Als deze persoon opnieuw schrijft, verschijnt hier een nieuw verzoek.",
   "mobile.server.settings.providers": "Aanbieders",
   "mobile.server.settings.providersConnected": { one: "{count} verbonden", other: "{count} verbonden" },
   "mobile.server.providers.description": "De AI-aanbieders van de computer waarop deze server draait.",
@@ -1357,6 +1370,11 @@ export const messages = {
     "Als een chat met 100K of meer tokens context inactief is met een cache van 1 uur, comprimeert de agent de context voordat de cache verloopt. Dan leest het volgende bericht niet de hele context opnieuw zonder cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "De compressie-instelling van deze server kon niet worden geladen.",
+  "mobile.server.providers.backgroundCompaction": "Comprimeren op de achtergrond",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Claude- en Pi-agents bereiden een compressie voor terwijl ze werken, zodat een lange chat er niet op wacht. Elke voorbereide compressie is een extra modelaanroep.",
+  "mobile.server.providers.backgroundCompactionLoadFailed":
+    "De instelling voor comprimeren op de achtergrond van deze server kon niet worden geladen.",
   "mobile.server.providers.promptSuggestions": "Volgend bericht voorstellen",
   "mobile.server.providers.promptSuggestionsHint":
     "Na een antwoord van een agent kan het invoerveld een voorgesteld volgend bericht tonen. Elke suggestie gebruikt één extra korte modelaanvraag.",
@@ -1677,23 +1695,16 @@ export const messages = {
   "mobile.server.roles.gone": "Deze rol bestaat niet meer.",
   "mobile.server.roles.everyone": "Iedereen",
   "mobile.server.roles.everyoneHint": "Elk lid krijgt deze toegang tot elke agent.",
-  "mobile.server.roles.roleHint":
-    "Leden met deze rol krijgen deze toegang ook. Een lid krijgt de hoogste toegang van Iedereen en van zijn rollen.",
   "mobile.server.roles.title": "Rollen",
   "mobile.server.roles.empty": "Geen rollen. Tik op + om een rol te maken.",
   "mobile.server.roles.assignHint": "Open het lid in Leden om een lid een rol te geven.",
   "mobile.server.roles.create": "Rol maken",
-  "mobile.server.roles.newRole": "Nieuwe rol",
   "mobile.server.roles.name": "Naam van rol",
   "mobile.server.roles.agents": "Agents",
   "mobile.server.roles.noAgents": "Deze server heeft geen agents.",
   "mobile.server.roles.agentCount": { one: "{count} agent", other: "{count} agents" },
   "mobile.server.roles.memberCount": { one: "{count} lid", other: "{count} leden" },
   "mobile.server.roles.agentLevel": "Toegang van {role} tot {agent}",
-  "mobile.server.roles.changeInEveryone": "Wijzigen in Iedereen",
-  "mobile.server.roles.setAll": "Alles instellen",
-  "mobile.server.roles.setAllLabel": "Alles instellen: toegang van {role} tot alle agents",
-  "mobile.server.roles.mixed": "Gemengd",
   "mobile.server.roles.delete": "Rol verwijderen",
   "mobile.server.roles.deleteTitle": "{name} verwijderen?",
   "mobile.server.roles.deleteBody": "Leden met deze rol verliezen de agents die deze rol hun geeft.",
@@ -1706,6 +1717,31 @@ export const messages = {
   "mobile.server.roles.level.view": "Kan bekijken",
   "mobile.server.roles.level.chat": "Kan chatten",
   "mobile.server.roles.level.manage": "Kan beheren",
+  "mobile.server.roles.allMembers": "Alle leden",
+  "mobile.server.roles.summary": "{members} · {agents}",
+  "mobile.server.roles.listHint":
+    "Houd een rol ingedrukt om hem te verplaatsen. Open het lid in Leden om een lid een rol te geven.",
+  "mobile.server.roles.moveUp": "Omhoog",
+  "mobile.server.roles.moveDown": "Omlaag",
+  "mobile.server.roles.otherAgents": { other: "Andere agents – {count}" },
+  "mobile.server.roles.everyoneLevel": "Iedereen: {level}",
+  "mobile.server.roles.folder": { other: "{name} ({count})" },
+  "mobile.server.roles.folderLabel": { one: "{name}, {count} agent", other: "{name}, {count} agents" },
+  "mobile.server.roles.noRoleAgents": "Deze rol geeft geen toegang tot agents.",
+  "mobile.server.roles.noEveryoneAgents": "Alle agents hebben de standaardtoegang.",
+  "mobile.server.roles.removeAgent": "Uit {role} verwijderen",
+  "mobile.server.roles.actions": "Acties voor {role}",
+  "mobile.server.roles.rename": "Hernoemen",
+  "mobile.server.roles.saveName": "Naam opslaan",
+  "mobile.server.roles.addAgents": "Agents toevoegen",
+  "mobile.server.roles.addCount": { one: "{count} agent toevoegen", other: "{count} agents toevoegen" },
+  "mobile.server.roles.levelToGive": "Toegang",
+  "mobile.server.roles.addRoleHint": "Leden met {role} krijgen deze toegang tot de agents die je kiest.",
+  "mobile.server.roles.addEveryoneHint": "Alle leden krijgen deze toegang tot de agents die je kiest.",
+  "mobile.server.roles.searchAgents": "Agents zoeken",
+  "mobile.server.roles.noMatch": "Geen agent komt overeen met ‘{query}’.",
+  "mobile.server.roles.noCandidates": "Geen agents om toe te voegen.",
+  "mobile.server.roles.rowLabel": "{name}, {members}, {agents}",
   "mobile.server.route.audit": "Auditlog",
   "mobile.server.audit.description":
     "Wijzigingen in de leden, rollen en agenttoegang van deze server, nieuwste eerst. De host bewaart de nieuwste 500 wijzigingen.",
@@ -1993,7 +2029,7 @@ export const messages = {
   "mobile.server.googleApps.limitOn":
     "Als de server in een maand {limit} gebruikt, stoppen aanroepen naar Google-apps tot {date}.",
   "mobile.server.googleApps.limitOff":
-    "Geen limiet. Aanroepen naar Google-apps gebruiken servercredits tot er geen meer over zijn.",
+    "Geen limiet. Aanroepen naar Google-apps gebruiken credits tot er geen meer over zijn.",
   "mobile.server.googleApps.limitInvalid": "Typ een geheel getal van 0 tot {max}.",
   "mobile.server.googleApps.appsSection": "Per app",
   "mobile.server.googleApps.app.gmail": "Gmail",

@@ -4,9 +4,13 @@ import type { messages as source } from "../en/computerUse";
 export const messages = {
   "computerUse.permission.screenRecording.title": "Запись экрана",
   "computerUse.permission.screenRecording.description": "Даёт OpenBot возможность видеть окна приложений.",
+  "computerUse.permission.screenRecording.stillMissing":
+    "Если переключатель уже включён, удалите OpenBot из «Записи экрана и системного аудио» кнопкой − и добавьте его снова. Затем перезапустите OpenBot.",
   "computerUse.permission.screenRecording.pane": "Запись экрана и системного аудио",
   "computerUse.permission.accessibility.title": "Универсальный доступ",
   "computerUse.permission.accessibility.description": "Позволяет OpenBot нажимать и вводить текст.",
+  "computerUse.permission.accessibility.stillMissing":
+    "Если переключатель уже включён, удалите OpenBot из «Универсального доступа» кнопкой − и добавьте его снова.",
   "computerUse.permission.accessibility.pane": "Универсальный доступ",
   "computerUse.error.check": "OpenBot не удалось проверить управление компьютером.",
   "computerUse.error.openSettings": "OpenBot не смог открыть системные настройки.",

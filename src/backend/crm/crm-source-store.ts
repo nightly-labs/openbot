@@ -253,7 +253,8 @@ class SourceSync {
   #match(customer: SourceCustomer): string | null {
     const byId = databaseRow(
       this.#db
-        .prepare("SELECT customer_id FROM crm_customers WHERE stripe_customer_id = ? AND source_ref IS NULL LIMIT 1")
+        .prepare(`SELECT customer_id FROM crm_customers
+           WHERE stripe_customer_id = ? AND stripe_customer_id <> '' AND source_ref IS NULL LIMIT 1`)
         .get(customer.externalId),
     );
     if (byId) return requiredStringColumn(byId, "customer_id");

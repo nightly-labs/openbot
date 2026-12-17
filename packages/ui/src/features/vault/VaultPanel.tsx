@@ -23,6 +23,7 @@ import {
   vaultExpiryText,
 } from "@openbot/contracts/ipc";
 import { normalizeTwoStepKey } from "@openbot/contracts/two-step-code";
+import { vaultPrimaryWebsite } from "@openbot/contracts/vault-website";
 import type { AppTextKey } from "@openbot/i18n";
 import {
   Alert,
@@ -158,6 +159,7 @@ const SECRET_TEXT = {
 } as const satisfies Record<VaultSecretField, { show: AppTextKey; hide: AppTextKey; copy: AppTextKey }>;
 
 const digitsOf = (value: string) => value.replace(/\D/gu, "");
+const LINE_BREAK = /[\r\n]/u;
 
 function parseExpiry(text: string): { month: number; year: number } | null {
   const plain = text.normalize("NFKC").trim();
@@ -395,7 +397,7 @@ export function VaultPanel(props: VaultPanelProps) {
     t("vault.maskedCard", { brand: card.brand ? BRAND_NAME[card.brand] : t("vault.kind.card"), last4: card.last4 });
 
   const itemTitle = (item: VaultItemSummary) => {
-    if (item.kind === "login") return item.website || t("vault.untitledLogin");
+    if (item.kind === "login") return vaultPrimaryWebsite(item.website) || t("vault.untitledLogin");
     if (item.kind === "card") return item.label || maskedCard(item);
     if (item.kind === "apiKey") return item.name;
     return item.label || item.fullName || t("vault.untitledContact");
@@ -823,8 +825,7 @@ function ApiKeyLogo() {
 }
 
 const siteLetter = (website: string) =>
-  website
-    .trim()
+  vaultPrimaryWebsite(website)
     .replace(/^[a-z]+:\/\//iu, "")
     .replace(/^www\./iu, "")
     .charAt(0)
@@ -1084,18 +1085,45 @@ function SecretInput(props: {
     }
     setShown(true);
   }
+  const lines = () => props.field === "key" && LINE_BREAK.test(props.value);
+  function pasteLines(event: ClipboardEvent & { currentTarget: HTMLInputElement }): void {
+    const text = (event.clipboardData?.getData("text") ?? "").replace(/\r\n?/gu, "\n");
+    if (props.field !== "key" || !LINE_BREAK.test(text)) return;
+    event.preventDefault();
+    const input = event.currentTarget;
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? start;
+    const next = lines() ? text : input.value.slice(0, start) + text + input.value.slice(end);
+    props.onChange(next.slice(0, props.maxlength));
+  }
   return (
     <div class="vault-secret">
-      <Input
-        type={shown() ? "text" : "password"}
-        autocomplete="off"
-        spellcheck={false}
-        inputmode={props.inputMode}
-        maxlength={props.maxlength}
-        placeholder={props.saved ? t("vault.placeholder.saved") : props.placeholder}
-        value={props.value}
-        onValueChange={props.onChange}
-      />
+      <Show
+        when={lines() && shown()}
+        fallback={
+          <Input
+            type={shown() ? "text" : "password"}
+            autocomplete="off"
+            spellcheck={false}
+            inputmode={props.inputMode}
+            maxlength={props.maxlength}
+            readonly={lines()}
+            placeholder={props.saved ? t("vault.placeholder.saved") : props.placeholder}
+            value={props.value}
+            onValueChange={props.onChange}
+            onPaste={pasteLines}
+          />
+        }
+      >
+        <Textarea
+          rows={6}
+          autocomplete="off"
+          spellcheck={false}
+          maxlength={props.maxlength}
+          value={props.value}
+          onValueChange={props.onChange}
+        />
+      </Show>
       <IconButton
         label={t(shown() ? SECRET_TEXT[props.field].hide : SECRET_TEXT[props.field].show)}
         variant="ghost"
@@ -1145,8 +1173,7 @@ function ItemDialog(props: {
   const twoStepOn = (login: LoginDraft) => typedKey.valid() || (savedTwoStep() && !login.twoStepRemoved);
   const twoStepCode = () => (typedKey.valid() ? typedKey.code() : props.savedCode);
   const siteName = (login: LoginDraft) =>
-    login.website
-      .trim()
+    vaultPrimaryWebsite(login.website)
       .replace(/^https?:\/\//u, "")
       .split("/")[0] || t("vault.twoStep.theSite");
   const keyInvalid = (login: LoginDraft) => login.twoStepKey.trim() !== "" && !typedKey.valid();

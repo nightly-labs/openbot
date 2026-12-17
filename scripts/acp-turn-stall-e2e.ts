@@ -804,8 +804,9 @@ try {
   report.heldSession = {};
   for (const refusal of ["active", "reason", "busy"]) {
     const heldLog = join(root, `${refusal}-held-session.jsonl`);
+    const release = join(root, `${refusal}-release`);
     const held = await openStrict(`${refusal}-held-session`, {
-      FAKE_HANG_MS: String(STALL_MS * 4),
+      FAKE_RELEASE: release,
       ...(refusal === "active" ? {} : { FAKE_REFUSAL: refusal }),
     });
     const heldThread = await startThread(held, { cwd: workspace });
@@ -814,6 +815,7 @@ try {
       () => false,
       (error: unknown) => error instanceof ProviderSessionBusyError,
     );
+    await writeFile(release, "");
     await waitForEntry(heldLog, (entry) => entry.event === "prompt-ended", 15_000);
     const heldNext = await runTurn(held, heldThread, { timeoutMs: 10_000 });
     const heldReport = await activeSessionReport(heldLog, heldStall, heldNext, heldBusy);

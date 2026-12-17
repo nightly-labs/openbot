@@ -79,6 +79,19 @@ export const messages = {
   "connector.github.disconnectEffectKeptHost": "Чаты, файлы и память агентов останутся на сервере {host}.",
   "connector.github.keepConnected": "Оставить подключение",
   "connector.github.close": "Закрыть",
+  "connector.github.accountsTitle": "Аккаунты",
+  "connector.github.accountsDescription":
+    "Агенты используют аккаунт, у которого есть доступ к нужному репозиторию. Первый аккаунт используется по умолчанию.",
+  "connector.github.addAccount": "Добавить аккаунт",
+  "connector.github.addAccountHint":
+    "GitHub открылся в браузере. Войдите там в аккаунт, который нужно добавить, и введите код.",
+  "connector.github.removeAccount": "Удалить",
+  "connector.github.removeAccountLabel": "Удалить @{login}",
+  "connector.github.removeAccountConfirmTitle": "Удалить @{login}?",
+  "connector.github.removeAccountConfirmDescription":
+    "Агенты потеряют репозитории, к которым есть доступ только у @{login}. Другие аккаунты GitHub останутся подключены.",
+  "connector.github.disconnectAllDescription": "Отключение удаляет все аккаунты GitHub с этого компьютера.",
+  "connector.github.disconnectAllDescriptionHost": "Отключение удаляет все аккаунты GitHub с {host}.",
   "connector.dangerZone": "Опасные действия",
   "connector.statusUnknown": "Неизвестно",
   "connector.readFailed": "OpenBot не удалось прочитать состояние этого подключения.",
@@ -512,11 +525,13 @@ export const messages = {
   "connector.whatsapp.groupAdded": "Добавлена",
   "connector.whatsapp.requestsTitle": "Запросы на {number}",
   "connector.whatsapp.requestsDescription":
-    "Эти люди написали на номер и получили код. Одобряйте человека, только если он назвал вам тот же код.",
+    "Эти люди написали на номер и получили код. Одобряйте человека, только если он назвал вам тот же код. Если вы отклоните запрос, человек может написать снова и получить новый код.",
   "connector.whatsapp.requestsEmpty": "Запросов нет.",
   "connector.whatsapp.requestDetail": "Код {code} · {number}",
   "connector.whatsapp.approve": "Одобрить",
   "connector.whatsapp.deny": "Отклонить",
+  "connector.whatsapp.deniedToast": "Запрос от {name} отклонён",
+  "connector.whatsapp.deniedToastDetail": "Если этот человек напишет снова, здесь появится новый запрос.",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "Откройте OpenBot доступ к отдельному хранилищу 1Password через сервисную учётную запись, чтобы агенты могли входить на сайты в браузере OpenBot.",

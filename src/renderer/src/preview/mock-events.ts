@@ -18,6 +18,14 @@ function mockSecret(): string {
   return `whsec_${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
 }
 
+export function mockWebhookUrlToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return btoa(String.fromCharCode(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/u, "");
+}
+
 export function createMockEvents(
   listRuns: (input: ListEventRoutineRunsInput) => Promise<EventRoutineRun[]>,
 ): OpenBotDesktopApi["events"] {
@@ -55,7 +63,7 @@ export function createMockEvents(
         updatedAt: now,
       };
       routines = existing ? routines.map((item) => (item.id === id ? routine : item)) : [routine, ...routines];
-      return { routine: clone(routine), secret };
+      return { routine: clone(routine), secret, ...(secret === null ? {} : { urlToken: mockWebhookUrlToken() }) };
     },
     deleteRoutine: async ({ id, owner }) => {
       routines = routines.filter((routine) => !(routine.id === id && sameOwner(routine.owner, owner)));
@@ -64,7 +72,7 @@ export function createMockEvents(
     rotateSecret: async ({ id, owner }) => {
       const routine = findRoutine(id, owner);
       if (routine?.trigger.kind !== "webhook") throw new Error("This routine has no webhook trigger.");
-      return { secret: mockSecret() };
+      return { secret: mockSecret(), urlToken: mockWebhookUrlToken() };
     },
     setSecret: async ({ id, owner }) => {
       const routine = findRoutine(id, owner);

@@ -10,6 +10,7 @@ import {
   AGENT_EXCHANGE_ITEM_TYPE,
   mergeImageGenerationInfo,
   ROUTINE_QUIET_ANSWER_ITEM_TYPE,
+  ROUTINE_REPORTED_ANSWER_ITEM_TYPE,
 } from "@openbot/contracts/ipc";
 import { isString } from "@openbot/contracts/runtime-values";
 import { displayMessageReferences, type TeammatePrompt, teammatePrompts } from "./agent/delivery-content";
@@ -19,6 +20,7 @@ import {
   isImageGenerationItem,
   isVideoGenerationItem,
 } from "./agent/image-generation";
+import { turnStartedAt } from "./delivery-turn-start";
 import type { DeliveryContext } from "./mailbox-store";
 import type { ThreadItem } from "./protocol";
 
@@ -177,6 +179,7 @@ export function promptMessage(
   return {
     id: delivery?.id ?? row.id,
     turnId: row.turnId,
+    ...turnStartedAt(context?.turnStarts, row.turnId),
     author: delivery?.sender.kind === "agent" ? "agent" : "user",
     source: delivery?.sender.kind === "agent" ? "agent" : "user",
     senderAgentId: delivery?.sender.kind === "agent" ? delivery.sender.agentId : undefined,
@@ -291,6 +294,10 @@ function mergeConversationMessages(
         ? {
             ...previous,
             ...message,
+            ...(previous.itemType === ROUTINE_REPORTED_ANSWER_ITEM_TYPE ||
+            previous.itemType === ROUTINE_QUIET_ANSWER_ITEM_TYPE
+              ? { itemType: previous.itemType }
+              : {}),
             ...(exchange ? { exchange } : {}),
             attachments: message.attachments ?? previous.attachments,
             imageGeneration: mergeImageGenerationInfo(previous.imageGeneration, message.imageGeneration),
@@ -424,7 +431,9 @@ function isClaudeNarration(message: ConversationMessage): boolean {
 function isClaudeAnswer(message: ConversationMessage): boolean {
   return (
     message.author === "assistant" &&
-    (message.itemType === "agentMessage" || message.itemType === ROUTINE_QUIET_ANSWER_ITEM_TYPE)
+    (message.itemType === "agentMessage" ||
+      message.itemType === ROUTINE_QUIET_ANSWER_ITEM_TYPE ||
+      message.itemType === ROUTINE_REPORTED_ANSWER_ITEM_TYPE)
   );
 }
 

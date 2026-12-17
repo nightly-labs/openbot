@@ -360,11 +360,11 @@ const sideTurn = (turnId: string, status?: string): AgentEvent => ({
   routine: false,
   turn: turn(SIDE_THREAD, turnId, status),
 });
-const routineTurn = (turnId: string): AgentEvent => ({
+const routineTurn = (turnId: string, routineReport?: AgentTurnCompletedEvent["routineReport"]): AgentEvent => ({
   type: "thread-turn-completed",
   taskId: ROUTINE_TASK,
   routine: true,
-  turn: turn(ROUTINE_THREAD, turnId),
+  turn: { ...turn(ROUTINE_THREAD, turnId), ...(routineReport ? { routineReport } : {}) },
 });
 const prompt = (requestId: number, threadId: string): Extract<AgentEvent, { type: "prompt" }> => ({
   type: "prompt",
@@ -484,6 +484,20 @@ try {
     events.emit("event", routineTurn("routine-turn"));
     const said = await sendsUntilPrompt(from, OLD_PHONE, 2);
     assert.deepEqual(said, [`${NEW_PHONE} reply ${ROUTINE_THREAD}`, `${OLD_PHONE} reply ${ROUTINE_THREAD}`]);
+    return { said };
+  });
+
+  await step("a routine reply opens the conversation that received the report", async () => {
+    const from = sent.length;
+    events.emit("event", routineTurn("chat-report", { threadId: MAIN_THREAD, taskId: null }));
+    events.emit("event", routineTurn("side-report", { threadId: SIDE_THREAD, taskId: SIDE_TASK }));
+    const said = await sendsUntilPrompt(from, OLD_PHONE, 4);
+    assert.deepEqual(
+      said,
+      [NEW_PHONE, OLD_PHONE]
+        .flatMap((phone) => [MAIN_THREAD, SIDE_THREAD].map((target) => `${phone} reply ${target}`))
+        .sort(),
+    );
     return { said };
   });
 

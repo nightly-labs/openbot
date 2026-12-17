@@ -37,6 +37,7 @@ export type RoutineEditorRecord = RoutineFields | (EventRoutine & Pick<RoutineFi
 interface RoutineSaveResult {
   routine: RoutineEditorRecord;
   secret: string | null;
+  urlToken?: string | undefined;
 }
 
 interface RoutineResultsPort {
@@ -57,6 +58,7 @@ export interface RoutinesPort {
   missedPolicy: boolean;
   onceSchedule: boolean;
   runIn: boolean;
+  routineCards?: boolean | undefined;
   checkScripts: boolean;
   list: () => Promise<RoutineEditorRecord[]>;
   listRuns: (routineId: string, limit: number) => Promise<RoutineRunFields[]>;
@@ -104,24 +106,30 @@ export type AgentRoutinesApi = Pick<
 > &
   Partial<Pick<OpenBotDesktopApi["agent"], "onSyncChanged">>;
 
-export function agentRoutinesPort(
-  agentId: string,
-  runCommand?: (input: TestRoutineInput) => Promise<string>,
-  localHost = false,
-  api: AgentRoutinesApi = window.openbot.agent,
-  runPlace = localHost,
-  resultsServerId?: string | RoutineResultsCalls,
-  onceSchedule = localHost,
-  checkScripts = localHost,
-): RoutinesPort {
+interface AgentRoutinesOptions {
+  runCommand?: ((input: TestRoutineInput) => Promise<string>) | undefined;
+  localHost?: boolean | undefined;
+  api?: AgentRoutinesApi | undefined;
+  runPlace?: boolean | undefined;
+  resultsServerId?: string | RoutineResultsCalls | undefined;
+  onceSchedule?: boolean | undefined;
+  checkScripts?: boolean | undefined;
+  routineCards?: boolean | undefined;
+}
+
+export function agentRoutinesPort(agentId: string, options: AgentRoutinesOptions = {}): RoutinesPort {
+  const { localHost = false, api = window.openbot.agent, runCommand, resultsServerId } = options;
+  const runPlace = localHost || options.runPlace === true;
+  const checkScripts = localHost || options.checkScripts === true;
   const results = localHost || resultsServerId ? agentRoutineResults(agentId, resultsServerId) : undefined;
   return {
     ownerId: agentId,
     ownerNoun: "agent",
     limitPolicy: localHost,
     missedPolicy: localHost,
-    onceSchedule,
+    onceSchedule: localHost || options.onceSchedule === true,
     runIn: runPlace,
+    routineCards: localHost || options.routineCards === true,
     checkScripts,
     list: () => api.listRoutines(agentId),
     listRuns: (routineId, limit) => api.listRoutineRuns({ agentId, routineId, limit }),
@@ -226,6 +234,7 @@ export function eventRoutinesPort(
     | "missedPolicy"
     | "onceSchedule"
     | "runIn"
+    | "routineCards"
     | "checkScripts"
     | "removeCheckScript"
     | "results"
@@ -243,6 +252,7 @@ export function eventRoutinesPort(
     missedPolicy: missedPolicyKept,
     onceSchedule: legacy.onceSchedule,
     runIn: legacy.runIn,
+    routineCards: legacy.routineCards,
     checkScripts,
     list: checkScripts
       ? async () => {

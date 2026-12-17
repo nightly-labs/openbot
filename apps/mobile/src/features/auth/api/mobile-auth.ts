@@ -1,5 +1,6 @@
 import { type AvatarMimeType, isValidAvatarImage } from "@openbot/contracts/avatar-images";
 import { companySignInErrorKey, MOBILE_COMPANY_SIGN_IN_RETURN } from "@openbot/contracts/company-sign-in";
+import { decodeFollowUpPreferences, type FollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import { AVATAR_IMAGE_LIMITS } from "@openbot/contracts/input-limits";
 import { OPENBOT_CONTROL_PLANE_ORIGIN } from "@openbot/contracts/invite-links";
 import { type AvatarColor, type CentralAuthUser, isAvatarColor } from "@openbot/contracts/ipc";
@@ -13,6 +14,7 @@ import {
 import { type DynamicRecord, isBoolean, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { normalizeEmailAddress, normalizeOneTimeCode, validateProfileName } from "@openbot/contracts/validation";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
+import { sourceText as englishSourceText } from "@openbot/i18n/source-english";
 import { accountBookmarkHeaders, rememberAccountBookmark } from "@openbot/team-client/account-bookmark";
 import { bytesToBase64Url } from "@openbot/team-client/base64";
 import * as Crypto from "expo-crypto";
@@ -144,6 +146,7 @@ export class MobileEmailSignInError extends Error {
     readonly code: string,
     readonly retryAfterSeconds?: number,
     readonly suggestion?: string,
+    readonly humanCheckUrl?: string,
   ) {
     super(message);
   }
@@ -322,8 +325,31 @@ function mobileEmailError(
   fallback: MobileTextKey,
 ): MobileEmailSignInError {
   const code = errorCode(body);
-  const key = EMAIL_SIGN_IN_ERRORS.get(code) ?? fallback;
-  return new MobileEmailSignInError(currentText().t(key), code, retryAfterSeconds(response), emailSuggestion(body));
+  const text = currentText();
+  const message = isNewAddressLimit(code, body)
+    ? text.sourceText(NEW_ADDRESS_LIMIT_TEXT)
+    : text.t(EMAIL_SIGN_IN_ERRORS.get(code) ?? fallback);
+  return new MobileEmailSignInError(
+    message,
+    code,
+    retryAfterSeconds(response),
+    emailSuggestion(body),
+    humanCheckUrl(body),
+  );
+}
+
+const HUMAN_CHECK_TOKEN = /^[A-Za-z0-9_.-]{1,200}$/;
+
+function humanCheckUrl(body: DynamicRecord | null): string | undefined {
+  const token = isDynamicRecord(body?.error) ? body.error.humanCheckToken : undefined;
+  if (!isString(token) || !HUMAN_CHECK_TOKEN.test(token)) return undefined;
+  return `${new URL("/human-check", mobileAccountApiUrl()).toString()}#t=${token}`;
+}
+
+const NEW_ADDRESS_LIMIT_TEXT = englishSourceText("error.team.newAddressSignInLimit");
+
+function isNewAddressLimit(code: string, body: DynamicRecord | null): boolean {
+  return code === "rate_limited" && isDynamicRecord(body?.error) && body.error.message === NEW_ADDRESS_LIMIT_TEXT;
 }
 
 function emailSuggestion(body: DynamicRecord | null): string | undefined {
@@ -457,6 +483,7 @@ type MobileProfileFieldChange = { name: string } | { avatar: { bytes: Uint8Array
 export type MobileProfileChange =
   | MobileProfileFieldChange
   | { analyticsEnabled: boolean; ageMs: number }
+  | { followUpPreferences: FollowUpPreferences }
   | { chatColor: AvatarColor | null };
 
 export function updateMobileProfile(
@@ -468,9 +495,11 @@ export function updateMobileProfile(
     const updated =
       "analyticsEnabled" in change
         ? await writeMobileAnalytics(session, change.analyticsEnabled, change.ageMs)
-        : "chatColor" in change
-          ? await writeMobileChatColor(session, change.chatColor)
-          : await writeMobileProfile(session, change);
+        : "followUpPreferences" in change
+          ? await writeMobileFollowUpPreferences(session, change.followUpPreferences)
+          : "chatColor" in change
+            ? await writeMobileChatColor(session, change.chatColor)
+            : await writeMobileProfile(session, change);
     onUpdated?.(updated);
     return updated;
   });
@@ -491,6 +520,27 @@ async function writeMobileAnalytics(session: MobileSession, enabled: boolean, ag
     if (response.status === 429) throw new Error(currentText().t("mobile.auth.error.tooManyChanges"));
     throw new Error(currentText().t("mobile.auth.error.profileSaveFailed"));
   }
+  return saveUpdatedUser(session, body);
+}
+
+async function writeMobileFollowUpPreferences(
+  session: MobileSession,
+  preferences: FollowUpPreferences,
+): Promise<MobileSession> {
+  const { response, body } = await withMobileAuthRequestTimeout(async (signal) => {
+    const request = await fetchMobileAccount(session, "/v1/me/follow-ups", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ preferences }),
+      signal,
+    });
+    return { response: request, body: await readResponseBody(request, signal) };
+  });
+  await checkMobileAuthorization(response, session);
+  if (!response.ok)
+    throw new Error(
+      currentText().t(response.status === 409 ? "error.agent.followUpsStale" : "error.agent.followUpsChange"),
+    );
   return saveUpdatedUser(session, body);
 }
 
@@ -855,6 +905,7 @@ function decodeUser(value: unknown): CentralAuthUser {
     name: value.name,
     avatarUrl: value.avatarUrl,
     analyticsEnabled,
+    ...decodeFollowUpPreferences(value.followUpPreferences),
     chatColor,
   };
 }
@@ -866,7 +917,8 @@ function sameUser(left: CentralAuthUser, right: CentralAuthUser): boolean {
     left.name === right.name &&
     left.avatarUrl === right.avatarUrl &&
     (left.analyticsEnabled ?? null) === (right.analyticsEnabled ?? null) &&
-    (left.chatColor ?? null) === (right.chatColor ?? null)
+    (left.chatColor ?? null) === (right.chatColor ?? null) &&
+    left.followUpPreferences?.revision === right.followUpPreferences?.revision
   );
 }
 

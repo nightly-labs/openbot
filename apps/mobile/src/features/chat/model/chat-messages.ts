@@ -1,8 +1,9 @@
 import type { AgentProviderId, AgentProviderRef } from "@openbot/contracts/agent-providers";
 import { chatVisualReply } from "@openbot/contracts/chat-visual";
 import {
+  claudeAsideNotesWithLaterNote,
+  isChatProgressItemId,
   isNarrationItemId,
-  isProgressBubbleItemId,
   liftsVisualBlock,
   narrationKey,
   showsNarration,
@@ -10,6 +11,7 @@ import {
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
 import { itemTypeCountsAsUnread } from "@openbot/contracts/conversation-read";
 import { coordinatorText } from "@openbot/contracts/coordinator-text";
+import { type CustomWidgetEventAction, customWidgetEvent } from "@openbot/contracts/custom-widgets";
 import { feedbackRequest, feedbackSentIssue } from "@openbot/contracts/feedback";
 import type {
   AgentContextState,
@@ -55,6 +57,7 @@ import {
   parseConversationPlanText,
   ROUTINE_QUIET_ANSWER_ITEM_TYPE,
   replacedConversationPlans,
+  routineCardMessageId,
   routineConversationEvent,
   routineRunConversationEvent,
   SETTING_LINK_ITEM_TYPE_PREFIX,
@@ -122,6 +125,7 @@ export type ChatMessage =
   | { id: string; kind: "plan-stopped"; text: string }
   | { id: string; kind: "app-suggestion"; appId: string }
   | { id: string; kind: "mcp-sign-in"; mcpServerId: string }
+  | { id: string; kind: "custom-widget"; action: CustomWidgetEventAction; widgetId: string; name: string }
   | {
       id: string;
       kind: "skill";
@@ -151,6 +155,7 @@ export type ChatMessage =
   | {
       id: string;
       kind: "routine";
+      card?: { runId: string; createdAt: string };
       event: RoutineMarkerEvent;
       label: MobileTextKey;
       routineId: string;
@@ -319,14 +324,17 @@ export interface ProgressUpdates {
   provider: (agentId: string | undefined) => AgentProviderRef | undefined;
 }
 
+const NO_ASIDE_NOTES: ReadonlySet<string> = new Set();
+
 function shownProgressUpdate(
   message: ConversationMessage,
   provider: AgentProviderRef | undefined,
   shown: Set<string>,
+  asidesWithLaterNote: ReadonlySet<string>,
 ): boolean {
   return (
     message.status !== "streaming" &&
-    isProgressBubbleItemId(message.id, provider) &&
+    isChatProgressItemId(message.id, provider, asidesWithLaterNote) &&
     showsNarration(message.text, shown)
   );
 }
@@ -341,11 +349,22 @@ function shownUpdate(
   progressUpdates: ProgressUpdates | undefined,
   provider: AgentProviderRef | undefined,
   shown: Set<string>,
+  asidesWithLaterNote: ReadonlySet<string> = NO_ASIDE_NOTES,
 ): boolean {
   return (
-    (progressUpdates !== undefined && shownProgressUpdate(message, provider, shown)) ||
+    (progressUpdates !== undefined && shownProgressUpdate(message, provider, shown, asidesWithLaterNote)) ||
     shownVisualUpdate(message, shown)
   );
+}
+
+const answerNarrationKeys = new WeakMap<ConversationMessage, { text: string; key: string }>();
+
+function answerNarrationKey(message: ConversationMessage): string {
+  const known = answerNarrationKeys.get(message);
+  if (known?.text === message.text) return known.key;
+  const key = narrationKey(message.text);
+  answerNarrationKeys.set(message, { text: message.text, key });
+  return key;
 }
 
 function turnShownNotes(messages: Iterable<ConversationMessage>): (turnKey: string) => Set<string> {
@@ -353,7 +372,7 @@ function turnShownNotes(messages: Iterable<ConversationMessage>): (turnKey: stri
   for (const message of messages) {
     if (!message.turnId || !isAgentAnswer(message)) continue;
     const answers = byTurn.get(message.turnId) ?? new Set<string>();
-    answers.add(narrationKey(message.text));
+    answers.add(answerNarrationKey(message));
     byTurn.set(message.turnId, answers);
   }
   return (turnKey) => {
@@ -394,6 +413,7 @@ function progressBubble(id: string, message: ConversationMessage): Extract<ChatM
 
 const projectedSuggestions = new WeakMap<ConversationMessage, ChatMessage>();
 const projectedSignIns = new WeakMap<ConversationMessage, ChatMessage>();
+const projectedWidgets = new WeakMap<ConversationMessage, ChatMessage>();
 
 function suggestedApp(message: ConversationMessage): string | null {
   const appId = marketplaceSuggestionEvent(message)?.appId;
@@ -521,13 +541,18 @@ function projectRoutineMarker(
   const marker = routineMarker(message);
   if (!marker || (marker.runId && !latestRuns.has(message.id))) return null;
   const answers = marker.runId ? quietAnswers.get(marker.runId) : undefined;
+  const card =
+    marker.runId && message.id === routineCardMessageId(marker.runId)
+      ? { runId: marker.runId, createdAt: message.createdAt }
+      : undefined;
   const project = (): ChatMessage => ({
-    id: `routine:${message.id}`,
+    id: card ? message.id : `routine:${message.id}`,
     kind: "routine",
     event: marker.event,
     label: marker.label,
     routineId: marker.routineId,
     routineName: marker.routineName,
+    ...(card ? { card } : {}),
     ...(answers ? { quietAnswers: answers } : {}),
   });
   if (!answers) return projectedMarker(projectedRoutines, message, project);
@@ -755,6 +780,9 @@ export function projectChatMessages(
   const quietAnswers = quietAnswersByRun(sorted);
   const answered = answerTimes(sorted);
   const shownNotes = turnShownNotes(sorted);
+  const asidesWithLaterNote = progressUpdates
+    ? claudeAsideNotesWithLaterNote(sorted.map((message) => message.id))
+    : NO_ASIDE_NOTES;
   const replacedIds = replacedConversationPlans(
     sorted.map((message) => ({
       id: message.id,
@@ -815,6 +843,19 @@ export function projectChatMessages(
           id: message.id,
           kind: "mcp-sign-in",
           mcpServerId: signIn.mcpServerId,
+        })),
+      );
+      continue;
+    }
+    const widget = customWidgetEvent(message);
+    if (widget) {
+      result.push(
+        projectedMarker(projectedWidgets, message, () => ({
+          id: message.id,
+          kind: "custom-widget",
+          action: widget.action,
+          widgetId: widget.widgetId,
+          name: message.text.trim(),
         })),
       );
       continue;
@@ -891,10 +932,16 @@ export function projectChatMessages(
       }
       const update =
         beforeAnswer(message, answered) &&
-        shownUpdate(message, progressUpdates, progressUpdates?.provider(undefined), shownNotes(key));
+        shownUpdate(
+          message,
+          progressUpdates,
+          progressUpdates?.provider(undefined),
+          shownNotes(key),
+          asidesWithLaterNote,
+        );
       thinking.steps.push({
         id: message.id,
-        text: cleanAgentMessageText(message.text),
+        text: cleanedStepText(message),
         createdAt: message.createdAt,
         ...(update ? { progress: true as const } : {}),
       });
@@ -918,6 +965,16 @@ interface Reader {
   key: string;
   member: string | null;
   account: string | null;
+}
+
+const cleanedSteps = new WeakMap<ConversationMessage, { text: string; cleaned: string }>();
+
+function cleanedStepText(message: ConversationMessage): string {
+  const known = cleanedSteps.get(message);
+  if (known?.text === message.text) return known.cleaned;
+  const cleaned = cleanAgentMessageText(message.text);
+  cleanedSteps.set(message, { text: message.text, cleaned });
+  return cleaned;
 }
 
 function messageBody(message: ConversationMessage): string {
@@ -1248,7 +1305,7 @@ export function groupRoutineRunMarkers<T extends ChatRow>(
 const LIVE_ROUTINE_EVENTS: ReadonlySet<RoutineMarkerEvent> = new Set(["queued", "running", "needs-attention"]);
 
 function groupableRoutine<T extends ChatRow>(row: T): row is T & RoutineMarker {
-  return row.kind === "routine" && !LIVE_ROUTINE_EVENTS.has(row.event);
+  return row.kind === "routine" && !row.card && !LIVE_ROUTINE_EVENTS.has(row.event);
 }
 
 function routineRowId(
@@ -1327,7 +1384,7 @@ export function groupActivityRows<T extends ChatRow>(
 }
 
 function activityItem<T extends ChatRow>(row: T): row is T & ActivityItem {
-  if (row.kind === "routine") return ROUTINE_RUN_EVENTS.has(row.event);
+  if (row.kind === "routine") return !row.card && ROUTINE_RUN_EVENTS.has(row.event);
   if (row.kind === "routine-run-group") return row.runs.every((run) => ROUTINE_RUN_EVENTS.has(run.event));
   return row.kind === "exchange-group" || groupableExchange(row);
 }

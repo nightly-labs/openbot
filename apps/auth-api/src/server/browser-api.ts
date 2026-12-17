@@ -72,11 +72,13 @@ export interface BrowserApiServices {
     | "verifyEmailCode"
     | "authenticate"
     | "enforceTeamInviteRateLimit"
-    | "ensureReceivesMail"
+    | "admitInviteRecipient"
+    | "releaseInviteRecipient"
     | "updateAnalytics"
     | "readAnalytics"
     | "recordAnalyticsRegion"
     | "updateChatColor"
+    | "updateFollowUpPreferences"
     | "updateName"
     | "updateAvatar"
     | "listAccountSessions"
@@ -520,6 +522,8 @@ const handleAccount = Effect.fn("BrowserApi.handleAccount")(function* (
       return yield* new AuthServiceError(400, "invalid_analytics_preference", "The analytics setting is not valid.");
     return json(yield* services.auth.updateAnalytics(token, answer));
   }
+  if (path === "v1/me/follow-ups" && request.method === "PUT")
+    return json(yield* services.auth.updateFollowUpPreferences(user, yield* readJsonObject(request)));
   if (path === "v1/me/chat-color" && request.method === "PUT") {
     const chatColor = readChatColor(yield* readJsonObject(request));
     if (chatColor === undefined)
@@ -696,6 +700,7 @@ const handleHosting = Effect.fn("BrowserApi.handleHosting")(function* (
           interval: body.interval,
           currency: body.currency,
           entryPoint: body.entryPoint,
+          configuration: body.configuration,
           license: body.license,
           earlyStart: body.earlyStart,
         },

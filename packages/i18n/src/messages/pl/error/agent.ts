@@ -2,6 +2,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/agent";
 
 export const messages = {
+  "error.agent.followUpsChange": "Nie można zmienić proaktywności. Sprawdź dostęp i spróbuj ponownie.",
+  "error.agent.followUpsStale": "Lista zmieniła się na innym urządzeniu. Wczytaj ją ponownie.",
+  "error.agent.followUpsRead": "Nie można wczytać proaktywności.",
   "error.agent.historyUnavailable":
     "Historia jest niedostępna dla tego żądania. Odczytaj ponownie najnowszą historię lub użyj channel_history do pracy z kanałem.",
   "error.agent.historyArgumentsInvalid":
@@ -231,6 +234,8 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "Windows zwrócił pusty obraz. Poproś użytkownika, aby odblokował komputer i zamknął chronione treści. Przechwytywanie ekranu może też blokować zasada organizacji.",
   "error.agent.screenCaptureFailed": "Przechwycenie ekranu nie powiodło się. Spróbuj ponownie.",
+  "error.agent.screenCaptureDenied":
+    "Twój pulpit nie pozwolił OpenBot zrobić zrzutu ekranu. Zezwól OpenBot na zrzuty ekranu w ustawieniach prywatności pulpitu, a potem spróbuj ponownie.",
   "error.agent.terminalNoAgent": "Folderu tego agenta nie ma na tym komputerze.",
   "error.agent.terminalFailed": "Nie udało się uruchomić terminala.",
   "error.agent.retryUnavailable": "Tej tury nie można teraz ponowić.",

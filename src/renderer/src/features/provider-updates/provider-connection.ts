@@ -1,3 +1,4 @@
+import { browserSignInOnThisComputer } from "@openbot/contracts/agent-providers";
 import {
   type AgentProviderId,
   type AgentStatus,
@@ -140,12 +141,22 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
     method: ProviderSignInMethod | null,
     opener: ProviderCodeLoginOpener | null,
   ): Promise<void> {
-    if (method === "browser") return connectInBrowser(provider, opener);
-    if (method === "use-app") setUseApp({ provider, opener });
+    if (method === "browser" && browserSignInHere(provider)) return connectInBrowser(provider, opener);
+    if (method === "browser") void startProviderCodeLogin(provider, "code", opener);
+    else if (method === "use-app") setUseApp({ provider, opener });
     else if (method === "address") openAddressPaste(provider, opener);
     else if (method === "relay" || method === "host-page" || method === "code")
       void startProviderCodeLogin(provider, method, opener);
     return Promise.resolve();
+  }
+
+  function browserSignInHere(provider: AgentProviderId): boolean {
+    const place = options.place();
+    return (
+      place?.kind !== "computer" ||
+      place.platform === undefined ||
+      browserSignInOnThisComputer(provider, place.platform)
+    );
   }
 
   function connectInBrowser(provider: AgentProviderId, opener: ProviderCodeLoginOpener | null): Promise<void> {

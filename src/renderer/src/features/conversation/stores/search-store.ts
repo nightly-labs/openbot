@@ -1,7 +1,5 @@
 import type { AgentMessage } from "@openbot/ui/data";
-import { prefersReducedMotion } from "@openbot/ui/utils";
-import { createEffect, flush, onCleanup } from "solid-js";
-import { matchesShortcut } from "../../../keyboard-shortcut-preference";
+import { createEffect, createMemo, flush, onCleanup } from "solid-js";
 import type { ChatSearchMatch } from "../chat-search";
 import { clearChatSearchHighlights, findChatSearchMatches, renderChatSearchHighlights } from "../chat-search";
 import type { ConversationProps } from "../conversation-types";
@@ -31,9 +29,6 @@ export function createSearchStore(deps: SearchStoreDeps) {
   let pendingReturnFocus: { frame: number; element: HTMLElement } | undefined;
 
   let chatSearchFrame: number | undefined;
-  let chatSearchTimer: ReturnType<typeof setTimeout> | undefined;
-  let chatSearchRequest = 0;
-  let lastChatSearchQuery = "";
   let revealedMessageId: string | undefined;
 
   const matchMessageId = (match: ChatSearchMatch | undefined) => match?.message.dataset.chatSearchMessage;
@@ -50,11 +45,50 @@ export function createSearchStore(deps: SearchStoreDeps) {
     revealedMessageId = message.dataset.chatSearchMessage;
     deps.revealMatch();
     message.scrollIntoView({
-      behavior: prefersReducedMotion() ? "auto" : "smooth",
+      behavior: "instant",
       block: "center",
       inline: "nearest",
     });
   }
+
+  const remoteQuery = createMemo(() => {
+    if (!deps.chatSearchOpen() || !deps.props.onSearchMessages) return "";
+    const query = deps.chatSearchQuery();
+    return query.trim() ? query : "";
+  });
+
+  createEffect(remoteQuery, (query) => {
+    if (!query) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void deps.props
+        .onSearchMessages?.(query)
+        .then((result) => {
+          if (cancelled) return;
+          const previousMessageId = deps.chatSearchMessageIds()[deps.activeChatSearchIndex()];
+          const keptIndex = previousMessageId ? result.messageIds.indexOf(previousMessageId) : -1;
+          const index = keptIndex >= 0 ? keptIndex : result.messageIds.length > 0 ? 0 : -1;
+          deps.setChatSearchMessageIds(result.messageIds);
+          deps.setChatSearchTotal(result.total);
+          deps.setActiveChatSearchIndex(index);
+          const messageId = result.messageIds[index];
+          if (messageId && messageId !== previousMessageId) {
+            revealedMessageId = undefined;
+            openSearchResult(messageId);
+          }
+        })
+        .catch(() => {
+          if (cancelled) return;
+          deps.setChatSearchMessageIds([]);
+          deps.setChatSearchTotal(0);
+          deps.setActiveChatSearchIndex(-1);
+        });
+    }, 150);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  });
 
   createEffect(
     () => {
@@ -73,13 +107,10 @@ export function createSearchStore(deps: SearchStoreDeps) {
         activeRemoteIndex: deps.activeChatSearchIndex(),
       };
     },
-    ({ open, query, remoteMessageIds, activeRemoteIndex }) => {
+    ({ open, query, remoteMessageIds, activeRemoteIndex }, previous) => {
       if (chatSearchFrame !== undefined) cancelAnimationFrame(chatSearchFrame);
-      if (chatSearchTimer !== undefined) clearTimeout(chatSearchTimer);
-      const queryChanged = query !== lastChatSearchQuery;
-      lastChatSearchQuery = query;
+      const queryChanged = query !== previous?.query;
       if (!open || !query.trim()) {
-        chatSearchRequest += 1;
         revealedMessageId = undefined;
         deps.setChatSearchMatches([]);
         if (remoteMessageIds.length > 0) deps.setChatSearchMessageIds([]);
@@ -89,33 +120,6 @@ export function createSearchStore(deps: SearchStoreDeps) {
         return;
       }
       if (deps.props.onSearchMessages) {
-        if (queryChanged) {
-          const request = ++chatSearchRequest;
-          chatSearchTimer = setTimeout(() => {
-            void deps.props
-              .onSearchMessages?.(query)
-              .then((result) => {
-                if (request !== chatSearchRequest) return;
-                const previousMessageId = deps.chatSearchMessageIds()[deps.activeChatSearchIndex()];
-                const keptIndex = previousMessageId ? result.messageIds.indexOf(previousMessageId) : -1;
-                const index = keptIndex >= 0 ? keptIndex : result.messageIds.length > 0 ? 0 : -1;
-                deps.setChatSearchMessageIds(result.messageIds);
-                deps.setChatSearchTotal(result.total);
-                deps.setActiveChatSearchIndex(index);
-                const messageId = result.messageIds[index];
-                if (messageId && messageId !== previousMessageId) {
-                  revealedMessageId = undefined;
-                  openSearchResult(messageId);
-                }
-              })
-              .catch(() => {
-                if (request !== chatSearchRequest) return;
-                deps.setChatSearchMessageIds([]);
-                deps.setChatSearchTotal(0);
-                deps.setActiveChatSearchIndex(-1);
-              });
-          }, 150);
-        }
         const activeMessageId = remoteMessageIds[activeRemoteIndex];
         chatSearchFrame = requestAnimationFrame(() => {
           chatSearchFrame = undefined;
@@ -167,9 +171,7 @@ export function createSearchStore(deps: SearchStoreDeps) {
   );
 
   onCleanup(() => {
-    chatSearchRequest += 1;
     if (chatSearchFrame !== undefined) cancelAnimationFrame(chatSearchFrame);
-    if (chatSearchTimer !== undefined) clearTimeout(chatSearchTimer);
     clearChatSearchHighlights();
   });
 
@@ -193,7 +195,6 @@ export function createSearchStore(deps: SearchStoreDeps) {
   }
 
   function closeChatSearch(restoreFocus = true): void {
-    chatSearchRequest += 1;
     deps.setChatSearchOpen(false);
     deps.setChatSearchQuery("");
     deps.setChatSearchMatches([]);
@@ -230,22 +231,6 @@ export function createSearchStore(deps: SearchStoreDeps) {
     });
   }
 
-  function handleChatSearchShortcut(event: KeyboardEvent): void {
-    if (event.defaultPrevented) return;
-    const primaryModifier = event.metaKey || event.ctrlKey;
-    const key = event.key.toLocaleLowerCase();
-    if (matchesShortcut(event, "searchChat")) {
-      event.preventDefault();
-      event.stopPropagation();
-      openChatSearch();
-      return;
-    }
-    if (!deps.chatSearchOpen() || !primaryModifier || event.altKey || key !== "g") return;
-    event.preventDefault();
-    event.stopPropagation();
-    moveChatSearch(event.shiftKey ? -1 : 1);
-  }
-
   const setChatSearchInputElement = (element: HTMLInputElement) => {
     chatSearchInput = element;
   };
@@ -254,7 +239,6 @@ export function createSearchStore(deps: SearchStoreDeps) {
     openChatSearch,
     closeChatSearch,
     moveChatSearch,
-    handleChatSearchShortcut,
     setChatSearchInputElement,
   };
 }

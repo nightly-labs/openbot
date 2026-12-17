@@ -144,6 +144,14 @@ export const StoppedTaskAboveComposer: Story = {
   args: { messages: longHistory(40), stopped: [stoppedTask(chief.id)] },
 };
 
+export const StoppedAndRetrying: Story = {
+  args: { messages: longHistory(40), stopped: [stoppedTask(chief.id)], scheduled: true },
+};
+
+export const ScheduledRetries: Story = {
+  args: { messages: longHistory(40), stopped: [stoppedTask(chief.id), stoppedTask(sales.id)], scheduled: true },
+};
+
 export const StoppedTasks: Story = {
   args: {
     messages: longHistory(40),

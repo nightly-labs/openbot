@@ -321,6 +321,8 @@ export const messages = {
   "provider.settings.removeCredentials": "OpenBot verwijdert de inloggegevens van dit account van deze computer.",
   "provider.settings.disconnectTitle": "{name} verbreken?",
   "provider.settings.disconnectOthers": "De andere {provider}-accounts wachten tot je {provider} opnieuw verbindt.",
+  "provider.settings.disconnectBackup":
+    "{agents} gebruiken een reservemodel als er een klaarstaat. Anders werken ze pas weer als je opnieuw inlogt.",
   "provider.settings.disconnectLocal":
     "OpenBot meldt {provider} af op deze computer. De {provider}-CLI in je terminal wordt ook afgemeld.",
   "provider.settings.disconnectHost": "OpenBot meldt {provider} af op de server.",

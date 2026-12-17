@@ -16,6 +16,7 @@ export interface AccountPort {
     | "logout"
     | "onEvent"
     | "openCompanySignIn"
+    | "openHumanCheck"
     | "requestEmailCode"
     | "retry"
     | "scheduleAccountDeletion"
@@ -24,6 +25,7 @@ export interface AccountPort {
     | "revokeMobileConnectLink"
     | "updateAvatar"
     | "updateChatColor"
+    | "updateFollowUpPreferences"
     | "updateName"
     | "verifyEmailCode"
   >;

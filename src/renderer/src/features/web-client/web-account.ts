@@ -9,6 +9,7 @@ import {
   type ExtensionSignInRequests,
   type ExtensionSignInSnooze,
 } from "@openbot/contracts/extension-sign-in";
+import { type FollowUpPreferences, isFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import type { AccountSession, AvatarColor, AvatarImageInput } from "@openbot/contracts/ipc";
 import { isBoolean, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import type { AccountDeletionCalls } from "@openbot/ui/features/settings/AccountDeletionRow";
@@ -20,6 +21,7 @@ export interface WebAccountCalls {
   recordAnalyticsRegion: () => Promise<void>;
   updateAvatar: (image: AvatarImageInput | null) => Promise<void>;
   setChatColor: (color: AvatarColor | null) => Promise<void>;
+  setFollowUpPreferences: (preferences: FollowUpPreferences) => Promise<FollowUpPreferences>;
   listSessions: () => Promise<AccountSession[]>;
   revokeSession: (sessionId: string) => Promise<void>;
   listExtensionSignIns: () => Promise<ExtensionSignInRequests>;
@@ -56,6 +58,10 @@ export function createWebAccountCalls(
     }).catch(() => {
       throw new Error(errorMessage(null));
     });
+    if (response.status === 409 && path === "v1/me/follow-ups") {
+      await onAccountChanged();
+      throw new Error(currentText().t("error.agent.followUpsStale"));
+    }
     if (!response.ok) throw new Error(errorMessage(await response.json().catch(() => null)));
     return response;
   }
@@ -92,6 +98,14 @@ export function createWebAccountCalls(
           : { method: "DELETE", body: "{}" },
       );
       await onAccountChanged();
+    },
+    async setFollowUpPreferences(preferences) {
+      const response = await request("v1/me/follow-ups", { method: "PUT", body: JSON.stringify({ preferences }) });
+      const user = await response.json().catch(() => null);
+      if (!isDynamicRecord(user) || !isFollowUpPreferences(user.followUpPreferences))
+        throw new Error(currentText().t("error.agent.followUpsChange"));
+      await onAccountChanged();
+      return user.followUpPreferences;
     },
     async setChatColor(color) {
       await request("v1/me/chat-color", { method: "PUT", body: JSON.stringify({ chatColor: color }) });
@@ -153,7 +167,8 @@ function decodeSession(value: unknown): AccountSession {
     !isBoolean(value.current) ||
     !isNumber(value.connectedAt) ||
     !isNumber(value.lastActiveAt) ||
-    (value.hostedServer !== undefined && !isBoolean(value.hostedServer))
+    (value.hostedServer !== undefined && !isBoolean(value.hostedServer)) ||
+    (value.revocable !== undefined && !isBoolean(value.revocable))
   )
     throw new Error(errorMessage(null));
   return {
@@ -164,5 +179,6 @@ function decodeSession(value: unknown): AccountSession {
     connectedAt: value.connectedAt,
     lastActiveAt: value.lastActiveAt,
     ...(value.hostedServer === undefined ? {} : { hostedServer: value.hostedServer }),
+    ...(value.revocable === undefined ? {} : { revocable: value.revocable }),
   };
 }

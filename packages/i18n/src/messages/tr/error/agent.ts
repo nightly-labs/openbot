@@ -2,6 +2,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/agent";
 
 export const messages = {
+  "error.agent.followUpsChange": "Proaktiflik ayarları değiştirilemedi. Erişimini kontrol et ve tekrar dene.",
+  "error.agent.followUpsStale": "Proaktiflik başka bir cihazda değişti. Yeniden yükle.",
+  "error.agent.followUpsRead": "Proaktiflik yüklenemedi.",
   "error.agent.historyUnavailable":
     "Bu istek için geçmiş kullanılamıyor. Son geçmişi tekrar okuyun veya kanal çalışması için channel_history kullanın.",
   "error.agent.historyArgumentsInvalid":
@@ -228,6 +231,8 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "Windows boş bir görüntü verdi. Kullanıcıdan bilgisayarın kilidini açmasını ve korumalı içeriği kapatmasını isteyin. Bir kuruluş ilkesi de ekran yakalamayı engelleyebilir.",
   "error.agent.screenCaptureFailed": "Ekran yakalama başarısız oldu. Tekrar deneyin.",
+  "error.agent.screenCaptureDenied":
+    "Masaüstünüz OpenBot'un ekran görüntüsü almasına izin vermedi. Masaüstünüzün gizlilik ayarlarında OpenBot için ekran görüntülerine izin verin, sonra tekrar deneyin.",
   "error.agent.terminalNoAgent": "Bu ajanın klasörü bu bilgisayarda değil.",
   "error.agent.terminalFailed": "Terminal başlatılamadı.",
   "error.agent.retryUnavailable": "Bu tur şu anda yeniden denenemez.",

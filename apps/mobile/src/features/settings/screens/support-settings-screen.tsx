@@ -9,6 +9,7 @@ import { showFailureAlert, showWarningAlert } from "@/features/analytics/failure
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { supportLog } from "@/features/support/model/support-log";
 import { clearSupportLog, phoneFeedback, supportLogFileText } from "@/features/support/model/support-log-capture";
+import { inShareSheetTurn } from "@/shared/lib/share-sheet-turn";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 
@@ -36,11 +37,13 @@ export function SupportSettingsScreen() {
     const file = new File(Paths.cache, `openbot-support-log-${new Date().toISOString().replace(/[:.]/gu, "-")}.txt`);
     try {
       file.writeSync(supportLogFileText());
-      await Sharing.shareAsync(file.uri, {
-        mimeType: "text/plain",
-        UTI: "public.plain-text",
-        dialogTitle: t("mobile.settings.support.save"),
-      });
+      await inShareSheetTurn(() =>
+        Sharing.shareAsync(file.uri, {
+          mimeType: "text/plain",
+          UTI: "public.plain-text",
+          dialogTitle: t("mobile.settings.support.save"),
+        }),
+      );
     } catch (error) {
       showFailureAlert(error, "other", t("mobile.settings.support.saveFailed"));
     } finally {

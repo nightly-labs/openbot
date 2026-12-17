@@ -5,6 +5,7 @@ import {
   isExtensionSignInChoice,
   isExtensionSignInRequestId,
 } from "@openbot/contracts/extension-sign-in";
+import { isFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { LOCAL_SERVER_ID, type TestCompanySignInInput } from "@openbot/contracts/ipc";
 import type { MobileConnectHostBinding } from "@openbot/contracts/mobile-connect";
@@ -13,6 +14,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { CentralAuthManager } from "../central-auth-manager";
 import type { HostService } from "../host-service";
+import type { HumanCheckWindow } from "../human-check-window";
 import { createHostedMobileConnect, createHostedMobileConnectLink } from "../mobile-connect-host";
 import { parseChatColor, parseEmailCodeVerification, parseProfileName } from "./app-inputs";
 import { parseAvatarImage } from "./avatar-inputs";
@@ -21,6 +23,7 @@ import { isObject, requireString, stringPayload } from "./validation";
 
 export interface AccountIpcDependencies {
   centralAuth: CentralAuthManager;
+  humanCheck: Pick<HumanCheckWindow, "open">;
   selectedMobileHost: () => MobileConnectHostBinding | null | undefined;
   refreshServers: () => void;
   host: Pick<HostService, "configure" | "getStatus" | "start" | "getMobileConnectHost" | "refreshRegistration">;
@@ -28,6 +31,7 @@ export interface AccountIpcDependencies {
 
 export function accountIpcHandlers({
   centralAuth,
+  humanCheck,
   host,
   selectedMobileHost,
   refreshServers,
@@ -63,6 +67,13 @@ export function accountIpcHandlers({
       ),
       updateName: payloadHandler(parseProfileName, (name) => runCauseEffect(centralAuth.updateName(name))),
       updateAvatar: payloadHandler(parseAvatarImage, (parsed) => runCauseEffect(centralAuth.updateAvatar(parsed))),
+      updateFollowUpPreferences: payloadHandler(
+        (value) => {
+          if (!isFollowUpPreferences(value)) throw new Error(sourceText("error.agent.followUpsChange"));
+          return value;
+        },
+        (preferences) => runCauseEffect(centralAuth.updateFollowUpPreferences(preferences)),
+      ),
       updateChatColor: payloadHandler(parseChatColor, (chatColor) =>
         runCauseEffect(centralAuth.updateChatColor(chatColor)),
       ),
@@ -98,6 +109,10 @@ export function accountIpcHandlers({
       ),
       logout: handler(() => runCauseEffect(centralAuth.logout())),
       openCompanySignIn: handler(() => runCauseEffect(centralAuth.openCompanySignIn())),
+      openHumanCheck: handler(() => {
+        const url = centralAuth.humanCheckUrl();
+        return url ? runCauseEffect(humanCheck.open(url)) : false;
+      }),
       getCompanySignIn: payloadHandler(stringPayload("serverId"), (serverId) =>
         runCauseEffect(centralAuth.companySignInSettings(hostId(serverId))),
       ),

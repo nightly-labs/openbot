@@ -40,6 +40,18 @@ export const messages = {
   "mobile.auth.email.send": "Kod gönder",
   "mobile.auth.email.sending": "Kod gönderiliyor…",
   "mobile.auth.email.tryAgainIn": "{time} sonra tekrar deneyin",
+  "mobile.auth.email.tryAgainInHours": {
+    one: "{count} saat sonra tekrar deneyin",
+    other: "{count} saat sonra tekrar deneyin",
+  },
+  "mobile.auth.email.tryAgainInDays": {
+    one: "{count} gün sonra tekrar deneyin",
+    other: "{count} gün sonra tekrar deneyin",
+  },
+  "mobile.auth.email.humanCheck": "İnsan olduğumu onayla",
+  "mobile.auth.email.humanCheckHint":
+    "Kodlar gelmedi mi? Spam klasörünüze bakın. Ya da bir kod daha almak için kısa bir doğrulamayı tamamlayın.",
+  "mobile.auth.email.spamHint": "Kodu almadınız mı? Spam veya gereksiz klasörünüze bakın.",
   "mobile.auth.email.checkDelivery": "Teslimatı kontrol et",
   "mobile.auth.email.checkAgainIn": "{time} sonra tekrar kontrol edin",
   "mobile.auth.email.codeTitle": "Gelen kutunuzu kontrol edin",

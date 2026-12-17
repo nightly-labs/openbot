@@ -257,6 +257,64 @@ export const PlanCountdown: Story = {
   ),
 };
 
+const emailFields = [
+  { label: "From", value: "support@acme.test" },
+  { label: "To", value: "dana@client.test" },
+  { label: "Subject", value: "Your order shipped" },
+];
+
+const emailPreview = "Hi Dana,\n\nYour order left our warehouse today. It arrives on Thursday.\n\nAcme Support";
+
+const emailAskSpec: UiConfirmSpec = {
+  type: "confirm",
+  title: "Send this email?",
+  fields: emailFields,
+  preview: emailPreview,
+  actions: [
+    { id: "send", label: "Send email", style: "primary", confirm: true },
+    { id: "send-always", label: "Send, don't ask again", confirm: true },
+    { id: "cancel", label: "Don't send" },
+  ],
+};
+
+const emailAutomaticSpec: UiConfirmSpec = {
+  type: "confirm",
+  title: "Sending this email",
+  fields: emailFields,
+  preview: emailPreview,
+  actions: [
+    { id: "send", label: "Send email", style: "primary", confirm: true },
+    { id: "cancel", label: "Don't send" },
+  ],
+};
+
+export const EmailSendAsk: Story = {
+  render: (args) => <LiveConfirm spec={emailAskSpec} onRespond={args.onRespond} />,
+};
+
+export const EmailSendCountdown: Story = {
+  render: (args) => (
+    <LiveConfirm
+      spec={emailAutomaticSpec}
+      state={{ status: "pending", autoAnswer: { actionId: "send", at: new Date(Date.now() + 10_000).toISOString() } }}
+      onRespond={args.onRespond}
+    />
+  ),
+};
+
+export const EmailSendAutoSent: Story = {
+  render: (args) => (
+    <LiveConfirm
+      spec={emailAutomaticSpec}
+      state={{
+        ...answered(emailAutomaticSpec, { actionId: "send" }),
+        autoAnswer: { actionId: "send", at: new Date().toISOString(), done: true, allowed: true },
+      }}
+      onRespond={args.onRespond}
+    />
+  ),
+};
+
 export const PlanAutoAnswered: Story = {
   render: (args) => (
     <LiveConfirm

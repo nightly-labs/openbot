@@ -55,7 +55,7 @@ import type { AgentClient } from "./agent-client";
 import { ANTIGRAVITY_TOKEN_FILE, importAntigravityToken, readAntigravityEmail } from "./antigravity-token-import";
 import { readAntigravityUsage } from "./antigravity-usage";
 import { CodexAppServerClient } from "./app-server-client";
-import { ClaudeAgentClient } from "./claude-client";
+import { ClaudeAgentClient, claudeHasOwnWeeklyLimit } from "./claude-client";
 import { claudeUserConfigDirectory } from "./claude-user-config";
 import {
   type AgentCliInfo,
@@ -80,6 +80,7 @@ import {
   resolvePiCli,
 } from "./cli";
 import { clineFreeModels } from "./cline-free-models";
+import { trustCursorFolder } from "./cursor-mcp-disabled";
 import { checkCursorApiKey, readCursorUsage } from "./cursor-usage";
 import {
   CustomAcpAgentsClient,
@@ -133,6 +134,7 @@ import {
   readOpenCodeStoredKey,
 } from "./opencode-usage";
 import { openCodeWindowsShellEnv } from "./opencode-windows-shell";
+import { openRouterServiceTiers } from "./openrouter-service-tiers";
 import { PiAgentClient } from "./pi-client";
 import {
   antigravityStatePaths,
@@ -225,6 +227,7 @@ export interface ProviderHomeAccountSupport {
   };
   supports?(cli: AgentCliInfo): boolean;
   readonly usageLeavesSession?: boolean;
+  readonly modelHasOwnUsageWindow?: (model: string) => boolean;
   readonly readIdleUsage?: (
     cli: AgentCliInfo,
     context: ProviderClientContext,
@@ -324,6 +327,7 @@ function readAntigravityPlanUsage(
     appDataDir: antigravityAppDataDir({ ...process.env, ...context.accountEnvironment }),
     model,
     providerVariables: context.providerEnvironment?.("antigravity") ?? {},
+    launchProcess: context.launchProcess,
   }).pipe(Effect.mapError((failure) => providerFailure(failure.cause)));
 }
 
@@ -726,8 +730,13 @@ function piCacheEnvironment(context: ProviderClientContext): Readonly<Record<str
 function piKeyProvider(provider: "pi" | KeyOnlyProviderId, context: ProviderClientContext) {
   return provider === "pi"
     ? { customEndpoints: customProvidersOn(context.customProviders, "pi") }
-    : { keyProvider: { id: provider, apiKey: () => context.apiKey(provider) } };
+    : {
+        keyProvider: { id: provider, apiKey: () => context.apiKey(provider) },
+        ...(provider === "openrouter" ? { serviceTiers: readOpenRouterServiceTiers } : {}),
+      };
 }
+
+const readOpenRouterServiceTiers = openRouterServiceTiers();
 
 function openCodeEndpoints(context: ProviderClientContext): CustomProviderSource {
   return customProvidersOn(context.customProviders, "opencode");
@@ -799,6 +808,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     signIn: { kind: "external" },
     cliProvider: "pi",
     resolveCli: resolvePiCli,
+    catalog: { modelFields: serviceTierFields, relistWhileRunning: true },
     createClient: (cli, timeout, context, confinement) => piClient("openrouter", cli, timeout, context, confinement),
     createProfileClient: (cli, timeout, context) => piProfileClient("openrouter", cli, timeout, context),
     authState: (account) => ({ kind: "openrouter", email: account?.email ?? null }),
@@ -916,6 +926,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       codeSignIn: { flow: "paste", command: CLAUDE_CODE_SIGN_IN },
       signOut: { argv: ["auth", "logout"], env: CLAUDE_COMMAND_ENV, timeoutMs: 30_000 },
       keyAccount: { variable: "ANTHROPIC_API_KEY", checkKey: checkAnthropicApiKey },
+      modelHasOwnUsageWindow: claudeHasOwnWeeklyLimit,
     },
     catalog: { modelName: claudeModelName, modelFields: serviceTierFields },
     resolveCli: resolveClaudeCli,
@@ -1175,6 +1186,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         flavor: ANTIGRAVITY_ACP_FLAVOR,
         argv: antigravityArgv({ ...process.env, ...context.accountEnvironment }),
         env: ANTIGRAVITY_ENV,
+        encodesModelIds: "whole",
         discoveryCwd: () => discoveryFolder("antigravity"),
         privateTemp: antigravityTemp(context),
         ...(confinement
@@ -1202,6 +1214,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         flavor: ANTIGRAVITY_ACP_FLAVOR,
         argv: antigravityArgv({ ...process.env, ...context.accountEnvironment }),
         env: ANTIGRAVITY_ENV,
+        encodesModelIds: "whole",
         profileGeneration: true,
         discoveryCwd: () => discoveryFolder("antigravity"),
         privateTemp: antigravityTemp(context),
@@ -1235,6 +1248,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         flavor: CURSOR_ACP_FLAVOR,
         argv: ["acp"],
         env: {},
+        discoveryCwd: cursorDiscoveryFolder,
         ...(confinement ? { confine: (target) => confineSpawnTarget(target, confinement, cursorStatePaths()) } : {}),
         extraEnv: () => ({
           ...context.agentEnvironment?.(),
@@ -1264,6 +1278,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         argv: ["acp"],
         profileGeneration: true,
         env: {},
+        discoveryCwd: cursorDiscoveryFolder,
         ...(context.accountEnvironment ? { extraEnv: () => ({ ...context.accountEnvironment }) } : {}),
         signInMessage: sourceText("error.provider.cursorSignIn"),
         servesModel: context.servesModel,
@@ -1736,6 +1751,16 @@ function discoveryFolder(agentId: string): string {
   const folder = join(customAgentDiscoveryRoot, agentId);
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   return folder;
+}
+
+function cursorDiscoveryFolder(): string {
+  const folder = discoveryFolder("cursor");
+  try {
+    trustCursorFolder(folder);
+    return folder;
+  } catch {
+    return folder;
+  }
 }
 
 const CUSTOM_AGENTS_CLI: AgentCliInfo = { executable: "", version: "", source: "system" };

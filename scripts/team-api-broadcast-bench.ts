@@ -345,6 +345,7 @@ const fakeAgents: TeamApiAgents = {
   deleteMemory: unused("deleteMemory"),
   clearMemories: unused("clearMemories"),
   listRoutines: unused("listRoutines"),
+  mainChatRoutineIds: unused("mainChatRoutineIds"),
   createRoutine: unused("createRoutine"),
   updateRoutine: unused("updateRoutine"),
   deleteRoutine: unused("deleteRoutine"),

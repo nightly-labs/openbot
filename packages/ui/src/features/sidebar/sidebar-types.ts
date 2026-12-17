@@ -119,7 +119,7 @@ export interface SidebarProps {
   footer?: JSX.Element;
   onExpand: () => void;
   onCollapse?: (() => void) | undefined;
-  onOpenSearch: () => void;
+  onOpenSearch: (event: MouseEvent) => void;
   onOpenMarketplace: () => void;
   agentsConnecting?: boolean | undefined;
   emptyAction?:

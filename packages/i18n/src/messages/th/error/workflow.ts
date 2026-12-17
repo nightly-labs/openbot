@@ -62,6 +62,8 @@ export const messages = {
   "error.workflow.stepMissing": "ขั้นตอนนี้ไม่มีอยู่แล้ว",
   "error.workflow.nodeMissing": "ขั้นตอนนี้ไม่อยู่ในเวิร์กโฟลว์",
   "error.workflow.runMissing": "การรันนี้ไม่มีอยู่แล้ว",
+  "error.workflow.queuedMissing": "เหตุการณ์ที่รอคิวนี้ไม่มีอยู่แล้ว",
+  "error.workflow.githubItemBusy": "ยังมีการรันของ issue หรือ pull request นี้เปิดอยู่ เหตุการณ์นี้จะเริ่มเมื่อการรันนั้นจบ",
   "error.workflow.notRetryable": "รันอีกครั้งได้เฉพาะขั้นตอนที่ล้มเหลวหรือหยุดเท่านั้น",
   "error.workflow.noDecision": "ขั้นตอนนี้ไม่ได้รอการตัดสินใจ",
   "error.workflow.outputPlaceMissing": "เลือกที่ส่งข้อความสำหรับเอาต์พุตนี้",

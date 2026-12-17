@@ -727,6 +727,63 @@ try {
     assert.equal(noTarget.message.uiBlock?.state.status, "closed");
   });
 
+  await step("a message of the agent to its task closes the detached card (#32159)", async () => {
+    lateAnswersOn = true;
+    try {
+      const plain = ask(repliesSpec, "turn-task-1");
+      const ownerOnly = ask(ownerOnlySpec, "turn-task-1");
+      registry.cancelRequest(client, plain.id, true);
+      registry.cancelRequest(client, ownerOnly.id, true);
+      assert.equal(plain.message.uiBlock?.state.status, "pending");
+      registry.closeDetachedPrompts("agent-1", THREAD, false, false);
+      assert.equal(plain.message.uiBlock?.state.status, "closed", "the task message did not close the card");
+      assert.ok(registry.takeClosedQuestions("agent-1", THREAD).length > 0, "the closed card has no note");
+      assert.equal(ownerOnly.message.uiBlock?.state.status, "pending", "the task message closed an owner-only card");
+      await answer(ownerOnly.id, asNewClient(ownerOnly.spec, { actionId: "yes" }), OWNER);
+      return { plain: plain.message.uiBlock?.state, ownerOnly: ownerOnly.message.uiBlock?.state };
+    } finally {
+      lateAnswersOn = false;
+    }
+  });
+
+  await step("a spoken turn in a voice call keeps the card open for a later answer (#31649)", async () => {
+    lateAnswersOn = true;
+    try {
+      const { id, spec, message } = ask(ownerOnlySpec, "turn-spoken-1");
+      registry.releaseForUserMessage("agent-1", THREAD, "turn-spoken-1", true, true);
+      const waiting = client.answers.get(id)?.value;
+      assert.equal(waiting?.status, "waiting", "the spoken turn closed the card");
+      assert.match(waiting?.next ?? "", /voice call/);
+      assert.equal(message.uiBlock?.state.status, "pending");
+      registry.closeDetachedForUserMessage("agent-1", THREAD, true, true);
+      assert.equal(message.uiBlock?.state.status, "pending", "a second spoken turn closed the card");
+      const before = lateAnswers.length;
+      await answer(id, asNewClient(spec, { actionId: "yes" }), OWNER);
+      assert.equal(message.uiBlock?.state.status, "answered");
+      assert.equal(lateAnswers.length, before + 1, "the answer after the spoken turn did not reach the agent");
+      const typed = ask(repliesSpec, "turn-spoken-2");
+      registry.releaseForUserMessage("agent-1", THREAD, "turn-spoken-2", true, true);
+      registry.closeDetachedForUserMessage("agent-1", THREAD, true);
+      assert.equal(typed.message.uiBlock?.state.status, "closed", "a typed message must still close the card");
+      assert.equal(typed.message.uiBlock?.state.outcome, "Closed by a new message");
+      const timed = ask(planSpec, "turn-spoken-3", { actionId: "start", afterMs: 60_000 });
+      registry.releaseForUserMessage("agent-1", THREAD, "turn-spoken-3", true, true);
+      assert.equal(
+        timed.message.uiBlock?.state.status,
+        "closed",
+        "a card that answers itself stayed open after speech",
+      );
+      return {
+        waiting: waiting?.status,
+        card: message.uiBlock?.state,
+        typed: typed.message.uiBlock?.state,
+        timed: timed.message.uiBlock?.state,
+      };
+    } finally {
+      lateAnswersOn = false;
+    }
+  });
+
   await step("nobody answers a plan card: the host presses Start after its delay", async () => {
     const { id, message } = ask(planSpec, "turn-8", AUTO_START);
     const pending = message.uiBlock?.state.autoAnswer;

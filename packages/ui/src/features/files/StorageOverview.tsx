@@ -445,20 +445,24 @@ function StorageCleanup(props: {
                 <span class="storage-row-title">{t(STORAGE_CATEGORY_LABELS[entry.category])}</span>
                 <span class="storage-row-meta">{cleanupDescription(entry, t, format)}</span>
               </span>
-              <span class="storage-row-size">{format.fileSize(entry.bytes)}</span>
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                disabled={props.disabled}
-                aria-label={t("files.cleanup.clearCategory", { category: t(STORAGE_CATEGORY_LABELS[entry.category]) })}
-                onClick={() => {
-                  setError(null);
-                  setPending(entry);
-                }}
-              >
-                {t("files.cleanup.clear")}
-              </Button>
+              <span class="storage-cleanup-actions">
+                <span class="storage-row-size">{format.fileSize(entry.bytes)}</span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={props.disabled}
+                  aria-label={t("files.cleanup.clearCategory", {
+                    category: t(STORAGE_CATEGORY_LABELS[entry.category]),
+                  })}
+                  onClick={() => {
+                    setError(null);
+                    setPending(entry);
+                  }}
+                >
+                  {t("files.cleanup.clear")}
+                </Button>
+              </span>
             </li>
           )}
         </For>

@@ -35,6 +35,7 @@ export const messages = {
   "customProvider.error.contextWindowInvalid": "{min} ile {max} arasında tam sayı bir token sayısı girin.",
   "customProvider.error.maxOutputInvalid": "{min} ile {max} arasında tam sayı bir token sayısı girin.",
   "customProvider.error.maxOutputNeedsWindow": "En fazla çıktı için bir bağlam penceresi gerekir.",
+  "customProvider.error.maxOutputAboveWindow": "En fazla çıktı, bağlam penceresinden küçük olmalı.",
   "customProvider.error.headerNameRequired": "Bir üstbilgi adı girin.",
   "customProvider.error.headerNameInvalid": "Geçerli bir HTTP üstbilgi adı kullanın.",
   "customProvider.error.headerDuplicate": "Bu sağlayıcı {name} üstbilgisini zaten ayarlıyor.",

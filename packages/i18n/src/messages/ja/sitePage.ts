@@ -46,6 +46,13 @@ export const messages = {
   "sitePage.connect.restartHint": "OpenBot で {marketplace}、{apps}、{name} の順に開き、{connect} を選択してください。",
   "sitePage.connect.notOpened":
     "OpenBot を起動してから、もう一度お試しください。このコンピューターに OpenBot がない場合は、ダウンロードしてアプリから {name} を接続してください。",
+  "sitePage.mcpReturn.sending": "サインインを OpenBot に送信しています…",
+  "sitePage.mcpReturn.sent": "OpenBot のタブがサインインを完了します。このタブは閉じてかまいません。",
+  "sitePage.mcpReturn.pasteTitle": "OpenBot でサインインを完了してください",
+  "sitePage.mcpReturn.pasteBody":
+    "このブラウザーの OpenBot タブはこのサインインを受け取りませんでした。このアドレスをコピーして、OpenBot のサインイン画面に貼り付けてください。",
+  "sitePage.mcpReturn.copy": "アドレスをコピー",
+  "sitePage.mcpReturn.copied": "アドレスをコピーしました",
   "sitePage.openApp.title": "何も開きませんでしたか?",
   "sitePage.openApp.dismiss": "後で",
   "sitePage.billing.pageTitle": "OpenBot の請求",
@@ -85,6 +92,23 @@ export const messages = {
   "sitePage.nearSign.failure.keyType": "OpenBot はこの種類のパスキーを使用できません。別のパスキーをお試しください。",
   "sitePage.nearSign.failure.tooLarge": "署名が大きすぎるため、OpenBot に送信できません。",
   "sitePage.nearSign.failure.failed": "署名が完了しませんでした。もう一度お試しください。",
+  "sitePage.humanCheck.pageTitle": "人間であることを確認してください",
+  "sitePage.humanCheck.eyebrow": "サインインコード",
+  "sitePage.humanCheck.loading": "確認を読み込んでいます",
+  "sitePage.humanCheck.intro":
+    "下の確認を完了してください。完了すると、OpenBot はメールアドレスにサインインコードをもう 1 つ送信できます。",
+  "sitePage.humanCheck.working": "確認しています…",
+  "sitePage.humanCheck.doneTitle": "確認が完了しました",
+  "sitePage.humanCheck.doneBody":
+    "OpenBot に戻り、もう一度「コードを送信」を選択してください。迷惑メールフォルダも確認してください。",
+  "sitePage.humanCheck.failed": "確認に失敗しました。もう一度お試しください。",
+  "sitePage.humanCheck.expiredTitle": "このリンクは使用できません",
+  "sitePage.humanCheck.expiredBody": "OpenBot に戻ってもう一度コードを送信し、新しいリンクを取得してください。",
+  "sitePage.humanCheck.limitTitle": "今日はこれ以上確認できません",
+  "sitePage.humanCheck.limitBody":
+    "このメールアドレスの今日の確認をすべて使用しました。明日もう一度試すか、別のメールアドレスを使用してください。",
+  "sitePage.humanCheck.unavailableTitle": "確認を利用できません",
+  "sitePage.humanCheck.unavailableBody": "数分後にもう一度お試しください。",
   "sitePage.report.pageTitle": "ホストされたサイトを報告 — OpenBot",
   "sitePage.report.title": "ホストされたサイトを報告",
   "sitePage.report.intro": "openbot.site のアドレスにある有害または違法なコンテンツを報告します。",

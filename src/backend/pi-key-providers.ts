@@ -1,13 +1,15 @@
 import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { KeyOnlyProviderId } from "@openbot/contracts/agent-providers";
 import { Effect, Semaphore } from "effect";
+import { isOpenRouterServiceTier, OPENROUTER_SERVICE_TIERS } from "./openrouter-service-tiers";
 import type { PiMcpExtension } from "./pi-mcp";
 import { providerCall } from "./provider-client-effects";
 
 const FOLDER_PREFIX = "openbot-pi-key-";
 const KEY_FILE = "key";
+const SERVICE_TIER_FILE = "service-tier";
 
 const KEY_FILE_READER = `import { readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -131,14 +133,88 @@ export default function (pi) {${readKey("deepseek")}
   },
   openrouter: {
     source: `${KEY_FILE_READER}
+const AFFORDABLE_RETRY = Symbol.for("openbot.pi.openrouterAffordableRetry");
+const MIN_AFFORDABLE_OUTPUT = 1024;
+const OUTPUT_FIELDS = ["max_tokens", "max_completion_tokens"];
+const HOLD_STEPS = [32000, 8000];
+const MAX_AFFORDABLE_RETRIES = 2;
+const HOLD_REFUSAL = /weight_exceeds_budget|in_flight_budget|maximum cost exceeds your available credits|current in-flight requests/i;
+
+function affordableOutput(text) {
+  const match = /can only afford ([0-9]+)/i.exec(text);
+  return match ? Number(match[1]) : 0;
+}
+
+function retryOutput(text, payload) {
+  const affordable = affordableOutput(text);
+  if (affordable >= MIN_AFFORDABLE_OUTPUT || !HOLD_REFUSAL.test(text)) return affordable;
+  const requested = Math.max(...OUTPUT_FIELDS.map((name) => Number(payload?.[name]) || 0));
+  return HOLD_STEPS.find((step) => step < requested) ?? 0;
+}
+
+function retryWithAffordableOutput(key) {
+  if (globalThis[AFFORDABLE_RETRY]) return;
+  globalThis[AFFORDABLE_RETRY] = true;
+  const send = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    let response = await send(input, init);
+    if (response.status !== 402 || typeof init?.body !== "string") return response;
+    if (new Headers(init.headers).get("authorization") !== "Bearer " + key) return response;
+    let body = init.body;
+    for (let retry = 0; retry < MAX_AFFORDABLE_RETRIES && response.status === 402; retry += 1) {
+      let payload;
+      try {
+        payload = JSON.parse(body);
+      } catch {
+        return response;
+      }
+      const affordable = retryOutput(await response.clone().text(), payload);
+      if (affordable < MIN_AFFORDABLE_OUTPUT) return response;
+      const lowered = withAffordableOutput(payload, affordable);
+      if (!lowered) return response;
+      await response.body?.cancel();
+      body = JSON.stringify(lowered);
+      response = await send(input, { ...init, body });
+    }
+    return response;
+  };
+}
+
+function withAffordableOutput(payload, affordable) {
+  const lowered = OUTPUT_FIELDS.filter((name) => payload?.[name] > affordable);
+  if (lowered.length === 0) return undefined;
+  const budget = payload.thinking?.budget_tokens ?? 0;
+  const thinkingRoom = affordable - MIN_AFFORDABLE_OUTPUT;
+  const lowerBudget = budget > thinkingRoom;
+  if (lowerBudget && thinkingRoom < MIN_AFFORDABLE_OUTPUT) return undefined;
+  return {
+    ...payload,
+    ...Object.fromEntries(lowered.map((name) => [name, affordable])),
+    ...(lowerBudget ? { thinking: { ...payload.thinking, budget_tokens: thinkingRoom } } : {}),
+  };
+}
+
 export default function (pi) {${readKey("openrouter")}
   pi.registerProvider("openrouter", { apiKey, headers: { Authorization: "Bearer " + literal, "x-api-key": literal } });
+  retryWithAffordableOutput(key);
   const OUTPUT_CAP = 128000;
+  const tierPath = extensionPath ? join(dirname(extensionPath), "${SERVICE_TIER_FILE}") : undefined;
+  const serviceTier = () => {
+    try {
+      const tier = readFileSync(tierPath, "utf8");
+      return ${JSON.stringify(OPENROUTER_SERVICE_TIERS)}.includes(tier) ? tier : undefined;
+    } catch {
+      return undefined;
+    }
+  };
   pi.on("before_provider_request", (event) => {
     const payload = event.payload;
-    const field = ["max_tokens", "max_completion_tokens"].find((name) => payload?.[name] > OUTPUT_CAP);
-    if (!field || (payload.thinking?.budget_tokens ?? 0) >= OUTPUT_CAP) return undefined;
-    return { ...payload, [field]: OUTPUT_CAP };
+    if (!payload || typeof payload !== "object") return undefined;
+    const tier = serviceTier();
+    const field = ["max_tokens", "max_completion_tokens"].find((name) => payload[name] > OUTPUT_CAP);
+    const capped = field && (payload.thinking?.budget_tokens ?? 0) < OUTPUT_CAP ? { [field]: OUTPUT_CAP } : undefined;
+    if (!capped && !tier) return undefined;
+    return { ...payload, ...capped, ...(tier ? { service_tier: tier } : {}) };
   });
 }
 `,
@@ -193,4 +269,14 @@ export const createPiKeyExtension = Effect.fn("PiKeyProviders.createExtension")(
     secrets: [key],
     close: () => removeFolder(folder),
   } satisfies PiMcpExtension;
+});
+
+export const writePiServiceTier = Effect.fn("PiKeyProviders.writeServiceTier")(function* (
+  extensionPath: string,
+  tier: unknown,
+) {
+  const path = join(dirname(extensionPath), SERVICE_TIER_FILE);
+  yield* providerCall(() =>
+    isOpenRouterServiceTier(tier) ? writeFile(path, tier, { mode: 0o600 }) : rm(path, { force: true }),
+  );
 });

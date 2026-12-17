@@ -13,6 +13,10 @@ export default function SettingsLayout() {
   return (
     <Stack screenListeners={sheetBackHaptics} screenOptions={sheetStackOptions(background)}>
       <Stack.Screen name="index" options={{ title: t("mobile.app.route.settings") }} />
+      <Stack.Screen name="proactivity" options={{ title: t("followUps.title") }} />
+      <Stack.Screen name="proactivity-options" options={{ title: t("followUps.data") }} />
+      <Stack.Screen name="proactivity-sources" options={{ title: t("followUps.sources") }} />
+      <Stack.Screen name="proactivity-edit" options={{ title: t("common.edit") }} />
       <Stack.Screen name="profile" options={{ title: t("mobile.app.route.profile") }} />
       <Stack.Screen name="appearance" options={{ title: t("mobile.settings.appearance.title") }} />
       <Stack.Screen name="app-icon" options={{ title: t("mobile.settings.appearance.appIcon") }} />
@@ -32,6 +36,11 @@ export default function SettingsLayout() {
       <Stack.Screen name="quick-actions" options={{ title: t("mobile.settings.quickActions.title") }} />
       <Stack.Screen name="shortcuts" options={{ title: t("mobile.settings.shortcuts.title") }} />
       <Stack.Screen name="shortcut-agent" options={{ title: t("mobile.settings.shortcuts.agent") }} />
+      <Stack.Screen name="widgets" options={{ title: t("mobile.widget.custom.settings.title") }} />
+      <Stack.Screen name="widget" options={{ title: t("mobile.widget.custom.settings.detailTitle") }} />
+      <Stack.Screen name="widget-sizes" options={{ title: t("mobile.widget.custom.settings.sizesTitle") }} />
+      <Stack.Screen name="widget-rename" options={{ title: t("mobile.widget.custom.settings.renameTitle") }} />
+      <Stack.Screen name="widget-template" options={{ title: t("mobile.widget.custom.settings.templates") }} />
       <Stack.Screen name="haptics" options={{ title: t("mobile.settings.feedback.haptics") }} />
       <Stack.Screen name="notifications" options={{ title: t("mobile.settings.notifications.title") }} />
       <Stack.Screen name="notification-exception" options={{ title: t("mobile.settings.notifications.title") }} />
@@ -43,6 +52,7 @@ export default function SettingsLayout() {
       <Stack.Screen name="billing" options={{ title: t("mobile.settings.billing.title") }} />
       <Stack.Screen name="server-plans" options={{ title: t("mobile.settings.offers.serverTitle") }} />
       <Stack.Screen name="credits" options={{ title: t("mobile.settings.credits.title") }} />
+      <Stack.Screen name="credits-balances" options={{ title: t("mobile.settings.credits.balances") }} />
       <Stack.Screen name="credits-buy" options={{ title: t("mobile.settings.offers.creditsTitle") }} />
       <Stack.Screen name="credits-move" options={{ title: t("mobile.settings.credits.move.title") }} />
       <Stack.Screen name="credits-activity" options={{ title: t("mobile.settings.credits.history") }} />

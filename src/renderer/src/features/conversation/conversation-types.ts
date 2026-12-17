@@ -35,7 +35,13 @@ import type {
   WorkspaceDirectory,
 } from "@openbot/contracts/ipc";
 import type { ConversationUiBlock } from "@openbot/contracts/ui-blocks";
-import type { AgentMessage, AgentProfile, ComposerThreadMessageMatch } from "@openbot/ui/data";
+import type {
+  AgentMessage,
+  AgentProfile,
+  ComposerThreadMessageMatch,
+  RoutineRunCardControls,
+  RoutineRunMarkerModel,
+} from "@openbot/ui/data";
 import type { BrowserViewRuntime } from "@openbot/ui/features/browser/BrowserLiveView";
 import type { ChannelWorker } from "@openbot/ui/features/channels/ChannelActivityIndicator";
 import type { AwaitingReplyItem } from "@openbot/ui/features/conversation/AwaitingReplies";
@@ -76,6 +82,10 @@ export type BrowserTakeoverRequest = Extract<AgentEvent, { type: "browser-takeov
 
 export interface PromptAnswerOptions {
   onError?: ((error: unknown) => void) | undefined;
+}
+
+export interface ApprovalAnswerOptions extends PromptAnswerOptions {
+  scope?: "request" | undefined;
 }
 
 export interface ConversationChannelSource {
@@ -215,6 +225,7 @@ export interface ConversationProps {
     target?: ConversationTarget,
     clientMessageId?: string,
     voiceRecordingDraftId?: string,
+    spoken?: boolean,
   ) => Promise<SendMessageResult>;
   onMarkRead: () => Promise<void>;
   onMarkUnread?: ((messageId: string) => Promise<void>) | undefined;
@@ -227,7 +238,7 @@ export interface ConversationProps {
     | undefined;
   onLoadOlder?: (() => void) | undefined;
   onLoadLatest?: (() => Promise<void>) | undefined;
-  onRestAtLatest?: ((stillAtLatest: () => boolean) => void) | undefined;
+  onRestAtLatest?: ((stillAtLatest: () => boolean, oldestMessageInView: string | undefined) => void) | undefined;
   onSentMessageMissing?:
     | ((agentId: string, messageIds: readonly string[], sentSince: number) => Promise<readonly string[]>)
     | undefined;
@@ -239,6 +250,7 @@ export interface ConversationProps {
   onPromptResolutionPresented?: ((agentId: string, turnId: string, requestId: string | number) => void) | undefined;
   onRespondToApproval: (decision: "accept" | "decline") => Promise<boolean>;
   onAlwaysAllowApproval?: (() => Promise<boolean>) | undefined;
+  onAllowForRequestApproval?: (() => Promise<boolean>) | undefined;
   mediaApproval?: MediaApprovalControls | undefined;
   agentAutoApproves?: boolean | undefined;
   remoteBackupModelsLoaded?: boolean | undefined;
@@ -325,6 +337,7 @@ export interface ConversationMessagePins {
 }
 
 export interface ConversationThreads {
+  readOnly?: boolean | undefined;
   onOpenArchived?: (taskId: string, selected: () => boolean) => Promise<boolean>;
   header: ThreadHeaderProps;
   side: SideThreads;
@@ -349,6 +362,8 @@ export interface ConversationThreads {
   onBranch?: ((sourceTaskId: string | null, messageId: string) => Promise<boolean>) | undefined;
   onDeleteMessage?: ((taskId: string, messageId: string) => Promise<void>) | undefined;
   branchSource: (task: AgentTask) => ConversationBranchSource | undefined;
+  routineCard?: ((run: RoutineRunMarkerModel) => RoutineRunCardControls) | undefined;
+  loadThreadMessage?: ((taskId: string, messageId: string) => Promise<boolean>) | undefined;
   routineThread: (routineId: string) => (() => void) | undefined;
   onOpenRoutineThread: (routineId: string) => Promise<boolean>;
   onOpenRoutineRun: (routineId: string, messageId: string) => Promise<boolean>;

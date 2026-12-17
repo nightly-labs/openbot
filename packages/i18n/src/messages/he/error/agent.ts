@@ -2,6 +2,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/agent";
 
 export const messages = {
+  "error.agent.followUpsChange": "לא ניתן לשנות את הפרואקטיביות. יש לבדוק את הרשאות הגישה ולנסות שוב.",
+  "error.agent.followUpsStale": "הפרואקטיביות השתנתה במכשיר אחר. יש לטעון אותה מחדש.",
+  "error.agent.followUpsRead": "לא ניתן לטעון את הפרואקטיביות.",
   "error.agent.historyUnavailable":
     "ההיסטוריה אינה זמינה לבקשה הזו. יש לקרוא שוב את ההיסטוריה האחרונה, או להשתמש ב-channel_history לעבודה בערוץ.",
   "error.agent.historyArgumentsInvalid":
@@ -222,6 +225,8 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "Windows החזירה תמונה ריקה. יש לבקש מהמשתמש לבטל את נעילת המחשב ולסגור תוכן מוגן. גם מדיניות של הארגון יכולה לחסום צילום מסך.",
   "error.agent.screenCaptureFailed": "צילום המסך נכשל. יש לנסות שוב.",
+  "error.agent.screenCaptureDenied":
+    "שולחן העבודה לא אפשר ל-OpenBot לצלם את המסך. יש לאפשר צילומי מסך ל-OpenBot בהגדרות הפרטיות של שולחן העבודה ולנסות שוב.",
   "error.agent.terminalNoAgent": "התיקייה של הסוכן הזה לא נמצאת במחשב הזה.",
   "error.agent.terminalFailed": "לא ניתן היה להפעיל את המסוף.",
   "error.agent.retryUnavailable": "אי אפשר לנסות שוב את התור הזה עכשיו.",

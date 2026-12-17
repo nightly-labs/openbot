@@ -129,6 +129,12 @@ export const messages = {
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "לא ניתן לטעון את בקשות ה-Webhook.",
 
+  "routine.card.running": { one: "שגרה אחת פועלת", two: "שתי שגרות פועלות", other: "{count} שגרות פועלות" },
+  "routine.card.ran": { one: "שגרה אחת הופעלה", two: "שתי שגרות הופעלו", other: "{count} שגרות הופעלו" },
+  "routine.card.settings": "הגדרות השגרה",
+  "routine.card.stopped": { one: "אחת הופסקה", two: "שתיים הופסקו", other: "{count} הופסקו" },
+  "routine.card.progressLabel": "שגרות שהסתיימו",
+  "routine.card.actions": "פעולות נוספות עבור {name}",
   "routine.runStatus.queued": "בתור",
   "routine.runStatus.running": "פועלת",
   "routine.runStatus.needsAttention": "דורשת תשומת לב",
@@ -238,6 +244,9 @@ export const messages = {
   "routine.calendar.loadFailed": "לא ניתן לטעון את השגרות.",
   "routine.calendar.tomorrowAt": "מחר ב-{time}",
   "routine.calendar.entryMeta": "{when} · {schedule} · {status}",
+  "routine.calendar.workflowRunLabel": "תהליך העבודה {name}, {time}, {status}",
+  "routine.calendar.openWorkflow": "פתיחת תהליך העבודה {name}",
+  "routine.calendar.workflowEntryMeta": "תהליך עבודה · {when} · {schedule} · {status}",
   "routine.calendar.openAgent": "פתיחת {name}",
   "routine.calendar.completed": "הושלמה",
   "routine.calendar.new": "שגרה חדשה",
@@ -321,6 +330,10 @@ export const messages = {
   "routine.webhook.secretWarning": "יש להעתיק את הסוד עכשיו. הוא לא יוצג שוב.",
   "routine.webhook.secretHidden": "מוסתר",
   "routine.webhook.copySecret": "העתקת הסוד",
+  "routine.webhook.secretUrl": "כתובת עם הסוד",
+  "routine.webhook.copySecretUrl": "העתקת הכתובת עם הסוד",
+  "routine.webhook.secretUrlHint":
+    "יש לתת את הכתובת הזו לשולח שאינו יכול ליצור את חתימת OpenBot, כמו Tally או Gumroad. היא מקבלת כל גוף JSON או גוף טופס.",
   "routine.webhook.regenerateSecret": "יצירה מחדש של סוד החתימה",
   "routine.webhook.regenerateTitle": "ליצור מחדש את סוד החתימה?",
   "routine.webhook.regenerateDescription":
@@ -371,6 +384,7 @@ export const messages = {
   "routine.settings.missedPolicy.skip": "לדלג על הריצה הזו",
   "routine.settings.missedPolicy.runOnce": "להריץ פעם אחת כש-OpenBot נפתח",
   "routine.settings.runInThread": "הרצה בשרשור נפרד",
+  "routine.settings.keepReportsInThread": "שמירת דוחות בשרשור השגרה",
   "routine.settings.runInSaveFailed": "השגרה נשמרה, אבל ההגדרה של השרשור הנפרד לא נשמרה. יש לנסות שוב.",
   "routine.settings.checkScript.label": "סקריפט בדיקה",
   "routine.settings.checkScript.help":

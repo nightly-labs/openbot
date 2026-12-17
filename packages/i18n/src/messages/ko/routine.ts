@@ -121,6 +121,12 @@ export const messages = {
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "웹훅 요청을 불러올 수 없어요.",
 
+  "routine.card.running": { other: "루틴 {count}개 실행 중" },
+  "routine.card.ran": { other: "루틴 {count}개 실행함" },
+  "routine.card.settings": "루틴 설정",
+  "routine.card.stopped": { other: "{count}개 중지됨" },
+  "routine.card.progressLabel": "종료된 루틴",
+  "routine.card.actions": "{name} 추가 작업",
   "routine.runStatus.queued": "대기 중",
   "routine.runStatus.running": "실행 중",
   "routine.runStatus.needsAttention": "확인 필요",
@@ -216,6 +222,9 @@ export const messages = {
   "routine.calendar.loadFailed": "루틴을 불러올 수 없어요.",
   "routine.calendar.tomorrowAt": "내일 {time}",
   "routine.calendar.entryMeta": "{when} · {schedule} · {status}",
+  "routine.calendar.workflowRunLabel": "워크플로 {name}, {time}, {status}",
+  "routine.calendar.openWorkflow": "워크플로 {name} 열기",
+  "routine.calendar.workflowEntryMeta": "워크플로 · {when} · {schedule} · {status}",
   "routine.calendar.openAgent": "{name} 열기",
   "routine.calendar.completed": "완료됨",
   "routine.calendar.new": "새 루틴",
@@ -300,6 +309,10 @@ export const messages = {
   "routine.webhook.secretWarning": "지금 이 시크릿을 복사하세요. 다시 표시되지 않아요.",
   "routine.webhook.secretHidden": "숨김",
   "routine.webhook.copySecret": "시크릿 복사",
+  "routine.webhook.secretUrl": "시크릿 포함 URL",
+  "routine.webhook.copySecretUrl": "시크릿 포함 URL 복사",
+  "routine.webhook.secretUrlHint":
+    "OpenBot 서명을 만들 수 없는 발신자(예: Tally, Gumroad)에게 이 URL을 주세요. 모든 JSON 본문이나 폼 본문을 받습니다.",
   "routine.webhook.regenerateSecret": "서명 시크릿 다시 생성",
   "routine.webhook.regenerateTitle": "서명 시크릿을 다시 생성할까요?",
   "routine.webhook.regenerateDescription":
@@ -353,6 +366,7 @@ export const messages = {
   "routine.settings.missedPolicy.skip": "이번 실행 건너뛰기",
   "routine.settings.missedPolicy.runOnce": "OpenBot을 열 때 한 번 실행",
   "routine.settings.runInThread": "별도 스레드에서 실행",
+  "routine.settings.keepReportsInThread": "루틴 스레드에 보고서 보관",
   "routine.settings.runInSaveFailed": "루틴은 저장됐지만 별도 스레드 설정은 저장되지 않았어요. 다시 시도해 주세요.",
   "routine.settings.checkScript.label": "확인 스크립트",
   "routine.settings.checkScript.help":

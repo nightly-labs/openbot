@@ -65,6 +65,19 @@ export const messages = {
   "connector.github.disconnectEffectKeptHost": "Chats, bestanden en het geheugen van agents blijven op {host}.",
   "connector.github.keepConnected": "Verbonden houden",
   "connector.github.close": "Sluiten",
+  "connector.github.accountsTitle": "Accounts",
+  "connector.github.accountsDescription":
+    "Agents gebruiken het account dat bij elke repository kan. Het eerste account is de standaard.",
+  "connector.github.addAccount": "Account toevoegen",
+  "connector.github.addAccountHint":
+    "GitHub is geopend in je browser. Meld je daar aan met het account dat je wilt toevoegen en typ dan de code.",
+  "connector.github.removeAccount": "Verwijderen",
+  "connector.github.removeAccountLabel": "@{login} verwijderen",
+  "connector.github.removeAccountConfirmTitle": "@{login} verwijderen?",
+  "connector.github.removeAccountConfirmDescription":
+    "Agents verliezen de repositories die alleen @{login} kan bereiken. De andere GitHub-accounts blijven verbonden.",
+  "connector.github.disconnectAllDescription": "Ontkoppelen verwijdert alle GitHub-accounts van deze computer.",
+  "connector.github.disconnectAllDescriptionHost": "Ontkoppelen verwijdert alle GitHub-accounts van {host}.",
   "connector.dangerZone": "Gevarenzone",
   "connector.statusUnknown": "Onbekend",
   "connector.readFailed": "OpenBot kan de status van deze verbinding niet lezen.",
@@ -480,11 +493,13 @@ export const messages = {
   "connector.whatsapp.groupAdded": "Toegevoegd",
   "connector.whatsapp.requestsTitle": "Verzoeken voor {number}",
   "connector.whatsapp.requestsDescription":
-    "Deze mensen schreven naar het nummer en kregen een code. Keur een persoon alleen goed als die je dezelfde code gaf.",
+    "Deze mensen schreven naar het nummer en kregen een code. Keur een persoon alleen goed als die je dezelfde code gaf. Als je een verzoek weigert, kan de persoon opnieuw schrijven en een nieuwe code krijgen.",
   "connector.whatsapp.requestsEmpty": "Geen verzoeken.",
   "connector.whatsapp.requestDetail": "Code {code} · {number}",
   "connector.whatsapp.approve": "Goedkeuren",
   "connector.whatsapp.deny": "Weigeren",
+  "connector.whatsapp.deniedToast": "Verzoek van {name} geweigerd",
+  "connector.whatsapp.deniedToastDetail": "Als deze persoon opnieuw schrijft, verschijnt hier een nieuw verzoek.",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "Deel een aparte 1Password-kluis met OpenBot via een serviceaccount, zodat agents kunnen inloggen op sites in de OpenBot-browser.",

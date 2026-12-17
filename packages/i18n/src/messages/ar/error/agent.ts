@@ -2,6 +2,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/agent";
 
 export const messages = {
+  "error.agent.followUpsChange": "تعذّر تغيير الاستباقية. تحقق من صلاحياتك وحاول مرة أخرى.",
+  "error.agent.followUpsStale": "تغيّرت الاستباقية على جهاز آخر. أعد تحميلها.",
+  "error.agent.followUpsRead": "تعذّر تحميل الاستباقية.",
   "error.agent.historyUnavailable":
     "السجل غير متاح لهذا الطلب. اقرأ السجل الحديث مرة أخرى، أو استخدم channel_history لعمل القنوات.",
   "error.agent.historyArgumentsInvalid":
@@ -224,6 +227,8 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "أعاد Windows صورة فارغة. اطلب من المستخدم إلغاء قفل الحاسوب وإغلاق المحتوى المحمي. يمكن أيضًا لسياسة المؤسسة إيقاف التقاط الشاشة.",
   "error.agent.screenCaptureFailed": "فشل التقاط الشاشة. أعد المحاولة.",
+  "error.agent.screenCaptureDenied":
+    "لم يسمح سطح المكتب لـ OpenBot بالتقاط لقطة شاشة. اسمح بلقطات الشاشة لـ OpenBot في إعدادات الخصوصية لسطح المكتب، ثم أعد المحاولة.",
   "error.agent.terminalNoAgent": "مجلد هذا الوكيل ليس على هذا الكمبيوتر.",
   "error.agent.terminalFailed": "تعذّر تشغيل الطرفية.",
   "error.agent.retryUnavailable": "لا يمكن إعادة هذه الجولة الآن.",

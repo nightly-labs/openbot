@@ -237,6 +237,10 @@ export function ChannelAboveComposer(props: { channelId: string; limitWaits: Lim
       taskId,
       recipientAgentId: null,
     });
+  const scheduled = (current: ChannelPage) =>
+    channels.taskRetrySupported() && !current.channel.archived
+      ? current.tasks.filter((task) => task.state === "waiting" && task.retry?.at != null)
+      : [];
   const onCancel = () => (channels.taskCancelSupported() ? cancelTask : undefined);
   const waitText = useWaitText(props.channelId);
   const limitWaitText = useLimitWaitText();
@@ -269,6 +273,15 @@ export function ChannelAboveComposer(props: { channelId: string; limitWaits: Lim
           </For>
           <ChannelStoppedTasks
             tasks={stoppedChannelTasks(current())}
+            pending={channels.state.pending}
+            agents={channels.agents()}
+            scheduled={scheduled(current())}
+            activity={current()
+              .tasks.filter((task) => task.retry || task.error)
+              .reverse()}
+            onRetry={(taskId, revision, type) =>
+              channels.command({ type, taskId, revision, channelId: props.channelId, operationId: crypto.randomUUID() })
+            }
             members={current().channel.members}
             name={name}
             onResume={resumeTask}

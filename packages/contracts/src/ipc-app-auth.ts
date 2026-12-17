@@ -1,4 +1,5 @@
 import type { InstallerProviderId, ManagedProviderId, ManagedToolRuntimeId } from "./agent-providers";
+import type { FollowUpPreferences } from "./follow-up-preferences";
 import type { AboveAppsSupport } from "./ipc-agent-dock";
 import type { AgentModelId, AvatarColor } from "./ipc-agent-identity";
 import type { AgentProviderId } from "./ipc-agent-status";
@@ -17,6 +18,7 @@ export interface AppInfo {
   variant: AppVariant;
   analyticsCaptureUrl?: string;
   analyticsInstallId?: string;
+  telemetryOff?: true;
   softwareRendering?: boolean;
   meetEnabled?: boolean;
   hourCycle?: HourCycle;
@@ -166,6 +168,10 @@ export interface AnalyticsPreference {
   enabled: boolean;
 }
 
+export interface TelemetryPreference {
+  off: boolean;
+}
+
 export const RENDERER_TIMING_LIMITS = {
   longTasks: 10_000,
   inputs: 100_000,
@@ -191,6 +197,7 @@ export interface CentralAuthUser {
   name: string | null;
   avatarUrl: string | null;
   analyticsEnabled?: boolean | null;
+  followUpPreferences?: FollowUpPreferences | null;
   chatColor?: AvatarColor | null;
 }
 
@@ -200,6 +207,7 @@ export interface CentralAuthIssue {
   suggestion?: string;
   retryAfterSeconds?: number;
   reference?: string;
+  humanCheckUrl?: string;
 }
 
 export type CentralAuthSignedOutReason = "keyring_changed";

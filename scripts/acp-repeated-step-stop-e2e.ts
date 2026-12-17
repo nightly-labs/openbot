@@ -78,7 +78,7 @@ async function prompt(message) {
   const mode = lastLine(message.params.prompt);
   const update = (value) => write({ method: "session/update", params: { sessionId, update: value } });
   const steps = mode === "PLAIN" ? 0 : 20;
-  if (mode === "QUIET-LOOP") require("node:fs").appendFileSync(NO_UPDATE_LOG, JSON.stringify({ answer: await callNoUpdate(sessionId) }) + NL);
+  if (mode === "QUIET-LOOP") (await import("node:fs")).appendFileSync(NO_UPDATE_LOG, JSON.stringify({ answer: await callNoUpdate(sessionId) }) + NL);
   for (let index = 0; index < steps; index += 1) {
     if (cancelled.has(sessionId)) break;
     if (mode === "LOOP-TEXT") update({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: THOUGHT } });

@@ -48,6 +48,13 @@ export const messages = {
   "sitePage.connect.restartHint": "En OpenBot, abre {marketplace}, luego {apps}, luego {name}, y selecciona {connect}.",
   "sitePage.connect.notOpened":
     "Inicia OpenBot y vuelve a intentarlo. Si OpenBot no está en este ordenador, descárgalo y conecta {name} desde la app.",
+  "sitePage.mcpReturn.sending": "Enviando el inicio de sesión a OpenBot…",
+  "sitePage.mcpReturn.sent": "Tu pestaña de OpenBot termina el inicio de sesión. Puedes cerrar esta pestaña.",
+  "sitePage.mcpReturn.pasteTitle": "Termina el inicio de sesión en OpenBot",
+  "sitePage.mcpReturn.pasteBody":
+    "Ninguna pestaña de OpenBot de este navegador recibió este inicio de sesión. Copia esta dirección y pégala en la ventana de inicio de sesión de OpenBot.",
+  "sitePage.mcpReturn.copy": "Copiar dirección",
+  "sitePage.mcpReturn.copied": "Dirección copiada",
   "sitePage.openApp.title": "¿No se abrió nada?",
   "sitePage.openApp.dismiss": "Ahora no",
   "sitePage.billing.pageTitle": "Facturación de OpenBot",
@@ -88,6 +95,23 @@ export const messages = {
     "OpenBot no puede usar este tipo de llave de acceso. Prueba con otra llave de acceso.",
   "sitePage.nearSign.failure.tooLarge": "La firma es demasiado grande para enviarla a OpenBot.",
   "sitePage.nearSign.failure.failed": "La firma no se completó. Inténtalo de nuevo.",
+  "sitePage.humanCheck.pageTitle": "Confirma que eres una persona",
+  "sitePage.humanCheck.eyebrow": "Código de inicio de sesión",
+  "sitePage.humanCheck.loading": "Cargando la verificación",
+  "sitePage.humanCheck.intro":
+    "Completa la verificación de abajo. Después OpenBot podrá enviar un código de inicio de sesión más a tu correo electrónico.",
+  "sitePage.humanCheck.working": "Verificando…",
+  "sitePage.humanCheck.doneTitle": "Verificación completada",
+  "sitePage.humanCheck.doneBody":
+    "Vuelve a OpenBot y selecciona Enviar código otra vez. Revisa también la carpeta de spam.",
+  "sitePage.humanCheck.failed": "La verificación no se superó. Inténtalo de nuevo.",
+  "sitePage.humanCheck.expiredTitle": "Este enlace no funciona",
+  "sitePage.humanCheck.expiredBody": "Vuelve a OpenBot y envía un código otra vez para obtener un enlace nuevo.",
+  "sitePage.humanCheck.limitTitle": "No hay más verificaciones hoy",
+  "sitePage.humanCheck.limitBody":
+    "Has usado todas las verificaciones de este correo electrónico hoy. Inténtalo mañana o usa otro correo electrónico.",
+  "sitePage.humanCheck.unavailableTitle": "La verificación no está disponible",
+  "sitePage.humanCheck.unavailableBody": "Inténtalo de nuevo en unos minutos.",
   "sitePage.report.pageTitle": "Denunciar un sitio alojado — OpenBot",
   "sitePage.report.title": "Denunciar un sitio alojado",
   "sitePage.report.intro": "Envía una denuncia sobre contenido dañino o ilegal en una dirección de openbot.site.",

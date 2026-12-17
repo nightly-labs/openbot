@@ -83,6 +83,7 @@ export async function checkMeetSpeech(root: string) {
       "qwen3-asr-0.6b": join(root, "qwen"),
       "sense-voice-small": join(root, "sense"),
       "zipformer-thai": join(root, "zipformer"),
+      "lomasub-open": join(root, "lomasub"),
     },
     apiKeys,
     fetch: fetcher,

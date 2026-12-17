@@ -6,7 +6,6 @@
 
 .result-wave-stack:has(.approval-card) {
   margin: var(--openbot-space-3) 0 var(--openbot-space-6);
-  animation: approval-card-in var(--openbot-duration-slow) var(--openbot-ease-out) both;
 }
 
 :is(.agent-dock-card, .browser-dock-island-card) .result-wave-stack {
@@ -89,6 +88,10 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .result-wave-stack:has(.approval-card) {
+    animation: approval-card-in var(--openbot-duration-slow) var(--openbot-ease-out) both;
+  }
+
   .result-wave-caption {
     transition: opacity var(--openbot-duration-normal) var(--openbot-ease-out);
   }

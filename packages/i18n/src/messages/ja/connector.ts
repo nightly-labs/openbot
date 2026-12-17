@@ -67,6 +67,20 @@ export const messages = {
   "connector.github.disconnectEffectKeptHost": "チャット、ファイル、エージェントのメモリーは {host} に残ります。",
   "connector.github.keepConnected": "接続を維持",
   "connector.github.close": "閉じる",
+  "connector.github.accountsTitle": "アカウント",
+  "connector.github.accountsDescription":
+    "エージェントは各リポジトリにアクセスできるアカウントを使います。最初のアカウントが既定です。",
+  "connector.github.addAccount": "アカウントを追加",
+  "connector.github.addAccountHint":
+    "ブラウザで GitHub が開きました。追加するアカウントでサインインしてから、コードを入力してください。",
+  "connector.github.removeAccount": "削除",
+  "connector.github.removeAccountLabel": "@{login} を削除",
+  "connector.github.removeAccountConfirmTitle": "@{login} を削除しますか？",
+  "connector.github.removeAccountConfirmDescription":
+    "エージェントは @{login} だけがアクセスできるリポジトリを使えなくなります。ほかの GitHub アカウントは接続したままです。",
+  "connector.github.disconnectAllDescription":
+    "切断すると、このコンピューターからすべての GitHub アカウントが削除されます。",
+  "connector.github.disconnectAllDescriptionHost": "切断すると、{host} からすべての GitHub アカウントが削除されます。",
   "connector.dangerZone": "危険な操作",
   "connector.statusUnknown": "不明",
   "connector.readFailed": "OpenBot はこの接続の状態を読み取れませんでした。",
@@ -476,11 +490,13 @@ export const messages = {
   "connector.whatsapp.groupAdded": "追加済み",
   "connector.whatsapp.requestsTitle": "{number} へのリクエスト",
   "connector.whatsapp.requestsDescription":
-    "これらの人はこの番号に書き込み、コードを受け取りました。同じコードをあなたに伝えた人だけを承認してください。",
+    "これらの人はこの番号に書き込み、コードを受け取りました。同じコードをあなたに伝えた人だけを承認してください。リクエストを拒否しても、その人はもう一度書き込んで新しいコードを受け取れます。",
   "connector.whatsapp.requestsEmpty": "リクエストはありません。",
   "connector.whatsapp.requestDetail": "コード {code} · {number}",
   "connector.whatsapp.approve": "承認",
   "connector.whatsapp.deny": "拒否",
+  "connector.whatsapp.deniedToast": "{name} のリクエストを拒否しました",
+  "connector.whatsapp.deniedToastDetail": "この人がもう一度書き込むと、ここに新しいリクエストが表示されます。",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "専用の 1Password 保管庫をサービスアカウント経由で OpenBot と共有すると、エージェントが OpenBot のブラウザーでサイトにサインインできます。",

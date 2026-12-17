@@ -7,6 +7,7 @@ export const messages = {
   "uiBlock.outcome.expired": "没有在规定时间内回答",
   "uiBlock.outcome.closed": "未作回答即关闭",
   "uiBlock.outcome.autoAnswered": "{outcome}（没有人在规定时间内回答）",
+  "uiBlock.outcome.autoAllowed": "{outcome}（已允许，未询问）",
   "uiBlock.confirm.holdHint": "按住按钮即可确认，或点按后在第二步确认",
   "uiBlock.confirm.prompt": "确定要{action}吗？",
   "uiBlock.confirm.accept": "确定",

@@ -1,10 +1,10 @@
 {
-  "version": "1.4.16",
+  "version": "1.4.17",
   "highlights": [
-    "Voice conversations keep going when you switch apps or lock your iPhone, with controls in the Dynamic Island and on the Lock Screen.",
-    "New Talk to Agent shortcut: start a voice conversation from the Action Button or Siri (iOS 26+).",
-    "Interrupt the agent by speaking, and turn on \"Only my voice\" so people or a TV nearby don't get in.",
-    "Tapping a reply notification now shows the message right away.",
-    "OpenBot now speaks Thai and Traditional Chinese, plus new speech recognition models and crash fixes."
+    "OpenBot is on CarPlay: talk to your agents by voice, hear new channel messages and start workflows from the car (iOS 26.4+).",
+    "New Home Screen and Lock Screen widgets show who needs you, your agents, the newest replies and the next routines, plus an \"Ask your agent\" widget.",
+    "The chat camera is new, with a zoom dial, document scanning and Camera Control on iPhone 16 and newer.",
+    "Agents can read and log your Apple Health data, and the Dashboard is now in the app.",
+    "Connect Gmail, Drive, Docs, Sheets, Slides and Calendar from the Marketplace, with no Google Cloud setup."
   ]
 }

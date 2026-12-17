@@ -154,12 +154,16 @@ export function waitsForUser(answer: string | undefined): boolean {
   return (/[?？]/.test(line) && !ASKS_TO_CONTINUE.test(line)) || WAITS_FOR_USER.test(line);
 }
 
+const FUTURE_CHECK_IN =
+  /\b(?:i['’]ll|i will)\s+check (?:in|back)(?: with you)? (?=before\b|after\b|later\b|tomorrow\b|tonight\b|closer to\b|at \d|in \d)/gi;
+
 function stoppedBeforeNextStep(answer: string | undefined): boolean {
   if (asksToContinue(answer)) return true;
   const text = answer?.trim() ?? "";
   if (text.length === 0 || text.length > NEXT_STEP_ANSWER_MAX) return false;
-  if (NAMES_NEXT_STEP.test(text.slice(-160))) return true;
-  const plain = text
+  const immediate = text.replace(FUTURE_CHECK_IN, "");
+  if (NAMES_NEXT_STEP.test(immediate.slice(-160))) return true;
+  const plain = immediate
     .replace(/[*_`>#]/g, "")
     .trimEnd()
     .replace(NOTHING_FROM_USER, "");
@@ -225,6 +229,7 @@ export function leavesWorkUndone(answer: string | undefined): boolean {
   const plain = text
     .replace(/^(\s*)\*\s+/gmu, "$1- ")
     .replace(/[*_`>#]/g, "")
+    .replace(FUTURE_CHECK_IN, "")
     .trimEnd()
     .replace(NOTHING_FROM_USER, "");
   if (REPORTS_BLOCK.test(plain)) return true;
@@ -284,6 +289,22 @@ export function continuationPlan(
   mark: TurnPlanMark | undefined,
 ): ConversationPlan | null {
   return mark === "untracked" || (mark === "cleared" && plan === null) ? NO_OPEN_STEPS : plan;
+}
+
+export function usedToolsInRecentRequests(messages: readonly ConversationMessage[]): boolean {
+  let userRequests = 0;
+  let newerIsUser = false;
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    const fromUser = message?.author === "user";
+    if (fromUser && !newerIsUser) {
+      userRequests += 1;
+      if (userRequests === 2) return false;
+    }
+    newerIsUser = fromUser;
+    if (message?.trace?.steps.some((step) => step.kind === "tool")) return true;
+  }
+  return false;
 }
 
 export function earlierPlanOf(messages: readonly ConversationMessage[], turnId: string): ConversationPlan | null {

@@ -126,6 +126,12 @@ export const messages = {
   "routine.history.ranLate": "Geç çalıştı: {time}",
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "Webhook istekleri getirilemedi.",
+  "routine.card.running": { one: "{count} rutin çalışıyor", other: "{count} rutin çalışıyor" },
+  "routine.card.ran": { one: "{count} rutin çalıştırıldı", other: "{count} rutin çalıştırıldı" },
+  "routine.card.settings": "Rutin ayarları",
+  "routine.card.stopped": { one: "{count} durduruldu", other: "{count} durduruldu" },
+  "routine.card.progressLabel": "Tamamlanan rutinler",
+  "routine.card.actions": "{name} için diğer işlemler",
   "routine.runStatus.queued": "Sırada",
   "routine.runStatus.running": "Çalışıyor…",
 
@@ -236,6 +242,9 @@ export const messages = {
   "routine.calendar.loadFailed": "Rutinler yüklenemedi.",
   "routine.calendar.tomorrowAt": "Yarın {time}",
   "routine.calendar.entryMeta": "{when} · {schedule} · {status}",
+  "routine.calendar.workflowRunLabel": "{name} iş akışı, {time}, {status}",
+  "routine.calendar.openWorkflow": "{name} iş akışını göster",
+  "routine.calendar.workflowEntryMeta": "İş akışı · {when} · {schedule} · {status}",
   "routine.calendar.openAgent": "{name} ajanına git",
   "routine.calendar.completed": "Bitti",
   "routine.calendar.new": "Yeni rutin",
@@ -319,6 +328,10 @@ export const messages = {
   "routine.webhook.secretWarning": "Bu gizli anahtarı şimdi kopyalayın. Tekrar gösterilmez.",
   "routine.webhook.secretHidden": "Gizli",
   "routine.webhook.copySecret": "Gizli anahtarı kopyala",
+  "routine.webhook.secretUrl": "Gizli anahtarlı URL",
+  "routine.webhook.copySecretUrl": "Gizli anahtarlı URL’yi kopyala",
+  "routine.webhook.secretUrlHint":
+    "Bu URL'yi OpenBot imzasını oluşturamayan bir göndericiye verin, örneğin Tally veya Gumroad. Her JSON gövdesini veya bir form gövdesini kabul eder.",
   "routine.webhook.regenerateSecret": "İmzalama gizli anahtarını yeniden oluştur",
   "routine.webhook.regenerateTitle": "İmzalama gizli anahtarı yeniden oluşturulsun mu?",
   "routine.webhook.regenerateDescription":
@@ -351,6 +364,7 @@ export const messages = {
   "routine.settings.missedPolicy.skip": "Bu çalıştırmayı atla",
   "routine.settings.missedPolicy.runOnce": "OpenBot açıldığında bir kez çalıştır",
   "routine.settings.runInThread": "Ayrı bir dizide çalıştır",
+  "routine.settings.keepReportsInThread": "Raporları rutinin dizisinde tut",
   "routine.settings.runInSaveFailed": "Rutin kaydedildi ama ayrı dizi ayarı kaydedilmedi. Tekrar deneyin.",
   "routine.settings.checkScript.label": "Kontrol betiği",
   "routine.settings.checkScript.help":

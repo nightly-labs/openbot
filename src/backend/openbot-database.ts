@@ -247,6 +247,10 @@ export class OpenBotDatabase {
     return this.#conversations.readActiveTurnId(agentId, threadId);
   }
 
+  readLatestMessageTimes(notAfter: string): Map<string, number> {
+    return this.#conversations.readLatestMessageTimes(notAfter);
+  }
+
   readRunningTurnIds(): Map<string, string[]> {
     return this.#conversations.readRunningTurnIds();
   }
@@ -522,8 +526,12 @@ export class OpenBotDatabase {
     unpinThreadMessage(this.connection, threadId, messageId);
   }
 
-  threadMessagesContaining(threadId: string, quote: string, limit: number): ConversationMessage[] {
-    return threadMessagesContaining(this.connection, threadId, quote, limit);
+  threadMessagesContaining(
+    threadId: string,
+    quote: string,
+    options: { limit: number; pinnedOnly: boolean },
+  ): ConversationMessage[] {
+    return threadMessagesContaining(this.connection, threadId, quote, options);
   }
 
   upsertProviderHistoryMessage(input: {

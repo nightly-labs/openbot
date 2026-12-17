@@ -8,20 +8,30 @@ export function extractJsonObject(response: string): DynamicRecord {
     .replace(/^```(?:json)?\s*/u, "")
     .replace(/\s*```$/u, "")
     .trim();
-  const candidate = unfenced.startsWith("{") ? unfenced : (balancedObject(unfenced) ?? unfenced);
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(candidate);
-  } catch {
-    throw new StructuredOutputError("The provider returned no JSON object.");
+  const whole = parsedRecord(unfenced);
+  if (whole) return whole;
+  let firstEmpty: DynamicRecord | null = null;
+  for (let start = unfenced.indexOf("{"); start >= 0; start = unfenced.indexOf("{", start + 1)) {
+    const candidate = balancedObject(unfenced, start);
+    if (candidate === null && start === 0) break;
+    const parsed = candidate === null ? null : parsedRecord(candidate);
+    if (parsed && (start === 0 || Object.keys(parsed).length > 0)) return parsed;
+    firstEmpty ??= parsed;
   }
-  if (!isDynamicRecord(parsed)) throw new StructuredOutputError("The provider returned no JSON object.");
-  return parsed;
+  if (firstEmpty) return firstEmpty;
+  throw new StructuredOutputError("The provider returned no JSON object.");
 }
 
-function balancedObject(value: string): string | null {
-  const start = value.indexOf("{");
-  if (start < 0) return null;
+function parsedRecord(candidate: string): DynamicRecord | null {
+  try {
+    const parsed = JSON.parse(candidate);
+    return isDynamicRecord(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function balancedObject(value: string, start: number): string | null {
   let depth = 0;
   let inString = false;
   let escaped = false;

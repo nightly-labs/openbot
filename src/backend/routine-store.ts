@@ -144,6 +144,7 @@ export interface OwnedRoutineRecord extends Omit<OwnedRoutine, "trigger"> {
 }
 
 export interface RoutineRecordInput {
+  legacyChat?: boolean;
   name: string;
   instruction: string;
   active: boolean;
@@ -434,6 +435,7 @@ export class RoutineStore {
             limitPolicy,
             missedPolicy,
             ...(runIn ? { runIn } : {}),
+            ...(input.runIn ? { legacyChat: input.legacyChat === true } : {}),
             trigger: eventTrigger,
           },
         },
@@ -672,14 +674,13 @@ export class RoutineStore {
 
   protected openRunRows(ownerId: string): OwnedRoutineRun[] {
     return databaseRows(
-      this.database.connection
-        .prepare(
-          `SELECT ${this.runColumns}
+      cachedStatement(
+        this.database.connection,
+        `SELECT ${this.runColumns}
            FROM ${this.tables.runTable}
            WHERE ${this.tables.ownerColumn} = ? AND status IN ('queued', 'running', 'needs-attention')
            ORDER BY created_at, run_id`,
-        )
-        .all(ownerId),
+      ).all(ownerId),
     ).map((row) => this.#run(row));
   }
 
@@ -737,17 +738,17 @@ export class RoutineStore {
 
   nextDueAt(excludedOwnerIds: ReadonlySet<string> = new Set()): string | null {
     const { triggerTable, routineTable, ownerColumn } = this.tables;
-    const row = databaseRows(
-      this.database.connection
-        .prepare(
-          `SELECT trigger.next_run_at, routine.${ownerColumn}
-           FROM ${triggerTable} trigger
-           JOIN ${routineTable} routine ON routine.routine_id = trigger.routine_id
-           WHERE routine.active = 1
-           ORDER BY trigger.next_run_at, trigger.trigger_id`,
-        )
-        .all(),
-    ).find((candidate) => !excludedOwnerIds.has(requiredStringColumn(candidate, ownerColumn)));
+    const skip = excludedOwnerIds.size > 0;
+    const statement = cachedStatement(
+      this.database.connection,
+      `SELECT trigger.next_run_at
+       FROM ${triggerTable} trigger
+       CROSS JOIN ${routineTable} routine ON routine.routine_id = trigger.routine_id
+       WHERE routine.active = 1
+       ${skip ? `AND routine.${ownerColumn} NOT IN (SELECT value FROM json_each(?))` : ""}
+       ORDER BY trigger.next_run_at LIMIT 1`,
+    );
+    const row = skip ? statement.get(JSON.stringify([...excludedOwnerIds])) : statement.get();
     return row && isString(row.next_run_at) ? row.next_run_at : null;
   }
 

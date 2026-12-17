@@ -239,6 +239,8 @@ export const messages = defineMessages("chat", {
   "chat.marker.marketplaceSuggestion": "Suggested a Marketplace app",
   "chat.marker.settingLink": "Showed a setting",
   "chat.marker.dashboardPage": "Showed a Dashboard page",
+  "chat.marker.customWidgetCreated": "Made the Home Screen widget {name}. Open OpenBot on your phone to add it.",
+  "chat.marker.customWidgetUpdated": "Changed the Home Screen widget {name}. Your phone shows the change.",
   "chat.dashboardPage.created": "New Dashboard page",
   "chat.dashboardPage.updated": "Updated Dashboard page",
   "chat.dashboardPage.shown": "Dashboard page",

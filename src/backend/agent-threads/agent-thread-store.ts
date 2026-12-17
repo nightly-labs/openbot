@@ -79,6 +79,12 @@ export interface AgentThreadInput {
 
 const SELECT_THREAD = "SELECT *, COALESCE(legacy_task_id, thread_id) AS task_id FROM projection_agent_threads";
 
+export function agentThreadCreationKey(threadId: string): string {
+  return `agent-thread:${threadId}`;
+}
+
+export const HIDDEN_ROUTINE_THREAD = "hidden-until-opened";
+
 export class AgentThreadStore {
   readonly #database: OpenBotDatabase;
 
@@ -105,6 +111,41 @@ export class AgentThreadStore {
     return row ? decodeThread(row) : null;
   }
 
+  hiddenUntilOpened(threadId: string): boolean {
+    return this.#database.commandResult(agentThreadCreationKey(threadId)) === HIDDEN_ROUTINE_THREAD;
+  }
+
+  openRoutineThreads(): AgentThreadRecord[] {
+    return databaseRows(
+      this.#database.connection.prepare(`${SELECT_THREAD} WHERE archived_at IS NULL AND routine_id IS NOT NULL`).all(),
+    ).map(decodeThread);
+  }
+
+  routineThreadsOpenedBy(readerId: string): string[] {
+    return databaseRows(
+      this.#database.connection
+        .prepare(
+          `SELECT thread_id FROM projection_agent_threads AS t
+           WHERE routine_id IS NOT NULL AND EXISTS (
+             SELECT 1 FROM orchestration_events
+             WHERE aggregate_type = 'agent-thread' AND aggregate_id = t.thread_id
+               AND event_type = 'agent-thread.opened' AND json_extract(payload_json, '$.readerId') = ?
+           )`,
+        )
+        .all(readerId),
+    ).map((row) => requiredStringColumn(row, "thread_id"));
+  }
+
+  wasOpened(threadId: string): boolean {
+    return (
+      cachedStatement(
+        this.#database.connection,
+        `SELECT 1 FROM orchestration_events
+       WHERE aggregate_type = 'agent-thread' AND aggregate_id = ? AND event_type = 'agent-thread.opened' LIMIT 1`,
+      ).get(threadId) !== undefined
+    );
+  }
+
   threadForWorkflow(agentId: string, workflowId: string): AgentThreadRecord | null {
     const row = databaseRow(
       this.#database.connection
@@ -124,9 +165,10 @@ export class AgentThreadStore {
       this.#database.connection
         .prepare(
           `${SELECT_THREAD} WHERE agent_id = ?
-           ORDER BY archived_at IS NOT NULL, updated_at DESC, thread_id LIMIT ?`,
+           ORDER BY archived_at IS NOT NULL, updated_at DESC, thread_id
+           LIMIT MAX(?, (SELECT COUNT(*) FROM projection_agent_threads WHERE agent_id = ? AND archived_at IS NULL))`,
         )
-        .all(agentId, INPUT_LIMITS.agentTasks),
+        .all(agentId, INPUT_LIMITS.agentTasks, agentId),
     ).map(decodeThread);
   }
 
@@ -178,12 +220,13 @@ export class AgentThreadStore {
     ).map((row) => ({ id: requiredStringColumn(row, "agent_id"), threadId: requiredStringColumn(row, "thread_id") }));
   }
 
-  openTaskIds(agentId: string): string[] {
+  openTaskIds(agentId: string, scope: "all" | "ordinary" | "routine" = "all"): string[] {
+    const filter = scope === "all" ? "" : scope === "routine" ? "AND routine_id IS NOT NULL" : "AND routine_id IS NULL";
     return databaseRows(
       cachedStatement(
         this.#database.connection,
         `SELECT COALESCE(legacy_task_id, thread_id) AS task_id FROM projection_agent_threads
-           WHERE agent_id = ? AND archived_at IS NULL ORDER BY created_at, thread_id`,
+           WHERE agent_id = ? AND archived_at IS NULL ${filter} ORDER BY created_at, thread_id`,
       ).all(agentId),
     ).map((row) => requiredStringColumn(row, "task_id"));
   }
@@ -381,7 +424,7 @@ export class AgentThreadStore {
   create(input: AgentThreadInput): AgentThreadRecord {
     const threadId = `openbot-thread-${randomUUID()}`;
     this.#database.dispatch(
-      `agent-thread:${threadId}`,
+      agentThreadCreationKey(threadId),
       [
         {
           aggregateType: "agent-thread",
@@ -419,7 +462,7 @@ export class AgentThreadStore {
           input.routineId ?? null,
           input.workflowId ?? null,
         );
-        return null;
+        return input.routineId ? HIDDEN_ROUTINE_THREAD : null;
       },
     );
     const created = this.taskForThread(threadId);

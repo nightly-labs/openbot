@@ -3,6 +3,7 @@ import type { messages as source } from "../en/uiBlock";
 
 export const messages = {
   "uiBlock.status.waiting": "Aguardando você",
+  "uiBlock.outcome.autoAllowed": "{outcome} (sem perguntar, como permitido)",
   "uiBlock.confirm.autoActionClock": "{action} · {time}",
   "uiBlock.health.summary": "Saúde · {types}",
   "uiBlock.health.onPhoneRead": "Para compartilhar estes dados, abra este chat no OpenBot no seu iPhone.",

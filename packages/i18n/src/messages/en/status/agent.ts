@@ -1,6 +1,8 @@
 import { defineMessages } from "../../../message";
 
 export const messages = defineMessages("status.agent", {
+  "status.agent.followUpsFailedTitle": "Fix the checks on {pull}",
+  "status.agent.followUpsFailedReason": "A GitHub check failed on the latest commit.",
   "status.agent.mcpSignInPage": "{name} asks you to sign in on `{address}`. [Sign in]({url}), then choose Continue.",
   "status.agent.mcpSignInPageDoneDetail": "The agent tries the request again.",
   "status.agent.mcpSignInPageDecline": "Don't sign in",
@@ -216,6 +218,7 @@ export const messages = defineMessages("status.agent", {
   "status.agent.skillUsing": "Using the skill {name}…",
   "status.agent.backdropSetting": "Changing the backdrop…",
   "status.agent.dashboardUpdating": "Updating the Dashboard…",
+  "status.agent.widgetUpdating": "Updating a Home Screen widget…",
   "status.agent.skillReading": "Reading a skill…",
   "status.agent.toolStepFailed": "A tool step failed; reviewing the result and deciding what to try next…",
   "status.agent.toolResultReviewing": "Reviewing the latest tool result…",
@@ -317,6 +320,8 @@ export const messages = defineMessages("status.agent", {
   "status.agent.gmailSend.textVersion": "Mail apps that show only plain text show this version:",
   "status.agent.gmailSend.send": "Send email",
   "status.agent.gmailSend.cancel": "Don't send",
+  "status.agent.gmailSend.sendAlways": "Send, don't ask again",
+  "status.agent.gmailSend.automaticTitle": "Sending this email",
   "status.agent.importedChatTitle": "Imported chat",
   "status.agent.takeoverLateCompleted":
     "I finished the browser takeover in tab {tabId}. Take a fresh snapshot and continue.",

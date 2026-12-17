@@ -2,6 +2,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/agent";
 
 export const messages = {
+  "error.agent.followUpsChange": "Не удалось изменить проактивность. Проверьте права доступа и повторите попытку.",
+  "error.agent.followUpsStale": "Список дел изменился на другом устройстве. Загрузите его снова.",
+  "error.agent.followUpsRead": "Не удалось загрузить проактивность.",
   "error.agent.historyUnavailable":
     "История недоступна для этого запроса. Прочитайте недавнюю историю ещё раз или используйте channel_history для работы с каналом.",
   "error.agent.historyArgumentsInvalid":
@@ -229,6 +232,8 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "Windows вернула пустое изображение. Попросите пользователя разблокировать компьютер и закрыть защищённое содержимое. Снимки экрана также может запрещать политика организации.",
   "error.agent.screenCaptureFailed": "Не удалось сделать снимок экрана. Повторите попытку.",
+  "error.agent.screenCaptureDenied":
+    "Ваш рабочий стол не разрешил OpenBot сделать снимок экрана. Разрешите снимки экрана для OpenBot в настройках конфиденциальности рабочего стола и повторите попытку.",
   "error.agent.terminalNoAgent": "Папки этого агента нет на этом компьютере.",
   "error.agent.terminalFailed": "Не удалось запустить терминал.",
   "error.agent.retryUnavailable": "Этот ход сейчас нельзя повторить.",

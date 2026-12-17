@@ -6,6 +6,7 @@ import { createMarketplaceCatalog } from "@openbot/team-client/marketplace-catal
 import {
   cancelMcpSignIn,
   deleteLibrarySkills,
+  findT3Code,
   getHostAgentAccess,
   getHostMcpAccess,
   installAgentSkill,
@@ -42,6 +43,7 @@ const HOST_SIGN_IN_POLL_MS = 1_000;
 export interface WebHostSignIn {
   canAdminister: () => boolean;
   hostTab: () => boolean;
+  hostedReturn: () => boolean;
 }
 
 const noAgentInstall = () => currentText().t("webClient.error.agentInstallNotAllowed");
@@ -52,7 +54,7 @@ export function createWebMarketplaceCalls(
   hostSignIn?: WebHostSignIn,
 ): MarketplaceCalls {
   const catalog = createMarketplaceCatalog(accountFetch);
-  const relay = webMcpRelay();
+  const relay = webMcpRelay(undefined, () => hostSignIn?.hostedReturn() === true);
   const hostTabs = new Map<string, string | null>();
   const run = <T>(effect: Effect.Effect<T, { cause: unknown }>) =>
     runTeamEffect(effect.pipe(Effect.mapError((error) => error.cause)));
@@ -139,6 +141,10 @@ export function createWebMarketplaceCalls(
       cancelMcpSignIn: async (input, serverId) => {
         await runTeamEffect(cancelMcpSignIn(request(serverId), input).pipe(Effect.mapError((error) => error.cause)));
       },
+    },
+    t3Code: {
+      find: async (serverId) =>
+        runTeamEffect(findT3Code(request(serverId)).pipe(Effect.mapError((error) => error.cause))),
     },
     mcpAccess: {
       get: async (serverId) =>

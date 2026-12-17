@@ -16,6 +16,20 @@
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :where(:root:not([data-openbot-still-icons])) [data-icon-motion^="hover-"] {
+    transform-box: var(--icon-box, fill-box);
+    transform-origin: var(--icon-pivot);
+    transition:
+      transform var(--openbot-duration-overlay) var(--openbot-ease-out),
+      opacity var(--openbot-duration-normal) ease;
+
+    &:where([data-icon-motion="hover-box"], [data-icon-motion="hover-ring"]) {
+      transition-property: x, y, width, height, r, stroke-width;
+      transition-duration: var(--openbot-duration-overlay);
+      transition-timing-function: var(--openbot-ease-out);
+    }
+  }
+
   :where(:root:not([data-openbot-still-icons]))
     :where(
       button,
@@ -42,6 +56,7 @@
         [role="status"],
         .openbot-icon-loader-circle,
         .animate-spin,
+        .openbot-icon-stop,
         .openbot-icon-circle-alert,
         .openbot-icon-triangle-alert,
         .openbot-icon-circle-check,
@@ -98,8 +113,11 @@
     --icon-emphasis: 1.07;
     --icon-lift: 0px;
     overflow: visible;
-    animation: icon-pop var(--icon-duration) cubic-bezier(0.36, 0, 0.64, 1) var(--icon-delay);
-    animation-composition: add;
+
+    &:where(:not(:has(> [data-icon-motion^="hover-"]), .openbot-icon-shuffle)) {
+      animation: icon-pop var(--icon-duration) cubic-bezier(0.36, 0, 0.64, 1) var(--icon-delay);
+      animation-composition: add;
+    }
 
     &:where(.window-rail-button > *) {
       --icon-duration: calc(var(--openbot-duration-overlay) * 2.75);
@@ -118,7 +136,25 @@
       --icon-emphasis: 1.16;
     }
 
-    & [data-icon-motion] {
+    & [data-icon-motion^="hover-"] {
+      transform: var(--icon-kick, none);
+      opacity: var(--icon-opacity, 1);
+      transition-delay: var(--icon-offset);
+    }
+
+    & [data-icon-motion="hover-box"] {
+      x: 1.5px;
+      y: 4px;
+      width: 17px;
+      height: 12px;
+    }
+
+    & [data-icon-motion="hover-ring"] {
+      r: 7.45px;
+      stroke-width: calc(var(--openbot-icon-stroke) * 1.6);
+    }
+
+    & [data-icon-motion]:where(:not([data-icon-motion^="hover-"])) {
       transform-box: var(--icon-box, fill-box);
       transform-origin: var(--icon-pivot);
       animation: var(--icon-animation) calc(var(--icon-duration) - var(--icon-offset))
@@ -130,6 +166,103 @@
     --icon-animation: icon-spring-back var(--icon-spring);
     --icon-offset: 0ms;
     --icon-pivot: center;
+  }
+
+  [data-icon-motion="hover-clip"] {
+    --icon-pivot: left bottom;
+    --icon-kick: rotate(21deg);
+  }
+
+  [data-icon-motion="hover-curl"] {
+    --icon-box: view-box;
+    --icon-kick: rotate(-32deg);
+  }
+
+  [data-icon-motion="hover-barrier"] {
+    --icon-kick: rotate(-19deg);
+  }
+
+  [data-icon-motion="hover-clapper"] {
+    --icon-box: view-box;
+    --icon-pivot: 50% 32%;
+    --icon-kick: rotate(14deg);
+  }
+
+  [data-icon-motion="hover-lid"] {
+    --icon-kick: scaleY(0.56);
+  }
+
+  [data-icon-motion="hover-iris"] {
+    --icon-kick: scale(0.5);
+    --icon-opacity: 0;
+  }
+
+  [data-icon-motion="hover-capsule"] {
+    --icon-pivot: center bottom;
+    --icon-kick: scaleY(0.79);
+  }
+
+  [data-icon-motion="hover-needle"] {
+    --icon-pivot: right top;
+    --icon-kick: scale(0.65);
+  }
+
+  [data-icon-motion="hover-signal"] {
+    --icon-opacity: 0.3;
+  }
+
+  [data-icon-motion="hover-signal"]:nth-child(2) {
+    --icon-opacity: 0.6;
+    --icon-offset: var(--icon-beat);
+  }
+
+  [data-icon-motion="hover-release"] {
+    --icon-kick: translate(1.25px, -1.25px);
+  }
+
+  [data-icon-motion="hover-release"] + [data-icon-motion="hover-release"] {
+    --icon-kick: translate(-1.25px, 1.25px);
+  }
+
+  [data-icon-motion="hover-star"] {
+    --icon-kick: scale(0.78);
+    --icon-opacity: 0.65;
+  }
+
+  [data-icon-motion="hover-switch"] {
+    --icon-kick: translateY(2.5px);
+  }
+
+  [data-icon-motion="hover-dot"] {
+    --icon-kick: translateY(-1.25px) scale(1.2);
+  }
+
+  [data-icon-motion="hover-italic"] {
+    --icon-kick: skewX(-14deg);
+  }
+
+  [data-icon-motion="hover-merge"] {
+    --icon-kick: translateX(-2.5px);
+  }
+
+  [data-icon-motion="hover-branch"] {
+    --icon-pivot: left center;
+    --icon-kick: scaleX(0.68);
+  }
+
+  [data-icon-motion="hover-request"] {
+    --icon-pivot: right center;
+    --icon-kick: scaleX(1.13);
+  }
+
+  [data-icon-motion="hover-fork"] {
+    --icon-box: view-box;
+    --icon-pivot: 25% 50%;
+    --icon-kick: rotate(-7deg);
+  }
+
+  [data-icon-motion="hover-fork"] + [data-icon-motion="hover-fork"] {
+    --icon-kick: rotate(7deg);
   }
 
   [data-icon-motion="grow"] {
@@ -296,6 +429,14 @@
     --icon-offset: calc(var(--icon-duration) * 0.16);
   }
 
+  .openbot-icon-shuffle [data-icon-motion="route"] {
+    --icon-offset: 0ms;
+  }
+
+  .openbot-icon-shuffle [data-icon-motion="route"] + [data-icon-motion="route"] {
+    --icon-offset: calc(var(--icon-beat) * 2);
+  }
+
   [data-icon-motion="start"] {
     --icon-kick: scale(1.55);
   }
@@ -362,17 +503,13 @@
     --icon-pivot: left center;
   }
 
-  :is(.openbot-icon-type, .openbot-icon-text-align-center) [data-icon-motion="message"] {
+  .openbot-icon-text-align-center [data-icon-motion="message"] {
     --icon-pivot: center;
   }
 
   :is(.openbot-icon-text-align-end, .openbot-icon-eraser) [data-icon-motion="message"],
   .openbot-icon-text-align-justify [data-icon-motion="message"]:nth-child(even) {
     --icon-pivot: right center;
-  }
-
-  .openbot-icon-type [data-icon-motion="message"] {
-    --icon-kick: scaleX(0.65);
   }
 
   [data-icon-motion="reply-line"] {
@@ -666,8 +803,7 @@
     --icon-animation: icon-rays ease-in-out;
   }
 
-  .openbot-icon-message-circle-question-mark [data-icon-motion="point"],
-  [data-icon-motion="info-dot"] {
+  .openbot-icon-message-circle-question-mark [data-icon-motion="point"] {
     --icon-animation: icon-build ease-in-out;
     --icon-kick: translateY(1.25px) scale(0.35);
     --icon-offset: var(--icon-beat);

@@ -126,11 +126,20 @@ the extension list for a host without it.
 The main chat and each side thread of an agent can use the tabs that the main chat, a side thread
 of that agent, or no chat opened. `list_tabs` and `status` give each tab its `chat` (`this chat`,
 `main chat`, a side thread with its title and `taskId`, `another conversation`, or `none`). They
-set `otherChatWorking` when another chat has a browser call on the tab or used it in the last 2
-minutes. It is a hint to the agent, not a lock. A channel or messaging thread uses only its own
-tabs, and its tabs stay out of the other chats. Any chat also uses the tabs that a person tags
-with @ in it (`sharedThreadIds`).
+set `otherChatWorking` while a turn in another chat uses the tab, including the time between
+calls. This hint also covers the last 2 minutes of recent use. It does not lock the tab.
+A channel or messaging thread uses only its own tabs. Other chats cannot see those tabs.
+Any chat also uses the tabs that a person tags with @ in it (`sharedThreadIds`).
 `request_takeover`, `submit_secret` and `list_logins` use the same check (`toolCanUseTab`).
+
+When a person takes control of a tab, calls to that tab wait for release. The same applies to
+`open`, `list_tabs` and `status` for the owner, a chat that shares the tab, a turn that used the tab,
+or a tab without a thread. Other chats can still open and list their own tabs. The host omits the
+held tab and its download notes from their results.
+
+An element reference includes its revision, frame target and node ID. If the agent sends only
+the first number, the tool explains how to copy the full reference. It sends no input to the page.
+
 Targeted typing checks that the target still holds focus before the End key, the text, and the
 Enter key. A page focus or input handler that moves focus stops it with an error that says if the
 text is already in the field. The check also reads each frame element that holds the target,
@@ -332,7 +341,11 @@ user message that asks for a skill and a plain answer, with the numbered steps i
 file `recorded-task.txt` (`browser-teach-message.ts`, `sendCardFile`), and closes the full view so that
 the chat shows. The request is in the message, not in the file: an agent does not obey a file. A
 recording with no step after its first page sends nothing and shows a toast. When the chat cannot
-send, the steps go to the draft as text. The host stores no step. The
+send, the steps go to the draft as text. The `+` menu of an open, saved thread has the same item: the message goes
+to the thread where the person opened it, also when a different thread is open at Save
+(`threadComposer.sendCardFile`). When that thread cannot take files or cannot send, the app opens
+that thread and puts the steps in its draft as text. A change of agent before "Start recording"
+sends the steps to the main chat of the new agent. The host stores no step. The
 menu item is not in a channel and not on mobile: a task of many steps on a web page does not fit a
 phone. `bun scripts/browser-user-control-e2e.ts` covers the recording, and
 `bun run test:team-api-routes` covers the routes.
@@ -638,7 +651,7 @@ backend bundle keeps the QuickJS packages external, so the WebAssembly file load
 `node_modules`.
 
 `bun run test:browser-steps` compiles its native fixture and drives a hidden Electron process with
-loopback pages, like the fill fields check. CI runs it in the `browser` job under `xvfb-run -a`.
+loopback pages, like the fill fields check. It is a manual check; run it under `xvfb-run -a` on Linux.
 The report is `.openbot-build/browser-steps-e2e/report.json`.
 
 ### Browser sessions

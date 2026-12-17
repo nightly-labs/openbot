@@ -849,7 +849,7 @@ async function postWebhookWithRetry(id: string) {
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const status = await postWebhook(id);
     statuses.push(status);
-    if (status !== 503) break;
+    if (status !== 503 && status !== 504) break;
     await new Promise((wake) => setTimeout(wake, 250));
   }
   return statuses;
@@ -1070,7 +1070,7 @@ try {
     const missing = ids.filter((id) => !deliveredWebhooks.has(id));
     expect(missing.length === 0, `not delivered: ${missing.join(",")}`);
     const retried = during.filter((statuses) => statuses.length > 1).length;
-    return `20 of 20 delivered with 202; ${retried} of 8 during the drain got 503 first and 202 on a sender retry`;
+    return `20 of 20 delivered with 202; ${retried} of 8 during the drain got 503 or 504 first and 202 on a sender retry`;
   });
 
   await check("Only one Discord gateway runs at a time, and the new process resumes the session", async () => {

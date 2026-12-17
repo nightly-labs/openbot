@@ -242,6 +242,10 @@ export class CuaDriverRuntime {
     this.#tap.turnEnded(agentId, threadId);
   }
 
+  computerUseAddress(agentId: string): string | null {
+    return this.mcpServerForProviders() === null ? null : this.#tap.addressFor(agentId);
+  }
+
   #agentTapAddress(agentId: string): string | null {
     const endpoint = this.#options.endpoint;
     const suffix = createHash("sha256").update(agentId).digest("hex").slice(0, 12);

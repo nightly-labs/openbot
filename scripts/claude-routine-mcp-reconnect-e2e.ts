@@ -37,6 +37,7 @@ function fakeServer(failForMs: number) {
     { name: "get_daily_report", description: "Returns the daily report.", inputSchema: { type: "object" } },
   ];
   const server = Bun.serve({
+    hostname: "127.0.0.1",
     port: 0,
     async fetch(request) {
       if (request.method !== "POST") return new Response(null, { status: request.method === "DELETE" ? 200 : 405 });

@@ -90,6 +90,7 @@ export const messages = {
   "conversation.threads.name": "ชื่อเธรด",
   "conversation.threads.closeTab": "ปิดแท็บ",
   "conversation.threads.closeOthers": "ปิดแท็บอื่น",
+  "conversation.threads.closeLeft": "ปิดแท็บทางซ้าย",
   "conversation.threads.closeRight": "ปิดแท็บทางขวา",
   "conversation.threads.toSide": "เปิดข้างแชท",
   "conversation.threads.toChat": "เปิดในแชท",

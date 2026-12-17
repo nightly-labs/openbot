@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.followUpsFailedTitle": "Prüfungen von {pull} beheben",
+  "status.agent.followUpsFailedReason": "Eine GitHub-Prüfung für den letzten Commit ist fehlgeschlagen.",
   "status.agent.mcpToolApproval": "App {app} verwenden: {tool}",
   "status.agent.claudeWriteOutside":
     "In {path} schreiben, außerhalb des Agentenarbeitsbereichs, des geteilten Ordners und der temporären Ordner.",
@@ -117,6 +119,7 @@ export const messages = {
   "status.agent.skillUsing": "Fähigkeit {name} wird verwendet…",
   "status.agent.backdropSetting": "Hintergrund wird geändert…",
   "status.agent.dashboardUpdating": "Dashboard wird aktualisiert…",
+  "status.agent.widgetUpdating": "Home-Bildschirm-Widget wird aktualisiert…",
   "status.agent.skillReading": "Fähigkeit wird gelesen…",
   "status.agent.toolStepFailed":
     "Ein Tool-Schritt ist fehlgeschlagen; ich prüfe das Ergebnis und entscheide, was ich als Nächstes versuche…",
@@ -192,4 +195,6 @@ export const messages = {
   "status.agent.gmailSend.textVersion": "Mail-Apps, die nur reinen Text zeigen, zeigen diese Version:",
   "status.agent.gmailSend.send": "E-Mail senden",
   "status.agent.gmailSend.cancel": "Nicht senden",
+  "status.agent.gmailSend.sendAlways": "Senden, nicht mehr fragen",
+  "status.agent.gmailSend.automaticTitle": "Diese E-Mail wird gesendet",
 } as const satisfies PartialTranslation<typeof source>;

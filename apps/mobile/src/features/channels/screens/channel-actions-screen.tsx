@@ -1,20 +1,16 @@
-import * as Crypto from "expo-crypto";
 import { useLocalSearchParams } from "expo-router";
 import { Button, Typography } from "heroui-native";
-import { useRef, useState } from "react";
-import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { LoadFailedView } from "@/shared/components/states/state-views";
-import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { ChannelTaskActions } from "../components/channel-task-actions";
+import { useChannelTaskCommand } from "../components/use-channel-task-command";
 import { useChannels } from "../components/use-channels";
-import { ChannelHistoryRefreshError } from "../model/channel-store";
-import { channelTasksNeedingAction } from "../model/channel-task-actions";
+import { channelRunAgentIds, channelTasksNeedingAction } from "../model/channel-task-actions";
 
 export function ChannelActionsScreen() {
-  const { t, errorMessage } = useText();
+  const { t } = useText();
   const { channelId, serverId } = useLocalSearchParams<{ channelId: string; serverId: string }>();
   const { agents, servers } = useMobileWorkspace();
   const state = useChannels(serverId, channelId);
@@ -24,81 +20,18 @@ export function ChannelActionsScreen() {
   const members = agents.filter(
     (agent) => agent.serverId === serverId && channel?.members.some((member) => member.agentId === agent.id),
   );
-  const tasks = channelTasksNeedingAction(page?.tasks ?? []);
-  const [pending, setPending] = useState(false);
-  const lock = useRef(false);
-  const operations = useRef(new Map<string, string>());
-  const [historyPending, setHistoryPending] = useState(false);
-  async function refreshHistory() {
-    if (lock.current || !online) return;
-    lock.current = true;
-    setPending(true);
-    try {
-      await state.store.refreshHistory(serverId, channelId, t("mobile.channel.actions.historyStale"));
-      setHistoryPending(false);
-      void haptics.notification("success");
-    } catch (cause) {
-      showFailureAlert(
-        cause,
-        "team",
-        t("mobile.channel.actions.refreshFailedTitle"),
-        errorMessage(cause, t("mobile.channel.actions.refreshFailed")),
-      );
-    } finally {
-      lock.current = false;
-      setPending(false);
-    }
-  }
-  async function command(
-    taskId: string,
-    type: "resume" | "reassign" | "cancel",
-    recipientAgentId: string | null = null,
-  ) {
-    if (
-      lock.current ||
-      historyPending ||
-      !online ||
-      !channel ||
-      channel.archived ||
-      !tasks.some((task) => task.id === taskId)
-    )
-      return;
-    lock.current = true;
-    setPending(true);
-    const signature = JSON.stringify([serverId, channelId, taskId, type, recipientAgentId]);
-    const operationId = operations.current.get(signature) ?? Crypto.randomUUID();
-    operations.current.set(signature, operationId);
-    try {
-      await state.store.command(
-        serverId,
-        {
-          type,
-          operationId,
-          channelId,
-          taskId,
-          recipientAgentId,
-        },
-        { waitForRefresh: true },
-      );
-      operations.current.delete(signature);
-      void haptics.notification("success");
-    } catch (cause) {
-      const historyStale = cause instanceof ChannelHistoryRefreshError;
-      if (historyStale) {
-        operations.current.delete(signature);
-        setHistoryPending(true);
-      }
-      showFailureAlert(
-        cause,
-        "team",
-        t(historyStale ? "mobile.channel.actions.refreshFailedTitle" : "mobile.channel.actions.changeFailedTitle"),
-        errorMessage(cause, t("mobile.channel.actions.changeFailed")),
-      );
-    } finally {
-      lock.current = false;
-      setPending(false);
-    }
-  }
+  const tasks = channelTasksNeedingAction(page?.tasks ?? [], state.canRetryTasks).map((task) => ({
+    ...task,
+    runAgentIds: channelRunAgentIds(page?.tasks ?? [], task.rootTaskId),
+  }));
+  const { pending, historyPending, refreshHistory, command } = useChannelTaskCommand({
+    store: state.store,
+    serverId,
+    channelId,
+    online,
+    archived: channel?.archived,
+    tasks,
+  });
   return (
     <SheetScrollView headerOverlaysContent={false} contentContainerClassName="gap-3 px-4 pt-3 pb-safe-offset-5">
       <ChannelTaskActions

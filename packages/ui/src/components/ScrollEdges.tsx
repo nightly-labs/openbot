@@ -2,7 +2,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, IconButton } from "@
 import type { JSX } from "@solidjs/web";
 import { createStore, onCleanup, onSettled, Show, untrack } from "solid-js";
 import { useText } from "../text";
-import { cx } from "../utils";
+import { cx, prefersReducedMotion } from "../utils";
 
 export type ScrollEdgesAxis = "x" | "y";
 
@@ -130,11 +130,8 @@ export function ScrollEdges(props: {
     const element = view;
     if (!element) return;
     const distance = direction * STEP * (horizontal ? element.clientWidth : element.clientHeight);
-    element.scrollBy(
-      horizontal
-        ? { left: (state.rtl ? -1 : 1) * distance, behavior: "smooth" }
-        : { top: distance, behavior: "smooth" },
-    );
+    const behavior = prefersReducedMotion() ? "auto" : "smooth";
+    element.scrollBy(horizontal ? { left: (state.rtl ? -1 : 1) * distance, behavior } : { top: distance, behavior });
   };
 
   const arrow = (direction: 1 | -1) => {

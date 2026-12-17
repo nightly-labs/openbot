@@ -282,6 +282,7 @@ try {
       webhook_answers_415: 1,
       webhook_answers_429: 0,
       webhook_answers_503: 2,
+      webhook_answers_504: 0,
       webhook_waits: 0,
       webhook_slow_waits: 0,
     },
@@ -304,7 +305,7 @@ try {
       properties: {
         surface: "signal",
         environment: "production",
-        event_schema_version: 3,
+        event_schema_version: 4,
         turn_host: "turn.example.com",
         turn_allocations: 2669,
         turn_allocations_udp: 1343,

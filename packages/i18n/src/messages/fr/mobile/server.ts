@@ -571,6 +571,7 @@ export const messages = {
   "mobile.server.settings.dataSection": "Données",
   "mobile.server.settings.peopleSection": "Personnes",
   "mobile.server.settings.moveSection": "Import et transfert",
+  "mobile.server.settings.manageSection": "Gérer",
   "mobile.server.settings.serverSection": "Serveur",
   "mobile.server.settings.timezone": "Fuseau horaire",
   "mobile.server.settings.timezoneAutomatic": "Automatique",
@@ -623,17 +624,13 @@ export const messages = {
   "mobile.server.settings.voiceModelDownload": "Télécharger",
   "mobile.server.settings.voiceModelCancel": "Arrêter",
   "mobile.server.settings.voiceModelRemove": "Supprimer",
-  "mobile.server.settings.keySection": "Clé du serveur",
-  "mobile.server.settings.keyChanged": "Dernier changement",
+  "mobile.server.settings.keyChanged": "Dernier changement de clé",
   "mobile.server.settings.keyChange": "Changer la clé",
   "mobile.server.settings.keyChanging": "Changement de la clé…",
   "mobile.server.settings.keyConfirmTitle": "Changer la clé de {name} ?",
   "mobile.server.settings.keyConfirmBody":
     "Le serveur crée une nouvelle clé. La clé actuelle et la nouvelle signent toutes deux le changement : les apps associées restent associées et passent à la nouvelle clé à leur prochaine connexion. Les liens Mobile Connect d’avant le changement ne fonctionnent plus. Faites-le si le fichier de clé du serveur a été copié ou exposé.",
   "mobile.server.settings.keyConfirm": "Changer",
-  "mobile.server.settings.keyDescription":
-    "Changez la clé si le fichier de clé du serveur a été copié ou exposé. Les membres restent associés.",
-  "mobile.server.settings.keySigned": "L’ancienne clé et la nouvelle clé ont signé ce changement.",
   "mobile.server.settings.keyChangedNow":
     "Clé du serveur changée. Les apps des membres passent à la nouvelle clé à leur prochaine connexion.",
   "mobile.server.settings.keyFollowing":
@@ -911,6 +908,19 @@ export const messages = {
   "mobile.server.connectors.github.disconnectTitle": "Déconnecter GitHub ?",
   "mobile.server.connectors.github.disconnectBody":
     "Cela supprime la connexion de @{login} de {host}, et tous les agents perdent les outils GitHub, gh et git. GitHub s’ouvre ensuite, et vous pouvez y révoquer OpenBot.",
+  "mobile.server.connectors.github.accountsTitle": "Comptes",
+  "mobile.server.connectors.github.accountsFooter":
+    "Les agents utilisent le compte qui a accès à chaque dépôt. Le premier compte est celui par défaut.",
+  "mobile.server.connectors.github.addAccount": "Ajouter un compte",
+  "mobile.server.connectors.github.addAccountFooter":
+    "Connectez-vous à GitHub avec le compte à ajouter, puis saisissez le code.",
+  "mobile.server.connectors.github.removeAccount": "Retirer",
+  "mobile.server.connectors.github.removeAccountTitle": "Retirer @{login} ?",
+  "mobile.server.connectors.github.expiredAccountTitle": "La connexion de @{login} a expiré",
+  "mobile.server.connectors.github.removeAccountBody":
+    "Les agents de {host} perdent les dépôts que seul @{login} peut atteindre. Les autres comptes GitHub restent connectés. Ensuite GitHub s’ouvre, où vous pouvez révoquer OpenBot.",
+  "mobile.server.connectors.github.disconnectAllBody":
+    "Cela retire tous les comptes GitHub de {host}, et chaque agent perd les outils GitHub, gh et git. Ensuite GitHub s’ouvre, où vous pouvez révoquer OpenBot.",
   "mobile.server.connectors.onePassword.title": "1Password",
   "mobile.server.connectors.onePassword.description":
     "Partagez un coffre 1Password dédié avec OpenBot sur {host} via un compte de service, pour que les agents de {host} puissent se connecter aux sites dans son navigateur.",
@@ -1233,11 +1243,14 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupAdded": "Ajouté",
   "mobile.server.connectors.whatsapp.requestsTitle": "Demandes pour {number}",
   "mobile.server.connectors.whatsapp.requestsDescription":
-    "Ces personnes ont écrit au numéro et ont reçu un code. Approuvez une personne uniquement si elle vous a donné le même code.",
+    "Ces personnes ont écrit au numéro et ont reçu un code. Approuvez une personne uniquement si elle vous a donné le même code. Si vous refusez une demande, la personne peut écrire de nouveau pour recevoir un nouveau code.",
   "mobile.server.connectors.whatsapp.requestsEmpty": "Aucune demande.",
   "mobile.server.connectors.whatsapp.requestDetail": "Code {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "Approuver",
   "mobile.server.connectors.whatsapp.deny": "Refuser",
+  "mobile.server.connectors.whatsapp.denied": "Demande de {name} refusée",
+  "mobile.server.connectors.whatsapp.deniedDetail":
+    "Si cette personne écrit de nouveau, une nouvelle demande s’affiche ici.",
   "mobile.server.settings.providers": "Fournisseurs",
   "mobile.server.settings.providersConnected": { one: "{count} connecté", other: "{count} connectés" },
   "mobile.server.providers.description": "Les fournisseurs d’IA de l’ordinateur qui exécute ce serveur.",
@@ -1401,6 +1414,11 @@ export const messages = {
     "Quand une discussion avec 100K jetons de contexte ou plus est inactive avec un cache d’1 heure, l’agent compacte le contexte avant l’expiration du cache. Le message suivant ne relit alors pas tout le contexte sans cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Impossible de charger le réglage de compactage de ce serveur.",
+  "mobile.server.providers.backgroundCompaction": "Compactage en arrière-plan",
+  "mobile.server.providers.backgroundCompactionHint":
+    "Les agents Claude et Pi préparent un compactage pendant qu’ils travaillent, pour qu’une longue discussion n’ait pas à l’attendre. Chaque compactage préparé est un appel de modèle de plus.",
+  "mobile.server.providers.backgroundCompactionLoadFailed":
+    "Impossible de charger le réglage de compactage en arrière-plan de ce serveur.",
   "mobile.server.providers.promptSuggestions": "Suggérer le message suivant",
   "mobile.server.providers.promptSuggestionsHint":
     "Après la réponse d’un agent, la zone de saisie peut proposer un message suivant. Chaque suggestion utilise une courte requête de modèle en plus.",
@@ -1726,23 +1744,16 @@ export const messages = {
   "mobile.server.roles.gone": "Ce rôle n’existe plus.",
   "mobile.server.roles.everyone": "Tout le monde",
   "mobile.server.roles.everyoneHint": "Chaque membre a cet accès à chaque agent.",
-  "mobile.server.roles.roleHint":
-    "Les membres avec ce rôle ont aussi cet accès. Un membre a l’accès le plus élevé de Tout le monde et de ses rôles.",
   "mobile.server.roles.title": "Rôles",
   "mobile.server.roles.empty": "Aucun rôle. Touchez + pour créer un rôle.",
   "mobile.server.roles.assignHint": "Pour donner un rôle à un membre, ouvrez-le dans Membres.",
   "mobile.server.roles.create": "Créer un rôle",
-  "mobile.server.roles.newRole": "Nouveau rôle",
   "mobile.server.roles.name": "Nom du rôle",
   "mobile.server.roles.agents": "Agents",
   "mobile.server.roles.noAgents": "Ce serveur n’a aucun agent.",
   "mobile.server.roles.agentCount": { one: "{count} agent", other: "{count} agents" },
   "mobile.server.roles.memberCount": { one: "{count} membre", other: "{count} membres" },
   "mobile.server.roles.agentLevel": "Accès de {role} à {agent}",
-  "mobile.server.roles.changeInEveryone": "Modifier dans Tout le monde",
-  "mobile.server.roles.setAll": "Tout définir",
-  "mobile.server.roles.setAllLabel": "Tout définir : accès de {role} à tous les agents",
-  "mobile.server.roles.mixed": "Mixte",
   "mobile.server.roles.delete": "Supprimer le rôle",
   "mobile.server.roles.deleteTitle": "Supprimer {name} ?",
   "mobile.server.roles.deleteBody": "Les membres avec ce rôle perdent les agents qu’il leur donne.",
@@ -1755,6 +1766,31 @@ export const messages = {
   "mobile.server.roles.level.view": "Peut voir",
   "mobile.server.roles.level.chat": "Peut discuter",
   "mobile.server.roles.level.manage": "Peut gérer",
+  "mobile.server.roles.allMembers": "Tous les membres",
+  "mobile.server.roles.summary": "{members} · {agents}",
+  "mobile.server.roles.listHint":
+    "Touchez longuement un rôle pour le déplacer. Pour donner un rôle à un membre, ouvrez-le dans Membres.",
+  "mobile.server.roles.moveUp": "Monter",
+  "mobile.server.roles.moveDown": "Descendre",
+  "mobile.server.roles.otherAgents": { other: "Autres agents – {count}" },
+  "mobile.server.roles.everyoneLevel": "Tout le monde : {level}",
+  "mobile.server.roles.folder": { other: "{name} ({count})" },
+  "mobile.server.roles.folderLabel": { one: "{name}, {count} agent", other: "{name}, {count} agents" },
+  "mobile.server.roles.noRoleAgents": "Ce rôle ne donne accès à aucun agent.",
+  "mobile.server.roles.noEveryoneAgents": "Tous les agents ont l’accès par défaut.",
+  "mobile.server.roles.removeAgent": "Retirer de {role}",
+  "mobile.server.roles.actions": "Actions pour {role}",
+  "mobile.server.roles.rename": "Renommer",
+  "mobile.server.roles.saveName": "Enregistrer le nom",
+  "mobile.server.roles.addAgents": "Ajouter des agents",
+  "mobile.server.roles.addCount": { one: "Ajouter {count} agent", other: "Ajouter {count} agents" },
+  "mobile.server.roles.levelToGive": "Accès",
+  "mobile.server.roles.addRoleHint": "Les membres avec {role} obtiennent cet accès aux agents que vous choisissez.",
+  "mobile.server.roles.addEveryoneHint": "Tous les membres obtiennent cet accès aux agents que vous choisissez.",
+  "mobile.server.roles.searchAgents": "Rechercher des agents",
+  "mobile.server.roles.noMatch": "Aucun agent ne correspond à « {query} ».",
+  "mobile.server.roles.noCandidates": "Aucun agent à ajouter.",
+  "mobile.server.roles.rowLabel": "{name}, {members}, {agents}",
   "mobile.server.route.audit": "Journal d’audit",
   "mobile.server.audit.description":
     "Modifications des membres, des rôles et de l’accès aux agents de ce serveur, les plus récentes en premier. L’hôte garde les 500 dernières modifications.",
@@ -2044,7 +2080,7 @@ export const messages = {
   "mobile.server.googleApps.limitOn":
     "Quand le serveur utilise {limit} dans un mois, les appels aux applications Google s’arrêtent jusqu’au {date}.",
   "mobile.server.googleApps.limitOff":
-    "Aucune limite. Les appels aux applications Google utilisent les crédits du serveur jusqu’à épuisement.",
+    "Aucune limite. Les appels aux applications Google utilisent les crédits disponibles jusqu’à épuisement.",
   "mobile.server.googleApps.limitInvalid": "Saisissez un nombre entier de 0 à {max}.",
   "mobile.server.googleApps.appsSection": "Par application",
   "mobile.server.googleApps.app.gmail": "Gmail",

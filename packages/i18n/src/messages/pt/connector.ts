@@ -70,6 +70,19 @@ export const messages = {
   "connector.github.disconnectEffectKeptHost": "Os chats, arquivos e a memória dos agentes continuam em {host}.",
   "connector.github.keepConnected": "Continuar conectado",
   "connector.github.close": "Fechar",
+  "connector.github.accountsTitle": "Contas",
+  "connector.github.accountsDescription":
+    "Os agentes usam a conta que acede a cada repositório. A primeira conta é a predefinida.",
+  "connector.github.addAccount": "Adicionar conta",
+  "connector.github.addAccountHint":
+    "O GitHub abriu no seu navegador. Inicie sessão lá com a conta a adicionar e depois escreva o código.",
+  "connector.github.removeAccount": "Remover",
+  "connector.github.removeAccountLabel": "Remover @{login}",
+  "connector.github.removeAccountConfirmTitle": "Remover @{login}?",
+  "connector.github.removeAccountConfirmDescription":
+    "Os agentes perdem os repositórios que só @{login} consegue aceder. As outras contas do GitHub continuam ligadas.",
+  "connector.github.disconnectAllDescription": "Desligar remove todas as contas do GitHub deste computador.",
+  "connector.github.disconnectAllDescriptionHost": "Desligar remove todas as contas do GitHub de {host}.",
   "connector.dangerZone": "Área de risco",
   "connector.statusUnknown": "Desconhecido",
   "connector.readFailed": "O OpenBot não conseguiu ler o estado desta conexão.",
@@ -486,11 +499,13 @@ export const messages = {
   "connector.whatsapp.groupAdded": "Adicionado",
   "connector.whatsapp.requestsTitle": "Solicitações para {number}",
   "connector.whatsapp.requestsDescription":
-    "Estas pessoas escreveram para o número e receberam um código. Aprove uma pessoa só quando ela passar a você o mesmo código.",
+    "Estas pessoas escreveram para o número e receberam um código. Aprove uma pessoa só quando ela passar a você o mesmo código. Se você recusar uma solicitação, a pessoa pode escrever de novo para receber um novo código.",
   "connector.whatsapp.requestsEmpty": "Nenhuma solicitação.",
   "connector.whatsapp.requestDetail": "Código {code} · {number}",
   "connector.whatsapp.approve": "Aprovar",
   "connector.whatsapp.deny": "Recusar",
+  "connector.whatsapp.deniedToast": "Solicitação de {name} recusada",
+  "connector.whatsapp.deniedToastDetail": "Se esta pessoa escrever de novo, uma nova solicitação aparece aqui.",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "Compartilhe um cofre dedicado do 1Password com o OpenBot por meio de uma conta de serviço, para que os agentes possam entrar em sites no navegador do OpenBot.",

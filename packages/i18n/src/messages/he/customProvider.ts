@@ -33,6 +33,7 @@ export const messages = {
   "customProvider.error.contextWindowInvalid": "יש להזין מספר שלם של אסימונים בין {min} ל-{max}.",
   "customProvider.error.maxOutputInvalid": "יש להזין מספר שלם של אסימונים בין {min} ל-{max}.",
   "customProvider.error.maxOutputNeedsWindow": "פלט מרבי דורש חלון הקשר.",
+  "customProvider.error.maxOutputAboveWindow": "פלט מרבי חייב להיות קטן מחלון ההקשר.",
   "customProvider.error.headerNameRequired": "יש להזין שם כותרת.",
   "customProvider.error.headerNameInvalid": "יש להשתמש בשם כותרת HTTP תקין.",
   "customProvider.error.headerDuplicate": "הספק הזה כבר מגדיר את {name}.",

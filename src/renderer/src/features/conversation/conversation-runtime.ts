@@ -1,4 +1,5 @@
 import type {
+  AgentEmailSendSettings,
   AgentNotificationLevelsSnapshot,
   AgentSessionSettings,
   AskSideQuestionInput,
@@ -12,6 +13,7 @@ import type {
   SaveSkillSuggestionResult,
   SetAgentSessionSettingInput,
   TestRoutineInput,
+  UpdateAgentEmailSendInput,
   WithdrawFeedbackResult,
 } from "@openbot/contracts/ipc";
 import type { AgentMemorySourceApi } from "@openbot/ui/features/conversation/AgentMemorySource";
@@ -127,6 +129,7 @@ export interface ConversationRuntime {
         agentTemplates: AgentTemplatePublishCalls;
         eventRoutines?: EventRoutinesApi | undefined;
         memorySource?: AgentMemorySourceApi | undefined;
+        emailSend?: AgentEmailSendCalls | undefined;
         meetModelSettings?: OpenBotDesktopApi["agent"]["meetModelSettings"] | undefined;
         sessionSettings?:
           | {
@@ -138,6 +141,12 @@ export interface ConversationRuntime {
           | undefined;
       }
     | undefined;
+}
+
+export interface AgentEmailSendCalls {
+  read(agentId: string): Promise<AgentEmailSendSettings>;
+  update(input: UpdateAgentEmailSendInput): Promise<AgentEmailSendSettings>;
+  subscribe(listener: () => void): () => void;
 }
 
 export interface AgentNotificationLevelCalls {

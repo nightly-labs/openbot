@@ -15,7 +15,7 @@ import type {
   ResponseStyle,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
-import { plainTaskTitle, taskApproval } from "@openbot/team-client/agent-tasks";
+import { isAgentTaskListed, plainTaskTitle, taskApproval } from "@openbot/team-client/agent-tasks";
 import { retryOperationIds } from "@openbot/team-client/retry-operation-id";
 import type { AgentMessage, AgentProfile } from "@openbot/ui/data";
 import type { AgentTaskWait } from "@openbot/ui/features/conversation/AgentTasks";
@@ -286,7 +286,7 @@ export function TasksView(props: TasksViewProps) {
   const agentOf = (id: string) => props.agents.find((agent) => agent.id === id);
 
   const tasks = createMemo<AgentTask[]>(() => {
-    const listed = props.agents.flatMap((agent) => state.snapshots[agent.id]?.tasks ?? []);
+    const listed = props.agents.flatMap((agent) => state.snapshots[agent.id]?.tasks.filter(isAgentTaskListed) ?? []);
     return state.pending ? [state.pending, ...listed] : listed;
   });
   const taskOf = (taskId: string) => tasks().find((task) => task.id === taskId);
@@ -497,7 +497,7 @@ export function TasksView(props: TasksViewProps) {
       draft.pending = null;
       draft.took = null;
       if (draft.selectedId === start.task.id) draft.selectedId = null;
-      draft.draft = start.text;
+      draft.draft = draft.draft.trim() ? `${start.text}\n\n${draft.draft}` : start.text;
       draft.agentId = start.task.agentId;
       draft.focusRequest += 1;
     });
@@ -523,6 +523,7 @@ export function TasksView(props: TasksViewProps) {
   }
 
   async function sendToTask(taskId: string, text: string): Promise<boolean> {
+    if (state.selectedId !== taskId) return false;
     const task = taskOf(taskId);
     if (!task || task.id.startsWith("pending:")) return false;
     const target = { agentId: task.agentId, taskId: task.id };

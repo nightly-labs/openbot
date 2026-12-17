@@ -2,6 +2,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/agent";
 
 export const messages = {
+  "error.agent.followUpsChange": "No se pudo cambiar la proactividad. Comprueba tu acceso y vuelve a intentarlo.",
+  "error.agent.followUpsStale": "La proactividad cambió en otro dispositivo. Vuelve a cargar los datos.",
+  "error.agent.followUpsRead": "No se pudo cargar la proactividad.",
   "error.agent.historyUnavailable":
     "El historial no está disponible para esta solicitud. Vuelve a leer el historial reciente o usa channel_history para el trabajo en canales.",
   "error.agent.historyArgumentsInvalid":
@@ -240,6 +243,8 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "Windows devolvió una imagen vacía. Pide al usuario que desbloquee el equipo y cierre el contenido protegido. Una directiva de la organización también puede impedir la captura de pantalla.",
   "error.agent.screenCaptureFailed": "La captura de pantalla falló. Inténtalo de nuevo.",
+  "error.agent.screenCaptureDenied":
+    "Tu escritorio no permitió que OpenBot hiciera una captura de pantalla. Permite las capturas de pantalla para OpenBot en los ajustes de privacidad de tu escritorio y vuelve a intentarlo.",
   "error.agent.terminalNoAgent": "La carpeta de este agente no está en este equipo.",
   "error.agent.terminalFailed": "No se pudo iniciar la terminal.",
   "error.agent.retryUnavailable": "Este turno no se puede reintentar ahora.",

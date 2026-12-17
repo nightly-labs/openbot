@@ -1,3 +1,4 @@
+import type { FollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import {
   type AccountUsage,
   type AccountUsageLimit,
@@ -119,6 +120,10 @@ const Auth = createSimpleContext({
       applyCentralAuthState(await accountPort().auth.openCompanySignIn());
     }
 
+    function openHumanCheck(): Promise<boolean> {
+      return accountPort().auth.openHumanCheck();
+    }
+
     async function retryCentralAccount(): Promise<void> {
       applyCentralAuthState({ status: "loading" });
       applyCentralAuthState(await accountPort().auth.retry());
@@ -167,6 +172,14 @@ const Auth = createSimpleContext({
 
     async function updateAccountName(name: string): Promise<void> {
       applyCentralAuthState(await accountPort().auth.updateName(name));
+    }
+
+    async function setFollowUpPreferences(preferences: FollowUpPreferences) {
+      const next = await accountPort().auth.updateFollowUpPreferences(preferences);
+      if (next.status !== "signed_in" || !next.user.followUpPreferences || next.user.id !== signedInAccount()?.id)
+        throw new Error(currentText().t("error.agent.followUpsChange"));
+      applyCentralAuthState(next);
+      return next.user.followUpPreferences;
     }
 
     async function setChatColor(color: AvatarColor | null): Promise<void> {
@@ -285,12 +298,14 @@ const Auth = createSimpleContext({
       refreshAccountUsage,
       requestEmailCode,
       openCompanySignIn,
+      openHumanCheck,
       retryCentralAccount,
       verifyEmailCode,
       logoutCentralAccount,
       updateAccountName,
       updateAccountAvatar,
       setChatColor,
+      setFollowUpPreferences,
       createMobileConnect,
       cancelMobileConnect: () => trackMobileConnect("cancelled", () => accountPort().auth.cancelMobileConnect()),
       getMobileConnectLink: () => accountPort().auth.getMobileConnectLink(),

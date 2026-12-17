@@ -1,4 +1,5 @@
 import type { AgentTask } from "@openbot/contracts/ipc";
+import { isAgentTaskListed } from "@openbot/team-client/agent-tasks";
 import type { SidebarWaitReason } from "@openbot/ui/features/sidebar/sidebar-types";
 import { DRAFT_THREAD_ID, MAIN_THREAD_ID, type ThreadItem, type ThreadStatus } from "./thread-types";
 
@@ -51,12 +52,11 @@ export function threadLists(input: ThreadListsInput): ThreadLists {
   for (const task of input.tasks) {
     if (input.hidden.has(task.id)) continue;
     const item = sideThreadItem(task, input.waitsFor(task), input.unread?.(task));
+    items.set(task.id, task.state === "closed" && !task.routineId ? { ...item, kind: "archived" } : item);
     if (task.state === "closed") {
-      archived.push(item);
-      items.set(task.id, { ...item, kind: "archived" });
+      if (isAgentTaskListed(task)) archived.push(item);
     } else {
-      items.set(task.id, item);
-      open.push(item);
+      if (isAgentTaskListed(task)) open.push(item);
     }
   }
   open.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));

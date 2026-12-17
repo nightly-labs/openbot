@@ -17,6 +17,8 @@ export const messages = {
   "error.voice.transcriptionTimedOut": "Tempo scaduto per la trascrizione vocale.",
   "error.voice.prepareRequired":
     "La trascrizione vocale in locale non è disponibile. Lancia `bun run voice:prepare` e riavvia OpenBot.",
+  "error.voice.runtimeLoadFailed":
+    "Non è stato possibile avviare la trascrizione vocale in locale. Aggiorna OpenBot, oppure scegli un modello di dettatura cloud o un server vocale in Impostazioni → Voce.",
   "error.voice.transcriptionFailed": "La trascrizione di questa registrazione non è riuscita.",
   "error.voice.notUnderstood":
     "OpenBot non ha capito questa registrazione. Parla di nuovo oppure controlla la lingua e il modello di riconoscimento vocale in Impostazioni → Voce.",

@@ -38,9 +38,14 @@ import { creditActivity } from "./credit-activity";
 import { CreditAudit, creditAuditCode } from "./credit-audit";
 import { type CreditCodeAttempt, redeemCreditCode } from "./credit-codes";
 import { CreditGrants, consumeGrantsSql, creditExpiring, expiringGrantsSql, moveGrantsSql } from "./credit-grants";
-import { availableTenthsSql, overdueGrantTenthsSql, paidTenthsSql } from "./credit-spending";
+import {
+  availableTenthsSql,
+  overdueGrantTenthsSql,
+  PERSONAL_CREDIT_SERVER_SQL,
+  paidTenthsSql,
+} from "./credit-spending";
 import { replicaD1 } from "./observed-d1";
-import { type ServerWalletCache, serverWalletKey } from "./server-wallet-cache";
+import { lockedCurrencyKey, type ServerWalletCache, serverWalletKey } from "./server-wallet-cache";
 import {
   EARLY_START_METADATA,
   isBillingCurrency,
@@ -97,6 +102,7 @@ interface ServerRow {
   server_id: string;
   name: string;
   role: string;
+  personal_credits: number;
 }
 
 interface ServerBalanceRow {
@@ -187,7 +193,8 @@ function serverWalletsStatement(database: D1Database, userId: string) {
   return database
     .prepare(
       `SELECT h.host_id AS server_id, h.name AS name,
-              CASE WHEN h.owner_user_id = ?1 THEN 'owner' ELSE m.role END AS role
+              CASE WHEN h.owner_user_id = ?1 THEN 'owner' ELSE m.role END AS role,
+              CASE WHEN h.owner_user_id = ?1 AND ${PERSONAL_CREDIT_SERVER_SQL} THEN 1 ELSE 0 END AS personal_credits
          FROM remote_hosts h
          JOIN remote_memberships m ON m.host_id = h.host_id AND m.user_id = ?1 AND m.status = 'active'
         ORDER BY h.owner_user_id = ?1 DESC, h.name COLLATE NOCASE, h.host_id`,
@@ -251,21 +258,45 @@ export class CreditService {
       personalWalletStatement(displayReads ?? this.#billing, userId, now).first<BillingWallet>(),
     );
     const walletCopy = replicaServers ? this.#walletCopy : null;
-    const [[lockedRows, batchedRows], replicaHosts, personalRow] = yield* Effect.all(
-      [
-        billingCall(() =>
-          this.#database.batch<CreditStateRow>([
-            lockedCurrencyStatement(this.#database, userId),
-            ...(replicaServers ? [] : [serverWalletsStatement(this.#database, userId)]),
-          ]),
-        ),
-        replicaServers ? this.#replicaServers(userId, now) : Effect.succeed(null),
-        walletCopy ? walletCopy.read(userId, now, displayWallet) : displayWallet,
-      ],
-      { concurrency: "unbounded" },
-    );
-    const hosts = replicaHosts ?? batchedRows?.results.flatMap((row) => ("server_id" in row ? [row] : [])) ?? [];
-    if (!replicaHosts && this.#serverWallets) yield* this.#serverWallets.replace(serverWalletKey(userId), hosts, now);
+    let locked: BillingCurrency | null;
+    let hosts: ServerRow[];
+    let personalRow: BillingWallet | null;
+    if (replicaServers) {
+      [locked, hosts, personalRow] = yield* Effect.all(
+        [
+          this.#replicaLockedCurrency(userId, now),
+          this.#replicaServers(userId, now),
+          walletCopy ? walletCopy.read(userId, now, displayWallet) : displayWallet,
+        ],
+        { concurrency: "unbounded" },
+      );
+    } else {
+      const [[lockedRows, batchedRows], personal] = yield* Effect.all(
+        [
+          billingCall(() =>
+            this.#database.batch<CreditStateRow>([
+              lockedCurrencyStatement(this.#database, userId),
+              serverWalletsStatement(this.#database, userId),
+            ]),
+          ),
+          displayWallet,
+        ],
+        { concurrency: "unbounded" },
+      );
+      const lockedRow = lockedRows?.results[0];
+      locked = lockedRow && "currency" in lockedRow ? lockedCurrencyOf(lockedRow) : null;
+      hosts = batchedRows?.results.flatMap((row) => ("server_id" in row ? [row] : [])) ?? [];
+      personalRow = personal;
+      if (this.#serverWallets) {
+        yield* Effect.all(
+          [
+            this.#serverWallets.replace(lockedCurrencyKey(userId), { currency: locked }, now),
+            this.#serverWallets.replace(serverWalletKey(userId), hosts, now),
+          ],
+          { concurrency: "unbounded" },
+        );
+      }
+    }
     const balances =
       hosts.length === 0
         ? []
@@ -277,8 +308,6 @@ export class CreditService {
             ).all<ServerBalanceRow>(),
           )).results;
     const balanceOf = new Map(balances.map((row) => [row.server_id, row]));
-    const lockedRow = lockedRows?.results[0];
-    const locked = lockedRow && "currency" in lockedRow ? lockedCurrencyOf(lockedRow) : null;
     const prices = yield* this.#prices().pipe(Effect.orElseSucceed(() => new Map<string, StripePrice>()));
     const currencies = BILLING_CURRENCIES.filter(
       (currency) =>
@@ -301,6 +330,7 @@ export class CreditService {
         role: row.role,
         balance: creditsFromTenths(walletTenths),
       };
+      if (hosts.length === 1 && row.personal_credits === 1) wallet.personalCredits = true;
       const expiring = creditExpiring(balance, walletTenths);
       if (expiring) wallet.expiring = expiring;
       return [wallet];
@@ -317,6 +347,24 @@ export class CreditService {
     const welcomeTenths = Math.min(balanceTenths, Math.max(0, personal?.welcome_tenths ?? 0));
     if (welcomeTenths > 0) state.welcome = creditsFromTenths(welcomeTenths);
     return state;
+  }).bind(this);
+
+  readonly #replicaLockedCurrency = Effect.fn("CreditService.replicaLockedCurrency")(function* (
+    this: CreditService,
+    userId: string,
+    now: number,
+  ): Effect.fn.Return<BillingCurrency | null, Failure> {
+    const cache = this.#serverWallets;
+    const cached = cache
+      ? yield* cache.lookup<{ readonly currency: BillingCurrency | null }>(lockedCurrencyKey(userId), now)
+      : null;
+    if (cached) return cached.currency;
+    const row = yield* billingCall(() =>
+      lockedCurrencyStatement(replicaD1(this.#database), userId).first<LockedCurrencyRow>(),
+    );
+    const currency = row ? lockedCurrencyOf(row) : null;
+    if (cache) yield* cache.store(lockedCurrencyKey(userId), { currency }, now);
+    return currency;
   }).bind(this);
 
   readonly #replicaServers = Effect.fn("CreditService.replicaServers")(function* (

@@ -32,6 +32,7 @@ export const NOTIFICATION_SERVER_SCOPE_ID = "server";
 export const NOTIFICATION_AWAY_SECONDS = [30, 60, 120, 300, 600] as const;
 export const DEFAULT_NOTIFICATION_AWAY_SECONDS = 30;
 export const NOTIFICATION_EXCEPTION_LIMIT = 1000;
+const AGENT_ID_LIMIT = 1000;
 
 export interface NotificationMute {
   until: number | null;
@@ -51,12 +52,14 @@ export interface NotificationDefaults {
   phoneOnlyWhenAway: boolean;
   awayAfterSeconds: number;
   updatedAt: number;
+  onlyMyAgents?: boolean;
 }
 
 export interface NotificationRules {
   saved: boolean;
   defaults: NotificationDefaults;
   exceptions: NotificationException[];
+  otherMembersAgentIds?: string[];
 }
 
 export interface SetNotificationDefaultsInput {
@@ -131,16 +134,18 @@ export function decodeNotificationDefaults(value: unknown): NotificationDefaults
   const phoneOnlyWhenAway = value.phoneOnlyWhenAway;
   const awayAfterSeconds = value.awayAfterSeconds;
   const updatedAt = value.updatedAt;
+  const onlyMyAgents = value.onlyMyAgents;
   if (
     !kinds ||
     typeof phoneOnlyWhenAway !== "boolean" ||
     !isAwaySeconds(awayAfterSeconds) ||
     typeof updatedAt !== "number" ||
     !Number.isSafeInteger(updatedAt) ||
-    updatedAt < 0
+    updatedAt < 0 ||
+    (onlyMyAgents !== undefined && typeof onlyMyAgents !== "boolean")
   )
     return null;
-  return { kinds, phoneOnlyWhenAway, awayAfterSeconds, updatedAt };
+  return { kinds, phoneOnlyWhenAway, awayAfterSeconds, updatedAt, ...(onlyMyAgents ? { onlyMyAgents } : {}) };
 }
 
 export function isNotificationRules(value: unknown): value is NotificationRules {
@@ -148,6 +153,9 @@ export function isNotificationRules(value: unknown): value is NotificationRules 
     return false;
   const exceptions = value.exceptions;
   if (!Array.isArray(exceptions) || exceptions.length > NOTIFICATION_EXCEPTION_LIMIT) return false;
+  const others = value.otherMembersAgentIds;
+  if (others !== undefined && !(Array.isArray(others) && others.length <= AGENT_ID_LIMIT && others.every(isIdentifier)))
+    return false;
   const keys = new Set<string>();
   for (const entry of exceptions) {
     const exception = decodeNotificationException(entry);

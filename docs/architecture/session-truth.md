@@ -216,6 +216,18 @@ mark. D1 keeps the token directory, and stays the journal of each write in this 
 write commits in D1, and the Worker then syncs the object before it answers (`changedNow`). The
 change list (`auth_session_changes`) and the triggers stay until B2b.
 
+D1 migration 0112 adds `users.follow_up_preferences`. It holds the person's switches, topic
+codes, alert hours, time zone and revision number. The new trigger records changes in
+`auth_session_changes`. Closing the account clears the field. The account service never receives
+the list, drafts, priorities or message references.
+
+On the first profile write, the object checks `PRAGMA table_info(truth_profile)` if the old
+row has no preferences field. It adds the nullable column in the same storage transaction if
+it is missing. This check is safe to repeat. [Cloudflare does not support
+`PRAGMA user_version` in Durable Objects SQLite](https://developers.cloudflare.com/durable-objects/best-practices/rules-of-durable-objects/).
+An older Worker can omit the field in a snapshot. The object keeps the existing value for
+the same account in that case.
+
 ### Session check
 
 1. The session cache answers first, as before: an entry that is at most 10 minutes old and that the

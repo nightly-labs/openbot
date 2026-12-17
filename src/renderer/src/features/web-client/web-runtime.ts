@@ -222,6 +222,7 @@ import {
 } from "@openbot/contracts/team-protocol/credits-hold-own-v1";
 import { TEAM_BROWSER_NAVIGATION_CAPABILITY, TEAM_WEB_CLIENT_PROTOCOL } from "@openbot/contracts/team-protocol/current";
 import { FOCUS_USE_ROUTES } from "@openbot/contracts/team-protocol/focus-use-v1";
+import { FOLLOW_UPS_CAPABILITY } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import {
   decodeCreditsHoldResponse,
   decodeMediaApprovalReadResponse,
@@ -271,6 +272,7 @@ import {
   SIDEBAR_FOLDERS_ROUTES,
 } from "@openbot/contracts/team-protocol/sidebar-folders-v1";
 import { SIDEBAR_FOLDER_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
+import { SPOKEN_MESSAGE_CAPABILITY, SPOKEN_MESSAGE_ROUTES } from "@openbot/contracts/team-protocol/spoken-message-v1";
 import {
   decodeThreadMessageSearchResponse,
   THREAD_MESSAGE_SEARCH_CAPABILITY,
@@ -502,6 +504,7 @@ export interface WebWorkspaceRuntime {
     replyToMessageId?: string | null,
     clientMessageId?: string,
     voiceRecordingDraftId?: string,
+    spoken?: boolean,
   ): Promise<string>;
   stop(agentId: string, turnId: string): Promise<void>;
   setTyping(agentId: string | null, typing: boolean): void;
@@ -536,6 +539,7 @@ export interface WebWorkspaceRuntime {
   };
   listAgentNotificationLevels?: (hostId: string) => Promise<AgentNotificationLevelsSnapshot>;
   setAgentNotificationLevel?: (input: SetAgentNotificationLevelInput) => Promise<AgentNotificationLevelsSnapshot>;
+  followUpRequest?: (hostId: string) => TeamApiRequest | undefined;
   notificationSettings?: (hostId: string) => Promise<WebHostNotificationSettings>;
   setHostAgentNotificationLevel?: (
     hostId: string,
@@ -1896,7 +1900,7 @@ export function createWebWorkspaceRuntime(
       if (!hosts) throw new Error(currentText().t("webClient.error.hostChanged"));
       return hosts.agentPicture(hostId, agentId, source);
     },
-    async send(id, text, attachmentDraftIds, replyToMessageId = null, clientMessageId, voiceRecordingDraftId) {
+    async send(id, text, attachmentDraftIds, replyToMessageId = null, clientMessageId, voiceRecordingDraftId, spoken) {
       const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       if (
         meetCommand({ text, attachmentDraftIds, replyToMessageId, voiceRecordingDraftId }) &&
@@ -1905,21 +1909,30 @@ export function createWebWorkspaceRuntime(
         throw new Error(currentText().t("status.agent.meetDisabled"));
       if (voiceRecordingDraftId && !capabilities.includes(VOICE_MESSAGE_AUDIO_CAPABILITY))
         throw new Error(currentText().t("error.team.voiceAudioUnsupported"));
-      const result = voiceRecordingDraftId
-        ? await request("POST", VOICE_MESSAGE_AUDIO_ROUTES.send, {
+      const spokenRoute = spoken === true && capabilities.includes(SPOKEN_MESSAGE_CAPABILITY);
+      const result = spokenRoute
+        ? await request("POST", SPOKEN_MESSAGE_ROUTES.send, {
             agentId: id,
             text,
-            voiceRecordingDraftId,
             timezone,
+            ...(voiceRecordingDraftId ? { voiceRecordingDraftId } : {}),
             ...(clientMessageId ? { clientMessageId } : {}),
           })
-        : await request("POST", TEAM_API_ROUTES.agent.messages(id), {
-            text,
-            attachmentDraftIds,
-            replyToMessageId,
-            timezone,
-            ...(clientMessageId ? { clientMessageId } : {}),
-          });
+        : voiceRecordingDraftId
+          ? await request("POST", VOICE_MESSAGE_AUDIO_ROUTES.send, {
+              agentId: id,
+              text,
+              voiceRecordingDraftId,
+              timezone,
+              ...(clientMessageId ? { clientMessageId } : {}),
+            })
+          : await request("POST", TEAM_API_ROUTES.agent.messages(id), {
+              text,
+              attachmentDraftIds,
+              replyToMessageId,
+              timezone,
+              ...(clientMessageId ? { clientMessageId } : {}),
+            });
       if (!isQueuedMessageReceipt(result)) throw new Error(currentText().t("webClient.error.sendUnconfirmed"));
       removeCompletedDrafts(
         voiceRecordingDraftId ? [...attachmentDraftIds, voiceRecordingDraftId] : attachmentDraftIds,
@@ -2073,6 +2086,10 @@ export function createWebWorkspaceRuntime(
       if (!capabilities.includes(AGENT_NOTIFICATION_LEVELS_CAPABILITY))
         throw new Error(currentText().t("error.team.agentNotificationLevelsUnsupported"));
       return runTeamEffect(setAgentNotificationLevel(teamApi, input).pipe(Effect.mapError((error) => error.cause)));
+    },
+    followUpRequest(hostId) {
+      if (hostId !== lockedHostId) return hosts?.followUpRequest(hostId);
+      return capabilities.includes(FOLLOW_UPS_CAPABILITY) ? teamApi : undefined;
     },
     async notificationSettings(hostId) {
       if (hostId !== lockedHostId) {

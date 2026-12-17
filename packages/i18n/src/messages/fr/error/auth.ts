@@ -26,6 +26,8 @@ export const messages = {
   "error.auth.codeNotSent": "OpenBot n’a pas pu envoyer le code de connexion.",
   "error.auth.emailUndeliverable":
     "Les e-mails envoyés à cette adresse sont rejetés. Vérifiez l’adresse ou utilisez une autre adresse e-mail.",
+  "error.auth.hostedServerSessionProtected":
+    "La session de ce serveur ne peut pas être déconnectée. Pour supprimer le serveur, ouvrez Facturation.",
   "error.auth.deliveryTimeout":
     "OpenBot n’a pas pu confirmer l’envoi à temps. Le code peut encore arriver ; vérifiez sa réception avant de le renvoyer.",
   "error.auth.deliveryInterrupted":

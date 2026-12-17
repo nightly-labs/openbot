@@ -2,6 +2,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/agent";
 
 export const messages = {
+  "error.agent.followUpsChange": "เปลี่ยนโหมดเชิงรุกไม่ได้ โปรดตรวจสอบสิทธิ์แล้วลองอีกครั้ง",
+  "error.agent.followUpsStale": "มีการเปลี่ยนแปลงเรื่องที่ติดตามบนอุปกรณ์อื่น โปรดโหลดอีกครั้ง",
+  "error.agent.followUpsRead": "โหลดโหมดเชิงรุกไม่ได้",
   "error.agent.historyUnavailable": "ประวัติใช้ไม่ได้สำหรับคำขอนี้ อ่านประวัติล่าสุดอีกครั้ง หรือใช้ channel_history สำหรับงานในช่อง",
   "error.agent.historyArgumentsInvalid":
     "อาร์กิวเมนต์ของประวัติไม่ถูกต้อง: {detail} แก้ไขอาร์กิวเมนต์แล้วลองอีกครั้ง openbot.tool_describe จะให้สคีมา",
@@ -208,6 +211,8 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "Windows ให้ภาพว่างเปล่า ขอให้ผู้ใช้ปลดล็อกคอมพิวเตอร์และปิดเนื้อหาที่มีการป้องกัน นโยบายขององค์กรก็อาจหยุดการจับภาพหน้าจอได้เช่นกัน",
   "error.agent.screenCaptureFailed": "จับภาพหน้าจอไม่สำเร็จ ลองอีกครั้ง",
+  "error.agent.screenCaptureDenied":
+    "เดสก์ท็อปไม่อนุญาตให้ OpenBot จับภาพหน้าจอ อนุญาตการจับภาพหน้าจอสำหรับ OpenBot ในการตั้งค่าความเป็นส่วนตัวของเดสก์ท็อป แล้วลองอีกครั้ง",
   "error.agent.terminalNoAgent": "โฟลเดอร์ของเอเจนต์นี้ไม่ได้อยู่บนคอมพิวเตอร์เครื่องนี้",
   "error.agent.terminalFailed": "เริ่มเทอร์มินัลไม่สำเร็จ",
   "error.agent.retryUnavailable": "ลองเทิร์นนี้ใหม่ตอนนี้ไม่ได้",

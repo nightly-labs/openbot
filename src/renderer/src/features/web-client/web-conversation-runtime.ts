@@ -6,6 +6,7 @@ import {
   type AttachmentDownloadProgress,
   type AttachmentImportEvent,
   type AttachmentSummary,
+  decodeAgentEmailSendSettings,
   decodeSaveSkillSuggestionResult,
   type RetryTurnInput,
   type SaveSkillSuggestionInput,
@@ -13,11 +14,16 @@ import {
   type TeamRealtimeEvent,
   type TestRoutineInput,
 } from "@openbot/contracts/ipc";
+import {
+  AGENT_EMAIL_SEND_CAPABILITY,
+  AGENT_EMAIL_SEND_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-email-send-v1";
 import { AGENT_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-folders-v1";
 import { AGENT_INSTRUCTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-instructions-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
 import { AGENT_MEMORY_SOURCE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-source-v1";
 import { AGENT_TURN_RETRY_CAPABILITY } from "@openbot/contracts/team-protocol/agent-turn-retry-v1";
+import { emailEvent } from "@openbot/contracts/team-protocol/email-v1";
 import {
   decodeFeedbackWithdrawResult,
   FEEDBACK_WITHDRAW_CAPABILITY,
@@ -44,6 +50,7 @@ import {
   SIDE_QUESTION_ROUTES,
   SIDE_QUESTION_THREADS_CAPABILITY,
 } from "@openbot/contracts/team-protocol/side-question-v1";
+import { SIGN_IN_RELAY_RETURN_CAPABILITY } from "@openbot/contracts/team-protocol/sign-in-relay-return-v1";
 import { SIGN_IN_RELAY_CAPABILITY } from "@openbot/contracts/team-protocol/sign-in-relay-v1";
 import { SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
 import { VOICE_TRANSCRIPTION_CAPABILITY } from "@openbot/contracts/team-protocol/voice-transcription-v1";
@@ -78,7 +85,7 @@ import { currentText } from "@openbot/ui/text";
 import { Effect } from "effect";
 import { onCleanup } from "solid-js";
 import type { SkillCatalogCalls } from "../../skills-port";
-import type { ConversationRuntime } from "../conversation/conversation-runtime";
+import type { AgentEmailSendCalls, ConversationRuntime } from "../conversation/conversation-runtime";
 import { webEventRoutinesApi } from "../conversation/routine-webhooks-api";
 import type { FilesPort } from "../files/files-port";
 import {
@@ -143,6 +150,8 @@ function webHostAdmin(
   webhookAgentSecretEnabled?: () => boolean,
   memorySourceEnabled?: () => boolean,
   webhookDomainEnabled?: () => boolean,
+  emailSendEnabled?: () => boolean,
+  signInReturnEnabled?: () => boolean,
 ): NonNullable<ConversationRuntime["admin"]> {
   const eventRoutines = webEventRoutinesApi(
     (...args) => request()(...args),
@@ -155,8 +164,20 @@ function webHostAdmin(
     () => webhookAgentSecretEnabled?.() === true,
     () => webhookDomainEnabled?.() === true,
   );
-  const memorySource = webMemorySourceApi(request, onHostEvent);
+  const memorySource = webMemorySourceApi(request, onHostEvent, () => signInReturnEnabled?.() === true);
+  const emailSend: AgentEmailSendCalls = {
+    read: (agentId) => request()("POST", AGENT_EMAIL_SEND_ROUTES.settings, decodeAgentEmailSendSettings, { agentId }),
+    update: ({ agentId, sendWithoutAsking }) =>
+      request()("POST", AGENT_EMAIL_SEND_ROUTES.update, decodeAgentEmailSendSettings, { agentId, sendWithoutAsking }),
+    subscribe: (listener) =>
+      onHostEvent?.((event) => {
+        if (emailEvent(event)) listener();
+      }) ?? (() => {}),
+  };
   return {
+    get emailSend() {
+      return emailSendEnabled?.() === true ? emailSend : undefined;
+    },
     get memorySource() {
       return memorySourceEnabled?.() === true ? memorySource : undefined;
     },
@@ -653,6 +674,8 @@ export function createWebConversationRuntime(
             canAdminister?.(AGENT_MEMORY_SOURCE_CAPABILITY) === true &&
             hasCapability?.(SIGN_IN_RELAY_CAPABILITY) === true,
           () => eventsEnabled?.() === true && hasCapability?.(WEBHOOK_DOMAIN_CAPABILITY) === true,
+          () => canAdminister?.(AGENT_EMAIL_SEND_CAPABILITY) === true,
+          () => hasCapability?.(SIGN_IN_RELAY_RETURN_CAPABILITY) === true,
         )
       : undefined,
   };

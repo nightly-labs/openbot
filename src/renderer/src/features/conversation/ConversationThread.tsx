@@ -83,6 +83,9 @@ export function ConversationThread() {
     shownSubagentId,
     toggleSubagentPanel,
     browserTabs,
+    channel,
+    canTeachBrowserTask,
+    openBrowserTeach,
   } = useConversationViewScope();
   const remoteChatContent = useRemoteChatContent();
   const backdropAction = useMessageBackdropAction(conversationRuntime(props));
@@ -177,6 +180,11 @@ export function ConversationThread() {
       if (text) threadComposer.setText(threadComposer.openDraftKey(), "");
       openSideQuestion(text);
     };
+  };
+  const teachTask = (threads: ConversationThreads) => {
+    const threadId = threads.open?.id;
+    if (channel || !threadId || !canTeachBrowserTask()) return undefined;
+    return () => void openBrowserTeach(threadId);
   };
   const shownAt = untrack(threadFocusRequest);
   const focusRequest = () => {
@@ -287,6 +295,9 @@ export function ConversationThread() {
             />
           </Show>
           <AgentThreadView
+            readOnly={current().threads.readOnly}
+            routineTasks={current().threads.tasks}
+            loadThreadMessage={current().threads.loadThreadMessage}
             scrollRef={setThreadScrollElement}
             readingPlaces={readingPlaces()}
             leaveLatestRequest={threadSearchReveal()}
@@ -322,6 +333,7 @@ export function ConversationThread() {
               )
             }
             onAttachFiles={current().threads.acceptsFiles ? openPicker : undefined}
+            onTeach={teachTask(current().threads)}
             onSideQuestion={askSideQuestion()}
             voice={threadVoice(threadComposer.openDraftKey())}
             focusRequest={focusRequest()}

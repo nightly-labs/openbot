@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.followUpsFailedTitle": "修复 {pull} 的检查",
+  "status.agent.followUpsFailedReason": "最新提交的 GitHub 检查失败。",
   "status.agent.mcpToolApproval": "使用 {app} 应用：{tool}",
   "status.agent.claudeWriteOutside": "写入 {path}，它位于助手的工作区、共享文件夹和临时文件夹之外。",
   "status.agent.contextCleared": "上下文已清除。新的聊天从这里开始。",
@@ -105,6 +107,7 @@ export const messages = {
   "status.agent.skillUsing": "正在调用技能 {name}…",
   "status.agent.backdropSetting": "正在更改背景…",
   "status.agent.dashboardUpdating": "正在更新仪表板…",
+  "status.agent.widgetUpdating": "正在更新主屏幕小组件…",
   "status.agent.skillReading": "正在阅读技能…",
   "status.agent.toolStepFailed": "一个工具步骤失败；正在查看结果并决定下一步尝试什么…",
   "status.agent.toolResultReviewing": "正在分析刚才的工具结果…",
@@ -204,4 +207,6 @@ export const messages = {
   "status.agent.gmailSend.textVersion": "只显示纯文本的邮件应用会显示这个版本：",
   "status.agent.gmailSend.send": "发送邮件",
   "status.agent.gmailSend.cancel": "不发送",
+  "status.agent.gmailSend.sendAlways": "发送，不再询问",
+  "status.agent.gmailSend.automaticTitle": "正在发送此邮件",
 } as const satisfies PartialTranslation<typeof source>;

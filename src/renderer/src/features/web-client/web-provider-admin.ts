@@ -28,6 +28,10 @@ import {
   CUSTOM_PROVIDER_HARNESS_CAPABILITY,
   CUSTOM_PROVIDER_HARNESS_ROUTES,
 } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
+import {
+  CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY,
+  CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES,
+} from "@openbot/contracts/team-protocol/custom-provider-model-settings-v1";
 import { LIVE_VOICE_ACCOUNT_CAPABILITY } from "@openbot/contracts/team-protocol/live-voice-account-v1";
 import { PROVIDER_ACCOUNT_CODE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-code-v1";
 import {
@@ -54,7 +58,10 @@ import {
 } from "@openbot/contracts/team-protocol/provider-detection-v1";
 import { peerProviderAccountLimit } from "@openbot/contracts/team-protocol/provider-many-accounts-v2";
 import { providerSignInRelay } from "@openbot/contracts/team-protocol/provider-sign-in-relays";
-import { PROVIDER_SIGN_OUT_CAPABILITY } from "@openbot/contracts/team-protocol/provider-sign-out-v1";
+import {
+  PROVIDER_SIGN_OUT_CAPABILITY,
+  PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY,
+} from "@openbot/contracts/team-protocol/provider-sign-out-v1";
 import { PROVIDER_USAGE_RESET_CAPABILITY } from "@openbot/contracts/team-protocol/provider-usage-reset-v1";
 import { PROVIDER_USE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-use-v1";
 import { PROVIDERS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/providers-v1";
@@ -427,14 +434,7 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
         : serverSupportsCapability(options.server(), PROVIDERS_V5_CAPABILITY)
           ? PROVIDERS_V5_ROUTES
           : PROVIDERS_ADMIN_ROUTES,
-    () =>
-      serverSupportsCapability(options.server(), CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY)
-        ? CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES
-        : serverSupportsCapability(options.server(), CUSTOM_PROVIDER_EDIT_CAPABILITY)
-          ? CUSTOM_PROVIDER_EDIT_ROUTES
-          : serverSupportsCapability(options.server(), CUSTOM_PROVIDER_HARNESS_CAPABILITY)
-            ? CUSTOM_PROVIDER_HARNESS_ROUTES
-            : PROVIDERS_ADMIN_ROUTES,
+    () => webCustomProviderRoutes(options.server()),
     accountRelayOfServer,
     () => serverSupportsCapability(options.server(), PROVIDER_ACCOUNT_MODELS_CAPABILITY),
     () => serverSupportsCapability(options.server(), PROVIDER_ACCOUNT_POOL_CAPABILITY),
@@ -659,7 +659,13 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
           }
         : {}),
       ...(remoteAdminServer(options.server(), PROVIDER_SIGN_OUT_CAPABILITY)?.id === id
-        ? { signOut: (provider: AgentProviderId) => changed(admin.signOut(provider, id)) }
+        ? {
+            signOut: (provider: AgentProviderId) => changed(admin.signOut(provider, id)),
+            signOutKeepsAccounts: serverSupportsCapability(
+              options.server(),
+              PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY,
+            ),
+          }
         : {}),
       ...(remoteAdminServer(options.server(), PROVIDER_ACCOUNT_POOL_CAPABILITY)?.id === id
         ? {
@@ -866,6 +872,9 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
     get customProviderHarnessChoice() {
       return serverSupportsCapability(options.server(), CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY);
     },
+    get customProviderModelSettings() {
+      return serverSupportsCapability(options.server(), CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY);
+    },
     get providerKeys() {
       return providerKeys();
     },
@@ -908,4 +917,14 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
     status,
     hostAccounts,
   };
+}
+
+function webCustomProviderRoutes(server: ServerSummary | undefined): CustomProviderRoutes {
+  if (serverSupportsCapability(server, CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY))
+    return CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES;
+  if (serverSupportsCapability(server, CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY))
+    return CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES;
+  if (serverSupportsCapability(server, CUSTOM_PROVIDER_EDIT_CAPABILITY)) return CUSTOM_PROVIDER_EDIT_ROUTES;
+  if (serverSupportsCapability(server, CUSTOM_PROVIDER_HARNESS_CAPABILITY)) return CUSTOM_PROVIDER_HARNESS_ROUTES;
+  return PROVIDERS_ADMIN_ROUTES;
 }

@@ -51,6 +51,7 @@ export interface BrowserHostTab {
   ownerThreadId: string | null;
   ownerAgentId: string | null;
   sharedThreadIds?: Set<string>;
+  openedByPerson?: boolean;
   revision: number;
   delivered?: DeliveredSnapshot;
   operations?: number;
@@ -77,6 +78,7 @@ export interface BrowserHostTab {
   unsentText?: boolean;
   lastUsedAt: number;
   lastToolChat?: { threadId: string; at: number } | undefined;
+  activeToolTurns?: Map<string, string>;
   focusOnVisible: boolean;
   focusOnCommit?: boolean | undefined;
   focusedAtPageClose?: boolean | undefined;

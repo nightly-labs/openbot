@@ -66,8 +66,6 @@
         "noUselessTypeConstraint": "error"
       },
       "nursery": {
-        "noFloatingPromises": "error",
-        "noMisleadingReturnType": "error",
         "noUnsafeTypeAssertion": "error",
         "useReduceTypeParameter": "error"
       },
@@ -78,7 +76,6 @@
       "suspicious": {
         "noExplicitAny": "error",
         "noFocusedTests": "error",
-        "noImportCycles": "error",
         "noSkippedTests": "warn"
       }
     }

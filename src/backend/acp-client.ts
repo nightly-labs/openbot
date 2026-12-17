@@ -346,6 +346,8 @@ interface AcpTurn {
   promptConfirmed: boolean;
   reasoned: boolean;
   showedPlanOrCompaction: boolean;
+  compactionRequested?: true;
+  contextCompacted?: true;
   interruptedAnswer: string | null;
   providerError: string | null;
   signInLost: boolean;
@@ -504,6 +506,7 @@ export const ACP_SESSION_PROCESS_START_TIMEOUT_MS = 180_000;
 const ACP_INSTRUCTIONS_REFRESH_PROMPTS = 10;
 
 const SLASH_COMMAND = /^\/[^\s/]+(?:\s|$)/u;
+const COMPACT_COMMAND = "/compact";
 
 const ACP_COMPACTION_CONTEXT_RATIO = 0.6;
 
@@ -664,7 +667,7 @@ export interface AcpProviderOptions {
 }
 
 export class AcpAgentClient extends EventEmitter<ClientEvents> {
-  get contextCompaction(): "handoff" | "unsupported" {
+  get contextCompaction(): "handoff" | "events" | "unsupported" {
     return this.#flavor.contextCompaction ?? "unsupported";
   }
   readonly compactsItself = (): boolean => this.#flavor.compactsItself === true;
@@ -1127,6 +1130,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (thread.activeTurn) {
       markAnswered(thread.activeTurn);
       thread.activeTurn.showedPlanOrCompaction = true;
+      thread.activeTurn.contextCompacted = true;
     }
     this.#contextCompacted(thread, compactionId);
   }
@@ -1634,8 +1638,18 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         }
         return yield* providerSync(() => decoder({}));
       }
-      case "thread/compact/start":
+      case "thread/compact/start": {
+        if (this.#flavor.contextCompaction !== "events") return yield* providerSync(() => decoder({}));
+        const threadId = yield* providerSync(() => requiredString(params, "threadId"));
+        yield* this.#startTurnEffect({
+          threadId,
+          input: [{ type: "text", text: COMPACT_COMMAND }],
+          answerOptional: true,
+        });
+        const turn = this.#threads.get(threadId)?.activeTurn;
+        if (turn) turn.compactionRequested = true;
         return yield* providerSync(() => decoder({}));
+      }
       default:
         return yield* providerFailure(new Error(`ACP adapter does not implement ${method}.`));
     }
@@ -2269,6 +2283,19 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
             }
             given = this.#withMcpReconnects(given, usable, ownMcpServerNames);
             let mcpServers = [...given, ...mcp.servers];
+            const trustFolder = this.#flavor.trustFolder;
+            if (trustFolder) {
+              yield* Effect.try({ try: () => trustFolder(cwd), catch: String }).pipe(
+                Effect.catch((error) =>
+                  Effect.sync(() =>
+                    this.emit(
+                      "diagnostic",
+                      this.#redact(`OpenBot could not trust the ${this.#label} folder: ${error}`),
+                    ),
+                  ),
+                ),
+              );
+            }
             const enableMcpServers = this.#flavor.enableMcpServers;
             if (enableMcpServers) {
               const names = mcp.servers.map((server) => server.name);
@@ -2912,8 +2939,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       (thread.instructionsSent !== thread.developerInstructions ||
         (thread.contextUsed === null && thread.promptsSinceInstructions > ACP_INSTRUCTIONS_REFRESH_PROMPTS));
     if (sendInstructions) this.#turnContext.resend(thread.id);
-    this.#turnContext.noteStop(thread.id, params);
-    blocks.unshift(...this.#turnContext.take(thread.id, command).map((text) => ({ type: "text" as const, text })));
+    blocks.unshift(
+      ...this.#turnContext.take(thread.id, params, command).map((text) => ({ type: "text" as const, text })),
+    );
     if (!command && idleStoppedSessions.delete(thread.id)) blocks.unshift({ type: "text", text: SESSION_RELOAD_NOTE });
     if (sendInstructions) {
       blocks.unshift({
@@ -3217,6 +3245,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         turn.userAnswered = answered;
         yield* Deferred.await(answered);
         if (thread.activeTurn !== turn || turn.completing) return;
+      }
+      if (turn.compactionRequested && !turn.contextCompacted && !turn.stopped) {
+        yield* this.#completeTurn(thread, turn, "failed", null);
+        return;
       }
       const emptyAnswerFailure =
         response.stopReason === "end_turn" && !turn.receivedOutput && !turn.answerOptional && !turn.stopped
@@ -3816,7 +3848,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   #mcpPermissionCall(
     thread: AcpThread,
     toolCall: RequestPermissionRequest["toolCall"],
-  ): { reason: string; input: string | null } | null {
+  ): { reason: string; input: string | null; appTool: string } | null {
     const names = [...thread.restore.mcpServers.map((entry) => entry.name), ...this.#ownMcpServerNames(thread.cwd)];
     const call = mcpToolCallTarget(toolCall, names, this.#flavor.serverToolTitle);
     if (!call) return null;
@@ -3826,6 +3858,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return {
       reason: sourceText("status.agent.mcpToolApproval", { app, tool: readableToolName(call.tool, call.server) }),
       input: shown && cutApprovalInput(shown),
+      appTool: [call.server, call.tool].join("\u0000"),
     };
   }
 
@@ -5627,6 +5660,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
             turnId,
             command: toolKind === "execute" ? printableInput(toolCall.rawInput) : (mcpCall?.input ?? null),
             reason: mcpCall?.reason ?? toolCall.title ?? null,
+            ...(mcpCall ? { appTool: mcpCall.appTool } : {}),
             permissions: requestedPermissions,
             grantRoot: filePaths.length === 1 ? filePaths[0] : null,
             ...(filePaths.length > 0 ? { filePaths } : {}),

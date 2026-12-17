@@ -59,10 +59,13 @@ const WEBHOOK_REQUEST_FORMAT = {
     "401": "bad signature, timestamp or delivery ID",
     "404": "the routine is gone",
     "413": "the body is too large",
-    "503": "the host is offline or busy; retry later",
+    "503": "the host is offline or busy; retry later with the same delivery ID",
+    "504": "the host did not answer in time and may have run it; retry with the same delivery ID",
   },
   standardWebhooks:
     "The URL also accepts Standard Webhooks requests, such as Composio, Svix and AgentMail send: webhook-id, webhook-timestamp and webhook-signature headers, or the same headers with the svix- prefix, and a JSON object body with a type field. The whole body becomes data, so filters can read /metadata/trigger_slug. These senders make their own signing secret, and the routine keeps its OpenBot secret until the person selects \"Use the sender's secret\" on the routine in the desktop app or the web client and pastes the sender's secret. A 401 for a signed request means the routine does not have the sender's secret, or the host clock is more than 5 minutes wrong.",
+  otherSenders:
+    'A sender that cannot make the OpenBot signature, such as Tally or Gumroad, uses "URL with secret" from the routine, or sends its last part in an Authorization: Bearer header. The routine shows "URL with secret" only when its secret is new or regenerated. Never ask for it in the chat and never write it in the chat: it is a secret. These requests can have any JSON body or an application/x-www-form-urlencoded body. The event type is the first text value of type, eventType, event_type or event in the body, or "webhook" when there is none, so set eventType to FORM_RESPONSE for Tally and to webhook for Gumroad. The whole body becomes data: filters read /data/formName for Tally, or /price for a Gumroad sale. A form field with the same name more than once becomes an array. A request with the same eventId or event_id as an earlier one does not start a second run.',
 };
 
 export interface WebhookRoutineWriter {

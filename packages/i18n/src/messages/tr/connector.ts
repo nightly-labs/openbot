@@ -73,6 +73,19 @@ export const messages = {
   "connector.github.disconnectEffectKeptHost": "Sohbetler, dosyalar ve ajan belleği {host} sunucusunda kalır.",
   "connector.github.keepConnected": "Bağlı tut",
   "connector.github.close": "Kapat",
+  "connector.github.accountsTitle": "Hesaplar",
+  "connector.github.accountsDescription": "Ajanlar her depoya erişebilen hesabı kullanır. İlk hesap varsayılandır.",
+  "connector.github.addAccount": "Hesap ekle",
+  "connector.github.addAccountHint":
+    "GitHub tarayıcınızda açıldı. Orada eklenecek hesapla oturum açın, sonra kodu yazın.",
+  "connector.github.removeAccount": "Kaldır",
+  "connector.github.removeAccountLabel": "@{login} hesabını kaldır",
+  "connector.github.removeAccountConfirmTitle": "@{login} kaldırılsın mı?",
+  "connector.github.removeAccountConfirmDescription":
+    "Ajanlar yalnızca @{login} hesabının erişebildiği depoları kaybeder. Diğer GitHub hesapları bağlı kalır.",
+  "connector.github.disconnectAllDescription": "Bağlantıyı kesmek tüm GitHub hesaplarını bu bilgisayardan kaldırır.",
+  "connector.github.disconnectAllDescriptionHost":
+    "Bağlantıyı kesmek tüm GitHub hesaplarını {host} üzerinden kaldırır.",
   "connector.dangerZone": "Riskli bölge",
   "connector.statusUnknown": "Bilinmiyor",
   "connector.readFailed": "OpenBot, bu bağlantının durumunu okuyamadı.",
@@ -486,11 +499,13 @@ export const messages = {
   "connector.whatsapp.groupAdded": "Eklendi",
   "connector.whatsapp.requestsTitle": "{number} için istekler",
   "connector.whatsapp.requestsDescription":
-    "Bu kişiler numaraya yazdı ve bir kod aldı. Bir kişiyi yalnızca size aynı kodu verdiyse onaylayın.",
+    "Bu kişiler numaraya yazdı ve bir kod aldı. Bir kişiyi yalnızca size aynı kodu verdiyse onaylayın. Bir isteği reddederseniz kişi yeni bir kod almak için yeniden yazabilir.",
   "connector.whatsapp.requestsEmpty": "İstek yok.",
   "connector.whatsapp.requestDetail": "Kod {code} · {number}",
   "connector.whatsapp.approve": "Onayla",
   "connector.whatsapp.deny": "Reddet",
+  "connector.whatsapp.deniedToast": "İstek reddedildi: {name}",
+  "connector.whatsapp.deniedToastDetail": "Bu kişi yeniden yazarsa burada yeni bir istek görünür.",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "Ajanların OpenBot tarayıcısında sitelere oturum açabilmesi için özel bir 1Password kasasını bir hizmet hesabı aracılığıyla OpenBot ile paylaşın.",

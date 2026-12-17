@@ -2,7 +2,7 @@ import type { PolymorphicProps } from "@kobalte/core/polymorphic";
 import * as SwitchPrimitive from "@kobalte/core/switch";
 import type { ComponentProps, JSX, ValidComponent } from "@solidjs/web";
 import { createEffect, createSignal, createUniqueId, omit, onCleanup, Show, untrack } from "solid-js";
-import { cx, prefersReducedMotion } from "./utils";
+import { cx, REDUCED_MOTION_QUERY } from "./utils";
 
 export type SwitchSize = "sm" | "default";
 
@@ -39,7 +39,7 @@ function SwitchMotionThumb(props: SwitchMotionThumbProps): JSX.Element {
   let velocity = 0;
   let frame: number | undefined;
   let lastTimestamp: number | undefined;
-  const reducedMotion = prefersReducedMotion();
+  const reducedMotion = window.matchMedia?.(REDUCED_MOTION_QUERY);
 
   function paint(): void {
     if (!thumb) return;
@@ -65,7 +65,7 @@ function SwitchMotionThumb(props: SwitchMotionThumbProps): JSX.Element {
     velocity *= Math.exp(-32 * delta);
     position += velocity * delta;
 
-    const settled = Math.abs(target - position) < 0.001 && Math.abs(velocity) < 0.001;
+    const settled = reducedMotion?.matches || (Math.abs(target - position) < 0.001 && Math.abs(velocity) < 0.001);
     if (settled) {
       position = target;
       velocity = 0;
@@ -77,7 +77,7 @@ function SwitchMotionThumb(props: SwitchMotionThumbProps): JSX.Element {
 
   function scheduleAnimation(): void {
     if (frame !== undefined || !thumb) return;
-    if (reducedMotion || typeof window.requestAnimationFrame !== "function") {
+    if (reducedMotion?.matches || typeof window.requestAnimationFrame !== "function") {
       position = target;
       velocity = 0;
       paint();
@@ -126,7 +126,7 @@ function SwitchMotionControl(props: SwitchMotionControlProps): JSX.Element {
   let drag:
     | {
         pointerId: number;
-        grab: number;
+        travel: number;
         startProgress: number;
         startClientX: number;
         progress: number;
@@ -135,17 +135,17 @@ function SwitchMotionControl(props: SwitchMotionControlProps): JSX.Element {
     | undefined;
   let suppressClick = false;
 
-  function metrics(): { left: number; inset: number; travel: number } | undefined {
+  function metrics(): { progress: number; travel: number } | undefined {
     if (!control) return undefined;
     const rect = control.getBoundingClientRect();
     const styles = window.getComputedStyle(control);
     const inset = Number.parseFloat(styles.getPropertyValue("--ui-switch-inset")) || 0;
     const thumb = control.querySelector<HTMLElement>('[data-slot="switch-thumb"]');
-    const thumbWidth = thumb
-      ? thumb.offsetWidth || Number.parseFloat(window.getComputedStyle(thumb).width)
-      : rect.height;
+    if (!thumb) return undefined;
+    const progress = Number(thumb.style.getPropertyValue("--ui-switch-position"));
+    const thumbWidth = thumb.offsetWidth || Number.parseFloat(window.getComputedStyle(thumb).width);
     const travel = Math.max(1, rect.width - (thumbWidth || rect.height) - inset * 2);
-    return { left: rect.left, inset, travel };
+    return { progress, travel };
   }
 
   function finishPointer(event: PointerEvent, cancelled = false): void {
@@ -165,13 +165,9 @@ function SwitchMotionControl(props: SwitchMotionControlProps): JSX.Element {
   function updateDrag(event: PointerEvent): void {
     const activeDrag = drag;
     if (!activeDrag || activeDrag.pointerId !== event.pointerId) return;
-    const switchMetrics = metrics();
-    if (!switchMetrics) return;
-    const nextProgress = Math.min(
-      1,
-      Math.max(0, (event.clientX - switchMetrics.left - switchMetrics.inset - activeDrag.grab) / switchMetrics.travel),
-    );
-    if (Math.abs(event.clientX - activeDrag.startClientX) >= SWITCH_DRAG_THRESHOLD_PX) activeDrag.moved = true;
+    const delta = event.clientX - activeDrag.startClientX;
+    const nextProgress = Math.min(1, Math.max(0, activeDrag.startProgress + delta / activeDrag.travel));
+    if (Math.abs(delta) >= SWITCH_DRAG_THRESHOLD_PX) activeDrag.moved = true;
     activeDrag.progress = nextProgress;
     setDragProgress(nextProgress);
   }
@@ -210,18 +206,17 @@ function SwitchMotionControl(props: SwitchMotionControlProps): JSX.Element {
 
         const switchMetrics = metrics();
         if (!switchMetrics) return;
-        const startProgress = context.checked() ? 1 : 0;
-        const thumbStart = switchMetrics.left + switchMetrics.inset + startProgress * switchMetrics.travel;
+        const { progress, travel } = switchMetrics;
         drag = {
           pointerId: event.pointerId,
-          grab: event.clientX - thumbStart,
-          startProgress,
+          travel,
+          startProgress: progress,
           startClientX: event.clientX,
-          progress: startProgress,
+          progress,
           moved: false,
         };
         setDragging(true);
-        setDragProgress(startProgress);
+        setDragProgress(progress);
         control?.setPointerCapture?.(event.pointerId);
       }}
       onPointerMove={(event) => {
@@ -272,6 +267,7 @@ export interface SwitchFieldProps extends Omit<SwitchProps<"div">, "aria-label" 
   switchClass?: string;
   id?: string;
   label: JSX.Element;
+  labelAction?: JSX.Element;
   description?: JSX.Element;
 }
 
@@ -279,14 +275,24 @@ export function SwitchField(props: SwitchFieldProps): JSX.Element {
   const generatedId = `switch-field-${createUniqueId()}`;
   const switchId = () => props.id ?? generatedId;
   const descriptionId = () => `${switchId()}-description`;
-  const others = omit(props, "class", "switchClass", "id", "label", "description");
+  const others = omit(props, "class", "switchClass", "id", "label", "labelAction", "description");
+  const label = () => (
+    <label class="ui-switch-label" for={switchId()} onPointerDown={(event) => event.preventDefault()}>
+      {props.label}
+    </label>
+  );
 
   return (
     <div class={cx("ui-switch-field", props.class)}>
       <span class="ui-switch-copy">
-        <label class="ui-switch-label" for={switchId()} onPointerDown={(event) => event.preventDefault()}>
-          {props.label}
-        </label>
+        <Show when={props.labelAction} fallback={label()}>
+          {(action) => (
+            <span class="ui-switch-heading">
+              {label()}
+              {action()}
+            </span>
+          )}
+        </Show>
         <Show when={props.description}>
           <span id={descriptionId()} class="ui-switch-description">
             {props.description}

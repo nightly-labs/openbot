@@ -39,6 +39,7 @@ import {
 } from "@openbot/ui/features/conversation/AgentSessionSettings";
 import SharedAgentSettingsPanel, {
   type AgentBrowserProfileOptions,
+  type AgentEmailSendSwitch,
   type AgentNotificationLevelOptions,
   type AgentSettingsPanelProps as SharedAgentSettingsPanelProps,
 } from "@openbot/ui/features/conversation/AgentSettingsPanel";
@@ -59,8 +60,9 @@ import { AgentMemoriesSettings } from "./AgentMemoriesSettings";
 import { AgentRoutinesSettings, type DetailLeaveGuard, type RoutineSelectionRequest } from "./AgentRoutinesSettings";
 import { AgentSkillsModal, type AgentSkillsMode, type SkillDetail } from "./AgentSkillsModal";
 import { agentCheckInOn, setAgentCheckIn } from "./agent-check-in";
+import { createAgentEmailSend, desktopAgentEmailSendCalls } from "./agent-email-send";
 import { conversationPort, type SharedTableCalls } from "./conversation-port";
-import type { AgentNotificationLevelCalls, ConversationRuntime } from "./conversation-runtime";
+import type { AgentEmailSendCalls, AgentNotificationLevelCalls, ConversationRuntime } from "./conversation-runtime";
 import { type AgentMemoriesApi, agentMemoriesPort, type MemoriesPort } from "./memories-port";
 import { desktopMemorySourceApi, memorySourcePort } from "./memory-source-port";
 import type { EventRoutinesApi } from "./routine-webhooks-api";
@@ -84,12 +86,14 @@ interface AgentSettingsPanelProps
     | "children"
     | "browserProfiles"
     | "notificationLevel"
+    | "emailSendWithoutAsking"
     | "reveal"
   > {
   remoteClient?: boolean;
   skillCatalog?: SkillCatalogCalls | undefined;
   localHost?: boolean;
   sessionSettingsEditable?: boolean;
+  emailSendEditable?: boolean;
   memorySourceEditable?: boolean;
   serverName?: string | undefined;
   memoryLimit?: number | undefined;
@@ -117,6 +121,7 @@ interface AgentSettingsPanelProps
   eventRoutines?: EventRoutinesApi | undefined;
   routines?: AgentRoutinesApi | undefined;
   routineRunPlace?: boolean | undefined;
+  routineCards?: boolean | undefined;
   routinesOnce?: boolean | undefined;
   routineCheckScripts?: boolean | undefined;
   routineRunCommand?: ((input: TestRoutineInput) => Promise<string>) | undefined;
@@ -168,6 +173,28 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
           )
             listener();
         }),
+    };
+  });
+  const emailSendCalls = createMemo((): AgentEmailSendCalls | undefined => {
+    if (!props.emailSendEditable) return undefined;
+    if (props.remoteClient) return props.adminCalls?.emailSend;
+    return desktopAgentEmailSendCalls(props.skillsServerId);
+  });
+  const emailSend = createAgentEmailSend(() => {
+    const calls = emailSendCalls();
+    return calls ? { calls, agentId: props.agent.id } : undefined;
+  });
+  const emailSendSwitch = createMemo((): AgentEmailSendSwitch | undefined => {
+    const settings = emailSend.settings();
+    if (!settings?.emailEnabled) return undefined;
+    return {
+      checked: settings.sendWithoutAsking,
+      onChange: (next) =>
+        void emailSend
+          .set(next)
+          .catch((error: unknown) =>
+            actionToast.error(errorMessage(error, t("agentSettings.emailSendWithoutAsking.failed"))),
+          ),
     };
   });
   const memorySource = createMemo((): AgentMemorySourceApi | undefined => {
@@ -239,22 +266,22 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
   const memoriesShown = () => !props.remoteClient || props.memoriesApi !== undefined;
   const routinesShown = () => !props.remoteClient || props.routines !== undefined;
   const legacyRoutinesPort = createMemo(() =>
-    agentRoutinesPort(
-      props.agent.id,
-      (
+    agentRoutinesPort(props.agent.id, {
+      runCommand: (
         props.localHost === true
           ? agentAutomationAllowed(props.agent, props.agentDefaults ?? DEFAULT_AGENT_DEFAULTS)
           : props.agent.allowAutomation === true
       )
         ? props.routineRunCommand
         : undefined,
-      props.localHost === true,
-      props.routines,
-      props.localHost === true || props.routineRunPlace === true,
-      props.routineResultsServerId,
-      props.localHost === true || props.routinesOnce === true,
-      props.localHost === true || props.routineCheckScripts === true,
-    ),
+      localHost: props.localHost,
+      api: props.routines,
+      runPlace: props.routineRunPlace,
+      resultsServerId: props.routineResultsServerId,
+      onceSchedule: props.routinesOnce,
+      checkScripts: props.routineCheckScripts,
+      routineCards: props.routineCards,
+    }),
   );
   const routinesPort = createMemo(() => {
     const eventApi = props.eventRoutines ?? props.adminCalls?.eventRoutines;
@@ -533,6 +560,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
       reveal={panelReveal()}
       browserProfiles={browserProfileOptions()}
       notificationLevel={notificationLevelOptions()}
+      emailSendWithoutAsking={emailSendSwitch()}
       width={panelWidth()}
       onResize={setPanelWidth}
       onResizeEnd={saveSidePanelWidth}

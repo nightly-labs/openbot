@@ -10,7 +10,6 @@ import { runCauseEffect } from "../src/backend/effect-boundary";
 import { LocalSignInWindows } from "../src/main/local-sign-in-window";
 
 function assertSandboxed(contents: WebContents, name: string): void {
-  if (process.platform === "linux") return;
   const metric = app.getAppMetrics().find((entry) => entry.pid === contents.getOSProcessId());
   assert.equal(metric?.sandboxed, true, `${name} is not in a sandbox.`);
 }
@@ -131,12 +130,15 @@ async function main(): Promise<void> {
     assert.notEqual(signInSession, session.defaultSession, "The sign-in used the app session.");
     assert.notEqual(signInSession, tabContents.session, "The sign-in used the server browser session.");
     assert.equal(signInSession.isPersistent(), false, "The sign-in session is on disk.");
-    assertSandboxed(contents, "The sign-in page");
+    if (process.platform !== "linux") {
+      assertSandboxed(contents, "The sign-in page");
+      recordCases("window-sandboxed");
+    }
     assert.equal(await contents.executeJavaScript("typeof require"), "undefined");
     assert.deepEqual(await signInSession.cookies.get({ name: "session", url: origin }).then(names), ["session"]);
     assert.deepEqual(await session.defaultSession.cookies.get({ url: origin }).then(names), []);
     assert.deepEqual(await tabContents.session.cookies.get({ url: origin }).then(names), []);
-    recordCases("window-own-memory-session", "window-sandboxed", "app-and-tab-sessions-untouched");
+    recordCases("window-own-memory-session", "window-no-node-require", "app-and-tab-sessions-untouched");
 
     assert.equal(
       await contents.executeJavaScript(
@@ -151,7 +153,7 @@ async function main(): Promise<void> {
     const popup = await popupCreated;
     assert.equal(popup.webContents.session, signInSession, "The popup has another session.");
     assert.equal(await popup.webContents.executeJavaScript("typeof require"), "undefined");
-    assertSandboxed(popup.webContents, "The popup");
+    if (process.platform !== "linux") assertSandboxed(popup.webContents, "The popup");
     assert.equal(await contents.executeJavaScript("window.open('about:blank') === null", true), true);
     recordCases("popup-same-session", "popup-other-scheme-refused");
 

@@ -50,6 +50,8 @@ export const messages = {
   "error.team.routeNotFound": "ルートが見つかりません。",
   "error.team.requestFailed": "リクエストに失敗しました。",
   "error.team.tooManySignInAttempts": "サインインの試行回数が多すぎます。しばらくしてから再試行してください。",
+  "error.team.newAddressSignInLimit":
+    "このメールアドレスにはまだ OpenBot アカウントがないため、サインインコードは数回しか送られません。しばらくしてからもう一度お試しください。",
   "error.team.clientUpdateRequired": "このホストに接続する前に、この OpenBot クライアントを更新してください。",
   "error.team.hostUpdateRequired": "接続する前に、ホストの OpenBot を更新してください。",
   "error.team.serverSafeMode": "このサーバーでは OpenBot が起動しないため、セーフモードになっています。",
@@ -77,6 +79,7 @@ export const messages = {
   "error.team.agentColorsUnsupported": "この接続ではエージェントの色を使用できません。",
   "error.team.agentVoicesUnsupported": "この接続ではエージェントの声を使用できません。",
   "error.team.voiceAudioUnsupported": "この接続では音声録音をモデルに送信できません。",
+  "error.team.spokenMessagesUnsupported": "この接続では音声通話からメッセージを送信できません。",
   "error.team.chatColorsUnsupported": "この接続ではチャットの色を使用できません。",
   "error.team.routineRunPlaceUnsupported": "この接続ではルーティンの実行場所を変更できません。",
   "error.team.routinePauseReasonsUnsupported": "この接続ではルーティンが一時停止された理由を表示できません。",
@@ -97,6 +100,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "この接続ではフォルダー内のフォルダーを使用できません。",
   "error.team.libraryFoldersUnsupported": "この接続ではライブラリのフォルダーを使用できません。",
   "error.team.dashboardUnsupported": "この接続ではダッシュボードを使用できません。",
+  "error.team.customWidgetsUnsupported": "この接続はホーム画面ウィジェットに対応していません。",
   "error.team.dashboardPagesUnsupported": "この接続ではダッシュボードのページを使用できません。",
   "error.team.workflowFoldersUnsupported": "この接続はワークフローのフォルダーに対応していません。",
   "error.team.agentNotificationLevelsUnsupported":
@@ -157,6 +161,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "この接続は Claude の圧縮サイズに対応していません。",
   "error.team.contextCompactionSizesUnsupported": "この接続はこのプロバイダーの圧縮サイズに対応していません。",
   "error.team.cacheExpiryCompactionUnsupported": "この接続はキャッシュの期限切れ前の圧縮に対応していません。",
+  "error.team.backgroundCompactionUnsupported": "この接続はバックグラウンド圧縮に対応していません。",
   "error.team.promptSuggestionsUnsupported": "この接続は次のメッセージの提案に対応していません。",
   "error.team.mediaApprovalCreditsUnsupported": "この接続はクレジット確認の上限に対応していません。",
   "error.team.mediaApprovalCreditsInvalid": "0 から 100,000 までの整数でクレジットを入力してください。",

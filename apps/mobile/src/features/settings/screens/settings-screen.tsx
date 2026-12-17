@@ -1,14 +1,18 @@
+import { primaryCreditServer } from "@openbot/contracts/credits";
 import { router, useFocusEffect } from "expo-router";
 import { Typography } from "heroui-native";
 import { useCallback } from "react";
 import { mobileUserName } from "@/features/auth/api/mobile-user-name";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
+import { useFollowUpServers } from "@/features/servers/model/use-follow-ups";
 import { CreditStar } from "@/features/settings/components/credit-star";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { useBillingState } from "@/features/settings/model/billing";
-import { useCreditsState } from "@/features/settings/model/credits";
+import { serverCreditHint, useCreditsState } from "@/features/settings/model/credits";
 import { shortcutsSupported } from "@/features/shortcuts/shortcuts-native";
+import { useSavedCustomWidgets } from "@/features/widgets/model/custom-widget-cache";
+import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { ProfileAvatar } from "@/shared/components/profile-avatar";
 import { useRefreshedMobileFeature } from "@/shared/lib/mobile-features";
 import { useText } from "@/shared/lib/text";
@@ -19,12 +23,14 @@ import {
   Info,
   Languages,
   Layers2,
+  LayoutGrid,
   Lock,
   MessageCircleQuestionMark,
   MessagesSquare,
   Mic,
   Palette,
   Shield,
+  Sparkles,
   SquareMenu,
   Vibrate,
   WandSparkles,
@@ -33,8 +39,10 @@ import {
 const CREDITS_FRESH_MS = 30_000;
 
 export function SettingsScreen() {
+  const followUps = useFollowUpServers().length > 0;
   const { session } = useMobileSession();
-  const { t, format } = useText();
+  const text = useText();
+  const { t, format } = text;
   const displayName = session ? mobileUserName(session.user) : t("mobile.settings.home.profile");
   const apiUrl = session?.apiUrl ?? "";
   const cloudServersOn = useRefreshedMobileFeature(apiUrl, "cloudServers");
@@ -42,8 +50,13 @@ export function SettingsScreen() {
   const showsBilling = cloudServersOn && billing.data?.available !== false;
   const planCount = billing.data?.servers.length;
   const credits = useCreditsState();
+  const creditHint = serverCreditHint(credits.data, text);
   const { refetch: refetchCredits, dataUpdatedAt: creditsUpdatedAt } = credits;
   const signedIn = session !== null;
+  const widgetsSupported = useMobileWorkspaceSelector((workspace) =>
+    workspace.servers.some((server) => workspace.canUseCustomWidgets(server.id)),
+  );
+  const widgetsSaved = useSavedCustomWidgets((state) => Object.keys(state.servers).length > 0);
   useFocusEffect(
     useCallback(() => {
       if (signedIn && Date.now() - creditsUpdatedAt > CREDITS_FRESH_MS) void refetchCredits({ cancelRefetch: false });
@@ -88,7 +101,12 @@ export function SettingsScreen() {
             <SettingsRow
               leading={<CreditStar />}
               onPress={() => router.push("/settings/credits")}
-              value={credits.data?.available ? format.number(credits.data.balance) : undefined}
+              supportingText={creditHint}
+              value={
+                credits.data?.available && !creditHint
+                  ? format.number(primaryCreditServer(credits.data)?.balance ?? credits.data.balance)
+                  : undefined
+              }
             >
               <Typography.Paragraph>{t("mobile.settings.credits.title")}</Typography.Paragraph>
             </SettingsRow>
@@ -121,6 +139,11 @@ export function SettingsScreen() {
         <SettingsRow leading={<RowIcon icon={Mic} />} onPress={() => router.push("/settings/voice")}>
           <Typography.Paragraph>{t("mobile.settings.voice.title")}</Typography.Paragraph>
         </SettingsRow>
+        {followUps ? (
+          <SettingsRow leading={<RowIcon icon={Sparkles} />} onPress={() => router.push("/settings/proactivity")}>
+            <Typography.Paragraph>{t("followUps.title")}</Typography.Paragraph>
+          </SettingsRow>
+        ) : null}
         <SettingsRow leading={<RowIcon icon={Bell} />} onPress={() => router.push("/settings/notifications")}>
           <Typography.Paragraph>{t("mobile.settings.notifications.title")}</Typography.Paragraph>
         </SettingsRow>
@@ -130,6 +153,11 @@ export function SettingsScreen() {
         {shortcutsSupported ? (
           <SettingsRow leading={<RowIcon icon={Layers2} />} onPress={() => router.push("/settings/shortcuts")}>
             <Typography.Paragraph>{t("mobile.settings.shortcuts.title")}</Typography.Paragraph>
+          </SettingsRow>
+        ) : null}
+        {widgetsSupported || widgetsSaved ? (
+          <SettingsRow leading={<RowIcon icon={LayoutGrid} />} onPress={() => router.push("/settings/widgets")}>
+            <Typography.Paragraph>{t("mobile.widget.custom.settings.title")}</Typography.Paragraph>
           </SettingsRow>
         ) : null}
       </SettingsSection>

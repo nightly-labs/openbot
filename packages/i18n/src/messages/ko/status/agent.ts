@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.followUpsFailedTitle": "{pull} 검사 수정",
+  "status.agent.followUpsFailedReason": "최근 커밋의 GitHub 검사가 실패했어요.",
   "status.agent.mcpToolApproval": "{app} 앱 사용: {tool}",
   "status.agent.claudeWriteOutside": "에이전트의 워크스페이스, 공유 폴더, 임시 폴더 밖에 있는 {path}에 써요.",
   "status.agent.contextCleared": "컨텍스트를 지웠어요. 여기서 새 채팅이 시작돼요.",
@@ -111,6 +113,7 @@ export const messages = {
   "status.agent.skillUsing": "스킬 {name}을(를) 사용하는 중…",
   "status.agent.backdropSetting": "배경을 변경하는 중…",
   "status.agent.dashboardUpdating": "대시보드를 업데이트하는 중…",
+  "status.agent.widgetUpdating": "홈 화면 위젯 업데이트 중…",
   "status.agent.skillReading": "스킬을 읽는 중…",
   "status.agent.toolStepFailed": "도구 단계가 실패했어요. 결과를 살펴보고 다음에 무엇을 시도할지 정하고 있어요…",
   "status.agent.toolResultReviewing": "최신 도구 결과를 살펴보고 있어요…",
@@ -190,4 +193,6 @@ export const messages = {
   "status.agent.gmailSend.textVersion": "일반 텍스트만 표시하는 메일 앱에서는 이 버전이 표시됩니다:",
   "status.agent.gmailSend.send": "이메일 보내기",
   "status.agent.gmailSend.cancel": "보내지 않음",
+  "status.agent.gmailSend.sendAlways": "보내고 다시 묻지 않기",
+  "status.agent.gmailSend.automaticTitle": "이 이메일을 보내는 중",
 } as const satisfies PartialTranslation<typeof source>;
