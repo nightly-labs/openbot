@@ -17,6 +17,7 @@ const ownSignIn = join(codexHome, "auth.json");
 const accountsRoot = join(root, "provider-accounts");
 const fakeCodex = join(root, "codex");
 const turnLog = join(root, "codex-turns.jsonl");
+const startLog = join(root, "codex-starts.jsonl");
 
 process.env.HOME = home;
 process.env.CODEX_HOME = codexHome;
@@ -57,7 +58,9 @@ const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n")
 const answer = (message) => {
   const params = message.params || {};
   switch (message.method) {
-    case "initialize": return write({ id: message.id, result: {} });
+    case "initialize":
+      appendFileSync(${JSON.stringify(startLog)}, JSON.stringify({ account, pid: process.pid }) + "\\n");
+      return write({ id: message.id, result: {} });
     case "account/read":
       return write({ id: message.id, result: { account: signedIn() ? { type: "chatgpt", email: account + "@example.com" } : null, requiresOpenaiAuth: true } });
     case "account/rateLimits/read": return write({ id: message.id, result: { rateLimits: { limitId: "codex", primary: null, secondary: null }, rateLimitsByLimitId: null } });
@@ -152,8 +155,16 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 }
 
 function turnLogs(): TurnLog[] {
+  return jsonLines(turnLog);
+}
+
+function ownStarts(): number {
+  return jsonLines<{ account: string }>(startLog).filter((start) => start.account === "default").length;
+}
+
+function jsonLines<T = TurnLog>(path: string): T[] {
   try {
-    return completeLines(readFileSync(turnLog, "utf8"))
+    return completeLines(readFileSync(path, "utf8"))
       .filter(Boolean)
       .map((line) => JSON.parse(line));
   } catch {
@@ -260,6 +271,29 @@ try {
     "The agent that was already on the added account keeps working",
     kept.status === "completed" && kept.turns.length > 0 && kept.turns.every((turn) => turn.account === "second"),
     kept,
+  );
+
+  const startsBeforeRestart = ownStarts();
+  await runCauseEffect(agents.restartProvider("codex"));
+  await waitFor("the restart to start a candidate and then the shared client again", () =>
+    ownStarts() >= startsBeforeRestart + 2 &&
+    codexRow()?.state === "available" &&
+    accountRow(DEFAULT_PROVIDER_ACCOUNT_ID)?.state === "signed-out"
+      ? true
+      : null,
+  );
+  pass(
+    "A provider restart while the own account is signed out keeps Codex available and the added account connected",
+    codexRow()?.state === "available" && accountRow(second.id)?.state === "connected",
+    { state: codexRow()?.state, accounts: codexRow()?.accounts?.map(({ id, state }) => ({ id, state })) },
+  );
+  const afterRestart = await send(onSecond, "RESTART-TURN");
+  pass(
+    "The added account answers after the restart",
+    afterRestart.status === "completed" &&
+      afterRestart.turns.length > 0 &&
+      afterRestart.turns.every((turn) => turn.account === "second"),
+    afterRestart,
   );
 
   writeFileSync(ownSignIn, JSON.stringify({ tokens: { refresh_token: "rt-2" } }));

@@ -3912,6 +3912,10 @@ export class ProviderRuntime implements ProviderPort {
         () => Effect.succeed(null),
       ),
     );
+    if (!candidate && this.#runsWithoutOwnSignIn(provider)) {
+      yield* this.#restartWithoutOwnSignIn(provider, disposals, { preferInstalled: false });
+      return;
+    }
     if (!candidate) {
       yield* this.#endSignedOutClient(provider, disposals, cli.version);
       return;
@@ -3986,6 +3990,11 @@ export class ProviderRuntime implements ProviderPort {
             const cause = failure.cause;
             if (!(cause instanceof ProviderSignInError)) return Effect.fail(failure);
             return Effect.gen({ self: this }, function* () {
+              if (cause.message === this.#noAccountMessage(provider) && this.#runsWithoutOwnSignIn(provider)) {
+                yield* this.#restartWithoutOwnSignIn(provider, this.#disposals);
+                yield* providerStep(() => this.#clearProviderConnectionState(provider));
+                return this.status();
+              }
               yield* this.#stopProviderClient(provider);
               this.#setProviderConnectionFailure(
                 provider,
@@ -4033,6 +4042,23 @@ export class ProviderRuntime implements ProviderPort {
       new ProviderSignInError({ message: this.#signInRequiredMessage(provider) }),
       version,
     );
+  });
+
+  readonly #restartWithoutOwnSignIn = Effect.fn("ProviderRuntime.restartWithoutOwnSignIn")(function* (
+    this: ProviderRuntime,
+    provider: AgentProvider,
+    disposals: number,
+    options: { preferInstalled?: boolean } = {},
+  ) {
+    if (disposals !== this.#disposals || this.#hooks.isStopping()) return;
+    yield* this.#stopProviderClient(provider).pipe(Effect.ignore);
+    if (disposals !== this.#disposals || this.#hooks.isStopping()) return;
+    yield* this.#connect("starting", [provider], {
+      ...options,
+      notifyReady: false,
+      preserveCheckErrors: true,
+      startTimeoutMs: this.#longStartWaitMs(provider),
+    }).pipe(Effect.ignore);
   });
 
   #cancelCliLogin(provider: AgentProvider): Effect.Effect<void, ProviderOperationFailed> {
