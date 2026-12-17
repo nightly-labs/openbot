@@ -1763,13 +1763,13 @@ export function createMarketplaceController(
     const next = name.trim();
     if (!serverId || !row || mcpAccountFragment(row.url) === null) return false;
     if (next === row.name) return true;
+    const key = `app:${plugin.slug}`;
+    if (busy[key]) return false;
     const savedName = accountSaveName(app, row, next);
     if (!savedName) {
       setError(t("marketplace.app.account.nameTaken", { name: next }));
       return false;
     }
-    const key = `app:${plugin.slug}`;
-    if (busy[key]) return false;
     mark(key, true);
     const saved = await run(() => calls().mcp.saveMcpServer({ config: { ...row, name: savedName } }, serverId));
     if (saved) setServers(saved);
