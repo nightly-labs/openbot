@@ -831,6 +831,7 @@ try {
       "Give me a few minutes. I'll check it.",
       "Give me 5 minutes. I'll check it.",
       "Give me some time. I'll look into it.",
+      "Give me a bit more time. I'll check it.",
     ];
     for (const answer of answers) {
       const mark = loggedTurns().length;
@@ -894,6 +895,8 @@ try {
       "Tell me the topic: I will search for it.",
       "Let me know the topic. I'll check it out.",
       "Me diga o tema. Vou pesquisar isso.",
+      "Give me the meeting time. I'll check it.",
+      "Give me a bit more detail. I'll look into it.",
     ]);
     assert.equal(loggedChecks().length, checks, "No finish check runs.");
     return result;
