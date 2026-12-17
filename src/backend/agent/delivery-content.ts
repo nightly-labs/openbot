@@ -951,7 +951,7 @@ export function planContinuationPrompt(
   return [
     "OpenBot note, not a message from the user. Your last turn ended while your plan still had open steps:",
     ...steps.map((step) => `- [${step.status === "inProgress" ? "in progress" : "pending"}] ${step.text}`),
-    "Continue the work now, from where you stopped. Do not repeat finished work or restate the plan. Keep the plan current and mark each step done when you finish it. If a step is already done, mark it done; if it no longer applies, remove it. Do not ask whether to continue. This note does not approve a risky action.",
+    "Continue the work now, from where you stopped. Do not repeat finished work or restate the plan. Keep the plan current and mark each step done when you finish it. If a step is already done, mark it done; if it no longer applies, or the user left it to themselves, to another person or to a process outside this chat, remove it and do not do it. Do not ask whether to continue. This note does not approve a risky action.",
     ...(briefedThread ? [BRIEFED_THREAD_ANSWER_LINE] : []),
     CONTINUATION_STOP_RULE,
     USER_LANGUAGE_LINE,
@@ -974,7 +974,7 @@ export function nextStepContinuationPrompt(position: ContinuationPosition, brief
     "OpenBot note, not a message from the user. Your last turn ended before the next step: you named the step or asked whether to continue, but you did not do it.",
     briefedThread
       ? `Do the next step now, and continue until the request is done. Do not repeat finished work. Do not ask whether to continue. This note does not approve a risky action. ${BRIEFED_THREAD_ANSWER_LINE}`
-      : "Do the next step now, and continue until the request is done. Do not repeat finished work or restate earlier answers. Do not ask whether to continue. This note does not approve a risky action. If the request is already done, say so in one short line and end your turn.",
+      : "Do the next step now, and continue until the request is done. Do not repeat finished work or restate earlier answers. Do not ask whether to continue. This note does not approve a risky action. If the request is already done, or the user left the next step to themselves, to another person or to a process outside this chat, say so in one short line and end your turn.",
     CONTINUATION_STOP_RULE,
     USER_LANGUAGE_LINE,
     ...continuationCountLines(position),
@@ -992,7 +992,7 @@ export function finishCheckContinuationPrompt(
   return [
     "OpenBot note, not a message from the user. A check of your last turn found that the request is not finished yet:",
     gap,
-    "Do this work now, and continue until the request is done. Do not repeat finished work. Do not ask whether to continue. Before you say that the request is done, check the result. This note does not approve a risky action.",
+    "Do this work now, and continue until the request is done. Do not repeat finished work. Do not ask whether to continue. Before you say that the request is done, check the result, except a step that the user left to themselves, to another person or to a process outside this chat. This note does not approve a risky action.",
     briefedThread ? BRIEFED_THREAD_ANSWER_LINE : SHOWN_ANSWER_LINE,
     CONTINUATION_STOP_RULE,
     USER_LANGUAGE_LINE,
