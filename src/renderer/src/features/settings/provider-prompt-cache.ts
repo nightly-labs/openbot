@@ -40,6 +40,7 @@ export function createProviderPromptCache(
     read: async (serverId) => (await calls().getCacheExpiryCompaction(serverId)).enabled,
     save: async (enabled, serverId) => (await calls().setCacheExpiryCompaction(enabled, serverId)).enabled,
     loadFailed: () => t("provider.settings.cacheExpiryCompactionLoadFailed"),
+    shows: (enabled) => enabled,
   });
   const compaction: ProviderCacheExpiryCompaction = {
     get value() {

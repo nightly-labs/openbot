@@ -10,5 +10,6 @@ export interface ServerSettingsSectionHost {
   menuMount: Accessor<HTMLElement | undefined>;
   busy: Accessor<string | null>;
   run(key: string, action: () => Promise<void>): Promise<boolean>;
+  saveSetting(key: string, action: () => Promise<void>): Promise<boolean>;
   showCopyError(): void;
 }
