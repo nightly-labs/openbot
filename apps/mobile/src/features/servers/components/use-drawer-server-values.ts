@@ -5,7 +5,7 @@ import { useEffect, useMemo } from "react";
 import { lastUsageDays } from "@/features/agents/components/usage-range-picker";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { useServerThreadReads } from "@/features/chat/components/use-agent-thread-reads";
-import { prefetchFirstScheduleWeeks } from "@/features/servers/model/schedule-weeks";
+import { prefetchFirstScheduleWeek } from "@/features/servers/model/schedule-weeks";
 import { useServerTaskLists } from "@/features/servers/model/use-server-tasks";
 import {
   useMobileWorkspaceActions,
@@ -71,12 +71,17 @@ export function useDrawerServerValues(server: MobileServer | undefined, open: bo
   useEffect(() => {
     if (!prefetchSchedule) return;
     const today = calendarDayOf(new Date(), phoneTimeZone(Date.now()));
-    void prefetchFirstScheduleWeeks(queryClient, queryScope, serverId, today, loadCompactRoutineCalendar);
+    void prefetchFirstScheduleWeek(queryClient, queryScope, serverId, today, loadCompactRoutineCalendar);
   }, [prefetchSchedule, queryClient, queryScope, serverId, loadCompactRoutineCalendar]);
   const routines = useQuery({
     queryKey: queryKeys.serverRoutines(queryScope, serverId, from, to),
     queryFn: () =>
-      loadRoutineCalendar({ from: new Date(Date.now() + ROUTINE_FROM_MARGIN_MS).toISOString(), to }, serverId),
+      loadRoutineCalendar(
+        { from: new Date(Date.now() + ROUTINE_FROM_MARGIN_MS).toISOString(), to },
+        serverId,
+        undefined,
+        DRAWER_ROUTINE_RUNS,
+      ),
     enabled,
     retry: false,
     staleTime: 60_000,

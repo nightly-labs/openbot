@@ -30,13 +30,19 @@ interface SavedRules {
 export class NotificationRulesStore {
   readonly #path: string;
   readonly #levels: AgentNotificationLevelStore;
+  readonly #otherMembersAgentIds: (key: string) => readonly string[];
   #members: Readonly<Record<string, SavedRules>> = {};
   #writes = Semaphore.makeUnsafe(1);
   readonly #listeners = new Set<(key: string) => void>();
 
-  constructor(path: string, levels: AgentNotificationLevelStore) {
+  constructor(
+    path: string,
+    levels: AgentNotificationLevelStore,
+    otherMembersAgentIds: (key: string) => readonly string[] = () => [],
+  ) {
     this.#path = path;
     this.#levels = levels;
+    this.#otherMembersAgentIds = otherMembersAgentIds;
     levels.observeLegacyWrites((key, change) => this.#applyLegacy(key, change));
   }
 
@@ -57,11 +63,20 @@ export class NotificationRulesStore {
 
   savedRules(key: string): NotificationRules | null {
     const saved = this.#members[key];
-    return saved ? { saved: true, defaults: saved.defaults, exceptions: saved.exceptions } : null;
+    return saved
+      ? this.#withOtherMembersAgents(key, { saved: true, defaults: saved.defaults, exceptions: saved.exceptions })
+      : null;
   }
 
   rules(key: string): NotificationRules {
-    return this.savedRules(key) ?? notificationRulesFromLegacy(this.#levels.snapshot(key));
+    return (
+      this.savedRules(key) ?? this.#withOtherMembersAgents(key, notificationRulesFromLegacy(this.#levels.snapshot(key)))
+    );
+  }
+
+  #withOtherMembersAgents(key: string, rules: NotificationRules): NotificationRules {
+    const others = this.#otherMembersAgentIds(key);
+    return others.length > 0 ? { ...rules, otherMembersAgentIds: [...others] } : rules;
   }
 
   readonly setDefaults = Effect.fn("NotificationRules.setDefaults")(function* (
@@ -132,7 +147,7 @@ export class NotificationRulesStore {
         ),
       );
       if (!written) return this.rules(key);
-      const rules: NotificationRules = { saved: true, ...written };
+      const rules = this.#withOtherMembersAgents(key, { saved: true, ...written });
       yield* this.#levels.replace(key, legacyLevelsFromNotificationRules(this.rules(key)));
       for (const listener of this.#listeners) listener(key);
       return rules;

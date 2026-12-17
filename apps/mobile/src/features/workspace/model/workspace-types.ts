@@ -467,6 +467,7 @@ export interface MobileWorkspaceContextValue {
     serverId: string,
   ) => Promise<AgentNotificationLevelsSnapshot>;
   canSetNotificationRules: (serverId: string) => boolean;
+  canSetOnlyMyAgents: (serverId: string) => boolean;
   loadNotificationRules: (serverId: string) => Promise<NotificationRules>;
   setNotificationDefaults: (input: SetNotificationDefaultsInput, serverId: string) => Promise<NotificationRules>;
   setNotificationException: (input: SetNotificationExceptionInput, serverId: string) => Promise<NotificationRules>;
@@ -1056,7 +1057,8 @@ export type MobileWorkspaceCapabilityCheck =
   | "canLoadRoutineCalendar"
   | "canControlComputer"
   | "canSetAgentNotificationLevel"
-  | "canSetNotificationRules";
+  | "canSetNotificationRules"
+  | "canSetOnlyMyAgents";
 
 type ServerCheckKey =
   | Exclude<MobileWorkspaceCapabilityCheck, "browserViewSupport">

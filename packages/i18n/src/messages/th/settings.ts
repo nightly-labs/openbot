@@ -219,6 +219,10 @@ export const messages = {
     "เปิดการแจ้งเตือนแต่ละประเภทที่คุณต้องการ นี่คือค่าเริ่มต้นของทุกเซิร์ฟเวอร์ เอเจนต์ และช่อง",
   "settings.notificationRules.groupNeedsMe": "เมื่อเอเจนต์ต้องการฉัน",
   "settings.notificationRules.groupUpdates": "อัปเดต",
+  "settings.notificationRules.groupAgents": "เอเจนต์",
+  "settings.notificationRules.onlyMyAgents": "เฉพาะเอเจนต์ของฉัน",
+  "settings.notificationRules.onlyMyAgentsDetail":
+    "ปิดเสียงเอเจนต์ที่บทบาทมอบให้เฉพาะสมาชิกคนอื่น รวมถึงคำถามและคำขออนุมัติของเอเจนต์เหล่านั้น",
   "settings.notificationRules.kindInput": "คำถาม",
   "settings.notificationRules.kindInputDetail": "เอเจนต์ถามบางอย่างและรอคำตอบ",
   "settings.notificationRules.kindApproval": "การอนุมัติ",

@@ -26,7 +26,7 @@ import type { AccountAttribution } from "./account-attribution";
 import { randomToken, sha256 } from "./crypto";
 import { AuthStoreError } from "./d1-auth-repository";
 import { acceptEveryMailDomain, type MailDomainCheck } from "./mail-domain";
-import { allowEveryRecipient, type MailGuard } from "./mail-guard";
+import { allowEveryRecipient, type MailGuard, type MailPurpose } from "./mail-guard";
 import { mailDomainTypo } from "./mail-typo";
 import type { Referrals } from "./referrals";
 import type { RemoteFailure } from "./remote-control-plane";
@@ -266,7 +266,7 @@ export class AuthService {
       }
 
       const storeReviewCode = storeReviewCodeFor(dependencies.storeReviewSignIn, email);
-      if (!storeReviewCode && (yield* admitRecipient(dependencies, email, now))) {
+      if (!storeReviewCode && (yield* admitRecipient(dependencies, email, now, "sign_in"))) {
         yield* this.#enforceRateLimit(`start:new-address:ip:${normalizeSourceIp(sourceIp)}`, 5, now).pipe(
           Effect.tapError(() => dependencies.mailGuard.releaseRecipient(email, now)),
         );
@@ -689,7 +689,7 @@ export class AuthService {
     function* (recipientEmail: string): Effect.fn.Return<void, AuthWorkflowFailure, AuthDependencies> {
       const dependencies = yield* AuthDependencies;
       const email = yield* authValidate(() => normalizeEmail(recipientEmail));
-      yield* admitRecipient(dependencies, email, dependencies.now());
+      yield* admitRecipient(dependencies, email, dependencies.now(), "invitation");
     },
     (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
   );
@@ -1147,9 +1147,10 @@ const admitRecipient = Effect.fn("AuthService.admitRecipient")(function* (
   dependencies: Pick<AuthDependencies["Service"], "receivesMail" | "mailGuard">,
   email: string,
   now: number,
+  purpose: MailPurpose,
 ) {
   yield* ensureMailDomain(dependencies, email);
-  const admission = yield* dependencies.mailGuard.admitRecipient(email, now);
+  const admission = yield* dependencies.mailGuard.admitRecipient(email, now, purpose);
   if (admission.kind === "suppressed") return yield* undeliverableEmail();
   if (admission.kind === "daily_limit") {
     return yield* new AuthServiceError(

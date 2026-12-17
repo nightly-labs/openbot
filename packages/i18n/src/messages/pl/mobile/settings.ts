@@ -310,6 +310,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "Nowa wiadomość w kanale, do którego należysz.",
   "mobile.settings.notificationRules.kind.thread": "Odpowiedzi w wątkach",
   "mobile.settings.notificationRules.kind.threadHint": "Odpowiedź w wątku pobocznym, który obserwujesz.",
+  "mobile.settings.notificationRules.onlyMyAgents": "Tylko moi agenci",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "Wycisz agentów, których rola daje tylko innym członkom. Wycisza to także ich pytania i prośby o zgodę.",
   "mobile.settings.notificationRules.exceptionsTitle": "Wyjątki",
   "mobile.settings.notificationRules.exceptionsFooter":
     "Agent, serwer lub kanał może mieć własne rodzaje, urządzenia i wyciszenie.",

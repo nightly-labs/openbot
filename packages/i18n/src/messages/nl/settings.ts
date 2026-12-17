@@ -234,6 +234,10 @@ export const messages = {
     "Zet elk soort melding aan dat je wilt. Dit is de standaard voor alle servers, agents en kanalen.",
   "settings.notificationRules.groupNeedsMe": "Als een agent mij nodig heeft",
   "settings.notificationRules.groupUpdates": "Updates",
+  "settings.notificationRules.groupAgents": "Agents",
+  "settings.notificationRules.onlyMyAgents": "Alleen mijn agents",
+  "settings.notificationRules.onlyMyAgentsDetail":
+    "Demp de agents die een rol alleen aan andere leden geeft. Dit dempt ook hun vragen en goedkeuringen.",
   "settings.notificationRules.kindInput": "Vragen",
   "settings.notificationRules.kindInputDetail": "Een agent vraagt je iets en wacht.",
   "settings.notificationRules.kindApproval": "Goedkeuringen",

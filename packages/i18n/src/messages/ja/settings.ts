@@ -233,6 +233,10 @@ export const messages = {
     "受け取りたい通知の種類をオンにします。すべてのサーバー、エージェント、チャンネルの既定になります。",
   "settings.notificationRules.groupNeedsMe": "エージェントが私を必要とするとき",
   "settings.notificationRules.groupUpdates": "更新",
+  "settings.notificationRules.groupAgents": "エージェント",
+  "settings.notificationRules.onlyMyAgents": "自分のエージェントのみ",
+  "settings.notificationRules.onlyMyAgentsDetail":
+    "ロールが他のメンバーだけに与えたエージェントをミュートします。質問と承認もミュートされます。",
   "settings.notificationRules.kindInput": "質問",
   "settings.notificationRules.kindInputDetail": "エージェントが質問して待っています。",
   "settings.notificationRules.kindApproval": "承認",

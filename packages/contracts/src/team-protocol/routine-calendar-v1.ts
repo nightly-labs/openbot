@@ -80,7 +80,10 @@ export const ROUTINE_CALENDAR_TOO_LARGE = { routines: [], history: [], scheduled
 export const ROUTINE_CALENDAR_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   [
     ROUTINE_CALENDAR_ROUTES.calendar,
-    adminRoute(fields({ from: timestamp, to: timestamp }, { upcomingRunLimit: count }), calendar),
+    adminRoute(
+      fields({ from: timestamp, to: timestamp }, { upcomingRunLimit: count, pausedDayTimeZone: string(64) }),
+      calendar,
+    ),
   ],
 ]);
 
