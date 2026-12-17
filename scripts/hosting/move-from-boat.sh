@@ -305,11 +305,12 @@ lingers() {
 }
 
 home_user_units() {
-  local listed unit path
+  local listed unit active sub path
   listed=$(user_systemctl list-units --type=service,timer,socket,path --state=active,activating,reloading \
     --no-legend --plain) || return 1
-  while read -r unit _; do
+  while read -r unit _ active sub _; do
     [[ $unit =~ $UNIT_NAME ]] || continue
+    [ "$active" != activating ] || [ "$sub" = auto-restart ] || continue
     path=$(user_systemctl show --property=FragmentPath --value -- "$unit" 2>/dev/null) || continue
     if [[ $path == "$USER_HOME"/* ]]; then echo "$unit"; fi
   done <<<"$listed"
