@@ -15,6 +15,7 @@ import { withoutTurnContext } from "./agent/developer-instructions";
 import { secretElicitationField } from "./agent/prompts";
 import { isContextTooSmallFailure, isPiCompactionNoOp } from "./agent/provider-diagnostics";
 import { waitForSuccessfulProcess } from "./agent/provider-status";
+import { refusedSessionFailure } from "./agent/thread-items";
 import { TurnContext } from "./agent/turn-context";
 import {
   type AgentClient,
@@ -331,7 +332,16 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
         : sourceText("error.provider.modelServiceRefused");
     }
     if (message && isContextTooSmallFailure(message)) return this.#contextTooSmall(message);
+    if (message && isPlainRequestRefusal(this.provider, message)) return this.#requestRefused(message);
     return this.#redact(message ?? "Pi model request failed.");
+  }
+
+  #requestRefused(message: string): string {
+    logger.warn("A model service refused a Pi request.", {
+      provider: this.provider,
+      reason: this.#redact(message),
+    });
+    return sourceText("error.provider.modelServiceRefused");
   }
 
   readonly #compactionFailure = Effect.fn("PiAgentClient.compactionFailure")(function* (
@@ -1966,6 +1976,14 @@ function openRouterCreditError(message: string): string {
   if (/\b(?:openrouter_key_limit|key (?:spending |credit )?limit (?:exceeded|reached|exhausted))\b/iu.test(message))
     return sourceText("error.provider.openrouterKeyLimit");
   return sourceText("error.provider.openrouterCreditLimit");
+}
+
+function isPlainRequestRefusal(provider: "pi" | KeyOnlyProviderId, message: string): boolean {
+  return (
+    /^400\b/u.test(message) &&
+    piFailureCause(message) === "invalid_request" &&
+    refusedSessionFailure(provider, message) === null
+  );
 }
 
 function piFailureCause(message: string | null): CauseCode {
