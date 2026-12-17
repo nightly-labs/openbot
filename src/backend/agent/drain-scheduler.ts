@@ -929,9 +929,16 @@ export class DrainScheduler {
         : channelDelivery || ownSession || messagingDelivery
           ? []
           : this.#mailbox.userMessagesToStartWith(delivery.id);
-    const companions = [...replies, ...laterMessages];
-    let batch =
+    const ownBatch =
       planNote !== undefined || delivery.sender.kind === "user" ? [context, ...laterMessages] : [context, ...replies];
+    const readSteers =
+      planNote !== undefined || channelDelivery || ownSession || messagingDelivery
+        ? []
+        : this.#mailbox
+            .readSteersToStartWith(delivery.id)
+            .filter((steer) => !ownBatch.some((item) => item.delivery.id === steer.delivery.id));
+    const companions = [...replies, ...laterMessages, ...readSteers];
+    let batch = [...ownBatch, ...readSteers];
     let confirmedTurnId: string | null = null;
     let transientRoutineId: string | null = null;
     const claimed = this.#deliveryProviders(delivery.recipientAgentId);
@@ -1135,6 +1142,7 @@ export class DrainScheduler {
                 : routineTaskOnce(this.answeredRoutine(item.delivery), item.delivery, routineTasksSent),
               followsUpOwnAnswer,
               repeatsHandledResult: this.#mailbox.answersHandledRequest(item.delivery.id),
+              readInStoppedTurn: resumeAfterUsageLimit?.readInTurn === true,
               taskReport: this.taskReport(item),
               taskReportWaiting: this.taskReportWaiting(item),
               meetingContext: index === openThreadsItem ? meetingContext : undefined,
