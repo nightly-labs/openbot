@@ -35,6 +35,7 @@ import {
   requestWebNotificationPermission,
   showWebAgentNotification,
   showWebChannelNotifications,
+  showWebFollowUpNotification,
   watchWebTabFocus,
   withdrawSettledWebAgentNotifications,
   withdrawWebAgentNotification,
@@ -48,6 +49,7 @@ export function createWebNotificationRouting(options: {
   t: TextValue["t"];
   format: TextValue["format"];
   onOpen: (hostId: string, agentId: string) => void;
+  onOpenFollowUps: (hostId: string) => void;
   onOpenChannel: (hostId: string, channelId: string) => void;
   channelForThread: (hostId: string, threadId: string) => AgentNotificationChannel | null;
   readAgentLevels?: ((hostId: string) => Promise<AgentNotificationLevelsSnapshot>) | undefined;
@@ -133,6 +135,7 @@ export function createWebNotificationRouting(options: {
     void rulesOf(hostId, true);
   }
   function notify(hostId: string, event: AgentEvent, agents: ClientAgentSummary[]): void {
+    if (event.type === "agent-access-changed") return;
     if (event.type === "runtime-snapshot") {
       for (const key of settledRequestKeys(hostId, event.snapshot, waitingRequests)) waitingRequests.delete(key);
       withdrawSettledWebAgentNotifications(hostId, event.snapshot);
@@ -147,6 +150,26 @@ export function createWebNotificationRouting(options: {
     if (teammateTurnCompleted(event)) return;
     const { muted, level } = untrack(() => notifications.state(hostId));
     if (muted) return;
+    if (event.type === "follow-ups-changed") {
+      if (event.alert)
+        void rulesOf(hostId, true).then((rules) => {
+          const current = untrack(() => notifications.state(hostId));
+          if (current.muted) return;
+          if (
+            rules
+              ? !notificationRulesAllow(
+                  rules,
+                  { kind: "workflow", agentId: null, channelId: null },
+                  "computer",
+                  Date.now(),
+                )
+              : current.level !== "all"
+          )
+            return;
+          showWebFollowUpNotification(hostId, options.t, options.onOpenFollowUps);
+        });
+      return;
+    }
     if (event.type === "usage-limit-reached") {
       void rulesOf(hostId).then((rules) => {
         const current = untrack(() => notifications.state(hostId));

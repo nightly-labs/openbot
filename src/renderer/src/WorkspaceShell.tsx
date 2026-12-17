@@ -27,6 +27,7 @@ import { useCustomAgentUsagePolling } from "./features/custom-agents/custom-agen
 import { serverHasDashboard } from "./features/dashboard/dashboard-access";
 import { serverHasEmail } from "./features/email/email-access";
 import { serverHasStorage } from "./features/files/storage-usage";
+import { createDesktopFollowUps } from "./features/follow-ups/desktop-follow-ups";
 import { WorkspaceServerOnboarding } from "./features/onboarding/WorkspaceServerOnboarding";
 import { useRemoteDesktop } from "./features/remote-desktop/remote-desktop-context";
 import { createRoutineTimezonePrompt, desktopRoutineZoneTargets } from "./features/schedule/routine-timezone-prompt";
@@ -78,6 +79,7 @@ export function WorkspaceShell(props: {
   const channels = useChannels();
   const channelOpen = () => channels.state.selectedId !== null;
   const windowPage = useWindowPage();
+  const followUps = createDesktopFollowUps();
   const usage = useUsage();
   useAccountUsagePolling();
   useCustomAgentUsagePolling();
@@ -498,10 +500,10 @@ export function WorkspaceShell(props: {
               </Show>
             </Show>
           }
-          page={<WindowPageView />}
+          page={<WindowPageView onFollowUps={followUps.action()} />}
           after={
             <>
-              <WorkspaceOverlays account={props.account} />
+              <WorkspaceOverlays account={props.account} followUpSettings={followUps.settings()} />
               <Show when={!secondaryWindow}>
                 <ServerUpdateDialogHost hosts={remoteHosts()} />
                 <AgentDockHost />

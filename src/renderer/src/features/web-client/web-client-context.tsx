@@ -113,6 +113,7 @@ import {
 } from "../conversation/conversation-read-state";
 import type { PromptAnswerOptions } from "../conversation/conversation-types";
 import { appendTurnStepLine, type TurnStepLines } from "../conversation/turn-step-lines";
+import { forgetLoadedSchedules, keepLoadedSchedules } from "../schedule/schedule-cache";
 import {
   deleteRemoteWorkspaceFrame,
   deleteRemoteWorkspaceFrames,
@@ -1197,6 +1198,10 @@ export function createWebWorkspace(
           props.accountId,
           hosts.map((host) => host.hostId),
         );
+        keepLoadedSchedules(
+          props.accountId,
+          hosts.map((host) => host.hostId),
+        );
         const earlyHostId = cachedHost?.hostId ?? null;
         const activeGeneration =
           refreshHostId === hostId && (refreshGeneration === generation || refreshHostId === earlyHostId);
@@ -1366,6 +1371,7 @@ export function createWebWorkspace(
       deleteRemoteWorkspaceFrame(props.accountId, hostId);
       void deleteSavedServerPictures(props.accountId, hostId);
       deleteCachedWorkflows(hostId);
+      forgetLoadedSchedules(hostId);
     }
     generation += 1;
     restartCapable = false;

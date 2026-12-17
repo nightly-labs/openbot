@@ -117,6 +117,7 @@ export interface AgentTasksHooks {
   defaultTaskLimit(): number;
   hold(agentId: string, taskId: string): string | null;
   queued(agentId: string): void;
+  messagedTask(agentId: string, threadId: string, deliveryId: string): void;
   reportShown(report: ShownTaskReport): Effect.Effect<void>;
   turnActive(agentId: string, threadId: string): boolean;
   archived(agentId: string, tasks: readonly AgentThreadRecord[]): Effect.Effect<void>;
@@ -719,17 +720,18 @@ export class AgentTasks implements TaskLanes {
         idempotencyKey,
       })
       .pipe(
-        Effect.as(true),
+        Effect.map((receipt) => receipt.deliveries[0]?.id ?? null),
         Effect.catch((failure) =>
           Effect.sync(() => {
             logger.warn("Could not queue a message for a task.", { agentId: caller.agentId, error: failure.cause });
-            return false;
+            return false as const;
           }),
         ),
       );
-    if (!queued) return openBotToolFailure(sourceText("error.backend.taskMessageFailed"));
+    if (queued === false) return openBotToolFailure(sourceText("error.backend.taskMessageFailed"));
     this.#briefedIn(task.taskId, params.turnId);
     this.changed(caller.agentId);
+    if (queued) this.#hooks.messagedTask(caller.agentId, task.threadId, queued);
     this.#hooks.queued(caller.agentId);
     return messagedTaskResult(task, running);
   });
