@@ -1057,6 +1057,20 @@ export class MailboxStore {
     };
   }
 
+  queuedDeliveryPositions(agentId: string): Map<string, number> {
+    const positions = this.#queuedPositions(agentId);
+    if (positions.size === 0) return positions;
+    const executionMessageIds = this.#executionMessageIds();
+    const messages = this.#messagesById();
+    for (const delivery of this.#openDeliveriesOf(agentId))
+      if (
+        positions.has(delivery.id) &&
+        (executionMessageIds.has(delivery.messageId) || !this.#listedMessage(delivery, messages))
+      )
+        positions.delete(delivery.id);
+    return positions;
+  }
+
   listActiveQueues(agentIds: readonly string[], failedTurns: ReadonlyMap<string, string>): QueueSnapshot[] {
     const targets = new Set(agentIds);
     const executionMessageIds = this.#executionMessageIds();

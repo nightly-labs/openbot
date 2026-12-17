@@ -402,6 +402,7 @@ export function SettingsModal(props: SettingsModalProps) {
 
         <Tabs.Content value="voice" class="settings-modal-tab-panel" data-tab="voice">
           <SettingsVoiceTab
+            meetEnabled={props.appInfo?.meetEnabled}
             store={voice}
             selectMount={modalElement}
             codexLiveAccess={props.codexLiveAccess}

@@ -28,6 +28,7 @@ import { AGENT_IMPORT_CAPABILITY } from "./agent-import-v1";
 import { AGENT_IMPORT_V2_CAPABILITY } from "./agent-import-v2";
 import { AGENT_INSTALL_CAPABILITY } from "./agent-install-v1";
 import { AGENT_INSTRUCTIONS_CAPABILITY } from "./agent-instructions-v1";
+import { AGENT_MEET_MODEL_CAPABILITY } from "./agent-meet-model-v1";
 import { AGENT_MEMORIES_CAPABILITY } from "./agent-memories-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "./agent-memory-limit-v1";
 import { AGENT_MEMORY_SOURCE_CAPABILITY } from "./agent-memory-source-v1";
@@ -417,6 +418,8 @@ export const MCP_ACCOUNTS_CAPABILITY = "mcp-accounts-v1";
 export const MCP_MEMBER_ACCESS_CAPABILITY = "mcp-member-access-v1";
 export const TEAM_MEMBER_LEAVE_CAPABILITY = "member-leave-v1";
 export const TEAM_QUEUE_WINDOW_CAPABILITY = "queue-window-v1";
+export const AGENT_MEET_CAPABILITY = "agent-meet-v1";
+export const AGENT_MEET_RECOVERY_CAPABILITY = "agent-meet-recovery-v1";
 export {
   ACP_REGISTRY_CAPABILITY,
   AGENT_ACCESS_CAPABILITY,
@@ -1145,6 +1148,9 @@ const TEAM_CAPABILITY_REGISTRY = [
   [GITHUB_ACCOUNTS_CAPABILITY, V10],
   [SIGN_IN_RELAY_RETURN_CAPABILITY, V10],
   [ROUTINE_CARDS_CAPABILITY, V10],
+  [AGENT_MEET_CAPABILITY, V10],
+  [AGENT_MEET_RECOVERY_CAPABILITY, V10],
+  [AGENT_MEET_MODEL_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

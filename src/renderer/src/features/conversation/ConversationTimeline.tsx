@@ -38,6 +38,7 @@ import {
   groupedMessageIds,
 } from "@openbot/ui/features/conversation/chat-grouping";
 import { type MessageImageFile, markdownPlainText } from "@openbot/ui/features/conversation/MarkdownMessageText";
+import { MeetTranscript } from "@openbot/ui/features/conversation/MeetTranscript";
 import { ReplyReturnButton, ScrollToLatestButton } from "@openbot/ui/features/conversation/MessageNavigation";
 import {
   DeleteMessageDialog,
@@ -193,6 +194,7 @@ export function ConversationTimeline() {
     messageVirtualizer,
     newMessageCount,
     timelineMessages,
+    openMeetTranscript,
     toggleRoutineRun,
     toggleAgentMessage,
     updateAnswers,
@@ -1430,7 +1432,8 @@ export function ConversationTimeline() {
                     </div>
                   );
                 }
-                if (untrack(() => initialMessage.kind === "subagents")) {
+                if (untrack(() => initialMessage.kind === "subagents" || initialMessage.meetTranscript)) {
+                  const transcript = () => message()?.meetTranscript ?? initialMessage.meetTranscript;
                   const subagents = () => message()?.subagents ?? initialMessage.subagents;
                   return (
                     <div
@@ -1465,8 +1468,20 @@ export function ConversationTimeline() {
                       <ChatRowBoundary>
                         <article
                           data-chat-search-message={message()?.id}
+                          data-chat-search-group={groupedMessageIds(message())}
                           class={{ "message-entry-animated": animateEntrance }}
                         >
+                          <Show when={transcript()}>
+                            {(call) => (
+                              <MeetTranscript
+                                call={call()}
+                                time={initialMessage.time}
+                                onOpen={() =>
+                                  openMeetTranscript(transcript()?.id ?? initialMessage.id, initialMessage.createdAt)
+                                }
+                              />
+                            )}
+                          </Show>
                           <Show when={subagents()}>
                             {(current) => (
                               <SubagentGroup

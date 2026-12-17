@@ -73,6 +73,7 @@ export function groupRoutineCards(
 }
 
 export function groupedMessageIds(message: AgentMessage | undefined): string | undefined {
+  if (message?.meetTranscript) return message.meetTranscript.ids.join(" ");
   const marker = message?.actionMarker;
   if (marker?.kind === "agent-message-group") return marker.messages.map((entry) => entry.id).join(" ");
   if (marker?.kind === "routine-run-group" || marker?.kind === "routine-run-cards")

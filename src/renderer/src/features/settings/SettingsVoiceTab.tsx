@@ -12,6 +12,7 @@ import {
   isVoiceModelId,
   isVoiceTurnPause,
   isXaiSpeechVoice,
+  LOCAL_SERVER_ID,
   modelLanguage,
   SPEECH_MODEL,
   SPEECH_MODEL_ID,
@@ -59,6 +60,7 @@ import { createMemo, createSignal, createStore, Show } from "solid-js";
 import { setVoiceTalkKey, useVoiceTalkKey } from "../conversation/voice-talk-key";
 import type { CodexLiveAccess } from "../speech/codex-live-access";
 import { type LiveVoiceAccountChoice, LiveVoiceAccountRow } from "./LiveVoiceAccountRow";
+import { MeetModelSetting } from "./MeetModelSetting";
 import { SpeechSettingsRows } from "./SpeechSettingsRows";
 import type { SettingsVoiceStore } from "./settings-voice-store";
 import { VoiceLanguagesDialog } from "./VoiceLanguagesDialog";
@@ -217,6 +219,7 @@ function VoicePauseControl(props: {
 }
 
 interface SettingsVoiceTabProps {
+  meetEnabled?: boolean | undefined;
   store: SettingsVoiceStore;
   selectMount: HTMLElement | undefined;
   codexLiveAccess?: CodexLiveAccess | undefined;
@@ -580,6 +583,10 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
           </Show>
         </ItemGroup>
       </SettingsSection>
+
+      <Show when={props.meetEnabled}>
+        <MeetModelSetting serverId={LOCAL_SERVER_ID} callId={null} mount={props.selectMount} store={props.store} />
+      </Show>
 
       <SettingsSection title={t("settings.voice.speech.section")}>
         <ItemGroup class="settings-modal-card">

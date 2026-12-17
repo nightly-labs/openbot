@@ -380,6 +380,7 @@ const fakeAgents: TeamApiAgents = {
   listWorkspaceDirectory: unused("listWorkspaceDirectory"),
   sendMessage: unused("sendMessage"),
   listQueue: unused("listQueue"),
+  queuedDeliveryPositions: unused("queuedDeliveryPositions"),
   listActiveQueues: unused("listActiveQueues"),
   acknowledgeFailedTurn: unused("acknowledgeFailedTurn"),
   setMessageReaction: unused("setMessageReaction"),

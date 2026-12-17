@@ -262,6 +262,13 @@ const NEWER_SHOWN_COUNT_SQL = `SELECT COUNT(*) AS newer_count FROM projection_ch
 const CHANNEL_CHANGE_SEQUENCE_SQL =
   "SELECT MAX(sequence) AS sequence FROM sync_message_changes WHERE scope = 'channel' AND owner_id = ?";
 
+export const CHANNEL_MESSAGES_OF_TURNS_SQL = `SELECT m.message_json
+  FROM (SELECT DISTINCT value FROM json_each(?)) AS turns
+  CROSS JOIN projection_channel_messages AS m
+    ON m.channel_id = ? AND json_extract(m.message_json, '$.message.turnId') = turns.value
+  WHERE m.sequence > ? AND ${SHOWN_MESSAGE_SQL.replaceAll("message_json", "m.message_json")}
+  ORDER BY m.sequence, m.message_id`;
+
 export class ChannelStore {
   readonly #completedMessageChanges = new Map<string, number>();
   readonly #shownExtents = new Map<string, ShownExtent>();
@@ -542,6 +549,21 @@ export class ChannelStore {
       "sequence > ? AND EXISTS (SELECT 1 FROM json_each(?) WHERE instr(message_json, value) > 0)",
       [channelId, afterSequence, JSON.stringify(values.map(verbatimJsonPart))],
     );
+  }
+
+  messagesOfTurns(channelId: string, afterSequence: number, turnIds: readonly string[]): ChannelMessage[] {
+    if (!turnIds.length) return [];
+    return databaseRows(
+      cachedStatement(this.database.connection, CHANNEL_MESSAGES_OF_TURNS_SQL).all(
+        JSON.stringify(turnIds),
+        channelId,
+        afterSequence,
+      ),
+    ).map((row) => {
+      const value = JSON.parse(requiredStringColumn(row, "message_json"));
+      if (!isChannelMessage(value)) throw new Error("Invalid stored channel message.");
+      return value;
+    });
   }
 
   #messagesWhere(condition: string, parameters: readonly (string | number)[]): ChannelMessage[] {
