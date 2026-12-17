@@ -355,6 +355,7 @@ export function createConversationViewScope(props: ConversationProps) {
     removeSplitPane,
     moveSidePanelPane,
     panelSubagentId,
+    openMeetTranscript,
     openSubagentPanel,
     panelThreadId,
     openPanelThread,
@@ -1051,7 +1052,7 @@ export function createConversationViewScope(props: ConversationProps) {
   const scroll = createScrollStore({
     props,
     drawLatestFirst: () => !chatSearchOpen(),
-    keepsLoadedRows: () => composer.replyTarget() !== undefined,
+    keepsLoadedRows: () => composer.replyTarget() !== undefined || paneShown("transcript"),
     markingRead,
     setMarkingRead,
     setComposerError: setScopedComposerError,
@@ -1094,6 +1095,13 @@ export function createConversationViewScope(props: ConversationProps) {
     jumpToUnreadMessages,
     jumpToLatestMessage,
   } = scroll;
+  const selectedMeet = createMemo(() => {
+    const id = sidePanel().transcript?.id;
+    const rows = timelineMessages();
+    if (!id) return rows.findLast((row) => row.meetTranscript)?.meetTranscript;
+    const index = timelineIndexById().get(id);
+    return index === undefined ? undefined : rows[index]?.meetTranscript;
+  });
   const replyJump = createReplyJumpStore({
     props,
     scrollElement: () => scrollElement,
@@ -3233,6 +3241,8 @@ export function createConversationViewScope(props: ConversationProps) {
     sidePanelMaximized,
     setSidePanelMaximized,
     openSidePanelPane,
+    selectedMeet,
+    openMeetTranscript,
     toggleSidePanel,
     focusComposer,
     closeSidePanelPane,

@@ -21,7 +21,13 @@ import {
 import { currentText } from "@openbot/ui/text";
 import type { VirtualItem } from "@tanstack/virtual-core";
 import { createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
-import { groupAgentMessageMarkers, markOpenAgentMessages, teammateTurnAnswers } from "../agent-message-timeline";
+import {
+  groupAgentMessageMarkers,
+  groupMeetTranscripts,
+  isMeetSpeech,
+  markOpenAgentMessages,
+  teammateTurnAnswers,
+} from "../agent-message-timeline";
 import type { ConversationProps, ConversationTarget } from "../conversation-types";
 import { summarizeHostedSiteMessages } from "../hosted-site-timeline";
 import {
@@ -97,14 +103,15 @@ export function createScrollStore(deps: ScrollStoreDeps) {
   let talliedConversationIdentity: string | undefined;
 
   const [openRoutineRuns, setOpenRoutineRuns] = createSignal<RoutineRunOpenState>(new Map());
+  const chatMessages = createMemo(() => groupMeetTranscripts(deps.props.messages));
   const answeredTurns = createMemo(
-    () => new Set(deps.props.messages.flatMap((message) => (isTurnAnswer(message) ? [message.turnId] : []))),
+    () => new Set(chatMessages().flatMap((message) => (isTurnAnswer(message) ? [message.turnId] : []))),
   );
   const thinkingRowHiddenTurns = createMemo(
     () =>
       new Set([
         ...answeredTurns(),
-        ...deps.props.messages.flatMap((message) =>
+        ...chatMessages().flatMap((message) =>
           message.kind === "memory-changes" || silentAgentAnswer(message) ? [message.turnId] : [],
         ),
         deps.props.activeTurnId ?? undefined,
@@ -114,7 +121,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
   const channelAnswerTimes = createMemo(() => {
     const times = new Map<string, string>();
     if (!deps.props.channel) return times;
-    for (const message of deps.props.messages)
+    for (const message of chatMessages())
       if (
         message.turnId &&
         message.createdAt &&
@@ -125,7 +132,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
         times.set(message.turnId, message.createdAt);
     return times;
   });
-  const answerTexts = createMemo(() => turnAnswers(deps.props.messages));
+  const answerTexts = createMemo(() => turnAnswers(chatMessages()));
   const progressRows = (thinking: AgentMessage, shownItem: NarrationItemFilter): AgentMessage[] => {
     const channel = deps.props.channel;
     if (!channel) return narrationRows(thinking, deps.props.agent?.provider, shownItem, answerTexts());
@@ -146,14 +153,14 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     deps.props.channel
       ? heldWhileWritten(message) && message.senderAgentId !== undefined && channelWriters().has(message.senderAgentId)
       : turnHeld(message);
-  const updateAnswers = createMemo(() => teammateTurnAnswers(deps.props.messages));
+  const updateAnswers = createMemo(() => teammateTurnAnswers(chatMessages()));
   const foldedAnswerIds = createMemo(
     () => new Set([...updateAnswers().values()].flatMap((answers) => answers.map((answer) => answer.id))),
   );
   const shownMessages = createMemo(() => {
     const progressUpdates = deps.props.responseStyle === "natural";
     const turnRowsList: AgentMessage[][] = [];
-    const listed = deps.props.messages.flatMap((message) => {
+    const listed = chatMessages().flatMap((message) => {
       if (message.kind === "thinking") {
         const rows = progressRows(message, progressUpdates ? progressOrVisualUpdate : visualUpdate);
         const showsSteps =
@@ -172,10 +179,10 @@ export function createScrollStore(deps: ScrollStoreDeps) {
       : placeUpdatesAfterSteers(listed, turnRowsList);
     const complete = progressUpdates ? shown.filter((message) => !held(message)) : shown;
     return summarizeHostedSiteMessages(
-      withQuestionContext(complete, deps.props.messages, deps.props.prompt?.turnId, turnQuestionContext),
+      withQuestionContext(complete, chatMessages(), deps.props.prompt?.turnId, turnQuestionContext),
     );
   });
-  const routineRunTurns = createMemo(() => routineRunTurnMessages(deps.props.messages, shownMessages()));
+  const routineRunTurns = createMemo(() => routineRunTurnMessages(chatMessages(), shownMessages()));
   const userRowSeenAt = new Map<string, number>();
   let waitingQuestion:
     | { key: string; owner: string; turnId: string; requestId: string; at: number; closedAt: number | undefined }
@@ -296,9 +303,12 @@ export function createScrollStore(deps: ScrollStoreDeps) {
   });
   const unreadBoundaryMessageId = createMemo(() => {
     const firstUnreadMessageId = visitUnread().messageId;
+    if (!firstUnreadMessageId) return firstUnreadMessageId;
     const start = deps.props.messages.findIndex((message) => message.id === firstUnreadMessageId);
     if (start < 0) return firstUnreadMessageId;
     const drawn = new Set(drawnMessages().map((message) => message.id));
+    const meeting = drawnMessages().find((row) => row.meetTranscript?.ids.includes(firstUnreadMessageId));
+    if (meeting) return meeting.id;
     return deps.props.messages.slice(start).find((message) => drawn.has(message.id))?.id ?? null;
   });
   const timelineMessages = createMemo(() => {
@@ -324,17 +334,21 @@ export function createScrollStore(deps: ScrollStoreDeps) {
       boundary < 0 ? group(messages) : [...group(messages.slice(0, boundary)), ...group(messages.slice(boundary))];
     return expandRoutineRunGroups(rows, messages, routineRunTurns(), openRoutineRuns());
   });
-  const rowKey = (message: AgentMessage): string => deps.handedOverRowKeys().get(message.id) ?? message.id;
+  const rowKey = (message: AgentMessage): string =>
+    message.meetTranscript ? message.id : (deps.handedOverRowKeys().get(message.id) ?? message.id);
   const timelineIndexById = createMemo(() => {
     const indexes = new Map<VirtualItem["key"], number>();
     timelineMessages().forEach((message, index) => {
       indexes.set(message.id, index);
+      for (const id of message.meetTranscript?.ids ?? []) indexes.set(id, index);
       indexes.set(rowKey(message), index);
     });
     return indexes;
   });
   const timelineRows = createMemo(() =>
-    deps.props.messages.map((message) => ({ id: message.id, countable: countableTimelineMessage(message) })),
+    chatMessages()
+      .filter((message) => !message.meetTranscript && message.itemType !== "call-status")
+      .map((message) => ({ id: message.id, countable: countableTimelineMessage(message) })),
   );
 
   function clearNewMessages(): void {
@@ -448,7 +462,8 @@ export function createScrollStore(deps: ScrollStoreDeps) {
       !deps.props.activeTurnId &&
       !deps.props.loadingOlder &&
       !deps.props.discontinuous &&
-      !deps.keepsLoadedRows()
+      !deps.keepsLoadedRows() &&
+      !deps.props.messages.slice(-50).some(isMeetSpeech)
         ? latestScrollAt()
         : null,
     (scrolledAt) => {

@@ -3,6 +3,7 @@ import {
   Archive,
   ArrowDown,
   ArrowUp,
+  AudioLines,
   Badge,
   Button,
   buttonVariants,
@@ -94,6 +95,7 @@ const SIDE_PANEL_PANES = {
     label: "conversation.sidePanel.pane.question",
     icon: () => <MessageCircleQuestionMark aria-hidden="true" />,
   },
+  transcript: { label: "chat.meet.transcript", icon: () => <AudioLines aria-hidden="true" /> },
   subagent: { label: "conversation.sidePanel.pane.subagent", icon: () => <Workflow aria-hidden="true" /> },
 } as const satisfies Record<string, { label: AppTextKey; icon: () => JSX.Element }>;
 
@@ -563,7 +565,7 @@ export function SidePanelHeader(props: SidePanelHeaderProps) {
                   {(archive) => (
                     <ContextMenu.Item
                       class="side-panel-menu-item"
-                      disabled={threadBusy(thread().status)}
+                      disabled={threadBusy(thread())}
                       onSelect={() => archive()(thread().id)}
                     >
                       <Archive aria-hidden="true" />
@@ -575,7 +577,7 @@ export function SidePanelHeader(props: SidePanelHeaderProps) {
                   {(remove) => (
                     <ContextMenu.Item
                       class="side-panel-menu-item ui-action-menu-danger"
-                      disabled={threadBusy(thread().status) || thread().status.kind === "queued"}
+                      disabled={threadBusy(thread()) || thread().status.kind === "queued"}
                       onSelect={() => remove()(thread().id)}
                     >
                       <Trash2 aria-hidden="true" />

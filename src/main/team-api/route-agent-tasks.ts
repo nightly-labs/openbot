@@ -10,6 +10,7 @@ import {
 import { type DynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { AGENT_TASKS_CAPABILITY, AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
 import { AGENT_THREAD_NAMING_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-naming-v1";
+import { AGENT_MEET_RECOVERY_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import { QUEUE_HOLD_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/queue-hold-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { runCauseEffect } from "../../backend/effect-boundary";
@@ -26,10 +27,16 @@ import {
 } from "./request-helpers";
 
 export function agentTaskWire(task: AgentTask, capabilities: ReadonlySet<string>): AgentTask {
-  const { naming, ...rest } = task;
+  const { naming, liveMeeting, ...rest } = task;
   const held = task.hold === "sign-in" && !capabilities.has(QUEUE_HOLD_SIGN_IN_CAPABILITY);
   const named = naming === true && capabilities.has(AGENT_THREAD_NAMING_CAPABILITY);
-  return { ...rest, ...(held ? { hold: "agent-busy" } : {}), ...(named ? { naming } : {}) };
+  const meeting = liveMeeting === true && capabilities.has(AGENT_MEET_RECOVERY_CAPABILITY);
+  return {
+    ...rest,
+    ...(held ? { hold: "agent-busy" } : {}),
+    ...(named ? { naming } : {}),
+    ...(meeting ? { liveMeeting } : {}),
+  };
 }
 
 export function agentTasksWireSnapshot(

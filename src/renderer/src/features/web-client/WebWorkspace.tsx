@@ -181,6 +181,7 @@ import {
   getStorageUsage,
   listHostBackgroundProcesses,
   listHostedSites,
+  meetModelSettings,
   requestHostRestart,
   setHostAgentAccess,
   setHostAgentMemoryLimit,
@@ -4415,7 +4416,15 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         providers={providerSettings()}
                         hostUpdate={{ calls: hostUpdateCalls, earlyAccess: hostUpdateEarlyAccess() }}
                         hostTimezone={{ calls: hostTimezoneCalls }}
-                        hostVoiceModel={{ calls: hostVoiceModelCalls }}
+                        hostVoiceModel={{
+                          calls: hostVoiceModelCalls,
+                          meetModelSettings: (input, serverId) =>
+                            runTeamEffect(
+                              meetModelSettings(hostRequest(serverId), input).pipe(
+                                Effect.mapError((error) => error.cause),
+                              ),
+                            ),
+                        }}
                         geminiLiveKey={{ calls: geminiLiveKeyCalls }}
                         hostSignalHome={{ calls: hostSignalHomeCalls }}
                         hostTurnLimits={{

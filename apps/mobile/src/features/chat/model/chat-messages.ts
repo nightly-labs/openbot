@@ -64,6 +64,7 @@ import {
 import type { ConversationUiBlock } from "@openbot/contracts/ui-blocks";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
+import { appendMeetMessage, type MeetTranscript } from "@openbot/team-client/meet-transcript";
 import { MOBILE_PLUGINS } from "../../marketplace/model/plugin-catalog.generated";
 import { isMobileConnectorId } from "../../servers/model/connectors";
 import { thinkingRowId } from "./turn-thinking";
@@ -91,6 +92,7 @@ interface RoutineQuietAnswer {
 }
 
 export type ChatMessage =
+  | { id: string; kind: "meet"; call: MeetTranscript<ConversationMessage>; createdAt: string }
   | {
       id: string;
       kind: "channel-routing";
@@ -761,7 +763,18 @@ export function projectChatMessages(
       plan: message.itemType === CONVERSATION_PLAN_ITEM_TYPE,
     })),
   );
+  let meeting: MeetTranscript<ConversationMessage> | undefined;
   for (const message of sorted) {
+    if (message.author === "system") {
+      const next = appendMeetMessage(meeting, message, message.text);
+      if (next) {
+        if (next !== meeting) {
+          meeting = next;
+          result.push({ id: message.id, kind: "meet", call: next, createdAt: message.createdAt });
+        }
+        continue;
+      }
+    }
     const routine = projectRoutineMarker(message, latestRuns, quietAnswers);
     if (routine) result.push(routine);
     if (message.routine) continue;
@@ -1170,6 +1183,7 @@ export type ChatMarkerGroup = ExchangeGroup | RoutineRunGroup | ActivityGroup;
 type ChatRow = ChatMessage | ChatMarkerGroup;
 
 function rowMarkers(row: ChatRow): readonly { id: string }[] {
+  if (row.kind === "meet") return row.call.ids.map((id) => ({ id }));
   if (row.kind === "activity-group") return row.items.flatMap(rowMarkers);
   return row.kind === "exchange-group" ? row.exchanges : row.kind === "routine-run-group" ? row.runs : [row];
 }

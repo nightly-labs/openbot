@@ -143,6 +143,7 @@ export function conversationThreads(input: ConversationThreadsInput): Conversati
     },
     open,
     tasks: list,
+    onOpenArchived: (taskId, selected) => tabs.openArchived(agentId, taskId, selected),
     limit: snapshot?.limit ?? 1,
     running: list.filter(isAgentTaskActive).length,
     conversation: open ? tasks.conversation(open.id) : undefined,

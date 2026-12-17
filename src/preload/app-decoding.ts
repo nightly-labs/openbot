@@ -200,6 +200,7 @@ export function decodeAppInfo(value: unknown): AppInfo {
     analyticsCaptureUrl,
     analyticsInstallId,
     softwareRendering,
+    meetEnabled,
     hourCycle,
     aboveAppsSupport,
     dynamicIslandUnavailable,
@@ -210,6 +211,7 @@ export function decodeAppInfo(value: unknown): AppInfo {
     throw new Error("Invalid analytics capture URL.");
   if (analyticsInstallId !== undefined && !isString(analyticsInstallId))
     throw new Error("Invalid analytics install ID.");
+  if (meetEnabled !== undefined && !isBoolean(meetEnabled)) throw new Error("Invalid Meet availability.");
   if (softwareRendering !== undefined && !isBoolean(softwareRendering))
     throw new Error("Invalid software rendering flag.");
   if (hourCycle !== undefined && !isOneOf(["h12", "h23"] as const, hourCycle)) throw new Error("Invalid hour cycle.");
@@ -227,6 +229,7 @@ export function decodeAppInfo(value: unknown): AppInfo {
     variant,
     ...(analyticsCaptureUrl === undefined ? {} : { analyticsCaptureUrl }),
     ...(analyticsInstallId === undefined ? {} : { analyticsInstallId }),
+    ...(meetEnabled === undefined ? {} : { meetEnabled }),
     ...(softwareRendering === undefined ? {} : { softwareRendering }),
     ...(hourCycle === undefined ? {} : { hourCycle }),
     ...(aboveAppsSupport === undefined ? {} : { aboveAppsSupport }),

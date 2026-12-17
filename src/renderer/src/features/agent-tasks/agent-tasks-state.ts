@@ -263,10 +263,13 @@ export function createAgentTasks(options: AgentTasksOptions) {
     return { ...pages, tasks: tasks.map((task) => ({ ...task })) };
   }
 
-  function loadArchivedPage(agentId: string): void {
+  const archiveLoads = new Map<string, Promise<boolean>>();
+  function loadArchivedPage(agentId: string): Promise<boolean> {
+    const loading = archiveLoads.get(agentId);
+    if (loading) return loading;
     const list = port().listArchivedTasks;
     const snapshot = state.snapshots[agentId];
-    if (!list || !snapshot || state.archived[agentId]?.loading) return;
+    if (!list || !snapshot) return Promise.resolve(false);
     const last = state.archived[agentId]?.tasks.at(-1) ?? snapshot.tasks.findLast((task) => task.state === "closed");
     const before: ArchivedAgentTasksCursor | null = last
       ? { updatedAt: last.updatedAt, threadId: last.threadId }
@@ -283,29 +286,40 @@ export function createAgentTasks(options: AgentTasksOptions) {
         current.archived[agentId] = change(current.archived[agentId] ?? { tasks: [], hasMore: true, loading: false });
       });
     };
-    list({ agentId, before })
-      .then((page) =>
+    const load = list({ agentId, before })
+      .then((page) => {
+        if (!scopeIsCurrent() || archivedRequests.get(agentId) !== request) return false;
         settle((pages) => {
           const seen = new Set([
             ...(state.snapshots[agentId]?.tasks ?? []).map((task) => task.id),
             ...pages.tasks.map((task) => task.id),
           ]);
+          const added = page.tasks.filter((task) => !seen.has(task.id));
+          const oldest = added.at(-1);
           return {
-            tasks: [...pages.tasks, ...page.tasks.filter((task) => !seen.has(task.id))],
-            hasMore: page.hasMore,
+            tasks: [...pages.tasks, ...added],
+            hasMore: page.hasMore && !!oldest && (!last || listedBefore(last, oldest)),
             loading: false,
           };
-        }),
-      )
+        });
+        return true;
+      })
       .catch((error) => {
         settle((pages) => ({ ...pages, loading: false }));
-        if (!scopeIsCurrent() || archivedRequests.get(agentId) !== request) return;
+        if (!scopeIsCurrent() || archivedRequests.get(agentId) !== request) return false;
         const { t, errorMessage } = currentText();
         actionToast.error(errorMessage(error, t("conversation.threads.error.load")));
+        return false;
+      })
+      .finally(() => {
+        if (archiveLoads.get(agentId) === load) archiveLoads.delete(agentId);
       });
+    archiveLoads.set(agentId, load);
+    return load;
   }
 
   function dropArchivedPages(agentId: string): void {
+    archiveLoads.delete(agentId);
     if (!untrack(() => state.archived[agentId])) return;
     archivedRequests.set(agentId, (archivedRequests.get(agentId) ?? 0) + 1);
     setState((current) => {

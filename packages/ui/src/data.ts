@@ -37,6 +37,7 @@ import type {
   VideoGenerationInfo,
 } from "@openbot/contracts/ipc";
 import type { ConversationUiBlock } from "@openbot/contracts/ui-blocks";
+import type { MeetTranscript } from "@openbot/team-client/meet-transcript";
 
 export type MessageKind =
   | "text"
@@ -225,7 +226,11 @@ export interface MessageReactionSummary {
   overflowCount?: number;
 }
 
+export type MeetTranscriptModel = MeetTranscript<AgentMessage>;
+
 export interface AgentMessage {
+  meetTranscript?: MeetTranscriptModel;
+  meetSpeaker?: string;
   id: string;
   turnId?: string | undefined;
   author: "you" | "agent";

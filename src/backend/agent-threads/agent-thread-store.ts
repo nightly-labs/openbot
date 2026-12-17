@@ -18,6 +18,7 @@ import {
   optionalStringColumn,
   requiredStringColumn,
 } from "../database/database-rows";
+import { withTransaction } from "../database/sqlite-transaction";
 import { cachedStatement } from "../database/statement-cache";
 import { refreshThreadOrder } from "../database/thread-message-order";
 import type { OpenBotDatabase } from "../openbot-database";
@@ -73,6 +74,7 @@ export interface AgentThreadInput {
   titleSource: Exclude<AgentThreadTitleSource, "user">;
   routineId?: string;
   workflowId?: string;
+  archived?: boolean;
 }
 
 const SELECT_THREAD = "SELECT *, COALESCE(legacy_task_id, thread_id) AS task_id FROM projection_agent_threads";
@@ -403,7 +405,7 @@ export class AgentThreadStore {
           `INSERT INTO projection_agent_threads
              (thread_id, agent_id, legacy_task_id, origin, title, title_source, outcome, error, created_at,
               updated_at, archived_at, last_event_sequence, routine_id, workflow_id)
-           VALUES (?, ?, NULL, ?, ?, ?, NULL, NULL, ?, ?, NULL, ?, ?, ?)`,
+           VALUES (?, ?, NULL, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?)`,
         ).run(
           threadId,
           input.agentId,
@@ -412,6 +414,7 @@ export class AgentThreadStore {
           input.titleSource,
           now,
           now,
+          input.archived ? now : null,
           sequence,
           input.routineId ?? null,
           input.workflowId ?? null,
@@ -482,6 +485,41 @@ export class AgentThreadStore {
     this.#database.connection
       .prepare(`UPDATE projection_agent_threads SET updated_at = ? WHERE ${BY_TASK_ID}`)
       .run(new Date().toISOString(), taskId, taskId);
+  }
+
+  deferArchive(threadId: string): void {
+    this.#database.dispatch(
+      `agent-thread-archive:${threadId}`,
+      [
+        {
+          aggregateType: "agent-thread-archive",
+          aggregateId: threadId,
+          eventType: "agent-thread.archive-pending",
+          payload: {},
+        },
+      ],
+      () => null,
+    );
+  }
+
+  pendingArchives(): AgentThreadRecord[] {
+    return databaseRows(
+      this.#database.connection
+        .prepare(
+          `${SELECT_THREAD} WHERE archived_at IS NULL AND thread_id IN (
+             SELECT aggregate_id FROM orchestration_events WHERE aggregate_type = 'agent-thread-archive'
+           )`,
+        )
+        .all(),
+    ).map(decodeThread);
+  }
+
+  finishDeferredArchive(task: AgentThreadRecord): void {
+    const db = this.#database.connection;
+    withTransaction(db, () => {
+      this.close(task.taskId);
+      deleteAggregateHistory(db, "agent-thread-archive", [task.threadId]);
+    });
   }
 
   close(taskId: string): void {
@@ -570,6 +608,11 @@ const BY_TASK_ID = "(legacy_task_id = ? OR (legacy_task_id IS NULL AND thread_id
 type Connection = OpenBotDatabase["connection"];
 
 function deleteThreadRows(db: Connection, threads: readonly AgentThreadRecord[]): void {
+  deleteAggregateHistory(
+    db,
+    "agent-thread-archive",
+    threads.map((thread) => thread.threadId),
+  );
   deleteAggregateHistory(
     db,
     "agent-task",

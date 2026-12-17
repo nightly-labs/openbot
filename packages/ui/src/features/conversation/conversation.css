@@ -16,6 +16,7 @@
 @import "./styles/backup-models.css";
 @import "./styles/task-list.css";
 @import "./styles/subagents.css";
+@import "./styles/meet-transcript.css";
 @import "./styles/awaiting-replies.css";
 @import "./styles/open-waits.css";
 @import "./styles/pinned-messages.css";

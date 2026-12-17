@@ -242,9 +242,12 @@ function AgentTaskChat({
   });
   const isFocused = useIsFocused();
   const foregroundVisit = useAppForeground();
+  const task = list.data?.tasks.find((item) => item.id === taskId);
+  const outsideList = !task && !isDraft && (list.data?.tasks.length ?? 0) >= INPUT_LIMITS.agentTasks;
   const conversationKey = queryKeys.agentTaskConversation(queryScope, serverId, taskId);
   const conversation = useQuery({
     queryKey: conversationKey,
+    refetchOnMount: outsideList ? "always" : true,
     enabled: enabled && !isDraft,
     retry: false,
     queryFn: () =>
@@ -258,7 +261,6 @@ function AgentTaskChat({
   useEffect(() => {
     if (enabled && keptConversation && !conversation.isFetching) setOpeningRefreshDone(true);
   }, [enabled, keptConversation, conversation.isFetching]);
-  const task = list.data?.tasks.find((item) => item.id === taskId);
   const older = useThreadOlderMessages({
     serverId,
     agentId,
@@ -501,7 +503,11 @@ function AgentTaskChat({
   useEffect(() => {
     if (shownWithoutFocus) setUnreadOpening("done");
   }, [shownWithoutFocus]);
-  const closed = task?.state === "closed";
+  const olderArchive =
+    outsideList &&
+    enabled &&
+    (conversation.isFetching || (conversation.isSuccess && conversation.data.agentId === agentId));
+  const closed = task?.state === "closed" || olderArchive;
   const canSend = online && !closed && (!isDraft || enabled);
   const messageDelete = useMessageDelete(serverId, { kind: "agent", agentId, taskId });
   const removeMessage = messageDelete.deleteMessage;
@@ -733,7 +739,7 @@ function AgentTaskChat({
     };
   }, [task, t, browserShown, pinsEnabled, isDraft, threadMenuActions, runThreadAction, agentId, serverId, taskId]);
 
-  if (!task && !isDraft) {
+  if (!task && !isDraft && !olderArchive) {
     if (list.isError)
       return <TaskLoadFailed error={list.error} retrying={list.isFetching} onRetry={() => void list.refetch()} />;
     if (!enabled || list.data)
@@ -751,7 +757,11 @@ function AgentTaskChat({
         <ChatHeader
           target={target}
           kicker={target.name}
-          title={isDraft ? t("mobile.chat.threads.new") : (task?.title ?? "")}
+          title={
+            isDraft
+              ? t("mobile.chat.threads.new")
+              : (task?.title ?? (olderArchive ? t("mobile.server.threads.section.closed") : ""))
+          }
           threadMenu={threadMenu}
           actionsMenu={actionsMenu}
           fallbackBackground={fieldBackground}

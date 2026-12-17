@@ -235,6 +235,8 @@ type TeamApiAgentMethods = Pick<
 >;
 
 export type TeamApiAgents = TeamApiAgentMethods & {
+  readonly meetEnabled?: boolean;
+  readonly meetModelSettings?: AgentService["meetModelSettings"];
   on: (event: "event", listener: (event: AgentEvent, memberId?: string) => void) => void;
   off: (event: "event", listener: (event: AgentEvent, memberId?: string) => void) => void;
 };

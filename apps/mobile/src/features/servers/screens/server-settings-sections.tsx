@@ -8,6 +8,7 @@ import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { confirmOwner } from "@/features/app-lock/model/app-lock";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
 import { hostedServerCalls } from "@/features/servers/api/hosted-servers";
+import { MeetModelMenu } from "@/features/servers/components/meet-model-menu";
 import { ServerAgentDefaultsSections } from "@/features/servers/components/server-agent-defaults-sections";
 import {
   ServerBrowsingMemoryRow,
@@ -306,6 +307,7 @@ export function permitsAgentSettings(checks: ServerChecks, serverId: string): bo
     checks.canManageRemoteChatContent(serverId) ||
     checks.canManageMediaApprovalCredits(serverId) ||
     checks.canManageServerVoiceModel(serverId) ||
+    checks.canManageMeetModel(serverId) ||
     checks.canManageAgentDefaults(serverId)
   );
 }
@@ -429,6 +431,7 @@ export function ServerAgentsSection({ serverId }: { serverId: string }) {
         const [first] = shown;
         return first ? <SettingsSection key={first.key}>{shown}</SettingsSection> : null;
       })}
+      <MeetModelMenu serverId={serverId} callId={null} />
       <ServerAgentDefaultsSections serverId={serverId} />
     </>
   );

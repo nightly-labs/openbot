@@ -91,6 +91,7 @@ import {
   AGENT_INSTRUCTIONS_CAPABILITY,
   AGENT_INSTRUCTIONS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-instructions-v1";
+import { AGENT_MEET_MODEL_CAPABILITY } from "@openbot/contracts/team-protocol/agent-meet-model-v1";
 import { AGENT_MEMORIES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memories-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
 import {
@@ -364,6 +365,7 @@ import {
   listProviderAccountsWithModels,
   listRoutineResultOptions,
   listSharedTables,
+  meetModelSettings,
   messagingConnectorAddOrchestrator,
   messagingConnectorComplete,
   messagingConnectorConnect,
@@ -659,6 +661,7 @@ type HostRequestActions = Pick<
   | "loadServerAgentLimit"
   | "setServerAgentLimit"
   | "loadServerVoiceModel"
+  | "meetModelSettings"
   | "changeServerVoiceModel"
   | "loadServerSignalHome"
   | "setServerSignalHome"
@@ -1128,6 +1131,13 @@ export function createHostRequestActions({
     setServerTurnLimits: async (input, serverId) => runTeamRequest(setHostTurnLimits(turnLimitsAdmin(serverId), input)),
     loadServerAgentLimit: async (serverId) => runTeamRequest(getHostAgentLimit(agentLimitAdmin(serverId))),
     setServerAgentLimit: async (input, serverId) => runTeamRequest(setHostAgentLimit(agentLimitAdmin(serverId), input)),
+    meetModelSettings: async (input, serverId) =>
+      runTeamRequest(
+        meetModelSettings(
+          capabilityApi(serverId, AGENT_MEET_MODEL_CAPABILITY, "mobile.server.settings.voiceModelUnsupported"),
+          input,
+        ),
+      ),
     loadServerVoiceModel: async (serverId) => runTeamRequest(getHostVoiceModel(voiceModelAdmin(serverId))),
     loadServerSignalHome: async (serverId) => runTeamRequest(getHostSignalHome(signalHomeAdmin(serverId))),
     setServerSignalHome: async (home, serverId) => runTeamRequest(setHostSignalHome(signalHomeAdmin(serverId), home)),

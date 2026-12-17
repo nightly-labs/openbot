@@ -184,6 +184,42 @@ The account service also sends an event when it makes a new account (with the ap
 and when it saves the first website visit of an account. A payment event and a revenue event include
 that first visit when the account has one.
 
+## Google Meet in development
+
+With `OPENBOT_DEV_MEET=1`, a development host can join Google Meet as a guest when you send
+a meeting link by itself or after `/meet` in the main chat of an agent. Google receives the meeting code, the agent’s display name, and a video of the agent’s avatar.
+Participants can see this name and picture. The picture includes a custom avatar if you set one.
+The avatar stays in place. Its ring brightens with speech and shows when the agent prepares a reply.
+OpenBot does not use a physical camera or microphone. It keeps incoming audio in memory for transcription.
+By default, Parakeet transcribes speech on the host. The host user, server owner or an administrator can select a different model for new calls or for one live call.
+If they select Groq, ElevenLabs or a configured voice server, OpenBot sends speech segments to that provider for transcription.
+A change during a call applies to new audio. Earlier segments can still go to the previous provider.
+If the selected model fails, OpenBot tries local Parakeet. It does not send audio to another cloud provider.
+The Meet setting is separate from dictation. OpenBot uses the audio indicators on participant tiles to estimate who spoke.
+The transcript, speaker names and agent replies stay in the agent chat. The usual chat access and history rules apply.
+OpenBot reads names and messages visible in Meet chat. It keeps this chat history in memory during the call.
+Participants can say “OpenBot” or the agent’s name before a question. They can also start a Meet message with `@OpenBot` or `@` and the agent’s name.
+While a request is open, OpenBot can use a correction, addition or cancellation from the same display name.
+For 30 seconds after a request or change, this can include speech or chat without the agent’s name.
+OpenBot estimates who spoke. A display name does not prove a participant’s identity.
+OpenBot sends the request and context from this meeting to the agent’s model provider.
+The context can include the transcript, names, shared Meet messages and the agent’s earlier replies. For long meetings, OpenBot selects excerpts.
+OpenBot saves direct requests, changes to those requests, research results, replies and files in the meeting thread.
+At the end of a call with speech or chat, OpenBot sends meeting context to the selected model for a summary, even if nobody asked a question.
+The summary stays in the OpenBot thread. It can include information from Meet chat. OpenBot does not post it in Meet.
+When you send a message in that thread, OpenBot can send the linked transcript and the agent’s earlier replies to the model.
+After you clear the main chat context, OpenBot excludes earlier lines from this transcript lookup. The saved thread and its summary stay available.
+The normal OpenBot chat access rules apply. The meeting session cannot read other OpenBot chats or browse files on the host.
+For public research, OpenBot sends search terms from the current request, including changes, to the Codex web search service.
+A change or cancellation cannot recall data already sent to a provider or to Meet.
+The meeting model receives the results. Participants can see progress, replies and new file names in Meet chat.
+The meeting agent saves generated files in the OpenBot thread. It does not publish those files or send their contents to Meet chat.
+Select Leave or send `/meet leave` to stop. OpenBot also leaves if Meet shows the agent alone for 10 seconds.
+The local user and server administrators can reconnect from a transcript. OpenBot uses the saved invitation to make a new guest request.
+The previous transcript stays in the chat. A live reconnect keeps the discussion and queued requests in memory.
+OpenBot waits for you to select **Retry** before it continues an interrupted request.
+A reconnect after a call ends or OpenBot restarts starts a new reply history.
+
 ## AI conversation context
 
 When a provider session is replaced, OpenBot sends a bounded excerpt of the current conversation

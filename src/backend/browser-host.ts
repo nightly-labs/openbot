@@ -641,6 +641,7 @@ export class BrowserHost {
   #mainPageListener: ((page: BrowserMainPage | null) => void) | null = null;
   #target: BrowserViewTarget = "main";
   readonly #mountedViews = new Map<WebContentsView, BrowserWindow>();
+  readonly #callWindows = new Map<WebContentsView, BaseWindow>();
   #backgroundWindow: BaseWindow | null = null;
   #mainViewsInBackground = false;
   #attachedViewShown = false;
@@ -1183,10 +1184,34 @@ export class BrowserHost {
   readonly openPrivate = Effect.fn("BrowserHost.openPrivate")(function* (
     this: BrowserHost,
     url: string,
+    purpose: "person" | "call" = "person",
   ): Effect.fn.Return<BrowserTab, BrowserOperationError> {
     const privateSession = session.fromPartition(`openbot-private-${randomUUID()}`, { cache: false });
     this.#configureSession(privateSession, false);
-    return yield* this.#open(url, null, null, false, true, null, "person", privateSession);
+    return yield* this.#open(url, null, null, false, true, purpose === "call" ? 30000 : null, purpose, privateSession);
+  }).bind(this);
+
+  readonly controlPrivateCall = Effect.fn("BrowserHost.controlPrivateCall")(function* (
+    this: BrowserHost,
+    tabId: string,
+  ) {
+    const tab = this.#tabs.get(tabId);
+    if (!tab?.privateSession) return yield* browserFailure(new Error(sourceText("error.backend.browserTabNotFound")));
+    yield* this.takeUserControl(tabId, { kind: "local" });
+    yield* browserSync(() => {
+      if (this.#viewShown(tab.view) || this.#callWindows.has(tab.view)) return;
+      this.#unmountView(tab.view);
+      const window = createBackgroundWindow();
+      this.#callWindows.set(tab.view, window);
+      this.#hideFromWindowSwitchers(window);
+      const bounds = this.#hiddenViewBounds(this.#window);
+      window.setContentSize(bounds.width, bounds.height);
+      window.contentView.addChildView(tab.view);
+      tab.view.setBounds(bounds);
+      tab.view.setVisible(true);
+      window.showInactive();
+    });
+    return tab.contents;
   }).bind(this);
 
   readonly #open = Effect.fn("BrowserHost.openTab")(function* (
@@ -1197,7 +1222,7 @@ export class BrowserHost {
     focus: boolean,
     closeOnFailure: boolean,
     firstLoadTimeoutMs: number | null,
-    openedBy: "person" | "agent",
+    openedBy: "person" | "agent" | "call",
     privateSession?: Session,
     firstLoadEnd: NavigationEnd = "load",
   ): Effect.fn.Return<BrowserTab, BrowserOperationError> {
@@ -1227,7 +1252,7 @@ export class BrowserHost {
 
     this.#tabs.set(tab.id, tab);
     this.#bindTabEvents(tab);
-    if (openedBy === "person" || !this.#pageWatched()) this.#activeTabId = tab.id;
+    if (openedBy === "person" || (openedBy === "agent" && !this.#pageWatched())) this.#activeTabId = tab.id;
     tab.focusOnVisible = focus;
     tab.focusOnCommit = focus;
     this.#syncAttachedView();
@@ -1334,6 +1359,7 @@ export class BrowserHost {
     this: BrowserHost,
     tabId: string,
     url: string,
+    end: NavigationEnd = "load",
   ): Effect.fn.Return<void, BrowserOperationError> {
     const normalizedUrl = yield* browserSync(() => normalizeBrowserUrl(url));
     yield* this.#leaveSilentPage(tabId);
@@ -1345,7 +1371,13 @@ export class BrowserHost {
           tab.focusOnCommit = true;
           yield* untilStopped(
             tab,
-            navigateAndWait(tab.contents, () => tab.contents.loadURL(normalizedUrl, browserLoadOptions())),
+            navigateAndWait(
+              tab.contents,
+              () => tab.contents.loadURL(normalizedUrl, browserLoadOptions()),
+              end === "ready" ? AGENT_OPEN_LOAD_TIMEOUT_MS : undefined,
+              "stop",
+              end,
+            ),
           ).pipe(
             Effect.catch((failure) =>
               this.#loadFailure(tab, failure, normalizedUrl).pipe(
@@ -4822,6 +4854,7 @@ export class BrowserHost {
   }
 
   #viewShown(view: WebContentsView): boolean {
+    if (this.#callWindows.has(view)) return false;
     return SHOWS_VIEWS_IN_BACKGROUND ? view === this.#attachedView && this.#attachedViewShown : view.getVisible();
   }
 
@@ -4850,6 +4883,7 @@ export class BrowserHost {
   }
 
   #mountView(view: WebContentsView, window = this.#window): void {
+    if (this.#callWindows.has(view)) this.#unmountView(view);
     if (window === this.#window) this.#syncBackgroundWindow();
     const parent = this.#nativeParent(window);
     const currentWindow = this.#mountedViews.get(view);
@@ -4973,6 +5007,12 @@ export class BrowserHost {
 
   #unmountView(view: WebContentsView): void {
     view.setVisible(false);
+    const callWindow = this.#callWindows.get(view);
+    this.#callWindows.delete(view);
+    if (callWindow && !callWindow.isDestroyed()) {
+      callWindow.contentView.removeChildView(view);
+      callWindow.destroy();
+    }
     const window = this.#mountedViews.get(view);
     const parent = window && this.#nativeParent(window);
     if (parent && !parent.isDestroyed()) parent.contentView.removeChildView(view);

@@ -10,6 +10,7 @@ import {
   type ClientAgentModelOption,
   type ClientAgentSummary,
   type DuplicateAgentResult,
+  decodeMeetModelSettings,
   decodeOptionalAgentAnalytics,
   decodeOptionalHostAnalytics,
   decodeProviderUsageResetOutcome,
@@ -233,6 +234,10 @@ export function decodeMemorySelection(value: unknown): AgentMemorySelectionState
 export function decodeOptionalMemorySelection(value: unknown): AgentMemorySelectionState | null {
   return value === null ? null : decodeMemorySelection(value);
 }
+export function decodeMeetModelSettingsFromMain(value: unknown) {
+  return decodeMeetModelSettings(value);
+}
+
 export function decodeAgentSessionSettingsFromMain(value: unknown): AgentSessionSettings {
   if (!isAgentSessionSettings(value)) throw new Error("Invalid session settings response.");
   return value;

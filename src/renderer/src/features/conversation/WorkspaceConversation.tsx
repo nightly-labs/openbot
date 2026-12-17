@@ -522,6 +522,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     <>
       <Conversation
         contextState={contextStates()[activeAgent()?.id ?? ""]}
+        meetEnabled={platform.appInfo()?.meetEnabled}
         platform={platform.appInfo()?.platform}
         onOpenMarketplace={() => setSkillsMarketplaceOpen(true)}
         connectors={connectors.active}

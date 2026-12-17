@@ -52,6 +52,7 @@ import type { DuplicationGate } from "./duplication-gate";
 import { handoffHasHistory } from "./handoff-history";
 import type { LiveVoiceRelayed } from "./live-voice";
 import type { MailboxSync } from "./mailbox-sync";
+import { savedMeetingContext } from "./meet-notes";
 import type { MemoryHold } from "./memory-hold";
 import type { PlanContinuation } from "./plan-continuation";
 import type { ProfileSave } from "./profile-save";
@@ -296,6 +297,11 @@ export class DrainScheduler {
         return this.#mailbox.nextQueued(lane.agentId, lane.taskId)?.delivery ?? null;
       },
     });
+  }
+
+  meetingContext(agent: AgentSummary, threadId: string | null, question: string) {
+    const context = savedMeetingContext(this.#store.database, agent, threadId, question);
+    return context ? this.#hooks.redactMcp(context) : undefined;
   }
 
   mayDrain(agentId: string): boolean {
@@ -1055,6 +1061,9 @@ export class DrainScheduler {
         : [];
       const openThreads = mainLane ? this.#tasks.openThreads(agent.id) : [];
       const openThreadsItem = batch.findIndex((item) => item.delivery.sender.kind === "user");
+      const question = batch[openThreadsItem]?.delivery.text;
+      const meetingContext =
+        taskThreadId && question !== undefined ? this.meetingContext(agent, taskThreadId, question) : undefined;
       let shownReportsSent = false;
       const promptInput = (executionText: string | undefined) => {
         const continued = new Set<string>();
@@ -1095,6 +1104,7 @@ export class DrainScheduler {
               repeatsHandledResult: this.#mailbox.answersHandledRequest(item.delivery.id),
               taskReport: this.taskReport(item),
               taskReportWaiting: this.taskReportWaiting(item),
+              meetingContext: index === openThreadsItem ? meetingContext : undefined,
               openThreads: index === openThreadsItem ? openThreads : [],
               shownReports: index === 0 ? shownReports : [],
               tags,

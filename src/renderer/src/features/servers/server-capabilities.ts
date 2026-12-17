@@ -22,7 +22,10 @@ export function serverSupportsCapability(
   capability: TeamCurrentCapability,
 ): boolean {
   if (
-    (capability === "remote-desktop-setup" ||
+    (capability === "agent-meet-v1" ||
+      capability === "agent-meet-recovery-v1" ||
+      capability === "agent-meet-model-v1" ||
+      capability === "remote-desktop-setup" ||
       capability === "channel-chats-v1" ||
       capability === "channel-delete-v1" ||
       capability === "channel-attention-v1" ||

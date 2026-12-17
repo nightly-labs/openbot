@@ -21,6 +21,7 @@ import { listenModel } from "../settings/voice-model-catalog";
 export type HostVoiceModelCalls = Pick<HostAdminDesktopApi, "getVoiceModel" | "changeVoiceModel">;
 
 export interface ServerVoiceModelOptions {
+  meetModelSettings?: import("../settings/MeetModelSetting").MeetModelCall | undefined;
   calls?: HostVoiceModelCalls;
 }
 

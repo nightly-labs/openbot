@@ -355,7 +355,11 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     const noticed = deps.props.noticedBrowserTabIds;
     if (!agent || channel || !noticed || deps.props.browserVisibilitySuspended) return [];
     return deps.props.browserTabs.filter(
-      (tab) => ownsBrowserTab(agent, tab) && !noticed.has(tab.id) && !closingBrowserTabIds.has(tab.id),
+      (tab) =>
+        ownsBrowserTab(agent, tab) &&
+        !noticed.has(tab.id) &&
+        !closingBrowserTabIds.has(tab.id) &&
+        webHost(tab.url) !== "meet.google.com",
     );
   });
   function noticeBrowserTabs() {

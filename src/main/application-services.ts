@@ -338,7 +338,7 @@ import { HostService, isHostRemovedRefusal } from "./host-service";
 import { HostSignalHomeService, SIGNAL_HOME_PREFERENCE_FILE } from "./host-signal-home";
 import { HostTurnLimitsPreferenceStore } from "./host-turn-limits-preference-store";
 import { HostUpdateCoordinator } from "./host-update-coordinator";
-import { HostVoiceModelService } from "./host-voice-model";
+import { createMeetModels, HostVoiceModelService, transcribeMeet } from "./host-voice-model";
 import { CLIENT_USE_WINDOW_MS, HostedServerActivity } from "./hosted-server-activity";
 import {
   applyHostedServerAccount,
@@ -726,6 +726,7 @@ const TEARDOWN_ORDER = {
   providerAccountsHost: 27,
   providerHostSignIns: 28,
   mcpHostSignIns: 29,
+  meet: 29.5,
   browser: 30,
   browserPictureInPicture: 40,
   detachedBrowserWindow: 40.5,
@@ -2659,7 +2660,25 @@ export async function createApplicationServices({
     cipher: secretCipher,
   });
   await runCauseEffect(geminiLiveKeys.load());
+  const meetModels =
+    !app.isPackaged && process.env.OPENBOT_DEV_MEET === "1"
+      ? createMeetModels(
+          join(app.getPath("userData"), "meet-model.json"),
+          () => voice,
+          () => voiceServer,
+        )
+      : undefined;
+  if (meetModels) await runCauseEffect(meetModels.load());
   const service: AgentService = new AgentService({
+    ...(meetModels
+      ? {
+          meet: {
+            browser,
+            models: meetModels,
+            transcribe: (pcm, modelId) => transcribeMeet(voice, voiceServer, pcm, modelId),
+          },
+        }
+      : {}),
     store,
     mailbox,
     browser,
@@ -2893,6 +2912,8 @@ export async function createApplicationServices({
       }),
     tables,
   });
+  if (service.meetEnabled)
+    teardown.push(TEARDOWN_ORDER.meet, "the Meet call", () => Effect.runPromise(service.stopMeet()));
   teardown.push(TEARDOWN_ORDER.service, "the agent service", () => runCauseEffect(service.stop()));
   const agentEventHandlers: Array<(event: AgentEvent) => void> = [];
   const dispatchAgentEvent = (event: AgentEvent) => {

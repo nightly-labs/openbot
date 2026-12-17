@@ -18,6 +18,7 @@ export interface AppInfo {
   analyticsCaptureUrl?: string;
   analyticsInstallId?: string;
   softwareRendering?: boolean;
+  meetEnabled?: boolean;
   hourCycle?: HourCycle;
   aboveAppsSupport?: AboveAppsSupport;
   dynamicIslandUnavailable?: boolean;

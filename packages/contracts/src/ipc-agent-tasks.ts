@@ -93,6 +93,7 @@ export interface AgentTask {
   branch?: AgentTaskBranch | null;
   routineId?: string | null;
   naming?: boolean;
+  liveMeeting?: boolean;
 }
 
 export interface AgentTaskBranch {
@@ -234,7 +235,8 @@ export function isAgentTask(value: unknown): value is AgentTask {
     (value.closedAt === null || isBoundedString(value.closedAt, 160)) &&
     (value.branch === undefined || value.branch === null || isAgentTaskBranch(value.branch)) &&
     (value.routineId === undefined || value.routineId === null || isIdentifier(value.routineId)) &&
-    (value.naming === undefined || typeof value.naming === "boolean")
+    (value.naming === undefined || typeof value.naming === "boolean") &&
+    (value.liveMeeting === undefined || typeof value.liveMeeting === "boolean")
   );
 }
 

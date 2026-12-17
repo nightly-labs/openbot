@@ -12,6 +12,8 @@ import {
   type TurnRetryOffer,
 } from "@openbot/contracts/ipc";
 import { markdownInlinePlainText, markdownPlainText } from "@openbot/contracts/markdown-preview-text";
+import { type MeetAction, meetLine } from "@openbot/team-client/meet-transcript";
+import * as Crypto from "expo-crypto";
 import { router, useIsFocused } from "expo-router";
 import { Button, Spinner, Typography } from "heroui-native";
 import {
@@ -106,6 +108,7 @@ import {
 } from "@/features/chat/model/chat-messages";
 import type { TurnStepsSummary } from "@/features/chat/model/turn-thinking";
 import { readableOn } from "@/features/onboarding/model/onboarding-colors";
+import { MeetModelMenu } from "@/features/servers/components/meet-model-menu";
 import { useRemoteChatContent } from "@/features/servers/model/use-remote-chat-content";
 import { useChatBackdrop } from "@/features/settings/model/chat-backdrop";
 import { useChatRowShown, useThinkingDisplayPreference } from "@/features/settings/model/chat-details";
@@ -925,6 +928,8 @@ const MessageRow = memo(function MessageRow({
       <RoutineRunGroupRow key={message.id} group={message} />
     ) : message.kind === "context-reset" ? (
       <ContextResetMarkerRow key={message.id} muted={muted} />
+    ) : message.kind === "meet" ? (
+      <MeetCallRow key={message.id} call={message.call} agentId={shared.fileAgentId} serverId={serverId} />
     ) : message.kind === "no-answer" ? (
       <NoAnswerNotice key={message.id} text={message.text} />
     ) : message.kind === "plan-stopped" ? (
@@ -1590,6 +1595,160 @@ function TurnFailure({
     <View className="items-end gap-2 self-end">
       {notice}
       <TurnRetryActions offer={retry} serverId={serverId} agentId={agentId} />
+    </View>
+  );
+}
+
+function MeetCallRow({
+  call,
+  agentId,
+  serverId,
+}: {
+  call: Extract<ChatMessage, { kind: "meet" }>["call"];
+  agentId: string | undefined;
+  serverId: string;
+}) {
+  const { t, sourceText, errorMessage, format } = useText();
+  const canControl = useMobileWorkspaceSelector((workspace) => workspace.canControlMeet(serverId));
+  const canRetry = useMobileWorkspaceSelector((workspace) => workspace.canRetryMeet(serverId));
+  const canRead = useMobileWorkspaceSelector((workspace) => workspace.canReadThreads(serverId));
+  const send = useMobileWorkspaceSelector((workspace) => workspace.sendMessage);
+  const [pending, setPending] = useState<MeetAction | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [visible, setVisible] = useState(0);
+  const phase = call.phase;
+  const labels = {
+    joining: "mobile.chat.meet.joining",
+    live: "mobile.chat.meet.live",
+    leaving: "mobile.chat.meet.leaving",
+    ended: call.lines.length ? "mobile.chat.meet.saved" : "mobile.chat.meet.ended",
+    failed: "mobile.chat.meet.failed",
+  } as const;
+  const notice = call.progress ?? (phase === "failed" ? call.notice : undefined);
+  const tone =
+    phase === "live"
+      ? "text-success-text"
+      : phase === "failed"
+        ? "text-warning-text"
+        : phase === "ended" && call.lines.length
+          ? "text-accent"
+          : "text-muted";
+  const control = (action: MeetAction) => {
+    if (!canControl || pending || !call.id || !agentId) return;
+    setPending(action);
+    setError(null);
+    send(agentId, `/meet ${action}`, [], call.id, serverId, Crypto.randomUUID())
+      .catch((cause: unknown) => setError(errorMessage(cause, t("mobile.chat.meet.controlFailed"))))
+      .finally(() => setPending(null));
+  };
+  return (
+    <View className="gap-2 py-2">
+      <View className="flex-row flex-wrap items-center gap-2">
+        <Typography.Paragraph type="body-sm" weight="semibold">
+          {t("mobile.chat.meet.transcript")}
+        </Typography.Paragraph>
+        <Typography.Paragraph type="body-xs" className={tone}>
+          {t(labels[phase])}
+        </Typography.Paragraph>
+      </View>
+      {notice ? (
+        <Typography.Paragraph type="body-sm" className="text-muted">
+          {sourceText(notice)}
+        </Typography.Paragraph>
+      ) : null}
+      <View className="flex-row flex-wrap items-center gap-2">
+        {call.lines.length ? (
+          <Button size="sm" variant="tertiary" onPress={() => setVisible(visible ? 0 : 20)}>
+            <Button.Label>
+              {visible ? t("mobile.chat.meet.hide") : t("mobile.chat.meet.lines", { count: call.lines.length })}
+            </Button.Label>
+          </Button>
+        ) : null}
+        {agentId && call.taskId && canRead ? (
+          <Button
+            size="sm"
+            variant="tertiary"
+            onPress={() => {
+              if (call.taskId)
+                router.push({ pathname: "/task/[taskId]", params: { taskId: call.taskId, agentId, serverId } });
+            }}
+          >
+            <Button.Label>{t("mobile.chat.meet.thread")}</Button.Label>
+          </Button>
+        ) : null}
+        {agentId && call.id && canControl && phase !== "leaving" ? (
+          <>
+            {phase !== "joining" ? (
+              <Button size="sm" variant="tertiary" isDisabled={!!pending} onPress={() => control("reconnect")}>
+                {pending === "reconnect" ? <Spinner size="sm" /> : null}
+                <Button.Label>{t("mobile.chat.meet.reconnect")}</Button.Label>
+              </Button>
+            ) : null}
+            {phase === "joining" || phase === "live" ? (
+              <Button size="sm" variant="danger-soft" isDisabled={!!pending} onPress={() => control("leave")}>
+                {pending === "leave" ? <Spinner size="sm" /> : null}
+                <Button.Label>{phase === "joining" ? t("common.cancel") : t("mobile.chat.meet.leave")}</Button.Label>
+              </Button>
+            ) : null}
+          </>
+        ) : null}
+      </View>
+      {error ? (
+        <Typography.Paragraph type="body-xs" accessibilityRole="alert" className="text-danger-text">
+          {error}
+        </Typography.Paragraph>
+      ) : null}
+      {agentId && call.id && canControl && phase === "live" ? (
+        <MeetModelMenu key={call.id} serverId={serverId} callId={call.id} modelId={call.modelId} disabled={!!pending} />
+      ) : null}
+      {phase === "live" && call.modelFallback ? (
+        <Typography.Paragraph type="body-xs" className="text-muted">
+          {t("status.agent.meetModelFallback")}
+        </Typography.Paragraph>
+      ) : null}
+      {canControl && canRetry && agentId && call.id && phase === "live"
+        ? call.interrupted?.map((item) => (
+            <View key={item.id} className="gap-1">
+              <Typography.Paragraph type="body-sm">
+                {t("mobile.chat.meet.interruptedRequest", { text: item.text })}
+              </Typography.Paragraph>
+              <Button size="sm" variant="secondary" isDisabled={!!pending} onPress={() => control(`retry ${item.id}`)}>
+                <Button.Label>{t("common.retry")}</Button.Label>
+              </Button>
+            </View>
+          ))
+        : null}
+      {visible > 0 && call.lines.length > visible ? (
+        <Button size="sm" variant="ghost" onPress={() => setVisible((count) => count + 20)}>
+          <Button.Label>{t("mobile.chat.meet.earlier")}</Button.Label>
+        </Button>
+      ) : null}
+      {visible > 0
+        ? call.lines.slice(-visible).map((line) => {
+            const entry = meetLine(line.itemType, line.text, call.guest);
+            const speaker =
+              entry.speaker ??
+              (line.itemType === "call-status" ? t("mobile.chat.meet.openbot") : t("mobile.chat.meet.unknownSpeaker"));
+            const at = messageTime(line.createdAt);
+            return (
+              <View key={line.id} className="gap-1">
+                <View className="flex-row flex-wrap items-baseline gap-2">
+                  <Typography.Paragraph type="body-xs" weight="semibold">
+                    {speaker}
+                  </Typography.Paragraph>
+                  {Number.isNaN(at) ? null : (
+                    <Typography.Paragraph type="body-xs" className="text-muted">
+                      {format.date(new Date(at), { ...MESSAGE_TIME, second: "2-digit" })}
+                    </Typography.Paragraph>
+                  )}
+                </View>
+                <Typography.Paragraph type="body-sm" selectable>
+                  {entry.notice ? sourceText(entry.text) : entry.text}
+                </Typography.Paragraph>
+              </View>
+            );
+          })
+        : null}
     </View>
   );
 }

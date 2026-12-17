@@ -304,6 +304,10 @@ export class OpenBotDatabase {
     return this.#conversations.readConversationMessages(agentId, threadId, messageIds);
   }
 
+  meetingMessages(agentId: string, mainThreadId: string, threadId: string, marker: string): ConversationMessage[] {
+    return this.#conversations.meetingMessages(agentId, mainThreadId, threadId, marker);
+  }
+
   readConversationMessagesOfItemType(agentId: string, threadId: string, itemType: string): ConversationMessage[] {
     return this.#conversations.readConversationMessagesOfItemType(agentId, threadId, itemType);
   }
