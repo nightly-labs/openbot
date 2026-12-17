@@ -16,6 +16,12 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/provider-runtime-ker
 const WAIT_MS = 30_000;
 const TARGET = "linux-arm64";
 
+const REFUSED_PROGRAM_CASE = {
+  name: "program file refused",
+  executable: "\x7fELF\x02\x01\x01\x00 program file that the system refuses",
+  message: sourceText("error.provider.programRefused"),
+} as const;
+
 const CASES = [
   {
     name: "16 KiB memory pages",
@@ -28,11 +34,7 @@ const CASES = [
     stderr: "F1111 11:50:12.383176 socket.cc:88] Check failed: enforce_kernel_ipv6_support: socket(AF_INET6) failed",
     message: sourceText("error.provider.ipv6Missing"),
   },
-  {
-    name: "program file refused",
-    executable: "\x7fELF\x02\x01\x01\x00 program file that the system refuses",
-    message: sourceText("error.provider.programRefused"),
-  },
+  ...(process.platform === "linux" ? [REFUSED_PROGRAM_CASE] : []),
 ] as const;
 
 interface CaseReport {
