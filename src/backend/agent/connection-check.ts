@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Clock, Effect } from "effect";
 import { type AddressLookup, systemAddressLookup } from "../network-address";
 
 const PROBE_HOSTS = ["openbot.run", "github.com"] as const;
@@ -29,12 +29,9 @@ export function connectionCheck(lookup: AddressLookup = systemAddressLookup): Co
     return !answers.includes(true);
   });
   const waitUntilOnline = Effect.fn("ConnectionCheck.waitUntilOnline")(function* () {
-    let waitedMs = 0;
-    for (let step = 0; waitedMs < WAIT_LIMIT_MS && (yield* offline()); step += 1) {
-      const delayMs = WAIT_STEPS_MS[Math.min(step, WAIT_STEPS_MS.length - 1)] ?? WAIT_LIMIT_MS;
-      yield* Effect.sleep(delayMs);
-      waitedMs += delayMs;
-    }
+    const startedAt = yield* Clock.currentTimeMillis;
+    for (let step = 0; (yield* Clock.currentTimeMillis) - startedAt < WAIT_LIMIT_MS && (yield* offline()); step += 1)
+      yield* Effect.sleep(WAIT_STEPS_MS[Math.min(step, WAIT_STEPS_MS.length - 1)] ?? WAIT_LIMIT_MS);
   });
   return { offline, waitUntilOnline };
 }

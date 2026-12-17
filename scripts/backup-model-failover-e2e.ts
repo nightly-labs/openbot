@@ -1370,17 +1370,30 @@ try {
       "No backup runs while the computer is offline.",
     );
     assert.equal(agentOf(waiter.id).model, PRIMARY, "The agent keeps its own model while offline.");
+    const warnings = () =>
+      errorsFor(waiter.id, since).filter((event) => event.type === "error" && event.code === "agent_warning").length;
+    const second = send(waiter.id, "offline-dns second message");
+    await waitFor("the second offline warning", () => warnings() >= 2);
+    assert.deepEqual(
+      errorsFor(waiter.id, since).filter((event) => event.type === "error" && event.code === "agent_error"),
+      [],
+      "A message drained again while offline waits again and shows no error.",
+    );
     failing([]);
     computerOffline = false;
+    const secondOutcome = await second;
+    assert.equal(secondOutcome.status, "completed", `The second message completes: ${secondOutcome.error}`);
     const outcome = await sent;
     assert.equal(outcome.status, "completed", `The message completes: ${outcome.error}`);
     const ran = turns().slice(before);
-    assert.deepEqual(
-      ran.map((turn) => turn.model),
-      [PRIMARY, PRIMARY],
-      "The message ran again on the own model when the connection came back.",
+    assert.ok(
+      ran.every((turn) => turn.model === PRIMARY),
+      `Every run used the own model: ${ran.map((turn) => turn.model).join(", ")}`,
     );
-    assert.ok(ran[1]?.input.includes("Continue the unfinished task"), "The own model continues the work.");
+    assert.ok(
+      ran.some((turn) => !turn.failed && turn.input.includes("Continue the unfinished task")),
+      "The own model continues the work.",
+    );
     assert.equal(agentOf(waiter.id).model, PRIMARY, "The agent is still on its own model.");
     assert.deepEqual(
       errorsFor(waiter.id, since).filter((event) => event.type === "error" && event.code === "agent_error"),
