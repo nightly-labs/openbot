@@ -326,6 +326,7 @@ export const messages = {
   "provider.settings.disconnectLocal":
     "OpenBot выйдет из {provider} на этом компьютере. CLI {provider} в терминале тоже выйдет из аккаунта.",
   "provider.settings.disconnectHost": "OpenBot выйдет из {provider} на сервере.",
+  "provider.settings.usageLimitReached": "Лимит использования исчерпан · {window}",
   "provider.settings.geminiKeyReplacesAccount":
     "Вместо входа через Google используется сохранённый ключ Gemini API. Чтобы использовать тариф Google и его модели, удалите ключ.",
   "provider.settings.museKeyInUse": "Muse использует этот ключ, а не ваш вход. Чтобы использовать вход, удалите ключ.",

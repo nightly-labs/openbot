@@ -329,6 +329,7 @@ export const messages = {
   "provider.settings.disconnectLocal":
     "OpenBot wyloguje {provider} na tym komputerze. CLI {provider} w terminalu również zostanie wylogowane.",
   "provider.settings.disconnectHost": "OpenBot wyloguje {provider} na serwerze.",
+  "provider.settings.usageLimitReached": "Osiągnięto limit użycia · {window}",
   "provider.settings.geminiKeyReplacesAccount":
     "Zapisany klucz API Gemini jest używany zamiast logowania przez Google. Aby używać planu Google i jego modeli, usuń klucz.",
   "provider.settings.museKeyInUse":

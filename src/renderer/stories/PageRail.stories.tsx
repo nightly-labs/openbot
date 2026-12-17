@@ -1,6 +1,10 @@
 import type { CreditsState } from "@openbot/contracts/credits";
 import type { MachineMetrics } from "@openbot/contracts/ipc";
-import { accountUsageProviderRows } from "@openbot/ui/features/account/account-usage-view";
+import {
+  type AccountUsageProviderRow,
+  type AccountUsageWindowRow,
+  accountUsageProviderRows,
+} from "@openbot/ui/features/account/account-usage-view";
 import { createRailCreditMove, creditsRailMenu } from "@openbot/ui/features/credits/credits-store";
 import { RailMoveCreditsDialog } from "@openbot/ui/features/credits/MoveCreditsDialog";
 import { ServerMenu } from "@openbot/ui/features/servers/ServerMenu";
@@ -135,6 +139,26 @@ const manyAccountRows = accountUsageProviderRows(
   ],
 );
 
+const heldModel: AccountUsageWindowRow = {
+  label: "GPT-6.3 Astra",
+  remainingPercent: 0,
+  tone: "critical",
+  durationMins: null,
+  resetsAt: null,
+  resetsAtLabel: null,
+  limitReached: true,
+};
+const withHeldModel = (row: AccountUsageProviderRow): AccountUsageProviderRow =>
+  row.provider === "codex" && row.accountId === null
+    ? { ...row, windows: [...row.windows, heldModel], ringWindows: [heldModel], remainingPercent: 0, tone: "critical" }
+    : row;
+const modelLimitRows = accountUsageProviderRows({
+  limits: [
+    { id: "codex", primary: window5h(38), secondary: windowWeek(20) },
+    { id: "claude", primary: window5h(100), secondary: windowWeek(64) },
+  ],
+}).map(withHeldModel);
+const manyAccountModelLimitRows = manyAccountRows.map(withHeldModel);
 const customAgentUsage: CustomAgentUsageRailRow[] = [
   { id: "devin", name: "Devin", text: "Plan: Team\nACUs used this cycle: 42 of 250\nThe cycle resets in 12 days." },
 ];
@@ -349,6 +373,14 @@ export const UsageReadFailed: Story = {
 
 export const ManyAccounts: Story = {
   args: { usageRows: manyAccountRows },
+};
+
+export const ModelLimitReached: Story = {
+  args: { usageRows: modelLimitRows },
+};
+
+export const ManyAccountsModelLimitReached: Story = {
+  args: { usageRows: manyAccountModelLimitRows },
 };
 
 export const WebLogo: Story = {

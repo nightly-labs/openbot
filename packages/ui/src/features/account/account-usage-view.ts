@@ -32,6 +32,7 @@ export interface AccountUsageWindowRow {
   durationMins: number | null;
   resetsAt: number | null;
   resetsAtLabel: string | null;
+  limitReached?: true;
 }
 
 export interface AccountUsageProviderRow {
@@ -256,8 +257,14 @@ export function accountUsageRowLabel(row: AccountUsageProviderRow, text: UsageTe
     return t("account.usage.row.unavailable", { name: row.name });
   const parts = [row.name];
   for (const window of row.windows) {
-    parts.push(t("account.usage.row.window", { window: window.label, percent: window.remainingPercent }));
+    parts.push(accountUsageWindowSpoken(window, text));
     if (window.resetsAtLabel) parts.push(t("account.usage.row.resets", { time: window.resetsAtLabel }));
   }
   return parts.join(", ");
+}
+
+export function accountUsageWindowSpoken(window: AccountUsageWindowRow, text: UsageText = currentText()): string {
+  return window.limitReached
+    ? text.t("account.usage.row.limitReached", { window: window.label })
+    : text.t("account.usage.row.window", { window: window.label, percent: window.remainingPercent });
 }

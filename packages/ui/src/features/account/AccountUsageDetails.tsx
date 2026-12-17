@@ -84,9 +84,11 @@ export function AccountUsageWindowList(props: {
               </span>
               <AccountUsageBar reading={usageWindow} paceShown={props.paceShown} now={props.now} />
               <strong class="account-usage-window-remaining">
-                {t("account.usage.window.remaining", {
-                  percent: text.format.percent(usageWindow.remainingPercent / 100),
-                })}
+                {usageWindow.limitReached
+                  ? t("account.usage.limitReached")
+                  : t("account.usage.window.remaining", {
+                      percent: text.format.percent(usageWindow.remainingPercent / 100),
+                    })}
               </strong>
               <span
                 class="account-usage-window-reset"

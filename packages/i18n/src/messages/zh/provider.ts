@@ -329,6 +329,7 @@ export const messages = {
   "provider.settings.disconnectLocal": "OpenBot 会在这台电脑上退出 {provider}。终端中的 {provider} CLI 也会退出。",
   "provider.settings.disconnectHost": "OpenBot 会在服务器上退出 {provider}。",
   "provider.settings.usageLow": "还剩 {percent} · {window}",
+  "provider.settings.usageLimitReached": "已达用量上限 · {window}",
   "provider.settings.usageOf": "{name} 的使用情况",
   "provider.settings.signIn": "账号登录",
   "provider.settings.apiKey": "API 密钥",

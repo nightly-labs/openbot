@@ -330,6 +330,7 @@ export const messages = {
   "provider.settings.disconnectLocal": "OpenBot 會在這台電腦上登出 {provider}。終端中的 {provider} CLI 也會登出。",
   "provider.settings.disconnectHost": "OpenBot 會在伺服器上登出 {provider}。",
   "provider.settings.usageLow": "還剩 {percent} · {window}",
+  "provider.settings.usageLimitReached": "已達用量上限 · {window}",
   "provider.settings.usageOf": "{name} 的使用情況",
   "provider.settings.signIn": "帳號登入",
   "provider.settings.apiKey": "API 金鑰",

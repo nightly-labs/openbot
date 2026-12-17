@@ -1,6 +1,10 @@
 import { DEFAULT_PROVIDER_ACCOUNT_ID } from "@openbot/contracts/ipc";
 import { spentUsageWindow, usageTone } from "@openbot/team-client/plan-limits";
-import { accountUsageProviderRows, formatUsageReset } from "@openbot/ui/features/account/account-usage-view";
+import {
+  type AccountUsageWindowRow,
+  accountUsageProviderRows,
+  formatUsageReset,
+} from "@openbot/ui/features/account/account-usage-view";
 import { useText } from "@openbot/ui/text";
 import { createMemo } from "solid-js";
 import { useTurns } from "../../turns";
@@ -34,7 +38,7 @@ export function usePlanLimitRows() {
           (limit) =>
             limit.provider === row.provider && (limit.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID) === account,
         )
-        .map((limit) => {
+        .map((limit): AccountUsageWindowRow => {
           const agent = agentList().find(
             (candidate) =>
               candidate.id in limits &&
@@ -52,6 +56,7 @@ export function usePlanLimitRows() {
             durationMins: null,
             resetsAt,
             resetsAtLabel: formatUsageReset(resetsAt, text),
+            limitReached: true,
           };
         });
       return windows.length

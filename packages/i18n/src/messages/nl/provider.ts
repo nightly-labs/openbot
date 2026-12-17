@@ -325,6 +325,7 @@ export const messages = {
     "OpenBot meldt {provider} af op deze computer. De {provider}-CLI in je terminal wordt ook afgemeld.",
   "provider.settings.disconnectHost": "OpenBot meldt {provider} af op de server.",
   "provider.settings.usageLow": "{percent} over · {window}",
+  "provider.settings.usageLimitReached": "Gebruikslimiet bereikt · {window}",
   "provider.settings.usageOf": "Gebruik van {name}",
   "provider.settings.signIn": "Inloggen",
   "provider.settings.apiKey": "API-sleutel",
