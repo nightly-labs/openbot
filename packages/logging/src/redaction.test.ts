@@ -13,6 +13,7 @@ import {
   replaceSecretValueGroup,
   resolveLogLevel,
   toLogValue,
+  toSecretSafeValue,
 } from "./index";
 
 function run64(length: number): string {
@@ -614,6 +615,36 @@ describe("replaceSecretValueGroup", () => {
       expect(redactPostText("The key uses AES-128-CBC.")).toBe("The key uses AES-128-CBC.");
     } finally {
       replaceSecretValueGroup("test-pem-headers", []);
+    }
+  });
+
+  it("keeps a tool result readable when a saved value follows a JSON escape", () => {
+    replaceSecretValueGroup("test-json-escape", [{ values: ["zq7saved-value", "nab"], allowShort: true }]);
+    const goEscaped = (text: string) => text.replace(/&/gu, "\\u0026");
+    try {
+      const cases: Array<[string, string]> = [
+        [JSON.stringify({ body: "line\nzq7saved-value rest", number: 7 }), "line\n[redacted] rest"],
+        [JSON.stringify({ body: "tab\tzq7saved-value" }), "tab\t[redacted]"],
+        [goEscaped(JSON.stringify({ body: "A &zq7saved-value" })), "A &[redacted]"],
+        ['{"body":"path \\/zq7saved-value"}', "path /[redacted]"],
+        [JSON.stringify({ body: 'say "zq7saved-value"' }), 'say "[redacted]"'],
+        [JSON.stringify({ body: "C:\\nzq7saved-value" }), "C:\\[redacted]"],
+        [JSON.stringify({ body: "a\nab" }), "a[redacted]"],
+      ];
+      for (const rules of [redactText, redactSecrets, toSecretSafeValue]) {
+        for (const [input, body] of cases) {
+          const output = rules(input);
+          expect(typeof output).toBe("string");
+          expect(JSON.parse(String(output)).body).toBe(body);
+        }
+        const list = String(rules(JSON.stringify([{ number: 1, title: "Fix\nzq7saved-value" }])));
+        expect(JSON.parse(list)).toEqual([{ number: 1, title: "Fix\n[redacted]" }]);
+        expect(rules(`Result: ${JSON.stringify({ body: "x\nzq7saved-value" })} done`)).toBe(
+          'Result: {"body":"x\\n[redacted]"} done',
+        );
+      }
+    } finally {
+      replaceSecretValueGroup("test-json-escape", []);
     }
   });
 

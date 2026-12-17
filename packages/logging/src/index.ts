@@ -290,8 +290,10 @@ function markRegisteredSecrets(value: string): string {
     const previous = ranges.at(-1);
     const floor = previous?.end ?? 0;
     while (start > floor && !hosts?.[start - 1] && TOKEN_CHARACTER.test(value.charAt(start - 1))) start -= 1;
+    start = startOutsideEscape(value, start, match.index);
     if (previous && end <= previous.end) continue;
     while (end < value.length && !hosts?.[end] && TOKEN_CHARACTER.test(value.charAt(end))) end += 1;
+    end = endOutsideEscape(value, end);
     if (isPublicToken(value.slice(start, end), match[0])) continue;
     if (previous && start <= previous.end) previous.end = end;
     else ranges.push({ start, end });
@@ -305,6 +307,30 @@ function markRegisteredSecrets(value: string): string {
     copied = end;
   }
   return result + value.slice(copied);
+}
+
+const UNICODE_ESCAPE_DIGITS = /^[0-9A-Fa-f]{4}$/u;
+
+function escapeOpenerBefore(value: string, index: number): number {
+  let backslashes = 0;
+  while (value.charAt(index - 1 - backslashes) === "\\") backslashes += 1;
+  return backslashes % 2 === 1 ? index - 1 : -1;
+}
+
+function escapeBodyLength(value: string, index: number) {
+  return value.charAt(index) === "u" && UNICODE_ESCAPE_DIGITS.test(value.slice(index + 1, index + 5)) ? 5 : 1;
+}
+
+function startOutsideEscape(value: string, start: number, matchStart: number): number {
+  const opener = escapeOpenerBefore(value, start);
+  if (opener < 0) return start;
+  const bodyEnd = start + escapeBodyLength(value, start);
+  return bodyEnd <= matchStart ? bodyEnd : opener;
+}
+
+function endOutsideEscape(value: string, end: number): number {
+  if (escapeOpenerBefore(value, end) < 0) return end;
+  return Math.min(value.length, end + escapeBodyLength(value, end));
 }
 
 const HOST = 1;
