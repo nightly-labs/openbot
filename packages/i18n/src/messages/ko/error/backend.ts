@@ -77,7 +77,7 @@ export const messages = {
   "error.backend.sunshineNotReadyReason": "Sunshine이 준비되지 않았어요. {reason}",
   "error.backend.channelLeadModelUnavailable": "채널 리더 모델을 사용할 수 없어요.",
   "error.backend.contextCompactionIneffective":
-    "압축해도 이 채팅이 작아지지 않아요. 두 번 압축한 뒤에도 모델 컨텍스트 창의 {percent}%를 사용해서 OpenBot이 압축을 멈춰요. 창의 대부분은 도구와 지침이 사용해요. 이 에이전트에 필요 없는 MCP 서버나 컴퓨터 사용을 끄거나, 창이 더 큰 모델을 선택하세요. 그런 다음 새 채팅을 시작하세요.",
+    "압축해도 이 채팅이 작아지지 않아요. 두 번 압축한 뒤에도 {percent}% 차 있어서 OpenBot이 압축을 멈춰요. 많은 도구와 지침, 큰 도구 결과, 채팅 속 사진·오디오·동영상 때문에 계속 차 있을 수 있어요. 이 에이전트에 필요 없는 MCP 서버나 컴퓨터 제어를 끄거나, 한 채팅에서 보내는 사진·오디오·동영상 파일을 줄이거나, 컨텍스트 창이 더 큰 모델을 선택하세요. 그런 다음 새 채팅을 시작하세요.",
   "error.backend.contextCompactionStopped":
     '이 채팅의 압축이 두 번 연속 실패하여 OpenBot이 자동 압축을 중지합니다. 시도할 때마다 채팅 전체가 모델로 전송되어 요금제 한도를 사용합니다. 다시 시도하려면 "지금 압축"을 선택하거나 새 채팅을 시작하세요.',
   "error.backend.contextCompactionRetrying":
