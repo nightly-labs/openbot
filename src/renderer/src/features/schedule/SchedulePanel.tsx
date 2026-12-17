@@ -46,8 +46,35 @@ interface ScheduleViewProps extends SchedulePanelProps {
   routinePorts?: ((agentId: string) => RoutinesPort) | undefined;
 }
 
-function rangeAround(first: number, last: number): RoutineCalendarInput {
-  return { from: new Date(first - DAY).toISOString(), to: new Date(last + 2 * DAY).toISOString() };
+const SMALLEST_LOADED_SPAN = 28 * DAY;
+const KEPT_RANGES = 6;
+
+interface LoadedSchedule {
+  range: RoutineCalendarInput;
+  calendar: HostCalendar;
+  workflows: RoutineCalendarWorkflow[];
+}
+
+const loadedSchedules = new Map<string, LoadedSchedule[]>();
+
+function rangeAround(first: number, last: number, smallestSpan = 0): RoutineCalendarInput {
+  const pad = Math.max(0, (smallestSpan - (last - first)) / 2);
+  return { from: new Date(first - DAY - pad).toISOString(), to: new Date(last + 2 * DAY + pad).toISOString() };
+}
+
+function covers(outer: RoutineCalendarInput, inner: RoutineCalendarInput): boolean {
+  return Date.parse(outer.from) <= Date.parse(inner.from) && Date.parse(outer.to) >= Date.parse(inner.to);
+}
+
+function loadedSchedule(serverId: string, needed: RoutineCalendarInput): LoadedSchedule | undefined {
+  return loadedSchedules.get(serverId)?.find((loaded) => covers(loaded.range, needed));
+}
+
+function rememberSchedule(serverId: string, loaded: LoadedSchedule): void {
+  const others = (loadedSchedules.get(serverId) ?? []).filter(
+    (kept) => kept.range.from !== loaded.range.from || kept.range.to !== loaded.range.to,
+  );
+  loadedSchedules.set(serverId, [loaded, ...others].slice(0, KEPT_RANGES));
 }
 
 function coalesced(run: () => Promise<void>): () => void {
@@ -158,7 +185,7 @@ export function ScheduleView(props: ScheduleViewProps) {
     calendar: null,
     workflows: [],
   });
-  let range = rangeAround(Date.now() - 7 * DAY, Date.now() + 7 * DAY);
+  let range = rangeAround(Date.now(), Date.now(), SMALLEST_LOADED_SPAN);
   let generation = 0;
   let workflowGeneration = 0;
   const refresh = coalesced(() => load(true));
@@ -166,20 +193,21 @@ export function ScheduleView(props: ScheduleViewProps) {
 
   async function load(background = false): Promise<void> {
     const request = ++generation;
+    workflowGeneration++;
     const serverId = props.serverId;
+    const requested = range;
     if (!background)
       setState((draft) => {
         draft.phase = "loading";
       });
-    void loadWorkflows(background ? null : []);
     try {
-      const calendar = await props.source.calendar({ ...range }, serverId);
+      const [calendar, workflows] = await Promise.all([
+        props.source.calendar({ ...requested }, serverId),
+        props.source.workflows({ ...requested }, serverId).catch(() => null),
+      ]);
       if (request !== generation || props.serverId !== serverId) return;
-      setNow(new Date());
-      setState((draft) => {
-        draft.calendar = calendar;
-        draft.phase = "ready";
-      });
+      const kept = background ? (loadedSchedule(serverId, requested)?.workflows ?? []) : [];
+      show(serverId, { range: requested, calendar, workflows: workflows ?? kept });
     } catch {
       if (request !== generation || (background && state.calendar && state.phase !== "loading")) return;
       setState((draft) => {
@@ -188,11 +216,39 @@ export function ScheduleView(props: ScheduleViewProps) {
     }
   }
 
-  async function loadWorkflows(onFailure: RoutineCalendarWorkflow[] | null = null): Promise<void> {
+  function show(serverId: string, loaded: LoadedSchedule): void {
+    rememberSchedule(serverId, loaded);
+    range = loaded.range;
+    setNow(new Date());
+    showWorkflows(loaded.workflows);
+    setState((draft) => {
+      draft.calendar = loaded.calendar;
+      draft.phase = "ready";
+    });
+  }
+
+  function showRange(first: number, last: number): void {
+    const loaded = loadedSchedule(props.serverId, rangeAround(first, last));
+    if (!loaded) {
+      range = rangeAround(first, last, SMALLEST_LOADED_SPAN);
+      void load();
+      return;
+    }
+    if (state.phase === "ready" && range === loaded.range) return;
+    generation++;
+    workflowGeneration++;
+    show(props.serverId, loaded);
+    void load(true);
+  }
+
+  async function loadWorkflows(): Promise<void> {
     const request = ++workflowGeneration;
     const serverId = props.serverId;
-    const workflows = await props.source.workflows({ ...range }, serverId).catch(() => onFailure);
+    const requested = range;
+    const workflows = await props.source.workflows({ ...requested }, serverId).catch(() => null);
     if (!workflows || request !== workflowGeneration || props.serverId !== serverId) return;
+    const loaded = loadedSchedules.get(serverId)?.find((kept) => kept.range === requested);
+    if (loaded) rememberSchedule(serverId, { ...loaded, workflows });
     showWorkflows(workflows);
   }
 
@@ -262,11 +318,17 @@ export function ScheduleView(props: ScheduleViewProps) {
   createEffect(
     () => props.serverId,
     (serverId) => {
-      setState((draft) => {
-        draft.calendar = null;
-        draft.workflows = [];
-      });
-      void load();
+      const loaded = loadedSchedule(serverId, range);
+      if (loaded) {
+        show(serverId, loaded);
+        void load(true);
+      } else {
+        setState((draft) => {
+          draft.calendar = null;
+          draft.workflows = [];
+        });
+        void load();
+      }
       const unsubscribe = props.source.onStale(serverId, (change) =>
         change === "workflows" ? refreshWorkflows() : refresh(),
       );
@@ -299,10 +361,7 @@ export function ScheduleView(props: ScheduleViewProps) {
         timeZone={timeZone}
         hostName={props.hostName}
         state={state.phase}
-        onRangeChange={(first, last) => {
-          range = rangeAround(Date.parse(first), Date.parse(last));
-          void load();
-        }}
+        onRangeChange={(first, last) => showRange(Date.parse(first), Date.parse(last))}
         onOpenRoutine={openRoutine}
         onOpenAgent={props.onOpenAgent}
         onRetry={() => void load()}
