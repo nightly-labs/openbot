@@ -23,6 +23,7 @@ import { optionalRouteCodec } from "./optional-routes";
 import { withAgentTaskPromptMultiSelect, withChannelPromptMultiSelect } from "./prompt-multi-select-v1";
 import { providerManyAccountsRequest, providerManyAccountsResponse } from "./provider-many-accounts-v1";
 import { providerManyAccountsV2Request, providerManyAccountsV2Response } from "./provider-many-accounts-v2";
+import { withRoutineCardThreads } from "./routine-cards-v1";
 import { isRoutineResultsRoute, routineResultsWhatsAppResponse } from "./routine-results-whatsapp-v1";
 import { isStorageRoute, storageRequest, storageResponse } from "./storage-v1";
 import { withStorageWorkflowFiles } from "./storage-workflow-files-v1";
@@ -31,6 +32,7 @@ import type { TeamProtocolV2Json } from "./webrtc-framing";
 export interface TeamSideRouteOptions {
   historyExtent?: boolean;
   channelAttention?: boolean;
+  routineCards?: boolean;
   agentTaskUiBlocks?: boolean;
   promptMultiSelect?: boolean;
   channelIsolation?: boolean;
@@ -157,8 +159,10 @@ export function teamSideRouteCodec(path: string): TeamSideRouteCodec | null {
               : options?.routineResultsWhatsApp && status < 400 && isRoutineResultsRoute(path)
                 ? routineResultsWhatsAppResponse(path, value)
                 : admin.response(status, value);
+          const withThreads =
+            options?.routineCards && status < 400 ? withRoutineCardThreads(path, projected, value) : projected;
           const withBlocks =
-            options?.agentTaskUiBlocks && status < 400 ? withAgentTaskUiBlocks(path, projected, value) : projected;
+            options?.agentTaskUiBlocks && status < 400 ? withAgentTaskUiBlocks(path, withThreads, value) : withThreads;
           return options?.promptMultiSelect && status < 400
             ? withAgentTaskPromptMultiSelect(path, withBlocks, value)
             : withBlocks;

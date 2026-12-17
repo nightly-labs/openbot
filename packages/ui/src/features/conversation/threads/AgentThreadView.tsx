@@ -60,7 +60,12 @@ import { ComposerStackCard } from "@openbot/ui/features/conversation/ComposerSta
 import { ContextUsageMeter, type ContextUsageView } from "@openbot/ui/features/conversation/ContextUsage";
 import { ApprovalCard } from "@openbot/ui/features/conversation/ConversationPrompts";
 import { dayMarkerLabel } from "@openbot/ui/features/conversation/chat-day-markers";
-import { CHAT_TIME_GAP_MS, continuesSenderRun } from "@openbot/ui/features/conversation/chat-grouping";
+import {
+  CHAT_TIME_GAP_MS,
+  continuesSenderRun,
+  groupedMessageIds,
+  groupRoutineCards,
+} from "@openbot/ui/features/conversation/chat-grouping";
 import type { ImageCopies } from "@openbot/ui/features/conversation/ImageLightbox";
 import type { MediaApprovalControls } from "@openbot/ui/features/conversation/MediaApprovalCard";
 import {
@@ -99,6 +104,7 @@ import {
   Show,
   untrack,
 } from "solid-js";
+import { ChatRunDock, createChatRunDock } from "../ChatRunDock";
 import { createComposerRowsResize } from "../createComposerRowsResize";
 import { type AgentThreadBranchSource, BranchDivider } from "./BranchDivider";
 import { MAIN_THREAD_ID, type ThreadReadingPlace, type ThreadReadingPlaces } from "./thread-types";
@@ -132,6 +138,7 @@ const MARKER_ROW_KINDS: ReadonlySet<ChatActionMarkerModel["kind"]> = new Set([
   "context-reset",
   "sign-in-failure",
   "routine-run",
+  "routine-run-cards",
 ]);
 const NEAR_SCROLL_VIEWS = 2;
 const OLDER_PRELOAD_VIEWS = 1;
@@ -208,6 +215,9 @@ export interface AgentThreadQueue {
 }
 
 export interface AgentThreadViewProps {
+  readOnly?: boolean | undefined;
+  routineTasks?: readonly AgentTask[] | undefined;
+  loadThreadMessage?: ((taskId: string, messageId: string) => Promise<boolean>) | undefined;
   task: AgentTask | null;
   limit: number;
   agent: AgentProfile;
@@ -314,7 +324,8 @@ export interface AgentThreadSelectionActions {
 
 export function AgentThreadView(props: AgentThreadViewProps) {
   const { t, format, errorMessage } = useText();
-  const attention = children(() => props.attention);
+  const canSend = () => !props.readOnly && props.task?.state !== "closed";
+  const attention = children(() => !props.readOnly && props.attention);
   const [sending, setSending] = createSignal(false);
   const [addMenuOpen, setAddMenuOpen] = createSignal(false);
   const [skillPickerRequest, setSkillPickerRequest] = createSignal(0);
@@ -533,6 +544,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
       } else if (placeToRestore) restorePlace(element);
       else if (atEnd) element.scrollTop = element.scrollHeight;
       loadOlderNearTop(element);
+      runDock.update();
     });
     follow.observe(list);
     if (atEnd) element.scrollTop = element.scrollHeight;
@@ -568,7 +580,10 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     };
   });
   function showMessage(messageId: string): boolean {
-    const message = scroller?.querySelector<HTMLElement>(`[data-chat-search-message="${CSS.escape(messageId)}"]`);
+    const id = CSS.escape(messageId);
+    const message = scroller?.querySelector<HTMLElement>(
+      `[data-chat-search-message="${id}"],[data-chat-search-group~="${id}"]`,
+    );
     const row = message?.closest<HTMLElement>(".virtual-chat-row");
     if (!row || !scroller) return false;
     atEnd = false;
@@ -641,6 +656,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
   const recording = () => voicePhase() === "recording";
   const voiceBusy = () => voicePhase() !== "idle" && !recording();
   const send = async () => {
+    if (!canSend()) return;
     if (recording()) {
       props.voice?.onSend();
       return;
@@ -803,7 +819,14 @@ export function AgentThreadView(props: AgentThreadViewProps) {
   }
   const shownRow = (message: AgentMessage) =>
     shownInThread(message) || (message.kind === "thinking" && props.stepsAbove?.(message.id) !== undefined);
-  const shownRows = createMemo(() => props.messages.filter(shownRow));
+  const shownRows = createMemo(() => groupRoutineCards(props.messages.filter(shownRow)));
+  const runDock = createChatRunDock({
+    rows: shownRows,
+    routineTasks: () => props.routineTasks,
+    sourceThreadId: () => props.task?.threadId,
+    scrollElement: () => scroller,
+    showSubagents: () => !!props.subagents,
+  });
   const turnOutputShown = (turnId: string | null) =>
     turnId !== null &&
     shownRows().some(
@@ -940,7 +963,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
   );
   return (
     <>
-      <Show when={props.selectionActions}>
+      <Show when={canSend() && props.selectionActions}>
         {(actions) => (
           <MessageSelectionActions
             scope={selectionScope()}
@@ -952,6 +975,19 @@ export function AgentThreadView(props: AgentThreadViewProps) {
           />
         )}
       </Show>
+      <ChatRunDock
+        dock={runDock}
+        routineCard={props.changeMarkerActions?.routineCard}
+        hasRoutine={props.changeMarkerActions?.hasRoutine}
+        onOpenRoutine={props.changeMarkerActions?.onOpenRoutine}
+        onReveal={async (cardId) => {
+          atEnd = false;
+          if (props.task && !runDock.article(cardId) && (await props.loadThreadMessage?.(props.task.id, cardId))) {
+            await new Promise<void>((ready) => requestAnimationFrame(() => ready()));
+          }
+          return runDock.article(cardId) ?? undefined;
+        }}
+      />
       <section
         ref={(element: HTMLElement) => {
           scroller = element;
@@ -962,7 +998,10 @@ export function AgentThreadView(props: AgentThreadViewProps) {
         class={["conversation-scroll agent-thread-scroll", fades.classes()]}
         data-selection-scope=""
         aria-label={t("conversation.threads.view.label", { title: title() })}
-        onScroll={fades.measure}
+        onScroll={() => {
+          fades.measure();
+          runDock.update();
+        }}
       >
         <Show when={props.newerMessages}>
           {(newer) => <ScrollToLatestButton onClick={() => loadLatest(newer())} />}
@@ -1057,7 +1096,10 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                   {stepsDisclosure()}
                   <Show when={message().kind !== "thinking" && agentMessageMarker(message())}>
                     {(marker) => (
-                      <article data-chat-search-message={message().id}>
+                      <article
+                        data-chat-search-message={message().id}
+                        data-chat-search-group={groupedMessageIds(message())}
+                      >
                         <ChatActionMarker
                           marker={marker()}
                           agents={props.agents}
@@ -1086,6 +1128,10 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                           marker={marker()}
                           agents={props.agents}
                           onSelectAgent={(agentId, tabId) => props.onSelectAgent?.(agentId, tabId)}
+                          routineCard={props.changeMarkerActions?.routineCard}
+                          hasRoutine={props.changeMarkerActions?.hasRoutine}
+                          routineAvailable={props.changeMarkerActions?.hasRoutine?.(marker())}
+                          onOpenRoutine={props.changeMarkerActions?.onOpenRoutine}
                           onOpenSkill={props.changeMarkerActions?.onOpenSkill}
                           onOpenInstructions={props.changeMarkerActions?.onOpenInstructions}
                         />
@@ -1183,7 +1229,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
               </div>
             )}
           </Show>
-          <Show keyed when={props.approval}>
+          <Show keyed when={!props.readOnly && props.approval}>
             {(approval) => (
               <div class="virtual-chat-row">
                 {props.approvalCard?.(approval) ?? (
@@ -1221,7 +1267,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
           </Show>
         </div>
       </section>
-      <div class="composer-wrap">
+      <div class="composer-wrap" hidden={!canSend()}>
         <div class="composer-stack">
           <ComposerStackCard when={failed()}>
             {(task) => {

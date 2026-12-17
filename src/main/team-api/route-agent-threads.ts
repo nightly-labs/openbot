@@ -49,7 +49,7 @@ import {
   stringField,
   WEBRTC_FRAME_BODY_BUDGET,
 } from "./request-helpers";
-import { agentTaskWire } from "./route-agent-tasks";
+import { agentTasksWireSnapshot, agentTaskWire } from "./route-agent-tasks";
 
 export async function routeAgentThreads(
   context: TeamApiRequestContext,
@@ -284,7 +284,8 @@ export async function routeAgentArchivedThreads(
   const before = isDynamicRecord(body.before)
     ? { updatedAt: stringField(body.before, "updatedAt", false, 160), threadId: stringField(body.before, "threadId") }
     : null;
-  return json(200, tasks.listArchivedTasks({ agentId, before }));
+  const page = tasks.listArchivedTasks({ agentId, before });
+  return json(200, agentTasksWireSnapshot(page, capabilities, tasks, context.member.id));
 }
 
 export async function routeAgentThreadPages(

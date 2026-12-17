@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { AgentEvent } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
@@ -124,7 +125,8 @@ const scheduler = new RoutineScheduler({
     excludedAgents: () => new Set(),
     isRunning: () => false,
     usageLimited: () => false,
-    routineThread: () => null,
+    routineThread: tasks.routineThread.bind(tasks),
+    archiveFinishedRoutine: tasks.archiveFinishedRoutine.bind(tasks),
     waitThread: (agentId, taskId) => tasks.waitThread(agentId, taskId),
     queueHold: () => null,
     routineDeleted: () => Effect.void,
@@ -227,8 +229,14 @@ try {
     const run = await runCauseEffect(
       scheduler.runWithPayload({ agentId: agent.id, routineId: routine.id, payload: "exit 0", source: "script" }),
     );
-    assert.equal(deliveryTask(run.deliveryId), null, "The run stays in the agent's own chat.");
-    const chatWoken = waits.wokenBy(run.deliveryId ?? "");
+    const workerId = threads.threadForRoutine(agent.id, routine.id)?.taskId;
+    assert.ok(workerId);
+    assert.equal(deliveryTask(run.deliveryId), workerId, "The run has its own thread.");
+    const chatWakeId = waits.list(agent.id).waits.find((wait) => wait.id === opened.chatWait)?.wakeDeliveryId;
+    assert.ok(chatWakeId && chatWakeId !== run.deliveryId);
+    assert.equal(deliveryTask(chatWakeId), null);
+    assert.ok(!promptText(agent.id, chatWakeId).includes("Perform the task below now"));
+    const chatWoken = waits.wokenBy(chatWakeId);
     assert.deepEqual(
       chatWoken.map((wait) => wait.id),
       [opened.chatWait],
@@ -262,7 +270,7 @@ try {
       null,
       "A script event does not take a side thread while its wake is pending.",
     );
-    await finish(agent.id, [run.deliveryId, sideWait.wakeDeliveryId]);
+    await finish(agent.id, [run.deliveryId, chatWakeId, sideWait.wakeDeliveryId]);
     return { runDelivery: run.deliveryId, sideDelivery: sideWait.wakeDeliveryId };
   });
 
@@ -335,6 +343,54 @@ try {
     assert.equal(tasks.isSideThread(agent.id, delegated.taskId), false);
     assert.equal(tasks.waitThread(agent.id, delegated.taskId), null);
     return { taskId: delegated.taskId };
+  });
+
+  await step("Only idle routine threads make room for a new run", async () => {
+    const owner = await runCauseEffect(
+      store.createAgent({
+        name: "Capacity",
+        description: "Checks the thread limit",
+        avatarSeed: "capacity",
+        avatarHue: null,
+      }),
+    );
+    const personal = Array.from({ length: INPUT_LIMITS.agentTasks - 2 }, (_, index) =>
+      tasks.create(owner.id, `Personal ${index}`, "user"),
+    );
+    const first = tasks.routineThread(owner.id, "first", "First");
+    const second = tasks.routineThread(owner.id, "second", "Second");
+    assert.ok(first && second);
+    assert.ok(threads.task(first.taskId)?.closedAt);
+    assert.equal(tasks.routineThread(owner.id, "first", "First")?.threadId, first.threadId);
+    assert.ok(threads.task(second.taskId)?.closedAt);
+    scheduler.cards.rememberThreadOpen(first.threadId, "reader");
+    const third = tasks.routineThread(owner.id, "third", "Third");
+    assert.ok(third);
+    assert.equal(threads.task(first.taskId)?.closedAt, null);
+    tasks.close(third);
+    tasks.rename(first, "Keep this thread");
+    personal.push(tasks.create(owner.id, "Last personal thread", "user"));
+    const full = scheduler.create(
+      parseCreateRoutine({
+        agentId: owner.id,
+        name: "At capacity",
+        instruction: "Check the build.",
+        active: false,
+        timezone: "UTC",
+        schedule: { kind: "daily", time: "09:00" },
+      }),
+    );
+    const ref = { agentId: owner.id, routineId: full.id };
+    await assert.rejects(runCauseEffect(scheduler.runWithPayload({ ...ref, payload: "", source: "test" })));
+    const run = scheduler.listRuns(ref)[0];
+    assert.equal(run?.status, "failed");
+    assert.equal(run.deliveryId, null);
+    assert.equal(threads.task(first.taskId)?.closedAt, null);
+    assert.ok(personal.every((task) => threads.task(task.taskId)?.closedAt === null));
+    tasks.close(personal[0] ?? assert.fail("A user thread is required."));
+    const retry = await runCauseEffect(scheduler.runWithPayload({ ...ref, payload: "", source: "test" }));
+    assert.equal(deliveryTask(retry.deliveryId), threads.threadForRoutine(owner.id, full.id)?.taskId);
+    return { personal: personal.length, atCapacity: run.status, retry: retry.status };
   });
 
   report.passed = true;

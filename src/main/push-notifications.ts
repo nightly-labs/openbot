@@ -887,7 +887,8 @@ export class PushNotificationService {
 
 function voiceCallThread(received: PushNotice): string | null {
   if (received.type === "turn-completed") return received.threadId;
-  if (received.type === "thread-turn-completed" || received.type === "task-report-shown") return received.turn.threadId;
+  if (received.type === "thread-turn-completed" || received.type === "task-report-shown")
+    return received.turn.routineReport?.threadId ?? received.turn.threadId;
   return null;
 }
 
@@ -919,7 +920,10 @@ function heldEventUnseen(
   if (event.type === "error") return null;
   if (event.type === "task-report-shown") return (reads[event.turn.agentId]?.unreadCount ?? 0) > 0;
   if (event.type === "thread-turn-completed") {
-    return event.turn.status === "completed" ? threadUnread(event.turn.agentId, event.taskId) : null;
+    if (event.turn.status !== "completed") return null;
+    const report = event.turn.routineReport;
+    if (report?.taskId === null) return (reads[event.turn.agentId]?.unreadCount ?? 0) > 0;
+    return threadUnread(event.turn.agentId, report?.taskId ?? event.taskId);
   }
   if (event.type === "provider-sign-in-wait") return true;
   if (event.type !== "turn-completed") return true;

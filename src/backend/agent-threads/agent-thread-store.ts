@@ -77,6 +77,12 @@ export interface AgentThreadInput {
 
 const SELECT_THREAD = "SELECT *, COALESCE(legacy_task_id, thread_id) AS task_id FROM projection_agent_threads";
 
+export function agentThreadCreationKey(threadId: string): string {
+  return `agent-thread:${threadId}`;
+}
+
+export const HIDDEN_ROUTINE_THREAD = "hidden-until-opened";
+
 export class AgentThreadStore {
   readonly #database: OpenBotDatabase;
 
@@ -101,6 +107,35 @@ export class AgentThreadStore {
         .get(agentId, routineId),
     );
     return row ? decodeThread(row) : null;
+  }
+
+  hiddenUntilOpened(threadId: string): boolean {
+    return this.#database.commandResult(agentThreadCreationKey(threadId)) === HIDDEN_ROUTINE_THREAD;
+  }
+
+  routineThreadsOpenedBy(readerId: string): string[] {
+    return databaseRows(
+      this.#database.connection
+        .prepare(
+          `SELECT thread_id FROM projection_agent_threads AS t
+           WHERE routine_id IS NOT NULL AND EXISTS (
+             SELECT 1 FROM orchestration_events
+             WHERE aggregate_type = 'agent-thread' AND aggregate_id = t.thread_id
+               AND event_type = 'agent-thread.opened' AND json_extract(payload_json, '$.readerId') = ?
+           )`,
+        )
+        .all(readerId),
+    ).map((row) => requiredStringColumn(row, "thread_id"));
+  }
+
+  wasOpened(threadId: string): boolean {
+    return (
+      cachedStatement(
+        this.#database.connection,
+        `SELECT 1 FROM orchestration_events
+       WHERE aggregate_type = 'agent-thread' AND aggregate_id = ? AND event_type = 'agent-thread.opened' LIMIT 1`,
+      ).get(threadId) !== undefined
+    );
   }
 
   threadForWorkflow(agentId: string, workflowId: string): AgentThreadRecord | null {
@@ -379,7 +414,7 @@ export class AgentThreadStore {
   create(input: AgentThreadInput): AgentThreadRecord {
     const threadId = `openbot-thread-${randomUUID()}`;
     this.#database.dispatch(
-      `agent-thread:${threadId}`,
+      agentThreadCreationKey(threadId),
       [
         {
           aggregateType: "agent-thread",
@@ -416,7 +451,7 @@ export class AgentThreadStore {
           input.routineId ?? null,
           input.workflowId ?? null,
         );
-        return null;
+        return input.routineId ? HIDDEN_ROUTINE_THREAD : null;
       },
     );
     const created = this.taskForThread(threadId);

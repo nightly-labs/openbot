@@ -168,6 +168,7 @@ export class AgentTasks implements TaskLanes {
   readonly #progressPublish = new Map<string, NodeJS.Timeout>();
   readonly #turnEndWaiters = new Map<string, Set<Deferred.Deferred<void>>>();
   readonly #pendingReports = new Map<string, number>();
+  readonly #pendingRoutineArchives = new Map<string, string>();
   readonly #briefTurns = new Map<string, string>();
   readonly #notedReports = new Set<string>();
   readonly #directReports = new Set<string>();
@@ -272,16 +273,50 @@ export class AgentTasks implements TaskLanes {
   routineThread(agentId: string, routineId: string, routineName: string): AgentThreadRecord | null {
     const existing = this.#store.threadForRoutine(agentId, routineId);
     const title = taskTitle(routineName);
+    if (!existing && !title) return null;
+    if (!existing || existing.closedAt !== null) {
+      const open = this.#store.openTaskIds(agentId);
+      if (open.length >= INPUT_LIMITS.agentTasks - 1) {
+        const archived = this.#archivedToKeepAFreePlace(
+          open.flatMap((id) => this.#store.task(id) ?? []),
+          (task) => this.#unopenedRoutine(task),
+        );
+        if (open.length - archived.length >= INPUT_LIMITS.agentTasks) return null;
+        for (const task of archived) this.#closeQuietly(task);
+        if (archived.length) this.#hooks.fork(this.#hooks.archived(agentId, archived));
+      }
+    }
     if (existing) {
+      this.#pendingRoutineArchives.delete(existing.taskId);
       const opened = this.#openWithRoom(agentId, existing);
       return opened ? this.#followRoutineName(opened, title) : null;
     }
-    if (this.#store.openTaskIds(agentId).length >= INPUT_LIMITS.agentTasks) return null;
-    if (!title) return null;
     const task = this.#store.create({ agentId, origin: "agent", title, titleSource: "agent", routineId });
     this.#conversation.registerTaskThread(agentId, task.threadId);
     this.changed(agentId);
     return task;
+  }
+
+  #unopenedRoutine(task: AgentThreadRecord): boolean {
+    return (
+      task.routineId !== null &&
+      task.titleSource !== "user" &&
+      this.#store.hiddenUntilOpened(task.threadId) &&
+      !this.#store.wasOpened(task.threadId)
+    );
+  }
+
+  archiveFinishedRoutine(agentId: string, taskId: string): void {
+    this.#pendingRoutineArchives.delete(taskId);
+    const task = this.#store.task(taskId);
+    if (!task || task.agentId !== agentId || task.closedAt !== null || !this.#unopenedRoutine(task)) return;
+    if (this.#store.threadIdsWithUserMessages([task.threadId]).has(task.threadId)) return;
+    if (!this.#finished(task) || this.#mailbox.openRequestsHeldByTask(agentId, taskId).length) {
+      this.#pendingRoutineArchives.set(taskId, agentId);
+      return;
+    }
+    this.close(task);
+    this.#hooks.fork(this.#hooks.archived(agentId, [task]));
   }
 
   workflowThreadOf(agentId: string, workflowId: string): AgentThreadRecord | null {
@@ -534,6 +569,7 @@ export class AgentTasks implements TaskLanes {
   }
 
   delete(task: AgentThreadRecord): void {
+    this.#pendingRoutineArchives.delete(task.taskId);
     this.#naming.delete(task.taskId);
     this.#progress.delete(task.taskId);
     this.#stoppedTurns.delete(task.taskId);
@@ -553,6 +589,7 @@ export class AgentTasks implements TaskLanes {
   }
 
   #closeQuietly(task: AgentThreadRecord): void {
+    this.#pendingRoutineArchives.delete(task.taskId);
     this.#store.close(task.taskId);
     this.#progress.delete(task.taskId);
     this.#stoppedTurns.delete(task.taskId);
@@ -649,6 +686,7 @@ export class AgentTasks implements TaskLanes {
   deleteForAgent(agentId: string): void {
     this.#cancelProgressPublish(agentId);
     for (const taskId of this.#store.taskIdsForAgent(agentId)) {
+      this.#pendingRoutineArchives.delete(taskId);
       this.#progress.delete(taskId);
       this.#stoppedTurns.delete(taskId);
       this.#userStops.delete(taskId);
@@ -814,13 +852,16 @@ export class AgentTasks implements TaskLanes {
     return this.#startedResult(task);
   });
 
-  #archivedToKeepAFreePlace(open: readonly AgentThreadRecord[]): AgentThreadRecord[] {
+  #archivedToKeepAFreePlace(
+    open: readonly AgentThreadRecord[],
+    eligible: (task: AgentThreadRecord) => boolean = isStartedTask,
+  ): AgentThreadRecord[] {
     const openAfterStartWithAFreePlace = INPUT_LIMITS.agentTasks - 1;
     const placesToFree = open.length + 1 - openAfterStartWithAFreePlace;
     if (placesToFree <= 0) return [];
     const idleStartedTasks = open.filter(
       (task) =>
-        isStartedTask(task) &&
+        eligible(task) &&
         this.#finished(task) &&
         this.#mailbox.openRequestsHeldByTask(task.agentId, task.taskId).length === 0,
     );
@@ -938,6 +979,7 @@ export class AgentTasks implements TaskLanes {
   dispose(): void {
     for (const timer of this.#progressPublish.values()) clearTimeout(timer);
     this.#progressPublish.clear();
+    this.#pendingRoutineArchives.clear();
   }
 
   event(event: AgentEvent): boolean {
@@ -995,9 +1037,15 @@ export class AgentTasks implements TaskLanes {
           });
           if (reports) this.#hooks.fork(this.#reportOnce(task, event, direct));
         }
+        if (this.#pendingRoutineArchives.has(task.taskId)) this.archiveFinishedRoutine(task.agentId, task.taskId);
         return true;
       }
       case "queue-changed":
+        if (this.#pendingRoutineArchives.size > 0) {
+          for (const [taskId, agentId] of [...this.#pendingRoutineArchives]) {
+            if (agentId === event.snapshot.agentId) this.archiveFinishedRoutine(agentId, taskId);
+          }
+        }
         if (this.#store.openTaskIds(event.snapshot.agentId).length > 0) this.changed(event.snapshot.agentId);
         return false;
       default:
@@ -1224,7 +1272,8 @@ export class AgentTasks implements TaskLanes {
     return (
       !this.#conversation.loadedExecutionSnapshot(task.threadId)?.activeTurnId &&
       !this.#hooks.turnActive(task.agentId, task.threadId) &&
-      !this.#mailbox.taskBusy(task.agentId, task.taskId)
+      !this.#mailbox.taskBusy(task.agentId, task.taskId) &&
+      (task.routineId === null || !this.#mailbox.taskAwaitsTeammate(task.agentId, task.taskId))
     );
   }
 

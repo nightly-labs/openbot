@@ -188,8 +188,8 @@ destination gets the answer of a failed run whose delivery completed; a provider
 answer and sends nothing. Outside a routine run the tool returns the same error as
 `routine_no_update`.
 
-A routine run whose last answer is only the marker, also a Test run that shows it in the chat, does
-not put the marker in the preview either. The provider history import
+When the only answer is the marker, a routine run, including a Test run, keeps the marker out of
+the conversation and its preview. The provider history import
 (`src/backend/provider-history-import.ts`) decides from the staged items alone: in a turn that a
 routine delivery started, it skips each answer that is only the marker, and when every answer is
 the marker it skips the turn's thinking too, so a later import does not bring a quiet turn back.
@@ -461,19 +461,67 @@ for data sent to providers and retention periods.
 
 ## Routine sessions
 
-An agent routine runs in the agent's own chat, unless its `runIn` is `thread` (migration 57; existing
-routines got `chat`, the place of runs before 0.61). Then it runs in its own side thread, the routine
-thread. The routine settings show a switch for it on this computer's host, and on a joined host with
-the optional `routine-run-place-v1` capability (`packages/contracts/src/team-protocol/routine-run-place-v1.ts`,
-host route `routeRoutineRunPlace` in `src/main/team-api/route-routine-run-place.ts`). The released
-routine routes and the `events-v1` and `routine-recovery-v1` routes do not carry `runIn`, so the remote
-adapters (main IPC for desktop, `@openbot/team-client` for `/app`) read the places on their own list
-route and send a change to the set route after the save. Any member reads the places of an agent that
-they can see; a change needs manage access. The host saves the stored record again with only the new
-place, for schedule and webhook routines. A save without `runIn`, or to a host without the capability,
-keeps the saved place. The `create_routine`,
-`update_routine`, `create_webhook_routine` and `update_webhook_routine` tools take `runIn` too. A routine set back to `chat` keeps its thread, but new runs,
-the run marker's "Open thread" link, a test run and the routine's reply digest do not use it.
+An agent routine has one background thread. Each run has one message in the conversation that
+started it. That conversation can be the main chat or an ordinary side thread. The user
+can continue the conversation while a run works or waits for input. A test that the user requests
+in chat returns to that conversation. Later scheduled runs keep their original destination.
+A test from settings stays in the current view. An agent routine that continues a specific wait in a side thread still uses
+that thread. Channel routines have a separate delivery path.
+
+The host marks a new routine thread as hidden in its creation receipt. Older threads keep
+their visibility. The host records the first chat visit for each member and thread. A preview,
+a read receipt or a new run does not count as a visit. Closing the tab keeps the thread in
+that member's list. Other members have their own lists. When a local user joins the server,
+the host copies their visits with their read positions.
+
+The host archives the routine thread when the last run ends if no member has opened it.
+This also applies when the run fails, stops or returns no update. The host waits for active
+turns, queued messages and open requests to end. This includes requests to other agents.
+A delayed answer follows the report setting and destination of its original run.
+User messages and user titles also keep
+the thread open. The rule applies only to the routine thread. It does not close the source
+conversation or a thread where the routine continues a wait.
+
+Each routine uses the browser profile and tools of its agent. Browser tabs keep the ID
+of the thread that opened them. A run can use its own tab again. The browser marks a tab
+as busy for other chats while a turn that used it is active, even between tool calls.
+The two-minute indication of recent use also applies. Stopping a run releases its turn
+without clearing other turns on the same tab.
+
+A card can show the history of an archived thread. A preview leaves the thread archived.
+Opening the thread restores it if the member has chat access. A member with view access
+can read it without restoring it. A visit by any member keeps the thread open after later
+runs. If the thread is older than the first page of results, the client loads older pages
+when the member selects the card. Opening an older card selects the request for that run
+in the shared routine thread.
+
+The saved `runIn` value controls report delivery. The default `chat` returns the report to the
+source conversation. With `thread`, the report stays in the routine thread. Select the run to
+open that thread. Both settings use the same background thread. Changing the setting affects
+later runs. Migration 57 and the released wire values stay unchanged. Older hosts still use the
+setting to select the execution thread.
+
+The desktop and web client show a single run in one row. Adjacent runs use the same list as
+subagents. A new day, an unread divider or a different message starts a new list. Each run
+keeps its message ID for quotes and navigation.
+
+When an active run or list scrolls out of view, one bar below the header covers all active
+lists in that conversation. A list stays active while a run is queued, running or waiting for
+input. Finished rows in that list count toward its progress. The main chat and each open
+thread have separate bars and scroll positions. Subagents keep their own bar.
+With `routine-cards-v1`, the thread list also carries the active run IDs, names, times,
+states and source thread IDs. This lets the client restore the bar when the chat opens
+on a page after the original card. The bar uses the card when its page is in memory.
+
+Select the bar to return to a single run or open a list of runs. The list shows requests
+first. Select a row to open its routine thread. The row menu can show the run in chat, open
+its settings or stop that run. Stop uses the run ID, so it cannot stop another run.
+
+The routine settings use `routine-run-place-v1` on a joined host. The released routine routes,
+`events-v1` and `routine-recovery-v1` omit `runIn`. The desktop and web adapters read it from
+the run place list and send changes to the set route. A member can read the setting for a
+visible agent. Changes require manage access. A save without the field keeps the saved value.
+The create and update tools for schedule and webhook routines also accept `runIn`.
 
 A scheduled run may pause its own routine when its task says to stop (#8963). The tool router then
 records a `routine.paused-by-run` event with the run's `scheduledFor` and makes it the routine's
@@ -485,30 +533,36 @@ A joined host serves the reasons on the optional `routine-pause-reasons-v1` capa
 (`packages/contracts/src/team-protocol/routine-pause-reasons-v1.ts`, host route `routeRoutinePauseReasons`
 in `src/main/team-api/route-routine-pause-reasons.ts`), which the remote adapters merge into their lists
 as they merge the run places. A client of an older host shows only "Paused".
-`AgentTasks.routineThread` makes the thread on the first run in a thread, with the routine's name as its title and `routine_id` set
-(migration 54; a unique index keeps one thread for each routine of an agent, also when it is
-archived). A later run uses the same thread, and a run reopens an archived one. A run also gives the
-thread the routine's current name, unless a person renamed the thread. `RoutineScheduler`
-enqueues the run with the thread's task id, so the run is a task lane in `DrainScheduler`: it counts
-against the agent's task limit (the host default, 4 unless an admin changes it) and does not wait for the
-agent's own chat or for other routines. When the agent has `INPUT_LIMITS.agentTasks` open threads, a
-new routine gets no thread and its run goes to the agent's own chat, as before. Routine threads do not
-count against the limits of tasks that the agent starts, and that cleanup does not archive them.
-Deleting the routine archives its thread. `listQueue` hides side-thread deliveries, so
-`MailboxStore.taskRoutineDeliveries` gives the routine deliveries of side threads to the code that
-follows run status (`MailboxSync.emitQueue`) and to the skip policy of a spent plan. Routine flows,
-routine result destinations and local scripts read the answer of a run with
-`readTurnAssistantMessages(agentId, turnId)`: the `projection_turns` row names the thread that ran the
-turn, so the answer of a run in a routine thread is found. A turn in a routine thread sends no
-`turn-completed` event outside `AgentTasks`, as for other side threads, so the chat keeps its turn
-state. When the turn of a side thread is not quiet, `AgentTasks` sends the local-only
-`thread-turn-completed` event (`taskId`, `routine` and the inner `turn`). For a routine thread
-(`routine: true`), the desktop notification, the phone push and the completion sound use it as a
-`turn-completed`, read the answer from the routine thread (`readTask`), and a click opens the routine
-thread. For another side thread, only the phone push uses it (see
-[side thread notifications](channels-and-messaging.md#side-thread-notifications)). The Team API
-adapters drop this event, so a remote client gets no notification for a turn in a side thread. The released `agent-tasks-v1` routes do not send
-`routineId`; only this computer's IPC list has it.
+
+`AgentTasks.routineThread` creates a thread on the first run. The unique index from migration
+54 keeps one thread per routine and agent, including archived threads. A later run opens the
+same thread and updates its title unless a user renamed it. Deleting a routine archives its
+thread. Near the open thread limit, the host can archive other idle routine threads only
+if no member has opened them and they have no user messages, user titles or open requests.
+If no slot is available, the run fails. It never uses the main chat as a spare slot.
+Routine turns count against the task limit of the agent.
+Provider limits on concurrent turns still apply.
+
+`RoutineScheduler` adds the delivery to the mailbox with the task ID of the routine thread.
+`listQueue` omits side threads. `MailboxStore.taskRoutineDeliveries` supplies these deliveries
+to `MailboxSync.emitQueue` and to the skip policy for a spent plan. Routine flows, result
+destinations and scripts use `readTurnAssistantMessages(agentId, turnId)` to read the original
+answer in the thread that ran the turn.
+
+`RoutineCards` stores a side thread source in the SQLite command receipt for `routine.source`.
+When it attaches a delivery, it records the destination, worker task ID and report setting in
+the receipt for `routine.card`. A status change updates the same message by run ID. A quiet
+success removes the card and keeps the run in History. When a user deletes a source thread,
+the host keeps the result in the routine thread. It does not send the result to the main chat.
+
+The host reads the creation, visit and card receipts for a page of threads in one query.
+The optional Team API capability `routine-cards-v1` adds the routine ID and the member's
+`routineThreadOpened` flag to task lists and task events. A client hides a thread only when
+the flag is false. This keeps threads from older hosts accessible. The capability also adds
+the report destination to routine completion events and the route
+`/v1/routine-cards/stop`. The host checks chat access and the agent, routine and run IDs.
+A stop on a completed card cannot stop a later run. A request on a card opens the existing
+review screen of the worker thread. Older peers keep their original task and event shapes.
 
 Each side thread has the same Computer Use as the agent's chat when the agent has it on: a
 `start_task` task, a branch, a routine thread and a channel thread (see
@@ -518,29 +572,40 @@ the chat that side threads do not have: `OpenBotToolRouter` does not count a rou
 execution thread, so a run can call `await_event` and `start_task`. A side thread that the user
 opened can call `await_event` too, but not `start_task`. A thread that the agent started cannot. A wait keeps no thread column: `AgentWaits`
 finds the side thread from the mailbox message of the wait's request. `RoutineScheduler` sends a run
-that names the wait to that side thread, and gives each other side thread with woken waits its own
-routine message (`#wakeInSideThread`). That message continues the wait and does not run the routine task
+that names the wait to that side thread. It gives each other conversation with woken waits a
+separate continuation message (`#wakeInRequestChat`). That message continues the wait and does not run the routine task
 again. A failure there keeps the wait in the run's place and does not fail the run. `AgentTasks.waitThread` opens an archived side thread again.
 
-A routine run (in its thread, or in the agent's own chat) does not resume a provider session.
-`DrainScheduler.startDelivery` starts a new session for each run with
-`ThreadLifecycle.startRoutineThread`: the thread parameters of the agent's chat, with
-`ephemeral: true` and `persistSession: false`. `ConversationRuntime` binds the session to the public
-thread of the run, the routine thread or the chat, so the run's items show there, and
-`registerRoutineSession` marks it. The first message reads a handoff (`renderRoutineHandoff`, 8,000
-characters): the newest messages of earlier runs from the routine thread, at most half, and then the
-newest chat messages. Interrupt and steer go to the routine session while it runs. Usage records of
-the run use the session id `routine:<external id>`; their origin stays `routine`.
+`ThreadLifecycle.ensureThread` saves one provider session for each routine thread. Runs and
+user replies in that thread share the session. Archiving the thread keeps the session binding.
+After a restart, the host resumes the session. The source chat and other routines keep their
+own sessions. Usage records use the ID of the saved session. Only a routine delivery without
+a worker on the main queue uses `startTransientRoutine`. This keeps old queued deliveries
+separate from the main chat.
 
-When the turn ends, `TurnLifecycle` closes the session (`closeRoutineThread`). A quiet run in a
-routine thread drops its answer as a quiet run in the chat does. A non-quiet run adds a short digest
-of its answer to the pending handoff of the chat session, and of the routine thread's session
-(`appendRoutineDigest`: 1,500 characters for each run, 6,000 in total), so the next turn of each reads
-it. The chat can start a turn while the digest arrives: one permit orders the digest writes and the
-cleanup after a turn start, and the cleanup removes only the part that the turn sent
-(`unsentHandoff`), so a later digest stays for the next turn. The answer stays in the routine thread; the chat shows the run marker, with an "Open thread" link
-when the thread is in the task list. A Test run from the routine settings opens the routine thread in
-the chat. A restart during a run marks the run interrupted: the session is not saved.
+The first run gets recent messages from its source conversation. The host includes the
+current user request, even if the agent is still working on it. It skips copies of routine
+reports. After the provider accepts the turn, the host keeps the source thread and last
+message ID in memory for that session. Later runs get new messages only. The host reads
+recent messages again after a restart, a source change, a failed or interrupted run, or
+context compaction. If the user deleted the source thread, the host skips that context.
+
+When a provider session is missing or must change, the new session gets recent messages
+and results from the routine thread. This also covers threads from before session reuse.
+The host limits these excerpts to 4,000 characters. The combined limit for routine history
+and source messages is 8,000 characters. The current routine instruction follows the excerpts.
+
+For a report, the host adds a digest to the next turn in the source conversation.
+The routine session already has the answer. Each digest uses up to 1,500 characters, with
+a total limit of 6,000. A permit orders writes and cleanup. If a digest arrives during a
+turn, `unsentHandoff` keeps it for the next turn.
+
+For a chat report, the host copies files to the destination and stores the report under a
+stable message ID. If messages arrived after the run started, the report links to its card.
+Only the destination counts the answer as unread. The worker emits `thread-turn-completed`
+without ending the current chat turn. The desktop and phone read the answer from the worker.
+A notification opens the conversation that received the report. Eligible scheduled runs can
+retry after a restart under the existing missed run policy.
 
 ## Routine calendar feed
 

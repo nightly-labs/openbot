@@ -592,6 +592,7 @@ import {
 } from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { OPENBOT_CREDITS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/openbot-credits-events-v1";
 import { OPENBOT_MCP_CAPABILITY, OPENBOT_MCP_ROUTE } from "@openbot/contracts/team-protocol/openbot-mcp-v1";
+import { optionalTeamEvent, optionalTeamEventToCurrent } from "@openbot/contracts/team-protocol/optional-events";
 import { optionalRouteCodec } from "@openbot/contracts/team-protocol/optional-routes";
 import {
   PASSWORD_MANAGERS_CAPABILITY,
@@ -699,6 +700,7 @@ import {
   ROUTINE_CALENDAR_CAPABILITY,
   ROUTINE_CALENDAR_ROUTES,
 } from "@openbot/contracts/team-protocol/routine-calendar-v1";
+import { ROUTINE_CARDS_CAPABILITY, ROUTINE_CARDS_ROUTES } from "@openbot/contracts/team-protocol/routine-cards-v1";
 import {
   ROUTINE_CHECK_SCRIPTS_CAPABILITY,
   ROUTINE_CHECK_SCRIPTS_ROUTES,
@@ -722,6 +724,7 @@ import {
   ROUTINE_RUN_PLACE_CAPABILITY,
   ROUTINE_RUN_PLACE_ROUTES,
 } from "@openbot/contracts/team-protocol/routine-run-place-v1";
+import { ROUTINE_THREAD_TURN_CAPABILITY } from "@openbot/contracts/team-protocol/routine-thread-turn-v1";
 import { ROUTINES_ONCE_CAPABILITY, ROUTINES_ONCE_ROUTES } from "@openbot/contracts/team-protocol/routines-once-v1";
 import { SERVER_RECAP_CAPABILITY, SERVER_RECAP_ROUTES } from "@openbot/contracts/team-protocol/server-recap-v1";
 import { SETTING_LINK_MARKERS_CAPABILITY } from "@openbot/contracts/team-protocol/setting-link-markers-v1";
@@ -2591,8 +2594,33 @@ const fakeAgents: TeamApiAgents = {
 let longThreadQueue = false;
 let queuedTaskHold: AgentTaskHold | null = null;
 let namingTaskId: string | null = null;
+const openedRoutineThreads = new Set<string>();
 const fakeAgentTasks: TeamApiAgentTasks = {
   listAgents: () => agents,
+  tasksForReader: (snapshot, readerId) => ({
+    ...snapshot,
+    tasks: snapshot.tasks.map((task) =>
+      task.routineId
+        ? {
+            ...task,
+            routineThreadOpened: openedRoutineThreads.has(`${readerId}:${task.id}`),
+            ...(task.state === "closed"
+              ? {}
+              : {
+                  activeRoutineCards: [
+                    {
+                      runId: "run-ada",
+                      name: task.title,
+                      createdAt: task.createdAt,
+                      sourceThreadId: null,
+                      status: "running" as const,
+                    },
+                  ],
+                }),
+          }
+        : task,
+    ),
+  }),
   listTasks: (agentId) => {
     record("listTasks", agentId);
     const task = (id: string, queue: QueueDelivery[]): AgentTask => ({
@@ -2652,12 +2680,14 @@ const fakeAgentTasks: TeamApiAgentTasks = {
       : [waiting];
     const asking: AgentTask = {
       ...task("task-idle", []),
+      routineId: "routine-ada",
       awaitedReplies: [{ messageId: "message-asked", recipientAgentId: "agent-grace", status: "running" }],
     };
     return { agentId, tasks: [task("task-queued", queue), asking], limit: 10 };
   },
-  readTask: (agentId, taskId, purpose) => {
+  readTask: (agentId, taskId, purpose, readerId) => {
     record("readTask", [agentId, taskId], purpose);
+    if (purpose === "chat" && readerId) openedRoutineThreads.add(`${readerId}:${taskId}`);
     return {
       agentId,
       threadId: "thread-multi-select",
@@ -2695,6 +2725,7 @@ const fakeAgentTasks: TeamApiAgentTasks = {
       tasks: [
         {
           id: "task-archived",
+          routineId: "routine-archived",
           agentId: input.agentId,
           threadId: "thread-task-archived",
           origin: "agent",
@@ -2807,6 +2838,10 @@ const fakeAgentTasks: TeamApiAgentTasks = {
         deliveries: [{ id: "delivery-reply", recipientAgentId: input.agentId, status: "queued", position: 1 }],
       };
     }),
+  stopRoutineRun: (input) => {
+    record("stopRoutineRun", input);
+    return Effect.void;
+  },
   stopTask: unused("stopTask"),
   closeTask: unused("closeTask"),
   reopenTask: (input) => {
@@ -20060,6 +20095,105 @@ try {
   }
 
   {
+    const protocol = TEAM_PROTOCOL_V10;
+    const token = bobToken;
+    const capabilities = [AGENT_TASKS_CAPABILITY, ROUTINE_CARDS_CAPABILITY];
+    const json = { agentId: "agent-ada", routineId: "routine-ada", runId: "run-ada" };
+    const stop = (input: unknown) =>
+      call("POST", ROUTINE_CARDS_ROUTES.stop, { token, protocol, capabilities, json: input });
+    const unsupported = await call("POST", ROUTINE_CARDS_ROUTES.stop, { token, protocol, json });
+    const missing = await stop({ ...json, runId: "" });
+    const unknown = await stop({ ...json, agentId: "agent-none" });
+    const previousAccess = accessLevels;
+    accessLevels = { revision: 8, everyone: { "agent-ada": "view" }, roles: [] };
+    const denied = await stop(json);
+    const path = AGENT_TASKS_ROUTES.list;
+    const threads = async (cards: boolean, sessionToken = token) => {
+      const reply = await call("POST", path, {
+        token: sessionToken,
+        protocol,
+        capabilities: cards ? capabilities : [AGENT_TASKS_CAPABILITY],
+        json: { agentId: json.agentId },
+      });
+      const decoded = teamSideRouteCodec(path)?.response(path, reply.status, reply.body, { routineCards: true });
+      return list(field(decoded, "tasks"));
+    };
+    const current = await threads(true);
+    const previous = await threads(false);
+    check(
+      "the thread list identifies a routine only for peers with routine cards",
+      field(current[1], "routineId") === json.routineId &&
+        previous.length === current.length &&
+        previous.every((task) => field(task, "routineId") === undefined),
+      { current, previous },
+    );
+    const read = (opening: boolean) =>
+      call("POST", feedbackChatPath(AGENT_TASKS_ROUTES.read, opening), {
+        token,
+        protocol,
+        capabilities,
+        json: { agentId: json.agentId, taskId: "task-idle" },
+      });
+    const preview = await read(false);
+    const afterPreview = await threads(true);
+    const visit = await read(true);
+    const afterVisit = await threads(true);
+    const otherMember = await threads(true, owner.sessionToken);
+    const legacy = await threads(false);
+    check(
+      "A member with view access can open a routine thread without adding it to another member's list",
+      preview.status === 200 &&
+        visit.status === 200 &&
+        field(afterPreview[1], "routineId") === json.routineId &&
+        field(afterPreview[1], "routineThreadOpened") === false &&
+        Array.isArray(field(afterPreview[1], "activeRoutineCards")) &&
+        legacy.every((task) => field(task, "activeRoutineCards") === undefined) &&
+        field(afterVisit[1], "routineThreadOpened") === true &&
+        field(afterVisit[0], "routineThreadOpened") === undefined &&
+        field(otherMember[1], "routineId") === json.routineId &&
+        field(otherMember[1], "routineThreadOpened") === false &&
+        legacy.length === current.length &&
+        legacy.every((task) => field(task, "routineThreadOpened") === undefined),
+      { preview: summary(preview), visit: summary(visit), afterPreview, afterVisit, otherMember, legacy },
+    );
+    const archived = async (cards: boolean) => {
+      const path = AGENT_ARCHIVED_THREADS_ROUTES.list;
+      const reply = await call("POST", path, {
+        token,
+        protocol,
+        capabilities: [AGENT_ARCHIVED_THREADS_CAPABILITY, ...(cards ? capabilities : [])],
+        json: { agentId: json.agentId, before: null },
+      });
+      const decoded = teamSideRouteCodec(path)?.response(path, reply.status, reply.body, { routineCards: true });
+      return list(field(decoded, "tasks"))[0];
+    };
+    const archivedCurrent = await archived(true);
+    const archivedLegacy = await archived(false);
+    check(
+      "The archive keeps a different routine hidden and sends its visibility only to supported clients",
+      field(archivedCurrent, "routineId") === "routine-archived" &&
+        field(archivedCurrent, "routineThreadOpened") === false &&
+        field(archivedLegacy, "id") === "task-archived" &&
+        field(archivedLegacy, "routineId") === undefined &&
+        field(archivedLegacy, "routineThreadOpened") === undefined,
+      { archivedCurrent, archivedLegacy },
+    );
+    openedRoutineThreads.clear();
+    accessLevels = { ...previousAccess, revision: 9 };
+    const stopped = await stop(json);
+    check(
+      "only a member with chat access and the routine card capability can stop the specified run",
+      unsupported.status === 400 &&
+        missing.status === 400 &&
+        unknown.status === 404 &&
+        denied.status === 403 &&
+        stopped.status === 200 &&
+        isDeepStrictEqual(callsOf("stopRoutineRun"), [[json]]),
+      [unsupported, missing, unknown, denied, stopped].map((reply) => summary(reply)),
+    );
+  }
+
+  {
     const capabilities = [AGENT_HIDDEN_CAPABILITY, ROUTINE_RUN_PLACE_CAPABILITY];
     const saves = () => [...callsOf("updateRoutine"), ...callsOf("saveRoutineRecord")];
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
@@ -23168,7 +23302,10 @@ try {
         if (isDynamicRecord(value) && value.type === "agent-thread-reads-changed") scopeSeen = true;
         if (
           isDynamicRecord(value) &&
-          (value.type === "agent-thread-requests-changed" || value.type === "conversation-invalidated")
+          (value.type === "agent-thread-requests-changed" ||
+            value.type === "conversation-invalidated" ||
+            value.type === "agent-tasks-changed" ||
+            value.type === "routine-thread-turn-completed")
         ) {
           seen.push(value);
           for (const wake of waiters) wake();
@@ -23221,16 +23358,65 @@ try {
         },
       ],
     };
-    const withEvents = await openRequestsSocket([AGENT_THREAD_REQUESTS_EVENTS_CAPABILITY]);
-    const withoutEvents = await openRequestsSocket([]);
+    const workerEvents = [AGENT_TASKS_CAPABILITY, ROUTINE_THREAD_TURN_CAPABILITY];
+    const withEvents = await openRequestsSocket([
+      ...workerEvents,
+      AGENT_THREAD_REQUESTS_EVENTS_CAPABILITY,
+      ROUTINE_CARDS_CAPABILITY,
+    ]);
+    const withoutEvents = await openRequestsSocket(workerEvents);
     emitAgentEvent({ type: "conversation-invalidated", agentId: "agent-ada", revision: 91_000 });
     const scoped = (await withEvents.barrier(91_000)) && (await withoutEvents.barrier(91_000));
     emitAgentEvent({ type: "agent-thread-requests-changed", requests: pushedRequests });
     emitAgentEvent({ type: "agent-thread-requests-changed", requests: { agentId: "agent-ada", threads: [] } });
+    emitAgentEvent({ type: "agent-tasks-changed", snapshot: fakeAgentTasks.listTasks("agent-ada") });
+    const routineReport = { threadId: "thread-ada", taskId: null };
+    emitAgentEvent({
+      type: "thread-turn-completed",
+      taskId: "task-idle",
+      routine: true,
+      turn: {
+        type: "turn-completed",
+        agentId: "agent-ada",
+        threadId: "thread-task-idle",
+        turnId: "turn-run-ada",
+        status: "completed",
+        origin: "routine",
+        routineReport,
+      },
+    });
     emitAgentEvent({ type: "conversation-invalidated", agentId: "agent-ada", revision: 91_001 });
     const settled = (await withEvents.barrier(91_001)) && (await withoutEvents.barrier(91_001));
     withEvents.socket.close();
     withoutEvents.socket.close();
+    const cardEvents = (seen: unknown[]) => {
+      const byType = (type: string) => seen.find((value) => isDynamicRecord(value) && value.type === type);
+      const tasks = optionalTeamEvent(byType("agent-tasks-changed"), { routineCards: true });
+      const turn = optionalTeamEvent(byType("routine-thread-turn-completed"), { routineCards: true });
+      const current = turn && optionalTeamEventToCurrent(turn);
+      return {
+        routineId: tasks?.type === "agent-tasks-changed" ? tasks.snapshot.tasks[1]?.routineId : null,
+        opened: tasks?.type === "agent-tasks-changed" ? tasks.snapshot.tasks[1]?.routineThreadOpened : null,
+        run: tasks?.type === "agent-tasks-changed" ? tasks.snapshot.tasks[1]?.activeRoutineCards?.[0]?.runId : null,
+        destination: current?.type === "thread-turn-completed" ? current.turn.routineReport : null,
+      };
+    };
+    const currentCards = cardEvents(withEvents.seen);
+    const previousCards = cardEvents(withoutEvents.seen);
+    check(
+      "the event stream sends the routine and report destination only to clients with routine cards",
+      scoped &&
+        settled &&
+        currentCards.routineId === "routine-ada" &&
+        currentCards.opened === false &&
+        currentCards.run === "run-ada" &&
+        previousCards.run === undefined &&
+        previousCards.opened === undefined &&
+        isDeepStrictEqual(currentCards.destination, routineReport) &&
+        previousCards.routineId === undefined &&
+        previousCards.destination === undefined,
+      { currentCards, previousCards },
+    );
     const requestEvents = (seen: unknown[]) =>
       seen.filter((value) => isDynamicRecord(value) && value.type === "agent-thread-requests-changed");
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });

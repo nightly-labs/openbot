@@ -23,6 +23,7 @@ import {
   modelSwitchReason,
   parseConversationPlanText,
   replacedConversationPlans,
+  routineCardMessageId,
   routineConversationEvent,
   routineRunConversationEvent,
   settingLinkEvent,
@@ -501,6 +502,7 @@ function chatActionMarker(
     return {
       kind: "routine-run",
       sourceAgentId: ownerAgentId ?? null,
+      card: message.id === routineCardMessageId(routineRunEvent.runId),
       routineId: routineRunEvent.routineId,
       runId: routineRunEvent.runId,
       routineName: routineRunEvent.routineName,
@@ -512,6 +514,7 @@ function chatActionMarker(
     return {
       kind: "routine-run",
       sourceAgentId: ownerAgentId ?? null,
+      card: message.id === routineCardMessageId(message.routine.runId),
       routineId: message.routine.routineId,
       runId: message.routine.runId,
       routineName: message.routine.name,

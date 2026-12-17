@@ -253,6 +253,9 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
       <Show when={shown()}>
         {(current) => (
           <AgentThreadView
+            readOnly={view.threads?.readOnly}
+            routineTasks={view.threads?.tasks}
+            loadThreadMessage={view.threads?.loadThreadMessage}
             task={current().thread.task}
             readingPlaces={readingPlaces()}
             failureText={view.server && view.server.kind !== "local" ? remoteAgentError : undefined}

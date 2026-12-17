@@ -1,5 +1,6 @@
 import { agentSteersTurns } from "@openbot/contracts/agent-providers";
 import type {
+  AgentSummary,
   ConversationMessageSender,
   QueueDelivery,
   QueueSnapshot,
@@ -46,7 +47,8 @@ export interface QueueControlsHooks {
   sharedComputers(memberId: string | undefined): readonly ClientComputerInfo[];
   closedQuestions(deliveryId: string): readonly string[];
   chatGuidance: ChatGuidance;
-  turnSession(turnId: string): string | undefined;
+  routineRunsTurn(agent: AgentSummary, threadId: string | null, turnId: string): boolean;
+  runningSession(agent: AgentSummary, threadId: string | null): string | undefined;
   asksUserInTurn(agentId: string, threadId: string, turnId: string): boolean;
 }
 
@@ -266,17 +268,8 @@ export class QueueControls {
         const client = this.#providers.requireReadyClientForAgent(agent);
         const taskThreadId = this.#hooks.taskThreadId(input.deliveryId);
         const publicThreadId = taskThreadId ?? agent.threadId;
-        const routineSession = publicThreadId ? this.#conversation.routineSession(agent.id, publicThreadId) : undefined;
         const snapshot = this.#conversation.ensureSnapshot(agent.id, taskThreadId ?? agent.threadId);
-        const activeTurnSession = snapshot.activeTurnId ? this.#hooks.turnSession(snapshot.activeTurnId) : undefined;
-        const routineTurn =
-          routineSession !== undefined &&
-          (activeTurnSession === undefined || this.#conversation.isRoutineSession(activeTurnSession));
-        const session = routineTurn
-          ? routineSession
-          : taskThreadId
-            ? this.#store.database.activeProviderSession(taskThreadId, agent.provider)?.externalSessionId
-            : this.#store.activeProviderSession(agent.id)?.externalSessionId;
+        const session = this.#hooks.runningSession(agent, publicThreadId);
         if (!session || !snapshot.activeTurnId || snapshot.activeTurnId !== input.expectedTurnId)
           throw new Error(sourceText("error.backend.steerTurnChanged"));
         if (this.#hooks.channelAssignment(input.deliveryId))
@@ -290,6 +283,7 @@ export class QueueControls {
         )
           throw new Error(sourceText("error.backend.steerQueuedOnly"));
         const turnId = snapshot.activeTurnId;
+        const routineTurn = this.#hooks.routineRunsTurn(agent, publicThreadId, turnId);
         const turnModel = this.#drain.modelForTurn(agent.id, turnId) ?? agent.model;
         if (!this.#endpoints.servesClient(turnModel, client.provider, this.#providers.configRevision(client)))
           throw new Error(REMOVED_ENDPOINT_MESSAGE);

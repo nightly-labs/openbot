@@ -97,7 +97,9 @@ export const routineMissedPolicyUpdateZodSchema = z
 
 export const routineRunPlaceZodSchema = z
   .enum(ROUTINE_RUN_PLACES)
-  .describe("chat (default) or the routine's own thread. Use thread only when the user asks.");
+  .describe(
+    "Runs work in the background. Use chat (default) to return the report to the source conversation. Use thread only when the user asks to keep reports in the routine thread.",
+  );
 
 const ROUTINE_CHECK_SCRIPT_RULE =
   'Executable in your workspace scripts folder. It runs before each scheduled run; a last output line {"wakeAgent": false} skips the turn. Own routines only.';

@@ -588,7 +588,7 @@ function drivenByAgent(state: BrowserControlState, tab: BrowserHostTab): boolean
 const THIS_CHAT = "this chat";
 const NO_CHAT = "none";
 const OTHER_CHAT_TABS_NOTE =
-  'A tab whose chat is not "this chat" belongs to another chat of this agent, and this chat can use it. When otherChatWorking is true, another chat used the tab in the last 2 minutes and can still work in it: do not navigate, type in, or close it. Open a new tab instead, or wait.';
+  "Check the chat field before you use a tab. When otherChatWorking is true, another chat is using the tab or used it in the last 2 minutes. Do not navigate, type in, or close it. Open a new tab or wait.";
 const OTHER_CHAT_WORKING_MS = 120_000;
 
 type ToolTab = BrowserTab & { chat: string; otherChatWorking?: true };
@@ -1234,12 +1234,18 @@ export class BrowserHost {
 
   endControl(threadId: string, turnId: string): void {
     this.#controls.end(threadId, turnId);
-    for (const tab of this.#tabs.values()) tab.engine.handOffDialogs(threadId, turnId);
+    for (const tab of this.#tabs.values()) {
+      if (tab.activeToolTurns?.get(threadId) === turnId) tab.activeToolTurns.delete(threadId);
+      tab.engine.handOffDialogs(threadId, turnId);
+    }
   }
 
   clearControls(): void {
     this.#controls.clear();
-    for (const tab of this.#tabs.values()) tab.engine.handOffDialogs();
+    for (const tab of this.#tabs.values()) {
+      tab.activeToolTurns?.clear();
+      tab.engine.handOffDialogs();
+    }
   }
 
   isPrivate(tabId: string): boolean {
@@ -1261,6 +1267,11 @@ export class BrowserHost {
         const publicTab = toPublicTab(tab);
         return this.#userControlTabIds.has(tab.id) ? { ...publicTab, userControl: true as const } : publicTab;
       });
+  }
+
+  #liveTab(tabId: string): BrowserHostTab | undefined {
+    const tab = this.#tabs.get(tabId);
+    return tab && !tab.closing && !tab.contents.isDestroyed() ? tab : undefined;
   }
 
   tabProcessIds(): number[] {
@@ -1941,16 +1952,25 @@ export class BrowserHost {
   }
 
   userControlTabFor(params: DynamicToolCallParams): string | null {
-    if (TAB_SET_TOOLS.has(params.tool))
-      return (
-        this.listTabs().find((tab) => this.#userControlTabIds.has(tab.id) && this.#canUseToolTab(params, tab))?.id ??
-        null
-      );
+    if (this.#userControlTabIds.size === 0) return null;
+    if (TAB_SET_TOOLS.has(params.tool)) {
+      for (const id of this.#userControlTabIds.keys()) {
+        const tab = this.#liveTab(id);
+        if (!tab || !this.#canUseToolTab(params, tab)) continue;
+        if (
+          tab.ownerThreadId === null ||
+          tab.ownerThreadId === params.threadId ||
+          tab.sharedThreadIds?.has(params.threadId) ||
+          tab.activeToolTurns?.get(params.threadId) === params.turnId
+        )
+          return id;
+      }
+      return null;
+    }
     const args = repairBrowserToolInput(params.tool, params.arguments).value;
     const tabId = isRecord(args) ? args.tabId : undefined;
     if (!isString(tabId) || !this.#userControlTabIds.has(tabId)) return null;
-    const tab = this.listTabs().find((candidate) => candidate.id === tabId);
-    return tab && this.#canUseToolTab(params, tab) ? tabId : null;
+    return this.toolCanUseTab(params, tabId) ? tabId : null;
   }
 
   awaitUserControlRelease(tabId: string): Effect.Effect<void> {
@@ -3368,18 +3388,20 @@ export class BrowserHost {
     tabId: string | undefined,
     result: DynamicToolResult,
   ): DynamicToolResult {
-    const tab = tabId === undefined ? undefined : this.#tabs.get(tabId);
+    const tab = tabId === undefined ? undefined : this.#liveTab(tabId);
     const noted = tab?.idleUnloadNoted;
     if (!tab || !noted || tab.pendingRestore || noted.has(params.threadId)) return result;
-    const listed = this.listTabs().find((candidate) => candidate.id === tab.id);
-    if (!listed || !this.#canUseToolTab(params, listed)) return result;
+    if (!this.#canUseToolTab(params, tab)) return result;
     noted.add(params.threadId);
     return { ...result, contentItems: [...result.contentItems, { type: "inputText", text: IDLE_UNLOAD_NOTE }] };
   }
 
   #withDownloadNotes(params: DynamicToolCallParams, result: DynamicToolResult): DynamicToolResult {
     const notes = this.#downloadNotes.filter(
-      (note) => (note.threadId === null || note.threadId === params.threadId) && this.#canUseToolTab(params, note.tab),
+      (note) =>
+        (note.threadId === null || note.threadId === params.threadId) &&
+        !this.#heldByUser(note.tab.id) &&
+        this.#canUseToolTab(params, note.tab),
     );
     if (notes.length === 0) return result;
     this.#downloadNotes = this.#downloadNotes.filter((note) => !notes.includes(note));
@@ -3400,7 +3422,7 @@ export class BrowserHost {
         .map((session) => session.tabId),
     );
     const now = Date.now();
-    const allTabs = this.listTabs();
+    const allTabs = this.listTabs().filter((tab) => !tab.userControl);
     const tabs = allTabs
       .filter((tab) => this.#canUseToolTab(params, tab, chatOf))
       .map((listed): ToolTab => {
@@ -3409,8 +3431,10 @@ export class BrowserHost {
         const engine = hostTab?.engine;
         const scrubbed = engine ? { ...tab, title: engine.scrubText(tab.title), url: engine.scrubText(tab.url) } : tab;
         const lastChat = hostTab?.lastToolChat;
+        const turns = hostTab?.activeToolTurns;
         const working =
           otherChatTabIds.has(tab.id) ||
+          (turns !== undefined && turns.size > (turns.has(params.threadId) ? 1 : 0)) ||
           (lastChat !== undefined &&
             lastChat.threadId !== params.threadId &&
             now - lastChat.at < OTHER_CHAT_WORKING_MS);
@@ -3430,7 +3454,9 @@ export class BrowserHost {
         : allTabs.filter((tab) => tab.ownerAgentId === ownerAgentId && !this.#canUseToolTab(params, tab, chatOf))
             .length;
     const notes = [
-      ...(tabs.some((tab) => tab.chat !== THIS_CHAT && tab.chat !== NO_CHAT) ? [OTHER_CHAT_TABS_NOTE] : []),
+      ...(tabs.some((tab) => tab.otherChatWorking || (tab.chat !== THIS_CHAT && tab.chat !== NO_CHAT))
+        ? [OTHER_CHAT_TABS_NOTE]
+        : []),
       ...(otherChatTabs === 0
         ? []
         : [
@@ -5185,24 +5211,25 @@ export class BrowserHost {
   });
 
   #requireToolTab(params: DynamicToolCallParams, tabId: string, dialogTool = false, closing = false): void {
-    const tab = this.listTabs().find((candidate) => candidate.id === tabId);
+    const tab = this.#liveTab(tabId);
     if (!tab) {
       const closed = this.#pageClosedTabs.get(tabId);
       if (closed && this.#canUseToolTab(params, { ...closed, id: tabId }))
         throw new Error(CLOSED_TAB_ERRORS[closed.reason](tabId));
     }
     if (!tab || !this.#canUseToolTab(params, tab)) throw new Error(`Unknown browser tab: ${tabId}`);
-    const secret = this.#tabs.get(tabId)?.secret;
+    const secret = tab.secret;
     if (secret && !(closing && secret.submitted && !secret.running))
       throw new Error("Browser inspection is protected during authentication. Use takeover.");
     if (this.#takeoverTabIds.has(tabId)) throw new Error(`Browser tab is under user takeover: ${tabId}`);
     if (this.#heldByUser(tabId)) throw new BrowserUserControlHeld(tabId);
-    const hostTab = this.#tabs.get(tabId);
-    if (hostTab) hostTab.lastToolChat = { threadId: params.threadId, at: Date.now() };
-    const engine = hostTab?.engine;
-    const dialog = engine?.dialog;
+    tab.lastToolChat = { threadId: params.threadId, at: Date.now() };
+    tab.activeToolTurns ??= new Map();
+    tab.activeToolTurns.set(params.threadId, params.turnId);
+    const { engine } = tab;
+    const dialog = engine.dialog;
     if (!dialog || dialogTool) return;
-    if (engine?.dialogOwnedBy({ threadId: params.threadId, turnId: params.turnId }))
+    if (engine.dialogOwnedBy({ threadId: params.threadId, turnId: params.turnId }))
       throw new Error(
         `A ${dialog.type} dialog is open in this tab: ${JSON.stringify(dialog.message)}. Answer it first with handle_dialog, dialogId ${dialog.id}.`,
       );
@@ -5239,7 +5266,7 @@ export class BrowserHost {
   }
 
   toolCanUseTab(params: DynamicToolCallParams, tabId: string): boolean {
-    const tab = this.listTabs().find((candidate) => candidate.id === tabId);
+    const tab = this.#liveTab(tabId);
     return tab !== undefined && this.#canUseToolTab(params, tab);
   }
 
