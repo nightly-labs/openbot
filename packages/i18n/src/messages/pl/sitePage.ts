@@ -46,6 +46,13 @@ export const messages = {
   "sitePage.connect.restartHint": "W OpenBot otwórz {marketplace}, potem {apps}, potem {name} i wybierz {connect}.",
   "sitePage.connect.notOpened":
     "Uruchom OpenBot, a potem spróbuj ponownie. Jeśli OpenBot nie jest zainstalowany na tym komputerze, pobierz go i połącz {name} w aplikacji.",
+  "sitePage.mcpReturn.sending": "Wysyłanie logowania do OpenBot…",
+  "sitePage.mcpReturn.sent": "Twoja karta OpenBot kończy logowanie. Możesz zamknąć tę kartę.",
+  "sitePage.mcpReturn.pasteTitle": "Dokończ logowanie w OpenBot",
+  "sitePage.mcpReturn.pasteBody":
+    "Żadna karta OpenBot w tej przeglądarce nie odebrała tego logowania. Skopiuj ten adres i wklej go w oknie logowania OpenBot.",
+  "sitePage.mcpReturn.copy": "Kopiuj adres",
+  "sitePage.mcpReturn.copied": "Adres skopiowany",
   "sitePage.openApp.title": "Nic się nie otworzyło?",
   "sitePage.openApp.dismiss": "Nie teraz",
   "sitePage.billing.pageTitle": "Płatności OpenBot",

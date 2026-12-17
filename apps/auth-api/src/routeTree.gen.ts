@@ -71,6 +71,8 @@ import { Route as HealthLiveRouteImport } from './routes/health/live'
 import { Route as HealthReadyRouteImport } from './routes/health/ready'
 import { Route as MarketplaceIndexRouteImport } from './routes/marketplace/index'
 import { Route as MarketplaceAppsRouteImport } from './routes/marketplace/apps'
+import { Route as McpSignInAppRouteImport } from './routes/mcp-sign-in/app'
+import { Route as McpSignInWebRouteImport } from './routes/mcp-sign-in/web'
 import { Route as NearSignRouteImport } from './routes/near/sign'
 import { Route as NearSignedRouteImport } from './routes/near/signed'
 import { Route as NewsIndexRouteImport } from './routes/news/index'
@@ -643,6 +645,16 @@ const MarketplaceIndexRoute = MarketplaceIndexRouteImport.update({
 const MarketplaceAppsRoute = MarketplaceAppsRouteImport.update({
   id: '/marketplace/apps',
   path: '/marketplace/apps',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const McpSignInAppRoute = McpSignInAppRouteImport.update({
+  id: '/mcp-sign-in/app',
+  path: '/mcp-sign-in/app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const McpSignInWebRoute = McpSignInWebRouteImport.update({
+  id: '/mcp-sign-in/web',
+  path: '/mcp-sign-in/web',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NearSignRoute = NearSignRouteImport.update({
@@ -2122,6 +2134,8 @@ export interface FileRoutesByFullPath {
   '/health/live': typeof HealthLiveRoute
   '/health/ready': typeof HealthReadyRoute
   '/marketplace/apps': typeof MarketplaceAppsRoute
+  '/mcp-sign-in/app': typeof McpSignInAppRoute
+  '/mcp-sign-in/web': typeof McpSignInWebRoute
   '/near/sign': typeof NearSignRoute
   '/near/signed': typeof NearSignedRoute
   '/news/$slug': typeof NewsSlugRoute
@@ -2448,6 +2462,8 @@ export interface FileRoutesByTo {
   '/health/live': typeof HealthLiveRoute
   '/health/ready': typeof HealthReadyRoute
   '/marketplace/apps': typeof MarketplaceAppsRoute
+  '/mcp-sign-in/app': typeof McpSignInAppRoute
+  '/mcp-sign-in/web': typeof McpSignInWebRoute
   '/near/sign': typeof NearSignRoute
   '/near/signed': typeof NearSignedRoute
   '/news/$slug': typeof NewsSlugRoute
@@ -2778,6 +2794,8 @@ export interface FileRoutesById {
   '/health/live': typeof HealthLiveRoute
   '/health/ready': typeof HealthReadyRoute
   '/marketplace/apps': typeof MarketplaceAppsRoute
+  '/mcp-sign-in/app': typeof McpSignInAppRoute
+  '/mcp-sign-in/web': typeof McpSignInWebRoute
   '/near/sign': typeof NearSignRoute
   '/near/signed': typeof NearSignedRoute
   '/news/$slug': typeof NewsSlugRoute
@@ -3107,6 +3125,8 @@ export interface FileRouteTypes {
     | '/health/live'
     | '/health/ready'
     | '/marketplace/apps'
+    | '/mcp-sign-in/app'
+    | '/mcp-sign-in/web'
     | '/near/sign'
     | '/near/signed'
     | '/news/$slug'
@@ -3433,6 +3453,8 @@ export interface FileRouteTypes {
     | '/health/live'
     | '/health/ready'
     | '/marketplace/apps'
+    | '/mcp-sign-in/app'
+    | '/mcp-sign-in/web'
     | '/near/sign'
     | '/near/signed'
     | '/news/$slug'
@@ -3762,6 +3784,8 @@ export interface FileRouteTypes {
     | '/health/live'
     | '/health/ready'
     | '/marketplace/apps'
+    | '/mcp-sign-in/app'
+    | '/mcp-sign-in/web'
     | '/near/sign'
     | '/near/signed'
     | '/news/$slug'
@@ -4075,6 +4099,8 @@ export interface RootRouteChildren {
   HealthLiveRoute: typeof HealthLiveRoute
   HealthReadyRoute: typeof HealthReadyRoute
   MarketplaceAppsRoute: typeof MarketplaceAppsRoute
+  McpSignInAppRoute: typeof McpSignInAppRoute
+  McpSignInWebRoute: typeof McpSignInWebRoute
   NearSignRoute: typeof NearSignRoute
   NearSignedRoute: typeof NearSignedRoute
   NewsSlugRoute: typeof NewsSlugRoute
@@ -4693,6 +4719,20 @@ declare module '@tanstack/solid-router' {
       path: '/marketplace/apps'
       fullPath: '/marketplace/apps'
       preLoaderRoute: typeof MarketplaceAppsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mcp-sign-in/app': {
+      id: '/mcp-sign-in/app'
+      path: '/mcp-sign-in/app'
+      fullPath: '/mcp-sign-in/app'
+      preLoaderRoute: typeof McpSignInAppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mcp-sign-in/web': {
+      id: '/mcp-sign-in/web'
+      path: '/mcp-sign-in/web'
+      fullPath: '/mcp-sign-in/web'
+      preLoaderRoute: typeof McpSignInWebRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/near/sign': {
@@ -6955,6 +6995,8 @@ const rootRouteChildren: RootRouteChildren = {
   HealthLiveRoute: HealthLiveRoute,
   HealthReadyRoute: HealthReadyRoute,
   MarketplaceAppsRoute: MarketplaceAppsRoute,
+  McpSignInAppRoute: McpSignInAppRoute,
+  McpSignInWebRoute: McpSignInWebRoute,
   NearSignRoute: NearSignRoute,
   NearSignedRoute: NearSignedRoute,
   NewsSlugRoute: NewsSlugRoute,

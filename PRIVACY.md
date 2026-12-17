@@ -62,6 +62,15 @@ of their own computer. That computer then sends the address the page returns to,
 sign-in code, to the host through the same encrypted host connection, not through the account
 Worker. A Slack or Discord install sends its sealed grant to the host on the same path; the user's
 computer cannot open it. Neither computer logs the code, and the host keeps the grant.
+When the sign-in to an MCP server of a joined server starts in the web client or the phone app, and
+the server's authorization service accepts it, the sign-in page returns to an OpenBot page on
+`openbot.run` (`/mcp-sign-in/web` or `/mcp-sign-in/app`) with the grant and the sign-in's random
+state in its address. The site keeps and logs nothing. The web page gives them to the open OpenBot
+tab in the same browser, which sends them to the host through the encrypted host connection; with
+no such tab, it shows the address for the user to copy into OpenBot. The app address sends the
+phone on at once to the OpenBot app, which sends them to the host the same way. The phone keeps the
+server, the sign-in's random state and its relay ID for at most 10 minutes, until the sign-in ends.
+The grant cannot be used without a code that only the host holds.
 When a member of a joined server selects "Sign in on this computer" in that server's browser, the
 desktop app opens the site in a window on their computer, with a session in memory only. When the
 member selects Done, it sends the cookies of that site,

@@ -235,6 +235,7 @@ import {
   SHARED_TABLES_CAPABILITY,
   SIGN_IN_RELAY_CAPABILITY,
   SIGN_IN_RELAY_DEEP_LINK_CAPABILITY,
+  SIGN_IN_RELAY_RETURN_CAPABILITY,
   SKILL_LEARNING_CAPABILITY,
   SKILL_LIBRARY_CAPABILITY,
   SKILLS_ADMIN_CAPABILITY,
@@ -3993,7 +3994,11 @@ export class TeamApiServer {
           return this.#options.mcpServers !== undefined && this.#options.mcpAccess !== undefined;
         if (capability === MCP_SIGN_IN_APP_CAPABILITY)
           return this.#options.mcpServers !== undefined && this.#options.mcpSignIns !== undefined;
-        if (capability === SIGN_IN_RELAY_CAPABILITY || capability === SIGN_IN_RELAY_DEEP_LINK_CAPABILITY)
+        if (
+          capability === SIGN_IN_RELAY_CAPABILITY ||
+          capability === SIGN_IN_RELAY_DEEP_LINK_CAPABILITY ||
+          capability === SIGN_IN_RELAY_RETURN_CAPABILITY
+        )
           return this.#options.mcpServers !== undefined && this.#options.signInRelay !== undefined;
         if (capability === PROVIDER_SIGN_IN_RELAY_V2_CAPABILITY)
           return (
