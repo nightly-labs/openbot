@@ -613,7 +613,7 @@ export class StorageUsageService {
   readonly hostFiles = Effect.fn("StorageUsage.hostFiles")(function* (
     this: StorageUsageService,
   ): Effect.fn.Return<HostStoredFiles, StoredStateFailure> {
-    const scan = yield* this.#scan({ scope: "host" });
+    const scan = yield* this.#scan({ scope: "host", filesOnly: true });
     return { scannedAt: scan.usage.scannedAt, files: scan.files };
   }).bind(this);
 
