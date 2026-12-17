@@ -117,6 +117,7 @@ export const messages = {
   "status.agent.skillUsing": "Usando la habilidad {name}…",
   "status.agent.backdropSetting": "Cambiando el fondo…",
   "status.agent.dashboardUpdating": "Actualizando el Panel…",
+  "status.agent.widgetUpdating": "Actualizando un widget de la pantalla de inicio…",
   "status.agent.skillReading": "Leyendo una habilidad…",
   "status.agent.toolStepFailed":
     "Un paso con una herramienta falló; reviso el resultado y decido qué probar a continuación…",
@@ -189,4 +190,6 @@ export const messages = {
   "status.agent.gmailSend.textVersion": "Las apps de correo que solo muestran texto sin formato muestran esta versión:",
   "status.agent.gmailSend.send": "Enviar correo",
   "status.agent.gmailSend.cancel": "No enviar",
+  "status.agent.gmailSend.sendAlways": "Enviar y no volver a preguntar",
+  "status.agent.gmailSend.automaticTitle": "Enviando este correo",
 } as const satisfies PartialTranslation<typeof source>;

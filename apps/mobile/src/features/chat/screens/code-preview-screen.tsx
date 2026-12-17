@@ -4,17 +4,6 @@ import * as Linking from "expo-linking";
 import { router, useLocalSearchParams } from "expo-router";
 import { Button, Spinner, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import AppWindow from "lucide-react-native/icons/app-window";
-import ArrowLeft from "lucide-react-native/icons/arrow-left";
-import ChartColumn from "lucide-react-native/icons/chart-column";
-import ChevronLeft from "lucide-react-native/icons/chevron-left";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
-import CodeXml from "lucide-react-native/icons/code-xml";
-import Ellipsis from "lucide-react-native/icons/ellipsis";
-import FileCode from "lucide-react-native/icons/file-code";
-import FileText from "lucide-react-native/icons/file-text";
-import Sheet from "lucide-react-native/icons/sheet";
-import Workflow from "lucide-react-native/icons/workflow";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { FlatList, ScrollView, useWindowDimensions, View, type ViewStyle } from "react-native";
 import Animated, { cubicBezier, Easing, Keyframe } from "react-native-reanimated";
@@ -51,6 +40,19 @@ import { useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { useLiquidGlass } from "@/shared/lib/use-liquid-glass";
+import {
+  AppWindow,
+  ArrowLeft,
+  ChartColumn,
+  ChevronLeft,
+  ChevronRight,
+  CodeXml,
+  Ellipsis,
+  FileCode,
+  FileText,
+  Sheet,
+  Workflow,
+} from "@/shared/ui/icons";
 
 type PreviewView = "preview" | "code";
 

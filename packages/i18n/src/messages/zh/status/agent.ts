@@ -107,6 +107,7 @@ export const messages = {
   "status.agent.skillUsing": "正在调用技能 {name}…",
   "status.agent.backdropSetting": "正在更改背景…",
   "status.agent.dashboardUpdating": "正在更新仪表板…",
+  "status.agent.widgetUpdating": "正在更新主屏幕小组件…",
   "status.agent.skillReading": "正在阅读技能…",
   "status.agent.toolStepFailed": "一个工具步骤失败；正在查看结果并决定下一步尝试什么…",
   "status.agent.toolResultReviewing": "正在分析刚才的工具结果…",
@@ -206,4 +207,6 @@ export const messages = {
   "status.agent.gmailSend.textVersion": "只显示纯文本的邮件应用会显示这个版本：",
   "status.agent.gmailSend.send": "发送邮件",
   "status.agent.gmailSend.cancel": "不发送",
+  "status.agent.gmailSend.sendAlways": "发送，不再询问",
+  "status.agent.gmailSend.automaticTitle": "正在发送此邮件",
 } as const satisfies PartialTranslation<typeof source>;

@@ -327,6 +327,7 @@ export const messages = {
   "provider.settings.removeCredentials": "OpenBot 會從這台電腦上刪除此帳戶的登入資訊。",
   "provider.settings.disconnectTitle": "斷開 {name}？",
   "provider.settings.disconnectOthers": "在你重新連線 {provider} 之前，其他 {provider} 帳號會等待。",
+  "provider.settings.disconnectBackup": "如果有可用的備用模型，{agents} 會使用它。否則，在你重新登入之前它們無法執行。",
   "provider.settings.disconnectLocal": "OpenBot 會在這台電腦上登出 {provider}。終端中的 {provider} CLI 也會登出。",
   "provider.settings.disconnectHost": "OpenBot 會在伺服器上登出 {provider}。",
   "provider.settings.usageLow": "還剩 {percent} · {window}",
@@ -369,7 +370,7 @@ export const messages = {
   "provider.settings.suggestions": "建議",
   "provider.settings.promptSuggestions": "建議下一條訊息",
   "provider.settings.promptSuggestionsDescription":
-    "Claude 或 Codex 回覆後，輸入框會顯示建議的下一條訊息。按 Tab 鍵即可使用。每條建議會多使用一次簡短的模型請求。",
+    "助手回覆後，輸入框可能會顯示建議的下一條訊息。按 Tab 鍵即可使用。每條建議會多使用一次簡短的模型請求。",
   "provider.settings.promptSuggestionsLoadFailed": "無法載入此伺服器的建議設定。",
   "provider.settings.voice": "語音",
   "provider.settings.voiceAudio": "以音訊傳送語音",

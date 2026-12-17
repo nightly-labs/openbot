@@ -17,6 +17,7 @@ import {
 } from "./auth-event-push";
 import { sha256 } from "./crypto";
 import { d1Wrote, primaryD1, replicaD1 } from "./observed-d1";
+import { RequestSessionOwners } from "./request-session-owners";
 import type { CachedSession, SessionCache, SessionCacheKey, SessionCacheSubject } from "./session-cache";
 import {
   rememberSessionTokenOwner,
@@ -28,6 +29,7 @@ import { laterUtcDay, SESSION_ACTIVITY_UPDATE_INTERVAL_MS, SESSION_IDLE_TIMEOUT_
 import type { SessionActivity, SessionTruth, SessionTruthValid } from "./session-truth";
 import { SigninStore } from "./signin-d1";
 import type {
+  AnalyticsSetting,
   AuthRepository,
   AuthUser,
   EmailChallengeRecord,
@@ -138,6 +140,7 @@ interface HostBindingHost {
 interface HostedSessionServer {
   auth_session_id: string;
   name: string | null;
+  operator_host: string | null;
 }
 
 const SESSION_ACTIVITY_WRITES_KEPT = 10_000;
@@ -146,7 +149,8 @@ export const DELETE_ACCOUNT_ACTIVE_DAYS_SQL = "DELETE FROM account_active_days W
 
 export const CLOSE_ACCOUNT_USER_SQL = `UPDATE users
   SET email = ?3, identity_key = ?4, name = NULL, avatar_url = NULL, chat_color = NULL, analytics_enabled = 0,
-      deletion_scheduled_at = NULL, deletion_lease_until = NULL, deletion_attempts = 0, deleted_at = ?2, updated_at = ?2
+      analytics_region_default = NULL, deletion_scheduled_at = NULL, deletion_lease_until = NULL, deletion_attempts = 0,
+      deleted_at = ?2, updated_at = ?2
   WHERE id = ?1 AND deleted_at IS NULL AND deletion_scheduled_at IS NOT NULL`;
 
 export const STOP_CLOSED_ACCOUNT_EVENTS_SQL = `UPDATE billing_analytics_events
@@ -502,11 +506,13 @@ export class D1AuthRepository implements AuthRepository {
         now,
         createdAt: owner.createdAt,
         changedSince: cache && mark !== null ? (at) => cache.changedAfter(sessionId, userId, at) : () => false,
+        shared: cache !== null && mark !== null,
       }),
     );
     if (Result.isFailure(answered)) return yield* this.#recentAnswer(locator, cache, now);
     const valid = answered.success;
     if (!valid) return null;
+    if ("tokenHash" in locator) (yield* RequestSessionOwners)?.set(locator.tokenHash, userId);
     if (this.#activity) this.#activity({ kind: "auth", userId, sessionId, lastUsedAt: valid.usedAt, now });
     else truth.touched({ userId, sessionId, lastUsedAt: valid.usedAt, now });
     const session: CachedSession = {
@@ -515,7 +521,10 @@ export class D1AuthRepository implements AuthRepository {
       expiresAt: valid.expiresAt,
       mobile: valid.mobile,
     };
-    if (cache) yield* cache.store(sessionCacheKey(locator), session, mark ?? 0, now);
+    if (cache) {
+      yield* cache.store(sessionCacheKey(locator), session, mark ?? 0, now);
+      if ("tokenHash" in locator) yield* cache.store(`session:${sessionId}`, session, mark ?? 0, now);
+    }
     return session;
   });
 
@@ -875,6 +884,48 @@ export class D1AuthRepository implements AuthRepository {
         yield* storeCall(() => database.prepare(DELETE_ACCOUNT_ACTIVE_DAYS_SQL).bind(userId).run());
       }
       return mapUser(row);
+    },
+    (operation) => operation.pipe(Effect.provide(this.#layer)),
+  ).bind(this);
+
+  readonly readUserAnalytics = Effect.fn("D1AuthRepository.readUserAnalytics")(
+    function* (
+      this: D1AuthRepository,
+      userId: string,
+    ): Effect.fn.Return<AnalyticsSetting | null, AuthStoreError, AuthDatabase> {
+      const database = yield* AuthDatabase;
+      const row = yield* storeCall(() =>
+        database
+          .prepare("SELECT analytics_enabled, analytics_region_default FROM users WHERE id = ? AND deleted_at IS NULL")
+          .bind(userId)
+          .first<{ analytics_enabled: number | null; analytics_region_default: number | null }>(),
+      );
+      if (!row) return null;
+      return {
+        enabled: row.analytics_enabled === null ? null : row.analytics_enabled === 1,
+        regionDefault: row.analytics_region_default === null ? null : row.analytics_region_default === 1,
+      };
+    },
+    (operation) => operation.pipe(Effect.provide(this.#layer)),
+  ).bind(this);
+
+  readonly recordUserAnalyticsRegion = Effect.fn("D1AuthRepository.recordUserAnalyticsRegion")(
+    function* (
+      this: D1AuthRepository,
+      userId: string,
+      onByDefault: boolean,
+    ): Effect.fn.Return<void, AuthStoreError, AuthDatabase> {
+      const database = yield* AuthDatabase;
+      const value = onByDefault ? 1 : 0;
+      yield* storeCall(() =>
+        database
+          .prepare(
+            `UPDATE users SET analytics_region_default = ?
+         WHERE id = ? AND deleted_at IS NULL AND analytics_region_default IS NOT ?`,
+          )
+          .bind(value, userId, value)
+          .run(),
+      );
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -1690,7 +1741,7 @@ export class D1AuthRepository implements AuthRepository {
           storeCall(() =>
             this.#hosts
               .prepare(
-                `SELECT auth_session_id, name FROM hosted_servers
+                `SELECT auth_session_id, name, operator_host FROM hosted_servers
                   WHERE owner_user_id = ? AND auth_session_id IS NOT NULL AND desired_state != 'deleted'`,
               )
               .bind(userId)
@@ -1702,11 +1753,13 @@ export class D1AuthRepository implements AuthRepository {
       const result = {
         results: accountRows.results.flatMap(({ device_name, ...session }) => {
           const servers = serverRows.results.filter((server) => server.auth_session_id === session.sessionId);
-          if (servers.length === 0) return [{ ...session, name: device_name ?? "Desktop", is_hosted_server: 0 }];
+          if (servers.length === 0)
+            return [{ ...session, name: device_name ?? "Desktop", is_hosted_server: 0, is_pool_server: false }];
           return servers.map((server) => ({
             ...session,
             name: device_name ?? server.name ?? "Desktop",
             is_hosted_server: 1,
+            is_pool_server: server.operator_host !== null,
           }));
         }),
       };
@@ -1716,14 +1769,33 @@ export class D1AuthRepository implements AuthRepository {
         now,
         sessions: result.results.map((session) => ({ id: session.sessionId, mobile: session.kind === "mobile" })),
       });
-      return result.results.map(({ is_current, is_hosted_server, ...session }) => ({
+      return result.results.map(({ is_current, is_hosted_server, is_pool_server, ...session }) => ({
         ...session,
         current: is_current === 1,
         ...(is_hosted_server === 1 ? { hostedServer: true } : {}),
+        ...(is_pool_server ? { revocable: false } : {}),
       }));
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
+
+  readonly isPoolServerSession = Effect.fn("D1AuthRepository.isPoolServerSession")(function* (
+    this: D1AuthRepository,
+    userId: string,
+    sessionId: string,
+  ): Effect.fn.Return<boolean, AuthStoreError> {
+    const row = yield* storeCall(() =>
+      this.#hosts
+        .prepare(
+          `SELECT 1 AS pool FROM hosted_servers
+           WHERE owner_user_id = ? AND auth_session_id = ? AND operator_host IS NOT NULL AND desired_state != 'deleted'
+           LIMIT 1`,
+        )
+        .bind(userId, sessionId)
+        .first<{ pool: number }>(),
+    );
+    return row !== null;
+  }).bind(this);
 
   readonly revokeAccountSession = Effect.fn("D1AuthRepository.revokeAccountSession")(
     function* (

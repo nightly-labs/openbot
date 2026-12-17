@@ -798,9 +798,15 @@ export function createAgentTasks(options: AgentTasksOptions) {
     return receipt !== null;
   }
 
+  const cancellingDeliveries = new Set<string>();
+
   function cancelQueuedMessage(agentId: string, deliveryId: string): void {
     const queue = port().queue;
-    if (queue) void runAction(() => queue.cancelQueuedMessage({ agentId, deliveryId }), "app.errorStatus.cancel");
+    if (!queue || cancellingDeliveries.has(deliveryId)) return;
+    cancellingDeliveries.add(deliveryId);
+    void runAction(() => queue.cancelQueuedMessage({ agentId, deliveryId }), "app.errorStatus.cancel").finally(() =>
+      cancellingDeliveries.delete(deliveryId),
+    );
   }
 
   function steerQueuedMessage(agentId: string, taskId: string, deliveryId: string, expectedTurnId: string): void {

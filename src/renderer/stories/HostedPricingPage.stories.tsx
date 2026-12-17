@@ -10,6 +10,7 @@ function PricingStory(props: { details: BillingDetailsDraft; offerLicense?: bool
     <HostedPricingPage
       overlay
       plans={MOCK_HOSTED_SERVER_CATALOG.plans}
+      customServer={{}}
       currency="eur"
       offerLicense={props.offerLicense ?? true}
       used={3}

@@ -15,7 +15,6 @@ import {
 } from "@openbot/team-client/follow-ups";
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import Check from "lucide-react-native/icons/check";
 import { type ReactNode, useEffect, useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
@@ -33,6 +32,7 @@ import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { useText } from "@/shared/lib/text";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
+import { Check } from "@/shared/ui/icons";
 
 function useFinish(dirty: boolean, pending: boolean) {
   const [finished, setFinished] = useState(false);

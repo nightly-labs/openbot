@@ -63,6 +63,8 @@ export function silentAgentAnswer(message: AgentMessage): boolean {
   return !message.status && emptyAgentAnswer(message);
 }
 
+const VISIBLE_CHARACTER = /\S/u;
+
 function emptyAgentAnswer(message: AgentMessage): boolean {
   return (
     message.author === "agent" &&
@@ -74,6 +76,6 @@ function emptyAgentAnswer(message: AgentMessage): boolean {
     !message.videoGeneration &&
     !message.attachments?.length &&
     !message.reactions?.length &&
-    !message.body.trim()
+    !VISIBLE_CHARACTER.test(message.body)
   );
 }

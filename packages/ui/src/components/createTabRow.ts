@@ -1,5 +1,6 @@
 import { prefersReducedMotion } from "@openbot/ui/utils";
 import { createEffect, createStore } from "solid-js";
+import { createDragScrollStep } from "./createDragScroll";
 
 const EDGE_ZONE_PX = 40;
 const EDGE_SPEED_PX = 14;
@@ -66,7 +67,8 @@ export function createTabRow(options: {
     if (!frame) frame = requestAnimationFrame(measureNow);
   };
 
-  const scrollAtEdge = (x: number) => {
+  const scrollStep = createDragScrollStep();
+  const scrollAtEdge = (x: number, time: number) => {
     const list = options.list();
     if (!list) return false;
     const bounds = list.getBoundingClientRect();
@@ -76,9 +78,11 @@ export function createTabRow(options: {
         : x > bounds.right - EDGE_ZONE_PX
           ? 1 - Math.max(0, bounds.right - x) / EDGE_ZONE_PX
           : 0;
-    if (!speed) return false;
-    list.scrollLeft += speed * EDGE_SPEED_PX;
-    return true;
+    const pixels = scrollStep(speed * EDGE_SPEED_PX, time);
+    if (!pixels) return false;
+    const before = list.scrollLeft;
+    list.scrollLeft += pixels;
+    return list.scrollLeft !== before;
   };
 
   const freeze = (key: string) => {

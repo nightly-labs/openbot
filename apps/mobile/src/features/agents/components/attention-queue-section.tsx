@@ -14,13 +14,6 @@ import { Image } from "expo-image";
 import { type Href, Link, router } from "expo-router";
 import { Button, Spinner, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import type { LucideIcon } from "lucide-react-native";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
-import MessageCircle from "lucide-react-native/icons/message-circle";
-import MessageCircleQuestionMark from "lucide-react-native/icons/message-circle-question-mark";
-import MousePointer2 from "lucide-react-native/icons/mouse-pointer-2";
-import ShieldCheck from "lucide-react-native/icons/shield-check";
-import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import Animated, {
@@ -78,6 +71,15 @@ import { isAndroid, longPressDelay } from "@/shared/lib/platform";
 import { currentText, useText } from "@/shared/lib/text";
 import { END_X } from "@/shared/lib/text-direction";
 import { typeScale } from "@/shared/lib/type-scale";
+import {
+  ChevronDown,
+  MessageCircle,
+  MessageCircleQuestionMark,
+  MousePointer2,
+  type OpenBotIcon,
+  ShieldCheck,
+  TriangleAlert,
+} from "@/shared/ui/icons";
 
 const UNDO_MS = 5000;
 const BADGE_RING = 3;
@@ -95,7 +97,7 @@ const KIND_ICON = {
   approval: ShieldCheck,
   takeover: MousePointer2,
   reply: MessageCircle,
-} as const satisfies Record<AttentionQueueKind, LucideIcon>;
+} as const satisfies Record<AttentionQueueKind, OpenBotIcon>;
 
 const KIND_CHIP = {
   failed: "mobile.server.threads.state.failed",

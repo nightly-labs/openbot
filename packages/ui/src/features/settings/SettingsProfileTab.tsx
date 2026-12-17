@@ -109,12 +109,12 @@ export function SettingsProfileTab(props: SettingsProfileTabProps) {
         <div class="profile-hero-actions">
           <Show when={shareImage()}>
             <Button variant="outline" size="sm" onClick={() => setSharing(true)}>
-              <Upload size={14} class="profile-icon-share" aria-hidden="true" />
+              <Upload size={14} aria-hidden="true" />
               {t("settings.profile.share.action")}
             </Button>
           </Show>
           <Button variant="outline" size="sm" onClick={editProfile}>
-            <Pencil size={14} class="profile-icon-edit" aria-hidden="true" />
+            <Pencil size={14} aria-hidden="true" />
             {t("settings.profile.edit.action")}
           </Button>
         </div>
@@ -207,11 +207,22 @@ export function SettingsProfileTab(props: SettingsProfileTabProps) {
                       })}
                     </ItemDescription>
                     <Show when={session.hostedServer && !session.current}>
-                      <ItemDescription>{t("settings.profile.sessions.hostedServerNote")}</ItemDescription>
+                      <ItemDescription>
+                        {session.revocable === false
+                          ? t("settings.profile.sessions.hostedServerPoolNote")
+                          : t("settings.profile.sessions.hostedServerNote")}
+                      </ItemDescription>
                     </Show>
                   </ItemContent>
                   <ItemActions>
-                    <Show when={!session.current} fallback={<Badge>{t("settings.profile.sessions.thisDevice")}</Badge>}>
+                    <Show
+                      when={!session.current && session.revocable !== false}
+                      fallback={
+                        <Show when={session.current}>
+                          <Badge>{t("settings.profile.sessions.thisDevice")}</Badge>
+                        </Show>
+                      }
+                    >
                       <Button
                         variant="outline"
                         size="sm"

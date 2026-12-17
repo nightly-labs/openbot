@@ -1,15 +1,6 @@
 import { isSkillLearningMode, RESPONSE_STYLES, type ResponseStyle } from "@openbot/contracts/ipc";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
-import BellRing from "lucide-react-native/icons/bell-ring";
-import BookOpen from "lucide-react-native/icons/book-open";
-import Bot from "lucide-react-native/icons/bot";
-import Brain from "lucide-react-native/icons/brain";
-import BrainCog from "lucide-react-native/icons/brain-cog";
-import Coins from "lucide-react-native/icons/coins";
-import Smile from "lucide-react-native/icons/face-slightly-smiling";
-import Globe from "lucide-react-native/icons/globe";
-import MousePointerClick from "lucide-react-native/icons/mouse-pointer-click";
 import { useState } from "react";
 import { useUniwind } from "uniwind";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
@@ -30,6 +21,7 @@ import { queryKeys } from "@/features/workspace/model/query-keys";
 import { haptics } from "@/shared/lib/haptics";
 import type { SaveFailure } from "@/shared/lib/save-failure";
 import { type MobileText, useText } from "@/shared/lib/text";
+import { BellRing, BookOpen, Bot, Brain, BrainCog, Coins, Globe, MousePointerClick, Smile } from "@/shared/ui/icons";
 
 function onOffLabel(t: MobileText["t"], on: boolean | undefined): string | undefined {
   if (on === undefined) return undefined;

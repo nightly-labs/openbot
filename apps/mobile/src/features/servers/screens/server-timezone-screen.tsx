@@ -1,6 +1,5 @@
 import { useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import Check from "lucide-react-native/icons/check";
 import { useMemo, useState } from "react";
 import { useCSSVariable } from "uniwind";
 import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
@@ -18,6 +17,7 @@ import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { haptics } from "@/shared/lib/haptics";
 import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
+import { Check } from "@/shared/ui/icons";
 
 const MATCH_LIMIT = 50;
 

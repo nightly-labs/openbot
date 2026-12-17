@@ -85,6 +85,23 @@ export const readCodexRoutesToOpenai = Effect.fn("Agent.readCodexRoutesToOpenai"
   return codexRoutesToOpenai(getRecord(response, "config"));
 });
 
+const REALTIME_ROUTE_SETTINGS = ["experimental_realtime_ws_base_url", "experimental_realtime_webrtc_call_base_url"];
+
+function codexVoiceChatgptRoute(config: unknown) {
+  const providerId = getString(config, "model_provider")?.trim();
+  if (!providerId || providerId === OPENAI_PROVIDER_ID) return null;
+  if (getRecord(getRecord(config, "model_providers"), providerId)?.requires_openai_auth !== true) return null;
+  if (REALTIME_ROUTE_SETTINGS.some((setting) => getString(config, setting)?.trim())) return null;
+  return { model_provider: OPENAI_PROVIDER_ID };
+}
+
+export const readCodexVoiceChatgptRoute = Effect.fn("Agent.readCodexVoiceChatgptRoute")(function* (
+  client: AgentClient,
+) {
+  const response = yield* client.request("config/read", { includeLayers: false }, decodeRecordResponse);
+  return codexVoiceChatgptRoute(getRecord(response, "config"));
+});
+
 const AZURE_ROUTE_MARKERS = [
   "openai.azure.",
   "cognitiveservices.azure.",

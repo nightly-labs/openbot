@@ -30,6 +30,8 @@ export const messages = {
   "settings.movingFaces.title": "Bewegte Agentengesichter",
   "settings.movingFaces.description":
     "Agentengesichter blinzeln und bewegen sich. Auf einem Computer ohne GPU sind sie anfangs still.",
+  "settings.iconAnimations.title": "Symbolanimationen",
+  "settings.iconAnimations.description": "Symbole hüpfen, wenn du den Mauszeiger über ein Bedienelement bewegst.",
   "settings.startupAnimation.title": "Startanimation",
   "settings.startupAnimation.description": "Zeigt die Agentenanimation, während OpenBot startet.",
   "settings.logoColor.title": "Logofarbe",
@@ -101,6 +103,9 @@ export const messages = {
   "settings.keepRunning.description": "Aktive Aufgaben nach dem Schließen des Fensters weiter ausführen.",
   "settings.menuBar.title": "OpenBot in der Menüleiste zeigen",
   "settings.menuBar.description": "Über die Menüleiste kannst du zum Bildschirminhalt fragen oder OpenBot öffnen.",
+  "settings.showInDock.title": "OpenBot im Dock zeigen",
+  "settings.showInDock.description":
+    "Wenn das aus ist, erscheint das Dock-Symbol nur, solange ein OpenBot-Fenster offen ist.",
   "settings.keepAwake.title": "Computer wach halten",
   "settings.keepAwake.description":
     "Routinen laufen pünktlich, solange der Computer am Strom hängt. Der Bildschirm kann sich trotzdem ausschalten.",
@@ -409,6 +414,13 @@ export const messages = {
     "An: Nutzungs- und Zuverlässigkeitsmetadaten gehen mit deiner Konto-ID und E-Mail-Adresse an das von OpenBot selbst betriebene Analysesystem, mit den Websites, die du und deine Agenten besuchen, der Tool-Nutzung und einer täglichen Übersicht deiner Einrichtung. Aus: Nur die grundlegende Nutzung, etwa Durchläufe und Token-Zahlen, geht mit einer zufälligen Installations-ID. Chats, Dateien und Prompts werden nie gesendet.",
   "settings.analytics.webDescription":
     "An: Nutzungs- und Zuverlässigkeitsmetadaten gehen mit deiner Konto-ID und E-Mail-Adresse an das von OpenBot selbst betriebene Analysesystem. Aus: Dieselben Metadaten gehen nur mit einer zufälligen Installations-ID. Chats, Dateien und Prompts werden nie gesendet. Diese Einstellung gilt für diesen Browser.",
+  "settings.telemetryOff.title": "Alle Telemetrie ausschalten",
+  "settings.telemetryOff.description":
+    "Diese App und der Server auf diesem Computer senden keine Nutzungsdaten und keine Fehlerberichte. OpenBot löscht die zufällige Installations-ID.",
+  "settings.telemetryOff.confirmTitle": "Alle Telemetrie ausschalten?",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot sendet keine Nutzungsdaten und Fehlerberichte mehr von dieser App und vom Server auf diesem Computer. Wenn etwas fehlschlägt, sehen wir es nicht und können es langsamer beheben.",
+  "settings.telemetryOff.confirm": "Ausschalten",
   "settings.tab.general.title": "Allgemein",
   "settings.tab.general.description": "Lege fest, wie Chats funktionieren und was OpenBot teilt.",
   "settings.tab.agents.title": "Agenten",
@@ -673,6 +685,8 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "Gehosteter Server",
   "settings.profile.sessions.hostedServerNote":
     "Trennen meldet den Server ab. Starte den Server neu, um ihn wieder anzumelden.",
+  "settings.profile.sessions.hostedServerPoolNote":
+    "Dieser Server bleibt angemeldet. Um ihn zu löschen, öffne Abrechnung.",
   "settings.profile.sessions.details": "{kind} · Angemeldet {signedIn} · Zuletzt aktiv {lastActive}",
   "settings.profile.sessions.disconnectLabel": "Sitzung von {name} vom {signedIn} trennen",
   "settings.profile.sessions.loadFailed": "Die Kontositzungen konnten nicht geladen werden. Versuche es erneut.",
@@ -926,6 +940,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "Tastenkürzel anzeigen",
   "settings.shortcuts.command.openSettings": "Einstellungen öffnen",
   "settings.shortcuts.command.stopAllAgents": "Alle Agenten stoppen",
+  "settings.shortcuts.command.switchAgent": "Agent wechseln",
   "settings.shortcuts.command.switchServer": "Server wechseln",
   "settings.shortcuts.command.zoom": "Zoom",
   "settings.shortcuts.refused.invalid": "Füge eine Sondertaste hinzu",
@@ -980,10 +995,13 @@ export const messages = {
   "settings.voice.model.senseVoice.description":
     "Schnell. Chinesisch, Kantonesisch, Japanisch, Koreanisch und Englisch.",
   "settings.voice.model.zipformerThai.description": "Schnell. Nur Thai. Kleiner Download.",
+  "settings.voice.model.lomasubOpen.description": "Weniger Fehler als Zipformer Thai. Nur Thai. Langsamer.",
   "settings.voice.language.findsItself":
     "Dieses Modell erkennt die gesprochene Sprache selbst. Um eine Sprache festzulegen, verwende Whisper, Cohere oder ElevenLabs.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai erkennt nur Thai. Um eine Sprache festzulegen, verwende Whisper, Cohere oder ElevenLabs.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open erkennt nur Thai. Um eine Sprache festzulegen, verwende Whisper, Cohere oder ElevenLabs.",
   "settings.voice.languages.title": "Bevorzugte Sprachen",
   "settings.voice.languages.description": "Modelle, die diese Sprachen gut können, stehen oben als Vorschlag.",
   "settings.voice.languages.edit": "Bevorzugte Sprachen bearbeiten",

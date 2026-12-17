@@ -4,9 +4,6 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { usePreventRemove } from "expo-router/react-navigation";
 import { openBrowserAsync } from "expo-web-browser";
 import { Button, Typography } from "heroui-native";
-import Bot from "lucide-react-native/icons/bot";
-import Link2Off from "lucide-react-native/icons/link-2-off";
-import UserPlus from "lucide-react-native/icons/user-plus";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -18,6 +15,7 @@ import { SignInScreen } from "@/features/auth/screens/sign-in-screen";
 import { BlockingSheet } from "@/shared/components/states/blocking-sheet";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
+import { Bot, Link2Off, Mail, UserPlus } from "@/shared/ui/icons";
 import { forgetIncomingLink, pendingSignInLinkId, readIncomingLink } from "../model/incoming-links";
 
 export function IncomingLinkScreen() {
@@ -117,6 +115,41 @@ function IncomingLinkContent({ request }: { request?: string }) {
           onCancel: close,
         }}
       />
+    );
+  }
+
+  if (link.kind === "email") {
+    const url = link.url;
+    return (
+      <View className="flex-1 bg-background">
+        <Stack.Screen options={{ headerShown: false }} />
+        <BlockingSheet
+          icon={Mail}
+          title={t("mobile.link.email.title")}
+          message={t("mobile.link.email.description")}
+          actionLabel={t("mobile.link.email.browser")}
+          onAction={() => {
+            void haptics.impact("soft");
+            void openBrowserAsync(url).catch((cause: unknown) => {
+              showFailureAlert(cause, "other", t("mobile.link.email.openFailed"));
+            });
+          }}
+          secondary={
+            <Button
+              size="lg"
+              variant="ghost"
+              className="mt-1.5 rounded-full"
+              onPress={() => {
+                void haptics.impact("soft");
+                close();
+              }}
+            >
+              <Button.Label className="font-sans font-semibold">{t("mobile.link.unavailable.home")}</Button.Label>
+            </Button>
+          }
+          backdrop="canvas"
+        />
+      </View>
     );
   }
 

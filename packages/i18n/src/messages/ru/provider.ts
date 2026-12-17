@@ -323,6 +323,8 @@ export const messages = {
   "provider.settings.accountsPooledDescription": "{count} из {max}. Агенты используют эти аккаунты вместе.",
   "provider.settings.disconnectTitle": "Отключить {name}?",
   "provider.settings.disconnectOthers": "Другие аккаунты {provider} ждут, пока вы снова не подключите {provider}.",
+  "provider.settings.disconnectBackup":
+    "{agents} будут использовать запасную модель, если она готова. Если нет, они не смогут работать, пока вы снова не войдёте.",
   "provider.settings.disconnectLocal":
     "OpenBot выйдет из {provider} на этом компьютере. CLI {provider} в терминале тоже выйдет из аккаунта.",
   "provider.settings.disconnectHost": "OpenBot выйдет из {provider} на сервере.",
@@ -350,7 +352,7 @@ export const messages = {
   "provider.settings.suggestions": "Подсказки",
   "provider.settings.promptSuggestions": "Предлагать следующее сообщение",
   "provider.settings.promptSuggestionsDescription":
-    "После ответа Claude или Codex поле ввода показывает предложенное следующее сообщение. Нажмите Tab, чтобы использовать его. Каждая подсказка использует ещё один короткий запрос к модели.",
+    "После ответа агента поле ввода может показать предложенное следующее сообщение. Нажмите Tab, чтобы использовать его. Каждая подсказка использует ещё один короткий запрос к модели.",
   "provider.settings.promptSuggestionsLoadFailed": "Не удалось загрузить настройку подсказок этого сервера.",
   "provider.settings.voice": "Голос",
   "provider.settings.voiceAudio": "Отправлять голос как аудио",

@@ -11,6 +11,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { runTeamEffect } from "@openbot/team-client";
 import { createRemoteBrowserView } from "@openbot/team-client/browser-view";
 import { errorReference, referenceFrom } from "@openbot/user-errors/reference";
+import { plugin } from "bun";
 import { Effect } from "effect";
 import { strFromU8, unzipSync } from "fflate";
 import { z } from "zod";
@@ -30,8 +31,15 @@ import { writeDirectoryZip } from "../src/main/directory-zip";
 import type { TeamApiBrowser } from "../src/main/team-api/dependencies";
 import { HttpError } from "../src/main/team-api/http-error";
 import { readBinary } from "../src/main/team-api/request-helpers";
-import { TeamApiServer } from "../src/main/team-api-server";
 import { TeamStore } from "../src/main/team-store";
+
+plugin({
+  name: "desktop-host-ipc",
+  setup(build) {
+    build.module("electron", () => ({ loader: "object", exports: { ipcMain: {} } }));
+  },
+});
+const { TeamApiServer } = await import("../src/main/team-api-server");
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/desktop-host-stability-e2e");
 const root = mkdtempSync(join(tmpdir(), "openbot-desktop-host-stability-e2e-"));

@@ -506,11 +506,13 @@ export const messages = defineMessages("connector", {
   "connector.whatsapp.groupAdded": "Added",
   "connector.whatsapp.requestsTitle": "Requests for {number}",
   "connector.whatsapp.requestsDescription":
-    "These people wrote to the number and got a code. Approve a person only when they gave you the same code.",
+    "These people wrote to the number and got a code. Approve a person only when they gave you the same code. When you deny a request, the person can write again to get a new code.",
   "connector.whatsapp.requestsEmpty": "No requests.",
   "connector.whatsapp.requestDetail": "Code {code} · {number}",
   "connector.whatsapp.approve": "Approve",
   "connector.whatsapp.deny": "Deny",
+  "connector.whatsapp.deniedToast": "Request from {name} denied",
+  "connector.whatsapp.deniedToastDetail": "If this person writes again, a new request shows here.",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "Share a dedicated 1Password vault with OpenBot through a service account, so agents can sign in to sites in the OpenBot browser.",

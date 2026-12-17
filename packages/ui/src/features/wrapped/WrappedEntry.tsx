@@ -1,7 +1,8 @@
-import { For } from "solid-js";
+import { For, onSettled } from "solid-js";
 import { Button, IconButton } from "../../button";
 import { DropdownMenu } from "../../complex";
 import { Play, X } from "../../icons";
+import { observeOnScreen } from "../../on-screen";
 import { PlushMascot } from "../../plush-loader";
 import { useText } from "../../text";
 
@@ -13,10 +14,22 @@ export interface WrappedEntryProps {
   onOpen: () => void;
 }
 
-export function WrappedPromoCard(props: WrappedEntryProps & { onDismiss: () => void }) {
+export function WrappedPromoCard(props: WrappedEntryProps & { onDismiss: () => void; onSeen?: () => void }) {
   const { t } = useText();
+  let card: HTMLElement | undefined;
+  onSettled(() =>
+    card
+      ? observeOnScreen(card, (onScreen) => {
+          if (onScreen) props.onSeen?.();
+        })
+      : undefined,
+  );
   return (
-    <section class="sidebar-mobile-app sidebar-mobile-app-crew wrapped-promo" aria-labelledby="wrapped-promo-title">
+    <section
+      ref={card}
+      class="sidebar-mobile-app sidebar-mobile-app-crew wrapped-promo"
+      aria-labelledby="wrapped-promo-title"
+    >
       <IconButton
         class="sidebar-mobile-app-dismiss"
         size="icon-xs"
@@ -46,7 +59,7 @@ export function WrappedPromoCard(props: WrappedEntryProps & { onDismiss: () => v
       <div class="sidebar-mobile-app-platforms wrapped-promo-actions">
         <Button type="button" size="sm" onClick={() => props.onOpen()}>
           <Play class="sidebar-mobile-app-platform-logo" aria-hidden="true" />
-          {t("wrapped.entry.play")}
+          <span class="sidebar-mobile-app-button-label">{t("wrapped.entry.play")}</span>
         </Button>
       </div>
     </section>

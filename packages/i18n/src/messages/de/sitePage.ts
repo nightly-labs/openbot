@@ -89,6 +89,24 @@ export const messages = {
     "OpenBot kann diesen Passkey-Typ nicht verwenden. Versuche einen anderen Passkey.",
   "sitePage.nearSign.failure.tooLarge": "Die Signatur ist zu groß, um sie an OpenBot zu senden.",
   "sitePage.nearSign.failure.failed": "Die Signatur wurde nicht abgeschlossen. Versuche es erneut.",
+  "sitePage.humanCheck.pageTitle": "Bestätigen Sie, dass Sie ein Mensch sind",
+  "sitePage.humanCheck.eyebrow": "Anmeldecode",
+  "sitePage.humanCheck.loading": "Prüfung wird geladen",
+  "sitePage.humanCheck.intro":
+    "Schließen Sie die Prüfung unten ab. Dann kann OpenBot einen weiteren Anmeldecode an Ihre E-Mail-Adresse senden.",
+  "sitePage.humanCheck.working": "Wird geprüft…",
+  "sitePage.humanCheck.doneTitle": "Prüfung abgeschlossen",
+  "sitePage.humanCheck.doneBody":
+    "Kehren Sie zu OpenBot zurück und wählen Sie erneut „Code senden“. Sehen Sie auch im Spam-Ordner nach.",
+  "sitePage.humanCheck.failed": "Die Prüfung war nicht erfolgreich. Versuchen Sie es erneut.",
+  "sitePage.humanCheck.expiredTitle": "Dieser Link funktioniert nicht",
+  "sitePage.humanCheck.expiredBody":
+    "Kehren Sie zu OpenBot zurück und senden Sie erneut einen Code, um einen neuen Link zu erhalten.",
+  "sitePage.humanCheck.limitTitle": "Heute keine weiteren Prüfungen",
+  "sitePage.humanCheck.limitBody":
+    "Sie haben heute alle Prüfungen für diese E-Mail-Adresse genutzt. Versuchen Sie es morgen erneut oder verwenden Sie eine andere E-Mail-Adresse.",
+  "sitePage.humanCheck.unavailableTitle": "Die Prüfung ist nicht verfügbar",
+  "sitePage.humanCheck.unavailableBody": "Versuchen Sie es in einigen Minuten erneut.",
   "sitePage.report.pageTitle": "Gehostete Website melden — OpenBot",
   "sitePage.report.title": "Gehostete Website melden",
   "sitePage.report.intro":

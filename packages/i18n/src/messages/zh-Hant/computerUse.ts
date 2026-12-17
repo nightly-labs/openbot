@@ -5,9 +5,13 @@ import type { messages as source } from "../en/computerUse";
 export const messages = {
   "computerUse.permission.screenRecording.title": "螢幕錄製",
   "computerUse.permission.screenRecording.description": "讓 OpenBot 檢視應用視窗。",
+  "computerUse.permission.screenRecording.stillMissing":
+    "如果開關已經開啟，請用 − 從「螢幕與系統音訊錄製」中移除 OpenBot，然後重新新增。之後重新啟動 OpenBot。",
   "computerUse.permission.screenRecording.pane": "螢幕與系統音訊錄製",
   "computerUse.permission.accessibility.title": "輔助功能",
   "computerUse.permission.accessibility.description": "讓 OpenBot 可以點選和輸入。",
+  "computerUse.permission.accessibility.stillMissing":
+    "如果開關已經開啟，請用 − 從「輔助功能」中移除 OpenBot，然後重新新增。",
   "computerUse.permission.accessibility.pane": "輔助功能",
   "computerUse.error.check": "OpenBot 未能檢查 Computer Use。",
   "computerUse.error.openSettings": "OpenBot 無法開啟「系統設定」。",

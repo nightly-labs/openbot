@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
 import { WEBHOOK_DELIVERY_BODY_BYTES_LIMIT } from "@openbot/contracts/signal-protocol/messages";
-import { WEBHOOK_ROUTES_LIMIT } from "@openbot/contracts/signal-protocol/webhook-route";
+import { URL_TOKEN_WEBHOOK_FORMAT, WEBHOOK_ROUTES_LIMIT } from "@openbot/contracts/signal-protocol/webhook-route";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { HostOpenPanelClient } from "../src/main/analytics";
@@ -397,6 +397,24 @@ try {
   await waitFor(
     "the test run to finish",
     () => routineRuns().filter((event) => event.status !== "running").length >= 2,
+  );
+
+  const urlTokenStatus = await Effect.runPromise(
+    events.receive({
+      routeId,
+      deliveryId: randomUUID(),
+      timestamp: String(Math.floor(Date.now() / 1000)),
+      signature: "not-the-url-token",
+      body: new TextEncoder().encode(JSON.stringify({ type: "build.failed" })),
+      format: URL_TOKEN_WEBHOOK_FORMAT,
+    }),
+  );
+  pass("A wrong URL token is refused", urlTokenStatus.status === 401, urlTokenStatus);
+  const urlToken = await lastDelivery(9);
+  pass(
+    "The URL token request reports format url-token",
+    urlToken.format === "url-token" && urlToken.result === "bad_signature",
+    urlToken,
   );
 
   clockOffset += 61_000;

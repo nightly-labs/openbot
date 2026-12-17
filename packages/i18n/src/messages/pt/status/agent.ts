@@ -117,6 +117,7 @@ export const messages = {
   "status.agent.skillUsing": "Usando a habilidade {name}…",
   "status.agent.backdropSetting": "Mudando o fundo…",
   "status.agent.dashboardUpdating": "Atualizando o Painel…",
+  "status.agent.widgetUpdating": "Atualizando um widget da tela de início…",
   "status.agent.skillReading": "Lendo uma habilidade…",
   "status.agent.toolStepFailed":
     "Uma etapa de ferramenta falhou; revisando o resultado e decidindo o que tentar em seguida…",
@@ -187,4 +188,6 @@ export const messages = {
   "status.agent.gmailSend.textVersion": "Os apps de e-mail que mostram só texto simples mostram esta versão:",
   "status.agent.gmailSend.send": "Enviar e-mail",
   "status.agent.gmailSend.cancel": "Não enviar",
+  "status.agent.gmailSend.sendAlways": "Enviar e não perguntar de novo",
+  "status.agent.gmailSend.automaticTitle": "Enviando este e-mail",
 } as const satisfies PartialTranslation<typeof source>;

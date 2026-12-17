@@ -105,6 +105,7 @@ import { customProviderIpcHandlers } from "./ipc/custom-provider-handlers";
 import { registerIpcGroups } from "./ipc/define-ipc-group";
 import { dynamicIslandIpcHandlers } from "./ipc/dynamic-island-handlers";
 import { emailIpcHandlers } from "./ipc/email-handlers";
+import { emailLinkIpcHandlers } from "./ipc/email-link-handlers";
 import { eventsIpcHandlers } from "./ipc/events-handlers";
 import { githubConnectorIpcHandlers } from "./ipc/github-connector-handlers";
 import { hostAdminIpcHandlers } from "./ipc/host-admin-handlers";
@@ -137,6 +138,7 @@ import { screenAskIpcHandlers } from "./ipc/screen-ask-handlers";
 import { sharedTableIpcHandlers } from "./ipc/shared-table-handlers";
 import { skillIpcHandlers } from "./ipc/skill-handlers";
 import { storageIpcHandlers } from "./ipc/storage-handlers";
+import { t3CodeIpcHandlers } from "./ipc/t3-code-handlers";
 import { teamIpcHandlers } from "./ipc/team-handlers";
 import { terminalIpcHandlers } from "./ipc/terminal-handlers";
 import { updateIpcHandlers } from "./ipc/update-handlers";
@@ -158,8 +160,10 @@ import {
   takeXWaylandRestartMarker,
 } from "./linux-wayland-output";
 import { openLocalServerControl, takeLocalServerChildEnvironment } from "./local-server-child";
+import { hideMacDockWithoutWindow, setDockIcon } from "./mac-dock";
 import { MacHapticFeedback } from "./mac-haptic-feedback";
 import {
+  BlockedWindowError,
   configureApplicationMenu,
   createMainWindowController,
   createMainWindowHolder,
@@ -171,7 +175,7 @@ import {
 } from "./main-window";
 import { ensureMacApplicationPresence, secondLaunchResponse } from "./main-window-state";
 import { MessageLinkRelay, openMessageLink } from "./message-link-relay";
-import { recoverFromNewerDatabase } from "./newer-database-recovery";
+import { recoverFromBlockedWindow, recoverFromNewerDatabase } from "./newer-database-recovery";
 import { removeOrcaPaneEnvironment } from "./orca-pane-environment";
 import { forwardOwnerTransferReloads } from "./owner-transfer-reloads";
 import { flushMainLog, startMainLog } from "./provider-log";
@@ -343,6 +347,7 @@ if (configureLinuxPasswordStore())
 if (commandLineUserDataDirectory) {
   app.setPath("userData", resolve(commandLineUserDataDirectory));
 } else if (!app.isPackaged) {
+  app.commandLine.appendSwitch("disable-http-cache");
   app.setPath(
     "userData",
     join(
@@ -732,7 +737,7 @@ function developmentWorktreeIcon(): NativeImage | null {
 
 function showAppIcon(icon: NativeImage): void {
   if (process.platform === "darwin") {
-    app.dock?.setIcon(icon);
+    setDockIcon(icon);
     return;
   }
   if (!appIconColorImage)
@@ -831,12 +836,13 @@ function registerIpcHandlers({
   browserPictureInPicture,
   detachedBrowserWindow,
   localSignIn,
+  humanCheck,
   browserDock,
   browserView,
   updater,
   setupFile,
   analyticsPreferences,
-  analyticsInstallId,
+  telemetry,
   updatePreferenceFile,
   requestedUpdate,
   idleRestart,
@@ -863,6 +869,7 @@ function registerIpcHandlers({
   remoteChatContent,
   agentAccess,
   mcpAccess,
+  openbotMcp,
   serverAudit,
   teamStore,
   serverTimezone,
@@ -873,6 +880,7 @@ function registerIpcHandlers({
   promptCacheTtl,
   claudeUserSetup,
   cacheExpiryCompaction,
+  backgroundCompaction,
   promptSuggestions,
   voiceAudio,
   mediaApprovalCredits,
@@ -982,7 +990,7 @@ function registerIpcHandlers({
       initializeAgent: () => runCauseEffect(agentInitialization.start()),
       appVariant,
       analyticsCaptureUrl,
-      analyticsInstallId,
+      telemetry,
       dynamicIslandAvailable: dynamicIsland.available,
       getMainWindow: getDialogParent,
       isMainWindow: (sender) => {
@@ -1052,6 +1060,7 @@ function registerIpcHandlers({
     }),
     ...accountIpcHandlers({
       centralAuth,
+      humanCheck,
       host,
       selectedMobileHost: () =>
         remoteServers.mobileConnectHost() ?? (localServers?.defaultServerDeleted ? null : undefined),
@@ -1121,6 +1130,7 @@ function registerIpcHandlers({
         ? join(process.resourcesPath, "agent-import")
         : resolve(__dirname, "../../resources/agent-import"),
     }),
+    ...t3CodeIpcHandlers({ remoteServers }),
     ...instanceTransferIpcHandlers({
       instanceTransfer,
       remoteServers,
@@ -1155,9 +1165,13 @@ function registerIpcHandlers({
     ...marketplaceLinkIpcHandlers({
       takePendingListing: () => takePendingDeepLink("marketplace")?.link ?? null,
     }),
+    ...emailLinkIpcHandlers({
+      takePending: () => takePendingDeepLink("email")?.link ?? null,
+      openInMainWindow: (link) => acceptDeepLink({ kind: "email", link }),
+    }),
     ...memoryIpcHandlers({ service, remoteServers }),
     ...sharedTableIpcHandlers({ service, remoteServers }),
-    ...routineIpcHandlers({ service, remoteServers }),
+    ...routineIpcHandlers({ service, remoteServers, workflows }),
     ...workflowIpcHandlers({
       workflows,
       builder: service,
@@ -1204,6 +1218,7 @@ function registerIpcHandlers({
       promptCacheTtl,
       claudeUserSetup,
       cacheExpiryCompaction,
+      backgroundCompaction,
       promptSuggestions,
       voiceAudio,
       mediaApprovalCredits,
@@ -1240,6 +1255,7 @@ function registerIpcHandlers({
     ...mcpServerIpcHandlers({
       service,
       mcpAccess,
+      openbotMcp,
       remoteServers,
       startToolRuntimes: () => {
         Effect.runFork(providerRuntimes.ensureToolRuntimes());
@@ -1523,6 +1539,8 @@ function sendDeepLink(window: BrowserWindow, link: RendererDeepLink): boolean {
       return sendToRenderer(window, IPC_ENDPOINTS.agentTemplates.openLink, link.id);
     case "marketplace":
       return sendToRenderer(window, IPC_ENDPOINTS.marketplace.openListing, link.link);
+    case "email":
+      return sendToRenderer(window, IPC_ENDPOINTS.emailLinks.open, link.link);
   }
 }
 
@@ -1676,7 +1694,7 @@ if (!hasSingleInstanceLock) {
         startAttempts?.osShutdown();
       });
       if (process.platform === "darwin" && !localServerChild && !dockShowsBundleIcon)
-        app.dock?.setIcon(developmentWorktreeIcon() ?? appIconPath);
+        setDockIcon(developmentWorktreeIcon() ?? appIconPath);
       if (!(await runCauseEffect(hostAllowsTenantLaunch()))) {
         app.quit();
         return;
@@ -2057,13 +2075,22 @@ if (!hasSingleInstanceLock) {
             logger.warn("Unable to stop remote control:", toLogValue(error)),
           );
         },
-        stopComputerUse: (agentId) => Effect.runFork(built.cuaDriver.stopAgentComputerUse(agentId)),
+        stopComputerUse: (agentId) =>
+          Effect.runFork(
+            built.remoteComputerUse.label(agentId)
+              ? built.remoteComputerUse.stop(agentId)
+              : built.cuaDriver.stopAgentComputerUse(agentId),
+          ),
       });
       const tray = backgroundTray;
-      tray.sync(appBehavior.keepRunningInBackground);
+      const syncBackground = () => {
+        tray.sync(appBehavior.keepRunningInBackground);
+        if (!localServerChild) hideMacDockWithoutWindow(appBehavior.hidesDockWithoutWindow);
+      };
+      syncBackground();
       const unsubscribeScreenShortcut =
         process.platform === "darwin" ? built.screenAsk.onShortcutChange(tray.relabel) : null;
-      const unsubscribeBackgroundTray = appBehavior.subscribe(() => tray.sync(appBehavior.keepRunningInBackground));
+      const unsubscribeBackgroundTray = appBehavior.subscribe(syncBackground);
       const showRemoteControl = (memberNames: string[]) => tray.setRemoteControl(memberNames);
       const announceRemoteControl = (memberName: string) => notifyRemoteControlStarted(language.translate, memberName);
       host.on("remoteControlChanged", showRemoteControl);
@@ -2072,7 +2099,7 @@ if (!hasSingleInstanceLock) {
         const names = new Map(service.listAgents().map((agent) => [agent.id, agent.name]));
         tray.setComputerUse(
           sessions.flatMap(({ agentId }) => {
-            const name = names.get(agentId);
+            const name = names.get(agentId) ?? built.remoteComputerUse.label(agentId)?.name;
             return name === undefined ? [] : [{ agentId, name }];
           }),
         );
@@ -2287,6 +2314,11 @@ if (!hasSingleInstanceLock) {
         logger.warn("The quit stopped the start:", toLogValue(error));
         return;
       }
+      if (process.platform !== "darwin" && windowHolder.current?.isDestroyed()) {
+        logger.warn("The main window closed during the start:", toLogValue(error));
+        quitFor("main_window_closed");
+        return;
+      }
       const message = (error instanceof Error ? error.message : String(error)).replace(/[^\P{Cc}\n\t]/gu, "�");
       logger.error("OpenBot failed to start:", toLogValue(error));
       const damagedDatabase = isDamagedDatabaseFailure(error);
@@ -2318,6 +2350,15 @@ if (!hasSingleInstanceLock) {
             loopVersion: startAttempts?.summary().loopVersion ?? null,
           }).catch((recoveryError) => {
             logger.error("The update over newer data failed:", toLogValue(recoveryError));
+            app.quit();
+          });
+          return;
+        }
+        if (error instanceof BlockedWindowError) {
+          const blockedWindow = windowHolder.current;
+          if (blockedWindow && !blockedWindow.isDestroyed()) blockedWindow.hide();
+          recoverFromBlockedWindow({ translate, updater: services?.updater ?? null }).catch((recoveryError) => {
+            logger.error("The update after a blocked window failed:", toLogValue(recoveryError));
             app.quit();
           });
           return;

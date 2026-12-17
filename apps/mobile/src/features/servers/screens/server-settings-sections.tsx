@@ -2,26 +2,6 @@ import { DEFAULT_TEAM_MEMBER_LIMIT } from "@openbot/contracts/input-limits";
 import { WAKE_RECONNECT_STATES } from "@openbot/team-client/hosted-server-wake";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
-import type { LucideIcon } from "lucide-react-native";
-import AppWindow from "lucide-react-native/icons/app-window";
-import ArrowLeftRight from "lucide-react-native/icons/arrow-left-right";
-import Bot from "lucide-react-native/icons/bot";
-import Clock from "lucide-react-native/icons/clock";
-import Download from "lucide-react-native/icons/download";
-import Earth from "lucide-react-native/icons/earth";
-import Fingerprint from "lucide-react-native/icons/fingerprint-pattern";
-import HardDrive from "lucide-react-native/icons/hard-drive";
-import KeyRound from "lucide-react-native/icons/key-round";
-import LayoutGrid from "lucide-react-native/icons/layout-grid";
-import RadioTower from "lucide-react-native/icons/radio-tower";
-import RefreshCcw from "lucide-react-native/icons/refresh-ccw";
-import RefreshCw from "lucide-react-native/icons/refresh-cw";
-import RotateCcw from "lucide-react-native/icons/rotate-ccw";
-import RotateCcwClock from "lucide-react-native/icons/rotate-ccw-clock";
-import RotateCcwKey from "lucide-react-native/icons/rotate-ccw-key";
-import ShieldCheck from "lucide-react-native/icons/shield-check";
-import Sparkles from "lucide-react-native/icons/sparkles";
-import UsersRound from "lucide-react-native/icons/users-round";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
@@ -62,12 +42,35 @@ import {
   useMobileWorkspaceActions,
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
-import { serverRowState } from "@/features/workspace/model/server-row-state";
+import { serverRowShown, serverRowState } from "@/features/workspace/model/server-row-state";
+import { showsOnline } from "@/features/workspace/model/server-status";
 import type { MobileServer, ServerChecks } from "@/features/workspace/model/workspace-types";
 import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
+import {
+  AppWindow,
+  ArrowLeftRight,
+  Bot,
+  Clock,
+  Download,
+  Earth,
+  Fingerprint,
+  HardDrive,
+  KeyRound,
+  LayoutGrid,
+  type OpenBotIcon,
+  RadioTower,
+  RefreshCcw,
+  RefreshCw,
+  RotateCcw,
+  RotateCcwClock,
+  RotateCcwKey,
+  ShieldCheck,
+  Sparkles,
+  UsersRound,
+} from "@/shared/ui/icons";
 
 type ServerFlag = {
   [Key in keyof ServerChecks]: ServerChecks[Key] extends (serverId: string) => boolean ? Key : never;
@@ -77,11 +80,25 @@ function useServerFlag(serverId: string, flag: ServerFlag): boolean {
   return useMobileWorkspaceSelector((workspace) => workspace[flag](serverId));
 }
 
-function LinkRow({ label, icon, pathname, serverId, trailing }: LinkRowProps) {
+function useServerRowShown(serverId: string, flag: ServerFlag): boolean {
+  return useMobileWorkspaceSelector((workspace) =>
+    serverRowShown(workspace, serverId, (checks) => checks[flag](serverId)),
+  );
+}
+
+function useServerOnline(serverId: string): boolean {
+  return useMobileWorkspaceSelector((workspace) =>
+    showsOnline(workspace.servers.find((server) => server.id === serverId)),
+  );
+}
+
+function LinkRow({ label, icon, pathname, serverId, trailing, availableOffline = false }: LinkRowProps) {
+  const online = useServerOnline(serverId);
   return (
     <SettingsRow
       leading={<RowIcon icon={icon} />}
       trailing={trailing}
+      disabled={!online && !availableOffline}
       onPress={() => router.push({ pathname, params: { serverId } })}
     >
       <Typography.Paragraph>{label}</Typography.Paragraph>
@@ -91,10 +108,11 @@ function LinkRow({ label, icon, pathname, serverId, trailing }: LinkRowProps) {
 
 interface LinkRowProps {
   label: string;
-  icon: LucideIcon;
+  icon: OpenBotIcon;
   pathname:
     | "/server-settings/members"
     | "/server-settings/roles"
+    | "/server-settings/openbot-mcp"
     | "/server-settings/audit"
     | "/server-settings/vault"
     | "/server-settings/storage"
@@ -102,10 +120,12 @@ interface LinkRowProps {
     | "/server-settings/transfer";
   serverId: string;
   trailing?: ReactNode;
+  availableOffline?: boolean;
 }
 
 export function ServerPeopleSection({ server }: { server: MobileServer }) {
   const { t } = useText();
+  const incoming = useServerRowShown(server.id, "canManageOpenBotMcp");
   const memberCount = useMobileWorkspaceSelector((workspace) => workspace.memberCountByServer[server.id]);
   return (
     <SettingsSection title={t("mobile.server.settings.peopleSection")}>
@@ -114,6 +134,7 @@ export function ServerPeopleSection({ server }: { server: MobileServer }) {
         icon={UsersRound}
         pathname="/server-settings/members"
         serverId={server.id}
+        availableOffline
         trailing={
           memberCount === undefined ? undefined : (
             <TrailingValue
@@ -131,6 +152,14 @@ export function ServerPeopleSection({ server }: { server: MobileServer }) {
         pathname="/server-settings/roles"
         serverId={server.id}
       />
+      {incoming ? (
+        <LinkRow
+          label={t("mobile.server.incomingMcp.title")}
+          icon={AppWindow}
+          pathname="/server-settings/openbot-mcp"
+          serverId={server.id}
+        />
+      ) : null}
       <LinkRow
         label={t("mobile.server.route.audit")}
         icon={RotateCcwClock}
@@ -192,14 +221,17 @@ export function ServerDataSections({ serverId }: { serverId: string }) {
 export function ServerConnectionSection({
   server,
   hostedServerIds,
+  children,
 }: {
   server: MobileServer;
   hostedServerIds: ReadonlySet<string> | null;
+  children?: ReactNode;
 }) {
   const { t } = useText();
   const serverId = server.id;
   const { reconnectServer, hostedServerStarting, restartServerItself } = useMobileWorkspaceActions();
-  const restartsItself = useMobileWorkspaceSelector((workspace) => workspace.canRestartServerItself(serverId));
+  const restartsItself = useServerRowShown(serverId, "canRestartServerItself");
+  const online = useServerOnline(serverId);
   const { session } = useMobileSession();
   const action = useLockedAction();
   const { busy } = action;
@@ -212,7 +244,7 @@ export function ServerConnectionSection({
     return action.perform(operation, failure);
   }
   return (
-    <SettingsSection footer={restarted}>
+    <SettingsSection title={t("mobile.server.settings.manageSection")}>
       <SettingsRow
         leading={<RowIcon icon={RefreshCcw} tone="accent" />}
         disclosure={false}
@@ -241,7 +273,8 @@ export function ServerConnectionSection({
         <SettingsRow
           leading={<RowIcon icon={RotateCcw} tone="accent" />}
           disclosure={false}
-          disabled={busy}
+          description={restarted ?? undefined}
+          disabled={busy || (selfHosted && !online)}
           onPress={() =>
             showConfirmSheet(
               t("mobile.server.settings.restartTitle", { name: server.name }),
@@ -287,6 +320,7 @@ export function ServerConnectionSection({
           </Typography.Paragraph>
         </SettingsRow>
       ) : null}
+      {children}
     </SettingsSection>
   );
 }
@@ -319,11 +353,14 @@ export function ServerGeneralSection({ serverId }: { serverId: string }) {
   const update = useServerUpdate(serverId, { poll: false });
   const signalHomes = signalHome.query.data;
   const signalHomePending = signalHome.served && !signalHome.query.isError && signalHomes === undefined;
-  const signalHomeShown = signalHome.served || signalHome.query.isError || (signalHomes?.homes.length ?? 0) > 1;
+  const signalHomeKnown = useServerRowShown(serverId, "servesServerSignalHome");
+  const signalHomeShown =
+    signalHome.served || signalHomeKnown || signalHome.query.isError || (signalHomes?.homes.length ?? 0) > 1;
   const signalHomeInUse = signalHome.served
     ? signalHomes?.homes.find((home) => home.id === signalHomes.current)
     : undefined;
   const zone = timezone.query.data;
+  const offline = !useServerOnline(serverId);
   return (
     <View className="gap-2">
       <SettingsSection title={t("mobile.server.settings.serverSection")}>
@@ -337,6 +374,7 @@ export function ServerGeneralSection({ serverId }: { serverId: string }) {
               />
             ) : undefined
           }
+          disabled={offline}
           onPress={() => router.push({ pathname: "/server-settings/timezone", params: { serverId } })}
         >
           <Typography.Paragraph>{t("mobile.server.settings.timezone")}</Typography.Paragraph>
@@ -344,7 +382,7 @@ export function ServerGeneralSection({ serverId }: { serverId: string }) {
         {signalHomeShown ? (
           <SettingsRow
             leading={<RowIcon icon={RadioTower} />}
-            disabled={signalHomePending}
+            disabled={offline || signalHomePending}
             trailing={
               signalHomePending ? (
                 <TrailingValue value={t("mobile.server.settings.signalHomeLatency", { latency: format.number(0) })} />
@@ -368,6 +406,7 @@ export function ServerGeneralSection({ serverId }: { serverId: string }) {
         ) : null}
         <SettingsRow
           leading={<RowIcon icon={Bot} />}
+          disabled={offline}
           onPress={() => router.push({ pathname: "/server-settings/agents", params: { serverId } })}
         >
           <Typography.Paragraph>{t("mobile.server.route.agents")}</Typography.Paragraph>
@@ -432,21 +471,45 @@ export function ServerAgentsSection({ serverId }: { serverId: string }) {
   );
 }
 
-export function ServerKeySettings({ server }: { server: MobileServer }) {
-  const { t, format } = useText();
-  const keyRow = useMobileWorkspaceSelector((workspace) =>
-    serverRowState(workspace, server.id, (checks) => checks.canRotateServerKey(server.id)),
-  );
-  const { rotateServerKey, reloadServerList } = useMobileWorkspaceActions();
-  const locked = useRef(false);
-  const [changing, setChanging] = useState(false);
-  const [newKey, setNewKey] = useState<string | null>(null);
-  const canRotate = keyRow !== "hidden";
+export function useServerListReload(): void {
+  const { reloadServerList } = useMobileWorkspaceActions();
   const reload = useRef(reloadServerList);
   useEffect(() => {
     void reload.current().catch(() => undefined);
   }, []);
-  if (!canRotate && server.keyChangedAt === undefined && newKey === null) return null;
+}
+
+export function useServerKeyRowShown(serverId: string): boolean {
+  return useMobileWorkspaceSelector((workspace) =>
+    serverRowShown(workspace, serverId, (checks) => checks.canRotateServerKey(serverId)),
+  );
+}
+
+export function ServerKeyChangedRow({ keyChangedAt }: { keyChangedAt: number }) {
+  const { t, format } = useText();
+  return (
+    <SettingsRow
+      leading={<RowIcon icon={Fingerprint} />}
+      trailing={
+        <Typography.Paragraph className="text-grouped-secondary">
+          {format.date(new Date(keyChangedAt), { dateStyle: "medium", timeStyle: "short" })}
+        </Typography.Paragraph>
+      }
+    >
+      <Typography.Paragraph>{t("mobile.server.settings.keyChanged")}</Typography.Paragraph>
+    </SettingsRow>
+  );
+}
+
+export function ServerKeyRow({ server }: { server: MobileServer }) {
+  const { t } = useText();
+  const keyRow = useMobileWorkspaceSelector((workspace) =>
+    serverRowState(workspace, server.id, (checks) => checks.canRotateServerKey(server.id)),
+  );
+  const { rotateServerKey } = useMobileWorkspaceActions();
+  const locked = useRef(false);
+  const [changing, setChanging] = useState(false);
+  const [newKey, setNewKey] = useState<string | null>(null);
 
   async function change() {
     if (locked.current) return;
@@ -472,64 +535,48 @@ export function ServerKeySettings({ server }: { server: MobileServer }) {
     }
   }
 
-  const footer = changing
-    ? undefined
-    : newKey !== null
-      ? newKey === server.publicKey
+  const result =
+    changing || newKey === null
+      ? undefined
+      : newKey === server.publicKey
         ? t("mobile.server.settings.keyChangedNow")
-        : t("mobile.server.settings.keyFollowing")
-      : canRotate
-        ? t("mobile.server.settings.keyDescription")
-        : t("mobile.server.settings.keySigned");
+        : t("mobile.server.settings.keyFollowing");
   return (
-    <SettingsSection title={t("mobile.server.settings.keySection")} footer={footer}>
-      {server.keyChangedAt === undefined ? null : (
-        <SettingsRow
-          leading={<RowIcon icon={Fingerprint} />}
-          trailing={
-            <Typography.Paragraph className="text-grouped-secondary">
-              {format.date(new Date(server.keyChangedAt), { dateStyle: "medium", timeStyle: "short" })}
-            </Typography.Paragraph>
-          }
-        >
-          <Typography.Paragraph>{t("mobile.server.settings.keyChanged")}</Typography.Paragraph>
-        </SettingsRow>
-      )}
-      {canRotate ? (
-        <SettingsRow
-          leading={<RowIcon icon={RotateCcwKey} tone="accent" />}
-          disclosure={false}
-          disabled={changing || keyRow === "disabled"}
-          onPress={() =>
-            showConfirmSheet(
-              t("mobile.server.settings.keyConfirmTitle", { name: server.name }),
-              t("mobile.server.settings.keyConfirmBody"),
-              [
-                { text: t("common.cancel"), style: "cancel" },
-                {
-                  text: t("mobile.server.settings.keyConfirm"),
-                  style: "destructive",
-                  onPress: () => void change(),
-                },
-              ],
-            )
-          }
-        >
-          <Typography.Paragraph className="text-accent">
-            {changing ? t("mobile.server.settings.keyChanging") : t("mobile.server.settings.keyChange")}
-          </Typography.Paragraph>
-        </SettingsRow>
-      ) : null}
-    </SettingsSection>
+    <SettingsRow
+      leading={<RowIcon icon={RotateCcwKey} tone="accent" />}
+      disclosure={false}
+      description={result}
+      disabled={changing || keyRow !== "enabled"}
+      onPress={() =>
+        showConfirmSheet(
+          t("mobile.server.settings.keyConfirmTitle", { name: server.name }),
+          t("mobile.server.settings.keyConfirmBody"),
+          [
+            { text: t("common.cancel"), style: "cancel" },
+            {
+              text: t("mobile.server.settings.keyConfirm"),
+              style: "destructive",
+              onPress: () => void change(),
+            },
+          ],
+        )
+      }
+    >
+      <Typography.Paragraph className="text-accent">
+        {changing ? t("mobile.server.settings.keyChanging") : t("mobile.server.settings.keyChange")}
+      </Typography.Paragraph>
+    </SettingsRow>
   );
 }
 
 function ServerUpdatesRow({ serverId, update }: { serverId: string; update: ReturnType<typeof useServerUpdate> }) {
   const { t } = useText();
   const status = update.query.data?.status;
+  const online = useServerOnline(serverId);
   return (
     <SettingsRow
       leading={<RowIcon icon={RefreshCw} />}
+      disabled={!online}
       trailing={
         status ? (
           <TrailingValue
@@ -549,12 +596,14 @@ function ServerUpdatesRow({ serverId, update }: { serverId: string; update: Retu
 }
 
 function ServerProvidersRow({ serverId }: { serverId: string }) {
+  const online = useServerOnline(serverId);
   const { t } = useText();
   const { status, rows } = useServerProviders(serverId);
   const connected = rows.filter((row) => row.status?.state === "available").length;
   return (
     <SettingsRow
       leading={<RowIcon icon={Sparkles} />}
+      disabled={!online}
       trailing={
         status.data ? (
           <TrailingValue value={t("mobile.server.settings.providersConnected", { count: connected })} />
@@ -568,17 +617,19 @@ function ServerProvidersRow({ serverId }: { serverId: string }) {
 }
 
 function ServerGoogleAppsRow({ serverId }: { serverId: string }) {
-  const available = useServerFlag(serverId, "canManageGoogleAppsUsage");
-  return available ? <GoogleAppsLinkRow serverId={serverId} /> : null;
+  const shown = useServerRowShown(serverId, "canManageGoogleAppsUsage");
+  return shown ? <GoogleAppsLinkRow serverId={serverId} /> : null;
 }
 
 function GoogleAppsLinkRow({ serverId }: { serverId: string }) {
+  const online = useServerOnline(serverId);
   const { t, format } = useText();
   const usage = useGoogleAppsUsage(serverId).value;
   const total = usage ? googleAppsMonthView(usage, Date.now()).total : null;
   return (
     <SettingsRow
       leading={<RowIcon icon={LayoutGrid} />}
+      disabled={!online}
       trailing={
         total === null ? undefined : (
           <TrailingValue value={t("mobile.server.googleApps.calls", { count: total, amount: format.number(total) })} />
@@ -592,11 +643,13 @@ function GoogleAppsLinkRow({ serverId }: { serverId: string }) {
 }
 
 function ServerBrowserProfilesRow({ serverId }: { serverId: string }) {
+  const online = useServerOnline(serverId);
   const { t } = useText();
   const { profiles } = useServerBrowserProfiles(serverId);
   return (
     <SettingsRow
       leading={<RowIcon icon={AppWindow} />}
+      disabled={!online}
       trailing={profiles ? <TrailingValue value={String(profiles.length)} /> : undefined}
       onPress={() => router.push({ pathname: "/server-settings/browser-profiles", params: { serverId } })}
     >
@@ -606,12 +659,14 @@ function ServerBrowserProfilesRow({ serverId }: { serverId: string }) {
 }
 
 function ServerSitesRow({ serverId }: { serverId: string }) {
+  const online = useServerOnline(serverId);
   const { t } = useText();
   const { query } = useServerSites(serverId);
   const list = query.data;
   return (
     <SettingsRow
       leading={<RowIcon icon={Earth} />}
+      disabled={!online}
       trailing={
         list ? (
           <TrailingValue value={t("mobile.server.settings.siteCount", { count: list.used, limit: list.limit })} />

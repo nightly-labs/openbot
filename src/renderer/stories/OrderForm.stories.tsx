@@ -1,6 +1,6 @@
 import type { BillingCurrency } from "@openbot/contracts/billing";
 import { Button } from "@openbot/ui";
-import { OrderForm, type OrderFormOrder } from "@openbot/ui/features/billing/OrderForm";
+import { OrderForm, type OrderFormOrder, type OrderFormProps } from "@openbot/ui/features/billing/OrderForm";
 import { useText } from "@openbot/ui/text";
 import type { Accessor } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
@@ -14,6 +14,7 @@ function OrderFormStory(props: {
   used?: number;
   inEu?: boolean;
   licenseTrialEnd?: number;
+  customServer?: boolean;
 }) {
   const action = (order: Accessor<OrderFormOrder>) => <OrderAction order={order} />;
   const contact = () => <ContactAction />;
@@ -31,10 +32,15 @@ function OrderFormStory(props: {
         initialLicense="team"
         action={action}
         contact={contact}
+        customServer={props.customServer ? customServer : undefined}
       />
     </main>
   );
 }
+
+const customServer: NonNullable<OrderFormProps["customServer"]> = {
+  measureLatency: (code) => Promise.resolve(code.length * 20),
+};
 
 function OrderAction(props: { order: Accessor<OrderFormOrder> }) {
   const { t } = useText();
@@ -61,6 +67,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const ServerAndLicense: Story = { args: { withServers: true, currency: "eur", inEu: true } };
+
+export const CustomServer: Story = { args: { withServers: true, currency: "eur", customServer: true } };
 
 export const LicenseOnly: Story = { args: { withServers: false, currency: "eur" } };
 

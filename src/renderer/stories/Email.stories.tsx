@@ -6,7 +6,7 @@ import { onCleanup } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { EmailScreen } from "../src/features/email/EmailScreen";
 import { createEmailController } from "../src/features/email/email-controller";
-import { desktopEmailHost } from "../src/features/email/email-port";
+import { desktopEmailHost, type EmailLinkTarget } from "../src/features/email/email-port";
 import { createRemoteChatContent, RemoteChatContentProvider } from "../src/features/servers/remote-chat-content";
 import { PlatformProvider } from "../src/platform";
 import { STORY_MODELS } from "../src/preview/fixtures";
@@ -22,6 +22,12 @@ import { createMockOpenBot } from "./mock-openbot";
 const MEMBER_AVATAR = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#f3c9a8"/><circle cx="32" cy="26" r="12" fill="#7a4a2e"/><path d="M10 64c2-14 11-22 22-22s20 8 22 22z" fill="#2f6f73"/></svg>',
 )}`;
+
+const STORY_LINK_TARGET: EmailLinkTarget = {
+  serverId: "story-server",
+  webOrigin: "https://openbot.run",
+  copy: async () => undefined,
+};
 
 function storyPeople(): TeamMemberSummary[] {
   return [
@@ -60,13 +66,21 @@ function EmailStory(props: { seed: MockEmailSeed; canManage?: boolean }) {
             multiAccount={() => true}
             templates={() => true}
             canReorder={() => true}
-            features={() => ({ suggest: true, files: true, signatureCards: true, domainRules: true })}
+            features={() => ({
+              suggest: true,
+              files: true,
+              signatureCards: true,
+              domainRules: true,
+              bcc: true,
+              links: true,
+            })}
             drafts={() => true}
             serverId="local"
             dictation={{}}
             models={() => STORY_MODELS}
             sendShortcut="enter"
             people={() => people}
+            linkTarget={() => STORY_LINK_TARGET}
           />
         </div>
       </RemoteChatContentProvider>
@@ -93,8 +107,9 @@ function RulesStory(props: { domainRules: boolean }) {
       drafts: () => true,
       templates: () => true,
     },
-    () => ({ suggest: true, files: true, signatureCards: true, domainRules }),
+    () => ({ suggest: true, files: true, signatureCards: true, domainRules, bcc: true, links: true }),
     "local",
+    () => STORY_LINK_TARGET,
   );
   const view = createEmailView(model);
   return (

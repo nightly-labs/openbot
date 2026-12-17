@@ -1,8 +1,5 @@
 import { ONE_TIME_CODE_LENGTH } from "@openbot/contracts/validation";
 import { Button, Spinner, Typography } from "heroui-native";
-import type { LucideIcon } from "lucide-react-native";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
-import ScanLine from "lucide-react-native/icons/scan-line";
 import { type ReactNode, type Ref, useEffect } from "react";
 import { Pressable, type TextInputInstance, View } from "react-native";
 import Animated, {
@@ -14,7 +11,6 @@ import Animated, {
   withDelay,
   withTiming,
 } from "react-native-reanimated";
-
 import { EmailCodeInput, type EmailCodeInputHandle } from "@/features/auth/components/email-code-input";
 import { EmailField } from "@/features/auth/components/email-field";
 import { SIGN_IN_CONTROL_HEIGHT, useSignInColors } from "@/features/auth/components/sign-in-colors";
@@ -31,11 +27,15 @@ import { BLOUB_MOVE_MS } from "@/shared/components/bloub-stage/bloub-look";
 import { formatTimer } from "@/shared/lib/countdown";
 import { haptics } from "@/shared/lib/haptics";
 import { SPLASH_EASE_IN_OUT } from "@/shared/lib/splash-motion";
-import { useText } from "@/shared/lib/text";
+import { type MobileText, useText } from "@/shared/lib/text";
+import { ChevronDown, type OpenBotIcon, ScanLine } from "@/shared/ui/icons";
 
 const LABEL_OUT = FadeOut.duration(120).easing(SIGN_IN_TEXT_EASE);
 const LABEL_IN = FadeIn.duration(180).delay(100).easing(SIGN_IN_TEXT_EASE);
 const MESSAGE_HEIGHT = 20;
+const HOUR_SECONDS = 60 * 60;
+const DAY_SECONDS = 24 * HOUR_SECONDS;
+const LONG_WAIT_DAY_THRESHOLD_SECONDS = 2 * DAY_SECONDS;
 
 export interface PaneMotion {
   from: PaneDirection;
@@ -77,7 +77,7 @@ function SignInButton({
   label: string;
   labelKey?: string;
   brand: boolean;
-  icon?: LucideIcon;
+  icon?: OpenBotIcon;
   onPress: () => void;
   busy?: boolean;
   waiting?: boolean;
@@ -187,6 +187,28 @@ function PaneMessage({
           </Typography.Paragraph>
         </Animated.View>
       ) : null}
+    </View>
+  );
+}
+
+function HumanCheckAction({ signIn, reduced }: { signIn: EmailSignIn; reduced: boolean }) {
+  const { t } = useText();
+  const url = signIn.humanCheckUrl;
+  if (!url) return null;
+  return (
+    <View className="mt-1">
+      <Typography.Paragraph type="body-sm" color="muted">
+        {t("mobile.auth.email.humanCheckHint")}
+      </Typography.Paragraph>
+      <View className="flex-row">
+        <TextAction
+          label={t("mobile.auth.email.humanCheck")}
+          labelKey="human-check"
+          onPress={() => signIn.openHumanCheck(url)}
+          disabled={signIn.busy}
+          reduced={reduced}
+        />
+      </View>
     </View>
   );
 }
@@ -313,6 +335,14 @@ export function OptionsPane({
   );
 }
 
+function tryAgainLabel(t: MobileText["t"], seconds: number): string {
+  if (seconds > LONG_WAIT_DAY_THRESHOLD_SECONDS)
+    return t("mobile.auth.email.tryAgainInDays", { count: Math.ceil(seconds / DAY_SECONDS) });
+  if (seconds > HOUR_SECONDS)
+    return t("mobile.auth.email.tryAgainInHours", { count: Math.ceil(seconds / HOUR_SECONDS) });
+  return t("mobile.auth.email.tryAgainIn", { time: formatTimer(seconds) });
+}
+
 export function EmailPane({
   signIn,
   motion,
@@ -342,7 +372,7 @@ export function EmailPane({
             ? t("mobile.auth.email.checkAgainIn", { time: formatTimer(retryIn) })
             : t("mobile.auth.email.checkDelivery")
           : retryIn > 0
-            ? t("mobile.auth.email.tryAgainIn", { time: formatTimer(retryIn) })
+            ? tryAgainLabel(t, retryIn)
             : t("mobile.auth.email.send");
   const labelKey = companySignIn
     ? "company-waiting"
@@ -413,6 +443,7 @@ export function EmailPane({
             />
           </View>
         ) : null}
+        <HumanCheckAction signIn={signIn} reduced={reduced} />
       </PaneItem>
       <PaneItem index={3} motion={motion} className="mt-2">
         <SignInButton
@@ -467,7 +498,9 @@ export function CodePane({
         label: resending
           ? t("mobile.auth.email.resending")
           : resendIn > 0
-            ? t("mobile.auth.email.resendIn", { time: formatTimer(resendIn) })
+            ? resendIn > HOUR_SECONDS
+              ? tryAgainLabel(t, resendIn)
+              : t("mobile.auth.email.resendIn", { time: formatTimer(resendIn) })
             : needsNewCode
               ? t("mobile.auth.email.sendNewCode")
               : t("mobile.auth.email.resend"),
@@ -489,7 +522,7 @@ export function CodePane({
                 text: t("mobile.auth.email.developmentCode", { code: signIn.challenge.developmentCode }),
                 color: colors.muted,
               }
-            : null;
+            : { key: "spam", text: t("mobile.auth.email.spamHint"), color: colors.muted };
   const busy = signIn.verifying || signIn.verified;
   return (
     <View onLayout={({ nativeEvent: { layout } }) => onLayout(layout.height)}>
@@ -519,6 +552,7 @@ export function CodePane({
           reduced={reduced}
         />
         <PaneMessage message={message} spinner={signIn.verifying} reduced={reduced} />
+        <HumanCheckAction signIn={signIn} reduced={reduced} />
       </View>
       <PaneItem index={3} motion={motion} className="mt-1.5 flex-row justify-between">
         <TextAction

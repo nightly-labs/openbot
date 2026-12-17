@@ -3,6 +3,7 @@ import {
   CHANNEL_CHATS_CAPABILITY,
   CHANNEL_DELETE_CAPABILITY,
   CHANNEL_TASK_CANCEL_CAPABILITY,
+  CHANNEL_TASK_RETRY_CAPABILITY,
   type Channel,
   type ChannelCommand,
   type ChannelPage,
@@ -70,6 +71,7 @@ export interface ChannelState {
   supported: boolean;
   canDelete: boolean;
   canCancelTasks: boolean;
+  canRetryTasks: boolean;
   canSetPicture: boolean;
   canUseContextActions: boolean;
   canUseOnceRoutines: boolean;
@@ -83,6 +85,7 @@ const FLAG_KEYS: readonly (keyof ChannelFlags)[] = [
   "supported",
   "canDelete",
   "canCancelTasks",
+  "canRetryTasks",
   "canSetPicture",
   "canUseContextActions",
   "canUseOnceRoutines",
@@ -106,6 +109,7 @@ const EMPTY: ChannelState = {
   supported: false,
   canDelete: false,
   canCancelTasks: false,
+  canRetryTasks: false,
   canSetPicture: false,
   canUseContextActions: false,
   canUseOnceRoutines: false,
@@ -262,6 +266,7 @@ export class MobileChannelStore {
       supported,
       canDelete: capabilities.includes(CHANNEL_DELETE_CAPABILITY),
       canCancelTasks: capabilities.includes(CHANNEL_TASK_CANCEL_CAPABILITY),
+      canRetryTasks: capabilities.includes(CHANNEL_TASK_RETRY_CAPABILITY),
       canSetPicture: capabilities.includes(CHANNEL_PICTURE_CAPABILITY),
       canUseContextActions: capabilities.includes(CHAT_HISTORY_CAPABILITY),
       canUseOnceRoutines: capabilities.includes(ROUTINES_ONCE_CAPABILITY),
@@ -277,6 +282,7 @@ export class MobileChannelStore {
       supported: true,
       canDelete: capabilities.includes(CHANNEL_DELETE_CAPABILITY),
       canCancelTasks: capabilities.includes(CHANNEL_TASK_CANCEL_CAPABILITY),
+      canRetryTasks: capabilities.includes(CHANNEL_TASK_RETRY_CAPABILITY),
       canSetPicture: capabilities.includes(CHANNEL_PICTURE_CAPABILITY),
       canUseContextActions: capabilities.includes(CHAT_HISTORY_CAPABILITY),
       canUseOnceRoutines: capabilities.includes(ROUTINES_ONCE_CAPABILITY),
@@ -684,7 +690,12 @@ export class MobileChannelStore {
     if (options?.waitForRefresh && command.type === "send") await this.refreshHistory(serverId, result.id);
     else if (
       options?.waitForRefresh &&
-      (command.type === "resume" || command.type === "reassign" || command.type === "cancel")
+      (command.type === "stop" ||
+        command.type === "resume" ||
+        command.type === "reassign" ||
+        command.type === "cancel" ||
+        command.type === "retry-now" ||
+        command.type === "pause-retry")
     )
       await this.refreshHistory(serverId, result.id, sourceText("error.remote.taskHistoryRefreshFailed"));
     else {

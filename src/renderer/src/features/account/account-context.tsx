@@ -120,6 +120,10 @@ const Auth = createSimpleContext({
       applyCentralAuthState(await accountPort().auth.openCompanySignIn());
     }
 
+    function openHumanCheck(): Promise<boolean> {
+      return accountPort().auth.openHumanCheck();
+    }
+
     async function retryCentralAccount(): Promise<void> {
       applyCentralAuthState({ status: "loading" });
       applyCentralAuthState(await accountPort().auth.retry());
@@ -294,6 +298,7 @@ const Auth = createSimpleContext({
       refreshAccountUsage,
       requestEmailCode,
       openCompanySignIn,
+      openHumanCheck,
       retryCentralAccount,
       verifyEmailCode,
       logoutCentralAccount,

@@ -3,6 +3,7 @@ import { formatLocale, loadLocale, localeDirection, resolveLocale } from "@openb
 import { TextProvider } from "@openbot/ui/text";
 import { render } from "@solidjs/web";
 import { App } from "./App";
+import { syncIconAnimations } from "./icon-animations";
 import { MicrophonePage } from "./MicrophonePage";
 
 const root = document.getElementById("root");
@@ -18,6 +19,7 @@ const applyScheme = () =>
     ? document.documentElement.setAttribute("data-openbot-color-scheme", "light")
     : document.documentElement.removeAttribute("data-openbot-color-scheme");
 applyScheme();
+syncIconAnimations();
 light.addEventListener("change", applyScheme);
 
 await loadLocale(locale).catch(() => undefined);

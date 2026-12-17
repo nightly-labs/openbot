@@ -1,5 +1,6 @@
 import { CHAT_VISUAL_ITEM_TYPE_PREFIX } from "@openbot/contracts/chat-visual";
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
+import { CUSTOM_WIDGET_EVENT_ITEM_TYPE_PREFIX } from "@openbot/contracts/custom-widgets";
 import type {
   ConversationFileSearchPage,
   ConversationFileSearchResult,
@@ -62,6 +63,7 @@ export interface ConversationMarkerExclusions {
   excludeRoutineQuietAnswers?: boolean;
   excludeSettingLinks?: boolean;
   excludeDashboardPageEvents?: boolean;
+  excludeCustomWidgetEvents?: boolean;
 }
 
 export interface ConversationPageOptions extends ConversationMarkerExclusions {
@@ -465,12 +467,12 @@ export class ConversationQueries {
              AND EXISTS (SELECT 1 FROM projection_threads AS owner WHERE owner.thread_id = projection_thread_messages.thread_id AND owner.agent_id = ?)
              AND (
                (? IS NOT NULL AND turn_id = ? AND status = 'streaming')
-               OR instr(message_json, '"questionPrompt"') > 0
+               OR message_json GLOB '*"questionPrompt"*'
                   AND json_type(message_json, '$.questionPrompt.resolution') = 'null'
                   AND json_type(message_json, '$.questionPrompt') = 'object'
-               OR instr(message_json, '"nearPayment"') > 0
+               OR message_json GLOB '*"nearPayment"*'
                   AND json_extract(message_json, '$.nearPayment.state') = 'sending'
-               OR instr(message_json, '"subagents"') > 0
+               OR message_json GLOB '*"subagents"*'
                   AND json_extract(message_json, '$.itemType') = 'subagents'
                   AND EXISTS (
                     SELECT 1 FROM json_each(message_json, '$.subagents')
@@ -923,6 +925,7 @@ export class ConversationQueries {
     cursor: ConversationPageCursor,
     exclusions: ConversationMarkerExclusions,
   ): { count: number; oldestAt: string | null } {
+    if (this.#nearerNewest(threadId, cursor.ordinal)) return this.#rowsBeforeFromNewest(threadId, cursor, exclusions);
     const routineFilter = conversationMarkerSqlFilter(exclusions);
     const row = databaseRow(
       this.#core
@@ -941,6 +944,40 @@ export class ConversationQueries {
       count: row ? requiredNumberColumn(row, "older_count") : 0,
       oldestAt: row ? optionalStringColumn(row, "oldest_at") : null,
     };
+  }
+
+  #nearerNewest(threadId: string, ordinal: number): boolean {
+    const row = databaseRow(
+      this.#core
+        .statement(
+          `SELECT (SELECT MIN(ordinal) FROM projection_thread_messages WHERE thread_id = ?) AS first_ordinal,
+             (SELECT MAX(ordinal) FROM projection_thread_messages WHERE thread_id = ?) AS last_ordinal`,
+        )
+        .get(threadId, threadId),
+    );
+    const first = row ? optionalNumberColumn(row, "first_ordinal") : null;
+    const last = row ? optionalNumberColumn(row, "last_ordinal") : null;
+    return first !== null && last !== null && last - ordinal < ordinal - first;
+  }
+
+  #rowsBeforeFromNewest(
+    threadId: string,
+    cursor: ConversationPageCursor,
+    exclusions: ConversationMarkerExclusions,
+  ): { count: number; oldestAt: string | null } {
+    const extent = this.#threadExtent(threadId, exclusions);
+    const row = databaseRow(
+      this.#core
+        .statement(
+          `${ORDERED_THREAD_MESSAGES}
+           SELECT COUNT(*) AS newer_count FROM ordered
+           WHERE (${ORDER_KEY_COLUMNS}) >= (?, ?, ?, ?, ?, ?, ?)
+           ${conversationMarkerSqlFilter(exclusions)}`,
+        )
+        .get(threadId, ...pageKeyValues(cursor)),
+    );
+    const newer = row ? requiredNumberColumn(row, "newer_count") : 0;
+    return { count: Math.max(extent.keyedCount - newer, 0), oldestAt: extent.oldestAt };
   }
 }
 
@@ -1035,6 +1072,9 @@ export function conversationMarkerSqlFilter(exclusions: ConversationMarkerExclus
     exclusions.excludeSettingLinks ? `AND COALESCE(item_type, '') NOT LIKE '${SETTING_LINK_ITEM_TYPE_PREFIX}%'` : "",
     exclusions.excludeDashboardPageEvents
       ? `AND COALESCE(item_type, '') NOT LIKE '${DASHBOARD_PAGE_EVENT_ITEM_TYPE_PREFIX}%'`
+      : "",
+    exclusions.excludeCustomWidgetEvents
+      ? `AND COALESCE(item_type, '') NOT LIKE '${CUSTOM_WIDGET_EVENT_ITEM_TYPE_PREFIX}%'`
       : "",
   ]
     .filter(Boolean)

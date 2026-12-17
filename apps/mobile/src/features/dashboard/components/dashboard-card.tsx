@@ -1,9 +1,6 @@
 import { type DashboardCard, dashboardChartType } from "@openbot/contracts/ipc";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Ellipsis from "lucide-react-native/icons/ellipsis";
-import RefreshCw from "lucide-react-native/icons/refresh-cw";
-import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import { type ReactNode, useMemo } from "react";
 import { type AccessibilityActionInfo, View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
@@ -13,6 +10,7 @@ import { type MenuAction, MenuView } from "@/shared/components/menu-view";
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
+import { Ellipsis, RefreshCw, TriangleAlert } from "@/shared/ui/icons";
 import { DashboardNumbers, DashboardStat } from "./dashboard-number";
 
 const CHART_HEIGHT = 200;

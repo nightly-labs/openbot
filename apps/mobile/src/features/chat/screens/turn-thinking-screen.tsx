@@ -4,8 +4,6 @@ import { Stack, useLocalSearchParams } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import ArrowDown from "lucide-react-native/icons/arrow-down";
-import Puzzle from "lucide-react-native/icons/puzzle";
 import {
   memo,
   useCallback,
@@ -17,7 +15,13 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, View } from "react-native";
+import {
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  Pressable,
+  View,
+} from "react-native";
 import type { KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
 import Animated, {
   Easing,
@@ -39,9 +43,11 @@ import {
 } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
+import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { isIOS } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
+import { ArrowDown, ChevronDown, ChevronRight, Puzzle } from "@/shared/ui/icons";
 import { ChatMarkdown } from "../components/chat-markdown";
 import { turnDuration } from "../components/chat-turn-steps-row";
 import { firstParam, useAgentConversation } from "../components/use-conversation-message";
@@ -97,6 +103,38 @@ function useElapsedSeconds(startedAt: number | null, running: boolean): number |
   return startedAt === null ? null : Math.max(0, Math.round((now - startedAt) / 1000));
 }
 
+function StepError({ error, muted }: { error: string; muted: string }) {
+  const { t } = useText();
+  const [open, setOpen] = useState(false);
+  const Chevron = open ? ChevronDown : ChevronRight;
+  return (
+    <View className="mt-1.5 gap-1.5">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        hitSlop={8}
+        className="flex-row items-center gap-1 self-start py-0.5"
+        onPress={() => {
+          void haptics.selection();
+          setOpen((current) => !current);
+        }}
+      >
+        <Chevron size={12} color={muted} />
+        <Typography.Paragraph type="body-xs" className="font-medium text-muted">
+          {open ? t("mobile.chat.thinking.hideError") : t("mobile.chat.thinking.showError")}
+        </Typography.Paragraph>
+      </Pressable>
+      {open ? (
+        <View className="rounded-xl bg-control px-3 py-2.5">
+          <Typography.Paragraph type="body-xs" selectable className="font-mono text-muted">
+            {error}
+          </Typography.Paragraph>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 interface TimelineStepProps {
   step: TurnThinkingStep;
   last: boolean;
@@ -112,6 +150,7 @@ interface TimelineStepProps {
 
 function sameStep(left: TurnThinkingStep, right: TurnThinkingStep): boolean {
   if (left.id !== right.id || left.kind !== right.kind || left.text !== right.text) return false;
+  if (left.kind === "progress" && right.kind === "progress") return left.error === right.error;
   return left.kind !== "thought" || right.kind !== "thought" || left.streaming === right.streaming;
 }
 
@@ -162,9 +201,12 @@ const TimelineStep = memo(
               remoteContent={remoteContent}
             />
           ) : (
-            <Typography.Paragraph type="body-sm" className="text-muted">
-              {sourceText(step.text)}
-            </Typography.Paragraph>
+            <>
+              <Typography.Paragraph type="body-sm" className="text-muted">
+                {sourceText(step.text)}
+              </Typography.Paragraph>
+              {step.error ? <StepError error={step.error} muted={muted} /> : null}
+            </>
           )}
         </View>
       </Animated.View>
@@ -457,8 +499,8 @@ export function TurnThinkingScreen() {
   const toLatest = useCallback(() => {
     following.current = true;
     setBehind(false);
-    scroll.current?.scrollToEnd({ animated: true });
-  }, []);
+    scroll.current?.scrollToEnd({ animated: !reducedMotion });
+  }, [reducedMotion]);
 
   const stepCount = t("mobile.chat.thinking.steps", { count: steps.length });
   const title = running

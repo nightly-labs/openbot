@@ -63,6 +63,16 @@ export function createMockAuth(options: MockAuthOptions, { emit }: MockRuntime) 
       hostedServer: true,
     },
     {
+      sessionId: "55555555-5555-4555-8555-555555555555",
+      name: "Team server",
+      kind: "desktop",
+      current: false,
+      connectedAt: Date.now() - 345_600_000,
+      lastActiveAt: Date.now() - 60_000,
+      hostedServer: true,
+      revocable: false,
+    },
+    {
       sessionId: "11111111-1111-4111-8111-111111111111",
       name: "Norbert’s iPhone",
       kind: "mobile",
@@ -198,6 +208,7 @@ export function createMockAuth(options: MockAuthOptions, { emit }: MockRuntime) 
       return clone(authState);
     },
     openCompanySignIn: async () => clone(authState),
+    openHumanCheck: async () => true,
     getCompanySignIn: async () => clone(companySignIn),
     testCompanySignIn: async (input) => {
       companySignIn = {

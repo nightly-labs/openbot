@@ -1,10 +1,11 @@
 import { providerDisplayName } from "@openbot/contracts/agent-providers";
 import { expandAttachmentReferences } from "@openbot/contracts/attachment-references";
 import { expandChatTagReferences } from "@openbot/contracts/chat-tag-references";
-import type { QueueDelivery, QueueHold } from "@openbot/contracts/ipc";
+import { type QueueDelivery, type QueueHold, queuedMessageRunsInNewThread } from "@openbot/contracts/ipc";
 import { Button, ConfirmDialog, LabelTooltip, LabelTooltipTrigger, Plus } from "@openbot/ui";
 import { prefersReducedMotion } from "@openbot/ui/utils";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
+import { createVerticalDragScroll } from "../../components/createDragScroll";
 import { createVerticalDragPreview } from "../../components/createVerticalDragPreview";
 import type { ComposerAgent, ComposerSkill } from "../../data";
 import { useText } from "../../text";
@@ -57,12 +58,10 @@ export function QueuePanel(props: QueuePanelProps) {
   let queueResizeContainer: HTMLDivElement | undefined;
   let dragSlots: DragSlot[] = [];
   let dragStartScrollTop = 0;
-  let lastDragClientY = 0;
-  let autoScrollVelocity = 0;
-  let autoScrollFrame: number | null = null;
+  const dragScroll = createVerticalDragScroll(() => (draggedId() ? queueList : undefined), updateDragTarget);
   const dragPreview = createVerticalDragPreview();
   let editingExitTimer: ReturnType<typeof setTimeout> | undefined;
-  const externalRemovalTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const removalTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const animationTimers = new Set<ReturnType<typeof setTimeout>>();
 
   const sourceDeliveries = createMemo(() =>
@@ -141,17 +140,17 @@ export function QueuePanel(props: QueuePanelProps) {
     (deliveries) => {
       const current = untrack(renderedDeliveries);
       const nextIds = new Set(deliveries.map((delivery) => delivery.id));
-      const restoredIds = new Set([...nextIds].filter((id) => externalRemovalTimers.has(id)));
+      const restoredIds = new Set([...nextIds].filter((id) => removalTimers.has(id)));
       const addedIds = deliveries
         .filter((delivery) => !knownSourceIds.has(delivery.id) && !restoredIds.has(delivery.id))
         .map((delivery) => delivery.id);
       knownSourceIds = nextIds;
 
       for (const id of nextIds) {
-        const timer = externalRemovalTimers.get(id);
+        const timer = removalTimers.get(id);
         if (!timer) continue;
         clearTimeout(timer);
-        externalRemovalTimers.delete(id);
+        removalTimers.delete(id);
         setRemovingIds((ids) => {
           const next = new Set(ids);
           next.delete(id);
@@ -162,20 +161,12 @@ export function QueuePanel(props: QueuePanelProps) {
       const retainedExits: Array<{ delivery: QueueDelivery; index: number }> = [];
       for (const [index, delivery] of current.entries()) {
         if (nextIds.has(delivery.id)) continue;
-        if (untrack(removingIds).has(delivery.id) && !externalRemovalTimers.has(delivery.id)) {
-          setRemovingIds((ids) => {
-            const next = new Set(ids);
-            next.delete(delivery.id);
-            return next;
-          });
-          continue;
-        }
         if (prefersReducedMotion()) continue;
         retainedExits.push({ delivery, index });
-        if (externalRemovalTimers.has(delivery.id)) continue;
+        if (removalTimers.has(delivery.id)) continue;
         setRemovingIds((ids) => new Set([...ids, delivery.id]));
         const timer = setTimeout(() => {
-          externalRemovalTimers.delete(delivery.id);
+          removalTimers.delete(delivery.id);
           setRenderedDeliveries((items) => items.filter((item) => item.id !== delivery.id));
           setRemovingIds((ids) => {
             const next = new Set(ids);
@@ -183,7 +174,7 @@ export function QueuePanel(props: QueuePanelProps) {
             return next;
           });
         }, 200);
-        externalRemovalTimers.set(delivery.id, timer);
+        removalTimers.set(delivery.id, timer);
       }
 
       const nextRendered = [...deliveries];
@@ -208,10 +199,10 @@ export function QueuePanel(props: QueuePanelProps) {
   );
 
   onCleanup(() => {
-    stopAutoScroll();
+    dragScroll.stop();
     dragPreview.stop();
     if (editingExitTimer) clearTimeout(editingExitTimer);
-    for (const timer of externalRemovalTimers.values()) clearTimeout(timer);
+    for (const timer of removalTimers.values()) clearTimeout(timer);
     for (const timer of animationTimers) clearTimeout(timer);
   });
 
@@ -273,57 +264,6 @@ export function QueuePanel(props: QueuePanelProps) {
     if (dragOverId() !== closest.id) setDragOverId(closest.id);
   }
 
-  function scrollQueueOnce(): boolean {
-    if (!queueList) return false;
-    const previousScrollTop = queueList.scrollTop;
-    queueList.scrollTop += autoScrollVelocity;
-    if (queueList.scrollTop !== previousScrollTop) updateDragTarget(lastDragClientY);
-    return queueList.scrollTop !== previousScrollTop;
-  }
-
-  function runAutoScroll() {
-    autoScrollFrame = null;
-    if (!queueList || !draggedId() || autoScrollVelocity === 0) return;
-    if (!scrollQueueOnce()) {
-      autoScrollVelocity = 0;
-      return;
-    }
-    autoScrollFrame = window.requestAnimationFrame(runAutoScroll);
-  }
-
-  function updateAutoScroll(clientY: number) {
-    if (!queueList) return;
-    lastDragClientY = clientY;
-    const bounds = queueList.getBoundingClientRect();
-    const edgeSize = Math.min(36, bounds.height / 3);
-    const topDistance = clientY - bounds.top;
-    const bottomDistance = bounds.bottom - clientY;
-    const maxSpeed = 8;
-
-    if (topDistance < edgeSize) {
-      autoScrollVelocity = -Math.min(maxSpeed, Math.max(2, Math.ceil((1 - topDistance / edgeSize) * maxSpeed)));
-    } else if (bottomDistance < edgeSize) {
-      autoScrollVelocity = Math.min(maxSpeed, Math.max(2, Math.ceil((1 - bottomDistance / edgeSize) * maxSpeed)));
-    } else {
-      autoScrollVelocity = 0;
-    }
-
-    if (autoScrollVelocity !== 0 && autoScrollFrame === null && scrollQueueOnce()) {
-      autoScrollFrame = window.requestAnimationFrame(runAutoScroll);
-    }
-    if (autoScrollVelocity === 0 && autoScrollFrame !== null) {
-      window.cancelAnimationFrame(autoScrollFrame);
-      autoScrollFrame = null;
-    }
-  }
-
-  function stopAutoScroll() {
-    autoScrollVelocity = 0;
-    if (autoScrollFrame === null) return;
-    window.cancelAnimationFrame(autoScrollFrame);
-    autoScrollFrame = null;
-  }
-
   function setDragPreview(event: DragEvent & { currentTarget: HTMLFieldSetElement }) {
     if (!queueList) return;
     dragPreview.start({
@@ -362,8 +302,7 @@ export function QueuePanel(props: QueuePanelProps) {
 
   function requestCancel(deliveryId: string) {
     if (removingIds().has(deliveryId)) return;
-    setRemovingIds((current) => new Set([...current, deliveryId]));
-    scheduleAnimationCleanup(() => props.onCancel(deliveryId), prefersReducedMotion() ? 0 : 200);
+    props.onCancel(deliveryId);
   }
 
   function messagePreview(delivery: QueueDelivery): string {
@@ -405,7 +344,7 @@ export function QueuePanel(props: QueuePanelProps) {
           if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
           dragPreview.move(event.clientY);
           updateDragTarget(event.clientY);
-          updateAutoScroll(event.clientY);
+          dragScroll.update(event.clientY);
         }}
         onDrop={(event) => {
           event.preventDefault();
@@ -413,7 +352,7 @@ export function QueuePanel(props: QueuePanelProps) {
           if (targetId) dropDelivery(targetId);
           setDraggedId(null);
           setDragOverId(null);
-          stopAutoScroll();
+          dragScroll.stop();
           dragPreview.stop();
         }}
       >
@@ -468,7 +407,7 @@ export function QueuePanel(props: QueuePanelProps) {
                     onDragEnd={() => {
                       setDraggedId(null);
                       setDragOverId(null);
-                      stopAutoScroll();
+                      dragScroll.stop();
                       dragPreview.stop();
                     }}
                     onKeyDown={(event) => {
@@ -585,7 +524,7 @@ export function QueuePanel(props: QueuePanelProps) {
                           );
                         }}
                       </Show>
-                      <Show when={props.onRunAsTask}>
+                      <Show when={queuedMessageRunsInNewThread(delivery) && props.onRunAsTask}>
                         {(runAsTask) => (
                           <LabelTooltip content={t("queue.item.runAsTask")}>
                             <LabelTooltipTrigger

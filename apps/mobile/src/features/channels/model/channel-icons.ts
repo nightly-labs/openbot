@@ -6,27 +6,29 @@ import {
   isAvatarHue,
 } from "@openbot/contracts/ipc";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
-import type { LucideIcon } from "lucide-react-native";
-import BookOpen from "lucide-react-native/icons/book-open";
-import Brain from "lucide-react-native/icons/brain";
-import BriefcaseBusiness from "lucide-react-native/icons/briefcase-business";
-import CalendarClock from "lucide-react-native/icons/calendar-clock";
-import ChartArea from "lucide-react-native/icons/chart-area";
-import Code from "lucide-react-native/icons/code";
-import CreditCard from "lucide-react-native/icons/credit-card";
-import Earth from "lucide-react-native/icons/earth";
-import Gift from "lucide-react-native/icons/gift";
-import LifeBuoy from "lucide-react-native/icons/life-buoy";
-import Mail from "lucide-react-native/icons/mail";
-import Megaphone from "lucide-react-native/icons/megaphone";
-import Palette from "lucide-react-native/icons/palette";
-import Search from "lucide-react-native/icons/search";
-import ShieldCheck from "lucide-react-native/icons/shield-check";
-import Sparkles from "lucide-react-native/icons/sparkles";
-import Star from "lucide-react-native/icons/star";
-import Store from "lucide-react-native/icons/store";
-import Workflow from "lucide-react-native/icons/workflow";
-import Zap from "lucide-react-native/icons/zap";
+import {
+  BookOpen,
+  Brain,
+  BriefcaseBusiness,
+  CalendarClock,
+  ChartArea,
+  Code,
+  CreditCard,
+  Earth,
+  Gift,
+  LifeBuoy,
+  Mail,
+  Megaphone,
+  type OpenBotIcon,
+  Palette,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Star,
+  Store,
+  Workflow,
+  Zap,
+} from "@/shared/ui/icons";
 
 export const CHANNEL_ICONS = {
   megaphone: { glyph: Megaphone, label: "mobile.channel.picture.icon.megaphone" },
@@ -49,7 +51,7 @@ export const CHANNEL_ICONS = {
   store: { glyph: Store, label: "mobile.channel.picture.icon.store" },
   workflow: { glyph: Workflow, label: "mobile.channel.picture.icon.workflow" },
   card: { glyph: CreditCard, label: "mobile.channel.picture.icon.card" },
-} as const satisfies Record<ChannelIconName, { glyph: LucideIcon; label: MobileTextKey }>;
+} as const satisfies Record<ChannelIconName, { glyph: OpenBotIcon; label: MobileTextKey }>;
 
 export const DEFAULT_CHANNEL_ICON_HUE: AvatarHue = 215;
 

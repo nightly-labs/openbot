@@ -2,11 +2,12 @@ import { OPENBOT_CONTROL_PLANE_ORIGIN } from "@openbot/contracts/invite-links";
 import { normalizeEmailAddress, normalizeOneTimeCode } from "@openbot/contracts/validation";
 import { type App, Notice, setIcon } from "obsidian";
 import { accountOrigin, requestCode, revokeSession, type Session, verifyCode } from "./account";
+import { CHAT_ICON } from "./controls";
 import { t } from "./text";
 
 export function showSignIn(app: App, root: HTMLElement, signedIn: (session: Session) => void, service?: string): void {
   const form = root.createEl("form", { cls: "openbot-sign-in" });
-  setIcon(form.createDiv({ cls: "openbot-mark" }), "messages-square");
+  setIcon(form.createDiv({ cls: "openbot-mark" }), CHAT_ICON);
   form.createEl("strong", { text: t("account.login.signInTitle") });
   const hint = form.createDiv({ cls: "openbot-muted", text: t("account.login.signInDescription") });
   const email = form.createEl("input", {

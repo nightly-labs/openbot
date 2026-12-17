@@ -69,6 +69,7 @@ import { repairBrowserToolInput } from "../browser-tool-input";
 import { type BrowserToolArguments, parseBrowserToolCall } from "../browser-tools";
 import { causeHelpers } from "../effect-boundary";
 import { LINK_CARD_ID_PREFIX, type LinkWallet } from "../link-wallet";
+import type { McpFormAnswer } from "../mcp-approval-relay";
 import type { NearPaymentResult, NearWallet } from "../near-wallet";
 import {
   isWebProtocol,
@@ -140,10 +141,12 @@ import {
   mcpElicitationQuestions,
   mcpElicitationResult,
   mcpToolCallConsent,
+  OWNER_DECISION_PROMPT_NOTE,
   promptQuestions,
   promptQuestionsProblem,
   promptResolution,
   questionPromptText,
+  SPOKEN_TURN_PROMPT_NOTE,
   uiBlockPromptResult,
   userMessagePromptResult,
   validPromptQuestions,
@@ -156,8 +159,19 @@ import { isDynamicToolCall } from "./thread-items";
 
 const logger = createOpenBotLogger("attention-registry");
 
+type PromptClient = Pick<AgentClient, "provider" | "running" | "respond" | "userInputNote">;
+
+export interface McpApprovalCard {
+  provider: AgentProvider;
+  threadId: string;
+  turnId: string;
+  serverName: string;
+  message: string;
+  requestedSchema: DynamicRecord;
+}
+
 interface PendingPrompt {
-  client: AgentClient;
+  client: PromptClient;
   id: RequestId;
   responseKind: "dynamic-tool" | "mcp-elicitation" | "user-input" | "ui-block";
   params: unknown;
@@ -172,6 +186,7 @@ interface PendingPrompt {
   detach?: { target: LateAnswerTarget; timer?: ReturnType<typeof setTimeout> };
   detached?: LateAnswerTarget;
   detachedAt?: number;
+  heldForOwner?: true;
   subagent?: true;
 }
 
@@ -189,6 +204,14 @@ function closesForUserMessage(
     !pending.detached &&
     pending.responseKind !== "mcp-elicitation"
   );
+}
+
+function staysOpenForSpeech(pending: PendingPrompt): boolean {
+  return pending.uiBlock !== undefined && pending.autoAnswer === undefined;
+}
+
+function waitsForPrivilegedAnswer(pending: PendingPrompt): boolean {
+  return pending.uiBlock !== undefined && uiBlockHasPrivilegedAction(pending.uiBlock.spec);
 }
 
 function outlivesTurn(pending: PendingPrompt): boolean {
@@ -228,7 +251,11 @@ export interface SurfacedUiBlock {
   confirmed?: {
     actionId: string;
     members?: true;
-    run: () => Effect.Effect<ConfirmedActionOutput, { readonly cause: unknown }>;
+    run: (responder: PromptResponder | undefined) => Effect.Effect<ConfirmedActionOutput, { readonly cause: unknown }>;
+    alternative?: {
+      actionId: string;
+      run: () => Effect.Effect<ConfirmedActionOutput, { readonly cause: unknown }>;
+    };
   };
   location?: true;
   health?: UiBlockHealthRequest;
@@ -321,6 +348,12 @@ function respondsAsOwner(responder: ApprovalResponder | undefined): boolean {
   return responder?.owner ?? true;
 }
 
+function requestAllowanceKey(approval: AgentApproval, appTool: string | undefined): string | null {
+  return appTool && approval.kind === "permissions"
+    ? [approval.turnId, approval.agentId, appTool].join("\u0000")
+    : null;
+}
+
 function creditsSum(values: readonly number[]): number {
   return Math.round(values.reduce((total, value) => total + value, 0) * 1000) / 1000;
 }
@@ -340,6 +373,7 @@ interface PendingApproval {
   ownerOnly?: boolean;
   needsPhone?: boolean;
   ownerCall?: OwnerCardCall;
+  appTool?: string;
 }
 
 interface OwnerCardCall {
@@ -441,6 +475,8 @@ const ROUTINE_SAVED_LOGIN_NOT_FILLED =
   "This is a routine run, so nobody can answer a password card. When this text says how to correct the call, correct it and call submit_secret again with the loginId. Else stop the sign-in and say in your report that the user must sign in, and why OpenBot did not fill the saved login. Do not call submit_secret without loginId or request_takeover.";
 const NO_LOGIN_FOR_SITE =
   "No saved login is for the site of this page. A login fits only the site of a website saved in it, with its subdomains, and a sign-in page can be on a different site than the service. When the user says that a login for this account is saved, tell them what to check. In a password manager: add the address of this sign-in page as a website of the login, and keep the login where they share logins with OpenBot; the page of each password manager in Marketplace shows where. In the OpenBot Vault, a login has one website: save a second login for the address of this sign-in page in Server settings > Vault, and let this agent use the login under Agents. Until then, continue as for a site with no saved login.";
+const CONNECT_PASSWORD_MANAGER =
+  "When the user keeps this login in 1Password, Bitwarden or Proton Pass, call openbot.suggest_marketplace_app with app onepassword, bitwarden or protonpass, so that the user gets a button to connect it or to fix its connection. Do not read the password with a password manager command or put it in a script.";
 const VAULT_LOGIN_ADD_FIELDS =
   "A new login needs website and password. When you do not have the password, call request_vault_item kind=login.";
 const VAULT_PASSWORD_EXTERNAL_REFUSED =
@@ -774,6 +810,7 @@ export class AttentionRegistry {
   readonly #prompts = new Map<RequestId, PendingPrompt>();
   readonly #closedQuestions = new Map<string, string[]>();
   readonly #approvals = new Map<RequestId, PendingApproval>();
+  readonly #requestAllowances = new Set<string>();
   readonly #fileChangeTargets = new WeakMap<AgentClient, FileChangeTargets>();
   readonly #takeovers = new Map<RequestId, PendingBrowserTakeover>();
   readonly #heldTakeoverResults = new Map<string, HeldTakeoverResult>();
@@ -1131,7 +1168,7 @@ export class AttentionRegistry {
     const responder = this.#memberConfirmResponder(input.requestId, person);
     const saved = yield* this.#saveApiKeyAnswer(input, responder);
     const savedItem = yield* this.#saveVaultAnswer(input, responder);
-    const done = yield* this.#runConfirmedAction(input, responder);
+    const done = yield* this.#runConfirmedAction(input, responder, person);
     yield* attentionStep(() => {
       const pending = this.#prompts.get(input.requestId);
       if (saved && pending !== saved.pending) return;
@@ -1336,6 +1373,7 @@ export class AttentionRegistry {
     this: AttentionRegistry,
     input: RespondToPromptInput,
     responder: PromptResponder | undefined,
+    person: PromptResponder | undefined,
   ) {
     const answer = yield* attentionStep(() => {
       const pending = this.#prompts.get(input.requestId);
@@ -1345,11 +1383,19 @@ export class AttentionRegistry {
       const edit = uiConfirmPreviewEdit(pending.uiBlock.spec, input.answers);
       if (!edit) return null;
       const response = uiBlockAnswer(pending.uiBlock.spec, edit.answers, responder);
-      if (response?.actionId !== confirmed.actionId) return null;
-      if (responder && !responder.privileged)
+      const alternative = confirmed.alternative;
+      const chosenAlternative = alternative !== undefined && response?.actionId === alternative.actionId;
+      const run =
+        response?.actionId === confirmed.actionId
+          ? () => confirmed.run(responder)
+          : chosenAlternative
+            ? alternative.run
+            : null;
+      if (!run) return null;
+      if ((responder && !responder.privileged) || (chosenAlternative && person && !person.privileged))
         throw new ForbiddenAttentionAnswer(sourceText("error.backend.uiBlockActionNotAllowed"));
       pending.saving = true;
-      return { pending, run: confirmed.run };
+      return { pending, run };
     });
     if (!answer) return null;
     const output = yield* answer.run().pipe(
@@ -1417,6 +1463,7 @@ export class AttentionRegistry {
       return value;
     });
     this.#routines.markRunningForTurn(getString(pending.params, "turnId"));
+    const allowance = input.scope === "request" && input.decision === "accept" ? this.#requestAllowance(pending) : null;
 
     const mutation = pending.hostedSiteMutation;
     if (pending.decide) {
@@ -1443,7 +1490,34 @@ export class AttentionRegistry {
     this.#approvals.delete(input.requestId);
     this.#emitInputResolved("approval", input.requestId, pending.approval.agentId);
     this.#emitRuntimeSnapshot();
+    if (allowance) this.#answerAllowedForRequest(allowance, responder);
   }, Effect.uninterruptible).bind(this);
+
+  #requestAllowance(pending: PendingApproval): string | null {
+    if (pending.alwaysAsk || pending.ownerOnly || pending.needsPhone || pending.media || pending.creditsHold)
+      return null;
+    return requestAllowanceKey(pending.approval, pending.appTool);
+  }
+
+  #allowedForRequest(approval: AgentApproval, appTool: string | undefined): boolean {
+    const key = requestAllowanceKey(approval, appTool);
+    return key !== null && this.#requestAllowances.has(key);
+  }
+
+  #answerAllowedForRequest(allowance: string, responder: ApprovalResponder | undefined): void {
+    this.#requestAllowances.add(allowance);
+    for (const pending of [...this.#approvals.values()]) {
+      if (this.#requestAllowance(pending) !== allowance) continue;
+      const agentId = pending.approval.agentId;
+      const report = (error: unknown) => Effect.sync(() => this.#emitError("auto_approval_failed", error, agentId));
+      Effect.runFork(
+        this.respondToApproval({ requestId: pending.id, decision: "accept" }, responder).pipe(
+          Effect.catch(report),
+          Effect.catchDefect(report),
+        ),
+      );
+    }
+  }
 
   browserTakeoverBlocks(agentId: string, threadId: string, tabId: string | undefined): boolean {
     return [...this.#takeovers.values()].some(
@@ -1556,8 +1630,18 @@ export class AttentionRegistry {
     this.#emitRuntimeSnapshot();
   }, Effect.uninterruptible);
 
-  #answerWithoutAsking(client: AgentClient, request: AppServerRequest, approval: AgentApproval): boolean {
-    if (!this.#answersForAgent(approval.agentId) && !this.#confinedWrite(request, approval)) return false;
+  #answerWithoutAsking(
+    client: AgentClient,
+    request: AppServerRequest,
+    approval: AgentApproval,
+    appTool: string | undefined,
+  ): boolean {
+    if (
+      !this.#answersForAgent(approval.agentId) &&
+      !this.#confinedWrite(request, approval) &&
+      !this.#allowedForRequest(approval, appTool)
+    )
+      return false;
     const answer = () => client.respond(request.id, approvalReply(request.method, request.params, "accept", ""));
     if (approval.kind !== "file-change") answer();
     else
@@ -1662,8 +1746,16 @@ export class AttentionRegistry {
           : null),
       permissions: kind === "permissions" ? approvalPermissions(request.params) : null,
     };
-    if (this.#answerWithoutAsking(client, request, approval)) return;
-    this.#holdApproval({ client, id: request.id, method: request.method, params: request.params, approval });
+    const appTool = getString(request.params, "appTool") ?? undefined;
+    if (this.#answerWithoutAsking(client, request, approval, appTool)) return;
+    this.#holdApproval({
+      client,
+      id: request.id,
+      method: request.method,
+      params: request.params,
+      approval,
+      ...(appTool ? { appTool } : {}),
+    });
   }
 
   readonly awaitToolApproval = Effect.fn("AttentionRegistry.awaitToolApproval")(function* (
@@ -1671,7 +1763,12 @@ export class AttentionRegistry {
     client: AgentClient,
     request: AppServerRequest,
     approval: AgentApproval,
-    options: { readonly alwaysAsk?: boolean; readonly ownerOnly?: boolean; readonly callAgain?: boolean } = {},
+    options: {
+      readonly alwaysAsk?: boolean;
+      readonly ownerOnly?: boolean;
+      readonly callAgain?: boolean;
+      readonly appTool?: string;
+    } = {},
   ) {
     return (yield* this.#awaitToolAnswer(client, request, approval, options)).decision;
   }).bind(this);
@@ -1746,11 +1843,14 @@ export class AttentionRegistry {
       readonly needsPhone?: boolean;
       readonly media?: MediaApprovalOffer;
       readonly callAgain?: boolean;
+      readonly appTool?: string;
     },
   ) {
     if (request.signal?.aborted) return { decision: "cancel" } as const;
     const alwaysAsk = options.alwaysAsk || options.ownerOnly;
     if (!alwaysAsk && this.#answersForAgent(approval.agentId)) return { decision: "accept" } as const;
+    if (!alwaysAsk && !options.needsPhone && !options.media && this.#allowedForRequest(approval, options.appTool))
+      return { decision: "accept" } as const;
     const call = options.ownerOnly && options.callAgain ? ownerCardCall(approval, request) : null;
     if (call) {
       const held = this.#heldOwnerAnswers.get(call.key);
@@ -1783,6 +1883,7 @@ export class AttentionRegistry {
           ...(options.ownerOnly ? { ownerOnly: true } : {}),
           ...(options.needsPhone ? { needsPhone: true } : {}),
           ...(ownerCall ? { ownerCall } : {}),
+          ...(options.appTool ? { appTool: options.appTool } : {}),
         });
     const handOver =
       ownerCall && request.answerBeforeMs !== undefined
@@ -1883,7 +1984,7 @@ export class AttentionRegistry {
         (kind === "file-change" ? legacyFileChangeTarget(request.params) : null),
       permissions: null,
     };
-    if (this.#answerWithoutAsking(client, request, approval)) return;
+    if (this.#answerWithoutAsking(client, request, approval, undefined)) return;
     this.#holdApproval({ client, id: request.id, method: request.method, params: request.params, approval });
   }
 
@@ -2624,11 +2725,11 @@ export class AttentionRegistry {
         ? {
             connected: false,
             logins: [],
-            next: `${closedVault ?? "No password vault is connected."} Use submit_secret without loginId.`,
+            next: `${closedVault ?? "No password vault is connected."} ${CONNECT_PASSWORD_MANAGER} Else use submit_secret without loginId.`,
           }
         : logins.length === 0
           ? // A login matches only pages of its own site, and a sign-in can be on another site (#10502).
-            { connected: true, logins, next: NO_LOGIN_FOR_SITE }
+            { connected: true, logins, next: `${NO_LOGIN_FOR_SITE} ${CONNECT_PASSWORD_MANAGER}` }
           : { connected: true, logins };
     const shown =
       closedVault && logins !== null
@@ -2713,7 +2814,7 @@ export class AttentionRegistry {
     client: AgentClient,
     request: AppServerRequest,
     block: SurfacedUiBlock,
-    autoAnswer?: { actionId: string; afterMs: number },
+    autoAnswer?: { actionId: string; afterMs: number; allowed?: true },
   ): void {
     const threadId = getString(request.params, "threadId");
     const turnId = getString(request.params, "turnId");
@@ -2723,6 +2824,7 @@ export class AttentionRegistry {
     const auto: UiBlockAutoAnswer | undefined = autoAnswer && {
       actionId: autoAnswer.actionId,
       at: new Date(Date.now() + autoAnswer.afterMs).toISOString(),
+      ...(autoAnswer.allowed ? { allowed: true } : {}),
     };
     const uiBlock = normalizeConversationUiBlock({
       version: UI_BLOCK_VERSION,
@@ -2798,13 +2900,28 @@ export class AttentionRegistry {
     if (!pending?.uiBlock || !pending.autoAnswer) return;
     const answers = uiBlockAnswersFromResponse(pending.uiBlock.spec, { actionId: pending.autoAnswer.state.actionId });
     const report = (error: unknown) =>
-      Effect.sync(() => logger.warn("Unable to give a block its auto answer", { error: toLogValue(error) }));
+      Effect.sync(() => {
+        logger.warn("Unable to give a block its auto answer", { error: toLogValue(error) });
+        this.#endAutoAnswer(requestId);
+      });
     Effect.runFork(
       this.respondToPrompt({ requestId, answers }, AUTOMATIC_RESPONDER).pipe(
         Effect.catch((failure) => report(failure)),
         Effect.catchDefect(report),
       ),
     );
+  }
+
+  #endAutoAnswer(requestId: RequestId): void {
+    const pending = this.#prompts.get(requestId);
+    if (!pending?.autoAnswer) return;
+    clearTimeout(pending.autoAnswer.timer);
+    delete pending.autoAnswer;
+    const snapshot = this.#conversation.ensureSnapshot(pending.agentId, pending.publicThreadId);
+    const message = snapshot.messages.find((candidate) => candidate.id === pending.messageId);
+    if (message?.uiBlock?.state.status !== "pending") return;
+    message.uiBlock.state = { status: "pending" };
+    this.#conversation.emitConversation(snapshot);
   }
 
   surfacePrompt(client: AgentClient, request: AppServerRequest): void {
@@ -2852,7 +2969,7 @@ export class AttentionRegistry {
     });
   }
 
-  #answerMcpToolConsentWithoutAsking(client: AgentClient, request: AppServerRequest, agentId: string): boolean {
+  #answerMcpToolConsentWithoutAsking(client: PromptClient, request: AppServerRequest, agentId: string): boolean {
     if (!this.#answersMcpToolConsent(request.params, agentId)) return false;
     client.respond(request.id, { action: "accept", content: {}, _meta: null });
     return true;
@@ -2880,7 +2997,52 @@ export class AttentionRegistry {
     };
   }
 
-  surfaceMcpElicitation(client: AgentClient, request: AppServerRequest): void {
+  awaitMcpApproval(card: McpApprovalCard, signal: AbortSignal): Effect.Effect<McpFormAnswer | null> {
+    return Effect.callback<McpFormAnswer | null>((resume) => {
+      const params = {
+        threadId: card.threadId,
+        turnId: card.turnId,
+        serverName: card.serverName,
+        mode: "form",
+        message: card.message,
+        requestedSchema: card.requestedSchema,
+      };
+      const owner = this.#requestOwner(params);
+      if (
+        !owner ||
+        !mcpElicitationQuestions(params) ||
+        this.#messagingThread(owner.publicThreadId) ||
+        this.#messagingRequestTurn(owner.agentId, owner.turnId)
+      ) {
+        resume(Effect.succeed(null));
+        return;
+      }
+      const id = `mcp-approval:${randomUUID()}`;
+      const stop = () => {
+        const pending = this.#prompts.get(id);
+        if (!pending) return;
+        this.#routines.markRunningForTurn(pending.turnId);
+        this.#expirePrompt(id, pending);
+      };
+      const client: PromptClient = {
+        provider: card.provider,
+        running: true,
+        respond: (_requestId, result) => {
+          signal.removeEventListener("abort", stop);
+          resume(Effect.succeed(mcpFormAnswer(result)));
+        },
+      };
+      signal.addEventListener("abort", stop, { once: true });
+      this.surfaceMcpElicitation(client, { id, method: "mcpServer/elicitation/request", params });
+      if (signal.aborted) stop();
+      return Effect.sync(() => {
+        signal.removeEventListener("abort", stop);
+        stop();
+      });
+    });
+  }
+
+  surfaceMcpElicitation(client: PromptClient, request: AppServerRequest): void {
     const owner = this.#requestOwner(request.params);
     const questions = mcpElicitationQuestions(request.params);
     if (!owner || !questions) {
@@ -2923,6 +3085,9 @@ export class AttentionRegistry {
   }
 
   clearForTurn(threadId: string, turnId: string, completed: boolean): void {
+    for (const allowance of this.#requestAllowances) {
+      if (allowance.startsWith(`${turnId}\u0000`)) this.#requestAllowances.delete(allowance);
+    }
     for (const [tabId, check] of this.#loginChecks) {
       if (check.turnId === turnId) this.#loginChecks.delete(tabId);
     }
@@ -2959,22 +3124,40 @@ export class AttentionRegistry {
     );
   }
 
-  releaseForUserMessage(agentId: string, publicThreadId: string, turnId: string): void {
+  releaseForUserMessage(
+    agentId: string,
+    publicThreadId: string,
+    turnId: string,
+    privileged = true,
+    spoken = false,
+  ): void {
     let changed = false;
     for (const [requestId, pending] of this.#prompts) {
       if (!closesForUserMessage(pending, agentId, publicThreadId, turnId)) continue;
       this.#routines.markRunningForTurn(turnId);
-      this.#closeForUserMessage(requestId, pending);
+      const keptForOwner =
+        !privileged &&
+        waitsForPrivilegedAnswer(pending) &&
+        this.#detachForLateAnswer(requestId, pending, OWNER_DECISION_PROMPT_NOTE);
+      const keptForSpeech =
+        !keptForOwner &&
+        spoken &&
+        staysOpenForSpeech(pending) &&
+        this.#detachForLateAnswer(requestId, pending, SPOKEN_TURN_PROMPT_NOTE);
+      if (keptForOwner) pending.heldForOwner = true;
+      else if (!keptForSpeech) this.#closeForUserMessage(requestId, pending);
       changed = true;
     }
     if (changed) this.#emitRuntimeSnapshot();
   }
 
-  closeDetachedForUserMessage(agentId: string, publicThreadId: string): void {
+  closeDetachedForUserMessage(agentId: string, publicThreadId: string, privileged = true, spoken = false): void {
     let changed = false;
     for (const [requestId, pending] of this.#prompts) {
       if (!pending.detached || pending.saving) continue;
       if (pending.agentId !== agentId || pending.publicThreadId !== publicThreadId) continue;
+      if (!privileged && waitsForPrivilegedAnswer(pending)) continue;
+      if (spoken && staysOpenForSpeech(pending)) continue;
       if (!this.#closeForUserMessage(requestId, pending)) continue;
       this.#noteClosedPrompt(pending);
       changed = true;
@@ -3007,7 +3190,7 @@ export class AttentionRegistry {
     const routineQuestion = this.#routines.runsTurn(turnId);
     let changed = false;
     for (const [requestId, pending] of this.#prompts) {
-      if (!pending.detached || pending.saving) continue;
+      if (!pending.detached || pending.saving || pending.heldForOwner) continue;
       if (pending.agentId !== agentId || pending.publicThreadId !== publicThreadId) continue;
       if (routineQuestion && !this.#routines.runsTurn(pending.turnId)) continue;
       this.#expirePrompt(requestId, pending);
@@ -3128,14 +3311,14 @@ export class AttentionRegistry {
         this.#detachPrompt(requestId, pending);
   }
 
-  #detachForLateAnswer(requestId: RequestId, pending: PendingPrompt): boolean {
+  #detachForLateAnswer(requestId: RequestId, pending: PendingPrompt, note?: string): boolean {
     const savesOnlyOnHost = pending.uiBlock?.apiKey !== undefined || pending.uiBlock?.vault !== undefined;
     if (pending.saving || (!savesOnlyOnHost && pending.questions.some((question) => question.isSecret))) return false;
     const target = this.#lateAnswerTarget(pending.agentId, pending.publicThreadId);
-    return target !== null && this.#detachPrompt(requestId, pending, target);
+    return target !== null && this.#detachPrompt(requestId, pending, target, note);
   }
 
-  #detachPrompt(requestId: RequestId, pending: PendingPrompt, target = pending.detach?.target): boolean {
+  #detachPrompt(requestId: RequestId, pending: PendingPrompt, target = pending.detach?.target, note?: string): boolean {
     if (this.#prompts.get(requestId) !== pending || !target) return false;
     clearTimeout(pending.detach?.timer);
     delete pending.detach;
@@ -3148,7 +3331,7 @@ export class AttentionRegistry {
           pending.id,
           pending.uiBlock?.apiKey
             ? apiKeyWaitingResult(pending.uiBlock.blockId)
-            : detachedPromptResult(pending.responseKind),
+            : detachedPromptResult(pending.responseKind, note),
         );
       } catch (error) {
         logger.warn("Unable to answer a detached prompt", { error: toLogValue(error) });
@@ -3677,4 +3860,11 @@ function approvalReply(
   if (method === "applyPatchApproval" || method === "execCommandApproval")
     return { decision: decision === "accept" ? "approved" : { denied: { rejection } } };
   return { decision };
+}
+
+function mcpFormAnswer(result: unknown): McpFormAnswer {
+  const action = isRecord(result) ? result.action : undefined;
+  if (action !== "accept") return { action: action === "decline" ? "decline" : "cancel", content: null };
+  const content = isRecord(result) && isRecord(result.content) ? result.content : {};
+  return { action, content };
 }

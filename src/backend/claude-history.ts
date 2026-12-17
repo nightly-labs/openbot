@@ -65,6 +65,7 @@ interface ParsedRecord {
   subtype?: unknown;
   compactMetadata?: unknown;
   origin?: unknown;
+  forkedFrom?: unknown;
   message?: unknown;
 }
 
@@ -116,6 +117,7 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS entries_type_seq ON entries(type, visible_user, seq);
   CREATE TABLE IF NOT EXISTS selected (seq INTEGER PRIMARY KEY);
   CREATE TABLE IF NOT EXISTS history_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS forked_entries (uuid TEXT PRIMARY KEY, source_uuid TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS turn_metadata (
     turn_id TEXT PRIMARY KEY,
     start_seq INTEGER NOT NULL,
@@ -153,6 +155,13 @@ export function claudeTranscriptParent(
       }
       return null;
     },
+    catch: providerFailure,
+  });
+}
+
+export function claudeTranscriptFile(threadId: string, cwd: string | undefined, options: ClaudeHistoryOptions = {}) {
+  return Effect.tryPromise({
+    try: () => findTranscript(threadId, cwd, options.configDirectory, options.projectDirectoryName),
     catch: providerFailure,
   });
 }
@@ -298,6 +307,9 @@ async function buildIndex(
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(uuid) DO NOTHING`,
   );
+  const insertForked = database.prepare(
+    "INSERT INTO forked_entries (uuid, source_uuid) VALUES (?, ?) ON CONFLICT(uuid) DO NOTHING",
+  );
   let nextOffset = startOffset;
   let lineNumber = 0;
   return withTransactionAsync(database, async () => {
@@ -331,6 +343,8 @@ async function buildIndex(
           isRecord(parsed.compactMetadata) ? JSON.stringify(parsed.compactMetadata) : null,
           visibleUser,
         );
+        const source = forkedSource(parsed);
+        if (source) insertForked.run(parsed.uuid, source.messageUuid);
       }
       nextOffset = record.complete ? record.offset + record.byteLength + 1 : record.offset;
       lineNumber += 1;
@@ -441,7 +455,9 @@ function writeHistoryState(database: DatabaseSync, identity: FileIdentity, scanO
 
 function resetIndex(database: DatabaseSync): void {
   withTransaction(database, () => {
-    database.exec("DELETE FROM entries; DELETE FROM selected; DELETE FROM turn_metadata; DELETE FROM history_meta;");
+    database.exec(
+      "DELETE FROM entries; DELETE FROM selected; DELETE FROM turn_metadata; DELETE FROM history_meta; DELETE FROM forked_entries;",
+    );
   });
 }
 
@@ -551,7 +567,8 @@ async function populateTurnMetadata(
   signal: AbortSignal,
 ): Promise<void> {
   const turnRows = database.prepare(
-    `SELECT e.seq, e.uuid, e.timestamp FROM entries e JOIN selected s ON s.seq = e.seq
+    `SELECT e.seq, COALESCE(f.source_uuid, e.uuid) AS uuid, e.timestamp FROM entries e JOIN selected s ON s.seq = e.seq
+     LEFT JOIN forked_entries f ON f.uuid = e.uuid
      WHERE e.type = 'user' AND e.visible_user = 1 AND e.is_meta = 0 ORDER BY e.seq`,
   );
   const nextTurn = database.prepare(
@@ -921,10 +938,11 @@ async function readMessage(
   if (!parsed || (parsed.type !== "user" && parsed.type !== "assistant" && parsed.type !== "system")) return null;
   const taskRunId =
     isRecord(parsed.origin) && parsed.origin.kind === "task-notification" ? stringOrNull(parsed.origin.runId) : null;
+  const source = forkedSource(parsed);
   return {
     type: parsed.type,
-    uuid: parsed.uuid,
-    session_id: stringOrNull(parsed.sessionId ?? parsed.session_id) ?? row.session_id ?? "",
+    uuid: source?.messageUuid ?? parsed.uuid,
+    session_id: source?.sessionId ?? stringOrNull(parsed.sessionId ?? parsed.session_id) ?? row.session_id ?? "",
     message: parsed.message,
     parent_tool_use_id: stringOrNull(parsed.parentToolUseId ?? parsed.parent_tool_use_id),
     parent_agent_id: stringOrNull(parsed.parentAgentId ?? parsed.parent_agent_id),
@@ -1076,11 +1094,19 @@ function parseRecord(line: string): ParsedRecord | null {
       subtype: value.subtype,
       compactMetadata: value.compactMetadata,
       origin: value.origin,
+      forkedFrom: value.forkedFrom,
       message: value.message,
     };
   } catch {
     return null;
   }
+}
+
+function forkedSource(record: ParsedRecord): { sessionId: string; messageUuid: string } | null {
+  const sessionId = getString(record.forkedFrom, "sessionId");
+  const messageUuid = getString(record.forkedFrom, "messageUuid");
+  const ownSessionId = stringOrNull(record.sessionId ?? record.session_id);
+  return sessionId && messageUuid && sessionId !== ownSessionId ? { sessionId, messageUuid } : null;
 }
 
 function sanitizeProjectPath(path: string): string {

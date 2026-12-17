@@ -152,6 +152,38 @@ const buildDocx = (): Uint8Array =>
 
 export const MARKDOWN_PREVIEW = filePreview("RELEASE-NOTES.md", "text/markdown", "markdown", MARKDOWN);
 
+export const MARKDOWN_REVIEW_PREVIEW = filePreview(
+  "import-review.md",
+  "text/markdown",
+  "markdown",
+  [
+    "# Import review",
+    "",
+    "Check the number of records in each batch before the import.",
+    "",
+    ...Array.from({ length: 120 }, (_, index) => [
+      `## Batch ${index + 1}`,
+      "",
+      "**Expected result** All records have a name and a valid ID.",
+      "",
+      `\`\`\`ts batch-${index + 1}.ts`,
+      `const rows = readBatch(${index + 1});`,
+      "for (const row of rows) {",
+      "  if (!row.id || !row.name) {",
+      "    report(row);",
+      "  }",
+      "}",
+      "```",
+      "",
+    ]).flat(),
+    "## End of review",
+    "",
+    "Keep the [import guide][guide] with the report.",
+    "",
+    "[guide]: https://openbot.run/docs",
+  ].join("\n"),
+);
+
 export const MARKDOWN_SHORT_PREVIEW = filePreview(
   "NOTES.md",
   "text/markdown",

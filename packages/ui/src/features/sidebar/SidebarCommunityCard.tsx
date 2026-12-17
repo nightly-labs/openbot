@@ -28,7 +28,7 @@ export function SidebarCommunityCard(props: {
       <div class="sidebar-community-actions">
         <Button type="button" variant="secondary" size="sm" onClick={() => props.onJoinDiscord()}>
           <DiscordMark class="sidebar-community-mark" />
-          {t("sidebar.community.joinDiscord")}
+          <span class="sidebar-mobile-app-button-label">{t("sidebar.community.joinDiscord")}</span>
         </Button>
         <IconButton
           variant="secondary"

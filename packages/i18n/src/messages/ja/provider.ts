@@ -304,6 +304,8 @@ export const messages = {
     "{max} 件中 {count} 件。エージェントはこれらのアカウントを共有します。",
   "provider.settings.disconnectTitle": "{name} を切断しますか？",
   "provider.settings.disconnectOthers": "{provider} を再接続するまで、ほかの {provider} アカウントは待機します。",
+  "provider.settings.disconnectBackup":
+    "{agents} は、準備できた予備モデルがあればそれを使います。なければ、再度サインインするまで実行できません。",
   "provider.settings.disconnectLocal":
     "OpenBot はこのコンピュータで {provider} からサインアウトします。ターミナルの {provider} CLI もサインアウトします。",
   "provider.settings.disconnectHost": "OpenBot はサーバーで {provider} からサインアウトします。",
@@ -333,7 +335,7 @@ export const messages = {
   "provider.settings.suggestions": "提案",
   "provider.settings.promptSuggestions": "次のメッセージを提案",
   "provider.settings.promptSuggestionsDescription":
-    "Claude または Codex の返信の後、入力欄に次のメッセージの候補が表示されます。Tab キーで使えます。提案ごとに短いモデルリクエストが 1 回増えます。",
+    "エージェントの返信の後、入力欄に次のメッセージの候補が表示されることがあります。Tab キーで使えます。提案ごとに短いモデルリクエストが 1 回増えます。",
   "provider.settings.promptSuggestionsLoadFailed": "このサーバーの提案設定を読み込めませんでした。",
   "provider.settings.voice": "音声",
   "provider.settings.voiceAudio": "音声をオーディオで送信",

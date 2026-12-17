@@ -6,6 +6,7 @@ export const messages = defineMessages("uiBlock", {
   "uiBlock.outcome.expired": "No answer was given in time",
   "uiBlock.outcome.closed": "Closed without an answer",
   "uiBlock.outcome.autoAnswered": "{outcome} (nobody answered in time)",
+  "uiBlock.outcome.autoAllowed": "{outcome} (without asking, as allowed)",
   "uiBlock.confirm.holdHint": "Hold the button to confirm, or press it to confirm in a second step",
   "uiBlock.confirm.prompt": "Confirm: {action}?",
   "uiBlock.confirm.accept": "Confirm",

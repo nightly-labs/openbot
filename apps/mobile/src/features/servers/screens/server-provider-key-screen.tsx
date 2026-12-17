@@ -2,8 +2,6 @@ import { type AgentProviderId, agentProviderName, isAgentProvider } from "@openb
 import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import KeyRound from "lucide-react-native/icons/key-round";
-import Trash2 from "lucide-react-native/icons/trash";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
@@ -34,6 +32,7 @@ import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
+import { KeyRound, Trash2 } from "@/shared/ui/icons";
 
 export function ServerProviderKeyScreen() {
   const { t, errorMessage } = useText();

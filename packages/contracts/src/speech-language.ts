@@ -13,6 +13,102 @@ const PORTUGUESE_OWN_WORDS: ReadonlySet<string> = new Set([
   "isso",
 ]);
 
+const NORWEGIAN_OWN_WORDS: ReadonlySet<string> = new Set([
+  "å",
+  "meg",
+  "deg",
+  "seg",
+  "hva",
+  "mye",
+  "noe",
+  "noen",
+  "ble",
+  "etter",
+  "litt",
+  "dere",
+  "kanskje",
+  "gjøre",
+  "nei",
+  "takk",
+  "veldig",
+  "fikk",
+  "sier",
+  "enn",
+  "ikkje",
+  "hjelpe",
+  "trenger",
+  "fortsatt",
+  "vært",
+  "spørsmål",
+  "sjekke",
+]);
+
+const DANISH_OWN_WORDS: ReadonlySet<string> = new Set([
+  "af",
+  "mig",
+  "dig",
+  "sig",
+  "hvad",
+  "nu",
+  "meget",
+  "noget",
+  "nogen",
+  "nogle",
+  "blev",
+  "bliver",
+  "efter",
+  "lidt",
+  "jer",
+  "måske",
+  "gøre",
+  "nej",
+  "tak",
+  "fik",
+  "siger",
+  "end",
+  "hjælpe",
+  "stadig",
+  "været",
+  "spørgsmål",
+  "tjekke",
+  "gerne",
+  "sådan",
+  "lige",
+]);
+
+const SWEDISH_OWN_WORDS: ReadonlySet<string> = new Set([
+  "och",
+  "inte",
+  "är",
+  "att",
+  "för",
+  "jag",
+  "till",
+  "vad",
+  "mig",
+  "dig",
+  "sig",
+  "mycket",
+  "något",
+  "någon",
+  "några",
+  "efter",
+  "blev",
+  "lite",
+  "kanske",
+  "göra",
+  "nej",
+  "tack",
+  "fick",
+  "säger",
+  "än",
+  "behöver",
+  "varit",
+  "fråga",
+  "också",
+  "hur",
+]);
+
 const LATIN_LANGUAGES: readonly {
   language: SpeechLanguage;
   words: ReadonlySet<string>;
@@ -450,7 +546,16 @@ export function speechLanguageOf(text: string, fallback: SpeechLanguage): Speech
     return "ru";
   }
   if (share(/\p{Script=Latin}/gu) < 0.5) return null;
-  return latinLanguage(text, fallback) ?? fallback;
+  const latin = latinLanguage(text, fallback);
+  if ((latin === "da" || latin === "sv") && writtenInNorwegian(text)) return "da";
+  return latin ?? fallback;
+}
+
+export function writtenInNorwegian(text: string): boolean {
+  const words = text.toLowerCase().match(/\p{L}+/gu) ?? [];
+  const own = (known: ReadonlySet<string>) => words.filter((word) => known.has(word)).length;
+  const norwegian = own(NORWEGIAN_OWN_WORDS);
+  return norwegian >= 2 && norwegian > own(DANISH_OWN_WORDS) && norwegian > own(SWEDISH_OWN_WORDS);
 }
 
 function writtenInPersian(text: string, letters: number): boolean {

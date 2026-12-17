@@ -399,6 +399,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "אי אפשר להעביר את התיקייה הזו לשם.",
   "error.backend.dashboardCardLimit": "לוח המחוונים יכול להכיל רק {limit} כרטיסים.",
   "error.backend.dashboardCardGone": "הכרטיס לא קיים או שכבר הוסר.",
+  "error.backend.customWidgetLimit": "השרת הזה יכול לשמור רק {limit} ווידג׳טים של מסך הבית.",
+  "error.backend.customWidgetGone": "הווידג׳ט לא קיים או שכבר הוסר.",
+  "error.backend.customWidgetPictureGone": "התמונה של הווידג׳ט לא קיימת או שכבר הוחלפה.",
   "error.backend.dashboardCardSize": "הכרטיס לא יכול להיות בגודל הזה.",
   "error.backend.dashboardChart": "התרשים בכרטיס אינו תקין.",
   "error.backend.dashboardContent": "הכותרת או התוכן של הכרטיס ריקים או ארוכים מדי.",
@@ -408,6 +411,8 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "יש להתחבר ל-OpenBot כדי לפרסם דף.",
   "error.backend.dashboardPageContent":
     "הכותרת או הטקסט של הדף ריקים או ארוכים מדי, או שהמקורות או השגרה שלו אינם תקינים.",
+  "error.backend.dashboardPageMasked":
+    "OpenBot מסתיר סודות כשהוא מציג דף, והוא היה מסתיר חלק מהטקסט הזה, למשל את הערך של שדה בשם key. יש לשנות את שם השדה או להסיר את הסוד, ואז לכתוב את הדף שוב.",
   "error.backend.workflowFolderLimit": "בשרת יכולות להיות לכל היותר {limit} תיקיות של תהליכי עבודה.",
   "error.backend.workflowFolderPlacementLimit": "יש יותר מדי תהליכי עבודה בתיקיות.",
   "error.backend.sectionNameDuplicate": "שמות החלקים חייבים להיות ייחודיים.",

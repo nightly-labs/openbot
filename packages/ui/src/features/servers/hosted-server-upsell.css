@@ -348,3 +348,15 @@
 .app-loading .hosted-upsell-offline {
   justify-content: center;
 }
+
+:root[data-openbot-ambient-motion-paused] .hosted-upsell-beam::before,
+:root[data-openbot-ambient-motion-paused] .hosted-upsell-rack span::after,
+:root[data-openbot-ambient-motion-paused]
+  :is(
+    .hosted-upsell-beam-glow > span,
+    .hosted-upsell-laptop-lid,
+    .hosted-upsell-laptop-screen svg,
+    .hosted-upsell-status-flip :is(.hosted-upsell-status-on, .hosted-upsell-status-off)
+  ) {
+  animation-play-state: paused;
+}

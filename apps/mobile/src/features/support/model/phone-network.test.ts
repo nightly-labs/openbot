@@ -25,7 +25,7 @@ describe("phone network in a public report", () => {
     const name = (address: string) => phoneNetworkText({ connection: "wifi", addresses: [wifi, tunnel(address)] });
     expect(name("10.5.0.2")).toBe("Wi-Fi · VPN: probably NordVPN");
     expect(name("10.2.0.2")).toBe("Wi-Fi · VPN: probably Proton VPN");
-    expect(name("10.71.12.9")).toBe("Wi-Fi · VPN: probably Mullvad");
+    expect(name("10.71.12.9")).toBe("Wi-Fi · VPN: on, name not known (tunnel 10.71.x.x)");
     expect(name("172.16.0.2")).toBe("Wi-Fi · VPN: probably Cloudflare WARP");
     expect(name("10.8.0.6")).toBe("Wi-Fi · VPN: on, name not known (tunnel 10.8.x.x)");
     expect(name("203.0.113.77")).toBe("Wi-Fi · VPN: on, name not known");

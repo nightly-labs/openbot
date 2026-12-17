@@ -1,4 +1,5 @@
 import { isAvatarMimeType } from "@openbot/contracts/avatar-images";
+import { decodeCustomWidgetPicture, decodeCustomWidgetSnapshot } from "@openbot/contracts/custom-widgets";
 import { FEEDBACK_CHECK_CAPABILITY } from "@openbot/contracts/feedback";
 import {
   type AvatarColor,
@@ -10,6 +11,7 @@ import {
   decodeAgentBackupModelSettings,
   decodeAgentBuiltinMemorySettings,
   decodeAgentDefaultsOverview,
+  decodeAgentEmailSendSettings,
   decodeAgentFastModels,
   decodeAgentFastModeSettings,
   decodeAgentHostSettings,
@@ -75,6 +77,10 @@ import {
 } from "@openbot/contracts/team-protocol/agent-colors-v1";
 import { AGENT_DEFAULTS_CAPABILITY, AGENT_DEFAULTS_ROUTES } from "@openbot/contracts/team-protocol/agent-defaults-v1";
 import {
+  AGENT_EMAIL_SEND_CAPABILITY,
+  AGENT_EMAIL_SEND_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-email-send-v1";
+import {
   AGENT_FAST_MODE_CAPABILITY,
   AGENT_FAST_MODE_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-fast-mode-v1";
@@ -119,6 +125,7 @@ import {
 import { AGENT_THREAD_FILES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-files-v1";
 import { AGENT_THREAD_PAGES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-pages-v1";
 import { AGENT_THREAD_READS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-reads-v1";
+import { AGENT_THREAD_REPLIES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-replies-v1";
 import { AGENT_THREAD_UNREAD_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-unread-v1";
 import { AGENT_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-threads-v1";
 import { AGENT_UPDATE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-update-v1";
@@ -166,6 +173,7 @@ import {
   TEAM_SVG_ATTACHMENTS_CAPABILITY,
   TEAM_ZIP_ATTACHMENTS_CAPABILITY,
 } from "@openbot/contracts/team-protocol/current";
+import { CUSTOM_WIDGETS_CAPABILITY, CUSTOM_WIDGETS_ROUTES } from "@openbot/contracts/team-protocol/custom-widgets-v1";
 import { DASHBOARD_CAPABILITY, DASHBOARD_ROUTES } from "@openbot/contracts/team-protocol/dashboard-v1";
 import { EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/events-v1";
 import { FOLLOW_UPS_CAPABILITY } from "@openbot/contracts/team-protocol/follow-ups-v1";
@@ -215,6 +223,7 @@ import {
 } from "@openbot/contracts/team-protocol/model-visibility-kept-v1";
 import { NOTIFICATION_RULES_CAPABILITY } from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { ONEPASSWORD_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/onepassword-connector-v1";
+import { OPENBOT_MCP_CAPABILITY } from "@openbot/contracts/team-protocol/openbot-mcp-v1";
 import { PASSWORD_MANAGERS_CAPABILITY } from "@openbot/contracts/team-protocol/password-managers-v1";
 import { PROVIDER_ACCOUNT_MODELS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-models-v1";
 import { PROVIDER_ACCOUNT_POOL_MODELS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-models-v1";
@@ -366,6 +375,7 @@ import {
   listProviderAccountsWithModels,
   listRoutineResultOptions,
   listSharedTables,
+  manageOpenBotMcp,
   messagingConnectorAddOrchestrator,
   messagingConnectorComplete,
   messagingConnectorConnect,
@@ -606,6 +616,9 @@ type HostRequestActions = Pick<
   | "changeLibraryFolders"
   | "loadDashboard"
   | "changeDashboard"
+  | "loadCustomWidgets"
+  | "changeCustomWidget"
+  | "loadCustomWidgetPicture"
   | "loadServerDisk"
   | "loadMachineMetrics"
   | "clearServerStorage"
@@ -621,6 +634,8 @@ type HostRequestActions = Pick<
   | "updateAgentNewChat"
   | "loadAgentPlanCard"
   | "updateAgentPlanCard"
+  | "loadAgentEmailSend"
+  | "updateAgentEmailSend"
   | "loadAgentBuiltinMemory"
   | "updateAgentBuiltinMemory"
   | "loadAgentMemorySource"
@@ -771,6 +786,7 @@ type HostRequestActions = Pick<
   | "loadHostedSites"
   | "deleteHostedSite"
   | "providerAdmin"
+  | "manageOpenBotMcp"
   | "listMcpServers"
   | "saveMcpServer"
   | "removeMcpServer"
@@ -879,6 +895,7 @@ export function createHostRequestChecks(capabilities: ServerCapabilities): HostR
     canReadThreadUnread: (serverId) =>
       has(serverId, AGENT_THREAD_READS_CAPABILITY) && has(serverId, AGENT_THREAD_UNREAD_CAPABILITY),
     canAttachThreadFiles: (serverId) => has(serverId, AGENT_THREAD_FILES_CAPABILITY),
+    canReplyInThreads: (serverId) => has(serverId, AGENT_THREAD_REPLIES_CAPABILITY),
     canPinMessages: (serverId) => has(serverId, MESSAGE_PINS_CAPABILITY),
     canAskSideQuestion: (serverId) => has(serverId, SIDE_QUESTION_CAPABILITY),
     canBranchThreads: (serverId) => has(serverId, AGENT_THREAD_BRANCHES_CAPABILITY),
@@ -903,6 +920,7 @@ export function createHostRequestChecks(capabilities: ServerCapabilities): HostR
     canReadServerStorage: (serverId) => has(serverId, STORAGE_CAPABILITY),
     canOrganizeLibrary: (serverId) => has(serverId, STORAGE_CAPABILITY) && has(serverId, LIBRARY_FOLDERS_CAPABILITY),
     canUseDashboard: (serverId) => has(serverId, DASHBOARD_CAPABILITY),
+    canUseCustomWidgets: (serverId) => has(serverId, CUSTOM_WIDGETS_CAPABILITY),
     canLoadRoutineCalendar: (serverId) => has(serverId, ROUTINE_CALENDAR_CAPABILITY),
     canControlComputer: (serverId) => has(serverId, REMOTE_DESKTOP_CAPABILITY),
     canSetAgentNotificationLevel: (serverId) => has(serverId, AGENT_NOTIFICATION_LEVELS_CAPABILITY),
@@ -1013,10 +1031,15 @@ export function createHostRequestActions({
     capabilityApi(serverId, AGENT_QUEUE_TASK_CAPABILITY, "mobile.server.threads.unsupported");
   const threadsApi = (serverId: string) =>
     capabilityApi(serverId, AGENT_THREADS_CAPABILITY, "mobile.chat.threads.unsupported");
-  const threadMessageApi = (serverId: string, attachmentDraftIds: readonly string[] | undefined) =>
-    attachmentDraftIds?.length
-      ? capabilityApi(serverId, AGENT_THREAD_FILES_CAPABILITY, "mobile.chat.threads.filesUnsupported")
-      : tasksApi(serverId);
+  const threadMessageApi = (
+    serverId: string,
+    { attachmentDraftIds, replyToMessageId }: { attachmentDraftIds?: readonly string[]; replyToMessageId?: string },
+  ) =>
+    replyToMessageId
+      ? capabilityApi(serverId, AGENT_THREAD_REPLIES_CAPABILITY, "mobile.chat.threads.unsupported")
+      : attachmentDraftIds?.length
+        ? capabilityApi(serverId, AGENT_THREAD_FILES_CAPABILITY, "mobile.chat.threads.filesUnsupported")
+        : tasksApi(serverId);
   const threadReadsApi = (serverId: string) =>
     capabilityApi(serverId, AGENT_THREAD_READS_CAPABILITY, "mobile.chat.threads.unsupported");
   const messagePinsApi = (serverId: string) =>
@@ -1415,6 +1438,10 @@ export function createHostRequestActions({
         capabilityApi(serverId, PROVIDERS_ADMIN_CAPABILITY, "mobile.server.providers.unsupported"),
         capabilities.get(serverId) ?? [],
       ),
+    manageOpenBotMcp: async (input, serverId) =>
+      runTeamRequest(
+        manageOpenBotMcp(capabilityApi(serverId, OPENBOT_MCP_CAPABILITY, "mobile.server.mcp.unsupported"), input),
+      ),
     listMcpServers: async (serverId) => runTeamRequest(listMcpServers(mcpAdmin(serverId))),
     saveMcpServer: async (config, serverId) => runTeamRequest(saveMcpServer(mcpAdmin(serverId), { config })),
     removeMcpServer: async (mcpServerId, serverId) =>
@@ -1718,12 +1745,11 @@ export function createHostRequestActions({
           input,
         ),
       ),
-    startAgentTask: async (input, serverId) =>
-      runTeamRequest(startAgentTask(threadMessageApi(serverId, input.attachmentDraftIds), input)),
+    startAgentTask: async (input, serverId) => runTeamRequest(startAgentTask(threadMessageApi(serverId, input), input)),
     runQueuedMessageAsTask: async (input, serverId) =>
       runTeamRequest(runQueuedMessageAsAgentTask(queueTaskApi(serverId), input)),
     sendAgentTaskMessage: async (input, serverId) =>
-      runTeamRequest(sendAgentTaskMessage(threadMessageApi(serverId, input.attachmentDraftIds), input)),
+      runTeamRequest(sendAgentTaskMessage(threadMessageApi(serverId, input), input)),
     controlAgentTask: async (action, input, serverId) =>
       runTeamRequest(agentTaskControl(tasksApi(serverId), action, input)),
     renameAgentThread: async (input, serverId) => runTeamRequest(renameAgentThread(threadsApi(serverId), input)),
@@ -1824,6 +1850,24 @@ export function createHostRequestActions({
         serverId,
       );
     },
+    loadCustomWidgets: async (serverId) => {
+      requireCapability(capabilities, serverId, CUSTOM_WIDGETS_CAPABILITY, "mobile.widget.custom.unsupported");
+      return request("POST", CUSTOM_WIDGETS_ROUTES.read, decodeCustomWidgetSnapshot, {}, serverId);
+    },
+    changeCustomWidget: async (action, serverId) => {
+      requireCapability(capabilities, serverId, CUSTOM_WIDGETS_CAPABILITY, "mobile.widget.custom.unsupported");
+      return request(
+        "POST",
+        CUSTOM_WIDGETS_ROUTES.actions,
+        decodeCustomWidgetSnapshot,
+        decodeTeamProtocolV2Json(action),
+        serverId,
+      );
+    },
+    loadCustomWidgetPicture: async (serverId, widgetId, key) => {
+      requireCapability(capabilities, serverId, CUSTOM_WIDGETS_CAPABILITY, "mobile.widget.custom.unsupported");
+      return request("POST", CUSTOM_WIDGETS_ROUTES.picture, decodeCustomWidgetPicture, { widgetId, key }, serverId);
+    },
     loadServerDisk: async (serverId) => {
       if (has(serverId, STORAGE_USER_FILES_CAPABILITY))
         return request("POST", STORAGE_USER_FILES_ROUTES.disk, decodeStorageDisk, {}, serverId);
@@ -1901,6 +1945,14 @@ export function createHostRequestActions({
     updateAgentPlanCard: async (input, serverId) => {
       requireCapability(capabilities, serverId, AGENT_PLAN_CARD_CAPABILITY, "mobile.agent.host.unsupported");
       return request("POST", AGENT_PLAN_CARD_ROUTES.update, decodeAgentPlanCardSettings, { ...input }, serverId);
+    },
+    loadAgentEmailSend: async (agentId, serverId) =>
+      has(serverId, AGENT_EMAIL_SEND_CAPABILITY)
+        ? request("POST", AGENT_EMAIL_SEND_ROUTES.settings, decodeAgentEmailSendSettings, { agentId }, serverId)
+        : null,
+    updateAgentEmailSend: async (input, serverId) => {
+      requireCapability(capabilities, serverId, AGENT_EMAIL_SEND_CAPABILITY, "mobile.agent.host.unsupported");
+      return request("POST", AGENT_EMAIL_SEND_ROUTES.update, decodeAgentEmailSendSettings, { ...input }, serverId);
     },
     loadAgentBuiltinMemory: async (agentId, serverId) =>
       has(serverId, AGENT_BUILTIN_MEMORY_CAPABILITY)

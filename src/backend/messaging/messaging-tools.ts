@@ -3,11 +3,13 @@ import {
   DISCORD_EMBED_LIMITS,
   DISCORD_EMBED_TEXT_LIMIT,
   DISCORD_EMBEDS_LIMIT,
+  DISCORD_POST_TAGS_LIMIT,
+  DISCORD_THREAD_NAME_LIMIT,
   type DiscordEmbed,
   discordEmbedTextLength,
 } from "@openbot/contracts/signal-protocol/discord-api";
 import { z } from "zod";
-import type { ContextEntry, HistoryFilter } from "./messaging-types";
+import type { ContextEntry, HistoryFilter, PostChange } from "./messaging-types";
 
 const HISTORY_DEFAULT = 30;
 const HISTORY_LIMIT = 100;
@@ -102,8 +104,33 @@ const postSchema = z
     (post) => post.text !== undefined || Boolean(post.embeds?.length) || Boolean(post.files?.length),
     "Give text, files, embeds, or more than one.",
   );
+const postName = z.string().trim().min(1).max(DISCORD_THREAD_NAME_LIMIT);
+const otherChanges = z.enum(["lock", "unlock", "close", "reopen", "pin", "unpin", "delete"]);
+const postTags = z.array(z.string().trim().min(1).max(DISCORD_THREAD_NAME_LIMIT)).max(DISCORD_POST_TAGS_LIMIT);
+const changePostShape = {
+  connection: postShape.connection,
+  place: postShape.place,
+  action: z.enum(["rename", "tags", ...otherChanges.options]),
+  name: postName.optional(),
+  tags: postTags.optional(),
+};
+const changePostSchema = z.discriminatedUnion("action", [
+  z.strictObject({
+    connection: postShape.connection,
+    place: postShape.place,
+    action: z.literal("rename"),
+    name: postName,
+  }),
+  z.strictObject({
+    connection: postShape.connection,
+    place: postShape.place,
+    action: z.literal("tags"),
+    tags: postTags,
+  }),
+  z.strictObject({ connection: postShape.connection, place: postShape.place, action: otherChanges }),
+]);
 
-const MESSAGING_OUTBOUND_TOOLS = new Set(["messaging_list_places", "messaging_post"]);
+const MESSAGING_OUTBOUND_TOOLS = new Set(["messaging_list_places", "messaging_post", "messaging_change_post"]);
 
 export function isMessagingOutboundCall(tool: string, args: unknown): boolean {
   if (MESSAGING_OUTBOUND_TOOLS.has(tool)) return true;
@@ -144,6 +171,11 @@ export const MESSAGING_TOOL_DEFINITIONS: readonly { name: string; description: s
     description: `Post markdown as OpenBot to a place of a connected Slack workspace, Discord server, Telegram or WhatsApp chat, such as a report from a routine. Get connection and place ids from messaging_list_places. files: local files from your workspace or the OpenBot shared directory, sent after any text. replyTo puts the post in a thread: a Slack thread ts, a Discord or Telegram message id, or t<topic id> for a Telegram forum topic. embeds: Discord only, up to ${DISCORD_EMBEDS_LIMIT} Discord embed objects; text is then optional. Everyone in the place sees the post. A Slack or Discord <@user id>, Telegram @username, or Telegram or WhatsApp @<user id> pings that person. Your final answer still goes only to the conversation you answer. Works in any turn.`,
     shape: postShape,
   },
+  {
+    name: "messaging_change_post",
+    description: `Discord only: change a forum post or thread. place: its id. action: rename (with name, max ${DISCORD_THREAD_NAME_LIMIT} characters), lock, unlock, close, reopen, pin, unpin, tags (with tags: all tag names, max ${DISCORD_POST_TAGS_LIMIT}; forum posts) or delete (for good). Only the OpenBot user or a member with Manage Threads there can ask; the tool checks it.`,
+    shape: changePostShape,
+  },
 ];
 
 export type MessagingToolCall =
@@ -162,7 +194,8 @@ export type MessagingOutboundToolCall =
       text: string;
       files: string[];
       embeds: DiscordEmbed[];
-    };
+    }
+  | { tool: "messaging_change_post"; connection: string; place: string; change: PostChange };
 
 export function parseMessagingOutboundTool(tool: string, args: unknown): MessagingOutboundToolCall | { error: string } {
   switch (tool) {
@@ -183,6 +216,12 @@ export function parseMessagingOutboundTool(tool: string, args: unknown): Messagi
             embeds: parsed.data.embeds ?? [],
           }
         : invalid(parsed.error, "unknown argument.");
+    }
+    case "messaging_change_post": {
+      const parsed = changePostSchema.safeParse(args ?? {});
+      if (!parsed.success) return invalid(parsed.error, "unknown argument.");
+      const { connection, place, ...change } = parsed.data;
+      return { tool, connection, place, change };
     }
     case "messaging_history": {
       const parsed = z.strictObject(placeHistoryShape).safeParse(args ?? {});

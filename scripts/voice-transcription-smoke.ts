@@ -16,6 +16,7 @@ import { openScribeSocket } from "../src/main/voice-cloud-stream";
 import {
   BARK_PLUS_MODEL_DIRECTORY,
   COHERE_TRANSCRIBE_MODEL_DIRECTORY,
+  LOMASUB_OPEN_MODEL_DIRECTORY,
   PARAKEET_ULTRA_MODEL_DIRECTORY,
   PARAKEET_UNIFIED_MODEL_DIRECTORY,
   QWEN3_ASR_MODEL_DIRECTORY,
@@ -45,8 +46,12 @@ const MODEL_DIRECTORIES: Record<LocalVoiceModelId, string> = {
   "qwen3-asr-0.6b": join(RESOURCES_ROOT, QWEN3_ASR_MODEL_DIRECTORY),
   "sense-voice-small": join(RESOURCES_ROOT, SENSE_VOICE_MODEL_DIRECTORY),
   "zipformer-thai": join(RESOURCES_ROOT, ZIPFORMER_THAI_MODEL_DIRECTORY),
+  "lomasub-open": join(RESOURCES_ROOT, LOMASUB_OPEN_MODEL_DIRECTORY),
 };
-const NO_SPEECH_MODELS: readonly LocalVoiceModelId[] = ["whisper-turbo", "qwen3-asr-0.6b"];
+const NO_SPEECH_MODELS: readonly LocalVoiceModelId[] = ["whisper-turbo", "qwen3-asr-0.6b", "lomasub-open"];
+const THAI_ONLY_MODELS: readonly LocalVoiceModelId[] = ["zipformer-thai", "lomasub-open"];
+const CHARACTER_LANGUAGES: readonly VoiceLanguage[] = ["th"];
+const FIRST_WORD_CHARACTERS = 4;
 const MAXIMUM_WORD_ERROR_RATE = 0.15;
 const PCM_FROM_JSON = `data:text/javascript,process.prependListener("message",(m)=>{if(m&&typeof m==="object"&&Array.isArray(m.pcm))m.pcm=Uint8Array.from(m.pcm)});`;
 const FAILURES: readonly VoiceTranscriptionFailure[] = ["runtime-unavailable", "model-load-failed", "inference-failed"];
@@ -117,6 +122,18 @@ const SAMPLES: readonly Sample[] = [
     text: "Proszę otworzyć ustawienia i włączyć tryb ciemny.",
     voice: "Ewa",
     language: "pl",
+  },
+  {
+    name: "thai settings",
+    text: "กรุณาเปิดการตั้งค่าแล้วเปิดโหมดมืด",
+    voice: "Kanya",
+    language: "th",
+  },
+  {
+    name: "thai report",
+    text: "ส่งรายงานนี้ให้ทุกคนในโครงการด้วยนะคะ",
+    voice: "Kanya",
+    language: "th",
   },
   {
     name: "briefing",
@@ -218,9 +235,27 @@ function words(text: string): string[] {
     .filter(Boolean);
 }
 
-function wordErrorRate(expected: string, actual: string): number {
-  const reference = words(expected);
-  const hypothesis = words(actual);
+function units(text: string, language: VoiceLanguage): string[] {
+  if (!CHARACTER_LANGUAGES.includes(language)) return words(text);
+  return Array.from(text.replace(/[^\p{L}\p{M}\p{N}]/gu, ""));
+}
+
+function firstWord(text: string, language: VoiceLanguage): string {
+  const count = CHARACTER_LANGUAGES.includes(language) ? FIRST_WORD_CHARACTERS : 1;
+  return units(text, language).slice(0, count).join("");
+}
+
+function samplesFor(modelId: LocalVoiceModelId): readonly Sample[] {
+  if (THAI_ONLY_MODELS.includes(modelId)) return SAMPLES.filter((sample) => sample.language === "th");
+  const supportsLanguage = VOICE_MODELS.find((model) => model.id === modelId)?.supportsLanguage === true;
+  return SAMPLES.filter(
+    (sample) => sample.language !== "th" && (supportsLanguage || sample.language === AUTOMATIC_VOICE_LANGUAGE),
+  );
+}
+
+function errorRate(expected: string, actual: string, language: VoiceLanguage): number {
+  const reference = units(expected, language);
+  const hypothesis = units(actual, language);
   let previous = Array.from({ length: hypothesis.length + 1 }, (_, index) => index);
   for (let row = 1; row <= reference.length; row += 1) {
     const current = [row];
@@ -262,8 +297,7 @@ async function main(): Promise<void> {
   try {
     const audio = new Map<string, Uint8Array>();
     for (const modelId of modelIds.filter(isLocalVoiceModelId)) {
-      const supportsLanguage = VOICE_MODELS.find((model) => model.id === modelId)?.supportsLanguage === true;
-      const samples = SAMPLES.filter((sample) => supportsLanguage || sample.language === AUTOMATIC_VOICE_LANGUAGE);
+      const samples = samplesFor(modelId);
       const downloadStartedAt = Date.now();
       const status = await Effect.runPromise(voice.downloadModel(modelId));
       if (status.phase !== "ready") throw new Error(`${modelId} is not ready: ${status.phase} ${status.message ?? ""}`);
@@ -276,11 +310,11 @@ async function main(): Promise<void> {
         const startedAt = Date.now();
         const { text } = await Effect.runPromise(voice.transcribe(wavBytes));
         const transcriptionMs = Date.now() - startedAt;
-        const wer = wordErrorRate(sample.text, text);
-        const firstWord = words(text)[0] === words(sample.text)[0];
+        const wer = errorRate(sample.text, text, sample.language);
+        const firstWordMatches = firstWord(text, sample.language) === firstWord(sample.text, sample.language);
         const audioSeconds = (wavBytes.byteLength - 44) / WAV_BYTES_PER_SECOND;
         const longEnough = audioSeconds >= (sample.minimumSeconds ?? 0);
-        const ok = wer <= MAXIMUM_WORD_ERROR_RATE && firstWord && longEnough;
+        const ok = wer <= MAXIMUM_WORD_ERROR_RATE && firstWordMatches && longEnough;
         failed ||= !ok;
         results.push({
           modelId,
@@ -289,7 +323,7 @@ async function main(): Promise<void> {
           expected: sample.text,
           text,
           wer,
-          firstWord,
+          firstWord: firstWordMatches,
           audioSeconds,
           longEnough,
           ok,

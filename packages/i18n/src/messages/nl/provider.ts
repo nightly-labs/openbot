@@ -321,6 +321,8 @@ export const messages = {
   "provider.settings.removeCredentials": "OpenBot verwijdert de inloggegevens van dit account van deze computer.",
   "provider.settings.disconnectTitle": "{name} verbreken?",
   "provider.settings.disconnectOthers": "De andere {provider}-accounts wachten tot je {provider} opnieuw verbindt.",
+  "provider.settings.disconnectBackup":
+    "{agents} gebruiken een reservemodel als er een klaarstaat. Anders werken ze pas weer als je opnieuw inlogt.",
   "provider.settings.disconnectLocal":
     "OpenBot meldt {provider} af op deze computer. De {provider}-CLI in je terminal wordt ook afgemeld.",
   "provider.settings.disconnectHost": "OpenBot meldt {provider} af op de server.",
@@ -371,7 +373,7 @@ export const messages = {
   "provider.settings.suggestions": "Suggesties",
   "provider.settings.promptSuggestions": "Volgend bericht voorstellen",
   "provider.settings.promptSuggestionsDescription":
-    "Na een antwoord van Claude of Codex toont het invoerveld een voorgesteld volgend bericht. Druk op Tab om het te gebruiken. Elke suggestie gebruikt één extra korte modelaanvraag.",
+    "Na een antwoord van een agent kan het invoerveld een voorgesteld volgend bericht tonen. Druk op Tab om het te gebruiken. Elke suggestie gebruikt één extra korte modelaanvraag.",
   "provider.settings.promptSuggestionsLoadFailed": "Kan de suggestie-instelling van deze server niet laden.",
   "provider.settings.voice": "Spraak",
   "provider.settings.voiceAudio": "Spraak als audio sturen",

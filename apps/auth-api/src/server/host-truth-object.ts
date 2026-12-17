@@ -78,6 +78,11 @@ export type HostTruthSessionAnswer =
   | { state: "unsynced" | "stale" | "deleted" | "missing" | "closed" | "inactive" }
   | { state: "valid"; bookmark: string | null; session: HostTruthTicketSession };
 
+export interface HostTruthHostSessionsAnswer {
+  host: HostTruthAnswer;
+  sessions: HostTruthSessionAnswer[];
+}
+
 export type HostTruthStartAnswer =
   | { state: "unsynced" | "stale" | "deleted" | "inactive" }
   | {
@@ -552,6 +557,13 @@ export class HostTruthTables {
         auth_epoch: answer.host.auth_epoch,
         signal_home: answer.host.signal_home,
       },
+    };
+  }
+
+  readHostSessions(sessionIds: readonly string[], now: number): HostTruthHostSessionsAnswer {
+    return {
+      host: this.read(),
+      sessions: sessionIds.map((sessionId) => this.readSession(sessionId, now)),
     };
   }
 

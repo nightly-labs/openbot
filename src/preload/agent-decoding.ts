@@ -36,6 +36,7 @@ import {
   isProviderAccountStatus,
   isRoutine,
   isRoutineCalendar,
+  isRoutineCalendarWorkflow,
   isRoutineFeed,
   isRoutineRun,
   isRuntimePrompt,
@@ -72,6 +73,10 @@ export const decodePendingPrompts = guardedListDecoder(isRuntimePrompt, "pending
 export const decodeAutomationRunCommand = guardedDecoder(isString, "run command response");
 export const decodeSideQuestionAnswer = guardedDecoder(isString, "side question answer");
 export const decodeRoutineCalendar = guardedDecoder(isRoutineCalendar, "routine calendar response");
+export const decodeRoutineCalendarWorkflows = guardedListDecoder(
+  isRoutineCalendarWorkflow,
+  "routine calendar workflows response",
+);
 export const decodeRoutineFeed = guardedDecoder(isRoutineFeed, "routine feed response");
 
 export function decodeProviderApiKeyState(value: unknown): ProviderApiKeyState {

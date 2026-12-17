@@ -26,6 +26,7 @@ import {
   type EmailTemplateStyle,
   type EmailThreadSummary,
   emailDraftsFolder,
+  emailReplyRecipient,
   isEmailAddress,
   isEmailDomain,
 } from "@openbot/contracts/ipc";
@@ -43,6 +44,8 @@ export const EMAIL_FILTERS = ["all", "unread", "attachments"] as const;
 export type EmailFilter = (typeof EMAIL_FILTERS)[number];
 
 export type EmailListItem = EmailThreadSummary & { key: string };
+
+export type EmailLinkForm = "web" | "app";
 
 export type EmailSenderMatch = { address: string } | { domain: string };
 
@@ -80,6 +83,7 @@ export interface EmailDraftContent {
   from: string;
   to: string[];
   cc: string[];
+  bcc?: string[];
   subject: string;
   text: string;
   replyTo: EmailMessageRef | null;
@@ -125,6 +129,7 @@ export interface EmailModel {
   archive(key: string): void;
   fileSender(accountId: string, address: string, folderPath: string | null): void;
   readonly canUseDomainRules: boolean;
+  readonly canUseBcc: boolean;
   setRule(accountId: string, match: EmailSenderMatch, folderPath: string | null): Promise<boolean>;
   createFolder(accountId: string, parentPath: string | null, name: string): Promise<string | null>;
   renameFolder(accountId: string, path: string, name: string): void;
@@ -154,6 +159,8 @@ export interface EmailModel {
   addFiles(files: readonly File[]): Promise<DraftAttachment[] | null>;
   discardFiles(ids: readonly string[]): void;
   openUrl(url: string): void;
+  readonly canLink: boolean;
+  copyLink(item: EmailListItem, form: EmailLinkForm): void;
 }
 
 export const EMAIL_KEYS = {
@@ -290,16 +297,93 @@ export function snippetOf(text: string): string {
     .replace(/\s+/gu, " ");
 }
 
-export function addressList(text: string): string[] {
-  return text
-    .split(",")
-    .map((part) => part.trim())
-    .filter(Boolean);
+const RECIPIENT_SEPARATORS = new Set([",", ";", "\n", "\r", "\t"]);
+
+function splitRecipients(text: string): { text: string; comma: boolean }[] {
+  const parts: { text: string; comma: boolean }[] = [];
+  let part = "";
+  let quoted = false;
+  let angled = false;
+  for (const char of text) {
+    if (char === '"' && !angled) quoted = !quoted;
+    else if (char === "<" && !quoted) angled = true;
+    else if (char === ">" && !quoted) angled = false;
+    if (!quoted && !angled && RECIPIENT_SEPARATORS.has(char)) {
+      parts.push({ text: part, comma: char === "," });
+      part = "";
+    } else part += char;
+  }
+  parts.push({ text: part, comma: false });
+  return parts;
 }
 
-export function isAddressList(text: string): boolean {
-  const parts = addressList(text);
-  return parts.length > 0 && parts.every((part) => isEmailAddress(part));
+function isNameBeforeAngled(part: { text: string; comma: boolean }, next: string | undefined): boolean {
+  return part.comma && part.text.trim() !== "" && !part.text.includes("@") && next?.includes("<") === true;
+}
+
+function recipientParts(text: string): string[] {
+  const split = splitRecipients(text);
+  const parts: string[] = [];
+  let name = "";
+  for (const [index, part] of split.entries()) {
+    if (isNameBeforeAngled(part, split[index + 1]?.text)) name += `${part.text},`;
+    else {
+      parts.push(name + part.text);
+      name = "";
+    }
+  }
+  return parts;
+}
+
+function mailtoAddress(value: string): string {
+  const address = value.replace(/^mailto:/iu, "").split("?")[0] ?? "";
+  try {
+    return decodeURIComponent(address);
+  } catch {
+    return address;
+  }
+}
+
+function bareRecipient(token: string): string {
+  const trimmed = token.trim();
+  const angled = (/<([^<>]*)>/u.exec(trimmed)?.[1] ?? trimmed).trim();
+  const address = /^mailto:/iu.test(angled) ? mailtoAddress(angled) : angled;
+  return address.replace(/^["']+|["']+$/gu, "").trim();
+}
+
+function recipientsOfPart(part: string): string[] {
+  const trimmed = part.trim();
+  if (trimmed === "") return [];
+  if (/<[^<>]*>/u.test(trimmed)) return [bareRecipient(trimmed)];
+  const words = trimmed.split(/\s+/u).map(bareRecipient).filter(Boolean);
+  const addressWords = words.filter((word) => word.includes("@"));
+  return addressWords.length === 0 ? [bareRecipient(trimmed)] : addressWords;
+}
+
+export function recipientsIn(text: string): string[] {
+  return recipientParts(text).flatMap(recipientsOfPart);
+}
+
+export function typedRecipients(text: string): { done: string[]; rest: string } {
+  const parts = recipientParts(text);
+  const rest = parts.pop() ?? "";
+  const done = parts.flatMap(recipientsOfPart);
+  const word = bareRecipient(rest);
+  if (/\s$/u.test(rest) && !rest.includes("<") && !rest.includes('"') && isEmailAddress(word))
+    return { done: [...done, word], rest: "" };
+  return { done, rest };
+}
+
+export function withRecipients(list: readonly string[], added: readonly string[]): string[] {
+  const seen = new Set(list.map((address) => address.toLowerCase()));
+  const next = [...list];
+  for (const address of added) {
+    const key = address.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    next.push(address);
+  }
+  return next;
 }
 
 export function recipientCount(lists: readonly (readonly string[])[]): number {
@@ -574,6 +658,19 @@ export function bodyBeforeSignature(text: string): string {
   return delimiter === -1 ? text : lines.slice(0, delimiter).join("\n");
 }
 
+export function restoredDraftText(restored: string, newer: string): string {
+  const newerBody = bodyBeforeSignature(newer).trim();
+  if (newerBody === "") return restored;
+  const restoredBody = bodyBeforeSignature(restored).trimEnd();
+  if (restoredBody.trim() === "" || restoredBody.trim() === newerBody) return newer;
+  return `${restoredBody}\n\n${newer.trimStart()}`;
+}
+
+export function restoredDraftList<T>(restored: readonly T[], newer: readonly T[], id: (item: T) => string): T[] {
+  const seen = new Set(restored.map(id));
+  return [...restored, ...newer.filter((item) => !seen.has(id(item)))];
+}
+
 export interface EmailChosenTemplate {
   key: string;
   style: EmailTemplateStyle;
@@ -639,7 +736,7 @@ export function replyTarget(item: EmailListItem, messages: readonly EmailMessage
   const incoming = [...messages].reverse().find((message) => !message.outgoing);
   const last = messages.at(-1);
   return {
-    to: incoming?.from ?? item.from,
+    to: incoming ? emailReplyRecipient(incoming) : item.from,
     subject: replySubject(last?.subject ?? item.subject),
     replyTo: last?.ref ?? item.refs.at(-1) ?? null,
   };

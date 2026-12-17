@@ -162,7 +162,7 @@ const decide = (text, model) => {
     const run = nextRun(mode);
     if (mode === "channel-narration-only" || mode === "channel-narration-after-step") return { kind: "narration", mode, after: true, only: mode === "channel-narration-only", calls: [], empty: false, reply: "" };
     if (mode === "late-quiet" || mode === "late-user" || mode === "thread-ack-quiet") return { kind: "result", mode, calls: [{ tool: "routine_no_update", arguments: {} }], empty: true, reply: "" };
-    const empty = (mode === "empty-until-note" && !text.includes(EMPTY_NOTE)) || mode === "empty-always" || mode === "pending-empty" || mode === "repeat-new" || (mode === "repeat" && run > 1) || mode === "thread-empty-always" || mode === "chat-empty-always" || mode === "channel-empty-always" || ((mode === "empty-once" || mode === "thread-empty-once" || mode === "chat-empty-once" || mode === "channel-empty-once") && run === 1) || (mode === "empty-on-primary" && model === PRIMARY) || (mode === "restart-replay" && run > 1);
+    const empty = (mode === "empty-until-note" && !text.includes(EMPTY_NOTE)) || mode === "empty-always" || mode === "pending-empty" || mode === "repeat-new" || (mode === "repeat" && run > 1) || mode === "thread-empty-always" || mode === "chat-empty-always" || mode === "channel-empty-always" || ((mode === "empty-once" || mode === "thread-empty-once" || mode === "chat-empty-once" || mode === "channel-empty-once") && run === 1) || ((mode === "empty-on-primary" || mode === "channel-retry-backup") && model === PRIMARY) || (mode === "restart-replay" && run > 1);
     return { kind: "result", mode, calls: [], empty, crash: mode === "restart-replay" && run === 1, reply: "Team done." };
   }
   const named = /<<CALLS([\\s\\S]*?)CALLS>>/.exec(text);
@@ -586,6 +586,11 @@ async function askInChannel(leadId: string, mode: string) {
       person,
     ),
   );
+  if (mode === "channel-retry-backup") {
+    await runCauseEffect(
+      agents.channels.command({ type: "set-retry", channelId, rule: "backup", operationId: randomUUID() }, person),
+    );
+  }
   await runCauseEffect(
     agents.channels.command(
       {
@@ -600,6 +605,22 @@ async function askInChannel(leadId: string, mode: string) {
       person,
     ),
   );
+  if (mode === "channel-retry-backup") {
+    for (const attempt of [1, 2, 3]) {
+      const current = await waitFor("a scheduled channel retry", () =>
+        agents.channels.store
+          .tasks(channelId)
+          .find((item) => item.retry?.attempt === attempt && item.retry.at !== null),
+      );
+      if (attempt === 1) continue;
+      await runCauseEffect(
+        agents.channels.command(
+          { type: "retry-now", channelId, taskId: current.id, revision: current.revision, operationId: randomUUID() },
+          person,
+        ),
+      );
+    }
+  }
   const task = await waitFor(`the ${mode} channel task to end`, () =>
     agents.channels.store
       .tasks(channelId)
@@ -1356,6 +1377,30 @@ try {
     assert.equal(outcome.turns.length, 2, `The task runs again only once: ${JSON.stringify(outcome)}`);
     assert.equal(outcome.state, "failed");
     assert.equal(outcome.error, CHANNEL_NO_ANSWER);
+    return outcome;
+  });
+
+  await check("an opted-in channel retries an empty turn three times before switching to the backup", async () => {
+    const worker = await createAgent("Retry agent");
+    await runCauseEffect(
+      agents.updateAgent({
+        agentId: worker.id,
+        backupModels: {
+          automatic: true,
+          order: [
+            { provider: "codex", model: PRIMARY },
+            { provider: "codex", model: BACKUP },
+          ],
+        },
+      }),
+    );
+    const outcome = await askInChannel(worker.id, "channel-retry-backup");
+    assert.deepEqual(
+      outcome.turns.map((turn) => turn.model),
+      [PRIMARY, PRIMARY, PRIMARY, PRIMARY, BACKUP],
+    );
+    assert.equal(outcome.state, "completed");
+    assert.equal(outcome.reply, "Team done.");
     return outcome;
   });
 

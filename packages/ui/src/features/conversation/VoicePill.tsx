@@ -479,6 +479,7 @@ function TalkPad(props: {
       onKeyUp={(event: KeyboardEvent) => {
         if (event.key === "Enter") props.onEnd();
       }}
+      onBlur={() => props.onEnd()}
     >
       <span class="voice-pill-talk-face" ref={props.faceRef}>
         <span class="voice-pill-talk-row">

@@ -4,6 +4,7 @@ import { createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
 import { analyticsLinked, setAnalyticsLinked } from "./analytics";
 import { removeAllowedSite, setSharingEnabled, siteName, useAllowedSites, useSharingEnabled } from "./BrowserSharing";
 import { readSession } from "./extension-storage";
+import { iconAnimations, setIconAnimations } from "./icon-animations";
 
 interface SettingsScreenProps {
   canShare: boolean;
@@ -35,6 +36,14 @@ export function SettingsScreen(props: SettingsScreenProps) {
       </header>
       <div class="ext-form-body">
         <div class="ext-settings-rows">
+          <div class="ext-settings-row">
+            <SwitchField
+              checked={iconAnimations()}
+              onChange={setIconAnimations}
+              label={t("settings.iconAnimations.title")}
+              description={t("settings.iconAnimations.description")}
+            />
+          </div>
           <Show when={linked() !== null}>
             <div class="ext-settings-row">
               <SwitchField

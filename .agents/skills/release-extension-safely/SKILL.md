@@ -233,7 +233,7 @@ To check a zip without the store, run the workflow on a branch with no inputs, o
 
 The workflow uploads the zip with `archive: false`, so `gh run download` unpacks it into a folder
 named like the zip. To get the zip itself, run
-`gh api repos/nightly-labs/openbot/actions/artifacts/<artifact-id>/zip > openbot-extension.zip`.
+`gh api repos/openbot-hub/openbot/actions/artifacts/<artifact-id>/zip > openbot-extension.zip`.
 
 ## Step 4 — report and hand off
 

@@ -5,6 +5,7 @@ import { type AgentMemoryOrigin, MEMORY_SITE_MAX_LENGTH, type MemoryEntry } from
 import { type DynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { databaseRow, databaseRows, requiredStringColumn } from "./database/database-rows";
+import { cachedStatement } from "./database/statement-cache";
 import type { OpenBotDatabase } from "./openbot-database";
 
 export interface MemoryTables {
@@ -48,35 +49,34 @@ export class MemoryStore {
 
   list(ownerId: string): MemoryEntry[] {
     return databaseRows(
-      this.database.connection
-        .prepare(
-          `SELECT ${this.#columns}
+      cachedStatement(
+        this.database.connection,
+        `SELECT ${this.#columns}
            FROM ${this.tables.table}
            WHERE ${this.tables.ownerColumn} = ?
            ORDER BY updated_at DESC, memory_id`,
-        )
-        .all(ownerId),
+      ).all(ownerId),
     ).map(memoryFromRow);
   }
 
   get(ownerId: string, memoryId: string): MemoryEntry | null {
     const row = databaseRow(
-      this.database.connection
-        .prepare(
-          `SELECT ${this.#columns}
+      cachedStatement(
+        this.database.connection,
+        `SELECT ${this.#columns}
            FROM ${this.tables.table}
            WHERE ${this.tables.ownerColumn} = ? AND memory_id = ?`,
-        )
-        .get(ownerId, memoryId),
+      ).get(ownerId, memoryId),
     );
     return row ? memoryFromRow(row) : null;
   }
 
   count(ownerId: string): number {
     const row = databaseRow(
-      this.database.connection
-        .prepare(`SELECT COUNT(*) AS count FROM ${this.tables.table} WHERE ${this.tables.ownerColumn} = ?`)
-        .get(ownerId),
+      cachedStatement(
+        this.database.connection,
+        `SELECT COUNT(*) AS count FROM ${this.tables.table} WHERE ${this.tables.ownerColumn} = ?`,
+      ).get(ownerId),
     );
     return Number(row?.count ?? 0);
   }
@@ -168,7 +168,7 @@ export class MemoryStore {
   protected save(ownerId: string, input: SaveMemoryInput): MemoryEntry {
     const text = validateMemoryText(input.text);
     const normalizedText = normalizeMemoryText(text);
-    const duplicate = this.#findByNormalizedText(ownerId, normalizedText);
+    const duplicate = this.findByNormalizedText(ownerId, normalizedText);
     if (duplicate && duplicate.id !== input.memoryId) {
       if (input.memoryId) this.delete(ownerId, input.memoryId);
       if (this.tables.siteColumn && input.site !== undefined && (input.site ?? undefined) !== duplicate.site)
@@ -215,7 +215,8 @@ export class MemoryStore {
         },
       ],
       (db, sequences) => {
-        db.prepare(
+        cachedStatement(
+          db,
           `INSERT INTO ${table} (
              memory_id, ${ownerColumn}, text, normalized_text, origin, source_turn_id,
              created_at, updated_at, last_event_sequence${siteColumn ? ", site" : ""}
@@ -245,15 +246,14 @@ export class MemoryStore {
     return memory;
   }
 
-  #findByNormalizedText(ownerId: string, normalizedText: string): MemoryEntry | null {
+  protected findByNormalizedText(ownerId: string, normalizedText: string): MemoryEntry | null {
     const row = databaseRow(
-      this.database.connection
-        .prepare(
-          `SELECT ${this.#columns}
+      cachedStatement(
+        this.database.connection,
+        `SELECT ${this.#columns}
            FROM ${this.tables.table}
            WHERE ${this.tables.ownerColumn} = ? AND normalized_text = ?`,
-        )
-        .get(ownerId, normalizedText),
+      ).get(ownerId, normalizedText),
     );
     return row ? memoryFromRow(row) : null;
   }
@@ -315,7 +315,7 @@ export function normalizeMemoryText(value: string): string {
   return value;
 }
 
-function memoryFromRow(row: DynamicRecord): MemoryEntry {
+export function memoryFromRow(row: DynamicRecord): MemoryEntry {
   const origin = requiredStringColumn(row, "origin");
   if (origin !== "automatic" && origin !== "manual") throw new Error("Invalid memory origin.");
   const sourceTurnId = row.source_turn_id;

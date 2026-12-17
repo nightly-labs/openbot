@@ -19,7 +19,7 @@ import {
   onSettled,
   untrack,
 } from "solid-js";
-import { matchesShortcut } from "../../keyboard-shortcut-preference";
+import { createShortcut } from "../../keyboard-shortcut-preference";
 import { useNavigation } from "../../navigation";
 import { createSimpleContext } from "../../simple-context";
 import { useAuth } from "../account/account-context";
@@ -98,7 +98,7 @@ const ServerScope = createSimpleContext({
       reconcileActiveServerPins,
       syncActiveServerPins,
     } = useSidebar();
-    const { globalSearchOpen, setGlobalSearchVisibility, selectAgent, openAgentMessage } = useNavigation();
+    const { setGlobalSearchVisibility, selectAgent, openAgentMessage } = useNavigation();
     const { conversations, clearRecentReplies, requestConversationRead, applyConversationReads, isAgentChatOpen } =
       useConversation();
 
@@ -333,21 +333,12 @@ const ServerScope = createSimpleContext({
         });
     }
 
+    createShortcut("globalSearch", () => setGlobalSearchVisibility(true), {
+      enabled: () =>
+        Boolean(selectedServer()) && centralAuth().status === "signed_in" && setupState()?.completed === true,
+    });
+
     onSettled(() => {
-      const handleGlobalSearchShortcut = (event: KeyboardEvent) => {
-        if (
-          !selectedServer() ||
-          !matchesShortcut(event, "globalSearch") ||
-          centralAuth().status !== "signed_in" ||
-          setupState()?.completed !== true
-        ) {
-          return;
-        }
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        setGlobalSearchVisibility(!globalSearchOpen());
-      };
-      window.addEventListener("keydown", handleGlobalSearchShortcut);
       const handleWindowFocus = () => {
         flush(() => {
           clearRecentReplies();
@@ -372,7 +363,6 @@ const ServerScope = createSimpleContext({
       return () => {
         loadGeneration += 1;
         recovery.dispose();
-        window.removeEventListener("keydown", handleGlobalSearchShortcut);
         window.removeEventListener("focus", handleWindowFocus);
         window.removeEventListener("online", handleNetworkRestored);
       };

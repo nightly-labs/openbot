@@ -27,6 +27,8 @@ export const messages = defineMessages("settings", {
   "settings.backgroundBlur.description": "Blur behind menus and dialogs. It starts off on a computer with no GPU.",
   "settings.movingFaces.title": "Moving agent faces",
   "settings.movingFaces.description": "Agent faces blink and move. They start still on a computer with no GPU.",
+  "settings.iconAnimations.title": "Icon animations",
+  "settings.iconAnimations.description": "Icons bounce when you point to a control.",
   "settings.startupAnimation.title": "Startup animation",
   "settings.startupAnimation.description": "Show the agent animation while OpenBot opens.",
   "settings.logoColor.title": "Logo color",
@@ -95,6 +97,8 @@ export const messages = defineMessages("settings", {
   "settings.keepRunning.description": "Keep active tasks running after you close the window.",
   "settings.menuBar.title": "Show OpenBot in the menu bar",
   "settings.menuBar.description": "Ask about the screen or open OpenBot from the menu bar.",
+  "settings.showInDock.title": "Show OpenBot in the Dock",
+  "settings.showInDock.description": "When this is off, the Dock icon shows only while an OpenBot window is open.",
   "settings.keepAwake.title": "Keep this computer awake",
   "settings.keepAwake.description":
     "Routines run on time while the computer is connected to power. The display can still turn off.",
@@ -396,6 +400,13 @@ export const messages = defineMessages("settings", {
     "On: usage and reliability metadata goes to OpenBot’s self-hosted analytics with your account ID and email, with the websites that you and your agents visit, tool use and a daily summary of your setup. Off: only basic usage, such as turns and token counts, goes with a random install ID. Chats, files and prompts are never sent.",
   "settings.analytics.webDescription":
     "On: usage and reliability metadata goes to OpenBot’s self-hosted analytics with your account ID and email. Off: the same metadata goes with a random install ID only. Chats, files and prompts are never sent. This setting applies to this browser.",
+  "settings.telemetryOff.title": "Turn off all telemetry",
+  "settings.telemetryOff.description":
+    "No usage data or error reports go from this app or from the server on this computer. OpenBot deletes the random install ID.",
+  "settings.telemetryOff.confirmTitle": "Turn off all telemetry?",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot stops all usage data and error reports from this app and from the server on this computer. When something fails, we cannot see it, so we can fix it less quickly.",
+  "settings.telemetryOff.confirm": "Turn off",
   "settings.tab.general.title": "General",
   "settings.tab.general.description": "Choose how chats work and what OpenBot shares.",
   "settings.tab.agents.title": "Agents",
@@ -652,6 +663,7 @@ export const messages = defineMessages("settings", {
   "settings.profile.sessions.kind.hostedServer": "Hosted server",
   "settings.profile.sessions.hostedServerNote":
     "Disconnect signs the server out. Restart the server to sign it in again.",
+  "settings.profile.sessions.hostedServerPoolNote": "This server stays signed in. To delete it, open Billing.",
   "settings.profile.sessions.details": "{kind} · Signed in {signedIn} · Last active {lastActive}",
   "settings.profile.sessions.disconnectLabel": "Disconnect {name} session from {signedIn}",
   "settings.profile.sessions.loadFailed": "Could not load account sessions. Please try again.",
@@ -861,6 +873,7 @@ export const messages = defineMessages("settings", {
   "settings.voice.speech.model.xai.description":
     "Sends the reply text to xAI. Uses your own API key, and xAI bills each use.",
   "settings.voice.speech.serverSpeaks": "Your voice server reads replies aloud now.",
+  "settings.voice.speech.serverVoice": "Your voice server makes spoken replies.",
   "settings.voice.speech.section": "Spoken replies",
   "settings.voice.speech.model.description": "Reads replies aloud on this computer, in 31 languages.",
   "settings.voice.speech.readReplies.title": "Read replies aloud",
@@ -911,6 +924,7 @@ export const messages = defineMessages("settings", {
   "settings.shortcuts.command.showShortcuts": "Show keyboard shortcuts",
   "settings.shortcuts.command.openSettings": "Open settings",
   "settings.shortcuts.command.stopAllAgents": "Stop all agents",
+  "settings.shortcuts.command.switchAgent": "Switch agent",
   "settings.shortcuts.command.switchServer": "Switch server",
   "settings.shortcuts.command.zoom": "Zoom",
   "settings.shortcuts.refused.invalid": "Add a modifier key",
@@ -989,10 +1003,13 @@ export const messages = defineMessages("settings", {
     "Slower. 30 languages, also Chinese mixed with English. Finds the spoken language itself.",
   "settings.voice.model.senseVoice.description": "Fast. Chinese, Cantonese, Japanese, Korean and English.",
   "settings.voice.model.zipformerThai.description": "Fast. Thai only. A small download.",
+  "settings.voice.model.lomasubOpen.description": "Fewer errors than Zipformer Thai. Thai only. Slower.",
   "settings.voice.language.findsItself":
     "This model finds the spoken language itself. To set a language, use Whisper, Cohere or ElevenLabs.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai recognizes Thai only. To set a language, use Whisper, Cohere or ElevenLabs.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open recognizes Thai only. To set a language, use Whisper, Cohere or ElevenLabs.",
   "settings.voice.languages.title": "Preferred languages",
   "settings.voice.languages.description": "Models that know these languages well show first, as suggested.",
   "settings.voice.languages.edit": "Edit preferred languages",

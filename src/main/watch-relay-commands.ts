@@ -45,6 +45,7 @@ export const WATCH_READ_OPTIONS = {
   excludeRoutineQuietAnswers: false,
   excludeSettingLinks: false,
   excludeDashboardPageEvents: true,
+  excludeCustomWidgetEvents: true,
 };
 
 export interface WatchRelayTeamApi {

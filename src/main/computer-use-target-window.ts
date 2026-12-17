@@ -1,5 +1,6 @@
+import type { ComputerUseCursorPoint } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
-import type { Point, Rectangle } from "electron";
+import type { Rectangle } from "electron";
 import type { ComputerUseAgentSession, ObservedAction, ObservedPointer } from "./cua-driver-action-tap";
 import { HIGHLIGHT_OWNER_SHORT_ID } from "./cua-driver-daemon-client";
 
@@ -66,7 +67,7 @@ export interface TargetChoice {
 export interface AgentHighlight {
   agentId: string;
   target: ComputerUseHighlightTarget;
-  pointer: Point | null;
+  pointer: ComputerUseCursorPoint | null;
 }
 
 export interface TargetsChoice {
@@ -98,16 +99,19 @@ function windowView(
   return { all, plain, visible, candidates: workableWindows(visible, ownPid) };
 }
 
-export function pointerOnDesktop(pointer: ObservedPointer, windows: unknown): Point | null {
+const MOVE_ONLY_TOOLS = new Set(["move_cursor", "scroll"]);
+
+export function pointerOnDesktop(pointer: ObservedPointer, windows: unknown): ComputerUseCursorPoint | null {
   return pointerIn(pointer, readWindows(windows));
 }
 
-function pointerIn(pointer: ObservedPointer, windows: readonly DriverWindow[]): Point | null {
-  if (pointer.windowId === null || pointer.screenshotWidth === null) return { x: pointer.x, y: pointer.y };
+function pointerIn(pointer: ObservedPointer, windows: readonly DriverWindow[]): ComputerUseCursorPoint | null {
+  const press = MOVE_ONLY_TOOLS.has(pointer.tool) ? {} : { pressedAt: pointer.at };
+  if (pointer.windowId === null || pointer.screenshotWidth === null) return { x: pointer.x, y: pointer.y, ...press };
   const window = windows.find((entry) => entry.windowId === pointer.windowId);
   if (!window) return null;
   const scale = window.bounds.width / pointer.screenshotWidth;
-  return { x: window.bounds.x + pointer.x * scale, y: window.bounds.y + pointer.y * scale };
+  return { x: window.bounds.x + pointer.x * scale, y: window.bounds.y + pointer.y * scale, ...press };
 }
 
 export function chooseTarget({

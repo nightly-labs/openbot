@@ -32,6 +32,7 @@ import {
   marketplacePlugins,
   marketplacePluginsForServer,
 } from "./features/settings/marketplace-plugin-source";
+import { matchesShortcut } from "./keyboard-shortcut-preference";
 import {
   AgentTemplateInstall,
   GlobalSearch,
@@ -193,6 +194,7 @@ export function MarketplaceOverlay(props: {
           pluginHostView={pluginHostView()}
           pluginAccounts={serverSupportsCapability(props.server, "mcp-accounts-v1")}
           pluginAccess={serverCanAdminister(props.server, "mcp-access-v1")}
+          t3CodeFind={serverCanAdminister(props.server, "t3-code-v1")}
           onRunPluginPrompt={
             composerFree()
               ? (agentId, prompt) =>
@@ -270,7 +272,7 @@ export function GlobalSearchOverlay(props: ComponentProps<typeof GlobalSearch>) 
   return (
     <Show when={props.open}>
       <Loading>
-        <GlobalSearch open={true} {...search} />
+        <GlobalSearch open={true} {...search} isToggleShortcut={(event) => matchesShortcut(event, "globalSearch")} />
       </Loading>
     </Show>
   );

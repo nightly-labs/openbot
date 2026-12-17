@@ -43,7 +43,7 @@ index 5000f2871ccda16662437b482ecb25609fa1fd2f..13093280d271cd2ae4e1aa98f8892b1f
  //#endregion
  //#region src/button/index.tsx
 diff --git a/dist/combobox-base/BFUCtj_r.jsx b/dist/combobox-base/BFUCtj_r.jsx
-index b07ca00acb0bac67977b00a8d747032ef016105c..051897ba34d6e85c5982fd33abc8f8470132c11a 100644
+index b07ca00acb0bac67977b00a8d747032ef016105c..0aaec7773b279ae386fdd0453cf79428a8308ae8 100644
 --- a/dist/combobox-base/BFUCtj_r.jsx
 +++ b/dist/combobox-base/BFUCtj_r.jsx
 @@ -14,7 +14,7 @@ import { n as listbox_exports } from "../listbox/BNC6ufaz.jsx";
@@ -55,6 +55,15 @@ index b07ca00acb0bac67977b00a8d747032ef016105c..051897ba34d6e85c5982fd33abc8f847
  import { createPresence } from "@solid-primitives/presence";
  import { Portal } from "@solidjs/web";
  import { access } from "@solid-primitives/utils";
+@@ -122,7 +122,7 @@ function ComboboxInput(props) {
+ 	};
+ 	const onKeyDown = (e) => {
+ 		callHandler(e, mergedProps.onKeyDown);
+-		if (formControlContext.isReadOnly() || isDisabled()) return;
++		if (e.isComposing || e.keyCode === 229 || e.key === "Process" || formControlContext.isReadOnly() || isDisabled()) return;
+ 		if (context.isOpen()) callHandler(e, context.onInputKeyDown);
+ 		switch (e.key) {
+ 			case "Enter":
 @@ -502,7 +502,7 @@ function ComboboxBase(props) {
  		return mergedProps.sectionComponent?.({ section });
  	};
@@ -74,7 +83,7 @@ index b07ca00acb0bac67977b00a8d747032ef016105c..051897ba34d6e85c5982fd33abc8f847
  	});
  	const dataset = createMemo(() => ({
 diff --git a/dist/combobox-base/pqkzvj0_.js b/dist/combobox-base/pqkzvj0_.js
-index 839d79ad6ae08342ddca0b8bf2782f81e77fb66c..652237085ecf7f9bb340d27d811c0ed78354b6a0 100644
+index 839d79ad6ae08342ddca0b8bf2782f81e77fb66c..8c4e449aa136a400c55e729414633b784fa272aa 100644
 --- a/dist/combobox-base/pqkzvj0_.js
 +++ b/dist/combobox-base/pqkzvj0_.js
 @@ -15,7 +15,7 @@ import { t as HiddenSelectBase } from "../hidden-select-base/DZDStUWy.js";
@@ -86,6 +95,15 @@ index 839d79ad6ae08342ddca0b8bf2782f81e77fb66c..652237085ecf7f9bb340d27d811c0ed7
  import { createPresence } from "@solid-primitives/presence";
  import { access } from "@solid-primitives/utils";
  import { callHandler } from "@kobalte/utils";
+@@ -140,7 +140,7 @@ function ComboboxInput(props) {
+ 	};
+ 	const onKeyDown = (e) => {
+ 		callHandler(e, mergedProps.onKeyDown);
+-		if (formControlContext.isReadOnly() || isDisabled()) return;
++		if (e.isComposing || e.keyCode === 229 || e.key === "Process" || formControlContext.isReadOnly() || isDisabled()) return;
+ 		if (context.isOpen()) callHandler(e, context.onInputKeyDown);
+ 		switch (e.key) {
+ 			case "Enter":
 @@ -639,7 +639,7 @@ function ComboboxBase(props) {
  		return mergedProps.sectionComponent?.({ section });
  	};
@@ -429,7 +447,7 @@ index 459d60819480f18a86c3b292291761620c37ffad..fd2ce6d7b83458dbfb195b4fb21bf198
  	return {
  		isSelected,
 diff --git a/dist/dismissable-layer/DXLD03yU.js b/dist/dismissable-layer/DXLD03yU.js
-index fde40e74ee904abceeb2c1daa3ce86f8dd9e38c8..aaf0fbe3a0798d74fa531c253194789c08e6dc48 100644
+index fde40e74ee904abceeb2c1daa3ce86f8dd9e38c8..f5ce59d0f4f6db8c8bb6dc1d037e9618a500a51d 100644
 --- a/dist/dismissable-layer/DXLD03yU.js
 +++ b/dist/dismissable-layer/DXLD03yU.js
 @@ -1,6 +1,6 @@
@@ -440,7 +458,15 @@ index fde40e74ee904abceeb2c1daa3ce86f8dd9e38c8..aaf0fbe3a0798d74fa531c253194789c
  import { interactOutside } from "@solid-primitives/interaction";
  import { createShortcut } from "@solid-primitives/keyboard";
  //#region src/dismissable-layer/dismissable-layer-context.tsx
-@@ -54,22 +54,27 @@ function DismissableLayer(props) {
+@@ -47,29 +47,34 @@ function DismissableLayer(props) {
+ 		onFocusOutside
+ 	});
+ 	createShortcut(["Escape"], (e) => {
+-		if (!e || !ref$1() || !layerStack.isTopMostLayer(ref$1())) return;
++		if (!e || e.isComposing || e.keyCode === 229 || !ref$1() || !layerStack.isTopMostLayer(ref$1())) return;
+ 		props.onEscapeKeyDown?.(e);
+ 		if (!e.defaultPrevented && props.onDismiss) {
+ 			e.preventDefault();
  			props.onDismiss();
  		}
  	}, { preventDefault: false });
@@ -479,7 +505,7 @@ index fde40e74ee904abceeb2c1daa3ce86f8dd9e38c8..aaf0fbe3a0798d74fa531c253194789c
  	});
  	createEffect(() => ({
 diff --git a/dist/dismissable-layer/RyRdwdaj.jsx b/dist/dismissable-layer/RyRdwdaj.jsx
-index 725bd171d1c95781d497718917d1dc3ebd363276..1936ec61704ce9b8aecdddbea6e7cd9f26952c65 100644
+index 725bd171d1c95781d497718917d1dc3ebd363276..74cbce5385e62e9ec2f1c85b37bd8290d50d1862 100644
 --- a/dist/dismissable-layer/RyRdwdaj.jsx
 +++ b/dist/dismissable-layer/RyRdwdaj.jsx
 @@ -1,5 +1,5 @@
@@ -489,7 +515,15 @@ index 725bd171d1c95781d497718917d1dc3ebd363276..1936ec61704ce9b8aecdddbea6e7cd9f
  import { interactOutside } from "@solid-primitives/interaction";
  import { createShortcut } from "@solid-primitives/keyboard";
  //#region src/dismissable-layer/dismissable-layer-context.tsx
-@@ -52,22 +52,27 @@ function DismissableLayer(props) {
+@@ -45,29 +45,34 @@ function DismissableLayer(props) {
+ 		onFocusOutside
+ 	});
+ 	createShortcut(["Escape"], (e) => {
+-		if (!e || !ref() || !layerStack.isTopMostLayer(ref())) return;
++		if (!e || e.isComposing || e.keyCode === 229 || !ref() || !layerStack.isTopMostLayer(ref())) return;
+ 		props.onEscapeKeyDown?.(e);
+ 		if (!e.defaultPrevented && props.onDismiss) {
+ 			e.preventDefault();
  			props.onDismiss();
  		}
  	}, { preventDefault: false });
@@ -606,8 +640,20 @@ index 52f73307c4ea3f22ea36f3ab05379730b2e116bd..862a2d44793ee509e75cd24d3270609f
  			bubbles: true,
  			cancelable: true
  		}));
+diff --git a/dist/index/BQnkAZma.d.ts b/dist/index/BQnkAZma.d.ts
+index cda5ec4233ce017b026e3d0ab1f96854d6d10ef9..a8ee99b8b89a0d97c20bb1a752a328552b9fcf1f 100644
+--- a/dist/index/BQnkAZma.d.ts
++++ b/dist/index/BQnkAZma.d.ts
+@@ -374,6 +374,7 @@ interface MenuSubTriggerOptions {
+   textValue?: string;
+   /** Whether the sub menu trigger is disabled. */
+   disabled?: boolean;
++  onSelect?: () => void;
+ }
+ interface MenuSubTriggerCommonProps<T extends HTMLElement = HTMLElement> {
+   id: string;
 diff --git a/dist/menu-sub-trigger/CUZ7UcrE.js b/dist/menu-sub-trigger/CUZ7UcrE.js
-index 2304a4c0cedafe7d0b501e14a6097c19cc1de6ab..39dc1e4b2954c1fa2d1fdc0b2f0232cf3dfc22ab 100644
+index 2304a4c0cedafe7d0b501e14a6097c19cc1de6ab..f8bd2afe1c58928eee6e60233ae4d0d339c8e559 100644
 --- a/dist/menu-sub-trigger/CUZ7UcrE.js
 +++ b/dist/menu-sub-trigger/CUZ7UcrE.js
 @@ -127,9 +127,9 @@ function Menu(props) {
@@ -633,7 +679,46 @@ index 2304a4c0cedafe7d0b501e14a6097c19cc1de6ab..39dc1e4b2954c1fa2d1fdc0b2f0232cf
  	});
  	const handleClick = () => {
  		if (optionalMenubarContext !== void 0) {
-@@ -1187,7 +1187,7 @@ function MenuSubTrigger(props) {
+@@ -1079,7 +1079,7 @@ function MenuSubTrigger(props) {
+ 	const rootContext = useMenuRootContext();
+ 	const context = useMenuContext();
+ 	const mergedProps = merge({ id: rootContext.generateId(`sub-trigger-${createUniqueId()}`) }, props);
+-	const others = omit(mergedProps, "ref", "id", "textValue", "disabled", "onPointerMove", "onPointerLeave", "onPointerDown", "onPointerUp", "onClick", "onKeyDown", "onMouseDown", "onFocus");
++	const others = omit(mergedProps, "ref", "id", "textValue", "disabled", "onSelect", "onPointerMove", "onPointerLeave", "onPointerDown", "onPointerUp", "onClick", "onKeyDown", "onMouseDown", "onFocus");
+ 	let openTimeoutId = null;
+ 	const clearOpenTimeout = () => {
+ 		if (isServer) return;
+@@ -1102,8 +1102,16 @@ function MenuSubTrigger(props) {
+ 		allowsDifferentPressOrigin: true,
+ 		disabled: () => mergedProps.disabled
+ 	}, ref);
++	const select = () => {
++		mergedProps.onSelect?.();
++		context.close(true);
++	};
+ 	const onClick = (e) => {
+ 		callHandler(e, mergedProps.onClick);
++		if (mergedProps.onSelect && !mergedProps.disabled && (e.pointerType === "mouse" || e.detail === 0)) {
++			select();
++			return;
++		}
+ 		if (!context.isOpen() && !mergedProps.disabled) context.open(true);
+ 	};
+ 	const onPointerMove = (e) => {
+@@ -1161,6 +1169,12 @@ function MenuSubTrigger(props) {
+ 		callHandler(e, mergedProps.onKeyDown);
+ 		if (e.repeat) return;
+ 		if (mergedProps.disabled) return;
++		if (mergedProps.onSelect && SELECTION_KEYS.includes(e.key)) {
++			e.stopPropagation();
++			e.preventDefault();
++			select();
++			return;
++		}
+ 		if (SUB_OPEN_KEYS.open(direction(), rootContext.orientation()).includes(e.key)) {
+ 			e.stopPropagation();
+ 			e.preventDefault();
+@@ -1187,7 +1201,7 @@ function MenuSubTrigger(props) {
  	createEffect(() => context.parentMenuContext()?.pointerGraceTimeoutId(), (pointerGraceTimer) => {
  		return () => {
  			window.clearTimeout(pointerGraceTimer);
@@ -643,7 +728,7 @@ index 2304a4c0cedafe7d0b501e14a6097c19cc1de6ab..39dc1e4b2954c1fa2d1fdc0b2f0232cf
  	});
  	createEffect(() => mergedProps.id, (id) => context.registerTriggerId(id));
 diff --git a/dist/menu-sub-trigger/Cj4RVVP4.jsx b/dist/menu-sub-trigger/Cj4RVVP4.jsx
-index b0a38568346e4997cc03f97803f316dd5cdebae1..41c8c904a0938b14d76d27e833dbf3e56da87df5 100644
+index b0a38568346e4997cc03f97803f316dd5cdebae1..e79a445f22c509e1520588ebd2b35dbe4dd704f5 100644
 --- a/dist/menu-sub-trigger/Cj4RVVP4.jsx
 +++ b/dist/menu-sub-trigger/Cj4RVVP4.jsx
 @@ -127,9 +127,9 @@ function Menu(props) {
@@ -669,7 +754,46 @@ index b0a38568346e4997cc03f97803f316dd5cdebae1..41c8c904a0938b14d76d27e833dbf3e5
  	});
  	const handleClick = () => {
  		if (optionalMenubarContext !== void 0) {
-@@ -998,7 +998,7 @@ function MenuSubTrigger(props) {
+@@ -890,7 +890,7 @@ function MenuSubTrigger(props) {
+ 	const rootContext = useMenuRootContext();
+ 	const context = useMenuContext();
+ 	const mergedProps = merge({ id: rootContext.generateId(`sub-trigger-${createUniqueId()}`) }, props);
+-	const others = omit(mergedProps, "ref", "id", "textValue", "disabled", "onPointerMove", "onPointerLeave", "onPointerDown", "onPointerUp", "onClick", "onKeyDown", "onMouseDown", "onFocus");
++	const others = omit(mergedProps, "ref", "id", "textValue", "disabled", "onSelect", "onPointerMove", "onPointerLeave", "onPointerDown", "onPointerUp", "onClick", "onKeyDown", "onMouseDown", "onFocus");
+ 	let openTimeoutId = null;
+ 	const clearOpenTimeout = () => {
+ 		if (isServer) return;
+@@ -913,8 +913,16 @@ function MenuSubTrigger(props) {
+ 		allowsDifferentPressOrigin: true,
+ 		disabled: () => mergedProps.disabled
+ 	}, ref);
++	const select = () => {
++		mergedProps.onSelect?.();
++		context.close(true);
++	};
+ 	const onClick = (e) => {
+ 		callHandler(e, mergedProps.onClick);
++		if (mergedProps.onSelect && !mergedProps.disabled && (e.pointerType === "mouse" || e.detail === 0)) {
++			select();
++			return;
++		}
+ 		if (!context.isOpen() && !mergedProps.disabled) context.open(true);
+ 	};
+ 	const onPointerMove = (e) => {
+@@ -972,6 +980,12 @@ function MenuSubTrigger(props) {
+ 		callHandler(e, mergedProps.onKeyDown);
+ 		if (e.repeat) return;
+ 		if (mergedProps.disabled) return;
++		if (mergedProps.onSelect && SELECTION_KEYS.includes(e.key)) {
++			e.stopPropagation();
++			e.preventDefault();
++			select();
++			return;
++		}
+ 		if (SUB_OPEN_KEYS.open(direction(), rootContext.orientation()).includes(e.key)) {
+ 			e.stopPropagation();
+ 			e.preventDefault();
+@@ -998,7 +1012,7 @@ function MenuSubTrigger(props) {
  	createEffect(() => context.parentMenuContext()?.pointerGraceTimeoutId(), (pointerGraceTimer) => {
  		return () => {
  			window.clearTimeout(pointerGraceTimer);

@@ -30,6 +30,8 @@ export const messages = {
   "settings.movingFaces.title": "動くエージェントの顔",
   "settings.movingFaces.description":
     "エージェントの顔がまばたきして動きます。GPU のないコンピュータでは最初は止まっています。",
+  "settings.iconAnimations.title": "アイコンのアニメーション",
+  "settings.iconAnimations.description": "ボタンなどにポインターを合わせると、アイコンが弾みます。",
   "settings.startupAnimation.title": "起動アニメーション",
   "settings.startupAnimation.description": "OpenBot の起動中にエージェントのアニメーションを表示します。",
   "settings.logoColor.title": "ロゴの色",
@@ -99,6 +101,9 @@ export const messages = {
   "settings.keepRunning.description": "ウィンドウを閉じたあとも実行中のタスクを続けます。",
   "settings.menuBar.title": "OpenBot をメニューバーに表示",
   "settings.menuBar.description": "メニューバーから画面について質問したり、OpenBotを開いたりできます。",
+  "settings.showInDock.title": "OpenBot を Dock に表示",
+  "settings.showInDock.description":
+    "オフにすると、OpenBot のウインドウが開いているときだけ Dock にアイコンを表示します。",
   "settings.keepAwake.title": "このコンピュータをスリープさせない",
   "settings.keepAwake.description":
     "電源に接続している間、ルーティンが予定どおりに実行されます。ディスプレイはオフになることがあります。",
@@ -402,6 +407,13 @@ export const messages = {
     "オン: 利用状況と安定性のメタデータを、アカウント ID とメールアドレスとともに OpenBot の自社運用の分析基盤に送信します。あなたとエージェントが閲覧した Web サイト、ツールの使用状況、セットアップの日次概要も含みます。オフ: ターン数やトークン数などの基本的な使用状況のみを、ランダムなインストール ID とともに送信します。チャット、ファイル、プロンプトは送信しません。",
   "settings.analytics.webDescription":
     "オン: 利用状況と安定性のメタデータを、アカウント ID とメールアドレスとともに OpenBot の自社運用の分析基盤に送信します。オフ: 同じメタデータをランダムなインストール ID のみとともに送信します。チャット、ファイル、プロンプトは送信しません。この設定はこのブラウザーに適用されます。",
+  "settings.telemetryOff.title": "すべてのテレメトリをオフにする",
+  "settings.telemetryOff.description":
+    "このアプリとこのコンピュータのサーバーから、利用データとエラーレポートを送信しません。OpenBot はランダムなインストール ID を削除します。",
+  "settings.telemetryOff.confirmTitle": "すべてのテレメトリをオフにしますか？",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot は、このアプリとこのコンピュータのサーバーから利用データとエラーレポートを送信しなくなります。問題が起きても私たちには見えないため、修正が遅くなります。",
+  "settings.telemetryOff.confirm": "オフにする",
   "settings.tab.general.title": "一般",
   "settings.tab.general.description": "チャットの動作と OpenBot が共有する内容を設定します。",
   "settings.tab.agents.title": "エージェント",
@@ -657,6 +669,8 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "ホスト型サーバー",
   "settings.profile.sessions.hostedServerNote":
     "接続を解除するとサーバーはサインアウトします。もう一度サインインするにはサーバーを再起動してください。",
+  "settings.profile.sessions.hostedServerPoolNote":
+    "このサーバーはサインインしたままになります。削除するには、お支払いを開いてください。",
   "settings.profile.sessions.details": "{kind} · サインイン {signedIn} · 最終利用 {lastActive}",
   "settings.profile.sessions.disconnectLabel": "{signedIn} からの {name} のセッションの接続を解除",
   "settings.profile.sessions.loadFailed": "アカウントのセッションを読み込めませんでした。もう一度お試しください。",
@@ -898,6 +912,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "キーボードショートカットを表示",
   "settings.shortcuts.command.openSettings": "設定を開く",
   "settings.shortcuts.command.stopAllAgents": "すべてのエージェントを停止",
+  "settings.shortcuts.command.switchAgent": "エージェントを切り替え",
   "settings.shortcuts.command.switchServer": "サーバーを切り替え",
   "settings.shortcuts.command.zoom": "ズーム",
   "settings.shortcuts.refused.invalid": "修飾キーを追加してください",
@@ -951,10 +966,13 @@ export const messages = {
     "低速です。30 言語に対応し、英語まじりの中国語も扱えます。話している言語を自動で判別します。",
   "settings.voice.model.senseVoice.description": "高速です。中国語、広東語、日本語、韓国語、英語に対応します。",
   "settings.voice.model.zipformerThai.description": "高速です。タイ語のみ。ダウンロードサイズは小さめです。",
+  "settings.voice.model.lomasubOpen.description": "Zipformer Thai より誤りが少ないです。タイ語のみ。処理は遅めです。",
   "settings.voice.language.findsItself":
     "このモデルは話している言語を自動で判別します。言語を指定するには Whisper、Cohere または ElevenLabs を使用してください。",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai はタイ語のみ認識します。言語を指定するには Whisper、Cohere または ElevenLabs を使用してください。",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open はタイ語のみ認識します。言語を指定するには Whisper、Cohere または ElevenLabs を使用してください。",
   "settings.voice.languages.title": "優先する言語",
   "settings.voice.languages.description": "これらの言語に強いモデルが、先頭に「おすすめ」として表示されます。",
   "settings.voice.languages.edit": "優先する言語を編集",

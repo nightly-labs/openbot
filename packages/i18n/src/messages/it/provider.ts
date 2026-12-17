@@ -312,6 +312,8 @@ export const messages = {
   "provider.settings.accountsPooledDescription": "{count} di {max}. Gli agenti condividono questi account.",
   "provider.settings.disconnectTitle": "Disconnettere {name}?",
   "provider.settings.disconnectOthers": "Gli altri account {provider} attendono finché non ricolleghi {provider}.",
+  "provider.settings.disconnectBackup":
+    "{agents} useranno un modello di riserva, se ce n’è uno pronto. Altrimenti non potranno funzionare finché non accedi di nuovo.",
   "provider.settings.disconnectLocal":
     "OpenBot disconnette {provider} su questo computer. Anche la CLI {provider} nel terminale viene disconnessa.",
   "provider.settings.disconnectHost": "OpenBot disconnette {provider} sul server.",
@@ -342,7 +344,7 @@ export const messages = {
   "provider.settings.suggestions": "Suggerimenti",
   "provider.settings.promptSuggestions": "Suggerisci il messaggio successivo",
   "provider.settings.promptSuggestionsDescription":
-    "Dopo una risposta di Claude o Codex, la casella di testo mostra un messaggio successivo suggerito. Premi Tab per usarlo. Ogni suggerimento usa una breve richiesta al modello in più.",
+    "Dopo la risposta di un agente, la casella di testo può mostrare un messaggio successivo suggerito. Premi Tab per usarlo. Ogni suggerimento usa una breve richiesta al modello in più.",
   "provider.settings.promptSuggestionsLoadFailed":
     "Impossibile caricare l’impostazione dei suggerimenti di questo server.",
   "provider.settings.voice": "Voce",

@@ -1,10 +1,10 @@
 import { Typography } from "heroui-native";
-import ChevronsUpDown from "lucide-react-native/icons/chevrons-up-down";
 import { useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { AppSwitch } from "@/shared/components/app-switch";
 import { MenuView } from "@/shared/components/menu-view";
+import { ChevronsUpDown } from "@/shared/ui/icons";
 import type { SettingsPickerProps, SettingsSwitchProps } from "./settings-controls.types";
 
 export function SettingsPicker<T extends string | number>({

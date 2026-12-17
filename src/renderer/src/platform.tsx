@@ -1,4 +1,5 @@
 import type { AppInfo } from "@openbot/contracts/ipc";
+import { getHotkeyManager } from "@tanstack/solid-hotkeys";
 import { createSignal, flush, onSettled } from "solid-js";
 import { appPort } from "./app-port";
 import type { AppProps } from "./app-providers";
@@ -14,6 +15,7 @@ const Platform = createSimpleContext({
     let infoFromHost = false;
     let appFrame: HTMLDivElement | undefined;
 
+    onSettled(() => getHotkeyManager().activateScope("workspace"));
     onSettled(() => {
       const handleBlur = () => flush(() => setAppFocused(false));
       const handleFocus = () => flush(() => setAppFocused(true));

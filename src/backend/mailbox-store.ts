@@ -56,6 +56,7 @@ import { isEmptyStoredFile, parseStoredJson } from "./atomic-json-file";
 import { routineNameInLimit } from "./database/legacy-conversation-message";
 import { type MailboxRowLookup, mailboxReactionRowKey } from "./database/mailbox-projection";
 import { withTransaction } from "./database/sqlite-transaction";
+import { type DeliveryTurnStarts, turnStartedAt } from "./delivery-turn-start";
 import { MailboxDeliveryGate } from "./mailbox-delivery-gate";
 import { runIdOrigins } from "./message-run-ids";
 import type { OpenBotDatabase } from "./openbot-database";
@@ -80,6 +81,12 @@ export interface MessagingOrigin {
   mergedMessageIds?: string[];
   mentioned?: boolean;
   replyTo?: { authorName: string; text: string; sentAt: string };
+}
+
+export interface TurnTrace {
+  origins: MessagingOrigin[];
+  routineDeliveryIds: string[];
+  untraced: boolean;
 }
 
 export interface MessagingMergeInput {
@@ -169,6 +176,7 @@ interface StoredDelivery {
   steerFallback?: QueueSteerFallback;
   resumeAfterUsageLimit?: UsageLimitContinuation;
   planContinuation?: PlanContinuationMarker;
+  turnStarts?: DeliveryTurnStarts;
 }
 
 export interface FailedTurnEvidence {
@@ -340,6 +348,7 @@ export interface DeliveryContext {
   senderChannelId?: string;
   restartedResult?: true;
   restartedTurnId?: string;
+  turnStarts?: DeliveryTurnStarts;
 }
 
 const EMPTY_STATE: StoredState = {
@@ -2106,14 +2115,16 @@ export class MailboxStore {
       for (const storedDelivery of deliveries) {
         if (storedDelivery.recipientAgentId !== agentId) continue;
         const delivery = this.#publicDelivery(storedDelivery, positions, message);
+        const turnId =
+          storedDelivery.planContinuation?.turnIds[0] ??
+          storedDelivery.resumeAfterUsageLimit?.previousTurnIds[0] ??
+          (message.sender.kind === "user" ? this.#restartedTurnId(storedDelivery) : undefined) ??
+          storedDelivery.turnId ??
+          undefined;
         messages.push({
           id: delivery.id,
-          turnId:
-            storedDelivery.planContinuation?.turnIds[0] ??
-            storedDelivery.resumeAfterUsageLimit?.previousTurnIds[0] ??
-            (message.sender.kind === "user" ? this.#restartedTurnId(storedDelivery) : undefined) ??
-            storedDelivery.turnId ??
-            undefined,
+          turnId,
+          ...turnStartedAt(storedDelivery.turnStarts, turnId),
           author: message.sender.kind === "agent" ? "agent" : "user",
           source: message.sender.kind === "agent" ? "agent" : message.sender.kind === "routine" ? "routine" : "user",
           text: message.text,
@@ -2706,36 +2717,48 @@ export class MailboxStore {
   }
 
   turnServesExternalChat(agentId: string, turnId: string): boolean {
+    return this.turnTrace(agentId, turnId).origins.length > 0;
+  }
+
+  turnTrace(agentId: string, turnId: string): TurnTrace {
     const sourceTurnIds = this.#sourceTurnIds();
     const messages = this.#messagesById();
     const seen = new Set<string>();
-    const serves = (agent: string, turn: string, activeOnly: boolean): boolean => {
+    const trace: TurnTrace = { origins: [], routineDeliveryIds: [], untraced: false };
+    const collect = (agent: string, turn: string, activeOnly: boolean): void => {
       const key = `${agent}:${turn}`;
-      if (seen.has(key)) return false;
+      if (seen.has(key)) return;
       seen.add(key);
-      return this.#state.deliveries.some((delivery) => {
-        if (delivery.recipientAgentId !== agent) return false;
+      let found = false;
+      for (const delivery of this.#state.deliveries) {
+        if (delivery.recipientAgentId !== agent) continue;
         if (activeOnly) {
-          if (delivery.turnId !== turn || (delivery.status !== "starting" && delivery.status !== "running"))
-            return false;
+          if (delivery.turnId !== turn || (delivery.status !== "starting" && delivery.status !== "running")) continue;
         } else if (
           delivery.turnId !== turn &&
           delivery.resumeAfterUsageLimit?.previousTurnIds.includes(turn) !== true &&
           delivery.planContinuation?.turnIds.includes(turn) !== true
         )
-          return false;
+          continue;
+        found = true;
         const message = messages.get(delivery.messageId);
-        if (!message) return false;
-        if (message.messaging || message.messagingReturn) return true;
-        const sourceTurn = sourceTurnIds.get(message.id);
-        return (
-          message.sender.kind === "agent" &&
-          sourceTurn !== undefined &&
-          serves(message.sender.agentId, sourceTurn, false)
-        );
-      });
+        if (!message) {
+          trace.untraced = true;
+          continue;
+        }
+        const origin = message.messaging ?? message.messagingReturn;
+        if (origin) trace.origins.push(structuredClone(origin));
+        else if (message.sender.kind === "routine") trace.routineDeliveryIds.push(delivery.id);
+        else if (message.sender.kind === "agent") {
+          const sourceTurn = sourceTurnIds.get(message.id);
+          if (sourceTurn === undefined) trace.untraced = true;
+          else collect(message.sender.agentId, sourceTurn, false);
+        }
+      }
+      if (!found) trace.untraced = true;
     };
-    return serves(agentId, turnId, true);
+    collect(agentId, turnId, true);
+    return trace;
   }
 
   findDeliveriesByTurn(agentId: string, turnId: string): DeliveryContext[] {
@@ -2973,6 +2996,24 @@ export class MailboxStore {
 
   expectsReply(messageId: string): boolean {
     return this.#messageById(messageId)?.expectsReply !== false;
+  }
+
+  taskHasSender(taskId: string, match: (memberId: string) => boolean) {
+    return this.#state.messages.some(
+      (message) => message.taskId === taskId && message.senderMember && match(message.senderMember.id),
+    );
+  }
+
+  deliveriesForMember(memberId: string) {
+    return this.#state.deliveries
+      .filter((delivery) => this.senderMember(delivery.messageId)?.id === memberId)
+      .map(({ id, recipientAgentId, turnId, status, createdAt }) => ({
+        id,
+        recipientAgentId,
+        turnId,
+        status,
+        createdAt,
+      }));
   }
 
   senderMember(messageId: string): ConversationMessageSender | undefined {
@@ -3312,15 +3353,20 @@ export class MailboxStore {
     this: MailboxStore,
     deliveryId: string,
     turnId: string,
+    startedAt?: string,
   ): Effect.fn.Return<void, StoredStateFailure> {
     try {
       const stored = this.#deliveryById(deliveryId);
       const continuation = stored?.resumeAfterUsageLimit;
+      const knownStart = turnStartedAt(stored?.turnStarts, turnId).turnStartedAt;
       const planContinuation = stored?.planContinuation;
       yield* this.#updateDeliveryEffect(deliveryId, ["starting", "running"], {
         status: "running",
         turnId,
         error: null,
+        ...(startedAt === undefined || knownStart !== undefined
+          ? {}
+          : { turnStarts: { ...stored?.turnStarts, [turnId]: startedAt } }),
         ...(continuation
           ? {
               resumeAfterUsageLimit: {
@@ -4555,6 +4601,7 @@ export class MailboxStore {
       ...(message.senderChannelId ? { senderChannelId: message.senderChannelId } : {}),
       ...(restarted ? { restartedResult: true as const } : {}),
       ...(restartedTurnId ? { restartedTurnId } : {}),
+      ...(delivery.turnStarts ? { turnStarts: delivery.turnStarts } : {}),
       managedAttachments: message.attachments.map((attachment) => ({
         ...toAttachmentSummary(attachment),
         path: attachment.path,
@@ -4581,6 +4628,7 @@ export class MailboxStore {
       steerFallback,
       resumeAfterUsageLimit: _resumeAfterUsageLimit,
       planContinuation: _planContinuation,
+      turnStarts: _turnStarts,
       ...publicDelivery
     } = delivery;
     if (waitsForPlanContinuation(delivery)) {
@@ -5271,6 +5319,9 @@ function isStoredDelivery(value: unknown): value is StoredDelivery {
     isString(value.createdAt) &&
     (value.steeredAt === undefined || (isString(value.steeredAt) && Number.isFinite(Date.parse(value.steeredAt)))) &&
     (value.steerFallback === undefined || isOneOf(QUEUE_STEER_FALLBACKS, value.steerFallback)) &&
+    (value.turnStarts === undefined ||
+      (isRecord(value.turnStarts) &&
+        Object.values(value.turnStarts).every((at) => isString(at) && Number.isFinite(Date.parse(at))))) &&
     (value.resumeAfterUsageLimit === undefined ||
       (isRecord(value.resumeAfterUsageLimit) &&
         isString(value.resumeAfterUsageLimit.turnId) &&

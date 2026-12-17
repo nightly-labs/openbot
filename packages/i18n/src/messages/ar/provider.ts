@@ -370,6 +370,8 @@ export const messages = {
   "provider.settings.removeCredentials": "يحذف OpenBot بيانات تسجيل الدخول لهذا الحساب من هذا الحاسوب.",
   "provider.settings.disconnectTitle": "قطع الاتصال بـ {name}؟",
   "provider.settings.disconnectOthers": "تنتظر حسابات {provider} الأخرى حتى توصّل {provider} مرة أخرى.",
+  "provider.settings.disconnectBackup":
+    "سيستخدم {agents} نموذجًا احتياطيًا إذا كان أحدها جاهزًا. وإلا فلن يعمل حتى تسجّل الدخول مرة أخرى.",
   "provider.settings.disconnectLocal":
     "يسجّل OpenBot الخروج من {provider} على هذا الحاسوب. ويُسجَّل الخروج أيضًا من {provider} CLI في الطرفية.",
   "provider.settings.disconnectHost": "يسجّل OpenBot الخروج من {provider} على الخادم.",
@@ -420,7 +422,7 @@ export const messages = {
   "provider.settings.suggestions": "الاقتراحات",
   "provider.settings.promptSuggestions": "اقتراح الرسالة التالية",
   "provider.settings.promptSuggestionsDescription":
-    "بعد رد من Claude أو Codex، يعرض مربع الكتابة رسالة تالية مقترحة. اضغط Tab لاستخدامها. كل اقتراح يستخدم طلبًا قصيرًا إضافيًا للنموذج.",
+    "بعد رد الوكيل، يمكن أن يعرض مربع الكتابة رسالة تالية مقترحة. اضغط Tab لاستخدامها. كل اقتراح يستخدم طلبًا قصيرًا إضافيًا للنموذج.",
   "provider.settings.promptSuggestionsLoadFailed": "تعذر تحميل إعداد الاقتراحات لهذا الخادم.",
   "provider.settings.voice": "الصوت",
   "provider.settings.voiceAudio": "إرسال الصوت كملف صوتي",

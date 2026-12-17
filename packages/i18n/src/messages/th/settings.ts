@@ -27,6 +27,8 @@ export const messages = {
   "settings.backgroundBlur.description": "เบลอด้านหลังเมนูและกล่องโต้ตอบ จะปิดไว้ตั้งแต่แรกบนคอมพิวเตอร์ที่ไม่มี GPU",
   "settings.movingFaces.title": "ใบหน้าเอเจนต์เคลื่อนไหว",
   "settings.movingFaces.description": "ใบหน้าเอเจนต์กะพริบตาและเคลื่อนไหว จะหยุดนิ่งตั้งแต่แรกบนคอมพิวเตอร์ที่ไม่มี GPU",
+  "settings.iconAnimations.title": "ภาพเคลื่อนไหวของไอคอน",
+  "settings.iconAnimations.description": "ไอคอนจะเด้งเมื่อคุณเลื่อนตัวชี้ไปเหนือส่วนควบคุม",
   "settings.startupAnimation.title": "แอนิเมชันตอนเริ่มต้น",
   "settings.startupAnimation.description": "แสดงแอนิเมชันเอเจนต์ระหว่างที่ OpenBot กำลังเปิด",
   "settings.logoColor.title": "สีโลโก้",
@@ -94,6 +96,8 @@ export const messages = {
   "settings.keepRunning.description": "ให้งานที่กำลังทำงานอยู่ทำต่อหลังจากปิดหน้าต่าง",
   "settings.menuBar.title": "แสดง OpenBot ในแถบเมนู",
   "settings.menuBar.description": "ถามเกี่ยวกับหน้าจอหรือเปิด OpenBot จากแถบเมนู",
+  "settings.showInDock.title": "แสดง OpenBot ใน Dock",
+  "settings.showInDock.description": "เมื่อปิดไว้ ไอคอนใน Dock จะแสดงเฉพาะตอนที่หน้าต่าง OpenBot เปิดอยู่",
   "settings.keepAwake.title": "ไม่ให้คอมพิวเตอร์นี้เข้าสู่โหมดพัก",
   "settings.keepAwake.description": "งานประจำจะทำงานตรงเวลาขณะที่คอมพิวเตอร์เสียบไฟอยู่ หน้าจอยังคงปิดได้",
   "settings.keepAwakeOnBattery.title": "ใช้กับแบตเตอรี่ด้วย",
@@ -379,6 +383,13 @@ export const messages = {
     "เปิด: ข้อมูลเมตาด้านการใช้งานและความเสถียรจะส่งไปยังระบบวิเคราะห์ที่ OpenBot โฮสต์เอง พร้อม ID บัญชีและอีเมลของคุณ เว็บไซต์ที่คุณและเอเจนต์เข้าชม การใช้เครื่องมือ และสรุปการตั้งค่ารายวัน ปิด: จะส่งเฉพาะการใช้งานพื้นฐาน เช่น จำนวนรอบและจำนวนโทเค็น พร้อม ID การติดตั้งแบบสุ่ม แชท ไฟล์ และพรอมต์จะไม่ถูกส่งเลย",
   "settings.analytics.webDescription":
     "เปิด: ข้อมูลเมตาด้านการใช้งานและความเสถียรจะส่งไปยังระบบวิเคราะห์ที่ OpenBot โฮสต์เอง พร้อม ID บัญชีและอีเมลของคุณ ปิด: ข้อมูลเมตาเดียวกันจะส่งพร้อม ID การติดตั้งแบบสุ่มเท่านั้น แชท ไฟล์ และพรอมต์จะไม่ถูกส่งเลย การตั้งค่านี้มีผลกับเบราว์เซอร์นี้",
+  "settings.telemetryOff.title": "ปิดการวัดผลทั้งหมด",
+  "settings.telemetryOff.description":
+    "แอปนี้และเซิร์ฟเวอร์บนคอมพิวเตอร์เครื่องนี้จะไม่ส่งข้อมูลการใช้งานหรือรายงานข้อผิดพลาด OpenBot จะลบ ID การติดตั้งแบบสุ่ม",
+  "settings.telemetryOff.confirmTitle": "ปิดการวัดผลทั้งหมดไหม",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot จะหยุดส่งข้อมูลการใช้งานและรายงานข้อผิดพลาดจากแอปนี้และจากเซิร์ฟเวอร์บนคอมพิวเตอร์เครื่องนี้ เมื่อมีปัญหาเราจะมองไม่เห็น จึงแก้ไขได้ช้าลง",
+  "settings.telemetryOff.confirm": "ปิด",
   "settings.tab.general.title": "ทั่วไป",
   "settings.tab.general.description": "เลือกวิธีการทำงานของแชทและสิ่งที่ OpenBot แชร์",
   "settings.tab.agents.title": "เอเจนต์",
@@ -619,6 +630,7 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "เซิร์ฟเวอร์โฮสต์",
   "settings.profile.sessions.hostedServerNote":
     "การยกเลิกการเชื่อมต่อจะทำให้เซิร์ฟเวอร์ออกจากระบบ รีสตาร์ตเซิร์ฟเวอร์เพื่อลงชื่อเข้าใช้อีกครั้ง",
+  "settings.profile.sessions.hostedServerPoolNote": "เซิร์ฟเวอร์นี้จะยังลงชื่อเข้าใช้อยู่ หากต้องการลบ ให้เปิดการเรียกเก็บเงิน",
   "settings.profile.sessions.details": "{kind} · ลงชื่อเข้าใช้ {signedIn} · ใช้งานล่าสุด {lastActive}",
   "settings.profile.sessions.disconnectLabel": "ยกเลิกการเชื่อมต่อเซสชัน {name} จาก {signedIn}",
   "settings.profile.sessions.loadFailed": "ไม่สามารถโหลดเซสชันของบัญชี ลองอีกครั้ง",
@@ -822,6 +834,7 @@ export const messages = {
   "settings.voice.speech.model.xai.description":
     "ส่งข้อความคำตอบไปยัง xAI ใช้ API key ของคุณเอง และ xAI จะเรียกเก็บเงินทุกครั้งที่ใช้",
   "settings.voice.speech.serverSpeaks": "ตอนนี้เซิร์ฟเวอร์เสียงของคุณอ่านคำตอบออกเสียง",
+  "settings.voice.speech.serverVoice": "เซิร์ฟเวอร์เสียงของคุณสร้างคำตอบด้วยเสียง",
   "settings.voice.speech.section": "คำตอบด้วยเสียง",
   "settings.voice.speech.model.description": "อ่านคำตอบออกเสียงบนคอมพิวเตอร์นี้ ใน 31 ภาษา",
   "settings.voice.speech.readReplies.title": "อ่านคำตอบออกเสียง",
@@ -870,6 +883,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "แสดงปุ่มลัดแป้นพิมพ์",
   "settings.shortcuts.command.openSettings": "เปิดการตั้งค่า",
   "settings.shortcuts.command.stopAllAgents": "หยุดเอเจนต์ทั้งหมด",
+  "settings.shortcuts.command.switchAgent": "สลับเอเจนต์",
   "settings.shortcuts.command.switchServer": "สลับเซิร์ฟเวอร์",
   "settings.shortcuts.command.zoom": "ซูม",
   "settings.shortcuts.refused.invalid": "เพิ่มปุ่มปรับแต่ง",
@@ -945,9 +959,12 @@ export const messages = {
   "settings.voice.model.qwen.description": "ช้ากว่า 30 ภาษา รวมถึงภาษาจีนปนภาษาอังกฤษ ตรวจหาภาษาที่พูดเองได้",
   "settings.voice.model.senseVoice.description": "เร็ว จีน กวางตุ้ง ญี่ปุ่น เกาหลี และอังกฤษ",
   "settings.voice.model.zipformerThai.description": "เร็ว ภาษาไทยเท่านั้น ไฟล์ดาวน์โหลดขนาดเล็ก",
+  "settings.voice.model.lomasubOpen.description": "ผิดพลาดน้อยกว่า Zipformer Thai ภาษาไทยเท่านั้น ช้ากว่า",
   "settings.voice.language.findsItself": "โมเดลนี้ตรวจหาภาษาที่พูดเองได้ หากต้องการตั้งภาษา ให้ใช้ Whisper, Cohere หรือ ElevenLabs",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai รู้จักเฉพาะภาษาไทย หากต้องการตั้งภาษา ให้ใช้ Whisper, Cohere หรือ ElevenLabs",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open รู้จักเฉพาะภาษาไทย หากต้องการตั้งภาษา ให้ใช้ Whisper, Cohere หรือ ElevenLabs",
   "settings.voice.languages.title": "ภาษาที่ต้องการ",
   "settings.voice.languages.description": "โมเดลที่รู้จักภาษาเหล่านี้ดีจะแสดงก่อน เป็นรายการแนะนำ",
   "settings.voice.languages.edit": "แก้ไขภาษาที่ต้องการ",

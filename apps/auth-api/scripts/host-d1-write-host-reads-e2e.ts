@@ -680,7 +680,7 @@ async function telegramValidationReadsHost({ target }: Prepared) {
   );
 }
 
-async function ownerHostsReadHostPrimary({ target }: Prepared) {
+async function licenseChangeReadsNoOwnerHosts({ target }: Prepared) {
   const invalidated: string[] = [];
   const mainStart = target.mainSql.length;
   const hostStart = target.hostSql.length;
@@ -698,8 +698,8 @@ async function ownerHostsReadHostPrimary({ target }: Prepared) {
     hostReplica: ownerReads(target.hostReplicaSql.slice(replicaStart)),
   };
   check(
-    "licenseChanged: the owner hosts come from the HOST_DB primary and their host state is invalidated",
-    changed.result.ok && reads.main === 0 && reads.host === 1 && reads.hostReplica === 0 && invalidated.join() === HOST,
+    "licenseChanged: no copy that a reader uses has license data, so it reads no owner hosts and invalidates no host state",
+    changed.result.ok && reads.main === 0 && reads.host === 0 && reads.hostReplica === 0 && invalidated.length === 0,
     { error: changed.result.ok ? null : changed.result.code, reads, invalidated },
   );
 }
@@ -768,6 +768,7 @@ function recordingTruthSource(calls: SourceCalls): HostTruthSourceStore {
         calls.sessions.push(hostId);
         return { state: "missing" };
       }),
+    hostSessions: () => Effect.succeed(null),
     start: () => Effect.succeed({ state: "deleted" }),
     end: (input) =>
       Effect.sync(() => {
@@ -797,6 +798,10 @@ function truthOfHost(database: DatabaseSync): HostTruthStore {
     compare: () => Effect.void,
     readHost: () => Effect.succeed({ host, background: Effect.void }),
     forget: () => Effect.void,
+    acceptedCredential: () => Effect.succeed(null),
+    keepCredential: () => Effect.void,
+    cachedSession: () => Effect.succeed(null),
+    keepSession: () => Effect.void,
   };
 }
 
@@ -1229,7 +1234,7 @@ async function unsetFlow() {
     webhook.routes.join() === WEBHOOK_ROUTE &&
     webhookRoutes.join() === WEBHOOK_ROUTE &&
     telegramChats.length === 1 &&
-    invalidated.join() === HOST &&
+    invalidated.length === 0 &&
     homedElsewhere.join() === HOST &&
     ingressHome?.id === "b" &&
     calls.ended.join() === HOST &&
@@ -1283,7 +1288,7 @@ const readScenarios: [string, (prepared: Prepared) => Promise<void>][] = [
   ["Slack routes", slackRouteReadsHost],
   ["webhook routes", webhookRouteReadsHost],
   ["validateTelegramRoute", telegramValidationReadsHost],
-  ["licenseChanged", ownerHostsReadHostPrimary],
+  ["licenseChanged", licenseChangeReadsNoOwnerHosts],
   ["signalHostsHomedElsewhere", signalHostsReadHost],
   ["ingressHome", ingressHomeReadsHost],
   ["endSession (host truth source)", endSessionReadsHostPrimary],

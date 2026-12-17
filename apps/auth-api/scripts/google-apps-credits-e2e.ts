@@ -7,6 +7,7 @@ import {
   GOOGLE_APPS_CREDITS_PATH,
   GOOGLE_APPS_MODEL_ID,
   googleAppsJobPrefix,
+  googleAppsMonth,
   parseGoogleAppsCredits,
 } from "@openbot/contracts/google-apps-usage";
 import {
@@ -15,7 +16,7 @@ import {
 } from "@openbot/contracts/signal-protocol/google-oauth";
 import { REMOTE_TICKET_AUDIENCE } from "@openbot/contracts/signal-protocol/ticket";
 import { Effect, Exit } from "effect";
-import { createLocalJWKSet, decodeProtectedHeader, jwtVerify } from "jose";
+import { createLocalJWKSet, decodeProtectedHeader, errors, jwtVerify } from "jose";
 import { creditActivity } from "../src/server/credit-activity";
 import {
   buyGoogleAppsCredits,
@@ -33,10 +34,11 @@ import { sqliteD1 } from "./sqlite-d1";
 const ROOT = resolve(import.meta.dirname, "../../..");
 const OUT = join(ROOT, ".openbot-build", "google-apps-credits-e2e");
 const ORIGIN = "https://openbot.test";
-const NOW = Date.UTC(2026, 11, 10, 12);
-const MONTH = "2026-12";
-const PREVIOUS_MONTH = "2026-11";
-const FAR_MONTH = "2026-09";
+const NOW = Date.now();
+const today = new Date(NOW);
+const MONTH = googleAppsMonth(today);
+const PREVIOUS_MONTH = googleAppsMonth(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1)));
+const FAR_MONTH = googleAppsMonth(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 3, 1)));
 const OWNER_ID = "owner";
 const HOST_ID = "host-studio";
 const HOST_TOKEN = "host-studio-machine-token";
@@ -253,11 +255,15 @@ async function scenario() {
     readSigned?.payload.hid === HOST_ID && readSigned.payload.paid === 2,
     readSigned,
   );
-  const wrongAudience = await jwtVerify(receiptOf(second) ?? "", jwks, { audience: REMOTE_TICKET_AUDIENCE }).then(
+  const wrongAudience = await jwtVerify(receiptOf(second) ?? "", jwks, {
+    audience: REMOTE_TICKET_AUDIENCE,
+    algorithms: ["ES256"],
+    currentDate: new Date(NOW),
+  }).then(
     () => "accepted",
-    () => "refused",
+    (error: unknown) => (error instanceof errors.JWTClaimValidationFailed ? error.claim : "unexpected failure"),
   );
-  check("a receipt is not valid as a remote ticket", wrongAudience === "refused", wrongAudience);
+  check("a receipt is not valid as a remote ticket", wrongAudience === "aud", wrongAudience);
   const unsigned = await read(unsignedRoute, MONTH, studio);
   check(
     "when the signer fails, the read still answers with the paid credits and no receipt",
@@ -367,6 +373,42 @@ async function scenario() {
     google,
   );
   check("the activity still shows media holds on their own", media.length === 1 && media[0]?.credits === -0.5, media);
+  billing.exec(`
+    INSERT INTO credit_ledger(entry_id, user_id, amount_tenths, kind, reference, created_at)
+    VALUES ('purchase:personal', '${OWNER_ID}', 40, 'purchase', 'cs_owner', 1)
+  `);
+  const personal = { month: MONTH, requestId: REQUEST_EMPTY, credits: 2 };
+  const secondHost = await buy(route, personal, empty);
+  main.exec("UPDATE remote_memberships SET status = 'revoked' WHERE membership_id = 'm-studio'");
+  const funded = await buy(route, personal, empty);
+  const retried = await buy(route, personal, empty);
+  const personalActivity = await Effect.runPromise(creditActivity(database, billingD1, OWNER_ID));
+  const personalCharges = personalActivity.entries.filter(
+    (entry) => entry.modelName === "Google apps" && !entry.serverId,
+  );
+  check(
+    "a private server can use personal credits for Google apps and the receipt counts each charge once",
+    errorCode(secondHost) === "credits_spend_not_enough" &&
+      paid(funded) === 2 &&
+      paid(retried) === 2 &&
+      paid(await read(route, MONTH, empty)) === 2 &&
+      personalCharges.length === 1 &&
+      personalCharges[0]?.credits === -2 &&
+      personalCharges[0]?.actor === "you",
+    { secondHost, funded: paid(funded), retried: paid(retried), personalCharges },
+  );
+  main.exec(`
+    INSERT INTO users(id, identity_key, email, created_at, updated_at) VALUES ('admin', 'email:admin@example.test', 'admin@example.test', 1, 1);
+    INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at)
+    VALUES ('m-admin', '${EMPTY_HOST_ID}', 'admin', 'admin', 'active', 1, 1);
+  `);
+  const shared = await buy(route, { month: MONTH, requestId: REQUEST_C }, empty);
+  const memberActivity = await Effect.runPromise(creditActivity(database, billingD1, "admin"));
+  check(
+    "a new admin cannot use personal credits or read the owner's personal charges",
+    errorCode(shared) === "credits_spend_not_enough" && !memberActivity.entries.length,
+    { shared, memberActivity },
+  );
   main.close();
   billing.close();
 }

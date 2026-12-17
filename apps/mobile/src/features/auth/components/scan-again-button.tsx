@@ -1,8 +1,7 @@
 import { Typography } from "heroui-native";
-import RotateCw from "lucide-react-native/icons/rotate-cw";
 import { Pressable } from "react-native";
-
 import { haptics } from "@/shared/lib/haptics";
+import { RotateCw } from "@/shared/ui/icons";
 
 export interface ScanAgainButtonProps {
   label: string;

@@ -59,6 +59,7 @@ const OPENPANEL_ORIGIN = "openbot-app://app";
 const PROVIDER_EVENT_PATTERN = new RegExp(`^(?:${AGENT_PROVIDERS.join("|")})_(?:diagnostic|exited|start_failed)$`, "u");
 
 const MAX_PENDING_EVENTS = 100;
+const TELEMETRY_OFF_EVENT_LIMIT_MS = 2_000;
 const MAX_ACTIVE_TURNS = 1_000;
 const MAX_HOSTED_SITE_OPERATIONS = 10_000;
 const ACTIVE_TURN_TTL_MS = 24 * 60 * 60 * 1_000;
@@ -260,6 +261,7 @@ type HostEventName =
   | "system_unclean_exit"
   | "system_main_loop_profile"
   | "system_remote_connect"
+  | "system_telemetry_disabled"
   | "hosted_site_action";
 const LINKED_ONLY_EVENTS: ReadonlySet<HostEventName> = new Set([
   "system_site_visited",
@@ -504,6 +506,7 @@ const HOST_ALLOWLIST = {
     "failed_attempts",
     "signal_home",
   ],
+  system_telemetry_disabled: [],
   hosted_site_action: ["action", "entry_point", "result", "failure_code"],
 } as const satisfies Record<HostEventName, readonly string[]>;
 
@@ -541,7 +544,7 @@ export class HostAnalytics {
   readonly #client: HostOpenPanelClient | null;
   #identifiedOwner: AnalyticsIdentity | null = null;
   #trackingEnabled: boolean;
-  readonly #install: AnalyticsSubject | null;
+  #install: AnalyticsSubject | null;
   #bufferOwnerlessEvents = true;
   #pending: HostPendingEvent[] = [];
   readonly #activeTurns = new Map<string, ActiveTurn>();
@@ -990,17 +993,31 @@ export class HostAnalytics {
     this.#trackingEnabled = enabled;
     this.#configureReports();
     if (!enabled) {
-      this.#hostedSiteOwners.clear();
-      this.#activeTurns.clear();
-      this.#siteDomains.clear();
-      this.#routineRunOwners.clear();
-      this.#workflowRunReports.clear();
-      this.clear();
-      this.#operationQueue.operations = [];
-      this.#enqueue("clear", () => this.#client?.clear());
+      this.#dropTracked();
       return;
     }
     this.flushPending();
+  }
+
+  setInstallId(installId: string | null): void {
+    if (this.#install?.id === (installId ?? undefined)) return;
+    this.#install = installId ? { id: installId, email: null } : null;
+    if (!installId && !this.#trackingEnabled) {
+      this.#uncleanExit = null;
+      this.#dropTracked();
+    }
+    this.#configureReports();
+  }
+
+  #dropTracked(): void {
+    this.#hostedSiteOwners.clear();
+    this.#activeTurns.clear();
+    this.#siteDomains.clear();
+    this.#routineRunOwners.clear();
+    this.#workflowRunReports.clear();
+    this.clear();
+    this.#operationQueue.operations = [];
+    this.#enqueue("clear", () => this.#client?.clear());
   }
 
   #handleHostedSiteConversation(messages: readonly ConversationMessage[]): void {
@@ -1387,6 +1404,15 @@ export class HostAnalytics {
     this.#operationQueue.active = false;
   });
 
+  readonly recordTelemetryOff = Effect.fn("HostAnalytics.recordTelemetryOff")(function* (this: HostAnalytics) {
+    if (this.#closed) return;
+    this.#track("system_telemetry_disabled", {});
+    if (!this.#operationQueue.active) return;
+    yield* Effect.callback<void>((resume) => {
+      this.#enqueue("track", () => resume(Effect.void));
+    }).pipe(Effect.interruptible, Effect.timeoutOption(TELEMETRY_OFF_EVENT_LIMIT_MS));
+  });
+
   readonly close = Effect.fn("HostAnalytics.close")(function* (this: HostAnalytics) {
     this.#closed = true;
     if (this.#reports) yield* this.#reports.close();
@@ -1545,7 +1571,7 @@ function sanitizeHostProperty(name: HostEventName, key: string, value: unknown):
   }
   if (name === "system_webhook_delivery") {
     if (key === "owner_kind") return isOneOf(["agent", "channel", "workflow"] as const, value) ? value : undefined;
-    if (key === "format") return isOneOf(["openbot", "standard"] as const, value) ? value : undefined;
+    if (key === "format") return isOneOf(["openbot", "standard", "url-token"] as const, value) ? value : undefined;
     if (key === "result") return isOneOf(WEBHOOK_DELIVERY_RESULTS, value) ? value : undefined;
     if (key === "ignored_reason") return isOneOf(WEBHOOK_IGNORED_REASONS, value) ? value : undefined;
     if (key === "status_code") return isOneOf(WEBHOOK_DELIVERY_STATUSES, value) ? value : undefined;

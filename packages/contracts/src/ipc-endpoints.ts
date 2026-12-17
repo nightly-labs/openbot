@@ -23,6 +23,7 @@ import type {
   CreditTransferRequest,
 } from "./credits";
 import type { CustomServerCheckoutRequest, CustomServerCheckoutResult } from "./custom-server-plans";
+import type { EmailLink } from "./email-links";
 import type {
   ExtensionSignInAnswer,
   ExtensionSignInAnswerInput,
@@ -54,6 +55,7 @@ import type {
   AgentBackupModelSettings,
   AgentBuiltinMemorySettings,
   AgentDefaultsOverview,
+  AgentEmailSendSettings,
   AgentFastModeSettings,
   AgentHostSettings,
   AgentNewChatSettings,
@@ -63,6 +65,7 @@ import type {
   UpdateAgentBackupModelsInput,
   UpdateAgentBuiltinMemoryInput,
   UpdateAgentDefaultsInput,
+  UpdateAgentEmailSendInput,
   UpdateAgentFastModeInput,
   UpdateAgentHostSettingsInput,
   UpdateAgentNewChatInput,
@@ -216,6 +219,7 @@ import type {
   SentMessageStats,
   SetAnalyticsPreferenceInput,
   SetCompanySignInEnabledInput,
+  TelemetryPreference,
   TestCompanySignInInput,
   TestCompanySignInResult,
   UpdatePreference,
@@ -248,6 +252,7 @@ import type {
   PreviewWorkspaceFileInput,
   WorkspaceDirectory,
 } from "./ipc-attachments";
+import type { BackgroundCompactionSetting } from "./ipc-background-compaction";
 import type { BitwardenConnectorStatus, BitwardenHostConnectInput } from "./ipc-bitwarden-connector";
 import type {
   BrowserBounds,
@@ -414,6 +419,10 @@ import type {
   EmailInlinePicture,
   EmailListInput,
   EmailListPage,
+  EmailLocateInput,
+  EmailLocateResult,
+  EmailMessageLinkInput,
+  EmailMessageLinkResult,
   EmailOverview,
   EmailPictureData,
   EmailPictureResult,
@@ -650,6 +659,7 @@ import type {
   Routine,
   RoutineCalendar,
   RoutineCalendarInput,
+  RoutineCalendarWorkflow,
   RoutineFeed,
   RoutineRun,
   TestRoutineInput,
@@ -804,10 +814,13 @@ import type {
 import type {
   CreateWorkflowInput,
   DecideWorkflowStepInput,
+  RemoveWorkflowQueuedInput,
   RenameWorkflowInput,
   RetryWorkflowStepInput,
+  RunWorkflowQueuedInput,
   RunWorkflowStepInput,
   SaveWorkflowGraphInput,
+  SetWorkflowConcurrencyInput,
   SetWorkflowPausedInput,
   StartWorkflowRunInput,
   WorkflowDetail,
@@ -817,12 +830,16 @@ import type {
   WorkflowMediaPrice,
   WorkflowMediaPriceRequest,
   WorkflowMediaProviders,
+  WorkflowQueueClearResult,
+  WorkflowQueueInput,
+  WorkflowQueuePage,
   WorkflowRunDetail,
   WorkflowRunPage,
   WorkflowRunsInput,
   WorkflowSaveResult,
   WorkflowStep,
   WorkflowStepSettings,
+  WorkflowStopAllRunsResult,
   WorkflowSummary,
   WorkflowTriggerInput,
   WorkflowVersion,
@@ -838,6 +855,7 @@ import type {
 } from "./license";
 import type { MarketplaceListingLink } from "./marketplace-links";
 import type { AccountSession, MobileConnectedDevice, MobileConnectLink, MobileConnectTicket } from "./mobile-connect";
+import type { McpManagementInput, McpManagementState } from "./openbot-mcp";
 import type { AcceptedOwnerTransfer, OwnerTransfer } from "./owner-transfer";
 import type { PluginCatalog } from "./plugin-catalog";
 import type { ReferralPageRequest, ReferralState } from "./referral";
@@ -851,6 +869,7 @@ import type {
   FollowUpStatus,
 } from "./team-protocol/follow-ups-v1";
 import type { ProviderAccountsReload } from "./team-protocol/provider-accounts-events-v1";
+import type { T3CodeRuntime } from "./team-protocol/t3-code-v1";
 import type { WorkflowSpotInput } from "./team-protocol/workflow-presence-v1";
 
 declare const payloadType: unique symbol;
@@ -929,6 +948,8 @@ export const IPC_ENDPOINTS = {
     getAnalyticsDefault: request<undefined, AnalyticsPreference>()("app:get-analytics-default"),
     analyticsPreference: event<AnalyticsPreference>()("app:analytics-preference"),
     setAnalyticsPreference: request<SetAnalyticsPreferenceInput, AnalyticsPreference>()("app:set-analytics-preference"),
+    telemetryPreference: event<TelemetryPreference>()("app:telemetry-preference"),
+    setTelemetryPreference: request<TelemetryPreference, TelemetryPreference>()("app:set-telemetry-preference"),
     reportRendererTiming: request<RendererTimingReport, void>()("app:report-renderer-timing"),
     getApprovalAutomation: request<undefined, ApprovalAutomationPreference>()("app:get-approval-automation"),
     approvalAutomation: event<ApprovalAutomationPreference>()("app:approval-automation"),
@@ -1500,6 +1521,12 @@ export const IPC_ENDPOINTS = {
     setCacheExpiryCompaction: scopedRequest<boolean, CacheExpiryCompactionSetting, "required">()(
       "host-admin:set-cache-expiry-compaction",
     ),
+    getBackgroundCompaction: scopedQuery<BackgroundCompactionSetting, "required">()(
+      "host-admin:get-background-compaction",
+    ),
+    setBackgroundCompaction: scopedRequest<boolean, BackgroundCompactionSetting, "required">()(
+      "host-admin:set-background-compaction",
+    ),
     getPromptSuggestions: scopedQuery<PromptSuggestionsSetting, "required">()("host-admin:get-prompt-suggestions"),
     setPromptSuggestions: scopedRequest<boolean, PromptSuggestionsSetting, "required">()(
       "host-admin:set-prompt-suggestions",
@@ -1689,6 +1716,7 @@ export const IPC_ENDPOINTS = {
   },
   hostedServers: {
     list: request<undefined, HostedServerList>()("hosted-servers:list"),
+    measureLatency: request<string, number | null>()("hosted-servers:measure-latency"),
     plans: request<undefined, HostedServerCatalog>()("hosted-servers:plans"),
     create: request<CreateHostedServerInput, HostedServerSummary>()("hosted-servers:create"),
     openCheckout: request<string, HostedServerSummary>()("hosted-servers:open-checkout"),
@@ -1750,6 +1778,7 @@ export const IPC_ENDPOINTS = {
     revokeMobileConnectedDevice: request<string, void>()("auth:revoke-mobile-connected-device"),
     logout: request<undefined, CentralAuthState>()("auth:logout"),
     openCompanySignIn: request<undefined, CentralAuthState>()("auth:open-company-sign-in"),
+    openHumanCheck: request<undefined, boolean>()("auth:open-human-check"),
     getCompanySignIn: request<string, CompanySignInSettings>()("auth:company-sign-in:get"),
     testCompanySignIn: request<TestCompanySignInInput, TestCompanySignInResult>()("auth:company-sign-in:test"),
     cancelCompanySignInTest: request<undefined, void>()("auth:company-sign-in:cancel-test"),
@@ -1965,6 +1994,9 @@ export const IPC_ENDPOINTS = {
     listRoutineRuns: scopedRequest<ListRoutineRunsInput, RoutineRun[]>()("agent:list-routine-runs"),
     automationRunCommand: scopedRequest<TestRoutineInput, string>()("agent:automation-run-command"),
     routineCalendar: scopedRequest<RoutineCalendarInput, RoutineCalendar>()("agent:routine-calendar"),
+    routineCalendarWorkflows: scopedRequest<RoutineCalendarInput, RoutineCalendarWorkflow[]>()(
+      "agent:routine-calendar-workflows",
+    ),
   },
   channelMemories: {
     listChannelMemories: scopedRequest<string, ChannelMemory[]>()("agent:channel-memories:list"),
@@ -1996,6 +2028,12 @@ export const IPC_ENDPOINTS = {
     create: scopedRequest<CreateWorkflowInput, WorkflowDetail>()("workflows:create"),
     rename: scopedRequest<RenameWorkflowInput, WorkflowSummary>()("workflows:rename"),
     setPaused: scopedRequest<SetWorkflowPausedInput, WorkflowSummary>()("workflows:setPaused"),
+    setConcurrency: scopedRequest<SetWorkflowConcurrencyInput, WorkflowSummary>()("workflows:set-concurrency"),
+    queue: scopedRequest<WorkflowQueueInput, WorkflowQueuePage>()("workflows:queue"),
+    runQueued: scopedRequest<RunWorkflowQueuedInput, WorkflowRunDetail>()("workflows:run-queued"),
+    removeQueued: scopedRequest<RemoveWorkflowQueuedInput, boolean>()("workflows:remove-queued"),
+    clearQueue: scopedRequest<string, WorkflowQueueClearResult>()("workflows:clear-queue"),
+    stopAllRuns: scopedRequest<string, WorkflowStopAllRunsResult>()("workflows:stop-all-runs"),
     exportFile: scopedRequest<string, WorkflowFileSaveResult>()("workflows:export-file"),
     delete: scopedRequest<string, void>()("workflows:delete"),
     saveGraph: scopedRequest<SaveWorkflowGraphInput, WorkflowSaveResult>()("workflows:save-graph"),
@@ -2077,6 +2115,8 @@ export const IPC_ENDPOINTS = {
     addPicture: scopedRequest<EmailPictureUpload, EmailPictureResult>()("email:add-picture"),
     picture: scopedRequest<EmailTemplateRef, EmailPictureData>()("email:picture"),
     suggest: scopedRequest<EmailSuggestInput, EmailSuggestResult>()("email:suggest"),
+    messageLink: scopedRequest<EmailMessageLinkInput, EmailMessageLinkResult>()("email:message-link"),
+    locate: scopedRequest<EmailLocateInput, EmailLocateResult>()("email:locate"),
   },
   routineResults: {
     options: scopedQuery<RoutineResultConnectionOption[], "required">()("routine-results:options"),
@@ -2234,6 +2274,10 @@ export const IPC_ENDPOINTS = {
     updateAgentPlanCard: scopedRequest<UpdateAgentPlanCardInput, AgentPlanCardSettings>()(
       "agent:admin:update-plan-card",
     ),
+    getAgentEmailSend: scopedRequest<string, AgentEmailSendSettings>()("agent:admin:get-email-send"),
+    updateAgentEmailSend: scopedRequest<UpdateAgentEmailSendInput, AgentEmailSendSettings>()(
+      "agent:admin:update-email-send",
+    ),
     getAgentBuiltinMemory: scopedRequest<string, AgentBuiltinMemorySettings>()("agent:admin:get-builtin-memory"),
     updateAgentBuiltinMemory: scopedRequest<UpdateAgentBuiltinMemoryInput, AgentBuiltinMemorySettings>()(
       "agent:admin:update-builtin-memory",
@@ -2298,6 +2342,7 @@ export const IPC_ENDPOINTS = {
     ),
   },
   mcpServers: {
+    manageOpenBotMcp: scopedRequest<McpManagementInput, McpManagementState, "required">()("servers:openbot-mcp:manage"),
     listMcpServers: scopedQuery<McpServerConfig[], "required">()("servers:mcp:list"),
     saveMcpServer: scopedRequest<SaveMcpServerInput, McpServerConfig[], "required">()("servers:mcp:save"),
     removeMcpServer: scopedRequest<RemoveMcpServerInput, McpServerConfig[], "required">()("servers:mcp:remove"),
@@ -2363,6 +2408,9 @@ export const IPC_ENDPOINTS = {
     applyHermes: scopedRequest<ApplyHermesImportInput, AgentImportResult, "required">()("agent-import:apply-hermes"),
     discardHermes: scopedRequest<string, void, "required">()("agent-import:discard-hermes"),
   },
+  t3Code: {
+    find: scopedQuery<T3CodeRuntime | null, "required">()("t3-code:find"),
+  },
   instanceTransfer: {
     summary: scopedQuery<InstanceTransferSummary, "required">()("instance-transfer:summary"),
     export: scopedRequest<ExportInstanceInput, InstanceExportResult, "required">()("instance-transfer:export"),
@@ -2380,6 +2428,11 @@ export const IPC_ENDPOINTS = {
   marketplace: {
     takePendingListing: request<undefined, MarketplaceListingLink | null>()("marketplace:take-pending-listing"),
     openListing: event<MarketplaceListingLink>()("marketplace:open-listing"),
+  },
+  emailLinks: {
+    takePending: request<undefined, EmailLink | null>()("email-links:take-pending"),
+    openInMainWindow: request<EmailLink, void>()("email-links:open-in-main-window"),
+    open: event<EmailLink>()("email-links:open"),
   },
   host: {
     getStatus: request<undefined, HostStatus>()("host:get-status"),
@@ -2502,9 +2555,11 @@ export const IPC_GROUP_PATHS = {
   mcpServers: "agent",
   storage: "storage",
   agentImport: "agentImport",
+  t3Code: "t3Code",
   instanceTransfer: "instanceTransfer",
   plugins: "plugins",
   marketplace: "marketplace",
+  emailLinks: "emailLinks",
   host: "host",
   events: "events",
   remoteDesktop: "remoteDesktop",

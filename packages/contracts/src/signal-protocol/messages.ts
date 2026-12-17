@@ -1,9 +1,9 @@
 import type { DiscordDelivery } from "./discord-api";
 import type { GitHubDeliveryStatus } from "./github-route";
 import type { TelegramCallFailure, TelegramCallMethod, TelegramCallParams, TelegramCallResult } from "./telegram-route";
-import type { RemoteMemberRole } from "./ticket";
+import type { RemoteClientRole } from "./ticket";
 import type { WatchRelayHostStatus } from "./watch-relay";
-import type { WebhookSignatureFormat } from "./webhook-route";
+import type { WebhookBodyType, WebhookSignatureFormat } from "./webhook-route";
 
 export const SIGNAL_PROTOCOL_VERSION = 1;
 export type SignalProtocolVersion = typeof SIGNAL_PROTOCOL_VERSION;
@@ -107,6 +107,7 @@ export type SignalClientMessage =
       token: string;
       multiplex?: boolean;
       teamRelay?: boolean;
+      peerClients?: boolean;
       waitForHost?: boolean;
       slackRoute?: string;
       discordRoute?: string;
@@ -194,7 +195,7 @@ export type SignalServerMessage =
       sessionId: string;
       userId: string;
       membershipId: string;
-      role: RemoteMemberRole;
+      role: RemoteClientRole;
       sessionExpiresAt: number;
       resumed: boolean;
     }
@@ -256,5 +257,6 @@ export type SignalServerMessage =
       signature: string;
       bodyBase64: string;
       format?: WebhookSignatureFormat;
+      bodyType?: WebhookBodyType;
     }
   | SignalRelayMessage;

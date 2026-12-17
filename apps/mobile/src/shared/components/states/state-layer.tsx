@@ -1,6 +1,5 @@
 import * as Clipboard from "expo-clipboard";
 import { Button, Typography } from "heroui-native";
-import Copy from "lucide-react-native/icons/copy";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut, SlideInDown } from "react-native-reanimated";
@@ -21,6 +20,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { isIOS } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
+import { Copy } from "@/shared/ui/icons";
 
 const ENTER_MS = 120;
 const EXIT_MS = 80;

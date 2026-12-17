@@ -29,9 +29,6 @@ import * as Clipboard from "expo-clipboard";
 import { router, useLocalSearchParams } from "expo-router";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
-import ChevronUp from "lucide-react-native/icons/chevron-up";
-import Info from "lucide-react-native/icons/info";
 import { type ComponentType, useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
@@ -61,6 +58,7 @@ import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { InlineAction } from "@/shared/components/states/state-views";
 import { useText } from "@/shared/lib/text";
+import { ChevronDown, ChevronUp, Info } from "@/shared/ui/icons";
 
 function FollowUpPage({ Page }: { Page: ComponentType<FollowUpsScreenState> }) {
   const { serverId } = useLocalSearchParams<{ serverId: string }>();

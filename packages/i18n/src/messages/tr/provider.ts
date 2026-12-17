@@ -312,6 +312,8 @@ export const messages = {
   "provider.settings.accountsPooledDescription": "{count}/{max}. Ajanlar bu hesapları paylaşır.",
   "provider.settings.disconnectTitle": "{name} bağlantısı kesilsin mi?",
   "provider.settings.disconnectOthers": "Diğer {provider} hesapları, {provider} yeniden bağlanana kadar bekler.",
+  "provider.settings.disconnectBackup":
+    "{agents}, hazır bir yedek model varsa onu kullanır. Yoksa yeniden oturum açana kadar çalışamaz.",
   "provider.settings.disconnectLocal":
     "OpenBot bu bilgisayarda {provider} oturumunu kapatır. Terminalinizdeki {provider} CLI oturumu da kapanır.",
   "provider.settings.disconnectHost": "OpenBot sunucuda {provider} oturumunu kapatır.",
@@ -341,7 +343,7 @@ export const messages = {
   "provider.settings.suggestions": "Öneriler",
   "provider.settings.promptSuggestions": "Sonraki mesajı öner",
   "provider.settings.promptSuggestionsDescription":
-    "Claude veya Codex yanıtından sonra mesaj kutusu önerilen bir sonraki mesajı gösterir. Kullanmak için Tab tuşuna basın. Her öneri bir kısa model isteği daha kullanır.",
+    "Bir ajan yanıt verdikten sonra mesaj kutusu önerilen bir sonraki mesajı gösterebilir. Kullanmak için Tab tuşuna basın. Her öneri bir kısa model isteği daha kullanır.",
   "provider.settings.promptSuggestionsLoadFailed": "Bu sunucunun öneri ayarı yüklenemedi.",
   "provider.settings.voice": "Ses",
   "provider.settings.voiceAudio": "Sesi ses kaydı olarak gönder",

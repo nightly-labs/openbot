@@ -77,6 +77,7 @@ import {
   agentNewChatAllowed,
   agentQuickAcknowledgementEnabled,
   agentTaskLimit,
+  type BackgroundCompactionSetting,
   type BackgroundProcess,
   type BrowserProfileSummary,
   type BrowserProxySummary,
@@ -113,6 +114,7 @@ import {
   DEFAULT_APP_INTERFACE_SIZE,
   DEFAULT_APP_LOGO_COLOR,
   DEFAULT_APPROVAL_AUTOMATION_PREFERENCE,
+  DEFAULT_BACKGROUND_COMPACTION,
   DEFAULT_BROWSING_MEMORY_PREFERENCE,
   DEFAULT_BUSY_MESSAGE_MODE,
   DEFAULT_CACHE_EXPIRY_COMPACTION,
@@ -580,6 +582,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   let approvalAutomation = clone<ApprovalAutomationPreference>(DEFAULT_APPROVAL_AUTOMATION_PREFERENCE);
   let busyMessageMode: BusyMessageModePreference = { mode: DEFAULT_BUSY_MESSAGE_MODE };
   let agentDefaults: AgentDefaults = { ...DEFAULT_AGENT_DEFAULTS };
+  const emailSendersWithoutAsking = new Set<string>();
   const hostTurnLimits = createMockHostTurnLimits(() => emitAgentEvent({ type: "host-turn-limits-changed" }));
   let agentMemoryLimit: AgentMemoryLimitPreference = { limit: DEFAULT_AGENT_MEMORY_LIMIT };
   let memoryReview: MemoryReviewPreference = { interval: DEFAULT_MEMORY_REVIEW_INTERVAL };
@@ -591,6 +594,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   let promptCacheTtl: PromptCacheTtlSetting = { ...DEFAULT_PROMPT_CACHE_TTL };
   let claudeUserSetup: ClaudeUserSetupSetting = { ...DEFAULT_CLAUDE_USER_SETUP };
   let cacheExpiryCompaction: CacheExpiryCompactionSetting = { ...DEFAULT_CACHE_EXPIRY_COMPACTION };
+  let backgroundCompaction: BackgroundCompactionSetting = { ...DEFAULT_BACKGROUND_COMPACTION };
   let promptSuggestions: PromptSuggestionsSetting = { ...DEFAULT_PROMPT_SUGGESTIONS };
   let voiceAudioProviders: string[] = [];
   let mediaApprovalCredits: MediaApprovalCreditsSetting = { ...DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING };
@@ -615,6 +619,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   let appBehavior: AppBehaviorPreference = {
     launchAtLogin: false,
     keepRunningInBackground: false,
+    showInDock: true,
     keepAwake: false,
     keepAwakeOnBattery: false,
     quitGuard: "working",
@@ -1539,6 +1544,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       return clone(analyticsPreference);
     },
     onAnalyticsPreference: () => () => undefined,
+    setTelemetryPreference: async ({ off }) => ({ off }),
+    onTelemetryPreference: () => () => undefined,
     reportRendererTiming: async () => undefined,
     getApprovalAutomation: async () => clone(approvalAutomation),
     onApprovalAutomation: (listener) => {
@@ -1909,7 +1916,11 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       agentStatus = {
         ...agentStatus,
         providers: agentStatus.providers?.map((row) =>
-          row.id === provider ? { ...row, state: "sign-in-required", email: null, message: null } : row,
+          row.id !== provider
+            ? row
+            : row.accounts?.some((account) => account.id !== DEFAULT_PROVIDER_ACCOUNT_ID)
+              ? { ...row, email: null }
+              : { ...row, state: "sign-in-required", email: null, message: null },
         ),
       };
       return clone(
@@ -2744,6 +2755,16 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         await api.agent.updateAgent(input);
         return api.agent.getAgentPlanCard(input.agentId);
       },
+      getAgentEmailSend: async (agentId) => {
+        if (!agents.some((candidate) => candidate.id === agentId)) throw new Error("Agent not found");
+        const { enabled } = await api.email.settings();
+        return { emailEnabled: enabled, sendWithoutAsking: enabled && emailSendersWithoutAsking.has(agentId) };
+      },
+      updateAgentEmailSend: async ({ agentId, sendWithoutAsking }) => {
+        if (sendWithoutAsking) emailSendersWithoutAsking.add(agentId);
+        else emailSendersWithoutAsking.delete(agentId);
+        return api.agent.getAgentEmailSend(agentId);
+      },
       getAgentBuiltinMemory: async (agentId) => {
         const agent = agents.find((candidate) => candidate.id === agentId);
         if (!agent) throw new Error("Agent not found");
@@ -2941,6 +2962,12 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         const { agent } = await api.agentTemplates.install(input);
         return { id: agent.id, name: agent.name };
       },
+      manageOpenBotMcp: async () => ({
+        grants: [],
+        agents: [],
+        activity: [],
+        actions: ["tasks", "control"],
+      }),
       listMcpServers: async () => clone(mcpServers),
       saveMcpServer: async ({ config }) => {
         const normalized = normalizeMcpConfig(config);
@@ -3389,6 +3416,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       automationRunCommand: async (input) =>
         `curl -sS -X POST "$(cat '/mock/automation/url')/v1/agents/${input.agentId}/routines/${input.routineId}/run" -H @'/mock/automation/headers' -H 'Content-Type: application/json' -d '{"payload":""}'`,
       routineCalendar: async (input) => mockRoutineCalendar(input, routines, routineRuns),
+      routineCalendarWorkflows: async () => [],
       readConversation: async (agentId) => ({
         ...clone(getSnapshot(agentId)),
         readState: conversationReadState(agentId),
@@ -3400,9 +3428,14 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         const snapshot = clone(getSnapshot(input.agentId));
         const limit = Math.min(input.limit ?? 50, 100);
         const anchor = input.anchor;
-        const cursorIndex =
-          anchor?.type === "before" ? snapshot.messages.findIndex((message) => message.id === anchor.cursor) : -1;
-        const end = cursorIndex >= 0 ? cursorIndex : snapshot.messages.length;
+        let end = snapshot.messages.length;
+        if (anchor?.type === "before") {
+          const index = snapshot.messages.findIndex((message) => message.id === anchor.cursor);
+          if (index >= 0) end = index;
+        } else if (anchor?.type === "around") {
+          const index = snapshot.messages.findIndex((message) => message.id === anchor.messageId);
+          end = index < 0 ? 0 : Math.min(snapshot.messages.length, Math.max(0, index - Math.floor(limit / 2)) + limit);
+        }
         const start = Math.max(0, end - limit);
         const messages = snapshot.messages.slice(start, end);
         return {
@@ -4124,6 +4157,14 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         return () => undefined;
       },
     },
+    emailLinks: {
+      takePending: async () => null,
+      openInMainWindow: async () => undefined,
+      onOpen: (listener) => {
+        void listener;
+        return () => undefined;
+      },
+    },
     host: mockTeam.host,
     events: mockEvents,
     hostAdmin: {
@@ -4198,6 +4239,12 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         if (typeof enabled !== "boolean") throw new Error("Invalid cache expiry compaction setting.");
         cacheExpiryCompaction = { enabled };
         return clone(cacheExpiryCompaction);
+      },
+      getBackgroundCompaction: async () => clone(backgroundCompaction),
+      setBackgroundCompaction: async (enabled) => {
+        if (typeof enabled !== "boolean") throw new Error("Invalid background compaction setting.");
+        backgroundCompaction = { enabled };
+        return clone(backgroundCompaction);
       },
       getPromptSuggestions: async () => clone(promptSuggestions),
       setPromptSuggestions: async (enabled) => {
@@ -4385,6 +4432,9 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         return clone({ agents: imported, skipped: [], channels: [], skippedChannels: [], warnings: [] });
       },
       discardHermes: async () => undefined,
+    },
+    t3Code: {
+      find: async () => ({ mcpUrl: "http://127.0.0.1:3773/mcp", version: "0.1.16" }),
     },
     instanceTransfer: {
       summary: async () =>

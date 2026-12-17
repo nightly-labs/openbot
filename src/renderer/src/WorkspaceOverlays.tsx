@@ -7,7 +7,10 @@ import {
   type ServerSummary,
 } from "@openbot/contracts/ipc";
 import { BROWSER_PROFILES_CAPABILITY } from "@openbot/contracts/team-protocol/browser-profiles-v1";
-import { CLIENT_COMPUTER_CAPABILITY } from "@openbot/contracts/team-protocol/client-computer-v1";
+import {
+  CLIENT_COMPUTER_CAPABILITY,
+  CLIENT_COMPUTER_USE_CAPABILITY,
+} from "@openbot/contracts/team-protocol/client-computer-v1";
 import { NEAR_WALLET_CAPABILITY } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import { OWNER_TRANSFER_CAPABILITY } from "@openbot/contracts/team-protocol/owner-transfer-v1";
 import { PROVIDER_DETECTION_CAPABILITY } from "@openbot/contracts/team-protocol/provider-detection-v1";
@@ -18,7 +21,7 @@ import { VAULT_V3_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v3";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client/remote-directory";
 import { classifyFailure } from "@openbot/telemetry";
 import { isAgentAccount } from "@openbot/ui/components/provider-accounts";
-import { creditsRailWallet } from "@openbot/ui/features/credits/credits-store";
+import { serverCreditPayment } from "@openbot/ui/features/credits/credits-store";
 import type { AcpRegistrySettingsApi } from "@openbot/ui/features/custom-providers/AcpRegistrySettings";
 import type { CustomAgentSettingsApi } from "@openbot/ui/features/custom-providers/CustomAgentSettings";
 import type { FollowUpSettingsAction } from "@openbot/ui/features/follow-ups/FollowUpsPanel";
@@ -513,7 +516,7 @@ function HostedUpsell(props: AccountProps) {
   function localActiveRoutineIds(): Promise<readonly string[] | null> {
     if (untrack(activeServer)?.kind !== "local") return Promise.resolve(null);
     const from = Date.now() + 60_000;
-    return desktopScheduleSource()
+    return desktopScheduleSource(() => true)
       .calendar({ from: new Date(from).toISOString(), to: new Date(from + 60_000).toISOString() }, LOCAL_SERVER_ID)
       .then((calendar) => calendar.routines.filter((routine) => routine.active).map((routine) => routine.id));
   }
@@ -584,6 +587,7 @@ function ServerSettings() {
   const { selectServer } = useServerSelection();
   const { setPendingAgentSelection } = useServerSwitch();
   const { agentList, agentStatus } = useAgents();
+  const { sidebarLayout } = useSidebar();
   const { setupState, saveSetup } = useSetup();
   const { setSkillsMarketplaceOpen, setPendingPluginSlug, setPendingPluginConnect } = useSettings();
   const {
@@ -810,6 +814,9 @@ function ServerSettings() {
       get customProviderHarnessChoice() {
         return !local && serverSupportsCapability(server, "custom-provider-harness-choice-v1");
       },
+      get customProviderModelSettings() {
+        return !local && serverSupportsCapability(server, "custom-provider-model-settings-v1");
+      },
       get providerKeys() {
         return providerRuntimeDownloadsAvailable() ? providerKeys() : undefined;
       },
@@ -952,23 +959,23 @@ function ServerSettings() {
 
   function serverCreditWallet(server: ServerSummary) {
     const menu = windowPage.creditsMenu();
-    const wallet = creditsRailWallet(menu.state, server, menu.localServerId);
-    return wallet?.serverId ? wallet : null;
+    return serverCreditPayment(menu.state, server.kind === "remote" ? server.id : (menu.localServerId ?? null));
   }
   function googleAppsOptions(server: ServerSummary): ServerGoogleAppsOptions {
     return {
-      balance: () => serverCreditWallet(server)?.balance ?? null,
+      balances: () => serverCreditWallet(server).balances,
       onBuy: windowPage.creditsAvailable()
-        ? () => windowPage.openCredits(serverCreditWallet(server)?.serverId ?? null)
+        ? () => windowPage.openCredits(serverCreditWallet(server).serverId)
         : undefined,
     };
   }
 
+  const serverSettingsVisible = () => serverSettingsOpen() && windowPage.settingsPlacement("server") !== undefined;
   return (
     <Show when={serverSettingsTarget()}>
       {(server) => (
         <ServerSettingsOverlay
-          open={serverSettingsOpen() && windowPage.settingsPlacement("server") !== undefined}
+          open={serverSettingsVisible()}
           page={windowPage.settingsPlacement("server")}
           sectionQuery={windowPage.serverSettingsQuery()}
           openFirstSectionRequest={windowPage.openFirstServerSectionRequest()}
@@ -1057,12 +1064,18 @@ function ServerSettings() {
           hostPromptCacheTtl={{}}
           claudeUserSetup={{}}
           promptSuggestions={{}}
+          backgroundCompaction={{}}
           voiceAudio={{}}
           compactionSizes={{}}
           providerEnvironment={{}}
           hostModelVisibility={{}}
           hostDefaultProvider={{}}
-          agentAccess={{ listAgents: () => appPort().agent.listAgents(server().id) }}
+          agentAccess={{
+            listAgents: () => appPort().agent.listAgents(server().id),
+            folders: () => (server().id === activeServer()?.id ? sidebarLayout() : undefined),
+          }}
+          openbotMcp={appPort().agent}
+          linkServers={servers}
           serverAudit={{ listAgents: () => appPort().agent.listAgents(server().id) }}
           agentDefaults={{ listAgents: () => appPort().agent.listAgents(server().id) }}
           initialSection={serverSettingsSection()}
@@ -1107,7 +1120,11 @@ function ServerSettings() {
           }
           computerAccess={
             server().kind === "remote" && serverSupportsCapability(server(), CLIENT_COMPUTER_CAPABILITY)
-              ? { calls: window.openbot.agent, onServersChanged: window.openbot.servers.onEvent }
+              ? {
+                  calls: window.openbot.agent,
+                  onServersChanged: window.openbot.servers.onEvent,
+                  computerUse: serverSupportsCapability(server(), CLIENT_COMPUTER_USE_CAPABILITY),
+                }
               : undefined
           }
           vault={vault()}
@@ -1191,16 +1208,20 @@ function AppSettings(props: AccountProps) {
     openNotificationSettings,
     preferencesLoadFailed,
     reloadPreferences,
+    telemetryOff,
+    setTelemetryOff,
   } = useSettings();
+  const appSettingsVisible = () => appSettingsOpen() && windowPage.settingsPlacement("personal") !== undefined;
   return (
     <Loading>
       <SettingsModal
-        open={appSettingsOpen() && windowPage.settingsPlacement("personal") !== undefined}
+        open={appSettingsVisible()}
         page={windowPage.settingsPlacement("personal")}
         value={generalSettings()}
         onValueChange={updateGeneralSettings}
         preferencesLoadFailed={preferencesLoadFailed()}
         onRetryPreferencesLoad={reloadPreferences}
+        telemetry={platform.landingPreview ? undefined : { off: telemetryOff(), setOff: setTelemetryOff }}
         appInfo={platform.appInfo()}
         chatWindow={platform.secondaryWindow}
         builtInDisplayGeometry={builtInDisplayGeometry()}
@@ -1287,13 +1308,20 @@ function GlobalMessageSearch(props: { proactivity: boolean }) {
       hiddenAgentIds: userHiddenAgentIds(),
     }),
   );
-  const { globalSearchOpen, searchGlobalMessages, setGlobalSearchVisibility, selectAgent, selectGlobalSearchMessage } =
-    useNavigation();
+  const {
+    globalSearchOpen,
+    globalSearchOpenedByKeyboard,
+    searchGlobalMessages,
+    setGlobalSearchVisibility,
+    selectAgent,
+    selectGlobalSearchMessage,
+  } = useNavigation();
   const sources = useGlobalSearchSources(globalSearchOpen, () => props.proactivity);
 
   return (
     <GlobalSearchOverlay
       open={globalSearchOpen()}
+      openedByKeyboard={globalSearchOpenedByKeyboard()}
       agents={agents()}
       channels={sources.channels()}
       routines={sources.routines()}

@@ -111,6 +111,7 @@ export const messages = {
   "status.agent.skillUsing": "משתמש במיומנות {name}…",
   "status.agent.backdropSetting": "משנה את הרקע…",
   "status.agent.dashboardUpdating": "מעדכן את לוח המחוונים…",
+  "status.agent.widgetUpdating": "מעדכן ווידג׳ט של מסך הבית…",
   "status.agent.skillReading": "קורא מיומנות…",
   "status.agent.toolStepFailed": "שלב בכלי נכשל; בודק את התוצאה ומחליט מה לנסות עכשיו…",
   "status.agent.toolResultReviewing": "בודק את התוצאה האחרונה של הכלי…",
@@ -211,4 +212,6 @@ export const messages = {
   "status.agent.gmailSend.textVersion": "אפליקציות דואר שמציגות טקסט פשוט בלבד מציגות את הגרסה הזו:",
   "status.agent.gmailSend.send": "שליחת האימייל",
   "status.agent.gmailSend.cancel": "לא לשלוח",
+  "status.agent.gmailSend.sendAlways": "לשלוח ולא לשאול שוב",
+  "status.agent.gmailSend.automaticTitle": "האימייל הזה נשלח",
 } as const satisfies PartialTranslation<typeof source>;

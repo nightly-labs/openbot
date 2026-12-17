@@ -326,6 +326,8 @@ export const messages = {
   "provider.settings.accountsPooledDescription": "{count} z {max}. Agenci dzielą te konta.",
   "provider.settings.disconnectTitle": "Odłączyć {name}?",
   "provider.settings.disconnectOthers": "Pozostałe konta {provider} czekają, aż ponownie połączysz {provider}.",
+  "provider.settings.disconnectBackup":
+    "{agents} użyją modelu zapasowego, jeśli jakiś jest gotowy. Jeśli nie, nie będą działać, dopóki nie zalogujesz się ponownie.",
   "provider.settings.disconnectLocal":
     "OpenBot wyloguje {provider} na tym komputerze. CLI {provider} w terminalu również zostanie wylogowane.",
   "provider.settings.disconnectHost": "OpenBot wyloguje {provider} na serwerze.",
@@ -355,7 +357,7 @@ export const messages = {
   "provider.settings.suggestions": "Sugestie",
   "provider.settings.promptSuggestions": "Sugeruj następną wiadomość",
   "provider.settings.promptSuggestionsDescription":
-    "Po odpowiedzi Claude lub Codex pole wiadomości pokazuje sugerowaną następną wiadomość. Naciśnij Tab, aby jej użyć. Każda sugestia zużywa jedno dodatkowe krótkie zapytanie do modelu.",
+    "Po odpowiedzi agenta pole wiadomości może pokazać sugerowaną następną wiadomość. Naciśnij Tab, aby jej użyć. Każda sugestia zużywa jedno dodatkowe krótkie zapytanie do modelu.",
   "provider.settings.promptSuggestionsLoadFailed": "Nie udało się wczytać ustawienia sugestii tego serwera.",
   "provider.settings.voice": "Głos",
   "provider.settings.voiceAudio": "Wysyłaj głos jako audio",

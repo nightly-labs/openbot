@@ -235,6 +235,9 @@ export const messages = {
   "routine.calendar.loadFailed": "Non è stato possibile caricare le routine.",
   "routine.calendar.tomorrowAt": "Domani alle {time}",
   "routine.calendar.entryMeta": "{when} · {schedule} · {status}",
+  "routine.calendar.workflowRunLabel": "Flusso di lavoro {name}, {time}, {status}",
+  "routine.calendar.openWorkflow": "Vai al flusso di lavoro {name}",
+  "routine.calendar.workflowEntryMeta": "Flusso di lavoro · {when} · {schedule} · {status}",
   "routine.calendar.openAgent": "Apri {name}",
   "routine.calendar.completed": "Conclusa",
   "routine.calendar.new": "Nuova routine",
@@ -318,6 +321,10 @@ export const messages = {
   "routine.webhook.secretWarning": "Copia questo segreto ora. Non verrà mostrato di nuovo.",
   "routine.webhook.secretHidden": "Non visibile",
   "routine.webhook.copySecret": "Copia il segreto",
+  "routine.webhook.secretUrl": "URL con segreto",
+  "routine.webhook.copySecretUrl": "Copia l’URL con segreto",
+  "routine.webhook.secretUrlHint":
+    "Dai questo URL a un mittente che non può creare la firma di OpenBot, come Tally o Gumroad. Accetta qualsiasi corpo JSON o un corpo di modulo.",
   "routine.webhook.regenerateSecret": "Crea un nuovo segreto di firma",
   "routine.webhook.regenerateTitle": "Vuoi creare un nuovo segreto di firma?",
   "routine.webhook.regenerateDescription":

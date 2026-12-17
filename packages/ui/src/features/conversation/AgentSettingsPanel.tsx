@@ -54,6 +54,7 @@ import {
   IconButton,
   Input,
   Pencil,
+  Plus,
   Popover,
   RotateCcw,
   Select,
@@ -159,6 +160,7 @@ export interface AgentSettingsPanelProps {
   newChatEditable?: boolean;
   quickAcknowledgementEditable?: boolean;
   builtinMemoryEditable?: boolean;
+  emailSendWithoutAsking?: AgentEmailSendSwitch | undefined;
   voiceEditable?: boolean;
   fastMode?: boolean | undefined;
   ultrafast?: boolean | undefined;
@@ -203,6 +205,11 @@ export interface AgentSettingsPanelProps {
   onStartNewChat?: (() => Promise<void>) | undefined;
   onDeleteHistory?: (() => Promise<void>) | undefined;
   onDeleteAgent?: ((agentId: string) => Promise<void>) | undefined;
+}
+
+export interface AgentEmailSendSwitch {
+  checked: boolean;
+  onChange: (next: boolean) => void;
 }
 
 export interface AgentBrowserProfileOptions {
@@ -422,6 +429,8 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
     isAvatarColorChoice(choice, draft.avatar.hue, draft.avatar.color);
   const automaticColorSelected = () => draft.avatar.hue === null && draft.avatar.color === null;
   let avatarPickerRoot: HTMLDivElement | undefined;
+  let avatarEditor: HTMLDivElement | undefined;
+  let avatarTrigger: HTMLButtonElement | undefined;
   let avatarFileInput: HTMLInputElement | undefined;
   let lastSignature: string | undefined;
   let lastAgentId: string | undefined;
@@ -512,7 +521,11 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
   onSettled(() => {
     const closeAvatarPicker = (event: PointerEvent) => {
       if (!draft.avatar.pickerOpen) return;
-      if (event.target instanceof Node && avatarPickerRoot?.contains(event.target)) return;
+      if (
+        event.target instanceof Node &&
+        (avatarPickerRoot?.contains(event.target) || avatarEditor?.contains(event.target))
+      )
+        return;
       setDraft((state) => {
         state.avatar.pickerOpen = false;
       });
@@ -520,6 +533,28 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
     window.addEventListener("pointerdown", closeAvatarPicker);
     return () => window.removeEventListener("pointerdown", closeAvatarPicker);
   });
+
+  const avatarEditorTabbable = () =>
+    [...(avatarEditor?.querySelectorAll<HTMLElement>("button, input, [tabindex]") ?? [])].filter(
+      (element) => element.tabIndex >= 0 && !element.matches(":disabled"),
+    );
+
+  const moveTabIntoAvatarEditor = (event: KeyboardEvent) => {
+    if (event.key !== "Tab" || event.shiftKey || !draft.avatar.pickerOpen) return;
+    const first = avatarEditorTabbable()[0];
+    if (!first) return;
+    event.preventDefault();
+    first.focus();
+  };
+
+  const keepAvatarEditorInTabOrder = (event: KeyboardEvent) => {
+    if (event.key !== "Tab" || !avatarTrigger) return;
+    const tabbable = avatarEditorTabbable();
+    const edge = event.shiftKey ? tabbable[0] : tabbable.at(-1);
+    if (event.target !== edge) return;
+    if (event.shiftKey) event.preventDefault();
+    avatarTrigger.focus();
+  };
 
   onCleanup(() => {
     disposed = true;
@@ -716,6 +751,29 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
     }
   }
 
+  async function saveAvatarLook(
+    next: Partial<Pick<AvatarEditor, "seed" | "hue" | "color">>,
+    updates: Omit<UpdateAgentInput, "agentId">,
+  ): Promise<void> {
+    const agentId = props.agent.id;
+    const previous = { seed: draft.avatar.seed, hue: draft.avatar.hue, color: draft.avatar.color };
+    const wanted = { ...previous, ...next };
+    setDraft((state) => {
+      state.avatar.seed = wanted.seed;
+      state.avatar.hue = wanted.hue;
+      state.avatar.color = wanted.color;
+    });
+    if (await saveAgentPatch(updates, agentId)) return;
+    const avatar = draft.avatar;
+    if (props.agent.id !== agentId) return;
+    if (avatar.seed !== wanted.seed || avatar.hue !== wanted.hue || avatar.color !== wanted.color) return;
+    setDraft((state) => {
+      state.avatar.seed = previous.seed;
+      state.avatar.hue = previous.hue;
+      state.avatar.color = previous.color;
+    });
+  }
+
   async function selectGeneratedAvatar(seed: string, color: string): Promise<void> {
     const seedColor = bloubAvatarProfile(seed, null).color;
     let hue: AvatarHue | null | undefined;
@@ -728,11 +786,10 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
       hue = null;
     }
     if (avatarUrl() && !(await setCustomAvatar(null))) return;
-    setDraft((state) => {
-      state.avatar.seed = seed;
-      if (hue !== undefined) state.avatar.hue = hue;
-    });
-    await saveAgentPatch(hue === undefined ? { avatarSeed: seed } : { avatarSeed: seed, avatarHue: hue });
+    await saveAvatarLook(
+      hue === undefined ? { seed } : { seed, hue },
+      hue === undefined ? { avatarSeed: seed } : { avatarSeed: seed, avatarHue: hue },
+    );
   }
 
   async function selectAvatarFace(change: {
@@ -1048,7 +1105,12 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                     })
                   }
                 >
-                  <Popover.Trigger class="agent-settings-avatar" aria-label={t("agentSettings.avatar.edit")}>
+                  <Popover.Trigger
+                    ref={(element) => (avatarTrigger = element)}
+                    class="agent-settings-avatar"
+                    onKeyDown={moveTabIntoAvatarEditor}
+                    aria-label={t("agentSettings.avatar.edit")}
+                  >
                     <AgentAvatar
                       seed={draft.avatar.seed}
                       hue={draft.avatar.hue}
@@ -1060,215 +1122,217 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                       <Pencil class="agent-settings-avatar-badge-icon" />
                     </span>
                   </Popover.Trigger>
-                  <Popover.Content class="avatar-editor" aria-hidden={draft.avatar.pickerOpen ? undefined : "true"}>
-                    <Popover.Title class="sr-only">{t("agentSettings.avatar.editor")}</Popover.Title>
-                    <Input
-                      ref={(element) => (avatarFileInput = element)}
-                      class="sr-only"
-                      type="file"
-                      aria-label={t("agentSettings.avatar.attachFiles")}
-                      accept="image/png,image/jpeg,image/gif,image/webp"
-                      onChange={(event) => void uploadAgentAvatar(event.currentTarget.files?.[0])}
-                    />
-                    <div class="avatar-editor-heading">
-                      <span>{t("agentSettings.avatar.image")}</span>
-                      <div class="avatar-editor-actions">
-                        <Show when={avatarUrl()}>
-                          <Button
-                            variant="outline"
-                            type="button"
-                            disabled={draft.avatar.uploadBusy}
-                            onClick={() => void setCustomAvatar(null)}
-                          >
-                            {t("common.remove")}
-                          </Button>
-                        </Show>
-                      </div>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      type="button"
-                      class={["avatar-image-upload", { "avatar-image-upload-active": Boolean(avatarUrl()) }]}
-                      disabled={draft.avatar.uploadBusy}
-                      onClick={() => avatarFileInput?.click()}
+                  <Popover.Portal>
+                    <Popover.Content
+                      ref={(element) => (avatarEditor = element)}
+                      class="avatar-editor"
+                      onKeyDown={keepAvatarEditorInTabOrder}
+                      aria-hidden={draft.avatar.pickerOpen ? undefined : "true"}
                     >
-                      <span class="avatar-image-upload-preview">
-                        <Show
-                          when={avatarUrl()}
-                          fallback={
-                            <svg aria-hidden="true" viewBox="0 0 24 24">
-                              <path d="M12 5v14M5 12h14" />
-                            </svg>
-                          }
-                        >
-                          <AgentAvatar
-                            seed={draft.avatar.seed}
-                            hue={draft.avatar.hue}
-                            color={draft.avatar.color}
-                            url={avatarUrl()}
-                          />
-                        </Show>
-                      </span>
-                      <span>
-                        <strong>
-                          {avatarUrl() ? t("agentSettings.avatar.replaceImage") : t("agentSettings.avatar.uploadImage")}
-                        </strong>
-                        <small>{t("agentSettings.avatar.imageHint")}</small>
-                      </span>
-                    </Button>
-                    <div class="avatar-editor-divider" />
-                    <div class="avatar-editor-heading">
-                      <span>{t("agentSettings.avatar.shape")}</span>
-                      <div class="avatar-editor-heading-end">
-                        <SlidingTabs.Root
-                          value={avatarStyle()}
-                          onChange={(value) => {
-                            const style = AVATAR_STYLES.find((option) => option === value);
-                            if (style && style !== avatarStyle()) void selectAvatarFace({ style });
-                          }}
-                        >
-                          <SlidingTabs.List class="avatar-style-tabs" aria-label={t("agentSettings.avatar.style")}>
-                            <SlidingTabs.Trigger value="plush">
-                              {t("agentSettings.avatar.stylePlush")}
-                            </SlidingTabs.Trigger>
-                            <SlidingTabs.Trigger value="flat">
-                              {t("agentSettings.avatar.styleFlat")}
-                            </SlidingTabs.Trigger>
-                          </SlidingTabs.List>
-                        </SlidingTabs.Root>
+                      <Popover.Title class="sr-only">{t("agentSettings.avatar.editor")}</Popover.Title>
+                      <Input
+                        ref={(element) => (avatarFileInput = element)}
+                        class="sr-only"
+                        type="file"
+                        aria-label={t("agentSettings.avatar.attachFiles")}
+                        accept="image/png,image/jpeg,image/gif,image/webp"
+                        onChange={(event) => void uploadAgentAvatar(event.currentTarget.files?.[0])}
+                      />
+                      <div class="avatar-editor-heading">
+                        <span>{t("agentSettings.avatar.image")}</span>
                         <div class="avatar-editor-actions">
-                          <Show when={draft.avatar.seed !== avatarResetSeed()}>
-                            <IconButton
+                          <Show when={avatarUrl()}>
+                            <Button
                               variant="outline"
                               type="button"
-                              label={t("agentSettings.avatar.resetToId")}
-                              onClick={() =>
-                                void selectGeneratedAvatar(
-                                  avatarResetSeed(),
-                                  bloubAvatarProfile(props.agent.id, null).color,
-                                )
-                              }
+                              disabled={draft.avatar.uploadBusy}
+                              onClick={() => void setCustomAvatar(null)}
                             >
-                              <RotateCcw aria-hidden="true" />
-                            </IconButton>
+                              {t("common.remove")}
+                            </Button>
                           </Show>
-                          <IconButton
-                            variant="outline"
-                            type="button"
-                            label={t("agentSettings.avatar.shuffle")}
-                            onClick={() => void selectAvatarFace(randomAvatarFace(avatarFace()))}
-                          >
-                            <Shuffle aria-hidden="true" />
-                          </IconButton>
                         </div>
                       </div>
-                    </div>
-                    <fieldset class="avatar-face-grid avatar-shape-grid" aria-label={t("agentSettings.avatar.shapes")}>
-                      <For each={SUPPORTED_AVATAR_SILHOUETTES}>
-                        {(shape, index) => (
-                          <Button
-                            variant="ghost"
-                            type="button"
-                            class={[
-                              "avatar-face-choice",
-                              { "avatar-choice-selected": !avatarUrl() && avatarFace().shape === shape },
-                            ]}
-                            aria-label={t("agentSettings.avatar.shapeOption", { number: index() + 1 })}
-                            aria-pressed={!avatarUrl() && avatarFace().shape === shape ? "true" : "false"}
-                            data-cuelume-tap="select"
-                            onClick={() => void selectAvatarFace({ shape })}
-                          >
-                            <AgentAvatar
-                              seed={draft.avatar.seed}
-                              hue={draft.avatar.hue}
-                              color={draft.avatar.color}
-                              shape={shape}
-                              transition="cut"
-                            />
-                          </Button>
-                        )}
-                      </For>
-                    </fieldset>
-                    <div class="avatar-editor-divider" />
-                    <div class="avatar-editor-heading">
-                      <span>{t("agentSettings.avatar.eyes")}</span>
-                    </div>
-                    <fieldset
-                      class="avatar-face-grid avatar-eyes-grid"
-                      aria-label={t("agentSettings.avatar.eyesLabel")}
-                    >
-                      <For each={AVATAR_EXPRESSIONS}>
-                        {(expression, index) => (
-                          <Button
-                            variant="ghost"
-                            type="button"
-                            class={[
-                              "avatar-face-choice",
-                              { "avatar-choice-selected": !avatarUrl() && avatarFace().expression === expression },
-                            ]}
-                            aria-label={t("agentSettings.avatar.eyesOption", { number: index() + 1 })}
-                            aria-pressed={!avatarUrl() && avatarFace().expression === expression ? "true" : "false"}
-                            data-cuelume-tap="select"
-                            onClick={() => void selectAvatarFace({ expression })}
-                          >
-                            <AgentAvatar
-                              seed={draft.avatar.seed}
-                              hue={draft.avatar.hue}
-                              color={draft.avatar.color}
-                              expression={expression}
-                              transition="cut"
-                            />
-                          </Button>
-                        )}
-                      </For>
-                    </fieldset>
-                    <div class="avatar-editor-divider" />
-                    <div class="avatar-editor-heading">
-                      <span>{t("agentSettings.avatar.color")}</span>
-                    </div>
-                    <fieldset class="avatar-color-grid" aria-label={t("agentSettings.avatar.colorLabel")}>
                       <Button
                         variant="ghost"
                         type="button"
-                        class={["avatar-color-choice", { "avatar-choice-selected": automaticColorSelected() }]}
-                        aria-label={t("agentSettings.avatar.autoColor")}
-                        aria-pressed={automaticColorSelected() ? "true" : "false"}
-                        data-cuelume-tap="select"
-                        onClick={() => {
-                          setDraft((state) => {
-                            state.avatar.hue = null;
-                            state.avatar.color = null;
-                          });
-                          void saveAgentPatch({ avatarHue: null, avatarColor: null });
-                        }}
+                        class={["avatar-image-upload", { "avatar-image-upload-active": Boolean(avatarUrl()) }]}
+                        disabled={draft.avatar.uploadBusy}
+                        onClick={() => avatarFileInput?.click()}
                       >
-                        <span class="avatar-color-swatch avatar-color-swatch-auto">
-                          {t("agentSettings.avatar.autoInitial")}
+                        <span class="avatar-image-upload-preview">
+                          <Show when={avatarUrl()} fallback={<Plus />}>
+                            <AgentAvatar
+                              seed={draft.avatar.seed}
+                              hue={draft.avatar.hue}
+                              color={draft.avatar.color}
+                              url={avatarUrl()}
+                            />
+                          </Show>
+                        </span>
+                        <span>
+                          <strong>
+                            {avatarUrl()
+                              ? t("agentSettings.avatar.replaceImage")
+                              : t("agentSettings.avatar.uploadImage")}
+                          </strong>
+                          <small>{t("agentSettings.avatar.imageHint")}</small>
                         </span>
                       </Button>
-                      <For each={AVATAR_COLOR_CHOICES}>
-                        {(option) => (
-                          <Button
-                            variant="ghost"
-                            type="button"
-                            class={["avatar-color-choice", { "avatar-choice-selected": avatarColorSelected(option) }]}
-                            aria-label={t("agentSettings.avatar.hueColor", { hue: t(avatarColorChoiceLabel(option)) })}
-                            aria-pressed={avatarColorSelected(option) ? "true" : "false"}
-                            data-cuelume-tap="select"
-                            onClick={() => {
-                              setDraft((state) => {
-                                state.avatar.hue = option.hue;
-                                state.avatar.color = option.color;
-                              });
-                              void saveAgentPatch({ avatarHue: option.hue, avatarColor: option.color });
+                      <div class="avatar-editor-divider" />
+                      <div class="avatar-editor-heading">
+                        <span>{t("agentSettings.avatar.shape")}</span>
+                        <div class="avatar-editor-heading-end">
+                          <SlidingTabs.Root
+                            value={avatarStyle()}
+                            onChange={(value) => {
+                              const style = AVATAR_STYLES.find((option) => option === value);
+                              if (style && style !== avatarStyle()) void selectAvatarFace({ style });
                             }}
                           >
-                            <span class="avatar-color-swatch" style={{ background: option.swatch }} />
-                          </Button>
-                        )}
-                      </For>
-                    </fieldset>
-                  </Popover.Content>
+                            <SlidingTabs.List class="avatar-style-tabs" aria-label={t("agentSettings.avatar.style")}>
+                              <SlidingTabs.Trigger value="plush">
+                                {t("agentSettings.avatar.stylePlush")}
+                              </SlidingTabs.Trigger>
+                              <SlidingTabs.Trigger value="flat">
+                                {t("agentSettings.avatar.styleFlat")}
+                              </SlidingTabs.Trigger>
+                            </SlidingTabs.List>
+                          </SlidingTabs.Root>
+                          <div class="avatar-editor-actions">
+                            <Show when={draft.avatar.seed !== avatarResetSeed()}>
+                              <IconButton
+                                variant="outline"
+                                type="button"
+                                label={t("agentSettings.avatar.resetToId")}
+                                onClick={() =>
+                                  void selectGeneratedAvatar(
+                                    avatarResetSeed(),
+                                    bloubAvatarProfile(props.agent.id, null).color,
+                                  )
+                                }
+                              >
+                                <RotateCcw aria-hidden="true" />
+                              </IconButton>
+                            </Show>
+                            <IconButton
+                              variant="outline"
+                              type="button"
+                              label={t("agentSettings.avatar.shuffle")}
+                              onClick={() => void selectAvatarFace(randomAvatarFace(avatarFace()))}
+                            >
+                              <Shuffle aria-hidden="true" />
+                            </IconButton>
+                          </div>
+                        </div>
+                      </div>
+                      <fieldset
+                        class="avatar-face-grid avatar-shape-grid"
+                        aria-label={t("agentSettings.avatar.shapes")}
+                      >
+                        <For each={SUPPORTED_AVATAR_SILHOUETTES}>
+                          {(shape, index) => (
+                            <Button
+                              variant="ghost"
+                              type="button"
+                              class={[
+                                "avatar-face-choice",
+                                { "avatar-choice-selected": !avatarUrl() && avatarFace().shape === shape },
+                              ]}
+                              aria-label={t("agentSettings.avatar.shapeOption", { number: index() + 1 })}
+                              aria-pressed={!avatarUrl() && avatarFace().shape === shape ? "true" : "false"}
+                              data-cuelume-tap="select"
+                              onClick={() => void selectAvatarFace({ shape })}
+                            >
+                              <AgentAvatar
+                                seed={draft.avatar.seed}
+                                hue={draft.avatar.hue}
+                                color={draft.avatar.color}
+                                shape={shape}
+                                transition="cut"
+                              />
+                            </Button>
+                          )}
+                        </For>
+                      </fieldset>
+                      <div class="avatar-editor-divider" />
+                      <div class="avatar-editor-heading">
+                        <span>{t("agentSettings.avatar.eyes")}</span>
+                      </div>
+                      <fieldset
+                        class="avatar-face-grid avatar-eyes-grid"
+                        aria-label={t("agentSettings.avatar.eyesLabel")}
+                      >
+                        <For each={AVATAR_EXPRESSIONS}>
+                          {(expression, index) => (
+                            <Button
+                              variant="ghost"
+                              type="button"
+                              class={[
+                                "avatar-face-choice",
+                                { "avatar-choice-selected": !avatarUrl() && avatarFace().expression === expression },
+                              ]}
+                              aria-label={t("agentSettings.avatar.eyesOption", { number: index() + 1 })}
+                              aria-pressed={!avatarUrl() && avatarFace().expression === expression ? "true" : "false"}
+                              data-cuelume-tap="select"
+                              onClick={() => void selectAvatarFace({ expression })}
+                            >
+                              <AgentAvatar
+                                seed={draft.avatar.seed}
+                                hue={draft.avatar.hue}
+                                color={draft.avatar.color}
+                                expression={expression}
+                                transition="cut"
+                              />
+                            </Button>
+                          )}
+                        </For>
+                      </fieldset>
+                      <div class="avatar-editor-divider" />
+                      <div class="avatar-editor-heading">
+                        <span>{t("agentSettings.avatar.color")}</span>
+                      </div>
+                      <fieldset class="avatar-color-grid" aria-label={t("agentSettings.avatar.colorLabel")}>
+                        <Button
+                          variant="ghost"
+                          type="button"
+                          class={["avatar-color-choice", { "avatar-choice-selected": automaticColorSelected() }]}
+                          aria-label={t("agentSettings.avatar.autoColor")}
+                          aria-pressed={automaticColorSelected() ? "true" : "false"}
+                          data-cuelume-tap="select"
+                          onClick={() =>
+                            void saveAvatarLook({ hue: null, color: null }, { avatarHue: null, avatarColor: null })
+                          }
+                        >
+                          <span class="avatar-color-swatch avatar-color-swatch-auto">
+                            {t("agentSettings.avatar.autoInitial")}
+                          </span>
+                        </Button>
+                        <For each={AVATAR_COLOR_CHOICES}>
+                          {(option) => (
+                            <Button
+                              variant="ghost"
+                              type="button"
+                              class={["avatar-color-choice", { "avatar-choice-selected": avatarColorSelected(option) }]}
+                              aria-label={t("agentSettings.avatar.hueColor", {
+                                hue: t(avatarColorChoiceLabel(option)),
+                              })}
+                              aria-pressed={avatarColorSelected(option) ? "true" : "false"}
+                              data-cuelume-tap="select"
+                              onClick={() =>
+                                void saveAvatarLook(
+                                  { hue: option.hue, color: option.color },
+                                  { avatarHue: option.hue, avatarColor: option.color },
+                                )
+                              }
+                            >
+                              <span class="avatar-color-swatch" style={{ background: option.swatch }} />
+                            </Button>
+                          )}
+                        </For>
+                      </fieldset>
+                    </Popover.Content>
+                  </Popover.Portal>
                 </Popover.Root>
               </div>
               <SettingsField label={t("agentSettings.name")}>
@@ -1660,6 +1724,22 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                     onChange={(next) => void saveQuickAcknowledgement(next)}
                   />
                 </div>
+              </Show>
+              <Show when={props.emailSendWithoutAsking}>
+                {(emailSend) => (
+                  <div class="agent-settings-notifications">
+                    <div>
+                      <strong>{t("agentSettings.emailSendWithoutAsking.title")}</strong>
+                      <span>{t("agentSettings.emailSendWithoutAsking.description")}</span>
+                    </div>
+                    <Switch
+                      size="sm"
+                      aria-label={t("agentSettings.emailSendWithoutAsking.title")}
+                      checked={emailSend().checked}
+                      onChange={(next) => emailSend().onChange(next)}
+                    />
+                  </div>
+                )}
               </Show>
               <Show when={props.builtinMemoryEditable}>
                 <div class="agent-settings-notifications">

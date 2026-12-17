@@ -175,7 +175,11 @@ try {
   const sameComputer = await signInThroughLocalPage("same-computer", localAgent, LOCAL_PAGE);
   report.localPage.push(sameComputer);
   assert.equal(sameComputer.error, null, "same computer: the sign-in completes through the local page");
-  assert.equal(sameComputer.opened[0], new URL(LOCAL_PAGE).toString(), "same computer: the local page opens first");
+  assert.equal(
+    sameComputer.opened[0],
+    `${LOCAL_PAGE}&useWebSocket=false`,
+    "same computer: the local page opens first, over HTTP instead of a WebSocket",
+  );
   const google = new URL(sameComputer.opened[1] ?? "about:blank");
   assert.equal(
     `${google.origin}${google.pathname}`,

@@ -1,7 +1,6 @@
 import {
   CHAT_VISUAL_FRAME_SANDBOX,
   CHAT_VISUAL_STATIC_SANDBOX,
-  type ChatVisualKey,
   type ChatVisualRect,
   type ChatVisualReplyResult,
   type ChatVisualTheme,
@@ -77,7 +76,7 @@ interface ChatVisualProps {
   onMessage?: ((text: string) => void) | undefined;
   onContext?: ((text: string) => void) | undefined;
   onUse?: (() => void) | undefined;
-  isAppShortcut?: ((key: ChatVisualKey) => boolean) | undefined;
+  isAppShortcut?: ((event: KeyboardEvent) => boolean) | undefined;
   onQuote?: ((text: string) => void) | undefined;
   onOpenInSidePanel?: (() => void) | undefined;
   onUseAsBackdrop?: (() => void) | undefined;
@@ -249,10 +248,11 @@ function VisualFrame(props: ChatVisualProps) {
           frame.blur();
           return quote();
         }
-        if (!props.isAppShortcut?.(key)) return;
+        const event = new KeyboardEvent("keydown", { ...key, bubbles: true, cancelable: true, composed: true });
+        if (!props.isAppShortcut?.(event)) return;
         exitFullscreen();
         frame.blur();
-        frame.dispatchEvent(new KeyboardEvent("keydown", { ...key, bubbles: true, cancelable: true, composed: true }));
+        frame.dispatchEvent(event);
         return;
       }
     }

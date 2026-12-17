@@ -130,6 +130,7 @@ function servers(root: string, account: Account): LocalServers {
     trash: () => Promise.resolve(),
     log: { info: () => undefined, warn: () => undefined },
     platform: process.platform,
+    telemetryOff: () => false,
   });
 }
 

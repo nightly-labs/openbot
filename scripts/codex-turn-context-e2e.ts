@@ -186,7 +186,6 @@ const SECTION: SectionTeammates = {
 
 function instructionParams(memories: AgentMemory[], inTurns: boolean, savedLogins = false) {
   const options = {
-    computerUseInOwnChat: false,
     sideThread: false,
     passwordVault: savedLogins,
     storedMemoryCount: memories.length,

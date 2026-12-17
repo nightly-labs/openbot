@@ -119,6 +119,7 @@ export const messages = {
   "status.agent.skillUsing": "Gebruikt de vaardigheid {name}…",
   "status.agent.backdropSetting": "Achtergrond wordt gewijzigd…",
   "status.agent.dashboardUpdating": "Dashboard bijwerken…",
+  "status.agent.widgetUpdating": "Widget voor het beginscherm bijwerken…",
   "status.agent.skillReading": "Leest een vaardigheid…",
   "status.agent.toolStepFailed":
     "Een stap met een tool is mislukt; ik bekijk het resultaat en bepaal wat ik hierna probeer…",
@@ -223,4 +224,6 @@ export const messages = {
   "status.agent.gmailSend.textVersion": "Mail-apps die alleen platte tekst tonen, tonen deze versie:",
   "status.agent.gmailSend.send": "E-mail versturen",
   "status.agent.gmailSend.cancel": "Niet versturen",
+  "status.agent.gmailSend.sendAlways": "Versturen, niet meer vragen",
+  "status.agent.gmailSend.automaticTitle": "Deze e-mail wordt verstuurd",
 } as const satisfies PartialTranslation<typeof source>;

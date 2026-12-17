@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import { type Unstable_DevWorker, unstable_dev } from "wrangler";
 import WebSocket from "ws";
@@ -244,10 +245,8 @@ function upgradeStatus(url: string, credential: string): Promise<number> {
 }
 
 function closedWithin(client: LiveClient, limitMs: number): Promise<{ code: number; at: number } | null> {
-  return Promise.race([
-    client.closed,
-    new Promise<null>((resolveLimit) => setTimeout(() => resolveLimit(null), limitMs)),
-  ]);
+  const timeout = new AbortController();
+  return Promise.race([client.closed, delay(limitMs, null, { signal: timeout.signal })]).finally(() => timeout.abort());
 }
 
 async function waitFor(probe: () => Promise<boolean>, limitMs: number): Promise<number | null> {

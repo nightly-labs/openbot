@@ -1,5 +1,6 @@
 import { agentTemplateIdFromWebAppSearch, WEB_APP_AGENT_TEMPLATE_PARAM } from "@openbot/contracts/agent-template-links";
 import { companySignInErrorKey, WEB_APP_COMPANY_SIGN_IN_ERROR_PARAM } from "@openbot/contracts/company-sign-in";
+import { type EmailLink, emailLinkFromWebAppSearch, withoutEmailLinkParams } from "@openbot/contracts/email-links";
 import { type FirstTouch, readFirstTouch } from "@openbot/contracts/first-touch";
 import { decodeFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import { inviteUrlFromWebAppSearch, WEB_APP_INVITE_FIELDS } from "@openbot/contracts/invite-links";
@@ -128,6 +129,15 @@ function companySignInIssue(code: string) {
   return { code, message: sourceText(companySignInErrorKey(code)) };
 }
 
+const HUMAN_CHECK_TOKEN = /^[A-Za-z0-9_.-]{1,200}$/;
+
+function humanCheckLink(token: unknown): { humanCheckUrl?: string } {
+  if (!isString(token) || !HUMAN_CHECK_TOKEN.test(token)) return {};
+  const url = new URL("/human-check", window.location.origin);
+  url.hash = `t=${token}`;
+  return { humanCheckUrl: url.toString() };
+}
+
 function takeAgentTemplateLink(): string | null {
   const url = new URL(window.location.href);
   if (!url.searchParams.has(WEB_APP_AGENT_TEMPLATE_PARAM)) return null;
@@ -162,6 +172,14 @@ function takeMarketplaceLink(): MarketplaceListingLink | null {
   const link = marketplaceListingFromWebAppSearch(url.search);
   for (const param of params) url.searchParams.delete(param);
   window.history.replaceState(window.history.state, "", url);
+  return link;
+}
+
+function takeEmailLink(): EmailLink | null {
+  const url = new URL(window.location.href);
+  const link = emailLinkFromWebAppSearch(url.search);
+  const cleared = withoutEmailLinkParams(url);
+  if (cleared.href !== url.href) window.history.replaceState(window.history.state, "", cleared);
   return link;
 }
 
@@ -235,6 +253,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
   const [inviteUrl, setInviteUrl] = createSignal(takeInviteLink());
   const [pluginSlug, setPluginSlug] = createSignal(takePluginLink());
   const [marketplaceListing, setMarketplaceListing] = createSignal(takeMarketplaceLink());
+  const [emailLink, setEmailLink] = createSignal(takeEmailLink());
   const [startLink, setStartLink] = createSignal(takeStartLink());
   const extensionConnect = takeExtensionConnect();
   createEffect(
@@ -258,6 +277,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
     inviteUrl() !== null ||
     pluginSlug() !== null ||
     marketplaceListing() !== null ||
+    emailLink() !== null ||
     startLink() !== null ||
     extensionConnect !== null ||
     initialBillingReturn !== null ||
@@ -362,6 +382,9 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
             ? { suggestion: value.error.suggestion }
             : {}),
           ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
+          ...humanCheckLink(
+            isDynamicRecord(value) && isDynamicRecord(value.error) ? value.error.humanCheckToken : null,
+          ),
         };
         setState((draft) => {
           draft.login = draft.login.status === "code_sent" ? { ...draft.login, issue } : { status: "error", issue };
@@ -402,6 +425,14 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
       chatColor: isAvatarColor(value.user.chatColor) ? value.user.chatColor : null,
     };
   }
+  let analyticsRegionUserId: string | null = null;
+  function recordAnalyticsRegion(userId: string) {
+    if (analyticsRegionUserId === userId) return;
+    analyticsRegionUserId = userId;
+    void accountCalls.recordAnalyticsRegion().catch(() => {
+      if (analyticsRegionUserId === userId) analyticsRegionUserId = null;
+    });
+  }
   async function followAccountAnalytics(answer: boolean | null | undefined) {
     const module = await import("./web-analytics");
     if (webAccountPending()) return module.sendWebAnalyticsChoice(accountCalls);
@@ -433,6 +464,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
           draft.account = account;
         });
         void followAccountAnalytics(account.analyticsEnabled).catch(() => undefined);
+        recordAnalyticsRegion(account.id);
       }
     } catch (error) {
       if (!disposed && generation === sessionGeneration) {
@@ -581,6 +613,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
       draft.account = account;
     });
     void followAccountAnalytics(account.analyticsEnabled).catch(() => undefined);
+    recordAnalyticsRegion(account.id);
   }
   async function logout() {
     await request("logout", {});
@@ -652,6 +685,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
                       inviteField
                       initialInviteCode={readReferralCode(() => window.localStorage, Date.now()) ?? undefined}
                       revealed={!loadingShown()}
+                      embedHumanCheck
                       onOpenCompanySignIn={() =>
                         state.login.status === "company_sign_in"
                           ? openCompanySignIn(state.login.email)
@@ -712,6 +746,8 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
                         onPluginSlugConsumed={() => setPluginSlug(null)}
                         marketplaceListing={marketplaceListing()}
                         onMarketplaceListingConsumed={() => setMarketplaceListing(null)}
+                        emailLink={emailLink()}
+                        onEmailLinkConsumed={() => setEmailLink(null)}
                         start={startLink()}
                         onStartConsumed={() => setStartLink(null)}
                         billingReturn={billingReturn()}

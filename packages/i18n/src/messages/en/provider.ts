@@ -334,6 +334,8 @@ export const messages = defineMessages("provider", {
   "provider.settings.removeCredentials": "OpenBot deletes the sign-in of this account from this computer.",
   "provider.settings.disconnectTitle": "Disconnect {name}?",
   "provider.settings.disconnectOthers": "The other {provider} accounts wait until you connect {provider} again.",
+  "provider.settings.disconnectBackup":
+    "{agents} will use a backup model if one is ready. If not, they cannot run until you sign in again.",
   "provider.settings.disconnectLocal":
     "OpenBot signs {provider} out on this computer. The {provider} CLI in your terminal also signs out.",
   "provider.settings.disconnectHost": "OpenBot signs {provider} out on the server.",
@@ -384,7 +386,7 @@ export const messages = defineMessages("provider", {
   "provider.settings.suggestions": "Suggestions",
   "provider.settings.promptSuggestions": "Suggest the next message",
   "provider.settings.promptSuggestionsDescription":
-    "After a Claude or Codex reply, the composer shows a suggested next message. Press Tab to use it. Each suggestion uses one more short model request.",
+    "After an agent replies, the composer can show a suggested next message. Press Tab to use it. Each suggestion uses one more short model request.",
   "provider.settings.promptSuggestionsLoadFailed": "Could not load the suggestion setting of this server.",
   "provider.settings.voice": "Voice",
   "provider.settings.voiceAudio": "Send voice as audio",

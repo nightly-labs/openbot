@@ -13,6 +13,7 @@ import {
   requestSessionStartTicketOn,
   requestUser,
 } from "../../../../server/request-auth";
+import { RequestSessionOwners } from "../../../../server/request-session-owners";
 import { startSessionWithTicket } from "../../../../server/session-start-ticket";
 
 export const Route = createFileRoute("/v2/remote/sessions/")({
@@ -38,7 +39,7 @@ export const Route = createFileRoute("/v2/remote/sessions/")({
               }),
               201,
             );
-          }),
+          }).pipe(Effect.provideService(RequestSessionOwners, new Map<string, string>())),
           remoteControlPlaneErrorResponse,
         ),
     },

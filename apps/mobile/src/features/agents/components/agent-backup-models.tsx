@@ -14,11 +14,6 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { router, useNavigation } from "expo-router";
 import { Typography } from "heroui-native";
-import ArrowLeftRight from "lucide-react-native/icons/arrow-left-right";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
-import ChevronUp from "lucide-react-native/icons/chevron-up";
-import Plus from "lucide-react-native/icons/plus";
-import Trash2 from "lucide-react-native/icons/trash";
 import { type ReactNode, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
@@ -35,11 +30,13 @@ import {
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import { serverRowShown } from "@/features/workspace/model/server-row-state";
 import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { LoadFailedView, RetryLine, UnavailableView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
+import { ArrowLeftRight, ChevronDown, ChevronUp, Plus, Trash2 } from "@/shared/ui/icons";
 
 interface BackupModelOption {
   key: string;
@@ -77,13 +74,17 @@ function useBackupModelSummary() {
 export function AgentBackupModelsRow(props: BackupModelsProps) {
   const { t } = useText();
   const summary = useBackupModelSummary();
-  const { canManage, current } = useAgentBackupModels(props);
+  const { current } = useAgentBackupModels(props);
   const { agent } = props;
-  if (!canManage) return null;
+  const shown = useMobileWorkspaceSelector((workspace) =>
+    serverRowShown(workspace, agent.serverId, (checks) => checks.canManageAgentBackupModels(agent.serverId)),
+  );
+  if (!shown) return null;
   return (
     <SettingsRow
       leading={<RowIcon icon={ArrowLeftRight} />}
       supportingText={current ? summary(current.backupModels) : undefined}
+      disabled={!props.available}
       onPress={() =>
         router.push({
           pathname: "/agent-info/[agentId]/backup-models",

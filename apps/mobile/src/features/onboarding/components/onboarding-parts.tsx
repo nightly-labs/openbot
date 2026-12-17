@@ -1,11 +1,9 @@
 import { Typography } from "heroui-native";
-import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import type { ReactNode, RefObject } from "react";
 import { ScrollView, View, type ViewInstance } from "react-native";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
 import {
   OnboardingIconButton,
   OnboardingPillButton,
@@ -18,6 +16,7 @@ import {
   STAGGER_MS,
 } from "@/features/onboarding/components/onboarding-motion";
 import { useText } from "@/shared/lib/text";
+import { ChevronLeft } from "@/shared/ui/icons";
 
 export const STEP_TOP_GAP = 24;
 const CONTROL_SIZE = 52;

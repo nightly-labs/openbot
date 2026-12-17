@@ -3,6 +3,7 @@ import type { IncomingMessage } from "node:http";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import type { Duplex } from "node:stream";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   BROWSER_VIEW_MAX_CLIPBOARD_TEXT,
   BROWSER_VIEW_PAGE_COPY_AFTER_INPUT_MS,
@@ -56,6 +57,35 @@ function forgetFramesBefore(sizes: Map<number, { width: number; height: number }
   }
 }
 
+function wheelDirection(input: { deltaX: number; deltaY: number }): string {
+  return Math.abs(input.deltaY) >= Math.abs(input.deltaX)
+    ? `y${Math.sign(input.deltaY)}`
+    : `x${Math.sign(input.deltaX)}`;
+}
+
+function clampedWheelDelta(value: number): number {
+  const limit = INPUT_LIMITS.browserCoordinate;
+  return Math.min(limit, Math.max(-limit, value));
+}
+
+function heldPointerAfter(held: ViewInput | null, next: HeldPointerInput): ViewInput | null {
+  if (held === null) return next;
+  if (held.type !== "pointer" || held.action !== next.action) return null;
+  if (next.action === "move") return next;
+  if (
+    held.x !== next.x ||
+    held.y !== next.y ||
+    held.modifiers !== next.modifiers ||
+    wheelDirection(held) !== wheelDirection(next)
+  )
+    return null;
+  return {
+    ...next,
+    deltaX: clampedWheelDelta(held.deltaX + next.deltaX),
+    deltaY: clampedWheelDelta(held.deltaY + next.deltaY),
+  };
+}
+
 function framesInFlight(session: Pick<ManagedViewSession, "frameSizes" | "drawnSequence">) {
   let count = 0;
   for (const sequence of session.frameSizes.keys()) {
@@ -104,6 +134,11 @@ class BrowserViewPort extends Context.Service<
 }
 
 type ViewInput = Parameters<BrowserHost["dispatchViewInput"]>[1];
+type HeldPointerInput = Extract<ViewInput, { type: "pointer" }> & { action: "move" | "wheel" };
+
+function isHeldPointerInput(input: ViewInput): input is HeldPointerInput {
+  return input.type === "pointer" && (input.action === "move" || input.action === "wheel");
+}
 
 interface ManagedViewSession {
   id: string;
@@ -120,7 +155,7 @@ interface ManagedViewSession {
   heldFrameTimer: ReturnType<typeof setTimeout> | null;
   input: Semaphore.Semaphore;
   waiting: number;
-  heldMove: ViewInput | null;
+  heldPointer: ViewInput | null;
   views: Semaphore.Semaphore;
   reportCursor: boolean;
   reportContextMenu: boolean;
@@ -166,7 +201,7 @@ export class BrowserViewGateway {
       heldFrameTimer: null,
       input: Semaphore.makeUnsafe(1),
       waiting: 0,
-      heldMove: null,
+      heldPointer: null,
       views: Semaphore.makeUnsafe(1),
       reportCursor: false,
       reportContextMenu: false,
@@ -317,7 +352,7 @@ export class BrowserViewGateway {
           Effect.suspend(() => {
             session.waiting -= 1;
             return this.#handleInput(session, data);
-          }).pipe(Effect.ensuring(this.#sendHeldMove(session, false))),
+          }).pipe(Effect.ensuring(this.#sendHeldPointer(session, false))),
         ),
       );
     });
@@ -425,11 +460,17 @@ export class BrowserViewGateway {
       if (sequence !== undefined) forgetFramesBefore(session.frameSizes, sequence);
       dispatched = { ...pointer, x: pointer.x * frame.width, y: pointer.y * frame.height };
     }
-    if (dispatched.type === "pointer" && dispatched.action === "move") {
-      session.heldMove = dispatched;
+    if (isHeldPointerInput(dispatched)) {
+      const held = heldPointerAfter(session.heldPointer, dispatched);
+      if (held) {
+        session.heldPointer = held;
+        return;
+      }
+      yield* this.#sendHeldPointer(session, true);
+      session.heldPointer = dispatched;
       return;
     }
-    yield* this.#sendHeldMove(session, true);
+    yield* this.#sendHeldPointer(session, true);
     const browser = yield* BrowserViewPort;
     const client = session.socket;
     const onContextMenu =
@@ -441,17 +482,17 @@ export class BrowserViewGateway {
       .pipe(Effect.catch(() => Effect.void));
   });
 
-  readonly #sendHeldMove = Effect.fn("BrowserViewGateway.sendHeldMove")(function* (
+  readonly #sendHeldPointer = Effect.fn("BrowserViewGateway.sendHeldPointer")(function* (
     this: BrowserViewGateway,
     session: ManagedViewSession,
     beforeInput: boolean,
   ): Effect.fn.Return<void, never, BrowserViewPort> {
-    const move = session.heldMove;
-    if (!move || (!beforeInput && session.waiting > 0)) return;
-    session.heldMove = null;
+    const held = session.heldPointer;
+    if (!held || (!beforeInput && session.waiting > 0)) return;
+    session.heldPointer = null;
     if (!session.socket || session.dialog) return;
     const browser = yield* BrowserViewPort;
-    yield* browser.input(session.tabId, move).pipe(Effect.catch(() => Effect.void));
+    yield* browser.input(session.tabId, held).pipe(Effect.catch(() => Effect.void));
   });
 
   #sendFrame(session: ManagedViewSession, client: Ws.WebSocket, frame: BrowserScreencastFrame): boolean {

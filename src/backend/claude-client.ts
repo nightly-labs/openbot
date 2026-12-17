@@ -2,7 +2,7 @@ import { execFile, spawn } from "node:child_process";
 import { randomUUID, type UUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { existsSync, readFileSync } from "node:fs";
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, resolve as resolvePath } from "node:path";
 import { StringDecoder } from "node:string_decoder";
@@ -11,6 +11,7 @@ import {
   type CanUseTool,
   createSdkMcpServer,
   type ElicitationResult,
+  forkSession,
   type HookCallbackMatcher,
   type ModelInfo,
   type OnElicitation,
@@ -21,6 +22,7 @@ import {
   type SDKUserMessage,
   type SdkPluginConfig,
   type SessionMessage,
+  type SessionStore,
   type Settings,
   type SpawnedProcess,
   type SpawnOptions,
@@ -89,6 +91,7 @@ import { TurnContext } from "./agent/turn-context";
 import { USAGE_LIMIT_METHOD } from "./agent/usage-limit-gate";
 import {
   type AgentProvider,
+  type AppliedCompaction,
   CLAUDE_CONTEXT_COMPACTION,
   MissingClaudeSessionError,
   ProviderModelLimitedError,
@@ -105,10 +108,19 @@ import {
   claudeHistoryFromMessages,
   claudeHistoryReader,
   claudeTaskTurnId,
+  claudeTranscriptFile,
   claudeTranscriptParent,
   claudeWakeTurnId,
   isClaudeNoResponsePlaceholder,
 } from "./claude-history";
+import {
+  CLAUDE_COMPACTION_TITLE,
+  claudeCompactionCutPoint,
+  claudeCopyEntries,
+  claudePreparedCompactionTail,
+  isUnusedClaudeCompaction,
+  parseClaudeTranscript,
+} from "./claude-prepared-compaction";
 import { readClaudeStoredSignIn } from "./claude-stored-sign-in";
 import {
   CLAUDE_WORKSPACE_MANAGED_SETTINGS,
@@ -442,6 +454,29 @@ interface ActiveTurn {
   clearedConversation: boolean;
 }
 
+interface ClaudeTurnEndUsage {
+  contextRequest: number;
+  tokens: number;
+  growth: number;
+  threshold: number | null;
+}
+
+interface ClaudePreparedCompaction {
+  sourceId: string;
+  model: string | undefined;
+  effort: string | undefined;
+  sourceTokens: number;
+  limitTokens: number;
+  cut: string | null;
+  copyId: string | null;
+  copyFile: string | null;
+  copiedCut: string | null;
+  copyTokens: number;
+  copyBytes: number;
+  ready: boolean;
+  fiber: Fiber.Fiber<boolean, ProviderClientOperationError> | null;
+}
+
 const ClaudeTurnDrop = Schema.Struct({ resumeSessionAt: Schema.String, resumeDropsTurn: Schema.String });
 type ClaudeTurnDrop = typeof ClaudeTurnDrop.Type;
 const decodeTurnDrop = Schema.decodeUnknownOption(Schema.fromJsonString(ClaudeTurnDrop));
@@ -458,6 +493,7 @@ interface ThreadRuntime {
   liveContext: { messageId: string; usedTokens: number } | null;
   compacting: boolean;
   config: ThreadConfig;
+  queryOptions: Options;
   appliedEffort: string | undefined;
   appliedFastMode: boolean | undefined;
   appliedPromptSuggestions: boolean | undefined;
@@ -532,6 +568,10 @@ const CLAUDE_MCP_FIRST_RECONNECT_DELAY_MS = 1_000;
 const CLAUDE_MCP_LAST_RECONNECT_DELAY_MS = 4_000;
 
 const CLAUDE_COMPACT_COMMAND = "/compact";
+
+const CLAUDE_COPY_COMPACTION_TIMEOUT = "20 minutes";
+
+const CLAUDE_COPY_EXIT_WAIT = "10 seconds";
 
 const CLAUDE_CACHE_TTL_MS = { short: 5 * 60_000, long: 60 * 60_000 } as const;
 
@@ -891,6 +931,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   readonly #lostWork = new Map<string, { runtime: ThreadRuntime; work: LostBackgroundWork }>();
   readonly #missingSessions = new Set<string>();
   readonly #sandboxlessThreads = new Set<string>();
+  readonly #turnEndUsage = new Map<string, ClaudeTurnEndUsage>();
+  readonly #prepared = new Map<string, ClaudePreparedCompaction>();
+  readonly #adoptedCopies = new Set<string>();
   #running = false;
   #scope = Scope.makeUnsafe();
 
@@ -1012,6 +1055,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     this.#running = false;
     this.#lostWork.clear();
     this.#sandboxlessThreads.clear();
+    const prepared = [...this.#prepared.values()];
+    this.#prepared.clear();
     const runtimes = this.#threads.clear();
     for (const runtime of runtimes) {
       runtime.input.close();
@@ -1033,6 +1078,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       { concurrency: "unbounded", discard: true },
     );
     yield* Scope.close(this.#scope, Exit.void);
+    yield* Effect.forEach(prepared, (preparation) => this.#deleteCopy(preparation), { discard: true });
     this.#serverRequests.rejectAll("Claude session stopped.");
   });
 
@@ -1170,6 +1216,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     if (!resumes) {
       this.#turnContext.forget(threadId);
       this.#takenPrompts.delete(threadId);
+      this.#turnEndUsage.delete(threadId);
     }
     const runtime = this.#threads.get(threadId);
     if (!runtime) return;
@@ -1394,6 +1441,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           return yield* providerFailure(new MissingClaudeSessionError(threadId));
         const config = readThreadConfig(params);
         this.#turnContext.set(threadId, params, true);
+        if (this.#adoptedCopies.delete(threadId)) this.#turnContext.noteCompaction(threadId);
         const previous = this.#threadResumes.get(threadId);
         const completion = Deferred.makeUnsafe<void, ProviderClientOperationError>();
         this.#threadResumes.set(threadId, completion);
@@ -2118,57 +2166,55 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       ...(mcpConfigFile ? { "mcp-config": mcpConfigFile } : {}),
     };
     const stderr = new ClaudeStderrTail();
-    const claudeQuery = yield* providerSync(() =>
-      this.#createQuery({
-        prompt: input,
-        options: {
-          cwd: config.cwd,
-          ...this.#sdkLaunch,
-          ...this.#claudeProcessSpawner(stderr),
-          ...(config.model ? { model: this.#sdkModel(config.model) } : {}),
-          ...(appliedEffort ? { effort: appliedEffort } : {}),
-          ...(resume ? { resume: threadId, ...drop } : { sessionId: threadId, title: CLAUDE_SESSION_TITLE }),
-          systemPrompt: config.profileGeneration
-            ? config.developerInstructions
-            : { type: "preset", preset: "claude_code", append: config.developerInstructions },
-          ...(Object.keys(extraArgs).length ? { extraArgs } : {}),
-          ...(config.outputSchema ? { outputFormat: { type: "json_schema", schema: config.outputSchema } } : {}),
-          ...(suggestsPrompts(config) ? { promptSuggestions: true } : {}),
-          ...(config.profileGeneration
-            ? { tools: [] }
-            : { disallowedTools: [...CLAUDE_NATIVE_SCHEDULING, ...CLAUDE_DUPLICATE_TOOLS, ...CLAUDE_HOST_TOOLS] }),
-          settingSources,
-          strictMcpConfig: true,
-          permissionMode: "default",
-          includePartialMessages: true,
-          persistSession: config.persistSession,
-          additionalDirectories: config.additionalDirectories,
-          canUseTool,
-          onElicitation,
-          ...(settingsFile
-            ? { settings: settingsFile }
-            : Object.keys(flagSettings).length > 0
-              ? { settings: flagSettings }
-              : {}),
-          ...(sandbox && !settingsFile ? { sandbox } : {}),
-          ...this.#queryHooks(config, threadId),
-          ...(config.workspaceOnly ? { managedSettings: CLAUDE_WORKSPACE_MANAGED_SETTINGS } : {}),
-          ...(plugins.length ? { plugins } : {}),
-          mcpServers,
-          env: {
-            ...withClaudeClientLabels(cliEnvironment),
-            ...(handoff ? claudeMcpStartupEnvironment(cliEnvironment) : {}),
-            ...(resume && cliEnvironment.MCP_CONNECTION_NONBLOCKING === undefined
-              ? { MCP_CONNECTION_NONBLOCKING: "0" }
-              : {}),
-            ...(config.shortPromptCache ? shortPromptCacheEnvironment(cliEnvironment) : {}),
-            CLAUDE_CODE_ENABLE_TODO_TOOLS: "1",
-            CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
-            ...(handoff ? { CLAUDE_CODE_TERMINAL_MCP_TOOLS: claudeTerminalTools(config.channelTools).join(",") } : {}),
-          },
-        },
-      }),
-    ).pipe(Effect.onError(() => removeQueryFiles));
+    const queryOptions: Options = {
+      cwd: config.cwd,
+      ...this.#sdkLaunch,
+      ...this.#claudeProcessSpawner(stderr),
+      ...(config.model ? { model: this.#sdkModel(config.model) } : {}),
+      ...(appliedEffort ? { effort: appliedEffort } : {}),
+      ...(resume ? { resume: threadId, ...drop } : { sessionId: threadId, title: CLAUDE_SESSION_TITLE }),
+      systemPrompt: config.profileGeneration
+        ? config.developerInstructions
+        : { type: "preset", preset: "claude_code", append: config.developerInstructions },
+      ...(Object.keys(extraArgs).length ? { extraArgs } : {}),
+      ...(config.outputSchema ? { outputFormat: { type: "json_schema", schema: config.outputSchema } } : {}),
+      ...(suggestsPrompts(config) ? { promptSuggestions: true } : {}),
+      ...(config.profileGeneration
+        ? { tools: [] }
+        : { disallowedTools: [...CLAUDE_NATIVE_SCHEDULING, ...CLAUDE_DUPLICATE_TOOLS, ...CLAUDE_HOST_TOOLS] }),
+      settingSources,
+      strictMcpConfig: true,
+      permissionMode: "default",
+      includePartialMessages: true,
+      persistSession: config.persistSession,
+      additionalDirectories: config.additionalDirectories,
+      canUseTool,
+      onElicitation,
+      ...(settingsFile
+        ? { settings: settingsFile }
+        : Object.keys(flagSettings).length > 0
+          ? { settings: flagSettings }
+          : {}),
+      ...(sandbox && !settingsFile ? { sandbox } : {}),
+      ...this.#queryHooks(config, threadId),
+      ...(config.workspaceOnly ? { managedSettings: CLAUDE_WORKSPACE_MANAGED_SETTINGS } : {}),
+      ...(plugins.length ? { plugins } : {}),
+      mcpServers,
+      env: {
+        ...withClaudeClientLabels(cliEnvironment),
+        ...(handoff ? claudeMcpStartupEnvironment(cliEnvironment) : {}),
+        ...(resume && cliEnvironment.MCP_CONNECTION_NONBLOCKING === undefined
+          ? { MCP_CONNECTION_NONBLOCKING: "0" }
+          : {}),
+        ...(config.shortPromptCache ? shortPromptCacheEnvironment(cliEnvironment) : {}),
+        CLAUDE_CODE_ENABLE_TODO_TOOLS: "1",
+        CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
+        ...(handoff ? { CLAUDE_CODE_TERMINAL_MCP_TOOLS: claudeTerminalTools(config.channelTools).join(",") } : {}),
+      },
+    };
+    const claudeQuery = yield* providerSync(() => this.#createQuery({ prompt: input, options: queryOptions })).pipe(
+      Effect.onError(() => removeQueryFiles),
+    );
     const runtime: ThreadRuntime = {
       id: threadId,
       firstPartyApi,
@@ -2181,6 +2227,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       liveContext: null,
       compacting: false,
       config,
+      queryOptions,
       appliedEffort,
       appliedFastMode: undefined,
       appliedPromptSuggestions: undefined,
@@ -2429,8 +2476,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const images = runtime.config.profileGeneration ? yield* readInputImages(params) : [];
     if (runtime.activeTurn) return yield* providerFailure(this.#turnActiveError(runtime.activeTurn));
     const turn = this.#beginTurn(runtime, turnId, false);
-    this.#turnContext.noteStop(threadId, params);
-    const context = this.#turnContext.take(threadId, text.startsWith("/"));
+    const context = this.#turnContext.take(threadId, params, text.startsWith("/"));
     takePrompt(runtime, turnId);
     const message: SDKUserMessage = {
       type: "user",
@@ -2474,6 +2520,292 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     yield* this.#forgetTurnDrop(threadId);
     return { turn: { id: turnId, status: "inProgress" } };
   });
+
+  #noteTurnEndUsage(threadId: string, contextRequest: number, usage: DynamicRecord): void {
+    const tokens = usage.totalTokens;
+    if (typeof tokens !== "number" || !Number.isFinite(tokens) || tokens < 0) return;
+    const threshold = usage.autoCompactThreshold;
+    const before = this.#turnEndUsage.get(threadId);
+    this.#turnEndUsage.set(threadId, {
+      contextRequest,
+      tokens,
+      growth: before ? tokens - before.tokens : 0,
+      threshold: typeof threshold === "number" && Number.isFinite(threshold) && threshold > 0 ? threshold : null,
+    });
+  }
+
+  readonly prepareCompaction = Effect.fn("ClaudeAgentClient.prepareCompaction")(function* (
+    this: ClaudeAgentClient,
+    threadId: string,
+    limitTokens: number,
+  ): Effect.fn.Return<boolean | null, ProviderClientOperationError> {
+    const runtime = this.#threads.get(threadId);
+    if (!runtime || this.#prepared.has(threadId)) return false;
+    const config = runtime.config;
+    if (!config.persistSession || config.profileGeneration || config.outputSchema) return false;
+    const usage = this.#turnEndUsage.get(threadId);
+    if (claudeThreadBusy(runtime) || usage?.contextRequest !== runtime.contextRequest) return null;
+    const preparation: ClaudePreparedCompaction = {
+      sourceId: threadId,
+      model: config.model,
+      effort: runtime.appliedEffort,
+      sourceTokens: usage.tokens,
+      limitTokens,
+      cut: null,
+      copyId: null,
+      copyFile: null,
+      copiedCut: null,
+      copyTokens: 0,
+      copyBytes: 0,
+      ready: false,
+      fiber: null,
+    };
+    this.#prepared.set(threadId, preparation);
+    const fiber = yield* Effect.forkIn(
+      this.#prepareCopy(runtime, preparation).pipe(
+        Effect.onExit((exit) => (Exit.isSuccess(exit) && exit.value ? Effect.void : this.#deleteCopy(preparation))),
+      ),
+      this.#scope,
+    );
+    preparation.fiber = fiber;
+    const exit = yield* Fiber.await(fiber).pipe(Effect.onInterrupt(() => Fiber.interrupt(fiber)));
+    preparation.fiber = null;
+    const current = this.#prepared.get(threadId) === preparation;
+    if (current && Exit.isSuccess(exit) && exit.value) {
+      preparation.ready = true;
+      return true;
+    }
+    if (current) this.#prepared.delete(threadId);
+    return yield* exit.pipe(Effect.as(false));
+  });
+
+  holdsPreparedCompaction(threadId: string): boolean {
+    return this.#prepared.get(threadId)?.ready === true;
+  }
+
+  readonly discardPreparedCompaction = Effect.fn("ClaudeAgentClient.discardPreparedCompaction")(function* (
+    this: ClaudeAgentClient,
+    threadId: string,
+  ) {
+    const preparation = this.#prepared.get(threadId);
+    if (!preparation) return;
+    this.#prepared.delete(threadId);
+    if (preparation.fiber) yield* Fiber.interrupt(preparation.fiber);
+    yield* this.#deleteCopy(preparation);
+  });
+
+  readonly applyPreparedCompaction = Effect.fn("ClaudeAgentClient.applyPreparedCompaction")(function* (
+    this: ClaudeAgentClient,
+    threadId: string,
+    requested: boolean,
+  ): Effect.fn.Return<AppliedCompaction | null, ProviderClientOperationError> {
+    const preparation = this.#prepared.get(threadId);
+    const { copyId, copyFile, copiedCut, cut } = preparation ?? {};
+    if (!preparation?.ready || !copyId || !copyFile || !copiedCut || !cut) return null;
+    const runtime = this.#threads.get(threadId);
+    const config = runtime?.config ?? this.#threads.released(threadId);
+    if (!config || this.#lostWork.has(threadId) || (runtime && claudeThreadBusy(runtime))) return null;
+    const effort = runtime ? runtime.appliedEffort : this.#resolveEffort(config.model, config.effort);
+    if (config.model !== preparation.model || effort !== preparation.effort) {
+      yield* this.discardPreparedCompaction(threadId);
+      return null;
+    }
+    const usage = this.#turnEndUsage.get(threadId);
+    const nextTurnCompacts =
+      usage !== undefined && usage.threshold !== null && usage.tokens + Math.max(0, usage.growth) >= usage.threshold;
+    if (!requested && !nextTurnCompacts) return null;
+    const contextTokens = preparation.copyTokens + Math.max(0, (usage?.tokens ?? 0) - preparation.sourceTokens);
+    const copySize = yield* providerCall(() => stat(copyFile)).pipe(
+      Effect.map((copy) => copy.size),
+      Effect.orElseSucceed(() => -1),
+    );
+    if (contextTokens >= preparation.limitTokens || copySize !== preparation.copyBytes) {
+      yield* this.discardPreparedCompaction(threadId);
+      return null;
+    }
+    this.#prepared.delete(threadId);
+    if (runtime) {
+      yield* this.#threads.releaseNow(runtime);
+      if (runtime.consume) yield* Fiber.await(runtime.consume);
+    }
+    const sourceFile = yield* claudeTranscriptFile(threadId, config.cwd, this.#historyOptions);
+    const files = sourceFile
+      ? yield* providerCall(() => Promise.all([readFile(sourceFile, "utf8"), readFile(copyFile, "utf8")]))
+      : null;
+    const lines = files
+      ? claudePreparedCompactionTail({
+          source: files[0],
+          copy: files[1],
+          sourceSessionId: threadId,
+          copySessionId: copyId,
+          cutPoint: cut,
+          copiedCut,
+          newUuid: randomUUID,
+        })
+      : null;
+    if (!files || !lines || Buffer.byteLength(files[1]) !== preparation.copyBytes) {
+      queryLogger.info("Claude keeps its session, because the compacted copy no longer matches it.", { threadId });
+      yield* this.#deleteCopy(preparation);
+      return null;
+    }
+    const title = JSON.stringify({
+      type: "custom-title",
+      sessionId: copyId,
+      customTitle: CLAUDE_SESSION_TITLE,
+      uuid: randomUUID(),
+      timestamp: new Date().toISOString(),
+    });
+    yield* providerCall(() =>
+      appendFile(copyFile, `${files[1].endsWith("\n") ? "" : "\n"}${[...lines, title].join("\n")}\n`, {
+        mode: 0o600,
+      }),
+    );
+    const taken = this.#takenPrompts.get(threadId);
+    if (taken) this.#takenPrompts.set(copyId, new Set(taken));
+    const cacheTtl = this.#cacheTtls.get(threadId);
+    if (cacheTtl !== undefined) this.#cacheTtls.set(copyId, cacheTtl);
+    this.#adoptedCopies.add(copyId);
+    return { externalThreadId: copyId, contextTokens };
+  });
+
+  readonly #prepareCopy = Effect.fn("ClaudeAgentClient.prepareCopy")(function* (
+    this: ClaudeAgentClient,
+    runtime: ThreadRuntime,
+    preparation: ClaudePreparedCompaction,
+  ): Effect.fn.Return<boolean, ProviderClientOperationError> {
+    const file = yield* claudeTranscriptFile(preparation.sourceId, runtime.config.cwd, this.#historyOptions);
+    if (!file) return false;
+    const sourceText = yield* providerCall(() => readFile(file, "utf8"));
+    const sourceEntries = parseClaudeTranscript(sourceText, true);
+    const cut = claudeCompactionCutPoint(sourceText);
+    if (!sourceEntries || !cut) return false;
+    preparation.cut = cut;
+    const directory = dirname(file);
+    const store: SessionStore = {
+      load: async () => sourceEntries.map((entry) => ({ ...entry, type: String(entry.type) })),
+      append: async (key, entries) => {
+        const copy = claudeCopyEntries(entries, sourceEntries, cut);
+        const copyFile = join(directory, `${key.sessionId}.jsonl`);
+        preparation.copyId = key.sessionId;
+        preparation.copiedCut = copy.copiedCut;
+        await writeFile(copyFile, `${copy.entries.map((entry) => JSON.stringify(entry)).join("\n")}\n`, {
+          flag: "wx",
+          mode: 0o600,
+        });
+        preparation.copyFile = copyFile;
+      },
+    };
+    const forked = yield* providerCall(() =>
+      forkSession(preparation.sourceId, { upToMessageId: cut, title: CLAUDE_COMPACTION_TITLE, sessionStore: store }),
+    );
+    const { copyFile, copiedCut } = preparation;
+    if (forked.sessionId !== preparation.copyId || !copyFile || !copiedCut) return false;
+    const copyTokens = yield* this.#compactCopy(runtime.queryOptions, forked.sessionId);
+    if (copyTokens === null) return false;
+    const copyText = yield* providerCall(() => readFile(copyFile, "utf8"));
+    const matches = claudePreparedCompactionTail({
+      source: sourceText,
+      copy: copyText,
+      sourceSessionId: preparation.sourceId,
+      copySessionId: forked.sessionId,
+      cutPoint: cut,
+      copiedCut,
+      newUuid: randomUUID,
+    });
+    if (!matches) return false;
+    preparation.copyTokens = copyTokens;
+    preparation.copyBytes = Buffer.byteLength(copyText);
+    return true;
+  });
+
+  readonly #compactCopy = Effect.fn("ClaudeAgentClient.compactCopy")(
+    function* (this: ClaudeAgentClient, live: Options, copyId: string) {
+      const {
+        sessionId: _sessionId,
+        title: _title,
+        resumeSessionAt: _resumeSessionAt,
+        resumeDropsTurn: _resumeDropsTurn,
+        canUseTool: _canUseTool,
+        onElicitation: _onElicitation,
+        hooks: _hooks,
+        mcpServers: _mcpServers,
+        promptSuggestions: _promptSuggestions,
+        includePartialMessages: _includePartialMessages,
+        extraArgs,
+        ...options
+      } = live;
+      const { "mcp-config": _mcpConfig, ...args } = extraArgs ?? {};
+      const input = new AsyncMessageQueue();
+      const claudeQuery = yield* Effect.acquireRelease(
+        providerSync(() =>
+          this.#createQuery({
+            prompt: input,
+            options: {
+              ...options,
+              ...(Object.keys(args).length > 0 ? { extraArgs: args } : {}),
+              resume: copyId,
+              persistSession: true,
+              mcpServers: {},
+            },
+          }),
+        ),
+        (opened) =>
+          Effect.sync(() => {
+            input.close();
+            opened.close();
+          }),
+      );
+      input.push({
+        type: "user",
+        message: { role: "user", content: CLAUDE_COMPACT_COMMAND },
+        parent_tool_use_id: null,
+        uuid: randomUUID(),
+        session_id: copyId,
+      });
+      const iterator = claudeQuery[Symbol.asyncIterator]();
+      let postTokens: number | null = null;
+      let compacted = false;
+      let failed = false;
+      for (;;) {
+        const next = yield* providerCall(() => iterator.next());
+        if (next.done) break;
+        const message = next.value;
+        if (message.type === "system" && message.subtype === "compact_boundary") {
+          compacted = true;
+          postTokens = numberValue(getRecord(message, "compact_metadata")?.post_tokens);
+        }
+        if (message.type === "system" && message.subtype === "status" && message.compact_result === "failed")
+          failed = true;
+        if (message.type === "result") break;
+      }
+      if (!compacted || failed) return null;
+      const usage = claudeQuery.getContextUsage
+        ? yield* providerCall(() => claudeQuery.getContextUsage?.({ detail: "summary" })).pipe(
+            Effect.timeoutOrElse({ duration: CLAUDE_COPY_EXIT_WAIT, orElse: () => Effect.succeed(null) }),
+            Effect.orElseSucceed(() => null),
+          )
+        : null;
+      input.close();
+      yield* providerCall(async () => {
+        for (;;) if ((await iterator.next()).done) return;
+      }).pipe(Effect.timeoutOrElse({ duration: CLAUDE_COPY_EXIT_WAIT, orElse: () => Effect.void }), Effect.ignore);
+      return (isRecord(usage) ? numberValue(usage.totalTokens) : null) ?? postTokens;
+    },
+    Effect.scoped,
+    Effect.timeoutOrElse({ duration: CLAUDE_COPY_COMPACTION_TIMEOUT, orElse: () => Effect.succeed(null) }),
+  );
+
+  readonly #deleteCopy = Effect.fn("ClaudeAgentClient.deleteCopy")(
+    function* (preparation: ClaudePreparedCompaction) {
+      const file = preparation.copyFile;
+      if (!file) return;
+      const text = yield* providerCall(() => readFile(file, "utf8"));
+      if (!isUnusedClaudeCompaction(text)) return;
+      yield* providerCall(() => rm(file, { force: true }));
+      yield* providerCall(() => rm(file.slice(0, -".jsonl".length), { recursive: true, force: true }));
+    },
+    (effect) => Effect.ignore(effect),
+  );
 
   #turnActiveError(turn: ActiveTurn): Error {
     return turn.unprompted
@@ -3331,6 +3663,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
                 !isRecord(usage)
               )
                 return;
+              this.#noteTurnEndUsage(runtime.id, contextRequest, usage);
               this.#emitContextUsage(runtime, usage.totalTokens, usage.rawMaxTokens, claudeContextCategories(usage));
             }),
           ),
@@ -4521,6 +4854,18 @@ function claudeResetSeconds(value: unknown): number | null {
 
 function stringValue(value: unknown): string | null {
   return isString(value) && value.trim() ? value.trim() : null;
+}
+
+function claudeThreadBusy(runtime: ThreadRuntime): boolean {
+  return (
+    runtime.activeTurn !== null ||
+    runtime.backgroundTasks > 0 ||
+    runtime.awaitsResultTurn ||
+    runtime.compacting ||
+    runtime.unreadSteers.size > 0 ||
+    runtime.nextTurnId !== null ||
+    runtime.endedTaskTurns.length > 0
+  );
 }
 
 function numberValue(value: unknown): number | null {

@@ -18,8 +18,6 @@ import type { AvatarColor, AvatarHue } from "@openbot/contracts/ipc";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import RotateCcw from "lucide-react-native/icons/rotate-ccw";
-import Shuffle from "lucide-react-native/icons/shuffle";
 import { memo, type ReactNode, useCallback, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { AgentColorGlow } from "@/features/agents/components/agent-color-glow";
@@ -29,6 +27,7 @@ import { type AvatarFace, avatarSeedForStyledFace, randomAvatarFace } from "@/fe
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
+import { RotateCcw, Shuffle } from "@/shared/ui/icons";
 import type { AgentPhotoProps } from "./agent-photo";
 
 const PREVIEW_SIZE = 144;

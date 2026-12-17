@@ -49,6 +49,7 @@ export function serverSupportsCapability(
       capability === "mcp-accounts-v1" ||
       capability === "mcp-member-access-v1" ||
       capability === "mcp-access-v1" ||
+      capability === "openbot-mcp-v1" ||
       capability === "live-voice-v1" ||
       capability === "sign-in-relay-v1" ||
       capability === "provider-sign-in-relay-v2" ||
@@ -67,6 +68,8 @@ export function serverSupportsCapability(
       capability === "email-files-v1" ||
       capability === "email-sync-v1" ||
       capability === "email-drafts-v1" ||
+      capability === "email-bcc-v1" ||
+      capability === "routine-calendar-workflows-v1" ||
       capability === "email-signature-cards-v1" ||
       capability === "mac-apps-limit-v1" ||
       capability === "ui-block-preview-edit-v1" ||
@@ -86,6 +89,7 @@ export function serverSupportsCapability(
       capability === "agent-backup-model-effort-v1" ||
       capability === "agent-task-limit-v1" ||
       capability === "agent-plan-card-v1" ||
+      capability === "agent-email-send-v1" ||
       capability === "agent-builtin-memory-v1" ||
       capability === "agent-defaults-v1" ||
       capability === "browser-profiles-v1" ||
@@ -102,6 +106,7 @@ export function serverSupportsCapability(
       capability === "custom-provider-harness-v1" ||
       capability === "custom-provider-edit-v1" ||
       capability === "custom-provider-harness-choice-v1" ||
+      capability === "custom-provider-model-settings-v1" ||
       capability === "agent-session-settings-v1" ||
       capability === "acp-registry-v1" ||
       capability === "host-admin-v1" ||
@@ -122,6 +127,7 @@ export function serverSupportsCapability(
       capability === "prompt-cache-ttl-v1" ||
       capability === "prompt-cache-ttl-pi-v1" ||
       capability === "cache-expiry-compaction-v1" ||
+      capability === "background-compaction-v1" ||
       capability === "prompt-suggestion-v1" ||
       capability === "media-approval-credits-v1" ||
       capability === "google-apps-usage-v1" ||
@@ -155,12 +161,14 @@ export function serverSupportsCapability(
       capability === "agent-hidden-v1" ||
       capability === "agent-hidden-work" ||
       capability === "agent-tasks-v1" ||
+      capability === "approval-request-scope-v1" ||
       capability === "agent-threads-v1" ||
       capability === "agent-thread-reads-v1" ||
       capability === "agent-thread-branches-v1" ||
       capability === "agent-thread-pages-v1" ||
       capability === "agent-thread-replies-v1" ||
       capability === "channel-task-cancel-v1" ||
+      capability === "channel-task-retry-v1" ||
       capability === "side-question-v1" ||
       capability === "side-question-threads-v1" ||
       capability === "workflows-github-v1" ||

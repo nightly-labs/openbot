@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react-native";
+import type { OpenBotIcon } from "@/shared/ui/icons";
 
 interface GlassTiming {
   appearDelay?: number;
@@ -12,7 +12,7 @@ export interface OnboardingPrimaryButtonProps extends GlassTiming {
 }
 
 export interface OnboardingIconButtonProps extends GlassTiming {
-  icon: LucideIcon;
+  icon: OpenBotIcon;
   label: string;
   onPress: () => void;
   disabled?: boolean;
@@ -22,7 +22,7 @@ export interface OnboardingIconButtonProps extends GlassTiming {
 export interface OnboardingPillButtonProps extends GlassTiming {
   label: string;
   onPress: () => void;
-  icon?: LucideIcon;
+  icon?: OpenBotIcon;
   disabled?: boolean;
   selected?: boolean;
   color?: string;

@@ -18,6 +18,8 @@ export const messages = {
   "error.voice.transcriptionTimedOut": "Die Zeit für die Sprachtranskription ist abgelaufen.",
   "error.voice.prepareRequired":
     "Lokale Sprachtranskription ist nicht verfügbar. Führe `bun run voice:prepare` aus und starte OpenBot neu.",
+  "error.voice.runtimeLoadFailed":
+    "Die lokale Sprachtranskription konnte nicht starten. Aktualisiere OpenBot oder wähle unter Einstellungen → Diktat ein Cloud-Diktiermodell oder einen Sprachserver.",
   "error.voice.transcriptionFailed": "OpenBot konnte diese Aufnahme nicht transkribieren.",
   "error.voice.notUnderstood":
     "OpenBot konnte diese Aufnahme nicht verstehen. Sprich noch einmal oder prüfe unter Einstellungen → Diktat die Sprache und das Spracherkennungsmodell.",

@@ -134,6 +134,7 @@ function localService(state: DefaultServer) {
     },
     log: { info: () => undefined, warn: () => undefined },
     platform: process.platform,
+    telemetryOff: () => false,
   });
 }
 const local = localService(before);

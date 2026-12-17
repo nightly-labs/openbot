@@ -12,7 +12,7 @@ import { sqliteD1 } from "./sqlite-d1";
 const app = resolve(import.meta.dirname, "..");
 const out = resolve(app, "../../.openbot-build/follow-up-preferences");
 const migrations = join(app, "migrations");
-const migration = "0108_follow_up_preferences.sql";
+const migration = "0112_follow_up_preferences.sql";
 const origin = "https://account.openbot.test";
 const webhook = "https://signal.test/internal/auth-events";
 const database = new DatabaseSync(":memory:");

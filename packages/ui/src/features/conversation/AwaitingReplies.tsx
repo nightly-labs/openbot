@@ -199,7 +199,7 @@ function AwaitingReplyList(props: AwaitingReplyListProps) {
                             size="icon-xs"
                             onClick={() => stop()()}
                           >
-                            <X aria-hidden="true" />
+                            <X class="openbot-icon-stop" aria-hidden="true" />
                           </IconButton>
                         )}
                       </Show>

@@ -161,6 +161,7 @@ const signalClientMessageSchema = z.discriminatedUnion("type", [
       token: z.string().min(1).max(INGRESS_RESUME_TOKEN_LENGTH_LIMIT),
       multiplex: z.boolean().optional(),
       teamRelay: z.boolean().optional(),
+      peerClients: z.boolean().optional(),
       waitForHost: z.boolean().optional(),
       slackRoute: z.string().min(1).max(8_192).optional(),
       discordRoute: z.string().min(1).max(8_192).optional(),

@@ -52,13 +52,20 @@ import { dynamicIslandNotchSizeForDisplay } from "./dynamic-island-window";
 import { type InterfaceSizeService, type InterfaceSizeStep, interfaceSizeShortcut } from "./interface-size-service";
 import { withLocalHostSummary } from "./ipc/team-handlers";
 import { keepOverlayOnAllHyprlandWorkspaces } from "./linux-hyprland-overlay";
-import { desktopLayoutZoomFactor, onTilingLinuxDesktop, windowMinimumSize } from "./linux-tiling-desktop";
+import {
+  desktopLayoutZoomFactor,
+  NARROWEST_LAYOUT_WIDTH,
+  onTilingLinuxDesktop,
+  windowMinimumSize,
+} from "./linux-tiling-desktop";
 import { usesX11Windows } from "./linux-wayland-output";
+import { isMacDockHidden, keepDockWhileWindowShows, showMacDock } from "./mac-dock";
 import {
   hidePanelFromWindowSwitchers,
   keepPanelStationary,
   keepPanelThroughAppHide,
   preventPanelActivation,
+  showPanelWithoutAnimation,
 } from "./mac-panel-activation";
 import { frontSystemSettingsWindow, type SettingsWindow } from "./mac-system-settings-window";
 import {
@@ -122,6 +129,8 @@ const CHAT_EDIT_ACTIONS = {
   { label: AppTextKey; accelerator: string | undefined; run: (contents: WebContents) => void }
 >;
 
+const MAIN_WINDOW_MINIMUM_SIZE = { minWidth: NARROWEST_LAYOUT_WIDTH, minHeight: 480 } as const;
+
 export interface MainWindowHolder {
   current: BrowserWindow | null;
   load: Promise<BrowserWindow> | null;
@@ -154,6 +163,8 @@ export interface MainWindowContext {
   quitGuard: () => QuitGuard;
   onHiddenWhileWorking: (hidden: boolean) => void;
 }
+
+export class BlockedWindowError extends Error {}
 
 export interface MainWindowController {
   getMainWindow: () => BrowserWindow | null;
@@ -309,6 +320,16 @@ export function createMainWindowController({
     window.setFullScreen(false);
   }
 
+  function applyMainWindowMinimumSize(window: BrowserWindow): void {
+    const interfaceSize = getServices()?.interfaceSize;
+    if (!interfaceSize || window.isDestroyed()) return;
+    const { minWidth, minHeight } = windowMinimumSize(MAIN_WINDOW_MINIMUM_SIZE);
+    window.setMinimumSize(
+      Math.ceil(minWidth * interfaceSize.zoomFactor),
+      Math.ceil(minHeight * interfaceSize.zoomFactor),
+    );
+  }
+
   function applyMainWindowZoom(window: BrowserWindow): void {
     const interfaceSize = getServices()?.interfaceSize;
     if (!interfaceSize || window.isDestroyed()) return;
@@ -318,7 +339,7 @@ export function createMainWindowController({
 
   function createWindow(): BrowserWindow {
     const cursor = screen.getCursorScreenPoint();
-    const minimumSize = windowMinimumSize({ minWidth: 960, minHeight: 640 });
+    const minimumSize = windowMinimumSize(MAIN_WINDOW_MINIMUM_SIZE);
     const bounds = resolveMainWindowBounds(
       currentMainWindowBounds(),
       screen.getAllDisplays().map((display) => display.workArea),
@@ -380,6 +401,7 @@ export function createMainWindowController({
     });
     window.on("show", () => onHiddenWhileWorking(false));
     onMainWindowCreated(window);
+    keepDockWhileWindowShows(window);
     window.on("closed", () => {
       if (holder.current === window) holder.current = null;
       for (const chat of chatWindows.values()) chat.window.close();
@@ -395,7 +417,10 @@ export function createMainWindowController({
     if (onTilingLinuxDesktop) window.webContents.setZoomMode("isolated");
     window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     window.webContents.on("did-navigate", onRendererLoadStarted);
-    window.webContents.on("did-navigate", () => applyMainWindowZoom(window));
+    window.webContents.on("did-navigate", () => {
+      applyMainWindowZoom(window);
+      applyMainWindowMinimumSize(window);
+    });
     window.webContents.on("render-process-gone", onRendererGone);
     window.webContents.once("destroyed", onRendererGone);
     window.webContents.on("render-process-gone", (_event, details) => {
@@ -509,6 +534,7 @@ export function createMainWindowController({
     followWindowGlass(window, MAIN_WINDOW_DARK_BACKGROUND);
     window.once("ready-to-show", () => window.show());
     window.on("closed", options.onClosed);
+    keepDockWhileWindowShows(window);
     window.webContents.on("render-process-gone", () => {
       if (!window.isDestroyed()) window.destroy();
     });
@@ -611,7 +637,7 @@ export function createMainWindowController({
               "The main window did not load, because its renderer was blocked at each start.",
               toLogValue(error),
             );
-            throw new Error(sourceText("error.app.windowBlockedBySecuritySoftware"), { cause: error });
+            throw new BlockedWindowError(sourceText("error.app.windowBlockedBySecuritySoftware"), { cause: error });
           }
           logger.warn(
             `The main window did not load (attempt ${attempt} of ${FIRST_LOAD_ATTEMPTS}). Loading it again.`,
@@ -664,7 +690,10 @@ export function createMainWindowController({
     getChatWindows: chatWindowList,
     getSecondaryWindows: secondaryWindowList,
     applyInterfaceSize: (zoomFactor: number) => {
-      if (holder.current) applyMainWindowZoom(holder.current);
+      if (holder.current) {
+        applyMainWindowZoom(holder.current);
+        applyMainWindowMinimumSize(holder.current);
+      }
       for (const window of secondaryWindowList()) window.webContents.setZoomFactor(zoomFactor);
     },
     chatWindowTarget: (window: BrowserWindow) =>
@@ -898,6 +927,7 @@ export function createScreenAskWindow(bounds: Rectangle): BrowserWindow {
   window.setAlwaysOnTop(true, process.platform === "darwin" ? "screen-saver" : "normal");
   window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
   keepPanelStationary(window);
+  showPanelWithoutAnimation(window);
   window.setBounds(bounds, false);
   window.webContents.setZoomFactor(1);
   return window;
@@ -1178,8 +1208,8 @@ export function computerUseCoveringWindowIds(): Set<number> {
   return ids;
 }
 
-export function computerUseDesktopPoint(point: Point): Point {
-  return process.platform === "win32" ? screen.screenToDipPoint(point) : point;
+export function computerUseDesktopPoint<P extends Point>(point: P): P {
+  return process.platform === "win32" ? { ...point, ...screen.screenToDipPoint(point) } : point;
 }
 
 export function sendComputerUseHighlightPlacement(
@@ -1227,7 +1257,16 @@ export function hideWindowsForQuit(): void {
 export function showMainWindow(window: BrowserWindow): void {
   cancelFullScreenHide(window);
   if (windowsKeptHidden) return;
-  presentMainWindow(window, process.platform, () => app.show(), process.platform === "linux" && !usesX11Windows());
+  const waylandWindows = process.platform === "linux" && !usesX11Windows();
+  if (!isMacDockHidden()) {
+    presentMainWindow(window, process.platform, () => app.show(), waylandWindows);
+    return;
+  }
+  void showMacDock().then(() => {
+    if (windowsKeptHidden || window.isDestroyed()) return;
+    presentMainWindow(window, process.platform, () => app.show(), waylandWindows);
+    app.focus({ steal: true });
+  });
 }
 
 export function loadScreenAskRenderer(window: BrowserWindow): Promise<void> {

@@ -30,6 +30,8 @@ export const messages = {
   "settings.movingFaces.title": "Rostos de agentes em movimento",
   "settings.movingFaces.description":
     "Os rostos dos agentes piscam e se movem. Começam parados em um computador sem GPU.",
+  "settings.iconAnimations.title": "Animações de ícones",
+  "settings.iconAnimations.description": "Os ícones saltam quando você passa o ponteiro sobre um controle.",
   "settings.startupAnimation.title": "Animação de abertura",
   "settings.startupAnimation.description": "Mostra a animação dos agentes enquanto o OpenBot abre.",
   "settings.logoColor.title": "Cor do logo",
@@ -100,6 +102,9 @@ export const messages = {
   "settings.keepRunning.description": "Mantenha as tarefas ativas em execução depois de fechar a janela.",
   "settings.menuBar.title": "Mostrar o OpenBot na barra de menus",
   "settings.menuBar.description": "Faça uma pergunta sobre a tela ou abra o OpenBot pela barra de menus.",
+  "settings.showInDock.title": "Mostrar o OpenBot no Dock",
+  "settings.showInDock.description":
+    "Quando desativado, o ícone no Dock só aparece enquanto uma janela do OpenBot estiver aberta.",
   "settings.keepAwake.title": "Manter o computador ativo",
   "settings.keepAwake.description":
     "As rotinas rodam no horário enquanto o computador está ligado na tomada. A tela ainda pode desligar.",
@@ -406,6 +411,13 @@ export const messages = {
     "Ativado: metadados de uso e confiabilidade vão para a análise auto-hospedada do OpenBot com o ID e o e-mail da sua conta, os sites que você e seus agentes visitam, o uso de ferramentas e um resumo diário da sua configuração. Desativado: só o uso básico, como turnos e contagem de tokens, vai com um ID de instalação aleatório. Chats, arquivos e prompts nunca são enviados.",
   "settings.analytics.webDescription":
     "Ativado: os metadados de uso e confiabilidade vão para o serviço de análise hospedado pelo próprio OpenBot com o ID e o e-mail da sua conta. Desativado: os mesmos metadados vão só com um ID de instalação aleatório. Chats, arquivos e prompts nunca são enviados. Esta configuração se aplica a este navegador.",
+  "settings.telemetryOff.title": "Desativar toda a telemetria",
+  "settings.telemetryOff.description":
+    "Este app e o servidor deste computador não enviam dados de uso nem relatórios de erro. O OpenBot apaga o ID de instalação aleatório.",
+  "settings.telemetryOff.confirmTitle": "Desativar toda a telemetria?",
+  "settings.telemetryOff.confirmDescription":
+    "O OpenBot para de enviar dados de uso e relatórios de erro deste app e do servidor deste computador. Quando algo falhar, não veremos, então a correção pode demorar mais.",
+  "settings.telemetryOff.confirm": "Desativar",
   "settings.tab.general.title": "Geral",
   "settings.tab.general.description": "Escolha como os chats funcionam e o que o OpenBot compartilha.",
   "settings.tab.agents.title": "Agentes",
@@ -668,6 +680,8 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "Servidor hospedado",
   "settings.profile.sessions.hostedServerNote":
     "Desconectar encerra a sessão do servidor. Reinicie o servidor para conectá-lo de novo.",
+  "settings.profile.sessions.hostedServerPoolNote":
+    "Este servidor continua conectado. Para excluí-lo, abra Faturamento.",
   "settings.profile.sessions.details": "{kind} · Entrou {signedIn} · Última atividade {lastActive}",
   "settings.profile.sessions.disconnectLabel": "Desconectar a sessão {name} de {signedIn}",
   "settings.profile.sessions.loadFailed": "Não foi possível carregar as sessões da conta. Tente de novo.",
@@ -913,6 +927,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "Mostrar atalhos de teclado",
   "settings.shortcuts.command.openSettings": "Abrir configurações",
   "settings.shortcuts.command.stopAllAgents": "Parar todos os agentes",
+  "settings.shortcuts.command.switchAgent": "Trocar de agente",
   "settings.shortcuts.command.switchServer": "Trocar de servidor",
   "settings.shortcuts.command.zoom": "Zoom",
   "settings.shortcuts.refused.invalid": "Adicione uma tecla modificadora",
@@ -966,10 +981,13 @@ export const messages = {
     "Mais lento. 30 idiomas, também chinês misturado com inglês. Detecta sozinho o idioma falado.",
   "settings.voice.model.senseVoice.description": "Rápido. Chinês, cantonês, japonês, coreano e inglês.",
   "settings.voice.model.zipformerThai.description": "Rápido. Só tailandês. Download pequeno.",
+  "settings.voice.model.lomasubOpen.description": "Menos erros que o Zipformer Thai. Só tailandês. Mais lento.",
   "settings.voice.language.findsItself":
     "Este modelo detecta sozinho o idioma falado. Para definir um idioma, use o Whisper, o Cohere ou o ElevenLabs.",
   "settings.voice.language.thaiOnly":
     "O Zipformer Thai reconhece só tailandês. Para definir um idioma, use o Whisper, o Cohere ou o ElevenLabs.",
+  "settings.voice.language.lomasubThaiOnly":
+    "O Lomasub-open reconhece só tailandês. Para definir um idioma, use o Whisper, o Cohere ou o ElevenLabs.",
   "settings.voice.languages.title": "Idiomas preferidos",
   "settings.voice.languages.description":
     "Os modelos que conhecem bem esses idiomas aparecem primeiro, como sugeridos.",

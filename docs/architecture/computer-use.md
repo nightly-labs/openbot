@@ -211,6 +211,58 @@ cost one read. The highlight event sends a list of placements, each with the age
 no agent session is known (a provider that uses the shared configuration), the old single rim of
 `chooseTarget` shows.
 
+Each placement of an agent session also has `agent`: the agent name and its avatar head color
+(`avatarHeadColor`, `#rrggbb`). The preload refuses a placement whose color is not `#rrggbb`, so the
+value is safe in a CSS variable. When 2 or more placements have an agent, the overlay draws each rim
+in the agent color (#18681). A `click`, `type_text` or other action on an `element_token` moves no pointer.
+For it, the tap keeps the pid, `window_id`, scope (`query`, `max_depth`, `max_elements`) and row
+roles of each `get_window_state` answer, keyed by driver session and snapshot id (at most 64). Then
+it reads the same window again in its own driver session `openbot-agent-cursor`, with
+`tree_format: "elements"`, so the agent's snapshot stays valid. When the row has the same role, the
+cursor goes to the center of the element frame. The tap reads only the newest element, and a click
+at a point that comes after it wins. While an agent has no cursor, its name shows in the top right corner of its rim instead. The rim clip
+also hides this name under a window that covers the target. One agent keeps the accent color on its
+rim and shows no name there. The cursor always looks like the agent cursor of the screen ask
+selection: the same arrow image in the agent color (`agentPointerImage`), and the agent name in a tag
+18 px below and to the right of the tip, which goes to the other side near a screen edge.
+
+The cursor moves on a minimum-jerk path with a small bow (`agent-cursor-motion.ts`). The time of a
+move grows with the log of its distance (Fitts' law), from 160 ms to 950 ms. When the target changes
+during a move, the next move starts with the current speed and direction, so the cursor turns and
+does not stop. The overlay draws the cursor relative to its window rim, so it moves with a window
+that the user drags and does not start a new move. When the cursor goes, it fades out at its last
+place. When it comes back, it moves from that place. A small ring in the agent color shows a press:
+a `click` or an element action, not `move_cursor` or `scroll`. The tap time of the press goes to the
+overlay as `pressedAt`, so a second click at the same point shows a second ring, and a ring after a
+move shows only when the cursor arrives. With reduced motion, the cursor jumps and shows no ring.
+
+The agent works in the background, so the target window is often under a window of the user. The
+cursor uses the same `covered` areas as the rim as holes in its clip path, so it does not draw over a
+window that covers the target. The agent instructions tell the agent to work in the background and
+to call `bring_to_front` or `set_window_frame` only when the task needs it. The `background_unavailable`
+rule already limits `delivery_mode foreground`. Element actions also reach covered and minimized
+windows. The rule is short because `check:agent-context` holds the instruction bytes at their
+baseline.
+
+The highlight controller sends the placements to an overlay when they change, and again each second
+(`RESEND_AFTER_MS`), so an overlay page that loads again gets them. It reads
+`list_windows` every 33 ms while the placements change, and every 100 ms after 1 s with no change. Each
+tool call of an agent wakes it at once, so a click does not wait for the slower poll.
+`scripts/computer-use-cursor-motion-e2e.ts` measures these rules on the `AgentCursorMotion` story,
+with a covering "Mail" window, and writes its report to
+`.openbot-build/computer-use-cursor-motion-e2e/`.
+
+The driver lets only one `type_text` at a time into one app process. It refuses a second one at once
+with `input_busy`, also when two agents type into two windows of the same app, and the model must
+then try again. A `type_text` that names only an `element_token` has no pid in the request, so the
+tap sends all `type_text` calls, also those in `run_steps`, one at a time across the agents. A
+`type_text` waits until the previous one has its answer, then the tap sends it. The calls after it on
+the same connection wait with it, so their order stays the same. Typing takes about 1 s, so the wait
+is short. A wait ends after 30 s (`TYPING_WAIT_MAX_MS`): then the tap sends the call, and the driver can
+refuse it with `input_busy` as before. When the agent that waits is stopped, its call gets the stopped
+answer at once. `bun run test:computer-use-shared-app-typing` (macOS, Accessibility, TextEdit) types from
+two agents into two TextEdit documents at the same time, through the tap and straight to the driver.
+
 The tray or menu bar menu shows a "Computer Use" heading and a "Stop <agent name>" item for each
 active session, up to `COMPUTER_USE_TRAY_LIMIT` (10). The other sessions go in a "More agents"
 submenu. "Stop all Computer Use" shows when 2 or more agents work. The tray stays while a session is
@@ -230,11 +282,16 @@ agent's next tool call, the tap first sends `start_session` with the old session
 connection, which revives the session, and drops that answer. A `session_begin` from another
 connection does not revive it.
 
+When the user turns off Computer Use in the agent's settings, `AgentService` sends the same stop
+(`stopComputerUse`), so a running turn loses Computer Use at once. The next turn starts without
+the Computer Use server. Turning Computer Use on again during that turn does not end the stop.
+`bun run test:computer-use-side-thread` checks that only a change from on to off sends the stop.
+
 A stop stays on the host. A joined server's agent uses the server's display, which the client user
 does not see. The chat Stop of the client already stops that turn through the Team API. A client
 tray item would need a new Team API capability for a display that the client does not show.
 
-On macOS, drivers 0.52.9 and 0.69.1 keep no screenshot frame after a read that ends in
+On macOS, drivers 0.52.9 to 0.73.7 keep no screenshot frame after a read that ends in
 `ax_window_unresolved`: the window exists, but no accessibility window claims it, as with Premiere
 Pro. Every pixel action on that window is then refused as `window_never_read`, also in the
 foreground, and a new full read does the same again (#14480, upstream trycua/cua#6755). A
@@ -242,7 +299,7 @@ screenshot-only read (`include_accessibility_tree: false`, `include_screenshot: 
 accessibility result to fail, so the driver keeps its frame. The agent instructions name that read
 on macOS. When a driver release with trycua/cua#8117 is pinned, the rule can go.
 
-Drivers 0.52.9 and 0.69.1 read an empty `screenshot_out_file` as a file path: `get_window_state` then takes a
+Drivers 0.52.9 to 0.73.7 read an empty `screenshot_out_file` as a file path: `get_window_state` then takes a
 screenshot also with `include_screenshot: false`, fails to write the PNG to `""`, and fails the
 whole read, accessibility tree included (#18369). Some models send `""` for each optional string. So
 the tap reads every request line on every platform and removes `screenshot_out_file` when it is
@@ -253,7 +310,7 @@ is. When a driver release reads an empty path as no path, the rewrite can go.
 On a Linux desktop where the driver uses its X11 routes (an X11 session, or XWayland without
 `CUA_DRIVER_RS_ENABLE_WAYLAND`) and no separate agent display is set, the tap sends every input
 call in the foreground. Background input on X11 adds an XInput2 master pointer and keyboard that
-drivers 0.52.9 and 0.69.1 keep until the X server exits, and while it exists Chromium and Electron windows,
+drivers 0.52.9 to 0.73.7 keep until the X server exits, and while it exists Chromium and Electron windows,
 OpenBot included, get no keys from the user's keyboard (#15359, upstream trycua/cua#7930). The tap
 reads which tools take `delivery_mode` from the tool list, sets `delivery_mode: "foreground"` on
 calls to those tools and on each `run_steps` step that names a mode, and leaves a request line that
@@ -264,7 +321,7 @@ runs the real driver behind the tap on Xvfb and checks that typed text reaches a
 and that no extra master device appears. When a driver release fixes trycua/cua#7930, the rewrite
 can go.
 
-iPhone Mirroring (`com.apple.ScreenContinuity`) drops the window routes of drivers 0.52.9 and 0.69.1 on macOS 26,
+iPhone Mirroring (`com.apple.ScreenContinuity`) drops the window routes of drivers 0.52.9 to 0.73.7 on macOS 26,
 and the driver answers `unverifiable` (#14837). A background click stamps the screen point, which
 the mirror does not map to the phone (upstream trycua/cua#4920; #5492 changes this only on macOS 27).
 A foreground window click is posted to the pid, and the mirror takes no pid-posted tap. Only the
@@ -278,6 +335,17 @@ HID report state and misses a press shorter than one report, so the daemon gets
 mirroir-mcp 50 ms for the same reason. A longer hold also suits an `NSButton` tracking loop, which
 the driver's own note says can miss a shorter one. When a driver release fixes the window routes,
 the rule can go.
+
+### Agents of a joined server
+
+An agent of a joined server can use Computer Use on the member's desktop through `user_computer`
+(`client-computer-use-v1`, see [Agents on the member's computer](integrations.md#agents-on-the-members-computer)).
+`RemoteComputerUse` (`src/main/client-computer-use.ts`) opens one driver client for each server agent,
+on the tap socket of the session ID `remote:<serverId>:<agentId>`
+(`CuaDriverRuntime.computerUseAddress`). The tap thus lists it with the local sessions, and the rim,
+the cursor, the press rings and the name tag work the same. The name and the color come from the
+command; the highlight and the tray read them with `label`. A remote session also keeps the display
+awake while it is active. Stop in the tray ends the session and the next call asks again.
 
 ### Agent display on a server
 
@@ -331,8 +399,9 @@ need this: tini signals only OpenBot.
 
 Because the driver draws no cursor, its motion styles do not apply. The renderer plays the driver's
 `adaptive` style itself (`agent-cursor-motion.ts`, a port of the driver's `trajectory.rs`): a Fitts
-min-jerk glide, or a wide swoop for a move over 900 points. The tap does not delay a request, so the
-cursor shows where an action went, from 180 ms to about 1.1 s after the driver acts.
+min-jerk glide with a gentle bow, as "Cursor motion" above says. The tap delays only a `type_text` that waits for another
+one, so the cursor shows where an action went, from 160 ms to about 950 ms after the driver acts. The workflow builder
+cursor uses the same planner.
 
 On macOS the daemon gets `CUA_DRIVER_KEEP_DISPLAY_AWAKE=0`, and OpenBot keeps the display awake
 itself. The tap starts before the daemon, and the daemon gets the variable only when the tap listens:

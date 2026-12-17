@@ -25,6 +25,7 @@ export const messages = {
   "prompt.approval.agentWorkspace": "Obszar roboczy agenta",
   "prompt.approval.allow": "Zezwól",
   "prompt.approval.alwaysAllow": "Zawsze zezwalaj",
+  "prompt.approval.allowForRequest": "Zezwól w tej prośbie",
   "prompt.approval.deny": "Odrzuć",
   "prompt.approval.cut":
     "Ta karta pokazuje tylko początek żądania, więc można je tylko odrzucić. Jeśli przycisk Zezwól nie pojawi się wkrótce, zaktualizuj OpenBot na serwerze.",

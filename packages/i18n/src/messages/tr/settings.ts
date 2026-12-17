@@ -30,6 +30,8 @@ export const messages = {
   "settings.movingFaces.title": "Hareketli ajan yüzleri",
   "settings.movingFaces.description":
     "Ajan yüzleri göz kırpar ve hareket eder. GPU’su olmayan bir bilgisayarda başta durağandır.",
+  "settings.iconAnimations.title": "Simge animasyonları",
+  "settings.iconAnimations.description": "İşaretçiyi bir denetimin üzerine getirdiğinizde simgeler zıplar.",
   "settings.startupAnimation.title": "Açılış animasyonu",
   "settings.startupAnimation.description": "OpenBot açılırken ajan animasyonunu gösterir.",
   "settings.logoColor.title": "Logo rengi",
@@ -99,6 +101,8 @@ export const messages = {
   "settings.keepRunning.description": "Pencereyi kapattıktan sonra etkin görevler çalışmaya devam eder.",
   "settings.menuBar.title": "OpenBot’u menü çubuğunda göster",
   "settings.menuBar.description": "Menü çubuğundan ekran hakkında soru sorun veya OpenBot’u açın.",
+  "settings.showInDock.title": "OpenBot’u Dock’ta göster",
+  "settings.showInDock.description": "Kapalıyken Dock simgesi yalnızca bir OpenBot penceresi açıkken görünür.",
   "settings.keepAwake.title": "Bilgisayarı uyanık tut",
   "settings.keepAwake.description":
     "Bilgisayar prize takılıyken rutinler zamanında çalışır. Ekran yine de kapanabilir.",
@@ -400,6 +404,13 @@ export const messages = {
     "Açık: kullanım ve güvenilirlik meta verileri, hesap kimliğiniz ve e-postanızla, sizin ve ajanlarınızın ziyaret ettiği web siteleriyle, araç kullanımıyla ve kurulumunuzun günlük özetiyle birlikte OpenBot'un kendi barındırdığı analitiğe gider. Kapalı: yalnızca tur ve token sayıları gibi temel kullanım bilgileri, rastgele bir kurulum kimliğiyle gider. Sohbetler, dosyalar ve istemler hiçbir zaman gönderilmez.",
   "settings.analytics.webDescription":
     "Açık: kullanım ve güvenilirlik meta verileri hesap kimliğiniz ve e-postanızla birlikte OpenBot'un kendi barındırdığı analizlerine gönderilir. Kapalı: aynı meta veriler yalnızca rastgele bir kurulum kimliğiyle gönderilir. Sohbetler, dosyalar ve istemler asla gönderilmez. Bu ayar bu tarayıcı için geçerlidir.",
+  "settings.telemetryOff.title": "Tüm telemetriyi kapat",
+  "settings.telemetryOff.description":
+    "Bu uygulama ve bu bilgisayardaki sunucu kullanım verisi ya da hata raporu göndermez. OpenBot rastgele kurulum kimliğini siler.",
+  "settings.telemetryOff.confirmTitle": "Tüm telemetri kapatılsın mı?",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot bu uygulamadan ve bu bilgisayardaki sunucudan kullanım verisi ve hata raporu göndermeyi durdurur. Bir sorun olduğunda bunu göremeyiz, bu yüzden daha yavaş düzeltiriz.",
+  "settings.telemetryOff.confirm": "Kapat",
   "settings.tab.general.title": "Genel ayarlar",
   "settings.tab.general.description": "Sohbetlerin nasıl çalışacağını ve OpenBot'un neyi paylaşacağını seçin.",
   "settings.tab.agents.title": "Ajanlar",
@@ -660,6 +671,7 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "Barındırılan sunucu",
   "settings.profile.sessions.hostedServerNote":
     "Bağlantıyı kesmek sunucunun oturumunu kapatır. Yeniden oturum açması için sunucuyu yeniden başlatın.",
+  "settings.profile.sessions.hostedServerPoolNote": "Bu sunucu oturum açık kalır. Silmek için Faturalama’yı açın.",
   "settings.profile.sessions.details": "{kind} · Oturum açıldı: {signedIn} · Son etkinlik: {lastActive}",
   "settings.profile.sessions.disconnectLabel": "{signedIn} tarihinde açılan {name} oturumunun bağlantısını kes",
   "settings.profile.sessions.loadFailed": "Hesap oturumları yüklenemedi. Lütfen yeniden deneyin.",
@@ -905,6 +917,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "Klavye kısayollarını göster",
   "settings.shortcuts.command.openSettings": "Ayarları aç",
   "settings.shortcuts.command.stopAllAgents": "Tüm ajanları durdur",
+  "settings.shortcuts.command.switchAgent": "Ajan değiştir",
   "settings.shortcuts.command.switchServer": "Sunucu değiştir",
   "settings.shortcuts.command.zoom": "Yakınlaştırma",
   "settings.shortcuts.refused.invalid": "Bir değiştirici tuş ekleyin",
@@ -957,10 +970,13 @@ export const messages = {
     "Daha yavaş. 30 dil, İngilizceyle karışık Çince de. Konuşulan dili kendisi bulur.",
   "settings.voice.model.senseVoice.description": "Hızlı. Çince, Kantonca, Japonca, Korece ve İngilizce.",
   "settings.voice.model.zipformerThai.description": "Hızlı. Yalnızca Tayca. Küçük bir indirme.",
+  "settings.voice.model.lomasubOpen.description": "Zipformer Thai'den daha az hata. Yalnızca Tayca. Daha yavaş.",
   "settings.voice.language.findsItself":
     "Bu model konuşulan dili kendisi bulur. Bir dil belirlemek için Whisper, Cohere veya ElevenLabs kullanın.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai yalnızca Taycayı tanır. Bir dil belirlemek için Whisper, Cohere veya ElevenLabs kullanın.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open yalnızca Taycayı tanır. Bir dil belirlemek için Whisper, Cohere veya ElevenLabs kullanın.",
   "settings.voice.languages.title": "Tercih edilen diller",
   "settings.voice.languages.description": "Bu dilleri iyi bilen modeller, önerilen olarak en üstte gösterilir.",
   "settings.voice.languages.edit": "Tercih edilen dilleri düzenle",

@@ -5,7 +5,20 @@ import {
   serializeFileSelectionInstruction,
   serializeSelectionInstruction,
 } from "@openbot/contracts/selection-instruction";
-import { Button, Input, TextQuote } from "@openbot/ui";
+import {
+  ArrowUp,
+  Button,
+  ChevronRight,
+  CircleQuestionMark,
+  FileText,
+  Input,
+  Reload,
+  Scissors,
+  Smile,
+  Sparkles,
+  TextQuote,
+  X,
+} from "@openbot/ui";
 import { clamp } from "@openbot/ui/utils";
 import { Portal } from "@solidjs/web";
 import type { Element as SolidElement } from "solid-js";
@@ -448,7 +461,7 @@ export function SelectionActionsBar(props: {
                 onPointerDown={(event) => event.preventDefault()}
                 onClick={() => void submit(lastInstruction())}
               >
-                <RetryIcon />
+                <Reload class="selection-actions-icon" />
                 <span class="selection-actions-label">{t("common.retry")}</span>
               </Button>
               <Button
@@ -460,7 +473,7 @@ export function SelectionActionsBar(props: {
                 onPointerDown={(event) => event.preventDefault()}
                 onClick={props.onDismiss}
               >
-                <CloseSelectionIcon />
+                <X class="selection-actions-icon" />
               </Button>
             </Show>
 
@@ -520,29 +533,29 @@ export function SelectionActionsBar(props: {
                 </Show>
                 <PresetButton
                   label={t("chat.selection.explain")}
-                  icon={<ExplainIcon />}
+                  icon={<CircleQuestionMark class="selection-actions-icon" />}
                   onSelect={() => void submit(SELECTION_ACTION_INSTRUCTIONS.Explain)}
                 />
                 <PresetButton
                   label={t("chat.selection.improve")}
-                  icon={<ImproveIcon />}
+                  icon={<Sparkles class="selection-actions-icon" />}
                   onSelect={() => void submit(SELECTION_ACTION_INSTRUCTIONS.Improve)}
                 />
                 <Show when={expanded()}>
                   <div class="selection-actions-more-presets">
                     <PresetButton
                       label={t("chat.selection.shorten")}
-                      icon={<ShortenIcon />}
+                      icon={<Scissors class="selection-actions-icon" />}
                       onSelect={() => void submit(SELECTION_ACTION_INSTRUCTIONS.Shorten)}
                     />
                     <PresetButton
                       label={t("chat.selection.tone")}
-                      icon={<ToneIcon />}
+                      icon={<Smile class="selection-actions-icon" />}
                       onSelect={() => void submit(SELECTION_ACTION_INSTRUCTIONS.Tone)}
                     />
                     <PresetButton
                       label={t("chat.selection.grammar")}
-                      icon={<GrammarIcon />}
+                      icon={<FileText class="selection-actions-icon" />}
                       onSelect={() => void submit(SELECTION_ACTION_INSTRUCTIONS.Grammar)}
                     />
                   </div>
@@ -558,7 +571,7 @@ export function SelectionActionsBar(props: {
                   onPointerDown={(event) => event.preventDefault()}
                   onClick={() => setExpanded((value) => !value)}
                 >
-                  <ChevronIcon />
+                  <ChevronRight class="selection-actions-icon" />
                 </Button>
               </div>
 
@@ -575,7 +588,7 @@ export function SelectionActionsBar(props: {
                   onPointerDown={(event) => event.preventDefault()}
                   onClick={() => void submit(prompt())}
                 >
-                  <SendIcon />
+                  <ArrowUp class="selection-actions-icon" />
                 </Button>
               </div>
             </Show>
@@ -710,89 +723,4 @@ function rectValue(rect: DOMRect): SelectionRect {
     width: rect.width,
     height: rect.height,
   };
-}
-
-function SelectionIcon(props: { children: SolidElement }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" class="ui-glyph-20 selection-actions-icon">
-      {props.children}
-    </svg>
-  );
-}
-
-function ExplainIcon() {
-  return (
-    <SelectionIcon>
-      <circle cx="10" cy="10" r="6.75" />
-      <path d="M8.2 8.1a1.9 1.9 0 0 1 3.7.55c0 1.5-1.9 1.65-1.9 3M10 14.2h.01" />
-    </SelectionIcon>
-  );
-}
-
-function ImproveIcon() {
-  return (
-    <SelectionIcon>
-      <path d="m10 2.9 1.1 4.2L15.3 8l-4.2 1.1-1.1 4.2-1.1-4.2L4.7 8l4.2-.9zM15.2 12.5l.5 1.8 1.8.5-1.8.5-.5 1.8-.5-1.8-1.8-.5 1.8-.5z" />
-    </SelectionIcon>
-  );
-}
-
-function ShortenIcon() {
-  return (
-    <SelectionIcon>
-      <circle cx="6" cy="6" r="2.2" />
-      <circle cx="6" cy="14" r="2.2" />
-      <path d="m7.8 7.2 7 5.6M7.8 12.8l7-5.6" />
-    </SelectionIcon>
-  );
-}
-
-function ToneIcon() {
-  return (
-    <SelectionIcon>
-      <circle cx="10" cy="10" r="6.75" />
-      <path d="M7.2 8h.01M12.8 8h.01M7.1 11.5c.8 1.15 1.77 1.7 2.9 1.7s2.1-.55 2.9-1.7" />
-    </SelectionIcon>
-  );
-}
-
-function GrammarIcon() {
-  return (
-    <SelectionIcon>
-      <rect x="3.5" y="4" width="13" height="12" rx="2" />
-      <path d="M6.5 8h7M6.5 11h5M6.5 14h3" />
-    </SelectionIcon>
-  );
-}
-
-function ChevronIcon() {
-  return (
-    <SelectionIcon>
-      <path d="m8 5 5 5-5 5" />
-    </SelectionIcon>
-  );
-}
-
-function SendIcon() {
-  return (
-    <SelectionIcon>
-      <path d="M10 15.5v-11M5.7 8.8 10 4.5l4.3 4.3" />
-    </SelectionIcon>
-  );
-}
-
-function RetryIcon() {
-  return (
-    <SelectionIcon>
-      <path d="M15 7.2A5.7 5.7 0 1 0 15.4 12M15 3.9v3.7h-3.7" />
-    </SelectionIcon>
-  );
-}
-
-function CloseSelectionIcon() {
-  return (
-    <SelectionIcon>
-      <path d="m5.5 5.5 9 9m0-9-9 9" />
-    </SelectionIcon>
-  );
 }

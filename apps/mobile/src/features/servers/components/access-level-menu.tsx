@@ -1,9 +1,9 @@
 import { Typography } from "heroui-native";
-import ChevronsUpDown from "lucide-react-native/icons/chevrons-up-down";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { type MenuAction, MenuView } from "@/shared/components/menu-view";
 import { haptics } from "@/shared/lib/haptics";
+import { ChevronsUpDown } from "@/shared/ui/icons";
 
 const EXTRA_ID = "__extra";
 
@@ -16,27 +16,22 @@ export interface AccessLevelOption<T extends string> {
 export function AccessLevelMenu<T extends string>({
   value,
   options,
-  source,
   enabled,
   dark,
   label,
-  placeholder,
   extra,
   onChange,
 }: {
-  value: T | undefined;
+  value: T;
   options: AccessLevelOption<T>[];
-  source?: string | undefined;
   enabled: boolean;
   dark: boolean;
   label: string;
-  placeholder?: string;
   extra?: { label: string; onPress: () => void } | undefined;
   onChange: (value: T) => void;
 }) {
   const muted = String(useCSSVariable("--openbot-text-grouped-secondary"));
-  const selected = options.find((option) => option.value === value);
-  const text = selected ? (source ? `${selected.label} · ${source}` : selected.label) : (placeholder ?? "");
+  const text = options.find((option) => option.value === value)?.label ?? "";
   const levels: MenuAction[] = options.map((option) => ({
     id: option.value,
     title: option.label,

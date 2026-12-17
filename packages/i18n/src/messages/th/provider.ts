@@ -319,6 +319,8 @@ export const messages = {
   "provider.settings.removeCredentials": "OpenBot จะลบข้อมูลการลงชื่อเข้าใช้ของบัญชีนี้ออกจากคอมพิวเตอร์เครื่องนี้",
   "provider.settings.disconnectTitle": "ยกเลิกการเชื่อมต่อ {name} ไหม",
   "provider.settings.disconnectOthers": "บัญชี {provider} อื่นจะรอจนกว่าคุณจะเชื่อมต่อ {provider} อีกครั้ง",
+  "provider.settings.disconnectBackup":
+    "{agents} จะใช้โมเดลสำรองหากมีโมเดลที่พร้อม หากไม่มี จะทำงานไม่ได้จนกว่าคุณจะลงชื่อเข้าใช้อีกครั้ง",
   "provider.settings.disconnectLocal":
     "OpenBot จะออกจากระบบ {provider} บนคอมพิวเตอร์เครื่องนี้ {provider} CLI ในเทอร์มินัลของคุณจะออกจากระบบด้วย",
   "provider.settings.disconnectHost": "OpenBot จะออกจากระบบ {provider} บนเซิร์ฟเวอร์",
@@ -368,7 +370,7 @@ export const messages = {
   "provider.settings.suggestions": "คำแนะนำ",
   "provider.settings.promptSuggestions": "แนะนำข้อความถัดไป",
   "provider.settings.promptSuggestionsDescription":
-    "หลังจาก Claude หรือ Codex ตอบ ช่องพิมพ์จะแสดงข้อความถัดไปที่แนะนำ กด Tab เพื่อใช้ แต่ละคำแนะนำใช้คำขอโมเดลสั้น ๆ เพิ่มอีกหนึ่งครั้ง",
+    "หลังจากเอเจนต์ตอบ ช่องพิมพ์อาจแสดงข้อความถัดไปที่แนะนำ กด Tab เพื่อใช้ แต่ละคำแนะนำใช้คำขอโมเดลสั้น ๆ เพิ่มอีกหนึ่งครั้ง",
   "provider.settings.promptSuggestionsLoadFailed": "โหลดการตั้งค่าคำแนะนำของเซิร์ฟเวอร์นี้ไม่ได้",
   "provider.settings.voice": "เสียง",
   "provider.settings.voiceAudio": "ส่งเสียงเป็นไฟล์เสียง",
