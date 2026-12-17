@@ -92,24 +92,17 @@ export const Ban: readonly IconShape[] = [
   ["circle", { cx: "10", cy: "10", r: "8" }],
   ["path", { "data-icon-motion": "hover-barrier", d: "M4.5 4.5l11 11" }],
 ];
+const bellOutline =
+  "M4.5 8a5.5 5.5 0 0 1 11 0c0 3.75 2 4.25 2 5.5 0 .75-.5 1.25-1.5 1.25H4c-1 0-1.5-.5-1.5-1.25 0-1.25 2-1.75 2-5.5Z";
+const bellClapper = "M8 17.25a3 3 0 0 0 4 0";
+
 export const Bell: readonly IconShape[] = [
-  [
-    "path",
-    {
-      "data-icon-motion": "ring",
-      d: "M4.5 8a5.5 5.5 0 0 1 11 0c0 3.75 2 4.25 2 5.5 0 .75-.5 1.25-1.5 1.25H4c-1 0-1.5-.5-1.5-1.25 0-1.25 2-1.75 2-5.5Z",
-    },
-  ],
-  ["path", { "data-icon-motion": "clapper", d: "M8 17.25a3 3 0 0 0 4 0" }],
+  ["path", { "data-icon-motion": "ring", d: bellOutline }],
+  ["path", { "data-icon-motion": "clapper", d: bellClapper }],
 ];
 export const BellOff: readonly IconShape[] = [
-  [
-    "path",
-    {
-      d: "M5 6.25C4.25 11.5 2.5 12 2.5 13.5c0 .75.5 1.25 1.5 1.25h10M8 3a5.5 5.5 0 0 1 7.5 5c0 1.5.25 2.25.75 3.25",
-    },
-  ],
-  ["path", { "data-icon-motion": "hover-clapper", d: "M8 17.25a3 3 0 0 0 4 0" }],
+  ["path", { d: bellOutline }],
+  ["path", { "data-icon-motion": "hover-clapper", d: bellClapper }],
   offSlash,
 ];
 export const Blocks: readonly IconShape[] = [
@@ -365,19 +358,16 @@ export const ExternalLink: readonly IconShape[] = [
   ["path", { d: "M8 3H5a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h9a3 3 0 0 0 3-3v-3" }],
   ["path", { "data-icon-motion": "launch", d: "M10 10l7.5-7.5m-6.5 0h6.5V9" }],
 ];
+const eyeOutline = "M1.5 10s2.75-6.25 8.5-6.25S18.5 10 18.5 10 15.75 16.25 10 16.25 1.5 10 1.5 10Z";
+const iris = { cx: "10", cy: "10", r: "2.75" };
+
 export const Eye: readonly IconShape[] = [
-  ["path", { d: "M1.5 10s2.75-6.25 8.5-6.25S18.5 10 18.5 10 15.75 16.25 10 16.25 1.5 10 1.5 10Z" }],
-  ["circle", { "data-icon-motion": "look", cx: "10", cy: "10", r: "2.75" }],
+  ["path", { d: eyeOutline }],
+  ["circle", { "data-icon-motion": "look", ...iris }],
 ];
 export const EyeOff: readonly IconShape[] = [
-  [
-    "path",
-    {
-      "data-icon-motion": "hover-lid",
-      d: "M5.25 5.25Q3 7 1.5 10s2.75 6.25 8.5 6.25q2.75 0 4.75-1.5M8.25 4Q15 2.5 18.5 10l-1.25 2",
-    },
-  ],
-  ["path", { "data-icon-motion": "hover-iris", d: "M8 8a2.8 2.8 0 0 0 4 4" }],
+  ["path", { "data-icon-motion": "hover-lid", d: eyeOutline }],
+  ["circle", { "data-icon-motion": "hover-iris", ...iris }],
   offSlash,
 ];
 export const File: readonly IconShape[] = [
@@ -781,20 +771,17 @@ export const MessagesSquare: readonly IconShape[] = [
   ],
   ["path", { "data-icon-motion": "copy", d: "M17.5 7.5V18L14 15.5H8" }],
 ];
+const micCapsule = { x: "6.75", y: "2", width: "6.5", height: "10", rx: "3.25" };
+const micStand: IconShape = ["path", { d: "M3.5 9a6.5 6.5 0 0 0 13 0M10 15.5V18" }];
+
 export const Mic: readonly IconShape[] = [
-  ["rect", { "data-icon-motion": "voice", x: "6.75", y: "2", width: "6.5", height: "10", rx: "3.25" }],
-  ["path", { d: "M3.5 9a6.5 6.5 0 0 0 13 0M10 15.5V18" }],
+  ["rect", { "data-icon-motion": "voice", ...micCapsule }],
+  micStand,
   ["path", { "data-icon-motion": "broadcast", opacity: "0", d: "M3 3.5q-1 1.5 0 3M17 3.5q1 1.5 0 3" }],
 ];
 export const MicOff: readonly IconShape[] = [
-  [
-    "path",
-    {
-      "data-icon-motion": "hover-capsule",
-      d: "M6.75 6.75v2a3.25 3.25 0 0 0 5.5 2.35M8.5 2.5A3.25 3.25 0 0 1 13.25 5v2.5",
-    },
-  ],
-  ["path", { d: "M3.5 9a6.5 6.5 0 0 0 11 4.75M16.5 9l-.25 1.75M10 15.5V18" }],
+  ["rect", { "data-icon-motion": "hover-capsule", ...micCapsule }],
+  micStand,
   offSlash,
 ];
 export const Minimize2: readonly IconShape[] = [
@@ -891,8 +878,9 @@ export const Pin: readonly IconShape[] = [
   ["path", { "data-icon-motion": "land", d: "M8 5.5 13 2l5 5-3.5 5-1.5 4-9-9ZM8.5 11.5 2 18" }],
 ];
 export const PinOff: readonly IconShape[] = [
+  ["path", { d: "M5.5 5.5H8L13 2l5 5-3.5 5v2.5" }],
+  ["path", { "data-icon-motion": "hover-needle", d: "M10 10 2 18" }],
   offSlash,
-  ["path", { "data-icon-motion": "launch", d: "M8 5.5 13 2l5 5-3.5 5M5 7l-1 0 9 9 1-2m-5.5-2.5L2 18" }],
 ];
 export const Pipette: readonly IconShape[] = [
   ["path", { d: "M12 7l-8.5 8.5L2 18l3.75-.75L15 8M9 5l6 6" }],
@@ -1076,22 +1064,10 @@ export const SquareTerminal: readonly IconShape[] = [
   ["path", { "data-icon-motion": "right", d: "M5.5 7l3 3-3 3" }],
   ["path", { d: "M10.5 13h4" }],
 ];
-export const Star: readonly IconShape[] = [
-  [
-    "path",
-    { "data-icon-motion": "spark", d: "M10 2l2.5 5.1 5.7.85-4.1 4 .98 5.65L10 15l-5.08 2.6.98-5.65-4.1-4 5.7-.85Z" },
-  ],
-];
-export const StarOff: readonly IconShape[] = [
-  offSlash,
-  [
-    "path",
-    {
-      "data-icon-motion": "hover-star",
-      d: "M8 6l2-4 2.5 5.1 5.7.85-3.75 3.75M5.5 7.5l-3.5.5 4 4-1 5.5 5-2.5 5 2.5-.5-3",
-    },
-  ],
-];
+const starOutline = "M10 2l2.5 5.1 5.7.85-4.1 4 .98 5.65L10 15l-5.08 2.6.98-5.65-4.1-4 5.7-.85Z";
+
+export const Star: readonly IconShape[] = [["path", { "data-icon-motion": "spark", d: starOutline }]];
+export const StarOff: readonly IconShape[] = [["path", { "data-icon-motion": "hover-star", d: starOutline }], offSlash];
 export const StickyNote: readonly IconShape[] = [
   ["path", { d: "M2.5 5.5a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v6l-6 6h-6a3 3 0 0 1-3-3Z" }],
   ["path", { "data-icon-motion": "peel", d: "M11.5 17.5V14a2.5 2.5 0 0 1 2.5-2.5h3.5" }],
@@ -1257,8 +1233,8 @@ export const Webhook: readonly IconShape[] = [
   ["path", { d: "M10 5l-4.5 9M5.5 14h9M14.5 14l-3-6" }],
 ];
 export const WifiOff: readonly IconShape[] = [
-  ["path", { "data-icon-motion": "hover-signal", d: "M2 7q1.25-1.25 3-2m4-1q5.5-.25 9 3" }],
-  ["path", { "data-icon-motion": "hover-signal", d: "M5 10.5Q7 8.5 9 9" }],
+  ["path", { "data-icon-motion": "hover-signal", d: "M2 7Q10 .5 18 7" }],
+  ["path", { "data-icon-motion": "hover-signal", d: "M5 10.5q5-4 10 0" }],
   ["path", { d: "M8 13.5q2-2 4 0M10 17h.1" }],
   offSlash,
 ];

@@ -202,6 +202,11 @@
     --icon-kick: scaleY(0.79);
   }
 
+  [data-icon-motion="hover-needle"] {
+    --icon-pivot: right top;
+    --icon-kick: scale(0.65);
+  }
+
   [data-icon-motion="hover-signal"] {
     --icon-opacity: 0.3;
   }
