@@ -1425,6 +1425,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         isSessionNotFound(error, sessionId, this.#flavor)
       ) {
         this.#forgetMissingSession(sessionId);
+        if (this.#flavor.sessionEnded?.(error)) this.#endedSessions.add(sessionId);
         return yield* providerFailure(new MissingAcpSessionError(`ACP session not found: ${sessionId}`, error));
       }
       if (
