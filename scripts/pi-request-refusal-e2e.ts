@@ -52,20 +52,31 @@ const cases = [
     errorMessage: "400: API key not valid. Please pass a valid API key. API_KEY_INVALID",
     expectPlain: false,
   },
+  { name: "plan limit sent as 400", errorMessage: "400: daily limit exhausted", expectPlain: false },
+  { name: "balance sent as 400", errorMessage: '400: {"error":"余额不足"}', expectPlain: false },
 ];
+const providers = ["pi", "openrouter"] as const;
 
 function shellQuote(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
-async function failedTurnText(errorMessage: string, index: number): Promise<{ status: string | null; error: string }> {
+async function failedTurnText(
+  provider: (typeof providers)[number],
+  errorMessage: string,
+  index: number,
+): Promise<{ status: string | null; error: string }> {
   const executable = join(root, `pi-${index}`);
   const args = [process.execPath, join(root, "fake-pi.cjs"), join(root, `session-${index}.jsonl`), errorMessage];
   await writeFile(executable, `#!/bin/sh\nexec ${args.map(shellQuote).join(" ")}\n`);
   await chmod(executable, 0o700);
   const client = new PiAgentClient(
     { executable, version: "fixture" },
-    { requestTimeoutMs: 15_000, providerStateDirectory: root },
+    {
+      requestTimeoutMs: 15_000,
+      providerStateDirectory: root,
+      ...(provider === "openrouter" ? { keyProvider: { id: provider, apiKey: () => "fixture-key" } } : {}),
+    },
   );
   client.start();
   try {
@@ -96,10 +107,13 @@ async function failedTurnText(errorMessage: string, index: number): Promise<{ st
 const report: { passed: boolean; cases: object[]; errors: string[] } = { passed: false, cases: [], errors: [] };
 try {
   await writeFile(join(root, "fake-pi.cjs"), fakePi);
-  for (const [index, item] of cases.entries()) {
-    const { status, error } = await failedTurnText(item.errorMessage, index);
+  for (const [index, { provider, item }] of providers
+    .flatMap((provider) => cases.map((item) => ({ provider, item })))
+    .entries()) {
+    const { status, error } = await failedTurnText(provider, item.errorMessage, index);
     const shownPlain = error === plainText;
     report.cases.push({
+      provider,
       name: item.name,
       status,
       shown: error,
@@ -112,7 +126,7 @@ try {
 } finally {
   report.passed =
     report.errors.length === 0 &&
-    report.cases.length === cases.length &&
+    report.cases.length === cases.length * providers.length &&
     report.cases.every((item) => isRecord(item) && item.passed === true);
   await rm(root, { recursive: true, force: true });
   await mkdir(out, { recursive: true });

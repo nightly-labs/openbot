@@ -13,7 +13,12 @@ import { Cause, Deferred, Effect, Exit, Fiber, Option, Schema, Scope, Semaphore 
 import { CONTEXT_COMPACTION_THRESHOLD } from "./agent/context-compaction";
 import { withoutTurnContext } from "./agent/developer-instructions";
 import { secretElicitationField } from "./agent/prompts";
-import { isContextTooSmallFailure, isPiCompactionNoOp } from "./agent/provider-diagnostics";
+import {
+  isBalanceDiagnostic,
+  isContextTooSmallFailure,
+  isPiCompactionNoOp,
+  isUsageLimitDiagnostic,
+} from "./agent/provider-diagnostics";
 import { waitForSuccessfulProcess } from "./agent/provider-status";
 import { refusedSessionFailure } from "./agent/thread-items";
 import { TurnContext } from "./agent/turn-context";
@@ -1982,6 +1987,8 @@ function isPlainRequestRefusal(provider: "pi" | KeyOnlyProviderId, message: stri
   return (
     /^400\b/u.test(message) &&
     piFailureCause(message) === "invalid_request" &&
+    !isUsageLimitDiagnostic(message) &&
+    !isBalanceDiagnostic(message) &&
     refusedSessionFailure(provider, message) === null
   );
 }
