@@ -71,6 +71,48 @@ export interface NarrationItem {
   readonly streaming: boolean;
 }
 
+export type TurnTimelineEntry =
+  | { readonly kind: "input"; readonly turnId: string; readonly createdAt: string }
+  | {
+      readonly kind: "note";
+      readonly turnId: string;
+      readonly createdAt: string;
+      readonly id: string;
+      readonly text: string;
+      readonly streaming: boolean;
+    };
+
+function isSteerAnswerNote(id: string): boolean {
+  return [NARRATION_ITEM_ID, CODEX_MESSAGE_ITEM_ID, CLAUDE_ASIDE_ITEM_ID].some((pattern) => pattern.test(id));
+}
+
+export function steerAnswerNoteIds(entries: Iterable<TurnTimelineEntry>): ReadonlySet<string> {
+  const turns = new Map<string, { inputs: string[]; notes: Extract<TurnTimelineEntry, { kind: "note" }>[] }>();
+  for (const entry of entries) {
+    if (entry.kind === "note" && !isSteerAnswerNote(entry.id)) continue;
+    const turn = turns.get(entry.turnId) ?? { inputs: [], notes: [] };
+    if (entry.kind === "input") turn.inputs.push(entry.createdAt);
+    else turn.notes.push(entry);
+    turns.set(entry.turnId, turn);
+  }
+  const answers = new Set<string>();
+  for (const { inputs, notes } of turns.values()) {
+    const steers = inputs.sort().slice(1);
+    const timed = [...notes].sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+    for (const [index, steerAt] of steers.entries()) {
+      const nextSteerAt = steers[index + 1];
+      const answer = timed.find(
+        (note) =>
+          note.createdAt >= steerAt &&
+          (nextSteerAt === undefined || note.createdAt < nextSteerAt) &&
+          (note.streaming || (narrationKey(note.text).match(CONTENT_CHARACTER)?.length ?? 0) >= 2),
+      );
+      if (answer && !answer.streaming) answers.add(answer.id);
+    }
+  }
+  return answers;
+}
+
 const CODE_FENCE_OPENING = /^ {0,3}(`{3,})([^`]*)$/u;
 
 function drawsVisual(language: string, code: string): boolean {
