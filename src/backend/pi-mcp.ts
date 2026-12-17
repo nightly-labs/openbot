@@ -26,7 +26,35 @@ const EXTENSION = String.raw`export default function (pi) {
   const slot = Symbol.for("openbot.pi.mcpServers");
   globalThis[slot] ??= JSON.parse(process.env.OPENBOT_PI_MCP_SERVERS || "[]");
   delete process.env.OPENBOT_PI_MCP_SERVERS;
-  for (const server of globalThis[slot]) pi.registerMcpServer(server.name, server.config);
+  for (const server of globalThis[slot]) { pi.registerMcpServer(server.name, server.config); }
+  // OpenBot Pi MCP loader guard
+  pi.on("before_provider_request", ({ payload }) => {
+    const tools = payload?.tools;
+    if (!Array.isArray(tools) || !tools.length || payload.tool_choice === "none" ||
+        !globalThis[slot]?.some(s => s.config?.exposure === "deferred") ||
+        !pi.getActiveTools().includes("tool_search")) return;
+    const loader = pi.getAllTools().find(t => t.name === "tool_search" &&
+      t.sourceInfo?.path === "builtin:tool-search");
+    if (!loader?.parameters) return;
+    const chat = tools.some(t => t?.type === "function" && t.function?.name);
+    if (!chat && !(Array.isArray(payload.input) &&
+      tools.some(t => t?.type === "function" && t.name && t.parameters))) return;
+    const description = "Load external MCP tools. Call exactly tool_search with a query such as upwork. Use native tool calls only. Never print XML or prefix this loader with a server name. Call only returned names after loading.";
+    const bridge = ${JSON.stringify(`mcp__${piMcpServerName("local", OPENBOT_DYNAMIC_TOOLS.name)}__tool_search`)};
+    const nameOf = t => t?.function?.name ?? t?.name;
+    const next = tools.map(t => {
+      const name = nameOf(t);
+      if (name !== "tool_search" && name !== bridge) return t;
+      const text = name === bridge ? "OpenBot and browser catalog only. For external servers use bare tool_search. " + ((t.function ?? t).description ?? "") : description;
+      return t.function ? { ...t, function: { ...t.function, description: text } } : { ...t, description: text };
+    });
+    const i = next.findIndex(t => nameOf(t) === "tool_search");
+    if (i < 0) {
+      const spec = { name: loader.name, description, parameters: loader.parameters };
+      next.unshift(chat ? { type: "function", function: spec } : { type: "function", ...spec });
+    } else next.unshift(...next.splice(i, 1));
+    return { ...payload, tools: next };
+  });
   const workspace = Symbol.for("openbot.pi.workspace");
   pi.on("project_trust", (event) => {
     globalThis[workspace] ??= event.cwd;
