@@ -854,7 +854,11 @@ export class ContextCompaction {
     const noOp = nothingToCompact && status === "completed";
     const usedShare = budget && budget.contextWindow > 1 ? budget.usedTokens / budget.compactionWindow : null;
     const alreadyCompact = noOp && usedShare !== null && usedShare < CONTEXT_COMPACTION_THRESHOLD;
-    const tooFull = noOp && usedShare !== null && !alreadyCompact;
+    const tooFull =
+      noOp &&
+      budget !== undefined &&
+      budget.contextWindow > 1 &&
+      budget.usedTokens / budget.contextWindow >= CONTEXT_COMPACTION_THRESHOLD;
     const outcome = alreadyCompact || !noOp ? status : "failed";
     if (budget && outcome === "completed") budget.failedCompactions = 0;
     if (budget && outcome !== "completed") {
