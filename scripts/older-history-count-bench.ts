@@ -74,6 +74,8 @@ interface CountCheck {
   depth: number;
   olderCount: number;
   expected: number;
+  oldestAt: string | undefined;
+  expectedOldestAt: string | undefined;
 }
 const report: {
   label: string;
@@ -266,6 +268,22 @@ try {
       .map((row) => String(row.message_id));
     return rows.indexOf(messageId);
   };
+  const expectedChatOldestAt = () => {
+    const row = connection
+      .prepare(
+        `SELECT created_at FROM projection_thread_messages
+         WHERE thread_id = ? AND COALESCE(item_type, '') NOT LIKE 'routine-event:%'
+         ORDER BY created_at, ordinal, message_id LIMIT 1`,
+      )
+      .get(threadId);
+    return row ? String(row.created_at) : undefined;
+  };
+  const expectedChannelOldestAt = () =>
+    connection
+      .prepare("SELECT message_json FROM projection_channel_messages WHERE channel_id = ? ORDER BY sequence")
+      .all(channelId)
+      .map((row) => JSON.parse(String(row.message_json)))
+      .find((entry) => entry.deleted !== true)?.message.createdAt;
   const expectedChannelOlder = (before: number) =>
     connection
       .prepare("SELECT message_json FROM projection_channel_messages WHERE channel_id = ? AND sequence < ?")
@@ -291,6 +309,8 @@ try {
         depth,
         olderCount: first?.pageInfo.olderCount ?? 0,
         expected: expectedChatOlder(firstId),
+        oldestAt: first?.pageInfo.oldestAt,
+        expectedOldestAt: expectedChatOldestAt(),
       });
     }
   };
@@ -303,11 +323,14 @@ try {
     );
     for (const depth of Object.values(DEPTHS)) {
       const before = last - depth + 1;
+      const extent = service.store.olderExtent(channelId, before);
       channelChecks.push({
         step,
         depth,
-        olderCount: service.store.olderExtent(channelId, before).olderCount,
+        olderCount: extent.olderCount,
         expected: expectedChannelOlder(before),
+        oldestAt: extent.oldestAt,
+        expectedOldestAt: expectedChannelOldestAt(),
       });
     }
   };
@@ -337,6 +360,10 @@ try {
     .prepare("DELETE FROM projection_thread_messages WHERE thread_id = ? AND message_id = ?")
     .run(threadId, threadIds[MESSAGES - 10] ?? "");
   checkChat("deleted newer message");
+  connection
+    .prepare("DELETE FROM projection_thread_messages WHERE thread_id = ? AND message_id = ?")
+    .run(threadId, "m-1");
+  checkChat("deleted oldest message");
 
   checkChannel("seeded");
   const markDeleted = (sequence: number) =>
@@ -365,10 +392,14 @@ try {
     .prepare("DELETE FROM projection_channel_messages WHERE channel_id = ? AND sequence = ?")
     .run(channelId, lastSequence - 50);
   checkChannel("removed newer row");
+  markDeleted(firstSequence + 1);
+  checkChannel("deleted oldest message");
 
   report.chatChecks = chatChecks;
   report.channelChecks = channelChecks;
-  const wrong = [...chatChecks, ...channelChecks].filter((check) => check.olderCount !== check.expected);
+  const wrong = [...chatChecks, ...channelChecks].filter(
+    (check) => check.olderCount !== check.expected || check.oldestAt !== check.expectedOldestAt,
+  );
   if (wrong.length) throw new Error(`Wrong older counts: ${JSON.stringify(wrong)}`);
   report.passed = true;
 } catch (error) {

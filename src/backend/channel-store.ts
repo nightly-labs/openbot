@@ -791,15 +791,17 @@ export class ChannelStore {
   }
 
   olderExtent(channelId: string, before: number): { olderCount: number; oldestAt?: string } {
-    if (!this.#nearerNewest(channelId, before)) return this.#olderExtentFromStart(channelId, before);
     const connection = this.database.connection;
     const sequenceRow = connection.isTransaction
       ? undefined
       : databaseRow(cachedStatement(connection, CHANNEL_CHANGE_SEQUENCE_SQL).get(channelId));
     const sequence = sequenceRow ? optionalNumberColumn(sequenceRow, "sequence") : null;
+    if (sequence === null || !this.#nearerNewest(channelId, before)) {
+      return this.#olderExtentFromStart(channelId, before);
+    }
     const newerRow = databaseRow(cachedStatement(connection, NEWER_SHOWN_COUNT_SQL).get(channelId, before));
     const newer = newerRow ? requiredNumberColumn(newerRow, "newer_count") : 0;
-    const known = sequence === null ? undefined : this.#shownExtents.get(channelId);
+    const known = this.#shownExtents.get(channelId);
     if (known && known.sequence === sequence) {
       return {
         olderCount: Math.max(known.shownCount - newer, 0),
@@ -807,7 +809,6 @@ export class ChannelStore {
       };
     }
     const extent = this.#olderExtentFromStart(channelId, before);
-    if (sequence === null) return extent;
     if (this.#shownExtents.size >= SHOWN_EXTENT_CACHE_LIMIT) this.#shownExtents.clear();
     this.#shownExtents.set(channelId, {
       sequence,
