@@ -277,14 +277,10 @@ function WidgetKitSync({
   const send = useCallback(() => {
     const set = buildRef.current();
     const now = Date.now();
-    const routineServersKept = routinesRef.current.every((item) =>
-      serversRef.current.some((server) => server.id === item.serverId),
-    );
     const shownRoutines = routinesRef.current.filter((item) =>
       showsOnline(serversRef.current.find((server) => server.id === item.serverId)),
     );
     const routinesOutdated =
-      routineServersKept &&
       set.routines.status === "ready" &&
       shownRoutines.some((item) => item.calendar.routines.length > 0) &&
       shownRoutines.some((item) => now - (routinesLoadedAt.current.get(item.serverId) ?? 0) > ROUTINE_REFRESH_MS);
