@@ -69,7 +69,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
     if (serverId) prefetchUsageReport(usagePort(), serverId);
   }
   createEffect(
-    () => activeServer()?.id,
+    () => (props.hidden ? undefined : activeServer()?.id),
     (serverId) => {
       if (!serverId) return;
       const timer = setTimeout(() => preloadUsage(serverId), USAGE_WARM_UP_DELAY_MS);
