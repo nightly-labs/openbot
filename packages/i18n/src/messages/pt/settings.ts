@@ -231,6 +231,10 @@ export const messages = {
     "Ative cada tipo de notificação que você quiser. Este é o padrão para todos os servidores, agentes e canais.",
   "settings.notificationRules.groupNeedsMe": "Quando um agente precisa de mim",
   "settings.notificationRules.groupUpdates": "Atualizações",
+  "settings.notificationRules.groupAgents": "Agentes",
+  "settings.notificationRules.onlyMyAgents": "Só meus agentes",
+  "settings.notificationRules.onlyMyAgentsDetail":
+    "Silencia os agentes que uma função dá só a outros membros. Também silencia as perguntas e aprovações deles.",
   "settings.notificationRules.kindInput": "Perguntas",
   "settings.notificationRules.kindInputDetail": "Um agente pergunta algo e espera.",
   "settings.notificationRules.kindApproval": "Aprovações",

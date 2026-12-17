@@ -114,7 +114,7 @@ export function NotificationRulesSettings({ servers }: { servers: readonly Mobil
   const { t } = text;
   const { theme } = useUniwind();
   const dark = theme === "dark";
-  const { agents } = useMobileWorkspace();
+  const { agents, canSetOnlyMyAgents } = useMobileWorkspace();
   const { loading, retry } = useNotificationRulesLoader(servers);
   const { writeDefaults, saveDefaults, saveException } = useNotificationRuleWrites();
   const byServer = useNotificationRules((state) => state.servers);
@@ -125,25 +125,32 @@ export function NotificationRulesSettings({ servers }: { servers: readonly Mobil
     () => servers.filter((server) => server.state === "online" && byServer[server.id]),
     [servers, byServer],
   );
-  const newest = useMemo(
-    () => newestNotificationDefaults(servers.map((server) => byServer[server.id]?.defaults)),
-    [servers, byServer],
-  );
+  const newest = useMemo(() => {
+    const keepingFirst = [
+      ...servers.filter((server) => canSetOnlyMyAgents(server.id)),
+      ...servers.filter((server) => !canSetOnlyMyAgents(server.id)),
+    ];
+    return newestNotificationDefaults(keepingFirst.map((server) => byServer[server.id]?.defaults));
+  }, [servers, byServer, canSetOnlyMyAgents]);
   const defaults = newest ?? defaultNotificationDefaults();
   const editable = writable.length > 0;
+  const onlyMyAgentsShown = writable.some((server) => canSetOnlyMyAgents(server.id));
 
   const syncTried = useRef(new Set<string>());
   useEffect(() => {
     if (!newest) return;
     for (const server of writable) {
       const own = byServer[server.id]?.defaults;
-      if (!own || own.updatedAt >= newest.updatedAt || sameNotificationDefaults(own, newest)) continue;
+      if (!own || own.updatedAt >= newest.updatedAt) continue;
+      const sameOnlyMyAgents =
+        !canSetOnlyMyAgents(server.id) || Boolean(own.onlyMyAgents) === Boolean(newest.onlyMyAgents);
+      if (sameNotificationDefaults(own, newest) && sameOnlyMyAgents) continue;
       const attempt = `${server.id}:${newest.updatedAt}`;
       if (syncTried.current.has(attempt)) continue;
       syncTried.current.add(attempt);
       void writeDefaults(server.id, newest).catch(() => undefined);
     }
-  }, [newest, writable, byServer, writeDefaults]);
+  }, [newest, writable, byServer, writeDefaults, canSetOnlyMyAgents]);
 
   function changeDefaults(change: Partial<Omit<NotificationDefaults, "updatedAt">>): void {
     if (!editable) return;
@@ -208,6 +215,22 @@ export function NotificationRulesSettings({ servers }: { servers: readonly Mobil
         updatesFooter={t("mobile.settings.notificationRules.updatesFooter")}
         onToggle={(kind, on) => changeDefaults({ kinds: toggledKinds(defaults.kinds, kind, on) })}
       />
+      {onlyMyAgentsShown ? (
+        <SettingsSection
+          title={t("mobile.settings.notificationRules.agents")}
+          footer={t("mobile.settings.notificationRules.onlyMyAgentsFooter")}
+        >
+          <SettingsRow>
+            <SettingsSwitch
+              value={defaults.onlyMyAgents === true}
+              disabled={!editable}
+              label={t("mobile.settings.notificationRules.onlyMyAgents")}
+              dark={dark}
+              onValueChange={(onlyMyAgents) => changeDefaults({ onlyMyAgents })}
+            />
+          </SettingsRow>
+        </SettingsSection>
+      ) : null}
       <SettingsSection
         title={t("mobile.settings.notificationRules.exceptionsTitle")}
         footer={t("mobile.settings.notificationRules.exceptionsFooter")}

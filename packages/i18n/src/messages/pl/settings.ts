@@ -234,6 +234,10 @@ export const messages = {
     "Włącz każdy rodzaj powiadomień, który chcesz. To ustawienie domyślne dla wszystkich serwerów, agentów i kanałów.",
   "settings.notificationRules.groupNeedsMe": "Gdy agent mnie potrzebuje",
   "settings.notificationRules.groupUpdates": "Aktualności",
+  "settings.notificationRules.groupAgents": "Agenci",
+  "settings.notificationRules.onlyMyAgents": "Tylko moi agenci",
+  "settings.notificationRules.onlyMyAgentsDetail":
+    "Wycisz agentów, których rola daje tylko innym członkom. Wycisza to także ich pytania i prośby o zgodę.",
   "settings.notificationRules.kindInput": "Pytania",
   "settings.notificationRules.kindInputDetail": "Agent o coś pyta i czeka.",
   "settings.notificationRules.kindApproval": "Zgody",

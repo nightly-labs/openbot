@@ -313,6 +313,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "رسالة جديدة في قناة انضممت إليها.",
   "mobile.settings.notificationRules.kind.thread": "ردود السلاسل",
   "mobile.settings.notificationRules.kind.threadHint": "رد في سلسلة جانبية تتابعها.",
+  "mobile.settings.notificationRules.onlyMyAgents": "وكلائي فقط",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "كتم الوكلاء الذين يمنحهم دور لأعضاء آخرين فقط. يكتم هذا أيضًا أسئلتهم وطلبات الموافقة.",
   "mobile.settings.notificationRules.exceptionsTitle": "الاستثناءات",
   "mobile.settings.notificationRules.exceptionsFooter":
     "يمكن أن يكون لوكيل أو خادم أو قناة أنواعه وأجهزته وكتمه الخاص.",

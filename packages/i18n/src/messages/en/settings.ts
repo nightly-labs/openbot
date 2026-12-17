@@ -225,6 +225,10 @@ export const messages = defineMessages("settings", {
     "Turn on each kind of notification that you want. This is the default for all servers, agents and channels.",
   "settings.notificationRules.groupNeedsMe": "When an agent needs me",
   "settings.notificationRules.groupUpdates": "Updates",
+  "settings.notificationRules.groupAgents": "Agents",
+  "settings.notificationRules.onlyMyAgents": "Only my agents",
+  "settings.notificationRules.onlyMyAgentsDetail":
+    "Mute the agents that a role gives only to other members. This also mutes their questions and approvals.",
   "settings.notificationRules.kindInput": "Questions",
   "settings.notificationRules.kindInputDetail": "An agent asks you something and waits.",
   "settings.notificationRules.kindApproval": "Approvals",

@@ -309,6 +309,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "Новое сообщение в канале, в котором вы состоите.",
   "mobile.settings.notificationRules.kind.thread": "Ответы в ветках",
   "mobile.settings.notificationRules.kind.threadHint": "Ответ в побочной ветке, за которой вы следите.",
+  "mobile.settings.notificationRules.onlyMyAgents": "Только мои агенты",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "Отключает агентов, которых роль даёт только другим участникам, вместе с их вопросами и одобрениями.",
   "mobile.settings.notificationRules.exceptionsTitle": "Исключения",
   "mobile.settings.notificationRules.exceptionsFooter":
     "У агента, сервера или канала могут быть свои типы, устройства и отключение звука.",

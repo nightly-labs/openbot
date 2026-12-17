@@ -577,6 +577,7 @@ import {
 } from "@openbot/contracts/team-protocol/model-visibility-v1";
 import { NEAR_WALLET_CAPABILITY, NEAR_WALLET_ROUTES } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import {
+  NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY,
   NOTIFICATION_RULES_CAPABILITY,
   NOTIFICATION_RULES_ROUTES,
 } from "@openbot/contracts/team-protocol/notification-rules-v1";
@@ -868,7 +869,7 @@ import {
   resolveWorkspaceFile as resolveWorkspaceFileOnDisk,
 } from "../src/backend/workspace-paths";
 import { HostAccountActivity } from "../src/main/account-activity-reporter";
-import type { AgentAccessState } from "../src/main/agent-access-store";
+import { type AgentAccessState, otherMembersAgentIds } from "../src/main/agent-access-store";
 import { createAgentDefaultsPreferenceStore } from "../src/main/agent-defaults-preference-store";
 import { createAgentDefaultsSettings } from "../src/main/agent-defaults-settings";
 import { createAgentFolders } from "../src/main/agent-folders";
@@ -3640,7 +3641,9 @@ const remoteChatContent = new RemoteChatContentPreferenceStore(remoteChatContent
 const agentLevelsFile = join(root, "agent-notification-levels.json");
 const agentLevels = new AgentNotificationLevelStore(agentLevelsFile);
 const notificationRulesFile = join(root, "notification-rules.json");
-const notificationRules = new NotificationRulesStore(notificationRulesFile, agentLevels);
+const notificationRules = new NotificationRulesStore(notificationRulesFile, agentLevels, (memberId) =>
+  otherMembersAgentIds(accessLevels, memberId),
+);
 const sidebarPinsFile = join(root, "sidebar-pins.json");
 const sidebarPinStore = new SidebarPinStore(sidebarPinsFile);
 let customEndpoints: CustomProviderSummary[] = [
@@ -13375,6 +13378,40 @@ try {
         bobOther.events.every((event) => field(event, "rules", "defaults", "updatedAt") === 200) &&
         adaDevice.events.every((event) => field(event, "rules", "defaults", "updatedAt") === 0),
       [bobEvent, adaEvent],
+    );
+
+    const onlyMine = await rulesCall(NOTIFICATION_RULES_ROUTES.defaults, bobToken, {
+      defaults: { ...defaults, onlyMyAgents: true, updatedAt: 400 },
+    });
+    const accessBefore = accessLevels;
+    accessLevels = {
+      revision: 90,
+      everyone: {},
+      roles: [
+        { id: "role-ada", name: "Ada", agents: { "agent-oc": "chat", "agent-pi": "manage" }, memberIds: [adaId] },
+        { id: "role-shared", name: "Shared", agents: { "agent-ada": "chat" }, memberIds: [adaId, bobId] },
+        { id: "role-viewers", name: "Viewers", agents: { "agent-ada": "view" }, memberIds: [adaId] },
+      ],
+    };
+    const bobOthers = await rulesCall(NOTIFICATION_RULES_ROUTES.read, bobToken, {});
+    const bobOthersOld = await rulesCall(NOTIFICATION_RULES_ROUTES.read, bobToken, {}, 6);
+    const adaOthers = await rulesCall(NOTIFICATION_RULES_ROUTES.read, adaToken, {});
+    accessLevels = accessBefore;
+    const onlyMineOff = await rulesCall(NOTIFICATION_RULES_ROUTES.defaults, bobToken, {
+      defaults: { ...defaults, onlyMyAgents: false, updatedAt: 401 },
+    });
+    check(
+      "Only my agents is saved, and the rules list the agents that a role gives with chat only to other members (#32685)",
+      list(field(compatibility.body, "capabilities")).includes(NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY) &&
+        field(onlyMine.body, "defaults", "onlyMyAgents") === true &&
+        field(bobOthers.body, "defaults", "onlyMyAgents") === true &&
+        isDeepStrictEqual(field(bobOthers.body, "otherMembersAgentIds"), ["agent-oc", "agent-pi"]) &&
+        isDeepStrictEqual(field(bobOthersOld.body, "otherMembersAgentIds"), ["agent-oc"]) &&
+        field(adaOthers.body, "otherMembersAgentIds") === undefined &&
+        onlyMineOff.status === 200 &&
+        field(onlyMineOff.body, "defaults", "onlyMyAgents") === undefined &&
+        field(onlyMineOff.body, "otherMembersAgentIds") === undefined,
+      [summary(onlyMine), summary(bobOthers), summary(bobOthersOld), summary(adaOthers), summary(onlyMineOff)],
     );
   }
 

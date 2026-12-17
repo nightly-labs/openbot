@@ -219,7 +219,10 @@ import {
   MODEL_VISIBILITY_KEPT_CAPABILITY,
   MODEL_VISIBILITY_KEPT_ROUTES,
 } from "@openbot/contracts/team-protocol/model-visibility-kept-v1";
-import { NOTIFICATION_RULES_CAPABILITY } from "@openbot/contracts/team-protocol/notification-rules-v1";
+import {
+  NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY,
+  NOTIFICATION_RULES_CAPABILITY,
+} from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { ONEPASSWORD_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/onepassword-connector-v1";
 import { OPENBOT_MCP_CAPABILITY } from "@openbot/contracts/team-protocol/openbot-mcp-v1";
 import { PASSWORD_MANAGERS_CAPABILITY } from "@openbot/contracts/team-protocol/password-managers-v1";
@@ -917,6 +920,7 @@ export function createHostRequestChecks(capabilities: ServerCapabilities): HostR
     canControlComputer: (serverId) => has(serverId, REMOTE_DESKTOP_CAPABILITY),
     canSetAgentNotificationLevel: (serverId) => has(serverId, AGENT_NOTIFICATION_LEVELS_CAPABILITY),
     canSetNotificationRules: (serverId) => has(serverId, NOTIFICATION_RULES_CAPABILITY),
+    canSetOnlyMyAgents: (serverId) => has(serverId, NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY),
     canStartNewChat: (serverId) => has(serverId, CONTEXT_RESET_CAPABILITY),
     canCompactContext: (serverId) => has(serverId, CONTEXT_COMPACT_CAPABILITY),
     canDeleteChatHistory: (serverId) => has(serverId, CHAT_HISTORY_CAPABILITY),

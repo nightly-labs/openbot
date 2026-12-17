@@ -171,7 +171,7 @@ import { ACCOUNT_ACTIVITY_PATH, HostAccountActivity } from "./account-activity-r
 import { type AccountLiveConnection, createAccountLiveConnection } from "./account-live-connection";
 import { centralAuthApiUrl, createCentralAuthManager, safeStorageCipher } from "./account-service-access";
 import { type AcpRegistry, createAcpRegistry } from "./acp-registry";
-import { AGENT_ACCESS_FILE, AgentAccessStore } from "./agent-access-store";
+import { AGENT_ACCESS_FILE, AgentAccessStore, otherMembersAgentIds } from "./agent-access-store";
 import { type AgentAdminSettingsService, createAgentAdminSettings } from "./agent-admin-settings";
 import { checkDatabaseIntegrityOffMainThread, spawnAgentDatabaseHost } from "./agent-database-host-process";
 import {
@@ -1984,6 +1984,11 @@ export async function createApplicationServices({
   const notificationRules = new NotificationRulesStore(
     join(app.getPath("userData"), NOTIFICATION_RULES_FILE),
     agentNotificationLevels,
+    (key) => {
+      const serverId = teamStore.configured ? teamStore.getIdentity()?.serverId : undefined;
+      const memberId = key === OWNER_NOTIFICATION_KEY ? teamStore.getOwnerMemberId() : key;
+      return serverId && memberId ? otherMembersAgentIds(agentAccess.levels(serverId), memberId) : [];
+    },
   );
   const sidebarPins = new SidebarPinStore(join(app.getPath("userData"), SIDEBAR_PINS_FILE));
   const skillLearning = new SkillLearningPreferenceStore(join(app.getPath("userData"), SKILL_LEARNING_PREFERENCE_FILE));

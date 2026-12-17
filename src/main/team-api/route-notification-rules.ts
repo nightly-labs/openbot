@@ -79,8 +79,10 @@ export function visibleNotificationRules(
 ): NotificationRules {
   const hasChannels = rules.exceptions.some((exception) => exception.scope === "channel");
   const channelIds = hasChannels ? visibleChannelIds() : new Set<string>();
+  const otherMembersAgentIds = rules.otherMembersAgentIds?.filter((agentId) => !hiddenAgentIds.has(agentId));
   return {
     ...rules,
+    ...(otherMembersAgentIds === undefined ? {} : { otherMembersAgentIds }),
     exceptions: rules.exceptions.filter((exception) => {
       if (exception.scope === "agent") return !hiddenAgentIds.has(exception.id);
       if (exception.scope === "channel") return channelIds.has(exception.id);

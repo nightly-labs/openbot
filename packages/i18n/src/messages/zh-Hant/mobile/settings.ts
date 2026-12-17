@@ -277,6 +277,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "你加入的頻道中的新訊息。",
   "mobile.settings.notificationRules.kind.thread": "討論串回覆",
   "mobile.settings.notificationRules.kind.threadHint": "你關注的支線討論串中的回覆。",
+  "mobile.settings.notificationRules.onlyMyAgents": "僅我的助手",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "將角色只分配給其他成員的助手設為靜音，包括它們的提問和批准請求。",
   "mobile.settings.notificationRules.exceptionsTitle": "例外",
   "mobile.settings.notificationRules.exceptionsFooter": "助手、伺服器或頻道可以有自己的型別、裝置和靜音設定。",
   "mobile.settings.notificationRules.add": "新增例外",

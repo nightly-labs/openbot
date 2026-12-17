@@ -233,6 +233,10 @@ export const messages = {
     "Включите каждый нужный вид уведомлений. Это значение по умолчанию для всех серверов, агентов и каналов.",
   "settings.notificationRules.groupNeedsMe": "Когда агенту нужен я",
   "settings.notificationRules.groupUpdates": "Новости",
+  "settings.notificationRules.groupAgents": "Агенты",
+  "settings.notificationRules.onlyMyAgents": "Только мои агенты",
+  "settings.notificationRules.onlyMyAgentsDetail":
+    "Отключает агентов, которых роль даёт только другим участникам, вместе с их вопросами и одобрениями.",
   "settings.notificationRules.kindInput": "Вопросы",
   "settings.notificationRules.kindInputDetail": "Агент задаёт вопрос и ждёт.",
   "settings.notificationRules.kindApproval": "Одобрения",

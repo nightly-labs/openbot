@@ -291,6 +291,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "הודעה חדשה בערוץ שהצטרפת אליו.",
   "mobile.settings.notificationRules.kind.thread": "תשובות בשרשורים",
   "mobile.settings.notificationRules.kind.threadHint": "תשובה בשרשור צדדי שאתה עוקב אחריו.",
+  "mobile.settings.notificationRules.onlyMyAgents": "רק הסוכנים שלי",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "השתקת הסוכנים שתפקיד נותן רק לחברים אחרים. זה משתיק גם את השאלות ובקשות האישור שלהם.",
   "mobile.settings.notificationRules.exceptionsTitle": "חריגים",
   "mobile.settings.notificationRules.exceptionsFooter":
     "לסוכן, לשרת או לערוץ יכולים להיות סוגים, מכשירים והשתקה משלהם.",

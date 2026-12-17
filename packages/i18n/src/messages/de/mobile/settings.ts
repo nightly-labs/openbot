@@ -296,6 +296,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "Eine neue Nachricht in einem Kanal, dem du beigetreten bist.",
   "mobile.settings.notificationRules.kind.thread": "Antworten in Threads",
   "mobile.settings.notificationRules.kind.threadHint": "Eine Antwort in einem Neben-Thread, dem du folgst.",
+  "mobile.settings.notificationRules.onlyMyAgents": "Nur meine Agenten",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "Agenten stummschalten, die eine Rolle nur anderen Mitgliedern gibt. Das schaltet auch ihre Fragen und Freigaben stumm.",
   "mobile.settings.notificationRules.exceptionsTitle": "Ausnahmen",
   "mobile.settings.notificationRules.exceptionsFooter":
     "Ein Agent, ein Server oder ein Kanal kann eigene Arten, Geräte und Stummschaltung haben.",

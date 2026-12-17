@@ -292,6 +292,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "参加しているチャンネルの新しいメッセージ。",
   "mobile.settings.notificationRules.kind.thread": "スレッドの返信",
   "mobile.settings.notificationRules.kind.threadHint": "フォローしているサイドスレッドの返信。",
+  "mobile.settings.notificationRules.onlyMyAgents": "自分のエージェントのみ",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "ロールが他のメンバーだけに与えたエージェントをミュートします。質問と承認もミュートされます。",
   "mobile.settings.notificationRules.exceptionsTitle": "例外",
   "mobile.settings.notificationRules.exceptionsFooter":
     "エージェント、サーバー、チャンネルごとに種類、デバイス、ミュートを設定できます。",

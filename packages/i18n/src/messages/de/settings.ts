@@ -232,6 +232,10 @@ export const messages = {
     "Schalte jede Art von Mitteilung ein, die du möchtest. Das gilt als Standard für alle Server, Agenten und Kanäle.",
   "settings.notificationRules.groupNeedsMe": "Wenn ein Agent mich braucht",
   "settings.notificationRules.groupUpdates": "Neuigkeiten",
+  "settings.notificationRules.groupAgents": "Agenten",
+  "settings.notificationRules.onlyMyAgents": "Nur meine Agenten",
+  "settings.notificationRules.onlyMyAgentsDetail":
+    "Agenten stummschalten, die eine Rolle nur anderen Mitgliedern gibt. Das schaltet auch ihre Fragen und Freigaben stumm.",
   "settings.notificationRules.kindInput": "Fragen",
   "settings.notificationRules.kindInputDetail": "Ein Agent fragt dich etwas und wartet.",
   "settings.notificationRules.kindApproval": "Freigaben",

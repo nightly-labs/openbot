@@ -295,6 +295,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "Un nouveau message dans un canal que vous avez rejoint.",
   "mobile.settings.notificationRules.kind.thread": "Réponses dans les fils",
   "mobile.settings.notificationRules.kind.threadHint": "Une réponse dans un fil secondaire que vous suivez.",
+  "mobile.settings.notificationRules.onlyMyAgents": "Mes agents seulement",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "Coupe les agents qu'un rôle donne seulement à d'autres membres. Cela coupe aussi leurs questions et validations.",
   "mobile.settings.notificationRules.exceptionsTitle": "Exceptions",
   "mobile.settings.notificationRules.exceptionsFooter":
     "Un agent, un serveur ou un canal peut avoir ses propres types, appareils et mise en sourdine.",
