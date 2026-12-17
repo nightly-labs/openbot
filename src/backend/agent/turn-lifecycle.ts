@@ -111,7 +111,7 @@ import {
   waitsForUser,
 } from "./plan-continuation";
 import { PLAN_UPDATED_METHOD, planFromNotification } from "./plan-updates";
-import { PromptSuggestions } from "./prompt-suggestions";
+import { PromptSuggestions, recentUserText } from "./prompt-suggestions";
 import { codexAppNeedsAutoReview } from "./prompts";
 import {
   GEMINI_INVALID_CREDENTIALS,
@@ -4259,7 +4259,15 @@ export class TurnLifecycle {
           snapshot.messages.filter((message) => ids.has(message.id)),
         );
       }
-      if (directChat && this.#promptSuggestions.offer(threadId, { agentId, publicThreadId, turnId })) {
+      if (
+        directChat &&
+        this.#promptSuggestions.offer(threadId, {
+          agentId,
+          publicThreadId,
+          turnId,
+          userText: recentUserText(snapshot.messages),
+        })
+      ) {
         if (running && this.#promptSuggestions.samples(running.client))
           Effect.runFork(
             this.#promptSuggestions

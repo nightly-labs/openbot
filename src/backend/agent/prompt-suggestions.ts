@@ -9,12 +9,21 @@ const logger = createOpenBotLogger("prompt-suggestions");
 const MAX_OPEN_OFFERS = 256;
 const CODEX_SAMPLE_TIMEOUT_MS = 60_000;
 const PROMPT_SUGGESTION_SAMPLE_PROMPT =
-  "Predict the next message the user will send in this conversation. Reply with only that message, written as the user would type it, in under 20 words. Do not use tools. If there is no clear next step, reply with nothing.";
+  "Predict the next message the user will send in this conversation. Reply with only that message, written as the user would type it, in under 20 words. Do not use tools. Write it in the language of the conversation. If there is no clear next step, reply with nothing.";
+const RECENT_USER_MESSAGES = 5;
 
 interface PromptSuggestionOffer {
   agentId: string;
   publicThreadId: string;
   turnId: string;
+  userText: string;
+}
+
+interface OpenOffer {
+  agentId: string;
+  publicThreadId: string;
+  turnId: string;
+  chatScripts: readonly RegExp[] | null;
 }
 
 interface PromptSuggestionsOptions {
@@ -38,6 +47,49 @@ function decodeSampleText(value: unknown): string | null {
 }
 
 const HAS_WORD_CHARACTER = /[\p{L}\p{N}]/u;
+const HAS_LETTER = /\p{L}/u;
+const SCRIPT_GROUPS = [
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+  /\p{Script=Hangul}/u,
+  /\p{Script=Cyrillic}/u,
+  /\p{Script=Greek}/u,
+  /\p{Script=Arabic}/u,
+  /\p{Script=Hebrew}/u,
+  /\p{Script=Armenian}/u,
+  /\p{Script=Georgian}/u,
+  /\p{Script=Devanagari}/u,
+  /\p{Script=Bengali}/u,
+  /\p{Script=Gurmukhi}/u,
+  /\p{Script=Gujarati}/u,
+  /\p{Script=Tamil}/u,
+  /\p{Script=Telugu}/u,
+  /\p{Script=Kannada}/u,
+  /\p{Script=Malayalam}/u,
+  /\p{Script=Sinhala}/u,
+  /\p{Script=Thai}/u,
+  /\p{Script=Lao}/u,
+  /\p{Script=Khmer}/u,
+  /\p{Script=Myanmar}/u,
+  /\p{Script=Ethiopic}/u,
+];
+
+export function recentUserText(messages: readonly { author: string; text: string }[]): string {
+  return messages
+    .filter((message) => message.author === "user")
+    .slice(-RECENT_USER_MESSAGES)
+    .map((message) => message.text)
+    .join("\n");
+}
+
+function chatScriptsOf(userText: string): readonly RegExp[] | null {
+  return HAS_LETTER.test(userText) ? SCRIPT_GROUPS.filter((script) => script.test(userText)) : null;
+}
+
+function fitsChatScripts(suggestion: string, chatScripts: readonly RegExp[] | null): boolean {
+  return (
+    chatScripts === null || SCRIPT_GROUPS.every((script) => !script.test(suggestion) || chatScripts.includes(script))
+  );
+}
 
 function codexSample(client: AgentClient, threadId: string, turnId: string) {
   return client.request(
@@ -50,7 +102,7 @@ function codexSample(client: AgentClient, threadId: string, turnId: string) {
 
 export class PromptSuggestions {
   readonly #options: PromptSuggestionsOptions;
-  readonly #offers = new Map<string, PromptSuggestionOffer>();
+  readonly #offers = new Map<string, OpenOffer>();
   readonly #early = new Map<string, { turnId: string; text: string }>();
   readonly #sampling = new Map<string, { turnId: string; stop: Deferred.Deferred<void> }>();
 
@@ -79,12 +131,12 @@ export class PromptSuggestions {
     if (turnId === undefined || this.#early.get(threadId)?.turnId === turnId) this.#early.delete(threadId);
   }
 
-  offer(threadId: string, offer: PromptSuggestionOffer): boolean {
+  offer(threadId: string, { userText, ...offer }: PromptSuggestionOffer): boolean {
     this.#offers.delete(threadId);
     const early = this.#early.get(threadId);
     this.#early.delete(threadId);
     if (!this.#options.enabled()) return false;
-    remember(this.#offers, threadId, offer);
+    remember(this.#offers, threadId, { ...offer, chatScripts: chatScriptsOf(userText) });
     if (early?.turnId === offer.turnId) this.received(threadId, early.turnId, early.text);
     return true;
   }
@@ -100,6 +152,12 @@ export class PromptSuggestions {
     if (!this.#options.enabled()) return;
     const suggestion = this.#options.mask(text).trim();
     if (!HAS_WORD_CHARACTER.test(suggestion) || suggestion.length > PROMPT_SUGGESTION_MAX_LENGTH) return;
+    if (!fitsChatScripts(suggestion, offer.chatScripts)) {
+      logger.debug("The suggested next prompt uses a script that the chat does not use.", {
+        length: suggestion.length,
+      });
+      return;
+    }
     this.#options.emit({
       type: "prompt-suggestion",
       agentId: offer.agentId,
