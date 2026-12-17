@@ -5339,6 +5339,23 @@ export class RemoteControlPlane {
       if (!WEBHOOK_ROUTE_ID_PATTERN.test(validRouteId))
         return yield* new RemoteControlPlaneError(400, "invalid_webhook_route", "The webhook route is invalid.");
       const host = yield* this.authenticateHost(hostId, machineToken);
+      const readExisting = yield* remoteCall(() =>
+        (dependencies.hostTruthDatabase
+          ? primaryD1(dependencies.hostTruthDatabase)
+          : (clientReplicaD1(dependencies.hosts) ?? replicaD1(dependencies.hosts))
+        )
+          .prepare("SELECT host_id, account_id, revoked_at FROM webhook_routes WHERE route_id = ?")
+          .bind(validRouteId)
+          .first<{ host_id: string; account_id: string; revoked_at: number | null }>(),
+      );
+      if (
+        readExisting &&
+        readExisting.revoked_at === null &&
+        readExisting.host_id === hostId &&
+        readExisting.account_id === host.owner_user_id
+      ) {
+        return { routeId: validRouteId };
+      }
       const now = dependencies.now();
       const inserted = yield* remoteCall(() =>
         hostRowWrites(dependencies)
