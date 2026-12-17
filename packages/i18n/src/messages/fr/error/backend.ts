@@ -130,6 +130,7 @@ export const messages = {
     "Cette demande dépasse la limite de contexte de routage. Sélectionnez un membre ou envoyez une demande plus courte.",
   "error.backend.channelTaskMemberRequired": "Choisissez un membre pour cette tâche.",
   "error.backend.channelTaskStopped": "Arrêtée. Continuez ou réassignez cette tâche.",
+  "error.backend.channelTaskStoppedByLead": "{agent} a arrêté cette tâche. Continuez-la, réassignez-la ou annulez-la.",
   "error.backend.channelSteerUnconfirmed":
     "L’agent n’a pas confirmé avoir reçu votre nouveau message. Vérifiez sa dernière réponse, puis continuez ou réassignez cette tâche.",
   "error.backend.channelRoutingUnreadable":
@@ -281,6 +282,8 @@ export const messages = {
   "error.backend.interruptStarting": "Cet agent démarre encore un tour. Réessayez après le début du tour.",
   "error.backend.interruptNoSession":
     "OpenBot ne peut pas interrompre cet agent, car sa session de fournisseur est indisponible.",
+  "error.backend.interruptNotChannelLead":
+    "Vous ne pouvez arrêter une tâche de canal par son taskId que si c’est une tâche de cet agent dans un canal dont vous êtes le responsable.",
   "error.backend.memoryTextRequired": "Le texte du souvenir est requis.",
   "error.backend.memoryTextTooLong": "Le texte du souvenir est trop long.",
   "error.backend.mcpServerGone": "Ce serveur MCP n’existe plus.",

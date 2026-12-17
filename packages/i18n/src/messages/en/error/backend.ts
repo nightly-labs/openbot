@@ -121,6 +121,7 @@ export const messages = defineMessages("error.backend", {
     "This request exceeds the routing context limit. Select a member or send a shorter request.",
   "error.backend.channelTaskMemberRequired": "Choose a member for this task.",
   "error.backend.channelTaskStopped": "Stopped. Continue or reassign this task.",
+  "error.backend.channelTaskStoppedByLead": "{agent} stopped this task. Continue, reassign or cancel it.",
   "error.backend.channelSteerUnconfirmed":
     "The agent did not confirm that it got your new message. Check its last reply, then continue or reassign this task.",
   "error.backend.channelRoutingUnreadable": "The lead could not route this message. Reassign it to a member.",
@@ -256,6 +257,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.interruptStarting": "This agent is still starting a turn. Try again after the turn starts.",
   "error.backend.interruptNoSession":
     "OpenBot cannot interrupt this agent because its provider session is unavailable.",
+  "error.backend.interruptNotChannelLead":
+    "You can stop a channel task by its taskId only when it is a task of this agent in a channel that you lead.",
   "error.backend.memoryTextRequired": "Memory text is required.",
   "error.backend.memoryTextTooLong": "Memory text is too long.",
   "error.backend.mcpServerGone": "This MCP server no longer exists.",

@@ -1,0 +1,3 @@
+### Changed
+
+- The lead agent of a channel can now stop a running or queued task of another member of that channel with `interrupt_agent`, with a short reason. The channel shows who stopped the task, whose task it was and why, and the task waits as after Stop in the channel controls: a person can continue, reassign or cancel it. Queued messages do not start it again. Other channels, and work that the user, a routine or another agent started outside the channel, stay out of reach. Before, `interrupt_agent` refused every channel task, so the lead had to wait for the task to end or ask a person to stop it.

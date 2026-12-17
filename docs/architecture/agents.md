@@ -1135,7 +1135,9 @@ notifications that `TurnLifecycle` sees; they are in memory only, so after a res
 `lastActivityAt` falls back to the newest message for the agent. OpenBot does not record which
 files a turn changed. `openbot.interrupt_agent` (`src/backend/agent/agent-interrupt-tool.ts`)
 refuses the caller itself, a channel turn, and a turn that any delivery other than the caller's
-started, so an agent cannot stop work from the user, a routine, or another agent. It cancels the
+started, so an agent cannot stop work from the user, a routine, or another agent. The one
+exception is the lead of a channel (#17056): see `ChannelService.leadStop` in
+[Channels and messaging](channels-and-messaging.md). It cancels the
 caller's queued requests to the target before it sends `turn/interrupt`, because the interrupted
 turn drains the queue as it completes. It keeps the caller's answers, because the target can hold
 them (see below). Then it queues a notice from the caller with `expectsReply` false. The notice

@@ -222,7 +222,7 @@ function openbotGuidance(namespace: string, tool: string): string {
     case "send_gmail_draft":
       return "Gmail search_threads costs 10 calls: use one precise search and reuse its results. Send email with openbot.send_gmail_draft after create_draft; it always shows a Send card, so do not ask to confirm in text.";
     case "interrupt_agent":
-      return "openbot.list_agents reports each agent's status, queuedMessages, turnStartedAt, and lastActivityAt. openbot.interrupt_agent takes the agent id and a short reason. It stops only a turn that works on your message, cancels your requests still queued for that agent, and sends the agent a notice. Do not interrupt work only because it is slow.";
+      return "openbot.list_agents reports each agent's status, queuedMessages, turnStartedAt, and lastActivityAt. openbot.interrupt_agent takes the agent id and a short reason. It stops only a turn that works on your message, cancels your requests still queued for that agent, and sends the agent a notice. As the lead of a channel, you can also stop a running or queued task of a member of that channel: give its taskId and a short reason. Stop a channel task only when it should not go on, such as a duplicate, a cancelled request, or a loop on a failing step. Do not interrupt work only because it is slow.";
     case "list_agents":
     case "send_message":
       return [
