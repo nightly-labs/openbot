@@ -299,6 +299,17 @@ const LISTEN_MODELS: readonly VoiceModel[] = [
     grade: tiers([["A−", ["th"]]]),
   },
   {
+    id: "lomasub-open",
+    kind: "listen",
+    name: (t) => t("mobile.settings.voice.recognition.lomasubOpen"),
+    description: "mobile.settings.voice.models.description.lomasubOpen",
+    badge: null,
+    place: "phone",
+    speed: 3,
+    download: localModelOf("lomasub-open"),
+    grade: tiers([["A", ["th"]]]),
+  },
+  {
     id: "sense-voice",
     kind: "listen",
     name: (t) => t("mobile.settings.voice.recognition.senseVoice"),

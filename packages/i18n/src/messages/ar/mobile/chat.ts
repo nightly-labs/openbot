@@ -788,6 +788,7 @@ export const messages = {
   "mobile.chat.queue.cancelUpload": "إلغاء الرفع في قائمة الانتظار",
   "mobile.chat.queue.waitingTitle": "في انتظار الوكيل",
   "mobile.chat.queue.repliesTitle": "في انتظار الردود",
+  "mobile.chat.queue.repliesEnded": "انتهت الطلبات",
   "mobile.chat.queue.providerRestart": "في انتظار إعادة تشغيل {provider}",
   "mobile.chat.queue.signIn": "في انتظار تسجيل الدخول إلى {provider}",
   "mobile.chat.queue.usageLimit": "تم بلوغ حد الاستخدام",

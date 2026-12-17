@@ -125,6 +125,7 @@ import {
 import { AGENT_THREAD_FILES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-files-v1";
 import { AGENT_THREAD_PAGES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-pages-v1";
 import { AGENT_THREAD_READS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-reads-v1";
+import { AGENT_THREAD_REPLIES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-replies-v1";
 import { AGENT_THREAD_UNREAD_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-unread-v1";
 import { AGENT_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-threads-v1";
 import { AGENT_UPDATE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-update-v1";
@@ -891,6 +892,7 @@ export function createHostRequestChecks(capabilities: ServerCapabilities): HostR
     canReadThreadUnread: (serverId) =>
       has(serverId, AGENT_THREAD_READS_CAPABILITY) && has(serverId, AGENT_THREAD_UNREAD_CAPABILITY),
     canAttachThreadFiles: (serverId) => has(serverId, AGENT_THREAD_FILES_CAPABILITY),
+    canReplyInThreads: (serverId) => has(serverId, AGENT_THREAD_REPLIES_CAPABILITY),
     canPinMessages: (serverId) => has(serverId, MESSAGE_PINS_CAPABILITY),
     canAskSideQuestion: (serverId) => has(serverId, SIDE_QUESTION_CAPABILITY),
     canBranchThreads: (serverId) => has(serverId, AGENT_THREAD_BRANCHES_CAPABILITY),
@@ -1027,10 +1029,15 @@ export function createHostRequestActions({
     capabilityApi(serverId, AGENT_QUEUE_TASK_CAPABILITY, "mobile.server.threads.unsupported");
   const threadsApi = (serverId: string) =>
     capabilityApi(serverId, AGENT_THREADS_CAPABILITY, "mobile.chat.threads.unsupported");
-  const threadMessageApi = (serverId: string, attachmentDraftIds: readonly string[] | undefined) =>
-    attachmentDraftIds?.length
-      ? capabilityApi(serverId, AGENT_THREAD_FILES_CAPABILITY, "mobile.chat.threads.filesUnsupported")
-      : tasksApi(serverId);
+  const threadMessageApi = (
+    serverId: string,
+    { attachmentDraftIds, replyToMessageId }: { attachmentDraftIds?: readonly string[]; replyToMessageId?: string },
+  ) =>
+    replyToMessageId
+      ? capabilityApi(serverId, AGENT_THREAD_REPLIES_CAPABILITY, "mobile.chat.threads.unsupported")
+      : attachmentDraftIds?.length
+        ? capabilityApi(serverId, AGENT_THREAD_FILES_CAPABILITY, "mobile.chat.threads.filesUnsupported")
+        : tasksApi(serverId);
   const threadReadsApi = (serverId: string) =>
     capabilityApi(serverId, AGENT_THREAD_READS_CAPABILITY, "mobile.chat.threads.unsupported");
   const messagePinsApi = (serverId: string) =>
@@ -1730,12 +1737,11 @@ export function createHostRequestActions({
           input,
         ),
       ),
-    startAgentTask: async (input, serverId) =>
-      runTeamRequest(startAgentTask(threadMessageApi(serverId, input.attachmentDraftIds), input)),
+    startAgentTask: async (input, serverId) => runTeamRequest(startAgentTask(threadMessageApi(serverId, input), input)),
     runQueuedMessageAsTask: async (input, serverId) =>
       runTeamRequest(runQueuedMessageAsAgentTask(queueTaskApi(serverId), input)),
     sendAgentTaskMessage: async (input, serverId) =>
-      runTeamRequest(sendAgentTaskMessage(threadMessageApi(serverId, input.attachmentDraftIds), input)),
+      runTeamRequest(sendAgentTaskMessage(threadMessageApi(serverId, input), input)),
     controlAgentTask: async (action, input, serverId) =>
       runTeamRequest(agentTaskControl(tasksApi(serverId), action, input)),
     renameAgentThread: async (input, serverId) => runTeamRequest(renameAgentThread(threadsApi(serverId), input)),

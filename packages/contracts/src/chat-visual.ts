@@ -187,6 +187,7 @@ export interface ChatVisualKey {
   ctrlKey: boolean;
   shiftKey: boolean;
   altKey: boolean;
+  modifierAltGraph?: boolean;
 }
 
 export interface ChatVisualRect {
@@ -291,11 +292,15 @@ export function parseChatVisualMessage(data: unknown): ChatVisualMessage | null 
       return src && isBoundedString(name, CHAT_VISUAL_TITLE_LIMIT) ? { type: "open-image", src, name } : null;
     }
     case CHAT_VISUAL_KEY_DOWN: {
-      const { key, code, metaKey, ctrlKey, shiftKey, altKey } = params;
+      const { key, code, metaKey, ctrlKey, shiftKey, altKey, modifierAltGraph } = params;
       if (!isBoundedString(key, KEY_LIMIT) || !key || !isBoundedString(code, KEY_LIMIT)) return null;
       if (!isBoolean(metaKey) || !isBoolean(ctrlKey) || !isBoolean(shiftKey) || !isBoolean(altKey)) return null;
+      if (modifierAltGraph !== undefined && !isBoolean(modifierAltGraph)) return null;
       if (!metaKey && !ctrlKey && key !== "Escape") return null;
-      return { type: "key", key: { key, code, metaKey, ctrlKey, shiftKey, altKey } };
+      return {
+        type: "key",
+        key: { key, code, metaKey, ctrlKey, shiftKey, altKey, modifierAltGraph: modifierAltGraph === true },
+      };
     }
     case CHAT_VISUAL_FOCUSED:
       return { type: "focused" };
@@ -440,7 +445,7 @@ addEventListener("load",report);
 addEventListener("focus",(event)=>{if(event.isTrusted)send({method:"${CHAT_VISUAL_FOCUSED}",params:{}});});
 const fields=new Set(["INPUT","TEXTAREA","SELECT"]);
 addEventListener("keydown",(event)=>{
-if(!event.isTrusted||event.isComposing)return;
+if(!event.isTrusted||event.isComposing||event.keyCode===229||event.key==="Process"||event.repeat)return;
 const escape=event.key==="Escape"&&displayMode==="fullscreen";
 if(!escape&&!event.metaKey&&!event.ctrlKey)return;
 const target=event.composedPath()[0];
@@ -448,7 +453,7 @@ if(!escape&&target instanceof Element&&(fields.has(target.tagName)||target.isCon
 const late=(next)=>{
 removeEventListener("keydown",late);
 if(next!==event||event.defaultPrevented)return;
-send({method:"${CHAT_VISUAL_KEY_DOWN}",params:{key:event.key,code:event.code,metaKey:event.metaKey,ctrlKey:event.ctrlKey,shiftKey:event.shiftKey,altKey:event.altKey}});
+send({method:"${CHAT_VISUAL_KEY_DOWN}",params:{key:event.key,code:event.code,metaKey:event.metaKey,ctrlKey:event.ctrlKey,shiftKey:event.shiftKey,altKey:event.altKey,modifierAltGraph:event.getModifierState("AltGraph")}});
 };
 addEventListener("keydown",late);
 setTimeout(()=>removeEventListener("keydown",late));

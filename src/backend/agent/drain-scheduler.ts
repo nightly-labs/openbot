@@ -43,6 +43,7 @@ import {
   combinedPromptInput,
   deliveryPromptInput,
   type OpenThreadNote,
+  readPastedTexts,
   restartedResultInput,
   restatedContinuationInput,
   type ShownReport,
@@ -1042,6 +1043,7 @@ export class DrainScheduler {
       }
       deliveryStart.session = this.#threads.takeSessionStart(threadId);
       this.#startRetry.forget(delivery.id);
+      const pastedTexts = yield* readPastedTexts(batch);
       const snapshot = this.#conversation.ensureSnapshot(agent.id, threadId);
       if (snapshot.activeTurnId) {
         for (const item of batch) yield* this.#mailbox.restoreQueued(item.delivery.id).pipe(toDeliveryStartFailed);
@@ -1121,6 +1123,7 @@ export class DrainScheduler {
               sender: this.#mailbox.senderMember(item.delivery.messageId),
               closedQuestions: this.#hooks.closedQuestions(item.delivery.id),
               externalChat: this.#messaging?.ownsDelivery(item.delivery.id) === true,
+              pastedTexts,
               ...(executionText === undefined ? {} : { executionText }),
             });
           }),

@@ -916,8 +916,11 @@ export const messages = {
   "settings.voice.model.qwen.description": "速度較慢，支援 30 種語言，也支援中英混說。可自動識別語言。",
   "settings.voice.model.senseVoice.description": "速度快，支援中文、粵語、日語、韓語和英語。",
   "settings.voice.model.zipformerThai.description": "速度快，僅支援泰語。下載檔案小。",
+  "settings.voice.model.lomasubOpen.description": "錯誤比 Zipformer Thai 更少，僅支援泰語。速度較慢。",
   "settings.voice.language.findsItself": "此模型會自動識別語言。若需指定語言，請使用 Whisper、Cohere 或 ElevenLabs。",
   "settings.voice.language.thaiOnly": "Zipformer Thai 只能識別泰語。要指定語言，請使用 Whisper、Cohere 或 ElevenLabs。",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open 只能識別泰語。要指定語言，請使用 Whisper、Cohere 或 ElevenLabs。",
   "settings.voice.languages.title": "首選語言",
   "settings.voice.languages.description": "最擅長這些語言的模型會作為推薦，顯示在最前面。",
   "settings.voice.languages.edit": "編輯首選語言",

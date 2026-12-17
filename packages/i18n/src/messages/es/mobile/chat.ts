@@ -657,6 +657,7 @@ export const messages = {
   "mobile.chat.queue.cancelUpload": "Cancelar subida en cola",
   "mobile.chat.queue.waitingTitle": "Esperando al agente",
   "mobile.chat.queue.repliesTitle": "Esperando respuestas",
+  "mobile.chat.queue.repliesEnded": "Solicitudes terminadas",
   "mobile.chat.queue.providerRestart": "Esperando a que {provider} se reinicie",
   "mobile.chat.queue.signIn": "Esperando el inicio de sesión en {provider}",
   "mobile.chat.queue.usageLimit": "Límite de uso alcanzado",

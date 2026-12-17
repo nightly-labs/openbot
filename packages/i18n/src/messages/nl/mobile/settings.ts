@@ -534,9 +534,11 @@ export const messages = {
   "mobile.settings.voice.models.description.parakeetUltra":
     "Minder fouten dan Parakeet v3, in dezelfde 25 Europese talen.",
   "mobile.settings.voice.models.description.zipformerThai": "Alleen Thai. Klein en snel.",
+  "mobile.settings.voice.models.description.lomasubOpen": "Alleen Thai. Minder fouten dan Zipformer Thai.",
   "mobile.settings.voice.models.description.senseVoice": "Chinees, Kantonees, Japans, Koreaans en Engels. Snel.",
   "mobile.settings.voice.recognition.parakeetUltra": "Parakeet Ultra",
   "mobile.settings.voice.recognition.zipformerThai": "Zipformer Thai",
+  "mobile.settings.voice.recognition.lomasubOpen": "Lomasub-open",
   "mobile.settings.voice.recognition.senseVoice": "SenseVoice Small",
   "mobile.settings.voice.models.description.scribe": "Meer dan 90 talen. Stuurt je spraak naar ElevenLabs.",
   "mobile.settings.voice.models.description.serverListen": "Draait op je eigen spraakserver, zoals Whisper.",

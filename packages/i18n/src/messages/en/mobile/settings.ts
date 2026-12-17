@@ -682,9 +682,11 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.voice.models.description.parakeetUltra":
     "Fewer errors than Parakeet v3, in the same 25 European languages.",
   "mobile.settings.voice.models.description.zipformerThai": "Thai only. Small and fast.",
+  "mobile.settings.voice.models.description.lomasubOpen": "Thai only. Fewer errors than Zipformer Thai.",
   "mobile.settings.voice.models.description.senseVoice": "Chinese, Cantonese, Japanese, Korean and English. Fast.",
   "mobile.settings.voice.recognition.parakeetUltra": "Parakeet Ultra",
   "mobile.settings.voice.recognition.zipformerThai": "Zipformer Thai",
+  "mobile.settings.voice.recognition.lomasubOpen": "Lomasub-open",
   "mobile.settings.voice.recognition.senseVoice": "SenseVoice Small",
   "mobile.settings.voice.models.description.scribe": "More than 90 languages. Sends your speech to ElevenLabs.",
   "mobile.settings.voice.models.description.serverListen": "Runs on your own voice server, such as Whisper.",

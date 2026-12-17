@@ -628,6 +628,7 @@ export const messages = {
   "mobile.chat.queue.cancelUpload": "取消排队的上传",
   "mobile.chat.queue.waitingTitle": "正在等待智能体",
   "mobile.chat.queue.repliesTitle": "正在等待回复",
+  "mobile.chat.queue.repliesEnded": "请求已结束",
   "mobile.chat.queue.providerRestart": "等待 {provider} 重启",
   "mobile.chat.queue.signIn": "正在等待登录 {provider}",
   "mobile.chat.queue.usageLimit": "已达用量上限",

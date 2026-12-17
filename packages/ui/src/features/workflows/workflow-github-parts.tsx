@@ -42,7 +42,7 @@ import {
   OctagonX,
   Repeat2,
   RotateCcw,
-  Square,
+  Stop,
   Tag,
   TriangleAlert,
   UserCheck,
@@ -593,7 +593,7 @@ function useGitHubHistory(github: () => WorkflowGitHubCanvas | undefined) {
         };
       case "stopped":
         return {
-          icon: () => <Square aria-hidden="true" />,
+          icon: () => <Stop aria-hidden="true" />,
           text: t("workflow.github.history.stopped", { run: runName(run.number) }),
         };
       default:

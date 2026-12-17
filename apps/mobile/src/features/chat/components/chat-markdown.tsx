@@ -63,7 +63,6 @@ import {
 import { Blocks, Check, Copy, FileText, Globe, Maximize2, Sparkles } from "@/shared/ui/icons";
 import type { BubbleTone } from "../model/bubble-tone";
 import { chatChartSource, chatChartTable, chatChartTableTokens, closedChatChart } from "../model/chat-chart-table";
-import { withLooseTables } from "../model/chat-loose-tables";
 import {
   parseFinishedChatMarkdown,
   parseInlineChatMarkdown,
@@ -1318,8 +1317,7 @@ const MarkdownBlock = memo(function MarkdownBlock({
 const NO_AGENTS: readonly MobileAgent[] = [];
 
 function parseChatBody(body: string, finished: boolean, looseTables: boolean): Token[] {
-  const tokens = finished ? parseFinishedChatMarkdown(body) : parseStreamingChatMarkdown(body);
-  return looseTables ? withLooseTables(tokens) : tokens;
+  return finished ? parseFinishedChatMarkdown(body, looseTables) : parseStreamingChatMarkdown(body, looseTables);
 }
 
 export function chatMarkdownHasTable(body: string, finished: boolean, looseTables = false): boolean {

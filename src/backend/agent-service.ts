@@ -908,6 +908,20 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         emitError: (code, error) => this.#emitError(code, error),
         refreshAllAgentRuntimes: (timing) => this.#threads.refreshAllAgentRuntimes(timing),
         googleAppsStopped: (agentId, stop) => this.#tools.postGoogleAppsStop(agentId, stop),
+        mcpApproval: (agentId, prompt, signal) => {
+          const turn = this.#turn.turnForMcpTool(agentId, prompt.tool, prompt.origin);
+          return turn
+            ? this.#attention.awaitMcpApproval(
+                {
+                  ...turn,
+                  serverName: prompt.serverName,
+                  message: prompt.message,
+                  requestedSchema: prompt.requestedSchema,
+                },
+                signal,
+              )
+            : Effect.succeed(null);
+        },
       },
     });
     this.#mediaCatalog = new WorkflowMediaCatalogCache({
@@ -2321,6 +2335,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         this.#providers.otherCodexAccounts(
           this.#liveVoiceAccountId(this.#store.get(agentId)) ?? DEFAULT_PROVIDER_ACCOUNT_ID,
         ),
+      signInRequired: () => this.#providers.signInRequired("codex"),
     });
     this.#geminiLive = new GeminiLiveVoice({
       agent: (agentId) => {
@@ -6952,13 +6967,56 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     );
   });
 
-  signOutProvider(provider: AgentProvider): Effect.Effect<AgentStatus, AgentLifecycleFailed> {
-    return this.#providers
+  readonly signOutProvider = Effect.fn("AgentService.signOutProvider")(function* (
+    this: AgentService,
+    provider: AgentProvider,
+  ) {
+    const status = yield* this.#providers
       .signOutProvider(provider)
       .pipe(
         Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "signOutProvider", cause: failure.cause })),
       );
+    if (!this.#providers.ownSignedOut(provider)) return status;
+    yield* this.#moveAgentsOffOwnSignIn(provider);
+    return this.getStatus();
+  }).bind(this);
+
+  #readyAddedAccount(provider: AgentProvider): string | undefined {
+    return this.getStatus()
+      .providers?.find((row) => row.id === provider)
+      ?.accounts?.find(
+        (account) => account.id !== DEFAULT_PROVIDER_ACCOUNT_ID && this.#providers.accountReady(provider, account.id),
+      )?.id;
   }
+
+  readonly #moveAgentsOffOwnSignIn = Effect.fn("AgentService.moveAgentsOffOwnSignIn")(function* (
+    this: AgentService,
+    provider: AgentProvider,
+  ) {
+    const target = this.#readyAddedAccount(provider);
+    const agents = this.#store
+      .list()
+      .filter((agent) => providerForAgent(agent) === provider && agentProviderAccount(agent) === null);
+    for (const agent of agents) {
+      const backup = target ? undefined : this.#readyBackup(agent);
+      const move = target
+        ? { agentId: agent.id, providerAccountId: target, ...this.#modelForAccount({ ...agent, provider }, target) }
+        : backup
+          ? this.#moveInput(agent.id, backup, backupEffort(agent, backup))
+          : null;
+      if (!move) continue;
+      yield* this.#applyAgentUpdate(move).pipe(
+        Effect.catch((failure) =>
+          Effect.sync(() =>
+            logger.warn("An agent did not move off a disconnected provider sign-in.", {
+              agentId: agent.id,
+              error: failure.cause,
+            }),
+          ),
+        ),
+      );
+    }
+  });
 
   signInProviderOnHost(
     provider: AgentProvider,

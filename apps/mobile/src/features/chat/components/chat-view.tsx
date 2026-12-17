@@ -151,6 +151,7 @@ export interface ChatViewProps {
   conversation?: { messages: readonly ConversationMessage[]; activeTurnId: string | null } | null;
   liveChannel?: LiveChannel | null;
   stopTurn?: (turnId: string) => Promise<void>;
+  stopWork?: { stop: () => void; stopping: boolean } | null;
   branchPoints?: ReadonlySet<string>;
   onBranch?: (messageId: string) => Promise<void>;
   deleteMessage?: (messageId: string) => Promise<void>;
@@ -266,6 +267,7 @@ export function ChatView({
   conversation = null,
   liveChannel = null,
   stopTurn,
+  stopWork = null,
   branchPoints,
   onBranch,
   deleteMessage,
@@ -1563,11 +1565,11 @@ export function ChatView({
                     raised={raised}
                     onChangeDraft={setDraft}
                     onSend={send}
-                    onStop={requestStop}
+                    onStop={stopWork ? stopWork.stop : requestStop}
                     keyboardProgress={motion.keyboardProgress}
                     menuOpen={attachments.menuOpen}
                     menuProgress={menuProgress}
-                    stopping={stopping}
+                    stopping={stopWork ? stopWork.stopping : stopping}
                     voice={composerVoice}
                     dictation={composerDictation}
                     voiceAccent={target.kind === "agent" ? accent : undefined}

@@ -1010,10 +1010,13 @@ export const messages = {
     "Wolniejszy. 30 języków, także chiński mieszany z angielskim. Sam rozpoznaje język mowy.",
   "settings.voice.model.senseVoice.description": "Szybki. Chiński, kantoński, japoński, koreański i angielski.",
   "settings.voice.model.zipformerThai.description": "Szybki. Tylko tajski. Mały plik do pobrania.",
+  "settings.voice.model.lomasubOpen.description": "Mniej błędów niż Zipformer Thai. Tylko tajski. Wolniejszy.",
   "settings.voice.language.findsItself":
     "Ten model sam rozpoznaje język mowy. Aby ustawić język, użyj Whisper, Cohere lub ElevenLabs.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai rozpoznaje tylko tajski. Aby ustawić język, użyj Whisper, Cohere lub ElevenLabs.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open rozpoznaje tylko tajski. Aby ustawić język, użyj Whisper, Cohere lub ElevenLabs.",
   "settings.voice.languages.title": "Preferowane języki",
   "settings.voice.languages.description": "Modele, które dobrze znają te języki, są na górze, jako sugerowane.",
   "settings.voice.languages.edit": "Edytuj preferowane języki",
