@@ -1850,7 +1850,7 @@ provider added after v8 needs no new protocol version. The `providers-v8` routes
 The host hides a provider from a peer below v8 when that protocol's frozen list does not have it
 (`FROZEN_PROVIDERS` in `src/main/team-api/provider-visibility.ts`). So a new provider is hidden
 from old peers with no change there. Do not edit those lists. A key-only provider
-(`KEY_ONLY_PROVIDERS`, now Inception, DeepSeek and OpenRouter) is not in any frozen list, so a v8
+(`KEY_ONLY_PROVIDERS`, now Inception, DeepSeek, OpenRouter and TrustedRouter) is not in any frozen list, so a v8
 peer is the first to see it. The `providers-v8` key routes read, set and clear its key. A key set
 there starts the host's Pi download when Pi cannot start, and does not wait for it. Until Pi is
 ready no process uses the key, so the route saves only the key; the provider is checked again when Pi
@@ -2454,6 +2454,18 @@ OpenRouter key extension reads that file in `before_provider_request` for each r
 `service_tier`, also for compaction and subagent requests of that thread. Pi 1.10.0 has no tier
 support of its own. `scripts/openrouter-speed-e2e.ts` checks the list, the picker fields and the
 request body with a fake Pi and a fake endpoint list (`.openbot-build/openrouter-speed-e2e/`).
+
+## TrustedRouter
+
+TrustedRouter works as Inception does: a key-only provider on Pi's managed CLI, with no built-in Pi
+provider. The key is stored as the `trustedrouter` API key. `pi-key-providers.ts` writes a key-free
+extension that calls `pi.registerProvider("trustedrouter", …)` with `https://api.trustedrouter.com/v1`,
+the OpenAI chat completions API, and TrustedRouter's routes that take tool calls (`auto`, `efficient`,
+`fast`, `professional`, `advanced`, `frontier`, `zdr` and `e2e`). Model ids keep TrustedRouter's
+`trustedrouter/<route>` form, and the default is `trustedrouter/auto`. Each route picks the upstream
+model per request, so the extension sets no price and OpenBot reports no usage. There is no catalog to
+refresh (`PI_CATALOG_KEY_VARIABLES` is `null`). TrustedRouter is in no frozen protocol list, so peers
+below v8 do not see it.
 
 ## Muse
 

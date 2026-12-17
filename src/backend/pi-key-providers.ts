@@ -157,6 +157,31 @@ export default function (pi) {${readKey("openrouter")}
 }
 `,
   },
+  trustedrouter: {
+    source: `${KEY_FILE_READER}
+export default function (pi) {${readKey("trustedrouter")}
+  const cost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+  const model = (route, name, contextWindow) => ({
+    id: "trustedrouter/" + route, name, reasoning: false, input: ["text"], contextWindow, maxTokens: 32768, cost,
+  });
+  pi.registerProvider("trustedrouter", {
+    baseUrl: "https://api.trustedrouter.com/v1",
+    api: "openai-completions",
+    apiKey,
+    models: [
+      model("auto", "Auto", 1048576),
+      model("efficient", "Efficient", 1050000),
+      model("fast", "Fast", 131072),
+      model("professional", "Professional", 1048576),
+      model("advanced", "Advanced", 1050000),
+      model("frontier", "Frontier", 1050000),
+      model("zdr", "ZDR", 1048576),
+      model("e2e", "E2E", 1048576),
+    ],
+  });
+}
+`,
+  },
 } as const satisfies Record<KeyOnlyProviderId, { source: string }>;
 
 const ownFolders = new Set<string>();

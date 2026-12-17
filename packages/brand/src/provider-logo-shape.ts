@@ -92,6 +92,7 @@ export type ProviderLogoVariant =
   | "inception"
   | "deepseek"
   | "openrouter"
+  | "trustedrouter"
   | "hermes"
   | "sunra"
   | "higgsfield"
@@ -156,6 +157,7 @@ export function providerLogoShape(provider: ProviderLogoVariant): ProviderLogoSh
       return { viewBox: GRID_24, paths: [{ d: MUSE_PATH }] };
     case "inception":
       return { viewBox: GRID_24, paths: [{ d: INCEPTION_PATH, evenOdd: true }] };
+    case "trustedrouter":
     case "acp":
       return { viewBox: GRID_24, paths: [{ d: ACP_PROMPT_PATH }, { d: ACP_CURSOR_PATH }] };
     case "unknown":

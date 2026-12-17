@@ -720,6 +720,7 @@ export const messages = {
   "error.provider.openrouterCreditLimit":
     "OpenRouter odrzucił to żądanie. W OpenRouter sprawdź limit klucza API w sekcji Keys i saldo w sekcji Credits. Możesz też wypróbować tańszy model.",
   "error.provider.openrouterSignIn": "Dodaj klucz API OpenRouter, aby kontynuować.",
+  "error.provider.trustedrouterSignIn": "Dodaj klucz API TrustedRouter, aby kontynuować.",
   "error.provider.terminalLoginFailed":
     "Nie można otworzyć terminala logowania. Otwórz CLI dostawcy na tym hoście, zaloguj się tam, a potem odśwież dostawców.",
   "error.provider.nativeArchiveInvalid": "Pobrany plik dostawcy nie zawiera prawidłowej instalacji.",

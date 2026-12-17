@@ -720,6 +720,7 @@ export const messages = {
   "error.provider.openrouterCreditLimit":
     "OpenRouter отклонил этот запрос. В OpenRouter проверьте лимит ключа API в разделе Keys и баланс в разделе Credits. Можно также попробовать более дешёвую модель.",
   "error.provider.openrouterSignIn": "Добавьте ключ API OpenRouter, чтобы продолжить.",
+  "error.provider.trustedrouterSignIn": "Добавьте ключ API TrustedRouter, чтобы продолжить.",
   "error.provider.terminalLoginFailed":
     "Не удалось открыть терминал для входа. Откройте CLI провайдера на этом хосте, войдите там, затем обновите список провайдеров.",
   "error.provider.nativeArchiveInvalid": "Загруженный файл провайдера не содержит корректной установки.",

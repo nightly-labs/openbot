@@ -649,6 +649,7 @@ export const messages = {
   "error.provider.openrouterCreditLimit":
     "OpenRouter ปฏิเสธคำขอนี้ ใน OpenRouter ให้ตรวจสอบวงเงินของคีย์ API ในส่วน Keys และยอดคงเหลือในส่วน Credits หรือลองใช้โมเดลที่ราคาถูกกว่า",
   "error.provider.openrouterSignIn": "เพิ่ม OpenRouter API key เพื่อดำเนินการต่อ",
+  "error.provider.trustedrouterSignIn": "เพิ่ม TrustedRouter API key เพื่อดำเนินการต่อ",
   "error.provider.terminalLoginFailed":
     "เปิดเทอร์มินัลลงชื่อเข้าใช้ไม่ได้ เปิด CLI ของผู้ให้บริการบนโฮสต์นี้แล้วลงชื่อเข้าใช้ที่นั่น จากนั้นรีเฟรชผู้ให้บริการ",
   "error.provider.nativeArchiveInvalid": "ไฟล์ดาวน์โหลดของผู้ให้บริการไม่มีการติดตั้งที่ถูกต้อง",
