@@ -41,6 +41,8 @@ export const messages = {
   "mobile.chat.compaction.cacheExpiryCompleted": "プロンプトキャッシュの期限切れ前にコンテキストを圧縮しました",
   "mobile.chat.compaction.tokens": "{before} → {after} トークン",
   "mobile.chat.compaction.continues": "キュー内のメッセージは続行されます。",
+  "mobile.chat.compaction.stop": "停止",
+  "mobile.chat.compaction.stopFailed": "圧縮を停止できませんでした。",
   "mobile.chat.skill.created": "スキルを作成しました",
   "mobile.chat.skill.revised": "スキルを改訂しました",
   "mobile.chat.skill.installed": "スキルをインストールしました",

@@ -188,6 +188,8 @@ export const messages = {
   "composer.context.lastCompaction": "上次壓縮：{before} → {after} 個詞元",
   "composer.context.newChatHint": "新任務請開啟新聊天。助手會重新開始，而不是從摘要繼續。",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
+  "composer.compaction.stop": "停止",
+  "composer.compaction.stopFailed": "無法停止壓縮。",
   "composer.newChat.action": "新聊天",
   "composer.context.compact": "馬上壓縮",
   "composer.context.compactFailed": "無法壓縮上下文。請重試。",

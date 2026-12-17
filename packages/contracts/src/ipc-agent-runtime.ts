@@ -174,6 +174,7 @@ export interface AgentContextState {
     afterTokens?: number;
     expectedMs?: number;
     reason?: AgentContextCompactionReason;
+    stoppable?: boolean;
   } | null;
 }
 
@@ -215,7 +216,8 @@ function isAgentContextState(value: unknown): value is AgentContextState {
         (compaction.beforeTokens === undefined || isContextCount(compaction.beforeTokens)) &&
         (compaction.afterTokens === undefined || isContextCount(compaction.afterTokens)) &&
         (compaction.expectedMs === undefined || isContextCount(compaction.expectedMs)) &&
-        (compaction.reason === undefined || isOneOf(AGENT_CONTEXT_COMPACTION_REASONS, compaction.reason))))
+        (compaction.reason === undefined || isOneOf(AGENT_CONTEXT_COMPACTION_REASONS, compaction.reason)) &&
+        (compaction.stoppable === undefined || isBoolean(compaction.stoppable))))
   );
 }
 

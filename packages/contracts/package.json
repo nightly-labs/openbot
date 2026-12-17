@@ -254,6 +254,7 @@
     "./team-protocol/agent-publish-v1": "./src/team-protocol/agent-publish-v1.ts",
     "./team-protocol/agent-update-v1": "./src/team-protocol/agent-update-v1.ts",
     "./team-protocol/context-compact-v1": "./src/team-protocol/context-compact-v1.ts",
+    "./team-protocol/context-compaction-stop-v1": "./src/team-protocol/context-compaction-stop-v1.ts",
     "./team-protocol/agent-instructions-v1": "./src/team-protocol/agent-instructions-v1.ts",
     "./team-protocol/context-reset-v1": "./src/team-protocol/context-reset-v1.ts",
     "./team-protocol/events-v1": "./src/team-protocol/events-v1.ts",

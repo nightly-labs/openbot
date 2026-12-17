@@ -33,6 +33,8 @@ export const messages = {
   "mobile.chat.compaction.cacheExpiryCompleted": "Context gecomprimeerd voordat de promptcache verliep",
   "mobile.chat.compaction.tokens": "{before} → {after} tokens",
   "mobile.chat.compaction.continues": "Berichten in de wachtrij gaan door.",
+  "mobile.chat.compaction.stop": "Stoppen",
+  "mobile.chat.compaction.stopFailed": "Kan het comprimeren niet stoppen.",
   "mobile.chat.skill.created": "Vaardigheid gemaakt",
   "mobile.chat.skill.revised": "Vaardigheid herzien",
   "mobile.chat.skill.installed": "Vaardigheid geïnstalleerd",

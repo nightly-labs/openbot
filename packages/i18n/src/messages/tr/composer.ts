@@ -207,6 +207,8 @@ export const messages = {
   "composer.context.newChatHint":
     "Yeni bir görev için yeni bir sohbet başlatın. Ajan böylece bir özetten değil, baştan başlar.",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
+  "composer.compaction.stop": "Durdur",
+  "composer.compaction.stopFailed": "Sıkıştırma durdurulamadı.",
   "composer.newChat.action": "Yeni sohbet",
   "composer.context.compact": "Şimdi sıkıştır",
   "composer.context.compactFailed": "Bağlam sıkıştırılamadı. Tekrar deneyin.",

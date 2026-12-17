@@ -24,6 +24,7 @@ export interface TurnsPort {
     | "respondToPrompt"
     | "setCreditsAskMuted"
     | "steerQueuedMessage"
+    | "stopContextCompaction"
     | "updateQueuedMessage"
   >;
 }

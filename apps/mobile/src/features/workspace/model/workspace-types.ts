@@ -851,6 +851,8 @@ export interface MobileWorkspaceContextValue {
   stopLiveVoice: (sessionId: string, serverId: string) => Promise<void>;
   canCompactContext: (serverId: string) => boolean;
   compactContext: (agentId: string, serverId: string, taskId?: string) => Promise<void>;
+  canStopContextCompaction: (serverId: string) => boolean;
+  stopContextCompaction: (agentId: string, compactionId: string, serverId: string) => Promise<void>;
   canDeleteChatHistory: (serverId: string) => boolean;
   deleteAgentHistory: (agentId: string, serverId: string) => Promise<void>;
   canManageSharedTables: (serverId: string) => boolean;
@@ -1031,6 +1033,7 @@ export type MobileWorkspaceCapabilityCheck =
   | "attachmentSupport"
   | "canStartNewChat"
   | "canCompactContext"
+  | "canStopContextCompaction"
   | "canDeleteChatHistory"
   | "canChooseNewAgentModel"
   | "canInstallAgentTemplate"

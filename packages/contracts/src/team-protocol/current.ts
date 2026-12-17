@@ -126,6 +126,7 @@ import { CONDITIONAL_READ_CAPABILITY, SYNC_ONLY_RELOAD_CAPABILITY } from "./cond
 import { CONNECTORS_CAPABILITY } from "./connectors-v1";
 import { CONTEXT_COMPACT_CAPABILITY } from "./context-compact-v1";
 import { CONTEXT_COMPACTION_SIZES_CAPABILITY } from "./context-compaction-sizes-v1";
+import { CONTEXT_COMPACTION_STOP_CAPABILITY } from "./context-compaction-stop-v1";
 import { CONTEXT_RESET_CAPABILITY } from "./context-reset-v1";
 import { TEAM_CONTEXT_USAGE_CAPABILITY } from "./context-usage-v1";
 import { CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY } from "./conversation-delta-item-type-v1";
@@ -1138,6 +1139,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY, V10],
   [NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY, V10],
   [FOLLOW_UPS_CAPABILITY, V10],
+  [CONTEXT_COMPACTION_STOP_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

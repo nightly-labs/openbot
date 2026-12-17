@@ -200,6 +200,8 @@ export const messages = defineMessages("composer", {
   "composer.context.lastCompaction": "Last compaction: {before} → {after} tokens",
   "composer.context.newChatHint": "For a new task, start a new chat. The agent then starts clean, not from a summary.",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
+  "composer.compaction.stop": "Stop",
+  "composer.compaction.stopFailed": "Could not stop the compaction.",
   "composer.newChat.action": "New chat",
   "composer.context.compact": "Compact now",
   "composer.context.compactFailed": "Could not compact the context. Try again.",

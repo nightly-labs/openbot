@@ -162,6 +162,10 @@ import {
   CONTEXT_COMPACT_CAPABILITY,
   CONTEXT_COMPACT_ROUTES,
 } from "@openbot/contracts/team-protocol/context-compact-v1";
+import {
+  CONTEXT_COMPACTION_STOP_CAPABILITY,
+  CONTEXT_COMPACTION_STOP_ROUTE,
+} from "@openbot/contracts/team-protocol/context-compaction-stop-v1";
 import { CONTEXT_RESET_CAPABILITY, CONTEXT_RESET_ROUTES } from "@openbot/contracts/team-protocol/context-reset-v1";
 import {
   CONVERSATION_FILE_SEARCH_CAPABILITY,
@@ -351,6 +355,7 @@ import {
   parseSidebarFolderAction,
   parseStartAgentTask,
   parseSteerQueuedMessage,
+  parseStopContextCompaction,
   parseUpdateAgent,
   parseUpdateQueuedMessage,
   parseWithdrawFeedback,
@@ -2021,6 +2026,19 @@ export function agentIpcHandlers({
         local: (parsed) => runCauseEffect(service.compactTaskContext(parsed)),
         remote: ({ agentId, taskId }, serverId) =>
           remoteCompact(serverId, CONTEXT_COMPACT_ROUTES.compactTask, { agentId, taskId }),
+      }),
+      stopContextCompaction: scopedHandler(parseStopContextCompaction, {
+        local: (parsed) => runCauseEffect(service.stopContextCompaction(parsed)),
+        remote: async (parsed, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, CONTEXT_COMPACTION_STOP_CAPABILITY))
+            throw new Error(sourceText("error.team.contextCompactionStopUnsupported"));
+          await runCauseEffect(
+            remoteServers.request(serverId, CONTEXT_COMPACTION_STOP_ROUTE, acceptEmpty, {
+              method: "POST",
+              body: parsed,
+            }),
+          );
+        },
       }),
       respondToPrompt: scopedHandler(parsePromptResponse, {
         local: (parsed) => {

@@ -45,6 +45,8 @@ export const messages = {
   "mobile.chat.compaction.cacheExpiryCompleted": "Контекст сжат до истечения кэша промптов",
   "mobile.chat.compaction.tokens": "{before} → {after} токенов",
   "mobile.chat.compaction.continues": "Сообщения в очереди продолжат отправляться.",
+  "mobile.chat.compaction.stop": "Остановить",
+  "mobile.chat.compaction.stopFailed": "Не удалось остановить сжатие.",
   "mobile.chat.skill.created": "Навык создан",
   "mobile.chat.skill.revised": "Навык изменён",
   "mobile.chat.skill.installed": "Навык установлен",

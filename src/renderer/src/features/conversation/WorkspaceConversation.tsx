@@ -302,6 +302,14 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     return () => turnsPort().agent.compactContext(agent.id, server.id);
   });
 
+  const stopContextCompaction = createMemo(() => {
+    const agent = activeAgent();
+    const server = activeServer();
+    if (!agent || !server || !serverSupportsCapability(server, "context-compaction-stop-v1")) return undefined;
+    return (compactionId: string) =>
+      turnsPort().agent.stopContextCompaction({ agentId: agent.id, compactionId }, server.id);
+  });
+
   const compactTaskContext = createMemo(() => {
     const agent = activeAgent();
     const server = activeServer();
@@ -722,6 +730,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
         onDeleteAgentHistory={deleteActiveAgentHistory()}
         onDeleteAgent={deleteAgentAllowed() ? (agentId) => deleteAgent(agentId) : undefined}
         onCompactAgentContext={compactActiveAgentContext()}
+        onStopContextCompaction={stopContextCompaction()}
         onRespondToBrowserTakeover={(decision, options) => respondToBrowserTakeover(decision, openThreadId(), options)}
         onCancelQueuedMessage={cancelQueuedMessage}
         waits={activeWaits()}

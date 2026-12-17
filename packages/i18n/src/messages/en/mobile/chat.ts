@@ -40,6 +40,8 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.compaction.cacheExpiryCompleted": "Context compacted before the prompt cache expired",
   "mobile.chat.compaction.tokens": "{before} → {after} tokens",
   "mobile.chat.compaction.continues": "Queued messages continue.",
+  "mobile.chat.compaction.stop": "Stop",
+  "mobile.chat.compaction.stopFailed": "Could not stop the compaction.",
   "mobile.chat.skill.created": "Created skill",
   "mobile.chat.skill.revised": "Revised skill",
   "mobile.chat.skill.installed": "Installed skill",

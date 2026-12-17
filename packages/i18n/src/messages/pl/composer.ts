@@ -210,6 +210,8 @@ export const messages = {
   "composer.context.newChatHint":
     "Nowe zadanie zacznij w nowym czacie. Agent zacznie wtedy od nowa, a nie od podsumowania.",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
+  "composer.compaction.stop": "Zatrzymaj",
+  "composer.compaction.stopFailed": "Nie udało się zatrzymać kompaktowania.",
   "composer.newChat.action": "Nowy czat",
   "composer.context.compact": "Kompaktuj",
   "composer.context.compactFailed": "Nie udało się skompaktować kontekstu. Spróbuj ponownie.",

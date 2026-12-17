@@ -111,6 +111,7 @@ export const messages = {
   "error.team.agentUpdateUnsupported": "此連線不支援更新助手。",
   "error.team.contextResetUnsupported": "此連線不支援開始新對話。",
   "error.team.contextCompactUnsupported": "此連線不支援壓縮上下文。",
+  "error.team.contextCompactionStopUnsupported": "此連線不支援停止壓縮。",
   "error.team.messageDeleteUnsupported": "此連線不支援刪除訊息。",
   "error.team.workspaceDirectoryUnsupported": "此連線不支援顯示資料夾。",
   "error.team.conversationFileSearchUnsupported": "此連線不支援搜尋檔案。",

@@ -4037,6 +4037,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       },
       compactContext: async () => undefined,
       compactTaskContext: async () => undefined,
+      stopContextCompaction: async () => undefined,
       respondToPrompt: async (input: RespondToPromptInput) => {
         emit(promptResponseListeners, input);
       },

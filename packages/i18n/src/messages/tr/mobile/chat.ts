@@ -41,6 +41,8 @@ export const messages = {
   "mobile.chat.compaction.cacheExpiryCompleted": "İstem önbelleğinin süresi dolmadan bağlam sıkıştırıldı",
   "mobile.chat.compaction.tokens": "{before} → {after} token",
   "mobile.chat.compaction.continues": "Kuyruktaki mesajlar devam ediyor.",
+  "mobile.chat.compaction.stop": "Durdur",
+  "mobile.chat.compaction.stopFailed": "Sıkıştırma durdurulamadı.",
   "mobile.chat.skill.created": "Beceri oluşturuldu",
   "mobile.chat.skill.revised": "Beceri revize edildi",
   "mobile.chat.skill.installed": "Beceri yüklendi",

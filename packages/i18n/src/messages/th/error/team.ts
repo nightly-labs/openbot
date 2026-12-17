@@ -112,6 +112,7 @@ export const messages = {
   "error.team.agentUpdateUnsupported": "การเชื่อมต่อนี้ไม่รองรับการอัปเดตเอเจนต์",
   "error.team.contextResetUnsupported": "การเชื่อมต่อนี้ไม่รองรับการเริ่มแชทใหม่",
   "error.team.contextCompactUnsupported": "การเชื่อมต่อนี้ไม่รองรับการบีบอัดบริบท",
+  "error.team.contextCompactionStopUnsupported": "การเชื่อมต่อนี้ไม่รองรับการหยุดการบีบอัด",
   "error.team.messageDeleteUnsupported": "การเชื่อมต่อนี้ไม่รองรับการลบข้อความ",
   "error.team.workspaceDirectoryUnsupported": "การเชื่อมต่อนี้ไม่รองรับการแสดงโฟลเดอร์",
   "error.team.conversationFileSearchUnsupported": "การเชื่อมต่อนี้ไม่รองรับการค้นหาไฟล์",

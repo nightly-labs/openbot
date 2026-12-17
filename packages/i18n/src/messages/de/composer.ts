@@ -214,6 +214,8 @@ export const messages = {
   "composer.context.newChatHint":
     "Starte für eine neue Aufgabe einen neuen Chat. Der Agent beginnt dann frisch, nicht mit einer Zusammenfassung.",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
+  "composer.compaction.stop": "Stoppen",
+  "composer.compaction.stopFailed": "Die Komprimierung konnte nicht gestoppt werden.",
   "composer.newChat.action": "Neuer Chat",
   "composer.context.compact": "Jetzt komprimieren",
   "composer.context.compactFailed": "Der Kontext konnte nicht komprimiert werden. Versuche es erneut.",

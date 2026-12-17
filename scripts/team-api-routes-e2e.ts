@@ -368,6 +368,10 @@ import {
   ContextCompactRefusedError,
 } from "@openbot/contracts/team-protocol/context-compact-v1";
 import {
+  CONTEXT_COMPACTION_STOP_CAPABILITY,
+  CONTEXT_COMPACTION_STOP_ROUTE,
+} from "@openbot/contracts/team-protocol/context-compaction-stop-v1";
+import {
   CONTEXT_COMPACTION_SIZES_CAPABILITY,
   CONTEXT_COMPACTION_SIZES_CODECS,
   CONTEXT_COMPACTION_SIZES_ROUTES,
@@ -2435,6 +2439,7 @@ const fakeAgents: TeamApiAgents = {
       );
     return Effect.void;
   },
+  stopContextCompaction: (input) => Effect.sync(() => record("stopContextCompaction", input)),
   agentIdForRequest: (requestId) => (requestId === 7 ? "agent-ada" : undefined),
   attentionQueue: (agentIds) => {
     const shown = [...agentIds].sort();
@@ -10160,6 +10165,38 @@ try {
         errorIs(hidden, 404, sourceText("error.team.agentNotFound")) &&
         callsOf("compactAgentContext").length === 1,
       [summary(missing), summary(hidden)],
+    );
+  }
+
+  {
+    const stopCapabilities = [AGENT_HIDDEN_CAPABILITY, TEAM_QUEUE_EDIT_CAPABILITY, CONTEXT_COMPACTION_STOP_CAPABILITY];
+    const stops = () => callsOf("stopContextCompaction");
+    const stopBody = { agentId: "agent-ada", compactionId: "compaction-1" };
+    const unsupported = await call("POST", CONTEXT_COMPACTION_STOP_ROUTE, { token: bobToken, json: stopBody });
+    check(
+      "the compaction stop route without the capability gets 400 contextCompactionStopUnsupported, and stops nothing",
+      errorIs(unsupported, 400, sourceText("error.team.contextCompactionStopUnsupported")) && stops().length === 0,
+      summary(unsupported),
+    );
+    const stopped = await call("POST", CONTEXT_COMPACTION_STOP_ROUTE, {
+      token: bobToken,
+      json: stopBody,
+      capabilities: stopCapabilities,
+    });
+    check(
+      "a member stops the running compaction of an agent, with an empty answer",
+      stopped.status === 200 && isDeepStrictEqual(stopped.body, {}) && isDeepStrictEqual(stops(), [[stopBody]]),
+      summary(stopped),
+    );
+    const missing = await call("POST", CONTEXT_COMPACTION_STOP_ROUTE, {
+      token: bobToken,
+      json: { agentId: "agent-none", compactionId: "compaction-1" },
+      capabilities: stopCapabilities,
+    });
+    check(
+      "an unknown agent gets 404 and stops nothing",
+      errorIs(missing, 404, sourceText("error.team.agentNotFound")) && stops().length === 1,
+      summary(missing),
     );
   }
 

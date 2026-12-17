@@ -40,6 +40,8 @@ export const messages = {
   "mobile.chat.compaction.cacheExpiryCompleted": "프롬프트 캐시가 만료되기 전에 컨텍스트를 압축했어요",
   "mobile.chat.compaction.tokens": "{before} → {after} 토큰",
   "mobile.chat.compaction.continues": "대기 중인 메시지는 계속 처리돼요.",
+  "mobile.chat.compaction.stop": "중지",
+  "mobile.chat.compaction.stopFailed": "압축을 중지하지 못했어요.",
   "mobile.chat.skill.created": "스킬을 만듦",
   "mobile.chat.skill.revised": "스킬을 수정함",
   "mobile.chat.skill.installed": "스킬을 설치함",

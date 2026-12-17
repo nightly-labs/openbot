@@ -190,6 +190,8 @@ export const messages = {
   "composer.context.lastCompaction": "การบีบอัดครั้งล่าสุด: {before} → {after} โทเค็น",
   "composer.context.newChatHint": "สำหรับงานใหม่ ให้เริ่มแชทใหม่ เอเจนต์จะเริ่มต้นใหม่ ไม่ใช่จากบทสรุป",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
+  "composer.compaction.stop": "หยุด",
+  "composer.compaction.stopFailed": "หยุดการบีบอัดไม่ได้",
   "composer.newChat.action": "แชทใหม่",
   "composer.context.compact": "บีบอัดตอนนี้",
   "composer.context.compactFailed": "บีบอัดบริบทไม่สำเร็จ ลองอีกครั้ง",

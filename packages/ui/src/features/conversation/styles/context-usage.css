@@ -295,6 +295,12 @@
   align-self: center;
 }
 
+.context-compaction-notice .context-compaction-notice-stop {
+  min-height: 0;
+  margin-block: calc(-1 * var(--openbot-space-1));
+  align-self: center;
+}
+
 .context-compaction-notice-percent {
   flex: none;
   color: var(--notice-accent);

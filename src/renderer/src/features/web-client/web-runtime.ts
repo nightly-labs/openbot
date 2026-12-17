@@ -207,6 +207,10 @@ import {
   CONTEXT_COMPACT_ROUTES,
 } from "@openbot/contracts/team-protocol/context-compact-v1";
 import {
+  CONTEXT_COMPACTION_STOP_CAPABILITY,
+  CONTEXT_COMPACTION_STOP_ROUTE,
+} from "@openbot/contracts/team-protocol/context-compaction-stop-v1";
+import {
   CONVERSATION_FILE_SEARCH_CAPABILITY,
   CONVERSATION_FILE_SEARCH_PAGE_LIMIT,
   CONVERSATION_FILE_SEARCH_ROUTES,
@@ -480,6 +484,7 @@ export interface WebWorkspaceRuntime {
   syncedCrmCustomers?(): Promise<CrmCustomer[] | null>;
   deleteMessage?: (input: WebMessageDelete) => Promise<void>;
   compactContext?: (agentId: string, taskId?: string) => Promise<void>;
+  stopContextCompaction?: (agentId: string, compactionId: string) => Promise<void>;
   deleteHistory?: (input: WebHistoryDelete) => Promise<void>;
   clearChannelContext?: (channelId: string) => Promise<void>;
   compactChannelContext?: (channelId: string) => Promise<void>;
@@ -1764,6 +1769,11 @@ export function createWebWorkspaceRuntime(
         throw new Error(currentText().t("error.team.contextCompactUnsupported"));
       if (taskId === undefined) await request("POST", CONTEXT_COMPACT_ROUTES.compact, { agentId });
       else await request("POST", CONTEXT_COMPACT_ROUTES.compactTask, { agentId, taskId });
+    },
+    async stopContextCompaction(agentId, compactionId) {
+      if (!capabilities.includes(CONTEXT_COMPACTION_STOP_CAPABILITY))
+        throw new Error(currentText().t("error.team.contextCompactionStopUnsupported"));
+      await request("POST", CONTEXT_COMPACTION_STOP_ROUTE, { agentId, compactionId });
     },
     async deleteHistory(input) {
       if (!capabilities.includes(CHAT_HISTORY_CAPABILITY))

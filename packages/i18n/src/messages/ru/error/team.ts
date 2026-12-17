@@ -119,6 +119,7 @@ export const messages = {
   "error.team.agentUpdateUnsupported": "Обновление агентов через это подключение недоступно.",
   "error.team.contextResetUnsupported": "Новый чат через это подключение начать нельзя.",
   "error.team.contextCompactUnsupported": "Это подключение не поддерживает сжатие контекста.",
+  "error.team.contextCompactionStopUnsupported": "Это подключение не поддерживает остановку сжатия.",
   "error.team.messageDeleteUnsupported": "Это подключение не поддерживает удаление сообщений.",
   "error.team.workspaceDirectoryUnsupported": "Показ папок через это подключение недоступен.",
   "error.team.conversationFileSearchUnsupported": "Это подключение не поддерживает поиск файлов.",

@@ -41,6 +41,8 @@ export const messages = {
   "mobile.chat.compaction.cacheExpiryCompleted": "ההקשר כווץ לפני שמטמון ההנחיות פג",
   "mobile.chat.compaction.tokens": "{before} ← {after} טוקנים",
   "mobile.chat.compaction.continues": "הודעות שבתור ממשיכות.",
+  "mobile.chat.compaction.stop": "עצירה",
+  "mobile.chat.compaction.stopFailed": "לא ניתן היה לעצור את הכיווץ.",
   "mobile.chat.skill.created": "יצר מיומנות",
   "mobile.chat.skill.revised": "עדכן מיומנות",
   "mobile.chat.skill.installed": "התקין מיומנות",

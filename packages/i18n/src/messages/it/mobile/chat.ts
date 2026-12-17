@@ -41,6 +41,8 @@ export const messages = {
   "mobile.chat.compaction.cacheExpiryCompleted": "Contesto compattato prima della scadenza della cache dei prompt",
   "mobile.chat.compaction.tokens": "{before} → {after} token",
   "mobile.chat.compaction.continues": "I messaggi in coda proseguono.",
+  "mobile.chat.compaction.stop": "Interrompi",
+  "mobile.chat.compaction.stopFailed": "Impossibile interrompere la compattazione.",
   "mobile.chat.skill.created": "Skill creata",
   "mobile.chat.skill.revised": "Skill rivista",
   "mobile.chat.skill.installed": "Skill installata",

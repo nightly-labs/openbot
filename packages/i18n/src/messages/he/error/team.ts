@@ -114,6 +114,7 @@ export const messages = {
   "error.team.agentUpdateUnsupported": "עדכון סוכנים אינו נתמך בחיבור הזה.",
   "error.team.contextResetUnsupported": "פתיחת צ'אט חדש אינה נתמכת בחיבור הזה.",
   "error.team.contextCompactUnsupported": "דחיסת ההקשר אינה נתמכת בחיבור הזה.",
+  "error.team.contextCompactionStopUnsupported": "עצירת כיווץ אינה נתמכת בחיבור הזה.",
   "error.team.messageDeleteUnsupported": "מחיקת הודעות אינה נתמכת בחיבור הזה.",
   "error.team.workspaceDirectoryUnsupported": "הצגת תיקיות אינה נתמכת בחיבור הזה.",
   "error.team.conversationFileSearchUnsupported": "חיפוש קבצים אינו נתמך בחיבור הזה.",

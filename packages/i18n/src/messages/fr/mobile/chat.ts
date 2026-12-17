@@ -42,6 +42,8 @@ export const messages = {
   "mobile.chat.compaction.cacheExpiryCompleted": "Contexte compacté avant l’expiration du cache de prompt",
   "mobile.chat.compaction.tokens": "{before} → {after} jetons",
   "mobile.chat.compaction.continues": "Les messages en file d’attente continuent.",
+  "mobile.chat.compaction.stop": "Arrêter",
+  "mobile.chat.compaction.stopFailed": "Impossible d’arrêter le compactage.",
   "mobile.chat.skill.created": "Compétence créée",
   "mobile.chat.skill.revised": "Compétence révisée",
   "mobile.chat.skill.installed": "Compétence installée",

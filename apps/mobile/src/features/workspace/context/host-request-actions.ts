@@ -154,6 +154,10 @@ import {
   CONTEXT_COMPACT_CAPABILITY,
   CONTEXT_COMPACT_ROUTES,
 } from "@openbot/contracts/team-protocol/context-compact-v1";
+import {
+  CONTEXT_COMPACTION_STOP_CAPABILITY,
+  CONTEXT_COMPACTION_STOP_ROUTE,
+} from "@openbot/contracts/team-protocol/context-compaction-stop-v1";
 import { CONTEXT_RESET_CAPABILITY } from "@openbot/contracts/team-protocol/context-reset-v1";
 import {
   CONVERSATION_FILE_SEARCH_CAPABILITY,
@@ -666,6 +670,7 @@ type HostRequestActions = Pick<
   | "prepareVoiceAgent"
   | "stopLiveVoice"
   | "compactContext"
+  | "stopContextCompaction"
   | "deleteAgentHistory"
   | "loadAgentSessionSettings"
   | "loadAgentFolders"
@@ -935,6 +940,7 @@ export function createHostRequestChecks(capabilities: ServerCapabilities): HostR
     canSetOnlyMyAgents: (serverId) => has(serverId, NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY),
     canStartNewChat: (serverId) => has(serverId, CONTEXT_RESET_CAPABILITY),
     canCompactContext: (serverId) => has(serverId, CONTEXT_COMPACT_CAPABILITY),
+    canStopContextCompaction: (serverId) => has(serverId, CONTEXT_COMPACTION_STOP_CAPABILITY),
     canDeleteChatHistory: (serverId) => has(serverId, CHAT_HISTORY_CAPABILITY),
     canChooseNewAgentModel: (serverId) => has(serverId, TEAM_AGENT_CREATE_MODEL_CAPABILITY),
     canInstallAgentTemplate: (serverId) => has(serverId, AGENT_INSTALL_CAPABILITY),
@@ -2149,6 +2155,15 @@ export function createHostRequestActions({
       if (taskId === undefined)
         await request("POST", CONTEXT_COMPACT_ROUTES.compact, ignoreResponse, { agentId }, serverId);
       else await request("POST", CONTEXT_COMPACT_ROUTES.compactTask, ignoreResponse, { agentId, taskId }, serverId);
+    },
+    stopContextCompaction: async (agentId, compactionId, serverId) => {
+      requireCapability(
+        capabilities,
+        serverId,
+        CONTEXT_COMPACTION_STOP_CAPABILITY,
+        "error.team.contextCompactionStopUnsupported",
+      );
+      await request("POST", CONTEXT_COMPACTION_STOP_ROUTE, ignoreResponse, { agentId, compactionId }, serverId);
     },
     deleteAgentHistory: async (agentId, serverId) => {
       requireCapability(capabilities, serverId, CHAT_HISTORY_CAPABILITY, "error.team.historyDeleteUnsupported");

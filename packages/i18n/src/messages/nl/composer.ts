@@ -208,6 +208,8 @@ export const messages = {
   "composer.context.newChatHint":
     "Start voor een nieuwe taak een nieuwe chat. De agent begint dan opnieuw, niet vanuit een samenvatting.",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
+  "composer.compaction.stop": "Stoppen",
+  "composer.compaction.stopFailed": "Kan het comprimeren niet stoppen.",
   "composer.newChat.action": "Nieuwe chat",
   "composer.context.compact": "Nu comprimeren",
   "composer.context.compactFailed": "Kan de context niet comprimeren. Probeer het opnieuw.",

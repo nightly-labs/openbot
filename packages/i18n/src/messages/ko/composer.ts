@@ -195,6 +195,8 @@ export const messages = {
   "composer.context.lastCompaction": "마지막 압축: 토큰 {before} → {after}",
   "composer.context.newChatHint": "새 작업은 새 채팅에서 시작하세요. 그러면 에이전트가 요약이 아닌 처음부터 시작해요.",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
+  "composer.compaction.stop": "중지",
+  "composer.compaction.stopFailed": "압축을 중지하지 못했어요.",
   "composer.newChat.action": "새 채팅",
   "composer.context.compact": "지금 압축",
   "composer.context.compactFailed": "컨텍스트를 압축할 수 없었어요. 다시 시도해 주세요.",

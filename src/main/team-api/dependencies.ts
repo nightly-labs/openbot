@@ -223,6 +223,7 @@ type TeamApiAgentMethods = Pick<
   | "deleteChannelHistory"
   | "compactAgentContext"
   | "compactTaskContext"
+  | "stopContextCompaction"
   | "agentIdForRequest"
   | "pendingApproval"
   | "pendingMediaApproval"

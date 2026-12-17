@@ -207,6 +207,8 @@ export const messages = {
   "composer.context.lastCompaction": "Последнее сжатие: {before} → {after} токенов",
   "composer.context.newChatHint": "Для новой задачи начните новый чат. Тогда агент начнёт заново, а не со сводки.",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
+  "composer.compaction.stop": "Остановить",
+  "composer.compaction.stopFailed": "Не удалось остановить сжатие.",
   "composer.newChat.action": "Новый чат",
   "composer.context.compact": "Сжать сейчас",
   "composer.context.compactFailed": "Не удалось сжать контекст. Повторите попытку.",

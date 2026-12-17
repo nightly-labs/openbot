@@ -829,6 +829,7 @@ const agentGroup = bridgeGroup(IPC_ENDPOINTS.agent, {
   deleteHistory: decodeVoid,
   compactContext: decodeVoid,
   compactTaskContext: decodeVoid,
+  stopContextCompaction: decodeVoid,
   respondToPrompt: decodeVoid,
   respondToApproval: decodeVoid,
   readPendingApproval: decodePendingApproval,
