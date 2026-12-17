@@ -127,6 +127,10 @@ adding a module or moving ownership between workspaces.
   [`openbot-hub/openbot-media-gateway`](https://github.com/openbot-hub/openbot-media-gateway) and
   its Worker secrets, never in this repository. To change a processor, a route, a welcome route or
   the active upstream, work in that repository and deploy its Worker as its README says.
+  Exception: an MCP sign-in of a joined server that starts in the web client or the phone app returns
+  to `openbot.run/mcp-sign-in/web` or `/mcp-sign-in/app` (`apps/auth-api/src/routes/mcp-sign-in/`)
+  with the provider's grant and state in the address. The site passes them to the browser tab or the
+  app in transit only and does not store or log them. Decided by the developer on 2026-12-17.
   Exception: the crypto wallet sends its NEAR Intents Agent API calls through the account service
   (`/v1/near/*`), which adds the partner key (`NEAR_INTENTS_PARTNER_KEY`, a secret). It passes them
   through in transit only, and keeps only the wallet ID, its owner and its creation time in D1. It

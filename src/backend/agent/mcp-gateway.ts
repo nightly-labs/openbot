@@ -594,6 +594,10 @@ export class McpGateway {
     return this.#oauth?.receiveSignInAddress(url, address) ?? "ended";
   }
 
+  finishSignInAddress(url: string, address: string): Effect.Effect<McpSignInAddressOutcome> {
+    return this.#oauth?.finishSignInAddress(url, address) ?? Effect.succeed("ended");
+  }
+
   readonly signOut = Effect.fn("McpGateway.signOut")(function* (this: McpGateway, input: SignOutMcpServerInput) {
     const config = this.#httpRow(input.mcpServerId);
     if (config && this.#oauth) {
