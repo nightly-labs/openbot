@@ -290,6 +290,7 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "헤더 이름에는 공백이나 : ( ) / 같은 기호를 쓸 수 없어요. Authorization 같은 이름을 쓰고 키나 토큰은 값에 넣어 주세요.",
   "error.backend.mcpServerNoAnswer": "서버가 {seconds}초 안에 응답하지 않았어요.",
+  "error.backend.mcpServerNoAnswerWithOutput": "서버가 {seconds}초 안에 응답하지 않았어요. 출력: {detail}",
   "error.backend.mcpSignInNotAccepted": "서버가 해당 로그인을 수락하지 않았어요.",
   "error.backend.mcpSignInGrantRefused":
     "서버가 로그인을 받아들이지 않았습니다. 다시 로그인하세요. 문제가 계속되면 계정이 이 앱과 같은 사이트 또는 리전에 있는지 확인하세요.",
@@ -300,6 +301,17 @@ export const messages = {
   "error.backend.googleSignInNeedsAccount":
     "먼저 OpenBot 계정에 로그인하세요. Google 로그인을 완료하려면 이 계정이 필요해요.",
   "error.backend.googleSignInUnavailable": "OpenBot이 Google 로그인을 완료하지 못했어요. 나중에 다시 시도하세요.",
+  "error.backend.googleMcpDailyLimit":
+    "{service}이(가) 이 Google 계정의 오늘 OpenBot 한도에 도달했어요. 내일 다시 사용할 수 있어요.",
+  "error.backend.googleMcpLimited": "Google이 {service} 사용을 잠시 제한했어요. 나중에 다시 시도하세요.",
+  "error.backend.googleAppsLimitReached":
+    "{service}이(가) 멈췄어요: 이 서버가 Google 앱의 월간 크레딧 한도를 다 썼어요. 소유자나 관리자가 서버 설정 > Google 앱에서 한도를 바꿀 수 있어요.",
+  "error.backend.googleAppsNoCredits":
+    "{service}이(가) 멈췄어요: 이 서버에 Google 앱을 더 호출할 크레딧이 부족해요. 소유자나 관리자가 서버 설정 > Google 앱에서 크레딧을 구매할 수 있어요.",
+  "error.backend.googleAppsCreditsUnavailable":
+    "지금은 OpenBot이 {service} 호출에 쓸 크레딧을 받을 수 없어요. 나중에 다시 시도해 주세요.",
+  "error.backend.googleAppsMonthlyLimit":
+    "이 서버는 이번 달에 남은 유료 Google 앱 호출이 없어요. 크레딧을 추가한 다음 다시 시도해 주세요.",
   "error.backend.mcpSignInAppRefused":
     "로그인 서버가 이 서버의 로그인 앱을 받아들이지 않았어요. 로그인 앱의 클라이언트 ID와 클라이언트 시크릿을 확인한 후 다시 로그인하세요.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -341,6 +353,8 @@ export const messages = {
     "OpenBot을 실행하는 컴퓨터에 MCP 서버 {name}의 프로그램이 설치되어 있지 않아서 OpenBot이 시작할 수 없었어요. 그 컴퓨터에 {name}을(를) 제공하는 앱을 설치하거나, 마켓플레이스, 앱에서 {name}을(를) 끄세요.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider}은(는) MCP 서버 {name}을(를) 사용할 수 없어요. 도구 {tool}의 입력 형식을 {provider}이(가) 지원하지 않기 때문이에요. {provider} 에이전트는 {name} 없이 작동해요. 다른 제공자의 에이전트는 계속 사용할 수 있어요.",
+  "error.backend.mcpServerToolCheckPending":
+    "{name}이(가) 도구 목록을 제때 보내지 않아서 {provider} 에이전트는 이 채팅에서 MCP 서버 {name}을(를) 사용하지 않아요. OpenBot이 도구를 확인한 뒤의 채팅에서는 {name}을(를) 사용할 수 있어요.",
   "error.backend.mcpServerStartAbandoned":
     "서버가 시작되기 전에 {provider}가 기다리기를 멈췄어요. 그래서 {provider} 에이전트는 이 서버의 도구를 받지 못해요.",
   "error.backend.mcpServerStoppedDuringCall": "MCP 서버가 이 호출에 응답하기 전에 멈췄어요.",
@@ -402,10 +416,20 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "이 폴더는 그곳으로 옮길 수 없어요.",
   "error.backend.dashboardCardLimit": "대시보드에는 카드를 {limit}개까지만 둘 수 있어요.",
   "error.backend.dashboardCardGone": "카드가 없거나 이미 삭제되었어요.",
+  "error.backend.customWidgetLimit": "이 서버에는 홈 화면 위젯을 {limit}개까지만 저장할 수 있습니다.",
+  "error.backend.customWidgetGone": "위젯이 없거나 이미 삭제되었습니다.",
+  "error.backend.customWidgetPictureGone": "위젯 사진이 없거나 이미 바뀌었습니다.",
   "error.backend.dashboardCardSize": "카드를 이 크기로 할 수 없어요.",
   "error.backend.dashboardChart": "카드의 차트가 올바르지 않아요.",
   "error.backend.dashboardContent": "카드 제목이나 내용이 비어 있거나 너무 길어요.",
   "error.backend.dashboardRefresh": "자동 업데이트에는 명령과 10초에서 1일 사이의 간격이 필요해요.",
+  "error.backend.dashboardPageLimit": "대시보드에는 페이지를 {limit}개까지만 둘 수 있어요.",
+  "error.backend.dashboardPageGone": "페이지가 없거나 이미 삭제되었어요.",
+  "error.backend.dashboardPagePublishUnavailable": "페이지를 게시하려면 OpenBot에 로그인하세요.",
+  "error.backend.dashboardPageContent":
+    "페이지 제목이나 본문이 비어 있거나 너무 길어요. 또는 출처나 루틴이 올바르지 않아요.",
+  "error.backend.dashboardPageMasked":
+    "OpenBot은 페이지를 보여 줄 때 비밀 값을 숨기므로 이 텍스트의 일부(예: key라는 필드의 값)가 숨겨져요. 필드 이름을 바꾸거나 비밀 값을 지운 다음 페이지를 다시 작성하세요.",
   "error.backend.workflowFolderLimit": "서버 하나에는 워크플로 폴더를 최대 {limit}개까지 둘 수 있어요.",
   "error.backend.workflowFolderPlacementLimit": "폴더에 있는 워크플로가 너무 많아요.",
   "error.backend.sectionNameDuplicate": "섹션 이름은 고유해야 해요.",
@@ -512,6 +536,8 @@ export const messages = {
   "error.backend.mcpServerHttpUrl":
     "서버가 {status}(으)로 응답했어요. URL을 확인하세요. 링크가 잘못되었거나 만료되었거나 삭제되었을 수 있어요.",
   "error.backend.mcpServerTemporaryFailure": "{host}에 지금 문제가 있어요. 몇 분 후에 다시 시도하세요.",
+  "error.backend.mcpServerBlocksNetwork":
+    "{host}에서 OpenBot을 실행하는 컴퓨터의 네트워크 연결을 차단하고 있어요. 다시 로그인해도 해결되지 않아요. 나중에 다시 시도하거나 다른 네트워크를 사용하세요.",
   "error.backend.mcpServerBearerKey":
     "이 서버는 로그인이 아니라 API 키를 사용해요. 헤더에서 키를 Authorization으로, 값을 Bearer, 공백, API 키 순서로 입력하세요.",
   "error.backend.mcpSignInAppUrl": "로그인 앱에는 올바른 서버 URL이 필요해요.",
@@ -554,4 +580,10 @@ export const messages = {
   "error.backend.gmailSendFailed": "Gmail이 초안을 보내지 않았습니다: {reason}",
   "error.backend.memorySourceSignedOut":
     "이 에이전트는 {name}에 로그인되어 있지 않습니다. 사용자에게 설정에서 다시 로그인해 달라고 요청하세요.",
+  "error.backend.webhookDomainInvalid": "도메인 이름을 입력하세요. 예: hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot이 https://{domain}에 연결하지 못했습니다. DNS 레코드와 TLS 인증서를 확인한 후 다시 시도하세요.",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain}이(가) 웹훅 요청을 변경하지 않고 hooks.openbot.run으로 보내지 않습니다. 프록시를 확인한 후 다시 시도하세요.",
+  "error.backend.dashboardPageChanged": "대시보드 페이지가 변경되었습니다. 확인하고 다시 시도하세요.",
 } as const satisfies PartialTranslation<typeof source>;

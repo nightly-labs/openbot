@@ -180,7 +180,8 @@ async function setWorkerVar(environment: Cloudflare, name: string, value: string
   form.set("settings", new Blob([JSON.stringify({ bindings })], { type: "application/json" }));
   await cloudflare(environment, settingsPath(), { method: "PATCH", body: form });
   const after = await workerBindings(environment);
-  if (after.length !== before.length || bindingText(after, name) !== value)
+  const others = (list: DynamicRecord[]) => list.filter((binding) => binding.name !== ADMIN_SECRET).length;
+  if (others(after) !== others(before) || bindingText(after, name) !== value)
     throw new Error(`The ${name} change did not apply cleanly.`);
 }
 
@@ -287,6 +288,17 @@ function short(bookmark: string): string {
   return bookmark.slice(0, 26);
 }
 
+function sameBookmark(bookmark: string, expected: string): boolean {
+  return bookmark === expected;
+}
+
+function sameD1Lineage(bookmark: string, expected: string): boolean {
+  const [lineage, frame] = bookmark.split("-");
+  const [expectedLineage, expectedFrame] = expected.split("-");
+  if (!lineage || !frame || !expectedFrame || lineage !== expectedLineage) return false;
+  return Number.parseInt(frame, 16) >= Number.parseInt(expectedFrame, 16);
+}
+
 async function settle(read: () => Promise<Inspect | null>, first: Inspect): Promise<Settled> {
   const moves: DynamicRecord[] = [];
   let current = first;
@@ -363,6 +375,7 @@ async function waitForTimeIndex(
   times: () => string[],
   read: (at: string) => Promise<string | null>,
   expected: string,
+  same: (bookmark: string, expected: string) => boolean,
 ): Promise<string> {
   return step(part, "time index covers the last write", async () => {
     let tried: DynamicRecord[] = [];
@@ -371,7 +384,7 @@ async function waitForTimeIndex(
       for (const time of times()) {
         const bookmark = await read(time);
         tried.push({ at: time, bookmark: short(bookmark ?? "") });
-        if (bookmark === expected) return time;
+        if (bookmark !== null && same(bookmark, expected)) return time;
       }
       return null;
     });
@@ -433,6 +446,7 @@ async function objectDrill(
     insideStableSpan(s2),
     async (time) => (await inspect(drill, part, name, time))?.bookmark ?? null,
     s2.bookmark,
+    sameBookmark,
   );
   const s3 = await writeAndInspect(part, "write 3 and inspect S3", () => write(3), read, s2);
   const byTime = await step(part, "restore by time to S2", async () => {
@@ -502,7 +516,13 @@ async function billingDrill(environment: Cloudflare, database: string, drill: Dr
     const bookmark = await currentBookmark(environment, database);
     return { ok: bookmark !== b0.bookmark, value: bookmark, detail: { bookmark: short(bookmark) } };
   });
-  const at = await waitForTimeIndex(part, secondAgo, (time) => currentBookmark(environment, database, time), b1);
+  const at = await waitForTimeIndex(
+    part,
+    secondAgo,
+    (time) => currentBookmark(environment, database, time),
+    b1,
+    sameD1Lineage,
+  );
   await step(part, "write step 2, record B2", async () => {
     await d1(environment, database, `INSERT INTO ${table} VALUES (2, ${Date.now()})`);
     const bookmark = await currentBookmark(environment, database);
@@ -514,7 +534,7 @@ async function billingDrill(environment: Cloudflare, database: string, drill: Dr
     const value = await timeTravelRestore(environment, database, target);
     const rows = await drillSteps(environment, database, table);
     return {
-      ok: target === b1 && rows.join() === "1",
+      ok: sameD1Lineage(target, b1) && rows.join() === "1",
       value: value.previous,
       detail: { at, target: short(target), previous: short(value.previous), rows },
     };

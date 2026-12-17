@@ -49,6 +49,7 @@ import type { ThreadHeaderProps, ThreadItem } from "@openbot/ui/features/convers
 import type { SidebarAgentWait } from "@openbot/ui/features/sidebar/sidebar-agent-states";
 import type { JSX } from "@solidjs/web";
 import type { ConnectorRegistry } from "../connectors/connector-registry";
+import type { HostGoogleAppsUsageCalls } from "../servers/google-apps-usage-store";
 import type { AppSettingLinkId } from "../settings/setting-link-targets";
 import type { ChannelReplyView } from "../speech/speech-replies";
 import type { ConversationRuntime } from "./conversation-runtime";
@@ -75,6 +76,10 @@ export type BrowserTakeoverRequest = Extract<AgentEvent, { type: "browser-takeov
 
 export interface PromptAnswerOptions {
   onError?: ((error: unknown) => void) | undefined;
+}
+
+export interface ApprovalAnswerOptions extends PromptAnswerOptions {
+  scope?: "request" | undefined;
 }
 
 export interface ConversationChannelSource {
@@ -116,8 +121,11 @@ export interface ConversationProps {
   onOpenMarketplace?: (() => void) | undefined;
   onOpenMarketplaceApp?: ((request: { appId: string; connect: boolean }) => void) | undefined;
   appSettingOpener?: ((settingId: AppSettingLinkId) => (() => void) | undefined) | undefined;
+  onOpenDashboardPage?: ((pageId: string, trigger: HTMLElement | null) => void) | undefined;
   connectors?: ConnectorRegistry | undefined;
   onOpenMcpSignIn?: ((mcpServerId: string, trigger: HTMLElement | null) => void) | undefined;
+  onOpenGoogleAppsSettings?: (() => void) | undefined;
+  googleAppsUsageCalls?: HostGoogleAppsUsageCalls | undefined;
   mcpSignedIn?: ((mcpServerId: string) => boolean) | undefined;
   refreshMcpSignIns?: (() => void) | undefined;
   serverInstall?: ServerInstallWatch | undefined;
@@ -210,6 +218,7 @@ export interface ConversationProps {
     target?: ConversationTarget,
     clientMessageId?: string,
     voiceRecordingDraftId?: string,
+    spoken?: boolean,
   ) => Promise<SendMessageResult>;
   onMarkRead: () => Promise<void>;
   onMarkUnread?: ((messageId: string) => Promise<void>) | undefined;
@@ -222,7 +231,10 @@ export interface ConversationProps {
     | undefined;
   onLoadOlder?: (() => void) | undefined;
   onLoadLatest?: (() => Promise<void>) | undefined;
-  onSentMessageMissing?: ((agentId: string, messageIds: readonly string[]) => void) | undefined;
+  onRestAtLatest?: ((stillAtLatest: () => boolean, oldestMessageInView: string | undefined) => void) | undefined;
+  onSentMessageMissing?:
+    | ((agentId: string, messageIds: readonly string[], sentSince: number) => Promise<readonly string[]>)
+    | undefined;
   onSearchMessages?: ((query: string) => Promise<{ messageIds: string[]; total: number }>) | undefined;
   onSearchThreads?: ((query: string) => Promise<ComposerThreadMessageMatch[]>) | undefined;
   onOpenSearchMessage?: ((messageId: string) => Promise<void>) | undefined;
@@ -231,6 +243,7 @@ export interface ConversationProps {
   onPromptResolutionPresented?: ((agentId: string, turnId: string, requestId: string | number) => void) | undefined;
   onRespondToApproval: (decision: "accept" | "decline") => Promise<boolean>;
   onAlwaysAllowApproval?: (() => Promise<boolean>) | undefined;
+  onAllowForRequestApproval?: (() => Promise<boolean>) | undefined;
   mediaApproval?: MediaApprovalControls | undefined;
   agentAutoApproves?: boolean | undefined;
   remoteBackupModelsLoaded?: boolean | undefined;
@@ -331,7 +344,7 @@ export interface ConversationThreads {
   acceptsReplies: boolean;
   onSend: (text: string, attachmentDraftIds: string[], replyToMessageId?: string | null) => Promise<boolean>;
   onStop: () => void;
-  onRead: (messageId: string) => void;
+  onRead: ((messageId: string) => void) | undefined;
   onRespondApproval: (decision: "accept" | "decline", options?: PromptAnswerOptions) => Promise<boolean>;
   contextState: AgentContextState | undefined;
   onCompactContext?: (() => Promise<void>) | undefined;
@@ -378,7 +391,7 @@ export interface SideThread {
   approval: AgentApproval | undefined;
   onSend: (text: string, attachmentDraftIds: string[], replyToMessageId?: string | null) => Promise<boolean>;
   onStop: () => void;
-  onRead: (messageId: string) => void;
+  onRead: ((messageId: string) => void) | undefined;
   onRespondApproval: (decision: "accept" | "decline", options?: PromptAnswerOptions) => Promise<boolean>;
   contextState: AgentContextState | undefined;
   onCompactContext?: (() => Promise<void>) | undefined;

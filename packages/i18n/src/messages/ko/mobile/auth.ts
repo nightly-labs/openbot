@@ -39,6 +39,12 @@ export const messages = {
   "mobile.auth.email.send": "코드 보내기",
   "mobile.auth.email.sending": "코드를 보내는 중…",
   "mobile.auth.email.tryAgainIn": "{time} 후 다시 시도",
+  "mobile.auth.email.tryAgainInHours": { other: "{count}시간 후 다시 시도" },
+  "mobile.auth.email.tryAgainInDays": { other: "{count}일 후 다시 시도" },
+  "mobile.auth.email.humanCheck": "사람인지 확인",
+  "mobile.auth.email.humanCheckHint":
+    "코드가 오지 않았나요? 스팸 폴더를 확인하세요. 또는 간단한 확인을 완료하고 코드를 하나 더 받으세요.",
+  "mobile.auth.email.spamHint": "코드를 받지 못했나요? 스팸 또는 정크 폴더를 확인하세요.",
   "mobile.auth.email.checkDelivery": "전송 확인",
   "mobile.auth.email.checkAgainIn": "{time} 후 다시 확인",
   "mobile.auth.email.codeTitle": "받은 편지함을 확인하세요",
@@ -58,6 +64,9 @@ export const messages = {
   "mobile.auth.email.companyWaiting": "회사 로그인을 기다리는 중…",
   "mobile.auth.email.developmentCode": "개발용 코드: {code}",
   "mobile.auth.email.error.invalidEmail": "올바른 이메일 주소를 입력해 주세요.",
+  "mobile.auth.email.suggestion": "{email}을(를) 입력하려고 하셨나요?",
+  "mobile.auth.email.error.undeliverable":
+    "이 주소로 보낸 이메일이 반송되었어요. 주소를 확인하거나 다른 이메일을 사용하세요.",
   "mobile.auth.email.error.wait": "다른 코드를 요청하기 전에 잠시 기다려 주세요.",
   "mobile.auth.email.error.deliveryUnconfirmed":
     "OpenBot이 코드가 전송되었는지 확인할 수 없어요. 다른 코드를 보내기 전에 전송 여부를 확인해 주세요.",
@@ -67,8 +76,6 @@ export const messages = {
   "mobile.auth.email.error.tooManyAttempts": "잘못된 코드를 너무 많이 입력했어요. 새 코드를 보내 주세요.",
   "mobile.auth.email.error.verifyFailed": "OpenBot이 코드를 확인할 수 없어요. 다시 시도해 주세요.",
   "mobile.auth.error.sessionEnded": "세션이 종료되었어요. 다시 로그인해 주세요.",
-  "mobile.auth.sessionEnded.title": "로그아웃되었어요",
-  "mobile.auth.sessionEnded.signIn": "로그인",
   "mobile.auth.error.connectionInProgress": "다른 연결이 진행 중이에요. 끝날 때까지 기다려 주세요.",
   "mobile.auth.error.invalidCode": "올바른 OpenBot 모바일 연결 코드가 아니에요.",
   "mobile.auth.error.codeOutdated": "업데이트된 데스크톱 앱에서 새 모바일 연결 코드를 생성해 주세요.",

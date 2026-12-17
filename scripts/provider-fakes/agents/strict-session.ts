@@ -1,9 +1,10 @@
+import { existsSync } from "node:fs";
 import { type AcpPeer, type AcpRequest, logEntry, serveFakeAcpAgent } from "../acp-agent";
 
 const MODELS = [{ modelId: "fake-alpha", name: "Fake Alpha" }];
 const closes = process.env.FAKE_CLOSE === "1";
 const resumes = process.env.FAKE_RESUME === "1";
-const hangMs = Number(process.env.FAKE_HANG_MS ?? 0);
+const release = process.env.FAKE_RELEASE;
 const refusal = process.env.FAKE_REFUSAL;
 const refusesWithReason = refusal === "reason" || refusal === "busy";
 const active = new Set<string>();
@@ -106,7 +107,14 @@ serveFakeAcpAgent(
       }
       if (hang) {
         open.set(sessionId, { request, peer });
-        if (hangMs > 0) setTimeout(() => endPrompt(sessionId, "end_turn"), hangMs);
+        if (release) {
+          const timer = setInterval(() => {
+            if (!existsSync(release)) return;
+            clearInterval(timer);
+            endPrompt(sessionId, "end_turn");
+          }, 25);
+          timer.unref();
+        }
         return;
       }
       peer.say(sessionId, "ok");

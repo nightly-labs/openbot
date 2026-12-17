@@ -28,7 +28,7 @@ Object.assign(globalThis, {
       allow: async (kind, url, detail) => { asks.push({ kind, url, detail, action: command.kind }); },
       addToGroup: async () => undefined,
       watchDownloads: async (_url, _allowed, action) => ({ value: await action(), downloads: [] }),
-      workingLabel: "Frames test",
+      labels: { working: "Frames test", takeOver: "Take over", userControl: "You control this page", done: "Done" },
     }),
 });
 `,

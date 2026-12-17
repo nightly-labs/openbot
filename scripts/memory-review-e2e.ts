@@ -91,7 +91,7 @@ const answer = (message) => {
     case "account/rateLimits/read": return write({ id: message.id, result: { rateLimits: { limitId: "codex", primary: null, secondary: null }, rateLimitsByLimitId: null } });
     case "model/list": return write({ id: message.id, result: { data: [
       { model: "gpt-6-luna", displayName: "GPT-6 Luna" },
-      { model: "gpt-6-astra", displayName: "GPT-6 Astra" },
+      { model: "gpt-6.3-astra", displayName: "GPT-6.3 Astra" },
       { model: "gpt-6-unpriced", displayName: "GPT-6 Unpriced" },
     ] } });
     case "plugin/list": return write({ id: message.id, result: { marketplaces: [] } });
@@ -556,7 +556,7 @@ try {
     return { taskId: task.id };
   });
 
-  await check("an answer that is not JSON changes nothing, and the next review works", async () => {
+  await check("an answer that is not JSON changes nothing, and the next review reads JSON after {}", async () => {
     const since = events.length;
     const before = service.listMemories(third.id).length;
     control("I think the user likes cats.");
@@ -567,7 +567,11 @@ try {
     assert.equal(service.listMemories(third.id).length, before, "Nothing changed.");
     assert.equal(memoryLines(third.id, failed.threadId).length, 0, "No line shows.");
     assert.equal(errorsFor(third.id, since).length, 0, "No error shows.");
-    control({ operations: [{ type: "add", text: "The user has two dogs.", inclusion: "searchable" }] });
+    control(
+      `No earlier memory applies, so I start from {}.\n${JSON.stringify({
+        operations: [{ type: "add", text: "The user has two dogs.", inclusion: "searchable" }],
+      })}\nDone.`,
+    );
     const next = await startTask(third.id, "I have two dogs.");
     await runCauseEffect(service.closeTask({ agentId: third.id, taskId: next.id }));
     await reviewed(7);
@@ -596,9 +600,9 @@ try {
     return { reviews: reviews().length };
   });
 
-  await check("a review runs on the provider's default model when that costs less", async () => {
+  await check("a review runs on the light model when that costs less", async () => {
     control({ operations: [] });
-    const large = await createAgent("Large", "gpt-6-astra");
+    const large = await createAgent("Large", "gpt-6.3-astra");
     await send(large.id, "I use a large model.");
     await runCauseEffect(service.clearAgentContext(large.id));
     await reviewed(10);
@@ -607,7 +611,7 @@ try {
     await runCauseEffect(service.clearAgentContext(unpriced.id));
     await reviewed(11);
     const models = logged("review").map((entry) => entry.model);
-    assert.equal(models[0], "gpt-6-luna", "An agent on the default model is reviewed on it.");
+    assert.equal(models[0], "gpt-6-luna", "An agent on the light model is reviewed on it.");
     assert.deepEqual(models.slice(9), ["gpt-6-luna", "gpt-6-unpriced"]);
     return { models: models.slice(9) };
   });

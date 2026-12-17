@@ -4,6 +4,7 @@ import { itemTypeCountsAsUnread } from "@openbot/contracts/conversation-read";
 import {
   AGENT_RUNTIME_TEXT_LIMIT,
   type ChannelCommand,
+  type ChannelPreview,
   type ChannelSummary,
   canAdministerServer,
   type SidebarLayoutSnapshot,
@@ -26,7 +27,7 @@ import type { WatchCommand, WatchErrorCode, WatchResult, WatchSnapshot } from "@
 import { localizeSourceText } from "@openbot/i18n/mobile";
 import { Effect, Option, Result, Schema } from "effect";
 import type { TeamApiAgents } from "./team-api/dependencies";
-import { seesChannel } from "./team-api/route-channels";
+import { seesChannel, withVisiblePreview } from "./team-api/route-channels";
 import { buildHostWatchSnapshot, type WatchText, watchAvatarName, watchTextFor } from "./watch-relay-snapshot";
 import type { WatchWidgetPushService } from "./watch-widget-push";
 
@@ -43,6 +44,8 @@ export const WATCH_READ_OPTIONS = {
   excludeHostedSiteEvents: false,
   excludeRoutineQuietAnswers: false,
   excludeSettingLinks: false,
+  excludeDashboardPageEvents: true,
+  excludeCustomWidgetEvents: true,
 };
 
 export interface WatchRelayTeamApi {
@@ -61,7 +64,8 @@ export interface WatchRelayTeamApi {
     | "resolveAvatar"
   >;
   layout(): SidebarLayoutSnapshot | null;
-  listChannels(memberId: string): ChannelSummary[];
+  listChannels(memberId: string, hiddenAgentIds: ReadonlySet<string>): ChannelSummary[];
+  latestChannelPreview(channelId: string, hiddenAgentIds: ReadonlySet<string>): ChannelPreview | null;
   pins(memberId: string, hidden: ReadonlySet<string>): readonly SidebarPin[];
   hiddenAgentIds(member: Pick<TeamMemberSummary, "id" | "role">): ReadonlySet<string>;
   channelHiddenAgentIds(member: Pick<TeamMemberSummary, "id" | "role">): ReadonlySet<string>;
@@ -112,13 +116,18 @@ export interface WatchCommandReply {
 }
 
 export function visibleWatchChannels(
-  api: Pick<WatchRelayTeamApi, "listChannels" | "channelHiddenAgentIds">,
+  api: Pick<WatchRelayTeamApi, "listChannels" | "channelHiddenAgentIds" | "latestChannelPreview">,
   member: Pick<WatchRelayMember, "id" | "role">,
 ): ChannelSummary[] {
   const hidden = canAdministerServer(member.role)
     ? new Set<string>()
     : api.channelHiddenAgentIds({ id: member.id, role: member.role });
-  return api.listChannels(member.id).filter((channel) => !channel.archived && seesChannel(channel.members, hidden));
+  return api
+    .listChannels(member.id, hidden)
+    .filter((channel) => !channel.archived && seesChannel(channel.members, hidden))
+    .map((channel) =>
+      withVisiblePreview(channel, hidden, (channelId, agentIds) => api.latestChannelPreview(channelId, agentIds)),
+    );
 }
 
 const failure = (error: WatchErrorCode, message: string): WatchCommandReply => ({

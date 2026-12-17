@@ -131,6 +131,7 @@ export const messages = {
   "error.provider.modelIdDuplicate": "모델 두 개의 ID가 같아요.",
   "error.provider.contextWindowInvalid": "모델의 컨텍스트 창은 {min}에서 {max} 사이의 정수 토큰 수여야 해요.",
   "error.provider.maxOutputInvalid": "모델의 최대 출력은 {min}에서 {max} 사이의 정수 토큰 수여야 해요.",
+  "error.provider.maxOutputAboveWindow": "모델의 최대 출력은 컨텍스트 창보다 작아야 해요.",
   "error.provider.reasoningEffortsInvalid": "모델의 추론 강도가 올바르지 않아요.",
   "error.provider.inputsInvalid": "모델의 입력 종류가 올바르지 않아요.",
   "error.provider.headersTooMany": "헤더가 너무 많아요.",
@@ -270,6 +271,8 @@ export const messages = {
     "OpenCode Go가 요청을 거부했습니다. 새 API 키로는 해결되지 않습니다. OpenCode Go 플랜이 활성 상태가 아니거나 OpenCode Go가 네트워크를 차단했을 수 있습니다. 일부 서비스는 VPN, 프록시 또는 일부 국가를 차단합니다. OpenCode Console에서 플랜이 활성 상태인지 확인하거나 VPN을 끈 다음 다시 시도하세요. 다른 모델을 선택할 수도 있습니다.",
   "error.provider.opencodeServiceFailure":
     "로컬 서비스 오류로 OpenCode가 이 턴을 완료하지 못했어요. 다시 시도해 주세요. 오류가 계속되면 설정에서 OpenCode를 다시 연결하세요.",
+  "error.provider.opencodeStorageFailure":
+    "OpenCode가 이 턴을 자체 저장소에 저장하지 못해 턴이 멈췄어요. 메시지를 다시 보내 주세요. 자주 발생하면 동시에 작업하는 OpenCode 에이전트 수를 줄이고 디스크에 여유 공간이 있는지 확인하세요.",
   "error.provider.opencodeEventTooLarge":
     "에이전트가 OpenCode에서 처리하기에 너무 큰 파일을 열어서 OpenCode가 멈췄어요. 이 때문에 모든 OpenCode 에이전트의 작업이 동시에 멈췄어요. 메시지를 다시 보내 주세요. 에이전트에게 약 7MB보다 큰 파일은 열지 말라고 알려 주세요.",
   "error.provider.opencodeStillStarting": "OpenCode가 제시간에 로드를 마치지 못했습니다. OpenBot이 다시 시도합니다.",
@@ -285,6 +288,8 @@ export const messages = {
     "모델 서버의 메모리가 이 채팅에 부족합니다. 새 채팅을 시작하거나, 더 작은 컨텍스트 길이로 모델을 불러오고 OpenBot의 제공자 설정에 같은 창을 입력하세요.",
   "error.provider.opencodeContextTooSmall":
     "이 채팅이 모델의 컨텍스트 창에 맞지 않습니다. Ollama 또는 LM Studio에서 더 큰 컨텍스트 길이로 모델을 불러오고, OpenBot의 제공자 설정에 같은 창을 입력하세요. 또는 더 큰 모델을 선택하세요.",
+  "error.provider.opencodeTokensPerMinuteTooSmall":
+    "모델 제공자의 요금제는 분당 {limit}개 토큰만 받아요. 이 메시지에는 에이전트의 지침과 도구도 들어 있어서 {requested}개 토큰이 필요해요. 기다리거나 메시지를 줄여도 해결되지 않아요. 다른 모델을 선택하거나 제공자 계정에서 더 큰 요금제를 선택하세요.",
   "error.provider.opencodeFreeLimit":
     "OpenCode 무료 모델이 사용 한도에 도달했어요. 모든 무료 모델이 이 한도를 함께 사용해요. 계속하려면 OpenCode 설정에 OpenCode Go 키를 붙여넣거나 다른 제공자의 모델을 선택하세요.",
   "error.provider.opencodeProviderFailed":
@@ -342,6 +347,10 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider}이(가) 답변 없이 턴을 끝냈어요. 채널에서 '계속'을 눌러 작업을 다시 실행하거나, '다시 배정'을 눌러 다른 멤버에게 넘겨 주세요.",
   "error.provider.acpProcessStopped": "{provider}이(가) 답변하기 전에 멈췄어요. 메시지를 다시 보내 주세요.",
+  "error.provider.lowMemoryStopped":
+    "이 서버의 메모리가 부족한 동안 {provider}이(가) 멈췄어요. 동시에 작업하는 에이전트 수를 줄인 다음 메시지를 다시 보내 주세요.",
+  "error.provider.lowMemoryStoppedHosted":
+    "이 서버의 메모리가 부족한 동안 {provider}이(가) 멈췄어요. 동시에 작업하는 에이전트 수를 줄인 다음 메시지를 다시 보내 주세요. 더 큰 플랜을 쓰면 서버 메모리가 늘어나요.",
   "error.provider.chatgptPageFailed": "OpenBot이 ChatGPT 연결 페이지를 열 수 없었어요.",
   "error.provider.noneReady": "준비된 에이전트 제공자가 없어요.",
   "error.provider.claudeTurnActive": "컨텍스트를 새로 고치기 전에 진행 중인 Claude 턴이 끝날 때까지 기다려 주세요.",
@@ -447,6 +456,8 @@ export const messages = {
     "Hermes가 시작하기 전에 이 메시지를 거부했습니다. 다시 보내세요. Hermes가 모든 메시지를 거부하면 이 에이전트를 실행하는 컴퓨터에서 OpenBot을 다시 시작하세요.",
   "error.provider.hermesConnectionLost":
     "이 메시지를 처리하는 중에 Hermes의 연결이 끊겨 작업이 완료되었는지 알 수 없습니다. 메시지를 다시 보내기 전에 에이전트가 한 일을 확인하세요.",
+  "error.provider.hermesModelSwitchFailed":
+    "Hermes가 해당 모델로 전환하지 못했습니다. 메시지의 모델 이름과 제공자 이름을 확인하거나, 모델 선택기에서 이 에이전트의 모델을 선택하세요.",
   "error.provider.copilotThinkingRejected":
     "GitHub Copilot이 이 모델을 사용할 수 없습니다. 모델이 사고 설정을 받아들이지 않았습니다. 이 에이전트에 다른 모델을 선택한 다음 메시지를 다시 보내세요.",
   "error.provider.copilotAnswerIncomplete":
@@ -486,6 +497,8 @@ export const messages = {
     "{provider}이(가) 안전 규칙 때문에 이 메시지를 차단했습니다. {provider}이(가) 다음 메시지도 차단하면 새 채팅을 시작하세요.",
   "error.provider.codexAudioRefused":
     "이 모델은 오디오를 들을 수 없어서 이 채팅의 소리를 받지 않았습니다. OpenBot이 채팅 기록으로 새 Codex 세션을 시작했습니다. 계속하려면 요청을 다시 보내고 에이전트에게 소리 없이 작업하라고 요청하세요. 소리를 확인하려면 에이전트의 모델 메뉴에서 오디오를 들을 수 있는 모델을 선택하세요.",
+  "error.provider.codexAudioUnreadable":
+    "모델이 이 채팅의 소리를 읽지 못했습니다. OpenBot이 채팅 기록으로 새 Codex 세션을 시작했습니다. 다시 시도하세요. 오디오 파일을 보냈다면 다른 파일을 보내세요.",
   "error.provider.codexAccountSettingsUnreadable":
     "Codex가 ChatGPT 계정 설정을 불러오지 못해서 에이전트가 멈췄어요. 다시 시도해 주세요. 다시 멈추면 서버 설정 → 제공자에서 ChatGPT의 다시 연결을 선택해 주세요.",
   "error.provider.imageTooSmall":
@@ -510,6 +523,8 @@ export const messages = {
     "Muse가 MCP 서버를 시작하지 못해서 이 세션에서 MCP를 차단했어요. OpenBot이 채팅 기록으로 새 Muse 세션을 시작했어요. 다시 시도해 주세요. 오류가 계속되면 이 에이전트의 컴퓨터 제어 또는 실패한 MCP 서버를 끄세요.",
   "error.provider.claudeSessionMissing":
     "Claude Code가 이 채팅의 저장된 세션을 찾지 못했어요. OpenBot이 채팅 기록으로 새 Claude Code 세션을 시작했어요. 다시 시도해 주세요.",
+  "error.provider.claudeMcpHistoryRefused":
+    "모델이 이 채팅의 이전 도구 호출을 읽지 못했습니다. OpenBot이 채팅 기록으로 새 Claude Code 세션을 시작했습니다. 다시 시도하세요. 오류가 계속되면 다른 모델을 선택하세요.",
   "error.provider.opencodeSessionMissing":
     "OpenCode가 이 채팅의 저장된 세션을 찾지 못했어요. OpenBot이 채팅 기록으로 새 OpenCode 세션을 시작했어요. 다시 시도해 주세요.",
   "error.provider.sessionTurnLimit":
@@ -521,6 +536,10 @@ export const messages = {
   "error.provider.acpSignInStopped": "로그인이 완료되기 전에 중단되었어요.",
   "error.provider.geminiNoBrowserUseCode":
     "이 컴퓨터에는 Google 로그인에 쓸 브라우저가 없어요. ‘코드로 로그인’을 선택하고 아무 기기에서 링크를 연 다음 코드를 붙여넣어 주세요.",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini 로그인 페이지는 Gemini를 실행하는 컴퓨터에서만 열 수 있어요. ‘코드로 로그인’을 선택하고 아무 기기에서 링크를 연 다음 코드를 붙여넣어 주세요.",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini 로그인 페이지는 Gemini를 실행하는 컴퓨터에서만 열 수 있어요. ‘코드로 계정 추가’를 선택하고 아무 기기에서 링크를 연 다음 코드를 붙여넣어 주세요.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini가 로그인 페이지를 열 수 없었어요. 브라우저와 xdg-utils를 설치한 후 이 호스트의 데스크톱 세션에서 연결하세요. 데스크톱이 없는 서버에서는 이 로그인을 완료할 수 없어요.",
   "error.provider.geminiBrowserOpenFailed":
@@ -604,6 +623,8 @@ export const messages = {
   "error.provider.accountLimit": "{provider}은(는) 계정을 최대 {limit}개까지 둘 수 있어요.",
   "error.provider.accountNotFound": "이 {provider} 계정이 이 컴퓨터에 없어요. 새로 고친 후 다시 시도해 주세요.",
   "error.provider.accountAlreadyAdded": "이 {provider} 계정은 이미 연결되어 있어요.",
+  "error.provider.accountAlreadyAddedFromBrowser":
+    "Google이 이미 연결된 {provider} 계정으로 로그인했어요. Google은 웹 브라우저에 로그인된 계정을 사용해요. 다른 계정을 추가하려면 코드로 계정 추가를 선택한 다음 Google 페이지에서 계정을 선택하세요.",
   "error.provider.accountDefault": "첫 번째 {provider} 계정은 제거할 수 없어요.",
   "error.provider.accountUsesKey":
     "이 {provider} 계정은 저장된 API 키를 사용하므로 로그인이 없어요. 키는 서버 설정 → 제공자에서 변경하세요.",
@@ -664,6 +685,7 @@ export const messages = {
   "error.provider.museHistoryRequired": "Muse는 세션 기록을 유지해야 해요.",
   "error.provider.museRequestUnsupported": "지원하지 않는 Muse 서버 요청이에요.",
   "error.provider.museConnectionFailed": "Muse 연결에 실패했어요. 대화를 재개해서 저장된 기록을 복구하세요.",
+  "error.provider.museChatStopped": "이 답변 중에 Muse가 멈췄어요. 메시지를 다시 보내 주세요.",
   "error.provider.museUnknownSession": "알 수 없는 Muse 세션이에요.",
   "error.provider.museInvalidToolResult": "올바르지 않은 OpenBot 도구 결과예요.",
   "error.provider.museMcpRequired": "Muse는 세션 MCP 서버를 지원해야 해요.",
@@ -690,6 +712,12 @@ export const messages = {
   "error.provider.museSignIn": "계속하려면 호스트 컴퓨터에서 Muse에 로그인하세요.",
   "error.provider.inceptionSignIn": "계속하려면 Inception API 키를 추가하세요.",
   "error.provider.deepseekSignIn": "계속하려면 DeepSeek API 키를 추가하세요.",
+  "error.provider.openrouterKeyLimit":
+    "이 요청은 저장된 OpenRouter API 키의 지출 한도를 초과합니다. OpenRouter의 Keys 페이지에서 한도를 확인하세요.",
+  "error.provider.openrouterInFlightBudget":
+    "진행 중인 요청이 OpenRouter의 임시 지출 한도에 도달했습니다. 잠시 후 다시 시도하세요.",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter가 이 요청을 거부했습니다. OpenRouter의 Keys에서 API 키 한도를, Credits에서 잔액을 확인하세요. 더 저렴한 모델을 사용해 볼 수도 있습니다.",
   "error.provider.openrouterSignIn": "계속하려면 OpenRouter API 키를 추가하세요.",
   "error.provider.terminalLoginFailed":
     "로그인 터미널을 열 수 없었어요. 이 호스트에서 제공자 CLI를 열어 로그인한 후 제공자를 새로 고치세요.",

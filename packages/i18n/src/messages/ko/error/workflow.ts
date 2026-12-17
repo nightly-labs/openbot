@@ -70,6 +70,9 @@ export const messages = {
   "error.workflow.stepMissing": "이 단계는 더 이상 존재하지 않아요.",
   "error.workflow.nodeMissing": "이 단계는 워크플로에 없어요.",
   "error.workflow.runMissing": "이 실행은 더 이상 존재하지 않아요.",
+  "error.workflow.queuedMissing": "이 대기 중인 이벤트가 더 이상 없습니다.",
+  "error.workflow.githubItemBusy":
+    "이 이슈 또는 풀 리퀘스트의 실행이 아직 열려 있습니다. 그 실행이 끝나면 이 이벤트가 시작됩니다.",
   "error.workflow.notRetryable": "실패했거나 중지된 단계만 다시 실행할 수 있어요.",
   "error.workflow.noDecision": "이 단계는 결정을 기다리고 있지 않아요.",
   "error.workflow.outputPlaceMissing": "이 출력의 메시징 위치를 선택하세요.",
@@ -81,6 +84,18 @@ export const messages = {
     "이 출력은 실행을 시작한 Slack 메시지에 작동합니다. Slack 멘션으로 실행을 시작하거나 채널에 게시를 선택하세요.",
   "error.workflow.telegramNoMessage":
     "이 출력은 실행을 시작한 Telegram 메시지에 작동합니다. Telegram 멘션으로 실행을 시작하거나 채팅에 게시를 선택하세요.",
+  "error.workflow.emailNoMessage":
+    "이 출력은 실행을 시작한 이메일에 답장합니다. 이 메일함의 새 이메일로 실행을 시작하거나 새 이메일을 선택하세요.",
+  "error.workflow.emailNoRecipient": "받는 사람에 주소를 추가하세요.",
+  "error.workflow.emailNoSubject": "이메일 제목을 추가하세요.",
+  "error.workflow.emailMailboxGone": "이 출력의 메일함이 삭제됐어요. 메일함을 다시 선택하세요.",
+  "error.workflow.emailOff":
+    "OpenBot이 지금 메일함에 연결할 수 없어요. 이메일에서 메일함을 확인한 다음 다시 시도하세요.",
+  "error.workflow.emailRefused": "메일 서버가 이메일을 거부했어요. 주소와 이메일 크기를 확인하세요.",
+  "error.workflow.emailUncertain":
+    "이메일이 전송 중에 멈췄어요. 이미 보내졌을 수 있어요. 다시 시도하기 전에 보낸편지함을 확인하세요.",
+  "error.workflow.emailDisabled":
+    "이 서버에서 이메일이 꺼져 있습니다. 소유자 또는 관리자가 서버 설정에서 켤 수 있습니다.",
   "error.workflow.outputConnectionOff": "이 출력의 메시징 연결이 꺼져 있거나 삭제됐어요. 위치를 다시 선택하세요.",
   "error.workflow.outputNotRunning": "메시징 연결이 지금 실행되고 있지 않아요. 실행될 때 다시 시도해 주세요.",
   "error.workflow.outputRefused": "위치에서 게시를 거부했어요. OpenBot이 그곳에 게시할 수 있는지 확인하세요.",

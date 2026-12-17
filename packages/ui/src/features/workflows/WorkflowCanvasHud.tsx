@@ -1,25 +1,10 @@
 import type { WorkflowRunStatus } from "@openbot/contracts/ipc";
 import type { AppFormat, AppTranslate } from "@openbot/i18n";
-import {
-  Button,
-  buttonVariants,
-  Check,
-  CircleAlert,
-  CirclePause,
-  DropdownMenu,
-  History,
-  LabelTooltipTrigger,
-  LoaderCircle,
-  Play,
-  RadialProgress,
-  Square,
-  UserCheck,
-  X,
-} from "@openbot/ui";
+import { Button, CirclePause, History, Hourglass, LabelTooltipTrigger, LoaderCircle, Play, X } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
 import { createMemo, For, Show, untrack } from "solid-js";
 import { useText } from "../../text";
-import { Hint, MOD_KEY } from "./workflow-board";
+import { Hint } from "./workflow-board";
 import { type CanvasColor, colorVar } from "./workflow-node-parts";
 
 export const hudBarRect = (anchor?: HTMLElement) => anchor?.closest(".wfn-hud")?.getBoundingClientRect();
@@ -112,33 +97,19 @@ export function WorkflowCanvasHeader(props: {
   pastRuns: readonly HudRun[];
   openRuns: readonly HudRun[];
   waiting: number;
-  olderRuns: boolean;
-  onLoadOlderRuns: () => void;
+  runsOpen: boolean;
+  onToggleRuns: () => void;
+  showRunsButton: boolean;
   step: HudStep | undefined;
-  onShowStep: (id: string) => void;
-  canRun: boolean;
-  running: boolean;
-  progress: { done: number; total: number };
-  onRun: () => void;
-  onStop: () => void;
   paused: boolean;
   onResume?: (() => void) | undefined;
   updating: boolean;
   people?: JSX.Element;
 }) {
   const { t, format } = useText();
-  const duration = (seconds: number) => t("workflow.node.runTime", { seconds: format.number(Math.max(1, seconds)) });
-  const outcome = (run: HudRun) => {
-    if (run.seconds === null) return t("workflow.node.running");
-    const time = duration(run.seconds);
-    if (run.status === "failed") return t("workflow.canvas.run.failedAfter", { duration: time });
-    if (run.status === "stopped") return t("workflow.canvas.run.stoppedAfter", { duration: time });
-    return time;
-  };
   const viewedRun = () =>
     props.openRuns.find((run) => run.number === props.viewing) ??
     props.pastRuns.find((run) => run.number === props.viewing);
-  const manyOpen = () => props.openRuns.length > 1 || props.waiting > 0;
   const statusVerb = (step: HudStep) =>
     step.status === "approval"
       ? t("workflow.canvas.status.approval")
@@ -162,7 +133,7 @@ export function WorkflowCanvasHeader(props: {
     <header class={props.frame === "window" ? "wfn-hud-top window-drag" : "wfn-hud-top"}>
       {props.title}
       <div class="wfn-hud-group">
-        <Show when={!props.previewing && viewedRun()}>
+        <Show when={!props.previewing && !props.runsOpen && viewedRun()}>
           {(entry) => (
             <div class="wfn-hud wfn-hud-viewing">
               <History aria-hidden="true" />
@@ -182,7 +153,7 @@ export function WorkflowCanvasHeader(props: {
             </div>
           )}
         </Show>
-        <Show when={props.paused}>
+        <Show when={props.paused && !props.runsOpen}>
           <div class="wfn-hud wfn-hud-paused">
             <CirclePause aria-hidden="true" />
             <span class="wfn-hud-label">{t("workflow.canvas.paused")}</span>
@@ -222,159 +193,50 @@ export function WorkflowCanvasHeader(props: {
             )}
           </Show>
         </div>
-        <div class="wfn-hud-live">
-          <Show when={!props.previewing && props.step}>
-            {(step) => (
-              <div class="wfn-hud wfn-hud-status" data-status={step().status}>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  class="wfn-hud-button wfn-hud-step"
-                  onClick={() => props.onShowStep(step().id)}
-                >
+        {props.people}
+        <Show when={!props.previewing && props.showRunsButton}>
+          <div class="wfn-hud">
+            <Button
+              variant="ghost"
+              size="sm"
+              class="wfn-hud-button wfn-runs-hud-button"
+              aria-expanded={props.runsOpen ? "true" : "false"}
+              onClick={props.onToggleRuns}
+            >
+              <Show
+                when={props.openRuns.length > 0}
+                fallback={
                   <Show
-                    when={step().status === "running"}
+                    when={props.waiting > 0}
                     fallback={
-                      step().status === "failed" ? <CircleAlert aria-hidden="true" /> : <UserCheck aria-hidden="true" />
+                      <>
+                        <History aria-hidden="true" />
+                        {t("workflow.canvas.run.list")}
+                        <Show when={props.pastRuns.length > 0}>
+                          <span class="wfn-hud-count">{format.number(props.pastRuns.length)}</span>
+                        </Show>
+                      </>
                     }
                   >
-                    <LoaderCircle class="wfn-hud-spin" aria-hidden="true" />
+                    <Hourglass aria-hidden="true" />
+                    <span class="wfn-runs-hud-waiting">
+                      {t("workflow.runs.waitingCount", { count: format.number(props.waiting) })}
+                    </span>
                   </Show>
-                  <span class="wfn-hud-meta">{statusVerb(step())}</span>
-                  <span class="wfn-hud-step-name">{step().name}</span>
-                  <Show when={step().more > 0}>
-                    <span class="wfn-hud-count">{t("workflow.canvas.status.more", { count: step().more })}</span>
-                  </Show>
-                </Button>
-              </div>
-            )}
-          </Show>
-        </div>
-        {props.people}
-        <Show when={!props.previewing && (props.pastRuns.length > 0 || props.canRun || props.running)}>
-          <div class="wfn-hud">
-            <Show when={props.pastRuns.length > 0}>
-              <DropdownMenu.Root placement="bottom-end" gutter={8} getAnchorRect={hudBarRect} modal={false}>
-                <DropdownMenu.Trigger class={`${buttonVariants({ variant: "ghost", size: "sm" })} wfn-hud-button`}>
-                  <History aria-hidden="true" />
-                  {t("workflow.canvas.run.history")}
-                  <span class="wfn-hud-count">{format.number(props.pastRuns.length)}</span>
-                </DropdownMenu.Trigger>
-                <DropdownMenu.Portal>
-                  <DropdownMenu.Content
-                    class="wfn-menu wfn-results-menu"
-                    data-wfn-portal=""
-                    aria-label={t("workflow.canvas.run.list")}
-                  >
-                    <DropdownMenu.Item onSelect={() => props.onView(null)}>
-                      <span class="wfn-menu-text">{t("workflow.canvas.run.latest")}</span>
-                      <Check
-                        class="wfn-menu-check"
-                        data-off={props.viewing === null ? undefined : ""}
-                        aria-hidden="true"
-                      />
-                    </DropdownMenu.Item>
-                    <DropdownMenu.Separator />
-                    <For each={props.pastRuns}>
-                      {(entry) => (
-                        <DropdownMenu.Item onSelect={() => props.onView(entry.number)}>
-                          <span class="wfn-menu-text">{t("workflow.canvas.run.number", { number: entry.number })}</span>
-                          <span class="wfn-menu-meta">
-                            {t("workflow.canvas.run.meta", {
-                              time: timeLabel(t, format, entry.at),
-                              outcome: outcome(entry),
-                            })}
-                          </span>
-                          <Check
-                            class="wfn-menu-check"
-                            data-off={props.viewing === entry.number ? undefined : ""}
-                            aria-hidden="true"
-                          />
-                        </DropdownMenu.Item>
-                      )}
-                    </For>
-                    <Show when={props.olderRuns}>
-                      <DropdownMenu.Separator />
-                      <DropdownMenu.Item closeOnSelect={false} onSelect={props.onLoadOlderRuns}>
-                        <span class="wfn-menu-text">{t("workflow.canvas.run.older")}</span>
-                      </DropdownMenu.Item>
-                    </Show>
-                  </DropdownMenu.Content>
-                </DropdownMenu.Portal>
-              </DropdownMenu.Root>
-              <Show when={props.canRun || props.running}>
-                <span class="wfn-hud-separator" aria-hidden="true" />
-              </Show>
-            </Show>
-            <Show
-              when={props.running}
-              fallback={
-                <Show when={props.canRun}>
-                  <Hint label={t("workflow.trigger.runWorkflow")} keys={[MOD_KEY, "↵"]} placement="bottom">
-                    <LabelTooltipTrigger as={Button} size="sm" class="wfn-hud-button wfn-hud-run" onClick={props.onRun}>
-                      <Play aria-hidden="true" />
-                      {t("workflow.trigger.runWorkflow")}
-                    </LabelTooltipTrigger>
-                  </Hint>
+                }
+              >
+                <LoaderCircle class="wfn-hud-spin" aria-hidden="true" />
+                <span>{t("workflow.runs.runningCount", { count: format.number(props.openRuns.length) })}</span>
+                <Show when={props.waiting > 0}>
+                  <span class="wfn-runs-hud-sep" aria-hidden="true">
+                    ·
+                  </span>
+                  <span class="wfn-runs-hud-waiting">
+                    {t("workflow.runs.waitingCount", { count: format.number(props.waiting) })}
+                  </span>
                 </Show>
-              }
-            >
-              <Show when={manyOpen()}>
-                <DropdownMenu.Root placement="bottom-end" gutter={8} getAnchorRect={hudBarRect} modal={false}>
-                  <DropdownMenu.Trigger class={`${buttonVariants({ variant: "ghost", size: "sm" })} wfn-hud-button`}>
-                    <LoaderCircle class="wfn-hud-spin" aria-hidden="true" />
-                    {t("workflow.canvas.run.open", { count: props.openRuns.length })}
-                    <Show when={props.waiting > 0}>
-                      <span class="wfn-hud-count">
-                        {t("workflow.github.history.waitingCount", {
-                          count: props.waiting,
-                          number: format.number(props.waiting),
-                        })}
-                      </span>
-                    </Show>
-                  </DropdownMenu.Trigger>
-                  <DropdownMenu.Portal>
-                    <DropdownMenu.Content
-                      class="wfn-menu wfn-results-menu"
-                      data-wfn-portal=""
-                      aria-label={t("workflow.canvas.run.openList")}
-                    >
-                      <For each={props.openRuns}>
-                        {(entry) => (
-                          <DropdownMenu.Item onSelect={() => props.onView(entry.number)}>
-                            <span class="wfn-menu-text">
-                              {t("workflow.canvas.run.number", { number: entry.number })}
-                            </span>
-                            <span class="wfn-menu-meta">{entry.item ?? timeLabel(t, format, entry.at)}</span>
-                            <Check
-                              class="wfn-menu-check"
-                              data-off={props.viewing === entry.number ? undefined : ""}
-                              aria-hidden="true"
-                            />
-                          </DropdownMenu.Item>
-                        )}
-                      </For>
-                    </DropdownMenu.Content>
-                  </DropdownMenu.Portal>
-                </DropdownMenu.Root>
-                <span class="wfn-hud-separator" aria-hidden="true" />
               </Show>
-              <span class="wfn-hud-progress">
-                <RadialProgress
-                  class="wfn-hud-ring"
-                  aria-label={t("workflow.canvas.run.progress")}
-                  value={props.progress.total ? (props.progress.done / props.progress.total) * 100 : 0}
-                />
-                {t("workflow.canvas.run.done", {
-                  done: format.number(props.progress.done),
-                  total: format.number(props.progress.total),
-                })}
-              </span>
-              <Button variant="secondary" size="sm" class="wfn-hud-button wfn-hud-stop" onClick={props.onStop}>
-                <Square aria-hidden="true" />
-                {t("workflow.node.stop")}
-              </Button>
-            </Show>
+            </Button>
           </div>
         </Show>
       </div>

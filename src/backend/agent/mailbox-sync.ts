@@ -4,6 +4,7 @@ import {
   type AgentEvent,
   type AgentSummary,
   type ConversationMessage,
+  type ConversationPage,
   type ConversationSnapshot,
   modelSwitchReason,
   type QueueDeliveryStatus,
@@ -13,6 +14,7 @@ import {
 import { Effect, type Scope } from "effect";
 import { isMailboxMessageCopy } from "../conversation-snapshots";
 import { withoutQueuePositions } from "../database/conversation-writer";
+import { turnStartedAt } from "../delivery-turn-start";
 import type { MailboxStore } from "../mailbox-store";
 import type { OpenBotDatabase } from "../openbot-database";
 import type { ConversationRuntime } from "./conversation-runtime";
@@ -73,9 +75,13 @@ export class MailboxSync {
     const turnId =
       context.planContinuation?.turnIds[0] ??
       context.resumeAfterUsageLimit?.previousTurnIds[0] ??
+      (context.delivery.sender.kind === "user" ? context.restartedTurnId : undefined) ??
       context.delivery.turnId;
     if (turnId === null) delete message.turnId;
     else message.turnId = turnId;
+    const started = turnStartedAt(context.turnStarts, turnId).turnStartedAt;
+    if (started === undefined) delete message.turnStartedAt;
+    else message.turnStartedAt = started;
     if (turnId !== null && turnId !== deliveryId)
       for (const note of snapshot.messages)
         if (note.turnId === deliveryId && modelSwitchReason(note) !== null) note.turnId = turnId;
@@ -156,7 +162,27 @@ export class MailboxSync {
       if (before.get(agentId) !== requests.get(agentId)) this.#hooks.threadRequestsChanged(agentId);
   }
 
-  refreshQueuePositions(messages: readonly ConversationMessage[]): void {
+  refreshPage(page: Pick<ConversationPage, "agentId" | "threadId" | "activeTurnId" | "revision" | "messages">): void {
+    const stored = new Map(page.messages.map((message) => [message.id, { ...message }]));
+    for (const message of page.messages) this.#refreshOpenRequest(message);
+    const refreshed = page.messages.filter((message) => message.exchange !== stored.get(message.id)?.exchange);
+    const changedMessages =
+      page.threadId && refreshed.length > 0
+        ? this.#database.changedConversationMessages(page.threadId, refreshed, stored)
+        : [];
+    if (page.threadId && changedMessages.length > 0)
+      page.revision = this.#database.persistConversationChanges({
+        agentId: page.agentId,
+        threadId: page.threadId,
+        activeTurnId: page.activeTurnId,
+        changedMessages,
+        eventType: "conversation.mailbox-reconciled",
+        detail: { messageCount: changedMessages.length },
+      });
+    this.#refreshQueuePositions(page.messages);
+  }
+
+  #refreshQueuePositions(messages: readonly ConversationMessage[]): void {
     const queued = (delivery: { status: string } | undefined) => delivery?.status === "queued";
     if (!messages.some((message) => queued(message.delivery) || message.exchange?.deliveries.some(queued))) return;
     const positions = this.#mailbox.queuedPositions();
@@ -196,12 +222,9 @@ export class MailboxSync {
   }
 
   #reconcileThread(agent: AgentSummary, threadId: string): boolean {
-    const page = this.#database.readConversationPage(agent.id, agent.threadId, { type: "latest" }, 100);
+    const page = this.#database.readLatestConversation(agent.id, threadId);
     const persisted: ConversationSnapshot = {
-      agentId: page.agentId,
-      threadId: page.threadId,
-      activeTurnId: page.activeTurnId,
-      revision: page.revision,
+      ...page,
       messages: page.messages.map((message) => ({ ...message })),
     };
     const oldest = persisted.messages[0]?.createdAt;
@@ -252,10 +275,10 @@ export class MailboxSync {
 
   emitQueue(agentId: string): void {
     const queue = this.queueSnapshot(agentId);
-    let routinesChanged = false;
-    for (const delivery of [...queue.deliveries, ...this.#mailbox.taskRoutineDeliveries(agentId)]) {
-      if (this.#routines.reconcileDelivery(delivery)) routinesChanged = true;
-    }
+    const routinesChanged = this.#routines.reconcileDeliveries(agentId, [
+      ...queue.deliveries,
+      ...this.#mailbox.taskRoutineDeliveries(agentId),
+    ]);
     this.#hooks.emit({ type: "queue-changed", snapshot: queue });
     if (routinesChanged) this.#routines.stateChanged(agentId);
     this.#emitThreadRequests();

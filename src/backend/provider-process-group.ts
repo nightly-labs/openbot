@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import type { RunningProcess } from "./process-launch";
+import { limitProcessOutputDrain, type RunningProcess } from "./process-launch";
 
 export const PROVIDER_PROCESS_GROUP = process.platform !== "win32";
 
@@ -52,7 +52,14 @@ function endGroupOnQuit(leader: number): () => void {
   };
 }
 
-type GroupReadFailure = Error & { code?: string | number | null; killed?: boolean; signal?: NodeJS.Signals | null };
+type GroupReadFailure = Error & {
+  code?: string | number | null;
+  killed?: boolean;
+  signal?: NodeJS.Signals | null;
+  stderr?: string;
+};
+
+const STDERR_KEPT_BYTES = 4096;
 
 export function readProcessGroupOutput(
   file: string,
@@ -66,12 +73,15 @@ export function readProcessGroupOutput(
       ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
     });
     const leader = child.pid;
+    limitProcessOutputDrain(child);
     if (leader === undefined) {
       child.once("error", reject);
       return;
     }
     const forget = endGroupOnQuit(leader);
     const chunks: Buffer[] = [];
+    const errorChunks: Buffer[] = [];
+    let errorSize = 0;
     let size = 0;
     let failure: GroupReadFailure | null = null;
     let ending = false;
@@ -111,7 +121,11 @@ export function readProcessGroupOutput(
       if (size <= options.maxBuffer) chunks.push(chunk);
       else stop(Object.assign(new RangeError("stdout maxBuffer length exceeded"), { killed: true }));
     });
-    child.stderr.resume();
+    child.stderr.on("data", (chunk: Buffer) => {
+      if (errorSize >= STDERR_KEPT_BYTES) return;
+      errorChunks.push(chunk.subarray(0, STDERR_KEPT_BYTES - errorSize));
+      errorSize += chunk.length;
+    });
     child.once("exit", endGroup);
     child.once("error", (error) => {
       stop(error);
@@ -120,7 +134,14 @@ export function readProcessGroupOutput(
     child.once("close", (code, signal) => {
       if (failure) return settle(failure);
       if (code === 0) return settle(null);
-      settle(Object.assign(new Error(`Command failed: ${file}`), { code, signal, killed: false }));
+      settle(
+        Object.assign(new Error(`Command failed: ${file}`), {
+          code,
+          signal,
+          killed: false,
+          stderr: Buffer.concat(errorChunks).toString("utf8"),
+        }),
+      );
     });
   });
 }

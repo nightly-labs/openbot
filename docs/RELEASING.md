@@ -34,7 +34,7 @@ newest version that is not blocked, also when that version is older. A CLI that 
 
 ## One-time GitHub setup
 
-Create the `release` environment in `nightly-labs/openbot`, then add these environment secrets:
+Create the `release` environment in `openbot-hub/openbot`, then add these environment secrets:
 
 - `CSC_LINK` — a base64-encoded Developer ID Application `.p12` file.
 - `MAC_PROVISIONING_PROFILE` — the base64-encoded Developer ID provisioning profile for
@@ -61,16 +61,16 @@ The Docker image needs no secret: the `docker-publish` job pushes with `GITHUB_T
 even when the source repository is public. A successful push does not confirm public access.
 
 After the first push, a package administrator must open the
-[OpenBot package](https://github.com/orgs/nightly-labs/packages/container/package/openbot):
+[OpenBot package](https://github.com/orgs/openbot-hub/packages/container/package/openbot):
 
 1. Open **Package settings** and set **Change visibility** to **Public**.
-2. Check that the package is linked to `nightly-labs/openbot`. The Dockerfile sets the
-   `org.opencontainers.image.source` label for this link.
-3. Under **Manage Actions access**, check that `nightly-labs/openbot` has write access.
+2. Check that the package is linked to `openbot-hub/openbot`. If it is not, use **Connect
+   repository** in the package settings: the Dockerfile label names `nightly-labs/openbot` (see below).
+3. Under **Manage Actions access**, check that `openbot-hub/openbot` has write access.
 
 If **Public** is disabled by organization administrators, an organization owner must enable
 **Public** under **Package creation** in the
-[organization package settings](https://github.com/organizations/nightly-labs/settings/packages).
+[organization package settings](https://github.com/organizations/openbot-hub/settings/packages).
 Make OpenBot public, then restore the previous organization policy. Existing public packages stay
 public when this creation permission is disabled again.
 
@@ -78,12 +78,29 @@ If a release pushed its image but users cannot pull it, check these settings fir
 visibility makes the existing tags public; no rebuild is needed. Tags `0.30.0` and `0.31.0` have
 no `v` prefix. Later releases also publish `v<version>` as an alias.
 
+The repository moved from `nightly-labs` to `openbot-hub`. Installs that pull
+`ghcr.io/nightly-labs/openbot` still get each release: the `docker-publish` job copies the image,
+its architecture tags and `latest` to that package too, before the anonymous access check. The
+copy logs in with the repository secret `LEGACY_GHCR_TOKEN`: a classic personal access token with
+only `write:packages`, of an owner of `nightly-labs`. It expires on 2027-12-14. Before that date,
+replace it, or stop the copy. GHCR does not compare the login name with the token owner, so the
+release works when another person pushes the tag. Without the secret, the copy uses
+`GITHUB_TOKEN`. The "Copy Docker images to the new package" workflow (`ghcr-backfill.yml`,
+manual) copies each earlier tag to the new package, so pinned versions also work with the new
+image name. Run it once after the move and before the first release, then make the new package
+public as above. The images of earlier releases have attestations of `nightly-labs/openbot`;
+verify them with `--repo nightly-labs/openbot`.
+
+The Docker image keeps the label
+`org.opencontainers.image.source=https://github.com/nightly-labs/openbot`: instance hosts prune
+old images by that value (`docker/instances/openbot-instance`). Do not change it.
+
 Check access with an empty Docker configuration, so a saved login cannot hide the fault:
 
 ```sh
 anonymous_config=$(mktemp -d)
-docker --config "$anonymous_config" manifest inspect ghcr.io/nightly-labs/openbot:latest
-docker --config "$anonymous_config" manifest inspect ghcr.io/nightly-labs/openbot:0.30.0
+docker --config "$anonymous_config" manifest inspect ghcr.io/openbot-hub/openbot:latest
+docker --config "$anonymous_config" manifest inspect ghcr.io/openbot-hub/openbot:0.30.0
 rm -rf "$anonymous_config"
 ```
 
@@ -143,19 +160,21 @@ A tag build signs the Windows release with Azure Artifact Signing. It needs no s
   certificate each day with the same subject.
 - The Entra app registration `openbot-release-signing` has the **Artifact Signing Certificate Profile
   Signer** role on that profile only. Its federated credential trusts the subject
-  `repo:nightly-labs@100160810/openbot@1332461149:environment:release`, because this repository uses
+  `repo:openbot-hub@367891429/openbot@1332461149:environment:release`, because this repository uses
   GitHub's immutable OIDC subject format. A dry run has no environment, so it cannot sign.
 - The `windows` job logs in with `azure/login`, caches a token for the signing service, and runs
   `bun run dist:win --config electron-builder.windows-signing.yml`, then runs `az account clear`, so
   the steps after the build have no Azure session. That overlay adds
   `win.azureSignOptions` and `forceCodeSigning`. electron-builder signs `OpenBot.exe`, every `.exe` from
   `extraResources` (the remote desktop runtime and the Computer Use driver), the NSIS
-  installer, and its uninstaller. It does not sign the `.node` and `.dll` files of the voice runtime,
-  because the overlay sets no `win.signExts`. The provider CLIs are not packaged on Windows, so their
-  vendor signatures do not change.
+  installer, and its uninstaller. The overlay's `win.signExts` also signs every `.dll` and `.node`
+  file: Electron's (such as `ffmpeg.dll` and `vk_swiftshader.dll`), the native modules, and the voice
+  runtime. Smart App Control blocks an unsigned DLL, and OpenBot then does not open. The provider
+  CLIs are not packaged on Windows, so their vendor signatures do not change.
 - `verify:package:win --require-signature` requires a valid signature with the `app-update.yml`
-  publisher on each of those executables, and the next step requires the same signer on the
-  installer. A dry run requires `NotSigned` instead.
+  publisher on each of those executables and on each `.dll` and `.node` file in the package, and the
+  next step requires the same signer on the installer. A dry run requires `NotSigned` on the
+  executables instead.
 - `-f mode=windows-signing` checks the login and the signing service without a release (see
   [Publish a version](#publish-a-version) for the command).
 
@@ -446,6 +465,36 @@ Move this pin at release preparation, with the release-upgrade-safety audit, and
 a pinned runtime is OpenBot's supply chain, and a Bun security release only reaches users through an
 OpenBot release. One reviewed commit per release.
 
+## Release the Obsidian plugin
+
+Publish the plugin in [openbot-hub/openbot-obsidian](https://github.com/openbot-hub/openbot-obsidian).
+Obsidian reads the root manifest on the default branch of that repository. Keep the
+plugin tags and downloads there. The OpenBot desktop updater uses this repository's releases.
+
+1. Update the [plugin manifest](../apps/obsidian-plugin/manifest.json). Check the minimum
+   Obsidian version and the [submission requirements](https://docs.obsidian.md/community-directory/submission-requirements-for-plugins).
+   Include new network use or account requirements in the plugin README and privacy notice.
+2. Follow the [plugin guide](../apps/obsidian-plugin/README.md) to build and test the ZIP.
+   Check sign-in, a note, a selection, a reply and sign-out.
+3. In the plugin repository, run `npm ci --ignore-scripts` and
+   `node scripts/sync.mjs /path/to/openbot`. Use the OpenBot checkout that you tested.
+   Check the source files, translations, license notices and dependency versions.
+   Match the package and lockfile versions to the manifest.
+4. In a clean copy of the plugin repository, run `npm ci --ignore-scripts`, `npm run typecheck`
+   and `npm run build`. Compare the three release files with the tested files in
+   `apps/obsidian-plugin/dist/openbot/`. Resolve any difference before release.
+5. Tag the tested commit on the plugin's default branch. Use the exact plugin version
+   without a `v` prefix. In the plugin repository, run `gh workflow run release.yml --ref <version>`.
+   The workflow builds the files and creates GitHub attestations. After both jobs pass, run
+   `gh run download <run-id> --name openbot --dir <empty-directory>`.
+6. Compare the four downloads with the tested build. For each file, run
+   `gh attestation verify <file> --repo openbot-hub/openbot-obsidian --source-ref refs/tags/<version> --source-digest <commit> --signer-workflow openbot-hub/openbot-obsidian/.github/workflows/release.yml`.
+   Publish the verified `main.js`, `manifest.json`, `styles.css` and `openbot.zip` on the release
+   for that tag. Check the update in Obsidian and the scan on the Community site.
+7. For the first release, follow [Obsidian’s submission procedure](https://docs.obsidian.md/plugins/releasing/submit-plugin).
+   Link the maintainer's GitHub account, submit `openbot-hub/openbot-obsidian` and resolve
+   any review errors. Check installation in **Settings → Community plugins** in a clean vault.
+
 ## Release notes
 
 `CHANGELOG.md` is the text of the `/changelog` page on the public site. Each pull request writes its
@@ -670,13 +719,14 @@ The workflow:
 10. builds a Docker image (`docker/Dockerfile`) from each Linux AppImage on a runner of that
     architecture, after it checks the AppImage against its `SHA256SUMS` file. It starts each image
     with `docker/seccomp.json`, waits for `openbot status`, and stops it, which must exit with 0;
-11. after the GitHub Release is published, pushes both images to `ghcr.io/nightly-labs/openbot`
+11. after the GitHub Release is published, pushes both images to `ghcr.io/openbot-hub/openbot`
     with the tags `<version>-amd64` and `<version>-arm64`, joins them under `<version>`, `v<version>`,
     `latest` and `sha-<commit>`, and attests the build provenance of that image. It then checks
     anonymous access to both architectures. See [Docker](docker.md).
 
 Users can verify a downloaded artifact with
-`gh attestation verify <file> --repo nightly-labs/openbot`.
+`gh attestation verify <file> --repo openbot-hub/openbot`. Artifacts of releases from before the
+move to `openbot-hub` need `--repo nightly-labs/openbot`.
 
 ### When the tag run fails
 
@@ -873,7 +923,7 @@ To stop a bad release on each path at once, before the patch is ready, make the 
 the latest one:
 
 ```sh
-gh release edit vX.Y.(Z-1) --latest --repo nightly-labs/openbot
+gh release edit vX.Y.(Z-1) --latest --repo openbot-hub/openbot
 ```
 
 electron-updater then sees an older version and offers no update. The update script of hosted and
@@ -965,7 +1015,7 @@ service routes. Use it on a pull request that changes the extension.
 2. In the Chrome Web Store Developer Dashboard of the "Nightly" publisher, add the service account
    email in **Account**. A publisher has one service account. Copy the publisher ID from
    **Publisher > Settings**.
-3. In `nightly-labs/openbot`, create the `chrome-web-store` environment. Limit its deployments to
+3. In `openbot-hub/openbot`, create the `chrome-web-store` environment. Limit its deployments to
    `v*.*.*` tags. Add the secret `CHROME_WEB_STORE_SERVICE_ACCOUNT_KEY` (the JSON key) and the
    variable `CHROME_WEB_STORE_PUBLISHER_ID`.
 4. In the dashboard, set the distribution and the rollout percentage. The API publishes with the
@@ -1037,7 +1087,7 @@ Before creating the first tag or any later release:
 0. run the Team API compatibility matrix for every protocol that remains in the adapter registry. The matrix must cover an older client with the new host, the new client with an older host, matching versions, no shared protocol, capability omission, unknown optional events, and malformed known events. Do not reduce this matrix because a protocol is old or because many application versions separate the peers. Confirm that each supported protocol still has unchanged client and host fixtures;
 
 1. run `bun run release:preflight` and resolve every reported release-secret or repository gate.
-   In a checkout with more than one GitHub remote, set `GH_REPO=nightly-labs/openbot`: without it,
+   In a checkout with more than one GitHub remote, set `GH_REPO=openbot-hub/openbot`: without it,
    `gh` cannot select a repository, and the preflight reports every secret as missing.
    It also stops when the live Marketplace does not have the catalog of `main`: publish it as
    [the catalog README](../marketplace/production-catalog/README.md#prepare-and-publish) says;

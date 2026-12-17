@@ -55,7 +55,11 @@ if (typeof window !== "undefined") {
 }
 
 export function shortcutEnvironment(): ShortcutEnvironment {
-  return { platform: currentDevicePlatform(), browser: typeof window === "undefined" || !("openbot" in window) };
+  return {
+    platform: currentDevicePlatform(),
+    browser: typeof window === "undefined" || !("openbot" in window),
+    development: import.meta.env.DEV,
+  };
 }
 
 export function useShortcutOverrides(): () => ShortcutOverrides {
@@ -68,9 +72,10 @@ export function setShortcut(command: ShortcutCommand, key: ShortcutChord | null)
   setOverridesSignal(next);
 }
 
-export function resetShortcuts(): void {
-  writeOverrides({});
-  setOverridesSignal({});
+export function resetShortcuts(keep?: ShortcutCommand): void {
+  const next = keep ? withShortcut({}, keep, overrides()[keep] ?? null) : {};
+  writeOverrides(next);
+  setOverridesSignal(next);
 }
 
 function currentShortcut(command: ShortcutCommand): ShortcutChord {

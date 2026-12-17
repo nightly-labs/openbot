@@ -1,3 +1,4 @@
+import { type AccountDeletionStatus, parseAccountDeletionStatus } from "@openbot/contracts/account-deletion";
 import { isAgentTemplateId } from "@openbot/contracts/agent-template-links";
 import {
   type BillingPlanChangePreview,
@@ -19,6 +20,7 @@ import {
   type CustomServerCheckoutResult,
   parseCustomServerCheckoutResult,
 } from "@openbot/contracts/custom-server-plans";
+import { type EmailLink, emailLinkFromParts } from "@openbot/contracts/email-links";
 import {
   type HostedServerCatalog,
   type HostedServerList,
@@ -71,6 +73,9 @@ import {
   type ExternalLinkBrowsers,
   type ExternalLinkFallback,
   type ExternalLinkPreference,
+  type GeminiLiveEvent,
+  type GeminiLiveSession,
+  type GeminiLiveStatus,
   type GitHubConnectorRepositories,
   type GitHubConnectorStatus,
   type HostedSiteList,
@@ -143,6 +148,7 @@ import {
   type SpeechAudio,
   type SpeechModelStatus,
   type SpeechSettings,
+  type TelemetryPreference,
   UPDATE_PHASES,
   type UpdatePreference,
   type UpdateStatus,
@@ -195,6 +201,7 @@ export function decodeAppInfo(value: unknown): AppInfo {
     variant,
     analyticsCaptureUrl,
     analyticsInstallId,
+    telemetryOff,
     softwareRendering,
     hourCycle,
     aboveAppsSupport,
@@ -206,6 +213,7 @@ export function decodeAppInfo(value: unknown): AppInfo {
     throw new Error("Invalid analytics capture URL.");
   if (analyticsInstallId !== undefined && !isString(analyticsInstallId))
     throw new Error("Invalid analytics install ID.");
+  if (telemetryOff !== undefined && telemetryOff !== true) throw new Error("Invalid telemetry switch.");
   if (softwareRendering !== undefined && !isBoolean(softwareRendering))
     throw new Error("Invalid software rendering flag.");
   if (hourCycle !== undefined && !isOneOf(["h12", "h23"] as const, hourCycle)) throw new Error("Invalid hour cycle.");
@@ -223,6 +231,7 @@ export function decodeAppInfo(value: unknown): AppInfo {
     variant,
     ...(analyticsCaptureUrl === undefined ? {} : { analyticsCaptureUrl }),
     ...(analyticsInstallId === undefined ? {} : { analyticsInstallId }),
+    ...(telemetryOff === undefined ? {} : { telemetryOff }),
     ...(softwareRendering === undefined ? {} : { softwareRendering }),
     ...(hourCycle === undefined ? {} : { hourCycle }),
     ...(aboveAppsSupport === undefined ? {} : { aboveAppsSupport }),
@@ -247,6 +256,10 @@ export function decodeAppSetupState(value: unknown): AppSetupState {
 
 export function decodeAnalyticsPreference(value: unknown): AnalyticsPreference {
   return { enabled: requiredBoolean(decodeRecord(value, "analytics preference"), "enabled") };
+}
+
+export function decodeTelemetryPreference(value: unknown): TelemetryPreference {
+  return { off: requiredBoolean(decodeRecord(value, "telemetry preference"), "off") };
 }
 
 export const decodeApprovalAutomationPreference: (value: unknown) => ApprovalAutomationPreference = guardedDecoder(
@@ -412,15 +425,27 @@ function optionalAnalyticsEnabled(user: DynamicRecord): Pick<CentralAuthUser, "a
 
 function decodeCentralAuthIssue(value: unknown): CentralAuthIssue {
   const issue = decodeRecord(value, "account issue");
-  const { retryAfterSeconds, reference } = issue;
+  const { suggestion, retryAfterSeconds, reference, humanCheckUrl } = issue;
+  if (suggestion !== undefined && !isString(suggestion)) throw new Error("Invalid suggestion.");
+  if (humanCheckUrl !== undefined && !(isString(humanCheckUrl) && isWebAddress(humanCheckUrl))) {
+    throw new Error("Invalid humanCheckUrl.");
+  }
   if (retryAfterSeconds !== undefined && !isNumber(retryAfterSeconds)) throw new Error("Invalid retryAfterSeconds.");
   if (reference !== undefined && !isString(reference)) throw new Error("Invalid reference.");
   return {
     code: requiredString(issue, "code"),
     message: requiredString(issue, "message"),
+    ...(suggestion === undefined ? {} : { suggestion }),
     ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
     ...(reference === undefined ? {} : { reference }),
+    ...(humanCheckUrl === undefined ? {} : { humanCheckUrl }),
   };
+}
+
+function isWebAddress(value: string): boolean {
+  if (!URL.canParse(value)) return false;
+  const { protocol } = new URL(value);
+  return protocol === "https:" || protocol === "http:";
 }
 
 export function decodeMobileConnectTicket(value: unknown): MobileConnectTicket {
@@ -453,6 +478,9 @@ export function decodeMobileConnectedDevices(value: unknown): MobileConnectedDev
       connectedAt: requiredNumber(device, "connectedAt"),
       lastActiveAt: requiredNumber(device, "lastActiveAt"),
       via: device.via === "link" ? "link" : "code",
+      ...(device.connectLinkHostId === undefined
+        ? {}
+        : { connectLinkHostId: requiredString(device, "connectLinkHostId") }),
     };
   });
 }
@@ -673,6 +701,7 @@ export function decodeSpeechSettings(value: unknown): SpeechSettings {
     speed,
     codexLive: requiredBoolean(settings, "codexLive"),
     codexLiveVoice,
+    geminiLive: requiredBoolean(settings, "geminiLive"),
     turnPauseMs,
   };
 }
@@ -680,6 +709,34 @@ export function decodeSpeechSettings(value: unknown): SpeechSettings {
 export function decodeVoiceLiveSession(value: unknown): VoiceLiveSession {
   const session = decodeRecord(value, "live voice session");
   return { sessionId: requiredString(session, "sessionId"), sdp: requiredString(session, "sdp") };
+}
+
+export function decodeGeminiLiveStatus(value: unknown): GeminiLiveStatus {
+  const status = decodeRecord(value, "Gemini live voice status");
+  return { available: requiredBoolean(status, "available") };
+}
+
+export function decodeGeminiLiveSession(value: unknown): GeminiLiveSession {
+  const session = decodeRecord(value, "Gemini live voice session");
+  return {
+    sessionId: requiredString(session, "sessionId"),
+    token: requiredString(session, "token"),
+    setup: requiredString(session, "setup"),
+  };
+}
+
+export function decodeGeminiLiveEvent(value: unknown): GeminiLiveEvent {
+  const event = decodeRecord(value, "Gemini live voice event");
+  const sessionId = requiredString(event, "sessionId");
+  if (event.type === "ended") return { type: "ended", sessionId, error: nullableString(event, "error") };
+  if (event.type !== "answer") throw new Error("Invalid Gemini live voice event.");
+  return {
+    type: "answer",
+    sessionId,
+    callId: requiredString(event, "callId"),
+    success: requiredBoolean(event, "success"),
+    text: requiredString(event, "text"),
+  };
 }
 
 export function decodeVoiceLiveEvent(value: unknown): VoiceLiveEvent {
@@ -734,6 +791,12 @@ export function decodePendingAgentTemplate(value: unknown): string | null {
   return typeof value === "string" && isAgentTemplateId(value) ? value : null;
 }
 
+export function decodePendingEmailLink(value: unknown): EmailLink | null {
+  if (!isDynamicRecord(value) || !isString(value.serverId) || !isString(value.accountId) || !isString(value.messageId))
+    return null;
+  return emailLinkFromParts(value.serverId, value.accountId, value.messageId);
+}
+
 export function decodePendingMarketplaceListing(value: unknown): MarketplaceListingLink | null {
   if (!isDynamicRecord(value) || !isString(value.id)) return null;
   if (value.kind === "agent" && isMarketplaceAgentId(value.id)) return { kind: "agent", id: value.id };
@@ -747,6 +810,11 @@ export function decodeAgentImportSkill(value: unknown): string {
 }
 
 export const decodeVoid = emptyDecoder("IPC returned unexpected data.");
+
+export function decodeHumanCheckPassed(value: unknown): boolean {
+  if (typeof value === "boolean") return value;
+  throw new Error("Invalid human check response.");
+}
 
 export function decodeHostedSite(value: unknown): HostedSiteSummary {
   const site = parseHostedSiteSummary(value);
@@ -814,6 +882,12 @@ export function decodeBillingDetails(value: unknown): BillingDetails {
   return details;
 }
 
+export function decodeAccountDeletionStatus(value: unknown): AccountDeletionStatus {
+  const status = parseAccountDeletionStatus(value);
+  if (!status) throw new Error("Invalid account deletion response.");
+  return status;
+}
+
 export function decodeReferralState(value: unknown): ReferralState {
   const state = parseReferralState(value);
   if (!state) throw new Error("Invalid referral state response.");
@@ -866,6 +940,11 @@ export function decodeServerClaim(value: unknown): ServerClaim {
   const claim = parseServerClaim(value);
   if (!claim) throw new Error("Invalid server claim response.");
   return claim;
+}
+
+export function decodeHostedServerLatency(value: unknown): number | null {
+  if (value === null || (isNumber(value) && Number.isSafeInteger(value) && value >= 1 && value <= 6000)) return value;
+  throw new Error("Invalid server latency.");
 }
 
 export function decodeHostedServerCatalog(value: unknown): HostedServerCatalog {

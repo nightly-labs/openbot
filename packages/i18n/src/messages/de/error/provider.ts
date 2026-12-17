@@ -136,6 +136,8 @@ export const messages = {
     "Das Kontextfenster eines Modells muss eine ganze Zahl von Tokens zwischen {min} und {max} sein.",
   "error.provider.maxOutputInvalid":
     "Die maximale Ausgabe eines Modells muss eine ganze Zahl von Tokens zwischen {min} und {max} sein.",
+  "error.provider.maxOutputAboveWindow":
+    "Die maximale Ausgabe eines Modells muss kleiner als sein Kontextfenster sein.",
   "error.provider.reasoningEffortsInvalid": "Der Denkaufwand eines Modells ist ungültig.",
   "error.provider.inputsInvalid": "Die Eingabearten eines Modells sind ungültig.",
   "error.provider.headersTooMany": "Es gibt zu viele Header.",
@@ -281,6 +283,8 @@ export const messages = {
     "OpenCode Go hat die Anfrage abgelehnt. Ein neuer API-Schlüssel hilft hier nicht. Dein OpenCode-Go-Abo ist vielleicht nicht aktiv, oder OpenCode Go blockiert dein Netzwerk: Manche Dienste blockieren VPNs, Proxys oder bestimmte Länder. Prüfe in der OpenCode Console, ob dein Abo aktiv ist, oder schalte das VPN aus. Versuche es dann erneut. Du kannst auch ein anderes Modell wählen.",
   "error.provider.opencodeServiceFailure":
     "OpenCode konnte diesen Durchlauf nicht abschließen, da sein lokaler Dienst fehlgeschlagen ist. Versuche es erneut. Falls der Fehler weiter auftritt, verbinde OpenCode in den Einstellungen erneut.",
+  "error.provider.opencodeStorageFailure":
+    "OpenCode konnte diesen Durchlauf nicht in seinem eigenen Speicher sichern, deshalb wurde er beendet. Sende deine Nachricht erneut. Wenn das oft passiert, lass weniger OpenCode-Agenten gleichzeitig arbeiten und prüfe, ob auf dem Datenträger freier Platz ist.",
   "error.provider.opencodeEventTooLarge":
     "OpenCode wurde angehalten, weil ein Agent eine Datei geöffnet hat, die für OpenCode zu groß ist. Dadurch wurde die Arbeit aller OpenCode-Agenten gleichzeitig beendet. Sende deine Nachricht erneut. Sag deinen Agenten, dass sie keine Dateien über etwa 7 MB öffnen sollen.",
   "error.provider.opencodeStillStarting":
@@ -297,6 +301,8 @@ export const messages = {
     "Dem Modellserver ist für diesen Chat der Speicher ausgegangen. Starte einen neuen Chat, oder lade das Modell mit einer kleineren Kontextlänge und trage dasselbe Fenster in OpenBot in den Einstellungen seines Anbieters ein.",
   "error.provider.opencodeContextTooSmall":
     "Dieser Chat passt nicht in das Kontextfenster des Modells. Lade das Modell in Ollama oder LM Studio mit einer größeren Kontextlänge und trage dasselbe Fenster in OpenBot in den Einstellungen seines Anbieters ein. Oder wähle ein größeres Modell.",
+  "error.provider.opencodeTokensPerMinuteTooSmall":
+    "Der Tarif des Modellanbieters erlaubt nur {limit} Tokens pro Minute. Diese Nachricht braucht {requested} Tokens, weil sie auch die Anweisungen und Werkzeuge des Agenten enthält. Warten oder eine kürzere Nachricht hilft nicht. Wähle ein anderes Modell oder einen größeren Tarif im Anbieterkonto.",
   "error.provider.opencodeFreeLimit":
     "Die kostenlosen OpenCode-Modelle haben ihr Nutzungslimit erreicht. Alle kostenlosen Modelle teilen sich dieses Limit. Um weiterzumachen, füge einen OpenCode-Go-Schlüssel in den OpenCode-Einstellungen ein oder wähle ein Modell eines anderen Anbieters.",
   "error.provider.opencodeProviderFailed":
@@ -355,6 +361,10 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider} hat den Durchlauf ohne Antwort beendet. Klicke im Kanal auf „Weiter“, um die Aufgabe erneut auszuführen, oder auf „Neu zuweisen“, um sie einem anderen Mitglied zu geben.",
   "error.provider.acpProcessStopped": "{provider} wurde vor der Antwort beendet. Sende die Nachricht erneut.",
+  "error.provider.lowMemoryStopped":
+    "{provider} wurde beendet, als dieser Server wenig freien Arbeitsspeicher hatte. Lass weniger Agenten gleichzeitig arbeiten und sende die Nachricht dann erneut.",
+  "error.provider.lowMemoryStoppedHosted":
+    "{provider} wurde beendet, als dieser Server wenig freien Arbeitsspeicher hatte. Lass weniger Agenten gleichzeitig arbeiten und sende die Nachricht dann erneut. Ein größerer Tarif gibt dem Server mehr Arbeitsspeicher.",
   "error.provider.chatgptPageFailed": "OpenBot konnte die ChatGPT-Verbindungsseite nicht öffnen.",
   "error.provider.noneReady": "Kein Agentenanbieter ist bereit.",
   "error.provider.claudeTurnActive":
@@ -467,6 +477,8 @@ export const messages = {
     "Hermes hat diese Nachricht abgelehnt, bevor sie begann. Sende sie erneut. Wenn Hermes jede Nachricht ablehnt, starte OpenBot auf dem Computer neu, auf dem dieser Agent läuft.",
   "error.provider.hermesConnectionLost":
     "Hermes hat während dieser Nachricht die Verbindung verloren und weiß daher nicht, ob die Arbeit fertig ist. Prüfe, was der Agent getan hat, bevor du die Nachricht erneut sendest.",
+  "error.provider.hermesModelSwitchFailed":
+    "Hermes konnte nicht zu diesem Modell wechseln. Prüfe den Modell- und den Anbieternamen in deiner Nachricht oder wähle in der Modellauswahl ein Modell für diesen Agenten.",
   "error.provider.copilotThinkingRejected":
     "GitHub Copilot konnte dieses Modell nicht verwenden: Das Modell hat die Denk-Einstellung nicht akzeptiert. Wähle ein anderes Modell für diesen Agenten und sende deine Nachricht erneut.",
   "error.provider.copilotAnswerIncomplete":
@@ -506,6 +518,8 @@ export const messages = {
     "{provider} hat diese Nachricht wegen seiner Sicherheitsregeln blockiert. Wenn {provider} auch deine nächsten Nachrichten blockiert, starte einen neuen Chat.",
   "error.provider.codexAudioRefused":
     "Dieses Modell kann kein Audio anhören, darum hat es den Ton in diesem Chat nicht akzeptiert. OpenBot hat eine neue Codex-Sitzung mit dem Chatverlauf gestartet. Um fortzufahren, sende deine Anfrage erneut und bitte den Agenten, ohne den Ton zu arbeiten. Um Ton zu prüfen, wähle im Modellmenü des Agenten ein Modell, das Audio anhören kann.",
+  "error.provider.codexAudioUnreadable":
+    "Das Modell konnte den Ton in diesem Chat nicht lesen. OpenBot hat eine neue Codex-Sitzung mit dem Chatverlauf gestartet. Versuche es erneut. Wenn du eine Audiodatei gesendet hast, sende eine andere.",
   "error.provider.codexAccountSettingsUnreadable":
     "Codex konnte die Einstellungen deines ChatGPT-Kontos nicht laden, darum hat der Agent angehalten. Versuche es erneut. Wenn er wieder anhält, wähle für ChatGPT „Neu verbinden“ unter Servereinstellungen → Anbieter.",
   "error.provider.imageTooSmall":
@@ -530,6 +544,8 @@ export const messages = {
     "Muse konnte einen MCP-Server nicht starten und hat MCP in dieser Sitzung gesperrt. OpenBot hat eine neue Muse-Sitzung mit dem Chatverlauf gestartet. Versuche es erneut. Wenn der Fehler bleibt, schalte Computersteuerung oder den fehlerhaften MCP-Server für diesen Agenten aus.",
   "error.provider.claudeSessionMissing":
     "Claude Code hat die gespeicherte Sitzung dieses Chats nicht gefunden. OpenBot hat eine neue Claude-Code-Sitzung mit dem Chatverlauf gestartet. Versuche es erneut.",
+  "error.provider.claudeMcpHistoryRefused":
+    "Das Modell konnte einen früheren Toolaufruf in diesem Chat nicht lesen. OpenBot hat eine neue Claude-Code-Sitzung mit dem Chatverlauf gestartet. Versuche es erneut. Wenn der Fehler bleibt, wähle ein anderes Modell.",
   "error.provider.opencodeSessionMissing":
     "OpenCode hat die gespeicherte Sitzung dieses Chats nicht gefunden. OpenBot hat eine neue OpenCode-Sitzung mit dem Chatverlauf gestartet. Versuche es erneut.",
   "error.provider.sessionTurnLimit":
@@ -541,6 +557,10 @@ export const messages = {
   "error.provider.acpSignInStopped": "Die Anmeldung wurde vor dem Abschluss gestoppt.",
   "error.provider.geminiNoBrowserUseCode":
     "Dieser Computer hat keinen Browser für die Google-Anmeldung. Wähle „Mit Code anmelden“, öffne den Link auf einem beliebigen Gerät und füge dann den Code ein.",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini zeigt seine Anmeldeseite nur auf dem Computer, auf dem es läuft. Wähle „Mit Code anmelden“, öffne den Link auf einem beliebigen Gerät und füge dann den Code ein.",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini zeigt seine Anmeldeseite nur auf dem Computer, auf dem es läuft. Wähle „Konto mit Code hinzufügen“, öffne den Link auf einem beliebigen Gerät und füge dann den Code ein.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini konnte die Anmeldeseite nicht öffnen. Installiere einen Browser und xdg-utils und verbinde dich dann aus einer Desktop-Sitzung auf diesem Host. Ein Server ohne Desktop kann diese Anmeldung nicht abschließen.",
   "error.provider.geminiBrowserOpenFailed":
@@ -631,6 +651,8 @@ export const messages = {
   "error.provider.accountNotFound":
     "Dieses {provider}-Konto ist nicht auf diesem Computer. Aktualisiere und versuche es erneut.",
   "error.provider.accountAlreadyAdded": "Dieses {provider}-Konto ist bereits verbunden.",
+  "error.provider.accountAlreadyAddedFromBrowser":
+    "Google hat ein {provider}-Konto angemeldet, das bereits verbunden ist. Google nutzt das Konto, mit dem du im Webbrowser angemeldet bist. Um ein anderes Konto hinzuzufügen, wähle Konto mit Code hinzufügen und dann das Konto auf der Google-Seite.",
   "error.provider.accountDefault": "Das erste {provider}-Konto kann nicht entfernt werden.",
   "error.provider.accountUsesKey":
     "Dieses {provider}-Konto verwendet den gespeicherten API-Schlüssel und hat keine Anmeldung. Ändere den Schlüssel in Servereinstellungen → Anbieter.",
@@ -699,6 +721,7 @@ export const messages = {
   "error.provider.museRequestUnsupported": "Nicht unterstützte Muse-Serveranfrage.",
   "error.provider.museConnectionFailed":
     "Die Verbindung zu Muse ist fehlgeschlagen. Setze die Unterhaltung fort, um ihren gespeicherten Verlauf wiederherzustellen.",
+  "error.provider.museChatStopped": "Muse wurde während dieser Antwort beendet. Sende deine Nachricht noch einmal.",
   "error.provider.museUnknownSession": "Unbekannte Muse-Sitzung.",
   "error.provider.museInvalidToolResult": "Ungültiges OpenBot-Werkzeugergebnis.",
   "error.provider.museMcpRequired": "Muse muss MCP-Server pro Sitzung unterstützen.",
@@ -725,6 +748,12 @@ export const messages = {
   "error.provider.museSignIn": "Melde dich auf dem Host-Computer bei Muse an, um fortzufahren.",
   "error.provider.inceptionSignIn": "Füge einen Inception-API-Schlüssel hinzu, um fortzufahren.",
   "error.provider.deepseekSignIn": "Füge einen DeepSeek-API-Schlüssel hinzu, um fortzufahren.",
+  "error.provider.openrouterKeyLimit":
+    "Diese Anfrage überschreitet das Ausgabenlimit des gespeicherten OpenRouter-API-Schlüssels. Prüfe das Limit in OpenRouter unter „Keys“.",
+  "error.provider.openrouterInFlightBudget":
+    "Deine laufenden Anfragen haben das vorübergehende Ausgabenlimit von OpenRouter erreicht. Warte kurz und versuche es erneut.",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter hat diese Anfrage abgelehnt. Prüfe in OpenRouter das Limit des API-Schlüssels unter „Keys“ und das Guthaben unter „Credits“. Du kannst auch ein günstigeres Modell ausprobieren.",
   "error.provider.openrouterSignIn": "Füge einen OpenRouter-API-Schlüssel hinzu, um fortzufahren.",
   "error.provider.terminalLoginFailed":
     "Das Anmeldeterminal konnte nicht geöffnet werden. Öffne die Anbieter-CLI auf diesem Host, melde dich dort an und aktualisiere dann die Anbieter.",

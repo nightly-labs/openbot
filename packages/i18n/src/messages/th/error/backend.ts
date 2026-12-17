@@ -260,6 +260,7 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "ชื่อส่วนหัวต้องไม่มีช่องว่างหรือสัญลักษณ์ เช่น : ( ) / ใช้ชื่ออย่าง Authorization แล้วใส่คีย์หรือโทเค็นใน “ค่า”",
   "error.backend.mcpServerNoAnswer": "เซิร์ฟเวอร์ไม่ตอบภายใน {seconds} วินาที",
+  "error.backend.mcpServerNoAnswerWithOutput": "เซิร์ฟเวอร์ไม่ตอบภายใน {seconds} วินาที เซิร์ฟเวอร์เขียนว่า: {detail}",
   "error.backend.mcpSignInNotAccepted": "เซิร์ฟเวอร์ไม่ยอมรับการลงชื่อเข้าใช้นั้น",
   "error.backend.mcpSignInGrantRefused":
     "เซิร์ฟเวอร์ไม่ยอมรับการลงชื่อเข้าใช้ ลงชื่อเข้าใช้อีกครั้ง หากยังมีปัญหา ตรวจสอบว่าบัญชีของคุณอยู่ในไซต์หรือภูมิภาคเดียวกับแอปนี้",
@@ -269,6 +270,14 @@ export const messages = {
     "เซิร์ฟเวอร์ลงชื่อเข้าใช้ไม่ยอมรับ OpenBot ตอนทำการลงชื่อเข้าใช้ให้เสร็จ ลงชื่อเข้าใช้อีกครั้ง: OpenBot จะลงทะเบียนกับเซิร์ฟเวอร์ใหม่",
   "error.backend.googleSignInNeedsAccount": "ลงชื่อเข้าใช้บัญชี OpenBot ก่อน OpenBot ต้องใช้บัญชีนี้เพื่อลงชื่อเข้าใช้ Google ให้เสร็จ",
   "error.backend.googleSignInUnavailable": "OpenBot ลงชื่อเข้าใช้ Google ไม่สำเร็จ ลองอีกครั้งภายหลัง",
+  "error.backend.googleMcpDailyLimit": "{service} ใช้ถึงขีดจำกัดของ OpenBot สำหรับบัญชี Google นี้แล้ววันนี้ ใช้ได้อีกครั้งพรุ่งนี้",
+  "error.backend.googleMcpLimited": "Google จำกัดการใช้ {service} ชั่วคราว ลองอีกครั้งภายหลัง",
+  "error.backend.googleAppsLimitReached":
+    "{service} หยุดแล้ว: เซิร์ฟเวอร์นี้ใช้ขีดจำกัดเครดิตรายเดือนสำหรับแอป Google ครบแล้ว เจ้าของหรือผู้ดูแลระบบเปลี่ยนขีดจำกัดได้ที่ การตั้งค่าเซิร์ฟเวอร์ > แอป Google",
+  "error.backend.googleAppsNoCredits":
+    "{service} หยุดแล้ว: เซิร์ฟเวอร์นี้มีเครดิตไม่พอสำหรับการเรียกแอป Google เพิ่ม เจ้าของหรือผู้ดูแลระบบซื้อเครดิตได้ที่ การตั้งค่าเซิร์ฟเวอร์ > แอป Google",
+  "error.backend.googleAppsCreditsUnavailable": "ตอนนี้ OpenBot รับเครดิตสำหรับการเรียก {service} ไม่ได้ โปรดลองอีกครั้งภายหลัง",
+  "error.backend.googleAppsMonthlyLimit": "เซิร์ฟเวอร์นี้ไม่มีการเรียกแอป Google แบบชำระเงินเหลือในเดือนนี้ เพิ่มเครดิต แล้วลองอีกครั้ง",
   "error.backend.mcpSignInAppRefused":
     "เซิร์ฟเวอร์ลงชื่อเข้าใช้ไม่ยอมรับแอปลงชื่อเข้าใช้ของเซิร์ฟเวอร์นี้ ตรวจสอบ client ID และ client secret ของแอปลงชื่อเข้าใช้ แล้วลงชื่อเข้าใช้อีกครั้ง",
   "error.backend.mcpSignInAppSecretMissing":
@@ -309,6 +318,8 @@ export const messages = {
     "OpenBot ไม่สามารถเริ่มเซิร์ฟเวอร์ MCP {name} ได้ เพราะไม่ได้ติดตั้งโปรแกรมของเซิร์ฟเวอร์บนคอมพิวเตอร์ที่รัน OpenBot ติดตั้งแอปที่ให้ {name} บนคอมพิวเตอร์เครื่องนั้น หรือปิด {name} ใน มาร์เก็ตเพลส, แอป",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} ใช้เซิร์ฟเวอร์ MCP {name} ไม่ได้ เพราะเครื่องมือ {tool} มีรูปแบบอินพุตที่ {provider} ไม่รองรับ เอเจนต์ {provider} ทำงานโดยไม่มี {name} เอเจนต์ที่ใช้ผู้ให้บริการอื่นยังใช้ได้",
+  "error.backend.mcpServerToolCheckPending":
+    "เอเจนต์ของ {provider} ไม่ใช้เซิร์ฟเวอร์ MCP {name} ในแชทนี้ เพราะ {name} ไม่ได้ส่งรายการเครื่องมือมาทันเวลา แชทถัดไปใช้ {name} ได้เมื่อ OpenBot ตรวจเครื่องมือของมันแล้ว",
   "error.backend.mcpServerStartAbandoned":
     "{provider} หยุดรอก่อนที่เซิร์ฟเวอร์จะเริ่ม เอเจนต์ของผู้ให้บริการนี้จึงไม่ได้รับเครื่องมือของเซิร์ฟเวอร์นี้",
   "error.backend.mcpServerStoppedDuringCall": "เซิร์ฟเวอร์ MCP หยุดก่อนตอบการเรียกนี้",
@@ -381,10 +392,19 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "ย้ายโฟลเดอร์นี้ไปที่นั่นไม่ได้",
   "error.backend.dashboardCardLimit": "แดชบอร์ดมีการ์ดได้เพียง {limit} ใบ",
   "error.backend.dashboardCardGone": "ไม่มีการ์ดนี้ หรือถูกนำออกไปแล้ว",
+  "error.backend.customWidgetLimit": "เซิร์ฟเวอร์นี้เก็บวิดเจ็ตหน้าจอโฮมได้สูงสุด {limit} รายการ",
+  "error.backend.customWidgetGone": "ไม่มีวิดเจ็ตนี้ หรือถูกลบไปแล้ว",
+  "error.backend.customWidgetPictureGone": "ไม่มีรูปภาพของวิดเจ็ตนี้ หรือถูกแทนที่ไปแล้ว",
   "error.backend.dashboardCardSize": "การ์ดไม่สามารถมีขนาดนี้ได้",
   "error.backend.dashboardChart": "แผนภูมิบนการ์ดไม่ถูกต้อง",
   "error.backend.dashboardContent": "ชื่อหรือเนื้อหาของการ์ดว่างเปล่าหรือยาวเกินไป",
   "error.backend.dashboardRefresh": "การอัปเดตอัตโนมัติต้องมีคำสั่งและช่วงเวลาตั้งแต่ 10 วินาทีถึง 1 วัน",
+  "error.backend.dashboardPageLimit": "แดชบอร์ดมีหน้าได้เพียง {limit} หน้า",
+  "error.backend.dashboardPageGone": "ไม่มีหน้านี้ หรือถูกนำออกไปแล้ว",
+  "error.backend.dashboardPagePublishUnavailable": "ลงชื่อเข้าใช้ OpenBot เพื่อเผยแพร่หน้า",
+  "error.backend.dashboardPageContent": "ชื่อหรือข้อความของหน้าว่างเปล่าหรือยาวเกินไป หรือแหล่งที่มาหรือรูทีนไม่ถูกต้อง",
+  "error.backend.dashboardPageMasked":
+    "OpenBot ซ่อนรหัสลับเมื่อแสดงหน้า และจะซ่อนข้อความบางส่วนนี้ เช่น ค่าของฟิลด์ชื่อ key เปลี่ยนชื่อฟิลด์หรือลบรหัสลับ แล้วเขียนหน้าอีกครั้ง",
   "error.backend.workflowFolderLimit": "เซิร์ฟเวอร์หนึ่งมีโฟลเดอร์เวิร์กโฟลว์ได้ไม่เกิน {limit} โฟลเดอร์",
   "error.backend.workflowFolderPlacementLimit": "มีเวิร์กโฟลว์ในโฟลเดอร์มากเกินไป",
   "error.backend.sectionNameDuplicate": "ชื่อส่วนต้องไม่ซ้ำกัน",
@@ -490,6 +510,8 @@ export const messages = {
   "error.backend.mcpServerHttpCredentials": "เซิร์ฟเวอร์ตอบ {status} ตรวจสอบคีย์ API หรือข้อมูลรับรองอื่น",
   "error.backend.mcpServerHttpUrl": "เซิร์ฟเวอร์ตอบ {status} ตรวจสอบ URL ลิงก์อาจผิด หมดอายุ หรือถูกลบแล้ว",
   "error.backend.mcpServerTemporaryFailure": "{host} มีปัญหาอยู่ในขณะนี้ ลองอีกครั้งในอีกไม่กี่นาที",
+  "error.backend.mcpServerBlocksNetwork":
+    "{host} บล็อกการเชื่อมต่อจากเครือข่ายของคอมพิวเตอร์ที่เรียกใช้ OpenBot การลงชื่อเข้าใช้อีกครั้งไม่ช่วย ลองอีกครั้งภายหลัง หรือใช้เครือข่ายอื่น",
   "error.backend.mcpServerBearerKey":
     "เซิร์ฟเวอร์นี้ใช้คีย์ API ไม่ใช่การลงชื่อเข้าใช้ ใน “ส่วนหัว” ให้ตั้งคีย์เป็น Authorization และตั้งค่าเป็น Bearer ตามด้วยช่องว่างและคีย์ API ของคุณ",
   "error.backend.mcpSignInAppUrl": "แอปลงชื่อเข้าใช้ต้องมี URL เซิร์ฟเวอร์ที่ถูกต้อง",
@@ -526,4 +548,10 @@ export const messages = {
   "error.backend.gmailDraftChanged": "ฉบับร่างเปลี่ยนไปหลังจาก OpenBot แสดงแล้ว จึงไม่ได้ส่ง ขอให้เอเจนต์แสดงอีกครั้ง",
   "error.backend.gmailSendFailed": "Gmail ไม่ได้ส่งฉบับร่าง: {reason}",
   "error.backend.memorySourceSignedOut": "{name} ยังไม่ได้ลงชื่อเข้าใช้สำหรับเอเจนต์นี้ ขอให้ผู้ใช้ลงชื่อเข้าใช้อีกครั้งในการตั้งค่าของคุณ",
+  "error.backend.webhookDomainInvalid": "ป้อนชื่อโดเมน เช่น hooks.example.com",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot เข้าถึง https://{domain} ไม่ได้ ตรวจสอบระเบียน DNS และใบรับรอง TLS แล้วลองอีกครั้ง",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} ไม่ได้ส่งคำขอเว็บฮุกไปยัง hooks.openbot.run โดยไม่เปลี่ยนแปลง ตรวจสอบพร็อกซีแล้วลองอีกครั้ง",
+  "error.backend.dashboardPageChanged": "หน้าแดชบอร์ดมีการเปลี่ยนแปลง โปรดตรวจสอบแล้วลองอีกครั้ง",
 } as const satisfies PartialTranslation<typeof source>;

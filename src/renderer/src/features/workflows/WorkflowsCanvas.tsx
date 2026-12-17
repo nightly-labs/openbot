@@ -15,6 +15,7 @@ import {
 import { Spinner } from "@openbot/ui";
 import { providerAvailability, providerTurnedOff } from "@openbot/ui/components/provider-model-options";
 import { WorkflowCanvas } from "@openbot/ui/features/workflows/WorkflowCanvas";
+import { WorkflowsEmpty } from "@openbot/ui/features/workflows/WorkflowsEmpty";
 import type { WorkflowAgentProgress } from "@openbot/ui/features/workflows/workflow-board";
 import {
   WORKFLOW_FEATURES_V1,
@@ -25,6 +26,7 @@ import type { WorkflowPresence } from "@openbot/ui/features/workflows/workflow-p
 import { currentText, useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, onCleanup, Show, untrack } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
+import { WorkflowBuilder } from "./WorkflowBuilder";
 import { mediaServiceAccountName, noteMediaStepEnded } from "./workflow-media-credits";
 import { createWorkflowsController, type WorkflowRequest } from "./workflows-controller";
 import type { WorkflowHost } from "./workflows-port";
@@ -173,6 +175,9 @@ export function WorkflowsCanvas(props: {
     get slack() {
       return workflows.slack();
     },
+    get email() {
+      return workflows.email();
+    },
     get channels() {
       return workflows.channels();
     },
@@ -297,6 +302,7 @@ export function WorkflowsCanvas(props: {
     const discord = props.admin && workflows.discord().length > 0;
     const telegram = props.admin && workflows.telegram().length > 0;
     const slack = props.admin && workflows.slack().length > 0;
+    const email = props.admin && workflows.email().length > 0;
     const outputs = [
       ...WORKFLOW_FEATURES_V1.outputs.filter((output) => output !== "channel" || workflows.places().length > 0),
       ...(props.admin && workflows.channels().length > 0 ? (["chat-channel"] as const) : []),
@@ -306,6 +312,7 @@ export function WorkflowsCanvas(props: {
       ...(discord ? (["discord"] as const) : []),
       ...(telegram ? (["telegram"] as const) : []),
       ...(slack ? (["slack"] as const) : []),
+      ...(email ? (["email"] as const) : []),
     ];
     const media = props.host.mediaSupported();
     return {
@@ -319,31 +326,62 @@ export function WorkflowsCanvas(props: {
       presence: presenceShown(),
     };
   });
+  const builderShown = () => props.admin && props.host.builderSupported() && !workflows.readOnly();
+  const [builderCover, setBuilderCover] = createSignal(0);
+  const [runsOpen, setRunsOpen] = createSignal(false);
   return (
     <Show
       when={workflows.detail()}
       fallback={
-        <main class="window-page workflows-notice">
-          <Show when={!workflows.failed()}>
-            <Spinner size="lg" label={t("workflow.canvas.opening")} />
-          </Show>
-        </main>
+        <Show
+          when={workflows.none()}
+          fallback={
+            <main class="window-page workflows-notice">
+              <Show when={!workflows.failed()}>
+                <Spinner size="lg" label={t("workflow.canvas.opening")} />
+              </Show>
+            </main>
+          }
+        >
+          <main class="window-page workflows-notice wfn-stage wfn-canvas" data-frame="window">
+            <WorkflowsEmpty onCreate={() => void workflows.props.onCreate({ title: t("workflow.canvas.untitled") })} />
+          </main>
+        </Show>
       }
     >
       {(workflow) => (
-        <WorkflowCanvas
-          workflow={workflow()}
-          features={features()}
-          catalogs={catalogs}
-          github={workflows.github}
-          frame="window"
-          server={props.serverId}
-          readOnly={workflows.readOnly()}
-          agentProgress={props.agentProgress}
-          presence={presence()}
-          {...workflows.props}
-          onRotateWebhookSecret={props.admin ? workflows.props.onRotateWebhookSecret : undefined}
-        />
+        <>
+          <WorkflowCanvas
+            workflow={workflow()}
+            features={features()}
+            catalogs={catalogs}
+            github={workflows.github}
+            frame="window"
+            server={props.serverId}
+            readOnly={workflows.readOnly()}
+            agentProgress={props.agentProgress}
+            presence={presence()}
+            fitCover={builderCover}
+            onRunsOpenChange={setRunsOpen}
+            {...workflows.props}
+            onRotateWebhookSecret={props.admin ? workflows.props.onRotateWebhookSecret : undefined}
+          />
+          <Show when={builderShown() ? workflow().summary.id : undefined} keyed>
+            {(workflowId) => (
+              <WorkflowBuilder
+                host={props.host}
+                onOwnSave={workflows.onOwnSave}
+                workflowId={workflowId}
+                name={workflow().summary.title}
+                graph={workflow().graph}
+                models={props.models}
+                status={props.status}
+                runsOpen={runsOpen()}
+                onCover={setBuilderCover}
+              />
+            )}
+          </Show>
+        </>
       )}
     </Show>
   );

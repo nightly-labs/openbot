@@ -5,6 +5,8 @@ export const messages = {
   "startup.failedTitle": "OpenBot を起動できませんでした",
   "startup.failedBody":
     "{message}\n\nお使いのデータは初期化も上書きもされていません。復旧の手順はトラブルシューティングガイドをご覧ください。",
+  "startup.damagedDataBody":
+    "このコンピューターの OpenBot のデータが破損しているため、OpenBot はデータを開けません。お使いのデータは初期化も上書きもされていません。\n\nOpenBot のデータフォルダーは削除しないでください。もう一度試す前に、フォルダーのコピーを作成してください。何度か試しても OpenBot が開かない場合は、復旧ウィンドウが表示されます。そこで診断情報を書き出し、そのファイルをレポートと一緒に送ってください。",
   "startup.archiveChangedTitle": "OpenBot のファイルが変更されました",
   "startup.archiveChangedBody":
     "別のプログラムが OpenBot のファイル app.asar を変更しました。OpenBot は今は動作していますが、終了すると次は起動しません。\n\n修復するには、OpenBot をもう一度インストールしてください。ローカルのデータはそのまま残ります。",
@@ -24,6 +26,11 @@ export const messages = {
   "startup.newerDataLoopBody":
     "新しいバージョンの OpenBot がデータを保存したため、このバージョン ({version}) では開けません。OpenBot {loopVersion} は開く前に何度も続けて停止したため、再インストールしません。\n\n{loopVersion} より新しいバージョンが公開されたら、それをインストールしてください。サポートが必要な場合は、ガイドを開いてください。\n\nローカルデータはリセットも上書きもされていません。",
   "startup.newerDataReleases": "リリースを表示",
+  "startup.windowBlockedTitle": "OpenBot のウィンドウを開けませんでした",
+  "startup.windowBlockedBody":
+    "このコンピューターのセキュリティソフトが OpenBot のウィンドウを停止した可能性があります。最新バージョンの OpenBot をインストールしてから、もう一度起動してください。それでも開かない場合は、セキュリティソフトで OpenBot.exe を信頼するアプリケーションに追加してください。Windows セキュリティのスマート アプリ コントロールには、この設定はありません。\n\nローカルデータはリセットも上書きもされていません。",
+  "startup.windowBlockedUpdatingBody":
+    "このコンピューターのセキュリティソフトが OpenBot のウィンドウを停止した可能性があります。OpenBot は最新バージョンをインストールしてから、もう一度開きます。\n\nローカルデータはリセットも上書きもされていません。",
   "startup.recoveryWindowTitle": "OpenBot の復旧",
   "startup.recoveryTitle": "OpenBot を開けませんでした",
   "startup.recoveryBody": {
@@ -34,6 +41,8 @@ export const messages = {
     "もう一度試すか、最後に開けたバージョンをインストールしてください。サポートが必要な場合は、診断情報を書き出し、そのファイルをレポートと一緒に送ってください。",
   "startup.recoveryHintLatest":
     "データを開ける以前のバージョンが見つかりませんでした。もう一度試すか、最新バージョンをインストールしてください。サポートが必要な場合は、診断情報を書き出し、そのファイルをレポートと一緒に送ってください。",
+  "startup.recoveryHintDamagedData":
+    "このコンピューターの OpenBot のデータが破損しています。別のバージョンの OpenBot でも開けません。データフォルダーは削除せず、開いてコピーを作成してください。その後、診断情報を書き出し、そのファイルをレポートと一緒に送ってください。",
   "startup.recoveryRetry": "再試行",
   "startup.recoveryPreviousVersion": "前のバージョンをダウンロード",
   "startup.recoveryLatestVersion": "最新バージョンをダウンロード",

@@ -67,6 +67,7 @@ export default defineConfig({
           index: resolve("src/preload/index.ts"),
           teamWebrtc: resolve("src/preload/team-webrtc.ts"),
           browserPage: resolve("src/preload/browser-page.ts"),
+          browserServiceWorker: resolve("src/preload/browser-service-worker.ts"),
         },
         output: {
           format: "cjs",

@@ -70,10 +70,12 @@ interface Report {
 }
 
 const report: Report = { passed: false, requests: [], ollamaRequests: [], turns: [] };
+const originalDirectory = process.cwd();
 const root = await mkdtemp(join(tmpdir(), "openbot-opencode-model-e2e-"));
 const clients: AgentClient[] = [];
 const run = promisify(execFile);
-const pdfPath = join(root, "workspace", "report.pdf");
+const workspace = join(root, "home", "workspace");
+const pdfPath = join(workspace, "report.pdf");
 
 async function readRequest(request: IncomingMessage): Promise<Omit<Request, "path" | "auth">> {
   const chunks: Buffer[] = [];
@@ -221,14 +223,17 @@ try {
       {
         $schema: "https://opencode.ai/config.json",
         model: `${ENDPOINT}/${DEFAULT_MODEL}`,
+        agent: { build: { prompt: "Answer in one sentence." } },
+        permission: { skill: "deny" },
         small_model: `${ENDPOINT}/${DEFAULT_MODEL}`,
       },
       null,
       2,
     )}\n`,
   );
-  const workspace = join(root, "workspace");
   await mkdir(workspace, { recursive: true });
+  await run("git", ["init", "--quiet", workspace]);
+  process.chdir(workspace);
 
   const endpoint: CustomProviderConfig = {
     id: ENDPOINT,
@@ -496,6 +501,7 @@ try {
   await stopClients(clients);
   if (cliPath) await run(cliPath, ["service", "stop"], { env: process.env }).catch(() => undefined);
   server.close();
+  process.chdir(originalDirectory);
   await rm(root, { recursive: true, force: true });
   await mkdir(OUT, { recursive: true });
   await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);

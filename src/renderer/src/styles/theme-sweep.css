@@ -30,11 +30,10 @@ html:active-view-transition-type(theme-sweep)::view-transition-new(*) {
 
 html:active-view-transition-type(theme-sweep)::view-transition-new(root) {
   mix-blend-mode: normal;
-  mask-image: radial-gradient(
-    100% var(--theme-sweep-radius) at 50% var(--theme-sweep-origin, 100%),
-    var(--openbot-text-primary) var(--theme-sweep-reveal-from),
-    var(--openbot-transparent) var(--theme-sweep-reveal-to)
-  );
+}
+
+html[data-openbot-window-glass]:active-view-transition-type(theme-sweep)::view-transition-new(root) {
+  mix-blend-mode: plus-lighter;
 }
 
 html:active-view-transition-type(theme-sweep)::view-transition-image-pair(root) {

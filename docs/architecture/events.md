@@ -128,7 +128,7 @@ ignored or a duplicate. After a failure it keeps the file, because the run row c
 at startup, and in the background after it writes a new file, at most once each hour. The folder is
 not in the cache list of storage settings, because a queued run still needs its file.
 `bun run test:webhook-event-file` checks this. Runs use the existing agent and channel queues, provider
-limits, and approval controls. While a restart waits for idle agents (`holdRoutines`), the host
+limits, and approval controls. While a restart runs (`holdRoutines`), the host
 answers 503 and writes no receipt, so the sender retries after the restart.
 
 ### Analytics
@@ -261,6 +261,19 @@ owner or admin changes a Slack node (`route-workflows.ts`).
   such as Composio and Svix, make their own secret. The host encrypts the value in the same column as
   a secret that it made, so no migration is necessary. The answer is empty. For a host without the
   capability, the editor and the chat card leave out the button.
+- Remote hosts with `webhook-sender-formats-v1` accept the `url-token` format, and
+  return `urlToken` with a new secret. The capability has no route. Only these hosts send `urlToken`,
+  so a client shows the URL with secret when the answer has it.
+- Remote hosts with `webhook-domain-v1` (`WEBHOOK_DOMAIN_ROUTES`) also read and set the custom
+  webhook domain of the host (`HostEventsService.getWebhookDomain` and `setWebhookDomain`). Both
+  routes need a host administrator. The host normalizes the domain (`normalizeWebhookDomain`: a
+  public DNS name, no scheme, port, path or private top label), checks it with two unsigned requests
+  through the domain (Signal answers `415` for `text/plain` and `401` for `application/json`), saves it
+  in `openbot-webhook-domain-v1.json`, and runs `syncRoutes({ all: true })`. `WebhookRelay` then
+  builds every URL as `https://<domain>/v1/webhooks/<routeId>`. The domain needs the user's own proxy
+  to Signal: Signal has no certificate for it. `null` clears the domain. For a host without the
+  capability, the editor leaves out the domain field. Mobile shows the URL that the host gives and
+  does not change the domain.
 - Remote hosts with `webhook-agent-secret-v1` (`WEBHOOK_AGENT_SECRET_ROUTES`) also give a new secret
   of an agent routine to that agent (`HostEventsService.giveSecretToAgent`). Under the write lock,
   the host makes a secret, replaces the routine secret, and then saves the secret as an API key of
@@ -278,6 +291,18 @@ owner or admin changes a Slack node (`route-workflows.ts`).
   `v1` signature (`verifyStandardWebhookSignature`) and uses the complete body as `data`. A
   routine event type also matches the top-level `event_type` string of the body
   (`ReceivedWebhookEvent.alternateEventType`); the stored and shown type stays `type`.
+- Signal also accepts a URL token in the path `/v1/webhooks/<routeId>/<token>` or in
+  `Authorization: Bearer <token>` (format `url-token`). It relays it only to a host whose hello lists
+  the format. For this format Signal makes the
+  timestamp and a random delivery ID, and the host does not check the clock. Only `url-token` takes an
+  `application/x-www-form-urlencoded` body; the delivery then has `bodyType: "form"`. The token is
+  `base64url(HMAC-SHA256(secret, "openbot-webhook-url-token-v1"))` (`webhookUrlToken`), so it needs no
+  stored column and changes with the secret. The host returns it as the optional `urlToken` with a
+  new secret (`saveRoutine`, `rotateSecret`, `rotate-webhook-secret`); a client shows the URL with
+  secret only when the host sent it. The host takes the body's
+  `eventId` or `event_id` as the delivery ID when it matches `WEBHOOK_DELIVERY_ID_PATTERN`, so a
+  sender retry is a duplicate. The event type is the first string of `type`, `eventType`,
+  `event_type` or `event`, else `webhook`, and `data` is the complete body. nginx logs no request to a token path.
 - Released schedule-only routine views do not show webhook routines. Their delete and test routes
   answer "routine gone" for a webhook routine, because they have no administrator check. Only a
   schedule routine writes a conversation event.
@@ -290,6 +315,10 @@ owner or admin changes a Slack node (`route-workflows.ts`).
   graph save refuses a change from a member. The desktop that hosts the workflows offers all three. With
   `workflows-chats-v1`, an owner or admin of a joined server also adds and changes Telegram and Slack
   nodes, with the chats and channels of the `routine-results-v1` options.
+- Workflow email triggers and outputs: no route of their own. The host advertises
+  `workflows-email-v1` (protocol 10) when it has workflows and email. A client without it does not
+  offer email nodes. Only an owner or admin adds or changes an email node; the mailboxes and folders
+  come from the `email-v1` routes.
 - Desktop and web use the shared routine editor components in
   `packages/ui/src/features/conversation`. Mobile uses native components in
   `apps/mobile/src/features/agents/components`.

@@ -4,6 +4,7 @@ import { INPUT_LIMITS } from "./input-limits";
 import { integerInRange, isBoundedString, isFiniteNumber, isIdentifier } from "./ipc-bounded-values";
 import { isRoutineSchedule, type RoutineSchedule } from "./ipc-routines";
 import { type DynamicRecord, isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "./runtime-values";
+import { isOptionalWebhookUrlToken } from "./signal-protocol/webhook-route";
 
 export function isWorkflowFormat(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 1;
@@ -46,6 +47,7 @@ export const WORKFLOW_TRIGGER_TYPES = [
   "discord",
   "telegram",
   "slack",
+  "email",
 ] as const;
 export type WorkflowTriggerType = (typeof WORKFLOW_TRIGGER_TYPES)[number];
 
@@ -58,6 +60,7 @@ export const WORKFLOW_OUTPUT_TARGETS = [
   "telegram",
   "slack",
   "chat-channel",
+  "email",
 ] as const;
 export type WorkflowOutputTarget = (typeof WORKFLOW_OUTPUT_TARGETS)[number];
 
@@ -674,6 +677,7 @@ export const WORKFLOW_RUN_SOURCES = [
   "discord",
   "telegram",
   "slack",
+  "email",
 ] as const;
 export type WorkflowRunSource = (typeof WORKFLOW_RUN_SOURCES)[number];
 
@@ -682,6 +686,31 @@ export type WorkflowVersionKind = (typeof WORKFLOW_VERSION_KINDS)[number];
 export const WORKFLOW_AUTO_VERSION_INTERVAL_MS = 5 * 60_000;
 export const WORKFLOW_MAX_VERSIONS = 50;
 
+export const WORKFLOW_CONCURRENCY_MODES = ["skip", "queue", "parallel"] as const;
+export type WorkflowConcurrencyMode = (typeof WORKFLOW_CONCURRENCY_MODES)[number];
+export const WORKFLOW_CONCURRENCY_LIMIT_MIN = 2;
+export const WORKFLOW_CONCURRENCY_LIMIT_MAX = 10;
+export const WORKFLOW_CONCURRENCY_DEFAULT_LIMIT = 3;
+export const WORKFLOW_CONCURRENCY_LIMIT_CHOICES = [2, 3, 5, 10] as const;
+
+export interface WorkflowConcurrency {
+  mode: WorkflowConcurrencyMode;
+  limit?: number;
+}
+
+export interface WorkflowQueuedEvent {
+  id: string;
+  nodeId: string;
+  source: WorkflowRunSource;
+  item: string;
+  receivedAt: string;
+}
+
+export interface WorkflowQueuePage {
+  items: WorkflowQueuedEvent[];
+  total: number;
+}
+
 export interface WorkflowSummary {
   id: string;
   title: string;
@@ -689,6 +718,7 @@ export interface WorkflowSummary {
   updatedAt: string;
   lastRun: { status: WorkflowRunStatus; at: string } | null;
   paused?: true;
+  concurrency?: WorkflowConcurrency;
 }
 
 export interface WorkflowTriggerState {
@@ -725,6 +755,7 @@ export interface WorkflowRun {
   error: string | null;
   startedAt: string;
   endedAt: string | null;
+  item?: string;
 }
 
 export interface WorkflowStep {
@@ -764,6 +795,8 @@ export interface WorkflowRunPage {
   runs: WorkflowRunDetail[];
   soloSteps: WorkflowStep[];
   nextBefore: string | null;
+  queued?: WorkflowQueuedEvent[];
+  queuedTotal?: number;
 }
 
 export interface CreateWorkflowInput {
@@ -780,6 +813,37 @@ export interface RenameWorkflowInput {
 export interface SetWorkflowPausedInput {
   workflowId: string;
   paused: boolean;
+}
+
+export interface SetWorkflowConcurrencyInput {
+  workflowId: string;
+  mode: WorkflowConcurrencyMode;
+  limit?: number;
+}
+
+export interface WorkflowQueueInput {
+  workflowId: string;
+  limit: number;
+  offset?: number;
+  query?: string;
+}
+
+export interface RunWorkflowQueuedInput {
+  workflowId: string;
+  queueId: string;
+}
+
+export interface RemoveWorkflowQueuedInput {
+  workflowId: string;
+  queueId: string;
+}
+
+export interface WorkflowQueueClearResult {
+  cleared: number;
+}
+
+export interface WorkflowStopAllRunsResult {
+  stopped: number;
 }
 
 export interface SaveWorkflowGraphInput {
@@ -830,6 +894,7 @@ export interface WorkflowTriggerInput {
 
 export interface WorkflowWebhookSecret {
   secret: string;
+  urlToken?: string;
 }
 
 export const WORKFLOW_MAX_COORDINATE = 1_000_000;
@@ -947,6 +1012,33 @@ function isRevision(value: unknown): value is number {
   return isNumber(value) && Number.isSafeInteger(value) && value >= 0;
 }
 
+export function isWorkflowConcurrency(value: unknown): value is WorkflowConcurrency {
+  if (!isDynamicRecord(value) || !isOneOf(WORKFLOW_CONCURRENCY_MODES, value.mode)) return false;
+  if (value.limit === undefined) return true;
+  return integerInRange(value.limit, WORKFLOW_CONCURRENCY_LIMIT_MIN, WORKFLOW_CONCURRENCY_LIMIT_MAX);
+}
+
+export function isWorkflowQueuedEvent(value: unknown): value is WorkflowQueuedEvent {
+  return (
+    isDynamicRecord(value) &&
+    isIdentifier(value.id) &&
+    isIdentifier(value.nodeId) &&
+    isOneOf(WORKFLOW_RUN_SOURCES, value.source) &&
+    isString(value.item) &&
+    value.item.length <= 240 &&
+    isString(value.receivedAt)
+  );
+}
+
+export function isWorkflowQueuePage(value: unknown): value is WorkflowQueuePage {
+  return (
+    isDynamicRecord(value) &&
+    Array.isArray(value.items) &&
+    value.items.every(isWorkflowQueuedEvent) &&
+    isRevision(value.total)
+  );
+}
+
 export function isWorkflowSummary(value: unknown): value is WorkflowSummary {
   return (
     isDynamicRecord(value) &&
@@ -958,7 +1050,8 @@ export function isWorkflowSummary(value: unknown): value is WorkflowSummary {
       (isDynamicRecord(value.lastRun) &&
         isOneOf(WORKFLOW_RUN_STATUSES, value.lastRun.status) &&
         isString(value.lastRun.at))) &&
-    (value.paused === undefined || value.paused === true)
+    (value.paused === undefined || value.paused === true) &&
+    (value.concurrency === undefined || isWorkflowConcurrency(value.concurrency))
   );
 }
 
@@ -1027,7 +1120,8 @@ export function isWorkflowRun(value: unknown): value is WorkflowRun {
     isOneOf(WORKFLOW_RUN_STATUSES, value.status) &&
     isNullableString(value.error) &&
     isString(value.startedAt) &&
-    isNullableString(value.endedAt)
+    isNullableString(value.endedAt) &&
+    (value.item === undefined || (isString(value.item) && value.item.length <= 240))
   );
 }
 
@@ -1088,7 +1182,9 @@ export function isWorkflowRunPage(value: unknown): value is WorkflowRunPage {
     value.runs.every(isWorkflowRunDetail) &&
     Array.isArray(value.soloSteps) &&
     value.soloSteps.every(isWorkflowStep) &&
-    isNullableString(value.nextBefore)
+    isNullableString(value.nextBefore) &&
+    (value.queued === undefined || (Array.isArray(value.queued) && value.queued.every(isWorkflowQueuedEvent))) &&
+    (value.queuedTotal === undefined || isRevision(value.queuedTotal))
   );
 }
 
@@ -1107,6 +1203,42 @@ export function isRenameWorkflowInput(value: unknown): value is RenameWorkflowIn
 
 export function isSetWorkflowPausedInput(value: unknown): value is SetWorkflowPausedInput {
   return isDynamicRecord(value) && isIdentifier(value.workflowId) && isBoolean(value.paused);
+}
+
+export function isSetWorkflowConcurrencyInput(value: unknown): value is SetWorkflowConcurrencyInput {
+  return (
+    isDynamicRecord(value) &&
+    isIdentifier(value.workflowId) &&
+    isOneOf(WORKFLOW_CONCURRENCY_MODES, value.mode) &&
+    (value.limit === undefined ||
+      integerInRange(value.limit, WORKFLOW_CONCURRENCY_LIMIT_MIN, WORKFLOW_CONCURRENCY_LIMIT_MAX))
+  );
+}
+
+export function isWorkflowQueueInput(value: unknown): value is WorkflowQueueInput {
+  return (
+    isDynamicRecord(value) &&
+    isIdentifier(value.workflowId) &&
+    integerInRange(value.limit, 1, 100) &&
+    (value.offset === undefined || isRevision(value.offset)) &&
+    (value.query === undefined || (isString(value.query) && value.query.length <= 200))
+  );
+}
+
+export function isRunWorkflowQueuedInput(value: unknown): value is RunWorkflowQueuedInput {
+  return isDynamicRecord(value) && isIdentifier(value.workflowId) && isIdentifier(value.queueId);
+}
+
+export function isRemoveWorkflowQueuedInput(value: unknown): value is RemoveWorkflowQueuedInput {
+  return isDynamicRecord(value) && isIdentifier(value.workflowId) && isIdentifier(value.queueId);
+}
+
+export function isWorkflowQueueClearResult(value: unknown): value is WorkflowQueueClearResult {
+  return isDynamicRecord(value) && isRevision(value.cleared);
+}
+
+export function isWorkflowStopAllRunsResult(value: unknown): value is WorkflowStopAllRunsResult {
+  return isDynamicRecord(value) && isRevision(value.stopped);
 }
 
 export function isSaveWorkflowGraphInput(value: unknown): value is SaveWorkflowGraphInput {
@@ -1162,7 +1294,12 @@ export function isWorkflowTriggerInput(value: unknown): value is WorkflowTrigger
 }
 
 export function isWorkflowWebhookSecret(value: unknown): value is WorkflowWebhookSecret {
-  return isDynamicRecord(value) && isBoundedString(value.secret, INPUT_LIMITS.identifier) && value.secret.length > 0;
+  return (
+    isDynamicRecord(value) &&
+    isBoundedString(value.secret, INPUT_LIMITS.identifier) &&
+    value.secret.length > 0 &&
+    isOptionalWebhookUrlToken(value.urlToken)
+  );
 }
 
 export interface WorkflowMediaProviders {

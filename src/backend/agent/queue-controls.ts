@@ -7,6 +7,7 @@ import type {
   SteerQueuedMessageInput,
   UpdateQueuedMessageInput,
 } from "@openbot/contracts/ipc";
+import type { ClientComputerInfo } from "@openbot/contracts/team-protocol/client-computer-v1";
 import { QueueEditRejectedError, type QueueEditRequest } from "@openbot/contracts/team-protocol/queue-edit-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Schema } from "effect";
@@ -19,7 +20,7 @@ import { type MailboxStore, QUEUE_EDIT_HOLD_MS } from "../mailbox-store";
 import { decodeRecordResponse } from "../protocol";
 import type { ConversationRuntime } from "./conversation-runtime";
 import type { CustomEndpoints } from "./custom-endpoints";
-import { agentNamesById, deliveryPromptInput, type TagReferenceSource } from "./delivery-content";
+import { agentNamesById, deliveryPromptInput, readPastedTexts, type TagReferenceSource } from "./delivery-content";
 import { steerNote } from "./developer-instructions";
 import { type DrainScheduler, REMOVED_ENDPOINT_MESSAGE } from "./drain-scheduler";
 import type { LiveVoiceRelayed } from "./live-voice";
@@ -35,6 +36,8 @@ export interface QueueControlsHooks {
   tagReferences(agentId: string, threadId: string | null): TagReferenceSource;
   liveVoiceRelayed(deliveryId: string): LiveVoiceRelayed | null;
   fromChrome(deliveryId: string): boolean;
+  sendsVoiceAudio(provider: string): boolean;
+  sharedComputers(memberId: string | undefined): readonly ClientComputerInfo[];
   closedQuestions(deliveryId: string): readonly string[];
   turnSession(turnId: string): string | undefined;
   asksUserInTurn(agentId: string, threadId: string, turnId: string): boolean;
@@ -311,6 +314,7 @@ export class QueueControls {
           (follow) => this.#mailbox.followsUpOwnAnswer(follow),
         ),
       );
+    const pastedTexts = yield* readPastedTexts([context]);
     yield* client
       .request(
         "turn/steer",
@@ -350,9 +354,13 @@ export class QueueControls {
               tags: this.#hooks.tagReferences(agent.id, publicThreadId),
               liveVoice: this.#hooks.liveVoiceRelayed(input.deliveryId),
               fromChrome: this.#hooks.fromChrome(input.deliveryId),
+              sendsVoiceAudio: this.#hooks.sendsVoiceAudio(providerForAgent(agent)),
+              sharedComputers: this.#hooks.sharedComputers(this.#mailbox.senderMember(context.delivery.messageId)?.id),
+              sender: this.#mailbox.senderMember(context.delivery.messageId),
               closedQuestions: this.#hooks.closedQuestions(input.deliveryId),
               steerFramedAsUser: providerForAgent(agent) === "claude",
               steersQuietTurn,
+              pastedTexts,
             }),
           ],
         },

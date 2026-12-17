@@ -4,6 +4,7 @@ import { type ServerPaywall, ServerPaywallScreen } from "@openbot/ui/features/se
 import { ServerPlanEndedScreen, serverPlanScreenShown } from "@openbot/ui/features/servers/ServerPlanEnd";
 import type { JSX } from "@solidjs/web";
 import { omit, type ParentProps, Show } from "solid-js";
+import type { NarrowPane } from "./features/window/narrow-window";
 import { type WindowPage, windowPageKind } from "./features/window/window-page-context";
 import { useLayout } from "./layout";
 import { LEFT_PANEL_COMPACT } from "./layout-constants";
@@ -17,6 +18,8 @@ const flag = (shown: boolean) => (shown ? "" : undefined);
 type WorkspaceFrameProps = ParentProps<
   {
     compact: boolean;
+    narrowPane?: NarrowPane | undefined;
+    narrowEdge?: boolean;
     hidden?: boolean;
     blockedServer: ServerSummary | null;
     paywall?: ServerPaywall;
@@ -29,6 +32,7 @@ type WorkspaceFrameProps = ParentProps<
     page?: JSX.Element;
     connection?: JSX.Element;
     initialLoading?: boolean;
+    empty?: JSX.Element;
     after?: JSX.Element;
   } & Omit<JSX.HTMLAttributes<HTMLDivElement>, "children">
 >;
@@ -40,6 +44,8 @@ export function WorkspaceFrame(props: WorkspaceFrameProps) {
   const rest = omit(
     props,
     "compact",
+    "narrowPane",
+    "narrowEdge",
     "hidden",
     "blockedServer",
     "paywall",
@@ -54,6 +60,7 @@ export function WorkspaceFrame(props: WorkspaceFrameProps) {
     "children",
     "connection",
     "initialLoading",
+    "empty",
     "class",
   );
 
@@ -92,6 +99,7 @@ export function WorkspaceFrame(props: WorkspaceFrameProps) {
     <div
       {...rest}
       ref={platform.setAppFrameElement}
+      data-narrow-pane={props.narrowPane}
       data-window-page={props.windowPage}
       data-window-page-kind={windowPageKind(props.windowPage)}
       data-top-row-history={flag(props.topRowControls.history)}
@@ -102,8 +110,9 @@ export function WorkspaceFrame(props: WorkspaceFrameProps) {
         props.class,
         {
           "app-frame-sidebar-compact": props.compact,
-          "app-frame-sidebar-closed": layout.sidebarClosed(),
+          "app-frame-sidebar-closed": layout.sidebarClosed() && !layout.narrowWindow(),
           "app-frame-edge": platform.appInfo() !== null,
+          "app-frame-edge-layout": platform.appInfo() !== null && (props.narrowEdge === true || !layout.narrowWindow()),
           "app-frame-with-server-rail": layout.serverRailVisible(),
           "app-frame-page-open": pageOpen(),
           "app-frame-platform-darwin": platform.appInfo()?.platform === "darwin",
@@ -112,20 +121,22 @@ export function WorkspaceFrame(props: WorkspaceFrameProps) {
       aria-hidden={props.hidden ? "true" : undefined}
       style={`--left-panel-width: ${leftPanelWidth()}px`}
     >
-      {props.left}
-      <Show when={!fullScreen()}>
-        <WorkspaceLeftPanelResizer />
-      </Show>
-      <div class="app-frame-panes server-connection-workspace" aria-hidden={pageOpen() ? "true" : undefined}>
-        {props.connection}
-        <div class="server-connection-content" hidden={props.initialLoading && !props.blockedServer}>
-          <Show when={paywallView()} fallback={blockedContent()}>
-            {(view) => <ServerPaywallScreen server={view().server} paywall={view().paywall} />}
-          </Show>
+      <Show when={!props.empty} fallback={props.empty}>
+        {props.left}
+        <Show when={!fullScreen()}>
+          <WorkspaceLeftPanelResizer />
+        </Show>
+        <div class="app-frame-panes server-connection-workspace" aria-hidden={pageOpen() ? "true" : undefined}>
+          {props.connection}
+          <div class="server-connection-content" hidden={props.initialLoading && !props.blockedServer}>
+            <Show when={paywallView()} fallback={blockedContent()}>
+              {(view) => <ServerPaywallScreen server={view().server} paywall={view().paywall} />}
+            </Show>
+          </div>
         </div>
-      </div>
-      <Show when={pageOpen()}>
-        <div class="conversation-panel window-page">{props.page}</div>
+        <Show when={pageOpen()}>
+          <div class="conversation-panel window-page">{props.page}</div>
+        </Show>
       </Show>
       {props.after}
     </div>

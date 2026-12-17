@@ -7,6 +7,9 @@ export function hostSetupProviderProps(settings: HostProviderSettings): SetupPro
     get customProviderHarnessChoice() {
       return settings.customProviderHarnessChoice;
     },
+    get customProviderModelSettings() {
+      return settings.customProviderModelSettings;
+    },
     get agentStatus() {
       return settings.agentStatus;
     },
@@ -19,6 +22,9 @@ export function hostSetupProviderProps(settings: HostProviderSettings): SetupPro
     },
     get providerAvailableVersions() {
       return settings.providerAvailableVersions;
+    },
+    get onCancelProviderSignIn() {
+      return settings.onCancelProviderSignIn;
     },
     get onUpdateProvider() {
       return settings.onUpdateProvider;

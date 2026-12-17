@@ -80,10 +80,10 @@ export function ConversationStep({
   );
   useEffect(() => {
     const subscription = Keyboard.addListener("keyboardDidShow", () =>
-      scroller.current?.scrollToEnd({ animated: true }),
+      scroller.current?.scrollToEnd({ animated: motion === "full" }),
     );
     return () => subscription.remove();
-  }, []);
+  }, [motion]);
   return (
     <View className="flex-1" style={{ paddingTop: insets.top + STEP_TOP_GAP }}>
       <View className="flex-row items-center gap-3 px-6">
@@ -105,7 +105,7 @@ export function ConversationStep({
           if (composing.current) scroller.current?.scrollToEnd({ animated: false });
         }}
         onContentSizeChange={() => {
-          if (composing.current) scroller.current?.scrollToEnd({ animated: true });
+          if (composing.current) scroller.current?.scrollToEnd({ animated: motion === "full" });
         }}
         className="flex-1"
         contentContainerClassName="grow gap-4 px-6 pt-4 pb-4"

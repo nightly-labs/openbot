@@ -19,7 +19,7 @@ import { ROUTINES_SYNC_COLLECTION } from "@openbot/contracts/team-protocol/sync-
 import { parseSyncName } from "@openbot/contracts/team-protocol/sync-v1";
 import type { EventRoutinesApi, RoutineWebhooksApi } from "./routine-webhooks-api";
 
-interface RoutineSaveInput {
+export interface RoutineSaveInput {
   routineId: string | null;
   name: string;
   instruction: string;
@@ -37,6 +37,7 @@ export type RoutineEditorRecord = RoutineFields | (EventRoutine & Pick<RoutineFi
 interface RoutineSaveResult {
   routine: RoutineEditorRecord;
   secret: string | null;
+  urlToken?: string | undefined;
 }
 
 interface RoutineResultsPort {

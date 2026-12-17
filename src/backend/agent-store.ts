@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { type CopyOptions, createReadStream, promises as nodeFsPromises } from "node:fs";
+import { type CopyOptions, createReadStream } from "node:fs";
 import {
   copyFile,
   cp,
@@ -15,7 +15,6 @@ import {
   symlink,
   writeFile,
 } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { avatarFileExtension, isAvatarMimeType, isValidAvatarImage } from "@openbot/contracts/avatar-images";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
@@ -67,6 +66,7 @@ import {
   isReasoningEffort,
   isSidebarLayoutSnapshot,
   isSpeechVoice,
+  isWorkflowBuilderAgentId,
   nearestAvatarHue,
   providerForLegacyModel,
   type SaveAgentProfileResult,
@@ -82,6 +82,7 @@ import { ProfileCreationRecovery } from "./agent/profile-creation-recovery";
 import { isEmptyStoredFile, isHeldTargetError, parseStoredJson, writeFileAtomically } from "./atomic-json-file";
 import { automationRoot } from "./automation-command";
 import type { AgentModelChange } from "./database/agent-roster";
+import { fsPromisesWithoutAsarArchives } from "./fs-without-asar-archives";
 import { type OpenBotDatabase, type ProviderSession, stableThreadId } from "./openbot-database";
 import { isPathInside } from "./path-containment";
 import { isRecord } from "./protocol";
@@ -146,7 +147,7 @@ const LEGACY_AVATAR_COLORS = [
 
 const NEW_AGENT_PREVIEW = "No messages yet";
 const AGENT_PREVIEW_MAX_LENGTH = 180;
-const DEFAULT_AGENT_MODEL: AgentModelId = "gpt-6-luna";
+const DEFAULT_AGENT_MODEL: AgentModelId = "gpt-6.3-astra";
 export const DEFAULT_AGENT_PROVIDER: AgentProviderId = "codex";
 const DEFAULT_REASONING_EFFORT: AgentReasoningEffort = "low";
 
@@ -156,10 +157,6 @@ const LEGACY_AGENTS_IMPORT_COMMAND_ID = "legacy-import:bots:v1";
 const CLAUDE_FAST_MODE_RESET_COMMAND_ID = "agent-fast-mode:claude-reset:v1";
 
 const logger = createOpenBotLogger("agent-store");
-
-const fsPromisesWithoutAsarArchives: typeof nodeFsPromises = process.versions.electron
-  ? createRequire(import.meta.url)("original-fs").promises
-  : nodeFsPromises;
 
 const { rm } = fsPromisesWithoutAsarArchives;
 
@@ -213,6 +210,7 @@ export class AgentStore {
   readonly channelImagesRoot: string;
   readonly #duplicationsRoot: string;
   readonly #automationRoot: string;
+  readonly mcpRoot: string;
   readonly #profileCreationRecovery: ProfileCreationRecovery;
   readonly #database: OpenBotDatabase;
   #state: StoredState = { version: 2, examplesInitialized: false, agents: [] };
@@ -239,6 +237,7 @@ export class AgentStore {
     this.channelImagesRoot = join(userDataPath, "avatars", "channels");
     this.#duplicationsRoot = join(userDataPath, "agent-duplications");
     this.#automationRoot = automationRoot(userDataPath);
+    this.mcpRoot = join(userDataPath, "mcp");
     this.#database = database;
     this.#agentDefaults = agentDefaults;
     this.#agentLimit = agentLimit;
@@ -257,12 +256,12 @@ export class AgentStore {
   }
 
   agentCount(): number {
-    return this.#state.agents.length;
+    return this.#state.agents.filter((agent) => !isWorkflowBuilderAgentId(agent.id)).length;
   }
 
   #requireRoomForAgent(): void {
     const limit = this.#agentLimit();
-    if (this.#state.agents.length >= limit) throw new AgentHostLimitError(limit);
+    if (this.agentCount() >= limit) throw new AgentHostLimitError(limit);
   }
 
   get database(): OpenBotDatabase {
@@ -363,13 +362,16 @@ export class AgentStore {
     return this.#state.agents.some((agent) => agent.id === id);
   }
 
-  createAgent(input: Omit<CreateAgentInput, "initialMessage">, profileOperationId?: string) {
+  createAgent(
+    input: Omit<CreateAgentInput, "initialMessage"> & { workspaceOnly?: boolean },
+    profileOperationId?: string,
+  ) {
     return this.#creationQueue.withPermit(this.#createAgent(input, profileOperationId));
   }
 
   #createAgent = Effect.fn("AgentStore.createAgent")(function* (
     this: AgentStore,
-    input: Omit<CreateAgentInput, "initialMessage">,
+    input: Omit<CreateAgentInput, "initialMessage"> & { workspaceOnly?: boolean },
     profileOperationId?: string,
   ): Effect.fn.Return<AgentSummary, StoredStateFailure> {
     try {
@@ -380,6 +382,10 @@ export class AgentStore {
       if (input.avatarHue !== null && !isAvatarHue(input.avatarHue)) throw new Error("Invalid avatar hue.");
       if (input.avatarColor != null && !isAvatarColor(input.avatarColor)) throw new Error("Invalid avatar color.");
       const record = this.#createRecord(`agent-${randomUUID()}`, name, "", description);
+      if (input.workspaceOnly) {
+        record.access = "workspace";
+        record.computerUse = false;
+      }
       record.avatarSeed = input.avatarSeed;
       record.avatarHue = input.avatarHue;
       applyAvatarColor(record, input.avatarHue, input.avatarColor);
@@ -1127,7 +1133,7 @@ export class AgentStore {
         yield* storedIO(() => mkdir(existing.workspacePath, { recursive: true, mode: 0o700 }));
         return { ...existing };
       }
-      this.#requireRoomForAgent();
+      if (!isWorkflowBuilderAgentId(id)) this.#requireRoomForAgent();
 
       const record = this.#createRecord(id, name ?? titleFromId(id), title ?? "Local teammate");
       this.#state.agents.push(record);
@@ -1521,12 +1527,24 @@ export class AgentStore {
     id: string,
   ): Effect.fn.Return<void, StoredStateFailure> {
     try {
-      this.#requireAgent(id).preview = "";
-      this.#persist("agent.preview-updated");
+      const apply = this.stageDeletedPreview(id, "");
+      apply?.();
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });
     }
   }, Effect.uninterruptible).bind(this);
+
+  stageDeletedPreview(id: string, replacement: string, expected?: string): (() => void) | undefined {
+    const agent = this.#requireAgent(id);
+    if (expected !== undefined && agent.preview !== expected.slice(0, AGENT_PREVIEW_MAX_LENGTH)) return;
+    const preview = replacement.slice(0, AGENT_PREVIEW_MAX_LENGTH);
+    if (preview === agent.preview) return;
+    const agents = this.#state.agents.map((item) => (item === agent ? { ...agent, preview } : item));
+    this.#database.replaceAgents(`agents:agent.preview-updated:${randomUUID()}`, agents, "agent.preview-updated");
+    return () => {
+      agent.preview = preview;
+    };
+  }
 
   #readStateEffect = Effect.fn("AgentStore.readState")(function* (
     this: AgentStore,

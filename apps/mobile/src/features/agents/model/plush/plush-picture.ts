@@ -61,11 +61,13 @@ let writtenSinceEvict: number | null = null;
 
 function evict(directory: Directory) {
   writtenSinceEvict = 0;
-  const files = directory
-    .list()
-    .flatMap((entry) => (entry instanceof File ? [entry] : []))
-    .sort((a, b) => (a.modificationTime ?? 0) - (b.modificationTime ?? 0));
-  for (const file of files.slice(0, Math.max(0, files.length - MAX_FILES))) {
+  const files = directory.list().flatMap((entry) => (entry instanceof File ? [entry] : []));
+  if (files.length <= MAX_FILES) return;
+  const byAge = files
+    .map((file) => ({ file, modified: file.modificationTime ?? 0 }))
+    .sort((a, b) => a.modified - b.modified)
+    .map(({ file }) => file);
+  for (const file of byAge.slice(0, files.length - MAX_FILES)) {
     saved.delete(file.name);
     file.delete();
   }

@@ -5,6 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./icons": "./src/icons.ts",
+    "./widget-icons": "./src/widget-icons.ts",
+    "./mobile-icon-shapes": "./src/mobile-icon-shapes.ts",
     "./bloub-avatar": "./src/bloub-avatar.ts",
     "./bloub-avatar-motion": "./src/bloub-avatar-motion.ts",
     "./chat-colors": "./src/chat-colors.ts",

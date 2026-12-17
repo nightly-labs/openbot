@@ -45,11 +45,19 @@ export const messages = {
   "provider.action.copyDiagnostics": "診断情報をコピー",
   "provider.action.cancelRestart": "再起動をキャンセル",
   "provider.restartPending": "現在のタスクが停止した後に再起動します",
+  "provider.endpointWait.title": "エンドポイントの変更は待機中",
+  "provider.endpointWait.agents":
+    "{name} は、{agents} のバックグラウンド作業が止まったときにエンドポイントの変更を読み込みます。作業が静かになってから最大 30 分かかります。",
+  "provider.endpointWait.background":
+    "{name} は、エージェントのバックグラウンド作業が止まったときにエンドポイントの変更を読み込みます。作業が静かになってから最大 30 分かかります。",
+  "provider.endpointWait.restart": "再起動するとすぐに読み込み、その作業を止めます。",
+  "provider.picker.customPendingBackground":
+    "エンドポイントのモデルはまだ読み込まれていません。プロバイダーは、エージェントのバックグラウンド作業が止まったときに読み込みます。対象のエージェントはサーバー設定 > プロバイダーで確認できます。",
   "provider.action.install": "インストール",
   "provider.action.signIn": "サインイン",
   "provider.action.apiKey": "API キー",
   "provider.action.signInWithCode": "コードでログイン",
-  "provider.action.signInMainlandChina": "{site} でログイン (中国)",
+  "provider.action.signInWithCodeAt": "コードでログイン ({site})",
   "provider.action.pasteAddress": "アドレスを貼り付け",
   "provider.aria.download": "{name} をダウンロード",
   "provider.aria.cancel": "{name} をキャンセル",
@@ -110,6 +118,10 @@ export const messages = {
   "provider.useApp.description":
     "{name} のサインインは開始したコンピューターに戻るため、ブラウザーのタブでは受け取れません。OpenBot アプリで {name} に接続してください。アプリがサインインを自動で完了します。",
   "provider.useApp.download": "アプリを入手",
+  "provider.region.title": "{name} アカウントはどのサイトですか？",
+  "provider.region.description": "{name} アカウントを作成したサイトを選んでください。",
+  "provider.region.mainlandChina": "{site} (中国)",
+  "provider.region.global": "{site} (グローバル)",
 
   "provider.picker.noEndpoints": "エンドポイントはまだありません",
   "provider.picker.customCounts": "{endpoints} · {agents}",
@@ -178,6 +190,7 @@ export const messages = {
   "provider.effort.xhigh": "最高",
   "provider.effort.max": "最大",
   "provider.effort.ultra": "ウルトラ",
+  "provider.effort.persistent": "持続",
   "provider.museKey.title": "Muse 用の Meta API キー",
   "provider.museKey.description": "ホストに Meta API キーを保存するか、Muse CLI を使ってサインインしてください。",
   "provider.museKey.label": "Meta API キー",
@@ -317,6 +330,16 @@ export const messages = {
   "provider.settings.cacheExpiryCompactionDescription":
     "10 万トークン以上のコンテキストを持つチャットが 1 時間のキャッシュでアイドル状態のとき、エージェントはキャッシュの期限切れ前にコンテキストを圧縮します。これにより、次のメッセージはキャッシュなしでコンテキスト全体を読み直しません。",
   "provider.settings.cacheExpiryCompactionLoadFailed": "このサーバーの圧縮設定を読み込めませんでした。",
+  "provider.settings.suggestions": "提案",
+  "provider.settings.promptSuggestions": "次のメッセージを提案",
+  "provider.settings.promptSuggestionsDescription":
+    "エージェントの返信の後、入力欄に次のメッセージの候補が表示されることがあります。Tab キーで使えます。提案ごとに短いモデルリクエストが 1 回増えます。",
+  "provider.settings.promptSuggestionsLoadFailed": "このサーバーの提案設定を読み込めませんでした。",
+  "provider.settings.voice": "音声",
+  "provider.settings.voiceAudio": "音声をオーディオで送信",
+  "provider.settings.voiceAudioDescription":
+    "音声会話で、モデルは文字起こしだけでなく録音も聞きます。録音は文字起こしと一緒に送信されるため、モデルは文字起こしの誤りを直せます。",
+  "provider.settings.voiceAudioLoadFailed": "このサーバーの音声設定を読み込めませんでした。",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "自分の Claude Code 設定を使う",
   "provider.settings.claudeUserSetupDescription":

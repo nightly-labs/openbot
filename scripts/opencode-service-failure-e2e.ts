@@ -32,6 +32,8 @@ interface Report {
   passed: boolean;
   turn?: { error: string };
   oversizedEvent?: { error: string };
+  storageFailure?: { error: string; diagnostics: string[] };
+  providerLock?: { error: string | null };
   slowPlugins?: StartReport;
   stuckPlugins?: StartReport;
 }
@@ -148,6 +150,56 @@ try {
     "A turn that OpenCode stopped for an oversized event names the large file.",
   );
   report.oversizedEvent = { error: oversizedError };
+
+  const storageExecutable = join(root, "opencode-storage-failure", "bin", "opencode");
+  await installFakeAgent(storageExecutable, "opencode-service-failure", {
+    FAKE_OPENCODE_ERROR_NAME: "unknown",
+    FAKE_OPENCODE_ERROR_MESSAGE: "Internal error: Failed to execute statement",
+  });
+  const storageClient = requireProviderDriver("opencode").createClient(
+    { ...cli, executable: storageExecutable },
+    10_000,
+    NO_PROVIDER_CREDENTIALS,
+  );
+  clients.push(storageClient);
+  const storageDiagnostics: string[] = [];
+  storageClient.on("diagnostic", (message) => storageDiagnostics.push(message));
+  storageClient.start();
+  const { error: storageError } = await runTurn(storageClient, await startThread(storageClient, { cwd: workspace }));
+  assert.equal(
+    storageError,
+    sourceText("error.provider.opencodeStorageFailure"),
+    "A turn that OpenCode could not save shows plain text, not the SQL error.",
+  );
+  assert.deepEqual(
+    storageDiagnostics,
+    [],
+    "A turn that OpenCode could not save sends no diagnostic, so no notification shows the SQL error.",
+  );
+  report.storageFailure = { error: storageError, diagnostics: storageDiagnostics };
+
+  const providerLockExecutable = join(root, "opencode-provider-lock", "bin", "opencode");
+  await installFakeAgent(providerLockExecutable, "opencode-service-failure", {
+    FAKE_OPENCODE_ERROR_NAME: "provider.internal",
+    FAKE_OPENCODE_ERROR_MESSAGE: "Internal error: database is locked",
+  });
+  const providerLockClient = requireProviderDriver("opencode").createClient(
+    { ...cli, executable: providerLockExecutable },
+    10_000,
+    NO_PROVIDER_CREDENTIALS,
+  );
+  clients.push(providerLockClient);
+  providerLockClient.start();
+  const { error: providerLockError } = await runTurn(
+    providerLockClient,
+    await startThread(providerLockClient, { cwd: workspace }),
+  );
+  assert.notEqual(
+    providerLockError,
+    sourceText("error.provider.opencodeStorageFailure"),
+    "A model provider's own lock error is not shown as an OpenCode storage failure.",
+  );
+  report.providerLock = { error: providerLockError };
 
   report.slowPlugins = await startWithActivationFailures(
     "slow-plugins",

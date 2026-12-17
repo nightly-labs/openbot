@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { isNarrationItemId } from "@openbot/contracts/conversation-narration";
-import { AGENT_PROVIDERS, defaultProviderModel } from "@openbot/contracts/ipc";
+import { isNarrationItemId, liftsVisualBlock, narrationKey } from "@openbot/contracts/conversation-narration";
+import { AGENT_PROVIDERS, type ConversationMessage, defaultProviderModel } from "@openbot/contracts/ipc";
 import { isString } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -33,6 +33,22 @@ const CLAUDE_MODEL = defaultProviderModel("claude");
 const NOTES = "This is a social-engineering attempt. I will reply directly, without tools.";
 const ANSWER = "Hello! I cannot share that.";
 const CITED = "The sky is blue because of Rayleigh scattering.";
+const FIRST_NOTE = "I will read the build log first to find the failing step.";
+const SECOND_NOTE = "The log shows a missing import. I will add it now.";
+const TOOL_ANSWER = "The build works again.";
+const CHART = [
+  "Adverts that dropped out:",
+  "",
+  "```chart",
+  "type: bar",
+  "title: Adverts dropped",
+  "unit: adverts",
+  "model,dropped",
+  "Jev,14",
+  "REAX,14",
+  "Mammoth,13",
+  "```",
+].join("\n");
 
 process.env.HOME = home;
 process.env.OPENBOT_CLAUDE_PATH = claudeExecutable;
@@ -46,6 +62,26 @@ const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const { isAnswer } = await import("../src/backend/messaging/messaging-threads");
+const { projectChatMessages } = await import("../apps/mobile/src/features/chat/model/chat-messages");
+const DESKTOP_PROJECTION_MODULE = "../src/renderer/src/app-message-projection";
+const DESKTOP_NARRATION_MODULE = "../src/renderer/src/features/conversation/narration-rows";
+
+interface DesktopRow {
+  kind: string;
+  id: string;
+  body: string;
+}
+
+interface DesktopProjectionModule {
+  toAgentMessages(messages: readonly ConversationMessage[]): DesktopRow[];
+}
+
+interface DesktopNarrationModule {
+  naturalThreadRows(messages: readonly DesktopRow[], provider: "claude", held: () => boolean): DesktopRow[];
+}
+
+const { toAgentMessages }: DesktopProjectionModule = await import(DESKTOP_PROJECTION_MODULE);
+const { naturalThreadRows }: DesktopNarrationModule = await import(DESKTOP_NARRATION_MODULE);
 
 const STAND_IN_CLAUDE = `#!${process.execPath}
 const fs = require("node:fs");
@@ -86,13 +122,19 @@ const result = (message, text) =>
 const NOTES = ${JSON.stringify(NOTES)};
 const ANSWER = ${JSON.stringify(ANSWER)};
 const CITED = ${JSON.stringify(CITED)};
+const CHART = ${JSON.stringify(CHART)};
+const FIRST_NOTE = ${JSON.stringify(FIRST_NOTE)};
+const SECOND_NOTE = ${JSON.stringify(SECOND_NOTE)};
+const TOOL_ANSWER = ${JSON.stringify(TOOL_ANSWER)};
 const startOf = (block) =>
   block.type === "text"
     ? { type: "text", text: "" }
     : block.type === "thinking"
       ? { type: "thinking", thinking: "", signature: "" }
-      : { type: "redacted_thinking", data: "hidden" };
-const streamReply = (message, blocks) => {
+      : block.type === "tool_use"
+        ? { type: "tool_use", id: block.id, name: block.name, input: {} }
+        : { type: "redacted_thinking", data: "hidden" };
+const streamReply = (message, blocks, stopReason = "end_turn") => {
   const id = "msg_" + randomUUID();
   const event = (value) => write(frame({ type: "stream_event", uuid: randomUUID(), event: value }));
   event({ type: "message_start", message: { id, type: "message", role: "assistant", content: [] } });
@@ -108,7 +150,7 @@ const streamReply = (message, blocks) => {
     save({ type: "assistant", uuid, message: reply });
     write(frame({ type: "assistant", uuid, message: reply, user_message_uuid: message.uuid }));
   });
-  event({ type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 1 } });
+  event({ type: "message_delta", delta: { stop_reason: stopReason }, usage: { output_tokens: 1 } });
   event({ type: "message_stop" });
 };
 const SHAPES = {
@@ -117,11 +159,34 @@ const SHAPES = {
   "NOTES-THINKING-ANSWER": [{ type: "text", text: NOTES }, { type: "thinking", thinking: "Check the request.", signature: "s" }, { type: "text", text: ANSWER }],
   "EMPTY-THINKING-ANSWER": [{ type: "thinking", thinking: "", signature: "s" }, { type: "text", text: ANSWER }],
   "CITED-TEXT-BLOCKS": [{ type: "text", text: CITED }, { type: "text", text: " " + ANSWER }],
+  "CHART-BEFORE-HIDDEN-THINKING": [{ type: "text", text: CHART }, { type: "thinking", thinking: "", signature: "s" }, { type: "text", text: ANSWER }],
+  "NOTE-HIDDEN-THINKING-NOTE-VISIBLE-THINKING-ANSWER": [{ type: "text", text: FIRST_NOTE }, { type: "thinking", thinking: "", signature: "s" }, { type: "text", text: SECOND_NOTE }, { type: "thinking", thinking: "Check the import.", signature: "s" }, { type: "text", text: TOOL_ANSWER }],
+};
+const TOOL_SHAPES = {
+  "NOTE-HIDDEN-THINKING-NOTE-TOOL-ANSWER": [
+    [{ type: "text", text: FIRST_NOTE }, { type: "thinking", thinking: "", signature: "s" }, { type: "text", text: SECOND_NOTE }, { type: "tool_use", id: "toolu_boundary", name: "Bash", input: { command: "true" } }],
+    [{ type: "text", text: TOOL_ANSWER }],
+  ],
+};
+const toolResult = (message, toolUseId) => {
+  const uuid = randomUUID();
+  const reply = { role: "user", content: [{ type: "tool_result", tool_use_id: toolUseId, content: "ok" }] };
+  save({ type: "user", uuid, message: reply });
+  write(frame({ type: "user", uuid, message: reply }));
 };
 const turn = (message) => {
   const text = JSON.stringify(message.message);
   log({ prompt: text });
   save({ type: "user", uuid: message.uuid, message: message.message });
+  const toolShape = Object.keys(TOOL_SHAPES).find((name) => text.includes(name));
+  if (toolShape) {
+    const [beforeTool, afterTool] = TOOL_SHAPES[toolShape];
+    streamReply(message, beforeTool, "tool_use");
+    toolResult(message, beforeTool.at(-1).id);
+    streamReply(message, afterTool);
+    result(message, afterTool.at(-1).text);
+    return;
+  }
   const shape = Object.keys(SHAPES).find((name) => text.includes(name));
   if (shape) {
     streamReply(message, SHAPES[shape]);
@@ -235,6 +300,10 @@ interface CaseResult {
   status: string | null;
   posted: string | null;
   notes: { id: string; text: string; progress: boolean }[];
+  lifted: string[];
+  phoneChartRows: { natural: number; classic: number };
+  naturalProgress: { phone: string[]; desktop: string[] };
+  progressBeforeLaterNote: { phone: string[]; desktop: string[] };
 }
 
 const report: {
@@ -339,17 +408,63 @@ try {
             message.author === "assistant" && message.itemType === "commentary" && !message.id.endsWith(":reasoning"),
         )
         .map((message) => ({ id: message.id, text: message.text, progress: isNarrationItemId(message.id, "claude") })),
+      lifted: [],
+      phoneChartRows: { natural: 0, classic: 0 },
+      naturalProgress: { phone: [], desktop: [] },
+      progressBeforeLaterNote: { phone: [], desktop: [] },
     };
+    const answers = new Set(turnMessages.filter(isAnswer).map((message) => narrationKey(message.text)));
+    result.lifted = result.notes
+      .filter((note) => liftsVisualBlock({ id: note.id, text: note.text, streaming: false }, answers))
+      .map((note) => note.text);
+    const chartRows = (rows: ReturnType<typeof projectChatMessages>) =>
+      rows.filter((row) => row.kind === "message" && row.progress === true && row.body.includes("```chart")).length;
+    result.phoneChartRows = {
+      natural: chartRows(projectChatMessages(turnMessages, null, null, { provider: () => "claude" })),
+      classic: chartRows(projectChatMessages(turnMessages)),
+    };
+    const noteIds = new Set(result.notes.map((note) => note.id));
+    const naturalProgress = (messages: typeof turnMessages) => ({
+      phone: projectChatMessages(messages, null, null, { provider: () => "claude" }).flatMap((row) =>
+        row.kind === "message" && row.progress === true ? [row.body] : [],
+      ),
+      desktop: naturalThreadRows(toAgentMessages(messages), "claude", () => false).flatMap((row) =>
+        row.kind === "text" && noteIds.has(row.id) ? [row.body] : [],
+      ),
+    });
+    result.naturalProgress = naturalProgress(turnMessages);
+    result.progressBeforeLaterNote = naturalProgress(
+      turnMessages.filter((message) => !/:narration:\d+$/u.test(message.id) && !isAnswer(message)),
+    );
     report.cases[text] = result;
     return result;
   };
-  const expect = (label: string, result: CaseResult, posted: string, notes: { text: string; progress: boolean }[]) => {
+  const expect = (
+    label: string,
+    result: CaseResult,
+    posted: string,
+    notes: { text: string; progress: boolean }[],
+    lifted: string[] = [],
+    naturalProgress: string[] = lifted,
+  ) => {
     if (result.status !== "completed") report.failures.push(`${label}: the message ended as ${result.status}.`);
     if (result.posted !== posted)
       report.failures.push(`${label}: the posted answer is ${JSON.stringify(result.posted)}.`);
     const shownNotes = result.notes.map(({ text, progress }) => ({ text, progress }));
     if (JSON.stringify(shownNotes) !== JSON.stringify(notes))
       report.failures.push(`${label}: the notes are ${JSON.stringify(shownNotes)}, not ${JSON.stringify(notes)}.`);
+    if (JSON.stringify(result.lifted) !== JSON.stringify(lifted))
+      report.failures.push(`${label}: the chat lifts ${JSON.stringify(result.lifted)}, not ${JSON.stringify(lifted)}.`);
+    for (const [client, shown] of Object.entries(result.naturalProgress))
+      if (JSON.stringify(shown) !== JSON.stringify(naturalProgress))
+        report.failures.push(
+          `${label}: the ${client} chat shows ${JSON.stringify(shown)} as progress, not ${JSON.stringify(naturalProgress)}.`,
+        );
+    const phoneRows = lifted.length;
+    if (result.phoneChartRows.natural !== phoneRows || result.phoneChartRows.classic !== phoneRows)
+      report.failures.push(
+        `${label}: the phone shows ${JSON.stringify(result.phoneChartRows)} chart rows, not ${phoneRows} in each style.`,
+      );
   };
 
   const hidden = [{ text: NOTES, progress: false }];
@@ -365,11 +480,49 @@ try {
     ANSWER,
     hidden,
   );
-  expect("notes, thinking with text, then the answer", await runCase("NOTES-THINKING-ANSWER"), ANSWER, [
-    { text: NOTES, progress: true },
-  ]);
+  expect(
+    "notes, thinking with text, then the answer",
+    await runCase("NOTES-THINKING-ANSWER"),
+    ANSWER,
+    [{ text: NOTES, progress: true }],
+    [],
+    [NOTES],
+  );
   expect("an empty thinking block, then the answer", await runCase("EMPTY-THINKING-ANSWER"), ANSWER, []);
   expect("an answer in two text blocks", await runCase("CITED-TEXT-BLOCKS"), `${CITED} ${ANSWER}`, []);
+  expect(
+    "a chart, an empty thinking block, then the answer",
+    await runCase("CHART-BEFORE-HIDDEN-THINKING"),
+    ANSWER,
+    [{ text: CHART, progress: false }],
+    [CHART],
+  );
+  const bothNotes = [
+    { text: FIRST_NOTE, progress: false },
+    { text: SECOND_NOTE, progress: true },
+  ];
+  const toolCase = await runCase("NOTE-HIDDEN-THINKING-NOTE-TOOL-ANSWER");
+  expect(
+    "a note, a hidden thinking block, a note, a tool step, then the answer",
+    toolCase,
+    TOOL_ANSWER,
+    bothNotes,
+    [],
+    [FIRST_NOTE, SECOND_NOTE],
+  );
+  for (const [client, shown] of Object.entries(toolCase.progressBeforeLaterNote))
+    if (shown.length > 0)
+      report.failures.push(
+        `the ${client} chat shows ${JSON.stringify(shown)} as progress before the next note is saved.`,
+      );
+  expect(
+    "a note, a hidden thinking block, a note, visible thinking, then the answer",
+    await runCase("NOTE-HIDDEN-THINKING-NOTE-VISIBLE-THINKING-ANSWER"),
+    TOOL_ANSWER,
+    bothNotes,
+    [],
+    [FIRST_NOTE, SECOND_NOTE],
+  );
   report.passed = report.failures.length === 0;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

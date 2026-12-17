@@ -1,5 +1,169 @@
 [
   {
+    "version": "0.91.0",
+    "date": "2026-12-16",
+    "notices": [
+      "Yeni sunucu özelliklerini kullanmak için katıldığınız sunucuyu 0.91.0 sürümüne güncelleyin.",
+      "Daha önce Vault'a bir SSH özel anahtarı kaydettiyseniz, onu yeniden yapıştırın."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Sunucunun ayarları › MCP access bölümünden güvenilen uygulamaları ve diğer OpenBot sunucularını bağlayın. Her anahtar için ajanları ve işlemleri siz seçersiniz.",
+          "Aynı tetikleyicinin iş akışı çalıştırmaları aynı anda çalışabilir ya da sırada bekleyebilir. Tuvaldeki Çalıştırmalar paneli açık çalıştırmaları ve sıradaki olayları gösterir.",
+          "Ajanlar telefon uygulaması için Ana ekran widget’ları tasarlayabilir; metin, simge, grafik ve arka plan resmi ekleyebilir.",
+          "Ajanın her seferinde sormadan e-posta göndermesine izin verebilirsiniz. Her e-posta kısa bir geri sayım gösterir ve “Gönderme” onu durdurur.",
+          "Kanal ayarlarında otomatik yeniden denemeyi açın. Bir ajan yanıt vermezse sunucu en fazla üç kez yeniden dener.",
+          "E-postaya “Gizli” alıcılar eklenebilir ve bir yanıta “Tümünü yanıtla” kullanmadan “Bilgi” alıcıları eklenebilir."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "“Ajan yeni sohbetler başlatır” varsayılan olarak açıktır. Bir sohbet uzadığında ajan notlarını kaydeder ve yeni bir sohbet başlatır.",
+          "Ayarlar ve Sunucunun ayarları dar pencerelere sığar.",
+          "Sunucunun ayarları › İzinler bölümünde solda roller, sağda seçili rolün ajanları görünür.",
+          "⌘1–⌘9 (Windows ve Linux'ta Ctrl+1–Ctrl+9) artık ilk dokuz ajanınızı açar. Ayarlar › Klavye, sunucular için yeni kısayolu gösterir."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot, Smart App Control açıkken Windows'ta açılır.",
+          "Ajanlar bir rutini çok kez çalıştırdığında uygulama artık birkaç saniyeliğine donmaz.",
+          "Cursor, Cursor CLI 2026.12.14 ve sonraki sürümleriyle yeniden bağlanır."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.90.0",
+    "date": "2026-12-15",
+    "notices": [
+      "Yeni sunucu özelliklerini kullanmak için katıldığınız sunucuyu 0.90.0 sürümüne güncelleyin.",
+      "Daha önce Meta Ads bağladıysanız, yeniden bağlayın."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Ajanlar, E-posta sayfasında postayla çalışabilir. Postaları bulur, okur, sıralar ve yanıtlar; bir e-posta gitmeden önce Gönder'e basarsınız.",
+          "İş akışları yeni bir e-postada başlayabilir ve onu yanıtlayabilir. “Yeni e-postaları yanıtla” şablonu her yanıtı kontrol etmeniz için taslak olarak kaydeder.",
+          "Katıldığınız bir sunucudaki ajanlar kendi bilgisayarınızı kullanabilir. Sunucunun ayarları › Genel ayarlar bölümünde “Bu bilgisayarı ajanlarla paylaş” seçeneğini açın.",
+          "Katıldığınız bir sunucudaki ajanlar, paylaştığınız bilgisayarda da Bilgisayar Kullanımı’nı kullanabilir. Önce sizden onay ister; menü çubuğundaki “Tüm Bilgisayar Kullanımını durdur” onları durdurur.",
+          "Bir ajanın ayarlarında “Kendiliğinden kontrol eder” seçeneğini açın. Ajan, günde dört kez sizin ilgilenmeniz gereken şeyleri kontrol eder ve yalnızca bir şey bulduğunda yazar.",
+          "Sesli bir sohbette OpenBot, kaydınızı ses dinleyebilen bir modele gönderebilir. Sunucunun ayarları › Model sağlayıcıları bölümünde sağlayıcı için “Sesi ses kaydı olarak gönder” seçeneğini açın."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Ajanlar arka plan işlerini kendi mesaj dizilerinde tutar. Bir mesaj dizisinin yanıtı ana sohbette hemen görünür.",
+          "Bir sohbet ve her mesaj dizisi sekmesi, başka bir sohbete geçip geri döndüğünüzde okuma konumunuzu korur.",
+          "OpenAI ile oturum açmış bir Codex ajanı, çalışırken uzun bir sohbetin özetini hazırlar; böylece artık “Bağlam sıkıştırılıyor” ifadesini beklemezsiniz.",
+          "Bir ajan, kendi sohbetinde olduğu gibi bir görev mesaj dizisinde ve dallandırılmış bir sohbette de Bilgisayar Kullanımı’nı kullanabilir.",
+          "Ana pencereyi 380 px genişliğe kadar daraltabilirsiniz. 721 px’in altında ajan listesini veya sohbeti gösterir."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Bilgisayar Kullanımı, pencerelerinizi olduğu yerde bırakır ve ajanın imleci daha doğal hareket eder.",
+          "Uzun bir sohbette yanıt, web istemcisinde akıcı biçimde görünür.",
+          "Windows'ta, birçok Gemini hesabınız olduğunda uygulama artık birkaç dakikada bir birkaç saniyeliğine donmaz."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.89.0",
+    "date": "2026-12-13",
+    "notices": ["Yeni sunucu özelliklerini kullanmak için katıldığınız sunucuyu 0.89.0 sürümüne güncelleyin."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Ajana ekranınızın bir bölümü hakkında sorun. Mac'te Option+Space, Windows veya Linux'ta Alt+Q tuşuna basın, bir alan seçin, ardından sorunuzu yazın veya dikte edin.",
+          "Pano sayfaları. Bir ajandan sayılar, grafikler, tablolar ve düğmeler içeren bir sayfa yapmasını isteyin; isterseniz sayfayı web'de yayımlayın.",
+          "Claude veya Codex ajanı yanıt verdikten sonra mesaj alanı önerilen bir sonraki mesajı gösterebilir. Kullanmak için Tab tuşuna basın.",
+          "GPT-6.3 Astra üzerindeki Codex ajanları, sizden yeni bir mesaj gelmeden uzun bir göreve devam etmek için Kalıcı modunu kullanabilir.",
+          "Varsayılan yerel sunucuyu silebilir ve 30 gün içinde geri yükleyebilirsiniz."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Katıldığınız sunucular daha hızlı bağlanır ve yeniden bağlanır; ayrıca daha az veri gönderir.",
+          "Kenar çubuğu, her sağlayıcı için bir kullanım halkası gösterir. Hesap limitlerini ve sıfırlanma saatlerini karşılaştırmak için bir halkayı seçin."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Durdur artık uzun bir adımda çalışan bir Claude ajanını ve onun kuyruktaki mesajlarını durdurur.",
+          "Ağ kısa süreliğine kesildikten sonra Gemini sizden yeniden oturum açmanızı istemez."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.88.0",
+    "date": "2026-12-10",
+    "notices": ["Yeni sunucu özelliklerini kullanmak için katıldığınız sunucuyu 0.88.0 sürümüne güncelleyin."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "İş akışı tuvalinin yanında iş akışı oluşturucusuyla sohbet edin. Hangi adımları seçtiğinizi bilir ve değiştirdiği her adımı gösterir.",
+          "Gemini Live sesiyle herhangi bir ajanla konuşun. Ayarlar › Ses bölümünden açın ve Gemini API anahtarınızı ekleyin.",
+          "Kullanım sayfası, ChatGPT, Claude, Gemini ve Grok planlarınızın API fiyatlarına kıyasla ne kadar tasarruf ettirdiğini gösterir.",
+          "Hesabınızı Ayarlar › Profil bölümünden silin. Silmeyi 30 gün içinde iptal edebilirsiniz."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": ["E-posta adresinizin alan adında yazım hatası varsa oturum açma formu düzeltilmiş adresi gösterir."]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Uzun bir sohbet, yukarı çok kaydırıp geri aşağı indikten sonra artık yavaşlamaz.",
+          "OpenBot yeniden başlatıldığında veya çöktüğünde, bir ajan mesajınız üzerinde çalışırken, ajan artık işine devam eder."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.87.0",
+    "date": "2026-12-08",
+    "notices": ["Yeni sunucu özelliklerini kullanmak için katıldığınız sunucuyu 0.87.0 sürümüne güncelleyin."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Pazaryeri'nden Gmail, Google Drive, Docs, Sheets, Slides ve Calendar ekleyin. Google hesabınızla oturum açın; Google Cloud kurmanız gerekmez.",
+          "Kenar çubuğundaki karttan Your Year with OpenBot'u açın; sunucudaki yılınızın kısa bir özetini görün ve bunu resim veya video olarak paylaşın.",
+          "Yeni bir mesaj dizisi artık ajanın modelinden kısa bir başlık alır."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Ajanlar, sizden tarayıcıyı devralmanızı istemeden önce CAPTCHA'yı kendileri çözmeyi dener.",
+          "Uzun dosya adları artık ortasından kesilir; böylece dosya türünü yine de görebilirsiniz."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Meşgul bir Claude ajanına gönderdiğiniz mesaj artık onun görevini durdurmaz.",
+          "Bir ajanın soru kartı artık 10 dakika sonra kendiliğinden kapanmaz."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.86.1",
     "date": "2026-12-08",
     "notices": ["WhatsApp ajanlarını orada bağlamak için katıldığınız sunucuyu 0.86.1 sürümüne güncelleyin."],

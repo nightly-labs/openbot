@@ -319,6 +319,8 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "Les noms d’en-tête ne peuvent pas contenir d’espaces ni de symboles comme : ( ) /. Utilisez un nom comme Authorization et mettez la clé ou le jeton dans Valeur.",
   "error.backend.mcpServerNoAnswer": "Le serveur n’a pas répondu en {seconds} secondes.",
+  "error.backend.mcpServerNoAnswerWithOutput":
+    "Le serveur n’a pas répondu en {seconds} secondes. Il a écrit : {detail}",
   "error.backend.mcpSignInNotAccepted": "Le serveur n’a pas accepté cette connexion.",
   "error.backend.mcpSignInGrantRefused":
     "Le serveur n'a pas accepté la connexion. Reconnectez-vous. Si le problème persiste, vérifiez que votre compte est sur le même site ou la même région que cette app.",
@@ -329,6 +331,17 @@ export const messages = {
   "error.backend.googleSignInNeedsAccount":
     "Connectez-vous d’abord à votre compte OpenBot. OpenBot en a besoin pour terminer une connexion à Google.",
   "error.backend.googleSignInUnavailable": "OpenBot n’a pas pu terminer la connexion à Google. Réessayez plus tard.",
+  "error.backend.googleMcpDailyLimit":
+    "{service} a atteint la limite du jour d’OpenBot pour ce compte Google. Le service fonctionnera de nouveau demain.",
+  "error.backend.googleMcpLimited": "Google limite l’utilisation de {service} pour le moment. Réessayez plus tard.",
+  "error.backend.googleAppsLimitReached":
+    "{service} est arrêté : ce serveur a utilisé sa limite mensuelle de crédits pour les apps Google. Un propriétaire ou un administrateur peut modifier la limite dans Paramètres du serveur > Apps Google.",
+  "error.backend.googleAppsNoCredits":
+    "{service} est arrêté : ce serveur n'a pas assez de crédits pour d'autres appels aux apps Google. Un propriétaire ou un administrateur peut acheter des crédits dans Paramètres du serveur > Apps Google.",
+  "error.backend.googleAppsCreditsUnavailable":
+    "OpenBot ne peut pas obtenir de crédits pour les appels à {service} pour le moment. Réessayez plus tard.",
+  "error.backend.googleAppsMonthlyLimit":
+    "Ce serveur n’a plus d’appels payés aux applications Google ce mois-ci. Ajoutez des crédits, puis réessayez.",
   "error.backend.mcpSignInAppRefused":
     "Le serveur de connexion n’a pas accepté l’app de connexion de ce serveur. Vérifiez l’ID client et le secret client de l’app de connexion, puis reconnectez-vous.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -360,7 +373,7 @@ export const messages = {
   "error.backend.mcpSignInRefused": "La page de connexion a refusé l’accès. Reconnectez-vous.",
   "error.backend.mcpSignInResponseTimedOut": "La réponse à la connexion n’est pas arrivée à temps.",
   "error.backend.mcpSignInMetadataUnreadable":
-    "OpenBot n’a pas pu lire les informations de connexion de ce serveur. Vérifiez l’adresse du serveur et réessayez.",
+    "OpenBot n’a pas pu lire les informations de connexion de ce serveur. Vérifiez l’adresse du serveur, puis réessayez.",
   "error.backend.mcpSignInAnswerUnreadable":
     "Le serveur de connexion a envoyé une réponse qu’OpenBot ne peut pas lire. Si le service vous donne une clé d’API ou un jeton, ajoutez-le dans les paramètres de ce serveur, puis testez de nouveau la connexion.",
   "error.backend.mcpServerExited":
@@ -373,6 +386,8 @@ export const messages = {
     "OpenBot n’a pas pu démarrer le serveur MCP {name}, car son programme n’est pas installé sur l’ordinateur qui exécute OpenBot. Installez l’application qui fournit {name} sur cet ordinateur, ou désactivez {name} dans Marketplace, Apps.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} ne peut pas utiliser le serveur MCP {name}, car son outil {tool} a un format d’entrée que {provider} ne prend pas en charge. Les agents {provider} fonctionnent sans {name}. Les agents avec d’autres fournisseurs peuvent toujours l’utiliser.",
+  "error.backend.mcpServerToolCheckPending":
+    "Les agents {provider} n’utilisent pas le serveur MCP {name} dans ce chat, car {name} n’a pas envoyé sa liste d’outils à temps. Un chat ultérieur pourra utiliser {name} quand OpenBot aura vérifié ses outils.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} a cessé d’attendre avant le démarrage du serveur : ses agents n’ont donc pas les outils de ce serveur.",
   "error.backend.mcpServerStoppedDuringCall": "Le serveur MCP s’est arrêté avant de répondre à cet appel.",
@@ -437,11 +452,21 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "Ce dossier ne peut pas être déplacé ici.",
   "error.backend.dashboardCardLimit": "Le Tableau de bord ne peut contenir que {limit} cartes.",
   "error.backend.dashboardCardGone": "La carte n’existe pas ou a déjà été retirée.",
+  "error.backend.customWidgetLimit": "Ce serveur ne peut contenir que {limit} widgets d’écran d’accueil.",
+  "error.backend.customWidgetGone": "Le widget n’existe pas ou a déjà été retiré.",
+  "error.backend.customWidgetPictureGone": "L’image du widget n’existe pas ou a déjà été remplacée.",
   "error.backend.dashboardCardSize": "La carte ne peut pas avoir cette taille.",
   "error.backend.dashboardChart": "Le graphique de la carte n’est pas valide.",
   "error.backend.dashboardContent": "Le titre ou le contenu de la carte est vide ou trop long.",
   "error.backend.dashboardRefresh":
     "La mise à jour automatique nécessite une commande et un intervalle de 10 secondes à 1 jour.",
+  "error.backend.dashboardPageLimit": "Le Tableau de bord ne peut contenir que {limit} pages.",
+  "error.backend.dashboardPageGone": "La page n’existe pas ou a déjà été retirée.",
+  "error.backend.dashboardPagePublishUnavailable": "Connectez-vous à OpenBot pour publier une page.",
+  "error.backend.dashboardPageContent":
+    "Le titre ou le texte de la page est vide ou trop long, ou ses sources ou sa routine ne sont pas valides.",
+  "error.backend.dashboardPageMasked":
+    "OpenBot masque les secrets quand il affiche une page et masquerait une partie de ce texte, par exemple la valeur d’un champ nommé key. Renommez le champ ou retirez le secret, puis écrivez de nouveau la page.",
   "error.backend.workflowFolderLimit": "Un serveur peut avoir jusqu’à {limit} dossiers de workflows.",
   "error.backend.workflowFolderPlacementLimit": "Il y a trop de workflows dans les dossiers.",
   "error.backend.sectionNameDuplicate": "Les noms de section doivent être uniques.",
@@ -556,6 +581,8 @@ export const messages = {
     "Le serveur a répondu {status}. Vérifiez l’URL. Le lien est peut-être erroné, expiré ou supprimé.",
   "error.backend.mcpServerTemporaryFailure":
     "{host} rencontre un problème en ce moment. Réessayez dans quelques minutes.",
+  "error.backend.mcpServerBlocksNetwork":
+    "{host} bloque les connexions depuis le réseau de l’ordinateur qui exécute OpenBot. Se reconnecter ne sert à rien. Réessayez plus tard ou utilisez un autre réseau.",
   "error.backend.mcpServerBearerKey":
     "Ce serveur utilise une clé d’API, pas une connexion. Dans En-têtes, mettez Authorization comme clé et, comme valeur, Bearer, une espace, puis votre clé d’API.",
   "error.backend.mcpSignInAppUrl": "L’app de connexion nécessite une URL de serveur valide.",
@@ -604,4 +631,10 @@ export const messages = {
   "error.backend.gmailSendFailed": "Gmail n'a pas envoyé le brouillon : {reason}",
   "error.backend.memorySourceSignedOut":
     "{name} n’est pas connecté pour cet agent. Demandez à l’utilisateur de se reconnecter dans vos réglages.",
+  "error.backend.webhookDomainInvalid": "Saisissez un nom de domaine, par exemple hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot n’a pas pu joindre https://{domain}. Vérifiez l’enregistrement DNS et le certificat TLS, puis réessayez.",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} n’envoie pas les requêtes webhook sans modification à hooks.openbot.run. Vérifiez le proxy, puis réessayez.",
+  "error.backend.dashboardPageChanged": "La page du tableau de bord a changé. Vérifiez-la et réessayez.",
 } as const satisfies PartialTranslation<typeof source>;

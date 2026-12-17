@@ -9,6 +9,8 @@ import { type MobileConnectHostBinding, parseMobileConnectUrl } from "@openbot/c
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { CentralAuthManager } from "../src/main/central-auth-manager";
+import { RemoteServerManager } from "../src/main/remote-server-manager";
+import { RemoteServerStore } from "../src/main/remote-server-store";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build", "mobile-connected-devices-e2e");
@@ -109,7 +111,40 @@ try {
     const local = hostIdentity(localKey);
     publishHost(database, { hostId: joined.hostId, deviceKey: joinedKey, userId });
 
-    const code = await runCauseEffect(desktop.createMobileConnect(joined));
+    const file = join(root, "servers.json");
+    const cipher = { encrypt: (value: string) => Buffer.from(value), decrypt: (value: Buffer) => value.toString() };
+    const store = new RemoteServerStore({ path: file, cipher, defaultServerDeleted: true });
+    await runCauseEffect(
+      store.replaceServers([
+        {
+          id: joined.hostId,
+          name: "Joined",
+          apiUrl: `webrtc://${joined.hostId}`,
+          username: signedIn.user.email,
+          encryptedToken: "",
+          transport: "webrtc-v2",
+          role: "owner",
+          publicKey: joinedKey,
+          fingerprint: joined.fingerprint,
+          remoteDesktopAvailable: false,
+        },
+      ]),
+    );
+    const servers = new RemoteServerManager(
+      file,
+      cipher,
+      { createTeamAuthTicket: desktop.createTeamAuthTicket, getEmail: () => desktop.getSignedInUser().email },
+      { defaultServerDeleted: true },
+    );
+    await runCauseEffect(servers.initialize());
+    const selected = servers.mobileConnectHost();
+    await runCauseEffect(servers.stop());
+    if (!selected || selected.hostId !== joined.hostId) throw new Error("Missing pairing host after deletion.");
+    const code = await runCauseEffect(desktop.createMobileConnect(selected));
+    check(
+      "the QR code uses the selected owner server after default server deletion",
+      parseMobileConnectUrl(code.qrData)?.host?.hostId === joined.hostId,
+    );
     const ticket = parseMobileConnectUrl(code.qrData)?.ticket;
     if (!ticket) throw new Error("The Mobile Connect code has no ticket.");
     const redeem = await fetch(`${apiUrl}/v1/mobile-auth/redeem`, {
@@ -197,6 +232,57 @@ try {
     const phoneMe = await fetch(`${apiUrl}/v1/me`, { headers: { Authorization: `Bearer ${phoneToken}` } });
     check("the revoked phone cannot use its session", phoneMe.status === 401, phoneMe.status);
 
+    const joinedLink = await runCauseEffect(desktop.createMobileConnectLink(joined));
+    const localLink = await runCauseEffect(desktop.createMobileConnectLink(local));
+    check(
+      "links remain bound to their own servers",
+      desktop.getMobileConnectLink(joined)?.url === joinedLink.url &&
+        desktop.getMobileConnectLink(local)?.url === localLink.url,
+    );
+    for (const link of [joinedLink, localLink]) {
+      const response = await fetch(`${apiUrl}/v1/mobile-auth/redeem`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ticket: parseMobileConnectUrl(link.url)?.ticket,
+          deviceId: randomUUID(),
+          deviceName: "Phone",
+          platform: "ios",
+        }),
+      });
+      if (!response.ok) throw new Error(`The phone could not use a link (${response.status}).`);
+    }
+    const linked = await runCauseEffect(desktop.listMobileConnectedDevices(joined.hostId));
+    check(
+      "each phone identifies its own permanent link",
+      linked.length === 2 &&
+        [local, joined].every((host) =>
+          linked.some((device) => device.via === "link" && device.connectLinkHostId === host.hostId),
+        ),
+    );
+    await runCauseEffect(desktop.revokeMobileConnectLink(joined));
+    const remaining = await runCauseEffect(desktop.listMobileConnectedDevices(local.hostId));
+    check(
+      "revoking a link disconnects only its phone",
+      remaining.length === 1 && remaining[0]?.connectLinkHostId === local.hostId,
+    );
+    check(
+      "revoking a link preserves the other server link",
+      !desktop.getMobileConnectLink(joined) && desktop.getMobileConnectLink(local)?.url === localLink.url,
+    );
+    const cancelCode = await runCauseEffect(desktop.createMobileConnect(joined));
+    await runCauseEffect(desktop.cancelMobileConnect(local));
+    const cancelled = await fetch(`${apiUrl}/v1/mobile-auth/redeem`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ticket: parseMobileConnectUrl(cancelCode.qrData)?.ticket,
+        deviceId: randomUUID(),
+        deviceName: "iPhone",
+        platform: "ios",
+      }),
+    });
+    check("cancelling after a server switch invalidates the original ticket", cancelled.status === 401);
     const realNow = Date.now;
     const computerNow = () => realNow() + COMPUTER_CLOCK_AHEAD_MS;
     Date.now = computerNow;

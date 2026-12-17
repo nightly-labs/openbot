@@ -24,6 +24,7 @@
   text-decoration: none;
 }
 
+.reference-chip[data-kind="dashboard"],
 .reference-chip[data-kind="mcp"],
 .reference-chip[data-kind="plugin"],
 .reference-chip[data-kind="skill"] {
@@ -31,8 +32,12 @@
   color: var(--openbot-accent-text);
 }
 
-.reference-chip:is([data-kind="tab"], [data-kind="thread"]) {
+.reference-chip:is([data-kind="tab"], [data-kind="thread"], [data-kind="dashboard"]) {
   max-width: min(260px, 100%);
+}
+
+button.reference-chip[data-kind="dashboard"]:hover {
+  background: color-mix(in srgb, var(--openbot-accent-text) 22%, transparent);
 }
 
 .reference-chip[data-kind="quote"] {
@@ -57,6 +62,10 @@ button.reference-chip:is([data-kind="quote"], [data-kind="tab"], [data-kind="thr
   color: inherit;
 }
 
+.reference-chip .reference-chip-icon:has(> svg.openbot-icon) {
+  overflow: visible;
+}
+
 .reference-chip-icon > img,
 .reference-chip-icon > svg {
   width: 100%;
@@ -64,7 +73,7 @@ button.reference-chip:is([data-kind="quote"], [data-kind="tab"], [data-kind="thr
   object-fit: contain;
 }
 
-:is(.message-reference-chip, .composer-mention-token) .reference-chip-icon > svg.lucide {
+:is(.message-reference-chip, .composer-mention-token) .reference-chip-icon > svg.openbot-icon {
   width: var(--openbot-icon-xs);
   height: var(--openbot-icon-xs);
 }

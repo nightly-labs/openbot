@@ -54,6 +54,8 @@ export const messages = {
   "error.team.routeNotFound": "Route nicht gefunden.",
   "error.team.requestFailed": "Anfrage fehlgeschlagen.",
   "error.team.tooManySignInAttempts": "Zu viele Anmeldeversuche. Versuche es später erneut.",
+  "error.team.newAddressSignInLimit":
+    "Diese E-Mail-Adresse hat noch kein OpenBot-Konto und bekommt daher nur wenige Anmeldecodes. Versuche es später erneut.",
   "error.team.clientUpdateRequired": "Aktualisiere diesen OpenBot-Client, bevor du dich mit diesem Host verbindest.",
   "error.team.hostUpdateRequired": "Aktualisiere OpenBot auf dem Host, bevor du dich verbindest.",
   "error.team.serverSafeMode": "Dieser Server ist im abgesicherten Modus, weil OpenBot darauf nicht startet.",
@@ -82,12 +84,16 @@ export const messages = {
   "error.team.agentHideUnsupported": "Diese Verbindung unterstützt das Ausblenden von Agenten nicht.",
   "error.team.agentColorsUnsupported": "Diese Verbindung unterstützt keine Agentenfarben.",
   "error.team.agentVoicesUnsupported": "Diese Verbindung unterstützt keine Agentenstimmen.",
+  "error.team.voiceAudioUnsupported": "Diese Verbindung kann keine Sprachaufnahmen an Modelle senden.",
+  "error.team.spokenMessagesUnsupported": "Diese Verbindung kann keine Nachrichten aus einem Sprachanruf senden.",
   "error.team.chatColorsUnsupported": "Diese Verbindung unterstützt keine Chatfarben.",
   "error.team.routineRunPlaceUnsupported": "Diese Verbindung kann nicht ändern, wo eine Routine läuft.",
   "error.team.routinePauseReasonsUnsupported": "Diese Verbindung kann nicht zeigen, warum eine Routine pausiert ist.",
   "error.team.activeQueuesUnsupported": "Diese Verbindung kann die Warteschlangen aller Agenten nicht anzeigen.",
   "error.team.routinesOnceUnsupported": "Diese Verbindung kann keine Routinen speichern, die einmal laufen.",
   "error.team.routineRunCommandUnsupported": "Diese Verbindung kann den Ausführungsbefehl einer Routine nicht liefern.",
+  "error.team.routineCalendarUnsupported": "Diese Verbindung kann den Routinenplan nicht laden.",
+  "error.team.routineCalendarInvalid": "Die Anfrage für den Routinenplan ist ungültig.",
   "error.team.threadQueueUnsupported": "Diese Verbindung kann die Warteschlange eines Nebenthreads nicht anzeigen.",
   "error.team.threadRequestsUnsupported":
     "Diese Verbindung kann die Anfragen eines Nebenthreads an andere Agenten nicht anzeigen.",
@@ -106,6 +112,8 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "Diese Verbindung unterstützt keine Ordner in Ordnern.",
   "error.team.libraryFoldersUnsupported": "Diese Verbindung unterstützt keine Bibliotheksordner.",
   "error.team.dashboardUnsupported": "Diese Verbindung unterstützt das Dashboard nicht.",
+  "error.team.customWidgetsUnsupported": "Diese Verbindung unterstützt keine Home-Bildschirm-Widgets.",
+  "error.team.dashboardPagesUnsupported": "Diese Verbindung unterstützt keine Dashboard-Seiten.",
   "error.team.workflowFoldersUnsupported": "Diese Verbindung unterstützt keine Workflow-Ordner.",
   "error.team.agentNotificationLevelsUnsupported":
     "Dieser Server kann keine eigene Benachrichtigungsstufe pro Agent speichern. Aktualisiere OpenBot auf dem Computer, auf dem er läuft.",
@@ -126,6 +134,11 @@ export const messages = {
   "error.team.sideQuestionUnsupported": "Diese Verbindung unterstützt keine Nebenfragen.",
   "error.team.liveVoiceUnsupported":
     "Dieser Server unterstützt keine Codex-Live-Sprache. Aktualisiere OpenBot auf dem Computer, auf dem er läuft.",
+  "error.team.geminiLiveVoiceUnsupported":
+    "Dieser Server unterstützt keine Gemini-Live-Sprache. Aktualisiere OpenBot auf dem Computer, auf dem er läuft.",
+  "error.team.clientComputerUnsupported":
+    "Dieser Server unterstützt keine geteilten Computer. Aktualisiere OpenBot auf dem Computer, auf dem er läuft.",
+  "error.team.clientComputerCommandUnknown": "Der Agent wartet nicht mehr auf diese Aktion auf deinem Computer.",
   "error.team.routineFlowsUnsupported":
     "Dieser Server unterstützt keine Routinenabläufe. Aktualisiere OpenBot auf dem Computer, auf dem er läuft.",
   "error.team.routineCanvasTooLarge":
@@ -165,8 +178,13 @@ export const messages = {
     "Diese Verbindung unterstützt die Komprimierungsgröße für diesen Anbieter nicht.",
   "error.team.cacheExpiryCompactionUnsupported":
     "Diese Verbindung unterstützt das Komprimieren vor Ablauf des Caches nicht.",
+  "error.team.backgroundCompactionUnsupported": "Diese Verbindung unterstützt die Komprimierung im Hintergrund nicht.",
+  "error.team.promptSuggestionsUnsupported": "Diese Verbindung unterstützt keine Vorschläge für die nächste Nachricht.",
   "error.team.mediaApprovalCreditsUnsupported": "Diese Verbindung unterstützt die Credit-Freigabegrenze nicht.",
   "error.team.mediaApprovalCreditsInvalid": "Gib eine ganze Zahl an Credits von 0 bis 100.000 ein.",
+  "error.team.googleAppsUsageUnsupported": "Diese Verbindung unterstützt die Nutzung von Google-Apps nicht.",
+  "error.team.googleAppsLimitInvalid":
+    "Gib eine ganze Zahl an Credits von 0 bis 100.000 ein oder schalte das Limit aus.",
   "error.team.providerEnvironmentUnsupported": "Diese Verbindung unterstützt keine Anbietervariablen.",
   "error.team.modelVisibilityUnsupported": "Diese Verbindung unterstützt die Modellliste nicht.",
   "error.team.providerDefaultUnsupported": "Diese Verbindung unterstützt den Standardanbieter nicht.",
@@ -223,6 +241,7 @@ export const messages = {
   "error.team.signInRelayUsed": "Diese Anmeldung wurde bereits gesendet.",
   "error.team.signInRelayMismatch": "Diese Adresse gehört nicht zu dieser Anmeldung.",
   "error.team.signInRelayLinkUnknown": "Kein Agent auf diesem Server hat diesen Anmeldelink angezeigt.",
+  "error.team.hostSharedInstructionsUnsupported": "Diese Verbindung unterstützt „Über mich“ und die Regeln nicht.",
   "error.team.hostPersonalityUnsupported": "Diese Verbindung unterstützt die Server-Persönlichkeit nicht.",
   "error.team.agentWaitsUnsupported": "Offene Wartevorgänge werden von dieser Verbindung nicht unterstützt.",
   "error.team.pendingApprovalUnsupported": "Diese Verbindung kann keine vollständige Freigabe lesen.",

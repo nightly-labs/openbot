@@ -230,10 +230,30 @@ agent can give to the user. With no key it answers 503, and the desktop keeps th
   `provider-state/github/repositories`, or else the computer's own git login,
   or else the user token.
 - MCP: `src/main/github-mcp-proxy.ts` is a loopback MCP server with a secret bearer. It forwards to
-  `api.githubcopilot.com/mcp/` with one upstream client for each token, because GitHub binds an MCP
+  `api.githubcopilot.com/mcp/` with one current client for each token, because GitHub binds an MCP
   session to its token. A tool call with `owner` and `repo` arguments uses that repository's bot
   token. The port and the secret stay in the encrypted record, so a resumed Codex session keeps its
   URL and header.
+  The proxy masks secrets in text, metadata and structured data before it splits or stores a reply.
+  It limits each tool result to 40,000 bytes of UTF-8 JSON, including the cursor notice.
+  `openbot_read_result_page` reads the next part from host memory. It checks the current account
+  and repository credentials on the host. It never repeats the original operation. The cache holds
+  up to 8 MiB of serialized results for five minutes. It drops the oldest entries first.
+  A change of credentials or a confirmed loss of repository access removes the affected pages.
+  A single sign-on refusal removes the pages for that owner. Both types of access loss also
+  remove search pages that can include the repository. A late reply cannot restore the pages.
+  The proxy stops affected calls that still wait for a connection. HTTP 401 closes all clients for
+  the refused token. If a session expires, the proxy checks access before it retries that call.
+  Other calls on the old client can finish. The proxy closes it when the last call ends.
+  Pending pages stay available while the account and repository credentials stay the same.
+  An error for one missing issue does not clear the repository. Disconnecting clears the cache.
+  A structured value that fits usually stays on the first page. A larger value comes as JSON text
+  in parts. If the client requires a structured value, the first page reports a delivery error and
+  says if the operation succeeded. A non-text block that cannot fit requires a smaller request.
+  Codex can show only the structured value of a direct tool reply. It requests text pages with
+  the local `x-openbot-github-text-pages` header. The proxy omits the output schema for that client.
+  On a split reply, it sends the JSON as text with the other parts and the cursor. The header stays
+  on the host. A small reply keeps its original format.
 - `gh` has one token for each host, so it acts as the user.
 
 A pull request that an agent opens with a bot token has `openbotgit[bot]` as its author, so the user
@@ -246,7 +266,7 @@ person.
 
 `create_skill` and `revise_skill` publish a folder of the agent's workspace. An agent often writes a plain frontmatter value with a colon, such as `description: Use when: ...`, which YAML refuses. When the frontmatter does not parse, the library quotes each top-level plain value that has a colon and tries again. When that parses, the bundle gets the quoted `SKILL.md`; the folder in the workspace does not change. Otherwise the publish fails as before.
 
-The shared package validator handles local and marketplace bundles. The existing installer owns per-agent files, hashes, disabled storage, and both provider directories. Local installations skip marketplace downloads and receipt requests. Installation operations are serialized per agent; a library revision does not update installed copies.
+The shared package validator handles local and marketplace bundles. The existing installer owns per-agent files, hashes, disabled storage, and both provider directories. Local installations skip marketplace downloads and receipt requests. Installation operations are serialized per agent; a library revision updates only the installed copy of the agent that revises it (`revise_skill`), and other agents keep their revision until an explicit install.
 
 A pack is one bundle that holds skills of its own in `skills/<slug>-<name>/SKILL.md`. The installer writes each one as the sibling folder `<slug>-<name>` in both provider directories, so a provider finds it and `$<slug>-<name>` lists it, and keeps them all under the pack's one lock entry: install, update, disable, enable and removal act on every folder together, with one download and one install receipt.
 

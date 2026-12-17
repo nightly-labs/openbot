@@ -76,6 +76,12 @@ export function awaitingReplies(
   return [...rows.filter((row) => row.wait), ...rows.filter((row) => !row.wait)];
 }
 
+export function awaitingRepliesEnded(rows: readonly AwaitingReply[]): boolean {
+  return (
+    rows.some((row) => row.state === "failed") && rows.every((row) => row.state === "failed" || row.state === "replied")
+  );
+}
+
 function claimWait(holders: Map<string, AwaitingReply>, row: AwaitingReply): void {
   const held = holders.get(row.agentId);
   if (!held || row.state === "working" || held.state !== "working") holders.set(row.agentId, row);

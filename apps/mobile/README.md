@@ -21,12 +21,12 @@ After switching from the isolated linker to the hoisted linker, move the old
 from the repository root. A normal install can retain old workspace symlinks and cause
 the local fingerprint to differ from the clean EAS installation.
 
-Expo 58.0.25 is patched in `patches/expo@58.0.25.patch` so a DOM component ignores a props
+Expo 58.1.2 is patched in `patches/expo@58.1.2.patch` so a DOM component ignores a props
 message that it sends before Android mounts its web view, or after Android removes it. Android
 rejects these calls, and the rejection shows as a console error. The DOM component asks for the
 props again when it is ready.
 
-expo-splash-screen 58.0.14 is patched in `patches/expo-splash-screen@58.0.14.patch` so Android 12
+expo-splash-screen 58.0.15 is patched in `patches/expo-splash-screen@58.0.15.patch` so Android 12
 and 13 get no splash exit animation listener. With the listener, the platform hides the starting
 window on the first draw, and the app crashes when that window is already gone. Gradle links the
 prebuilt AAR of an Expo module and ignores a patch to its Kotlin source, so
@@ -39,7 +39,7 @@ Expo modules by default, so a patch to Expo Swift code needs `expo.autolinking.i
 extend `NativeMethods`, which React Native 0.87 removed from its types, so `MaskedView` was not a
 valid JSX component. Remove the patch when a release fixes the types.
 
-react-native-screens 4.30.1 is patched in `patches/react-native-screens@4.30.1.patch` so the full
+react-native-screens 4.31.0 is patched in `patches/react-native-screens@4.31.0.patch` so the full
 screen swipe back of a chat waits for a gesture handler pan in the top screen to fail. The swipe back
 starts anywhere in the chat, and a swipe to the right on a message bubble still replies. Without
 the patch, no rule sets which of the two recognizers gets the swipe. Remove the patch when a
@@ -163,16 +163,17 @@ tunnel:
 bun run mobile -- --tunnel
 ```
 
-The native UI does not depend on a native WebRTC module. A hidden Expo DOM component owns the browser
-`RTCPeerConnection` and its authenticated DataChannels, then forwards validated commands and live
-events to React Native. This keeps the production transport identical while remaining testable in
-Expo Go without a development build. Expo Go on Android does not include `@expo/dom-webview`, so there
+The native connection and the hidden Expo DOM component use the same Team client. If the WebRTC
+channels are still closed two seconds after Signal is ready, the client can also try the
+[encrypted WebSocket relay](../../remote/README.md#team-relay). The host and Signal must support it.
+The client starts authentication on the first available path. A new attempt can use WebRTC again.
+Expo Go on Android does not include `@expo/dom-webview`, so there
 the component uses `react-native-webview`. Native builds link that package for HTML pages
 (`html-page-view.native.tsx`), and iOS also uses it for the PDF preview (`pdf-preview.ios.tsx`). An Android
 build from before it was linked shows HTML pages with no scripts.
 
-Remote connection recovery starts the first attempt immediately, then waits 10 seconds after each failure. After
-five failures it waits two minutes before starting a new series. The agent list shows `Reconnecting`
+Remote connection recovery starts the first attempt immediately. The [Team client](../../docs/architecture/team-api.md)
+sets the time between retries. The agent list shows `Reconnecting`
 beside the server-list button in the header, with a smaller attempt counter and retry countdown below.
 The status disappears once connected. Chat shows a compact, centered `Reconnecting · x/5 · m:ss`
 above the composer, with the same animated digits and no banner. The composer and status float over
@@ -621,6 +622,93 @@ screen content commits. `paintMs` adds two animation frames.
 
 The first run of each screen is in `cold`. `warm` has the other runs. Compare runs on the same
 simulator, with the same data and the same bundle mode.
+
+### Load with many agents
+
+`scripts/mobile-agent-load-perf-e2e.ts` (`bun run perf:mobile-agent-load`) measures the JavaScript
+work of the app with many agents. It reads `src/features/screen-metrics/workload-probe.ts` over the
+Metro inspector. The probe has the same switch as the screen open probe and sends no data.
+
+- Start: it starts the app again `--startups=<n>` times with the `--relaunch=<command>` command and
+  records the blocked frame time, the longest frame and a CPU profile of the first 20 seconds.
+- Idle: blocked frames and CPU time in 5 seconds with no events.
+- Event storms: it sends agent events (turn start, progress, reply text, turn end) for 1, 10 and 100
+  agents through the same handler as the events from the server, and records the CPU time per event.
+
+It writes `.openbot-build/mobile-agent-load-perf/<label>.json` and one `.cpuprofile` file for each
+step. Use `--metro=<url>`, `--device=<inspector device name>` and `--baseline=<earlier report>`.
+
+A Release build has no inspector. Build it with `EXPO_PUBLIC_OPENBOT_SCREEN_METRICS=1` and
+`EXPO_PUBLIC_OPENBOT_WORKLOAD_CONTROL=http://127.0.0.1:<port>`, and run the script with
+`--control=<port>`. The app then asks the script for the next step over HTTP after it shows the agent
+list. On Android, run `adb reverse tcp:<port> tcp:<port>` first. This mode records the blocked frame
+time and the wall time, but no CPU profile. `--startups-only` skips the event storms.
+For a host with many agents, seed the development profile with `bun run dev:seed --scale=agents:96`.
+
+### Chat open, media and streaming
+
+`scripts/mobile-chat-perf-e2e.ts` measures a Release build through
+`src/features/screen-metrics/chat-perf-probe.ts`. It has the same switch as the probes above and
+uses the same control channel. Build the app with `EXPO_PUBLIC_OPENBOT_SCREEN_METRICS=1` and
+`EXPO_PUBLIC_OPENBOT_WORKLOAD_CONTROL=http://127.0.0.1:<port>`, then run
+`bun scripts/mobile-chat-perf-e2e.ts --control=<port> --relaunch=<command> --settle-ms=3000`.
+
+- Chat open: the time until the rows of 5 agent chats and 3 channels show, and until the server
+  page arrives, for the first and the second open.
+- Media: the download time of the files `perf-small.png`, `perf-medium.png` and `perf-large.mp4`
+  in the chat `scale-001`. Add them to a seeded profile with your own data.
+- Model files: the time of a speech model file download from HuggingFace (`--platform=android`
+  uses the Android download call).
+- Streaming: a reply of 300 words at 50 words per second, sent through the event handler. The report
+  has the time until the first word shows and the time after the last word arrived until it shows.
+
+`--offline` opens the chats with the host stopped, and `--once` skips the second open. Use
+`--agents=` and `--channels=` to choose the chats and `--baseline=<earlier report>` to compare.
+It writes `.openbot-build/mobile-chat-perf/<label>.json`.
+
+### Workspace cache: start and background
+
+`scripts/mobile-workspace-cache-perf-e2e.ts` measures the encrypted workspace cache
+(`src/features/workspace/model/workspace-cache.ts`) in a Release build through
+`src/features/screen-metrics/workspace-cache-perf-probe.ts`. Build the app with
+`EXPO_PUBLIC_OPENBOT_SCREEN_METRICS=1`, `EXPO_PUBLIC_OPENBOT_WORKLOAD_CONTROL=http://127.0.0.1:<port>`
+and `EXPO_PUBLIC_OPENBOT_WORKLOAD_CONTROL_AT_BOOT=1`, then run
+`bun scripts/mobile-workspace-cache-perf-e2e.ts --control=<port> --relaunch=<command>`. On Android,
+run `adb reverse tcp:<port> tcp:<port>` first.
+
+The probe signs the app in to an account service that does not answer (`http://127.0.0.1:9`) and
+writes a cached workspace of 60 agents, 30 chats and 12 channels with 50 messages each. Use a
+simulator or emulator that is signed out: the probe does not replace a real session.
+
+- Cold start (`--cold-boots`): the script starts the app again and reads the times of the cache
+  marks in `src/features/screen-metrics/perf-marks.ts`. `cacheWaitMs` is the time that the start
+  path waits for the cache. `startToAgentsMs` and `startToPagesMs` go from the first workspace
+  render until the saved agents and chats are in the stores.
+- Background: the time of a full write and of a write after one chat changed (`light` and `heavy`
+  data), and the longest frame during each write.
+- Read: the time to read the saved workspace and all its chats with a new cache object.
+
+It writes `.openbot-build/mobile-workspace-cache-perf/<label>.json`. Use `--baseline=<earlier
+report>` to compare. `scripts/mobile-workspace-cache-e2e.ts` checks the upgrade and rollback of the
+cache files against the code of `main` and of the first released format.
+
+### Routine schedule
+
+`scripts/mobile-routines-perf-e2e.ts` measures how fast the Schedule screen of a server loads, through
+`src/features/screen-metrics/routines-perf-probe.ts`. It has the same switch and control channel as
+the probes above. Build the app with `EXPO_PUBLIC_OPENBOT_SCREEN_METRICS=1` and
+`EXPO_PUBLIC_OPENBOT_WORKLOAD_CONTROL=http://127.0.0.1:<port>`, open the agent list, then run
+`bun scripts/mobile-routines-perf-e2e.ts --control=<port> --label=<name>`.
+
+- For each added latency in `--latencies=` (default `0,150,400` ms), it opens the screen `--runs=`
+  times (default 3) with an empty cache, and one time with the cache. The latency is added before
+  each team request, so a slow network costs as much as its round trips.
+- The report has the time until the routines show, the time until all loaded weeks arrive, the
+  number of team requests, and the blocked frame time and the longest frame while the screen loads.
+
+For a host with many routines, seed it with `bun run dev:seed --scale=agents:40,channels:10,routines:3`.
+The seeded routines are inactive, so they do not start agent turns. Use `--baseline=<earlier report>`
+to compare. It writes `.openbot-build/mobile-routines-perf/<label>.json`.
 
 ## EAS
 
@@ -1212,7 +1300,7 @@ of both platforms is required before release.
 ### Event catalog
 
 Every event has `surface=mobile`, `platform=ios|android`, `environment=production`,
-`event_schema_version=8`, `app_version` and `build_number`. Operation outcomes use `result` and,
+`event_schema_version=9`, `app_version` and `build_number`. Operation outcomes use `result` and,
 where available, `duration_ms`. Failure codes are fixed categories, never raw error text.
 
 | Event | Meaning |
@@ -1220,7 +1308,7 @@ where available, `duration_ms`. Failure codes are fixed categories, never raw er
 | `mobile_app_opened` | Cold start or return from background, with `signed_in`; iOS inactive overlays do not count as a new visit |
 | `mobile_app_started` | From generation 7, once per cold start in the foreground: the milliseconds from the start of the JavaScript bundle load (React Native `performance.rnStartupTiming.startTime`; the native launch before it is not included) to the loaded first-screen settings (`preferences_ms`), the loaded session (`session_ms`) and the first screen without the splash cover (`content_ms`), with `signed_in`. Not sent when the app launched in the background or went to the background before the first screen, or above 10 minutes |
 | `mobile_pairing_action` | Sign-in scanner opened, camera permission result, QR redemption result, scanner cancelled; `entry_point` is `qr` or `link` (a pairing link) |
-| `mobile_connection_action` | Initial connection attempt, reconnection attempt, or connection lost; result, duration and bounded loading stage. From generation 5, the milliseconds from the start of the attempt to the Signal socket (`signal_socket_ms`), the Signal answer (`signal_ms`), the open data channels (`channels_ms`) and the host sign-in (`auth_ms`), when the attempt made a new peer connection; `route`, the candidate types and transports of the selected WebRTC path (for example `relay/tcp -> host/udp`; for a relay candidate, the transport from the phone to the relay); and `vpn` (`off`, `on`, `proxy` for a tunnel address in `198.18.0.0/15` as Clash-type proxy apps use, or `unknown`), also on `lost`. No address or VPN name is sent. From generation 6, `ticket_ms` (the account service answered the connection ticket), `bridge_ms` (the connection web view was ready, sent only when the attempt waited for it), `compatibility_ms` (the host answered the compatibility check) and, on the first attempt after the app started, `launch_ms` (from the start of the JavaScript bundle load, React Native `performance.rnStartupTiming.startTime`, to the start of the attempt; not sent above 10 minutes). From generation 8, `transport`: `native` when the phone connected through React Native WebRTC in the app runtime, `web_view` when it used the hidden connection web view |
+| `mobile_connection_action` | Initial connection attempt, reconnection attempt, or connection lost; result, duration and bounded loading stage. From generation 5, the milliseconds from the start of the attempt to the Signal socket (`signal_socket_ms`), the Signal answer (`signal_ms`), the open data channels (`channels_ms`) and the host sign-in (`auth_ms`), when the attempt made a new peer connection; `route`, the candidate types and transports of the selected WebRTC path (for example `relay/tcp -> host/udp`; for a relay candidate, the transport from the phone to the relay); and `vpn` (`off`, `on`, `proxy` for a tunnel address in `198.18.0.0/15` as Clash-type proxy apps use, or `unknown`), also on `lost`. No address or VPN name is sent. From generation 6, `ticket_ms` (the account service answered the connection ticket), `bridge_ms` (the connection web view was ready, sent only when the attempt waited for it), `compatibility_ms` (the host answered the compatibility check) and, on the first attempt after the app started, `launch_ms` (from the start of the JavaScript bundle load, React Native `performance.rnStartupTiming.startTime`, to the start of the attempt; not sent above 10 minutes). From generation 8, `transport`: `native` when the app runtime managed the connection, `web_view` when it used the hidden connection web view. From generation 9, `route` can also be `websocket` for the encrypted WebSocket relay. Failed attempts include `failure_phase`. See the phases below. |
 | `conversation_opened` | One visible-visit outcome and time to readable conversation, including cached/offline reads; failures when no readable conversation is available |
 | `message_send` | Host receipt or failure, attachment count, reply flag, provider/model/reasoning metadata when known |
 | `agent_input_action` | Submission of a structured prompt answer or an approval decision (`accept` or `decline`); no answer contents, command or path |
@@ -1245,6 +1333,22 @@ where available, `duration_ms`. Failure codes are fixed categories, never raw er
 | `voice_turn` | One dictation session: result, listening time in `audio_duration_seconds`, time from stop to final text in `duration_ms`, and `transcription` (`local` or `cloud`) when known; no words |
 | `agent_template_action` | Agent template install from a link; `action=installed`, `entry_point=deep_link`, result, duration |
 | `analytics_preference_changed` | `enabled=false`, sent once before collection stops when the user turns analytics off; the app waits at most 2 seconds for it |
+
+For a failed connection, `failure_phase` gives the step where the attempt stopped. The app uses the
+error reference and the steps that finished. The `cause_code` field gives a fixed category for
+the cause. For example, a timeout gives `timeout` and a refused sign-in gives `authentication`.
+If the app cannot identify the cause, it sends `unknown`. It sends no error text or reference.
+
+| Phase | Meaning |
+| --- | --- |
+| `before_signal` | The app did not finish setup or get a ticket. |
+| `signal_socket` | The app tried to open the Signal socket. |
+| `signal` | The app opened the socket but could not complete signaling. |
+| `host_unavailable` | Signal reported that the host was unavailable. |
+| `ice` | The app could not set up a WebRTC path. |
+| `channels` | The app could not open the data channels. |
+| `auth` | The app could not authenticate the connection. |
+| `after_auth` | The app could not load the workspace after authentication, or lost a connection. |
 
 Use a mobile activation funnel from open → successful QR redemption → successful connection →
 conversation load or message send. Measure signed-in D1/D7 retention by OpenBot account ID. Eligible

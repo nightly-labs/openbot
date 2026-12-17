@@ -21,7 +21,7 @@ import { NOTIFICATION_RULES_CAPABILITY } from "@openbot/contracts/team-protocol/
 import { PUSH_NOTIFICATION_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-threads-v1";
 import { PUSH_NOTIFICATION_VOICE_CALL_QUIET_MS } from "@openbot/contracts/team-protocol/push-notification-voice-call-v1";
 import { PUSH_NOTIFICATION_WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-workflows-v1";
-import { resolveLocale, translateFor } from "@openbot/i18n";
+import { createFormat, resolveLocale, translateFor } from "@openbot/i18n";
 import { redactText, toLogValue } from "@openbot/logging";
 import {
   type AgentNotificationChannel,
@@ -30,6 +30,7 @@ import {
   agentNotificationLevel,
   notificationForAgentEvent,
   notificationForSignInWait,
+  notificationForUsageLimit,
   plainPreview,
   type SignInWaitNotice,
   teammateTurnCompleted,
@@ -39,7 +40,11 @@ import {
   LIVE_ACTIVITY_NONCE_BYTES,
   LIVE_ACTIVITY_SECRET_BYTES,
 } from "@openbot/team-client/live-activity-seal";
-import { notificationKindForAgentEvent, notificationRulesAllow } from "@openbot/team-client/notification-rules";
+import {
+  notificationKindForAgentEvent,
+  notificationRulesAllow,
+  notificationRulesAllowMutableKind,
+} from "@openbot/team-client/notification-rules";
 import {
   type PushNotificationContent,
   type PushNotificationKeys,
@@ -51,6 +56,7 @@ import { Effect, Exit, Fiber, Result, Schema, Scope } from "effect";
 import type { McpSignInWait, ProviderSignInWait, ProviderSignInWaits } from "../backend/agent/provider-sign-in-waits";
 import { isNoUpdateAnswer } from "../backend/agent/routine-quiet-runs";
 import type { AgentService } from "../backend/agent-service";
+import type { ShownTaskReport } from "../backend/agent-tasks/agent-tasks";
 import type { WorkflowNotice } from "../backend/workflows/workflows";
 import { LONGEST_AWAY_MS, notificationRulesAwayAfterMs } from "./notification-rule-filters";
 import type { PushNotificationStore, PushTarget, StoredPushRegistration } from "./push-notification-store";
@@ -79,7 +85,22 @@ interface WorkflowPushNotice {
   notice: WorkflowNotice;
 }
 
-type PushNotice = AgentEvent | SignInWaitNotice | WorkflowPushNotice;
+export interface TaskReportSource {
+  on(event: "taskReportShown", listener: (report: ShownTaskReport) => void): unknown;
+  off(event: "taskReportShown", listener: (report: ShownTaskReport) => void): unknown;
+  taskReportShownInMainChat(taskId: string, turnId: string): boolean;
+}
+
+interface TaskReportPushNotice {
+  type: "task-report-shown";
+  turn: AgentTurnCompletedEvent;
+  answer: { id: string; text: string; createdAt: string };
+}
+
+type PushNotice = AgentEvent | SignInWaitNotice | WorkflowPushNotice | TaskReportPushNotice;
+type UsageLimitReachedEvent = Extract<AgentEvent, { type: "usage-limit-reached" }>;
+
+const USAGE_LIMIT_PUSH_KIND: PushNotificationKind = "failed";
 
 export type WorkflowPushNeed = "view" | "chat";
 
@@ -97,6 +118,7 @@ interface PushNotificationOptions {
   agents: PushNotificationAgents;
   signInWaits?: Pick<ProviderSignInWaits, "on" | "off">;
   workflowNotices?: WorkflowNoticeSource;
+  taskReports?: TaskReportSource;
   workflowDetail?(workflowId: string): Effect.Effect<WorkflowPushDetail | null>;
   workflowAllows?(viewer: PushNotificationViewer, graph: WorkflowGraph, need: WorkflowPushNeed): boolean;
   store: Pick<PushNotificationStore, "list" | "replace">;
@@ -162,6 +184,20 @@ export class PushNotificationService {
   readonly #listener = (event: AgentEvent) => {
     this.#releaseAnswered(event);
     Effect.runFork(this.#deliver(event).pipe(Effect.forkIn(this.#scope, { startImmediately: true })));
+  };
+  readonly #taskReportListener = (report: ShownTaskReport) => {
+    const notice: TaskReportPushNotice = {
+      type: "task-report-shown",
+      turn: {
+        type: "turn-completed",
+        agentId: report.agentId,
+        threadId: report.threadId,
+        turnId: report.turnId,
+        status: "completed",
+      },
+      answer: { id: report.messageId, text: report.text, createdAt: report.createdAt },
+    };
+    Effect.runFork(this.#deliver(notice).pipe(Effect.forkIn(this.#scope, { startImmediately: true })));
   };
   readonly #signInListener = (wait: ProviderSignInWait) => {
     const notice: SignInWaitNotice = { type: "provider-sign-in-wait", ...wait };
@@ -294,6 +330,7 @@ export class PushNotificationService {
       this.#options.signInWaits?.off("signInWait", this.#signInListener);
       this.#options.signInWaits?.off("mcpSignInWait", this.#mcpSignInListener);
       this.#options.workflowNotices?.off("notice", this.#workflowListener);
+      this.#options.taskReports?.off("taskReportShown", this.#taskReportListener);
     }
     this.#listening = false;
     for (const registration of this.#registrations.values()) this.#dropHeld(registration);
@@ -327,9 +364,17 @@ export class PushNotificationService {
     if (received.type === "provider-sign-in-wait" || received.type === "mcp-sign-in-wait")
       return yield* this.#deliverSignInWait(received, only);
     if (received.type === "workflow-notice") return yield* this.#deliverWorkflowNotice(received, only);
-    if (teammateTurnCompleted(received)) return;
-    const thread = received.type === "thread-turn-completed" ? received : null;
-    const event = thread ? thread.turn : received;
+    if (received.type === "usage-limit-reached") return yield* this.#deliverUsageLimit(received, only);
+    if (
+      received.type === "thread-turn-completed" &&
+      this.#options.taskReports?.taskReportShownInMainChat(received.taskId, received.turn.turnId)
+    )
+      return;
+    const shown = received.type === "task-report-shown" ? received : null;
+    const agentEvent = received.type === "task-report-shown" ? received.turn : received;
+    if (teammateTurnCompleted(agentEvent)) return;
+    const thread = agentEvent.type === "thread-turn-completed" ? agentEvent : null;
+    const event = thread ? thread.turn : agentEvent;
     const subject = eventSubject(event, thread !== null);
     if (!subject) return;
     const now = this.#now();
@@ -348,7 +393,7 @@ export class PushNotificationService {
         return false;
       return this.#reaches(registration, received, subject.agentId, {
         desktopNotifies,
-        hostEvent: desktopNotifies ? event : received,
+        hostEvent: desktopNotifies ? event : agentEvent,
         now,
         only,
         sideThread: thread !== null && !thread.routine,
@@ -387,7 +432,7 @@ export class PushNotificationService {
         if (stored.value.token === null) continue;
       }
       if (value.preview && subject.kind === "reply" && event.type === "turn-completed" && answer === undefined) {
-        answer = yield* this.#answer(event, memberId, agents, thread?.taskId ?? null);
+        answer = shown ? shown.answer : yield* this.#answer(event, memberId, agents, thread?.taskId ?? null);
       }
       const notice = value.preview
         ? (notificationForAgentEvent(
@@ -458,6 +503,48 @@ export class PushNotificationService {
         body: content.body,
       };
       yield* this.#send(registration, sealedContent, content.body).pipe(
+        Effect.forkIn(this.#scope, { startImmediately: true }),
+      );
+    }
+  });
+
+  #deliverUsageLimit = Effect.fn("PushNotifications.deliverUsageLimit")(function* (
+    this: PushNotificationService,
+    event: UsageLimitReachedEvent,
+    only?: Registration,
+  ) {
+    const now = this.#now();
+    const targets = (only ? [only] : [...this.#registrations.values()]).filter((registration) =>
+      this.#reaches(registration, event, event.agentId, { desktopNotifies: true, hostEvent: event, now, only }),
+    );
+    if (!targets.length) return;
+    const agents = this.#options.agents.listAgents();
+    const withoutHostTimeZone = { ...event, resetsAt: null };
+    for (const registration of targets) {
+      const { stored } = registration;
+      const { value, memberId } = stored;
+      if (stored.platform !== "android" && value.token === null) continue;
+      const rules = this.#options.memberRules?.(memberId) ?? null;
+      if (rules && !notificationRulesAllowMutableKind(rules, null, "phone", now)) continue;
+      const level = rules ? "all" : (this.#options.memberLevels?.(memberId).server ?? value.level);
+      const locale = resolveLocale("system", value.locale);
+      const notice = notificationForUsageLimit(
+        withoutHostTimeZone,
+        agents,
+        translateFor(locale),
+        createFormat(locale),
+        level,
+      );
+      if (!notice) continue;
+      const content: PushNotificationContent = {
+        serverId: value.serverId,
+        agentId: notice.agentId,
+        threadId: notice.threadId,
+        kind: USAGE_LIMIT_PUSH_KIND,
+        title: notice.title,
+        body: notice.body,
+      };
+      yield* this.#send(registration, content, notice.body).pipe(
         Effect.forkIn(this.#scope, { startImmediately: true }),
       );
     }
@@ -719,13 +806,14 @@ export class PushNotificationService {
     this.#options.signInWaits?.on("signInWait", this.#signInListener);
     this.#options.signInWaits?.on("mcpSignInWait", this.#mcpSignInListener);
     this.#options.workflowNotices?.on("notice", this.#workflowListener);
+    this.#options.taskReports?.on("taskReportShown", this.#taskReportListener);
     this.#listening = true;
   }
 }
 
 function voiceCallThread(received: PushNotice): string | null {
   if (received.type === "turn-completed") return received.threadId;
-  if (received.type === "thread-turn-completed") return received.turn.threadId;
+  if (received.type === "thread-turn-completed" || received.type === "task-report-shown") return received.turn.threadId;
   return null;
 }
 
@@ -755,6 +843,7 @@ function heldEventUnseen(
   threadUnread: (agentId: string, taskId: string) => boolean | null,
 ): boolean | null {
   if (event.type === "error") return null;
+  if (event.type === "task-report-shown") return (reads[event.turn.agentId]?.unreadCount ?? 0) > 0;
   if (event.type === "thread-turn-completed") {
     return event.turn.status === "completed" ? threadUnread(event.turn.agentId, event.taskId) : null;
   }

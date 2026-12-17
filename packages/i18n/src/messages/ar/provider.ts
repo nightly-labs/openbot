@@ -63,11 +63,19 @@ export const messages = {
   "provider.action.copyDiagnostics": "نسخ بيانات التشخيص",
   "provider.action.cancelRestart": "إلغاء إعادة التشغيل",
   "provider.restartPending": "يُعاد التشغيل بعد توقف المهام الحالية",
+  "provider.endpointWait.title": "تغييرات نقاط النهاية تنتظر",
+  "provider.endpointWait.agents":
+    "يقرأ {name} تغييرات نقاط النهاية عند توقف العمل في الخلفية لدى {agents}، حتى 30 دقيقة بعد أن يهدأ هذا العمل.",
+  "provider.endpointWait.background":
+    "يقرأ {name} تغييرات نقاط النهاية عند توقف العمل في الخلفية لدى وكلائه، حتى 30 دقيقة بعد أن يهدأ هذا العمل.",
+  "provider.endpointWait.restart": "إعادة التشغيل تقرؤها الآن وتوقف هذا العمل.",
+  "provider.picker.customPendingBackground":
+    "لم يتم تحميل نماذج نقاط النهاية بعد. يقرأها المزوّد عند توقف العمل في الخلفية لدى وكلائه. تعرض إعدادات الخادم > المزوّدون أي الوكلاء.",
   "provider.action.install": "تثبيت",
   "provider.action.signIn": "تسجيل الدخول",
   "provider.action.apiKey": "مفتاح API",
   "provider.action.signInWithCode": "تسجيل الدخول برمز",
-  "provider.action.signInMainlandChina": "تسجيل الدخول باستخدام {site} (الصين)",
+  "provider.action.signInWithCodeAt": "تسجيل الدخول برمز ({site})",
   "provider.action.pasteAddress": "لصق العنوان",
   "provider.aria.download": "تنزيل {name}",
   "provider.aria.cancel": "إلغاء {name}",
@@ -126,6 +134,10 @@ export const messages = {
   "provider.useApp.description":
     "يعود تسجيل الدخول إلى {name} إلى الحاسوب الذي بدأه، ولا يمكن لعلامة تبويب في المتصفح استقباله. وصّل {name} في تطبيق OpenBot. يُكمل التطبيق تسجيل الدخول تلقائيًا.",
   "provider.useApp.download": "الحصول على التطبيق",
+  "provider.region.title": "أين حسابك في {name}؟",
+  "provider.region.description": "اختر الموقع الذي أنشأت فيه حسابك في {name}.",
+  "provider.region.mainlandChina": "{site} (الصين)",
+  "provider.region.global": "{site} (عالمي)",
   "provider.picker.noEndpoints": "لا نقاط نهاية بعد",
   "provider.picker.customCounts": "{endpoints} · {agents}",
   "provider.picker.agentModel": "نموذج الوكيل",
@@ -191,6 +203,7 @@ export const messages = {
   "provider.effort.xhigh": "مرتفع جدًا",
   "provider.effort.max": "أقصى",
   "provider.effort.ultra": "فائق",
+  "provider.effort.persistent": "مستمر",
   "provider.museKey.title": "مفتاح Meta API لـ Muse",
   "provider.museKey.description": "احفظ مفتاح Meta API على المضيف، أو استخدم Muse CLI لتسجيل الدخول.",
   "provider.museKey.label": "مفتاح Meta API",
@@ -404,6 +417,16 @@ export const messages = {
   "provider.settings.cacheExpiryCompactionDescription":
     "عندما تكون محادثة ذات سياق من 100 ألف رمز أو أكثر خاملة مع ذاكرة تخزين مؤقت لمدة ساعة، يضغط الوكيل السياق قبل انتهاء ذاكرة التخزين المؤقت. عندها لا تقرأ الرسالة التالية السياق الكامل مرة أخرى بدون ذاكرة تخزين مؤقت.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "تعذّر تحميل إعداد الضغط لهذا الخادم.",
+  "provider.settings.suggestions": "الاقتراحات",
+  "provider.settings.promptSuggestions": "اقتراح الرسالة التالية",
+  "provider.settings.promptSuggestionsDescription":
+    "بعد رد الوكيل، يمكن أن يعرض مربع الكتابة رسالة تالية مقترحة. اضغط Tab لاستخدامها. كل اقتراح يستخدم طلبًا قصيرًا إضافيًا للنموذج.",
+  "provider.settings.promptSuggestionsLoadFailed": "تعذر تحميل إعداد الاقتراحات لهذا الخادم.",
+  "provider.settings.voice": "الصوت",
+  "provider.settings.voiceAudio": "إرسال الصوت كملف صوتي",
+  "provider.settings.voiceAudioDescription":
+    "في المحادثة الصوتية، يسمع النموذج تسجيلك، وليس النص المكتوب فقط. يُرسل التسجيل مع النص المكتوب، فيمكن للنموذج تصحيح أخطاء النص.",
+  "provider.settings.voiceAudioLoadFailed": "تعذّر تحميل إعداد الصوت لهذا الخادم.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "استخدام إعداد Claude Code الخاص بي",
   "provider.settings.claudeUserSetupDescription":

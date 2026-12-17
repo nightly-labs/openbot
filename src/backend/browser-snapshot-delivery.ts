@@ -128,7 +128,7 @@ export function deliverSnapshot(
   isCurrentReference: (ref: string) => boolean,
 ): { payload: DeliveredSnapshotPayload; delivered: DeliveredSnapshot } {
   const full = fullSnapshotPayload(snapshot);
-  const base = baseFor(snapshot, previous, reader, referenceFloor);
+  const base = snapshot.elementsNote === undefined ? baseFor(snapshot, previous, reader, referenceFloor) : null;
   if (!base) return { payload: full, delivered: deliveredState(snapshot, reader, full.elements) };
   const added: string[] = [];
   const changed: string[] = [];

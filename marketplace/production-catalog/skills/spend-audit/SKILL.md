@@ -60,6 +60,7 @@ Rank findings by annual saving, then by renewal date.
 Spend audit — <date> — <n> tools, <monthly total> a month (<currency>)
 
 | # | Finding | Vendor | Evidence | Saving a year |
+| --- | --- | --- | --- | --- |
 | 1 | Unused seats | Acme Docs | 4 of 20 seats no login since 2026-08-01 (admin page) | 4 × 12 × 12 = 576 USD |
 | 2 | Renewal in 21 days | Beta CRM | invoice INV-1043, renews 2026-11-21 | — |
 

@@ -1,3 +1,4 @@
+import type { ChannelRetryRule } from "@openbot/contracts/ipc";
 import {
   type AvatarImageInput,
   type Channel,
@@ -5,6 +6,7 @@ import {
   type ChannelPage,
   type ChannelSummary,
   closedChannelTaskSequences,
+  earlierChannelMessages,
   mergeChannelTasks,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
@@ -13,7 +15,6 @@ import { currentText } from "@openbot/ui/text";
 import { createEffect, createStore, flush, onSettled, reconcile, snapshot, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
 import { type DesktopAnalyticsProperties, desktopAnalytics } from "../../analytics";
-import { mergeChannelPage } from "./channel-page-merge";
 
 function takeOlderWindow(target: ChannelPage, source: ChannelPage): void {
   target.olderCursor = source.olderCursor;
@@ -52,6 +53,7 @@ export interface ChannelsEnvironment {
   messageDeletionSupported: () => boolean;
   deletesAnyMessage: () => boolean;
   taskCancelSupported: () => boolean;
+  taskRetrySupported: () => boolean;
   isolationSupported: () => boolean;
   browserSupported: () => boolean;
   pictureSupported: () => boolean;
@@ -274,8 +276,16 @@ export function createChannelsController(env: ChannelsEnvironment) {
       const selectedExists =
         selected !== null && (channels ?? state.channels).some((channel) => channel.id === selected);
       const page = selectedExists && pageRead ? await pageRead : null;
-      if (disposed || account !== env.scopeKey() || id !== refreshId || selected !== state.selectedId) return;
+      if (disposed || account !== env.scopeKey() || id !== refreshId) return;
       if (channels) env.onList?.(channels, account);
+      if (selected !== state.selectedId) {
+        if (channels)
+          setState((state) => {
+            reconcile(channels, "id")(state.channels);
+            state.listed = true;
+          });
+        return;
+      }
       let closed: number[] = [];
       const readNow = selected !== null && selected === visitRead && env.canMarkRead();
       const listed =
@@ -300,22 +310,21 @@ export function createChannelsController(env: ChannelsEnvironment) {
           if (failedCommand?.channelId === selected) failedCommand = null;
         }
         if (page && state.page?.channel.id === page.channel.id) {
-          const merged =
-            (replaceLoadedPage && state.page.channel.revision !== page.channel.revision) || page.olderCursor === null
-              ? { messages: page.messages, takeFetchedCursor: true }
-              : mergeChannelPage(state.page.messages, page.messages);
-          const kept = merged.messages.slice(0, merged.messages.length - page.messages.length);
+          const kept =
+            replaceLoadedPage && state.page.channel.revision !== page.channel.revision
+              ? []
+              : earlierChannelMessages(state.page, page);
           const held = snapshot(state.page.tasks);
           const tasks = mergeChannelTasks(page.tasks, held, kept);
           closed = closedChannelTaskSequences(page.tasks, held, kept);
-          reconcile(merged.messages, "id")(state.page.messages);
+          reconcile(kept.length ? [...kept, ...page.messages] : page.messages, "id")(state.page.messages);
           reconcile(tasks, "id")(state.page.tasks);
           Object.assign(state.page, { channel: page.channel, throughSequence: page.throughSequence });
           if (page.waits === undefined) delete state.page.waits;
           else state.page.waits = page.waits;
           if (page.startingTaskIds === undefined) delete state.page.startingTaskIds;
           else state.page.startingTaskIds = page.startingTaskIds;
-          if (merged.takeFetchedCursor) takeOlderWindow(state.page, page);
+          if (!kept.length) takeOlderWindow(state.page, page);
         } else if (withPage || !selectedExists) state.page = page;
         if (withPage || !selectedExists) state.loading = false;
         if (!failedCommand && withPage) state.error = null;
@@ -538,7 +547,8 @@ export function createChannelsController(env: ChannelsEnvironment) {
   createEffect(
     () => ({ scope: env.scopeKey(), supported: supported() }),
     (next, previous) => {
-      if (next.scope !== previous?.scope) {
+      const reset = next.scope !== previous?.scope;
+      if (reset) {
         const selected = next.supported ? env.readSelection(next.scope) : null;
         refreshId += 1;
         readThrough.clear();
@@ -549,37 +559,33 @@ export function createChannelsController(env: ChannelsEnvironment) {
         visitRead = null;
         failedCommand = null;
         pendingCommands = 0;
-        flush(() =>
-          setState((state) => {
-            Object.assign(state, {
-              channels: [],
-              listed: false,
-              selectedId: selected,
-              page: null,
-              loading: selected !== null,
-              pending: false,
-              error: null,
-              errorReference: null,
-              editing: null,
-            });
-          }),
-        );
-        if (next.supported) void untrack(() => refresh(selected));
-        return;
-      }
-      if (!next.supported || previous.supported) return;
-      const saved = state.selectedId === null ? env.readSelection(next.scope) : null;
-      if (saved === null) {
-        void refresh();
-        return;
-      }
-      env.beforeOpen();
-      flush(() =>
         setState((state) => {
-          Object.assign(state, { selectedId: saved, page: null, editing: null, loading: true });
-        }),
-      );
-      void refresh(saved);
+          Object.assign(state, {
+            channels: [],
+            listed: false,
+            selectedId: selected,
+            page: null,
+            loading: selected !== null,
+            pending: false,
+            error: null,
+            errorReference: null,
+            editing: null,
+          });
+        });
+      }
+      if (!next.supported || (!reset && previous?.supported)) return;
+      const request = refreshId;
+      queueMicrotask(() => {
+        if (disposed || request !== refreshId || next.scope !== env.scopeKey() || !supported()) return;
+        const saved = !reset && state.selectedId === null ? env.readSelection(next.scope) : null;
+        if (saved !== null) {
+          env.beforeOpen();
+          setState((state) => {
+            Object.assign(state, { selectedId: saved, page: null, editing: null, loading: true });
+          });
+        }
+        void refresh(reset ? state.selectedId : (saved ?? undefined));
+      });
     },
   );
   createEffect(
@@ -701,6 +707,16 @@ export function createChannelsController(env: ChannelsEnvironment) {
     supported,
     deletionSupported: () => supported() && env.deletionSupported(),
     taskCancelSupported: () => supported() && env.taskCancelSupported(),
+    taskRetrySupported: () => supported() && env.taskRetrySupported(),
+    retrySettings: (channel: Channel) =>
+      supported() && env.taskRetrySupported() && !channel.archived
+        ? {
+            rule: channel.retryRule ?? ("wait" as const),
+            hasLead: Boolean(channel.leadAgentId),
+            onRule: (rule: ChannelRetryRule) =>
+              command({ type: "set-retry", channelId: channel.id, operationId: crypto.randomUUID(), rule }),
+          }
+        : undefined,
     isolationSupported: () => supported() && env.isolationSupported(),
     browserSupported: () => supported() && env.browserSupported(),
     messageDeletionSupported,
@@ -783,9 +799,9 @@ export function createChannelsController(env: ChannelsEnvironment) {
       });
       actionToast.error(message, { report: { operation: "other", source: "action", cause_code: "unknown" } });
     },
-    changed: (channelId: string) => {
+    changed: (channelId: string, withList = true) => {
       announce(channelId);
-      return refresh(undefined, channelId === state.selectedId);
+      return refresh(undefined, channelId === state.selectedId, withList);
     },
     resync: () => {
       announce(null);

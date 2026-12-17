@@ -16,7 +16,11 @@ export const messages = {
   "error.voice.transcriptionTimedOut": "음성 받아쓰기 시간이 초과되었어요.",
   "error.voice.prepareRequired":
     "로컬 음성 받아쓰기를 사용할 수 없어요. `bun run voice:prepare`를 실행한 후 OpenBot을 다시 시작해 주세요.",
+  "error.voice.runtimeLoadFailed":
+    "로컬 음성 받아쓰기를 시작하지 못했어요. OpenBot을 업데이트하거나, 설정 → 음성에서 클라우드 받아쓰기 모델 또는 음성 서버를 선택해 주세요.",
   "error.voice.transcriptionFailed": "OpenBot이 이 녹음을 받아쓰지 못했어요.",
+  "error.voice.notUnderstood":
+    "OpenBot이 이 녹음을 알아듣지 못했어요. 다시 말하거나 설정 → 음성에서 언어와 음성 인식 모델을 확인해 주세요.",
   "error.voice.videoModelMissing": "설정 → 음성에 녹음용 음성 인식 모델이 설정되어 있지 않아요.",
   "error.voice.videoModelMissingServer":
     "이 서버에 음성 인식 모델이 설정되어 있지 않아요. 소유자나 관리자가 서버 설정의 음성 인식에서 모델을 설정할 수 있어요.",
@@ -50,6 +54,16 @@ export const messages = {
   "error.voice.live.refused":
     "OpenAI가 라이브 음성 시작을 거부했습니다. 나중에 다시 시도하거나, 음성으로 대화하려면 설정에서 라이브 음성을 끄세요.",
   "error.voice.live.off": "Codex 라이브 음성이 꺼져 있습니다. 설정 → 음성에서 켜세요.",
+  "error.voice.geminiLive.off": "Gemini 라이브 음성이 꺼져 있어요. 설정 → 음성에서 켜세요.",
+  "error.voice.geminiLive.serverKeyRequired":
+    "이 서버에는 Gemini API 키가 없어요. 소유자나 관리자가 서버 설정 → 에이전트 기본값에서 추가할 수 있어요.",
+  "error.voice.geminiLive.serverKeyRejected":
+    "Google이 이 서버의 Gemini API 키를 받아들이지 않았어요. 소유자나 관리자가 서버 설정 → 에이전트 기본값에서 변경할 수 있어요.",
+  "error.voice.geminiLive.unavailable": "이 Gemini API 키로는 Gemini 4 Live를 사용할 수 없어요.",
+  "error.voice.geminiLive.failed": "Gemini 라이브 음성을 시작하지 못했어요: {reason}",
+  "error.voice.geminiLive.badAnswer": "Google이 OpenBot이 읽을 수 없는 응답을 보냈어요. 다시 시도하세요.",
+  "error.voice.geminiLive.connectionLost":
+    "Gemini 라이브 음성 연결이 끊어졌어요. 마이크 음소거를 해제하면 다시 시작해요.",
   "error.voice.server.modelUnsupported":
     "{host}에서 {model}(으)로 받아쓰기를 할 수 없습니다. 설정 → 음성에서 음성 서버의 다른 받아쓰기 모델을 선택하세요.",
 } as const satisfies PartialTranslation<typeof source>;

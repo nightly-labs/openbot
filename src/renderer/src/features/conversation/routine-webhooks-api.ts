@@ -12,6 +12,7 @@ import type {
   SaveEventRoutineInput,
   SaveEventRoutineResult,
   SetWebhookSecretInput,
+  WebhookDomainSettings,
   WebhookSecret,
   WebhookTestResult,
 } from "@openbot/contracts/ipc-events";
@@ -19,6 +20,7 @@ import { runTeamEffect } from "@openbot/team-client";
 import {
   deleteEventRoutine,
   getEventStatus,
+  getWebhookDomain,
   giveEventRoutineSecretToAgent,
   listEventActivity,
   listEventRoutineRuns,
@@ -27,6 +29,7 @@ import {
   saveEventRoutine,
   sendEventRoutineTestEvent,
   setEventRoutineSecret,
+  setWebhookDomain,
   testEventRoutine,
 } from "@openbot/team-client/team-admin-requests";
 import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
@@ -36,6 +39,7 @@ import {
   serverCanAdminister,
   serverGivesWebhookSecretToAgent,
   serverSendsWebhookTests,
+  serverSetsWebhookDomain,
   serverSetsWebhookSenderSecret,
 } from "../servers/server-capabilities";
 import type { ConversationRuntime } from "./conversation-runtime";
@@ -48,6 +52,12 @@ export interface RoutineWebhooksApi {
   readonly setSecret?: ((input: SetWebhookSecretInput) => Promise<void>) | undefined;
   readonly giveSecretToAgent?: ((input: EventRoutineRef) => Promise<AgentWebhookSecret>) | undefined;
   readonly connectAgain?: (() => Promise<void>) | undefined;
+  readonly webhookDomain?: WebhookDomainApi | undefined;
+}
+
+interface WebhookDomainApi {
+  get: () => Promise<WebhookDomainSettings>;
+  set: (input: WebhookDomainSettings) => Promise<WebhookDomainSettings>;
 }
 
 export interface EventRoutinesApi extends RoutineWebhooksApi {
@@ -69,6 +79,7 @@ export function desktopChatEventRoutinesApi(
         serverSendsWebhookTests(server),
         serverSetsWebhookSenderSecret(server),
         serverGivesWebhookSecretToAgent(server),
+        serverSetsWebhookDomain(server),
       )
     : undefined;
 }
@@ -79,6 +90,7 @@ export function desktopEventRoutinesApi(
   tests = false,
   senderSecret = false,
   agentSecret = false,
+  domain = false,
 ): EventRoutinesApi {
   const events = window.openbot.events;
   return {
@@ -87,6 +99,14 @@ export function desktopEventRoutinesApi(
     ...(senderSecret ? { setSecret: (input: SetWebhookSecretInput) => events.setSecret(input, serverId) } : {}),
     ...(agentSecret
       ? { giveSecretToAgent: (input: EventRoutineRef) => events.giveSecretToAgent(input, serverId) }
+      : {}),
+    ...(domain
+      ? {
+          webhookDomain: {
+            get: () => events.getWebhookDomain(serverId),
+            set: (input: WebhookDomainSettings) => events.setWebhookDomain(input, serverId),
+          },
+        }
       : {}),
     ...(serverId === LOCAL_SERVER_ID ? { connectAgain: () => events.connectAgain() } : {}),
     getStatus: () => events.getStatus(serverId),
@@ -108,6 +128,7 @@ export function webEventRoutinesApi(
   once: () => boolean = () => false,
   pauseReasons: () => boolean = () => false,
   agentSecret: () => boolean = () => false,
+  domain: () => boolean = () => false,
 ): EventRoutinesApi {
   const run = <A>(effect: Effect.Effect<A, { readonly cause: unknown }>): Promise<A> =>
     runTeamEffect(effect.pipe(Effect.mapError((error) => error.cause)));
@@ -115,6 +136,10 @@ export function webEventRoutinesApi(
   const sendTestEvent = (input: EventRoutineRef) => run(sendEventRoutineTestEvent(request, input));
   const setSecret = (input: SetWebhookSecretInput) => run(setEventRoutineSecret(request, input));
   const giveSecretToAgent = (input: EventRoutineRef) => run(giveEventRoutineSecretToAgent(request, input));
+  const webhookDomain: WebhookDomainApi = {
+    get: () => run(getWebhookDomain(request)),
+    set: (input) => run(setWebhookDomain(request, input)),
+  };
   return {
     get listRuns() {
       return recovery() ? listRuns : undefined;
@@ -127,6 +152,9 @@ export function webEventRoutinesApi(
     },
     get giveSecretToAgent() {
       return agentSecret() ? giveSecretToAgent : undefined;
+    },
+    get webhookDomain() {
+      return domain() ? webhookDomain : undefined;
     },
     getStatus: () => run(getEventStatus(request)),
     listRoutines: (input) => run(listEventRoutines(request, input, recovery(), runPlaces(), once(), pauseReasons())),

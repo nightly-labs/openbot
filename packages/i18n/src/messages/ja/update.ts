@@ -40,7 +40,7 @@ export const messages = {
   "update.scheduled.cancelFailed": "アップデートをキャンセルできませんでした。",
   "update.idleRestart.relaunchTitle": "エージェントがアイドル状態になると OpenBot が再起動します",
   "update.idleRestart.updateTitle": "エージェントがアイドル状態になると OpenBot がアップデートをインストールします",
-  "update.idleRestart.description": "新しいルーティンの実行は再起動まで待機します。",
+  "update.idleRestart.description": "ルーティンはそれまで通常どおり実行されます。",
   "update.idleRestart.waitingFor": "{reasons} を待っています。",
   "update.idleRestart.cancel": "再起動をキャンセル",
   "update.idleRestart.openSettings": "アップデート設定を開く",

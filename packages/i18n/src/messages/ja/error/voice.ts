@@ -18,7 +18,11 @@ export const messages = {
   "error.voice.transcriptionTimedOut": "音声文字起こしがタイムアウトしました。",
   "error.voice.prepareRequired":
     "ローカル音声文字起こしを使用できません。`bun run voice:prepare` を実行し、OpenBot を再起動してください。",
+  "error.voice.runtimeLoadFailed":
+    "ローカル音声文字起こしを開始できませんでした。OpenBot を更新するか、設定 → 音声 でクラウドの音声入力モデルまたは音声サーバーを選択してください。",
   "error.voice.transcriptionFailed": "OpenBot はこの録音を文字起こしできませんでした。",
+  "error.voice.notUnderstood":
+    "OpenBot はこの録音を聞き取れませんでした。もう一度話すか、設定 → 音声 で言語と音声認識モデルを確認してください。",
   "error.voice.videoModelMissing": "設定 → 音声 で録音用の音声認識モデルが設定されていません。",
   "error.voice.videoModelMissingServer":
     "このサーバーには音声認識モデルが設定されていません。オーナーまたは管理者が、サーバーの設定の「音声認識」でモデルを設定できます。",
@@ -53,6 +57,16 @@ export const messages = {
   "error.voice.live.refused":
     "OpenAI がライブ音声の開始を拒否しました。しばらくしてからもう一度お試しいただくか、設定 でライブ音声をオフにして音声で話してください。",
   "error.voice.live.off": "Codex ライブ音声はオフです。設定 → 音声 でオンにしてください。",
+  "error.voice.geminiLive.off": "Gemini ライブ音声はオフです。設定 → 音声 でオンにしてください。",
+  "error.voice.geminiLive.serverKeyRequired":
+    "このサーバーには Gemini API キーがありません。オーナーまたは管理者が、サーバーの設定 → エージェントのデフォルト で追加します。",
+  "error.voice.geminiLive.serverKeyRejected":
+    "Google はこのサーバーの Gemini API キーを受け付けませんでした。オーナーまたは管理者が、サーバーの設定 → エージェントのデフォルト で変更します。",
+  "error.voice.geminiLive.unavailable": "この Gemini API キーでは Gemini 4 Live を使えません。",
+  "error.voice.geminiLive.failed": "Gemini ライブ音声を開始できませんでした: {reason}",
+  "error.voice.geminiLive.badAnswer": "Google から OpenBot が読み取れない応答が届きました。もう一度お試しください。",
+  "error.voice.geminiLive.connectionLost":
+    "Gemini ライブ音声の接続が切れました。マイクのミュートを解除すると再開します。",
   "error.voice.server.modelUnsupported":
     "{host} は {model} で文字起こしできません。設定 → 音声 で、音声サーバーの別の音声入力モデルを選んでください。",
 } as const satisfies PartialTranslation<typeof source>;

@@ -1,10 +1,12 @@
+import { FEEDBACK_QUESTIONS, type FeedbackFollowUp, feedbackTitleWords } from "@openbot/contracts/feedback";
 import {
   GITHUB_ROUTE_EVENTS,
   GITHUB_ROUTE_REPOSITORIES_LIMIT,
   type GitHubRouteRepository,
 } from "@openbot/contracts/signal-protocol/github-route";
-import { Effect, Result, Schema } from "effect";
+import { Effect, Option, Result, Schema } from "effect";
 import { importPKCS8, SignJWT } from "jose";
+import type { GitHubResponseCache } from "./github-response-cache";
 
 type GitHubFetch = (input: string, init: RequestInit) => Promise<Response>;
 
@@ -31,6 +33,7 @@ export interface GitHubInstallationTokensOptions {
   privateKey: string;
   fetch: GitHubFetch;
   now?: () => number;
+  responseCache?: GitHubResponseCache;
 }
 
 export class GitHubInstallationTokensError extends Schema.TaggedError<GitHubInstallationTokensError>()(
@@ -54,6 +57,8 @@ const LISTING_PERMISSIONS = { metadata: "read" } as const;
 const PUBLIC_LISTING_CONCURRENCY = 4;
 const APP_JWT_LIFETIME_SECONDS = 9 * 60;
 const APP_JWT_RENEW_MARGIN_MS = 60_000;
+const ACCESS_TOKEN_HEAD = /^\s*\{\s*"token"\s*:\s*"([^"\\]+)"\s*,\s*"expires_at"\s*:\s*"([^"\\]+)"/;
+const ACCESS_TOKEN_HEAD_LIMIT = 4096;
 
 const appSchema = Schema.Struct({ id: Schema.Number });
 const installationsSchema = Schema.Struct({
@@ -118,6 +123,24 @@ const feedbackIssueSchema = Schema.Struct({
   pull_request: Schema.optional(Schema.Unknown),
   user: authorSchema,
 });
+const followUpIssueSchema = Schema.Struct({
+  number: Schema.Number,
+  repository_url: Schema.String,
+  state: Schema.String,
+  locked: Schema.Boolean,
+  pull_request: Schema.optional(Schema.Unknown),
+  user: authorSchema,
+  body: Schema.NullOr(Schema.String),
+  comments: Schema.Number,
+});
+const followUpCommentsSchema = Schema.Array(
+  Schema.Struct({
+    id: Schema.Number,
+    author_association: Schema.String,
+    user: authorSchema,
+    body: Schema.NullOr(Schema.String),
+  }),
+);
 const feedbackCommentsSchema = Schema.Array(
   Schema.Struct({ id: Schema.Number, body: Schema.optional(Schema.NullOr(Schema.String)), user: authorSchema }),
 );
@@ -143,10 +166,53 @@ function notSentBy(): GitHubInstallationTokensError {
 }
 
 export interface GitHubSimilarIssue {
+  closed?: boolean;
   number: number;
   title: string;
   url: string;
   summary: string;
+}
+
+function wordRoot(word: string) {
+  return word.length >= 6 ? word.replace(/(?:ies|s|ing|ed)$/u, "") : word;
+}
+
+function rankFeedbackIssues(
+  terms: readonly string[],
+  items: (typeof searchSchema.Type)["items"],
+  closed: boolean,
+): GitHubSimilarIssue[] {
+  const candidates = items.flatMap((item) => {
+    if (item.pull_request !== undefined) return [];
+    const words = feedbackTitleWords(item.title);
+    if (!terms.some((term) => words.includes(term))) return [];
+    return [{ item, words, roots: new Set(words.map(wordRoot)) }];
+  });
+  const weights = terms.map((term) => {
+    const count = candidates.filter(({ words }) => words.includes(term)).length;
+    return { term, root: wordRoot(term), weight: Math.log1p((1 + candidates.length) / (1 + count)) };
+  });
+  return candidates
+    .flatMap(({ item, words, roots }) => {
+      let hits = 0;
+      let score = 0;
+      for (const { term, root, weight } of weights) {
+        if (words.includes(term)) {
+          hits++;
+          score += weight;
+        } else if (roots.has(root)) score += 0.7 * weight;
+      }
+      if (closed && (hits < 2 || hits * 2 < terms.length)) return [];
+      return [{ item, score: score / (terms.length + words.length) }];
+    })
+    .sort((a, b) => b.score - a.score)
+    .map(({ item }) => ({
+      number: item.number,
+      title: item.title,
+      url: item.html_url,
+      summary: issueSummary(item.body),
+      ...(closed ? { closed: true } : {}),
+    }));
 }
 
 function issueSummary(body: string | null | undefined): string {
@@ -164,6 +230,47 @@ const WRITE_ISSUES = { issues: "write" } as const;
 interface WritableRepository {
   id: number;
   fullName: string;
+}
+
+type PayloadReader = (response: Response) => Promise<string>;
+
+function readText(response: Response): Promise<string> {
+  return response.text();
+}
+
+async function readRest(reader: ReadableStreamDefaultReader<Uint8Array>, decoder: TextDecoder, text: string) {
+  let rest = text;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return rest + decoder.decode();
+    rest += decoder.decode(value, { stream: true });
+  }
+}
+
+async function readAccessTokenHead(response: Response): Promise<string> {
+  if (!response.body) return response.text();
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  while (text.length <= ACCESS_TOKEN_HEAD_LIMIT) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    text += decoder.decode(value, { stream: true });
+    const head = ACCESS_TOKEN_HEAD.exec(text);
+    if (head) {
+      await reader.cancel().catch(() => undefined);
+      return JSON.stringify({ token: head[1], expires_at: head[2] });
+    }
+  }
+  return readRest(reader, decoder, text);
+}
+
+function decodeJson<T>(schema: Schema.Decoder<T>, text: string) {
+  return Effect.try(() => JSON.parse(text)).pipe(Effect.flatMap(Schema.decodeUnknownEffect(schema)));
+}
+
+function postInit(body: unknown): RequestInit {
+  return { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
 }
 
 function botPermissions(granted: Readonly<Record<string, string>> | undefined): Record<string, string> | null {
@@ -393,26 +500,67 @@ export class GitHubInstallationTokens {
     return "comment";
   }).bind(this);
 
+  readonly feedbackFollowUp = Effect.fn("GitHubInstallationTokens.feedbackFollowUp")(function* (
+    this: GitHubInstallationTokens,
+    repository: string,
+    number: number,
+    sentBy: FeedbackSender,
+  ): Effect.fn.Return<FeedbackFollowUp | null, GitHubInstallationTokensError> {
+    const token = yield* this.#repositoryToken(repository, READ_ISSUES);
+    const path = `/repos/${repository}/issues/${number}`;
+    const issue = yield* this.#send(path, token, { method: "GET" }, followUpIssueSchema, [404, 410]);
+    if (
+      !issue ||
+      issue.number !== number ||
+      issue.locked ||
+      issue.state !== "open" ||
+      issue.pull_request !== undefined ||
+      !issue.repository_url.toLowerCase().endsWith(`/repos/${repository.toLowerCase()}`) ||
+      issue.user?.login !== `${FEEDBACK_APP}[bot]` ||
+      !issue.comments
+    )
+      return null;
+    const last = Math.ceil(issue.comments / PAGE_SIZE);
+    let request: FeedbackFollowUp | null = null;
+    for (let page = last; page >= Math.max(1, last - 1); page--) {
+      const comments = yield* this.#get(
+        `${path}/comments?per_page=${PAGE_SIZE}&page=${page}`,
+        token,
+        followUpCommentsSchema,
+      );
+      for (const comment of comments.toReversed()) {
+        const body = comment.body ?? "";
+        if (comment.user?.login === `${FEEDBACK_APP}[bot]` && (yield* sentBy(body))) return request;
+        if (request || (comment.author_association !== "OWNER" && comment.author_association !== "MEMBER")) continue;
+        const question = FEEDBACK_QUESTIONS.find((key) => body.trim().endsWith(`<!-- openbot-request:${key} -->`));
+        if (question) request = { id: comment.id, question };
+      }
+    }
+    return request && (yield* sentBy(issue.body ?? "")) ? request : null;
+  }).bind(this);
+
   readonly searchIssues = Effect.fn("GitHubInstallationTokens.searchIssues")(function* (
     this: GitHubInstallationTokens,
     repository: string,
     terms: readonly string[],
+    includeClosed = false,
   ): Effect.fn.Return<GitHubSimilarIssue[], GitHubInstallationTokensError> {
     if (terms.length === 0) return [];
     const token = yield* this.#repositoryToken(repository, READ_ISSUES);
-    const query = new URLSearchParams({
-      q: `repo:${repository} is:issue is:open author:app/${FEEDBACK_APP} in:title ${terms.join(" OR ")}`,
-      per_page: String(SIMILAR_ISSUES),
-    });
-    const found = yield* this.#get(`/search/issues?${query.toString()}`, token, searchSchema);
-    return found.items
-      .filter((item) => item.pull_request === undefined)
-      .map((item) => ({
-        number: item.number,
-        title: item.title,
-        url: item.html_url,
-        summary: issueSummary(item.body),
-      }));
+    const search = (state: string) => {
+      const query = new URLSearchParams({
+        q: `repo:${repository} is:issue ${state} author:app/${FEEDBACK_APP} in:title ${terms.join(" OR ")}`,
+        per_page: "30",
+      });
+      return this.#get(`/search/issues?${query.toString()}`, token, searchSchema);
+    };
+    const open = yield* search("is:open");
+    const matches = rankFeedbackIssues(terms, open.items, false).slice(0, SIMILAR_ISSUES);
+    if (!includeClosed || terms.length < 2) return matches;
+    const since = new Date(this.#now() - 30 * 86400000).toISOString().slice(0, 10);
+    const closed = yield* Effect.result(search(`is:closed reason:completed closed:>=${since}`));
+    if (Result.isSuccess(closed)) matches.push(...rankFeedbackIssues(terms, closed.success.items, true).slice(0, 2));
+    return matches;
   }).bind(this);
 
   readonly #repositoryToken = Effect.fn("GitHubInstallationTokens.repositoryToken")(function* (
@@ -427,12 +575,9 @@ export class GitHubInstallationTokens {
       installationId = (yield* this.#get(`/repos/${repository}/installation`, APP, repositoryInstallationSchema)).id;
       this.#repositoryInstallations.set(repository, installationId);
     }
-    const minted = yield* this.#post(
-      `/app/installations/${installationId}/access_tokens`,
-      APP,
-      { repositories: names, permissions },
-      accessTokenSchema,
-    ).pipe(Effect.tapError(() => Effect.sync(() => this.#repositoryInstallations.delete(repository))));
+    const minted = yield* this.#mint(installationId, { repositories: names, permissions }).pipe(
+      Effect.tapError(() => Effect.sync(() => this.#repositoryInstallations.delete(repository))),
+    );
     return { kind: "installation", token: minted.token };
   });
 
@@ -447,12 +592,10 @@ export class GitHubInstallationTokens {
     const tokens: GitHubInstallationToken[] = [];
     for (let start = 0; start < writable.length; start += MAX_REPOSITORIES_PER_TOKEN) {
       const part = writable.slice(start, start + MAX_REPOSITORIES_PER_TOKEN);
-      const minted = yield* this.#post(
-        `/app/installations/${installationId}/access_tokens`,
-        APP,
-        { repository_ids: part.map((repository) => repository.id), permissions },
-        accessTokenSchema,
-      );
+      const minted = yield* this.#mint(installationId, {
+        repository_ids: part.map((repository) => repository.id),
+        permissions,
+      });
       tokens.push({
         installationId,
         account,
@@ -525,12 +668,7 @@ export class GitHubInstallationTokens {
     const cached = this.#listingTokens.get(installationId);
     if (cached && cached.expiresAt - this.#now() > LISTING_TOKEN_MARGIN_MS)
       return { kind: "installation", token: cached.token };
-    const minted = yield* this.#post(
-      `/app/installations/${installationId}/access_tokens`,
-      APP,
-      { permissions: LISTING_PERMISSIONS },
-      accessTokenSchema,
-    );
+    const minted = yield* this.#mint(installationId, { permissions: LISTING_PERMISSIONS });
     this.#listingTokens.set(installationId, { token: minted.token, expiresAt: Date.parse(minted.expires_at) });
     return { kind: "installation", token: minted.token };
   });
@@ -610,11 +748,19 @@ export class GitHubInstallationTokens {
     body: unknown,
     schema: Schema.Decoder<T>,
   ): Effect.Effect<T, GitHubInstallationTokensError> {
+    return this.#request(path, credential, postInit(body), schema);
+  }
+
+  #mint(
+    installationId: number,
+    body: unknown,
+  ): Effect.Effect<typeof accessTokenSchema.Type, GitHubInstallationTokensError> {
     return this.#request(
-      path,
-      credential,
-      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
-      schema,
+      `/app/installations/${installationId}/access_tokens`,
+      APP,
+      postInit(body),
+      accessTokenSchema,
+      readAccessTokenHead,
     );
   }
 
@@ -623,8 +769,9 @@ export class GitHubInstallationTokens {
     credential: Credential,
     init: RequestInit,
     schema: Schema.Decoder<T>,
+    read: PayloadReader = readText,
   ): Effect.Effect<T, GitHubInstallationTokensError> {
-    return this.#send(path, credential, init, schema, []).pipe(
+    return this.#send(path, credential, init, schema, [], read).pipe(
       Effect.flatMap((value) =>
         value === null
           ? Effect.fail(new GitHubInstallationTokensError(502, "github_failed", "GitHub sent an unexpected answer."))
@@ -640,8 +787,15 @@ export class GitHubInstallationTokens {
     init: RequestInit,
     schema: Schema.Decoder<T>,
     nullStatuses: readonly number[],
+    read: PayloadReader = readText,
+    revalidate = true,
   ): Effect.fn.Return<T | null, GitHubInstallationTokensError> {
     const route = path.split("?")[0];
+    const invalidResponse = () =>
+      new GitHubInstallationTokensError(502, "github_failed", `GitHub sent an unexpected answer for ${route}.`);
+    const cache = credential.kind === "user" && init.method === "GET" ? this.#options.responseCache : undefined;
+    const cacheKey = credential.kind === "user" ? `${credential.token}\u0000${path}` : "";
+    const cached = cache && revalidate ? yield* cache.get(cacheKey) : null;
     const authorization = credential.kind === "app" ? `Bearer ${yield* this.#appJwt()}` : `token ${credential.token}`;
     const response = yield* Effect.tryPromise({
       try: (signal) =>
@@ -653,6 +807,7 @@ export class GitHubInstallationTokens {
             Authorization: authorization,
             "User-Agent": "OpenBot",
             "X-GitHub-Api-Version": "2022-11-28",
+            ...(cached ? { "If-None-Match": cached.etag } : {}),
           },
           signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
         }),
@@ -668,6 +823,12 @@ export class GitHubInstallationTokens {
             "GitHub refused the OpenBot GitHub App key.",
           );
     }
+    if (cached && response.status === 304) {
+      yield* Effect.tryPromise(() => response.body?.cancel() ?? Promise.resolve()).pipe(Effect.ignore);
+      const known = yield* decodeJson(schema, cached.value).pipe(Effect.option);
+      if (Option.isSome(known)) return known.value;
+      return yield* this.#send(path, credential, init, schema, nullStatuses, read, false);
+    }
     if (nullStatuses.includes(response.status)) {
       yield* Effect.tryPromise(() => response.body?.cancel() ?? Promise.resolve()).pipe(Effect.ignore);
       return null;
@@ -678,9 +839,10 @@ export class GitHubInstallationTokens {
         "github_failed",
         `GitHub refused ${route} (HTTP ${response.status}).`,
       );
-    const invalidResponse = () =>
-      new GitHubInstallationTokensError(502, "github_failed", `GitHub sent an unexpected answer for ${route}.`);
-    const payload = yield* Effect.tryPromise({ try: () => response.json(), catch: invalidResponse });
-    return yield* Schema.decodeUnknownEffect(schema)(payload).pipe(Effect.mapError(invalidResponse));
+    const text = yield* Effect.tryPromise({ try: () => read(response), catch: invalidResponse });
+    const value = yield* decodeJson(schema, text).pipe(Effect.mapError(invalidResponse));
+    const etag = response.headers.get("ETag");
+    if (cache && etag) yield* cache.put(cacheKey, { etag, value: JSON.stringify(value) });
+    return value;
   });
 }

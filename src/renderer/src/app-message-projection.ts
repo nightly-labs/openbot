@@ -1,4 +1,5 @@
-import { feedbackSentIssue } from "@openbot/contracts/feedback";
+import { customWidgetEvent } from "@openbot/contracts/custom-widgets";
+import { feedbackRequest, feedbackSentIssue } from "@openbot/contracts/feedback";
 import { serverInstallEvent } from "@openbot/contracts/hosted-servers";
 import type { ConversationMessage, ConversationSearchPage, QueueDeliveryStatus } from "@openbot/contracts/ipc";
 import {
@@ -8,6 +9,7 @@ import {
   CONVERSATION_MEMORY_CHANGES_ITEM_TYPE,
   CONVERSATION_PLAN_ITEM_TYPE,
   CONVERSATION_SUBAGENTS_ITEM_TYPE,
+  dashboardPageEvent,
   hostedSiteConversationEvent,
   isChannelChangeMarker,
   isContextResetMarker,
@@ -33,6 +35,7 @@ import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
 
 export { toAgentProfile } from "@openbot/ui/features/agents/agent-profile";
 
+import { googleAppsStopEvent } from "@openbot/contracts/google-apps-stop-events";
 import type {
   AgentDeliveryMarkerStatus,
   AgentMessage,
@@ -55,6 +58,7 @@ function feedbackSentTitle(text: string): string {
 }
 
 function conversationMessageBody(message: ConversationMessage): string {
+  if (feedbackRequest(message)) return currentText().sourceText(message.text);
   return message.author === "user" ? message.text : cleanAgentMessageText(message.text);
 }
 
@@ -193,6 +197,7 @@ export function toAgentMessages(
   ownerAgentId?: string,
   convert: (message: ConversationMessage, index: number) => AgentMessage = (message) =>
     toAgentMessage(message, ownerAgentId),
+  commentaryRow?: (message: ConversationMessage, index: number) => AgentMessage,
 ): AgentMessage[] {
   const result: AgentMessage[] = [];
   const thinkingByTurn = new Map<string, AgentMessage>();
@@ -208,8 +213,9 @@ export function toAgentMessages(
 
     const key = message.turnId ?? message.id;
     const existing = thinkingByTurn.get(key);
+    const commentary = commentaryRow?.(message, index);
+    const text = commentary?.body ?? cleanAgentMessageText(message.text);
     if (existing) {
-      const text = cleanAgentMessageText(message.text);
       existing.items = [...(existing.items ?? []), text];
       existing.itemIds = [...(existing.itemIds ?? []), message.id];
       existing.itemCreatedAt = [...(existing.itemCreatedAt ?? []), message.createdAt];
@@ -219,13 +225,12 @@ export function toAgentMessages(
       continue;
     }
 
-    const text = cleanAgentMessageText(message.text);
     const thinking: AgentMessage = {
       id: `thinking:${key}`,
       ...(message.turnId === undefined ? {} : { turnId: message.turnId }),
       author: "agent",
       body: "",
-      time: formatMessageTime(message.createdAt),
+      time: commentary?.time ?? formatMessageTime(message.createdAt),
       createdAt: message.createdAt,
       streaming: message.status === "streaming",
       itemType: "commentary",
@@ -458,6 +463,14 @@ function chatActionMarker(
   if (suggestion) return { kind: "marketplace-suggestion", appId: suggestion.appId, timestamp: message.createdAt };
   const settingLink = settingLinkEvent(message);
   if (settingLink) return { kind: "setting-link", settingId: settingLink.settingId, timestamp: message.createdAt };
+  const googleAppsStop = googleAppsStopEvent(message);
+  if (googleAppsStop) return { kind: "google-apps-stop", ...googleAppsStop, timestamp: message.createdAt };
+  const customWidget = customWidgetEvent(message);
+  if (customWidget)
+    return { kind: "custom-widget", action: customWidget.action, name: message.text, timestamp: message.createdAt };
+  const dashboardPage = dashboardPageEvent(message);
+  if (dashboardPage)
+    return { kind: "dashboard-page", ...dashboardPage, title: message.text, timestamp: message.createdAt };
   const skillSuggestion = skillSuggestionEvent(message);
   if (skillSuggestion) return { ...skillSuggestion, kind: "skill-suggestion", timestamp: message.createdAt };
   const signIn = mcpSignInEvent(message);

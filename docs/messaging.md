@@ -170,6 +170,8 @@ agents.
 
 **Marketplace → Apps → WhatsApp** opens on the WhatsApp agent. This uses the official WhatsApp Agent
 Platform (`https://api.whatsapp.com/agent/v1`). Only you can write to the agent, in your own WhatsApp.
+It cannot post in groups. For groups, or when WhatsApp has no **Settings → Agents**, link a number as
+a device (see below).
 
 1. In WhatsApp on your phone, open **Settings → Agents → Add an agent**. Type a name and copy the API
    key.
@@ -180,7 +182,8 @@ Each key has one answering agent. WhatsApp allows up to 5 agents, so you can con
 **Disconnect** deletes the key in OpenBot and keeps the agent and its conversations. To remove the
 agent from WhatsApp too, delete it in WhatsApp → Settings → Agents. When WhatsApp stops accepting a
 key, the row shows **Connect again**: make a new key and paste it. The row keeps its agent and its
-conversations. The legacy switch is at the top of the page.
+conversations. The switch **Link a number as a device** is at the top of the page. The connect dialog
+also has **Link a number instead**, which closes the dialog and opens the linked-number page.
 
 What happens in the agent chat:
 
@@ -193,9 +196,9 @@ What happens in the agent chat:
 - The messages are not end-to-end encrypted. See [PRIVACY.md](../PRIVACY.md#whatsapp-connections).
 - WhatsApp limits each key to 12 sends and 15 polls a minute.
 
-### Legacy: link a number as a device
+### Link a number as a device
 
-Turn on **Legacy: link a number as a device** on the WhatsApp page. The switch is on when a number is
+Turn on **Link a number as a device** on the WhatsApp page. The switch is on when a number is
 already linked.
 
 A WhatsApp number links to this computer as a device, as WhatsApp Web does. The messages go directly
@@ -355,6 +358,35 @@ routine prompt, for example "post the summary to #bot-inflow on Discord".
   them to post in any place that OpenBot can see. A Slack private channel needs an `/invite`.
 - Discord listing needs a Signal that knows the `listChannels` call. An older Signal refuses it
   with `invalid_request`; posting works with any Signal.
+
+## Discord forum posts that an agent changes
+
+`openbot.messaging_change_post` changes a forum post or a thread of a connected Discord server.
+`place` is the ID of the post. `action` is `rename` (with `name`, at most 100 characters), `lock`,
+`unlock`, `close`, `reopen`, `pin`, `unpin`, `tags` or `delete`. A delete removes the post and all
+its messages, and cannot be undone.
+
+- `pin`, `unpin` and `tags` work only on a forum post.
+- `tags` sets the full tag list of the post: `tags` gives up to 5 names of the forum's tags, in any
+  case. An unknown name gives the agent the forum's tags, and the post does not change. A forum that
+  needs a tag refuses an empty list.
+
+- OpenBot traces each request of the turn back to where it started, also through teammates.
+- A request of the OpenBot user in their own chat with an agent can change any post that the bot can
+  change.
+- A request from a Discord message needs **Manage Threads** in that place for each person who asked.
+  Signal reads the person's roles, timeout and the permissions of the forum. A person who cannot see
+  the forum, or who has a timeout, does not have it. The server owner and an administrator always
+  have it. A person of another connection cannot ask.
+- A routine or a workflow cannot change a post: it does not record who asked for it, and a person on
+  a chat platform can ask an agent to make one. A turn that OpenBot cannot trace, such as a request
+  of an agent whose own request is gone, cannot either.
+- A name is redacted before it leaves this computer.
+- Signal changes only a thread of the linked Discord server, never a channel. A change to a closed
+  post reopens it for the change and closes it again.
+- The bot needs **Manage Threads**. A new install asks for it. A Discord server that installed
+  OpenBot before needs a Discord admin to give it to the OpenBot role in **Server Settings → Roles**.
+- An older Signal refuses the call with `invalid_request`.
 
 ## Limits
 

@@ -1,5 +1,5 @@
 import { isConversationMessageSender } from "../ipc-conversation-messages";
-import { isDynamicRecord, isString } from "../runtime-values";
+import { isDynamicRecord, isString, isValueArray } from "../runtime-values";
 import type { TeamProtocolV5BaseJsonObject, TeamProtocolV5BaseJsonValue } from "./v5-base";
 
 export function withConversationSenders(
@@ -9,7 +9,7 @@ export function withConversationSenders(
   if (!isDynamicRecord(projected) || !isDynamicRecord(source)) return projected;
   const senders = new Map<string, TeamProtocolV5BaseJsonObject>();
   for (const message of [
-    ...(Array.isArray(source.messages) ? source.messages : []),
+    ...(isValueArray(source.messages) ? source.messages : []),
     ...(isDynamicRecord(source.references) ? Object.values(source.references) : []),
   ]) {
     if (!isDynamicRecord(message) || message.senderMember === undefined) continue;

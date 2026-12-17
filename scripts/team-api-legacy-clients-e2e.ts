@@ -41,6 +41,7 @@ import {
   TEAM_PROTOCOL_V7,
   TEAM_PROTOCOL_VERSION_HEADER,
   teamCapabilitiesForProtocol,
+  teamCapabilityHeaders,
   teamProtocolV2AuthenticationTranscript,
 } from "@openbot/contracts/team-protocol";
 import { AGENT_BACKGROUND_WORK_CAPABILITY } from "@openbot/contracts/team-protocol/agent-background-work-v1";
@@ -61,6 +62,10 @@ import {
   TEAM_REASONING_EFFORTS,
   TEAM_REASONING_EFFORTS_CAPABILITY,
 } from "@openbot/contracts/team-protocol/reasoning-efforts-v1";
+import {
+  TEAM_PERSISTENT_REASONING_CAPABILITY,
+  TEAM_REASONING_EFFORTS_V2,
+} from "@openbot/contracts/team-protocol/reasoning-efforts-v2";
 import { TEAM_PI_MUSE_CAPABILITY } from "@openbot/contracts/team-protocol/v7";
 import { decodeTeamProtocolV8CurrentHttpResponse } from "@openbot/contracts/team-protocol/v8-adapter";
 import { decodeTeamProtocolSupportV8Base } from "@openbot/contracts/team-protocol/v8-base";
@@ -454,7 +459,8 @@ try {
         path: "/v1/join",
         body: { inviteToken: invite.token, username: "second-user", password: MEMBER.password },
       });
-      assert.ok(reused.status >= 400 && reused.status < 500, `A used invitation joined again: ${reused.status}.`);
+      assert.equal(reused.status, 400, `A used invitation joined again: ${reused.status}.`);
+      assert.equal(record(reused.body, "reused invitation").error, sourceText("error.team.inviteInvalid"));
       const login = await v1(port, "POST", "/v1/auth/login", MEMBER);
       assert.equal(login.status, 200);
       const loginBody = record(login.body, "login");
@@ -562,7 +568,7 @@ try {
       body: { operationId: randomUUID(), name: "Renamed" },
       token: member.token,
     });
-    assert.ok(extra.status >= 400 && extra.status < 500, `An extra key was accepted: ${extra.status}.`);
+    assert.equal(extra.status, 400, `An extra key was accepted: ${extra.status}.`);
     const notUuid = await wire(port, {
       protocol: TEAM_PROTOCOL_V3,
       method: "POST",
@@ -570,7 +576,7 @@ try {
       body: { operationId: "not-a-uuid" },
       token: member.token,
     });
-    assert.ok(notUuid.status >= 400 && notUuid.status < 500, `A bad operation id was accepted: ${notUuid.status}.`);
+    assert.equal(notUuid.status, 400, `A bad operation id was accepted: ${notUuid.status}.`);
     const listed = await v1(port, "GET", "/v1/agents", undefined, member.token);
     assert.ok(Array.isArray(listed.body));
     assert.equal(listed.body.length, 2, "A refused duplicate request still made a copy.");
@@ -957,7 +963,7 @@ try {
         Authorization: `Bearer ${member.token}`,
         [TEAM_PROTOCOL_VERSION_HEADER]: String(protocol),
         [TEAM_APP_VERSION_HEADER]: CLIENT_VERSION,
-        [TEAM_CAPABILITIES_HEADER]: capabilities.join(","),
+        ...teamCapabilityHeaders(protocol, capabilities),
       },
     });
     return { status: response.status, body: await response.json() };
@@ -1028,6 +1034,61 @@ try {
       const wide = await efforts(TEAM_PROTOCOL_V9, teamCapabilitiesForProtocol(TEAM_PROTOCOL_V9));
       assert.throws(() => decodeTeamProtocolV7HttpResponse("GET", "/v1/agents/models", 200, wide.models));
       return { refused: "GET /v1/agents/models" };
+    });
+
+    hostAgents.listModels = () => [{ ...wideModel, supportedReasoningEfforts: [...TEAM_REASONING_EFFORTS_V2] }];
+    hostAgents.listAgents = () =>
+      listAgents().map((agent) =>
+        agent.id === source.id ? { ...agent, model: wideModel.id, reasoningEffort: "persistent" } : agent,
+      );
+
+    await step("reasoning-efforts-v2: a protocol 10 client that asks for it gets Persistent", async () => {
+      const capabilities = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10);
+      assert.ok(capabilities.includes(TEAM_PERSISTENT_REASONING_CAPABILITY), "A v10 client does not ask for it.");
+      assert.ok(
+        !teamCapabilitiesForProtocol(TEAM_PROTOCOL_V9).includes(TEAM_PERSISTENT_REASONING_CAPABILITY),
+        "A protocol 9 client asks for reasoning-efforts-v2.",
+      );
+      const got = await efforts(TEAM_PROTOCOL_V10, capabilities);
+      assert.deepEqual(got.supportedReasoningEfforts, [...TEAM_REASONING_EFFORTS_V2]);
+      assert.equal(got.reasoningEffort, "persistent");
+      decodeTeamProtocolV8CurrentHttpResponse("GET", "/v1/agents/models", 200, got.models);
+      decodeTeamProtocolV8CurrentHttpResponse("GET", "/v1/agents", 200, got.agents);
+      const { models: _models, agents: _agents, ...levels } = got;
+      return levels;
+    });
+
+    await step("reasoning-efforts-v2: a client with only reasoning-efforts-v1 gets Ultra", async () => {
+      const results: { protocol: number; reasoningEffort: Json | undefined }[] = [];
+      for (const protocol of [TEAM_PROTOCOL_V9, TEAM_PROTOCOL_V10]) {
+        const capabilities = teamCapabilitiesForProtocol(protocol).filter(
+          (capability) => capability !== TEAM_PERSISTENT_REASONING_CAPABILITY,
+        );
+        const got = await efforts(protocol, capabilities);
+        assert.deepEqual(got.supportedReasoningEfforts, [...TEAM_REASONING_EFFORTS]);
+        assert.equal(got.reasoningEffort, "ultra", `Protocol ${protocol}: the agent effort is not ultra.`);
+        decodeTeamProtocolV8HttpResponse("GET", "/v1/agents/models", 200, got.models);
+        decodeTeamProtocolV8HttpResponse("GET", "/v1/agents", 200, got.agents);
+        const { models: _models, agents: _agents, ...levels } = got;
+        results.push({ protocol, ...levels });
+      }
+      return results;
+    });
+
+    await step("reasoning-efforts-v2: a client without reasoning efforts gets Max", async () => {
+      const results: { protocol: number; reasoningEffort: Json | undefined }[] = [];
+      for (const protocol of [TEAM_PROTOCOL_V7, 8]) {
+        const got = await efforts(protocol, teamCapabilitiesForProtocol(protocol));
+        assert.deepEqual(got.supportedReasoningEfforts, [...LEGACY_AGENT_REASONING_EFFORTS]);
+        assert.equal(got.reasoningEffort, "max", `Protocol ${protocol}: the agent effort is not max.`);
+        if (protocol === TEAM_PROTOCOL_V7) {
+          decodeTeamProtocolV7HttpResponse("GET", "/v1/agents/models", 200, got.models);
+          decodeTeamProtocolV7HttpResponse("GET", "/v1/agents", 200, got.agents);
+        }
+        const { models: _models, agents: _agents, ...levels } = got;
+        results.push({ protocol, ...levels });
+      }
+      return results;
     });
   } finally {
     hostAgents.listModels = listModels;

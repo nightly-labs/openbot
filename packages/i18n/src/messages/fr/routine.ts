@@ -232,6 +232,9 @@ export const messages = {
   "routine.calendar.loadFailed": "Impossible de charger les routines.",
   "routine.calendar.tomorrowAt": "Demain à {time}",
   "routine.calendar.entryMeta": "{when} · {schedule} · {status}",
+  "routine.calendar.workflowRunLabel": "Workflow {name}, {time}, {status}",
+  "routine.calendar.openWorkflow": "Ouvrir le workflow {name}",
+  "routine.calendar.workflowEntryMeta": "Workflow · {when} · {schedule} · {status}",
   "routine.calendar.openAgent": "Ouvrir {name}",
   "routine.calendar.completed": "Terminée",
   "routine.calendar.new": "Nouvelle routine",
@@ -313,6 +316,10 @@ export const messages = {
   "routine.webhook.secretWarning": "Copiez ce secret maintenant. Il ne sera plus affiché.",
   "routine.webhook.secretHidden": "Masqué",
   "routine.webhook.copySecret": "Copier le secret",
+  "routine.webhook.secretUrl": "URL avec secret",
+  "routine.webhook.copySecretUrl": "Copier l’URL avec secret",
+  "routine.webhook.secretUrlHint":
+    "Donnez cette URL à un expéditeur qui ne peut pas créer la signature OpenBot, comme Tally ou Gumroad. Elle accepte tout corps JSON ou un corps de formulaire.",
   "routine.webhook.regenerateSecret": "Régénérer le secret de signature",
   "routine.webhook.regenerateTitle": "Régénérer le secret de signature ?",
   "routine.webhook.regenerateDescription":
@@ -363,4 +370,12 @@ export const messages = {
   "routine.settings.discardDescription": "Vos modifications non enregistrées de cette routine seront perdues.",
   "routine.settings.discardConfirm": "Abandonner",
   "routine.settings.keepEditing": "Continuer à modifier",
+  "routine.webhook.domainUse": "Utiliser votre propre domaine",
+  "routine.webhook.domainChange": "Changer de domaine",
+  "routine.webhook.domainLabel": "Domaine du webhook",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "Un proxy sur ce domaine doit envoyer chaque requête sans modification à hooks.openbot.run. Tous les points de terminaison webhook de ce serveur l’utilisent. Laissez vide pour utiliser le domaine par défaut.",
+  "routine.webhook.domainChecking": "Vérification du domaine…",
+  "routine.webhook.domainFailed": "Impossible d’enregistrer le domaine.",
 } as const satisfies PartialTranslation<typeof source>;

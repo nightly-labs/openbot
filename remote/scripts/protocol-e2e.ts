@@ -67,8 +67,10 @@ class FakeSocket {
 const tokens = {
   verifyTicket: (token: string) => {
     if (token === "bad") return Effect.fail(new RemoteTokenError({ message: "invalid" }));
-    if (token === "host-ticket") return Effect.succeed(claim("host", "host-ticket"));
+    if (token.startsWith("host-ticket")) return Effect.succeed(claim("host", token));
     if (token === "member-ticket") return Effect.succeed(claim("member", "member-ticket"));
+    if (token.startsWith("peer-ticket"))
+      return Effect.succeed({ ...claim("peer", token), peerHostId: "host-protocol-e2e-peer" });
     return Effect.fail(new RemoteTokenError({ message: "invalid" }));
   },
   verifyResumeToken: () => Effect.fail(new RemoteTokenError({ message: "invalid" })),
@@ -103,6 +105,45 @@ await check("Signal authenticates a host and a member and refuses a used member 
   signal.connect(replacement);
   await receive(replacement, { type: "hello", version: 1, peer: "client", token: "member-ticket" });
   assert.equal(replacement.closed?.code, 1008);
+});
+
+await check("Signal connects a server peer only to a host that accepts server peers", async () => {
+  const peerSignal = new SignalService(tokens, 4);
+  const receivePeer = (socket: FakeSocket, message: unknown) =>
+    Effect.runPromise(
+      peerSignal.receive(socket, JSON.stringify(message)).pipe(Effect.provide(peerSignal.dependencies)),
+    );
+  const oldHost = new FakeSocket("old-host");
+  peerSignal.connect(oldHost);
+  await receivePeer(oldHost, { type: "hello", version: 1, peer: "host", token: "host-ticket" });
+  const refused = new FakeSocket("peer-refused");
+  peerSignal.connect(refused);
+  await receivePeer(refused, { type: "hello", version: 1, peer: "client", token: "peer-ticket-refused" });
+  assert.equal(refused.closed?.code, 1013);
+  assert.equal(oldHost.frames.length, 1);
+  await Effect.runPromise(peerSignal.disconnect(oldHost).pipe(Effect.provide(peerSignal.dependencies)));
+  const host = new FakeSocket("peer-host");
+  peerSignal.connect(host);
+  await receivePeer(host, {
+    type: "hello",
+    version: 1,
+    peer: "host",
+    token: "host-ticket-peers",
+    multiplex: true,
+    peerClients: true,
+  });
+  const peer = new FakeSocket("peer-client");
+  peerSignal.connect(peer);
+  await receivePeer(peer, { type: "hello", version: 1, peer: "client", token: "peer-ticket-accepted" });
+  assert.equal(JSON.parse(peer.frames[0] ?? "{}").type, "ready");
+  const ready = JSON.parse(host.frames[1] ?? "{}");
+  assert.equal(ready.type, "peer-ready");
+  assert.equal(ready.role, "peer");
+  const peerAsHost = new FakeSocket("peer-as-host");
+  peerSignal.connect(peerAsHost);
+  await receivePeer(peerAsHost, { type: "hello", version: 1, peer: "host", token: "peer-ticket-host" });
+  assert.equal(peerAsHost.closed?.code, 1008);
+  peerSignal.close();
 });
 
 await check("Ingress queue keeps each message and seals each delivery", async () => {

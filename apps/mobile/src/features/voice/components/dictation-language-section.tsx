@@ -14,7 +14,17 @@ import { haptics } from "@/shared/lib/haptics";
 import { recognitionLocales, speechRecognition } from "@/shared/lib/speech-recognition";
 import { useText } from "@/shared/lib/text";
 
-export function DictationLanguageSection() {
+const NO_LANGUAGES: readonly string[] = [];
+
+export function DictationLanguageSection({
+  title,
+  footer,
+  fallbackLanguages = NO_LANGUAGES,
+}: {
+  title?: string;
+  footer?: string;
+  fallbackLanguages?: readonly string[];
+}) {
   const { theme } = useUniwind();
   const dark = theme === "dark";
   const { t } = useText();
@@ -36,12 +46,13 @@ export function DictationLanguageSection() {
   }, []);
   if (!speechRecognition) return null;
   const automatic = language.value === AUTOMATIC_DICTATION_LANGUAGE;
-  const options = dictationLanguageOptions(supported, automatic ? null : language.value, t);
+  const listed = supported.length > 0 ? supported : fallbackLanguages;
+  const options = dictationLanguageOptions(listed, automatic ? null : language.value, t);
   return (
     <>
       <SettingsSection
-        title={t("mobile.settings.voice.recognition.system")}
-        footer={t("mobile.settings.dictation.footer")}
+        title={title ?? t("mobile.settings.voice.recognition.system")}
+        footer={footer ?? t("mobile.settings.dictation.footer")}
       >
         <SettingsRow
           trailing={

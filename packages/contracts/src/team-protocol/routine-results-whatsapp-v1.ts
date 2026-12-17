@@ -1,4 +1,5 @@
 import { boolean, fields, identifier, list, nullable, oneOf, string } from "./admin-wire";
+import { teamRoutePathname } from "./route-pathname";
 import { ROUTINE_RESULTS_ROUTES } from "./routine-results-v1";
 import type { TeamProtocolV2Json } from "./webrtc-framing";
 
@@ -28,7 +29,7 @@ const RESPONSES: ReadonlyMap<string, (value: unknown) => TeamProtocolV2Json> = n
 ]);
 
 function pathname(path: string): string {
-  return new URL(path, "http://openbot.invalid").pathname;
+  return teamRoutePathname(path);
 }
 
 export function isRoutineResultsRoute(path: string): boolean {

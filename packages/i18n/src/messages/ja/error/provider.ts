@@ -137,6 +137,7 @@ export const messages = {
   "error.provider.contextWindowInvalid":
     "モデルのコンテキストウィンドウは {min} から {max} までの整数のトークン数にしてください。",
   "error.provider.maxOutputInvalid": "モデルの最大出力は {min} から {max} までの整数のトークン数にしてください。",
+  "error.provider.maxOutputAboveWindow": "モデルの最大出力はコンテキストウィンドウより小さくしてください。",
   "error.provider.reasoningEffortsInvalid": "モデルの推論の強さが無効です。",
   "error.provider.inputsInvalid": "モデルの入力の種類が無効です。",
   "error.provider.headersTooMany": "ヘッダーが多すぎます。",
@@ -280,6 +281,8 @@ export const messages = {
     "OpenCode Go がリクエストを拒否しました。新しい API キーでは解決しません。OpenCode Go のプランが有効でないか、OpenCode Go がお使いのネットワークをブロックしている可能性があります。一部のサービスは VPN、プロキシ、または一部の国をブロックします。OpenCode Console でプランが有効か確認するか、VPN をオフにしてから、もう一度お試しください。別のモデルを選ぶこともできます。",
   "error.provider.opencodeServiceFailure":
     "OpenCode のローカルサービスが失敗したため、このターンを完了できませんでした。もう一度お試しください。エラーが続く場合は、設定で OpenCode を再接続してください。",
+  "error.provider.opencodeStorageFailure":
+    "OpenCode がこのターンを自身のストレージに保存できなかったため、ターンが停止しました。メッセージをもう一度送信してください。頻繁に起きる場合は、同時に動かす OpenCode エージェントを減らし、ディスクに空き容量があることを確認してください。",
   "error.provider.opencodeEventTooLarge":
     "エージェントが OpenCode には大きすぎるファイルを開いたため、OpenCode が停止しました。このため、すべての OpenCode エージェントの作業が同時に止まりました。メッセージをもう一度送信してください。約 7 MB を超えるファイルを開かないようエージェントに伝えてください。",
   "error.provider.opencodeStillStarting":
@@ -296,6 +299,8 @@ export const messages = {
     "モデルサーバーのメモリーがこのチャットには足りません。新しいチャットを開始するか、より小さいコンテキスト長でモデルを読み込み、OpenBot のプロバイダー設定に同じウィンドウを入力してください。",
   "error.provider.opencodeContextTooSmall":
     "このチャットはモデルのコンテキストウィンドウに収まりません。Ollama または LM Studio で、より大きいコンテキスト長でモデルを読み込み、OpenBot のプロバイダー設定に同じウィンドウを入力してください。または、より大きいモデルを選んでください。",
+  "error.provider.opencodeTokensPerMinuteTooSmall":
+    "モデルプロバイダーのプランでは 1 分あたり {limit} トークンまでしか受け付けません。このメッセージにはエージェントの指示とツールも含まれるため、{requested} トークンが必要です。待っても、メッセージを短くしても解決しません。別のモデルを選ぶか、プロバイダーのアカウントでより大きなプランを選んでください。",
   "error.provider.opencodeFreeLimit":
     "OpenCode の無料モデルが使用量の上限に達しました。この上限はすべての無料モデルで共有されます。続けるには、OpenCode の設定に OpenCode Go のキーを貼り付けるか、別のプロバイダーのモデルを選択してください。",
   "error.provider.opencodeProviderFailed":
@@ -354,6 +359,10 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider} が回答なしでターンを終了しました。チャンネルで「続行」をクリックするとタスクをもう一度実行し、「再割り当て」をクリックすると別のメンバーに渡します。",
   "error.provider.acpProcessStopped": "{provider} が回答する前に停止しました。メッセージをもう一度送信してください。",
+  "error.provider.lowMemoryStopped":
+    "このサーバーのメモリーが不足している間に {provider} が停止しました。同時に動かすエージェントを減らしてから、メッセージをもう一度送信してください。",
+  "error.provider.lowMemoryStoppedHosted":
+    "このサーバーのメモリーが不足している間に {provider} が停止しました。同時に動かすエージェントを減らしてから、メッセージをもう一度送信してください。より大きいプランにすると、サーバーのメモリーが増えます。",
   "error.provider.chatgptPageFailed": "OpenBot は ChatGPT の接続ページを開けませんでした。",
   "error.provider.noneReady": "準備ができているエージェントのプロバイダーがありません。",
   "error.provider.claudeTurnActive": "コンテキストを更新する前に、実行中の Claude のターンが終わるまでお待ちください。",
@@ -466,6 +475,8 @@ export const messages = {
     "Hermes は開始前にこのメッセージを拒否しました。もう一度送信してください。Hermes がすべてのメッセージを拒否する場合は、このエージェントを実行しているコンピューターで OpenBot を再起動してください。",
   "error.provider.hermesConnectionLost":
     "このメッセージの処理中に Hermes の接続が切れたため、作業が完了したかどうかわかりません。メッセージをもう一度送信する前に、エージェントが行ったことを確認してください。",
+  "error.provider.hermesModelSwitchFailed":
+    "Hermes はそのモデルに切り替えられませんでした。メッセージ内のモデル名とプロバイダー名を確認するか、モデル選択でこのエージェントのモデルを選んでください。",
   "error.provider.copilotThinkingRejected":
     "GitHub Copilot はこのモデルを使用できませんでした。モデルが思考の設定を受け付けませんでした。このエージェントに別のモデルを選択してから、メッセージをもう一度送信してください。",
   "error.provider.copilotAnswerIncomplete":
@@ -505,6 +516,8 @@ export const messages = {
     "{provider} が安全ルールによりこのメッセージをブロックしました。次のメッセージも {provider} にブロックされる場合は、新しいチャットを開始してください。",
   "error.provider.codexAudioRefused":
     "このモデルは音声を聞けないため、このチャットの音声を受け付けませんでした。OpenBot はチャット履歴を引き継いだ新しい Codex セッションを開始しました。続けるには、リクエストをもう一度送信し、音声を使わずに作業するようエージェントに頼んでください。音声を確認するには、エージェントのモデルメニューで音声を聞けるモデルを選択してください。",
+  "error.provider.codexAudioUnreadable":
+    "モデルはこのチャット内の音声を読み取れませんでした。OpenBot はチャット履歴を引き継いだ新しい Codex セッションを開始しました。もう一度お試しください。音声ファイルを送った場合は、別のファイルを送ってください。",
   "error.provider.codexAccountSettingsUnreadable":
     "Codex が ChatGPT アカウントの設定を読み込めなかったため、エージェントが停止しました。もう一度お試しください。再び停止する場合は、サーバー設定 → プロバイダーで ChatGPT の「再接続」を選択してください。",
   "error.provider.imageTooSmall":
@@ -529,6 +542,8 @@ export const messages = {
     "Muse が MCP サーバーを起動できず、このセッションで MCP をブロックしました。OpenBot はチャット履歴を引き継いだ新しい Muse セッションを開始しました。もう一度お試しください。エラーが続く場合は、このエージェントの Computer Use または失敗した MCP サーバーをオフにしてください。",
   "error.provider.claudeSessionMissing":
     "Claude Code はこのチャットの保存済みセッションを見つけられませんでした。OpenBot はチャット履歴を引き継いだ新しい Claude Code セッションを開始しました。もう一度お試しください。",
+  "error.provider.claudeMcpHistoryRefused":
+    "モデルはこのチャットの以前のツール呼び出しを読み取れませんでした。OpenBot はチャット履歴を引き継いだ新しい Claude Code セッションを開始しました。もう一度お試しください。エラーが続く場合は、別のモデルを選択してください。",
   "error.provider.opencodeSessionMissing":
     "OpenCode はこのチャットの保存済みセッションを見つけられませんでした。OpenBot はチャット履歴を引き継いだ新しい OpenCode セッションを開始しました。もう一度お試しください。",
   "error.provider.sessionTurnLimit":
@@ -540,6 +555,10 @@ export const messages = {
   "error.provider.acpSignInStopped": "サインインが完了する前に停止しました。",
   "error.provider.geminiNoBrowserUseCode":
     "このコンピューターには Google ログイン用のブラウザーがありません。「コードでログイン」を選び、任意のデバイスでリンクを開いてから、コードを貼り付けてください。",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini のログインページは、Gemini を実行しているコンピューターでしか表示できません。「コードでログイン」を選び、任意のデバイスでリンクを開いてから、コードを貼り付けてください。",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini のログインページは、Gemini を実行しているコンピューターでしか表示できません。「コードでアカウントを追加」を選び、任意のデバイスでリンクを開いてから、コードを貼り付けてください。",
   "error.provider.geminiBrowserUnavailable":
     "Gemini はサインインページを開けませんでした。ブラウザーと xdg-utils をインストールしてから、このホストのデスクトップセッションで接続してください。デスクトップのないサーバーではこのサインインを完了できません。",
   "error.provider.geminiBrowserOpenFailed":
@@ -629,6 +648,8 @@ export const messages = {
   "error.provider.accountNotFound":
     "この {provider} アカウントはこのコンピューターにありません。更新してからもう一度お試しください。",
   "error.provider.accountAlreadyAdded": "この {provider} アカウントはすでに接続されています。",
+  "error.provider.accountAlreadyAddedFromBrowser":
+    "Google は、すでに接続されている {provider} アカウントでサインインしました。Google はウェブブラウザでサインインしているアカウントを使います。別のアカウントを追加するには、「コードでアカウントを追加」を選び、Google のページでアカウントを選んでください。",
   "error.provider.accountDefault": "最初の {provider} アカウントは削除できません。",
   "error.provider.accountUsesKey":
     "この {provider} アカウントは保存された API キーを使うため、サインインはありません。キーはサーバーの設定 → プロバイダーで変更してください。",
@@ -696,6 +717,7 @@ export const messages = {
   "error.provider.museRequestUnsupported": "この Muse サーバーのリクエストには対応していません。",
   "error.provider.museConnectionFailed":
     "Muse への接続に失敗しました。保存された履歴を復元するには、会話を再開してください。",
+  "error.provider.museChatStopped": "この返信の途中で Muse が停止しました。メッセージをもう一度送信してください。",
   "error.provider.museUnknownSession": "不明な Muse セッションです。",
   "error.provider.museInvalidToolResult": "OpenBot ツールの結果が無効です。",
   "error.provider.museMcpRequired": "Muse はセッションの MCP サーバーに対応している必要があります。",
@@ -722,6 +744,12 @@ export const messages = {
   "error.provider.museSignIn": "続行するには、ホストコンピューターで Muse にサインインしてください。",
   "error.provider.inceptionSignIn": "続行するには、Inception API キーを追加してください。",
   "error.provider.deepseekSignIn": "続けるには DeepSeek API キーを追加してください。",
+  "error.provider.openrouterKeyLimit":
+    "このリクエストは、保存した OpenRouter API キーの利用額上限を超えています。OpenRouter の「Keys」ページで上限を確認してください。",
+  "error.provider.openrouterInFlightBudget":
+    "処理中のリクエストが OpenRouter の一時的な利用額上限に達しました。少し待ってからもう一度お試しください。",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter がこのリクエストを拒否しました。OpenRouter の「Keys」で API キーの利用額上限を、「Credits」で残高を確認してください。より安いモデルを試すこともできます。",
   "error.provider.openrouterSignIn": "続けるには OpenRouter API キーを追加してください。",
   "error.provider.terminalLoginFailed":
     "サインイン用のターミナルを開けませんでした。このホストでプロバイダーの CLI を開いてサインインしてから、プロバイダーを更新してください。",

@@ -12,6 +12,16 @@ import {
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import {
+  decodeRoutineCalendarResponse,
+  ROUTINE_CALENDAR_CAPABILITY,
+  ROUTINE_CALENDAR_ROUTES,
+} from "@openbot/contracts/team-protocol/routine-calendar-v1";
+import {
+  decodeRoutineCalendarWorkflowsResponse,
+  ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY,
+  ROUTINE_CALENDAR_WORKFLOWS_ROUTES,
+} from "@openbot/contracts/team-protocol/routine-calendar-workflows-v1";
+import {
   decodeRemovedRoutineCheckScript,
   decodeRoutineCheckScripts,
   ROUTINE_CHECK_SCRIPTS_CAPABILITY,
@@ -58,7 +68,8 @@ import {
 import { Effect } from "effect";
 import type { AgentService } from "../../backend/agent-service";
 import { runCauseEffect } from "../../backend/effect-boundary";
-import { localRoutineCalendarSource } from "../local-routine-calendar";
+import type { WorkflowsHandle } from "../../backend/workflows/workflows";
+import { localRoutineCalendarSource, localWorkflowCalendar } from "../local-routine-calendar";
 import {
   decodeAgentSummaries,
   decodeRoutine,
@@ -68,7 +79,6 @@ import {
 } from "../remote-agent-decoding";
 import { decodeVoid } from "../remote-host-decoding";
 import type { RemoteServerManager } from "../remote-server-manager";
-import { syncedOrRequest } from "../remote-server-sync";
 import type { RemoteWorkflowError } from "../remote-service-effects";
 import {
   parseAgentId,
@@ -87,11 +97,13 @@ const runPlaceLogger = createOpenBotLogger("routine-run-place");
 interface RoutineIpcDependencies {
   service: AgentService;
   remoteServers: RemoteServerManager;
+  workflows: Pick<WorkflowsHandle, "scheduledTriggers">;
 }
 
 export function routineIpcHandlers({
   service,
   remoteServers,
+  workflows,
 }: RoutineIpcDependencies): Pick<IpcGroupHandlers, "agentRoutines"> {
   return {
     agentRoutines: {
@@ -174,7 +186,31 @@ export function routineIpcHandlers({
       }),
       routineCalendar: scopedHandler(parseRoutineCalendar, {
         local: (input) => calendar(input, localRoutineCalendarSource(service)),
-        remote: (input, serverId) => calendar(input, remoteCalendarSource(remoteServers, serverId)),
+        remote: async (input, serverId) => {
+          const fromHost = remoteServers.supportsCapability(serverId, ROUTINE_CALENDAR_CAPABILITY)
+            ? await runCauseEffect(
+                remoteServers.request(serverId, ROUTINE_CALENDAR_ROUTES.calendar, decodeRoutineCalendarResponse, {
+                  method: "POST",
+                  body: { from: input.from, to: input.to },
+                }),
+              )
+            : null;
+          return fromHost ?? calendar(input, remoteCalendarSource(remoteServers, serverId));
+        },
+      }),
+      routineCalendarWorkflows: scopedHandler(parseRoutineCalendar, {
+        local: (input) => runCauseEffect(localWorkflowCalendar(workflows, input)),
+        remote: async (input, serverId) =>
+          remoteServers.supportsCapability(serverId, ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY)
+            ? ((await runCauseEffect(
+                remoteServers.request(
+                  serverId,
+                  ROUTINE_CALENDAR_WORKFLOWS_ROUTES.workflows,
+                  decodeRoutineCalendarWorkflowsResponse,
+                  { method: "POST", body: { from: input.from, to: input.to } },
+                ),
+              )) ?? [])
+            : [],
       }),
     },
   };
@@ -186,8 +222,12 @@ async function remoteRoutines(remoteServers: RemoteServerManager, serverId: stri
       remoteServers,
       serverId,
       Effect.gen(function* () {
-        const routines = syncedOrRequest(remoteServers.sync.routines.values(serverId, agentId), () =>
-          remoteServers.request(serverId, TEAM_API_ROUTES.agent.routines(agentId), decodeRoutines),
+        const routines = remoteServers.sync.settledOrRequest(
+          serverId,
+          "workspace",
+          "routines",
+          () => remoteServers.sync.routines.values(serverId, agentId),
+          () => remoteServers.request(serverId, TEAM_API_ROUTES.agent.routines(agentId), decodeRoutines),
         );
         const runPlaces = remoteServers.supportsCapability(serverId, ROUTINE_RUN_PLACE_CAPABILITY);
         const pauseReasons = remoteServers.supportsCapability(serverId, ROUTINE_PAUSE_REASONS_CAPABILITY);

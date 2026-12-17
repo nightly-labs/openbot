@@ -9,6 +9,7 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.session.unavailable": "Saved value {value} is not available. Select another value or reset it.",
   "mobile.agent.session.pending": "Changes apply on the next turn.",
   "mobile.agent.pin.pin": "Pin",
+  "mobile.agent.pin.pinToTop": "Pin to top",
   "mobile.agent.pin.unpin": "Unpin",
   "mobile.agent.pin.pinInFolder": "Pin in folder",
   "mobile.agent.pin.unpinFromFolder": "Unpin from folder",
@@ -212,6 +213,10 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.webhook.secretHidden": "Signing secret, hidden",
   "mobile.agent.webhook.secretOnce": "Copy this secret now. It is not shown again.",
   "mobile.agent.webhook.copySecret": "Copy secret",
+  "mobile.agent.webhook.secretUrl": "URL with secret",
+  "mobile.agent.webhook.copySecretUrl": "Copy URL with secret",
+  "mobile.agent.webhook.secretUrlHint":
+    "Give this URL to a sender that cannot make the OpenBot signature, such as Tally or Gumroad. It accepts any JSON body or a form body.",
   "mobile.agent.webhook.copyFailed": "Could not copy. Try again.",
   "mobile.agent.webhook.rotate": "Regenerate signing secret",
   "mobile.agent.webhook.events": "Events",
@@ -324,6 +329,7 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.runtime.effort.xhigh": "Extra high",
   "mobile.agent.runtime.effort.max": "Max",
   "mobile.agent.runtime.effort.ultra": "Ultra",
+  "mobile.agent.runtime.effort.persistent": "Persistent",
   "mobile.agent.runtime.loadingModels": "Loading models…",
   "mobile.agent.runtime.noModels": "No models available for this provider.",
   "mobile.agent.runtime.searchModels": "Search models",
@@ -411,6 +417,9 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.browserProfile.movedNote":
     "Site sign-ins stay in the old profile. The agent must sign in to these sites again.",
   "mobile.agent.browserProfile.saveFailed": "OpenBot could not change the browser profile of the agent.",
+  "mobile.agent.emailSend.label": "Send email without asking",
+  "mobile.agent.emailSend.footer":
+    "The agent sends email from your accounts without a confirmation card. You see each sent email in the chat.",
   "mobile.agent.planCard.label": "Show the plan before long tasks",
   "mobile.agent.planCard.footer":
     "Before a long task, the agent shows its plan. It starts after 10 s, or when you press Start.",
@@ -436,7 +445,7 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.voice.title": "Voice conversation",
   "mobile.agent.voice.default": "Default",
   "mobile.agent.voice.footer":
-    "Everyone who has a voice conversation with {name} hears this voice. With Default, each person hears the GPT Live Voice that they chose in their own settings.",
+    "Everyone who has a voice conversation with {name} hears this voice. With Default, each person hears the GPT Live Voice that they chose in their own settings. Changes apply to the next voice conversation.",
   "mobile.agent.voice.footerReadOnly":
     "Everyone who has a voice conversation with {name} hears this voice. With Default, each person hears the GPT Live Voice that they chose in their own settings. Only a person who can manage {name} can change it.",
   "mobile.agent.voice.loadFailed": "Could not load the voice.",
@@ -771,8 +780,6 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.instructionsFile.readFailed": "Could not read the instructions file.",
   "mobile.agent.instructionsFile.loading": "Loading the instructions file…",
   "mobile.agent.instructionsFile.unsupported": "This host cannot edit the instructions file from a remote device.",
-  "mobile.agent.edit.offlineBody":
-    "You can make changes when the server connects. Your edits stay until you close this sheet.",
   "mobile.agent.runtime.modelsFailed": "Could not load models.",
   "mobile.agent.record.changeFailedTitle": "Could not change the routine",
   "mobile.agent.record.resultDestination.saveFailedTitle": "Could not change where answers go",

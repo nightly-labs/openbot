@@ -10,6 +10,7 @@ export const messages = {
   "mobile.agent.session.unavailable": "저장된 값 {value}을(를) 사용할 수 없어요. 다른 값을 선택하거나 초기화해 주세요.",
   "mobile.agent.session.pending": "변경 사항은 다음 턴부터 적용돼요.",
   "mobile.agent.pin.pin": "고정",
+  "mobile.agent.pin.pinToTop": "맨 위에 고정",
   "mobile.agent.pin.unpin": "고정 해제",
   "mobile.agent.pin.pinInFolder": "폴더에 고정",
   "mobile.agent.pin.unpinFromFolder": "폴더 고정 해제",
@@ -215,6 +216,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "서명 시크릿, 숨김",
   "mobile.agent.webhook.secretOnce": "지금 이 시크릿을 복사해 주세요. 다시 표시되지 않아요.",
   "mobile.agent.webhook.copySecret": "시크릿 복사",
+  "mobile.agent.webhook.secretUrl": "시크릿 포함 URL",
+  "mobile.agent.webhook.copySecretUrl": "시크릿 포함 URL 복사",
+  "mobile.agent.webhook.secretUrlHint":
+    "OpenBot 서명을 만들 수 없는 발신자(예: Tally, Gumroad)에게 이 URL을 주세요. 모든 JSON 본문이나 폼 본문을 받습니다.",
   "mobile.agent.webhook.copyFailed": "복사할 수 없어요. 다시 시도해 주세요.",
   "mobile.agent.webhook.rotate": "서명 시크릿 재생성",
   "mobile.agent.webhook.events": "이벤트",
@@ -327,6 +332,7 @@ export const messages = {
   "mobile.agent.runtime.effort.xhigh": "매우 높음",
   "mobile.agent.runtime.effort.max": "최대",
   "mobile.agent.runtime.effort.ultra": "울트라",
+  "mobile.agent.runtime.effort.persistent": "지속",
   "mobile.agent.runtime.loadingModels": "모델 불러오는 중…",
   "mobile.agent.runtime.noModels": "이 제공자에서 사용할 수 있는 모델이 없어요.",
   "mobile.agent.runtime.searchModels": "모델 검색",
@@ -414,6 +420,9 @@ export const messages = {
   "mobile.agent.browserProfile.movedNote":
     "사이트 로그인 정보는 이전 프로필에 남아요. 에이전트가 이 사이트에 다시 로그인해야 해요.",
   "mobile.agent.browserProfile.saveFailed": "OpenBot이 에이전트의 브라우저 프로필을 변경하지 못했습니다.",
+  "mobile.agent.emailSend.label": "묻지 않고 이메일 보내기",
+  "mobile.agent.emailSend.footer":
+    "에이전트가 확인 카드 없이 계정에서 이메일을 보냅니다. 보낸 각 이메일은 채팅에 표시됩니다.",
   "mobile.agent.planCard.label": "긴 작업 전에 계획 표시",
   "mobile.agent.planCard.footer":
     "긴 작업 전에 에이전트가 계획을 보여줘요. 10초 후 또는 시작을 누르면 작업이 시작돼요.",
@@ -439,7 +448,7 @@ export const messages = {
   "mobile.agent.voice.title": "음성 대화",
   "mobile.agent.voice.default": "기본값",
   "mobile.agent.voice.footer":
-    "{name}와(과) 음성 대화를 하는 모든 사람이 이 음성을 듣습니다. 기본값이면 각자 자기 설정에서 고른 GPT Live Voice를 듣습니다.",
+    "{name}와(과) 음성 대화를 하는 모든 사람이 이 음성을 듣습니다. 기본값이면 각자 자기 설정에서 고른 GPT Live Voice를 듣습니다. 변경 사항은 다음 음성 대화부터 적용됩니다.",
   "mobile.agent.voice.footerReadOnly":
     "{name}와(과) 음성 대화를 하는 모든 사람이 이 음성을 듣습니다. 기본값이면 각자 자기 설정에서 고른 GPT Live Voice를 듣습니다. {name}을(를) 관리할 수 있는 사람만 바꿀 수 있습니다.",
   "mobile.agent.voice.loadFailed": "음성을 불러오지 못했습니다.",
@@ -765,7 +774,6 @@ export const messages = {
   "mobile.agent.instructionsFile.readFailed": "지침 파일을 읽을 수 없어요.",
   "mobile.agent.instructionsFile.loading": "지침 파일을 불러오는 중…",
   "mobile.agent.instructionsFile.unsupported": "이 호스트는 원격 기기에서 지침 파일을 편집할 수 없어요.",
-  "mobile.agent.edit.offlineBody": "서버가 연결되면 변경할 수 있어요. 수정한 내용은 이 시트를 닫을 때까지 유지돼요.",
   "mobile.agent.runtime.modelsFailed": "모델을 불러올 수 없어요.",
   "mobile.agent.record.changeFailedTitle": "루틴을 변경할 수 없어요",
   "mobile.agent.record.resultDestination.saveFailedTitle": "답변 보낼 곳을 변경할 수 없어요",

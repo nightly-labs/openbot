@@ -48,7 +48,7 @@ export function OpenBotHostedServers() {
         research, and preparing project notes.
       </p>
       <p>
-        Pro supports up to 10 members, with 150 GB of storage and four times the base speed. It’s aimed at larger teams
+        Pro supports up to 25 members, with 150 GB of storage and four times the base speed. It’s aimed at larger teams
         or heavier workloads, especially those involving more browser-based work.
       </p>
       <p>You can pay monthly or yearly. The yearly option saves 20%.</p>

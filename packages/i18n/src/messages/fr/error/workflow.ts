@@ -81,6 +81,9 @@ export const messages = {
   "error.workflow.stepMissing": "Cette étape n’existe plus.",
   "error.workflow.nodeMissing": "Cette étape n’est pas dans le workflow.",
   "error.workflow.runMissing": "Cette exécution n’existe plus.",
+  "error.workflow.queuedMissing": "Cet événement en attente n'existe plus.",
+  "error.workflow.githubItemBusy":
+    "Une exécution pour cette issue ou cette pull request est encore ouverte. Cet événement démarre quand cette exécution se termine.",
   "error.workflow.notRetryable": "Seule une étape en échec ou arrêtée peut être relancée.",
   "error.workflow.noDecision": "Cette étape n’attend pas de décision.",
   "error.workflow.outputPlaceMissing": "Choisissez un lieu de messagerie pour cette sortie.",
@@ -92,6 +95,20 @@ export const messages = {
     "Cette sortie agit sur le message Slack qui a lancé l’exécution. Lancez l’exécution depuis une mention Slack ou choisissez Publier dans un salon.",
   "error.workflow.telegramNoMessage":
     "Cette sortie agit sur le message Telegram qui a lancé l’exécution. Lancez l’exécution depuis une mention Telegram ou choisissez Publier dans la discussion.",
+  "error.workflow.emailNoMessage":
+    "Cette sortie répond à l’e-mail qui a lancé l’exécution. Lancez l’exécution depuis un nouvel e-mail dans cette boîte mail ou choisissez Nouvel e-mail.",
+  "error.workflow.emailNoRecipient": "Ajoutez une adresse dans À.",
+  "error.workflow.emailNoSubject": "Ajoutez un objet à l’e-mail.",
+  "error.workflow.emailMailboxGone":
+    "La boîte mail de cette sortie a été supprimée. Choisissez à nouveau une boîte mail.",
+  "error.workflow.emailOff":
+    "OpenBot ne peut pas se connecter à la boîte mail pour le moment. Vérifiez la boîte mail dans E-mail, puis réessayez.",
+  "error.workflow.emailRefused":
+    "Le serveur de messagerie a refusé l’e-mail. Vérifiez les adresses et la taille de l’e-mail.",
+  "error.workflow.emailUncertain":
+    "L’e-mail s’est arrêté en route. Il a peut-être été envoyé. Regardez dans le dossier Envoyés avant de réessayer.",
+  "error.workflow.emailDisabled":
+    "L’e-mail est désactivé sur ce serveur. Un propriétaire ou un administrateur peut l’activer dans les paramètres du serveur.",
   "error.workflow.outputConnectionOff":
     "La connexion de messagerie de cette sortie est désactivée ou supprimée. Choisissez à nouveau un lieu.",
   "error.workflow.outputNotRunning":

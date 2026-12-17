@@ -11,6 +11,7 @@ export const messages = {
     "La valeur enregistrée {value} n’est pas disponible. Sélectionnez une autre valeur ou réinitialisez-la.",
   "mobile.agent.session.pending": "Les modifications s’appliquent au prochain tour.",
   "mobile.agent.pin.pin": "Épingler",
+  "mobile.agent.pin.pinToTop": "Épingler en haut",
   "mobile.agent.pin.unpin": "Désépingler",
   "mobile.agent.pin.pinInFolder": "Épingler dans le dossier",
   "mobile.agent.pin.unpinFromFolder": "Désépingler du dossier",
@@ -224,6 +225,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "Secret de signature, masqué",
   "mobile.agent.webhook.secretOnce": "Copiez ce secret maintenant. Il ne sera plus affiché.",
   "mobile.agent.webhook.copySecret": "Copier le secret",
+  "mobile.agent.webhook.secretUrl": "URL avec secret",
+  "mobile.agent.webhook.copySecretUrl": "Copier l’URL avec secret",
+  "mobile.agent.webhook.secretUrlHint":
+    "Donnez cette URL à un expéditeur qui ne peut pas créer la signature OpenBot, comme Tally ou Gumroad. Elle accepte tout corps JSON ou un corps de formulaire.",
   "mobile.agent.webhook.copyFailed": "Impossible de copier. Réessayez.",
   "mobile.agent.webhook.rotate": "Régénérer le secret de signature",
   "mobile.agent.webhook.events": "Événements",
@@ -340,6 +345,7 @@ export const messages = {
   "mobile.agent.runtime.effort.xhigh": "Très élevé",
   "mobile.agent.runtime.effort.max": "Maximum",
   "mobile.agent.runtime.effort.ultra": "Ultra",
+  "mobile.agent.runtime.effort.persistent": "Persistant",
   "mobile.agent.runtime.loadingModels": "Chargement des modèles…",
   "mobile.agent.runtime.noModels": "Aucun modèle disponible pour ce fournisseur.",
   "mobile.agent.runtime.searchModels": "Rechercher des modèles",
@@ -429,6 +435,9 @@ export const messages = {
   "mobile.agent.browserProfile.movedNote":
     "Les connexions aux sites restent dans l’ancien profil. L’agent doit se reconnecter à ces sites.",
   "mobile.agent.browserProfile.saveFailed": "OpenBot n’a pas pu modifier le profil de navigateur de l’agent.",
+  "mobile.agent.emailSend.label": "Envoyer des e-mails sans demander",
+  "mobile.agent.emailSend.footer":
+    "L'agent envoie des e-mails depuis vos comptes sans carte de confirmation. Vous voyez chaque e-mail envoyé dans le chat.",
   "mobile.agent.planCard.label": "Montrer le plan avant les longues tâches",
   "mobile.agent.planCard.footer":
     "Avant une longue tâche, l’agent montre son plan. Il commence après 10 s ou quand vous appuyez sur Démarrer.",
@@ -454,7 +463,7 @@ export const messages = {
   "mobile.agent.voice.title": "Conversation vocale",
   "mobile.agent.voice.default": "Par défaut",
   "mobile.agent.voice.footer":
-    "Toute personne en conversation vocale avec {name} entend cette voix. Avec Par défaut, chaque personne entend la GPT Live Voice choisie dans ses propres réglages.",
+    "Toute personne en conversation vocale avec {name} entend cette voix. Avec Par défaut, chaque personne entend la GPT Live Voice choisie dans ses propres réglages. Les modifications s’appliquent à la prochaine conversation vocale.",
   "mobile.agent.voice.footerReadOnly":
     "Toute personne en conversation vocale avec {name} entend cette voix. Avec Par défaut, chaque personne entend la GPT Live Voice choisie dans ses propres réglages. Seule une personne qui peut gérer {name} peut la modifier.",
   "mobile.agent.voice.loadFailed": "Impossible de charger la voix.",
@@ -807,8 +816,6 @@ export const messages = {
   "mobile.agent.instructionsFile.loading": "Chargement du fichier d’instructions…",
   "mobile.agent.instructionsFile.unsupported":
     "Cet hôte ne peut pas modifier le fichier d’instructions depuis un appareil distant.",
-  "mobile.agent.edit.offlineBody":
-    "Vous pourrez faire des modifications quand le serveur sera connecté. Vos modifications restent jusqu’à la fermeture de cette fenêtre.",
   "mobile.agent.runtime.modelsFailed": "Impossible de charger les modèles.",
   "mobile.agent.record.changeFailedTitle": "Impossible de modifier la routine",
   "mobile.agent.record.resultDestination.saveFailedTitle": "Impossible de modifier la destination des réponses",

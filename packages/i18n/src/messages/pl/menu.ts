@@ -27,6 +27,7 @@ export const messages = {
     "Jeśli zamkniesz OpenBot, agenci się zatrzymają. Zostaw go uruchomionego, aby skończyli. Aby znowu pokazać okno, otwórz OpenBot.",
   "menu.closeKeepRunning": "Nie zamykaj",
   "menu.trayOpen": "Otwórz OpenBot",
+  "menu.trayToggle": "Pokaż lub ukryj OpenBot",
   "menu.trayQuit": "Zamknij OpenBot",
   "menu.trayTooltip": "OpenBot",
   "menu.trayComputerUse": "Sterowanie komputerem",

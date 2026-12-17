@@ -10,6 +10,7 @@ export const messages = {
   "mobile.agent.session.unavailable": "القيمة المحفوظة {value} غير متاحة. اختر قيمة أخرى أو أعد تعيينها.",
   "mobile.agent.session.pending": "تُطبّق التغييرات في الدور التالي.",
   "mobile.agent.pin.pin": "تثبيت",
+  "mobile.agent.pin.pinToTop": "تثبيت في الأعلى",
   "mobile.agent.pin.unpin": "إلغاء التثبيت",
   "mobile.agent.pin.pinInFolder": "تثبيت في المجلد",
   "mobile.agent.pin.unpinFromFolder": "إلغاء التثبيت من المجلد",
@@ -232,6 +233,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "سر التوقيع، مخفي",
   "mobile.agent.webhook.secretOnce": "انسخ هذا السر الآن. لن يظهر مرة أخرى.",
   "mobile.agent.webhook.copySecret": "نسخ السر",
+  "mobile.agent.webhook.secretUrl": "الرابط مع السر",
+  "mobile.agent.webhook.copySecretUrl": "نسخ الرابط مع السر",
+  "mobile.agent.webhook.secretUrlHint":
+    "أعطِ هذا الرابط لمرسل لا يمكنه إنشاء توقيع OpenBot، مثل Tally أو Gumroad. يقبل أي نص JSON أو نص نموذج (form).",
   "mobile.agent.webhook.copyFailed": "تعذّر النسخ. حاول مرة أخرى.",
   "mobile.agent.webhook.rotate": "إعادة إنشاء سر التوقيع",
   "mobile.agent.webhook.events": "الأحداث",
@@ -358,6 +363,7 @@ export const messages = {
   "mobile.agent.runtime.effort.xhigh": "مرتفع جدًا",
   "mobile.agent.runtime.effort.max": "أقصى",
   "mobile.agent.runtime.effort.ultra": "فائق",
+  "mobile.agent.runtime.effort.persistent": "مستمر",
   "mobile.agent.runtime.loadingModels": "جارٍ تحميل النماذج…",
   "mobile.agent.runtime.noModels": "لا نماذج متاحة لهذا المزوّد.",
   "mobile.agent.runtime.searchModels": "البحث في النماذج",
@@ -450,6 +456,8 @@ export const messages = {
   "mobile.agent.browserProfile.movedNote":
     "تبقى عمليات تسجيل الدخول إلى المواقع في ملف التعريف القديم. يجب أن يسجّل الوكيل الدخول إلى هذه المواقع مرة أخرى.",
   "mobile.agent.browserProfile.saveFailed": "تعذّر على OpenBot تغيير ملف تعريف المتصفح للوكيل.",
+  "mobile.agent.emailSend.label": "إرسال البريد دون سؤال",
+  "mobile.agent.emailSend.footer": "يرسل الوكيل البريد من حساباتك دون بطاقة تأكيد. ترى كل رسالة مرسلة في الدردشة.",
   "mobile.agent.planCard.label": "عرض الخطة قبل المهام الطويلة",
   "mobile.agent.planCard.footer": "قبل مهمة طويلة، يعرض الوكيل خطته. يبدأ بعد 10 ث، أو عندما تضغط «بدء».",
   "mobile.agent.memorySource.title": "الذاكرة",
@@ -474,7 +482,7 @@ export const messages = {
   "mobile.agent.voice.title": "المحادثة الصوتية",
   "mobile.agent.voice.default": "افتراضي",
   "mobile.agent.voice.footer":
-    "كل من يجري محادثة صوتية مع {name} يسمع هذا الصوت. مع «افتراضي» يسمع كل شخص صوت GPT Live Voice الذي اختاره في إعداداته.",
+    "كل من يجري محادثة صوتية مع {name} يسمع هذا الصوت. مع «افتراضي» يسمع كل شخص صوت GPT Live Voice الذي اختاره في إعداداته. تُطبَّق التغييرات في المحادثة الصوتية التالية.",
   "mobile.agent.voice.footerReadOnly":
     "كل من يجري محادثة صوتية مع {name} يسمع هذا الصوت. مع «افتراضي» يسمع كل شخص صوت GPT Live Voice الذي اختاره في إعداداته. يمكن فقط لمن يستطيع إدارة {name} تغييره.",
   "mobile.agent.voice.loadFailed": "تعذر تحميل الصوت.",
@@ -876,7 +884,6 @@ export const messages = {
   "mobile.agent.instructionsFile.readFailed": "تعذّرت قراءة ملف التعليمات.",
   "mobile.agent.instructionsFile.loading": "جارٍ تحميل ملف التعليمات…",
   "mobile.agent.instructionsFile.unsupported": "لا يستطيع هذا المضيف تعديل ملف التعليمات من جهاز بعيد.",
-  "mobile.agent.edit.offlineBody": "يمكنك إجراء التغييرات عند اتصال الخادم. تبقى تعديلاتك حتى تغلق هذه الورقة.",
   "mobile.agent.runtime.modelsFailed": "تعذّر تحميل النماذج.",
   "mobile.agent.record.changeFailedTitle": "تعذّر تغيير المهمة الدورية",
   "mobile.agent.record.resultDestination.saveFailedTitle": "تعذّر تغيير وجهة الإجابات",

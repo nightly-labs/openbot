@@ -1,3 +1,4 @@
+import { createOpenBotEmailUrl, createWebAppEmailUrl } from "@openbot/contracts/email-links";
 import {
   EMAIL_EMPTY_TEMPLATE_LIBRARY,
   EMAIL_LIMITS,
@@ -32,6 +33,7 @@ import {
   accountById,
   EMAIL_ERROR_KEYS,
   type EmailData,
+  type EmailLinkForm,
   type EmailListItem,
   type EmailModel,
   type EmailPlace,
@@ -42,11 +44,12 @@ import {
   roleFolder,
   ruleOf,
   senderName,
+  shownMailboxId,
 } from "@openbot/ui/features/email/email-model";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createStore, flush, onCleanup, reconcile, snapshot } from "solid-js";
 import { createDraftSlots } from "./email-draft-slots";
-import type { EmailChangeCause, EmailFeatures, EmailHost } from "./email-port";
+import type { EmailChangeCause, EmailFeatures, EmailHost, EmailLinkTarget } from "./email-port";
 
 const CHANGE_DELAY_MS = 200;
 const SEARCH_DELAY_MS = 300;
@@ -100,6 +103,7 @@ function plainSendInput(input: EmailSendInput): EmailSendInput {
     from: input.from,
     to: [...input.to],
     cc: [...input.cc],
+    ...(input.bcc?.length ? { bcc: [...input.bcc] } : {}),
     subject: input.subject,
     text: input.text,
     replyTo: input.replyTo && { folderPath: input.replyTo.folderPath, uid: input.replyTo.uid },
@@ -266,10 +270,16 @@ function placeExists(overview: EmailOverview, place: EmailPlace): boolean {
   return true;
 }
 
+function placeInScope(overview: EmailOverview, place: EmailPlace, scope: string | null): boolean {
+  if (scope !== null && place.kind === "folder" && place.accountId !== scope) return false;
+  return placeExists(overview, place);
+}
+
 const INITIAL: EmailData = {
   overview: null,
   failed: false,
   place: INBOX,
+  accountScope: null,
   query: "",
   threads: [],
   loading: false,
@@ -322,10 +332,17 @@ function suggestionKey(input: EmailSuggestInput): string {
 
 export function createEmailController(
   host: EmailHost,
-  access: { canManage: () => boolean; canReorder: () => boolean; drafts: () => boolean; templates: () => boolean },
+  access: {
+    canManage: () => boolean;
+    multiAccount: () => boolean;
+    canReorder: () => boolean;
+    drafts: () => boolean;
+    templates: () => boolean;
+  },
   features: () => EmailFeatures,
   serverId: string,
-): EmailModel {
+  linkTarget: () => EmailLinkTarget | null,
+): EmailModel & { openLink(accountId: string, messageId: string): Promise<boolean> } {
   const { t, format, errorMessage } = useText();
   const memory = savedMemory(host, serverId);
   const [data, setData] = createStore<EmailData>(restoredData(memory));
@@ -430,9 +447,13 @@ export function createEmailController(
     return shown;
   }
 
+  function activeScope(): string | null {
+    return shownMailboxId(data.overview, data.accountScope);
+  }
+
   function placeKey(): string | null {
     if (data.query.trim() !== "") return null;
-    return JSON.stringify(data.place);
+    return JSON.stringify([activeScope(), data.place]);
   }
 
   function cachePlace(key: string | null, shown: readonly EmailListItem[]): void {
@@ -482,7 +503,7 @@ export function createEmailController(
   }
 
   function warmPlace(overview: EmailOverview, place: EmailPlace, epoch: number): Promise<void> {
-    const key = JSON.stringify(place);
+    const key = JSON.stringify([activeScope(), place]);
     if (places.has(key)) return Promise.resolve();
     const running = warmRuns.get(key);
     if (running) return running;
@@ -501,7 +522,7 @@ export function createEmailController(
     try {
       for (const kind of WARM_PLACES) {
         if (disposed || epoch !== cacheEpoch) return;
-        if (data.loading && placeKey() === JSON.stringify({ kind })) continue;
+        if (data.loading && placeKey() === JSON.stringify([activeScope(), { kind }])) continue;
         await warmPlace(overview, { kind }, epoch);
       }
     } finally {
@@ -510,13 +531,16 @@ export function createEmailController(
   }
 
   function currentSources(overview: EmailOverview, place: EmailPlace, known: readonly Source[]): Source[] {
-    return placeSources(overview, place).map((folder) => ({
-      accountId: folder.accountId,
-      folderPath: folder.path,
-      next:
-        known.find((source) => source.accountId === folder.accountId && source.folderPath === folder.path)?.next ??
-        null,
-    }));
+    const scope = activeScope();
+    return placeSources(overview, place)
+      .filter((folder) => scope === null || folder.accountId === scope)
+      .map((folder) => ({
+        accountId: folder.accountId,
+        folderPath: folder.path,
+        next:
+          known.find((source) => source.accountId === folder.accountId && source.folderPath === folder.path)?.next ??
+          null,
+      }));
   }
 
   async function loadThreads(requested: LoadMode): Promise<void> {
@@ -621,7 +645,12 @@ export function createEmailController(
       setData((draft) => {
         draft.overview = overview;
         draft.failed = false;
-        if (!placeExists(overview, draft.place)) {
+        const shown = shownMailboxId(overview, draft.accountScope);
+        if (shown !== draft.accountScope) {
+          draft.accountScope = shown;
+          placeChanged = true;
+        }
+        if (!placeInScope(overview, draft.place, draft.accountScope)) {
           draft.place = INBOX;
           placeChanged = true;
         }
@@ -813,7 +842,7 @@ export function createEmailController(
     if (saved.overview === null || saved.failed) return null;
     if (saved.query.trim() === "")
       return { data: saved, places, threads, sources: sources.map((source) => ({ ...source })) };
-    const cached = places.get(JSON.stringify(saved.place));
+    const cached = places.get(JSON.stringify([activeScope(), saved.place]));
     if (!cached) return null;
     return {
       data: { ...saved, query: "", threads: structuredClone(cached.threads) },
@@ -1270,6 +1299,96 @@ export function createEmailController(
     }
   }
 
+  let linkRun = 0;
+
+  function linkedPlace(overview: EmailOverview, target: EmailListItem): EmailPlace {
+    const inbox = roleFolder(overview, target.accountId, "inbox");
+    return inbox?.path === target.folderPath
+      ? INBOX
+      : { kind: "folder", accountId: target.accountId, path: target.folderPath };
+  }
+
+  async function locateLinked(accountId: string, messageId: string): Promise<EmailThreadSummary | null | undefined> {
+    try {
+      return (await host.locate({ accountId, messageId })).thread;
+    } catch (error) {
+      if (!disposed) toast.error(errorMessage(error, t("email.link.openFailed")));
+      return undefined;
+    }
+  }
+
+  async function openLink(accountId: string, messageId: string): Promise<boolean> {
+    const run = ++linkRun;
+    if (data.overview === null) await loadOverview();
+    const overview = data.overview;
+    if (disposed || run !== linkRun || overview === null) return false;
+    if (!overview.accounts.some((account) => account.id === accountId)) {
+      toast.error(t("email.link.notFound"));
+      return true;
+    }
+    const located = await locateLinked(accountId, messageId);
+    if (disposed || run !== linkRun) return false;
+    if (located === undefined) return true;
+    if (located === null) {
+      toast.error(t("email.link.notFound"));
+      return true;
+    }
+    const target = toItem(located);
+    setData((draft) => {
+      draft.place = linkedPlace(overview, target);
+      draft.accountScope = shownMailboxId(overview, target.accountId);
+      draft.query = "";
+      draft.keptUnread = null;
+    });
+    clearTimeout(searchTimer);
+    await loadThreads("reset");
+    if (disposed || run !== linkRun) return false;
+    const listed = listedThreadOf(target);
+    if (!listed) {
+      setData((draft) => {
+        draft.threads = newestFirst([...snapshot(draft.threads), target]);
+        draft.keptUnread = target.key;
+      });
+      flush();
+    }
+    const key = listed?.key ?? target.key;
+    show(key);
+    markThreadRead(key);
+    return true;
+  }
+
+  function listedThreadOf(target: EmailListItem): EmailListItem | undefined {
+    return snapshot(data.threads).find(
+      (entry) =>
+        entry.key === target.key ||
+        (entry.accountId === target.accountId &&
+          entry.refs.some((ref) =>
+            target.refs.some((own) => own.folderPath === ref.folderPath && own.uid === ref.uid),
+          )),
+    );
+  }
+
+  async function copyLink(target: EmailListItem, form: EmailLinkForm): Promise<void> {
+    const destination = linkTarget();
+    const ref = target.refs.at(-1);
+    if (!destination || !ref) return;
+    try {
+      const { messageId } = await host.messageLink({ accountId: target.accountId, ref: { ...ref } });
+      if (disposed) return;
+      if (messageId === null) {
+        toast.error(t("email.link.unavailable"));
+        return;
+      }
+      const link = { serverId: destination.serverId, accountId: target.accountId, messageId };
+      await destination.copy(
+        form === "app" ? createOpenBotEmailUrl(link) : createWebAppEmailUrl(link, destination.webOrigin),
+      );
+      if (!disposed) toast.success(t("email.link.copied"));
+    } catch (error) {
+      if (!disposed) toast.error(errorMessage(error, t("email.link.copyFailed")));
+    }
+  }
+
   function reload(): void {
     clearTimeout(searchTimer);
     void loadThreads("reset");
@@ -1330,8 +1449,22 @@ export function createEmailController(
   function setPlace(place: EmailPlace): void {
     setData((draft) => {
       draft.place = place;
+      if (place.kind === "folder") draft.accountScope = place.accountId;
       draft.query = "";
       draft.keptUnread = null;
+    });
+    reload();
+  }
+
+  function setAccountScope(accountId: string): void {
+    const next = shownMailboxId(data.overview, accountId);
+    setData((draft) => {
+      draft.accountScope = next;
+      if (draft.place.kind === "folder" && (next === null || draft.place.accountId !== next)) {
+        draft.place = INBOX;
+        draft.query = "";
+        draft.keptUnread = null;
+      }
     });
     reload();
   }
@@ -1345,6 +1478,9 @@ export function createEmailController(
     data,
     get canManage() {
       return access.canManage();
+    },
+    get multiAccount() {
+      return access.multiAccount();
     },
     get templates() {
       return access.templates();
@@ -1506,11 +1642,15 @@ export function createEmailController(
     get canSuggest() {
       return features().suggest;
     },
+    canPreviewPdf: navigator.pdfViewerEnabled !== false,
     get canUseFiles() {
       return features().files;
     },
     get canUseDomainRules() {
       return features().domainRules;
+    },
+    get canUseBcc() {
+      return features().bcc;
     },
     async setRule(accountId, match, folderPath) {
       const change: EmailChange =
@@ -1521,6 +1661,7 @@ export function createEmailController(
       return result?.ok === true;
     },
     setPlace,
+    setAccountScope,
     setQuery(query) {
       if (data.query === query) return;
       setData((draft) => {
@@ -1726,6 +1867,10 @@ export function createEmailController(
         })
         .catch(failed);
     },
+    async setDefaultAccount(accountId) {
+      const result = await changeSetting({ kind: "default-account", accountId });
+      return result?.ok === true;
+    },
     async renameAccount(accountId, name) {
       try {
         const result = await host.updateAccount({ accountId, name });
@@ -1792,6 +1937,9 @@ export function createEmailController(
         requestInlinePicture(key, { accountId, ref: { folderPath: ref.folderPath, uid: ref.uid }, part });
       return url ?? null;
     },
+    previewPdf(accountId, ref, part) {
+      return host.previewPdf({ accountId, ref: { folderPath: ref.folderPath, uid: ref.uid }, part });
+    },
     async saveAttachment(accountId, ref, part) {
       try {
         await host.saveAttachment({ accountId, ref: { folderPath: ref.folderPath, uid: ref.uid }, part });
@@ -1825,5 +1973,12 @@ export function createEmailController(
     openUrl(url) {
       host.openUrl(url);
     },
+    get canLink() {
+      return features().links && linkTarget() !== null;
+    },
+    copyLink(target, form) {
+      void copyLink(target, form);
+    },
+    openLink,
   };
 }

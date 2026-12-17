@@ -1,0 +1,58 @@
+name: Comment moderation
+
+on:
+  issue_comment:
+    types: [created, edited]
+  discussion_comment:
+    types: [created, edited]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+  discussions: write
+
+jobs:
+  moderate:
+    name: Check an outside comment
+    if: >-
+      github.event.comment.user.type != 'Bot' &&
+      contains(fromJSON('["NONE", "FIRST_TIME_CONTRIBUTOR", "FIRST_TIMER"]'), github.event.comment.author_association)
+    concurrency:
+      group: comment-moderation-${{ github.event.comment.id }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the moderation script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            .github/actions/setup-bun
+            .nvmrc
+            scripts/comment-moderation.ts
+
+      - name: Set up Bun
+        uses: ./.github/actions/setup-bun
+        with:
+          install: none
+
+      - name: Get the token that blocks users
+        id: block-token
+        if: vars.MODERATION_APP_CLIENT_ID != ''
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.MODERATION_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MODERATION_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-organization-user-blocking: write
+
+      - name: Moderate the comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BLOCK_TOKEN: ${{ steps.block-token.outputs.token }}
+        run: bun scripts/comment-moderation.ts event "$GITHUB_EVENT_PATH"

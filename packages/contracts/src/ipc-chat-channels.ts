@@ -8,6 +8,14 @@ import { type DynamicRecord, isDynamicRecord, isOneOf, isString } from "./runtim
 
 export const CHANNEL_CHATS_CAPABILITY = "channel-chats-v1";
 export const CHANNEL_DELETE_CAPABILITY = "channel-delete-v1";
+export const CHANNEL_TASK_RETRY_CAPABILITY = "channel-task-retry-v1";
+export type ChannelRetryRule = "wait" | "backup" | "lead";
+export interface ChannelRetry {
+  attempt: number;
+  limit: number;
+  at: number | null;
+  fallback?: "backup" | "lead";
+}
 export const CHANNEL_TASK_CANCEL_CAPABILITY = "channel-task-cancel-v1";
 export const SIGNED_OUT_CHANNEL_MEMBER_ID = "local";
 export const CHANNEL_PARALLEL_LIMIT = 2;
@@ -89,6 +97,7 @@ export function withBrowserMember<T extends ChannelDraft>(channel: T): T {
 }
 
 export interface Channel extends ChannelDraft {
+  retryRule?: ChannelRetryRule;
   id: string;
   archived: boolean;
   revision: number;
@@ -102,9 +111,19 @@ export interface SetChannelImageInput {
   image: AvatarImageInput | null;
 }
 
+export const CHANNEL_HISTORY_SCOPE_RUN_LIMIT = 50;
+
+export interface ChannelHistoryScope {
+  after?: string;
+  before?: string;
+  taskIds?: string[];
+  excludedTaskIds?: string[];
+}
+
 export type ChannelTaskState = "queued" | "running" | "waiting" | "paused" | "completed" | "failed" | "cancelled";
 
 export interface ChannelTask {
+  retry?: ChannelRetry | undefined;
   id: string;
   channelId: string;
   parentTaskId: string | null;
@@ -122,6 +141,7 @@ export interface ChannelTask {
   assignmentCount: number;
   error: string | null;
   seenDependencies?: string[];
+  historyScope?: ChannelHistoryScope;
 }
 
 export interface ChannelMessage {
@@ -191,6 +211,8 @@ export interface ChannelPage {
 }
 
 export type ChannelCommand =
+  | { type: "set-retry"; operationId: string; channelId: string; rule: ChannelRetryRule }
+  | { type: "retry-now" | "pause-retry"; operationId: string; channelId: string; taskId: string; revision: number }
   | {
       type: "save";
       operationId: string;
@@ -341,11 +363,28 @@ export function isChannel(value: unknown): value is Channel {
     isDynamicRecord(value) &&
     isChannelDraft(value, INPUT_LIMITS.storedChannelInstructions) &&
     isIdentifier(value.id) &&
+    (value.retryRule === undefined || isChannelRetryRule(value.retryRule)) &&
     typeof value.archived === "boolean" &&
     sequence(value.revision) &&
     isBoundedString(value.createdAt, 80) &&
     (value.imageUrl === undefined || value.imageUrl === null || isBoundedString(value.imageUrl, 2048)) &&
     (value.folders === undefined || isChannelFolderPaths(value.folders))
+  );
+}
+
+export function isChannelRetryRule(value: unknown): value is ChannelRetryRule {
+  return value === "wait" || value === "backup" || value === "lead";
+}
+
+function isChannelRetry(value: unknown): value is ChannelRetry {
+  return (
+    isDynamicRecord(value) &&
+    (value.limit === 1 || value.limit === 3) &&
+    sequence(value.attempt) &&
+    value.attempt >= 1 &&
+    value.attempt <= value.limit &&
+    (value.at === null || sequence(value.at)) &&
+    (value.fallback === undefined || (value.at === null && (value.fallback === "backup" || value.fallback === "lead")))
   );
 }
 
@@ -369,8 +408,34 @@ export function isChannelTask(value: unknown): value is ChannelTask {
     isOneOf(["queued", "running", "waiting", "paused", "completed", "failed", "cancelled"] as const, value.state) &&
     sequence(value.revision) &&
     sequence(value.assignmentCount) &&
+    (value.retry === undefined || isChannelRetry(value.retry)) &&
     (value.error === null || isBoundedString(value.error, INPUT_LIMITS.messageText)) &&
-    (value.seenDependencies === undefined || identifiers(value.seenDependencies))
+    (value.seenDependencies === undefined || identifiers(value.seenDependencies)) &&
+    (value.historyScope === undefined || isChannelHistoryScope(value.historyScope))
+  );
+}
+
+function scopeTime(value: unknown): boolean {
+  return value === undefined || (isBoundedString(value, 80) && Number.isFinite(Date.parse(value)));
+}
+
+function scopeRuns(value: unknown): boolean {
+  return (
+    value === undefined ||
+    (Array.isArray(value) &&
+      value.length <= CHANNEL_HISTORY_SCOPE_RUN_LIMIT &&
+      value.every(isIdentifier) &&
+      new Set(value).size === value.length)
+  );
+}
+
+export function isChannelHistoryScope(value: unknown): value is ChannelHistoryScope {
+  return (
+    isDynamicRecord(value) &&
+    scopeTime(value.after) &&
+    scopeTime(value.before) &&
+    scopeRuns(value.taskIds) &&
+    scopeRuns(value.excludedTaskIds)
   );
 }
 
@@ -388,6 +453,15 @@ export function channelPageTasks(tasks: readonly ChannelTask[], messages: readon
   const openRuns = new Set(tasks.flatMap((task) => (finishedChannelTask(task) ? [] : [task.rootTaskId])));
   const linked = linksMessages(messages);
   return tasks.filter((task) => openRuns.has(task.rootTaskId) || linked(task));
+}
+
+export function earlierChannelMessages(current: ChannelPage, page: ChannelPage): ChannelMessage[] {
+  const first = page.messages[0]?.sequence;
+  if (!first || page.olderCursor === null || current.olderCursor === page.olderCursor) return [];
+  const earlier = current.messages.filter((message) => message.sequence < first);
+  if (!earlier.length || (earlier.at(-1)?.sequence ?? 0) + 1 < first) return [];
+  if (page.olderCount !== undefined && page.olderCount < (current.olderCount ?? 0) + earlier.length) return [];
+  return earlier;
 }
 
 export function mergeChannelTasks(
@@ -556,6 +630,14 @@ export function parseChannelCommand(value: unknown): ChannelCommand {
   if (!isDynamicRecord(value) || !isIdentifier(value.operationId) || !isIdentifier(value.channelId))
     throw new Error("Provide a valid channel command.");
   const common = { operationId: value.operationId, channelId: value.channelId };
+  if (value.type === "set-retry" && isChannelRetryRule(value.rule))
+    return { ...common, type: value.type, rule: value.rule };
+  if (
+    (value.type === "retry-now" || value.type === "pause-retry") &&
+    isIdentifier(value.taskId) &&
+    sequence(value.revision)
+  )
+    return { ...common, type: value.type, taskId: value.taskId, revision: value.revision };
   const draft = normalizeChannelDraft(value.draft);
   if (value.type === "save" && isChannelDraft(draft, INPUT_LIMITS.storedChannelInstructions))
     return {

@@ -105,6 +105,10 @@ export const messages = {
   "composer.placeholder.message": "Wiadomość do: {name}",
   "composer.placeholder.messageAgent": "Wiadomość do agenta",
   "composer.placeholder.answer": "Wpisz odpowiedź",
+  "composer.suggestion.key": "Tab",
+  "composer.suggestion.use": "Użyj sugerowanej wiadomości",
+  "composer.suggestion.description":
+    "Sugerowana wiadomość: {text}. Naciśnij Tab, aby jej użyć, lub Esc, aby ją usunąć.",
   "composer.add.label": "Dodaj do promptu",
   "composer.add.files": "Załącz pliki",
   "composer.add.teach": "Naucz zadania",
@@ -203,6 +207,8 @@ export const messages = {
   "composer.compaction.estimated": "Szacowany postęp",
   "composer.context.noAuto": "Ten agent nie kompaktuje swojego kontekstu.",
   "composer.context.lastCompaction": "Ostatnie kompaktowanie: {before} → {after} tokenów",
+  "composer.context.newChatHint":
+    "Nowe zadanie zacznij w nowym czacie. Agent zacznie wtedy od nowa, a nie od podsumowania.",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
   "composer.newChat.action": "Nowy czat",
   "composer.context.compact": "Kompaktuj",

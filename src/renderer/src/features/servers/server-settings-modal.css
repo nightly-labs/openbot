@@ -330,7 +330,7 @@
   }
 
   .server-settings-invite-email-field {
-    max-width: none;
+    width: 100%;
   }
 
   .server-settings-invite-composer > .ui-button,
@@ -634,4 +634,87 @@
   width: 88px;
   text-align: end;
   font-variant-numeric: tabular-nums;
+}
+
+.server-custom-behavior {
+  display: grid;
+}
+
+.settings-modal-card .server-custom-behavior > .ui-switch-field {
+  min-height: calc(var(--openbot-space-8) + var(--openbot-space-4));
+  justify-content: space-between;
+  gap: var(--openbot-space-6);
+  padding: calc(var(--openbot-space-2) + var(--openbot-space-0-5)) var(--openbot-space-4);
+}
+
+.server-custom-behavior-fields {
+  display: grid;
+  gap: var(--openbot-space-4);
+  padding: var(--openbot-space-1) var(--openbot-space-4) var(--openbot-space-4);
+}
+
+.server-custom-behavior-fields > .settings-field {
+  margin: 0;
+}
+
+.server-custom-behavior-fields > .settings-field > span {
+  margin-inline: 0;
+  font-size: var(--openbot-text-sm);
+}
+
+.mcp-grant-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--openbot-space-3);
+}
+
+.mcp-grant-option {
+  display: flex;
+  align-items: center;
+  gap: var(--openbot-space-2);
+  overflow-wrap: anywhere;
+}
+
+.mcp-all-agents {
+  margin-inline-end: var(--openbot-space-4);
+}
+
+.mcp-agent-row {
+  position: relative;
+}
+
+.mcp-agent-row label::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.mcp-agent-row:hover {
+  background: var(--openbot-hover);
+}
+
+.mcp-grant-header-actions {
+  display: flex;
+  gap: var(--openbot-space-2);
+}
+
+.mcp-grant-title {
+  display: flex;
+  align-items: center;
+  gap: var(--openbot-space-2);
+}
+
+.mcp-grant-summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mcp-grant-row > .ui-item-actions {
+  align-self: center;
+}
+
+.mcp-grant-buttons {
+  flex-wrap: wrap;
+  margin-top: var(--openbot-space-2);
 }

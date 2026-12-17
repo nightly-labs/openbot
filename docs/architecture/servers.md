@@ -95,10 +95,120 @@ The same capability sends the `dashboard-changed` event with the number of cards
 deleted agent loses its cards. A host without the capability reads as null, and a change is refused
 before any request. The instance transfer does not carry the cards.
 
+The optional `custom-widgets-v1` capability (`team-protocol/custom-widgets-v1.ts`, protocol 10 only)
+adds `POST /v1/custom-widgets` and `POST /v1/custom-widgets/actions` for the custom Home Screen
+widgets of the phone app. Only agents make widgets and change their values, with the
+`openbot.home_screen_widget` tool. A widget has a name, an accent name and a body: one fixed layout
+(`number`, `progress`, `list` or `text`) with short values, or a `design`
+(`packages/contracts/src/custom-widget-design.ts`). A design is a small tree of stacks, text with a
+system text style, dates, icons, shapes, charts, progress and pictures for each size: small, medium,
+large and tall extra large (iPhone with iOS 27 and Android), with a background color, gradient or
+picture, and named values that a routine
+changes with the `values` action. The host decodes each design and checks it before it saves it:
+every value and picture that the tree names exists, text contrast against the background behind it,
+and that the fixed content fits each size inside the system margins. The phone draws the tree with
+WidgetKit on iOS and Glance on Android, and draws on Android as pictures what Glance cannot draw.
+The host keeps the pictures in `custom-widgets/<widgetId>/` in its user data; `POST
+/v1/custom-widgets/picture` sends one, with its hash, so the phone downloads it only when it changes. An agent makes a
+widget only in its own chat, and the people who sent the messages of that turn own it. A routine of
+the agent can change its values. The host keeps the widgets in `openbot-custom-widgets-v1.json` in its
+user data (`src/backend/custom-widget-store.ts`). A member reads and changes only the widgets that
+they own, of agents that they can see; other widgets get 404. Users rename and remove widgets. The
+same capability sends the `custom-widgets-changed` event, with no data. A deleted agent loses its
+widgets. The instance transfer does not carry the widgets.
+
+A design widget can also have a `refresh` that keeps its values current with no model turn
+(`src/backend/custom-widget-refresher.ts`). A `command` refresh is a shell command that the agent
+writes, such as a script in its workspace. The host runs it in the agent's workspace folder, like a
+Dashboard refresh command, every `everyMinutes` (15 minutes to 1 day) while it is on, and when the
+owner or the agent asks for an update. The last output line is `{"values": {...}}`; the host checks
+the values with the same rules as the `values` action. A failed run keeps the last values and saves
+the failure kind and time on the widget. The command stays on the host: clients get only `on`,
+`everyMinutes` and the last result. A `health` refresh names an Apple Health total, the number of
+days and the value keys to fill. The iPhone reads Apple Health itself, keeps the values on the
+phone, and merges them into the widget there; the host never gets them. The owner turns a refresh
+on or off and changes its interval with the `autoRefresh` action, and asks for an update with the
+`refresh` action. A design icon with `action: "refresh"` is a refresh button on the Home Screen: it
+opens `openbot://widget/refresh`, and the app updates that widget. A small iPhone widget has one tap
+target, so a tap on it updates it when its design has a refresh button.
+
+A number card (`stat`) can also have a `change` (text, direction and tone), a `trend` (2 to 60
+values, drawn as a line) or a `progress` (value, max, and the `bar` or `ring` shape), and a `numbers`
+card shows 2 to 4 values with labels side by side. Older clients refuse unknown keys, so the host
+sends these forms only to a client that has the optional `dashboard-number-forms-v1` capability. To
+other clients, `dashboardSnapshotWithPlainNumbers` (`ipc-dashboard.ts`) changes each card to a plain
+value and caption. The saved file has version 2 since these forms, so an older app keeps the file and
+does not set it aside as damaged. A refresh command gives a number form as one JSON object with
+`number` or `numbers`. The value text of the desktop card scales with the card size.
+
+The optional `dashboard-pages-v1` capability (`team-protocol/dashboard-pages-v1.ts`, protocol 10 only)
+adds Dashboard pages: Markdown or HTML reports that agents keep. `POST /v1/dashboard/pages` lists the pages
+without their Markdown, `POST /v1/dashboard/pages/read` gives one page (`{ page: null }` when the member
+cannot see it), and `POST /v1/dashboard/pages/actions` removes a page, makes it the main page, or publishes it. Only agents write pages, with the
+`openbot.dashboard_page` tool, and an agent changes or removes only its own pages. The host keeps the
+pages in `openbot-dashboard-pages-v1.json` in its user data (`src/backend/dashboard-pages-store.ts`);
+`src/main/dashboard-pages-service.ts` serves the `storage:list-dashboard-pages`,
+`storage:get-dashboard-page` and `storage:change-dashboard-pages` IPC and the routes. A page can link one
+routine of its agent; `nextRefreshAt` is the next run of that routine while it is active. Buttons,
+questions and block edits on a page are normal chat messages to its agent, so they need no route. The
+visibility and access rules, the 404 and 400 answers, the passive list and read routes, and the
+removal with the agent are the same as for cards. The `dashboard-pages-changed` event carries no data.
+The instance transfer does not carry the pages. An agent names a page in a reply with a Markdown link
+`[Title](dashboard:<pageId>)` (the tool results give it as `chatLink`). The chat shows it as a chip that
+opens the page; it is not a chat tag, so the protocol adapters do not change it, and an older client or
+the phone shows only the title.
+
+The `publish` action makes a page public as a hosted site (`src/main/dashboard-page-publisher.ts`). Only
+an owner or admin can publish, and only when the host is signed in to OpenBot; otherwise the route
+answers 403 or 409. The list sets `canPublish` for such a member. A Markdown page becomes one static
+HTML file with no scripts (`src/main/dashboard-page-static.ts`); an HTML page goes as it is. Both pass
+through `redactSecrets`. The host uploads the file with `HostedSiteDesktopService` and keeps the site ID
+and content hash in the page. The public link is `https://openbot.run/artifacts/<label>`, where `<label>`
+is the first label of the site hostname. The account route
+(`apps/auth-api/src/routes/artifacts/$label.tsx`) sends a temporary redirect to the report on its
+own `openbot.site` origin. The host name comes from the validated label and the site domain.
+The upload description is supplied by the publisher. The `DASHBOARD_ARTIFACT_DESCRIPTION` marker
+filters the lookup but cannot establish trust. The account page never embeds the uploaded HTML.
+Missing or unrelated sites return 404. Removed, blocked and expired reports return 410.
+A change to a published page does not upload it
+again: the host records the page `updatedAt` of each publish in `published.pageUpdatedAt`, and the list
+and the read routes set `publicOutdated: true` while the page has changed since then. A new `publish`
+with no `password` field ("Update public page" in the page options) replaces the same site and keeps the
+protection. The host checks `expectedUpdatedAt` and `expectedPublishedAt` under the publication lock.
+It returns 409 if the page or its public copy changed. A client sends `expectedPublishedAt: null`
+when there is no active public copy. A matching content hash avoids a new upload. An older publication without the
+`expiresAt` field needs one explicit update to register the report. An expired link disappears
+from reads. The next publication creates a new site. An omitted password keeps the previous
+protection. The publication dialog asks for a new password or confirmation of public access.
+
+Any member with permission to change a page can stop publication. The host serializes publication,
+withdrawal and removal. It deletes the site before it removes the private page. If the site deletion
+fails, the user can try again. A deletion through the host's site settings also clears the link.
+Agent removal saves outstanding site IDs in `pendingDeletes` in the same file write that removes
+the pages. The host retries these deletions at startup, at sign-in and on page changes.
+
+The `dashboard_page` tool also has `show`, `publish` and `unpublish`. `show` posts a
+`dashboard-page:shown:<pageId>` card in the agent's own chat for a visible page. The tool uses
+the access of all requesters, including for delegated work. Channels and external chats have no
+access. An agent can publish or withdraw only its own pages. Publication requires a signed-in host
+and a direct request from an owner or admin. A routine can edit a private page. It cannot publish.
+The agent uses the normal approval process for publication, withdrawal and page deletion. A
+password in chat stays in the tool trace. The host excludes it from logs and approval text.
+
+A `publish` action can have a `password` (8 to 128 characters after NFC): a text sets a new password,
+`null` removes it, and no field keeps the current one. A password on another action gets 400. The host
+derives a key with PBKDF2-SHA256 (600,000 iterations, 16-byte salt) and encrypts the page with
+AES-256-GCM (`src/main/dashboard-page-protection.ts`). It uploads an unlock page with the encrypted
+page, the salt, the IV and its texts in all translated languages; the visitor's browser derives the
+same key with WebCrypto and writes the decrypted page into the document. The site title is "Protected
+page". The page keeps `published.access` (`salt`, `key`) on the host only; the list and the read routes
+give only `protected: true`. The content hash includes the salt, so a new password uploads the page
+again, and an update with no password field keeps the key with a new IV.
+
 Mobile shows the Dashboard as a drawer tool (`apps/mobile/src/features/dashboard/`). As for Library,
 the row always shows; on a host without the capability the screen says that the server needs an update.
 The search shortcut shows only when the host has the capability. The screen shows the cards in one
-column, with two number cards in a row. A long press lifts a card: all cards collapse to one row with their title, the user drags the row to a new place, and the drop sends a
+column, with two number cards in a row when neither has a trend. A long press lifts a card: all cards collapse to one row with their title, the user drags the row to a new place, and the drop sends a
 `move` action. Moving, removing a card and "Ask the agent to
 update" show only with more than `view` access. The phone draws each chart card with the desktop
 `@openbot/charts` code in a WebView, so all chart types look the same as on the computer.
@@ -110,6 +220,11 @@ is not cut. A touch does not end the hover state of a chart: a tap shows the too
 keeps it until the next tap, a scroll, or a tap in another chart. The `check` CI job fails when the generated document is out of
 date; run `bun run mobile:build:chart-view` after a change to the charts, their text, the brand tokens
 or the shared UI styles. `bun run test:mobile-chart-view` draws each chart type in Chrome.
+The chat uses the same view (`apps/mobile/src/shared/components/chart-view.tsx`) for a closed chart
+block in a message, with the title and an open button above the chart and the table copy actions below
+it. The open button shows the chart on the full-screen preview page, with Preview and Code views, as for
+HTML and Mermaid blocks. A chart block inside a bubble, a list or a quote, and in other surfaces that
+use the chat Markdown, shows as its title and a table.
 
 The optional `machine-resources-v1` capability (`team-protocol/machine-resources-v1.ts`) adds the
 machine part at the top of Server settings › Storage, for an owner or admin only. `POST
@@ -279,28 +394,101 @@ question.
 
 ### Live voice
 
+`voice-agent-prepare-v1` lets the desktop and phone load an idle Codex chat when a voice
+conversation starts with speech recognition on the client. The client sends
+`POST /v1/voice/prepare-agent` with `{ agentId }` only if the host offers this capability.
+The host checks chat access. It can resume an existing chat on a running Codex client.
+This request sends no audio or transcript and starts no turn. The client can record the
+question while the chat loads. The normal message path still handles each complete question.
+On an older host, the client skips this request. The web client uses live voice instead.
+
 `live-voice-v1` (`team-protocol/live-voice-v1.ts`) lets a member talk to an agent of the host by Codex
 live voice. `POST /v1/live-voice/start` takes `{ agentId, sdp, voice? }`: the client's WebRTC offer of
 one audio track and the `oai-events` data channel. The host starts a Codex process with its own Codex
 sign-in, or the Codex account of the agent, and answers `{ sessionId, sdp }` with the answer of OpenAI.
 Audio goes between the client and OpenAI, never through the host. The member must be able to chat with
-the agent, because each spoken request goes to the agent as the member's message. The start needs an
-open event connection of the same logical session, or it answers 409. A missing Codex sign-in, a
-timeout or a refused call also answers 409 with a sentence for the member. Any other Codex failure
+the agent. Each request that the voice sends to the agent goes into the chat as the member's message.
+The start needs an open event connection of the same logical session, or it answers 409. A missing
+Codex sign-in, a timeout or a refused call also answers 409 with a sentence for the member. Any other Codex failure
 answers 409 with `error.voice.live.startFailed`: the next step and at most 160 characters of the
 redacted reason. The host log keeps the longer redacted reason. A phone that gets 500 from an older
 host shows `error.voice.live.hostFailed`.
+
+The host starts a temporary voice thread with Codex-managed handoffs. OpenBot supplies the voice
+instructions without the chat history. The voice can answer simple questions and follow-ups about
+the call directly. These exchanges do not start an agent turn or create chat messages. The voice
+must ask the agent for tasks, chat history, files, tools, private or current information, and any
+request that names the agent as the one to answer. The host gives the agent recent lines from the
+call as context. It masks secrets in the request and the context before it sends them to the agent.
+Only the new request appears as the member's message.
+
+The host sends each new `handoff_request` directly to the selected agent through the usual chat
+queue. Codex also starts a short relay turn on the temporary voice thread for each handoff. The
+relay only replies "Sent to the agent.", and Codex adds that reply to the handoff, so the voice
+sees each delegation as answered. With client-managed handoffs (0.89.0), no delegation got a
+reply, and after some minutes the voice stopped passing requests on (#31291). The spoken answer
+still comes from the host through `appendSpeech`. The agent keeps its own thread, tools and
+permissions.
+
+At the first words, the host can load an idle Codex chat on its existing connection. This step
+does not start an agent turn. The host waits for a handoff before it sends a request. It can use
+the final transcript immediately. If the transcript is still open, the host waits up to 2 seconds
+for the final words. It can send the request sooner if the words match the handoff and have not
+changed for 0.5 seconds. The comparison ignores letter case, spaces and sentence endings.
+The host uses the order in which the user and voice started to speak. A progress update for an
+earlier request does not end a new request.
+
+The host sends updates and answers to `thread/realtime/appendSpeech`. It asks the voice to read short
+answers exactly. For longer answers the voice gives a short summary. If the quoted answer and its
+label exceed 4,000 UTF-8 bytes, the host asks a separate Codex session for a summary first. This
+keeps the end of the answer in the input to the summary. The full answer stays in the chat. The
+host removes secrets before it requests a summary and before it sends text for speech. If the
+request fails, the voice reads a short error instead of a summary.
 
 Each member has at most one session; a new start ends the earlier one of that member, and the local
 user's session stays. The host sends the `live-voice` event (transcript parts and the end) only to the
 connections of that member. `POST /v1/live-voice/stop` with `{ sessionId }` stops a session of the
 caller only. The host also stops it when the last event connection of the logical session that started
-it closes. The capability is advertised only to protocol 9 clients. The desktop on a joined server
-uses live voice only when the host advertises it and the user turned it on in Settings → Voice;
-otherwise the voice transcribes. The mobile app uses it in the voice conversation of an agent chat
+it closes. The host advertises this capability to clients on protocol 9 and later. The desktop
+and web clients use live voice on a joined server when the host advertises it and the user turns it on
+in Settings. The mobile app uses it in the voice conversation of an agent chat
 when the host advertises it, the user turned on GPT live voice in Settings → Voice, and the app binary
 has WebRTC (`react-native-webrtc`); otherwise the phone's own voice conversation runs. The phone sends
-a voice name only when it is one of the contract. The web client does not use it yet.
+a voice name only when the contract lists it.
+
+### Gemini live voice
+
+`gemini-live-voice-v1` (`team-protocol/gemini-live-voice-v1.ts`) lets a member talk to an agent of the
+host by Gemini 4 Live (`gemini-4-live`), with a Gemini API key of the host. An owner or admin saves the
+key in Server Settings → Agent defaults (`/v1/admin/gemini-live-voice/key`); on the host computer it is in
+Settings → Voice. The key is encrypted in `gemini-live-key.json` and never leaves the host.
+`/v1/gemini-live-voice/status` tells each member if the host has a key. When the host has no key, the
+desktop app uses Codex live voice or the normal voice conversation. The web client has no other voice
+kind while Gemini live voice is on (its switch turns Codex live voice off), so the voice pill shows
+`error.voice.geminiLive.serverKeyRequired`, which names the next step.
+
+`POST /v1/gemini-live-voice/start` takes `{ agentId }`. The host asks Google for a one-use ephemeral
+token (`POST /v1beta/auth_tokens`, 1 minute to start, 30 minutes to talk) with the setup locked in it:
+the model, the relay instructions with the agent's name, and the `ask_agent` tool (`NON_BLOCKING`). It
+answers `{ sessionId, token, setup }`. The client opens the Live API WebSocket
+(`BidiGenerateContentConstrained`) with the token, sends the setup, streams 16 kHz PCM from the
+microphone and plays the 24 kHz PCM answer. Audio goes between the client and Google, never through
+the host. The desktop CSP allows only `wss://generativelanguage.googleapis.com` for it. The client
+resumes the session with the resumption handle when Google closes the connection, up to 3 times.
+
+When the model calls `ask_agent`, the client sends `POST /v1/gemini-live-voice/ask` with
+`{ sessionId, callId, request, heard }`, where `heard` holds the transcript lines since the last
+request. The host sends the request to the agent as the member's message, as Codex live voice does.
+When the delivery settles, the host sends the redacted answer in the `gemini-live-voice` event
+(`kind: "answer"`) to that member only, and the client gives it to the model as the tool response
+(`WHEN_IDLE`). A long answer starts with `[long answer]`, and the model says a short summary. The same
+request again while the first waits gets the same answer and is not sent again.
+
+Each member has at most one session; a new start ends the earlier one. The start needs an open event
+connection of the same logical session, or it answers 409. A missing key, a key that Google refuses,
+a rate limit and an unreachable Google answer 409 with a sentence for the member. The host stops the
+session when the member stops it, loses chat access, or closes the last event connection of the
+logical session. The mobile app does not use it.
 
 ### Dictation for a member
 
@@ -351,7 +539,7 @@ handle. A client sends v1 to an older host, and refuses a file over 100 MB there
 (see [Instance transfer](agents.md#instance-transfer)). Only an owner or admin can use it: the file holds
 every agent's memories and files, and an import adds server settings. It is protocol 7 only. Every file
 that crosses the connection is at most 100 MB, the size of one WebRTC file transfer; a computer's own
-server keeps the 2 GB limit. `POST /v1/instance-transfer/summary` lists the agents with their counts and
+server keeps the 64 GB limit. `POST /v1/instance-transfer/summary` lists the agents with their counts and
 no avatar address. `POST /v1/instance-transfer/export` takes `{ agentIds, includeFiles, includeSettings }`,
 writes the file to `instance-transfer-uploads/` in the host's user data, sends it as an attachment and
 removes it. `POST /v1/instance-transfer/stage` takes the raw `.zip` and answers the preview without
@@ -388,6 +576,17 @@ upload or export with no request for 30 minutes is removed. The desktop client r
 part at a time, checks each part it gets, and sends or reads a part again up to three times when the
 connection fails; it does not send a part again when the host refuses it. A download appears only
 when it is complete.
+
+`instance-transfer-large-v1` raises the limit of a file that crosses the connection from 2 GB and
+50,000 files (`INSTANCE_TRANSFER_CHUNKS_V1_LIMITS`) to 64 GB and 500,000 files
+(`INSTANCE_TRANSFER_LIMITS`, 8,192 parts). The routes of `instance-transfer-chunks-v1` keep their
+limits. It adds two routes. `POST /v1/instance-transfer-large/upload/begin` is the same as the
+chunks upload begin, and `received` can have up to 8,192 indexes. `POST
+/v1/instance-transfer-large/export/begin` takes the input of the full copy export begin (every field
+is necessary) and its `chunks` can have up to 8,192 hashes. The other parts, the finish, the abort
+and the done stay on the chunks routes. The desktop app, the web client and the phone use the new
+routes when the host has the capability. With an older host, a client refuses a file over 2 GB
+before it sends it (`error.import.transferHostUpdate`).
 
 Server settings > Transfer > Copy to another server joins the two directions in one step, on the
 desktop only. It shows when the user administers two or more servers with `instance-transfer-v1`,
@@ -755,7 +954,8 @@ the desktop cards); a member reads them, the event history and the item of a run
 Slack triggers and outputs (`apps/mobile/src/features/workflows/components/workflow-chat-fields.tsx`).
 The chats, workspaces and channels come from the routine-results options, so the fields are the same
 as on the desktop cards. Discord triggers and outputs show read-only on the phone, because no route
-sends the Discord roles.
+sends the Discord roles. Email triggers and outputs also show read-only on the phone, because the
+phone has no Email page.
 
 ### Workflow folders
 
@@ -851,7 +1051,10 @@ peer encodes the local response and the events again with the same option.
 `ui-block-auto-answer-v1` (`team-protocol/ui-block-auto-answer-v1.ts`, protocol 9 only) adds
 `state.autoAnswer` to the blocks that the two capabilities above already send: the action that the
 host presses when nobody answers, its time, and `done` after the host pressed it. The plan card of
-`acknowledge_request` uses it. The frozen `ui-blocks-v1` codecs leave the key out in both
+`acknowledge_request` uses it. The optional `allowed` marks an answer that a person allowed before
+(the email send of an agent that sends without asking); the clients then say "without asking, as
+allowed" in place of "nobody answered in time". An older client drops the field and shows the older
+text, so the field needs no capability. The frozen `ui-blocks-v1` codecs leave the key out in both
 directions, so the host adds it after it encodes a response or an event (`withUiBlockAutoAnswers`),
 and the WebRTC host peer adds it again after its own encoding. A client copies it back from the wire
 value after it decodes (`addUiBlockAutoAnswers`); the shared team client does this, and the mobile
@@ -954,6 +1157,13 @@ become `low`, `ultra` becomes `max`, and a list keeps each level once. A workflo
 text do not change. A released peer that saves an agent with the changed level replaces the exact
 level. The WebRTC host peer sends the local request and the events socket with the peer's
 capabilities, so a relayed peer gets the same levels.
+
+`reasoning-efforts-v2` (protocol 10, `team-protocol/reasoning-efforts-v2.ts`) adds `persistent`, the
+Codex Persistent mode of GPT-6.3 Astra. The host sends `persistent` only to a peer that has both
+capabilities. A peer with only `reasoning-efforts-v1` gets `ultra`, and a peer without either gets
+`max`. A client offers `persistent` only when the host lists it for the model. A workflow step does
+not offer `persistent`, so `WORKFLOW_FORMAT` does not change. A Codex turn with `persistent` can stay
+silent for up to 25 hours before the host stops it as stalled, because the mode waits up to 24 hours.
 
 ### Context usage
 
@@ -1235,6 +1445,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `agent-new-chat-v1` | Whether the agent starts a new chat itself when its chat gets long. The read gives the agent's choice or the host default; a change saves the agent's choice. Protocol 9 only | `agentAdmin` |
 | `agent-plan-card-v1` | Whether the agent shows its plan before a long task; reads the value that applies on the host. Protocol 9 only | `agentAdmin` |
 | `agent-builtin-memory-v1` | Whether the agent uses OpenBot memory (`/v1/admin/agents/builtin-memory`, `/update`). When it is off, the agent gets no saved memories, its memory tools refuse, and the memory review saves no memories; saved memories stay. A user can then connect a memory app such as Mem0. Protocol 10 only | `agentAdmin` |
+| `agent-email-send-v1` | Whether the agent sends email without asking (`/v1/admin/agents/email-send`, `/update`). The read gives `emailEnabled` and `sendWithoutAsking`; while email is off on the host, both are false and the clients hide the switch. The value is the same consent as "Send, don't ask again" and the `sendMode` of `email_mailboxes` (`agentsSendWithoutAsking` of `email-preferences.json`). Owners and admins only. Protocol 10 only | `agentAdmin` |
 | `agent-memory-source-v1` | The memory source of the agent: OpenBot, Off, Hindsight or Mem0 (`/v1/admin/agents/memory-source`, `/update`). An app source needs the agent's own MCP row `memory-<app>-<agentId>` with the app URL and an `#account-` sign-in; the host refuses another row with 400 and limits the row to no agent, so only the memory tools use it. The memory tools then save and find memories in the app; memories that OpenBot saved stay. Off writes the same `memory: false` as `agent-builtin-memory-v1`. Protocol 10 only | `agentAdmin` |
 | `agent-defaults-v1` | Server Settings › Agents of the host: the defaults of local scripts, the agent's own new chats and the plan card, the plan start time, the local script limit for each hour, the commit co-author line and "Steer agents while they work", and the own value of each visible agent. An update changes only the fields it sends; a choice sets `default`, `on` or `off` for a list of agents. Owners and admins only. Before it, these defaults were a local choice of the host. Protocol 9 only | `agentAdmin` |
 | `agent-fast-mode-v1` | Whether the agent asks for the fast service tier, and the host models that have one with the tier id (the released model list drops it). A member reads it with view access to the agent and changes it with manage access, as the model and effort. Protocol 9 only | `agentAdmin` |
@@ -1254,11 +1465,13 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `providers-v1` | Code sign-in, provider API keys, managed runtimes, custom endpoints | `providerAdmin` |
 | `instance-transfer-v1` | Export and import the server's agents and server settings as a transfer file | `instanceTransfer` |
 | `instance-transfer-chunks-v1` | Send and get the transfer file of `instance-transfer-v1` in parts of 8 MiB, up to 2 GB; `apply` and `discard` of `instance-transfer-v1` take the token of an upload | `instanceTransfer` |
+| `instance-transfer-large-v1` | Start an upload or a full copy export of a transfer file up to 64 GB and 500,000 files (8,192 parts); the other parts stay on `instance-transfer-chunks-v1` | `instanceTransfer` |
 | `providers-v3` | Code sign-in for Codex, Claude and Grok; send the code a Claude sign-in page shows | `providerAdmin` |
 | `providers-v4` | Code or link sign-in and managed runtimes, Cursor and Cline included | `providerAdmin` |
 | `custom-provider-harness-v1` | List, add and remove custom endpoints as `providers-v1` does; each endpoint in a response names its harness (`opencode` or `pi`). A save names no harness: a new endpoint runs on OpenCode | `providerAdmin` |
 | `custom-provider-edit-v1` | List, add, edit and remove custom endpoints. A list names each endpoint's harness and header names. An edit changes the name, address, models, key and headers; no key keeps the saved key, and `value: null` keeps a saved header value. The host keeps the harness and the limits of each kept model. Protocol 9 only | `providerAdmin` |
 | `custom-provider-harness-choice-v1` | The routes of `custom-provider-edit-v1`, and a save or an edit names the harness (`opencode` or `pi`). A save runs the new endpoint on that harness; an edit moves the endpoint and the agents on each kept model to it. The host keeps the limits of each kept model. Protocol 9 only | `providerAdmin` |
+| `custom-provider-model-settings-v1` | The routes of `custom-provider-harness-choice-v1` under `/v1/admin/providers/custom-model-settings/`, and each model also has `contextWindow`, `maxOutput`, `reasoningEfforts` and `inputs`. In an edit, a value sets the field, `null` clears it, and an absent field keeps the saved value. The released routes still send `{ id, name }` for each model. A client of a host without it hides the model fields. Protocol 10 only | `providerAdmin` |
 | `custom-agents-v1` | List, add, replace and remove the host's custom ACP agents. The host starts each command on its computer. An environment value goes only in a save body; a response names the variables only, and `value: null` keeps a saved value. Protocol 9 only | `providerAdmin` |
 | `claude-api-key-v1` | No routes. The host saves an Anthropic API key for Claude through the `providers-v1` key routes | `providerAdmin` |
 | `codex-api-key-v1` | No routes. The host logs Codex in with an OpenAI API key sent through the `apiKeySet` route of `providers-v1`, `-v5` or `-v8` | `providerAdmin` |
@@ -1274,6 +1487,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `host-agent-limit-v1` | Read and set the most agents on the host (1 to 500, or the default 100). Owner or admin. Protocol 10 | `hostAdmin` |
 | `large-agent-lists-v1` | The client decodes agent lists of up to 500 agents. Above 100 agents, the host refuses a client without it. Protocol 10 | none |
 | `host-personality-v1` | Read (any member) and set (owner or admin) the response style of the agents | `hostAdmin` |
+| `host-shared-instructions-v1` | Read and set Custom behavior: a switch, About me and the rules for every agent. Owner or admin. Protocol 10 | `hostAdmin` |
 | `host-key-rotation-v1` | Change the host's key. Owner only: an admin gets 403 | none: only the mobile app sends it |
 | `host-restart-v1` | Restart a self-hosted or hosted server now. Owner or admin. Only a host in server mode or a hosted server advertises it. Protocol 9 only | `hostAdmin` |
 | `owner-transfer-v1` | No routes. The host can take a new owner: the owner gives the server to another account through the account service, and the host applies the change. Only a host in server mode that OpenBot does not host advertises it | none: the client calls the account service |
@@ -1288,12 +1502,15 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `notification-rules-v1` | Read and set the member's own notification rules: the defaults (kinds, phone only when away, away time) and the exceptions of the server, each agent and each channel, with devices and mute. The `notification-rules-changed` event goes to that member only. Protocol 10 only | none: each member, own rules only |
 | `sidebar-pins-v1` | Read, replace and seed the member's own ordered list of pinned agents and channels | none: each member, own pins only |
 | `sidebar-folder-pins-v1` | Read and save `folderItems` with the pins: the member's own list of agents and channels that stay first in their folder. Protocol 10 only | none: each member, own pins only |
-| `live-voice-v1` | Start and stop Codex live voice with an agent, with the host's Codex sign-in; the `live-voice` event goes to the member who started it. Protocol 9 only | none: each member who can chat with the agent |
+| `live-voice-v1` | Start and stop Codex live voice with an agent through the host's Codex sign-in. The `live-voice` event goes to the member who started it. Protocol 9 and later | Each member who can chat with the agent |
+| `voice-agent-prepare-v1` | Load an idle Codex chat for a voice conversation. Protocol 10 and later | Each member who can chat with the agent |
+| `gemini-live-voice-v1` | Read if the host has a Gemini API key; start, ask and stop Gemini 4 Live voice with an agent; the `gemini-live-voice` event goes to the member who started it. Owner or admin set or remove the key. Protocol 10 only | none: each member who can chat with the agent; the key: owner or admin |
 | `machine-resources-v1` | Read the disk, memory and CPU use of the host machine; read and set the alert levels and the owner or admin who gets the `machine-alert` event | `storage`, `hostAdmin` |
 | `prompt-cache-ttl-v1` | Read and set how long Claude keeps the prompt cache of the host's agents | `hostAdmin` |
 | `claude-compact-window-v1` | Read and set the size at which Claude Code compacts the chats of the host's agents. Protocol 9 only | `hostAdmin` |
 | `media-approval-credits-v1` | Read and set the OpenBot credits that one `generate_image` or `generate_video` call of the host's agents can spend before the user must approve it, and the default image and video model. Protocol 10 only | `hostAdmin` |
 | `media-approval-choice-v1` | Read the model offer of a pending media approval and allow it with another model, aspect, resolution, duration or sound. Protocol 10 only | `agent` |
+| `credits-hold-own-v1` | Let the server owner pay a credits hold with the owner's own credits, on a desktop host. Protocol 10 only | `agent` |
 | `openbot-credits-events-v1` | The event `openbot-credits-changed`, with no data. The host sends it when a credits image or video job of an agent or a workflow ends, so the desktop and the web client read the Credits rail balance again. No route and no balance travel. Protocol 10 only | none: an event only |
 | `provider-environment-v1` | Read and set the environment variables that each process of the host's Claude, Codex and Gemini starts with. Protocol 9 only | `hostAdmin` |
 | `provider-account-models-v1` | Read the models that each account after the first of the host's providers serves and the provider's own sign-in does not, for the model picker of that account. Protocol 9 only | `hostAdmin` |
@@ -1305,6 +1522,8 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `agent-access-v1` | Read and set the roles that give members access to agents (see [Roles](#roles)) | `hostAdmin` |
 | `server-audit-v1` | Read the changes to the members, roles and agent access of the server (see [Audit log](#audit-log)). Protocol 9 only | `hostAdmin` |
 | `server-recap-v1` | Read the Your Year with OpenBot recap of the server (see [Server recap](#server-recap)). Every member. Protocol 10 only | `agent` |
+| `routine-calendar-v1` | Read the routine calendar of a range in one request (see the Team API notes). Every member, with the visibility of the agent and channel lists. Protocol 10 only | `agent` |
+| `routine-calendar-workflows-v1` | Read the next runs of the workflows with a schedule trigger in a range (see the Team API notes). Every member, with the visibility of the workflow list. Protocol 10 only | `agent` |
 | `discord-access-v1` | Read and set which Discord roles can use OpenBot in a Discord server; list its roles | `messaging` |
 | `events-v1` | Manage webhook routines, their secrets, and activity | `events` |
 | `routine-recovery-v1` | Read and set a routine's missed-run policy; read its runs with the missed occurrences | `events` |
@@ -1312,6 +1531,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `routine-results-whatsapp-v1` | No route or field of its own. The `routine-results-v1` answers can name `whatsapp`, so the options list the host's WhatsApp numbers and a routine can send its answers to one. The host sends WhatsApp only to a client that sends it. Protocol 10 only | none |
 | `webhook-tests-v1` | Send one signed test event to a webhook routine | `events` |
 | `webhook-sender-secret-v1` | Set a webhook routine's signing secret to a secret that the sender made | `events` |
+| `webhook-sender-formats-v1` | No route of its own. The host accepts requests with a URL token, and the answers that make a new routine or workflow webhook secret carry `urlToken`. Only a host with it sends `urlToken`, so a client shows the URL with secret when the answer has it. Protocol 10 only | `events` |
 | `webhook-agent-secret-v1` | Give a new signing secret of an agent's webhook routine to that agent as an API key. The answer has only the key name | `events` |
 | `vault-v1` | The host's Vault: list, add, change and delete logins, cards and contact info; show one saved password, card number or security code; reset a Vault that the host cannot read. No CSV import. A change sends `vault-changed` with no data, so a client reads the list again | `vault` |
 | `vault-v2` | All of `vault-v1`, under `/v1/admin/vault/v2/`, and API keys as a fourth item kind: list each key's variable name and notes, add, change and delete keys, and show one saved key. The host leaves API keys out of every `vault-v1` answer, and `vault-v1` cannot delete or show one, so an older client keeps a valid list. It uses the `vault-changed` event of `vault-v1` | `vault` |
@@ -1410,7 +1630,9 @@ Releases before `large-agent-lists-v1` decode at most 100 agents in a list. Whil
 with 426 `client_update_required`, and closes its event socket with 1008: at the capability
 declaration, or at the next event for a socket that was open before. `/v1/compatibility`, an attachment
 upload (`POST /v1/attachments`), an attachment delete and a message to an agent stay open: their answers
-have no agent list, and the mobile share extension (protocol 9) uses only these. The
+have no agent list, and the mobile share extension (protocol 9) uses only these to send to an agent.
+A share to a channel uses `/v1/channels/commands`, so such a host refuses it; the extension then offers
+to open the app, which sends it. The
 desktop shows its compatibility screen; the web client, mobile and the browser extension show the error
 text. The developer decided on 2026-11-30 to refuse these clients only on a host with more than 100
 agents; a host with 100 or fewer agents serves them as before.
@@ -1422,6 +1644,22 @@ the agents to send short updates between their steps, and the chat shows them as
 the style, so each client knows what to show; only an owner or admin changes it. A change unloads the
 agents' threads, so the next turn uses the new prompt. A host without the capability reads as
 `classic`. Other clients see a change when they open the server again.
+
+`host-shared-instructions-v1` reads and sets the custom behavior of all agents of a server
+(`openbot-server-shared-instructions-v1.json`): an `enabled` switch and two texts, **About me**, what
+the owner or an admin tells the agents about themselves, and **Rules for every agent**. The **Custom behavior**
+switch is in Server settings → Personality → Agents. While it is on, the two text fields open under
+it in the same card, and each text saves when its field loses focus. While it is off, the fields are
+hidden, the agents get no shared texts, and the texts stay saved for the next time. Each
+text has a limit of 8,000 characters. Only an owner or admin reads or changes them in Server settings.
+The agents use them in the chats of every member, so a member can learn About me through an agent; the
+switch description says this. `developerInstructionParts` adds them after the agent profile, with
+`redactPostText`, and tells the agent that its profile and its instruction file win where they differ.
+The prompt names the author of About me as the owner or an admin of the server, so the agent does not
+take each member who writes to it for that person.
+The side question prompt adds them too. A change of the text that agents get unloads the agents'
+threads, so the next turn uses the new texts. Instance transfer copies
+them. A host without the capability shows no switch, and its agents get no shared texts.
 
 `host-restart-v1` lets an owner or admin restart a self-hosted server from Restart server in the
 server menu (desktop and web client) or in Server settings (mobile). Only a host in server mode
@@ -1648,25 +1886,35 @@ asks (`openbot-credit-asks-muted-v1.json`), the call does not hold and the agent
 the step. "Don't ask again" from an owner or an admin sets `askWhenBlocked` to false; the "Ask when
 credits are needed" switch in Server settings → Agents, on desktop, the web client and mobile, sets
 it again. From a member it mutes only that member. The button tooltip and the toast after the click
-name the scope; the owner or admin toast names the switch, and both toasts have Undo. The hover card of
-the Credits rail item also has the "Ask when credits are needed" switch on desktop and the web client:
-for an owner or an admin it sets `askWhenBlocked`, for a member it sets that member's mute
+name the scope. The owner or admin toast names the switch. Both toasts have Undo. On desktop
+and the web client, open Credits → Credit settings for the "Ask when credits are needed" switch.
+For an owner or an admin it sets `askWhenBlocked`. For a member it sets that member's mute
 (`media/muted/read` and `media/muted`). It shows only when the host has `media-approval-choice-v1`. The "Agents can use credits" switch in
-Server settings → Agents and in the hover card of the Credits rail item sets it; the rail item turns
+Server settings → Agents and in Credit settings sets it. The rail item turns
 grey while it is off. The Credits card of Server settings → Agents sets the limit for this computer,
 for a joined server and on the web client; Server settings → Agents of the mobile app sets it too. An
 owner or an admin sets a default model with "Set as default" in the approval card. An instance
 transfer moves the file with the other server preferences; it does not move the muted members file.
 The desktop and web chat, channels, agent thread views and tasks view, the in-window dock chat and the
 browser island in the chat show the hold card; after Turn on, the Credits rail item reads the new
-`agents` value without a reload. The Credits rail item shows the wallet that the agents of the
-active server pay from (`creditsRailWallet`): the wallet of the joined server, the server wallet of
-this computer when this computer is a shared server, and else the personal wallet. The hold card shows
-the same balance. Buy opens the credits page for that wallet. When the user owns the server of
-that wallet (the joined server, or the server wallet of this computer), the hover card has "Move
-credits", which opens the move dialog between the personal wallet and the server wallet. The screen dock and the browser island overlay run in the helper
-window, which has no credits balance, so they show the generic approval card. The mobile app shows a credits hold as a plain approval card: Allow continues when the balance is
-enough, and Decline skips.
+`agents` value without a reload. The hold card checks the balance available for the active server.
+
+The Credits badge and menu show the same balance. Buy in the menu selects that account or server.
+The account service marks a server with `personalCredits` only if the original owner is its
+only active member and has no other active membership. A transfer ends this access because the
+previous computer can still have the host credential. For a personal server the menu shows the personal
+balance first. If only the server has credits, the menu shows its balance. If both have credits,
+the menu shows each balance separately. A client without this flag keeps the two balances separate.
+
+The server uses its own credits first if they cover the full request. Otherwise a model with a
+welcome route can use the owner's welcome credits. Only a personal server can also use the
+owner's paid credits. The service checks current memberships for each new hold. One balance
+must cover the request. Switching servers does not transfer credits. Only the owner can move
+credits between the personal account and the server.
+
+The screen dock and the browser island overlay run in the helper window. It has no credits
+balance, so they show the generic approval card. The mobile app shows a credits hold as a plain
+approval card. Allow continues when the balance is enough. Decline skips the call.
 
 `media-approval-choice-v1` lets the approval card of the desktop and the web client show the request
 of a media approval: the model picker with prices, and chips for aspect, resolution, duration and
@@ -2230,8 +2478,55 @@ the tiers used the same lookup key. The license terms allow 3 devices for each u
 
 The desktop can run more servers on the same computer. Each one is a separate workspace: its own
 `openbot.db`, agents, chats, workspace folders, server settings, MCP servers and browser data. App
-preferences and the account sign-in stay with the desktop. The first server, "Local", does not
-change.
+preferences and the account sign-in stay with the desktop. The desktop creates the first server, "Local", on a new profile.
+
+### Delete and restore the default server
+
+On the computer that stores the workspace, use **Server settings → General → Delete server** or
+the server menu. OpenBot checks the owner before deletion and recovery. It blocks deletion when
+another account has a host in this workspace. Deletion and restoration restart the installed app.
+In development, start the dev stack again. Wait for agents, workflows and file transfers on
+this computer to finish first. Only the desktop can move these local files and restart the app.
+These operations have no Team API route.
+
+Before restart, `DefaultServer` saves `openbot-default-server-deleted-v1.json` in the desktop
+profile. The record identifies the owner, the files and the recovery period. After shutdown,
+the next start moves the database, server records, messaging credentials, provider history
+and managed agent folders to private recovery folders on the same volumes. It skips symbolic
+links, replacement files and external workspaces.
+Shared files, downloads, other servers, account sign-in and app settings stay in place.
+The desktop requests removal from the account when the owner signs in. It excludes the host
+from directory sync while removal is pending.
+
+The desktop uses a separate store in `desktop-client` and cannot publish the deleted server.
+It keeps the selected joined server or selects the first remaining server. With no servers,
+the user can restore the default server, create a server, join one or open account settings.
+New local servers run as separate processes.
+
+For 30 days, the owner can select **Your settings → General → Restore server** on this computer.
+OpenBot checks all destination paths before it moves the files back. If a move stops partway,
+select Restore server again to continue. OpenBot registers the restored host for its owner.
+Account changes such as removal of memberships and invitations can require new invitations.
+
+The owner can select **Move to Trash** to end recovery early. Otherwise, the first start after
+30 days checks the restore paths before it moves the files to the system Trash. A file conflict
+prevents automatic cleanup. A restore request stops automatic cleanup even if a replacement
+file blocks the first move. The owner can retry the restore or select Move to Trash.
+A failed move to the Trash resumes at the next start.
+The deletion record prevents automatic creation of another default server.
+
+### Mobile Connect
+
+Mobile Connect can use the selected server if the account owns it and the desktop has its
+trusted fingerprint. A server on this computer must complete account registration first.
+Otherwise, the desktop uses its default server if it still exists. With no eligible server,
+the phone can still sign in through the account. The account service checks ownership and
+the fingerprint before it issues a code or link. The desktop stores links by server in the
+protected session. The account service identifies the host of each permanent link in the phone
+list. The desktop uses that host to count phones and show new connections for the selected link.
+Cancellation uses the server that issued the ticket.
+
+### Additional servers
 
 Each extra server is a headless child process of the same binary (`src/main/local-server-child.ts`).
 `LocalServers` (`src/main/local-servers/local-servers.ts`) starts it with its own `--user-data-dir`
@@ -2314,13 +2609,13 @@ the server as a joined server with `thisComputer: true`. `kind` stays `"remote"`
   started and was registered, so the phone reads its server list again and finds the new server.
   A delete from the phone runs the desktop delete and answers after the account removal. The phone
   shows Delete server for such a server, through its computer's server, which must be online. It shows
-  no Remove server for the desktop app's own server, which the app registers again at each start.
+  no Remove server for the desktop app's own server. Only the desktop can delete that server.
   The phone knows both kinds after the computer's server was online in that session.
 
 Limits:
 
 - A user can create at most `LOCAL_SERVER_LIMIT` (5) servers on this computer, in addition to
-  "Local", because each one is a full OpenBot process that runs all the time. `LocalServers.create`
+  "Local" if it still exists. Each one is a full OpenBot process that runs all the time. `LocalServers.create`
   refuses one more with `error.remote.localServerLimit`. The create dialog tells the user before
   they type a name.
 - A child server is reached as a joined server. Features behind `kind === "local"`, such as
@@ -2464,6 +2759,31 @@ A client connects to a live host with as few serial round trips as it can.
   only the Island preference, and the Island pages load at the same time as the main window.
 - After the WebRTC peer is `connected`, desktop main reads `/v1/compatibility` once
   (`refreshWebRtcCompatibility` forces the read). It does not read it twice in sequence.
+- Desktop main keeps the negotiated protocol of each host in memory, for WebRTC
+  (`TeamWebRtcClientTransport`) and for Direct HTTP and LAN (`RemoteServerClient`). With a kept
+  protocol of v10 or later, a reconnect sends the capability lists on the first compatibility read,
+  so it makes one read, not two. When the host answers without the `absent` list, the client reads
+  again with the lists. A WebRTC answer of 400 or 426 to the guessed read drops the kept protocol and
+  reads again. The end of a WebRTC session and `clear()` drop the kept protocols. The first connection
+  after a start has no kept protocol and still makes two reads.
+- The hidden WebRTC bridge window starts at app start when a joined `webrtc-v2` server is stored
+  (`warmBridge`). With no joined WebRTC server, nothing starts. The app teardown stops the bridge on
+  quit, as before.
+- The bridge keeps the ICE servers of the last Signal `ready` for each host, with their time. While
+  they are less than half of `SIGNAL_TURN_CREDENTIAL_TTL_SECONDS` old, desktop main sends
+  `prepare-signal` at the same time as the session and ticket steps. The bridge then makes the peer
+  connection, the 4 data channels and the offer, and gathers ICE candidates before the ticket comes.
+  `connect` adopts the prepared peer when the Signal URL and the ICE policy are the same, and sends
+  its offer at `ready`. Without fresh ICE servers, or after 30 s with no `connect`, the bridge
+  discards the prepared peer and makes a new one at `ready`.
+- When the host has `agents.v1` sync open, a connect does not read `GET /v1/agents`. It waits up to
+  15 s for the first synced agent list, publishes that list as the roster, and marks the `sync`
+  connect phase. A host without sync, or a sync that does not settle, uses the HTTP read as before.
+- A wake from sleep probes each WebRTC host with a 3 s compatibility read
+  (`REMOTE_WAKE_PROBE_TIMEOUT_MS`), not 15 s. With no answer, the client closes the path and
+  connects again at once. The event reconnect backoff starts at 0.5 s with 20% jitter.
+  `scripts/sync-handshake-latency-e2e.ts` measures the compatibility reads, the agent list reads,
+  the wake recovery and the reconnect time with a simulated 60 ms round trip.
 - The web app loads the workspace code at the same time as the session request.
 - The web client stores the negotiated host protocol in `localStorage`
   (`openbot.web.host-protocol:<account>:<host>`). It holds the protocol number only. When it has one,

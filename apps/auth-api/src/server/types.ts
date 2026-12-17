@@ -7,6 +7,7 @@ import type { ApnsProviderToken } from "./apns-provider-token-object";
 import type { AuthStoreError } from "./d1-auth-repository";
 import type { EmailDeliveryError } from "./email-delivery";
 import type { HostCopySink } from "./host-copy-sink-object";
+import { hostD1Main } from "./host-d1";
 import type { HostState } from "./host-state-object";
 import { observedD1 } from "./observed-d1";
 import type { SmtpContactMessage, SmtpFailure, SmtpLicenseMessage, SmtpWelcomeMessage } from "./smtp-email-delivery";
@@ -26,6 +27,10 @@ export interface WorkerBindings {
   APPS_D1_COMPARE_SAMPLE?: string;
   APPS_D1_BACKFILL_ROWS?: string;
   APPS_D1_REPLICA_READS?: string;
+  HOST_DB?: D1Database;
+  HOST_D1_MODE?: string;
+  HOST_D1_COMPARE_SAMPLE?: string;
+  HOST_D1_BACKFILL_ROWS?: string;
   SIGNIN_DB?: D1Database;
   SIGNIN_D1_MODE?: string;
   SIGNIN_D1_MAIN_READS?: string;
@@ -78,6 +83,8 @@ export interface WorkerBindings {
   STORE_REVIEW_EMAIL?: string;
   STORE_REVIEW_CODE?: string;
   SITE_REPORT_HASH_SECRET?: string;
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
   ACCESS_TOKEN_LIFETIME_MINUTES?: string;
   COMPANY_SIGN_IN_SECRET?: string;
   HOSTED_ARCHIVE_KEY_SECRET?: string;
@@ -120,6 +127,7 @@ export interface WorkerBindings {
   SESSION_TRUTH_COMPARE_SAMPLE?: string;
   SESSION_TRUTH_SWEEP_USERS?: string;
   SESSION_TRUTH_READ_WAIT_MS?: string;
+  SESSION_TRUTH_FAR_READ_WAIT_MS?: string;
   ACTIVITY_TRUTH_MODE?: string;
   TICKET_TRUTH_MODE?: string;
   MEMBERSHIP_TRUTH_MODE?: string;
@@ -159,6 +167,8 @@ export interface WorkerBindings {
   TELEGRAM_BOT_USERNAME?: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
+  RESEND_WEBHOOK_SECRET?: string;
+  SES_EVENTS_TOPIC_ARN?: string;
   VIES_REQUESTER_VAT_ID?: string;
   LICENSE_TRIAL_END?: string;
   BILLING_COUNTRY_REQUIRED?: string;
@@ -237,7 +247,7 @@ export function requireWorkerBindings(value: unknown): WorkerBindings {
   }
   const known = observedBindings.get(value);
   if (known) return known;
-  const observed = { ...value, DB: observedD1(value.DB) };
+  const observed = { ...value, DB: hostD1Main({ ...value, DB: observedD1(value.DB) }) };
   observedBindings.set(value, observed);
   return observed;
 }
@@ -257,6 +267,11 @@ export interface AuthUser {
   chatColor: AvatarColor | null;
 }
 
+export interface AnalyticsSetting {
+  enabled: boolean | null;
+  regionDefault: boolean | null;
+}
+
 export interface MobileAuthDevice {
   sessionId: string;
   name: string;
@@ -264,6 +279,7 @@ export interface MobileAuthDevice {
   connectedAt: number;
   lastActiveAt: number;
   via: "code" | "link";
+  connectLinkHostId?: string;
 }
 
 export interface MobileAuthDeviceIdentity {
@@ -273,14 +289,11 @@ export interface MobileAuthDeviceIdentity {
 }
 
 export interface EmailCodeDelivery {
-  send(
-    message: {
-      email: string;
-      code: string;
-      expiresAt: number;
-    },
-    options?: { resend: boolean },
-  ): Effect.Effect<void, EmailDeliveryError | SmtpFailure>;
+  send(message: {
+    email: string;
+    code: string;
+    expiresAt: number;
+  }): Effect.Effect<void, EmailDeliveryError | SmtpFailure>;
 }
 
 export interface OwnerTransferEmailDelivery {
@@ -391,6 +404,8 @@ export interface AuthRepository {
     answeredAt: number,
     now: number,
   ): Effect.Effect<AuthUser, AuthStoreError>;
+  readUserAnalytics(userId: string): Effect.Effect<AnalyticsSetting | null, AuthStoreError>;
+  recordUserAnalyticsRegion(userId: string, onByDefault: boolean): Effect.Effect<void, AuthStoreError>;
   updateUserChatColor(
     userId: string,
     chatColor: AvatarColor | null,

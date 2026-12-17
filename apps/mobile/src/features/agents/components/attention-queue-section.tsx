@@ -14,13 +14,6 @@ import { Image } from "expo-image";
 import { type Href, Link, router } from "expo-router";
 import { Button, Spinner, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import type { LucideIcon } from "lucide-react-native";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
-import MessageCircle from "lucide-react-native/icons/message-circle";
-import MessageCircleQuestionMark from "lucide-react-native/icons/message-circle-question-mark";
-import MousePointer2 from "lucide-react-native/icons/mouse-pointer-2";
-import ShieldCheck from "lucide-react-native/icons/shield-check";
-import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import Animated, {
@@ -53,12 +46,14 @@ import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { useWaitingChannel, waitingChannelHref } from "@/features/channels/components/use-waiting-channel";
 import { useAttachmentFile } from "@/features/chat/components/attachment-preview";
+import { useApplyThreadRead } from "@/features/chat/components/use-agent-thread-reads";
 import {
   agentListWaitReason,
   useAgentListActivity,
   useAgentListUnreadCount,
   useAgentListUnreadThreadCount,
 } from "@/features/workspace/components/use-agent-activity";
+import { useAgentRecord } from "@/features/workspace/components/use-agent-record";
 import {
   type MobileAgent,
   useMobileWorkspaceActions,
@@ -67,6 +62,7 @@ import {
 import { agentActivityMood, type MobileAgentActivity } from "@/features/workspace/model/agent-activity";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { showsOnline } from "@/features/workspace/model/server-status";
+import { refreshThreadUnread } from "@/features/workspace/model/task-cache";
 import type { MenuAction } from "@/shared/components/menu-view";
 import { formatUpdatedAt } from "@/shared/lib/format-updated-at";
 import { haptics } from "@/shared/lib/haptics";
@@ -75,6 +71,15 @@ import { isAndroid, longPressDelay } from "@/shared/lib/platform";
 import { currentText, useText } from "@/shared/lib/text";
 import { END_X } from "@/shared/lib/text-direction";
 import { typeScale } from "@/shared/lib/type-scale";
+import {
+  ChevronDown,
+  MessageCircle,
+  MessageCircleQuestionMark,
+  MousePointer2,
+  type OpenBotIcon,
+  ShieldCheck,
+  TriangleAlert,
+} from "@/shared/ui/icons";
 
 const UNDO_MS = 5000;
 const BADGE_RING = 3;
@@ -92,7 +97,7 @@ const KIND_ICON = {
   approval: ShieldCheck,
   takeover: MousePointer2,
   reply: MessageCircle,
-} as const satisfies Record<AttentionQueueKind, LucideIcon>;
+} as const satisfies Record<AttentionQueueKind, OpenBotIcon>;
 
 const KIND_CHIP = {
   failed: "mobile.server.threads.state.failed",
@@ -195,6 +200,7 @@ function useQueueMarkRead(serverId: string): ((entry: QueueEntry) => void) | nul
   const queryScope = useQueryScope();
   const queryClient = useQueryClient();
   const { markAgentThreadRead } = useMobileWorkspaceActions();
+  const applyThreadRead = useApplyThreadRead();
   const canMarkRead = useMobileWorkspaceSelector((workspace) => workspace.canReadThreads(serverId));
   const queryKey = useMemo(() => queryKeys.attentionQueue(queryScope, serverId), [queryScope, serverId]);
   const markRead = useCallback(
@@ -205,15 +211,17 @@ function useQueueMarkRead(serverId: string): ((entry: QueueEntry) => void) | nul
       const before = queryClient.getQueryData<AttentionQueueSnapshot>(queryKey);
       queryClient.setQueryData<AttentionQueueSnapshot>(queryKey, (stored) => withoutItem(stored, id));
       markAgentThreadRead({ agentId, taskId, throughMessageId: messageId }, serverId)
-        .then(() =>
-          queryClient.invalidateQueries({ queryKey: queryKeys.agentThreadReads(queryScope, serverId, agentId) }),
-        )
+        .then((state) => {
+          applyThreadRead(serverId, agentId, state);
+          refreshThreadUnread(queryClient, queryScope, serverId);
+          return queryClient.invalidateQueries({ queryKey: queryKeys.agentThreadReads(queryScope, serverId, agentId) });
+        })
         .catch(() => {
           if (before) queryClient.setQueryData(queryKey, before);
           void haptics.notification("error");
         });
     },
-    [markAgentThreadRead, queryClient, queryKey, queryScope, serverId],
+    [markAgentThreadRead, applyThreadRead, queryClient, queryKey, queryScope, serverId],
   );
   return canMarkRead ? markRead : null;
 }
@@ -605,7 +613,7 @@ function AgentGroup({ group, actions }: { group: AgentGroupEntries; actions: Que
 }
 
 function GroupHeader({
-  agent,
+  agent: listed,
   entries,
   activity,
   href,
@@ -615,6 +623,7 @@ function GroupHeader({
   activity: MobileAgentActivity | undefined;
   href: Href;
 }) {
+  const agent = useAgentRecord(listed);
   const { t } = useText();
   const [background] = useThemeColor(["background"]);
   const unreadCount = useAgentListUnreadCount(agent.id) + useAgentListUnreadThreadCount(agent.id);

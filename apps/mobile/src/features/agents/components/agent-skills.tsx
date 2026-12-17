@@ -1,11 +1,9 @@
-import { Host } from "@expo/ui";
 import { type InstalledSkill, SKILL_CREATION_REQUEST } from "@openbot/contracts/ipc";
 import type { MobileTranslate } from "@openbot/i18n/mobile";
 import { type QueryKey, useQueryClient } from "@tanstack/react-query";
 import { Stack, useNavigation } from "expo-router";
 import { StackActions } from "expo-router/react-navigation";
 import { Typography } from "heroui-native";
-import Plus from "lucide-react-native/icons/plus";
 import { useEffect, useRef, useState } from "react";
 import { useUniwind } from "uniwind";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
@@ -14,11 +12,13 @@ import { SettingsRow, SettingsSection } from "@/features/settings/components/set
 import { type MobileAgent, useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { AndroidHeaderButton } from "@/shared/components/android-header-button";
 import { AppSwitch } from "@/shared/components/app-switch";
+import { SwitchHost } from "@/shared/components/switch-host";
 import { haptics } from "@/shared/lib/haptics";
 import { useNativeLabelFont } from "@/shared/lib/native-label-font";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
+import { Plus } from "@/shared/ui/icons";
 
 const CHAT_ROUTE = "chat/[agentId]";
 
@@ -254,7 +254,7 @@ function ManagedSkill({
   return (
     <SettingsSection>
       <SettingsRow supportingText={skillMeta(skill, t, false)}>
-        <Host
+        <SwitchHost
           matchContents={{ vertical: true }}
           style={{ width: "100%" }}
           colorScheme={theme === "dark" ? "dark" : "light"}
@@ -266,7 +266,7 @@ function ManagedSkill({
             modifiers={nativeLabelFont}
             onValueChange={onEnabledChange}
           />
-        </Host>
+        </SwitchHost>
         <SkillDescription skill={skill} />
       </SettingsRow>
       {skill.state !== "installed" ? (

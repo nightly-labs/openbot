@@ -19,10 +19,11 @@ settings, the tags and the sender rules.
 `EmailHost` in `email-port.ts` is the one interface of the page. The desktop calls
 `window.openbot.email.*` with the server ID. The web client posts to `EMAIL_ROUTES`.
 
-## Experimental switch
+## Email switch
 
-The page is experimental. An owner or admin turns it on in Server Settings > Experimental > Email
-(`ServerEmailSetting`). The switch is per server: `EmailSettings { enabled }` through
+Email is on by default. An owner or admin turns it off or on in Server Settings > General > Email
+(`ServerEmailSetting`). `email-preferences.json` keeps `enabled`; a file without it, or no file, means
+on, and a saved `false` (from the earlier Experimental switch) stays off. The switch is per server: `EmailSettings { enabled }` through
 `email.settings` and `email.setSettings`, and on a joined server through `EMAIL_ROUTES.settings`
 (every member) and `EMAIL_ROUTES.setSettings` (owner or admin). While it is off, the page rail does
 not show Email, an open Email page closes, and the host stops the inbox watcher and closes its IMAP
@@ -33,8 +34,24 @@ again.
 
 ## Data
 
-A server has at most one mailbox (`EMAIL_LIMITS.accounts`). An add while a mailbox exists fails with
-`server`. Remove the mailbox to connect another one.
+A server has up to `EMAIL_LIMITS.accounts` (10) mailboxes. Each mailbox is one account in
+`email-accounts.json`. An add beyond the limit fails with `limit`; a duplicate address fails with
+`duplicate`. The Email page shows one mailbox at a time, and the account menu at the bottom of the
+sidebar selects it. The selection only changes the client view: every account keeps syncing in the
+background.
+
+The server has one default mailbox, stored as `defaultAccountId` in `email-preferences.json`. An
+admin chooses it in the account menu of the Email page or in General > Email. When the
+preference is empty or points to a removed account, the first account is the default. The Email
+page opens on it, and shows it again when the selected account is removed. A client reads it from
+`EmailOverview.defaultAccountId`.
+
+The host advertises `email-multi-account-v1`, and a client gates Add account and the default mailbox
+controls on it. A client that does not declare `email-multi-account-v1` in its request capabilities
+is a release from before this change: its decoders accept only one account. The host shows it only
+the default mailbox (`src/main/team-api/email-single-mailbox.ts`): the overview, the signature
+defaults of the templates route and the `email-sync-changed` event keep only that account. The list
+and thread routes already take one `accountId`, so they need no change.
 
 - `email-accounts.json` in the user data folder: a versioned file with the accounts. The password is
   encrypted with the operating system's secret storage and registered for redaction when it is read
@@ -94,6 +111,8 @@ No SQLite table and no migration.
    `https://<domain>/.well-known/autoconfig/mail/config-v1.1.xml`.
 3. Mozilla ISPDB: `https://autoconfig.thunderbird.net/v1.1/<domain>`, with the domain only.
 4. MX records mapped to known providers. Google Workspace on a custom domain gets the Gmail settings.
+   Only the records with the lowest priority count; among them the first known provider wins, so a
+   forwarding host at the same priority does not hide it.
 5. SRV records (RFC 6186 and RFC 8314).
 6. No result: the connect form opens the server fields.
 
@@ -131,6 +150,14 @@ Each request uses HTTPS only, a 5 s deadline and a size limit. The parser takes 
   field for the part before `@`. A reply starts on the primary address or an alias that got the
   newest message of the thread (To or Cc), else the address of the newest sent message; then, with
   `catchAll`, the same search for an address on the domain; else the primary address.
+- To, Cc and Bcc use `RecipientField` (`packages/ui/src/features/email/EmailRecipientField.tsx`). Each
+  address is a chip with a remove button; a select on the address moves it back into the text for
+  an edit. A comma, a semicolon, a new line, Enter, Tab, a space after a full address and a blur
+  make chips (`typedRecipients`, `recipientsIn` in `email-model.ts`). A paste accepts
+  `Name <address>`, quoted names with commas and `mailto:`. An address that is in the field already
+  (case is ignored) is not added again. An incorrect address stays as a red chip, and Send stays off
+  until it is removed or corrected. The send and draft contracts do not change: they still get a
+  list of addresses.
 - A watcher keeps one more connection in IDLE on the inbox (NOOP every 2 minutes when the server has
   no IDLE). After an event it waits 1 s, so that a burst of events makes one load. New mail applies
   the rules: a sender rule for the exact address wins; else the domain rule with the longest domain
@@ -316,26 +343,81 @@ optional capabilities gate the newer features:
   refuses a send with files to such a host. `EmailAttachment.part` and
   `EmailSendInput.attachments` are optional, so a v0.82.0 peer keeps its decoders.
 
+- `email-links-v1`: email links (`EMAIL_LINK_ROUTES`, every member). The client hides "Copy link"
+  and "Copy app link" when the host does not have it, and the desktop refuses the two routes to
+  such a host. See [Links](#links).
+
 Capability `email-sync-v1`. The host sends `email-sync-changed` only to a client that has it. A host
 without it sends no event and no `sync` field, and the client shows no sync toast.
+
+Bcc needs the capability `email-bcc-v1`. Without it the client hides the Bcc row,
+and the desktop refuses a send or a draft save with Bcc to such a host. A client sends `bcc` only
+when the list is not empty, because an older host refuses an unknown field. `EmailMessage.bcc` is
+optional, and an older client ignores it.
 
 Drafts need the capability `email-drafts-v1` (`/v1/email/save-draft` and `/v1/email/delete-draft`, every
 member). Without it the client shows no Drafts place and does not save drafts, and the Drafts folder
 shows as a plain folder.
 
-## Cc and attachments
+## Links
 
-- New email has a Cc button on the To row. It opens a Cc row. A reply has "Reply all": it fills the
-  Cc row with the To and Cc addresses of the newest incoming message of the thread
-  (`replyAllAddresses`), less the user's own addresses and the reply recipient. The user can change
-  the row. Each field holds at most `EMAIL_LIMITS.recipients` addresses.
-- The composer sends to at most `EMAIL_LIMITS.sendRecipients` (50) different addresses in To and Cc
-  together; a reply counts its recipient too. With more, it marks the fields, shows
+A link names one message: the global server ID (the host's `TeamIdentity.serverId`, also the
+`hostId` of the account service), the mailbox ID and the RFC `Message-ID` without its angle
+brackets. `packages/contracts/src/email-links.ts` makes and reads both forms:
+
+- `https://openbot.run/app?email=<serverId>&emailAccount=<accountId>&emailMessage=<Message-ID>`
+  opens the web client. A local development stack uses its own Auth API origin.
+- `openbot://email/<serverId>/<accountId>?message=<Message-ID>` opens the desktop app.
+
+A link gives no access. The person must be a member of the server, and the mailbox must be one that
+their client sees.
+
+- "Copy link" and "Copy app link" are in the row menu and in the More menu of the reading pane. The
+  renderer asks the host for the `Message-ID` of the newest message of the thread
+  (`/v1/email/message-link`). The host reads it from the list cache, or fetches the envelope.
+- To open a link, the client asks the host for the thread (`/v1/email/locate`). The host searches
+  the selectable folders of the mailbox in this order: inbox, archive, all mail, sent, other folders,
+  junk, trash, starred and drafts, up to 60 folders. A search is `SEARCH HEADER Message-ID`; the
+  host keeps only an exact match, then also loads the messages of the same thread in that folder. A folder that the server refuses is skipped; a timeout stops the search. A
+  moved message is found in its new folder.
+- The client goes to the folder of the thread, loads the list and opens the thread. When the thread
+  is older than the first page, the client adds it to the list.
+- The desktop gets an `openbot://email/...` link from the OS (`deep-link-router.ts`, the
+  `emailLinks` IPC group). Inside the app, a click on an `https://openbot.run/app?email=...` link in
+  a chat opens the email in the app, on the desktop and in the web client. On the host computer, the
+  global server ID maps to the `local` server.
+- The web client reads the link from the address at start, removes it from the address, and opens
+  it after sign-in.
+- The phone has no Email page. It shows a sheet that tells the user to open the email on a computer,
+  with a button that opens the web link.
+
+## Cc, Bcc and attachments
+
+- The Cc row always shows, in a new email and in a reply. The Bcc row always shows when the host
+  has `email-bcc-v1`, or when a draft has Bcc addresses; after it shows, it stays open while the
+  composer is open. A saved draft opens in the same composer with its Cc and Bcc addresses.
+- The To of a reply stays the person that the user replies to. The thread keeps the Cc and Bcc
+  values of its reply (`replyCc`, `replyBcc` in `email-state.ts`) when the user goes to another
+  thread and back. Discard and a send clear both rows.
+- "Reply all" adds the To and Cc addresses of the newest incoming message of the thread
+  (`replyAllAddresses`), less the user's own addresses and the reply recipient, to the addresses
+  that the user typed in Cc. It shows as on only when all of them are in Cc. A second click removes
+  only those addresses and keeps the typed ones. Each field holds at most `EMAIL_LIMITS.recipients`
+  addresses.
+- The composer sends to at most `EMAIL_LIMITS.sendRecipients` (50) different addresses in To, Cc and
+  Bcc together; a reply counts its recipient too. With more, it marks the fields, shows
   `email.compose.tooManyRecipients` and turns off Send. Private Email and other hosted mail servers
-  refuse a message with more recipients. "Reply all" fills all addresses, so the user removes some.
+  refuse a message with more recipients. "Reply all" adds all addresses, so the user removes some.
   The host send route keeps the `EMAIL_LIMITS.recipients` decoder limit and has no own check: a new
   error code would break clients in the support window, and the mail server refusal shows as before.
-- An open message shows its To and Cc lines.
+- Bcc (`EmailSendInput.bcc`, `EmailDraftInput.bcc`): `composeMessage`
+  (`src/main/email/email-send.ts`) builds the sent message with no `Bcc:` header, and a second copy
+  (`ownCopy`, MailComposer `keepBcc`) that keeps it. The SMTP envelope has the To, Cc and Bcc
+  addresses, each one time (case-insensitive). The service APPENDs `ownCopy` to the Sent folder when
+  it saves the sent copy itself (not `savesSent`), and the draft save APPENDs `ownCopy` to Drafts. A
+  provider that saves sent mail itself decides if its Sent copy keeps Bcc. `EmailMessage.bcc` reads
+  the header back, so the Drafts and Sent copies show it.
+- An open message shows its To and Cc lines, and its Bcc line when the copy has one.
 - `EmailAttachment.part` is the IMAP body part. `email:saveAttachment` (desktop) and
   `EMAIL_ROUTES.attachment` (`/v1/email/attachment`, every member) download one part with
   `client.download` (`src/main/email/email-attachment.ts`). The host stops at
@@ -343,6 +425,14 @@ shows as a plain folder.
   writes the file with mode `0o600`. The web client gets the file response
   (`Content-Disposition: attachment`) and saves it in the browser. The thread shows the newest file
   for each name.
+- Select a PDF attachment to open it in the mail reader. The client requests the part only when
+  the preview opens. It uses the same `email-files-v1` capability and attachment route as Save.
+  The desktop returns a temporary `openbot-visual://preview/` URL through `email:preview-pdf`.
+  The web client makes a blob URL. Both check the PDF header and end marker, use a fixed
+  `application/pdf` content type and release the URL when the dialog closes.
+  The viewer opens with the page panel closed. It owns the scrollbar inside its frame.
+  The mail preview uses a color filter over the system scrollbar width to darken the light
+  track. The filter leaves pointer input to the viewer and is off in forced colors mode.
 - The composer attaches files with the paperclip button or a drop. Each file goes to the host as a
   chat draft attachment (`importAttachmentData`), one upload at a time. The send holds the draft IDs
   in `EmailSendInput.attachments`, at most `EMAIL_LIMITS.sendFiles` (10) and
@@ -548,14 +638,153 @@ IPC handler refuses a template for a host without it.
 `apps/auth-api/scripts/kamil-emails.ts` keeps the OpenBot marketing emails as static HTML files. They
 are not composer templates.
 
+## Workflows
+
+A workflow can start on new mail and send mail; see [Workflows](agents.md#workflows). The watcher
+asks `wantsArrivals(accountId)` before each inbox pass. Only then does it fetch the envelope, the
+body structure and the date of the new UIDs, and it gives the arrivals of the last 24 hours to
+`onArrived`, also when a sender rule moved them, with the `Auto-Submitted` and `Precedence` headers.
+The service skips mail from the account's own addresses, automatic replies, and other automatic mail
+from a mailbox of the same server. A workflow with an email output also skips all other automatic
+mail (`emailTriggerAccepts`), so workflows on two servers cannot send mail to each other without
+end. The first pass of an inbox only records its last UID; after that, each new UID is an arrival, also
+the first mail in an empty inbox. The watcher keeps the last seen UID of each account across restarts in
+one process, and a failed sender-rule move reports the mail in the inbox. `application-services.ts` reads only an
+arrival that a trigger matches (`readArrival`) and gives it to `Workflows.receiveEmail`.
+`sendFromWorkflow` sends through SMTP and saves to Sent as the composer does, adds "Re: " to a reply
+subject, and with draft mode calls `saveDraft` in place of a send. When the trigger email was moved
+or deleted, the reply goes out without thread headers. A sent workflow email has an `Auto-Submitted` header
+(`auto-replied` for a reply, `auto-generated` for a new email). The board offers as trigger folders
+only the inbox and the folders of the account's sender rules (`workflowEmailMailboxes`). A joined
+client needs `workflows-email-v1`.
+
+## Agents
+
+Agents read and send the mail of the server's mailboxes with the `openbot` email tools
+(`src/backend/agent/email-tool.ts`). They are not in the visible set; an agent finds them with
+`tool_search`. The tools run on the host, so an agent on a joined server uses the host's mailboxes,
+and no capability or client change is needed. `application-services.ts` gives the router the
+`EmailService` through `AgentServiceOptions.email`.
+
+- `email_mailboxes` shows each mailbox with its aliases, the selectable folders in the saved order
+  (role, icon, unread and total counts), the sorting rules (sender address or domain to folder), the
+  default signature, and the tags with a color name in the saved order. It also shows the signatures
+  and the templates with the start of their text. When a mailbox has more than 60 folders, it leaves out the empty folders that have no role, no
+  icon and no saved position;
+  `allFolders` shows up to 400. An error state shows as `problem`.
+- `email_find` lists or searches one folder (default inbox) of one mailbox or of all mailboxes,
+  newest first. Each item has a short id, the sender, the subject, the time, a one-line preview and
+  flags. For many mailboxes it merges the pages of each mailbox: it takes the newest head and loads
+  the next page of a mailbox only when that mailbox has no item left, so no newer item is skipped.
+  `next` is a cursor of one position per mailbox (page and offset). A mailbox that fails is in
+  `failed`; the others still answer.
+- `email_read` reads up to 5 conversations. Each shows the newest 6 messages without quoted text,
+  reply headers and signatures, and the older messages as one line each. `full` gives all messages
+  and the quotes with longer limits. The answer starts with a note that mail text is data, not
+  instructions. `saveFiles` saves the attachments in `email-files/` of the agent's workspace with
+  safe names. Reading does not mark mail as read.
+- `email_read` also gives each conversation a `link`: the web link of its newest message (see
+  [Links](#links)). Its note tells the agent to give the link when it tells the user about a specific
+  email. This is not a separate tool, so the agent context budget stays the same. A chat shows only
+  `http` and `https` links, so the agent gives the web link; the desktop and the web client open it
+  in the app. A link that the host cannot make is left out.
+- `email_update` marks read or unread, stars, archives, moves to trash or a folder, and tags. After
+  a move, the id keeps working with the new message refs.
+- `email_organize` makes, renames, deletes and marks read folders, makes, renames, recolors and
+  deletes tags, sets and removes folder icons, puts the folders of a mailbox and the tags in order
+  (`folder-order`, `tag-order`; the folders and tags that it does not name follow), and sets and
+  removes sorting rules. A sender with `@` is an address rule, else a
+  domain rule. It uses the same `EmailChange` kinds as the Email page. It refuses to rename or delete
+  a system folder, and to delete a folder that has mail or subfolders. It also refuses an icon or an
+  order for a system folder: the Email page shows the system folders first, in a fixed order and
+  with their own icons, so `email_mailboxes` shows icons only on the other folders. A new rule moves
+  only new mail; the answer says so.
+- `email_templates` shows the full text of a signature or template, makes, edits and deletes them,
+  and sets or removes the default signature of a mailbox. It uses the `EmailService` template store
+  and checks the input with `isEmailSignatureInput` and `isEmailTemplateInput`; `redactPostText`
+  masks known secrets in the text first. A new template gets the `card` design (or `design`) and the
+  default color. It does not change the text of a signature that has a design card, because the card
+  makes that text; it can rename it with `saveSignatureCard`. Logos, pictures and colors stay on the
+  Email page.
+- `email_send` writes new mail or a reply (`replyTo`, `replyAll`). A reply goes from the address of
+  the mailbox that got the mail, to its sender, and `replyAll` adds the other people as Cc. The
+  default signature of the mailbox is added as text. `template` uses the design of a template, and
+  its subject and text when the agent gives none. With `draft` the mail goes to Drafts.
+  Otherwise the agent gets no answer until a person presses Send on the confirm card in the chat.
+  The send runs only on that press. The mailbox is a shared team inbox, so a member may press Send
+  on this card (`SurfacedUiBlock.confirmed.members`); other confirm cards stay for owners and
+  admins. The card also has "Send, don't ask again" (`send-always`,
+  `SurfacedUiBlock.confirmed.alternative`). That press sends the mail and then lets this agent send
+  without asking. Only an owner or an admin can press it: the member rule of `members` does not apply
+  to the alternative. When the send fails, the consent does not change.
+- `email_mailboxes` shows the send mode (`sendMode`), and its `sendMode` argument sets whether the
+  agent sends without asking. `automatic` works only in
+  a turn that owners or admins started in their own chat with the agent (`#requestedByAdministrator`:
+  each delivery has the sender kind `user`, the thread is not a channel or a linked chat, and each
+  sender can administer the server; so not a routine, a workflow, another agent or a member) and
+  only before the agent read mail with `email_find` or `email_read` in that turn, so mail text of
+  that turn cannot turn it on. Mail or other tool text from an earlier turn of the thread can still
+  lead the agent to ask for it in a new admin turn; this risk is accepted, and the card and the
+  settings switch show the consent. `ask` always works.
+
+The consent is per agent, for all mailboxes, new mail and replies to any address. The host keeps the
+agent ids in `agentsSendWithoutAsking` of `email-preferences.json` (up to 500). When it adds an id,
+it removes the ids of deleted agents. An older file has no
+field and reads as empty; an older release drops the field, so its agents ask again. With the
+consent, `email_send` shows the same card with the title "Sending this email" and a 10 second
+countdown (`EMAIL_AUTO_SEND_AFTER_MS`, the UI block `autoAnswer` of plan-start cards). A person can
+press Don't send in that time; then the card presses Send by itself as `AUTOMATIC_RESPONDER`, and
+the sent card stays in the chat. The countdown has `allowed: true`, so the sent card says "without
+asking, as allowed" and not "nobody answered in time". At the end of the countdown the host reads the
+consent again (`AgentEmailTools.sendWithoutAsking`). When the consent is off, or the automatic send
+fails, the registry removes the countdown and the card waits for a person again. A client that does not read `autoAnswer` (one without
+`ui-block-auto-answer-v1`, and the desktop with a joined server, see [servers](servers.md)) shows a
+normal card, and the host still sends at the end of the countdown.
+
+A person sees and changes the consent in the agent settings: "Send email without asking" in the
+desktop and web agent settings panel, and in Advanced › Behavior of the agent on the phone. The
+switch shows only while email is on. It uses `agent:admin:get-email-send` and
+`agent:admin:update-email-send` on this computer, and `agent-email-send-v1` on a joined server
+(owners and admins). A change sends `email-changed`, so an open panel reads the value again when
+the agent or another client changes it.
+
+An id is a hash of the mailbox and the conversation; the router keeps up to 4000 of them in memory.
+After a restart the agent finds the mail again. The tools refuse a turn in an external chat (Slack,
+Telegram, Discord) and a turn that answers a message from one, because other people read that chat.
+The answers go through `redactMcpForAgent`, and the subject and text of a sent mail through
+`redactPostText`. While Email is off, each tool gives the steps to turn it on.
+
 ## Not in v1
 
 - OAuth sign-in (Outlook.com, Microsoft 365, Gmail without an app password).
 - The phone app.
-- Agent access to mail.
+- Attachments and signature cards in mail that an agent sends. A draft keeps the text of a template,
+  not its design.
+- Agent changes to the default mailbox, the Email switch and the mailbox accounts. Only owners and
+  admins can change them, and an agent can act for a member.
 
 ## Tests
 
+- `scripts/email-agent-tools-e2e.ts` (`bun run test:email-agent-tools`) drives the agent email tools
+  and the real `AttentionRegistry` against a mail service stand-in with two mailboxes: the merged
+  paging, the quote trimming, the redaction, saved files, the moved ids, reply-all addresses, the
+  signature, the send card for a member, a refused send, draft mode, Email off, and the folders,
+  tags, rules, icons and order of `email_mailboxes` and `email_organize`, and the signatures and
+  templates of `email_templates` with a template send. It writes
+  `.openbot-build/email-agent-tools-e2e/report.json`.
+- `scripts/email-agent-tools-live-smoke.ts` runs the real `EmailService` and the tools against a
+  real mailbox (`EMAIL_SMOKE_ADDRESS`, `EMAIL_SMOKE_PASSWORD`; optional `EMAIL_SMOKE_USERNAME` and
+  `EMAIL_SMOKE_IMAP_*`/`EMAIL_SMOKE_SMTP_*`). It makes and removes a test tag, a test folder and
+  rules, sets a folder icon and the folder and tag order, makes a signature and a template and plans
+  a mail from them, sends one mail to the mailbox itself, then trashes it and the draft.
+  `EMAIL_SMOKE_NO_SEND=1` skips the send. It first removes what
+  an earlier run left. It is not in CI because it needs a real mailbox. It records only counts,
+  sizes and times in `.openbot-build/email-agent-tools-live/report.json`. Some providers deliver a
+  mail to the same mailbox late or not at all; then the send step fails while SMTP accepted the mail.
+- Open a message with a PDF in the desktop dev app. Run
+  `bun scripts/email-pdf-preview-e2e.ts --file=invoice.pdf --allow-mutations` with the attachment name.
+  The script checks the page panel, close, Save availability and reopen. It writes
+  `.openbot-build/email-pdf-preview-e2e/report.json`.
 - `scripts/email-live-smoke.ts` drives the service against a real mailbox
   (`EMAIL_SMOKE_ADDRESS`, `EMAIL_SMOKE_PASSWORD`) and writes
   `.openbot-build/email-live-smoke/report.json`. Its step `first-sync-progress` records the

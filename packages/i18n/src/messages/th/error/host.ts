@@ -31,5 +31,6 @@ export const messages = {
   "error.host.tenantsNotIdle": "ผู้เช่าไม่ได้อยู่ในสถานะว่างต่อเนื่องห้านาทีภายในสองชั่วโมง",
   "error.host.tenantShutdownTimeout": "การปิดผู้เช่าหมดเวลา ยังไม่ได้เริ่มแทนที่แอปพลิเคชัน",
   "error.host.tenantHealthMissing": "รายงานสถานะของผู้เช่าหายไปหรือผิดปกติหลังรีสตาร์ต ตรวจสอบเซสชันของผู้เช่าก่อนอัปเดตครั้งถัดไป",
+  "error.host.sharedInstructionsInvalid": "ข้อความนี้ไม่ถูกต้องหรือยาวเกินไป",
   "error.host.personalityInvalid": "ไม่รู้จักรูปแบบการตอบนี้",
 } as const satisfies PartialTranslation<typeof source>;

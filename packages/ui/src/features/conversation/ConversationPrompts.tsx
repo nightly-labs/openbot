@@ -10,6 +10,7 @@ import type {
   MediaApprovalRead,
 } from "@openbot/contracts/ipc";
 import { browserPermissionSite } from "@openbot/contracts/team-protocol/browser-permissions-v1";
+import { approvalToolKey } from "@openbot/team-client/approval-tool";
 import { type FeedbackApproval, feedbackApproval } from "@openbot/team-client/feedback-approval";
 import { approvalIsCut } from "@openbot/team-client/runtime-attention";
 import { classifyFailure } from "@openbot/telemetry";
@@ -31,19 +32,12 @@ import { ResultWave } from "./ResultWave";
 import { type AnswerStep, answerTransition } from "./result-waves";
 import { UiBlockCard } from "./ui-blocks/UiBlockCard";
 
-const APPROVAL_KEY_DECISIONS: Record<string, "accept" | "decline"> = { "1": "accept", "2": "decline" };
-
-function typingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable || target instanceof HTMLTextAreaElement) return true;
-  return target instanceof HTMLInputElement && target.type !== "radio" && target.type !== "checkbox";
-}
-
 export function ApprovalCard(props: {
   approval: AgentApproval;
   onApprove: () => Promise<boolean>;
   onReject: () => Promise<boolean>;
   onAlwaysAllow?: (() => Promise<boolean>) | undefined;
+  onAllowForRequest?: (() => Promise<boolean>) | undefined;
   agentName?: string | undefined;
   sending?: boolean | undefined;
   media?: MediaApprovalControls | undefined;
@@ -109,18 +103,23 @@ export function ApprovalCard(props: {
     if (!save || !kind) return undefined;
     return (model: string | null) => save(kind, model);
   };
-  const submit = async (decision: "accept" | "decline", choice?: MediaApprovalChoice) => {
+  const allowForRequest = () =>
+    props.onAllowForRequest && approvalToolKey(props.approval) ? props.onAllowForRequest : null;
+  const submit = async (decision: "accept" | "decline", choice?: MediaApprovalChoice | "request") => {
     if (submitting()) return;
     setSubmitting(true);
     setAccepting(decision === "accept");
     hold.begin();
     const allowMedia = props.media?.allow;
+    const allowRequest = allowForRequest();
     try {
       const completed = await (decision === "decline"
         ? props.onReject()
-        : choice && allowMedia
-          ? allowMedia(props.approval, choice)
-          : props.onApprove());
+        : choice === "request" && allowRequest
+          ? allowRequest()
+          : choice && choice !== "request" && allowMedia
+            ? allowMedia(props.approval, choice)
+            : props.onApprove());
       if (completed) {
         hold.answered(decision === "accept" ? "accepted" : "declined");
         return;
@@ -134,14 +133,6 @@ export function ApprovalCard(props: {
       setSubmitting(false);
       hold.release();
     }
-  };
-  const answerKey = (event: KeyboardEvent) => {
-    if (event.defaultPrevented || submitting() || event.metaKey || event.ctrlKey || event.altKey) return;
-    if (typingTarget(event.target)) return;
-    const decision = APPROVAL_KEY_DECISIONS[event.key];
-    if (!decision || (decision === "accept" && cut())) return;
-    event.preventDefault();
-    void submit(decision);
   };
   const alwaysAllow = async () => {
     const grant = props.onAlwaysAllow;
@@ -194,7 +185,6 @@ export function ApprovalCard(props: {
           <Show when={genericCard()}>
             <UiBlockCard
               class="approval-card"
-              elementRef={(element) => element.addEventListener("keydown", answerKey)}
               status="pending"
               title={cardTitle()}
               subtitle={cardSubtitle()}
@@ -209,7 +199,6 @@ export function ApprovalCard(props: {
                     disabled={submitting()}
                     data-cuelume-tap="close"
                     data-cuelume-emphasis="normal"
-                    aria-keyshortcuts="2"
                     onClick={() => void submit("decline")}
                   >
                     {t("prompt.approval.deny")}
@@ -226,13 +215,23 @@ export function ApprovalCard(props: {
                       {t("prompt.approval.alwaysAllow")}
                     </Button>
                   </Show>
+                  <Show when={allowForRequest() && !cut()}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      type="button"
+                      disabled={submitting()}
+                      onClick={() => void submit("accept", "request")}
+                    >
+                      {t("prompt.approval.allowForRequest")}
+                    </Button>
+                  </Show>
                   <Show when={!cut()}>
                     <Button
                       variant="default"
                       size="sm"
                       type="button"
                       disabled={submitting()}
-                      aria-keyshortcuts="1"
                       onClick={() => void submit("accept")}
                     >
                       {t("prompt.approval.allow")}

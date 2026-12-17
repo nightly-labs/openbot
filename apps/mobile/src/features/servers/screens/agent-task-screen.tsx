@@ -8,8 +8,6 @@ import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import ArrowDown from "lucide-react-native/icons/arrow-down";
-import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, Pressable, useColorScheme, View } from "react-native";
 import { KeyboardGestureArea } from "react-native-keyboard-controller";
@@ -23,7 +21,7 @@ import {
   BrowserTakeoverCard,
   QuestionSecretComposer,
 } from "@/features/chat/components/browser-secret-card";
-import type { ApprovalDecision } from "@/features/chat/components/chat-approval-card";
+import type { ApprovalDecision, ApprovalScope } from "@/features/chat/components/chat-approval-card";
 import { ChatAttachmentPanel } from "@/features/chat/components/chat-attachment-panel";
 import { ChatComposer } from "@/features/chat/components/chat-composer";
 import { ChatEndPullRing, useChatEndPull } from "@/features/chat/components/chat-end-pull";
@@ -32,7 +30,6 @@ import { ChatHeader } from "@/features/chat/components/chat-header";
 import { ChatMessageList } from "@/features/chat/components/chat-message-list";
 import { ChatSyncStatus } from "@/features/chat/components/chat-sync-status";
 import { DRAFT_THREAD_ID, useChatThreadMenu } from "@/features/chat/components/chat-thread-menu";
-import { useRowsAfterOpenTransition } from "@/features/chat/components/chat-view";
 import { useMarkThreadRead, useThreadOpeningUnread } from "@/features/chat/components/use-agent-thread-reads";
 import { useBranchThread } from "@/features/chat/components/use-branch-thread";
 import { useChatAttachments } from "@/features/chat/components/use-chat-attachments";
@@ -101,6 +98,7 @@ import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { useAppActive } from "@/shared/lib/use-app-active";
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import { useReducedTransparency } from "@/shared/lib/use-reduced-transparency";
+import { ArrowDown, ArrowLeft } from "@/shared/ui/icons";
 
 const NO_MESSAGES: never[] = [];
 const PINS_ACTION = "pinned-messages";
@@ -219,6 +217,7 @@ function AgentTaskChat({
   const filesAllowed = useMobileWorkspaceSelector((workspace) => workspace.canAttachThreadFiles(serverId));
   const browserViewAvailable = useMobileWorkspaceSelector((workspace) => workspace.browserViewSupport(serverId).view);
   const wholeApprovals = useMobileWorkspaceSelector((workspace) => workspace.readsWholeApprovals(serverId));
+  const approvalsForRequest = useMobileWorkspaceSelector((workspace) => workspace.allowsApprovalForRequest(serverId));
   const readWorkspace = useMobileWorkspaceReader();
   const {
     uploadAttachment,
@@ -242,6 +241,8 @@ function AgentTaskChat({
     retry: false,
     queryFn: () => loadAgentTasks(agentId, serverId),
   });
+  const isFocused = useIsFocused();
+  const foregroundVisit = useAppForeground();
   const conversationKey = queryKeys.agentTaskConversation(queryScope, serverId, taskId);
   const conversation = useQuery({
     queryKey: conversationKey,
@@ -249,7 +250,7 @@ function AgentTaskChat({
     retry: false,
     queryFn: () =>
       loadNewestTaskConversation(queryClient, conversationKey, () =>
-        loadAgentTaskConversation({ agentId, taskId }, serverId),
+        loadAgentTaskConversation({ agentId, taskId }, serverId, isFocused && foregroundVisit),
       ),
   });
   const keptConversation = conversation.data !== undefined;
@@ -441,8 +442,6 @@ function AgentTaskChat({
     [serverApprovals, agentId, threadId],
   );
 
-  const isFocused = useIsFocused();
-  const foregroundVisit = useAppForeground();
   const browserAllowed = useBrowserFeature();
   const insets = useSafeAreaInsets();
   const keyboardOffset = Math.max(insets.bottom, 10) - 10;
@@ -471,13 +470,12 @@ function AgentTaskChat({
   const menuProgress = useSharedValue(0);
   const [awaitingTurn, setAwaitingTurn] = useState(false);
   const ready = isDraft || Boolean(conversation.data);
-  const rowsShown = useRowsAfterOpenTransition();
   const lastUserId = messages.findLast((row) => row.kind === "message" && row.author === "user")?.id ?? null;
   const motion = useChatMotion(
     insets.top + 84,
     keyboardOffset,
-    ready && rowsShown,
-    rowsShown && messages.some(rowShown),
+    ready,
+    messages.some(rowShown),
     lastUserId,
     questionForm.question ? (questionForm.messageId ?? null) : null,
     focus !== null || opensAtUnread,
@@ -637,8 +635,8 @@ function AgentTaskChat({
   }
 
   const respondToListApproval = useCallback(
-    (approval: PendingApproval, decision: ApprovalDecision) =>
-      respondToApproval(serverId, { requestId: approval.requestId, decision }),
+    (approval: PendingApproval, decision: ApprovalDecision, scope?: ApprovalScope) =>
+      respondToApproval(serverId, { requestId: approval.requestId, decision, ...(scope ? { scope } : {}) }),
     [respondToApproval, serverId],
   );
   const loadWholeListApproval = useCallback(
@@ -768,7 +766,6 @@ function AgentTaskChat({
           pullGesture={endPull.gesture}
           pullShift={endPull.shift}
           agents={serverAgents}
-          rowsShown={rowsShown}
           target={target}
           motion={motion}
           sending={sending}
@@ -798,6 +795,7 @@ function AgentTaskChat({
           serverName={server?.name ?? ""}
           onRespondApproval={respondToListApproval}
           readsWholeApprovals={wholeApprovals}
+          allowsApprovalForRequest={approvalsForRequest}
           onLoadWholeApproval={loadWholeListApproval}
           foreground={foreground}
           messages={listMessages}

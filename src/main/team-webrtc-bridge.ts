@@ -5,7 +5,12 @@ import { type IceServer, SIGNAL_HOME_WATCH_CAPABILITY } from "@openbot/contracts
 import type { RemoteMemberRole } from "@openbot/contracts/signal-protocol/ticket";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
-import { iceServerErrorDetail, knownIceCandidateRoute } from "@openbot/team-client/ice-diagnostics";
+import {
+  type IceCandidateTally,
+  iceCandidateTallyText,
+  iceServerErrorDetail,
+  knownIceCandidateRoute,
+} from "@openbot/team-client/ice-diagnostics";
 import { Deferred, Effect, Exit, Fiber, Scope } from "effect";
 import { BrowserWindow, MessageChannelMain, type MessagePortMain, webContents } from "electron";
 import { z } from "zod";
@@ -17,7 +22,7 @@ interface TeamWebRtcBridgeEvents {
   accountProfileChanged: [peerId: string];
   accountServersChanged: [peerId: string];
   signalReady: [peerId: string];
-  remoteCandidates: [peerId: string, candidates: number];
+  remoteCandidates: [peerId: string, candidates: number, privateOnly: boolean];
   signalOpen: [peerId: string];
   hostWaiting: [peerId: string, homeWatch: boolean];
   signalHeld: [peerId: string, retryInMs: number];
@@ -31,7 +36,7 @@ interface TeamWebRtcBridgeEvents {
       sessionId: string;
       userId: string;
       membershipId: string;
-      role: RemoteMemberRole;
+      role: RemoteMemberRole | "peer";
       sessionExpiresAt: number;
     },
   ];
@@ -68,6 +73,15 @@ const iceServerSchema = z
       ...(credential === undefined ? {} : { credential }),
     }),
   ) satisfies z.ZodType<IceServer>;
+const candidateCountSchema = z.number().int().nonnegative().max(10_000);
+const iceCandidateTallySchema = z.object({
+  host: candidateCountSchema,
+  srflx: candidateCountSchema,
+  prflx: candidateCountSchema,
+  relay: candidateCountSchema,
+  private: candidateCountSchema,
+  tailscale: candidateCountSchema,
+}) satisfies z.ZodType<IceCandidateTally>;
 const bridgeMessageSchema = z
   .object({
     type: z.string().optional(),
@@ -89,7 +103,7 @@ const bridgeMessageSchema = z
     sessionId: z.string().optional(),
     userId: z.string().optional(),
     membershipId: z.string().optional(),
-    role: z.enum(["owner", "admin", "member"]).optional(),
+    role: z.enum(["owner", "admin", "member", "peer"]).optional(),
     sessionExpiresAt: z.number().int().positive().optional(),
     localFingerprint: z.string().min(1).max(256).optional(),
     remoteFingerprint: z.string().min(1).max(256).optional(),
@@ -98,6 +112,10 @@ const bridgeMessageSchema = z
     withinMs: z.number().int().nonnegative().optional(),
     capabilities: z.array(z.string()).optional(),
     candidates: z.number().int().nonnegative().optional(),
+    privateOnly: z.boolean().optional(),
+    privateNetwork: z.boolean().optional(),
+    localCandidates: iceCandidateTallySchema.optional(),
+    remoteCandidates: iceCandidateTallySchema.optional(),
   })
   .loose();
 type BridgeMessage = z.infer<typeof bridgeMessageSchema>;
@@ -113,7 +131,7 @@ type BridgeCommand =
       privateNetwork?: boolean;
       waitForHost?: boolean;
     }
-  | { type: "prepare-signal"; peerId: string; signalUrl: string }
+  | { type: "prepare-signal"; peerId: string; signalUrl: string; iceTransportPolicy: "all" | "relay" }
   | { type: "move-signal"; peerId: string; signalUrl: string; token: string }
   | { type: "set-private-network"; peerId: string; privateNetwork: boolean }
   | {
@@ -129,7 +147,7 @@ type BridgeCommand =
       peerId: string;
     }
   | { type: "send-egress"; peerId: string; data: string | ArrayBuffer }
-  | { type: "send"; peerId: string; channel: TeamWebRtcChannel; data: string | ArrayBuffer };
+  | { type: "send"; peerId: string; channel: TeamWebRtcChannel; data: string | ArrayBuffer; deflate?: boolean };
 
 const COMMAND_TIMEOUT_MS = 15_000;
 const EGRESS_SEND_COMMAND_TIMEOUT_MS = 75_000;
@@ -207,7 +225,12 @@ export class TeamWebRtcBridge extends EventEmitter<TeamWebRtcBridgeEvents> {
     signalUrl: string,
   ) {
     yield* this.start();
-    yield* this.#command({ type: "prepare-signal", peerId, signalUrl });
+    yield* this.#command({
+      type: "prepare-signal",
+      peerId,
+      signalUrl,
+      iceTransportPolicy: this.#options.iceTransportPolicy ?? "all",
+    });
   }).bind(this);
 
   readonly disconnect = Effect.fn("TeamWebRtcBridge.disconnect")(function* (this: TeamWebRtcBridge, peerId: string) {
@@ -227,9 +250,12 @@ export class TeamWebRtcBridge extends EventEmitter<TeamWebRtcBridgeEvents> {
     peerId: string,
     channel: TeamWebRtcChannel,
     data: string | ArrayBuffer,
+    deflate = false,
   ) {
     yield* this.start();
-    yield* this.#command({ type: "send", peerId, channel, data });
+    yield* this.#command(
+      deflate ? { type: "send", peerId, channel, data, deflate } : { type: "send", peerId, channel, data },
+    );
   }).bind(this);
 
   readonly openEgress = Effect.fn("TeamWebRtcBridge.openEgress")(function* (this: TeamWebRtcBridge, peerId: string) {
@@ -480,7 +506,7 @@ export class TeamWebRtcBridge extends EventEmitter<TeamWebRtcBridgeEvents> {
     else if (message.type === "account-servers-changed") this.emit("accountServersChanged", message.peerId);
     else if (message.type === "signal-ready") this.emit("signalReady", message.peerId);
     else if (message.type === "remote-candidates" && message.candidates !== undefined)
-      this.emit("remoteCandidates", message.peerId, message.candidates);
+      this.emit("remoteCandidates", message.peerId, message.candidates, message.privateOnly === true);
     else if (message.type === "signal-open") this.emit("signalOpen", message.peerId);
     else if (message.type === "host-waiting")
       this.emit("hostWaiting", message.peerId, message.capabilities?.includes(SIGNAL_HOME_WATCH_CAPABILITY) === true);
@@ -503,7 +529,11 @@ export class TeamWebRtcBridge extends EventEmitter<TeamWebRtcBridgeEvents> {
         `WebRTC ${message.side ?? "unknown"} connection uses ${message.path}: ${knownIceCandidateRoute(message.route)}.`,
       );
       this.emit("path", message.peerId, message.path);
-    } else if (message.type === "ice-candidate-error" && message.errorCode !== undefined)
+    } else if (message.type === "ice-failed" && message.localCandidates && message.remoteCandidates)
+      logger.warn(
+        `WebRTC ${message.side ?? "unknown"} connection failed. Local candidates: ${iceCandidateTallyText(message.localCandidates)}. Remote candidates: ${iceCandidateTallyText(message.remoteCandidates)}.${message.privateNetwork === undefined ? "" : ` Private network: ${message.privateNetwork ? "on" : "off"}.`}`,
+      );
+    else if (message.type === "ice-candidate-error" && message.errorCode !== undefined)
       logger.warn(
         `WebRTC ${message.side ?? "unknown"} connection cannot use ${iceServerErrorDetail(message.url ?? "", message.errorCode, message.errorText ?? "")}`,
       );

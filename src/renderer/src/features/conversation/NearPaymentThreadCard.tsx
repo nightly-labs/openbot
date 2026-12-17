@@ -7,6 +7,11 @@ export function useThreadNearPaymentCard() {
   return (message: AgentMessage) => {
     const payment = message.nearPayment;
     if (!payment) return undefined;
-    return <NearPaymentRecordCard payment={payment} onOpenLink={(url) => void openExternalMessageUrl(url)} />;
+    return (
+      <NearPaymentRecordCard
+        payment={payment}
+        onOpenLink={(url) => void openExternalMessageUrl(url, { fromThread: true })}
+      />
+    );
   };
 }

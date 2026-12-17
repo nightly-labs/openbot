@@ -12,6 +12,7 @@ const PendingFinal = Schema.Struct({
   text: Schema.String,
   reaction: Schema.NullOr(Schema.Literals(["done", "stopped", "failed"])),
   replacesAnswer: Schema.optional(Schema.Boolean),
+  clearsReceived: Schema.optional(Schema.Boolean),
 });
 export type PendingFinal = typeof PendingFinal.Type;
 
@@ -21,6 +22,7 @@ const StatusPost = Schema.Struct({
   messageId: Schema.NullOr(Schema.String),
   stopToken: Schema.NullOr(Schema.String),
   final: Schema.optional(PendingFinal),
+  mergedMessageIds: Schema.optional(Schema.Array(Schema.String)),
 });
 export type StatusPost = typeof StatusPost.Type;
 
@@ -31,12 +33,14 @@ const StatusPostsFile = Schema.Struct({
   version: Schema.Literal(1),
   posts: Schema.Record(Schema.String, StatusPost),
   stops: Schema.Record(Schema.String, StopButton),
+  receivedReactions: Schema.optional(Schema.Record(Schema.String, Schema.String)),
 });
 const decodeStatusPostsFile = Schema.decodeUnknownSync(StatusPostsFile);
 
 export class MessagingStatusPosts {
   readonly posts = new Map<string, StatusPost>();
   readonly stops = new Map<string, StopButton>();
+  readonly receivedReactions = new Map<string, string>();
   readonly restored = new Set<string>();
   readonly #path: string | null;
   readonly #writes = Semaphore.makeUnsafe(1);
@@ -63,6 +67,8 @@ export class MessagingStatusPosts {
     }
     for (const [token, stop] of Object.entries(file.stops))
       if (connectionIds.has(stop.connectionId)) this.stops.set(token, stop);
+    for (const [key, connectionId] of Object.entries(file.receivedReactions ?? {}))
+      if (connectionIds.has(connectionId)) this.receivedReactions.set(key, connectionId);
   }
 
   readonly save = Effect.fn("MessagingStatusPosts.save")(function* (this: MessagingStatusPosts) {
@@ -72,7 +78,12 @@ export class MessagingStatusPosts {
       Effect.suspend(() =>
         writeJsonFileAtomically(
           path,
-          { version: 1, posts: Object.fromEntries(this.posts), stops: Object.fromEntries(this.stops) },
+          {
+            version: 1,
+            posts: Object.fromEntries(this.posts),
+            stops: Object.fromEntries(this.stops),
+            receivedReactions: Object.fromEntries(this.receivedReactions),
+          },
           { createDirectory: true },
         ),
       ).pipe(

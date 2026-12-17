@@ -196,6 +196,8 @@ export const messages = {
   "error.remote.signalClosed": "החיבור ל-Signal נסגר לפני שהמארח ענה.",
   "error.remote.relayUnavailable": "Signal לא שלח שרתי ממסר לחיבור הזה. יש לנסות שוב מאוחר יותר.",
   "error.remote.iceFailed": "לא ניתן היה ליצור חיבור ישיר למארח. חומת אש, VPN או שרת proxy יכולים לחסום אותו.",
+  "error.remote.hostPrivateNetwork":
+    "המארח הציע רק כתובות של רשת פרטית (Tailscale או אותה רשת Wi-Fi), והמכשיר הזה לא יכול להגיע אליהן. חברו את המכשיר הזה לרשת הזו. אם המארח משתמש ב-רשת פרטית, במארח הגדירו את Mobile Connect > אופן החיבור של מכשירים ל-דרך OpenBot.",
   "error.remote.iceDisconnected": "החיבור הישיר למארח אבד.",
   "error.remote.webrtcBlocked":
     "המכשיר הזה חוסם את החיבור ש-OpenBot צריך. אם מצב נעילה מופעל, כבה אותו עבור OpenBot בהגדרות > פרטיות ואבטחה > מצב נעילה.",
@@ -225,6 +227,11 @@ export const messages = {
   "error.remote.serverNotLoaded": "לא ניתן היה לטעון את השרת. יש לנסות שוב.",
   "error.remote.localServerNotStarted":
     "השרת במחשב הזה לא הופעל. יש לנסות שוב. אם הוא לא מופעל, יש להפעיל מחדש את OpenBot במחשב הזה.",
+  "error.remote.restoreConflict": "חלק מקובצי השרת חסרים או השתנו. אין אפשרות לשחזר את השרת בבטחה.",
+  "error.remote.localServerShared": "חשבון אחר משתמש בסביבת העבודה המקומית הזו. אין אפשרות למחוק אותה מהחשבון הזה.",
+  "error.remote.localServerCleanupPending": "לא ניתן היה להעביר את כל קובצי השרת. OpenBot ינסה שוב בהפעלה הבאה.",
+  "error.remote.localServerBusy":
+    "יש להמתין לסיום פעולות הסוכנים, תהליכי העבודה והעברות הקבצים במחשב זה. לאחר מכן יש לנסות שוב.",
   "error.remote.localServerNotFound": "השרת הזה אינו במחשב הזה.",
   "error.remote.localServerAccountRemovalFailed":
     "השרת נמחק במחשב שלו, אבל החשבון עדיין מציג אותו. יש למחוק אותו שוב כדי להסיר אותו מהחשבון.",

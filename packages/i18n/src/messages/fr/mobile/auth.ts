@@ -41,6 +41,13 @@ export const messages = {
   "mobile.auth.email.send": "Envoyer le code",
   "mobile.auth.email.sending": "Envoi du code…",
   "mobile.auth.email.tryAgainIn": "Réessayer dans {time}",
+  "mobile.auth.email.tryAgainInHours": { one: "Réessayer dans {count} heure", other: "Réessayer dans {count} heures" },
+  "mobile.auth.email.tryAgainInDays": { one: "Réessayer dans {count} jour", other: "Réessayer dans {count} jours" },
+  "mobile.auth.email.humanCheck": "Confirmer que je suis une personne",
+  "mobile.auth.email.humanCheckHint":
+    "Les codes ne sont pas arrivés ? Regardez dans votre dossier de spam. Ou effectuez une courte vérification pour recevoir un autre code.",
+  "mobile.auth.email.spamHint":
+    "Vous n’avez pas reçu le code ? Regardez dans votre dossier de spam ou de courrier indésirable.",
   "mobile.auth.email.checkDelivery": "Vérifier la remise",
   "mobile.auth.email.checkAgainIn": "Revérifier dans {time}",
   "mobile.auth.email.codeTitle": "Consultez votre boîte de réception",
@@ -60,6 +67,9 @@ export const messages = {
   "mobile.auth.email.companyWaiting": "En attente de la connexion d’entreprise…",
   "mobile.auth.email.developmentCode": "Code de développement : {code}",
   "mobile.auth.email.error.invalidEmail": "Saisissez une adresse e-mail valide.",
+  "mobile.auth.email.suggestion": "Vouliez-vous dire {email} ?",
+  "mobile.auth.email.error.undeliverable":
+    "Les e-mails envoyés à cette adresse sont rejetés. Vérifiez l’adresse ou utilisez une autre adresse e-mail.",
   "mobile.auth.email.error.wait": "Patientez avant de demander un autre code.",
   "mobile.auth.email.error.deliveryUnconfirmed":
     "OpenBot n’a pas pu confirmer l’envoi du code. Vérifiez la remise avant d’envoyer un autre code.",
@@ -69,8 +79,6 @@ export const messages = {
   "mobile.auth.email.error.tooManyAttempts": "Trop de codes incorrects. Envoyez un nouveau code.",
   "mobile.auth.email.error.verifyFailed": "OpenBot n’a pas pu vérifier le code. Réessayez.",
   "mobile.auth.error.sessionEnded": "Votre session a pris fin. Reconnectez-vous.",
-  "mobile.auth.sessionEnded.title": "Vous êtes déconnecté",
-  "mobile.auth.sessionEnded.signIn": "Se connecter",
   "mobile.auth.error.connectionInProgress": "Une autre connexion est en cours. Attendez qu’elle se termine.",
   "mobile.auth.error.invalidCode": "Ce n’est pas un code OpenBot Mobile Connect valide.",
   "mobile.auth.error.codeOutdated": "Générez un nouveau code Mobile Connect dans une app de bureau à jour.",

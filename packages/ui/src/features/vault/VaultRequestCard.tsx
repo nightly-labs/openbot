@@ -100,6 +100,7 @@ function ApiKeyRequestForm(props: {
   onScopeChange: (scope: string) => void;
   onSubmit: () => void;
 }) {
+  const { sourceText } = useText();
   return (
     <form
       id={props.formId}
@@ -124,12 +125,12 @@ function ApiKeyRequestForm(props: {
       </Field>
       <Show when={props.scope}>
         {(choice) => (
-          <Field label={choice().label}>
+          <Field label={sourceText(choice().label)}>
             <NativeSelect
               value={props.scopeChoice}
               onChange={(event) => props.onScopeChange(event.currentTarget.value)}
             >
-              <For each={choice().options}>{(option) => <option value={option}>{option}</option>}</For>
+              <For each={choice().options}>{(option) => <option value={option}>{sourceText(option)}</option>}</For>
             </NativeSelect>
           </Field>
         )}
@@ -139,7 +140,7 @@ function ApiKeyRequestForm(props: {
 }
 
 export function VaultRequestCard(props: VaultRequestCardProps) {
-  const { t, errorMessage } = useText();
+  const { t, errorMessage, sourceText } = useText();
   const [dialogOpen, setDialogOpen] = createSignal(false);
   const formId = createUniqueId();
   const [apiKey, setApiKey] = createSignal("");
@@ -187,8 +188,10 @@ export function VaultRequestCard(props: VaultRequestCardProps) {
 
   const savedDetail = (saved: UiVaultSavedItem | undefined) => {
     switch (props.kind) {
-      case "apiKey":
-        return [props.prefill.name, text(props.values, UI_API_KEY_SCOPE_FIELD_ID)].filter(Boolean).join(" · ");
+      case "apiKey": {
+        const scope = text(props.values, UI_API_KEY_SCOPE_FIELD_ID);
+        return [props.prefill.name, scope && sourceText(scope)].filter(Boolean).join(" · ");
+      }
       case "card": {
         if (!saved) return "";
         const masked =

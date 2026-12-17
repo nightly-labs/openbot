@@ -51,6 +51,8 @@ export const messages = {
   "error.team.routeNotFound": "Nie znaleziono ścieżki.",
   "error.team.requestFailed": "Żądanie nie powiodło się.",
   "error.team.tooManySignInAttempts": "Zbyt wiele prób logowania. Spróbuj ponownie później.",
+  "error.team.newAddressSignInLimit":
+    "Ten adres e-mail nie ma jeszcze konta OpenBot, więc dostaje tylko kilka kodów logowania. Spróbuj ponownie później.",
   "error.team.clientUpdateRequired": "Zaktualizuj tego klienta OpenBot przed połączeniem z tym hostem.",
   "error.team.hostUpdateRequired": "Zaktualizuj OpenBot na hoście przed połączeniem.",
   "error.team.serverSafeMode": "Ten serwer działa w trybie awaryjnym, ponieważ OpenBot się na nim nie uruchamia.",
@@ -77,12 +79,16 @@ export const messages = {
   "error.team.agentHideUnsupported": "To połączenie nie obsługuje ukrywania agentów.",
   "error.team.agentColorsUnsupported": "To połączenie nie obsługuje kolorów agentów.",
   "error.team.agentVoicesUnsupported": "To połączenie nie obsługuje głosów agentów.",
+  "error.team.voiceAudioUnsupported": "To połączenie nie może wysyłać nagrań głosowych do modeli.",
+  "error.team.spokenMessagesUnsupported": "To połączenie nie może wysyłać wiadomości z rozmowy głosowej.",
   "error.team.chatColorsUnsupported": "To połączenie nie obsługuje kolorów czatu.",
   "error.team.routineRunPlaceUnsupported": "To połączenie nie może zmienić miejsca uruchamiania rutyny.",
   "error.team.routinePauseReasonsUnsupported": "To połączenie nie może pokazać, dlaczego rutyna jest wstrzymana.",
   "error.team.activeQueuesUnsupported": "To połączenie nie może pokazać kolejek wszystkich agentów.",
   "error.team.routinesOnceUnsupported": "To połączenie nie może zapisać jednorazowych rutyn.",
   "error.team.routineRunCommandUnsupported": "To połączenie nie może podać polecenia uruchomienia rutyny.",
+  "error.team.routineCalendarUnsupported": "To połączenie nie może wczytać harmonogramu rutyn.",
+  "error.team.routineCalendarInvalid": "Żądanie harmonogramu rutyn jest nieprawidłowe.",
   "error.team.threadQueueUnsupported": "To połączenie nie może pokazać kolejki wątku pobocznego.",
   "error.team.threadRequestsUnsupported": "To połączenie nie może pokazać próśb wątku pobocznego do innych agentów.",
   "error.team.hostTurnLimitsUnsupported": "To połączenie nie może pokazać ani zmienić limitów wątków serwera.",
@@ -95,6 +101,8 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "To połączenie nie obsługuje folderów w folderach.",
   "error.team.libraryFoldersUnsupported": "To połączenie nie obsługuje folderów Biblioteki.",
   "error.team.dashboardUnsupported": "To połączenie nie obsługuje Pulpitu.",
+  "error.team.customWidgetsUnsupported": "To połączenie nie obsługuje widżetów ekranu głównego.",
+  "error.team.dashboardPagesUnsupported": "To połączenie nie obsługuje stron Pulpitu.",
   "error.team.workflowFoldersUnsupported": "To połączenie nie obsługuje folderów przepływów pracy.",
   "error.team.agentNotificationLevelsUnsupported":
     "Ten serwer nie może zapisać Twojego poziomu powiadomień dla każdego agenta. Zaktualizuj OpenBot na komputerze, na którym działa.",
@@ -114,6 +122,11 @@ export const messages = {
   "error.team.sideQuestionUnsupported": "To połączenie nie obsługuje pytań pobocznych.",
   "error.team.liveVoiceUnsupported":
     "Ten serwer nie obsługuje głosu na żywo Codex. Zaktualizuj OpenBot na komputerze, na którym działa.",
+  "error.team.geminiLiveVoiceUnsupported":
+    "Ten serwer nie obsługuje głosu na żywo Gemini. Zaktualizuj OpenBot na komputerze, na którym działa.",
+  "error.team.clientComputerUnsupported":
+    "Ten serwer nie obsługuje udostępnionych komputerów. Zaktualizuj OpenBot na komputerze, na którym działa.",
+  "error.team.clientComputerCommandUnknown": "Agent nie czeka już na tę akcję na twoim komputerze.",
   "error.team.routineFlowsUnsupported":
     "Ten serwer nie obsługuje przepływów rutyn. Zaktualizuj OpenBot na komputerze, na którym działa.",
   "error.team.routineCanvasTooLarge":
@@ -151,8 +164,12 @@ export const messages = {
     "To połączenie nie obsługuje rozmiaru kompaktowania dla tego dostawcy.",
   "error.team.cacheExpiryCompactionUnsupported":
     "To połączenie nie obsługuje kompaktowania przed wygaśnięciem pamięci podręcznej.",
+  "error.team.backgroundCompactionUnsupported": "To połączenie nie obsługuje kompaktowania w tle.",
+  "error.team.promptSuggestionsUnsupported": "To połączenie nie obsługuje sugestii następnej wiadomości.",
   "error.team.mediaApprovalCreditsUnsupported": "To połączenie nie obsługuje progu zatwierdzania kredytów.",
   "error.team.mediaApprovalCreditsInvalid": "Wpisz liczbę całkowitą kredytów od 0 do 100 000.",
+  "error.team.googleAppsUsageUnsupported": "To połączenie nie obsługuje użycia aplikacji Google.",
+  "error.team.googleAppsLimitInvalid": "Wpisz liczbę całkowitą kredytów od 0 do 100 000 albo wyłącz limit.",
   "error.team.providerEnvironmentUnsupported": "To połączenie nie obsługuje zmiennych dostawcy.",
   "error.team.modelVisibilityUnsupported": "To połączenie nie obsługuje listy modeli.",
   "error.team.providerDefaultUnsupported": "To połączenie nie obsługuje domyślnego dostawcy.",
@@ -205,6 +222,7 @@ export const messages = {
   "error.team.signInRelayUsed": "To logowanie zostało już wysłane.",
   "error.team.signInRelayMismatch": "Ten adres nie pochodzi z tego logowania.",
   "error.team.signInRelayLinkUnknown": "Żaden agent na tym serwerze nie pokazał tego linku logowania.",
+  "error.team.hostSharedInstructionsUnsupported": "To połączenie nie obsługuje pola O mnie i zasad.",
   "error.team.hostPersonalityUnsupported": "To połączenie nie obsługuje osobowości serwera.",
   "error.team.agentWaitsUnsupported": "To połączenie nie obsługuje otwartych oczekiwań.",
   "error.team.pendingApprovalUnsupported": "To połączenie nie pozwala odczytać całej prośby o zgodę.",

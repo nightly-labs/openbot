@@ -8,8 +8,9 @@ short command list in `AGENTS.md`.
 
 Full lint and typecheck read more than the changed files. A shared export can break desktop,
 mobile, or a service outside the edited project. Lint uses
-`biome check --max-diagnostics=none .`: the default diagnostic limit hides findings after the first
-20 even though the reported total includes them. `bun run format` adds `--write` to the full scan;
+`biome check --config-path=biome.full.json --max-diagnostics=none .`: the default diagnostic limit
+hides findings after the first 20 even though the reported total includes them. `biome.full.json`
+adds the rules that scan the whole project (see [Scanner rules](#scanner-rules)). `bun run format` adds `--write` to the full scan;
 this is why routine fixes target paths or use the staged-file hook.
 
 The aggregate typecheck selects `typecheck:*`. Mobile was previously named only `mobile:typecheck`
@@ -87,7 +88,7 @@ a section to another file, such as one in `docs/architecture/`, update each link
 
 The pre-commit hook in `.githooks/pre-commit` runs `check:staged`, then `check:ui` and
 `scripts/staged-typecheck.ts`. The last two run only when the commit stages code, style, GritQL,
-`tsconfig*.json`, `package.json`, `biome.json`, `apps/mobile/app.json` or `bun.lock` files, so a commit
+`tsconfig*.json`, `package.json`, `biome.json`, `biome.full.json`, `apps/mobile/app.json` or `bun.lock` files, so a commit
 of only text or data JSON is fast.
 
 `scripts/staged-typecheck.ts` reads the root `typecheck:*` scripts and selects each project that can
@@ -129,15 +130,21 @@ Its main jobs are:
 | Job | Runner | Commands |
 | --- | --- | --- |
 | Check | `ubuntu-latest` | `bun run knip:check`, `bun run check:assets`, `bun run check:doc-links`, `bun run check:desktop:static`, then `bun run i18n:check`, `bun run types:ratchet`, `bun run check:agent-context`, `bun run check:migrations` and `bun scripts/whats-new-translations.ts` in parallel |
-| Browser smoke | `ubuntu-latest` | `xvfb-run -a bun run test:browser`, then `xvfb-run -a bun run test:browser-agent-session` |
+| Browser smoke | `ubuntu-latest` | `xvfb-run -a bun run test:browser` |
 | Tests (desktop) | `ubuntu-latest` | `bun run test:desktop` |
 | Signal E2E | `ubuntu-latest` | `bun run test:signal`, when `remote/` or `scripts/` changes |
-| Team API routes E2E | `ubuntu-latest` | `test:team-api-routes`, `test:watch-relay-host`, `test:crm-team-api`, `test:sync`, `test:sync-log`, `test:remote-sync`, `test:remote-sync-webrtc` and `test:account-activity-reporter`, each with `bun run` in its own step, then `bun scripts/release-version-comparator-e2e.ts` and `bun run test:automation-cli`, when desktop code changes |
-| Team API and reverse actions E2E | `ubuntu-latest` | `test:team-legacy-clients`, `test:team-protocol-v10`, `test:team-webrtc-wire-parity`, `test:remote-viewer-proxy`, `test:server-safe-mode`, `test:team-session-revoke`, `test:sign-in-relay-paste`, `test:server-mute`, `test:routine-pause-resume`, `test:agent-hide-restore`, `test:messaging-pause-resume`, `test:messaging-discord-access`, `test:messaging-discord-embeds`, `test:messaging-place-history`, `test:messaging-slack-ping-reply`, `test:turn-input`, `test:provider-update-busy`, `test:provider-update-automatic`, `test:provider-runtime-remove`, `test:provider-exit-session`, `test:acp-subagents`, `test:codex-subagent-steps`, `test:subagent-status`, `test:codex-hung-app-server`, `test:codex-missing-rollout`, `test:codex-idle-thread-release`, `test:zip-attachments`, `test:mp4-attachments`, `test:svg-attachments`, `test:any-file-attachments`, `test:channel-notifications`, `test:memory-review` and `test:skill-revision`, each with `bun run` in its own step, when the `desktop` lane runs |
-| Provider fakes E2E | `ubuntu-latest` | `test:custom-agents`, `test:custom-agents:login-path`, `test:acp-directories`, `test:acp-flavors`, `test:acp-turn-stall`, `test:agent-database-host-start`, `test:acp-mcp-names`, `test:provider-conformance`, `test:opencode-expired-key`, `test:opencode-downgraded-session`, `test:cline-free-models`, `test:cline-plan-limit-failover` and `test:provider-transcript-replay`, each with `bun run` in its own step, when the `desktop` lane runs. The fake agents are in `scripts/provider-fakes/`; the replayed transcripts of released CLIs are in `scripts/provider-fakes/transcripts/`, and `bun scripts/record-provider-transcript.ts` records a new one |
+| Team API routes E2E | `ubuntu-latest` | `test:team-api-routes`, `test:remote-sync` and `test:remote-sync-webrtc`, each with `bun run` in its own step, when desktop code changes |
+| Team API and reverse actions E2E | `ubuntu-latest` | `test:team-legacy-clients`, `test:team-protocol-v10`, `test:team-protocol-decoders`, `test:team-webrtc-wire-parity` and `test:team-session-revoke`, each with `bun run` in its own step, when the `desktop` lane runs |
+| Provider fakes E2E | `ubuntu-latest` | `test:provider-conformance` and `test:provider-transcript-replay`, each with `bun run` in its own step, when the `desktop` lane runs. The fake agents are in `scripts/provider-fakes/`; the replayed transcripts of released CLIs are in `scripts/provider-fakes/transcripts/`, and `bun scripts/record-provider-transcript.ts` records a new one |
 | Surfaces | `ubuntu-latest` | Parallel groups described below, then `bun run remote:check:compose`, `test:mobile-share-sender`, `test:mobile-stream-reconcile`, `test:mobile-ota`, `test:mobile-ota-notes` and `test:mobile-release-announcement` |
-| API | `ubuntu-latest` | `bun run check:api`, then, for a pull request from this repository, upload `apps/auth-api/dist` |
+| API | `ubuntu-latest` | `typecheck:api`, `test:api`, `test:billing-snapshot`, `test:credits`, `test:account-deletion`, `test:access-token-revoke`, `test:session-ticket-replica` and `api:build:check`, then, for a pull request from this repository, upload `apps/auth-api/dist`. `bun run check:api` runs all API tests locally |
 | Storybook build | `ubuntu-latest` | `bun run build-storybook` |
+
+CI runs only the crucial paths: the static checks, the migration, trust boundary and secret
+redaction tests, the Team API wire contract, one smoke test for each surface, provider conformance
+and the core account service tests. The other E2E scripts under `scripts/` and
+`apps/auth-api/scripts/` are manual checks: run the ones that a change affects, as
+[Checks](../AGENTS.md#checks) says.
 
 CI uses native GitHub Actions `parallel` groups. Each group waits for all its steps and fails
 if a step fails. The steps have separate logs. The groups run in this order:
@@ -206,14 +213,14 @@ renderer bundles it. Then it selects the lanes:
 | --- | --- | --- |
 | `code` | Check, Tests (desktop) | anything that is left |
 | `docs` | Check, with only `check:doc-links` when `code` is off | any Markdown file, before the removal above, or `scripts/check-doc-links.ts` |
-| `desktop` | Browser smoke, Team API routes E2E (with Local scripts CLI E2E), Team API and reverse actions E2E | outside `apps/auth-api`, `apps/mobile`, `apps/mobile-updates`, `apps/site-router`, `apps/status`, `remote` and `docker` |
+| `desktop` | Browser smoke, Team API routes E2E, Team API and reverse actions E2E | outside `apps/auth-api`, `apps/mobile`, `apps/mobile-updates`, `apps/site-router`, `apps/status`, `remote` and `docker` |
 | `api` | API | in `apps/auth-api`, `apps/site-router`, `src/renderer` or `resources`, or a `CHANGELOG.md` |
 | `remote` | Signal E2E | in `remote` or `scripts` |
 | `storybook` | Storybook build | in `src`, `apps/auth-api`, `apps/status`, `.storybook`, `resources`, `marketplace` or `build` |
 | `surfaces` | Surfaces (with the share extension page and mobile update server E2E tests), Mobile runtime version | in `apps/mobile`, `apps/mobile-updates`, `apps/site-router`, `apps/status`, `remote` or `scripts` |
 
 A path every workspace reads (`package.json`, `bun.lock`, `bunfig.toml`, `.nvmrc`, `tsconfig*.json`, `biome.json`,
-`.github/`, `packages/`, `tools/`, `patches/`, `vendor/`) runs every lane. `code` runs for a
+`biome.full.json`, `.github/`, `packages/`, `tools/`, `patches/`, `vendor/`) runs every lane. `code` runs for a
 mobile-only pull request: the desktop test run holds a mobile test, and lint and knip cover every
 workspace. The API Worker bundles the
 renderer preview and web client and imports `apps/site-router/src`, so `api` reads them. A push to
@@ -405,12 +412,25 @@ Its positive and negative fixtures run in `scripts/ui-foundation-check.test.ts`.
 
 ### Promise rules
 
-`nursery/noFloatingPromises` is an error in `biome.json`. Await a promise, or write `void` when the
-call is fire-and-forget and the called function handles its own errors. Until 2026-10 a separate
-`lint:ratchet` script held this rule to a per-file baseline. That cost a second full Biome pass in
-CI, so the last findings were fixed and the script was removed.
+`nursery/noFloatingPromises` is an error in `biome.full.json`, so `bun run lint` and CI report it.
+Await a promise, or write `void` when the call is fire-and-forget and the called function handles
+its own errors. Until 2026-10 a separate `lint:ratchet` script held this rule to a per-file
+baseline. That cost a second full Biome pass in CI, so the last findings were fixed and the script
+was removed.
 `nursery/noMisusedPromises` was rejected: its 37 findings were all `if (cachedPromise)` presence
 checks.
+
+### Scanner rules
+
+`nursery/noFloatingPromises` and `nursery/noMisleadingReturnType` (domain `types`) and
+`suspicious/noImportCycles` (domain `project`) make Biome scan and index the whole repository before
+it checks a file. With one of them on, `biome check` of one file took about 17 CPU-seconds and
+3.3 GB; without them it took 0.13 CPU-seconds and 50 MB (2.5.13, 2026-12-15). `--skip` does not stop
+the scan, because the configuration decides it. Agents, editors and the pre-commit hook run Biome
+on a few files many times, so these rules are only in `biome.full.json`, which extends `biome.json`.
+`bun run lint` uses it, and CI runs `bun run lint`. To check changed files for these rules, run
+`biome lint --config-path=biome.full.json <paths>`. Put a new rule of the `types` or `project`
+domain in `biome.full.json`, not in `biome.json`.
 
 Biome reports every GritQL plugin under the one category `plugin`, so each plugin message starts
 with `[<name>]`. A new GritQL rule must start with no findings.

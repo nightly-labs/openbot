@@ -1,12 +1,5 @@
 import type { ConversationSubagent, ConversationSubagentStatus } from "@openbot/contracts/ipc";
 import { Typography } from "heroui-native";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
-import CircleCheck from "lucide-react-native/icons/circle-check";
-import CircleX from "lucide-react-native/icons/circle-x";
-import GitFork from "lucide-react-native/icons/git-fork";
-import LoaderCircle from "lucide-react-native/icons/loader-circle";
-import Minus from "lucide-react-native/icons/minus";
-import X from "lucide-react-native/icons/x";
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import Animated, {
@@ -29,6 +22,7 @@ import {
 } from "@/features/chat/model/subagents";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
+import { ChevronRight, CircleCheck, CircleX, GitFork, LoaderCircle, Minus, X } from "@/shared/ui/icons";
 import { ACTIVITY_ICON_SIZE, ChatActivityLine, useActivityColors } from "./chat-activity-line";
 
 type SubagentsMessage = Extract<ChatMessage, { kind: "subagents" }>;

@@ -130,6 +130,7 @@ export interface ProbeOptions {
   localCacheTtl?: string;
   syncLimitMs?: string;
   backgroundCutMs?: number;
+  dropBackground?: boolean;
 }
 
 interface TruthState {
@@ -488,7 +489,7 @@ export default {
     const plane = new RemoteControlPlane(bindings, {
       now: () => body.options.clock,
       schedule: (effect) => {
-        scheduled.push(effect);
+        if (!body.options.dropBackground) scheduled.push(effect);
       },
       fetch: async () => new Response(null, { status: 200 }),
       hostState: null,

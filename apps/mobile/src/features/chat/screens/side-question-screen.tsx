@@ -4,7 +4,6 @@ import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { useIsFocused, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import MessageCircleX from "lucide-react-native/icons/message-circle-x";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, useColorScheme, View } from "react-native";
 import { KeyboardGestureArea } from "react-native-keyboard-controller";
@@ -14,7 +13,6 @@ import { ChatAgentNotice } from "@/features/chat/components/chat-agent-notice";
 import { ChatComposer } from "@/features/chat/components/chat-composer";
 import { ChatHeader } from "@/features/chat/components/chat-header";
 import { ChatMessageList } from "@/features/chat/components/chat-message-list";
-import { useRowsAfterOpenTransition } from "@/features/chat/components/chat-view";
 import { useChatMotion } from "@/features/chat/components/use-chat-motion";
 import {
   useComposerDictation,
@@ -44,6 +42,7 @@ import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 import { useAppActive } from "@/shared/lib/use-app-active";
 import { useReducedTransparency } from "@/shared/lib/use-reduced-transparency";
+import { MessageCircleX } from "@/shared/ui/icons";
 
 const NO_MESSAGES: never[] = [];
 const NO_ALIASES: ReadonlyMap<string, string> = new Map();
@@ -133,15 +132,8 @@ function SideQuestionChat({ target }: { target: AgentChatTarget }) {
     "background",
   ]);
   const appActive = useAppActive();
-  const rowsShown = useRowsAfterOpenTransition();
   const lastUserId = messages.findLast((row) => row.kind === "message" && row.author === "user")?.id ?? null;
-  const motion = useChatMotion(
-    insets.top + 84,
-    keyboardOffset,
-    rowsShown,
-    rowsShown && messages.length > 0,
-    lastUserId,
-  );
+  const motion = useChatMotion(insets.top + 84, keyboardOffset, true, messages.length > 0, lastUserId);
   const dictation = useComposerDictation({
     enabled: isFocused && canAsk,
     focused: isFocused,
@@ -233,7 +225,6 @@ function SideQuestionChat({ target }: { target: AgentChatTarget }) {
         <ChatMessageList
           bubbleSurface={String(background)}
           agents={serverAgents}
-          rowsShown={rowsShown}
           target={target}
           motion={motion}
           sending={false}

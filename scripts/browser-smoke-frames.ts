@@ -10,7 +10,8 @@ export async function waitForPresentedFrame(contents: WebContents, timeoutMs = 6
       )
         .split(" ")
         .map(Number);
-      const size = (await contents.capturePage()).getSize();
+      contents.invalidate();
+      const size = (await contents.capturePage(undefined, { stayAwake: true })).getSize();
       last = `${size.width}x${size.height} for a ${width}x${height} viewport at ${ratio}x`;
       if (Math.abs(size.width - width * ratio) <= 1 && Math.abs(size.height - height * ratio) <= 1) return;
     } catch (error) {

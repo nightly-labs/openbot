@@ -13,6 +13,7 @@ import type {
   ListEventRoutinesInput,
   SaveEventRoutineInput,
   SetWebhookSecretInput,
+  WebhookDomainSettings,
   WebhookTestResult,
 } from "@openbot/contracts/ipc-events";
 import { isEventJsonValue } from "@openbot/contracts/ipc-events";
@@ -21,7 +22,15 @@ import {
   WEBHOOK_DELIVERY_BODY_BYTES_LIMIT,
   type WebhookDeliveryStatus,
 } from "@openbot/contracts/signal-protocol/messages";
-import { STANDARD_WEBHOOKS_FORMAT, WEBHOOK_ROUTES_LIMIT } from "@openbot/contracts/signal-protocol/webhook-route";
+import {
+  STANDARD_WEBHOOKS_FORMAT,
+  URL_TOKEN_WEBHOOK_FORMAT,
+  WEBHOOK_DELIVERY_ID_PATTERN,
+  WEBHOOK_FORM_BODY,
+  WEBHOOK_ROUTES_LIMIT,
+  type WebhookBodyType,
+  type WebhookSignatureFormat,
+} from "@openbot/contracts/signal-protocol/webhook-route";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, registerSecretValue } from "@openbot/logging";
 import { RoutineInputError } from "@openbot/team-client/routine-schedule";
@@ -52,8 +61,16 @@ import {
 } from "./host-events-api";
 import type { SecretCipher } from "./provider-credential-store";
 import type { WebhookIngressDelivery } from "./signal-ingress";
+import { normalizeWebhookDomain } from "./webhook-domain";
 import type { HostWebhookEventFiles } from "./webhook-event-files";
-import { signWebhookBody, verifyStandardWebhookSignature, verifyWebhookSignature } from "./webhook-security";
+import {
+  signWebhookBody,
+  verifyStandardWebhookSignature,
+  verifyWebhookSignature,
+  verifyWebhookUrlToken,
+  type WebhookSignatureInput,
+  webhookUrlToken,
+} from "./webhook-security";
 
 const logger = createOpenBotLogger("host-events");
 const DEFAULT_ACTIVITY_LIMIT = 50;
@@ -70,6 +87,12 @@ export interface HostWebhookRelay {
   ensureHost(): Effect.Effect<void>;
   registerRoute(routeId: string): Effect.Effect<string, { readonly cause: unknown } | WebhookRouteConflict>;
   revokeRoute(routeId: string): Effect.Effect<void, { readonly cause: unknown }>;
+}
+
+export interface HostWebhookDomain {
+  get(): string | null;
+  save(domain: string | null): Effect.Effect<void, { readonly cause: unknown }>;
+  check(domain: string): Effect.Effect<void, HostEventsFailure>;
 }
 
 interface HostWorkflowWebhooks {
@@ -95,7 +118,7 @@ type WebhookIgnoredReason = "event-type" | "filter" | "inactive" | "busy" | "ref
 
 export interface WebhookDeliveryReport {
   ownerKind: WebhookRouteOwner["kind"] | null;
-  format: "openbot" | "standard";
+  format: "openbot" | "standard" | "url-token";
   result: WebhookDeliveryResult;
   ignoredReason: WebhookIgnoredReason | null;
   status: WebhookDeliveryStatus;
@@ -129,6 +152,7 @@ export interface HostEventsServiceOptions {
   workflows?: HostWorkflowWebhooks;
   cipher: SecretCipher;
   relay: HostWebhookRelay;
+  domain?: HostWebhookDomain;
   eventFiles?: HostWebhookEventFiles;
   accountPrincipal: () => string | null;
   onDelivery?: (report: WebhookDeliveryReport) => void;
@@ -159,6 +183,11 @@ function newWebhookSecret(): string {
 const SENDER_SECRET_PATTERN = /^[\x21-\x7e]{16,1024}$/u;
 
 type TestEventData = { [key: string]: TestEventData | EventScalar };
+
+function registerWebhookSecret(secret: string): void {
+  registerSecretValue(secret);
+  registerSecretValue(webhookUrlToken(secret));
+}
 
 function testEventData(filters: readonly EventFilter[]): EventJsonValue {
   const root: TestEventData = Object.create(null);
@@ -205,6 +234,7 @@ function refused(
 
 function deliveryResult(received: ReceivedDelivery): WebhookDeliveryResult {
   if (received.kind === "too-large") return "too_large";
+  if (received.kind === "queued") return "started";
   return received.kind === "bad-answer" ? "bad_body" : received.kind;
 }
 
@@ -216,6 +246,7 @@ function deliveryAgeMs(timestamp: string, now: number): number | null {
 function deliveryStatus(result: ReceivedDelivery) {
   switch (result.kind) {
     case "started":
+    case "queued":
     case "ignored":
       return 202;
     case "duplicate":
@@ -240,15 +271,30 @@ interface DecodedWebhookBody {
   alternateType?: string | undefined;
   occurredAt: string | null;
   data: EventJsonValue;
+  deliveryId?: string | undefined;
 }
 
-function parseJsonObject(body: Uint8Array): DynamicRecord | null {
+function bodyText(body: Uint8Array): string | null {
   try {
-    const value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body));
-    return isDynamicRecord(value) ? value : null;
+    return new TextDecoder("utf-8", { fatal: true }).decode(body);
   } catch {
     return null;
   }
+}
+
+function parseJson(body: Uint8Array): { value: unknown } | null {
+  const text = bodyText(body);
+  if (text === null) return null;
+  try {
+    return { value: JSON.parse(text) };
+  } catch {
+    return null;
+  }
+}
+
+function parseJsonObject(body: Uint8Array): DynamicRecord | null {
+  const parsed = parseJson(body);
+  return parsed && isDynamicRecord(parsed.value) ? parsed.value : null;
 }
 
 function isEventType(value: unknown): value is string {
@@ -277,6 +323,65 @@ function decodeStandardWebhookBody(body: Uint8Array): DecodedWebhookBody | null 
   const alternateType = isEventType(value.event_type) ? value.event_type : undefined;
   return { type: value.type, alternateType, occurredAt, data: value };
 }
+
+const SENDER_EVENT_TYPE_FIELDS = ["type", "eventType", "event_type", "event"] as const;
+const SENDER_OCCURRED_AT_FIELDS = ["occurredAt", "createdAt", "timestamp", "created_at"] as const;
+const SENDER_EVENT_ID_FIELDS = ["eventId", "event_id"] as const;
+const SENDER_DEFAULT_EVENT_TYPE = "webhook";
+
+function isIsoDate(value: unknown): value is string {
+  return isString(value) && ISO_DATE_PREFIX.test(value) && !Number.isNaN(Date.parse(value));
+}
+
+function parseFormBody(body: Uint8Array): DynamicRecord | null {
+  const text = bodyText(body);
+  if (text === null) return null;
+  const fields = new Map<string, string | string[]>();
+  for (const [key, value] of new URLSearchParams(text)) {
+    const known = fields.get(key);
+    fields.set(key, known === undefined ? value : [...(Array.isArray(known) ? known : [known]), value]);
+  }
+  return Object.fromEntries(fields);
+}
+
+function senderBodyValue(body: Uint8Array, bodyType: WebhookBodyType | undefined): { value: unknown } | null {
+  if (bodyType !== WEBHOOK_FORM_BODY) return parseJson(body);
+  const value = parseFormBody(body);
+  return value ? { value } : null;
+}
+
+function isSenderEventId(value: unknown): value is string {
+  return isString(value) && WEBHOOK_DELIVERY_ID_PATTERN.test(value);
+}
+
+function decodeSenderWebhookBody(body: Uint8Array, bodyType: WebhookBodyType | undefined): DecodedWebhookBody | null {
+  const parsed = senderBodyValue(body, bodyType);
+  if (!parsed || !isEventJsonValue(parsed.value)) return null;
+  const data = parsed.value;
+  if (!isDynamicRecord(data)) return { type: SENDER_DEFAULT_EVENT_TYPE, occurredAt: null, data };
+  const type = SENDER_EVENT_TYPE_FIELDS.map((field) => data[field]).find(isEventType) ?? SENDER_DEFAULT_EVENT_TYPE;
+  const occurredAt = SENDER_OCCURRED_AT_FIELDS.map((field) => data[field]).find(isIsoDate) ?? null;
+  const deliveryId = SENDER_EVENT_ID_FIELDS.map((field) => data[field]).find(isSenderEventId);
+  return { type, occurredAt, data, deliveryId };
+}
+
+type WebhookVerifier = (secret: string, input: WebhookSignatureInput, signature: string) => void;
+
+const WEBHOOK_VERIFIERS: Record<WebhookSignatureFormat, WebhookVerifier> = {
+  [STANDARD_WEBHOOKS_FORMAT]: verifyStandardWebhookSignature,
+  [URL_TOKEN_WEBHOOK_FORMAT]: verifyWebhookUrlToken,
+};
+
+function decodeDeliveryBody(input: WebhookIngressDelivery): DecodedWebhookBody | null {
+  if (input.format === undefined) return decodeWebhookBody(input.body);
+  if (input.format === STANDARD_WEBHOOKS_FORMAT) return decodeStandardWebhookBody(input.body);
+  return decodeSenderWebhookBody(input.body, input.bodyType);
+}
+
+const DELIVERY_REPORT_FORMATS: Record<WebhookSignatureFormat, WebhookDeliveryReport["format"]> = {
+  [STANDARD_WEBHOOKS_FORMAT]: "standard",
+  [URL_TOKEN_WEBHOOK_FORMAT]: "url-token",
+};
 
 export class HostEventsService implements HostEventsApi {
   readonly #options: HostEventsServiceOptions;
@@ -321,7 +426,11 @@ export class HostEventsService implements HostEventsApi {
     const { saved, secret } = yield* this.#saveRecord(input);
     yield* this.syncRoutes({ all: false });
     const current = yield* eventStep(() => this.#options.routines.get(input.owner, saved.id) ?? saved);
-    return { routine: eventRoutine(input.owner, current), secret };
+    return {
+      routine: eventRoutine(input.owner, current),
+      secret,
+      ...(secret === null ? {} : { urlToken: webhookUrlToken(secret) }),
+    };
   }).bind(this);
 
   readonly deleteRoutine = Effect.fn("HostEvents.deleteRoutine")(
@@ -345,7 +454,7 @@ export class HostEventsService implements HostEventsApi {
         return yield* eventFailure(sourceText("error.backend.webhookSettingsInvalid"));
       const secret = newWebhookSecret();
       yield* this.#replaceSecret(input, secret, false);
-      return { secret };
+      return { secret, urlToken: webhookUrlToken(secret) };
     },
     (operation) => this.#writes.withPermit(operation),
   ).bind(this);
@@ -421,7 +530,7 @@ export class HostEventsService implements HostEventsApi {
     const secret = yield* this.#writeWorkflowSecret(input);
     yield* this.syncRoutes({ all: false });
     this.#options.workflows?.changed(input.workflowId);
-    return { secret };
+    return { secret, urlToken: webhookUrlToken(secret) };
   }).bind(this);
 
   readonly listActivity = Effect.fn("HostEvents.listActivity")(function* (
@@ -461,7 +570,7 @@ export class HostEventsService implements HostEventsApi {
     const route = yield* this.#requireRoute(input);
     const secret = yield* eventStep(() => {
       const value = this.#options.cipher.decrypt(Buffer.from(route.secretCiphertext, "base64"));
-      registerSecretValue(value);
+      registerWebhookSecret(value);
       return value;
     });
     const eventType = routine.trigger.eventType ?? TEST_EVENT_TYPE;
@@ -488,6 +597,37 @@ export class HostEventsService implements HostEventsApi {
       sourceText(status === 503 ? "error.backend.webhookTestUnavailable" : "error.backend.webhookTestFailed"),
     );
   }).bind(this);
+
+  getWebhookDomain() {
+    return Effect.sync((): WebhookDomainSettings => ({ domain: this.#options.domain?.get() ?? null }));
+  }
+
+  readonly setWebhookDomain = Effect.fn("HostEvents.setWebhookDomain")(function* (
+    this: HostEventsService,
+    input: WebhookDomainSettings,
+  ): Effect.fn.Return<WebhookDomainSettings, HostEventsFailure> {
+    const store = this.#options.domain;
+    if (!store) return yield* eventFailure(sourceText("error.backend.eventsUnavailable"));
+    const domain = input.domain === null ? null : normalizeWebhookDomain(input.domain);
+    if (input.domain !== null && domain === null)
+      return yield* eventFailure(sourceText("error.backend.webhookDomainInvalid"));
+    if (domain !== null && domain !== store.get()) yield* store.check(domain);
+    return yield* this.#applyWebhookDomain(store, domain);
+  }).bind(this);
+
+  readonly #applyWebhookDomain = Effect.fn("HostEvents.applyWebhookDomain")(
+    function* (
+      this: HostEventsService,
+      store: HostWebhookDomain,
+      domain: string | null,
+    ): Effect.fn.Return<WebhookDomainSettings, HostEventsFailure> {
+      if (domain !== store.get()) yield* toHostEventsFailure(store.save(domain));
+      if (!(yield* this.syncRoutes({ all: true })))
+        return yield* eventFailure(sourceText("error.backend.webhookRouteUnavailable"));
+      return { domain };
+    },
+    (operation) => this.#writes.withPermit(operation),
+  ).bind(this);
 
   readonly syncRoutes = Effect.fn("HostEvents.syncRoutes")(
     function* (this: HostEventsService, options: { all: boolean }) {
@@ -600,7 +740,7 @@ export class HostEventsService implements HostEventsApi {
     const received = processed?.received ?? null;
     this.#options.onDelivery?.({
       ownerKind: processed?.ownerKind ?? null,
-      format: input.format === STANDARD_WEBHOOKS_FORMAT ? "standard" : "openbot",
+      format: input.format === undefined ? "openbot" : DELIVERY_REPORT_FORMATS[input.format],
       result: processed ? (processed.refusal ?? (received ? deliveryResult(received) : "failed")) : "failed",
       ignoredReason: received?.kind === "ignored" ? received.reason : null,
       status: processed?.status ?? 503,
@@ -625,7 +765,7 @@ export class HostEventsService implements HostEventsApi {
     const secret = yield* Effect.result(
       eventStep(() => {
         const value = this.#options.cipher.decrypt(Buffer.from(route.secretCiphertext, "base64"));
-        registerSecretValue(value);
+        registerWebhookSecret(value);
         return value;
       }),
     );
@@ -633,15 +773,14 @@ export class HostEventsService implements HostEventsApi {
       logger.warn("A webhook signing secret could not be decrypted.");
       return refused(503, "secret_unreadable", ownerKind);
     }
-    const standard = input.format === STANDARD_WEBHOOKS_FORMAT;
-    const verify = standard ? verifyStandardWebhookSignature : verifyWebhookSignature;
+    const verify = input.format === undefined ? verifyWebhookSignature : WEBHOOK_VERIFIERS[input.format];
     const authenticated = yield* Effect.result(eventStep(() => verify(secret.success, input, input.signature)));
     if (authenticated._tag === "Failure") return refused(401, "bad_signature", ownerKind);
-    const body = standard ? decodeStandardWebhookBody(input.body) : decodeWebhookBody(input.body);
+    const body = decodeDeliveryBody(input);
     if (!body) return refused(400, "bad_body", ownerKind, true);
     const receivedAt = new Date().toISOString();
     const event = {
-      deliveryId: input.deliveryId,
+      deliveryId: body.deliveryId ?? input.deliveryId,
       eventType: body.type,
       alternateEventType: body.alternateType,
       data: body.data,
@@ -775,7 +914,7 @@ export class HostEventsService implements HostEventsApi {
 
   readonly #encrypt = Effect.fn("HostEvents.encrypt")(function* (this: HostEventsService, secret: string) {
     return yield* eventStep(() => {
-      registerSecretValue(secret);
+      registerWebhookSecret(secret);
       return this.#options.cipher.encrypt(secret).toString("base64");
     });
   });

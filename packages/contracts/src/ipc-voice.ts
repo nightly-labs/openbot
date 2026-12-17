@@ -8,7 +8,40 @@ export const VOICE_AUDIO_LIMITS = {
   maximumSeconds: 600,
   maximumWavBytes: 19_200_044,
   maximumRecordingBytes: 1_048_576,
+  maximumVoiceMessageWavBytes: 3_840_044,
 } as const;
+
+export interface VoiceAudioSetting {
+  available: string[];
+  enabled: string[];
+}
+
+export interface SetVoiceAudioInput {
+  provider: string;
+  enabled: boolean;
+}
+
+const VOICE_AUDIO_PROVIDER_LIMIT = 200;
+
+function isVoiceAudioProviders(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.length <= VOICE_AUDIO_PROVIDER_LIMIT &&
+    value.every((provider) => isBoundedString(provider, 128) && provider.length > 0)
+  );
+}
+
+export function decodeVoiceAudioSetting(value: unknown): VoiceAudioSetting {
+  if (!isDynamicRecord(value) || !isVoiceAudioProviders(value.available) || !isVoiceAudioProviders(value.enabled))
+    throw new Error("Invalid voice audio setting.");
+  return { available: [...value.available], enabled: [...value.enabled] };
+}
+
+export function decodeSetVoiceAudioInput(value: unknown): SetVoiceAudioInput {
+  if (!isDynamicRecord(value) || !isBoundedString(value.provider, 128) || !value.provider || !isBoolean(value.enabled))
+    throw new Error("Invalid voice audio change.");
+  return { provider: value.provider, enabled: value.enabled };
+}
 
 export interface VoiceTranscriptionInput {
   audio: Uint8Array;
@@ -544,8 +577,9 @@ export type SpeechLanguage = (typeof SPEECH_LANGUAGES)[number];
 export const SPEECH_SPEEDS = [0.75, 1, 1.25, 1.5, 2] as const;
 export type SpeechSpeed = (typeof SPEECH_SPEEDS)[number];
 
-export const VOICE_TURN_PAUSES = [1_500, 2_000, 3_000, 5_000] as const;
-export type VoiceTurnPause = (typeof VOICE_TURN_PAUSES)[number];
+export const VOICE_TURN_PAUSES = [500, 1_000, 1_500, 2_000, 3_000, 5_000] as const;
+export const VOICE_TURN_PAUSE_LIMITS = { minimum: 100, maximum: 10_000 } as const;
+export type VoiceTurnPause = number;
 
 const SPEECH_SPEED_CYCLE: readonly SpeechSpeed[] = [
   ...SPEECH_SPEEDS.filter((speed) => speed >= 1),
@@ -566,6 +600,7 @@ export interface SpeechSettings {
   speed: SpeechSpeed;
   codexLive: boolean;
   codexLiveVoice: CodexLiveVoice | null;
+  geminiLive: boolean;
   turnPauseMs: VoiceTurnPause;
 }
 
@@ -578,7 +613,8 @@ export const DEFAULT_SPEECH_SETTINGS: SpeechSettings = {
   speed: 1,
   codexLive: false,
   codexLiveVoice: null,
-  turnPauseMs: VOICE_TURN_PAUSES[0],
+  geminiLive: false,
+  turnPauseMs: 1_500,
 };
 
 export const CODEX_LIVE_VOICES = [
@@ -632,6 +668,46 @@ export const VOICE_LIVE_LIMITS = {
   maximumSdpLength: 65_536,
 } as const;
 
+export const GEMINI_LIVE_PROVIDER_NAME = "Google Gemini";
+
+export interface GeminiLiveStatus {
+  available: boolean;
+}
+
+export interface GeminiLiveKeyInput {
+  key: string | null;
+}
+
+export interface GeminiLiveStart {
+  agentId: string;
+}
+
+export interface GeminiLiveSession {
+  sessionId: string;
+  token: string;
+  setup: string;
+}
+
+export interface GeminiLiveLine {
+  role: "user" | "assistant";
+  text: string;
+}
+
+export interface GeminiLiveAsk {
+  sessionId: string;
+  callId: string;
+  request: string;
+  heard: GeminiLiveLine[];
+}
+
+export interface GeminiLiveStop {
+  sessionId: string;
+}
+
+export type GeminiLiveEvent =
+  | { type: "answer"; sessionId: string; callId: string; success: boolean; text: string }
+  | { type: "ended"; sessionId: string; error: string | null };
+
 export interface SpeechModelStatus extends Omit<VoiceModelStatus, "modelId"> {
   modelId: SpeechModelId;
 }
@@ -649,6 +725,8 @@ export interface SpeechInput {
   text: string;
   language: SpeechLanguage | null;
   voice?: SpeechVoice;
+  startOfVoiceReply?: boolean;
+  localOnly?: boolean;
 }
 
 export interface SpeechAudio {
@@ -685,7 +763,8 @@ export function isSpeechSpeed(value: unknown): value is SpeechSpeed {
 }
 
 export function isVoiceTurnPause(value: unknown): value is VoiceTurnPause {
-  return isOneOf(VOICE_TURN_PAUSES, value);
+  const { minimum, maximum } = VOICE_TURN_PAUSE_LIMITS;
+  return isNumber(value) && Number.isInteger(value) && value >= minimum && value <= maximum;
 }
 
 export function isSpeechLanguage(value: unknown): value is SpeechLanguage {

@@ -4,14 +4,21 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { AgentEvent, BrowserTab, ConversationSnapshot } from "@openbot/contracts/ipc";
 import { type UiBlockSpec, uiBlockAnswersFromResponse } from "@openbot/contracts/ui-blocks";
-import { Effect } from "effect";
-import { AttentionRegistry } from "../src/backend/agent/attention-registry";
+import { Effect, Schema } from "effect";
+import { AttentionRegistry, type AttentionRegistryOptions } from "../src/backend/agent/attention-registry";
 import { ownerCardWaitingResult, vaultRequestFormSpec } from "../src/backend/agent/prompts";
+import { DIRECT_BROWSER_TOOL_DEFINITIONS, discoverTools } from "../src/backend/agent/tool-catalog";
 import { CodexAppServerClient } from "../src/backend/app-server-client";
 import { browserFailure } from "../src/backend/browser-effects";
 import type { AgentScriptTab, PreparedBrowserSecret } from "../src/backend/browser-host";
 import { runCauseEffect } from "../src/backend/effect-boundary";
+import type { PasswordVault } from "../src/backend/password-vault";
+import { passwordVaultRouter } from "../src/backend/password-vault-router";
 import { type AppServerRequest, PROVIDER_STOPPED_WAITING, type RequestId } from "../src/backend/protocol";
+import { OnePasswordConnectorService } from "../src/main/onepassword-connector-service";
+import { OnePasswordConnectorStore } from "../src/main/onepassword-connector-store";
+import { EncryptedRecordStore } from "../src/main/password-managers/encrypted-record-store";
+import { ProtonPassDriver, protonPassRecordSchema } from "../src/main/password-managers/proton-pass-driver";
 import { VaultService } from "../src/main/vault-service";
 import { VaultStore } from "../src/main/vault-store";
 
@@ -100,7 +107,7 @@ function preparedSecret(): PreparedBrowserSecret {
   };
 }
 
-const registry = new AttentionRegistry({
+const registryOptions: AttentionRegistryOptions = {
   conversation: {
     agentForThread: (threadId) => (threadId === THREAD ? AGENT : undefined),
     publicThreadId: (_agentId, threadId) => threadId,
@@ -137,7 +144,8 @@ const registry = new AttentionRegistry({
   emitError: () => {},
   emitRuntimeSnapshot: () => {},
   lateAnswerTarget: () => ({}),
-});
+};
+const registry = new AttentionRegistry(registryOptions);
 
 let nextRequest = 1;
 
@@ -420,7 +428,7 @@ try {
     return answer;
   });
 
-  await step("a Vault request card stays open past its call, and its late answer has no secret", async () => {
+  const vaultCardOutlivesItsCall = async (turnId: string, providerStopsCall: boolean) => {
     const root = await mkdtemp(join(tmpdir(), "openbot-takeover-deadline-e2e-"));
     try {
       const vault = new VaultService({
@@ -470,24 +478,25 @@ try {
         method: "item/tool/call",
         params: {
           threadId: THREAD,
-          turnId: "turn-8",
+          turnId,
           callId: `call-${id}`,
           namespace: "openbot_browser",
           tool: "request_vault_item",
           arguments: args,
         },
-        detachAfterMs: DEADLINE_MS,
+        ...(providerStopsCall ? {} : { detachAfterMs: DEADLINE_MS }),
       };
       const shown = await runCauseEffect(
         vaultRegistry.requestVaultItem(client, request, { ...request.params, ownerAgentId: AGENT }),
       );
       assert.equal(shown, null, "the card was refused");
+      if (providerStopsCall) vaultRegistry.cancelRequest(client, id, true);
       const waiting = answerOf(await client.answered(id));
       assert.equal(waiting.status, "waiting");
       const pending = vaultRegistry.runtimeAttention().pendingPrompts;
       assert.equal(pending.length, 1, "the card closed with its call");
       assert.equal(pending[0]?.detached, true);
-      vaultRegistry.clearForTurn(THREAD, "turn-8", true);
+      vaultRegistry.clearForTurn(THREAD, turnId, true);
       assert.equal(vaultRegistry.runtimeAttention().pendingPrompts.length, 1, "the end of the turn closed the card");
       const spec = vaultRequestFormSpec(args);
       assert(typeof spec !== "string");
@@ -512,7 +521,15 @@ try {
     } finally {
       await rm(root, { recursive: true, force: true });
     }
-  });
+  };
+
+  await step("a Vault request card stays open past its call, and its late answer has no secret", () =>
+    vaultCardOutlivesItsCall("turn-8", false),
+  );
+
+  await step("a Vault request card stays open after the provider stops its call", () =>
+    vaultCardOutlivesItsCall("turn-8-stopped", true),
+  );
 
   await step("a confirm card answers a provider deadline first, stays open, and its answer comes late", async () => {
     const lateAnswers: string[] = [];
@@ -953,6 +970,239 @@ try {
     assert.equal(answer.secureInput, "OpenBot could not finish entering the value. The page went to the user.");
     return answer;
   });
+
+  await step("a premature takeover returns to the agent for a 1Password sign-in", async () => {
+    const store = new OnePasswordConnectorStore(join(OUT, "fixture.json"), {
+      encrypt: (value) => Buffer.from(value).reverse(),
+      decrypt: (value) => Buffer.from(value).reverse().toString(),
+    });
+    await runCauseEffect(store.write({ token: "fixture-token", accountId: null, connectedAt: 0 }));
+    const origin = "https://example.test";
+    const websites = [{ url: origin, autofillBehavior: "ExactDomain" }];
+    let onRead: (() => void | Promise<void>) | undefined;
+    const login = { id: "fixture-login", title: "Test", category: "Login", websites };
+    const connector = new OnePasswordConnectorService({
+      store,
+      appVersion: "0.0.0",
+      hostName: "test",
+      cliInstall: null,
+      openExternal: async () => {},
+      createClient: async () => ({
+        vaults: { list: async () => [{ id: "test", title: "Shared with OpenBot" }] },
+        items: {
+          list: async () => [login],
+          get: async () => {
+            await onRead?.();
+            return {
+              websites,
+              fields: [
+                { id: "username", fieldType: "Text", value: "test@example.test" },
+                { id: "password", fieldType: "Concealed", value: VAULT_SECRET },
+              ],
+            };
+          },
+        },
+      }),
+    });
+    const tab = tabs[0];
+    assert(tab);
+    const page = { ...tab };
+    const fills: string[] = [];
+    const vaultRegistry = new AttentionRegistry({
+      ...registryOptions,
+      passwordVault: connector,
+      browser: {
+        ...registryOptions.browser,
+        listTabs: () => [page],
+        prepareSecret: () =>
+          Effect.succeed({
+            ...preparedSecret(),
+            vaultFillable: true,
+            submit: (value) =>
+              Effect.sync(() => {
+                fills.push(value);
+                return "submitted" as const;
+              }),
+          }),
+      },
+    });
+    const turnId = "turn-1password";
+    const params = { threadId: THREAD, ownerAgentId: AGENT, turnId, callId: "login", namespace: "openbot_browser" };
+    const shown = count("browser-takeover-requested");
+    const handoff = async (turn: string, reason?: string) => {
+      const result = Effect.runPromise(
+        vaultRegistry
+          .surfaceBrowserTakeover(client, {
+            id: nextRequest++,
+            method: "item/tool/call",
+            params: { ...params, turnId: turn, tool: "request_takeover", arguments: { tabId: TAB, reason } },
+            answerBeforeMs: DEADLINE_MS,
+          })
+          .pipe(Effect.timeout(2000)),
+      );
+      const answer = answerOf(await result);
+      if (answer.status === "waiting") vaultRegistry.clearForTurn(THREAD, turn, false);
+      return answer;
+    };
+    try {
+      const search = discoverTools(
+        { ...params, namespace: "openbot", tool: "tool_search", arguments: { query: "1Password" } },
+        "codex",
+      );
+      assert.ok(search.tools.some((tool) => tool.name === "openbot_browser.list_logins"));
+      const redirected = await handoff(turnId);
+      assert.equal(redirected.success, false);
+      assert.match(redirected.next ?? "", /list_logins/u);
+      assert.equal(vaultRegistry.runtimeAttention().pendingBrowserTakeovers.length, 0);
+      assert.deepEqual(fills, []);
+      const lookup = DIRECT_BROWSER_TOOL_DEFINITIONS.find((tool) => tool.name === "list_logins");
+      assert.ok(lookup, "Claude must be able to call list_logins directly");
+      const call = lookup.parse({ tabId: TAB });
+      const reading = Promise.withResolvers<void>();
+      const resume = Promise.withResolvers<void>();
+      onRead = () => {
+        reading.resolve();
+        return resume.promise;
+      };
+      const listing = runCauseEffect(
+        vaultRegistry.listVaultLogins({ ...params, tool: call.tool, arguments: call.args }),
+      );
+      await reading.promise;
+      const concurrent = await handoff(turnId);
+      resume.resolve();
+      const listed = await listing;
+      onRead = undefined;
+      assert.match(concurrent.next ?? "", /in progress/u);
+      assert.equal(count("browser-takeover-requested"), shown);
+      assert.ok(JSON.stringify(listed).includes(login.id));
+      const filled = await runCauseEffect(
+        vaultRegistry.surfaceBrowserTakeover(client, {
+          id: nextRequest++,
+          method: "item/tool/call",
+          params: {
+            ...params,
+            tool: "submit_secret",
+            arguments: {
+              tabId: TAB,
+              method: "password",
+              loginId: login.id,
+              targets: [{ kind: "css", selector: "#password" }],
+              submission: "enter",
+            },
+          },
+          answerBeforeMs: DEADLINE_MS,
+        }),
+      );
+      assert.equal(answerOf(filled).status, "completed");
+      assert.deepEqual(fills, [VAULT_SECRET]);
+      assert(!JSON.stringify([redirected, listed, filled]).includes(VAULT_SECRET));
+      assert.equal(count("browser-takeover-requested"), shown);
+      assert.equal((await handoff(turnId)).status, "waiting");
+      assert.equal((await handoff("turn-blocked", "sign-in-blocked")).status, "waiting");
+      assert.equal((await handoff("turn-passkey")).success, false);
+      assert.equal((await handoff("turn-passkey")).status, "waiting");
+      page.httpSignIn = { origin };
+      assert.equal((await handoff("turn-http")).status, "waiting");
+      delete page.httpSignIn;
+      onRead = () => {
+        page.url = "https://other.test";
+      };
+      const changed = await handoff("turn-changed");
+      assert.equal(changed.success, false);
+      assert.doesNotMatch(changed.next ?? "", /saved logins/u);
+      assert.equal((await handoff("turn-changed")).status, "waiting");
+      assert.equal(count("browser-takeover-requested") - shown, 5);
+      page.url = origin;
+      const stalled = Promise.withResolvers<void>();
+      onRead = () => stalled.promise;
+      try {
+        assert.equal((await handoff("turn-stalled")).status, "waiting");
+        assert.equal(count("browser-takeover-requested") - shown, 6);
+      } finally {
+        stalled.resolve();
+      }
+      return { fills: fills.length, manualSteps: count("browser-takeover-requested") - shown };
+    } finally {
+      await runCauseEffect(connector.dispose());
+      await runCauseEffect(store.clear());
+    }
+  });
+
+  await step(
+    "an expired Proton Pass key is unreadable in list_logins, and the agent hears where to fix it (#32106)",
+    async () => {
+      const cipher = {
+        encrypt: (value: string) => Buffer.from(value).reverse(),
+        decrypt: (value: Buffer) => Buffer.from(value).reverse().toString(),
+      };
+      const store = new EncryptedRecordStore({
+        path: join(OUT, "protonpass.json"),
+        cipher,
+        decode: Schema.decodeUnknownSync(protonPassRecordSchema),
+        unreadable: "unreadable",
+      });
+      await runCauseEffect(
+        store.write(
+          {
+            token: "fixture-token",
+            encryptionKey: "fixture-key",
+            agentName: null,
+            vaultNames: ["Shared with OpenBot"],
+            method: "key",
+            expiresAt: 1,
+            connectedAt: 0,
+          },
+          () => true,
+        ),
+      );
+      const cliCalls: string[][] = [];
+      const protonPass = new ProtonPassDriver({
+        store,
+        dataDirectory: join(OUT, "protonpass-data"),
+        hostName: "test",
+        installCli: null,
+        runCli: async (_executable, args) => {
+          cliCalls.push([...args]);
+          return { code: 1, stdout: "", stderr: "" };
+        },
+      });
+      await runCauseEffect(protonPass.load());
+      const openBotVault: PasswordVault = {
+        connected: () => true,
+        loginsFor: () => Effect.succeed([]),
+        secretFor: () => Effect.succeed(null),
+      };
+      const routed = new AttentionRegistry({
+        ...registryOptions,
+        passwordVault: passwordVaultRouter([
+          { prefix: "protonpass:", name: "Proton Pass", vault: protonPass },
+          { prefix: "openbot:", name: "the OpenBot Vault", vault: openBotVault },
+        ]),
+      });
+      try {
+        const listed = await runCauseEffect(
+          routed.listVaultLogins({
+            threadId: THREAD,
+            ownerAgentId: AGENT,
+            turnId: "turn-protonpass",
+            callId: "list",
+            namespace: "openbot_browser",
+            tool: "list_logins",
+            arguments: { tabId: TAB },
+          }),
+        );
+        const text = listed.contentItems?.find((item) => item.type === "inputText")?.text ?? "";
+        const answer: { unreadable?: string[]; next?: string } = JSON.parse(text);
+        assert.deepEqual(answer.unreadable, ["Proton Pass"], "an expired Proton Pass key was skipped with no note");
+        assert.match(answer.next ?? "", /in Marketplace shows what to do/u);
+        assert.deepEqual(cliCalls, []);
+        return answer;
+      } finally {
+        await runCauseEffect(protonPass.dispose());
+        await runCauseEffect(store.clear());
+      }
+    },
+  );
 
   await step(
     "a sign-in of another username than the only saved login gets the card, not that login (#12070)",

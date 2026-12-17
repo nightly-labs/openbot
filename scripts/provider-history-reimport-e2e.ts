@@ -419,17 +419,7 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
 
     const requestTurnId = "claude-request-turn";
     const claudeRequest = await runImport("claude-request-session", "claude", [
-      {
-        turnId: requestTurnId,
-        status: "completed",
-        startedAt: 11,
-        itemOffset: 0,
-        complete: true,
-        items: [
-          { type: "userMessage", id: `${requestTurnId}-prompt`, clientId: REQUEST_DELIVERY_ID, content: [] },
-          { type: "agentMessage", id: `${requestTurnId}-answer`, text: REQUEST_ANSWER, status: "completed" },
-        ],
-      },
+      quietRoutineTurn(requestTurnId, 11, REQUEST_DELIVERY_ID, REQUEST_ANSWER),
     ]);
     const requestAnswers = database
       .readConversation(agentId, threadId)

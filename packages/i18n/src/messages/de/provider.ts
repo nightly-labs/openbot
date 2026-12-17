@@ -51,11 +51,19 @@ export const messages = {
   "provider.action.copyDiagnostics": "Diagnosedaten kopieren",
   "provider.action.cancelRestart": "Neustart abbrechen",
   "provider.restartPending": "Startet neu, sobald die aktuellen Aufgaben beendet sind",
+  "provider.endpointWait.title": "Endpunkt-Änderungen warten",
+  "provider.endpointWait.agents":
+    "{name} liest deine Endpunkt-Änderungen, wenn die Hintergrundarbeit von {agents} endet, bis zu 30 Minuten nachdem diese Arbeit ruhig wird.",
+  "provider.endpointWait.background":
+    "{name} liest deine Endpunkt-Änderungen, wenn die Hintergrundarbeit seiner Agenten endet, bis zu 30 Minuten nachdem diese Arbeit ruhig wird.",
+  "provider.endpointWait.restart": "Ein Neustart liest sie sofort und beendet diese Arbeit.",
+  "provider.picker.customPendingBackground":
+    "Die Modelle deiner Endpunkte sind noch nicht geladen. Der Anbieter liest sie, wenn die Hintergrundarbeit seiner Agenten endet. Servereinstellungen > Anbieter zeigt, welche Agenten.",
   "provider.action.install": "Installieren",
   "provider.action.signIn": "Anmelden",
   "provider.action.apiKey": "API-Schlüssel",
   "provider.action.signInWithCode": "Mit Code anmelden",
-  "provider.action.signInMainlandChina": "Mit {site} anmelden (China)",
+  "provider.action.signInWithCodeAt": "Mit Code anmelden ({site})",
   "provider.action.pasteAddress": "Adresse einfügen",
   "provider.aria.download": "{name} herunterladen",
   "provider.aria.cancel": "{name} abbrechen",
@@ -113,6 +121,10 @@ export const messages = {
   "provider.useApp.description":
     "Die Anmeldung bei {name} kehrt zu dem Computer zurück, der sie gestartet hat, und ein Browser-Tab kann sie nicht empfangen. Verbinde {name} in der OpenBot-App. Die App schließt die Anmeldung selbst ab.",
   "provider.useApp.download": "App herunterladen",
+  "provider.region.title": "Wo ist dein {name}-Konto?",
+  "provider.region.description": "Wähle die Website, auf der du dein {name}-Konto erstellt hast.",
+  "provider.region.mainlandChina": "{site} (China)",
+  "provider.region.global": "{site} (global)",
   "provider.picker.noEndpoints": "Noch keine Endpunkte",
   "provider.picker.customCounts": "{endpoints} · {agents}",
   "provider.picker.agentModel": "Agentenmodell",
@@ -181,6 +193,7 @@ export const messages = {
   "provider.effort.xhigh": "Sehr hoch",
   "provider.effort.max": "Maximal",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.persistent": "Dauerhaft",
   "provider.museKey.title": "Meta-API-Schlüssel für Muse",
   "provider.museKey.description":
     "Speichere einen Meta-API-Schlüssel auf dem Host oder melde dich mit der Muse CLI an.",
@@ -324,6 +337,17 @@ export const messages = {
     "Wenn ein Chat mit 100K oder mehr Tokens Kontext mit einem 1-Stunden-Cache inaktiv ist, komprimiert der Agent den Kontext, bevor der Cache abläuft. Dann liest die nächste Nachricht nicht den ganzen Kontext erneut ohne Cache.",
   "provider.settings.cacheExpiryCompactionLoadFailed":
     "Die Komprimierungseinstellung dieses Servers konnte nicht geladen werden.",
+  "provider.settings.suggestions": "Vorschläge",
+  "provider.settings.promptSuggestions": "Nächste Nachricht vorschlagen",
+  "provider.settings.promptSuggestionsDescription":
+    "Nach der Antwort eines Agenten kann das Eingabefeld einen Vorschlag für die nächste Nachricht zeigen. Drücke Tab, um ihn zu übernehmen. Jeder Vorschlag braucht eine weitere kurze Modellanfrage.",
+  "provider.settings.promptSuggestionsLoadFailed":
+    "Die Vorschlagseinstellung dieses Servers konnte nicht geladen werden.",
+  "provider.settings.voice": "Sprache",
+  "provider.settings.voiceAudio": "Sprache als Audio senden",
+  "provider.settings.voiceAudioDescription":
+    "In einem Sprachgespräch hört das Modell deine Aufnahme, nicht nur das Transkript. Die Aufnahme wird mit dem Transkript gesendet, damit das Modell Fehler im Transkript korrigieren kann.",
+  "provider.settings.voiceAudioLoadFailed": "Die Spracheinstellung dieses Servers konnte nicht geladen werden.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Mein Claude-Code-Setup verwenden",
   "provider.settings.claudeUserSetupDescription":

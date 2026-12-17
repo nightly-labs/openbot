@@ -5,7 +5,7 @@ import { chromium, type Page } from "playwright-core";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/side-panel-panes-e2e");
 const STORY = "app--playground";
-const LISTED = ["Browser", "Files", "Threads", "Agent settings"];
+const LISTED = ["Browser", "Files", "Threads", "Terminal", "Agent settings"];
 const WAIT_MS = 15_000;
 
 function option(name: string): string | undefined {
@@ -26,7 +26,7 @@ const report: { passed: boolean; checks: typeof checks; errors: string[]; error?
 };
 
 const PAGE = "OpenBot documentation";
-const PANE_NAMES = ["Browser", "Files", "Threads", "Agent settings", "Side question", "Page"];
+const PANE_NAMES = [...LISTED, "Side question", "Page"];
 const PAGE_TABS = ".conversation-panel > .side-panel-header .side-panel-page-tab";
 const MAIN_HEADER = ".conversation-panel > .side-panel-header";
 const MAIN_TABS = `${MAIN_HEADER} .side-panel-tab-select`;

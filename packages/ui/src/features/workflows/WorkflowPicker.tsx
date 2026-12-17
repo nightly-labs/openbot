@@ -1,4 +1,4 @@
-import { Check, DropdownMenu, Input, Search } from "@openbot/ui";
+import { Check, ChevronRight, DropdownMenu, Input, Search } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { createScrollFades } from "../../components/createScrollFades";
@@ -18,6 +18,7 @@ export interface PickerOption<T extends string> {
   searchText?: string;
   danger?: boolean;
   afterClose?: boolean;
+  submenu?: readonly PickerOption<T>[];
 }
 
 export interface PickerGroup<T extends string> {
@@ -30,6 +31,11 @@ export const pickerMatches = (option: PickerOption<string>, query: string) =>
   [option.label, option.searchText ?? "", ...(option.chips ?? []).map((chip) => chip.text)].some((text) =>
     text.toLowerCase().includes(query),
   );
+
+const searchOptions = <T extends string>({ submenu, ...option }: PickerOption<T>): readonly PickerOption<T>[] =>
+  submenu
+    ? [option, ...submenu.map((entry) => ({ ...entry, chips: [...(entry.chips ?? []), { text: option.label }] }))]
+    : [option];
 
 export function PickerHeading(props: { group: Pick<PickerGroup<string>, "label" | "icon"> }) {
   return (
@@ -108,7 +114,10 @@ function PickerShell<T extends string>(props: {
     const text = query().trim().toLowerCase();
     if (!text) return props.groups;
     return props.groups
-      .map((group) => ({ ...group, options: group.options.filter((option) => pickerMatches(option, text)) }))
+      .map((group) => ({
+        ...group,
+        options: group.options.flatMap(searchOptions).filter((option) => pickerMatches(option, text)),
+      }))
       .filter((group) => group.options.length > 0);
   });
   const firstRow = () => list?.querySelector<HTMLElement>('[role^="menuitem"]:not([data-disabled])');
@@ -252,6 +261,55 @@ export function PickerChecks<T extends string>(props: {
   );
 }
 
+function PickerAction<T extends string>(props: {
+  option: PickerOption<T>;
+  onSelect: (value: T) => void;
+  current: T | undefined;
+}) {
+  return (
+    <DropdownMenu.Item
+      class={props.option.danger ? "wfn-picker-row ui-action-menu-danger" : "wfn-picker-row"}
+      data-checked={props.option.value === props.current ? "" : undefined}
+      {...(props.option.afterClose
+        ? { onSelectAfterClose: () => props.onSelect(props.option.value) }
+        : { onSelect: () => props.onSelect(props.option.value) })}
+    >
+      <PickerRow option={props.option} checked={props.option.value === props.current} />
+    </DropdownMenu.Item>
+  );
+}
+
+function PickerSubmenu<T extends string>(props: {
+  option: PickerOption<T>;
+  entries: readonly PickerOption<T>[];
+  onSelect: (value: T) => void;
+  current: T | undefined;
+}) {
+  return (
+    <DropdownMenu.Sub>
+      <DropdownMenu.SubTrigger class="wfn-picker-row" onSelect={() => props.onSelect(props.option.value)}>
+        <PickerRow option={props.option} />
+        <ChevronRight class="agent-context-submenu-chevron" aria-hidden="true" />
+      </DropdownMenu.SubTrigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.SubContent
+          class="ui-action-menu wfn-menu wfn-picker"
+          data-wfn-portal=""
+          aria-label={props.option.label}
+        >
+          <div class="wfn-picker-list">
+            <fieldset class="wfn-picker-group" aria-label={props.option.label}>
+              <For each={props.entries}>
+                {(entry) => <PickerAction option={entry} onSelect={props.onSelect} current={props.current} />}
+              </For>
+            </fieldset>
+          </div>
+        </DropdownMenu.SubContent>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Sub>
+  );
+}
+
 export function PickerActions<T extends string>(props: {
   label: string;
   groups: readonly PickerGroup<T>[];
@@ -266,15 +324,19 @@ export function PickerActions<T extends string>(props: {
           <PickerHeading group={group} />
           <For each={group.options}>
             {(option) => (
-              <DropdownMenu.Item
-                class={option.danger ? "wfn-picker-row ui-action-menu-danger" : "wfn-picker-row"}
-                data-checked={option.value === props.current ? "" : undefined}
-                {...(option.afterClose
-                  ? { onSelectAfterClose: () => props.onSelect(option.value) }
-                  : { onSelect: () => props.onSelect(option.value) })}
+              <Show
+                when={option.submenu}
+                fallback={<PickerAction option={option} onSelect={props.onSelect} current={props.current} />}
               >
-                <PickerRow option={option} checked={option.value === props.current} />
-              </DropdownMenu.Item>
+                {(entries) => (
+                  <PickerSubmenu
+                    option={option}
+                    entries={entries()}
+                    onSelect={props.onSelect}
+                    current={props.current}
+                  />
+                )}
+              </Show>
             )}
           </For>
         </fieldset>

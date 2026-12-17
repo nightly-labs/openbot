@@ -1,5 +1,3 @@
-import emojiRegex from "emoji-regex";
-
 import { INPUT_LIMITS } from "./input-limits";
 import { type AgentInstructionsChange, isAgentInstructionsChange } from "./ipc-agent-instructions";
 import { type AttachmentSummary, isAttachmentSummary } from "./ipc-attachments";
@@ -14,6 +12,7 @@ import {
 import { type ConversationTurnTrace, isConversationTurnTrace } from "./ipc-conversation-trace";
 import { type ConversationNearPayment, isConversationNearPayment } from "./ipc-near-wallet";
 import { QUEUE_DELIVERY_STATUSES, type QueueDelivery } from "./ipc-queue";
+import { RGI_EMOJI_PATTERN } from "./reaction-pattern";
 import { isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "./runtime-values";
 import { type ConversationSkillSuggestion, isConversationSkillSuggestion } from "./skill-suggestion-events";
 import { type ConversationUiBlock, isConversationUiBlock } from "./ui-blocks";
@@ -181,8 +180,6 @@ export interface ConversationReaction {
   actor: ConversationReactionActor;
 }
 
-const RGI_EMOJI_PATTERN = emojiRegex();
-
 export function isMessageReaction(value: unknown): value is MessageReaction {
   if (!isString(value)) return false;
   const matches = value.match(RGI_EMOJI_PATTERN);
@@ -266,6 +263,7 @@ export function conversationMessageSender(id: string, name: string): Conversatio
 export interface ConversationMessage {
   id: string;
   turnId?: string | undefined;
+  turnStartedAt?: string | undefined;
   author: ConversationMessageAuthor;
   text: string;
   createdAt: string;
@@ -314,6 +312,7 @@ export function isConversationMessage(value: unknown): value is ConversationMess
     (author === "user" || author === "assistant" || author === "agent" || author === "system") &&
     (status === "streaming" || status === "completed" || status === "failed" || status === "interrupted") &&
     (value.turnId === undefined || isIdentifier(value.turnId)) &&
+    (value.turnStartedAt === undefined || isBoundedString(value.turnStartedAt, 160)) &&
     (value.itemType === undefined || isBoundedString(value.itemType, INPUT_LIMITS.identifier)) &&
     (value.source === undefined ||
       value.source === "user" ||

@@ -1,4 +1,5 @@
 import { type Accessor, createContext, useContext } from "solid-js";
+import { NO_SPACE_SCRIPT } from "../../utils";
 
 export interface StreamingRevealChunk {
   length: number;
@@ -12,7 +13,34 @@ export function useStreamingReveal(): Accessor<StreamingRevealChunk[]> | null {
 }
 
 const MIN_CHARACTERS_PER_SECOND = 120;
-const STREAMING_WORD = /\s*(?:(?:#{1,6}|[-+*>]|\d+[.)])\s+)?\S+\s+/uy;
+const STREAMING_WORD =
+  /\s*(?:(?:#{1,6}|[-+*>]|\d+[.)])\s+)?(?:[^\s[]*\[[^\]\n]*\](?:\([^)\s]*(?:\s+"[^"\n]*")?\)|(?!\())\S*|(?![^\s[]*\[[^\]\n]{0,200}(?:\](?:\([^)\n]{0,400}(?:\)\S*)?|\S*))?$)\S+)\s+/uy;
+
+const INLINE_LINK = /^\s*!?\[[^\]\n]*\]\([^)\s]*(?:\s+"[^"\n]*")?\)/u;
+const TRAILING_MARKS = /^[\p{M}\p{Pe}\p{Pf}\p{Po}]+/u;
+
+let wordSegmenter: Intl.Segmenter | undefined;
+
+function streamingStep(target: string, start: number, budget: number): number {
+  STREAMING_WORD.lastIndex = start;
+  const word = STREAMING_WORD.exec(target)?.[0];
+  if (word && word.length <= budget) return word.length;
+
+  const pending = word ?? target.slice(start);
+  const link = pending.search(/!?\[/u);
+  const plain = link < 0 ? pending : pending.slice(0, link);
+  if (!NO_SPACE_SCRIPT.test(plain)) {
+    if (word) return word.length;
+    const marks = TRAILING_MARKS.exec(plain)?.[0];
+    if (marks && NO_SPACE_SCRIPT.test(target.slice(Math.max(0, start - 2), start))) return marks.length;
+    if (link >= 0 && NO_SPACE_SCRIPT.test(pending)) return INLINE_LINK.exec(pending)?.[0].length ?? 0;
+    return 0;
+  }
+  if (plain.length <= budget || typeof Intl.Segmenter !== "function") return plain.length;
+  wordSegmenter ??= new Intl.Segmenter(undefined, { granularity: "word" });
+  const segment = wordSegmenter.segment(plain).containing(Math.ceil(budget) - 1);
+  return segment ? segment.index + segment.segment.length : plain.length;
+}
 
 export function nextStreamingReveal(input: {
   shownLength: number;
@@ -29,14 +57,13 @@ export function nextStreamingReveal(input: {
   let budget = input.budget + (backlog * stepMs) / Math.max(input.catchUpMs, stepMs) + minimumStep;
   let length = input.shownLength;
   while (budget > 0) {
-    STREAMING_WORD.lastIndex = length;
-    const word = STREAMING_WORD.exec(target);
-    if (!word) {
+    const step = streamingStep(target, length, budget);
+    if (!step) {
       if (input.streaming) return { length, budget: Math.min(budget, 0) };
       return { length: target.length, budget: 0 };
     }
-    length += word[0].length;
-    budget -= word[0].length;
+    length += step;
+    budget -= step;
   }
   return { length, budget: Math.max(budget, -minimumStep) };
 }
@@ -97,7 +124,9 @@ export function splitStreamingTrail(
     }
     let start = Math.max(0, end - step.length + skip);
     skip = 0;
-    while (start < end && /\S/u.test(text.charAt(start - 1)) && /\S/u.test(text.charAt(start))) start += 1;
+    if (!NO_SPACE_SCRIPT.test(text.slice(start, end))) {
+      while (start < end && /\S/u.test(text.charAt(start - 1)) && /\S/u.test(text.charAt(start))) start += 1;
+    }
     if (start >= end) continue;
     chunks.unshift({ text: text.slice(start, end), revealedAt: step.revealedAt });
     end = start;

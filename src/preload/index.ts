@@ -3,6 +3,7 @@ import {
   decodeExtensionSignInDenial,
   decodeExtensionSignInRequests,
 } from "@openbot/contracts/extension-sign-in";
+import { decodeGoogleAppsUsage } from "@openbot/contracts/google-apps-usage";
 import { ATTACHMENT_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type AgentIpcRequest,
@@ -14,6 +15,7 @@ import {
   decodeAgentBrowserProfile,
   decodeAgentBuiltinMemorySettings,
   decodeAgentDefaultsOverview,
+  decodeAgentEmailSendSettings,
   decodeAgentExclusionChangeFromMain,
   decodeAgentFastModeSettings,
   decodeAgentFolderBrowse,
@@ -26,6 +28,7 @@ import {
   decodeAgentNewChatSettings,
   decodeAgentPlanCardSettings,
   decodeAgentProfileDraft,
+  decodeBackgroundCompactionSetting,
   decodeBrowserProfileList,
   decodeBrowserProfileSummary,
   decodeBrowserProxySummary,
@@ -48,6 +51,7 @@ import {
   decodeContextCompactionSizes,
   decodeCreditsAskMuted,
   decodeCreditsHoldResult,
+  decodeDashboardPageList,
   decodeDashboardSnapshot,
   decodeHermesImportPreview,
   decodeHermesImportResult,
@@ -57,6 +61,7 @@ import {
   decodeHostMemoryReview,
   decodeHostPersonality,
   decodeHostRemoteChatContent,
+  decodeHostSharedInstructions,
   decodeHostSignalHomeSettings,
   decodeHostSkillLearning,
   decodeHostTimezoneSettings,
@@ -82,6 +87,9 @@ import {
   decodeMediaApprovalRead,
   decodeOptionalBrowserComputerSharing,
   decodeOptionalBrowserProxyList,
+  decodeOptionalComputerAccessSetting,
+  decodeOptionalDashboardPageList,
+  decodeOptionalDashboardPageView,
   decodeOptionalDashboardSnapshot,
   decodeOptionalLibraryFoldersSnapshot,
   decodeOptionalMachineMetrics,
@@ -89,6 +97,7 @@ import {
   decodeOptionalStorageDisk,
   decodeOptionalStorageUsage,
   decodePromptCacheTtlSetting,
+  decodePromptSuggestionsSetting,
   decodeProviderAccountCodeLoginStart,
   decodeProviderAccountCodeLoginStatus,
   decodeProviderEnvironment,
@@ -105,7 +114,9 @@ import {
   decodeSaveAgentProfileResult,
   decodeSaveSkillSuggestionResult,
   decodeServerAuditLog,
+  decodeT3CodeFoundFromMain,
   decodeTestCompanySignInResult,
+  decodeVoiceAudioSetting,
   decodeWorkspaceDirectory,
   type EventEndpoint,
   type GroupApi,
@@ -127,11 +138,14 @@ import {
   decodeEventRoutines,
   decodeEventStatus,
   decodeSaveEventRoutineResult,
+  decodeWebhookDomainSettings,
   decodeWebhookSecret,
   decodeWebhookTestResult,
 } from "@openbot/contracts/ipc-events";
+import { decodeMcpManagementState } from "@openbot/contracts/openbot-mcp";
 import { decodeAcceptedOwnerTransfer, decodeOwnerTransfer } from "@openbot/contracts/owner-transfer";
 import { decodeChannelCompactAvailability } from "@openbot/contracts/team-protocol/channel-compact-availability-v1";
+import { composerFilePreview } from "@openbot/ui/features/conversation/composer-file-preview";
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 import {
   decodeAccountUsageFromMain,
@@ -164,6 +178,7 @@ import {
   decodeQuitShortcutHint,
   decodeRoutine,
   decodeRoutineCalendar,
+  decodeRoutineCalendarWorkflows,
   decodeRoutineFeed,
   decodeRoutineRun,
   decodeRoutineRuns,
@@ -181,6 +196,7 @@ import {
 } from "./agent-dock-decoding";
 import { decodeAgentSyncChangedEvent, decodeScopedAgentEvent } from "./agent-event-decoding";
 import {
+  decodeAccountDeletionStatus,
   decodeAccountSessions,
   decodeAgentDefaults,
   decodeAgentImportSkill,
@@ -220,13 +236,18 @@ import {
   decodeExternalLinkBrowsers,
   decodeExternalLinkFallback,
   decodeExternalLinkPreference,
+  decodeGeminiLiveEvent,
+  decodeGeminiLiveSession,
+  decodeGeminiLiveStatus,
   decodeGitHubConnectorRepositories,
   decodeGitHubConnectorStatus,
   decodeHostedServer,
   decodeHostedServerCatalog,
+  decodeHostedServerLatency,
   decodeHostedServerList,
   decodeHostedSite,
   decodeHostedSiteList,
+  decodeHumanCheckPassed,
   decodeInstalledFonts,
   decodeLicenseState,
   decodeLinkAccountStatus,
@@ -242,6 +263,7 @@ import {
   decodeOwnerTransferList,
   decodeOwnerTransferOrNull,
   decodePendingAgentTemplate,
+  decodePendingEmailLink,
   decodePendingListing,
   decodePendingMarketplaceListing,
   decodeProviderDetectionSettings,
@@ -255,6 +277,7 @@ import {
   decodeSpeechAudio,
   decodeSpeechModelStatus,
   decodeSpeechSettings,
+  decodeTelemetryPreference,
   decodeUpdatePreference,
   decodeUpdateStatus,
   decodeVoiceLiveEvent,
@@ -298,6 +321,7 @@ import {
   decodeComputerUseHighlightPlacements,
   decodeComputerUsePermissionApp,
   decodeComputerUseState,
+  decodeScreenRecordingAccess,
 } from "./computer-use-decoding";
 import {
   decodeActiveQueues,
@@ -352,6 +376,8 @@ import {
   decodeEmailEnhanceResult,
   decodeEmailInlinePicture,
   decodeEmailListPage,
+  decodeEmailLocateResult,
+  decodeEmailMessageLinkResult,
   decodeEmailOverview,
   decodeEmailPictureData,
   decodeEmailPictureResult,
@@ -390,6 +416,13 @@ import {
   decodeRoutineResultDestination,
   decodeRoutineResultOptions,
 } from "./routine-result-decoding";
+import {
+  decodeScreenAskReplies,
+  decodeScreenAskSnapshot,
+  decodeScreenAskStatus,
+  decodeScreenAskTarget,
+  decodeScreenChat,
+} from "./screen-ask-decoding";
 import {
   decodeAgentInstallation,
   decodeAgentPublicationPreview,
@@ -430,6 +463,7 @@ import {
   decodeScopedDirectTyping,
   decodeScopedTeamPresence,
   decodeServer,
+  decodeServerRecoveryAvailable,
   decodeServers,
   decodeTeamInvites,
   decodeTeamMember,
@@ -440,6 +474,7 @@ import {
 import { decodeTerminalExit, decodeTerminalOutput, decodeTerminalSnapshot } from "./terminal-decoding";
 import { decodeVaultCodes, decodeVaultImportResult, decodeVaultSecret, decodeVaultState } from "./vault-decoding";
 import {
+  decodeWorkflowBuilderSession,
   decodeWorkflowDetail,
   decodeWorkflowFileSaveResult,
   decodeWorkflowFoldersSnapshotFromMain,
@@ -452,11 +487,15 @@ import {
   decodeWorkflowMediaPrice,
   decodeWorkflowMediaProviders,
   decodeWorkflowPictureId,
+  decodeWorkflowQueueCleared,
+  decodeWorkflowQueuePage,
+  decodeWorkflowQueueRemoved,
   decodeWorkflowRunDetail,
   decodeWorkflowRunPage,
   decodeWorkflowSaveResult,
   decodeWorkflowStep,
   decodeWorkflowStepSettings,
+  decodeWorkflowStoppedAll,
   decodeWorkflowSummaries,
   decodeWorkflowSummary,
   decodeWorkflowVersions,
@@ -509,6 +548,27 @@ type GroupDecoders<Group extends IpcEndpointGroup> = { -readonly [Key in keyof G
 type BridgeDecoder = ((value: unknown) => unknown) | DroppingDecoder<unknown>;
 type BridgeMethod = (...args: never[]) => Promise<unknown> | (() => void);
 
+function bridgeEvent(endpoint: EventEndpoint, decode: BridgeDecoder) {
+  let subscribers: Array<{ listener: (payload: unknown) => void }> = [];
+  let stop: (() => void) | undefined;
+  const dispatch = (value: unknown) => {
+    const payload = typeof decode === "function" ? decode(value) : decode.drop(value);
+    if (typeof decode !== "function" && payload === null) return;
+    for (const { listener } of subscribers) listener(payload);
+  };
+  return (listener: (payload: unknown) => void) => {
+    stop ??= listen(endpoint, dispatch);
+    const subscription = { listener };
+    subscribers = [...subscribers, subscription];
+    return () => {
+      subscribers = subscribers.filter((other) => other !== subscription);
+      if (subscribers.length !== 0) return;
+      stop?.();
+      stop = undefined;
+    };
+  };
+}
+
 function bridgeGroup<Group extends IpcEndpointGroup>(
   group: Group,
   decoders: NoInfer<GroupDecoders<Group>>,
@@ -530,14 +590,8 @@ function bridgeGroup(group: IpcEndpointGroup, decoders: Readonly<Record<string, 
         scope === undefined
           ? (...args: unknown[]) => ipcRenderer.invoke(endpoint.channel, ...args.slice(0, 1)).then(decode)
           : (...args: unknown[]) => ipcRenderer.invoke(endpoint.channel, scopedRequest(scope, args)).then(decode);
-    } else if (typeof decode === "function") {
-      api[name] = (listener: (payload: unknown) => void) => listen(endpoint, (value) => listener(decode(value)));
     } else {
-      api[name] = (listener: (payload: unknown) => void) =>
-        listen(endpoint, (value) => {
-          const payload = decode.drop(value);
-          if (payload !== null) listener(payload);
-        });
+      api[name] = bridgeEvent(endpoint, decode);
     }
   }
   return api;
@@ -554,7 +608,7 @@ function rememberActiveServer(servers: ServerSummary[]): ServerSummary[] {
     selectedServerId = pinned;
     return servers.map((server) => ({ ...server, active: server.id === pinned }));
   }
-  selectedServerId = servers.find((server) => server.active)?.id ?? LOCAL_SERVER_ID;
+  selectedServerId = servers.find((server) => server.active)?.id ?? "";
   return servers;
 }
 
@@ -606,7 +660,9 @@ async function runAttachmentImport(
     type: "started",
     requestId,
     serverId,
-    files: retryable ? named.map(({ file, name }) => ({ name, size: file.size })) : [],
+    files: retryable
+      ? named.map(({ file, name }) => ({ name, size: file.size, preview: composerFilePreview(file, name) }))
+      : [],
   });
   try {
     const input: ImportAttachmentsInput = { paths: [], data: [], requestId };
@@ -675,6 +731,7 @@ const agentGroup = bridgeGroup(IPC_ENDPOINTS.agent, {
   getStatus: decodeAgentStatusFromMain,
   getRuntimeSnapshot: decodeAgentRuntimeSnapshot,
   getHostAnalytics: decodeHostAnalyticsFromMain,
+  getMemberMessageStats: (value) => (value === null ? null : decodeSentMessageStats(value)),
   getServerRecap: decodeOptionalServerRecap,
   getAnalytics: decodeAgentAnalyticsFromMain,
   getUsage: decodeAccountUsageFromMain,
@@ -844,6 +901,8 @@ const openbotApi: OpenBotDesktopApi = {
     getAnalyticsDefault: decodeAnalyticsPreference,
     analyticsPreference: decodeAnalyticsPreference,
     setAnalyticsPreference: decodeAnalyticsPreference,
+    telemetryPreference: decodeTelemetryPreference,
+    setTelemetryPreference: decodeTelemetryPreference,
     reportRendererTiming: decodeVoid,
     getApprovalAutomation: decodeApprovalAutomationPreference,
     approvalAutomation: decodeApprovalAutomationPreference,
@@ -922,6 +981,21 @@ const openbotApi: OpenBotDesktopApi = {
     setFrame: decodeVoid,
     shown: decodeBrowserDockShown,
   }),
+  screenAsk: bridgeGroup(IPC_ENDPOINTS.screenAsk, {
+    configure: decodeScreenAskStatus,
+    previewShortcut: decodeScreenAskStatus,
+    open: decodeVoid,
+    takeSnapshot: decodeScreenAskSnapshot,
+    ready: decodeVoid,
+    rememberDraft: decodeVoid,
+    setSending: decodeVoid,
+    showChat: decodeVoid,
+    openMainChat: decodeVoid,
+    focusChat: decodeScreenChat,
+    watch: decodeScreenAskTarget,
+    publishReplies: decodeVoid,
+    replies: decodeScreenAskReplies,
+  }),
   agentDock: bridgeGroup(IPC_ENDPOINTS.agentDock, {
     publishPresentation: decodeVoid,
     getPresentation: decodeAgentDockPresentation,
@@ -933,6 +1007,7 @@ const openbotApi: OpenBotDesktopApi = {
     setExtent: decodeVoid,
     setXWayland: decodeVoid,
     closeChat: decodeVoid,
+    screenChat: decodeScreenChat,
     listDisplays: decodeAgentDockDisplays,
     drag: decodeVoid,
     moved: decodeAgentDockOffset,
@@ -958,7 +1033,10 @@ const openbotApi: OpenBotDesktopApi = {
   }),
   computerUse: bridgeGroup(IPC_ENDPOINTS.computerUse, {
     getState: decodeComputerUseState,
+    hasScreenRecordingAccess: decodeScreenRecordingAccess,
+    reopenPermissionPane: decodeVoid,
     openPermissionPane: decodeComputerUseState,
+    setPermissionGuideVisible: decodeVoid,
     closePermissionHelp: decodeVoid,
     getPermissionApp: decodeComputerUsePermissionApp,
     startPermissionAppDrag: decodeVoid,
@@ -994,6 +1072,7 @@ const openbotApi: OpenBotDesktopApi = {
     create: decodeWorkflowDetail,
     rename: decodeWorkflowSummary,
     setPaused: decodeWorkflowSummary,
+    setConcurrency: decodeWorkflowSummary,
     exportFile: decodeWorkflowFileSaveResult,
     delete: decodeVoid,
     saveGraph: decodeWorkflowSaveResult,
@@ -1004,10 +1083,15 @@ const openbotApi: OpenBotDesktopApi = {
     runStep: decodeWorkflowStep,
     stopStep: decodeVoid,
     stopRun: decodeVoid,
+    stopAllRuns: decodeWorkflowStoppedAll,
     retryStep: decodeWorkflowStep,
     decide: decodeVoid,
     runs: decodeWorkflowRunPage,
     run: decodeWorkflowRunDetail,
+    queue: decodeWorkflowQueuePage,
+    runQueued: decodeWorkflowRunDetail,
+    removeQueued: decodeWorkflowQueueRemoved,
+    clearQueue: decodeWorkflowQueueCleared,
     stepSettings: decodeWorkflowStepSettings,
     rotateWebhookSecret: decodeWorkflowWebhookSecret,
     githubCatalog: decodeWorkflowGitHubCatalog,
@@ -1022,6 +1106,9 @@ const openbotApi: OpenBotDesktopApi = {
     folders: decodeWorkflowFoldersSnapshotFromMain,
     folderAction: decodeWorkflowFoldersSnapshotFromMain,
     setSpot: decodeVoid,
+    builderOpen: decodeWorkflowBuilderSession,
+    builderSend: decodeAgentTask,
+    builderRuntime: decodeWorkflowBuilderSession,
   }),
   crm: bridgeGroup(IPC_ENDPOINTS.crm, {
     overview: decodeCrmOverview,
@@ -1061,7 +1148,10 @@ const openbotApi: OpenBotDesktopApi = {
     addPicture: decodeEmailPictureResult,
     picture: decodeEmailPictureData,
     suggest: decodeEmailSuggestResult,
+    messageLink: decodeEmailMessageLinkResult,
+    locate: decodeEmailLocateResult,
     saveAttachment: decodeEmailAttachmentSaved,
+    previewPdf: decodeOptionalFilePreviewPageUrl,
     inlinePicture: decodeEmailInlinePicture,
   }),
   routineResults: bridgeGroup(IPC_ENDPOINTS.routineResults, {
@@ -1097,6 +1187,7 @@ const openbotApi: OpenBotDesktopApi = {
     removeSpeechModel: decodeSpeechModelStatus,
     speak: decodeSpeechAudio,
     warmSpeech: decodeVoid,
+    prepareAgent: decodeVoid,
     keepRecording: decodeAttachment,
     speechModelStatus: decodeSpeechModelStatus,
     getServer: decodeVoiceServerSettings,
@@ -1106,6 +1197,12 @@ const openbotApi: OpenBotDesktopApi = {
     startLive: decodeVoiceLiveSession,
     stopLive: decodeVoid,
     liveEvent: decodeVoiceLiveEvent,
+    getGeminiLiveStatus: decodeGeminiLiveStatus,
+    setGeminiLiveKey: decodeGeminiLiveStatus,
+    startGeminiLive: decodeGeminiLiveSession,
+    askGeminiLive: decodeVoid,
+    stopGeminiLive: decodeVoid,
+    geminiLiveEvent: decodeGeminiLiveEvent,
   }),
   auth: bridgeGroup(IPC_ENDPOINTS.auth, {
     getState: decodeCentralAuthState,
@@ -1123,9 +1220,13 @@ const openbotApi: OpenBotDesktopApi = {
     listMobileConnectedDevices: decodeMobileConnectedDevices,
     listAccountSessions: decodeAccountSessions,
     revokeAccountSession: decodeVoid,
+    getAccountDeletion: decodeAccountDeletionStatus,
+    scheduleAccountDeletion: decodeAccountDeletionStatus,
+    cancelAccountDeletion: decodeAccountDeletionStatus,
     revokeMobileConnectedDevice: decodeVoid,
     logout: decodeCentralAuthState,
     openCompanySignIn: decodeCentralAuthState,
+    openHumanCheck: decodeHumanCheckPassed,
     getCompanySignIn: decodeCompanySignInSettings,
     testCompanySignIn: decodeTestCompanySignInResult,
     cancelCompanySignInTest: decodeVoid,
@@ -1303,6 +1404,7 @@ const openbotApi: OpenBotDesktopApi = {
     lifecycle: decodeVoid,
     list: decodeHostedServerList,
     plans: decodeHostedServerCatalog,
+    measureLatency: decodeHostedServerLatency,
     create: decodeHostedServer,
     openCheckout: decodeHostedServer,
     openCustomCheckout: decodeCustomServerCheckoutResult,
@@ -1312,6 +1414,9 @@ const openbotApi: OpenBotDesktopApi = {
     createServerClaim: decodeServerClaim,
   }),
   localServers: bridgeGroup(IPC_ENDPOINTS.localServers, {
+    recoveryAvailable: decodeServerRecoveryAvailable,
+    restoreDefault: decodeVoid,
+    discardDefault: decodeVoid,
     create: decodeServer,
     restart: decodeVoid,
     delete: decodeVoid,
@@ -1487,6 +1592,8 @@ const openbotApi: OpenBotDesktopApi = {
     setAgentLimit: decodeHostAgentLimit,
     getPersonality: decodeHostPersonality,
     setPersonality: decodeHostPersonality,
+    getSharedInstructions: decodeHostSharedInstructions,
+    setSharedInstructions: decodeHostSharedInstructions,
     getAgentMemoryLimit: decodeHostAgentMemoryLimit,
     setAgentMemoryLimit: decodeHostAgentMemoryLimit,
     getMemoryReview: decodeHostMemoryReview,
@@ -1504,8 +1611,16 @@ const openbotApi: OpenBotDesktopApi = {
     setPromptCacheTtl: decodePromptCacheTtlSetting,
     getCacheExpiryCompaction: decodeCacheExpiryCompactionSetting,
     setCacheExpiryCompaction: decodeCacheExpiryCompactionSetting,
+    getBackgroundCompaction: decodeBackgroundCompactionSetting,
+    setBackgroundCompaction: decodeBackgroundCompactionSetting,
+    getPromptSuggestions: decodePromptSuggestionsSetting,
+    setPromptSuggestions: decodePromptSuggestionsSetting,
+    getVoiceAudio: decodeVoiceAudioSetting,
+    setVoiceAudio: decodeVoiceAudioSetting,
     getMediaApprovalCredits: decodeMediaApprovalCreditsSetting,
     setMediaApprovalCredits: decodeMediaApprovalCreditsSetting,
+    getGoogleAppsUsage: decodeGoogleAppsUsage,
+    setGoogleAppsLimit: decodeGoogleAppsUsage,
     getClaudeUserSetup: decodeClaudeUserSetupSetting,
     setClaudeUserSetup: decodeClaudeUserSetupSetting,
     getContextCompactionSizes: decodeContextCompactionSizes,
@@ -1528,6 +1643,9 @@ const openbotApi: OpenBotDesktopApi = {
     chooseHermes: decodeHermesImportPreview,
     applyHermes: decodeHermesImportResult,
     discardHermes: decodeVoid,
+  }),
+  t3Code: bridgeGroup(IPC_ENDPOINTS.t3Code, {
+    find: decodeT3CodeFoundFromMain,
   }),
   instanceTransfer: bridgeGroup(IPC_ENDPOINTS.instanceTransfer, {
     summary: decodeInstanceTransferSummary,
@@ -1581,6 +1699,7 @@ const openbotApi: OpenBotDesktopApi = {
       listRoutineRuns: decodeRoutineRuns,
       automationRunCommand: decodeAutomationRunCommand,
       routineCalendar: decodeRoutineCalendar,
+      routineCalendarWorkflows: decodeRoutineCalendarWorkflows,
     }),
     ...bridgeGroup(IPC_ENDPOINTS.channelMemories, {
       listChannelMemories: decodeChannelMemories,
@@ -1598,6 +1717,7 @@ const openbotApi: OpenBotDesktopApi = {
       listChannelRoutineRuns: decodeChannelRoutineRuns,
     }),
     ...bridgeGroup(IPC_ENDPOINTS.mcpServers, {
+      manageOpenBotMcp: decodeMcpManagementState,
       listMcpServers: decodeMcpServerConfigs,
       saveMcpServer: decodeMcpServerConfigs,
       removeMcpServer: decodeMcpServerConfigs,
@@ -1631,6 +1751,8 @@ const openbotApi: OpenBotDesktopApi = {
       unpublishAgentTemplate: decodeVoid,
       getAgentPlanCard: decodeAgentPlanCardSettings,
       updateAgentPlanCard: decodeAgentPlanCardSettings,
+      getAgentEmailSend: decodeAgentEmailSendSettings,
+      updateAgentEmailSend: decodeAgentEmailSendSettings,
       getAgentBuiltinMemory: decodeAgentBuiltinMemorySettings,
       updateAgentBuiltinMemory: decodeAgentBuiltinMemorySettings,
       getAgentMemorySource: decodeAgentMemorySourceSettings,
@@ -1653,6 +1775,8 @@ const openbotApi: OpenBotDesktopApi = {
       setBrowserProfileProxy: decodeVoid,
       getBrowserComputerSharing: decodeOptionalBrowserComputerSharing,
       setBrowserComputerSharing: decodeVoid,
+      getComputerAccess: decodeOptionalComputerAccessSetting,
+      setComputerAccess: decodeVoid,
       listBrowserTabProfiles: decodeBrowserTabProfiles,
       updateAgentAdminSettings: decodeAgentAdminSettings,
       listAgentSkills: decodeInstalledSkillsFromMain,
@@ -1824,6 +1948,11 @@ const openbotApi: OpenBotDesktopApi = {
     takePendingListing: decodePendingMarketplaceListing,
     openListing: dropInvalid(decodePendingMarketplaceListing),
   }),
+  emailLinks: bridgeGroup(IPC_ENDPOINTS.emailLinks, {
+    takePending: decodePendingEmailLink,
+    openInMainWindow: decodeVoid,
+    open: dropInvalid(decodePendingEmailLink),
+  }),
   host: bridgeGroup(IPC_ENDPOINTS.host, {
     getStatus: decodeHostStatus,
     configure: decodeHostStatus,
@@ -1856,6 +1985,8 @@ const openbotApi: OpenBotDesktopApi = {
     setSecret: decodeVoid,
     giveSecretToAgent: decodeAgentWebhookSecret,
     sendTestEvent: decodeWebhookTestResult,
+    getWebhookDomain: decodeWebhookDomainSettings,
+    setWebhookDomain: decodeWebhookDomainSettings,
     listActivity: decodeEventActivity,
     listRoutineRuns: decodeEventRoutineRuns,
     connectAgain: decodeVoid,
@@ -1872,6 +2003,9 @@ const openbotApi: OpenBotDesktopApi = {
     changeLibraryFolders: decodeLibraryFoldersSnapshot,
     getDashboard: decodeOptionalDashboardSnapshot,
     changeDashboard: decodeDashboardSnapshot,
+    listDashboardPages: decodeOptionalDashboardPageList,
+    getDashboardPage: decodeOptionalDashboardPageView,
+    changeDashboardPages: decodeDashboardPageList,
     getRemovableRuntimes: decodeRemovableRuntimes,
     removeRemovableRuntimes: decodeRemovableRuntimes,
   }),

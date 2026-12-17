@@ -1,7 +1,9 @@
 import { isAgentModelChoice } from "../ipc-agents";
 import { isTurnRetryOffer } from "../ipc-turn-retry";
+import { copyJsonValue } from "../json-value";
 import { isDynamicRecord } from "../runtime-values";
 import { type AdminDecoder, adminRoute, fields, identifier, type OptionalRouteCodec } from "./admin-wire";
+import { teamRoutePathname } from "./route-pathname";
 import type { TeamProtocolV8BaseJsonValue } from "./v8-base";
 
 export const AGENT_TURN_RETRY_CAPABILITY = "agent-turn-retry-v1";
@@ -13,13 +15,13 @@ export function withAgentTurnRetry(
 ): TeamProtocolV8BaseJsonValue {
   if (!isDynamicRecord(projected) || projected.type !== "error") return projected;
   if (!isDynamicRecord(source) || source.retry === undefined) return projected;
-  if (isTurnRetryOffer(source.retry)) return { ...projected, retry: JSON.parse(JSON.stringify(source.retry)) };
+  if (isTurnRetryOffer(source.retry)) return { ...projected, retry: copyJsonValue(source.retry) };
   if (sending) return projected;
   throw new Error("Invalid agent turn retry.");
 }
 
 export function isAgentTurnRetryRoute(path: string): boolean {
-  return /^\/v1\/agents\/[^/]+\/retry-turn(?:\/model)?$/u.test(new URL(path, "http://openbot.invalid").pathname);
+  return /^\/v1\/agents\/[^/]+\/retry-turn(?:\/model)?$/u.test(teamRoutePathname(path));
 }
 
 const model: AdminDecoder = (value) => {

@@ -4,16 +4,12 @@ import { Duration, Effect, Fiber, Option, Schema } from "effect";
 import type { AccountLive } from "./account-live-object";
 import { sha256 } from "./crypto";
 import type { HostState } from "./host-state-object";
+import type { HostTruthValidSession } from "./host-truth";
 import type { HostTruthSessionAnswer, HostTruthStartAnswer } from "./host-truth-object";
 import { clientBookmarkD1 } from "./observed-d1";
 import { SessionCache } from "./session-cache";
 import type { SessionTruthTicketInput, SessionTruthTicketRead } from "./session-truth-store";
-import {
-  sendTruthCounts,
-  TRUTH_COUNTER_SINK_FLUSH_MS,
-  type TruthCounterBindings,
-  truthCounterSink,
-} from "./truth-counters";
+import { sendTruthCounts, TRUTH_COUNTER_SEND_MS, type TruthCounterBindings, truthCounterSink } from "./truth-counters";
 
 type TicketTruthMode = "compare" | "read";
 
@@ -150,7 +146,7 @@ function countLater(
 ): Effect.Effect<void> {
   pendingCounts.flushedAt ??= now;
   pendingCounts.counts.set(kind, (pendingCounts.counts.get(kind) ?? 0) + 1);
-  const flushMs = truthCounterSink(bindings) ? TRUTH_COUNTER_SINK_FLUSH_MS : COUNT_FLUSH_MS;
+  const flushMs = truthCounterSink(bindings) ? TRUTH_COUNTER_SEND_MS : COUNT_FLUSH_MS;
   return now - pendingCounts.flushedAt >= flushMs ? flushCounts(bindings, database, now) : Effect.void;
 }
 
@@ -260,11 +256,28 @@ export const pickTruth = Effect.fn("TicketTruth.pick")(function* <T, R, E, D>(
   return { truth: null, row: yield* Fiber.join(selectFiber) };
 });
 
+export interface LocalTicketAccount {
+  readonly owns: (userId: string) => boolean;
+  readonly read: (input: SessionTruthTicketInput, now: number) => SessionTruthTicketRead;
+}
+
+interface TicketHostSessions {
+  readonly cached: (hostId: string, sessionId: string, now: number) => Effect.Effect<HostTruthValidSession | null>;
+  readonly keep: (
+    hostId: string,
+    sessionId: string,
+    answer: HostTruthValidSession,
+    cachedAt: number,
+  ) => Effect.Effect<void>;
+}
+
 export interface TicketTruthOptions {
   readonly schedule: TicketTruthSchedule;
   readonly repairHost: (hostId: string) => void;
   readonly repairUser: (userId: string) => void;
   readonly random?: () => number;
+  readonly localAccount?: LocalTicketAccount | undefined;
+  readonly hostSessions?: TicketHostSessions | undefined;
 }
 
 export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthOptions): TicketTruth | null {
@@ -281,8 +294,11 @@ export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthO
   const count = (kind: string, now: number) => options.schedule(countLater(bindings, database, now, kind));
   const hostStub = (hostId: string) => hosts.get(hosts.idFromName(hostId));
   const accountStub = (userId: string) => accounts.get(accounts.idFromName(userId));
+  const local = options.localAccount;
   const askAccount = (userId: string, input: SessionTruthTicketInput, now: number) =>
-    objectCall<SessionTruthTicketRead>(async () => await accountStub(userId).sessionTruthTicket(input, now));
+    local?.owns(userId)
+      ? objectCall<SessionTruthTicketRead>(async () => local.read(input, now))
+      : objectCall<SessionTruthTicketRead>(async () => await accountStub(userId).sessionTruthTicket(input, now));
   const repair = (place: string, hostId: string, userId: string, host: string, account: string, now: number) => {
     if ((host === "unsynced" || host === "stale") && claimRepair(`host:${hostId}`, now)) options.repairHost(hostId);
     if ((account === "unsynced" || account === "stale" || place === "changed") && claimRepair(`user:${userId}`, now)) {
@@ -293,6 +309,30 @@ export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthO
     count(`${place}.fallback.${reason}`, now);
     return null;
   };
+  const countNewer = (place: string, copyBookmark: string | null, now: number) => {
+    if (newerThanCopy(clientBookmarkD1(database), copyBookmark)) count(`${place}.newer`, now);
+  };
+  const hostSessions = options.hostSessions;
+  const readHostSession = Effect.fn("TicketTruth.readHostSession")(function* (
+    hostId: string,
+    sessionId: string,
+    now: number,
+  ) {
+    const cached = hostSessions ? yield* hostSessions.cached(hostId, sessionId, now) : null;
+    if (cached) {
+      count("ticket.host.cached", now);
+      return cached;
+    }
+    const answer = yield* objectCall<HostTruthSessionAnswer>(
+      async () => await hostStub(hostId).readTruthSession(sessionId, now),
+    );
+    if (!hostSessions) return answer;
+    count("ticket.host.read", now);
+    if (answer.state === "valid") {
+      options.schedule(hostSessions.keep(hostId, sessionId, answer, now));
+    }
+    return answer;
+  });
 
   const session = Effect.fn("TicketTruth.session")(function* ({ account, sessionId, bound, now }: TicketSessionInput) {
     const entry = yield* readSessionDirectory(sessionId);
@@ -303,7 +343,7 @@ export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthO
     const caller = "authSessionId" in account ? { id: account.authSessionId } : { tokenHash: account.authSessionHash };
     const [host, owner] = yield* Effect.all(
       [
-        objectCall<HostTruthSessionAnswer>(async () => await hostStub(entry.hostId).readTruthSession(sessionId, now)),
+        readHostSession(entry.hostId, sessionId, now),
         askAccount(entry.userId, { caller, ownerHash: entry.authSessionHash }, now),
       ],
       { concurrency: 2 },
@@ -323,7 +363,7 @@ export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthO
       repair("changed", entry.hostId, entry.userId, host.state, owner.state, now);
       return miss("ticket", "changed", now);
     }
-    if (newerThanCopy(clientBookmarkD1(database), host.bookmark)) return miss("ticket", "bookmark", now);
+    countNewer("ticket", host.bookmark, now);
     count("ticket.valid", now);
     return {
       userId: entry.userId,
@@ -373,7 +413,7 @@ export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthO
       repair("changed", hostId, userId, host.state, owner.state, now);
       return miss("start", "changed", now);
     }
-    if (newerThanCopy(clientBookmarkD1(database), host.bookmark)) return miss("start", "bookmark", now);
+    countNewer("start", host.bookmark, now);
     count("start.valid", now);
     return { sessionId: only.session_id, expiresAt: only.expires_at } satisfies TicketTruthStart;
   });

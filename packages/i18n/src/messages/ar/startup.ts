@@ -5,6 +5,8 @@ export const messages = {
   "startup.failedTitle": "تعذّر بدء تشغيل OpenBot",
   "startup.failedBody":
     "{message}\n\nلم تُعَد تعيين بياناتك المحلية ولم يُكتب فوقها. راجع دليل استكشاف الأخطاء وإصلاحها لمعرفة خطوات الاسترداد.",
+  "startup.damagedDataBody":
+    "بيانات OpenBot على هذا الكمبيوتر تالفة، ولا يستطيع OpenBot فتحها. لم تتم إعادة تعيين بياناتك المحلية أو الكتابة فوقها.\n\nلا تحذف مجلد بيانات OpenBot. أنشئ نسخة منه قبل أن تعيد المحاولة. إذا لم يُفتح OpenBot بعد عدة محاولات، فسيعرض نافذة الاسترداد. هناك يمكنك تصدير بيانات التشخيص وإرسال الملف مع بلاغك.",
   "startup.archiveChangedTitle": "تم تغيير ملفات OpenBot",
   "startup.archiveChangedBody":
     "غيّر برنامج آخر ملف OpenBot المسمى app.asar. يعمل OpenBot الآن، لكنه لن يفتح بعد إنهائه.\n\nلإصلاح OpenBot، ثبّته من جديد. تبقى بياناتك المحلية.",
@@ -24,6 +26,11 @@ export const messages = {
   "startup.newerDataLoopBody":
     "حفظ إصدار أحدث من OpenBot بياناتك، ولا يستطيع هذا الإصدار ({version}) فتحها. توقف OpenBot {loopVersion} قبل أن يُفتح عدة مرات متتالية، لذلك لن يُثبَّت مرة أخرى.\n\nثبّت إصدارًا أحدث من {loopVersion} عندما يتوفر. للحصول على المساعدة، افتح الدليل.\n\nلم تتم إعادة تعيين بياناتك المحلية أو الكتابة فوقها.",
   "startup.newerDataReleases": "عرض الإصدارات",
+  "startup.windowBlockedTitle": "تعذّر على OpenBot فتح نافذته",
+  "startup.windowBlockedBody":
+    "من المحتمل أن برنامج الحماية على هذا الكمبيوتر أوقف نافذة OpenBot. ثبّت أحدث إصدار من OpenBot، ثم شغّله مرة أخرى. إذا لم يفتح OpenBot بعد ذلك، فأضف OpenBot.exe كتطبيق موثوق في برنامج الحماية. لا يحتوي التحكم الذكي في التطبيقات في أمان Windows على إعداد لذلك.\n\nلم تتم إعادة تعيين بياناتك المحلية أو الكتابة فوقها.",
+  "startup.windowBlockedUpdatingBody":
+    "من المحتمل أن برنامج الحماية على هذا الكمبيوتر أوقف نافذة OpenBot. يثبّت OpenBot أحدث إصدار ثم يفتح مرة أخرى.\n\nلم تتم إعادة تعيين بياناتك المحلية أو الكتابة فوقها.",
   "startup.recoveryWindowTitle": "استرداد OpenBot",
   "startup.recoveryTitle": "لم يُفتح OpenBot",
   "startup.recoveryBody": {
@@ -39,6 +46,8 @@ export const messages = {
     "أعد المحاولة، أو ثبّت آخر إصدار فُتح. للحصول على المساعدة، صدّر بيانات التشخيص وأرسل الملف مع بلاغك.",
   "startup.recoveryHintLatest":
     "لم يجد OpenBot إصدارًا سابقًا يستطيع فتح بياناتك. أعد المحاولة، أو ثبّت أحدث إصدار. للحصول على المساعدة، صدّر بيانات التشخيص وأرسل الملف مع بلاغك.",
+  "startup.recoveryHintDamagedData":
+    "بيانات OpenBot على هذا الكمبيوتر تالفة. لا يستطيع إصدار آخر من OpenBot فتحها. لا تحذف مجلد البيانات: افتحه وأنشئ نسخة منه. ثم صدّر بيانات التشخيص وأرسل الملف مع بلاغك.",
   "startup.recoveryRetry": "إعادة المحاولة",
   "startup.recoveryPreviousVersion": "تنزيل الإصدار السابق",
   "startup.recoveryLatestVersion": "تنزيل أحدث إصدار",

@@ -31,13 +31,12 @@ import {
   plushPictureName,
   savedPlushPicture,
 } from "@/features/agents/model/plush/plush-picture";
-import { useAgentActivity } from "@/features/workspace/components/use-agent-activity";
+import { useAgentMood } from "@/features/workspace/components/use-agent-activity";
 import {
   DISCONNECTED_APPEARANCE,
   useConnectionAppearance,
 } from "@/features/workspace/components/use-connection-appearance";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
-import { agentActivityMood } from "@/features/workspace/model/agent-activity";
 import { showsOnline } from "@/features/workspace/model/server-status";
 import { useMotionPreference } from "@/shared/lib/motion";
 import { useScreenFocusedWhile } from "@/shared/lib/use-screen-focused-while";
@@ -68,7 +67,7 @@ export function BloubAvatar({
 }
 
 function ChatBloubAvatar(props: BloubAvatarProps) {
-  return <LiveBloubAvatar {...props} activityMood={agentActivityMood(useAgentActivity(props.agentId))} />;
+  return <LiveBloubAvatar {...props} activityMood={useAgentMood(props.agentId)} />;
 }
 
 function LiveBloubAvatar({

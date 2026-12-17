@@ -505,6 +505,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .voice-morph {
+    --voice-morph-duration: 0s;
+    --voice-morph-exit-duration: 0s;
+  }
+
   .voice-morph *,
   .voice-recording-status,
   .voice-recording-finish {
@@ -742,6 +747,51 @@
   user-select: none;
 }
 
+.composer-editor-suggestion {
+  display: flex;
+  align-items: center;
+  gap: var(--openbot-space-2);
+  overflow: visible;
+}
+
+.composer-editor-suggestion-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.composer-editor-suggestion-key {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--openbot-space-1);
+  height: 22px;
+  margin-block: -1px;
+  border: 1px solid var(--openbot-border-strong);
+  border-radius: var(--openbot-radius-xs);
+  background: var(--openbot-bg-control);
+  padding: 0 var(--openbot-space-1-5);
+  color: var(--openbot-text-muted);
+  font: inherit;
+  font-size: var(--openbot-text-sm);
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+  transition:
+    background-color var(--openbot-duration-hover) var(--openbot-ease-out),
+    color var(--openbot-duration-hover) var(--openbot-ease-out);
+}
+
+.composer-editor-suggestion-key:hover {
+  background: var(--openbot-hover);
+  color: var(--openbot-text-primary);
+}
+
+.composer-editor-suggestion-key svg {
+  width: var(--openbot-icon-xs);
+  height: var(--openbot-icon-xs);
+}
+
 .composer-editor-root[data-size="compact"],
 .composer-editor-root[data-size="compact"] .composer-editor-surface {
   min-height: 28px;
@@ -896,23 +946,6 @@
   margin-top: var(--mention-picker-section-gap);
 }
 
-.mention-picker-highlight {
-  position: absolute;
-  top: 0;
-  right: var(--mention-picker-gutter);
-  left: var(--mention-picker-gutter);
-  border-radius: var(--openbot-radius-md);
-  background: var(--openbot-hover);
-  pointer-events: none;
-  transition:
-    transform var(--openbot-duration-fast) var(--openbot-ease-out),
-    height var(--openbot-duration-fast) var(--openbot-ease-out);
-}
-
-.mention-picker-highlight[data-instant] {
-  transition: none;
-}
-
 .mention-picker-list::-webkit-scrollbar {
   display: none;
 }
@@ -958,6 +991,10 @@
   padding: 0 8px;
   color: var(--openbot-queue-text);
   text-align: start;
+}
+
+.mention-picker-option-active {
+  background: var(--openbot-hover);
 }
 
 .mention-picker-file-option .attachment-reference-visual {
@@ -1180,16 +1217,6 @@
   cursor: zoom-in;
 }
 
-.composer-attachment[data-pending] .composer-attachment-preview img {
-  opacity: 0.5;
-}
-
-.composer-attachment[data-pending] > .ui-spinner {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-}
-
 .composer-attachment[data-upload="uploading"] {
   border-style: dashed;
 }
@@ -1204,6 +1231,15 @@
 
 .composer-upload-ring {
   width: 28px;
+}
+
+.composer-attachment[data-kind="image"] .composer-upload-ring {
+  position: absolute;
+  inset-block-end: 2px;
+  inset-inline-start: 2px;
+  width: 18px;
+  border-radius: var(--openbot-radius-pill);
+  background: var(--openbot-bg-control);
 }
 
 .composer-upload-failed-icon {

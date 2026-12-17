@@ -1,11 +1,12 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { createHmac, generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
+import { createHmac, generateKeyPairSync, randomBytes, randomUUID, sign as signBytes, verify } from "node:crypto";
 import { createSocket, type Socket } from "node:dgram";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { createServer as createNetServer } from "node:net";
 import { resolve } from "node:path";
 import { createHostGrantKeyPair } from "@openbot/contracts/host-grant";
+import { decodeSignalServerMessage } from "@openbot/contracts/signal-protocol/decode";
 import {
   GITHUB_DELIVERY_BODY_BYTES_LIMIT,
   GITHUB_DELIVERY_HEADER,
@@ -21,6 +22,10 @@ import {
   openQueuedDelivery,
 } from "@openbot/contracts/signal-protocol/ingress-queue";
 import {
+  SIGNAL_TEAM_RELAY_CAPABILITY,
+  SIGNAL_TEAM_RELAY_FRAME_LIMIT,
+  SIGNAL_TEAM_RELAY_PATH,
+  SIGNAL_TEAM_RELAY_READY,
   SLACK_DELIVERY_BODY_BYTES_LIMIT,
   SLACK_LEGACY_DELIVERY_BODY_BYTES_LIMIT,
   WEBHOOK_DELIVERY_BODY_BYTES_LIMIT,
@@ -47,15 +52,23 @@ import {
 } from "@openbot/contracts/signal-protocol/watch-relay";
 import {
   STANDARD_WEBHOOKS_FORMAT,
+  URL_TOKEN_WEBHOOK_FORMAT,
   WEBHOOK_DELIVERY_ID_HEADER,
   WEBHOOK_EVENTS_PATH,
   WEBHOOK_ROUTE_AUDIENCE,
   WEBHOOK_SIGNATURE_HEADER,
   WEBHOOK_TIMESTAMP_HEADER,
 } from "@openbot/contracts/signal-protocol/webhook-route";
+import {
+  decodeTeamProtocolV2AuthFrame,
+  encodeTeamProtocolV2Frame,
+  teamProtocolV2AuthenticationTranscript,
+} from "@openbot/contracts/team-protocol";
 import type { WatchCommand } from "@openbot/contracts/watch-protocol";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
+import { createRemoteTeamPeer } from "@openbot/team-client/remote-peer";
+import { TeamRelay } from "@openbot/team-client/team-relay";
 import { decodeJwt, exportJWK, type JWTPayload, SignJWT } from "jose";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -77,6 +90,9 @@ const SECOND_CHAT = "-300";
 const WEBHOOK_ROUTE = "route-e2e";
 const STANDARD_HOST_ID = "host-standard-e2e";
 const STANDARD_ROUTE = "route-standard-e2e";
+const SENDER_HOST_ID = "host-sender-e2e";
+const SENDER_ROUTE = "route-sender-e2e";
+const SENDER_URL_TOKEN = randomBytes(32).toString("base64url");
 const GITHUB_WEBHOOK_SECRET = randomBytes(32).toString("hex");
 const GITHUB_HOST_ID = "host-github-e2e";
 const GITHUB_INSTALLATION = 7;
@@ -460,7 +476,16 @@ function remoteTicket(
   overrides: Partial<
     Pick<
       RemoteTicketClaims,
-      "hostId" | "userId" | "membershipId" | "sessionExpiresAt" | "protocolMinimum" | "protocolMaximum" | "signal"
+      | "hostId"
+      | "userId"
+      | "membershipId"
+      | "role"
+      | "sessionId"
+      | "sessionExpiresAt"
+      | "clientPublicKey"
+      | "protocolMinimum"
+      | "protocolMaximum"
+      | "signal"
     >
   > = {},
   key = privateKey,
@@ -769,13 +794,20 @@ async function metricShows(port: number, sample: string): Promise<string> {
   throw new Error(`metric: ${lines.join(", ") || "absent"}`);
 }
 
-async function signalSockets(port: number): Promise<number> {
+async function signalMetric(port: number, name: string): Promise<number> {
   const page = await fetch(`http://127.0.0.1:${port}/metrics`, {
     headers: { Authorization: `Bearer ${METRICS_TOKEN}` },
   }).then((response) => response.text());
-  const value = /^openbot_remote_signal_sockets (\d+)$/m.exec(page)?.[1];
-  if (value === undefined) throw new Error("metric: openbot_remote_signal_sockets absent");
+  const value = page
+    .split("\n")
+    .find((line) => line.startsWith(`${name} `))
+    ?.split(" ")[1];
+  if (value === undefined) throw new Error(`metric: ${name} absent`);
   return Number(value);
+}
+
+function signalSockets(port: number) {
+  return signalMetric(port, "openbot_remote_signal_sockets");
 }
 
 async function closeOnSignal(port: number, peer: Peer, label: string): Promise<void> {
@@ -813,10 +845,455 @@ async function helloFails(name: string, ticket: string) {
   });
 }
 
+const teamRelayUrl = new URL(SIGNAL_TEAM_RELAY_PATH, signalUrl).href;
+const teamRelaySecrets: string[] = [];
+
+async function teamRelayPeer(hostId: string, peer: "host" | "client", optIn: boolean, sessionId = randomUUID()) {
+  const control = await connect(signalUrl);
+  const token = await remoteTicket({
+    hostId,
+    sessionId,
+    membershipId: `${hostId}:${peer}`,
+    role: peer === "host" ? "host" : "member",
+  });
+  control.socket.send(
+    JSON.stringify({ type: "hello", version: 1, peer, token, multiplex: true, ...(optIn ? { teamRelay: true } : {}) }),
+  );
+  const ready = decodeSignalServerMessage(
+    JSON.parse(await control.next((frame) => frame.includes('"type":"ready"'), "Team peer ready")),
+  );
+  expect(ready?.type === "ready", "Signal did not accept the Team peer.");
+  return { ...control, ready, sessionId };
+}
+
+async function teamRelayGrant(peer: Peer, connectionId: string) {
+  const frame = await peer.next(
+    (value) => value.includes('"type":"team-relay-grant"') && value.includes(connectionId),
+    "Team relay grant",
+  );
+  const message = decodeSignalServerMessage(JSON.parse(frame));
+  expect(message?.type === "team-relay-grant" && message.connectionId === connectionId, "Incorrect relay grant.");
+  teamRelaySecrets.push(message.grant);
+  return message.grant;
+}
+
+async function expectRelayUnavailable(client: Peer, connectionId: string) {
+  client.socket.send(JSON.stringify({ type: "team-relay-request", version: 1, connectionId }));
+  const reply = decodeSignalServerMessage(
+    JSON.parse(
+      await client.next(
+        (frame) => frame.includes('"type":"team-relay-') || frame.includes('"type":"error"'),
+        "relay refusal",
+      ),
+    ),
+  );
+  expect(
+    reply?.type === "team-relay-unavailable" && reply.connectionId === connectionId,
+    `Expected relay refusal, received ${reply?.type === "error" ? reply.code : reply?.type}.`,
+  );
+}
+
+async function joinTeamRelay(grant: string) {
+  const relay = await connect(teamRelayUrl);
+  relay.socket.binaryType = "arraybuffer";
+  relay.socket.send(grant);
+  return relay;
+}
+
+async function requestTeamRelay() {
+  const hostId = `relay-${randomUUID()}`;
+  const host = await teamRelayPeer(hostId, "host", true);
+  const client = await teamRelayPeer(hostId, "client", true);
+  const connectionId = client.ready.connectionId;
+  expect(
+    Boolean(client.ready.capabilities?.includes(SIGNAL_TEAM_RELAY_CAPABILITY)) && connectionId !== null,
+    "No relay capability.",
+  );
+  const request = JSON.stringify({ type: "team-relay-request", version: 1, connectionId });
+  client.socket.send(request);
+  const hostGrant = await teamRelayGrant(host, connectionId);
+  const clientGrant = await teamRelayGrant(client, connectionId);
+  expect(hostGrant !== clientGrant, "The peers received the same grant.");
+  const hostData = await joinTeamRelay(hostGrant);
+  return { hostId, host, client, hostData, clientGrant, request, connectionId };
+}
+
+async function teamRelayPair() {
+  const pair = await requestTeamRelay();
+  const hostData = pair.hostData;
+  const clientData = await joinTeamRelay(pair.clientGrant);
+  await Promise.all(
+    [hostData, clientData].map((peer) => peer.next((frame) => frame === SIGNAL_TEAM_RELAY_READY, "Team relay ready")),
+  );
+  return { ...pair, clientData };
+}
+
+async function transferTeamFrame(sender: Peer, receiver: Peer) {
+  const payload = randomBytes(SIGNAL_TEAM_RELAY_FRAME_LIMIT);
+  const received = new Promise<boolean>((resolveMatch) => {
+    receiver.socket.addEventListener(
+      "message",
+      (event) => {
+        resolveMatch(event.data instanceof ArrayBuffer && payload.equals(Buffer.from(event.data)));
+      },
+      { once: true },
+    );
+  });
+  sender.socket.send(payload);
+  expect(await withDeadline(received, "binary Team frame"), "The binary frame changed in transit.");
+}
+
+async function checkEncryptedTeamConnection(changeBinding: boolean) {
+  const hostId = randomUUID();
+  const sessionId = randomUUID();
+  const host = await teamRelayPeer(hostId, "host", true);
+  const identity = generateKeyPairSync("ed25519");
+  const hostPublicKey = identity.publicKey.export({ format: "pem", type: "spki" }).toString();
+  const hostNonce = randomBytes(32).toString("base64url");
+  const payload = randomBytes(1024 * 1024);
+  const received = Promise.withResolvers<boolean>();
+  const disconnected = Promise.withResolvers<void>();
+  let route: string | undefined;
+  let authenticated = false;
+  let ticket = "";
+  let clientKey = "";
+  const phone = createRemoteTeamPeer(
+    {
+      current: {
+        async getBootstrap(_, clientPublicKey) {
+          clientKey = clientPublicKey;
+          ticket = await remoteTicket({
+            hostId,
+            sessionId,
+            clientPublicKey,
+            role: "member",
+            membershipId: `${hostId}-phone`,
+          });
+          return { signalUrl, sessionId, ticket };
+        },
+        async endSession() {},
+        async onConnectionUpdate(update) {
+          if (authenticated && update.state !== "online") disconnected.resolve();
+        },
+        async onDiagnostic({ step, detail }) {
+          if (step === "route") route = detail;
+          if (step === "authenticated") authenticated = true;
+        },
+        async onTeamEvent() {},
+        onHostStreamData(data) {
+          received.resolve(data instanceof ArrayBuffer && payload.equals(Buffer.from(data)));
+        },
+      },
+    },
+    { clientKind: "phone" },
+  );
+  let relay: TeamRelay | undefined;
+  try {
+    const connecting = phone.execute({ type: "connect", id: randomUUID(), hostId, hostPublicKey });
+    const ready = decodeSignalServerMessage(
+      JSON.parse(await host.next((frame) => frame.includes('"peer-ready"'), "phone peer")),
+    );
+    expect(ready?.type === "peer-ready" && ready.sessionId === sessionId, "The phone reached a different session.");
+    expect(ready.teamRelay === true, "The host was not told that the client supports the relay.");
+    const grant = await teamRelayGrant(host, ready.connectionId);
+    let binding: { localFingerprint: string; remoteFingerprint: string } | undefined;
+    let signed = false;
+    relay = new TeamRelay({
+      role: "host",
+      signalUrl,
+      connectionId: ready.connectionId,
+      grant,
+      accept: () => true,
+      connected(value) {
+        binding = value;
+      },
+      lost() {},
+      data(channel, data) {
+        if (channel !== "rpc") return;
+        expect(binding !== undefined && typeof data === "string", "Missing relay binding.");
+        const frame = decodeTeamProtocolV2AuthFrame(data);
+        if (frame.type === "auth-init") {
+          expect(frame.ticket === ticket && frame.clientPublicKey === clientKey, "Wrong client ticket or key.");
+          const transcript = {
+            hostId,
+            sessionId,
+            ticket,
+            clientPublicKey: clientKey,
+            clientNonce: frame.clientNonce,
+            hostFingerprint: binding.localFingerprint,
+            clientFingerprint: binding.remoteFingerprint,
+          };
+          expect(
+            verify(
+              null,
+              Buffer.from(teamProtocolV2AuthenticationTranscript(transcript)),
+              clientKey,
+              Buffer.from(frame.signature, "base64url"),
+            ),
+            "Client signature failed.",
+          );
+          const reply = teamProtocolV2AuthenticationTranscript({
+            ...transcript,
+            hostNonce,
+            hostFingerprint: changeBinding ? binding.remoteFingerprint : binding.localFingerprint,
+          });
+          const signature = signBytes(null, Buffer.from(reply), identity.privateKey).toString("base64url");
+          signed = true;
+          void relay
+            ?.send(
+              "rpc",
+              encodeTeamProtocolV2Frame({
+                type: "auth-ready",
+                version: 2,
+                clientNonce: frame.clientNonce,
+                hostNonce,
+                signature,
+              }),
+            )
+            .catch(() => received.resolve(false));
+        } else if (frame.type === "auth-complete") {
+          expect(signed && frame.hostNonce === hostNonce, "Unexpected authentication completion.");
+          void relay
+            ?.send(
+              "rpc",
+              encodeTeamProtocolV2Frame({
+                type: "auth-confirmed",
+                version: 2,
+                clientNonce: frame.clientNonce,
+                hostNonce,
+              }),
+            )
+            .catch(() => received.resolve(false));
+        }
+      },
+    });
+    const result = await withDeadline(connecting, "phone handshake");
+    expect(signed && route === "websocket", "Phone did not use the encrypted route.");
+    if (changeBinding) {
+      expect(!result.ok && !authenticated, "Phone accepted a different channel binding.");
+      return;
+    }
+    expect(result.ok && authenticated, "Phone authentication failed.");
+    await withDeadline(relay.send("desktop", Uint8Array.from(payload).buffer), "encrypted stream send");
+    expect(await withDeadline(received.promise, "encrypted stream receive"), "Stream data changed.");
+    relay.close();
+    await withDeadline(disconnected.promise, "phone detects relay loss");
+    authenticated = false;
+    const retry = phone.execute({ type: "connect", id: randomUUID(), hostId, hostPublicKey });
+    const retryReady = decodeSignalServerMessage(
+      JSON.parse(
+        await host.next(
+          (frame) => frame.includes('"peer-ready"') && !frame.includes(ready.connectionId),
+          "phone retry",
+        ),
+      ),
+    );
+    expect(retryReady?.type === "peer-ready" && retryReady.teamRelay === true, "The retry did not get a new relay.");
+    const retryHost = await joinTeamRelay(await teamRelayGrant(host, retryReady.connectionId));
+    await retryHost.next((frame) => frame === SIGNAL_TEAM_RELAY_READY, "phone retry ready");
+    retryHost.socket.send(new Uint8Array(32));
+    const refused = await withDeadline(retry, "phone rejects an invalid relay key before the connection deadline");
+    expect(!refused.ok && !authenticated, "The phone accepted an invalid relay key.");
+    await withDeadline(retryHost.closed, "invalid relay key closes the socket");
+  } finally {
+    relay?.close();
+    await phone.dispose();
+    host.socket.close();
+  }
+}
+
 try {
   await waitForReady(`${base}/health/ready`, child);
   const signalReadyAt = Date.now();
   logger.info(`Signal is ready on port ${signalPort}.`);
+
+  await check("A phone without WebRTC verifies both relay keys and receives a large binary stream", async () => {
+    await checkEncryptedTeamConnection(false);
+    await checkEncryptedTeamConnection(true);
+    return "The phone received 1 MiB, detected relay loss, retried and refused an invalid key and a changed binding.";
+  });
+
+  await check("An encrypted Team record cannot be sent back to its sender", async () => {
+    const { host, client, hostData, clientGrant, connectionId } = await requestTeamRelay();
+    const connected = Promise.withResolvers<void>();
+    const lost = Promise.withResolvers<void>();
+    const captured = Promise.withResolvers<ArrayBuffer>();
+    let delivered = false;
+    hostData.socket.addEventListener("message", ({ data }) => {
+      if (!(data instanceof ArrayBuffer)) return;
+      if (data.byteLength === 32) hostData.socket.send(Uint8Array.of(9, ...new Uint8Array(31)));
+      else captured.resolve(data);
+    });
+    const relay = new TeamRelay({
+      role: "client",
+      signalUrl,
+      connectionId,
+      grant: clientGrant,
+      accept: () => true,
+      connected: () => connected.resolve(),
+      lost: () => lost.resolve(),
+      data: () => {
+        delivered = true;
+      },
+    });
+    try {
+      await withDeadline(connected.promise, "relay key exchange");
+      const marker = randomUUID();
+      await relay.send("rpc", marker);
+      const record = await withDeadline(captured.promise, "sealed record");
+      expect(!Buffer.from(record).includes(marker), "Relay payload was visible.");
+      hostData.socket.send(record);
+      await withDeadline(lost.promise, "reflected record refused");
+      expect(!delivered, "The client accepted its own record.");
+      return "The payload was encrypted and reflection closed the channel.";
+    } finally {
+      relay.close();
+      hostData.socket.close();
+      host.socket.close();
+      client.socket.close();
+    }
+  });
+
+  await check("Both peers must support the Team relay", async () => {
+    for (const hostSupports of [false, true]) {
+      const hostId = `legacy-${randomUUID()}`;
+      const host = await teamRelayPeer(hostId, "host", hostSupports);
+      const client = await teamRelayPeer(hostId, "client", !hostSupports);
+      const connectionId = client.ready.connectionId;
+      expect(
+        !client.ready.capabilities?.includes(SIGNAL_TEAM_RELAY_CAPABILITY),
+        "A legacy pair received the relay capability.",
+      );
+      expect(connectionId !== null, "Missing connection for the legacy pair.");
+      await expectRelayUnavailable(client, connectionId);
+      client.socket.send(JSON.stringify({ type: "ice-restart", version: 1, connectionId, channel: "team" }));
+      await host.next((frame) => frame.includes('"ice-restart"'), "legacy ICE restart");
+      expect(
+        !host.frames.some((frame) => frame.includes("team-relay") || frame.includes("teamRelay")),
+        "A legacy pair received a relay frame.",
+      );
+      client.socket.close();
+      host.socket.close();
+    }
+    return "Both combinations kept the WebRTC path.";
+  });
+
+  for (const timing of ["before", "after"] as const) {
+    await check(`A late relay request ${timing} host resume keeps WebRTC available`, async () => {
+      const hostId = `resume-${randomUUID()}`;
+      const host = await teamRelayPeer(hostId, "host", true);
+      const client = await teamRelayPeer(hostId, "client", true);
+      const connectionId = client.ready.connectionId;
+      expect(
+        connectionId !== null && client.ready.capabilities?.includes(SIGNAL_TEAM_RELAY_CAPABILITY) === true,
+        "No relay offer.",
+      );
+      await closeOnSignal(healthPort, host, "host leaves before the relay request");
+      let replacement: Peer | undefined;
+      try {
+        if (timing === "before") await expectRelayUnavailable(client, connectionId);
+        replacement = (await helloReady(signalUrl, host.ready.resumeToken)).peer;
+        const ready = decodeSignalServerMessage(
+          JSON.parse(
+            await client.next(
+              (frame) => frame.includes('"type":"ready"') && !frame.includes(connectionId),
+              "resumed connection",
+            ),
+          ),
+        );
+        expect(ready?.type === "ready" && ready.connectionId !== null, "No new connection after host resume.");
+        const resumedId = ready.connectionId;
+        if (timing === "after") await expectRelayUnavailable(client, connectionId);
+        client.socket.send(
+          JSON.stringify({ type: "ice-restart", version: 1, connectionId: resumedId, channel: "team" }),
+        );
+        await replacement.next(
+          (frame) => frame.includes('"ice-restart"') && frame.includes(resumedId),
+          "resumed ICE restart",
+        );
+        expect(
+          !replacement.frames.some((frame) => frame.includes("team-relay-grant")),
+          "The new host got a stale grant.",
+        );
+        return "The client kept its socket. Only the new connection carried the ICE restart.";
+      } finally {
+        client.socket.close();
+        replacement?.socket.close();
+      }
+    });
+  }
+
+  await check("Only the paired client can request a Team relay and each grant works once", async () => {
+    const { hostId, host, client, hostData, clientData, clientGrant, request } = await teamRelayPair();
+    const other = await teamRelayPeer(hostId, "client", true);
+    other.socket.send(request);
+    await other.next((frame) => frame.includes('"permission_denied"'), "foreign connection refused");
+    host.socket.send(request);
+    await host.next((frame) => frame.includes('"permission_denied"'), "host request refused");
+    const replay = await joinTeamRelay(clientGrant);
+    expect((await withDeadline(replay.closed, "grant replay")) === 1008, "Signal accepted a used grant.");
+    const bytes = () => signalMetric(healthPort, "openbot_remote_team_relay_bytes_total");
+    const pairs = () => signalMetric(healthPort, "openbot_remote_team_relay_pairs");
+    expect((await pairs()) === 1, "Missing relay pair.");
+    const before = await bytes();
+    await transferTeamFrame(hostData, clientData);
+    await transferTeamFrame(clientData, hostData);
+    expect((await bytes()) - before === 2 * SIGNAL_TEAM_RELAY_FRAME_LIMIT, "Wrong relay byte count.");
+    expect(!other.frames.some((frame) => frame.includes("team-relay-grant")), "A different session received a grant.");
+    client.socket.close();
+    await withDeadline(
+      Promise.all([clientData.closed, hostData.closed]),
+      "client disconnect closes both relay sockets",
+    );
+    expect((await pairs()) === 0, "Closed pair still reserved.");
+    other.socket.close();
+    host.socket.close();
+    return "Both directions passed 32 KiB. Signal refused a different session and a replay.";
+  });
+
+  await check("Signal drops invalid Team relay frames and keeps the control connection", async () => {
+    for (const [invalid, code] of [
+      [new Uint8Array(SIGNAL_TEAM_RELAY_FRAME_LIMIT + 1), 1009],
+      ["text", 1008],
+    ] as const) {
+      const { host, client, clientData, hostData, connectionId } = await teamRelayPair();
+      clientData.socket.send(invalid);
+      const closed = await withDeadline(Promise.all([hostData.closed, clientData.closed]), "invalid relay frame");
+      expect(
+        closed.every((status) => status === code),
+        "Signal did not close both data sockets.",
+      );
+      expect(hostData.frames.length === 1, "The invalid frame reached the host.");
+      client.socket.send(JSON.stringify({ type: "ice-restart", version: 1, connectionId, channel: "team" }));
+      await host.next((frame) => frame.includes('"ice-restart"'), "control path after invalid relay data");
+      client.socket.close();
+      host.socket.close();
+    }
+    return "Signal refused text and oversized frames. ICE remained available.";
+  });
+
+  await check("A new client socket or a revoked session closes the Team relay", async () => {
+    for (const replace of [true, false]) {
+      const { hostId, host, client, clientData, hostData } = await teamRelayPair();
+      if (replace) {
+        const replacement = await teamRelayPeer(hostId, "client", true, client.sessionId);
+        replacement.socket.close();
+      } else {
+        const event = JSON.stringify({ type: "remote-session-ended", hostId, sessionId: client.sessionId });
+        const timestamp = nowSeconds();
+        const result = await postAuthEvent(
+          event,
+          timestamp,
+          hmac(AUTH_WEBHOOK_SECRET, `${timestamp}.${event}`, "base64url"),
+        );
+        expect(result.status === 204, "Signal rejected the signed session end.");
+      }
+      await withDeadline(Promise.all([clientData.closed, hostData.closed]), "Team relay teardown");
+      client.socket.close();
+      host.socket.close();
+    }
+    return "Replacement and revocation each closed both sockets.";
+  });
 
   const ingress = await connect(signalUrl);
   ingress.socket.send(
@@ -1262,6 +1739,125 @@ try {
       peer.socket.close();
     }
     return `older host 401, malformed 401, ${statuses.join(", ")} with the format`;
+  });
+
+  await check("A URL token request reaches only a host that names the format", async () => {
+    const token = SENDER_URL_TOKEN;
+    const tallySignature = randomBytes(32).toString("base64");
+    const tallyHeader = { "Tally-Signature": tallySignature };
+    const jsonBody = JSON.stringify({ eventId: "tally-e2e", eventType: "FORM_RESPONSE", data: { fields: [] } });
+    const formBody = "sale_id=e2e&price=100&email=buyer%40example.com";
+    const post = (route: string, headers: Record<string, string>, body: string, path = "") =>
+      fetch(`${base}${WEBHOOK_EVENTS_PATH}/${route}${path}`, { method: "POST", headers, body });
+    const json = { "Content-Type": "application/json" };
+    const form = { "Content-Type": "application/x-www-form-urlencoded" };
+
+    const olderToken = await post(WEBHOOK_ROUTE, form, formBody, `/${token}`);
+    expect(olderToken.status === 401, `URL token to an older host: ${olderToken.status}`);
+    const unsignedForm = await post(WEBHOOK_ROUTE, form, formBody);
+    expect(unsignedForm.status === 415, `form with no token: ${unsignedForm.status}`);
+    const tallyForm = await post(WEBHOOK_ROUTE, { ...form, ...tallyHeader }, formBody);
+    expect(tallyForm.status === 415, `form with only a Tally signature: ${tallyForm.status}`);
+    const shortToken = await post(WEBHOOK_ROUTE, json, jsonBody, "/short");
+    expect(shortToken.status === 401, `malformed URL token: ${shortToken.status}`);
+    expect(!ingress.frames.some((frame) => frame.includes(token)), "The older host got a URL token request.");
+
+    const peer = await connect(signalUrl);
+    peer.socket.send(
+      JSON.stringify({
+        type: "hello",
+        version: 1,
+        peer: "ingress",
+        token: await remoteTicket({ hostId: SENDER_HOST_ID, membershipId: `${SENDER_HOST_ID}:host` }),
+        webhookRoute: await sign(
+          { hid: SENDER_HOST_ID, routes: [{ id: SENDER_ROUTE, linkedAt: 1_000 }] },
+          WEBHOOK_ROUTE_AUDIENCE,
+        ),
+        webhookFormats: [STANDARD_WEBHOOKS_FORMAT, URL_TOKEN_WEBHOOK_FORMAT],
+      }),
+    );
+    await peer.next((frame) => frame.includes('"type":"ready"'), "sender ingress ready");
+    const cases = [
+      {
+        name: "path token Tally JSON",
+        headers: { ...json, ...tallyHeader },
+        body: jsonBody,
+        path: `/${token}`,
+        format: URL_TOKEN_WEBHOOK_FORMAT,
+        signature: token,
+        bodyType: undefined,
+      },
+      {
+        name: "path token form",
+        headers: form,
+        body: formBody,
+        path: `/${token}`,
+        format: URL_TOKEN_WEBHOOK_FORMAT,
+        signature: token,
+        bodyType: "form",
+      },
+      {
+        name: "Bearer token JSON",
+        headers: { ...json, Authorization: `Bearer ${token}` },
+        body: jsonBody,
+        path: "",
+        format: URL_TOKEN_WEBHOOK_FORMAT,
+        signature: token,
+        bodyType: undefined,
+      },
+    ] as const;
+    const results: string[] = [];
+    try {
+      const tallyOnly = await post(SENDER_ROUTE, { ...json, ...tallyHeader }, jsonBody);
+      expect(tallyOnly.status === 401, `JSON with only a Tally signature: ${tallyOnly.status}`);
+      expect(
+        !peer.frames.some((frame) => frame.includes('"type":"webhook-delivery"')),
+        "The host got a request with only a Tally signature.",
+      );
+      results.push(`only a Tally signature ${tallyOnly.status}`);
+      for (const item of cases) {
+        const seen = peer.frames.length;
+        const response = post(SENDER_ROUTE, item.headers, item.body, item.path);
+        const frame = JSON.parse(
+          await peer.next(
+            (value) => value.includes('"type":"webhook-delivery"') && peer.frames.indexOf(value) >= seen,
+            item.name,
+          ),
+        );
+        expect(frame.format === item.format, `${item.name} format: ${frame.format}`);
+        expect(frame.signature === item.signature, `${item.name} signature was not passed on.`);
+        expect(frame.bodyType === item.bodyType, `${item.name} body type: ${frame.bodyType}`);
+        expect(Buffer.from(frame.bodyBase64, "base64").toString() === item.body, `${item.name} body changed.`);
+        expect(/^[0-9a-f-]{36}$/u.test(frame.deliveryId), `${item.name} delivery ID: ${frame.deliveryId}`);
+        expect(
+          Math.abs(Number(frame.timestamp) - Number(nowSeconds())) <= 5,
+          `${item.name} timestamp: ${frame.timestamp}`,
+        );
+        peer.socket.send(
+          JSON.stringify({ type: "webhook-delivery-result", version: 1, requestId: frame.requestId, status: 202 }),
+        );
+        const answered = await response;
+        expect(answered.status === 200, `${item.name} status: ${answered.status}`);
+        results.push(`${item.name} ${answered.status}`);
+      }
+      const seen = peer.frames.length;
+      const refused = post(SENDER_ROUTE, form, formBody, `/${token}`);
+      const frame = JSON.parse(
+        await peer.next(
+          (value) => value.includes('"type":"webhook-delivery"') && peer.frames.indexOf(value) >= seen,
+          "refused token",
+        ),
+      );
+      peer.socket.send(
+        JSON.stringify({ type: "webhook-delivery-result", version: 1, requestId: frame.requestId, status: 401 }),
+      );
+      const refusedStatus = (await refused).status;
+      expect(refusedStatus === 401, `host refusal status: ${refusedStatus}`);
+      results.push(`host refusal ${refusedStatus}`);
+    } finally {
+      peer.socket.close();
+    }
+    return `older host 401, unsigned form 415, Tally form 415, malformed 401; ${results.join(", ")}`;
   });
 
   await check("A webhook above 64 KiB reaches only a host that takes large webhook bodies", async () => {
@@ -2620,6 +3216,27 @@ try {
     return `${sample}; a ticket without a signal claim is ready`;
   });
 
+  if (process.argv.includes("--desktop-relay")) {
+    await check("Desktop peers select one path and close it in private mode", async () => {
+      const { checkDesktopRelay } = await import("./team-relay-desktop-e2e");
+      return checkDesktopRelay(signalUrl, async () => {
+        const hostId = randomUUID();
+        return {
+          host: await remoteTicket({ hostId }),
+          client: await remoteTicket({ hostId, role: "member", membershipId: randomUUID() }),
+        };
+      });
+    });
+  }
+
+  await check("No log line holds a Team relay grant", async () => {
+    const logs = serviceOutput.join("");
+    expect(
+      teamRelaySecrets.length > 0 && teamRelaySecrets.every((grant) => !logs.includes(grant)),
+      "The log check failed.",
+    );
+    return `${teamRelaySecrets.length} grants checked`;
+  });
   await check("No frame and no log line holds the Telegram bot token", async () => {
     const framesWithToken = allFrames.filter((frame) => frame.includes(BOT_TOKEN_SECRET));
     const logsWithToken = serviceOutput.filter((line) => line.includes(BOT_TOKEN_SECRET));
@@ -2627,6 +3244,11 @@ try {
     expect(framesWithToken.length === 0, `${framesWithToken.length} frames hold the token.`);
     expect(logsWithToken.length === 0, `${logsWithToken.length} log chunks hold the token.`);
     return `${allFrames.length} frames and ${serviceOutput.length} log chunks checked`;
+  });
+  await check("No log line holds a webhook URL token", async () => {
+    const logsWithToken = serviceOutput.filter((line) => line.includes(SENDER_URL_TOKEN));
+    expect(logsWithToken.length === 0, `${logsWithToken.length} log chunks hold the URL token.`);
+    return `${serviceOutput.length} log chunks checked`;
   });
 } catch (error) {
   record("Signal starts and admits a host", false, error instanceof Error ? error.message : String(error));

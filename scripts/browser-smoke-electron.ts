@@ -614,7 +614,7 @@ async function main(): Promise<void> {
     window.show();
     app.focus({ steal: true });
     window.focus();
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await window.loadURL("about:blank");
     const downloadsRoot = join(temporaryRoot, "downloads");
     const statePath = join(temporaryRoot, "browser-tabs.json");
     const browser = new BrowserHost(window, downloadsRoot, statePath, {
@@ -685,6 +685,7 @@ async function main(): Promise<void> {
       }
       return;
     }
+    await trackStep("the cookie banner scenario", () => runCookieBannerScenario(browser, origin));
     await runTypingFocusScenario(browser, origin);
     await runStuckPageTakeoverScenario(browser, origin);
     const documentChangedTabs: string[] = [];
@@ -710,9 +711,8 @@ async function main(): Promise<void> {
       } else if (controlPhases.length > 0) controlPhases.push("ended");
     });
 
-    const openingTab = runCauseEffect(browser.open(origin, "smoke-thread", "smoke-bot", true));
-    window.webContents.focus();
-    const tab = await openingTab;
+    await focusAppWindow(window);
+    const tab = await runCauseEffect(browser.open(origin, "smoke-thread", "smoke-bot", true));
     await waitFor(
       async () => webContents.getFocusedWebContents()?.getURL() === `${origin}/`,
       "the focused local tab to open",
@@ -1805,6 +1805,7 @@ async function main(): Promise<void> {
       `(() => { const button = document.createElement('button'); button.setAttribute('aria-label', 'Slow action navigation'); button.onclick = () => { location.href = ${JSON.stringify(`${origin}/slow-document?action`)}; }; document.body.append(button); return true; })()`,
       true,
     );
+    await runCauseEffect(browser.activate(actionNavigationTab.id));
     await waitForPresentedFrame(actionNavigationContents);
     try {
       const timedActionNavigation = await callBrowserTool(browser, "click", {
@@ -2074,6 +2075,7 @@ async function main(): Promise<void> {
       origin,
       "smoke-thread",
     );
+    await runCauseEffect(browser.activate(downloadPage.id));
     await waitForPresentedFrame(downloadContents);
     const downloadSnapshot = await runCauseEffect(browser.snapshot(downloadPage.id));
     const download = downloadSnapshot.elements.find((element) => element.name === "Download");
@@ -2143,7 +2145,6 @@ async function main(): Promise<void> {
     await runPopupScenario(browser, origin);
     await runAgentTabBackgroundScenario(browser, origin);
     await runSecretHandoffScenario(browser, origin);
-    await trackStep("the cookie banner scenario", () => runCookieBannerScenario(browser, origin));
     if (!controlPhases.includes("open:acting") || !controlPhases.includes("open:waiting")) {
       throw new Error(`Browser control lifecycle was not reported: ${controlPhases.join(", ")}`);
     }
@@ -2261,12 +2262,14 @@ async function main(): Promise<void> {
 
 async function runStuckPageTakeoverScenario(browser: BrowserHost, origin: string): Promise<void> {
   const typeIntoTakeover = async (contents: WebContents): Promise<string> => {
+    app.focus({ steal: true });
     contents.focus();
+    await waitFor(async () => webContents.getFocusedWebContents() === contents, "takeover tab focus");
     await contents.executeJavaScript("document.querySelector('#code').focus()", true);
     for (const keyCode of ["4", "2"]) contents.sendInputEvent({ type: "char", keyCode });
     const readCode = async (): Promise<string> =>
       await contents.executeJavaScript("document.querySelector('#code').value", true);
-    await waitFor(async () => (await readCode()) === "42", "typed takeover code").catch(() => undefined);
+    await waitFor(async () => (await readCode()) === "42", "typed takeover code");
     return await readCode();
   };
   const stuck = await openTabWithContents(browser, `${origin}/takeover-stuck`, "smoke-thread", "smoke-bot");
@@ -2630,11 +2633,15 @@ async function runTypingFocusScenario(browser: BrowserHost, origin: string): Pro
   }
 }
 
-async function runFocusScenario(browser: BrowserHost, origin: string, window: BrowserWindow): Promise<void> {
-  if (!window.webContents.getURL()) await window.webContents.loadURL("about:blank");
+async function focusAppWindow(window: BrowserWindow): Promise<void> {
+  app.focus({ steal: true });
   window.focus();
   window.webContents.focus();
   await waitFor(async () => webContents.getFocusedWebContents() === window.webContents, "app window focus");
+}
+
+async function runFocusScenario(browser: BrowserHost, origin: string, window: BrowserWindow): Promise<void> {
+  await focusAppWindow(window);
   const { tab: sameWindowTab, contents: sameWindowContents } = await openTabWithContents(
     browser,
     origin,
@@ -3045,9 +3052,14 @@ async function runLiveViewScenario(browser: BrowserHost, tabId: string, contents
   );
   const frames: Array<{ sequence: number; at: number }> = [];
   let frameWaiter: { count: number; resolve: () => void } | null = null;
+  let captured = 0;
+  const countFrame = (_event: unknown, method: string) => {
+    if (method === "Page.screencastFrame") captured += 1;
+  };
+  contents.debugger.on("message", countFrame);
   const stopView = await runCauseEffect(
     browser.startView(tabId, (frame) => {
-      if (frame.image.byteLength === 0) throw new Error("A live view frame carried no image.");
+      if (frame.image[0] !== 0xff || frame.image[1] !== 0xd8) throw new Error("A live view frame has no JPEG header.");
       frames.push({ sequence: frame.sequence, at: Date.now() });
       if (frameWaiter && frames.length >= frameWaiter.count) frameWaiter.resolve();
     }),
@@ -3147,6 +3159,7 @@ async function runLiveViewScenario(browser: BrowserHost, tabId: string, contents
       frameWaiter = null;
     }
   } finally {
+    contents.debugger.off("message", countFrame);
     await Effect.runPromise(stopView());
   }
   const afterStop = frames.length;
@@ -3161,6 +3174,11 @@ async function runLiveViewScenario(browser: BrowserHost, tabId: string, contents
     document.getElementById('live-view-button')?.remove();
   })()`,
     true,
+  );
+  await mkdir(".openbot-build", { recursive: true });
+  await writeFile(
+    ".openbot-build/browser-live-view-frames.json",
+    `${JSON.stringify({ captured, delivered: afterStop }, null, 2)}\n`,
   );
   await runLiveViewPageCopy(browser, tabId, contents);
 }
@@ -4487,23 +4505,30 @@ async function runPopupScenario(browser: BrowserHost, origin: string): Promise<v
 }
 
 async function runCookieBannerScenario(browser: BrowserHost, origin: string): Promise<void> {
-  const agent = await openTabWithContents(browser, `${origin}/cookie-banner`, "smoke-thread", "smoke-bot");
-  const shadow = await openTabWithContents(browser, `${origin}/cookie-banner?shadow`, "smoke-thread", "smoke-bot");
-  const acceptOnly = await openTabWithContents(
-    browser,
-    `${origin}/cookie-banner?accept-only`,
-    "smoke-thread",
-    "smoke-bot",
-  );
-  const takeover = await openTabWithContents(browser, `${origin}/cookie-banner?manual`, "smoke-thread", "smoke-bot");
-  const existingIds = new Set(webContents.getAllWebContents().map((contents) => contents.id));
-  const personTab = await trackStep("open the person's cookie banner tab", () =>
-    runCauseEffect(browser.open(`${origin}/cookie-banner`)),
-  );
-  const person = webContents
-    .getAllWebContents()
-    .find((candidate) => !existingIds.has(candidate.id) && !candidate.isDestroyed());
-  if (!person) throw new Error("Browser contents were not created for the person's tab.");
+  async function openBanner(suffix: string, owned: boolean) {
+    const url = `${origin}/cookie-banner${suffix}`;
+    const existingIds = new Set(webContents.getAllWebContents().map((contents) => contents.id));
+    const tab = await trackStep(`open ${url}`, () =>
+      runCauseEffect(owned ? browser.open(url, "smoke-thread", "smoke-bot") : browser.open(url)),
+    );
+    const contents = await waitForValue(() =>
+      webContents
+        .getAllWebContents()
+        .find(
+          (candidate) =>
+            !existingIds.has(candidate.id) &&
+            !candidate.isDestroyed() &&
+            !candidate.isLoading() &&
+            candidate.getURL() === url,
+        ),
+    );
+    return { tab, contents };
+  }
+  const agent = await openBanner("", true);
+  const shadow = await openBanner("?shadow", true);
+  const acceptOnly = await openBanner("?accept-only", true);
+  const takeover = await openBanner("?manual", true);
+  const { tab: personTab, contents: person } = await openBanner("", false);
   try {
     const output = (contents: WebContents) =>
       contents.executeJavaScript("document.querySelector('output')?.textContent ?? ''", true);
@@ -4520,7 +4545,6 @@ async function runCookieBannerScenario(browser: BrowserHost, origin: string): Pr
       "the takeover to stop the script",
     );
     browser.endTakeover(takeover.tab.id);
-    await waitFor(async () => !person.isLoading() && person.getURL().endsWith("/cookie-banner"), "the person's tab");
     const personScript = await trackStep("read the person's consent script", () => consentScript(person));
     const personOutput = await trackStep("read the person's output", () => output(person));
     const report = {
@@ -4799,6 +4823,9 @@ async function runGoogleLiveProbe(browser: BrowserHost): Promise<void> {
   );
   const identifier = identifierPage.elements.find((element) => element.tag === "input" && !element.disabled);
   if (!identifier) throw new Error("Google did not show an account identifier field.");
+  if (/[?&]flowName=\w*Lite/u.test(identifierPage.url)) {
+    throw new Error(`Google sent its sign-in for an old browser: ${identifierPage.url}`);
+  }
   await runCauseEffect(
     browser.act(googleTab.id, identifierPage.revision, {
       type: "type",

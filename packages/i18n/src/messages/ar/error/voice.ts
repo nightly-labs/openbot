@@ -15,7 +15,11 @@ export const messages = {
   "error.voice.modelUnavailable": "نموذج الصوت غير متاح.",
   "error.voice.transcriptionTimedOut": "انتهت مهلة التفريغ الصوتي.",
   "error.voice.prepareRequired": "التفريغ الصوتي المحلي غير متاح. شغّل `bun run voice:prepare` وأعد تشغيل OpenBot.",
+  "error.voice.runtimeLoadFailed":
+    "تعذّر بدء التفريغ الصوتي المحلي. حدّث OpenBot، أو اختر نموذج إملاء سحابيًا أو خادم صوت في الإعدادات → الصوت.",
   "error.voice.transcriptionFailed": "تعذّر على OpenBot تفريغ هذا التسجيل.",
+  "error.voice.notUnderstood":
+    "تعذّر على OpenBot فهم هذا التسجيل. تحدّث مرة أخرى، أو تحقّق من اللغة ونموذج التعرّف على الكلام في الإعدادات → الصوت.",
   "error.voice.videoModelMissing": "لم يتم إعداد نموذج للتعرّف على الكلام في التسجيلات في الإعدادات → الصوت.",
   "error.voice.videoModelMissingServer":
     "لم يتم إعداد نموذج للتعرّف على الكلام على هذا الخادم. يمكن للمالك أو المسؤول إعداد نموذج في إعدادات الخادم، في قسم التعرّف على الكلام.",
@@ -48,6 +52,15 @@ export const messages = {
   "error.voice.live.refused":
     "رفضت OpenAI بدء الصوت المباشر. حاول مرة أخرى لاحقًا، أو أوقف الصوت المباشر من الإعدادات للتحدث بالصوت.",
   "error.voice.live.off": "صوت Codex المباشر متوقف. شغّله من الإعدادات ← الصوت.",
+  "error.voice.geminiLive.off": "صوت Gemini المباشر متوقف. شغّله من الإعدادات ← الصوت.",
+  "error.voice.geminiLive.serverKeyRequired":
+    "لا يوجد مفتاح Gemini API على هذا الخادم. يضيفه المالك أو مسؤول في إعدادات الخادم ← الإعدادات الافتراضية للوكلاء.",
+  "error.voice.geminiLive.serverKeyRejected":
+    "لم يقبل Google مفتاح Gemini API لهذا الخادم. يغيّره المالك أو مسؤول في إعدادات الخادم ← الإعدادات الافتراضية للوكلاء.",
+  "error.voice.geminiLive.unavailable": "لا يمكن لمفتاح Gemini API هذا استخدام Gemini 4 Live.",
+  "error.voice.geminiLive.failed": "تعذّر بدء صوت Gemini المباشر: {reason}",
+  "error.voice.geminiLive.badAnswer": "أرسلت Google إجابة لا يستطيع OpenBot قراءتها. حاول مرة أخرى.",
+  "error.voice.geminiLive.connectionLost": "انقطع اتصال صوت Gemini المباشر. ألغِ كتم الميكروفون لبدئه مرة أخرى.",
   "error.voice.server.routeOff": "خادم الصوت غير مُعدّ لهذا. تحقّق من الإعدادات → الصوت.",
   "error.voice.server.keyRefused": "رفض {host} مفتاح API.",
   "error.voice.server.invalidAnswer": "لم يرسل {host} ردًا متوافقًا مع OpenAI.",

@@ -111,6 +111,7 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.voice.other": "Other",
   "agentSettings.voice.liveFor": "Voice conversation for {name}",
   "agentSettings.voice.spokenFor": "Spoken replies for {name}",
+  "agentSettings.voice.liveNote": "Voice conversation changes apply to the next voice conversation.",
   "agentSettings.voice.list.title": "Agent voices",
   "agentSettings.voice.list.search": "Search agents",
   "agentSettings.voice.list.distinct": "Give each agent its own voice",
@@ -234,6 +235,9 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.links.files": "Files",
   "agentSettings.links.routines": "Routines",
   "agentSettings.links.routinesCount": { one: "{count} configured", other: "{count} configured" },
+  "agentSettings.checkIn.label": "Check in on its own",
+  "agentSettings.checkIn.routineName": "Check-in",
+  "agentSettings.checkIn.failed": "Could not change the check-in. Try again.",
   "agentSettings.runtime.workspaceNote":
     "Workspace only limits writes to this agent's workspace, the shared folder and the temporary folders. Reads and network stay available.",
   "agentSettings.runtime.workspaceEnforcedCommand": "A command that must write outside asks you first.",
@@ -251,6 +255,10 @@ export const messages = defineMessages("agentSettings", {
     "Let the agent start a new chat when its chat gets long. It saves notes first.",
   "agentSettings.quickAcknowledgement.title": "Show the plan before long tasks",
   "agentSettings.quickAcknowledgement.description": "Before a long task, the agent shows its plan.",
+  "agentSettings.emailSendWithoutAsking.title": "Send email without asking",
+  "agentSettings.emailSendWithoutAsking.description":
+    "The agent sends email from your accounts without a confirmation card. You see each sent email in the chat.",
+  "agentSettings.emailSendWithoutAsking.failed": "Could not change the email setting. Try again.",
   "agentSettings.builtinMemory.title": "OpenBot memory",
   "agentSettings.builtinMemory.description":
     "The agent saves and reads its own memories. Turn off to use only a memory app, such as Mem0. Saved memories stay.",

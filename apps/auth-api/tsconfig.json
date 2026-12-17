@@ -11,6 +11,9 @@
     "types": ["@cloudflare/workers-types", "vite/client", "@testing-library/jest-dom"]
   },
   "include": [
+    "../web/*.ts",
+    "../web/*.tsx",
+    "../landing/*.ts",
     "src/**/*.ts",
     "src/**/*.tsx",
     "test/**/*.ts",

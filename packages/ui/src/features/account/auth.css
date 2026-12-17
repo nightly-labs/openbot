@@ -1,3 +1,5 @@
+@import "./provider-setup.css";
+
 .account-login-screen,
 .initial-setup-screen {
   position: absolute;
@@ -85,6 +87,41 @@
   font-size: var(--openbot-text-sm);
   line-height: 17px;
   text-align: start;
+}
+
+.account-login-hint {
+  margin: 0;
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+  line-height: 17px;
+  text-align: start;
+}
+
+[data-auth-panel="code"] > .account-login-hint {
+  text-align: center;
+}
+
+.account-login-human-check {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 8px;
+}
+
+.account-login-human-check-frame {
+  display: block;
+  inline-size: 100%;
+  border: 0;
+  color-scheme: normal;
+  background: transparent;
+}
+
+.account-login-suggestion {
+  align-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .account-login > .account-login-error {
@@ -1203,7 +1240,8 @@
   outline-offset: -2px;
 }
 
-.provider-more-row .provider-picker-custom-mark {
+.provider-more-row .provider-picker-custom-mark,
+.integration-logo-tile > .provider-picker-custom-mark {
   grid-column: auto;
 }
 
@@ -1397,8 +1435,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .account-login-spinner,
-  .approval-card {
+  .account-login-spinner {
     animation: none;
   }
 
@@ -1618,6 +1655,6 @@ body,
   color: var(--openbot-warning);
 }
 
-.account-login-code-action-change > svg[class~="lucide-arrow-left"]:dir(rtl) {
+.account-login-code-action-change > svg[class~="openbot-icon-arrow-left"]:dir(rtl) {
   transform: scaleX(-1);
 }

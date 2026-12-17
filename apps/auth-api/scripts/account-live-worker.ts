@@ -5,21 +5,68 @@ import { accountLiveStore, withAccountLiveCredits } from "../src/server/account-
 import { AccountLive } from "../src/server/account-live-object";
 import { accountLiveResponse } from "../src/server/account-live-route";
 import { hostListResponse } from "../src/server/host-list-route";
+import { hostTruthStore } from "../src/server/host-truth";
 import {
   authEventStatement,
   deliverPendingRemoteAuthEvents,
   notifyAccountProfileChanged,
   REMOTE_AUTH_EVENT_DELIVERED,
+  RemoteControlPlane,
 } from "../src/server/remote-control-plane";
+import { syncSessionTruthUsers } from "../src/server/session-truth";
+import type { SessionTruthTicketInput, SessionTruthTicketRead } from "../src/server/session-truth-store";
 import type { WorkerBindings } from "../src/server/types";
 import { createWorkerHandler } from "../src/server/worker-handler";
+import { DownHostState, SourceHostState } from "./host-truth-source-worker";
 import { MeasuredAccountLive } from "./measured-account-live";
 
-export { MeasuredAccountLive };
+export { DownHostState, MeasuredAccountLive, SourceHostState };
+
+export type TruthObjects = "truth" | "truth-down";
+
+const TRUTH_VARS = {
+  HOST_STATE_MODE: "off",
+  HOST_TRUTH_MODE: "read",
+  HOST_TRUTH_SOURCE: "object",
+  SESSION_TRUTH_MODE: "read",
+  SESSION_TRUTH_SOURCE: "object",
+  TICKET_TRUTH_MODE: "read",
+  TICKET_TRUTH_READ_WAIT_MS: "50",
+  TRUTH_ADD_BACK_CUTS: "ticket,start",
+};
+
+function truthBindings(env: ProbeBindings, objects: TruthObjects): WorkerBindings {
+  return objects === "truth-down"
+    ? { ...env, ...TRUTH_VARS, ACCOUNT_LIVE: env.ACCOUNT_LIVE_TRUTH_DOWN, HOST_STATE: env.HOST_STATE_DOWN }
+    : { ...env, ...TRUTH_VARS, ACCOUNT_LIVE: env.ACCOUNT_LIVE_TRUTH, HOST_STATE: env.HOST_STATE_TRUTH };
+}
+
+export class TruthAccountLive extends MeasuredAccountLive {
+  #ticketCalls = 0;
+
+  constructor(ctx: DurableObjectState, env: ProbeBindings, objects: TruthObjects = "truth") {
+    super(ctx, truthBindings(env, objects));
+  }
+
+  override sessionTruthTicket(input: SessionTruthTicketInput, now: number): SessionTruthTicketRead {
+    this.#ticketCalls += 1;
+    return super.sessionTruthTicket(input, now);
+  }
+
+  ticketCalls(): number {
+    return this.#ticketCalls;
+  }
+}
+
+export class DownTruthAccountLive extends TruthAccountLive {
+  constructor(ctx: DurableObjectState, env: ProbeBindings) {
+    super(ctx, env, "truth-down");
+  }
+}
 
 export class SignInStateAccountLive extends MeasuredAccountLive {
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
-    super(ctx, { ...env, ACCOUNT_LIVE_SIGN_IN_STATE: "on" });
+    super(ctx, { ...env, EXTENSION_SIGN_IN_LIST_MODE: "object" });
   }
 }
 
@@ -31,7 +78,12 @@ export class TicketsOffAccountLive extends AccountLive {
 
 export class HostsOffAccountLive extends AccountLive {
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
-    super(ctx, { ...env, ACCOUNT_LIVE_HOSTS: "off" });
+    super(ctx, {
+      ...env,
+      ACCOUNT_LIVE_HOSTS: "off",
+      EXTENSION_SIGN_IN_LIST_MODE: "object",
+      ACCOUNT_LIVE_SIGN_IN_STATE: "off",
+    });
   }
 }
 
@@ -40,6 +92,10 @@ interface ProbeBindings extends WorkerBindings {
   readonly ACCOUNT_LIVE_TICKETS_OFF: DurableObjectNamespace<AccountLive>;
   readonly ACCOUNT_LIVE_HOSTS_OFF: DurableObjectNamespace<AccountLive>;
   readonly ACCOUNT_LIVE_SIGN_IN: DurableObjectNamespace<SignInStateAccountLive>;
+  readonly ACCOUNT_LIVE_TRUTH: DurableObjectNamespace<TruthAccountLive>;
+  readonly ACCOUNT_LIVE_TRUTH_DOWN: DurableObjectNamespace<DownTruthAccountLive>;
+  readonly HOST_STATE_TRUTH: DurableObjectNamespace<SourceHostState>;
+  readonly HOST_STATE_DOWN: DurableObjectNamespace<DownHostState>;
 }
 
 const hostList = createWorkerHandler(hostListResponse);
@@ -55,7 +111,10 @@ export type ProbeRequest =
   | { op: "access-token"; userId: string; expiresInMs: number }
   | { op: "revoke"; userId: string }
   | { op: "many-hosts"; userId: string; count: number; nameLength: number }
-  | { op: "outbox" };
+  | { op: "outbox" }
+  | { op: "truth-sync"; userId: string; hostId: string; objects: TruthObjects }
+  | { op: "truth-end"; userId: string; hostId: string; sessionId: string }
+  | { op: "truth-calls"; userId: string; hostId: string; objects: TruthObjects };
 
 export interface ProbeOutboxEvent {
   type: string | null;
@@ -69,6 +128,9 @@ export interface ProbeResult {
   events?: ProbeOutboxEvent[];
   rowsWritten?: number;
   accessToken?: string;
+  copiedToD1?: boolean;
+  ticketCalls?: number;
+  hostRowsWritten?: number;
 }
 
 interface OutboxRow {
@@ -151,6 +213,40 @@ async function probe(request: ProbeRequest, env: ProbeBindings): Promise<ProbeRe
     if (store) await Effect.runPromise(store.signInRequests(request.userId));
     return { ok: true };
   }
+  if (request.op === "truth-sync") {
+    const bindings = truthBindings(env, request.objects);
+    await Effect.runPromise(syncSessionTruthUsers(bindings, [request.userId]));
+    const hosts = request.objects === "truth" ? hostTruthStore(bindings) : null;
+    if (hosts) await Effect.runPromise(hosts.sync([request.hostId], Date.now(), true));
+    return { ok: true };
+  }
+  if (request.op === "truth-end") {
+    const plane = new RemoteControlPlane(truthBindings(env, "truth"), { schedule });
+    await Effect.runPromise(plane.endSession(request.userId, request.sessionId));
+    await runScheduled(scheduled);
+    await env.HOST_STATE_TRUTH.get(env.HOST_STATE_TRUTH.idFromName(request.hostId)).probeFlush();
+    const copied = await env.DB.prepare("SELECT ended_at FROM remote_sessions WHERE session_id = ?")
+      .bind(request.sessionId)
+      .first<{ ended_at: number | null }>();
+    await env.DB.prepare("UPDATE remote_sessions SET ended_at = NULL WHERE session_id = ?")
+      .bind(request.sessionId)
+      .run();
+    return { ok: true, copiedToD1: typeof copied?.ended_at === "number" };
+  }
+  if (request.op === "truth-calls") {
+    const accounts = request.objects === "truth" ? env.ACCOUNT_LIVE_TRUTH : env.ACCOUNT_LIVE_TRUTH_DOWN;
+    const account = accounts.get(accounts.idFromName(request.userId));
+    const host =
+      request.objects === "truth"
+        ? env.HOST_STATE_TRUTH.get(env.HOST_STATE_TRUTH.idFromName(request.hostId))
+        : env.HOST_STATE_DOWN.get(env.HOST_STATE_DOWN.idFromName(request.hostId));
+    return {
+      ok: true,
+      ticketCalls: await account.ticketCalls(),
+      rowsWritten: await account.rowsWritten(),
+      hostRowsWritten: await host.rowsWritten(),
+    };
+  }
   if (request.op === "writes") {
     const namespace = request.objects === "sign-in-state" ? env.ACCOUNT_LIVE_SIGN_IN : env.ACCOUNT_LIVE_WRITES;
     return { ok: true, rowsWritten: await namespace.get(namespace.idFromName(request.userId)).rowsWritten() };
@@ -186,6 +282,9 @@ export default {
     if (mode === "hosts-off") return accountLiveResponse(request, { ...env, ACCOUNT_LIVE: env.ACCOUNT_LIVE_HOSTS_OFF });
     if (mode === "sign-in-state")
       return accountLiveResponse(request, { ...env, ACCOUNT_LIVE: env.ACCOUNT_LIVE_SIGN_IN });
+    if (mode === "truth") return accountLiveResponse(request, { ...env, ACCOUNT_LIVE: env.ACCOUNT_LIVE_TRUTH });
+    if (mode === "truth-down")
+      return accountLiveResponse(request, { ...env, ACCOUNT_LIVE: env.ACCOUNT_LIVE_TRUTH_DOWN });
     return accountLiveResponse(request, env);
   },
 };

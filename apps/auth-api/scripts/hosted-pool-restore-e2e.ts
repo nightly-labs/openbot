@@ -314,7 +314,7 @@ function world(options: { archiveKeys?: boolean } = {}) {
     database
       .prepare(
         `SELECT desired_state, observed_state, observed_error, operator_host, provider_sandbox_id, last_wake_reason,
-           claim_token_hash, start_requested_at FROM hosted_servers WHERE server_id = ?`,
+           claim_token_hash, start_requested_at, checkout_session_id FROM hosted_servers WHERE server_id = ?`,
       )
       .get(serverId);
   const archiveRow = (serverId: string) =>
@@ -471,8 +471,12 @@ async function renewRestoresFromThePool() {
 async function restoreWaitsAndOldMachinesStepAside() {
   const w = world();
   const waiting = w.archived(w.t0 - 3 * DAY);
+  w.database
+    .prepare("UPDATE hosted_servers SET checkout_session_id = ? WHERE server_id = ?")
+    .run("cs_paid_restore", waiting.serverId);
   await w.subscription(waiting.serverId, "active");
   const waited = w.row(waiting.serverId);
+  check("a waiting restore keeps the paid checkout session", waited?.checkout_session_id === "cs_paid_restore");
   const waitAlerts = () => w.alerts.filter((alert) => alert.startsWith("🛠️ **Restore waits**"));
   check(
     "with no ready machine, a renewed archived server waits for one and does not start empty in a boat sandbox",

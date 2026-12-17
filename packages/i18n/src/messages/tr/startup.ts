@@ -2,9 +2,11 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/startup";
 
 export const messages = {
-  "startup.failedTitle": "OpenBot başlatılamadı",
+  "startup.failedTitle": "OpenBot açılamadı",
   "startup.failedBody":
-    "{message}\n\nYerel verileriniz sıfırlanmadı veya üzerine yazılmadı. Kurtarma adımları için sorun giderme kılavuzuna bakın.",
+    "{message}\n\nYerel verilerinize dokunulmadı, silinmedi ya da üzerine yazılmadı. Kurtarma adımları için sorun giderme rehberine göz atın.",
+  "startup.damagedDataBody":
+    "Bu bilgisayardaki OpenBot verileri hasarlı ve OpenBot bu verileri açamıyor. Yerel verileriniz sıfırlanmadı veya üzerine yazılmadı.\n\nOpenBot veri klasörünü silmeyin. Yeniden denemeden önce klasörün bir kopyasını alın. OpenBot birkaç denemeden sonra da açılmazsa bir kurtarma penceresi gösterir. Orada tanılamayı dışa aktarabilir ve dosyayı raporunuzla gönderebilirsiniz.",
   "startup.archiveChangedTitle": "OpenBot dosyaları değiştirildi",
   "startup.archiveChangedBody":
     "Başka bir program OpenBot’un app.asar dosyasını değiştirdi. OpenBot şu an çalışıyor, ancak kapattıktan sonra açılmayacak.\n\nOnarmak için OpenBot’u yeniden yükleyin. Yerel verileriniz korunur.",
@@ -24,6 +26,11 @@ export const messages = {
   "startup.newerDataLoopBody":
     "OpenBot’un daha yeni bir sürümü verilerinizi kaydetti ve bu sürüm ({version}) onları açamıyor. OpenBot {loopVersion} art arda birkaç kez açılmadan durdu, bu yüzden yeniden yüklenmiyor.\n\n{loopVersion} sürümünden daha yeni bir sürüm çıktığında onu yükleyin. Yardım almak için kılavuzu açın.\n\nYerel verileriniz sıfırlanmadı veya üzerine yazılmadı.",
   "startup.newerDataReleases": "Sürümleri göster",
+  "startup.windowBlockedTitle": "OpenBot penceresini açamadı",
+  "startup.windowBlockedBody":
+    "Bu bilgisayardaki güvenlik yazılımı muhtemelen OpenBot penceresini durdurdu. OpenBot'un en son sürümünü yükleyin, ardından yeniden başlatın. OpenBot yine açılmazsa, güvenlik yazılımınızda OpenBot.exe dosyasını güvenilir uygulama olarak ekleyin. Windows Güvenliği'ndeki Akıllı Uygulama Denetimi'nde bunun için bir ayar yoktur.\n\nYerel verileriniz sıfırlanmadı veya üzerine yazılmadı.",
+  "startup.windowBlockedUpdatingBody":
+    "Bu bilgisayardaki güvenlik yazılımı muhtemelen OpenBot penceresini durdurdu. OpenBot en son sürümü yüklüyor ve ardından yeniden açılacak.\n\nYerel verileriniz sıfırlanmadı veya üzerine yazılmadı.",
   "startup.recoveryWindowTitle": "OpenBot kurtarma",
   "startup.recoveryTitle": "OpenBot açılmadı",
   "startup.recoveryBody": {
@@ -35,6 +42,8 @@ export const messages = {
     "Yeniden deneyin veya açılan son sürümü yükleyin. Yardım almak için tanılamayı dışa aktarın ve dosyayı raporunuzla gönderin.",
   "startup.recoveryHintLatest":
     "OpenBot verilerinizi açabilen daha eski bir sürüm bulamadı. Yeniden deneyin veya en son sürümü yükleyin. Yardım almak için tanılamayı dışa aktarın ve dosyayı raporunuzla gönderin.",
+  "startup.recoveryHintDamagedData":
+    "Bu bilgisayardaki OpenBot verileri hasarlı. OpenBot'un başka bir sürümü de bu verileri açamaz. Veri klasörünü silmeyin: açın ve bir kopyasını alın. Ardından tanılamayı dışa aktarın ve dosyayı raporunuzla gönderin.",
   "startup.recoveryRetry": "Yeniden dene",
   "startup.recoveryPreviousVersion": "Önceki sürümü indir",
   "startup.recoveryLatestVersion": "En son sürümü indir",

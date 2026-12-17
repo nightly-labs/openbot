@@ -2,8 +2,8 @@ import { appendFileSync, existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { Effect } from "effect";
-import { app, BrowserWindow } from "electron";
-import { keepOverlayOnAllHyprlandWorkspaces } from "../src/main/linux-hyprland-overlay";
+import { app, BrowserWindow, screen } from "electron";
+import { keepOverlayOnAllHyprlandWorkspaces, watchHyprlandWorkAreas } from "../src/main/linux-hyprland-overlay";
 import {
   keepAboveAppsXWayland,
   restartOnXWaylandForAboveApps,
@@ -39,6 +39,16 @@ async function checkRestart(): Promise<void> {
   app.exit(0);
 }
 
+function watchWorkAreas(): void {
+  const workAreas = watchHyprlandWorkAreas(process.env);
+  if (!workAreas) return;
+  const overlayScreen = workAreas.screen(screen);
+  workAreas.onChange(() => {
+    const { bounds, workArea } = overlayScreen.getPrimaryDisplay();
+    process.stdout.write(`@@workarea ${JSON.stringify({ bounds, workArea })}\n`);
+  });
+}
+
 async function showOverlay(): Promise<void> {
   await app.whenReady();
   const window = new BrowserWindow({
@@ -56,7 +66,11 @@ async function showOverlay(): Promise<void> {
   window.showInactive();
   const bounds = window.getBounds();
   process.stdout.write(`@@shown ${JSON.stringify({ pid: process.pid, width: bounds.width, height: bounds.height })}\n`);
-  createInterface({ input: process.stdin }).on("close", () => {
+  const input = createInterface({ input: process.stdin });
+  input.on("line", (line) => {
+    if (line === "watch") watchWorkAreas();
+  });
+  input.on("close", () => {
     window.destroy();
     app.exit(0);
   });

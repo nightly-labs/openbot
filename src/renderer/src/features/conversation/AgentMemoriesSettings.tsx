@@ -58,18 +58,22 @@ export function AgentMemoriesSettings(props: AgentMemoriesSettingsProps) {
     props.onCountChange(visibleCount(memories(), hidden));
   }
 
+  let loadGeneration = 0;
   async function loadMemories(showLoading = true): Promise<void> {
+    const generation = ++loadGeneration;
     if (showLoading) setLoading(true);
     setError(null);
     try {
       const [next, nextSelection] = await Promise.all([props.port.list(), props.port.selection?.read() ?? null]);
+      if (generation !== loadGeneration) return;
       setSelection(nextSelection);
       setMemories(next);
       props.onCountChange(visibleCount(next, hidden));
     } catch (caught) {
+      if (generation !== loadGeneration) return;
       setError(errorMessage(caught, t("memory.loadFailed")));
     } finally {
-      if (showLoading) setLoading(false);
+      if (generation === loadGeneration) setLoading(false);
     }
   }
 

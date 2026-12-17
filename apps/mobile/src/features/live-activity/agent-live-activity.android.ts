@@ -4,6 +4,7 @@ import { PLUSH_STYLE, renderPlushPicture } from "@/features/agents/model/plush/p
 import { writeKeysFile } from "@/features/push-notifications/push-notification-files";
 import { pushNotificationsNative } from "@/features/push-notifications/push-notifications-native";
 import type { AgentLiveActivityLoader, AgentLiveActivityNative } from "./agent-live-activity.types";
+import { avatarNameIndex } from "./model/avatar-name-index";
 import { fittedAvatar, LIVE_ACTIVITY_AVATAR_PIXELS } from "./model/fitted-avatar";
 import type { LiveActivityInstance } from "./model/live-activity-sync";
 import { liveUpdateAvatarFiles, liveUpdateAvatarFolder, liveUpdatesModule } from "./model/live-updates-module.android";
@@ -62,6 +63,7 @@ function toInstance(module: LiveUpdatesModule, startedAt: number): LiveActivityI
 }
 
 let native: AgentLiveActivityNative | undefined;
+const savedAvatars = avatarNameIndex(() => liveUpdateAvatarFolder().uri, AVATAR_PREFIX);
 
 export const agentLiveActivity: AgentLiveActivityLoader = () => {
   if (native) return native;
@@ -92,25 +94,26 @@ export const agentLiveActivity: AgentLiveActivityLoader = () => {
       const fileName = `${AVATAR_PREFIX}${name}.${picture.extension}`;
       try {
         const file = new File(liveUpdateAvatarFolder(), fileName);
-        if (!file.exists) file.writeSync(picture.data, { encoding: "base64" });
+        if (!(savedAvatars.has(fileName) ?? file.exists)) file.writeSync(picture.data, { encoding: "base64" });
+        savedAvatars.add(fileName);
         return fileName;
       } catch {
         return null;
       }
     },
-    hasAvatar(fileName) {
-      try {
-        return new File(liveUpdateAvatarFolder(), fileName).exists;
-      } catch {
-        return false;
-      }
-    },
+    hasAvatar: async (fileName) => (await savedAvatars.listed()).has(fileName),
     renderBloub: async (seed, hue, mood, color) =>
       `data:image/png;base64,${await renderPlushPicture({ seed, hue, color, mood, pixels: LIVE_ACTIVITY_AVATAR_PIXELS, saturation: 1 })}`,
     removeAvatars(keep) {
-      for (const file of liveUpdateAvatarFiles()) {
-        if (file.name.startsWith(AVATAR_PREFIX) && !keep.has(file.name)) file.delete();
-      }
+      void savedAvatars.listed().then((known) => {
+        for (const name of [...known]) {
+          if (keep.has(name)) continue;
+          savedAvatars.remove(name);
+          try {
+            new File(liveUpdateAvatarFolder(), name).delete();
+          } catch {}
+        }
+      });
     },
   };
   return native;

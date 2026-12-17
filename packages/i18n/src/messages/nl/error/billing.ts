@@ -23,6 +23,12 @@ export const messages = {
   "error.billing.licensePaymentFailed":
     "De betaling voor de toegevoegde gebruikers is mislukt. Werk de betaalmethode bij en probeer het opnieuw.",
   "error.billing.licenseUnavailable": "Licenties zijn nu niet beschikbaar.",
+  "error.billing.googleAppsHostRequired": "Alleen een OpenBot-server kan Google-app-aanroepen kopen.",
+  "error.billing.googleAppsRequestInvalid": "Het verzoek voor Google-app-aanroepen is ongeldig.",
+  "error.billing.googleAppsMonthInvalid":
+    "Je kunt Google-app-aanroepen alleen voor deze maand of de vorige maand kopen.",
+  "error.billing.googleAppsBlockReleased":
+    "Deze aankoop van Google-app-aanroepen is gestopt. Stuur hem opnieuw met een nieuwe verzoek-ID.",
   "error.billing.mediaContentRefused":
     "De veiligheidscontrole van het model heeft de prompt of de afbeeldingen geweigerd. Die weigert vaak echte personen, bekende personages, merken, geweld en inhoud voor volwassenen. Pas ze aan en probeer het opnieuw. Er zijn geen credits gebruikt.",
   "error.billing.noLicense": "Dit account heeft geen licentie.",

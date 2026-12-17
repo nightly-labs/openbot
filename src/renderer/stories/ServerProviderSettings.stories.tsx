@@ -544,6 +544,7 @@ function ServerProvidersStory(props: {
               initialSection="providers"
               hostPromptCacheTtl={{}}
               claudeUserSetup={{}}
+              promptSuggestions={{}}
               compactionSizes={{}}
               providerEnvironment={{}}
               hostModelVisibility={{}}

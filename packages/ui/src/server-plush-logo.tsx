@@ -2,7 +2,7 @@ import { tintRamp } from "@norbert_bodziony/bloub/plush";
 import { type ServerPlushColor, serverPlushColor, serverPlushHex } from "@openbot/brand/bloub-avatar";
 import type { ServerAppearance, ServerAppearanceShape } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import type { JSX } from "@solidjs/web";
-import { createEffect, createSignal } from "solid-js";
+import { createEffect, createMemo, createSignal, Show } from "solid-js";
 import ambre from "./assets/plush/server/ambre.webp";
 import bleu from "./assets/plush/server/bleu.webp";
 import orange from "./assets/plush/server/orange.webp";
@@ -115,14 +115,25 @@ export function ServerPlushLogo(props: ServerPlushLogoProps): JSX.Element {
       live = false;
     };
   });
-  const source = () => {
+  const readySource = () => {
     const current = chosen();
     if (!current) return PICTURES[serverPlushColor(props.seed)];
     const drawn = tinted();
     if (drawn?.key !== current.key) return undefined;
     return drawn.url ?? PICTURES[serverPlushColor(props.seed)];
   };
+  const shownSource = createMemo<string | undefined>((lastShown) => readySource() ?? lastShown);
   return (
-    <img class={cx("ui-server-plush-logo", props.class)} src={source()} alt="" draggable={false} aria-hidden="true" />
+    <Show when={shownSource()} fallback={<span class={cx("ui-server-plush-logo", props.class)} aria-hidden="true" />}>
+      {(source) => (
+        <img
+          class={cx("ui-server-plush-logo", props.class)}
+          src={source()}
+          alt=""
+          draggable={false}
+          aria-hidden="true"
+        />
+      )}
+    </Show>
   );
 }

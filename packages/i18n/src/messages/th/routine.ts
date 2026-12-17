@@ -199,6 +199,9 @@ export const messages = {
   "routine.calendar.loadFailed": "โหลดงานประจำไม่สำเร็จ",
   "routine.calendar.tomorrowAt": "พรุ่งนี้ เวลา {time}",
   "routine.calendar.entryMeta": "{when} · {schedule} · {status}",
+  "routine.calendar.workflowRunLabel": "เวิร์กโฟลว์ {name}, {time}, {status}",
+  "routine.calendar.openWorkflow": "เปิดเวิร์กโฟลว์ {name}",
+  "routine.calendar.workflowEntryMeta": "เวิร์กโฟลว์ · {when} · {schedule} · {status}",
   "routine.calendar.openAgent": "เปิด {name}",
   "routine.calendar.completed": "เสร็จสิ้น",
   "routine.calendar.new": "งานประจำใหม่",
@@ -280,6 +283,10 @@ export const messages = {
   "routine.webhook.secretWarning": "คัดลอกรหัสลับนี้ตอนนี้ ระบบจะไม่แสดงอีก",
   "routine.webhook.secretHidden": "ซ่อนอยู่",
   "routine.webhook.copySecret": "คัดลอกรหัสลับ",
+  "routine.webhook.secretUrl": "URL พร้อมรหัสลับ",
+  "routine.webhook.copySecretUrl": "คัดลอก URL พร้อมรหัสลับ",
+  "routine.webhook.secretUrlHint":
+    "ให้ URL นี้กับผู้ส่งที่สร้างลายเซ็นของ OpenBot ไม่ได้ เช่น Tally หรือ Gumroad โดยรับเนื้อหา JSON ใดก็ได้หรือเนื้อหาแบบฟอร์ม",
   "routine.webhook.regenerateSecret": "สร้างรหัสลับสำหรับลงนามใหม่",
   "routine.webhook.regenerateTitle": "สร้างรหัสลับสำหรับลงนามใหม่ไหม",
   "routine.webhook.regenerateDescription": "รหัสลับปัจจุบันจะใช้ไม่ได้ทันที คำขอที่ลงนามด้วยรหัสลับเดิมจะถูกปฏิเสธจนกว่าผู้ส่งจะใช้รหัสลับใหม่",
@@ -345,4 +352,12 @@ export const messages = {
   "routine.settings.discardDescription": "การเปลี่ยนแปลงที่ยังไม่ได้บันทึกของงานประจำนี้จะหายไป",
   "routine.settings.discardConfirm": "ทิ้งการเปลี่ยนแปลง",
   "routine.settings.keepEditing": "แก้ไขต่อ",
+  "routine.webhook.domainUse": "ใช้โดเมนของคุณเอง",
+  "routine.webhook.domainChange": "เปลี่ยนโดเมน",
+  "routine.webhook.domainLabel": "โดเมนของเว็บฮุก",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "พร็อกซีบนโดเมนนี้ต้องส่งคำขอแต่ละรายการไปยัง hooks.openbot.run โดยไม่เปลี่ยนแปลง ปลายทางเว็บฮุกทั้งหมดบนเซิร์ฟเวอร์นี้ใช้โดเมนนี้ เว้นว่างไว้เพื่อใช้ค่าเริ่มต้น",
+  "routine.webhook.domainChecking": "กำลังตรวจสอบโดเมน…",
+  "routine.webhook.domainFailed": "บันทึกโดเมนไม่ได้",
 } as const satisfies PartialTranslation<typeof source>;

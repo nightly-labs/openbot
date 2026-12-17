@@ -87,8 +87,19 @@ export function issueFrom(response: Response, body: DynamicRecord | null): Centr
   return {
     code,
     message: error && isString(error.message) ? error.message : currentText().t("extension.signIn.failed"),
+    ...(error && isString(error.suggestion) ? { suggestion: error.suggestion } : {}),
     ...(retryAfterSeconds > 0 ? { retryAfterSeconds } : {}),
+    ...humanCheckLink(error?.humanCheckToken),
   };
+}
+
+const HUMAN_CHECK_TOKEN = /^[A-Za-z0-9_.-]{1,200}$/;
+
+function humanCheckLink(token: unknown): { humanCheckUrl?: string } {
+  if (!isString(token) || !HUMAN_CHECK_TOKEN.test(token)) return {};
+  const url = new URL("/human-check", ACCOUNT_API_URL);
+  url.hash = `t=${token}`;
+  return { humanCheckUrl: url.toString() };
 }
 
 export async function startEmailSignIn(email: string, idempotencyKey: string): Promise<EmailChallenge> {

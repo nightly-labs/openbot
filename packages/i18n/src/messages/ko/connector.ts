@@ -332,7 +332,7 @@ export const messages = {
     "“나에게 메시지 보내기” 채팅과 허용한 사람들만 메시지를 보낼 수 있어요. 다른 사람에게는 답장하지 않아요. 끄면 OpenBot이 모르는 사람에게 코드를 답장해요.",
   "connector.whatsapp.workingMessage": "“작업 중이에요…” 메시지",
   "connector.whatsapp.workingMessageDescription":
-    "에이전트가 작업하는 동안 OpenBot이 보내고, 이후 답변으로 바꿔요. 이전 요청을 기다리는 요청에는 대기 메시지도 보내요. 개인 번호에서는 “나에게 메시지 보내기” 채팅에만 이 메시지를 보내요. 답변만 보내려면 끄세요.",
+    "에이전트가 작업하는 동안 OpenBot이 보내고, 이후 답변으로 바꿔요. 이전 요청을 기다리는 요청에는 대기 메시지도 보내요. 이 메시지는 “나에게 메시지 보내기” 채팅에만 보내고, 다른 채팅과 그룹에는 보내지 않아요. 답변만 보내려면 끄세요.",
   "connector.whatsapp.statusReactions": "상태 반응",
   "connector.whatsapp.statusReactionsDescription":
     "메시지가 도착하면 OpenBot이 👀로, 답변이 준비되면 ✅로 반응해요. 반응을 보내지 않으려면 끄세요.",
@@ -430,11 +430,13 @@ export const messages = {
   "connector.whatsapp.groupAdded": "추가됨",
   "connector.whatsapp.requestsTitle": "{number}에 온 요청",
   "connector.whatsapp.requestsDescription":
-    "이 사람들은 번호에 메시지를 보내고 코드를 받았어요. 나에게 같은 코드를 알려 준 사람만 승인하세요.",
+    "이 사람들은 번호에 메시지를 보내고 코드를 받았어요. 나에게 같은 코드를 알려 준 사람만 승인하세요. 요청을 거부해도 그 사람은 다시 메시지를 보내 새 코드를 받을 수 있어요.",
   "connector.whatsapp.requestsEmpty": "요청이 없어요.",
   "connector.whatsapp.requestDetail": "코드 {code} · {number}",
   "connector.whatsapp.approve": "승인",
   "connector.whatsapp.deny": "거부",
+  "connector.whatsapp.deniedToast": "{name}의 요청을 거부했어요",
+  "connector.whatsapp.deniedToastDetail": "이 사람이 다시 메시지를 보내면 여기에 새 요청이 표시돼요.",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "서비스 계정을 통해 전용 1Password 보관함을 OpenBot과 공유하면, 에이전트가 OpenBot 브라우저에서 사이트에 로그인할 수 있어요.",

@@ -9,6 +9,7 @@ import {
   nextBrowserProfileHue,
   parseBrowserProxyAddress,
   type ServerAuditEntry,
+  type SidebarLayoutSnapshot,
 } from "@openbot/contracts/ipc";
 import type { OwnerTransfer } from "@openbot/contracts/owner-transfer";
 import { sourceText } from "@openbot/i18n/source";
@@ -30,6 +31,7 @@ import {
   STORY_PRESENCE,
   STORY_SERVER_AUDIT_ENTRIES,
 } from "../src/preview/fixtures";
+import { MANY_AGENTS } from "./marketplace-story-support";
 import {
   ServerSettingsStory,
   STORY_LOCAL_SERVER,
@@ -141,8 +143,8 @@ export const LocalOnline: Story = {
   },
 };
 
-export const ExperimentalEmail: Story = {
-  args: { initialSection: "experimental", email: desktopEmailHost(localServer.id) },
+export const EmailSetting: Story = {
+  args: { initialSection: "general", email: desktopEmailHost(localServer.id) },
 };
 
 export const ActionError: Story = {
@@ -561,18 +563,90 @@ export const ContainerReleaseAvailable: Story = {
   ),
 };
 
+const STORY_ROLE_FOLDERS: SidebarLayoutSnapshot = {
+  revision: 1,
+  sections: [
+    { id: "folder-leadership", name: "Leadership" },
+    { id: "folder-operations", name: "Operations" },
+    { id: "folder-finance", name: "Finance", parentId: "folder-operations" },
+    { id: "folder-people", name: "People", parentId: "folder-operations" },
+    { id: "folder-quality", name: "Quality" },
+  ],
+  order: [
+    "people",
+    "folder-leadership",
+    "folder-operations",
+    "folder-finance",
+    "folder-people",
+    "folder-quality",
+    "unassigned",
+  ],
+  agentAssignments: {
+    chief: "folder-leadership",
+    "board-prep": "folder-leadership",
+    "investor-updates": "folder-leadership",
+    procurement: "folder-operations",
+    "it-helpdesk": "folder-operations",
+    billing: "folder-finance",
+    "finance-close": "folder-finance",
+    payroll: "folder-finance",
+    pricing: "folder-finance",
+    recruiting: "folder-people",
+    "hiring-pipeline": "folder-people",
+    qa: "folder-quality",
+    "mobile-qa": "folder-quality",
+    "web-qa": "folder-quality",
+    "code-review": "folder-quality",
+  },
+  agentOrder: [],
+};
+
 function storyAgentAccess(): ServerAgentAccessOptions {
   let stored: AgentAccessChange = {
     revision: 3,
-    everyone: { research: "none", sales: "view" },
+    everyone: {
+      research: "none",
+      sales: "view",
+      payroll: "none",
+      "finance-close": "none",
+      "board-prep": "none",
+      "investor-updates": "none",
+      recruiting: "none",
+      "hiring-pipeline": "none",
+      billing: "view",
+      pricing: "view",
+      procurement: "view",
+      "it-helpdesk": "chat",
+      "code-review": "chat",
+    },
     roles: [
+      {
+        id: "role-finance",
+        name: "Finance",
+        agents: {
+          sales: "manage",
+          payroll: "manage",
+          "finance-close": "manage",
+          billing: "manage",
+          pricing: "manage",
+          procurement: "manage",
+          "board-prep": "chat",
+          "investor-updates": "chat",
+        },
+        memberIds: ["member-jon", "member-maya"],
+      },
       { id: "role-legal", name: "Legal", agents: { research: "chat" }, memberIds: ["member-jon"] },
-      { id: "role-finance", name: "Finance", agents: { sales: "manage" }, memberIds: ["member-jon", "member-maya"] },
+      {
+        id: "role-engineering",
+        name: "Engineering",
+        agents: { "code-review": "manage", "it-helpdesk": "manage" },
+        memberIds: [],
+      },
     ],
   };
   const read = (): AgentAccessSnapshot => ({
     ...structuredClone(stored),
-    mine: Object.fromEntries(STORY_AGENT_SUMMARIES.map((agent) => [agent.id, "manage" as const])),
+    mine: Object.fromEntries(MANY_AGENTS.map((agent) => [agent.id, "manage" as const])),
   });
   return {
     calls: {
@@ -582,7 +656,8 @@ function storyAgentAccess(): ServerAgentAccessOptions {
         return read();
       },
     },
-    listAgents: async () => STORY_AGENT_SUMMARIES.slice(0, 3),
+    listAgents: async () => MANY_AGENTS,
+    folders: () => STORY_ROLE_FOLDERS,
   };
 }
 
@@ -697,4 +772,8 @@ export const OwnerTransferIncoming: Story = {
       <Toaster />
     </>
   ),
+};
+
+export const Personality: Story = {
+  args: { initialSection: "personality", hostPersonality: {}, hostSharedInstructions: {} },
 };

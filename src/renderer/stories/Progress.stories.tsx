@@ -11,7 +11,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Gallery: Story = {
-  args: { value: 42, "aria-label": "Download progress" },
+  args: { value: 42, indeterminate: false, "aria-label": "Download progress" },
   render: (args) => (
     <main class="foundation-story">
       <Heading as="h1" size="lg">

@@ -292,6 +292,9 @@ export const messages = {
   "routine.calendar.loadFailed": "تعذّر تحميل المهام الدورية.",
   "routine.calendar.tomorrowAt": "غدًا في {time}",
   "routine.calendar.entryMeta": "{when} · {schedule} · {status}",
+  "routine.calendar.workflowRunLabel": "مسار العمل {name}، {time}، {status}",
+  "routine.calendar.openWorkflow": "فتح مسار العمل {name}",
+  "routine.calendar.workflowEntryMeta": "مسار عمل · {when} · {schedule} · {status}",
   "routine.calendar.openAgent": "فتح {name}",
   "routine.calendar.completed": "مكتملة",
   "routine.calendar.new": "مهمة دورية جديدة",
@@ -383,6 +386,10 @@ export const messages = {
   "routine.webhook.secretWarning": "انسخ هذا السر الآن. لن يظهر مرة أخرى.",
   "routine.webhook.secretHidden": "مخفي",
   "routine.webhook.copySecret": "نسخ السر",
+  "routine.webhook.secretUrl": "الرابط مع السر",
+  "routine.webhook.copySecretUrl": "نسخ الرابط مع السر",
+  "routine.webhook.secretUrlHint":
+    "أعطِ هذا الرابط لمرسل لا يمكنه إنشاء توقيع OpenBot، مثل Tally أو Gumroad. يقبل أي نص JSON أو نص نموذج (form).",
   "routine.webhook.regenerateSecret": "إعادة إنشاء سر التوقيع",
   "routine.webhook.regenerateTitle": "إعادة إنشاء سر التوقيع؟",
   "routine.webhook.regenerateDescription":
@@ -452,4 +459,12 @@ export const messages = {
   "routine.settings.discardDescription": "ستفقد تغييراتك غير المحفوظة على هذه المهمة الدورية.",
   "routine.settings.discardConfirm": "تجاهل التغييرات",
   "routine.settings.keepEditing": "متابعة التعديل",
+  "routine.webhook.domainUse": "استخدام نطاقك الخاص",
+  "routine.webhook.domainChange": "تغيير النطاق",
+  "routine.webhook.domainLabel": "نطاق الويب هوك",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "يجب أن يرسل الوكيل على هذا النطاق كل طلب دون تغيير إلى hooks.openbot.run. تستخدمه جميع نقاط نهاية الويب هوك على هذا الخادم. اتركه فارغًا لاستخدام النطاق الافتراضي.",
+  "routine.webhook.domainChecking": "جارٍ التحقق من النطاق…",
+  "routine.webhook.domainFailed": "تعذّر حفظ النطاق.",
 } as const satisfies PartialTranslation<typeof source>;

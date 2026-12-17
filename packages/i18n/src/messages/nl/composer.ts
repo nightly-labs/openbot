@@ -106,6 +106,10 @@ export const messages = {
   "composer.placeholder.reply": "Antwoorden…",
   "composer.placeholder.message": "Bericht aan {name}",
   "composer.placeholder.messageAgent": "Bericht aan agent",
+  "composer.suggestion.key": "Tab",
+  "composer.suggestion.use": "Voorgesteld bericht gebruiken",
+  "composer.suggestion.description":
+    "Voorgesteld bericht: {text}. Druk op Tab om het te gebruiken of op Esc om het te verwijderen.",
   "composer.add.label": "Toevoegen aan prompt",
   "composer.add.files": "Bestanden bijvoegen",
   "composer.add.teach": "Een taak aanleren",
@@ -201,6 +205,8 @@ export const messages = {
   "composer.compaction.estimated": "Geschatte voortgang",
   "composer.context.noAuto": "Deze agent comprimeert zijn context niet.",
   "composer.context.lastCompaction": "Laatste compressie: {before} → {after} tokens",
+  "composer.context.newChatHint":
+    "Start voor een nieuwe taak een nieuwe chat. De agent begint dan opnieuw, niet vanuit een samenvatting.",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
   "composer.newChat.action": "Nieuwe chat",
   "composer.context.compact": "Nu comprimeren",

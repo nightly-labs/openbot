@@ -25,6 +25,8 @@ export interface StoredEmailAccount {
   catchAll: boolean;
 }
 
+export type EmailAccountAddRefusal = "duplicate" | "limit";
+
 export interface EmailAccountEntry {
   account: StoredEmailAccount;
   password: string | null;
@@ -142,9 +144,12 @@ export class EmailAccountStore {
     account: StoredEmailAccount,
     password: string,
     limit = Number.POSITIVE_INFINITY,
-  ): Effect.Effect<EmailAccountEntry | null, EmailError> {
-    return this.#write((entries) => {
-      if (entries.length >= limit) return Effect.succeed({ entries, result: null });
+  ): Effect.Effect<EmailAccountEntry | EmailAccountAddRefusal, EmailError> {
+    return this.#write<EmailAccountEntry | EmailAccountAddRefusal>((entries) => {
+      const address = account.address.toLowerCase();
+      if (entries.some((entry) => entry.account.address.toLowerCase() === address))
+        return Effect.succeed({ entries, result: "duplicate" });
+      if (entries.length >= limit) return Effect.succeed({ entries, result: "limit" });
       return Effect.map(this.#seal(password), (secret) => {
         const entry = { account, password, secret };
         return { entries: [...entries, entry], result: entry };

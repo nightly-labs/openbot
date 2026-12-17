@@ -38,6 +38,12 @@ import {
 } from "./account-service-platform";
 
 const RUNNING_REFRESH_INTERVAL_MS = 15_000;
+const LIST_REUSE = "10 seconds";
+
+interface SharedHostedServerList {
+  readonly accountId: string | null;
+  readonly list: Effect.Effect<HostedServerList, AccountServiceFailure>;
+}
 
 export type HostedServerAuthClient = AccountRequestClient;
 
@@ -61,6 +67,7 @@ export function withHostingDeveloperKey(auth: HostedServerAuthClient, key: strin
 export class HostedServerDesktopService {
   readonly #platform: Layer.Layer<AccountServicePlatform>;
   readonly #lastRunningAt = new Map<string, number>();
+  #sharedList: SharedHostedServerList | null = null;
   readonly #statusCheck: {
     unavailable(serverId: string, options: { wake: boolean }): Effect.Effect<HostedServerAvailability>;
     forget(serverId: string): void;
@@ -73,6 +80,7 @@ export class HostedServerDesktopService {
     private readonly onRunning: (serverId: string) => void = () => {},
     private readonly onWake: (serverId: string, server: HostedServerSummary) => void = () => {},
     private readonly onClaim: (expiresAt: number) => void = () => {},
+    private readonly accountId: () => string | null = () => null,
   ) {
     this.#platform = AccountServicePlatform.layer(auth, openExternal);
     const wake = createHostedServerWake(
@@ -95,6 +103,25 @@ export class HostedServerDesktopService {
   }
 
   list(): Effect.Effect<HostedServerList, AccountServiceFailure> {
+    return Effect.suspend(() => {
+      const accountId = this.accountId();
+      const shared = this.#sharedList;
+      if (shared?.accountId === accountId) return shared.list;
+      return this.#requestList().pipe(
+        Effect.cachedWithTTL(LIST_REUSE),
+        Effect.flatMap((list) => {
+          this.#sharedList = { accountId, list };
+          return list;
+        }),
+      );
+    });
+  }
+
+  #forgetList(): void {
+    this.#sharedList = null;
+  }
+
+  #requestList(): Effect.Effect<HostedServerList, AccountServiceFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<
       HostedServerList,
       AccountServiceFailure,
@@ -142,7 +169,8 @@ export class HostedServerDesktopService {
           headers: { "Content-Type": "application/json", "Idempotency-Key": input.requestId },
           body: JSON.stringify({
             name: input.name,
-            plan: input.plan,
+            plan: input.configuration ? "custom" : input.plan,
+            configuration: input.configuration,
             interval: input.interval,
             currency: input.currency,
             ...(input.entryPoint ? { entryPoint: input.entryPoint } : {}),
@@ -154,7 +182,7 @@ export class HostedServerDesktopService {
         30_000,
       );
       return yield* this.#open(checkout);
-    }).pipe(Effect.provide(this.#platform));
+    }).pipe(Effect.ensuring(Effect.sync(() => this.#forgetList())), Effect.provide(this.#platform));
   }
 
   openCheckout(serverId: string): Effect.Effect<HostedServerSummary, AccountServiceFailure> {
@@ -171,7 +199,7 @@ export class HostedServerDesktopService {
         30_000,
       );
       return yield* this.#open(checkout);
-    }).pipe(Effect.provide(this.#platform));
+    }).pipe(Effect.ensuring(Effect.sync(() => this.#forgetList())), Effect.provide(this.#platform));
   }
 
   readonly openCustomCheckout = Effect.fn("HostedServer.openCustomCheckout")(
@@ -203,7 +231,8 @@ export class HostedServerDesktopService {
         30_000,
       );
     },
-    (operation) => operation.pipe(Effect.provide(this.#platform)),
+    (operation) =>
+      operation.pipe(Effect.ensuring(Effect.sync(() => this.#forgetList())), Effect.provide(this.#platform)),
   ).bind(this);
 
   delete(input: DeleteHostedServerInput): Effect.Effect<void, AccountServiceFailure> {
@@ -223,7 +252,7 @@ export class HostedServerDesktopService {
         () => undefined,
         30_000,
       );
-    }).pipe(Effect.provide(this.#platform));
+    }).pipe(Effect.ensuring(Effect.sync(() => this.#forgetList())), Effect.provide(this.#platform));
   }
 
   readonly wake = Effect.fn("HostedServer.wake")(
@@ -247,7 +276,8 @@ export class HostedServerDesktopService {
       if (WAKE_RECONNECT_STATES.has(server.state)) this.onWake(serverId, server);
       return server;
     },
-    (operation) => operation.pipe(Effect.provide(this.#platform)),
+    (operation) =>
+      operation.pipe(Effect.ensuring(Effect.sync(() => this.#forgetList())), Effect.provide(this.#platform)),
   ).bind(this);
 
   readonly status = Effect.fn("HostedServer.status")(
@@ -267,20 +297,21 @@ export class HostedServerDesktopService {
     return this.#statusCheck.unavailable(serverId, { wake });
   }
 
-  readonly #requestWakeEffect = Effect.fn("HostedServer.requestWake")(function* (
-    this: HostedServerDesktopService,
-    serverId: string,
-  ) {
-    const platform = yield* AccountServicePlatform;
-    const server = yield* platform.request(
-      `/v2/hosting/servers/${encodeURIComponent(serverId)}/wake`,
-      { method: "POST" },
-      decodeSummary,
-      15_000,
-    );
-    if (WAKE_RECONNECT_STATES.has(server.state)) this.onWake(serverId, server);
-    return server;
-  });
+  readonly #requestWakeEffect = Effect.fn("HostedServer.requestWake")(
+    function* (this: HostedServerDesktopService, serverId: string) {
+      this.#forgetList();
+      const platform = yield* AccountServicePlatform;
+      const server = yield* platform.request(
+        `/v2/hosting/servers/${encodeURIComponent(serverId)}/wake`,
+        { method: "POST" },
+        decodeSummary,
+        15_000,
+      );
+      if (WAKE_RECONNECT_STATES.has(server.state)) this.onWake(serverId, server);
+      return server;
+    },
+    (operation) => operation.pipe(Effect.ensuring(Effect.sync(() => this.#forgetList()))),
+  );
 
   #open(
     checkout: HostedServerCheckout,

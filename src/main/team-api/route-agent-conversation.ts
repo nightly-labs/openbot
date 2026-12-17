@@ -1,7 +1,11 @@
+import { FEEDBACK_CHECK_CAPABILITY } from "@openbot/contracts/feedback";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import { isMessageReaction } from "@openbot/contracts/ipc";
+import { canAdministerServer, isMessageReaction } from "@openbot/contracts/ipc";
 import { isString } from "@openbot/contracts/runtime-values";
+import { TEAM_HISTORY_EXTENT_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import { CONVERSATION_READS_SYNC_COLLECTION } from "@openbot/contracts/team-protocol/sync-collections";
+import { AGENT_MESSAGES_SYNC_LOG } from "@openbot/contracts/team-protocol/sync-logs";
+import { syncName } from "@openbot/contracts/team-protocol/sync-v1";
 import { TEAM_PROTOCOL_V3 } from "@openbot/contracts/team-protocol/v3";
 import { sourceText } from "@openbot/i18n/source";
 import { runCauseEffect } from "../../backend/effect-boundary";
@@ -58,7 +62,16 @@ export async function routeAgentConversation(
     const anchor = pageAnchor(url);
     const exclusions = markerExclusionsForCapabilities(capabilities);
     for (let limit = pageLimit(url); ; limit = Math.floor(limit / 2)) {
-      const page = await runCauseEffect(agents.readConversationPageFor(agentId, member.id, anchor, limit, exclusions));
+      const page = await runCauseEffect(
+        agents.readConversationPageFor(
+          agentId,
+          member.id,
+          anchor,
+          limit,
+          { ...exclusions, history: capabilities.has(TEAM_HISTORY_EXTENT_CAPABILITY) ? "exact" : "cursor" },
+          capabilities.has(FEEDBACK_CHECK_CAPABILITY) && url.searchParams.get("chat") === "1" ? "chat" : "background",
+        ),
+      );
       const bytes = Buffer.byteLength(JSON.stringify(page));
       if (bytes <= WEBRTC_FRAME_BODY_BUDGET) return json(200, page);
       if (limit === 1) {
@@ -84,7 +97,7 @@ export async function routeAgentConversation(
     await readJson(request);
     requireListedAgent(agents, agentId);
     const state = await runCauseEffect(agents.markConversationUnread(agentId, member.id));
-    context.syncChanged?.(CONVERSATION_READS_SYNC_COLLECTION.name, [agentId]);
+    conversationReadChanged(context, agentId);
     return json(200, state);
   }
   if (method === "POST" && action === "conversation/read") {
@@ -98,7 +111,7 @@ export async function routeAgentConversation(
         markerExclusionsForCapabilities(capabilities),
       ),
     );
-    context.syncChanged?.(CONVERSATION_READS_SYNC_COLLECTION.name, [agentId]);
+    conversationReadChanged(context, agentId);
     return json(200, state);
   }
   if (method === "POST" && action === "messages") {
@@ -120,6 +133,7 @@ export async function routeAgentConversation(
             memberSender(member),
             isString(body.timezone) ? body.timezone : undefined,
             context.fromChrome,
+            canAdministerServer(member.role),
           ),
         ),
       ),
@@ -139,9 +153,15 @@ export async function routeAgentConversation(
           emoji,
         },
         memberSender(member),
+        canAdministerServer(member.role),
       ),
     );
     return empty(204);
   }
   return "unmatched";
+}
+
+function conversationReadChanged(context: TeamApiRequestContext, agentId: string): void {
+  context.syncChanged?.(CONVERSATION_READS_SYNC_COLLECTION.name, [agentId]);
+  context.syncLogChanged?.(syncName(AGENT_MESSAGES_SYNC_LOG.name, agentId));
 }

@@ -306,7 +306,7 @@ export const messages = {
     "เฉพาะแชท “ส่งข้อความหาตัวเอง” ของคุณและผู้ที่คุณอนุญาตเท่านั้นที่เขียนได้ คนอื่นจะไม่ได้รับคำตอบ เมื่อปิดไว้ OpenBot จะตอบคนที่ไม่รู้จักด้วยโค้ด",
   "connector.whatsapp.workingMessage": "ข้อความ “กำลังดำเนินการ…”",
   "connector.whatsapp.workingMessageDescription":
-    "OpenBot จะโพสต์ข้อความนี้ระหว่างที่เอเจนต์ทำงาน แล้วแทนที่ด้วยคำตอบ คำขอที่รอคำขอก่อนหน้าจะได้รับข้อความรอด้วย บนหมายเลขส่วนตัว เฉพาะแชท “ส่งข้อความหาตัวเอง” เท่านั้นที่ได้รับข้อความเหล่านี้ ปิดเพื่อโพสต์เฉพาะคำตอบ",
+    "OpenBot จะโพสต์ข้อความนี้ระหว่างที่เอเจนต์ทำงาน แล้วแทนที่ด้วยคำตอบ คำขอที่รอคำขอก่อนหน้าจะได้รับข้อความรอด้วย เฉพาะแชท “ส่งข้อความหาตัวเอง” เท่านั้นที่ได้รับข้อความเหล่านี้ แชทและกลุ่มอื่นจะไม่ได้รับ ปิดเพื่อโพสต์เฉพาะคำตอบ",
   "connector.whatsapp.statusReactions": "รีแอ็กชันแสดงสถานะ",
   "connector.whatsapp.statusReactionsDescription":
     "OpenBot จะรีแอ็กด้วย 👀 เมื่อข้อความมาถึง และด้วย ✅ เมื่อคำตอบพร้อม ปิดเพื่อไม่ส่งรีแอ็กชัน",
@@ -400,11 +400,14 @@ export const messages = {
   "connector.whatsapp.groupsNoMatch": "ไม่มีกลุ่มชื่อนี้",
   "connector.whatsapp.groupAdded": "เพิ่มแล้ว",
   "connector.whatsapp.requestsTitle": "คำขอสำหรับ {number}",
-  "connector.whatsapp.requestsDescription": "ผู้คนเหล่านี้เขียนถึงหมายเลขและได้รับโค้ด อนุมัติเฉพาะคนที่ให้โค้ดเดียวกันนี้กับคุณ",
+  "connector.whatsapp.requestsDescription":
+    "ผู้คนเหล่านี้เขียนถึงหมายเลขและได้รับโค้ด อนุมัติเฉพาะคนที่ให้โค้ดเดียวกันนี้กับคุณ หากปฏิเสธคำขอ บุคคลนั้นสามารถเขียนมาอีกครั้งเพื่อรับโค้ดใหม่",
   "connector.whatsapp.requestsEmpty": "ไม่มีคำขอ",
   "connector.whatsapp.requestDetail": "โค้ด {code} · {number}",
   "connector.whatsapp.approve": "อนุมัติ",
   "connector.whatsapp.deny": "ปฏิเสธ",
+  "connector.whatsapp.deniedToast": "ปฏิเสธคำขอของ {name} แล้ว",
+  "connector.whatsapp.deniedToastDetail": "หากบุคคลนี้เขียนมาอีกครั้ง คำขอใหม่จะแสดงที่นี่",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "แชร์ห้องนิรภัย 1Password เฉพาะกับ OpenBot ผ่านบัญชีบริการ เพื่อให้เอเจนต์ลงชื่อเข้าใช้เว็บไซต์ในเบราว์เซอร์ OpenBot ได้",

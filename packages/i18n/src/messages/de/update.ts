@@ -39,7 +39,7 @@ export const messages = {
   "update.scheduled.cancelFailed": "Das Update konnte nicht abgebrochen werden.",
   "update.idleRestart.relaunchTitle": "OpenBot startet neu, wenn die Agenten inaktiv sind",
   "update.idleRestart.updateTitle": "OpenBot installiert das Update, wenn die Agenten inaktiv sind",
-  "update.idleRestart.description": "Neue Ausführungen von Routinen warten bis zum Neustart.",
+  "update.idleRestart.description": "Routinen laufen bis dahin weiter.",
   "update.idleRestart.waitingFor": "Warten auf {reasons}.",
   "update.idleRestart.cancel": "Neustart abbrechen",
   "update.idleRestart.openSettings": "Update-Einstellungen öffnen",

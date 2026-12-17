@@ -28,6 +28,10 @@ import {
   CUSTOM_PROVIDER_HARNESS_CAPABILITY,
   CUSTOM_PROVIDER_HARNESS_ROUTES,
 } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
+import {
+  CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY,
+  CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES,
+} from "@openbot/contracts/team-protocol/custom-provider-model-settings-v1";
 import { LIVE_VOICE_ACCOUNT_CAPABILITY } from "@openbot/contracts/team-protocol/live-voice-account-v1";
 import { PROVIDER_ACCOUNT_CODE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-code-v1";
 import {
@@ -146,6 +150,7 @@ import { remoteProviderRuntimes } from "../provider-updates/remote-provider-runt
 import { remoteAdminServer, serverCanAdminister, serverSupportsCapability } from "../servers/server-capabilities";
 import type { HostProviderSettings } from "../settings/ProviderSettingsSection";
 import { hostProviderKeyApi } from "../settings/provider-key-api";
+import { endpointWaitAgentNames } from "../settings/stores/general-store";
 import { webProviderRelay } from "./web-provider-relay";
 
 const CODE_LOGIN_POLL_MS = 3000;
@@ -426,14 +431,7 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
         : serverSupportsCapability(options.server(), PROVIDERS_V5_CAPABILITY)
           ? PROVIDERS_V5_ROUTES
           : PROVIDERS_ADMIN_ROUTES,
-    () =>
-      serverSupportsCapability(options.server(), CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY)
-        ? CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES
-        : serverSupportsCapability(options.server(), CUSTOM_PROVIDER_EDIT_CAPABILITY)
-          ? CUSTOM_PROVIDER_EDIT_ROUTES
-          : serverSupportsCapability(options.server(), CUSTOM_PROVIDER_HARNESS_CAPABILITY)
-            ? CUSTOM_PROVIDER_HARNESS_ROUTES
-            : PROVIDERS_ADMIN_ROUTES,
+    () => webCustomProviderRoutes(options.server()),
     accountRelayOfServer,
     () => serverSupportsCapability(options.server(), PROVIDER_ACCOUNT_MODELS_CAPABILITY),
     () => serverSupportsCapability(options.server(), PROVIDER_ACCOUNT_POOL_CAPABILITY),
@@ -687,6 +685,7 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
             connectWithCode: async (provider: AgentProviderId, accountId: string | null) =>
               connection.connectAccountWithCode(provider, accountId),
             pasteCodeSignIn: serverSupportsCapability(options.server(), "providers-v3"),
+            antigravityCodeSignIn: serverSupportsCapability(options.server(), "antigravity-account-code-sign-in-v1"),
           }
         : {}),
       ...(remoteAdminServer(options.server(), PROVIDER_ACCOUNT_KEYS_CAPABILITY)?.id === id
@@ -803,6 +802,9 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
         ]),
       );
     },
+    get providerEndpointWaits() {
+      return endpointWaitAgentNames(status(), options.agents());
+    },
     get providerAccountUsers() {
       const host = hostAccounts.host();
       const agents = host ? options.agents().map((agent) => withHostProfileAccount(agent, host)) : options.agents();
@@ -836,7 +838,7 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
     get providerAvailableVersions() {
       return runtimes.providerAvailableVersions();
     },
-    onDownloadProvider: (provider) => runtimes.downloadProviderRuntime(provider),
+    onDownloadProvider: runtimes.downloadProviderRuntime,
     onCancelProviderDownload: (provider) => runtimes.cancelProviderRuntimeDownload(provider),
     onUpdateProvider: (provider) => runtimes.startProviderUpdate(provider),
     get customProviders() {
@@ -860,6 +862,9 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
     },
     get customProviderHarnessChoice() {
       return serverSupportsCapability(options.server(), CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY);
+    },
+    get customProviderModelSettings() {
+      return serverSupportsCapability(options.server(), CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY);
     },
     get providerKeys() {
       return providerKeys();
@@ -903,4 +908,14 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
     status,
     hostAccounts,
   };
+}
+
+function webCustomProviderRoutes(server: ServerSummary | undefined): CustomProviderRoutes {
+  if (serverSupportsCapability(server, CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY))
+    return CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES;
+  if (serverSupportsCapability(server, CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY))
+    return CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES;
+  if (serverSupportsCapability(server, CUSTOM_PROVIDER_EDIT_CAPABILITY)) return CUSTOM_PROVIDER_EDIT_ROUTES;
+  if (serverSupportsCapability(server, CUSTOM_PROVIDER_HARNESS_CAPABILITY)) return CUSTOM_PROVIDER_HARNESS_ROUTES;
+  return PROVIDERS_ADMIN_ROUTES;
 }

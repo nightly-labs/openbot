@@ -47,7 +47,8 @@ import {
   type CreditJobRelease,
   CreditSpending,
   type CreditSubmitTarget,
-  type CreditWallet,
+  PERSONAL_CREDIT_SERVER_SQL,
+  paidTenthsSql,
 } from "./credit-spending";
 import {
   LEGACY_MEDIA_UPSTREAM,
@@ -80,6 +81,7 @@ export interface CreditMediaSubmission {
 
 export interface CreditMediaServiceOptions {
   database: D1Database;
+  hosts?: D1Database;
   billing: D1Database;
   gateway: MediaGateway | null;
   now: () => number;
@@ -166,20 +168,12 @@ function storedModels(rows: readonly ModelRow[], routes: readonly MediaGatewayMo
   });
 }
 
-function walletOf(payer: CreditMediaPayer): CreditWallet {
-  return payer.wallet === "personal" ? { userId: payer.userId } : { serverId: payer.serverId };
-}
-
 type HoldRequest = Omit<CreditHoldInput, "wallet" | "welcome" | "viaServerId">;
 
 function owns(payer: CreditMediaPayer, hold: CreditHold): boolean {
   if (payer.wallet === "personal")
     return hold.userId === payer.userId && hold.serverId === null && hold.viaServerId === null;
   return hold.viaServerId === payer.serverId || (hold.serverId === payer.serverId && hold.userId === null);
-}
-
-function notEnoughCredits(error: Failure): error is BillingError {
-  return error instanceof BillingError && error.code === "credits_spend_not_enough";
 }
 
 function resumable(hold: CreditHold | null): boolean {
@@ -316,7 +310,7 @@ export const readCreditMediaSubmission = Effect.fn("CreditMedia.readSubmission")
 });
 
 export class CreditMediaService {
-  readonly #database: D1Database;
+  readonly #hosts: D1Database;
   readonly #billing: D1Database;
   readonly #gateway: MediaGateway | null;
   readonly #spending: CreditSpending;
@@ -325,11 +319,12 @@ export class CreditMediaService {
   readonly #replicaOwnerReads: boolean;
 
   constructor(options: CreditMediaServiceOptions) {
-    this.#database = options.database;
+    this.#hosts = options.hosts ?? options.database;
     this.#billing = options.billing;
     this.#gateway = options.gateway;
     this.#spending = new CreditSpending({
       database: options.database,
+      ...(options.hosts ? { hosts: options.hosts } : {}),
       billing: options.billing,
       now: options.now,
       ...(options.analytics ? { analytics: options.analytics } : {}),
@@ -337,12 +332,13 @@ export class CreditMediaService {
     this.#audit = new CreditAudit(options.database, options.billing, options.now);
     this.#grants = new CreditGrants({
       database: options.database,
+      ...(options.hosts ? { hosts: options.hosts } : {}),
       billing: options.billing,
       now: options.now,
       ...(options.analytics ? { analytics: options.analytics } : {}),
       replicaOwnerReads: options.replicaOwnerReads === true,
     });
-    this.#replicaOwnerReads = options.replicaOwnerReads === true;
+    this.#replicaOwnerReads = options.replicaOwnerReads === true && this.#hosts === options.database;
   }
 
   #audited<A>(
@@ -409,14 +405,14 @@ export class CreditMediaService {
   }
 
   #serverOwner(serverId: string): Effect.Effect<string | null, Failure> {
-    return billingCall(() => serverOwnerStatement(this.#database, serverId).first<{ owner_user_id: string }>()).pipe(
+    return billingCall(() => serverOwnerStatement(this.#hosts, serverId).first<{ owner_user_id: string }>()).pipe(
       Effect.map((row) => row?.owner_user_id ?? null),
     );
   }
 
   #displayServerOwner(serverId: string): Effect.Effect<string | null, Failure> {
     if (!this.#replicaOwnerReads) return this.#serverOwner(serverId);
-    return replicaFirstRow<{ owner_user_id: string }>(this.#database, (database) =>
+    return replicaFirstRow<{ owner_user_id: string }>(this.#hosts, (database) =>
       serverOwnerStatement(database, serverId),
     ).pipe(
       Effect.mapError(() => new BillingOperationError({})),
@@ -458,19 +454,34 @@ export class CreditMediaService {
     const id = payer.wallet === "personal" ? payer.userId : payer.serverId;
     const owner = payer.wallet === "server" ? yield* this.#displayServerOwner(payer.serverId) : null;
     if (owner) yield* this.#issueWelcome({ wallet: "personal", userId: owner });
+    const personal =
+      owner &&
+      (yield* billingCall(() =>
+        this.#hosts
+          .prepare(`SELECT 1 AS allowed FROM remote_hosts h
+          WHERE h.host_id = ?1 AND h.owner_user_id = ?2 AND ${PERSONAL_CREDIT_SERVER_SQL}`)
+          .bind(id, owner)
+          .first<{ allowed: number }>(),
+      ));
     const row = yield* billingCall(() =>
       this.#billing
         .prepare(
           `SELECT ${availableTenthsSql(column, "?1")} AS available_tenths,
                   ${welcomeTenthsSql(column, "?1")} AS welcome_tenths,
-                  ${welcomeTenthsSql("user_id", "?2")} AS owner_welcome_tenths`,
+                  ${welcomeTenthsSql("user_id", "?2")} AS owner_welcome_tenths,
+                  CASE WHEN ?3 = 1 THEN ${paidTenthsSql("user_id", "?2")} ELSE 0 END AS owner_paid_tenths`,
         )
-        .bind(id, owner)
-        .first<{ available_tenths: number; welcome_tenths: number; owner_welcome_tenths: number }>(),
+        .bind(id, owner, personal ? 1 : 0)
+        .first<{
+          available_tenths: number;
+          welcome_tenths: number;
+          owner_welcome_tenths: number;
+          owner_paid_tenths: number;
+        }>(),
     );
     const ownTenths = Math.max(0, row?.available_tenths ?? 0);
     const ownerWelcomeTenths = Math.max(0, row?.owner_welcome_tenths ?? 0);
-    const availableTenths = ownTenths + ownerWelcomeTenths;
+    const availableTenths = Math.max(ownTenths, row?.owner_paid_tenths ?? 0) + ownerWelcomeTenths;
     const welcomeTenths = Math.min(ownTenths, Math.max(0, row?.welcome_tenths ?? 0)) + ownerWelcomeTenths;
     const balance: CreditMediaBalance = { wallet: payer.wallet, available: creditsFromTenths(availableTenths) };
     if (welcomeTenths > 0) balance.welcome = creditsFromTenths(welcomeTenths);
@@ -547,7 +558,6 @@ export class CreditMediaService {
       payer,
       { jobId: request.jobId, actorUserId, modelId: stored.model.id, credits },
       stored.welcome !== null,
-      earlier,
     );
     if (hold.status === "released") return this.#releasedView(hold);
     if (hold.status === "charged" || hold.providerJobId) return yield* this.#job(payer, hold.jobId, trace);
@@ -595,36 +605,16 @@ export class CreditMediaService {
     payer: CreditMediaPayer,
     request: HoldRequest,
     welcome: boolean,
-    earlier: CreditHold | null,
   ): Effect.fn.Return<CreditHold, Failure> {
     if (payer.wallet === "personal") {
       if (welcome) yield* this.#issueWelcome(payer);
-      return yield* this.#spending.hold({ ...request, wallet: walletOf(payer), welcome });
+      return yield* this.#spending.hold({ ...request, wallet: { userId: payer.userId }, welcome });
     }
-    if (earlier?.viaServerId === payer.serverId && earlier.userId !== null)
-      return yield* this.#spending.hold({
-        ...request,
-        wallet: { userId: earlier.userId },
-        welcome: true,
-        viaServerId: payer.serverId,
-      });
-    const serverHold = this.#spending.hold({ ...request, wallet: walletOf(payer) });
-    if (!welcome || earlier) return yield* serverHold;
-    return yield* serverHold.pipe(
-      Effect.catchIf(notEnoughCredits, (error) => this.#ownerWelcomeHold(payer.serverId, request, error)),
+    return yield* this.#spending.holdForServer(
+      payer.serverId,
+      request,
+      welcome ? (userId) => this.#issueWelcome({ wallet: "personal", userId }) : undefined,
     );
-  }).bind(this);
-
-  readonly #ownerWelcomeHold = Effect.fn("CreditMedia.ownerWelcomeHold")(function* (
-    this: CreditMediaService,
-    serverId: string,
-    request: HoldRequest,
-    serverShort: BillingError,
-  ): Effect.fn.Return<CreditHold, Failure> {
-    const owner = yield* this.#serverOwner(serverId);
-    if (!owner) return yield* serverShort;
-    yield* this.#issueWelcome({ wallet: "personal", userId: owner });
-    return yield* this.#spending.hold({ ...request, wallet: { userId: owner }, welcome: true, viaServerId: serverId });
   }).bind(this);
 
   #ownedHold(payer: CreditMediaPayer, jobId: string): Effect.Effect<CreditHold | null, Failure> {

@@ -33,7 +33,12 @@ import { useText } from "@/shared/lib/text";
 import { ChannelStoppedTaskCards } from "../components/channel-stopped-task-cards";
 import { useChannelTaskCommand } from "../components/use-channel-task-command";
 import { useChannel } from "../components/use-channels";
-import { channelStoppedRuns, channelTaskActivities, channelTasksNeedingAction } from "../model/channel-task-actions";
+import {
+  channelActiveRuns,
+  channelStoppedRuns,
+  channelTaskActivities,
+  channelTasksNeedingAction,
+} from "../model/channel-task-actions";
 import { firstUnreadChannelMessageId } from "../model/channel-unread";
 
 export function ChannelChatScreen() {
@@ -93,6 +98,7 @@ function ChannelChat({
     [serverAgents, channel?.members],
   );
   const stoppedRuns = useMemo(() => (archived ? [] : channelStoppedRuns(page?.tasks ?? [])), [archived, page?.tasks]);
+  const activeRuns = useMemo(() => (archived ? [] : channelActiveRuns(page?.tasks ?? [])), [archived, page?.tasks]);
   const {
     pending: taskPending,
     historyPending,
@@ -106,6 +112,13 @@ function ChannelChat({
     archived: channel?.archived,
     tasks: stoppedRuns,
   });
+  const stopWork = useMemo(
+    () =>
+      online && !historyPending && activeRuns.length > 0
+        ? { stopping: taskPending, stop: () => void commandTask(activeRuns, "stop") }
+        : null,
+    [online, historyPending, activeRuns, taskPending, commandTask],
+  );
   const canCancelTasks = state.canCancelTasks;
   const memberAgentIds = useMemo(() => channel?.members.map((member) => member.agentId) ?? [], [channel?.members]);
   const stoppedTaskCards = useMemo(
@@ -443,6 +456,7 @@ function ChannelChat({
       statusNotes={statusNotes}
       activities={activities}
       activeTurnId={null}
+      stopWork={stopWork}
       liveChannel={liveChannel}
       questionForm={questionForm}
       onSelectQuestion={selectPrompt}
@@ -467,7 +481,7 @@ function ChannelChat({
       olderLoading={olderLoading}
       olderError={olderError}
       loadOlder={loadOlder}
-      needsAction={channelTasksNeedingAction(page?.tasks ?? []).length > 0}
+      needsAction={channelTasksNeedingAction(page?.tasks ?? [], state.canRetryTasks).length > 0}
       activityAccessory={stoppedTaskCards}
       channelLeadAgentId={channel?.leadAgentId ?? null}
       channelTurnSummaries={turnSummaries}

@@ -99,14 +99,22 @@ function isOutgoing(own: ReadOwner, folderPath: string, address: string): boolea
   return folderPath === own.sentFolder && canSendFromEmailAddress(own, address);
 }
 
+function replyToOf(from: EmailPerson, replyTo: readonly EmailPerson[]): Pick<EmailMessage, "replyTo"> {
+  const key = from.address.toLowerCase();
+  const others = replyTo.filter((entry) => entry.address !== "");
+  return others.some((entry) => entry.address.toLowerCase() !== key) ? { replyTo: others } : {};
+}
+
 function baseMessage(folderPath: string, fetched: FetchMessageObject, own: ReadOwner) {
   const envelope = fetched.envelope;
   const from = person(envelope?.from?.[0] ?? envelope?.sender?.[0]);
   return {
     ref: { folderPath, uid: fetched.uid },
     from,
+    ...replyToOf(from, (envelope?.replyTo ?? []).slice(0, EMAIL_LIMITS.recipients).map(person)),
     to: (envelope?.to ?? []).slice(0, EMAIL_LIMITS.recipients).map(person),
     cc: (envelope?.cc ?? []).slice(0, EMAIL_LIMITS.recipients).map(person),
+    bcc: (envelope?.bcc ?? []).slice(0, EMAIL_LIMITS.recipients).map(person),
     subject: (envelope?.subject ?? "").slice(0, EMAIL_LIMITS.subject),
     at: new Date(messageTime(fetched)).toISOString(),
     unread: !(fetched.flags?.has("\\Seen") ?? false),
@@ -127,11 +135,14 @@ const parseFull = Effect.fn("EmailRead.full")(function* (
   const body = clip(bodyText(email), EMAIL_LIMITS.text);
   const outgoing = isOutgoing(own, folderPath, fromParsed.address);
   const template = outgoing ? templateOf(email) : {};
+  const { replyTo: envelopeReplyTo, ...rest } = base;
   const message: EmailMessage = {
-    ...base,
+    ...rest,
     from: fromParsed,
+    ...replyToOf(fromParsed, email.replyTo ? people(email.replyTo) : (envelopeReplyTo ?? [])),
     to: email.to ? people(email.to) : base.to,
     cc: email.cc ? people(email.cc) : base.cc,
+    bcc: email.bcc ? people(email.bcc) : base.bcc,
     subject: (email.subject ?? base.subject).slice(0, EMAIL_LIMITS.subject),
     outgoing,
     text: body.text,
@@ -269,6 +280,27 @@ const readUnknown = Effect.fn("EmailRead.unknown")(function* (
   }
   read.push(...(yield* readSources(session, folderPath, rest, own)));
   return read;
+});
+
+export const readOneMessage = Effect.fn("EmailRead.one")(function* (
+  session: ImapSession,
+  ref: EmailMessageRef,
+  owner: EmailOwner,
+) {
+  const own: ReadOwner = { address: owner.address, aliases: owner.aliases, catchAll: owner.catchAll, sentFolder: null };
+  const read = yield* session.withMailbox(ref.folderPath, () => readUnknown(session, ref.folderPath, [ref.uid], own));
+  return read[0]?.message ?? null;
+});
+
+export const findMessageUid = Effect.fn("EmailRead.findUid")(function* (
+  session: ImapSession,
+  folderPath: string,
+  messageId: string,
+) {
+  const found = yield* session.withMailbox(folderPath, () =>
+    session.call((client) => client.search({ header: { "message-id": messageId } }, { uid: true })),
+  );
+  return [...(found || [])].sort((left, right) => right - left)[0] ?? null;
 });
 
 const readFolder = Effect.fn("EmailRead.folder")(function* (

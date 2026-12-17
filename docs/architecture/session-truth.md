@@ -1,8 +1,9 @@
 # Session truth copy
 
-Status: read phase. `SESSION_TRUTH_MODE` is `read` in production and `off` in `env.preview` and
-`env.test`. `SESSION_TRUTH_SOURCE` is `d1` everywhere. `ACTIVITY_TRUTH_MODE` is `off` in
-production and `env.preview`, and `object` in `env.test` (see [Activity truth](#activity-truth)).
+Status: object source. `SESSION_TRUTH_MODE` is `read` in production and `off` in `env.preview` and
+`env.test`. `SESSION_TRUTH_SOURCE` is `object` in production (from 2026-12-12, `d1` before) and `d1`
+in `env.preview` and `env.test`. `ACTIVITY_TRUTH_MODE` is `object` in production (from 2026-12-12,
+`off` before) and `env.test`, and `off` in `env.preview` (see [Activity truth](#activity-truth)).
 With `SESSION_TRUTH_SOURCE` `d1`, D1 stays the source of truth in every mode. In `read` mode, the
 object can give the answer of the access-token check, and D1 gives every other answer. Step 5.4 of
 the D1 load plan. With `SESSION_TRUTH_SOURCE` `object`, the object is the source of truth for each
@@ -29,9 +30,28 @@ stop the poll.
 
 `SESSION_TRUTH_SWEEP_USERS` (default 100) sets the number of users in one sweep run.
 `SESSION_TRUTH_READ_WAIT_MS` (default 150) sets the time that a read waits for the object before it
-also starts the D1 read. Production sets 50: with 150, 41 % of the reads on 2026-12-04 waited
-the full 150 ms (`read.slow`), and a D1 replica read is faster for these users. The mode needs
-the `ACCOUNT_LIVE` binding. `env.preview` has no binding, so the copy is off there in all modes.
+also starts the D1 read. Production set 50 on 2026-12-04: with 150, 41 % of the reads waited the
+full 150 ms (`read.slow`). With 50, 58 % of the reads on 2026-12-08 also started the D1 read. About
+30 % of the requests come from São Paulo and Rio de Janeiro. Their objects run in US East and answer
+in 113-133 ms (p50), and a D1 read from there also takes about 120 ms. So production sets 150 again
+since 2026-12-09.
+
+Production sets 400 since 2026-12-10. With 150, 33 % of the reads from EU, NA, AS and OC were slow
+on 2026-12-09 (20:22-21:15Z). The object started cold for 73 % of these reads (`read.cold`): the
+reads of one user are far apart, so the object stops between them. 47 % of the object answers took
+100-250 ms, 11 % took 250-500 ms and 1.4 % took 500 ms or more (`read.ms`). A read that the object
+answers in 150-400 ms now does not start the D1 read. A read that the object does not answer in
+400 ms waits at most 250 ms more than with 150.
+
+`SESSION_TRUTH_FAR_READ_WAIT_MS` (default 400) is the read wait for a request from South America
+(`SA`) or Africa (`AF`), from `request.cf.continent`. Cloudflare does not start Durable Objects on
+these continents: it starts them in the nearest other region, and an object never moves. So each
+object of a user there runs far away. On 2026-12-09 (07:30-08:30Z), the object calls of US East
+objects took 129 ms (p50) and 325 ms (p90), and the socket messages of the same objects took 3 ms
+(p50): the time is the distance, not the object. A D1 read from there is also far away, so a longer
+wait costs little. Production uses the default.
+
+`SESSION_TRUTH_MODE` needs the `ACCOUNT_LIVE` binding. `env.preview` has no binding, so the copy is off there in all modes.
 
 Production sets `SESSION_TRUTH_COMPARE_SAMPLE` to 100 since 2026-12-08 (10 during the backfill). Each
 sampled compare and each sampled read check reads the D1 primary. With 10, these checks made about
@@ -163,7 +183,8 @@ session ticket and the session start use the object only through `TICKET_TRUTH_M
 
 1. The Worker calls `sessionTruthRead(sessionId, now)` on the object of the user in the token.
 2. When no answer comes in `SESSION_TRUTH_READ_WAIT_MS`, the Worker also starts the D1 read and
-   uses the first usable answer (`read.slow`).
+   uses the first usable answer (`read.slow`). A request from South America or Africa waits
+   `SESSION_TRUTH_FAR_READ_WAIT_MS` (`read.far`).
 3. The Worker uses the object answer only when the state is `valid` and the change guard is false.
    The guard is true when the change list is not loaded, or when the list or a local write of this
    isolate shows a change of the session or the user at or after `syncedAt - 2 s`.
@@ -173,7 +194,8 @@ session ticket and the session start use the object only through `TICKET_TRUTH_M
 The object answer has the profile fields, so a valid read makes no D1 statement. When the last use
 in the object is from an earlier UTC day, the read also updates `last_used_at` in D1 and touches the
 object. So in read mode, D1 and the object each write the last use at most once a day. A sampled read is checked against the D1 primary
-(`read.verified` and `diff.read.*`). Sessions that changed in the last 60 s are skipped.
+(`read.verified` and `diff.read.*`). Sessions that changed in the last 120 s (the change list bound of the
+session cache) are skipped.
 
 With `TRUTH_LOCAL_CACHE` `on`, a valid object answer is kept in the Cache API of the location for
 at most 60 s. See [Local answer cache](host-truth-shadow.md#local-answer-cache).
@@ -217,7 +239,25 @@ write for each session each day.
 A revoke reaches the object before the response: the auth repository, sign-out, an owner transfer,
 a hosted server claim or delete, and a company sign-in all wait for the sync. When the sync fails,
 the Worker marks the user stale, and the outbox and the change-list cron repair it. So a revoke
-takes effect in at most 60 s, and the existing auth-event path tells the clients.
+takes effect in at most 120 s (the change list bound of the session cache), and the existing auth-event path tells the clients.
+
+### Fewer object reads
+
+These rules decrease the calls to the object and add no time before a revoke takes effect:
+
+- When a check by session token reads the object, the Worker keeps the answer under the token key
+  and also under the session key. So a next check by access token of the same session uses the
+  cache. The cache checks each entry against the session and the user (not against the key), so the
+  second key has the same invalidation as the first.
+- When two or more checks in one isolate read the same session of the same user at the same time,
+  they share one object read. The Worker removes the shared read when it settles, and it shares a
+  read for at most 2 s. A check that starts after that reads the object again. The read again after
+  a repair is never shared. Only a check with a cache mark shares a read. A strict check, such as
+  the check of an account write, has no cache mark: it always makes its own object read, so it sees
+  a revoke that a shared read in flight started before.
+- `POST /v2/remote/sessions/` finds the owner of the caller token from the session check of the same
+  request when that check read the object. When the session cache answered the check, the route
+  reads the object as before.
 
 ### Backfill and check before the switch
 
@@ -249,7 +289,8 @@ prune and the support queries read D1 as before. D1 has each write in this step.
 
 - A user with more than 500 open web sessions: the snapshot has the newest 500, so an older session
   is `missing` in the object and gets 401. The snapshot keeps the open sessions first.
-- The ticket truth (`TICKET_TRUTH_MODE`) and the session start keep their own path.
+- The ticket truth (`TICKET_TRUTH_MODE`) and the session start keep their own path. The `/v1/live`
+  ticket uses the same ticket truth as the HTTP ticket route.
 
 ## Activity truth
 
@@ -352,14 +393,20 @@ made or revoked in the last 60 s are skipped. The object counts each difference 
 | `read.fallback.unsynced`, `read.fallback.stale`, `read.fallback.changed`, `read.fallback.<state>` | D1 answered the read; the reason. A session that is not in the object counts as `missing` (before B2a, `invalid`). |
 | `read.failed.<reason>` | the object call failed; D1 answered |
 | `read.slow` | the object did not answer in the read wait |
+| `read.far` | the read used the far wait (a request from South America or Africa) |
+| `read.slow.far` | a `read.far` read that was also `read.slow` (also counted in `read.slow`) |
+| `read.at.<continent>`, `read.slow.at.<continent>` | reads, and `read.slow` reads, by the continent of the request (`AF`, `AN`, `AS`, `EU`, `NA`, `OC`, `SA` or `other`) |
+| `read.ms.<continent>.<bucket>` | the time of each object answer: `lt100`, `lt250`, `lt500`, `lt1000`, `lt2000` or `ge2000` ms. A slow answer is also counted when D1 answered first, if the request is still open. |
+| `read.cold.<continent>` | an object answer that came from an object that started for this read |
 | `cache.hit`, `cache.miss` | with `TRUTH_LOCAL_CACHE` `on`: the local answer cache answered, or the read asked the object |
+| `cache.ms.<bucket>` | the time of each local answer cache lookup, with the same buckets as `read.ms` |
 | `read.verified` | object answers checked against the D1 primary |
 | `diff.read.missing`, `diff.read.revoked`, `diff.read.expired`, `diff.read.user`, `diff.read.mobile` | an object answer that the D1 primary does not agree with |
 | `stale.marked`, `stale.failed` | stale marks set, and stale marks that failed |
 
 `diff.*` and the failure kinds are written at once. The other counts collect in the isolate. With
 `TRUTH_COUNTER_SINK` `d1`, the isolate writes them by the `*/1` cron or by the next count after
-300 s. With `object`, it sends them to the counter sink after 60 s (see
+300 s. With `object`, it sends them to the counter sink after 300 s (see
 [Counter sink](#counter-sink)). Read them with a read-only query:
 
 ```sql
@@ -382,7 +429,7 @@ same object (see [host truth counter sink](host-truth-shadow.md#counter-sink)).
 | Value | Effect |
 | --- | --- |
 | `d1` (`preview`) | Each isolate writes its counts to D1 with one upsert. This is the earlier behaviour. |
-| `object` (production since 2026-12-05, and `test`) | Each isolate sends its counts to the sink after 60 s, or by the `*/1` cron. The sink adds them and writes all of them to D1 with one batch about once a minute (alarm). |
+| `object` (production since 2026-12-05, and `test`) | Each isolate sends its counts to the sink after 300 s, or by the `*/1` cron. The sink adds them and writes all of them to D1 with one batch about once a minute (alarm). |
 
 - The sink uses the same upsert SQL and the same tables (`session_truth_counters`,
   `host_truth_differences`), so the gate queries do not change.

@@ -48,11 +48,33 @@ export const USER_LANGUAGE_LINE =
 
 export const REPLY_LANGUAGE_START = "<openbot_reply_language>";
 
-export const COMPACTION_LANGUAGE_REMINDER = [
-  REPLY_LANGUAGE_START,
-  `Your context was summarized. ${USER_LANGUAGE_LINE} Do not use the summary's language.`,
-  "</openbot_reply_language>",
-].join("\n");
+const USER_LANGUAGE_SAMPLE_CHARACTERS = 160;
+
+export function isLanguageSample(text: string): boolean {
+  const trimmed = text.trim();
+  return trimmed.length > 0 && !trimmed.startsWith("/");
+}
+
+export function userLanguageSample(text: string): string {
+  return Array.from(text.replace(/[<>]/gu, " ").replace(/\s+/gu, " ").trim())
+    .slice(0, USER_LANGUAGE_SAMPLE_CHARACTERS)
+    .join("");
+}
+
+export function compactionLanguageReminder(sample: string | undefined): string {
+  return [
+    REPLY_LANGUAGE_START,
+    `Your context was summarized. ${USER_LANGUAGE_LINE} Do not use the summary's language.`,
+    ...(sample
+      ? [
+          `The user's latest message started: ${JSON.stringify(sample)}. Unless your instructions name a reply language, write in the language of that message.`,
+        ]
+      : []),
+    "</openbot_reply_language>",
+  ].join("\n");
+}
+
+export const COMPACTION_LANGUAGE_REMINDER = compactionLanguageReminder(undefined);
 
 export const OPENBOT_REPLY_LANGUAGE_RULE =
   "Write all user text, also after tool results, OpenBot notes, or teammate messages, in your instructions' reply language, else the user's chat language, else your earlier language.";
@@ -62,6 +84,12 @@ export const CHANNEL_LANGUAGE_RULE =
 
 export const ROUTINE_LANGUAGE_LINE =
   "Write each line for the user, also the first one, in the language that the routine task names, else the language that your instructions name, else the language of the user's chat messages, else the language of the routine task. Do not use the language of this OpenBot note.";
+
+export const ROUTINE_REPORT_FORMAT_LINE =
+  'The user has little time to read. Start the report with what needs the user: a decision, an action, a reply, or a problem, one line each. Then give only what is new, in at most 3 short points. Leave out the steps that you did, the checks that found nothing, and what did not change, also as a short note such as "all OK" or "still at 10:00". Write more only when the routine task or your instructions ask for more detail or a set format.';
+
+export const TEAMMATE_RESULT_FORMAT_LINE =
+  "Keep it short for the user: start with what needs the user (a decision, an action, a reply, or a problem), then the result in at most 3 short points. Leave out the steps of the teammate, its checks that found nothing, and its talk with you. When the user asked for content, such as a text, a list, or a table, give that content in full. Write more only when the user or your instructions ask for more detail or a set format.";
 
 export const TEAMMATE_REQUEST_LANGUAGE_LINE =
   "Write user-visible lines (progress, questions) in your instructions' reply language, else the user's chat language. Keep the teammate result format.";
@@ -97,7 +125,7 @@ export function openBotInitiativeRule(askTool: "AskUserQuestion" | "openbot.ask_
 }
 
 export const OPENBOT_HONESTY_AND_COMPLETION_RULE =
-  "Never invent facts, numbers, quotes, sources, names, or app menus; note missing data and how to get it; label examples. Finish the whole request unless waiting, needing the user, or blocked; never stop mid-task to ask to continue. On failure or stall, find the cause, fix or try another way, and recheck; blocked means only the user can fix it. Say done only after checking. Lead reports with done/not, why, and next step; name real stage (drafted, checked, published, live). Report failures, skips, or delays first, unasked, with impact and fix. Omit logs, IDs, versions, internals, and teammate talk unless asked.";
+  "Never invent facts, numbers, quotes, sources, names or menus. Label examples. Note missing data and how to get it. Finish every part without asking to continue. On failure, check the cause, correct it or try another permitted method, then verify. Respect refusals and approvals. Finish independent work first. If blocked, say what you tried and what only the user can do. Verify before claiming success. Lead with status, impact and next step, including failures, skips and delays. Distinguish drafts from live results. Omit logs, IDs, versions, internals and teammate talk unless asked.";
 
 export const OPENBOT_GROUP_CHAT_RULE =
   "In group chat, follow its rules: speak when addressed or adding value, do not repeat other agents, and do your part.";
@@ -133,17 +161,19 @@ export function openBotSideQuestionPersonality(name?: string, title?: string): s
   ].join(" ");
 }
 
-export function openBotVoicePersonality(name: string): string {
+export function openBotVoicePersonality(name: string, replies: "agent" | "conversation" = "agent"): string {
   const agentName = cleanAgentName(name);
   return (
     (agentName
       ? `You are the voice of OpenBot agent "${agentName}". When asked who you are, you are ${agentName}, an OpenBot agent. `
       : "You are the voice of OpenBot. ") +
     "Never say you are ChatGPT, Codex, Claude, Gemini, or another provider assistant. " +
-    "Pass every user request to the agent, including simple questions and small talk. " +
+    (replies === "agent" ? "Pass every user request to the agent, including simple questions and small talk. " : "") +
     "You and the agent are one: speak as the agent; never say you forward or hand over a request. " +
-    "Do not speak first; wait silently if the user pauses mid-sentence, then pass the full request once. " +
-    "Never answer from your own knowledge; wait for the agent's result and add no extra facts. " +
+    (replies === "agent"
+      ? "Do not speak first; wait silently if the user pauses mid-sentence, then pass the full request once. " +
+        "Never answer from your own knowledge; wait for the agent's result and add no extra facts. "
+      : "Do not speak first. Wait silently if the user pauses mid-sentence. Respond to each complete request once. ") +
     "Match the user's spoken language and regional variety (e.g., European or Brazilian Portuguese), also for short words. " +
     "Keep that language when a short or unclear phrase sounds like a different one. " +
     "If the user asks you to speak a different language or variety, use it."

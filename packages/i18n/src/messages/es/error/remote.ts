@@ -208,6 +208,8 @@ export const messages = {
     "Signal no envió servidores de retransmisión para esta conexión. Inténtalo de nuevo más tarde.",
   "error.remote.iceFailed":
     "No se pudo establecer una conexión directa con el host. Un cortafuegos, una VPN o un proxy pueden bloquearla.",
+  "error.remote.hostPrivateNetwork":
+    "El host solo ofreció direcciones de red privada (Tailscale o la misma Wi-Fi) y este dispositivo no puede llegar a ellas. Conecta este dispositivo a esa red. Si el host usa Red privada, en el host cambia Conexión móvil > Cómo se conectan los dispositivos a A través de OpenBot.",
   "error.remote.iceDisconnected": "Se perdió la conexión directa con el host.",
   "error.remote.webrtcBlocked":
     "Este dispositivo bloquea la conexión que necesita OpenBot. Si el modo de aislamiento está activado, desactívalo para OpenBot en Ajustes > Privacidad y seguridad > Modo de aislamiento.",
@@ -240,6 +242,14 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot no pudo cargar el servidor. Inténtalo de nuevo.",
   "error.remote.localServerNotStarted":
     "El servidor de este equipo no se inició. Inténtalo de nuevo. Si no se inicia, reinicia OpenBot en este equipo.",
+  "error.remote.restoreConflict":
+    "Faltan archivos del servidor o se han modificado. OpenBot no puede restaurar el servidor de forma segura.",
+  "error.remote.localServerShared":
+    "Otra cuenta usa este espacio de trabajo local. OpenBot no puede eliminarlo desde esta cuenta.",
+  "error.remote.localServerCleanupPending":
+    "OpenBot no pudo mover todos los archivos del servidor. Volverá a intentarlo en el próximo inicio.",
+  "error.remote.localServerBusy":
+    "Espera a que terminen los agentes, los flujos de trabajo y las transferencias de archivos en este equipo. Luego vuelve a intentarlo.",
   "error.remote.localServerAccountRemovalFailed":
     "El servidor está eliminado en su ordenador, pero la cuenta aún lo muestra. Elimínalo otra vez para quitarlo de la cuenta.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -5,6 +5,8 @@ import { DatabaseSync } from "node:sqlite";
 import { REMOTE_TICKET_AUDIENCE } from "@openbot/contracts/signal-protocol/ticket";
 import { Effect } from "effect";
 import { jwtVerify } from "jose";
+import type { HostTruthStore } from "../src/server/host-truth";
+import type { HostTruthSourceStore } from "../src/server/host-truth-source";
 import { RemoteControlPlane, type SignalLocation } from "../src/server/remote-control-plane";
 import { sqliteD1 } from "./sqlite-d1";
 
@@ -358,6 +360,71 @@ async function racingRequestsStoreOneHome() {
     "two racing requests both write, and both answers name the one stored home",
     arrived === 2 && first.signal === stored && second.signal === stored && first.signalUrl === second.signalUrl,
     { arrived, first, second, stored },
+  );
+}
+
+async function aStaleHostCopyIsSyncedWhenTheHomeWriteMisses() {
+  const hostId = "stale-copy";
+  const database = await hostsWithSessions([hostId]);
+  database.prepare("UPDATE remote_hosts SET signal_home = 'b' WHERE host_id = ?").run(hostId);
+  let copiedHome = "a";
+  const synced: string[] = [];
+  const copiedHost = () => {
+    const row = database
+      .prepare("SELECT owner_user_id, auth_epoch, machine_token_hash FROM remote_hosts WHERE host_id = ?")
+      .get(hostId);
+    return {
+      owner_user_id: String(row?.owner_user_id),
+      auth_epoch: Number(row?.auth_epoch),
+      machine_token_hash: String(row?.machine_token_hash),
+      device_public_key: null,
+      signal_home: copiedHome,
+    };
+  };
+  const truthSource: HostTruthSourceStore = {
+    host: () => Effect.sync(() => ({ state: "valid", host: copiedHost(), recalled: false })),
+    session: () => Effect.succeed({ state: "missing" }),
+    hostSessions: () => Effect.succeed(null),
+    start: () => Effect.succeed({ state: "deleted" }),
+    end: () => Effect.succeed({ state: "missing" }),
+    copy: () => Effect.void,
+  };
+  const hostTruth: HostTruthStore = {
+    mode: "read",
+    sync: (hostIds) =>
+      Effect.sync(() => {
+        synced.push(...hostIds);
+        copiedHome = storedHome(database, hostId);
+      }),
+    compare: () => Effect.void,
+    readHost: () => Effect.succeed({ host: null, background: Effect.void }),
+    forget: () => Effect.void,
+    acceptedCredential: () => Effect.succeed(null),
+    keepCredential: () => Effect.void,
+    cachedSession: () => Effect.succeed(null),
+    keepSession: () => Effect.void,
+  };
+  const remote = new RemoteControlPlane(
+    { DB: sqliteD1(database), ...ticketKeys, REMOTE_SIGNAL_URL: ENTRY_URL, REMOTE_SIGNAL_HOMES: HOMES },
+    { fetch: healthFetch, hostTruth, truthSource },
+  );
+
+  const moved = await hostTicket(remote, hostId, asks(HOME_URLS.a));
+  check(
+    "a host whose stale copy names the home it left gets the stored home, and the copy is synced",
+    moved.signal === "b" && storedHome(database, hostId) === "b" && synced.includes(hostId) && copiedHome === "b",
+    { moved, synced, copiedHome },
+  );
+
+  const chosen = await hostTicket(remote, hostId, {
+    signalHome: true,
+    failedSignalUrl: null,
+    preferredSignalHome: "a",
+  });
+  check(
+    "after the sync, choosing the old home stores it, so the Signal home check keeps the host there",
+    chosen.signal === "a" && storedHome(database, hostId) === "a",
+    { chosen, stored: storedHome(database, hostId) },
   );
 }
 
@@ -763,7 +830,9 @@ function storedIngressHome(database: DatabaseSync, hostId: string): string {
 }
 
 function rowsChanged(database: DatabaseSync): number {
-  return Number(database.prepare("SELECT total_changes() AS changes").get()?.changes ?? 0);
+  const total = Number(database.prepare("SELECT total_changes() AS changes").get()?.changes ?? 0);
+  const captured = Number(database.prepare("SELECT count(*) AS rows FROM host_d1_changes").get()?.rows ?? 0);
+  return total - captured;
 }
 
 async function ingressTicket(remote: RemoteControlPlane, hostId: string, request: "place" | "entry" | "keep" | null) {
@@ -858,6 +927,7 @@ const scenarios = [
   noHomesKeepsTheEntrySignal,
   anInvalidHomeListFailsClosed,
   racingRequestsStoreOneHome,
+  aStaleHostCopyIsSyncedWhenTheHomeWriteMisses,
   hostsSpreadOverTheHomes,
   hostsGetANearHome,
   aChosenHomeWinsAndFallsBack,

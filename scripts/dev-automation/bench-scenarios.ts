@@ -1356,6 +1356,217 @@ function browserTabs(count: number): Scenario {
   };
 }
 
+const RETURN_WHEEL_STEPS = 120;
+const RETURN_WHEEL_PX = 2_000;
+const RETURN_SENDS = 3;
+
+interface ChatScrollState {
+  height: number;
+  remaining: number;
+}
+
+const CHAT_SCROLL_STATE = `(() => {
+  const scroller = document.querySelector(${json(CHAT_SCROLL)});
+  if (!scroller) return { height: -1, remaining: -1 };
+  return { height: scroller.scrollHeight, remaining: scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight };
+})()`;
+
+const RETURN_FRAMES_START = `(() => {
+  const frames = [];
+  const observer = new PerformanceObserver((list) => {
+    for (const entry of list.getEntries()) frames.push(entry.duration);
+  });
+  observer.observe({ type: "long-animation-frame", buffered: false });
+  window.__openbotBenchReturnFrames = { frames, observer };
+  return true;
+})()`;
+
+const RETURN_FRAMES_STOP = `(() => {
+  const { frames, observer } = window.__openbotBenchReturnFrames;
+  observer.disconnect();
+  delete window.__openbotBenchReturnFrames;
+  return { count: frames.length, ms: frames.reduce((sum, one) => sum + one, 0) };
+})()`;
+
+interface ReleaseFrames {
+  released: boolean;
+  frames: number;
+  minLatestGap: number;
+}
+
+function releaseFrames(deepHeight: number): string {
+  return `new Promise((resolve) => {
+    const scroller = document.querySelector(${json(CHAT_SCROLL)});
+    const started = performance.now();
+    let frames = 0;
+    let minLatestGap = Number.POSITIVE_INFINITY;
+    let releasedAt = 0;
+    const afterPaint = () => {
+      const rows = scroller.querySelectorAll("[data-chat-search-message]");
+      const latest = rows[rows.length - 1];
+      if (latest) minLatestGap = Math.min(minLatestGap, scroller.getBoundingClientRect().bottom - latest.getBoundingClientRect().bottom);
+      frames += 1;
+      if (releasedAt === 0 && scroller.scrollHeight * 4 < ${deepHeight}) releasedAt = performance.now();
+      const now = performance.now();
+      if ((releasedAt > 0 && now - releasedAt > 1000) || now - started > 30000) {
+        resolve({ released: releasedAt > 0, frames, minLatestGap: Math.round(minLatestGap) });
+        return;
+      }
+      requestAnimationFrame(() => setTimeout(afterPaint, 0));
+    };
+    requestAnimationFrame(() => setTimeout(afterPaint, 0));
+  })`;
+}
+
+function watchSentRow(token: string): string {
+  return `(() => {
+    window.__openbotBenchSentRow = new Promise((resolve) => {
+    let pressedAt = 0;
+    const onKey = (event) => { if (event.key === "Enter") pressedAt = event.timeStamp; };
+    window.addEventListener("keydown", onKey, true);
+    const scroller = document.querySelector(${json(CHAT_SCROLL)});
+    const observer = new MutationObserver(() => {
+      if (pressedAt === 0 || !scroller?.textContent?.includes(${json(token)})) return;
+      observer.disconnect();
+      window.removeEventListener("keydown", onKey, true);
+      requestAnimationFrame(() => setTimeout(() => resolve(performance.now() - pressedAt), 0));
+    });
+    observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+    setTimeout(() => { observer.disconnect(); resolve(-1); }, 30000);
+    });
+    return true;
+  })()`;
+}
+
+const SENT_ROW_SHOWN = "window.__openbotBenchSentRow";
+
+async function chatSettled(context: ScenarioContext): Promise<ChatScrollState> {
+  let previous: ChatScrollState = { height: -1, remaining: -1 };
+  let settled = previous;
+  await poll("the chat to settle", MINUTE, 500, async () => {
+    settled = await chatScrollState(context);
+    const same = settled.height > 0 && settled.height === previous.height && settled.remaining <= 80;
+    previous = settled;
+    return same;
+  });
+  return settled;
+}
+
+async function agentIdle(context: ScenarioContext, agentId: string): Promise<boolean> {
+  return context.evaluate<boolean>(
+    `window.openbot.agent.listQueue(${json(agentId)}).then((queue) => !queue.deliveries.some((one) => ["queued", "starting", "running"].includes(one.status)))`,
+  );
+}
+
+async function chatScrollState(context: ScenarioContext): Promise<ChatScrollState> {
+  return context.evaluate<ChatScrollState>(CHAT_SCROLL_STATE);
+}
+
+async function wheelChat(context: ScenarioContext, steps: number, deltaY: number): Promise<void> {
+  for (let step = 0; step < steps; step += 1) {
+    await context.page.mouse.wheel(0, deltaY);
+    await context.wait(100);
+  }
+}
+
+function longChatReturn(): Scenario {
+  let logPath = "";
+  const agent = scaleAgent(1);
+  return {
+    id: "s4-long-chat-return",
+    description:
+      "Scroll far up in a 3,000-message chat and back down; the chat releases the older pages, replies fast, and loads them again on the next scroll up",
+    seed: scaled("agents:1,messages:3000"),
+    prepare: async (scenarioDirectory) => {
+      const codex = await writeFakeCodex(join(scenarioDirectory, "fake-codex"), {
+        deltaMs: STREAM_DELTA_MS,
+        deltas: 300,
+        corpus: "markdown",
+        reasoning: true,
+        commands: true,
+      });
+      logPath = codex.logPath;
+      return codex.environment;
+    },
+    act: async (context) => {
+      await useProvider(context, [agent], "codex", PREFERRED_MODELS.codex);
+      await openAgent(context, agent);
+      const opened = await chatSettled(context);
+      const box = await context.page.locator(CHAT_SCROLL).first().boundingBox();
+      if (!box) throw new Error("No chat to scroll.");
+      await context.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await wheelChat(context, RETURN_WHEEL_STEPS, -RETURN_WHEEL_PX);
+      const deep = await chatScrollState(context);
+      if (deep.height < opened.height * 3) {
+        throw new Error(`Scrolling up loaded too few older messages: ${opened.height} px to ${deep.height} px.`);
+      }
+      const returnStarted = Date.now();
+      let atEnd = deep;
+      while (atEnd.remaining > 80) {
+        await context.page.mouse.wheel(0, RETURN_WHEEL_PX * 5);
+        await context.wait(50);
+        atEnd = await chatScrollState(context);
+        if (Date.now() - returnStarted > MINUTE) throw new Error("The chat did not reach its newest message.");
+      }
+      const releaseStarted = Date.now();
+      const release = await context.evaluate<ReleaseFrames>(releaseFrames(deep.height));
+      if (!release.released) throw new Error("The chat did not release its older pages within 30 s.");
+      if (release.minLatestGap < 0) {
+        throw new Error(`The newest message left the view during the release: ${release.minLatestGap} px.`);
+      }
+      const releaseMs = Date.now() - releaseStarted - SECOND;
+      const released = await chatScrollState(context);
+      if (released.remaining > 80) {
+        throw new Error(`The chat left its newest message after the release: ${released.remaining} px above the end.`);
+      }
+      const editor = context.page.locator(COMPOSER_EDITOR).first();
+      const sendMs: number[] = [];
+      await context.evaluate(RETURN_FRAMES_START);
+      for (let round = 0; round < RETURN_SENDS; round += 1) {
+        const token = `return-check-${round}-${Date.now()}`;
+        await editor.click();
+        await editor.pressSequentially(`Short check ${token}`, { delay: 20 });
+        await context.evaluate(watchSentRow(token));
+        await context.page.keyboard.press("Enter");
+        sendMs.push(Math.round(await context.evaluate<number>(SENT_ROW_SHOWN)));
+        await editor.click();
+        await editor.pressSequentially(TYPING_TEXT, { delay: 60 });
+        await context.page.keyboard.press("ControlOrMeta+A");
+        await context.page.keyboard.press("Backspace");
+        await poll("the fake turn to end", 2 * MINUTE, SECOND, async () => (await endedTurns(logPath)) >= round + 1);
+        await poll("the agent to be idle", MINUTE, 250, () => agentIdle(context, agent));
+      }
+      const frames = await context.evaluate<{ count: number; ms: number }>(RETURN_FRAMES_STOP);
+      if (sendMs.some((ms) => ms < 0)) throw new Error("A sent message did not show in the chat.");
+      const beforeAgain = await chatScrollState(context);
+      await context.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      let again = beforeAgain;
+      await poll("older pages to load again", 30 * SECOND, 100, async () => {
+        await context.page.mouse.wheel(0, -RETURN_WHEEL_PX);
+        again = await chatScrollState(context);
+        return again.height > beforeAgain.height * 1.5;
+      });
+      context.logger.info(
+        `heights: opened ${opened.height}, deep ${deep.height}, released ${released.height}, before ${beforeAgain.height}, again ${again.height}`,
+      );
+      const sorted = [...sendMs].sort((left, right) => left - right);
+      context.record({
+        "return.openedHeight": opened.height,
+        "return.deepHeight": deep.height,
+        "return.releasedHeight": released.height,
+        "return.releaseMs": releaseMs,
+        "return.releaseMinLatestGap": release.minLatestGap,
+        "return.remainingAfterRelease": Math.round(released.remaining),
+        "return.sendMedianMs": sorted[Math.floor(sorted.length / 2)] ?? 0,
+        "return.sendMaxMs": sorted.at(-1) ?? 0,
+        "return.longFrames": frames.count,
+        "return.longFrameMs": Math.round(frames.ms),
+        "return.olderAgainHeight": again.height,
+      });
+    },
+  };
+}
+
 export const SCENARIOS: Scenario[] = [
   {
     id: "s0-smoke",
@@ -1569,6 +1780,7 @@ export const SCENARIOS: Scenario[] = [
   toolChat({ size: "large", messages: 400, steps: true }),
   toolChat({ size: "huge", messages: 40, steps: false, tools: HUGE_TOOL_STEPS, outputLines: HUGE_OUTPUT_LINES }),
   toolChat({ size: "huge", messages: 40, steps: true, tools: HUGE_TOOL_STEPS, outputLines: HUGE_OUTPUT_LINES }),
+  longChatReturn(),
   streaming("claude"),
   streaming("opencode"),
   streaming("grok"),

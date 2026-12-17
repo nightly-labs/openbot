@@ -1,9 +1,10 @@
 import { Typography } from "heroui-native";
-import ChevronsUpDown from "lucide-react-native/icons/chevrons-up-down";
 import { useState } from "react";
-import { Switch, View } from "react-native";
+import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
+import { AppSwitch } from "@/shared/components/app-switch";
 import { MenuView } from "@/shared/components/menu-view";
+import { ChevronsUpDown } from "@/shared/ui/icons";
 import type { SettingsPickerProps, SettingsSwitchProps } from "./settings-controls.types";
 
 export function SettingsPicker<T extends string | number>({
@@ -60,17 +61,5 @@ export function SettingsPicker<T extends string | number>({
 }
 
 export function SettingsSwitch({ value, disabled, label, onValueChange }: SettingsSwitchProps) {
-  const accent = String(useCSSVariable("--openbot-accent"));
-  return (
-    <View className="min-w-0 flex-1 flex-row items-center gap-3">
-      <Typography.Paragraph className="min-w-0 flex-1">{label}</Typography.Paragraph>
-      <Switch
-        accessibilityLabel={label}
-        value={value}
-        disabled={disabled}
-        trackColor={{ true: accent }}
-        onValueChange={onValueChange}
-      />
-    </View>
-  );
+  return <AppSwitch label={label} value={value} disabled={disabled} onValueChange={onValueChange} />;
 }

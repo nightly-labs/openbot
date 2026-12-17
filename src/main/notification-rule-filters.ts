@@ -1,5 +1,4 @@
 import {
-  MUTE_EXEMPT_NOTIFICATION_KINDS,
   NOTIFICATION_AWAY_SECONDS,
   NOTIFICATION_KINDS,
   type NotificationDevice,
@@ -16,19 +15,6 @@ function notificationRulesAllowAnything(
   now: number,
 ): boolean {
   return NOTIFICATION_KINDS.some((kind) => notificationAllowed(rules, { kind, agentId, channelId: null }, device, now));
-}
-
-export function notificationRulesAllowMutableKind(
-  rules: NotificationRules,
-  agentId: string | null,
-  device: NotificationDevice,
-  now: number,
-): boolean {
-  return NOTIFICATION_KINDS.some(
-    (kind) =>
-      !MUTE_EXEMPT_NOTIFICATION_KINDS.includes(kind) &&
-      notificationAllowed(rules, { kind, agentId, channelId: null }, device, now),
-  );
 }
 
 export function notificationRulesQuietAgents(

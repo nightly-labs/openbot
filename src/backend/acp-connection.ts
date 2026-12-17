@@ -43,7 +43,7 @@ export interface AcpConnectionOptions {
   launchProcess?: ProcessLaunch | undefined;
   label(): string;
   redact(text: string): string;
-  peek?: ((message: unknown) => void) | undefined;
+  consume?: ((message: unknown) => boolean) | undefined;
   diagnostic(message: string, origin: DiagnosticOrigin): void;
   exit(error: Error): void;
   client(): Client;
@@ -55,6 +55,7 @@ export class AcpConnection {
   #ended: Deferred.Deferred<ProcessEnd> | null = null;
   #stopping = false;
   #lastOutputAt = 0;
+  #lastStdoutAt = 0;
   readonly #stoppedProcesses = new WeakSet<StreamedProcess>();
   constructor(private readonly options: AcpConnectionOptions) {}
   get running(): boolean {
@@ -65,6 +66,9 @@ export class AcpConnection {
   }
   get lastOutputAt(): number {
     return this.#lastOutputAt;
+  }
+  get lastStdoutAt(): number {
+    return this.#lastStdoutAt;
   }
   get connection(): ClientSideConnection | null {
     return this.#connection;
@@ -113,7 +117,10 @@ export class AcpConnection {
     const wrote = () => {
       this.#lastOutputAt = Date.now();
     };
-    child.stdout.on("data", wrote);
+    child.stdout.on("data", () => {
+      wrote();
+      this.#lastStdoutAt = this.#lastOutputAt;
+    });
     child.stderr.on("data", wrote);
     const startedAt = performance.now();
     const elapsedMs = () => Math.round(performance.now() - startedAt);
@@ -146,15 +153,14 @@ export class AcpConnection {
       Readable.toWeb(stdout) as unknown as ReadableStream<Uint8Array>,
       { maxMessageBytes: PROVIDER_LINE_LIMIT_BYTES },
     );
-    const peek = this.options.peek;
-    const stream = peek
+    const consume = this.options.consume;
+    const stream = consume
       ? {
           writable: lines.writable,
           readable: lines.readable.pipeThrough(
             new TransformStream({
               transform(message, controller) {
-                peek(message);
-                controller.enqueue(message);
+                if (!consume(message)) controller.enqueue(message);
               },
             }),
           ),

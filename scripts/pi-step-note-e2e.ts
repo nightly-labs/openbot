@@ -1,9 +1,11 @@
+import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type ConversationMessage } from "@openbot/contracts/ipc";
+import { teeLogLines } from "@openbot/logging";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { AgentClient, DiagnosticOrigin } from "../src/backend/agent-client";
@@ -12,6 +14,7 @@ import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecode
 import { providerSync } from "../src/backend/provider-client-effects";
 import { completeLines } from "./complete-lines";
 import { installFakeAgent } from "./provider-fakes/host";
+import { readTurnMetric, type TurnMetric } from "./provider-turn-report";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/pi-step-note-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-pi-step-note-"));
@@ -132,6 +135,7 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 }
 
 interface CaseResult {
+  metric: TurnMetric | null;
   status: string | null;
   runs: number;
   errors: string[];
@@ -170,6 +174,8 @@ const agents = new AgentService({
 });
 const errors: { agentId: string | null; message: string }[] = [];
 const seenItemTypes = new Map<string, string[]>();
+const lines: string[] = [];
+const stopCapture = teeLogLines(["provider-turn"], (line) => lines.push(line));
 const recordTextItems = (messages: readonly ConversationMessage[]) => {
   for (const message of messages) {
     if (!message.id.includes(":text:")) continue;
@@ -204,6 +210,7 @@ try {
   if (!threadId) throw new Error("The agent has no chat thread.");
 
   const runCase = async (text: string): Promise<CaseResult> => {
+    const before = lines.length;
     const errorsBefore = errors.length;
     seenItemTypes.clear();
     await runCauseEffect(agents.sendMessage({ agentId: agent.id, text }));
@@ -220,7 +227,12 @@ try {
       .findLast(
         (message) => message.author === "assistant" && message.itemType !== "commentary" && message.text.trim() !== "",
       );
+    assert.equal(lines.length, before + 1);
+    const line = lines[before];
+    assert.ok(line);
+    assert.doesNotMatch(line, /PRIVATE_|NOTE-THEN-ANSWER|UNENDED-ANSWER|fake\/steps/u);
     const result: CaseResult = {
+      metric: readTurnMetric(line),
       status: delivery.status,
       runs: prompts().filter((prompt) => prompt.includes(text)).length,
       errors: errors
@@ -247,17 +259,27 @@ try {
     }
   };
 
-  expect("a note before a tool call", await runCase("NOTE-THEN-ANSWER"), "Done.", {
+  const note = await runCase("NOTE-THEN-ANSWER");
+  assert.equal(note.metric?.provider, PROVIDER);
+  assert.equal(note.metric.commands, 2);
+  assert.equal(note.metric.timedCommands, 2);
+  assert.equal(note.metric.modelRequests, 2);
+  assert.equal(note.metric.costUsd, null);
+  expect("a note before a tool call", note, "Done.", {
     ":message:0:text:1": ["commentary"],
     ":message:1:text:0": ["commentary", "final_answer"],
   });
-  expect("an answer that Pi never ends", await runCase("UNENDED-ANSWER"), "Partial answer.", {
+  const unfinished = await runCase("UNENDED-ANSWER");
+  assert.equal(unfinished.metric?.commands, 0);
+  assert.equal(unfinished.metric.modelRequests, null);
+  expect("an answer that Pi never ends", unfinished, "Partial answer.", {
     ":message:0:text:0": ["commentary", "final_answer"],
   });
   report.passed = report.failures.length === 0;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
 } finally {
+  stopCapture();
   await runCauseEffect(agents.stop()).catch(() => {});
   database.close();
   mkdirSync(OUT, { recursive: true });

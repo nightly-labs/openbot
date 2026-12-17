@@ -1,6 +1,7 @@
 import { PROVIDER_ID_PATTERN } from "../agent-providers";
 import { type DynamicRecord, isBoolean, isDynamicRecord, isNumber, isString } from "../runtime-values";
 import { TEAM_PROTOCOL_CAPABILITY_LIMITS } from "./capability-limits";
+import { teamRoutePathname } from "./route-pathname";
 
 export interface ProviderAwareProfile {
   readonly providers: readonly string[] | "open";
@@ -2050,7 +2051,7 @@ export function teamProtocolProviderAwareHttpRoute(
   method: string,
   path: string,
 ): TeamProtocolProviderAwareHttpRoute | null {
-  const pathname = new URL(path, "http://openbot.invalid").pathname;
+  const pathname = teamRoutePathname(path);
   const exact: Record<string, TeamProtocolProviderAwareHttpRoute> = {
     "GET /v1/compatibility": "GET compatibility",
     "GET /v1/identity": "GET identity",

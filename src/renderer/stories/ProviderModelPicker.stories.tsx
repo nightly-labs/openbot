@@ -39,6 +39,10 @@ export const AllEffortLevels: Story = {
   },
 };
 
+export const CodexPersistent: Story = {
+  args: { value: "gpt-6.3-astra", reasoningEffort: "persistent", onReasoningEffortChange: fn() },
+};
+
 export const LimitedEffort: Story = {
   args: {
     provider: "claude",
@@ -54,6 +58,38 @@ export const LimitedEffort: Story = {
 export const Ultrafast: Story = {
   args: {
     value: "gpt-5.6-sol",
+    reasoningEffort: "high",
+    onReasoningEffortChange: fn(),
+    fastMode: true,
+    ultrafast: true,
+    onFastModeChange: fn(),
+  },
+};
+
+const openRouterModel = (id: string, name: string, speeds: "" | "fast" | "ultrafast") => ({
+  provider: "openrouter" as const,
+  id,
+  name,
+  description: "",
+  defaultReasoningEffort: "high" as const,
+  supportedReasoningEfforts: ["low" as const, "medium" as const, "high" as const],
+  ...(speeds ? { fastServiceTier: "fast" } : {}),
+  ...(speeds === "ultrafast" ? { ultrafastServiceTier: "ultrafast" } : {}),
+});
+
+export const OpenRouterSpeed: Story = {
+  args: {
+    provider: "openrouter",
+    value: "deepseek/deepseek-v4.1-flash-1214",
+    agentStatus: {
+      ...STORY_AGENT_STATUS,
+      providers: [{ id: "openrouter", state: "available", version: "1.10.0", message: null, email: null }],
+    },
+    modelOptions: [
+      openRouterModel("deepseek/deepseek-v4.1-flash-1214", "DeepSeek: DeepSeek V4.1 Flash (1214)", "ultrafast"),
+      openRouterModel("deepseek/deepseek-v4-pro", "DeepSeek: DeepSeek V4 Pro", "fast"),
+      openRouterModel("anthropic/claude-sonnet-5.5", "Anthropic: Claude Sonnet 5.5", ""),
+    ],
     reasoningEffort: "high",
     onReasoningEffortChange: fn(),
     fastMode: true,

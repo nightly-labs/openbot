@@ -8,9 +8,10 @@ import {
   CONVERSATION_PLAN_ITEM_TYPE,
   CONVERSATION_SUBAGENTS_ITEM_TYPE,
   type ConversationMessage,
+  type HostSharedInstructions,
   ROUTINE_QUIET_ANSWER_ITEM_TYPE,
 } from "@openbot/contracts/ipc";
-import { instructionsFileSection, tagSafe } from "./developer-instructions";
+import { instructionsFileSection, sharedInstructionsSection, tagSafe } from "./developer-instructions";
 import { openBotSideQuestionPersonality } from "./openbot-personality";
 import type { PromptInstructionsFile } from "./workspace-instructions";
 
@@ -79,6 +80,7 @@ export function sideQuestionPrompt(
   messages: readonly ConversationMessage[],
   input: AskSideQuestionInput,
   instructionsFile?: PromptInstructionsFile | null,
+  sharedInstructions?: HostSharedInstructions,
 ): string {
   const earlier = earlierTurns(input);
   return [
@@ -91,6 +93,7 @@ export function sideQuestionPrompt(
     }),
     "</agent_profile>",
     ...instructionsFileSection(instructionsFile),
+    ...sharedInstructionsSection(sharedInstructions, instructionsFile?.fileName ?? "AGENTS.md"),
     "<chat>",
     promptJson(chatTranscript(agent, messages)),
     "</chat>",

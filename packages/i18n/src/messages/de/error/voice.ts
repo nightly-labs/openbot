@@ -18,7 +18,11 @@ export const messages = {
   "error.voice.transcriptionTimedOut": "Die Zeit für die Sprachtranskription ist abgelaufen.",
   "error.voice.prepareRequired":
     "Lokale Sprachtranskription ist nicht verfügbar. Führe `bun run voice:prepare` aus und starte OpenBot neu.",
+  "error.voice.runtimeLoadFailed":
+    "Die lokale Sprachtranskription konnte nicht starten. Aktualisiere OpenBot oder wähle unter Einstellungen → Diktat ein Cloud-Diktiermodell oder einen Sprachserver.",
   "error.voice.transcriptionFailed": "OpenBot konnte diese Aufnahme nicht transkribieren.",
+  "error.voice.notUnderstood":
+    "OpenBot konnte diese Aufnahme nicht verstehen. Sprich noch einmal oder prüfe unter Einstellungen → Diktat die Sprache und das Spracherkennungsmodell.",
   "error.voice.videoModelMissing":
     "Unter Einstellungen → Diktat ist kein Spracherkennungsmodell für Aufnahmen eingerichtet.",
   "error.voice.videoModelMissingServer":
@@ -56,6 +60,17 @@ export const messages = {
   "error.voice.live.refused":
     "OpenAI hat den Start der Live-Sprache abgelehnt. Versuche es später erneut, oder schalte die Live-Sprache in den Einstellungen aus, um per Sprache zu sprechen.",
   "error.voice.live.off": "Codex-Live-Sprache ist aus. Schalte sie unter Einstellungen → Diktat ein.",
+  "error.voice.geminiLive.off": "Gemini-Live-Sprache ist aus. Schalte sie unter Einstellungen → Diktat ein.",
+  "error.voice.geminiLive.serverKeyRequired":
+    "Dieser Server hat keinen Gemini-API-Schlüssel. Der Eigentümer oder ein Admin fügt ihn unter Servereinstellungen → Standardwerte für Agenten hinzu.",
+  "error.voice.geminiLive.serverKeyRejected":
+    "Google hat den Gemini-API-Schlüssel dieses Servers nicht akzeptiert. Der Eigentümer oder ein Admin ändert ihn unter Servereinstellungen → Standardwerte für Agenten.",
+  "error.voice.geminiLive.unavailable": "Dieser Gemini-API-Schlüssel kann Gemini 4 Live nicht nutzen.",
+  "error.voice.geminiLive.failed": "Gemini-Live-Sprache konnte nicht starten: {reason}",
+  "error.voice.geminiLive.badAnswer":
+    "Google hat eine Antwort gesendet, die OpenBot nicht lesen kann. Versuche es erneut.",
+  "error.voice.geminiLive.connectionLost":
+    "Gemini-Live-Sprache hat die Verbindung verloren. Hebe die Stummschaltung des Mikrofons auf, um sie neu zu starten.",
   "error.voice.server.modelUnsupported":
     "{host} kann mit {model} nicht transkribieren. Wähle in den Einstellungen ein anderes Diktatmodell für den Sprachserver.",
 } as const satisfies PartialTranslation<typeof source>;

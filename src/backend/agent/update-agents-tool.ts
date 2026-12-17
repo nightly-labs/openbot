@@ -3,6 +3,7 @@ import {
   type AgentModelOption,
   type AgentSummary,
   agentComputerUseEnabled,
+  withoutWorkflowBuilder,
   workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
@@ -81,7 +82,7 @@ export const handleUpdateAgentsTool = Effect.fn("UpdateAgentsTool.handle")(
 
     const results = yield* Effect.forEach(agentIds, (agentId) =>
       Effect.gen(function* () {
-        const agents = hooks.listAgents();
+        const agents = withoutWorkflowBuilder(hooks.listAgents());
         const target = agents.find((agent) => agent.id === agentId);
         if (!target) return failed(agentId, unknownAgentMessage(agentId, agents));
         if (widensAgentSettings(target, access, computerUse)) {

@@ -4,12 +4,22 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { createServer as createNetServer } from "node:net";
 import { resolve } from "node:path";
+import { googleAppsMonth, googleAppsTierChanged } from "@openbot/contracts/google-apps-usage";
+import {
+  GOOGLE_APPS_RECEIPT_AUDIENCE,
+  GOOGLE_MCP_DAILY_UNITS_HEADER,
+  GOOGLE_MCP_FREE_DAILY_UNITS,
+  GOOGLE_MCP_UNITS_TODAY_HEADER,
+  GOOGLE_OAUTH_TOKEN_PATH,
+  googleMcpDay,
+} from "@openbot/contracts/signal-protocol/google-oauth";
 import { REMOTE_TICKET_AUDIENCE, REMOTE_TICKET_PROTOCOL_VERSION } from "@openbot/contracts/signal-protocol/ticket";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { exportJWK, SignJWT } from "jose";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { GOOGLE_MCP_SCOPES } from "../src/backend/google-mcp-sign-in";
+import type { GoogleAppsMeter } from "../src/backend/google-mcp-usage";
 import { McpOAuth, type McpOAuthRecord } from "../src/backend/mcp-oauth-provider";
 import { type GoogleHost, googleSignIn } from "../src/main/google-token-broker";
 
@@ -21,6 +31,7 @@ const CLIENT_ID = "123456789012-e2ebroker.apps.googleusercontent.com";
 const CLIENT_SECRET = `GOCSPX-${randomBytes(18).toString("base64url")}`;
 const CODE = `4/0e2e-${randomBytes(12).toString("base64url")}`;
 const REFRESH_TOKEN = `1//e2e-${randomBytes(12).toString("base64url")}`;
+const HOST_ID = "host-google-e2e";
 
 interface Check {
   name: string;
@@ -106,12 +117,13 @@ async function waitForReady(url: string, child: ChildProcess) {
 
 const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
 const publicJwk = { ...(await exportJWK(publicKey)), kid: "e2e-1", alg: "ES256", use: "sig" };
-async function hostTicket(): Promise<string> {
+async function hostTicket(googleMcpDailyUnits?: number): Promise<string> {
   const now = Math.floor(Date.now() / 1_000);
   return new SignJWT({
+    ...(googleMcpDailyUnits ? { googleMcpDailyUnits } : {}),
     jti: randomUUID(),
     sessionId: `session-${randomUUID()}`,
-    hostId: "host-google-e2e",
+    hostId: HOST_ID,
     userId: "owner-e2e",
     membershipId: "host-google-e2e:host",
     role: "host",
@@ -125,6 +137,53 @@ async function hostTicket(): Promise<string> {
     .setIssuedAt(now - 5)
     .setExpirationTime(now + 300)
     .sign(privateKey);
+}
+
+async function appsReceipt(
+  claims: { hid?: string; month?: string; paid: number },
+  options: { audience?: string; expiresIn?: number } = {},
+): Promise<string> {
+  const now = Math.floor(Date.now() / 1_000);
+  return new SignJWT({
+    hid: claims.hid ?? HOST_ID,
+    month: claims.month ?? googleAppsMonth(new Date()),
+    paid: claims.paid,
+  })
+    .setProtectedHeader({ alg: "ES256", kid: "e2e-1" })
+    .setAudience(options.audience ?? GOOGLE_APPS_RECEIPT_AUDIENCE)
+    .setIssuedAt(now - 5)
+    .setExpirationTime(now + (options.expiresIn ?? 300))
+    .sign(privateKey);
+}
+
+function appsMeter(report: ReturnType<GoogleAppsMeter["report"]>): GoogleAppsMeter {
+  return { take: () => Effect.succeed(null), give: () => Effect.void, report: () => report };
+}
+
+function startOldSignal(port: number, bodies: string[]): Promise<Server> {
+  const server = createServer(async (request, response) => {
+    const body = await readBody(request);
+    bodies.push(body);
+    response.writeHead(body.includes('"usage"') ? 400 : 200, { "Content-Type": "application/json" });
+    response.end(
+      JSON.stringify(
+        body.includes('"usage"')
+          ? { error: "openbot_broker", code: "invalid_request" }
+          : {
+              access_token: `ya29.e2e-old-${randomBytes(8).toString("base64url")}`,
+              expires_in: 3599,
+              token_type: "Bearer",
+            },
+      ),
+    );
+  });
+  return new Promise((resolveServer) => server.listen(port, "127.0.0.1", () => resolveServer(server)));
+}
+
+function expireAccessToken(records: Map<string, McpOAuthRecord>) {
+  const stored = records.get(SERVER_URL);
+  expect(stored?.tokens !== undefined, "No tokens.");
+  records.set(SERVER_URL, { ...stored, obtainedAt: Date.now() - 3_600_000 });
 }
 
 function oauthWith(
@@ -158,7 +217,12 @@ async function openPage(oauth: McpOAuth, opened: string[], url = SERVER_URL) {
   return { attempt, page: new URL(page) };
 }
 
-const [signalPort, healthPort, googlePort] = await Promise.all([freePort(), freePort(), freePort()]);
+const [signalPort, healthPort, googlePort, oldSignalPort] = await Promise.all([
+  freePort(),
+  freePort(),
+  freePort(),
+  freePort(),
+]);
 const google = await startGoogle(googlePort);
 const serviceOutput: string[] = [];
 const child = spawn("bun", [resolve(ROOT, "remote/api/src/index.ts")], {
@@ -185,7 +249,7 @@ child.stdout?.on("data", (chunk: Buffer) => serviceOutput.push(chunk.toString())
 child.stderr?.on("data", (chunk: Buffer) => serviceOutput.push(chunk.toString()));
 const signalUrl = `ws://127.0.0.1:${signalPort}/v1/signal`;
 const withTicket: GoogleHost = {
-  available: () => true,
+  prepare: () => Effect.void,
   ticket: async () => ({ ticket: await hostTicket(), signalUrl }),
 };
 
@@ -238,6 +302,232 @@ try {
         "Google got no refresh.",
       );
       return "a new access token after a refresh_token request";
+    });
+
+    await check("The host gets its daily limit from Signal, and a restarted host gets today's use back", async () => {
+      const usage = oauth.googleMcpUsage;
+      expect(usage !== undefined, "The host has no Google use counter.");
+      expect(usage.dailyUnits === GOOGLE_MCP_FREE_DAILY_UNITS, `limit: ${usage.dailyUnits}`);
+      const meter = usage.meter(SERVER_URL, SERVER_URL, true);
+      expect(
+        meter !== null && Effect.runSync(meter.take(Array(21).fill("list_events"))) === null,
+        "The meter refused 21 calls.",
+      );
+      expireAccessToken(records);
+      expect((await runCauseEffect(oauth.accessToken(SERVER_URL))) !== null, "No token after the refresh.");
+      const restartedRecords = new Map(records);
+      const restarted = oauthWith(restartedRecords, withTicket, []);
+      try {
+        expect(restarted.googleMcpUsage?.report(SERVER_URL).units === 0, "A new host started with use.");
+        expireAccessToken(restartedRecords);
+        expect((await runCauseEffect(restarted.accessToken(SERVER_URL))) !== null, "No token after the refresh.");
+        const units = restarted.googleMcpUsage?.report(SERVER_URL).units;
+        expect(units === 21, `units after the restart: ${units}`);
+        return `limit ${usage.dailyUnits}; 21 units sent with a refresh; a new host has 21 after its first refresh`;
+      } finally {
+        await runCauseEffect(restarted.close());
+      }
+    });
+
+    await check("A plan limit in the host ticket becomes the host's limit", async () => {
+      const planned = new Map(records);
+      const host: GoogleHost = {
+        prepare: () => Effect.void,
+        ticket: async () => ({ ticket: await hostTicket(5_000), signalUrl }),
+      };
+      const oauthOnPlan = oauthWith(planned, host, []);
+      try {
+        expireAccessToken(planned);
+        expect((await runCauseEffect(oauthOnPlan.accessToken(SERVER_URL))) !== null, "No token after the refresh.");
+        const limit = oauthOnPlan.googleMcpUsage?.dailyUnits;
+        expect(limit === 5_000, `limit: ${limit}`);
+        return "the ticket said 5000 and the host limit is 5000";
+      } finally {
+        await runCauseEffect(oauthOnPlan.close());
+      }
+    });
+
+    await check(
+      "Signal refuses a token when use grows past the limit of the ticket, from April 2027 only",
+      async () => {
+        const calls = googleCalls.length;
+        const day = googleMcpDay(new Date());
+        const charged = googleAppsTierChanged(day.slice(0, 7));
+        const post = async (account: string, limit: number, units: number) =>
+          fetch(`http://127.0.0.1:${signalPort}${GOOGLE_OAUTH_TOKEN_PATH}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${await hostTicket(limit)}` },
+            body: JSON.stringify({
+              grant: "refresh_token",
+              clientId: CLIENT_ID,
+              refreshToken: REFRESH_TOKEN,
+              usage: { account, day, units },
+            }),
+          });
+        const grows = "0123456789abcdef0123456789abcdef";
+        const atLimit = await post(grows, 20, 20);
+        expect(atLimit.status === 200, `status at the limit: ${atLimit.status}`);
+        const over = await post(grows, 20, 21);
+        const overCode = over.ok ? null : (await over.json()).code;
+        expect(
+          charged ? over.status === 429 && overCode === "daily_limit" : over.status === 200,
+          `over the limit on ${day}: ${over.status} ${overCode}`,
+        );
+        expect(over.headers.get(GOOGLE_MCP_DAILY_UNITS_HEADER) === "20", "No limit header.");
+        expect(over.headers.get(GOOGLE_MCP_UNITS_TODAY_HEADER) === "21", "No units header.");
+        const same = await post(grows, 20, 21);
+        expect(same.status === 200, `the same count again: ${same.status}`);
+        const lowered = "fedcba9876543210fedcba9876543210";
+        const before = await post(lowered, 5_000, 400);
+        const after = await post(lowered, 20, 400);
+        expect(before.status === 200 && after.status === 200, `lowered limit: ${before.status}, ${after.status}`);
+        expect(after.headers.get(GOOGLE_MCP_DAILY_UNITS_HEADER) === "20", "The lowered limit was not sent.");
+        const reached = charged ? 4 : 5;
+        expect(
+          googleCalls.length === calls + reached,
+          `Google got ${googleCalls.length - calls} requests, not ${reached}.`,
+        );
+        return `on ${day}: 20 of 20 passed; 21 of 20 got ${over.status}${overCode ? ` ${overCode}` : ""} with both headers; 21 again passed; 400 units passed after the limit went from 5000 to 20, with limit 20 in the answer`;
+      },
+    );
+
+    await check("Signal refuses a use report with an address or an extra key", async () => {
+      const calls = googleCalls.length;
+      const day = googleMcpDay(new Date());
+      const statuses: number[] = [];
+      for (const usage of [
+        { account: "someone@gmail.com", day, units: 1 },
+        { account: "0123456789abcdef0123456789abcdef", day, units: 1, email: "someone@gmail.com" },
+        { account: "0123456789abcdef0123456789abcdef", day, units: -1 },
+      ]) {
+        const answer = await fetch(`http://127.0.0.1:${signalPort}${GOOGLE_OAUTH_TOKEN_PATH}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${await hostTicket()}` },
+          body: JSON.stringify({ grant: "refresh_token", clientId: CLIENT_ID, refreshToken: REFRESH_TOKEN, usage }),
+        });
+        statuses.push(answer.status);
+      }
+      expect(
+        statuses.every((status) => status === 400),
+        `statuses: ${statuses.join(", ")}`,
+      );
+      expect(googleCalls.length === calls, "Google got a request.");
+      return "400 for an address, an extra key and a negative count; Google got no request";
+    });
+
+    await check(
+      "Signal refuses a token when the month count is past the free calls and the paid calls of the receipt, from April 2027 on its own clock",
+      async () => {
+        const calls = googleCalls.length;
+        const month = googleAppsMonth(new Date());
+        const charged = googleAppsTierChanged(month);
+        const refusal = charged ? "429 monthly_limit" : "200";
+        const post = async (apps: unknown) =>
+          fetch(`http://127.0.0.1:${signalPort}${GOOGLE_OAUTH_TOKEN_PATH}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${await hostTicket()}` },
+            body: JSON.stringify({ grant: "refresh_token", clientId: CLIENT_ID, refreshToken: REFRESH_TOKEN, apps }),
+          });
+        const outcome = async (apps: unknown) => {
+          const answer = await post(apps);
+          const body = answer.ok ? null : await answer.json();
+          return `${answer.status}${body ? ` ${body.code}` : ""}`;
+        };
+        const paidTwo = await appsReceipt({ paid: 2 });
+        const results = {
+          earlierMonth: await outcome({ month: "2027-03", calls: 100_000 }),
+          free: await outcome({ month, calls: 5000 }),
+          overFree: await outcome({ month, calls: 5001 }),
+          paid: await outcome({ month, calls: 5100, receipt: paidTwo }),
+          overPaid: await outcome({ month, calls: 5101, receipt: paidTwo }),
+          otherHost: await outcome({ month, calls: 5100, receipt: await appsReceipt({ hid: "host-other", paid: 2 }) }),
+          otherMonth: await outcome({ month, calls: 5100, receipt: await appsReceipt({ month: "2020-01", paid: 2 }) }),
+          ticketAudience: await outcome({
+            month,
+            calls: 5100,
+            receipt: await appsReceipt({ paid: 2 }, { audience: REMOTE_TICKET_AUDIENCE }),
+          }),
+          expired: await outcome({ month, calls: 5100, receipt: await appsReceipt({ paid: 2 }, { expiresIn: -60 }) }),
+          badMonth: await outcome({ month: "2026-13", calls: 1 }),
+          extraKey: await outcome({ month, calls: 1, account: "someone@gmail.com" }),
+        };
+        const expected = {
+          earlierMonth: refusal,
+          free: "200",
+          overFree: refusal,
+          paid: "200",
+          overPaid: refusal,
+          otherHost: refusal,
+          otherMonth: refusal,
+          ticketAudience: refusal,
+          expired: refusal,
+          badMonth: "400 invalid_request",
+          extraKey: "400 invalid_request",
+        };
+        expect(JSON.stringify(results) === JSON.stringify(expected), `results: ${JSON.stringify(results)}`);
+        const reached = Object.values(expected).filter((answer) => answer === "200").length;
+        expect(
+          googleCalls.length === calls + reached,
+          `Google got ${googleCalls.length - calls} requests, not ${reached}.`,
+        );
+        return `${month}: ${JSON.stringify(results)}`;
+      },
+    );
+
+    await check("The host sends the month count and the receipt, and a refusal gets the monthly sentence", async () => {
+      const month = googleAppsMonth(new Date());
+      const charged = googleAppsTierChanged(month);
+      const refresh = async (report: ReturnType<GoogleAppsMeter["report"]>) => {
+        const pages: string[] = [];
+        const metered = oauthWith(new Map(), withTicket, pages);
+        try {
+          metered.googleMcpUsage?.useAppsMeter(appsMeter(report));
+          const { attempt, page } = await openPage(metered, pages);
+          expect(metered.receiveAuthorizationCode(page.searchParams.get("state") ?? "", CODE), "No sign-in waited.");
+          return await runCauseEffect(attempt.complete()).then(
+            () => "token",
+            (error: unknown) => (error instanceof Error ? error.message : String(error)),
+          );
+        } finally {
+          await runCauseEffect(metered.close());
+        }
+      };
+      const calls = googleCalls.length;
+      const paid = await refresh({ month, calls: 5050, receipt: await appsReceipt({ paid: 1 }) });
+      expect(paid === "token", `with a receipt: ${paid}`);
+      expect(googleCalls.length === calls + 1, "Google got no code exchange with a receipt.");
+      const refused = await refresh({ month, calls: 5001 });
+      expect(
+        charged ? refused.includes(sourceText("error.backend.googleAppsMonthlyLimit")) : refused === "token",
+        `over the free calls in ${month}: ${refused}`,
+      );
+      expect(
+        googleCalls.length === calls + (charged ? 1 : 2),
+        "Google got a code exchange over the free calls, or none in a free month.",
+      );
+      return `${month}: 5050 calls with 1 paid credit: ${paid}; 5001 calls with no receipt: ${refused}`;
+    });
+
+    await check("A Signal that does not know the use report still gives tokens", async () => {
+      const bodies: string[] = [];
+      const old = await startOldSignal(oldSignalPort, bodies);
+      const host: GoogleHost = {
+        prepare: () => Effect.void,
+        ticket: async () => ({ ticket: await hostTicket(), signalUrl: `ws://127.0.0.1:${oldSignalPort}/v1/signal` }),
+      };
+      const oldRecords = new Map(records);
+      const oauthOnOld = oauthWith(oldRecords, host, []);
+      try {
+        expireAccessToken(oldRecords);
+        expect((await runCauseEffect(oauthOnOld.accessToken(SERVER_URL))) !== null, "No token after the refresh.");
+        expect(bodies.length === 2, `requests: ${bodies.length}`);
+        expect(bodies[0]?.includes('"usage"') === true && bodies[1]?.includes('"usage"') === false, "Bad order.");
+        expect(bodies[1]?.includes('"apps"') === false, "The retry still sent the month count.");
+        return "the first request with use got 400 invalid_request; the second without it got a token";
+      } finally {
+        await runCauseEffect(oauthOnOld.close());
+        old.close();
+      }
     });
 
     await check("Removing the sign-in app keeps a sign-in that uses the OpenBot app", async () => {
@@ -315,17 +605,58 @@ try {
     }
   });
 
-  await check("A host with no OpenBot account does not get the OpenBot app", async () => {
+  await check("A host with no OpenBot account gets the account sentence before any page opens", async () => {
     const pages: string[] = [];
-    const oauth = oauthWith(new Map(), { available: () => false, ticket: async () => null }, pages);
+    const needsAccount = sourceText("error.backend.googleSignInNeedsAccount");
+    const oauth = oauthWith(
+      new Map(),
+      {
+        prepare: () => Effect.fail(new Error(needsAccount)),
+        ticket: async () => null,
+      },
+      pages,
+    );
     try {
       const attempt = oauth.signIn(SERVER_URL);
       expect(attempt !== null, "No sign-in.");
-      await runCauseEffect(attempt.begin()).catch(() => false);
+      const failure = await runCauseEffect(attempt.begin()).then(
+        () => null,
+        (error: unknown) => (error instanceof Error ? error.message : String(error)),
+      );
       attempt.abandon();
-      const named = pages.some((page) => new URL(page).searchParams.get("client_id") === CLIENT_ID);
-      expect(!named, "A page opened for the OpenBot app.");
-      return `${pages.length} pages opened, none for the OpenBot app`;
+      expect(failure?.includes(needsAccount) === true, `error: ${failure}`);
+      expect(!attempt.registrationUnsupported(), "The sign-in fell back to app registration.");
+      expect(pages.length === 0, `${pages.length} pages opened.`);
+      return failure;
+    } finally {
+      await runCauseEffect(oauth.close());
+    }
+  });
+
+  await check("A host that is set up during the sign-in opens Google's page after the setup", async () => {
+    const pages: string[] = [];
+    let setUp = false;
+    const oauth = oauthWith(
+      new Map(),
+      {
+        prepare: () =>
+          Effect.promise(() => Promise.resolve()).pipe(
+            Effect.tap(() =>
+              Effect.sync(() => {
+                setUp = true;
+              }),
+            ),
+          ),
+        ticket: async () => (setUp ? { ticket: await hostTicket(), signalUrl } : null),
+      },
+      pages,
+    );
+    try {
+      const { attempt, page } = await openPage(oauth, pages);
+      attempt.abandon();
+      expect(setUp, "The page opened before the host was set up.");
+      expect(page.searchParams.get("client_id") === CLIENT_ID, "The page does not name the OpenBot app.");
+      return "the setup ran, then the OpenBot app page opened";
     } finally {
       await runCauseEffect(oauth.close());
     }
@@ -370,7 +701,7 @@ try {
   await check("A host with no ticket gets the account sentence", async () => {
     const pages: string[] = [];
     const calls = googleCalls.length;
-    const none = oauthWith(new Map(), { available: () => true, ticket: async () => null }, pages);
+    const none = oauthWith(new Map(), { prepare: () => Effect.void, ticket: async () => null }, pages);
     try {
       const { attempt, page } = await openPage(none, pages);
       expect(none.receiveAuthorizationCode(page.searchParams.get("state") ?? "", CODE), "No sign-in waited.");

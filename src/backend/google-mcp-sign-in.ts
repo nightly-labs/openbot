@@ -1,5 +1,9 @@
 import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
+import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { GOOGLE_TOKEN_ENDPOINT, type GoogleOAuthTokenRequest } from "@openbot/contracts/signal-protocol/google-oauth";
+import { sourceText } from "@openbot/i18n/source";
+import type { Effect } from "effect";
+import type { GoogleMcpUsage } from "./google-mcp-usage";
 
 const GOOGLE_SCOPE = "https://www.googleapis.com/auth/";
 
@@ -36,14 +40,20 @@ export type GoogleTokenBroker = (request: GoogleOAuthTokenRequest, signal: Abort
 export interface GoogleSignIn {
   clientId: string;
   broker: GoogleTokenBroker;
-  available: () => boolean;
+  prepare: () => Effect.Effect<void, Error>;
+  usage: GoogleMcpUsage;
 }
 
 export function isGoogleSignInApp(resource: string, app: { clientSecret?: string | undefined }): boolean {
   return Object.hasOwn(GOOGLE_MCP_SCOPES, resource) && app.clientSecret === undefined;
 }
 
-export function withGoogleTokenBroker(fetch: FetchLike, google: GoogleSignIn, signal: AbortSignal): FetchLike {
+export function withGoogleTokenBroker(
+  fetch: FetchLike,
+  google: GoogleSignIn,
+  signal: AbortSignal,
+  server: { account: string; resource: string },
+): FetchLike {
   return async (input, init) => {
     const url = input instanceof URL ? input.href : String(input);
     if (init?.method !== "POST" || url !== GOOGLE_TOKEN_ENDPOINT || !(init.body instanceof URLSearchParams))
@@ -52,8 +62,37 @@ export function withGoogleTokenBroker(fetch: FetchLike, google: GoogleSignIn, si
     if (form.get("client_id") !== google.clientId) return fetch(input, init);
     const request = tokenRequest(form, google.clientId);
     if (!request) return fetch(input, init);
-    return google.broker(request, init.signal ?? signal);
+    return brokerToken(google, request, server, init.signal ?? signal);
   };
+}
+
+async function brokerToken(
+  google: GoogleSignIn,
+  request: GoogleOAuthTokenRequest,
+  { account, resource }: { account: string; resource: string },
+  signal: AbortSignal,
+): Promise<Response> {
+  const usage = google.usage.report(account);
+  const apps = google.usage.appsReport(resource);
+  let response = await google.broker({ ...request, usage, ...(apps ? { apps } : {}) }, signal);
+  let refusal = await brokerRefusal(response);
+  if (refusal === "invalid_request") {
+    response = await google.broker(request, signal);
+    refusal = await brokerRefusal(response);
+  }
+  google.usage.sync(account, usage.day, response.headers);
+  if (refusal === "monthly_limit") throw new Error(sourceText("error.backend.googleAppsMonthlyLimit"));
+  if (refusal !== null) throw new Error(sourceText("error.backend.googleSignInUnavailable"));
+  return response;
+}
+
+async function brokerRefusal(response: Response): Promise<string | null> {
+  if (response.ok) return null;
+  const body = await response
+    .clone()
+    .json()
+    .catch(() => null);
+  return isDynamicRecord(body) && body.error === "openbot_broker" && isString(body.code) ? body.code : null;
 }
 
 function tokenRequest(form: URLSearchParams, clientId: string): GoogleOAuthTokenRequest | null {

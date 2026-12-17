@@ -1,7 +1,6 @@
 import { router } from "expo-router";
 import { useIsFocused } from "expo-router/react-navigation";
 import { Button, Typography } from "heroui-native";
-import Star from "lucide-react-native/icons/star";
 import { useCallback, useEffect, useState } from "react";
 import { BackHandler, Pressable, ScrollView, View } from "react-native";
 import Animated, {
@@ -14,7 +13,6 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
-
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { SIGN_IN_CONTROL_HEIGHT, useSignInColors } from "@/features/auth/components/sign-in-colors";
 import { finishRatingAsk, openStoreReview, openXPost } from "@/features/rating-ask/model/rating-ask";
@@ -31,6 +29,7 @@ import { isIOS } from "@/shared/lib/platform";
 import { SPLASH_EASE_OUT } from "@/shared/lib/splash-motion";
 import { useText } from "@/shared/lib/text";
 import { useAppActive } from "@/shared/lib/use-app-active";
+import { Star } from "@/shared/ui/icons";
 
 type Rating = 1 | 2 | 3 | 4 | 5;
 const STARS: readonly Rating[] = [1, 2, 3, 4, 5];

@@ -1,4 +1,5 @@
 import type {
+  AgentEmailSendSettings,
   AgentNotificationLevelsSnapshot,
   AgentSessionSettings,
   AskSideQuestionInput,
@@ -12,6 +13,7 @@ import type {
   SaveSkillSuggestionResult,
   SetAgentSessionSettingInput,
   TestRoutineInput,
+  UpdateAgentEmailSendInput,
   WithdrawFeedbackResult,
 } from "@openbot/contracts/ipc";
 import type { AgentMemorySourceApi } from "@openbot/ui/features/conversation/AgentMemorySource";
@@ -28,6 +30,7 @@ import type { AgentMemoriesApi } from "./memories-port";
 import type { EventRoutinesApi } from "./routine-webhooks-api";
 import type { AgentRoutinesApi, RoutineResultsCalls } from "./routines-port";
 import type { CodexLivePort } from "./stores/codex-live-conversation-store";
+import type { GeminiLivePort } from "./stores/gemini-live-conversation-store";
 
 export interface ConversationRuntime {
   agent: Pick<
@@ -97,6 +100,7 @@ export interface ConversationRuntime {
   sideQuestionThreads?: boolean | undefined;
   dictation?: boolean | undefined;
   liveVoice?: CodexLivePort | undefined;
+  geminiLive?: GeminiLivePort | undefined;
   skillCatalog?: SkillCatalogCalls | undefined;
   withdrawFeedback?: ((input: { agentId: string; messageId: string }) => Promise<WithdrawFeedbackResult>) | undefined;
   nearWallet?: NearWalletDesktopApi | undefined;
@@ -125,6 +129,7 @@ export interface ConversationRuntime {
         agentTemplates: AgentTemplatePublishCalls;
         eventRoutines?: EventRoutinesApi | undefined;
         memorySource?: AgentMemorySourceApi | undefined;
+        emailSend?: AgentEmailSendCalls | undefined;
         sessionSettings?:
           | {
               read(agentId: string): Promise<AgentSessionSettings>;
@@ -135,6 +140,12 @@ export interface ConversationRuntime {
           | undefined;
       }
     | undefined;
+}
+
+export interface AgentEmailSendCalls {
+  read(agentId: string): Promise<AgentEmailSendSettings>;
+  update(input: UpdateAgentEmailSendInput): Promise<AgentEmailSendSettings>;
+  subscribe(listener: () => void): () => void;
 }
 
 export interface AgentNotificationLevelCalls {

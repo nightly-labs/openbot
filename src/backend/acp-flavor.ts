@@ -10,10 +10,11 @@ import { agentProviderName } from "@openbot/contracts/agent-providers";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { type CauseCode, classifyFailure } from "@openbot/telemetry";
+import { NETWORK_FAILURE_TEXT } from "./acp-sign-in";
 import type { GeneratedMediaKind } from "./agent/image-generation";
 import { PLAN_APPROVE, PLAN_STOP, PLAN_UNANSWERED, planApprovalQuestion } from "./agent/plan-approval";
 import { isPlanLimitDiagnostic } from "./agent/provider-diagnostics";
-import { enableCursorMcpServers } from "./cursor-mcp-disabled";
+import { enableCursorMcpServers, trustCursorFolder } from "./cursor-mcp-disabled";
 import { grokMediaItem, grokMediaKind, grokMediaToolKind } from "./grok-media";
 import { grokMcpServerName } from "./mcp-provider-shapes";
 import { isRecord, type ThreadItem } from "./protocol";
@@ -133,9 +134,11 @@ export interface AcpFlavor {
   sessionFiles?(argv: readonly string[], sessionId: string): readonly string[];
   effortCategories?: readonly string[];
   promptMediaBase64Bytes?: number;
+  modelHearsAudio?(modelId: string): boolean;
   sessionProcesses?: true;
   modelsLoadWithSession?: true;
   sessionProcessesBefore?: string;
+  computerUseSessionProcesses?: true;
   sdkHarness?: {
     failedSession(stderrLine: string): string | undefined;
     answerIsFailure: RegExp;
@@ -159,6 +162,7 @@ export interface AcpFlavor {
   interruptToolsOnStop?: true;
   streamAnswerBeforePromptReturns?: true;
   thoughtsInsideAnswer?: true;
+  thoughtPartIds?: RegExp;
   leadingTaggedThoughts?: true;
   resumesAnswerAfterThought?: { report: RegExp };
   promptOpenForBackgroundTasks?: true;
@@ -195,19 +199,21 @@ export interface AcpFlavor {
   ownMcpServerNames?(cwd: string, argv: readonly string[]): readonly string[];
   mcpServerLimit?: number;
   enableMcpServers?(cwd: string, names: readonly string[]): void;
+  trustFolder?(cwd: string): void;
   mcpToolCallLimitMs?: number;
   mcpToolsFixedAtStart?: true;
   catalogAsMcpTools?: true;
   toolCallRunsHiddenMcpTools?: true;
   quietAnswerMarker?: true;
   openCodeExecute?: true;
-  contextCompaction?: "handoff";
+  contextCompaction?: "handoff" | "events";
   compactsItself?: true;
   reopenKeepsPrompts?: true;
   keepsFailedPrompts?: true;
   noiseChunk?: RegExp;
   signInLostChunk?: RegExp;
   signInUnusable?(error: RequestError): string | null;
+  startUnreachable?(error: RequestError): string | null;
   planUsedUpChunk?: RegExp;
   connectionLostChunk?: RegExp;
   emptyReplyChunk?: RegExp;
@@ -215,6 +221,7 @@ export interface AcpFlavor {
   mcpCallInputNamesServer?: true;
   bridgeToolsWithoutCard?: true;
   toolNameInTitle?: true;
+  serverToolTitle?: true;
   sessionMeta?: NewSessionRequest["_meta"];
   workspaceAsAdditionalDirectory?: true;
   loadInsteadOfResume?: { missing(response: LoadSessionResponse): boolean };
@@ -260,7 +267,12 @@ export const COPILOT_ACP_FLAVOR: AcpFlavor = {
   failureCause: (error) => (COPILOT_PLAN_USED_UP_TEXT.test(errorText(error)) ? "usage_limit" : null),
   signInUnusable: (error) =>
     COPILOT_ACCOUNT_REFUSED.test(errorText(error)) ? sourceText("error.provider.copilotAccountRefused") : null,
+  startUnreachable: (error) =>
+    (isRecord(error.data) && error.data.category === "connection") || NETWORK_FAILURE_TEXT.test(error.message)
+      ? sourceText("error.provider.serviceUnreachableTryAgain", { provider: agentProviderName("copilot") })
+      : null,
   compactsItself: true,
+  openToolStallMs: 30 * 60_000,
   clientMeta: { "github.com/copilot": { events: ["session.error", "session.info"] } },
   replyEvent: copilotReplyEvent,
 };
@@ -434,6 +446,8 @@ function hermesTurnFailure(error: unknown, detail: string, redact: (text: string
       : sourceText("error.provider.hermesTurnFailed");
   }
   if (hermesGatewayLost(error)) return sourceText("error.provider.hermesConnectionLost");
+  if (error instanceof RequestError && hermesModelUnresolved(error))
+    return sourceText("error.provider.hermesModelSwitchFailed");
   return hermesRefusal(error) ? sourceText("error.provider.hermesRefused") : detail;
 }
 
@@ -537,6 +551,7 @@ function hermesProviderReason(error: { data: DynamicRecord }, answer: string): s
 }
 
 function hermesFailureCause(error: unknown, answer: string): CauseCode | null {
+  if (error instanceof RequestError && hermesModelUnresolved(error)) return "not_found";
   if (!hermesAdmittedTurnFailed(error)) return null;
   const reason = error.data.failure_reason;
   const named = typeof reason === "string" ? HERMES_FAILURE_REASONS[reason] : undefined;
@@ -610,6 +625,8 @@ export const CURSOR_ACP_FLAVOR: AcpFlavor = {
   processWideModel: true,
   mcpServersLoadWithSession: true,
   enableMcpServers: enableCursorMcpServers,
+  trustFolder: trustCursorFolder,
+  serverToolTitle: true,
 };
 
 const KIMI_CODE_TOOL_CALL_TURN = /^\d+:/u;
@@ -833,6 +850,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     unsentTaskTurns: KIMI_TASK_TURNS,
     messagePerId: true,
   },
+  copilot: { ...CUSTOM_ACP_FLAVOR, openToolStallMs: 30 * 60_000 },
   devin: { ...CUSTOM_ACP_FLAVOR, compactsItself: true },
   "kiro-cli": { ...CUSTOM_ACP_FLAVOR, mcpToolCallLimitMs: 120_000, modelConfigId: "model" },
   opencode: { ...CUSTOM_ACP_FLAVOR, openCodeExecute: true },

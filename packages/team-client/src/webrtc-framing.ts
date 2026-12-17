@@ -1,5 +1,10 @@
 import { isString } from "@openbot/contracts/runtime-values";
 import {
+  deflateTeamFrame,
+  FRAME_DEFLATE_MIN_BYTES,
+  inflateTeamFrame,
+} from "@openbot/contracts/team-protocol/frame-deflate-v1";
+import {
   TEAM_PROTOCOL_V2_MAX_BINARY_FRAME_BYTES,
   TEAM_PROTOCOL_V2_MAX_JSON_FRAME_BYTES,
 } from "@openbot/contracts/team-protocol/v2";
@@ -8,6 +13,7 @@ const FRAME_MAGIC = 0x4f425732;
 const FRAME_HEADER_BYTES = 17;
 const FRAME_TYPE_TEXT = 1;
 const FRAME_TYPE_BINARY = 2;
+const FRAME_TYPE_DEFLATE_JSON = 3;
 const MAXIMUM_ASSEMBLIES = 16;
 const MAXIMUM_BUFFERED_BYTES = 8 * 1024 * 1024;
 const ASSEMBLY_EXPIRY_MILLISECONDS = 30_000;
@@ -20,21 +26,28 @@ interface Assembly {
   updatedAt: number;
 }
 
+export interface TeamWebRtcEncodeOptions {
+  readonly deflate?: boolean;
+}
+
 export function encodeTeamWebRtcPayload(
   data: string | ArrayBuffer,
   maximumMessageSize: number,
   messageId = crypto.getRandomValues(new Uint32Array(1))[0] ?? 0,
+  options: TeamWebRtcEncodeOptions = {},
 ): Array<string | ArrayBuffer> {
   const maximumFrameBytes = normalizedMaximumMessageSize(maximumMessageSize);
-  const bytes = isString(data) ? textEncoder.encode(data) : new Uint8Array(data);
-  if (isString(data) && bytes.byteLength <= maximumFrameBytes) return [data];
-  if (bytes.byteLength > TEAM_PROTOCOL_V2_MAX_JSON_FRAME_BYTES) {
+  const plain = isString(data) ? textEncoder.encode(data) : new Uint8Array(data);
+  if (plain.byteLength > TEAM_PROTOCOL_V2_MAX_JSON_FRAME_BYTES) {
     throw new Error("The WebRTC payload is larger than the protocol limit.");
   }
+  const compressed = isString(data) && options.deflate === true ? smallerDeflatedText(plain) : null;
+  if (isString(data) && !compressed && plain.byteLength <= maximumFrameBytes) return [data];
+  const bytes = compressed ?? plain;
   const maximumChunkBytes = maximumFrameBytes - FRAME_HEADER_BYTES;
   if (maximumChunkBytes <= 0) throw new Error("The negotiated WebRTC message size is too small.");
   const frames: Array<ArrayBuffer> = [];
-  const type = isString(data) ? FRAME_TYPE_TEXT : FRAME_TYPE_BINARY;
+  const type = compressed ? FRAME_TYPE_DEFLATE_JSON : isString(data) ? FRAME_TYPE_TEXT : FRAME_TYPE_BINARY;
   for (
     let offset = 0;
     offset < bytes.byteLength || (bytes.byteLength === 0 && offset === 0);
@@ -72,7 +85,7 @@ export class TeamWebRtcPayloadDecoder {
     const type = frame[16];
     const chunk = frame.subarray(FRAME_HEADER_BYTES);
     if (
-      (type !== FRAME_TYPE_TEXT && type !== FRAME_TYPE_BINARY) ||
+      (type !== FRAME_TYPE_TEXT && type !== FRAME_TYPE_BINARY && type !== FRAME_TYPE_DEFLATE_JSON) ||
       totalBytes > TEAM_PROTOCOL_V2_MAX_JSON_FRAME_BYTES ||
       offset > totalBytes ||
       offset + chunk.byteLength > totalBytes ||
@@ -107,6 +120,8 @@ export class TeamWebRtcPayloadDecoder {
     const result = assembly.bytes;
     this.#delete(messageId);
     if (type === FRAME_TYPE_TEXT) return new TextDecoder("utf-8", { fatal: true }).decode(result);
+    if (type === FRAME_TYPE_DEFLATE_JSON)
+      return new TextDecoder("utf-8", { fatal: true }).decode(inflateTeamFrame(result));
     return result.buffer;
   }
 
@@ -127,6 +142,12 @@ export class TeamWebRtcPayloadDecoder {
     this.#bufferedBytes -= assembly.bytes.byteLength;
     this.#assemblies.delete(messageId);
   }
+}
+
+function smallerDeflatedText(plain: Uint8Array): Uint8Array<ArrayBuffer> | null {
+  if (plain.byteLength < FRAME_DEFLATE_MIN_BYTES) return null;
+  const compressed = deflateTeamFrame(plain);
+  return compressed.byteLength + FRAME_HEADER_BYTES < plain.byteLength ? compressed : null;
 }
 
 function normalizedMaximumMessageSize(maximumMessageSize: number): number {

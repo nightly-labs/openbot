@@ -2,6 +2,7 @@ import { agentProviderName, isAgentProvider } from "../agent-providers";
 import { expandChatTagReferences } from "../chat-tag-references";
 import { type AgentEvent, isAgentEvent } from "../ipc-agent-events";
 import { isTeamRealtimeEvent, type TeamRealtimeEvent } from "../ipc-team-host";
+import { copyJsonValue, parseJsonValue } from "../json-value";
 import { isBoolean, isDynamicRecord, isNumber, isString } from "../runtime-values";
 import { withRuntimeSnapshotBackgroundWork } from "./agent-background-work-v1";
 import { withAgentErrorLink } from "./agent-error-link-v1";
@@ -25,7 +26,9 @@ import { withConversationMemoryChanges } from "./memory-changes-v1";
 import { eventHasPromptQuestions, withEventPromptMultiSelect } from "./prompt-multi-select-v1";
 import { withQueueEventHold } from "./queue-hold-v1";
 import { withQueueEventWelcome } from "./queue-welcome-v1";
+import { teamRoutePathname } from "./route-pathname";
 import { withConversationSubagents } from "./subagents-v1";
+import { withConversationTurnStarts } from "./turn-started-at-v1";
 import { withConversationUiBlocks } from "./ui-blocks-v1";
 import { withUsageEventGroups } from "./usage-groups-v1";
 import { withUsageEventReadFailedReason } from "./usage-read-failed-reason-v1";
@@ -48,13 +51,13 @@ export type TeamProtocolV8BaseCurrentEventDecodeResult =
 
 export function decodeTeamProtocolV8BaseCurrentEvent(value: unknown): TeamProtocolV8BaseCurrentEventDecodeResult {
   if (isDynamicRecord(value) && value.type === "turn-progress") {
-    const wireValue: TeamProtocolV8BaseJsonValue = JSON.parse(JSON.stringify(value));
+    const wireValue: TeamProtocolV8BaseJsonValue = copyJsonValue(value);
     const current = toCurrentAgentKeys(wireValue);
     return isAgentEvent(current) ? { kind: "known", event: current } : { kind: "invalid", type: value.type };
   }
   const decoded = decodeTeamProtocolV8BaseEvent(value);
   if (decoded.kind !== "known") return decoded;
-  const decodedValue: TeamProtocolV8BaseJsonValue = JSON.parse(JSON.stringify(decoded.event));
+  const decodedValue: TeamProtocolV8BaseJsonValue = copyJsonValue(decoded.event);
   let current: unknown;
   try {
     current = withEventPromptMultiSelect(
@@ -106,6 +109,7 @@ export function decodeTeamProtocolV8BaseCurrentEvent(value: unknown): TeamProtoc
         value,
         value,
         value,
+        value,
       ),
       value,
     );
@@ -137,6 +141,7 @@ export function encodeTeamProtocolV8BaseCurrentEvent(
     usageReadFailedReason?: boolean;
     agentPendingRuntime?: boolean;
     memoryChanges?: boolean;
+    turnStartedAt?: boolean;
     queueHold?: boolean;
     queueHoldSignIn?: boolean;
     queueWelcome?: boolean;
@@ -148,9 +153,9 @@ export function encodeTeamProtocolV8BaseCurrentEvent(
   if (event.type === "turn-progress") {
     const { retry, ...progress } = event;
     const sent = options.turnRetry === true && retry !== undefined ? { ...progress, retry } : progress;
-    return JSON.stringify(toWireAgentKeys(JSON.parse(JSON.stringify(sent))));
+    return JSON.stringify(toWireAgentKeys(copyJsonValue(sent)));
   }
-  const eventValue: TeamProtocolV8BaseJsonValue = JSON.parse(JSON.stringify(event));
+  const eventValue: TeamProtocolV8BaseJsonValue = copyJsonValue(event);
   const currentValue =
     isDynamicRecord(eventValue) && event.type === "status" && eventValue.status !== undefined
       ? { ...eventValue, status: withProviderDisplayNames(eventValue.status) }
@@ -195,12 +200,13 @@ export function encodeTeamProtocolV8BaseCurrentEvent(
   )
     return encoded;
   const withPlans = withEventConversationPlans(
-    JSON.parse(encoded),
+    parseJsonValue(encoded),
     wireValue,
     options.uiBlocks ? currentValue : null,
     options.subagents ? currentValue : null,
     options.videoGeneration ? currentValue : null,
     options.memoryChanges ? currentValue : null,
+    options.turnStartedAt ? currentValue : null,
   );
   const withMultiSelect = promptMultiSelect ? withEventPromptMultiSelect(withPlans, currentValue) : withPlans;
   const withContext = contextUsage
@@ -237,6 +243,7 @@ function withEventConversationPlans(
   subagentSource: unknown,
   videoSource: unknown,
   memorySource: unknown,
+  turnStartSource: unknown,
 ): TeamProtocolV8BaseJsonValue {
   if (projected === null || Array.isArray(projected) || typeof projected !== "object") return projected;
   if (!isDynamicRecord(source)) return projected;
@@ -253,9 +260,12 @@ function withEventConversationPlans(
   const withVideo = isDynamicRecord(videoSource)
     ? withConversationVideoGeneration(withSubagents, videoSource[key])
     : withSubagents;
+  const withMemory = isDynamicRecord(memorySource)
+    ? withConversationMemoryChanges(withVideo, memorySource[key])
+    : withVideo;
   return {
     ...projected,
-    [key]: isDynamicRecord(memorySource) ? withConversationMemoryChanges(withVideo, memorySource[key]) : withVideo,
+    [key]: isDynamicRecord(turnStartSource) ? withConversationTurnStarts(withMemory, turnStartSource[key]) : withMemory,
   };
 }
 
@@ -265,7 +275,7 @@ export function encodeTeamProtocolV8BaseCurrentHttpRequest(
   value: unknown,
   options: { preserveSemanticTags?: boolean } = {},
 ): string {
-  const currentValue: TeamProtocolV8BaseJsonValue = JSON.parse(JSON.stringify(value));
+  const currentValue: TeamProtocolV8BaseJsonValue = copyJsonValue(value);
   const wireValue = toWireAgentKeysForRequestPath(path, currentValue);
   const downconvertedValue = options.preserveSemanticTags ? wireValue : downconvertCurrentTags(wireValue);
   return JSON.stringify(decodeTeamProtocolV8BaseHttpRequest(method, path, downconvertedValue));
@@ -289,7 +299,7 @@ export function encodeTeamProtocolV8BaseCurrentHttpResponse(
   value: unknown,
   options: { preserveSemanticTags?: boolean } = {},
 ): string {
-  const responseValue: TeamProtocolV8BaseJsonValue = JSON.parse(JSON.stringify(value));
+  const responseValue: TeamProtocolV8BaseJsonValue = copyJsonValue(value);
   const currentValue =
     status < 400 && isAgentStatusRoute(method, path) ? withProviderDisplayNames(responseValue) : responseValue;
   const wireValue = toWireAgentKeysForRequestPath(path, currentValue);
@@ -316,7 +326,7 @@ export function decodeTeamProtocolV8BaseCurrentHttpResponse(
   value: unknown,
 ): TeamProtocolV8BaseJsonValue {
   if (status < 400 && isInstalledSkillsRoute(method, path)) {
-    const wireValue: TeamProtocolV8BaseJsonValue = JSON.parse(JSON.stringify(value));
+    const wireValue: TeamProtocolV8BaseJsonValue = copyJsonValue(value);
     return toCurrentAgentKeysForResponsePath(path, structuredClone(wireValue));
   }
   return toCurrentAgentKeysForResponsePath(
@@ -326,7 +336,7 @@ export function decodeTeamProtocolV8BaseCurrentHttpResponse(
 }
 
 function isAgentStatusRoute(method: string, path: string): boolean {
-  return method === "GET" && new URL(path, "http://openbot.invalid").pathname === "/v1/agents/status";
+  return method === "GET" && teamRoutePathname(path) === "/v1/agents/status";
 }
 
 function withProviderDisplayNames(status: TeamProtocolV8BaseJsonValue): TeamProtocolV8BaseJsonValue {
@@ -342,7 +352,7 @@ function withProviderDisplayNames(status: TeamProtocolV8BaseJsonValue): TeamProt
 }
 
 function isInstalledSkillsRoute(method: string, path: string): boolean {
-  return method === "GET" && /^\/v1\/agents\/[^/]+\/skills$/u.test(new URL(path, "http://openbot.invalid").pathname);
+  return method === "GET" && /^\/v1\/agents\/[^/]+\/skills$/u.test(teamRoutePathname(path));
 }
 
 function toWireAgentKeysForRequestPath(path: string, value: TeamProtocolV8BaseJsonValue): TeamProtocolV8BaseJsonValue {

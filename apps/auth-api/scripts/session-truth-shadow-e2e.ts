@@ -31,6 +31,7 @@ const down = new Set();
 let failChanges = false;
 let depth = 0;
 let patched = false;
+let rawAll = null;
 const directFetch = globalThis.fetch;
 globalThis.fetch = (input, init) => {
   const url = new URL(input instanceof Request ? input.url : String(input));
@@ -106,6 +107,7 @@ function patch(env) {
     statements.set(bound, statements.get(this));
     return bound;
   };
+  rawAll = statementProto.all;
   for (const method of ["first", "all", "run", "raw"]) {
     statementProto[method] = guarded(statementProto[method], (self) => countStatement(self));
   }
@@ -271,6 +273,15 @@ export default {
       counts = emptyCounts();
       return Response.json(result);
     }
+    if (url.pathname === "${PROBE_PREFIX}/sql") {
+      const { sql } = await request.json();
+      try {
+        const { results } = await rawAll.call(env.DB.prepare(sql));
+        return Response.json([{ results }]);
+      } catch (error) {
+        return new Response(String(error?.stack ?? error), { status: 500 });
+      }
+    }
     if (url.pathname === "${PROBE_PREFIX}/changes") {
       const body = await request.json();
       await breakChanges(body.on);
@@ -295,16 +306,21 @@ export default {
       const cron = url.searchParams.get("cron") ?? "";
       const time = Number(url.searchParams.get("time") ?? Date.now());
       const waits = [];
-      await worker.scheduled(
-        { cron, scheduledTime: time, noRetry() {} },
-        env,
-        { waitUntil: (promise) => waits.push(track(promise)), passThroughOnException() {}, props: ctx.props },
-      );
+      try {
+        await worker.scheduled(
+          { cron, scheduledTime: time, noRetry() {} },
+          env,
+          { waitUntil: (promise) => waits.push(track(promise)), passThroughOnException() {}, props: ctx.props },
+        );
+      } catch (error) {
+        return new Response(String(error?.stack ?? error), { status: 500 });
+      }
       await Promise.allSettled(waits);
       await settle();
       return new Response(null, { status: 204 });
     }
-    return worker.fetch(request, env, ctx);
+    const continent = request.headers.get("x-probe-continent") ?? "EU";
+    return worker.fetch(new Request(request, { cf: { ...(request.cf ?? {}), continent } }), env, ctx);
   },
 };
 `;
@@ -434,6 +450,9 @@ async function testVars(): Promise<Record<string, string>> {
     REMOTE_AUTH_WEBHOOK_URLS: "",
     SESSION_TRUTH_COMPARE_SAMPLE: "1",
     SESSION_TRUTH_SWEEP_USERS: "1",
+    SESSION_TRUTH_FAR_READ_WAIT_MS: "3000",
+    SIGNIN_D1_MODE: "off",
+    SIGNIN_D1_MAIN_READS: "on",
   };
 }
 
@@ -521,34 +540,24 @@ async function stopWorker(worker: Worker): Promise<void> {
 }
 
 async function d1(worker: Worker, sql: string): Promise<readonly Record<string, Json>[]> {
-  const output = await run(
-    "bunx",
-    [
-      "wrangler",
-      "d1",
-      "execute",
-      "DB",
-      "--local",
-      "--persist-to",
-      worker.state,
-      "--config",
-      worker.config,
-      "--json",
-      "--command",
-      sql,
-    ],
-    worker.app,
-  );
-  return decodeRows(output.slice(output.indexOf("["))).flatMap((entry) => entry.results);
+  const response = await fetch(`${worker.origin}${PROBE_PREFIX}/sql`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sql }),
+  });
+  const text = await response.text();
+  if (!response.ok) throw new Error(`SQL through the probe failed with ${response.status}: ${text.slice(0, 4_000)}`);
+  return decodeRows(text).flatMap((entry) => entry.results);
 }
 
 async function request(
   worker: Worker,
   path: string,
-  init: { method?: string; token?: string; json?: Json } = {},
+  init: { method?: string; token?: string; json?: Json; continent?: string } = {},
 ): Promise<{ status: number; body: Json }> {
   const headers = new Headers();
   if (init.token) headers.set("Authorization", `Bearer ${init.token}`);
+  if (init.continent) headers.set("x-probe-continent", init.continent);
   if (init.json !== undefined) headers.set("Content-Type", "application/json");
   const response = await fetch(`${worker.origin}${path}`, {
     method: init.method ?? "GET",
@@ -595,11 +604,14 @@ async function scheduled(worker: Worker, cron: string, time = Date.now()): Promi
   const response = await fetch(
     `${worker.origin}${PROBE_PREFIX}/scheduled?cron=${encodeURIComponent(cron)}&time=${time}`,
   );
-  if (response.status !== 204) throw new Error(`The scheduled run failed: ${response.status}`);
+  if (response.status !== 204) {
+    throw new Error(`The scheduled run failed: ${response.status} ${(await response.text()).slice(0, 2000)}`);
+  }
 }
 
 async function startEmail(worker: Worker, email: string) {
-  await d1(worker, "UPDATE email_login_challenges SET created_at = created_at - 120000; DELETE FROM auth_rate_limits");
+  await d1(worker, "UPDATE email_login_challenges SET created_at = created_at - 120000");
+  await d1(worker, "DELETE FROM auth_rate_limits");
   const response = await request(worker, "/v1/auth/email/start", { method: "POST", json: { email } });
   if (response.status !== 200) throw new Error(`The email sign-in did not start: ${JSON.stringify(response)}`);
   return decodeEmailStarted(response.body);
@@ -1333,6 +1345,43 @@ async function phaseRead(worker: Worker, users: Users) {
     { status: slow.value.status, ms: slowMs, counters: afterSlow },
   );
 
+  const cNear = await accessToken(worker, (await signIn(worker, "truth-c@example.test")).token);
+  const cFar = await accessToken(worker, (await signIn(worker, "truth-c@example.test")).token);
+  await scheduled(worker, MINUTE_CRON);
+  const beforeRegions = await flushedCounters(worker);
+  await objectState(worker, c.userId, { op: "delay", ms: 600 });
+  const near = await request(worker, "/v1/me", { token: cNear, continent: "EU" });
+  const afterNear = await flushedCounters(worker);
+  const far = await request(worker, "/v1/me", { token: cFar, continent: "SA" });
+  await objectState(worker, c.userId, { op: "delay", ms: 0 });
+  const afterFar = await flushedCounters(worker);
+  const step = (from: Record<string, number>, to: Record<string, number>, kind: string) =>
+    (to[kind] ?? 0) - (from[kind] ?? 0);
+  check(
+    "read: a read from South America waits longer for the object, which cannot run there",
+    near.status === 200 &&
+      far.status === 200 &&
+      step(beforeRegions, afterNear, "read.slow") >= 1 &&
+      step(beforeRegions, afterNear, "read.far") === 0 &&
+      step(afterNear, afterFar, "read.far") >= 1 &&
+      step(afterNear, afterFar, "read.slow") === 0 &&
+      step(afterNear, afterFar, "read.slow.far") === 0 &&
+      step(afterNear, afterFar, "read.valid") >= 1,
+    { near: near.status, far: far.status, beforeRegions, afterNear, afterFar },
+  );
+  const farReadMs = Object.keys(afterFar)
+    .filter((kind) => kind.startsWith("read.ms.SA."))
+    .reduce((sum, kind) => sum + step(afterNear, afterFar, kind), 0);
+  check(
+    "read: the counters show the continent of each read, of each slow read and the time of each object answer",
+    step(beforeRegions, afterNear, "read.at.EU") >= 1 &&
+      step(beforeRegions, afterNear, "read.slow.at.EU") >= 1 &&
+      step(afterNear, afterFar, "read.at.SA") >= 1 &&
+      step(afterNear, afterFar, "read.slow.at.SA") === 0 &&
+      farReadMs >= 1,
+    { beforeRegions, afterNear, afterFar },
+  );
+
   const cThird = await signIn(worker, "truth-c@example.test");
   const cThirdId = await sessionIdOf(worker, cThird.token);
   await scheduled(worker, MINUTE_CRON);
@@ -1525,6 +1574,7 @@ async function phaseObject(start: (stage: Stage, keepCache?: boolean) => Promise
   );
 
   const pAccess = await accessToken(worker, users.p.token);
+  await rename(worker, users.p.token, "Truth P");
   await objectState(worker, users.p.userId, { op: "inject", query: "DELETE FROM truth_profile", values: [] });
   const pRepaired = await request(worker, "/v1/me", { token: pAccess });
   const pState = await objectState(worker, users.p.userId);
@@ -1570,6 +1620,7 @@ async function phaseObject(start: (stage: Stage, keepCache?: boolean) => Promise
   await breakChangeList(outage, true);
   await objectState(outage, d.userId, { op: "down", on: true });
   const cachedAnswer = await request(outage, "/v1/me", { token: d.token });
+  const d3Aged = await ageCachedAnswer(outage, `session:${await sessionIdOf(outage, d3.token)}`, 61_000);
   const uncached = await request(outage, "/v1/me", { token: d3Access });
   const watchDown = await watchTicket(outage, dWatch, dKey);
   const aged = await ageCachedAnswer(outage, `token:${dHash}`, 61_000);
@@ -1581,8 +1632,9 @@ async function phaseObject(start: (stage: Stage, keepCache?: boolean) => Promise
   );
   check(
     "object down: with no cached answer, or one older than 60 s, the read gets a retryable 503, never a 401",
-    busy(uncached) && busy(watchDown) && aged && busy(agedAnswer),
+    d3Aged && busy(uncached) && busy(watchDown) && aged && busy(agedAnswer),
     {
+      d3Aged,
       uncached: { status: uncached.status, body: uncached.body },
       watch: { status: watchDown.status, body: watchDown.body },
       aged,
@@ -1658,11 +1710,14 @@ async function main() {
     if (!keepCache) await rm(join(state, "v3", "cache"), { recursive: true, force: true });
     const config = await prepareConfig(app, directory, mode, vars);
     if (!migrated) {
-      await run(
-        "bunx",
-        ["wrangler", "d1", "migrations", "apply", "DB", "--local", "--persist-to", state, "--config", config],
-        app,
-      );
+      const databases: { binding: string }[] = JSON.parse(await readFile(config, "utf8")).d1_databases;
+      for (const { binding } of databases) {
+        await run(
+          "bunx",
+          ["wrangler", "d1", "migrations", "apply", binding, "--local", "--persist-to", state, "--config", config],
+          app,
+        );
+      }
       migrated = true;
     }
     current = await startWorker(app, config, state, mode);

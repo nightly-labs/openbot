@@ -199,6 +199,8 @@ export const messages = defineMessages("error.remote", {
   "error.remote.signalClosed": "The connection to Signal closed before the host answered.",
   "error.remote.relayUnavailable": "Signal sent no relay servers for this connection. Try again later.",
   "error.remote.iceFailed": "A direct connection to the host could not be made. A firewall, VPN or proxy can block it.",
+  "error.remote.hostPrivateNetwork":
+    "The host offered only private network addresses (Tailscale or the same Wi-Fi), and this device cannot reach them. Connect this device to that network. If the host uses Private network, on the host set Mobile Connect > How devices connect to Through OpenBot.",
   "error.remote.iceDisconnected": "The direct connection to the host was lost.",
   "error.remote.webrtcBlocked":
     "This device blocks the connection that OpenBot needs. If Lockdown Mode is on, turn it off for OpenBot in Settings > Privacy & Security > Lockdown Mode.",
@@ -231,6 +233,14 @@ export const messages = defineMessages("error.remote", {
   "error.remote.serverNotLoaded": "OpenBot could not load the server. Try again.",
   "error.remote.localServerNotStarted":
     "The server on this computer did not start. Try again. If it does not start, restart OpenBot on this computer.",
+  "error.remote.restoreConflict":
+    "Some server files are missing or have changed. OpenBot cannot restore the server safely.",
+  "error.remote.localServerShared":
+    "Another account uses this local workspace. OpenBot cannot delete it from this account.",
+  "error.remote.localServerCleanupPending":
+    "OpenBot could not move all server files. It will try again the next time it starts.",
+  "error.remote.localServerBusy":
+    "Wait for agents, workflows and file transfers on this computer to finish. Then try again.",
   "error.remote.localServerNotFound": "This server is not on this computer.",
   "error.remote.localServerAccountRemovalFailed":
     "The server is deleted on its computer, but the account still lists it. Delete it again to remove it from the account.",

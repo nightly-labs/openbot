@@ -458,7 +458,20 @@ function decodedText<T>(source: string, text: string, decode: (text: string) => 
   }
 }
 
+const D1_BUSY_TRIES = 5;
+
 async function d1(worker: Worker, sql: string): Promise<readonly Record<string, Json>[]> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await d1Once(worker, sql);
+    } catch (error) {
+      if (attempt >= D1_BUSY_TRIES || !String(error).includes("SQLITE_BUSY")) throw error;
+      await new Promise((done) => setTimeout(done, 100 * attempt));
+    }
+  }
+}
+
+async function d1Once(worker: Worker, sql: string): Promise<readonly Record<string, Json>[]> {
   const output = await run(
     "bunx",
     [
@@ -552,6 +565,21 @@ async function counters(worker: Worker): Promise<Record<string, number>> {
     ),
   );
   return Object.fromEntries(rows.map((row) => [row.kind, row.count]));
+}
+
+async function waitForCount(
+  worker: Worker,
+  before: Record<string, number>,
+  kind: string,
+): Promise<Record<string, number>> {
+  const deadline = Date.now() + STATE_WAIT_MS;
+  let added: Record<string, number> = {};
+  while ((added[kind] ?? 0) === 0 && Date.now() < deadline) {
+    await settle(worker);
+    await flushCounts(worker);
+    added = grown(before, await counters(worker));
+  }
+  return added;
 }
 
 function grown(before: Record<string, number>, after: Record<string, number>): Record<string, number> {
@@ -744,21 +772,83 @@ async function phaseCompare(worker: Worker, owner: Owner): Promise<number> {
   const differs = await measure(worker, "compare: read with a copy that differs", [owner.userId], async () =>
     credits(worker, owner.token),
   );
-  const direct = grown(atOnce, await counters(worker));
   const repaired = await waitForCopy(
     worker,
     owner.userId,
     (state) => state.copy !== null && truth !== null && state.copy.balance_tenths === truth,
   );
+  const direct = grown(atOnce, await counters(worker));
   check(
-    "compare: a copy that differs does not change the answer, counts the difference at once, and the sync repairs it",
+    "compare: a copy that differs does not change the answer, counts the difference with its direction and copy age after the recheck, and the sync repairs it",
     balanceOf(differs.value) === truth &&
       (direct["billing.compare.different"] ?? 0) >= 1 &&
       (direct["billing.diff.balance_tenths"] ?? 0) >= 1 &&
+      (direct["billing.diff.truth_balance.lower"] ?? 0) >= 1 &&
+      (direct["billing.diff.truth_balance.higher"] ?? 0) === 0 &&
+      (direct["billing.diff.truth_expiry.equal"] ?? 0) >= 1 &&
+      (direct["billing.diff.copy_age.under_5s"] ?? 0) + (direct["billing.diff.copy_age.under_30s"] ?? 0) >= 1 &&
       repaired.copy !== null &&
       truth !== null &&
       repaired.copy.balance_tenths === truth,
     { balance: balanceOf(differs.value), counted: direct, copy: copyJson(repaired) },
+  );
+  await inject(worker, owner.userId, "UPDATE billing_copy SET balance_tenths = balance_tenths + 70 WHERE slot = 1");
+  const beforeRace = await counters(worker);
+  const racing = await measure(
+    worker,
+    "compare: read with a copy that differs while a write is in flight",
+    [owner.userId],
+    async () => credits(worker, owner.token),
+  );
+  await inject(worker, owner.userId, `UPDATE billing_copy SET stale_at = ${Date.now()} WHERE slot = 1`);
+  const race = await waitForCount(worker, beforeRace, "billing.compare.different.race");
+  const healed = await credits(worker, owner.token);
+  const fresh = await waitForCopy(
+    worker,
+    owner.userId,
+    (state) => state.copy !== null && state.copy.stale_at === null && state.copy.balance_tenths === truth,
+  );
+  check(
+    "compare: a difference that a later write marks within the recheck counts as different.race, not different",
+    balanceOf(racing.value) === truth &&
+      balanceOf(healed) === truth &&
+      (race["billing.compare.different.race"] ?? 0) >= 1 &&
+      (race["billing.compare.different"] ?? 0) === 0 &&
+      fresh.copy !== null &&
+      fresh.copy.stale_at === null,
+    { counted: race, copy: copyJson(fresh) },
+  );
+  if (truth === null) throw new Error("The compare stage has no balance.");
+  const unnoticed = Date.now();
+  const unnoticedExpiry = unnoticed + 30 * 24 * 60 * 60_000;
+  await d1(
+    worker,
+    `INSERT INTO credit_grants(grant_id, user_id, server_id, credits_tenths, remaining_tenths, source, starts_at, expires_at, created_at)
+     VALUES ('code:billing-object:unnoticed', '${owner.userId}', NULL, 40, 40, 'code:billing-object', ${unnoticed}, ${unnoticedExpiry}, ${unnoticed});
+     INSERT INTO credit_ledger(entry_id, user_id, server_id, amount_tenths, kind, actor_user_id, reference, created_at)
+     VALUES ('grant:code:billing-object:unnoticed', '${owner.userId}', NULL, 40, 'grant', NULL, 'code:billing-object:unnoticed', ${unnoticed})`,
+  );
+  const beforeUnnoticed = await counters(worker);
+  await credits(worker, owner.token);
+  const missed = await waitForCount(worker, beforeUnnoticed, "billing.compare.different");
+  const grantedTruth = truth + 40;
+  const caught = await waitForCopy(
+    worker,
+    owner.userId,
+    (state) => state.copy !== null && state.copy.balance_tenths === grantedTruth,
+  );
+  check(
+    "compare: a grant written with no writer notice counts as different, with the source of the new expiry and the ledger kind after the copy",
+    (missed["billing.compare.different"] ?? 0) >= 1 &&
+      (missed["billing.diff.truth_balance.higher"] ?? 0) >= 1 &&
+      (missed["billing.diff.truth_expiry.appeared"] ?? 0) >= 1 &&
+      (missed["billing.diff.ledger_after_copy.grant"] ?? 0) >= 1 &&
+      (missed["billing.diff.grant.code"] ?? 0) >= 1 &&
+      (missed["billing.diff.grant_made.after_copy"] ?? 0) >= 1 &&
+      (missed["billing.diff.facts_failed"] ?? 0) === 0 &&
+      caught.copy !== null &&
+      caught.copy.expiring_at === unnoticedExpiry,
+    { counted: missed, copy: copyJson(caught) },
   );
   await flushCounts(worker);
   const added = grown(before, await counters(worker));
@@ -769,8 +859,7 @@ async function phaseCompare(worker: Worker, owner: Owner): Promise<number> {
       (added["billing.sync.written"] ?? 0) >= 1,
     added,
   );
-  if (truth === null) throw new Error("The compare stage has no balance.");
-  return truth;
+  return grantedTruth;
 }
 
 async function phaseRead(worker: Worker, owner: Owner, truth: number): Promise<number> {
@@ -834,8 +923,13 @@ async function phaseRead(worker: Worker, owner: Owner, truth: number): Promise<n
     (state) => state.copy !== null && state.copy.balance_tenths === afterSpend,
   );
   check(
-    "read: after the debit commits, the writer notice brings the copy to the truth",
-    copied.copy !== null && copied.copy.balance_tenths === afterSpend,
+    "read: after the debit commits, the writer notice marks the copy stale first (1 row), then brings it to the truth (1 row)",
+    copied.copy !== null &&
+      copied.copy.balance_tenths === afterSpend &&
+      copied.copy.stale_at === null &&
+      spend.action.objectCalls.billingCopyStale === 1 &&
+      spend.action.objectCalls.billingCopySync === 1 &&
+      spend.action.objectRowsWritten === 2,
     { copy: copyJson(copied), spend: { ...spend.action } },
   );
   const afterDebit = await measure(worker, "read: 2 reads after the debit", [owner.userId], async () => [
@@ -875,12 +969,21 @@ async function phaseRead(worker: Worker, owner: Owner, truth: number): Promise<n
 
 async function phaseReadRestart(worker: Worker, owner: Owner, truth: number): Promise<void> {
   const before = await counters(worker);
+  await inject(worker, owner.userId, "UPDATE billing_copy SET read_at = read_at - 200000 WHERE slot = 1");
+  const aged = await measure(worker, "read restart: read with a copy 200 s old", [owner.userId], async () =>
+    credits(worker, owner.token),
+  );
+  check(
+    "read restart: a copy 200 s old answers from the object with 0 D1 wallet reads",
+    balanceOf(aged.value) === truth && aged.action.walletReads === 0,
+    { balance: balanceOf(aged.value), action: { ...aged.action } },
+  );
   await inject(
     worker,
     owner.userId,
-    "UPDATE billing_copy SET read_at = read_at - 200000, balance_tenths = 9 WHERE slot = 1",
+    "UPDATE billing_copy SET read_at = read_at - 700000, balance_tenths = 9 WHERE slot = 1",
   );
-  const old = await measure(worker, "read restart: read with a copy older than 120 s", [owner.userId], async () =>
+  const old = await measure(worker, "read restart: read with a copy older than 10 min", [owner.userId], async () =>
     credits(worker, owner.token),
   );
   const refilled = await waitForCopy(
@@ -889,7 +992,7 @@ async function phaseReadRestart(worker: Worker, owner: Owner, truth: number): Pr
     (state) => state.copy !== null && state.copy.balance_tenths === truth,
   );
   check(
-    "read restart: a copy older than 120 s falls back to 1 D1 wallet read and the sync refills it",
+    "read restart: a copy older than 10 min falls back to 1 D1 wallet read and the sync refills it",
     balanceOf(old.value) === truth && old.action.walletReads === 1 && refilled.copy !== null,
     { balance: balanceOf(old.value), action: { ...old.action }, copy: copyJson(refilled) },
   );

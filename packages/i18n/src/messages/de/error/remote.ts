@@ -209,6 +209,8 @@ export const messages = {
     "Signal hat für diese Verbindung keine Relay-Server gesendet. Versuche es später erneut.",
   "error.remote.iceFailed":
     "Es konnte keine direkte Verbindung zum Host hergestellt werden. Eine Firewall, ein VPN oder ein Proxy kann sie blockieren.",
+  "error.remote.hostPrivateNetwork":
+    "Der Host bietet nur Adressen im privaten Netzwerk an (Tailscale oder dasselbe WLAN), und dieses Gerät erreicht sie nicht. Verbinde dieses Gerät mit diesem Netzwerk. Wenn der Host Privates Netzwerk nutzt, stelle auf dem Host Mobilverbindung > Wie Geräte sich verbinden auf Über OpenBot.",
   "error.remote.iceDisconnected": "Die direkte Verbindung zum Host wurde unterbrochen.",
   "error.remote.webrtcBlocked":
     "Dieses Gerät blockiert die Verbindung, die OpenBot braucht. Wenn der Blockierungsmodus aktiv ist, schalte ihn für OpenBot aus unter Einstellungen > Datenschutz & Sicherheit > Blockierungsmodus.",
@@ -246,6 +248,14 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot konnte den Server nicht laden. Versuche es erneut.",
   "error.remote.localServerNotStarted":
     "Der Server auf diesem Computer wurde nicht gestartet. Versuche es erneut. Wenn er nicht startet, starte OpenBot auf diesem Computer neu.",
+  "error.remote.restoreConflict":
+    "Einige Serverdateien fehlen oder wurden geändert. OpenBot kann den Server nicht sicher wiederherstellen.",
+  "error.remote.localServerShared":
+    "Ein anderes Konto nutzt diesen lokalen Arbeitsbereich. OpenBot kann ihn mit diesem Konto nicht löschen.",
+  "error.remote.localServerCleanupPending":
+    "OpenBot konnte nicht alle Serverdateien verschieben und versucht es beim nächsten Start erneut.",
+  "error.remote.localServerBusy":
+    "Warte, bis die Agenten, Workflows und Dateiübertragungen auf diesem Computer fertig sind. Versuche es dann erneut.",
   "error.remote.localServerAccountRemovalFailed":
     "Der Server ist auf seinem Computer gelöscht, aber das Konto führt ihn noch. Lösche ihn erneut, um ihn aus dem Konto zu entfernen.",
 } as const satisfies PartialTranslation<typeof source>;

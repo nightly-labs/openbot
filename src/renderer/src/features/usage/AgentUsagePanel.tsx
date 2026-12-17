@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from "@openbot/ui";
 import { AgentUsageReport } from "@openbot/ui/features/usage/AgentUsageReport";
+import { UsageSavingsBand } from "@openbot/ui/features/usage/UsageSavingsBand";
 import {
   type UsageAgentLabel,
   type UsageMetric,
@@ -28,14 +29,22 @@ import {
   usagePeriodLabels,
   usagePeriods,
 } from "@openbot/ui/features/usage/usage-format";
+import { type UsageSavingsProvider, usageSavings } from "@openbot/ui/features/usage/usage-savings";
 import { PageHeader } from "@openbot/ui/features/window/PageHeader";
 import { useText } from "@openbot/ui/text";
 import { errorReference } from "@openbot/user-errors";
 import type { JSX } from "@solidjs/web";
-import { createEffect, createStore, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createStore, onSettled, Show, snapshot } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
 import { createPageHeaderFrame } from "../window/page-header-frame";
 import { createBackgroundRefresh } from "./background-refresh";
+import {
+  readUsagePlans,
+  readUsageSavingsCollapsed,
+  type UsagePlansByServer,
+  writeUsagePlans,
+  writeUsageSavingsCollapsed,
+} from "./usage-plans-storage";
 import { type UsagePort, usagePort } from "./usage-port";
 
 interface AgentUsagePanelProps {
@@ -56,6 +65,8 @@ interface UsageState {
   metric: UsageMetric;
   period: UsagePeriod;
   serverId: string;
+  plans: UsagePlansByServer;
+  savingsCollapsed: boolean;
 }
 
 function usageRange(days: number, agentId: string | undefined): HostAnalyticsInput {
@@ -75,6 +86,8 @@ export function AgentUsagePanel(props: AgentUsagePanelProps) {
     metric: "cost",
     period: "30d",
     serverId: props.serverId,
+    plans: readUsagePlans(),
+    savingsCollapsed: readUsageSavingsCollapsed(),
   });
   let generation = 0;
   async function load(range = state.range, background = false): Promise<void> {
@@ -163,6 +176,24 @@ export function AgentUsagePanel(props: AgentUsagePanelProps) {
       provider: agent?.provider ?? "",
     };
   };
+  const savings = createMemo(() =>
+    state.result && !state.result.agentId && !state.range.agentId
+      ? usageSavings(state.result, state.plans[props.serverId] ?? {})
+      : null,
+  );
+  function choosePlan(provider: UsageSavingsProvider, planId: string) {
+    const serverId = props.serverId;
+    setState((draft) => {
+      draft.plans[serverId] = { ...draft.plans[serverId], [provider]: planId };
+    });
+    writeUsagePlans(snapshot(state.plans));
+  }
+  function setSavingsCollapsed(collapsed: boolean) {
+    setState((draft) => {
+      draft.savingsCollapsed = collapsed;
+    });
+    writeUsageSavingsCollapsed(collapsed);
+  }
   let reportBody: HTMLDivElement | undefined;
   const headerFrame = createPageHeaderFrame();
   return (
@@ -279,6 +310,17 @@ export function AgentUsagePanel(props: AgentUsagePanelProps) {
               data-stale={state.phase === "loading" ? "" : undefined}
               inert={state.phase === "loading"}
             >
+              <Show when={savings()?.rows.length ? savings() : null}>
+                {(current) => (
+                  <UsageSavingsBand
+                    savings={current()}
+                    plans={state.plans[props.serverId] ?? {}}
+                    onPlan={choosePlan}
+                    collapsed={state.savingsCollapsed}
+                    onCollapsedChange={setSavingsCollapsed}
+                  />
+                )}
+              </Show>
               <AgentUsageReport
                 result={result()}
                 metric={state.metric}

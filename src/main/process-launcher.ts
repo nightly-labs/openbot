@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { utilityProcess } from "electron";
-import type { LaunchedProcess, ProcessLaunchOptions } from "../backend/process-launch";
+import { type LaunchedProcess, type ProcessLaunchOptions, releaseProcessOutput } from "../backend/process-launch";
 import {
   PROCESS_LAUNCHER_START_DEADLINE_MS,
   type ProcessLauncherEvent,
@@ -44,6 +44,7 @@ export function forkProcessLauncherHost(hostPath = join(__dirname, "process-laun
 interface ChildTarget {
   write(chunk: Buffer): void;
   end(): void;
+  releaseOutput(): void;
   kill(signal: NodeJS.Signals): void;
 }
 
@@ -56,23 +57,36 @@ class LauncherChild extends EventEmitter implements LaunchedProcess {
   exitCode: number | null = null;
   signalCode: NodeJS.Signals | null = null;
   #target: ChildTarget | null = null;
-  #requestedSignal: NodeJS.Signals | null = null;
+  cancelPending: (() => boolean) | null = null;
+  #releaseRequested = false;
   #exited = false;
   #done = false;
 
   attach(target: ChildTarget): void {
+    this.cancelPending = null;
     this.#target = target;
     this.stdin.on("data", (chunk: Buffer) => target.write(chunk));
     this.stdin.once("end", () => target.end());
-    if (this.#requestedSignal) target.kill(this.#requestedSignal);
+    if (this.#releaseRequested) target.releaseOutput();
   }
 
   kill(signal: NodeJS.Signals = "SIGTERM"): boolean {
     if (this.#exited || this.#done) return false;
+    if (!this.#target && !this.cancelPending?.()) return false;
     this.killed = true;
     if (this.#target) this.#target.kill(signal);
-    else this.#requestedSignal = signal;
+    else {
+      this.cancelPending = null;
+      this.stdin.destroy();
+      queueMicrotask(() => this.closed(null, signal));
+    }
     return true;
+  }
+
+  releaseOutput(): void {
+    if (this.#done || this.#releaseRequested) return;
+    this.#releaseRequested = true;
+    this.#target?.releaseOutput();
   }
 
   spawned(pid: number): void {
@@ -82,7 +96,7 @@ class LauncherChild extends EventEmitter implements LaunchedProcess {
   }
 
   output(stream: "stdout" | "stderr", data: Uint8Array): void {
-    if (!this.#done) this[stream].write(data);
+    if (!this.#done && !this.#releaseRequested) this[stream].write(data);
   }
 
   exited(code: number | null, signal: NodeJS.Signals | null): void {
@@ -157,6 +171,7 @@ function spawnDirectly(child: LauncherChild, options: ProcessLaunchOptions): voi
   child.attach({
     write: (chunk) => spawned.stdin?.write(chunk),
     end: () => spawned.stdin?.end(),
+    releaseOutput: () => releaseProcessOutput(spawned),
     kill: (signal) => spawned.kill(signal),
   });
 }
@@ -172,7 +187,7 @@ export class ProcessLauncher {
   #host: ProcessLauncherHost | null = null;
   #ready = false;
   #startDeadline: ReturnType<typeof setTimeout> | undefined;
-  #pending: PendingLaunch[] = [];
+  readonly #pending = new Set<PendingLaunch>();
   readonly #children = new Map<number, LauncherChild>();
   #nextId = 1;
   #failedStarts = 0;
@@ -191,7 +206,10 @@ export class ProcessLauncher {
     }
     const launch = { id: this.#nextId++, child, options };
     if (this.#ready) this.#spawnInHost(host, launch);
-    else this.#pending.push(launch);
+    else {
+      this.#pending.add(launch);
+      child.cancelPending = () => this.#pending.delete(launch);
+    }
     return child;
   };
 
@@ -232,9 +250,8 @@ export class ProcessLauncher {
       clearTimeout(this.#startDeadline);
       this.#ready = true;
       this.#failedStarts = 0;
-      const pending = this.#pending;
-      this.#pending = [];
-      for (const launch of pending) this.#spawnInHost(host, launch);
+      for (const launch of this.#pending) this.#spawnInHost(host, launch);
+      this.#pending.clear();
       return;
     }
     const child = this.#children.get(event.id);
@@ -276,6 +293,7 @@ export class ProcessLauncher {
     child.attach({
       write: (chunk) => host.send({ kind: "stdin", id, data: new Uint8Array(chunk) }),
       end: () => host.send({ kind: "stdin-end", id }),
+      releaseOutput: () => host.send({ kind: "release-output", id }),
       kill: (signal) => host.send({ kind: "kill", id, signal }),
     });
   }
@@ -298,9 +316,8 @@ export class ProcessLauncher {
     clearTimeout(this.#startDeadline);
     this.#host = null;
     this.#ready = false;
-    const pending = this.#pending;
-    this.#pending = [];
-    for (const launch of pending) spawnDirectly(launch.child, launch.options);
+    for (const launch of this.#pending) spawnDirectly(launch.child, launch.options);
+    this.#pending.clear();
     const children = [...this.#children.values()];
     this.#children.clear();
     for (const child of children) child.closed(null, "SIGKILL");

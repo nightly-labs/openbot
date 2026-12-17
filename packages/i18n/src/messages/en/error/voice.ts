@@ -16,7 +16,11 @@ export const messages = defineMessages("error.voice", {
   "error.voice.transcriptionTimedOut": "Voice transcription timed out.",
   "error.voice.prepareRequired":
     "Local voice transcription is unavailable. Run `bun run voice:prepare` and restart OpenBot.",
+  "error.voice.runtimeLoadFailed":
+    "Local voice transcription could not start. Update OpenBot, or choose a cloud dictation model or a voice server in Settings → Voice.",
   "error.voice.transcriptionFailed": "OpenBot could not transcribe this recording.",
+  "error.voice.notUnderstood":
+    "OpenBot could not understand this recording. Speak again, or check the language and the speech recognition model in Settings → Voice.",
   "error.voice.videoModelMissing": "No speech recognition model for recordings is set up in Settings → Voice.",
   "error.voice.videoModelMissingServer":
     "No speech recognition model is set up on this server. An owner or an admin can set up a model in the server settings, in Speech recognition.",
@@ -52,6 +56,16 @@ export const messages = defineMessages("error.voice", {
   "error.voice.live.refused":
     "OpenAI refused to start live voice. Try again later, or turn off live voice in Settings to talk by voice.",
   "error.voice.live.off": "Codex live voice is off. Turn it on in Settings → Voice.",
+  "error.voice.geminiLive.off": "Gemini live voice is off. Turn it on in Settings → Voice.",
+  "error.voice.geminiLive.serverKeyRequired":
+    "This server has no Gemini API key. An owner or admin adds it in Server settings → Agent defaults.",
+  "error.voice.geminiLive.serverKeyRejected":
+    "Google did not accept the Gemini API key of this server. An owner or admin changes it in Server settings → Agent defaults.",
+  "error.voice.geminiLive.unavailable": "This Gemini API key cannot use Gemini 4 Live.",
+  "error.voice.geminiLive.failed": "Gemini live voice could not start: {reason}",
+  "error.voice.geminiLive.badAnswer": "Google sent an answer that OpenBot cannot read. Try again.",
+  "error.voice.geminiLive.connectionLost":
+    "Gemini live voice lost its connection. Unmute the microphone to start it again.",
   "error.voice.server.routeOff": "The voice server is not set up for this. Check Settings → Voice.",
   "error.voice.server.keyRefused": "{host} refused the API key.",
   "error.voice.server.invalidAnswer": "{host} did not send an OpenAI-compatible answer.",

@@ -316,6 +316,8 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "Headernamen mogen geen spaties of tekens zoals : ( ) / bevatten. Gebruik een naam zoals Authorization en zet de sleutel of het token bij Waarde.",
   "error.backend.mcpServerNoAnswer": "De server reageerde niet binnen {seconds} seconden.",
+  "error.backend.mcpServerNoAnswerWithOutput":
+    "De server reageerde niet binnen {seconds} seconden. Hij schreef: {detail}",
   "error.backend.mcpSignInNotAccepted": "De server heeft die inlog niet geaccepteerd.",
   "error.backend.mcpSignInGrantRefused":
     "De server heeft de aanmelding niet geaccepteerd. Meld je opnieuw aan. Als het probleem blijft, controleer dan of je account op dezelfde site of in dezelfde regio staat als deze app.",
@@ -327,6 +329,18 @@ export const messages = {
     "Meld je eerst aan bij je OpenBot-account. OpenBot heeft het nodig om een Google-aanmelding te voltooien.",
   "error.backend.googleSignInUnavailable":
     "OpenBot kon de Google-aanmelding niet voltooien. Probeer het later opnieuw.",
+  "error.backend.googleMcpDailyLimit":
+    "{service} heeft de OpenBot-limiet van vandaag voor dit Google-account bereikt. Morgen werkt het weer.",
+  "error.backend.googleMcpLimited":
+    "Google beperkt het gebruik van {service} op dit moment. Probeer het later opnieuw.",
+  "error.backend.googleAppsLimitReached":
+    "{service} is gestopt: deze server heeft zijn maandelijkse creditlimiet voor Google-apps gebruikt. Een eigenaar of beheerder kan de limiet wijzigen in Serverinstellingen > Google-apps.",
+  "error.backend.googleAppsNoCredits":
+    "{service} is gestopt: deze server heeft niet genoeg credits voor meer aanroepen van Google-apps. Een eigenaar of beheerder kan credits kopen in Serverinstellingen > Google-apps.",
+  "error.backend.googleAppsCreditsUnavailable":
+    "OpenBot kan nu geen credits krijgen voor aanroepen van {service}. Probeer het later opnieuw.",
+  "error.backend.googleAppsMonthlyLimit":
+    "Deze server heeft deze maand geen betaalde aanroepen van Google-apps meer. Voeg credits toe en probeer het opnieuw.",
   "error.backend.mcpSignInAppRefused":
     "De inlogserver heeft de inlog-app van deze server niet geaccepteerd. Controleer de client-ID en het clientgeheim van de inlog-app en log daarna opnieuw in.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -370,6 +384,8 @@ export const messages = {
     "OpenBot kon de MCP-server {name} niet starten, omdat het programma ervan niet is geïnstalleerd op de computer waarop OpenBot draait. Installeer de app die {name} levert op die computer, of zet {name} uit in Marktplaats, Apps.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} kan de MCP-server {name} niet gebruiken, omdat de tool {tool} een invoerformaat heeft dat {provider} niet ondersteunt. {provider}-agenten werken zonder {name}. Agenten met andere providers kunnen hem nog gebruiken.",
+  "error.backend.mcpServerToolCheckPending":
+    "{provider}-agenten gebruiken de MCP-server {name} niet in deze chat, omdat {name} zijn toollijst niet op tijd heeft gestuurd. Een latere chat kan {name} gebruiken zodra OpenBot de tools heeft gecontroleerd.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} stopte met wachten voordat de server was gestart, dus de agents ervan krijgen de tools van deze server niet.",
   "error.backend.mcpServerStoppedDuringCall": "De MCP-server stopte voordat hij op deze aanroep antwoordde.",
@@ -433,11 +449,21 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "Deze map kan daar niet naartoe worden verplaatst.",
   "error.backend.dashboardCardLimit": "Het Dashboard kan maar {limit} kaarten bevatten.",
   "error.backend.dashboardCardGone": "De kaart bestaat niet of is al verwijderd.",
+  "error.backend.customWidgetLimit": "Deze server kan maar {limit} widgets voor het beginscherm bewaren.",
+  "error.backend.customWidgetGone": "De widget bestaat niet of is al verwijderd.",
+  "error.backend.customWidgetPictureGone": "De afbeelding van de widget bestaat niet of is al vervangen.",
   "error.backend.dashboardCardSize": "De kaart kan deze grootte niet hebben.",
   "error.backend.dashboardChart": "De grafiek op de kaart is ongeldig.",
   "error.backend.dashboardContent": "De titel of inhoud van de kaart is leeg of te lang.",
   "error.backend.dashboardRefresh":
     "De automatische update heeft een opdracht en een interval van 10 seconden tot 1 dag nodig.",
+  "error.backend.dashboardPageLimit": "Het Dashboard kan maar {limit} pagina's bevatten.",
+  "error.backend.dashboardPageGone": "De pagina bestaat niet of is al verwijderd.",
+  "error.backend.dashboardPagePublishUnavailable": "Meld je aan bij OpenBot om een pagina te publiceren.",
+  "error.backend.dashboardPageContent":
+    "De titel of tekst van de pagina is leeg of te lang, of de bronnen of routine zijn ongeldig.",
+  "error.backend.dashboardPageMasked":
+    "OpenBot verbergt geheimen wanneer het een pagina toont en zou een deel van deze tekst verbergen, zoals de waarde van een veld met de naam key. Hernoem het veld of verwijder het geheim en schrijf de pagina daarna opnieuw.",
   "error.backend.workflowFolderLimit": "Een server kan maximaal {limit} workflowmappen hebben.",
   "error.backend.workflowFolderPlacementLimit": "Er staan te veel workflows in mappen.",
   "error.backend.sectionNameDuplicate": "Namen van secties moeten uniek zijn.",
@@ -554,6 +580,8 @@ export const messages = {
   "error.backend.mcpServerHttpUrl":
     "De server antwoordde met {status}. Controleer de URL. De link kan onjuist, verlopen of verwijderd zijn.",
   "error.backend.mcpServerTemporaryFailure": "{host} heeft nu een probleem. Probeer het over een paar minuten opnieuw.",
+  "error.backend.mcpServerBlocksNetwork":
+    "{host} blokkeert verbindingen vanaf het netwerk van de computer waarop OpenBot draait. Opnieuw inloggen helpt niet. Probeer het later opnieuw of gebruik een ander netwerk.",
   "error.backend.mcpServerBearerKey":
     "Deze server gebruikt een API-sleutel, geen aanmelding. Zet bij Headers de sleutel op Authorization en de waarde op Bearer, een spatie en je API-sleutel.",
   "error.backend.mcpSignInAppUrl": "De inlogapp heeft een geldige server-URL nodig.",
@@ -600,4 +628,10 @@ export const messages = {
   "error.backend.gmailSendFailed": "Gmail heeft het concept niet verzonden: {reason}",
   "error.backend.memorySourceSignedOut":
     "{name} is niet ingelogd voor deze agent. Vraag de gebruiker om opnieuw in te loggen in je instellingen.",
+  "error.backend.webhookDomainInvalid": "Voer een domeinnaam in, bijvoorbeeld hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot kon https://{domain} niet bereiken. Controleer het DNS-record en het TLS-certificaat en probeer het opnieuw.",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} stuurt webhookverzoeken niet ongewijzigd naar hooks.openbot.run. Controleer de proxy en probeer het opnieuw.",
+  "error.backend.dashboardPageChanged": "De dashboardpagina is gewijzigd. Controleer deze en probeer het opnieuw.",
 } as const satisfies PartialTranslation<typeof source>;

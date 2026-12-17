@@ -18,6 +18,8 @@ export const messages = {
   "error.email.server": "De mailserver weigerde het verzoek. Probeer het later opnieuw.",
   "error.email.keywords": "Deze mailserver kan geen tags op berichten bewaren.",
   "error.email.duplicate": "Dit bestaat al.",
+  "error.email.limit":
+    "Deze server heeft het maximale aantal mailboxen. Verwijder er een voordat je er nog een toevoegt.",
   "error.email.missing": "Dit bestaat niet meer. Laad de e-mail opnieuw.",
   "error.email.tooLarge": "De bestanden zijn te groot. Verstuur minder of kleinere bestanden.",
   "error.email.filesGone":

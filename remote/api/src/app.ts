@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import {
   AUTH_EVENT_STORE_HEADER,
@@ -22,9 +23,15 @@ import {
   GITHUB_SIGNATURE_HEADER,
   GITHUB_SIGNATURE_PATTERN,
 } from "@openbot/contracts/signal-protocol/github-route";
-import { GOOGLE_OAUTH_TOKEN_PATH } from "@openbot/contracts/signal-protocol/google-oauth";
+import {
+  GOOGLE_MCP_DAILY_UNITS_HEADER,
+  GOOGLE_MCP_UNITS_TODAY_HEADER,
+  GOOGLE_OAUTH_TOKEN_PATH,
+} from "@openbot/contracts/signal-protocol/google-oauth";
 import type { IngressRoute } from "@openbot/contracts/signal-protocol/ingress-queue";
 import {
+  SIGNAL_MESSAGE_BYTES_LIMIT,
+  SIGNAL_TEAM_RELAY_PATH,
   WEBHOOK_DELIVERY_BODY_BYTES_LIMIT,
   type WebhookDeliveryStatus,
 } from "@openbot/contracts/signal-protocol/messages";
@@ -51,14 +58,17 @@ import {
   STANDARD_WEBHOOK_HEADER_SETS,
   STANDARD_WEBHOOK_SIGNATURE_PATTERN,
   STANDARD_WEBHOOKS_FORMAT,
+  URL_TOKEN_WEBHOOK_FORMAT,
   WEBHOOK_DELIVERY_ID_HEADER,
   WEBHOOK_DELIVERY_ID_PATTERN,
   WEBHOOK_EVENTS_PATH,
+  WEBHOOK_FORM_BODY,
   WEBHOOK_ROUTE_ID_PATTERN,
   WEBHOOK_SIGNATURE_HEADER,
   WEBHOOK_SIGNATURE_PATTERN,
   WEBHOOK_TIMESTAMP_HEADER,
   WEBHOOK_TIMESTAMP_PATTERN,
+  WEBHOOK_URL_TOKEN_PATTERN,
   type WebhookSignatureFormat,
 } from "@openbot/contracts/signal-protocol/webhook-route";
 import { Effect, type ManagedRuntime, Result } from "effect";
@@ -71,6 +81,7 @@ import {
   decodeGoogleOAuthTokenRequest,
   exchangeGoogleToken,
   GOOGLE_OAUTH_REQUEST_BYTES_LIMIT,
+  googleAppsOverLimit,
   googleOAuthError,
 } from "./google-oauth";
 import { type ForwardCheck, forwardRefusedResponse, type IngressForward } from "./ingress-forward";
@@ -311,6 +322,61 @@ export function createRemoteApiApp(
     if (!resent) signal.retryIngressHomeSoon(route);
     return resent;
   };
+  const receiveWebhook = async (
+    request: Request,
+    routeId: string,
+    pathToken: string | null,
+    remoteAddress: string | undefined,
+  ): Promise<Response> => {
+    const answer = (status: WebhookAnswerStatus) => {
+      signal.recordWebhookAnswer(status);
+      return webhookResponse(status);
+    };
+    if (!WEBHOOK_ROUTE_ID_PATTERN.test(routeId)) return answer(404);
+    const declaredLength = Number(request.headers.get("content-length") ?? "0");
+    if (!Number.isFinite(declaredLength) || declaredLength > WEBHOOK_DELIVERY_BODY_BYTES_LIMIT) {
+      return answer(413);
+    }
+    const mediaType = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
+    const form = mediaType === FORM_MEDIA_TYPE;
+    if (mediaType !== "application/json" && !form) return answer(415);
+    const signed = webhookSignedHeaders(request.headers, pathToken);
+    if (form && signed?.format !== URL_TOKEN_WEBHOOK_FORMAT) return answer(415);
+    if (!signed) return answer(401);
+    let address = clientAddress(request, remoteAddress);
+    let body: Uint8Array<ArrayBuffer> | null = null;
+    let forward = DIRECT_REQUEST;
+    if (ingressForward?.marked(request)) {
+      body = await readBounded(request, WEBHOOK_DELIVERY_BODY_BYTES_LIMIT);
+      if (!body) return answer(413);
+      forward = checkForward(request, body);
+      if (forward.kind === "refused") return forwardRefusedResponse();
+      if (forward.kind === "forwarded") address = forward.address;
+    }
+    if (!signal.holdsWebhookRoute(routeId)) {
+      if (handoff?.linked() || ingressForward) {
+        body ??= await readBounded(request, WEBHOOK_DELIVERY_BODY_BYTES_LIMIT);
+        if (!body) return answer(413);
+        const moved = await handOff(request, body, remoteAddress);
+        if (moved) return moved;
+        const forwarded = await forwardToHome({ platform: "webhook", routeId }, request, body, address, forward);
+        if (forwarded) return forwarded;
+      }
+      const kept = keepLocally(forward);
+      if (kept === "refuse") return forwardRefusedResponse();
+      if (kept === "unavailable") return answer(503);
+      signal.wakeWebhookRoute(routeId, address);
+      return answer(503);
+    }
+    if (signed.format && !signal.webhookRouteAccepts(routeId, signed.format)) return answer(401);
+    if (!signal.acceptWebhookRequest(`${routeId}:${address}`)) return answer(429);
+    body ??= await readBounded(request, WEBHOOK_DELIVERY_BODY_BYTES_LIMIT);
+    if (!body) return answer(413);
+    const delivery: WebhookDelivery = { ...signed, body, ...(form ? { bodyType: WEBHOOK_FORM_BODY } : {}) };
+    const result = await runtime.runPromise(signal.deliverWebhook(routeId, delivery), { signal: request.signal });
+    const senderAccepted = signed.format !== undefined && result.status === 202;
+    return answer(senderAccepted ? 200 : result.status);
+  };
   const releaseSlackWorkspace = (workspace: { appId: string; teamId: string }, removedAt: number): Promise<boolean> => {
     const removed = options.slackWorkspaceRemoved;
     if (!removed) return Promise.resolve(true);
@@ -325,7 +391,16 @@ export function createRemoteApiApp(
     if (forward.kind === "forwarded") return isThisHome(forward.home) ? "keep" : "refuse";
     return entry.isEntry ? "keep" : "unavailable";
   };
-  const app = new Elysia()
+  const app = new Elysia({
+    websocket: {
+      idleTimeout: 120,
+      maxPayloadLength: SIGNAL_MESSAGE_BYTES_LIMIT,
+      backpressureLimit: 1024 * 1024,
+      closeOnBackpressureLimit: true,
+      perMessageDeflate: false,
+      sendPings: true,
+    },
+  })
     .get("/health/live", () => ({ service: "openbot-remote-api", status: "live", commit: config.sourceCommit }))
     .get("/health/ready", () => ({ service: "openbot-remote-api", status: "ready" }))
     .get("/health/turn", async ({ set }) => {
@@ -435,57 +510,14 @@ export function createRemoteApiApp(
     )
     .post(
       `${WEBHOOK_EVENTS_PATH}/:routeId`,
-      async ({ request, params, server }) => {
-        const answer = (status: WebhookAnswerStatus) => {
-          signal.recordWebhookAnswer(status);
-          return webhookResponse(status);
-        };
-        const routeId = params.routeId;
-        if (!WEBHOOK_ROUTE_ID_PATTERN.test(routeId)) return answer(404);
-        const declaredLength = Number(request.headers.get("content-length") ?? "0");
-        if (!Number.isFinite(declaredLength) || declaredLength > WEBHOOK_DELIVERY_BODY_BYTES_LIMIT) {
-          return answer(413);
-        }
-        const mediaType = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
-        if (mediaType !== "application/json") return answer(415);
-        const signed = webhookSignedHeaders(request.headers);
-        if (!signed) return answer(401);
-        const remoteAddress = server?.requestIP(request)?.address;
-        let address = clientAddress(request, remoteAddress);
-        let body: Uint8Array<ArrayBuffer> | null = null;
-        let forward = DIRECT_REQUEST;
-        if (ingressForward?.marked(request)) {
-          body = await readBounded(request, WEBHOOK_DELIVERY_BODY_BYTES_LIMIT);
-          if (!body) return answer(413);
-          forward = checkForward(request, body);
-          if (forward.kind === "refused") return forwardRefusedResponse();
-          if (forward.kind === "forwarded") address = forward.address;
-        }
-        if (!signal.holdsWebhookRoute(routeId)) {
-          if (handoff?.linked() || ingressForward) {
-            body ??= await readBounded(request, WEBHOOK_DELIVERY_BODY_BYTES_LIMIT);
-            if (!body) return answer(413);
-            const moved = await handOff(request, body, remoteAddress);
-            if (moved) return moved;
-            const forwarded = await forwardToHome({ platform: "webhook", routeId }, request, body, address, forward);
-            if (forwarded) return forwarded;
-          }
-          const kept = keepLocally(forward);
-          if (kept === "refuse") return forwardRefusedResponse();
-          if (kept === "unavailable") return answer(503);
-          signal.wakeWebhookRoute(routeId, address);
-          return answer(503);
-        }
-        if (signed.format && !signal.webhookRouteAccepts(routeId, signed.format)) return answer(401);
-        if (!signal.acceptWebhookRequest(`${routeId}:${address}`)) return answer(429);
-        body ??= await readBounded(request, WEBHOOK_DELIVERY_BODY_BYTES_LIMIT);
-        if (!body) return answer(413);
-        const result = await runtime.runPromise(signal.deliverWebhook(routeId, { ...signed, body }), {
-          signal: request.signal,
-        });
-        const standardSenderAccepted = signed.format === STANDARD_WEBHOOKS_FORMAT && result.status === 202;
-        return answer(standardSenderAccepted ? 200 : result.status);
-      },
+      ({ request, params, server }) =>
+        receiveWebhook(request, params.routeId, null, server?.requestIP(request)?.address),
+      { parse: "none" },
+    )
+    .post(
+      `${WEBHOOK_EVENTS_PATH}/:routeId/:token`,
+      ({ request, params, server }) =>
+        receiveWebhook(request, params.routeId, params.token, server?.requestIP(request)?.address),
       { parse: "none" },
     )
     .post(
@@ -597,11 +629,11 @@ export function createRemoteApiApp(
               }).pipe(Effect.result),
             )
           : null;
-        const caller =
-          verified && Result.isSuccess(verified) ? signal.acceptGoogleTokenRequest(verified.success) : "unauthorized";
-        if (caller !== "ok") {
+        const claims = verified && Result.isSuccess(verified) ? verified.success : null;
+        const caller = claims ? signal.acceptGoogleTokenRequest(claims) : "unauthorized";
+        if (!claims || caller !== "ok") {
           await request.body?.cancel();
-          return googleOAuthError(caller === "unauthorized" ? 401 : 429, caller);
+          return caller === "rate_limited" ? googleOAuthError(429, caller) : googleOAuthError(401, "unauthorized");
         }
         const google = config.google;
         if (!google) {
@@ -615,7 +647,27 @@ export function createRemoteApiApp(
         const body = await readBody(request, GOOGLE_OAUTH_REQUEST_BYTES_LIMIT);
         const input = body ? decodeGoogleOAuthTokenRequest(body) : null;
         if (!input) return googleOAuthError(400, "invalid_request");
-        return exchangeGoogleToken(google, input, request.signal);
+        const quota = signal.googleMcpQuota(claims, input.usage);
+        const apps = input.apps;
+        const receipt = apps?.receipt;
+        const paidCredits =
+          apps && receipt
+            ? await runtime.runPromise(
+                Effect.gen(function* () {
+                  const tokens = yield* SignalTokens;
+                  if (!tokens.verifyGoogleAppsReceipt) return 0;
+                  return yield* tokens.verifyGoogleAppsReceipt(receipt, claims.hostId, apps.month);
+                }).pipe(Effect.orElseSucceed(() => 0)),
+              )
+            : 0;
+        const answer = quota.overLimit
+          ? googleOAuthError(429, "daily_limit")
+          : apps && googleAppsOverLimit(apps.calls, paidCredits)
+            ? googleOAuthError(429, "monthly_limit")
+            : await exchangeGoogleToken(google, input, request.signal);
+        answer.headers.set(GOOGLE_MCP_DAILY_UNITS_HEADER, String(quota.dailyUnits));
+        if (quota.unitsToday !== null) answer.headers.set(GOOGLE_MCP_UNITS_TODAY_HEADER, String(quota.unitsToday));
+        return answer;
       },
       { parse: "none" },
     )
@@ -722,13 +774,21 @@ export function createRemoteApiApp(
       },
       { parse: "none" },
     )
+    .ws(SIGNAL_TEAM_RELAY_PATH, {
+      open(ws) {
+        signal.openTeamRelay(
+          ws,
+          signalClientIp(ws.remoteAddress, ws.data.request.headers.get("x-forwarded-for"), config.trustProxy),
+        );
+      },
+      message(ws, message) {
+        signal.teamRelays.receive(ws.id, message);
+      },
+      close(ws) {
+        signal.teamRelays.disconnect(ws.id);
+      },
+    })
     .ws("/v1/signal", {
-      idleTimeout: 120,
-      maxPayloadLength: 64 * 1024,
-      backpressureLimit: 1024 * 1024,
-      closeOnBackpressureLimit: true,
-      perMessageDeflate: false,
-      sendPings: true,
       open(ws) {
         signal.connect(socketAdapter(ws, config.trustProxy));
       },
@@ -880,6 +940,9 @@ async function readBody(request: Request, limit: number): Promise<Uint8Array<Arr
   return readBounded(request, limit);
 }
 
+const FORM_MEDIA_TYPE = "application/x-www-form-urlencoded";
+const BEARER_PATTERN = /^Bearer\s+(\S+)$/iu;
+
 interface WebhookHeaderSet {
   deliveryId: string;
   timestamp: string;
@@ -904,7 +967,7 @@ const WEBHOOK_HEADER_SETS: readonly WebhookHeaderSet[] = [
   ),
 ];
 
-function webhookSignedHeaders(headers: Headers): Omit<WebhookDelivery, "body"> | null {
+function webhookSignedHeaders(headers: Headers, pathToken: string | null): Omit<WebhookDelivery, "body"> | null {
   for (const names of WEBHOOK_HEADER_SETS) {
     const timestamp = headers.get(names.timestamp);
     const deliveryId = headers.get(names.deliveryId);
@@ -921,7 +984,23 @@ function webhookSignedHeaders(headers: Headers): Omit<WebhookDelivery, "body"> |
       return null;
     return { timestamp, deliveryId, signature, ...(names.format ? { format: names.format } : {}) };
   }
+  const token = pathToken ?? bearerToken(headers.get("authorization"));
+  if (token !== null) return senderDelivery(URL_TOKEN_WEBHOOK_FORMAT, token, WEBHOOK_URL_TOKEN_PATTERN);
   return null;
+}
+
+function bearerToken(authorization: string | null): string | null {
+  const match = authorization === null ? null : BEARER_PATTERN.exec(authorization);
+  return match?.[1] ?? null;
+}
+
+function senderDelivery(
+  format: WebhookSignatureFormat,
+  signature: string,
+  pattern: RegExp,
+): Omit<WebhookDelivery, "body"> | null {
+  if (!pattern.test(signature)) return null;
+  return { timestamp: String(Math.floor(Date.now() / 1000)), deliveryId: randomUUID(), signature, format };
 }
 
 function webhookResponse(status: WebhookDeliveryStatus | 415): Response {
@@ -1137,6 +1216,10 @@ export function prometheusMetrics(
       : []),
     "# TYPE openbot_remote_turn_relay_available gauge",
     ...relays.map((relay) => `openbot_remote_turn_relay_available{host="${relay.host}"} ${relay.available ? 1 : 0}`),
+    "# TYPE openbot_remote_team_relay_pairs gauge",
+    `openbot_remote_team_relay_pairs ${signal.teamRelays.reservedPairs}`,
+    "# TYPE openbot_remote_team_relay_bytes_total counter",
+    `openbot_remote_team_relay_bytes_total ${signal.teamRelays.forwardedBytes}`,
     "# TYPE openbot_remote_signal_sockets gauge",
     `openbot_remote_signal_sockets ${metrics.activeSockets}`,
     "# TYPE openbot_remote_peer_connections gauge",

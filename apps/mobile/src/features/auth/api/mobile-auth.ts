@@ -13,6 +13,7 @@ import {
 import { type DynamicRecord, isBoolean, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { normalizeEmailAddress, normalizeOneTimeCode, validateProfileName } from "@openbot/contracts/validation";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
+import { sourceText as englishSourceText } from "@openbot/i18n/source-english";
 import { accountBookmarkHeaders, rememberAccountBookmark } from "@openbot/team-client/account-bookmark";
 import { bytesToBase64Url } from "@openbot/team-client/base64";
 import * as Crypto from "expo-crypto";
@@ -143,6 +144,8 @@ export class MobileEmailSignInError extends Error {
     message: string,
     readonly code: string,
     readonly retryAfterSeconds?: number,
+    readonly suggestion?: string,
+    readonly humanCheckUrl?: string,
   ) {
     super(message);
   }
@@ -299,6 +302,7 @@ async function mobileEmailRequest(
 
 const EMAIL_SIGN_IN_ERRORS = new Map<string, MobileTextKey>([
   ["invalid_email", "mobile.auth.email.error.invalidEmail"],
+  ["email_undeliverable", "mobile.auth.email.error.undeliverable"],
   ["code_recently_sent", "mobile.auth.email.error.wait"],
   ["rate_limited", "mobile.auth.email.error.wait"],
   ["email_delivery_rate_limited", "mobile.auth.email.error.wait"],
@@ -320,8 +324,36 @@ function mobileEmailError(
   fallback: MobileTextKey,
 ): MobileEmailSignInError {
   const code = errorCode(body);
-  const key = EMAIL_SIGN_IN_ERRORS.get(code) ?? fallback;
-  return new MobileEmailSignInError(currentText().t(key), code, retryAfterSeconds(response));
+  const text = currentText();
+  const message = isNewAddressLimit(code, body)
+    ? text.sourceText(NEW_ADDRESS_LIMIT_TEXT)
+    : text.t(EMAIL_SIGN_IN_ERRORS.get(code) ?? fallback);
+  return new MobileEmailSignInError(
+    message,
+    code,
+    retryAfterSeconds(response),
+    emailSuggestion(body),
+    humanCheckUrl(body),
+  );
+}
+
+const HUMAN_CHECK_TOKEN = /^[A-Za-z0-9_.-]{1,200}$/;
+
+function humanCheckUrl(body: DynamicRecord | null): string | undefined {
+  const token = isDynamicRecord(body?.error) ? body.error.humanCheckToken : undefined;
+  if (!isString(token) || !HUMAN_CHECK_TOKEN.test(token)) return undefined;
+  return `${new URL("/human-check", mobileAccountApiUrl()).toString()}#t=${token}`;
+}
+
+const NEW_ADDRESS_LIMIT_TEXT = englishSourceText("error.team.newAddressSignInLimit");
+
+function isNewAddressLimit(code: string, body: DynamicRecord | null): boolean {
+  return code === "rate_limited" && isDynamicRecord(body?.error) && body.error.message === NEW_ADDRESS_LIMIT_TEXT;
+}
+
+function emailSuggestion(body: DynamicRecord | null): string | undefined {
+  const value = isDynamicRecord(body?.error) ? body.error.suggestion : undefined;
+  return isString(value) ? (normalizeEmailAddress(value) ?? undefined) : undefined;
 }
 
 function retryAfterSeconds(response: Response | undefined): number | undefined {
@@ -485,6 +517,19 @@ async function writeMobileAnalytics(session: MobileSession, enabled: boolean, ag
     throw new Error(currentText().t("mobile.auth.error.profileSaveFailed"));
   }
   return saveUpdatedUser(session, body);
+}
+
+export async function recordMobileAnalyticsRegion(session: MobileSession): Promise<void> {
+  const response = await withMobileAuthRequestTimeout((signal) =>
+    fetchMobileAccount(session, "/v1/me/analytics", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+      signal,
+    }),
+  );
+  await checkMobileAuthorization(response, session);
+  if (!response.ok) throw new Error(currentText().t("mobile.auth.error.profileSaveFailed"));
 }
 
 async function writeMobileChatColor(session: MobileSession, chatColor: AvatarColor | null): Promise<MobileSession> {

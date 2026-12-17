@@ -3,6 +3,7 @@ import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import type { OpenBotDatabase, StreamingMessageWrite } from "../openbot-database";
 import { perfCount } from "../perf-probe-hooks";
 import type { ConversationRuntime } from "./conversation-runtime";
+import { copyReplyFragment } from "./reply-mask";
 
 const logger = createOpenBotLogger("delta-buffer");
 
@@ -62,6 +63,26 @@ export class DeltaBuffer {
     this.#conversation = options.conversation;
     this.#database = options.database;
     this.#hooks = options.hooks;
+    options.conversation.onBeforePublish((snapshot) => this.#saveBeforePublish(snapshot));
+  }
+
+  #saveBeforePublish(snapshot: ConversationSnapshot): void {
+    if (this.#saveFailing || this.#messages.size === 0) return;
+    const shownIds = new Set(snapshot.messages.map((message) => message.id));
+    let saved = false;
+    for (const [key, message] of [...this.#messages]) {
+      if (!message.unsent || message.agentId !== snapshot.agentId || !shownIds.has(message.messageId)) continue;
+      this.#flush(key, true);
+      if (this.#saveFailing) return;
+      saved = true;
+    }
+    if (!saved) return;
+    try {
+      snapshot.revision = this.#database.reserveConversationRevision();
+    } catch (error) {
+      if (!isStorageFailure(error)) throw error;
+      this.#saveFailed(error);
+    }
   }
 
   buffer(delta: PendingDeltaInput): void {
@@ -69,7 +90,7 @@ export class DeltaBuffer {
     const key = `${delta.externalThreadId}:${delta.turnId}:${delta.messageId}`;
     const bytes = Buffer.byteLength(delta.text, "utf8");
     const message = this.#messages.get(key) ?? { ...delta, text: "", bytes: 0, unsavedBytes: 0, unsent: true };
-    message.text += delta.text;
+    message.text += copyReplyFragment(delta.text);
     message.bytes += bytes;
     message.unsavedBytes += bytes;
     message.unsent = true;

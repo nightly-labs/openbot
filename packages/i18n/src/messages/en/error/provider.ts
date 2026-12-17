@@ -130,6 +130,7 @@ export const messages = defineMessages("error.provider", {
   "error.provider.contextWindowInvalid":
     "A model's context window must be a whole number of tokens from {min} to {max}.",
   "error.provider.maxOutputInvalid": "A model's max output must be a whole number of tokens from {min} to {max}.",
+  "error.provider.maxOutputAboveWindow": "A model's max output must be less than its context window.",
   "error.provider.reasoningEffortsInvalid": "A model's reasoning efforts are not valid.",
   "error.provider.inputsInvalid": "A model's input kinds are not valid.",
   "error.provider.headersTooMany": "There are too many headers.",
@@ -262,6 +263,8 @@ export const messages = defineMessages("error.provider", {
     "OpenCode Go refused the request. A new API key does not fix this. Your OpenCode Go plan may not be active, or OpenCode Go may block your network: some services block VPNs, proxies or some countries. Make sure that your plan is active in OpenCode Console, or turn off the VPN, then try again. You can also choose a different model.",
   "error.provider.opencodeServiceFailure":
     "OpenCode could not complete this turn because its local service failed. Try again. If the error continues, reconnect OpenCode in Settings.",
+  "error.provider.opencodeStorageFailure":
+    "OpenCode could not save this turn in its own storage, so the turn stopped. Send your message again. If this occurs frequently, let fewer OpenCode agents work at the same time, and make sure that the disk has free space.",
   "error.provider.opencodeEventTooLarge":
     "OpenCode stopped because an agent opened a file that is too large for it. This stopped the work of all OpenCode agents at the same time. Send your message again. Tell your agents not to open files that are larger than about 7 MB.",
   "error.provider.opencodeStillStarting": "OpenCode did not finish loading in time. OpenBot will try again.",
@@ -277,6 +280,8 @@ export const messages = defineMessages("error.provider", {
     "The model server ran out of memory for this chat. Start a new chat, or load the model with a smaller context length and enter the same window in its OpenBot provider settings.",
   "error.provider.opencodeContextTooSmall":
     "This chat does not fit in the model's context window. In Ollama or LM Studio, load the model with a larger context length, and enter the same window in its OpenBot provider settings. Or choose a larger model.",
+  "error.provider.opencodeTokensPerMinuteTooSmall":
+    "The model provider's plan accepts only {limit} tokens per minute. This message needs {requested} tokens, because it also contains the agent's instructions and tools. Waiting or a shorter message does not help. Choose another model, or a larger plan in the provider account.",
   "error.provider.opencodeFreeLimit":
     "The free OpenCode models reached their usage limit. All free models share this limit. To continue, paste an OpenCode Go key in the OpenCode settings, or choose a model from another provider.",
   "error.provider.opencodeProviderFailed":
@@ -334,6 +339,10 @@ export const messages = defineMessages("error.provider", {
   "error.provider.channelNoAnswer":
     "{provider} ended the turn with no answer. In the channel, click Continue to run the task again, or Reassign to give it to another member.",
   "error.provider.acpProcessStopped": "{provider} stopped before it answered. Send the message again.",
+  "error.provider.lowMemoryStopped":
+    "{provider} stopped while this server was low on memory. Let fewer agents work at the same time, then send the message again.",
+  "error.provider.lowMemoryStoppedHosted":
+    "{provider} stopped while this server was low on memory. Let fewer agents work at the same time, then send the message again. A larger plan gives the server more memory.",
   "error.provider.chatgptPageFailed": "OpenBot could not open the ChatGPT connection page.",
   "error.provider.noneReady": "No agent provider is ready.",
   "error.provider.claudeTurnActive": "Wait for the active Claude turn before refreshing its context.",
@@ -437,6 +446,8 @@ export const messages = defineMessages("error.provider", {
     "Hermes refused this message before it started. Send it again. If Hermes refuses each message, restart OpenBot on the computer that runs this agent.",
   "error.provider.hermesConnectionLost":
     "Hermes lost its connection during this message, so it does not know if the work finished. Check what the agent did before you send the message again.",
+  "error.provider.hermesModelSwitchFailed":
+    "Hermes could not change to that model. Check the model and provider names in your message, or select a model for this agent in the model picker.",
   "error.provider.copilotThinkingRejected":
     "GitHub Copilot could not use this model: the model did not accept its thinking setting. Select a different model for this agent, then send your message again.",
   "error.provider.copilotAnswerIncomplete":
@@ -476,6 +487,8 @@ export const messages = defineMessages("error.provider", {
     "{provider} blocked this message because of its safety rules. If {provider} also blocks your next messages, start a new chat.",
   "error.provider.codexAudioRefused":
     "This model cannot listen to audio, so it did not accept the sound in this chat. OpenBot started a new Codex session with the chat history. To continue, send your request again and ask the agent to work without the sound. To check sound, select a model that can listen to audio in the agent's model menu.",
+  "error.provider.codexAudioUnreadable":
+    "The model could not read the sound in this chat. OpenBot started a new Codex session with the chat history. Try again. If you sent a sound file, send a different one.",
   "error.provider.codexAccountSettingsUnreadable":
     "Codex could not load the settings of your ChatGPT account, so the agent stopped. Try again. If it stops again, select Reconnect for ChatGPT in Server settings → Providers.",
   "error.provider.imageTooSmall":
@@ -500,6 +513,8 @@ export const messages = defineMessages("error.provider", {
     "Muse could not start an MCP server and blocked MCP in this session. OpenBot started a new Muse session with the chat history. Try again. If the error continues, turn off Computer Use or the failed MCP server for this agent.",
   "error.provider.claudeSessionMissing":
     "Claude Code could not find the saved session of this chat. OpenBot started a new Claude Code session with the chat history. Try again.",
+  "error.provider.claudeMcpHistoryRefused":
+    "The model could not read an earlier tool call in this chat. OpenBot started a new Claude Code session with the chat history. Try again. If the error continues, select a different model.",
   "error.provider.opencodeSessionMissing":
     "OpenCode could not find the saved session of this chat. OpenBot started a new OpenCode session with the chat history. Try again.",
   "error.provider.sessionTurnLimit":
@@ -511,6 +526,10 @@ export const messages = defineMessages("error.provider", {
   "error.provider.acpSignInStopped": "The sign-in stopped before it was complete.",
   "error.provider.geminiNoBrowserUseCode":
     "This computer has no browser for the Google sign-in. Choose Log in with code, open the link on any device, then paste the code.",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini can show its sign-in page only on the computer that runs it. Choose Log in with code, open the link on any device, then paste the code.",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini can show its sign-in page only on the computer that runs it. Choose Add account with code, open the link on any device, then paste the code.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini could not open the sign-in page. Install a browser and xdg-utils, then connect from a desktop session on this host. A server with no desktop cannot complete this sign-in.",
   "error.provider.geminiBrowserOpenFailed":
@@ -593,6 +612,8 @@ export const messages = defineMessages("error.provider", {
   "error.provider.accountLimit": "{provider} can hold at most {limit} accounts.",
   "error.provider.accountNotFound": "This {provider} account is not on this computer. Refresh and try again.",
   "error.provider.accountAlreadyAdded": "This {provider} account is already connected.",
+  "error.provider.accountAlreadyAddedFromBrowser":
+    "Google signed in with a {provider} account that is already connected. Google uses the account that is signed in to your web browser. To add another account, select Add account with code, then choose the account on the Google page.",
   "error.provider.accountDefault": "The first {provider} account cannot be removed.",
   "error.provider.accountUsesKey":
     "This {provider} account uses the saved API key and has no sign-in. Change the key in Server settings → Providers.",
@@ -650,6 +671,7 @@ export const messages = defineMessages("error.provider", {
   "error.provider.museRequestUnsupported": "Unsupported Muse server request.",
   "error.provider.museConnectionFailed":
     "Muse connection failed. Resume the conversation to recover its saved history.",
+  "error.provider.museChatStopped": "Muse stopped during this reply. Send your message again.",
   "error.provider.museUnknownSession": "Unknown Muse session.",
   "error.provider.museInvalidToolResult": "Invalid OpenBot tool result.",
   "error.provider.museMcpRequired": "Muse must support session MCP servers.",
@@ -676,6 +698,12 @@ export const messages = defineMessages("error.provider", {
   "error.provider.museSignIn": "Sign in to Muse on the host computer to continue.",
   "error.provider.inceptionSignIn": "Add an Inception API key to continue.",
   "error.provider.deepseekSignIn": "Add a DeepSeek API key to continue.",
+  "error.provider.openrouterKeyLimit":
+    "This request exceeds the spending limit for the saved OpenRouter API key. Check the limit on the Keys page in OpenRouter.",
+  "error.provider.openrouterInFlightBudget":
+    "Your active requests reached the temporary OpenRouter spending limit. Wait a moment, then try again.",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter refused this request. In OpenRouter, check the API key limit under Keys and the balance under Credits. You can also try a less expensive model.",
   "error.provider.openrouterSignIn": "Add an OpenRouter API key to continue.",
   "error.provider.terminalLoginFailed":
     "The sign-in terminal could not open. Open the provider CLI on this host and sign in there, then refresh providers.",

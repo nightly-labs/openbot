@@ -52,6 +52,8 @@ export const messages = {
   "error.team.routeNotFound": "Route niet gevonden.",
   "error.team.requestFailed": "Verzoek mislukt.",
   "error.team.tooManySignInAttempts": "Te veel inlogpogingen. Probeer het later opnieuw.",
+  "error.team.newAddressSignInLimit":
+    "Dit e-mailadres heeft nog geen OpenBot-account en krijgt daarom maar een paar inlogcodes. Probeer het later opnieuw.",
   "error.team.clientUpdateRequired": "Werk deze OpenBot-client bij voordat je verbinding maakt met deze host.",
   "error.team.hostUpdateRequired": "Werk OpenBot bij op de host voordat je verbinding maakt.",
   "error.team.serverSafeMode": "Deze server staat in de veilige modus, omdat OpenBot er niet start.",
@@ -79,12 +81,16 @@ export const messages = {
   "error.team.agentHideUnsupported": "Deze verbinding ondersteunt het verbergen van agents niet.",
   "error.team.agentColorsUnsupported": "Deze verbinding ondersteunt geen agentkleuren.",
   "error.team.agentVoicesUnsupported": "Deze verbinding ondersteunt geen agentstemmen.",
+  "error.team.voiceAudioUnsupported": "Deze verbinding kan geen spraakopnames naar modellen sturen.",
+  "error.team.spokenMessagesUnsupported": "Deze verbinding kan geen berichten uit een spraakgesprek versturen.",
   "error.team.chatColorsUnsupported": "Deze verbinding ondersteunt geen chatkleuren.",
   "error.team.routineRunPlaceUnsupported": "Deze verbinding kan niet wijzigen waar een routine wordt uitgevoerd.",
   "error.team.routinePauseReasonsUnsupported": "Deze verbinding kan niet tonen waarom een routine is gepauzeerd.",
   "error.team.activeQueuesUnsupported": "Deze verbinding kan de wachtrijen van alle agents niet tonen.",
   "error.team.routinesOnceUnsupported": "Deze verbinding kan geen eenmalige routines opslaan.",
   "error.team.routineRunCommandUnsupported": "Deze verbinding kan de uitvoeropdracht van een routine niet geven.",
+  "error.team.routineCalendarUnsupported": "Deze verbinding kan het routineschema niet laden.",
+  "error.team.routineCalendarInvalid": "Het verzoek voor het routineschema is ongeldig.",
   "error.team.threadQueueUnsupported": "Deze verbinding kan de wachtrij van een zijthread niet tonen.",
   "error.team.threadRequestsUnsupported":
     "Deze verbinding kan de verzoeken van een zijthread aan andere agents niet tonen.",
@@ -99,6 +105,8 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "Deze verbinding ondersteunt geen mappen in mappen.",
   "error.team.libraryFoldersUnsupported": "Deze verbinding ondersteunt geen bibliotheekmappen.",
   "error.team.dashboardUnsupported": "Deze verbinding ondersteunt het Dashboard niet.",
+  "error.team.customWidgetsUnsupported": "Deze verbinding ondersteunt geen widgets voor het beginscherm.",
+  "error.team.dashboardPagesUnsupported": "Deze verbinding ondersteunt geen Dashboard-pagina's.",
   "error.team.workflowFoldersUnsupported": "Deze verbinding ondersteunt geen workflowmappen.",
   "error.team.agentNotificationLevelsUnsupported":
     "Deze server kan geen eigen meldingsniveau per agent bewaren. Werk OpenBot bij op de computer waarop de server draait.",
@@ -118,6 +126,11 @@ export const messages = {
   "error.team.sideQuestionUnsupported": "Deze verbinding ondersteunt geen zijvragen.",
   "error.team.liveVoiceUnsupported":
     "Deze server ondersteunt geen Codex live spraak. Werk OpenBot bij op de computer waarop de server draait.",
+  "error.team.geminiLiveVoiceUnsupported":
+    "Deze server ondersteunt geen Gemini live spraak. Werk OpenBot bij op de computer waarop de server draait.",
+  "error.team.clientComputerUnsupported":
+    "Deze server ondersteunt geen gedeelde computers. Werk OpenBot bij op de computer waarop de server draait.",
+  "error.team.clientComputerCommandUnknown": "De agent wacht niet meer op deze actie op je computer.",
   "error.team.routineFlowsUnsupported":
     "Deze server ondersteunt geen routineflows. Werk OpenBot bij op de computer waarop de server draait.",
   "error.team.routineCanvasTooLarge":
@@ -156,8 +169,12 @@ export const messages = {
     "Deze verbinding ondersteunt de compressiegrootte voor deze provider niet.",
   "error.team.cacheExpiryCompactionUnsupported":
     "Deze verbinding ondersteunt comprimeren voordat de cache verloopt niet.",
+  "error.team.backgroundCompactionUnsupported": "Deze verbinding ondersteunt comprimeren op de achtergrond niet.",
+  "error.team.promptSuggestionsUnsupported": "Deze verbinding ondersteunt geen suggesties voor het volgende bericht.",
   "error.team.mediaApprovalCreditsUnsupported": "Deze verbinding ondersteunt de creditgoedkeuringsgrens niet.",
   "error.team.mediaApprovalCreditsInvalid": "Voer een geheel aantal credits in van 0 tot 100.000.",
+  "error.team.googleAppsUsageUnsupported": "Deze verbinding ondersteunt het gebruik van Google-apps niet.",
+  "error.team.googleAppsLimitInvalid": "Voer een geheel aantal credits in van 0 tot 100.000, of zet de limiet uit.",
   "error.team.providerEnvironmentUnsupported": "Deze verbinding ondersteunt geen providervariabelen.",
   "error.team.modelVisibilityUnsupported": "Deze verbinding ondersteunt de modellijst niet.",
   "error.team.providerDefaultUnsupported": "Deze verbinding ondersteunt de standaardaanbieder niet.",
@@ -218,6 +235,7 @@ export const messages = {
   "error.team.signInRelayUsed": "Deze inlog is al verstuurd.",
   "error.team.signInRelayMismatch": "Dit adres hoort niet bij deze inlog.",
   "error.team.signInRelayLinkUnknown": "Geen enkele agent op deze server heeft deze inloglink getoond.",
+  "error.team.hostSharedInstructionsUnsupported": "Deze verbinding ondersteunt Over mij en de regels niet.",
   "error.team.hostPersonalityUnsupported": "Deze verbinding ondersteunt de persoonlijkheid van de server niet.",
   "error.team.agentWaitsUnsupported": "Deze verbinding ondersteunt geen open wachtpunten.",
   "error.team.pendingApprovalUnsupported": "Deze verbinding kan geen volledige goedkeuring lezen.",

@@ -3,7 +3,13 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
+import { serializeChatTagReference } from "@openbot/contracts/chat-tag-references";
+import {
+  AGENT_PROVIDERS,
+  CONVERSATION_SNAPSHOT_MESSAGE_LIMIT,
+  type ConversationMessage,
+  latestTurnAnswer,
+} from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import { z } from "zod";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -22,6 +28,8 @@ process.env.CODEX_HOME = join(home, ".codex");
 process.env.OPENBOT_CODEX_PATH = fakeCodex;
 mkdirSync(home, { recursive: true });
 
+const { DashboardPagesStore } = await import("../src/backend/dashboard-pages-store");
+const { DashboardPagesService } = await import("../src/main/dashboard-pages-service");
 const { AgentService } = await import("../src/backend/agent-service");
 const { AgentStore } = await import("../src/backend/agent-store");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
@@ -50,8 +58,8 @@ process.stdout.on("error", (error) => {
   throw error;
 });
 const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
-const finish = (threadId, turnId) => {
-  const item = { type: "agentMessage", id: "message-" + turnId, text: "Done.", phase: "final_answer" };
+const finish = (threadId, turnId, text = "Done.") => {
+  const item = { type: "agentMessage", id: "message-" + turnId, text, phase: "final_answer" };
   write({ method: "item/completed", params: { threadId, turnId, item } });
   write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
 };
@@ -77,6 +85,12 @@ const answer = (message) => {
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       const step = [...text.matchAll(/STEP:([a-z0-9-]+)/g)].at(-1)?.[1];
+      if (step === "mcp-wait") return;
+      if (step === "mcp-redact") return finish(params.threadId, turnId, "Result: mcp-test-private-value");
+      if (step === "quiet-preview") return finish(params.threadId, turnId, "[[no-update]]");
+      if (step === "fail-preview") {
+        return write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: turnId, status: "failed", error: { message: "Test failure" } } } });
+      }
       const call = step ? JSON.parse(readFileSync(PLAN, "utf8"))[step] : undefined;
       if (!call) return setTimeout(() => finish(params.threadId, turnId), 20);
       const id = "tool-" + turnId;
@@ -187,7 +201,9 @@ function pass(name: string, condition: boolean, detail?: string) {
 }
 
 async function stepResult(step: string) {
-  const entry = await waitFor(`the ${step} tool result`, () => toolLogs().find((item) => item.step === step));
+  const entry = await waitFor(`the ${step} tool result`, () =>
+    toolLogs().find((item) => item.step === step && (!step.startsWith("mcp-") || item.result !== null)),
+  );
   const text = entry.result?.contentItems.map((item) => item.text).join("\n") ?? JSON.stringify(entry.error);
   const result = { step, success: entry.result?.success === true, text };
   report.calls.push(result);
@@ -199,7 +215,15 @@ const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
 const hidden: { agentId: string | null } = { agentId: null };
+const pages = new DashboardPagesStore(join(userData, "pages.json"));
+const dashboard = new DashboardPagesService(pages);
+let autoApprove = true;
+const { actionFixture, mcpTables } = await import("./openbot-mcp-actions-e2e");
+const tables = mcpTables(store.sharedRoot);
 const agents = new AgentService({
+  tables,
+  dashboardPages: dashboard.forAgents(),
+  personCanAdminister: (personId) => personId === PERSON.id,
   store,
   mailbox,
   browser,
@@ -210,9 +234,14 @@ const agents = new AgentService({
   channelPersonAgentLevel: (personId, agentId) =>
     personId === MEMBER.id && agentId === hidden.agentId ? "none" : "chat",
   approvalAutomation: {
-    autoApproves: () => true,
+    autoApproves: () => autoApprove,
     set: () => Effect.succeed({ defaultAutoApprove: true, autoApproveOverrides: {} }),
   },
+});
+
+const approvals: { requestId: string | number; reason: string | null }[] = [];
+agents.on("event", (event) => {
+  if (event.type === "approval") approvals.push({ requestId: event.approval.requestId, reason: event.approval.reason });
 });
 
 function idle(agentId: string) {
@@ -237,6 +266,143 @@ async function create(name: string) {
   return agent;
 }
 
+async function checkPreviewOutsideSnapshot() {
+  const { id: agentId } = await runCauseEffect(
+    store.createAgent({ name: "Reporter", description: "Writes reports.", avatarSeed: "reporter", avatarHue: null }),
+  );
+  const threadId = store.ensureThreadIdNow(agentId);
+  const request = "Check the last two reports.";
+  const answer = "Both reports are complete.";
+  const count = CONVERSATION_SNAPSHOT_MESSAGE_LIMIT * 2;
+  const message = (index: number, author: ConversationMessage["author"], text: string): ConversationMessage => ({
+    id: `report-${index}`,
+    author,
+    text,
+    createdAt: new Date(index * 1000).toISOString(),
+    status: "completed",
+  });
+  const reply = message(count + 1, "assistant", answer);
+  database.persistConversationChanges({
+    agentId,
+    threadId,
+    activeTurnId: null,
+    changedMessages: [
+      message(0, "user", request),
+      ...Array.from({ length: count }, (_, index) => ({
+        ...message(index + 1, "assistant", "Checking the report."),
+        itemType: "commentary",
+      })),
+      reply,
+    ],
+    eventType: "conversation.updated",
+  });
+  await runCauseEffect(store.updatePreview(agentId, answer));
+  const recent = database.readConversationPage(
+    agentId,
+    threadId,
+    { type: "latest" },
+    CONVERSATION_SNAPSHOT_MESSAGE_LIMIT,
+  );
+  assert.ok(recent.pageInfo.hasOlder && recent.messages.every((item) => item.text !== request));
+  await Effect.runPromise(
+    agents.deleteConversationMessage({ agentId, messageId: reply.id }, { memberId: null, deleteAny: true }),
+  );
+  pass(
+    "A request outside the recent chat pages replaces the deleted reply",
+    database.listAgents().find((agent) => agent.id === agentId)?.preview === request &&
+      store.get(agentId)?.preview === request,
+  );
+}
+
+async function checkDeletedPreviews() {
+  const { id: agentId } = await create("Preview");
+  const mentioned = await create("Mentioned");
+  const tag = serializeChatTagReference("agent", mentioned.name, mentioned.id);
+  const request = `Ask ${tag} to check the latest release. ${"Review the notes. ".repeat(11).trim()}`;
+  await runCauseEffect(agents.sendMessage({ agentId, text: request }, PERSON));
+  await idle(agentId);
+  const { messages, threadId } = await runCauseEffect(agents.readConversation(agentId));
+  const first = messages.find((message) => message.text === "Hello.");
+  const last = messages.findLast((message) => message.author === "assistant" && message.text === "Done.");
+  const current = messages.find((message) => message.text === request);
+  assert.ok(first && last && current);
+  const preview = () => database.listAgents().find((agent) => agent.id === agentId);
+  const remove = (messageId: string) =>
+    Effect.runPromise(agents.deleteConversationMessage({ agentId, messageId }, { memberId: null, deleteAny: true }));
+  const time = preview()?.updatedAt;
+  await remove(first.id);
+  pass("Deleting an older request keeps the latest reply in the sidebar", preview()?.preview === last.text);
+  await remove(last.id);
+  const shortened = preview()?.preview;
+  pass(
+    "The previous request replaces a deleted reply",
+    !!shortened && shortened.startsWith("Ask @Mentioned") && shortened.length < request.length,
+  );
+  const saved = () => database.readConversationMessages(agentId, threadId, [current.id]).length === 1;
+  database.connection.exec(`
+    CREATE TEMP TRIGGER reject_preview BEFORE INSERT ON orchestration_events
+    WHEN NEW.event_type = 'agent.preview-updated'
+    BEGIN SELECT RAISE(ABORT, 'Test preview write failure'); END
+  `);
+  try {
+    await assert.rejects(remove(current.id));
+    const retained = await runCauseEffect(agents.readConversation(agentId));
+    pass(
+      "A failed preview write keeps the message, delivery and preview",
+      saved() &&
+        retained.messages.some((item) => item.id === current.id) &&
+        !!mailbox.getDelivery(current.id) &&
+        preview()?.preview === shortened &&
+        store.get(agentId)?.preview === shortened,
+    );
+  } finally {
+    database.connection.exec("DROP TRIGGER reject_preview");
+  }
+  await runCauseEffect(store.updateAgent({ agentId: mentioned.id, name: "Renamed" }));
+  await remove(current.id);
+  pass(
+    "Deleting a long request removes its shortened preview after a rename",
+    !saved() && !mailbox.getDelivery(current.id) && preview()?.preview === "Done.",
+  );
+  pass("Removing a message keeps the chat time", preview()?.updatedAt === time);
+  const previous = messages.find(
+    (message) => message.author === "assistant" && message.id !== last.id && message.text === "Done.",
+  );
+  assert.ok(previous);
+  await remove(previous.id);
+  pass("An empty chat keeps no deleted preview", preview()?.preview === "");
+  const repeat = "STEP:fail-preview";
+  const send = async (text: string) => {
+    await runCauseEffect(agents.sendMessage({ agentId, text }, PERSON));
+    await idle(agentId);
+  };
+  await send(repeat);
+  await send("Check the old result.");
+  await send(repeat);
+  const history = await runCauseEffect(agents.readConversation(agentId));
+  const attempts = history.messages.filter((item) => item.text === repeat);
+  assert.ok(attempts[0] && attempts[1]?.status === "failed" && preview()?.preview === repeat);
+  await remove(attempts[0].id);
+  pass("A repeated request that failed keeps its preview", preview()?.preview === repeat);
+  const routine = agents.createRoutine({
+    agentId,
+    name: "Check for updates",
+    instruction: "STEP:quiet-preview",
+    active: false,
+    timezone: "UTC",
+    schedule: { kind: "daily", time: "09:00" },
+  });
+  const run = await runCauseEffect(agents.testRoutine({ agentId, routineId: routine.id }));
+  assert.ok(run.deliveryId);
+  await idle(agentId);
+  await send("STEP:fail-preview after a quiet routine");
+  const after = await runCauseEffect(agents.readConversation(agentId));
+  const recent = after.messages.find((item) => item.text === "STEP:fail-preview after a quiet routine");
+  assert.ok(recent && after.messages.some((item) => item.text === "[[no-update]]"));
+  await remove(recent.id);
+  pass("A quiet routine marker stays out of the preview", preview()?.preview === repeat);
+}
+
 const hiddenDeliveries = (agentId: string) =>
   agents.listQueue(agentId).deliveries.filter((delivery) => delivery.sender.kind === "agent").length;
 
@@ -246,6 +412,15 @@ try {
   const helper = await create("Helper");
   const secret = await create("Secret");
   hidden.agentId = secret.id;
+  await runCauseEffect(pages.initialize());
+  for (const [id, agentId] of [
+    ["private", secret.id],
+    ["visible", lead.id],
+  ] as const) {
+    await runCauseEffect(
+      pages.mutate({ type: "write", page: { id, agentId, title: id, markdown: `Report for ${id}` } }),
+    );
+  }
   const listedIds = (text: string) =>
     listedAgents
       .parse(JSON.parse(text))
@@ -255,6 +430,26 @@ try {
   writeFileSync(
     planFile,
     JSON.stringify({
+      "member-pages": { tool: "dashboard_page", args: { action: "list" } },
+      "member-read": { tool: "dashboard_page", args: { action: "read", pageId: "private" } },
+      "member-show": { tool: "dashboard_page", args: { action: "show", pageId: "private" } },
+      "member-publish": { tool: "dashboard_page", args: { action: "publish", pageId: "visible" } },
+      "person-remove": { tool: "dashboard_page", args: { action: "remove", pageId: "visible" } },
+      "remove-changed": { tool: "dashboard_page", args: { action: "remove", pageId: "visible" } },
+      "remove-unchanged": { tool: "dashboard_page", args: { action: "remove", pageId: "visible" } },
+      "person-publish": {
+        tool: "dashboard_page",
+        args: { action: "publish", pageId: "visible", password: "example-unlock-phrase" },
+      },
+      "person-read": { tool: "dashboard_page", args: { action: "read", pageId: "private" } },
+      "member-delegate": {
+        tool: "send_message",
+        args: { recipientAgentIds: [helper.id], text: "STEP:helper-read", expectsReply: false },
+      },
+      "helper-read": { tool: "dashboard_page", args: { action: "read", pageId: "private" } },
+      "mcp-approved": { tool: "send_message", args: { recipientAgentIds: [helper.id], text: "STEP:mcp-loop" } },
+      "mcp-loop": { tool: "list_agents", args: {} },
+      "mcp-delegate": { tool: "send_message", args: { recipientAgentIds: [helper.id], text: "MCP forwarding" } },
       "member-list": { tool: "list_agents", args: {} },
       "person-list": { tool: "list_agents", args: {} },
       "member-send-secret": {
@@ -285,6 +480,91 @@ try {
     }),
   );
 
+  for (const step of [
+    "member-pages",
+    "member-read",
+    "member-show",
+    "member-publish",
+    "member-delegate",
+    "person-read",
+  ]) {
+    await runCauseEffect(
+      agents.sendMessage({ agentId: lead.id, text: `STEP:${step}` }, step === "person-read" ? PERSON : MEMBER),
+    );
+    const reply = await stepResult(step);
+    await idle(lead.id);
+    if (step === "member-pages")
+      pass(
+        "The member sees only the visible page",
+        reply.success && reply.text.includes("visible") && !reply.text.includes("private"),
+      );
+    else if (step === "person-read")
+      pass("The local user can read the hidden report", reply.success && reply.text.includes("Report for private"));
+    else if (step === "member-publish")
+      pass("The member cannot publish", !reply.success && reply.text.includes("server owner or admin"));
+    else if (step === "member-delegate") {
+      const delegated = await stepResult("helper-read");
+      await idle(helper.id);
+      pass(
+        "Delegation preserves the page access limits",
+        reply.success && !delegated.success && delegated.text.includes("No Dashboard page"),
+      );
+    } else pass(`${step} does not reveal the hidden page`, !reply.success && reply.text.includes("No Dashboard page"));
+  }
+  autoApprove = false;
+  await runCauseEffect(agents.sendMessage({ agentId: lead.id, text: "STEP:person-publish" }, PERSON));
+  const approval = await waitFor("publication approval", () => approvals[0]);
+  await runCauseEffect(agents.respondToApproval({ requestId: approval.requestId, decision: "decline" }));
+  const declined = await stepResult("person-publish");
+  await idle(lead.id);
+  pass(
+    "The owner can decline publication without exposing the password",
+    approval.reason?.includes("visible") === true &&
+      !approval.reason.includes("example-unlock-phrase") &&
+      !declined.success &&
+      declined.text.includes("declined") &&
+      !declined.text.includes("example-unlock-phrase"),
+  );
+  await runCauseEffect(agents.sendMessage({ agentId: lead.id, text: "STEP:person-remove" }, PERSON));
+  const removal = await waitFor("deletion approval", () => approvals[1]);
+  await runCauseEffect(agents.respondToApproval({ requestId: removal.requestId, decision: "decline" }));
+  const kept = await stepResult("person-remove");
+  await idle(lead.id);
+  pass(
+    "The approval names the deletion and declining keeps the page",
+    removal.reason?.includes("Delete") === true &&
+      removal.reason.includes("visible") &&
+      !kept.success &&
+      dashboard.read("visible")?.title === "visible",
+  );
+  await runCauseEffect(agents.sendMessage({ agentId: lead.id, text: "STEP:remove-changed" }, PERSON));
+  const stale = await waitFor("approval before a change to the target", () => approvals[2]);
+  await runCauseEffect(
+    pages.mutate({ type: "write", page: { id: "visible", agentId: lead.id, title: "visible", markdown: "Updated" } }),
+  );
+  await runCauseEffect(agents.respondToApproval({ requestId: stale.requestId, decision: "accept" }));
+  const refused = await stepResult("remove-changed");
+  await idle(lead.id);
+  pass(
+    "Approval for the previous version cannot delete the changed page",
+    !refused.success && refused.text.includes("Dashboard changed") && dashboard.read("visible")?.markdown === "Updated",
+  );
+  await runCauseEffect(agents.sendMessage({ agentId: lead.id, text: "STEP:remove-unchanged" }, PERSON));
+  const current = await waitFor("approval before a change to another page", () => approvals[3]);
+  await runCauseEffect(
+    pages.mutate({
+      type: "write",
+      page: { id: "private", agentId: secret.id, title: "private", markdown: "Other update" },
+    }),
+  );
+  await runCauseEffect(agents.respondToApproval({ requestId: current.requestId, decision: "accept" }));
+  const removed = await stepResult("remove-unchanged");
+  await idle(lead.id);
+  pass(
+    "An update to another page does not cancel deletion of the approved page",
+    removed.success && dashboard.read("visible") === null && dashboard.read("private")?.markdown === "Other update",
+  );
+  autoApprove = true;
   await runCauseEffect(agents.sendMessage({ agentId: lead.id, text: "STEP:member-list" }, MEMBER));
   const memberList = await stepResult("member-list");
   await idle(lead.id);
@@ -347,6 +627,60 @@ try {
     `${personToHelper.text} ${personChain.text}`,
   );
 
+  await checkDeletedPreviews();
+  await checkPreviewOutsideSnapshot();
+  await import("./openbot-mcp-remote-e2e");
+  const { checkOpenBotMcp } = await import("./openbot-mcp-e2e");
+  const reviewer = await create("Reviewer");
+  await runCauseEffect(
+    store.updateAgent({ agentId: reviewer.id, access: "workspace", computerUse: false, taskLimit: 1 }),
+  );
+  await runCauseEffect(store.updateAgent({ agentId: helper.id, access: "workspace", computerUse: false }));
+  const generated = await runCauseEffect(
+    mailbox.storeGeneratedAttachment({
+      bytes: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGOw+Q8AAXoBPJdZhK8AAAAASUVORK5CYII=",
+        "base64",
+      ),
+      name: "result.png",
+      mimeType: "image/png",
+      kind: "image",
+      ownerAgentId: reviewer.id,
+    }),
+  );
+  const revokedReceipt = await checkOpenBotMcp(
+    join(userData, "mcp"),
+    reviewer.id,
+    secret.id,
+    helper.id,
+    {
+      agents,
+      actions: () => actionFixture(agents, tables),
+      savePeer: (input) => agents.saveMcpServer(input),
+      files: () => [generated],
+      cost: () => 0.5,
+      mailbox,
+      turnAnswer: (agentId, turnId) =>
+        latestTurnAnswer(database.readTurnAssistantMessages(agentId, turnId), turnId)?.text ?? null,
+    },
+    pass,
+  );
+  await waitFor("the revoked request to fail", () => mailbox.getDelivery(revokedReceipt)?.delivery.status === "failed");
+  pass(
+    "Revocation prevents a queued MCP task from starting",
+    mailbox.getDelivery(revokedReceipt)?.delivery.turnId === null,
+  );
+  pass(
+    "An incoming MCP task cannot forward work through the agent router",
+    !(await stepResult("mcp-delegate")).success,
+  );
+  const onward = await stepResult("mcp-approved");
+  pass(
+    "A granted agent can ask a paired specialist for an answer",
+    onward.success && onward.text.includes("Done."),
+    onward.text,
+  );
+  pass("A delegated agent cannot delegate another hop", !(await stepResult("mcp-loop")).success);
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

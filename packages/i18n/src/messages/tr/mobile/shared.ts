@@ -2,13 +2,13 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/shared";
 
 export const messages = {
-  "mobile.shared.crop.choose": "Seç",
-  "mobile.shared.crop.label": "Fotoğraf kırpma",
-  "mobile.shared.crop.hint": "Fotoğrafı taşımak için sürükleyin. Ölçeklendirmek için sıkıştırın.",
-  "mobile.shared.splash.loading": "Hesap yükleniyor",
-  "mobile.shared.photo.openFailed": "Bu fotoğraf açılamadı. Tekrar deneyin.",
-  "mobile.shared.photo.tooLarge": "OpenBot bu fotoğrafı yeterince küçültemedi. Daha basit bir fotoğraf seçin.",
-  "mobile.shared.save.changes": "Değişiklikleri kaydet",
+  "mobile.shared.crop.choose": "Tamam",
+  "mobile.shared.crop.label": "Fotoğrafı kes",
+  "mobile.shared.crop.hint": "Fotoğrafı taşımak için sürükleyin. Ölçeklemek için çimdikleyin.",
+  "mobile.shared.splash.loading": "Hesabınız getiriliyor",
+  "mobile.shared.photo.openFailed": "Bu fotoğraf açılamıyor. Yeniden deneyin.",
+  "mobile.shared.photo.tooLarge": "OpenBot bu fotoğrafı yeterince küçültemedi. Daha sade bir fotoğraf seçin.",
+  "mobile.shared.save.changes": "Değişiklikleri sakla",
   "mobile.shared.permission.openSettings": "Ayarlar'ı aç",
   "mobile.shared.permission.notNow": "Şimdi değil",
   "mobile.shared.permission.camera.title": "Kamera erişimi kapalı",

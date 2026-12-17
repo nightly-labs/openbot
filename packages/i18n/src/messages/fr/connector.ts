@@ -384,7 +384,7 @@ export const messages = {
     "Seules votre discussion « Message à vous-même » et les personnes que vous autorisez peuvent écrire. Les autres ne reçoivent pas de réponse. Désactivé, OpenBot répond aux inconnus avec un code.",
   "connector.whatsapp.workingMessage": "Message « En cours… »",
   "connector.whatsapp.workingMessageDescription":
-    "OpenBot l’envoie pendant que l’agent travaille, puis le remplace par la réponse. Une demande qui attend une demande précédente reçoit aussi un message d’attente. Avec un numéro personnel, seule votre discussion « Message à vous-même » reçoit ces messages. Désactivez pour n’envoyer que la réponse.",
+    "OpenBot l’envoie pendant que l’agent travaille, puis le remplace par la réponse. Une demande qui attend une demande précédente reçoit aussi un message d’attente. Seule votre discussion « Message à vous-même » reçoit ces messages, pas les autres discussions ni les groupes. Désactivez pour n’envoyer que la réponse.",
   "connector.whatsapp.statusReactions": "Réactions d’état",
   "connector.whatsapp.statusReactionsDescription":
     "OpenBot réagit avec 👀 quand un message arrive et avec ✅ quand la réponse est prête. Désactivez pour n’envoyer aucune réaction.",
@@ -485,11 +485,13 @@ export const messages = {
   "connector.whatsapp.groupAdded": "Ajouté",
   "connector.whatsapp.requestsTitle": "Demandes pour {number}",
   "connector.whatsapp.requestsDescription":
-    "Ces personnes ont écrit au numéro et ont reçu un code. Approuvez une personne uniquement si elle vous a donné le même code.",
+    "Ces personnes ont écrit au numéro et ont reçu un code. Approuvez une personne uniquement si elle vous a donné le même code. Si vous refusez une demande, la personne peut écrire de nouveau pour recevoir un nouveau code.",
   "connector.whatsapp.requestsEmpty": "Aucune demande.",
   "connector.whatsapp.requestDetail": "Code {code} · {number}",
   "connector.whatsapp.approve": "Approuver",
   "connector.whatsapp.deny": "Refuser",
+  "connector.whatsapp.deniedToast": "Demande de {name} refusée",
+  "connector.whatsapp.deniedToastDetail": "Si cette personne écrit de nouveau, une nouvelle demande s’affiche ici.",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "Partagez un coffre 1Password dédié avec OpenBot via un compte de service, pour que les agents puissent se connecter aux sites dans le navigateur d’OpenBot.",

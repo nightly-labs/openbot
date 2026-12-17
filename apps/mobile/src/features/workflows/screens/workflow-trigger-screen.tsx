@@ -1,4 +1,5 @@
 import { canAdministerServer, type RoutineSchedule, type WorkflowTriggerType } from "@openbot/contracts/ipc";
+import { webhookUrlWithToken } from "@openbot/contracts/signal-protocol/webhook-route";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import {
   type RoutineScheduleDraft,
@@ -9,7 +10,6 @@ import {
 } from "@openbot/team-client/routine-schedule-draft";
 import { useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import Check from "lucide-react-native/icons/check";
 import { useEffect, useState } from "react";
 import { Alert } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -46,6 +46,7 @@ import {
 import { copyWithHaptic } from "@/shared/lib/clipboard";
 import { haptics } from "@/shared/lib/haptics";
 import { currentText, useText } from "@/shared/lib/text";
+import { Check } from "@/shared/ui/icons";
 
 const NEW_SCHEDULE: RoutineSchedule = { kind: "daily", time: "09:00" };
 
@@ -87,7 +88,13 @@ const SLACK_CHOICE: TriggerChoice = {
   description: "mobile.workflow.trigger.slackHint",
 };
 
-const HOST_TYPES: readonly WorkflowTriggerType[] = ["github", "discord", "telegram", "slack"];
+const EMAIL_CHOICE: TriggerChoice = {
+  type: "email",
+  title: "mobile.workflow.trigger.email",
+  description: "mobile.workflow.discord.triggerComputerOnly",
+};
+
+const HOST_TYPES: readonly WorkflowTriggerType[] = ["github", "discord", "telegram", "slack", "email"];
 const TRIGGER_DEFAULTS: Partial<Record<WorkflowTriggerType, Record<string, string>>> = {
   github: GITHUB_TRIGGER_DEFAULTS,
   telegram: TELEGRAM_TRIGGER_DEFAULTS,
@@ -146,17 +153,26 @@ export function WorkflowTriggerScreen() {
     setTriggerProblem(problem);
     if (!problem) setSchedule(node.id, routineScheduleFromDraft(next));
   };
+  const savedWebhookUrl = async () => {
+    const reloaded = await saved.refetch();
+    return reloaded.data?.triggers.find((state) => state.nodeId === node.id)?.webhookUrl ?? null;
+  };
   const makeSecret = async () => {
     if (!draft.workflowId) return;
     const text = currentText();
     try {
-      const { secret } = await rotateWorkflowWebhookSecret(
+      const { secret, urlToken } = await rotateWorkflowWebhookSecret(
         { workflowId: draft.workflowId, nodeId: node.id },
         draft.serverId,
       );
       void haptics.notification("success");
+      const webhookUrl = savedTrigger?.webhookUrl ?? (await savedWebhookUrl());
+      const secretUrl = webhookUrl && urlToken ? webhookUrlWithToken(webhookUrl, urlToken) : null;
       Alert.alert(text.t("mobile.workflow.webhook.secretTitle"), secret, [
         { text: text.t("mobile.workflow.webhook.copySecret"), onPress: () => copyWithHaptic(secret) },
+        ...(secretUrl
+          ? [{ text: text.t("mobile.workflow.webhook.copySecretUrl"), onPress: () => copyWithHaptic(secretUrl) }]
+          : []),
         { text: text.t("common.done"), style: "cancel" },
       ]);
     } catch (error) {
@@ -206,6 +222,7 @@ export function WorkflowTriggerScreen() {
           ...((admin && githubSupported) || type === "github" ? [GITHUB_CHOICE] : []),
           ...(type === "message" ? [MESSAGE_CHOICE] : []),
           ...(type === "discord" ? [DISCORD_CHOICE] : []),
+          ...(type === "email" ? [EMAIL_CHOICE] : []),
           ...(telegramOffered || type === "telegram" ? [TELEGRAM_CHOICE] : []),
           ...(slackOffered || type === "slack" ? [SLACK_CHOICE] : []),
         ].map((choice) => (
@@ -217,6 +234,7 @@ export function WorkflowTriggerScreen() {
               !editable ||
               choice.type === "message" ||
               choice.type === "discord" ||
+              choice.type === "email" ||
               ((choice.type === "telegram" || choice.type === "slack") && !chats.editable) ||
               (!admin && (HOST_TYPES.includes(choice.type) || HOST_TYPES.includes(type)))
             }

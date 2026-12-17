@@ -28,6 +28,7 @@ import { PanelResizer } from "@openbot/ui/components/PanelResizer";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, Show, untrack } from "solid-js";
+import { EmailAccountPicker } from "./EmailAccountPicker";
 import { FolderMark, MenuMark, MoreMenu, SideMenu, SideRow, TagMark } from "./EmailParts";
 import { EmailRulesDialog, emailRuleCount } from "./EmailRules";
 import {
@@ -36,6 +37,7 @@ import {
   type EmailPlace,
   type EmailSystemPlace,
   FOLDER_ICONS,
+  senderName,
   TAG_COLORS,
 } from "./email-model";
 import {
@@ -189,7 +191,7 @@ function FolderIconMenu(props: { view: EmailViewState; folder: EmailFolder }) {
   const { t } = useText();
   const pick = (icon: string | null) => props.view.model.setFolderIcon(props.folder.accountId, props.folder.path, icon);
   return (
-    <DropdownMenu.Sub overlap gutter={4}>
+    <DropdownMenu.Sub gutter={4}>
       <DropdownMenu.SubTrigger>
         <Smile aria-hidden="true" />
         <span>{t("email.folders.icon")}</span>
@@ -437,7 +439,7 @@ function TagItems(props: { view: EmailViewState; tag: EmailTag; onDelete: () => 
         <Pencil aria-hidden="true" />
         {t("email.action.rename")}
       </DropdownMenu.Item>
-      <DropdownMenu.Sub overlap gutter={4}>
+      <DropdownMenu.Sub gutter={4}>
         <DropdownMenu.SubTrigger>
           <TagMark hue={props.tag.hue} />
           {t("email.tags.color")}
@@ -659,9 +661,15 @@ export function EmailSide(props: {
             )}
           </For>
         </ul>
-        <For each={view.accounts()} keyed={(account) => account.id}>
-          {(account) => <FolderSection view={view} account={account()} title={t("email.folders.title")} />}
-        </For>
+        <Show when={view.scopeAccount()} keyed>
+          {(account) => (
+            <FolderSection
+              view={view}
+              account={account}
+              title={view.accounts().length > 1 ? senderName(account) : t("email.folders.title")}
+            />
+          )}
+        </Show>
         <TagSection view={view} />
         <span class="sr-only" aria-live="polite">
           <Show when={view.state.orderNote} keyed>
@@ -669,6 +677,7 @@ export function EmailSide(props: {
           </Show>
         </span>
       </div>
+      <EmailAccountPicker view={view} />
       <Show when={rulesOpen()}>
         <EmailRulesDialog view={view} onClose={() => setRulesOpen(false)} />
       </Show>

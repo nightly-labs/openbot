@@ -208,6 +208,39 @@ export const messages = {
   "marketplace.plugin.aave.prompt.usdcRates": "Wat levert nu meer op voor USDC: Aave V3 of V4 op Ethereum?",
   "marketplace.plugin.aave.prompt.healthFactor":
     "Wat is de health factor van 0x0a42b2f3a0d54157dbd7cc346335a4f1909fc02c, en hoe ver is die van liquidatie?",
+  "marketplace.plugin.t3Code.tagline": "Start en volg T3 Code-threads",
+  "marketplace.plugin.t3Code.description":
+    "Agents starten T3 Code-threads in je projecten, wachten erop en lezen hun resultaten. T3 Code bepaalt wat OpenBot mag: Read only, Supervised of Full access.",
+  "marketplace.plugin.t3Code.app": "Threads, projecten en modellen van een T3 Code-omgeving.",
+  "marketplace.plugin.t3Code.prompt.launch": "Start in mijn project een T3 Code-thread die de falende test oplost.",
+  "marketplace.plugin.t3Code.prompt.wait":
+    "Wacht tot mijn T3 Code-threads klaar zijn en vertel me welke een antwoord nodig hebben.",
+  "marketplace.plugin.t3Code.prompt.list": "Welke T3 Code-threads draaien er nu?",
+  "marketplace.t3Code.steps": "Stappen",
+  "marketplace.t3Code.step.where": "Locatie",
+  "marketplace.t3Code.step.signIn": "Inloggen",
+  "marketplace.t3Code.step.agents": "Agents",
+  "marketplace.t3Code.where.title": "Waar draait T3 Code?",
+  "marketplace.t3Code.where.description": "OpenBot maakt verbinding met de MCP-server van die T3 Code.",
+  "marketplace.t3Code.where.choice": "Waar T3 Code draait",
+  "marketplace.t3Code.where.here": "Deze computer",
+  "marketplace.t3Code.where.server": "Server {name}",
+  "marketplace.t3Code.where.found": "Gevonden",
+  "marketplace.t3Code.where.looking": "Zoeken",
+  "marketplace.t3Code.where.notRunning": "Niet actief",
+  "marketplace.t3Code.where.foundHint": "{address} · versie {version}",
+  "marketplace.t3Code.where.notRunningHint": "Open T3 Code op deze computer om het hier te gebruiken.",
+  "marketplace.t3Code.where.notRunningServerHint": "Start T3 Code op {name} om het daar te gebruiken.",
+  "marketplace.t3Code.where.other": "Andere computer",
+  "marketplace.t3Code.where.otherHint": "Gebruik de MCP-URL uit T3 Code › Settings › Sharing & access.",
+  "marketplace.t3Code.where.address": "MCP-URL",
+  "marketplace.t3Code.where.invalid": "Plak de MCP-URL die T3 Code toont.",
+  "marketplace.t3Code.where.notSecure":
+    "Inloggen vereist een https-adres. Zet T3 Connect aan in T3 Code en gebruik de MCP-URL daarvan.",
+  "marketplace.t3Code.agents.title": "Kies de agents die T3 Code gebruiken",
+  "marketplace.t3Code.agents.description":
+    "Alleen deze agents krijgen de T3 Code-tools. Je kunt dit later op deze pagina wijzigen.",
+  "marketplace.t3Code.agents.label": "Agents die T3 Code kunnen gebruiken",
   "marketplace.plugin.canva.tagline": "Ontwerpen, assets en exports",
   "marketplace.plugin.canva.description":
     "Met Canva maak en bewerk je ontwerpen met woorden, doorzoek je je eigen ontwerpbibliotheek, upload en orden je assets, exporteer je in het formaat dat een kanaal nodig heeft en plaats je opmerkingen waar het werk is. Elke gebruiker logt in met een eigen Canva-account, en de agent kan doen wat dat account kan.",
@@ -467,15 +500,16 @@ export const messages = {
   "marketplace.plugin.postiz.prompt.week": "Welke berichten zijn voor volgende week ingepland?",
   "marketplace.plugin.postiz.prompt.draft":
     "Stel een LinkedIn-bericht op over onze nieuwe release, maar plan het niet in.",
-  "marketplace.plugin.trypost.tagline": "Socialemediaplanning",
+  "marketplace.plugin.trypost.tagline": "Social media inplannen",
   "marketplace.plugin.trypost.description":
-    "Met TryPost kunnen agents je gekoppelde kanalen weergeven en posts opstellen, inplannen, in de wachtrij zetten en publiceren op X, LinkedIn, Instagram, Facebook, TikTok, YouTube, Threads, Bluesky, Mastodon, Pinterest en meer. Agents kunnen ook statistieken lezen, ideeën en goedkeuringen beheren en publicatietijden instellen. Log in de browser in op je TryPost-account en kies een workspace. Agents kunnen een post direct publiceren, dus controleer elke post voordat je hem goedkeurt.",
+    "Met TryPost kunnen agents je gekoppelde kanalen tonen en berichten opstellen, inplannen, in de wachtrij zetten en publiceren op X, LinkedIn, Instagram, Facebook, TikTok, YouTube, Threads, Bluesky, Mastodon, Pinterest en meer. Agents kunnen ook analyses lezen, ideeën en goedkeuringen beheren en publicatietijden instellen. Log via de browser in op je TryPost-account en kies een werkruimte. Agents kunnen een bericht direct publiceren, dus controleer elk bericht voordat je het goedkeurt.",
   "marketplace.plugin.trypost.app":
-    "Kanalen, posts, wachtrij, ideeën en statistieken, via de MCP-server van TryPost met inloggen in de browser.",
-  "marketplace.plugin.trypost.prompt.week": "Welke posts staan deze week ingepland?",
+    "Kanalen, berichten, wachtrij, ideeën en analyses, via de MCP-server van TryPost met inloggen in de browser.",
+  "marketplace.plugin.trypost.prompt.week": "Welke berichten staan deze week gepland?",
   "marketplace.plugin.trypost.prompt.draft":
-    "Schrijf een concept voor een LinkedIn-post over onze nieuwe release, maar plan hem niet in.",
-  "marketplace.plugin.trypost.prompt.analytics": "Welke van mijn posts van vorige maand hadden de meeste interactie?",
+    "Stel een LinkedIn-bericht op over onze nieuwe release, maar plan het niet in.",
+  "marketplace.plugin.trypost.prompt.analytics":
+    "Welke van mijn berichten van vorige maand kregen de meeste interactie?",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub en meer dan 1000 andere apps",
   "marketplace.plugin.composio.description":
     "Composio koppelt je agents via één MCP-server met Gmail, Slack, GitHub en meer dan 1000 andere apps. Log in met je Composio-account. Als een agent een app nodig heeft, vraagt hij je die app te koppelen.",
@@ -619,15 +653,16 @@ export const messages = {
   "marketplace.plugin.googleCalendar.prompt.week": "Vat mijn vergaderingen van deze week samen.",
   "marketplace.plugin.googleCalendar.prompt.freeTime":
     "Zoek volgende week een vrij uur en zet een vergadering met Alex in mijn agenda.",
-  "marketplace.plugin.clickup.tagline": "Taken, docs en teamupdates",
+  "marketplace.plugin.clickup.tagline": "Taken, documenten en teamupdates",
   "marketplace.plugin.clickup.description":
-    "Met ClickUp kunnen agents taken, docs, opmerkingen en chats doorzoeken, taken, lijsten en docs maken en bijwerken, opmerkingen plaatsen, chatberichten sturen en tijd registreren. Elke gebruiker meldt zich in de browser aan bij een eigen ClickUp-account. Agents krijgen dezelfde rechten als de gebruiker. Ze kunnen taken naar de prullenbak verplaatsen en opmerkingen verwijderen.",
+    "Met ClickUp kunnen agents taken, documenten, opmerkingen en chat doorzoeken, taken, lijsten en documenten maken en bijwerken, opmerkingen plaatsen, chatberichten sturen en tijd bijhouden. Elke gebruiker logt via de browser in met een eigen ClickUp-account. Agents krijgen dezelfde rechten als de gebruiker. Ze kunnen taken naar de prullenbak verplaatsen en opmerkingen verwijderen.",
   "marketplace.plugin.clickup.app":
-    "Taken, docs, opmerkingen, chat en tijdregistratie, via de MCP-server van ClickUp met aanmelding in de browser.",
-  "marketplace.plugin.clickup.prompt.findTasks": "Zoek mijn open ClickUp-taken die deze week vervallen.",
-  "marketplace.plugin.clickup.prompt.createTask": "Maak een ClickUp-taak van deze actiepunten en wijs die aan mij toe.",
+    "Taken, documenten, opmerkingen, chat en tijdregistratie, via de MCP-server van ClickUp met inloggen in de browser.",
+  "marketplace.plugin.clickup.prompt.findTasks": "Zoek mijn openstaande ClickUp-taken die deze week af moeten zijn.",
+  "marketplace.plugin.clickup.prompt.createTask":
+    "Maak een ClickUp-taak voor deze actiepunten en wijs die aan mij toe.",
   "marketplace.plugin.clickup.prompt.summarizeDoc":
-    "Zoek de nieuwste projectupdate in ClickUp en vat de open vragen samen.",
+    "Zoek de laatste projectupdate in ClickUp en vat de openstaande vragen samen.",
   "marketplace.plugin.coinbase.tagline": "Cryptokoersen, portefeuilles en handel",
   "marketplace.plugin.coinbase.description":
     "Met Coinbase lezen agents koersen, saldi, portefeuilles, orders en kosten in Coinbase Advanced Trade, bekijken en plaatsen ze orders, wisselen ze tussen assets en verplaatsen ze geld tussen portefeuilles. Elke gebruiker meldt zich in de browser aan bij een eigen Coinbase-account. Agents hebben dezelfde rechten als de gebruiker. Orders en omwisselingen gebruiken echt geld, en agents kunnen x402-verzoeken betalen met het USDC-saldo.",

@@ -192,5 +192,5 @@ export const messages = {
   "language.region.ve": "Венесуэла",
   "language.region.vn": "Вьетнам",
   "language.region.ye": "Йемен",
-  "language.region.za": "ЮАР",
+  "language.region.za": "Южно-Африканская Республика",
 } as const satisfies PartialTranslation<typeof source>;

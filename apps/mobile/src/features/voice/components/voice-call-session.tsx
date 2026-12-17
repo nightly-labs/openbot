@@ -81,7 +81,7 @@ function useSendToOutbox(target: (text: string) => OutboxTarget) {
   const targetRef = useRef(target);
   targetRef.current = target;
   return useCallback(
-    (text: string) => store.add(targetRef.current(text), { text, replyToMessageId: null, files: [] }),
+    (text: string) => store.add(targetRef.current(text), { text, replyToMessageId: null, files: [], spoken: true }),
     [store],
   );
 }
@@ -249,6 +249,14 @@ function GptVoiceCall({ request, online, source }: RunnerProps) {
 }
 
 function PhoneVoiceCall({ request, online, source }: RunnerProps) {
+  const workspace = useMobileWorkspaceReader();
+  const { kind, id, serverId } = request.target;
+  useEffect(() => {
+    if (online && kind === "agent" && source.provider === "codex")
+      void workspace()
+        .prepareVoiceAgent(id, serverId)
+        .catch(() => undefined);
+  }, [workspace, online, kind, id, serverId, source.provider]);
   const foreground = useCallForeground();
   const car = useCarPlayConnected();
   const shown = useShownHere(request.key);

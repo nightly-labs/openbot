@@ -3,15 +3,15 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/app";
 
 export const messages = {
-  "error.app.externalLinkProtocol": "只有 HTTP(S) 連結可以在外部瀏覽器中開啟。",
-  "error.app.notificationsUnsupported": "該系統不支援桌面通知。",
-  "error.app.notificationSettingsMissing": "該系統沒有通知設定頁面。",
-  "error.app.notReady": "OpenBot 尚未就緒。",
-  "error.app.macSecureStorageUnavailable": "macOS 安全儲存不可用。",
-  "error.app.secretStorageUnavailable": "系統金鑰儲存不可用。",
-  "error.app.remoteIdentityUnavailable": "遠端主機身份不可用。",
-  "error.app.iceServersMissing": "Remote Signal 尚未提供 ICE 伺服器。",
-  "error.app.finishLocalTest": "請先完成本機測試再切換顯示器。",
+  "error.app.externalLinkProtocol": "只有 HTTP(S) 連結才能在外部瀏覽器中開啟。",
+  "error.app.notificationsUnsupported": "此係統不支援桌面通知。",
+  "error.app.notificationSettingsMissing": "此係統沒有通知設定頁面。",
+  "error.app.notReady": "OpenBot 還沒有準備好。",
+  "error.app.macSecureStorageUnavailable": "無法使用 macOS 安全儲存。",
+  "error.app.secretStorageUnavailable": "無法使用系統的金鑰儲存。",
+  "error.app.remoteIdentityUnavailable": "遠端主機的身份不可用。",
+  "error.app.iceServersMissing": "遠端 Signal 尚未提供 ICE 伺服器。",
+  "error.app.finishLocalTest": "請先完成本機測試，再切換顯示器。",
   "error.app.windowBlockedBySecuritySoftware":
     "這台電腦上的安全軟體可能停止了 OpenBot 視窗。請在安全軟體（例如 Kaspersky）中將 OpenBot.exe 新增為受信任的應用程式，然後重新啟動 OpenBot。",
 } as const satisfies PartialTranslation<typeof source>;

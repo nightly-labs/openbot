@@ -14,7 +14,7 @@ assert.ok(
   process.argv.length === 3 && (phase === "--phase=before" || phase === "--phase=after"),
   "Use --phase=before or --phase=after.",
 );
-const out = resolve(import.meta.dirname, ".openbot-build/muse-workspace-roots-e2e", phase.slice(8));
+const out = resolve(import.meta.dirname, "../.openbot-build/muse-workspace-roots-e2e", phase.slice(8));
 const deadlineMs = 8_000;
 
 const fixture = `#!${process.execPath}
@@ -62,6 +62,11 @@ lines.on("line", (line) => {
     }
     sessionId = p.sessionId;
     result({ session: { sessionId } });
+    return;
+  }
+  if (message.method === "task/list") {
+    if (!sessionId || p.sessionId !== sessionId) return reject("session mismatch");
+    result({ tasks: [] });
     return;
   }
   if (message.method === "session/read") {
@@ -281,7 +286,9 @@ try {
             "The SDK stops its child through EOF.",
           );
           assert.deepEqual(
-            result.requests.filter((entry) => entry.event === "request").map((entry) => entry.method),
+            result.requests
+              .filter((entry) => entry.event === "request" && entry.method !== "task/list")
+              .map((entry) => entry.method),
             [
               "initialize",
               "initialized",

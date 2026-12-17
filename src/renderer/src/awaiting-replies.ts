@@ -5,7 +5,7 @@ import {
   type QueueDelivery,
   type QueueSnapshot,
 } from "@openbot/contracts/ipc";
-import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
+import { markdownPreviewSource, markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import type { AgentMessage, AgentProfile } from "@openbot/ui/data";
 import {
   type AwaitingReplyItem,
@@ -42,6 +42,7 @@ export function agentAwaitingReplies(input: AgentAwaitingInput): AwaitingReplyIt
   const lastUserIndex = input.messages.findLastIndex((message) => message.author === "you");
   const lastRequestIndex = lastRequestIndexByRecipient(input.messages);
   const rows: AwaitingReplyItem[] = [];
+  const waitHolders = new Map<string, AwaitingReplyItem>();
   const shownReplies = new Set<string>();
   input.messages.forEach((message, index) => {
     const exchange = message.exchange;
@@ -63,20 +64,21 @@ export function agentAwaitingReplies(input: AgentAwaitingInput): AwaitingReplyIt
       const state = deliveryState(delivery.status);
       const superseded = index < lastUserIndex || index < (lastRequestIndex.get(delivery.recipientAgentId) ?? index);
       if (!state || (awaitingReplyEnded(state) && superseded)) continue;
-      const wait = awaitingReplyEnded(state) ? undefined : input.waits?.[delivery.recipientAgentId];
       const row = rowFor(delivery.recipientAgentId, state, id);
       const stoppable = state === "asked" && row.agent !== undefined;
-      rows.push({
+      const openRow: AwaitingReplyItem = {
         ...row,
-        ...(wait ? { wait } : {}),
         ...(stoppable ? { deliveryId: delivery.id } : { stoppable: false }),
-      });
+      };
+      rows.push(openRow);
+      if (!awaitingReplyEnded(state)) claimWait(waitHolders, delivery.recipientAgentId, openRow);
     }
     const exchangeRows = rows.slice(firstRow);
     if (exchangeRows.some((row) => row.state === "asked" || row.state === "working")) {
       for (const row of exchangeRows) delete row.detail;
     }
   });
+  attachWaits(waitHolders, input.waits);
   for (const reply of replies) {
     if (shownReplies.has(reply.id) || reply.sender.kind !== "agent") continue;
     rows.push(rowFor(reply.sender.agentId, "replied", reply.id, reply));
@@ -90,17 +92,35 @@ export function threadAwaitingReplies(
   waits: Record<string, SidebarAgentWait> | undefined,
 ): AwaitingReplyItem[] {
   const { t } = currentText();
-  return (task?.awaitedReplies ?? []).map(({ messageId, recipientAgentId, status }) => {
+  const waitHolders = new Map<string, AwaitingReplyItem>();
+  const rows = (task?.awaitedReplies ?? []).map(({ messageId, recipientAgentId, status }) => {
     const agent = agents.find((candidate) => candidate.id === recipientAgentId);
-    const wait = waits?.[recipientAgentId];
-    return {
+    const row: AwaitingReplyItem = {
       id: `${messageId}:${recipientAgentId}`,
       agent,
       name: agent?.name ?? t("chat.activity.agentFallback"),
       state: deliveryState(status) ?? "working",
-      ...(wait ? { wait } : {}),
     };
+    claimWait(waitHolders, recipientAgentId, row);
+    return row;
   });
+  attachWaits(waitHolders, waits);
+  return rows;
+}
+
+function claimWait(holders: Map<string, AwaitingReplyItem>, agentId: string, row: AwaitingReplyItem): void {
+  const held = holders.get(agentId);
+  if (!held || row.state === "working" || held.state !== "working") holders.set(agentId, row);
+}
+
+function attachWaits(
+  holders: ReadonlyMap<string, AwaitingReplyItem>,
+  waits: Record<string, SidebarAgentWait> | undefined,
+): void {
+  for (const [agentId, row] of holders) {
+    const wait = waits?.[agentId];
+    if (wait) row.wait = wait;
+  }
 }
 
 function lastRequestIndexByRecipient(messages: readonly AgentMessage[]): Map<string, number> {
@@ -165,5 +185,5 @@ function replyResult(text: string): string {
 }
 
 function previewText(text: string): string {
-  return markdownPreviewText(text).slice(0, PREVIEW_LIMIT);
+  return markdownPreviewText(markdownPreviewSource(text)).slice(0, PREVIEW_LIMIT);
 }

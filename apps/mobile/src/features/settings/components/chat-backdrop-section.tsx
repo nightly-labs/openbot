@@ -4,9 +4,6 @@ import { File } from "expo-file-system";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { Typography } from "heroui-native";
-import Ban from "lucide-react-native/icons/ban";
-import ImageIcon from "lucide-react-native/icons/image";
-import Sparkles from "lucide-react-native/icons/sparkles";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -28,6 +25,7 @@ import { PauseSlider } from "@/features/voice/components/pause-slider";
 import { haptics } from "@/shared/lib/haptics";
 import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
+import { Ban, Image as ImageIcon, Sparkles } from "@/shared/ui/icons";
 
 const SCENE_LABELS = {
   pond: "mobile.settings.appearance.backdrop.pond",

@@ -20,6 +20,18 @@ const HERMES_SILENT_MARKER = "[silent]";
 
 const FILLER_ANSWERS = new Set(["empty", "no output", "no reply", "no_reply", "no response", "no text"]);
 
+const NO_UPDATE_LOOKALIKE_PHRASES = ["no update", "no updates", "routine no update", "silent", "no reply"];
+
+const NO_UPDATE_LOOKALIKE_MAX_LENGTH = 32;
+
+const BRACKETS_ONLY = /^[\s[\](){}<>`]+$/;
+
+const MARKER_OPENER = /^[[({<`]/;
+
+const JOINED_WORDS = /\p{L}[_-]\p{L}/u;
+
+const LOOKALIKE_EDGES = /^[\s[\](){}<>`*_.:!-]+|[\s[\](){}<>`*_.:!-]+$/g;
+
 export const ROUTINE_NO_UPDATE_TOOL = "routine_no_update";
 
 export const ROUTINE_REPORT_FAILURE_TOOL = "routine_report_failure";
@@ -77,6 +89,28 @@ export function isFillerAnswer(text: string): boolean {
   return FILLER_ANSWERS.has(phrase);
 }
 
+export function isRoutineNoUpdateLookalike(text: string): boolean {
+  const answer = text.trim();
+  if (answer === "" || answer.length > NO_UPDATE_LOOKALIKE_MAX_LENGTH) return false;
+  if (BRACKETS_ONLY.test(answer)) return true;
+  const markerShaped = MARKER_OPENER.test(answer) || JOINED_WORDS.test(answer);
+  return markerShaped && NO_UPDATE_LOOKALIKE_PHRASES.includes(lookalikePhrase(answer));
+}
+
+export function mayBecomeRoutineNoUpdateLookalike(text: string): boolean {
+  const answer = text.trim();
+  if (!MARKER_OPENER.test(answer) || answer.length > NO_UPDATE_LOOKALIKE_MAX_LENGTH) return false;
+  const phrase = lookalikePhrase(answer);
+  return BRACKETS_ONLY.test(answer) || NO_UPDATE_LOOKALIKE_PHRASES.some((lookalike) => lookalike.startsWith(phrase));
+}
+
+function lookalikePhrase(answer: string): string {
+  return answer
+    .replace(LOOKALIKE_EDGES, "")
+    .replace(/[\s_-]+/g, " ")
+    .toLowerCase();
+}
+
 export function mayBecomeNoUpdateAnswer(text: string): boolean {
   const answer = text.trim();
   return ROUTINE_NO_UPDATE_MARKER.startsWith(answer) || HERMES_SILENT_MARKER.startsWith(answer.toLowerCase());
@@ -87,6 +121,7 @@ export function settleQuietRoutineTurn(
   turnId: string,
   noUpdateCalled: boolean,
   provider: AgentProviderRef | undefined,
+  routineRun = false,
 ): boolean {
   const turnMessages = snapshot.messages.filter(
     (message) => message.author === "assistant" && message.turnId === turnId,
@@ -94,9 +129,16 @@ export function settleQuietRoutineTurn(
   const markers = new Set(
     turnMessages.filter((message) => isTextAnswer(message) && (noUpdateCalled || isNoUpdateAnswer(message.text))),
   );
-  if (markers.size === 0 && !noUpdateCalled) return false;
+  const lookalikes = new Set(
+    routineRun
+      ? turnMessages.filter(
+          (message) => isTextAnswer(message) && !markers.has(message) && isRoutineNoUpdateLookalike(message.text),
+        )
+      : [],
+  );
+  if (markers.size === 0 && lookalikes.size === 0 && !noUpdateCalled) return false;
   const reported = turnMessages.some(
-    (message) => !markers.has(message) && !isWorkNote(message) && carriesContent(message),
+    (message) => !markers.has(message) && !lookalikes.has(message) && !isWorkNote(message) && carriesContent(message),
   );
   const narration = quietNarration(provider);
   const dropped = reported

@@ -368,7 +368,7 @@ export const messages = defineMessages("connector", {
     "Only your “Message yourself” chat and the people you allow can write. Other people get no reply. When it is off, OpenBot replies to unknown people with a code.",
   "connector.whatsapp.workingMessage": "“Working on it…” message",
   "connector.whatsapp.workingMessageDescription":
-    "OpenBot posts it while the agent works, then replaces it with the answer. A request that waits for an earlier request gets a waiting message too. On a personal number, only your “Message yourself” chat gets these messages. Turn off to post only the answer.",
+    "OpenBot posts it while the agent works, then replaces it with the answer. A request that waits for an earlier request gets a waiting message too. Only your “Message yourself” chat gets these messages. Other chats and groups do not get them. Turn off to post only the answer.",
   "connector.whatsapp.statusReactions": "Status reactions",
   "connector.whatsapp.statusReactionsDescription":
     "OpenBot reacts with 👀 when a message arrives and with ✅ when the answer is ready. Turn off to send no reactions.",
@@ -438,9 +438,9 @@ export const messages = defineMessages("connector", {
   "connector.whatsapp.keep": "Keep linked",
   "connector.whatsapp.close": "Close",
   "connector.whatsappAgent.description":
-    "Talk to an OpenBot agent in your own WhatsApp chat. WhatsApp gives each agent a key in Settings > Agents.",
+    "Talk to an OpenBot agent in your own WhatsApp chat. It cannot post in groups. WhatsApp gives each agent a key in Settings > Agents.",
   "connector.whatsappAgent.descriptionHost":
-    "Talk to an agent on this server in your own WhatsApp chat. WhatsApp gives each agent a key in Settings > Agents.",
+    "Talk to an agent on this server in your own WhatsApp chat. It cannot post in groups. WhatsApp gives each agent a key in Settings > Agents.",
   "connector.whatsappAgent.summary": {
     one: "{count} agent in WhatsApp",
     other: "{count} agents in WhatsApp",
@@ -460,7 +460,7 @@ export const messages = defineMessages("connector", {
   "connector.whatsappAgent.newKey": "Connect again",
   "connector.whatsappAgent.dialogTitle": "Connect a WhatsApp agent",
   "connector.whatsappAgent.dialogDescription":
-    "Only you can write to this agent in WhatsApp. The messages go through the servers of WhatsApp and are not end-to-end encrypted.",
+    "Only you can write to this agent in WhatsApp, and it cannot post in groups. The messages go through the servers of WhatsApp and are not end-to-end encrypted.",
   "connector.whatsappAgent.stepSettings": "In WhatsApp on your phone, open Settings, then Agents",
   "connector.whatsappAgent.stepAdd": "Tap Add an agent, type a name, and copy the API key",
   "connector.whatsappAgent.stepPaste": "Paste the key here and select the agent that answers",
@@ -473,9 +473,10 @@ export const messages = defineMessages("connector", {
     "OpenBot deletes the key and stops reading this WhatsApp chat. To remove the agent from WhatsApp too, delete it in Settings > Agents.",
   "connector.whatsappAgent.disconnectEffect": "You can no longer write to {name} in WhatsApp.",
   "connector.whatsappAgent.disconnectKept": "The agent and its conversations stay in OpenBot.",
-  "connector.whatsappAgent.legacyLabel": "Legacy: link a number as a device",
+  "connector.whatsappAgent.legacyLabel": "Link a number as a device",
   "connector.whatsappAgent.legacyDescription":
-    "The old way. OpenBot links a WhatsApp number as a linked device with a QR code, and the people you allow can write to it.",
+    "Use this for groups, or when WhatsApp has no Agents option. OpenBot links a WhatsApp number as a linked device, and the people and groups that you allow can write to it.",
+  "connector.whatsappAgent.linkNumberInstead": "Link a number instead",
   "connector.whatsapp.sendersTitle": "Who can write to {number}",
   "connector.whatsapp.sendersDescription": "These contacts and groups can give work to your agents.",
   "connector.whatsapp.sendersEmpty": "Only you can write. Add a contact or a group.",
@@ -505,11 +506,13 @@ export const messages = defineMessages("connector", {
   "connector.whatsapp.groupAdded": "Added",
   "connector.whatsapp.requestsTitle": "Requests for {number}",
   "connector.whatsapp.requestsDescription":
-    "These people wrote to the number and got a code. Approve a person only when they gave you the same code.",
+    "These people wrote to the number and got a code. Approve a person only when they gave you the same code. When you deny a request, the person can write again to get a new code.",
   "connector.whatsapp.requestsEmpty": "No requests.",
   "connector.whatsapp.requestDetail": "Code {code} · {number}",
   "connector.whatsapp.approve": "Approve",
   "connector.whatsapp.deny": "Deny",
+  "connector.whatsapp.deniedToast": "Request from {name} denied",
+  "connector.whatsapp.deniedToastDetail": "If this person writes again, a new request shows here.",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "Share a dedicated 1Password vault with OpenBot through a service account, so agents can sign in to sites in the OpenBot browser.",

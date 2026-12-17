@@ -178,6 +178,10 @@ type Story = StoryObj<typeof meta>;
 
 export const Empty: Story = {};
 
+export const PromptSuggestion: Story = {
+  args: { suggestion: "Run the tests again and show me the failures.", onDismissSuggestion: fn() },
+};
+
 export const WithDraft: Story = {
   args: { value: "Prepare a concise update for tomorrow." },
 };

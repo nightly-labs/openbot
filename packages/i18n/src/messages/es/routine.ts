@@ -232,6 +232,9 @@ export const messages = {
   "routine.calendar.loadFailed": "No se pudieron cargar las rutinas.",
   "routine.calendar.tomorrowAt": "Mañana a las {time}",
   "routine.calendar.entryMeta": "{when} · {schedule} · {status}",
+  "routine.calendar.workflowRunLabel": "Flujo de trabajo {name}, {time}, {status}",
+  "routine.calendar.openWorkflow": "Abrir el flujo de trabajo {name}",
+  "routine.calendar.workflowEntryMeta": "Flujo de trabajo · {when} · {schedule} · {status}",
   "routine.calendar.openAgent": "Abrir {name}",
   "routine.calendar.completed": "Completada",
   "routine.calendar.new": "Nueva rutina",
@@ -314,6 +317,10 @@ export const messages = {
   "routine.webhook.secretWarning": "Copia este secreto ahora. No se volverá a mostrar.",
   "routine.webhook.secretHidden": "Oculto",
   "routine.webhook.copySecret": "Copiar secreto",
+  "routine.webhook.secretUrl": "URL con secreto",
+  "routine.webhook.copySecretUrl": "Copiar URL con secreto",
+  "routine.webhook.secretUrlHint":
+    "Da esta URL a un remitente que no puede crear la firma de OpenBot, como Tally o Gumroad. Acepta cualquier cuerpo JSON o un cuerpo de formulario.",
   "routine.webhook.regenerateSecret": "Regenerar secreto de firma",
   "routine.webhook.regenerateTitle": "¿Regenerar el secreto de firma?",
   "routine.webhook.regenerateDescription":
@@ -364,4 +371,12 @@ export const messages = {
   "routine.settings.discardDescription": "Se perderán los cambios no guardados de esta rutina.",
   "routine.settings.discardConfirm": "Descartar cambios",
   "routine.settings.keepEditing": "Seguir editando",
+  "routine.webhook.domainUse": "Usar tu propio dominio",
+  "routine.webhook.domainChange": "Cambiar dominio",
+  "routine.webhook.domainLabel": "Dominio del webhook",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "Un proxy en este dominio debe enviar cada solicitud sin cambios a hooks.openbot.run. Todos los endpoints de webhook de este servidor lo usan. Déjalo vacío para usar el predeterminado.",
+  "routine.webhook.domainChecking": "Comprobando el dominio…",
+  "routine.webhook.domainFailed": "No se pudo guardar el dominio.",
 } as const satisfies PartialTranslation<typeof source>;

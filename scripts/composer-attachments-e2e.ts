@@ -28,7 +28,7 @@ let passed = false;
 const page = session.page;
 page.setDefaultTimeout(15_000);
 const png = Array.from(
-  Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZlS8AAAAASUVORK5CYII=", "base64"),
+  Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGOw+Q8AAXoBPJdZhK8AAAAASUVORK5CYII=", "base64"),
 );
 const png2 = [...png, 0];
 const hash = (bytes: number[]) => createHash("sha256").update(new Uint8Array(bytes)).digest("hex");
@@ -168,7 +168,28 @@ try {
     document.getSelection()?.removeAllRanges();
     document.getSelection()?.addRange(range);
   });
-  await pasteImages(source, [png]);
+  const release = await source.evaluateHandle((element, bytes) => {
+    const file = new File([new Uint8Array(bytes)], "image.png", { type: "image/png" });
+    const gate = Promise.withResolvers<void>();
+    file.arrayBuffer = async () => {
+      await gate.promise;
+      return Blob.prototype.arrayBuffer.call(file);
+    };
+    const clipboard = new DataTransfer();
+    clipboard.items.add(file);
+    element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: clipboard }));
+    return () => gate.resolve();
+  }, png);
+  try {
+    const preview = page.getByRole("img", { name: "image.png", exact: true });
+    await preview.evaluate((image: HTMLImageElement) => image.decode());
+    assert.equal(await layout(source), "Before  after");
+    results.push("The pasted image is visible before the file upload can read its bytes.");
+  } finally {
+    await release.evaluate((resume) => resume());
+    await release.dispose();
+  }
+  await waitReady(source);
   await page.waitForFunction(
     () => document.querySelectorAll(".composer-editor-surface [data-attachment-reference-id]").length === 1,
   );
@@ -245,7 +266,7 @@ try {
   await source.fill("See the file");
   await page.locator("input[data-openbot-attachment-picker]").setInputFiles(pickedPath);
   const removePicked = page.getByRole("button", { name: "Remove picked.png", exact: true });
-  await removePicked.waitFor();
+  await page.getByRole("button", { name: "Preview picked.png", exact: true }).waitFor();
   const pickedCopy = await copy(source);
   await removePicked.click();
   await removePicked.waitFor({ state: "detached" });

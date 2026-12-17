@@ -121,7 +121,8 @@ export const CREDITS_HOLD_REASONS = ["balance", "agentsOff"] as const;
 export type CreditsHoldReason = (typeof CREDITS_HOLD_REASONS)[number];
 
 export const CREDITS_HOLD_ACTIONS = ["continue", "enable", "skip", "mute"] as const;
-export type CreditsHoldAction = (typeof CREDITS_HOLD_ACTIONS)[number];
+export const CREDITS_HOLD_ANSWERS = [...CREDITS_HOLD_ACTIONS, "own"] as const;
+export type CreditsHoldAction = (typeof CREDITS_HOLD_ANSWERS)[number];
 
 export const CREDITS_HOLD_CALL_LIMIT = 1_000;
 export const CREDITS_HOLD_AMOUNT_LIMIT = 1_000_000_000;
@@ -133,6 +134,7 @@ export interface CreditsHold {
   cost: number;
   balance: number | null;
   canEnable: boolean;
+  own?: number;
 }
 
 export interface MediaApprovalRead {
@@ -160,6 +162,7 @@ export function parseCreditsHold(value: unknown): CreditsHold | null {
     return null;
   if (!isCreditsHoldAmount(value.cost) || !isBoolean(value.canEnable)) return null;
   if (value.balance !== null && !isCreditsHoldAmount(value.balance)) return null;
+  if (value.own !== undefined && !isCreditsHoldAmount(value.own)) return null;
   return {
     reason: value.reason,
     images: value.images,
@@ -167,6 +170,7 @@ export function parseCreditsHold(value: unknown): CreditsHold | null {
     cost: value.cost,
     balance: value.balance,
     canEnable: value.canEnable,
+    ...(value.own === undefined ? {} : { own: value.own }),
   };
 }
 
@@ -188,7 +192,7 @@ export function decodeMediaApprovalRead(value: unknown): MediaApprovalRead {
 export function parseRespondToCreditsHoldInput(value: unknown): RespondToCreditsHoldInput {
   const { agentId, requestId } = parseReadMediaApprovalInput(value);
   const action = isDynamicRecord(value) ? value.action : undefined;
-  if (!isOneOf(CREDITS_HOLD_ACTIONS, action)) throw new Error("Invalid credits hold action.");
+  if (!isOneOf(CREDITS_HOLD_ANSWERS, action)) throw new Error("Invalid credits hold action.");
   return { agentId, requestId, action };
 }
 

@@ -316,6 +316,7 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "ヘッダー名にはスペースや : ( ) / などの記号を使えません。Authorization のような名前を使い、キーまたはトークンは「値」に入力してください。",
   "error.backend.mcpServerNoAnswer": "サーバーは {seconds} 秒以内に応答しませんでした。",
+  "error.backend.mcpServerNoAnswerWithOutput": "サーバーは {seconds} 秒以内に応答しませんでした。出力: {detail}",
   "error.backend.mcpSignInNotAccepted": "サーバーはそのサインインを受け付けませんでした。",
   "error.backend.mcpSignInGrantRefused":
     "サーバーがサインインを受け付けませんでした。もう一度サインインしてください。問題が続く場合は、アカウントがこのアプリと同じサイトまたはリージョンにあることを確認してください。",
@@ -327,6 +328,17 @@ export const messages = {
     "先に OpenBot アカウントにサインインしてください。Google へのサインインを完了するために必要です。",
   "error.backend.googleSignInUnavailable":
     "OpenBot は Google へのサインインを完了できませんでした。後でもう一度お試しください。",
+  "error.backend.googleMcpDailyLimit":
+    "{service} はこの Google アカウントの今日の OpenBot 上限に達しました。明日また使えます。",
+  "error.backend.googleMcpLimited": "Google が {service} の利用を一時的に制限しています。後でもう一度お試しください。",
+  "error.backend.googleAppsLimitReached":
+    "{service} を停止しました: このサーバーは Google アプリの月間クレジット上限に達しました。オーナーまたは管理者が「サーバー設定 > Google アプリ」で上限を変更できます。",
+  "error.backend.googleAppsNoCredits":
+    "{service} を停止しました: このサーバーには Google アプリをさらに呼び出すためのクレジットが足りません。オーナーまたは管理者が「サーバー設定 > Google アプリ」でクレジットを購入できます。",
+  "error.backend.googleAppsCreditsUnavailable":
+    "OpenBot は現在 {service} の呼び出しに使うクレジットを取得できません。後でもう一度お試しください。",
+  "error.backend.googleAppsMonthlyLimit":
+    "このサーバーには今月の有料の Google アプリ呼び出しが残っていません。クレジットを追加してから、もう一度お試しください。",
   "error.backend.mcpSignInAppRefused":
     "サインインサーバーがこのサーバーのサインインアプリを受け付けませんでした。サインインアプリのクライアント ID とクライアントシークレットを確認してから、もう一度サインインしてください。",
   "error.backend.mcpSignInAppSecretMissing":
@@ -358,7 +370,7 @@ export const messages = {
   "error.backend.mcpSignInRefused": "サインインページでアクセスが拒否されました。もう一度サインインしてください。",
   "error.backend.mcpSignInResponseTimedOut": "サインインの応答が時間内に届きませんでした。",
   "error.backend.mcpSignInMetadataUnreadable":
-    "OpenBot はこのサーバーのサインイン情報を読み取れませんでした。サーバーアドレスを確認して再試行してください。",
+    "OpenBot はこのサーバーのサインイン情報を読み取れませんでした。サーバーのアドレスを確認して、もう一度お試しください。",
   "error.backend.mcpSignInAnswerUnreadable":
     "サインインサーバーから OpenBot が読み取れない応答が返されました。サービスから API キーまたはトークンが提供されている場合は、このサーバーの設定に追加してから、もう一度接続をテストしてください。",
   "error.backend.mcpServerExited":
@@ -371,6 +383,8 @@ export const messages = {
     "MCP サーバー {name} のプログラムが OpenBot を実行しているコンピューターにインストールされていないため、OpenBot は起動できませんでした。そのコンピューターに {name} を提供するアプリをインストールするか、マーケットプレイス、アプリで {name} をオフにしてください。",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} は MCP サーバー {name} を使えません。ツール {tool} の入力形式に {provider} が対応していないためです。{provider} のエージェントは {name} なしで動作します。ほかのプロバイダーのエージェントは引き続き使えます。",
+  "error.backend.mcpServerToolCheckPending":
+    "{name} がツール一覧を時間内に送らなかったため、{provider} のエージェントはこのチャットで MCP サーバー {name} を使いません。OpenBot がツールを確認した後のチャットでは {name} を使えます。",
   "error.backend.mcpServerStartAbandoned":
     "サーバーが起動する前に {provider} が待つのをやめたため、{provider} のエージェントはこのサーバーのツールを使えません。",
   "error.backend.mcpServerStoppedDuringCall": "MCP サーバーがこの呼び出しに応答する前に停止しました。",
@@ -435,10 +449,20 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "このフォルダーはそこへ移動できません。",
   "error.backend.dashboardCardLimit": "ダッシュボードに置けるカードは {limit} 枚までです。",
   "error.backend.dashboardCardGone": "カードが存在しないか、すでに削除されています。",
+  "error.backend.customWidgetLimit": "このサーバーに保存できるホーム画面ウィジェットは {limit} 個までです。",
+  "error.backend.customWidgetGone": "ウィジェットが存在しないか、すでに削除されています。",
+  "error.backend.customWidgetPictureGone": "ウィジェットの画像が存在しないか、すでに置き換えられています。",
   "error.backend.dashboardCardSize": "カードをこのサイズにすることはできません。",
   "error.backend.dashboardChart": "カードのグラフが無効です。",
   "error.backend.dashboardContent": "カードのタイトルまたは内容が空か、長すぎます。",
   "error.backend.dashboardRefresh": "自動更新には、コマンドと 10 秒から 1 日までの間隔が必要です。",
+  "error.backend.dashboardPageLimit": "ダッシュボードに置けるページは {limit} 件までです。",
+  "error.backend.dashboardPageGone": "ページが存在しないか、すでに削除されています。",
+  "error.backend.dashboardPagePublishUnavailable": "ページを公開するには OpenBot にサインインしてください。",
+  "error.backend.dashboardPageContent":
+    "ページのタイトルまたは本文が空か長すぎます。または、ソースかルーティンが無効です。",
+  "error.backend.dashboardPageMasked":
+    "OpenBot はページを表示するときにシークレットを隠すため、このテキストの一部（たとえば key という名前のフィールドの値）が隠されます。フィールド名を変えるかシークレットを削除してから、ページをもう一度書き込んでください。",
   "error.backend.workflowFolderLimit": "1 つのサーバーに置けるワークフローのフォルダーは {limit} 個までです。",
   "error.backend.workflowFolderPlacementLimit": "フォルダー内のワークフローが多すぎます。",
   "error.backend.sectionNameDuplicate": "セクション名は重複しないようにしてください。",
@@ -548,6 +572,8 @@ export const messages = {
   "error.backend.mcpServerHttpUrl":
     "サーバーは {status} を返しました。URL を確認してください。リンクが間違っているか、期限切れか、削除されている可能性があります。",
   "error.backend.mcpServerTemporaryFailure": "{host} で現在問題が発生しています。数分後にもう一度お試しください。",
+  "error.backend.mcpServerBlocksNetwork":
+    "{host} は、OpenBot を実行しているコンピューターのネットワークからの接続をブロックしています。もう一度サインインしても解決しません。後でもう一度試すか、別のネットワークを使用してください。",
   "error.backend.mcpServerBearerKey":
     "このサーバーはサインインではなく API キーを使います。ヘッダーで、キーに Authorization、値に Bearer とスペースのあとに API キーを入力してください。",
   "error.backend.mcpSignInAppUrl": "サインインアプリには有効なサーバー URL が必要です。",
@@ -593,4 +619,11 @@ export const messages = {
   "error.backend.gmailSendFailed": "Gmail は下書きを送信しませんでした: {reason}",
   "error.backend.memorySourceSignedOut":
     "このエージェントは {name} にサインインしていません。あなたの設定でもう一度サインインするようユーザーに依頼してください。",
+  "error.backend.webhookDomainInvalid": "ドメイン名を入力してください。例: hooks.example.com。",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot は https://{domain} に接続できませんでした。DNS レコードと TLS 証明書を確認して、もう一度お試しください。",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} は Webhook リクエストを変更せずに hooks.openbot.run へ送っていません。プロキシを確認して、もう一度お試しください。",
+  "error.backend.dashboardPageChanged":
+    "ダッシュボードのページが変更されました。内容を確認してもう一度お試しください。",
 } as const satisfies PartialTranslation<typeof source>;

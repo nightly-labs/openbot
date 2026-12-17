@@ -6,6 +6,7 @@ import {
   type AttachmentDownloadProgress,
   type AttachmentImportEvent,
   type AttachmentSummary,
+  decodeAgentEmailSendSettings,
   decodeSaveSkillSuggestionResult,
   type RetryTurnInput,
   type SaveSkillSuggestionInput,
@@ -13,16 +14,22 @@ import {
   type TeamRealtimeEvent,
   type TestRoutineInput,
 } from "@openbot/contracts/ipc";
+import {
+  AGENT_EMAIL_SEND_CAPABILITY,
+  AGENT_EMAIL_SEND_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-email-send-v1";
 import { AGENT_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-folders-v1";
 import { AGENT_INSTRUCTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-instructions-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
 import { AGENT_MEMORY_SOURCE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-source-v1";
 import { AGENT_TURN_RETRY_CAPABILITY } from "@openbot/contracts/team-protocol/agent-turn-retry-v1";
+import { emailEvent } from "@openbot/contracts/team-protocol/email-v1";
 import {
   decodeFeedbackWithdrawResult,
   FEEDBACK_WITHDRAW_CAPABILITY,
   FEEDBACK_WITHDRAW_ROUTES,
 } from "@openbot/contracts/team-protocol/feedback-withdraw-v1";
+import { GEMINI_LIVE_VOICE_CAPABILITY } from "@openbot/contracts/team-protocol/gemini-live-voice-v1";
 import { LIVE_VOICE_CAPABILITY } from "@openbot/contracts/team-protocol/live-voice-v1";
 import { NEAR_WALLET_CAPABILITY } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import { ROUTINE_CHECK_SCRIPTS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-check-scripts-v1";
@@ -47,6 +54,7 @@ import { SIGN_IN_RELAY_CAPABILITY } from "@openbot/contracts/team-protocol/sign-
 import { SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
 import { VOICE_TRANSCRIPTION_CAPABILITY } from "@openbot/contracts/team-protocol/voice-transcription-v1";
 import { WEBHOOK_AGENT_SECRET_CAPABILITY } from "@openbot/contracts/team-protocol/webhook-agent-secret-v1";
+import { WEBHOOK_DOMAIN_CAPABILITY } from "@openbot/contracts/team-protocol/webhook-domain-v1";
 import { runTeamEffect } from "@openbot/team-client";
 import {
   deleteSharedTable,
@@ -70,11 +78,12 @@ import {
   type TeamApiRequest,
   teamAgentRoutinesApi,
 } from "@openbot/team-client/team-api-requests";
+import { composerFilePreview } from "@openbot/ui/features/conversation/composer-file-preview";
 import { currentText } from "@openbot/ui/text";
 import { Effect } from "effect";
 import { onCleanup } from "solid-js";
 import type { SkillCatalogCalls } from "../../skills-port";
-import type { ConversationRuntime } from "../conversation/conversation-runtime";
+import type { AgentEmailSendCalls, ConversationRuntime } from "../conversation/conversation-runtime";
 import { webEventRoutinesApi } from "../conversation/routine-webhooks-api";
 import type { FilesPort } from "../files/files-port";
 import {
@@ -84,11 +93,11 @@ import {
   webAgentMemoryLimit,
   webRoutineResultsCalls,
 } from "./web-agent-settings";
-import { createWebAttachmentMedia } from "./web-attachment-media";
+import { createWebAttachmentMedia, type WebAttachmentMedia } from "./web-attachment-media";
 import { createWebAttachmentFiles, openWebLink } from "./web-attachments";
 import { webBrowserProfileCalls } from "./web-browser-profiles";
 import { webDictationPort } from "./web-dictation";
-import { useWebLiveVoice, webLiveVoicePort } from "./web-live-voice";
+import { useWebGeminiLive, useWebLiveVoice, webGeminiLivePort, webLiveVoicePort } from "./web-live-voice";
 import { webMemorySourceApi } from "./web-memory-source";
 import { openWebMessageLink, webMessageLinks } from "./web-message-link-relay";
 import { webNearWalletApi } from "./web-near-wallet";
@@ -138,6 +147,8 @@ function webHostAdmin(
   routinePauseReasonsEnabled?: () => boolean,
   webhookAgentSecretEnabled?: () => boolean,
   memorySourceEnabled?: () => boolean,
+  webhookDomainEnabled?: () => boolean,
+  emailSendEnabled?: () => boolean,
 ): NonNullable<ConversationRuntime["admin"]> {
   const eventRoutines = webEventRoutinesApi(
     (...args) => request()(...args),
@@ -148,9 +159,22 @@ function webHostAdmin(
     () => routinesOnceEnabled?.() === true,
     () => routinePauseReasonsEnabled?.() === true,
     () => webhookAgentSecretEnabled?.() === true,
+    () => webhookDomainEnabled?.() === true,
   );
   const memorySource = webMemorySourceApi(request, onHostEvent);
+  const emailSend: AgentEmailSendCalls = {
+    read: (agentId) => request()("POST", AGENT_EMAIL_SEND_ROUTES.settings, decodeAgentEmailSendSettings, { agentId }),
+    update: ({ agentId, sendWithoutAsking }) =>
+      request()("POST", AGENT_EMAIL_SEND_ROUTES.update, decodeAgentEmailSendSettings, { agentId, sendWithoutAsking }),
+    subscribe: (listener) =>
+      onHostEvent?.((event) => {
+        if (emailEvent(event)) listener();
+      }) ?? (() => {}),
+  };
   return {
+    get emailSend() {
+      return emailSendEnabled?.() === true ? emailSend : undefined;
+    },
     get memorySource() {
       return memorySourceEnabled?.() === true ? memorySource : undefined;
     },
@@ -231,12 +255,13 @@ export function createWebConversationRuntime(
   storageCalls?: () => FilesPort,
   skillCatalog?: () => SkillCatalogCalls,
   imageCopiesSupported?: () => boolean | undefined,
-): ConversationRuntime {
+): ConversationRuntime & { attachmentMedia: WebAttachmentMedia } {
   const routineRequest = adminRequest ? sharedRoutineReads(adminRequest, onHostEvent) : undefined;
   const routinesOnceEnabled = () => hasCapability?.(ROUTINES_ONCE_CAPABILITY) === true;
   const routinePauseReasonsEnabled = () => hasCapability?.(ROUTINE_PAUSE_REASONS_CAPABILITY) === true;
   const routineCheckScriptsEnabled = () => canAdminister?.(ROUTINE_CHECK_SCRIPTS_CAPABILITY) === true;
   const webLiveVoice = useWebLiveVoice();
+  const webGeminiLive = useWebGeminiLive();
   const listeners = new Set<(event: AttachmentImportEvent) => void>();
   const downloadListeners = new Set<(progress: AttachmentDownloadProgress) => void>();
   const attachmentMedia = createWebAttachmentMedia(remote, hostId, undefined, imageCopiesSupported);
@@ -289,7 +314,9 @@ export function createWebConversationRuntime(
       type: "started",
       serverId,
       requestId,
-      files: retryable ? files.map((file) => ({ name: file.name, size: file.size })) : [],
+      files: retryable
+        ? files.map((file) => ({ name: file.name, size: file.size, preview: composerFilePreview(file) }))
+        : [],
     });
   async function importPick(files: readonly File[]) {
     const serverId = hostId();
@@ -519,6 +546,11 @@ export function createWebConversationRuntime(
         return undefined;
       return webLiveVoicePort(adminRequest, onHostEvent);
     },
+    get geminiLive() {
+      if (!adminRequest || !onHostEvent || hasCapability?.(GEMINI_LIVE_VOICE_CAPABILITY) !== true || !webGeminiLive())
+        return undefined;
+      return webGeminiLivePort(adminRequest, onHostEvent);
+    },
     get skillCatalog() {
       return skillCatalog?.();
     },
@@ -636,6 +668,8 @@ export function createWebConversationRuntime(
           () =>
             canAdminister?.(AGENT_MEMORY_SOURCE_CAPABILITY) === true &&
             hasCapability?.(SIGN_IN_RELAY_CAPABILITY) === true,
+          () => eventsEnabled?.() === true && hasCapability?.(WEBHOOK_DOMAIN_CAPABILITY) === true,
+          () => canAdminister?.(AGENT_EMAIL_SEND_CAPABILITY) === true,
         )
       : undefined,
   };

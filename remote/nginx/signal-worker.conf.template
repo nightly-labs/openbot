@@ -1,6 +1,6 @@
 server {
   listen 127.0.0.1:8444 ssl proxy_protocol;
-  set_real_ip_from 127.0.0.1;
+  set_real_ip_from 127.0.0.0/8;
   real_ip_header proxy_protocol;
   server_name ${SIGNAL_WORKER_DOMAIN};
 
@@ -13,6 +13,22 @@ server {
 
   location = /metrics {
     return 404;
+  }
+
+  location ~ ^/v1/webhooks/[^/]+/. {
+    access_log off;
+    error_log /dev/null;
+    client_max_body_size 512k;
+    proxy_pass http://127.0.0.1:${SIGNAL_WORKER_PORT};
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header Connection "";
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_request_buffering on;
+    proxy_connect_timeout 2s;
+    proxy_read_timeout 12s;
+    proxy_send_timeout 12s;
   }
 
   location / {

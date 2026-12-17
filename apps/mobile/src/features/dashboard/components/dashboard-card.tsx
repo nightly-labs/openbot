@@ -1,25 +1,22 @@
 import { type DashboardCard, dashboardChartType } from "@openbot/contracts/ipc";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Ellipsis from "lucide-react-native/icons/ellipsis";
-import RefreshCw from "lucide-react-native/icons/refresh-cw";
-import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import { type ReactNode, useMemo } from "react";
 import { type AccessibilityActionInfo, View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { ChatMarkdown } from "@/features/chat/components/chat-markdown";
+import { ChartView, chartScrolls } from "@/shared/components/chart-view";
 import { type MenuAction, MenuView } from "@/shared/components/menu-view";
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
-import { DashboardChart } from "./dashboard-chart";
+import { Ellipsis, RefreshCw, TriangleAlert } from "@/shared/ui/icons";
+import { DashboardNumbers, DashboardStat } from "./dashboard-number";
 
 const CHART_HEIGHT = 200;
 const TALL_CHART_HEIGHT = 280;
 const MENU_BUTTON_SIZE = 32;
 const MARK_SIZE = 16;
-const SCROLLED_CHARTS = new Set(["heatmap", "gantt"]);
-const STAT_VALUE_STYLE = { ...typeScale.taskHeading, fontVariant: ["tabular-nums" as const] };
 
 export interface CardTitleAccessibility {
   actions: readonly AccessibilityActionInfo[];
@@ -35,6 +32,17 @@ export interface DashboardCardActions {
 
 function chartHeight(card: DashboardCard) {
   return card.rows >= 3 ? TALL_CHART_HEIGHT : CHART_HEIGHT;
+}
+
+function ChartUnavailable({ height }: { height: number }) {
+  const { t } = useText();
+  return (
+    <View className="justify-center" style={{ height }}>
+      <Typography.Paragraph className="text-muted">
+        {t("mobile.server.dashboard.chartUnavailable")}
+      </Typography.Paragraph>
+    </View>
+  );
 }
 
 function RefreshMark({ failed }: { failed: boolean }) {
@@ -151,32 +159,19 @@ function CardBody({ card }: { card: DashboardCard }) {
   const body = card.body;
   switch (body.kind) {
     case "stat":
-      return (
-        <View className="gap-0.5">
-          <Typography.Paragraph
-            className="font-semibold"
-            style={STAT_VALUE_STYLE}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          >
-            {body.value}
-          </Typography.Paragraph>
-          {body.caption ? (
-            <Typography.Paragraph className="text-grouped-secondary" style={typeScale.caption}>
-              {body.caption}
-            </Typography.Paragraph>
-          ) : null}
-        </View>
-      );
+      return <DashboardStat stat={body} title={card.title} />;
+    case "numbers":
+      return <DashboardNumbers numbers={body} />;
     case "text":
       return <ChatMarkdown body={body.text} color={foreground} compact finished selectable={false} />;
     case "chart":
       return (
-        <DashboardChart
+        <ChartView
           source={body.source}
           title={card.title}
           height={chartHeight(card)}
-          scroll={SCROLLED_CHARTS.has(dashboardChartType(body) ?? "")}
+          scroll={chartScrolls(dashboardChartType(body))}
+          unavailable={<ChartUnavailable height={chartHeight(card)} />}
         />
       );
   }
@@ -207,7 +202,7 @@ export function DashboardCardView({
       <CardHeader
         card={card}
         actions={actions}
-        showSource={card.body.kind !== "stat"}
+        showSource={card.body.kind !== "stat" && card.body.kind !== "numbers"}
         titleAccessibility={titleAccessibility}
       />
       <CardBody card={card} />

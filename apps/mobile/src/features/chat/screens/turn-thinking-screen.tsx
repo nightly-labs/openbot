@@ -4,10 +4,6 @@ import { Stack, useLocalSearchParams } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import ArrowDown from "lucide-react-native/icons/arrow-down";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
-import Puzzle from "lucide-react-native/icons/puzzle";
 import {
   memo,
   useCallback,
@@ -51,6 +47,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { isIOS } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
+import { ArrowDown, ChevronDown, ChevronRight, Puzzle } from "@/shared/ui/icons";
 import { ChatMarkdown } from "../components/chat-markdown";
 import { turnDuration } from "../components/chat-turn-steps-row";
 import { firstParam, useAgentConversation } from "../components/use-conversation-message";
@@ -502,8 +499,8 @@ export function TurnThinkingScreen() {
   const toLatest = useCallback(() => {
     following.current = true;
     setBehind(false);
-    scroll.current?.scrollToEnd({ animated: true });
-  }, []);
+    scroll.current?.scrollToEnd({ animated: !reducedMotion });
+  }, [reducedMotion]);
 
   const stepCount = t("mobile.chat.thinking.steps", { count: steps.length });
   const title = running

@@ -475,19 +475,24 @@ export function ChatDragArea({
 
 export function useHoldMenu(drag: ReturnType<typeof useChatDrag>, openAndroidMenu: () => void) {
   const armed = useRef(false);
-  return {
-    onLongPress: () => {
-      void haptics.longPress();
-      if (isAndroid) armed.current = true;
-    },
-    onPressOut: () => {
-      if (!armed.current) return;
-      armed.current = false;
-      requestAnimationFrame(() => {
-        if (!drag.isDragging()) openAndroidMenu();
-      });
-    },
-  };
+  const latest = useRef({ drag, openAndroidMenu });
+  latest.current = { drag, openAndroidMenu };
+  return useMemo(
+    () => ({
+      onLongPress: () => {
+        void haptics.longPress();
+        if (isAndroid) armed.current = true;
+      },
+      onPressOut: () => {
+        if (!armed.current) return;
+        armed.current = false;
+        requestAnimationFrame(() => {
+          if (!latest.current.drag.isDragging()) latest.current.openAndroidMenu();
+        });
+      },
+    }),
+    [],
+  );
 }
 
 export function AgentDragPreview({ agent }: { agent: MobileAgent }) {

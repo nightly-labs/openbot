@@ -1,5 +1,6 @@
 import { isAgentAnalyticsRoute, isAgentProfileRoute, isConversationUnreadRoute, isHostAnalyticsRoute } from "./current";
 import { isQueueEditRoute } from "./queue-edit-v1";
+import { teamRoutePathname } from "./route-pathname";
 import {
   decodeTeamProtocolV2CurrentHttpRequest,
   decodeTeamProtocolV2CurrentHttpResponse,
@@ -68,7 +69,7 @@ export function isTeamProtocolV3OnlyRoute(method: string, path: string): boolean
     isQueueEditRoute(method, path)
   )
     return true;
-  const pathname = new URL(path, "http://openbot.invalid").pathname;
+  const pathname = teamRoutePathname(path);
   return (
     (method === "POST" && /^\/v1\/agents\/[^/]+\/duplicate$/u.test(pathname)) ||
     (method === "GET" && /^\/v1\/agents\/[^/]+\/usage$/u.test(pathname))

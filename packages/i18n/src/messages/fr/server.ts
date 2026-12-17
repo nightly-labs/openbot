@@ -130,6 +130,19 @@ export const messages = {
   "server.local.deleteConfirmTitle": "Supprimer {name} ?",
   "server.local.deleteConfirmDescription":
     "OpenBot arrête le serveur et place ses agents, discussions et fichiers dans la corbeille.",
+  "server.local.deleteDefaultDescription":
+    "OpenBot redémarre. Il conserve la base de données, les discussions et les dossiers des agents pendant 30 jours, puis les place dans la corbeille du système. Les fichiers partagés, les téléchargements et les autres serveurs restent en place.",
+  "server.local.pairingHost": "Mobile Connect utilise {name}.",
+  "server.local.pairingUnavailable":
+    "Choisissez un serveur qui vous appartient pour associer un téléphone ou connectez-vous sur votre téléphone.",
+  "server.local.deletedDefault": "Serveur local supprimé",
+  "server.local.retention": "Vous pouvez restaurer ce serveur pendant 30 jours après sa suppression.",
+  "server.local.restore": "Restaurer le serveur",
+  "server.local.restoreDescription":
+    "OpenBot restaure les fichiers locaux et redémarre. Vous devrez peut-être réinviter les membres.",
+  "server.local.discard": "Mettre à la corbeille",
+  "server.local.discardDescription":
+    "OpenBot va placer les fichiers dans la corbeille du système. Vous ne pourrez plus restaurer ce serveur dans OpenBot.",
   "server.local.deleting": "Suppression du serveur…",
   "server.local.deletedTitle": "{name} supprimé",
   "server.install.title": "Nouveau serveur sur un autre ordinateur",
@@ -364,9 +377,18 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Affiche la page CRM aux propriétaires et administrateurs, permet aux agents de lire le CRM et synchronise Stripe. Si vous le désactivez, les données restent.",
-  "server.settings.experimentalEmail": "E-mail",
-  "server.settings.experimentalEmailDescription":
+  "server.settings.backgroundCompaction": "Compactage en arrière-plan",
+  "server.settings.backgroundCompactionDescription":
+    "Les agents Claude et Pi préparent un compactage pendant qu’ils travaillent, pour qu’une longue discussion n’ait pas à l’attendre. Chaque compactage préparé est un appel de modèle de plus.",
+  "server.settings.backgroundCompactionLoadFailed":
+    "Impossible de charger le réglage de compactage en arrière-plan de ce serveur.",
+  "server.settings.email": "E-mail",
+  "server.settings.emailDescription":
     "Affiche la page E-mail à tous les membres et vérifie les nouveaux messages dans les boîtes. Si vous le désactivez, les comptes restent.",
+  "server.settings.emailDefault": "Boîte aux lettres par défaut",
+  "server.settings.emailDefaultDescription":
+    "La page E-mail s'ouvre sur cette boîte. Les apps d'une version antérieure n'affichent que cette boîte.",
+  "server.settings.emailMailboxEmpty": "Connectez d'abord une boîte aux lettres.",
   "server.settings.agentDefaultsTitle": "Valeurs par défaut des agents",
   "server.settings.threadsCard": "Fils et fuseau horaire",
   "server.settings.creditsCard": "Crédits",
@@ -482,6 +504,9 @@ export const messages = {
   "server.settings.browsingMemoryDescription":
     "Quand vous contrôlez le navigateur d'un agent, l'agent apprend le fonctionnement des sites à partir des pages et des boutons que vous utilisez. Le texte saisi n'est pas conservé.",
   "server.settings.browsingMemoryLoadFailed": "Impossible de charger le réglage de navigation.",
+  "server.settings.rolesTitle": "Autorisations",
+  "server.settings.rolesDescription":
+    "Choisissez les agents que les membres peuvent utiliser. Un membre a l’accès le plus élevé de Tout le monde et de ses rôles. Les propriétaires et les admins peuvent utiliser tous les agents.",
   "server.settings.remoteOnline": "L’hôte est en ligne. Son propriétaire contrôle la publication.",
   "server.settings.remoteOffline": "L’hôte est hors ligne. Son propriétaire contrôle la publication.",
   "server.settings.reachable": "Accessible en ligne. Seules les personnes invitées peuvent se connecter.",
@@ -552,6 +577,40 @@ export const messages = {
   "server.members.makeAdminTitle": "Rendre {name} admin ?",
   "server.members.makeMemberTitle": "Rendre {name} membre ?",
   "server.members.roleChangeDescription": "{name} peut être déconnecté de ce serveur et devra alors se reconnecter.",
+  "server.roles.everyone": "Tout le monde",
+  "server.roles.allMembers": "Tous les membres",
+  "server.roles.create": "Créer un rôle",
+  "server.roles.newRole": "Nouveau rôle",
+  "server.roles.delete": "Supprimer",
+  "server.roles.deleteTitle": "Supprimer {name} ?",
+  "server.roles.deleteDescription": "Les membres avec ce rôle perdent les agents qu’il leur donne.",
+  "server.roles.name": "Nom du rôle",
+  "server.roles.agents": "Agents",
+  "server.roles.memberCount": { one: "{count} membre", other: "{count} membres" },
+  "server.roles.agentLevel": "Accès de {role} à {agent}",
+  "server.roles.loadFailed": "Impossible de charger les rôles de ce serveur.",
+  "server.roles.listLabel": "Rôles",
+  "server.roles.search": "Rechercher des rôles",
+  "server.roles.noMatch": "Aucun rôle ne correspond à « {query} ».",
+  "server.roles.agentCount": { one: "{count} agent", other: "{count} agents" },
+  "server.roles.agentsTitle": { other: "Agents – {count}" },
+  "server.roles.otherAgents": { other: "Autres agents – {count}" },
+  "server.roles.everyoneLevel": "Tout le monde : {level}",
+  "server.roles.addAgents": "Ajouter des agents",
+  "server.roles.addAgentsTo": "Ajouter des agents à {role}",
+  "server.roles.addCount": { one: "Ajouter {count} agent", other: "Ajouter {count} agents" },
+  "server.roles.chooseAgents": "Choisir des agents",
+  "server.roles.levelToGive": "Accès",
+  "server.roles.removeAgent": "Retirer {agent} de {role}",
+  "server.roles.actions": "Actions pour {role}",
+  "server.roles.rename": "Renommer",
+  "server.roles.deleteRole": "Supprimer le rôle",
+  "server.roles.noRoleAgents": "Ce rôle ne donne accès à aucun agent.",
+  "server.roles.noEveryoneAgents": "Tous les agents ont l’accès par défaut.",
+  "server.agentAccess.level.none": "Aucun accès",
+  "server.agentAccess.level.view": "Peut voir",
+  "server.agentAccess.level.chat": "Peut discuter",
+  "server.agentAccess.level.manage": "Peut gérer",
   "server.invite.invalidEmail": "Saisissez une adresse e-mail valide.",
   "server.invite.title": "Inviter des personnes",
   "server.invite.description":
@@ -673,7 +732,7 @@ export const messages = {
   "server.update.path.container":
     "Sur l’hôte Docker, récupérez la nouvelle image OpenBot et recréez le conteneur avec les mêmes volumes de données. Attendez d’abord la fin du travail en cours. Conservez les volumes existants pour préserver vos données.",
   "server.update.path.manual":
-    "Cette installation ne peut pas se remplacer elle-même. Demandez à l’administrateur de l’hôte d’installer la version compatible depuis github.com/nightly-labs/openbot/releases. Conservez les données OpenBot existantes.",
+    "Cette installation ne peut pas se remplacer elle-même. Demandez à l’administrateur de l’hôte d’installer la version compatible depuis github.com/openbot-hub/openbot/releases. Conservez les données OpenBot existantes.",
   "server.update.path.unavailable":
     "Ceci est un build de développement. Utilisez une version installée d’OpenBot pour rechercher des mises à jour.",
   "server.update.check": "Rechercher des mises à jour",
@@ -773,6 +832,17 @@ export const messages = {
     "Naturel : les agents envoient de courtes mises à jour pendant leur travail, et le chat les affiche. Classique : les agents répondent une seule fois, à la fin.",
   "server.settings.responseStyleNatural": "Naturel",
   "server.settings.responseStyleClassic": "Classique",
+  "server.settings.customBehavior": "Comportement personnalisé",
+  "server.settings.customBehaviorDescription":
+    "Parlez de vous à chaque agent et dites-lui comment se comporter. Les agents utilisent aussi ces textes dans les discussions de chaque membre de ce serveur.",
+  "server.settings.aboutUser": "À propos de moi",
+  "server.settings.aboutUserResize": "Redimensionner À propos de moi",
+  "server.settings.aboutUserPlaceholder": "Votre nom, votre travail et ce que les agents doivent savoir de vous.",
+  "server.settings.sharedRules": "Règles pour chaque agent",
+  "server.settings.sharedRulesResize": "Redimensionner les règles",
+  "server.settings.sharedRulesPlaceholder":
+    "Par exemple : écrivez en anglais britannique. Demandez avant d’envoyer un e-mail.",
+  "server.settings.sharedInstructionsLoadFailed": "Impossible de charger À propos de moi et les règles.",
   "server.settings.personalityLoadFailed": "Impossible de charger la personnalité du serveur.",
   "server.ownerTransfer.title": "Propriété",
   "server.ownerTransfer.ownerTitle": "Vous êtes propriétaire de ce serveur",
@@ -812,4 +882,36 @@ export const messages = {
   "server.settings.remoteChatContent": "Charger le contenu distant dans les discussions",
   "server.settings.remoteChatContentDescription":
     "Afficher dans les discussions les images, icônes de sites, diagrammes et pages qui chargent du contenu d'autres sites. Si cette option est désactivée, ce contenu ne se charge qu'après un clic, et les autres sites ne savent donc pas quand une discussion s'ouvre. Cela s'applique à tous sur ce serveur.",
+  "server.settings.computerAccessTitle": "Votre ordinateur",
+  "server.settings.computerAccess": "Partager cet ordinateur avec les agents",
+  "server.settings.computerAccessDescription":
+    "Les agents de ce serveur peuvent alors exécuter des commandes, lire et écrire des fichiers, ouvrir des pages et faire des captures d’écran sur cet ordinateur quand vous le leur demandez. Seuls vos propres messages peuvent l’utiliser, et seulement tant qu’OpenBot est ouvert ici.",
+  "server.settings.computerAccessComputerUseDescription":
+    "Les agents de ce serveur peuvent alors exécuter des commandes, lire et écrire des fichiers, ouvrir des pages, prendre des captures d'écran et utiliser vos apps à la souris et au clavier avec Computer Use sur cet ordinateur quand vous le leur demandez. Seuls vos propres messages peuvent l'utiliser, et seulement tant qu'OpenBot est ouvert ici.",
+  "server.settings.computerAccessMode": "Approbation",
+  "server.settings.computerAccessAsk": "Demander à chaque fois",
+  "server.settings.computerAccessFull": "Accès complet",
+  "server.settings.computerAccessAskDescription":
+    "OpenBot vous demande avant chaque action. Vous pouvez toujours autoriser un agent jusqu’à ce que vous désactiviez le partage ou quittiez OpenBot.",
+  "server.settings.computerAccessFullDescription":
+    "Les agents effectuent les actions sans poser de question. Utilisez ce mode uniquement sur un serveur de confiance : les personnes qui le contrôlent peuvent alors contrôler cet ordinateur.",
+  "server.settings.computerAccessLoadFailed": "Impossible de charger le réglage de partage de l’ordinateur.",
+  "server.computer.approve.title": "Un agent veut utiliser cet ordinateur",
+  "server.computer.approve.message": "{agent} sur {server} veut faire ceci sur votre ordinateur :",
+  "server.computer.approve.run": "Exécuter une commande dans {folder} :\n\n{command}",
+  "server.computer.approve.readFile": "Lire le fichier {path}",
+  "server.computer.approve.writeFile": "Écrire le fichier {path} :\n\n{text}",
+  "server.computer.approve.appendFile": "Ajouter du texte au fichier {path} :\n\n{text}",
+  "server.computer.approve.listDirectory": "Afficher le contenu du dossier {path}",
+  "server.computer.approve.open": "Ouvrir {target}",
+  "server.computer.approve.screenshot": "Faire une capture de l’écran principal",
+  "server.computer.approve.rename": "Renommer cet ordinateur en {name}",
+  "server.computer.approve.computerUse":
+    "Utiliser la souris, le clavier et l'écran de cet ordinateur : {tool}\n\n{arguments}",
+  "server.computer.approve.deny": "Refuser",
+  "server.computer.approve.allow": "Autoriser",
+  "server.computer.approve.always": "Toujours autoriser cet agent",
+  "server.settings.computerName": "Nom de l’ordinateur",
+  "server.settings.computerNameDescription":
+    "Les agents utilisent ce nom pour cet ordinateur. Tous les serveurs avec lesquels vous le partagez voient le même nom. Laissez le champ vide pour utiliser le nom du système.",
 } as const satisfies PartialTranslation<typeof source>;

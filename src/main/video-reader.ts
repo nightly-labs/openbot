@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { VOICE_AUDIO_LIMITS } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect, Option, Schema, Semaphore } from "effect";
 import { BrowserWindow, session as electronSession, net, type Session } from "electron";
@@ -271,8 +272,11 @@ function captionTrack(info: Info): { key: string; automatic: boolean } | null {
   const automatic = vttTracks(info.automatic_captions);
   const writtenKey = language === null ? undefined : written.find((key) => inLanguage(key, language));
   if (writtenKey) return { key: writtenKey, automatic: false };
+  const originals = automatic.filter((key) => key.endsWith("-orig"));
   const automaticKey =
-    automatic.find((key) => key.endsWith("-orig")) ?? automatic.find((key) => key.toLowerCase() === language);
+    originals.find((key) => language !== null && inLanguage(key, language)) ??
+    (originals.length === 1 ? originals[0] : undefined) ??
+    automatic.find((key) => key.toLowerCase() === language);
   if (automaticKey) return { key: automaticKey, automatic: true };
   if (language !== null) return null;
   const otherKey = written.length === 1 ? written[0] : written.find((key) => inLanguage(key, "en"));
@@ -711,6 +715,7 @@ export class VideoReader implements VideoReaderHost {
       duration ??= samples / SAMPLE_RATE;
       const heard = Math.min(samples, MAX_TRANSCRIPT_SECONDS * SAMPLE_RATE);
       const partLength = TRANSCRIPT_PART_SECONDS * SAMPLE_RATE;
+      let speechNotUnderstood = false;
       for (let start = 0; start < heard; start += partLength) {
         const encoded = yield* script(
           `openbotVideo.part(${start}, ${partLength})`,
@@ -722,14 +727,20 @@ export class VideoReader implements VideoReaderHost {
           break;
         }
         const heardPart = yield* this.#options.transcribe(wav(Buffer.from(encoded, "base64"))).pipe(
-          Effect.map(({ text }) => ({ text: text.trim(), note: null })),
+          Effect.map(({ text }) => ({ text: text.trim(), note: null, speechNotUnderstood: false })),
           Effect.catch((error) =>
-            Effect.succeed({
-              text: "",
-              note: `The sound could not be transcribed: ${error.cause instanceof Error ? error.cause.message : "the voice model failed."}`,
-            }),
+            Effect.succeed(
+              notUnderstood(error.cause)
+                ? { text: "", note: null, speechNotUnderstood: true }
+                : {
+                    text: "",
+                    note: `The sound could not be transcribed: ${error.cause instanceof Error ? error.cause.message : "the voice model failed."}`,
+                    speechNotUnderstood: false,
+                  },
+            ),
           ),
         );
+        if (heardPart.speechNotUnderstood) speechNotUnderstood = true;
         if (heardPart.note) {
           transcriptNote = heardPart.note.slice(0, MAX_REASON_LENGTH);
           break;
@@ -738,9 +749,18 @@ export class VideoReader implements VideoReaderHost {
       }
       if (!transcriptNote && samples > heard)
         transcriptNote = `Only the first ${MAX_TRANSCRIPT_SECONDS / 60} minutes are transcribed.`;
+      if (!transcriptNote && speechNotUnderstood)
+        transcriptNote =
+          transcript.length === 0
+            ? "The speech in the video could not be understood."
+            : "Some speech in the video could not be understood.";
       if (!transcriptNote && samples > 0 && transcript.length === 0)
         transcriptNote = "No speech was heard in the video.";
     }
     return { duration, frames, framesNote, transcript, transcriptNote };
   });
+}
+
+function notUnderstood(cause: unknown): boolean {
+  return cause instanceof Error && cause.message === sourceText("error.voice.notUnderstood");
 }

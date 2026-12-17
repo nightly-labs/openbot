@@ -196,6 +196,12 @@ export function createChatVirtualizer<TScrollElement extends Element, TItemEleme
     );
   };
 
+  const keepsDrawnLatestRows = (previousKeys: string, keys: string, count: number): boolean =>
+    count > 0 &&
+    keys.length < previousKeys.length &&
+    previousKeys.endsWith(`\n${keys}`) &&
+    stableItems.has(options.getItemKey(count - 1));
+
   const drawLatestRowsFirst = (count: number): void => {
     stopDrawingEarlierRows();
     drawFrom = latestRowsStart(count);
@@ -314,12 +320,18 @@ export function createChatVirtualizer<TScrollElement extends Element, TItemEleme
     ({ count, keys, scrollMargin, kept }) => {
       untrack(() => {
         keptPageIndexes = kept;
+        const previousKeys = itemKeys;
         if (keys !== itemKeys) {
           itemKeys = keys;
           itemKey = (index) => options.getItemKey(index);
         }
         const rowsVersion = `${count}:${keys}`;
-        if (rowsVersion !== drawnRowsVersion && opensOtherRows(count)) drawLatestRowsFirst(count);
+        if (
+          rowsVersion !== drawnRowsVersion &&
+          !keepsDrawnLatestRows(previousKeys, keys, count) &&
+          opensOtherRows(count)
+        )
+          drawLatestRowsFirst(count);
         drawnRowsVersion = rowsVersion;
         if (keptKeys) keepRows(rowsWithKeys(keptKeys, count));
         syncScrollEndThreshold(virtualizer);

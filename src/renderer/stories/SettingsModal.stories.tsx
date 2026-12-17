@@ -97,6 +97,7 @@ function SettingsModalStory(props: {
   voice?: MockVoiceOptions;
   codexLiveAccess?: CodexLiveAccess;
   agentDock?: boolean;
+  telemetryOff?: boolean;
 }) {
   const previousApi = window.openbot;
   const billingApi = createMockBilling();
@@ -116,6 +117,7 @@ function SettingsModalStory(props: {
   };
   const [open, setOpen] = createSignal(props.initialOpen);
   const [value, setValue] = createSignal({ ...storyGeneralSettings });
+  const [telemetryOff, setTelemetryOff] = createSignal(props.telemetryOff === true);
   const [updateStatus, setUpdateStatus] = createSignal<UpdateStatus>(storyInitialUpdateStatus(props));
   const [account, setAccount] = createSignal<CentralAuthUser>({ ...storyAccount });
   const [servers, setServers] = createSignal<readonly ServerSummary[]>(STORY_SERVERS);
@@ -204,6 +206,12 @@ function SettingsModalStory(props: {
               openTab={props.openTab}
               codexLiveAccess={props.codexLiveAccess}
               onConnectCodex={() => setOpen(false)}
+              telemetry={{
+                off: telemetryOff(),
+                setOff: async (off) => {
+                  setTelemetryOff(off);
+                },
+              }}
               open={open()}
               value={value()}
               onValueChange={(next) => {
@@ -461,6 +469,10 @@ export const StagedRollout: Story = {
 
 export const UpdateNotInstalled: Story = {
   render: () => <SettingsModalStory initialOpen initialTab="updates" notInstalled />,
+};
+
+export const TelemetryOff: Story = {
+  render: () => <SettingsModalStory initialOpen telemetryOff />,
 };
 
 export const Interactive: Story = {

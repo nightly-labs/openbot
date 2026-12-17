@@ -25,7 +25,6 @@ export interface IdleRestartOptions {
 }
 
 const DEFAULT_POLL_MS = 5_000;
-const REASONS_THAT_LET_ROUTINES_RUN: ReadonlySet<string> = new Set(["open-question", "background-work"]);
 
 export class IdleRestart {
   readonly #updater: IdleRestartUpdater;
@@ -64,7 +63,6 @@ export class IdleRestart {
       if (status.phase !== "ready") throw new Error(sourceText("error.update.notReady"));
     }
     this.#ignoresOpenQuestions = options.ignoreOpenQuestions === true;
-    this.#hold();
     this.#log(`The user asked for a restart when idle (${target}).`);
     this.#publish({ target, waitingFor: [] });
     this.#schedule(0);
@@ -126,8 +124,6 @@ export class IdleRestart {
     const readiness = this.#describeReadiness();
     const { safeToRestart, reasons } = this.#ignoresOpenQuestions ? withoutOpenQuestions(readiness) : readiness;
     if (safeToRestart) return false;
-    if (reasons.every((reason) => REASONS_THAT_LET_ROUTINES_RUN.has(reason))) this.#release();
-    else this.#hold();
     const waitingFor = [...new Set(reasons)];
     if (waitingFor.join() !== status.waitingFor.join()) this.#publish({ ...status, waitingFor });
     this.#schedule(this.#pollMs);

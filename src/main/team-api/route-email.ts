@@ -10,6 +10,8 @@ import { EMAIL_DRAFTS_CAPABILITY, EMAIL_DRAFTS_ROUTES } from "@openbot/contracts
 import {
   EMAIL_ADMIN_ROUTES,
   EMAIL_CAPABILITY,
+  EMAIL_LINK_ROUTES,
+  EMAIL_LINKS_CAPABILITY,
   EMAIL_ROUTES,
   EMAIL_SIGNATURE_CARD_ROUTES,
   EMAIL_SIGNATURE_CARDS_CAPABILITY,
@@ -31,6 +33,8 @@ import {
   parseEmailDraftRef,
   parseEmailEnhance,
   parseEmailList,
+  parseEmailLocate,
+  parseEmailMessageLink,
   parseEmailPictureRef,
   parseEmailPictureUpload,
   parseEmailSend,
@@ -44,12 +48,14 @@ import {
   parseEmailThread,
 } from "../ipc/email-inputs";
 import type { TeamApiEmail } from "./dependencies";
+import { seesEveryMailbox, singleMailboxOverview, singleMailboxTemplates } from "./email-single-mailbox";
 import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
 import { readJson, requireAdmin, WEBRTC_FRAME_BODY_BUDGET } from "./request-helpers";
 
 const DRAFT_PATHS: ReadonlySet<string> = new Set(Object.values(EMAIL_DRAFTS_ROUTES));
-const EMAIL_PATHS: ReadonlySet<string> = new Set([...Object.values(EMAIL_ROUTES), ...DRAFT_PATHS]);
+const LINK_PATHS: ReadonlySet<string> = new Set(Object.values(EMAIL_LINK_ROUTES));
+const EMAIL_PATHS: ReadonlySet<string> = new Set([...Object.values(EMAIL_ROUTES), ...DRAFT_PATHS, ...LINK_PATHS]);
 const CARD_PATHS: ReadonlySet<string> = new Set(Object.values(EMAIL_SIGNATURE_CARD_ROUTES));
 const TEMPLATE_PATHS: ReadonlySet<string> = new Set([...Object.values(EMAIL_TEMPLATE_ROUTES), ...CARD_PATHS]);
 
@@ -63,6 +69,7 @@ const EMAIL_ERROR_STATUS: Record<EmailErrorCode, number> = {
   server: 502,
   keywords: 400,
   duplicate: 400,
+  limit: 400,
   missing: 404,
   "too-large": 413,
   "files-gone": 409,
@@ -171,19 +178,24 @@ export async function routeEmail(
   if (!email || !capabilities.has(EMAIL_CAPABILITY)) throw new HttpError(400, sourceText("error.email.serverTooOld"));
   if (DRAFT_PATHS.has(path) && !capabilities.has(EMAIL_DRAFTS_CAPABILITY))
     throw new HttpError(400, sourceText("error.email.serverTooOld"));
+  if (LINK_PATHS.has(path) && !capabilities.has(EMAIL_LINKS_CAPABILITY))
+    throw new HttpError(400, sourceText("error.email.serverTooOld"));
   if (TEMPLATE_PATHS.has(path) && !capabilities.has(EMAIL_TEMPLATES_CAPABILITY))
     throw new HttpError(400, sourceText("error.email.serverTooOld"));
   if (CARD_PATHS.has(path) && !capabilities.has(EMAIL_SIGNATURE_CARDS_CAPABILITY))
     throw new HttpError(400, sourceText("error.email.serverTooOld"));
   if (EMAIL_ADMIN_ROUTES.has(path)) requireAdmin(member);
   const body = await readJson(request);
+  if (path === EMAIL_ROUTES.apply && body.kind === "default-account") requireAdmin(member);
   switch (path) {
     case EMAIL_ROUTES.settings:
       return json(200, await run(email.settings()));
     case EMAIL_ROUTES.setSettings:
       return json(200, await run(email.setSettings(parse(parseEmailSettings, body))));
-    case EMAIL_ROUTES.overview:
-      return json(200, fitted(await run(email.overview())));
+    case EMAIL_ROUTES.overview: {
+      const overview = await run(email.overview());
+      return json(200, fitted(seesEveryMailbox(capabilities) ? overview : singleMailboxOverview(overview)));
+    }
     case EMAIL_ROUTES.detect:
       return json(200, await run(email.detect(parse(parseEmailDetect, body))));
     case EMAIL_ROUTES.addAccount:
@@ -208,8 +220,13 @@ export async function routeEmail(
       return json(200, await run(email.deleteDraft(parse(parseEmailDraftRef, body))));
     case EMAIL_ROUTES.enhance:
       return json(200, await run(email.enhance(parse(parseEmailEnhance, body))));
-    case EMAIL_TEMPLATE_ROUTES.templates:
-      return json(200, fitted(await run(email.templates())));
+    case EMAIL_TEMPLATE_ROUTES.templates: {
+      const library = await run(email.templates());
+      return json(
+        200,
+        fitted(seesEveryMailbox(capabilities) ? library : singleMailboxTemplates(library, email.defaultAccountId())),
+      );
+    }
     case EMAIL_TEMPLATE_ROUTES.saveTemplate:
       return json(200, await run(email.saveTemplate(parse(parseEmailTemplateInput, body))));
     case EMAIL_TEMPLATE_ROUTES.removeTemplate:
@@ -230,6 +247,10 @@ export async function routeEmail(
       return json(200, await run(email.picture(parse(parseEmailPictureRef, body))));
     case EMAIL_ROUTES.suggest:
       return json(200, await run(email.suggest(parse(parseEmailSuggest, body))));
+    case EMAIL_LINK_ROUTES.messageLink:
+      return json(200, await run(email.messageLink(parse(parseEmailMessageLink, body))));
+    case EMAIL_LINK_ROUTES.locate:
+      return json(200, fitted(await run(email.locate(parse(parseEmailLocate, body)))));
     case EMAIL_ROUTES.attachment:
       return sendEmailFile(response, await run(email.attachment(parse(parseEmailAttachment, body))));
   }

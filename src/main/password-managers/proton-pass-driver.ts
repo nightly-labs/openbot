@@ -446,6 +446,8 @@ export class ProtonPassDriver implements PasswordManagerDriver, PasswordVault {
     this: ProtonPassDriver,
     origin: string,
   ): Effect.fn.Return<VaultLogin[] | null, PasswordVaultError> {
+    const lost = this.#accessLost();
+    if (lost) return yield* new PasswordVaultError({ cause: lost });
     if (!this.connected()) return null;
     const matching = (maxAge: number) =>
       this.#logins(maxAge).pipe(
@@ -828,6 +830,12 @@ export class ProtonPassDriver implements PasswordManagerDriver, PasswordVault {
       ),
       this.#scope,
     ).pipe(Effect.asVoid);
+  }
+
+  #accessLost(): ProtonPassFailure | null {
+    const code = this.#errorCode;
+    if (this.#attempt || !this.#options.store.read() || (code !== "expired" && code !== "plan")) return null;
+    return new ProtonPassFailure(this.#error ?? sourceText("error.connector.protonPassFailed"), code);
   }
 
   #setError(failure: ProtonPassFailure): void {

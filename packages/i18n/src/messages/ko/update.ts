@@ -39,7 +39,7 @@ export const messages = {
   "update.scheduled.cancelFailed": "업데이트를 취소하지 못했어요.",
   "update.idleRestart.relaunchTitle": "에이전트가 대기 상태가 되면 OpenBot이 다시 시작돼요",
   "update.idleRestart.updateTitle": "에이전트가 대기 상태가 되면 OpenBot이 업데이트를 설치해요",
-  "update.idleRestart.description": "새 루틴 실행은 다시 시작될 때까지 대기해요.",
+  "update.idleRestart.description": "루틴은 그때까지 계속 실행돼요.",
   "update.idleRestart.waitingFor": "{reasons}을(를) 기다리는 중이에요.",
   "update.idleRestart.cancel": "다시 시작 취소",
   "update.idleRestart.openSettings": "업데이트 설정 열기",

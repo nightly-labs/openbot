@@ -56,6 +56,7 @@ import { cx } from "@openbot/ui/utils";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, For, onSettled, Show, untrack } from "solid-js";
 import { formatUsageReset, usageWindowLabel } from "../features/account/account-usage-view";
+import { Check, ChevronDown } from "../icons";
 import { currentText, type TextValue, useText } from "../text";
 import { createScrollFades } from "./createScrollFades";
 import { findModelOption, isApiKeyAccount, providerAccountName } from "./provider-accounts";
@@ -152,6 +153,7 @@ export const REASONING_LABEL = {
   xhigh: "provider.effort.xhigh",
   max: "provider.effort.max",
   ultra: "provider.effort.ultra",
+  persistent: "provider.effort.persistent",
 } as const satisfies Record<AgentReasoningEffort, AppTextKey>;
 
 const TRIGGER_SWAP: SwapMotion = {
@@ -286,6 +288,10 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
     if (!props.customProviders?.length) return false;
     const harnesses = new Set<string>(customIds().values());
     return props.agentStatus.providers?.some((row) => harnesses.has(row.id) && row.endpointsPending === true) ?? false;
+  };
+  const endpointsWaitForBackground = (): boolean => {
+    const harnesses = new Set<string>(customIds().values());
+    return props.agentStatus.providers?.some((row) => harnesses.has(row.id) && row.endpointsWaitFor) ?? false;
   };
   const listsEndpointModels = (): boolean =>
     railModelOptions(CUSTOM_RAIL).some(
@@ -1173,7 +1179,11 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                     </Show>
                     <Show when={provider === CUSTOM_RAIL && groups().length > 0 && endpointsWaiting()}>
                       <div class="provider-model-empty" role="status">
-                        {t("provider.picker.customPending")}
+                        {t(
+                          endpointsWaitForBackground()
+                            ? "provider.picker.customPendingBackground"
+                            : "provider.picker.customPending",
+                        )}
                       </div>
                     </Show>
                     <Show
@@ -1236,7 +1246,11 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                                   fallback={
                                     <span>
                                       {props.customProviders?.length
-                                        ? t("provider.picker.customPending")
+                                        ? t(
+                                            endpointsWaitForBackground()
+                                              ? "provider.picker.customPendingBackground"
+                                              : "provider.picker.customPending",
+                                          )
                                         : t("provider.picker.customEmpty")}
                                     </span>
                                   }
@@ -1520,17 +1534,9 @@ function ProviderMark(props: { provider: RailId; large?: boolean }) {
 }
 
 function ChevronDownIcon() {
-  return (
-    <svg class="provider-model-chevron ui-glyph-16" viewBox="0 0 16 16" aria-hidden="true">
-      <path d="m4.5 6.25 3.5 3.5 3.5-3.5" />
-    </svg>
-  );
+  return <ChevronDown class="provider-model-chevron" />;
 }
 
 function CheckIcon() {
-  return (
-    <svg class="provider-model-check ui-glyph-16" viewBox="0 0 16 16" aria-hidden="true">
-      <path d="m3 8.25 3.1 3.1L13 4.8" />
-    </svg>
-  );
+  return <Check class="provider-model-check" />;
 }

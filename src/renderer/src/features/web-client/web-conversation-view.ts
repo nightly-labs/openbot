@@ -7,6 +7,7 @@ import {
   type RespondToApprovalInput,
   type RespondToPromptInput,
 } from "@openbot/contracts/ipc";
+import { APPROVAL_REQUEST_SCOPE_CAPABILITY } from "@openbot/contracts/team-protocol/approval-request-scope-v1";
 import { withWholePromptText } from "@openbot/team-client/runtime-attention";
 import type { AgentMessage } from "@openbot/ui/data";
 import { createEffect, createMemo, createProjection, createSignal, mapArray } from "solid-js";
@@ -19,8 +20,15 @@ import type { WebWorkspace } from "./web-client-context";
 type PromptEvent = Extract<AgentEvent, { type: "prompt" }>;
 
 function withoutPreviewUrls(message: AgentMessage): AgentMessage {
-  if (!message.attachments) return message;
-  return { ...message, attachments: message.attachments.map((attachment) => ({ ...attachment, previewUrl: null })) };
+  const { voiceRecording, ...rest } = message;
+  if (!message.attachments && !voiceRecording) return message;
+  return {
+    ...rest,
+    ...(message.attachments
+      ? { attachments: message.attachments.map((attachment) => ({ ...attachment, previewUrl: null })) }
+      : {}),
+    ...(voiceRecording ? { voiceRecording: { ...voiceRecording, previewUrl: null } } : {}),
+  };
 }
 
 export function createWebConversationView(options: {
@@ -43,6 +51,14 @@ export function createWebConversationView(options: {
     return async () => {
       await workspace.approve({ requestId: item.requestId, decision: "accept" });
       await remoteAgentAdmin.update(agentPermissionUpdate(agent.id, "full"));
+      return true;
+    };
+  });
+  const allowForRequestApproval = createMemo(() => {
+    const item = approval();
+    if (!item || !workspace.state.capabilities.includes(APPROVAL_REQUEST_SCOPE_CAPABILITY)) return undefined;
+    return async () => {
+      await workspace.approve({ requestId: item.requestId, decision: "accept", scope: "request" });
       return true;
     };
   });
@@ -104,18 +120,12 @@ export function createWebConversationView(options: {
   const rows = mapArray(storedMessages, (message) => createMemo(() => row(message())), {
     keyed: (message) => message.id,
   });
-  const messages = createProjection<AgentMessage[]>(
-    () => {
-      const converted = rows();
-      return toAgentMessages(
-        storedMessages(),
-        workspace.state.selectedId ?? undefined,
-        (message, index) => converted[index]?.() ?? row(message),
-      );
-    },
-    [],
-    { key: "id" },
-  );
+  const convertedMessages = createMemo(() => {
+    const converted = rows();
+    const convert = (message: ConversationMessage, index: number) => converted[index]?.() ?? row(message);
+    return toAgentMessages(storedMessages(), workspace.state.selectedId ?? undefined, convert, convert);
+  });
+  const messages = createProjection<AgentMessage[]>(() => convertedMessages(), [], { key: "id" });
   const promptUiBlock = createMemo(() => {
     const question = prompt();
     const page = promptPage();
@@ -167,6 +177,7 @@ export function createWebConversationView(options: {
   return {
     approval,
     alwaysAllowApproval,
+    allowForRequestApproval,
     prompt,
     promptUiBlock,
     messages,

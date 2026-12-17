@@ -331,6 +331,38 @@ try {
     { steps: slackRun.steps, notice: lastNotice() },
   );
 
+  const emailId = await saved(
+    "Email fields",
+    chain({ trigger: "email", connectionId: "mailbox-1", folder: "", from: "", text: "", files: "any" }, [
+      node("check", "condition", 300, { check: 'files and subject contains "invoice"' }),
+      notify("tell", { message: "{{from_name}} <{{from}}>: {{subject}} / {{text}}" }),
+    ]),
+  );
+  const email = await runCauseEffect(
+    workflows.receiveEmail(
+      {
+        accountId: "mailbox-1",
+        folderPath: "INBOX",
+        uid: 7,
+        messageId: "<m-4@example.com>",
+        from: { name: "Dee", address: "dee@example.com" },
+        subject: "Invoice 12",
+        at: RECEIVED_AT,
+        files: true,
+        automatic: null,
+      },
+      { ref: { folderPath: "INBOX", uid: 7 }, text: "see the file", truncated: false },
+    ),
+  );
+  const emailRun = await lastRun(emailId);
+  check(
+    "a new email gives the sender, subject, text and files",
+    email === "started" &&
+      stepOf(emailRun, "check")?.branch === "yes" &&
+      lastNotice()?.text === "Dee <dee@example.com>: Invoice 12 / see the file",
+    { steps: emailRun.steps, notice: lastNotice() },
+  );
+
   const scheduleId = await saved(
     "Schedule fields",
     chain({ trigger: "schedule", timezone: "Europe/Warsaw" }, [
@@ -338,7 +370,7 @@ try {
     ]),
   );
   await runCauseEffect(
-    workflows.startScheduled({ workflowId: scheduleId, nodeId: "trigger", scheduledFor: "2026-11-23T09:30:00.000Z" }),
+    workflows.startScheduled({ workflowId: scheduleId, nodeId: "trigger", claim: () => "2026-11-23T09:30:00.000Z" }),
   );
   const scheduleRun = await lastRun(scheduleId);
   check(

@@ -1,5 +1,8 @@
+import { OPENBOT_AGENT_TEMPLATE_ORIGIN } from "@openbot/contracts/agent-template-links";
+import { LOCAL_SERVER_ID } from "@openbot/contracts/ipc";
 import { Show } from "solid-js";
 import { appPort } from "../../app-port";
+import { writeClipboardText } from "../../clipboard";
 import { usePlatform } from "../../platform";
 import { deviceSendShortcut } from "../../send-shortcut-preference";
 import { useAgents } from "../agents/agents-context";
@@ -11,11 +14,12 @@ import {
   serverEmailFeatures,
   serverHasEmail,
   serverHasEmailDrafts,
+  serverHasEmailMultiAccount,
   serverHasEmailTemplates,
   serverManagesEmail,
   serverOrdersEmail,
 } from "./email-access";
-import { desktopEmailHost, type EmailHost } from "./email-port";
+import { desktopEmailHost, type EmailHost, type EmailLinkTarget } from "./email-port";
 
 const pageHosts = new Map<string, EmailHost>();
 
@@ -28,7 +32,7 @@ function pageHost(serverId: string): EmailHost {
 }
 
 export function EmailPage(props: { serverId: string }) {
-  const { servers, activeServerId } = useServers();
+  const { servers, activeServerId, hostStatus } = useServers();
   const usage = useUsage();
   const platform = usePlatform();
   const { modelOptions } = useAgents();
@@ -37,12 +41,17 @@ export function EmailPage(props: { serverId: string }) {
   const members = () => (activeServerId() === props.serverId ? teamPresence().members : []);
   const allowed = () => usage.emailEnabled() === true && serverHasEmail(server());
   const opensWindow = () => platform.appInfo() !== null && !platform.secondaryWindow;
+  const linkTarget = (serverId: string): EmailLinkTarget | null => {
+    const globalId = serverId === LOCAL_SERVER_ID ? hostStatus().serverId : serverId;
+    return globalId ? { serverId: globalId, webOrigin: OPENBOT_AGENT_TEMPLATE_ORIGIN, copy: writeClipboardText } : null;
+  };
   return (
     <Show when={allowed() ? props.serverId : null} keyed>
       {(serverId) => (
         <EmailScreen
           host={pageHost(serverId)}
           canManage={() => serverManagesEmail(server())}
+          multiAccount={() => serverHasEmailMultiAccount(server())}
           canReorder={() => serverOrdersEmail(server())}
           features={() => serverEmailFeatures(server())}
           drafts={() => serverHasEmailDrafts(server())}
@@ -53,6 +62,7 @@ export function EmailPage(props: { serverId: string }) {
           sendShortcut={deviceSendShortcut(platform.appInfo()?.platform)}
           people={members}
           onOpenWindow={opensWindow() ? () => void appPort().openEmailWindow({ serverId }) : undefined}
+          linkTarget={() => linkTarget(serverId)}
         />
       )}
     </Show>

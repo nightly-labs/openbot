@@ -1,5 +1,6 @@
 import {
   decodeWorkflowFoldersSnapshot,
+  isWorkflowBuilderSession,
   isWorkflowDetail,
   isWorkflowFileSaveResult,
   isWorkflowGitHubCatalog,
@@ -10,11 +11,14 @@ import {
   isWorkflowMediaCredits,
   isWorkflowMediaPrice,
   isWorkflowMediaProviders,
+  isWorkflowQueueClearResult,
+  isWorkflowQueuePage,
   isWorkflowRunDetail,
   isWorkflowRunPage,
   isWorkflowSaveResult,
   isWorkflowStep,
   isWorkflowStepSettings,
+  isWorkflowStopAllRunsResult,
   isWorkflowSummary,
   isWorkflowVersion,
   isWorkflowWebhookSecret,
@@ -24,6 +28,7 @@ import { guardedDecoder, guardedListDecoder } from "@openbot/contracts/ipc-decod
 
 export const decodeWorkflowSummaries = guardedListDecoder(isWorkflowSummary, "workflow list response");
 export const decodeWorkflowSummary = guardedDecoder(isWorkflowSummary, "workflow summary response");
+export const decodeWorkflowBuilderSession = guardedDecoder(isWorkflowBuilderSession, "workflow builder response");
 export const decodeWorkflowDetail = guardedDecoder(isWorkflowDetail, "workflow response");
 export const decodeWorkflowGraph = guardedDecoder(isWorkflowGraph, "workflow version response");
 export const decodeWorkflowSaveResult = guardedDecoder(isWorkflowSaveResult, "workflow save response");
@@ -31,6 +36,13 @@ export const decodeWorkflowFileSaveResult = guardedDecoder(isWorkflowFileSaveRes
 export const decodeWorkflowVersions = guardedListDecoder(isWorkflowVersion, "workflow versions response");
 export const decodeWorkflowRunDetail = guardedDecoder(isWorkflowRunDetail, "workflow run response");
 export const decodeWorkflowRunPage = guardedDecoder(isWorkflowRunPage, "workflow runs response");
+export const decodeWorkflowQueuePage = guardedDecoder(isWorkflowQueuePage, "workflow queue response");
+export function decodeWorkflowQueueRemoved(value: unknown): boolean {
+  if (typeof value !== "boolean") throw new Error("Invalid workflow queue removal response.");
+  return value;
+}
+export const decodeWorkflowQueueCleared = guardedDecoder(isWorkflowQueueClearResult, "workflow queue clear response");
+export const decodeWorkflowStoppedAll = guardedDecoder(isWorkflowStopAllRunsResult, "workflow stop all runs response");
 export const decodeWorkflowStep = guardedDecoder(isWorkflowStep, "workflow step response");
 export const decodeWorkflowStepSettings = guardedDecoder(isWorkflowStepSettings, "workflow step settings response");
 export const decodeWorkflowWebhookSecret = guardedDecoder(isWorkflowWebhookSecret, "workflow webhook secret response");

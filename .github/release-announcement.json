@@ -1,9 +1,10 @@
 {
-  "version": "0.86.1",
+  "version": "0.91.1",
   "highlights": [
-    "Update your joined server to 0.86.1 to connect WhatsApp agents there.",
-    "Connect up to 5 WhatsApp agents with their API keys, each with its own OpenBot agent.",
-    "Linking a WhatsApp number as a device is now the legacy way, and a linked number keeps working.",
-    "An agent can check the status of its teammates again when a queued message is damaged."
+    "Update your joined server to 0.91.1 to use the new server features.",
+    "Connect trusted apps and other OpenBot servers to your agents in Server Settings > MCP access.",
+    "Workflow runs of one trigger can run at the same time or wait in a queue, and the new Runs drawer shows them.",
+    "Agents can design Home Screen widgets for the OpenBot phone app.",
+    "OpenBot opens on Windows with Smart App Control on, and the Schedule page shows the next workflow runs."
   ]
 }

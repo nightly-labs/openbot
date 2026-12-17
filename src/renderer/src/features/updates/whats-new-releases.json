@@ -1,5 +1,169 @@
 [
   {
+    "version": "0.91.0",
+    "date": "2026-12-16",
+    "notices": [
+      "Update your joined server to 0.91.0 to use the new server features.",
+      "If you saved an SSH private key in the Vault before, paste it again."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Connect trusted apps and other OpenBot servers in Server Settings > MCP access. You choose the agents and actions for each key.",
+          "Workflow runs of one trigger can run at the same time or wait in a queue. The Runs drawer on the canvas shows the open runs and the queued events.",
+          "Agents can design Home Screen widgets for the phone app, with text, icons, charts and a background picture.",
+          "You can let an agent send email without asking each time. Each email shows a short countdown, and \"Don't send\" stops it.",
+          "Turn on automatic retries in channel settings. When an agent gives no reply, the server tries again up to three times.",
+          "Email has Bcc recipients, and a reply can have Cc recipients without \"Reply all\"."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "\"Agent starts new chats\" is on by default. When a chat gets long, the agent saves notes and starts a new chat.",
+          "Settings and Server Settings fit narrow windows.",
+          "Server Settings > Permissions shows the roles on the left and the agents of the selected role on the right.",
+          "⌘1 to ⌘9 (Ctrl+1 to Ctrl+9 on Windows and Linux) now opens your first nine agents. Settings > Keyboard shows the new server shortcut."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot opens on Windows with Smart App Control on.",
+          "The app no longer freezes for seconds at a time when agents have run a routine many times.",
+          "Cursor connects again with Cursor CLI 2026.12.14 and later."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.90.0",
+    "date": "2026-12-15",
+    "notices": [
+      "Update your joined server to 0.90.0 to use the new server features.",
+      "If you connected Meta Ads before, connect it again."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Agents can work with the mail on the Email page. They find, read, sort and answer mail, and you press Send before an email goes out.",
+          "Workflows can start on a new email and answer it. The \"Answer new email\" template saves each reply as a draft for you to check.",
+          "Agents on a joined server can use your own computer. Turn on \"Share this computer with agents\" in Server Settings > General.",
+          "Agents on a joined server can also use Computer Use on your shared computer. They ask for your approval first, and Stop in the menu bar stops them.",
+          "Turn on \"Check in on its own\" in an agent's settings. The agent looks four times a day for what needs you, and writes only when it finds something.",
+          "In a voice conversation, OpenBot can send your recording to a model that can hear audio. Turn on \"Send voice as audio\" for the provider in Server Settings > Providers."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agents keep background work in their own threads. The answer of a thread shows in the main chat at once.",
+          "A chat and each thread tab keep your reading place when you go to another chat and come back.",
+          "A Codex agent with an OpenAI sign-in prepares the summary of a long chat while it works, so you no longer wait on \"Compacting context\".",
+          "An agent can use Computer Use in a task thread and in a branch, as it does in its own chat.",
+          "You can make the main window as narrow as 380 px. Below 721 px it shows the agent list or the chat."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Computer Use leaves your windows where they are, and the agent cursor moves more naturally.",
+          "A reply streams smoothly in a long chat in the web client.",
+          "On Windows, the app no longer freezes for some seconds every few minutes when you have many Gemini accounts."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.89.0",
+    "date": "2026-12-13",
+    "notices": ["Update your joined server to 0.89.0 to use the new server features."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Ask an agent about part of your screen. Press Option+Space on Mac or Alt+Q on Windows or Linux, select an area, then type or dictate your question.",
+          "Dashboard pages. Ask an agent to make a page with numbers, charts, tables and buttons, and publish it to the web if you want.",
+          "After a Claude or Codex agent replies, the message field can show a suggested next message. Press Tab to use it.",
+          "Codex agents on GPT-6.3 Astra can use Persistent mode to keep working on a long task without a new message from you.",
+          "You can delete the default local server and restore it within 30 days."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Joined servers connect and reconnect faster, and send less data.",
+          "The sidebar shows one usage ring for each provider. Select a ring to compare account limits and reset times."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Stop now stops a Claude agent that works on a long step, and its queued messages.",
+          "Gemini no longer asks you to sign in again after a short loss of the network."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.88.0",
+    "date": "2026-12-10",
+    "notices": ["Update your joined server to 0.88.0 to use the new server features."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Chat with the workflow builder next to the workflow canvas. It knows which steps you selected and shows each step that it changes.",
+          "Talk to any agent with Gemini Live voice. Turn it on in Settings > Voice and add your Gemini API key.",
+          "The Usage page shows how much your ChatGPT, Claude, Gemini and Grok plans save compared with API prices.",
+          "Delete your account in Settings > Profile. You can cancel the deletion for 30 days."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": ["When your email address has a mistyped domain, the sign-in form shows the corrected address."]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "A long chat no longer gets slow after you scroll far up and back down.",
+          "When OpenBot restarts or crashes while an agent works on your message, the agent now continues."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.87.0",
+    "date": "2026-12-08",
+    "notices": ["Update your joined server to 0.87.0 to use the new server features."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Add Gmail, Google Drive, Docs, Sheets, Slides and Calendar from the Marketplace. Sign in with your Google account; you do not need to set up Google Cloud.",
+          "Open Your Year with OpenBot from the sidebar card to see a short recap of your year on a server, and share it as a picture or a video.",
+          "A new thread now gets a short title from the agent's model."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agents now try to solve a CAPTCHA themselves before they ask you to take over the browser.",
+          "Long file names are now cut in the middle, so you can still see the file type."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "A message that you send to a busy Claude agent no longer makes it stop its task.",
+          "An agent's question card no longer closes by itself after 10 minutes."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.86.1",
     "date": "2026-12-08",
     "notices": ["Update your joined server to 0.86.1 to connect WhatsApp agents there."],

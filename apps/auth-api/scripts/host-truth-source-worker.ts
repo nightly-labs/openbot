@@ -1,24 +1,32 @@
+import { ACCOUNT_BOOKMARK_HEADER } from "@openbot/contracts/account-bookmark";
+import type { AccountLiveTopic } from "@openbot/contracts/account-live";
 import {
   AUTH_EVENT_STORE_HEADER,
   AUTH_EVENT_STORE_VERSION,
   AUTH_EVENT_STORED_HEADER,
 } from "@openbot/contracts/signal-protocol/auth-events";
 import { Effect } from "effect";
+import { NO_ACCOUNT_ANALYTICS } from "../src/server/account-analytics";
+import { withAccountLiveCredits } from "../src/server/account-live";
 import { ACTIVITY_COPY_GAP_MS } from "../src/server/activity-truth";
 import { REMOTE_AUTH_EVENT_DELIVERED } from "../src/server/auth-event-push";
+import { billingD1 } from "../src/server/billing-d1";
 import { D1AuthRepository } from "../src/server/d1-auth-repository";
+import { withD1RequestSession } from "../src/server/d1-request-session";
+import { forgetD1SplitTruth } from "../src/server/d1-split-route";
 import { HostCopySink } from "../src/server/host-copy-sink-object";
 import { hostCopySinkName } from "../src/server/host-copy-sink-shard";
 import { HostCredentialCache } from "../src/server/host-credential-cache";
 import type {
   HostTruthAnswer,
+  HostTruthHostSessionsAnswer,
   HostTruthMembersAnswer,
   HostTruthOutboxRow,
   HostTruthPending,
   HostTruthSessionAnswer,
 } from "../src/server/host-truth-object";
 import { flushHostTruthOutbox, type HostTruthSource, type OutboxFlush } from "../src/server/host-truth-outbox";
-import { RemoteControlPlane, type RemoteFailure } from "../src/server/remote-control-plane";
+import { RemoteControlPlane, type RemoteFailure, type RemoteResumeClaims } from "../src/server/remote-control-plane";
 import { remoteControlPlaneErrorResponse } from "../src/server/request-auth";
 import { forgetIsolateSessionTokenOwners } from "../src/server/session-directory";
 import { type SessionTruthBindings, sessionTruth, syncSessionTruthUsers } from "../src/server/session-truth";
@@ -31,7 +39,9 @@ const SOURCE_KEY = "probe:truth-source";
 const FAST_OUTBOX_GAP_MS = 1_000;
 const PROBE_COPY_WINDOW_MS = 500;
 const PROBE_WEBHOOK_URL = "https://signal.probe.test/v1/auth-events";
+const PROBE_SIGNAL_HOMES = "probe-home=wss://home.signal.probe.test";
 const ELSEWHERE_EXPIRES_AT = 4_102_444_800_000;
+const TRUTH_READS_KEY = "probe:truth-reads";
 
 export interface ProbeObjectState {
   pending: HostTruthPending;
@@ -39,6 +49,7 @@ export interface ProbeObjectState {
   rowsWritten: number;
   staleAt: number | null;
   sessions: string[];
+  truthReads: number;
 }
 
 function batchCountingDatabase(database: D1Database, batches: number[], failBatch: number | null): D1Database {
@@ -65,6 +76,33 @@ function batchCountingDatabase(database: D1Database, batches: number[], failBatc
   };
 }
 
+function racingDatabase(database: D1Database, race: readonly ProbeRaceStep[]): D1Database {
+  let pending = race.length > 0;
+  const racing =
+    (target: D1Database | D1DatabaseSession) =>
+    async <T>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]> => {
+      if (pending) {
+        pending = false;
+        await database.batch(race.map((step) => database.prepare(step.sql).bind(...step.binds)));
+      }
+      return target.batch<T>(statements);
+    };
+  return {
+    prepare: (sql) => database.prepare(sql),
+    batch: racing(database),
+    exec: (sql) => database.exec(sql),
+    withSession: (constraint) => {
+      const session = database.withSession(constraint);
+      return {
+        prepare: (sql: string) => session.prepare(sql),
+        batch: racing(session),
+        getBookmark: () => session.getBookmark(),
+      };
+    },
+    dump: () => database.dump(),
+  };
+}
+
 export interface ProbeFlush {
   pending: HostTruthPending;
   batches: number[];
@@ -83,6 +121,15 @@ export class SourceHostState extends MeasuredHostState {
 
   protected override outboxGapMs(): number {
     return this.#alarmCopy ? 0 : super.outboxGapMs();
+  }
+
+  #truthReads(): number {
+    return this.ctx.storage.kv.get<number>(TRUTH_READS_KEY) ?? 0;
+  }
+
+  override async readTruth(): Promise<HostTruthAnswer> {
+    this.ctx.storage.kv.put(TRUTH_READS_KEY, this.#truthReads() + 1);
+    return super.readTruth();
   }
 
   async probeAlarmCopy(): Promise<ProbeFlush> {
@@ -112,6 +159,7 @@ export class SourceHostState extends MeasuredHostState {
       rowsWritten: this.rowsWritten(),
       staleAt: truth.stale_at,
       sessions: truth.sessions.map((session) => session.session_id),
+      truthReads: this.#truthReads(),
     };
   }
 }
@@ -142,6 +190,10 @@ export class DownHostState extends SourceHostState {
     throw new Error("host state unavailable");
   }
 
+  override async readTruthHostSessions(): Promise<HostTruthHostSessionsAnswer> {
+    throw new Error("host state unavailable");
+  }
+
   override syncTruth(): never {
     throw new Error("host state unavailable");
   }
@@ -149,6 +201,63 @@ export class DownHostState extends SourceHostState {
   override readTruthMembers(): HostTruthMembersAnswer {
     throw new Error("host state unavailable");
   }
+}
+
+export class OldHostState extends SourceHostState {}
+Object.defineProperty(OldHostState.prototype, "readTruthHostSessions", { value: undefined });
+
+const MISSING_JOINED_READ = 'The RPC receiver does not implement the method "readTruthHostSessions".';
+const objectCalls: string[] = [];
+const countedNamespaces = new Map<string, DurableObjectNamespace<SourceHostState>>();
+
+interface StubMethods {
+  readonly [method: string]: unknown;
+}
+
+function countedStub<T extends StubMethods>(stub: T, hidden: boolean): T {
+  return new Proxy(stub, {
+    get(target, property) {
+      if (typeof property !== "string") return undefined;
+      if (hidden && property === "readTruthHostSessions") {
+        return () => {
+          objectCalls.push(property);
+          return Promise.reject(new TypeError(MISSING_JOINED_READ));
+        };
+      }
+      const value = target[property];
+      if (property === "then" || typeof value !== "function") return value;
+      return (...args: unknown[]) => {
+        objectCalls.push(property);
+        return Function.prototype.apply.call(value, target, args);
+      };
+    },
+  });
+}
+
+function countedNamespace<T extends Rpc.DurableObjectBranded | undefined>(
+  namespace: DurableObjectNamespace<T>,
+  hidden: boolean,
+): DurableObjectNamespace<T> {
+  return {
+    newUniqueId: (options) => namespace.newUniqueId(options),
+    idFromName: (name) => namespace.idFromName(name),
+    idFromString: (id) => namespace.idFromString(id),
+    get: (id, options) => countedStub(namespace.get(id, options), hidden),
+    getByName: (name, options) => countedStub(namespace.getByName(name, options), hidden),
+    jurisdiction: (jurisdiction) => countedNamespace(namespace.jurisdiction(jurisdiction), hidden),
+  };
+}
+
+function rememberedNamespace(
+  key: string,
+  namespace: DurableObjectNamespace<SourceHostState>,
+  hidden: boolean,
+): DurableObjectNamespace<SourceHostState> {
+  const known = countedNamespaces.get(key);
+  if (known) return known;
+  const counted = countedNamespace(namespace, hidden);
+  countedNamespaces.set(key, counted);
+  return counted;
 }
 
 export class ProbeHostCopySink extends HostCopySink {
@@ -177,6 +286,7 @@ export interface ProbeActivityCopy {
 
 export class ProbeAccountLive extends MeasuredAccountLive {
   readonly #batches: number[];
+  readonly #changes: ProbeAccountChange[] = [];
 
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
     const batches: number[] = [];
@@ -189,6 +299,15 @@ export class ProbeAccountLive extends MeasuredAccountLive {
     const table = sql.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'truth_activity'").toArray();
     if (table.length === 0) return 0;
     return sql.exec<{ queued: number }>("SELECT COUNT(*) AS queued FROM truth_activity").one().queued;
+  }
+
+  override changed(topics: readonly AccountLiveTopic[], bookmark: string | null): number {
+    this.#changes.push({ topics: [...topics], bookmark });
+    return super.changed(topics, bookmark);
+  }
+
+  probeChanges(): ProbeAccountChange[] {
+    return this.#changes.splice(0);
   }
 
   async probeCopyActivity(): Promise<ProbeActivityCopy> {
@@ -205,14 +324,16 @@ export class ProbeAccountLive extends MeasuredAccountLive {
   }
 }
 
-type ProbeObject = "object" | "fast" | "switch" | "down";
+type ProbeObject = "object" | "fast" | "switch" | "down" | "old";
 
 interface ProbeEnv {
   DB: D1Database;
+  BILLING_DB?: D1Database;
   HOST_STATE: DurableObjectNamespace<SourceHostState>;
   FAST_HOST_STATE: DurableObjectNamespace<FastOutboxHostState>;
   SWITCH_HOST_STATE: DurableObjectNamespace<SwitchHostState>;
   DOWN_HOST_STATE: DurableObjectNamespace<DownHostState>;
+  OLD_HOST_STATE: DurableObjectNamespace<OldHostState>;
   ACCOUNT_LIVE: DurableObjectNamespace<ProbeAccountLive>;
   HOST_COPY_SINK: DurableObjectNamespace<ProbeHostCopySink>;
   REMOTE_TICKET_PRIVATE_JWK: string;
@@ -227,6 +348,9 @@ export type ProbeRequest =
   | { op: "ticket"; sessionId: string; authSessionHash: string }
   | { op: "end"; userId: string; sessionId: string; authSessionHash: string }
   | { op: "host"; hostId: string; token: string }
+  | { op: "credential"; hostId: string; token: string }
+  | { op: "host-ticket"; hostId: string; token: string }
+  | { op: "revoke-host"; hostId: string; token: string }
   | { op: "object"; hostId: string }
   | { op: "flush"; hostId: string }
   | { op: "flush-counted"; hostId: string }
@@ -244,9 +368,45 @@ export type ProbeRequest =
   | { op: "revoke-account-session"; userId: string }
   | { op: "hide-host"; userId: string; hostId: string; hidden: boolean }
   | { op: "d1-notices"; userId: string }
-  | { op: "register"; hostId: string; name: string }
+  | {
+      op: "register";
+      hostId: string;
+      name: string;
+      userId?: string;
+      rotate?: boolean;
+      race?: ProbeRaceStep[];
+    }
   | { op: "plan-changed"; hostId: string }
-  | { op: "sink-names"; keys: string[] };
+  | { op: "sink-names"; keys: string[] }
+  | { op: "credit-change"; userId: string; billing: ProbeBillingTruth }
+  | { op: "account-changes"; userId: string }
+  | { op: "ingress-tickets"; hostId: string; token: string; bookmark: boolean }
+  | {
+      op: "host-session";
+      hostId: string;
+      token: string;
+      sessionId: string;
+      path: "joined" | "split";
+      revokeBetween?: string;
+    }
+  | { op: "validate-batch"; hostIds: string[]; sessions: ProbeClaimSession[] };
+
+export interface ProbeClaimSession {
+  hostId: string;
+  sessionId: string;
+}
+
+export type ProbeBillingTruth = "main" | "settled" | "held";
+
+export interface ProbeRaceStep {
+  sql: string;
+  binds: (string | number)[];
+}
+
+export interface ProbeAccountChange {
+  topics: AccountLiveTopic[];
+  bookmark: string | null;
+}
 
 export interface ProbeOptions {
   source: string;
@@ -257,6 +417,16 @@ export interface ProbeOptions {
   authEventPush?: "on";
   memberships?: "read";
   hostListCopy?: "on";
+  signalHomes?: "on";
+  laggingReplica?: "on";
+  joined?: "hidden";
+  localCache?: "on";
+  cuts?: string;
+}
+
+export interface ProbeIngress {
+  signalUrl: string;
+  webhookRoutes: string[];
 }
 
 export interface ProbeAlarmCopy {
@@ -312,6 +482,7 @@ function binding(env: ProbeEnv, object: ProbeObject): DurableObjectNamespace<Sou
   if (object === "fast") return env.FAST_HOST_STATE;
   if (object === "switch") return env.SWITCH_HOST_STATE;
   if (object === "down") return env.DOWN_HOST_STATE;
+  if (object === "old") return env.OLD_HOST_STATE;
   return env.HOST_STATE;
 }
 
@@ -329,9 +500,136 @@ async function sinkBatches(env: ProbeEnv, keys: readonly string[]): Promise<numb
   return batches.flat();
 }
 
+async function setBillingTruth(billing: D1Database, truth: ProbeBillingTruth): Promise<void> {
+  await billing
+    .prepare(
+      "UPDATE billing_d1_state SET truth = ?, closed = 0, reverse = 1, hold = ?, updated_at = 1, synced_at = 1 WHERE id = 1",
+    )
+    .bind(truth === "main" ? "main" : "billing", truth === "held" ? "probe-hold" : null)
+    .run();
+  forgetD1SplitTruth(billing);
+}
+
+async function creditChange(
+  request: Extract<ProbeRequest, { op: "credit-change" }>,
+  env: ProbeEnv,
+  context: ProbeContext,
+) {
+  const billing = env.BILLING_DB;
+  if (!billing) throw new Error("billing database unavailable");
+  await setBillingTruth(billing, request.billing);
+  const database = context.bindings.DB;
+  await billingD1({ DB: database, BILLING_DB: billing, BILLING_D1_MODE: "write" })
+    .prepare("SELECT COUNT(*) AS rows FROM credit_ledger WHERE user_id = ?")
+    .bind(request.userId)
+    .first();
+  const credits = withAccountLiveCredits(
+    NO_ACCOUNT_ANALYTICS,
+    {
+      DB: database,
+      BILLING_DB: billing,
+      ACCOUNT_LIVE: env.ACCOUNT_LIVE,
+      ...(env.TRUTH_ADD_BACK_CUTS === undefined ? {} : { TRUTH_ADD_BACK_CUTS: env.TRUTH_ADD_BACK_CUTS }),
+    },
+    context.schedule,
+  );
+  credits.track(request.userId, { name: "credit_action", action: "purchased", wallet: "personal", credits: 100 });
+  return { ok: true as const };
+}
+
+async function accountChanges(env: ProbeEnv, userId: string): Promise<ProbeAccountChange[]> {
+  return env.ACCOUNT_LIVE.get(env.ACCOUNT_LIVE.idFromName(userId)).probeChanges();
+}
+
 const NOTICES = `SELECT attempts, next_attempt_at FROM remote_auth_events
   WHERE json_extract(payload, '$.type') = 'account-servers-changed' AND json_extract(payload, '$.userId') = ?
   ORDER BY created_at, event_id`;
+
+async function probeBookmark(env: ProbeEnv): Promise<string | null> {
+  const session = env.DB.withSession("first-primary");
+  await session.prepare("SELECT 1").first();
+  return session.getBookmark();
+}
+
+function probeUser(userId: string) {
+  return {
+    id: userId,
+    email: `${userId}@example.test`,
+    name: userId,
+    avatarUrl: null,
+    analyticsEnabled: null,
+    chatColor: null,
+  };
+}
+
+async function issueWebhookTicket(plane: RemoteControlPlane, hostId: string, token: string) {
+  const issued = await outcome(plane.issueIngressTickets(hostId, token, new Set(["webhook"] as const), "place"));
+  if (!issued.ok) return issued;
+  const ingress: ProbeIngress = {
+    signalUrl: issued.value.signalUrl,
+    webhookRoutes: issued.value.routes.webhook?.routes ?? [],
+  };
+  return { ok: true as const, ingress };
+}
+
+const CLAIM_EXPIRES_AT_S = Math.floor(ELSEWHERE_EXPIRES_AT / 1_000);
+
+function hostClaims(hostId: string): RemoteResumeClaims {
+  return {
+    sessionId: `host-${hostId}`,
+    hostId,
+    userId: "owner",
+    membershipId: `${hostId}:host`,
+    role: "host",
+    authEpoch: 1,
+    sessionExpiresAt: CLAIM_EXPIRES_AT_S,
+  };
+}
+
+async function sessionClaims(
+  namespace: DurableObjectNamespace<SourceHostState>,
+  claim: ProbeClaimSession,
+  now: number,
+): Promise<RemoteResumeClaims> {
+  const answer = await namespace.get(namespace.idFromName(claim.hostId)).readTruthSession(claim.sessionId, now);
+  const session = answer.state === "valid" ? answer.session : null;
+  return {
+    sessionId: claim.sessionId,
+    hostId: claim.hostId,
+    userId: session?.user_id ?? "a",
+    membershipId: session?.membership_id ?? `${claim.hostId}:a`,
+    role: session?.role ?? "member",
+    authEpoch: session?.auth_epoch ?? 1,
+    sessionExpiresAt: session ? Math.floor(session.expires_at / 1_000) : CLAIM_EXPIRES_AT_S,
+  };
+}
+
+async function revokeAccountSession(context: ProbeContext, userId: string): Promise<boolean> {
+  const truth = sessionTruth(context.bindings, context.schedule, context.now);
+  const repository = new D1AuthRepository(context.bindings.DB, { sessionTruth: truth });
+  const revoked = await Effect.runPromise(
+    Effect.result(repository.revokeAccountSession(userId, `auth-${userId}`, context.now())),
+  );
+  return revoked._tag === "Success" && revoked.success;
+}
+
+async function hostSession(
+  plane: RemoteControlPlane,
+  request: Extract<ProbeRequest, { op: "host-session" }>,
+  context: ProbeContext,
+) {
+  const checked = await outcome(
+    request.path === "split"
+      ? plane
+          .assertHostCredential(request.hostId, request.token)
+          .pipe(Effect.as(plane.sessionOpen(request.hostId, request.sessionId)))
+      : plane.checkHostSession(request.hostId, request.token, request.sessionId),
+  );
+  if (!checked.ok) return checked;
+  const revoked = request.revokeBetween ? await revokeAccountSession(context, request.revokeBetween) : null;
+  const open = await outcome(checked.value);
+  return open.ok ? { ok: true, open: open.value, revoked } : open;
+}
 
 async function run(
   plane: RemoteControlPlane,
@@ -380,6 +678,20 @@ async function run(
     }
     case "host": {
       const result = await outcome(plane.authenticateHost(request.hostId, request.token));
+      return result.ok ? { ok: true } : result;
+    }
+    case "credential": {
+      const result = await outcome(plane.assertHostCredential(request.hostId, request.token));
+      return result.ok ? { ok: true } : result;
+    }
+    case "host-ticket": {
+      const result = await outcome(plane.issueHostTicket(request.hostId, request.token));
+      return result.ok ? { ok: true } : result;
+    }
+    case "revoke-host": {
+      const result = await outcome(
+        plane.revokeHostCredential(probeUser("owner"), { hostId: request.hostId, machineToken: request.token }),
+      );
       return result.ok ? { ok: true } : result;
     }
     case "object":
@@ -463,6 +775,17 @@ async function run(
       const activity: ProbeActivity = { touches, objects, sink: await sinkBatches(env, sessionIds) };
       return { ok: true, activity };
     }
+    case "ingress-tickets": {
+      const bookmark = request.bookmark ? await probeBookmark(env) : null;
+      const ingress = new Request("http://probe.test/ingress-tickets", {
+        method: "POST",
+        headers: bookmark ? { [ACCOUNT_BOOKMARK_HEADER]: bookmark } : {},
+      });
+      const response = await withD1RequestSession(ingress, context.bindings.DB, async () =>
+        Response.json(await issueWebhookTicket(plane, request.hostId, request.token)),
+      );
+      return await response.json<Awaited<ReturnType<typeof issueWebhookTicket>>>();
+    }
     case "d1": {
       const rows = await env.DB.prepare(request.sql)
         .bind(...request.binds)
@@ -472,38 +795,33 @@ async function run(
     case "forget-owners":
       forgetIsolateSessionTokenOwners();
       return { ok: true };
-    case "revoke-account-session": {
-      const truth = sessionTruth(context.bindings, context.schedule, context.now);
-      const repository = new D1AuthRepository(context.bindings.DB, { sessionTruth: truth });
-      const revoked = await Effect.runPromise(
-        Effect.result(repository.revokeAccountSession(request.userId, `auth-${request.userId}`, context.now())),
-      );
-      return { ok: revoked._tag === "Success" && revoked.success };
+    case "revoke-account-session":
+      return { ok: await revokeAccountSession(context, request.userId) };
+    case "host-session":
+      return hostSession(plane, request, context);
+    case "validate-batch": {
+      const claims = [
+        ...request.hostIds.map(hostClaims),
+        ...(await Promise.all(request.sessions.map((claim) => sessionClaims(namespace, claim, context.now())))),
+      ];
+      const result = await outcome(plane.validateResumeClaimsBatch(claims));
+      return result.ok ? { ok: true, valid: result.value } : result;
     }
     case "hide-host": {
       const result = await outcome(plane.setHostHidden(request.userId, request.hostId, request.hidden));
       return result.ok ? { ok: true } : result;
     }
     case "register": {
+      const userId = request.userId ?? "owner";
       const result = await outcome(
-        plane.registerHost(
-          {
-            id: "owner",
-            email: "owner@example.test",
-            name: "owner",
-            avatarUrl: null,
-            analyticsEnabled: null,
-            chatColor: null,
-          },
-          {
-            hostId: request.hostId,
-            name: request.name,
-            ownerMembershipId: `${request.hostId}:owner`,
-            devicePublicKey: `key-${request.hostId}`,
-            rotateCredential: false,
-            machineToken: `token-${request.hostId}`,
-          },
-        ),
+        plane.registerHost(probeUser(userId), {
+          hostId: request.hostId,
+          name: request.name,
+          ownerMembershipId: `${request.hostId}:${userId}`,
+          devicePublicKey: `key-${request.hostId}`,
+          rotateCredential: request.rotate === true,
+          machineToken: `token-${request.hostId}`,
+        }),
       );
       return result.ok ? { ok: true } : result;
     }
@@ -513,6 +831,10 @@ async function run(
     }
     case "sink-names":
       return { ok: true, names: request.keys.map(hostCopySinkName) };
+    case "credit-change":
+      return creditChange(request, env, context);
+    case "account-changes":
+      return { ok: true, changes: await accountChanges(env, request.userId) };
     case "d1-notices": {
       const rows = await env.DB.prepare(NOTICES)
         .bind(request.userId)
@@ -558,9 +880,11 @@ function probeFetch(signal: ProbeOptions["signal"], calls: SignalCall[]) {
 export default {
   async fetch(request: Request, env: ProbeEnv): Promise<Response> {
     const body = await request.json<{ options: ProbeOptions; request: ProbeRequest }>();
+    objectCalls.splice(0);
     const calls: D1Call[] = [];
     const count: D1Count = { rowsRead: 0 };
-    const database = countedDatabase(env.DB, calls, count, false);
+    const race = body.request.op === "register" ? (body.request.race ?? []) : [];
+    const database = countedDatabase(racingDatabase(env.DB, race), calls, count, body.options.laggingReplica === "on");
     const scheduled: Effect.Effect<void, RemoteFailure>[] = [];
     const schedule = (effect: Effect.Effect<void, RemoteFailure>) => {
       scheduled.push(effect);
@@ -577,7 +901,12 @@ export default {
       REMOTE_TICKET_PUBLIC_JWKS: env.REMOTE_TICKET_PUBLIC_JWKS,
       REMOTE_TICKET_KEY_ID: env.REMOTE_TICKET_KEY_ID,
       REMOTE_SIGNAL_URL: "wss://signal.probe.test",
-      HOST_STATE: binding(env, body.options.object),
+      ...(body.options.signalHomes ? { REMOTE_SIGNAL_HOMES: PROBE_SIGNAL_HOMES } : {}),
+      HOST_STATE: rememberedNamespace(
+        `${body.options.object}:${body.options.joined ?? "on"}`,
+        binding(env, body.options.object),
+        body.options.joined === "hidden",
+      ),
       HOST_STATE_MODE: "off",
       HOST_TRUTH_MODE: "read",
       HOST_TRUTH_SOURCE: body.options.source,
@@ -590,10 +919,12 @@ export default {
       TICKET_TRUTH_READ_WAIT_MS: "2000",
       ...(env.HOST_COPY_SINK === undefined ? {} : { HOST_COPY_SINK: env.HOST_COPY_SINK }),
       ...(env.TRUTH_ADD_BACK_CUTS === undefined ? {} : { TRUTH_ADD_BACK_CUTS: env.TRUTH_ADD_BACK_CUTS }),
+      ...(body.options.cuts === undefined ? {} : { TRUTH_ADD_BACK_CUTS: body.options.cuts }),
       ...(body.options.sessions ? { SESSION_TRUTH_SOURCE: body.options.sessions } : {}),
       ...(body.options.authEventPush ? { AUTH_EVENT_PUSH: body.options.authEventPush } : {}),
       ...(body.options.memberships ? { MEMBERSHIP_TRUTH_MODE: body.options.memberships } : {}),
       ...(body.options.hostListCopy ? { HOST_LIST_COPY_MODE: body.options.hostListCopy } : {}),
+      ...(body.options.localCache ? { TRUTH_LOCAL_CACHE: body.options.localCache } : {}),
       ...webhook,
     };
     const plane = new RemoteControlPlane(bindings, {
@@ -614,6 +945,13 @@ export default {
       background += 1;
       await Effect.runPromise(Effect.exit(effect));
     }
-    return Response.json({ ...result, background, d1: foreground, backgroundD1: calls, signal: signalCalls });
+    return Response.json({
+      ...result,
+      background,
+      d1: foreground,
+      backgroundD1: calls,
+      signal: signalCalls,
+      objectCalls: objectCalls.splice(0),
+    });
   },
 };

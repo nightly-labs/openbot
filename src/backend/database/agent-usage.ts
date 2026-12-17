@@ -16,7 +16,14 @@ import { estimateUsageCost } from "../agent/usage-pricing";
 import { type DatabaseCore, supersedeAggregateEvents } from "./database-core";
 import { databaseRow, databaseRows, requiredStringColumn } from "./database-rows";
 import { readServerRecaps, type ServerRecapQuery } from "./server-recap";
-import { readUsageReport, recordCost, TOKEN_KEYS, usageCollectionStartedAt } from "./usage-report";
+import { cachedStatement } from "./statement-cache";
+import {
+  readMemberMessageStats,
+  readUsageReport,
+  recordCost,
+  TOKEN_KEYS,
+  usageCollectionStartedAt,
+} from "./usage-report";
 
 export interface UsageSample {
   agentId: string;
@@ -52,6 +59,17 @@ export interface TurnModelUsage {
   provider: string;
   model: string;
   tokens: UsageTokens;
+}
+
+export interface TurnUsageTotals {
+  tokens: number;
+  cachedInput: number;
+  cachedInputKnown: boolean;
+  uncachedInput: number | null;
+  cacheCreation: number | null;
+  codexRequests: number | null;
+  costUsd: number | null;
+  costSource: "reported" | "provider-rate" | "estimate" | "mixed" | null;
 }
 
 export class AgentUsage {
@@ -264,30 +282,54 @@ export class AgentUsage {
     return [...models.values()];
   }
 
-  readTurnTotals(
-    agentId: string,
-    turnId: string,
-    since: string,
-  ): { tokens: number; cachedInput: number; costUsd: number | null } | null {
+  readTurnTotals(agentId: string, turnId: string, since: string): TurnUsageTotals | null {
     const rows = databaseRows(
       this.#core.connection
         .prepare(
-          "SELECT provider, model, occurred_at, tokens_json, estimated_cost_usd FROM agent_usage_records WHERE agent_id = ? AND occurred_at >= ? AND turn_id = ?",
+          "SELECT provider, model, occurred_at, tokens_json, estimated_cost_usd, rate_basis FROM agent_usage_records WHERE agent_id = ? AND occurred_at >= ? AND turn_id = ?",
         )
         .all(agentId, since, turnId),
     );
     if (rows.length === 0) return null;
     let tokens = 0;
     let cachedInput = 0;
+    let cachedInputKnown = true;
+    let uncachedInput: number | null = 0;
+    let cacheCreation: number | null = 0;
+    let codexRequests = 0;
     let costUsd: number | null = 0;
+    let costSource: TurnUsageTotals["costSource"] = null;
     for (const row of rows) {
       const counts = decodeUsageTokens(JSON.parse(requiredStringColumn(row, "tokens_json")));
       for (const key of TOKEN_KEYS) tokens += counts[key] ?? 0;
       cachedInput += counts.cachedInput ?? 0;
+      if (counts.cachedInput === null) cachedInputKnown = false;
+      uncachedInput =
+        uncachedInput === null || counts.uncachedInput === null ? null : uncachedInput + counts.uncachedInput;
+      cacheCreation =
+        cacheCreation === null || counts.cacheCreation === null ? null : cacheCreation + counts.cacheCreation;
       const cost = recordCost(row, counts);
       costUsd = costUsd === null || cost === null ? null : costUsd + cost;
+      const provider = requiredStringColumn(row, "provider");
+      if (provider === "codex" && TOKEN_KEYS.some((key) => (counts[key] ?? 0) > 0)) codexRequests += 1;
+      const source =
+        row.rate_basis !== reportedCostBasis(provider)
+          ? "estimate"
+          : provider === "grok" || provider === "acp"
+            ? "reported"
+            : "provider-rate";
+      costSource = costSource === null || costSource === source ? source : "mixed";
     }
-    return { tokens, cachedInput, costUsd };
+    return {
+      tokens,
+      cachedInput,
+      cachedInputKnown,
+      uncachedInput,
+      cacheCreation,
+      codexRequests: codexRequests || null,
+      costUsd,
+      costSource: costUsd === null ? null : costSource,
+    };
   }
 
   read(raw: AgentAnalyticsInput): AgentAnalytics {
@@ -302,6 +344,10 @@ export class AgentUsage {
 
   readHost(raw: HostAnalyticsInput): HostAnalytics {
     return readUsageReport(this.#core.connection, raw);
+  }
+
+  readMemberMessageStats() {
+    return readMemberMessageStats(this.#core.connection);
   }
 
   readRecaps(query: ServerRecapQuery): ServerRecap[] {
@@ -323,8 +369,11 @@ export function recordUsageMessage(
       (message.itemType && message.itemType !== "agentMessage" && message.itemType !== "final_answer"))
   )
     return;
-  db.prepare(`INSERT OR IGNORE INTO agent_usage_activity
-    SELECT ?, ?, '', ?, ?, ?, ?, ? WHERE ? >= (SELECT applied_at FROM schema_migrations WHERE version = 15)`).run(
+  cachedStatement(
+    db,
+    `INSERT OR IGNORE INTO agent_usage_activity
+    SELECT ?, ?, '', ?, ?, ?, ?, ? WHERE ? >= (SELECT applied_at FROM schema_migrations WHERE version = 15)`,
+  ).run(
     agentId,
     `message:${message.id}`,
     message.turnId ?? "",
@@ -341,6 +390,8 @@ function reportedCostBasis(provider: string) {
   if (provider === "grok") return "Grok CLI prompt cost report";
   if (provider === "pi" || KEY_ONLY_PROVIDERS.some((id) => id === provider))
     return "Pi session cost report; rates of Pi's model list, not subscription charges";
+  if (provider === "mistral")
+    return "Mistral Vibe session cost report; rates of the Mistral model list, not subscription charges";
   if (provider === "acp") return "Custom agent session cost report";
   return "Claude SDK list-price estimate; https://platform.claude.com/docs/en/about-claude/pricing; verified 2026-09-07";
 }

@@ -1,6 +1,7 @@
 import type { CreditsState } from "@openbot/contracts/credits";
+import type { MachineMetrics } from "@openbot/contracts/ipc";
 import { accountUsageProviderRows } from "@openbot/ui/features/account/account-usage-view";
-import { creditsRailWallet } from "@openbot/ui/features/credits/credits-store";
+import { createRailCreditMove, creditsRailMenu } from "@openbot/ui/features/credits/credits-store";
 import { RailMoveCreditsDialog } from "@openbot/ui/features/credits/MoveCreditsDialog";
 import { ServerMenu } from "@openbot/ui/features/servers/ServerMenu";
 import { HelpMenu } from "@openbot/ui/features/updates/HelpMenu";
@@ -14,13 +15,36 @@ import {
   type PageRailProps,
 } from "@openbot/ui/features/window/PageRail";
 import { useText } from "@openbot/ui/text";
-import { createSignal, Show } from "solid-js";
+import { createMemo, createSignal, Show } from "solid-js";
 import { fn } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { createMockCredits } from "../src/preview/mock-credits";
 import { STORY_SERVERS } from "./fixtures";
 
 const nowSeconds = Math.floor(Date.now() / 1_000);
+
+const GB = 1024 ** 3;
+
+type ServerLoad = "normal" | "warning" | "high";
+
+const SERVER_LOADS = {
+  normal: { memoryAvailableGb: 4.6, cpuPercent: 23 },
+  warning: { memoryAvailableGb: 1.5, cpuPercent: 61 },
+  high: { memoryAvailableGb: 0.4, cpuPercent: 93 },
+} as const satisfies Record<ServerLoad, { memoryAvailableGb: number; cpuPercent: number }>;
+
+function serverMetrics(load: ServerLoad): MachineMetrics {
+  return {
+    diskUsedBytes: 31 * GB,
+    diskFreeBytes: 45 * GB,
+    diskTotalBytes: 76 * GB,
+    memoryAvailableBytes: Math.round(SERVER_LOADS[load].memoryAvailableGb * GB),
+    memoryTotalBytes: 8 * GB,
+    cpuPercent: SERVER_LOADS[load].cpuPercent,
+    cpuMillicores: 4000,
+    checkedAt: "2026-12-11T12:00:00.000Z",
+  };
+}
 
 const usageRows = accountUsageProviderRows({
   limits: [
@@ -138,6 +162,19 @@ const lowCredits: MediaCreditsRailRow[] = [
   { key: "higgsfield", provider: "higgsfield", name: "Higgsfield", available: 0, quota: null },
 ];
 
+const creditTeam = [{ kind: "remote", id: "team", active: true }] as const;
+
+function previewWallet(balance: number, name?: string) {
+  const state: CreditsState = {
+    available: true,
+    currency: "eur",
+    currencies: ["eur"],
+    balance: name ? 0 : balance,
+    servers: name ? [{ serverId: "team", name, role: "owner", balance }] : [],
+  };
+  return creditsRailMenu({ state, onRefresh: fn() }, creditTeam);
+}
+
 function RailPreview(props: {
   updateReady?: boolean;
   logo?: PageRailProps["logo"];
@@ -145,13 +182,15 @@ function RailPreview(props: {
   usageRows?: PageRailProps["usageRows"];
   mediaCredits?: readonly MediaCreditsRailRow[];
   creditBalance?: number | undefined;
+  creditWallet?: PageRailProps["creditWallet"];
   creditAgents?: boolean;
   creditAsk?: boolean;
   creditMove?: boolean;
   creditWalletName?: string | undefined;
-  onCreditMove?: () => void;
+  onCreditMove?: PageRailProps["onCreditMove"];
   hiddenItems?: readonly PageRailHideableItem[];
   crm?: boolean;
+  serverLoad?: ServerLoad;
 }) {
   const { t } = useText();
   const [current, setCurrent] = createSignal<PageRailPage | null>("agents");
@@ -168,8 +207,13 @@ function RailPreview(props: {
     if (!props.crm) return undefined;
     return () => setCurrent("crm");
   }
+  const wallet = createMemo(
+    () =>
+      props.creditWallet ??
+      (props.creditBalance === undefined ? null : previewWallet(props.creditBalance, props.creditWalletName)),
+  );
   function creditsAction(): (() => void) | undefined {
-    if (props.creditBalance === undefined) return undefined;
+    if (!wallet()) return undefined;
     return () => setCurrent("credits");
   }
   return (
@@ -189,6 +233,11 @@ function RailPreview(props: {
               setPaceShown((keys) => (shown ? [...keys, key] : keys.filter((other) => other !== key))),
           }}
           customAgentUsage={props.customAgentUsage}
+          serverResources={
+            props.serverLoad
+              ? { title: "Hetzner VPS", metrics: serverMetrics(props.serverLoad), onOpenChange: fn() }
+              : undefined
+          }
           mediaCredits={props.mediaCredits}
           onMediaCredits={fn()}
           onAgents={() => setCurrent("agents")}
@@ -197,12 +246,11 @@ function RailPreview(props: {
           onCrm={crmAction()}
           onCrmConnectors={crmConnectorsAction()}
           onCredits={creditsAction()}
-          creditBalance={props.creditBalance}
+          creditWallet={wallet()}
           creditAgents={creditAgents()}
           onCreditAgentsChange={creditAgents() === undefined ? undefined : setCreditAgents}
           creditAsk={creditAsk()}
           onCreditAskChange={creditAsk() === undefined ? undefined : setCreditAsk}
-          creditWalletName={props.creditWalletName}
           onCreditMove={props.onCreditMove ?? (props.creditMove ? fn() : undefined)}
           hiddenItems={hidden()}
           onHiddenChange={(item, hide) =>
@@ -250,25 +298,21 @@ function CreditMovePreview(props: { personal: number; server: number }) {
     servers: [{ serverId: "team", name: "OpenBot team", role: "owner", balance: props.server }],
   });
   const [state, setState] = createSignal<CreditsState | null>(null);
-  const [moving, setMoving] = createSignal(false);
   void calls.getState().then(setState);
-  const wallet = () => creditsRailWallet(state(), { kind: "remote", id: "team" }, null);
+  const wallet = createMemo(() => creditsRailMenu({ state: state(), onRefresh: fn() }, creditTeam));
+  const creditMove = createRailCreditMove(wallet);
   return (
     <>
-      <RailPreview
-        creditBalance={wallet()?.balance}
-        creditWalletName={wallet()?.name ?? undefined}
-        creditAgents
-        creditAsk
-        onCreditMove={() => setMoving(true)}
-      />
-      <Show when={moving() ? wallet()?.movable : null}>
-        {(server) => (
+      <RailPreview creditWallet={wallet()} creditAgents creditAsk onCreditMove={creditMove.open} />
+      <Show when={creditMove.current()}>
+        {(move) => (
           <RailMoveCreditsDialog
             calls={() => calls}
-            server={server()}
+            credits={move().credits}
+            server={move().server}
+            direction={move().direction}
             onChange={setState}
-            onClose={() => setMoving(false)}
+            onClose={creditMove.close}
           />
         )}
       </Show>
@@ -381,4 +425,20 @@ export const MediaCreditsLow: Story = {
 
 export const CrmMenu: Story = {
   args: { crm: true },
+};
+
+export const ServerResources: Story = {
+  args: { serverLoad: "normal", hiddenItems: [] },
+};
+
+export const ServerResourcesHiddenUntilHigh: Story = {
+  args: { serverLoad: "normal", hiddenItems: ["serverResources"] },
+};
+
+export const ServerResourcesWarning: Story = {
+  args: { serverLoad: "warning", hiddenItems: [] },
+};
+
+export const ServerResourcesHigh: Story = {
+  args: { serverLoad: "high", hiddenItems: ["serverResources"] },
 };

@@ -4,6 +4,7 @@ import { getDocument, type PDFDocumentProxy, type RenderTask, TouchManager } fro
 import "pdfjs-dist/legacy/build/pdf.worker.mjs";
 import { useEffect, useRef, useState } from "react";
 import { type ReadFileChunk, readChunkedFile } from "../model/chunked-file";
+import { BundledPdfBinaryData } from "../model/pdf-cmaps";
 
 interface PdfPagesProps {
   source: string;
@@ -72,7 +73,7 @@ export default function PdfPages({
         const data = await readChunkedFile(size, reader.current);
         if (cancelled) return;
         setLoading(false);
-        task = getDocument({ data, useSystemFonts: true });
+        task = getDocument({ data, useSystemFonts: true, BinaryDataFactory: BundledPdfBinaryData });
         const pdf = await task.promise;
         if (cancelled) return;
         viewer = await layOutPages(pdf, view, root, () => cancelled);

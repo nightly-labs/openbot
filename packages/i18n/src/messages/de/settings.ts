@@ -30,6 +30,8 @@ export const messages = {
   "settings.movingFaces.title": "Bewegte Agentengesichter",
   "settings.movingFaces.description":
     "Agentengesichter blinzeln und bewegen sich. Auf einem Computer ohne GPU sind sie anfangs still.",
+  "settings.iconAnimations.title": "Symbolanimationen",
+  "settings.iconAnimations.description": "Symbole hüpfen, wenn du den Mauszeiger über ein Bedienelement bewegst.",
   "settings.startupAnimation.title": "Startanimation",
   "settings.startupAnimation.description": "Zeigt die Agentenanimation, während OpenBot startet.",
   "settings.logoColor.title": "Logofarbe",
@@ -100,7 +102,7 @@ export const messages = {
   "settings.keepRunning.title": "OpenBot im Hintergrund weiter ausführen",
   "settings.keepRunning.description": "Aktive Aufgaben nach dem Schließen des Fensters weiter ausführen.",
   "settings.menuBar.title": "OpenBot in der Menüleiste zeigen",
-  "settings.menuBar.description": "OpenBot über ein Symbol in der Menüleiste öffnen oder beenden.",
+  "settings.menuBar.description": "Über die Menüleiste kannst du zum Bildschirminhalt fragen oder OpenBot öffnen.",
   "settings.keepAwake.title": "Computer wach halten",
   "settings.keepAwake.description":
     "Routinen laufen pünktlich, solange der Computer am Strom hängt. Der Bildschirm kann sich trotzdem ausschalten.",
@@ -204,9 +206,9 @@ export const messages = {
   "settings.backgroundProcesses.stop": "Stoppen",
   "settings.backgroundProcesses.stopLabel": "Prozess {pid} stoppen",
   "settings.backgroundProcesses.stopFailed": "Der Prozess konnte nicht gestoppt werden.",
-  "settings.keepRemoteSessions.title": "Schnelle Verbindung zu Servern",
+  "settings.keepRemoteSessions.title": "Schnelle Serververbindung",
   "settings.keepRemoteSessions.description":
-    "Die Verbindung zu deinen beigetretenen Servern zwischen Starts beibehalten. OpenBot startet etwa eine Sekunde schneller. Wenn du OpenBot beendest, schließt der OpenBot-Dienst die Verbindung nicht.",
+    "Behalte die Verbindung zu den Servern, denen du beigetreten bist, zwischen Starts bei. OpenBot startet etwa eine Sekunde schneller. Wenn du OpenBot beendest, trennt der OpenBot-Dienst die Verbindung nicht.",
   "settings.permissions.title": "Berechtigungen",
   "settings.notifications.whatYouHear": "Worüber du informiert wirst",
   "settings.notifications.allDevices": "Alle meine Geräte",
@@ -409,6 +411,13 @@ export const messages = {
     "An: Nutzungs- und Zuverlässigkeitsmetadaten gehen mit deiner Konto-ID und E-Mail-Adresse an das von OpenBot selbst betriebene Analysesystem, mit den Websites, die du und deine Agenten besuchen, der Tool-Nutzung und einer täglichen Übersicht deiner Einrichtung. Aus: Nur die grundlegende Nutzung, etwa Durchläufe und Token-Zahlen, geht mit einer zufälligen Installations-ID. Chats, Dateien und Prompts werden nie gesendet.",
   "settings.analytics.webDescription":
     "An: Nutzungs- und Zuverlässigkeitsmetadaten gehen mit deiner Konto-ID und E-Mail-Adresse an das von OpenBot selbst betriebene Analysesystem. Aus: Dieselben Metadaten gehen nur mit einer zufälligen Installations-ID. Chats, Dateien und Prompts werden nie gesendet. Diese Einstellung gilt für diesen Browser.",
+  "settings.telemetryOff.title": "Alle Telemetrie ausschalten",
+  "settings.telemetryOff.description":
+    "Diese App und der Server auf diesem Computer senden keine Nutzungsdaten und keine Fehlerberichte. OpenBot löscht die zufällige Installations-ID.",
+  "settings.telemetryOff.confirmTitle": "Alle Telemetrie ausschalten?",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot sendet keine Nutzungsdaten und Fehlerberichte mehr von dieser App und vom Server auf diesem Computer. Wenn etwas fehlschlägt, sehen wir es nicht und können es langsamer beheben.",
+  "settings.telemetryOff.confirm": "Ausschalten",
   "settings.tab.general.title": "Allgemein",
   "settings.tab.general.description": "Lege fest, wie Chats funktionieren und was OpenBot teilt.",
   "settings.tab.agents.title": "Agenten",
@@ -539,7 +548,7 @@ export const messages = {
   "settings.mobileConnect.devices.via.code": "Einmalcode",
   "settings.mobileConnect.devices.via.link": "Dauerhafter Link",
   "settings.mobileConnect.devices.disconnectLabel": "Verbindung zu {name} trennen",
-  "settings.mobileConnect.platform.mobile": "Mobil",
+  "settings.mobileConnect.platform.mobile": "Mobilgerät",
   "settings.mobileConnect.error.loadBeforeGenerate":
     "Die verbundenen Geräte konnten vor dem Erstellen eines Codes nicht geladen werden.",
   "settings.mobileConnect.error.generate": "Ein Code für die Mobilverbindung konnte nicht erstellt werden.",
@@ -614,6 +623,54 @@ export const messages = {
   "settings.profile.account.title": "Konto",
   "settings.profile.email.title": "E-Mail",
   "settings.profile.email.description": "Wird zur Anmeldung bei OpenBot verwendet.",
+  "settings.profile.deletion.title": "Konto löschen",
+  "settings.profile.deletion.description":
+    "OpenBot löscht dein Konto {days} Tage nach deiner Bestätigung. Bis dahin kannst du die Löschung abbrechen.",
+  "settings.profile.deletion.paidPlans": {
+    one: "Du zahlst für {count} Tarif. Kündige ihn unter „Abrechnung“ und warte, bis seine bezahlte Zeit endet.",
+    other: "Du zahlst für {count} Tarife. Kündige sie unter „Abrechnung“ und warte, bis ihre bezahlte Zeit endet.",
+  },
+  "settings.profile.deletion.sharedServers": {
+    one: "Dir gehört {count} Server, den andere Personen nutzen. Entferne die anderen Personen oder übergib den Server an einen neuen Eigentümer.",
+    other:
+      "Dir gehören {count} Server, die andere Personen nutzen. Entferne die anderen Personen oder übergib die Server an neue Eigentümer.",
+  },
+  "settings.profile.deletion.openBilling": "Abrechnung öffnen",
+  "settings.profile.deletion.action": "Konto löschen",
+  "settings.profile.deletion.scheduledTitle": "Löschung geplant",
+  "settings.profile.deletion.daysLeft": { one: "In {count} Tag", other: "In {count} Tagen" },
+  "settings.profile.deletion.scheduledDescription": "OpenBot löscht dein Konto am {date}.",
+  "settings.profile.deletion.scheduledBlocked":
+    "Wenn du an diesem Datum noch für einen Tarif zahlst oder einen Server besitzt, den andere Personen nutzen, bricht OpenBot die Löschung ab.",
+  "settings.profile.deletion.cancel": "Löschung abbrechen",
+  "settings.profile.deletion.cancelled": "Die Kontolöschung wurde abgebrochen. Dein Konto bleibt bestehen.",
+  "settings.profile.deletion.loadFailed": "Der Status der Kontolöschung konnte nicht geladen werden.",
+  "settings.profile.deletion.scheduleFailed":
+    "Die Kontolöschung konnte nicht geplant werden. Bitte versuche es erneut.",
+  "settings.profile.deletion.scheduleBlocked":
+    "Du kannst das Konto jetzt nicht löschen. Du zahlst für einen Tarif oder besitzt einen Server, den andere Personen nutzen.",
+  "settings.profile.deletion.cancelFailed":
+    "Die Kontolöschung konnte nicht abgebrochen werden. Bitte versuche es erneut.",
+  "settings.profile.deletion.dialog.title": "Dein Konto löschen?",
+  "settings.profile.deletion.dialog.description":
+    "OpenBot löscht dein Konto {days} Tage nach deiner Bestätigung. Bis dahin kannst du die Löschung abbrechen.",
+  "settings.profile.deletion.dialog.timeline": "Was passiert",
+  "settings.profile.deletion.dialog.today": "Heute",
+  "settings.profile.deletion.dialog.todayDetail":
+    "Die Löschung wird geplant. Du bleibst angemeldet und kannst sie in den Einstellungen abbrechen.",
+  "settings.profile.deletion.dialog.endDetail":
+    "OpenBot löscht das Konto. Nach diesem Datum kannst du es nicht wiederherstellen.",
+  "settings.profile.deletion.dialog.deleted": "Wird gelöscht",
+  "settings.profile.deletion.dialog.deletedProfile": "Dein Profil, dein Name und dein Bild",
+  "settings.profile.deletion.dialog.deletedSessions": "Deine Anmeldungen auf allen Computern und Telefonen",
+  "settings.profile.deletion.dialog.deletedServers":
+    "Die Verbindung deiner Server zu OpenBot, deine Mitgliedschaften und deine offenen Einladungen",
+  "settings.profile.deletion.dialog.kept": "Bleibt erhalten",
+  "settings.profile.deletion.dialog.keptLocal":
+    "Agenten, Chats und Dateien auf deinen Computern und Servern. Sie haben diese nie verlassen.",
+  "settings.profile.deletion.dialog.keptInvoices": "Rechnungen, weil das Gesetz sie vorschreibt.",
+  "settings.profile.deletion.dialog.hold": "Halten, um das Konto zu löschen",
+  "settings.profile.deletion.dialog.holdHint": "Halte die Taste 2 Sekunden lang gedrückt.",
   "settings.profile.sessions.title": "Kontositzungen",
   "settings.profile.sessions.description":
     "Sitzungen bleiben angemeldet, bis du dich abmeldest oder sie trennst. Das Trennen beendet auch die aktiven Remote-Verbindungen dieses Kontos.",
@@ -675,9 +732,9 @@ export const messages = {
     "OpenBot startet mit einem heruntergeladenen Update neu, wenn die Agenten inaktiv sind. Die Verbindungen der Servermitglieder werden kurz getrennt.",
   "settings.updates.idleRestart.title": "OpenBot neu starten",
   "settings.updates.idleRestart.relaunchDescription":
-    "OpenBot startet neu, wenn kein Agent arbeitet. Neue Ausführungen von Routinen warten bis dahin.",
+    "OpenBot startet neu, sobald kein Agent arbeitet. Routinen laufen bis dahin weiter.",
   "settings.updates.idleRestart.updateDescription":
-    "OpenBot installiert {target}, wenn kein Agent arbeitet. Neue Ausführungen von Routinen warten bis dahin.",
+    "OpenBot installiert {target}, sobald kein Agent arbeitet. Routinen laufen bis dahin weiter.",
   "settings.updates.idleRestart.relaunch": "Im Leerlauf neu starten",
   "settings.updates.idleRestart.update": "Im Leerlauf installieren",
   "settings.updates.allowRemote.title": "Updates durch Servermitglieder erlauben",
@@ -810,6 +867,8 @@ export const messages = {
   "settings.voice.pause.description":
     "In einem Sprachgespräch sendet OpenBot deine Worte, wenn du so lange nicht sprichst. Wähle eine längere Pause, wenn du langsam sprichst oder zum Nachdenken innehältst. Codex-Live-Sprache erkennt das Ende selbst.",
   "settings.voice.pause.seconds": "{seconds} s",
+  "settings.voice.pause.custom": "Eigene Zeit",
+  "settings.voice.pause.range": "Gib einen Wert von {min} bis {max} Sekunden ein.",
   "settings.voice.loadFailed": "Die Sprachmodelle konnten nicht gelesen werden.",
   "settings.voice.saveFailed": "Die Spracheinstellung konnte nicht gespeichert werden. Versuche es erneut.",
   "settings.voice.downloadFailed": "Der Download konnte nicht starten. Versuche es erneut.",
@@ -836,8 +895,15 @@ export const messages = {
     "Sprachgespräche mit jedem Agenten nutzen OpenAI-Live-Sprache mit deiner Codex-Anmeldung. Deine Stimme, deine Anfragen und die Antworten des Agenten gehen an OpenAI.",
   "settings.voice.speech.codexLive.serverDescription":
     "Sprachgespräche mit jedem Agenten nutzen OpenAI-Live-Sprache mit der Codex-Anmeldung des Servers. Deine Stimme, deine Anfragen und die Antworten des Agenten gehen an OpenAI.",
+  "settings.voice.geminiLive.title": "Gemini-Live-Sprache",
+  "settings.voice.geminiLive.description":
+    "Sprachgespräche mit jedem Agenten nutzen Gemini 4 Live mit deinem Gemini-API-Schlüssel. Deine Stimme, deine Anfragen und die Antworten des Agenten gehen an Google.",
+  "settings.voice.geminiLive.serverDescription":
+    "Sprachgespräche mit jedem Agenten nutzen Gemini 4 Live mit dem Gemini-API-Schlüssel des Servers. Deine Stimme, deine Anfragen und die Antworten des Agenten gehen an Google.",
   "settings.voice.speech.speed.title": "Geschwindigkeit",
   "settings.voice.speech.voice.title": "Stimme",
+  "settings.voice.speech.voice.description":
+    "Gilt ab deinem nächsten Sprachgespräch. Ein Agent mit eigener Stimme behält sie.",
   "settings.voice.speech.voice.female": "Weibliche Stimme {number}",
   "settings.voice.speech.voice.male": "Männliche Stimme {number}",
   "settings.voice.speech.voice.listen": "Anhören",
@@ -845,12 +911,12 @@ export const messages = {
   "settings.voice.speech.sample": "Hallo. So klingen deine Antworten.",
   "settings.voice.speech.listenFailed": "Die Probe konnte nicht abgespielt werden.",
   "settings.voice.live.section": "Live-Sprache",
-  "settings.voice.talk.section": "Sprachgespräch",
-  "settings.voice.talkKey.title": "Push-to-Talk-Taste",
-  "settings.voice.talkKey.description": "Halte diese Tasten gedrückt, um in einem Sprachgespräch zu sprechen.",
-  "settings.voice.talkKey.change": "Push-to-Talk-Taste ändern",
-  "settings.voice.talkKey.recording": "Drücke die Tasten",
-  "settings.voice.talkKey.refused": "Füge noch eine Taste hinzu",
+  "settings.voice.talk.section": "Sprachunterhaltung",
+  "settings.voice.talkKey.title": "Taste für Push-to-Talk",
+  "settings.voice.talkKey.description": "Halte diese Tasten gedrückt, um in einer Sprachunterhaltung zu sprechen.",
+  "settings.voice.talkKey.change": "Taste für Push-to-Talk ändern",
+  "settings.voice.talkKey.recording": "Tasten drücken",
+  "settings.voice.talkKey.refused": "Eine weitere Taste hinzufügen",
   "settings.voice.talkKey.reset": "Zurücksetzen",
   "settings.tab.keyboard.title": "Tastatur",
   "settings.tab.keyboard.description": "Ändere die Tastenkürzel auf diesem Gerät.",
@@ -869,6 +935,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "Tastenkürzel anzeigen",
   "settings.shortcuts.command.openSettings": "Einstellungen öffnen",
   "settings.shortcuts.command.stopAllAgents": "Alle Agenten stoppen",
+  "settings.shortcuts.command.switchAgent": "Agent wechseln",
   "settings.shortcuts.command.switchServer": "Server wechseln",
   "settings.shortcuts.command.zoom": "Zoom",
   "settings.shortcuts.refused.invalid": "Füge eine Sondertaste hinzu",
@@ -1066,4 +1133,46 @@ export const messages = {
   "settings.profile.extensionSignIn.snoozedOff": "Ausgeblendet, bis du sie wieder einschaltest.",
   "settings.profile.extensionSignIn.turnOn": "Wieder einschalten",
   "settings.profile.extensionSignIn.failed": "Anmeldeanfragen konnten nicht wieder eingeschaltet werden.",
+  "settings.googleApps.title": "Google-Apps",
+  "settings.googleApps.description": "Aufrufe, die Agenten an Gmail, Google Kalender und Google Drive senden.",
+  "settings.googleApps.loadFailed": "Die Google-Apps-Nutzung konnte nicht geladen werden.",
+  "settings.googleApps.month.title": "Dieser Monat",
+  "settings.googleApps.month.description":
+    "Alle Google-Apps auf diesem Server teilen sich {free} kostenlose Aufrufe im Monat. Danach gilt: 1 Credit = {perCredit} Aufrufe. Eine Suche zählt als {search} Aufrufe.",
+  "settings.googleApps.month.calls": "Aufrufe im {month}",
+  "settings.googleApps.calls": { one: "{amount} Aufruf", other: "{amount} Aufrufe" },
+  "settings.googleApps.credits": { one: "{amount} Credit", other: "{amount} Credits" },
+  "settings.googleApps.bar.pace": "bisher · etwa {amount} bis {date}",
+  "settings.googleApps.bar.summary": "{used} bisher, etwa {paced} bis {date}",
+  "settings.googleApps.bar.need": "Etwa {credits} für {month}",
+  "settings.googleApps.bar.freeEnough": "Die kostenlosen Aufrufe reichen für {month}",
+  "settings.googleApps.bar.free": "Kostenlos",
+  "settings.googleApps.bar.credits": "Credits",
+  "settings.googleApps.bar.expected": "Erwartet",
+  "settings.googleApps.bar.overLimit": "Über dem Limit",
+  "settings.googleApps.bar.noCredits": "Keine Credits",
+  "settings.googleApps.bar.limit": "Limit",
+  "settings.googleApps.bar.of": "{used} von {total}",
+  "settings.googleApps.bar.setLimit": "Limit auf {amount} setzen",
+  "settings.googleApps.balance.title": "Server-Credits",
+  "settings.googleApps.balance.empty": "Keine Credits mehr. Google-App-Aufrufe wurden gestoppt.",
+  "settings.googleApps.balance.enough": "Reicht bei diesem Tempo für {month}.",
+  "settings.googleApps.balance.runsOut": "Reicht bei diesem Tempo bis etwa {date}.",
+  "settings.googleApps.limit.title": "Monatliches Credit-Limit",
+  "settings.googleApps.limit.description": "Wenn der Server das Limit erreicht, stoppen Google-App-Aufrufe bis {date}.",
+  "settings.googleApps.limit.value": "Limit",
+  "settings.googleApps.limit.valueDescription":
+    "1 Credit = {perCredit} Aufrufe, also {credits} = {calls} nach den kostenlosen Aufrufen.",
+  "settings.googleApps.limit.unit": "Credits im Monat",
+  "settings.googleApps.stopped.limitTitle": "Google-Apps für diesen Monat gestoppt",
+  "settings.googleApps.stopped.limit":
+    "Der Server hat sein Limit von {credits} erreicht. Erhöhe das Limit oder warte bis {date}.",
+  "settings.googleApps.stopped.creditsTitle": "Google-Apps gestoppt",
+  "settings.googleApps.stopped.credits":
+    "Der Server hat keine Credits mehr. Kaufe Credits oder warte bis {date} auf neue kostenlose Aufrufe.",
+  "settings.googleApps.apps.title": "Nach App",
+  "settings.googleApps.apps.description": "Alle Google-Konten und Mitglieder auf diesem Server.",
+  "settings.googleApps.apps.bar": "{app}: {calls} im {month}",
+  "settings.googleApps.tierNotice":
+    "Google ändert am {date} seine Richtlinie für diese Apps. Ab diesem Datum können sich die kostenlosen Aufrufe und die Preise ändern.",
 } as const satisfies PartialTranslation<typeof source>;

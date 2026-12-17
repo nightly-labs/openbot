@@ -17,7 +17,11 @@ export const messages = {
   "error.voice.transcriptionTimedOut": "Se agotó el tiempo de la transcripción de voz.",
   "error.voice.prepareRequired":
     "La transcripción de voz local no está disponible. Ejecuta `bun run voice:prepare` y reinicia OpenBot.",
+  "error.voice.runtimeLoadFailed":
+    "La transcripción de voz local no pudo iniciarse. Actualiza OpenBot, o elige un modelo de dictado en la nube o un servidor de voz en Ajustes → Voz.",
   "error.voice.transcriptionFailed": "OpenBot no pudo transcribir esta grabación.",
+  "error.voice.notUnderstood":
+    "OpenBot no pudo entender esta grabación. Habla de nuevo o revisa el idioma y el modelo de reconocimiento de voz en Ajustes → Voz.",
   "error.voice.videoModelMissing":
     "No hay ningún modelo de reconocimiento de voz para grabaciones configurado en Ajustes → Voz.",
   "error.voice.videoModelMissingServer":
@@ -54,6 +58,16 @@ export const messages = {
   "error.voice.live.refused":
     "OpenAI rechazó iniciar la voz en directo. Inténtalo de nuevo más tarde o desactiva la voz en directo en Ajustes para hablar por voz.",
   "error.voice.live.off": "La voz en directo de Codex está desactivada. Actívala en Ajustes → Voz.",
+  "error.voice.geminiLive.off": "La voz en directo de Gemini está desactivada. Actívala en Ajustes → Voz.",
+  "error.voice.geminiLive.serverKeyRequired":
+    "Este servidor no tiene una clave de API de Gemini. Su propietario o un administrador la añade en Ajustes del servidor → Predeterminados de agentes.",
+  "error.voice.geminiLive.serverKeyRejected":
+    "Google no aceptó la clave de API de Gemini de este servidor. Su propietario o un administrador la cambia en Ajustes del servidor → Predeterminados de agentes.",
+  "error.voice.geminiLive.unavailable": "Esta clave de API de Gemini no puede usar Gemini 4 Live.",
+  "error.voice.geminiLive.failed": "La voz en directo de Gemini no pudo iniciarse: {reason}",
+  "error.voice.geminiLive.badAnswer": "Google envió una respuesta que OpenBot no puede leer. Inténtalo de nuevo.",
+  "error.voice.geminiLive.connectionLost":
+    "La voz en directo de Gemini perdió la conexión. Activa el micrófono para iniciarla de nuevo.",
   "error.voice.server.modelUnsupported":
     "{host} no puede transcribir con {model}. En Ajustes → Voz, elige otro modelo de dictado para el servidor de voz.",
 } as const satisfies PartialTranslation<typeof source>;

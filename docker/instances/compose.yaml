@@ -1,6 +1,6 @@
 services:
   openbot:
-    image: ghcr.io/nightly-labs/openbot:${OPENBOT_TAG:-latest}
+    image: ghcr.io/openbot-hub/openbot:${OPENBOT_TAG:-latest}
     container_name: openbot-${OPENBOT_NAME:?}
     restart: unless-stopped
     security_opt:

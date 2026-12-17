@@ -148,6 +148,27 @@ export function nearSignText(t: AppTranslate) {
 
 export type NearSignText = ReturnType<typeof nearSignText>;
 
+export function humanCheckText(t: AppTranslate) {
+  return {
+    pageTitle: t("sitePage.humanCheck.pageTitle"),
+    eyebrow: t("sitePage.humanCheck.eyebrow"),
+    loading: t("sitePage.humanCheck.loading"),
+    intro: t("sitePage.humanCheck.intro"),
+    working: t("sitePage.humanCheck.working"),
+    doneTitle: t("sitePage.humanCheck.doneTitle"),
+    doneBody: t("sitePage.humanCheck.doneBody"),
+    failed: t("sitePage.humanCheck.failed"),
+    expiredTitle: t("sitePage.humanCheck.expiredTitle"),
+    expiredBody: t("sitePage.humanCheck.expiredBody"),
+    limitTitle: t("sitePage.humanCheck.limitTitle"),
+    limitBody: t("sitePage.humanCheck.limitBody"),
+    unavailableTitle: t("sitePage.humanCheck.unavailableTitle"),
+    unavailableBody: t("sitePage.humanCheck.unavailableBody"),
+  };
+}
+
+export type HumanCheckText = ReturnType<typeof humanCheckText>;
+
 export function nearSignedText(t: AppTranslate) {
   return {
     pageTitle: t("sitePage.nearSign.pageTitle"),
@@ -197,6 +218,18 @@ export function reportSiteText(t: AppTranslate) {
 }
 
 export type ReportSiteText = ReturnType<typeof reportSiteText>;
+
+export function artifactPageText(t: AppTranslate) {
+  return {
+    unavailablePageTitle: t("sitePage.artifact.unavailablePageTitle"),
+    unavailableTitle: t("sitePage.artifact.unavailableTitle"),
+    goneBody: t("sitePage.artifact.goneBody"),
+    missingBody: t("sitePage.artifact.missingBody"),
+    home: t("sitePage.artifact.home"),
+  };
+}
+
+export type ArtifactPageText = ReturnType<typeof artifactPageText>;
 
 function pageErrorText(t: AppTranslate) {
   return {

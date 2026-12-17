@@ -67,6 +67,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Balance: Story = {};
+export const OwnCredits: Story = {
+  args: { media: controls({ ...BALANCE, own: 145.7 }) },
+};
 export const ManyImages: Story = {
   args: { media: controls({ ...BALANCE, images: 3, cost: 21.3 }) },
 };

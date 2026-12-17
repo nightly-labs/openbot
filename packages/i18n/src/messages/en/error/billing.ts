@@ -27,6 +27,11 @@ export const messages = defineMessages("error.billing", {
   "error.billing.creditsSpendNotEnough": "There are not enough credits for this generation.",
   "error.billing.creditsSpendMember": "You can use only the credits of a server that you are a member of.",
   "error.billing.creditsJobConflict": "This generation already uses other credits.",
+  "error.billing.googleAppsHostRequired": "Only an OpenBot server can buy Google app calls.",
+  "error.billing.googleAppsRequestInvalid": "The request for Google app calls is invalid.",
+  "error.billing.googleAppsMonthInvalid": "You can buy Google app calls only for this month or the last month.",
+  "error.billing.googleAppsBlockReleased":
+    "This purchase of Google app calls was stopped. Send it again with a new request ID.",
   "error.billing.creditCodeInvalid": "This code is not valid. Check it and try again.",
   "error.billing.creditCodeRedeemed": "You already redeemed this code.",
   "error.billing.creditCodeExpired": "This code expired.",

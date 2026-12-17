@@ -109,6 +109,7 @@ export const messages = {
   "agentSettings.voice.other": "その他",
   "agentSettings.voice.liveFor": "{name} の音声会話",
   "agentSettings.voice.spokenFor": "{name} の音声での返信",
+  "agentSettings.voice.liveNote": "「音声会話」の変更は次の会話から適用されます。",
   "agentSettings.voice.list.title": "エージェントの声",
   "agentSettings.voice.list.search": "エージェントを検索",
   "agentSettings.voice.list.distinct": "エージェントごとに別の声にする",
@@ -234,6 +235,9 @@ export const messages = {
   "agentSettings.links.files": "ファイル",
   "agentSettings.links.routines": "ルーティン",
   "agentSettings.links.routinesCount": { other: "{count} 件設定済み" },
+  "agentSettings.checkIn.label": "自分から確認する",
+  "agentSettings.checkIn.routineName": "定期確認",
+  "agentSettings.checkIn.failed": "定期確認を変更できませんでした。もう一度お試しください。",
   "agentSettings.runtime.workspaceNote":
     "「ワークスペースのみ」は、書き込みをこのエージェントのワークスペース、共有フォルダー、一時フォルダーに制限します。読み取りとネットワークは引き続き使用できます。",
   "agentSettings.runtime.workspaceEnforcedCommand": "外部に書き込む必要があるコマンドは、先に確認します。",
@@ -251,6 +255,10 @@ export const messages = {
     "チャットが長くなったときに、エージェントが新しいチャットを開始できます。開始前にメモを保存します。",
   "agentSettings.quickAcknowledgement.title": "長いタスクの前に計画を表示",
   "agentSettings.quickAcknowledgement.description": "長いタスクの前に、エージェントが計画を表示します。",
+  "agentSettings.emailSendWithoutAsking.title": "確認せずにメールを送信",
+  "agentSettings.emailSendWithoutAsking.description":
+    "エージェントは確認カードなしでアカウントからメールを送信します。送信した各メールはチャットに表示されます。",
+  "agentSettings.emailSendWithoutAsking.failed": "メール設定を変更できませんでした。もう一度お試しください。",
   "agentSettings.builtinMemory.title": "OpenBot のメモリー",
   "agentSettings.builtinMemory.description":
     "エージェントが自分のメモリーを保存して読み込みます。Mem0 などのメモリーアプリだけを使うにはオフにします。保存済みのメモリーは残ります。",

@@ -35,6 +35,10 @@ const decodeRecord = Schema.decodeUnknownSync(
   ),
 );
 type RestartRecord = typeof decodeRecord extends (input: unknown) => infer A ? A : never;
+const Rectangle = Schema.Struct({ x: Schema.Number, y: Schema.Number, width: Schema.Number, height: Schema.Number });
+const decodeWorkArea = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Struct({ bounds: Rectangle, workArea: Rectangle })),
+);
 
 function electronPath(): string {
   return join(
@@ -117,6 +121,7 @@ interface FakeHyprland {
   requests: string[];
   events: Socket[];
   clients: unknown[];
+  monitors: unknown[];
   refuse: Set<string>;
   config: "lua" | "classic";
   close: () => Promise<void>;
@@ -124,6 +129,7 @@ interface FakeHyprland {
 
 function fakeAnswer(fake: FakeHyprland, text: string): string {
   if (text === "j/clients") return JSON.stringify(fake.clients);
+  if (text === "j/monitors") return JSON.stringify(fake.monitors);
   if (fake.refuse.has(text)) return "error: refused by the test";
   const argument = text.slice("dispatch ".length);
   const luaForm = argument.startsWith("hl.dsp.");
@@ -147,6 +153,7 @@ async function startFakeHyprland(directory: string): Promise<FakeHyprland> {
     requests: [],
     events: [],
     clients: [],
+    monitors: [],
     refuse: new Set(),
     config: "lua",
     close: async () => {},
@@ -178,6 +185,21 @@ async function startFakeHyprland(directory: string): Promise<FakeHyprland> {
 
 function client(address: string, pid: number, size: readonly [number, number], pinned: boolean) {
   return { address: `0x${address}`, pid, xwayland: true, pinned, size, at: [100, 100], class: "openbot" };
+}
+
+function monitor(reserved: readonly [number, number, number, number]) {
+  return {
+    id: 0,
+    name: "DP-1",
+    width: 2560,
+    height: 1600,
+    x: 0,
+    y: 0,
+    scale: 2,
+    transform: 0,
+    reserved,
+    disabled: false,
+  };
 }
 
 async function main(): Promise<void> {
@@ -238,8 +260,10 @@ async function main(): Promise<void> {
     const output = harness.stdout;
     assert.ok(output, "the harness has a stdout pipe");
     let shownLine: string | undefined;
+    const workAreaLines: string[] = [];
     createInterface({ input: output }).on("line", (line) => {
       if (line.startsWith("@@shown ")) shownLine = line.slice(8);
+      if (line.startsWith("@@workarea ")) workAreaLines.push(line.slice(11));
     });
     const shown = decodeShown(await until(() => shownLine, "the overlay window to show"));
     const events = await until(() => fake?.events[0], "the Hyprland event connection");
@@ -290,11 +314,30 @@ async function main(): Promise<void> {
     await until(() => log.includes("Hyprland refused"), "the refused command in the log");
     assert.equal(harness.exitCode, null, "a refused command does not stop OpenBot");
 
+    fake.monitors = [monitor([0, 26, 0, 0])];
+    harness.stdin?.write("watch\n");
+    const layerEvents = await until(() => fake?.events[1], "the Hyprland event connection for the work area");
+    const withBar = decodeWorkArea(await until(() => workAreaLines[0], "the work area with a top bar"));
+    assert.deepEqual(
+      withBar.workArea,
+      { x: 0, y: 26, width: 1280, height: 774 },
+      "the work area leaves out the space that the top bar reserves, also at scale 2",
+    );
+    fake.monitors = [monitor([0, 0, 0, 0])];
+    layerEvents.write("closelayer>>quickshell\n");
+    const withoutBar = decodeWorkArea(await until(() => workAreaLines[1], "the work area after the bar closes"));
+    assert.deepEqual(withoutBar.workArea, withoutBar.bounds, "the work area is the full screen again without a bar");
+    fake.monitors = [monitor([0, 30, 40, 0])];
+    layerEvents.write("openlayer>>waybar\n");
+    const withSideBar = decodeWorkArea(await until(() => workAreaLines[2], "the work area after a new bar opens"));
+    assert.deepEqual(withSideBar.workArea, { x: 0, y: 30, width: 1240, height: 770 }, "a new bar moves the work area");
+
     harness.stdin?.end();
     assert.equal(await once(harness), 0);
     await until(() => fake?.events[0]?.destroyed || fake?.events[0]?.readableEnded, "the event connection to close");
 
-    const report = { launcherOnly, afterRestartClick, requests: fake.requests, passed: true };
+    const workAreas = { withBar, withoutBar, withSideBar };
+    const report = { launcherOnly, afterRestartClick, workAreas, requests: fake.requests, passed: true };
     await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
     process.stdout.write(`PASS: ${join(OUT, "report.json")}\n`);
   } finally {

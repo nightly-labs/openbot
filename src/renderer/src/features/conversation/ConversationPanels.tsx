@@ -43,10 +43,10 @@ import {
 import { reportNotification } from "../../error-reports";
 import { usePlatform } from "../../platform";
 import { deviceQuoteShortcut } from "../../send-shortcut-preference";
-import { type AgentTemplatePublishCalls, agentTemplatesPort } from "../agent-templates/agent-templates-port";
+import { serverAgentTemplatePublishCalls } from "../agent-templates/agent-templates-port";
 import { createPublishAgent } from "../agent-templates/PublishAgent";
 import { desktopBrowserProfileCalls } from "../browser/browser-profiles-port";
-import { moveBrowserTab, orderedBrowserTabs } from "../browser/browser-tab-session";
+import { closeBrowserTabsInOrder, moveBrowserTab, orderedBrowserTabs } from "../browser/browser-tab-session";
 import type { AgentFilesOptions } from "../files/AgentFilesSettings";
 import type { ChatFilesSource } from "../files/ChatFilesPanel";
 import { canManageStorage, serverHasChannelStorage, serverHasStorage } from "../files/storage-usage";
@@ -77,6 +77,7 @@ import {
   sideSplitShare,
 } from "./side-split-layout";
 import { type CodexLivePort, createCodexLiveConversation } from "./stores/codex-live-conversation-store";
+import { createGeminiLiveConversation, type GeminiLivePort } from "./stores/gemini-live-conversation-store";
 import { MAX_SIDE_SPLITS } from "./stores/panels-store";
 import type { VoiceConversationKind } from "./stores/voice-session-store";
 import { useVoiceTalkKey } from "./voice-talk-key";
@@ -116,29 +117,42 @@ function VoiceConversationPane(pill: VoicePillPresence) {
     return ownerId ? controller.voiceSessions.running(ownerId) : null;
   });
   if (channel) return <VoiceConversation kind={running ?? "transcribed"} open={pill.open} onClosed={pill.onClosed} />;
-  const runtimeLive = untrack(() => props.runtime?.liveVoice);
-  if (runtimeLive) {
-    const liveKind: VoiceConversationKind = running ?? "codex-live";
-    return <VoiceConversation kind={liveKind} port={runtimeLive} open={pill.open} onClosed={pill.onClosed} />;
-  }
-  const codex = untrack(
-    () =>
-      (props.server?.kind !== "remote" || serverSupportsCapability(props.server, "live-voice-v1")) &&
-      codexLiveAccess(props.agentStatus.providers) !== "signIn",
-  );
-  const [kind, setKind] = createSignal<VoiceConversationKind | null>(running ?? (codex ? null : "transcribed"));
-  if (!running && codex)
-    void speechPort()
-      .voice.getSpeechSettings()
-      .then(
-        (settings) => setKind(settings.codexLive ? "codex-live" : "transcribed"),
-        () => setKind("transcribed"),
-      );
+  const ports: LivePorts = untrack(() => ({ codex: props.runtime?.liveVoice, gemini: props.runtime?.geminiLive }));
+  const server = untrack(() => props.server);
+  const codexSignedIn = untrack(() => codexLiveAccess(props.agentStatus.providers) !== "signIn");
+  const [kind, setKind] = createSignal<VoiceConversationKind | null>(running);
+  if (!running)
+    void chooseVoiceKind(server, codexSignedIn, ports).then(setKind, () =>
+      setKind(ports.codex ? "codex-live" : "transcribed"),
+    );
   return (
     <Show when={kind()} keyed>
-      {(next) => <VoiceConversation kind={next} open={pill.open} onClosed={pill.onClosed} />}
+      {(next) => <VoiceConversation kind={next} ports={ports} open={pill.open} onClosed={pill.onClosed} />}
     </Show>
   );
+}
+
+interface LivePorts {
+  codex?: CodexLivePort | undefined;
+  gemini?: GeminiLivePort | undefined;
+}
+
+async function chooseVoiceKind(
+  server: ServerSummary | undefined,
+  codexSignedIn: boolean,
+  ports: LivePorts,
+): Promise<VoiceConversationKind> {
+  const serverId = server?.id ?? LOCAL_SERVER_ID;
+  if (ports.gemini) return "gemini-live";
+  if (ports.codex) return "codex-live";
+  const remote = server?.kind === "remote";
+  const codex = (!remote || serverSupportsCapability(server, "live-voice-v1")) && codexSignedIn;
+  const gemini = !remote || serverSupportsCapability(server, "gemini-live-voice-v1");
+  if (!codex && !gemini) return "transcribed";
+  const settings = await speechPort().voice.getSpeechSettings();
+  if (gemini && settings.geminiLive && (await speechPort().voice.getGeminiLiveStatus(serverId)).available)
+    return "gemini-live";
+  return codex && settings.codexLive ? "codex-live" : "transcribed";
 }
 
 interface VoicePillPresence {
@@ -146,19 +160,21 @@ interface VoicePillPresence {
   onClosed: () => void;
 }
 
-function VoiceConversation(paneProps: VoicePillPresence & { kind: VoiceConversationKind; port?: CodexLivePort }) {
+function VoiceConversation(paneProps: VoicePillPresence & { kind: VoiceConversationKind; ports?: LivePorts }) {
   const controller = useConversationController();
   const { props, channel, startVoiceConversation, endVoiceConversation } = useConversationViewScope();
   const agentId = untrack(() => conversationOwnerId(props));
   if (!agentId) return null;
   const serverId = untrack(() => props.server?.id ?? LOCAL_SERVER_ID);
   const kind = untrack(() => paneProps.kind);
-  const port = untrack(() => paneProps.port);
-  const conversation = controller.voiceSessions.open(agentId, kind, () =>
-    kind === "codex-live"
-      ? createCodexLiveConversation({ agentId, serverId, ...(port ? { port } : {}) })
-      : startVoiceConversation(agentId),
-  );
+  const ports = untrack(() => paneProps.ports);
+  const conversation = controller.voiceSessions.open(agentId, kind, () => {
+    if (kind === "codex-live")
+      return createCodexLiveConversation({ agentId, serverId, ...(ports?.codex ? { port: ports.codex } : {}) });
+    if (kind === "gemini-live")
+      return createGeminiLiveConversation({ agentId, serverId, ...(ports?.gemini ? { port: ports.gemini } : {}) });
+    return startVoiceConversation(agentId);
+  });
   const talkMode = useVoiceTalkMode();
   createEffect(talkMode, (mode) => conversation.setTalkMode(mode));
   const talkKey = useVoiceTalkKey(() => props.platform);
@@ -166,6 +182,10 @@ function VoiceConversation(paneProps: VoicePillPresence & { kind: VoiceConversat
   const replySpeed = () => (transcribed ? speechSpeed() : undefined);
   const cycleSpeed = transcribed ? cycleSpeechSpeed : undefined;
   const pillAgent = () => (channel ? channel.voiceAgent() : props.agent);
+  const openVoiceSettings = () =>
+    "settingsHelp" in conversation && conversation.settingsHelp()
+      ? props.appSettingOpener?.("voice.dictation")
+      : undefined;
   return (
     <Show when={pillAgent()}>
       {(agent) => (
@@ -175,6 +195,7 @@ function VoiceConversation(paneProps: VoicePillPresence & { kind: VoiceConversat
           muted={conversation.muted()}
           levels={conversation.levels()}
           error={conversation.error()}
+          onOpenVoiceSettings={openVoiceSettings()}
           downloadProgress={conversation.downloadProgress()}
           onToggleMute={conversation.toggleMute}
           talkMode={talkMode()}
@@ -314,18 +335,10 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
       }
     },
   );
-  const publishCalls = (): AgentTemplatePublishCalls => {
-    if (props.runtime?.admin) return props.runtime.admin.agentTemplates;
-    const server = props.server;
-    if (server?.kind !== "remote") return agentTemplatesPort().agentTemplates;
-    const { agent } = agentTemplatesPort();
-    return {
-      preview: (agentId) => agent.previewAgentTemplate(agentId, server.id),
-      publish: (input) => agent.publishAgentTemplate(input, server.id),
-      unpublish: (agentId) => agent.unpublishAgentTemplate(agentId, server.id),
-    };
-  };
-  const publishAgent = createPublishAgent((url) => void conversationRuntime(props).openUrl(url), publishCalls);
+  const publishAgent = createPublishAgent(
+    (url) => void conversationRuntime(props).openUrl(url),
+    () => serverAgentTemplatePublishCalls(props.server, props.runtime?.admin),
+  );
   const localAgentDefaults = () => (props.server?.kind === "local" ? props.agentDefaults : undefined);
   const localFolderCalls = agentFolderCalls();
   const [folderPick, setFolderPick] = createSignal<
@@ -594,6 +607,15 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     onClose: (tabId) => {
       if (pageTabs().every((tab) => tab.id === tabId)) closeSidePanelPane("browser");
       void closeBrowserTab(tabId);
+    },
+    onCloseMany: (tabIds) => {
+      if (pageTabs().every((tab) => tabIds.includes(tab.id))) closeSidePanelPane("browser");
+      closeBrowserTabsInOrder(
+        browserServerId(),
+        orderedBrowserTabs(browserServerId(), allBrowserTabs()),
+        tabIds,
+        (tabId) => void closeBrowserTab(tabId),
+      );
     },
     onMove: movePageTab,
   });
@@ -885,6 +907,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
               folders={folderCalls()}
               instructionsFile={instructionsCalls()}
               sessionSettingsEditable={serverCanAdminister(props.server, "agent-session-settings-v1")}
+              emailSendEditable={serverCanAdminister(props.server, "agent-email-send-v1")}
               memorySourceEditable={memorySourceEditable()}
               serverName={props.server?.name}
               adminCalls={props.runtime?.admin}

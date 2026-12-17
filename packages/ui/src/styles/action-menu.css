@@ -153,7 +153,7 @@
 
 .ui-action-menu:not([data-menu-layout="grid"])
   :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"])
-  > svg:not(.lucide, .ui-glyph-20, .ui-glyph-16) {
+  > svg:not(.openbot-icon, .ui-glyph-20, .ui-glyph-16) {
   stroke-width: 2;
 }
 

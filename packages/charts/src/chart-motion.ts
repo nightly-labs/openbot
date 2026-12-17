@@ -128,6 +128,7 @@ export function createMorph<T>(options: MorphOptions<T>): () => T {
 }
 
 export function createIntro(ready: () => boolean, duration: number): () => boolean {
+  if (typeof window === "undefined" || prefersReducedMotion()) return () => false;
   const [running, setRunning] = createSignal(true);
   let timer: ReturnType<typeof setTimeout> | undefined;
   createEffect(ready, (isReady) => {

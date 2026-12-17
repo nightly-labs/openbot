@@ -208,6 +208,8 @@ export const messages = {
   "error.remote.relayUnavailable": "Signal stuurde geen relayservers voor deze verbinding. Probeer het later opnieuw.",
   "error.remote.iceFailed":
     "Er kon geen directe verbinding met de host worden gemaakt. Een firewall, VPN of proxy kan deze blokkeren.",
+  "error.remote.hostPrivateNetwork":
+    "De host bood alleen privénetwerkadressen aan (Tailscale of hetzelfde wifi-netwerk), en dit apparaat kan ze niet bereiken. Verbind dit apparaat met dat netwerk. Als de host Privénetwerk gebruikt, zet dan op de host Mobile Connect > Hoe apparaten verbinden op Via OpenBot.",
   "error.remote.iceDisconnected": "De directe verbinding met de host is verbroken.",
   "error.remote.webrtcBlocked":
     "Dit apparaat blokkeert de verbinding die OpenBot nodig heeft. Als de isolatiemodus aan staat, zet die dan uit voor OpenBot via Instellingen > Privacy en beveiliging > Isolatiemodus.",
@@ -241,6 +243,14 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot kon de server niet laden. Probeer het opnieuw.",
   "error.remote.localServerNotStarted":
     "De server op deze computer is niet gestart. Probeer het opnieuw. Start hij niet, start OpenBot dan opnieuw op deze computer.",
+  "error.remote.restoreConflict":
+    "Sommige serverbestanden ontbreken of zijn gewijzigd. OpenBot kan de server niet veilig herstellen.",
+  "error.remote.localServerShared":
+    "Een ander account gebruikt deze lokale werkruimte. OpenBot kan deze niet vanuit dit account verwijderen.",
+  "error.remote.localServerCleanupPending":
+    "OpenBot kon niet alle serverbestanden verplaatsen en probeert het bij de volgende start opnieuw.",
+  "error.remote.localServerBusy":
+    "Wacht tot de agents, workflows en bestandsoverdrachten op deze computer klaar zijn. Probeer het dan opnieuw.",
   "error.remote.localServerAccountRemovalFailed":
     "De server is op zijn computer verwijderd, maar het account toont hem nog. Verwijder hem opnieuw om hem uit het account te halen.",
 } as const satisfies PartialTranslation<typeof source>;

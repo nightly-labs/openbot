@@ -13,6 +13,7 @@ type AgentRecordPart =
   | "task-limit"
   | "new-chat"
   | "plan-card"
+  | "email-send"
   | "builtin-memory"
   | "memory-source"
   | "fast-mode"
@@ -28,6 +29,7 @@ export const AGENT_SETTINGS_PARTS: readonly string[] = [
   "task-limit",
   "new-chat",
   "plan-card",
+  "email-send",
   "builtin-memory",
   "memory-source",
   "fast-mode",
@@ -151,13 +153,16 @@ export const queryKeys = {
   localServers: (scope: QueryScope, serverId: string) => ["local-servers", ...scope, serverId],
   agentMemoryLimit: (scope: QueryScope, serverId: string) => ["agent-memory-limit", ...scope, serverId],
   mediaApprovalCredits: (scope: QueryScope, serverId: string) => ["media-approval-credits", ...scope, serverId],
+  googleAppsUsage: (scope: QueryScope, serverId: string) => ["google-apps-usage", ...scope, serverId],
   creditAsksMuted: (scope: QueryScope, serverId: string) => ["credit-asks-muted", ...scope, serverId],
   memoryReview: (scope: QueryScope, serverId: string) => ["memory-review", ...scope, serverId],
   skillLearning: (scope: QueryScope, serverId: string) => ["skill-learning", ...scope, serverId],
   browsingMemory: (scope: QueryScope, serverId: string) => ["browsing-memory", ...scope, serverId],
   remoteChatContent: (scope: QueryScope, serverId: string) => ["remote-chat-content", ...scope, serverId],
   serverPersonality: (scope: QueryScope, serverId: string) => ["server-personality", ...scope, serverId],
+  serverSharedInstructions: (scope: QueryScope, serverId: string) => ["server-shared-instructions", ...scope, serverId],
   serverRoles: (scope: QueryScope, serverId: string) => ["server-roles", ...scope, serverId],
+  openbotMcp: (scope: QueryScope, serverId: string) => ["openbot-mcp", ...scope, serverId],
   serverAudit: (scope: QueryScope, serverId: string) => ["server-audit", ...scope, serverId],
   serverConnector: (scope: QueryScope, serverId: string, connector: string) => [
     "server-connector",
@@ -169,6 +174,14 @@ export const queryKeys = {
   serverStorage: (scope: QueryScope, serverId: string) => ["server-storage", ...scope, serverId],
   serverLibraryFolders: (scope: QueryScope, serverId: string) => ["server-library-folders", ...scope, serverId],
   serverDashboard: (scope: QueryScope, serverId: string) => ["server-dashboard", ...scope, serverId],
+  customWidgets: (scope: QueryScope, serverId: string) => ["custom-widgets", ...scope, serverId],
+  customWidgetPicture: (scope: QueryScope, serverId: string, widgetId: string, hash: string) => [
+    "custom-widget-picture",
+    ...scope,
+    serverId,
+    widgetId,
+    hash,
+  ],
   serverDisk: (scope: QueryScope, serverId: string) => ["server-disk", ...scope, serverId],
   serverSites: (scope: QueryScope, serverId: string) => ["server-sites", ...scope, serverId],
   serverVault: (scope: QueryScope, serverId: string) => ["server-vault", ...scope, serverId],
@@ -194,6 +207,16 @@ export const queryKeys = {
   providerPromptCache: (scope: QueryScope, serverId: string) => ["provider-prompt-cache", ...scope, serverId],
   providerCacheExpiryCompaction: (scope: QueryScope, serverId: string) => [
     "provider-cache-expiry-compaction",
+    ...scope,
+    serverId,
+  ],
+  providerBackgroundCompaction: (scope: QueryScope, serverId: string) => [
+    "provider-background-compaction",
+    ...scope,
+    serverId,
+  ],
+  providerPromptSuggestions: (scope: QueryScope, serverId: string) => [
+    "provider-prompt-suggestions",
     ...scope,
     serverId,
   ],
@@ -255,6 +278,7 @@ export const queryKeys = {
     "agent",
     agentId,
   ],
+  agentThreadUnread: (scope: QueryScope, serverId: string) => [...queryKeys.serverTasks(scope, serverId), "unread"],
   agentThreadReads: (scope: QueryScope, serverId: string, agentId: string) => [
     ...queryKeys.serverTasks(scope, serverId),
     "reads",

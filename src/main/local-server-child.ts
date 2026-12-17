@@ -64,6 +64,7 @@ const localServerCommandSchema = Schema.Union([
   Schema.Struct({ type: Schema.Literal("unpublish") }),
   Schema.Struct({ type: Schema.Literal("members"), members: Schema.Unknown }),
   Schema.Struct({ type: Schema.Literal("members-unavailable") }),
+  Schema.Struct({ type: Schema.Literal("telemetry"), off: Schema.Boolean }),
   Schema.Struct({
     type: Schema.Literal("marketplace"),
     id: Schema.String,
@@ -297,6 +298,7 @@ export interface StartLocalServerChildOptions {
   marketplace: Pick<LocalServerMarketplace, "answer">;
   writeReady: (line: string) => void;
   readCommands: (onLine: (line: string) => void) => void;
+  setTelemetryOff: (off: boolean) => Effect.Effect<unknown, { cause: unknown }>;
   publisher: LocalServerPublisher;
   warn: (message: string, cause: unknown) => void;
 }
@@ -310,6 +312,7 @@ export const startLocalServerChild = Effect.fn("LocalServerChild.start")(functio
   publisher,
   members,
   marketplace,
+  setTelemetryOff,
   warn,
 }: StartLocalServerChildOptions) {
   if (!teamStore.configured)
@@ -329,6 +332,16 @@ export const startLocalServerChild = Effect.fn("LocalServerChild.start")(functio
     }
     if (command.type === "members-unavailable") {
       members.answer(null);
+      return;
+    }
+    if (command.type === "telemetry") {
+      Effect.runFork(
+        setTelemetryOff(command.off).pipe(
+          Effect.catch((error) =>
+            Effect.sync(() => warn("The server on this computer did not change its telemetry setting.", error.cause)),
+          ),
+        ),
+      );
       return;
     }
     if (command.type === "members") {

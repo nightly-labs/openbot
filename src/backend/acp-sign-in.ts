@@ -36,7 +36,11 @@ function serverText(error: unknown): string | null {
 
 const AGY_NO_BROWSER = "No browser is available here";
 
-const NETWORK_FAILURE_TEXT =
+const AGY_BROWSER_OPEN_FAILED = /couldn't open a web browser/iu;
+
+const AGY_GOOGLE_SIGN_IN_METHOD = "oauth-personal";
+
+export const NETWORK_FAILURE_TEXT =
   /\blookup [\w-]+(?:\.[\w-]+)+\.? on \S+: |\bdial (?:tcp|udp)[46]?\b|\bconnect: (?:connection refused|connection timed out|network is unreachable|no route to host)\b|\bi\/o timeout\b|\bno such host\b|\bserver misbehaving\b|\berror sending request for url\b|\bdns error\b|\btcp connect error\b|\bgetaddrinfo\b|\bfetch failed\b|\b(?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH)\b/iu;
 
 export type AcpArgv = readonly string[] | ((env: Readonly<Record<string, string | undefined>>) => readonly string[]);
@@ -59,7 +63,7 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
   onLoggedOut?: () => void;
   logoutOnly?: boolean;
   signOutMethod?: AcpExtensionMethod | undefined;
-  openSignInPage?: { site: SignInPageSite; open: (url: string) => Promise<void> };
+  openSignInPage?: { site: SignInPageSite; open: (url: string) => Promise<void>; otherDevice?: string };
   privateTemp?: ProviderTempOptions | undefined;
   launchProcess?: ProcessLaunch | undefined;
   onSignInUrl?: (url: string) => void;
@@ -138,23 +142,31 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
                 : "error.provider.geminiBrowserOpenFailed",
           ),
         );
+      let pagesRead = 0;
+      const openPage = (page: string) => {
+        registerSecretValue(page);
+        void Promise.resolve()
+          .then(() => {
+            if (!settled) return signInPage?.open(page);
+          })
+          .catch(browserFailed);
+      };
       const readSignInPage = () => {
         if (settled || opened || !opener || !signInPage) return;
         void readFile(join(opener, OPENER_PAGE), "utf8").then(
           (text) => {
-            const end = text.indexOf("\n");
-            if (settled || opened || end < 0) return;
-            const url = URL.parse(text.slice(0, end).trim());
+            const line = text.split("\n").slice(0, -1)[pagesRead];
+            if (settled || opened || line === undefined) return;
+            pagesRead += 1;
+            const url = URL.parse(line.trim());
+            if (url && pagesRead === 1 && signInPage.site === "google" && isGoogleLocalSignInPage(url)) {
+              if (signInPage.otherDevice) return signInFailed(signInPage.otherDevice);
+              return openPage(localSignInPageOverHttp(url));
+            }
             if (!url || !SIGN_IN_PAGES[signInPage.site](url) || url.username || url.password) return browserFailed();
             opened = true;
-            const page = SIGN_IN_PAGE_LINKS[signInPage.site](url);
             registerSecretValue(url.toString());
-            registerSecretValue(page);
-            void Promise.resolve()
-              .then(() => {
-                if (!settled) return signInPage.open(page);
-              })
-              .catch(browserFailed);
+            openPage(SIGN_IN_PAGE_LINKS[signInPage.site](url));
           },
           () => undefined,
         );
@@ -199,7 +211,12 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
             return fail(
               new ProviderSignInError({ message: sourceText("error.provider.acpSignOutFailedReason", { reason }) }),
             );
-          if (!options.logoutOnly && text?.includes(AGY_NO_BROWSER))
+          if (
+            !options.logoutOnly &&
+            text &&
+            (text.includes(AGY_NO_BROWSER) ||
+              (options.methodId === AGY_GOOGLE_SIGN_IN_METHOD && AGY_BROWSER_OPEN_FAILED.test(text)))
+          )
             return signInFailed(sourceText("error.provider.geminiNoBrowserUseCode"));
           if (!options.logoutOnly && text && NETWORK_FAILURE_TEXT.test(text)) {
             logger.warn("An ACP sign-in could not reach the provider's service.", { reason });
@@ -290,6 +307,28 @@ const OPENER_PAGE = "page";
 
 const GOOGLE_SIGN_IN_PATHS = new Set(["/o/oauth2/auth", "/o/oauth2/v2/auth"]);
 
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+export function isGoogleLocalSignInPage(url: URL): boolean {
+  return (
+    url.protocol === "http:" &&
+    LOOPBACK_HOSTS.has(url.hostname) &&
+    url.port !== "" &&
+    url.pathname === "/onboarding" &&
+    url.searchParams.has("acpOnboarding") &&
+    !url.username &&
+    !url.password
+  );
+}
+
+const LOCAL_PAGE_TRANSPORT = "useWebSocket";
+
+function localSignInPageOverHttp(url: URL): string {
+  const page = new URL(url);
+  page.searchParams.set(LOCAL_PAGE_TRANSPORT, "false");
+  return page.toString();
+}
+
 export type SignInPageSite = "google" | "devin";
 
 export function devinSignInPageRelayed(): boolean {
@@ -311,6 +350,11 @@ function withGoogleAccountChooser(url: URL): string {
   const page = new URL(url);
   page.searchParams.set("prompt", [...prompts, GOOGLE_ACCOUNT_CHOOSER].join(" "));
   return page.toString();
+}
+
+export function googleSignInPageWithChooser(url: URL): string | null {
+  if (!SIGN_IN_PAGES.google(url) || url.username || url.password) return null;
+  return withGoogleAccountChooser(url);
 }
 
 const SIGN_IN_PAGE_LINKS: Record<SignInPageSite, (url: URL) => string> = {

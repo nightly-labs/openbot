@@ -3,6 +3,7 @@ import type { IncomingMessage } from "node:http";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import type { Duplex } from "node:stream";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   BROWSER_VIEW_MAX_CLIPBOARD_TEXT,
   BROWSER_VIEW_PAGE_COPY_AFTER_INPUT_MS,
@@ -56,6 +57,35 @@ function forgetFramesBefore(sizes: Map<number, { width: number; height: number }
   }
 }
 
+function wheelDirection(input: { deltaX: number; deltaY: number }): string {
+  return Math.abs(input.deltaY) >= Math.abs(input.deltaX)
+    ? `y${Math.sign(input.deltaY)}`
+    : `x${Math.sign(input.deltaX)}`;
+}
+
+function clampedWheelDelta(value: number): number {
+  const limit = INPUT_LIMITS.browserCoordinate;
+  return Math.min(limit, Math.max(-limit, value));
+}
+
+function heldPointerAfter(held: ViewInput | null, next: HeldPointerInput): ViewInput | null {
+  if (held === null) return next;
+  if (held.type !== "pointer" || held.action !== next.action) return null;
+  if (next.action === "move") return next;
+  if (
+    held.x !== next.x ||
+    held.y !== next.y ||
+    held.modifiers !== next.modifiers ||
+    wheelDirection(held) !== wheelDirection(next)
+  )
+    return null;
+  return {
+    ...next,
+    deltaX: clampedWheelDelta(held.deltaX + next.deltaX),
+    deltaY: clampedWheelDelta(held.deltaY + next.deltaY),
+  };
+}
+
 function framesInFlight(session: Pick<ManagedViewSession, "frameSizes" | "drawnSequence">) {
   let count = 0;
   for (const sequence of session.frameSizes.keys()) {
@@ -104,6 +134,11 @@ class BrowserViewPort extends Context.Service<
 }
 
 type ViewInput = Parameters<BrowserHost["dispatchViewInput"]>[1];
+type HeldPointerInput = Extract<ViewInput, { type: "pointer" }> & { action: "move" | "wheel" };
+
+function isHeldPointerInput(input: ViewInput): input is HeldPointerInput {
+  return input.type === "pointer" && (input.action === "move" || input.action === "wheel");
+}
 
 interface ManagedViewSession {
   id: string;
@@ -112,8 +147,7 @@ interface ManagedViewSession {
   teamSessionId: string;
   socket: Ws.WebSocket | null;
   stopView: (() => Effect.Effect<void>) | null;
-  frameWidth: number;
-  frameHeight: number;
+  lastFrame: BrowserScreencastFrame | null;
   frameSizes: Map<number, { width: number; height: number }>;
   rememberFrames: boolean;
   drawnSequence: number;
@@ -121,7 +155,7 @@ interface ManagedViewSession {
   heldFrameTimer: ReturnType<typeof setTimeout> | null;
   input: Semaphore.Semaphore;
   waiting: number;
-  heldMove: ViewInput | null;
+  heldPointer: ViewInput | null;
   views: Semaphore.Semaphore;
   reportCursor: boolean;
   reportContextMenu: boolean;
@@ -159,8 +193,7 @@ export class BrowserViewGateway {
       teamSessionId: input.teamSessionId,
       socket: null,
       stopView: null,
-      frameWidth: 0,
-      frameHeight: 0,
+      lastFrame: null,
       frameSizes: new Map(),
       rememberFrames: false,
       drawnSequence: 0,
@@ -168,7 +201,7 @@ export class BrowserViewGateway {
       heldFrameTimer: null,
       input: Semaphore.makeUnsafe(1),
       waiting: 0,
-      heldMove: null,
+      heldPointer: null,
       views: Semaphore.makeUnsafe(1),
       reportCursor: false,
       reportContextMenu: false,
@@ -303,8 +336,7 @@ export class BrowserViewGateway {
     }
     if (session.socket) session.socket.close(1000, "The browser view moved to a new connection.");
     session.socket = client;
-    session.frameWidth = 0;
-    session.frameHeight = 0;
+    session.lastFrame = null;
     session.frameSizes.clear();
     session.drawnSequence = 0;
     this.#forgetHeldFrame(session);
@@ -320,7 +352,7 @@ export class BrowserViewGateway {
           Effect.suspend(() => {
             session.waiting -= 1;
             return this.#handleInput(session, data);
-          }).pipe(Effect.ensuring(this.#sendHeldMove(session, false))),
+          }).pipe(Effect.ensuring(this.#sendHeldPointer(session, false))),
         ),
       );
     });
@@ -420,25 +452,25 @@ export class BrowserViewGateway {
       client.send(encodeBrowserViewCopied(text === null ? { type: "copyTooLarge" } : { type: "copied", text }));
       return;
     }
-    let frame = { width: session.frameWidth, height: session.frameHeight };
+    let dispatched: ViewInput = input;
     if (input.type === "pointer") {
-      if (frame.width === 0 || frame.height === 0) return;
-      if (input.sequence !== undefined) {
-        const named = session.frameSizes.get(input.sequence);
-        if (!named) return;
-        frame = named;
-        forgetFramesBefore(session.frameSizes, input.sequence);
-      }
+      const { sequence, ...pointer } = input;
+      const frame = sequence === undefined ? session.lastFrame : session.frameSizes.get(sequence);
+      if (!frame) return;
+      if (sequence !== undefined) forgetFramesBefore(session.frameSizes, sequence);
+      dispatched = { ...pointer, x: pointer.x * frame.width, y: pointer.y * frame.height };
     }
-    const dispatched =
-      input.type === "pointer"
-        ? { ...input, sequence: undefined, x: input.x * frame.width, y: input.y * frame.height }
-        : input;
-    if (dispatched.type === "pointer" && dispatched.action === "move") {
-      session.heldMove = dispatched;
+    if (isHeldPointerInput(dispatched)) {
+      const held = heldPointerAfter(session.heldPointer, dispatched);
+      if (held) {
+        session.heldPointer = held;
+        return;
+      }
+      yield* this.#sendHeldPointer(session, true);
+      session.heldPointer = dispatched;
       return;
     }
-    yield* this.#sendHeldMove(session, true);
+    yield* this.#sendHeldPointer(session, true);
     const browser = yield* BrowserViewPort;
     const client = session.socket;
     const onContextMenu =
@@ -450,25 +482,34 @@ export class BrowserViewGateway {
       .pipe(Effect.catch(() => Effect.void));
   });
 
-  readonly #sendHeldMove = Effect.fn("BrowserViewGateway.sendHeldMove")(function* (
+  readonly #sendHeldPointer = Effect.fn("BrowserViewGateway.sendHeldPointer")(function* (
     this: BrowserViewGateway,
     session: ManagedViewSession,
     beforeInput: boolean,
   ): Effect.fn.Return<void, never, BrowserViewPort> {
-    const move = session.heldMove;
-    if (!move || (!beforeInput && session.waiting > 0)) return;
-    session.heldMove = null;
+    const held = session.heldPointer;
+    if (!held || (!beforeInput && session.waiting > 0)) return;
+    session.heldPointer = null;
     if (!session.socket || session.dialog) return;
     const browser = yield* BrowserViewPort;
-    yield* browser.input(session.tabId, move).pipe(Effect.catch(() => Effect.void));
+    yield* browser.input(session.tabId, held).pipe(Effect.catch(() => Effect.void));
   });
 
   #sendFrame(session: ManagedViewSession, client: Ws.WebSocket, frame: BrowserScreencastFrame): boolean {
     if (session.socket !== client || client.readyState !== webSockets.WebSocket.OPEN) return false;
+    const last = session.lastFrame;
+    if (
+      last &&
+      last.sequence === session.drawnSequence &&
+      last.width === frame.width &&
+      last.height === frame.height &&
+      last.image.byteLength === frame.image.byteLength &&
+      Buffer.compare(last.image, frame.image) === 0
+    )
+      return true;
     if (client.bufferedAmount > MAX_BUFFERED_FRAME_BYTES) return false;
     client.send(encodeBrowserViewFrame(frame), { binary: true });
-    session.frameWidth = frame.width;
-    session.frameHeight = frame.height;
+    session.lastFrame = frame;
     if (session.rememberFrames) {
       session.frameSizes.set(frame.sequence, { width: frame.width, height: frame.height });
       if (session.frameSizes.size > MAX_REMEMBERED_FRAMES || framesInFlight(session) > MAX_UNACKNOWLEDGED_FRAMES) {
@@ -549,6 +590,7 @@ export class BrowserViewGateway {
     if (session.socket !== client) return;
     this.#sessions.delete(session.id);
     session.socket = null;
+    session.lastFrame = null;
     this.#forgetHeldFrame(session);
     const stopView = session.stopView;
     session.stopView = null;
@@ -567,6 +609,7 @@ export class BrowserViewGateway {
     }
     const client = session.socket;
     session.socket = null;
+    session.lastFrame = null;
     this.#forgetHeldFrame(session);
     const stopView = session.stopView;
     session.stopView = null;

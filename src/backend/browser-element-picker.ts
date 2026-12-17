@@ -18,6 +18,8 @@ export type PickerEvent = { kind: "save"; note: PageElementNote } | { kind: "rem
 
 export const PICKER_NEXT_SCRIPT = `globalThis.${PICKER_GLOBAL}?.next()`;
 export const PICKER_STOP_SCRIPT = `globalThis.${PICKER_GLOBAL}?.stop()`;
+export const PICKER_CONCEAL_SCRIPT = `globalThis.${PICKER_GLOBAL}?.conceal(true)`;
+export const PICKER_REVEAL_SCRIPT = `globalThis.${PICKER_GLOBAL}?.conceal(false)`;
 
 export function pickerPinsScript(pins: readonly BrowserElementPin[]): string {
   return `globalThis.${PICKER_GLOBAL}?.setPins(${JSON.stringify(pins)})`;
@@ -61,7 +63,11 @@ function bounded(value: unknown, limit: number): string {
   return isString(value) ? value.slice(0, limit) : "";
 }
 
-export function pickerScript(labels: BrowserElementPickerLabels, pins: readonly BrowserElementPin[]): string {
+export function pickerScript(
+  labels: BrowserElementPickerLabels,
+  pins: readonly BrowserElementPin[],
+  startPicking: boolean,
+): string {
   return `(() => {
   const labels = ${JSON.stringify(labels)};
   const initialPins = ${JSON.stringify(pins)};
@@ -76,7 +82,7 @@ export function pickerScript(labels: BrowserElementPickerLabels, pins: readonly 
   const existing = globalThis.${PICKER_GLOBAL};
   if (existing) {
     existing.setPins(initialPins);
-    existing.resume();
+    ${startPicking ? "existing.resume();" : "existing.pause();"}
     return true;
   }
   const CARD_WIDTH = 360;
@@ -115,14 +121,26 @@ export function pickerScript(labels: BrowserElementPickerLabels, pins: readonly 
     if (waiter) release(queue.splice(0));
   };
 
-  let picking = true;
+  let picking = ${startPicking};
+  let concealed = false;
   let hovered = null;
   let previewParent = null;
   let selected = null;
   let editingId = null;
   let pins = initialPins;
   const pinned = new Map();
+  const controls = new WeakMap();
+  let pressedControl = null;
+  const control = (element, key, run) => {
+    controls.set(element, { key, run });
+    element.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      run();
+    });
+  };
   let frame = 0;
+  const PRESS_EVENT_TYPES = new Set(["pointerdown", "pointerup", "mousedown", "mouseup"]);
   const TEXT_EVENT_TYPES = [
     "keydown",
     "keyup",
@@ -323,30 +341,24 @@ export function pickerScript(labels: BrowserElementPickerLabels, pins: readonly 
 
   const render = () => {
     frame = 0;
-    if (!picking) {
-      hoverBox.hidden = true;
-      selectedBox.hidden = true;
-      parentBox.hidden = true;
-      card.hidden = true;
-      pinLayer.hidden = true;
-      return;
-    }
-    pinLayer.hidden = false;
-    const hover = hovered && hovered !== selected ? box(hovered) : null;
+    layer.hidden = concealed;
+    pinLayer.classList.toggle("passive", !picking);
+    pinLayer.toggleAttribute("inert", !picking);
+    const hover = picking && hovered && hovered !== selected ? box(hovered) : null;
     hoverBox.hidden = !hover;
     if (hover) {
       place(hoverBox, hover);
       hoverLabel.textContent = elementLabel(hovered);
       hoverBox.dataset.labelSide = hover.top - LABEL_SPACE < 0 ? "below" : "above";
     }
-    const chosen = selected ? box(selected) : null;
+    const chosen = picking && selected ? box(selected) : null;
     selectedBox.hidden = !chosen;
-    card.hidden = !selected;
+    card.hidden = !picking || !selected;
     if (chosen) {
       place(selectedBox, chosen);
       placeCard(chosen);
     }
-    const parentRect = previewParent ? box(previewParent) : null;
+    const parentRect = picking && previewParent ? box(previewParent) : null;
     parentBox.hidden = !parentRect;
     if (parentRect) place(parentBox, parentRect);
     const shown = [];
@@ -362,11 +374,7 @@ export function pickerScript(labels: BrowserElementPickerLabels, pins: readonly 
       button.setAttribute("aria-label", labels.openNote + " " + pin.number);
       button.style.setProperty("left", rect.left + "px");
       button.style.setProperty("top", rect.top + "px");
-      button.addEventListener("click", (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        open(pin.id);
-      });
+      if (picking) control(button, "pin:" + pin.id, () => open(pin.id));
       shown.push(button);
     }
     pinLayer.replaceChildren(...shown);
@@ -463,7 +471,7 @@ export function pickerScript(labels: BrowserElementPickerLabels, pins: readonly 
     if (event.type === "keydown") onFieldKey(event);
     else if (event.type === "input") fit();
   };
-  parentButton.addEventListener("click", () => {
+  control(parentButton, "parent", () => {
     const parent = selected && selected.parentElement;
     if (!parent || parent === document.documentElement) return;
     const draft = field.value;
@@ -479,11 +487,34 @@ export function pickerScript(labels: BrowserElementPickerLabels, pins: readonly 
     previewParent = null;
     schedule();
   });
-  removeButton.addEventListener("click", remove);
-  closeButton.addEventListener("click", closeCard);
+  control(removeButton, "remove", remove);
+  control(closeButton, "close", closeCard);
+
+  const controlAt = (event) => {
+    for (let node = root.elementFromPoint(event.clientX, event.clientY); node && node !== root; node = node.parentNode) {
+      const found = controls.get(node);
+      if (found) return found;
+    }
+    return null;
+  };
+  const runPressedControl = (event) => {
+    const pressed = pressedControl;
+    pressedControl = null;
+    if (event.detail === 0 || !pressed) return;
+    const released = controlAt(event);
+    if (!released || released.key !== pressed.key) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    released.run();
+  };
 
   const swallow = (event) => {
-    if (!picking || isOurs(event)) return;
+    if (!picking) return;
+    if (isOurs(event)) {
+      if (event.type === "pointerdown") pressedControl = controlAt(event);
+      if (PRESS_EVENT_TYPES.has(event.type)) event.stopImmediatePropagation();
+      return;
+    }
     event.preventDefault();
     event.stopImmediatePropagation();
   };
@@ -495,7 +526,11 @@ export function pickerScript(labels: BrowserElementPickerLabels, pins: readonly 
     schedule();
   };
   const onClick = (event) => {
-    if (!picking || isOurs(event)) return;
+    if (!picking) return;
+    if (isOurs(event)) {
+      runPressedControl(event);
+      return;
+    }
     event.preventDefault();
     event.stopImmediatePropagation();
     const element = targetOf(event);
@@ -538,7 +573,7 @@ export function pickerScript(labels: BrowserElementPickerLabels, pins: readonly 
   ];
   for (const [type, listener] of listeners) addEventListener(type, listener, true);
   document.addEventListener("pointerleave", onLeave, true);
-  document.documentElement.classList.add("openbot-picking");
+  if (picking) document.documentElement.classList.add("openbot-picking");
 
   globalThis.${PICKER_GLOBAL} = {
     next: () => {
@@ -557,8 +592,28 @@ export function pickerScript(labels: BrowserElementPickerLabels, pins: readonly 
     open: (id) => open(id),
     resume: () => {
       picking = true;
+      document.documentElement.classList.add("openbot-picking");
       mount();
       schedule();
+    },
+    pause: () => {
+      picking = false;
+      hovered = null;
+      pressedControl = null;
+      document.documentElement.classList.remove("openbot-picking");
+      release([]);
+      mount();
+      closeCard();
+    },
+    conceal: (on) => {
+      concealed = on === true;
+      layer.hidden = concealed;
+      if (!concealed) return true;
+      return new Promise((resolve) => {
+        const done = () => resolve(true);
+        setTimeout(done, 100);
+        requestAnimationFrame(() => requestAnimationFrame(done));
+      });
     },
     stop: () => {
       picking = false;
@@ -612,6 +667,7 @@ const PICKER_STYLE = `
   color: var(--on-accent); font: 600 12px/1 system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums;
   cursor: pointer; pointer-events: auto; transition: scale 120ms ease-out; }
 .pin::before { position: absolute; content: ""; inset: -10px; }
+.passive .pin { pointer-events: none; cursor: default; }
 .pin:active { scale: 0.96; }
 .card { position: fixed; display: flex; width: 360px; box-sizing: border-box; flex-direction: column; gap: 6px;
   margin: 0; padding: 8px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface);

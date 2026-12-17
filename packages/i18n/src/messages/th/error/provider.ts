@@ -120,6 +120,7 @@ export const messages = {
   "error.provider.modelIdDuplicate": "มีสองโมเดลที่ใช้ ID เดียวกัน",
   "error.provider.contextWindowInvalid": "หน้าต่างบริบทของโมเดลต้องเป็นจำนวนเต็มของโทเค็นตั้งแต่ {min} ถึง {max}",
   "error.provider.maxOutputInvalid": "เอาต์พุตสูงสุดของโมเดลต้องเป็นจำนวนเต็มของโทเค็นตั้งแต่ {min} ถึง {max}",
+  "error.provider.maxOutputAboveWindow": "เอาต์พุตสูงสุดของโมเดลต้องน้อยกว่าหน้าต่างบริบทของโมเดล",
   "error.provider.reasoningEffortsInvalid": "ระดับการใช้เหตุผลของโมเดลไม่ถูกต้อง",
   "error.provider.inputsInvalid": "ประเภทอินพุตของโมเดลไม่ถูกต้อง",
   "error.provider.headersTooMany": "มีเฮดเดอร์มากเกินไป",
@@ -243,6 +244,8 @@ export const messages = {
     "OpenCode Go ปฏิเสธคำขอ API key ใหม่แก้ปัญหานี้ไม่ได้ แพ็กเกจ OpenCode Go ของคุณอาจไม่ได้ใช้งานอยู่ หรือ OpenCode Go อาจบล็อกเครือข่ายของคุณ: บางบริการบล็อก VPN พร็อกซี หรือบางประเทศ ตรวจสอบว่าแพ็กเกจของคุณใช้งานอยู่ใน OpenCode Console หรือปิด VPN แล้วลองอีกครั้ง คุณยังเลือกโมเดลอื่นได้ด้วย",
   "error.provider.opencodeServiceFailure":
     "OpenCode ทำรอบนี้ไม่เสร็จเพราะบริการภายในเครื่องล้มเหลว ลองอีกครั้ง หากข้อผิดพลาดยังเกิดอยู่ ให้เชื่อมต่อ OpenCode อีกครั้งในการตั้งค่า",
+  "error.provider.opencodeStorageFailure":
+    "OpenCode บันทึกรอบนี้ลงในพื้นที่จัดเก็บของตัวเองไม่ได้ รอบนี้จึงหยุดลง ส่งข้อความอีกครั้ง หากเกิดขึ้นบ่อย ให้เอเจนต์ OpenCode ทำงานพร้อมกันน้อยลง และตรวจสอบว่าดิสก์มีพื้นที่ว่าง",
   "error.provider.opencodeEventTooLarge":
     "OpenCode หยุดทำงานเพราะเอเจนต์เปิดไฟล์ที่ใหญ่เกินไปสำหรับ OpenCode ทำให้งานของเอเจนต์ OpenCode ทั้งหมดหยุดพร้อมกัน ส่งข้อความอีกครั้ง และบอกเอเจนต์ไม่ให้เปิดไฟล์ที่ใหญ่กว่าประมาณ 7 MB",
   "error.provider.opencodeStillStarting": "OpenCode โหลดไม่เสร็จภายในเวลาที่กำหนด OpenBot จะลองอีกครั้ง",
@@ -258,6 +261,8 @@ export const messages = {
     "เซิร์ฟเวอร์โมเดลมีหน่วยความจำไม่พอสำหรับแชทนี้ เริ่มแชทใหม่ หรือโหลดโมเดลด้วยความยาวบริบทที่สั้นลง แล้วป้อนหน้าต่างบริบทเดียวกันในการตั้งค่าผู้ให้บริการของโมเดลใน OpenBot",
   "error.provider.opencodeContextTooSmall":
     "แชทนี้ยาวเกินหน้าต่างบริบทของโมเดล ใน Ollama หรือ LM Studio ให้โหลดโมเดลด้วยความยาวบริบทที่มากขึ้น แล้วป้อนหน้าต่างบริบทเดียวกันในการตั้งค่าผู้ให้บริการของโมเดลใน OpenBot หรือเลือกโมเดลที่ใหญ่กว่า",
+  "error.provider.opencodeTokensPerMinuteTooSmall":
+    "แพ็กเกจของผู้ให้บริการโมเดลรับได้เพียง {limit} โทเค็นต่อนาที ข้อความนี้ต้องใช้ {requested} โทเค็น เพราะมีคำสั่งและเครื่องมือของเอเจนต์รวมอยู่ด้วย การรอหรือส่งข้อความที่สั้นลงไม่ช่วยแก้ปัญหานี้ เลือกโมเดลอื่น หรือเลือกแพ็กเกจที่ใหญ่ขึ้นในบัญชีผู้ให้บริการ",
   "error.provider.opencodeFreeLimit":
     "โมเดล OpenCode ฟรีถึงขีดจำกัดการใช้งานแล้ว โมเดลฟรีทั้งหมดใช้ขีดจำกัดนี้ร่วมกัน หากต้องการทำต่อ ให้วางคีย์ OpenCode Go ในการตั้งค่า OpenCode หรือเลือกโมเดลจากผู้ให้บริการอื่น",
   "error.provider.opencodeProviderFailed":
@@ -306,6 +311,10 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider} จบรอบโดยไม่มีคำตอบ ในช่อง ให้คลิก “ทำต่อ” เพื่อรันงานอีกครั้ง หรือ “มอบหมายใหม่” เพื่อส่งให้สมาชิกคนอื่น",
   "error.provider.acpProcessStopped": "{provider} หยุดก่อนที่จะตอบ ส่งข้อความอีกครั้ง",
+  "error.provider.lowMemoryStopped":
+    "{provider} หยุดทำงานขณะที่เซิร์ฟเวอร์นี้มีหน่วยความจำเหลือน้อย ให้เอเจนต์ทำงานพร้อมกันน้อยลง แล้วส่งข้อความอีกครั้ง",
+  "error.provider.lowMemoryStoppedHosted":
+    "{provider} หยุดทำงานขณะที่เซิร์ฟเวอร์นี้มีหน่วยความจำเหลือน้อย ให้เอเจนต์ทำงานพร้อมกันน้อยลง แล้วส่งข้อความอีกครั้ง แพ็กเกจที่ใหญ่กว่าจะให้หน่วยความจำแก่เซิร์ฟเวอร์มากขึ้น",
   "error.provider.chatgptPageFailed": "OpenBot ไม่สามารถเปิดหน้าการเชื่อมต่อ ChatGPT ได้",
   "error.provider.noneReady": "ยังไม่มีผู้ให้บริการเอเจนต์ที่พร้อมใช้งาน",
   "error.provider.claudeTurnActive": "รอให้รอบของ Claude ที่ทำงานอยู่เสร็จก่อนรีเฟรชบริบท",
@@ -402,6 +411,8 @@ export const messages = {
     "Hermes ปฏิเสธข้อความนี้ก่อนเริ่มทำงาน ส่งอีกครั้ง หาก Hermes ปฏิเสธทุกข้อความ ให้รีสตาร์ต OpenBot บนคอมพิวเตอร์ที่รันเอเจนต์นี้",
   "error.provider.hermesConnectionLost":
     "Hermes ขาดการเชื่อมต่อระหว่างข้อความนี้ จึงไม่ทราบว่างานเสร็จหรือไม่ ตรวจสอบว่าเอเจนต์ทำอะไรไปแล้วก่อนส่งข้อความอีกครั้ง",
+  "error.provider.hermesModelSwitchFailed":
+    "Hermes เปลี่ยนไปใช้โมเดลนั้นไม่ได้ ตรวจสอบชื่อโมเดลและชื่อผู้ให้บริการในข้อความ หรือเลือกโมเดลสำหรับเอเจนต์นี้ในตัวเลือกโมเดล",
   "error.provider.copilotThinkingRejected":
     "GitHub Copilot ใช้โมเดลนี้ไม่ได้: โมเดลไม่ยอมรับการตั้งค่าการคิด เลือกโมเดลอื่นให้เอเจนต์นี้ แล้วส่งข้อความอีกครั้ง",
   "error.provider.copilotAnswerIncomplete": "โมเดลหยุดก่อนตอบเสร็จ ส่งข้อความอีกครั้ง หรือเลือกโมเดลอื่นให้เอเจนต์นี้",
@@ -439,6 +450,8 @@ export const messages = {
     "{provider} บล็อกข้อความนี้ตามกฎความปลอดภัย หาก {provider} บล็อกข้อความถัดไปของคุณด้วย ให้เริ่มแชทใหม่",
   "error.provider.codexAudioRefused":
     "โมเดลนี้ฟังเสียงไม่ได้ จึงไม่ยอมรับเสียงในแชทนี้ OpenBot เริ่มเซสชัน Codex ใหม่พร้อมประวัติแชท หากต้องการทำต่อ ให้ส่งคำขออีกครั้งและขอให้เอเจนต์ทำงานโดยไม่ใช้เสียง หากต้องการตรวจสอบเสียง ให้เลือกโมเดลที่ฟังเสียงได้ในเมนูโมเดลของเอเจนต์",
+  "error.provider.codexAudioUnreadable":
+    "โมเดลอ่านเสียงในแชทนี้ไม่ได้ OpenBot เริ่มเซสชัน Codex ใหม่พร้อมประวัติแชท ลองอีกครั้ง หากคุณส่งไฟล์เสียง ให้ส่งไฟล์อื่น",
   "error.provider.codexAccountSettingsUnreadable":
     "Codex โหลดการตั้งค่าบัญชี ChatGPT ของคุณไม่ได้ เอเจนต์จึงหยุด ลองอีกครั้ง หากหยุดอีก ให้เลือก “เชื่อมต่ออีกครั้ง” สำหรับ ChatGPT ใน การตั้งค่าเซิร์ฟเวอร์ → ผู้ให้บริการ",
   "error.provider.imageTooSmall":
@@ -463,6 +476,8 @@ export const messages = {
     "Muse เริ่มเซิร์ฟเวอร์ MCP ไม่ได้และบล็อก MCP ในเซสชันนี้ OpenBot เริ่มเซสชัน Muse ใหม่พร้อมประวัติแชท ลองอีกครั้ง หากข้อผิดพลาดยังเกิดอยู่ ให้ปิดควบคุมคอมพิวเตอร์หรือเซิร์ฟเวอร์ MCP ที่ล้มเหลวสำหรับเอเจนต์นี้",
   "error.provider.claudeSessionMissing":
     "Claude Code ไม่พบเซสชันที่บันทึกไว้ของแชทนี้ OpenBot เริ่มเซสชัน Claude Code ใหม่พร้อมประวัติแชท ลองอีกครั้ง",
+  "error.provider.claudeMcpHistoryRefused":
+    "โมเดลอ่านการเรียกใช้เครื่องมือก่อนหน้าในแชทนี้ไม่ได้ OpenBot เริ่มเซสชัน Claude Code ใหม่พร้อมประวัติแชทแล้ว ลองอีกครั้ง หากยังเกิดข้อผิดพลาด ให้เลือกโมเดลอื่น",
   "error.provider.opencodeSessionMissing":
     "OpenCode ไม่พบเซสชันที่บันทึกไว้ของแชทนี้ OpenBot เริ่มเซสชัน OpenCode ใหม่พร้อมประวัติแชท ลองอีกครั้ง",
   "error.provider.sessionTurnLimit":
@@ -473,6 +488,10 @@ export const messages = {
   "error.provider.acpSignInStopped": "การลงชื่อเข้าใช้หยุดก่อนเสร็จสมบูรณ์",
   "error.provider.geminiNoBrowserUseCode":
     "คอมพิวเตอร์เครื่องนี้ไม่มีเบราว์เซอร์สำหรับลงชื่อเข้าใช้ Google เลือก “ลงชื่อเข้าใช้ด้วยรหัส” เปิดลิงก์บนอุปกรณ์ใดก็ได้ แล้ววางรหัส",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini แสดงหน้าลงชื่อเข้าใช้ได้เฉพาะบนคอมพิวเตอร์ที่เรียกใช้ Gemini เท่านั้น เลือก “ลงชื่อเข้าใช้ด้วยรหัส” เปิดลิงก์บนอุปกรณ์ใดก็ได้ แล้ววางรหัส",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini แสดงหน้าลงชื่อเข้าใช้ได้เฉพาะบนคอมพิวเตอร์ที่เรียกใช้ Gemini เท่านั้น เลือก “เพิ่มบัญชีด้วยรหัส” เปิดลิงก์บนอุปกรณ์ใดก็ได้ แล้ววางรหัส",
   "error.provider.geminiBrowserUnavailable":
     "Gemini เปิดหน้าลงชื่อเข้าใช้ไม่ได้ ติดตั้งเบราว์เซอร์และ xdg-utils แล้วเชื่อมต่อจากเซสชันเดสก์ท็อปบนโฮสต์นี้ เซิร์ฟเวอร์ที่ไม่มีเดสก์ท็อปลงชื่อเข้าใช้แบบนี้ให้เสร็จไม่ได้",
   "error.provider.geminiBrowserOpenFailed":
@@ -546,6 +565,8 @@ export const messages = {
   "error.provider.accountLimit": "{provider} มีบัญชีได้สูงสุด {limit} บัญชี",
   "error.provider.accountNotFound": "บัญชี {provider} นี้ไม่อยู่บนคอมพิวเตอร์เครื่องนี้ รีเฟรชแล้วลองอีกครั้ง",
   "error.provider.accountAlreadyAdded": "เชื่อมต่อบัญชี {provider} นี้แล้ว",
+  "error.provider.accountAlreadyAddedFromBrowser":
+    "Google ลงชื่อเข้าใช้ด้วยบัญชี {provider} ที่เชื่อมต่ออยู่แล้ว Google ใช้บัญชีที่ลงชื่อเข้าใช้ในเว็บเบราว์เซอร์ หากต้องการเพิ่มบัญชีอื่น ให้เลือก เพิ่มบัญชีด้วยรหัส แล้วเลือกบัญชีในหน้า Google",
   "error.provider.accountDefault": "นำบัญชี {provider} บัญชีแรกออกไม่ได้",
   "error.provider.accountUsesKey":
     "บัญชี {provider} นี้ใช้ API key ที่บันทึกไว้และไม่มีการลงชื่อเข้าใช้ เปลี่ยนคีย์ใน การตั้งค่าเซิร์ฟเวอร์ → ผู้ให้บริการ",
@@ -596,6 +617,7 @@ export const messages = {
   "error.provider.museHistoryRequired": "Muse ต้องเก็บประวัติเซสชันไว้",
   "error.provider.museRequestUnsupported": "ไม่รองรับคำขอจากเซิร์ฟเวอร์ Muse นี้",
   "error.provider.museConnectionFailed": "เชื่อมต่อ Muse ไม่สำเร็จ กลับไปทำบทสนทนาต่อเพื่อกู้คืนประวัติที่บันทึกไว้",
+  "error.provider.museChatStopped": "Muse หยุดทำงานระหว่างตอบกลับนี้ ส่งข้อความของคุณอีกครั้ง",
   "error.provider.museUnknownSession": "ไม่รู้จักเซสชัน Muse",
   "error.provider.museInvalidToolResult": "ผลลัพธ์เครื่องมือ OpenBot ไม่ถูกต้อง",
   "error.provider.museMcpRequired": "Muse ต้องรองรับเซิร์ฟเวอร์ MCP ของเซสชัน",
@@ -621,6 +643,11 @@ export const messages = {
   "error.provider.museSignIn": "ลงชื่อเข้าใช้ Muse บนคอมพิวเตอร์โฮสต์เพื่อดำเนินการต่อ",
   "error.provider.inceptionSignIn": "เพิ่ม Inception API key เพื่อดำเนินการต่อ",
   "error.provider.deepseekSignIn": "เพิ่ม DeepSeek API key เพื่อดำเนินการต่อ",
+  "error.provider.openrouterKeyLimit":
+    "คำขอนี้เกินวงเงินใช้จ่ายของคีย์ API ของ OpenRouter ที่บันทึกไว้ ตรวจสอบวงเงินในหน้า Keys ของ OpenRouter",
+  "error.provider.openrouterInFlightBudget": "คำขอที่กำลังดำเนินการใช้วงเงินชั่วคราวของ OpenRouter ครบแล้ว รอสักครู่แล้วลองอีกครั้ง",
+  "error.provider.openrouterCreditLimit":
+    "OpenRouter ปฏิเสธคำขอนี้ ใน OpenRouter ให้ตรวจสอบวงเงินของคีย์ API ในส่วน Keys และยอดคงเหลือในส่วน Credits หรือลองใช้โมเดลที่ราคาถูกกว่า",
   "error.provider.openrouterSignIn": "เพิ่ม OpenRouter API key เพื่อดำเนินการต่อ",
   "error.provider.terminalLoginFailed":
     "เปิดเทอร์มินัลลงชื่อเข้าใช้ไม่ได้ เปิด CLI ของผู้ให้บริการบนโฮสต์นี้แล้วลงชื่อเข้าใช้ที่นั่น จากนั้นรีเฟรชผู้ให้บริการ",

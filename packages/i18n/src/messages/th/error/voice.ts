@@ -15,7 +15,10 @@ export const messages = {
   "error.voice.modelUnavailable": "โมเดลเสียงใช้งานไม่ได้",
   "error.voice.transcriptionTimedOut": "การถอดเสียงหมดเวลา",
   "error.voice.prepareRequired": "การถอดเสียงในเครื่องใช้งานไม่ได้ เรียกใช้ `bun run voice:prepare` แล้วรีสตาร์ต OpenBot",
+  "error.voice.runtimeLoadFailed":
+    "เริ่มการถอดเสียงในเครื่องไม่ได้ อัปเดต OpenBot หรือเลือกโมเดลการพิมพ์ด้วยเสียงบนคลาวด์หรือเซิร์ฟเวอร์เสียงใน การตั้งค่า → เสียง",
   "error.voice.transcriptionFailed": "OpenBot ถอดเสียงจากการบันทึกนี้ไม่สำเร็จ",
+  "error.voice.notUnderstood": "OpenBot ฟังการบันทึกนี้ไม่เข้าใจ พูดอีกครั้ง หรือตรวจสอบภาษาและโมเดลรู้จำเสียงพูดใน การตั้งค่า → เสียง",
   "error.voice.videoModelMissing": "ยังไม่ได้ตั้งค่าโมเดลรู้จำเสียงพูดสำหรับการบันทึกใน การตั้งค่า → เสียง",
   "error.voice.videoModelMissingServer":
     "ยังไม่ได้ตั้งค่าโมเดลรู้จำเสียงพูดบนเซิร์ฟเวอร์นี้ เจ้าของหรือผู้ดูแลตั้งค่าโมเดลได้ในการตั้งค่าเซิร์ฟเวอร์ ที่หัวข้อการรู้จำเสียงพูด",
@@ -47,6 +50,15 @@ export const messages = {
   "error.voice.live.unavailable": "OpenAI เริ่มเสียงสดไม่สำเร็จ ปัญหาอยู่ที่ฝั่ง OpenAI ลองอีกครั้งในภายหลัง",
   "error.voice.live.refused": "OpenAI ปฏิเสธการเริ่มเสียงสด ลองอีกครั้งในภายหลัง หรือปิดเสียงสดในการตั้งค่าเพื่อพูดด้วยเสียง",
   "error.voice.live.off": "เสียงสดของ Codex ปิดอยู่ เปิดได้ใน การตั้งค่า → เสียง",
+  "error.voice.geminiLive.off": "เสียงสดของ Gemini ปิดอยู่ เปิดได้ใน การตั้งค่า → เสียง",
+  "error.voice.geminiLive.serverKeyRequired":
+    "เซิร์ฟเวอร์นี้ไม่มี Gemini API key เจ้าของหรือผู้ดูแลเพิ่มได้ใน การตั้งค่าเซิร์ฟเวอร์ → ค่าเริ่มต้นของเอเจนต์",
+  "error.voice.geminiLive.serverKeyRejected":
+    "Google ไม่ยอมรับ Gemini API key ของเซิร์ฟเวอร์นี้ เจ้าของหรือผู้ดูแลเปลี่ยนได้ใน การตั้งค่าเซิร์ฟเวอร์ → ค่าเริ่มต้นของเอเจนต์",
+  "error.voice.geminiLive.unavailable": "Gemini API key นี้ใช้ Gemini 4 Live ไม่ได้",
+  "error.voice.geminiLive.failed": "เริ่มเสียงสดของ Gemini ไม่สำเร็จ: {reason}",
+  "error.voice.geminiLive.badAnswer": "Google ส่งคำตอบที่ OpenBot อ่านไม่ได้ ลองอีกครั้ง",
+  "error.voice.geminiLive.connectionLost": "เสียงสดของ Gemini ขาดการเชื่อมต่อ เปิดไมโครโฟนเพื่อเริ่มใหม่",
   "error.voice.server.routeOff": "เซิร์ฟเวอร์เสียงยังไม่ได้ตั้งค่าสำหรับการใช้งานนี้ ตรวจสอบ การตั้งค่า → เสียง",
   "error.voice.server.keyRefused": "{host} ปฏิเสธคีย์ API",
   "error.voice.server.invalidAnswer": "{host} ไม่ได้ส่งคำตอบที่เข้ากันได้กับ OpenAI",

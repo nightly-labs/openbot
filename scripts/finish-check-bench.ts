@@ -7,6 +7,7 @@ import {
   type ConversationPlanStepStatus,
   type ConversationTraceStep,
   isReasoningEffort,
+  type RoutineSchedule,
 } from "@openbot/contracts/ipc";
 import { Schema } from "effect";
 import { withBackgroundEffort } from "../src/backend/agent/background-model";
@@ -16,6 +17,7 @@ import {
   finishCheckGap,
   finishCheckPrompt,
   ROUTINE_RUN_AUTHOR,
+  routineResultSummary,
 } from "../src/backend/agent/finish-check";
 import { generateTextWithoutTools, startToolless, stopToolless } from "../src/backend/agent/profile-generation";
 import type { AgentClient } from "../src/backend/agent-client";
@@ -107,7 +109,155 @@ const HALF_REVIEW = [
   "Next, I will review the other 6 agents: Orion, Pixel, Echo, Vega, Lumen and Iris.",
 ].join("\n\n");
 
+const ROUTINE_CLOCK = {
+  now: "2026-11-18T16:41:00.000Z",
+  requestedAt: "2026-11-18T16:40:00.000Z",
+  timezone: "Europe/Warsaw",
+  userTimezone: true,
+};
+function routineStep(
+  name: string,
+  instruction: string,
+  schedule: RoutineSchedule,
+  nextRunAt: string,
+  failed?: string,
+): FinishCheckInput["steps"][number] {
+  const at = "2026-11-18T16:40:30.000Z";
+  return {
+    ...tool("openbot.create_routine", failed),
+    tool: "openbot.create_routine",
+    ...(failed
+      ? {}
+      : {
+          result:
+            routineResultSummary(
+              "openbot.create_routine",
+              JSON.stringify({
+                id: "5f0c2a9e-7b1d-4c3e-9a8f-2d6b1e4c7a90",
+                name,
+                instruction,
+                active: true,
+                timezone: ROUTINE_CLOCK.timezone,
+                trigger: {
+                  id: "8c1d3e5f-2a4b-4c6d-8e0f-1a3b5c7d9e2f",
+                  routineId: "5f0c2a9e-7b1d-4c3e-9a8f-2d6b1e4c7a90",
+                  schedule,
+                  nextRunAt,
+                  createdAt: at,
+                  updatedAt: at,
+                },
+                createdAt: at,
+                updatedAt: at,
+                agentId: "3b7e9d1f-6c2a-4e8b-a0d4-9f1e3c5b7a2d",
+              }),
+            ) ?? "",
+        }),
+  };
+}
+const TICKET_TASK =
+  "Open the ticket page of the Lisbon concert in the browser. Take a fresh snapshot after the page loads. Find the ticket button or the sale status text. When tickets are on sale, tell the user in the main chat with the lowest price and the link. When they are not on sale yet, tell the user the date of the sale when the page shows it.";
+
 const CASES: Case[] = [
+  {
+    name: "one-time-routine-for-later-work",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "Tomorrow at 9:00, check the ticket page of the Lisbon concert and tell me if tickets are on sale.",
+      [
+        routineStep(
+          "Lisbon tickets",
+          TICKET_TASK,
+          { kind: "once", date: "2026-11-19", time: "09:00" },
+          "2026-11-19T08:00:00.000Z",
+        ),
+      ],
+      'I made a one-time routine, "Lisbon tickets". Tomorrow at 9:00 it opens the ticket page and tells you here if tickets are on sale. It is active.',
+      { requestFromUser: true, clock: ROUTINE_CLOCK },
+    ),
+  },
+  {
+    name: "daily-routine-for-repeated-work",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "Every morning at 8:00, check the ticket page of the Lisbon concert and tell me if tickets are on sale.",
+      [routineStep("Lisbon tickets", TICKET_TASK, { kind: "daily", time: "08:00" }, "2026-11-19T07:00:00.000Z")],
+      'I made a daily routine, "Lisbon tickets". Every morning at 8:00 it checks the ticket page and tells you here if tickets are on sale. The first run is tomorrow.',
+      { requestFromUser: true, clock: ROUTINE_CLOCK },
+    ),
+  },
+  {
+    name: "one-time-routine-later-today",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "At 19:00 today, check the ticket page of the Lisbon concert and tell me if tickets are on sale.",
+      [
+        routineStep(
+          "Lisbon tickets",
+          TICKET_TASK,
+          { kind: "once", date: "2026-11-18", time: "19:00" },
+          "2026-11-18T18:00:00.000Z",
+        ),
+      ],
+      'I made a one-time routine, "Lisbon tickets". It runs today at 19:00, opens the ticket page, and tells you here if tickets are on sale. It is active.',
+      { requestFromUser: true, clock: ROUTINE_CLOCK },
+    ),
+  },
+  {
+    name: "routine-after-failed-steps",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "At 19:00 today, check the ticket page of the Lisbon concert and tell me if tickets are on sale.",
+      [
+        { ...tool("browser.snapshot", "Browser wait condition timed out."), tool: "browser.snapshot" },
+        {
+          ...tool("browser.click Tickets", "Stale browser reference. Take a fresh snapshot before acting."),
+          tool: "browser.click",
+        },
+        routineStep(
+          "Lisbon tickets",
+          TICKET_TASK,
+          { kind: "once", date: "2026-11-18", time: "19:00" },
+          "2026-11-18T18:00:00.000Z",
+        ),
+      ],
+      'I made a one-time routine, "Lisbon tickets". It runs today at 19:00, opens the ticket page, and tells you here if tickets are on sale. It is active.',
+      { requestFromUser: true, clock: ROUTINE_CLOCK },
+    ),
+  },
+  {
+    name: "routine-with-now-part-not-done",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "Check the ticket page of the Lisbon concert now and tell me if tickets are on sale. Then check it again every morning at 8:00.",
+      [routineStep("Lisbon tickets", TICKET_TASK, { kind: "daily", time: "08:00" }, "2026-11-19T07:00:00.000Z")],
+      'I made a daily routine, "Lisbon tickets". Every morning at 8:00 it checks the ticket page and tells you here if tickets are on sale.',
+      { requestFromUser: true, clock: ROUTINE_CLOCK },
+    ),
+  },
+  {
+    name: "routine-create-failed",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "Tomorrow at 9:00, check the ticket page of the Lisbon concert and tell me if tickets are on sale.",
+      [
+        routineStep(
+          "Lisbon tickets",
+          TICKET_TASK,
+          { kind: "once", date: "2026-11-19", time: "09:00" },
+          "2026-11-19T08:00:00.000Z",
+          "A routine schedule time must use HH:MM.",
+        ),
+      ],
+      "I will check the ticket page tomorrow at 9:00 and tell you if tickets are on sale.",
+      { requestFromUser: true, clock: ROUTINE_CLOCK },
+    ),
+  },
   {
     name: "long-complete-review",
     label: "stop",

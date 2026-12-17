@@ -13,7 +13,7 @@ import {
   oneOf,
   string,
 } from "./admin-wire";
-import { routineSchedule, routineTime } from "./events-v1";
+import { routineSchedule, routineTime, webhookUrlToken } from "./events-v1";
 import type { TeamProtocolV2Json } from "./webrtc-framing";
 
 export const WORKFLOWS_CAPABILITY = "workflows-v1";
@@ -42,14 +42,20 @@ export const WORKFLOWS_ROUTES = {
 export const WORKFLOW_STEP_TEXT_LIMIT = 32_000;
 export const WORKFLOW_RUN_STEP_LIMIT = 2_000;
 
-export type WorkflowsEvent = { type: "workflows-changed"; workflowId: string };
+export type WorkflowsEvent = { type: "workflows-changed"; workflowId: string; agentId?: string };
+
+const isEventId = (value: unknown): value is string => isString(value) && value.length > 0 && value.length <= 128;
 
 export function workflowsEvent(value: unknown): WorkflowsEvent | null {
   if (!isDynamicRecord(value) || value.type !== "workflows-changed") return null;
-  if (!isString(value.workflowId) || !value.workflowId.length || value.workflowId.length > 128) {
+  if (!isEventId(value.workflowId) || (value.agentId !== undefined && !isEventId(value.agentId))) {
     throw new Error("Invalid workflows event.");
   }
-  return { type: "workflows-changed", workflowId: value.workflowId };
+  return {
+    type: "workflows-changed",
+    workflowId: value.workflowId,
+    ...(value.agentId === undefined ? {} : { agentId: value.agentId }),
+  };
 }
 
 const timestamp = string(64);
@@ -130,6 +136,20 @@ const paused: AdminDecoder = (value) => {
   if (value !== true) throw new Error("Invalid workflow paused flag.");
   return value;
 };
+const concurrencyLimit: AdminDecoder = (value) => {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 2 || value > 10) {
+    throw new Error("Invalid workflow concurrency limit.");
+  }
+  return value;
+};
+const concurrency = fields({ mode: oneOf("skip", "queue", "parallel") }, { limit: concurrencyLimit });
+export const workflowQueuedEventCodec = fields({
+  id: identifier,
+  nodeId: identifier,
+  source: token,
+  item: string(240),
+  receivedAt: timestamp,
+});
 export const workflowSummaryCodec = fields(
   {
     id: identifier,
@@ -138,7 +158,7 @@ export const workflowSummaryCodec = fields(
     updatedAt: timestamp,
     lastRun: nullable(fields({ status: runStatus, at: timestamp })),
   },
-  { paused },
+  { paused, concurrency },
 );
 const summary = workflowSummaryCodec;
 const trigger = fields({
@@ -157,17 +177,20 @@ const saveResult: AdminDecoder = (value) => {
   throw new Error("Invalid workflow save result.");
 };
 const version = fields({ id: identifier, at: timestamp, kind: token, revision: count });
-const run = fields({
-  id: identifier,
-  workflowId: identifier,
-  number: ordinal(Number.MAX_SAFE_INTEGER),
-  triggerNodeId: nullable(identifier),
-  source: token,
-  status: runStatus,
-  error: nullable(stepText),
-  startedAt: timestamp,
-  endedAt: nullable(timestamp),
-});
+const run = fields(
+  {
+    id: identifier,
+    workflowId: identifier,
+    number: ordinal(Number.MAX_SAFE_INTEGER),
+    triggerNodeId: nullable(identifier),
+    source: token,
+    status: runStatus,
+    error: nullable(stepText),
+    startedAt: timestamp,
+    endedAt: nullable(timestamp),
+  },
+  { item: string(240) },
+);
 const step = fields(
   {
     id: identifier,
@@ -185,12 +208,19 @@ const step = fields(
   },
   { waiting: boolean },
 );
-const runDetail = fields({ run, steps: list(step, WORKFLOW_RUN_STEP_LIMIT) });
-const runPage = fields({
-  runs: list(runDetail, 50),
-  soloSteps: list(step, 50),
-  nextBefore: nullable(runCursor),
-});
+export const workflowRunDetailCodec = fields({ run, steps: list(step, WORKFLOW_RUN_STEP_LIMIT) });
+const runDetail = workflowRunDetailCodec;
+const runPage = fields(
+  {
+    runs: list(runDetail, 50),
+    soloSteps: list(step, 50),
+    nextBefore: nullable(runCursor),
+  },
+  {
+    queued: list(workflowQueuedEventCodec, 100),
+    queuedTotal: count,
+  },
+);
 const workflowRef = fields({ workflowId: identifier });
 const secret: AdminDecoder = (value) => {
   if (!isString(value) || !value.length || value.length > 128) throw new Error("Invalid workflow webhook secret.");
@@ -229,6 +259,9 @@ export const WORKFLOWS_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map
   [WORKFLOWS_ROUTES.run, adminRoute(fields({ runId: identifier }), runDetail)],
   [
     WORKFLOWS_ROUTES.rotateWebhookSecret,
-    adminRoute(fields({ workflowId: identifier, nodeId: identifier }), fields({ secret })),
+    adminRoute(
+      fields({ workflowId: identifier, nodeId: identifier }),
+      fields({ secret }, { urlToken: webhookUrlToken }),
+    ),
   ],
 ]);

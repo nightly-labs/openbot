@@ -270,6 +270,9 @@ export const messages = {
   "routine.calendar.loadFailed": "Nie udało się wczytać rutyn.",
   "routine.calendar.tomorrowAt": "Jutro o {time}",
   "routine.calendar.entryMeta": "{when} · {schedule} · {status}",
+  "routine.calendar.workflowRunLabel": "Przepływ pracy {name}, {time}, {status}",
+  "routine.calendar.openWorkflow": "Otwórz przepływ pracy {name}",
+  "routine.calendar.workflowEntryMeta": "Przepływ pracy · {when} · {schedule} · {status}",
   "routine.calendar.openAgent": "Otwórz {name}",
   "routine.calendar.completed": "Zakończone",
   "routine.calendar.new": "Nowa rutyna",
@@ -357,6 +360,10 @@ export const messages = {
   "routine.webhook.secretWarning": "Skopiuj ten sekret teraz. Nie zostanie pokazany ponownie.",
   "routine.webhook.secretHidden": "Ukryty",
   "routine.webhook.copySecret": "Kopiuj sekret",
+  "routine.webhook.secretUrl": "URL z sekretem",
+  "routine.webhook.copySecretUrl": "Kopiuj URL z sekretem",
+  "routine.webhook.secretUrlHint":
+    "Podaj ten adres URL nadawcy, który nie może utworzyć podpisu OpenBot, np. Tally lub Gumroad. Przyjmuje on dowolną treść JSON lub treść formularza.",
   "routine.webhook.regenerateSecret": "Wygeneruj nowy sekret podpisu",
   "routine.webhook.regenerateTitle": "Wygenerować nowy sekret podpisu?",
   "routine.webhook.regenerateDescription":
@@ -408,4 +415,12 @@ export const messages = {
   "routine.settings.discardDescription": "Niezapisane zmiany w tej rutynie zostaną utracone.",
   "routine.settings.discardConfirm": "Odrzuć zmiany",
   "routine.settings.keepEditing": "Edytuj dalej",
+  "routine.webhook.domainUse": "Użyj własnej domeny",
+  "routine.webhook.domainChange": "Zmień domenę",
+  "routine.webhook.domainLabel": "Domena webhooka",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "Proxy w tej domenie musi wysyłać każde żądanie bez zmian do hooks.openbot.run. Wszystkie endpointy webhooków na tym serwerze jej używają. Zostaw puste, aby użyć domyślnej.",
+  "routine.webhook.domainChecking": "Sprawdzanie domeny…",
+  "routine.webhook.domainFailed": "Nie udało się zapisać domeny.",
 } as const satisfies PartialTranslation<typeof source>;

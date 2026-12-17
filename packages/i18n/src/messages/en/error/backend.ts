@@ -292,6 +292,7 @@ export const messages = defineMessages("error.backend", {
   "error.backend.mcpHeaderNameInvalid":
     "Header names cannot contain spaces or symbols such as : ( ) /. Use a name such as Authorization, and put the key or token in Value.",
   "error.backend.mcpServerNoAnswer": "The server did not answer in {seconds} seconds.",
+  "error.backend.mcpServerNoAnswerWithOutput": "The server did not answer in {seconds} seconds. It wrote: {detail}",
   "error.backend.mcpSignInNotAccepted": "The server did not accept that sign-in.",
   "error.backend.mcpSignInGrantRefused":
     "The server did not accept the sign-in. Sign in again. If the problem continues, make sure that your account is on the same site or region as this app.",
@@ -302,6 +303,16 @@ export const messages = defineMessages("error.backend", {
   "error.backend.googleSignInNeedsAccount":
     "Sign in to your OpenBot account first. OpenBot needs it to complete a Google sign-in.",
   "error.backend.googleSignInUnavailable": "OpenBot could not complete the Google sign-in. Try again later.",
+  "error.backend.googleMcpDailyLimit":
+    "{service} reached today's OpenBot limit for this Google account. It works again tomorrow.",
+  "error.backend.googleMcpLimited": "Google limited {service} use for now. Try again later.",
+  "error.backend.googleAppsLimitReached":
+    "{service} stopped: this server used its monthly credit limit for Google apps. An owner or admin can change the limit in Server Settings > Google apps.",
+  "error.backend.googleAppsNoCredits":
+    "{service} stopped: this server does not have sufficient credits for more Google app calls. An owner or admin can buy credits in Server Settings > Google apps.",
+  "error.backend.googleAppsCreditsUnavailable": "OpenBot cannot get credits for {service} calls now. Try again later.",
+  "error.backend.googleAppsMonthlyLimit":
+    "This server has no paid Google app calls left this month. Add credits, then try again.",
   "error.backend.mcpSignInAppRefused":
     "The sign-in server did not accept the sign-in app of this server. Check the client ID and the client secret of the sign-in app, then sign in again.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -344,6 +355,8 @@ export const messages = defineMessages("error.backend", {
     "OpenBot could not start the MCP server {name}, because its program is not installed on the computer that runs OpenBot. Install the app that gives {name} on that computer, or turn {name} off in Marketplace, Apps.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} cannot use the MCP server {name}, because its tool {tool} has an input format that {provider} does not support. {provider} agents work without {name}. Agents with other providers can still use it.",
+  "error.backend.mcpServerToolCheckPending":
+    "{provider} agents do not use the MCP server {name} in this chat, because {name} did not send its tool list in time. A later chat can use {name} when OpenBot has checked its tools.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} stopped waiting before the server started, so its agents do not get the tools of this server.",
   "error.backend.mcpServerStoppedDuringCall": "The MCP server stopped before it answered this call.",
@@ -385,6 +398,14 @@ export const messages = defineMessages("error.backend", {
     "The MCP server refused this request, but the sign-in to it is still active. Possibly the account cannot use this tool, or the sign-in did not give all the necessary access. The user can examine the plan and the access of the account at the service, or sign in to the server again in OpenBot and allow all the access that it asks for.",
   "error.backend.mcpOAuthScopeNeeded":
     "The MCP server needs more access for this request than the sign-in gives. The sign-in is kept for the other tools. The user must sign in to the server again in OpenBot and allow the access that it asks for.",
+  "error.backend.mcpApprovalDeclined":
+    "The user did not approve this action in OpenBot, so the app did not do it. Do not try it again unless the user asks for it.",
+  "error.backend.mcpApprovalClosed":
+    "The approval for this action closed before the user answered, so the app did not do it. Ask the user before you try it again.",
+  "error.backend.mcpApprovalNobodyAnswers":
+    "This app asks for the user's approval for this action, but nobody can answer an approval in this conversation, for example in a chat-app conversation, or when OpenBot cannot tell which chat made the call. The app did not do it. Ask the user to do it in an OpenBot chat, or in the app itself.",
+  "error.backend.mcpApprovalUnavailable":
+    "This app asks for the user's approval for this action, but this agent cannot show the approval yet. Nothing was changed. The user can do this action in the app itself, for example on its web page.",
   "error.backend.mcpServerUnreachable": "OpenBot could not reach the server. Check the URL and your network.",
   "error.backend.mcpServerCertificateUntrusted":
     "OpenBot does not trust the security certificate of this server. Make sure that the computer that runs OpenBot trusts it. If you trusted it after OpenBot started, quit OpenBot on that computer and open it again.",
@@ -420,10 +441,20 @@ export const messages = defineMessages("error.backend", {
   "error.backend.libraryFolderMoveInvalid": "This folder cannot go there.",
   "error.backend.dashboardCardLimit": "The Dashboard can hold only {limit} cards.",
   "error.backend.dashboardCardGone": "The card does not exist or is already removed.",
+  "error.backend.customWidgetLimit": "This server can hold only {limit} Home Screen widgets.",
+  "error.backend.customWidgetGone": "The widget does not exist or is already removed.",
+  "error.backend.customWidgetPictureGone": "The widget picture does not exist or is already replaced.",
   "error.backend.dashboardCardSize": "The card cannot have this size.",
   "error.backend.dashboardChart": "The chart on the card is not valid.",
   "error.backend.dashboardContent": "The card title or content is empty or too long.",
   "error.backend.dashboardRefresh": "The automatic update needs a command and an interval from 10 seconds to 1 day.",
+  "error.backend.dashboardPageLimit": "The Dashboard can hold only {limit} pages.",
+  "error.backend.dashboardPageGone": "The page does not exist or is already removed.",
+  "error.backend.dashboardPagePublishUnavailable": "Sign in to OpenBot to publish a page.",
+  "error.backend.dashboardPageContent":
+    "The page title or text is empty or too long, or its sources or routine are not valid.",
+  "error.backend.dashboardPageMasked":
+    "OpenBot hides secrets when it shows a page, and it would hide part of this text, such as the value of a field named key. Rename the field or remove the secret, then write the page again.",
   "error.backend.workflowFolderLimit": "A server can have up to {limit} workflow folders.",
   "error.backend.workflowFolderPlacementLimit": "Too many workflows are in folders.",
   "error.backend.sectionNameDuplicate": "Section names must be unique.",
@@ -542,6 +573,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.mcpServerHttpUrl":
     "The server answered {status}. Check the URL. The link may be wrong, expired, or deleted.",
   "error.backend.mcpServerTemporaryFailure": "{host} has a problem now. Try again in a few minutes.",
+  "error.backend.mcpServerBlocksNetwork":
+    "{host} blocks connections from the network of the computer that runs OpenBot. Signing in again does not help. Try again later, or use a different network.",
   "error.backend.mcpServerBearerKey":
     "This server takes an API key, not a sign-in. Under Headers, set the key to Authorization and the value to Bearer, a space, and your API key.",
   "error.backend.mcpSignInAppUrl": "The sign-in app needs a valid server URL.",
@@ -584,4 +617,10 @@ export const messages = defineMessages("error.backend", {
   "error.backend.gmailSendFailed": "Gmail did not send the draft: {reason}",
   "error.backend.memorySourceSignedOut":
     "{name} is not signed in for this agent. Ask the user to sign in again in your settings.",
+  "error.backend.webhookDomainInvalid": "Enter a domain name, for example hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot could not reach https://{domain}. Check the DNS record and the TLS certificate, then try again.",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} does not send webhook requests unchanged to hooks.openbot.run. Check the proxy, then try again.",
+  "error.backend.dashboardPageChanged": "The Dashboard page changed. Review it and try again.",
 });

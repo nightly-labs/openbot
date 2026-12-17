@@ -16,13 +16,13 @@ import {
   requiredStringColumn,
 } from "./database-rows";
 import {
-  deletedThreadMessageIds,
   isDeletedThreadMessage,
   recordDeletedThreadHistory,
   recordDeletedThreadMessage,
   withoutDeletedMessages,
 } from "./deleted-thread-messages";
 import { currentConversationMessage } from "./legacy-conversation-message";
+import { cachedStatement } from "./statement-cache";
 import {
   keepNewMessagesAfterStored,
   readOrderInputs,
@@ -324,65 +324,65 @@ export class ConversationWriter {
           throw new Error(`Unknown agent thread for conversation append: ${input.agentId}`);
         }
         this.#roster.ensureThreadProjection(db, agent, sequence);
-        const ordinalRow = databaseRow(
-          db
-            .prepare(
-              `SELECT COALESCE(MAX(ordinal), -1) + 1 AS ordinal
-               FROM projection_thread_messages WHERE thread_id = ?`,
-            )
-            .get(input.threadId),
-        );
-        const ordinal = ordinalRow ? requiredNumberColumn(ordinalRow, "ordinal") : 0;
-        db.prepare(
-          `INSERT INTO projection_thread_messages (
+        const ordinal = nextOrdinal(this.#core, input.threadId);
+        this.#core
+          .statement(
+            `INSERT INTO projection_thread_messages (
              thread_id, message_id, turn_id, author, status, item_type, created_at,
              ordinal, message_json, last_event_sequence
            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        ).run(
-          input.threadId,
-          input.message.id,
-          input.message.turnId ?? null,
-          input.message.author,
-          input.message.status,
-          input.message.itemType ?? null,
-          input.message.createdAt,
-          ordinal,
-          JSON.stringify(input.message),
-          sequence,
-        );
+          )
+          .run(
+            input.threadId,
+            input.message.id,
+            input.message.turnId ?? null,
+            input.message.author,
+            input.message.status,
+            input.message.itemType ?? null,
+            input.message.createdAt,
+            ordinal,
+            JSON.stringify(input.message),
+            sequence,
+          );
         refreshChangedOrder(db, input.threadId, new Map(), [input.message.id]);
         recordUsageMessage(db, agent.id, input.message, agent.provider, agent.model);
         for (const attachment of input.message.attachments ?? []) {
-          db.prepare(
-            `INSERT INTO projection_attachments
+          this.#core
+            .statement(
+              `INSERT INTO projection_attachments
                (attachment_id, owner_kind, owner_id, name, path, metadata_json, created_at, last_event_sequence)
              VALUES (?, 'thread-message', ?, ?, '', ?, ?, ?)`,
-          ).run(
-            `${input.threadId}:${input.message.id}:${attachment.id}`,
-            `${input.threadId}:${input.message.id}`,
-            attachment.name,
-            JSON.stringify(attachment),
+            )
+            .run(
+              `${input.threadId}:${input.message.id}:${attachment.id}`,
+              `${input.threadId}:${input.message.id}`,
+              attachment.name,
+              JSON.stringify(attachment),
+              input.message.createdAt,
+              sequence,
+            );
+        }
+        this.#core
+          .statement(
+            `UPDATE projection_threads
+           SET active_turn_id = ?, updated_at = ?, last_event_sequence = ? WHERE thread_id = ?`,
+          )
+          .run(input.activeTurnId, input.message.createdAt, sequence, input.threadId);
+        this.#core
+          .statement(
+            `INSERT INTO projection_thread_activities
+             (activity_id, thread_id, turn_id, activity_type, payload_json, created_at, last_event_sequence)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .run(
+            randomUUID(),
+            input.threadId,
+            input.message.turnId ?? input.activeTurnId,
+            input.eventType,
+            JSON.stringify(input.detail ?? {}),
             input.message.createdAt,
             sequence,
           );
-        }
-        db.prepare(
-          `UPDATE projection_threads
-           SET active_turn_id = ?, updated_at = ?, last_event_sequence = ? WHERE thread_id = ?`,
-        ).run(input.activeTurnId, input.message.createdAt, sequence, input.threadId);
-        db.prepare(
-          `INSERT INTO projection_thread_activities
-             (activity_id, thread_id, turn_id, activity_type, payload_json, created_at, last_event_sequence)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        ).run(
-          randomUUID(),
-          input.threadId,
-          input.message.turnId ?? input.activeTurnId,
-          input.eventType,
-          JSON.stringify(input.detail ?? {}),
-          input.message.createdAt,
-          sequence,
-        );
         return { revision: sequence };
       },
     );
@@ -434,9 +434,14 @@ export class ConversationWriter {
   }): number {
     const deletedMessageIds = input.deletedMessageIds ?? [];
     const removedMessageIds = [...new Set([...(input.removedMessageIds ?? []), ...deletedMessageIds])];
-    const deleted = deletedThreadMessageIds(this.#core.connection, input.threadId);
-    for (const messageId of deletedMessageIds) deleted.add(messageId);
-    const changedMessages = input.changedMessages.filter((message) => !deleted.has(message.id));
+    const pendingDeletions = new Set(deletedMessageIds);
+    const changedMessages = withoutDeletedMessages(
+      this.#core.connection,
+      input.threadId,
+      pendingDeletions.size
+        ? input.changedMessages.filter((message) => !pendingDeletions.has(message.id))
+        : input.changedMessages,
+    );
     keepNewMessagesAfterStored(this.#core.connection, input.threadId, changedMessages);
     const result = this.#core.dispatch(
       input.commandId ?? `conversation:${input.eventType}:${randomUUID()}`,
@@ -606,7 +611,7 @@ export class ConversationWriter {
           VALUES (?, ?, ?, ?, ?, ?, ?)
         `)
           .run(
-            input.eventType === CONVERSATION_UPDATED ? updateActivityId(sequence) : randomUUID(),
+            randomUUID(),
             input.threadId,
             activityTurnId(input.eventType, input.detail, input.activeTurnId),
             input.eventType,
@@ -679,8 +684,8 @@ export class ConversationWriter {
       return this.#threadRevision(input.threadId);
     }
     const existingBeforeWrite = databaseRow(
-      this.#core.connection
-        .prepare(
+      this.#core
+        .statement(
           `SELECT message_json FROM projection_thread_messages
            WHERE thread_id = ? AND message_id = ?`,
         )
@@ -719,7 +724,7 @@ export class ConversationWriter {
           throw new Error(`Unknown agent thread for provider history: ${input.agentId}`);
         }
         const threadRow = databaseRow(
-          db.prepare("SELECT agent_id FROM projection_threads WHERE thread_id = ?").get(input.threadId),
+          this.#core.statement("SELECT agent_id FROM projection_threads WHERE thread_id = ?").get(input.threadId),
         );
         if (threadRow && requiredStringColumn(threadRow, "agent_id") !== agent.id) {
           throw new Error(`Provider history thread belongs to another agent: ${input.threadId}`);
@@ -731,8 +736,8 @@ export class ConversationWriter {
           this.#roster.ensureThreadProjection(db, agent, sequence);
         }
         const existingRow = databaseRow(
-          db
-            .prepare(
+          this.#core
+            .statement(
               `SELECT ordinal, message_json FROM projection_thread_messages
                WHERE thread_id = ? AND message_id = ?`,
             )
@@ -745,19 +750,10 @@ export class ConversationWriter {
         const orderBefore = readOrderInputs(db, input.threadId, [message.id]);
         const ordinal = existingRow
           ? requiredNumberColumn(existingRow, "ordinal")
-          : requiredNumberColumn(
-              databaseRow(
-                db
-                  .prepare(
-                    `SELECT COALESCE(MAX(ordinal), -1) + 1 AS ordinal
-                     FROM projection_thread_messages WHERE thread_id = ?`,
-                  )
-                  .get(input.threadId),
-              ) ?? { ordinal: 0 },
-              "ordinal",
-            );
-        db.prepare(
-          `INSERT INTO projection_thread_messages (
+          : nextOrdinal(this.#core, input.threadId);
+        this.#core
+          .statement(
+            `INSERT INTO projection_thread_messages (
              thread_id, message_id, turn_id, author, status, item_type, created_at,
              ordinal, message_json, last_event_sequence
            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -770,59 +766,64 @@ export class ConversationWriter {
              ordinal = excluded.ordinal,
              message_json = excluded.message_json,
              last_event_sequence = excluded.last_event_sequence`,
-        ).run(
-          input.threadId,
-          message.id,
-          message.turnId ?? null,
-          message.author,
-          message.status,
-          message.itemType ?? null,
-          message.createdAt,
-          ordinal,
-          JSON.stringify(message),
-          sequence,
-        );
+          )
+          .run(
+            input.threadId,
+            message.id,
+            message.turnId ?? null,
+            message.author,
+            message.status,
+            message.itemType ?? null,
+            message.createdAt,
+            ordinal,
+            JSON.stringify(message),
+            sequence,
+          );
         refreshChangedOrder(db, input.threadId, orderBefore, [message.id]);
         recordUsageMessage(db, agent.id, message, agent.provider, agent.model);
         for (const attachment of message.attachments ?? []) {
-          db.prepare(
-            `INSERT OR REPLACE INTO projection_attachments
+          this.#core
+            .statement(
+              `INSERT OR REPLACE INTO projection_attachments
                (attachment_id, owner_kind, owner_id, name, path, metadata_json, created_at, last_event_sequence)
              VALUES (?, 'thread-message', ?, ?, '', ?, ?, ?)`,
-          ).run(
-            `${input.threadId}:${message.id}:${attachment.id}`,
-            `${input.threadId}:${message.id}`,
-            attachment.name,
-            JSON.stringify(attachment),
-            message.createdAt,
-            sequence,
-          );
+            )
+            .run(
+              `${input.threadId}:${message.id}:${attachment.id}`,
+              `${input.threadId}:${message.id}`,
+              attachment.name,
+              JSON.stringify(attachment),
+              message.createdAt,
+              sequence,
+            );
         }
         if (input.activeTurnId !== undefined) {
-          db.prepare(
-            `UPDATE projection_threads
+          this.#core
+            .statement(
+              `UPDATE projection_threads
              SET active_turn_id = ?, updated_at = ?, last_event_sequence = ? WHERE thread_id = ?`,
-          ).run(input.activeTurnId, new Date().toISOString(), sequence, input.threadId);
+            )
+            .run(input.activeTurnId, new Date().toISOString(), sequence, input.threadId);
         } else {
-          db.prepare(`UPDATE projection_threads SET updated_at = ?, last_event_sequence = ? WHERE thread_id = ?`).run(
-            new Date().toISOString(),
-            sequence,
-            input.threadId,
-          );
+          this.#core
+            .statement(`UPDATE projection_threads SET updated_at = ?, last_event_sequence = ? WHERE thread_id = ?`)
+            .run(new Date().toISOString(), sequence, input.threadId);
         }
-        db.prepare(
-          `INSERT INTO projection_thread_activities
+        this.#core
+          .statement(
+            `INSERT INTO projection_thread_activities
              (activity_id, thread_id, turn_id, activity_type, payload_json, created_at, last_event_sequence)
            VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        ).run(
-          randomUUID(),
-          input.threadId,
-          message.turnId ?? input.activeTurnId ?? null,
-          eventType,
-          JSON.stringify(input.detail ?? {}),
-          input.message.createdAt,
-          sequence,
-        );
+          )
+          .run(
+            randomUUID(),
+            input.threadId,
+            message.turnId ?? input.activeTurnId ?? null,
+            eventType,
+            JSON.stringify(input.detail ?? {}),
+            input.message.createdAt,
+            sequence,
+          );
         return { revision: sequence };
       },
     );
@@ -1036,10 +1037,6 @@ export const CONVERSATION_UPDATED = "conversation.snapshot-updated";
 export const GENERATED_UPDATE_COMMAND =
   /^conversation:conversation\.snapshot-updated:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-function updateActivityId(sequence: number): string {
-  return `${CONVERSATION_UPDATED}:${sequence}`;
-}
-
 function supersedePreviousConversationUpdate(
   db: DatabaseSync,
   threadId: string,
@@ -1048,28 +1045,30 @@ function supersedePreviousConversationUpdate(
   activeTurnId: string | null,
 ): void {
   const previous = databaseRow(
-    db
-      .prepare(
-        `SELECT sequence, command_id, event_type FROM orchestration_events
+    cachedStatement(
+      db,
+      `SELECT sequence, command_id, event_type FROM orchestration_events
          WHERE aggregate_type = 'thread' AND aggregate_id = ? AND sequence < ?
          ORDER BY sequence DESC LIMIT 1`,
-      )
-      .get(threadId, sequence),
+    ).get(threadId, sequence),
   );
   if (!previous || requiredStringColumn(previous, "event_type") !== CONVERSATION_UPDATED) return;
   const commandId = requiredStringColumn(previous, "command_id");
   if (!GENERATED_UPDATE_COMMAND.test(commandId)) return;
   const previousSequence = requiredNumberColumn(previous, "sequence");
   const payload = databaseRow(
-    db.prepare("SELECT payload_json FROM orchestration_events WHERE sequence = ?").get(previousSequence),
+    cachedStatement(db, "SELECT payload_json FROM orchestration_events WHERE sequence = ?").get(previousSequence),
   );
   if (
     !payload ||
     !replacedUpdate(JSON.parse(requiredStringColumn(payload, "payload_json")), changedMessages, activeTurnId)
   )
     return;
-  db.prepare("DELETE FROM projection_thread_activities WHERE activity_id = ?").run(updateActivityId(previousSequence));
-  db.prepare("DELETE FROM orchestration_events WHERE sequence = ?").run(previousSequence);
+  cachedStatement(db, "DELETE FROM projection_thread_activities WHERE thread_id = ? AND last_event_sequence = ?").run(
+    threadId,
+    previousSequence,
+  );
+  cachedStatement(db, "DELETE FROM orchestration_events WHERE sequence = ?").run(previousSequence);
   deleteReceiptsOf(db, [commandId]);
 }
 

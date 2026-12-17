@@ -48,6 +48,7 @@ export interface DynamicIslandPresentationInput {
   pendingApprovals: Record<string, AgentApproval | undefined>;
   failedTurns: Record<string, string | undefined>;
   quietAgentIds?: ReadonlySet<string>;
+  hiddenAgentIds?: ReadonlySet<string>;
 }
 
 export interface DynamicIslandAgentSource {
@@ -133,13 +134,14 @@ export function createDynamicIslandPresentation(
     }));
   if (working.length > 0) return { serverId: input.serverId, mode: "working", working };
 
-  const message = latestUnreadMessage(input, visibleAgents);
+  const listedAgents = visibleAgents.filter((agent) => !input.hiddenAgentIds?.has(agent.id));
+  const message = latestUnreadMessage(input, listedAgents);
   if (message) {
     return {
       serverId: input.serverId,
       mode: "message",
       unreadCount: islandCount(
-        visibleAgents.reduce((total, agent) => total + Math.max(0, input.unreadReplies[agent.id] ?? 0), 0),
+        listedAgents.reduce((total, agent) => total + Math.max(0, input.unreadReplies[agent.id] ?? 0), 0),
       ),
       message,
     };
@@ -177,7 +179,12 @@ function isAgentWorking(agentId: string, input: DynamicIslandPresentationInput):
 }
 
 function currentTask(agentId: string, queues: Record<string, QueueSnapshot>, text: DynamicIslandText): string {
-  return truncate(runningDelivery(queues[agentId])?.text.trim() || text.taskWorking, 240);
+  const task = runningDelivery(queues[agentId])?.text.trim() ?? "";
+  return truncate(task && !startsWithQuote(task) ? task : text.taskWorking, 240);
+}
+
+function startsWithQuote(task: string): boolean {
+  return task.startsWith("> ");
 }
 
 function runningDelivery(snapshot: QueueSnapshot | undefined) {

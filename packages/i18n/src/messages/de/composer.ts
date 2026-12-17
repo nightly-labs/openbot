@@ -106,6 +106,10 @@ export const messages = {
   "composer.placeholder.message": "Nachricht an {name}",
   "composer.placeholder.messageAgent": "Nachricht an den Agenten",
   "composer.placeholder.answer": "Gib deine Antwort ein",
+  "composer.suggestion.key": "Tab",
+  "composer.suggestion.use": "Vorgeschlagene Nachricht verwenden",
+  "composer.suggestion.description":
+    "Vorgeschlagene Nachricht: {text}. Drücke Tab, um sie zu verwenden, oder Esc, um sie zu entfernen.",
   "composer.add.label": "Zur Anweisung hinzufügen",
   "composer.add.files": "Dateien anhängen",
   "composer.add.teach": "Aufgabe beibringen",
@@ -207,6 +211,8 @@ export const messages = {
   "composer.compaction.estimated": "Geschätzter Fortschritt",
   "composer.context.noAuto": "Dieser Agent komprimiert seinen Kontext nicht.",
   "composer.context.lastCompaction": "Letzte Komprimierung: {before} → {after} Tokens",
+  "composer.context.newChatHint":
+    "Starte für eine neue Aufgabe einen neuen Chat. Der Agent beginnt dann frisch, nicht mit einer Zusammenfassung.",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
   "composer.newChat.action": "Neuer Chat",
   "composer.context.compact": "Jetzt komprimieren",

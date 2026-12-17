@@ -84,7 +84,7 @@ export function InstallOpenBotVPS() {
       <pre>
         <code>
           {
-            "curl -fsSL \\\n  https://raw.githubusercontent.com/nightly-labs/openbot/main/scripts/install-server.sh |\n  sudo bash"
+            "curl -fsSL \\\n  https://raw.githubusercontent.com/openbot-hub/openbot/main/scripts/install-server.sh |\n  sudo bash"
           }
         </code>
       </pre>
@@ -134,7 +134,7 @@ export function InstallOpenBotVPS() {
       <pre>
         <code>
           {
-            "mkdir openbot-vps\ncd openbot-vps\ncurl -fsSLO \\\n  https://raw.githubusercontent.com/nightly-labs/openbot/main/docker/compose.yaml\ncurl -fsSLO \\\n  https://raw.githubusercontent.com/nightly-labs/openbot/main/docker/seccomp.json\nsudo docker compose up -d"
+            "mkdir openbot-vps\ncd openbot-vps\ncurl -fsSLO \\\n  https://raw.githubusercontent.com/openbot-hub/openbot/main/docker/compose.yaml\ncurl -fsSLO \\\n  https://raw.githubusercontent.com/openbot-hub/openbot/main/docker/seccomp.json\nsudo docker compose up -d"
           }
         </code>
       </pre>
@@ -174,8 +174,11 @@ export function InstallOpenBotVPS() {
       <h2>3. Open the server in OpenBot</h2>
 
       <p>
-        Open the OpenBot desktop app or <Link to="/app">OpenBot in your browser</Link> and sign in to the same account.
-        Find <strong>OpenBot VPS</strong> in the server list and select it.
+        Open the OpenBot desktop app or{" "}
+        <Link to="/app" reloadDocument>
+          OpenBot in your browser
+        </Link>{" "}
+        and sign in to the same account. Find <strong>OpenBot VPS</strong> in the server list and select it.
       </p>
 
       <p>

@@ -44,9 +44,6 @@ import {
   type AttachmentMediaSource,
   thumbnailLimitFor,
 } from "./AttachmentCards";
-import { CodeBlock } from "./CodeBlock";
-import { CodePreview } from "./CodePreview";
-import { ComparisonTable } from "./ComparisonTable";
 import {
   BranchIcon,
   CheckIcon,
@@ -57,9 +54,7 @@ import {
   ReplyIcon,
   StopIcon,
 } from "./ConversationIcons";
-import { useCodePreviewKind } from "./chat-chart-view";
 import { createSmoothHeightResize } from "./createSmoothHeightResize";
-import { DataTable, type MessageContentBlock, messageContentBlocks, reuseUnchangedBlocks } from "./DataTable";
 import { messageFileReferences } from "./FileReference";
 import { ImageGeneration } from "./ImageGeneration";
 import {
@@ -70,33 +65,13 @@ import {
   isLightboxImage,
 } from "./ImageLightbox";
 import { IMAGE_LOAD_RETRY_DELAYS_MS } from "./image-load-retry";
-import {
-  MarkdownInlineText,
-  MarkdownMessageText,
-  type MessageImageFile,
-  messageImageFiles,
-} from "./MarkdownMessageText";
+import { MarkdownMessageText, type MessageImageFile, messageImageFiles } from "./MarkdownMessageText";
 import { emptyEndedAnswerLabel } from "./new-message-tally";
 import { ReplyQuote } from "./ReplyQuote";
 import { ResultWave } from "./ResultWave";
 import { type MediaStep, mediaTransition } from "./result-waves";
-import {
-  nextStreamingReveal,
-  type StreamingRevealChunk,
-  StreamingRevealContext,
-  sameStreamingTailOffsets,
-  streamingTrailReach,
-} from "./streamingReveal";
+import { nextStreamingReveal, type StreamingRevealChunk, StreamingRevealContext } from "./streamingReveal";
 import { VideoGeneration } from "./VideoGeneration";
-
-let lastContentBlocks: { body: string; streaming: boolean; blocks: MessageContentBlock[] } | undefined;
-
-function sharedContentBlocks(body: string, streaming: boolean): MessageContentBlock[] {
-  if (lastContentBlocks?.body !== body || lastContentBlocks.streaming !== streaming) {
-    lastContentBlocks = { body, streaming, blocks: messageContentBlocks(body, streaming) };
-  }
-  return lastContentBlocks.blocks;
-}
 
 const LONG_MESSAGE_CHARACTERS = 20_000;
 const MEDIA_ARRIVAL_MS = 4000;
@@ -270,22 +245,6 @@ function createStreamingBody(message: () => AgentMessage, animate?: boolean) {
   return { animateTail, body, smoothHeight, revealing, trail };
 }
 
-function textBlockTailOffsets(body: string, blocks: readonly MessageContentBlock[], reach: number) {
-  let cursor = 0;
-  return blocks.map((block) => {
-    if (block.type !== "text") return undefined;
-    const start = body.indexOf(block.text, cursor);
-    if (start < 0) return undefined;
-    cursor = start + block.text.length;
-    const after = body.length - cursor;
-    return after < reach ? after : undefined;
-  });
-}
-
-const comparisonTableContent = (block: MessageContentBlock) => (block.type === "comparison-table" ? block : undefined);
-const dataTableContent = (block: MessageContentBlock) => (block.type === "table" ? block : undefined);
-const codeContent = (block: MessageContentBlock) => (block.type === "code" ? block : undefined);
-const textContent = (block: MessageContentBlock) => (block.type === "text" ? block : undefined);
 const imageFileKeys = (files: readonly MessageImageFile[]) =>
   files.map((file) => `${file.kind}:${file.path}`).join("\n");
 
@@ -319,7 +278,7 @@ export function MessageBody(props: {
   onOpenSharedFile?: ((path: string, asWritten?: string) => void) | undefined;
   onOpenWorkspaceFile?: ((path: string, asWritten?: string) => void) | undefined;
   onOpenQuote?: ((messageId: string, text: string) => void) | undefined;
-  onOpenTag?: ((kind: "tab" | "thread", id: string) => void) | undefined;
+  onOpenTag?: ((kind: "tab" | "thread" | "dashboard", id: string) => void) | undefined;
   onDownload?: ((attachment: AttachmentSummary) => void) | undefined;
   mediaSource?: AttachmentMediaSource | undefined;
   imageCopies?: ImageCopies | undefined;
@@ -333,7 +292,6 @@ export function MessageBody(props: {
   remoteContent?: boolean | undefined;
 }) {
   const { t } = useText();
-  const codePreviewKind = useCodePreviewKind();
   const streamingBody = createStreamingBody(
     () => props.message,
     untrack(() => props.animate),
@@ -442,10 +400,7 @@ export function MessageBody(props: {
           .filter((attachment) => !referencedIds.has(attachment.id))
           .map((attachment) => attachment.name),
       );
-      const texts = messageContentBlocks(props.message.body, false).flatMap((block) =>
-        block.type === "text" ? [block.text] : [],
-      );
-      return messageImageFiles(texts).filter((file) => !attached.has(fileReferenceName(file.path)));
+      return messageImageFiles(props.message.body).filter((file) => !attached.has(fileReferenceName(file.path)));
     },
     { equals: (previous, next) => imageFileKeys(previous) === imageFileKeys(next) },
   );
@@ -523,7 +478,7 @@ export function MessageBody(props: {
   });
   const loadedImages = new Set<string>();
   const loadingImages = new Set<string>();
-  let loadingSource = untrack(imageSource);
+  let loadingSource: AttachmentMediaSource | undefined;
   const loadRetryTimers = new Set<ReturnType<typeof setTimeout>>();
   onCleanup(() => {
     for (const timer of loadRetryTimers) clearTimeout(timer);
@@ -550,22 +505,25 @@ export function MessageBody(props: {
         });
       });
   createEffect(
-    () => standaloneImageAttachments().filter((attachment) => !attachment.previewUrl),
-    (arriving) => {
-      const source = imageSource();
+    () => ({
+      source: imageSource(),
+      arriving: standaloneImageAttachments()
+        .filter((attachment) => !attachment.previewUrl)
+        .map((attachment) => ({ attachment, limit: loadLimit(attachment) }) as const),
+    }),
+    ({ source, arriving }) => {
       if (source !== loadingSource) {
         loadingImages.clear();
         loadingSource = source;
       }
       const unloaded = (attachment: AttachmentSummary) =>
         setUnloadedImages((current) => new Set(current).add(attachment.id));
-      for (const attachment of arriving) {
+      for (const { attachment, limit } of arriving) {
         if (loadedImages.has(attachment.id)) {
           unloaded(attachment);
           continue;
         }
         if (!source) continue;
-        const limit = loadLimit(attachment);
         const loading = `${attachment.id}:${limit}`;
         if (loadingImages.has(loading)) continue;
         loadingImages.add(loading);
@@ -580,33 +538,10 @@ export function MessageBody(props: {
       }
     },
   );
-  const contentBlocks = createMemo<MessageContentBlock[]>((previous) => {
-    const folded = longMessage() && !expanded() && props.showFull !== true;
-    const text = folded ? messagePreview(fullText()) : fullText();
-    return reuseUnchangedBlocks(
-      previous ?? [],
-      props.message.author !== "agent"
-        ? [{ type: "text", text }]
-        : // The preview stays out of the shared cache, which holds the full body.
-          folded
-          ? messageContentBlocks(text, false)
-          : sharedContentBlocks(text, streamingBody.revealing()),
-    );
-  });
-  const textTailAfter = createMemo(
-    () =>
-      streamingBody.animateTail()
-        ? textBlockTailOffsets(streamedBody(), contentBlocks(), streamingTrailReach(streamingBody.trail()))
-        : [],
-    { equals: sameStreamingTailOffsets },
+  const shownText = createMemo(() =>
+    longMessage() && !expanded() && props.showFull !== true ? messagePreview(fullText()) : fullText(),
   );
-  const lastTextBlockIndex = createMemo(() => {
-    const blocks = contentBlocks();
-    for (let index = blocks.length - 1; index >= 0; index -= 1) {
-      if (blocks[index]?.type === "text") return index;
-    }
-    return -1;
-  });
+  const streamingTailAfter = () => (streamingBody.animateTail() ? 0 : undefined);
   let messageContentResize: HTMLDivElement | undefined;
   let mediaBefore: HTMLDivElement | undefined;
   let messageContent: HTMLDivElement | undefined;
@@ -673,25 +608,6 @@ export function MessageBody(props: {
     ) ??
     mediaBefore?.querySelector<HTMLElement>(`[data-attachment-id="${CSS.escape(attachment.id)}"]`) ??
     undefined;
-  const renderMarkdownInline = (body: string) => (
-    <MarkdownInlineText
-      body={body}
-      agents={props.agents}
-      skills={props.skills}
-      attachments={props.message.attachments}
-      citations={props.message.citations}
-      onSelectAgent={props.onSelectAgent}
-      onOpenLink={props.onOpenLink}
-      onOpenAttachment={openAttachment}
-      onOpenImage={openMarkdownImage}
-      onOpenSharedFile={props.onOpenSharedFile}
-      onOpenWorkspaceFile={props.onOpenWorkspaceFile}
-      onOpenQuote={props.onOpenQuote}
-      onOpenTag={props.onOpenTag}
-      remoteContent={props.remoteContent}
-    />
-  );
-
   const imageBlock = () => (
     <Switch>
       <Match when={standaloneImageAttachments().length > 1}>
@@ -798,85 +714,30 @@ export function MessageBody(props: {
         <div class="message-content-blocks" ref={(element) => (messageContent = element)}>
           <StreamingRevealContext value={streamingBody.trail}>
             <Show when={props.message.author === "agent" ? streamedBody() : props.message.body}>
-              <For each={contentBlocks()} keyed={false}>
-                {(block, index) => (
-                  <Switch>
-                    <Match when={comparisonTableContent(block())}>
-                      {(table) => (
-                        <ComparisonTable
-                          table={table()}
-                          renderCell={renderMarkdownInline}
-                          selectionMessageId={props.message.streaming !== true ? props.message.id : undefined}
-                        />
-                      )}
-                    </Match>
-                    <Match when={dataTableContent(block())}>
-                      {(table) => (
-                        <DataTable
-                          table={table()}
-                          renderCell={renderMarkdownInline}
-                          selectionMessageId={props.message.streaming !== true ? props.message.id : undefined}
-                        />
-                      )}
-                    </Match>
-                    <Match when={codeContent(block())}>
-                      {(code) => (
-                        <div
-                          data-selection-message-id={props.message.streaming !== true ? props.message.id : undefined}
-                        >
-                          <Show
-                            when={codePreviewKind(code().language)}
-                            fallback={
-                              <CodeBlock
-                                block={code()}
-                                streaming={streamingBody.revealing() && index === contentBlocks().length - 1}
-                              />
-                            }
-                          >
-                            {(preview) => (
-                              <CodePreview
-                                block={code()}
-                                kind={preview()}
-                                streaming={streamingBody.revealing() && index === contentBlocks().length - 1}
-                                onOpenLink={props.onOpenLink}
-                                remoteContent={props.remoteContent}
-                              />
-                            )}
-                          </Show>
-                        </div>
-                      )}
-                    </Match>
-                    <Match when={textContent(block())}>
-                      {(text) => (
-                        <div
-                          class={`message-copy message-markdown${streamingBody.animateTail() ? " t-stream" : ""}`}
-                          data-selection-message-id={props.message.streaming !== true ? props.message.id : undefined}
-                        >
-                          <MarkdownMessageText
-                            body={text().text}
-                            agents={props.agents}
-                            skills={props.skills}
-                            attachments={props.message.attachments}
-                            citations={props.message.citations}
-                            onSelectAgent={props.onSelectAgent}
-                            onOpenLink={props.onOpenLink}
-                            onOpenAttachment={openAttachment}
-                            onOpenImage={openMarkdownImage}
-                            onOpenSharedFile={props.onOpenSharedFile}
-                            onOpenWorkspaceFile={props.onOpenWorkspaceFile}
-                            onOpenQuote={props.onOpenQuote}
-                            onOpenTag={props.onOpenTag}
-                            showCitationFooter={index === lastTextBlockIndex()}
-                            streaming={streamingBody.revealing() && index === contentBlocks().length - 1}
-                            streamingTailAfter={textTailAfter()[index]}
-                            remoteContent={props.remoteContent}
-                          />
-                        </div>
-                      )}
-                    </Match>
-                  </Switch>
-                )}
-              </For>
+              <div
+                class={`message-copy message-markdown${streamingBody.animateTail() ? " t-stream" : ""}`}
+                data-selection-message-id={props.message.streaming !== true ? props.message.id : undefined}
+              >
+                <MarkdownMessageText
+                  body={shownText()}
+                  agentReply={props.message.author === "agent"}
+                  agents={props.agents}
+                  skills={props.skills}
+                  attachments={props.message.attachments}
+                  citations={props.message.citations}
+                  onSelectAgent={props.onSelectAgent}
+                  onOpenLink={props.onOpenLink}
+                  onOpenAttachment={openAttachment}
+                  onOpenImage={openMarkdownImage}
+                  onOpenSharedFile={props.onOpenSharedFile}
+                  onOpenWorkspaceFile={props.onOpenWorkspaceFile}
+                  onOpenQuote={props.onOpenQuote}
+                  onOpenTag={props.onOpenTag}
+                  streaming={streamingBody.revealing()}
+                  streamingTailAfter={streamingTailAfter()}
+                  remoteContent={props.remoteContent}
+                />
+              </div>
               <Show when={longMessage() && props.showFull !== true}>
                 <Button
                   variant="ghost"
@@ -1060,6 +921,7 @@ export function MessageActions(props: {
             variant="ghost"
             type="button"
             class="message-action-button"
+            data-copied={props.copied ? "" : undefined}
             aria-label={props.copied ? t("common.copied") : t("common.copy")}
             onClick={() => onCopy()()}
           >

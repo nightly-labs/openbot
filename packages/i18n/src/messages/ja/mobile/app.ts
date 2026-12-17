@@ -37,6 +37,7 @@ export const messages = {
   "mobile.app.route.routine": "ルーティン",
   "mobile.app.route.threads": "スレッド",
   "mobile.app.route.usage": "使用量",
+  "mobile.app.route.remoteDesktop": "コンピューターを操作",
   "mobile.app.route.marketplace": "マーケットプレイス",
   "mobile.app.route.library": "ライブラリ",
   "mobile.app.route.dashboard": "ダッシュボード",

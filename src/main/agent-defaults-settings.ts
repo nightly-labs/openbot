@@ -4,6 +4,7 @@ import {
   agentDefaultChoiceValues,
   type SetAgentDefaultChoiceInput,
   type UpdateAgentDefaultsInput,
+  withoutWorkflowBuilder,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Schema, Semaphore } from "effect";
@@ -53,7 +54,7 @@ export function createAgentDefaultsSettings({
     return {
       defaults: agentDefaults.get(),
       busyMessageMode: busyMessageMode.get().mode,
-      agents: agents.listAgents().map(ownValues),
+      agents: withoutWorkflowBuilder(agents.listAgents()).map(ownValues),
     };
   }
 
@@ -79,7 +80,7 @@ export function createAgentDefaultsSettings({
     choice,
   }: SetAgentDefaultChoiceInput) {
     yield* sync(() => {
-      const known = new Set(agents.listAgents().map((agent) => agent.id));
+      const known = new Set(withoutWorkflowBuilder(agents.listAgents()).map((agent) => agent.id));
       if (agentIds.some((agentId) => !known.has(agentId)))
         throw new AgentNotFoundError(sourceText("error.team.agentNotFound"));
     });

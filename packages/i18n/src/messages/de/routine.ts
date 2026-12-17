@@ -234,6 +234,9 @@ export const messages = {
   "routine.calendar.loadFailed": "Routinen konnten nicht geladen werden.",
   "routine.calendar.tomorrowAt": "Morgen um {time}",
   "routine.calendar.entryMeta": "{when} · {schedule} · {status}",
+  "routine.calendar.workflowRunLabel": "Workflow {name}, {time}, {status}",
+  "routine.calendar.openWorkflow": "Workflow {name} öffnen",
+  "routine.calendar.workflowEntryMeta": "Workflow · {when} · {schedule} · {status}",
   "routine.calendar.openAgent": "{name} öffnen",
   "routine.calendar.completed": "Abgeschlossen",
   "routine.calendar.new": "Neue Routine",
@@ -316,6 +319,10 @@ export const messages = {
   "routine.webhook.secretWarning": "Kopiere dieses Geheimnis jetzt. Es wird nicht erneut angezeigt.",
   "routine.webhook.secretHidden": "Verborgen",
   "routine.webhook.copySecret": "Geheimnis kopieren",
+  "routine.webhook.secretUrl": "URL mit Geheimnis",
+  "routine.webhook.copySecretUrl": "URL mit Geheimnis kopieren",
+  "routine.webhook.secretUrlHint":
+    "Gib diese URL einem Absender, der die OpenBot-Signatur nicht erstellen kann, z. B. Tally oder Gumroad. Sie akzeptiert jeden JSON-Body oder einen Formular-Body.",
   "routine.webhook.regenerateSecret": "Signaturgeheimnis neu erstellen",
   "routine.webhook.regenerateTitle": "Signaturgeheimnis neu erstellen?",
   "routine.webhook.regenerateDescription":
@@ -367,4 +374,12 @@ export const messages = {
   "routine.settings.discardDescription": "Deine ungespeicherten Änderungen an dieser Routine gehen verloren.",
   "routine.settings.discardConfirm": "Änderungen verwerfen",
   "routine.settings.keepEditing": "Weiter bearbeiten",
+  "routine.webhook.domainUse": "Eigene Domain verwenden",
+  "routine.webhook.domainChange": "Domain ändern",
+  "routine.webhook.domainLabel": "Webhook-Domain",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "Ein Proxy auf dieser Domain muss jede Anfrage unverändert an hooks.openbot.run senden. Alle Webhook-Endpunkte auf diesem Server verwenden sie. Leer lassen, um die Standarddomain zu verwenden.",
+  "routine.webhook.domainChecking": "Domain wird geprüft…",
+  "routine.webhook.domainFailed": "Die Domain konnte nicht gespeichert werden.",
 } as const satisfies PartialTranslation<typeof source>;

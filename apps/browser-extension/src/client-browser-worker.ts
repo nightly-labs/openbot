@@ -8,7 +8,14 @@ import {
   type ClientTab,
 } from "@openbot/contracts/team-protocol/client-browser-v1";
 import { track } from "./analytics";
-import { BrowserCommandError, installExecutor, isWebUrl, runCommand } from "./client-browser-executor";
+import {
+  BrowserCommandError,
+  installExecutor,
+  isWebUrl,
+  runCommand,
+  runOutsideHolds,
+  TabHeld,
+} from "./client-browser-executor";
 import {
   ASKS_KEY,
   type AskChoice,
@@ -33,6 +40,7 @@ import {
   sanitizePresenceUrl,
 } from "./client-browser-messages";
 import { readSession, readSharingEnabled, SESSION_KEY } from "./extension-storage";
+import { openPanel } from "./panel-window";
 
 const ASK_WAIT_MS = 100_000;
 const DEADLINE_MARGIN_MS = 10_000;
@@ -376,10 +384,11 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
           await addToGroup(tabId);
         },
         watchDownloads: (url, allowed, action) => watchDownloads(event, labels, url, allowed, action),
-        workingLabel: labels.working,
+        labels,
       });
       return { id: event.id, ok: true, result };
     } catch (error) {
+      if (error instanceof TabHeld) throw error;
       if (error instanceof BrowserCommandError) return fail(error.code, error.message);
       return fail("failed", error instanceof Error ? error.message : "");
     }
@@ -388,11 +397,22 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
   function run(event: ClientBrowserCommandEvent, labels: AskLabels): Promise<ClientBrowserAnswer> {
     const deadline = Date.now() + CLIENT_BROWSER_COMMAND_TIMEOUT_MS - DEADLINE_MARGIN_MS;
     deadlines.set(event.id, deadline);
-    const work = queue
-      .then(() => (Date.now() >= deadline ? lateAnswer(event.id) : execute(event, labels)))
+    const inQueue = () => {
+      const work = queue.then(() => (Date.now() >= deadline ? lateAnswer(event.id) : execute(event, labels)));
+      queue = work.catch(() => undefined);
+      return work;
+    };
+    return runOutsideHolds(event.command, deadline, inQueue)
+      .catch((error: unknown): ClientBrowserAnswer => {
+        if (!(error instanceof BrowserCommandError)) throw error;
+        return {
+          id: event.id,
+          ok: false,
+          code: error.code,
+          error: error.message.slice(0, CLIENT_BROWSER_LIMITS.error),
+        };
+      })
       .finally(() => deadlines.delete(event.id));
-    queue = work.catch(() => undefined);
-    return work;
   }
 
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -466,8 +486,7 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
     }
   });
   chrome.notifications.onClicked.addListener((id) => {
-    if (id.startsWith(ASK_NOTIFICATION))
-      void chrome.sidePanel.open({ windowId: chrome.windows.WINDOW_ID_CURRENT }).catch(() => undefined);
+    if (id.startsWith(ASK_NOTIFICATION)) openPanel();
   });
 
   void chrome.storage.local.remove(ASKS_KEY).catch(() => undefined);

@@ -107,7 +107,7 @@ export interface WhatsAppIntegrationPanelProps extends IntegrationPageSlots {
   onRemoveSender: (workspaceId: string, senderId: string) => void;
   onSetSenderReadOnly: (workspaceId: string, senderId: string, readOnly: boolean) => void;
   onSetGroupEveryMessage: (workspaceId: string, groupId: string, everyMessage: boolean) => void;
-  onAnswerRequest: (workspaceId: string, code: string, approve: boolean) => void;
+  onAnswerRequest: (workspaceId: string, request: WhatsAppPairingRequest, approve: boolean) => void;
   loadError?: string | null | undefined;
   onRetry?: (() => void) | undefined;
   legacySwitch?: JSX.Element;
@@ -174,6 +174,10 @@ function phoneNumber(digits: string): string {
 
 function maskedNumber(digits: string): string {
   return `+${digits.slice(0, 2)} ••• ${digits.slice(-3)}`;
+}
+
+export function whatsAppRequestName(request: WhatsAppPairingRequest): string {
+  return request.name || maskedNumber(request.senderId);
 }
 
 function groupedCode(code: string): string {
@@ -388,7 +392,9 @@ export function WhatsAppIntegrationPanel(props: WhatsAppIntegrationPanelProps) {
                     connection={entry().connection}
                     requests={entry().account.pendingRequests}
                     busy={props.busy}
-                    onAnswer={(code, approve) => props.onAnswerRequest(entry().connection.workspaceId, code, approve)}
+                    onAnswer={(request, approve) =>
+                      props.onAnswerRequest(entry().connection.workspaceId, request, approve)
+                    }
                   />
                 </Show>
               </>
@@ -597,7 +603,7 @@ function RequestsSection(props: {
   connection: MessagingConnection;
   requests: readonly WhatsAppPairingRequest[];
   busy: boolean;
-  onAnswer: (code: string, approve: boolean) => void;
+  onAnswer: (request: WhatsAppPairingRequest, approve: boolean) => void;
 }) {
   const { t } = useText();
   return (
@@ -608,7 +614,7 @@ function RequestsSection(props: {
       <ItemGroup class="settings-modal-card">
         <For each={props.requests}>
           {(request) => {
-            const name = () => request.name || maskedNumber(request.senderId);
+            const name = () => whatsAppRequestName(request);
             const label = (action: string) => t("connector.whatsapp.rowAction", { action, name: name() });
             return (
               <Item class="settings-modal-row">
@@ -633,7 +639,7 @@ function RequestsSection(props: {
                     variant="outline"
                     disabled={props.busy}
                     aria-label={label(t("connector.whatsapp.approve"))}
-                    onClick={() => props.onAnswer(request.code, true)}
+                    onClick={() => props.onAnswer(request, true)}
                   >
                     {t("connector.whatsapp.approve")}
                   </Button>
@@ -643,7 +649,7 @@ function RequestsSection(props: {
                     variant="destructive-ghost"
                     disabled={props.busy}
                     aria-label={label(t("connector.whatsapp.deny"))}
-                    onClick={() => props.onAnswer(request.code, false)}
+                    onClick={() => props.onAnswer(request, false)}
                   >
                     {t("connector.whatsapp.deny")}
                   </Button>

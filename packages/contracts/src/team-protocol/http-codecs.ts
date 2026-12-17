@@ -1,7 +1,9 @@
 import { TEAM_API_ROUTES } from "../team-api-routes";
 import { decodeAgentCreateOperation } from "./agent-create-operation-v1";
+import { decodeApprovalAnswerScope } from "./approval-request-scope-v1";
 import { isAgentCreateRoute } from "./current";
 import { withQueueResponseWelcome } from "./queue-welcome-v1";
+import { teamRoutePathname } from "./route-pathname";
 import {
   decodeTeamProtocolV1CurrentHttpRequest,
   decodeTeamProtocolV1CurrentHttpResponse,
@@ -67,6 +69,7 @@ export interface TeamHttpCodecOptions {
   usageReadFailedReason?: boolean;
   agentPendingRuntime?: boolean;
   memoryChanges?: boolean;
+  turnStartedAt?: boolean;
   queueHold?: boolean;
   queueHoldSignIn?: boolean;
   queueWelcome?: boolean;
@@ -161,6 +164,15 @@ const V9_CODEC: TeamHttpCodec = {
 
 const V10_CODEC: TeamHttpCodec = {
   ...V9_CODEC,
+  encodeRequest: (method, path, value, options) => {
+    const scope = decodeApprovalAnswerScope(method, path, value);
+    const encoded = V9_CODEC.encodeRequest(method, path, value, options);
+    return scope.scope ? JSON.stringify({ ...JSON.parse(encoded), ...scope }) : encoded;
+  },
+  decodeRequest: (method, path, value, options) => ({
+    ...V9_CODEC.decodeRequest(method, path, value, options),
+    ...decodeApprovalAnswerScope(method, path, value),
+  }),
   encodeResponse: (method, path, status, value, options) =>
     isCompatibilityRead(method, path, status)
       ? JSON.stringify(decodeTeamProtocolSupportV10(value))
@@ -173,11 +185,7 @@ const V10_CODEC: TeamHttpCodec = {
 };
 
 function isCompatibilityRead(method: string, path: string, status: number): boolean {
-  return (
-    method === "GET" &&
-    status === 200 &&
-    new URL(path, "http://openbot.invalid").pathname === TEAM_API_ROUTES.compatibility
-  );
+  return method === "GET" && status === 200 && teamRoutePathname(path) === TEAM_API_ROUTES.compatibility;
 }
 
 const V6_CODEC: TeamHttpCodec = {

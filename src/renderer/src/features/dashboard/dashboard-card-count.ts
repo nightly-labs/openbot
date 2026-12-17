@@ -7,18 +7,21 @@ export function createDashboardCardCount(serverId: () => string | null, calls: (
     setCount(0);
     if (server === null) return;
     let live = true;
-    let heard = false;
+    let request = 0;
     const port = untrack(calls);
-    const stop = port.onDashboardChanged(server, (cards) => {
-      heard = true;
-      setCount(cards);
-    });
-    port.storage.getDashboard(server).then(
-      (snapshot) => {
-        if (live && !heard) setCount(snapshot?.cards.length ?? 0);
-      },
-      () => undefined,
-    );
+    const refresh = (cards: number | null) => {
+      const current = ++request;
+      setCount(cards ?? 0);
+      if (cards !== null) return;
+      void port.storage.getDashboard(server).then(
+        (snapshot) => {
+          if (live && request === current) setCount(snapshot?.cards.length ?? 0);
+        },
+        () => undefined,
+      );
+    };
+    refresh(null);
+    const stop = port.onDashboardChanged(server, refresh);
     return () => {
       live = false;
       stop();

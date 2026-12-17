@@ -38,7 +38,21 @@ export const messages = {
   "mobile.settings.billing.status.pastDue": "Zahlung fehlgeschlagen",
   "mobile.settings.billing.status.unpaid": "Unbezahlt",
   "mobile.settings.billing.status.paused": "Pausiert",
+  "mobile.settings.credits.title": "Credits",
   "mobile.settings.credits.useLoadFailed": "Die Credit-Einstellungen dieses Servers konnten nicht geladen werden.",
+  "mobile.settings.credits.balances": "Serverguthaben",
+  "mobile.settings.credits.search": "Server suchen",
+  "mobile.settings.credits.noMatches": "Keine passenden Server",
+  "mobile.settings.credits.current": "Dieser Server",
+  "mobile.settings.credits.switch": "Zu diesem Server wechseln",
+  "mobile.settings.credits.settings": "Credit-Einstellungen",
+  "mobile.settings.credits.viewAll": "Alle Guthaben anzeigen",
+  "mobile.settings.credits.onServers": { one: "{amount} Server hat Credits", other: "{amount} Server haben Credits" },
+  "mobile.settings.credits.yours": "Privates Konto",
+  "mobile.settings.credits.move.serverHas": { one: "{name} hat {amount} Credit", other: "{name} hat {amount} Credits" },
+  "mobile.settings.credits.move.from": "Von",
+  "mobile.settings.credits.move.to": "An",
+  "mobile.settings.credits.move.swap": "Richtung ändern",
   "mobile.settings.support.help": "Hilfe erhalten",
   "mobile.settings.support.discord": "Ticket auf Discord öffnen",
   "mobile.settings.support.discordHint": "Der schnellste Weg zu Hilfe",
@@ -81,6 +95,8 @@ export const messages = {
   "mobile.settings.sessions.disconnectFailed": "Das Gerät konnte nicht getrennt werden.",
   "mobile.settings.dictation.footer":
     "Die Sprache, die du mit der Erkennung des Telefons sprichst, in einem Sprachgespräch und beim Diktieren. Automatisch verwendet die Sprache der Tastatur, mit der du schreibst, und sonst die erste Sprache in den Telefoneinstellungen, die sie unterstützt.",
+  "mobile.settings.dictation.serviceFooter":
+    "Die Sprache, die du sprichst, in einem Sprachgespräch und beim Diktieren. Bei Automatisch erkennt der Sprachdienst die Sprache selbst.",
   "mobile.settings.dictation.automatic": "Automatisch",
   "mobile.settings.appearance.title": "Darstellung",
   "mobile.settings.appearance.footer": "System folgt der Darstellung deines Geräts.",
@@ -519,6 +535,8 @@ export const messages = {
   "mobile.settings.voice.languages.title": "Bevorzugte Sprachen",
   "mobile.settings.voice.languages.rowFooter":
     "Modelle, die diese Sprachen gut können, stehen auf den Modellseiten oben als Vorschlag.",
+  "mobile.settings.voice.languages.rowFooterDictation":
+    "Modelle, die diese Sprachen gut können, stehen auf den Modellseiten oben als Vorschlag. Die Sprache, die du sprichst, legst du unter Diktiersprache fest.",
   "mobile.settings.voice.languages.search": "Sprachen suchen",
   "mobile.settings.voice.languages.chosen": "Deine Sprachen",
   "mobile.settings.voice.languages.all": "Alle Sprachen",
@@ -639,15 +657,9 @@ export const messages = {
   "mobile.settings.voice.server.removeFailed": "Der Sprachserver konnte nicht entfernt werden.",
   "mobile.settings.voice.elevenLabs.recognitionFooter":
     "OpenBot streamt deine Sprache mit einem Einmal-Token an ElevenLabs, und ElevenLabs rechnet über dein Konto ab. Der Schlüssel bleibt auf diesem Telefon.",
-  "mobile.settings.agents.title": "Agenten",
-  "mobile.settings.agents.serversFooter":
-    "Wähle einen Server. Hier stehen nur die Server, auf denen du Eigentümer oder Admin bist.",
   "mobile.settings.agents.offline": "Verbinde dich mit diesem Server, um seine Agenteneinstellungen zu ändern.",
   "mobile.settings.agents.loadFailed": "Die Agenten konnten nicht gelesen werden.",
   "mobile.settings.agents.defaults": "Standardwerte",
-  "mobile.settings.agents.defaultsFooter":
-    "Agenten folgen diesen Standardwerten, außer du änderst sie für einen Agenten.",
-  "mobile.settings.agents.value": "Standard: {value}",
   "mobile.settings.agents.on": "An",
   "mobile.settings.agents.off": "Aus",
   "mobile.settings.agents.count": "{on} von {total} an",

@@ -3,15 +3,13 @@ import type { MobileTranslate } from "@openbot/i18n/mobile";
 import { isRunningInExpoGo } from "expo";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
-import Check from "lucide-react-native/icons/check";
-import Play from "lucide-react-native/icons/play";
-import Square from "lucide-react-native/icons/square";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { UsageSegments } from "@/features/agents/components/usage-segments";
 import { CAR_NAME_KEY, carPlaySupported } from "@/features/car-play/car-play-native";
 import { modelCaptureAvailable } from "@/features/chat/components/use-model-dictation";
+import { takesDictationLanguage, useActiveRecognition } from "@/features/chat/components/use-voice-dictation";
 import {
   SettingsContent,
   SettingsNote,
@@ -22,7 +20,9 @@ import { SettingsSwitch } from "@/features/settings/components/settings-controls
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
+import { speechRecognition } from "@/shared/lib/speech-recognition";
 import { useText } from "@/shared/lib/text";
+import { Check, Play, Square } from "@/shared/ui/icons";
 import { DictationLanguageSection } from "../components/dictation-language-section";
 import { GptLiveServerRows } from "../components/gpt-live-servers";
 import { PauseSlider } from "../components/pause-slider";
@@ -33,7 +33,7 @@ import { checkRecognitionModels } from "../model/recognition-models";
 import { canChangeReplySpeed } from "../model/reply-voice";
 import { conversationAudioSupported, speechNative } from "../model/speech-native";
 import { playVoiceCue } from "../model/voice-cues";
-import { chosenModelId, usePreferredLanguages, voiceModel } from "../model/voice-models";
+import { chosenModelId, PREFERENCE_LANGUAGES, usePreferredLanguages, voiceModel } from "../model/voice-models";
 import {
   loadCarVoiceProfile,
   loadVoiceProfile,
@@ -293,6 +293,9 @@ export function VoiceSettingsScreen() {
   const ready = useVoiceSettings((state) => state.ready);
   const languages = usePreferredLanguages();
   const canRecognize = modelCaptureAvailable() || layoutPreview;
+  const activeRecognition = useActiveRecognition();
+  const showsDictationLanguage =
+    speechRecognition !== null && (!canRecognize || takesDictationLanguage(activeRecognition));
   const [error, setError] = useState<{ text: string; cause: unknown } | null>(null);
   const showError = useRef((text: string, cause: unknown) => {
     setError({ text, cause });
@@ -322,7 +325,13 @@ export function VoiceSettingsScreen() {
   const speakModel = voiceModel("speak", chosenModelId("speak", { recognition, engine, elevenLabsModel }));
   return (
     <SettingsContent>
-      <SettingsSection footer={t("mobile.settings.voice.languages.rowFooter")}>
+      <SettingsSection
+        footer={
+          showsDictationLanguage
+            ? t("mobile.settings.voice.languages.rowFooterDictation")
+            : t("mobile.settings.voice.languages.rowFooter")
+        }
+      >
         <SettingsRow
           value={languageListText(languages, t)}
           disabled={!ready}
@@ -347,7 +356,17 @@ export function VoiceSettingsScreen() {
           <Typography.Paragraph>{t("mobile.settings.voice.engine.title")}</Typography.Paragraph>
         </SettingsRow>
       </SettingsSection>
-      {canRecognize ? null : <DictationLanguageSection />}
+      {showsDictationLanguage ? (
+        <DictationLanguageSection
+          title={voiceModel("listen", activeRecognition)?.name(t)}
+          footer={
+            activeRecognition === "system"
+              ? t("mobile.settings.dictation.footer")
+              : t("mobile.settings.dictation.serviceFooter")
+          }
+          fallbackLanguages={activeRecognition === "system" ? undefined : PREFERENCE_LANGUAGES}
+        />
+      ) : null}
       <ConversationSection onError={showError} />
       {speechNative || layoutPreview ? <CueSoundsSection onError={showError} /> : null}
       {liveVoiceWebRtc || layoutPreview ? <GptLiveSection onError={showError} /> : null}

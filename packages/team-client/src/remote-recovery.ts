@@ -5,6 +5,7 @@ import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import { errorReference } from "@openbot/user-errors/reference";
 import { Effect, Result, Schema } from "effect";
 import { HOST_PRESENCE_OFFLINE_RETRY_MS } from "./account-live-presence";
+import { type ClientTimer, clientRuntime } from "./client-runtime";
 import { runTeamEffect } from "./effect-boundary";
 import { REMOTE_REQUEST_MAX_WAIT_MILLISECONDS } from "./remote-path-watch";
 
@@ -27,7 +28,15 @@ export const REMOTE_RETRY_DELAYS_MS = [500, 1_200, 2_700, 4_800] as const;
 export const REMOTE_RETRY_LIMIT = REMOTE_RETRY_DELAYS_MS.length + 1;
 export const REMOTE_RETRY_COOLDOWN_MS = 15_000;
 export const REMOTE_RETRY_COOLDOWN_MAX_MS = 5 * 60_000;
+export const REMOTE_WAKE_PROBE_TIMEOUT_MS = 3_000;
 const REMOTE_RETRY_JITTER = 0.2;
+const REMOTE_LIVE_DROP_RETRY_MIN_MS = 50;
+const REMOTE_LIVE_DROP_RETRY_SPREAD_MS = 100;
+const REMOTE_HEALTHY_CONNECTION_MS = 30_000;
+
+function liveDropRetryDelay(): number {
+  return REMOTE_LIVE_DROP_RETRY_MIN_MS + Math.round(Math.random() * REMOTE_LIVE_DROP_RETRY_SPREAD_MS);
+}
 
 function remoteCooldown(cooldowns: number): number {
   return Math.min(REMOTE_RETRY_COOLDOWN_MS * 2 ** cooldowns, REMOTE_RETRY_COOLDOWN_MAX_MS);
@@ -106,6 +115,7 @@ const SAFE_CONNECTION_ERRORS = new Set(
       "error.remote.signalClosed",
       "error.remote.relayUnavailable",
       "error.remote.iceFailed",
+      "error.remote.hostPrivateNetwork",
       "error.remote.connectionServiceUnreachable",
       "error.remote.deviceConnectionServiceUnreachable",
       "error.remote.serverAnswerTimeout",
@@ -209,14 +219,16 @@ export function createRemoteConnectionRecovery(
   let attempt = 0;
   let cooldowns = 0;
   let hostAwayFailures = 0;
+  let liveDropRetries = 0;
+  let onlineAt = 0;
   let presenceOffline = false;
   let lastAttemptAt = 0;
   let retryAt: number | null = null;
   let retryDelay: number | null = null;
-  let timer: ReturnType<typeof setTimeout> | null = null;
+  let timer: ClientTimer | null = null;
 
   function cancelTimer() {
-    if (timer !== null) clearTimeout(timer);
+    if (timer !== null) clientRuntime.clearTimeout(timer);
     timer = null;
   }
 
@@ -269,7 +281,7 @@ export function createRemoteConnectionRecovery(
       remainingSeconds: Math.ceil(remaining / 1000),
     });
     if (timer !== null || remaining === 0) return;
-    timer = setTimeout(
+    timer = clientRuntime.setTimeout(
       () => {
         timer = null;
         scheduleRetry();
@@ -279,7 +291,10 @@ export function createRemoteConnectionRecovery(
   }
 
   const run = Effect.fn("RemoteRecovery.run")(function* () {
-    while (yield* attemptOnce()) {}
+    let again: boolean;
+    do {
+      again = yield* attemptOnce();
+    } while (again);
   });
 
   const attemptOnce = Effect.fn("RemoteRecovery.attempt")(function* () {
@@ -337,6 +352,7 @@ export function createRemoteConnectionRecovery(
             else if (interrupted) again = true;
             else {
               online = true;
+              onlineAt = Date.now();
               presenceOffline = false;
               attempt = 0;
               cooldowns = 0;
@@ -372,13 +388,16 @@ export function createRemoteConnectionRecovery(
     },
     offline(error?: unknown) {
       if (disposed) return;
+      if (online && Date.now() - onlineAt >= REMOTE_HEALTHY_CONNECTION_MS) liveDropRetries = 0;
       online = false;
       checkOnReturn = false;
       if (error !== undefined) onError(error);
       retryRequested = true;
       if (retryAt === null && (!running || checking)) {
         if (running) attempt = 0;
-        retryAt = Date.now();
+        retryAt =
+          Date.now() + (liveDropRetries === 0 ? liveDropRetryDelay() : remoteRetryDelay(liveDropRetries, cooldowns));
+        liveDropRetries += 1;
       }
       scheduleRetry();
     },
@@ -514,8 +533,8 @@ export function startRemoteRequestDeadline(
   lastAnswerAt: () => number,
   lastProgressAt: () => number,
   expire: () => void,
-  rearm: (timer: ReturnType<typeof setTimeout>) => void,
-): ReturnType<typeof setTimeout> {
+  rearm: (timer: ClientTimer) => void,
+): ClientTimer {
   const sentAt = performance.now();
   const limitAt = sentAt + Math.max(timeoutMs, REMOTE_REQUEST_MAX_WAIT_MILLISECONDS);
   const answerIdleMs = Math.max(timeoutMs, REMOTE_ANSWER_IDLE_MAX_MILLISECONDS);
@@ -524,9 +543,9 @@ export function startRemoteRequestDeadline(
     const answeredAt = Math.max(sentAt, lastAnswerAt());
     const next = Math.min(Math.max(answeredAt, lastProgressAt()) + timeoutMs, answeredAt + answerIdleMs, limitAt);
     if (now >= next) expire();
-    else rearm(setTimeout(check, next - now));
+    else rearm(clientRuntime.setTimeout(check, next - now));
   };
-  return setTimeout(check, timeoutMs);
+  return clientRuntime.setTimeout(check, timeoutMs);
 }
 
 export function remoteWorkspaceReadTimeout(method: string, path: string): number | undefined {

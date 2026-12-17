@@ -39,7 +39,7 @@ export const messages = {
   "update.scheduled.cancelFailed": "לא ניתן לבטל את העדכון.",
   "update.idleRestart.relaunchTitle": "OpenBot יופעל מחדש כשהסוכנים לא פעילים",
   "update.idleRestart.updateTitle": "OpenBot יתקין את העדכון כשהסוכנים לא פעילים",
-  "update.idleRestart.description": "הרצות שגרה חדשות ימתינו עד ההפעלה מחדש.",
+  "update.idleRestart.description": "השגרות ממשיכות לרוץ עד אז.",
   "update.idleRestart.waitingFor": "ממתין: {reasons}.",
   "update.idleRestart.cancel": "ביטול ההפעלה מחדש",
   "update.idleRestart.openSettings": "פתיחת הגדרות העדכון",

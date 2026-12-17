@@ -37,6 +37,7 @@ export const messages = {
   "mobile.app.route.routine": "مهمة دورية",
   "mobile.app.route.threads": "السلاسل",
   "mobile.app.route.usage": "الاستخدام",
+  "mobile.app.route.remoteDesktop": "التحكم في الحاسوب",
   "mobile.app.route.marketplace": "المتجر",
   "mobile.app.route.library": "المكتبة",
   "mobile.app.route.dashboard": "لوحة المعلومات",

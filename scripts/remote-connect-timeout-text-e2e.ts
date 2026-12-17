@@ -134,10 +134,19 @@ const { RemoteWorkflowError } = await import("../src/main/remote-service-effects
 const { TeamWebRtcBridge } = await import("../src/main/team-webrtc-bridge");
 const { TeamWebRtcClientTransport } = await import("../src/main/team-webrtc-client-transport");
 
+interface CandidateReport {
+  candidates: number;
+  privateOnly: boolean;
+}
+
+function publicCandidates(candidates: number): CandidateReport {
+  return { candidates, privateOnly: false };
+}
+
 class SilentHostBridge extends TeamWebRtcBridge {
   answeredConnects = 0;
 
-  constructor(readonly remoteCandidateReports: readonly number[]) {
+  constructor(readonly remoteCandidateReports: readonly CandidateReport[]) {
     super();
   }
 
@@ -149,7 +158,8 @@ class SilentHostBridge extends TeamWebRtcBridge {
     Effect.sync(() => {
       queueMicrotask(() => {
         this.emit("signalReady", input.peerId);
-        for (const candidates of this.remoteCandidateReports) this.emit("remoteCandidates", input.peerId, candidates);
+        for (const { candidates, privateOnly } of this.remoteCandidateReports)
+          this.emit("remoteCandidates", input.peerId, candidates, privateOnly);
         this.answeredConnects += 1;
       });
     });
@@ -199,7 +209,7 @@ const cipher = {
 const centralAccount = { createTeamAuthTicket: unused, getEmail: () => "e2e@example.invalid" };
 const root = await mkdtemp(join(tmpdir(), "openbot-remote-connect-timeout-text-"));
 
-async function makeClient(name: string, remoteCandidateReports: readonly number[]) {
+async function makeClient(name: string, remoteCandidateReports: readonly CandidateReport[]) {
   mkdirSync(join(root, name), { recursive: true });
   const hostId = randomUUID();
   const keys = generateKeyPairSync("ed25519", {
@@ -265,7 +275,7 @@ async function makeClient(name: string, remoteCandidateReports: readonly number[
 type Client = Awaited<ReturnType<typeof makeClient>>;
 const clients: Client[] = [];
 
-async function timeoutText(name: string, remoteCandidateReports: readonly number[]) {
+async function timeoutText(name: string, remoteCandidateReports: readonly CandidateReport[]) {
   const client = await makeClient(name, remoteCandidateReports);
   clients.push(client);
   await until(() => (client.bridge.answeredConnects > 0 ? true : null), "the host answer of the first connect");
@@ -275,19 +285,31 @@ async function timeoutText(name: string, remoteCandidateReports: readonly number
 
 try {
   await step("a host that answers with no ICE candidate shows the server answer text", async () => {
-    const issue = await timeoutText("silent-host", [0]);
+    const issue = await timeoutText("silent-host", [publicCandidates(0)]);
     assert.equal(issue, sourceText("error.remote.serverAnswerTimeout"));
     return { issue };
   });
 
   await step("a host that sends candidates but no path opens keeps the firewall text", async () => {
-    const issue = await timeoutText("blocked-path", [4]);
+    const issue = await timeoutText("blocked-path", [publicCandidates(4)]);
     assert.equal(issue, sourceText("error.remote.iceFailed"));
     return { issue };
   });
 
   await step("a trickled candidate after an empty answer keeps the firewall text", async () => {
-    const issue = await timeoutText("late-candidate", [0, 1]);
+    const issue = await timeoutText("late-candidate", [publicCandidates(0), publicCandidates(1)]);
+    assert.equal(issue, sourceText("error.remote.iceFailed"));
+    return { issue };
+  });
+
+  await step("a host that sends only private network candidates shows the private network text", async () => {
+    const issue = await timeoutText("private-network-host", [{ candidates: 3, privateOnly: true }]);
+    assert.equal(issue, sourceText("error.remote.hostPrivateNetwork"));
+    return { issue };
+  });
+
+  await step("a public candidate after private ones keeps the firewall text", async () => {
+    const issue = await timeoutText("private-then-public", [{ candidates: 2, privateOnly: true }, publicCandidates(3)]);
     assert.equal(issue, sourceText("error.remote.iceFailed"));
     return { issue };
   });

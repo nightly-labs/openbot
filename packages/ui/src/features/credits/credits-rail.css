@@ -16,39 +16,15 @@
   }
 }
 
-.credits-rail-card {
-  z-index: var(--openbot-layer-popover);
+.window-rail-card.credits-rail-card {
   display: grid;
-  width: max-content;
+  width: min-content;
   min-width: min(340px, calc(100vw - var(--openbot-space-4)));
+  max-height: min(calc(100dvh - var(--openbot-space-4)), var(--kb-popper-content-available-height, 100dvh));
+  overflow: auto;
   padding: var(--openbot-space-1);
   gap: var(--openbot-space-1);
-  transform-origin: var(--kb-popover-content-transform-origin);
-  animation: ui-menu-in var(--ui-submenu-duration) var(--ui-submenu-ease) both;
-}
-
-.credits-rail-card:not([data-expanded]) {
-  animation: ui-menu-out var(--ui-submenu-duration) var(--ui-submenu-ease) both;
-}
-
-.credits-rail-card:is([data-menu-hold], [data-menu-moving], [data-menu-swap-out]) {
-  overflow: hidden;
-}
-
-.credits-rail-card:is([data-menu-hold], [data-menu-swap-in], [data-menu-swap-out]) {
-  animation: none;
-}
-
-.credits-rail-card[data-menu-handoff] {
-  animation: none;
-  opacity: 0;
-}
-
-.credits-rail-card[data-menu-swap-out] {
-  background: transparent;
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+  box-shadow: 0 0 0 1px var(--ui-menu-edge);
 }
 
 .window-rail-button.credits-rail-chip {
@@ -104,6 +80,18 @@
   text-align: center;
 }
 
+.credits-rail-count:is([data-compact], [data-elsewhere]) {
+  padding-inline: var(--openbot-space-1);
+  font-size: var(--openbot-text-xs);
+}
+
+.credits-rail-count[data-elsewhere] {
+  width: max-content;
+  max-width: calc(var(--openbot-space-6) * 2);
+  font-weight: var(--openbot-weight-medium);
+  white-space: normal;
+}
+
 .credits-rail-chip[data-agents="off"] .credits-rail-star .credit-star {
   fill: var(--openbot-text-muted);
 }
@@ -147,8 +135,6 @@
 }
 
 .credits-rail-move-icon {
-  width: var(--openbot-icon-md);
-  height: var(--openbot-icon-md);
   flex: none;
   color: var(--openbot-text-muted);
 }
@@ -206,6 +192,44 @@
 
 .credits-rail-body {
   display: grid;
+  min-width: 0;
+}
+
+.credit-balances-panel .credit-balances-label {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.credits-rail-wallet {
+  display: flex;
+  align-items: baseline;
+  gap: var(--openbot-space-1-5);
+  contain: inline-size;
+  padding: var(--openbot-space-3) var(--openbot-space-2) 0;
+  overflow-wrap: anywhere;
+  color: var(--openbot-text-secondary);
+  font-size: var(--openbot-text-sm);
+  font-weight: var(--openbot-weight-medium);
+  line-height: var(--openbot-leading-sm);
+}
+
+.credits-rail-wallet > span {
+  flex: none;
+  color: var(--openbot-text-primary);
+}
+
+.credits-rail-wallet > bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.credits-rail-wallet > span:not(:only-child)::after {
+  margin-inline-start: var(--openbot-space-1-5);
+  color: var(--openbot-text-secondary);
+  content: "·";
 }
 
 .credits-rail-head {
@@ -213,6 +237,10 @@
   align-items: center;
   gap: var(--openbot-space-2);
   padding: var(--openbot-space-3) var(--openbot-space-2) 10px;
+}
+
+.credits-rail-wallet + .credits-rail-head {
+  padding-block-start: var(--openbot-space-1);
 }
 
 .credits-rail-welcome {
@@ -267,6 +295,115 @@
   margin-inline: calc(-1 * var(--openbot-space-1));
   padding: var(--openbot-space-1) var(--openbot-space-1) 0;
   border-top: 1px solid var(--openbot-border);
+}
+
+.credit-balances-panel {
+  contain: inline-size;
+  padding-block: var(--openbot-space-1);
+  border-top: 1px solid var(--openbot-border);
+}
+
+.credit-balances-heading {
+  padding: var(--openbot-space-2) var(--openbot-space-2) var(--openbot-space-1);
+  color: var(--openbot-text-secondary);
+  font-size: var(--openbot-text-sm);
+  font-weight: var(--openbot-weight-medium);
+}
+
+.credit-balances-list + .credit-balances-heading {
+  margin-block-start: var(--openbot-space-1);
+  border-top: 1px solid var(--openbot-border);
+}
+
+.credit-balances-list {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-auto-rows: max-content;
+  column-gap: var(--openbot-space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  color: var(--openbot-text-primary);
+  font-size: var(--openbot-text-md);
+  line-height: var(--openbot-leading-md);
+}
+
+.credit-balances-row {
+  --server-plush-logo-size: var(--openbot-space-6);
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: var(--openbot-control-lg);
+  padding-inline: var(--openbot-space-2);
+}
+
+.credit-balances-copy {
+  display: grid;
+  min-width: 0;
+  gap: var(--openbot-space-0-5);
+  overflow-wrap: anywhere;
+}
+
+.credit-balances-role {
+  color: var(--openbot-text-secondary);
+  font-size: var(--openbot-text-xs);
+  line-height: var(--openbot-leading-xs);
+}
+
+.credit-balances-row .credit-amount {
+  justify-self: end;
+  font-size: var(--openbot-text-sm);
+  font-weight: var(--openbot-weight-medium);
+}
+
+.credit-balances-row .ui-button {
+  min-width: calc(2 * var(--openbot-control-xl));
+  font-size: var(--openbot-text-sm);
+}
+
+.credit-balances-panel .credit-balances-all {
+  height: auto;
+  color: var(--openbot-text-secondary);
+  font-size: var(--openbot-text-sm);
+  font-weight: var(--openbot-weight-medium);
+  white-space: normal;
+}
+
+.credit-balances-dialog.ui-dialog-content {
+  display: flex;
+  flex-direction: column;
+  width: min(480px, 100%);
+  max-height: calc(100dvh - var(--openbot-space-8) * 2);
+  gap: var(--openbot-space-3);
+}
+
+.credit-balances-dialog .ui-input {
+  flex-shrink: 0;
+}
+
+.credit-balances-dialog .credit-balances-list {
+  min-height: 0;
+  height: min(72dvh, calc(16 * var(--openbot-control-xl)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-content: start;
+  row-gap: var(--openbot-space-1);
+}
+
+.credit-balances-no-match {
+  grid-column: 1 / -1;
+  padding: var(--openbot-space-2);
+  overflow-wrap: anywhere;
+}
+
+.credit-balances-dialog .credit-balances-row {
+  padding-block: var(--openbot-space-2);
+  border-radius: var(--openbot-radius-md);
+}
+
+.credit-balances-row[data-current] {
+  background: var(--openbot-bg-control);
 }
 
 .credits-rail-glow {
@@ -583,10 +720,15 @@
   background-color: var(--openbot-paper);
 }
 
+:root[data-openbot-ambient-motion-paused] .credits-rail-spin,
+:root[data-openbot-ambient-motion-paused]
+  .credits-rail-buy
+  :is(.credits-rail-glow-haze, .credits-rail-glow-ring)::before {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .credits-rail-star,
-  .credits-rail-card,
-  .credits-rail-card:not([data-expanded]),
   .credits-rail-glow-haze,
   .credits-rail-buy :is(.credits-rail-glow-haze, .credits-rail-glow-ring)::before,
   .credits-rail-spin {

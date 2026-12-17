@@ -2,6 +2,7 @@ import { connect, type Socket } from "node:net";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
 import { CuaDriverFailure } from "./cua-driver-effects";
+import { type ElementFrame, type ElementSnapshot, elementFrameIn, elementReadArgs } from "./cua-driver-element-cursor";
 
 const REQUEST_TIMEOUT_MS = 2_000;
 const MAX_RESPONSE_BYTES = 4_194_304;
@@ -9,7 +10,7 @@ const SESSION_ID = "openbot-highlight";
 export const HIGHLIGHT_OWNER_SHORT_ID = SESSION_ID.slice(-8);
 
 interface DaemonReadRequest {
-  method: "call" | "sessions_list" | "session_end";
+  method: "call" | "list" | "sessions_list" | "session_end";
   name?: string;
   args?: DynamicRecord;
   session_id?: string;
@@ -17,18 +18,50 @@ interface DaemonReadRequest {
 }
 
 interface PendingRequest {
-  resolve: (result: unknown) => void;
+  resolve: (answer: DynamicRecord) => void;
   reject: (error: Error) => void;
+}
+
+export type CuaDriverAnswer = { ok: true; result: unknown } | { ok: false; error: string };
+
+export interface CuaDriverDaemonLimits {
+  timeoutMs: number;
+  maxResponseBytes: number;
+}
+
+function refusal(answer: DynamicRecord): string {
+  return typeof answer.error === "string" ? answer.error : "the request was refused";
 }
 
 export class CuaDriverDaemonClient {
   readonly #socketPath: () => string | null;
+  readonly #sessionId: string;
+  readonly #limits: CuaDriverDaemonLimits;
   #socket: Socket | null = null;
   #pending: PendingRequest[] = [];
   #buffer = "";
 
-  constructor(socketPath: () => string | null) {
+  constructor(
+    socketPath: () => string | null,
+    sessionId = SESSION_ID,
+    limits: CuaDriverDaemonLimits = { timeoutMs: REQUEST_TIMEOUT_MS, maxResponseBytes: MAX_RESPONSE_BYTES },
+  ) {
     this.#socketPath = socketPath;
+    this.#sessionId = sessionId;
+    this.#limits = limits;
+  }
+
+  call(name: string, args: DynamicRecord): Effect.Effect<CuaDriverAnswer, CuaDriverFailure> {
+    return this.#exchange({ method: "call", name, args, session_id: this.#sessionId, client_kind: "cli" }).pipe(
+      Effect.map(
+        (answer): CuaDriverAnswer =>
+          answer.ok === true ? { ok: true, result: answer.result } : { ok: false, error: refusal(answer) },
+      ),
+    );
+  }
+
+  listTools(): Effect.Effect<unknown, CuaDriverFailure> {
+    return this.#request({ method: "list", client_kind: "cli" });
   }
 
   listWindows(): Effect.Effect<unknown, CuaDriverFailure> {
@@ -36,9 +69,19 @@ export class CuaDriverDaemonClient {
       method: "call",
       name: "list_windows",
       args: { on_screen_only: true },
-      session_id: SESSION_ID,
+      session_id: this.#sessionId,
       client_kind: "cli",
     }).pipe(Effect.map((result) => (isDynamicRecord(result) ? result.structuredContent : null)));
+  }
+
+  elementFrame(snapshot: ElementSnapshot, row: number): Effect.Effect<ElementFrame | null, CuaDriverFailure> {
+    return this.#request({
+      method: "call",
+      name: "get_window_state",
+      args: elementReadArgs(snapshot),
+      session_id: this.#sessionId,
+      client_kind: "cli",
+    }).pipe(Effect.map((result) => elementFrameIn(result, row)));
   }
 
   sessions(): Effect.Effect<unknown, CuaDriverFailure> {
@@ -48,7 +91,7 @@ export class CuaDriverDaemonClient {
   close(): Effect.Effect<void, CuaDriverFailure> {
     return Effect.gen({ self: this }, function* () {
       if (this.#socket)
-        yield* this.#request({ method: "session_end", session_id: SESSION_ID, client_kind: "cli" }).pipe(
+        yield* this.#request({ method: "session_end", session_id: this.#sessionId, client_kind: "cli" }).pipe(
           Effect.catch(() => Effect.void),
         );
     }).pipe(
@@ -57,8 +100,20 @@ export class CuaDriverDaemonClient {
   }
 
   #request = Effect.fn("CuaDriverDaemon.request")(function* (this: CuaDriverDaemonClient, payload: DaemonReadRequest) {
+    const answer = yield* this.#exchange(payload);
+    if (answer.ok !== true)
+      return yield* new CuaDriverFailure({
+        cause: new Error(`The Computer Use driver refused a read: ${refusal(answer)}`),
+      });
+    return answer.result;
+  });
+
+  #exchange = Effect.fn("CuaDriverDaemon.exchange")(function* (
+    this: CuaDriverDaemonClient,
+    payload: DaemonReadRequest,
+  ) {
     const socket = yield* this.#connection();
-    return yield* Effect.callback<unknown, CuaDriverFailure>((resume) => {
+    return yield* Effect.callback<DynamicRecord, CuaDriverFailure>((resume) => {
       const pending: PendingRequest = {
         resolve: (result) => resume(Effect.succeed(result)),
         reject: (cause) => resume(Effect.fail(new CuaDriverFailure({ cause }))),
@@ -74,7 +129,7 @@ export class CuaDriverDaemonClient {
       });
     }).pipe(
       Effect.timeoutOrElse({
-        duration: REQUEST_TIMEOUT_MS,
+        duration: this.#limits.timeoutMs,
         orElse: () =>
           Effect.fail(new CuaDriverFailure({ cause: new Error("The Computer Use driver did not answer in time.") })),
       }),
@@ -120,7 +175,7 @@ export class CuaDriverDaemonClient {
       this.#answer(line);
       newline = this.#buffer.indexOf("\n");
     }
-    if (this.#buffer.length > MAX_RESPONSE_BYTES) {
+    if (this.#buffer.length > this.#limits.maxResponseBytes) {
       this.#drop(new Error("The Computer Use driver answered with more than this connection reads."));
     }
   }
@@ -135,13 +190,11 @@ export class CuaDriverDaemonClient {
       pending.reject(new Error("The Computer Use driver answered with no JSON."));
       return;
     }
-    if (!isDynamicRecord(parsed) || parsed.ok !== true) {
-      const message =
-        isDynamicRecord(parsed) && typeof parsed.error === "string" ? parsed.error : "the request was refused";
-      pending.reject(new Error(`The Computer Use driver refused a read: ${message}`));
+    if (!isDynamicRecord(parsed)) {
+      pending.reject(new Error("The Computer Use driver answered with no JSON."));
       return;
     }
-    pending.resolve(parsed.result);
+    pending.resolve(parsed);
   }
 
   #drop(error: Error): void {

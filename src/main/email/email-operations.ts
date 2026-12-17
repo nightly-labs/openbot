@@ -15,6 +15,11 @@ import type {
   EmailEnhanceResult,
   EmailListInput,
   EmailListPage,
+  EmailLocateInput,
+  EmailLocateResult,
+  EmailMessageLinkInput,
+  EmailMessageLinkResult,
+  EmailMessageRef,
   EmailOverview,
   EmailPictureData,
   EmailPictureResult,
@@ -42,6 +47,7 @@ import { EMAIL_ERROR_CODES } from "@openbot/contracts/ipc";
 import { type Effect, Schema } from "effect";
 import type { SecretStorageCipher } from "../secret-storage-cipher";
 import type { DictationGenerator } from "./email-dictation";
+import type { EmailArrival } from "./email-watcher";
 
 export class EmailError extends Schema.TaggedError<EmailError>()("EmailError", {
   code: Schema.Literals(EMAIL_ERROR_CODES),
@@ -52,6 +58,7 @@ export interface EmailOperations {
   settings(): Effect.Effect<EmailSettings, EmailError>;
   setSettings(input: EmailSettings): Effect.Effect<EmailSettings, EmailError>;
   overview(): Effect.Effect<EmailOverview, EmailError>;
+  defaultAccountId(): string | null;
   detect(input: EmailDetectInput): Effect.Effect<EmailDetectResult, EmailError>;
   addAccount(input: EmailAccountInput): Effect.Effect<EmailAccountResult, EmailError>;
   updateAccount(patch: EmailAccountPatch): Effect.Effect<EmailAccountResult, EmailError>;
@@ -75,6 +82,8 @@ export interface EmailOperations {
   picture(ref: EmailTemplateRef): Effect.Effect<EmailPictureData, EmailError>;
   suggest(input: EmailSuggestInput): Effect.Effect<EmailSuggestResult, EmailError>;
   attachment(input: EmailAttachmentInput): Effect.Effect<EmailFile, EmailError>;
+  messageLink(input: EmailMessageLinkInput): Effect.Effect<EmailMessageLinkResult, EmailError>;
+  locate(input: EmailLocateInput): Effect.Effect<EmailLocateResult, EmailError>;
 }
 
 export interface EmailFile {
@@ -103,9 +112,35 @@ export interface EmailServiceOptions {
   onSyncChanged: (accounts: EmailSyncStatus[]) => void;
   generateText: DictationGenerator;
   drafts: EmailDraftFiles;
+  agentIds?: () => readonly string[];
+}
+
+export interface EmailArrivalListener {
+  wants(accountId: string): boolean;
+  arrived(arrivals: readonly EmailArrival[]): void;
+}
+
+interface EmailArrivalMail {
+  ref: EmailMessageRef;
+  text: string;
+  truncated: boolean;
+}
+
+export interface EmailWorkflowSend {
+  accountId: string;
+  reply: { ref: EmailMessageRef; subject: string; from: string } | null;
+  to: string[];
+  subject: string;
+  text: string;
+  draft: boolean;
 }
 
 export interface EmailService extends EmailOperations {
+  setArrivalListener(listener: EmailArrivalListener | null): void;
+  readArrival(arrival: EmailArrival): Effect.Effect<EmailArrivalMail | null, EmailError>;
+  sendFromWorkflow(input: EmailWorkflowSend): Effect.Effect<EmailSendResult, EmailError>;
+  sendsWithoutAsking(agentId: string): Effect.Effect<boolean, EmailError>;
+  setSendsWithoutAsking(agentId: string, allowed: boolean): Effect.Effect<void, EmailError>;
   start(): void;
   dispose(): Promise<void>;
 }

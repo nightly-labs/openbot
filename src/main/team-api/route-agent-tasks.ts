@@ -1,8 +1,10 @@
+import { FEEDBACK_CHECK_CAPABILITY } from "@openbot/contracts/feedback";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   AGENT_TASK_LIMIT_MAX,
   type AgentTask,
   type AgentTasksSnapshot,
+  canAdministerServer,
   type TeamMemberSummary,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isString } from "@openbot/contracts/runtime-values";
@@ -68,7 +70,17 @@ export async function routeAgentTasks(
   const taskId = stringField(body, "taskId");
   switch (url.pathname) {
     case AGENT_TASKS_ROUTES.read:
-      return json(200, conversationSnapshotForCapabilities(tasks.readTask(agentId, taskId), capabilities));
+      return json(
+        200,
+        conversationSnapshotForCapabilities(
+          tasks.readTask(
+            agentId,
+            taskId,
+            capabilities.has(FEEDBACK_CHECK_CAPABILITY) && url.searchParams.get("chat") === "1" ? "chat" : "background",
+          ),
+          capabilities,
+        ),
+      );
     case AGENT_TASKS_ROUTES.send:
       return json(
         202,
@@ -86,6 +98,7 @@ export async function routeAgentTasks(
               memberSender(member),
               undefined,
               context.fromChrome,
+              canAdministerServer(member.role),
             ),
           ),
         ),

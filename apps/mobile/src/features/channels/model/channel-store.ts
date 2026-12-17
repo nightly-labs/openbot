@@ -3,6 +3,7 @@ import {
   CHANNEL_CHATS_CAPABILITY,
   CHANNEL_DELETE_CAPABILITY,
   CHANNEL_TASK_CANCEL_CAPABILITY,
+  CHANNEL_TASK_RETRY_CAPABILITY,
   type Channel,
   type ChannelCommand,
   type ChannelPage,
@@ -15,6 +16,7 @@ import {
   decodeChannelPage,
   decodeChannelRoutines,
   decodeChannelSummaries,
+  earlierChannelMessages,
   isAttachmentSummary,
   mergeChannelTasks,
   type RespondToPromptInput,
@@ -48,6 +50,7 @@ import {
 } from "@openbot/team-client/routines-once";
 import type { SyncCollection } from "@openbot/team-client/sync-client";
 import { replaceEqualDeep } from "@tanstack/react-query";
+import { perfMarks } from "@/features/screen-metrics/perf-marks";
 import { answeredPromptResolution } from "../../chat/model/question-prompt";
 import { saveChannelImage, savedChannelImage } from "../../workspace/model/agent-avatar-cache";
 import { type ChannelLogs, createChannelLogs } from "../../workspace/sync/message-logs";
@@ -68,6 +71,7 @@ export interface ChannelState {
   supported: boolean;
   canDelete: boolean;
   canCancelTasks: boolean;
+  canRetryTasks: boolean;
   canSetPicture: boolean;
   canUseContextActions: boolean;
   canUseOnceRoutines: boolean;
@@ -81,6 +85,7 @@ const FLAG_KEYS: readonly (keyof ChannelFlags)[] = [
   "supported",
   "canDelete",
   "canCancelTasks",
+  "canRetryTasks",
   "canSetPicture",
   "canUseContextActions",
   "canUseOnceRoutines",
@@ -104,6 +109,7 @@ const EMPTY: ChannelState = {
   supported: false,
   canDelete: false,
   canCancelTasks: false,
+  canRetryTasks: false,
   canSetPicture: false,
   canUseContextActions: false,
   canUseOnceRoutines: false,
@@ -225,6 +231,15 @@ export class MobileChannelStore {
       entry.listeners.delete(listener);
     };
   }
+  subscribeCachedChannels(serverId: string, persist: (serverId: string) => void) {
+    let previous = this.peek(serverId);
+    return this.subscribe(serverId, () => {
+      const next = this.peek(serverId);
+      if (next?.listed && (!previous?.listed || next.channels !== previous.channels || next.pages !== previous.pages))
+        persist(serverId);
+      previous = next;
+    });
+  }
   channelView(serverId: string, channelId: string): ChannelView {
     const entry = this.entry(serverId);
     const { channels, pages, ...flags } = entry.state;
@@ -251,6 +266,7 @@ export class MobileChannelStore {
       supported,
       canDelete: capabilities.includes(CHANNEL_DELETE_CAPABILITY),
       canCancelTasks: capabilities.includes(CHANNEL_TASK_CANCEL_CAPABILITY),
+      canRetryTasks: capabilities.includes(CHANNEL_TASK_RETRY_CAPABILITY),
       canSetPicture: capabilities.includes(CHANNEL_PICTURE_CAPABILITY),
       canUseContextActions: capabilities.includes(CHAT_HISTORY_CAPABILITY),
       canUseOnceRoutines: capabilities.includes(ROUTINES_ONCE_CAPABILITY),
@@ -266,6 +282,7 @@ export class MobileChannelStore {
       supported: true,
       canDelete: capabilities.includes(CHANNEL_DELETE_CAPABILITY),
       canCancelTasks: capabilities.includes(CHANNEL_TASK_CANCEL_CAPABILITY),
+      canRetryTasks: capabilities.includes(CHANNEL_TASK_RETRY_CAPABILITY),
       canSetPicture: capabilities.includes(CHANNEL_PICTURE_CAPABILITY),
       canUseContextActions: capabilities.includes(CHAT_HISTORY_CAPABILITY),
       canUseOnceRoutines: capabilities.includes(ROUTINES_ONCE_CAPABILITY),
@@ -276,7 +293,7 @@ export class MobileChannelStore {
   }
   restorePages(serverId: string, pages: ChannelPage[], warmedIds?: ReadonlySet<string>) {
     const entry = this.entries.get(serverId);
-    if (!entry || entry.state.listed || !entry.state.channels.length || !pages.length) return;
+    if (!entry?.state.channels.length || !pages.length) return;
     const ids = new Set(entry.state.channels.map((channel) => channel.id));
     const next = new Map(entry.state.pages);
     for (const page of pages) {
@@ -293,11 +310,7 @@ export class MobileChannelStore {
     if (!state?.supported || (!state.listed && !state.channels.length)) return null;
     return {
       channels: state.channels,
-      pages: [...state.pages.values()].map((page) => {
-        if (page.messages.length <= 50) return page;
-        const messages = page.messages.slice(-50);
-        return { ...page, messages, olderCursor: messages[0]?.sequence ?? page.olderCursor };
-      }),
+      pages: [...state.pages.values()].map(recentChannelPage),
     };
   }
   remove(serverId: string) {
@@ -334,14 +347,10 @@ export class MobileChannelStore {
         entry.views.delete(channelId);
         entry.logReleases.get(channelId)?.();
         entry.logReleases.delete(channelId);
-        if ((entry.state.pages.get(channelId)?.messages.length ?? 0) > 50) {
-          const pages = new Map(entry.state.pages);
-          const current = entry.state.pages.get(channelId);
-          if (current) {
-            const messages = current.messages.slice(-50);
-            pages.set(channelId, { ...current, messages, olderCursor: messages[0]?.sequence ?? current.olderCursor });
-          }
-          this.publish(entry, { pages });
+        const current = entry.state.pages.get(channelId);
+        if (current) {
+          const recent = recentChannelPage(current);
+          if (recent !== current) this.publish(entry, { pages: new Map(entry.state.pages).set(channelId, recent) });
         }
       }
     };
@@ -410,6 +419,9 @@ export class MobileChannelStore {
     this.publish(entry, { pages: nextPages });
     return true;
   }
+  hasObserved(serverId: string): boolean {
+    return (this.entries.get(serverId)?.observed.size ?? 0) > 0;
+  }
   warmedChannelIds(serverId: string): ReadonlySet<string> {
     return this.entries.get(serverId)?.warmed ?? EMPTY_WARMED_CHANNELS;
   }
@@ -473,6 +485,7 @@ export class MobileChannelStore {
             const closed = current ? closedChannelTaskSequences(page.tasks, current.tasks, held) : [];
             if (closed.length) void this.readClosedTasks(serverId, entry, id, closed).catch(() => undefined);
             this.finishHistory(entry, id, true);
+            perfMarks.fresh("channel", id);
           };
           const results = await Promise.allSettled([
             ...(readList ? [list()] : []),
@@ -502,9 +515,9 @@ export class MobileChannelStore {
   }
   private async listChannels(serverId: string, entry: Entry): Promise<ChannelSummary[]> {
     const binding = entry.channelsSync;
-    if (binding?.current()?.status() === "synced") await this.sync?.settle(serverId);
+    const settled = binding?.current()?.status() === "synced" && (await this.sync?.settle(serverId, "channels"));
     const synced = binding?.current();
-    if (synced?.status() === "synced") return [...synced.values()];
+    if (settled && synced?.status() === "synced") return [...synced.values()];
     const channels = await this.request("GET", CHANNEL_ROUTES.list, decodeChannelSummaries, undefined, serverId);
     return channels.sort(CHANNELS_SYNC_COLLECTION.compare);
   }
@@ -588,6 +601,8 @@ export class MobileChannelStore {
       messages: merged,
       tasks: mergeChannelTasks(latest.tasks, page.tasks, merged),
       olderCursor: page.olderCursor,
+      olderCount: page.olderCount,
+      oldestAt: page.oldestAt,
     });
     this.publish(entry, { pages });
   }
@@ -675,7 +690,12 @@ export class MobileChannelStore {
     if (options?.waitForRefresh && command.type === "send") await this.refreshHistory(serverId, result.id);
     else if (
       options?.waitForRefresh &&
-      (command.type === "resume" || command.type === "reassign" || command.type === "cancel")
+      (command.type === "stop" ||
+        command.type === "resume" ||
+        command.type === "reassign" ||
+        command.type === "cancel" ||
+        command.type === "retry-now" ||
+        command.type === "pause-retry")
     )
       await this.refreshHistory(serverId, result.id, sourceText("error.remote.taskHistoryRefreshFailed"));
     else {
@@ -973,12 +993,30 @@ function closedTask(task: ChannelTask): boolean {
   return task.state === "completed" || task.state === "cancelled";
 }
 
+function recentChannelPage(page: ChannelPage): ChannelPage {
+  const limit = 50;
+  if (page.messages.length <= limit) return page;
+  const messages = page.messages.slice(-limit);
+  return {
+    ...page,
+    messages,
+    olderCursor: messages[0]?.sequence ?? page.olderCursor,
+    olderCount: page.olderCount === undefined ? undefined : page.olderCount + page.messages.length - limit,
+  };
+}
+
 function mergeLatestChannelPage(current: ChannelPage | undefined, page: ChannelPage): ChannelPage {
   if (!current) return page;
-  const first = page.messages[0]?.sequence ?? 0;
-  const older = current.messages.filter((message) => message.sequence < first);
-  if (!older.length || (older.at(-1)?.sequence ?? 0) + 1 < first) return replaceEqualDeep(current, page);
+  const older = earlierChannelMessages(current, page);
+  if (!older.length) return replaceEqualDeep(current, page);
   const messages = [...older, ...page.messages];
   const tasks = mergeChannelTasks(page.tasks, current.tasks, older);
-  return replaceEqualDeep(current, { ...page, messages, tasks, olderCursor: current.olderCursor });
+  return replaceEqualDeep(current, {
+    ...page,
+    messages,
+    tasks,
+    olderCursor: current.olderCursor,
+    olderCount: current.olderCount,
+    oldestAt: current.oldestAt,
+  });
 }

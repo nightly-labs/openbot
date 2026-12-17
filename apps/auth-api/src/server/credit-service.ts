@@ -38,7 +38,12 @@ import { creditActivity } from "./credit-activity";
 import { CreditAudit, creditAuditCode } from "./credit-audit";
 import { type CreditCodeAttempt, redeemCreditCode } from "./credit-codes";
 import { CreditGrants, consumeGrantsSql, creditExpiring, expiringGrantsSql, moveGrantsSql } from "./credit-grants";
-import { availableTenthsSql, overdueGrantTenthsSql, paidTenthsSql } from "./credit-spending";
+import {
+  availableTenthsSql,
+  overdueGrantTenthsSql,
+  PERSONAL_CREDIT_SERVER_SQL,
+  paidTenthsSql,
+} from "./credit-spending";
 import { replicaD1 } from "./observed-d1";
 import { type ServerWalletCache, serverWalletKey } from "./server-wallet-cache";
 import {
@@ -72,6 +77,7 @@ type CreditReturnTarget = "desktop" | "web";
 
 export interface CreditServiceOptions {
   database: D1Database;
+  hosts?: D1Database;
   billing: D1Database;
   billingReads?: D1Database | null;
   walletCopy?: BillingWalletCopy | null;
@@ -96,6 +102,7 @@ interface ServerRow {
   server_id: string;
   name: string;
   role: string;
+  personal_credits: number;
 }
 
 interface ServerBalanceRow {
@@ -186,7 +193,8 @@ function serverWalletsStatement(database: D1Database, userId: string) {
   return database
     .prepare(
       `SELECT h.host_id AS server_id, h.name AS name,
-              CASE WHEN h.owner_user_id = ?1 THEN 'owner' ELSE m.role END AS role
+              CASE WHEN h.owner_user_id = ?1 THEN 'owner' ELSE m.role END AS role,
+              CASE WHEN h.owner_user_id = ?1 AND ${PERSONAL_CREDIT_SERVER_SQL} THEN 1 ELSE 0 END AS personal_credits
          FROM remote_hosts h
          JOIN remote_memberships m ON m.host_id = h.host_id AND m.user_id = ?1 AND m.status = 'active'
         ORDER BY h.owner_user_id = ?1 DESC, h.name COLLATE NOCASE, h.host_id`,
@@ -207,6 +215,7 @@ function serverBalancesStatement(billing: D1Database, serverIds: readonly string
 
 export class CreditService {
   readonly #database: D1Database;
+  readonly #hosts: D1Database;
   readonly #billing: D1Database;
   readonly #billingReads: D1Database | null;
   readonly #walletCopy: BillingWalletCopy | null;
@@ -222,6 +231,7 @@ export class CreditService {
 
   constructor(options: CreditServiceOptions) {
     this.#database = options.database;
+    this.#hosts = options.hosts ?? options.database;
     this.#billing = options.billing;
     this.#billingReads = options.billingReads ?? null;
     this.#walletCopy = options.walletCopy ?? null;
@@ -298,6 +308,7 @@ export class CreditService {
         role: row.role,
         balance: creditsFromTenths(walletTenths),
       };
+      if (hosts.length === 1 && row.personal_credits === 1) wallet.personalCredits = true;
       const expiring = creditExpiring(balance, walletTenths);
       if (expiring) wallet.expiring = expiring;
       return [wallet];
@@ -531,7 +542,7 @@ export class CreditService {
         ...(attempt.multiUse === undefined ? {} : { multiUse: attempt.multiUse }),
       });
     };
-    const redeemed = yield* redeemCreditCode(this.#database, this.#billing, this.#now(), {
+    const redeemed = yield* redeemCreditCode({ main: this.#database, hosts: this.#hosts }, this.#billing, this.#now(), {
       userId,
       sourceIp,
       request,
@@ -650,18 +661,27 @@ export class CreditService {
         : null;
     const currency = session.currency?.toLowerCase() ?? "eur";
     const now = this.#now();
-    const account = yield* billingCall(() =>
-      this.#database
-        .prepare(
-          `SELECT EXISTS (SELECT 1 FROM users WHERE id = ?1) AS known,
-                  EXISTS (SELECT 1 FROM remote_memberships WHERE host_id = ?2 AND status = 'active') AS live,
-                  (SELECT email FROM users WHERE id = ?1) AS email`,
-        )
-        .bind(target.userId, target.serverId)
-        .first<FulfilAccountRow>(),
+    const [account, server] = yield* Effect.all(
+      [
+        billingCall(() =>
+          this.#database
+            .prepare(
+              "SELECT EXISTS (SELECT 1 FROM users WHERE id = ?1) AS known, (SELECT email FROM users WHERE id = ?1) AS email",
+            )
+            .bind(target.userId)
+            .first<Omit<FulfilAccountRow, "live">>(),
+        ),
+        billingCall(() =>
+          this.#hosts
+            .prepare("SELECT EXISTS (SELECT 1 FROM remote_memberships WHERE host_id = ? AND status = 'active') AS live")
+            .bind(target.serverId)
+            .first<Pick<FulfilAccountRow, "live">>(),
+        ),
+      ],
+      { concurrency: "unbounded" },
     );
     const known = account?.known === 1 ? 1 : 0;
-    const live = account?.live === 1 ? 1 : 0;
+    const live = server?.live === 1 ? 1 : 0;
     const [, credited] = yield* billingCall(() =>
       this.#billing.batch([
         this.#billing

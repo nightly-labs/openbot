@@ -9,7 +9,7 @@ import { expiringGrantsSql, welcomeGrantId, welcomeTenthsSql } from "./credit-gr
 import { availableTenthsSql } from "./credit-spending";
 import { primaryD1 } from "./observed-d1";
 import { locationTruthAnswerCache } from "./truth-answer-cache";
-import { sendTruthCounts, TRUTH_COUNTER_SINK_FLUSH_MS, truthCounterSink } from "./truth-counters";
+import { sendTruthCounts, TRUTH_COUNTER_SEND_MS, truthCounterSink } from "./truth-counters";
 import type { WorkerBindings } from "./types";
 
 type BillingObjectMode = "off" | "compare" | "read";
@@ -39,12 +39,13 @@ export interface BillingWalletCopy {
 type Schedule = (work: Effect.Effect<void>) => void;
 type CopyFailure = "object" | "truth" | "timeout";
 
-const BILLING_COPY_MAX_AGE_MS = 120_000;
+const BILLING_COPY_MAX_AGE_MS = 600_000;
 const BILLING_COPY_ANSWER_MAX_AGE_MS = 60_000;
 const DEFAULT_COMPARE_SAMPLE = 10;
 const READ_CALL_LIMIT = "1 second";
 const SYNC_CALL_LIMIT = "2 seconds";
 const STALE_CALL_LIMIT = "1 second";
+const RACE_RECHECK = "4 seconds";
 const FALLBACK_WINDOW_MS = 60_000;
 const FALLBACK_BUDGET = 600;
 const CHANGE_MEMO_LIMIT = 10_000;
@@ -131,7 +132,7 @@ function objectCall<A>(operation: () => Promise<A>, limit: Duration.Input): Effe
 }
 
 function countFlushMs(bindings: BillingCopyBindings) {
-  return truthCounterSink(bindings) ? TRUTH_COUNTER_SINK_FLUSH_MS : COUNT_FLUSH_MS;
+  return truthCounterSink(bindings) ? TRUTH_COUNTER_SEND_MS : COUNT_FLUSH_MS;
 }
 
 function countNow(bindings: BillingCopyBindings, now: number, kinds: readonly string[]): Effect.Effect<void> {
@@ -180,6 +181,87 @@ function differentFields(copy: BillingWallet, truth: BillingWallet): string[] {
   return WALLET_FIELDS.filter((field) => copy[field] !== truth[field]);
 }
 
+const COPY_AGE_BUCKETS = [
+  [5_000, "under_5s"],
+  [30_000, "under_30s"],
+  [60_000, "under_60s"],
+] as const;
+
+function copyAgeBucket(ageMs: number) {
+  return COPY_AGE_BUCKETS.find(([limit]) => ageMs < limit)?.[1] ?? "over_60s";
+}
+
+function truthExpiry(copy: number | null, truth: number | null) {
+  if (copy === truth) return "equal";
+  if (copy === null) return "appeared";
+  if (truth === null) return "gone";
+  return truth < copy ? "earlier" : "later";
+}
+
+function differenceShape(copy: BillingWallet, truth: BillingWallet, ageMs: number): string[] {
+  const balance =
+    truth.balance_tenths > copy.balance_tenths
+      ? "higher"
+      : truth.balance_tenths < copy.balance_tenths
+        ? "lower"
+        : "equal";
+  return [
+    `billing.diff.truth_balance.${balance}`,
+    `billing.diff.truth_expiry.${truthExpiry(copy.expiring_at, truth.expiring_at)}`,
+    `billing.diff.copy_age.${copyAgeBucket(ageMs)}`,
+  ];
+}
+
+const LEDGER_KINDS = ["grant", "purchase", "transfer", "spend", "expiry"] as const;
+const GRANT_SOURCES = ["license", "code"] as const;
+
+const DIFFERENCE_FACTS_SQL = `SELECT
+    (SELECT kind FROM credit_ledger
+      WHERE user_id = ?1 AND created_at > ?2 ORDER BY created_at DESC LIMIT 1) AS ledger_kind,
+    g.source AS grant_source, g.created_at AS grant_created_at,
+    EXISTS (SELECT 1 FROM credit_grants WHERE grant_id = g.source) AS grant_moved
+  FROM (SELECT 1) LEFT JOIN credit_grants g
+    ON g.grant_id = (SELECT grant_id FROM credit_grants
+      WHERE user_id = ?1 AND status = 'active' AND scope = 'all' AND remaining_tenths > 0 AND expires_at = ?3
+      ORDER BY created_at DESC LIMIT 1)`;
+
+type DifferenceFactsRow = {
+  ledger_kind: string | null;
+  grant_source: string | null;
+  grant_created_at: number | null;
+  grant_moved: number | null;
+};
+
+function knownKind<const Kinds extends readonly string[]>(kinds: Kinds, value: string): Kinds[number] | "other" {
+  return kinds.find((kind) => kind === value) ?? "other";
+}
+
+function differenceFacts(row: DifferenceFactsRow, copyReadAt: number): string[] {
+  const ledger = row.ledger_kind === null ? "none" : knownKind(LEDGER_KINDS, row.ledger_kind);
+  const facts = [`billing.diff.ledger_after_copy.${ledger}`];
+  if (row.grant_source === null || row.grant_created_at === null) return [...facts, "billing.diff.grant.none"];
+  const source = row.grant_moved === 1 ? "moved" : knownKind(GRANT_SOURCES, row.grant_source.split(":")[0] ?? "");
+  const made = row.grant_created_at > copyReadAt ? "after_copy" : "before_copy";
+  return [...facts, `billing.diff.grant.${source}`, `billing.diff.grant_made.${made}`];
+}
+
+function readDifferenceFacts(
+  bindings: BillingCopyBindings,
+  userId: string,
+  copyReadAt: number,
+  truth: BillingWallet,
+): Effect.Effect<string[]> {
+  return Effect.tryPromise(() =>
+    truthDatabase(bindings)
+      .prepare(DIFFERENCE_FACTS_SQL)
+      .bind(userId, copyReadAt, truth.expiring_at)
+      .first<DifferenceFactsRow>(),
+  ).pipe(
+    Effect.map((row) => (row ? differenceFacts(row, copyReadAt) : ["billing.diff.facts_failed"])),
+    Effect.orElseSucceed(() => ["billing.diff.facts_failed"]),
+  );
+}
+
 const syncCopy = Effect.fn("BillingCopy.sync")(function* (
   bindings: BillingCopyBindings,
   namespace: DurableObjectNamespace<AccountLive>,
@@ -196,12 +278,6 @@ const walletChanged = Effect.fn("BillingCopy.walletChanged")(function* (
   userId: string,
   changedAt: number,
 ) {
-  const synced = yield* readTruth(bindings, userId).pipe(
-    Effect.flatMap((snapshot) => syncCopy(bindings, namespace, userId, snapshot)),
-    Effect.as(true),
-    Effect.orElseSucceed(() => false),
-  );
-  if (synced) return;
   const marked = yield* objectCall(
     () => copyObject(namespace, userId).billingCopyStale(changedAt),
     STALE_CALL_LIMIT,
@@ -209,8 +285,11 @@ const walletChanged = Effect.fn("BillingCopy.walletChanged")(function* (
     Effect.as(true),
     Effect.orElseSucceed(() => false),
   );
-  if (marked) yield* countLater(bindings, Date.now(), "billing.sync.marked_stale");
-  else yield* countNow(bindings, Date.now(), ["billing.stale.failed"]);
+  if (!marked) yield* countNow(bindings, Date.now(), ["billing.stale.failed"]);
+  yield* readTruth(bindings, userId).pipe(
+    Effect.flatMap((snapshot) => syncCopy(bindings, namespace, userId, snapshot)),
+    Effect.ignore,
+  );
 });
 
 function knownBindings(getBindings: () => BillingCopyBindings): BillingCopyBindings | null {
@@ -242,6 +321,11 @@ export function installBillingCopyNotice(
   });
 }
 
+function laterWrite(again: BillingCopyRead, readAt: number): boolean {
+  if (again.state === "stale" || again.state === "changed") return true;
+  return again.state === "valid" && again.readAt !== null && again.readAt > readAt;
+}
+
 const compareCopy = Effect.fn("BillingCopy.compare")(function* (
   bindings: BillingCopyBindings,
   namespace: DurableObjectNamespace<AccountLive>,
@@ -268,7 +352,31 @@ const compareCopy = Effect.fn("BillingCopy.compare")(function* (
   if (answer.readAt > truth.value.readAt) return yield* countLater(bindings, now, "billing.compare.newer");
   const fields = differentFields(answer.wallet, truth.value.wallet);
   if (fields.length === 0) return yield* countLater(bindings, now, "billing.compare.same");
-  yield* countNow(bindings, now, ["billing.compare.different", ...fields.map((field) => `billing.diff.${field}`)]);
+  yield* Effect.sleep(RACE_RECHECK);
+  const recheckAt = Date.now();
+  const again = yield* objectCall(
+    () =>
+      copyObject(namespace, userId).billingCopyRead({
+        now: recheckAt,
+        maxAgeMs: BILLING_COPY_MAX_AGE_MS,
+        changedAt: changes.get(userId) ?? null,
+      }),
+    READ_CALL_LIMIT,
+  ).pipe(Effect.option);
+  if (Option.isNone(again)) {
+    yield* countNow(bindings, now, ["billing.compare.unchecked"]);
+    return yield* syncCopy(bindings, namespace, userId, truth.value).pipe(Effect.ignore);
+  }
+  if (laterWrite(again.value, answer.readAt)) {
+    return yield* countLater(bindings, recheckAt, "billing.compare.different.race");
+  }
+  const facts = yield* readDifferenceFacts(bindings, userId, answer.readAt, truth.value.wallet);
+  yield* countNow(bindings, now, [
+    "billing.compare.different",
+    ...fields.map((field) => `billing.diff.${field}`),
+    ...differenceShape(answer.wallet, truth.value.wallet, now - answer.readAt),
+    ...facts,
+  ]);
   yield* syncCopy(bindings, namespace, userId, truth.value).pipe(Effect.ignore);
 });
 

@@ -17,6 +17,7 @@ export const messages = {
   "error.email.server": "El servidor de correo rechazó la solicitud. Vuelve a intentarlo más tarde.",
   "error.email.keywords": "Este servidor de correo no puede guardar etiquetas en los mensajes.",
   "error.email.duplicate": "Esto ya existe.",
+  "error.email.limit": "Este servidor tiene el número máximo de buzones. Elimina uno antes de añadir otro.",
   "error.email.missing": "Esto ya no existe. Vuelve a cargar el correo.",
   "error.email.tooLarge": "Los archivos son demasiado grandes. Envía menos archivos o archivos más pequeños.",
   "error.email.filesGone": "Los archivos adjuntos ya no están en el servidor. Quítalos y adjúntalos de nuevo.",

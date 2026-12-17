@@ -1,7 +1,7 @@
 import type { ChatPreviewKind } from "@openbot/contracts/chat-preview";
 
 export interface CodePreviewEntry {
-  kind: ChatPreviewKind | "markdown" | "text" | "pdf" | "spreadsheet";
+  kind: ChatPreviewKind | "chart" | "markdown" | "text" | "pdf" | "spreadsheet";
   source: string;
   language?: string;
   title?: string;

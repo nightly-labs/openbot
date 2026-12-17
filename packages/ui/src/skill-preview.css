@@ -100,7 +100,7 @@
   flex-shrink: 0;
 }
 
-.skill-preview-request .ui-icon-button > svg[class~="lucide-arrow-right"]:dir(rtl) {
+.skill-preview-request .ui-icon-button > svg[class~="openbot-icon-arrow-right"]:dir(rtl) {
   transform: scaleX(-1);
 }
 .skill-preview-unavailable {

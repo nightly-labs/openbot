@@ -1,7 +1,6 @@
 import { isNewerMobileVersion, type MobileReleaseNotes } from "@openbot/contracts/mobile-features";
 import { createFileRoute } from "@tanstack/solid-router";
 import { parseInline } from "../../../lib/changelog";
-import { CHANGELOG_RELEASES } from "../../../lib/changelog-releases";
 import { json } from "../../../server/request-auth";
 
 const MAX_RELEASES = 10;
@@ -18,25 +17,25 @@ export const Route = createFileRoute("/v1/mobile/changelog")({
       GET: async ({ request }) => {
         const query = new URL(request.url).searchParams;
         const platform = query.get("platform");
+        if (platform !== "ios" && platform !== "android") return json({ releases: [] });
+
+        const { MOBILE_CHANGELOG_RELEASES } = await import("../../../lib/mobile-changelog-releases");
         const after = query.get("after");
-        const releases: MobileReleaseNotes[] =
-          platform === "ios" || platform === "android"
-            ? CHANGELOG_RELEASES.mobile
-                .flatMap((release) => {
-                  const date = release.stores.find((store) => store.store === platform)?.date;
-                  if (!date || (after && !isNewerMobileVersion(release.version, after))) return [];
-                  const notices = release.notices.length
-                    ? [{ type: "notice", heading: "", items: release.notices.map(plainText) }]
-                    : [];
-                  const groups = release.groups.map((group) => ({
-                    type: group.type,
-                    heading: group.heading,
-                    items: group.items.map(plainText),
-                  }));
-                  return [{ version: release.version, date, groups: [...notices, ...groups] }];
-                })
-                .slice(0, MAX_RELEASES)
+        const releases: MobileReleaseNotes[] = [];
+        for (const release of MOBILE_CHANGELOG_RELEASES) {
+          const date = release.stores.find((store) => store.store === platform)?.date;
+          if (!date || (after && !isNewerMobileVersion(release.version, after))) continue;
+          const notices = release.notices.length
+            ? [{ type: "notice", heading: "", items: release.notices.map(plainText) }]
             : [];
+          const groups = release.groups.map((group) => ({
+            type: group.type,
+            heading: group.heading,
+            items: group.items.map(plainText),
+          }));
+          releases.push({ version: release.version, date, groups: [...notices, ...groups] });
+          if (releases.length === MAX_RELEASES) break;
+        }
         return json({ releases });
       },
     },

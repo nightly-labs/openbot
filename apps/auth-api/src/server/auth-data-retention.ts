@@ -1,4 +1,6 @@
 import { Context, Effect, Layer, Schema } from "effect";
+import { HOST_D1_TABLES } from "./host-d1-tables";
+import { mailBounceSuppressionCutoff, mailRecipientDayCutoff } from "./mail-guard";
 import { REMOTE_AUTH_EVENT_DELIVERED, REMOTE_AUTH_EVENT_RETENTION_MS } from "./remote-control-plane";
 import { SESSION_CHANGES_RETENTION_MS } from "./session-cache";
 
@@ -8,6 +10,7 @@ const RATE_LIMIT_PRUNE_CHUNK = 1_000;
 const RATE_LIMIT_PRUNE_CHUNKS_PER_RUN = 10;
 const AUTH_RETENTION_CHUNK = 500;
 const AUTH_RETENTION_CHUNKS_PER_OPERATION = 20;
+const MAIL_DELIVERY_EVENT_RETENTION_MS = 8 * 24 * 60 * 60_000;
 
 export interface AuthRetentionResult {
   challenges: number;
@@ -23,6 +26,7 @@ export interface AuthRetentionResult {
   extensionSignIn: number;
   sessionChanges: number;
   remoteAuthEvents: number;
+  mailGuard: number;
 }
 
 interface AuthRetentionOperation {
@@ -86,6 +90,14 @@ export function authRetentionOperations(now: number): AuthRetentionOperation[] {
       where: `next_attempt_at = ${REMOTE_AUTH_EVENT_DELIVERED} AND created_at <= ?`,
       parameters: [now - REMOTE_AUTH_EVENT_RETENTION_MS],
     },
+    expiredBefore("mailGuard", "mail_recipient_days", "day", mailRecipientDayCutoff(now)),
+    expiredBefore("mailGuard", "mail_delivery_events", "occurred_at", now - MAIL_DELIVERY_EVENT_RETENTION_MS),
+    {
+      name: "mailGuard",
+      table: "mail_suppressions",
+      where: "reason = 'bounce' AND updated_at <= ?",
+      parameters: [mailBounceSuppressionCutoff(now)],
+    },
   ];
 }
 
@@ -98,6 +110,8 @@ function authRetentionDelete(operation: AuthRetentionOperation): string {
 }
 
 const SESSION_USER_TABLES: ReadonlySet<string> = new Set(["auth_sessions", "watch_sessions"]);
+
+const HOST_TABLES: ReadonlySet<string> = new Set(HOST_D1_TABLES.map((table) => table.name));
 
 export type SessionUsersPruned = (userIds: readonly string[]) => Effect.Effect<void>;
 
@@ -152,7 +166,15 @@ const pruneSessionChunk = Effect.fn("AuthRetention.pruneSessionChunk")(function*
   });
   const removed = results[statements.length];
   if (sessionUsers && removed) for (const row of removed.results) sessionUsers.add(row.user_id);
-  return removed?.meta.changes ?? 0;
+  return removed?.results.length ?? 0;
+});
+
+const pruneChunk = Effect.fn("AuthRetention.pruneChunk")(function* (statement: D1PreparedStatement, hostRows: boolean) {
+  const result = yield* Effect.tryPromise({
+    try: () => (hostRows ? statement.all() : statement.run()),
+    catch: () => new AuthRetentionError({ message: "Account data retention failed." }),
+  });
+  return hostRows ? result.results.length : (result.meta.changes ?? 0);
 });
 
 const pruneOperation = Effect.fn("AuthRetention.pruneOperation")(function* (
@@ -161,15 +183,15 @@ const pruneOperation = Effect.fn("AuthRetention.pruneOperation")(function* (
 ) {
   const database = operation.billing ? yield* AuthRetentionBillingDatabase : yield* AuthRetentionDatabase;
   const sessionRows = SESSION_USER_TABLES.has(operation.table);
-  const statement = database.prepare(authRetentionDelete(operation));
+  const hostRows = HOST_TABLES.has(operation.table);
+  const statement = database.prepare(
+    hostRows ? `${authRetentionDelete(operation)} RETURNING 1` : authRetentionDelete(operation),
+  );
   let deleted = 0;
   for (let chunk = 0; chunk < AUTH_RETENTION_CHUNKS_PER_OPERATION; chunk += 1) {
     const changes = sessionRows
       ? yield* pruneSessionChunk(database, operation, sessionUsers)
-      : ((yield* Effect.tryPromise({
-          try: () => statement.bind(...operation.parameters, AUTH_RETENTION_CHUNK).run(),
-          catch: () => new AuthRetentionError({ message: "Account data retention failed." }),
-        })).meta.changes ?? 0);
+      : yield* pruneChunk(statement.bind(...operation.parameters, AUTH_RETENTION_CHUNK), hostRows);
     deleted += changes;
     if (changes < AUTH_RETENTION_CHUNK) break;
   }
@@ -191,6 +213,7 @@ const prune = Effect.fn("AuthRetention.prune")(function* (now: number, sessionUs
     extensionSignIn: 0,
     sessionChanges: 0,
     remoteAuthEvents: 0,
+    mailGuard: 0,
   };
   const sessionUsers = sessionUsersPruned ? new Set<string>() : null;
   for (const operation of authRetentionOperations(now)) {
@@ -251,6 +274,26 @@ export function pruneExpiredRemoteSessions(database: D1Database, now: number) {
       Layer.mergeAll(
         Layer.succeed(AuthRetentionDatabase)(database),
         Layer.succeed(AuthRetentionBillingDatabase)(database),
+      ),
+    ),
+  );
+}
+
+function deliveredHostAuthEvents(now: number): AuthRetentionOperation {
+  return {
+    name: "remoteAuthEvents",
+    table: "host_auth_events",
+    where: `next_attempt_at = ${REMOTE_AUTH_EVENT_DELIVERED} AND created_at <= ?`,
+    parameters: [now - REMOTE_AUTH_EVENT_RETENTION_MS],
+  };
+}
+
+export function pruneDeliveredHostAuthEvents(hostDatabase: D1Database, now: number) {
+  return pruneOperation(deliveredHostAuthEvents(now), null).pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        Layer.succeed(AuthRetentionDatabase)(hostDatabase),
+        Layer.succeed(AuthRetentionBillingDatabase)(hostDatabase),
       ),
     ),
   );

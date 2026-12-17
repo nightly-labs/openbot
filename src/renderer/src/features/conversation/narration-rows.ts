@@ -1,28 +1,144 @@
 import type { AgentProviderRef } from "@openbot/contracts/agent-providers";
 import {
+  claudeAsideNotesWithLaterNote,
+  isChatProgressItemId,
   isNarrationItemId,
   isProgressBubbleItemId,
-  narrationKey,
+  type NarrationItem,
   showsNarration,
 } from "@openbot/contracts/conversation-narration";
 import type { AgentMessage } from "@openbot/ui/data";
 import { formatMessageTime } from "../../app-message-projection";
-import { isTurnAnswer } from "./turn-steps";
+import { liftedVisualIds, sameList, type TurnAnswer, type TurnAnswerLookup, turnAnswers } from "./turn-steps";
 
-type NarrationItemFilter = (id: string, provider: AgentProviderRef | undefined) => boolean;
+export type NarrationItemFilter = (
+  item: NarrationItem,
+  provider: AgentProviderRef | undefined,
+  lifted: ReadonlySet<string>,
+  asidesWithLaterNote: ReadonlySet<string>,
+) => boolean;
+
+const progressNote: NarrationItemFilter = (item, provider) => isProgressBubbleItemId(item.id, provider);
+
+export const visualUpdate: NarrationItemFilter = (item, _provider, lifted) => lifted.has(item.id);
+
+export const progressOrVisualUpdate: NarrationItemFilter = (item, provider, lifted, asidesWithLaterNote) =>
+  progressNote(item, provider, lifted, asidesWithLaterNote) ||
+  visualUpdate(item, provider, lifted, asidesWithLaterNote);
+
+export const chatProgressOrVisualUpdate: NarrationItemFilter = (item, provider, lifted, asidesWithLaterNote) =>
+  isChatProgressItemId(item.id, provider, asidesWithLaterNote) ||
+  visualUpdate(item, provider, lifted, asidesWithLaterNote);
+
+interface NarrationInputs {
+  readonly items: readonly string[];
+  readonly itemIds: readonly (string | undefined)[];
+  readonly itemCreatedAt: readonly (string | undefined)[];
+  readonly itemStreaming: readonly (boolean | undefined)[];
+  readonly turnId: string | undefined;
+  readonly senderAgentId: string | undefined;
+  readonly time: string;
+  readonly animate: boolean | undefined;
+  readonly provider: AgentProviderRef | undefined;
+  readonly shownItem: NarrationItemFilter;
+  readonly answerTexts: readonly string[];
+  readonly answerAt: string | undefined;
+}
+
+const knownNarration = new WeakMap<AgentMessage, { inputs: NarrationInputs; rows: AgentMessage[] }>();
+
+function narrationInputs(
+  thinking: AgentMessage,
+  provider: AgentProviderRef | undefined,
+  shownItem: NarrationItemFilter,
+  answer: TurnAnswer | undefined,
+): NarrationInputs {
+  const items = thinking.items ?? [];
+  return {
+    items: [...items],
+    itemIds: items.map((_, index) => thinking.itemIds?.[index]),
+    itemCreatedAt: items.map((_, index) => thinking.itemCreatedAt?.[index]),
+    itemStreaming: items.map((_, index) => thinking.itemStreaming?.[index]),
+    turnId: thinking.turnId,
+    senderAgentId: thinking.senderAgentId,
+    time: thinking.time,
+    animate: thinking.animate,
+    provider,
+    shownItem,
+    answerTexts: [...(answer?.texts ?? [])],
+    answerAt: answer?.at,
+  };
+}
+
+function sameNarrationInputs(left: NarrationInputs, right: NarrationInputs): boolean {
+  return (
+    left.turnId === right.turnId &&
+    left.senderAgentId === right.senderAgentId &&
+    left.time === right.time &&
+    left.animate === right.animate &&
+    left.provider === right.provider &&
+    left.shownItem === right.shownItem &&
+    left.answerAt === right.answerAt &&
+    sameList(left.items, right.items) &&
+    sameList(left.itemIds, right.itemIds) &&
+    sameList(left.itemCreatedAt, right.itemCreatedAt) &&
+    sameList(left.itemStreaming, right.itemStreaming) &&
+    sameList(left.answerTexts, right.answerTexts)
+  );
+}
 
 export function narrationRows(
   thinking: AgentMessage,
   provider: AgentProviderRef | undefined,
-  shownItem: NarrationItemFilter = isProgressBubbleItemId,
-  answers?: ReadonlyMap<string, ReadonlySet<string>>,
+  shownItem: NarrationItemFilter = progressNote,
+  answers?: TurnAnswerLookup,
+): AgentMessage[] {
+  if (answers === undefined) return freshNarrationRows(thinking, provider, shownItem, answers);
+  const answer = thinking.turnId === undefined ? undefined : answers.get(thinking.turnId);
+  const inputs = narrationInputs(thinking, provider, shownItem, answer);
+  const known = knownNarration.get(thinking);
+  if (known && sameNarrationInputs(known.inputs, inputs)) return known.rows;
+  const fresh = freshNarrationRows(thinking, provider, shownItem, answers);
+  const rows = known && sameRows(known.rows, fresh) ? known.rows : fresh;
+  knownNarration.set(thinking, { inputs, rows });
+  return rows;
+}
+
+function sameRow(left: AgentMessage, right: AgentMessage | undefined): boolean {
+  return (
+    right !== undefined &&
+    left.id === right.id &&
+    left.turnId === right.turnId &&
+    left.senderAgentId === right.senderAgentId &&
+    left.body === right.body &&
+    left.time === right.time &&
+    left.createdAt === right.createdAt &&
+    left.streaming === right.streaming &&
+    left.animate === right.animate
+  );
+}
+
+function sameRows(left: readonly AgentMessage[], right: readonly AgentMessage[]): boolean {
+  return left.length === right.length && left.every((row, index) => sameRow(row, right[index]));
+}
+
+function freshNarrationRows(
+  thinking: AgentMessage,
+  provider: AgentProviderRef | undefined,
+  shownItem: NarrationItemFilter,
+  answers: TurnAnswerLookup | undefined,
 ): AgentMessage[] {
   const items = thinking.items ?? [];
   const rows: AgentMessage[] = [];
-  const shown = new Set<string>(thinking.turnId === undefined ? undefined : answers?.get(thinking.turnId));
+  const answer = thinking.turnId === undefined ? undefined : answers?.get(thinking.turnId);
+  const shown = new Set<string>(answer?.texts);
+  const lifted = answers === undefined ? new Set<string>() : liftedVisualIds(thinking, answer);
+  const asidesWithLaterNote = claudeAsideNotesWithLaterNote(thinking.itemIds ?? []);
   for (const [index, body] of items.entries()) {
     const id = thinking.itemIds?.[index];
-    if (!id || !shownItem(id, provider) || !showsNarration(body, shown)) continue;
+    if (!id) continue;
+    const item = { id, text: body, streaming: thinking.itemStreaming?.[index] === true };
+    if (!shownItem(item, provider, lifted, asidesWithLaterNote) || !showsNarration(body, shown)) continue;
     const createdAt = thinking.itemCreatedAt?.[index];
     rows.push({
       id,
@@ -41,19 +157,24 @@ export function narrationRows(
   return rows;
 }
 
-export function turnAnswerTexts(messages: readonly AgentMessage[]): Map<string, Set<string>> {
-  const answers = new Map<string, Set<string>>();
-  for (const message of messages) {
-    if (message.turnId === undefined || !isTurnAnswer(message)) continue;
-    const texts = answers.get(message.turnId) ?? new Set<string>();
-    texts.add(narrationKey(message.body));
-    answers.set(message.turnId, texts);
-  }
-  return answers;
+export function questionContextRows(thinking: AgentMessage, provider: AgentProviderRef | undefined): AgentMessage[] {
+  return narrationRows(thinking, provider, (item, itemProvider) => isNarrationItemId(item.id, itemProvider));
 }
 
-export function questionContextRows(thinking: AgentMessage, provider: AgentProviderRef | undefined): AgentMessage[] {
-  return narrationRows(thinking, provider, isNarrationItemId);
+function threadRows(
+  messages: readonly AgentMessage[],
+  provider: AgentProviderRef | undefined,
+  shownItem: NarrationItemFilter,
+): AgentMessage[] {
+  const turns: AgentMessage[][] = [];
+  const answers = turnAnswers(messages);
+  const listed = messages.flatMap((message) => {
+    if (message.kind !== "thinking") return [message];
+    const rows = [...narrationRows(message, provider, shownItem, answers), message];
+    turns.push(rows);
+    return rows;
+  });
+  return placeUpdatesAfterSteers(listed, turns);
 }
 
 export function naturalThreadRows(
@@ -61,15 +182,14 @@ export function naturalThreadRows(
   provider: AgentProviderRef | undefined,
   held: (message: AgentMessage) => boolean,
 ): AgentMessage[] {
-  const turns: AgentMessage[][] = [];
-  const answers = turnAnswerTexts(messages);
-  const listed = messages.flatMap((message) => {
-    if (message.kind !== "thinking") return [message];
-    const rows = [...narrationRows(message, provider, isProgressBubbleItemId, answers), message];
-    turns.push(rows);
-    return rows;
-  });
-  return placeUpdatesAfterSteers(listed, turns).filter((message) => !held(message));
+  return threadRows(messages, provider, chatProgressOrVisualUpdate).filter((message) => !held(message));
+}
+
+export function classicThreadRows(
+  messages: readonly AgentMessage[],
+  provider: AgentProviderRef | undefined,
+): AgentMessage[] {
+  return threadRows(messages, provider, visualUpdate);
 }
 
 export function placeTurnRowsByTime(rows: readonly AgentMessage[], turns: readonly AgentMessage[][]): AgentMessage[] {

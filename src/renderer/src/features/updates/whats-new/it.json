@@ -1,5 +1,171 @@
 [
   {
+    "version": "0.91.0",
+    "date": "2026-12-16",
+    "notices": [
+      "Aggiorna alla versione 0.91.0 il server a cui ti sei unito per usare le nuove funzioni del server.",
+      "Se hai già salvato una chiave privata SSH in Vault, incollala di nuovo."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Collega app di fiducia e altri server OpenBot in Impostazioni server › MCP access. Scegli gli agenti e le azioni per ogni chiave.",
+          "Le esecuzioni di uno stesso trigger possono girare insieme o attendere in coda. Il pannello Esecuzioni del canvas mostra le esecuzioni aperte e gli eventi in coda.",
+          "Gli agenti possono progettare widget per la schermata Home dell’app del telefono, con testo, icone, grafici e un’immagine di sfondo.",
+          "Puoi lasciare che un agente invii email senza chiedere ogni volta. Ogni email mostra un breve conto alla rovescia, e “Non inviare” annulla l’invio.",
+          "Attiva i tentativi automatici nelle impostazioni del canale. Quando un agente non risponde, il server riprova fino a tre volte.",
+          "Le email hanno destinatari in Ccn, e una risposta può avere destinatari in Cc senza “Rispondi a tutti”."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "“L’agente avvia nuove chat” è attivo per impostazione predefinita. Quando una chat diventa lunga, l’agente salva delle note e ne avvia una nuova.",
+          "Impostazioni e Impostazioni server si adattano alle finestre strette.",
+          "Impostazioni server › Permessi mostra i ruoli a sinistra e gli agenti del ruolo selezionato a destra.",
+          "⌘1–⌘9 (Ctrl+1–Ctrl+9 su Windows e Linux) ora apre i tuoi primi nove agenti. Impostazioni › Tastiera mostra la nuova scorciatoia per i server."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot si apre su Windows con Smart App Control attivo.",
+          "L’app non si blocca più per secondi quando gli agenti hanno eseguito una routine molte volte.",
+          "Cursor si ricollega con Cursor CLI 2026.12.14 e versioni successive."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.90.0",
+    "date": "2026-12-15",
+    "notices": [
+      "Aggiorna alla versione 0.90.0 il server a cui ti sei unito per usare le nuove funzioni del server.",
+      "Se hai già collegato Meta Ads, ricollega Meta Ads."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Gli agenti possono lavorare con la posta nella pagina Email. Trovano, leggono, ordinano e rispondono alle email, e tu premi Invia prima che un’email parta.",
+          "I flussi di lavoro possono partire da una nuova email e rispondere. Il modello “Rispondi alle nuove email” salva ogni risposta come bozza da controllare.",
+          "Gli agenti su un server a cui ti sei unito possono usare il tuo computer. Attiva “Condividi questo computer con gli agenti” in Impostazioni server › Generale.",
+          "Gli agenti su un server a cui ti sei unito possono anche usare Controllo del computer sul tuo computer condiviso. Ti chiedono prima il permesso, e “Ferma tutto il Controllo del computer” nella barra dei menu li ferma.",
+          "Attiva “Si fa sentire da solo” nelle impostazioni di un agente. L’agente controlla quattro volte al giorno cosa richiede la tua attenzione e scrive solo quando trova qualcosa.",
+          "In una conversazione vocale, OpenBot può inviare la tua registrazione a un modello che può ascoltare l’audio. Attiva “Invia la voce come audio” per il provider in Impostazioni server › Provider."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Gli agenti svolgono il lavoro in background nei propri thread. La risposta di un thread appare subito nella chat principale.",
+          "Una chat e ogni scheda di thread conservano il punto in cui stavi leggendo quando passi a un’altra chat e poi torni.",
+          "Un agente Codex con accesso OpenAI prepara il riepilogo di una chat lunga mentre lavora, così non devi più aspettare “Sto compattando il contesto”.",
+          "Un agente può usare Controllo del computer in un thread di attività e in una chat ramificata, come nella sua chat.",
+          "Puoi ridurre la finestra principale fino a 380 px. Sotto i 721 px mostra l’elenco degli agenti o la chat."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Controllo del computer lascia le finestre dove sono, e il cursore dell’agente si muove in modo più naturale.",
+          "In una chat lunga, nel client web, una risposta viene trasmessa in modo fluido.",
+          "Su Windows, l’app non si blocca più per alcuni secondi ogni pochi minuti quando hai molti account Gemini."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.89.0",
+    "date": "2026-12-13",
+    "notices": ["Aggiorna alla versione 0.89.0 il server a cui ti sei unito per usare le nuove funzioni del server."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Chiedi a un agente informazioni su una parte dello schermo. Premi Option+Space su Mac o Alt+Q su Windows o Linux, seleziona un’area, poi scrivi o detta la tua domanda.",
+          "Pagine della Dashboard. Chiedi a un agente di creare una pagina con numeri, grafici, tabelle e pulsanti, e pubblicala sul web se vuoi.",
+          "Dopo che un agente Claude o Codex risponde, il campo del messaggio può mostrare un messaggio successivo suggerito. Premi Tab per usarlo.",
+          "Gli agenti Codex su GPT-6.3 Astra possono usare la modalità Persistente per continuare un compito lungo senza un nuovo messaggio da parte tua.",
+          "Puoi eliminare il server locale predefinito e ripristinarlo entro 30 giorni."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "I server a cui ti sei unito si connettono e si riconnettono più velocemente e inviano meno dati.",
+          "La barra laterale mostra un anello di utilizzo per ogni provider. Seleziona un anello per confrontare i limiti dell’account e quando si rinnovano."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Il pulsante Interrompi ora ferma un agente Claude che lavora su un passaggio lungo, e anche i suoi messaggi in coda.",
+          "Gemini non ti chiede più di accedere di nuovo dopo una breve perdita della rete."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.88.0",
+    "date": "2026-12-10",
+    "notices": ["Aggiorna alla versione 0.88.0 il server a cui ti sei unito per usare le nuove funzioni del server."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Chatta con l’editor del flusso di lavoro accanto al canvas del flusso di lavoro. Conosce i passaggi che hai selezionato e mostra ogni passaggio che modifica.",
+          "Parla con qualsiasi agente con la voce di Gemini Live. Attivala in Impostazioni › Voce e aggiungi la tua chiave API di Gemini.",
+          "La pagina Utilizzo mostra quanto risparmiano i tuoi piani di ChatGPT, Claude, Gemini e Grok rispetto ai prezzi dell’API.",
+          "Elimina il tuo account in Impostazioni › Profilo. Puoi annullare l’eliminazione entro 30 giorni."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Quando il tuo indirizzo e-mail ha un dominio scritto male, il modulo di accesso mostra l’indirizzo corretto."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Una chat lunga non rallenta più dopo che scorri molto verso l’alto e poi di nuovo verso il basso.",
+          "Quando OpenBot si riavvia o si blocca mentre un agente elabora il tuo messaggio, l’agente ora continua."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.87.0",
+    "date": "2026-12-08",
+    "notices": ["Aggiorna alla versione 0.87.0 il server a cui ti sei unito per usare le nuove funzioni del server."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Aggiungi Gmail, Google Drive, Docs, Sheets, Slides e Calendar dal Marketplace. Accedi con il tuo account Google: non devi configurare Google Cloud.",
+          "Apri Your Year with OpenBot dalla scheda nella barra laterale per vedere un breve riepilogo del tuo anno su un server, e condividilo come immagine o video.",
+          "Un nuovo thread ora riceve un titolo breve dal modello dell’agente."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Gli agenti ora provano a risolvere da soli un CAPTCHA prima di chiederti di intervenire nel browser.",
+          "I nomi dei file lunghi ora vengono tagliati al centro, così puoi comunque vedere il tipo di file."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Un messaggio che invii a un agente Claude occupato non ne interrompe più il compito.",
+          "La scheda di domanda di un agente non si chiude più da sola dopo 10 minuti."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.86.1",
     "date": "2026-12-08",
     "notices": ["Aggiorna alla versione 0.86.1 il server a cui ti sei unito per collegarvi gli agenti WhatsApp."],

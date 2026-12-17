@@ -7,6 +7,8 @@ import { Effect } from "effect";
 import { accessTokenLifetimeMs, isAccessToken } from "./access-tokens";
 import { type AccountAnalytics, createAccountAnalytics } from "./account-analytics";
 import { AccountAttribution } from "./account-attribution";
+import type { AccountDeletion } from "./account-deletion";
+import { createAccountDeletion } from "./account-deletion-runtime";
 import { signInListCache, signInNotice, withAccountLiveCredits } from "./account-live";
 import { adminTokenMatches } from "./admin-token";
 import { AgentMarketplace, AgentMarketplaceError } from "./agent-marketplace";
@@ -46,6 +48,9 @@ import {
 } from "./feedback-daily-counts";
 import { feedbackOwner } from "./feedback-owner";
 import { GitHubInstallationTokens, GitHubInstallationTokensError } from "./github-installation-tokens";
+import { edgeGitHubResponseCache } from "./github-response-cache";
+import { type GoogleAppsCreditsRoute, GoogleAppsCreditsService } from "./google-apps-credits";
+import { hostD1, hostD1Rows, hostD1WriteTruth } from "./host-d1";
 import { createHostedBilling } from "./hosted-billing";
 import { type HostedServerService, HostedServerServiceError } from "./hosted-server-service";
 import { HostedSiteInputError } from "./hosted-site-contract";
@@ -53,8 +58,11 @@ import { HostedSiteStorageError } from "./hosted-site-effects";
 import { enforceHostedSiteReportRateLimit as enforceReportRateLimit } from "./hosted-site-request-policy";
 import { adoptUnlinkedHostedSites, resolveHostedSiteScope } from "./hosted-site-server";
 import { HostedSiteService } from "./hosted-site-service";
+import { type HumanCheckDependencies, HumanCheckError } from "./human-check";
 import { JsonBodyError } from "./json-body";
 import type { ApnsRelaySender } from "./live-activity-relay";
+import { createMailDomainCheck } from "./mail-domain";
+import { humanChecksConfigured, mailGuardFor } from "./mail-guard";
 import { MarketplaceQueryError } from "./marketplace-pagination";
 import {
   enforceMarketplaceMutation,
@@ -129,41 +137,91 @@ export function requestAuthService(): AuthService {
   return service;
 }
 
+function flushRemoteAuthEvents(bindings: WorkerBindings) {
+  return () =>
+    Effect.sync(() =>
+      schedule(deliverPendingRemoteAuthEvents(bindings, Date.now(), undefined, hostD1WriteTruth(bindings))),
+    );
+}
+
+function authRepository(bindings: WorkerBindings): D1AuthRepository {
+  return new D1AuthRepository(bindings.DB, {
+    signin: signinStore(bindings),
+    sessionCache: new SessionCache(bindings.DB, bindings.SESSION_FEED_SHARED),
+    sessionTruth: sessionTruth(bindings, schedule),
+    remoteSessionEnds: remoteSessionEndPush(bindings, schedule),
+    ownerSharing: truthAddBackCuts(bindings).has("owner") ? "colo" : "isolate",
+    hosts: hostD1(bindings),
+    hostTruth: hostD1WriteTruth(bindings),
+  });
+}
+
+export function requestAccountDeletion(): AccountDeletion {
+  const bindings = requireWorkerBindings(env);
+  return createAccountDeletion({
+    database: bindings.DB,
+    hosts: hostD1Rows(bindings),
+    repository: authRepository(bindings),
+    remote: lazyRemoteControlPlane(bindings),
+    avatars: bindings.AVATARS,
+    profileChanged: (userId) => notifyAccountProfileChanged(bindings, userId, schedule),
+  });
+}
+
 function buildAuthService(bindings: WorkerBindings): AuthService {
   const exposeDevelopmentCode = bindings.AUTH_EXPOSE_DEVELOPMENT_CODE === "true";
   const analytics = accountAnalytics(bindings);
   return new AuthService({
-    repository: new D1AuthRepository(bindings.DB, {
-      signin: signinStore(bindings),
-      sessionCache: new SessionCache(bindings.DB, bindings.SESSION_FEED_SHARED),
-      sessionTruth: sessionTruth(bindings, schedule),
-      remoteSessionEnds: remoteSessionEndPush(bindings, schedule),
-      ownerSharing: truthAddBackCuts(bindings).has("owner") ? "colo" : "isolate",
-    }),
+    repository: authRepository(bindings),
     accessTokenSecret: bindings.SITE_REPORT_HASH_SECRET,
-    accessTokenLifetimeMs: accessTokenLifetimeMs(bindings.ACCESS_TOKEN_LIFETIME_MINUTES),
+    accessTokenLifetimeMs: accessTokenLifetimeMs(bindings),
     delivery: exposeDevelopmentCode ? null : createEmailCodeDelivery(bindings, analytics),
     exposeDevelopmentCode,
     storeReviewSignIn: readStoreReviewSignIn(bindings.STORE_REVIEW_EMAIL, bindings.STORE_REVIEW_CODE),
-    flushSessionRevocations: () => Effect.sync(() => schedule(deliverPendingRemoteAuthEvents(bindings, Date.now()))),
+    flushSessionRevocations: flushRemoteAuthEvents(bindings),
     profileChanged: (userId) => notifyAccountProfileChanged(bindings, userId, schedule),
     analytics,
     attribution: new AccountAttribution({ database: bindings.DB, analytics }),
     referrals: new Referrals({ database: bindings.DB }),
     usesCompanySignIn: (email) =>
-      new CompanySignInService(bindings)
+      new CompanySignInService(bindings, { hostTruth: hostD1WriteTruth(bindings) })
         .usesCompanySignIn(email)
         .pipe(Effect.mapError(() => new AuthOperationError({ message: "Account operation failed." }))),
+    receivesMail: exposeDevelopmentCode ? undefined : createMailDomainCheck(),
+    mailGuard: mailGuardFor(bindings),
     sourceIpAllowances: sourceIpAllowances(bindings),
   });
+}
+
+export function requestHumanCheck(): { siteKey: string; dependencies: HumanCheckDependencies } | null {
+  const bindings = requireWorkerBindings(env);
+  const siteKey = bindings.TURNSTILE_SITE_KEY?.trim();
+  const turnstileSecret = bindings.TURNSTILE_SECRET_KEY?.trim();
+  if (!siteKey || !turnstileSecret || !humanChecksConfigured(bindings)) return null;
+  return {
+    siteKey,
+    dependencies: {
+      mailGuard: mailGuardFor(bindings),
+      turnstileSecret,
+      fetch: (input, init) => fetch(input, init),
+      allowSourceIp: sourceIpAllowances(bindings).signIn,
+      now: () => Date.now(),
+    },
+  };
+}
+
+export function humanCheckErrorResponse(error: unknown): Response {
+  if (error instanceof HumanCheckError) return apiError(error.status, error.code, error.message);
+  return authErrorResponse(error);
 }
 
 export function requestCompanySignIn(): CompanySignInService {
   const bindings = requireWorkerBindings(env);
   const remote = lazyRemoteControlPlane(bindings);
   return new CompanySignInService(bindings, {
+    hostTruth: hostD1WriteTruth(bindings),
     allowSourceIp: sourceIpAllowances(bindings).signIn,
-    flushSessionRevocations: () => Effect.sync(() => schedule(deliverPendingRemoteAuthEvents(bindings, Date.now()))),
+    flushSessionRevocations: flushRemoteAuthEvents(bindings),
     revokeMembership: (actorUserId, hostId, membershipId) =>
       remote().changeMembership(actorUserId, { hostId, membershipId, revoke: true }).pipe(Effect.asVoid),
     joinServer: (hostId, userId, options) => remote().joinByCompanySignIn(hostId, userId, options),
@@ -222,12 +280,19 @@ export function requestCopyCreatorProfile(userId: string) {
 }
 
 export function requestHostedSiteScope(request: Request, userId: string) {
-  return resolveHostedSiteScope(requireWorkerBindings(env).DB, userId, request);
+  return resolveHostedSiteScope(hostD1Rows(requireWorkerBindings(env)), userId, request);
 }
 
 export function requestAdoptUnlinkedHostedSites(userId: string, serverId: string) {
   const bindings = requireWorkerBindings(env);
-  return adoptUnlinkedHostedSites(appsD1(bindings), userId, serverId, Date.now(), appsD1Main(bindings));
+  return adoptUnlinkedHostedSites(
+    appsD1(bindings),
+    userId,
+    serverId,
+    Date.now(),
+    appsD1Main(bindings),
+    hostD1Rows(bindings),
+  );
 }
 
 export function requestHostedSiteService(): HostedSiteService {
@@ -240,6 +305,7 @@ export function requestHostedSiteService(): HostedSiteService {
     bindings.SITE_LOCAL_ORIGIN,
     bindings.SITE_UPLOAD_BATCH_READS?.trim() === "on",
     appsD1Main(bindings),
+    hostD1Rows(bindings),
   );
 }
 
@@ -251,12 +317,28 @@ export function requestCreditMedia(): CreditMediaService {
   const bindings = requireWorkerBindings(env);
   return new CreditMediaService({
     database: bindings.DB,
+    hosts: hostD1Rows(bindings),
     billing: billingD1(bindings),
     gateway: mediaGatewayFromBinding(bindings.MEDIA_GATEWAY),
     now: () => Date.now(),
     analytics: accountAnalytics(bindings),
     replicaOwnerReads: tokenOwnerReadsOn(bindings),
   });
+}
+
+export function requestGoogleAppsCredits(): GoogleAppsCreditsRoute {
+  const bindings = requireWorkerBindings(env);
+  const plane = requestRemoteControlPlane();
+  return {
+    authenticateHost: (hostId, machineToken) => plane.authenticateHost(hostId, machineToken),
+    credits: new GoogleAppsCreditsService({
+      database: bindings.DB,
+      hosts: hostD1Rows(bindings),
+      billing: billingD1(bindings),
+      now: () => Date.now(),
+      receipt: (input) => plane.issueGoogleAppsReceipt(input),
+    }),
+  };
 }
 
 export const requestCreditMediaPayer = Effect.fn("CreditMedia.requestPayer")(function* (request: Request) {
@@ -391,7 +473,12 @@ export function requestGitHubInstallationTokens(): GitHubInstallationTokens {
   if (githubInstallationTokens?.key !== key) {
     githubInstallationTokens = {
       key,
-      service: new GitHubInstallationTokens({ clientId, privateKey, fetch: (input, init) => fetch(input, init) }),
+      service: new GitHubInstallationTokens({
+        clientId,
+        privateKey,
+        fetch: (input, init) => fetch(input, init),
+        responseCache: edgeGitHubResponseCache(),
+      }),
     };
   }
   return githubInstallationTokens.service;
@@ -414,13 +501,14 @@ export const enforceGitHubTokenRateLimit = Effect.fn("GitHub.enforceTokenRateLim
 
 export const enforceFeedbackSearchRateLimit = Effect.fn("GitHub.enforceFeedbackSearchRateLimit")(function* (
   userId: string,
+  operation: "search" | "follow-up" = "search",
 ) {
   const limiter = requireWorkerBindings(env).FEEDBACK_RATE_LIMITER;
   const unavailable = () =>
     new GitHubInstallationTokensError(503, "feedback_unavailable", "Feedback is not available.");
   if (!limiter) return yield* unavailable();
   const result = yield* Effect.tryPromise({
-    try: () => limiter.limit({ key: `search:${userId}` }),
+    try: () => limiter.limit({ key: `${operation}:${userId}` }),
     catch: unavailable,
   });
   if (!result.success) {
@@ -623,7 +711,10 @@ export const enforceInvitePreviewRateLimit = Effect.fn("RemoteInvites.enforcePre
 export function requestContactMessageServices(): ContactMessageServices {
   const bindings = requireWorkerBindings(env);
   return {
-    repository: new D1AuthRepository(bindings.DB, { signin: signinStore(bindings) }),
+    repository: new D1AuthRepository(bindings.DB, {
+      signin: signinStore(bindings),
+      hostTruth: hostD1WriteTruth(bindings),
+    }),
     now: () => Date.now(),
     allowSourceIp: sourceIpAllowances(bindings).contact,
     delivery: () => createContactMessageDelivery(bindings, accountAnalytics(bindings)),
@@ -697,7 +788,7 @@ function requestHostedBilling(developerKey: string | null = null) {
     developerKey,
     planChanged: (hostId) => remote().planChanged(hostId),
     licenseChanged: (userId) => remote().licenseChanged(userId),
-    flushSessionRevocations: () => Effect.sync(() => schedule(deliverPendingRemoteAuthEvents(bindings, Date.now()))),
+    flushSessionRevocations: flushRemoteAuthEvents(bindings),
     schedule,
   });
 }
@@ -737,7 +828,8 @@ export function githubRouteErrorResponse(error: unknown): Response {
 export function requestSlackApp(): SlackAppService {
   const bindings = requireWorkerBindings(env);
   return new SlackAppService(bindings, {
-    flushAuthEvents: () => Effect.sync(() => schedule(deliverPendingRemoteAuthEvents(bindings, Date.now()))),
+    hostTruth: hostD1WriteTruth(bindings),
+    flushAuthEvents: flushRemoteAuthEvents(bindings),
   });
 }
 
@@ -749,7 +841,8 @@ export function slackAppErrorResponse(error: unknown): Response {
 export function requestDiscordApp(): DiscordAppService {
   const bindings = requireWorkerBindings(env);
   return new DiscordAppService(bindings, {
-    flushAuthEvents: () => Effect.sync(() => schedule(deliverPendingRemoteAuthEvents(bindings, Date.now()))),
+    hostTruth: hostD1WriteTruth(bindings),
+    flushAuthEvents: flushRemoteAuthEvents(bindings),
   });
 }
 
@@ -789,8 +882,8 @@ export function publicMarketplaceJson(value: unknown): Response {
   });
 }
 
-export function apiError(status: number, code: string, message: string): Response {
-  return json({ error: { code, message } }, status);
+export function apiError(status: number, code: string, message: string, suggestion?: string): Response {
+  return json({ error: suggestion === undefined ? { code, message } : { code, message, suggestion } }, status);
 }
 
 export function authErrorResponse(error: unknown): Response {
@@ -798,7 +891,20 @@ export function authErrorResponse(error: unknown): Response {
     return apiError(error.status, error.code, error.message);
   }
   if (error instanceof AuthServiceError) {
-    const response = apiError(error.status, error.code, error.message);
+    const response =
+      error.humanCheckToken === undefined
+        ? apiError(error.status, error.code, error.message, error.suggestion)
+        : json(
+            {
+              error: {
+                code: error.code,
+                message: error.message,
+                ...(error.suggestion === undefined ? {} : { suggestion: error.suggestion }),
+                humanCheckToken: error.humanCheckToken,
+              },
+            },
+            error.status,
+          );
     if (error.retryAfterSeconds !== undefined) {
       response.headers.set("Retry-After", String(error.retryAfterSeconds));
     }

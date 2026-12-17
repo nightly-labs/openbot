@@ -40,8 +40,9 @@ input than the added schema costs. A query word that is only in the namespace, o
 such as "read", does not make a result strong. The other results have a short description only. When a
 strong result is an `openbot_browser` tool, the results also include `openbot_browser.run_script` with its
 schema. Agents search for the single actions that they know, such as click, and otherwise do not find the
-multi-step tool (see [Browser](browser.md)). The instructions
-tell the agent to describe a tool only when no search result gave its schema. A search with ready schemas, and each
+multi-step tool (see [Browser](browser.md)). The instructions tell the agent to reuse schemas it has.
+The agent can request up to ten missing schemas in one `tool_describe` call. It can group independent
+file reads in one command or model response. Each approval stays separate. A search with ready schemas, and each
 `tool_describe` result, starts with a `call` note: the tools are not direct tools, so run them with `tool_call`.
 Claude loads its own deferred tools with a search and then calls them directly, and it called a found
 `openbot.list_workflows` as `mcp__openbot__list_workflows`. A search that names a workflow does not get the
@@ -160,6 +161,144 @@ turns with three searches: `openbot.web_search` used 7% fewer input tokens but 8
 because the first request of each side thread misses the prompt cache, and each search turn took 9.5 to
 12 seconds against 4 to 6 seconds inline. Both gave the same answers. For that reason a Codex agent does
 not get `openbot.web_search`.
+
+For version-specific API or library code, OpenBot asks agents to check the local types or
+documentation that matches the version. If these sources do not confirm the fields and values,
+the agent should use its existing web search to find the official documentation or source.
+The agent should use only public search terms, follow offline requests and identify details
+that it could not verify. This instruction does not change the provider's search settings.
+
+### Automatic API references
+
+For every provider, the host checks a single coding request in the agent's main chat for
+a supported package and an exact version. It skips offline requests, slash commands, batches,
+resumed work, channels and routines. For Codex, the host also checks that web search is set
+to live. For other providers, the host makes the request directly without a Codex account
+or a provider search tool. It does not read their native search settings.
+
+The host passes the excerpts as context for that turn. It keeps the original user message
+in OpenBot chat history. `openbot.web_search` does not use the lookup. It always runs the
+usual search process, so an agent can find details that the excerpts do not contain.
+
+[The lookup](../../src/backend/agent/api-reference.ts) reads TypeScript declarations from
+the public npm archive for the requested version. It reads `.d.ts`, `.d.mts` and `.d.cts`
+files and skips duplicate declarations. It supports `openai`, `@anthropic-ai/sdk`,
+`stripe`, `@slack/web-api`, `@octokit/rest`, `@supabase/supabase-js`, `discord.js`, `zod`,
+`viem` and `ethers`. A request to disable semantic search in API parameters can still
+use this lookup. An instruction to avoid web search or work offline takes precedence.
+
+The host removes the package name, version and common coding terms from the search text.
+It checks for a match outside documentation comment lines. At least one candidate must
+match two terms, or one term of six or more characters for a short query of up to four terms.
+The host gives priority to identifiers and field names that match the request. It selects
+one module format per file and can include short string choices from a type alias in the
+same file. These checks use text matches. They cannot establish that the excerpts contain
+every field or that a value is valid. When there is no relevant match, automatic lookup
+adds no context.
+
+For `@octokit/rest`, the host reads public npm metadata for that release and follows
+`@octokit/plugin-rest-endpoint-methods` and `@octokit/types` to `@octokit/openapi-types`.
+It selects the latest compatible stable version for exact, caret and tilde dependencies
+with a positive major version. The host checks only those four package names. It does
+not follow URLs in the metadata or read a project lockfile. A local installation can
+have an older compatible version. The host selects the request parameters and JSON
+body for the named operation when it finds a matching declaration.
+
+For Telegram Bot API requests it uses the public reference page only
+when the current version matches. The source receives only the public URL. The host ranks
+excerpts locally and sends them to the model as untrusted context for the turn.
+It does not install or run the package. The lookup has a 4.5 second limit.
+If there is no match or the lookup fails, the turn continues with the usual search tools.
+
+### API coding benchmark
+
+Run `bun scripts/codex-api-bench.ts` to check the task fixtures offline. Add `--live` to run
+the 20 tasks through the OpenBot agent service. Each task uses a new agent and database.
+The default provider is Codex with GPT-6 Luna, low reasoning effort and live web search.
+The benchmark disables the shell and browser for Codex. By default the agent service
+automatically gets API references. The agent can still search for missing details.
+Use `--live --native` to let the agent choose when to search without the automatic lookup.
+
+Use `--provider=claude`, `--provider=grok` or `--provider=antigravity` with a local sign-in
+to run the same checks with Claude Haiku 5.5, Grok 4.7 Build Fast or Gemini 4 Neon.
+For example, run `bun scripts/codex-api-bench.ts --live --holdout --provider=grok`.
+These runs use the model's default reasoning effort. The benchmark declines requests for
+interactive approval. It limits Grok's built-in tools to web search and fetch. It permits
+Grok to read the public npm registry, unpkg, jsDelivr and raw GitHub files. If a declined
+request interrupts the turn, the task counts as a failure. A connection or sign-in error
+stops the run. Resume from the last saved report after the provider is available.
+Tool availability and reasoning effort can differ between providers. The summary omits
+cost and native search counts when the provider does not give comparable usage data.
+Compare the scores for tasks with and without a reference separately. The two groups
+contain different tasks. To measure the effect of the lookup, run the same provider
+and task set again with `--native`.
+
+The [20 tasks](../../scripts/codex-api-tasks.ts) use the published types for
+[`openai@7.74.1`](https://www.npmjs.com/package/openai/v/7.74.1),
+[`@anthropic-ai/sdk@1.21.0`](https://www.npmjs.com/package/@anthropic-ai/sdk/v/1.21.0),
+[`stripe@23.3.0`](https://www.npmjs.com/package/stripe/v/23.3.0) and
+[Telegram Bot API 10.5](https://core.telegram.org/bots/api-changelog#november-22-2026).
+Use `--unseen` to select 16 tasks from eight other SDKs. To compare the two search modes,
+run `bun scripts/codex-api-bench.ts --live --unseen` and then
+`bun scripts/codex-api-bench.ts --live --unseen --native`. The two runs use the same
+prompts, model, input pairs and checks. Each task starts with a new agent. No task installs a
+package or calls the target API. The first run uses automatic retrieval where available.
+Both runs allow the agent to search. A task counts in the total even if no excerpt was available.
+
+The [second set](../../scripts/codex-api-tasks.ts) has two tasks per package. It covers
+[`@slack/web-api@8.8.0`](https://www.npmjs.com/package/@slack/web-api/v/8.8.0),
+[`discord.js@14.28.1`](https://www.npmjs.com/package/discord.js/v/14.28.1),
+[`@supabase/supabase-js@2.120.0`](https://www.npmjs.com/package/@supabase/supabase-js/v/2.120.0),
+[`viem@2.58.13`](https://www.npmjs.com/package/viem/v/2.58.13),
+[`@octokit/rest@22.0.1`](https://www.npmjs.com/package/@octokit/rest/v/22.0.1),
+[`zod@4.6.7`](https://www.npmjs.com/package/zod/v/4.6.7),
+[`ethers@6.17.0`](https://www.npmjs.com/package/ethers/v/6.17.0) and
+[`resend@6.45.0`](https://www.npmjs.com/package/resend/v/6.45.0).
+The two Resend tasks check behavior outside the automatic lookup list.
+The Octokit checks use the request fields from
+[`@octokit/openapi-types@30.0.0`](https://www.npmjs.com/package/@octokit/openapi-types/v/30.0.0).
+The pinned REST SDK resolves to [27.0.0](https://www.npmjs.com/package/@octokit/openapi-types/v/27.0.0).
+That declaration lacks the `return_run_details` field that the `workflow-run` check expects.
+Keep this task in historical comparisons and report the score without it separately.
+The `assistant-search` check requires an explicit `content_types` field even though
+[Slack defaults to messages](https://docs.slack.dev/reference/methods/assistant.search.context/).
+The checks compare the returned objects exactly. They do not measure equivalent server behavior.
+In a direct run, a retrieval status of `failed` means the agent received no excerpt.
+This includes skipped requests. A status of `used` means the agent received an excerpt.
+It does not tell you if the excerpt contained the needed fields.
+
+Use `--holdout` for the [third set of 16 tasks](../../scripts/codex-api-tasks.ts).
+Run `bun scripts/codex-api-bench.ts --live --holdout` and then
+`bun scripts/codex-api-bench.ts --live --holdout --native`. Compare the two groups separately.
+
+- The odd-numbered tasks use eight packages outside the automatic lookup list. The packages are
+  [Notion](https://www.npmjs.com/package/@notionhq/client/v/5.35.2),
+  [Amazon S3](https://www.npmjs.com/package/@aws-sdk/client-s3/v/3.1190.0),
+  [Pinecone](https://www.npmjs.com/package/@pinecone-database/pinecone/v/10.0.0),
+  [SendGrid](https://www.npmjs.com/package/@sendgrid/helpers/v/8.0.0),
+  [Mapbox GL JS](https://www.npmjs.com/package/mapbox-gl/v/3.37.0),
+  [Sentry](https://www.npmjs.com/package/@sentry/core/v/11.27.0),
+  [Algolia](https://www.npmjs.com/package/@algolia/client-search/v/5.67.0) and
+  [Google Gen AI](https://www.npmjs.com/package/@google/genai/v/3.9.0).
+  The agent can choose to search in both runs. A difference in this group alone does not
+  measure an effect of automatic lookup.
+- The even-numbered tasks use other parts of six SDKs from the second set. They cover
+  Slack canvas edits and bookmarks, GitHub check annotations and review comments,
+  Discord invites, viem block subscriptions, Zod datetime validation and ethers log filters.
+  The GitHub checks use the declarations from OpenAPI types 27.0.0.
+
+QuickJS runs each function with the example input and a second input that the model does not see.
+Both results must match the specified request fields. The benchmark makes no calls to the target APIs.
+
+The script saves each result in `.openbot-build/codex-api-bench/report-<timestamp>.json`.
+Use `--report=<path>` to check the saved replies and print the totals offline.
+The full score uses the live checks made before redaction. If redaction prevents execution,
+the separate `replay` count excludes that task and lists its ID under `skipped`.
+Add `--live` to finish an interrupted run in a new report. The Codex report counts completed
+web search calls. Turn time includes search and excludes startup. Cost estimates use
+OpenBot token rates and exclude search fees. The totals include lookup time. The lookup needs no
+extra model request. Each row keeps the lookup time, source and status in `retrieval`. Replay and resume use the provider, model, mode and task set in the saved report.
+Reports without a `suite` field use the original 20 tasks.
 
 ## History retrieval and replacement sessions
 
@@ -414,12 +553,45 @@ OpenBot unloads a session that has no turn, keeps its identity, and resumes it a
 ACP agents get no group: some leave their shell commands in the agent's group, and the group stop
 would end a server that the user started from the agent.
 
+After a command probe or the Pi process exits, OpenBot waits up to 250 ms for the last output.
+It then closes its readers if a child still holds the pipes open. This does not signal the child.
+The process launcher closes the readers in the process that owns them. An earlier command deadline
+still applies. If a command expires or is cancelled before the launcher is ready, OpenBot removes
+it from the queue. The direct fallback cannot start it later. `bun run test:process-launcher` checks
+both launch paths and the last Pi response when another process holds the pipes open.
+
+## Local turn measurements
+
+The host writes one `[provider-turn]` line per finished trace at log level `info`.
+Run `bun scripts/provider-turn-report.ts <path-to-providers.log>` to group the lines by provider,
+host operating system and end status. To include the previous log, add its path as a second argument.
+Use the `logs/providers` folder in the host's OpenBot data directory. Each optional total includes
+the number of turns that supplied a value. A zero count means the value is unknown.
+
+- Times are in milliseconds. When the delivery time is available, `elapsedMs` includes the wait
+  from submission until the turn starts. `turnMs` starts at `turn/started`. Tool time includes commands.
+  Overlapping intervals count once in each total. Only steps with both events supply time.
+  Compare `timedCommands` with `commands` and check `turnsWithLimitedSteps` for incomplete traces.
+  Command time includes the work of the command. It cannot isolate shell startup.
+- Requests count distinct Codex usage records with new tokens, Claude assistant message IDs, or
+  completed Pi assistant messages. Claude counts each ID once per turn, including background turns
+  and subagent requests. It excludes synthetic messages. Other providers can omit this count.
+  Internal retries can be invisible. The end status shows whether the turn finished. Check answer
+  quality separately.
+- Input counts separate cached reads, uncached input and cache creation. Cost totals separate
+  provider cost reports, provider list prices, local estimates and mixed sources. A provider cost
+  report alone cannot verify a subscription charge.
+
 ## Compaction ownership
 
 Codex and Muse complete explicit compaction through turn events. Pi completes it through the request
-response. Claude manages compaction natively. ACP and custom ACP expose no explicit compaction
-operation to the OpenBot scheduler. Unsupported or native-managed clients cannot reserve its queue
-for a no-op request. Request completion clears the hold and keeps the minimum-growth guard.
+response. Claude manages compaction natively. OpenCode also uses turn events: `thread/compact/start`
+sends a bare `/compact` prompt as a turn in the session itself, and the `opencode/compaction` marker
+ends it. A compaction turn that shows no completed marker fails. OpenCode 2.4.5 prepares its own
+summary in the background (`compaction.background`, on by default), and `/compact` takes that summary.
+Other ACP and custom ACP agents expose no explicit compaction operation to the OpenBot scheduler.
+Unsupported or native-managed clients cannot reserve its queue for a no-op request. Request
+completion clears the hold and keeps the minimum-growth guard.
 
 Antigravity reports its context fill but has no compact operation, so its flavor sets the `handoff`
 mode. `ThreadLifecycle.rotateProviderSession` saves the work steps, closes the session, and starts a
@@ -430,7 +602,30 @@ fill.
 
 Codex retains the 80% threshold based on its last reported token usage and context-window size.
 Cumulative account usage is not context occupancy. A missing report is not zero usage. No fixed
-200,000-token context window, per-turn model summary, or new automatic model call is added.
+200,000-token context window or per-turn model summary is added. Codex 0.174.0 and later also
+prepares its summary in the background (`features.async_compaction`), which only the OpenAI and Azure
+providers support.
+
+### Background compaction
+
+The server switch "Background compaction" (`background-compaction-v1`, off by default, admin only)
+is the only OpenBot path that adds an automatic model call. `BackgroundCompaction`
+(`src/backend/agent/background-compaction.ts`) starts one preparation per thread when the usage
+reaches 0.65 of the compaction point, through the optional `AgentClient.prepareCompaction`. A real
+compaction, a provider, model or effort change, a session rotate, the thread's end, or the switch
+going off drops it through `discardPreparedCompaction`. The state is in memory only: a restart loses
+it, and the thread then compacts as before.
+
+- Pi copies the session file and runs `compact` in a second Pi on a `--fork` of the copy. It gives the
+  summary to the live Pi's extension (`/openbot-prepared-compaction`). Pi's next compaction takes it in
+  `session_before_compact` with no model call, if the branch, model and size still fit.
+- Claude forks the transcript at the last safe point with the SDK `forkSession`, and runs `/compact`
+  on the copy in a second query. `applyPreparedCompaction` runs before the next turn, or for a
+  cache-expiry compaction, when the next turn would pass Claude's threshold. It refuses while the
+  session is busy or when the copy no longer fits. It closes the source, adds the source entries
+  after the cut to the copy with `forkedFrom`, and `ThreadLifecycle.adoptCompactedSession` binds the
+  copy as the active provider session. The source transcript stays unchanged. The history reader maps
+  `forkedFrom` entries back to their source ids, so items are not repeated.
 
 The design uses Hermes's on-demand discovery, stable instruction ordering, and bounded local
 history recall as references. OpenBot retains each native provider's session and compaction rules.
@@ -520,7 +715,7 @@ managed copy is not downloaded, and the user did not choose "Use installed versi
 again at each provider status and each change to the agent list, so a server's first ChatGPT agent
 starts the download without a restart. An explicit
 `OPENBOT_CODEX_PATH` is never `incomplete`. The download replaces the CLI as Download in Settings
-does. `bun run test:server-incomplete-codex` (CI runs it in `test:provider-update-busy`) checks
+does. `bun run test:server-incomplete-codex` (`test:provider-update-busy` also runs it) checks
 these decisions with the real runtime manager and resolver. It calls the tracker directly, so it
 does not cover the agent-list event or the server kinds.
 
@@ -539,8 +734,8 @@ and a rename, so it does not rename a folder whose program runs, and the provide
 restarts Codex when it is idle. The turn that starts the repair can still fail its commands. Each
 copy gets one repair attempt per run, so a file that an antivirus program removes again does not
 start a download loop; Settings then shows the copy as ready, or the download error and Retry when
-the download failed, and the next start checks it again. `bun run test:provider-runtime-repair` (CI
-runs it in `test:provider-update-busy`) checks the repair, the folder that stays, the restart and
+the download failed, and the next start checks it again. `bun run test:provider-runtime-repair`
+(`test:provider-update-busy` also runs it) checks the repair, the folder that stays, the restart and
 the limit.
 
 Installed runtimes live in one store per computer, `appData/OpenBot/provider-runtimes`, which is the
@@ -1325,6 +1520,15 @@ hooks, rules, MCP and permission files there and in the CLI config folder, and t
 `.workspace-trusted` and `mcp-approvals.json` files in each folder in `projects`. Migration 24 adds
 `cursor` to `projection_provider_sessions`.
 
+Since 2026.12.14 the CLI refuses `session/new`, `session/load` and `session/resume` in a folder that
+it does not trust. `--trust` trusts only the folder that the process starts in, and a confined
+process cannot write the marker that it saves. So before it opens a session, `AcpAgentClient` calls
+the flavor's `trustFolder` (`trustCursorFolder`), which writes the CLI's own
+`<data home>/projects/<slug of the real path>/.workspace-trusted` marker for the agent folder. The
+model list and private prompts use an empty temporary folder (`cursorDiscoveryFolder`) that gets
+the same marker, so OpenBot never trusts the folder that it runs in. The agent already works in its
+folder, and earlier CLIs trusted every folder.
+
 The CLI holds one sign-in for each computer user: `auth.json` in a fixed folder, or the login
 Keychain on macOS, and `CURSOR_CONFIG_DIR` moves only its settings. So a Cursor account after the
 first is not a home folder but one Cursor API key (`ProviderKeyAccountSupport` in
@@ -1524,7 +1728,12 @@ has no `127.0.0.1` callback and no device code (`localCodeSignIn: null`). A clie
 gives the page and opens no browser, and its `complete` polls Mistral until the user finishes there.
 That is the code sign-in of a joined server (`acp-delegated` in `provider-drivers.ts`): the host gives
 the page as a `link` on the released providers-v8 `codeLoginStart`, and a client offers it only on a
-host with `mistral-code-sign-in-v1`. The
+host with `mistral-code-sign-in-v1`. Vibe 3.2.2 signs in with OIDC. On a host with a display (a
+server runs OpenBot on Xvfb), its automatic choice gives a page that returns to
+`http://127.0.0.1:8766/callback` on the host, which the user's device cannot open (#28165). So this
+sign-in sets `VIBE_CLI_OIDC_FLOW=device`: the page is Mistral's device page with the code filled in.
+Vibe 3.2.1 and earlier use OIDC only when `VIBE_CLI_OIDC_ENABLED` is on, so by default they keep the
+console page and the variable changes nothing. The
 sign-in saves an API key in the system keychain (`ai.mistral.vibe`, `MISTRAL_API_KEY`), or in
 `$VIBE_HOME/.env` when there is no keychain, and can write the provider and console address to
 `config.toml`. `MISTRAL_API_KEY` in OpenBot's environment also signs in. A signed-out process answers
@@ -1907,6 +2116,25 @@ Two holds move an agent:
   after it goes back. The return is marked `cause: "provider-error"`, so the notes read
   `model-switch:provider-error` and `model-switch:provider-error-ended`.
 
+`ModelRecovery` (`src/backend/agent/model-recovery.ts`) decides when an agent goes back after a usage
+limit or a spent balance. Only positive proof lets it go back:
+
+- a turn on the model that started after the newest block and completed;
+- a fresh usage reading of the model's group below 100 %;
+- the reset time that the provider stated, after it passes, when no newer reading shows a full
+  window;
+- a user action: a usage reset, a new key or a new sign-in.
+
+No reading, a failed reading and a timeout are not proof. The return read runs beside the backup's
+work and never holds the queue; it waits up to 35 s. A provider with a usage reader is read again
+after 5 and 10 minutes. When no reading comes, the agent goes back for one try after the hold, and
+the note reads `status.agent.modelTriedAfterLimit`. A limit with no reset time holds the model for
+10 minutes, then 20, 40 and up to 4 hours while the limit comes back with no proof between. A
+reading of a full window also keeps the model out of the backup order of other agents until proof or
+the try, also while the usage is read again; a missing reading alone does not. The state stays in memory, so after a restart the first return reads the usage
+again and counts the restart as the start of a first 10 minute hold. The holds of the gate also stay
+in memory: after a restart, held work runs once on the limited model before the limit holds it again.
+
 A turn that wrote text or ran a tool fails with its error, as with no backup. Tasks, channel tasks,
 a refused `turn/start`, and a provider that fails to start do not fail over. A message runs again at
 most once for each model that failed it, so a move that cannot happen shows the error on the next
@@ -2081,6 +2309,20 @@ clients offer it for Claude only there: on this computer by its platform, and on
 `providers-v3`, which only a host that can run a pasted code advertises. Mobile
 does not offer it yet: the phone signs an account in on the page that the host relays.
 
+An added Gemini account signs in with the same `agy acp --login` link and code as the default
+account (`ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN`, piped input, so it runs on every platform). This
+computer offers it on Linux and Windows. A host on any platform advertises the
+`antigravity-account-code-sign-in-v1` marker (Team API v10) with the providers admin, and the
+desktop with a joined server, the web client and mobile then show "Add account with code" and
+"Log in with code" for Gemini through the released `provider-account-code-v1` routes. A host before
+the marker has the same sign-in (since v0.79.0), but a client cannot know it, so the clients hide the
+action there (#27061). When the CLI cannot open a browser on the host ("No browser is available here" or
+"couldn't open a web browser"), the ACP sign-in fails with `error.provider.geminiNoBrowserUseCode`.
+When the browser sign-in of an account comes from another device, the host stops before it opens a
+page and names the code action: `error.provider.geminiOtherDeviceAccount` ("Add account with code")
+for a new account, `error.provider.geminiOtherDeviceUseCode` ("Log in with code") for an account
+that is already added.
+
 ### Disconnect the own sign-in
 
 Settings > Providers shows **Disconnect** in the ⋯ menu of the connected own sign-in of Claude,
@@ -2189,6 +2431,29 @@ Pi unchanged. The catalog drops the aliases that start with `~`, such as
 `anthropic/claude-sonnet-5.5`. The model picker groups the models by lab (`openRouterLab` in
 `provider-model-options.ts`) and marks the `:free` models as free. A 402 means the account has no
 credits. Peers see OpenRouter from v8, as Inception.
+
+### OpenRouter speed tiers
+
+Some OpenRouter models have faster endpoints that cost more per token. A request selects one with
+`service_tier`: `fast` (OpenRouter's `priority` endpoints) or `ultrafast`. When the faster endpoint
+cannot serve the request, OpenRouter falls back to a slower tier and bills the tier that served it.
+OpenRouter's per-model endpoint list is the only list that names the tier of an endpoint, and it has
+no bulk filter. `openrouter-service-tiers.ts` reads the public ZDR endpoint list
+(`https://openrouter.ai/api/v1/endpoints/zdr`) in one request, with no key and no user data. It keeps
+the result for one hour, waits at most 5 s, and keeps the last result when the read fails; it reads
+again after 5 minutes. Only one read runs at a time, and it skips an entry that it cannot decode. It reads
+the list while Pi lists the models, also when the runtime lists the models again while it runs (`relistWhileRunning`), so a failed read does not stay until the next start. A model gets `serviceTiers` `fast`, and also `ultrafast` when it
+has one, only when it has a `priority` endpoint in that list. A model whose fast endpoint is not in
+that list shows no speed. The catalog maps them with `serviceTierFields`, so the desktop, web and mobile
+pickers and `agent-speed-v1` show Speed as for Codex and Claude, with no protocol change.
+
+The drain scheduler sends `serviceTier` in each OpenRouter `turn/start`: `fast`, `ultrafast`, or `null`
+for the standard speed, a model with no tiers, or a model that is not in the list. `PiAgentClient` writes the tier to a
+`service-tier` file in the key extension folder of the thread, or removes the file for `null`. The
+OpenRouter key extension reads that file in `before_provider_request` for each request and adds
+`service_tier`, also for compaction and subagent requests of that thread. Pi 1.10.0 has no tier
+support of its own. `scripts/openrouter-speed-e2e.ts` checks the list, the picker fields and the
+request body with a fake Pi and a fake endpoint list (`.openbot-build/openrouter-speed-e2e/`).
 
 ## Muse
 

@@ -7,6 +7,7 @@ import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { ChatMarkdown } from "@/features/chat/components/chat-markdown";
 import { useRemoteChatContent } from "@/features/servers/model/use-remote-chat-content";
 import { type MobileAgent, useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
+import { sameAgentsApartFromMessage } from "@/features/workspace/model/directory-agents";
 import { useColumnWidth } from "@/shared/components/adaptive-split";
 import { useFontScale } from "@/shared/lib/font-scale";
 import { isIOS } from "@/shared/lib/platform";
@@ -34,7 +35,7 @@ function PreviewBubble({
   serverId: string;
   onHeight?: (height: number) => void;
 }) {
-  const agents = useMobileWorkspaceSelector((workspace) => workspace.agents);
+  const agents = useMobileWorkspaceSelector((workspace) => workspace.agents, sameAgentsApartFromMessage);
   const foreground = useThemeColor("foreground");
   const remoteContent = useRemoteChatContent(serverId);
   return (

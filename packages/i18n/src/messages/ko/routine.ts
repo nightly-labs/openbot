@@ -216,6 +216,9 @@ export const messages = {
   "routine.calendar.loadFailed": "루틴을 불러올 수 없어요.",
   "routine.calendar.tomorrowAt": "내일 {time}",
   "routine.calendar.entryMeta": "{when} · {schedule} · {status}",
+  "routine.calendar.workflowRunLabel": "워크플로 {name}, {time}, {status}",
+  "routine.calendar.openWorkflow": "워크플로 {name} 열기",
+  "routine.calendar.workflowEntryMeta": "워크플로 · {when} · {schedule} · {status}",
   "routine.calendar.openAgent": "{name} 열기",
   "routine.calendar.completed": "완료됨",
   "routine.calendar.new": "새 루틴",
@@ -300,6 +303,10 @@ export const messages = {
   "routine.webhook.secretWarning": "지금 이 시크릿을 복사하세요. 다시 표시되지 않아요.",
   "routine.webhook.secretHidden": "숨김",
   "routine.webhook.copySecret": "시크릿 복사",
+  "routine.webhook.secretUrl": "시크릿 포함 URL",
+  "routine.webhook.copySecretUrl": "시크릿 포함 URL 복사",
+  "routine.webhook.secretUrlHint":
+    "OpenBot 서명을 만들 수 없는 발신자(예: Tally, Gumroad)에게 이 URL을 주세요. 모든 JSON 본문이나 폼 본문을 받습니다.",
   "routine.webhook.regenerateSecret": "서명 시크릿 다시 생성",
   "routine.webhook.regenerateTitle": "서명 시크릿을 다시 생성할까요?",
   "routine.webhook.regenerateDescription":
@@ -371,4 +378,12 @@ export const messages = {
   "routine.settings.discardDescription": "이 루틴에서 저장하지 않은 변경 사항이 사라져요.",
   "routine.settings.discardConfirm": "변경 사항 취소",
   "routine.settings.keepEditing": "계속 편집",
+  "routine.webhook.domainUse": "내 도메인 사용",
+  "routine.webhook.domainChange": "도메인 변경",
+  "routine.webhook.domainLabel": "웹훅 도메인",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "이 도메인의 프록시는 각 요청을 변경하지 않고 hooks.openbot.run으로 보내야 합니다. 이 서버의 모든 웹훅 엔드포인트가 이 도메인을 사용합니다. 기본 도메인을 사용하려면 비워 두세요.",
+  "routine.webhook.domainChecking": "도메인을 확인하는 중…",
+  "routine.webhook.domainFailed": "도메인을 저장하지 못했습니다.",
 } as const satisfies PartialTranslation<typeof source>;

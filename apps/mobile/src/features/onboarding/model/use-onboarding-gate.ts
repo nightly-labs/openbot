@@ -9,9 +9,11 @@ type Decision = "show" | "hide";
 
 export function useOnboardingGate(): { active: boolean; finish: () => void } {
   const { session } = useMobileSession();
-  const agents = useMobileWorkspaceSelector((current) => current.agents);
   const servers = useMobileWorkspaceSelector((current) => current.servers);
   const activeServerId = useMobileWorkspaceSelector((current) => current.activeServer.id);
+  const activeServerHasAgents = useMobileWorkspaceSelector((current) =>
+    current.agents.some((agent) => agent.serverId === current.activeServer.id),
+  );
   const serverDirectoryState = useMobileWorkspaceSelector((current) => current.serverDirectoryState);
   const userId = session?.user.id ?? null;
   const progressReady = useOnboardingProgress((state) => state.ready);
@@ -26,7 +28,7 @@ export function useOnboardingGate(): { active: boolean; finish: () => void } {
     else if (serverDirectoryState === "ready") {
       if (servers.length === 0) next = "show";
       else if (selected?.state === "online" && !selected.initialConnectionPending) {
-        const empty = !agents.some((agent) => agent.serverId === selected.id);
+        const empty = !activeServerHasAgents;
         next = empty || replay ? "show" : "hide";
       }
     }

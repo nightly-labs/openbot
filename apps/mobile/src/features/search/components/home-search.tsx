@@ -4,22 +4,6 @@ import { type Href, router, useFocusEffect } from "expo-router";
 import { useNavigation } from "expo-router/react-navigation";
 import { Spinner, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import type { LucideIcon } from "lucide-react-native";
-import ArrowUp from "lucide-react-native/icons/arrow-up";
-import CalendarClock from "lucide-react-native/icons/calendar-clock";
-import ChartArea from "lucide-react-native/icons/chart-area";
-import Check from "lucide-react-native/icons/check";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
-import CircleX from "lucide-react-native/icons/circle-x";
-import EyeOff from "lucide-react-native/icons/eye-off";
-import LayoutDashboard from "lucide-react-native/icons/layout-dashboard";
-import ListChecks from "lucide-react-native/icons/list-checks";
-import ListRestart from "lucide-react-native/icons/list-restart";
-import Plus from "lucide-react-native/icons/plus";
-import Search from "lucide-react-native/icons/search";
-import Settings from "lucide-react-native/icons/settings";
-import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
-import UsersRound from "lucide-react-native/icons/users-round";
 import {
   memo,
   type PropsWithChildren,
@@ -82,6 +66,24 @@ import { currentText, useText } from "@/shared/lib/text";
 import { fieldDirectionStyle } from "@/shared/lib/text-direction";
 import { typeScale } from "@/shared/lib/type-scale";
 import { useLiquidGlass } from "@/shared/lib/use-liquid-glass";
+import {
+  ArrowUp,
+  CalendarClock,
+  ChartArea,
+  Check,
+  ChevronDown,
+  CircleX,
+  EyeOff,
+  LayoutDashboard,
+  ListChecks,
+  ListRestart,
+  type OpenBotIcon,
+  Plus,
+  Search,
+  Settings,
+  SlidersHorizontal,
+  UsersRound,
+} from "@/shared/ui/icons";
 
 function openSearchedChat(pane: ReturnType<typeof useChatListPane>, agent: MobileAgent): void {
   const open = () =>
@@ -886,7 +888,7 @@ function TargetChip({ agent, onPress }: { agent: MobileAgent; onPress: () => voi
 interface Shortcut {
   id: string;
   label: string;
-  icon: LucideIcon;
+  icon: OpenBotIcon;
   href: Href;
 }
 

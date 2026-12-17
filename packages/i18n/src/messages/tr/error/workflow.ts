@@ -74,6 +74,9 @@ export const messages = {
   "error.workflow.stepMissing": "Bu adım artık yok.",
   "error.workflow.nodeMissing": "Bu adım iş akışında yok.",
   "error.workflow.runMissing": "Bu çalıştırma artık yok.",
+  "error.workflow.queuedMissing": "Bu bekleyen olay artık mevcut değil.",
+  "error.workflow.githubItemBusy":
+    "Bu issue veya pull request için bir çalıştırma hâlâ açık. Bu olay, o çalıştırma bitince başlar.",
   "error.workflow.notRetryable": "Yalnızca başarısız olan veya durdurulan bir adım yeniden çalışabilir.",
   "error.workflow.noDecision": "Bu adım bir karar beklemiyor.",
   "error.workflow.outputPlaceMissing": "Bu çıktı için bir mesajlaşma yeri seçin.",
@@ -85,6 +88,18 @@ export const messages = {
     "Bu çıktı, çalıştırmayı başlatan Slack mesajı üzerinde çalışır. Çalıştırmayı bir Slack anmasından başlatın veya Kanala gönder'i seçin.",
   "error.workflow.telegramNoMessage":
     "Bu çıktı, çalıştırmayı başlatan Telegram mesajı üzerinde çalışır. Çalıştırmayı bir Telegram anmasından başlatın veya Sohbete gönder'i seçin.",
+  "error.workflow.emailNoMessage":
+    "Bu çıktı, çalıştırmayı başlatan e-postayı yanıtlar. Çalıştırmayı bu posta kutusundaki yeni bir e-postadan başlatın veya Yeni e-posta'yı seçin.",
+  "error.workflow.emailNoRecipient": "Alıcı alanına bir adres ekleyin.",
+  "error.workflow.emailNoSubject": "E-posta için bir konu ekleyin.",
+  "error.workflow.emailMailboxGone": "Bu çıktının posta kutusu kaldırılmış. Yeniden bir posta kutusu seçin.",
+  "error.workflow.emailOff":
+    "OpenBot şu anda posta kutusuna bağlanamıyor. Posta kutusunu E-posta'da kontrol edin, ardından yeniden deneyin.",
+  "error.workflow.emailRefused": "Posta sunucusu e-postayı reddetti. Adresleri ve e-postanın boyutunu kontrol edin.",
+  "error.workflow.emailUncertain":
+    "E-posta yolda durdu. Gönderilmiş olabilir. Yeniden denemeden önce Gönderilen klasörüne bakın.",
+  "error.workflow.emailDisabled":
+    "Bu sunucuda e-posta kapalı. Bir sahip veya yönetici bunu sunucu ayarlarından açabilir.",
   "error.workflow.outputConnectionOff":
     "Bu çıktının mesajlaşma bağlantısı kapalı ya da kaldırılmış. Yeniden bir yer seçin.",
   "error.workflow.outputNotRunning": "Mesajlaşma bağlantısı şu anda çalışmıyor. Çalıştığında yeniden deneyin.",

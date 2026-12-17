@@ -47,62 +47,223 @@
 }
 
 .channel-paused-tasks {
-  position: relative;
-  max-height: 35dvh;
-  overflow-y: auto;
-  margin: calc(-1 * var(--openbot-space-6)) var(--openbot-space-3) calc(-1 * var(--openbot-radius-lg));
-  border-radius: var(--openbot-radius-lg) var(--openbot-radius-lg) var(--openbot-radius-md) var(--openbot-radius-md);
-  background: var(--openbot-accent-strong);
-  box-shadow: 0 0 0 1px var(--openbot-accent-soft);
-  -webkit-backdrop-filter: blur(var(--openbot-space-3));
-  backdrop-filter: blur(var(--openbot-space-3));
-  padding-bottom: var(--openbot-radius-lg);
-  color: var(--openbot-accent-text);
-}
+  --channel-task-open: 320ms;
+  --channel-task-close: 200ms;
+  --channel-task-close-ease: cubic-bezier(0.32, 0.08, 0.24, 1);
+  --channel-task-blur: 4px;
+  --channel-task-stagger: 28ms;
 
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin: calc(-1 * var(--openbot-space-6)) var(--openbot-space-3) calc(-1 * var(--openbot-radius-lg));
+  border: 1px solid var(--openbot-border-grouped);
+  border-radius: var(--openbot-radius-lg) var(--openbot-radius-lg) var(--openbot-radius-md) var(--openbot-radius-md);
+  background: var(--openbot-bg-surface);
+  padding-bottom: var(--openbot-radius-lg);
+  overflow: hidden;
+  color: var(--openbot-text-primary);
+  font-size: var(--openbot-text-md);
+  animation: queue-panel-in var(--openbot-duration-normal) var(--openbot-ease-out) both;
+}
+.channel-paused-tasks[data-leaving] {
+  pointer-events: none;
+  animation: channel-tasks-out var(--channel-task-close) var(--channel-task-close-ease) forwards;
+}
 .awaiting-replies + .channel-paused-tasks {
   z-index: 10;
   margin-top: 0;
 }
-
-.channel-paused-task {
+.channel-task-bar {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--openbot-space-2);
   align-items: center;
-  justify-content: space-between;
-  padding: var(--openbot-space-2) var(--openbot-space-3);
+  gap: var(--openbot-space-2);
+  padding: var(--openbot-space-1) var(--openbot-space-2) var(--openbot-space-1) var(--openbot-space-1);
+  font-variant-numeric: tabular-nums;
 }
-.channel-paused-task + .channel-paused-task {
-  border-top: 1px solid var(--openbot-accent-soft);
-}
-.channel-paused-task-text {
+.channel-task-open {
   min-width: 0;
-  flex: 1 1 24ch;
+  flex: 0 1 auto;
+  justify-content: flex-start;
+  gap: var(--openbot-space-2);
+  padding-inline: var(--openbot-space-2);
+  color: var(--openbot-text-primary);
+  font-weight: var(--openbot-weight-regular);
 }
-.channel-paused-task-subject {
-  margin: 0;
+.channel-task-open[aria-expanded="true"]:not(:hover) {
+  background: transparent;
+  color: var(--openbot-text-primary);
+}
+.channel-task-open > span {
   overflow: hidden;
-  font-size: var(--openbot-text-sm);
+  text-overflow: ellipsis;
+}
+.channel-task-count {
+  color: var(--openbot-text-muted);
+}
+.channel-task-chevron {
+  color: var(--openbot-text-muted);
+  transform: rotate(-90deg);
+  transition: transform var(--openbot-duration-normal) var(--openbot-ease-out);
+}
+:dir(rtl) .channel-task-chevron {
+  transform: rotate(90deg);
+}
+.channel-paused-tasks[data-open] .channel-task-chevron {
+  transform: none;
+}
+.channel-task-side {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--openbot-space-1);
+  margin-inline-start: auto;
+}
+.channel-task-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--channel-task-close) var(--channel-task-close-ease);
+}
+.channel-paused-tasks[data-open] .channel-task-panel {
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--channel-task-open) var(--openbot-ease-out);
+}
+.channel-task-panel-inner,
+.channel-task-slot-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+.channel-task-list {
+  margin: 0;
+  list-style: none;
+  max-height: 30dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--openbot-space-1) var(--openbot-space-1);
+}
+.channel-task-slot {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+.channel-task-row {
+  display: flex;
+  align-items: center;
+  gap: var(--openbot-space-3);
+  border-radius: var(--openbot-radius-md);
+  padding: var(--openbot-space-1-5) var(--openbot-space-2);
+  transform-origin: left top;
+  transition:
+    opacity var(--channel-task-close) var(--channel-task-close-ease),
+    filter var(--channel-task-close) var(--channel-task-close-ease),
+    transform var(--channel-task-close) var(--channel-task-close-ease);
+}
+:dir(rtl) .channel-task-row {
+  transform-origin: right top;
+}
+.channel-paused-tasks:not([data-open]) .channel-task-row {
+  opacity: 0;
+  filter: blur(var(--channel-task-blur));
+  transform: translateY(calc(-1 * var(--openbot-space-1))) scale(0.98);
+}
+.channel-paused-tasks[data-open] .channel-task-row {
+  transition:
+    opacity var(--channel-task-open) var(--openbot-ease-out)
+    calc(var(--channel-task-index, 0) * var(--channel-task-stagger)),
+    filter var(--channel-task-open) var(--openbot-ease-out)
+    calc(var(--channel-task-index, 0) * var(--channel-task-stagger)),
+    transform var(--channel-task-open) var(--openbot-ease-out)
+    calc(var(--channel-task-index, 0) * var(--channel-task-stagger));
+}
+.channel-task-row:focus-within {
+  background: var(--openbot-hover);
+}
+@media (hover: hover) and (pointer: fine) {
+  .channel-task-row:hover {
+    background: var(--openbot-hover);
+  }
+}
+.channel-task-slot[data-entering] {
+  animation: channel-task-slot-in var(--channel-task-open) var(--openbot-ease-out) both;
+}
+.channel-task-slot[data-entering] .channel-task-row {
+  animation: channel-task-row-in var(--channel-task-open) var(--openbot-ease-out) both;
+}
+.channel-task-slot[data-leaving] {
+  grid-template-rows: 0fr;
+  pointer-events: none;
+  transition: grid-template-rows var(--channel-task-close) var(--channel-task-close-ease) var(--channel-task-delay, 0ms);
+}
+.channel-paused-tasks .channel-task-slot[data-leaving] .channel-task-row {
+  opacity: 0;
+  filter: blur(var(--channel-task-blur));
+  transform: scale(0.98);
+  transition:
+    opacity var(--channel-task-close) var(--channel-task-close-ease) var(--channel-task-delay, 0ms),
+    filter var(--channel-task-close) var(--channel-task-close-ease) var(--channel-task-delay, 0ms),
+    transform var(--channel-task-close) var(--channel-task-close-ease) var(--channel-task-delay, 0ms);
+}
+.channel-task-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--openbot-space-0-5);
+}
+.channel-task-grow {
+  min-width: 0;
+  flex: 1;
+}
+.channel-task-title,
+.channel-task-meta {
+  display: block;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.channel-paused-task-reason {
-  margin: 0;
-  overflow-wrap: anywhere;
+.channel-task-title {
+  line-height: var(--openbot-leading-md);
+}
+.channel-task-meta {
+  color: var(--openbot-text-muted);
   font-size: var(--openbot-text-sm);
+  line-height: var(--openbot-leading-sm);
+  font-variant-numeric: tabular-nums;
 }
-.channel-paused-task-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--openbot-space-2);
-  align-items: center;
+.channel-task-face {
+  width: var(--openbot-control-xs);
+  height: var(--openbot-control-xs);
+  flex: none;
 }
-.channel-paused-task-actions .ui-button {
-  background: var(--openbot-surface-light);
-  color: var(--openbot-text-on-light);
+.channel-task-menu-face {
+  width: var(--openbot-icon-md);
+  height: var(--openbot-icon-md);
+  flex: none;
 }
-.channel-paused-task-actions .ui-button:hover {
-  background: var(--openbot-surface-light);
-  box-shadow: 0 0 0 1px var(--openbot-text-dim-on-light);
+@keyframes channel-task-slot-in {
+  from {
+    grid-template-rows: 0fr;
+  }
+}
+@keyframes channel-task-row-in {
+  from {
+    opacity: 0;
+    filter: blur(var(--channel-task-blur));
+    transform: translateY(calc(-1 * var(--openbot-space-1))) scale(0.98);
+  }
+}
+@keyframes channel-tasks-out {
+  to {
+    opacity: 0;
+    transform: translateY(5px) scale(0.995);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .channel-paused-tasks {
+    --channel-task-open: 1ms;
+    --channel-task-close: 1ms;
+    --channel-task-stagger: 0ms;
+    animation: none;
+  }
+  .channel-task-chevron {
+    transition: none;
+  }
 }

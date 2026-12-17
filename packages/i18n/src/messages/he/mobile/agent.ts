@@ -10,6 +10,7 @@ export const messages = {
   "mobile.agent.session.unavailable": "הערך השמור {value} אינו זמין. יש לבחור ערך אחר או לאפס אותו.",
   "mobile.agent.session.pending": "השינויים חלים בתור הבא.",
   "mobile.agent.pin.pin": "הצמדה",
+  "mobile.agent.pin.pinToTop": "הצמדה למעלה",
   "mobile.agent.pin.unpin": "ביטול הצמדה",
   "mobile.agent.pin.pinInFolder": "הצמדה בתיקייה",
   "mobile.agent.pin.unpinFromFolder": "ביטול הצמדה בתיקייה",
@@ -212,6 +213,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "סוד חתימה, מוסתר",
   "mobile.agent.webhook.secretOnce": "יש להעתיק את הסוד הזה עכשיו. הוא לא יוצג שוב.",
   "mobile.agent.webhook.copySecret": "העתקת הסוד",
+  "mobile.agent.webhook.secretUrl": "כתובת עם הסוד",
+  "mobile.agent.webhook.copySecretUrl": "העתקת הכתובת עם הסוד",
+  "mobile.agent.webhook.secretUrlHint":
+    "יש לתת את הכתובת הזו לשולח שאינו יכול ליצור את חתימת OpenBot, כמו Tally או Gumroad. היא מקבלת כל גוף JSON או גוף טופס.",
   "mobile.agent.webhook.copyFailed": "לא ניתן להעתיק. יש לנסות שוב.",
   "mobile.agent.webhook.rotate": "יצירת סוד חתימה חדש",
   "mobile.agent.webhook.events": "אירועים",
@@ -324,6 +329,7 @@ export const messages = {
   "mobile.agent.runtime.effort.xhigh": "גבוה מאוד",
   "mobile.agent.runtime.effort.max": "מרבי",
   "mobile.agent.runtime.effort.ultra": "אולטרה",
+  "mobile.agent.runtime.effort.persistent": "מתמשך",
   "mobile.agent.runtime.loadingModels": "טוען מודלים…",
   "mobile.agent.runtime.noModels": "אין מודלים זמינים לספק הזה.",
   "mobile.agent.runtime.searchModels": "חיפוש מודלים",
@@ -412,6 +418,8 @@ export const messages = {
     "כל פרופיל שומר התחברויות ועוגיות משלו. שינוי סוגר את הלשוניות הפתוחות של הסוכן.",
   "mobile.agent.browserProfile.movedNote": "ההתחברויות לאתרים נשארות בפרופיל הישן. הסוכן צריך להתחבר שוב לאתרים האלה.",
   "mobile.agent.browserProfile.saveFailed": "OpenBot לא הצליח לשנות את פרופיל הדפדפן של הסוכן.",
+  "mobile.agent.emailSend.label": "שליחת אימייל בלי לשאול",
+  "mobile.agent.emailSend.footer": "הסוכן שולח אימייל מהחשבונות שלך בלי כרטיס אישור. כל אימייל שנשלח מופיע בצ'אט.",
   "mobile.agent.planCard.label": "הצגת התוכנית לפני משימות ארוכות",
   "mobile.agent.planCard.footer":
     "לפני משימה ארוכה הסוכן מציג את התוכנית שלו. היא מתחילה אחרי 10 שניות, או כשלוחצים על התחלה.",
@@ -437,7 +445,7 @@ export const messages = {
   "mobile.agent.voice.title": "שיחה קולית",
   "mobile.agent.voice.default": "ברירת מחדל",
   "mobile.agent.voice.footer":
-    "כל מי שמנהל שיחה קולית עם {name} שומע את הקול הזה. בברירת מחדל, כל אחד שומע את GPT Live Voice שבחר בהגדרות שלו.",
+    "כל מי שמנהל שיחה קולית עם {name} שומע את הקול הזה. בברירת מחדל, כל אחד שומע את GPT Live Voice שבחר בהגדרות שלו. שינויים חלים מהשיחה הקולית הבאה.",
   "mobile.agent.voice.footerReadOnly":
     "כל מי שמנהל שיחה קולית עם {name} שומע את הקול הזה. בברירת מחדל, כל אחד שומע את GPT Live Voice שבחר בהגדרות שלו. רק מי שיכול לנהל את {name} יכול לשנות אותו.",
   "mobile.agent.voice.loadFailed": "לא ניתן לטעון את הקול.",
@@ -787,7 +795,6 @@ export const messages = {
   "mobile.agent.instructionsFile.readFailed": "לא ניתן לקרוא את קובץ ההוראות.",
   "mobile.agent.instructionsFile.loading": "טוען את קובץ ההוראות…",
   "mobile.agent.instructionsFile.unsupported": "המארח הזה לא יכול לערוך את קובץ ההוראות מהתקן מרוחק.",
-  "mobile.agent.edit.offlineBody": "אפשר לבצע שינויים כשהשרת יתחבר. העריכות שלך נשמרות עד לסגירת החלונית הזו.",
   "mobile.agent.runtime.modelsFailed": "לא ניתן לטעון את המודלים.",
   "mobile.agent.record.changeFailedTitle": "לא ניתן לשנות את השגרה",
   "mobile.agent.record.resultDestination.saveFailedTitle": "לא ניתן לשנות לאן התשובות נשלחות",

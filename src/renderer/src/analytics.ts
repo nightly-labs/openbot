@@ -31,6 +31,7 @@ import {
   ANALYTICS_SCHEMA_VERSION,
   configureDesktopReports,
   configureErrorReports,
+  setReportsTelemetry,
   webAnalyticsInstallId,
 } from "./error-reports";
 import { marketplacePlugins } from "./features/settings/marketplace-plugin-source";
@@ -52,7 +53,17 @@ interface AgentAnalyticsProperties {
   server_kind: ServerKind;
 }
 
-const CREDITS_CARD_ACTIONS = ["buy", "enable", "continue", "skip", "mute", "unmute", "allow", "set_default"] as const;
+const CREDITS_CARD_ACTIONS = [
+  "buy",
+  "own",
+  "enable",
+  "continue",
+  "skip",
+  "mute",
+  "unmute",
+  "allow",
+  "set_default",
+] as const;
 type CreditsCardAnalyticsAction = (typeof CREDITS_CARD_ACTIONS)[number];
 
 const WORKFLOW_ACTIONS = [
@@ -309,7 +320,13 @@ interface DesktopAnalyticsEvents {
     role?: "admin" | "member";
   };
   license_action: {
+    entry_point?: "reminder";
+    dismiss_method?: "not_now" | "escape" | "outside" | "other";
     action:
+      | "reminder_shown"
+      | "reminder_dismissed"
+      | "buy_dismissed"
+      | "checkout_clicked"
       | "buy_opened"
       | "checkout_opened"
       | "users_change_requested"
@@ -322,7 +339,7 @@ interface DesktopAnalyticsEvents {
     direction?: "up" | "down";
     failure_code?: string;
   };
-  sales_contact_clicked: { entry_point: "add_server" | "license" | "members" };
+  sales_contact_clicked: { entry_point: "add_server" | "license" | "license_reminder" | "members" };
   billing_return_viewed: { outcome: "completed" | "cancelled"; kind?: "plan" | "license" | "portal" };
   usage_limit_action: {
     action: "shown" | "model_switched" | "waited";
@@ -463,7 +480,7 @@ const EVENT_PROPERTY_ALLOWLIST = {
   hosted_server_upsell: ["action", "entry_point"],
   hosted_server_plans_action: ["action", "entry_point", "plan", "interval", "currency", "failure_code"],
   limit_reached: ["kind", "action", "role"],
-  license_action: ["action", "result", "direction", "failure_code"],
+  license_action: ["action", "entry_point", "dismiss_method", "result", "direction", "failure_code"],
   sales_contact_clicked: ["entry_point"],
   billing_return_viewed: ["outcome", "kind"],
   usage_limit_action: ["action", "from_provider", "to_provider", "to_model"],
@@ -511,6 +528,7 @@ const SAFE_FAILURE_CODES = new Set([
   "email_delivery_failed",
   "email_delivery_not_configured",
   "email_delivery_rate_limited",
+  "email_undeliverable",
   "email_sign_in_failed",
   "email_sign_in_start_failed",
   "identity_save_failed",
@@ -652,6 +670,10 @@ const EVENT_ACTIONS: Partial<Record<AnalyticsEventName, readonly string[]>> = {
   ],
   limit_reached: ["shown", "manage_clicked", "confirmed", "dismissed", "contact_clicked"],
   license_action: [
+    "reminder_shown",
+    "reminder_dismissed",
+    "buy_dismissed",
+    "checkout_clicked",
     "buy_opened",
     "checkout_opened",
     "users_change_requested",
@@ -683,7 +705,8 @@ const EVENT_ENUMS: Partial<Record<AnalyticsEventName, Readonly<Record<string, re
   voice_conversation_action: { trigger: ["button", "voice"] },
   hosted_server_plans_action: { entry_point: HOSTED_SERVER_ENTRY_POINTS },
   limit_reached: { kind: ["servers", "members", "license_users"] },
-  sales_contact_clicked: { entry_point: ["add_server", "license", "members"] },
+  license_action: { entry_point: ["reminder"], dismiss_method: ["not_now", "escape", "outside", "other"] },
+  sales_contact_clicked: { entry_point: ["add_server", "license", "license_reminder", "members"] },
   billing_return_viewed: { kind: ["plan", "license", "portal"] },
   agent_template_action: { entry_point: ["deep_link", "in_app"] },
   usage_viewed: { scope: ["agent", "server"] },
@@ -862,6 +885,8 @@ class DesktopAnalytics {
   #client: OpenPanelClient | null = null;
   #anonymousClient: OpenPanelClient | null = null;
   #disabled = false;
+  #telemetryKnown = false;
+  #telemetryOff = false;
   #trackingEnabled = true;
   #installId: string | null = null;
   #identity: AnalyticsIdentity | null = null;
@@ -878,6 +903,7 @@ class DesktopAnalytics {
   }
 
   configure(appInfo: AppInfo): boolean {
+    if (!this.#telemetryKnown) this.setTelemetryOff(appInfo.telemetryOff === true, appInfo.analyticsInstallId ?? null);
     configureDesktopReports(appInfo, this.#trackingEnabled, this.#identity);
     if (this.#client) return true;
     if (!shouldEnableDesktopAnalytics(appInfo, this.#productionBuild)) {
@@ -892,7 +918,6 @@ class DesktopAnalytics {
       };
       const client = this.#createClient(clientOptions);
       const anonymousClient = this.#createClient(clientOptions);
-      this.#installId = appInfo.analyticsInstallId ?? null;
       const globalProperties = {
         __referrer: "",
         surface: "desktop",
@@ -971,6 +996,22 @@ class DesktopAnalytics {
     this.setUser(null);
   }
 
+  setTelemetryOff(off: boolean, installId: string | null): void {
+    this.#telemetryKnown = true;
+    this.#telemetryOff = off;
+    this.#installId = off ? null : installId;
+    setReportsTelemetry(off, this.#installId);
+    if (!off) {
+      if (this.#trackingEnabled && this.#identity) this.#identifyClient(this.#identity);
+      return;
+    }
+    this.#pending = [];
+    this.#clientQueue.operations = [];
+    this.#anonymousQueue.operations = [];
+    this.#enqueue(this.#clientQueue, "clear", () => this.#client?.clear());
+    this.#enqueue(this.#anonymousQueue, "clear", () => this.#anonymousClient?.clear());
+  }
+
   setTrackingEnabled(enabled: boolean, options: { recordOptOut?: boolean } = {}): void {
     if (this.#trackingEnabled === enabled) return;
     this.#trackingEnabled = enabled;
@@ -1016,7 +1057,7 @@ class DesktopAnalytics {
     properties: DesktopAnalyticsEvents[Name],
     accountId: string | null,
   ): void {
-    if (this.#disabled) return;
+    if (this.#disabled || this.#telemetryOff) return;
     const profileId = this.#trackingEnabled ? accountId : null;
     const sanitized = sanitizeDesktopAnalyticsEvent(name, properties);
     if (!this.#client) {
@@ -1033,6 +1074,7 @@ class DesktopAnalytics {
     profileId: string | null,
     timestamp?: string,
   ): void {
+    if (this.#telemetryOff) return;
     const subject = profileId ?? (this.#trackingEnabled ? null : this.#installId);
     if (!subject && !this.#trackingEnabled) return;
     const client = profileId ? this.#client : this.#anonymousClient;
@@ -1054,6 +1096,7 @@ class DesktopAnalytics {
   }
 
   #identifyClient(user: AnalyticsIdentity): void {
+    if (this.#telemetryOff) return;
     this.#enqueue(this.#clientQueue, "identify", () =>
       this.#client?.identify({ profileId: user.id, email: user.email }),
     );
