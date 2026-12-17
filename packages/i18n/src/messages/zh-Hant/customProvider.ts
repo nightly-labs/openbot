@@ -107,6 +107,8 @@ export const messages = {
   "customProvider.discovery.found": {
     other: "該端點列出了 {count} 個模型。選擇要新增的模型。",
   },
+  "customProvider.discovery.cut":
+    "該端點列出的模型可能比此清單顯示的更多，搜尋也只能找到這些模型。要新增其他模型，請使用「新增模型」並輸入其 ID。",
   "customProvider.discovery.empty": "該端點沒有列出任何模型。請自行新增模型 ID。",
 
   "customProvider.discovery.choose": "選擇模型",

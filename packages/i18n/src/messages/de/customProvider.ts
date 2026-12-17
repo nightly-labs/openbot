@@ -114,6 +114,8 @@ export const messages = {
     one: "Der Endpunkt führt {count} Modell auf. Wähle die Modelle aus, die du hinzufügen möchtest.",
     other: "Der Endpunkt führt {count} Modelle auf. Wähle die Modelle aus, die du hinzufügen möchtest.",
   },
+  "customProvider.discovery.cut":
+    "Der Endpunkt führt möglicherweise mehr Modelle auf, als diese Liste zeigt, und die Suche findet nur diese. Um ein anderes Modell hinzuzufügen, nutze „Modell hinzufügen“ und gib seine ID ein.",
   "customProvider.discovery.empty": "Der Endpunkt führt keine Modelle auf. Füge die Modell-IDs selbst hinzu.",
   "customProvider.discovery.choose": "Modelle auswählen",
   "customProvider.discovery.search": "Modelle suchen",

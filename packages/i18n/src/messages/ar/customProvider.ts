@@ -112,6 +112,8 @@ export const messages = {
     many: "تعرض نقطة النهاية {count} نموذجًا. اختر النماذج المراد إضافتها.",
     other: "تعرض نقطة النهاية {count} نموذج. اختر النماذج المراد إضافتها.",
   },
+  "customProvider.discovery.cut":
+    "قد تعرض نقطة النهاية نماذج أكثر مما تعرضه هذه القائمة، ولا يجد البحث إلا هذه النماذج. لإضافة نموذج آخر، استخدم «إضافة نموذج» واكتب معرّفه.",
   "customProvider.discovery.empty": "لا تعرض نقطة النهاية أي نماذج. أضف معرّفات النماذج بنفسك.",
   "customProvider.discovery.choose": "اختر النماذج",
   "customProvider.discovery.search": "البحث في النماذج",

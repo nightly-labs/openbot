@@ -112,6 +112,8 @@ export const messages = {
     many: "L’endpoint elenca {count} di modelli. Seleziona i modelli da aggiungere.",
     other: "L’endpoint elenca {count} modelli. Seleziona i modelli da aggiungere.",
   },
+  "customProvider.discovery.cut":
+    "L’endpoint potrebbe elencare più modelli di quelli mostrati in questo elenco, e la ricerca trova solo questi. Per aggiungere un altro modello, usa «Aggiungi un modello» e digita il suo ID.",
   "customProvider.discovery.empty": "L’endpoint non elenca modelli. Aggiungi tu gli ID dei modelli.",
   "customProvider.discovery.choose": "Scegli i modelli",
   "customProvider.discovery.search": "Cerca modelli",

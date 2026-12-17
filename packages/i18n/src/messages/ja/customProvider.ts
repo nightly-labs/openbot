@@ -111,6 +111,8 @@ export const messages = {
   "customProvider.discovery.found": {
     other: "エンドポイントに {count} 個のモデルがあります。追加するモデルを選んでください。",
   },
+  "customProvider.discovery.cut":
+    "エンドポイントには、この一覧より多くのモデルがある可能性があります。検索で見つかるのはこの一覧のモデルだけです。ほかのモデルを追加するには、「モデルを追加」を使って ID を入力してください。",
   "customProvider.discovery.empty": "エンドポイントにモデルがありません。モデル ID を自分で追加してください。",
   "customProvider.discovery.choose": "モデルを選択",
   "customProvider.discovery.search": "モデルを検索",
