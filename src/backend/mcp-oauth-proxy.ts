@@ -402,30 +402,34 @@ export class McpOAuthProxy {
     const decoder = new TextDecoder();
     const events = contentType?.toLowerCase().includes("text/event-stream") === true;
     const readsText = googleServer(approval.target.url);
-    const write = (value: string) => mcpCall(() => writeOut(response, value, approval.controller.signal));
+    const write = (value: Uint8Array | string) => mcpCall(() => writeOut(response, value, approval.controller.signal));
     let pending = "";
+    const chunks: Uint8Array[] = [];
     let bytes = 0;
     const cancel = mcpCall(() => reader.cancel()).pipe(Effect.catch(() => Effect.void));
     const relay = Effect.gen({ self: this }, function* () {
       while (true) {
         const { done, value } = yield* mcpCall(() => reader.read());
-        bytes += value?.byteLength ?? 0;
-        pending += done ? decoder.decode() : decoder.decode(value, { stream: true });
         if (!events) {
+          if (value) {
+            chunks.push(value);
+            bytes += value.byteLength;
+          }
           if (bytes > MAX_BODY_BYTES) {
-            yield* write(pending);
-            pending = "";
+            yield* write(Buffer.concat(chunks));
             yield* mcpCall(() => pipeBody(stream, response, approval.controller.signal, null, reader));
             return;
           }
           if (!done) continue;
-          const answer = answerFor(pending, contentType, approval.call.id);
+          const body = Buffer.concat(chunks);
+          const answer = answerFor(body.toString("utf8"), contentType, approval.call.id);
           const need = answer ? approvalNeed(answer, readsText) : null;
           const resolved = need ? yield* this.#approve(approval, need) : null;
-          yield* write(resolved ? JSON.stringify(resolved) : pending);
+          yield* write(resolved ? JSON.stringify(resolved) : body);
           response.end();
           return;
         }
+        pending += done ? decoder.decode() : decoder.decode(value, { stream: true });
         for (let match = EVENT_END.exec(pending); match; match = EVENT_END.exec(pending)) {
           const event = pending.slice(0, match.index);
           const separator = match[0];
@@ -503,7 +507,10 @@ export class McpOAuthProxy {
   ): Effect.fn.Return<DynamicRecord | null, McpOperationError> {
     const { call, agentKey, target, controller } = approval;
     const overLimit = target.meter ? yield* target.meter.take([call.name]) : null;
-    if (overLimit) return limitedAnswer(overLimit.message);
+    if (overLimit) {
+      if (overLimit.stop) this.#options.googleAppsStopped?.(agentKey, overLimit.stop);
+      return limitedAnswer(overLimit.message);
+    }
     const client = this.#options.client;
     const info = client ? clientInfo(client, agentKey) : { name: "openbot", version: "0" };
     const body = Buffer.from(statelessToolCall(call, { name: info.name, version: info.version }, answers));
@@ -548,7 +555,7 @@ function limitedAnswer(message: string): DynamicRecord {
   return { result: { isError: true, content: [{ type: "text", text: message }] } };
 }
 
-async function writeOut(response: ServerResponse, value: string, signal: AbortSignal): Promise<void> {
+async function writeOut(response: ServerResponse, value: Uint8Array | string, signal: AbortSignal): Promise<void> {
   if (value.length > 0 && !response.write(value)) await once(response, "drain", { signal });
 }
 
