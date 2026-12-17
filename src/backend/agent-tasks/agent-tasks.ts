@@ -22,6 +22,7 @@ import {
   type ConversationMessage,
   type ConversationSnapshot,
   fitAgentTaskTitle,
+  type QueueDeliveryStatus,
 } from "@openbot/contracts/ipc";
 import { agentThreadRequestsOf } from "@openbot/contracts/team-protocol/agent-thread-requests-v1";
 import { sourceText } from "@openbot/i18n/source";
@@ -77,6 +78,8 @@ const DIRECT_REPORTS_KEPT = 200;
 const BRIEF_TURNS_KEPT = 200;
 
 const SHOWN_TASK_REPORT_PREFIX = "task-report:";
+
+const PENDING_WAKE_STATUSES: ReadonlySet<QueueDeliveryStatus> = new Set(["queued", "starting", "running"]);
 
 const OPEN_THREADS_IN_TURN_NOTE = 12;
 
@@ -170,6 +173,7 @@ export class AgentTasks implements TaskLanes {
   readonly #briefTurns = new Map<string, string>();
   readonly #notedReports = new Set<string>();
   readonly #directReports = new Set<string>();
+  readonly #pendingWakes = new Set<string>();
   readonly #branches = Semaphore.makeUnsafe(1);
   readonly #starts = Semaphore.makeUnsafe(1);
 
@@ -380,7 +384,7 @@ export class AgentTasks implements TaskLanes {
       outcome,
       closed: task.closedAt !== null,
       stillRunning,
-      shown: outcome === "completed" && this.#reportShownWith(task, messageId),
+      shown: this.#mailbox.heldRequestIdsOf(messageId).length === 0 && this.#reportShownWith(task, messageId),
     };
   }
 
@@ -389,12 +393,18 @@ export class AgentTasks implements TaskLanes {
     if (!mainThreadId) return false;
     const prefix = shownReportId(task.taskId, "");
     const messages = this.#conversation.ensureSnapshot(task.agentId, mainThreadId).messages;
-    for (let index = messages.length - 1; index >= 0; index -= 1) {
-      const id = messages[index]?.id;
-      if (id?.startsWith(prefix))
-        return this.#mailbox.receiptForKey(`task-report:${id.slice(prefix.length)}`)?.messageId === messageId;
-    }
-    return false;
+    return messages.some(
+      ({ id }) =>
+        id.startsWith(prefix) &&
+        this.#mailbox.receiptForKey(`task-report:${id.slice(prefix.length)}`)?.messageId === messageId,
+    );
+  }
+
+  #wakePending(shownId: string, taskId: string): boolean {
+    if (this.#pendingWakes.has(shownId)) return true;
+    const turnId = shownId.slice(shownReportId(taskId, "").length);
+    const receipt = this.#mailbox.receiptForKey(`task-report:${turnId}`);
+    return receipt?.deliveries.some(({ status }) => PENDING_WAKE_STATUSES.has(status)) ?? false;
   }
 
   openThreads(agentId: string): OpenThreadNote[] {
@@ -1064,24 +1074,37 @@ export class AgentTasks implements TaskLanes {
     const shownId = shownReportId(task.taskId, event.turnId);
     const mainThreadId = this.#hooks.agent(task.agentId)?.threadId ?? null;
     if (direct && mainThreadId !== null) {
-      const createdAt = this.#showReport(task, mainThreadId, event.turnId, shownId, answer);
-      if (createdAt === null) return;
-      yield* this.#hooks.reportShown({
-        agentId: task.agentId,
-        threadId: mainThreadId,
-        turnId: event.turnId,
-        messageId: shownId,
-        text: answer,
-        createdAt,
-      });
-      if (!(yield* this.#queueReport(task, event.turnId, answer, []))) return;
-      this.reportsNoted([{ id: shownId, taskId: task.taskId, title: task.title, text: answer }]);
-      this.#hooks.queued(task.agentId);
+      this.#pendingWakes.add(shownId);
+      const queued = yield* this.#showAndWake(task, mainThreadId, event.turnId, shownId, answer).pipe(
+        Effect.ensuring(Effect.sync(() => this.#pendingWakes.delete(shownId))),
+      );
+      if (queued) this.#hooks.queued(task.agentId);
       return;
     }
     const text = taskReportText(task, event.status, answer);
     if (yield* this.#queueReport(task, event.turnId, text, this.#mailbox.taskRequesterIds(task.taskId)))
       this.#hooks.queued(task.agentId);
+  });
+
+  readonly #showAndWake = Effect.fn("AgentTasks.showAndWake")(function* (
+    this: AgentTasks,
+    task: AgentThreadRecord,
+    mainThreadId: string,
+    turnId: string,
+    shownId: string,
+    answer: string,
+  ): Effect.fn.Return<boolean> {
+    const createdAt = this.#showReport(task, mainThreadId, turnId, shownId, answer);
+    if (createdAt === null) return false;
+    yield* this.#hooks.reportShown({
+      agentId: task.agentId,
+      threadId: mainThreadId,
+      turnId,
+      messageId: shownId,
+      text: answer,
+      createdAt,
+    });
+    return yield* this.#queueReport(task, turnId, answer, []);
   });
 
   #queueReport(
@@ -1175,6 +1198,7 @@ export class AgentTasks implements TaskLanes {
       const taskId = shownReportTaskId(message.id);
       const task = taskId === null ? null : this.#store.task(taskId);
       if (!task || task.agentId !== agentId || this.#notedReports.has(message.id)) continue;
+      if (this.#wakePending(message.id, task.taskId)) continue;
       reports.unshift({ id: message.id, taskId: task.taskId, title: task.title, text: message.text });
     }
     return reports;
