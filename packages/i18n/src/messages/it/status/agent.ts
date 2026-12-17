@@ -13,6 +13,8 @@ export const messages = {
     "Tornato a {model} per riprovare. Il provider non indica se il limite di utilizzo è terminato.",
   "status.agent.routineSkippedRunOpen": "Saltata: l'ultima esecuzione non era finita",
   "status.agent.routineSkippedUsageLimit": "Saltata: limite di utilizzo raggiunto",
+  "status.agent.routineSkippedTooLate":
+    "Saltata: è arrivato l'orario successivo prima che questa esecuzione potesse iniziare",
   "status.agent.modelSwitchedForError": "Errore del provider. Passato a {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} non ha più crediti. Passaggio a {model}. Per usarlo di nuovo, aggiungi crediti e poi selezionalo.",

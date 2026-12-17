@@ -294,7 +294,7 @@ export const messages = {
   "mobile.agent.record.dayOfMonth": "Ayın kaçıncı günü",
   "mobile.agent.record.minute": "Dakikası",
   "mobile.agent.record.timeZone": "Zaman dilimi",
-  "mobile.agent.record.missedPolicy": "Planlanan zamanda sunucu kapalıysa",
+  "mobile.agent.record.missedPolicy": "Planlanan zamanda sunucu kapalı veya meşgulse",
   "mobile.agent.record.missedPolicy.skip": "Bu çalıştırmayı atla",
   "mobile.agent.record.missedPolicy.runOnce": "Sunucu geri geldiğinde bir kez çalıştır",
   "mobile.agent.record.checkScript": "Kontrol betiği",

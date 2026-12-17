@@ -23,6 +23,7 @@ export const messages = defineMessages("status.agent", {
     "Switched back to {model} to try it again. The provider did not show if the usage limit ended.",
   "status.agent.routineSkippedRunOpen": "Skipped: the last run had not finished",
   "status.agent.routineSkippedUsageLimit": "Skipped: usage limit reached",
+  "status.agent.routineSkippedTooLate": "Skipped: the next time slot came before this run could start",
   "status.agent.modelSwitchedForError": "Provider error. Switched to {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} has no credits left. Switched to {model}. To use it again, add credits and then select it.",

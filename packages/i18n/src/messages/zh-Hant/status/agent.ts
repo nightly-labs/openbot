@@ -12,6 +12,7 @@ export const messages = {
   "status.agent.modelTriedAfterLimit": "已切換回 {model} 以重試。供應商未顯示用量上限是否已結束。",
   "status.agent.routineSkippedRunOpen": "已跳過：上一次執行尚未結束",
   "status.agent.routineSkippedUsageLimit": "已跳過：已達到使用額度上限",
+  "status.agent.routineSkippedTooLate": "已跳過：此次執行開始前，下一個計劃時間已到",
   "status.agent.modelSwitchedForError": "供應商出錯。已切換到 {model}。",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} 的額度已用完。已切換到 {model}。要再次使用它，請新增額度，然後選擇它。",

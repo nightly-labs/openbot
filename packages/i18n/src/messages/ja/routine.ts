@@ -336,7 +336,7 @@ export const messages = {
   "routine.settings.limitPolicy": "アカウントが上限に達している場合",
   "routine.settings.limitPolicy.wait": "待機してリセット後に実行",
   "routine.settings.limitPolicy.skip": "この実行をスキップ",
-  "routine.settings.missedPolicy": "予定時刻に OpenBot が閉じていた場合",
+  "routine.settings.missedPolicy": "予定時刻に OpenBot が閉じていたか処理中だった場合",
   "routine.settings.missedPolicy.skip": "この実行をスキップ",
   "routine.settings.missedPolicy.runOnce": "OpenBot を開いたときに 1 回実行",
   "routine.settings.runInThread": "別のスレッドで実行",

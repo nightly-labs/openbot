@@ -285,7 +285,7 @@ export const messages = {
   "mobile.agent.record.dayOfMonth": "Dag van de maand",
   "mobile.agent.record.minute": "Minuut",
   "mobile.agent.record.timeZone": "Tijdzone",
-  "mobile.agent.record.missedPolicy": "Als de server uitstond op het geplande tijdstip",
+  "mobile.agent.record.missedPolicy": "Als de server uitstond of bezig was op het geplande tijdstip",
   "mobile.agent.record.missedPolicy.skip": "Deze run overslaan",
   "mobile.agent.record.missedPolicy.runOnce": "Eenmaal uitvoeren als de server terug is",
   "mobile.agent.record.checkScript": "Controlescript",

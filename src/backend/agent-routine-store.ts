@@ -156,6 +156,10 @@ export class AgentRoutineStore extends RoutineStore {
     return toRun(this.attachHandleRow(runId, deliveryId));
   }
 
+  skipQueuedRun(runId: string, reason: string): RoutineRun {
+    return toRun(this.skipQueuedRunRow(runId, reason));
+  }
+
   updateRunStatus(runId: string, status: RoutineRunStatus, error: string | null = null): RoutineRun {
     return toRun(this.updateRunRow(runId, status, error));
   }

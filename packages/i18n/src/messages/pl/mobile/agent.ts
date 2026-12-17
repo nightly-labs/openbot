@@ -305,7 +305,7 @@ export const messages = {
   "mobile.agent.record.dayOfMonth": "Dzień miesiąca",
   "mobile.agent.record.minute": "Minuta",
   "mobile.agent.record.timeZone": "Strefa czasowa",
-  "mobile.agent.record.missedPolicy": "Gdy serwer był wyłączony w zaplanowanym czasie",
+  "mobile.agent.record.missedPolicy": "Gdy serwer był wyłączony lub zajęty w zaplanowanym czasie",
   "mobile.agent.record.missedPolicy.skip": "Pomiń to uruchomienie",
   "mobile.agent.record.missedPolicy.runOnce": "Uruchom raz, gdy serwer wróci",
   "mobile.agent.record.checkScript": "Skrypt sprawdzający",

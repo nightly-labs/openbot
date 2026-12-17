@@ -275,7 +275,7 @@ export const messages = {
   "mobile.agent.record.dayOfMonth": "วันที่ของเดือน",
   "mobile.agent.record.minute": "นาที",
   "mobile.agent.record.timeZone": "เขตเวลา",
-  "mobile.agent.record.missedPolicy": "หากเซิร์ฟเวอร์ปิดอยู่ในเวลาที่กำหนด",
+  "mobile.agent.record.missedPolicy": "หากเซิร์ฟเวอร์ปิดอยู่หรือไม่ว่างในเวลาที่กำหนด",
   "mobile.agent.record.missedPolicy.skip": "ข้ามการเรียกใช้นี้",
   "mobile.agent.record.missedPolicy.runOnce": "เรียกใช้หนึ่งครั้งเมื่อเซิร์ฟเวอร์กลับมา",
   "mobile.agent.record.checkScript": "สคริปต์ตรวจสอบ",

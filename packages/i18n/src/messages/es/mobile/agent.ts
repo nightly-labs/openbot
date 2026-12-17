@@ -282,7 +282,7 @@ export const messages = {
   "mobile.agent.record.dayOfMonth": "Día del mes",
   "mobile.agent.record.minute": "Minuto",
   "mobile.agent.record.timeZone": "Zona horaria",
-  "mobile.agent.record.missedPolicy": "Si el servidor estaba apagado a la hora programada",
+  "mobile.agent.record.missedPolicy": "Si el servidor estaba apagado u ocupado a la hora programada",
   "mobile.agent.record.missedPolicy.skip": "Omitir ejecución",
   "mobile.agent.record.missedPolicy.runOnce": "Ejecutar una vez cuando vuelva el servidor",
   "mobile.agent.record.checkScript": "Script de comprobación",

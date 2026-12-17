@@ -802,6 +802,7 @@ export class DrainScheduler {
         if (taskId === null) yield* this.#hooks.startRequestedNewChat(agentId);
         return;
       }
+      if (context.delivery.sender.kind === "routine" && this.#routines.skipStaleRun(context.delivery.id)) return;
       const planNote = context.planContinuation?.queued
         ? this.#planContinuation.claim(
             agentId,

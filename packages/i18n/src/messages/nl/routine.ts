@@ -352,7 +352,7 @@ export const messages = {
   "routine.settings.limitPolicy": "Als het account de limiet heeft bereikt",
   "routine.settings.limitPolicy.wait": "Wachten en na de reset uitvoeren",
   "routine.settings.limitPolicy.skip": "Deze run overslaan",
-  "routine.settings.missedPolicy": "Als OpenBot gesloten was op het geplande tijdstip",
+  "routine.settings.missedPolicy": "Als OpenBot gesloten of bezig was op het geplande tijdstip",
   "routine.settings.missedPolicy.skip": "Deze run overslaan",
   "routine.settings.missedPolicy.runOnce": "Eén keer uitvoeren als OpenBot opent",
   "routine.settings.runInThread": "Uitvoeren in een aparte thread",

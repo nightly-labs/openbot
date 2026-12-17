@@ -374,7 +374,7 @@ export const messages = {
   "routine.settings.limitPolicy": "אם החשבון הגיע למגבלה",
   "routine.settings.limitPolicy.wait": "להמתין ולהריץ אחרי האיפוס",
   "routine.settings.limitPolicy.skip": "לדלג על הריצה הזו",
-  "routine.settings.missedPolicy": "אם OpenBot היה סגור בזמן המתוזמן",
+  "routine.settings.missedPolicy": "אם OpenBot היה סגור או עסוק בזמן המתוזמן",
   "routine.settings.missedPolicy.skip": "לדלג על הריצה הזו",
   "routine.settings.missedPolicy.runOnce": "להריץ פעם אחת כש-OpenBot נפתח",
   "routine.settings.runInThread": "הרצה בשרשור נפרד",

@@ -357,7 +357,7 @@ export const messages = {
   "routine.settings.limitPolicy": "账号达到额度上限时",
   "routine.settings.limitPolicy.wait": "等待并在重置后运行",
   "routine.settings.limitPolicy.skip": "这次不运行",
-  "routine.settings.missedPolicy": "OpenBot 在计划时间处于关闭状态时",
+  "routine.settings.missedPolicy": "OpenBot 在计划时间处于关闭或忙碌状态时",
   "routine.settings.missedPolicy.skip": "这次不运行",
   "routine.settings.missedPolicy.runOnce": "OpenBot 打开时运行一次",
 

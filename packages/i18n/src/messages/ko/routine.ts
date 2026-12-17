@@ -356,7 +356,7 @@ export const messages = {
   "routine.settings.limitPolicy": "계정이 한도에 도달했을 때",
   "routine.settings.limitPolicy.wait": "초기화될 때까지 기다렸다가 실행",
   "routine.settings.limitPolicy.skip": "이번 실행 건너뛰기",
-  "routine.settings.missedPolicy": "예약된 시간에 OpenBot이 닫혀 있었을 때",
+  "routine.settings.missedPolicy": "예약된 시간에 OpenBot이 닫혀 있거나 작업 중이었을 때",
   "routine.settings.missedPolicy.skip": "이번 실행 건너뛰기",
   "routine.settings.missedPolicy.runOnce": "OpenBot을 열 때 한 번 실행",
   "routine.settings.runInThread": "별도 스레드에서 실행",

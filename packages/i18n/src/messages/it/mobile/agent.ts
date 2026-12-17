@@ -303,7 +303,7 @@ export const messages = {
   "mobile.agent.record.dayOfMonth": "Giorno del mese",
   "mobile.agent.record.minute": "Minuto",
   "mobile.agent.record.timeZone": "Fuso orario",
-  "mobile.agent.record.missedPolicy": "Se il server era spento all'ora pianificata",
+  "mobile.agent.record.missedPolicy": "Se il server era spento o occupato all'ora pianificata",
   "mobile.agent.record.missedPolicy.skip": "Salta questa esecuzione",
   "mobile.agent.record.missedPolicy.runOnce": "Esegui una volta al ritorno del server",
   "mobile.agent.record.checkScript": "Script di controllo",

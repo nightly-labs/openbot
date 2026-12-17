@@ -438,7 +438,7 @@ export const messages = {
   "routine.settings.limitPolicy": "إذا بلغ الحساب حده",
   "routine.settings.limitPolicy.wait": "الانتظار والتشغيل بعد إعادة التعيين",
   "routine.settings.limitPolicy.skip": "تخطي هذا التشغيل",
-  "routine.settings.missedPolicy": "إذا كان OpenBot مغلقًا في الوقت المجدول",
+  "routine.settings.missedPolicy": "إذا كان OpenBot مغلقًا أو مشغولًا في الوقت المجدول",
   "routine.settings.missedPolicy.skip": "تخطي هذا التشغيل",
   "routine.settings.missedPolicy.runOnce": "التشغيل مرة واحدة عند فتح OpenBot",
   "routine.settings.runInThread": "التشغيل في سلسلة منفصلة",

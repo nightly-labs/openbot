@@ -291,7 +291,7 @@ export const messages = {
   "mobile.agent.record.dayOfMonth": "Jour du mois",
   "mobile.agent.record.minute": "Minute",
   "mobile.agent.record.timeZone": "Fuseau horaire",
-  "mobile.agent.record.missedPolicy": "Si le serveur était éteint à l’heure prévue",
+  "mobile.agent.record.missedPolicy": "Si le serveur était éteint ou occupé à l’heure prévue",
   "mobile.agent.record.missedPolicy.skip": "Ignorer cette exécution",
   "mobile.agent.record.missedPolicy.runOnce": "Exécuter une fois au retour du serveur",
   "mobile.agent.record.checkScript": "Script de vérification",

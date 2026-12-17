@@ -22,6 +22,7 @@ export const messages = {
   "status.agent.modelTriedAfterLimit": "สลับกลับไปใช้ {model} เพื่อลองอีกครั้ง ผู้ให้บริการไม่ได้แสดงว่าขีดจำกัดการใช้งานสิ้นสุดแล้วหรือไม่",
   "status.agent.routineSkippedRunOpen": "ข้าม: การรันครั้งก่อนยังไม่เสร็จ",
   "status.agent.routineSkippedUsageLimit": "ข้าม: ถึงขีดจำกัดการใช้งานแล้ว",
+  "status.agent.routineSkippedTooLate": "ข้าม: ถึงเวลารอบถัดไปก่อนที่การรันนี้จะเริ่มได้",
   "status.agent.modelSwitchedForError": "ผู้ให้บริการเกิดข้อผิดพลาด สลับไปใช้ {model}",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} ไม่มีเครดิตเหลือ สลับไปใช้ {model} หากต้องการใช้อีกครั้ง ให้เติมเครดิตแล้วเลือกโมเดลนั้น",
