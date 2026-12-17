@@ -184,6 +184,7 @@ const Providers = createSimpleContext({
     }
 
     function connectProvider(provider: AgentProviderId): Promise<void> {
+      if (!browserSignInOnThisComputer(provider, appInfo()?.platform ?? "")) return connection.connect(provider);
       return startBrowserSignIn(provider, () => providersPort().connectProvider(provider));
     }
 
