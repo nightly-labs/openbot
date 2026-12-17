@@ -265,7 +265,7 @@ const exactMatch = Effect.fn("EmailList.exactMatch")(function* (
   return listed.find((message) => message.messageId === messageId) ?? null;
 });
 
-export interface LocatedMessages {
+interface LocatedMessages {
   target: ListedMessage;
   messages: ListedMessage[];
 }
