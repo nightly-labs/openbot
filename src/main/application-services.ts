@@ -4946,6 +4946,7 @@ export async function createApplicationServices({
     installId: analyticsInstallId,
     readInstallId,
     removeInstallId: () => removeFileIfPresent(analyticsInstallIdFile),
+    recordOff: () => analytics.recordTelemetryOff(),
     changed: (state) => {
       applyTelemetry(state);
       for (const window of BrowserWindow.getAllWindows())

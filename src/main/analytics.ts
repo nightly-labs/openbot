@@ -59,6 +59,7 @@ const OPENPANEL_ORIGIN = "openbot-app://app";
 const PROVIDER_EVENT_PATTERN = new RegExp(`^(?:${AGENT_PROVIDERS.join("|")})_(?:diagnostic|exited|start_failed)$`, "u");
 
 const MAX_PENDING_EVENTS = 100;
+const TELEMETRY_OFF_EVENT_LIMIT_MS = 2_000;
 const MAX_ACTIVE_TURNS = 1_000;
 const MAX_HOSTED_SITE_OPERATIONS = 10_000;
 const ACTIVE_TURN_TTL_MS = 24 * 60 * 60 * 1_000;
@@ -260,6 +261,7 @@ type HostEventName =
   | "system_unclean_exit"
   | "system_main_loop_profile"
   | "system_remote_connect"
+  | "system_telemetry_disabled"
   | "hosted_site_action";
 const LINKED_ONLY_EVENTS: ReadonlySet<HostEventName> = new Set([
   "system_site_visited",
@@ -504,6 +506,7 @@ const HOST_ALLOWLIST = {
     "failed_attempts",
     "signal_home",
   ],
+  system_telemetry_disabled: [],
   hosted_site_action: ["action", "entry_point", "result", "failure_code"],
 } as const satisfies Record<HostEventName, readonly string[]>;
 
@@ -1399,6 +1402,15 @@ export class HostAnalytics {
       }).pipe(Effect.catch(() => Effect.void));
     }
     this.#operationQueue.active = false;
+  });
+
+  readonly recordTelemetryOff = Effect.fn("HostAnalytics.recordTelemetryOff")(function* (this: HostAnalytics) {
+    if (this.#closed) return;
+    this.#track("system_telemetry_disabled", {});
+    if (!this.#operationQueue.active) return;
+    yield* Effect.callback<void>((resume) => {
+      this.#enqueue("track", () => resume(Effect.void));
+    }).pipe(Effect.interruptible, Effect.timeoutOption(TELEMETRY_OFF_EVENT_LIMIT_MS));
   });
 
   readonly close = Effect.fn("HostAnalytics.close")(function* (this: HostAnalytics) {

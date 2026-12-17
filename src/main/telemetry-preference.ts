@@ -35,6 +35,7 @@ export interface TelemetrySwitchOptions {
   installId: string | null;
   readInstallId: () => Effect.Effect<string | null>;
   removeInstallId: () => Effect.Effect<void, PreferenceFileFailure>;
+  recordOff: () => Effect.Effect<void>;
   changed: (state: TelemetryState) => void;
 }
 
@@ -43,6 +44,7 @@ export class TelemetrySwitch {
   readonly #path: string;
   readonly #readInstallId: TelemetrySwitchOptions["readInstallId"];
   readonly #removeInstallId: TelemetrySwitchOptions["removeInstallId"];
+  readonly #recordOff: TelemetrySwitchOptions["recordOff"];
   readonly #changed: TelemetrySwitchOptions["changed"];
   #off: boolean;
   #analyticsWanted: boolean;
@@ -55,6 +57,7 @@ export class TelemetrySwitch {
     this.#installId = options.off ? null : options.installId;
     this.#readInstallId = options.readInstallId;
     this.#removeInstallId = options.removeInstallId;
+    this.#recordOff = options.recordOff;
     this.#changed = options.changed;
   }
 
@@ -72,6 +75,7 @@ export class TelemetrySwitch {
       Effect.gen({ self: this }, function* () {
         if (this.#off && !off) yield* this.#removeInstallId();
         yield* writePreferenceFile(this.#path, { version: 1, off });
+        if (off && !this.#off) yield* this.#recordOff();
         this.#off = off;
         if (off) {
           this.#installId = null;
