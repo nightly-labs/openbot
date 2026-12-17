@@ -216,10 +216,10 @@ export function toAgentMessages(
     const commentary = commentaryRow?.(message, index);
     const text = commentary?.body ?? cleanAgentMessageText(message.text);
     if (existing) {
-      existing.items = [...(existing.items ?? []), text];
-      existing.itemIds = [...(existing.itemIds ?? []), message.id];
-      existing.itemCreatedAt = [...(existing.itemCreatedAt ?? []), message.createdAt];
-      existing.itemStreaming = [...(existing.itemStreaming ?? []), message.status === "streaming"];
+      existing.items?.push(text);
+      existing.itemIds?.push(message.id);
+      existing.itemCreatedAt?.push(message.createdAt);
+      existing.itemStreaming?.push(message.status === "streaming");
       existing.streaming = existing.streaming || message.status === "streaming";
       if (message.trace) existing.trace = message.trace;
       continue;

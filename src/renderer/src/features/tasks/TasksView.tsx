@@ -47,12 +47,12 @@ import {
 } from "solid-js";
 import { actionToast } from "../../action-toast";
 import { useShowAgentSteps } from "../../agent-steps-preference";
-import { toAgentMessages } from "../../app-message-projection";
 import { useChatBubbleStyle } from "../../chat-bubble-style-preference";
 import { readPanelWidth, savePanelWidth } from "../../components/panel-width-storage";
 import { usePlatform } from "../../platform";
 import type { AgentTasks } from "../agent-tasks/agent-tasks-state";
 import { readAgentSelection, writeAgentSelection } from "../agents/agent-selection";
+import { createAgentMessageRows } from "../conversation/agent-message-rows";
 import { rowAttachments } from "../conversation/composer-draft";
 import { latestVisibleAgentMessageId } from "../conversation/conversation-read-state";
 import { classicThreadRows, naturalThreadRows } from "../conversation/narration-rows";
@@ -718,11 +718,10 @@ export function TasksView(props: TasksViewProps) {
       return current && !current.id.startsWith("pending:") ? current : null;
     };
     const owner = () => agentOf(task()?.agentId ?? "");
-    const convertedMessages = createMemo(() => {
-      const conversation = state.conversations[taskId];
-      const shown = conversation?.messages.filter((message) => message.questionPrompt?.resolution !== null);
-      return shown ? toAgentMessages(shown, task()?.agentId) : [];
-    });
+    const convertedMessages = createAgentMessageRows(
+      () => state.conversations[taskId]?.messages,
+      () => task()?.agentId,
+    );
     const messages = createProjection<AgentMessage[]>(() => convertedMessages(), [], { key: "id" });
     const streamHeld = createTurnStreamHold(() => hosted()?.activeTurnId);
     const shownMessages = createMemo(() =>
