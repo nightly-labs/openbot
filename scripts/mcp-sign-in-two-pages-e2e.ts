@@ -444,7 +444,6 @@ async function joinedCase(name: string, action: JoinedAction): Promise<CaseResul
     accounts: { startRelay: unused, relayStatus: () => ({ pageUrl: null, result: null }), cancelSignIn: unused },
     receiveMcpGrant: (state, code) => setup.oauth.receiveAuthorizationCode(state, code),
     receiveMcpRefusal: (state) => setup.oauth.refuseAuthorization(state),
-    cancelMcpSignInPage: (state) => setup.oauth.cancelSignInPage(state),
     printedLink: () => false,
   });
   const client = new SignInRelayClient({
