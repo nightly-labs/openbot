@@ -1451,7 +1451,6 @@ export class AttentionRegistry {
     });
     this.#routines.markRunningForTurn(getString(pending.params, "turnId"));
     const allowance = input.scope === "request" && input.decision === "accept" ? this.#requestAllowance(pending) : null;
-    if (allowance) this.#requestAllowances.add(allowance);
 
     const mutation = pending.hostedSiteMutation;
     if (pending.decide) {
@@ -1493,6 +1492,7 @@ export class AttentionRegistry {
   }
 
   #answerAllowedForRequest(allowance: string, responder: ApprovalResponder | undefined): void {
+    this.#requestAllowances.add(allowance);
     for (const pending of [...this.#approvals.values()]) {
       if (this.#requestAllowance(pending) !== allowance) continue;
       const agentId = pending.approval.agentId;
