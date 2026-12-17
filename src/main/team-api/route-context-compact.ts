@@ -28,12 +28,7 @@ export async function routeContextCompact(
     if (hiddenAgentIds.has(agentId) || !agents.listAgents().some((agent) => agent.id === agentId))
       throw new HttpError(404, sourceText("error.team.agentNotFound"));
     requireAgentLevel(context, agentId, "chat");
-    try {
-      await runCauseEffect(agents.stopContextCompaction({ agentId, compactionId: stringField(body, "compactionId") }));
-    } catch (error) {
-      if (error instanceof ContextCompactRefusedError) throw new HttpError(409, error.message);
-      throw error;
-    }
+    await runCauseEffect(agents.stopContextCompaction({ agentId, compactionId: stringField(body, "compactionId") }));
     return json(200, {});
   }
   if (

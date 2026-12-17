@@ -88,7 +88,6 @@ export const messages = {
   "error.agent.waitBeforeCompactContext": "יש להמתין לסיום התור הפעיל ולריקון התור לפני דחיסת ההקשר.",
   "error.agent.waitBeforeDeleteHistory": "יש להמתין לסיום התור הפעיל ולריקון התור לפני מחיקת ההיסטוריה.",
   "error.agent.compactContextUnavailable": "הסוכן הזה לא יכול לדחוס את ההקשר שלו כעת.",
-  "error.agent.compactionStopUnavailable": "אי אפשר לעצור את הכיווץ הזה. הוא יסתיים מעצמו בעוד כמה דקות.",
   "error.agent.unknown": "סוכן לא מוכר: {id}",
   "error.agent.onlyUserWidensSettings":
     "רק המשתמש יכול לתת לסוכן גישה מלאה או להפעיל שליטה במחשב. יש לבקש מהמשתמש לשנות זאת בהגדרות הסוכן.",

@@ -18,7 +18,16 @@ const CONTEXT_USAGE_V1_CATEGORIES = [
 const STATE_KEYS = ["botId", "threadId", "usage", "compaction"] as const;
 const USAGE_KEYS = ["usedTokens", "windowTokens", "autoCompactAt", "nativeManaged", "estimated"] as const;
 const CATEGORY_KEYS = ["category", "tokens"] as const;
-const COMPACTION_KEYS = ["id", "startedAt", "status", "beforeTokens", "afterTokens", "expectedMs", "reason"] as const;
+const COMPACTION_KEYS = [
+  "id",
+  "startedAt",
+  "status",
+  "beforeTokens",
+  "afterTokens",
+  "expectedMs",
+  "reason",
+  "stoppable",
+] as const;
 const COMPACTION_V1_STATUSES = ["running", "completed", "failed"] as const;
 const COMPACTION_V1_REASONS = ["cacheExpiry"] as const;
 
@@ -96,7 +105,8 @@ function isV1ContextState(state: TeamProtocolV8BaseJsonValue): boolean {
       isOneOf(COMPACTION_V1_STATUSES, compaction.status) &&
       isOptionalCount(compaction.beforeTokens) &&
       isOptionalCount(compaction.afterTokens) &&
-      isOptionalCount(compaction.expectedMs));
+      isOptionalCount(compaction.expectedMs) &&
+      (compaction.stoppable === undefined || isBoolean(compaction.stoppable)));
   return validUsage && validCompaction;
 }
 

@@ -35,6 +35,7 @@ interface ThreadContextBudget {
   compactionResultTokens: number | null;
   repeatedCompactions: number;
   compactedInTurn?: boolean;
+  stoppedByUser?: boolean;
 }
 
 const logger = createOpenBotLogger("context-compaction");
@@ -361,6 +362,7 @@ export class ContextCompaction {
       ...(previous ?? {}),
     };
     compaction.status = status;
+    if (status !== "running") delete compaction.stoppable;
     display.compaction = compaction;
     const before = previous ? previous.beforeTokens : display.usage?.usedTokens;
     if (tokenComparison === "none") {
@@ -769,7 +771,10 @@ export class ContextCompaction {
     budget.phase = "running";
     budget.compactionTurnId = turnId;
     const client = this.#compacting.get(threadId)?.client;
-    if (client) this.#armDeadline(agentId, threadId, client, this.#runTimeoutMs);
+    if (client) {
+      this.#setStoppable(threadId, true);
+      this.#armDeadline(agentId, threadId, client, this.#runTimeoutMs);
+    }
     return true;
   }
 
@@ -853,7 +858,7 @@ export class ContextCompaction {
 
   finish(agentId: string, threadId: string, turnStatus: string): void {
     const budget = this.#budgets.get(threadId);
-    const status = budget?.phase === "stopping" && budget.compactedInTurn ? "completed" : turnStatus;
+    const status = budget?.stoppedByUser && budget.compactedInTurn ? "completed" : turnStatus;
     if (budget && status === "completed") budget.failedCompactions = 0;
     if (budget && status !== "completed") {
       budget.lastCompactedTokens = budget.usedTokens;
@@ -943,31 +948,32 @@ export class ContextCompaction {
     this.#estimating.clear();
   }
 
-  stopRunning(agentId: string, compactionId: string): "stopping" | "handoff" | "idle" {
+  stopRunning(agentId: string, compactionId: string): void {
     const threadId = [...this.#compacting].find(
       ([id, hold]) => hold.agentId === agentId && this.#display.get(id)?.compaction?.id === compactionId,
     )?.[0];
     const budget = threadId ? this.#budgets.get(threadId) : undefined;
-    const hold = threadId ? this.#compacting.get(threadId) : undefined;
-    if (!threadId || !budget || !hold || budget.phase === "idle" || budget.phase === "stopping") return "idle";
-    if (this.#compactsByHandoff(agentId)) return "handoff";
-    logger.info("The user stopped a compaction.", { phase: budget.phase });
+    const client = threadId ? this.#compacting.get(threadId)?.client : undefined;
+    if (!threadId || budget?.phase !== "running" || !budget.compactionTurnId || !client) return;
+    logger.info("The user stopped a compaction.");
+    budget.stoppedByUser = true;
     budget.lastCompactedTokens = budget.usedTokens;
     this.#clearTimer(threadId);
-    if (budget.phase === "running" && budget.compactionTurnId && hold.client)
-      this.#stop(agentId, threadId, hold.client, budget.compactionTurnId);
-    else this.#abandon(agentId, threadId);
-    return "stopping";
+    this.#stop(agentId, threadId, client, budget.compactionTurnId);
   }
 
-  #compactsByHandoff(agentId: string): boolean {
-    const agent = this.#store.get(agentId);
-    return agent ? this.#providers.clientForAgent(agent)?.contextCompaction === "handoff" : false;
+  #setStoppable(threadId: string, stoppable: boolean): void {
+    const compaction = this.#display.get(threadId)?.compaction;
+    if (compaction?.status !== "running" || (compaction.stoppable === true) === stoppable) return;
+    if (stoppable) compaction.stoppable = true;
+    else delete compaction.stoppable;
+    this.#emitChanged();
   }
 
   #stop(agentId: string, threadId: string, client: AgentClient, turnId: string): void {
     const budget = this.#budgets.get(threadId);
     if (!budget) return;
+    this.#setStoppable(threadId, false);
     budget.phase = "stopping";
     const timer = setTimeout(() => this.#abandon(agentId, threadId), this.#graceMs);
     timer.unref?.();
@@ -1074,6 +1080,7 @@ export class ContextCompaction {
       budget.phase = "idle";
       budget.compactionTurnId = null;
       delete budget.compactedInTurn;
+      delete budget.stoppedByUser;
     }
     if (this.#compacting.get(threadId)?.agentId === agentId) this.#compacting.delete(threadId);
   }

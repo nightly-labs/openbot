@@ -1480,7 +1480,7 @@ export function withCompactionMarker(
 ): ChatMessage[] {
   if (!compaction) return messages;
   const marker =
-    stopper && compaction.status === "running"
+    stopper && compaction.status === "running" && compaction.stoppable
       ? { ...compactionMarker(compaction), stop: { ...stopper, compactionId: compaction.id } }
       : compactionMarker(compaction);
   const after = messages.findIndex((row) => {

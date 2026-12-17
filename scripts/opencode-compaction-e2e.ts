@@ -136,7 +136,7 @@ async function stopsHungCompaction(
   }
   const running = await waitFor(`the running compaction of ${name}`, () => {
     const compaction = contextState(agent.id)?.compaction;
-    return compaction?.status === "running" ? compaction : null;
+    return compaction?.status === "running" && compaction.stoppable === true ? compaction : null;
   });
   const queuedText = `Queued during the compaction of ${name}.`;
   await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: queuedText }));

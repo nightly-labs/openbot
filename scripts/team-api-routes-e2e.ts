@@ -2430,17 +2430,7 @@ const fakeAgents: TeamApiAgents = {
       );
     return Effect.void;
   },
-  stopContextCompaction: (input) => {
-    record("stopContextCompaction", input);
-    if (input.compactionId === "compaction-handoff")
-      return Effect.fail(
-        new AgentLifecycleFailed({
-          operation: "stop context compaction",
-          cause: new ContextCompactRefusedError(sourceText("error.agent.compactionStopUnavailable")),
-        }),
-      );
-    return Effect.void;
-  },
+  stopContextCompaction: (input) => Effect.sync(() => record("stopContextCompaction", input)),
   agentIdForRequest: (requestId) => (requestId === 7 ? "agent-ada" : undefined),
   attentionQueue: (agentIds) => {
     const shown = [...agentIds].sort();
@@ -10147,16 +10137,6 @@ try {
       stopped.status === 200 && isDeepStrictEqual(stopped.body, {}) && isDeepStrictEqual(stops(), [[stopBody]]),
       summary(stopped),
     );
-    const handoff = await call("POST", CONTEXT_COMPACTION_STOP_ROUTE, {
-      token: bobToken,
-      json: { agentId: "agent-ada", compactionId: "compaction-handoff" },
-      capabilities: stopCapabilities,
-    });
-    check(
-      "a compaction that cannot stop gets 409 with the host's sentence",
-      errorIs(handoff, 409, sourceText("error.agent.compactionStopUnavailable")),
-      summary(handoff),
-    );
     const missing = await call("POST", CONTEXT_COMPACTION_STOP_ROUTE, {
       token: bobToken,
       json: { agentId: "agent-none", compactionId: "compaction-1" },
@@ -10164,7 +10144,7 @@ try {
     });
     check(
       "an unknown agent gets 404 and stops nothing",
-      errorIs(missing, 404, sourceText("error.team.agentNotFound")) && stops().length === 2,
+      errorIs(missing, 404, sourceText("error.team.agentNotFound")) && stops().length === 1,
       summary(missing),
     );
   }

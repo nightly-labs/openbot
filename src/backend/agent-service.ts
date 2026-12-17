@@ -5973,8 +5973,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   ) {
     yield* lifecycleStep("stop context compaction", () => {
       this.#conversation.requireKnownAgent(input.agentId);
-      if (this.#compaction.stopRunning(input.agentId, input.compactionId) === "handoff")
-        throw new ContextCompactRefusedError(sourceText("error.agent.compactionStopUnavailable"));
+      this.#compaction.stopRunning(input.agentId, input.compactionId);
     });
   }).bind(this);
 

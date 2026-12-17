@@ -296,7 +296,7 @@ export function ConversationComposer() {
     props.agent && props.onClearAgentContext ? { agent: props.agent, start: props.onClearAgentContext } : undefined;
   const compactionStop = (compactionId: string) => {
     const stop = props.onStopContextCompaction;
-    return stop && !props.activeTurnId ? () => stop(compactionId) : undefined;
+    return stop && !props.activeTurnId && context()?.compaction?.stoppable ? () => stop(compactionId) : undefined;
   };
   const newChatMenuItem = () => {
     const action = newChat();
