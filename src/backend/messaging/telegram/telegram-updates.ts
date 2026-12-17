@@ -62,6 +62,46 @@ export function telegramUpdateEvent(
   return messageEvent(message, botId, chatId, state);
 }
 
+export function telegramAlbumId(update: DynamicRecord, chatId: string): string | null {
+  const message = update.message;
+  if (!isDynamicRecord(message) || !isDynamicRecord(message.chat) || String(message.chat.id) !== chatId) return null;
+  return isString(message.media_group_id) && message.media_group_id ? message.media_group_id : null;
+}
+
+export function telegramAlbumEvent(
+  updates: readonly DynamicRecord[],
+  botId: string,
+  chatId: string,
+  state: TelegramChatState,
+): TelegramUpdateEvent | null {
+  const items = updates
+    .map((update) => update.message)
+    .filter(isDynamicRecord)
+    .sort((left, right) => albumOrder(left) - albumOrder(right));
+  const [first] = items;
+  if (!first) return null;
+  const captioned = items.find((item) => isString(item.caption) && item.caption.trim()) ?? first;
+  const files: InboundFile[] = [];
+  for (const file of items.flatMap(inboundFiles)) if (!files.some((known) => known.id === file.id)) files.push(file);
+  const messageIds = items.map((item) => item.message_id).filter(isNumber);
+  return messageEvent(
+    {
+      ...first,
+      caption: captioned.caption,
+      caption_entities: captioned.caption_entities,
+      reply_to_message: first.reply_to_message ?? captioned.reply_to_message,
+    },
+    botId,
+    chatId,
+    state,
+    { files, messageIds },
+  );
+}
+
+function albumOrder(message: DynamicRecord): number {
+  return isNumber(message.message_id) ? message.message_id : 0;
+}
+
 export function telegramRemoval(update: DynamicRecord, botId: string, chatId: string): boolean {
   const member = update.my_chat_member;
   if (isDynamicRecord(member)) {
@@ -89,6 +129,7 @@ function messageEvent(
   botId: string,
   chatId: string,
   state: TelegramChatState,
+  album?: { files: InboundFile[]; messageIds: number[] },
 ): TelegramUpdateEvent | null {
   const from = message.from;
   const messageId = message.message_id;
@@ -105,6 +146,7 @@ function messageEvent(
   if (START_COMMAND.test(rawText.trim())) return null;
   const threadKey = threadKeyOf(message, state);
   state.rememberThread(messageId, threadKey);
+  for (const albumMessageId of album?.messageIds ?? []) state.rememberThread(albumMessageId, threadKey);
   const reply = isDynamicRecord(message.reply_to_message) ? message.reply_to_message : null;
   const replyFrom = reply && isDynamicRecord(reply.from) ? reply.from : null;
   const replyToBot = replyFrom !== null && String(replyFrom.id) === botId;
@@ -136,7 +178,7 @@ function messageEvent(
         }
       : null;
   const { text, mentioned } = withoutMention(rawText, entities, botId, state.botUsername);
-  const files = inboundFiles(message);
+  const files = album?.files ?? inboundFiles(message);
   state.rememberMessage({
     id: String(messageId),
     threadKey,

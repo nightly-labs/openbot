@@ -1,3 +1,4 @@
+import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
 import type {
   ConnectionIdentity,
@@ -9,9 +10,10 @@ import type {
   TransportSink,
 } from "../messaging-types";
 import type { TelegramChatState } from "./telegram-chats";
-import { parseTelegramUpdate, telegramUpdateEvent } from "./telegram-updates";
+import { parseTelegramUpdate, telegramAlbumEvent, telegramAlbumId, telegramUpdateEvent } from "./telegram-updates";
 
 const RECENT_UPDATES = 2_000;
+const ALBUM_WAIT_MS = 1_500;
 const OK: IngressAnswer = { status: 200 };
 
 export interface TelegramTransportOptions {
@@ -27,6 +29,7 @@ export class TelegramTransport implements MessagingTransport {
   readonly #state: TelegramChatState;
   readonly #chatId: string;
   readonly #seen = new Set<number>();
+  readonly #albums = new Map<string, { updates: DynamicRecord[]; timer: ReturnType<typeof setTimeout> }>();
   #sink: TransportSink | null = null;
   #release: (() => void) | null = null;
   #unsubscribe: (() => void) | null = null;
@@ -55,6 +58,7 @@ export class TelegramTransport implements MessagingTransport {
 
   readonly stop = Effect.fn("TelegramTransport.stop")(() =>
     Effect.sync(() => {
+      for (const albumId of [...this.#albums.keys()]) this.#flushAlbum(albumId);
       this.#sink = null;
       this.#unsubscribe?.();
       this.#unsubscribe = null;
@@ -76,6 +80,11 @@ export class TelegramTransport implements MessagingTransport {
     if (!update) return { status: 400 } satisfies IngressAnswer;
     const updateId = update.update_id;
     if (typeof updateId === "number" && this.#remember(updateId)) return OK;
+    const albumId = telegramAlbumId(update, this.#chatId);
+    if (albumId) {
+      this.#collectAlbum(albumId, update);
+      return OK;
+    }
     const event = telegramUpdateEvent(update, this.#identity.botUserId, this.#chatId, this.#state);
     if (!event) return OK;
     if (event.type === "removed")
@@ -90,6 +99,22 @@ export class TelegramTransport implements MessagingTransport {
     }
     return OK;
   });
+
+  #collectAlbum(albumId: string, update: DynamicRecord): void {
+    const album = this.#albums.get(albumId);
+    if (album) clearTimeout(album.timer);
+    const timer = setTimeout(() => this.#flushAlbum(albumId), ALBUM_WAIT_MS);
+    this.#albums.set(albumId, { updates: [...(album?.updates ?? []), update], timer });
+  }
+
+  #flushAlbum(albumId: string): void {
+    const album = this.#albums.get(albumId);
+    if (!album) return;
+    clearTimeout(album.timer);
+    this.#albums.delete(albumId);
+    const event = telegramAlbumEvent(album.updates, this.#identity.botUserId, this.#chatId, this.#state);
+    if (event?.type === "message") this.#sink?.message(event.message);
+  }
 
   #report(state: IngressState): void {
     this.#sink?.state(
