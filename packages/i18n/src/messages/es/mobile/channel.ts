@@ -23,6 +23,10 @@ export const messages = {
   "mobile.channel.task.resume": "Reanudar",
   "mobile.channel.task.reassign": "Reasignar",
   "mobile.channel.task.cancel": "Cancelar tarea",
+  "mobile.channel.task.assignmentLoop":
+    "{names} se pasaron esta tarea demasiadas veces. Se detuvo para evitar un bucle.",
+  "mobile.channel.task.assignmentLoopMembers":
+    "Los miembros se pasaron esta tarea demasiadas veces. Se detuvo para evitar un bucle.",
   "mobile.channel.actions.historyStale": "La tarea cambió, pero no se pudo actualizar el historial del chat.",
   "mobile.channel.actions.refreshFailed": "No se pudo actualizar el historial de la tarea. Inténtalo de nuevo.",
   "mobile.channel.actions.changeFailed": "No se pudo cambiar esta tarea. Inténtalo de nuevo.",

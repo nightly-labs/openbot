@@ -26,6 +26,10 @@ export const messages = {
   "mobile.channel.task.resume": "Sürdür",
   "mobile.channel.task.reassign": "Yeniden ata",
   "mobile.channel.task.cancel": "Görevi iptal et",
+  "mobile.channel.task.assignmentLoop":
+    "{names} bu görevi birbirine çok fazla kez aktardı. Döngüyü önlemek için durduruldu.",
+  "mobile.channel.task.assignmentLoopMembers":
+    "Üyeler bu görevi birbirine çok fazla kez aktardı. Döngüyü önlemek için durduruldu.",
   "mobile.channel.actions.historyStale": "Görev değiştirildi, ancak sohbet geçmişi yenilenemedi.",
   "mobile.channel.actions.refreshFailed": "Görev geçmişi yenilenemedi. Tekrar deneyin.",
   "mobile.channel.actions.changeFailed": "Bu görev değiştirilemedi. Tekrar deneyin.",

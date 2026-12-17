@@ -311,6 +311,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "{name}을(를) 사용하려면 OpenBot을 업데이트해 주세요",
   "mobile.agent.runtime.hostDefault": "호스트 기본값",
   "mobile.agent.runtime.provider": "제공자",
+  "mobile.agent.runtime.customProvider": "사용자 지정",
   "mobile.agent.runtime.account": "계정",
   "mobile.agent.runtime.accountNumbered": "계정 {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "API 키 {number}",

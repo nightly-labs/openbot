@@ -8,7 +8,11 @@ import type { ChatChartSpec } from "@openbot/contracts/chat-chart";
 import { chatMathStart } from "@openbot/contracts/chat-math";
 import { chatPreviewKind } from "@openbot/contracts/chat-preview";
 import { chatTagReferences } from "@openbot/contracts/chat-tag-references";
-import { isWordStarEmphasis, markdownInlinePlainText } from "@openbot/contracts/markdown-preview-text";
+import {
+  isWordStarEmphasis,
+  markdownInlinePlainText,
+  markdownInlineTokensText,
+} from "@openbot/contracts/markdown-preview-text";
 import type { MobileTranslate } from "@openbot/i18n/mobile";
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
@@ -74,7 +78,7 @@ import {
 import { plainMentionParts } from "../model/chat-mentions";
 import { storeCodePreview } from "../model/code-preview-store";
 import { isMessageFileLink, isMessageFileReference, messageLinkFilePath, webLink } from "../model/message-file-target";
-import { createReplyReveal, finishedReplyReveal } from "../model/reply-reveal";
+import { createReplyReveal, finishedReplyReveal, receivedTable } from "../model/reply-reveal";
 import { tableCsv } from "../model/table-copy";
 import { useSolidChatFill } from "./chat-bubble-fill";
 import { ChatCodeBlock } from "./chat-code-block";
@@ -735,11 +739,27 @@ const TABLE_COLUMN_MIN_WIDTH = 56;
 const TABLE_COLUMN_MAX_WIDTH = 240;
 const TABLE_CELL_PADDING = 24;
 const TABLE_CHARACTER_WIDTH = 0.55;
+const TABLE_WORD_CAPITAL_WIDTH = 0.9;
+const TABLE_WORD_LETTER_WIDTH = 0.7;
+const TABLE_WORD_CAPITAL = /\p{Lu}/u;
+const TABLE_WORD_BREAK = /(?:[^\S  ]|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}])+/u;
 const TABLE_INSET = 3;
 const CHAT_CHART_HEIGHT = 240;
 
 function withAlpha(color: string, alpha: string): string {
   return /^#[0-9a-f]{6}$/iu.test(color) ? `${color}${alpha}` : color;
+}
+
+function tableWordEms(word: string): number {
+  return graphemes(word).reduce(
+    (total, letter) => total + (TABLE_WORD_CAPITAL.test(letter) ? TABLE_WORD_CAPITAL_WIDTH : TABLE_WORD_LETTER_WIDTH),
+    0,
+  );
+}
+
+function longestTableWordEms(cell: Tokens.TableCell | undefined): number {
+  const shown = decodeHtmlEntities(markdownInlineTokensText(cell?.tokens ?? []));
+  return Math.max(0, ...shown.split(TABLE_WORD_BREAK).map(tableWordEms));
 }
 
 function useTableCardColor(presentation: TextPresentation): string {
@@ -772,19 +792,25 @@ function MarkdownTable({
   const rowLine = tone?.line ?? card;
   const [frameWidth, setFrameWidth] = useState(0);
   const [headerHeight, setHeaderHeight] = useState(0);
-  const characterWidth = CHAT_TEXT_STYLES[presentation.type].fontSize * presentation.fontScale * TABLE_CHARACTER_WIDTH;
+  const letterSize = CHAT_TEXT_STYLES[presentation.type].fontSize * presentation.fontScale;
+  const characterWidth = letterSize * TABLE_CHARACTER_WIDTH;
+  const sizing = receivedTable(token);
   const contentWidths = useMemo(
     () =>
-      token.header.map((_, column) => {
-        const longest = Math.max(
-          ...[token.header, ...token.rows].map((row) => graphemes(decodeHtmlEntities(row[column]?.text ?? "")).length),
-        );
+      sizing.header.map((_, column) => {
+        const cells = [sizing.header, ...sizing.rows].map((row) => row[column]);
+        const longest = Math.max(...cells.map((cell) => graphemes(decodeHtmlEntities(cell?.text ?? "")).length));
+        const longestWordEms = Math.max(...cells.map(longestTableWordEms));
         return Math.min(
           TABLE_COLUMN_MAX_WIDTH,
-          Math.max(TABLE_COLUMN_MIN_WIDTH, longest * characterWidth + TABLE_CELL_PADDING),
+          Math.max(
+            TABLE_COLUMN_MIN_WIDTH,
+            longest * characterWidth + TABLE_CELL_PADDING,
+            longestWordEms * letterSize + TABLE_CELL_PADDING,
+          ),
         );
       }),
-    [token, characterWidth],
+    [sizing, characterWidth, letterSize],
   );
   const contentTotal = contentWidths.reduce((total, width) => total + width, 0);
   const grow = Math.max(1, (frameWidth - TABLE_INSET * 2) / Math.max(1, contentTotal));
@@ -1361,12 +1387,12 @@ export const ChatMarkdown = memo(function ChatMarkdown({
     () => (finished ? finishedReplyReveal(tokens) : createReplyReveal(tokens)),
     [tokens, finished],
   );
-  const { tokens: visibleTokens, playing } = useReplyPlayback(reveal, playback);
+  const { tokens: visibleTokens, playing, flushed } = useReplyPlayback(reveal, playback);
   const themeForeground = useThemeColor("foreground");
   const textColor = String(useCSSVariable("--openbot-text-primary"));
   const chipBackground = tone?.chip ?? withAlpha(textColor, "14");
   const codeColor = tone?.foreground ?? themeForeground;
-  const animateTail = (streaming || playing) && animationEnabled && textReveal;
+  const animateTail = (streaming || playing) && !flushed && animationEnabled && textReveal;
   const presentation = useMemo<TextPresentation>(
     () => ({
       selectable,

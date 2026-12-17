@@ -45,7 +45,7 @@ export function AgentModelPickerScreen() {
   const words = search.trim().toLocaleLowerCase().split(/\s+/u).filter(Boolean);
   const options = withAccountModels(
     models.data?.filter(
-      (option) => option.provider === request?.provider && (option.listing !== "kept" || option.id === request?.model),
+      (option) => request?.shows(option) === true && (option.listing !== "kept" || option.id === request.model),
     ) ?? [],
     request?.accountModels ?? [],
   );

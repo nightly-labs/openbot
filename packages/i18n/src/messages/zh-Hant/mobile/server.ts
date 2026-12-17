@@ -142,6 +142,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "該伺服器 {amount}",
   "mobile.server.drawer.credits.label": "點數：你的 {personal}，{name} 上的 {server}",
   "mobile.server.drawer.credits.labelPersonal": "點數：你的 {personal}",
+  "mobile.server.drawer.credits.labelServer": "點數：{name} 上的 {server}",
   "mobile.server.drawer.credits.hint": "開啟你的點數和你的伺服器的點數",
   "mobile.server.drawer.close": "收起伺服器抽屜",
   "mobile.server.invite.noExpiry": "{role} · 永不過期",

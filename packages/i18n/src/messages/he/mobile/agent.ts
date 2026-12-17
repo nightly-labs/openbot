@@ -308,6 +308,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "יש לעדכן את OpenBot כדי להשתמש ב-{name}",
   "mobile.agent.runtime.hostDefault": "ברירת מחדל של המארח",
   "mobile.agent.runtime.provider": "ספק",
+  "mobile.agent.runtime.customProvider": "מותאם אישית",
   "mobile.agent.runtime.account": "חשבון",
   "mobile.agent.runtime.accountNumbered": "חשבון {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "מפתח API {number}",

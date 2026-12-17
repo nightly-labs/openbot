@@ -316,6 +316,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "請更新 OpenBot 以使用 {name}",
   "mobile.agent.runtime.hostDefault": "主機的預設值",
   "mobile.agent.runtime.provider": "供應商",
+  "mobile.agent.runtime.customProvider": "自行設定",
   "mobile.agent.runtime.account": "帳戶",
   "mobile.agent.runtime.accountNumbered": "帳戶 {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "API 金鑰 {number}",

@@ -306,6 +306,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "อัปเดต OpenBot เพื่อใช้ {name}",
   "mobile.agent.runtime.hostDefault": "ค่าเริ่มต้นของโฮสต์",
   "mobile.agent.runtime.provider": "ผู้ให้บริการ",
+  "mobile.agent.runtime.customProvider": "กำหนดเอง",
   "mobile.agent.runtime.account": "บัญชี",
   "mobile.agent.runtime.accountNumbered": "บัญชี {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "คีย์ API {number}",

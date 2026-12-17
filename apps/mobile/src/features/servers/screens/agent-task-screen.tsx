@@ -8,6 +8,7 @@ import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
+import ArrowDown from "lucide-react-native/icons/arrow-down";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, Pressable, useColorScheme, View } from "react-native";
@@ -26,8 +27,10 @@ import type { ApprovalDecision } from "@/features/chat/components/chat-approval-
 import { ChatAttachmentPanel } from "@/features/chat/components/chat-attachment-panel";
 import { ChatComposer } from "@/features/chat/components/chat-composer";
 import { ChatEndPullRing, useChatEndPull } from "@/features/chat/components/chat-end-pull";
+import { ChatGlassIconButton } from "@/features/chat/components/chat-glass-icon-button";
 import { ChatHeader } from "@/features/chat/components/chat-header";
 import { ChatMessageList } from "@/features/chat/components/chat-message-list";
+import { ChatSyncStatus } from "@/features/chat/components/chat-sync-status";
 import { DRAFT_THREAD_ID, useChatThreadMenu } from "@/features/chat/components/chat-thread-menu";
 import { useMarkThreadRead, useThreadOpeningUnread } from "@/features/chat/components/use-agent-thread-reads";
 import { useBranchThread } from "@/features/chat/components/use-branch-thread";
@@ -103,6 +106,8 @@ const PINS_ACTION = "pinned-messages";
 const BROWSER_ACTION = "open-browser";
 const NO_ALIASES: ReadonlyMap<string, string> = new Map();
 const AWAIT_TURN_MS = 10_000;
+const OPENING_TARGET_PAGES = 4;
+const OPENING_TARGET_SEEK_MS = 5_000;
 const taskMessageId = retryOperationIds(() => Crypto.randomUUID());
 
 function onThreadDeleted(task: AgentTask, serverId: string) {
@@ -248,6 +253,12 @@ function AgentTaskChat({
         loadAgentTaskConversation({ agentId, taskId }, serverId, isFocused && foregroundVisit),
       ),
   });
+  const keptConversation = conversation.data !== undefined;
+  const [openingRefreshDone, setOpeningRefreshDone] = useState(false);
+  const catchingUp = !openingRefreshDone && keptConversation && conversation.isFetching;
+  useEffect(() => {
+    if (enabled && keptConversation && !conversation.isFetching) setOpeningRefreshDone(true);
+  }, [enabled, keptConversation, conversation.isFetching]);
   const task = list.data?.tasks.find((item) => item.id === taskId);
   const older = useThreadOlderMessages({
     serverId,
@@ -327,11 +338,37 @@ function AgentTaskChat({
     return lastUnreadLineIds.current;
   }, [unreadLineMessageId, threadMessages]);
   const [unreadOpening, setUnreadOpening] = useState<"pending" | "done">("pending");
+  const openingTargetId = focus ?? (unreadOpening === "pending" ? unreadLineMessageId : null);
+  const openingTargetMissing =
+    openingTargetId !== null &&
+    threadMessages !== undefined &&
+    !threadMessages.some((message) => message.id === openingTargetId);
+  const [openingPagesRead, setOpeningPagesRead] = useState(0);
+  const [openingSeekExpired, setOpeningSeekExpired] = useState(false);
+  const loadOlderMessages = older.loadOlder;
+  const olderMayHoldTarget =
+    openingPagesRead < OPENING_TARGET_PAGES &&
+    !older.olderError &&
+    (older.olderChecking || older.olderLoading || older.hasOlder);
+  const seekingOpeningTarget =
+    openingTargetMissing && online && !openingSeekExpired && (catchingUp || olderMayHoldTarget);
+  useEffect(() => {
+    if (!seekingOpeningTarget) return;
+    const timer = setTimeout(() => setOpeningSeekExpired(true), OPENING_TARGET_SEEK_MS);
+    return () => clearTimeout(timer);
+  }, [seekingOpeningTarget]);
+  useEffect(() => {
+    if (!seekingOpeningTarget || catchingUp || older.olderChecking || older.olderLoading || !older.hasOlder) return;
+    setOpeningPagesRead((read) => read + 1);
+    void loadOlderMessages();
+  }, [seekingOpeningTarget, catchingUp, older.olderChecking, older.olderLoading, older.hasOlder, loadOlderMessages]);
   const opensAtUnread =
     focus === null &&
     unreadOpening === "pending" &&
     online &&
-    (unreadLine === null ? !isDraft && !connecting && openingUnread.keptUnread : unreadLineMessageIds !== null);
+    (unreadLine === null
+      ? !isDraft && !connecting && openingUnread.keptUnread
+      : unreadLineMessageIds !== null || seekingOpeningTarget);
   const clearFocus = useCallback(() => {
     setFocus(null);
     setUnreadOpening("done");
@@ -420,15 +457,6 @@ function AgentTaskChat({
     "background",
   ]);
   const appActive = useAppActive();
-  useMarkThreadRead(
-    serverId,
-    agentId,
-    task ? taskId : null,
-    isFocused && appActive && conversation.data && unreadLine !== null
-      ? (latestReadBoundaryMessage(conversation.data.messages)?.id ?? null)
-      : null,
-    task?.updatedAt ?? null,
-  );
   const [draft, setDraft] = useState("");
   const [sendError, setSendError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -451,8 +479,20 @@ function AgentTaskChat({
     lastUserId,
     questionForm.question ? (questionForm.messageId ?? null) : null,
     focus !== null || opensAtUnread,
+    catchingUp,
   );
-  const focusMissing = focus !== null && Boolean(conversation.data) && chatRowIndex(messages, focus) < 0;
+  const seesLatest = motion.atLatest || (motion.historyVisible && !motion.userScrolled);
+  useMarkThreadRead(
+    serverId,
+    agentId,
+    task ? taskId : null,
+    isFocused && appActive && seesLatest && focus === null && !opensAtUnread && conversation.data && unreadLine !== null
+      ? (latestReadBoundaryMessage(conversation.data.messages)?.id ?? null)
+      : null,
+    task?.updatedAt ?? null,
+  );
+  const focusMissing =
+    focus !== null && Boolean(conversation.data) && !seekingOpeningTarget && chatRowIndex(messages, focus) < 0;
   useEffect(() => {
     if (!focusMissing) return;
     setFocus(null);
@@ -745,6 +785,7 @@ function AgentTaskChat({
                     ? "error"
                     : "loading"
           }
+          catchingUp={catchingUp}
           appActive={appActive}
           activeTurnId={activeTurnId}
           questionForm={questionForm.messageId ? questionForm : undefined}
@@ -792,8 +833,21 @@ function AgentTaskChat({
           onLayout={motion.onComposerLayout}
         >
           {pullOn ? <ChatEndPullRing pull={endPull} target={target} /> : null}
+          {!motion.atBottom && motion.historyVisible && listMessages.length > 0 ? (
+            <View className="absolute -top-14 self-center">
+              <ChatGlassIconButton
+                accessibilityLabel={t("mobile.chat.scrollToLatest")}
+                fallbackBackground={fieldBackground}
+                liquidGlassAvailable={liquidGlassAvailable}
+                onPress={motion.pinToLatest}
+              >
+                <ArrowDown color={String(foreground)} size={22} />
+              </ChatGlassIconButton>
+            </View>
+          ) : null}
           <View style={{ paddingLeft: insets.left, paddingRight: insets.right }}>
             <ConnectionStatus server={server} />
+            <ChatSyncStatus syncing={ready && online && (server?.resuming === true || catchingUp)} />
           </View>
           {showBrowserRequests
             ? taskBrowserRequests

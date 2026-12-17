@@ -342,6 +342,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "حدّث OpenBot لاستخدام {name}",
   "mobile.agent.runtime.hostDefault": "الإعداد الافتراضي للمضيف",
   "mobile.agent.runtime.provider": "المزوّد",
+  "mobile.agent.runtime.customProvider": "مخصص",
   "mobile.agent.runtime.account": "الحساب",
   "mobile.agent.runtime.accountNumbered": "الحساب {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "مفتاح API {number}",

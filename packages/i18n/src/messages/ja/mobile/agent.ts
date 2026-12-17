@@ -316,6 +316,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "{name} を使うには OpenBot を更新してください",
   "mobile.agent.runtime.hostDefault": "ホストの既定",
   "mobile.agent.runtime.provider": "プロバイダー",
+  "mobile.agent.runtime.customProvider": "カスタム",
   "mobile.agent.runtime.account": "アカウント",
   "mobile.agent.runtime.accountNumbered": "アカウント {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "APIキー {number}",

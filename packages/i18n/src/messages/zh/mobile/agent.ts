@@ -314,6 +314,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "请更新 OpenBot 以使用 {name}",
   "mobile.agent.runtime.hostDefault": "主机的默认值",
   "mobile.agent.runtime.provider": "服务商",
+  "mobile.agent.runtime.customProvider": "自行设定",
   "mobile.agent.runtime.account": "账户",
   "mobile.agent.runtime.accountNumbered": "账户 {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "API 密钥 {number}",

@@ -144,6 +144,7 @@ export const messages = {
   "mobile.server.drawer.credits.server": "Bu sunucuda: {amount}",
   "mobile.server.drawer.credits.label": "Krediler: sizin {personal}, {name}: {server}",
   "mobile.server.drawer.credits.labelPersonal": "Krediler: sizin {personal}",
+  "mobile.server.drawer.credits.labelServer": "Krediler: {name}: {server}",
   "mobile.server.drawer.credits.hint": "Kredilerinizi ve sunucularınızın kredilerini açar",
   "mobile.server.drawer.close": "Sunucu menüsünü kapat",
   "mobile.server.invite.noExpiry": "{role} · Süresiz",
