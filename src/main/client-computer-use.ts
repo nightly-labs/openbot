@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { type DynamicRecord, isDynamicRecord, isString, isValueArray } from "@openbot/contracts/runtime-values";
 import { CLIENT_COMPUTER_LIMITS, type ClientComputerResult } from "@openbot/contracts/team-protocol/client-computer-v1";
 import { Effect, Semaphore } from "effect";
@@ -65,6 +65,7 @@ interface RemoteSession {
   client: CuaDriverDaemonClient;
   idle: ReturnType<typeof setTimeout> | undefined;
   turn: Semaphore.Semaphore;
+  started: boolean;
 }
 
 export function remoteComputerUseId(serverId: string, agentId: string): string {
@@ -72,7 +73,7 @@ export function remoteComputerUseId(serverId: string, agentId: string): string {
 }
 
 function driverSessionId(tapId: string): string {
-  return `openbot-remote-${createHash("sha256").update(tapId).digest("hex").slice(0, 12)}`;
+  return `openbot-remote-${createHash("sha256").update(tapId).digest("hex").slice(0, 12)}-${randomUUID().slice(0, 8)}`;
 }
 
 function failed(message: string): ClientComputerFailed {
@@ -243,10 +244,7 @@ export class RemoteComputerUse {
       if (this.#sessions.get(tapId) !== session)
         return Effect.fail(failed("The person stopped Computer Use for this agent."));
       this.#touch(tapId, session);
-      return session.client.call(tool, withScreenshotSize(tool, args)).pipe(
-        Effect.mapError((error) => failed(error.message)),
-        Effect.flatMap((answer) => this.#result(answer)),
-      );
+      return this.#started(session).pipe(Effect.andThen(this.#call(session, tool, withScreenshotSize(tool, args))));
     });
     return session.turn
       .withPermits(1)(run)
@@ -266,11 +264,34 @@ export class RemoteComputerUse {
       maxResponseBytes: MAX_ANSWER_BYTES,
     });
     this.#driver.turnStarted(tapId, REMOTE_TURN_ID);
-    const created: RemoteSession = { agent, client, idle: undefined, turn: Semaphore.makeUnsafe(1) };
+    const created: RemoteSession = { agent, client, idle: undefined, turn: Semaphore.makeUnsafe(1), started: false };
     this.#sessions.set(tapId, created);
     this.#touch(tapId, created);
     this.#changed();
     return created;
+  }
+
+  #call(
+    session: RemoteSession,
+    tool: string,
+    args: DynamicRecord,
+  ): Effect.Effect<ClientComputerResult, ClientComputerFailed> {
+    return session.client.call(tool, args).pipe(
+      Effect.mapError((error) => failed(error.message)),
+      Effect.flatMap((answer) => this.#result(answer)),
+    );
+  }
+
+  #started(session: RemoteSession): Effect.Effect<void, ClientComputerFailed> {
+    if (session.started) return Effect.void;
+    return this.#call(session, "start_session", {}).pipe(
+      Effect.tap(() =>
+        Effect.sync(() => {
+          session.started = true;
+        }),
+      ),
+      Effect.asVoid,
+    );
   }
 
   #result(answer: CuaDriverAnswer): Effect.Effect<ClientComputerResult, ClientComputerFailed> {
