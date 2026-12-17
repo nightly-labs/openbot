@@ -249,6 +249,7 @@ export interface AgentThreadViewProps {
     | undefined;
   onSelectAgent?: ((agentId: string, tabId?: string) => void) | undefined;
   changeMarkerActions?: ChangeMarkerActions | undefined;
+  routineAvailable?: ((marker: ChatActionMarkerModel) => boolean) | undefined;
   onPreview: (attachment: AttachmentSummary) => void;
   onAttachmentAction: (attachment: AttachmentSummary, action: "open" | "reveal" | "download") => void;
   macWindowControls?: boolean | undefined;
@@ -1088,6 +1089,8 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                           onSelectAgent={(agentId, tabId) => props.onSelectAgent?.(agentId, tabId)}
                           onOpenSkill={props.changeMarkerActions?.onOpenSkill}
                           onOpenInstructions={props.changeMarkerActions?.onOpenInstructions}
+                          routineAvailable={props.routineAvailable?.(marker())}
+                          onOpenRoutine={props.routineAvailable ? props.changeMarkerActions?.onOpenRoutine : undefined}
                         />
                       </article>
                     )}
