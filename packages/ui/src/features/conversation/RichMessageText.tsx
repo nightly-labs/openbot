@@ -35,6 +35,7 @@ export interface RichMessageTextProps {
   onOpenWorkspaceFile?: ((path: string, asWritten?: string) => void) | undefined;
   onOpenQuote?: ((messageId: string, text: string) => void) | undefined;
   onOpenTag?: ((kind: "tab" | "thread" | "dashboard", id: string) => void) | undefined;
+  openableTagKinds?: readonly ("tab" | "thread")[] | undefined;
   showCitationFooter?: boolean;
   streamingTailAfter?: number | undefined;
   linkFavicons?: boolean | undefined;
@@ -197,7 +198,11 @@ export function RichMessageText(props: RichMessageTextProps) {
                 name={part.text}
                 class="message-reference-chip"
                 icon={reference.kind === "tab" ? <AppWindow /> : <Split />}
-                onClick={onOpenTag ? () => onOpenTag(reference.kind, reference.id) : undefined}
+                onClick={
+                  onOpenTag && (props.openableTagKinds?.includes(reference.kind) ?? true)
+                    ? () => onOpenTag(reference.kind, reference.id)
+                    : undefined
+                }
               />
             );
           }

@@ -61,6 +61,7 @@ import { createThreadQuestionCard } from "../conversation/ThreadQuestionCard";
 import { createTurnSteps } from "../conversation/turn-steps";
 import { createTurnStreamHold } from "../conversation/turn-stream-hold";
 import { useTurnTrace } from "../conversation/turn-trace";
+import type { DashboardPageOpener } from "../dashboard/dashboard-page-opener";
 import { useRemoteChatContent } from "../servers/remote-chat-content";
 import { createPageHeaderFrame } from "../window/page-header-frame";
 import type { TaskEvent, TasksSource } from "./tasks-port";
@@ -94,6 +95,8 @@ export type TasksVoiceAdapter = TasksVoice & {
   sendTask: () => void;
 };
 
+const THREADS_PAGE_TAG_KINDS = ["thread"] as const;
+
 interface TasksViewProps {
   serverId: string;
   hostName: string;
@@ -114,6 +117,7 @@ interface TasksViewProps {
   taskReadHandler?: AgentTasks["taskReadHandler"] | undefined;
   waitsForAnswer?: ((task: AgentTask) => boolean) | undefined;
   onOpenInChat?: ((task: AgentTask) => void) | undefined;
+  onOpenDashboardPage?: DashboardPageOpener | undefined;
   sendShortcut?: SendShortcut | undefined;
   responseStyle?: ResponseStyle | undefined;
 }
@@ -511,6 +515,19 @@ export function TasksView(props: TasksViewProps) {
     if (taskId && taskId === pending?.task.id) void commit();
   }
 
+  function listedTask(taskId: string): boolean {
+    return Object.values(state.snapshots).some((snapshot) => snapshot.tasks.some((task) => task.id === taskId));
+  }
+
+  const openTaggedReference = () => {
+    const openPage = props.onOpenDashboardPage;
+    if (!openPage) return undefined;
+    return (kind: "tab" | "thread" | "dashboard", id: string) => {
+      if (kind === "dashboard") openPage(id, null);
+      else if (kind === "thread" && listedTask(id)) select(id);
+    };
+  };
+
   async function runAction(action: () => Promise<unknown>, fallback: AppTextKey): Promise<boolean> {
     const current = generation;
     try {
@@ -841,6 +858,8 @@ export function TasksView(props: TasksViewProps) {
                   void runAction(() => props.source.stop(target, props.serverId), "conversation.tasks.error.stop");
               }}
               onOpenLink={props.onOpenLink}
+              onOpenTag={openTaggedReference()}
+              openableTagKinds={THREADS_PAGE_TAG_KINDS}
               onPreview={(attachment) => props.onAttachmentAction(attachment, "open")}
               onAttachmentAction={props.onAttachmentAction}
               remoteContent={remoteChatContent.enabled(props.serverId)}

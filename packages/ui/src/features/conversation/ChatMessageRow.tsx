@@ -69,6 +69,7 @@ export interface ChatMessageRowProps {
   onOpenWorkspaceFile?: ((path: string, asWritten?: string) => void) | undefined;
   onOpenQuote?: ((messageId: string, text: string) => void) | undefined;
   onOpenTag?: ((kind: "tab" | "thread" | "dashboard", id: string) => void) | undefined;
+  openableTagKinds?: readonly ("tab" | "thread")[] | undefined;
   onDownload?: ((attachment: AttachmentSummary) => void) | undefined;
   mediaSource?: AttachmentMediaSource | undefined;
   imageCopies?: ImageCopies | undefined;
@@ -216,6 +217,7 @@ export function ChatMessageRow(props: ChatMessageRowProps): JSX.Element {
       onOpenWorkspaceFile={props.onOpenWorkspaceFile}
       onOpenQuote={props.onOpenQuote}
       onOpenTag={props.onOpenTag}
+      openableTagKinds={props.openableTagKinds}
       onDownload={props.onDownload}
       mediaSource={props.mediaSource}
       imageCopies={props.imageCopies}
