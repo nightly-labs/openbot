@@ -458,6 +458,7 @@ export type ServerPlace = Omit<SettingLinkEntry, "words">;
 
 interface ServerPlaceEntry extends SettingLinkEntry {
   foundWithoutServerWord?: readonly string[];
+  foundOnlyWith?: readonly string[];
   answersProviderAccountQuestion?: true;
 }
 
@@ -503,14 +504,6 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
     words:
       "publish published unpublished reachable reach online offline remote access share sharing other devices device phone mobile extension web another second",
     foundWithoutServerWord: ["publish", "published", "reachable"],
-  },
-  {
-    title: "Share this computer with agents",
-    place: `In the OpenBot desktop app on the computer to share: open the server that runs the agent, then ${SERVER_SETTINGS} > General > Your computer > Share this computer with agents. The desktop app and that server must be version 0.90.0 or later. The web app at openbot.run/app and the phone app do not have it.`,
-    about:
-      "Each member, for their own computer. On: the agents of that server can use this computer for the member who turned it on (run commands, read and write files, open links, take screenshots, and Computer Use when it is ready), with Approval set to Ask each time or Full access. The server of this computer does not show it: its agents already run on this computer.",
-    words: "share sharing shared own user_computer let agents use control access files commands",
-    foundWithoutServerWord: ["share", "sharing", "shared", "user_computer"],
   },
   {
     title: "Transfer",
@@ -588,6 +581,14 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
     about: "Each server has its own agents, chats and settings. The desktop app shows one server at a time.",
     words: "switch change select pick list menu rail layout other",
   },
+  {
+    title: "Share this computer with agents",
+    place: `In the OpenBot desktop app on the computer to share: open the server that runs the agent, then ${SERVER_SETTINGS} > General > Your computer > Share this computer with agents. The desktop app and that server must be version 0.90.0 or later. The web app at openbot.run/app and the phone app do not have it.`,
+    about:
+      "Each member, for their own computer. On: the agents of that server can use this computer for the member who turned it on (run commands, read and write files, open links, take screenshots, and Computer Use when it is ready), with Approval set to Ask each time or Full access. The server of this computer does not show it: its agents already run on this computer.",
+    words: "share sharing shared own user_computer let agents use control access files commands remote connected",
+    foundOnlyWith: ["computer", "computers", "laptop", "machine", "desktop", "pc", "mac", "macbook", "imac"],
+  },
 ];
 
 const CHAT_PLACES: readonly SettingLinkEntry[] = [
@@ -623,9 +624,12 @@ export function searchServerPlaces(query: string, limit = 2): ServerPlace[] {
   const queryTerms = terms(query);
   const asksAboutProviderAccount =
     queryTerms.some((term) => hits(term, ACCOUNT_WORDS)) && queryTerms.some((term) => PROVIDER_WORDS.includes(term));
+  const asked = SERVER_PLACES.filter(
+    ({ foundOnlyWith }) => !foundOnlyWith || queryTerms.some((term) => hits(term, foundOnlyWith)),
+  );
   const places = queryTerms.some((term) => hits(term, SERVER_TERMS))
-    ? SERVER_PLACES
-    : SERVER_PLACES.filter(
+    ? asked
+    : asked.filter(
         ({ foundWithoutServerWord, answersProviderAccountQuestion }) =>
           (foundWithoutServerWord && queryTerms.some((term) => hits(term, foundWithoutServerWord))) ||
           (answersProviderAccountQuestion && asksAboutProviderAccount),
