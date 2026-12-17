@@ -24,6 +24,11 @@ export const messages = {
   "startup.newerDataLoopBody":
     "较新版本的 OpenBot 保存了你的数据，此版本（{version}）无法打开这些数据。OpenBot {loopVersion} 连续多次在打开前停止，因此不会再次安装它。\n\n请在有比 {loopVersion} 更新的版本时安装它。如需帮助，请打开指南。\n\n你的本地数据未被重置或覆盖。",
   "startup.newerDataReleases": "查看版本",
+  "startup.windowBlockedTitle": "OpenBot 无法打开窗口",
+  "startup.windowBlockedBody":
+    "这台电脑上的安全软件可能停止了 OpenBot 窗口。请安装最新版本的 OpenBot，然后重新启动。如果 OpenBot 仍然无法打开，请在安全软件中将 OpenBot.exe 添加为受信任的应用程序。Windows 安全中心的智能应用控制没有此设置。\n\n你的本地数据未被重置或覆盖。",
+  "startup.windowBlockedUpdatingBody":
+    "这台电脑上的安全软件可能停止了 OpenBot 窗口。OpenBot 将安装最新版本，然后重新打开。\n\n你的本地数据未被重置或覆盖。",
   "startup.recoveryWindowTitle": "OpenBot 恢复",
   "startup.recoveryTitle": "OpenBot 未能打开",
   "startup.recoveryBody": {

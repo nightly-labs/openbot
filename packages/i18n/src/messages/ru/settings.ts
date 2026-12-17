@@ -942,6 +942,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "Показать сочетания клавиш",
   "settings.shortcuts.command.openSettings": "Открыть настройки",
   "settings.shortcuts.command.stopAllAgents": "Остановить всех агентов",
+  "settings.shortcuts.command.switchAgent": "Сменить агента",
   "settings.shortcuts.command.switchServer": "Сменить сервер",
   "settings.shortcuts.command.zoom": "Масштаб",
   "settings.shortcuts.refused.invalid": "Добавьте клавишу-модификатор",

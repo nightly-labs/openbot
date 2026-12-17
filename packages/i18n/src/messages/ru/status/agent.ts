@@ -117,6 +117,7 @@ export const messages = {
   "status.agent.skillUsing": "Использование навыка {name}…",
   "status.agent.backdropSetting": "Изменение фона…",
   "status.agent.dashboardUpdating": "Обновление Панели…",
+  "status.agent.widgetUpdating": "Обновление виджета экрана «Домой»…",
   "status.agent.skillReading": "Чтение навыка…",
   "status.agent.toolStepFailed": "Шаг с инструментом не удался. Изучаю результат и решаю, что попробовать дальше…",
   "status.agent.toolResultReviewing": "Изучаю последний результат инструмента…",

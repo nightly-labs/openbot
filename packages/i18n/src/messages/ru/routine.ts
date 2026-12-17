@@ -260,6 +260,9 @@ export const messages = {
   "routine.calendar.loadFailed": "Регулярные задачи не загрузились.",
   "routine.calendar.tomorrowAt": "Завтра, {time}",
   "routine.calendar.entryMeta": "{when} · {schedule} · {status}",
+  "routine.calendar.workflowRunLabel": "Рабочий процесс «{name}», {time}, {status}",
+  "routine.calendar.openWorkflow": "Открыть рабочий процесс «{name}»",
+  "routine.calendar.workflowEntryMeta": "Рабочий процесс · {when} · {schedule} · {status}",
   "routine.calendar.openAgent": "Открыть: {name}",
   "routine.calendar.completed": "Завершена",
   "routine.calendar.new": "Новая регулярная задача",
@@ -346,6 +349,10 @@ export const messages = {
   "routine.webhook.secretWarning": "Скопируйте этот секрет сейчас. Повторно он не отображается.",
   "routine.webhook.secretHidden": "Скрыто",
   "routine.webhook.copySecret": "Копировать секрет",
+  "routine.webhook.secretUrl": "URL с секретом",
+  "routine.webhook.copySecretUrl": "Копировать URL с секретом",
+  "routine.webhook.secretUrlHint":
+    "Дайте этот URL отправителю, который не может создать подпись OpenBot, например Tally или Gumroad. Он принимает любое тело JSON или тело формы.",
   "routine.webhook.regenerateSecret": "Заново создать секрет подписи",
   "routine.webhook.regenerateTitle": "Заново создать секрет подписи?",
   "routine.webhook.regenerateDescription":

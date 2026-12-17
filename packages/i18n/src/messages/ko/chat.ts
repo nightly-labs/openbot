@@ -210,6 +210,8 @@ export const messages = {
   "chat.marker.marketplaceSuggestion": "마켓플레이스 앱을 추천함",
   "chat.marker.settingLink": "설정을 표시함",
   "chat.marker.dashboardPage": "대시보드 페이지를 표시함",
+  "chat.marker.customWidgetCreated": "홈 화면 위젯 {name}을(를) 만들었습니다. 휴대폰에서 OpenBot을 열어 추가하세요.",
+  "chat.marker.customWidgetUpdated": "홈 화면 위젯 {name}을(를) 변경했습니다. 휴대폰에 변경 사항이 표시됩니다.",
   "chat.dashboardPage.created": "새 대시보드 페이지",
   "chat.dashboardPage.updated": "업데이트된 대시보드 페이지",
   "chat.dashboardPage.shown": "대시보드 페이지",

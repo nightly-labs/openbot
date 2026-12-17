@@ -41,20 +41,41 @@ export function turnStartLoaded(messages: readonly ConversationMessage[], turnId
   return messages.findIndex((message) => message.turnId === turnId) > 0;
 }
 
+interface TurnClock {
+  startedAt?: number;
+  measuredStartedAt?: number;
+  firstOutputAt?: number;
+  endedAt?: number;
+}
+
+function tick(clock: TurnClock, message: ConversationMessage, at: number, output: boolean): void {
+  clock.startedAt = Math.min(clock.startedAt ?? at, at);
+  if (output) {
+    clock.firstOutputAt = Math.min(clock.firstOutputAt ?? at, at);
+    clock.endedAt = Math.max(clock.endedAt ?? at, at);
+  }
+  const measured = message.turnStartedAt === undefined ? Number.NaN : messageTime(message.turnStartedAt);
+  if (Number.isFinite(measured)) clock.measuredStartedAt = Math.min(clock.measuredStartedAt ?? measured, measured);
+}
+
+function clockStart(clock: TurnClock): number | undefined {
+  if (clock.measuredStartedAt === undefined) return clock.startedAt;
+  return Math.min(clock.measuredStartedAt, clock.firstOutputAt ?? clock.measuredStartedAt);
+}
+
 export function turnTimes(
   messages: readonly ConversationMessage[],
   turnId: string,
 ): { startedAt: number; endedAt: number } | null {
-  let startedAt = Number.POSITIVE_INFINITY;
-  let endedAt = Number.NEGATIVE_INFINITY;
+  const clock: TurnClock = {};
   for (const message of messages) {
     if (message.turnId !== turnId) continue;
-    const at = Date.parse(message.createdAt);
+    const at = messageTime(message.createdAt);
     if (!Number.isFinite(at)) continue;
-    startedAt = Math.min(startedAt, at);
-    if (isAgentAnswer(message) || isTurnThought(message)) endedAt = Math.max(endedAt, at);
+    tick(clock, message, at, isAgentAnswer(message) || isTurnThought(message));
   }
-  return Number.isFinite(startedAt) ? { startedAt, endedAt: Math.max(startedAt, endedAt) } : null;
+  const startedAt = clockStart(clock);
+  return startedAt === undefined ? null : { startedAt, endedAt: Math.max(startedAt, clock.endedAt ?? startedAt) };
 }
 
 export interface TurnStepsSummary {
@@ -80,13 +101,11 @@ function silentAnswer(message: ConversationMessage): boolean {
   );
 }
 
-interface TurnTally {
+interface TurnTally extends TurnClock {
   thoughts: number;
   thoughtRowId: string;
   answerId: string | null;
   silent: boolean;
-  startedAt?: number;
-  endedAt?: number;
 }
 
 function tallyTurns<T>(
@@ -113,14 +132,13 @@ function tallyTurns<T>(
     else if (silentAnswer(message)) turn.silent = true;
     const at = messageTime(message.createdAt);
     if (!Number.isFinite(at)) continue;
-    turn.startedAt = Math.min(turn.startedAt ?? at, at);
-    if (thought || answer) turn.endedAt = Math.max(turn.endedAt ?? at, at);
+    tick(turn, message, at, thought || answer);
   }
   return turns;
 }
 
 function turnSeconds(turn: TurnTally): number | null {
-  const start = turn.startedAt;
+  const start = clockStart(turn);
   return start === undefined ? null : Math.round((Math.max(start, turn.endedAt ?? 0) - start) / 1000);
 }
 

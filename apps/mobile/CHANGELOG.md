@@ -7,7 +7,7 @@ the [root changelog](../../CHANGELOG.md).
 
 ## [Unreleased]
 
-## [1.4.17] - In review
+## [1.4.17] - 2026-12-17 (iOS)
 
 ### Added
 

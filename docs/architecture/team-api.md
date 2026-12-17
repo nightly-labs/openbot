@@ -737,6 +737,26 @@ time in milliseconds and each next number is the gap to the one before it. A sch
 app, the desktop with a joined server and the web client build the calendar from the per-routine routes
 as before. The host route is `src/main/team-api/route-routine-calendar.ts`.
 
+The optional `routine-calendar-workflows-v1` capability (protocol 10 only) adds
+`POST /v1/routine-calendar/workflows` with the same body. The response has `workflows`: one entry for
+each schedule trigger of a workflow that is not paused and that the member sees on the Workflows page
+(`visibleWorkflowIds`), with `workflowId`, `nodeId`, `name`, `timezone`, `schedule` and `times` (the
+next runs in the range, in the same compact form). It has no past runs. A trigger with a valid
+schedule and no run in the range stays in the list with an empty `times`, as each routine stays in
+`routines`, so the Schedule page does not show its empty state. A trigger whose one-shot time has
+passed has no next run and is not in the list. When the response is larger
+than the WebRTC body budget, the host answers `tooLarge: true` and the client shows no workflows.
+`decodeRoutineCalendarWorkflowsResponse` gives `RoutineCalendarWorkflow[]`. Without the capability,
+the desktop with a joined server and the web client do not send the request and show only routines.
+The Schedule page reads the routines and the workflows in two separate requests (IPC
+`agent:routine-calendar` and `agent:routine-calendar-workflows`). When the workflow read fails, the
+page shows the routines with no workflow entries, and it does not show the load error.
+With the capability, a `workflows-changed` event makes the Schedule page read only this route
+again, not the routines, and the page keeps its calendar when the workflow list did not change, so
+the run and step events of a workflow do not draw the page again. Without the capability the page
+does not reload on `workflows-changed`.
+The mobile Schedule screen does not show workflows yet: it reads only the `routine-calendar-v1` route. The released `routine-calendar-v1` response does not change.
+
 The optional `routine-run-command-v1` capability (protocol 9 only) adds
 `POST /v1/admin/routines/run-command` (`agentId`, `routineId`). It answers `command`, the command that
 runs that routine from a script on the host, as Routines > Copy run command gives it on this computer.

@@ -4,9 +4,13 @@ import type { messages as source } from "../en/computerUse";
 export const messages = {
   "computerUse.permission.screenRecording.title": "Gravação de tela",
   "computerUse.permission.screenRecording.description": "Permite que o OpenBot veja as janelas dos apps.",
+  "computerUse.permission.screenRecording.stillMissing":
+    "Se a chave já estiver ativada, remova o OpenBot de Gravação de tela e áudio do sistema com − e adicione-o de novo. Depois, reinicie o OpenBot.",
   "computerUse.permission.screenRecording.pane": "Gravação de tela e áudio do sistema",
   "computerUse.permission.accessibility.title": "Acessibilidade",
   "computerUse.permission.accessibility.description": "Deixa o OpenBot clicar e digitar.",
+  "computerUse.permission.accessibility.stillMissing":
+    "Se a chave já estiver ativada, remova o OpenBot de Acessibilidade com − e adicione-o de novo.",
   "computerUse.permission.accessibility.pane": "Acessibilidade",
   "computerUse.error.check": "O OpenBot não pôde verificar o Uso do computador.",
   "computerUse.error.openSettings": "O OpenBot não pôde abrir os Ajustes do Sistema.",

@@ -233,6 +233,8 @@ export const messages = {
   "chat.marker.marketplaceSuggestion": "建議了一個市場中的應用",
   "chat.marker.settingLink": "顯示了一個設定",
   "chat.marker.dashboardPage": "顯示了一個儀表板頁面",
+  "chat.marker.customWidgetCreated": "已建立主螢幕小元件 {name}。請在手機上開啟 OpenBot 新增。",
+  "chat.marker.customWidgetUpdated": "已更改主螢幕小元件 {name}。手機會顯示此更改。",
   "chat.dashboardPage.created": "新的儀表板頁面",
   "chat.dashboardPage.updated": "已更新的儀表板頁面",
   "chat.dashboardPage.shown": "儀表板頁面",

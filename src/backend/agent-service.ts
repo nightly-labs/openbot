@@ -268,6 +268,7 @@ import {
   DEFAULT_MEDIA_APPROVAL_CREDITS,
 } from "./agent/credit-media-tools";
 import { CustomEndpoints, MODEL_REMOVED_RETURN_CAUSE, toEndpointChangeFailed } from "./agent/custom-endpoints";
+import type { AgentCustomWidgets } from "./agent/custom-widget-tools";
 import type { AgentDashboardPages } from "./agent/dashboard-page-tools";
 import type { AgentDashboard } from "./agent/dashboard-tools";
 import { requestPreview, type TagReferenceSource } from "./agent/delivery-content";
@@ -611,6 +612,7 @@ export interface AgentServiceOptions {
   libraryFolders?: AgentLibraryFolders | null;
   dashboard?: AgentDashboard | null;
   dashboardPages?: AgentDashboardPages | null;
+  customWidgets?: AgentCustomWidgets | null;
   credentials?: ProviderClientContext;
   offProviders?: readonly AgentProvider[];
   providerAccounts?: ProviderAccountStore;
@@ -822,6 +824,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #libraryFolders: AgentLibraryFolders | null;
   readonly #dashboard: AgentDashboard | null;
   readonly #dashboardPages: AgentDashboardPages | null;
+  readonly #customWidgets: AgentCustomWidgets | null;
   readonly #localSkillTools: (() => LocalSkillTools) | undefined;
   readonly #routineFlowTools: (() => RoutineFlowTools) | undefined;
   readonly #workflowTools: (() => WorkflowTools) | undefined;
@@ -870,6 +873,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       libraryFolders = null,
       dashboard = null,
       dashboardPages = null,
+      customWidgets = null,
       credentials = NO_PROVIDER_CREDENTIALS,
       localSkillTools,
       routineFlowTools,
@@ -921,6 +925,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#libraryFolders = libraryFolders;
     this.#dashboard = dashboard;
     this.#dashboardPages = dashboardPages;
+    this.#customWidgets = customWidgets;
     this.#profileSave = new ProfileSave(store, {
       create: (input, configure, sender) =>
         this.createAgent(
@@ -2555,6 +2560,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       libraryFolders: this.#libraryFolders,
       dashboard: this.#dashboard,
       dashboardPages: this.#dashboardPages,
+      customWidgets: this.#customWidgets,
       ...(this.#localSkillTools === undefined ? {} : { localSkillTools: this.#localSkillTools }),
       ...(this.#routineFlowTools === undefined ? {} : { routineFlowTools: this.#routineFlowTools }),
       ...(this.#workflowTools === undefined ? {} : { workflowTools: this.#workflowTools }),
@@ -3554,6 +3560,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   notifyDashboardPagesChanged(): void {
     this.#emit({ type: "dashboard-pages-changed" });
+  }
+
+  notifyCustomWidgetsChanged(): void {
+    this.#emit({ type: "custom-widgets-changed" });
   }
 
   notifyWorkflowFoldersChanged(): void {
@@ -6371,6 +6381,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           this.#libraryFolders?.removeAgent(agentId) ?? Effect.void,
           this.#dashboard?.removeAgent(agentId) ?? Effect.void,
           this.#dashboardPages?.removeAgent(agentId) ?? Effect.void,
+          this.#customWidgets?.removeAgent(agentId) ?? Effect.void,
         ]).pipe(
           Effect.catch((failure) =>
             Effect.sync(() =>

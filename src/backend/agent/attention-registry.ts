@@ -336,6 +336,12 @@ function respondsAsOwner(responder: ApprovalResponder | undefined): boolean {
   return responder?.owner ?? true;
 }
 
+function requestAllowanceKey(approval: AgentApproval, appTool: string | undefined): string | null {
+  return appTool && approval.kind === "permissions"
+    ? [approval.turnId, approval.agentId, appTool].join("\u0000")
+    : null;
+}
+
 function creditsSum(values: readonly number[]): number {
   return Math.round(values.reduce((total, value) => total + value, 0) * 1000) / 1000;
 }
@@ -355,6 +361,7 @@ interface PendingApproval {
   ownerOnly?: boolean;
   needsPhone?: boolean;
   ownerCall?: OwnerCardCall;
+  appTool?: string;
 }
 
 interface OwnerCardCall {
@@ -456,6 +463,8 @@ const ROUTINE_SAVED_LOGIN_NOT_FILLED =
   "This is a routine run, so nobody can answer a password card. When this text says how to correct the call, correct it and call submit_secret again with the loginId. Else stop the sign-in and say in your report that the user must sign in, and why OpenBot did not fill the saved login. Do not call submit_secret without loginId or request_takeover.";
 const NO_LOGIN_FOR_SITE =
   "No saved login is for the site of this page. A login fits only the site of a website saved in it, with its subdomains, and a sign-in page can be on a different site than the service. When the user says that a login for this account is saved, tell them what to check. In a password manager: add the address of this sign-in page as a website of the login, and keep the login where they share logins with OpenBot; the page of each password manager in Marketplace shows where. In the OpenBot Vault, a login has one website: save a second login for the address of this sign-in page in Server settings > Vault, and let this agent use the login under Agents. Until then, continue as for a site with no saved login.";
+const CONNECT_PASSWORD_MANAGER =
+  "When the user keeps this login in 1Password, Bitwarden or Proton Pass, call openbot.suggest_marketplace_app with app onepassword, bitwarden or protonpass, so that the user gets a button to connect it or to fix its connection. Do not read the password with a password manager command or put it in a script.";
 const VAULT_LOGIN_ADD_FIELDS =
   "A new login needs website and password. When you do not have the password, call request_vault_item kind=login.";
 const VAULT_PASSWORD_EXTERNAL_REFUSED =
@@ -789,6 +798,7 @@ export class AttentionRegistry {
   readonly #prompts = new Map<RequestId, PendingPrompt>();
   readonly #closedQuestions = new Map<string, string[]>();
   readonly #approvals = new Map<RequestId, PendingApproval>();
+  readonly #requestAllowances = new Set<string>();
   readonly #fileChangeTargets = new WeakMap<AgentClient, FileChangeTargets>();
   readonly #takeovers = new Map<RequestId, PendingBrowserTakeover>();
   readonly #heldTakeoverResults = new Map<string, HeldTakeoverResult>();
@@ -1441,6 +1451,7 @@ export class AttentionRegistry {
       return value;
     });
     this.#routines.markRunningForTurn(getString(pending.params, "turnId"));
+    const allowance = input.scope === "request" && input.decision === "accept" ? this.#requestAllowance(pending) : null;
 
     const mutation = pending.hostedSiteMutation;
     if (pending.decide) {
@@ -1467,7 +1478,34 @@ export class AttentionRegistry {
     this.#approvals.delete(input.requestId);
     this.#emitInputResolved("approval", input.requestId, pending.approval.agentId);
     this.#emitRuntimeSnapshot();
+    if (allowance) this.#answerAllowedForRequest(allowance, responder);
   }, Effect.uninterruptible).bind(this);
+
+  #requestAllowance(pending: PendingApproval): string | null {
+    if (pending.alwaysAsk || pending.ownerOnly || pending.needsPhone || pending.media || pending.creditsHold)
+      return null;
+    return requestAllowanceKey(pending.approval, pending.appTool);
+  }
+
+  #allowedForRequest(approval: AgentApproval, appTool: string | undefined): boolean {
+    const key = requestAllowanceKey(approval, appTool);
+    return key !== null && this.#requestAllowances.has(key);
+  }
+
+  #answerAllowedForRequest(allowance: string, responder: ApprovalResponder | undefined): void {
+    this.#requestAllowances.add(allowance);
+    for (const pending of [...this.#approvals.values()]) {
+      if (this.#requestAllowance(pending) !== allowance) continue;
+      const agentId = pending.approval.agentId;
+      const report = (error: unknown) => Effect.sync(() => this.#emitError("auto_approval_failed", error, agentId));
+      Effect.runFork(
+        this.respondToApproval({ requestId: pending.id, decision: "accept" }, responder).pipe(
+          Effect.catch(report),
+          Effect.catchDefect(report),
+        ),
+      );
+    }
+  }
 
   browserTakeoverBlocks(agentId: string, threadId: string, tabId: string | undefined): boolean {
     return [...this.#takeovers.values()].some(
@@ -1580,8 +1618,18 @@ export class AttentionRegistry {
     this.#emitRuntimeSnapshot();
   }, Effect.uninterruptible);
 
-  #answerWithoutAsking(client: AgentClient, request: AppServerRequest, approval: AgentApproval): boolean {
-    if (!this.#answersForAgent(approval.agentId) && !this.#confinedWrite(request, approval)) return false;
+  #answerWithoutAsking(
+    client: AgentClient,
+    request: AppServerRequest,
+    approval: AgentApproval,
+    appTool: string | undefined,
+  ): boolean {
+    if (
+      !this.#answersForAgent(approval.agentId) &&
+      !this.#confinedWrite(request, approval) &&
+      !this.#allowedForRequest(approval, appTool)
+    )
+      return false;
     const answer = () => client.respond(request.id, approvalReply(request.method, request.params, "accept", ""));
     if (approval.kind !== "file-change") answer();
     else
@@ -1686,8 +1734,16 @@ export class AttentionRegistry {
           : null),
       permissions: kind === "permissions" ? approvalPermissions(request.params) : null,
     };
-    if (this.#answerWithoutAsking(client, request, approval)) return;
-    this.#holdApproval({ client, id: request.id, method: request.method, params: request.params, approval });
+    const appTool = getString(request.params, "appTool") ?? undefined;
+    if (this.#answerWithoutAsking(client, request, approval, appTool)) return;
+    this.#holdApproval({
+      client,
+      id: request.id,
+      method: request.method,
+      params: request.params,
+      approval,
+      ...(appTool ? { appTool } : {}),
+    });
   }
 
   readonly awaitToolApproval = Effect.fn("AttentionRegistry.awaitToolApproval")(function* (
@@ -1695,7 +1751,12 @@ export class AttentionRegistry {
     client: AgentClient,
     request: AppServerRequest,
     approval: AgentApproval,
-    options: { readonly alwaysAsk?: boolean; readonly ownerOnly?: boolean; readonly callAgain?: boolean } = {},
+    options: {
+      readonly alwaysAsk?: boolean;
+      readonly ownerOnly?: boolean;
+      readonly callAgain?: boolean;
+      readonly appTool?: string;
+    } = {},
   ) {
     return (yield* this.#awaitToolAnswer(client, request, approval, options)).decision;
   }).bind(this);
@@ -1770,11 +1831,14 @@ export class AttentionRegistry {
       readonly needsPhone?: boolean;
       readonly media?: MediaApprovalOffer;
       readonly callAgain?: boolean;
+      readonly appTool?: string;
     },
   ) {
     if (request.signal?.aborted) return { decision: "cancel" } as const;
     const alwaysAsk = options.alwaysAsk || options.ownerOnly;
     if (!alwaysAsk && this.#answersForAgent(approval.agentId)) return { decision: "accept" } as const;
+    if (!alwaysAsk && !options.needsPhone && !options.media && this.#allowedForRequest(approval, options.appTool))
+      return { decision: "accept" } as const;
     const call = options.ownerOnly && options.callAgain ? ownerCardCall(approval, request) : null;
     if (call) {
       const held = this.#heldOwnerAnswers.get(call.key);
@@ -1807,6 +1871,7 @@ export class AttentionRegistry {
           ...(options.ownerOnly ? { ownerOnly: true } : {}),
           ...(options.needsPhone ? { needsPhone: true } : {}),
           ...(ownerCall ? { ownerCall } : {}),
+          ...(options.appTool ? { appTool: options.appTool } : {}),
         });
     const handOver =
       ownerCall && request.answerBeforeMs !== undefined
@@ -1907,7 +1972,7 @@ export class AttentionRegistry {
         (kind === "file-change" ? legacyFileChangeTarget(request.params) : null),
       permissions: null,
     };
-    if (this.#answerWithoutAsking(client, request, approval)) return;
+    if (this.#answerWithoutAsking(client, request, approval, undefined)) return;
     this.#holdApproval({ client, id: request.id, method: request.method, params: request.params, approval });
   }
 
@@ -2648,11 +2713,11 @@ export class AttentionRegistry {
         ? {
             connected: false,
             logins: [],
-            next: `${closedVault ?? "No password vault is connected."} Use submit_secret without loginId.`,
+            next: `${closedVault ?? "No password vault is connected."} ${CONNECT_PASSWORD_MANAGER} Else use submit_secret without loginId.`,
           }
         : logins.length === 0
           ? // A login matches only pages of its own site, and a sign-in can be on another site (#10502).
-            { connected: true, logins, next: NO_LOGIN_FOR_SITE }
+            { connected: true, logins, next: `${NO_LOGIN_FOR_SITE} ${CONNECT_PASSWORD_MANAGER}` }
           : { connected: true, logins };
     const shown =
       closedVault && logins !== null
@@ -2963,6 +3028,9 @@ export class AttentionRegistry {
   }
 
   clearForTurn(threadId: string, turnId: string, completed: boolean): void {
+    for (const allowance of this.#requestAllowances) {
+      if (allowance.startsWith(`${turnId}\u0000`)) this.#requestAllowances.delete(allowance);
+    }
     for (const [tabId, check] of this.#loginChecks) {
       if (check.turnId === turnId) this.#loginChecks.delete(tabId);
     }

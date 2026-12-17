@@ -559,6 +559,7 @@ export const messages = {
   "mobile.chat.approval.report.send": "ส่งถึงทีม OpenBot",
   "mobile.chat.approval.report.phoneAdds": "โทรศัพท์เครื่องนี้จะเพิ่มข้อมูลต่อไปนี้ลงในรายงาน:",
   "mobile.chat.approval.allow": "อนุญาต",
+  "mobile.chat.approval.allowForRequest": "อนุญาตสำหรับคำขอนี้",
   "mobile.chat.approval.deny": "ปฏิเสธ",
   "mobile.chat.approval.reconnect": "เชื่อมต่อกับ {server} เพื่อตอบคำขอนี้",
   "mobile.chat.approval.sendFailed": "ส่งการตัดสินใจของคุณไม่ได้ ลองอีกครั้ง",

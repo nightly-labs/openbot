@@ -127,6 +127,7 @@ export const messages = {
   "error.provider.modelIdDuplicate": "לשני מודלים יש אותו מזהה.",
   "error.provider.contextWindowInvalid": "חלון ההקשר של מודל חייב להיות מספר שלם של טוקנים בין {min} ל-{max}.",
   "error.provider.maxOutputInvalid": "הפלט המרבי של מודל חייב להיות מספר שלם של טוקנים בין {min} ל-{max}.",
+  "error.provider.maxOutputAboveWindow": "הפלט המרבי של מודל חייב להיות קטן מחלון ההקשר שלו.",
   "error.provider.reasoningEffortsInvalid": "רמות החשיבה של מודל אינן תקינות.",
   "error.provider.inputsInvalid": "סוגי הקלט של מודל אינם תקינים.",
   "error.provider.headersTooMany": "יש יותר מדי כותרות.",

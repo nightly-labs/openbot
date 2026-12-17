@@ -60,7 +60,11 @@ import { BloubAvatarThumbnail } from "@/features/agents/components/bloub-avatar"
 import { ChatActivityGroup } from "@/features/chat/components/chat-activity-group";
 import { ChatActivityRow, type ChatActivitySpec } from "@/features/chat/components/chat-activity-row";
 import { ChatAppSuggestion, ChatMcpSignIn } from "@/features/chat/components/chat-app-suggestion";
-import { type ApprovalDecision, ChatApprovalCard } from "@/features/chat/components/chat-approval-card";
+import {
+  type ApprovalDecision,
+  type ApprovalScope,
+  ChatApprovalCard,
+} from "@/features/chat/components/chat-approval-card";
 import {
   type ChatEventActions,
   ChatEventActionsContext,
@@ -105,6 +109,7 @@ import {
   indexChatMessages,
 } from "@/features/chat/model/chat-messages";
 import type { TurnStepsSummary } from "@/features/chat/model/turn-thinking";
+import { ChatCustomWidgetCard } from "@/features/custom-widgets/components/chat-custom-widget-card";
 import { readableOn } from "@/features/onboarding/model/onboarding-colors";
 import { useRemoteChatContent } from "@/features/servers/model/use-remote-chat-content";
 import { useChatBackdrop } from "@/features/settings/model/chat-backdrop";
@@ -362,7 +367,8 @@ interface ChatMessageListProps {
   approvals?: readonly PendingApproval[];
   browserRequests?: readonly BrowserTakeoverRequest[];
   serverName?: string;
-  onRespondApproval?: (approval: PendingApproval, decision: ApprovalDecision) => Promise<void>;
+  onRespondApproval?: (approval: PendingApproval, decision: ApprovalDecision, scope?: ApprovalScope) => Promise<void>;
+  allowsApprovalForRequest?: boolean;
   readsWholeApprovals?: boolean;
   onLoadWholeApproval?: (approval: PendingApproval) => Promise<void>;
   foreground: ViewStyle["backgroundColor"];
@@ -938,6 +944,14 @@ const MessageRow = memo(function MessageRow({
       <ChatAppSuggestion key={message.id} serverId={serverId} messageId={message.id} appId={message.appId} />
     ) : message.kind === "mcp-sign-in" ? (
       <ChatMcpSignIn key={message.id} serverId={serverId} messageId={message.id} mcpServerId={message.mcpServerId} />
+    ) : message.kind === "custom-widget" ? (
+      <ChatCustomWidgetCard
+        key={message.id}
+        serverId={serverId}
+        widgetId={message.widgetId}
+        action={message.action}
+        name={message.name}
+      />
     ) : message.kind === "skill" ? (
       <SkillEventRow key={message.id} message={message} />
     ) : message.kind === "site" ? (
@@ -1762,6 +1776,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   serverName = "",
   onRespondApproval,
   readsWholeApprovals = false,
+  allowsApprovalForRequest = false,
   onLoadWholeApproval,
   foreground,
   historyState,
@@ -2697,7 +2712,8 @@ export const ChatMessageList = memo(function ChatMessageList({
               showAgentName={target.kind === "channel"}
               serverName={serverName}
               canAnswer={canSend}
-              respond={(decision) => onRespondApproval(approval, decision)}
+              respond={(decision, scope) => onRespondApproval(approval, decision, scope)}
+              allowsForRequest={allowsApprovalForRequest}
               readsWhole={readsWholeApprovals && onLoadWholeApproval !== undefined}
               loadWhole={() => onLoadWholeApproval?.(approval) ?? Promise.resolve()}
             />

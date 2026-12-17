@@ -416,6 +416,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "이 폴더는 그곳으로 옮길 수 없어요.",
   "error.backend.dashboardCardLimit": "대시보드에는 카드를 {limit}개까지만 둘 수 있어요.",
   "error.backend.dashboardCardGone": "카드가 없거나 이미 삭제되었어요.",
+  "error.backend.customWidgetLimit": "이 서버에는 홈 화면 위젯을 {limit}개까지만 저장할 수 있습니다.",
+  "error.backend.customWidgetGone": "위젯이 없거나 이미 삭제되었습니다.",
+  "error.backend.customWidgetPictureGone": "위젯 사진이 없거나 이미 바뀌었습니다.",
   "error.backend.dashboardCardSize": "카드를 이 크기로 할 수 없어요.",
   "error.backend.dashboardChart": "카드의 차트가 올바르지 않아요.",
   "error.backend.dashboardContent": "카드 제목이나 내용이 비어 있거나 너무 길어요.",
@@ -425,6 +428,8 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "페이지를 게시하려면 OpenBot에 로그인하세요.",
   "error.backend.dashboardPageContent":
     "페이지 제목이나 본문이 비어 있거나 너무 길어요. 또는 출처나 루틴이 올바르지 않아요.",
+  "error.backend.dashboardPageMasked":
+    "OpenBot은 페이지를 보여 줄 때 비밀 값을 숨기므로 이 텍스트의 일부(예: key라는 필드의 값)가 숨겨져요. 필드 이름을 바꾸거나 비밀 값을 지운 다음 페이지를 다시 작성하세요.",
   "error.backend.workflowFolderLimit": "서버 하나에는 워크플로 폴더를 최대 {limit}개까지 둘 수 있어요.",
   "error.backend.workflowFolderPlacementLimit": "폴더에 있는 워크플로가 너무 많아요.",
   "error.backend.sectionNameDuplicate": "섹션 이름은 고유해야 해요.",

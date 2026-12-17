@@ -119,6 +119,7 @@ export const messages = {
   "error.provider.modelIdDuplicate": "有两个模型使用了相同的 ID。",
   "error.provider.contextWindowInvalid": "模型的上下文窗口必须是 {min} 到 {max} 之间的整数个 token。",
   "error.provider.maxOutputInvalid": "模型的最大输出必须是 {min} 到 {max} 之间的整数个 token。",
+  "error.provider.maxOutputAboveWindow": "模型的最大输出必须小于其上下文窗口。",
   "error.provider.reasoningEffortsInvalid": "模型的推理强度无效。",
   "error.provider.inputsInvalid": "模型的输入类型无效。",
   "error.provider.headersTooMany": "请求头太多。",

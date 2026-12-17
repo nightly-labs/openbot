@@ -17,6 +17,11 @@ import {
   ROUTINE_CALENDAR_ROUTES,
 } from "@openbot/contracts/team-protocol/routine-calendar-v1";
 import {
+  decodeRoutineCalendarWorkflowsResponse,
+  ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY,
+  ROUTINE_CALENDAR_WORKFLOWS_ROUTES,
+} from "@openbot/contracts/team-protocol/routine-calendar-workflows-v1";
+import {
   decodeRemovedRoutineCheckScript,
   decodeRoutineCheckScripts,
   ROUTINE_CHECK_SCRIPTS_CAPABILITY,
@@ -63,7 +68,8 @@ import {
 import { Effect } from "effect";
 import type { AgentService } from "../../backend/agent-service";
 import { runCauseEffect } from "../../backend/effect-boundary";
-import { localRoutineCalendarSource } from "../local-routine-calendar";
+import type { WorkflowsHandle } from "../../backend/workflows/workflows";
+import { localRoutineCalendarSource, localWorkflowCalendar } from "../local-routine-calendar";
 import {
   decodeAgentSummaries,
   decodeRoutine,
@@ -91,11 +97,13 @@ const runPlaceLogger = createOpenBotLogger("routine-run-place");
 interface RoutineIpcDependencies {
   service: AgentService;
   remoteServers: RemoteServerManager;
+  workflows: Pick<WorkflowsHandle, "scheduledTriggers">;
 }
 
 export function routineIpcHandlers({
   service,
   remoteServers,
+  workflows,
 }: RoutineIpcDependencies): Pick<IpcGroupHandlers, "agentRoutines"> {
   return {
     agentRoutines: {
@@ -189,6 +197,20 @@ export function routineIpcHandlers({
             : null;
           return fromHost ?? calendar(input, remoteCalendarSource(remoteServers, serverId));
         },
+      }),
+      routineCalendarWorkflows: scopedHandler(parseRoutineCalendar, {
+        local: (input) => runCauseEffect(localWorkflowCalendar(workflows, input)),
+        remote: async (input, serverId) =>
+          remoteServers.supportsCapability(serverId, ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY)
+            ? ((await runCauseEffect(
+                remoteServers.request(
+                  serverId,
+                  ROUTINE_CALENDAR_WORKFLOWS_ROUTES.workflows,
+                  decodeRoutineCalendarWorkflowsResponse,
+                  { method: "POST", body: { from: input.from, to: input.to } },
+                ),
+              )) ?? [])
+            : [],
       }),
     },
   };

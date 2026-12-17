@@ -14,7 +14,7 @@ import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 import { Bell, FoldVertical, SquarePen, Trash2 } from "@/shared/ui/icons";
 
-export function AgentNotificationLevelRow({ agent }: { agent: MobileAgent }) {
+export function AgentNotificationLevelRow({ agent, disabled = false }: { agent: MobileAgent; disabled?: boolean }) {
   const { t } = useText();
   const preference = usePushNotificationPreference();
   const synced = useSyncedNotificationLevels((state) => state.servers[agent.serverId]);
@@ -32,6 +32,7 @@ export function AgentNotificationLevelRow({ agent }: { agent: MobileAgent }) {
     <SettingsRow
       leading={<RowIcon icon={Bell} />}
       supportingText={value}
+      disabled={disabled}
       onPress={() =>
         router.push({
           pathname: "/agent-info/[agentId]/notifications",

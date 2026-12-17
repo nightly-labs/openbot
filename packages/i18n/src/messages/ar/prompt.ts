@@ -25,6 +25,7 @@ export const messages = {
   "prompt.approval.agentWorkspace": "مساحة عمل الوكيل",
   "prompt.approval.allow": "سماح",
   "prompt.approval.alwaysAllow": "السماح دائمًا",
+  "prompt.approval.allowForRequest": "السماح لهذا الطلب",
   "prompt.approval.deny": "رفض",
   "prompt.approval.cut":
     "تعرض هذه البطاقة بداية الطلب فقط، لذلك تقدّم الرفض فقط. إذا لم يظهر زر السماح قريبًا، فحدّث OpenBot على الخادم.",
