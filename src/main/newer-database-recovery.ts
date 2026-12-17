@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { UpdateStatus } from "@openbot/contracts/ipc";
 import { isNewerRelease, isValidSemver } from "@openbot/contracts/release-version";
-import type { AppTranslate } from "@openbot/i18n";
+import type { AppTextKey, AppTranslate } from "@openbot/i18n";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect } from "effect";
 import { app, type BrowserWindow, dialog, shell } from "electron";
@@ -24,12 +24,32 @@ const logger = createOpenBotLogger("update");
 const STALLED_INSTALL_DIALOG_MS = 10 * 60_000;
 const GUIDE_URL =
   "https://github.com/openbot-hub/openbot/blob/main/docs/TROUBLESHOOTING.md#openbot-says-a-newer-version-saved-your-data";
+const BLOCKED_WINDOW_GUIDE_URL =
+  "https://github.com/openbot-hub/openbot/blob/main/docs/TROUBLESHOOTING.md#security-software-stops-openbot-on-windows";
 
 interface NewerDatabaseRecoveryOptions {
   window: BrowserWindow | null;
   translate: AppTranslate;
   beforeInstall: (deadlineMs: number) => Promise<void>;
   loopVersion: string | null;
+}
+
+interface BlockedWindowRecoveryOptions {
+  translate: AppTranslate;
+  updater: UpdateService | null;
+}
+
+export async function recoverFromBlockedWindow({ translate, updater }: BlockedWindowRecoveryOptions): Promise<void> {
+  if (updater?.getAutoDownload()) {
+    const progress = new AbortController();
+    const quit = { chosen: false };
+    void showUpdating({ window: null, translate }, "startup.windowBlockedUpdatingBody", progress.signal, quit);
+    await installLatest(updater, quit, null, "The OpenBot window was blocked at start.");
+    progress.abort();
+    if (quit.chosen) return;
+  }
+  await showWindowBlocked(translate);
+  app.quit();
 }
 
 export async function recoverFromNewerDatabase(options: NewerDatabaseRecoveryOptions): Promise<void> {
@@ -39,8 +59,8 @@ export async function recoverFromNewerDatabase(options: NewerDatabaseRecoveryOpt
   if (updater) {
     const progress = new AbortController();
     const quit = { chosen: false };
-    void showUpdating(options, progress.signal, quit);
-    await installLatest(updater, quit, loopVersion);
+    void showUpdating(options, "startup.newerDataUpdatingBody", progress.signal, quit);
+    await installLatest(updater, quit, loopVersion, "An older OpenBot started over newer data.");
     progress.abort();
     if (quit.chosen) return;
     await Effect.runPromise(updater.stop());
@@ -114,11 +134,12 @@ async function installLatest(
   updater: UpdateService,
   quit: { readonly chosen: boolean },
   loopVersion: string | null,
+  reason: string,
 ): Promise<void> {
   updater.start(false);
   const downloaded = nextPhase(updater, ["ready", "up-to-date", "unsupported", "error"]);
   const checked = await Effect.runPromise(updater.checkForUpdates());
-  logger.info(`An older OpenBot started over newer data. Update check: ${checked.phase}.`);
+  logger.info(`${reason} Update check: ${checked.phase}.`);
   if (checked.phase !== "available" && checked.phase !== "downloading" && checked.phase !== "ready") {
     downloaded.cancel();
     return;
@@ -138,14 +159,15 @@ async function installLatest(
     await Effect.runPromise(updater.installUpdate());
   } catch (error) {
     installFailed.cancel();
-    logger.error("The update over newer data did not install:", toLogValue(error));
+    logger.error(`${reason} The update did not install:`, toLogValue(error));
     return;
   }
   await installFailed.status;
 }
 
 async function showUpdating(
-  options: NewerDatabaseRecoveryOptions,
+  options: Pick<NewerDatabaseRecoveryOptions, "window" | "translate">,
+  body: AppTextKey,
   signal: AbortSignal,
   quit: { chosen: boolean },
 ): Promise<void> {
@@ -153,7 +175,7 @@ async function showUpdating(
   const box = {
     type: "info" as const,
     message: translate("startup.newerDataUpdatingTitle"),
-    detail: translate("startup.newerDataUpdatingBody"),
+    detail: translate(body),
     buttons: [translate("startup.newerDataQuit")],
     signal,
   };
@@ -201,4 +223,21 @@ async function showLatestDidNotStart(translate: AppTranslate, loopVersion: strin
   });
   if (response === 0) await shell.openExternal(RELEASES_URL);
   if (response === 1) await shell.openExternal(GUIDE_URL);
+}
+
+async function showWindowBlocked(translate: AppTranslate): Promise<void> {
+  const { response } = await dialog.showMessageBox({
+    type: "warning",
+    message: translate("startup.windowBlockedTitle"),
+    detail: translate("startup.windowBlockedBody"),
+    buttons: [
+      translate("startup.newerDataDownload"),
+      translate("startup.newerDataGuide"),
+      translate("startup.newerDataQuit"),
+    ],
+    defaultId: 0,
+    cancelId: 2,
+  });
+  if (response === 0) await shell.openExternal(DOWNLOAD_URL);
+  if (response === 1) await shell.openExternal(BLOCKED_WINDOW_GUIDE_URL);
 }
