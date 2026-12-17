@@ -71,6 +71,7 @@ function EditableSheet(props: {
   const [draft, setDraft] = createSignal<CellDraft | null>(null);
   const [saved, setSaved] = createSignal<{ workbook: SpreadsheetData; values: Map<string, string> } | null>(null);
   const [editError, setEditError] = createSignal<string | null>(null);
+  const editable = createMemo(() => props.editing !== undefined);
   let table: HTMLTableElement | undefined;
   let cancelled = false;
   let refocusAfterReload = false;
@@ -193,8 +194,7 @@ function EditableSheet(props: {
     }
   };
 
-  const cell = (point: () => GridPoint, value: string, header: boolean): JSX.Element => {
-    if (!props.editing) return header ? <th scope="col">{value}</th> : <td>{value}</td>;
+  const editableCell = (point: () => GridPoint, value: string, header: boolean): JSX.Element => {
     const editingHere = createMemo(() => samePoint(draft(), point()));
     const content = (
       <Show when={editingHere()} fallback={shownValue(point(), value)}>
@@ -231,6 +231,12 @@ function EditableSheet(props: {
       <td {...cellProps}>{content}</td>
     );
   };
+
+  const cell = (point: () => GridPoint, value: string, header: boolean): JSX.Element => (
+    <Show when={editable()} fallback={header ? <th scope="col">{value}</th> : <td>{value}</td>}>
+      {editableCell(point, value, header)}
+    </Show>
+  );
 
   return (
     <>
