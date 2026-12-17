@@ -1,4 +1,4 @@
-import { browserAddressPasteSupported, browserSignInOnThisComputer } from "@openbot/contracts/agent-providers";
+import { browserAddressPasteSupported } from "@openbot/contracts/agent-providers";
 import { type AgentProviderId, agentProviderDescriptor, type ServerSummary } from "@openbot/contracts/ipc";
 import {
   hostSignInProviders,
@@ -29,10 +29,9 @@ export function providerConnectRoute(
 ): ProviderConnectRoute {
   if (!place) return NO_ROUTE;
   if (place.kind === "computer") {
-    const browser = place.platform === undefined || browserSignInOnThisComputer(provider, place.platform);
     return {
       connect: "browser",
-      alternative: browser && localCodeSignInProviders(place.platform).includes(provider) ? "code" : null,
+      alternative: localCodeSignInProviders(place.platform).includes(provider) ? "code" : null,
       addressWhileSigningIn: place.platform !== undefined && browserAddressPasteSupported(provider, place.platform),
     };
   }

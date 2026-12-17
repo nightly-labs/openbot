@@ -72,7 +72,7 @@ export interface AgentProviderDescriptor {
   readonly authKind: AgentAuthState["kind"];
   readonly pickerOrder: number;
   readonly localCodeSignIn: "device" | "paste" | null;
-  readonly windowsCodeSignIn?: "paste" | "link";
+  readonly windowsCodeSignIn?: "link";
   readonly accountSignIn?: "key";
   readonly accountApiKeySignIn?: true;
   readonly accountCodeSignIn?: "device" | "paste";
@@ -201,7 +201,6 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
     authKind: "antigravity",
     pickerOrder: 4,
     localCodeSignIn: "paste",
-    windowsCodeSignIn: "paste",
     accountApiKeySignIn: true,
     signInPageEnd: "callback",
     skillFolders: [".gemini/skills", ".agents/skills"],
