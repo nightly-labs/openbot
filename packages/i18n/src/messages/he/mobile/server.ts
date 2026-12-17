@@ -1056,6 +1056,18 @@ export const messages = {
   "mobile.server.connectors.github.disconnectTitle": "לנתק את GitHub?",
   "mobile.server.connectors.github.disconnectBody":
     "הפעולה מסירה את ההתחברות של @{login} מ-{host}, וכל סוכן מאבד את כלי GitHub, את gh ואת git. אחר כך GitHub נפתח, ושם אפשר לבטל את ההרשאה של OpenBot.",
+  "mobile.server.connectors.github.accountsTitle": "חשבונות",
+  "mobile.server.connectors.github.accountsFooter":
+    "הסוכנים משתמשים בחשבון שיש לו גישה לכל מאגר. החשבון הראשון הוא ברירת המחדל.",
+  "mobile.server.connectors.github.addAccount": "הוספת חשבון",
+  "mobile.server.connectors.github.addAccountFooter": "יש להתחבר ל־GitHub עם החשבון שרוצים להוסיף, ואז להקליד את הקוד.",
+  "mobile.server.connectors.github.removeAccount": "הסרה",
+  "mobile.server.connectors.github.removeAccountTitle": "להסיר את @{login}?",
+  "mobile.server.connectors.github.expiredAccountTitle": "ההתחברות של @{login} פגה",
+  "mobile.server.connectors.github.removeAccountBody":
+    "הסוכנים ב־{host} מאבדים את המאגרים שרק ל־@{login} יש גישה אליהם. שאר חשבונות GitHub נשארים מחוברים. אחר כך GitHub נפתח, ושם אפשר לבטל את הגישה של OpenBot.",
+  "mobile.server.connectors.github.disconnectAllBody":
+    "הפעולה מסירה את כל חשבונות GitHub מ־{host}, וכל הסוכנים מאבדים את כלי GitHub, ‏gh ו־git. אחר כך GitHub נפתח, ושם אפשר לבטל את הגישה של OpenBot.",
   "mobile.server.connectors.onePassword.title": "1Password",
   "mobile.server.connectors.onePassword.description":
     "שיתוף כספת 1Password ייעודית עם OpenBot ב-{host} דרך חשבון שירות, כדי שסוכנים ב-{host} יוכלו להתחבר לאתרים בדפדפן שלו.",

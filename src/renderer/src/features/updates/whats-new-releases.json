@@ -1,5 +1,81 @@
 [
   {
+    "version": "0.92.0",
+    "date": "2026-12-17",
+    "notices": [
+      "Update your joined server to 0.92.0 to use the new server features.",
+      "To let agents manage Discord forum posts in a Discord server that you connected before, give the OpenBot role the Manage Threads permission."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "OpenBot can check in before a deadline that you mention in a main chat. Choose the servers and topics in Settings > Proactivity.",
+          "Connect more than one GitHub account in Connectors > GitHub. Agents use the account that can reach each repository.",
+          "Email has All Inboxes. It shows the new mail of every mailbox in one list.",
+          "An approval card for an app tool has \"Allow for this request\". The agent then does not ask again until its reply ends.",
+          "Settings > Appearance has new text settings: Text weight, Letter spacing, Chat text size and Chat line spacing.",
+          "On macOS, turn off \"Show OpenBot in the Dock\" in Settings > App behavior to keep OpenBot only in the menu bar."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Email shows each recipient as a chip, and the Cc and Bcc rows always show.",
+          "Long chats, large channels and workflows with a long run history open and update faster.",
+          "Disconnect in Settings > Providers signs out only your own account. The other accounts of that provider keep running."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Sign in to an MCP server of a joined server from openbot.run/app without copying an address.",
+          "Stop ends an agent turn that stays \"working\" after its provider stopped.",
+          "Gemini sign-in works again on macOS, Linux and Windows.",
+          "An email conversation shows only its real replies."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.91.0",
+    "date": "2026-12-16",
+    "notices": [
+      "Update your joined server to 0.91.0 to use the new server features.",
+      "If you saved an SSH private key in the Vault before, paste it again."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Connect trusted apps and other OpenBot servers in Server Settings > MCP access. You choose the agents and actions for each key.",
+          "Workflow runs of one trigger can run at the same time or wait in a queue. The Runs drawer on the canvas shows the open runs and the queued events.",
+          "Agents can design Home Screen widgets for the phone app, with text, icons, charts and a background picture.",
+          "You can let an agent send email without asking each time. Each email shows a short countdown, and \"Don't send\" stops it.",
+          "Turn on automatic retries in channel settings. When an agent gives no reply, the server tries again up to three times.",
+          "Email has Bcc recipients, and a reply can have Cc recipients without \"Reply all\"."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "\"Agent starts new chats\" is on by default. When a chat gets long, the agent saves notes and starts a new chat.",
+          "Settings and Server Settings fit narrow windows.",
+          "Server Settings > Permissions shows the roles on the left and the agents of the selected role on the right.",
+          "⌘1 to ⌘9 (Ctrl+1 to Ctrl+9 on Windows and Linux) now opens your first nine agents. Settings > Keyboard shows the new server shortcut."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot opens on Windows with Smart App Control on.",
+          "The app no longer freezes for seconds at a time when agents have run a routine many times.",
+          "Cursor connects again with Cursor CLI 2026.12.14 and later."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.90.0",
     "date": "2026-12-15",
     "notices": [

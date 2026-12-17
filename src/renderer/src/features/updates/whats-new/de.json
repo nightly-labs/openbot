@@ -1,5 +1,81 @@
 [
   {
+    "version": "0.92.0",
+    "date": "2026-12-17",
+    "notices": [
+      "Aktualisiere deinen verbundenen Server auf 0.92.0, um die neuen Serverfunktionen zu nutzen.",
+      "Damit Agenten Forum-Beiträge in einem Discord-Server verwalten können, den du schon vorher verbunden hast, gib der Rolle OpenBot die Berechtigung Threads verwalten."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "OpenBot kann sich vor einer Frist melden, die du in einem Hauptchat erwähnst. Wähle die Server und Themen unter Einstellungen › Proaktivität.",
+          "Verbinde mehr als ein GitHub-Konto unter Connectors › GitHub. Agenten verwenden das Konto, das auf jedes Repository zugreifen kann.",
+          "Die E-Mail-Seite hat Alle Posteingänge. Sie zeigt die neuen E-Mails aller Postfächer in einer Liste.",
+          "Eine Genehmigungskarte für ein App-Tool hat „Für diese Anfrage“. Der Agent fragt dann nicht erneut, bis seine Antwort endet.",
+          "Einstellungen › Darstellung hat neue Textoptionen: Schriftstärke, Zeichenabstand, Textgröße im Chat und Zeilenabstand im Chat.",
+          "Schalte auf macOS „OpenBot im Dock zeigen“ in Einstellungen › App-Verhalten aus, damit OpenBot nur in der Menüleiste bleibt."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "E-Mail zeigt jeden Empfänger als Chip, und die Zeilen Cc und Bcc sind immer sichtbar.",
+          "Lange Chats, große Kanäle und Workflows mit einem langen Laufverlauf öffnen und aktualisieren sich schneller.",
+          "Trennen unter Einstellungen › Anbieter meldet nur dein eigenes Konto ab. Die anderen Konten dieses Anbieters laufen weiter."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Melde dich bei einem MCP-Server eines verbundenen Servers über openbot.run/app an, ohne eine Adresse zu kopieren.",
+          "Stoppen beendet einen Durchlauf des Agenten, der auch nach dem Ende seines Anbieters auf „In Arbeit“ stehen bleibt.",
+          "Die Gemini-Anmeldung funktioniert unter macOS, Linux und Windows wieder.",
+          "Eine E-Mail-Unterhaltung zeigt nur ihre echten Antworten."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.91.0",
+    "date": "2026-12-16",
+    "notices": [
+      "Aktualisiere deinen verbundenen Server auf 0.91.0, um die neuen Serverfunktionen zu nutzen.",
+      "Wenn du schon einen privaten SSH-Schlüssel im Vault gespeichert hast, füge ihn erneut ein."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Verbinde vertrauenswürdige Apps und andere OpenBot-Server unter Servereinstellungen › MCP access. Du wählst die Agenten und Aktionen für jeden Schlüssel.",
+          "Workflow-Läufe desselben Auslösers können gleichzeitig laufen oder in einer Warteschlange warten. Der Bereich „Läufe“ auf der Arbeitsfläche zeigt die offenen Läufe und die wartenden Ereignisse.",
+          "Agenten können Widgets für den Home-Bildschirm der Telefon-App gestalten, mit Text, Symbolen, Diagrammen und einem Hintergrundbild.",
+          "Du kannst einem Agenten erlauben, E-Mails ohne Rückfrage zu senden. Jede E-Mail zeigt einen kurzen Countdown, und „Nicht senden“ hält sie an.",
+          "Schalte automatische Wiederholungen in den Kanaleinstellungen ein. Wenn ein Agent keine Antwort gibt, versucht der Server es bis zu dreimal erneut.",
+          "E-Mails haben Bcc-Empfänger, und eine Antwort kann Cc-Empfänger haben, ohne „Allen antworten“ zu wählen."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "„Agent startet neue Chats“ ist standardmäßig eingeschaltet. Wenn ein Chat lang wird, speichert der Agent Notizen und startet einen neuen Chat.",
+          "Einstellungen und Servereinstellungen passen sich schmalen Fenstern an.",
+          "Servereinstellungen › Berechtigungen zeigt links die Rollen und rechts die Agenten der gewählten Rolle.",
+          "⌘1 bis ⌘9 (Ctrl+1 bis Ctrl+9 unter Windows und Linux) öffnet jetzt deine ersten neun Agenten. Einstellungen › Tastatur zeigt das neue Tastenkürzel für Server."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot öffnet sich unter Windows, wenn Smart App Control eingeschaltet ist.",
+          "Die App friert nicht mehr für Sekunden ein, wenn Agenten eine Routine schon oft ausgeführt haben.",
+          "Cursor verbindet sich mit Cursor CLI 2026.12.14 und neueren Versionen wieder."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.90.0",
     "date": "2026-12-15",
     "notices": [

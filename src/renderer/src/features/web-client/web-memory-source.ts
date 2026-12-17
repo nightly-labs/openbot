@@ -15,7 +15,11 @@ import { webMcpRelay } from "./web-mcp-relay";
 
 type HostEvents = (listener: (event: AgentEvent | TeamRealtimeEvent) => void) => () => void;
 
-export function webMemorySourceApi(request: () => TeamApiRequest, onHostEvent?: HostEvents): AgentMemorySourceApi {
+export function webMemorySourceApi(
+  request: () => TeamApiRequest,
+  onHostEvent?: HostEvents,
+  hostedReturn?: () => boolean,
+): AgentMemorySourceApi {
   const run = <T>(effect: Effect.Effect<T, TeamAdminRequestError>) =>
     runTeamEffect(effect.pipe(Effect.mapError((error) => error.cause)));
   const waiting = new Map<string, (relay: AgentMemorySourceRelay | null) => void>();
@@ -30,7 +34,7 @@ export function webMemorySourceApi(request: () => TeamApiRequest, onHostEvent?: 
           }
         : null,
     );
-  });
+  }, hostedReturn);
   return {
     read: (agentId) => run(readAgentMemorySource(request(), agentId)),
     update: (input) => run(updateAgentMemorySource(request(), input)),

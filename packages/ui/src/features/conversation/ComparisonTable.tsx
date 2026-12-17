@@ -1,16 +1,20 @@
 import type { JSX } from "@solidjs/web";
-import { For } from "solid-js";
+import type { Tokens } from "marked";
 import { ScrollEdges } from "../../components/ScrollEdges";
-import { firstTextDirection, plainTextDirectionOverride } from "../../content-direction";
+import { firstTextDirection } from "../../content-direction";
 import { useText } from "../../text";
-import type { ComparisonTableBlock } from "./DataTable";
+import { TableRows } from "./DataTable";
 
-export function ComparisonTable(props: {
-  table: ComparisonTableBlock;
-  renderCell?: (text: string) => JSX.Element;
-  selectionMessageId?: string | undefined;
-}) {
+export function ComparisonTable(props: { table: Tokens.Table; renderCell: (cell: Tokens.TableCell) => JSX.Element }) {
   const { t } = useText();
+  const renderCell = (cell: Tokens.TableCell, column: number) =>
+    cell.header || column === 0 ? (
+      props.renderCell(cell)
+    ) : (
+      <span class={cell.text === "✓" ? "message-comparison-table-yes" : "message-comparison-table-no"}>
+        {cell.text}
+      </span>
+    );
   return (
     <ScrollEdges
       axis="x"
@@ -20,42 +24,10 @@ export function ComparisonTable(props: {
     >
       <table
         class="message-data-table message-comparison-table"
-        style={`--message-data-table-columns: ${props.table.headers.length}`}
-        data-selection-message-id={props.selectionMessageId}
-        dir={firstTextDirection([...props.table.headers, ...props.table.rows.flat()])}
+        style={`--message-data-table-columns: ${props.table.header.length}`}
+        dir={firstTextDirection([...props.table.header, ...props.table.rows.flat()].map((cell) => cell.text))}
       >
-        <thead>
-          <tr>
-            <For each={props.table.headers}>
-              {(header) => (
-                <th scope="col" dir={plainTextDirectionOverride(header)}>
-                  {props.renderCell?.(header) ?? header}
-                </th>
-              )}
-            </For>
-          </tr>
-        </thead>
-        <tbody>
-          <For each={props.table.rows}>
-            {(row) => (
-              <tr>
-                <For each={row}>
-                  {(cell, index) => (
-                    <td dir={plainTextDirectionOverride(cell)}>
-                      {index() === 0 ? (
-                        (props.renderCell?.(cell) ?? cell)
-                      ) : (
-                        <span class={cell === "✓" ? "message-comparison-table-yes" : "message-comparison-table-no"}>
-                          {cell}
-                        </span>
-                      )}
-                    </td>
-                  )}
-                </For>
-              </tr>
-            )}
-          </For>
-        </tbody>
+        <TableRows table={props.table} renderCell={renderCell} />
       </table>
     </ScrollEdges>
   );

@@ -1223,7 +1223,22 @@ export function mockEmail(
       if (input.rewrite !== null) return { replies: [rewrittenDraft(input.rewrite, input.draft.trim())] };
       return { replies: suggestedReplies(input.instruction.trim()) };
     },
+    messageLink: async (input) => {
+      const [message] = matching(input.accountId, [input.ref]);
+      return { messageId: message ? mockMessageId(message.threadId) : null };
+    },
+    locate: async (input) => {
+      const group = messages.filter(
+        (message) => message.accountId === input.accountId && mockMessageId(message.threadId) === input.messageId,
+      );
+      const first = group[0];
+      return { thread: first ? summary(group, first.ref.folderPath) : null };
+    },
   };
+}
+
+function mockMessageId(threadId: string): string {
+  return `<${threadId}@preview.openbot.test>`;
 }
 
 const MODEL_REPLY_MS = 1_500;

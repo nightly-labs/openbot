@@ -82,6 +82,7 @@ import { CUSTOM_AGENTS_CODECS } from "./custom-agents-v1";
 import { CUSTOM_PROVIDER_EDIT_CODECS } from "./custom-provider-edit-v1";
 import { CUSTOM_PROVIDER_HARNESS_CHOICE_CODECS } from "./custom-provider-harness-choice-v1";
 import { CUSTOM_PROVIDER_HARNESS_CODECS } from "./custom-provider-harness-v1";
+import { CUSTOM_PROVIDER_MODEL_SETTINGS_CODECS } from "./custom-provider-model-settings-v1";
 import { CUSTOM_WIDGETS_CODECS } from "./custom-widgets-v1";
 import { DASHBOARD_PAGES_CODECS } from "./dashboard-pages-v1";
 import { DASHBOARD_CODECS } from "./dashboard-v1";
@@ -91,6 +92,7 @@ import { EMAIL_CODECS } from "./email-v1";
 import { EVENTS_CODECS } from "./events-v1";
 import { FEEDBACK_WITHDRAW_CODECS } from "./feedback-withdraw-v1";
 import { FOCUS_USE_CODECS } from "./focus-use-v1";
+import { FOLLOW_UP_CODECS } from "./follow-ups-v1";
 import { GEMINI_LIVE_VOICE_CODECS } from "./gemini-live-voice-v1";
 import { GITHUB_SKILLS_CODECS } from "./github-skills-v1";
 import { GOOGLE_APPS_USAGE_CODECS } from "./google-apps-usage-v1";
@@ -174,6 +176,7 @@ import { PUSH_NOTIFICATIONS_CODECS } from "./push-notifications-v1";
 import { REMOTE_CHAT_CONTENT_CODECS } from "./remote-chat-content-v1";
 import { teamRoutePathname } from "./route-pathname";
 import { ROUTINE_CALENDAR_CODECS } from "./routine-calendar-v1";
+import { ROUTINE_CALENDAR_WORKFLOWS_CODECS } from "./routine-calendar-workflows-v1";
 import { ROUTINE_CHECK_SCRIPTS_CODECS } from "./routine-check-scripts-v1";
 import { ROUTINE_FLOW_STOP_CODECS } from "./routine-flow-stop-v1";
 import { ROUTINE_FLOWS_CODECS } from "./routine-flows-v1";
@@ -191,6 +194,7 @@ import { SIDE_QUESTION_CODECS } from "./side-question-v1";
 import { SIDEBAR_FOLDERS_CODECS } from "./sidebar-folders-v1";
 import { SIDEBAR_PINS_CODECS } from "./sidebar-pins-v1";
 import { SIGN_IN_RELAY_DEEP_LINK_CODECS } from "./sign-in-relay-deep-link-v1";
+import { SIGN_IN_RELAY_RETURN_CODECS } from "./sign-in-relay-return-v1";
 import { SIGN_IN_RELAY_CODECS } from "./sign-in-relay-v1";
 import { SKILL_LEARNING_CODECS } from "./skill-learning-v1";
 import { SKILL_LIBRARY_CODECS } from "./skill-library-v1";
@@ -223,6 +227,7 @@ import { WHATSAPP_STATUS_REACTIONS_CODECS } from "./whatsapp-status-reactions-v1
 import { WHATSAPP_WORKING_MESSAGE_CODECS } from "./whatsapp-working-message-v1";
 import { WORKFLOW_BUILDER_CODECS } from "./workflow-builder-v1";
 import { WORKFLOW_FOLDERS_CODECS } from "./workflow-folders-v1";
+import { WORKFLOWS_CONCURRENCY_CODECS } from "./workflows-concurrency-v1";
 import { WORKFLOWS_CREDIT_MEDIA_UNAVAILABLE_CODECS } from "./workflows-credit-media-unavailable-v1";
 import { WORKFLOWS_CREDIT_MEDIA_CODECS } from "./workflows-credit-media-v1";
 import { WORKFLOWS_GITHUB_CODECS } from "./workflows-github-v1";
@@ -257,6 +262,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...CUSTOM_PROVIDER_HARNESS_CODECS,
   ...CUSTOM_PROVIDER_EDIT_CODECS,
   ...CUSTOM_PROVIDER_HARNESS_CHOICE_CODECS,
+  ...CUSTOM_PROVIDER_MODEL_SETTINGS_CODECS,
   ...FEEDBACK_WITHDRAW_CODECS,
   ...CUSTOM_AGENTS_CODECS,
   ...AGENT_SESSION_SETTINGS_CODECS,
@@ -270,6 +276,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...HOST_TURN_LIMITS_CODECS,
   ...HOST_AGENT_LIMIT_CODECS,
   ...ATTENTION_QUEUE_CODECS,
+  ...FOLLOW_UP_CODECS,
   ...HOST_PERSONALITY_CODECS,
   ...HOST_SHARED_INSTRUCTIONS_CODECS,
   ...HOST_KEY_ROTATION_CODECS,
@@ -325,6 +332,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...MCP_SIGN_IN_APP_CODECS,
   ...SIGN_IN_RELAY_CODECS,
   ...SIGN_IN_RELAY_DEEP_LINK_CODECS,
+  ...SIGN_IN_RELAY_RETURN_CODECS,
   ...FOCUS_USE_CODECS,
   ...COMPUTER_ACTIVITY_CODECS,
   ...CONNECTORS_CODECS,
@@ -455,6 +463,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...WORKFLOWS_CREDIT_MEDIA_UNAVAILABLE_CODECS,
   ...WORKFLOWS_STEP_SETTINGS_CODECS,
   ...WORKFLOWS_PAUSE_CODECS,
+  ...WORKFLOWS_CONCURRENCY_CODECS,
   ...WORKFLOW_BUILDER_CODECS,
   ...WORKFLOWS_PORTABLE_CODECS,
   ...SIDEBAR_FOLDERS_CODECS,
@@ -478,6 +487,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...SERVER_RECAP_CODECS,
   ...AGENT_THREAD_UNREAD_CODECS,
   ...ROUTINE_CALENDAR_CODECS,
+  ...ROUTINE_CALENDAR_WORKFLOWS_CODECS,
 ]);
 
 export function optionalRouteCodec(path: string): OptionalRouteCodec | undefined {

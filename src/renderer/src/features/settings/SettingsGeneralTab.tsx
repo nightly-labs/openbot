@@ -9,6 +9,8 @@ import {
 import type { AppTextKey } from "@openbot/i18n";
 import {
   Button,
+  ConfirmDialog,
+  EyeOff,
   Item,
   ItemActions,
   ItemContent,
@@ -35,6 +37,7 @@ import { LanguageSelect } from "@openbot/ui/features/settings/LanguageSelect";
 import { LogoColorPicker } from "@openbot/ui/features/settings/LogoColorPicker";
 import { SendShortcutSelect } from "@openbot/ui/features/settings/SendShortcutSelect";
 import { SidebarChatOrderSelect } from "@openbot/ui/features/settings/SidebarChatOrderSelect";
+import { TextStyleRows } from "@openbot/ui/features/settings/TextStyleRows";
 import { useText } from "@openbot/ui/text";
 import { createSignal, createUniqueId, Show } from "solid-js";
 import { useInstalledFonts } from "../../app-fonts";
@@ -44,6 +47,7 @@ import { useI18n } from "../../i18n-context";
 import { useInterfaceSizeChoice } from "../../interface-size";
 import { useLayout } from "../../layout";
 import { useLogoColorChoice } from "../../logo-color";
+import { setTextStyle, useTextStyle } from "../../text-style-preference";
 import { idleRestartTarget, updatesPort } from "../updates/updates-port";
 import { ChatBackdropSetting } from "./ChatBackdropSetting";
 import { ExternalLinkSelect } from "./ExternalLinkSelect";
@@ -57,7 +61,13 @@ const QUIT_GUARD_LABEL = {
   never: "settings.quitGuard.never",
 } as const satisfies Record<QuitGuard, AppTextKey>;
 
+export interface TelemetrySwitchValue {
+  off: boolean;
+  setOff: (off: boolean) => Promise<void>;
+}
+
 interface SettingsGeneralTabProps {
+  telemetry?: TelemetrySwitchValue | undefined;
   part: "general" | "appearance" | "app-behavior";
   value: GeneralSettingsValue;
   platform?: "darwin" | "win32" | "linux" | undefined;
@@ -144,15 +154,7 @@ export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
         </SettingsSection>
 
         <SettingsSection title={i18n.t("settings.permissions.title")}>
-          <ItemGroup class="settings-modal-card">
-            <SwitchField
-              data-settings-row="settings.analytics.title"
-              checked={props.value.productAnalytics}
-              onChange={(checked) => props.onUpdateSetting("productAnalytics", checked)}
-              label={i18n.t("settings.analytics.title")}
-              description={i18n.t("settings.analytics.description")}
-            />
-          </ItemGroup>
+          <PermissionRows {...props} />
         </SettingsSection>
       </Show>
 
@@ -239,6 +241,16 @@ export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
                   description={i18n.t(backgroundRow().description)}
                 />
               </Show>
+              <Show when={props.value.showInDock !== null}>
+                <SwitchField
+                  data-settings-row="settings.showInDock.title"
+                  checked={props.value.showInDock === true}
+                  disabled={props.value.keepRunningInBackground !== true}
+                  onChange={(checked) => props.onUpdateSetting("showInDock", checked)}
+                  label={i18n.t("settings.showInDock.title")}
+                  description={i18n.t("settings.showInDock.description")}
+                />
+              </Show>
               <Show when={props.value.keepAwake !== null}>
                 <SwitchField
                   data-settings-row="settings.keepAwake.title"
@@ -294,6 +306,83 @@ function GpuRestartRow() {
   );
 }
 
+function PermissionRows(props: SettingsGeneralTabProps) {
+  const i18n = useI18n();
+  const { errorMessage } = useText();
+  const [telemetryRowShown, setTelemetryRowShown] = createSignal(false);
+  const [confirmOpen, setConfirmOpen] = createSignal(false);
+  const [saving, setSaving] = createSignal(false);
+  const telemetryOff = () => props.telemetry?.off === true;
+
+  function revealOnAltClick(card: HTMLDivElement): void {
+    card.addEventListener(
+      "click",
+      (event) => {
+        if (!event.altKey || !props.telemetry || !(event.target instanceof Node)) return;
+        const analyticsRow = card
+          .querySelector('[data-settings-row="settings.analytics.title"]')
+          ?.closest(".ui-switch-field");
+        if (!analyticsRow?.contains(event.target)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setTelemetryRowShown(true);
+      },
+      { capture: true },
+    );
+  }
+
+  async function saveTelemetryOff(off: boolean): Promise<void> {
+    const telemetry = props.telemetry;
+    if (!telemetry || saving()) return;
+    setTelemetryRowShown(true);
+    setSaving(true);
+    try {
+      await telemetry.setOff(off);
+    } catch (error) {
+      toast.error(errorMessage(error, i18n.t("settings.preferences.saveFailed")), { error });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <ItemGroup ref={revealOnAltClick} class="settings-modal-card">
+      <SwitchField
+        data-settings-row="settings.analytics.title"
+        checked={props.value.productAnalytics && !telemetryOff()}
+        disabled={telemetryOff()}
+        onChange={(checked) => props.onUpdateSetting("productAnalytics", checked)}
+        label={i18n.t("settings.analytics.title")}
+        description={i18n.t("settings.analytics.description")}
+      />
+      <Show when={props.telemetry && (telemetryRowShown() || telemetryOff())}>
+        <SwitchField
+          checked={telemetryOff()}
+          disabled={saving()}
+          onChange={(checked) => (checked ? setConfirmOpen(true) : void saveTelemetryOff(false))}
+          label={i18n.t("settings.telemetryOff.title")}
+          description={i18n.t("settings.telemetryOff.description")}
+        />
+      </Show>
+      <ConfirmDialog
+        open={confirmOpen()}
+        tone="destructive"
+        icon={<EyeOff />}
+        confirmIcon={<EyeOff aria-hidden="true" />}
+        initialFocus="cancel"
+        title={i18n.t("settings.telemetryOff.confirmTitle")}
+        description={i18n.t("settings.telemetryOff.confirmDescription")}
+        confirmLabel={i18n.t("settings.telemetryOff.confirm")}
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={() => {
+          setConfirmOpen(false);
+          void saveTelemetryOff(true);
+        }}
+      />
+    </ItemGroup>
+  );
+}
+
 function AppearanceRows(props: SettingsGeneralTabProps) {
   const i18n = useI18n();
   const appearance = useAppearanceChoice();
@@ -301,6 +390,7 @@ function AppearanceRows(props: SettingsGeneralTabProps) {
   const bubbleStyle = useChatBubbleStyle();
   const interfaceSize = useInterfaceSizeChoice();
   const installedFonts = useInstalledFonts();
+  const textStyle = useTextStyle();
   const interfaceFontTitleId = `settings-interface-font-${createUniqueId()}`;
   const codeFontTitleId = `settings-code-font-${createUniqueId()}`;
   const { format, errorMessage } = useText();
@@ -463,6 +553,7 @@ function AppearanceRows(props: SettingsGeneralTabProps) {
               />
             </ItemActions>
           </Item>
+          <TextStyleRows value={textStyle()} onChange={setTextStyle} mount={props.selectMount} />
         </ItemGroup>
       </SettingsSection>
       <SettingsSection title={i18n.t("settings.motion.title")}>

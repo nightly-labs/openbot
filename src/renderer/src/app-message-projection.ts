@@ -198,6 +198,7 @@ export function toAgentMessages(
   ownerAgentId?: string,
   convert: (message: ConversationMessage, index: number) => AgentMessage = (message) =>
     toAgentMessage(message, ownerAgentId),
+  commentaryRow?: (message: ConversationMessage, index: number) => AgentMessage,
 ): AgentMessage[] {
   const result: AgentMessage[] = [];
   const thinkingByTurn = new Map<string, AgentMessage>();
@@ -218,8 +219,9 @@ export function toAgentMessages(
 
     const key = message.turnId ?? message.id;
     const existing = thinkingByTurn.get(key);
+    const commentary = commentaryRow?.(message, index);
+    const text = commentary?.body ?? cleanAgentMessageText(message.text);
     if (existing) {
-      const text = cleanAgentMessageText(message.text);
       existing.items = [...(existing.items ?? []), text];
       existing.itemIds = [...(existing.itemIds ?? []), message.id];
       existing.itemCreatedAt = [...(existing.itemCreatedAt ?? []), message.createdAt];
@@ -229,13 +231,12 @@ export function toAgentMessages(
       continue;
     }
 
-    const text = cleanAgentMessageText(message.text);
     const thinking: AgentMessage = {
       id: `thinking:${key}`,
       ...(message.turnId === undefined ? {} : { turnId: message.turnId }),
       author: "agent",
       body: "",
-      time: formatMessageTime(message.createdAt),
+      time: commentary?.time ?? formatMessageTime(message.createdAt),
       createdAt: message.createdAt,
       streaming: message.status === "streaming",
       itemType: "commentary",

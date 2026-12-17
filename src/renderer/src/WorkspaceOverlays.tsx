@@ -24,6 +24,7 @@ import { isAgentAccount } from "@openbot/ui/components/provider-accounts";
 import { serverCreditPayment } from "@openbot/ui/features/credits/credits-store";
 import type { AcpRegistrySettingsApi } from "@openbot/ui/features/custom-providers/AcpRegistrySettings";
 import type { CustomAgentSettingsApi } from "@openbot/ui/features/custom-providers/CustomAgentSettings";
+import type { FollowUpSettingsAction } from "@openbot/ui/features/follow-ups/FollowUpsPanel";
 import { providerDiagnosticsText } from "@openbot/ui/features/provider-diagnostics/provider-diagnostics";
 import { LeaveServerDialog } from "@openbot/ui/features/servers/LeaveServerDialog";
 import { RestartServerDialog } from "@openbot/ui/features/servers/RestartServerDialog";
@@ -119,6 +120,7 @@ const EXTENSION_SIGN_IN_SNOOZE_CALLS = {
 };
 
 interface AccountProps {
+  followUpSettings?: FollowUpSettingsAction | undefined;
   account: () => CentralAuthUser;
 }
 
@@ -142,8 +144,8 @@ export function WorkspaceOverlays(props: AccountProps) {
       <RestartServer />
       <ServerSettings />
       <TransferSignInDialogs />
-      <AppSettings account={props.account} />
-      <GlobalMessageSearch />
+      <AppSettings account={props.account} followUpSettings={props.followUpSettings} />
+      <GlobalMessageSearch proactivity={props.followUpSettings !== undefined} />
       <RemoteDesktop />
       <ChannelCreateOverlay />
       <OwnerTransfers />
@@ -514,7 +516,7 @@ function HostedUpsell(props: AccountProps) {
   function localActiveRoutineIds(): Promise<readonly string[] | null> {
     if (untrack(activeServer)?.kind !== "local") return Promise.resolve(null);
     const from = Date.now() + 60_000;
-    return desktopScheduleSource()
+    return desktopScheduleSource(() => true)
       .calendar({ from: new Date(from).toISOString(), to: new Date(from + 60_000).toISOString() }, LOCAL_SERVER_ID)
       .then((calendar) => calendar.routines.filter((routine) => routine.active).map((routine) => routine.id));
   }
@@ -811,6 +813,9 @@ function ServerSettings() {
       },
       get customProviderHarnessChoice() {
         return !local && serverSupportsCapability(server, "custom-provider-harness-choice-v1");
+      },
+      get customProviderModelSettings() {
+        return !local && serverSupportsCapability(server, "custom-provider-model-settings-v1");
       },
       get providerKeys() {
         return providerRuntimeDownloadsAvailable() ? providerKeys() : undefined;
@@ -1191,6 +1196,7 @@ function AppSettings(props: AccountProps) {
     notificationFocusRequest,
     setAppSettingsOpen,
     appSettingsTab,
+    appSettingsOpenRequest,
     hostedServerDeleteRequest,
     mobileInstallRequest,
     clearMobileInstallRequest,
@@ -1202,6 +1208,8 @@ function AppSettings(props: AccountProps) {
     openNotificationSettings,
     preferencesLoadFailed,
     reloadPreferences,
+    telemetryOff,
+    setTelemetryOff,
   } = useSettings();
   const appSettingsVisible = () => appSettingsOpen() && windowPage.settingsPlacement("personal") !== undefined;
   return (
@@ -1213,11 +1221,13 @@ function AppSettings(props: AccountProps) {
         onValueChange={updateGeneralSettings}
         preferencesLoadFailed={preferencesLoadFailed()}
         onRetryPreferencesLoad={reloadPreferences}
+        telemetry={platform.landingPreview ? undefined : { off: telemetryOff(), setOff: setTelemetryOff }}
         appInfo={platform.appInfo()}
         chatWindow={platform.secondaryWindow}
         builtInDisplayGeometry={builtInDisplayGeometry()}
         servers={servers()}
         activeServer={activeServer()}
+        followUpSettings={props.followUpSettings}
         agentDock={agentDockSettings()}
         updateStatus={updates.status()}
         onUpdateAction={updates.runAction}
@@ -1278,6 +1288,7 @@ function AppSettings(props: AccountProps) {
         notificationFocusRequest={notificationFocusRequest()}
         restoreFocusTarget={appSettingsRestoreTarget()}
         openTab={appSettingsTab()}
+        openRequest={appSettingsOpenRequest()}
         hostedServerDeleteRequest={hostedServerDeleteRequest()}
         mobileInstallRequest={mobileInstallRequest()}
         onMobileInstallRequestHandled={clearMobileInstallRequest}
@@ -1286,7 +1297,7 @@ function AppSettings(props: AccountProps) {
   );
 }
 
-function GlobalMessageSearch() {
+function GlobalMessageSearch(props: { proactivity: boolean }) {
   const { agentList, userHiddenAgentIds } = useAgents();
   const { sidebarLayout, pinnedSidebarItems, folderPinnedSidebarItems } = useSidebar();
   const agents = createMemo(() =>
@@ -1305,7 +1316,7 @@ function GlobalMessageSearch() {
     selectAgent,
     selectGlobalSearchMessage,
   } = useNavigation();
-  const sources = useGlobalSearchSources(globalSearchOpen);
+  const sources = useGlobalSearchSources(globalSearchOpen, () => props.proactivity);
 
   return (
     <GlobalSearchOverlay

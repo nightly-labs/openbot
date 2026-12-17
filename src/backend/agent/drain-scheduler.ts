@@ -29,7 +29,14 @@ import type { AgentStore } from "../agent-store";
 import type { ChannelService } from "../channel-service";
 import { incomingAgentExchange } from "../conversation-snapshots";
 import { causeHelpers } from "../effect-boundary";
-import { channelLane, type DeliveryContext, laneChannelId, type MailboxStore, MESSAGING_LANE } from "../mailbox-store";
+import {
+  channelLane,
+  type DeliveryContext,
+  laneChannelId,
+  type MailboxStore,
+  MESSAGING_LANE,
+  type ReminderReference,
+} from "../mailbox-store";
 import type { MessagingThreads } from "../messaging/messaging-threads";
 import { decodeTurnResponse } from "../protocol";
 import { ProviderSignInError } from "../provider-client-effects";
@@ -40,10 +47,12 @@ import type { ConversationRuntime } from "./conversation-runtime";
 import {
   type AnsweredRoutine,
   agentNamesById,
+  type ChatGuidance,
   CURRENT_MESSAGE_SEPARATOR,
   combinedPromptInput,
   deliveryPromptInput,
   type OpenThreadNote,
+  readPastedTexts,
   restartedResultInput,
   restatedContinuationInput,
   type ShownReport,
@@ -130,6 +139,9 @@ export interface DrainHooks {
   sendsVoiceAudio(provider: string): boolean;
   sharedComputers(memberId: string | undefined): readonly ClientComputerInfo[];
   closedQuestions(deliveryId: string): readonly string[];
+  chatGuidance: ChatGuidance;
+  reminderText(agent: AgentSummary, threadId: string, ref: ReminderReference): string | null;
+  reminderFailed(ref: ReminderReference): void;
   requeueChannelDelivery(deliveryId: string, continueWork?: boolean): Effect.Effect<boolean>;
   mayFailOver(agentId: string): boolean;
   followUsageLimit(agentId: string): boolean;
@@ -892,6 +904,8 @@ export class DrainScheduler {
     planNote?: string,
   ) {
     const { delivery } = context;
+    const reminder = this.#mailbox.isReminderDelivery(delivery.id);
+    const ref = this.#mailbox.reminderReference(delivery.id);
     const channelDelivery = this.#channels ? this.#channels.store.assignmentForDelivery(delivery.id) !== null : false;
     const messagingDelivery = this.#messaging?.ownsDelivery(delivery.id) ?? false;
     const taskId = this.#mailbox.taskIdForDelivery(delivery.id);
@@ -1043,6 +1057,7 @@ export class DrainScheduler {
       }
       deliveryStart.session = this.#threads.takeSessionStart(threadId);
       this.#startRetry.forget(delivery.id);
+      const pastedTexts = yield* readPastedTexts(batch);
       const snapshot = this.#conversation.ensureSnapshot(agent.id, threadId);
       if (snapshot.activeTurnId) {
         for (const item of batch) yield* this.#mailbox.restoreQueued(item.delivery.id).pipe(toDeliveryStartFailed);
@@ -1067,10 +1082,11 @@ export class DrainScheduler {
       );
       const sentRecapWorkSteps = new Map<string, string>();
       const mainLane = taskId === null && !channelDelivery && !messagingDelivery;
-      const shownReports = mainLane
-        ? this.#tasks.shownReports(agent.id, snapshot.messages, new Set(batch.map((item) => item.delivery.id)))
-        : [];
-      const openThreads = mainLane ? this.#tasks.openThreads(agent.id) : [];
+      const shownReports =
+        mainLane && !reminder
+          ? this.#tasks.shownReports(agent.id, snapshot.messages, new Set(batch.map((item) => item.delivery.id)))
+          : [];
+      const openThreads = mainLane && !reminder ? this.#tasks.openThreads(agent.id) : [];
       const openThreadsItem = batch.findIndex((item) => item.delivery.sender.kind === "user");
       let shownReportsSent = false;
       const promptInput = (executionText: string | undefined) => {
@@ -1121,7 +1137,12 @@ export class DrainScheduler {
               sharedComputers: this.#hooks.sharedComputers(this.#mailbox.senderMember(item.delivery.messageId)?.id),
               sender: this.#mailbox.senderMember(item.delivery.messageId),
               closedQuestions: this.#hooks.closedQuestions(item.delivery.id),
+              chatGuidance:
+                mainLane && index === openThreadsItem && !item.resumeAfterUsageLimit
+                  ? this.#hooks.chatGuidance
+                  : undefined,
               externalChat: this.#messaging?.ownsDelivery(item.delivery.id) === true,
+              pastedTexts,
               ...(executionText === undefined ? {} : { executionText }),
             });
           }),
@@ -1148,8 +1169,11 @@ export class DrainScheduler {
             })
           : input;
       };
-      const completeInput =
-        planNote === undefined ? promptInput(execution?.text) : [{ type: "text" as const, text: planNote }];
+      const completeInput = reminder
+        ? []
+        : planNote === undefined
+          ? promptInput(execution?.text)
+          : [{ type: "text" as const, text: planNote }];
       const shortened = channelDelivery ? channels : messagingDelivery ? messaging : undefined;
       const delta = shortened?.delta(delivery.id);
       const deltaInput = delta ? promptInput(delta.text) : null;
@@ -1157,11 +1181,17 @@ export class DrainScheduler {
       const sentStopNotes = new Map<string, StopNote>();
       const stopNoteFor = (providerThreadId: string) => {
         const stopNote = this.#hooks.stopNote(providerThreadId);
-        if (!stopNote) return {};
+        if (!stopNote || reminder) return {};
         sentStopNotes.set(providerThreadId, stopNote);
         return { openBotStopNote: stopNote.text };
       };
       const inputForThread = (providerThreadId: string) => {
+        if (reminder) {
+          const thread = this.#conversation.publicThreadId(agent.id, providerThreadId);
+          const text = ref && mainLane && this.#hooks.reminderText(agent, thread, ref);
+          if (!text) throw new ReminderCancelled();
+          return [{ type: "text" as const, text }];
+        }
         const handoff = this.#threads.consumePendingHandoff(providerThreadId);
         const input =
           deltaInput && shortened?.sendsDelta(delivery.id, providerThreadId)
@@ -1199,7 +1229,7 @@ export class DrainScheduler {
                 itemType: AGENT_EXCHANGE_ITEM_TYPE,
                 exchange: incomingAgentExchange(item, item.sender.agentId, senderTaskId),
               }
-            : this.#mailbox.isWelcomeDelivery(item.id)
+            : this.#mailbox.isWelcomeDelivery(item.id) || this.#mailbox.isReminderDelivery(item.id)
               ? { itemType: AGENT_WELCOME_ITEM_TYPE }
               : this.#mailbox.isReactionAnswerDelivery(item.id)
                 ? { itemType: REACTION_ANSWER_ITEM_TYPE }
@@ -1222,6 +1252,7 @@ export class DrainScheduler {
       this.#conversation.emitConversation(snapshot);
 
       const inOwnChat = (providerThreadId: string) =>
+        !reminder &&
         planNote === undefined &&
         taskId === null &&
         !ownSession &&
@@ -1235,7 +1266,7 @@ export class DrainScheduler {
         if (this.#hooks.isStopping() || this.#mailbox.getDelivery(delivery.id)?.delivery.status !== "starting") return;
       }
       const userText =
-        channelDelivery || messagingDelivery
+        reminder || channelDelivery || messagingDelivery
           ? undefined
           : batch.findLast((item) => item.delivery.sender.kind === "user" && isLanguageSample(item.delivery.text))
               ?.delivery.text;
@@ -1263,41 +1294,43 @@ export class DrainScheduler {
             if (!grant || !current || !permitsMcpTasks(grant, current) || !permitsMcpTasks(grant, agent))
               return yield* new DeliveryStartFailed({ cause: new Error(sourceText("error.backend.threadNotFound")) });
           }
+          const params = {
+            threadId: providerThreadId,
+            model: agent.model,
+            effort: agent.reasoningEffort,
+            sessionSettings: sessionSettingsOverrides(this.#store.get(agent.id) ?? agent),
+            clientUserMessageId: delivery.id,
+            ...((context.resumeAfterUsageLimit || planNote !== undefined) && client.provider !== "codex"
+              ? { clientTurnId: randomUUID() }
+              : {}),
+            answerOptional:
+              delivery.sender.kind === "agent" &&
+              delivery.expectsReply === false &&
+              (!delivery.replyToMessageId || this.#mailbox.followsUpOwnAnswer(delivery)),
+            wakeAfterCommands: inOwnChat(providerThreadId),
+            promptSuggestions: inOwnChat(providerThreadId),
+            ...this.#threads.writeAreasParam(agent, client),
+            input: inputForThread(providerThreadId),
+            ...(reference ? { openBotApiReference: referenceBlock(reference) } : {}),
+            ...(userText ? { userLanguageSample: userLanguageSample(userText) } : {}),
+            ...stopNoteFor(providerThreadId),
+            cwd,
+            runtimeWorkspaceRoots,
+            approvalPolicy: this.#threads.approvalPolicy(agent),
+            approvalsReviewer: "user",
+            sandboxPolicy,
+            ...(client.provider === "codex" || client.provider === "claude" || client.provider === "openrouter"
+              ? this.#serviceTier(agent, client.provider)
+              : {}),
+          };
           return yield* this.#threads
             .requestWithArchivedThreadRecovery(
               agent,
               client,
               "turn/start",
-              {
-                threadId: providerThreadId,
-                model: agent.model,
-                effort: agent.reasoningEffort,
-                sessionSettings: sessionSettingsOverrides(this.#store.get(agent.id) ?? agent),
-                clientUserMessageId: delivery.id,
-                ...((context.resumeAfterUsageLimit || planNote !== undefined) && client.provider !== "codex"
-                  ? { clientTurnId: randomUUID() }
-                  : {}),
-                answerOptional:
-                  delivery.sender.kind === "agent" &&
-                  delivery.expectsReply === false &&
-                  (!delivery.replyToMessageId || this.#mailbox.followsUpOwnAnswer(delivery)),
-                wakeAfterCommands: inOwnChat(providerThreadId),
-                promptSuggestions: inOwnChat(providerThreadId),
-                ...this.#threads.writeAreasParam(agent, client),
-                input: inputForThread(providerThreadId),
-                ...(reference ? { openBotApiReference: referenceBlock(reference) } : {}),
-                ...(userText ? { userLanguageSample: userLanguageSample(userText) } : {}),
-                ...stopNoteFor(providerThreadId),
-                cwd,
-                runtimeWorkspaceRoots,
-                approvalPolicy: this.#threads.approvalPolicy(agent),
-                approvalsReviewer: "user",
-                sandboxPolicy,
-                ...(client.provider === "codex" || client.provider === "claude" || client.provider === "openrouter"
-                  ? this.#serviceTier(agent, client.provider)
-                  : {}),
-              },
+              params,
               decodeTurnResponse,
+              reminder ? () => ({ ...params, input: inputForThread(providerThreadId) }) : undefined,
             )
             .pipe(toDeliveryStartFailed);
         });
@@ -1336,8 +1369,9 @@ export class DrainScheduler {
         model: agent.model,
         run: runAccountOf(agent),
       });
+      const turnStartedAt = new Date().toISOString();
       for (const item of batch)
-        yield* this.#mailbox.markRunning(item.delivery.id, response.turn.id).pipe(toDeliveryStartFailed);
+        yield* this.#mailbox.markRunning(item.delivery.id, response.turn.id, turnStartedAt).pipe(toDeliveryStartFailed);
       if (shownReportsSent) this.#tasks.reportsNoted(shownReports);
       if (sentRecapWorkSteps.size > 0)
         yield* this.#mailbox.markContinuationRecapsSent(agent.id, sentRecapWorkSteps, laneId).pipe(
@@ -1377,6 +1411,7 @@ export class DrainScheduler {
           this.#conversation.emitConversation(snapshot);
         }
       }
+      if (reminder) return;
       this.#threads.forgetFailedTurnImages(agent.id, threadId);
       yield* this.#threads.deletePendingHandoff(threadId, sentHandoffs.get(threadId)).pipe(
         Effect.catch((failure) =>
@@ -1397,6 +1432,12 @@ export class DrainScheduler {
               confirmedTurnId,
               batch.map(({ delivery: item }) => item.id),
             );
+            return;
+          }
+          if (error instanceof ReminderCancelled) {
+            yield* this.#mailbox.markTerminal(delivery.id, "interrupted").pipe(toDeliveryStartFailed);
+            this.#mailboxSync.emitQueue(delivery.recipientAgentId);
+            if (ref) this.#hooks.reminderFailed(ref);
             return;
           }
           const recipient = this.#store.get(delivery.recipientAgentId);
@@ -1612,11 +1653,13 @@ export class DrainScheduler {
             model: requestedModel,
             reason: detail,
           });
-          this.#hooks.emitError(
-            "delivery_start_failed",
-            threadInUse || stoppedReason ? reason : error,
-            delivery.recipientAgentId,
-          );
+          if (ref) this.#hooks.reminderFailed(ref);
+          else
+            this.#hooks.emitError(
+              "delivery_start_failed",
+              threadInUse || stoppedReason ? reason : error,
+              delivery.recipientAgentId,
+            );
           this.scheduleDrain(delivery.recipientAgentId);
           if (delivery.sender.kind === "agent") this.scheduleDrain(delivery.sender.agentId);
         }),
@@ -1940,6 +1983,8 @@ export class DrainScheduler {
     ]);
   }
 }
+
+class ReminderCancelled extends Schema.TaggedError<ReminderCancelled>()("ReminderCancelled", {}) {}
 
 export class DeliveryStartFailed extends Schema.TaggedError<DeliveryStartFailed>()("DeliveryStartFailed", {
   cause: Schema.Defect(),

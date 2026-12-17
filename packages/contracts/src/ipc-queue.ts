@@ -70,6 +70,10 @@ export function isQueuedAgentReply(delivery: QueueDelivery): boolean {
   );
 }
 
+export function queuedMessageRunsInNewThread(delivery: QueueDelivery): boolean {
+  return delivery.sender.kind === "user";
+}
+
 export function routineRunsTurn(
   deliveries: readonly QueueDelivery[] | undefined,
   turnId: string | null | undefined,

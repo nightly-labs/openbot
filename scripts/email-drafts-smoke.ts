@@ -297,7 +297,7 @@ async function main(): Promise<void> {
     await step("empty-composer-deletes-draft", async () => {
       await newEmail(`Empty ${marker}`);
       await until(drafts, (found) => found.length === 1, "one draft for the subject");
-      await composer.getByLabel("To", { exact: true }).fill("");
+      await composer.getByRole("button", { name: `Remove ${address}`, exact: true }).click();
       await composer.getByLabel("Subject", { exact: true }).fill("");
       await until(drafts, (found) => found.length === 0, "no draft for an empty composer");
       await page.getByRole("button", { name: "Discard", exact: true }).click();

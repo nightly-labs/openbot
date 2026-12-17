@@ -370,6 +370,8 @@ export const messages = {
   "provider.settings.removeCredentials": "يحذف OpenBot بيانات تسجيل الدخول لهذا الحساب من هذا الحاسوب.",
   "provider.settings.disconnectTitle": "قطع الاتصال بـ {name}؟",
   "provider.settings.disconnectOthers": "تنتظر حسابات {provider} الأخرى حتى توصّل {provider} مرة أخرى.",
+  "provider.settings.disconnectBackup":
+    "سيستخدم {agents} نموذجًا احتياطيًا إذا كان أحدها جاهزًا. وإلا فلن يعمل حتى تسجّل الدخول مرة أخرى.",
   "provider.settings.disconnectLocal":
     "يسجّل OpenBot الخروج من {provider} على هذا الحاسوب. ويُسجَّل الخروج أيضًا من {provider} CLI في الطرفية.",
   "provider.settings.disconnectHost": "يسجّل OpenBot الخروج من {provider} على الخادم.",

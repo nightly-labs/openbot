@@ -1,5 +1,81 @@
 [
   {
+    "version": "0.92.0",
+    "date": "2026-12-17",
+    "notices": [
+      "Zaktualizuj dołączony serwer do wersji 0.92.0, aby korzystać z nowych funkcji serwera.",
+      "Aby agenci mogli zarządzać postami na forum Discord na wcześniej połączonym serwerze Discord, nadaj roli OpenBot uprawnienie Zarządzanie wątkami."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "OpenBot może sam się odezwać przed terminem, o którym wspomnisz w czacie głównym. Wybierz serwery i tematy w Ustawieniach › Proaktywność.",
+          "Połącz więcej niż jedno konto GitHub w Połączeniach › GitHub. Agenci używają konta, które ma dostęp do danego repozytorium.",
+          "Poczta ma Wszystkie skrzynki. Pokazuje nowe wiadomości ze wszystkich skrzynek na jednej liście.",
+          "Karta zatwierdzenia narzędzia aplikacji ma przycisk „Zezwól w tej prośbie”. Agent nie pyta ponownie, dopóki jego odpowiedź się nie skończy.",
+          "W Ustawieniach › Wygląd są nowe ustawienia tekstu: Grubość tekstu, Odstęp między literami, Rozmiar tekstu czatu i Interlinia czatu.",
+          "Na macOS wyłącz „Pokazuj OpenBot w Docku” w Ustawieniach › Działanie aplikacji, aby OpenBot był tylko na pasku menu."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Poczta pokazuje każdego odbiorcę jako znacznik, a wiersze DW i UDW są zawsze widoczne.",
+          "Długie czaty, duże kanały i przepływy pracy z długą historią uruchomień otwierają się i aktualizują szybciej.",
+          "Odłącz w Ustawieniach › Dostawcy wyloguje tylko twoje konto. Pozostałe konta tego dostawcy nadal działają."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Zaloguj się do serwera MCP dołączonego serwera z openbot.run/app bez kopiowania adresu.",
+          "Zatrzymaj kończy turę agenta, która po zatrzymaniu dostawcy pozostaje w stanie „Pracuje”.",
+          "Logowanie do Gemini znów działa w systemach macOS, Linux i Windows.",
+          "Rozmowa e-mail pokazuje tylko prawdziwe odpowiedzi."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.91.0",
+    "date": "2026-12-16",
+    "notices": [
+      "Zaktualizuj dołączony serwer do wersji 0.91.0, aby korzystać z nowych funkcji serwera.",
+      "Jeśli wcześniej zapisano prywatny klucz SSH w Sejfie, wklej go ponownie."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Możesz połączyć zaufane aplikacje i inne serwery OpenBot w Ustawieniach serwera › MCP access. Wybierasz agentów i działania dla każdego klucza.",
+          "Uruchomienia przepływu pracy z jednym wyzwalaczem mogą działać równocześnie albo czekać w kolejce. Panel Uruchomienia na kanwie pokazuje otwarte uruchomienia i zdarzenia w kolejce.",
+          "Agenci mogą projektować widżety ekranu początkowego dla aplikacji na telefon, z tekstem, ikonami, wykresami i obrazem tła.",
+          "Możesz pozwolić agentowi wysyłać e-maile bez pytania za każdym razem. Każdy e-mail pokazuje krótkie odliczanie, a „Nie wysyłaj” go zatrzymuje.",
+          "Włącz automatyczne ponowienia w ustawieniach kanału. Gdy agent nie odpowie, serwer ponawia próbę do trzech razy.",
+          "E-mail ma odbiorców UDW, a odpowiedź może mieć odbiorców DW bez „Odpowiedz wszystkim”."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "„Agent rozpoczyna nowe czaty” jest domyślnie włączone. Gdy czat robi się długi, agent zapisuje notatki i rozpoczyna nowy czat.",
+          "Ustawienia i Ustawienia serwera mieszczą się w wąskich oknach.",
+          "Ustawienia serwera › Uprawnienia pokazuje role po lewej stronie, a agentów wybranej roli po prawej.",
+          "⌘1–⌘9 (Ctrl+1–Ctrl+9 w systemach Windows i Linux) otwiera teraz pierwszych dziewięciu agentów. Ustawienia › Klawiatura pokazuje nowy skrót do przełączania serwerów."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot otwiera się w systemie Windows z włączonym Smart App Control.",
+          "Aplikacja nie zamraża się już na kilka sekund naraz, gdy agenci wielokrotnie uruchamiali rutynę.",
+          "Cursor ponownie łączy się z Cursor CLI 2026.12.14 i nowszym."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.90.0",
     "date": "2026-12-15",
     "notices": [

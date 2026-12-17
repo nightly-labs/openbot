@@ -64,6 +64,9 @@ export const messages = {
   "error.workflow.stepMissing": "لم تعد هذه الخطوة موجودة.",
   "error.workflow.nodeMissing": "هذه الخطوة ليست في سير العمل.",
   "error.workflow.runMissing": "لم يعد هذا التشغيل موجودًا.",
+  "error.workflow.queuedMissing": "لم يعد هذا الحدث المنتظر موجودًا.",
+  "error.workflow.githubItemBusy":
+    "لا يزال تشغيل لهذه المشكلة أو طلب السحب مفتوحًا. يبدأ هذا الحدث عندما ينتهي ذلك التشغيل.",
   "error.workflow.notRetryable": "لا يمكن إعادة تشغيل إلا خطوة أخفقت أو توقفت.",
   "error.workflow.noDecision": "لا تنتظر هذه الخطوة قرارًا.",
   "error.workflow.outputPlaceMissing": "اختر مكان مراسلة لهذا المُخرَج.",

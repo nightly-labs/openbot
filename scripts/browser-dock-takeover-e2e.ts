@@ -3,14 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { BrowserDockIsland } from "@openbot/contracts/ipc";
 import { chromium, type Page } from "playwright-core";
-
-declare global {
-  interface Window {
-    __STORYBOOK_ADDONS_CHANNEL__?: {
-      emit: (event: "updateStoryArgs", payload: { storyId: string; updatedArgs: StoryArgs }) => void;
-    };
-  }
-}
+import { updateStoryArgs } from "./storybook-args";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/browser-dock-takeover-e2e");
 const storybook = process.argv.find((arg) => arg.startsWith("--storybook="))?.slice("--storybook=".length);
@@ -51,15 +44,8 @@ async function openStory(page: Page, name: string): Promise<void> {
   await page.locator(".browser-dock").waitFor({ timeout: 60_000 });
 }
 
-async function setArgs(page: Page, name: string, updatedArgs: StoryArgs): Promise<void> {
-  await page.evaluate(
-    ({ storyId, updatedArgs }) => {
-      const channel = window.__STORYBOOK_ADDONS_CHANNEL__;
-      if (!channel) throw new Error("Storybook has no channel.");
-      channel.emit("updateStoryArgs", { storyId, updatedArgs });
-    },
-    { storyId: `${STORY}--${name}`, updatedArgs },
-  );
+function setArgs(page: Page, name: string, updatedArgs: StoryArgs): Promise<void> {
+  return updateStoryArgs(page, `${STORY}--${name}`, updatedArgs);
 }
 
 async function setIsland(page: Page, name: string, island: BrowserDockIsland | null): Promise<void> {

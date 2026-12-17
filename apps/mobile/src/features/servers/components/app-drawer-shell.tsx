@@ -32,6 +32,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
+import { drawerPerfProbe, UiFrameMeter } from "@/features/screen-metrics/drawer-perf-probe";
 import { AppDrawerShownOnUIContext } from "@/features/servers/components/app-drawer-activity";
 import { ServerDrawerContent } from "@/features/servers/components/server-drawer-content";
 import {
@@ -347,6 +348,7 @@ export function AppDrawerShell({ children }: PropsWithChildren) {
     () => ({ closeDrawer, openDrawer, openingGesture, setOpeningBlocked }),
     [closeDrawer, openDrawer, openingGesture],
   );
+  useEffect(() => drawerPerfProbe?.attach({ open: openDrawer, close: closeDrawer }), [openDrawer, closeDrawer]);
 
   if (!session) {
     return <AppDrawerContext.Provider value={contextValue}>{children}</AppDrawerContext.Provider>;
@@ -355,6 +357,7 @@ export function AppDrawerShell({ children }: PropsWithChildren) {
   return (
     <AppDrawerContext.Provider value={contextValue}>
       <AppDrawerShownOnUIContext.Provider value={drawerShownOnUI}>
+        {drawerPerfProbe ? <UiFrameMeter /> : null}
         <GestureDetector gesture={closingGesture}>
           <View className="flex-1 bg-sidebar">
             <Animated.View

@@ -228,7 +228,7 @@ async function measureGitHubProxy(): Promise<Record<string, number>> {
     upstreamUrl: `http://127.0.0.1:${await listen(upstream)}/mcp`,
     secret: () => "bench-secret",
     userToken: () => Effect.succeed(token),
-    botToken: (owner, name) => repositoryTokens.get(`${owner}/${name}`.toLowerCase()) ?? null,
+    repositoryToken: (owner, name) => repositoryTokens.get(`${owner}/${name}`.toLowerCase()) ?? null,
     canRead: () => Effect.succeed(canRead),
     refused: () =>
       Effect.sync(() => {

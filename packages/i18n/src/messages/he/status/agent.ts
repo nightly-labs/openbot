@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.followUpsFailedTitle": "תיקון הבדיקות של {pull}",
+  "status.agent.followUpsFailedReason": "בדיקת GitHub נכשלה בקומיט האחרון.",
   "status.agent.mcpToolApproval": "שימוש באפליקציה {app}: {tool}",
   "status.agent.claudeWriteOutside": "כתיבה אל {path}, מחוץ לסביבת העבודה של הסוכן, לתיקייה המשותפת ולתיקיות הזמניות.",
   "status.agent.contextCleared": "ההקשר נוקה. צ'אט חדש מתחיל כאן.",

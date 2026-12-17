@@ -1426,7 +1426,7 @@ button.chat-action-target:active,
 }
 
 .message-entry .ui-bubble {
-  letter-spacing: -0.15px;
+  letter-spacing: var(--openbot-tracking-text);
 }
 
 :root {

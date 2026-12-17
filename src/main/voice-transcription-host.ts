@@ -140,10 +140,12 @@ interface Decoded {
 
 class HostFailure extends Error {
   readonly category: VoiceTranscriptionFailure;
+  readonly detail: string | undefined;
 
-  constructor(category: VoiceTranscriptionFailure) {
+  constructor(category: VoiceTranscriptionFailure, detail?: string) {
     super(category);
     this.category = category;
+    this.detail = detail;
   }
 }
 
@@ -192,8 +194,8 @@ function loadAddon(path: string): LoadedAddon {
   const module: { exports: unknown } = { exports: {} };
   try {
     process.dlopen(module, path);
-  } catch {
-    throw new HostFailure("runtime-unavailable");
+  } catch (error) {
+    throw new HostFailure("runtime-unavailable", error instanceof Error ? error.message : String(error));
   }
   if (!isAddon(module.exports)) throw new HostFailure("runtime-unavailable");
   loadedAddon = {
@@ -610,7 +612,9 @@ function accept(value: unknown, respond: (response: VoiceTranscriptionResponse) 
     try {
       respond({ id: value.id, text: await transcribe(value) });
     } catch (error) {
-      respond({ id: value.id, error: error instanceof HostFailure ? error.category : "inference-failed" });
+      if (!(error instanceof HostFailure)) respond({ id: value.id, error: "inference-failed" });
+      else if (error.detail === undefined) respond({ id: value.id, error: error.category });
+      else respond({ id: value.id, error: error.category, detail: error.detail });
     }
   });
 }

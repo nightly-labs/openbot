@@ -106,6 +106,7 @@ function host(credentials: ProviderCredentialStore): ProviderAccountsHost {
     scope: () => scope,
     cli: () => ({ executable, version: VERSION }),
     defaultLogin: () => null,
+    defaultSignedOut: () => false,
     apiKey: () => null,
     accountKey: (provider, accountId) => credentials.accountKey(provider, accountId),
     saveAccountKey: (provider, accountId, key) =>

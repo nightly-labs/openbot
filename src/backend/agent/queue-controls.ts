@@ -20,7 +20,13 @@ import { type MailboxStore, QUEUE_EDIT_HOLD_MS } from "../mailbox-store";
 import { decodeRecordResponse } from "../protocol";
 import type { ConversationRuntime } from "./conversation-runtime";
 import type { CustomEndpoints } from "./custom-endpoints";
-import { agentNamesById, deliveryPromptInput, type TagReferenceSource } from "./delivery-content";
+import {
+  agentNamesById,
+  type ChatGuidance,
+  deliveryPromptInput,
+  readPastedTexts,
+  type TagReferenceSource,
+} from "./delivery-content";
 import { steerNote } from "./developer-instructions";
 import { type DrainScheduler, REMOVED_ENDPOINT_MESSAGE } from "./drain-scheduler";
 import type { LiveVoiceRelayed } from "./live-voice";
@@ -39,6 +45,7 @@ export interface QueueControlsHooks {
   sendsVoiceAudio(provider: string): boolean;
   sharedComputers(memberId: string | undefined): readonly ClientComputerInfo[];
   closedQuestions(deliveryId: string): readonly string[];
+  chatGuidance: ChatGuidance;
   turnSession(turnId: string): string | undefined;
   asksUserInTurn(agentId: string, threadId: string, turnId: string): boolean;
 }
@@ -275,7 +282,12 @@ export class QueueControls {
         if (this.#hooks.channelAssignment(input.deliveryId))
           throw new Error(sourceText("error.backend.useChannelTaskControls"));
         const context = this.#mailbox.getDelivery(input.deliveryId);
-        if (!context || context.delivery.recipientAgentId !== agent.id || context.delivery.status !== "queued")
+        if (
+          !context ||
+          context.delivery.recipientAgentId !== agent.id ||
+          context.delivery.status !== "queued" ||
+          this.#mailbox.isReminderDelivery(input.deliveryId)
+        )
           throw new Error(sourceText("error.backend.steerQueuedOnly"));
         const turnId = snapshot.activeTurnId;
         const turnModel = this.#drain.modelForTurn(agent.id, turnId) ?? agent.model;
@@ -314,6 +326,7 @@ export class QueueControls {
           (follow) => this.#mailbox.followsUpOwnAnswer(follow),
         ),
       );
+    const pastedTexts = yield* readPastedTexts([context]);
     yield* client
       .request(
         "turn/steer",
@@ -357,8 +370,10 @@ export class QueueControls {
               sharedComputers: this.#hooks.sharedComputers(this.#mailbox.senderMember(context.delivery.messageId)?.id),
               sender: this.#mailbox.senderMember(context.delivery.messageId),
               closedQuestions: this.#hooks.closedQuestions(input.deliveryId),
+              chatGuidance: !routineTurn && publicThreadId === agent.threadId ? this.#hooks.chatGuidance : undefined,
               steerFramedAsUser: providerForAgent(agent) === "claude",
               steersQuietTurn,
+              pastedTexts,
             }),
           ],
         },

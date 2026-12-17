@@ -286,6 +286,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "참여한 채널의 새 메시지예요.",
   "mobile.settings.notificationRules.kind.thread": "스레드 답장",
   "mobile.settings.notificationRules.kind.threadHint": "팔로우하는 사이드 스레드의 답장이에요.",
+  "mobile.settings.notificationRules.onlyMyAgents": "내 에이전트만",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "역할이 다른 멤버에게만 준 에이전트를 음소거합니다. 질문과 승인도 음소거됩니다.",
   "mobile.settings.notificationRules.exceptionsTitle": "예외",
   "mobile.settings.notificationRules.exceptionsFooter":
     "에이전트, 서버, 채널마다 종류, 기기, 무음을 따로 정할 수 있어요.",
@@ -569,9 +572,11 @@ export const messages = {
   "mobile.settings.voice.recognition.groq": "Groq Whisper large-v3 turbo",
   "mobile.settings.voice.models.description.parakeetUltra": "같은 25개 유럽 언어에서 Parakeet v3보다 오류가 적습니다.",
   "mobile.settings.voice.models.description.zipformerThai": "태국어 전용. 작고 빠름.",
+  "mobile.settings.voice.models.description.lomasubOpen": "태국어 전용. Zipformer Thai보다 오류가 적음.",
   "mobile.settings.voice.models.description.senseVoice": "중국어, 광둥어, 일본어, 한국어, 영어. 빠름.",
   "mobile.settings.voice.recognition.parakeetUltra": "Parakeet Ultra",
   "mobile.settings.voice.recognition.zipformerThai": "Zipformer Thai",
+  "mobile.settings.voice.recognition.lomasubOpen": "Lomasub-open",
   "mobile.settings.voice.recognition.senseVoice": "SenseVoice Small",
   "mobile.settings.voice.models.description.scribe": "90개 이상의 언어. 음성을 ElevenLabs로 보냅니다.",
   "mobile.settings.voice.models.description.serverListen": "Whisper 같은 내 음성 서버에서 실행됩니다.",

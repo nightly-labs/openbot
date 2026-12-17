@@ -17,7 +17,7 @@ import {
   SelectValue,
   SliderField,
   SlidersHorizontal,
-  Square,
+  Stop,
   SwitchField,
   Textarea,
   X,
@@ -563,7 +563,7 @@ function RunButton(props: { step: MediaStep; id: string; ready: boolean }) {
       >
         {(stop) => (
           <Button class="wfn-composer-generate" variant="secondary" onClick={() => stop()(props.id)}>
-            <Square class="wfn-composer-stop" aria-hidden="true" />
+            <Stop class="wfn-composer-stop" aria-hidden="true" />
             {t("workflow.node.stop")}
           </Button>
         )}

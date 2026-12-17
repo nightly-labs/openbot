@@ -11,20 +11,25 @@ function addressLine(account: { name: string; address: string }): string | null 
   return name === account.address.trim().toLowerCase() ? null : account.address;
 }
 
+const ALL_INBOXES = "all";
+
 export function EmailAccountPicker(props: { view: EmailViewState }) {
   const { t } = useText();
   const view = props.view;
   const [adding, setAdding] = createSignal(false);
+  const [dialogElement, setDialogElement] = createSignal<HTMLElement | undefined>(undefined);
   const selected = () => view.scopeAccount();
-  const value = () => selected()?.id ?? "";
+  const value = () => (view.allInboxes() ? ALL_INBOXES : (selected()?.id ?? ""));
   const canAddAccount = () =>
     view.model.canManage && view.model.multiAccount && view.accounts().length < EMAIL_LIMITS.accounts;
   const label = () => {
+    if (view.allInboxes()) return t("email.accounts.allInboxes");
     const account = selected();
     return account ? senderName(account) : "";
   };
   const pick = (next: string) => {
-    if (view.account(next)) view.setScope(next);
+    if (next === ALL_INBOXES) view.showAllInboxes();
+    else if (view.account(next)) view.setScope(next);
   };
   return (
     <>
@@ -53,6 +58,17 @@ export function EmailAccountPicker(props: { view: EmailViewState }) {
               aria-label={t("email.accounts.label", { account: label() })}
             >
               <DropdownMenu.RadioGroup value={value()} onChange={pick}>
+                <Show when={view.accounts().length > 1}>
+                  <DropdownMenu.RadioItem value={ALL_INBOXES} closeOnSelect>
+                    <span class="email-account-text">
+                      <span class="email-account-name">{t("email.accounts.allInboxes")}</span>
+                    </span>
+                    <Show when={view.allInboxes()}>
+                      <Check class="ui-menu-trailing" aria-hidden="true" />
+                    </Show>
+                  </DropdownMenu.RadioItem>
+                  <DropdownMenu.Separator />
+                </Show>
                 <For each={view.accounts()}>
                   {(account) => (
                     <DropdownMenu.RadioItem value={account.id} closeOnSelect>
@@ -94,7 +110,11 @@ export function EmailAccountPicker(props: { view: EmailViewState }) {
         >
           <Dialog.Portal>
             <Dialog.Overlay class="ui-confirm-dialog-overlay">
-              <Dialog.Content as="section" class="ui-dialog-content ui-confirm-dialog email-account-dialog">
+              <Dialog.Content
+                as="section"
+                class="ui-dialog-content ui-confirm-dialog email-account-dialog"
+                ref={setDialogElement}
+              >
                 <header class="email-account-dialog-head">
                   <Dialog.Title as="h2" class="sr-only">
                     {t("email.connect.title")}
@@ -108,6 +128,7 @@ export function EmailAccountPicker(props: { view: EmailViewState }) {
                   title={t("email.connect.title")}
                   onDone={() => setAdding(false)}
                   onCancel={() => setAdding(false)}
+                  menuMount={dialogElement()}
                 />
               </Dialog.Content>
             </Dialog.Overlay>

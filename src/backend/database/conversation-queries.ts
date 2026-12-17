@@ -288,6 +288,27 @@ export class ConversationQueries {
     return row ? optionalStringColumn(row, "active_turn_id") : null;
   }
 
+  readLatestMessageTimes(notAfter: string): Map<string, number> {
+    const times = new Map<string, number>();
+    for (const row of databaseRows(
+      this.#core.connection
+        .prepare(
+          `SELECT thread.agent_id AS agent_id, MAX((
+             SELECT message.created_at FROM projection_thread_messages AS message
+             WHERE message.thread_id = thread.thread_id AND message.author IN ('user', 'assistant')
+               AND message.created_at <= ?
+             ORDER BY message.created_at DESC LIMIT 1
+           )) AS latest_at
+           FROM projection_threads AS thread GROUP BY thread.agent_id`,
+        )
+        .all(notAfter),
+    )) {
+      const latest = Date.parse(optionalStringColumn(row, "latest_at") ?? "");
+      if (latest > 0) times.set(requiredStringColumn(row, "agent_id"), latest);
+    }
+    return times;
+  }
+
   readRunningTurnIds(): Map<string, string[]> {
     const turns = new Map<string, string[]>();
     for (const row of databaseRows(
@@ -926,6 +947,7 @@ export class ConversationQueries {
     cursor: ConversationPageCursor,
     exclusions: ConversationMarkerExclusions,
   ): { count: number; oldestAt: string | null } {
+    if (this.#nearerNewest(threadId, cursor.ordinal)) return this.#rowsBeforeFromNewest(threadId, cursor, exclusions);
     const routineFilter = conversationMarkerSqlFilter(exclusions);
     const row = databaseRow(
       this.#core
@@ -944,6 +966,40 @@ export class ConversationQueries {
       count: row ? requiredNumberColumn(row, "older_count") : 0,
       oldestAt: row ? optionalStringColumn(row, "oldest_at") : null,
     };
+  }
+
+  #nearerNewest(threadId: string, ordinal: number): boolean {
+    const row = databaseRow(
+      this.#core
+        .statement(
+          `SELECT (SELECT MIN(ordinal) FROM projection_thread_messages WHERE thread_id = ?) AS first_ordinal,
+             (SELECT MAX(ordinal) FROM projection_thread_messages WHERE thread_id = ?) AS last_ordinal`,
+        )
+        .get(threadId, threadId),
+    );
+    const first = row ? optionalNumberColumn(row, "first_ordinal") : null;
+    const last = row ? optionalNumberColumn(row, "last_ordinal") : null;
+    return first !== null && last !== null && last - ordinal < ordinal - first;
+  }
+
+  #rowsBeforeFromNewest(
+    threadId: string,
+    cursor: ConversationPageCursor,
+    exclusions: ConversationMarkerExclusions,
+  ): { count: number; oldestAt: string | null } {
+    const extent = this.#threadExtent(threadId, exclusions);
+    const row = databaseRow(
+      this.#core
+        .statement(
+          `${ORDERED_THREAD_MESSAGES}
+           SELECT COUNT(*) AS newer_count FROM ordered
+           WHERE (${ORDER_KEY_COLUMNS}) >= (?, ?, ?, ?, ?, ?, ?)
+           ${conversationMarkerSqlFilter(exclusions)}`,
+        )
+        .get(threadId, ...pageKeyValues(cursor)),
+    );
+    const newer = row ? requiredNumberColumn(row, "newer_count") : 0;
+    return { count: Math.max(extent.keyedCount - newer, 0), oldestAt: extent.oldestAt };
   }
 }
 

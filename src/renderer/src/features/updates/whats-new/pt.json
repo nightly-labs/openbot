@@ -1,5 +1,81 @@
 [
   {
+    "version": "0.92.0",
+    "date": "2026-12-17",
+    "notices": [
+      "Atualize o servidor em que você entrou para a versão 0.92.0 para usar os novos recursos do servidor.",
+      "Para os agentes gerenciarem postagens de fórum do Discord em um servidor do Discord que você conectou antes, dê ao cargo OpenBot a permissão Gerenciar tópicos."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "O OpenBot pode verificar antes de um prazo que você menciona em um chat principal. Escolha os servidores e os tópicos em Configurações › Proatividade.",
+          "Conecte mais de uma conta do GitHub em Conectores › GitHub. Os agentes usam a conta que tem acesso a cada repositório.",
+          "O e-mail tem Todas as caixas de entrada. Ele mostra os e-mails novos de todas as caixas em uma única lista.",
+          "Um cartão de aprovação de uma ferramenta de app tem “Permitir neste pedido”. Então o agente não pergunta de novo até a resposta terminar.",
+          "Configurações › Aparência tem novas configurações de texto: Espessura do texto, Espaçamento entre letras, Tamanho do texto do chat e Espaçamento entre linhas do chat.",
+          "No macOS, desative “Mostrar o OpenBot no Dock” em Configurações › Como o app se comporta para manter o OpenBot só na barra de menus."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "O e-mail mostra cada destinatário como um chip, e as linhas Cc e Cco sempre aparecem.",
+          "Chats longos, canais grandes e fluxos de trabalho com um histórico longo de execuções abrem e atualizam mais rápido.",
+          "Desconectar em Configurações › Provedores encerra só a sua conta. As outras contas desse provedor continuam funcionando."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Entre em um servidor MCP de um servidor em que você entrou, a partir de openbot.run/app, sem copiar um endereço.",
+          "Parar encerra um turno de agente que fica “Em atividade” depois que o provedor parou.",
+          "O login do Gemini volta a funcionar no macOS, Linux e Windows.",
+          "Uma conversa de e-mail mostra apenas as respostas reais."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.91.0",
+    "date": "2026-12-16",
+    "notices": [
+      "Atualize o servidor em que você entrou para a versão 0.91.0 para usar os novos recursos do servidor.",
+      "Se você já salvou uma chave privada SSH no Vault, cole-a de novo."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Você pode conectar apps confiáveis e outros servidores do OpenBot em Configurações de servidor › MCP access. Escolha os agentes e as ações de cada chave.",
+          "Execuções de um mesmo gatilho de fluxo de trabalho podem rodar ao mesmo tempo ou esperar em uma fila. O painel Execuções na tela mostra as execuções abertas e os eventos na fila.",
+          "Agentes podem criar widgets para a Tela de Início do app de celular, com texto, ícones, gráficos e uma imagem de fundo.",
+          "Você pode deixar um agente enviar e-mails sem perguntar toda vez. Cada e-mail mostra uma contagem regressiva curta, e “Não enviar” a interrompe.",
+          "Ative as novas tentativas automáticas nas configurações do canal. Quando um agente não responde, o servidor tenta de novo até três vezes.",
+          "O e-mail tem destinatários em Cco, e uma resposta pode ter destinatários em Cc sem “Responder a todos”."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "“O agente inicia novos chats” vem ativado por padrão. Quando um chat fica longo, o agente salva notas e inicia um novo chat.",
+          "Configurações e Configurações de servidor cabem em janelas estreitas.",
+          "Configurações de servidor › Permissões mostra as funções à esquerda e os agentes da função selecionada à direita.",
+          "⌘1 a ⌘9 (Ctrl+1 a Ctrl+9 no Windows e no Linux) agora abre seus primeiros nove agentes. Configurações › Teclado mostra o novo atalho de servidores."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "O OpenBot abre no Windows com o Smart App Control ativado.",
+          "O app não trava mais por segundos seguidos quando agentes executaram uma rotina muitas vezes.",
+          "O Cursor volta a conectar com o Cursor CLI 2026.12.14 e versões posteriores."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.90.0",
     "date": "2026-12-15",
     "notices": [

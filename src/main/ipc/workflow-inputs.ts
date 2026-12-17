@@ -4,22 +4,29 @@ import {
   type DecideWorkflowStepInput,
   isCreateWorkflowInput,
   isDecideWorkflowStepInput,
+  isRemoveWorkflowQueuedInput,
   isRenameWorkflowInput,
   isRetryWorkflowStepInput,
+  isRunWorkflowQueuedInput,
   isRunWorkflowStepInput,
   isSaveWorkflowGraphInput,
+  isSetWorkflowConcurrencyInput,
   isSetWorkflowPausedInput,
   isStartWorkflowRunInput,
   isWorkflowGitHubLastEventInput,
   isWorkflowGitHubRepositoryInput,
   isWorkflowMediaPriceRequest,
+  isWorkflowQueueInput,
   isWorkflowRunsInput,
   isWorkflowTriggerInput,
   isWorkflowVersionInput,
+  type RemoveWorkflowQueuedInput,
   type RenameWorkflowInput,
   type RetryWorkflowStepInput,
+  type RunWorkflowQueuedInput,
   type RunWorkflowStepInput,
   type SaveWorkflowGraphInput,
+  type SetWorkflowConcurrencyInput,
   type SetWorkflowPausedInput,
   type StartWorkflowRunInput,
   type WorkflowEdge,
@@ -30,6 +37,7 @@ import {
   type WorkflowNode,
   type WorkflowNodeSize,
   type WorkflowPoint,
+  type WorkflowQueueInput,
   type WorkflowRunsInput,
   type WorkflowTriggerInput,
   type WorkflowVersionInput,
@@ -119,6 +127,35 @@ export function parseRenameWorkflow(value: unknown): RenameWorkflowInput {
 export function parseSetWorkflowPaused(value: unknown): SetWorkflowPausedInput {
   if (!isSetWorkflowPausedInput(value)) throw new Error("Invalid workflow.");
   return { workflowId: value.workflowId, paused: value.paused };
+}
+
+export function parseSetWorkflowConcurrency(value: unknown): SetWorkflowConcurrencyInput {
+  if (!isSetWorkflowConcurrencyInput(value)) throw new Error("Invalid workflow concurrency.");
+  return {
+    workflowId: value.workflowId,
+    mode: value.mode,
+    ...(value.limit === undefined ? {} : { limit: value.limit }),
+  };
+}
+
+export function parseWorkflowQueue(value: unknown): WorkflowQueueInput {
+  if (!isWorkflowQueueInput(value)) throw new Error("Invalid workflow queue request.");
+  return {
+    workflowId: value.workflowId,
+    limit: value.limit,
+    ...(value.offset === undefined ? {} : { offset: value.offset }),
+    ...(value.query === undefined ? {} : { query: value.query }),
+  };
+}
+
+export function parseRunWorkflowQueued(value: unknown): RunWorkflowQueuedInput {
+  if (!isRunWorkflowQueuedInput(value)) throw new Error("Invalid workflow queued event.");
+  return { workflowId: value.workflowId, queueId: value.queueId };
+}
+
+export function parseRemoveWorkflowQueued(value: unknown): RemoveWorkflowQueuedInput {
+  if (!isRemoveWorkflowQueuedInput(value)) throw new Error("Invalid workflow queued event.");
+  return { workflowId: value.workflowId, queueId: value.queueId };
 }
 
 export function parseSaveWorkflowGraph(value: unknown): SaveWorkflowGraphInput {

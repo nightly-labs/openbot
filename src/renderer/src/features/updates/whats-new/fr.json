@@ -1,5 +1,81 @@
 [
   {
+    "version": "0.92.0",
+    "date": "2026-12-17",
+    "notices": [
+      "Mettez à jour le serveur que vous avez rejoint en version 0.92.0 pour utiliser les nouvelles fonctions du serveur.",
+      "Pour que les agents gèrent les messages de forum Discord dans un serveur Discord que vous avez connecté auparavant, donnez au rôle OpenBot l’autorisation Gérer les fils."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "OpenBot peut faire le point avant une échéance que vous mentionnez dans une discussion principale. Choisissez les serveurs et les sujets dans Réglages › Proactivité.",
+          "Connectez plusieurs comptes GitHub dans Connecteurs › GitHub. Les agents utilisent le compte qui peut accéder à chaque dépôt.",
+          "La page E-mail a Toutes les boîtes. Elle affiche les nouveaux e-mails de toutes les boîtes dans une seule liste.",
+          "Une carte d’approbation d’un outil d’application comporte « Autoriser pour cette demande ». L’agent ne redemande alors pas avant la fin de sa réponse.",
+          "Réglages › Apparence contient de nouveaux réglages de texte : Graisse du texte, Espacement des lettres, Taille du texte du chat et Interligne du chat.",
+          "Sur macOS, désactivez « Afficher OpenBot dans le Dock » dans Réglages › Comportement de l’application pour garder OpenBot uniquement dans la barre des menus."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "La page E-mail affiche chaque destinataire sous forme de puce, et les lignes Cc et Cci s’affichent toujours.",
+          "Les longues discussions, les grands canaux et les workflows ayant un long historique d’exécution s’ouvrent et se mettent à jour plus vite.",
+          "Déconnecter dans Réglages › Fournisseurs ne déconnecte que votre propre compte. Les autres comptes de ce fournisseur continuent de fonctionner."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Connectez-vous à un serveur MCP d’un serveur rejoint depuis openbot.run/app sans copier d’adresse.",
+          "Arrêter met fin à un tour d’agent qui reste « En cours » après l’arrêt de son fournisseur.",
+          "La connexion à Gemini fonctionne de nouveau sous macOS, Linux et Windows.",
+          "Une conversation e-mail n’affiche que ses vraies réponses."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.91.0",
+    "date": "2026-12-16",
+    "notices": [
+      "Mettez à jour le serveur que vous avez rejoint en version 0.91.0 pour utiliser les nouvelles fonctions du serveur.",
+      "Si vous avez déjà enregistré une clé privée SSH dans Vault, collez-la de nouveau."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Connectez des applications de confiance et d’autres serveurs OpenBot dans Réglages du serveur › MCP access. Vous choisissez les agents et les actions pour chaque clé.",
+          "Les exécutions d’un même déclencheur peuvent tourner en même temps ou attendre dans une file. Le panneau Exécutions du canevas affiche les exécutions ouvertes et les événements en file d’attente.",
+          "Les agents peuvent concevoir des widgets d’écran d’accueil pour l’app téléphone, avec du texte, des icônes, des graphiques et une image de fond.",
+          "Vous pouvez laisser un agent envoyer des e-mails sans demander à chaque fois. Chaque e-mail affiche un court compte à rebours, et « Ne pas envoyer » annule l’envoi.",
+          "Activez les nouvelles tentatives automatiques dans les réglages du canal. Quand un agent ne répond pas, le serveur réessaie jusqu’à trois fois.",
+          "Les e-mails ont des destinataires en Cci, et une réponse peut avoir des destinataires en Cc sans « Répondre à tous »."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "« L’agent démarre de nouvelles discussions » est activé par défaut. Quand une discussion devient longue, l’agent enregistre des notes et démarre une nouvelle discussion.",
+          "Réglages et Réglages du serveur s’adaptent aux fenêtres étroites.",
+          "Réglages du serveur › Autorisations affiche les rôles à gauche et les agents du rôle sélectionné à droite.",
+          "⌘1 à ⌘9 (Ctrl+1 à Ctrl+9 sous Windows et Linux) ouvre maintenant vos neuf premiers agents. Réglages › Clavier affiche le nouveau raccourci des serveurs."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot s’ouvre sous Windows quand Smart App Control est activé.",
+          "L’app ne se fige plus pendant des secondes lorsque des agents ont exécuté une routine de nombreuses fois.",
+          "Cursor se reconnecte avec Cursor CLI 2026.12.14 et les versions ultérieures."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.90.0",
     "date": "2026-12-15",
     "notices": [

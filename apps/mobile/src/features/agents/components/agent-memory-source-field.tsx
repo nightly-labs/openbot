@@ -79,7 +79,7 @@ export function AgentMemorySourceField(props: AgentHostFieldsProps) {
     relay.setError(null);
     const config = agentMemoryAppConfig(app, agent.id);
     try {
-      await relay.signIn(config);
+      await relay.signIn(config, true);
       const list = await workspace.saveMcpServer(config, agent.serverId);
       queryClient.setQueryData(queryKeys.mcpServers(queryScope, agent.serverId), list);
     } catch (cause) {
@@ -157,7 +157,7 @@ export function AgentMemorySourceField(props: AgentHostFieldsProps) {
       ) : null}
       {signInName ? (
         <SettingsGroupRow>
-          {relayPage?.paste ? (
+          {relayPage?.paste && !relayPage.returnsToApp ? (
             <SignInSteps
               steps={[
                 t("mobile.marketplace.app.stepOpen", { name: signInName }),
@@ -195,7 +195,7 @@ export function AgentMemorySourceField(props: AgentHostFieldsProps) {
                 onPress={() => void relay.paste(address)}
               >
                 <Typography.Paragraph className="text-accent">
-                  {t("mobile.marketplace.app.finishSignIn")}
+                  {relay.pasting ? t("mobile.marketplace.app.connecting") : t("mobile.marketplace.app.finishSignIn")}
                 </Typography.Paragraph>
               </SettingsRow>
             </View>

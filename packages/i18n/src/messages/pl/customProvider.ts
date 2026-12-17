@@ -35,6 +35,7 @@ export const messages = {
   "customProvider.error.contextWindowInvalid": "Wpisz liczbę całkowitą tokenów od {min} do {max}.",
   "customProvider.error.maxOutputInvalid": "Wpisz liczbę całkowitą tokenów od {min} do {max}.",
   "customProvider.error.maxOutputNeedsWindow": "Maksymalne wyjście wymaga okna kontekstu.",
+  "customProvider.error.maxOutputAboveWindow": "Maksymalne wyjście musi być mniejsze niż okno kontekstu.",
   "customProvider.error.headerNameRequired": "Wpisz nazwę nagłówka.",
   "customProvider.error.headerNameInvalid": "Użyj prawidłowej nazwy nagłówka HTTP.",
   "customProvider.error.headerDuplicate": "Ten dostawca już ustawia {name}.",

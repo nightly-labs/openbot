@@ -12,7 +12,7 @@ import type {
 } from "@openbot/ui/features/settings/NotificationMatrix";
 import { currentText } from "@openbot/ui/text";
 import { createEffect, createMemo, createStore } from "solid-js";
-import { createNotificationRulesModel } from "../settings/notification-rules-store";
+import { createNotificationRulesModel, serverKeepsOnlyMyAgents } from "../settings/notification-rules-store";
 import { isHostAgentPicture, shownAgentPicture } from "./web-agent-pictures";
 import type { createWebServerNotifications } from "./web-notification-preferences";
 import type { WebWorkspaceRuntime } from "./web-runtime";
@@ -58,6 +58,7 @@ export function createWebNotificationSettings(options: {
         logoUrl: server.logoUrl,
         appearance: server.appearance ?? null,
         offline: server.state !== "online",
+        onlyMyAgents: serverKeepsOnlyMyAgents(server),
       })),
     io: {
       read: async (hostId) => {

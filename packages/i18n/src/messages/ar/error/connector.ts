@@ -12,6 +12,7 @@ export const messages = {
   "error.connector.githubOffline":
     "لا يمكن لـ OpenBot الوصول إلى GitHub. تحقق من اتصال الإنترنت وإعدادات DNS في الكمبيوتر أو الخادم الذي يشغّل OpenBot، ثم حاول مرة أخرى.",
   "error.connector.githubExpired": "انتهت صلاحية الاتصال بـ GitHub. اتصل بـ GitHub مرة أخرى.",
+  "error.connector.githubTooManyAccounts": "يمكن لـ OpenBot أن يربط {limit} حسابات GitHub على الأكثر. أزل حسابًا أولًا.",
   "error.connector.githubFileUnreadable": "ملف اتصال GitHub غير قابل للقراءة.",
   "error.connector.githubFileTooLarge": "ملف اتصال GitHub كبير جدًا.",
   "error.connector.linkDenied": "تم رفض تسجيل الدخول إلى Link.",

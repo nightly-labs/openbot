@@ -864,6 +864,18 @@ export const messages = {
   "mobile.server.connectors.github.disconnectTitle": "GitHub 연결을 해제할까요?",
   "mobile.server.connectors.github.disconnectBody":
     "{host}에서 @{login}의 로그인 정보가 삭제되고, 모든 에이전트가 GitHub 도구, gh, git을 사용할 수 없게 돼요. 이후 GitHub가 열리면 OpenBot 접근 권한을 취소할 수 있어요.",
+  "mobile.server.connectors.github.accountsTitle": "계정",
+  "mobile.server.connectors.github.accountsFooter":
+    "에이전트는 각 저장소에 접근할 수 있는 계정을 사용합니다. 첫 번째 계정이 기본값입니다.",
+  "mobile.server.connectors.github.addAccount": "계정 추가",
+  "mobile.server.connectors.github.addAccountFooter": "추가할 계정으로 GitHub에 로그인한 다음 코드를 입력하세요.",
+  "mobile.server.connectors.github.removeAccount": "제거",
+  "mobile.server.connectors.github.removeAccountTitle": "@{login}을(를) 제거할까요?",
+  "mobile.server.connectors.github.expiredAccountTitle": "@{login}의 로그인이 만료되었습니다",
+  "mobile.server.connectors.github.removeAccountBody":
+    "{host}의 에이전트는 @{login}만 접근할 수 있는 저장소를 잃습니다. 다른 GitHub 계정은 연결된 상태로 유지됩니다. 그런 다음 GitHub가 열리며, 거기서 OpenBot 권한을 취소할 수 있습니다.",
+  "mobile.server.connectors.github.disconnectAllBody":
+    "{host}에서 모든 GitHub 계정이 제거되고, 모든 에이전트가 GitHub 도구, gh, git을 잃습니다. 그런 다음 GitHub가 열리며, 거기서 OpenBot 권한을 취소할 수 있습니다.",
   "mobile.server.connectors.onePassword.title": "1Password",
   "mobile.server.connectors.onePassword.description":
     "서비스 계정을 통해 {host}의 OpenBot과 전용 1Password 보관함을 공유하면, {host}의 에이전트가 브라우저에서 사이트에 로그인할 수 있어요.",

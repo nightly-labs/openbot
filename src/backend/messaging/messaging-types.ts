@@ -114,6 +114,19 @@ export interface MessageBody {
 
 export type StatusReaction = "received" | "done" | "failed" | "stopped";
 
+export type ThreadChange =
+  | { action: "rename"; name: string }
+  | { action: "lock" | "unlock" | "close" | "reopen" | "pin" | "unpin" };
+
+export type PostChange = ThreadChange | { action: "tags"; tags: string[] } | { action: "delete" };
+
+export class PostTagsRefused extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PostTagsRefused";
+  }
+}
+
 export interface ConnectionIdentity {
   workspaceId: string;
   workspaceName: string;
@@ -212,6 +225,8 @@ export interface MessagingAdapter {
   placeId?(placeId: string): string;
   directChat?(target: MessageTarget): { userId: string; threadKey: string } | null;
   roles?(): Effect.Effect<Array<{ id: string; name: string }>, MessagingAdapterError>;
+  changePost?(placeId: string, change: PostChange): Effect.Effect<void, MessagingAdapterError>;
+  canChangePosts?(placeId: string, userId: string): Effect.Effect<boolean, MessagingAdapterError>;
   mention(userId: string): string;
   joinPublicPlaces?(): Effect.Effect<void, MessagingAdapterError>;
   joinPlace?(platformChannelId: string): Effect.Effect<void, MessagingAdapterError>;

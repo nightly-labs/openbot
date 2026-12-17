@@ -4,9 +4,13 @@ import type { messages as source } from "../en/computerUse";
 export const messages = {
   "computerUse.permission.screenRecording.title": "画面収録",
   "computerUse.permission.screenRecording.description": "OpenBot がアプリのウィンドウを見られるようにします。",
+  "computerUse.permission.screenRecording.stillMissing":
+    "スイッチがすでにオンの場合は、「画面収録とシステムオーディオ録音」から − で OpenBot を削除して、もう一度追加してください。その後、OpenBot を再起動してください。",
   "computerUse.permission.screenRecording.pane": "画面収録とシステムオーディオ録音",
   "computerUse.permission.accessibility.title": "アクセシビリティ",
   "computerUse.permission.accessibility.description": "OpenBot がクリックや入力をできるようにします。",
+  "computerUse.permission.accessibility.stillMissing":
+    "スイッチがすでにオンの場合は、「アクセシビリティ」から − で OpenBot を削除して、もう一度追加してください。",
   "computerUse.permission.accessibility.pane": "アクセシビリティ",
   "computerUse.error.check": "OpenBot は Computer Use を確認できませんでした。",
   "computerUse.error.openSettings": "OpenBot はシステム設定を開けませんでした。",

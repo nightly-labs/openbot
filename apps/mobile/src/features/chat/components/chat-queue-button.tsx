@@ -1,5 +1,5 @@
 import { providerDisplayName } from "@openbot/contracts/agent-providers";
-import type { QueueDelivery } from "@openbot/contracts/ipc";
+import { type QueueDelivery, queuedMessageRunsInNewThread } from "@openbot/contracts/ipc";
 import { GlassView } from "expo-glass-effect";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
@@ -17,6 +17,7 @@ import { type MobileText, useText } from "@/shared/lib/text";
 import { lineDirectionStyle, MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { ChevronUp, Clock, CornerDownRight, GitBranch, Pencil, Trash2 } from "@/shared/ui/icons";
 import type { QueuedUpload } from "../context/queued-messages-context";
+import { awaitingRepliesEnded } from "../model/awaiting-replies";
 import { queuedMessageLocks, queuedMessagePreview } from "../model/queued-message-view";
 import { ChatGlassButton } from "./chat-glass-icon-button";
 import type { ChatQueueController } from "./use-chat-queue";
@@ -51,7 +52,12 @@ export const ChatQueueButton = memo(function ChatQueueButton({
 }: ChatQueueButtonProps) {
   const { t } = useText();
   const muted = useThemeColor("muted");
-  const waiting = queue.waiting.length > 0;
+  const waitingLabel =
+    queue.waiting.length === 0
+      ? null
+      : awaitingRepliesEnded(queue.waiting)
+        ? t("mobile.chat.queue.repliesEnded")
+        : t("mobile.chat.queue.repliesTitle");
   const next = rows[0] ?? null;
   const preview = next
     ? queuedMessagePreview(next, t)
@@ -65,17 +71,16 @@ export const ChatQueueButton = memo(function ChatQueueButton({
         next={next}
         preview={preview}
         rest={count - 1}
-        waiting={waiting}
+        waitingLabel={waitingLabel}
         liquidGlassAvailable={liquidGlassAvailable}
         fallbackBackground={fallbackBackground}
       />
     );
-  if (!waiting) return null;
-  const label = t("mobile.chat.queue.repliesTitle");
+  if (waitingLabel === null) return null;
   return (
     <View className="mb-2 items-center">
       <ChatGlassButton
-        accessibilityLabel={label}
+        accessibilityLabel={waitingLabel}
         className="h-11 flex-row items-center gap-2 px-4"
         fallbackBackground={fallbackBackground}
         height={44}
@@ -84,7 +89,7 @@ export const ChatQueueButton = memo(function ChatQueueButton({
       >
         <Clock color={String(muted)} size={16} />
         <Typography.Paragraph type="body-sm" weight="semibold">
-          {label}
+          {waitingLabel}
         </Typography.Paragraph>
         <ChevronUp color={String(muted)} size={16} />
       </ChatGlassButton>
@@ -97,7 +102,7 @@ interface ChatQueueCardProps {
   next: QueueDelivery | null;
   preview: string;
   rest: number;
-  waiting: boolean;
+  waitingLabel: string | null;
   liquidGlassAvailable: boolean;
   fallbackBackground: ViewStyle["backgroundColor"];
 }
@@ -107,7 +112,7 @@ function ChatQueueCard({
   next,
   preview,
   rest,
-  waiting,
+  waitingLabel,
   liquidGlassAvailable,
   fallbackBackground,
 }: ChatQueueCardProps) {
@@ -131,10 +136,8 @@ function ChatQueueCard({
         : queue.usageLimit
           ? usageLimitLabel(queue.usageLimit, text)
           : null;
-  const more = rest > 0 || waiting || holdLabel !== null;
-  const moreLabel =
-    holdLabel ??
-    (rest > 0 ? t("mobile.chat.queue.more", { count: rest }) : waiting ? t("mobile.chat.queue.repliesTitle") : null);
+  const more = rest > 0 || waitingLabel !== null || holdLabel !== null;
+  const moreLabel = holdLabel ?? (rest > 0 ? t("mobile.chat.queue.more", { count: rest }) : waitingLabel);
   const [shownMoreLabel, setShownMoreLabel] = useState(moreLabel);
   if (moreLabel && moreLabel !== shownMoreLabel) setShownMoreLabel(moreLabel);
   const finish = (action: Promise<boolean>) => {
@@ -215,7 +218,7 @@ function ChatQueueCard({
           >
             <Pencil color={foreground} size={18} />
           </CardAction>
-          {queue.canRunAsThread ? (
+          {queue.canRunAsThread && next && queuedMessageRunsInNewThread(next) ? (
             <CardAction
               accessibilityLabel={t("mobile.chat.queue.runNextInNewThread")}
               disabled={locked || editedElsewhere || Boolean(locks?.heldForEdit)}
