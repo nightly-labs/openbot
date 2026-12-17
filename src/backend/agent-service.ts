@@ -752,7 +752,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   #scope = Scope.makeUnsafe();
   readonly #notificationQueues = new WeakMap<
     AgentClient,
-    Map<string, { tail: Deferred.Deferred<void>; pending: number }>
+    Map<string, { tail: Deferred.Deferred<void>; pending: number; abandoned: boolean }>
   >();
   readonly #pendingUserSends = new Map<string, Deferred.Deferred<QueuedMessageReceipt, AgentLifecycleFailed>>();
   readonly #pendingTaskStarts = new Map<string, Deferred.Deferred<AgentTask, AgentLifecycleFailed>>();
@@ -1228,7 +1228,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             const notificationDone = Deferred.makeUnsafe<void>();
             let queue = existingQueue;
             if (!queue) {
-              queue = { tail: Deferred.makeUnsafe<void>(), pending: 0 };
+              queue = { tail: Deferred.makeUnsafe<void>(), pending: 0, abandoned: false };
               Deferred.doneUnsafe(queue.tail, Effect.void);
               perThread.set(notificationThreadId, queue);
             }
@@ -1246,7 +1246,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
               : this.#turn.handleNotification(notification, client);
             Effect.runFork(
               Deferred.await(previousDone).pipe(
-                Effect.andThen(work),
+                Effect.andThen(Effect.suspend(() => (queue.abandoned ? Effect.void : work))),
                 Effect.ensuring(Effect.andThen(releaseQueue, Deferred.succeed(notificationDone, undefined))),
                 Effect.forkIn(this.#scope, { startImmediately: true }),
               ),
@@ -9127,18 +9127,27 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     }
     if (!mayStop && this.#turn.turnStartedAt(turnId) === null && !this.#turn.isCompleting(turnId)) {
       const owner = this.#conversation.snapshotWithTurn(agentId, turnId);
-      if (!owner || this.#turn.hasEnded(turnId)) {
-        const deliveries = yield* lifecycleStep("find interrupted deliveries", () =>
-          this.#mailbox.findDeliveriesByTurn(agentId, turnId),
-        );
-        if (owner || deliveries.length > 0) {
-          const firstDelivery = deliveries[0]?.delivery.id;
-          const threadId =
-            executionThreadId ?? owner?.threadId ?? (firstDelivery ? this.#deliveryThreadId(firstDelivery) : null);
-          yield* this.#turn.settleOrphanedTurn(agentId, threadId, turnId, "interrupted");
-          return true;
-        }
-      }
+      if (
+        (!owner || this.#turn.hasEnded(turnId)) &&
+        (yield* this.#settleTurnWithoutProvider(agentId, turnId, executionThreadId))
+      )
+        return true;
+    }
+    const turnClient = this.#turn.turnClient(turnId);
+    if (
+      !mayStop &&
+      this.#providers.ownProcessGone(agent) &&
+      !turnClient?.running &&
+      !this.#turn.isCompleting(turnId) &&
+      !this.#turn.hasEnded(turnId)
+    ) {
+      const settled = yield* this.#settleTurnWithoutProvider(agentId, turnId, executionThreadId);
+      if (settled)
+        logger.warn("Stop found a turn whose own provider process is gone. It ended as interrupted.", {
+          agentId,
+          turnId,
+        });
+      return settled;
     }
     const client = yield* lifecycleStep("find interrupt provider", () =>
       this.#providers.requireReadyClientForAgent(agent),
@@ -9164,14 +9173,17 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ),
       Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "interrupt turn", cause: failure.cause })),
     );
-    if (!mayStop && response.turnActive === false && (yield* this.#queuedNotificationsHandled(client, session))) {
+    if (!mayStop && response.turnActive === false) {
+      const handled = yield* this.#queuedNotificationsHandled(client, session);
       if (this.#turnRunsOnlyInSnapshot(agentId, turnId)) {
+        if (!handled) this.#skipStuckNotifications(client, session, agentId, turnId);
         logger.warn("Stop found a chat turn that its provider does not run. It ends as interrupted.", {
           agentId,
           turnId,
         });
         yield* this.#turn.settleOrphanedTurn(agentId, targetThreadId ?? null, turnId, "interrupted");
       } else if (this.#turnOpenOnlyInOpenBot(agentId, turnId)) {
+        if (!handled) this.#skipStuckNotifications(client, session, agentId, turnId);
         logger.warn("Stop found a started turn that its provider no longer runs. It ends as interrupted.", {
           agentId,
           turnId,
@@ -9191,10 +9203,41 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return true;
   }, Effect.uninterruptible);
 
+  readonly #settleTurnWithoutProvider = Effect.fn("AgentService.settleTurnWithoutProvider")(function* (
+    this: AgentService,
+    agentId: string,
+    turnId: string,
+    executionThreadId: string | undefined,
+  ) {
+    const owner = this.#conversation.snapshotWithTurn(agentId, turnId);
+    const deliveries = yield* lifecycleStep("find interrupted deliveries", () =>
+      this.#mailbox.findDeliveriesByTurn(agentId, turnId),
+    );
+    if (!owner && deliveries.length === 0) return false;
+    const firstDelivery = deliveries[0]?.delivery.id;
+    const threadId =
+      executionThreadId ?? owner?.threadId ?? (firstDelivery ? this.#deliveryThreadId(firstDelivery) : null);
+    yield* this.#turn.settleOrphanedTurn(agentId, threadId, turnId, "interrupted");
+    return true;
+  });
+
   #queuedNotificationsHandled(client: AgentClient, threadId: string): Effect.Effect<boolean> {
     const queue = this.#notificationQueues.get(client)?.get(threadId);
     if (!queue) return Effect.succeed(true);
     return Deferred.await(queue.tail).pipe(Effect.timeoutOption(STOP_TURN_END_WAIT_MS), Effect.map(Option.isSome));
+  }
+
+  #skipStuckNotifications(client: AgentClient, threadId: string, agentId: string, turnId: string): void {
+    const perThread = this.#notificationQueues.get(client);
+    const queue = perThread?.get(threadId);
+    if (!queue) return;
+    logger.warn("Stop skips the provider events of a turn that did not finish. New events of the chat do not wait.", {
+      provider: client.provider,
+      agentId,
+      turnId,
+    });
+    queue.abandoned = true;
+    perThread?.delete(threadId);
   }
 
   #turnOpenOnlyInOpenBot(agentId: string, turnId: string): boolean {
