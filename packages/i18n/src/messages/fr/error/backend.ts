@@ -411,6 +411,8 @@ export const messages = {
     "{provider} n’a pas pu obtenir les outils GitHub, car GitHub n’a pas répondu. Ouvrez GitHub dans Marketplace, Apps, et reconnectez-le s’il vous le demande. Commencez ensuite une nouvelle discussion pour réessayer.",
   "error.backend.computerUseNotStarted":
     "{provider} n’a pas pu démarrer Computer Use, donc les agents ne peuvent pas utiliser d’autres apps pour le moment. Commencez une nouvelle discussion pour réessayer. Si cela échoue encore, redémarrez OpenBot et vérifiez la configuration dans Réglages, Computer Use.",
+  "error.backend.codexAutoReviewRequired":
+    "Votre espace de travail ChatGPT exige la vérification automatique de Codex. Codex approuve ou refuse les actions de cet agent, donc OpenBot ne vous demande pas avant.",
   "error.backend.mcpOAuthProxyUnavailable":
     "OpenBot n’a pas pu démarrer sa connexion locale de connexion pour ce serveur. Redémarrez OpenBot, puis réessayez.",
   "error.backend.mcpOAuthSignInNeeded":

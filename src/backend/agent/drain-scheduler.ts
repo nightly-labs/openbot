@@ -1289,7 +1289,7 @@ export class DrainScheduler {
                 cwd,
                 runtimeWorkspaceRoots,
                 approvalPolicy: this.#threads.approvalPolicy(agent),
-                approvalsReviewer: "user",
+                approvalsReviewer: this.#threads.approvalsReviewer(client),
                 sandboxPolicy,
                 ...(client.provider === "codex" || client.provider === "claude" || client.provider === "openrouter"
                   ? this.#serviceTier(agent, client.provider)

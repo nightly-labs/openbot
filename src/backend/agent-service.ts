@@ -2391,6 +2391,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         dropRefusedSession: (agentId, externalThreadId, failedTurnImages) =>
           this.#threads.dropRefusedProviderSession(agentId, externalThreadId, failedTurnImages),
         listAgents: () => this.listAgents(),
+        approvalsReviewer: (client) => this.#threads.approvalsReviewer(client),
         redactMcp: (text) => this.#mcp.redact(text),
         modelTextMask: () => this.#mcp.modelTextMask(),
         ...(options.finishCheck === true

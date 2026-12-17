@@ -362,6 +362,8 @@ export const messages = {
     "{provider} לא הצליח לקבל את כלי GitHub, כי GitHub לא ענה. יש לפתוח את GitHub בחנות, אפליקציות, ולחבר אותו שוב אם הוא מבקש. לאחר מכן יש להתחיל צ׳אט חדש כדי לנסות שוב.",
   "error.backend.computerUseNotStarted":
     "{provider} לא הצליח להפעיל שליטה במחשב, ולכן סוכנים לא יכולים להשתמש באפליקציות אחרות כרגע. יש להתחיל צ׳אט חדש כדי לנסות שוב. אם זה נכשל שוב, יש להפעיל מחדש את OpenBot ולבדוק את ההגדרה בהגדרות, שליטה במחשב.",
+  "error.backend.codexAutoReviewRequired":
+    "סביבת העבודה ב-ChatGPT מחייבת את הבדיקה האוטומטית של Codex. ‏Codex מאשר או דוחה את הפעולות של הסוכן הזה, ולכן OpenBot לא שואל קודם.",
   "error.backend.mcpOAuthProxyUnavailable":
     "OpenBot לא הצליח להפעיל את חיבור ההתחברות המקומי שלו עבור השרת הזה. יש להפעיל מחדש את OpenBot ולנסות שוב.",
   "error.backend.mcpOAuthSignInNeeded": "ההתחברות לשרת ה-MCP הזה הסתיימה. המשתמש צריך להתחבר אליו שוב ב-OpenBot.",
