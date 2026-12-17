@@ -10,6 +10,7 @@ import {
   serializeChatTagReference,
 } from "@openbot/contracts/chat-tag-references";
 import type { ConversationReaction, InstalledSkill, MessageReaction } from "@openbot/contracts/ipc";
+import { markdownCopyText } from "@openbot/contracts/markdown-preview-text";
 import type { AgentMessage } from "@openbot/ui/data";
 import { currentText } from "@openbot/ui/text";
 import { createEffect, createStore } from "solid-js";
@@ -198,11 +199,11 @@ export function createMessageActions(deps: MessageActionsDeps) {
       if (message.attachments?.length)
         await copyMessageWithAttachments(
           message.body,
-          text,
+          markdownCopyText(text),
           message.attachments,
           deps.props.runtime?.previewAttachment,
         );
-      else await writeClipboardText(text);
+      else await writeClipboardText(markdownCopyText(text));
       deps.setCopiedMessageId(message.id);
       window.setTimeout(() => {
         if (deps.copiedMessageId() === message.id) deps.setCopiedMessageId(null);

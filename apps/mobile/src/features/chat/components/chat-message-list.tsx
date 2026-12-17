@@ -11,7 +11,7 @@ import {
   type BrowserTakeoverRequest,
   type TurnRetryOffer,
 } from "@openbot/contracts/ipc";
-import { markdownInlinePlainText, markdownPlainText } from "@openbot/contracts/markdown-preview-text";
+import { markdownCopyText, markdownInlinePlainText, markdownPlainText } from "@openbot/contracts/markdown-preview-text";
 import { router, useIsFocused } from "expo-router";
 import { Button, Spinner, Typography } from "heroui-native";
 import {
@@ -108,6 +108,7 @@ import {
   firstChatRowOf,
   indexChatMessages,
 } from "@/features/chat/model/chat-messages";
+import { decodeHtmlEntities } from "@/features/chat/model/html-entities";
 import type { TurnStepsSummary } from "@/features/chat/model/turn-thinking";
 import { ChatCustomWidgetCard } from "@/features/custom-widgets/components/chat-custom-widget-card";
 import { readableOn } from "@/features/onboarding/model/onboarding-colors";
@@ -1562,8 +1563,11 @@ const LIST_STYLE = { flex: 1 } as const;
 
 function messageCopyText(message: ChatBubbleMessage): string {
   const attachmentNames = new Map((message.attachments ?? []).map((attachment) => [attachment.id, attachment.name]));
-  return expandAttachmentReferences(expandChatTagReferences(message.body), (reference) =>
-    attachmentNames.get(reference.attachmentId),
+  return markdownCopyText(
+    expandAttachmentReferences(expandChatTagReferences(message.body), (reference) =>
+      attachmentNames.get(reference.attachmentId),
+    ),
+    decodeHtmlEntities,
   ).trim();
 }
 

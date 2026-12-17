@@ -183,3 +183,55 @@ export function markdownPlainText(body: string): string {
     .join("\n\n")
     .trim();
 }
+
+const COPY_SOURCE_TOKENS = new Set(["code", "codespan", "escape", "html", "link", "image", "blockMath", "inlineMath"]);
+const NUMERIC_CHARACTER_REFERENCE = /&#(?:(\d{1,7})|[Xx]([A-Fa-f0-9]{1,6}));/gu;
+const LAST_CODE_POINT = 0x10ffff;
+const AMPERSAND_CODE_POINT = 38;
+const REPLACEMENT_CHARACTER = "�";
+
+function numericCharacterReferenceText(_reference: string, decimal?: string, hex?: string): string {
+  const codePoint = decimal === undefined ? Number.parseInt(hex ?? "", 16) : Number.parseInt(decimal, 10);
+  if (codePoint === 0 || codePoint > LAST_CODE_POINT || (codePoint >= 0xd800 && codePoint <= 0xdfff))
+    return REPLACEMENT_CHARACTER;
+  return codePoint === AMPERSAND_CODE_POINT ? "&amp;" : String.fromCodePoint(codePoint);
+}
+
+function decodedNumericCharacterReferences(text: string): string {
+  return text.replace(NUMERIC_CHARACTER_REFERENCE, numericCharacterReferenceText);
+}
+
+function copySourceSpans(tokens: Token[], spans: string[]): string[] {
+  for (const token of tokens) {
+    if (COPY_SOURCE_TOKENS.has(token.type)) spans.push(token.raw);
+    else copySourceSpans(childTokens(token), spans);
+  }
+  return spans;
+}
+
+function decodedOutsideCopySourceSpans(
+  source: string,
+  tokens: Token[],
+  decodeReferences: (text: string) => string,
+): string {
+  let copy = "";
+  let cursor = 0;
+  for (const span of copySourceSpans(tokens, [])) {
+    const start = source.indexOf(span, cursor);
+    if (start < 0) return copy + source.slice(cursor);
+    copy += decodeReferences(source.slice(cursor, start)) + span;
+    cursor = start + span.length;
+  }
+  return copy + decodeReferences(source.slice(cursor));
+}
+
+export function markdownCopyText(
+  body: string,
+  decodeReferences: (text: string) => string = decodedNumericCharacterReferences,
+): string {
+  if (!body.includes("&")) return body;
+  const blocks = markdown.lexer(body);
+  if (blocks.map((block) => block.raw).join("") !== body)
+    return decodedOutsideCopySourceSpans(body, blocks, decodeReferences);
+  return blocks.map((block) => decodedOutsideCopySourceSpans(block.raw, [block], decodeReferences)).join("");
+}
