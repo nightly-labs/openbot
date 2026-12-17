@@ -370,7 +370,7 @@ const findReplies = Effect.fn("EmailRead.replies")(function* (
     { header: { references: id } },
   ]);
   if (terms.length === 0) return [];
-  const wanted = new Set(searched);
+  const wanted = new Set(searched.map((id) => id.toLowerCase()));
   return yield* session.withMailbox(folderPath, () =>
     Effect.gen(function* () {
       const found = yield* session.call((client) => client.search({ or: terms }, { uid: true }));
@@ -378,7 +378,7 @@ const findReplies = Effect.fn("EmailRead.replies")(function* (
       if (newest.length === 0) return [];
       const fetched = yield* session.call((client) => client.fetchAll(newest, REPLY_HEADER_FIELDS, { uid: true }));
       return fetched
-        .filter((message) => messageParents(message).some((id) => wanted.has(id)))
+        .filter((message) => messageParents(message).some((id) => wanted.has(id.toLowerCase())))
         .map((message) => message.uid)
         .sort((left, right) => right - left);
     }),
