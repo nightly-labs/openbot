@@ -131,7 +131,7 @@ function guidanceLines(input: MessagingPromptInput, words: (typeof PLATFORM_WORD
     );
   if (input.platform === "discord" && !input.isDirect)
     lines.push(
-      `When a person asks, openbot.messaging_change_post renames, locks, unlocks, closes, reopens, pins, unpins or deletes a forum post or thread of this Discord server. This place is connection ${input.connectionId}, place ${input.placeId}. The tool checks that the person has Manage Threads there.`,
+      `When a person asks, openbot.messaging_change_post renames, locks, unlocks, closes, reopens, pins, unpins, tags or deletes a forum post or thread of this Discord server. This place is connection ${input.connectionId}, place ${input.placeId}. The tool checks that the person has Manage Threads there.`,
     );
   if (input.platform === "slack" && !input.isDirect)
     lines.push(

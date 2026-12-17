@@ -86,6 +86,7 @@ import {
   type MessagingIngress,
   type MessagingTransport,
   type PostChange,
+  PostTagsRefused,
   type RecentMessages,
   type StatusReaction,
   TelegramCallError,
@@ -2840,6 +2841,7 @@ function passingFailure(failure: MessagingAdapterError): boolean {
 
 function postChangeRefusal(failure: MessagingAdapterError): string {
   const cause = failure.cause;
+  if (cause instanceof PostTagsRefused) return cause.message;
   return (cause instanceof DiscordApiError ? POST_CHANGE_REFUSALS.get(cause.code) : undefined) ?? refusal(failure);
 }
 

@@ -118,7 +118,14 @@ export type ThreadChange =
   | { action: "rename"; name: string }
   | { action: "lock" | "unlock" | "close" | "reopen" | "pin" | "unpin" };
 
-export type PostChange = ThreadChange | { action: "delete" };
+export type PostChange = ThreadChange | { action: "tags"; tags: string[] } | { action: "delete" };
+
+export class PostTagsRefused extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PostTagsRefused";
+  }
+}
 
 export interface ConnectionIdentity {
   workspaceId: string;

@@ -363,8 +363,13 @@ routine prompt, for example "post the summary to #bot-inflow on Discord".
 
 `openbot.messaging_change_post` changes a forum post or a thread of a connected Discord server.
 `place` is the ID of the post. `action` is `rename` (with `name`, at most 100 characters), `lock`,
-`unlock`, `close`, `reopen`, `pin`, `unpin` (forum posts only) or `delete`. A delete removes the post
-and all its messages, and cannot be undone.
+`unlock`, `close`, `reopen`, `pin`, `unpin`, `tags` or `delete`. A delete removes the post and all
+its messages, and cannot be undone.
+
+- `pin`, `unpin` and `tags` work only on a forum post.
+- `tags` sets the full tag list of the post: `tags` gives up to 5 names of the forum's tags, in any
+  case. An unknown name gives the agent the forum's tags, and the post does not change. A forum that
+  needs a tag refuses an empty list.
 
 - OpenBot traces each request of the turn back to where it started, also through teammates.
 - A request of the OpenBot user in their own chat with an agent can change any post that the bot can

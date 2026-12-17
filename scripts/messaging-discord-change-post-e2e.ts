@@ -7,7 +7,7 @@ import { DISCORD_BOT_PERMISSIONS, DISCORD_MANAGE_THREADS } from "@openbot/contra
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import type { DiscordApiErrorCode, DiscordApiRequest } from "@openbot/contracts/signal-protocol/discord-api";
 import { registerSecretValue } from "@openbot/logging";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import {
   type DiscordRestRequest,
   type DiscordTransport,
@@ -51,6 +51,9 @@ const STAFF_FORUM = "110000000000000003";
 const STAFF_POST = "120000000000000006";
 const FLAKY_POST = "120000000000000007";
 const MISSING_POST = "120000000000000099";
+const TAG_BUG = "150000000000000001";
+const TAG_SOLVED = "150000000000000002";
+const OTHER_TAG = "150000000000000003";
 const MOD_ROLE = "130000000000000001";
 const HELPER_ROLE = "130000000000000002";
 const ADMIN_ROLE = "130000000000000003";
@@ -127,6 +130,8 @@ interface FakeChannel {
   parent_id?: string;
   flags?: number;
   thread_metadata?: { archived: boolean; locked: boolean };
+  applied_tags?: string[];
+  available_tags?: { id: string; name: string }[];
   permission_overwrites?: { id: string; type: number; allow: string; deny: string }[];
 }
 
@@ -148,6 +153,11 @@ for (const channel of [
     guild_id: GUILD,
     type: 15,
     name: "help",
+    flags: 1 << 4,
+    available_tags: [
+      { id: TAG_BUG, name: "Bug" },
+      { id: TAG_SOLVED, name: "Solved" },
+    ],
     permission_overwrites: [
       { id: HELPER_ROLE, type: 0, allow: MANAGE_THREADS, deny: "0" },
       { id: DENIED_MOD, type: 1, allow: "0", deny: MANAGE_THREADS },
@@ -201,6 +211,7 @@ function applyPatch(channel: FakeChannel, body: DynamicRecord) {
     return Effect.fail(new DiscordTransportError({ status: 400 }));
   if (typeof body.name === "string") channel.name = body.name;
   if (typeof body.flags === "number") channel.flags = body.flags;
+  if (Array.isArray(body.applied_tags)) channel.applied_tags = body.applied_tags.map(String);
   if (typeof body.locked === "boolean") metadata.locked = body.locked;
   if (typeof body.archived === "boolean") metadata.archived = body.archived;
   channel.thread_metadata = metadata;
@@ -494,6 +505,41 @@ try {
       return sent.result;
     });
 
+    await step("tags set the full tag list of a post by tag name", async () => {
+      const sent = await change(threads, { connection, place: POST, action: "tags", tags: ["bug", "Solved"] });
+      assert.ok(sent.success, JSON.stringify(sent.result));
+      assert.deepEqual(sent.result, { changed: "tags" });
+      assert.deepEqual(sent.writes, [
+        { method: "PATCH", route: `/channels/${POST}`, body: { applied_tags: [TAG_BUG, TAG_SOLVED] } },
+      ]);
+      assert.deepEqual(post(POST).applied_tags, [TAG_BUG, TAG_SOLVED]);
+      return { tags: post(POST).applied_tags };
+    });
+
+    await step("an unknown tag name gives the forum's tags and changes nothing", async () => {
+      const sent = await change(threads, { connection, place: POST, action: "tags", tags: ["Bug", "Feature"] });
+      assert.equal(sent.success, false);
+      assert.deepEqual(sent.writes, []);
+      assert.match(String(sent.result.error), /no tag Feature\. Its tags are: Bug, Solved\./u);
+      return sent.result;
+    });
+
+    await step("a forum that needs a tag refuses a post with no tags", async () => {
+      const sent = await change(threads, { connection, place: POST, action: "tags", tags: [] });
+      assert.equal(sent.success, false);
+      assert.deepEqual(sent.writes, []);
+      assert.match(String(sent.result.error), /needs at least one tag/u);
+      return sent.result;
+    });
+
+    await step("tags work only on a forum post", async () => {
+      const sent = await change(threads, { connection, place: TEXT_THREAD, action: "tags", tags: ["Bug"] });
+      assert.equal(sent.success, false);
+      assert.deepEqual(sent.writes, []);
+      assert.match(String(sent.result.error), /must be a forum post or a thread/u);
+      return sent.result;
+    });
+
     await step("wrong arguments are refused before Signal", async () => {
       const cases: DynamicRecord[] = [
         { connection, place: POST, action: "rename" },
@@ -501,6 +547,9 @@ try {
         { connection, place: POST, action: "archive" },
         { connection, place: POST, action: "rename", name: "n".repeat(101) },
         { connection, place: POST, action: "rename", name: "   " },
+        { connection, place: POST, action: "tags" },
+        { connection, place: POST, action: "tags", tags: ["a", "b", "c", "d", "e", "f"] },
+        { connection, place: POST, action: "lock", tags: ["Bug"] },
         { connection: "no-such-connection", place: POST, action: "lock" },
       ];
       for (const args of cases) {
@@ -699,9 +748,16 @@ try {
       { ...base, locked: true, flags: 2 },
       { op: "deleteThread", guildId: GUILD, channelId: POST, name: "x" },
       { op: "memberPermissions", guildId: GUILD, channelId: POST },
+      { ...base, appliedTags: [TAG_BUG, TAG_BUG] },
+      { ...base, appliedTags: ["1", "2", "3", "4", "5", "6"] },
     ])
       assert.equal(decodeDiscordApiRequest(request), null, `Signal accepted ${JSON.stringify(request).slice(0, 120)}`);
-    return { refused: 6 };
+    const foreign = await Effect.runPromise(
+      Effect.result(signalApi.call({ ...base, op: "updateThread", appliedTags: [OTHER_TAG] }, null)),
+    );
+    assert.ok(Result.isFailure(foreign), "Signal set a tag of another forum.");
+    assert.equal(foreign.failure.code, "invalid_request");
+    return { refused: 9 };
   });
 
   report.passed = true;

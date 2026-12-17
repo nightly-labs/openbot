@@ -3,9 +3,11 @@ import {
   DISCORD_EMBED_LIMITS,
   DISCORD_EMBED_TEXT_LIMIT,
   DISCORD_EMBEDS_LIMIT,
+  DISCORD_FORUM_TAGS_LIMIT,
   DISCORD_LIST_CHANNELS_LIMIT,
   DISCORD_LIST_MESSAGES_LIMIT,
   DISCORD_MESSAGE_TEXT_LIMIT,
+  DISCORD_POST_TAGS_LIMIT,
   DISCORD_ROLES_LIMIT,
   DISCORD_THREAD_NAME_LIMIT,
   type DiscordApiErrorCode,
@@ -13,6 +15,7 @@ import {
   type DiscordButton,
   type DiscordChannelList,
   type DiscordChannelSummary,
+  type DiscordForumTags,
   type DiscordHistoryMessage,
   type DiscordRoleSummary,
   discordEmbedTextLength,
@@ -138,9 +141,15 @@ const discordApiRequestSchema = z.discriminatedUnion("op", [
       locked: z.boolean().optional(),
       archived: z.boolean().optional(),
       pinned: z.boolean().optional(),
+      appliedTags: z
+        .array(snowflakeSchema)
+        .max(DISCORD_POST_TAGS_LIMIT)
+        .refine((tags) => new Set(tags).size === tags.length)
+        .optional(),
     })
     .refine((request) => Object.keys(threadChanges(request)).length > 0),
   z.strictObject({ op: z.literal("deleteThread"), guildId: snowflakeSchema, channelId: snowflakeSchema }),
+  z.strictObject({ op: z.literal("forumTags"), guildId: snowflakeSchema, channelId: snowflakeSchema }),
   z.strictObject({
     op: z.literal("memberPermissions"),
     guildId: snowflakeSchema,
@@ -208,6 +217,7 @@ type DiscordApiResult =
   | DiscordChannelList
   | { roles: DiscordRoleSummary[] }
   | { permissions: string }
+  | DiscordForumTags
   | Record<string, never>;
 
 export interface DiscordApi {
@@ -261,6 +271,8 @@ const placeSchema = z.object({
   type: z.number().int(),
   parent_id: snowflakeSchema.nullish(),
   permission_overwrites: z.array(overwriteSchema).optional(),
+  flags: z.number().int().nonnegative().optional(),
+  available_tags: z.array(z.object({ id: snowflakeSchema, name: z.string() })).optional(),
 });
 const guildSchema = z.object({ owner_id: snowflakeSchema, roles: rolesSchema });
 const namedRolesSchema = z.array(
@@ -277,6 +289,7 @@ const POSTABLE_CHANNEL_TYPES = new Set([0, 5]);
 const PRIVATE_THREAD_TYPE = 12;
 const THREAD_TYPES = new Set([10, 11, PRIVATE_THREAD_TYPE]);
 const FORUM_TYPES = new Set([15, 16]);
+const REQUIRE_TAG_FLAG = 1 << 4;
 const PINNED_THREAD_FLAG = 1 << 1;
 const ALL_PERMISSIONS = (1n << 64n) - 1n;
 const ADMINISTRATOR = 1n << 3n;
@@ -367,12 +380,14 @@ function threadChanges(request: {
   locked?: boolean | undefined;
   archived?: boolean | undefined;
   pinned?: boolean | undefined;
+  appliedTags?: string[] | undefined;
 }) {
   return {
     ...(request.name !== undefined ? { name: request.name } : {}),
     ...(request.locked !== undefined ? { locked: request.locked } : {}),
     ...(request.archived !== undefined ? { archived: request.archived } : {}),
     ...(request.pinned !== undefined ? { pinned: request.pinned } : {}),
+    ...(request.appliedTags !== undefined ? { appliedTags: request.appliedTags } : {}),
   };
 }
 
@@ -441,19 +456,50 @@ export function makeDiscordApi(transport: DiscordTransport, state: DiscordState)
     return thread;
   });
 
+  const parentForum = Effect.fn("DiscordApi.parentForum")(function* (
+    guildId: string,
+    thread: { parent_id?: string | null | undefined },
+  ) {
+    const parent = thread.parent_id ? yield* guildPlace(guildId, thread.parent_id, placeSchema) : null;
+    if (!parent || !FORUM_TYPES.has(parent.type)) return yield* failure(400, "invalid_request");
+    return parent;
+  });
+
+  const forumTags = Effect.fn("DiscordApi.forumTags")(function* (
+    request: Extract<DiscordApiRequest, { op: "forumTags" }>,
+  ) {
+    const forum = yield* parentForum(request.guildId, yield* guildThread(request.guildId, request.channelId));
+    return {
+      tags: (forum.available_tags ?? [])
+        .slice(0, DISCORD_FORUM_TAGS_LIMIT)
+        .map((tag) => ({ id: tag.id, name: tag.name })),
+      required: ((forum.flags ?? 0) & REQUIRE_TAG_FLAG) !== 0,
+    };
+  });
+
   const updateThread = Effect.fn("DiscordApi.updateThread")(function* (
     request: Extract<DiscordApiRequest, { op: "updateThread" }>,
   ) {
     const thread = yield* guildThread(request.guildId, request.channelId);
-    const { pinned, archived, ...changes } = threadChanges(request);
+    const { pinned, archived, appliedTags, ...changes } = threadChanges(request);
+    const forum =
+      pinned !== undefined || appliedTags !== undefined ? yield* parentForum(request.guildId, thread) : null;
     let flags: number | undefined;
     if (pinned !== undefined) {
-      const parent = thread.parent_id ? yield* guildPlace(request.guildId, thread.parent_id, placeSchema) : null;
-      if (!parent || !FORUM_TYPES.has(parent.type)) return yield* failure(400, "invalid_request");
       const current = thread.flags ?? 0;
       flags = pinned ? current | PINNED_THREAD_FLAG : current & ~PINNED_THREAD_FLAG;
     }
-    const edits = { ...changes, ...(flags !== undefined ? { flags } : {}) };
+    if (appliedTags !== undefined && forum) {
+      const known = new Set((forum.available_tags ?? []).map((tag) => tag.id));
+      if (appliedTags.some((tag) => !known.has(tag))) return yield* failure(400, "invalid_request");
+      if (appliedTags.length === 0 && ((forum.flags ?? 0) & REQUIRE_TAG_FLAG) !== 0)
+        return yield* failure(400, "invalid_request");
+    }
+    const edits = {
+      ...changes,
+      ...(flags !== undefined ? { flags } : {}),
+      ...(appliedTags !== undefined ? { applied_tags: appliedTags } : {}),
+    };
     const route = `/channels/${request.channelId}` as const;
     const wasArchived = thread.thread_metadata?.archived === true;
     if (Object.keys(edits).length === 0) {
@@ -655,6 +701,8 @@ export function makeDiscordApi(transport: DiscordTransport, state: DiscordState)
       }
       case "updateThread":
         return yield* updateThread(request);
+      case "forumTags":
+        return yield* forumTags(request);
       case "deleteThread":
         yield* guildThread(request.guildId, request.channelId);
         yield* send({ method: "DELETE", route: `/channels/${request.channelId}` });

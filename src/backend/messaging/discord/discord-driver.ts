@@ -9,6 +9,7 @@ import {
   type DiscordEmbed,
   type DiscordHistoryMessage,
   decodeDiscordChannels,
+  decodeDiscordForumTags,
   decodeDiscordHistory,
   decodeDiscordMessageId,
   decodeDiscordName,
@@ -37,7 +38,7 @@ import type {
   StatusReaction,
   ThreadChange,
 } from "../messaging-types";
-import { DiscordApiError, MessagingAdapterError } from "../messaging-types";
+import { DiscordApiError, MessagingAdapterError, PostTagsRefused } from "../messaging-types";
 import {
   discordContextText,
   discordCustomId,
@@ -502,15 +503,48 @@ class DiscordAdapter implements MessagingAdapter {
     return /^[0-9]+$/.test(userId) ? `<@${userId}>` : userId;
   }
 
-  changePost(placeId: string, change: PostChange): Effect.Effect<void, MessagingAdapterError> {
+  readonly changePost = Effect.fnUntraced(function* (
+    this: DiscordAdapter,
+    placeId: string,
+    change: PostChange,
+  ): Effect.fn.Return<void, MessagingAdapterError> {
     const thread = { guildId: this.#guildId, channelId: placeId };
-    return this.#call(
+    const request: DiscordApiRequest =
       change.action === "delete"
         ? { op: "deleteThread", ...thread }
-        : { op: "updateThread", ...thread, ...threadEdit(change) },
-      ignoreAnswer,
-    ).pipe(Effect.tap(() => Effect.sync(() => this.#places.delete(placeId))));
-  }
+        : change.action === "tags"
+          ? { op: "updateThread", ...thread, appliedTags: yield* this.#tagIds(placeId, change.tags) }
+          : { op: "updateThread", ...thread, ...threadEdit(change) };
+    yield* this.#call(request, ignoreAnswer);
+    this.#places.delete(placeId);
+  });
+
+  readonly #tagIds = Effect.fnUntraced(function* (
+    this: DiscordAdapter,
+    placeId: string,
+    names: string[],
+  ): Effect.fn.Return<string[], MessagingAdapterError> {
+    const forum = yield* this.#call(
+      { op: "forumTags", guildId: this.#guildId, channelId: placeId },
+      decodeDiscordForumTags,
+    );
+    const byName = new Map(forum.tags.map((tag) => [tag.name.toLowerCase(), tag.id]));
+    const unknown = names.filter((name) => !byName.has(name.toLowerCase()));
+    const listed = forum.tags.map((tag) => tag.name).join(", ") || "none";
+    if (unknown.length)
+      return yield* new MessagingAdapterError({
+        cause: new PostTagsRefused(
+          `This forum has no tag ${unknown.join(", ")}. Its tags are: ${listed}. The post did not change.`,
+        ),
+      });
+    if (!names.length && forum.required)
+      return yield* new MessagingAdapterError({
+        cause: new PostTagsRefused(
+          `This forum needs at least one tag on each post. Its tags are: ${listed}. The post did not change.`,
+        ),
+      });
+    return [...new Set(names.flatMap((name) => byName.get(name.toLowerCase()) ?? []))];
+  });
 
   canChangePosts(placeId: string, userId: string): Effect.Effect<boolean, MessagingAdapterError> {
     return this.#call(

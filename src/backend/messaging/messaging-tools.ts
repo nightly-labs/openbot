@@ -3,6 +3,7 @@ import {
   DISCORD_EMBED_LIMITS,
   DISCORD_EMBED_TEXT_LIMIT,
   DISCORD_EMBEDS_LIMIT,
+  DISCORD_POST_TAGS_LIMIT,
   DISCORD_THREAD_NAME_LIMIT,
   type DiscordEmbed,
   discordEmbedTextLength,
@@ -105,11 +106,13 @@ const postSchema = z
   );
 const postName = z.string().trim().min(1).max(DISCORD_THREAD_NAME_LIMIT);
 const otherChanges = z.enum(["lock", "unlock", "close", "reopen", "pin", "unpin", "delete"]);
+const postTags = z.array(z.string().trim().min(1).max(DISCORD_THREAD_NAME_LIMIT)).max(DISCORD_POST_TAGS_LIMIT);
 const changePostShape = {
   connection: postShape.connection,
   place: postShape.place,
-  action: z.enum(["rename", ...otherChanges.options]),
+  action: z.enum(["rename", "tags", ...otherChanges.options]),
   name: postName.optional(),
+  tags: postTags.optional(),
 };
 const changePostSchema = z.discriminatedUnion("action", [
   z.strictObject({
@@ -117,6 +120,12 @@ const changePostSchema = z.discriminatedUnion("action", [
     place: postShape.place,
     action: z.literal("rename"),
     name: postName,
+  }),
+  z.strictObject({
+    connection: postShape.connection,
+    place: postShape.place,
+    action: z.literal("tags"),
+    tags: postTags,
   }),
   z.strictObject({ connection: postShape.connection, place: postShape.place, action: otherChanges }),
 ]);
@@ -164,7 +173,7 @@ export const MESSAGING_TOOL_DEFINITIONS: readonly { name: string; description: s
   },
   {
     name: "messaging_change_post",
-    description: `Discord only: change a forum post or thread. place: its id. action: rename (with name, max ${DISCORD_THREAD_NAME_LIMIT} characters), lock, unlock, close, reopen, pin, unpin (forum posts) or delete (for good). Only the OpenBot user or a member with Manage Threads there can ask; the tool checks it.`,
+    description: `Discord only: change a forum post or thread. place: its id. action: rename (with name, max ${DISCORD_THREAD_NAME_LIMIT} characters), lock, unlock, close, reopen, pin, unpin, tags (with tags: all tag names, max ${DISCORD_POST_TAGS_LIMIT}; forum posts) or delete (for good). Only the OpenBot user or a member with Manage Threads there can ask; the tool checks it.`,
     shape: changePostShape,
   },
 ];
