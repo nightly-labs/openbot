@@ -218,41 +218,69 @@ export function openCodeUserConfigHasMediaSetup(
 }
 
 const ProviderKeyFields = Schema.Struct({
-  apiKey: Schema.optional(Schema.Unknown),
-  authToken: Schema.optional(Schema.Unknown),
-  accessToken: Schema.optional(Schema.Unknown),
-  gatewayApiKey: Schema.optional(Schema.Unknown),
+  apiKey: Schema.optional(Schema.String),
+  authToken: Schema.optional(Schema.String),
+  accessToken: Schema.optional(Schema.String),
+  gatewayApiKey: Schema.optional(Schema.String),
 });
 
-const UserProviderKeys = Schema.Struct({
-  provider: Schema.optional(Schema.Record(Schema.String, Schema.Struct({ options: Schema.optional(Schema.Unknown) }))),
-  providers: Schema.optional(
-    Schema.Record(Schema.String, Schema.Struct({ settings: Schema.optional(Schema.Unknown) })),
+const ProviderEntries = Schema.Record(Schema.String, Schema.Json);
+
+const decodeUserProviderEntries = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({ provider: Schema.optional(ProviderEntries), providers: Schema.optional(ProviderEntries) }),
   ),
-});
+);
 
-const decodeUserProviderKeys = Schema.decodeUnknownOption(Schema.fromJsonString(UserProviderKeys));
+const decodeLegacyProviderEntry = Schema.decodeUnknownOption(Schema.Struct({ options: ProviderKeyFields }));
 
-const decodeProviderKeyFields = Schema.decodeUnknownOption(ProviderKeyFields);
+const decodeProviderEntry = Schema.decodeUnknownOption(Schema.Struct({ settings: ProviderKeyFields }));
 
-function providerKeyValues(fields: unknown): string[] {
-  const decoded = decodeProviderKeyFields(fields);
-  if (Option.isNone(decoded)) return [];
-  return Object.values(decoded.value).flatMap((value) =>
-    typeof value === "string" && value.trim() ? [value.trim()] : [],
+const CONFIG_REFERENCE = /\{(env|file):([^}]+)\}/gu;
+
+interface ConfigSource {
+  readonly folder: string;
+  readonly env: NodeJS.ProcessEnv;
+  readonly home: string;
+}
+
+function referencedFileText(path: string, source: ConfigSource): string | undefined {
+  const file = path.startsWith("~/") ? join(source.home, path.slice(2)) : resolve(source.folder, path);
+  return readTextOrNull(file)?.trim();
+}
+
+function resolvedKeySecrets(raw: string, source: ConfigSource): string[] {
+  const parts: string[] = [];
+  const resolved = raw
+    .replace(CONFIG_REFERENCE, (_reference, kind: string, target: string) => {
+      const value = kind === "env" ? source.env[target.trim()]?.trim() : referencedFileText(target.trim(), source);
+      if (value) parts.push(value);
+      return value ?? "";
+    })
+    .trim();
+  return resolved ? [resolved, ...parts] : [];
+}
+
+function providerKeySecrets(fields: typeof ProviderKeyFields.Type, source: ConfigSource): string[] {
+  return [fields.apiKey, fields.authToken, fields.accessToken, fields.gatewayApiKey].flatMap((value) =>
+    value ? resolvedKeySecrets(value, source) : [],
   );
 }
 
-function configProviderKeys(text: string, keys: Map<string, string[]>): void {
-  const config = decodeUserProviderKeys(stripJsonc(text));
+function configProviderKeys(text: string, source: ConfigSource, keys: Map<string, string[]>): void {
+  const config = decodeUserProviderEntries(stripJsonc(text));
   if (Option.isNone(config)) return;
   const entries = [
-    ...Object.entries(config.value.provider ?? {}).map(([id, entry]) => [id, entry.options] as const),
-    ...Object.entries(config.value.providers ?? {}).map(([id, entry]) => [id, entry.settings] as const),
+    ...Object.entries(config.value.provider ?? {}).map(
+      ([id, entry]) => [id, Option.map(decodeLegacyProviderEntry(entry), (decoded) => decoded.options)] as const,
+    ),
+    ...Object.entries(config.value.providers ?? {}).map(
+      ([id, entry]) => [id, Option.map(decodeProviderEntry(entry), (decoded) => decoded.settings)] as const,
+    ),
   ];
   for (const [id, fields] of entries) {
-    const values = providerKeyValues(fields);
-    if (values.length > 0) keys.set(id, [...(keys.get(id) ?? []), ...values]);
+    const secrets = Option.isSome(fields) ? providerKeySecrets(fields.value, source) : [];
+    if (secrets.length > 0) keys.set(id, [...(keys.get(id) ?? []), ...secrets]);
   }
 }
 
@@ -288,26 +316,28 @@ export function openCodeUserConfigProviderKeys(
   const keys = new Map<string, string[]>();
   for (const file of files) {
     const text = readTextOrNull(file);
-    if (text !== null) configProviderKeys(text, keys);
+    if (text !== null) configProviderKeys(text, { folder: dirname(file), env, home }, keys);
   }
+  const inline = env.OPENCODE_CONFIG_CONTENT?.trim();
+  if (inline) configProviderKeys(inline, { folder: cwd ?? home, env, home }, keys);
   return keys;
 }
 
-const ENV_REFERENCE = /^\{env:([^}]+)\}$/u;
+const KEY_VARIABLE = /(?:_API_KEY|_TOKEN)$/u;
 
-const SHORTEST_MASKED_KEY = 4;
+export function openCodeKeyVariableValues(env: NodeJS.ProcessEnv): string[] {
+  return Object.entries(env).flatMap(([name, value]) =>
+    KEY_VARIABLE.test(name.toUpperCase()) && value?.trim() ? [value.trim()] : [],
+  );
+}
 
-export function withoutOpenCodeConfigKeys(text: string, env: NodeJS.ProcessEnv, cwd: string | null): string {
-  const keys = [...openCodeUserConfigProviderKeys(env, cwd).values()].flat();
-  const values = keys.flatMap((key) => {
-    const variable = ENV_REFERENCE.exec(key)?.[1]?.trim();
-    const value = variable ? env[variable]?.trim() : undefined;
-    return value ? [key, value] : [key];
-  });
-  return values
-    .filter((value) => value.length >= SHORTEST_MASKED_KEY)
+const SHORTEST_MASKED_SECRET = 4;
+
+export function withoutSecretValues(text: string, secrets: readonly string[]): string {
+  return [...new Set(secrets)]
+    .filter((secret) => secret.length >= SHORTEST_MASKED_SECRET)
     .sort((left, right) => right.length - left.length)
-    .reduce((masked, value) => masked.split(value).join("[redacted]"), text);
+    .reduce((masked, secret) => masked.split(secret).join("[redacted]"), text);
 }
 
 const OPENCODE_SECOND_MAJOR_CONFIG_FILES = ["opencode.json", "opencode.jsonc"] as const;

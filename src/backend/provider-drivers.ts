@@ -108,10 +108,11 @@ import { MuseAgentClient } from "./muse-client";
 import { isPublicAddress } from "./network-address";
 import {
   openCodeAgentDefaultsEnv,
+  openCodeKeyVariableValues,
   openCodeUserConfigHasMediaSetup,
   openCodeUserConfigProviderKeys,
   openCodeUserExperimental,
-  withoutOpenCodeConfigKeys,
+  withoutSecretValues,
 } from "./opencode-agent-defaults";
 import {
   CUSTOM_ENDPOINT_SILENCE_MS,
@@ -134,6 +135,7 @@ import {
   readOpenCodeMediaProviders,
   readOpenCodeRefusal,
   readOpenCodeStoredKey,
+  readOpenCodeStoredSecrets,
 } from "./opencode-usage";
 import { openCodeWindowsShellEnv } from "./opencode-windows-shell";
 import { openRouterServiceTiers } from "./openrouter-service-tiers";
@@ -1112,7 +1114,12 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           const env = { ...process.env, ...context.agentEnvironment?.() };
           const refusal = Effect.runSync(readOpenCodeRefusal(sessionId, env));
           if (!refusal?.reason) return refusal;
-          return { ...refusal, reason: withoutOpenCodeConfigKeys(refusal.reason, env, cwd) };
+          const secrets = [
+            ...[...openCodeUserConfigProviderKeys(env, cwd).values()].flat(),
+            ...Effect.runSync(readOpenCodeStoredSecrets(env)),
+            ...openCodeKeyVariableValues(env),
+          ];
+          return { ...refusal, reason: withoutSecretValues(refusal.reason, secrets) };
         },
         savedKeyShadowed: () => {
           const ownKey = Effect.runSync(

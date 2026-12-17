@@ -1158,14 +1158,17 @@ of OpenCode 2, an `auth.json` entry, or `OPENCODE_AUTH_CONTENT`. It also reads t
 config files (`openCodeUserConfigProviderKeys` in `opencode-agent-defaults.ts`): `config.json`,
 `opencode.json` and `opencode.jsonc` in the global config folders, `OPENCODE_CONFIG`, and
 `opencode.json(c)` and `.opencode/opencode.json(c)` from the agent folder up to the folder that holds
-`.git`. A non-empty `apiKey`, `authToken`, `accessToken` or `gatewayApiKey` in
-`provider.<id>.options` (OpenCode 1) or `providers.<id>.settings` (OpenCode 2) is a key, also an
-`{env:…}` reference (#32530). With a key for the provider, the flavor shows the provider's reason when
+`.git`, and `OPENCODE_CONFIG_CONTENT`. An `apiKey`, `authToken`, `accessToken` or `gatewayApiKey`
+in `provider.<id>.options` (OpenCode 1) or `providers.<id>.settings` (OpenCode 2) is a key when it is
+not empty after OpenBot replaces its `{env:…}` and `{file:…}` references, as OpenCode does. A
+reference to an unset variable or a missing file is no key (#32530). Each provider entry is decoded
+alone, so one bad entry does not hide the others. With a key for the provider, the flavor shows the provider's reason when
 the `session_message` row has one: `error.provider.opencodeProviderRefusedReason`, with the
 `error.message` of the row on one line, cut to 200 characters. An empty message or OpenCode's
-`<none>` is no reason. Before the reason is shown, the values of the config keys (and of the
-variables that an `{env:…}` reference names) become `[redacted]`, and the client's redaction masks the
-known key formats. With no reason, a 401 shows `error.provider.opencodeProviderKeyRefused`, and other
+`<none>` is no reason. Before the reason is shown, these values become `[redacted]`: the config
+keys with their resolved references, the keys and tokens in `auth.json` (or
+`OPENCODE_AUTH_CONTENT`) and in the active `credential` rows, and the values of the `*_API_KEY` and
+`*_TOKEN` variables of the agent. Then the client's redaction masks the known key formats. With no reason, a 401 shows `error.provider.opencodeProviderKeyRefused`, and other
 statuses show `error.provider.opencodeProviderRefused`: the provider refused the request, and a VPN,
 a proxy or a blocked country can be the cause. A key only in an environment variable is not found, so
 the text stays `error.provider.opencodeAuthRequired`. An `opencode-go/` model keeps that text too,
