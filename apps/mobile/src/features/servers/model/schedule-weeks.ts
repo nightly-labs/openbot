@@ -25,7 +25,11 @@ export function scheduleWeekQuery(
 ) {
   const range = weekRange(weekStart);
   return {
-    queryKey: [...queryKeys.serverRoutines(queryScope, serverId, range.from, range.to), "week"],
+    queryKey: [
+      ...queryKeys.serverRoutines(queryScope, serverId, range.from, range.to),
+      "week",
+      Intl.DateTimeFormat().resolvedOptions().timeZone,
+    ],
     queryFn: () => load(range, serverId),
     retry: false,
     staleTime: 60_000,

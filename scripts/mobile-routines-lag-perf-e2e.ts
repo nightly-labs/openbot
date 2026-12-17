@@ -59,6 +59,7 @@ function hostSetupExpression(count: number, active: boolean, frequent: boolean):
   return `(async () => {
     const api = window.openbot.agent;
     const agents = await api.listAgents();
+    if (agents.length === 0) throw new Error("The dev app has no agents.");
     let removed = 0;
     for (const agent of agents) {
       for (const routine of await api.listRoutines(agent.id)) {
@@ -173,10 +174,13 @@ function summarize(startup: DynamicRecord, result: Awaited<ReturnType<typeof mea
 
 async function main() {
   const routines = Number(option("routines") ?? "0");
+  const setup = !process.argv.includes("--skip-setup");
+  if (setup && option("routines") === null)
+    throw new Error("Pass --routines=<count>: the setup deletes all agent routines of the dev app first.");
   const active = option("active") === "on";
   const frequent = option("schedule") === "interval";
   const label = option("label") ?? `routines-${routines}-${active ? "on" : "off"}`;
-  if (!process.argv.includes("--skip-setup")) {
+  if (setup) {
     const host = await setUpHost(routines, active, frequent);
     logger.info(`Host routines: ${JSON.stringify(host)}`);
   }

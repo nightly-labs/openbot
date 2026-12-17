@@ -17,7 +17,7 @@ import { type CalendarDay, calendarDayOf } from "./routine-calendar-dates";
 import { nextValidRoutineOccurrence, validateStoredRoutineSchedule } from "./routine-schedule";
 
 const PARALLEL_REQUESTS = 8;
-const HOST_CALENDAR_SPLITS = 6;
+const HOST_CALENDAR_SPLITS = 3;
 const DAY_BUCKET_MS = 15 * 60_000;
 
 export interface RoutineCalendarSource<E> {
@@ -205,23 +205,19 @@ export async function splitHostRoutineCalendar(
   splits = 0,
 ): Promise<CompactRoutineCalendar | null> {
   const whole = await load(range);
-  if (whole || splits >= HOST_CALENDAR_SPLITS) return whole;
+  if (whole || upcomingRunLimit !== undefined || splits >= HOST_CALENDAR_SPLITS) return whole;
   const from = Date.parse(range.from);
   const to = Date.parse(range.to);
   if (!(to - from >= 2)) return null;
   const middle = new Date(from + Math.floor((to - from) / 2)).toISOString();
   const [first, second] = await Promise.all([
-    splitHostRoutineCalendar(load, { from: range.from, to: middle }, upcomingRunLimit, splits + 1),
-    splitHostRoutineCalendar(load, { from: middle, to: range.to }, upcomingRunLimit, splits + 1),
+    splitHostRoutineCalendar(load, { from: range.from, to: middle }, undefined, splits + 1),
+    splitHostRoutineCalendar(load, { from: middle, to: range.to }, undefined, splits + 1),
   ]);
-  return first && second ? joinedCalendars(first, second, upcomingRunLimit) : null;
+  return first && second ? joinedCalendars(first, second) : null;
 }
 
-function joinedCalendars(
-  first: CompactRoutineCalendar,
-  second: CompactRoutineCalendar,
-  upcomingRunLimit: number | undefined,
-): CompactRoutineCalendar {
+function joinedCalendars(first: CompactRoutineCalendar, second: CompactRoutineCalendar): CompactRoutineCalendar {
   const routines = new Map([...first.routines, ...second.routines].map((routine) => [routine.id, routine]));
   const scheduled = new Map<string, number[]>();
   for (const { routineId, times } of [...first.scheduled, ...second.scheduled]) {
@@ -232,9 +228,6 @@ function joinedCalendars(
   return {
     routines: [...routines.values()],
     runs: [...first.runs, ...second.runs],
-    scheduled: [...scheduled].map(([routineId, times]) => ({
-      routineId,
-      times: upcomingRunLimit === undefined ? times : times.slice(0, upcomingRunLimit),
-    })),
+    scheduled: [...scheduled].map(([routineId, times]) => ({ routineId, times })),
   };
 }
