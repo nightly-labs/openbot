@@ -68,8 +68,8 @@ function failure(text: string): DynamicToolResult {
   return { success: false, contentItems: [{ type: "inputText", text }] };
 }
 
-function computerRequester(requesters: readonly string[]): string | null {
-  return requesters.length === 1 ? (requesters[0] ?? null) : null;
+function personTurn(requesters: readonly string[] | null): requesters is readonly string[] {
+  return requesters !== null && requesters.length <= 1;
 }
 
 function optionalText(value: unknown): string | null {
@@ -226,15 +226,15 @@ export function userComputerTurnNote(computers: readonly ClientComputerInfo[]): 
 
 export const runUserComputerTool = Effect.fn("runUserComputerTool")(function* (
   computer: ClientComputer | null,
-  requesters: readonly string[],
+  requesters: readonly string[] | null,
   agent: { id: string; name: string },
   args: unknown,
 ) {
-  const memberId = computerRequester(requesters);
-  const computers = computer && memberId ? computer.computers(memberId) : [];
   if (!computer) return failure(NOT_REACHABLE);
-  if (!memberId) return failure(NOT_PERSON_TURN);
-  if (computers.length === 0) return failure(NOT_REACHABLE);
+  if (!personTurn(requesters)) return failure(NOT_PERSON_TURN);
+  const [memberId] = requesters;
+  const computers = memberId === undefined ? [] : computer.computers(memberId);
+  if (memberId === undefined || computers.length === 0) return failure(NOT_REACHABLE);
   if (isRecord(args) && args.action === "list_machines")
     return { success: true, contentItems: [{ type: "inputText", text: machinesText(computers) }] };
   const command = userComputerCommand(args);
