@@ -225,6 +225,10 @@ export const messages = {
     "הפעילו כל סוג התראה שאתם רוצים. זו ברירת המחדל לכל השרתים, הסוכנים והערוצים.",
   "settings.notificationRules.groupNeedsMe": "כשסוכן צריך אותי",
   "settings.notificationRules.groupUpdates": "עדכונים",
+  "settings.notificationRules.groupAgents": "סוכנים",
+  "settings.notificationRules.onlyMyAgents": "רק הסוכנים שלי",
+  "settings.notificationRules.onlyMyAgentsDetail":
+    "השתקת הסוכנים שתפקיד נותן רק לחברים אחרים. זה משתיק גם את השאלות ובקשות האישור שלהם.",
   "settings.notificationRules.kindInput": "שאלות",
   "settings.notificationRules.kindInputDetail": "סוכן שואל משהו ומחכה.",
   "settings.notificationRules.kindApproval": "אישורים",

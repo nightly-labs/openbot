@@ -210,7 +210,8 @@ export function serverSupportsCapability(
       capability === "host-update-early-access-v1" ||
       capability === "dashboard-v1" ||
       capability === "dashboard-pages-v1" ||
-      capability === "provider-accounts-events-v1") &&
+      capability === "provider-accounts-events-v1" ||
+      capability === "notification-only-my-agents-v1") &&
     server?.kind === "remote"
   ) {
     return server.compatibility?.capabilities.includes(capability) === true;

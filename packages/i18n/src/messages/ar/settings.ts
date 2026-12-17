@@ -234,6 +234,10 @@ export const messages = {
     "شغّل كل نوع من الإشعارات تريده. هذا هو الافتراضي لكل الخوادم والوكلاء والقنوات.",
   "settings.notificationRules.groupNeedsMe": "عندما يحتاج إليّ وكيل",
   "settings.notificationRules.groupUpdates": "التحديثات",
+  "settings.notificationRules.groupAgents": "الوكلاء",
+  "settings.notificationRules.onlyMyAgents": "وكلائي فقط",
+  "settings.notificationRules.onlyMyAgentsDetail":
+    "كتم الوكلاء الذين يمنحهم دور لأعضاء آخرين فقط. يكتم هذا أيضًا أسئلتهم وطلبات الموافقة.",
   "settings.notificationRules.kindInput": "الأسئلة",
   "settings.notificationRules.kindInputDetail": "يسألك وكيل عن شيء وينتظر.",
   "settings.notificationRules.kindApproval": "الموافقات",

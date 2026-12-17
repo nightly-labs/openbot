@@ -368,6 +368,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "ข้อความใหม่ในช่องที่คุณเข้าร่วม",
   "mobile.settings.notificationRules.kind.thread": "คำตอบในเธรด",
   "mobile.settings.notificationRules.kind.threadHint": "คำตอบในเธรดย่อยที่คุณติดตาม",
+  "mobile.settings.notificationRules.onlyMyAgents": "เฉพาะเอเจนต์ของฉัน",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "ปิดเสียงเอเจนต์ที่บทบาทมอบให้เฉพาะสมาชิกคนอื่น รวมถึงคำถามและคำขออนุมัติของเอเจนต์เหล่านั้น",
   "mobile.settings.notificationRules.exceptionsTitle": "ข้อยกเว้น",
   "mobile.settings.notificationRules.exceptionsFooter":
     "เอเจนต์ เซิร์ฟเวอร์ หรือช่องสามารถมีประเภท อุปกรณ์ และการปิดเสียงของตัวเองได้",
