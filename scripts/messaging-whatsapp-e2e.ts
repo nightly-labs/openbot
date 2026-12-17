@@ -1473,7 +1473,13 @@ async function run() {
       return { groupSends: toGroup.length };
     });
 
-    const finishMessage = async (chat: string, messageId: string, turnId: string, answer: string) => {
+    const finishMessage = async (
+      chat: string,
+      messageId: string,
+      turnId: string,
+      answer: string,
+      duringTurn?: (turn: { agentId: string; threadId: string; turnId: string }) => Promise<void>,
+    ) => {
       await until(() => received(agents, chat, messageId), `the incoming message ${messageId}`);
       const link = agents.messaging.store.linkByKey(connectionId(agents), chat, "dm");
       assert.ok(link, "No conversation for the chat.");
@@ -1485,6 +1491,7 @@ async function run() {
       const scope = Effect.runSync(Scope.make());
       const turn = { agentId: link.agentId, threadId: link.threadId, turnId };
       agents.messaging.event({ type: "turn-started", ...turn }, scope);
+      await duringTurn?.(turn);
       const snapshot = database.readConversation(link.agentId, link.threadId);
       snapshot.messages.push({
         id: `${turnId}:answer`,
@@ -1580,6 +1587,74 @@ async function run() {
         assert.ok(!reacted(quietId, "✅"), "A quiet direct turn got the done reaction.");
         assert.ok(reacted(quietId, "👀") && reacted(askedId, "👀"), "A direct message did not get 👀.");
         return { directSends: toChat.length };
+      },
+    );
+
+    await reactionStep(
+      "direct turns: a reply posted with messaging_post before NO_REPLY gets ✅, other posts do not (#29430)",
+      async () => {
+        const chat = `${MENU_CONTACT}@s.whatsapp.net`;
+        const reacted = (messageId: string, text: string) =>
+          phone.sent.some(
+            (sent) =>
+              sent.jid === chat &&
+              "react" in sent.content &&
+              sent.content.react.key?.id === messageId &&
+              sent.content.react.text === text,
+          );
+        const post = (turn: { agentId: string; threadId: string; turnId: string }, place: string, text: string) =>
+          runCauseEffect(
+            agents.messaging.outboundTool(
+              turn.agentId,
+              { threadId: turn.threadId, turnId: turn.turnId },
+              "messaging_post",
+              { connection: connectionId(agents), place, text },
+              () => Effect.succeed([]),
+            ),
+          );
+        const postIn =
+          (place: string, text: string, otherTurnId?: string) =>
+          async (turn: { agentId: string; threadId: string; turnId: string }) => {
+            const result = await post({ ...turn, turnId: otherTurnId ?? turn.turnId }, place, text);
+            assert.ok(result.success, result.contentItems[0]?.text);
+          };
+        const request = async (text: string) => {
+          const incoming = message({ chat, text });
+          phone.current().receive([incoming]);
+          const id = incoming.key.id ?? "";
+          await until(() => reacted(id, "👀"), `the 👀 of "${text}"`);
+          return id;
+        };
+        const answered = await request("Ask the kitchen when it opens.");
+        await finishMessage(chat, answered, "turn-posted-reply", "NO_REPLY", postIn(chat, "The kitchen opens at 6."));
+        await until(() => reacted(answered, "✅"), "the done reaction of a reply posted with messaging_post");
+        assert.ok(reacted(answered, ""), "The posted reply kept its 👀.");
+        const elsewhere = await request("Tell the owner I am late.");
+        await finishMessage(chat, elsewhere, "turn-posted-elsewhere", "NO_REPLY", postIn(OWNER_JID, "Rafa is late."));
+        await until(() => reacted(elsewhere, ""), "the removed 👀 after a post to another chat");
+        const otherTurn = await request("Is the terrace open?");
+        await finishMessage(
+          chat,
+          otherTurn,
+          "turn-post-other-turn",
+          "NO_REPLY",
+          postIn(chat, "The terrace opens in May.", "turn-unrelated-to-the-request"),
+        );
+        await until(() => reacted(otherTurn, ""), "the removed 👀 after a post of another turn");
+        const refusedPost = await request("Book a table for two.");
+        await finishMessage(chat, refusedPost, "turn-refused-post", "NO_REPLY", async (turn) => {
+          phone.refused.set(chat, "463");
+          try {
+            const result = await post(turn, chat, "Your table is booked.");
+            assert.ok(!result.success, "WhatsApp refused the post, but the tool reported it as posted.");
+          } finally {
+            phone.refused.delete(chat);
+          }
+        });
+        await until(() => reacted(refusedPost, ""), "the removed 👀 after a refused post");
+        for (const id of [elsewhere, otherTurn, refusedPost])
+          assert.ok(!reacted(id, "✅"), "A NO_REPLY turn with no confirmed reply in its chat got the done reaction.");
+        return { postedReplyDone: true, otherPostsDone: 0 };
       },
     );
 
