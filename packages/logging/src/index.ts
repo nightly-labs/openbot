@@ -317,7 +317,7 @@ function escapeOpenerBefore(value: string, index: number): number {
   return backslashes % 2 === 1 ? index - 1 : -1;
 }
 
-function escapeBodyLength(value: string, index: number): number {
+function escapeBodyLength(value: string, index: number) {
   return value.charAt(index) === "u" && UNICODE_ESCAPE_DIGITS.test(value.slice(index + 1, index + 5)) ? 5 : 1;
 }
 
