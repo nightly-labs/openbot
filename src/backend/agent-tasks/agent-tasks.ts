@@ -384,11 +384,13 @@ export class AgentTasks implements TaskLanes {
       outcome,
       closed: task.closedAt !== null,
       stillRunning,
-      shown: this.#mailbox.heldRequestIdsOf(messageId).length === 0 && this.#reportShownWith(task, messageId),
+      shown: this.reportShown(taskId, messageId),
     };
   }
 
-  #reportShownWith(task: AgentThreadRecord, messageId: string): boolean {
+  reportShown(taskId: string, messageId: string): boolean {
+    const task = this.#store.task(taskId);
+    if (!task || !isStartedTask(task) || this.#mailbox.heldRequestIdsOf(messageId).length > 0) return false;
     const mainThreadId = this.#hooks.agent(task.agentId)?.threadId;
     if (!mainThreadId) return false;
     const prefix = shownReportId(task.taskId, "");
@@ -1104,7 +1106,7 @@ export class AgentTasks implements TaskLanes {
       text: answer,
       createdAt,
     });
-    return yield* this.#queueReport(task, turnId, answer, []);
+    return yield* this.#queueReport(task, turnId, answer, this.#mailbox.taskRequesterIds(task.taskId));
   });
 
   #queueReport(

@@ -371,6 +371,7 @@ export interface TurnHooks {
   taskOpen(taskId: string): boolean;
   taskBackgroundLost(taskId: string): void;
   taskReporting(taskId: string): boolean;
+  taskReportShown(taskId: string, messageId: string): boolean;
   taskFailed(taskId: string, message: string): void;
   conversationTurnEnded(
     agentId: string,
@@ -1632,7 +1633,14 @@ export class TurnLifecycle {
   }
 
   #ownTaskReports(deliveries: readonly DeliveryContext[]): boolean {
-    return deliveries.length > 0 && deliveries.every((context) => this.#mailbox.isOwnTaskReport(context));
+    return (
+      deliveries.length > 0 &&
+      deliveries.every((context) => this.#mailbox.isOwnTaskReport(context, this.#taskReportShown(context)))
+    );
+  }
+
+  #taskReportShown({ senderTaskId, delivery }: DeliveryContext): boolean {
+    return senderTaskId !== undefined && this.#hooks.taskReportShown(senderTaskId, delivery.messageId);
   }
 
   #silentTaskReportTurn(agentId: string, turnId: string): boolean {

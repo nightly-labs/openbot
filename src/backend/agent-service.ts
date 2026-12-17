@@ -1824,6 +1824,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         deliveryThreadId: (deliveryId) => this.#deliveryThreadId(deliveryId),
         deliverySettled: (deliveryId, terminal) => this.messaging.deliverySettled(deliveryId, terminal),
         taskOpen: (taskId) => this.#tasks.threadId(taskId) !== null,
+        taskReportShown: (taskId, messageId) => this.#tasks.reportShown(taskId, messageId),
         questionsClosed: (agentId, threadId, titles) => this.#attention.noteClosedQuestions(agentId, threadId, titles),
       },
     });
@@ -2477,6 +2478,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             this.#tasks.releaseAfterLostWork(taskId).pipe(Effect.forkIn(this.#scope, { startImmediately: true })),
           ),
         taskReporting: (taskId) => this.#tasks.reporting(taskId),
+        taskReportShown: (taskId, messageId) => this.#tasks.reportShown(taskId, messageId),
         taskFailed: (taskId, message) => this.#tasks.failed(taskId, this.#mcp.redact(message)),
       },
     });

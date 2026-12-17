@@ -3001,14 +3001,14 @@ export class MailboxStore {
     return this.#messageById(messageId)?.requesterIds ?? [];
   }
 
-  isOwnTaskReport({ delivery, senderTaskId, channelId }: DeliveryContext): boolean {
+  isOwnTaskReport({ delivery, senderTaskId, channelId }: DeliveryContext, shown: boolean): boolean {
     return (
       senderTaskId !== undefined &&
       channelId === undefined &&
       delivery.sender.kind === "agent" &&
       delivery.sender.agentId === delivery.recipientAgentId &&
       this.heldRequestIdsOf(delivery.messageId).length === 0 &&
-      this.requesterIds(delivery.messageId).length === 0
+      (shown || this.requesterIds(delivery.messageId).length === 0)
     );
   }
 

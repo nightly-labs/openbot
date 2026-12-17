@@ -60,6 +60,7 @@ export interface BootRecoveryHooks {
   deliveryThreadId?(deliveryId: string): string | null;
   deliverySettled?(deliveryId: string, terminal: "completed" | "failed" | "interrupted"): void;
   taskOpen(taskId: string): boolean;
+  taskReportShown(taskId: string, messageId: string): boolean;
   quietRoutineDelivery(deliveryId: string): boolean;
   redactModelText(text: string): string;
   quietRunDelivery(deliveryId: string): boolean;
@@ -635,7 +636,12 @@ export class BootRecovery {
               this.#mailbox.hasOwnReplyFrom(deliveryId) || this.#mailbox.hasSentResultFor(deliveryId),
             requestReplied: (deliveryId) => this.#mailbox.hasOwnReplyFrom(deliveryId),
             followsUpOwnAnswer: (delivery) => this.#mailbox.followsUpOwnAnswer(delivery),
-            ownTaskReport: (context) => this.#mailbox.isOwnTaskReport(context),
+            ownTaskReport: (context) =>
+              this.#mailbox.isOwnTaskReport(
+                context,
+                context.senderTaskId !== undefined &&
+                  this.#hooks.taskReportShown(context.senderTaskId, context.delivery.messageId),
+              ),
           }).pipe(toBootRecoveryFailed);
           yield* recoveryStep(() => this.#refreshBackfilledConversation(agent.id, publicThreadId));
         }).pipe(
