@@ -613,6 +613,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   let appBehavior: AppBehaviorPreference = {
     launchAtLogin: false,
     keepRunningInBackground: false,
+    showInDock: true,
     keepAwake: false,
     keepAwakeOnBattery: false,
     quitGuard: "working",

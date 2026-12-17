@@ -102,6 +102,9 @@ export const messages = {
   "settings.keepRunning.description": "Laat actieve taken doorlopen nadat je het venster sluit.",
   "settings.menuBar.title": "OpenBot in de menubalk tonen",
   "settings.menuBar.description": "Stel een vraag over het scherm of open OpenBot via de menubalk.",
+  "settings.showInDock.title": "OpenBot in het Dock tonen",
+  "settings.showInDock.description":
+    "Als dit uit staat, zie je het Dock-symbool alleen zolang er een OpenBot-venster open is.",
   "settings.keepAwake.title": "Houd deze computer wakker",
   "settings.keepAwake.description":
     "Routines starten op tijd zolang de computer op netstroom is aangesloten. Het scherm kan nog steeds uitgaan.",

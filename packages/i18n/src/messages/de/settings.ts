@@ -103,6 +103,9 @@ export const messages = {
   "settings.keepRunning.description": "Aktive Aufgaben nach dem Schließen des Fensters weiter ausführen.",
   "settings.menuBar.title": "OpenBot in der Menüleiste zeigen",
   "settings.menuBar.description": "Über die Menüleiste kannst du zum Bildschirminhalt fragen oder OpenBot öffnen.",
+  "settings.showInDock.title": "OpenBot im Dock zeigen",
+  "settings.showInDock.description":
+    "Wenn das aus ist, erscheint das Dock-Symbol nur, solange ein OpenBot-Fenster offen ist.",
   "settings.keepAwake.title": "Computer wach halten",
   "settings.keepAwake.description":
     "Routinen laufen pünktlich, solange der Computer am Strom hängt. Der Bildschirm kann sich trotzdem ausschalten.",

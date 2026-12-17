@@ -27,6 +27,7 @@ const storyGeneralSettings: GeneralSettingsValue = {
   ...DEFAULT_GENERAL_SETTINGS,
   launchAtLogin: true,
   keepRunningInBackground: false,
+  showInDock: true,
   keepAwake: false,
   keepAwakeOnBattery: false,
   quitGuard: "working",

@@ -103,6 +103,9 @@ export const messages = {
   "settings.keepRunning.description": "Poursuivre les tâches en cours après la fermeture de la fenêtre.",
   "settings.menuBar.title": "Afficher OpenBot dans la barre des menus",
   "settings.menuBar.description": "Posez une question sur l’écran ou ouvrez OpenBot depuis la barre des menus.",
+  "settings.showInDock.title": "Afficher OpenBot dans le Dock",
+  "settings.showInDock.description":
+    "Si cette option est désactivée, l’icône du Dock n’apparaît que lorsqu’une fenêtre OpenBot est ouverte.",
   "settings.keepAwake.title": "Empêcher la mise en veille",
   "settings.keepAwake.description":
     "Les routines s’exécutent à l’heure tant que l’ordinateur est branché. L’écran peut quand même s’éteindre.",

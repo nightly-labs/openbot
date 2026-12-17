@@ -101,6 +101,9 @@ export const messages = {
   "settings.keepRunning.description": "ウィンドウを閉じたあとも実行中のタスクを続けます。",
   "settings.menuBar.title": "OpenBot をメニューバーに表示",
   "settings.menuBar.description": "メニューバーから画面について質問したり、OpenBotを開いたりできます。",
+  "settings.showInDock.title": "OpenBot を Dock に表示",
+  "settings.showInDock.description":
+    "オフにすると、OpenBot のウインドウが開いているときだけ Dock にアイコンを表示します。",
   "settings.keepAwake.title": "このコンピュータをスリープさせない",
   "settings.keepAwake.description":
     "電源に接続している間、ルーティンが予定どおりに実行されます。ディスプレイはオフになることがあります。",

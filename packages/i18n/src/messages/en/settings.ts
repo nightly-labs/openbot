@@ -97,6 +97,8 @@ export const messages = defineMessages("settings", {
   "settings.keepRunning.description": "Keep active tasks running after you close the window.",
   "settings.menuBar.title": "Show OpenBot in the menu bar",
   "settings.menuBar.description": "Ask about the screen or open OpenBot from the menu bar.",
+  "settings.showInDock.title": "Show OpenBot in the Dock",
+  "settings.showInDock.description": "When this is off, the Dock icon shows only while an OpenBot window is open.",
   "settings.keepAwake.title": "Keep this computer awake",
   "settings.keepAwake.description":
     "Routines run on time while the computer is connected to power. The display can still turn off.",

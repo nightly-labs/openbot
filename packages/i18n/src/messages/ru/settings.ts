@@ -99,6 +99,8 @@ export const messages = {
   "settings.keepRunning.description": "Активные задачи продолжат работать после закрытия окна.",
   "settings.menuBar.title": "Показывать OpenBot в строке меню",
   "settings.menuBar.description": "В строке меню можно задать вопрос об экране или открыть OpenBot.",
+  "settings.showInDock.title": "Показывать OpenBot в Dock",
+  "settings.showInDock.description": "Если выключено, значок в Dock виден, только пока открыто окно OpenBot.",
   "settings.keepAwake.title": "Не переводить компьютер в сон",
   "settings.keepAwake.description":
     "Регулярные задачи запускаются вовремя, пока компьютер подключён к сети. Экран всё равно может выключаться.",
