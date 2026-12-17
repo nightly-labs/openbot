@@ -556,7 +556,7 @@ try {
     return { taskId: task.id };
   });
 
-  await check("an answer that is not JSON changes nothing, and the next review works", async () => {
+  await check("an answer that is not JSON changes nothing, and the next review reads JSON after {}", async () => {
     const since = events.length;
     const before = service.listMemories(third.id).length;
     control("I think the user likes cats.");
@@ -567,7 +567,11 @@ try {
     assert.equal(service.listMemories(third.id).length, before, "Nothing changed.");
     assert.equal(memoryLines(third.id, failed.threadId).length, 0, "No line shows.");
     assert.equal(errorsFor(third.id, since).length, 0, "No error shows.");
-    control({ operations: [{ type: "add", text: "The user has two dogs.", inclusion: "searchable" }] });
+    control(
+      `No earlier memory applies, so I start from {}.\n${JSON.stringify({
+        operations: [{ type: "add", text: "The user has two dogs.", inclusion: "searchable" }],
+      })}\nDone.`,
+    );
     const next = await startTask(third.id, "I have two dogs.");
     await runCauseEffect(service.closeTask({ agentId: third.id, taskId: next.id }));
     await reviewed(7);
