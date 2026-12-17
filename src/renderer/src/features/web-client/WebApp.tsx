@@ -2,6 +2,7 @@ import { agentTemplateIdFromWebAppSearch, WEB_APP_AGENT_TEMPLATE_PARAM } from "@
 import { companySignInErrorKey, WEB_APP_COMPANY_SIGN_IN_ERROR_PARAM } from "@openbot/contracts/company-sign-in";
 import { type EmailLink, emailLinkFromWebAppSearch, withoutEmailLinkParams } from "@openbot/contracts/email-links";
 import { type FirstTouch, readFirstTouch } from "@openbot/contracts/first-touch";
+import { decodeFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import { inviteUrlFromWebAppSearch, WEB_APP_INVITE_FIELDS } from "@openbot/contracts/invite-links";
 import { type AppVariant, type CentralAuthState, type CentralAuthUser, isAvatarColor } from "@openbot/contracts/ipc";
 import {
@@ -422,6 +423,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
       name: isString(value.user.name) ? value.user.name : null,
       avatarUrl: isString(value.user.avatarUrl) ? value.user.avatarUrl : null,
       analyticsEnabled: isBoolean(value.user.analyticsEnabled) ? value.user.analyticsEnabled : null,
+      ...decodeFollowUpPreferences(value.user.followUpPreferences),
       chatColor: isAvatarColor(value.user.chatColor) ? value.user.chatColor : null,
     };
   }
@@ -731,6 +733,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
                         accountName={state.account?.name ?? null}
                         accountAvatarUrl={state.account?.avatarUrl ?? null}
                         accountChatColor={state.account?.chatColor ?? null}
+                        followUpPreferences={state.account?.followUpPreferences ?? null}
                         accountFetch={accountFetch}
                         onSessionCheck={checkSession}
                         accountSessionEnded={() => sessionEnded}

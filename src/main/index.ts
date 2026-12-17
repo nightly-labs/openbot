@@ -571,6 +571,7 @@ const {
   closeChatNotifications,
   clearShownNotifications,
   forwardAgentEvent,
+  notifyAgentMessage,
   withdrawSettledNotifications,
   forwardWorkflowNotice,
   forwardBrowserDisplayState,
@@ -1856,6 +1857,18 @@ if (!hasSingleInstanceLock) {
         }
       };
       service.on("event", onAgentEvent);
+      const stopFollowUps = service.followUps.subscribe((memberId, event, posts) => {
+        if (memberId !== host.channelActor().id) return;
+        forwardAgentEvent(LOCAL_SERVER_ID, event);
+        for (const post of posts)
+          notifyAgentMessage(LOCAL_SERVER_ID, {
+            type: "turn-completed",
+            agentId: post.agentId,
+            threadId: post.threadId,
+            turnId: post.turnId,
+            status: "completed",
+          });
+      });
       let webhookPrincipalId = built.webhookPrincipal();
       built.eventsRuntime.setAccountPrincipal(webhookPrincipalId);
       const refreshWebhookRoutes = (): void => {
@@ -1876,6 +1889,7 @@ if (!hasSingleInstanceLock) {
           built.eventsRuntime.syncRoutes({ all: true });
       };
       teardown.push(0, "event service listeners", () => {
+        stopFollowUps();
         service.off("event", onAgentEvent);
         remoteServers.off("agent", forwardAgentEvent);
         remoteServers.off("changed", forwardServers);

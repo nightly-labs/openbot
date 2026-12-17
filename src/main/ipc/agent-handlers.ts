@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { FEEDBACK_CHECK_CAPABILITY, feedbackChatPath } from "@openbot/contracts/feedback";
+import { isFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import {
   type AgentTaskInput,
   agentVoiceUpdateOf,
@@ -181,6 +182,12 @@ import {
   FEEDBACK_WITHDRAW_ROUTES,
 } from "@openbot/contracts/team-protocol/feedback-withdraw-v1";
 import {
+  FOLLOW_UP_ROUTES,
+  FOLLOW_UPS_CAPABILITY,
+  isFollowUpChange,
+  isFollowUpInclusion,
+} from "@openbot/contracts/team-protocol/follow-ups-v1";
+import {
   decodeCreditsHoldResponse,
   decodeMediaApprovalReadResponse,
   MEDIA_APPROVAL_CHOICE_CAPABILITY,
@@ -271,6 +278,9 @@ import {
   decodeAgentSessionSettingsFromHost,
   decodeAgentSummaries,
   decodeAgentSummary,
+  decodeFollowUpServerStatusFromHost,
+  decodeFollowUpStatusFromHost,
+  decodeFollowUpsFromHost,
   decodeHiddenAgentsFromHost,
   decodeHostAnalyticsFromHost,
   decodeInstalledSkillsFromHost,
@@ -770,6 +780,77 @@ export function agentIpcHandlers({
           );
         },
       }),
+      followUpStatus: scopedHandler(
+        (value) => {
+          if (value !== null && !isFollowUpPreferences(value))
+            throw new Error(sourceText("error.agent.followUpsChange"));
+          return value;
+        },
+        {
+          local: (preferences) => service.followUps.status(host.channelActor().id, preferences),
+          remote: (preferences, serverId) => {
+            if (!remoteServers.supportsCapability(serverId, FOLLOW_UPS_CAPABILITY))
+              throw new Error(sourceText("error.agent.followUpsRead"));
+            return runCauseEffect(
+              remoteServers.request(serverId, FOLLOW_UP_ROUTES.status, decodeFollowUpStatusFromHost, {
+                method: "POST",
+                body: { preferences },
+              }),
+            );
+          },
+        },
+      ),
+      followUpServer: scopedHandler(
+        (value) => {
+          if (value !== null && !isFollowUpInclusion(value)) throw new Error(sourceText("error.agent.followUpsChange"));
+          return value;
+        },
+        {
+          local: (change) => service.followUps.serverStatus(host.channelActor().id, change),
+          remote: (change, serverId) => {
+            if (!remoteServers.supportsCapability(serverId, FOLLOW_UPS_CAPABILITY))
+              throw new Error(sourceText("error.agent.followUpsRead"));
+            return runCauseEffect(
+              remoteServers.request(serverId, FOLLOW_UP_ROUTES.server, decodeFollowUpServerStatusFromHost, {
+                method: "POST",
+                body: { change },
+              }),
+            );
+          },
+        },
+      ),
+      followUps: scopedQueryHandler({
+        local: () => service.followUps.list(host.channelActor().id),
+        remote: (serverId) => {
+          if (!remoteServers.supportsCapability(serverId, FOLLOW_UPS_CAPABILITY))
+            throw new Error(sourceText("error.agent.followUpsRead"));
+          return runCauseEffect(
+            remoteServers.request(serverId, FOLLOW_UP_ROUTES.list, decodeFollowUpsFromHost, {
+              method: "POST",
+              body: {},
+            }),
+          );
+        },
+      }),
+      changeFollowUps: scopedHandler(
+        (value) => {
+          if (!isFollowUpChange(value)) throw new Error(sourceText("error.agent.followUpsChange"));
+          return value;
+        },
+        {
+          local: (change) => service.followUps.change(host.channelActor().id, change),
+          remote: (change, serverId) => {
+            if (!remoteServers.supportsCapability(serverId, FOLLOW_UPS_CAPABILITY))
+              throw new Error(sourceText("error.agent.followUpsChange"));
+            return runCauseEffect(
+              remoteServers.request(serverId, FOLLOW_UP_ROUTES.change, decodeFollowUpsFromHost, {
+                method: "POST",
+                body: change,
+              }),
+            );
+          },
+        },
+      ),
       listAgentNotificationLevels: scopedQueryHandler({
         local: () => remoteServers.cachedNotificationLevels(LOCAL_SERVER_ID),
         remote: (serverId) => runCauseEffect(remoteServers.notificationLevels(serverId)),

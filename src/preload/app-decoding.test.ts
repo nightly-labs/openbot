@@ -33,6 +33,7 @@ import {
   decodeCustomServerCheckoutResult,
   decodeDetectedModelServers,
   decodeDiscoverModelsResult,
+  decodeFollowUpsOpenedEvent,
   decodeHostedServer,
   decodeHostedServerLatency,
   decodeInstalledFonts,
@@ -336,6 +337,28 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
     } satisfies CentralAuthState,
   ],
   [
+    "signed in with personal follow-up settings",
+    decodeCentralAuthState,
+    {
+      status: "signed_in",
+      user: {
+        id: "user-1",
+        email: "user@example.com",
+        name: null,
+        avatarUrl: null,
+        followUpPreferences: {
+          revision: 1,
+          enabled: false,
+          alerts: false,
+          topics: ["waiting"],
+          timezone: "UTC",
+          startHour: 8,
+          endHour: 18,
+        },
+      },
+    } satisfies CentralAuthState,
+  ],
+  [
     "signed in with an analytics answer",
     decodeCentralAuthState,
     {
@@ -462,6 +485,7 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
     decodeWorkflowNotificationOpenedEvent,
     { serverId: "local", workflowId: "workflow-1" } satisfies WorkflowNotificationOpenedEvent,
   ],
+  ["opened follow-ups", decodeFollowUpsOpenedEvent, { serverId: "local" }],
   ["chat windows", decodeChatWindowTargets, [{ serverId: "local", agentId: "agent-1" }]],
   ["detected model servers", decodeDetectedModelServers, [detectedServer]],
   ["custom agents", decodeCustomAgents, [customAgent, { ...customAgent, id: "qwen", resolvedCommand: null }]],
@@ -741,6 +765,7 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
     decodeNotificationOpenedEvent,
     { serverId: "local", agentId: "agent-1", threadId: null, channelId: 7 },
   ],
+  ["opened follow-ups without a server", decodeFollowUpsOpenedEvent, {}],
   ["opened workflow notification without a workflow", decodeWorkflowNotificationOpenedEvent, { serverId: "local" }],
   ["a chat window without an agent", decodeChatWindowTargets, [{ serverId: "local" }]],
   ["chat windows that are not a list", decodeChatWindowTargets, { serverId: "local", agentId: "agent-1" }],
@@ -762,6 +787,29 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
     "an account deletion with a text date",
     decodeAccountDeletionStatus,
     { scheduledAt: "2027-01-07", blockers: { paidPlans: 0, sharedServers: 0 } },
+  ],
+  [
+    "personal follow-up settings with server data",
+    decodeCentralAuthState,
+    {
+      status: "signed_in",
+      user: {
+        id: "user-1",
+        email: "user@example.com",
+        name: null,
+        avatarUrl: null,
+        followUpPreferences: {
+          revision: 1,
+          enabled: true,
+          alerts: false,
+          topics: ["waiting"],
+          timezone: "UTC",
+          startHour: 8,
+          endHour: 18,
+          focus: "server only",
+        },
+      },
+    },
   ],
   [
     "an account analytics answer that is not a yes or a no",

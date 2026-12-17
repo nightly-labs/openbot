@@ -6,6 +6,7 @@ type UseNotificationTaps = (
   open: (target: NotificationTarget) => void,
   onScreen: (target: NotificationTarget) => boolean,
   openWorkflow: (target: WorkflowTarget) => void,
+  openFollowUps: (serverId: string) => void,
 ) => void;
 
 function load(): {

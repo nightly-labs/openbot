@@ -25,6 +25,7 @@ export interface AccountPort {
     | "revokeMobileConnectLink"
     | "updateAvatar"
     | "updateChatColor"
+    | "updateFollowUpPreferences"
     | "updateName"
     | "verifyEmailCode"
   >;
