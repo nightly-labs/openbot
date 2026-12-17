@@ -6,12 +6,6 @@ import { GlassView } from "expo-glass-effect";
 import { type Href, router, Stack, useIsFocused } from "expo-router";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Ellipsis from "lucide-react-native/icons/ellipsis";
-import EllipsisVertical from "lucide-react-native/icons/ellipsis-vertical";
-import Layers3 from "lucide-react-native/icons/layers";
-import MessagesSquare from "lucide-react-native/icons/messages-square";
-import PanelLeft from "lucide-react-native/icons/panel-left";
-import WifiOff from "lucide-react-native/icons/wifi-off";
 import { memo, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   type GestureResponderEvent,
@@ -131,7 +125,6 @@ import {
   type MobileChatOrder,
   type MobileSidebarItem,
   mobileChatOrderSortsSections,
-  mobileChatsOutsideFolders,
   mobileSidebarItems,
   mobileUnreadItems,
   mobileWaitingItems,
@@ -151,6 +144,7 @@ import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { currentText, useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { useLiquidGlass } from "@/shared/lib/use-liquid-glass";
+import { Ellipsis, EllipsisVertical, Layers as Layers3, MessagesSquare, PanelLeft, WifiOff } from "@/shared/ui/icons";
 
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 const ONBOARDING_EXIT = FadeOut.duration(220).easing(EASE_OUT);
@@ -592,7 +586,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     const listedAgents = unpinnedAgents.filter((agent) => !agentIdsOutOfList.has(agent.id));
     const listedChannels = openChannels.filter((channel) => !pinnedChannelIds.includes(channel.id));
     const unread = unreadChatIds;
-    const aside = chatOrder === "unread-group" ? mobileChatsOutsideFolders(layout, unread) : null;
+    const aside = chatOrder === "unread-group" ? unread : null;
     return [
       ...mobileWaitingItems(
         layout,
@@ -896,6 +890,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
             {
               id: "sort",
               title: t("mobile.agent.home.sort.title"),
+              image: "arrow.up.arrow.down",
               subactions: MOBILE_CHAT_ORDERS.map(
                 (order): MenuAction => ({
                   id: `sort:${order}`,
@@ -907,12 +902,17 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
             {
               id: "mark-all-read",
               title: t("mobile.agent.home.markAllRead"),
+              image: "envelope.open",
               attributes: { disabled: !canMarkAllRead },
-            },
+            } satisfies MenuAction,
           ]
         : []),
-      ...(hasHiddenChats ? [{ id: "hidden-chats", title: t("mobile.agent.hidden.title") }] : []),
-      ...(hasDeletedChannels ? [{ id: "deleted-chats", title: t("mobile.app.route.deletedChannels") }] : []),
+      ...(hasHiddenChats
+        ? [{ id: "hidden-chats", title: t("mobile.agent.hidden.title"), image: "eye.slash" } satisfies MenuAction]
+        : []),
+      ...(hasDeletedChannels
+        ? [{ id: "deleted-chats", title: t("mobile.app.route.deletedChannels"), image: "trash" } satisfies MenuAction]
+        : []),
     ];
     return [
       {
@@ -920,9 +920,19 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
         title: "",
         displayInline: true,
         subactions: [
-          { id: "add-agent", title: t("mobile.agent.home.addAgent") },
-          ...(sidebar?.layout ? [{ id: "add-section", title: t("mobile.agent.sectionForm.newTitle") }] : []),
-          ...(channels.supported ? [{ id: "add-channel", title: t("mobile.agent.home.newChannel") }] : []),
+          { id: "add-agent", title: t("mobile.agent.home.addAgent"), image: "plus.circle" } satisfies MenuAction,
+          ...(sidebar?.layout
+            ? [
+                {
+                  id: "add-section",
+                  title: t("mobile.agent.sectionForm.newTitle"),
+                  image: "folder.badge.plus",
+                } satisfies MenuAction,
+              ]
+            : []),
+          ...(channels.supported
+            ? [{ id: "add-channel", title: t("mobile.agent.home.newChannel"), image: "number" } satisfies MenuAction]
+            : []),
         ],
       },
       ...(chatActions.length > 0 ? [{ id: "chats", title: "", displayInline: true, subactions: chatActions }] : []),

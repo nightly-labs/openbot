@@ -1,13 +1,13 @@
 # Host D1
 
-Status: production selects the mode `compare` with the member `host-d1-compare` of
-`TRUTH_ADD_BACK_CUTS` (see [Mode](#mode)). The cron keeps the capture on the main D1 on, finishes
-the backfill of `openbot-hosts`, copies the captured changes to it and compares sampled reads (see
-[Compare](#compare)). No request reads `HOST_DB` in production.
+Status: production selects the mode `read` with the member `host-d1-read` of
+`TRUTH_ADD_BACK_CUTS` (see [Mode](#mode)). The cron keeps the capture on the main D1 on, copies the
+captured changes to `openbot-hosts` and compares sampled reads (see [Compare](#compare)). The
+display reads that can be 3 minutes old go to `HOST_DB` while the copy is synced (see [Read](#read)).
 `env.test` and `env.preview` set `HOST_D1_MODE` to `off`. Each request has a D1 session for
 `HOST_DB` with its own bookmark (see [Bookmarks for each database](#bookmarks-for-each-database)).
 The mode `read` (member `host-d1-read`) sends only the display reads that can be 3 minutes old to
-this session, while the copy is synced (see [Read](#read)). Production does not use `read` yet. The main D1 (`openbot-auth`,
+this session, while the copy is synced (see [Read](#read)). The main D1 (`openbot-auth`,
 binding `DB`) stays the only source of truth for the host tables.
 
 The account service will move the host, membership, session, chat route and hosted server tables
@@ -300,7 +300,8 @@ The value `on` turns on all cuts but selects no host mode, so `on` cannot start 
 `HOST_D1_MODE` stays the first choice, so the test and preview Workers stay `off`, and a later step
 can use `HOST_D1_MODE` in production when a text binding is free.
 
-Rollback: set `host-d1-shadow` in place of `host-d1-compare` and deploy. The capture stays on, so the
+Rollback: set `host-d1-compare` in place of `host-d1-read` and deploy. Then no request reads
+`HOST_DB`, and the compare continues. To stop the compare, set `host-d1-shadow` and deploy. The capture stays on, so the
 copy keeps its epoch and no backfill starts again. To stop the copy, remove the `host-d1-*` member
 and deploy. The next cron run turns the capture off and clears the outbox. `HOST_DB` keeps its copy.
 The next `shadow` starts a new epoch, wipes the copy and backfills again.
@@ -354,7 +355,7 @@ tables, it tries again in the next run, up to 5 times, then counts `unsettled`. 
 The Durable Objects and the cron get the D1 binding directly, so their reads are not compared. In
 modes `off` and `shadow`, `hostD1Main` gives `bindings.DB` back with no change.
 
-Production sets `host-d1-compare` in place of `host-d1-shadow`. The switch keeps the epoch, because
+The switch from `host-d1-shadow` to `host-d1-compare` keeps the epoch, because
 the capture is on (`D1SplitCopy` increments the epoch only when it turns the capture on). Compare
 starts when the backfill is done. Until then, the queue holds up to 500 sampled reads.
 
@@ -394,7 +395,7 @@ Reads that stay on `hostD1` (the main D1), with the reason:
 | --- | --- |
 | `request-auth.ts` (the account sessions, the mobile links and tickets, the devices list) | Sign-in, session and device checks. A new link or session must work at once, and a revoke must act at once. |
 | `remote-control-plane.ts`: session start, session tickets, resume claims, `sessionOpen`, host tickets, `findSignedInSession` (`SIGNED_IN_SESSION_SQL`) | Access decisions. A new host or session must pass its first check, and a removed member must be refused at once. |
-| `remote-control-plane.ts`: `hostCopyRows`, `#hostCopies`, `hostListingRows`, `#hostListings`, `memberHostRows` | They fill and repair the host state object and the list copy, which keep the rows. An old row would stay in the copy. |
+| `remote-control-plane.ts`: `hostCopyRows`, `#hostCopies`, `memberHostRows` | They fill and repair the host state object and the list copy, which keep the rows. An old row would stay in the copy. |
 | `remote-control-plane.ts`: `listHosts`, `listHostsWithTransfers`, `listMembers`, owner transfers | The host and member lists show a write of the same user (a new host, an invite, a removal, a transfer) at once. A 3-minute lag makes read-after-write worse. |
 | `billing-entitlement.ts`, `hosted-billing.ts`, `billing-service.ts` | Plan, storage and member limit decisions, and the billing state after a checkout. |
 | `credit-codes.ts`, `credit-service.ts`, `credit-spending.ts`, the credit media and Google apps credit services | Spend and redeem decisions. |
@@ -520,6 +521,21 @@ functions, so they send the host header from this release.
 `withD1ReplicaReads` in Durable Objects, and the host list copy (`host-list-copy.ts`) use only the
 main bookmark. A later step adds the host bookmark to them when they read `HOST_DB`.
 
+### Host state copy
+
+The host state copy (`HostState`, `host-state-object.ts`) keeps the main D1 bookmark in `v1:bookmark`
+and the `HOST_DB` bookmark in `v1:host-bookmark`. `hostCopyRows` (`remote-control-plane.ts`) reads the
+host rows with the `HOST_DB` bookmark and the account rows (`auth_sessions`, server payments) with the
+main bookmark, and gives each bookmark back for its own database.
+
+- Without `hostTruthDatabase`, both databases are the main D1. The copy keeps one bookmark in
+  `v1:bookmark`, the newest of all 4 reads, as before. The SQL does not change.
+- With `hostTruthDatabase`, the copy reads a replica only when it has both bookmarks. A copy from
+  before this change has only `v1:bookmark`, so its first read is on the primary of each database.
+
+`bun run test:host-d1-write-host-reads` checks in `write` mode that the main D1 session gets only
+main bookmarks and the `HOST_DB` session gets only `HOST_DB` bookmarks.
+
 ### Test
 
 `bun run test:host-d1-bookmarks` (`apps/auth-api/scripts/host-d1-bookmarks-e2e.ts`) runs the real
@@ -590,12 +606,12 @@ These statements read one database now. The host part reads `dependencies.hosts`
 | `d1-auth-repository.ts` | `redeemMobileConnectLink` | `mobile_connect_links`, `remote_hosts` | `auth_sessions` | The link and its host on the host database, then the desktop account session on the main D1. |
 | `d1-auth-repository.ts` | `listMobileAuthDevices` | `remote_memberships`, `remote_hosts` | `auth_sessions`, `mobile_auth_sessions` | With a host, the host check first. No row gives no devices. Then the devices read without the `EXISTS`. |
 | `d1-auth-repository.ts` | `listAccountSessions` | `hosted_servers` | `auth_sessions`, `mobile_auth_sessions` | Two reads in parallel, joined on `auth_session_id`. |
-| `remote-control-plane.ts` | `listHosts`, `listHostsWithTransfers`, `hostCopyRows`, `#hostListings`, `memberHostRows` | `remote_hosts`, `remote_memberships`, `hosted_servers`, `remote_owner_transfers`, server member limits | `licenses`, `billing_subscriptions` | The host read gives the key handovers, the member limit and the payer columns (`serverPayersColumnsSql`). Then one `SERVER_PAYMENTS_SQL` read gives the open licenses of the owners and the entitled subscriptions of the servers. `withHostListings` builds `owner_licenses` and `server_entitlements` in code, with the same JSON shape as before. No read when there are no hosts. |
+| `remote-control-plane.ts` | `listHosts`, `listHostsWithTransfers`, `memberHostRows` | `remote_hosts`, `remote_memberships`, `hosted_servers`, `remote_owner_transfers`, server member limits | `licenses`, `billing_subscriptions` | The host read gives the key handovers, the member limit and the payer columns (`serverPayersColumnsSql`). Then one `SERVER_PAYMENTS_SQL` read gives the open licenses of the owners and the entitled subscriptions of the servers. `withHostListings` builds `owner_licenses` and `server_entitlements` in code, with the same JSON shape as before. No read when there are no hosts. |
 | `remote-control-plane.ts` | `incomingOwnerTransfers`, `acceptOwnerTransfer`, `#ownerTransfer`, the transfers of `listHostsWithTransfers` | `remote_owner_transfers`, `remote_hosts` | `users` | The transfer read has no sender columns. `ownerTransferRows` reads the senders in one `users` read and drops a transfer whose sender is gone. No read when there are no transfers. |
 | `remote-control-plane.ts` | `listMembers` | `remote_memberships` | `users` | The memberships, then one `users` read. A membership whose user is gone is dropped, as the inner join did. |
 | `billing-entitlement.ts` | `getServerEntitlement` | `remote_hosts`, `hosted_servers`, `remote_owner_transfers`, server member limits | `licenses`, `billing_subscriptions` | The payers read and the payments read run in parallel. `serverEntitlementRows` keeps a subscription when the host exists and the payer is the owner or an accepted transfer sender, or when the payer is the hosted owner. |
 | `billing-entitlement.ts` | `accountHasServerPlan`, `ownerLicenseForHost` | `hosted_servers`, `remote_hosts` | `billing_subscriptions`, `licenses` | `accountHasServerPlan`: two reads in parallel. `ownerLicenseForHost`: the host owner, then the owner licenses. |
-| `credit-spending.ts` | `spenderAllowed` | `remote_memberships`, `remote_hosts` | `users` | The host check and the account check run in parallel. A server wallet makes only the host check. |
+| `credit-spending.ts` | `spendAccess` | `remote_memberships`, `remote_hosts` | `users` | The host check and the account check run in parallel. The host check also decides if a server can use the owner's paid credits. A server wallet makes only the host check. |
 | `credit-codes.ts`, `credit-service.ts` | `redeemCreditCode`, `#fulfil` | `remote_memberships` | `users` | The account read and the membership read run in parallel. No membership read without a server. |
 | `license-service.ts` | `getState` (`licenseUserRows`, `licenseCoverageRows`) | `remote_memberships`, `remote_hosts` | `users`, `licenses` | The members (or the owners), then one `users` read with `json_each`. Users that are gone are dropped. No coverage read when the user is a member of no other owner's server. |
 | `server-usage.ts` | `recordServerUsage` | `remote_hosts` | `users` | The host read and the owner read run in parallel. No usage is recorded when one row is missing or analytics is off. |
@@ -609,10 +625,10 @@ These statements read one database now. The host part reads `dependencies.hosts`
 | `hosted-server-service.ts` | `reportActivity` (the read when the lifecycle write changes nothing) | `hosted_servers` | `auth_sessions` | The account session read by token hash, then the server read by `auth_session_id`. |
 | `hosted-site-server.ts`, `billing-entitlement.ts` | `resolveHostedSiteBucket`, `adoptUnlinkedHostedSites` (`entitledServerIds`, which replaces `serverPlanEntitledSql`) | `remote_hosts`, `hosted_servers`, `remote_owner_transfers` | `billing_subscriptions` (main), `server_site_limits`, `hosted_sites` (Apps D1) | Each environment now uses the path that production uses with Apps D1 on: the custom limit on Apps D1, then the server check on the host database. The entitled subscriptions of the user's servers on the main D1, then the accepted transfers on the host database only for a subscription that another user pays. The adopt reads the host first, then writes Apps D1. |
 
-`hostCopyRows` keeps one bookmark for its reads. Its listings (`hostListingRows`) read the hosts in
-one session and the payments in a second session, and keep the newer bookmark of the two. This is
-correct while `hostD1` gives `DB`, which is so in each mode up to `read`. The mode `write` must keep
-one bookmark for each database there, because a main D1 bookmark means nothing to `HOST_DB`.
+`hostCopyRows` keeps one bookmark for its reads. Before 2026-12-15, its listings (`hostListingRows`)
+read the hosts in one session and the payments in a second session, and kept the newer bookmark of
+the two. The host list now reads D1, so the listings are removed. One bookmark is correct while
+`hostD1` gives `DB`, which is so in each mode up to `read`. The mode `write` must keep one bookmark for each database there, because a main D1 bookmark means nothing to `HOST_DB`.
 
 `sessionsSignedIn` takes the session rows and a main D1 handle. A row with no account session hash
 is signed in. For the other rows, it reads all hashes in one `auth_sessions` statement on that
@@ -642,7 +658,6 @@ counts when the host reads are on `HOST_DB`, which needs the mode `write`.
 | Mobile link redeem, mobile ticket redeem with a host | 1 | 2 | 1 + 1 |
 | Host list (`listHosts`, `listHostsWithTransfers`) with servers | 1 | 2, + 1 with a pending incoming transfer | 1-2 + 1 |
 | Host list of an account with no server | 1 | 1, + 1 with a pending incoming transfer | 0-1 + 1 |
-| Host list copy listings (`hostCopyRows`, `#hostListings`) | 1 | 2 | 1 + 1 |
 | `getServerEntitlement` (member limits, registration) | 1 | 2, in parallel | 1 + 1 |
 | Credit spend from a user wallet (`spenderAllowed`) | 1 | 2, in parallel | 1 + 1 |
 | Credit spend from a server wallet | 1 | 1 | 0 + 1 |
@@ -675,20 +690,22 @@ mode. The scan blocks a `write` mode while one remains without a `write` mode pa
 #### Ordered writes in `write` mode
 
 The ordered path runs only when the host truth is on `HOST_DB`. The `hostTruth` option of
-`D1AuthRepository` and of `CompanySignInService` gives that database. No code sets this option yet,
-because `write` is not a valid mode (it runs as `off`). The `write` step sets it. Without the option,
-each function runs its current batch on the main D1, so production does not change. With the option,
+`D1AuthRepository` and of `CompanySignInService` gives that database. The write gate (see
+[Write gate](#write-gate)) sets this option in `request-auth.ts` and in the account deletion cron.
+No configuration sets the gate, so the option is not set in production. Without the option, each
+function runs its current batch on the main D1, so production does not change. With the option,
 these statements use `hostTruth`:
 
 - The statements of the functions below.
-- The SCIM active change (`scimSetActive`) and the inactive check of the company sign-in.
+- Each statement of `CompanySignInService` on a host table. See
+  [Company sign-in in `write` mode](#company-sign-in-in-write-mode).
 - Every host read through `#hosts` in the two classes: `#bindingHost`, the link read of
   `redeemMobileConnectLink`, `listMobileAuthDevices`, `listAccountSessions`, `scimUser` and the
   domain read of the company sign-in.
 - The link writes of `revokeMobileConnectLink`, `closeAccount` and `redeemMobileConnectLink`. See
   [Mobile link writes in `write` mode](#mobile-link-writes-in-write-mode).
 
-The other host writes of these two classes still use the main D1; the `write` step moves them.
+The other host writes of `D1AuthRepository` still use the main D1; the `write` step moves them.
 
 - `redeemMobileAuthTicket`: read the host from `HOST_DB`, check the device key and the owner, then
   write the session, the mobile session and the ticket use in one batch on the main D1. There is no
@@ -716,6 +733,94 @@ one main D1. A trigger on the local `HOST_DB` makes the second write fail. It ch
   company user with the same user and no second user.
 
 It writes `.openbot-build/host-d1-ordered-writes/report.json`.
+
+#### Company sign-in in `write` mode
+
+The `openbot-hosts` migrations (`apps/auth-api/migrations-hosts/0001_host_tables.sql`) create
+`company_sign_in_connections`, `company_sign_in_domains`, `company_sign_in_users`,
+`remote_memberships` and `remote_hosts`. With the `hostTruth` option, `CompanySignInService` sends
+each statement on these tables to the `HOST_DB` primary (`#hosts`, which is
+`primaryD1(hostTruth)`):
+
+- The connection and domain reads: `usesCompanySignIn`, `startSignIn`, `scimConnection`, the
+  connection read of `settings` and the connection check of the sign-in finish.
+- The reads that decide a write: the owner read of `remote_hosts` (`#requireOwner`), the domain
+  read of `#requireFreeDomains`, the inactive check of the sign-in finish and the
+  `remote_memberships` read of the SCIM user change.
+- The connection writes: `setEnabled`, `remove`, `createScimToken` and `revokeScimToken`.
+- The connection test (`#saveTestedConnection`): the connection upsert, the domain delete and the
+  domain inserts. These statements are all on host tables, so they stay one batch, on `HOST_DB`.
+  When the batch fails, no row changes, and the owner tests the connection again.
+- The `company_sign_in_users` writes of `scimCreate` and `scimSetActive`.
+
+The service uses no replica session on either database, so it gives no bookmark to a
+`withSession` call. These tables are not on `HOST_DB` and stay on the main D1: `users`,
+`auth_sessions`, `company_sign_in_flows`, `company_sign_in_codes`, `company_sign_in_identities`,
+`email_login_challenges` and the session directory rows.
+
+Without the option, `#hosts` is the same `DB` object as before, and each function sends the same
+SQL in the same order to the main D1.
+
+Order of each split, with the option:
+
+- Sign-in finish (the join path): read the connection and the domain on `HOST_DB`, then write the
+  identity and the user on the main D1, then read the inactive company user on `HOST_DB`. Then
+  `joinByCompanySignIn` reads and writes the membership on the `HOST_DB` primary (see
+  [RemoteControlPlane in `write` mode](#remotecontrolplane-in-write-mode)), and the service writes
+  the exchange code on the main D1. Then the service reads the inactive company user on the
+  `HOST_DB` primary again. When the user is now inactive, the service marks the code redeemed and
+  gives no code. When the join fails, the service gives no code. The user and the identity stay,
+  and the next sign-in finds them.
+- SCIM deactivate (`scimSetActive` with `active` false): consume the sign-in challenges, then revoke
+  the sessions, the exchange codes and the email challenges in one batch on the main D1. Then read
+  the active membership on `HOST_DB` and revoke it through `changeMembership` (one batch on
+  `HOST_DB`). Then flush the session revocations. Then write the inactive company user on `HOST_DB`.
+  Then revoke the sessions and the exchange codes on the main D1 again, and flush again. A company
+  sign-in can read the company user as active before the inactive write and make a code or a
+  session after the first revoke. The second revoke stops a code or a session that it makes before
+  the second revoke. A code that it makes after the second revoke is also after the inactive write,
+  so the second inactive read of the sign-in finish sees the inactive user and refuses the code.
+  Thus a SCIM deactivate that succeeds leaves no live session. When the inactive write fails, the sessions and the membership are revoked, the
+  company user stays active on `HOST_DB`, and the SCIM call fails. The SCIM user read then shows the
+  user as active, so the next SCIM change from the provider calls `scimSetActive` again
+  (`company-sign-in-scim.ts` compares the request with the `HOST_DB` value). Each step can run
+  again, and the retry writes the inactive company user. Until the retry, a company sign-in of this
+  user can finish, because the inactive check reads `HOST_DB`; the retry revokes that session too.
+  Without the option, the order does not change: the inactive company user first, then the revoke.
+  The inactive write is last in `write` mode because a SCIM retry does not call `scimSetActive`
+  when the `HOST_DB` value already shows the change: an inactive company user with live sessions
+  would then stay so.
+- SCIM activate (`scimSetActive` with `active` true): write the active company user on `HOST_DB`,
+  then join through `joinByCompanySignIn`. This is the same order as without the option. When the
+  join fails, the company user is active and the membership does not change, as without the
+  option.
+- `scimCreate`: see [Ordered writes in `write` mode](#ordered-writes-in-write-mode).
+
+`bun run test:host-d1-write-company-sign-in`
+(`apps/auth-api/scripts/host-d1-write-company-sign-in-e2e.ts`) runs the service with a fake OIDC
+provider (an injected `fetch` that signs the ID token) and a real `RemoteControlPlane`, on a local
+main D1 and a local `HOST_DB`. It runs the connection test, the settings, the enable, the SCIM
+token, the sign-in with the join and the code exchange, `scimCreate`, the SCIM deactivate, a
+refused sign-in, the SCIM activate, the token revoke, the disable and the remove. Without the
+option, the host rows are on the main D1; the test sees no statement on `HOST_DB` and compares the
+main SQL of each flow with `host-d1-write-company-sign-in.unset.json`. `--write-baseline` writes
+that file again. With the option, the host rows are only on `HOST_DB`, and the test checks that:
+
+- Each flow gives the same result and the same host rows as without the option.
+- The main D1 gets no statement on a host table, and each company sign-in and owner statement runs
+  on the `HOST_DB` primary.
+- The SCIM deactivate revokes on the main D1 before it writes the inactive company user on
+  `HOST_DB`.
+- A session that a sign-in makes before the inactive write is revoked by the same SCIM deactivate.
+- A sign-in that writes its code after the inactive write and the revoke fails with
+  `company_account_disabled`. Its code is redeemed, and the exchange gives no session.
+- A failed inactive write leaves the sessions revoked and the company user active. The SCIM read
+  shows the user as active, and a retry writes the inactive company user.
+- A failed company user write of `scimCreate` keeps the user without a company user, and a retry
+  completes it with no second user.
+- A failed connection test batch on `HOST_DB` changes no connection or domain row.
+
+It writes `.openbot-build/host-d1-write-company-sign-in/report.json`.
 
 #### Mobile link writes in `write` mode
 
@@ -798,7 +903,10 @@ It writes `.openbot-build/host-d1-mobile-revoke-order/report.json`.
 The `hostTruth` option of `HostedServerService` and `BillingService`, and the `hostTruthDatabase`
 option of `RemoteControlPlane`, gate these writes, as in
 [Ordered writes in `write` mode](#ordered-writes-in-write-mode). The name `hostTruth` of
-`RemoteControlPlane` is already the host truth store. No code sets these options yet. Without them,
+`RemoteControlPlane` is already the host truth store. The write gate sets the `hostTruth` option of
+`HostedServerService` and `BillingService` (`createHostedBilling`). The constructor of
+`RemoteControlPlane` sets `hostTruthDatabase` from the same gate when the caller does not give it
+(see [RemoteControlPlane in `write` mode](#remotecontrolplane-in-write-mode)). Without the options,
 each statement is the same SQL as before on the main D1, so production does not change. With them,
 each function reads the main row first (`auth_sessions` or `billing_subscriptions`), then writes the
 host row on `HOST_DB` with the read values as parameters. Each host-only guard (state, lifecycle
@@ -816,9 +924,8 @@ With `hostTruthDatabase`, the `remote_hosts` read of `RemoteControlPlane` (`#hos
 `authenticateHost` and other calls use) also runs on `HOST_DB`. Without the option, `hosts` is
 `hostD1(bindings)`, the same object as the main D1. When only `hostTruthDatabase` is set, `hosts`
 is `hostTruthDatabase`. The host reads of `RemoteControlPlane` that decide a write in `write` mode
-also use `HOST_DB`, see [Blockers for `write` mode](#blockers-for-write-mode). The other host
-statements of `BillingService` and `RemoteControlPlane` still use the main D1; the `write` step
-moves them.
+also use `HOST_DB`, see [Blockers for `write` mode](#blockers-for-write-mode) and
+[RemoteControlPlane in `write` mode](#remotecontrolplane-in-write-mode).
 
 Write-mode blockers outside these paths:
 
@@ -1069,15 +1176,114 @@ keeps the sites with the old owner in two cases: two transfers that wait togethe
 C), and a transfer that a `deleteHost` without `retainIdentity` follows. With the current-owner
 rule, a repeated old change does nothing, and the sites go to the owner that the truth has.
 
-Without the argument, the consumer runs as before. The cron (`worker-handler.ts`) does not pass it.
-The `write` step must pass `HOST_DB` to `applyAppsHostChanges` in the cron, in the same change that
-gives `HOST_DB` to `RemoteControlPlane`.
+Without the argument, the consumer runs as before. The cron (`worker-handler.ts`) passes the result
+of the write gate (see [Write gate](#write-gate)). The gate is off in each environment, so the cron
+passes no argument.
 
 `pruneDeliveredHostAuthEvents(hostDatabase, now)` (`auth-data-retention.ts`) deletes the delivered
 rows of `host_auth_events` at the same age as `remote_auth_events`
 (`REMOTE_AUTH_EVENT_RETENTION_MS`, 24 hours, delivered rows only). It uses the index
-`host_auth_events_pending`. No code calls it yet. The `write` step must call it with `HOST_DB` in
-the cron, next to `pruneExpiredAuthData`.
+`host_auth_events_pending`. The hourly retention cron (minute 35) calls it with `HOST_DB` after
+`pruneExpiredAuthData`, only when the write gate gives `HOST_DB` (see [Write gate](#write-gate)).
+
+##### Write gate
+
+`hostD1WriteTruth(bindings)` (`host-d1.ts`) gives `HOST_DB` when `TRUTH_ADD_BACK_CUTS` has the
+member `host-d1-write`, `HOST_D1_MODE` is not set or empty, and `HOST_DB` is bound. Else it gives
+`null`. The member does not change `hostD1Mode`. No `wrangler.jsonc` and no `.env` file sets it.
+
+`hostD1Rows(bindings)` gives `hostD1WriteTruth(bindings) ?? hostD1(bindings)`. With the gate off,
+it gives the same `DB` object as `hostD1`, so each call site sends the same SQL to the same database.
+
+These sites read the gate:
+
+- The `*/1` cron passes it to `applyAppsHostChanges`.
+- The retention cron at minute 35 runs `pruneDeliveredHostAuthEvents` on it, after
+  `pruneExpiredAuthData`. The main prune of `remote_auth_events` still runs: in `write` mode, the
+  functions that this step does not move still write `remote_auth_events`, and old rows from before
+  the switch stay there. The host prune adds its count to `remoteAuthEvents` of the retention log.
+  A host prune failure writes a warning and does not stop the main retention result.
+- The five-minute cron runs `pruneExpiredRemoteSessions` on it, after the main prune of
+  `remote_sessions`. The retention run at minute 35 does the same after `pruneExpiredAuthData`, and
+  adds the host count to `remoteSessions` of the retention log. The host prune uses the same
+  statements as the main prune: a `DELETE` of the rows that the `expires_at` or `ended_at` index
+  finds, with `LIMIT` and a bounded number of chunks, on the `HOST_DB` primary. The main prune still
+  runs, because old main rows from before the switch stay there. A host prune failure writes a
+  warning and does not stop the main result.
+- The Signal cron passes it as the host outbox to `deliverDueRemoteAuthEvents`. Each request flush
+  (`request-auth.ts`: the auth service, the company sign-in, hosted billing, `SlackAppService` and
+  `DiscordAppService`) passes it as the host outbox to `deliverPendingRemoteAuthEvents`.
+- `request-auth.ts` gives it as `hostTruth` to `D1AuthRepository` (also the one of the contact
+  message route), `CompanySignInService`, `SlackAppService` and `DiscordAppService`, and gives
+  `hostD1Rows` as the host database of account deletion, the hosted site scope, the hosted site
+  service, the unlinked site adoption, `CreditMediaService` and `GoogleAppsCreditService`.
+- `AccountLive` (`account-live-object.ts`) gives it as `hostTruth` to its `D1AuthRepository`.
+- The five-minute cron gives `hostD1Rows` as the `hosts` database of the credit hold sweep
+  (`CreditMediaService`) and of the credit grant sweep (`CreditGrants`).
+- `createHostedBilling` (`hosted-billing.ts`) gives it as `hostTruth` to `BillingService` and
+  `HostedServerService`, and gives `hostD1Rows` as the `hosts` database of `BillingService`.
+- The five-minute cron gives `hostD1Rows` to the hosted site cleanup and to the hosted pool read.
+  The account deletion tick gives `hostD1Rows` as its host database and the gate as `hostTruth` of
+  its `D1AuthRepository`.
+- `accountDeletionRemote` reads the memberships of the deleted user from the host database of the
+  deletion, not from the main D1. With the gate off, both are the same `DB` object.
+
+A read that decides a write uses the `HOST_DB` primary: `HOST_DB` is not a D1 session in these
+services, and the bookmarks of the main D1 stay on the main D1. `HostedServerService` keeps its
+own session targets and list cache on its `hosts` database (see
+[Main guard writes in `write` mode](#main-guard-writes-in-write-mode)).
+
+- Each construction of `RemoteControlPlane` (`request-auth.ts`, the hosted server tick and the
+  account deletion in `worker-handler.ts`, and `account-live-object.ts`) gives no
+  `hostTruthDatabase`, so the constructor sets it from the gate. A caller that gives the option,
+  `null` included, keeps its value. Thus the control plane, `applyAppsHostChanges` and the other
+  wired services use the same host database.
+- `HostState` and `HostCopySink` give it as `hostTruth` to the truth copy, and the host truth sync
+  (`host-truth.ts`) reads the host snapshots from it. These objects run in the same Worker
+  configuration and get the same bindings. See
+  [RemoteControlPlane in `write` mode](#remotecontrolplane-in-write-mode).
+
+The credit services read the server owner (`remote_hosts`) on their `hosts` database:
+`#serverOwner` and `#displayServerOwner` of `CreditMediaService`, `#withAccounts` of
+`CreditSpending` and `#withAccount` of `CreditGrants`. `CreditMediaService` gives its `hosts` to
+`CreditSpending` and `CreditGrants`. No statement joins `remote_hosts` with a main or billing
+table. In `write` mode, `hosts` is the `HOST_DB` binding, so the owner read of `#serverOwner` (the
+owner welcome hold) and of `#displayServerOwner` (the owner welcome grant of the balance read) runs
+on the `HOST_DB` primary: `#displayServerOwner` uses the replica read of `TOKEN_OWNER_READS` only
+when `hosts` is the main D1. The owner reads of `#withAccounts` and `#withAccount` give only the
+account of an analytics event.
+
+`SlackAppService` and `DiscordAppService` read the owner check of `authorizeUrl` on the database of
+their route writes. In `write` mode it is the `HOST_DB` primary, the same database as the route
+write of `complete`. Without the gate, both are the main D1.
+
+The blockers in [Blockers for `write` mode](#blockers-for-write-mode) that are still open stop
+`write` mode, so the gate alone is not `write` mode.
+
+`bun run test:host-d1-write-outer-wiring` (`apps/auth-api/scripts/host-d1-write-outer-wiring-e2e.ts`)
+runs the Worker routes and crons of the wired sites with a local main D1 and a local `HOST_DB`:
+the account deletion status, the hosted site scope, adoption and list, Google apps credits, the
+SCIM user change, the hosted server list, the billing state, logout, the five-minute cron, the
+Signal cron, the credit media balance of a server wallet, the Slack and Discord `authorizeUrl` for
+the owner and for a member, a five-minute cron with an abandoned server credit hold, an expired
+server credit grant and an expired remote session, and the retention cron with an expired remote
+session. With the gate off, each flow sends the same SQL, in the same order, to the same database as
+the code before this step. The baseline is
+`apps/auth-api/scripts/host-d1-write-outer-wiring.unset.json`; `--write-baseline` writes it again.
+With the gate on, each host row statement runs on the `HOST_DB` primary and not on the main D1,
+the flows give the same results as with the gate off, and the Signal cron sends the host outbox
+event. The only host table statements on the main D1 are the main prunes of `remote_sessions`.
+Both crons delete the expired remote session on the `HOST_DB` primary with a bounded `LIMIT`, and
+the credit sweeps read the server owner on the `HOST_DB` primary. The report is `.openbot-build/host-d1-write-outer-wiring/report.json`.
+
+`bun run test:host-d1-auth-event-outbox` runs the two crons with the local D1 adapter. With the gate
+off (no `HOST_DB`; `HOST_DB` with no host member; `HOST_DB` with the production
+`TRUTH_ADD_BACK_CUTS`; `host-d1-write` with `HOST_D1_MODE` `off`; `host-d1-write` with no `HOST_DB`),
+the cron sends the same SQL, in the same order, to the same database as the code before this step.
+The baseline is `apps/auth-api/scripts/host-d1-write-cron.unset.json`; `--write-baseline` writes it
+again. With the gate on, the apps change reads `remote_hosts` on the `HOST_DB` primary and not on
+the main D1, the hourly retention deletes the old delivered `host_auth_events` rows on `HOST_DB`,
+the five-minute tick does not, and the main prune still deletes old delivered `remote_auth_events`.
 
 ##### Drains
 
@@ -1086,7 +1292,9 @@ retry delay and delivered marker. The request flush drains both outboxes. The fu
 `deliverPendingRemoteAuthEvents` and `deliverDueRemoteAuthEvents` take the host outbox as an
 optional argument. With it, they drain the main outbox and, at the same time, move the apps changes
 and drain the host outbox. `authEventsAfter` reads a page from each outbox and merges them in
-`(attempted_at, event_id)` order, so the Signal catch-up sees the events of both.
+`(attempted_at, event_id)` order, so the Signal catch-up sees the events of both. The Signal cron and
+each request flush in `request-auth.ts`, the flush of `SlackAppService` and `DiscordAppService`
+included, pass `HOST_DB` as the host outbox when the write gate is on (see [Write gate](#write-gate)).
 
 ##### Switch
 
@@ -1183,8 +1391,7 @@ These read-only reads of `RemoteControlPlane` read `HOST_DB` in `write` mode:
 - The invite list of `listInvites`.
 - The pending transfer read of `pendingOwnerTransfer`. The sender read on `users` stays on the
   main D1.
-- The copied server list (`#copiedHostList`) of `listHosts` when the host state is in `read` mode.
-  `listHosts`, `listHostsWithTransfers` and `listMembers` already read their host rows from
+- `listHosts`, `listHostsWithTransfers` and `listMembers` already read their host rows from
   `HOST_DB`.
 - The route lookup of `routeHost`: first a `HOST_DB` replica, then the `HOST_DB` primary when the
   replica has no row. The route cache stays as before.
@@ -1193,6 +1400,12 @@ These read-only reads of `RemoteControlPlane` read `HOST_DB` in `write` mode:
 - The Slack, Discord, Telegram and webhook route reads of `issueIngressTickets`. With
   `TRUTH_ADD_BACK_CUTS=ingress` and only webhook and Telegram routes, they read the client replica
   session of `HOST_DB` when the request has one.
+- The invite read of `emailableInvite`.
+- The `remote_hosts` read of `validateResumeClaimsBatch`. Its session read already used `HOST_DB`.
+- The membership read of `issueWatchTicket`.
+- The Slack route reads of `issueSlackRoute` and `validateSlackRoute`.
+- The webhook route reads of `issueWebhookRoute` and `validateWebhookRoute`.
+- The chat read of `validateTelegramRoute`.
 
 Each read changes only its database from `dependencies.database` to `dependencies.hosts`. Without
 the option, `dependencies.hosts` is the main D1, so each statement is the same SQL on the same
@@ -1200,46 +1413,81 @@ database with the same read kind. In `write` mode, a read that uses the request 
 `HOST_DB` request session, which can be a `HOST_DB` replica in a `GET` request. These reads decide
 no write. No read joins a host table with a main-only table.
 
+Before 2026-12-15, `licenseChanged` read the owner hosts to invalidate their host state. No copy
+that a reader uses has license or plan data now, so `licenseChanged` and `planChanged` invalidate
+no host state, and this read is gone.
+
+These reads read only host tables and have their own replica and primary steps. In `write` mode
+they read `HOST_DB`:
+
+- The `remote_hosts` read of `signalHostsHomedElsewhere`: first a `HOST_DB` replica, then the
+  `HOST_DB` primary for each host that the replica finds. The primary step confirms each result,
+  and the function writes nothing.
+- The `remote_hosts` read of `ingressHome`: first a `HOST_DB` replica, then the `HOST_DB` primary
+  when the replica has no row. The result only fills the route cache, as `routeHost` does.
+- `SESSION_HOST_CANDIDATES_SQL` of `#sessionHostsFor` (`remote_sessions` and `remote_memberships`):
+  first a `HOST_DB` replica, then the `HOST_DB` primary for the sessions that the replica does not
+  find. The result only selects the host state objects to ask, and their answer decides if the
+  session is valid.
+- The credentials read of `#truthHosts` (`HOST_COPY_CREDENTIALS_SQL`): a `HOST_DB` replica, as the
+  main D1 replica before. The host truth gives the owner, the epoch, the token hash, the device key
+  and the Signal home, and these values replace the values of the row.
+- The `remote_sessions` read of `#sessionHost` decides a write: `#endObjectSession` ends the session
+  on that host, invalidates the host state and sends the auth events. So in `write` mode it reads
+  only the `HOST_DB` primary and opens no `HOST_DB` replica session.
+
+Without the option, each read uses the main D1 with the same SQL, the same order and the same
+replica and primary steps as before.
+
 `bun run test:host-d1-write-host-reads` (`apps/auth-api/scripts/host-d1-write-host-reads-e2e.ts`)
 runs these functions with two databases. The host rows are only on `HOST_DB`, and the main D1 has
 no host rows. With the option, each check fails when the result is not the `HOST_DB` data or when
-the main D1 gets a read of a host table. A stale `HOST_DB` replica checks the primary read of
-`routeHost`. Without the option, the test runs the same functions, sees no statement on the host
-database, and compares the main SQL with `host-d1-write-host-reads.unset.json`. `--write-baseline`
-writes that file again. The report is `.openbot-build/host-d1-write-host-reads/report.json`.
+the main D1 gets a read of a host table. A stale `HOST_DB` replica checks the primary step of
+`routeHost`, `signalHostsHomedElsewhere`, `ingressHome` and `#sessionHostsFor` (through
+`issueSessionTicket`), and the `HOST_DB` primary fallback of `validateResumeClaimsBatch` after the
+replica read of `#truthHosts`. The `endSession` check of `#sessionHost` runs in a `GET` request
+session and fails when the read goes to the main D1 or to a `HOST_DB` replica session. The
+`licenseChanged` check fails when a database gets an owner hosts read or a host state is
+invalidated. Without the option, the test runs the same functions, sees no statement
+on the host database, and compares the main SQL with `host-d1-write-host-reads.unset.json`.
+`--write-baseline` writes that file again. The report is `.openbot-build/host-d1-write-host-reads/report.json`.
 
 Still blocked:
 
-- `hostRegisteredAgain` (`apps-d1.ts`). Solved when the cron passes `HOST_DB` to
-  `applyAppsHostChanges`, see above.
-- `#serversChanged` and `#activeMembersChanged` write the apps changes with an `INSERT ... SELECT`
-  from `remote_memberships` on the main D1. A split of this statement needs the host apps changes
-  outbox, so this change does not move it. `setHostHidden` calls `#serversChanged`, and
-  `setHostLogo` and `setHostAppearance` call `#hostPictureChanged`, which calls
-  `#activeMembersChanged`.
-- The other reads that read only host tables on the main D1: the invite read of
-  `emailableInvite`, the `remote_hosts` read of `validateResumeClaimsBatch`, the membership read of
-  `issueWatchTicket`, the Slack route reads of `issueSlackRoute` and `validateSlackRoute`, the
-  webhook route reads of `issueWebhookRoute` and `validateWebhookRoute`, the first chat read of
-  `validateTelegramRoute` and the owner hosts read of `#ownerHostsChanged`. No join blocks them.
-  They were not in the scope of the read change. In `write` mode, a row that a function writes to
-  `HOST_DB` is not in these reads until they read `HOST_DB`.
-- The `hostD1()` calls outside `RemoteControlPlane` (`hosted-billing`, `request-auth`,
-  `worker-handler`, `company-sign-in`, `hosted-server-service`). `hostD1` gives the main D1 in
-  each mode. The mode switch changes this wiring.
+- `hostRegisteredAgain` (`apps-d1.ts`). Solved behind the write gate: the cron passes `HOST_DB` to
+  `applyAppsHostChanges`, see [Write gate](#write-gate).
+- `#serversChanged` and `#activeMembersChanged`. Solved: in `write` mode the `INSERT ... SELECT`
+  runs on `HOST_DB` and writes `host_auth_events`, see
+  [RemoteControlPlane in `write` mode](#remotecontrolplane-in-write-mode).
 
 The read after the batch of the owner transfer create (`#ownerTransfer`) uses `HOST_DB` when the
 option is set. Without the option it reads as before. This list comes from the review, from the
-test with two databases and from a scan of the reads of `remote-control-plane.ts`. It is possibly
-not complete: the `write` step must scan the reads again.
+test with two databases and from a scan of the reads of `remote-control-plane.ts`. The step that
+gives `hostTruthDatabase` from the gate scanned the reads again, see
+[RemoteControlPlane in `write` mode](#remotecontrolplane-in-write-mode).
+
+The host drain gives no account-live bookmark (`null`), and it does not need one. A main D1 bookmark
+does not show `HOST_DB` rows, and AccountLive uses its bookmark only for main D1 reads. The client
+reads that follow an AccountLive notice of a host change (the host lists) read the `HOST_DB` primary
+in `write` mode, so they see the change with no bookmark.
 
 Open points for the step that sets the option:
 
-- The host drain gives no account-live bookmark (`null`). This step did not confirm that the host
-  drain does not need one.
-- The production flush of `SlackAppService` and `DiscordAppService` (`request-auth.ts`) calls
-  `deliverPendingRemoteAuthEvents` without `hostOutbox`. When that step sets `hostTruth`, the flush
-  must pass `hostOutbox` too. Otherwise the events of these functions wait for the cron drain.
+- In `write` mode, the truth answers of `HostState` (`readTruthSession`, the members read and the
+  start read) give no bookmark (`null`). Thus the `ticket.newer` and `start.newer` counters of
+  `ticket-truth.ts` count each answer that has a client bookmark. These counters are diagnostics
+  only; read them as not valid in `write` mode.
+- During the deploy of the switch, an old Worker version can send a main D1 snapshot to `HostState`
+  after a new version sent a `HOST_DB` snapshot. The object accepts a snapshot of the other database
+  without the age check (each database has its own bookmark order), so the older copy can replace
+  the newer copy until the next sync. The next host change or the sweep corrects it.
+- Each switch of the copy source writes rows in `HostState`: the first switch creates `truth_source`
+  (2 rows) and writes 1 row, and each switch writes the bookmark of each truth row again. A source
+  that changes at each sync (an old and a new version that run at the same time) writes these rows
+  at each sync.
+- `HostTruth` keeps the flush bookmarks and the database of the last flush (`#copiedTo`) only in
+  memory, as the one flush bookmark before this step. After a restart, a snapshot uses the time rule
+  of the last flush (`HOST_TRUTH_MARK_SLACK_MS`), as before.
 
 ##### Left on the main D1
 
@@ -1309,8 +1557,8 @@ nothing.
 
 `sweepRevokedAccountRemoteSessions` (`remote-control-plane.ts`) ends open `HOST_DB` remote sessions
 whose account session is revoked or deleted on the main D1. `deliverDueRemoteAuthEvents` runs it in
-the cron (each minute) only when it gets the host outbox. Production does not pass the host outbox
-yet, so the sweep does not run. Each tick:
+the cron (each minute) only when it gets the host outbox. The cron passes the host outbox only when
+the write gate is on, so the sweep does not run while the gate is off. Each tick:
 
 1. Reads the cursor from `host_account_revoke_sweep`.
 2. Reads at most `ACCOUNT_REVOKE_SWEEP_LIMIT` (50) open remote sessions after the cursor, in
@@ -1391,7 +1639,8 @@ It writes `.openbot-build/host-d1-account-revoke-sweep/report.json`.
 #### Truth copy in `write` mode
 
 `copyHostTruthGroups` and `flushHostTruthOutbox` (`host-truth-outbox.ts`) take an optional
-`hostTruth` database. No code gives it yet. Without it, each function runs its current statements
+`hostTruth` database. `HostState` and `HostCopySink` give the database of the write gate
+(`hostD1WriteTruth`). Without it, each function runs its current statements
 on the main D1, so production does not change. With it, the copy runs in this order:
 
 1. On the main D1 (`first-primary`): one read gives the users of the rows that exist, and their
@@ -1404,8 +1653,9 @@ on the main D1, so production does not change. With it, the copy runs in this or
    ended or did not copy. The event id is `session-ended:<session id>:<end time>`, so a retry writes
    no second event.
 
-The flush gives the `HOST_DB` bookmark. The `write` step must give it only to reads of `HOST_DB`.
-With `hostTruth`, `flushHostTruthOutbox` uses the end event rule of the lean flush also without the
+The flush gives the `HOST_DB` bookmark, and its result names the database (`database: "host"`).
+`HostState` keeps this bookmark apart from the main D1 bookmarks, see
+[RemoteControlPlane in `write` mode](#remotecontrolplane-in-write-mode). With `hostTruth`, `flushHostTruthOutbox` uses the end event rule of the lean flush also without the
 `flush` cut.
 
 - Step 1 or step 3 fails, or the Worker stops before step 3 ends: no row changes. The flush gives
@@ -1432,6 +1682,72 @@ one main D1. It checks that:
   copy, and a second retry adds no event for a session that the copy ended.
 
 It writes `.openbot-build/host-d1-truth-copy-order/report.json`.
+
+#### RemoteControlPlane in `write` mode
+
+The constructor of `RemoteControlPlane` sets `hostTruthDatabase` from the write gate when the caller
+does not give it, and `hosts` is then `HOST_DB`. With the gate off, `hostTruthDatabase` is `null` and
+`hosts` is `hostD1(bindings)`, so the SQL, the order and the database do not change.
+
+In `write` mode:
+
+- Each host read of the control plane uses `hosts`, `hostTruthPrimary`, `hostRowReads` or the
+  `HOST_DB` primary. The reads of `emailableInvite`, `validateResumeClaimsBatch` (`remote_hosts`),
+  `issueWatchTicket`, `issueSlackRoute`, `validateSlackRoute`, `issueWebhookRoute`,
+  `validateWebhookRoute` and the first chat read of `validateTelegramRoute` already used `hosts`
+  with the option; `test:host-d1-write-host-reads` checks them with the option set.
+  This step only makes the gate set the option. A new
+  scan of the reads of `remote-control-plane.ts` found two more host reads on the main D1, the host
+  lists below.
+- `listHosts` and `listHostsWithTransfers` read the host rows on the `HOST_DB` primary, and the
+  account rows on the main D1 session as before. AccountLive gives clients no `HOST_DB` bookmark, so
+  a `HOST_DB` replica read after an AccountLive notice could miss the change.
+- `#serversChanged` writes the `account-servers-changed` events with one `INSERT ... SELECT` from
+  the host rows (`remote_memberships`) on `HOST_DB`, into `host_auth_events`. The read and the event
+  write are one statement on one database, as on the main D1 before. The drain sends the events
+  (see [Drains](#drains)). `#activeMembersChanged` uses `#serversChanged`, so it needs no other
+  change. When the control plane pushes the notice directly (`pushesServerNotices`), it reads the
+  users on the `HOST_DB` primary and gives AccountLive no bookmark: a `HOST_DB` bookmark must not go
+  to a main D1 session.
+
+`HostState` (`host-state-object.ts`) in `write` mode:
+
+- The outbox flush and the copy through `HostCopySink` write the sessions on `HOST_DB`
+  (see [Truth copy in `write` mode](#truth-copy-in-write-mode)), not in the main `remote_sessions`.
+- `#storedCredential` reads the stored credential on the `HOST_DB` primary only.
+- The host truth sync (`host-truth.ts`) reads the snapshots, the verify rows and the sweep rows of
+  the host tables on `HOST_DB` (`first-primary`). The snapshot names its database
+  (`database: "host"`). The sweep cursor, the counters, the queue and the retries stay on the main
+  D1.
+
+Each truth copy keeps one bookmark for each database:
+
+- `HostTruth` (`host-truth-object.ts`) keeps the bookmark of the last outbox flush for each
+  database. A snapshot writes the sessions only when its bookmark is not older than the flush
+  bookmark of its own database. A snapshot of one database never meets a bookmark of the other. When
+  the last flush went to the other database, the snapshot does not change the sessions, because it
+  can be older than that flush.
+- The new table `truth_source` (one row) keeps the database of the last snapshot. A snapshot from
+  the same database must be newer than the stored bookmark, as before. A snapshot from the other
+  database replaces the copy without this check, and the object writes the bookmark of each truth
+  row again. The table is created lazily on the first switch only. Without a switch, the object
+  writes no new row.
+- When the copy comes from `HOST_DB`, the truth answers give no bookmark (`null`), so AccountLive
+  and the ticket check never get a `HOST_DB` bookmark for a main D1 session.
+
+`bun run test:host-d1-write-rcp-wiring` (`apps/auth-api/scripts/host-d1-write-rcp-wiring-e2e.ts`)
+runs 14 flows with a local main D1 and a local `HOST_DB`, which give bookmarks in different ranges:
+`setHostHidden`, `planChanged` and `licenseChanged` (`#serversChanged` on the outbox path), a
+pushed servers change (the push path), `listHosts`, `listHostsWithTransfers`, the truth sync,
+start, flush, sweep and read check of `HostState`, the copy through `HostCopySink`, and a right and
+a wrong stored credential. With the gate off, each flow sends the same SQL, in the same order, to the same
+database as the code before this step, and `HostState` creates no `truth_source` table. The baseline
+is `apps/auth-api/scripts/host-d1-write-rcp-wiring.unset.json`; `--write-baseline` writes it again.
+With the gate on, each host statement runs on the `HOST_DB` primary, the events go to
+`host_auth_events`, no session of one database gets a bookmark of the other database, the object
+stores the source, an older `HOST_DB` snapshot after the switch is refused, and a main snapshot after
+a `HOST_DB` copy keeps the session. The report is
+`.openbot-build/host-d1-write-rcp-wiring/report.json`.
 
 #### Host removal and owner change
 
@@ -1469,7 +1785,7 @@ Each step is a separate PR. Each production switch needs the developer's approva
 2. Dual write: done, see [Dual write](#dual-write) and
    [`meta.changes` with the capture on](#metachanges-with-the-capture-on).
 3. Modes `shadow` and `compare`: done, see [Mode](#mode), [Compare](#compare) and [Check](#check).
-   Production runs `compare`.
+   Production ran `compare` from 2026-12-14 to the switch to `read`.
 4. Bookmarks for each database: done, see
    [Bookmarks for each database](#bookmarks-for-each-database). No statement uses the `HOST_DB`
    session yet.
@@ -1485,19 +1801,22 @@ Each step is a separate PR. Each production switch needs the developer's approva
      `test:host-d1-truth-copy-order`.
    - Auth event outbox: done for the functions in
      [Auth event outbox in `write` mode](#auth-event-outbox-in-write-mode). Test:
-     `test:host-d1-auth-event-outbox`. Not done: give `HOST_DB` to `RemoteControlPlane`, to the
-     request flush, to the cron drain, to `applyAppsHostChanges` and to
-     `pruneDeliveredHostAuthEvents`; move the reads in
-     [Blockers for `write` mode](#blockers-for-write-mode); and the sweep for the account session
+     `test:host-d1-auth-event-outbox`. The cron gives `HOST_DB` to `applyAppsHostChanges`
+     and to `pruneDeliveredHostAuthEvents` behind the [Write gate](#write-gate). The gate also gives
+     `HOST_DB` to `RemoteControlPlane`, to `HostState` and to `HostCopySink`, see
+     [RemoteControlPlane in `write` mode](#remotecontrolplane-in-write-mode). Test:
+     `test:host-d1-write-rcp-wiring`. Not done: the blockers that are still open in
+     [Blockers for `write` mode](#blockers-for-write-mode), and the sweep for the account session
      revoke.
    - Main guard writes for `hosted-server-service.ts`, `requestPlanMove`,
      `issueTransferredOwnerSession` and `startSession`: done, see
      [Main guard writes in `write` mode](#main-guard-writes-in-write-mode). Test:
      `test:host-d1-main-guard`. `startSession` also needs the account session revoke sweep on
      `HOST_DB` (see [Left on the main D1](#left-on-the-main-d1)).
-6. Mode `read`: done, see [Read](#read). It moves only the server usage read. Production stays in
-   `compare`. The switch to `read` is a separate PR, only after 1 day with 0 compare differences
-   (developer decision, 2026-12-12).
+6. Mode `read`: done, see [Read](#read). It moves only the server usage read. Production runs
+   `read`. The switch came after 1 day with 0 compare differences (developer decision, 2026-12-12):
+   on 2026-12-15, `api:host-d1:check` showed 23 of 23 tables backfilled, a settled copy and 0
+   differences in 107,954 compares.
 7. Mode `write`, as in [Apps D1](apps-d1.md#modes): the truth move. It removes the copy lag, so the
    host reads of `hostD1` can move to `HOST_DB` with it. It needs a plan for each of the
    [Kept writes](#kept-writes) first.
@@ -1508,8 +1827,13 @@ Each step is a separate PR. Each production switch needs the developer's approva
   local databases. The latency of the extra main D1 read and the behavior with two real
   D1 databases were not measured. Sources: `apps/auth-api/scripts/sqlite-d1.ts` and the E2E report.
 - The auth event outbox was tested only with the local D1 adapter, not with a real `openbot-hosts`
-  database. The account-live bookmark of a host outbox drain is not set; this step did not check
-  whether the host drain needs one.
+  database. The host outbox drain gives no account-live bookmark; the reason that it needs none is
+  in [Blockers for `write` mode](#blockers-for-write-mode).
+- The company sign-in in `write` mode was tested only with the local D1 adapter and a fake OIDC
+  provider (`test:host-d1-write-company-sign-in`), not in workerd and not with a real provider.
+- The `RemoteControlPlane` and `HostState` wiring of the gate was tested only with the local D1
+  adapter and a fake object context (`test:host-d1-write-rcp-wiring`), not in workerd. The workerd
+  tests of `HostState` (`test:host-state-object`, `test:host-state-sessions`) are manual checks.
 - The number of host rows in production, and so the time of the first backfill. This step did not
   query a production D1.
 - The numbers in [Main D1 load](#main-d1-load) come from the engine code and the local E2E test,
@@ -1520,7 +1844,7 @@ Each step is a separate PR. Each production switch needs the developer's approva
   before `.batch(`. The query counts come from the E2E scripts and the code, not
   from production. This step did not query a production D1.
 - The `HOST_DB` session was tested only with the local D1 adapter of the E2E test, not with a real
-  D1 replica of `openbot-hosts`. No request reads `HOST_DB` in production.
+  D1 replica of `openbot-hosts` before the switch to `read`.
 - The mode `read` was tested only with the local D1 adapter. The latency of the `HOST_DB` display
   reads and the cost of the readiness check were not measured in production (see [Read](#read)).
 - The server usage report is the only read that this step found safe for a 3-minute lag. The other

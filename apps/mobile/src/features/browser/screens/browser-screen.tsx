@@ -4,15 +4,6 @@ import { GlassView } from "expo-glass-effect";
 import { router, Stack, useIsFocused, useLocalSearchParams } from "expo-router";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import ArrowLeft from "lucide-react-native/icons/arrow-left";
-import ChevronLeft from "lucide-react-native/icons/chevron-left";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
-import ChevronsUpDown from "lucide-react-native/icons/chevrons-up-down";
-import CircleQuestionMark from "lucide-react-native/icons/circle-question-mark";
-import ClipboardList from "lucide-react-native/icons/clipboard-list";
-import Ellipsis from "lucide-react-native/icons/ellipsis";
-import Keyboard from "lucide-react-native/icons/keyboard";
-import Plus from "lucide-react-native/icons/plus";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   ActionSheetIOS,
@@ -52,6 +43,17 @@ import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import { useCloseScreen } from "@/shared/lib/use-close-screen";
 import { useLiquidGlass } from "@/shared/lib/use-liquid-glass";
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsUpDown,
+  CircleQuestionMark,
+  ClipboardList,
+  Ellipsis,
+  Keyboard,
+  Plus,
+} from "@/shared/ui/icons";
 import { BrowserHttpSignInCard } from "../components/browser-http-sign-in-card";
 import { BrowserKeyTarget, type BrowserKeyTargetHandle } from "../components/browser-key-target";
 import { BrowserLiveStage, type BrowserLiveStageHandle } from "../components/browser-live-stage";

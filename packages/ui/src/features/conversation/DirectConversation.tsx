@@ -4,6 +4,7 @@ import {
   Bubble,
   BubbleContent,
   Button,
+  Lock,
   Message,
   MessageContent,
   MessageFooter,
@@ -276,7 +277,7 @@ export function DirectConversation(props: DirectConversationProps) {
           </div>
         </div>
         <span class="direct-private-label no-drag">
-          <LockIcon /> {t("conversation.direct.private")}
+          <Lock /> {t("conversation.direct.private")}
         </span>
       </header>
 
@@ -463,13 +464,4 @@ export function DirectConversation(props: DirectConversationProps) {
 
 function messageTime(value: string, format: TextValue["format"]): string {
   return formatChatTimestamp(new Date(value), format);
-}
-
-function LockIcon() {
-  return (
-    <svg class="ui-glyph-16" aria-hidden="true" viewBox="0 0 16 16">
-      <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" />
-      <path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7" />
-    </svg>
-  );
 }

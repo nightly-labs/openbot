@@ -81,15 +81,20 @@ Each account gets 10 welcome credits once, with no end date. They pay only for t
 media gateway gives a welcome route. The Worker reaches the media generation processor only through
 the private Worker `openbot-media-gateway` (service binding `MEDIA_GATEWAY`, production only). D1 keeps
 the models, prices, holds and ledger; the gateway keeps the adapters, routes and keys. Its source is
-in the private repository [`nightly-labs/openbot-media-gateway`](https://github.com/nightly-labs/openbot-media-gateway):
+in the private repository [`openbot-hub/openbot-media-gateway`](https://github.com/openbot-hub/openbot-media-gateway):
 change processors, routes and welcome routes there, then deploy that Worker. Without the
 binding, as in local development, every credits model is unavailable. `bun run test:credit-media`
 checks the service against a fake gateway.
 
-When the server wallet does not have enough credits for a model with a welcome route, the hold uses
-the welcome credits of the server owner (`credit_holds.via_server_id`). The host does not send the
-member who asked, so each active member can use them. A user who is not an active member gets
-`credits_spend_member`.
+Each request uses one balance. The service tries the server balance first. If it is too low,
+a model with a welcome route can use the owner's welcome credits. The host does not send the
+member who asked, so each active member can use these credits.
+
+For media and Google Apps, the server can also use the original owner's paid credits if the owner
+has only one active membership and is the only active member of that server. A server that changed
+owners cannot use paid personal credits. The service checks the host database before each new hold. It never uses the cached server list to approve a payment.
+An owner charge keeps the server ID in `credit_holds.via_server_id`. Retries use the original
+hold. No transfer occurs.
 
 The optional Worker variable `VIES_REQUESTER_VAT_ID` is the seller's EU VAT ID (for example
 `PL1234567890`). With it, the EU VIES check of a buyer's VAT ID returns a consultation number, which the
@@ -217,11 +222,11 @@ is missing, out of date, or belongs to no article.
 The home page beam is a SolidJS port of
 [LaserFlow from React Bits](https://reactbits.dev/animations/laser-flow). Its license lets the
 website use it, but does not let this public repository contain it. The port is in the private
-`nightly-labs/openbot-laser-flow` repository. Git ignores its path here, and a checkout without it
+`openbot-hub/openbot-laser-flow` repository. Git ignores its path here, and a checkout without it
 builds a home page with no beam. To see the beam locally, clone it into that path:
 
 ```bash
-git clone git@github.com:nightly-labs/openbot-laser-flow.git apps/auth-api/src/vendor/laser-flow
+git clone git@github.com:openbot-hub/openbot-laser-flow.git apps/auth-api/src/vendor/laser-flow
 ```
 
 CI checks it out with the read-only deploy key in the `LASER_FLOW_DEPLOY_KEY` secret. Pull request
@@ -306,7 +311,16 @@ before.
   address.
 - Sign-in and invitations refuse a suppressed address with `422 email_undeliverable`. A mistyped
   domain gets `400 invalid_email` with a `suggestion`. An address gets at most 10 sign-in codes in
-  one UTC day (`mail_recipient_days`).
+  one UTC day (`mail_recipient_days`). An address with no account gets 2 a day and 3 in 7 days.
+- With `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` set, a refused code (`429`) also has
+  `error.humanCheckToken`, a signed value that expires after 1 hour. The desktop app opens
+  `/human-check#t=<token>` in its own window. The web client and the browser extension show
+  `/human-check?embed=true#t=<token>` in a frame in the sign-in form; the frame page posts
+  `{ type: "openbot-human-check", step, height }` to its parent. That page shows Cloudflare Turnstile and posts the answer to
+  `POST /v1/auth/human-check`, which allows one more code (`mail_recipient_days.human_checks`, at
+  most 3 a day). After a passed check, the clients ask for the code again. Without the secrets, the
+  429 has no token. Local development uses the Turnstile
+  test keys.
 - The cron at minute 5 counts the events of the last 24 hours. With 50 sends or more, it posts to
   `HOSTED_POOL_ALERT_WEBHOOK_URL` at 2.4% bounces (near), 3% (warning) and 5% (critical), and at
   0.1% and 0.3% spam reports. It repeats a warning after 6 hours, and posts again when the rate goes
@@ -366,7 +380,7 @@ before remote changes. Test deployments do not send account analytics.
 PKCS #1 key; convert it with `openssl pkcs8 -topk8 -nocrypt -in <key>.pem`. With the key, the
 Worker gives the desktop installation tokens, so GitHub shows `openbotgit[bot]` as the author of an
 agent's work. The key also lets `POST /v1/feedback` open an approved bug report or feature idea from the app as
-an issue in `nightly-labs/openbot`, for any signed-in account, three times a minute (`FEEDBACK_RATE_LIMITER`) and 10 times a UTC day (`feedback_daily_counts` in D1). The Worker does not store or log the text. With `sameAs`, the report is a comment on that open app issue. Before the card, `POST /v1/feedback/similar` finds open app issues with a similar title, three times a minute for each account (the same limiter, with its own key); the title is in the body, so request logs do not keep it. Each report ends with a hidden owner mark
+an issue in `openbot-hub/openbot`, for any signed-in account, three times a minute (`FEEDBACK_RATE_LIMITER`) and 10 times a UTC day (`feedback_daily_counts` in D1). The Worker does not store or log the text. With `sameAs`, the report is a comment on that open app issue. Before the card, `POST /v1/feedback/similar` finds open app issues with a similar title, three times a minute for each account (the same limiter, with its own key); the title is in the body, so request logs do not keep it. Each report ends with a hidden owner mark
 (`feedback-owner.ts`): a random value and an HMAC of it and the account ID, with a key that HKDF derives
 from the app key. `POST /v1/feedback/withdraw` takes `{ number }` and, for the account whose mark ends
 the text, deletes its comments on that issue or moves its issue to `FEEDBACK_WITHDRAWN_REPOSITORY`, a

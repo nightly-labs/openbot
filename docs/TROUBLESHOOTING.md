@@ -239,7 +239,7 @@ below, and keep the folder where it is until then.
 
 Facebook cannot give your account access through that sign-in app. A new password or a
 reinstallation of OpenBot will not change the app status. Check the
-[Meta Ads issue](https://github.com/nightly-labs/openbot/issues/13492) for updates.
+[Meta Ads issue](https://github.com/openbot-hub/openbot/issues/13492) for updates.
 
 If your organization has its own approved Meta app, ask its administrator to check the
 [sign-in app and callback address](architecture/integrations.md#add-an-application).
@@ -317,12 +317,23 @@ earlier version worked, because the security software does not know the new `Ope
 same can occur after an update of the security software. Your local data was not reset or
 overwritten.
 
-1. To find the OpenBot folder, right-click the OpenBot shortcut and click **Open file location**.
-2. In your security software, add `OpenBot.exe` from that folder as a trusted application. In
+Smart App Control in Windows Security blocks each program file that has no valid signature. OpenBot
+0.90.0 had two unsigned files, `ffmpeg.dll` and `dxcompiler.dll`, so Smart App Control stopped it.
+OpenBot 0.91.1 and later sign all their files. Smart App Control has no list of trusted
+applications, and an exclusion in Microsoft Defender or another antivirus does not change it. In
+the Event Viewer, Smart App Control writes events 3077 and 3033 under **Applications and Services
+Logs > Microsoft > Windows > CodeIntegrity > Operational**.
+
+1. Install the latest version of OpenBot from https://openbot.run/download, over the installed
+   version. When automatic downloads are on, versions after 0.91.1 install the latest version
+   themselves when their window is blocked.
+2. If the latest version is also blocked, find the OpenBot folder: right-click the OpenBot shortcut
+   and click **Open file location**.
+3. In your security software, add `OpenBot.exe` from that folder as a trusted application. In
    Kaspersky, open **Exclusions and actions on object detection** in the security settings, then
    **Specify trusted applications**. Add `OpenBot.exe`, and select **Do not monitor application
    activity** and **Do not monitor child application activity** (apply recursively).
-3. Start OpenBot again.
+4. Start OpenBot again.
 
 Do not start OpenBot with `--no-sandbox`. It is not a supported workaround.
 
@@ -339,7 +350,7 @@ update fails, install the latest version from [openbot.run/download](https://ope
 When the latest version is the one that did not open several times in a row, OpenBot does not install
 it again. It says that the latest OpenBot did not open, and it keeps your data as it is. Install a
 version newer than the one it names when one is available on the
-[releases page](https://github.com/nightly-labs/openbot/releases), and report the problem with the
+[releases page](https://github.com/openbot-hub/openbot/releases), and report the problem with the
 details below.
 
 Then remove the older copy. On Windows, look for a second OpenBot in Settings → Apps, and pin the
@@ -450,14 +461,14 @@ are independent and are not removed with OpenBot.
 
 ## Report a problem
 
-Use the [bug report form](https://github.com/nightly-labs/openbot/issues/new?template=bug_report.yml)
+Use the [bug report form](https://github.com/openbot-hub/openbot/issues/new?template=bug_report.yml)
 for reproducible bugs. It asks for the platform, the OpenBot version (Settings → Updates on the
 desktop), the operating system and hardware, the provider and its CLI version, the steps, and the
 expected and actual results. When a provider row shows an error, select **Copy diagnostics** in its
 menu and paste the result into the form.
 
 For a problem in the iPhone or Android app, use the
-[mobile app bug report form](https://github.com/nightly-labs/openbot/issues/new?template=mobile_bug_report.yml).
+[mobile app bug report form](https://github.com/openbot-hub/openbot/issues/new?template=mobile_bug_report.yml).
 It asks for the full app version line from Settings → About. Settings → Support → **Save log file**
 makes a log that you can attach. Attach it for a connection or network problem: we will most
 probably close such a report without it.

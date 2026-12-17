@@ -27,6 +27,8 @@ export const messages = {
   "settings.backgroundBlur.description": "菜单和对话框背后的模糊效果。在没有 GPU 的电脑上默认关闭。",
   "settings.movingFaces.title": "动态智能体面孔",
   "settings.movingFaces.description": "智能体面孔会眨眼和移动。在没有 GPU 的电脑上默认静止。",
+  "settings.iconAnimations.title": "图标动画",
+  "settings.iconAnimations.description": "将指针移到控件上时，图标会弹跳。",
   "settings.startupAnimation.title": "启动动画",
   "settings.startupAnimation.description": "在 OpenBot 打开时显示智能体动画。",
   "settings.logoColor.title": "徽标颜色",
@@ -381,6 +383,13 @@ export const messages = {
     "开启：使用情况和可靠性元数据连同你的账号 ID 和邮箱发送到 OpenBot 自托管的分析服务，包括你和你的助手访问的网站、工具使用情况和每日设置摘要。关闭：仅随一个随机安装 ID 发送基本使用情况，例如轮次和 token 数量。绝不发送聊天、文件和提示词。",
   "settings.analytics.webDescription":
     "开启：使用情况和可靠性元数据会连同你的账号 ID 和电子邮件发送到 OpenBot 自托管的分析服务。关闭：相同的元数据只会连同随机的安装 ID 发送。聊天、文件和提示词绝不会被发送。此设置适用于当前浏览器。",
+  "settings.telemetryOff.title": "关闭所有遥测",
+  "settings.telemetryOff.description":
+    "此应用和这台电脑上的服务器不会发送使用数据或错误报告。OpenBot 会删除随机安装 ID。",
+  "settings.telemetryOff.confirmTitle": "关闭所有遥测？",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot 将停止从此应用和这台电脑上的服务器发送使用数据和错误报告。出现问题时我们无法看到，因此修复会更慢。",
+  "settings.telemetryOff.confirm": "关闭",
   "settings.tab.general.title": "常规",
   "settings.tab.general.description": "选择聊天的工作方式以及 OpenBot 共享的内容。",
   "settings.tab.agents.title": "智能体",
@@ -851,6 +860,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "显示键盘快捷键",
   "settings.shortcuts.command.openSettings": "打开设置",
   "settings.shortcuts.command.stopAllAgents": "停止所有助手",
+  "settings.shortcuts.command.switchAgent": "切换智能体",
   "settings.shortcuts.command.switchServer": "切换服务器",
   "settings.shortcuts.command.zoom": "缩放",
   "settings.shortcuts.refused.invalid": "请添加修饰键",

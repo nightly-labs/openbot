@@ -7,7 +7,6 @@ import {
 } from "@openbot/contracts/ipc";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Button, Typography } from "heroui-native";
-import Plus from "lucide-react-native/icons/plus";
 import { useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -38,6 +37,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
+import { Plus } from "@/shared/ui/icons";
 
 export function ServerBrowserProfileScreen() {
   const { t, errorMessage } = useText();

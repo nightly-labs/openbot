@@ -319,6 +319,8 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "Les noms d’en-tête ne peuvent pas contenir d’espaces ni de symboles comme : ( ) /. Utilisez un nom comme Authorization et mettez la clé ou le jeton dans Valeur.",
   "error.backend.mcpServerNoAnswer": "Le serveur n’a pas répondu en {seconds} secondes.",
+  "error.backend.mcpServerNoAnswerWithOutput":
+    "Le serveur n’a pas répondu en {seconds} secondes. Il a écrit : {detail}",
   "error.backend.mcpSignInNotAccepted": "Le serveur n’a pas accepté cette connexion.",
   "error.backend.mcpSignInGrantRefused":
     "Le serveur n'a pas accepté la connexion. Reconnectez-vous. Si le problème persiste, vérifiez que votre compte est sur le même site ou la même région que cette app.",
@@ -450,6 +452,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "Ce dossier ne peut pas être déplacé ici.",
   "error.backend.dashboardCardLimit": "Le Tableau de bord ne peut contenir que {limit} cartes.",
   "error.backend.dashboardCardGone": "La carte n’existe pas ou a déjà été retirée.",
+  "error.backend.customWidgetLimit": "Ce serveur ne peut contenir que {limit} widgets d’écran d’accueil.",
+  "error.backend.customWidgetGone": "Le widget n’existe pas ou a déjà été retiré.",
+  "error.backend.customWidgetPictureGone": "L’image du widget n’existe pas ou a déjà été remplacée.",
   "error.backend.dashboardCardSize": "La carte ne peut pas avoir cette taille.",
   "error.backend.dashboardChart": "Le graphique de la carte n’est pas valide.",
   "error.backend.dashboardContent": "Le titre ou le contenu de la carte est vide ou trop long.",
@@ -460,6 +465,8 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "Connectez-vous à OpenBot pour publier une page.",
   "error.backend.dashboardPageContent":
     "Le titre ou le texte de la page est vide ou trop long, ou ses sources ou sa routine ne sont pas valides.",
+  "error.backend.dashboardPageMasked":
+    "OpenBot masque les secrets quand il affiche une page et masquerait une partie de ce texte, par exemple la valeur d’un champ nommé key. Renommez le champ ou retirez le secret, puis écrivez de nouveau la page.",
   "error.backend.workflowFolderLimit": "Un serveur peut avoir jusqu’à {limit} dossiers de workflows.",
   "error.backend.workflowFolderPlacementLimit": "Il y a trop de workflows dans les dossiers.",
   "error.backend.sectionNameDuplicate": "Les noms de section doivent être uniques.",

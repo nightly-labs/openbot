@@ -45,6 +45,7 @@ export interface SkillsPort {
   hostAdmin: Pick<OpenBotDesktopApi["hostAdmin"], "getAgentAccess">;
   marketplaceAgents: Pick<OpenBotDesktopApi["marketplaceAgents"], "get" | "getListing" | "install" | "list">;
   macAutomation: Pick<OpenBotDesktopApi["macAutomation"], "request">;
+  t3Code: Pick<OpenBotDesktopApi["t3Code"], "find">;
   skills: Pick<
     OpenBotDesktopApi["skills"],
     | "get"

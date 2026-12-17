@@ -52,6 +52,8 @@ export const messages = {
   "error.team.routeNotFound": "Não encontramos a rota.",
   "error.team.requestFailed": "A requisição falhou.",
   "error.team.tooManySignInAttempts": "Muitas tentativas de login. Tente novamente mais tarde.",
+  "error.team.newAddressSignInLimit":
+    "Este endereço de e-mail ainda não tem uma conta OpenBot, por isso recebe só alguns códigos de entrada. Tente novamente mais tarde.",
   "error.team.clientUpdateRequired": "Atualize este cliente do OpenBot antes de se conectar a este anfitrião.",
   "error.team.hostUpdateRequired": "Atualize o OpenBot no anfitrião antes de se conectar.",
   "error.team.serverSafeMode": "Este servidor está no modo de segurança porque o OpenBot não inicia nele.",
@@ -78,6 +80,8 @@ export const messages = {
   "error.team.agentHideUnsupported": "Esta conexão não oferece suporte à ocultação de agentes.",
   "error.team.agentColorsUnsupported": "Esta conexão não oferece suporte a cores de agentes.",
   "error.team.agentVoicesUnsupported": "Esta conexão não oferece suporte a vozes de agentes.",
+  "error.team.voiceAudioUnsupported": "Esta conexão não pode enviar gravações de voz para os modelos.",
+  "error.team.spokenMessagesUnsupported": "Esta conexão não pode enviar mensagens de uma chamada de voz.",
   "error.team.chatColorsUnsupported": "Esta conexão não oferece suporte a cores de chat.",
   "error.team.routineRunPlaceUnsupported": "Esta conexão não pode alterar onde uma rotina é executada.",
   "error.team.routinePauseReasonsUnsupported": "Esta conexão não pode mostrar por que uma rotina está pausada.",
@@ -101,6 +105,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "Esta conexão não oferece suporte a pastas dentro de pastas.",
   "error.team.libraryFoldersUnsupported": "Esta conexão não oferece suporte a pastas da Biblioteca.",
   "error.team.dashboardUnsupported": "Esta conexão não oferece suporte ao Painel.",
+  "error.team.customWidgetsUnsupported": "Esta conexão não oferece suporte a widgets da tela de início.",
   "error.team.dashboardPagesUnsupported": "Esta conexão não oferece suporte às páginas do Painel.",
   "error.team.workflowFoldersUnsupported": "Esta conexão não oferece suporte a pastas de fluxos de trabalho.",
   "error.team.agentNotificationLevelsUnsupported":
@@ -164,6 +169,7 @@ export const messages = {
     "Esta conexão não oferece suporte ao tamanho de compactação deste provedor.",
   "error.team.cacheExpiryCompactionUnsupported":
     "Esta conexão não oferece suporte à compactação antes de o cache expirar.",
+  "error.team.backgroundCompactionUnsupported": "Esta conexão não oferece suporte à compactação em segundo plano.",
   "error.team.promptSuggestionsUnsupported": "Esta conexão não oferece suporte a sugestões da próxima mensagem.",
   "error.team.mediaApprovalCreditsUnsupported": "Esta conexão não oferece suporte ao limite de aprovação de créditos.",
   "error.team.mediaApprovalCreditsInvalid": "Digite um número inteiro de créditos de 0 a 100.000.",

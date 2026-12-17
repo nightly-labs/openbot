@@ -28,6 +28,8 @@ export const messages = {
   "settings.backgroundBlur.description": "Размытие за меню и диалогами. На компьютере без GPU сначала выключено.",
   "settings.movingFaces.title": "Подвижные лица агентов",
   "settings.movingFaces.description": "Лица агентов моргают и двигаются. На компьютере без GPU сначала неподвижны.",
+  "settings.iconAnimations.title": "Анимация значков",
+  "settings.iconAnimations.description": "Значки подпрыгивают при наведении указателя на элемент управления.",
   "settings.startupAnimation.title": "Анимация запуска",
   "settings.startupAnimation.description": "Показывать анимацию агентов, пока OpenBot открывается.",
   "settings.logoColor.title": "Цвет лого",
@@ -405,6 +407,13 @@ export const messages = {
     "Включено: метаданные об использовании и надёжности уходят в собственную аналитику OpenBot вместе с ID и адресом электронной почты вашего аккаунта, сайтами, которые посещаете вы и ваши агенты, использованием инструментов и ежедневной сводкой вашей настройки. Выключено: уходят только базовые данные об использовании, например число ходов и токенов, со случайным ID установки. Чаты, файлы и запросы никогда не отправляются.",
   "settings.analytics.webDescription":
     "Включено: метаданные об использовании и надёжности уходят в собственную аналитику OpenBot вместе с ID и адресом электронной почты вашего аккаунта. Выключено: те же метаданные уходят только со случайным ID установки. Чаты, файлы и запросы никогда не отправляются. Этот параметр действует для этого браузера.",
+  "settings.telemetryOff.title": "Отключить всю телеметрию",
+  "settings.telemetryOff.description":
+    "Это приложение и сервер на этом компьютере не отправляют данные об использовании и отчёты об ошибках. OpenBot удаляет случайный ID установки.",
+  "settings.telemetryOff.confirmTitle": "Отключить всю телеметрию?",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot перестанет отправлять данные об использовании и отчёты об ошибках из этого приложения и с сервера на этом компьютере. Если что-то сломается, мы этого не увидим и исправим медленнее.",
+  "settings.telemetryOff.confirm": "Отключить",
   "settings.tab.general.title": "Общие",
   "settings.tab.general.description": "Как работают чаты и чем делится OpenBot.",
   "settings.tab.agents.title": "Агенты",
@@ -940,6 +949,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "Показать сочетания клавиш",
   "settings.shortcuts.command.openSettings": "Открыть настройки",
   "settings.shortcuts.command.stopAllAgents": "Остановить всех агентов",
+  "settings.shortcuts.command.switchAgent": "Сменить агента",
   "settings.shortcuts.command.switchServer": "Сменить сервер",
   "settings.shortcuts.command.zoom": "Масштаб",
   "settings.shortcuts.refused.invalid": "Добавьте клавишу-модификатор",

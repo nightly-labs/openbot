@@ -28,12 +28,16 @@ export interface VoiceSpeechCheckRequest {
 
 type VoiceHostRequest = VoiceTranscriptionRequest | VoiceSpeechCheckRequest;
 
-export type VoiceTranscriptionFailure = "runtime-unavailable" | "model-load-failed" | "inference-failed";
+export type VoiceTranscriptionFailure =
+  | "runtime-unavailable"
+  | "model-load-failed"
+  | "inference-failed"
+  | "not-understood";
 
 export type VoiceTranscriptionResponse =
   | { id: number; text: string }
   | { id: number; speech: boolean }
-  | { id: number; error: VoiceTranscriptionFailure };
+  | { id: number; error: VoiceTranscriptionFailure; detail?: string };
 
 export interface VoiceTranscriptionHostProcess {
   send(request: VoiceHostRequest): void;

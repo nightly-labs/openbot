@@ -36,7 +36,7 @@ const selection = { x: 10, y: 30, width: 120, height: 60 };
 const chat = { ...target, messageId: "message-1", selection };
 const snapshot: ScreenAskSnapshot = {
   workspace,
-  png: Uint8Array.of(1, 2, 3),
+  image: { bgra: new Uint8Array(4), width: 1, height: 1 },
   workArea: { x: 0, y: 0, width: 1920, height: 1080 },
   cursor: { x: 20, y: 40 },
 };
@@ -51,6 +51,7 @@ function register() {
     rendererId: PICKER,
     configure: vi.fn(() => "on" as const),
     open: vi.fn(),
+    previewShortcut: vi.fn(() => "on" as const),
     takeSnapshot: vi.fn(() => Effect.succeed(snapshot)),
     ready: vi.fn(),
     rememberDraft: vi.fn(),
@@ -85,6 +86,7 @@ describe("screen selection access", () => {
       frame(PICKER, true),
       frame(PICKER, false, "https://example.com/"),
     ]) {
+      expect(() => call("previewShortcut", sender, shortcut)).toThrow();
       expect(() => call("takeSnapshot", sender)).toThrow();
       expect(() => call("ready", sender)).toThrow();
       expect(() => call("rememberDraft", sender, { ...target, text: "question" })).toThrow();
@@ -92,6 +94,12 @@ describe("screen selection access", () => {
       expect(() => call("openMainChat", sender)).toThrow();
       expect(() => call("showChat", sender, chat)).toThrow();
     }
+    expect(() => call("previewShortcut", frame(PICKER), { ...shortcut, alt: false })).toThrow();
+    expect(() => call("previewShortcut", frame(PICKER), "Alt+Space")).toThrow();
+    expect(controller.previewShortcut).not.toHaveBeenCalled();
+    call("previewShortcut", frame(PICKER), null);
+    call("previewShortcut", frame(PICKER), shortcut);
+    expect(controller.previewShortcut.mock.calls).toEqual([[null], [shortcut]]);
     expect(controller.takeSnapshot).not.toHaveBeenCalled();
     expect(controller.ready).not.toHaveBeenCalled();
     expect(controller.showChat).not.toHaveBeenCalled();

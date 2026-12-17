@@ -111,6 +111,13 @@
   font-size: var(--openbot-text-sm);
 }
 
+.ui-item-description.computer-use-still-missing {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
+}
+
 @media (max-width: 640px) {
   .computer-use-row.ui-item {
     align-items: flex-start;
@@ -142,10 +149,15 @@
   border-radius: var(--computer-use-window-radius);
 
   box-shadow:
-    inset 0 0 0 2px var(--openbot-accent),
     inset 0 0 44px -4px var(--openbot-accent-strong),
     inset 0 0 120px -8px var(--openbot-accent-soft);
   pointer-events: none;
+}
+
+.computer-use-window-highlight[data-agent-color] {
+  box-shadow:
+    inset 0 0 44px -4px color-mix(in srgb, var(--computer-use-agent-color) 70%, transparent),
+    inset 0 0 120px -8px color-mix(in srgb, var(--computer-use-agent-color) 28%, transparent);
 }
 
 :root[data-surface="computer-use-highlight"],
@@ -174,15 +186,110 @@
   position: absolute;
   left: 0;
   top: 0;
-  width: 22px;
-  height: 24px;
-  overflow: visible;
-  fill: var(--openbot-accent);
-  stroke: var(--openbot-text-on-accent);
-  stroke-width: 5;
-  paint-order: stroke fill;
-  filter: drop-shadow(0 0 6px var(--openbot-accent-strong));
   pointer-events: none;
+  transition: opacity var(--openbot-duration-overlay) var(--openbot-ease-out);
+}
+
+@starting-style {
+  .computer-use-agent-cursor {
+    opacity: 0;
+  }
+}
+
+.computer-use-agent-cursor[data-hidden] {
+  opacity: 0;
+}
+
+.computer-use-agent-cursor-pointer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: translate;
+}
+
+.computer-use-agent-cursor-pointer::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  width: var(--openbot-control-md);
+  height: var(--openbot-control-md);
+  background: var(--computer-use-cursor-image, url("../../assets/cursors/arrow.svg")) center / contain no-repeat;
+  transform-origin: 6px 6px;
+  scale: var(--computer-use-arrow-x, 1) var(--computer-use-arrow-y, 1);
+}
+
+.computer-use-agent-name,
+.computer-use-agent-cursor-name {
+  position: absolute;
+  width: max-content;
+  max-width: 12em;
+  overflow: hidden;
+  padding: var(--openbot-space-0-5) var(--openbot-space-1-5);
+  border-radius: var(--openbot-radius-sm);
+  color: var(--openbot-paper-text);
+  font-size: var(--openbot-text-xs);
+  line-height: var(--openbot-icon-md);
+  font-weight: var(--openbot-weight-semibold);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.computer-use-agent-name {
+  background: var(--computer-use-agent-color);
+}
+
+.computer-use-agent-cursor-ripple {
+  position: absolute;
+  top: -14px;
+  left: -14px;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--computer-use-cursor-color, var(--openbot-accent));
+  border-radius: var(--openbot-radius-pill);
+  background: color-mix(in srgb, var(--computer-use-cursor-color, var(--openbot-accent)) 16%, transparent);
+  animation: computer-use-cursor-ripple 520ms var(--openbot-ease-out) forwards;
+}
+
+@keyframes computer-use-cursor-ripple {
+  from {
+    opacity: 0.9;
+    scale: 0.3;
+  }
+
+  to {
+    opacity: 0;
+    scale: 1;
+  }
+}
+
+.computer-use-agent-cursor-name {
+  top: var(--computer-use-name-offset);
+  left: var(--computer-use-name-offset);
+  max-width: min(40vw, 12em);
+}
+
+.computer-use-agent-cursor[data-flip-x] {
+  --computer-use-arrow-x: -1;
+
+  .computer-use-agent-cursor-name {
+    left: auto;
+    right: var(--computer-use-name-offset);
+  }
+}
+
+.computer-use-agent-cursor[data-flip-y] {
+  --computer-use-arrow-y: -1;
+
+  .computer-use-agent-cursor-name {
+    top: auto;
+    bottom: var(--computer-use-name-offset);
+  }
+}
+
+.computer-use-agent-window-name {
+  top: var(--openbot-space-2);
+  right: var(--openbot-space-3);
 }
 
 .computer-use-grant:is(.ui-button) {
@@ -197,157 +304,365 @@
   }
 }
 
+:root:is([data-surface="computer-use-permission-help"], [data-surface="computer-use-permission-guide"]),
+:root:is([data-surface="computer-use-permission-help"], [data-surface="computer-use-permission-guide"]) body {
+  background: transparent;
+}
+
 .computer-use-help {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
   height: 100vh;
   display: flex;
   flex-direction: column;
-  gap: var(--openbot-space-4);
-  padding: 44px var(--openbot-space-4) var(--openbot-space-4);
-  background: var(--openbot-bg-canvas);
-  text-align: start;
+  text-align: center;
+  padding: 0 var(--openbot-space-2) var(--openbot-space-3);
 }
 
-.computer-use-help-header {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--openbot-space-3);
+.computer-use-help::before {
+  content: "";
+  position: absolute;
+  inset: var(--openbot-space-6) 0 0;
+  z-index: -1;
+  background: var(--openbot-bg-surface);
+  border: 1px solid var(--openbot-glass-border);
+  border-radius: var(--openbot-radius-xl);
+  -webkit-app-region: drag;
 }
 
-.computer-use-help-icon {
-  width: 30px;
-  height: 30px;
+.computer-use-help-actions {
   display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  border-radius: var(--openbot-radius-md);
-  background: var(--openbot-accent-soft);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  height: 52px;
+  align-items: start;
+  justify-items: center;
+  gap: var(--openbot-space-2);
 }
 
-.computer-use-help-icon svg {
-  width: var(--openbot-icon-md);
-  height: var(--openbot-icon-md);
-  color: var(--openbot-accent-text);
+.computer-use-help-actions .ui-button {
+  -webkit-app-region: no-drag;
+}
+
+.computer-use-help-body h1 {
+  -webkit-app-region: drag;
+}
+
+.computer-use-help-actions .ui-icon-button {
+  margin-top: var(--openbot-space-8);
+  z-index: 1;
+  color: var(--openbot-text-secondary);
+  background: var(--openbot-glass-surface);
+  border-radius: var(--openbot-radius-pill);
+}
+
+.computer-use-help-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  flex: 1;
+  overflow: auto;
+  padding-inline: var(--openbot-space-1);
+  gap: var(--openbot-space-1);
 }
 
 .computer-use-help h1 {
   margin: 0;
-  color: var(--openbot-text-primary);
-  font-size: var(--openbot-text-md);
-  font-weight: var(--openbot-weight-medium);
+  font-size: var(--openbot-text-lg);
+  font-weight: var(--openbot-weight-semibold);
   line-height: var(--openbot-leading-md);
+  text-wrap: balance;
 }
 
-.computer-use-help-header p {
-  margin: var(--openbot-space-0-5) 0 0;
-  color: var(--openbot-text-muted);
-  font-size: var(--openbot-text-sm);
-  line-height: var(--openbot-leading-sm);
-}
-
-.computer-use-help-steps {
-  display: flex;
-  flex-direction: column;
-  gap: var(--openbot-space-2);
+.computer-use-help p {
   margin: 0;
-  padding-inline-start: var(--openbot-space-4);
-  list-style: decimal;
   color: var(--openbot-text-secondary);
   font-size: var(--openbot-text-sm);
   line-height: var(--openbot-leading-sm);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
-.computer-use-help-status {
-  display: flex;
-  align-items: center;
-  gap: var(--openbot-space-1-5);
-  margin: 0;
-  color: var(--openbot-text-muted);
-  font-size: var(--openbot-text-sm);
-  line-height: var(--openbot-leading-sm);
-}
-
-.computer-use-help-status svg {
-  width: var(--openbot-icon-sm);
-  height: var(--openbot-icon-sm);
-  flex: 0 0 auto;
-  color: var(--openbot-success);
-}
-
-.computer-use-help-status.is-error {
+.computer-use-help p[role="alert"] {
   color: var(--openbot-danger);
 }
 
-.computer-use-drag-card {
-  position: relative;
-  width: 210px;
-  min-height: 94px;
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: var(--openbot-space-1);
-  align-self: center;
-  box-sizing: border-box;
-  border: 1px solid var(--openbot-border-strong);
-  border-radius: var(--openbot-radius-lg);
-  background: var(--openbot-bg-control);
+.computer-use-drag-card.ui-button {
+  --drag-accent: var(--openbot-onboarding-free);
+  gap: var(--openbot-space-3);
+  height: 48px;
+  min-width: 188px;
+  max-width: 100%;
+  padding: 0 var(--openbot-space-3);
   color: var(--openbot-text-primary);
+  background: color-mix(in srgb, var(--drag-accent) 9%, var(--openbot-bg-surface-raised));
+  border-radius: var(--openbot-radius-card);
+  border: 1px solid color-mix(in srgb, var(--drag-accent) 36%, var(--openbot-glass-border));
   cursor: grab;
   -webkit-app-region: no-drag;
 }
 
-.computer-use-drag-card:hover {
-  border-color: var(--openbot-accent-strong);
-  background: var(--openbot-bg-control-hover);
+.computer-use-drag-card.ui-button:hover {
+  background: color-mix(in srgb, var(--drag-accent) 16%, var(--openbot-bg-surface-raised));
+  border-color: var(--drag-accent);
 }
 
-.computer-use-drag-card:active,
-.computer-use-drag-card.is-dragging {
+.computer-use-drag-card.ui-button:active {
   cursor: grabbing;
 }
 
-.computer-use-drag-handle {
-  position: absolute;
-  top: var(--openbot-space-2);
-  inset-inline-end: var(--openbot-space-2);
-  color: var(--openbot-text-dim);
+.computer-use-drag-card > * {
+  pointer-events: none;
 }
 
-.computer-use-drag-handle svg {
-  width: var(--openbot-icon-sm);
-  height: var(--openbot-icon-sm);
-}
-
-.computer-use-drag-icon {
-  width: 36px;
-  height: 36px;
-  display: grid;
-  place-items: center;
-}
-
-.computer-use-drag-icon img {
-  width: 36px;
-  height: 36px;
+.computer-use-drag-card img {
+  width: var(--openbot-control-sm);
+  height: var(--openbot-control-sm);
   object-fit: contain;
 }
 
-.computer-use-drag-icon svg {
-  width: var(--openbot-icon-md);
-  height: var(--openbot-icon-md);
-  color: var(--openbot-text-secondary);
-}
-
 .computer-use-drag-card strong {
-  font-size: var(--openbot-text-sm);
-  font-weight: var(--openbot-weight-medium);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--openbot-text-md);
+  font-weight: var(--openbot-weight-semibold);
 }
 
-.computer-use-drag-card > span:last-child {
-  color: var(--openbot-text-muted);
-  font-size: var(--openbot-text-sm);
+.computer-use-drag-card > svg:last-child {
+  color: var(--drag-accent);
 }
 
-.computer-use-help-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--openbot-space-2);
+.computer-use-result-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 44px;
+  color: var(--openbot-text-primary);
+  background: var(--openbot-bg-surface-raised);
+  border-radius: var(--openbot-radius-pill);
+  border: 1px solid var(--openbot-glass-border);
+}
+
+.computer-use-help .computer-use-result-icon > svg {
+  color: var(--openbot-success-text);
+}
+
+.computer-use-guide {
+  --guide-motion: 3200ms infinite both;
+  position: relative;
+  height: 100vh;
+  overflow: clip;
+  pointer-events: none;
+  color: var(--openbot-onboarding-free);
+}
+
+.computer-use-guide-target {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 43%;
+  border: 2px solid currentColor;
+  border-radius: var(--openbot-radius-card);
+  background: linear-gradient(color-mix(in srgb, currentColor 16%, transparent), transparent);
+  mask-image: linear-gradient(var(--openbot-paper-text) 32%, transparent);
+}
+
+.computer-use-guide-path {
+  position: absolute;
+  inset: 23% 0 var(--openbot-space-2);
+  width: 100%;
+}
+
+.computer-use-guide-trail {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 3px;
+  translate: -50% 0;
+  transform-origin: bottom;
+  background: radial-gradient(circle, currentColor 1.4px, transparent 1.6px) center bottom / 3px 9px;
+  mask-image: linear-gradient(transparent, var(--openbot-paper-text) 10%, var(--openbot-paper-text) 70%, transparent);
+}
+
+.computer-use-guide-flight {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  transform-origin: top;
+}
+
+.computer-use-guide-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  transform: translateY(-50%);
+  border-radius: var(--openbot-radius-lg);
+  background: var(--openbot-bg-surface);
+  border: 1px solid color-mix(in srgb, currentColor 44%, var(--openbot-glass-border));
+}
+
+.computer-use-guide-icon img {
+  width: var(--openbot-control-md);
+  height: var(--openbot-control-md);
+  object-fit: contain;
+}
+
+.computer-use-guide .computer-use-guide-path > svg {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .computer-use-agent-cursor-pointer {
+    transition: scale var(--openbot-duration-overlay) var(--openbot-ease-out);
+  }
+
+  @starting-style {
+    .computer-use-agent-cursor-pointer {
+      scale: 0.6;
+    }
+  }
+
+  .computer-use-agent-cursor[data-hidden] .computer-use-agent-cursor-pointer {
+    scale: 0.6;
+  }
+
+  .computer-use-drag-card {
+    transition: transform var(--openbot-duration-normal) var(--openbot-ease-out);
+  }
+
+  .computer-use-drag-card:hover {
+    transform: translateY(-2px);
+  }
+
+  .computer-use-drag-card:active {
+    transform: scale(0.96);
+  }
+
+  .computer-use-guide-flight {
+    mask-image: linear-gradient(to right, transparent, var(--openbot-paper-text) 16%);
+    mask-clip: no-clip;
+    mask-repeat: repeat-y;
+    animation: computer-use-lift var(--guide-motion);
+  }
+
+  .computer-use-guide-flight::before {
+    content: "";
+    position: absolute;
+    right: calc(50% + 24px);
+    top: -23px;
+    width: 172px;
+    height: 95px;
+    background: url("@openbot/ui/assets/onboarding/robot-hand-free.webp") right center / auto 100% no-repeat;
+    transform-origin: right 23px;
+    animation: computer-use-point var(--guide-motion);
+  }
+
+  .computer-use-guide-trail {
+    animation: computer-use-trail var(--guide-motion);
+  }
+
+  .computer-use-guide-target {
+    animation: computer-use-arrive var(--guide-motion);
+  }
+
+  .computer-use-result-icon {
+    animation: computer-use-confirm var(--openbot-duration-overlay) var(--openbot-ease-out) both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .computer-use-guide-flight {
+    display: none;
+  }
+
+  .computer-use-guide .computer-use-guide-path > svg {
+    display: block;
+    margin-inline: auto;
+  }
+}
+
+@keyframes computer-use-lift {
+  0% {
+    opacity: 0;
+    transform: translateY(calc(100% - 24px)) scale(0.9);
+  }
+  9%,
+  15% {
+    opacity: 1;
+    transform: translateY(calc(100% - 36px));
+    animation-timing-function: cubic-bezier(0.42, 0, 0.18, 1);
+  }
+  51%,
+  58% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  66%,
+  100% {
+    opacity: 0;
+    transform: translateY(0) scale(0.9);
+  }
+}
+
+@keyframes computer-use-point {
+  0% {
+    transform: translateX(-72px) rotate(24deg);
+  }
+  14% {
+    transform: rotate(20deg);
+  }
+  36% {
+    transform: rotate(-6deg);
+  }
+  52% {
+    opacity: 1;
+    transform: rotate(0deg);
+  }
+  60%,
+  100% {
+    opacity: 0;
+    transform: translateX(-56px) rotate(6deg);
+  }
+}
+
+@keyframes computer-use-trail {
+  0%,
+  15% {
+    opacity: 0;
+    transform: scaleY(0.06);
+    animation-timing-function: cubic-bezier(0.42, 0, 0.18, 1);
+  }
+  51% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  63%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes computer-use-arrive {
+  0%,
+  75%,
+  100% {
+    opacity: 0;
+  }
+  24% {
+    opacity: 0.36;
+  }
+  49%,
+  58% {
+    opacity: 1;
+  }
+}
+
+@keyframes computer-use-confirm {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
 }

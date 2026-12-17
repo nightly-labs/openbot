@@ -33,11 +33,35 @@
   margin-top: var(--openbot-space-3);
 }
 
+.message-content-blocks > .message-markdown {
+  line-height: var(--openbot-leading-lg);
+}
+
+:where(.message-content-blocks, .file-preview-markdown)
+  > .message-markdown
+  > .message-markdown-heading:not(:first-child) {
+  margin-top: var(--openbot-space-4);
+}
+
+:where(.message-content-blocks, .file-preview-markdown)
+  > .message-markdown
+  > .message-markdown-heading:is([data-level="1"], [data-level="2"]):not(:first-child) {
+  margin-top: var(--openbot-space-6);
+}
+
+:where(.message-content-blocks, .file-preview-markdown)
+  > .message-markdown
+  > .message-markdown-heading
+  + :is(p, ul, ol, blockquote) {
+  margin-top: var(--openbot-space-1-5);
+}
+
 .message-markdown-heading {
   margin: 0;
   color: inherit;
   font-weight: var(--openbot-weight-semibold);
   letter-spacing: var(--openbot-tracking-tight);
+  text-wrap: balance;
 }
 
 .message-markdown-heading:is([data-level="1"], [data-level="2"]) {
@@ -48,6 +72,20 @@
 .message-markdown-heading:is([data-level="3"], [data-level="4"], [data-level="5"], [data-level="6"]) {
   font-size: var(--openbot-text-xl);
   line-height: var(--openbot-leading-xl);
+}
+
+:where(.message-content-blocks, .file-preview-markdown)
+  > .message-markdown
+  > .message-markdown-heading[data-level="1"] {
+  font-size: var(--openbot-text-3xl);
+  line-height: var(--openbot-leading-3xl);
+}
+
+:where(.message-content-blocks, .file-preview-markdown)
+  > .message-markdown
+  > .message-markdown-heading:is([data-level="4"], [data-level="5"], [data-level="6"]) {
+  font-size: inherit;
+  line-height: inherit;
 }
 
 .message-markdown strong {
@@ -72,12 +110,34 @@
 
 .message-markdown ol {
   list-style: decimal;
+  padding-inline-start: max(
+    var(--openbot-space-6),
+    calc(var(--message-list-marker-width, 0ch) + var(--openbot-space-3))
+  );
+}
+
+.message-markdown li::marker {
+  color: var(--openbot-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.message-markdown ul:not(:has(> li:not(.message-markdown-task))) {
+  padding-inline-start: 0;
 }
 
 .message-markdown li + li,
 .message-markdown li > :is(ul, ol),
 .message-markdown .message-markdown-task-body > :is(ul, ol) {
   margin-top: var(--openbot-space-1);
+}
+
+.message-markdown
+  :is(li, .message-markdown-task-body)
+  > :is(p, blockquote, .message-code-block, .message-preview, .message-table-frame, .message-markdown-heading):not(
+    :first-child
+  ),
+.message-markdown li:has(> p) + li {
+  margin-top: var(--openbot-space-2);
 }
 
 .message-markdown-task {
@@ -112,7 +172,7 @@
   margin-top: var(--openbot-space-2);
 }
 
-.message-markdown :not(pre) > code {
+.message-markdown :where(:not(pre)) > code {
   border: 1px solid var(--openbot-border);
   border-radius: var(--openbot-radius-xs);
   background: var(--openbot-bg-control);
@@ -120,6 +180,8 @@
   color: var(--openbot-text-primary);
   font-family: var(--openbot-font-mono);
   font-size: var(--openbot-text-md);
+  box-decoration-break: clone;
+  overflow-wrap: anywhere;
   white-space: break-spaces;
 }
 
@@ -216,6 +278,7 @@
   border-spacing: 0;
   background: transparent;
   color: var(--message-block-text);
+  font-variant-numeric: tabular-nums;
 }
 
 :is(.message-data-table, .message-markdown-table) :is(th, td) {
@@ -259,11 +322,11 @@
   border-end-end-radius: var(--message-block-inner-radius);
 }
 
-.message-markdown-table [data-align="center"] {
+:is(.message-data-table, .message-markdown-table) [data-align="center"] {
   text-align: center;
 }
 
-.message-markdown-table [data-align="right"] {
+:is(.message-data-table, .message-markdown-table) [data-align="right"] {
   text-align: right;
 }
 
@@ -528,11 +591,11 @@
   transition: transform var(--openbot-duration-overlay) cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-:dir(rtl) .selection-actions-expand svg {
+:where(:dir(rtl)) .selection-actions-expand svg {
   scale: -1 1;
 }
 
-.selection-actions-expand[aria-expanded="true"] svg {
+.selection-actions-expand:where([aria-expanded="true"]) svg {
   transform: rotate(180deg);
 }
 
@@ -1011,14 +1074,6 @@
   overflow-wrap: anywhere;
 }
 
-.message-data-table [data-align="center"] {
-  text-align: center;
-}
-
-.message-data-table [data-align="right"] {
-  text-align: right;
-}
-
 .message-comparison-table-yes {
   color: var(--openbot-success);
 }
@@ -1038,6 +1093,11 @@
   transition:
     color var(--openbot-duration-hover) ease,
     text-decoration-color var(--openbot-duration-hover) ease;
+}
+
+:where(.file-preview-markdown, [data-author="assistant"] .message-content-blocks) .message-link {
+  color: var(--openbot-accent-text);
+  text-decoration-color: currentColor;
 }
 
 .message-link-icon {
@@ -1718,7 +1778,7 @@
   vertical-align: top;
 }
 
-.reference-chip.message-reference-chip .reference-chip-icon > svg.lucide {
+.reference-chip.message-reference-chip .reference-chip-icon > svg.openbot-icon {
   margin-top: var(--openbot-space-0-5);
 }
 

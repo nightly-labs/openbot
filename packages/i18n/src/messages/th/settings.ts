@@ -27,6 +27,8 @@ export const messages = {
   "settings.backgroundBlur.description": "เบลอด้านหลังเมนูและกล่องโต้ตอบ จะปิดไว้ตั้งแต่แรกบนคอมพิวเตอร์ที่ไม่มี GPU",
   "settings.movingFaces.title": "ใบหน้าเอเจนต์เคลื่อนไหว",
   "settings.movingFaces.description": "ใบหน้าเอเจนต์กะพริบตาและเคลื่อนไหว จะหยุดนิ่งตั้งแต่แรกบนคอมพิวเตอร์ที่ไม่มี GPU",
+  "settings.iconAnimations.title": "ภาพเคลื่อนไหวของไอคอน",
+  "settings.iconAnimations.description": "ไอคอนจะเด้งเมื่อคุณเลื่อนตัวชี้ไปเหนือส่วนควบคุม",
   "settings.startupAnimation.title": "แอนิเมชันตอนเริ่มต้น",
   "settings.startupAnimation.description": "แสดงแอนิเมชันเอเจนต์ระหว่างที่ OpenBot กำลังเปิด",
   "settings.logoColor.title": "สีโลโก้",
@@ -379,6 +381,13 @@ export const messages = {
     "เปิด: ข้อมูลเมตาด้านการใช้งานและความเสถียรจะส่งไปยังระบบวิเคราะห์ที่ OpenBot โฮสต์เอง พร้อม ID บัญชีและอีเมลของคุณ เว็บไซต์ที่คุณและเอเจนต์เข้าชม การใช้เครื่องมือ และสรุปการตั้งค่ารายวัน ปิด: จะส่งเฉพาะการใช้งานพื้นฐาน เช่น จำนวนรอบและจำนวนโทเค็น พร้อม ID การติดตั้งแบบสุ่ม แชท ไฟล์ และพรอมต์จะไม่ถูกส่งเลย",
   "settings.analytics.webDescription":
     "เปิด: ข้อมูลเมตาด้านการใช้งานและความเสถียรจะส่งไปยังระบบวิเคราะห์ที่ OpenBot โฮสต์เอง พร้อม ID บัญชีและอีเมลของคุณ ปิด: ข้อมูลเมตาเดียวกันจะส่งพร้อม ID การติดตั้งแบบสุ่มเท่านั้น แชท ไฟล์ และพรอมต์จะไม่ถูกส่งเลย การตั้งค่านี้มีผลกับเบราว์เซอร์นี้",
+  "settings.telemetryOff.title": "ปิดการวัดผลทั้งหมด",
+  "settings.telemetryOff.description":
+    "แอปนี้และเซิร์ฟเวอร์บนคอมพิวเตอร์เครื่องนี้จะไม่ส่งข้อมูลการใช้งานหรือรายงานข้อผิดพลาด OpenBot จะลบ ID การติดตั้งแบบสุ่ม",
+  "settings.telemetryOff.confirmTitle": "ปิดการวัดผลทั้งหมดไหม",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot จะหยุดส่งข้อมูลการใช้งานและรายงานข้อผิดพลาดจากแอปนี้และจากเซิร์ฟเวอร์บนคอมพิวเตอร์เครื่องนี้ เมื่อมีปัญหาเราจะมองไม่เห็น จึงแก้ไขได้ช้าลง",
+  "settings.telemetryOff.confirm": "ปิด",
   "settings.tab.general.title": "ทั่วไป",
   "settings.tab.general.description": "เลือกวิธีการทำงานของแชทและสิ่งที่ OpenBot แชร์",
   "settings.tab.agents.title": "เอเจนต์",
@@ -822,6 +831,7 @@ export const messages = {
   "settings.voice.speech.model.xai.description":
     "ส่งข้อความคำตอบไปยัง xAI ใช้ API key ของคุณเอง และ xAI จะเรียกเก็บเงินทุกครั้งที่ใช้",
   "settings.voice.speech.serverSpeaks": "ตอนนี้เซิร์ฟเวอร์เสียงของคุณอ่านคำตอบออกเสียง",
+  "settings.voice.speech.serverVoice": "เซิร์ฟเวอร์เสียงของคุณสร้างคำตอบด้วยเสียง",
   "settings.voice.speech.section": "คำตอบด้วยเสียง",
   "settings.voice.speech.model.description": "อ่านคำตอบออกเสียงบนคอมพิวเตอร์นี้ ใน 31 ภาษา",
   "settings.voice.speech.readReplies.title": "อ่านคำตอบออกเสียง",
@@ -870,6 +880,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "แสดงปุ่มลัดแป้นพิมพ์",
   "settings.shortcuts.command.openSettings": "เปิดการตั้งค่า",
   "settings.shortcuts.command.stopAllAgents": "หยุดเอเจนต์ทั้งหมด",
+  "settings.shortcuts.command.switchAgent": "สลับเอเจนต์",
   "settings.shortcuts.command.switchServer": "สลับเซิร์ฟเวอร์",
   "settings.shortcuts.command.zoom": "ซูม",
   "settings.shortcuts.refused.invalid": "เพิ่มปุ่มปรับแต่ง",

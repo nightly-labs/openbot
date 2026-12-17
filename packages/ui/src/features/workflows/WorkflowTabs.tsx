@@ -9,6 +9,7 @@ export interface WorkflowCanvasTabs {
   ids: readonly string[];
   onClose: (workflowId: string) => void;
   onCloseOthers: (workflowId: string) => void;
+  onCloseLeft: (workflowId: string) => void;
   onCloseRight: (workflowId: string) => void;
   onMove: (workflowId: string, index: number) => void;
 }
@@ -36,6 +37,7 @@ export function WorkflowTabs(props: {
   onOpen: (workflowId: string) => void;
   onNew: () => void;
   onRename: (workflowId: string, title: string) => void;
+  onDelete: (workflowId: string) => void;
 }) {
   const { t } = useText();
   const threads = () => props.tabs.map(asThread);
@@ -52,10 +54,12 @@ export function WorkflowTabs(props: {
         onNew={props.onNew}
         onClose={(id) => props.control?.onClose(id)}
         onCloseOthers={(id) => props.control?.onCloseOthers(id)}
+        onCloseToTheLeft={(id) => props.control?.onCloseLeft(id)}
         onCloseToTheRight={(id) => props.control?.onCloseRight(id)}
         onMove={(id, index) => props.control?.onMove(id, index)}
         onRestore={props.onOpen}
         onRename={props.readOnly ? undefined : props.onRename}
+        onDelete={props.readOnly ? undefined : props.onDelete}
         tabText={{
           list: t("workflow.canvas.tabs.list"),
           actions: t("workflow.canvas.tabs.actions"),

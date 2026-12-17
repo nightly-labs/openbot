@@ -27,6 +27,7 @@ import type {
   VoiceLiveEvent,
   VoiceTranscriptionResult,
 } from "@openbot/contracts/ipc";
+import type { McpManagementInput, McpManagementState } from "@openbot/contracts/openbot-mcp";
 import type { TeamClientUseKind } from "@openbot/contracts/team-protocol/client-kind-v1";
 import type { WatchRelaySetup } from "@openbot/contracts/team-protocol/watch-relay-v1";
 import type { WorkflowSpotEvent } from "@openbot/contracts/team-protocol/workflow-presence-v1";
@@ -36,6 +37,7 @@ import type { AgentService } from "../../backend/agent-service";
 import type { BrowserHost } from "../../backend/browser-host";
 import type { ChannelService } from "../../backend/channel-service";
 import type { CrmPeopleOperations } from "../../backend/crm/crm-handle";
+import type { CustomWidgetStore } from "../../backend/custom-widget-store";
 import type { MailboxStore } from "../../backend/mailbox-store";
 import type { MessagingService } from "../../backend/messaging/messaging-service";
 import type { RoutineFlowsHandle } from "../../backend/routine-flows/routine-flows";
@@ -55,6 +57,7 @@ import type { AgentMarketplaceService } from "../agent-marketplace-service";
 import type { AgentMemoryLimitSetting } from "../agent-memory-limit-preference-store";
 import type { AgentTemplateService } from "../agent-template-service";
 import type { PreviewFile } from "../attachment-previews";
+import type { BackgroundCompactionControl } from "../background-compaction-preference-store";
 import type { listBackgroundProcesses, stopBackgroundProcess } from "../background-processes";
 import type { BitwardenConnectorService } from "../bitwarden-connector-service";
 import type { BrowserProfileService } from "../browser-profile-service";
@@ -123,6 +126,7 @@ import type { SkillLearningPreferenceStore } from "../skill-learning-preference-
 import type { SkillMarketplaceService } from "../skill-marketplace-service";
 import type { TeamStore } from "../team-store";
 import type { VaultService } from "../vault-service";
+import type { VoiceAudioControl } from "../voice-audio-preference-store";
 import type { VoiceOperationError } from "../voice-model-service";
 import type { WorkflowFileExporter } from "../workflow-file-export";
 import type { WorkflowFoldersService } from "../workflow-folders-service";
@@ -137,6 +141,7 @@ type TeamApiAgentMethods = Pick<
   | "getUsage"
   | "getAnalytics"
   | "getHostAnalytics"
+  | "getMemberMessageStats"
   | "getServerRecap"
   | "listModels"
   | "listAgents"
@@ -181,6 +186,7 @@ type TeamApiAgentMethods = Pick<
   | "resolveAvatar"
   | "readConversation"
   | "readConversationFor"
+  | "readConversationMetadataFor"
   | "readConversationPageFor"
   | "searchConversationMessages"
   | "searchConversationFiles"
@@ -235,6 +241,10 @@ export type TeamApiAgents = TeamApiAgentMethods & {
   on: (event: "event", listener: (event: AgentEvent, memberId?: string) => void) => void;
   off: (event: "event", listener: (event: AgentEvent, memberId?: string) => void) => void;
 };
+
+export interface TeamApiOpenBotMcp {
+  manage(input: McpManagementInput): Effect.Effect<McpManagementState, unknown>;
+}
 
 export type TeamApiMcpServers = Pick<
   AgentService,
@@ -345,6 +355,7 @@ export type TeamApiDashboardPages = Pick<
   DashboardPagesService,
   "list" | "read" | "change" | "removeAgent" | "canPublish"
 >;
+export type TeamApiCustomWidgets = Pick<CustomWidgetStore, "snapshot" | "find" | "apply" | "readPicture">;
 export type TeamApiWorkflowFolders = Pick<WorkflowFoldersService, "read" | "change">;
 export type TeamApiMachine = Pick<
   MachineAlertMonitor,
@@ -452,10 +463,12 @@ export type TeamApiWorkflows = Pick<
   WorkflowsHandle,
   | "list"
   | "listWithGraphs"
+  | "scheduledTriggers"
   | "get"
   | "create"
   | "rename"
   | "setPaused"
+  | "setConcurrency"
   | "remove"
   | "saveGraph"
   | "versions"
@@ -465,10 +478,15 @@ export type TeamApiWorkflows = Pick<
   | "runStep"
   | "stopStep"
   | "stopRun"
+  | "stopAllRuns"
   | "retryStep"
   | "decide"
   | "runs"
   | "run"
+  | "queue"
+  | "runQueued"
+  | "removeQueued"
+  | "clearQueue"
   | "stepSettings"
   | "workflowOf"
   | "githubHistory"
@@ -577,7 +595,9 @@ export interface TeamApiAdmin {
   promptCacheTtl?: Pick<PromptCacheTtlPreferenceStore, "get" | "set">;
   claudeUserSetup?: ClaudeUserSetupControl;
   cacheExpiryCompaction?: CacheExpiryCompactionControl;
+  backgroundCompaction?: BackgroundCompactionControl;
   promptSuggestions?: PromptSuggestionsControl;
+  voiceAudio?: Pick<VoiceAudioControl, "read" | "set">;
   mediaApprovalCredits?: MediaApprovalCreditsControl;
   googleAppsUsage?: GoogleAppsUsageControl;
   creditAsks?: Pick<CreditAsksControl, "setMuted" | "mutedFor">;
@@ -770,6 +790,7 @@ export interface TeamApiOptions {
   onClientMessage?: ((client: TeamClientUseKind) => void) | undefined;
   events?: HostEventsApi | undefined;
   channels?: ChannelService | undefined;
+  openbotMcp?: TeamApiOpenBotMcp | undefined;
   mcpServers?: TeamApiMcpServers | undefined;
   mcpServerOwners?: TeamApiMcpServerOwners | undefined;
   mcpAccess?: TeamApiMcpAccess | undefined;
@@ -790,6 +811,7 @@ export interface TeamApiOptions {
   libraryFolders?: TeamApiLibraryFolders;
   dashboard?: TeamApiDashboard;
   dashboardPages?: TeamApiDashboardPages;
+  customWidgets?: TeamApiCustomWidgets;
   workflowFolders?: TeamApiWorkflowFolders;
   machine?: TeamApiMachine;
   backgroundProcesses?: TeamApiBackgroundProcesses;

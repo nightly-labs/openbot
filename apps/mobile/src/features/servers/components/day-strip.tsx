@@ -3,6 +3,7 @@ import { Typography } from "heroui-native";
 import { useEffect, useRef, useState } from "react";
 import { FlatList, Pressable, View } from "react-native";
 import { haptics } from "@/shared/lib/haptics";
+import { useReducedMotion } from "@/shared/lib/motion";
 
 const DAY_MS = 86_400_000;
 export const DAY_STRIP_LENGTH = 7;
@@ -32,6 +33,7 @@ export function DayStrip({
   onSelectDay,
   onStartChange,
 }: DayStripProps) {
+  const reducedMotion = useReducedMotion();
   const [width, setWidth] = useState(0);
   const column = width / DAY_STRIP_LENGTH;
   const list = useRef<FlatList<number>>(null);
@@ -46,9 +48,9 @@ export function DayStrip({
   useEffect(() => {
     if (!column || shown.current === index) return;
     shown.current = index;
-    target.current = index;
-    list.current?.scrollToOffset({ offset: index * column, animated: true });
-  }, [index, column]);
+    target.current = reducedMotion ? null : index;
+    list.current?.scrollToOffset({ offset: index * column, animated: !reducedMotion });
+  }, [index, column, reducedMotion]);
 
   const dayAt = (item: number) => addCalendarDays(origin, item - DAY_RADIUS);
 

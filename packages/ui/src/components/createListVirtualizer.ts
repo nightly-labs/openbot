@@ -7,7 +7,6 @@ import {
   Virtualizer,
 } from "@tanstack/virtual-core";
 import { type Accessor, createEffect, createSignal, onSettled, untrack } from "solid-js";
-import { prefersReducedMotion } from "../utils";
 
 interface ListRow {
   key: string;
@@ -30,7 +29,6 @@ export interface ListVirtualizer {
   reveal: (fromIndex: number, toIndex: number) => void;
 }
 
-const SMOOTH_SCROLL_SCREENS = 2;
 const FALLBACK_RECT = { width: 0, height: 400 };
 
 export function createListVirtualizer(options: ListVirtualizerOptions): ListVirtualizer {
@@ -113,8 +111,7 @@ export function createListVirtualizer(options: ListVirtualizerOptions): ListVirt
     if (top < viewTop) target = top;
     else if (bottom > viewBottom) target = Math.min(top, bottom - element.clientHeight);
     if (target === undefined) return;
-    const far = Math.abs(target - viewTop) > element.clientHeight * SMOOTH_SCROLL_SCREENS;
-    element.scrollTo({ top: Math.max(0, target), behavior: far || prefersReducedMotion() ? "auto" : "smooth" });
+    element.scrollTo({ top: Math.max(0, target), behavior: "instant" });
   }
 
   return {

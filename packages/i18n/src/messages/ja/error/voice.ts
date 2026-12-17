@@ -18,7 +18,11 @@ export const messages = {
   "error.voice.transcriptionTimedOut": "音声文字起こしがタイムアウトしました。",
   "error.voice.prepareRequired":
     "ローカル音声文字起こしを使用できません。`bun run voice:prepare` を実行し、OpenBot を再起動してください。",
+  "error.voice.runtimeLoadFailed":
+    "ローカル音声文字起こしを開始できませんでした。OpenBot を更新するか、設定 → 音声 でクラウドの音声入力モデルまたは音声サーバーを選択してください。",
   "error.voice.transcriptionFailed": "OpenBot はこの録音を文字起こしできませんでした。",
+  "error.voice.notUnderstood":
+    "OpenBot はこの録音を聞き取れませんでした。もう一度話すか、設定 → 音声 で言語と音声認識モデルを確認してください。",
   "error.voice.videoModelMissing": "設定 → 音声 で録音用の音声認識モデルが設定されていません。",
   "error.voice.videoModelMissingServer":
     "このサーバーには音声認識モデルが設定されていません。オーナーまたは管理者が、サーバーの設定の「音声認識」でモデルを設定できます。",

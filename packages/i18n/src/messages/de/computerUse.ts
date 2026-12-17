@@ -4,9 +4,13 @@ import type { messages as source } from "../en/computerUse";
 export const messages = {
   "computerUse.permission.screenRecording.title": "Bildschirmaufnahme",
   "computerUse.permission.screenRecording.description": "Erlaubt OpenBot, App-Fenster zu sehen.",
+  "computerUse.permission.screenRecording.stillMissing":
+    "Ist der Schalter schon an, entferne OpenBot mit − aus „Bildschirm- und Systemaudioaufnahme“ und füge es erneut hinzu. Starte OpenBot dann neu.",
   "computerUse.permission.screenRecording.pane": "Bildschirm- und Systemaudioaufnahme",
   "computerUse.permission.accessibility.title": "Bedienungshilfen",
   "computerUse.permission.accessibility.description": "Erlaubt OpenBot, zu klicken und zu tippen.",
+  "computerUse.permission.accessibility.stillMissing":
+    "Ist der Schalter schon an, entferne OpenBot mit − aus „Bedienungshilfen“ und füge es erneut hinzu.",
   "computerUse.permission.accessibility.pane": "Bedienungshilfen",
   "computerUse.error.check": "OpenBot konnte die Computersteuerung nicht prüfen.",
   "computerUse.error.openSettings": "OpenBot konnte die Systemeinstellungen nicht öffnen.",
@@ -34,13 +38,13 @@ export const messages = {
   "computerUse.manageLabel": "{permission} verwalten",
   "computerUse.grantLabel": "{permission} erteilen",
   "computerUse.help.title": "{permission} aktivieren",
-  "computerUse.help.paneOpen": "Die Systemeinstellungen sind bei {pane} geöffnet.",
+  "computerUse.help.enabled": "{permission} ist aktiv",
+  "computerUse.help.enableApp": "Aktiviere den Schalter neben {name}.",
+  "computerUse.help.ifMissing": "Fehlt die App? Ziehe sie in die Liste.",
+  "computerUse.help.select": "Drücke {shortcut}, um einen Bereich auszuwählen.",
+  "computerUse.help.reopen": "Wenn macOS dich dazu auffordert, beende und öffne {name} erneut.",
   "computerUse.help.dragLabel":
     "Ziehe {name} in die Systemeinstellungen oder drücke darauf, um es im Finder anzuzeigen",
-  "computerUse.help.dragToAdd": "Zum Hinzufügen ziehen",
-  "computerUse.help.findInList": "Suche {name} in der Liste.",
-  "computerUse.help.dragIntoList": "Ziehe {name}.app in die Liste.",
-  "computerUse.help.turnOn": "Aktiviere den Schalter.",
   "computerUse.help.showInFinder": "Im Finder anzeigen",
   "computerUse.help.revealFailed": "Die Anwendung konnte nicht im Finder angezeigt werden.",
   "computerUse.help.dragFailed": "Die Anwendung konnte nicht gezogen werden.",

@@ -30,6 +30,8 @@ export const messages = {
   "settings.movingFaces.title": "Volti degli agenti animati",
   "settings.movingFaces.description":
     "I volti degli agenti sbattono le palpebre e si muovono. All’inizio sono fermi su un computer senza GPU.",
+  "settings.iconAnimations.title": "Animazioni delle icone",
+  "settings.iconAnimations.description": "Le icone rimbalzano quando passi il puntatore su un controllo.",
   "settings.startupAnimation.title": "Animazione di avvio",
   "settings.startupAnimation.description": "Mostra l’animazione degli agenti mentre OpenBot si apre.",
   "settings.logoColor.title": "Colore del logo OpenBot",
@@ -409,6 +411,13 @@ export const messages = {
     "Attivo: i metadati di utilizzo e affidabilità vanno all’analisi self-hosted di OpenBot con l’ID e l’email del tuo account, i siti web visitati da te e dai tuoi agenti, l’uso degli strumenti e un riepilogo giornaliero della tua configurazione. Disattivo: vanno solo i dati di utilizzo di base, come turni e numero di token, con un ID di installazione casuale. Chat, file e prompt non vengono mai inviati.",
   "settings.analytics.webDescription":
     "Attivo: i metadati di utilizzo e affidabilità vanno all’analisi self-hosted di OpenBot con l’ID e l’email del tuo account. Disattivo: gli stessi metadati vanno solo con un ID di installazione casuale. Chat, file e prompt non vengono mai inviati. Questa impostazione vale per questo browser.",
+  "settings.telemetryOff.title": "Disattiva tutta la telemetria",
+  "settings.telemetryOff.description":
+    "Questa app e il server di questo computer non inviano dati di utilizzo né segnalazioni di errore. OpenBot elimina l’ID di installazione casuale.",
+  "settings.telemetryOff.confirmTitle": "Disattivare tutta la telemetria?",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot smette di inviare dati di utilizzo e segnalazioni di errore da questa app e dal server di questo computer. Se qualcosa non funziona non lo vediamo, quindi lo correggiamo più lentamente.",
+  "settings.telemetryOff.confirm": "Disattiva",
   "settings.tab.general.title": "Generale",
   "settings.tab.general.description": "Scegli come funzionano le chat e cosa condivide OpenBot.",
   "settings.tab.agents.title": "Agenti",
@@ -917,6 +926,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "Mostra le scorciatoie da tastiera",
   "settings.shortcuts.command.openSettings": "Apri le impostazioni",
   "settings.shortcuts.command.stopAllAgents": "Ferma tutti gli agenti",
+  "settings.shortcuts.command.switchAgent": "Cambia agente",
   "settings.shortcuts.command.switchServer": "Cambia server",
   "settings.shortcuts.command.zoom": "Zoom",
   "settings.shortcuts.refused.invalid": "Aggiungi un tasto modificatore",

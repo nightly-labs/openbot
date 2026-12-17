@@ -46,7 +46,7 @@ export function WrappedPromoCard(props: WrappedEntryProps & { onDismiss: () => v
       <div class="sidebar-mobile-app-platforms wrapped-promo-actions">
         <Button type="button" size="sm" onClick={() => props.onOpen()}>
           <Play class="sidebar-mobile-app-platform-logo" aria-hidden="true" />
-          {t("wrapped.entry.play")}
+          <span class="sidebar-mobile-app-button-label">{t("wrapped.entry.play")}</span>
         </Button>
       </div>
     </section>

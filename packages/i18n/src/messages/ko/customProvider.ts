@@ -34,6 +34,7 @@ export const messages = {
   "customProvider.error.contextWindowInvalid": "{min}에서 {max} 사이의 정수 토큰 수를 입력해 주세요.",
   "customProvider.error.maxOutputInvalid": "{min}에서 {max} 사이의 정수 토큰 수를 입력해 주세요.",
   "customProvider.error.maxOutputNeedsWindow": "최대 출력에는 컨텍스트 창이 필요해요.",
+  "customProvider.error.maxOutputAboveWindow": "최대 출력은 컨텍스트 창보다 작아야 해요.",
   "customProvider.error.headerNameRequired": "헤더 이름을 입력해 주세요.",
   "customProvider.error.headerNameInvalid": "올바른 HTTP 헤더 이름을 사용해 주세요.",
   "customProvider.error.headerDuplicate": "이 제공자에 {name}이(가) 이미 설정되어 있어요.",

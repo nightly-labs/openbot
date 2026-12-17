@@ -30,6 +30,8 @@ export const messages = {
   "settings.movingFaces.title": "Hareketli ajan yüzleri",
   "settings.movingFaces.description":
     "Ajan yüzleri göz kırpar ve hareket eder. GPU’su olmayan bir bilgisayarda başta durağandır.",
+  "settings.iconAnimations.title": "Simge animasyonları",
+  "settings.iconAnimations.description": "İşaretçiyi bir denetimin üzerine getirdiğinizde simgeler zıplar.",
   "settings.startupAnimation.title": "Açılış animasyonu",
   "settings.startupAnimation.description": "OpenBot açılırken ajan animasyonunu gösterir.",
   "settings.logoColor.title": "Logo rengi",
@@ -400,6 +402,13 @@ export const messages = {
     "Açık: kullanım ve güvenilirlik meta verileri, hesap kimliğiniz ve e-postanızla, sizin ve ajanlarınızın ziyaret ettiği web siteleriyle, araç kullanımıyla ve kurulumunuzun günlük özetiyle birlikte OpenBot'un kendi barındırdığı analitiğe gider. Kapalı: yalnızca tur ve token sayıları gibi temel kullanım bilgileri, rastgele bir kurulum kimliğiyle gider. Sohbetler, dosyalar ve istemler hiçbir zaman gönderilmez.",
   "settings.analytics.webDescription":
     "Açık: kullanım ve güvenilirlik meta verileri hesap kimliğiniz ve e-postanızla birlikte OpenBot'un kendi barındırdığı analizlerine gönderilir. Kapalı: aynı meta veriler yalnızca rastgele bir kurulum kimliğiyle gönderilir. Sohbetler, dosyalar ve istemler asla gönderilmez. Bu ayar bu tarayıcı için geçerlidir.",
+  "settings.telemetryOff.title": "Tüm telemetriyi kapat",
+  "settings.telemetryOff.description":
+    "Bu uygulama ve bu bilgisayardaki sunucu kullanım verisi ya da hata raporu göndermez. OpenBot rastgele kurulum kimliğini siler.",
+  "settings.telemetryOff.confirmTitle": "Tüm telemetri kapatılsın mı?",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot bu uygulamadan ve bu bilgisayardaki sunucudan kullanım verisi ve hata raporu göndermeyi durdurur. Bir sorun olduğunda bunu göremeyiz, bu yüzden daha yavaş düzeltiriz.",
+  "settings.telemetryOff.confirm": "Kapat",
   "settings.tab.general.title": "Genel ayarlar",
   "settings.tab.general.description": "Sohbetlerin nasıl çalışacağını ve OpenBot'un neyi paylaşacağını seçin.",
   "settings.tab.agents.title": "Ajanlar",
@@ -905,6 +914,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "Klavye kısayollarını göster",
   "settings.shortcuts.command.openSettings": "Ayarları aç",
   "settings.shortcuts.command.stopAllAgents": "Tüm ajanları durdur",
+  "settings.shortcuts.command.switchAgent": "Ajan değiştir",
   "settings.shortcuts.command.switchServer": "Sunucu değiştir",
   "settings.shortcuts.command.zoom": "Yakınlaştırma",
   "settings.shortcuts.refused.invalid": "Bir değiştirici tuş ekleyin",

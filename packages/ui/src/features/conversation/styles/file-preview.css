@@ -142,14 +142,33 @@
 .file-preview-markdown {
   max-width: 760px;
   margin: 0 auto;
-  padding: 24px 26px 48px;
+  padding: var(--openbot-space-6) clamp(var(--openbot-space-4), 6%, var(--openbot-space-8)) var(--openbot-space-8);
   color: var(--openbot-text-primary);
   overflow-wrap: anywhere;
 }
 
 .file-preview-markdown > .message-markdown {
-  font-size: var(--openbot-text-md);
-  line-height: 1.6;
+  font-size: var(--openbot-text-lg);
+  line-height: var(--openbot-leading-2xl);
+}
+
+.file-preview-markdown .message-code-block {
+  --message-block-inset: 0;
+  --message-block-inner-radius: 0;
+  --message-block-panel: var(--openbot-bg-surface);
+  border: 1px solid var(--openbot-border-strong);
+  border-radius: var(--openbot-radius-md);
+  background: var(--message-block-panel);
+}
+
+.file-preview-markdown .message-code-header {
+  border-bottom: 1px solid var(--openbot-border);
+}
+
+.file-preview-markdown .message-code-scroll {
+  max-height: none;
+  font-size: var(--openbot-text-sm);
+  line-height: var(--openbot-leading-md);
 }
 
 .file-preview-document-line {
@@ -410,6 +429,6 @@
   --panel-translate-x: -24px;
 }
 
-:dir(rtl) .file-preview-header svg[class~="lucide-arrow-left"] {
+:dir(rtl) .file-preview-header svg[class~="openbot-icon-arrow-left"] {
   transform: scaleX(-1);
 }

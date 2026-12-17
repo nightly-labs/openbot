@@ -17,11 +17,10 @@ import {
   uiConfirmAnswersWithPreview,
   uiConfirmPreviewEditable,
 } from "@openbot/contracts/ui-blocks";
+import { localizeGmailSendCard } from "@openbot/i18n/source";
 import { router } from "expo-router";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Check from "lucide-react-native/icons/check";
-import X from "lucide-react-native/icons/x";
 import { type ReactNode, useEffect, useState } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
@@ -36,6 +35,7 @@ import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { useSecondsUntil } from "@/shared/lib/countdown";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
+import { Check, X } from "@/shared/ui/icons";
 
 const DEFAULT_HOLD_MS = 800;
 const PREVIEW_MAX_HEIGHT = 240;
@@ -265,7 +265,7 @@ function FieldValue({ value, compact, stacked = false }: { value: string; compac
 }
 
 export function ConfirmBody({
-  spec,
+  spec: sentSpec,
   compact = false,
   selectValue,
   onSelect,
@@ -284,6 +284,8 @@ export function ConfirmBody({
   titleAccessory?: ReactNode;
 }) {
   const { theme } = useUniwind();
+  const { locale } = useText();
+  const spec = localizeGmailSendCard(sentSpec, locale);
   const fields = spec.fields ?? [];
   return (
     <View className="gap-2">
@@ -379,7 +381,8 @@ export function ChatConfirmPrompt({
   canSend: boolean;
   canEditPreview?: boolean;
 }) {
-  const { t } = useText();
+  const { t, locale } = useText();
+  const shownActions = localizeGmailSendCard(spec, locale).actions;
   const card = useChatCardSurface();
   const muted = useThemeColor("muted");
   const { disabled, submit } = controller;
@@ -488,7 +491,7 @@ export function ChatConfirmPrompt({
         ) : (
           <>
             <View className="flex-row flex-wrap justify-end gap-2">
-              {[...spec.actions].reverse().map((action) => {
+              {[...shownActions].reverse().map((action) => {
                 if (draft !== undefined && opensEditor(action)) return null;
                 const held = isHeld(action);
                 return (

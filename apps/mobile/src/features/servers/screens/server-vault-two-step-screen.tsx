@@ -3,9 +3,6 @@ import { scanFromURLAsync } from "expo-camera";
 import * as ImagePicker from "expo-image-picker";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import ImageIcon from "lucide-react-native/icons/image";
-import ScanQrCode from "lucide-react-native/icons/scan-qr-code";
-import ShieldCheck from "lucide-react-native/icons/shield-check";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -22,6 +19,7 @@ import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
+import { Image as ImageIcon, ScanQrCode, ShieldCheck } from "@/shared/ui/icons";
 
 const EXAMPLE_KEY = "JBSW Y3DP EHPK 3PXP";
 

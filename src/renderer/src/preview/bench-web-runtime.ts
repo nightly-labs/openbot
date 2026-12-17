@@ -17,12 +17,32 @@ interface WebBench {
 const DEFAULT_SEEDED_MESSAGES = 160;
 const START = Date.parse("2026-10-01T09:00:00.000Z");
 
-function benchOptions(): { messages: number; rich: boolean } {
+function benchOptions(): { messages: number; rich: boolean; steps: boolean } {
   const query = new URLSearchParams(globalThis.location?.search ?? "");
   const requested = Number(query.get("benchMessages"));
+  const content = query.get("benchContent");
   return {
     messages: Number.isInteger(requested) && requested > 0 ? requested : DEFAULT_SEEDED_MESSAGES,
-    rich: query.get("benchContent") === "rich",
+    rich: content === "rich" || content === "steps",
+    steps: content === "steps",
+  };
+}
+
+function stepNote(
+  turnId: string,
+  createdAt: string,
+  text: string,
+  status: "streaming" | "completed",
+): ConversationMessage {
+  return {
+    id: `${turnId}-note`,
+    turnId,
+    author: "assistant",
+    source: "assistant",
+    itemType: "commentary",
+    text,
+    createdAt,
+    status,
   };
 }
 
@@ -144,6 +164,10 @@ export const createBenchWebRuntime: WebRuntimeFactory = (_accountId, events) => 
         const user = index % 2 === 0;
         const turnId = `bench-turn-${Math.floor(index / 2)}`;
         const createdAt = START + index * 60_000;
+        if (options.steps && !user)
+          messages.push(
+            stepNote(turnId, new Date(createdAt - 30_000).toISOString(), `Checking item ${index - 1}.`, "completed"),
+          );
         messages.push({
           id: `bench-${index}`,
           turnId,
@@ -209,8 +233,22 @@ export const createBenchWebRuntime: WebRuntimeFactory = (_accountId, events) => 
     const turnId = `bench-stream-${Date.now()}`;
     const messageId = `${turnId}-reply`;
     const createdAt = new Date().toISOString();
+    const steps = benchOptions().steps;
+    const note = "Checking the build and the open issues.";
     mock.emitAgentEvent({ type: "turn-started", agentId: target, threadId, turnId });
     await idle();
+    if (steps) {
+      mock.emitConversationDelta({
+        agentId: target,
+        threadId,
+        turnId,
+        messageId: `${turnId}-note`,
+        delta: note,
+        createdAt,
+        itemType: "commentary",
+      });
+      await idle();
+    }
     let text = "";
     for (let index = 0; index < tokens; index++) {
       const delta = index === tokens - 1 ? marker : token(index);
@@ -222,6 +260,7 @@ export const createBenchWebRuntime: WebRuntimeFactory = (_accountId, events) => 
       snapshot.activeTurnId = null;
       snapshot.messages = [
         ...snapshot.messages,
+        ...(steps ? [stepNote(turnId, createdAt, note, "completed")] : []),
         { id: messageId, turnId, author: "assistant", source: "assistant", text, createdAt, status: "completed" },
       ];
     });

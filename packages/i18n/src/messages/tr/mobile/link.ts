@@ -18,6 +18,10 @@ export const messages = {
   "mobile.link.plugin.description": "Bu eklentiye OpenBot web sitesinden bakın.",
   "mobile.link.plugin.openFailed": "Eklentinin sayfası açılamadı.",
   "mobile.link.plugin.view": "Eklentiyi incele",
+  "mobile.link.email.title": "Bu e-postayı bilgisayarda aç",
+  "mobile.link.email.description": "E-posta sayfası bilgisayarındaki OpenBot’ta. E-postayı tarayıcıda da açabilirsin.",
+  "mobile.link.email.browser": "Tarayıcıda aç",
+  "mobile.link.email.openFailed": "E-posta tarayıcıda açılamadı.",
   "mobile.link.unavailable.title": "Bağlantıya ulaşılamıyor",
   "mobile.link.unavailable.description":
     "Bu bağlantı geçerli değil, artık erişilebilir değil ya da mobilde desteklenmiyor.",

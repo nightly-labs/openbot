@@ -51,7 +51,6 @@ const DiscordGrant = Schema.Struct({
 });
 
 export class DiscordAppService {
-  readonly #database: D1Database;
   readonly #clientId: string;
   readonly #clientSecret: string;
   readonly #stateSecret: string;
@@ -77,7 +76,7 @@ export class DiscordAppService {
       fetch?: Fetch;
       now?: () => number;
       flushAuthEvents?: () => Effect.Effect<void, RemoteFailure>;
-      hostTruth?: D1Database;
+      hostTruth?: D1Database | null;
     } = {},
   ) {
     const clientId = bindings.DISCORD_CLIENT_ID?.trim();
@@ -86,7 +85,6 @@ export class DiscordAppService {
     if (!clientId || !clientSecret || !stateSecret || new TextEncoder().encode(stateSecret).byteLength < 32) {
       throw new DiscordAppError(503, "discord_not_configured", "The OpenBot Discord app is not configured.");
     }
-    this.#database = bindings.DB;
     this.#clientId = clientId;
     this.#clientSecret = clientSecret;
     this.#stateSecret = stateSecret;
@@ -113,7 +111,7 @@ export class DiscordAppService {
       return yield* new DiscordAppError(400, "invalid_discord_request", "The Discord sign-in request is invalid.");
     }
     const host = yield* discordCall(() =>
-      this.#database
+      this.#routeWrites.database
         .prepare("SELECT owner_user_id FROM remote_hosts WHERE host_id = ? LIMIT 1")
         .bind(input.hostId)
         .first<{ owner_user_id: string }>(),

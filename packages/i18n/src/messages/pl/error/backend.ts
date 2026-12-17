@@ -302,6 +302,7 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "Nazwy nagłówków nie mogą zawierać spacji ani symboli, takich jak : ( ) /. Użyj nazwy takiej jak Authorization, a klucz lub token wpisz w polu Wartość.",
   "error.backend.mcpServerNoAnswer": "Serwer nie odpowiedział w ciągu {seconds} s.",
+  "error.backend.mcpServerNoAnswerWithOutput": "Serwer nie odpowiedział w ciągu {seconds} s. Napisał: {detail}",
   "error.backend.mcpSignInNotAccepted": "Serwer nie zaakceptował tego logowania.",
   "error.backend.mcpSignInGrantRefused":
     "Serwer nie zaakceptował logowania. Zaloguj się ponownie. Jeśli problem nie ustąpi, sprawdź, czy Twoje konto jest w tej samej witrynie lub regionie co ta aplikacja.",
@@ -431,6 +432,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "Tego folderu nie można tam przenieść.",
   "error.backend.dashboardCardLimit": "Pulpit może mieć tylko {limit} kart.",
   "error.backend.dashboardCardGone": "Karta nie istnieje lub została już usunięta.",
+  "error.backend.customWidgetLimit": "Limit widżetów ekranu głównego na tym serwerze to {limit}.",
+  "error.backend.customWidgetGone": "Widżet nie istnieje lub został już usunięty.",
+  "error.backend.customWidgetPictureGone": "Obraz widżetu nie istnieje lub został już zastąpiony.",
   "error.backend.dashboardCardSize": "Karta nie może mieć tego rozmiaru.",
   "error.backend.dashboardChart": "Wykres na karcie jest nieprawidłowy.",
   "error.backend.dashboardContent": "Tytuł lub treść karty jest pusta albo za długa.",
@@ -440,6 +444,8 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "Zaloguj się do OpenBot, aby opublikować stronę.",
   "error.backend.dashboardPageContent":
     "Tytuł lub tekst strony jest pusty albo za długi, albo jej źródła lub rutyna są nieprawidłowe.",
+  "error.backend.dashboardPageMasked":
+    "OpenBot ukrywa sekrety, gdy pokazuje stronę, i ukryłby część tego tekstu, na przykład wartość pola o nazwie key. Zmień nazwę pola lub usuń sekret, a potem zapisz stronę ponownie.",
   "error.backend.workflowFolderLimit": "Serwer może mieć maksymalnie {limit} folderów przepływów pracy.",
   "error.backend.workflowFolderPlacementLimit": "W folderach jest za dużo przepływów pracy.",
   "error.backend.sectionNameDuplicate": "Nazwy sekcji muszą być unikalne.",

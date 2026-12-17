@@ -435,11 +435,14 @@ export const messages = {
   "connector.whatsapp.groupsNoMatch": "没有该名称的群组。",
   "connector.whatsapp.groupAdded": "已添加",
   "connector.whatsapp.requestsTitle": "{number} 的请求",
-  "connector.whatsapp.requestsDescription": "这些人给该号码发了消息并收到了代码。只有当对方给你的代码相同时才批准。",
+  "connector.whatsapp.requestsDescription":
+    "这些人给该号码发了消息并收到了代码。只有当对方给你的代码相同时才批准。拒绝请求后，对方可以再次发消息来获取新代码。",
   "connector.whatsapp.requestsEmpty": "没有请求。",
   "connector.whatsapp.requestDetail": "代码 {code} · {number}",
   "connector.whatsapp.approve": "批准",
   "connector.whatsapp.deny": "拒绝",
+  "connector.whatsapp.deniedToast": "已拒绝 {name} 的请求",
+  "connector.whatsapp.deniedToastDetail": "如果对方再次发消息，这里会显示新的请求。",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "通过服务账户与 OpenBot 共享一个专用的 1Password 保管库，让助手可以在 OpenBot 浏览器中登录网站。",

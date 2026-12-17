@@ -7,6 +7,8 @@ import {
   CallToolRequestSchema,
   type CallToolResult,
   CancelledNotificationSchema,
+  ErrorCode,
+  isJSONRPCRequest,
   type JSONRPCMessage,
   JSONRPCMessageSchema,
   ListToolsRequestSchema,
@@ -90,6 +92,7 @@ const EXCHANGES_KEPT = 12;
 const TRAFFIC_EVENTS_KEPT = 64;
 
 const RPC_METHOD_PATTERN = /^[a-z][a-z/_]{0,63}$/i;
+const DISCOVER_METHOD = "server/discover";
 
 function keepIdleConnections(server: HttpServer): HttpServer {
   server.keepAliveTimeout = LOCAL_MCP_KEEP_ALIVE_MS;
@@ -488,6 +491,17 @@ export class LocalMcpBridge {
         mcpResult(yield* Effect.result(mcpCall(() => mcp.connect(transport))));
         const body = mcpResult(yield* Effect.result(readJsonBody(request)));
         exchange.rpcMethods = rpcMethods(body);
+        if (isJSONRPCRequest(body) && body.method === DISCOVER_METHOD) {
+          response.writeHead(200, { "content-type": "application/json" });
+          response.end(
+            JSON.stringify({
+              jsonrpc: "2.0",
+              id: body.id,
+              error: { code: ErrorCode.MethodNotFound, message: "Method not found" },
+            }),
+          );
+          return;
+        }
         for (const message of Array.isArray(body) ? body : body ? [body] : []) {
           const cancelled = CancelledNotificationSchema.safeParse(message);
           const requestId = cancelled.success ? cancelled.data.params.requestId : undefined;

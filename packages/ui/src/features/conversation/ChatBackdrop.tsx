@@ -1,4 +1,5 @@
 import { createEffect } from "solid-js";
+import { useAmbientMotion } from "../../ambient-motion";
 import { documentColorScheme } from "../../document-color-scheme";
 import { REDUCED_MOTION_QUERY } from "../../utils";
 import { CHAT_BACKDROP_BASE, type ChatBackdropScene, paintChatBackdrop } from "./chat-backdrop";
@@ -10,6 +11,13 @@ const STILL_TIME = 42;
 export function ChatBackdrop(props: { scene: ChatBackdropScene }) {
   let host: HTMLDivElement | undefined;
   let canvas: HTMLCanvasElement | undefined;
+  const ambient = useAmbientMotion();
+  let moving = true;
+  let resume: (() => void) | undefined;
+  createEffect(ambient, (on) => {
+    moving = on;
+    resume?.();
+  });
   createEffect(
     () => ({ scene: props.scene, dark: documentColorScheme() === "dark" }),
     ({ scene, dark }) => {
@@ -39,7 +47,7 @@ export function ChatBackdrop(props: { scene: ChatBackdropScene }) {
         schedule();
       };
       function schedule(): void {
-        if (request !== 0 || !visible || reducedMotion.matches) return;
+        if (request !== 0 || !visible || !moving || reducedMotion.matches) return;
         request = window.requestAnimationFrame(tick);
       }
       const resize = () => {
@@ -68,8 +76,10 @@ export function ChatBackdrop(props: { scene: ChatBackdropScene }) {
       presence.observe(box);
       reducedMotion.addEventListener("change", motionChanged);
       resize();
+      resume = schedule;
       schedule();
       return () => {
+        resume = undefined;
         if (request !== 0) window.cancelAnimationFrame(request);
         sizes.disconnect();
         presence.disconnect();

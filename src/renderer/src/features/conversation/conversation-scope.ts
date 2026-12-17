@@ -1,4 +1,4 @@
-import { isKnownAgentProvider, providerDisplayName } from "@openbot/contracts/agent-providers";
+import { agentHearsAudio, isKnownAgentProvider, providerDisplayName } from "@openbot/contracts/agent-providers";
 import {
   type FileQuoteTarget,
   fileQuoteId,
@@ -7,6 +7,7 @@ import {
   serializeChatTagReference,
 } from "@openbot/contracts/chat-tag-references";
 import { isProgressBubbleItemId } from "@openbot/contracts/conversation-narration";
+import { parseWebAppEmailUrl } from "@openbot/contracts/email-links";
 import {
   type AgentModelChoice,
   AUTOMATIC_VOICE_LANGUAGE,
@@ -46,6 +47,7 @@ import { actionToast } from "../../action-toast";
 import { matchesShortcut } from "../../keyboard-shortcut-preference";
 import { holdNativeBrowserPage, reserveNativeBrowserPageInset } from "../../native-browser-page";
 import { createScopeGuard } from "../../scope-lifetime";
+import { openEmailLink } from "../email/email-link-requests";
 import { serverSupportsCapability } from "../servers/server-capabilities";
 import { codexLiveAccess } from "../speech/codex-live-access";
 import { followDictatedChannelReply } from "../speech/speech-replies";
@@ -1180,7 +1182,9 @@ export function createConversationViewScope(props: ConversationProps) {
   createEffect(threadSearchOpen, (open) => {
     if (open && untrack(chatSearchOpen)) closeChatSearch(false);
   });
+  const sidePanelMaximized = () => sidePanelOpen() && sidePanel().maximized;
   const handleChatSearchShortcut = (event: KeyboardEvent) => {
+    if (sidePanelMaximized()) return;
     (sideThreadOpen() ? threadSearch : search).handleChatSearchShortcut(event);
   };
   const threadQueue = createThreadQueue({
@@ -1924,7 +1928,8 @@ export function createConversationViewScope(props: ConversationProps) {
       const threadKey = event.type === "started" ? undefined : threadComposer.releaseImport(event.requestId);
       if (event.type === "started") {
         if (!retried && threadComposer.openDraftKey() !== undefined) {
-          if (threadComposer.claimImport(event.requestId, event.serverId)) importSounds.started(event.requestId);
+          if (threadComposer.claimImport(event.requestId, event.serverId, event.files))
+            importSounds.started(event.requestId);
           return;
         }
         const target = retried?.target ?? currentTarget();
@@ -1993,6 +1998,11 @@ export function createConversationViewScope(props: ConversationProps) {
       if (browserExpandedOpen() && !props.globalOverlayOpen) {
         event.preventDefault();
         setActiveRightPanel("browser");
+        return;
+      }
+      if (sidePanelMaximized()) {
+        event.preventDefault();
+        hideBrowserPanel();
         return;
       }
       if (threadSearchOpen() && sideThreadOpen()) {
@@ -2203,6 +2213,13 @@ export function createConversationViewScope(props: ConversationProps) {
     if (thread.panelThreadId) openPanelThread(thread.panelThreadId);
     flush();
     requestDraftFocus(thread.draftKey);
+  }
+
+  function addThreadPageText(threadId: string, text: string) {
+    const draftKey = threadComposer.sideDraftKey(threadId);
+    if (!draftKey) return;
+    props.threads?.header.onOpen(threadId);
+    addToSideDraft({ draftKey }, (draft) => draftWithPageText(draft, text));
   }
 
   function addPreviewPageText(text: string) {
@@ -2801,6 +2818,8 @@ export function createConversationViewScope(props: ConversationProps) {
   });
 
   async function openExternalMessageUrl(url: string, options: { ownBrowser?: boolean; fromThread?: boolean } = {}) {
+    const emailLink = parseWebAppEmailUrl(url);
+    if (emailLink && openEmailLink(emailLink)) return;
     const target = currentTarget();
     const runtime = conversationRuntime(props);
     try {
@@ -3047,6 +3066,12 @@ export function createConversationViewScope(props: ConversationProps) {
       agentId,
       serverId: props.server?.id ?? "local",
       voice: conversationRuntime(props).voice,
+      agent: conversationRuntime(props).agent,
+      hearsAudio: () => {
+        if (actions.composerAnswersPrompt()) return false;
+        const agent = props.agent?.id === agentId ? props.agent : props.agents.find((item) => item.id === agentId);
+        return agent !== undefined && agentHearsAudio(agent, props.modelOptions);
+      },
       submit: (draft, target, submittedSnapshot, voice) =>
         actions.submitMessage(draft, target, submittedSnapshot, voice),
       serverOnline: () => props.server?.kind !== "remote" || props.server.state === "online",
@@ -3216,6 +3241,7 @@ export function createConversationViewScope(props: ConversationProps) {
     toggleSubagentPanel,
     sidePanel,
     sidePanelOpen,
+    sidePanelMaximized,
     setSidePanelMaximized,
     openSidePanelPane,
     toggleSidePanel,
@@ -3302,6 +3328,7 @@ export function createConversationViewScope(props: ConversationProps) {
     replyTarget,
     replyToMessage,
     addPageText,
+    addThreadPageText,
     addPreviewPageText,
     setPageContext,
     setPreviewPageContext,

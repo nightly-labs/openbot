@@ -28,6 +28,8 @@ export const messages = {
   "settings.backgroundBlur.description": "選單和對話方塊背後的模糊效果。在沒有 GPU 的電腦上預設關閉。",
   "settings.movingFaces.title": "動態智慧體面孔",
   "settings.movingFaces.description": "智慧體面孔會眨眼和移動。在沒有 GPU 的電腦上預設靜止。",
+  "settings.iconAnimations.title": "圖示動畫",
+  "settings.iconAnimations.description": "將指標移到控制元件上時，圖示會彈跳。",
   "settings.startupAnimation.title": "啟動動畫",
   "settings.startupAnimation.description": "在 OpenBot 開啟時顯示智慧體動畫。",
   "settings.logoColor.title": "徽標顏色",
@@ -382,6 +384,13 @@ export const messages = {
     "開啟：使用情況和可靠性後設資料連同你的帳號 ID 和電子郵件傳送到 OpenBot 自託管的分析服務，包括你和你的助手訪問的網站、工具使用情況和每日設定摘要。關閉：僅隨一個隨機安裝 ID 傳送基本使用情況，例如輪次和 token 數量。絕不傳送聊天、檔案和提示詞。",
   "settings.analytics.webDescription":
     "開啟：使用情況和可靠性後設資料會連同你的帳號 ID 和電子郵件傳送到 OpenBot 自託管的分析服務。關閉：相同的後設資料只會連同隨機的安裝 ID 傳送。聊天、檔案和提示詞絕不會被發送。此設定適用於目前瀏覽器。",
+  "settings.telemetryOff.title": "關閉所有遙測",
+  "settings.telemetryOff.description":
+    "此應用和這台電腦上的伺服器不會發送使用資料或錯誤報告。OpenBot 會刪除隨機安裝 ID。",
+  "settings.telemetryOff.confirmTitle": "關閉所有遙測？",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot 將停止從此應用和這台電腦上的伺服器傳送使用資料和錯誤報告。出現問題時我們無法看到，因此修復會更慢。",
+  "settings.telemetryOff.confirm": "關閉",
   "settings.tab.general.title": "常規",
   "settings.tab.general.description": "選擇聊天的工作方式以及 OpenBot 共享的內容。",
   "settings.tab.agents.title": "智慧體",
@@ -852,6 +861,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "顯示鍵盤快速鍵",
   "settings.shortcuts.command.openSettings": "開啟設定",
   "settings.shortcuts.command.stopAllAgents": "停止所有助手",
+  "settings.shortcuts.command.switchAgent": "切換智慧體",
   "settings.shortcuts.command.switchServer": "切換伺服器",
   "settings.shortcuts.command.zoom": "縮放",
   "settings.shortcuts.refused.invalid": "請新增修飾鍵",

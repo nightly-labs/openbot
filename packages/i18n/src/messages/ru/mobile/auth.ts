@@ -39,6 +39,22 @@ export const messages = {
   "mobile.auth.email.send": "Отправить код",
   "mobile.auth.email.sending": "Отправка кода…",
   "mobile.auth.email.tryAgainIn": "Повторить через {time}",
+  "mobile.auth.email.tryAgainInHours": {
+    one: "Повторить через {count} час",
+    few: "Повторить через {count} часа",
+    many: "Повторить через {count} часов",
+    other: "Повторить через {count} часа",
+  },
+  "mobile.auth.email.tryAgainInDays": {
+    one: "Повторить через {count} день",
+    few: "Повторить через {count} дня",
+    many: "Повторить через {count} дней",
+    other: "Повторить через {count} дня",
+  },
+  "mobile.auth.email.humanCheck": "Подтвердить, что я человек",
+  "mobile.auth.email.humanCheckHint":
+    "Коды не пришли? Проверьте папку «Спам». Или пройдите короткую проверку, чтобы получить ещё один код.",
+  "mobile.auth.email.spamHint": "Не получили код? Проверьте папку «Спам» или «Нежелательная почта».",
   "mobile.auth.email.checkDelivery": "Проверить доставку",
   "mobile.auth.email.checkAgainIn": "Проверить снова через {time}",
   "mobile.auth.email.codeTitle": "Проверьте почту",

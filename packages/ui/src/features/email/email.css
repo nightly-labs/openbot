@@ -933,6 +933,7 @@
 .email-heading-folder > .email-tag-mark {
   width: 6px;
   height: 6px;
+  flex: none;
 }
 
 .ui-action-menu.email-tag-menu {
@@ -1084,7 +1085,7 @@
 
 .email-heading {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--openbot-space-3);
 }
 
@@ -1098,25 +1099,42 @@
   font-size: var(--openbot-text-xl);
   font-weight: var(--openbot-weight-semibold);
   line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .email-heading p {
-  margin: 2px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--openbot-space-1) var(--openbot-space-2);
+  margin: var(--openbot-space-1) 0 0;
   color: var(--openbot-text-secondary);
   font-size: var(--openbot-text-sm);
 }
 
-.email-heading p span {
-  color: var(--openbot-text-muted);
+.email-heading .email-address-menu {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .email-heading-sender {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   padding: 0;
   border: 0;
   background: none;
   color: inherit;
   font: inherit;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.email-heading-address {
+  color: var(--openbot-text-muted);
 }
 
 .email-heading-sender:hover,
@@ -1126,15 +1144,18 @@
 
 .email-heading-folder {
   display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 20px;
   align-items: center;
   gap: var(--openbot-space-1);
-  margin-inline-start: var(--openbot-space-2);
   padding: 0 var(--openbot-space-1-5);
   border: 0;
   border-radius: var(--openbot-radius-sm);
   background: var(--openbot-bg-surface);
   color: var(--openbot-text-muted);
   font: inherit;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -1143,8 +1164,15 @@
 }
 
 .email-heading-folder > svg {
+  flex: none;
   width: var(--openbot-icon-xs);
   height: var(--openbot-icon-xs);
+}
+
+.email-heading-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .email-files {
@@ -1156,9 +1184,15 @@
   list-style: none;
 }
 
+.email-thread-file {
+  display: flex;
+  max-width: min(320px, 100%);
+}
+
 .ui-button.email-file {
   display: inline-flex;
-  max-width: 320px;
+  flex: 0 1 auto;
+  min-width: 0;
   height: 28px;
   align-items: center;
   gap: var(--openbot-space-1-5);
@@ -1168,6 +1202,48 @@
   color: var(--openbot-text-secondary);
   font-size: var(--openbot-text-sm);
   font-weight: var(--openbot-weight-regular);
+}
+
+.ui-button.email-file[aria-haspopup="dialog"] {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.ui-button.email-file-save {
+  flex: none;
+  height: 100%;
+  border: 1px solid var(--openbot-border);
+  border-inline-start: 0;
+  border-radius: var(--openbot-radius-md);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  color: var(--openbot-text-secondary);
+}
+
+.ui-dialog-content.ui-confirm-dialog.email-pdf-dialog {
+  width: min(1040px, 100%);
+  height: calc(100dvh - 2 * var(--openbot-space-6));
+}
+
+.email-pdf-viewer {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (forced-colors: none) {
+  .email-pdf-viewer::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    right: 0;
+    width: min-content;
+    overflow: hidden;
+    scrollbar-gutter: stable;
+    pointer-events: none;
+    backdrop-filter: url("#email-pdf-scrollbar");
+  }
 }
 
 .ui-button.email-file > svg {
@@ -1397,16 +1473,7 @@
   border-bottom: 1px solid var(--openbot-border);
 }
 
-.email-composer-field-input {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  align-items: center;
-  gap: var(--openbot-space-3);
-}
-
-.email-composer-field > span:first-child,
-.email-composer-field-input > span:first-child {
+.email-composer-field > span:first-child {
   width: 56px;
   flex: none;
   color: var(--openbot-text-muted);
@@ -1420,6 +1487,83 @@
   outline: 0;
   background: transparent;
   box-shadow: none;
+}
+
+.email-recipient-field {
+  align-items: flex-start;
+  padding-block: var(--openbot-space-1);
+}
+
+.email-recipient-field > span:first-child {
+  line-height: 28px;
+}
+
+.email-recipient-box {
+  display: flex;
+  min-width: 0;
+  min-height: 28px;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--openbot-space-1);
+}
+
+.email-recipient-chip {
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+  height: 24px;
+  align-items: center;
+  border-radius: var(--openbot-radius-pill);
+  background: var(--openbot-bg-control-active);
+  padding-inline-start: var(--openbot-space-2);
+}
+
+.email-recipient-chip[data-invalid] {
+  background: var(--openbot-danger-soft);
+  color: var(--openbot-danger-text);
+}
+
+.email-recipient-chip .email-recipient-chip-label {
+  height: auto;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: text;
+  font: inherit;
+  font-size: var(--openbot-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.email-recipient-chip .email-recipient-chip-label:focus-visible {
+  border-radius: var(--openbot-radius-xs);
+  outline: 2px solid var(--openbot-accent);
+  outline-offset: 1px;
+}
+
+.email-recipient-chip .email-recipient-chip-remove {
+  flex: none;
+  color: inherit;
+}
+
+.email-recipient-box .email-recipient-input {
+  min-width: 120px;
+  height: 24px;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.email-recipient-box .email-recipient-input[aria-invalid="true"] {
+  color: var(--openbot-danger-text);
 }
 
 .email-composer-from {
@@ -1456,7 +1600,10 @@
 }
 
 .email-composer .email-composer-text {
-  min-height: 96px;
+  field-sizing: content;
+  min-height: calc(5lh + var(--openbot-space-1) * 2);
+  max-height: max(calc(8lh + var(--openbot-space-1) * 2), 60dvh);
+  overflow-y: auto;
   padding: var(--openbot-space-1) 0;
   border: 0;
   outline: 0;
@@ -1467,7 +1614,8 @@
   resize: none;
 }
 
-.email-composer:has(> .email-composer-settings) .email-composer-text {
+.email-composer:has(> .email-composer-settings) .email-composer-text,
+.email-composer:has(> .email-composer-settings) .email-composer-reply-fields {
   padding-inline-end: var(--openbot-control-md);
 }
 
@@ -1683,8 +1831,8 @@
   border-color: var(--openbot-border-strong);
 }
 
-.email-reading-scroll > .email-composer .email-composer-text {
-  min-height: 72px;
+.email-reading-scroll > .email-composer-page .email-composer-text {
+  min-height: calc(8lh + var(--openbot-space-1) * 2);
 }
 
 .email-reading-scroll > .email-composer:has(> .email-suggest) .email-composer-text {

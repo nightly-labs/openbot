@@ -258,6 +258,7 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "标头名称不能包含空格或 : ( ) / 等符号。请使用 Authorization 这样的名称，并将密钥或令牌填入“值”。",
   "error.backend.mcpServerNoAnswer": "该服务器在 {seconds} 秒内没有响应。",
+  "error.backend.mcpServerNoAnswerWithOutput": "该服务器在 {seconds} 秒内没有响应。它输出了：{detail}",
   "error.backend.mcpSignInNotAccepted": "该服务器不接受此次登录。",
   "error.backend.mcpSignInGrantRefused":
     "服务器未接受此次登录。请重新登录。如果问题仍然存在，请确认你的账号与此应用位于同一站点或区域。",
@@ -371,6 +372,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "无法将此文件夹移到那里。",
   "error.backend.dashboardCardLimit": "仪表板最多只能有 {limit} 张卡片。",
   "error.backend.dashboardCardGone": "卡片不存在或已被移除。",
+  "error.backend.customWidgetLimit": "此服务器最多可保存 {limit} 个主屏幕小组件。",
+  "error.backend.customWidgetGone": "该小组件不存在或已被移除。",
+  "error.backend.customWidgetPictureGone": "该小组件图片不存在或已被替换。",
   "error.backend.dashboardCardSize": "卡片不能使用这个尺寸。",
   "error.backend.dashboardChart": "卡片上的图表无效。",
   "error.backend.dashboardContent": "卡片标题或内容为空或过长。",
@@ -379,6 +383,8 @@ export const messages = {
   "error.backend.dashboardPageGone": "页面不存在或已被移除。",
   "error.backend.dashboardPagePublishUnavailable": "请登录 OpenBot 以发布页面。",
   "error.backend.dashboardPageContent": "页面标题或正文为空或过长，或者其来源或例行任务无效。",
+  "error.backend.dashboardPageMasked":
+    "OpenBot 显示页面时会隐藏密钥，该文本的一部分（例如名为 key 的字段的值）会被隐藏。请重命名该字段或删除密钥，然后重新写入页面。",
   "error.backend.workflowFolderLimit": "一台服务器最多可有 {limit} 个工作流文件夹。",
   "error.backend.workflowFolderPlacementLimit": "文件夹中的工作流过多。",
   "error.backend.sectionNameDuplicate": "分区名称不能重复。",

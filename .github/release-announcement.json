@@ -1,10 +1,10 @@
 {
-  "version": "0.89.0",
+  "version": "0.91.1",
   "highlights": [
-    "Update your joined server to 0.89.0 to use the new server features.",
-    "Ask an agent about part of your screen: press Option+Space on Mac or Alt+Q on Windows or Linux and select an area.",
-    "Ask an agent to make a Dashboard page with numbers, charts, tables and buttons, and publish it to the web.",
-    "After a Claude or Codex agent replies, press Tab to use its suggested next message.",
-    "Joined servers connect and reconnect faster, and send less data."
+    "Update your joined server to 0.91.1 to use the new server features.",
+    "Connect trusted apps and other OpenBot servers to your agents in Server Settings > MCP access.",
+    "Workflow runs of one trigger can run at the same time or wait in a queue, and the new Runs drawer shows them.",
+    "Agents can design Home Screen widgets for the OpenBot phone app.",
+    "OpenBot opens on Windows with Smart App Control on, and the Schedule page shows the next workflow runs."
   ]
 }

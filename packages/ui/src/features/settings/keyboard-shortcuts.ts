@@ -35,6 +35,7 @@ export type ShortcutOverrides = Partial<Record<ShortcutCommand, ShortcutChord>>;
 export interface ShortcutEnvironment {
   readonly platform: TalkKeyPlatform;
   readonly browser: boolean;
+  readonly development?: boolean;
 }
 
 type ShortcutModifiers = Partial<Pick<TalkKey, "ctrl" | "alt" | "shift" | "meta">> & { readonly primary?: true };
@@ -91,17 +92,22 @@ export const SHORTCUT_TITLES: Record<ShortcutCommand, AppTextKey> = {
   showShortcuts: "settings.shortcuts.command.showShortcuts",
 };
 
-export type FixedShortcut = "openSettings" | "stopAllAgents" | "switchServer" | "zoom";
+export type FixedShortcut = "openSettings" | "stopAllAgents" | "switchAgent" | "switchServer" | "zoom";
+
+export type NumberedShortcut = Extract<FixedShortcut, "switchAgent" | "switchServer">;
 
 export const FIXED_SHORTCUT_TITLES: Record<FixedShortcut, AppTextKey> = {
   openSettings: "settings.shortcuts.command.openSettings",
   stopAllAgents: "settings.shortcuts.command.stopAllAgents",
+  switchAgent: "settings.shortcuts.command.switchAgent",
   switchServer: "settings.shortcuts.command.switchServer",
   zoom: "settings.shortcuts.command.zoom",
 };
 
 export function fixedShortcuts(environment: ShortcutEnvironment): readonly FixedShortcut[] {
-  return environment.browser ? ["openSettings"] : ["openSettings", "stopAllAgents", "switchServer", "zoom"];
+  return environment.browser
+    ? ["openSettings"]
+    : ["openSettings", "stopAllAgents", "switchAgent", "switchServer", "zoom"];
 }
 
 export function fixedShortcutChords(fixed: FixedShortcut, environment: ShortcutEnvironment): readonly ShortcutChord[] {
@@ -109,13 +115,52 @@ export function fixedShortcutChords(fixed: FixedShortcut, environment: ShortcutE
   const primary = (code: string) => chord(code, { primary: true }, mac);
   if (fixed === "openSettings") return [primary("Comma")];
   if (fixed === "stopAllAgents") return [primary("Period")];
-  if (fixed === "switchServer") return [primary("Digit1"), primary("Digit9")];
+  if (fixed === "switchAgent") return [primary("Digit1"), primary("Digit9")];
+  if (fixed === "switchServer") return [serverChord("Digit1", mac), serverChord("Digit9", mac)];
   return [primary("Equal"), primary("Minus"), primary("Digit0")];
+}
+
+function serverChord(code: string, mac: boolean): ShortcutChord {
+  return chord(code, mac ? { meta: true, ctrl: true } : { ctrl: true, shift: true }, mac);
+}
+
+const NUMBERED_CODE = /^(?:Digit|Numpad)([1-9])$/;
+
+function numberedIndex(
+  key: ShortcutChord,
+  numbered: NumberedShortcut,
+  environment: ShortcutEnvironment,
+): number | null {
+  const digit = NUMBERED_CODE.exec(key.code)?.[1];
+  const [first] = fixedShortcutChords(numbered, environment);
+  if (!digit || !first || !sameModifiers(key, first)) return null;
+  return Number(digit) - 1;
+}
+
+function sameModifiers(key: ShortcutChord, other: ShortcutChord): boolean {
+  return key.ctrl === other.ctrl && key.alt === other.alt && key.shift === other.shift && key.meta === other.meta;
+}
+
+export function numberedShortcutIndex(
+  event: ShortcutKeyEvent,
+  numbered: NumberedShortcut,
+  environment: ShortcutEnvironment,
+): number | null {
+  const pressed = {
+    ctrl: event.ctrlKey,
+    alt: event.altKey,
+    shift: event.shiftKey,
+    meta: event.metaKey,
+    code: event.code,
+  };
+  return numberedIndex(pressed, numbered, environment);
 }
 
 export function defaultShortcut(command: ShortcutCommand, environment: ShortcutEnvironment): ShortcutChord {
   const defaults = DEFAULTS[command];
-  return environment.platform === "darwin" ? defaults.mac : defaults.other;
+  const shortcut = environment.platform === "darwin" ? defaults.mac : defaults.other;
+  if (command === "askScreen" && environment.development && !environment.browser) return { ...shortcut, shift: true };
+  return shortcut;
 }
 
 export function resolveShortcut(
@@ -225,6 +270,18 @@ export function shortcutRefusal(
     (other) => other !== command && sameShortcut(resolveShortcut(other, overrides, environment), key),
   );
   return owner ? { kind: "taken", command: owner } : null;
+}
+
+export function recordedShortcutRefusal(
+  command: ShortcutCommand,
+  key: ShortcutChord,
+  overrides: ShortcutOverrides,
+  environment: ShortcutEnvironment,
+  screenAskEnabled = false,
+): ShortcutRefusal | null {
+  const refusal = shortcutRefusal(command, key, overrides, environment, screenAskEnabled);
+  if (refusal || environment.browser) return refusal;
+  return numberedIndex(key, "switchServer", environment) === null ? null : { kind: "reserved" };
 }
 
 export interface ShortcutKeyEvent {

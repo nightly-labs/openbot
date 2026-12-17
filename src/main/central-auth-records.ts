@@ -108,6 +108,25 @@ export function decodeCentralAuthUser(value: unknown): CentralAuthUser {
   };
 }
 
+export interface AccountAnalyticsSetting {
+  enabled: boolean | null;
+  regionDefault: boolean | null;
+}
+
+function optionalAnswer(value: unknown, label: string): boolean | null {
+  if (value === undefined || value === null) return null;
+  if (!isBoolean(value)) throw new Error(`Invalid account ${label}.`);
+  return value;
+}
+
+export function decodeAccountAnalyticsSetting(value: unknown): AccountAnalyticsSetting {
+  const record = decodeRecord(value, "account analytics setting");
+  return {
+    enabled: optionalAnswer(record.enabled, "analytics answer"),
+    regionDefault: optionalAnswer(record.regionDefault, "analytics region default"),
+  };
+}
+
 function optionalChatColor(value: unknown): { chatColor?: AvatarColor | null } {
   if (value === undefined) return {};
   return { chatColor: isAvatarColor(value) ? value : null };

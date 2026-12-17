@@ -8,19 +8,16 @@ import type { ChatChartSpec } from "@openbot/contracts/chat-chart";
 import { chatMathStart } from "@openbot/contracts/chat-math";
 import { chatPreviewKind } from "@openbot/contracts/chat-preview";
 import { chatTagReferences } from "@openbot/contracts/chat-tag-references";
-import { isWordStarEmphasis, markdownInlinePlainText } from "@openbot/contracts/markdown-preview-text";
+import {
+  isWordStarEmphasis,
+  markdownInlinePlainText,
+  markdownInlineTokensText,
+} from "@openbot/contracts/markdown-preview-text";
 import type { MobileTranslate } from "@openbot/i18n/mobile";
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Blocks from "lucide-react-native/icons/blocks";
-import Check from "lucide-react-native/icons/check";
-import Copy from "lucide-react-native/icons/copy";
-import FileText from "lucide-react-native/icons/file-text";
-import Globe from "lucide-react-native/icons/globe";
-import Maximize2 from "lucide-react-native/icons/maximize-2";
-import Sparkles from "lucide-react-native/icons/sparkles";
 import type { Token, Tokens } from "marked";
 import { Fragment, memo, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import {
@@ -63,9 +60,9 @@ import {
   textDirection,
   textDirectionStyle,
 } from "@/shared/lib/text-direction";
+import { Blocks, Check, Copy, FileText, Globe, Maximize2, Sparkles } from "@/shared/ui/icons";
 import type { BubbleTone } from "../model/bubble-tone";
 import { chatChartSource, chatChartTable, chatChartTableTokens, closedChatChart } from "../model/chat-chart-table";
-import { withLooseTables } from "../model/chat-loose-tables";
 import {
   parseFinishedChatMarkdown,
   parseInlineChatMarkdown,
@@ -74,7 +71,7 @@ import {
 import { plainMentionParts } from "../model/chat-mentions";
 import { storeCodePreview } from "../model/code-preview-store";
 import { isMessageFileLink, isMessageFileReference, messageLinkFilePath, webLink } from "../model/message-file-target";
-import { createReplyReveal, finishedReplyReveal } from "../model/reply-reveal";
+import { createReplyReveal, finishedReplyReveal, receivedTable } from "../model/reply-reveal";
 import { tableCsv } from "../model/table-copy";
 import { useSolidChatFill } from "./chat-bubble-fill";
 import { ChatCodeBlock } from "./chat-code-block";
@@ -84,6 +81,8 @@ import { ChatMath } from "./chat-math";
 import { useOpenTaggedTab } from "./chat-tag-actions";
 import { CHAT_CODE_STYLES, CHAT_HEADING_RAMP, CHAT_TEXT_STYLES, type ChatTextType } from "./chat-text-styles";
 import { copyToClipboard } from "./use-copy-message";
+import { useHistoryShown } from "./use-history-shown";
+import { usePreviewReady } from "./use-list-settled";
 import { type ReplyPlayback, useReplyPlayback } from "./use-reply-playback";
 
 interface MarkdownTokenByType {
@@ -167,16 +166,16 @@ function textSize(presentation: TextPresentation): number {
 
 function textContainerStyle(source: string, presentation: TextPresentation): TextStyle {
   const hasMention =
-    chatTagReferences(source).some(
+    source.includes("@") &&
+    (chatTagReferences(source).some(
       (reference) =>
         reference.kind === "agent" ||
         reference.kind === "skill" ||
         reference.kind === "mcp" ||
         reference.kind === "tab",
-    ) || plainMentionParts(source, presentation.agents).some((part) => part.agent);
-  const hasMath = chatMathStart(source) !== undefined;
-  const hasChip = source.includes("`");
-  return hasMention || hasMath || hasChip
+    ) ||
+      plainMentionParts(source, presentation.agents).some((part) => part.agent));
+  return hasMention || source.includes("`") || chatMathStart(source) !== undefined
     ? { ...presentation.style, paddingBottom: presentation.mentionOffset, overflow: "visible" }
     : presentation.style;
 }
@@ -540,10 +539,9 @@ function shownTokens(tokens: Token[], presentation: TextPresentation): Token[] {
   return presentation.literalWordStars ? withLiteralWordStars(tokens) : tokens;
 }
 
-function inline(tokens: Token[], parentPresentation: TextPresentation): ReactNode {
-  const shown = shownTokens(tokens, parentPresentation);
+function inline(tokens: Token[], presentation: TextPresentation): ReactNode {
+  const shown = shownTokens(tokens, presentation);
   return sourceEntries(shown, (token) => token.raw).map(({ value: token, offset }) => {
-    const presentation = { ...parentPresentation, animateTail: parentPresentation.animateTail };
     if (token.type === "agentMention") {
       const reference = chatTagReferences(token.raw)[0];
       const agent = presentation.agents.find((candidate) => candidate.id === reference?.id);
@@ -585,6 +583,7 @@ function inline(tokens: Token[], parentPresentation: TextPresentation): ReactNod
     if (tokenIs(token, "text")) {
       if (token.tokens) return inline(token.tokens, presentation);
       const text = decodeHtmlEntities(token.text);
+      if (!presentation.animateTail && !text.includes("@")) return text;
       return (
         <Fragment key={offset}>
           {sourceEntries(plainMentionParts(text, presentation.agents), (part) => part.text).map(
@@ -735,11 +734,27 @@ const TABLE_COLUMN_MIN_WIDTH = 56;
 const TABLE_COLUMN_MAX_WIDTH = 240;
 const TABLE_CELL_PADDING = 24;
 const TABLE_CHARACTER_WIDTH = 0.55;
+const TABLE_WORD_CAPITAL_WIDTH = 0.9;
+const TABLE_WORD_LETTER_WIDTH = 0.7;
+const TABLE_WORD_CAPITAL = /\p{Lu}/u;
+const TABLE_WORD_BREAK = /(?:[^\S  ]|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}])+/u;
 const TABLE_INSET = 3;
 const CHAT_CHART_HEIGHT = 240;
 
 function withAlpha(color: string, alpha: string): string {
   return /^#[0-9a-f]{6}$/iu.test(color) ? `${color}${alpha}` : color;
+}
+
+function tableWordEms(word: string): number {
+  return graphemes(word).reduce(
+    (total, letter) => total + (TABLE_WORD_CAPITAL.test(letter) ? TABLE_WORD_CAPITAL_WIDTH : TABLE_WORD_LETTER_WIDTH),
+    0,
+  );
+}
+
+function longestTableWordEms(cell: Tokens.TableCell | undefined): number {
+  const shown = decodeHtmlEntities(markdownInlineTokensText(cell?.tokens ?? []));
+  return Math.max(0, ...shown.split(TABLE_WORD_BREAK).map(tableWordEms));
 }
 
 function useTableCardColor(presentation: TextPresentation): string {
@@ -772,19 +787,25 @@ function MarkdownTable({
   const rowLine = tone?.line ?? card;
   const [frameWidth, setFrameWidth] = useState(0);
   const [headerHeight, setHeaderHeight] = useState(0);
-  const characterWidth = CHAT_TEXT_STYLES[presentation.type].fontSize * presentation.fontScale * TABLE_CHARACTER_WIDTH;
+  const letterSize = CHAT_TEXT_STYLES[presentation.type].fontSize * presentation.fontScale;
+  const characterWidth = letterSize * TABLE_CHARACTER_WIDTH;
+  const sizing = receivedTable(token);
   const contentWidths = useMemo(
     () =>
-      token.header.map((_, column) => {
-        const longest = Math.max(
-          ...[token.header, ...token.rows].map((row) => graphemes(decodeHtmlEntities(row[column]?.text ?? "")).length),
-        );
+      sizing.header.map((_, column) => {
+        const cells = [sizing.header, ...sizing.rows].map((row) => row[column]);
+        const longest = Math.max(...cells.map((cell) => graphemes(decodeHtmlEntities(cell?.text ?? "")).length));
+        const longestWordEms = Math.max(...cells.map(longestTableWordEms));
         return Math.min(
           TABLE_COLUMN_MAX_WIDTH,
-          Math.max(TABLE_COLUMN_MIN_WIDTH, longest * characterWidth + TABLE_CELL_PADDING),
+          Math.max(
+            TABLE_COLUMN_MIN_WIDTH,
+            longest * characterWidth + TABLE_CELL_PADDING,
+            longestWordEms * letterSize + TABLE_CELL_PADDING,
+          ),
         );
       }),
-    [token, characterWidth],
+    [sizing, characterWidth, letterSize],
   );
   const contentTotal = contentWidths.reduce((total, width) => total + width, 0);
   const grow = Math.max(1, (frameWidth - TABLE_INSET * 2) / Math.max(1, contentTotal));
@@ -931,6 +952,8 @@ function ChatChart({
   const source = useMemo(() => chatChartSource(token.text, token.lang), [token.text, token.lang]);
   const { tone } = presentation;
   const title = spec.title || t("mobile.chat.chart.title");
+  const settled = usePreviewReady();
+  const shown = useHistoryShown();
   const chartArea = useAnimatedRef();
   const addNoHoldArea = useContext(ChatNoHoldAreaContext);
   useEffect(() => addNoHoldArea?.(chartArea), [addNoHoldArea, chartArea]);
@@ -971,13 +994,17 @@ function ChatChart({
         </Pressable>
       </View>
       <Animated.View ref={chartArea}>
-        <ChartView
-          source={source}
-          title={title}
-          height={CHAT_CHART_HEIGHT}
-          scroll={false}
-          unavailable={<MarkdownTable token={table} presentation={presentation} copyActions={false} />}
-        />
+        {settled && shown ? (
+          <ChartView
+            source={source}
+            title={title}
+            height={CHAT_CHART_HEIGHT}
+            scroll={false}
+            unavailable={<MarkdownTable token={table} presentation={presentation} copyActions={false} />}
+          />
+        ) : (
+          <View style={{ height: CHAT_CHART_HEIGHT }} />
+        )}
       </Animated.View>
     </View>
   );
@@ -1124,6 +1151,42 @@ function MarkdownBlocks({
   );
 }
 
+function paragraph(token: Tokens.Paragraph | Tokens.Text, presentation: TextPresentation, inList: boolean) {
+  if (
+    inList &&
+    Platform.OS !== "android" &&
+    token.tokens?.some((child) => tokenIs(child, "codespan") || isFileLink(child))
+  ) {
+    return <ListParagraph tokens={token.tokens} presentation={presentation} />;
+  }
+  const direction = textDirection(token.raw, presentation.direction);
+  return (
+    <Text
+      selectable={presentation.selectable}
+      style={[
+        CHAT_TEXT_STYLES[presentation.type],
+        textContainerStyle(token.raw, presentation),
+        textDirectionStyle(direction, presentation.direction),
+      ]}
+    >
+      {directionMark(token.raw, direction)}
+      {token.tokens ? inline(token.tokens, presentation) : decodeHtmlEntities(token.text)}
+    </Text>
+  );
+}
+
+function listBody(tokens: Token[], presentation: TextPresentation) {
+  const first = tokens[0];
+  if (
+    tokens.length === 1 &&
+    first &&
+    (tokenIs(first, "text") || tokenIs(first, "paragraph")) &&
+    !first.tokens?.some(isDisplayMath)
+  )
+    return paragraph(first, presentation, true);
+  return <MarkdownBlocks tokens={tokens} inList presentation={presentation} />;
+}
+
 const MarkdownBlock = memo(function MarkdownBlock({
   token,
   presentation,
@@ -1135,26 +1198,7 @@ const MarkdownBlock = memo(function MarkdownBlock({
 }) {
   if (token.type === "space" || token.type === "def" || token.type === "checkbox") return null;
   if (tokenIs(token, "paragraph") || tokenIs(token, "text")) {
-    if (
-      inList &&
-      Platform.OS !== "android" &&
-      token.tokens?.some((child) => tokenIs(child, "codespan") || isFileLink(child))
-    ) {
-      return <ListParagraph tokens={token.tokens} presentation={presentation} />;
-    }
-    return (
-      <Text
-        selectable={presentation.selectable}
-        style={[
-          CHAT_TEXT_STYLES[presentation.type],
-          textContainerStyle(token.raw, presentation),
-          blockDirectionStyle(token.raw, presentation),
-        ]}
-      >
-        {blockDirectionMark(token.raw, presentation)}
-        {token.tokens ? inline(token.tokens, presentation) : decodeHtmlEntities(token.text)}
-      </Text>
-    );
+    return paragraph(token, presentation, inList);
   }
   if (tokenIs(token, "heading")) {
     const heading: TextPresentation = { ...presentation, type: token.depth <= 2 ? "h4" : "h5" };
@@ -1250,9 +1294,7 @@ const MarkdownBlock = memo(function MarkdownBlock({
               >
                 {item.task ? (item.checked ? "☑" : "☐") : token.ordered ? `${Number(token.start) + itemIndex}.` : "•"}
               </Text>
-              <View className="min-w-0 shrink">
-                <MarkdownBlocks tokens={item.tokens} inList presentation={withDirection(presentation, direction)} />
-              </View>
+              <View className="min-w-0 shrink">{listBody(item.tokens, withDirection(presentation, direction))}</View>
             </View>
           );
         })}
@@ -1275,8 +1317,7 @@ const MarkdownBlock = memo(function MarkdownBlock({
 const NO_AGENTS: readonly MobileAgent[] = [];
 
 function parseChatBody(body: string, finished: boolean, looseTables: boolean): Token[] {
-  const tokens = finished ? parseFinishedChatMarkdown(body) : parseStreamingChatMarkdown(body);
-  return looseTables ? withLooseTables(tokens) : tokens;
+  return finished ? parseFinishedChatMarkdown(body, looseTables) : parseStreamingChatMarkdown(body, looseTables);
 }
 
 export function chatMarkdownHasTable(body: string, finished: boolean, looseTables = false): boolean {
@@ -1361,12 +1402,12 @@ export const ChatMarkdown = memo(function ChatMarkdown({
     () => (finished ? finishedReplyReveal(tokens) : createReplyReveal(tokens)),
     [tokens, finished],
   );
-  const { tokens: visibleTokens, playing } = useReplyPlayback(reveal, playback);
+  const { tokens: visibleTokens, playing, flushed } = useReplyPlayback(reveal, playback);
   const themeForeground = useThemeColor("foreground");
   const textColor = String(useCSSVariable("--openbot-text-primary"));
   const chipBackground = tone?.chip ?? withAlpha(textColor, "14");
   const codeColor = tone?.foreground ?? themeForeground;
-  const animateTail = (streaming || playing) && animationEnabled && textReveal;
+  const animateTail = (streaming || playing) && !flushed && animationEnabled && textReveal;
   const presentation = useMemo<TextPresentation>(
     () => ({
       selectable,

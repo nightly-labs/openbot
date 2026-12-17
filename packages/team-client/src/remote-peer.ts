@@ -22,7 +22,7 @@ import {
   decodeTeamProtocolV8CurrentEvent,
   decodeTeamProtocolV10WebRtcHttpResponse,
   encodeTeamProtocolV2Frame,
-  encodeTeamProtocolV9WebRtcHttpRequest,
+  encodeTeamProtocolV10WebRtcHttpRequest,
   FILE_REQUEST_ID_CAPABILITY,
   TEAM_BOOTSTRAP_CAPABILITIES,
   TEAM_PROTOCOL_V2_CHANNELS,
@@ -74,6 +74,7 @@ import {
   toWireTeamProtocolV1ClientEvent,
 } from "@openbot/contracts/team-protocol/v1-adapter";
 import { TEAM_PROTOCOL_V9 } from "@openbot/contracts/team-protocol/v9";
+import { addVoiceRecordings } from "@openbot/contracts/team-protocol/voice-message-audio-v1";
 import {
   WORKFLOW_SPOT_CONTROL,
   type WorkflowSpotControl,
@@ -141,13 +142,25 @@ const peerDecode = <A>(operation: () => A) => Effect.try({ try: operation, catch
 const deviceFileError = () => new FileTransferError({ message: sourceText("error.remote.attachmentChanged") });
 
 import { createRemoteFileReceiver, type NativeDownloadDigest } from "./file-download";
-import { createRemoteFileSender, FileTransferError, fileTransferError, type RemoteFileUpload } from "./file-upload";
+import {
+  createRemoteFileSender,
+  FileTransferError,
+  fileTransferError,
+  type RemoteFileUpload,
+  type RemoteFileUploadSource,
+} from "./file-upload";
 import { markRemoteSync, type RemoteRequestProfile, startRemoteRequest } from "./sync-profile";
 
-export type { RemoteFileUpload } from "./file-upload";
+export type { RemoteFileUpload, RemoteFileUploadSource } from "./file-upload";
 export { MOBILE_ATTACHMENT_BYTES } from "./file-upload";
 
-import { iceCandidateRoute, iceServerErrorDetail } from "./ice-diagnostics";
+import {
+  candidateAddressCounts,
+  candidateLineAddresses,
+  iceCandidateRoute,
+  iceServerErrorDetail,
+  onlyPrivateHostCandidates,
+} from "./ice-diagnostics";
 import {
   judgePath,
   PATH_CHECK_INTERVAL_MS,
@@ -174,7 +187,7 @@ export type RemoteLargeDownload = {
   file?: string | undefined;
 };
 
-export type RemoteTeamCommand =
+export type RemoteTeamCommand<Upload extends RemoteFileUpload = RemoteFileUpload> =
   | { id: string; type: "connect"; hostId: string; hostPublicKey: string }
   | { id: string; type: "disconnect" }
   | {
@@ -183,7 +196,7 @@ export type RemoteTeamCommand =
       method: string;
       path: string;
       body: TeamProtocolV2Json;
-      upload?: RemoteFileUpload | undefined;
+      upload?: Upload | undefined;
       timeoutMs?: number | undefined;
       largeDownload?: RemoteLargeDownload | undefined;
       downloadSize?: number | undefined;
@@ -735,7 +748,7 @@ export function createRemoteTeamPeer(
       if (!state || !isPeerOnline(state)) throw new Error(sourceText("error.remote.hostConnectionOffline"));
       await runPeerEffect(sendSyncControl(state, message));
     },
-    execute: (command: RemoteTeamCommand) => runPeerEffect(executeCommand(command, actions)),
+    execute: (command: RemoteTeamCommand<RemoteFileUploadSource>) => runPeerEffect(executeCommand(command, actions)),
     setWaitForHost(value: boolean) {
       waitForHost = value;
     },
@@ -1052,7 +1065,7 @@ export function createRemoteTeamPeer(
       state.disconnectedTimer = null;
       if (isPeerOnline(state)) return;
       diagnose(state, "stalled", `ICE grace end: ${connectionSnapshot(state)}`);
-      failPeer(state, iceFailure(state.connection?.connectionState), actions);
+      failPeer(state, iceFailure(state, state.connection?.connectionState), actions);
     }, DISCONNECT_GRACE_MS);
   }
 
@@ -1079,7 +1092,7 @@ export function createRemoteTeamPeer(
   }
 
   function executeCommand(
-    command: RemoteTeamCommand,
+    command: RemoteTeamCommand<RemoteFileUploadSource>,
     actions: ActionsRef,
   ): Effect.Effect<RemoteTeamCommandResult, RemotePeerError, RemotePeerIO> {
     return Effect.fn("RemotePeer.executeCommand")(function* () {
@@ -1718,7 +1731,7 @@ export function createRemoteTeamPeer(
           diagnosticCall(
             state,
             "answer",
-            `${state.offerSentAt === null ? "no offer time" : `${Date.now() - state.offerSentAt} ms after offer`}${state.offerKind ? `, ${state.offerKind}` : ""}`,
+            `${state.offerSentAt === null ? "no offer time" : `${Date.now() - state.offerSentAt} ms after offer`}${state.offerKind ? `, ${state.offerKind}` : ""}, remote ${candidateSummary(state.remoteCandidates)}`,
           ),
         );
       } else if (message.type === "ice-candidate") {
@@ -1888,7 +1901,7 @@ export function createRemoteTeamPeer(
       diagnose(
         state,
         "ice-gathering",
-        gathering === "complete" ? `complete, local ${candidateCounts(state.localCandidates)}` : gathering,
+        gathering === "complete" ? `complete, local ${candidateSummary(state.localCandidates)}` : gathering,
       );
     };
     connection.oniceconnectionstatechange = () => {
@@ -1898,7 +1911,11 @@ export function createRemoteTeamPeer(
     connection.onconnectionstatechange = () => {
       if (state.connection !== connection || state.closed || peer !== state) return;
       const connectionState = connection.connectionState;
-      diagnose(state, "peer-state", connectionState);
+      diagnose(
+        state,
+        "peer-state",
+        connectionState === "failed" ? `failed: ${connectionSnapshot(state)}` : connectionState,
+      );
       if (connectionState === "connected") void runPeerEffect(reportRoute(state, connection)).catch(() => undefined);
       if (canRecoverPeer(state)) {
         recoverIce(state, actions, connectionState === "failed" ? 0 : ICE_RESTART_DELAY_MS);
@@ -1920,7 +1937,7 @@ export function createRemoteTeamPeer(
         resyncIfNeeded(state, actions);
       }
       if (connectionState === "failed" || connectionState === "closed") {
-        if (!tryRelayAfterRtcError(state)) failPeer(state, iceFailure(connectionState), actions);
+        if (!tryRelayAfterRtcError(state)) failPeer(state, iceFailure(state, connectionState), actions);
       }
     };
     return connection;
@@ -2141,6 +2158,7 @@ export function createRemoteTeamPeer(
                       channelIsolation: true,
                       channelPicture: true,
                       channelBrowser: true,
+                      channelTaskRetry: true,
                       channelSeenSubtasks: true,
                       channelTaskWaits: true,
                       channelTaskWaitsV2: true,
@@ -2231,6 +2249,7 @@ export function createRemoteTeamPeer(
           addSkillSuggestionNames(decoded.event, frame.payload);
           addPromptQuestionDetails(decoded.event, frame.payload);
         }
+        addVoiceRecordings(decoded.event, frame.payload);
         addAttachmentDimensions(decoded.event, frame.payload);
         const event = state.hostCapabilities.includes(QUEUE_WELCOME_CAPABILITY)
           ? yield* peerDecode(() => withQueueEventWelcome(decoded.event, frame.payload))
@@ -2409,7 +2428,7 @@ export function createRemoteTeamPeer(
     method: string,
     path: string,
     body: TeamProtocolV2Json,
-    upload?: RemoteFileUpload,
+    upload?: RemoteFileUploadSource,
     onUploadProgress?: (sent: number, total: number) => void,
     timeoutMs = REQUEST_TIMEOUT_MS,
     largeDownload?: RemoteLargeDownload,
@@ -2454,13 +2473,14 @@ export function createRemoteTeamPeer(
                   channelIsolation: true,
                   channelPicture: true,
                   channelBrowser: true,
+                  channelTaskRetry: true,
                   providerManyAccounts: true,
                   providerManyAccountsV2: true,
                 }),
               )
             : // A caller names a provider and model on agent creation only when the host advertises
               yield* peerDecode(() =>
-                encodeTeamProtocolV9WebRtcHttpRequest(method, path, body, {
+                encodeTeamProtocolV10WebRtcHttpRequest(method, path, body, {
                   preserveSemanticTags: true,
                   agentCreateModel: true,
                 }),
@@ -3013,8 +3033,19 @@ export function createRemoteTeamPeer(
     return error instanceof Error ? error.message : sourceText("error.remote.webRtcConnectionFailed");
   }
 
-  function iceFailure(connectionState: RTCPeerConnectionState | undefined): RemotePeerError {
-    if (connectionState === "failed") return referenced(sourceText("error.remote.iceFailed"), "webrtc/ice/failed");
+  function hostOffersOnlyPrivateNetwork(state: PeerState): boolean {
+    return onlyPrivateHostCandidates(state.remoteCandidates);
+  }
+
+  function privateNetworkFailure(): RemotePeerError {
+    return referenced(sourceText("error.remote.hostPrivateNetwork"), "webrtc/ice/private_network");
+  }
+
+  function iceFailure(state: PeerState, connectionState: RTCPeerConnectionState | undefined): RemotePeerError {
+    if (connectionState === "failed")
+      return hostOffersOnlyPrivateNetwork(state)
+        ? privateNetworkFailure()
+        : referenced(sourceText("error.remote.iceFailed"), "webrtc/ice/failed");
     if (connectionState === "closed")
       return referenced(sourceText("error.remote.iceDisconnected"), "webrtc/ice/closed");
     return referenced(sourceText("error.remote.iceDisconnected"), "webrtc/ice/disconnected");
@@ -3036,6 +3067,7 @@ export function createRemoteTeamPeer(
           : !CHANNELS.every((kind) => state.channels[kind]?.readyState === "open")
             ? "channels"
             : "auth";
+    if (stage === "ice" && hostOffersOnlyPrivateNetwork(state)) return privateNetworkFailure();
     const signalNeverOpened = stage === "signal" && state.socket?.readyState === WebSocket.CONNECTING;
     return referenced(
       sourceText(
@@ -3170,8 +3202,8 @@ export function createRemoteTeamPeer(
       `signaling ${connection.signalingState}`,
       `ICE ${connection.iceConnectionState}`,
       `gathering ${connection.iceGatheringState}`,
-      `local ${candidateCounts(state.localCandidates)}`,
-      `remote ${candidateCounts(state.remoteCandidates)}`,
+      `local ${candidateSummary(state.localCandidates)}`,
+      `remote ${candidateSummary(state.remoteCandidates)}`,
       `channels ${open}/${CHANNELS.length}`,
       `auth ${state.authenticated ? "done" : state.binding ? "started" : "not started"}`,
     ].join(", ");
@@ -3232,6 +3264,11 @@ function sdpCandidateLines(sdp: string): string[] {
   return [...sdp.matchAll(/^a=(candidate:[^\r\n]+)$/gmu)].map((match) => match[1] ?? "");
 }
 
+function candidateSummary(candidates: Set<string>): string {
+  const counts = candidateCounts(candidates);
+  return counts === "none" ? counts : `${counts} (${candidateAddressCounts(candidateLineAddresses(candidates))})`;
+}
+
 function candidateCounts(candidates: Set<string>): string {
   const counts = new Map<string, number>();
   for (const line of candidates) {
@@ -3255,6 +3292,7 @@ function sendsBlockExtensions(state: PeerState): boolean {
 }
 
 function withWireAttachmentDimensions<T>(decoded: T, wire: unknown): T {
+  addVoiceRecordings(decoded, wire);
   addAttachmentDimensions(decoded, wire);
   return decoded;
 }

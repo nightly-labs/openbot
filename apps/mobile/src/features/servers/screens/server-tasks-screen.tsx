@@ -2,7 +2,6 @@ import type { AgentTask } from "@openbot/contracts/ipc";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useNavigationState, useRoute } from "expo-router/react-navigation";
 import { Separator, Typography } from "heroui-native";
-import Plus from "lucide-react-native/icons/plus";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import Animated, { Easing, LinearTransition, ReduceMotion } from "react-native-reanimated";
@@ -26,6 +25,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
+import { Plus } from "@/shared/ui/icons";
 
 const INITIAL_ROWS = 16;
 const TITLE_AVATAR = 40;

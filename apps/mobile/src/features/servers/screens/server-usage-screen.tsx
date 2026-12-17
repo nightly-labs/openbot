@@ -72,7 +72,7 @@ export function ServerUsageScreen() {
     );
 
   return (
-    <LargeTitleScrollView title={title} caption={server.name} contentContainerClassName="px-4 pt-3">
+    <LargeTitleScrollView title={title} contentContainerClassName="px-4 pt-3">
       <View className="gap-4">
         <MachineUsageSummary serverId={server.id} />
         <PlanLimitsSummary serverId={server.id} />

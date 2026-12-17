@@ -222,6 +222,8 @@ interface ColumnConstraint {
   enumValues?: readonly SQLInputValue[];
   exactLength?: number;
   maxLength?: number;
+  minNumber?: number;
+  maxNumber?: number;
   json?: boolean;
 }
 
@@ -259,6 +261,22 @@ function readColumnConstraints(sql: string): Map<string, ColumnConstraint> {
     for (const [, name = "", length = ""] of sql.matchAll(new RegExp(pattern, "giu")))
       of(name).maxLength = Number(length);
   }
+  for (const [, name = "", min = "", max = ""] of sql.matchAll(
+    new RegExp(String.raw`(?<!\w)${IDENTIFIER}\s+BETWEEN\s+(-?\d+)\s+AND\s+(-?\d+)`, "giu"),
+  )) {
+    of(name).minNumber = Number(min);
+    of(name).maxNumber = Number(max);
+  }
+  for (const [, name = "", bound = ""] of sql.matchAll(
+    new RegExp(String.raw`(?<!\w)${IDENTIFIER}\s*>=\s*(-?\d+)`, "giu"),
+  )) {
+    of(name).minNumber = Number(bound);
+  }
+  for (const [, name = "", bound = ""] of sql.matchAll(
+    new RegExp(String.raw`(?<!\w)${IDENTIFIER}\s*<=\s*(-?\d+)`, "giu"),
+  )) {
+    of(name).maxNumber = Number(bound);
+  }
   for (const [, name = ""] of sql.matchAll(new RegExp(String.raw`json_valid\(\s*${IDENTIFIER}\s*\)`, "giu"))) {
     of(name).json = true;
   }
@@ -277,7 +295,7 @@ function genericValue(
   if (constraint?.enumValues?.length) {
     return constraint.enumValues[(row + enumShift) % constraint.enumValues.length] ?? null;
   }
-  if (type.includes("INT")) return row + 1;
+  if (type.includes("INT")) return integerInRange(row + 1, row, constraint);
   if (/REAL|FLOA|DOUB/u.test(type)) return row + 0.5;
   if (type.includes("BLOB")) return new Uint8Array([row, 0xff, 0x00]);
   if (constraint?.json || name.endsWith("_json")) {
@@ -292,6 +310,12 @@ function genericValue(
     return fitLength(name, row, constraint.maxLength, false);
   }
   return base;
+}
+
+function integerInRange(value: number, row: number, constraint: ColumnConstraint | undefined): number {
+  const { minNumber, maxNumber } = constraint ?? {};
+  const raised = minNumber !== undefined && value < minNumber ? minNumber + row : value;
+  return maxNumber !== undefined && raised > maxNumber ? maxNumber : raised;
 }
 
 function fitLength(name: string, row: number, length: number, exact: boolean): string {

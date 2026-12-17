@@ -17,7 +17,12 @@
 
   border-radius: var(--openbot-radius-card);
   background: var(--notice-surface);
-  animation: queue-panel-in var(--openbot-duration-normal) cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .composer-notice {
+    animation: queue-panel-in var(--openbot-duration-normal) cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
 }
 
 .composer-notice[data-tone="danger"] {

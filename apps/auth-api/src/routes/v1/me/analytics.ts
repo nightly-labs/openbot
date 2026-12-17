@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/solid-router";
 import { Effect } from "effect";
-import { readAnalyticsAnswer } from "../../../server/auth-service";
+import { analyticsRegionDefault, readAnalyticsAnswer } from "../../../server/auth-service";
 import { runApiResponse } from "../../../server/effect-runtime";
 import { readJsonObject } from "../../../server/json-body";
 import { apiError, authErrorResponse, bearerToken, json, requestAuthService } from "../../../server/request-auth";
@@ -8,6 +8,27 @@ import { apiError, authErrorResponse, bearerToken, json, requestAuthService } fr
 export const Route = createFileRoute("/v1/me/analytics")({
   server: {
     handlers: {
+      GET: ({ request }) =>
+        runApiResponse(
+          Effect.gen(function* () {
+            const token = bearerToken(request);
+            if (!token) return apiError(401, "unauthorized", "Sign in is required.");
+            return json(yield* requestAuthService().readAnalytics(token));
+          }),
+          authErrorResponse,
+        ),
+      POST: ({ request }) =>
+        runApiResponse(
+          Effect.gen(function* () {
+            const token = bearerToken(request);
+            if (!token) return apiError(401, "unauthorized", "Sign in is required.");
+            const body = yield* readJsonObject(request);
+            return json(
+              yield* requestAuthService().recordAnalyticsRegion(token, analyticsRegionDefault(request, body)),
+            );
+          }),
+          authErrorResponse,
+        ),
       PUT: ({ request }) =>
         runApiResponse(
           Effect.gen(function* () {

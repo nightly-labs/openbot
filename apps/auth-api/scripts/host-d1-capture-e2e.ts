@@ -70,6 +70,7 @@ const productionCutsWithoutHost = productionCuts
   .split(",")
   .filter((name) => !name.startsWith("host-d1-"))
   .join(",");
+const compareCuts = `${productionCutsWithoutHost},host-d1-compare`;
 
 const deferred: Promise<void>[] = [];
 setD1SplitDefer((work) => {
@@ -425,13 +426,13 @@ try {
       "host-d1-write",
       "on",
       "list,host-d1-shadow,host-d1-compare",
-      `${productionCuts},host-d1-read`,
+      `${compareCuts},host-d1-read`,
       "host-d1-shadow,host-d1-read",
       productionCutsWithoutHost,
     ].map((cuts) => ({ label: `TRUTH_ADD_BACK_CUTS ${cuts}`, bindings: { TRUTH_ADD_BACK_CUTS: cuts } })),
     {
-      label: `HOST_D1_MODE off before TRUTH_ADD_BACK_CUTS ${productionCuts}`,
-      bindings: { HOST_D1_MODE: "off", TRUTH_ADD_BACK_CUTS: productionCuts },
+      label: `HOST_D1_MODE off before TRUTH_ADD_BACK_CUTS ${compareCuts}`,
+      bindings: { HOST_D1_MODE: "off", TRUTH_ADD_BACK_CUTS: compareCuts },
     },
     {
       label: "HOST_D1_MODE off before TRUTH_ADD_BACK_CUTS host-d1-read",
@@ -471,27 +472,29 @@ try {
 
   const productionCutSet = [...truthAddBackCuts({ TRUTH_ADD_BACK_CUTS: productionCuts })].sort();
   const cutSetWithoutHost = [...truthAddBackCuts({ TRUTH_ADD_BACK_CUTS: productionCutsWithoutHost })].sort();
-  const readCutSet = [...truthAddBackCuts({ TRUTH_ADD_BACK_CUTS: `${productionCutsWithoutHost},host-d1-read` })].sort();
+  const compareCutSet = [...truthAddBackCuts({ TRUTH_ADD_BACK_CUTS: compareCuts })].sort();
   check(
-    "the host-d1-compare member of the production TRUTH_ADD_BACK_CUTS and the host-d1-read member add no add-back cut",
-    productionCuts.split(",").includes("host-d1-compare") &&
-      !productionCuts.split(",").includes("host-d1-read") &&
-      productionCutSet.length === 16 &&
+    "the host-d1-read member of the production TRUTH_ADD_BACK_CUTS and the host-d1-compare member add no add-back cut",
+    productionCuts.split(",").includes("host-d1-read") &&
+      !productionCuts.split(",").includes("host-d1-compare") &&
+      productionCutSet.length === 17 &&
       sameList(productionCutSet, cutSetWithoutHost) &&
-      sameList(readCutSet, cutSetWithoutHost),
-    { productionCuts, cuts: productionCutSet, readCuts: readCutSet },
+      sameList(compareCutSet, cutSetWithoutHost),
+    { productionCuts, cuts: productionCutSet, compareCuts: compareCutSet },
   );
   check(
     "HOST_D1_MODE takes precedence over TRUTH_ADD_BACK_CUTS, and an empty HOST_D1_MODE uses TRUTH_ADD_BACK_CUTS",
-    hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "compare", TRUTH_ADD_BACK_CUTS: productionCuts }) === "compare" &&
+    hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "compare", TRUTH_ADD_BACK_CUTS: compareCuts }) === "compare" &&
       hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "shadow", TRUTH_ADD_BACK_CUTS: "host-d1-compare" }) === "shadow" &&
-      hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: " ", TRUTH_ADD_BACK_CUTS: productionCuts }) === "compare" &&
+      hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: " ", TRUTH_ADD_BACK_CUTS: compareCuts }) === "compare" &&
       hostD1Mode({ HOST_DB: hosts, TRUTH_ADD_BACK_CUTS: " host-d1-compare , list" }) === "compare" &&
       hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "read" }) === "read" &&
-      hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "read", TRUTH_ADD_BACK_CUTS: productionCuts }) === "read" &&
+      hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "read", TRUTH_ADD_BACK_CUTS: compareCuts }) === "read" &&
       hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "compare", TRUTH_ADD_BACK_CUTS: "host-d1-read" }) === "compare" &&
       hostD1Mode({ HOST_DB: hosts, TRUTH_ADD_BACK_CUTS: `${productionCutsWithoutHost},host-d1-read` }) === "read" &&
+      hostD1Mode({ HOST_DB: hosts, TRUTH_ADD_BACK_CUTS: productionCuts }) === "read" &&
       hostD1Mode({ TRUTH_ADD_BACK_CUTS: productionCuts }) === "off" &&
+      hostD1Mode({ TRUTH_ADD_BACK_CUTS: compareCuts }) === "off" &&
       hostD1Mode({ TRUTH_ADD_BACK_CUTS: "host-d1-read" }) === "off",
   );
 
@@ -564,13 +567,13 @@ try {
   const compare = {
     DB: main,
     HOST_DB: countingD1(hosts, compareCalls),
-    TRUTH_ADD_BACK_CUTS: productionCuts,
+    TRUTH_ADD_BACK_CUTS: compareCuts,
     HOST_D1_COMPARE_SAMPLE: "1",
     HOST_D1_BACKFILL_ROWS: "3",
   };
   const sampled = hostD1Main(compare);
   check(
-    "the production TRUTH_ADD_BACK_CUTS (host-d1-compare) selects compare, and the request path gets one sampled main D1 handle for each isolate",
+    "the TRUTH_ADD_BACK_CUTS with host-d1-compare selects compare, and the request path gets one sampled main D1 handle for each isolate",
     hostD1Mode(compare) === "compare" && sampled !== main && hostD1Main(compare) === sampled,
   );
   const hostRead = "SELECT host_id, name FROM remote_hosts WHERE host_id = ?1";
@@ -617,7 +620,7 @@ try {
     SITE_REPORT_RATE_LIMITER: limiter,
     GITHUB_TOKEN_RATE_LIMITER: limiter,
   });
-  const routeBindings = requireWorkerBindings(routeEnv(productionCuts));
+  const routeBindings = requireWorkerBindings(routeEnv(compareCuts));
   await routeBindings.DB.prepare("SELECT host_id, name FROM remote_hosts WHERE host_id = ?1")
     .bind("host-route")
     .first();
@@ -741,7 +744,7 @@ try {
     { queued: viewQueued, tick: viewCompare },
   );
 
-  const readCuts = `${productionCutsWithoutHost},host-d1-read`;
+  const readCuts = productionCuts;
   const readBindings = (database: D1Database) => ({
     DB: main,
     HOST_DB: database,
@@ -815,8 +818,8 @@ try {
   );
   check(
     "a settled HOST_DB is not used in compare, or when host-d1-read and host-d1-compare are both set",
-    hostD1DisplayReads({ ...settled, TRUTH_ADD_BACK_CUTS: productionCuts }) === main &&
-      hostD1DisplayReads({ ...settled, TRUTH_ADD_BACK_CUTS: `${productionCuts},host-d1-read` }) === main &&
+    hostD1DisplayReads({ ...settled, TRUTH_ADD_BACK_CUTS: compareCuts }) === main &&
+      hostD1DisplayReads({ ...settled, TRUTH_ADD_BACK_CUTS: `${compareCuts},host-d1-read` }) === main &&
       hostD1DisplayReads({ ...settled, HOST_D1_MODE: "compare" }) === main,
   );
 

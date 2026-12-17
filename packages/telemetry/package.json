@@ -6,6 +6,7 @@
   "license": "PolyForm-Noncommercial-1.0.0",
   "exports": {
     ".": "./src/index.ts",
+    "./analytics-region": "./src/analytics-region.ts",
     "./browser": "./src/browser.ts",
     "./node": "./src/node.ts"
   },

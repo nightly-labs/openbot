@@ -11,6 +11,7 @@ import {
   storageTierGb,
   storageTierOf,
 } from "@openbot/contracts/billing";
+import { parseConfiguredServer } from "@openbot/contracts/configured-server";
 import {
   HOSTED_BOAT_PLAN_SIZE,
   HOSTED_PLAN_SIZE,
@@ -111,6 +112,7 @@ const RATE_LIMIT_RETRY_MAX_MS = 5 * 60_000;
 const DELIVERY_RETENTION_MS = 7 * 24 * 60 * 60_000;
 const MAX_SERVERS_PER_ACCOUNT = 50;
 const TICK_BATCH_SIZE = 20;
+const PICK_PAGE_SIZE = 500;
 const UNPAID_RETENTION_MS = 24 * 60 * 60_000;
 const SETUP_RETRY_AFTER_MS = 10 * 60_000;
 const CREATE_LOST_AFTER_MS = 10 * 60_000;
@@ -174,17 +176,25 @@ interface HostedCandidate {
   server_id: string;
   owner_user_id: string;
   unpaid: number;
+  manual_delivery: number;
+  sort_key: string | number | null;
+}
+
+interface HostedPickOrder {
+  column: "updated_at" | "plan_ended_at";
+  descending: boolean;
 }
 
 interface HostedPick {
   condition: string;
   binds: readonly (string | number)[];
-  order: string | null;
+  order: HostedPickOrder | null;
   keep: (candidate: HostedCandidate, plans: ServerPlans | undefined) => boolean;
   limit: number;
 }
 
-const UNPAID_CONDITION = "observed_state = 'awaiting_payment' AND desired_state = 'running'";
+const UNPAID_CONDITION = `observed_state = 'awaiting_payment' AND desired_state = 'running'
+  AND (configuration IS NULL OR start_requested_at IS NULL)`;
 
 function serverPlanFacts(
   database: D1Database,
@@ -211,42 +221,80 @@ function serverPlanFacts(
   );
 }
 
+function pickPage(order: HostedPickOrder | null) {
+  if (order === null)
+    return {
+      sortKey: "server_id",
+      order: "server_id",
+      after: " AND server_id > ?",
+      afterBinds: (cursor: HostedCandidate) => [cursor.server_id],
+    };
+  const direction = order.descending ? "DESC" : "ASC";
+  return {
+    sortKey: order.column,
+    order: `${order.column} ${direction}, server_id ${direction}`,
+    after: ` AND (${order.column}, server_id) ${order.descending ? "<" : ">"} (?, ?)`,
+    afterBinds: (cursor: HostedCandidate) => [cursor.sort_key, cursor.server_id],
+  };
+}
+
+function readPickPage(
+  hosts: D1Database,
+  pick: HostedPick,
+  page: ReturnType<typeof pickPage>,
+  cursor: HostedCandidate | null,
+): Effect.Effect<HostedCandidate[], HostedFailure> {
+  return hostedCall(() =>
+    hosts
+      .prepare(
+        `SELECT server_id, owner_user_id, (observed_state = 'awaiting_payment' OR desired_state = 'stopped') AS unpaid,
+         (configuration IS NOT NULL AND delivery_host IS NULL AND start_requested_at IS NOT NULL
+           AND observed_state = 'awaiting_payment' AND desired_state = 'running') AS manual_delivery,
+         ${page.sortKey} AS sort_key
+         FROM hosted_servers WHERE (${pick.condition})${cursor === null ? "" : page.after}
+         ORDER BY ${page.order} LIMIT ${PICK_PAGE_SIZE}`,
+      )
+      .bind(...pick.binds, ...(cursor === null ? [] : page.afterBinds(cursor)))
+      .all<HostedCandidate>(),
+  ).pipe(Effect.map((candidates) => candidates.results));
+}
+
 const pickHostedRows = Effect.fn("HostedServerService.pickHostedRows")(function* (
   databases: { readonly database: D1Database; readonly hosts: D1Database },
   pick: HostedPick,
   now: number,
 ) {
-  const candidates = yield* hostedCall(() =>
-    databases.hosts
-      .prepare(
-        `SELECT server_id, owner_user_id, (observed_state = 'awaiting_payment' OR desired_state = 'stopped') AS unpaid
-         FROM hosted_servers WHERE ${pick.condition}${pick.order === null ? "" : ` ORDER BY ${pick.order}`}`,
-      )
-      .bind(...pick.binds)
-      .all<HostedCandidate>(),
-  );
-  if (candidates.results.length === 0) return [];
-  const plans = yield* serverPlanFacts(
-    databases.database,
-    candidates.results.map((candidate) => candidate.server_id),
-    now,
-  );
-  const picked = candidates.results
-    .filter((candidate) => pick.keep(candidate, plans.get(candidate.server_id)))
-    .slice(0, pick.limit)
-    .map((candidate) => candidate.server_id);
-  if (picked.length === 0) return [];
+  const page = pickPage(pick.order);
+  const picked = new Set<string>();
+  for (let cursor: HostedCandidate | null = null; picked.size < pick.limit; ) {
+    const candidates: HostedCandidate[] = yield* readPickPage(databases.hosts, pick, page, cursor);
+    if (candidates.length === 0) break;
+    const plans = yield* serverPlanFacts(
+      databases.database,
+      candidates.map((candidate) => candidate.server_id),
+      now,
+    );
+    for (const candidate of candidates) {
+      if (picked.size >= pick.limit) break;
+      if (pick.keep(candidate, plans.get(candidate.server_id))) picked.add(candidate.server_id);
+    }
+    if (candidates.length < PICK_PAGE_SIZE) break;
+    cursor = candidates.at(-1) ?? null;
+  }
+  if (picked.size === 0) return [];
   const rows = yield* hostedCall(() =>
     databases.hosts
       .prepare(
         `SELECT ${ROW_COLUMNS} FROM hosted_servers
          WHERE server_id IN (SELECT value FROM json_each(?)) AND ${pick.condition}`,
       )
-      .bind(JSON.stringify(picked), ...pick.binds)
+      .bind(JSON.stringify([...picked]), ...pick.binds)
       .all<HostedServerRow>(),
   );
-  const order = new Map(picked.map((serverId, index) => [serverId, index]));
-  return rows.results.toSorted((left, right) => (order.get(left.server_id) ?? 0) - (order.get(right.server_id) ?? 0));
+  const position = new Map([...picked].map((serverId, index) => [serverId, index]));
+  return rows.results.toSorted(
+    (left, right) => (position.get(left.server_id) ?? 0) - (position.get(right.server_id) ?? 0),
+  );
 });
 
 const ORDERED_CLAIM_OPEN_SQL =
@@ -353,6 +401,8 @@ interface HostedServerRow {
   retired_sandbox_id: string | null;
   size: HostedServerSize;
   pending_size: HostedServerSize | null;
+  configuration: string | null;
+  delivery_host: string | null;
   plan: BillingPlanId;
   billing_interval: BillingInterval;
   currency: BillingCurrency;
@@ -379,7 +429,7 @@ interface HostedServerRow {
   archived: number;
 }
 
-const ROW_COLUMNS = `server_id, owner_user_id, name, provider_sandbox_id, provider_template, operator_host, retired_sandbox_id, size, pending_size, plan, billing_interval, currency,
+const ROW_COLUMNS = `configuration, delivery_host, server_id, owner_user_id, name, provider_sandbox_id, provider_template, operator_host, retired_sandbox_id, size, pending_size, plan, billing_interval, currency,
   checkout_session_id, idempotency_key, desired_state, observed_state, observed_error, provider_event_at, auth_session_id,
   last_active_at, lease_until, next_run_at, last_wake_reason, start_requested_at, created_at, updated_at, deletion_scheduled_at,
   deletion_subscription_id, storage_tier, plan_ended_at, move_started_at, restore_failures, ${ARCHIVED_SQL} AS archived`;
@@ -518,7 +568,7 @@ export class HostedServerService {
       d1Cuts: hostedServerD1Cuts(bindings),
       lifecycleCut: truthAddBackCuts(bindings).has("hosted-lifecycle"),
       absence: hostedAbsenceCache(bindings),
-      listCache: hostedListCache(bindings),
+      listCache: hostedListCache(bindings, (options.hostTruth ?? null) !== null),
     });
   }
 
@@ -589,6 +639,7 @@ export class HostedServerService {
       user: AuthUser,
       input: {
         name: unknown;
+        configuration?: unknown;
         plan: unknown;
         interval: unknown;
         currency: unknown;
@@ -613,24 +664,35 @@ export class HostedServerService {
         );
       }
       const name = yield* hostedValidate(() => serverName(input.name));
-      if (!isOneOf(BILLING_PLAN_IDS, input.plan)) return yield* invalid("plan");
+      const configuration = typeof input.configuration === "string" ? input.configuration : null;
+      const configured = parseConfiguredServer(configuration);
+      if (
+        input.plan === "custom"
+          ? !configured ||
+            input.interval !== "month" ||
+            input.currency !== configured.currency ||
+            input.license !== undefined
+          : input.configuration !== undefined
+      )
+        return yield* invalid("plan");
+      const plan = configured ? "pro" : input.plan;
+      if (!isOneOf(BILLING_PLAN_IDS, plan)) return yield* invalid("plan");
       if (!isOneOf(BILLING_INTERVALS, input.interval)) return yield* invalid("interval");
       if (!isOneOf(BILLING_CURRENCIES, input.currency)) return yield* invalid("currency");
       const license = input.license === undefined ? undefined : parseLicenseOrder(input.license);
       if (
         license === null ||
-        (license &&
-          ((input.plan === "starter" && license.tier !== "starter") || license.users > memberLimitForPlan(input.plan)))
+        (license && ((plan === "starter" && license.tier !== "starter") || license.users > memberLimitForPlan(plan)))
       )
         return yield* invalid("license");
       const order: CheckoutOrder = {
         license: license ?? null,
         earlyStartAt: input.earlyStart === true ? dependencies.now() : null,
       };
-      if (isOneOf(BILLING_OPTIONAL_CURRENCIES, input.currency)) {
+      if (!configuration && isOneOf(BILLING_OPTIONAL_CURRENCIES, input.currency)) {
         const catalog = yield* billing.catalog().pipe(Effect.mapError(hostedFailure));
         const currency = input.currency;
-        if (!catalog.plans.some((plan) => plan.id === input.plan && plan.prices[currency] !== undefined))
+        if (!catalog.plans.some((entry) => entry.id === plan && entry.prices[currency] !== undefined))
           return yield* invalid("currency");
         if (license) {
           const licensePrice = yield* billing.license
@@ -639,28 +701,29 @@ export class HostedServerService {
           if (!licensePrice || !priceHasCurrency(licensePrice, currency)) return yield* invalid("currency");
         }
       }
-      const size = HOSTED_PLAN_SIZE[input.plan];
+      const size = HOSTED_PLAN_SIZE[plan];
       const previous = yield* hostedCall(() =>
         dependencies.hosts
           .prepare(`SELECT ${ROW_COLUMNS} FROM hosted_servers WHERE owner_user_id = ? AND idempotency_key = ?`)
           .bind(user.id, idempotencyKey)
           .first<HostedServerRow>(),
       );
+      if (previous && previous.configuration !== configuration) return yield* invalid("plan");
       if (previous) return yield* this.#checkout(previous, user, billing, returnTo, order);
-      if (SOLD_OUT_PLANS.has(input.plan)) return yield* planSoldOut();
+      if (!configuration && SOLD_OUT_PLANS.has(plan)) return yield* planSoldOut();
       const [unpaid] = yield* pickHostedRows(
         dependencies,
         {
           condition: `owner_user_id = ? AND ${UNPAID_CONDITION}`,
           binds: [user.id],
-          order: "updated_at DESC",
+          order: { column: "updated_at", descending: true },
           keep: (_candidate, plans) => !plans?.open,
           limit: 1,
         },
         dependencies.now(),
       );
       if (unpaid) {
-        const choice = { plan: input.plan, interval: input.interval, currency: input.currency };
+        const choice = { configuration, plan, interval: input.interval, currency: input.currency };
         return yield* this.#reuseUnpaid(unpaid, choice, idempotencyKey, user, billing, returnTo, order);
       }
       const count = yield* hostedCall(() =>
@@ -685,11 +748,23 @@ export class HostedServerService {
           .prepare(
             `INSERT INTO hosted_servers(
            server_id, owner_user_id, name, size, plan, billing_interval, currency, desired_state, observed_state,
-           idempotency_key, legacy_member_limits, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, 'running', 'awaiting_payment', ?, 0, ?, ?)
+           configuration, idempotency_key, legacy_member_limits, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, 'running', 'awaiting_payment', ?, ?, 0, ?, ?)
          ON CONFLICT(owner_user_id, idempotency_key) DO NOTHING`,
           )
-          .bind(serverId, user.id, name, size, input.plan, input.interval, input.currency, idempotencyKey, now, now)
+          .bind(
+            serverId,
+            user.id,
+            name,
+            size,
+            plan,
+            input.interval,
+            input.currency,
+            configuration,
+            idempotencyKey,
+            now,
+            now,
+          )
           .run(),
       );
       if (!d1Wrote(inserted)) {
@@ -699,7 +774,7 @@ export class HostedServerService {
             .bind(user.id, idempotencyKey)
             .first<HostedServerRow>(),
         );
-        if (!concurrent)
+        if (!concurrent || concurrent.configuration !== configuration)
           return yield* new HostedServerServiceError(409, "hosted_server_conflict", "Try the request again.");
         return yield* this.#checkout(concurrent, user, billing, returnTo, order);
       }
@@ -1198,7 +1273,7 @@ export class HostedServerService {
         : yield* this.#requireUsableRow(user, serverId);
       return {
         serverId: row.server_id,
-        state: row.observed_state,
+        state: waitingForConfiguredServer(row) ? "starting" : row.observed_state,
         error: row.observed_error,
         sleeping: row.desired_state === "idle",
         ...(isRestoring(row) ? { state: "starting" as const, restoring: true } : {}),
@@ -1934,23 +2009,41 @@ export class HostedServerService {
         retained: 0,
         failed: 0,
       };
-      yield* hostedCall(() =>
-        dependencies.hosts
-          .prepare(
-            `UPDATE hosted_servers SET claim_token_hash = NULL
-         WHERE claim_token_hash IS NOT NULL AND claim_expires_at <= ?`,
-          )
-          .bind(now)
-          .run(),
+      const failures: HostedFailure[] = [];
+      const step = (name: string, work: Effect.Effect<unknown, HostedFailure, HostedServerDependencies>) =>
+        Effect.gen(function* () {
+          const outcome = yield* Effect.result(work);
+          if (Result.isSuccess(outcome)) return;
+          failures.push(outcome.failure);
+          console.warn("Hosted server step failed.", { step: name, error: safeErrorCode(outcome.failure) });
+        });
+      const finish = () => {
+        const [failure] = failures;
+        return failure === undefined ? Effect.succeed(result) : Effect.fail(failure);
+      };
+      yield* step(
+        "claims",
+        hostedCall(() =>
+          dependencies.hosts
+            .prepare(
+              `UPDATE hosted_servers SET claim_token_hash = NULL
+             WHERE claim_token_hash IS NOT NULL AND claim_expires_at <= ?`,
+            )
+            .bind(now)
+            .run(),
+        ),
       );
-      yield* hostedCall(() =>
-        dependencies.hosts
-          .prepare("DELETE FROM hosting_webhook_deliveries WHERE received_at < ?")
-          .bind(now - DELIVERY_RETENTION_MS)
-          .run(),
+      yield* step(
+        "webhook deliveries",
+        hostedCall(() =>
+          dependencies.hosts
+            .prepare("DELETE FROM hosting_webhook_deliveries WHERE received_at < ?")
+            .bind(now - DELIVERY_RETENTION_MS)
+            .run(),
+        ),
       );
       const boat = dependencies.boat;
-      if (!boat) return result;
+      if (!boat) return yield* finish();
       const run = <Row extends HostedServerRow>(
         rows: Row[],
         action: (row: Row) => Effect.Effect<unknown, HostedFailure, HostedServerDependencies>,
@@ -1975,257 +2068,370 @@ export class HostedServerService {
         });
       const billing = dependencies.billing;
       if (billing) {
-        yield* billing.refreshLapsedPlans(now).pipe(Effect.mapError(hostedFailure));
-        const planChanged = yield* pickHostedRows(
-          dependencies,
-          {
-            condition: "desired_state != 'deleted' AND updated_at <= ?",
-            binds: [now - STUCK_AFTER_MS],
-            order: null,
-            keep: (candidate, plans) =>
-              (candidate.unpaid === 1) === (plans ?? NO_SERVER_PLANS).entitledUsers.has(candidate.owner_user_id),
-            limit: TICK_BATCH_SIZE,
-          },
-          now,
-        );
-        yield* run(planChanged, (row) =>
+        let plansRefreshed = false;
+        yield* step(
+          "plans",
           Effect.gen({ self: this }, function* () {
-            const change = yield* this.#applyPlan(row);
-            if (change === "provisioned") result.provisioned += 1;
-            if (change === "stopped") result.stopped += 1;
+            yield* billing.refreshLapsedPlans(now).pipe(Effect.mapError(hostedFailure));
+            plansRefreshed = true;
+            const planChanged = yield* pickHostedRows(
+              dependencies,
+              {
+                condition: "desired_state != 'deleted' AND updated_at <= ?",
+                binds: [now - STUCK_AFTER_MS],
+                order: null,
+                keep: (candidate, plans) =>
+                  candidate.manual_delivery === 1
+                    ? !plans?.open
+                    : (candidate.unpaid === 1) ===
+                      (plans ?? NO_SERVER_PLANS).entitledUsers.has(candidate.owner_user_id),
+                limit: TICK_BATCH_SIZE,
+              },
+              now,
+            );
+            yield* run(planChanged, (row) =>
+              Effect.gen({ self: this }, function* () {
+                const change = yield* this.#applyPlan(row);
+                if (change === "provisioned") result.provisioned += 1;
+                if (change === "stopped") result.stopped += 1;
+              }),
+            );
           }),
         );
-        const abandoned = yield* pickHostedRows(
-          dependencies,
-          {
-            condition: `${UNPAID_CONDITION} AND updated_at <= ? AND NOT ${ARCHIVED_SQL}`,
-            binds: [now - UNPAID_RETENTION_MS],
-            order: null,
-            keep: (_candidate, plans) => !plans?.open,
-            limit: TICK_BATCH_SIZE,
-          },
-          now,
-        );
-        yield* run(abandoned, (row) =>
+        yield* step(
+          "abandoned checkouts",
           Effect.gen({ self: this }, function* () {
-            if (yield* this.#removeUnpaid(row, now)) result.abandoned += 1;
+            if (!plansRefreshed) return;
+            const abandoned = yield* pickHostedRows(
+              dependencies,
+              {
+                condition: `${UNPAID_CONDITION} AND updated_at <= ? AND NOT ${ARCHIVED_SQL}`,
+                binds: [now - UNPAID_RETENTION_MS],
+                order: null,
+                keep: (_candidate, plans) => !plans?.open,
+                limit: TICK_BATCH_SIZE,
+              },
+              now,
+            );
+            yield* run(abandoned, (row) =>
+              Effect.gen({ self: this }, function* () {
+                if (yield* this.#removeUnpaid(row, now)) result.abandoned += 1;
+              }),
+            );
           }),
         );
-        if (dependencies.hostTruth) yield* this.#stopArchivedUnpaid(dependencies.hostTruth, now);
-        else
-          yield* hostedCall(() =>
-            dependencies.database
-              .prepare(
-                `UPDATE hosted_servers SET desired_state = 'stopped', observed_state = 'stopped',
-               observed_error = 'plan_ended', start_requested_at = NULL, updated_at = ?
-             WHERE observed_state = 'awaiting_payment' AND desired_state = 'running' AND operator_host IS NULL
-               AND updated_at <= ? AND ${ARCHIVED_SQL}
-               AND NOT EXISTS(SELECT 1 FROM billing_subscriptions s
-                 WHERE s.server_id = hosted_servers.server_id AND s.status IN ${OPEN_STATUSES_SQL})`,
-              )
-              .bind(now, now - STUCK_AFTER_MS)
-              .run(),
-          );
-        const failedSetups = yield* hostedCall(() =>
-          dependencies.hosts
-            .prepare(
-              `SELECT ${ROW_COLUMNS} FROM hosted_servers
-           WHERE desired_state = 'running' AND observed_state = 'error' AND provider_sandbox_id IS NULL
-             AND operator_host IS NULL AND updated_at <= ? LIMIT ?`,
-            )
-            .bind(now - SETUP_RETRY_AFTER_MS, TICK_BATCH_SIZE)
-            .all<HostedServerRow>(),
-        );
-        yield* run(failedSetups.results, (row) =>
+        yield* step(
+          "archived unpaid",
           Effect.gen({ self: this }, function* () {
-            if (yield* this.#retrySetup(row)) result.provisioned += 1;
+            if (!plansRefreshed) return;
+            if (dependencies.hostTruth) yield* this.#stopArchivedUnpaid(dependencies.hostTruth, now);
+            else
+              yield* hostedCall(() =>
+                dependencies.database
+                  .prepare(
+                    `UPDATE hosted_servers SET desired_state = 'stopped', observed_state = 'stopped',
+                   observed_error = 'plan_ended', start_requested_at = NULL, updated_at = ?
+                 WHERE observed_state = 'awaiting_payment' AND desired_state = 'running' AND operator_host IS NULL
+                   AND updated_at <= ? AND ${ARCHIVED_SQL}
+                   AND NOT EXISTS(SELECT 1 FROM billing_subscriptions s
+                     WHERE s.server_id = hosted_servers.server_id AND s.status IN ${OPEN_STATUSES_SQL})`,
+                  )
+                  .bind(now, now - STUCK_AFTER_MS)
+                  .run(),
+              );
+          }),
+        );
+        yield* step(
+          "failed setups",
+          Effect.gen({ self: this }, function* () {
+            const failedSetups = yield* hostedCall(() =>
+              dependencies.hosts
+                .prepare(
+                  `SELECT ${ROW_COLUMNS} FROM hosted_servers
+               WHERE desired_state = 'running' AND observed_state = 'error' AND provider_sandbox_id IS NULL
+                 AND operator_host IS NULL AND updated_at <= ? LIMIT ?`,
+                )
+                .bind(now - SETUP_RETRY_AFTER_MS, TICK_BATCH_SIZE)
+                .all<HostedServerRow>(),
+            );
+            yield* run(failedSetups.results, (row) =>
+              Effect.gen({ self: this }, function* () {
+                if (yield* this.#retrySetup(row)) result.provisioned += 1;
+              }),
+            );
           }),
         );
       }
-      yield* hostedCall(() =>
-        dependencies.hosts
-          .prepare(
-            `UPDATE hosted_servers SET observed_state = 'error', observed_error = 'provider_error', claim_token_hash = NULL,
-           updated_at = ?
-         WHERE observed_state = 'creating' AND provider_sandbox_id IS NULL AND updated_at <= ?`,
-          )
-          .bind(now, now - CREATE_LOST_AFTER_MS)
-          .run(),
+      yield* step(
+        "lost creates",
+        hostedCall(() =>
+          dependencies.hosts
+            .prepare(
+              `UPDATE hosted_servers SET observed_state = 'error', observed_error = 'provider_error', claim_token_hash = NULL,
+               updated_at = ?
+             WHERE observed_state = 'creating' AND provider_sandbox_id IS NULL AND updated_at <= ?`,
+            )
+            .bind(now, now - CREATE_LOST_AFTER_MS)
+            .run(),
+        ),
       );
-      const lostPoolStarts = yield* hostedCall(() =>
-        dependencies.hosts
-          .prepare(
-            `SELECT ${ROW_COLUMNS} FROM hosted_servers
-         WHERE desired_state != 'deleted' AND start_requested_at <= ? AND ${POOL_FIRST_START_SQL} LIMIT ?`,
-          )
-          .bind(now - POOL_START_LOST_AFTER_MS, TICK_BATCH_SIZE)
-          .all<HostedServerRow>(),
-      );
-      yield* run(lostPoolStarts.results, (row) =>
+      yield* step(
+        "lost pool starts",
         Effect.gen({ self: this }, function* () {
-          if (yield* this.#leavePoolMachine(row)) result.provisioned += 1;
+          const lostPoolStarts = yield* hostedCall(() =>
+            dependencies.hosts
+              .prepare(
+                `SELECT ${ROW_COLUMNS} FROM hosted_servers
+             WHERE desired_state != 'deleted' AND start_requested_at <= ? AND ${POOL_FIRST_START_SQL} LIMIT ?`,
+              )
+              .bind(now - POOL_START_LOST_AFTER_MS, TICK_BATCH_SIZE)
+              .all<HostedServerRow>(),
+          );
+          yield* run(lostPoolStarts.results, (row) =>
+            Effect.gen({ self: this }, function* () {
+              if (yield* this.#leavePoolMachine(row)) result.provisioned += 1;
+            }),
+          );
         }),
       );
-      const lostRestores = yield* hostedCall(() =>
-        dependencies.hosts
-          .prepare(
-            `SELECT ${ROW_COLUMNS} FROM hosted_servers
-         WHERE desired_state != 'deleted' AND start_requested_at <= ? AND ${POOL_RESTORE_SQL} LIMIT ?`,
-          )
-          .bind(now - POOL_RESTORE_LOST_AFTER_MS, TICK_BATCH_SIZE)
-          .all<HostedServerRow>(),
+      yield* step(
+        "lost restores",
+        Effect.gen({ self: this }, function* () {
+          const lostRestores = yield* hostedCall(() =>
+            dependencies.hosts
+              .prepare(
+                `SELECT ${ROW_COLUMNS} FROM hosted_servers
+             WHERE desired_state != 'deleted' AND start_requested_at <= ? AND ${POOL_RESTORE_SQL} LIMIT ?`,
+              )
+              .bind(now - POOL_RESTORE_LOST_AFTER_MS, TICK_BATCH_SIZE)
+              .all<HostedServerRow>(),
+          );
+          yield* run(lostRestores.results, (row) =>
+            this.#releaseRestore(row, "no restore report in 3 h · it can have customer data · install it again", true),
+          );
+        }),
       );
-      yield* run(lostRestores.results, (row) =>
-        this.#releaseRestore(row, "no restore report in 3 h · it can have customer data · install it again", true),
-      );
-      yield* hostedCall(() =>
-        dependencies.hosts
-          .prepare(
-            `UPDATE operator_hosts SET assign_token_hash = NULL WHERE assign_token_hash IS NOT NULL AND EXISTS(
-             SELECT 1 FROM hosted_servers h WHERE h.operator_host = operator_hosts.host_id AND h.observed_state != 'starting'
-               AND EXISTS(SELECT 1 FROM hosted_server_archives a WHERE a.server_id = h.server_id
-                 AND a.restored_at IS NOT NULL AND a.restored_at <= ?))`,
-          )
-          .bind(now - POOL_RESTORE_REPORT_KEPT_MS)
-          .run(),
-      );
-      const unused = yield* hostedCall(() =>
-        dependencies.hosts
-          .prepare(
-            `SELECT ${ROW_COLUMNS} FROM hosted_servers
-         WHERE desired_state = 'running' AND observed_state = 'running' AND provider_sandbox_id IS NOT NULL
-           AND COALESCE(last_active_at, 0) <= ? AND updated_at <= ?
-           AND (next_run_at IS NULL OR next_run_at <= ? OR next_run_at > ?) LIMIT ?`,
-          )
-          .bind(now - IDLE_STOP_AFTER_MS, now - IDLE_STOP_AFTER_MS, now, now + SCHEDULE_WAKE_BEFORE_MS, TICK_BATCH_SIZE)
-          .all<HostedServerRow>(),
-      );
-      result.idle = yield* run(unused.results, (row) => this.#stopIdle(row, now));
-      const scheduled = yield* hostedCall(() =>
-        dependencies.hosts
-          .prepare(
-            `SELECT ${ROW_COLUMNS} FROM hosted_servers
-         WHERE desired_state = 'idle' AND observed_state = 'stopped' AND next_run_at <= ? LIMIT ?`,
-          )
-          .bind(now + SCHEDULE_WAKE_BEFORE_MS, TICK_BATCH_SIZE)
-          .all<HostedServerRow>(),
-      );
-      result.scheduled = yield* run(scheduled.results, (row) => this.#wakeForSchedule(row, now));
-      if (new Date(now).getUTCMinutes() % RETENTION_WAKE_EVERY_MINUTES === 0) {
-        const expiring = yield* hostedCall(() =>
+      yield* step(
+        "restored machine offers",
+        hostedCall(() =>
           dependencies.hosts
             .prepare(
-              `SELECT ${ROW_COLUMNS} FROM hosted_servers
-           WHERE desired_state = 'idle' AND observed_state = 'stopped' AND provider_sandbox_id IS NOT NULL
-             AND last_active_at > ? AND last_active_at <= ?
-             AND (deletion_scheduled_at IS NULL OR deletion_scheduled_at > ?)
-           ORDER BY updated_at LIMIT 1`,
+              `UPDATE operator_hosts SET assign_token_hash = NULL WHERE assign_token_hash IS NOT NULL AND EXISTS(
+                 SELECT 1 FROM hosted_servers h WHERE h.operator_host = operator_hosts.host_id AND h.observed_state != 'starting'
+                   AND EXISTS(SELECT 1 FROM hosted_server_archives a WHERE a.server_id = h.server_id
+                     AND a.restored_at IS NOT NULL AND a.restored_at <= ?))`,
             )
-            .bind(now - RETENTION_DISK_KEPT_MS, now - RETENTION_WAKE_AFTER_MS, now)
-            .all<HostedServerRow>(),
-        );
-        result.retained = yield* run(expiring.results, (row) => this.#wakeForRetention(row, now));
-      }
-      const unstopped = yield* hostedCall(() =>
-        dependencies.hosts
-          .prepare(
-            `SELECT ${ROW_COLUMNS} FROM hosted_servers
-         WHERE desired_state IN ('idle', 'stopped') AND provider_sandbox_id IS NOT NULL
-           AND observed_state IN ('starting', 'running', 'waking') AND updated_at <= ? LIMIT ?`,
-          )
-          .bind(now - STUCK_AFTER_MS, TICK_BATCH_SIZE)
-          .all<HostedServerRow>(),
+            .bind(now - POOL_RESTORE_REPORT_KEPT_MS)
+            .run(),
+        ),
       );
-      result.stopped += yield* run(unstopped.results, (row) => this.#stop(row));
-      const stopped = yield* hostedCall(() =>
-        dependencies.hosts
-          .prepare(
-            `SELECT ${ROW_COLUMNS} FROM hosted_servers
-         WHERE desired_state = 'running' AND observed_state = 'stopped' AND operator_host IS NULL
-           AND updated_at <= ? LIMIT ?`,
-          )
-          .bind(now - STUCK_AFTER_MS, TICK_BATCH_SIZE)
-          .all<HostedServerRow>(),
+      yield* step(
+        "idle",
+        Effect.gen({ self: this }, function* () {
+          const unused = yield* hostedCall(() =>
+            dependencies.hosts
+              .prepare(
+                `SELECT ${ROW_COLUMNS} FROM hosted_servers
+             WHERE desired_state = 'running' AND observed_state = 'running' AND provider_sandbox_id IS NOT NULL
+               AND COALESCE(last_active_at, 0) <= ? AND updated_at <= ?
+               AND (next_run_at IS NULL OR next_run_at <= ? OR next_run_at > ?) LIMIT ?`,
+              )
+              .bind(
+                now - IDLE_STOP_AFTER_MS,
+                now - IDLE_STOP_AFTER_MS,
+                now,
+                now + SCHEDULE_WAKE_BEFORE_MS,
+                TICK_BATCH_SIZE,
+              )
+              .all<HostedServerRow>(),
+          );
+          result.idle = yield* run(unused.results, (row) => this.#stopIdle(row, now));
+        }),
       );
-      result.restarted = yield* run(stopped.results, (row) => this.#wake(row, "restart"));
-      const rateLimited = yield* hostedCall(() =>
-        dependencies.hosts
-          .prepare(
-            `SELECT ${ROW_COLUMNS} FROM hosted_servers
-         WHERE desired_state = 'running' AND provider_sandbox_id IS NOT NULL AND observed_state = 'waking'
-           AND observed_error = 'provider_limit'
-           AND updated_at + MIN(?, MAX(?, updated_at - COALESCE(provider_event_at, updated_at))) <= ? LIMIT ?`,
-          )
-          .bind(RATE_LIMIT_RETRY_MAX_MS, RATE_LIMIT_RETRY_MIN_MS, now, TICK_BATCH_SIZE)
-          .all<HostedServerRow>(),
+      yield* step(
+        "scheduled starts",
+        Effect.gen({ self: this }, function* () {
+          const scheduled = yield* hostedCall(() =>
+            dependencies.hosts
+              .prepare(
+                `SELECT ${ROW_COLUMNS} FROM hosted_servers
+             WHERE desired_state = 'idle' AND observed_state = 'stopped' AND next_run_at <= ? LIMIT ?`,
+              )
+              .bind(now + SCHEDULE_WAKE_BEFORE_MS, TICK_BATCH_SIZE)
+              .all<HostedServerRow>(),
+          );
+          result.scheduled = yield* run(scheduled.results, (row) => this.#wakeForSchedule(row, now));
+        }),
       );
-      result.restarted += yield* run(rateLimited.results, (row) => this.#wake(row, "restart"));
-      const stuck = yield* hostedCall(() =>
-        dependencies.hosts
-          .prepare(
-            `SELECT ${ROW_COLUMNS} FROM hosted_servers
-         WHERE desired_state != 'deleted' AND provider_sandbox_id IS NOT NULL
-           AND observed_state IN ('starting', 'stopping', 'waking')
-           AND NOT (observed_state = 'waking' AND observed_error IS 'provider_limit') AND updated_at <= ? LIMIT ?`,
-          )
-          .bind(now - STUCK_AFTER_MS, TICK_BATCH_SIZE)
-          .all<HostedServerRow>(),
+      yield* step(
+        "retention",
+        Effect.gen({ self: this }, function* () {
+          if (new Date(now).getUTCMinutes() % RETENTION_WAKE_EVERY_MINUTES === 0) {
+            const expiring = yield* hostedCall(() =>
+              dependencies.hosts
+                .prepare(
+                  `SELECT ${ROW_COLUMNS} FROM hosted_servers
+               WHERE desired_state = 'idle' AND observed_state = 'stopped' AND provider_sandbox_id IS NOT NULL
+                 AND last_active_at > ? AND last_active_at <= ?
+                 AND (deletion_scheduled_at IS NULL OR deletion_scheduled_at > ?)
+               ORDER BY updated_at LIMIT 1`,
+                )
+                .bind(now - RETENTION_DISK_KEPT_MS, now - RETENTION_WAKE_AFTER_MS, now)
+                .all<HostedServerRow>(),
+            );
+            result.retained = yield* run(expiring.results, (row) => this.#wakeForRetention(row, now));
+          }
+        }),
       );
-      result.reconciled = yield* run(stuck.results, (row) => this.#refresh(row));
-      const resizing = yield* hostedCall(() =>
-        dependencies.hosts
-          .prepare(
-            `SELECT ${ROW_COLUMNS} FROM hosted_servers
-         WHERE desired_state = 'running' AND observed_state = 'running' AND pending_size IS NOT NULL
-           AND provider_sandbox_id IS NOT NULL AND updated_at <= ? AND COALESCE(last_active_at, 0) <= ? LIMIT ?`,
-          )
-          .bind(now - STUCK_AFTER_MS, now - RESIZE_AFTER_NO_USE_MS, TICK_BATCH_SIZE)
-          .all<HostedServerRow>(),
+      yield* step(
+        "unstopped",
+        Effect.gen({ self: this }, function* () {
+          const unstopped = yield* hostedCall(() =>
+            dependencies.hosts
+              .prepare(
+                `SELECT ${ROW_COLUMNS} FROM hosted_servers
+             WHERE desired_state IN ('idle', 'stopped') AND provider_sandbox_id IS NOT NULL
+               AND observed_state IN ('starting', 'running', 'waking') AND updated_at <= ? LIMIT ?`,
+              )
+              .bind(now - STUCK_AFTER_MS, TICK_BATCH_SIZE)
+              .all<HostedServerRow>(),
+          );
+          result.stopped += yield* run(unstopped.results, (row) => this.#stop(row));
+        }),
       );
-      result.resized = yield* run(resizing.results, (row) => this.#resize(row));
-      const scheduledDeletes = yield* hostedCall(() =>
-        dependencies.hosts
-          .prepare(
-            `SELECT ${ROW_COLUMNS} FROM hosted_servers WHERE desired_state != 'deleted' AND deletion_scheduled_at <= ? LIMIT ?`,
-          )
-          .bind(now, TICK_BATCH_SIZE)
-          .all<HostedServerRow>(),
+      yield* step(
+        "stopped",
+        Effect.gen({ self: this }, function* () {
+          const stopped = yield* hostedCall(() =>
+            dependencies.hosts
+              .prepare(
+                `SELECT ${ROW_COLUMNS} FROM hosted_servers
+             WHERE desired_state = 'running' AND observed_state = 'stopped' AND operator_host IS NULL
+               AND updated_at <= ? LIMIT ?`,
+              )
+              .bind(now - STUCK_AFTER_MS, TICK_BATCH_SIZE)
+              .all<HostedServerRow>(),
+          );
+          result.restarted = yield* run(stopped.results, (row) => this.#wake(row, "restart"));
+        }),
       );
-      yield* run(scheduledDeletes.results, (row) => this.#deleteScheduled(row));
-      yield* hostedCall(() =>
-        dependencies.hosts
-          .prepare(
-            "UPDATE hosted_servers SET plan_ended_at = ? WHERE desired_state = 'stopped' AND plan_ended_at IS NULL",
-          )
-          .bind(now)
-          .run(),
+      yield* step(
+        "rate limited",
+        Effect.gen({ self: this }, function* () {
+          const rateLimited = yield* hostedCall(() =>
+            dependencies.hosts
+              .prepare(
+                `SELECT ${ROW_COLUMNS} FROM hosted_servers
+             WHERE desired_state = 'running' AND provider_sandbox_id IS NOT NULL AND observed_state = 'waking'
+               AND observed_error = 'provider_limit'
+               AND updated_at + MIN(?, MAX(?, updated_at - COALESCE(provider_event_at, updated_at))) <= ? LIMIT ?`,
+              )
+              .bind(RATE_LIMIT_RETRY_MAX_MS, RATE_LIMIT_RETRY_MIN_MS, now, TICK_BATCH_SIZE)
+              .all<HostedServerRow>(),
+          );
+          result.restarted += yield* run(rateLimited.results, (row) => this.#wake(row, "restart"));
+        }),
       );
-      const expired = yield* pickHostedRows(
-        dependencies,
-        {
-          condition: `${HAS_POOL_DATA_SQL} AND desired_state = 'stopped' AND plan_ended_at <= ?`,
-          binds: [now - OPERATOR_HOST_DATA_KEPT_MS],
-          order: "plan_ended_at",
-          keep: (_candidate, plans) => plans !== undefined && !plans.open,
-          limit: TICK_BATCH_SIZE,
-        },
-        now,
+      yield* step(
+        "stuck",
+        Effect.gen({ self: this }, function* () {
+          const stuck = yield* hostedCall(() =>
+            dependencies.hosts
+              .prepare(
+                `SELECT ${ROW_COLUMNS} FROM hosted_servers
+             WHERE desired_state != 'deleted' AND provider_sandbox_id IS NOT NULL
+               AND observed_state IN ('starting', 'stopping', 'waking')
+               AND NOT (observed_state = 'waking' AND observed_error IS 'provider_limit') AND updated_at <= ? LIMIT ?`,
+              )
+              .bind(now - STUCK_AFTER_MS, TICK_BATCH_SIZE)
+              .all<HostedServerRow>(),
+          );
+          result.reconciled = yield* run(stuck.results, (row) => this.#refresh(row));
+        }),
       );
-      yield* run(
-        expired.flatMap((row) => (row.plan_ended_at === null ? [] : [{ ...row, plan_ended_at: row.plan_ended_at }])),
-        (row) => this.#deleteExpired(row),
+      yield* step(
+        "resizing",
+        Effect.gen({ self: this }, function* () {
+          const resizing = yield* hostedCall(() =>
+            dependencies.hosts
+              .prepare(
+                `SELECT ${ROW_COLUMNS} FROM hosted_servers
+             WHERE desired_state = 'running' AND observed_state = 'running' AND pending_size IS NOT NULL
+               AND provider_sandbox_id IS NOT NULL AND updated_at <= ? AND COALESCE(last_active_at, 0) <= ? LIMIT ?`,
+              )
+              .bind(now - STUCK_AFTER_MS, now - RESIZE_AFTER_NO_USE_MS, TICK_BATCH_SIZE)
+              .all<HostedServerRow>(),
+          );
+          result.resized = yield* run(resizing.results, (row) => this.#resize(row));
+        }),
       );
-      const deleting = yield* hostedCall(() =>
-        dependencies.hosts
-          .prepare(
-            `SELECT ${ROW_COLUMNS} FROM hosted_servers
-         WHERE desired_state = 'deleted' AND observed_state != 'deleted' LIMIT ?`,
-          )
-          .bind(TICK_BATCH_SIZE)
-          .all<HostedServerRow>(),
+      yield* step(
+        "scheduled deletes",
+        Effect.gen({ self: this }, function* () {
+          const scheduledDeletes = yield* hostedCall(() =>
+            dependencies.hosts
+              .prepare(
+                `SELECT ${ROW_COLUMNS} FROM hosted_servers WHERE desired_state != 'deleted' AND deletion_scheduled_at <= ? LIMIT ?`,
+              )
+              .bind(now, TICK_BATCH_SIZE)
+              .all<HostedServerRow>(),
+          );
+          yield* run(scheduledDeletes.results, (row) => this.#deleteScheduled(row));
+        }),
       );
-      result.deleted = yield* run(deleting.results, (row) => this.#finishDelete(row));
-      return result;
+      yield* step(
+        "plan ended",
+        hostedCall(() =>
+          dependencies.hosts
+            .prepare(
+              "UPDATE hosted_servers SET plan_ended_at = ? WHERE desired_state = 'stopped' AND plan_ended_at IS NULL",
+            )
+            .bind(now)
+            .run(),
+        ),
+      );
+      yield* step(
+        "expired",
+        Effect.gen({ self: this }, function* () {
+          const expired = yield* pickHostedRows(
+            dependencies,
+            {
+              condition: `${HAS_POOL_DATA_SQL} AND desired_state = 'stopped' AND plan_ended_at <= ?`,
+              binds: [now - OPERATOR_HOST_DATA_KEPT_MS],
+              order: { column: "plan_ended_at", descending: false },
+              keep: (_candidate, plans) => plans !== undefined && !plans.open,
+              limit: TICK_BATCH_SIZE,
+            },
+            now,
+          );
+          yield* run(
+            expired.flatMap((row) =>
+              row.plan_ended_at === null ? [] : [{ ...row, plan_ended_at: row.plan_ended_at }],
+            ),
+            (row) => this.#deleteExpired(row),
+          );
+        }),
+      );
+      yield* step(
+        "deleting",
+        Effect.gen({ self: this }, function* () {
+          const deleting = yield* hostedCall(() =>
+            dependencies.hosts
+              .prepare(
+                `SELECT ${ROW_COLUMNS} FROM hosted_servers
+             WHERE desired_state = 'deleted' AND observed_state != 'deleted' ORDER BY updated_at LIMIT ?`,
+              )
+              .bind(TICK_BATCH_SIZE)
+              .all<HostedServerRow>(),
+          );
+          result.deleted = yield* run(deleting.results, (row) =>
+            this.#finishDelete(row).pipe(
+              Effect.tapError(() => this.#deferDelete(row.server_id, now).pipe(Effect.ignore)),
+            ),
+          );
+        }),
+      );
+      return yield* finish();
     },
     (operation, _now?: number) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -2242,7 +2448,7 @@ export class HostedServerService {
     if (row.deletion_scheduled_at !== null) return yield* lifecycleFailure();
     const awaiting = row.observed_state === "awaiting_payment" && row.desired_state === "running";
     const ended = row.desired_state === "stopped";
-    if (!awaiting && !ended) return { server: summary(row), checkoutUrl: null };
+    if (waitingForConfiguredServer(row) || (!awaiting && !ended)) return { server: summary(row), checkoutUrl: null };
     if (ended && (yield* this.#openPlanExists(row))) {
       return yield* new HostedServerServiceError(
         409,
@@ -2255,7 +2461,7 @@ export class HostedServerService {
     if (closed?.status === "paid") {
       return { server: summary(yield* this.#requireRow(row.server_id)), checkoutUrl: null };
     }
-    if (awaiting && SOLD_OUT_PLANS.has(row.plan)) return yield* planSoldOut();
+    if (awaiting && !row.configuration && SOLD_OUT_PLANS.has(row.plan)) return yield* planSoldOut();
     const chosen = order === "previous" ? closed : order;
     const license = chosen?.license;
     const earlyStartAt = chosen?.earlyStartAt;
@@ -2264,6 +2470,7 @@ export class HostedServerService {
         user: { id: user.id, email: user.email },
         serverId: row.server_id,
         plan: row.plan,
+        ...(row.configuration !== null ? { configuration: row.configuration } : {}),
         interval: row.billing_interval,
         currency: row.currency,
         target: returnTo.target,
@@ -2279,7 +2486,7 @@ export class HostedServerService {
         .prepare(
           `UPDATE hosted_servers SET checkout_session_id = ?, updated_at = ?
          WHERE server_id = ? AND checkout_session_id IS ? AND idempotency_key = ?
-           AND ((observed_state = 'awaiting_payment' AND desired_state = 'running') OR desired_state = 'stopped')`,
+           AND ((${UNPAID_CONDITION}) OR desired_state = 'stopped')`,
         )
         .bind(session.sessionId, dependencies.now(), row.server_id, previous, row.idempotency_key)
         .run(),
@@ -2294,7 +2501,7 @@ export class HostedServerService {
   readonly #reuseUnpaid = Effect.fn("HostedServerService.reuseUnpaid")(function* (
     this: HostedServerService,
     row: HostedServerRow,
-    choice: { plan: BillingPlanId; interval: BillingInterval; currency: BillingCurrency },
+    choice: { configuration: string | null; plan: BillingPlanId; interval: BillingInterval; currency: BillingCurrency },
     idempotencyKey: string,
     user: AuthUser,
     billing: HostedServerBilling,
@@ -2316,9 +2523,9 @@ export class HostedServerService {
       dependencies.hosts
         .prepare(
           `UPDATE hosted_servers SET plan = ?, size = ?, billing_interval = ?, currency = ?, idempotency_key = ?,
-           checkout_session_id = NULL, updated_at = ?
+           configuration = ?, delivery_host = NULL, start_requested_at = NULL, checkout_session_id = NULL, updated_at = ?
          WHERE server_id = ? AND checkout_session_id IS ? AND idempotency_key = ?
-           AND observed_state = 'awaiting_payment' AND desired_state = 'running'`,
+           AND ${UNPAID_CONDITION}`,
         )
         .bind(
           choice.plan,
@@ -2326,6 +2533,7 @@ export class HostedServerService {
           choice.interval,
           choice.currency,
           idempotencyKey,
+          choice.configuration,
           dependencies.now(),
           row.server_id,
           previous,
@@ -2483,6 +2691,10 @@ export class HostedServerService {
       Effect.mapError(hostedFailure),
     );
     if (entitlement) {
+      if (row.configuration !== null && !row.operator_host) {
+        if (entitlement.status !== "active") return null;
+        if (row.deletion_scheduled_at !== null && row.deletion_scheduled_at <= dependencies.now()) return null;
+      }
       if (row.observed_state === "awaiting_payment") {
         yield* this.#provision(row);
         return "provisioned";
@@ -2492,6 +2704,19 @@ export class HostedServerService {
         return "renewed";
       }
       return null;
+    }
+    if (waitingForConfiguredServer(row) && !(yield* this.#openPlanExists(row))) {
+      yield* hostedCall(() =>
+        dependencies.hosts
+          .prepare(
+            `UPDATE hosted_servers SET desired_state = 'stopped',observed_state = 'stopped',observed_error = 'plan_ended',
+        start_requested_at = NULL, delivery_host = NULL, updated_at = ? WHERE server_id = ? AND observed_state = 'awaiting_payment'
+        AND desired_state = 'running' AND start_requested_at = ? AND operator_host IS NULL`,
+          )
+          .bind(dependencies.now(), row.server_id, row.start_requested_at)
+          .run(),
+      );
+      return "stopped";
     }
     if (
       (row.desired_state === "running" || row.desired_state === "idle") &&
@@ -2511,10 +2736,14 @@ export class HostedServerService {
   ): Effect.fn.Return<void, HostedFailure, HostedServerDependencies> {
     const dependencies = yield* HostedServerDependencies;
     if (row.operator_host) return;
+    if (row.configuration !== null && row.delivery_host === null) {
+      if (row.start_requested_at === null) yield* this.#waitForMachine(row, "manual delivery required");
+      return;
+    }
     const secret = yield* this.#claimKey();
     if (row.archived) {
       if (row.restore_failures >= POOL_RESTORE_MAX_FAILURES) {
-        yield* this.#waitForRestore(
+        yield* this.#waitForMachine(
           row,
           `its restore failed ${row.restore_failures} times · examine the archive, then set restore_failures = 0`,
         );
@@ -2533,7 +2762,7 @@ export class HostedServerService {
             ),
           )
         : "the Worker has no claim key";
-      if (assigned !== true) yield* this.#waitForRestore(row, assigned);
+      if (assigned !== true) yield* this.#waitForMachine(row, assigned);
       return;
     }
     if (pool && secret) {
@@ -2550,6 +2779,10 @@ export class HostedServerService {
       );
       if (assigned === true) return;
       boatReason = assigned;
+    }
+    if (row.configuration !== null) {
+      yield* this.#waitForMachine(row, boatReason ?? "manual delivery required");
+      return;
     }
     const boat = dependencies.boat;
     const template = this.#template;
@@ -2691,6 +2924,27 @@ export class HostedServerService {
     );
   });
 
+  readonly #poolCandidates = Effect.fn("HostedServerService.poolCandidates")(function* (
+    this: HostedServerService,
+    { product, locations, deliveryHost }: NonNullable<ReturnType<typeof poolMatch>>,
+    seenAfter: number,
+  ) {
+    if (deliveryHost !== null) return { results: [{ host_id: deliveryHost, location: locations[0] }] };
+    const dependencies = yield* HostedServerDependencies;
+    return yield* hostedCall(() =>
+      dependencies.hosts
+        .prepare(
+          `SELECT o.host_id, o.location FROM operator_hosts o
+         WHERE o.removed_at IS NULL AND o.product = ? AND o.assign_token_hash IS NOT NULL AND o.seen_at > ?
+           AND o.location IN (${locations.map(() => "?").join(", ")})
+           AND NOT EXISTS(SELECT 1 FROM hosted_servers h WHERE h.operator_host = o.host_id)
+         ORDER BY (o.location = ?) DESC, o.added_at, o.host_id LIMIT ?`,
+        )
+        .bind(product, seenAfter, ...locations, locations[0], POOL_CANDIDATES)
+        .all<{ host_id: string; location: string }>(),
+    );
+  });
+
   readonly #assignPoolMachine = Effect.fn("HostedServerService.assignPoolMachine")(function* (
     this: HostedServerService,
     row: HostedServerRow,
@@ -2700,19 +2954,10 @@ export class HostedServerService {
     if (row.provider_template || row.provider_sandbox_id) return null;
     const now = dependencies.now();
     const seenAfter = now - POOL_SEEN_WITHIN_MS;
-    const locations = poolLocations(row.currency);
-    const candidates = yield* hostedCall(() =>
-      dependencies.hosts
-        .prepare(
-          `SELECT o.host_id, o.location FROM operator_hosts o
-         WHERE o.removed_at IS NULL AND o.product = ? AND o.assign_token_hash IS NOT NULL AND o.seen_at > ?
-           AND o.location IN (${locations.map(() => "?").join(", ")})
-           AND NOT EXISTS(SELECT 1 FROM hosted_servers h WHERE h.operator_host = o.host_id)
-         ORDER BY (o.location = ?) DESC, o.added_at, o.host_id LIMIT ?`,
-        )
-        .bind(POOL_PRODUCT_OF_PLAN[row.plan], seenAfter, ...locations, locations[0], POOL_CANDIDATES)
-        .all<{ host_id: string; location: string }>(),
-    );
+    const match = poolMatch(row);
+    if (!match) return "invalid configuration";
+    const { product, locations, storage } = match;
+    const candidates = yield* this.#poolCandidates(match, seenAfter);
     for (const { host_id: hostId, location } of candidates.results) {
       const claim = yield* hostedPoolClaim(secret, row.server_id, hostId).pipe(Effect.mapError(hostedFailure));
       const claimHash = yield* sha256(claim).pipe(Effect.mapError(hostedFailure));
@@ -2722,14 +2967,16 @@ export class HostedServerService {
             hostedCall(() =>
               hostTruth
                 .prepare(
-                  `UPDATE hosted_servers SET operator_host = ?, observed_state = 'starting', last_wake_reason = 'create',
+                  `UPDATE hosted_servers SET operator_host = ?, delivery_host = NULL, observed_state = 'starting', last_wake_reason = 'create',
              start_requested_at = ?, claim_token_hash = ?, claim_expires_at = ?, claim_redeemed_at = NULL,
              checkout_session_id = NULL, provider_event_at = ?, last_active_at = ?, updated_at = ?
            WHERE server_id = ? AND observed_state = 'awaiting_payment' AND desired_state = 'running'
              AND operator_host IS NULL AND provider_sandbox_id IS NULL AND provider_template IS NULL
              AND retired_sandbox_id IS NULL AND ${ORDERED_CLAIM_OPEN_SQL}
              AND EXISTS(SELECT 1 FROM operator_hosts o WHERE o.host_id = ? AND o.removed_at IS NULL
-               AND o.assign_token_hash IS NOT NULL AND o.seen_at > ?)
+               AND o.assign_token_hash IS NOT NULL AND o.seen_at > ? AND o.product = ? AND o.location = ?
+               AND (? IS NULL OR (o.host_id LIKE 'leaseweb:%' AND o.storage_gb >= ?)))
+             AND configuration IS ? AND delivery_host IS ?
              AND NOT EXISTS(SELECT 1 FROM hosted_servers h WHERE h.operator_host = ?)`,
                 )
                 .bind(
@@ -2744,6 +2991,12 @@ export class HostedServerService {
                   ...open,
                   hostId,
                   seenAfter,
+                  product,
+                  location,
+                  storage,
+                  storage,
+                  row.configuration,
+                  row.delivery_host,
                   hostId,
                 )
                 .run(),
@@ -2752,17 +3005,37 @@ export class HostedServerService {
         : yield* hostedCall(() =>
             dependencies.database
               .prepare(
-                `UPDATE hosted_servers SET operator_host = ?, observed_state = 'starting', last_wake_reason = 'create',
+                `UPDATE hosted_servers SET operator_host = ?, delivery_host = NULL, observed_state = 'starting', last_wake_reason = 'create',
              start_requested_at = ?, claim_token_hash = ?, claim_expires_at = ?, claim_redeemed_at = NULL,
              checkout_session_id = NULL, provider_event_at = ?, last_active_at = ?, updated_at = ?
            WHERE server_id = ? AND observed_state = 'awaiting_payment' AND desired_state = 'running'
              AND operator_host IS NULL AND provider_sandbox_id IS NULL AND provider_template IS NULL
              AND retired_sandbox_id IS NULL AND ${CLAIM_OPEN_SQL}
              AND EXISTS(SELECT 1 FROM operator_hosts o WHERE o.host_id = ? AND o.removed_at IS NULL
-               AND o.assign_token_hash IS NOT NULL AND o.seen_at > ?)
+               AND o.assign_token_hash IS NOT NULL AND o.seen_at > ? AND o.product = ? AND o.location = ?
+               AND (? IS NULL OR (o.host_id LIKE 'leaseweb:%' AND o.storage_gb >= ?)))
+             AND configuration IS ? AND delivery_host IS ?
              AND NOT EXISTS(SELECT 1 FROM hosted_servers h WHERE h.operator_host = ?)`,
               )
-              .bind(hostId, now, claimHash, now + CLAIM_TTL_MS, now, now, now, row.server_id, hostId, seenAfter, hostId)
+              .bind(
+                hostId,
+                now,
+                claimHash,
+                now + CLAIM_TTL_MS,
+                now,
+                now,
+                now,
+                row.server_id,
+                hostId,
+                seenAfter,
+                product,
+                location,
+                storage,
+                storage,
+                row.configuration,
+                row.delivery_host,
+                hostId,
+              )
               .run(),
           );
       if (!d1Wrote(assigned)) continue;
@@ -2773,10 +3046,10 @@ export class HostedServerService {
         size: row.size,
         machine: "pool",
       });
-      yield* this.#alertLowPool(POOL_PRODUCT_OF_PLAN[row.plan], location, seenAfter);
+      if (row.configuration === null) yield* this.#alertLowPool(product, location, seenAfter);
       return true;
     }
-    return `no ready ${POOL_PRODUCT_OF_PLAN[row.plan]} in ${locations.join(", ")}`;
+    return `no ready ${product} in ${locations.join(", ")}${storage ? ` with ${storage} GB` : ""}`;
   });
 
   readonly #assignRestore = Effect.fn("HostedServerService.assignRestore")(function* (
@@ -2789,46 +3062,57 @@ export class HostedServerService {
     const now = dependencies.now();
     if (!(yield* this.#restoreOf(row.server_id, now))) return "its archive cannot be opened";
     const seenAfter = now - POOL_SEEN_WITHIN_MS;
-    const locations = poolLocations(row.currency);
-    const candidates = yield* hostedCall(() =>
-      dependencies.hosts
-        .prepare(
-          `SELECT o.host_id, o.location FROM operator_hosts o
-         WHERE o.removed_at IS NULL AND o.product = ? AND o.assign_token_hash IS NOT NULL AND o.seen_at > ?
-           AND o.location IN (${locations.map(() => "?").join(", ")})
-           AND NOT EXISTS(SELECT 1 FROM hosted_servers h WHERE h.operator_host = o.host_id)
-         ORDER BY (o.location = ?) DESC, o.added_at, o.host_id LIMIT ?`,
-        )
-        .bind(POOL_PRODUCT_OF_PLAN[row.plan], seenAfter, ...locations, locations[0], POOL_CANDIDATES)
-        .all<{ host_id: string; location: string }>(),
-    );
+    const match = poolMatch(row);
+    if (!match) return "invalid configuration";
+    const { product, locations, storage } = match;
+    const candidates = yield* this.#poolCandidates(match, seenAfter);
     for (const { host_id: hostId, location } of candidates.results) {
       const claim = yield* hostedPoolClaim(secret, row.server_id, hostId).pipe(Effect.mapError(hostedFailure));
       const claimHash = yield* sha256(claim).pipe(Effect.mapError(hostedFailure));
       const assigned = yield* hostedCall(() =>
         dependencies.hosts
           .prepare(
-            `UPDATE hosted_servers SET operator_host = ?, observed_state = 'starting', observed_error = NULL,
+            `UPDATE hosted_servers SET operator_host = ?, delivery_host = NULL, observed_state = 'starting', observed_error = NULL,
              last_wake_reason = 'restart', start_requested_at = ?, claim_token_hash = ?, claim_expires_at = ?,
              claim_redeemed_at = NULL, checkout_session_id = NULL, provider_event_at = ?, last_active_at = ?, updated_at = ?
            WHERE server_id = ? AND observed_state = 'awaiting_payment' AND desired_state = 'running'
              AND operator_host IS NULL AND provider_sandbox_id IS NULL AND ${ARCHIVED_SQL}
              AND EXISTS(SELECT 1 FROM operator_hosts o WHERE o.host_id = ? AND o.removed_at IS NULL
-               AND o.assign_token_hash IS NOT NULL AND o.seen_at > ?)
+               AND o.assign_token_hash IS NOT NULL AND o.seen_at > ? AND o.product = ? AND o.location = ?
+               AND (? IS NULL OR (o.host_id LIKE 'leaseweb:%' AND o.storage_gb >= ?)))
+             AND configuration IS ? AND delivery_host IS ?
              AND NOT EXISTS(SELECT 1 FROM hosted_servers h WHERE h.operator_host = ?)`,
           )
-          .bind(hostId, now, claimHash, now + CLAIM_TTL_MS, now, now, now, row.server_id, hostId, seenAfter, hostId)
+          .bind(
+            hostId,
+            now,
+            claimHash,
+            now + CLAIM_TTL_MS,
+            now,
+            now,
+            now,
+            row.server_id,
+            hostId,
+            seenAfter,
+            product,
+            location,
+            storage,
+            storage,
+            row.configuration,
+            row.delivery_host,
+            hostId,
+          )
           .run(),
       );
       if (!d1Wrote(assigned)) continue;
       console.info("Hosted server restore assigned.", { serverId: row.server_id, hostId });
-      yield* this.#alertLowPool(POOL_PRODUCT_OF_PLAN[row.plan], location, seenAfter);
+      if (row.configuration === null) yield* this.#alertLowPool(product, location, seenAfter);
       return true;
     }
-    return `no ready ${POOL_PRODUCT_OF_PLAN[row.plan]} in ${locations.join(", ")}`;
+    return `no ready ${product} in ${locations.join(", ")}${storage ? ` with ${storage} GB` : ""}`;
   });
 
-  readonly #waitForRestore = Effect.fn("HostedServerService.waitForRestore")(function* (
+  readonly #waitForMachine = Effect.fn("HostedServerService.waitForMachine")(function* (
     this: HostedServerService,
     row: HostedServerRow,
     reason: string,
@@ -2837,16 +3121,17 @@ export class HostedServerService {
     const first = yield* hostedCall(() =>
       dependencies.hosts
         .prepare(
-          `UPDATE hosted_servers SET start_requested_at = ?
+          `UPDATE hosted_servers SET start_requested_at = ?,
+           checkout_session_id = CASE WHEN configuration IS NULL THEN checkout_session_id ELSE NULL END
          WHERE server_id = ? AND start_requested_at IS NULL AND observed_state = 'awaiting_payment'
            AND operator_host IS NULL`,
         )
         .bind(dependencies.now(), row.server_id)
         .run(),
     );
-    if (!d1Wrote(first)) return;
+    if (!d1Wrote(first) || (row.configuration !== null && !row.archived)) return;
     yield* this.#alertPool(
-      `🛠️ **Restore waits** · ${row.plan} server · ${row.currency} · ${row.server_id.slice(0, 8)} · ${reason}`,
+      `🛠️ **${row.archived ? "Restore" : "Setup"} waits** · ${row.configuration ?? row.plan} server · ${row.currency} · ${row.server_id.slice(0, 8)} · ${reason}`,
     );
   });
 
@@ -3076,8 +3361,7 @@ export class HostedServerService {
         .prepare(
           `UPDATE hosted_servers SET desired_state = 'deleted', observed_state = 'deleted', checkout_session_id = NULL,
            deleted_at = ?, updated_at = ?
-         WHERE server_id = ? AND observed_state = 'awaiting_payment' AND desired_state = 'running'
-           AND checkout_session_id IS ?`,
+         WHERE server_id = ? AND ${UNPAID_CONDITION} AND checkout_session_id IS ?`,
         )
         .bind(now, now, row.server_id, checkoutId)
         .run(),
@@ -3141,7 +3425,7 @@ export class HostedServerService {
         dependencies.hosts
           .prepare(
             `UPDATE hosted_servers SET desired_state = 'running', observed_state = 'awaiting_payment',
-             observed_error = NULL, updated_at = ?
+             delivery_host = NULL, start_requested_at = NULL, observed_error = NULL, updated_at = ?
            WHERE server_id = ? AND desired_state = 'stopped' AND provider_sandbox_id IS NULL
              AND operator_host IS NULL`,
           )
@@ -3720,6 +4004,23 @@ export class HostedServerService {
     yield* dependencies.flushSessionRevocations();
   });
 
+  readonly #deferDelete = Effect.fn("HostedServerService.deferDelete")(function* (
+    this: HostedServerService,
+    serverId: string,
+    now: number,
+  ): Effect.fn.Return<void, HostedFailure, HostedServerDependencies> {
+    const dependencies = yield* HostedServerDependencies;
+    yield* hostedCall(() =>
+      dependencies.hosts
+        .prepare(
+          `UPDATE hosted_servers SET updated_at = ?
+         WHERE server_id = ? AND desired_state = 'deleted' AND observed_state != 'deleted'`,
+        )
+        .bind(now, serverId)
+        .run(),
+    );
+  });
+
   readonly #markOrderedDeleted = Effect.fn("HostedServerService.markOrderedDeleted")(function* (
     this: HostedServerService,
     hostTruth: D1Database,
@@ -3944,6 +4245,15 @@ function movingFields(row: HostedServerRow): { state: "starting"; movingTo: Bill
   return { state: "starting", movingTo: row.plan };
 }
 
+function waitingForConfiguredServer(row: HostedServerRow): boolean {
+  return (
+    row.configuration !== null &&
+    row.observed_state === "awaiting_payment" &&
+    row.desired_state === "running" &&
+    row.start_requested_at !== null
+  );
+}
+
 function isRestoring(row: HostedServerRow): boolean {
   return (
     row.archived === 1 &&
@@ -3957,7 +4267,27 @@ function dataKeptUntil(row: HostedServerRow): number | null {
   return row.operator_host !== null || row.archived === 1 ? row.plan_ended_at + OPERATOR_HOST_DATA_KEPT_MS : null;
 }
 
+function poolMatch(row: HostedServerRow) {
+  if (row.configuration === null)
+    return {
+      product: POOL_PRODUCT_OF_PLAN[row.plan],
+      locations: poolLocations(row.currency),
+      storage: null,
+      deliveryHost: null,
+    };
+  const configured = parseConfiguredServer(row.configuration);
+  if (!configured || !row.delivery_host) return null;
+  return {
+    deliveryHost: row.delivery_host,
+    product: configured.machine.product,
+    locations: [configured.location.code] as const,
+    storage: configured.storageGb,
+  };
+}
+
 function summary(row: HostedServerRow): HostedServerSummary {
+  const configured = parseConfiguredServer(row.configuration);
+  const waiting = waitingForConfiguredServer(row);
   const restoring = isRestoring(row);
   const keptUntil = dataKeptUntil(row);
   return {
@@ -3968,11 +4298,13 @@ function summary(row: HostedServerRow): HostedServerSummary {
     plan: row.plan,
     interval: row.billing_interval,
     currency: row.currency,
-    state: restoring ? "starting" : row.observed_state,
+    state: restoring || waiting ? "starting" : row.observed_state,
     error: row.observed_error,
     createdAt: new Date(row.created_at).toISOString(),
     updatedAt: new Date(row.updated_at).toISOString(),
-    storageGb: storageTierGb(row.plan, storageTierOf(row.storage_tier)),
+    storageGb: configured?.storageGb ?? storageTierGb(row.plan, storageTierOf(row.storage_tier)),
+    ...(row.configuration !== null ? { configuration: row.configuration } : {}),
+    ...(waiting && !restoring ? { deliveryPending: true } : {}),
     ...(restoring ? { restoring: true } : {}),
     ...movingFields(row),
     ...(keptUntil === null ? {} : { dataKeptUntil: keptUntil }),

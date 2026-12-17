@@ -186,6 +186,8 @@ export const messages = {
   "error.remote.signalClosed": "主机还没回应，与 Signal 的连接就断开了。",
   "error.remote.relayUnavailable": "Signal 没有为此连接提供中继服务器。请稍后再试。",
   "error.remote.iceFailed": "无法与该主机建立直接连接。防火墙、VPN 或代理可能会阻止它。",
+  "error.remote.hostPrivateNetwork":
+    "该主机只提供了私有网络（Tailscale 或同一 Wi-Fi）的地址，此设备无法访问这些地址。请将此设备连接到该网络。如果主机使用 私有网络，请在主机上将 Mobile Connect > 设备的连接方式 设为 经由 OpenBot 中转。",
   "error.remote.iceDisconnected": "与该主机的直接连接已断开。",
   "error.remote.webrtcBlocked":
     "此设备阻止了 OpenBot 所需的连接。如果已打开锁定模式，请在“设置”>“隐私与安全性”>“锁定模式”中为 OpenBot 关闭它。",

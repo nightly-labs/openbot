@@ -28,6 +28,8 @@ export const messages = {
   "settings.backgroundBlur.description": "טשטוש מאחורי תפריטים ותיבות דו-שיח. כבוי בהתחלה במחשב בלי GPU.",
   "settings.movingFaces.title": "פני סוכנים זזות",
   "settings.movingFaces.description": "פני הסוכנים ממצמצות וזזות. בהתחלה הן נייחות במחשב בלי GPU.",
+  "settings.iconAnimations.title": "הנפשת סמלים",
+  "settings.iconAnimations.description": "הסמלים קופצים כשמצביעים על פקד.",
   "settings.startupAnimation.title": "אנימציית פתיחה",
   "settings.startupAnimation.description": "הצגת אנימציית הסוכנים בזמן ש־OpenBot נפתח.",
   "settings.logoColor.title": "צבע הלוגו",
@@ -392,6 +394,13 @@ export const messages = {
     "פעיל: מטא-נתונים על שימוש ואמינות נשלחים לניתוח הנתונים המאורח בעצמו של OpenBot יחד עם מזהה החשבון והאימייל שלך, עם האתרים שבהם מבקרים המשתמש והסוכנים, שימוש בכלים וסיכום יומי של ההגדרות שלך. כבוי: רק שימוש בסיסי, כמו תורות וספירת אסימונים, נשלח עם מזהה התקנה אקראי. צ'אטים, קבצים והנחיות לא נשלחים לעולם.",
   "settings.analytics.webDescription":
     "פעיל: מטא-נתונים על שימוש ואמינות נשלחים לניתוח הנתונים המאורח בעצמו של OpenBot יחד עם מזהה החשבון והאימייל שלך. כבוי: אותם מטא-נתונים נשלחים עם מזהה התקנה אקראי בלבד. צ'אטים, קבצים והנחיות לא נשלחים לעולם. ההגדרה הזו חלה על הדפדפן הזה.",
+  "settings.telemetryOff.title": "כיבוי כל הטלמטריה",
+  "settings.telemetryOff.description":
+    "האפליקציה הזו והשרת במחשב הזה לא שולחים נתוני שימוש או דוחות שגיאה. OpenBot מוחק את מזהה ההתקנה האקראי.",
+  "settings.telemetryOff.confirmTitle": "לכבות את כל הטלמטריה?",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot מפסיק לשלוח נתוני שימוש ודוחות שגיאה מהאפליקציה הזו ומהשרת במחשב הזה. כשמשהו נכשל לא נראה אותו, ולכן נתקן אותו לאט יותר.",
+  "settings.telemetryOff.confirm": "כיבוי",
   "settings.tab.general.title": "כללי",
   "settings.tab.general.description": "בחירה איך צ'אטים פועלים ומה OpenBot משתף.",
   "settings.tab.agents.title": "סוכנים",
@@ -837,6 +846,7 @@ export const messages = {
   "settings.voice.apiKey.remove": "הסרת מפתח",
   "settings.voice.apiKey.saveFailed": "לא ניתן לשמור את מפתח ה-API. יש לנסות שוב.",
   "settings.voice.apiKey.removeFailed": "לא ניתן להסיר את מפתח ה-API. יש לנסות שוב.",
+  "settings.voice.speech.serverVoice": "שרת הקול שלך יוצר את התשובות המוקראות.",
   "settings.voice.speech.section": "תשובות מוקראות",
   "settings.voice.speech.model.description": "מקריא תשובות בקול במחשב הזה, ב-31 שפות.",
   "settings.voice.speech.readReplies.title": "הקראת תשובות בקול",
@@ -885,6 +895,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "הצגת קיצורי מקלדת",
   "settings.shortcuts.command.openSettings": "פתיחת ההגדרות",
   "settings.shortcuts.command.stopAllAgents": "עצירת כל הסוכנים",
+  "settings.shortcuts.command.switchAgent": "החלפת סוכן",
   "settings.shortcuts.command.switchServer": "החלפת שרת",
   "settings.shortcuts.command.zoom": "זום",
   "settings.shortcuts.refused.invalid": "הוסיפו מקש שינוי",

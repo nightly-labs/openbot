@@ -76,7 +76,7 @@ function senderTables(db: DatabaseSync) {
 }
 
 function expectHealthy(db: DatabaseSync): void {
-  expect(db.prepare("SELECT MAX(version) AS version FROM schema_migrations").get()).toEqual({ version: 79 });
+  expect(db.prepare("SELECT MAX(version) AS version FROM schema_migrations").get()).toEqual({ version: 81 });
   expect(db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
   expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   expect(db.prepare("PRAGMA integrity_check").get()).toEqual({ integrity_check: "ok" });
@@ -108,6 +108,8 @@ describe("messaging allowed senders migration", () => {
         sync_message_changes: [],
 
         projection_mailbox_idempotency: [],
+
+        workflow_trigger_queue: [],
       });
       expectHealthy(db);
     },
@@ -142,6 +144,8 @@ describe("messaging allowed senders migration", () => {
       sync_message_changes: [],
 
       projection_mailbox_idempotency: [],
+
+      workflow_trigger_queue: [],
     });
     expectHealthy(db);
   });
@@ -150,9 +154,9 @@ describe("messaging allowed senders migration", () => {
     const db = databaseAt(50);
     seed(db, 50);
     const before = contents(db);
-    db.exec("INSERT INTO schema_migrations VALUES(80,'now')");
+    db.exec("INSERT INTO schema_migrations VALUES(82,'now')");
     expect(() => migrateOpenBotDatabase(db)).toThrow("newer than this application supports");
-    db.exec("DELETE FROM schema_migrations WHERE version= 80; DELETE FROM schema_migrations WHERE version=20");
+    db.exec("DELETE FROM schema_migrations WHERE version= 82; DELETE FROM schema_migrations WHERE version=20");
     expect(() => migrateOpenBotDatabase(db)).toThrow("missing version 20");
     expect(contents(db)).toEqual(before);
     expect(senderTables(db)).toEqual([]);

@@ -9,12 +9,6 @@ import { type SkImage, Skia } from "@shopify/react-native-skia";
 import { router, useLocalSearchParams } from "expo-router";
 import { Button, Spinner, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import BellOff from "lucide-react-native/icons/bell-off";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
-import CircleCheck from "lucide-react-native/icons/circle-check";
-import CircleX from "lucide-react-native/icons/circle-x";
-import Clock from "lucide-react-native/icons/clock";
-import ShieldCheck from "lucide-react-native/icons/shield-check";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
@@ -46,6 +40,7 @@ import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
+import { BellOff, ChevronDown, CircleCheck, CircleX, Clock, ShieldCheck } from "@/shared/ui/icons";
 
 const WAVE_MS = 1400;
 const SHEET_DETENT = 0.85;

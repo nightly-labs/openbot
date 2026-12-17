@@ -50,6 +50,8 @@ export const messages = {
   "error.team.routeNotFound": "Böyle bir rota yok.",
   "error.team.requestFailed": "İstek tamamlanamadı.",
   "error.team.tooManySignInAttempts": "Çok fazla oturum açma denemesi yapıldı. Daha sonra tekrar deneyin.",
+  "error.team.newAddressSignInLimit":
+    "Bu e-posta adresinin henüz bir OpenBot hesabı yok, bu yüzden yalnızca birkaç oturum açma kodu alır. Daha sonra tekrar deneyin.",
   "error.team.clientUpdateRequired": "Bu ana makineyle bağlantı kurmadan önce OpenBot istemcisi güncellenmeli.",
   "error.team.hostUpdateRequired": "Bağlanmak için önce ana makinedeki OpenBot'u güncelleyin.",
   "error.team.serverSafeMode": "OpenBot bu sunucuda başlamadığı için sunucu güvenli moddadır.",
@@ -76,6 +78,8 @@ export const messages = {
   "error.team.agentHideUnsupported": "Ajan gizleme bu bağlantı tarafından desteklenmiyor.",
   "error.team.agentColorsUnsupported": "Ajan renkleri bu bağlantı tarafından desteklenmiyor.",
   "error.team.agentVoicesUnsupported": "Ajan sesleri bu bağlantı tarafından desteklenmiyor.",
+  "error.team.voiceAudioUnsupported": "Bu bağlantı ses kayıtlarını modellere gönderemez.",
+  "error.team.spokenMessagesUnsupported": "Bu bağlantı sesli aramadan mesaj gönderemez.",
   "error.team.chatColorsUnsupported": "Sohbet renkleri bu bağlantı tarafından desteklenmiyor.",
   "error.team.routineRunPlaceUnsupported": "Bu bağlantı bir rutinin nerede çalıştığını değiştiremez.",
   "error.team.routinePauseReasonsUnsupported": "Bu bağlantı bir rutinin neden duraklatıldığını gösteremez.",
@@ -98,6 +102,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "Klasör içinde klasör bu bağlantı tarafından desteklenmiyor.",
   "error.team.libraryFoldersUnsupported": "Kitaplık klasörleri bu bağlantı tarafından desteklenmiyor.",
   "error.team.dashboardUnsupported": "Pano bu bağlantı tarafından desteklenmiyor.",
+  "error.team.customWidgetsUnsupported": "Bu bağlantı Ana Ekran widget'larını desteklemiyor.",
   "error.team.dashboardPagesUnsupported": "Pano sayfaları bu bağlantı tarafından desteklenmiyor.",
   "error.team.workflowFoldersUnsupported": "Bu bağlantı iş akışı klasörlerini desteklemiyor.",
   "error.team.agentNotificationLevelsUnsupported":
@@ -158,6 +163,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "Bu bağlantı Claude sıkıştırma boyutunu desteklemiyor.",
   "error.team.contextCompactionSizesUnsupported": "Bu bağlantı bu sağlayıcının sıkıştırma boyutunu desteklemiyor.",
   "error.team.cacheExpiryCompactionUnsupported": "Bu bağlantı önbelleğin süresi dolmadan sıkıştırmayı desteklemiyor.",
+  "error.team.backgroundCompactionUnsupported": "Bu bağlantı arka planda sıkıştırmayı desteklemiyor.",
   "error.team.promptSuggestionsUnsupported": "Bu bağlantı sonraki mesaj önerilerini desteklemiyor.",
   "error.team.mediaApprovalCreditsUnsupported": "Bu bağlantı kredi onay sınırını desteklemiyor.",
   "error.team.mediaApprovalCreditsInvalid": "0 ile 100.000 arasında tam sayı olarak kredi girin.",

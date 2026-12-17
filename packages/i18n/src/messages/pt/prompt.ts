@@ -25,6 +25,7 @@ export const messages = {
   "prompt.approval.agentWorkspace": "Espaço de trabalho do agente",
   "prompt.approval.allow": "Permitir",
   "prompt.approval.alwaysAllow": "Permitir sempre",
+  "prompt.approval.allowForRequest": "Permitir neste pedido",
   "prompt.approval.deny": "Recusar",
   "prompt.approval.cut":
     "Este cartão mostra só o início da solicitação, então oferece apenas Negar. Se Permitir não aparecer logo, atualize o OpenBot no servidor.",

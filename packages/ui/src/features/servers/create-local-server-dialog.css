@@ -7,7 +7,12 @@
   background: var(--openbot-bg-control);
   padding: var(--openbot-space-6);
   color: var(--openbot-text-primary);
-  animation: create-local-server-dialog-in var(--openbot-duration-slow) var(--openbot-ease-out) both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .create-local-server-dialog {
+    animation: create-local-server-dialog-in var(--openbot-duration-slow) var(--openbot-ease-out) both;
+  }
 }
 
 .create-local-server-header {

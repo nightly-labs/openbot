@@ -1,5 +1,6 @@
 import type { FilePreview } from "@openbot/contracts/ipc";
 import { strToU8, zipSync } from "fflate";
+import { buildPdf } from "../src/preview/mock-pdf";
 import { INLINE_SVG_CHART } from "./chat-visual-fixtures";
 
 const encode = (value: string) => new TextEncoder().encode(value);
@@ -83,28 +84,6 @@ const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" width
 </svg>
 `;
 
-const buildPdf = () => {
-  const stream = "BT /F1 18 Tf 24 150 Td (OpenBot file preview) Tj ET";
-  const objects = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 320 200]" +
-      " /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
-    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-  ];
-  const offsets: number[] = [];
-  let body = "%PDF-1.4\n";
-  objects.forEach((object, index) => {
-    offsets.push(body.length);
-    body += `${index + 1} 0 obj\n${object}\nendobj\n`;
-  });
-  const startXref = body.length;
-  const entries = offsets.map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`).join("");
-  const size = objects.length + 1;
-  return `${body}xref\n0 ${size}\n0000000000 65535 f \n${entries}trailer\n<< /Size ${size} /Root 1 0 R >>\nstartxref\n${startXref}\n%%EOF\n`;
-};
-
 const buildMp3 = (): Uint8Array => {
   const frameBytes = 417;
   const frames = 40;
@@ -172,6 +151,38 @@ const buildDocx = (): Uint8Array =>
   });
 
 export const MARKDOWN_PREVIEW = filePreview("RELEASE-NOTES.md", "text/markdown", "markdown", MARKDOWN);
+
+export const MARKDOWN_REVIEW_PREVIEW = filePreview(
+  "import-review.md",
+  "text/markdown",
+  "markdown",
+  [
+    "# Import review",
+    "",
+    "Check the number of records in each batch before the import.",
+    "",
+    ...Array.from({ length: 120 }, (_, index) => [
+      `## Batch ${index + 1}`,
+      "",
+      "**Expected result** All records have a name and a valid ID.",
+      "",
+      `\`\`\`ts batch-${index + 1}.ts`,
+      `const rows = readBatch(${index + 1});`,
+      "for (const row of rows) {",
+      "  if (!row.id || !row.name) {",
+      "    report(row);",
+      "  }",
+      "}",
+      "```",
+      "",
+    ]).flat(),
+    "## End of review",
+    "",
+    "Keep the [import guide][guide] with the report.",
+    "",
+    "[guide]: https://openbot.run/docs",
+  ].join("\n"),
+);
 
 export const MARKDOWN_SHORT_PREVIEW = filePreview(
   "NOTES.md",

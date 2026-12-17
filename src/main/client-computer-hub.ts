@@ -10,6 +10,8 @@ import {
   type ClientComputerInfo,
   type ClientComputerPresence,
   type ClientComputerResult,
+  clientComputerAgentColor,
+  clientComputerNeedsComputerUse,
   clientComputerWaitMs,
 } from "@openbot/contracts/team-protocol/client-computer-v1";
 import { Effect } from "effect";
@@ -49,6 +51,7 @@ export class ClientComputerHub implements ClientComputer {
   readonly #pending = new Map<string, Pending>();
   readonly #deliver = new Set<Deliver>();
   readonly #timing: ClientComputerHubTiming;
+  readonly #agentColor: (agentId: string) => string | null;
   #order = 0;
 
   constructor(
@@ -57,8 +60,10 @@ export class ClientComputerHub implements ClientComputer {
       reconnectMs: RECONNECT_WAIT_MS,
       waitMs: clientComputerWaitMs,
     },
+    agentColor: (agentId: string) => string | null = () => null,
   ) {
     this.#timing = timing;
+    this.#agentColor = agentColor;
   }
 
   setPresence(memberId: string, sessionId: string, presence: ClientComputerPresence): void {
@@ -130,11 +135,14 @@ export class ClientComputerHub implements ClientComputer {
     return Effect.suspend(() => {
       const current = this.#sessions(memberId).find(({ presence }) => presence.computer.id === computerId);
       if (!current) return Effect.fail(new ClientComputerFailed({ code: "not-shared", message: "" }));
+      if (clientComputerNeedsComputerUse(command) && current.presence.computer.computerUse !== true)
+        return Effect.fail(new ClientComputerFailed({ code: "not-shared", message: "" }));
       const event: ClientComputerCommandEvent = {
         type: CLIENT_COMPUTER_EVENT,
         id: randomUUID(),
         agentId: agent.id,
         agentName: agent.name.slice(0, CLIENT_COMPUTER_LIMITS.agentName),
+        agentColor: clientComputerAgentColor(this.#agentColor(agent.id)),
         command,
       };
       const { sessionId } = current;

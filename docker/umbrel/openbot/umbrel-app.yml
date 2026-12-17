@@ -34,8 +34,8 @@ releaseNotes: ""
 developer: Synthetify Labs
 website: https://openbot.run
 dependencies: []
-repo: https://github.com/nightly-labs/openbot
-support: https://github.com/nightly-labs/openbot/issues
+repo: https://github.com/openbot-hub/openbot
+support: https://github.com/openbot-hub/openbot/issues
 
 port: 4180
 gallery: []

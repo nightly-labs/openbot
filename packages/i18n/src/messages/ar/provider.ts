@@ -420,8 +420,13 @@ export const messages = {
   "provider.settings.suggestions": "الاقتراحات",
   "provider.settings.promptSuggestions": "اقتراح الرسالة التالية",
   "provider.settings.promptSuggestionsDescription":
-    "بعد رد من Claude أو Codex، يعرض مربع الكتابة رسالة تالية مقترحة. اضغط Tab لاستخدامها. كل اقتراح يستخدم طلبًا قصيرًا إضافيًا للنموذج.",
+    "بعد رد الوكيل، يمكن أن يعرض مربع الكتابة رسالة تالية مقترحة. اضغط Tab لاستخدامها. كل اقتراح يستخدم طلبًا قصيرًا إضافيًا للنموذج.",
   "provider.settings.promptSuggestionsLoadFailed": "تعذر تحميل إعداد الاقتراحات لهذا الخادم.",
+  "provider.settings.voice": "الصوت",
+  "provider.settings.voiceAudio": "إرسال الصوت كملف صوتي",
+  "provider.settings.voiceAudioDescription":
+    "في المحادثة الصوتية، يسمع النموذج تسجيلك، وليس النص المكتوب فقط. يُرسل التسجيل مع النص المكتوب، فيمكن للنموذج تصحيح أخطاء النص.",
+  "provider.settings.voiceAudioLoadFailed": "تعذّر تحميل إعداد الصوت لهذا الخادم.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "استخدام إعداد Claude Code الخاص بي",
   "provider.settings.claudeUserSetupDescription":

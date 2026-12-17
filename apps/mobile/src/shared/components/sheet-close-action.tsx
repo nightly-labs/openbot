@@ -1,8 +1,8 @@
 import { Stack } from "expo-router";
-import X from "lucide-react-native/icons/x";
 import { AndroidHeaderButton } from "@/shared/components/android-header-button";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
+import { X } from "@/shared/ui/icons";
 
 export function SheetCloseAction({ disabled = false, onPress }: { disabled?: boolean; onPress: () => void }) {
   const { t } = useText();

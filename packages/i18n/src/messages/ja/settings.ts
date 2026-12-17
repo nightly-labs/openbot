@@ -30,6 +30,8 @@ export const messages = {
   "settings.movingFaces.title": "動くエージェントの顔",
   "settings.movingFaces.description":
     "エージェントの顔がまばたきして動きます。GPU のないコンピュータでは最初は止まっています。",
+  "settings.iconAnimations.title": "アイコンのアニメーション",
+  "settings.iconAnimations.description": "ボタンなどにポインターを合わせると、アイコンが弾みます。",
   "settings.startupAnimation.title": "起動アニメーション",
   "settings.startupAnimation.description": "OpenBot の起動中にエージェントのアニメーションを表示します。",
   "settings.logoColor.title": "ロゴの色",
@@ -402,6 +404,13 @@ export const messages = {
     "オン: 利用状況と安定性のメタデータを、アカウント ID とメールアドレスとともに OpenBot の自社運用の分析基盤に送信します。あなたとエージェントが閲覧した Web サイト、ツールの使用状況、セットアップの日次概要も含みます。オフ: ターン数やトークン数などの基本的な使用状況のみを、ランダムなインストール ID とともに送信します。チャット、ファイル、プロンプトは送信しません。",
   "settings.analytics.webDescription":
     "オン: 利用状況と安定性のメタデータを、アカウント ID とメールアドレスとともに OpenBot の自社運用の分析基盤に送信します。オフ: 同じメタデータをランダムなインストール ID のみとともに送信します。チャット、ファイル、プロンプトは送信しません。この設定はこのブラウザーに適用されます。",
+  "settings.telemetryOff.title": "すべてのテレメトリをオフにする",
+  "settings.telemetryOff.description":
+    "このアプリとこのコンピュータのサーバーから、利用データとエラーレポートを送信しません。OpenBot はランダムなインストール ID を削除します。",
+  "settings.telemetryOff.confirmTitle": "すべてのテレメトリをオフにしますか？",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot は、このアプリとこのコンピュータのサーバーから利用データとエラーレポートを送信しなくなります。問題が起きても私たちには見えないため、修正が遅くなります。",
+  "settings.telemetryOff.confirm": "オフにする",
   "settings.tab.general.title": "一般",
   "settings.tab.general.description": "チャットの動作と OpenBot が共有する内容を設定します。",
   "settings.tab.agents.title": "エージェント",
@@ -898,6 +907,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "キーボードショートカットを表示",
   "settings.shortcuts.command.openSettings": "設定を開く",
   "settings.shortcuts.command.stopAllAgents": "すべてのエージェントを停止",
+  "settings.shortcuts.command.switchAgent": "エージェントを切り替え",
   "settings.shortcuts.command.switchServer": "サーバーを切り替え",
   "settings.shortcuts.command.zoom": "ズーム",
   "settings.shortcuts.refused.invalid": "修飾キーを追加してください",

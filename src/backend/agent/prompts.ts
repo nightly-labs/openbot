@@ -92,7 +92,13 @@ function elicitationChoices(property: DynamicRecord): ElicitationChoice[] | null
       : titledElicitationChoices(source.oneOf);
   if (titled) return titled;
   if (!Array.isArray(source.enum)) return null;
-  return source.enum.filter(isString).map((value) => ({ text: value, value, description: "" }));
+  const values = source.enum.filter(isString);
+  const names = Array.isArray(source.enumNames) ? source.enumNames : [];
+  const named = names.length === values.length && names.every((name) => isString(name) && name.trim() !== "");
+  return values.map((value, index) => {
+    const name = names[index];
+    return { text: named && isString(name) ? name.trim() : value, value, description: "" };
+  });
 }
 
 function isElicitationMultiSelect(property: DynamicRecord): boolean {
@@ -496,6 +502,12 @@ export function dynamicPromptResult(
 const DETACHED_PROMPT_NOTE =
   "The user has not answered yet. The question stays open in the chat until the user answers it, writes a new message, or OpenBot restarts, and an answer arrives as the user's next message, which quotes the question. If it closes with no answer, OpenBot tells you. Do not ask it again while it is open. End your turn unless other work does not need the answer.";
 
+export const OWNER_DECISION_PROMPT_NOTE =
+  "A member who cannot choose this card's owner-only action wrote a new message, so the card left this turn. It stays open in the chat until the server owner or an admin answers it or writes a new message, or OpenBot restarts, and an answer arrives as a later message, which quotes the question. If it closes with no answer, OpenBot tells you. Do not ask it again while it is open, and do not ask the member to choose its owner-only action. Follow the new message now.";
+
+export const SPOKEN_TURN_PROMPT_NOTE =
+  "The user spoke in a voice call, so the card left this turn. It stays open in the chat until the user answers it, writes a new message, you show a new card or question in this chat, or OpenBot restarts, and an answer arrives as a later message, which quotes the question. If it closes with no answer, OpenBot tells you. Do not ask it again while it is open. Follow the spoken message now.";
+
 const CLOSED_QUESTION_TITLE_LIMIT = 200;
 
 export function closedQuestionTitle(questions: readonly AgentPromptQuestion[], uiBlock: boolean): string {
@@ -514,9 +526,10 @@ export function closedQuestionsNote(titles: readonly string[]): string {
 
 export function detachedPromptResult(
   responseKind: "dynamic-tool" | "mcp-elicitation" | "user-input" | "ui-block",
+  note = DETACHED_PROMPT_NOTE,
 ): DynamicToolResult | { answers: Record<string, never>; note: string } {
-  if (responseKind === "user-input") return { answers: {}, note: DETACHED_PROMPT_NOTE };
-  const value = { status: "waiting", next: DETACHED_PROMPT_NOTE };
+  if (responseKind === "user-input") return { answers: {}, note };
+  const value = { status: "waiting", next: note };
   return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
 }
 

@@ -594,6 +594,10 @@ try {
       { type: "nest", sectionId: tree.internal, parentId: null, beforeSectionId: tree.launch },
       "nest before a folder of another parent",
     );
+    assert.equal(tooDeep.error, sourceText("error.backend.sidebarFolderTooDeep"));
+    assert.equal(deepMove.error, sourceText("error.backend.sidebarFolderTooDeep"));
+    assert.equal(loop.error, sourceText("error.backend.sidebarFolderMoveInvalid"));
+    assert.equal(otherFolder.error, sourceText("error.backend.sidebarFolderMoveInvalid"));
     return { tooDeep, loop, deepMove, otherFolder };
   });
 

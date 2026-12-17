@@ -234,6 +234,24 @@ export interface EmailThreadInput {
   drafts?: boolean;
 }
 
+export interface EmailMessageLinkInput {
+  accountId: string;
+  ref: EmailMessageRef;
+}
+
+export interface EmailMessageLinkResult {
+  messageId: string | null;
+}
+
+export interface EmailLocateInput {
+  accountId: string;
+  messageId: string;
+}
+
+export interface EmailLocateResult {
+  thread: EmailThreadSummary | null;
+}
+
 export interface EmailAttachment {
   name: string;
   size: number;
@@ -264,8 +282,10 @@ export interface EmailInlinePicture {
 export interface EmailMessage {
   ref: EmailMessageRef;
   from: EmailPerson;
+  replyTo?: EmailPerson[];
   to: EmailPerson[];
   cc: EmailPerson[];
+  bcc?: EmailPerson[];
   subject: string;
   at: string;
   text: string;
@@ -488,6 +508,7 @@ export interface EmailSendInput {
   from: string;
   to: string[];
   cc: string[];
+  bcc?: string[];
   subject: string;
   text: string;
   replyTo: EmailMessageRef | null;
@@ -518,6 +539,7 @@ export interface EmailDraftInput {
   from: string;
   to: string[];
   cc: string[];
+  bcc?: string[];
   subject: string;
   text: string;
   replyTo: EmailMessageRef | null;
@@ -658,6 +680,60 @@ export function canSendFromEmailAddress(owner: EmailOwner, address: string): boo
   if (ownsEmailAddress(owner, address)) return true;
   const key = address.trim().toLowerCase();
   return owner.catchAll && isEmailAddress(key) && emailDomainOf(key) === emailDomainOf(owner.address);
+}
+
+function ownAddressIn(
+  owner: EmailOwner,
+  people: readonly EmailPerson[],
+  owns: (owner: EmailOwner, address: string) => boolean,
+): string | undefined {
+  const person = people.find((candidate) => owns(owner, candidate.address));
+  if (!person) return undefined;
+  const key = person.address.toLowerCase();
+  return [owner.address, ...owner.aliases].find((address) => address.toLowerCase() === key) ?? person.address;
+}
+
+function replyFromWith(
+  owner: EmailOwner,
+  messages: readonly EmailMessage[],
+  owns: (owner: EmailOwner, address: string) => boolean,
+): string | undefined {
+  for (const message of [...messages].reverse()) {
+    const people = message.outgoing ? [message.from] : [...message.to, ...message.cc];
+    const match = ownAddressIn(owner, people, owns);
+    if (match) return match;
+  }
+  return undefined;
+}
+
+export function emailReplyFrom(owner: EmailOwner, messages: readonly EmailMessage[]): string {
+  return (
+    replyFromWith(owner, messages, ownsEmailAddress) ??
+    replyFromWith(owner, messages, canSendFromEmailAddress) ??
+    owner.address
+  );
+}
+
+export function emailReplyRecipient(message: Pick<EmailMessage, "from" | "replyTo">): EmailPerson {
+  return message.replyTo?.find((person) => isEmailAddress(person.address)) ?? message.from;
+}
+
+export function emailReplyAllAddresses(
+  owner: EmailOwner,
+  messages: readonly EmailMessage[],
+  skip: readonly string[],
+): string[] {
+  const source = [...messages].reverse().find((message) => !message.outgoing) ?? messages.at(-1);
+  if (!source) return [];
+  const seen = new Set(skip.map((address) => address.trim().toLowerCase()));
+  const addresses: string[] = [];
+  for (const person of [...source.to, ...source.cc]) {
+    const key = person.address.trim().toLowerCase();
+    if (seen.has(key) || !isEmailAddress(key) || ownsEmailAddress(owner, key)) continue;
+    seen.add(key);
+    addresses.push(person.address.trim());
+  }
+  return addresses.slice(0, EMAIL_LIMITS.recipients);
 }
 
 function isErrorCode(value: unknown): value is EmailErrorCode {
@@ -914,6 +990,12 @@ const INLINE_PICTURE_SIGNATURES: ReadonlyArray<{ type: EmailInlinePictureType; o
   { type: "image/bmp", offset: 0, bytes: [0x42, 0x4d] },
 ];
 
+export function isEmailPdf(bytes: Uint8Array): boolean {
+  if (bytes.byteLength > EMAIL_LIMITS.fileBytes) return false;
+  const decoder = new TextDecoder();
+  return decoder.decode(bytes.subarray(0, 5)) === "%PDF-" && decoder.decode(bytes.subarray(-1024)).includes("%%EOF");
+}
+
 export function emailInlinePictureType(bytes: Uint8Array): EmailInlinePictureType | null {
   if (bytes.byteLength === 0 || bytes.byteLength > EMAIL_LIMITS.inlinePictureBytes) return null;
   const match = INLINE_PICTURE_SIGNATURES.find((signature) =>
@@ -953,8 +1035,12 @@ function isMessage(value: unknown): value is EmailMessage {
     isDynamicRecord(value) &&
     isEmailMessageRef(value.ref) &&
     isPerson(value.from) &&
+    isOptional(value.replyTo, (replyTo): replyTo is EmailPerson[] =>
+      isListOf(replyTo, EMAIL_LIMITS.recipients, isPerson),
+    ) &&
     isListOf(value.to, EMAIL_LIMITS.recipients, isPerson) &&
     isListOf(value.cc, EMAIL_LIMITS.recipients, isPerson) &&
+    isOptional(value.bcc, (bcc): bcc is EmailPerson[] => isListOf(bcc, EMAIL_LIMITS.recipients, isPerson)) &&
     isBoundedString(value.subject, EMAIL_LIMITS.subject) &&
     isTimestamp(value.at) &&
     isBoundedString(value.text, EMAIL_LIMITS.text) &&
@@ -974,6 +1060,38 @@ function isMessage(value: unknown): value is EmailMessage {
 
 export function isEmailThread(value: unknown): value is EmailThread {
   return isDynamicRecord(value) && isListOf(value.messages, EMAIL_LIMITS.threadMessages, isMessage);
+}
+
+const EMAIL_MESSAGE_ID = /^<[^<>\s]{1,998}>$/u;
+
+export function isEmailMessageId(value: unknown): value is string {
+  return typeof value === "string" && EMAIL_MESSAGE_ID.test(value);
+}
+
+export function isEmailMessageLinkInput(value: unknown): value is EmailMessageLinkInput {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["accountId", "ref"]) &&
+    isIdentifier(value.accountId) &&
+    isEmailMessageRef(value.ref)
+  );
+}
+
+export function isEmailMessageLinkResult(value: unknown): value is EmailMessageLinkResult {
+  return isDynamicRecord(value) && (value.messageId === null || isEmailMessageId(value.messageId));
+}
+
+export function isEmailLocateInput(value: unknown): value is EmailLocateInput {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["accountId", "messageId"]) &&
+    isIdentifier(value.accountId) &&
+    isEmailMessageId(value.messageId)
+  );
+}
+
+export function isEmailLocateResult(value: unknown): value is EmailLocateResult {
+  return isDynamicRecord(value) && (value.thread === null || isThreadSummary(value.thread));
 }
 
 export function isEmailDetectInput(value: unknown): value is EmailDetectInput {
@@ -1394,6 +1512,10 @@ export function isEmailPictureData(value: unknown): value is EmailPictureData {
   );
 }
 
+function isAddressList(value: unknown): value is string[] {
+  return isListOf(value, EMAIL_LIMITS.recipients, isEmailAddress);
+}
+
 function isFileIds(value: unknown): value is string[] {
   return isListOf(value, EMAIL_LIMITS.sendFiles, isIdentifier) && new Set(value).size === value.length;
 }
@@ -1406,6 +1528,7 @@ export function isEmailSendInput(value: unknown): value is EmailSendInput {
       "from",
       "to",
       "cc",
+      "bcc",
       "subject",
       "text",
       "replyTo",
@@ -1419,6 +1542,7 @@ export function isEmailSendInput(value: unknown): value is EmailSendInput {
     isListOf(value.to, EMAIL_LIMITS.recipients, isEmailAddress) &&
     value.to.length > 0 &&
     isListOf(value.cc, EMAIL_LIMITS.recipients, isEmailAddress) &&
+    isOptional(value.bcc, isAddressList) &&
     isBoundedString(value.subject, EMAIL_LIMITS.subject) &&
     isBoundedString(value.text, EMAIL_LIMITS.text) &&
     isNullable(value.replyTo, isEmailMessageRef) &&
@@ -1432,11 +1556,12 @@ export function isEmailSendInput(value: unknown): value is EmailSendInput {
 export function isEmailDraftInput(value: unknown): value is EmailDraftInput {
   return (
     isDynamicRecord(value) &&
-    hasOnly(value, ["accountId", "from", "to", "cc", "subject", "text", "replyTo", "replaces"]) &&
+    hasOnly(value, ["accountId", "from", "to", "cc", "bcc", "subject", "text", "replyTo", "replaces"]) &&
     isIdentifier(value.accountId) &&
     isEmailAddress(value.from) &&
     isListOf(value.to, EMAIL_LIMITS.recipients, isEmailAddress) &&
     isListOf(value.cc, EMAIL_LIMITS.recipients, isEmailAddress) &&
+    isOptional(value.bcc, isAddressList) &&
     isBoundedString(value.subject, EMAIL_LIMITS.subject) &&
     isBoundedString(value.text, EMAIL_LIMITS.text) &&
     isNullable(value.replyTo, isEmailMessageRef) &&

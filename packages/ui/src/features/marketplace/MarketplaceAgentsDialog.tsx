@@ -6,6 +6,7 @@ import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createSignal, createStore, createUniqueId, For, onCleanup, onSettled, Show, untrack } from "solid-js";
+import { createDragScrollStep } from "../../components/createDragScroll";
 import { SkillMark } from "./MarketplaceParts";
 import type { MarketplaceAgent, MarketplaceModel, MarketplaceSkillRef } from "./marketplace-model";
 import { agentsWith, matches, useSkillWords } from "./marketplace-skill-state";
@@ -62,16 +63,22 @@ function createDragCheck(props: {
     state.to = index;
     paint(state);
   };
-  const scroll = () => {
+  const scrollStep = createDragScrollStep();
+  const scroll = (time: number) => {
     frame = 0;
     if (!drag || !list) return;
     const rect = list.getBoundingClientRect();
     const above = rect.top + DRAG_EDGE - drag.y;
     const below = drag.y - (rect.bottom - DRAG_EDGE);
-    const step = above > 0 ? -above : Math.max(below, 0);
-    if (step === 0) return;
-    list.scrollTop += step / 2;
-    follow(drag);
+    const speed = above > 0 ? -above : Math.max(below, 0);
+    const step = scrollStep(speed / 2, time);
+    if (speed === 0) return;
+    if (step) {
+      const before = list.scrollTop;
+      list.scrollTop += step;
+      if (list.scrollTop === before) return;
+      follow(drag);
+    }
     frame = requestAnimationFrame(scroll);
   };
   const end = () => {

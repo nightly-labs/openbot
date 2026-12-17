@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { BILLING_PLAN_IDS, type BillingPlanId } from "@openbot/contracts/billing";
+import { parseConfiguredServer } from "@openbot/contracts/configured-server";
 import {
   CUSTOM_SERVER_PAID_STATUSES,
   type CustomServerPlan,
@@ -77,6 +78,9 @@ const keyLines = (text: string) =>
     .filter((line) => line !== "" && !line.startsWith("#"));
 const keyBlob = (line: string) => line.split(/\s+/u)[1] ?? "";
 const REINSTALL_WAIT_MS = 15 * 60_000;
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const STOPPED_START_AFTER_MS = 2 * 60_000;
+const LEASEWEB_STOPPED = "STOPPED";
 const VPS_ID_PATTERN = /^\d{1,20}$/u;
 const HOST_ID_PATTERN = /^(?:leaseweb|contabo):\d{1,20}$/u;
 type Provider = "leaseweb" | "contabo";
@@ -144,9 +148,7 @@ function literal(value: string | number, pattern?: RegExp): string {
   return `'${value}'`;
 }
 
-const statementSchema = z.array(
-  z.object({ results: z.array(z.record(z.string(), z.unknown())), meta: z.object({ changes: z.number() }).partial() }),
-);
+const statementSchema = z.array(z.object({ results: z.array(z.record(z.string(), z.unknown())) }));
 
 const wranglerErrorSchema = z.object({
   error: z.object({ text: z.string(), notes: z.array(z.object({ text: z.string() })).default([]) }),
@@ -178,6 +180,66 @@ function d1Statement(sql: string, database: D1Target) {
   const [first] = statementSchema.parse(JSON.parse(output));
   if (!first) throw new Error("Wrangler gave no D1 result.");
   return first;
+}
+
+function hostAssignments(host: string) {
+  return `SELECT server_id FROM hosted_servers WHERE operator_host = ${host}
+    OR (delivery_host = ${host} AND desired_state = 'running' AND observed_state = 'awaiting_payment')`;
+}
+
+const pendingDelivery = `configuration IS NOT NULL AND desired_state = 'running' AND observed_state = 'awaiting_payment'
+  AND operator_host IS NULL AND start_requested_at IS NOT NULL
+  AND (deletion_scheduled_at IS NULL OR deletion_scheduled_at > unixepoch() * 1000)
+  AND EXISTS(SELECT 1 FROM billing_subscriptions b WHERE b.server_id = hosted_servers.server_id
+    AND b.user_id = hosted_servers.owner_user_id AND b.status = 'active')`;
+
+const deliveryRow = z.object({
+  server_id: z.string().regex(SERVER_ID_PATTERN),
+  configuration: z.string(),
+  start_requested_at: z.number(),
+  delivery_host: z.string().nullable(),
+});
+
+type DeliveryDatabase = (sql: string) => { results: unknown[] };
+
+export function pendingDeliveries(execute: DeliveryDatabase) {
+  return z.array(deliveryRow).parse(
+    execute(
+      `SELECT server_id, configuration, start_requested_at, delivery_host FROM hosted_servers
+     WHERE ${pendingDelivery} ORDER BY start_requested_at`,
+    ).results,
+  );
+}
+
+export function assignDelivery(execute: DeliveryDatabase, serverId: string, vpsId: string, apply: boolean) {
+  if (!VPS_ID_PATTERN.test(vpsId)) throw new Error("Give a Leaseweb VPS ID.");
+  const server = literal(serverId, SERVER_ID_PATTERN);
+  const host = literal(`leaseweb:${vpsId}`, HOST_ID_PATTERN);
+  const row = pendingDeliveries(execute).find((entry) => entry.server_id === serverId);
+  if (!row) throw new Error("This server has no paid order that waits for delivery.");
+  const order = parseConfiguredServer(row.configuration);
+  if (!order) throw new Error("The server configuration is invalid.");
+  const seenAfter = literal(Date.now() - POOL_SEEN_WITHIN_MS);
+  const reservation = row.delivery_host
+    ? `delivery_host = ${literal(row.delivery_host, HOST_ID_PATTERN)}
+       AND NOT EXISTS(SELECT 1 FROM operator_hosts o WHERE o.host_id = hosted_servers.delivery_host
+         AND o.removed_at IS NULL AND o.assign_token_hash IS NOT NULL AND o.seen_at > ${seenAfter})`
+    : "delivery_host IS NULL";
+  const condition = `server_id = ${server} AND ${pendingDelivery} AND ${reservation}
+    AND configuration = ${literal(row.configuration, /^[a-zA-Z0-9.-]+$/u)}
+    AND EXISTS(SELECT 1 FROM operator_hosts o WHERE o.host_id = ${host} AND o.removed_at IS NULL
+      AND o.location = ${literal(order.location.code, LOCATION_PATTERN)}
+      AND o.product = ${literal(order.machine.product, PRODUCT_PATTERN)} AND o.storage_gb >= ${literal(order.storageGb)}
+      AND o.assign_token_hash IS NOT NULL AND o.seen_at > ${seenAfter})
+    AND NOT EXISTS(${hostAssignments(host)})`;
+  const result = execute(
+    apply
+      ? `UPDATE hosted_servers SET delivery_host = ${host} WHERE ${condition} RETURNING server_id`
+      : `SELECT server_id FROM hosted_servers WHERE ${condition}`,
+  );
+  if (result.results.length !== 1)
+    throw new Error("Check that the machine is ready, free and has the size, storage and location of this order.");
+  return row.configuration;
 }
 
 const workRowSchema = z.object({
@@ -523,6 +585,8 @@ const moveProblems = (report: MoveReport) => {
   if (before !== "" && before !== after) problems.push("the crontab is not the crontab of the old machine");
   const [, notStarted = "0"] = report.get("reboot_jobs") ?? [];
   if (notStarted !== "0") problems.push(`${notStarted} @reboot jobs did not start`);
+  const [, unitsNotStarted = "0"] = report.get("user_units") ?? [];
+  if (unitsNotStarted !== "0") problems.push(`${unitsNotStarted} systemd user units did not start`);
   return problems;
 };
 
@@ -531,11 +595,13 @@ const moveFacts = (report: MoveReport) => {
   const [restored = "0"] = report.get("tmp") ?? [];
   const [before = ""] = report.get("crontab") ?? [];
   const [started = "0"] = report.get("reboot_jobs") ?? [];
+  const [unitsStarted] = report.get("user_units") ?? [];
   return [
     extracted === undefined ? "files not counted" : `${extracted} files`,
     `${restored} /tmp entries`,
     before === "" || before === "none" ? "no crontab" : "crontab kept",
     `${started} @reboot jobs started`,
+    ...(unitsStarted === undefined ? [] : [`${unitsStarted} systemd user units started`]),
   ];
 };
 const gigabytes = (bytes: number) => `${(bytes / 1e9).toFixed(1)} GB`;
@@ -574,6 +640,7 @@ const ipSchema = z.object({ ip: z.string(), version: z.number(), mainIp: z.boole
 const vpsSchema = z.object({
   id: z.string().regex(VPS_ID_PATTERN),
   datacenter: z.string().regex(LOCATION_PATTERN),
+  rootDiskSize: z.number().int().positive().optional(),
   pack: z.string().regex(/^Leaseweb VPS \d{1,2}$/u),
   reference: z.string().nullable(),
   state: z.string(),
@@ -581,6 +648,7 @@ const vpsSchema = z.object({
 });
 
 interface Vps {
+  storageGb?: number | undefined;
   provider: Provider;
   host: string;
   id: string;
@@ -599,6 +667,7 @@ function toVps(body: unknown, key: string): Vps {
     host: `leaseweb:${parsed.id}`,
     id: parsed.id,
     location: parsed.datacenter,
+    storageGb: parsed.rootDiskSize,
     product: `VPS${parsed.pack.replace("Leaseweb VPS ", "").padStart(2, "0")}`,
     reference: parsed.reference || null,
     state: parsed.state,
@@ -679,9 +748,7 @@ class Pool {
   }
 
   #write(sql: string): number {
-    const { changes } = d1Statement(sql, this.#database).meta;
-    if (changes === undefined) throw new Error("Wrangler gave no D1 write result.");
-    return changes;
+    return d1Statement(`${sql.trimEnd()}\nRETURNING 1 AS changed`, this.#database).results.length;
   }
 
   #leaseweb(key: string, path: string, init: RequestInit = {}, timeoutMs = 30_000): Promise<Response> {
@@ -859,7 +926,7 @@ class Pool {
 
   status() {
     const ready = this.#readySql();
-    const free = "NOT EXISTS(SELECT 1 FROM hosted_servers h WHERE h.operator_host = p.host_id)";
+    const free = `NOT EXISTS(${hostAssignments("p.host_id")})`;
     const groups = this.#rows(
       `SELECT p.location, p.product, COUNT(*) AS machines, SUM(${free}) AS free, SUM(${free} AND ${ready}) AS ready
        FROM operator_hosts p WHERE p.removed_at IS NULL GROUP BY p.location, p.product ORDER BY p.location, p.product`,
@@ -896,12 +963,12 @@ class Pool {
     if (Object.values(work).every((rows) => rows.length === 0) && due.length === 0) logger.info("sync has no work.");
   }
 
-  #insertHost(host: string, location: string, product: string) {
+  #insertHost(host: string, location: string, product: string, storageGb?: number) {
     this.#write(
-      `INSERT INTO operator_hosts(host_id, location, product, added_at, removed_at)
+      `INSERT INTO operator_hosts(host_id, location, product, added_at, removed_at,storage_gb)
        VALUES (${literal(host, HOST_ID_PATTERN)}, ${literal(location, LOCATION_PATTERN)},
-         ${literal(product, PRODUCT_PATTERN)}, ${literal(Date.now())}, NULL)
-       ON CONFLICT(host_id) DO UPDATE SET location = excluded.location, product = excluded.product,
+         ${literal(product, PRODUCT_PATTERN)}, ${literal(Date.now())}, NULL,${storageGb === undefined ? "NULL" : literal(storageGb)})
+       ON CONFLICT(host_id) DO UPDATE SET location = excluded.location, product = excluded.product,storage_gb=excluded.storage_gb,
          removed_at = NULL, prepare_requested_at = NULL`,
     );
   }
@@ -911,7 +978,7 @@ class Pool {
     const host = literal(machine.host, HOST_ID_PATTERN);
     const changes = this.#write(
       `UPDATE operator_hosts SET prepare_requested_at = 0 WHERE host_id = ${host} AND removed_at IS NULL
-         AND NOT EXISTS(SELECT 1 FROM hosted_servers WHERE operator_host = ${host})`,
+         AND NOT EXISTS(${hostAssignments(host)})`,
     );
     if (changes === 1) logger.info(`${machine.host} is erased. The Worker prepares it and offers it again.`);
   }
@@ -936,7 +1003,7 @@ class Pool {
           continue;
         }
       }
-      this.#insertHost(machine.host, machine.location, machine.product);
+      this.#insertHost(machine.host, machine.location, machine.product, machine.storageGb);
       logger.info(`${id} is in the pool.`);
     }
   }
@@ -1005,10 +1072,7 @@ class Pool {
     for (const machine of hosts) {
       const id = hostOf(machine);
       const host = literal(id, HOST_ID_PATTERN);
-      const used = this.#rows(
-        `SELECT server_id FROM hosted_servers WHERE operator_host = ${host}`,
-        z.object({ server_id: z.string() }),
-      );
+      const used = this.#rows(hostAssignments(host), z.object({ server_id: z.string() }));
       if (used[0]) {
         logger.warn(`${id} still has server ${used[0].server_id}. It stays in the pool.`);
         continue;
@@ -1020,7 +1084,7 @@ class Pool {
       const changes = this.#write(
         `UPDATE operator_hosts SET removed_at = ${literal(Date.now())}, assign_token_hash = NULL, seen_at = NULL
          WHERE host_id = ${host} AND removed_at IS NULL
-           AND NOT EXISTS(SELECT 1 FROM hosted_servers WHERE operator_host = ${host})`,
+           AND NOT EXISTS(${hostAssignments(host)})`,
       );
       logger.info(changes === 1 ? `${id} left the pool.` : `${id} did not change.`);
     }
@@ -1084,7 +1148,7 @@ class Pool {
     );
     const free = this.#rows(
       `SELECT p.host_id FROM operator_hosts p WHERE p.removed_at IS NULL
-         AND NOT EXISTS(SELECT 1 FROM hosted_servers h WHERE h.operator_host = p.host_id)`,
+         AND NOT EXISTS(${hostAssignments("p.host_id")})`,
       z.object({ host_id: z.string().regex(HOST_ID_PATTERN) }),
     );
     if (rows.length === 0 && free.length === 0) return;
@@ -1249,7 +1313,7 @@ exit "$started"`,
       await this.#erase(machine, eraseKeys);
     } catch (error) {
       throw new Error(
-        `Server ${row.server_id} is in B2, but ${machine.host} still has its data. Run prepare --reinstall for it.`,
+        `Server ${row.server_id} is in B2, but ${machine.host} still has its data: ${errorText(error)} Run prepare --reinstall for it.`,
         { cause: error },
       );
     }
@@ -1362,7 +1426,7 @@ exit "$started"`,
       await this.#erase(machine, eraseKeys);
     } catch (error) {
       throw new Error(
-        `Server ${row.server_id} is in B2 and restores on a ${target}, but ${machine.host} still has its data. Run prepare --reinstall for it.`,
+        `Server ${row.server_id} is in B2 and restores on a ${target}, but ${machine.host} still has its data: ${errorText(error)} Run prepare --reinstall for it.`,
         { cause: error },
       );
     }
@@ -1502,7 +1566,12 @@ bash ${MACHINE_HOSTING}/move-from-boat.sh import ${MACHINE_ARCHIVE}`,
          WHERE server_id = ${server} AND operator_host = ${targetHost} AND move_started_at = ${claim}`,
       );
       try {
-        this.#remote(target, "systemctl disable --now openbot.service");
+        this.#remote(
+          target,
+          `systemctl disable --now openbot.service
+loginctl disable-linger user 2>/dev/null || true
+systemctl stop "user@$(id -u user).service" 2>/dev/null || true`,
+        );
       } catch (stopError) {
         logger.error(`OpenBot did not stop on ${target.host}. Stop it by hand.`, toLogValue(stopError));
       }
@@ -1531,7 +1600,8 @@ bash ${MACHINE_HOSTING}/move-from-boat.sh import ${MACHINE_ARCHIVE}`,
         this.#remote(
           machine,
           `systemctl disable --now openbot.service
-for unit in cron atd; do systemctl disable --now "$unit" 2>/dev/null || true; done`,
+for unit in cron atd; do systemctl disable --now "$unit" 2>/dev/null || true; done
+loginctl disable-linger user 2>/dev/null || true`,
         );
       } catch (error) {
         disabled = false;
@@ -1539,7 +1609,7 @@ for unit in cron atd; do systemctl disable --now "$unit" 2>/dev/null || true; do
       }
       logger.warn(
         `Server ${row.server_id} runs on ${target.host}, but its move is not complete: ${problems.join("; ")}. ` +
-          `${machine.host} keeps the old copy with OpenBot, cron and atd disabled. Examine both, then run prepare --reinstall for ${machine.host}.`,
+          `${machine.host} keeps the old copy with OpenBot, cron, atd and the systemd user units disabled. Examine both, then run prepare --reinstall for ${machine.host}.`,
       );
       await this.#alert(
         [
@@ -1547,7 +1617,7 @@ for unit in cron atd; do systemctl disable --now "$unit" 2>/dev/null || true; do
           `${row.server_id.slice(0, 8)} on ${target.host}`,
           ...problems,
           disabled
-            ? `${machine.host} keeps the old copy with OpenBot, cron and atd disabled`
+            ? `${machine.host} keeps the old copy with OpenBot, cron, atd and the systemd user units disabled`
             : `${machine.host} keeps the old copy · OpenBot was not disabled there`,
           offline,
         ].join(" · "),
@@ -1559,7 +1629,7 @@ for unit in cron atd; do systemctl disable --now "$unit" 2>/dev/null || true; do
       await this.#erase(machine, eraseKeys);
     } catch (error) {
       throw new Error(
-        `Server ${row.server_id} runs on ${target.host}, but ${machine.host} still has its data. Run prepare --reinstall for it.`,
+        `Server ${row.server_id} runs on ${target.host}, but ${machine.host} still has its data: ${errorText(error)} Run prepare --reinstall for it.`,
         { cause: error },
       );
     }
@@ -1952,7 +2022,48 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     return machine.provider === "contabo" ? await this.#contaboKeys() : [];
   }
 
+  #stoppedAtLeaseweb(machine: Vps) {
+    return machine.provider === "leaseweb" && machine.state === LEASEWEB_STOPPED;
+  }
+
+  async #startLeaseweb(machine: Vps) {
+    const response = await this.#leaseweb(machine.key, `/${machine.id}/start`, { method: "POST" });
+    if (!response.ok) throw new Error(`Leaseweb refused the start of ${machine.host}: ${response.status}.`);
+    logger.info(`${machine.host} is stopped at Leaseweb. It is started one time.`);
+    return Date.now();
+  }
+
+  async #isStopped(machine: Vps) {
+    if (machine.provider !== "leaseweb") return false;
+    try {
+      return this.#stoppedAtLeaseweb(await this.#vps(machine.id));
+    } catch (error) {
+      logger.warn(`Leaseweb did not give the state of ${machine.host}: ${errorText(error)}`);
+      return false;
+    }
+  }
+
+  async #failWhenStoppedAgain(machine: Vps, startedAt: number) {
+    if (Date.now() - startedAt < STOPPED_START_AFTER_MS || !(await this.#isStopped(machine))) return;
+    throw new Error(
+      `${machine.host} stopped again at Leaseweb after its start. Open a Leaseweb ticket for VPS ${machine.id}.`,
+    );
+  }
+
+  async #startStopped(machine: Vps, stopped: boolean) {
+    if (!stopped) return;
+    const startedAt = await this.#startLeaseweb(machine);
+    const deadline = startedAt + REINSTALL_WAIT_MS;
+    while (Date.now() < deadline) {
+      await delay(10_000);
+      if (this.#hostKeys(machine) !== "") return;
+      await this.#failWhenStoppedAgain(machine, startedAt);
+    }
+    throw new Error(`${machine.host} did not answer on SSH in ${REINSTALL_WAIT_MS / 60_000} minutes after its start.`);
+  }
+
   async #erase(machine: Vps, contaboKeys: number[]) {
+    await this.#startStopped(machine, await this.#isStopped(machine));
     const oldKeys = this.#hostKeys(machine);
     if (oldKeys === "") throw new Error(`${machine.host} does not answer on SSH, so it is not reinstalled.`);
     if (machine.provider === "contabo") {
@@ -1971,10 +2082,14 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
 
   async #waitForReinstall(machine: Vps, oldKeys: string) {
     const deadline = Date.now() + REINSTALL_WAIT_MS;
+    let startedAt: number | undefined;
     while (Date.now() < deadline) {
       await delay(10_000);
       const keys = this.#hostKeys(machine);
       if (keys !== "" && keys !== oldKeys) return;
+      if (keys !== "") continue;
+      if (startedAt !== undefined) await this.#failWhenStoppedAgain(machine, startedAt);
+      else if (await this.#isStopped(machine)) startedAt = await this.#startLeaseweb(machine);
     }
     throw new Error(`${machine.host} did not finish its reinstall in ${REINSTALL_WAIT_MS / 60_000} minutes.`);
   }
@@ -2076,10 +2191,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
       z.object({ host_id: z.string() }),
     );
     if (inPool.length === 0) throw new Error(`${id} is not in the pool. Add it first.`);
-    const used = this.#rows(
-      `SELECT server_id FROM hosted_servers WHERE operator_host = ${host}`,
-      z.object({ server_id: z.string() }),
-    );
+    const used = this.#rows(hostAssignments(host), z.object({ server_id: z.string() }));
     if (used[0]) throw new Error(`${id} has server ${used[0].server_id}. It is not free.`);
     const machine = await this.#machine(id);
     if (machine.provider === "contabo" && (machine.state !== "running" || !machine.address)) {
@@ -2096,14 +2208,14 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     let body: unknown;
     try {
       body = JSON.parse(
-        execFileSync("gh", ["api", "repos/nightly-labs/openbot/releases/latest"], {
+        execFileSync("gh", ["api", "repos/openbot-hub/openbot/releases/latest"], {
           encoding: "utf8",
           maxBuffer: 16 * 1024 * 1024,
           stdio: ["ignore", "pipe", "ignore"],
         }),
       );
     } catch {
-      const response = await fetch("https://api.github.com/repos/nightly-labs/openbot/releases/latest", {
+      const response = await fetch("https://api.github.com/repos/openbot-hub/openbot/releases/latest", {
         headers: { accept: "application/vnd.github+json" },
         signal: AbortSignal.timeout(30_000),
       });
@@ -2117,7 +2229,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     if (!VERSION_PATTERN.test(version) || !asset || !/^[0-9a-f]{64}$/u.test(sha256)) {
       throw new Error(`Release ${release.tag_name} has no x86_64 AppImage with a SHA-256.`);
     }
-    if (!asset.browser_download_url.startsWith("https://github.com/nightly-labs/openbot/releases/download/")) {
+    if (!asset.browser_download_url.startsWith("https://github.com/openbot-hub/openbot/releases/download/")) {
       throw new Error(`The AppImage of release ${version} is not on the releases of the repository.`);
     }
     return { version, url: asset.browser_download_url, sha256 };
@@ -2128,7 +2240,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     return this.#operatorKeysBase64;
   }
 
-  #readOperatorKeys() {
+  #readOperatorKeys(): string {
     const host = this.#operatorKeysHost;
     if (!host) throw new Error("OPERATOR_KEYS_HOST is not in the environment.");
     if (!OPERATOR_KEYS_HOST_PATTERN.test(host)) throw new Error("OPERATOR_KEYS_HOST is not <user>@<host>.");
@@ -2221,7 +2333,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     return (
       this.#rows(
         `SELECT p.host_id FROM operator_hosts p WHERE p.host_id = ${host} AND p.removed_at IS NULL AND ${this.#readySql()}
-           AND NOT EXISTS(SELECT 1 FROM hosted_servers h WHERE h.operator_host = p.host_id)`,
+           AND NOT EXISTS(${hostAssignments("p.host_id")})`,
         z.object({ host_id: z.string() }),
       ).length > 0
     );
@@ -2231,12 +2343,9 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     const host = literal(id, HOST_ID_PATTERN);
     this.#write(
       `UPDATE operator_hosts SET assign_token_hash = NULL, seen_at = NULL, prepare_requested_at = NULL
-       WHERE host_id = ${host} AND NOT EXISTS(SELECT 1 FROM hosted_servers WHERE operator_host = ${host})`,
+       WHERE host_id = ${host} AND NOT EXISTS(${hostAssignments(host)})`,
     );
-    const used = this.#rows(
-      `SELECT server_id FROM hosted_servers WHERE operator_host = ${host}`,
-      z.object({ server_id: z.string() }),
-    );
+    const used = this.#rows(hostAssignments(host), z.object({ server_id: z.string() }));
     if (used[0]) throw new Error(`The new server ${used[0].server_id} got ${id} first. It is not free.`);
   }
 
@@ -2247,7 +2356,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     const changes = this.#write(
       `UPDATE operator_hosts SET assign_token_hash = ${hash}, seen_at = NULL
        WHERE host_id = ${host} AND removed_at IS NULL
-         AND NOT EXISTS(SELECT 1 FROM hosted_servers WHERE operator_host = ${host})`,
+         AND NOT EXISTS(${hostAssignments(host)})`,
     );
     if (changes !== 1) throw new Error(`${machine.host} is not a free machine of the pool any more.`);
     try {
@@ -2277,6 +2386,12 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     const release = await this.#release();
     for (const id of ids) {
       const machine = await this.#freeMachine(id);
+      const stopped = this.#stoppedAtLeaseweb(machine);
+      if (!this.#apply && stopped) {
+        logger.info(`${id} is stopped at Leaseweb. --apply starts it, then reads its state.`);
+        continue;
+      }
+      if (this.#apply) await this.#startStopped(machine, stopped);
       const keyState = this.#machineState(machine);
       const newKeyState =
         keyState === null && !reinstall && this.#apply ? await this.#stateWithNewHostKey(machine) : null;
@@ -2851,7 +2966,7 @@ exit "$status"`;
       `SELECT p.host_id FROM operator_hosts p
        WHERE p.removed_at IS NULL AND p.product = ${literal(product, PRODUCT_PATTERN)}
          AND p.location IN (${locations.map((location) => literal(location, LOCATION_PATTERN)).join(", ")})
-         AND NOT EXISTS(SELECT 1 FROM hosted_servers h WHERE h.operator_host = p.host_id)
+         AND NOT EXISTS(${hostAssignments("p.host_id")})
        ORDER BY ${this.#readySql()} DESC, (p.location = ${literal(locations[0], LOCATION_PATTERN)}) DESC,
          p.added_at, p.host_id`,
       z.object({ host_id: z.string().regex(HOST_ID_PATTERN) }),
@@ -3232,7 +3347,7 @@ systemd-run --quiet --collect --unit=openbot-move-export bash ${SANDBOX_MOVE}/ru
 }
 
 const USAGE =
-  "Usage: leaseweb-pool.ts status | boat | free | traffic [--from=<YYYY-MM-DD>] [--to=<YYYY-MM-DD>] | buy <starter|standard|pro> [--count=<n>] [--keys=<file>] | add <machine>... | remove <machine>... | sync | moves | prepare <machine>... [--keys=<file>] [--reinstall] | move <server ID> <machine | auto> [--keys=<file>] [--units=<unit>,...] [--docker] [--folders=<folder>,...] | custom <VPS ID> --owner=<email> --customer=<word> --name=<server name> [--plan=<name> --price=<amount> --vcpu=<n> --memory=<GB> --storage=<GB> [--currency=eur] [--interval=month] [--support]] [--keys=<file>] [--apply] [--env=test] | custom-plan <server ID> [--plan=<name> --price=<amount> --vcpu=<n> --memory=<GB> --storage=<GB> [--currency=eur] [--interval=month] [--support] | --remove] [--apply] [--env=test|local]. A machine is a Leaseweb VPS ID or contabo:<instance ID>.";
+  "Usage: leaseweb-pool.ts status | orders | deliver <server ID> <VPS ID> [--apply] | boat | free | traffic [--from=<YYYY-MM-DD>] [--to=<YYYY-MM-DD>] | buy <starter|standard|pro> [--count=<n>] [--keys=<file>] | add <machine>... | remove <machine>... | sync | moves | prepare <machine>... [--keys=<file>] [--reinstall] | move <server ID> <machine | auto> [--keys=<file>] [--units=<unit>,...] [--docker] [--folders=<folder>,...] | custom <VPS ID> --owner=<email> --customer=<word> --name=<server name> [--plan=<name> --price=<amount> --vcpu=<n> --memory=<GB> --storage=<GB> [--currency=eur] [--interval=month] [--support]] [--keys=<file>] [--apply] [--env=test] | custom-plan <server ID> [--plan=<name> --price=<amount> --vcpu=<n> --memory=<GB> --storage=<GB> [--currency=eur] [--interval=month] [--support] | --remove] [--apply] [--env=test|local]. A machine is a Leaseweb VPS ID or contabo:<instance ID>.";
 
 async function main(args: string[]) {
   const [command, ...operands] = args.filter((arg) => !arg.startsWith("--"));
@@ -3240,8 +3355,27 @@ async function main(args: string[]) {
   const keys = option("keys");
   const environment = option("env");
   if (environment !== undefined && environment !== "test" && environment !== "local") throw new Error(USAGE);
+  const execute = (sql: string) => d1Statement(sql, environment ?? "production");
+  if (command === "orders" && operands.length === 0) {
+    const deliveries = pendingDeliveries(execute);
+    for (const row of deliveries) {
+      const order = parseConfiguredServer(row.configuration);
+      if (!order) throw new Error("The server configuration is invalid.");
+      logger.info(
+        `${row.server_id} · ${order.location.code} · ${order.machine.product} · ${order.storageGb} GB · requested ${new Date(row.start_requested_at).toISOString()} · ${row.delivery_host ?? "needs a machine"}`,
+      );
+    }
+    if (!deliveries.length) logger.info("No paid orders wait for delivery.");
+    return;
+  }
+  if (command === "deliver" && operands.length === 2 && operands[0] && operands[1]) {
+    const apply = args.includes("--apply");
+    const config = assignDelivery(execute, operands[0], operands[1], apply);
+    logger.info(`${apply ? "Reserved" : "Would reserve"} Leaseweb VPS ${operands[1]} for ${operands[0]} (${config}).`);
+    return;
+  }
   if (environment === "local" && command !== "custom-plan") {
-    throw new Error("--env=local is only for custom-plan: the other commands change pool machines.");
+    throw new Error("Use --env=local only with orders, deliver or custom-plan.");
   }
   const pool = new Pool(args.includes("--apply"), environment ?? "production", process.env, keys);
   if (command === "status") pool.status();

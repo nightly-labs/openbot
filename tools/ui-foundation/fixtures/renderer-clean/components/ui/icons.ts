@@ -1,1 +1,3 @@
-export { default as CleanGlyph } from "lucide-solid/icons/clean-glyph";
+export { Check } from "@openbot/ui/icons";
+
+export const CleanGlyph = interfaceIcon("clean-glyph", () => null);

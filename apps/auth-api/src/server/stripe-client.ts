@@ -207,6 +207,7 @@ const subscriptionSchema = Schema.Struct({
           lookup_key: Schema.NullOr(Schema.String),
           metadata: Metadata,
           currency: Schema.String,
+          recurring: Schema.optional(Schema.NullOr(Schema.Struct({ interval: Schema.String }))),
           unit_amount: Schema.NullOr(Schema.Int),
           currency_options: CurrencyOptions,
         }),

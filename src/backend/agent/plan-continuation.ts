@@ -286,6 +286,22 @@ export function continuationPlan(
   return mark === "untracked" || (mark === "cleared" && plan === null) ? NO_OPEN_STEPS : plan;
 }
 
+export function usedToolsInRecentRequests(messages: readonly ConversationMessage[]): boolean {
+  let userRequests = 0;
+  let newerIsUser = false;
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    const fromUser = message?.author === "user";
+    if (fromUser && !newerIsUser) {
+      userRequests += 1;
+      if (userRequests === 2) return false;
+    }
+    newerIsUser = fromUser;
+    if (message?.trace?.steps.some((step) => step.kind === "tool")) return true;
+  }
+  return false;
+}
+
 export function earlierPlanOf(messages: readonly ConversationMessage[], turnId: string): ConversationPlan | null {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index];

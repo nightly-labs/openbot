@@ -199,10 +199,7 @@ async function settle<T>(label: string, read: () => T | null | undefined | false
 }
 
 await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
-await writeFile(
-  controlPath,
-  JSON.stringify({ compactionMs: 60_000, ignoreInterrupt: false, exitDuringCompaction: true }),
-);
+await writeFile(controlPath, JSON.stringify({ compactionMs: 0, ignoreInterrupt: false, exitDuringCompaction: true }));
 const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
@@ -254,7 +251,7 @@ try {
     const status = mailbox.getDelivery(deliveryId)?.delivery.status;
     return status === "completed" || status === "failed" || status === "interrupted" ? status : null;
   });
-  check("the queued message reaches a final state after the loss", finalStatus !== null, {
+  check("the queued message completes after the loss", finalStatus === "completed", {
     finalStatus,
     error: mailbox.getDelivery(deliveryId)?.delivery.error ?? null,
   });

@@ -4,8 +4,10 @@ import {
   type RoutineCalendar,
   type RoutineCalendarOwner,
   type RoutineCalendarRun,
+  type RoutineCalendarWorkflow,
   type RoutineFields,
   type RoutineRunFields,
+  type RoutineSchedule,
 } from "@openbot/contracts/ipc";
 import { errorReference } from "@openbot/user-errors/reference";
 import { Effect } from "effect";
@@ -83,32 +85,89 @@ function routineRuns(
     made.add(at);
     runs.push({ id: run.id, routineId: routine.id, at: new Date(at).toISOString(), status: run.status });
   }
+  const upcoming = upcomingOccurrences(
+    routine.trigger.schedule,
+    routine.timezone,
+    Math.max(range.from.getTime() - 1, now.getTime()),
+    range,
+    upcomingRunLimit,
+  );
+  for (const next of upcoming ?? []) {
+    if (made.has(next.getTime())) continue;
+    runs.push({
+      id: `${routine.id}@${next.toISOString()}`,
+      routineId: routine.id,
+      at: next.toISOString(),
+      status: "scheduled",
+    });
+  }
+  return runs;
+}
+
+export interface WorkflowCalendarTrigger {
+  workflowId: string;
+  nodeId: string;
+  title: string;
+  schedule: RoutineSchedule;
+  timezone: string;
+  nextDueAt: string;
+}
+
+export function buildWorkflowCalendar(
+  triggers: readonly WorkflowCalendarTrigger[],
+  range: { from: Date; to: Date },
+  now: Date,
+  upcomingRunLimit?: number,
+): RoutineCalendarWorkflow[] {
+  return triggers.flatMap((trigger) => {
+    const runs = upcomingOccurrences(
+      trigger.schedule,
+      trigger.timezone,
+      Math.max(range.from.getTime() - 1, now.getTime(), Date.parse(trigger.nextDueAt) - 1),
+      range,
+      upcomingRunLimit,
+    );
+    if (!runs) return [];
+    return [
+      {
+        workflowId: trigger.workflowId,
+        nodeId: trigger.nodeId,
+        name: trigger.title,
+        timezone: trigger.timezone,
+        schedule: trigger.schedule,
+        runs: runs.map((at) => at.toISOString()),
+      },
+    ];
+  });
+}
+
+function upcomingOccurrences(
+  schedule: RoutineSchedule,
+  timezone: string,
+  start: number,
+  range: { from: Date; to: Date },
+  upcomingRunLimit: number | undefined,
+): Date[] | null {
   try {
-    validateStoredRoutineSchedule(routine.trigger.schedule, routine.timezone);
+    validateStoredRoutineSchedule(schedule, timezone);
   } catch {
-    return runs;
+    return null;
   }
   const rangeRuns =
     Math.ceil((range.to.getTime() - range.from.getTime()) / (ROUTINE_MINIMUM_INTERVAL_MINUTES * 60_000)) + 1;
   const maxRuns = upcomingRunLimit === undefined ? rangeRuns : Math.min(upcomingRunLimit, rangeRuns);
-  let cursor = new Date(Math.max(range.from.getTime() - 1, now.getTime()));
-  for (let count = 0; count < maxRuns; count += 1) {
+  const times: Date[] = [];
+  let cursor = new Date(start);
+  while (times.length < maxRuns) {
     let next: Date;
     try {
-      next = nextValidRoutineOccurrence(routine.trigger.schedule, routine.timezone, cursor);
+      next = nextValidRoutineOccurrence(schedule, timezone, cursor);
     } catch {
       break;
     }
     if (next.getTime() >= range.to.getTime()) break;
-    if (!made.has(next.getTime())) {
-      runs.push({
-        id: `${routine.id}@${next.toISOString()}`,
-        routineId: routine.id,
-        at: next.toISOString(),
-        status: "scheduled",
-      });
-    }
+    times.push(next);
     cursor = next;
   }
-  return runs;
+  return times;
 }

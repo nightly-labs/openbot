@@ -51,6 +51,7 @@ account name, last result). Create the table on the first save. Never store pass
 <VERDICT> — <site address> — <date and time>
 
 | # | Item | Result | Evidence |
+| --- | --- | --- | --- |
 | 1 | Sign in with the test account | PASS | Dashboard shows "Welcome, Test" |
 | 2 | Export CSV | FAIL | Button shows a spinner for 60 s, no file |
 

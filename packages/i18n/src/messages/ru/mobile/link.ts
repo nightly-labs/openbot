@@ -19,6 +19,11 @@ export const messages = {
   "mobile.link.plugin.description": "Посмотрите этот плагин на сайте OpenBot.",
   "mobile.link.plugin.openFailed": "Страница плагина не открылась.",
   "mobile.link.plugin.view": "Посмотреть плагин",
+  "mobile.link.email.title": "Откройте это письмо на компьютере",
+  "mobile.link.email.description":
+    "Страница почты есть в OpenBot на компьютере. Письмо также можно открыть в браузере.",
+  "mobile.link.email.browser": "Открыть в браузере",
+  "mobile.link.email.openFailed": "Не удалось открыть письмо в браузере.",
   "mobile.link.unavailable.title": "Ссылка не работает",
   "mobile.link.unavailable.description":
     "Эта ссылка недействительна, больше недоступна или не поддерживается на телефоне.",

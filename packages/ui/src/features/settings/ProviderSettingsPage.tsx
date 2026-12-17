@@ -4,6 +4,7 @@ import {
   isManagedRuntimeProvider,
   type ManagedProviderId,
   poolsProviderAccounts,
+  suggestsNextMessage,
 } from "@openbot/contracts/agent-providers";
 import {
   type AgentModelId,
@@ -201,6 +202,7 @@ export interface ProviderSettingsPageProps extends ProviderRowHost {
   promptCache?: ProviderPromptCache | undefined;
   claudeUserSetup?: ProviderClaudeUserSetup | undefined;
   promptSuggestions?: ProviderSwitchSetting | undefined;
+  voiceAudio?: ((provider: AgentProviderId) => ProviderSwitchSetting | undefined) | undefined;
   compactionSize?: ((provider: AgentProviderId) => ProviderCompactionSize | undefined) | undefined;
   environment?: ((provider: AgentProviderId) => ProviderEnvironmentControl | undefined) | undefined;
   modelVisibility?: ((provider: AgentProviderId) => ProviderModelVisibilityControl) | undefined;
@@ -612,6 +614,8 @@ function ProviderPage(props: PageProps) {
   const environment = createMemo(() => environmentControl()?.(provider()));
   const compactionSizeControl = createMemo(() => props.compactionSize);
   const compactionSize = createMemo(() => compactionSizeControl()?.(provider()));
+  const voiceAudioControl = createMemo(() => props.voiceAudio);
+  const voiceAudio = createMemo(() => voiceAudioControl()?.(provider()));
   return (
     <>
       <DetailHeader
@@ -655,8 +659,11 @@ function ProviderPage(props: PageProps) {
         <Show when={props.option.id === "claude" && props.claudeUserSetup}>
           {(setup) => <ClaudeUserSetupSection setup={setup()} disabled={props.disabled} />}
         </Show>
-        <Show when={(props.option.id === "claude" || props.option.id === "codex") && props.promptSuggestions}>
+        <Show when={suggestsNextMessage(props.option.id) && props.promptSuggestions}>
           {(suggestions) => <PromptSuggestionsSection suggestions={suggestions()} disabled={props.disabled} />}
+        </Show>
+        <Show when={voiceAudio()}>
+          {(setting) => <VoiceAudioSection setting={setting()} disabled={props.disabled} />}
         </Show>
         <Show when={models()}>{(control) => <ModelsSection control={control()} />}</Show>
         <Show when={isProviderEnvironmentProvider(props.option.id) && environment()}>
@@ -2148,6 +2155,20 @@ function PromptSuggestionsSection(props: { suggestions: ProviderSwitchSetting; d
       description={t("provider.settings.promptSuggestionsDescription")}
       labelId="provider-settings-prompt-suggestions-label"
       setting={props.suggestions}
+      disabled={props.disabled}
+    />
+  );
+}
+
+function VoiceAudioSection(props: { setting: ProviderSwitchSetting; disabled: boolean | undefined }) {
+  const { t } = useText();
+  return (
+    <ProviderSwitchSection
+      title={t("provider.settings.voice")}
+      label={t("provider.settings.voiceAudio")}
+      description={t("provider.settings.voiceAudioDescription")}
+      labelId="provider-settings-voice-audio-label"
+      setting={props.setting}
       disabled={props.disabled}
     />
   );

@@ -54,7 +54,6 @@ setup. Preserve unrelated work and adapt to the repository's package manager and
            "noUselessTypeConstraint": "error"
          },
          "nursery": {
-           "noMisleadingReturnType": "error",
            "noUnsafeTypeAssertion": "error",
            "useReduceTypeParameter": "error"
          },
@@ -71,6 +70,12 @@ setup. Preserve unrelated work and adapt to the repository's package manager and
      }
    }
    ```
+
+   Also enable `nursery/noMisleadingReturnType` at error severity, but not in the configuration
+   that editors and single-file checks use. It is in the `types` domain, so Biome scans the whole
+   project before it checks one file. Put it in the configuration that only the full lint reads
+   (in OpenBot, `biome.full.json`). When the repository has no such configuration, ask before you
+   add the rule.
 
    `noFocusedTests` is an error because a stray `it.only` silently disables the rest of its file;
    `noSkippedTests` is a warning because a skip has honest uses and only needs a comment naming what

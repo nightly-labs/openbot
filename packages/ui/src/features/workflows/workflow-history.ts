@@ -246,10 +246,12 @@ export function hostDefaults(
       return model ? { model: model.id } : {};
     }
     case "trigger": {
+      if (initial?.trigger !== undefined) return { timezone: localTimeZone() };
       const trigger = features.triggers.includes("schedule") ? "schedule" : features.triggers[0];
       return trigger ? { trigger, timezone: localTimeZone() } : { timezone: localTimeZone() };
     }
     case "output": {
+      if (initial?.target !== undefined) return {};
       const target = features.outputs.includes("channel") ? "channel" : features.outputs[0];
       if (!target) return {};
       const place = catalogs.places[0];

@@ -2,15 +2,15 @@ import type { MobileFeatureConfig, MobileLatestVersions } from "@openbot/contrac
 
 export const MOBILE_FEATURE_CONFIG: MobileFeatureConfig = {
   cloudServers: {
-    ios: { upTo: "1.4.16" },
+    ios: { upTo: "1.4.17" },
     android: { upTo: "1.4.15" },
   },
   browser: {
-    ios: { upTo: "1.4.16" },
+    ios: { upTo: "1.4.17" },
     android: { upTo: "1.4.15" },
   },
   billing: {
-    ios: { upTo: "1.4.16" },
+    ios: { upTo: "1.4.17" },
     android: { upTo: "1.4.15" },
   },
   webViewTeamTransport: {
@@ -20,7 +20,7 @@ export const MOBILE_FEATURE_CONFIG: MobileFeatureConfig = {
 };
 
 export const MOBILE_LATEST_VERSIONS: MobileLatestVersions = {
-  ios: "1.4.16",
+  ios: "1.4.17",
   android: "1.4.15",
 };
 

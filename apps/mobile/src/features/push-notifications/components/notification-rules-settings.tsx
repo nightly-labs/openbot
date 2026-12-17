@@ -18,7 +18,6 @@ import {
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Plus from "lucide-react-native/icons/plus";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { useUniwind } from "uniwind";
@@ -53,6 +52,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
 import type { SaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
+import { Plus } from "@/shared/ui/icons";
 
 const LEAD_SIZE = 32;
 const ADD_SEPARATOR = "\n";

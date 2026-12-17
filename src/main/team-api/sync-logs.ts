@@ -45,7 +45,7 @@ import type { SyncEntries, SyncHostCollection, SyncHostLog, SyncLogDiff, SyncLog
 type TeamSyncChannels = Pick<ChannelService, "store" | "taskWaits" | "startingTaskIds">;
 
 export interface TeamSyncLogSources {
-  agents(): Pick<TeamApiAgents, "listAgents" | "listQueue" | "readConversationPageFor">;
+  agents(): Pick<TeamApiAgents, "listAgents" | "listQueue" | "readConversationPageFor" | "readConversationMetadataFor">;
   channels(): TeamSyncChannels | undefined;
   database(): Pick<OpenBotDatabase, "connection"> | undefined;
   response(viewer: TeamSyncViewer, method: string, path: string, value: TeamSyncLogBody): unknown;
@@ -113,23 +113,11 @@ export function teamSyncPageMetas(sources: TeamSyncLogSources): SyncHostCollecti
   return [conversationPageMeta(sources), channelPageMeta(sources)];
 }
 
-function readConversationPage(
-  sources: TeamSyncLogSources,
-  viewer: TeamSyncViewer,
-  agentId: string,
-  anchor: ConversationPageAnchor,
-  limit: number,
-): Promise<ConversationPage> {
+function readConversationMetadata(sources: TeamSyncLogSources, viewer: TeamSyncViewer, agentId: string) {
   return runCauseEffect(
     sources
       .agents()
-      .readConversationPageFor(
-        agentId,
-        viewer.member.id,
-        anchor,
-        limit,
-        markerExclusionsForCapabilities(viewer.capabilities),
-      ),
+      .readConversationMetadataFor(agentId, viewer.member.id, markerExclusionsForCapabilities(viewer.capabilities)),
   );
 }
 
@@ -139,30 +127,31 @@ function conversationPageMeta(sources: TeamSyncLogSources): SyncHostCollection<T
     scoped: true,
     async read(viewer, agentId): Promise<SyncEntries | null> {
       if (agentId === null || !readableAgent(sources, viewer, agentId)) return null;
-      const page = await readConversationPage(sources, viewer, agentId, { type: "latest" }, 1);
-      return [[SYNC_SNAPSHOT_KEY, conversationMeta(sources, viewer, page)]];
+      return [[SYNC_SNAPSHOT_KEY, await conversationMeta(sources, viewer, agentId)]];
     },
   };
 }
 
-function conversationMeta(
+async function conversationMeta(
   sources: TeamSyncLogSources,
   viewer: TeamSyncViewer,
-  page: ConversationPage,
-): ConversationPageMeta {
-  const body = sources.response(viewer, "GET", TEAM_API_ROUTES.agent.conversationPage(page.agentId), {
-    ...page,
+  agentId: string,
+): Promise<ConversationPageMeta> {
+  const { messageCount, oldestAt, ...header } = await readConversationMetadata(sources, viewer, agentId);
+  const body = sources.response(viewer, "GET", TEAM_API_ROUTES.agent.conversationPage(agentId), {
+    ...header,
     messages: [],
     references: {},
+    pageInfo: { hasOlder: false, olderCursor: null },
   });
   if (!isDynamicRecord(body)) throw new Error("Team sync conversation page is not a record.");
   return CONVERSATION_PAGE_META_SYNC_COLLECTION.decode({
-    agentId: page.agentId,
+    agentId,
     threadId: body.threadId,
     activeTurnId: body.activeTurnId,
     revision: body.revision,
-    messageCount: (page.pageInfo.olderCount ?? 0) + page.messages.length,
-    oldestAt: page.pageInfo.oldestAt ?? null,
+    messageCount,
+    oldestAt,
     historyExtent: viewer.capabilities.has(TEAM_HISTORY_EXTENT_CAPABILITY),
     ...(body.readState === undefined ? {} : { readState: body.readState }),
   });
@@ -205,7 +194,12 @@ function sendsInlineMeta(viewer: TeamSyncViewer): boolean {
 
 function agentMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncViewer> {
   const readPage = (viewer: TeamSyncViewer, agentId: string, anchor: ConversationPageAnchor, limit: number) =>
-    readConversationPage(sources, viewer, agentId, anchor, limit);
+    runCauseEffect(
+      sources.agents().readConversationPageFor(agentId, viewer.member.id, anchor, limit, {
+        ...markerExclusionsForCapabilities(viewer.capabilities),
+        history: "cursor",
+      }),
+    );
   const pageRows = (viewer: TeamSyncViewer, connection: DatabaseSync, page: ConversationPage): SyncLogPage => {
     const orders = threadRowOrders(
       connection,
@@ -247,14 +241,14 @@ function agentMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncView
     },
     async meta(viewer, agentId): Promise<ConversationPageMeta | undefined> {
       if (!sendsInlineMeta(viewer) || !readableAgent(sources, viewer, agentId)) return undefined;
-      return conversationMeta(sources, viewer, await readPage(viewer, agentId, { type: "latest" }, 1));
+      return conversationMeta(sources, viewer, agentId);
     },
     async since(viewer, agentId, cursor): Promise<SyncLogDiff | "reset" | null> {
       const database = sources.database();
       if (!database || !readableAgent(sources, viewer, agentId)) return null;
-      const { readState: _readState, ...skeleton } = await readPage(viewer, agentId, { type: "latest" }, 1);
-      const tag = cursorTag(viewer, "thread", skeleton.threadId);
-      const threadId = skeleton.threadId ?? "";
+      const header = await readConversationMetadata(sources, viewer, agentId);
+      const tag = cursorTag(viewer, "thread", header.threadId);
+      const threadId = header.threadId ?? "";
       const sent = cursorQueueMark(cursor);
       const range = changeRange(database.connection, "thread", threadId, sent.cursor, tag);
       if (range === "reset") return "reset";
@@ -295,7 +289,10 @@ function agentMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncView
         sources,
         viewer,
         {
-          ...skeleton,
+          agentId,
+          threadId: header.threadId,
+          activeTurnId: header.activeTurnId,
+          revision: header.revision,
           messages,
           references: replyTargets(database.connection, threadId, messages, filter),
           pageInfo: { hasOlder: false, olderCursor: null },

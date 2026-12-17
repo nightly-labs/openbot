@@ -49,6 +49,7 @@ export interface WaitingGitHubDelivery {
   item: WorkflowGitHubItem;
   payload: string;
   causedByBot: boolean;
+  receivedAt: string;
 }
 
 export interface NewGitHubRun {
@@ -354,6 +355,27 @@ export class WorkflowGitHubStore {
       });
   }
 
+  allWaiting(workflowId: string): WaitingGitHubDelivery[] {
+    return databaseRows(
+      this.#database.connection.prepare(`${WAITING_SELECT} ORDER BY d.received_at, d.delivery_id`).all(workflowId),
+    ).map(toWaiting);
+  }
+
+  waitingByKey(workflowId: string, nodeId: string, deliveryId: string): WaitingGitHubDelivery | null {
+    const row = databaseRow(
+      this.#database.connection
+        .prepare(`${WAITING_SELECT} AND d.node_id = ? AND d.delivery_id = ? LIMIT 1`)
+        .get(workflowId, nodeId, deliveryId),
+    );
+    return row ? toWaiting(row) : null;
+  }
+
+  clearWaiting(workflowId: string): number {
+    const items = this.allWaiting(workflowId);
+    for (const item of items) this.endWaiting(item, { reason: "refused" });
+    return items.length;
+  }
+
   waitingWorkflows(): string[] {
     return databaseRows(
       this.#database.connection
@@ -442,6 +464,7 @@ function toWaiting(row: DynamicRecord): WaitingGitHubDelivery {
     item: toItem(row),
     payload: requiredStringColumn(row, "payload"),
     causedByBot: requiredNumberColumn(row, "caused_by_bot") === 1,
+    receivedAt: requiredStringColumn(row, "received_at"),
   };
 }
 
