@@ -1056,7 +1056,7 @@ export const messages = {
   "server.computer.approve.computerUse": "استخدام الماوس ولوحة المفاتيح وشاشة هذا الكمبيوتر: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "رفض",
   "server.computer.approve.allow": "سماح",
-  "server.computer.approve.always": "السماح دائمًا لهذا الوكيل",
+  "server.computer.approve.always": "السماح لهذا الوكيل حتى توقف المشاركة",
   "server.settings.computerName": "اسم الكمبيوتر",
   "server.settings.computerNameDescription":
     "يستخدم الوكلاء هذا الاسم لهذا الكمبيوتر. ترى كل الخوادم التي تشاركه معها الاسم نفسه. اتركه فارغًا لاستخدام اسم النظام.",

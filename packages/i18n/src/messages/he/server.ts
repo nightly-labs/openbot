@@ -970,7 +970,7 @@ export const messages = {
   "server.computer.approve.computerUse": "שימוש בעכבר, במקלדת ובמסך של המחשב הזה: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "דחייה",
   "server.computer.approve.allow": "אישור",
-  "server.computer.approve.always": "אישור תמיד לסוכן הזה",
+  "server.computer.approve.always": "לאשר את הסוכן הזה עד לכיבוי השיתוף",
   "server.settings.computerName": "שם המחשב",
   "server.settings.computerNameDescription":
     "הסוכנים משתמשים בשם הזה עבור המחשב הזה. כל השרתים שמשתפים איתם את המחשב רואים את אותו השם. אפשר להשאיר ריק כדי להשתמש בשם המערכת.",

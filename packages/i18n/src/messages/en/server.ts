@@ -1045,7 +1045,7 @@ export const messages = defineMessages("server", {
   "server.computer.approve.computerUse": "Use the mouse, keyboard and screen of this computer: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "Deny",
   "server.computer.approve.allow": "Allow",
-  "server.computer.approve.always": "Always allow this agent",
+  "server.computer.approve.always": "Allow this agent until you stop sharing",
   "server.settings.computerName": "Computer name",
   "server.settings.computerNameDescription":
     "Agents use this name for this computer. All servers that you share it with see the same name. Leave it empty to use the system name.",

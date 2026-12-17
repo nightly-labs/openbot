@@ -505,6 +505,14 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
     foundWithoutServerWord: ["publish", "published", "reachable"],
   },
   {
+    title: "Your computer",
+    place: `On the computer that the user shares: ${SERVER_SETTINGS} > General > Your computer > Share this computer with agents and Approval.`,
+    about:
+      "Each member shares their own computer with a server here. Approval Ask each time asks before each action. There, Allow this agent until you stop sharing skips the question for that agent until the user turns Share this computer with agents off or quits OpenBot. To make OpenBot ask before each action again, the user turns Share this computer with agents off and on again, or quits OpenBot and opens it again. No control stops it for one agent only. Full access asks nothing.",
+    words:
+      "share sharing shared approval approvals approve ask each time always allow allowed permission reset revoke undo stop full access",
+  },
+  {
     title: "Transfer",
     place: `On a computer: ${SERVER_SETTINGS} > Transfer.`,
     about:

@@ -950,7 +950,7 @@ export const messages = {
   "server.computer.approve.computerUse": "Używaj myszy, klawiatury i ekranu tego komputera: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "Odrzuć",
   "server.computer.approve.allow": "Zezwól",
-  "server.computer.approve.always": "Zawsze zezwalaj temu agentowi",
+  "server.computer.approve.always": "Zezwalaj temu agentowi do wyłączenia udostępniania",
   "server.settings.computerName": "Nazwa komputera",
   "server.settings.computerNameDescription":
     "Agenci używają tej nazwy dla tego komputera. Wszystkie serwery, którym go udostępniasz, widzą tę samą nazwę. Zostaw puste, aby użyć nazwy systemowej.",
