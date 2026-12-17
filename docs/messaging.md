@@ -367,14 +367,15 @@ routine prompt, for example "post the summary to #bot-inflow on Discord".
 and all its messages, and cannot be undone.
 
 - OpenBot traces each request of the turn back to where it started, also through teammates.
-- A request of the OpenBot user, a routine, or a workflow that started by hand or on a schedule can
-  change any post that the bot can change.
+- A request of the OpenBot user in their own chat with an agent can change any post that the bot can
+  change.
 - A request from a Discord message needs **Manage Threads** in that place for each person who asked.
   Signal reads the person's roles, timeout and the permissions of the forum. A person who cannot see
   the forum, or who has a timeout, does not have it. The server owner and an administrator always
   have it. A person of another connection cannot ask.
-- A workflow that a message, a webhook or an email started cannot change a post. A turn that OpenBot
-  cannot trace, such as a request of an agent whose own request is gone, cannot either.
+- A routine or a workflow cannot change a post: it does not record who asked for it, and a person on
+  a chat platform can ask an agent to make one. A turn that OpenBot cannot trace, such as a request
+  of an agent whose own request is gone, cannot either.
 - A name is redacted before it leaves this computer.
 - Signal changes only a thread of the linked Discord server, never a channel. A change to a closed
   post reopens it for the change and closes it again.

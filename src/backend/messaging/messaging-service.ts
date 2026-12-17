@@ -2052,20 +2052,13 @@ export class MessagingService {
     const adapter = live.adapter;
     if (!adapter.changePost || !adapter.canChangePosts) return { error: POST_CHANGE_DISCORD_ONLY };
     for (const askerId of askerIds) {
-      const allowed = yield* adapter
-        .canChangePosts(placeId, askerId)
-        .pipe(
-          Effect.catch((failure) =>
-            Effect.succeed(
-              failure.cause instanceof DiscordApiError && failure.cause.code === "not_found"
-                ? POST_CHANGE_NO_POST
-                : null,
-            ),
-          ),
-        );
-      if (allowed === null) return { error: POST_CHANGE_UNCHECKED };
-      if (allowed === POST_CHANGE_NO_POST) return { error: POST_CHANGE_NO_POST };
-      if (!allowed) return { error: POST_CHANGE_NOT_MODERATOR };
+      const refused = yield* adapter.canChangePosts(placeId, askerId).pipe(
+        Effect.map((allowed) => (allowed ? null : POST_CHANGE_NOT_MODERATOR)),
+        Effect.catch((failure) =>
+          Effect.succeed(passingFailure(failure) ? POST_CHANGE_UNCHECKED : postChangeRefusal(failure)),
+        ),
+      );
+      if (refused) return { error: refused };
     }
     const applied = change.action === "rename" ? { ...change, name: redactPostText(change.name) } : change;
     return yield* adapter.changePost(placeId, applied).pipe(
@@ -2821,7 +2814,7 @@ const POST_CHANGE_REFUSALS = new Map([
   ],
   [
     "invalid_request",
-    "Discord refused the change. The place must be a forum post or a thread, pin and unpin work only on a forum post, and Discord keeps one pinned post in each forum.",
+    "Discord refused the change. The place must be a forum post or a thread, pin and unpin work only on a forum post, and Discord keeps one pinned post in each forum. Do not try again with the same arguments.",
   ],
   ["not_found", POST_CHANGE_NO_POST],
   [
@@ -2829,6 +2822,21 @@ const POST_CHANGE_REFUSALS = new Map([
     "Discord did not finish the change. A part of it can be applied already, and a closed post can be open now. Check the post with openbot.messaging_history before you try again.",
   ],
 ]);
+
+const PASSING_DISCORD_CODES = new Set([
+  "rate_limited",
+  "discord_failed",
+  "unavailable",
+  "unreachable",
+  "invalid_answer",
+]);
+
+function passingFailure(failure: MessagingAdapterError): boolean {
+  const cause = failure.cause;
+  return (
+    !(cause instanceof DiscordApiError) || PASSING_DISCORD_CODES.has(cause.code) || cause.code.startsWith("http_5")
+  );
+}
 
 function postChangeRefusal(failure: MessagingAdapterError): string {
   const cause = failure.cause;

@@ -4,7 +4,6 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DISCORD_BOT_PERMISSIONS, DISCORD_MANAGE_THREADS } from "@openbot/contracts/discord-app";
-import type { WorkflowRunSource } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import type { DiscordApiErrorCode, DiscordApiRequest } from "@openbot/contracts/signal-protocol/discord-api";
 import { registerSecretValue } from "@openbot/logging";
@@ -193,7 +192,6 @@ const guild = {
 };
 
 const hostRequests: DiscordApiRequest[] = [];
-const runSources = new Map<string, WorkflowRunSource>();
 const writes: { method: string; route: string; body?: unknown }[] = [];
 
 function applyPatch(channel: FakeChannel, body: DynamicRecord) {
@@ -301,7 +299,6 @@ async function boot<T>(use: (threads: MessagingThreads, mailbox: MailboxStore) =
     appendSystemMessage: () => {},
     contextSession: () => null,
     progressUpdates: () => null,
-    workflowRunSource: (deliveryId) => runSources.get(deliveryId) ?? null,
   });
   const messaging = new MessagingService({
     threads,
@@ -553,39 +550,25 @@ try {
       return sent.result;
     });
 
-    await step("a routine and a workflow started by hand or on a schedule can change a post", async () => {
-      const allowed: (WorkflowRunSource | null)[] = [null, "manual", "schedule"];
-      const refused: WorkflowRunSource[] = ["discord", "slack", "telegram", "webhook", "github", "email"];
-      let runs = 0;
-      async function runTurn(source: WorkflowRunSource | null) {
-        runs += 1;
-        const turn = await startTurn(
-          {
-            sender: {
-              kind: "routine",
-              routineId: "routine-e2e",
-              runId: `run-${runs}`,
-              routineName: "Forum care",
-              scheduledFor: new Date().toISOString(),
-            },
-            text: "Lock the post.",
+    await step("a routine or workflow turn cannot change a post", async () => {
+      const turn = await startTurn(
+        {
+          sender: {
+            kind: "routine",
+            routineId: "routine-e2e",
+            runId: "run-e2e",
+            routineName: "Forum care",
+            scheduledFor: new Date().toISOString(),
           },
-          `turn-run-${runs}`,
-        );
-        if (source) runSources.set(turn.deliveryId, source);
-        return change(threads, { connection, place: POST, action: "lock" }, turn);
-      }
-      for (const source of allowed) {
-        const sent = await runTurn(source);
-        assert.ok(sent.success, `${source}: ${JSON.stringify(sent.result)}`);
-      }
-      for (const source of refused) {
-        const sent = await runTurn(source);
-        assert.equal(sent.success, false, `A workflow started by ${source} changed a post.`);
-        assert.equal(sent.requests.length, 0);
-        assert.match(String(sent.result.error), /workflow that a message, a webhook or an email started/u);
-      }
-      return { allowed, refused };
+          text: "Lock the post.",
+        },
+        "turn-routine",
+      );
+      const sent = await change(threads, { connection, place: POST, action: "lock" }, turn);
+      assert.equal(sent.success, false, "A routine turn changed a post.");
+      assert.equal(sent.requests.length, 0);
+      assert.match(String(sent.result.error), /routine or a workflow cannot change/u);
+      return sent.result;
     });
 
     const link = threads.store.ensureLink({
@@ -648,6 +631,15 @@ try {
         return sent.result;
       },
     );
+
+    await step("in a Discord chat, a post of another server gives the reason, not try again", async () => {
+      const sent = await change(threads, { connection, place: OTHER_GUILD_POST, action: "lock" }, await askedBy(MOD));
+      assert.equal(sent.success, false);
+      assert.deepEqual(sent.writes, []);
+      assert.match(String(sent.result.error), /Manage Threads permission/u);
+      assert.doesNotMatch(String(sent.result.error), /Try again/u);
+      return sent.result;
+    });
 
     await step("in a Discord chat, a wrong post id says that the post does not exist", async () => {
       const sent = await change(threads, { connection, place: MISSING_POST, action: "lock" }, await askedBy(MOD));

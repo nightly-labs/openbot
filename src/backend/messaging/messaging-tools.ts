@@ -164,7 +164,7 @@ export const MESSAGING_TOOL_DEFINITIONS: readonly { name: string; description: s
   },
   {
     name: "messaging_change_post",
-    description: `Change a forum post or a thread of a connected Discord server. place: the id of the post or thread (from messaging_list_places, or the last number of its Discord link). action: rename (with name, at most ${DISCORD_THREAD_NAME_LIMIT} characters), lock or unlock (only moderators can write in a locked post), close or reopen, pin or unpin (forum posts only), or delete. delete removes the post and all its messages for good: do it only when a person asks to delete that one post. The request must come from the OpenBot user, a routine, a scheduled or manual workflow, or a Discord member who has Manage Threads in that place; the tool checks it.`,
+    description: `Discord only: change a forum post or thread. place: its id. action: rename (with name, max ${DISCORD_THREAD_NAME_LIMIT} characters), lock, unlock, close, reopen, pin, unpin (forum posts) or delete (for good). Only the OpenBot user or a member with Manage Threads there can ask; the tool checks it.`,
     shape: changePostShape,
   },
 ];

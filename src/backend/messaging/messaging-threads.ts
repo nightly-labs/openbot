@@ -7,7 +7,6 @@ import type {
   ConversationSnapshot,
   MessagingPlatform,
   RoutineResultConnectionOption,
-  WorkflowRunSource,
 } from "@openbot/contracts/ipc";
 import {
   CONVERSATION_PLAN_ITEM_TYPE,
@@ -244,7 +243,6 @@ export interface MessagingThreadsHooks {
   appendSystemMessage(agentId: string, sideThreadId: string | null, message: ConversationMessage): void;
   contextSession(agentId: string, threadId: string): string | null;
   progressUpdates(agentId: string): AgentProviderRef | null;
-  workflowRunSource?(deliveryId: string): WorkflowRunSource | null;
 }
 
 const logger = createOpenBotLogger("messaging-threads");
@@ -256,11 +254,10 @@ const HISTORY_TIMEOUT_MS = 15_000;
 const HISTORY_NO_ANSWER = "The platform did not answer, or it limits reads now. Try again in a minute.";
 const POST_CHANGE_NO_ANSWER =
   "Discord did not answer in time. The change can be applied already: check the post before you try again.";
-const OWNER_RUN_SOURCES: ReadonlySet<WorkflowRunSource | null> = new Set([null, "manual", "schedule"]);
 const POST_CHANGE_UNTRACED =
-  "OpenBot cannot confirm that the OpenBot user, a routine or a Discord moderator asked for this change, so the post did not change. Tell the OpenBot user to ask for it in their own chat with an agent.";
-const POST_CHANGE_TRIGGERED_RUN =
-  "A workflow that a message, a webhook or an email started cannot change a Discord post, so the post did not change. Tell the OpenBot user to ask for it in their own chat with an agent.";
+  "OpenBot cannot confirm that the OpenBot user or a Discord moderator asked for this change, so the post did not change. Tell the OpenBot user to ask for it in their own chat with an agent.";
+const POST_CHANGE_ROUTINE =
+  "A routine or a workflow cannot change a Discord post, so the post did not change. Tell the OpenBot user to ask for it in their own chat with an agent.";
 const POST_CHANGE_OTHER_PLACE =
   "Only a member of this Discord server who has Manage Threads in the post, or the OpenBot user, can ask for this change. The post did not change. Tell the person that.";
 
@@ -556,9 +553,7 @@ export class MessagingThreads {
   ): { ids: string[] } | { error: string } {
     const trace = this.#mailbox.turnTrace(agentId, turn.turnId);
     if (trace.untraced) return { error: POST_CHANGE_UNTRACED };
-    const runSource = this.#hooks.workflowRunSource;
-    if (trace.routineDeliveryIds.some((deliveryId) => !runSource || !OWNER_RUN_SOURCES.has(runSource(deliveryId))))
-      return { error: POST_CHANGE_TRIGGERED_RUN };
+    if (trace.routineDeliveryIds.length) return { error: POST_CHANGE_ROUTINE };
     const { origins } = trace;
     if (!origins.length && !this.store.linkForThread(turn.threadId)) return { ids: [] };
     const ids = new Set<string>();
