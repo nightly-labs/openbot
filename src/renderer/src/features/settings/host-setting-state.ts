@@ -58,6 +58,7 @@ export function createHostSetting<Value, Input>(options: {
     const current = ++generation;
     changedDuringSave = false;
     confirmed = null;
+    waiting = 0;
     setState(() => ({ value: null, pending: false, error: null }));
     if (serverId !== undefined) load(serverId, current);
   });
@@ -95,8 +96,7 @@ export function createHostSetting<Value, Input>(options: {
             draft.error = errorMessage(error, t("error.provider.useChangeFailed"));
           });
       } finally {
-        waiting--;
-        if (request === generation && waiting === 0) {
+        if (request === generation && --waiting === 0) {
           setState((draft) => {
             draft.value = confirmed;
           });

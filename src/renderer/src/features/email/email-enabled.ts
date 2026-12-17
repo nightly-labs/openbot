@@ -36,7 +36,9 @@ export function createEmailEnabled(host: () => EmailHost | undefined): EmailEnab
       if (!current) return;
       const request = ++generation;
       const settings = await current.setSettings({ enabled: next });
-      if (request === generation) setEnabled(settings.enabled);
+      if (request !== generation) return;
+      generation += 1;
+      setEnabled(settings.enabled);
     },
   };
 }

@@ -90,15 +90,16 @@ export function ServerComputerAccessSetting(
 
   function save(change: Partial<ComputerAccessSetting>): Promise<boolean> {
     const serverId = props.serverId;
-    const request = generation;
+    const sameServer = () => untrack(() => props.serverId) === serverId;
+    generation += 1;
     return props.run("computerAccess", async () => {
       const current = setting();
-      if (request !== generation || !current) return;
+      if (!sameServer() || !current) return;
       const next = { ...current, ...change };
       await props.calls.setComputerAccess(next, serverId);
-      if (request === generation) setSetting(next);
+      if (sameServer()) setSetting(next);
       const saved = await props.calls.getComputerAccess(serverId);
-      if (request === generation) setSetting(saved);
+      if (sameServer()) setSetting(saved);
     });
   }
 

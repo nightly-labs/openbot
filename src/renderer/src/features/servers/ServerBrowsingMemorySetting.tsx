@@ -54,12 +54,12 @@ export function ServerBrowsingMemorySetting(
   function change(enabled: boolean): void {
     if (!settings()) return;
     const serverId = props.serverId;
-    const request = generation;
+    generation += 1;
     choice.choose(enabled, () =>
       props.run("browsingMemory", async () => {
         const next = await calls().setBrowsingMemory(enabled, serverId);
         lastSettings.set(serverId, next);
-        if (request === generation) setSettings(next);
+        if (untrack(() => props.serverId) === serverId) setSettings(next);
       }),
     );
   }
