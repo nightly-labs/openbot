@@ -44,8 +44,8 @@ export function emptyInstanceTransferService(
     },
     listMemories: forExported("listMemories", []),
     listArchivedMemories: forExported("listArchivedMemories", []),
-    importArchivedMemory: (_input) => {
-      throw unexpected("importArchivedMemory");
+    importArchivedMemories: () => {
+      throw unexpected("importArchivedMemories");
     },
     getMemorySelection: forExported("getMemorySelection", { selections: [] }),
     setMemoryInclusion: (_input) => {

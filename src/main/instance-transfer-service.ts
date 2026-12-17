@@ -206,7 +206,7 @@ interface InstanceTransferAgents extends TransferPreferenceAgents, TransferHisto
   listRoutines(agentId: string): Routine[];
   listMemories(agentId: string): AgentMemory[];
   listArchivedMemories(agentId: string): AgentMemory[];
-  importArchivedMemory(input: { agentId: string; text: string }): unknown;
+  importArchivedMemories(agentId: string, texts: readonly string[]): unknown;
   getMemorySelection(agentId: string): Pick<AgentMemorySelectionState, "selections">;
   setMemoryInclusion(input: SetAgentMemoryInclusionInput): unknown;
   resolveAvatar(agentId: string): { path: string; mimeType: AvatarImageInput["mimeType"] } | null;
@@ -1862,10 +1862,10 @@ export class InstanceTransferService {
             }),
           );
           yield* archiveSync(() => this.options.agents.initializeMemorySelection(agent.id));
-          yield* archiveSync(() => {
-            for (const text of source.archivedMemories ?? [])
-              this.options.agents.importArchivedMemory({ agentId: agent.id, text });
-          });
+          if (source.archivedMemories?.length)
+            yield* archiveSync(() =>
+              this.options.agents.importArchivedMemories(agent.id, source.archivedMemories ?? []),
+            );
           if (chosen.length > 0) {
             const revisions = new Map(
               this.options.agents

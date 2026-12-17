@@ -3152,8 +3152,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return this.#memories.listArchived(agentId);
   }
 
-  importArchivedMemory(input: CreateAgentMemoryInput): void {
-    this.#memories.importArchived(input);
+  importArchivedMemories(agentId: string, texts: readonly string[]): void {
+    this.#memories.importArchived(agentId, texts);
   }
 
   archiveMemory(input: AgentMemoryArchiveInput): void {

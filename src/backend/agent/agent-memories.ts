@@ -168,9 +168,12 @@ export class AgentMemories {
     return this.#memories.listArchived(agentId);
   }
 
-  importArchived(input: CreateAgentMemoryInput): void {
-    this.#conversation.requireKnownAgent(input.agentId);
-    if (this.#memories.createArchived(input.agentId, input.text)) this.stateChanged(input.agentId);
+  importArchived(agentId: string, texts: readonly string[]): void {
+    this.#conversation.requireKnownAgent(agentId);
+    const created = this.#memories.withMemoryTransaction(
+      () => texts.filter((text) => this.#memories.createArchived(agentId, text) !== null).length,
+    );
+    if (created > 0) this.stateChanged(agentId);
   }
 
   archive(input: AgentMemoryArchiveInput): void {
