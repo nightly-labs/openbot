@@ -93,6 +93,7 @@ export interface McpGatewayHooks {
   googleAppsStopped?(agentId: string, stop: GoogleAppsStopEvent): void;
   mcpApproval?(agentId: string, prompt: McpApprovalPrompt, signal: AbortSignal): Effect.Effect<McpFormAnswer | null>;
   refreshAllAgentRuntimes(timing: RuntimeRefreshTiming): Effect.Effect<void, McpGatewayFailed>;
+  mcpServersChanged?(): void;
 }
 
 export interface GitHubConnectorSource {
@@ -382,6 +383,7 @@ export class McpGateway {
   ) {
     this.#reportedDrops.clear();
     for (const name of changedServers) if (name !== undefined) this.#reportedMissingCommands.delete(name);
+    this.#hooks.mcpServersChanged?.();
     yield* this.#hooks.refreshAllAgentRuntimes(timing);
     return this.list();
   });

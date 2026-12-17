@@ -40,6 +40,7 @@ import { type HostRestartEvent, hostRestartEvent } from "./host-update-v1";
 import { type LibraryFoldersEvent, libraryFoldersEvent } from "./library-folders-events-v1";
 import { type LiveVoiceEvent, liveVoiceEvent } from "./live-voice-v1";
 import { type MachineAlertEvent, machineAlertEvent } from "./machine-resources-v1";
+import { type McpServersEvent, mcpServersEvent } from "./mcp-servers-events-v1";
 import { type MessagePinsEvent, messagePinsEvent } from "./message-pins-v1";
 import { type ModelSwitchErrorEvent, modelSwitchErrorEvent } from "./model-switch-error-v1";
 import { type NearWalletEvent, nearWalletEvent } from "./near-wallet-v1";
@@ -101,6 +102,7 @@ export type OptionalTeamEvent =
   | LiveVoiceEvent
   | GeminiLiveVoiceEvent
   | MachineAlertEvent
+  | McpServersEvent
   | MessagePinsEvent
   | ModelSwitchErrorEvent
   | UsageLimitReachedEvent
@@ -164,6 +166,7 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     liveVoiceEvent(value) ??
     geminiLiveVoiceEvent(value) ??
     machineAlertEvent(value) ??
+    mcpServersEvent(value) ??
     messagePinsEvent(value) ??
     modelSwitchErrorEvent(value) ??
     usageLimitReachedEvent(value) ??
