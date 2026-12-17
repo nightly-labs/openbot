@@ -523,7 +523,7 @@ export function createAgentTasks(options: AgentTasksOptions) {
             ...joined,
             revision: event.revision,
             delta: joined.delta + event.delta,
-            ...(event.itemType === undefined ? {} : { itemType: event.itemType }),
+            ...(joined.itemType === undefined && event.itemType !== undefined ? { itemType: event.itemType } : {}),
           };
           continue;
         }
