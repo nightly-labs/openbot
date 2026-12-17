@@ -288,7 +288,10 @@ function LinkFileReference({
   if (!open) {
     const text = inline(token.tokens, { ...presentation, agents: [] });
     return inRow ? (
-      <Text selectable={presentation.selectable} style={[CHAT_TEXT_STYLES[presentation.type], presentation.style]}>
+      <Text
+        selectable={presentation.selectable}
+        style={[blockTextStyle(presentation.type, presentation), presentation.style]}
+      >
         {text}
       </Text>
     ) : (
@@ -756,7 +759,7 @@ function ListParagraph({ tokens, presentation }: { tokens: Token[]; presentation
                 key={offset}
                 selectable={presentation.selectable}
                 style={[
-                  CHAT_TEXT_STYLES[presentation.type],
+                  blockTextStyle(presentation.type, presentation),
                   textContainerStyle(source(run), presentation),
                   textDirectionStyle(direction, direction),
                   { maxWidth: "100%" },
@@ -1014,7 +1017,7 @@ function ChatChart({
         <Text
           selectable={presentation.selectable}
           style={[
-            CHAT_TEXT_STYLES[presentation.type],
+            blockTextStyle(presentation.type, withTallScript(presentation, title)),
             textContainerStyle(title, presentation),
             blockDirectionStyle(title, presentation),
             { flex: 1, color: tone?.muted ?? headerText, fontWeight: "500" },
@@ -1204,7 +1207,6 @@ function paragraph(token: Tokens.Paragraph | Tokens.Text, blockPresentation: Tex
   if (
     inList &&
     Platform.OS !== "android" &&
-    !presentation.tallScript &&
     token.tokens?.some((child) => tokenIs(child, "codespan") || isFileLink(child))
   ) {
     return <ListParagraph tokens={token.tokens} presentation={presentation} />;
@@ -1359,7 +1361,11 @@ const MarkdownBlock = memo(function MarkdownBlock({
   return (
     <Text
       selectable={presentation.selectable}
-      style={[CHAT_TEXT_STYLES[presentation.type], presentation.style, blockDirectionStyle(token.raw, presentation)]}
+      style={[
+        blockTextStyle(presentation.type, withTallScript(presentation, token.raw)),
+        presentation.style,
+        blockDirectionStyle(token.raw, presentation),
+      ]}
     >
       {blockDirectionMark(token.raw, presentation)}
       {token.raw}
