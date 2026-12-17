@@ -44,6 +44,7 @@ import { clearStoredComposerDrafts } from "../conversation/composer-draft-storag
 import { clearStorageUsageCache } from "../files/storage-usage";
 import { AnalyticsConsentRow, ConsentNotice } from "../onboarding/AnalyticsConsent";
 import { createOnboardingTeam, onboardingSessionSeed } from "../onboarding/onboarding-avatars";
+import { keepLoadedSchedules } from "../schedule/schedule-cache";
 import { deleteRemoteWorkspaceFrames } from "../servers/remote-workspace-frame";
 import { WindowBackdropBubbles } from "../window/backdrop-bubbles";
 import { keepCachedWorkflows } from "../workflows/workflow-cache";
@@ -299,6 +300,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
       deleteRemoteWorkspaceFrames(null);
       void deleteSavedAgentPictures(null);
       keepCachedWorkflows(null);
+      keepLoadedSchedules(null);
       deleteCachedWebHosts(null);
       clearStorageUsageCache();
     }

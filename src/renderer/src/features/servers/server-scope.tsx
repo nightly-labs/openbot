@@ -30,6 +30,7 @@ import { useConversation } from "../conversation/conversation-context";
 import { useDirectMessages } from "../conversation/direct-messages-context";
 import { clearStorageUsageCache } from "../files/storage-usage";
 import { useSetup } from "../onboarding/onboarding-context";
+import { forgetLoadedSchedules, keepLoadedSchedules } from "../schedule/schedule-cache";
 import { useSidebar } from "../sidebar/sidebar-context";
 import { usePresence } from "../team/team-context";
 import { deleteCachedWorkflows, keepCachedWorkflows } from "../workflows/workflow-cache";
@@ -416,6 +417,7 @@ const ServerScope = createSimpleContext({
         if (!signedOut) return;
         deleteRemoteWorkspaceFrames(null);
         keepCachedWorkflows(null);
+        keepLoadedSchedules(null);
         clearStorageUsageCache();
       },
     );
@@ -430,6 +432,7 @@ const ServerScope = createSimpleContext({
         const [account = "", ...serverIds] = key.split("\0");
         deleteRemoteWorkspaceFrames(account, serverIds);
         keepCachedWorkflows(account, serverIds);
+        keepLoadedSchedules(account, serverIds);
       },
     );
     createEffect(
@@ -445,6 +448,7 @@ const ServerScope = createSimpleContext({
         const [account = "", serverId = ""] = key.split("\0");
         deleteRemoteWorkspaceFrame(account, serverId);
         deleteCachedWorkflows(serverId);
+        forgetLoadedSchedules(serverId);
       },
     );
 
