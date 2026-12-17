@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import type { ClientBrowserCommand } from "@openbot/contracts/team-protocol/client-browser-v1";
-import { chromium, type Worker } from "playwright-core";
+import { chromium, type Frame, type Worker } from "playwright-core";
 
 const NAME = "browser-extension-frames-e2e";
 const OUT = resolve(import.meta.dirname, `../.openbot-build/${NAME}`);
@@ -22,10 +22,14 @@ installExecutor();
 const asks = [];
 Object.assign(globalThis, {
   asks,
+  deny: null,
   run: (command) =>
     runCommand(command, {
       groupId: null,
-      allow: async (kind, url, detail) => { asks.push({ kind, url, detail, action: command.kind }); },
+      allow: async (kind, url, detail) => {
+        asks.push({ kind, url, detail, action: command.kind });
+        if (kind === "site" && globalThis.deny && url.startsWith(globalThis.deny)) throw new Error("The person said no.");
+      },
       addToGroup: async () => undefined,
       watchDownloads: async (_url, _allowed, action) => ({ value: await action(), downloads: [] }),
       labels: { working: "Frames test", takeOver: "Take over", userControl: "You control this page", done: "Done" },
@@ -56,7 +60,9 @@ const framed = Bun.serve({
 <button type="button" onclick="document.body.dataset.clicked='yes'">Export</button>
 <input aria-label="Card number" autocomplete="cc-number">
 <div contenteditable="true" aria-label="Comment" style="min-height:30px;border:1px solid #999"></div>
-<iframe title="Inner editor" srcdoc="<body contenteditable=true aria-label=Inner></body>" style="width:300px;height:60px"></iframe>`),
+<iframe title="Inner editor" srcdoc="<body contenteditable=true aria-label=Inner></body>" style="width:300px;height:60px"></iframe>
+<textarea aria-label="Support reply" placeholder="Write a reply"></textarea>
+<input aria-label="Locked code" oninput="this.value=''">`),
 });
 const framedOrigin = `http://localhost:${framed.port}`;
 const editor = "<body contenteditable=true style=min-height:80px></body>";
@@ -65,7 +71,7 @@ const top = Bun.serve({
   hostname: "127.0.0.1",
   fetch: () =>
     html(`<title>Outer ${run}</title><h1>Outer page</h1>
-<iframe src="${framedOrigin}/report" style="width:600px;height:240px;border:4px solid #888"></iframe>
+<iframe src="${framedOrigin}/report" style="width:600px;height:360px;border:4px solid #888"></iframe>
 <iframe title="Text editor area" srcdoc="${editor}" style="width:600px;height:120px"></iframe>`),
 });
 const topUrl = `http://127.0.0.1:${top.port}/`;
@@ -94,6 +100,7 @@ interface Report {
   comment?: string;
   commentPress?: string;
   inner?: string;
+  points?: Record<string, string>;
   asks?: Ask[];
   passed: boolean;
 }
@@ -193,6 +200,81 @@ try {
   );
   const innerFrame = reportFrame.childFrames()[0];
   assert.equal(await innerFrame?.evaluate(() => document.body.innerText.trim()), "Inner text");
+
+  const failure = async (value: ClientBrowserCommand): Promise<string> => {
+    const answer = await worker.evaluate<unknown>(`globalThis.run(${JSON.stringify(value)}).then(
+      () => "no failure",
+      (error) => String(error?.message ?? error),
+    )`);
+    assert.ok(isString(answer));
+    return answer;
+  };
+  const centre = async (frame: Frame, selector: string) => {
+    const box = await frame.locator(selector).boundingBox();
+    assert.ok(box, `${selector} has a place on the page.`);
+    return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+  };
+  const points: Record<string, string> = {};
+  report.points = points;
+  const before = (await asks()).length;
+  const reply = `Point reply ${run}`;
+  const replyPoint = await centre(reportFrame, "textarea");
+  points.reply = await command({ kind: "type", tabId, target: replyPoint, text: reply, submit: false });
+  assert.match(
+    points.reply,
+    /^Typed \d+ characters into textarea "Support reply"\.$/u,
+    "The reply names the real field.",
+  );
+  assert.equal(
+    await reportFrame.evaluate(() => document.querySelector("textarea")?.value),
+    reply,
+    "Typing at a point reached the text box in the cross-origin frame.",
+  );
+  const innerPoint = await centre(reportFrame, "iframe");
+  points.inner = await command({ kind: "type", tabId, target: innerPoint, text: "Nested point", submit: false });
+  assert.equal(
+    await innerFrame?.evaluate(() => document.body.innerText.trim()),
+    "Nested point",
+    "Typing at a point reached the srcdoc editor inside the cross-origin frame.",
+  );
+  points.click = await command({ kind: "click", tabId, target: await centre(reportFrame, "button") });
+  assert.equal(points.click, 'Clicked button "Export".', "A click at a point names the button in the frame.");
+  points.locked = await failure({
+    kind: "type",
+    tabId,
+    target: await centre(reportFrame, "input[aria-label='Locked code']"),
+    text: "1234",
+    submit: false,
+  });
+  assert.match(points.locked, /The text did not reach input "Locked code"/u, "A field that drops the text fails.");
+  points.plain = await failure({
+    kind: "type",
+    tabId,
+    target: await centre(reportFrame, "td:first-child"),
+    text: "x",
+    submit: false,
+  });
+  assert.match(points.plain, /does not take text/u, "Typing at plain frame text types nothing and fails.");
+  await worker.evaluate(`globalThis.deny = ${JSON.stringify(framedOrigin)}`);
+  points.denied = await failure({ kind: "type", tabId, target: replyPoint, text: "Not allowed", submit: false });
+  await worker.evaluate("globalThis.deny = null");
+  assert.match(points.denied, /The person said no/u, "A refused frame approval stops the typing.");
+  assert.equal(
+    await reportFrame.evaluate(() => document.querySelector("textarea")?.value),
+    reply,
+    "A refused frame approval leaves the text box as it was.",
+  );
+  const pointAsks = (await asks()).slice(before);
+  assert.deepEqual(
+    pointAsks.filter((ask) => ask.kind !== "site"),
+    [],
+    "Typing or clicking at a point in a frame asks no payment or password approval.",
+  );
+  assert.ok(
+    pointAsks.some((ask) => ask.url.startsWith(framedOrigin) && ask.detail === `(${replyPoint.x}, ${replyPoint.y})`),
+    "Typing at a point in the cross-origin frame asks the site approval for the frame origin.",
+  );
+  report.asks = await asks();
   report.passed = true;
 } finally {
   writeFileSync(resolve(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
