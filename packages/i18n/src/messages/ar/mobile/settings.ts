@@ -123,6 +123,9 @@ export const messages = {
   "mobile.settings.dictation.serviceFooter":
     "اللغة التي تتحدث بها، في المحادثة الصوتية وعند الإملاء. مع الخيار التلقائي تكتشف خدمة الكلام اللغة بنفسها.",
   "mobile.settings.dictation.automatic": "تلقائي",
+  "mobile.settings.dictation.otherEngineInUse":
+    "{model} قيد الاستخدام للتعرّف على الكلام. وهو لا يستخدم لغة الإملاء. للإملاء بهذه اللغة، استخدم أداة التعرّف في الهاتف.",
+  "mobile.settings.dictation.usePhoneRecognizer": "استخدام أداة التعرّف في الهاتف",
   "mobile.settings.appearance.title": "المظهر",
   "mobile.settings.appearance.footer": "يتبع خيار النظام مظهر جهازك.",
   "mobile.settings.appearance.saveFailed": "تعذّر حفظ المظهر. أعد المحاولة.",

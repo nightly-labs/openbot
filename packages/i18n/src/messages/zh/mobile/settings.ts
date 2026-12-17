@@ -93,6 +93,9 @@ export const messages = {
     "在语音对话和听写中，你对手机语音识别说的语言。“自动”会使用你打字所用键盘的语言，其次是手机设置中第一个受支持的语言。",
   "mobile.settings.dictation.serviceFooter": "在语音对话和听写中你说的语言。选择“自动”时，语音服务会自己识别语言。",
   "mobile.settings.dictation.automatic": "自动识别",
+  "mobile.settings.dictation.otherEngineInUse":
+    "当前使用 {model} 进行语音识别。它不使用语音输入语言。要用这种语言进行语音输入，请使用手机语音识别。",
+  "mobile.settings.dictation.usePhoneRecognizer": "使用手机语音识别",
   "mobile.settings.appearance.title": "显示外观",
   "mobile.settings.appearance.footer": "“跟随系统”使用你设备的外观设置。",
   "mobile.settings.appearance.saveFailed": "无法保存外观设置。请重试。",

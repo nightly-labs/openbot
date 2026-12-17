@@ -115,6 +115,9 @@ export const messages = {
   "mobile.settings.dictation.serviceFooter":
     "Язык, на котором вы говорите, в голосовом разговоре и при диктовке. В режиме «Автоматически» сервис распознавания сам определяет язык.",
   "mobile.settings.dictation.automatic": "Авто",
+  "mobile.settings.dictation.otherEngineInUse":
+    "Для распознавания речи используется {model}. Эта модель не использует язык для диктовки. Чтобы диктовать на этом языке, используйте распознавание телефона.",
+  "mobile.settings.dictation.usePhoneRecognizer": "Использовать распознавание телефона",
   "mobile.settings.appearance.title": "Внешний вид",
   "mobile.settings.appearance.footer": "«Как в системе» повторяет оформление вашего устройства.",
   "mobile.settings.appearance.saveFailed": "Оформление сохранить не удалось. Попробуйте ещё раз.",

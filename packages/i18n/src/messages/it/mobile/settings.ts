@@ -98,6 +98,9 @@ export const messages = {
   "mobile.settings.dictation.serviceFooter":
     "La lingua che parli, in una conversazione vocale e durante la dettatura. Con «Automatica» il servizio vocale riconosce la lingua da solo.",
   "mobile.settings.dictation.automatic": "Rilevata automaticamente",
+  "mobile.settings.dictation.otherEngineInUse":
+    "{model} è in uso per il riconoscimento vocale. Non usa la lingua del dettato. Per dettare in questa lingua, usa il riconoscimento del telefono.",
+  "mobile.settings.dictation.usePhoneRecognizer": "Usa il riconoscimento del telefono",
   "mobile.settings.appearance.title": "Aspetto",
   "mobile.settings.appearance.footer": "«Sistema» segue l’aspetto del tuo dispositivo.",
   "mobile.settings.appearance.saveFailed": "Impossibile salvare l’aspetto. Riprova.",

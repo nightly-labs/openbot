@@ -95,6 +95,9 @@ export const messages = {
   "mobile.settings.dictation.serviceFooter":
     "音声会話や音声入力で話す言語です。「自動」では、音声サービスが言語を判別します。",
   "mobile.settings.dictation.automatic": "自動",
+  "mobile.settings.dictation.otherEngineInUse":
+    "音声認識には {model} を使用中です。このモデルは音声入力の言語を使いません。この言語で音声入力するには、端末の音声認識を使ってください。",
+  "mobile.settings.dictation.usePhoneRecognizer": "端末の音声認識を使う",
   "mobile.settings.appearance.title": "外観",
   "mobile.settings.appearance.footer": "「システム」はデバイスの外観に従います。",
   "mobile.settings.appearance.saveFailed": "外観を保存できませんでした。もう一度お試しください。",

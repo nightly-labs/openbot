@@ -189,6 +189,9 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.dictation.serviceFooter":
     "The language you speak, in a voice conversation and when you dictate. Automatic lets the speech service find the language.",
   "mobile.settings.dictation.automatic": "Automatic",
+  "mobile.settings.dictation.otherEngineInUse":
+    "{model} is in use for speech recognition. It does not use the Dictation language. To dictate in this language, use the Phone recognizer.",
+  "mobile.settings.dictation.usePhoneRecognizer": "Use Phone recognizer",
   "mobile.settings.appearance.title": "Appearance",
   "mobile.settings.appearance.footer": "System follows your device’s appearance.",
   "mobile.settings.appearance.saveFailed": "Could not save appearance. Try again.",

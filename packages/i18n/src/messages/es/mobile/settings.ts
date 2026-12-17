@@ -104,6 +104,9 @@ export const messages = {
   "mobile.settings.dictation.serviceFooter":
     "El idioma que hablas, en una conversación de voz y al dictar. Con «Automático», el servicio de voz detecta el idioma.",
   "mobile.settings.dictation.automatic": "Automático",
+  "mobile.settings.dictation.otherEngineInUse":
+    "{model} está en uso para el reconocimiento de voz. No usa el idioma del dictado. Para dictar en este idioma, usa el reconocimiento del teléfono.",
+  "mobile.settings.dictation.usePhoneRecognizer": "Usar reconocimiento del teléfono",
   "mobile.settings.appearance.title": "Apariencia",
   "mobile.settings.appearance.footer": "«Sistema» sigue la apariencia de tu dispositivo.",
   "mobile.settings.appearance.saveFailed": "No se pudo guardar la apariencia. Vuelve a intentarlo.",

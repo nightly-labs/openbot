@@ -101,6 +101,9 @@ export const messages = {
   "mobile.settings.dictation.serviceFooter":
     "De taal die je spreekt, in een spraakgesprek en bij het dicteren. Bij Automatisch herkent de spraakdienst de taal zelf.",
   "mobile.settings.dictation.automatic": "Automatisch",
+  "mobile.settings.dictation.otherEngineInUse":
+    "{model} wordt gebruikt voor spraakherkenning. Het gebruikt de dicteertaal niet. Gebruik Phone recognizer om in deze taal te dicteren.",
+  "mobile.settings.dictation.usePhoneRecognizer": "Phone recognizer gebruiken",
   "mobile.settings.appearance.title": "Weergave",
   "mobile.settings.appearance.footer": "Systeem volgt de weergave van je apparaat.",
   "mobile.settings.appearance.saveFailed": "Kan de weergave niet opslaan. Probeer het opnieuw.",
