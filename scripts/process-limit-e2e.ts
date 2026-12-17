@@ -42,48 +42,62 @@ function fakeHost(own: string, groups: Record<string, CgroupFiles>) {
 
 function fakeCases() {
   const results: Record<string, number | null> = {};
+  let hits: number | null = null;
   const container = fakeHost("/", { "": { max: "384", current: 40, hits: 5 } });
-  container.limit.markStart();
-  results.staleHits = container.limit.reachedLimit();
+  hits = container.limit.limitHits();
+  results.staleHits = container.limit.reachedLimit(hits);
   container.set("", { max: "384", current: 40, hits: 6 });
-  results.freshHit = container.limit.reachedLimit();
-  container.limit.markStart();
+  results.freshHit = container.limit.reachedLimit(hits);
+  hits = container.limit.limitHits();
   container.set("", { max: "384", current: 380, hits: 6 });
-  results.nearLimit = container.limit.reachedLimit();
+  results.nearLimit = container.limit.reachedLimit(hits);
+  container.set("", { max: "384", current: 40, hits: 6 });
+  const firstTabHits = container.limit.limitHits();
+  container.set("", { max: "384", current: 40, hits: 7 });
+  const secondTabHits = container.limit.limitHits();
+  results.hitBeforeOtherTabStart = container.limit.reachedLimit(firstTabHits);
+  results.otherTabAfterHit = container.limit.reachedLimit(secondTabHits);
   container.remove();
+
+  const small = fakeHost("/", { "": { max: "8", current: 1, hits: 0 } });
+  results.smallLimitFarFromLimit = small.limit.reachedLimit(small.limit.limitHits());
+  small.remove();
 
   const service = fakeHost("/system.slice/openbot.service/main", {
     "system.slice": { max: "max", current: 300, hits: 0 },
     "system.slice/openbot.service": { max: "512", current: 100, hits: 0 },
     "system.slice/openbot.service/main": { max: "max", current: 90, hits: 0 },
   });
-  service.limit.markStart();
+  hits = service.limit.limitHits();
   service.set("system.slice/openbot.service/main", { max: "max", current: 90, hits: 1 });
-  results.hitInChildCgroup = service.limit.reachedLimit();
-  service.limit.markStart();
+  results.hitInChildCgroup = service.limit.reachedLimit(hits);
+  hits = service.limit.limitHits();
   service.set("system.slice", { max: "max", current: 300, hits: 4 });
-  results.hitAboveLimitingCgroup = service.limit.reachedLimit();
+  results.hitAboveLimitingCgroup = service.limit.reachedLimit(hits);
   service.remove();
 
   const nested = fakeHost("/a/b", { a: { max: "384", current: 10, hits: 0 }, "a/b": { max: "8192", current: 10 } });
-  nested.limit.markStart();
+  hits = nested.limit.limitHits();
   nested.set("a", { max: "384", current: 10, hits: 1 });
-  results.smallestLimit = nested.limit.reachedLimit();
+  results.smallestLimit = nested.limit.reachedLimit(hits);
   nested.remove();
 
   const unlimited = fakeHost("/user.slice", { "user.slice": { max: "max", current: 10, hits: 0 } });
-  unlimited.limit.markStart();
+  hits = unlimited.limit.limitHits();
   unlimited.set("user.slice", { max: "max", current: 10, hits: 3 });
-  results.noLimit = unlimited.limit.reachedLimit();
+  results.noLimit = unlimited.limit.reachedLimit(hits);
   unlimited.remove();
 
   const missing = new CgroupProcessLimit({ cgroupFs: join(tmpdir(), `${NAME}-missing`), ownCgroupFile: "/missing" });
-  missing.markStart();
-  results.noCgroupFiles = missing.reachedLimit();
+  hits = missing.limitHits();
+  results.noCgroupFiles = missing.reachedLimit(hits);
 
   assert.equal(results.staleHits, null, "Old limit hits do not name the limit.");
   assert.equal(results.freshHit, 384, "A new limit hit names the limit.");
   assert.equal(results.nearLimit, 384, "A process count at the limit names the limit.");
+  assert.equal(results.hitBeforeOtherTabStart, 384, "A hit after a tab start names the limit for that tab.");
+  assert.equal(results.otherTabAfterHit, null, "A tab that started after the hit does not name the limit.");
+  assert.equal(results.smallLimitFarFromLimit, null, "A small limit far from its count names no limit.");
   assert.equal(results.hitInChildCgroup, 512, "A hit that the child cgroup records names the limit of its parent.");
   assert.equal(results.hitAboveLimitingCgroup, null, "A hit above the limiting cgroup does not name the limit.");
   assert.equal(results.smallestLimit, 384, "The smallest limit of the cgroup and its parents applies.");
@@ -132,12 +146,13 @@ async function realCgroupCase() {
     assert.ok(scope, "The test scope started.");
     writeFileSync(ownFile, `0::${scope}\n`);
     const limit = new CgroupProcessLimit({ ownCgroupFile: ownFile });
-    limit.markStart();
-    const before = limit.reachedLimit();
+    let hits: number | null = null;
+    hits = limit.limitHits();
+    const before = limit.reachedLimit(hits);
     let reached: number | null = null;
     while (reached === null && Date.now() < deadline) {
       await delay(100);
-      reached = limit.reachedLimit();
+      reached = limit.reachedLimit(hits);
     }
     const events = readFileSync(`/sys/fs/cgroup${scope}/pids.events`, "utf8").trim();
     assert.equal(before, null, "The limit is not named before the scope reaches it.");

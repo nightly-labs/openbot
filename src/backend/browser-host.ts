@@ -1441,7 +1441,7 @@ export class BrowserHost {
               url: normalizedUrl,
               reason: String(error),
             });
-            const limit = this.#processLimit?.reachedLimit() ?? this.#launchProcessLimit;
+            const limit = tab.crashProcessLimit ?? null;
             return yield* browserFailure(new Error(limit === null ? openFailed : processLimitText(limit, openFailed)));
           }),
         ),
@@ -2984,7 +2984,7 @@ export class BrowserHost {
           "ready",
         );
         this.#controls.updateTab(params, tab.id);
-        if ((this.#tabs.get(tab.id)?.crashes ?? 0) > 0) return yield* this.#crashedOpenFailure(tab.id, args.url);
+        if (this.#crashedAtLimit(tab.id)) return yield* this.#crashedOpenFailure(tab.id, args.url);
         return yield* Effect.raceFirst(
           Effect.gen({ self: this }, function* () {
             yield* this.#enqueue(tab.id, (current) =>
@@ -3011,7 +3011,11 @@ export class BrowserHost {
               snapshotError: redactText(error instanceof Error ? error.message : String(error)),
             });
           }),
-          this.#rendererGone(tab.id).pipe(Effect.andThen(() => this.#crashedOpenFailure(tab.id, args.url))),
+          this.#rendererGone(tab.id).pipe(
+            Effect.andThen(() =>
+              this.#crashedAtLimit(tab.id) ? this.#crashedOpenFailure(tab.id, args.url) : Effect.never,
+            ),
+          ),
         );
       }),
     list_tabs: (_call, params) => browserSync(() => textResult(this.#toolTabs(params))),
@@ -4180,7 +4184,7 @@ export class BrowserHost {
     tabSession?: BrowserTabSession,
   ): BrowserHostTab {
     if (this.#destroying) throw new Error("BrowserHost is shutting down.");
-    this.#processLimit?.markStart();
+    const processLimitHits = this.#processLimit?.limitHits() ?? null;
     const view = this.#createView(
       popupOptions,
       this.#tabSession({
@@ -4197,6 +4201,7 @@ export class BrowserHost {
       view,
       contents: view.webContents,
       popup: popupOptions !== undefined,
+      processLimitHits,
       ...(privateSession ? { privateSession } : {}),
       ...(tabSession ? { tabSession } : {}),
       requestedUrl,
@@ -4665,7 +4670,7 @@ export class BrowserHost {
       if (tab.endingSilentPage) return;
       tab.crashes = (tab.crashes ?? 0) + 1;
       const launchFailed = details.reason === "launch-failed";
-      const reachedLimit = this.#processLimit?.reachedLimit() ?? null;
+      const reachedLimit = this.#processLimit?.reachedLimit(tab.processLimitHits ?? null) ?? null;
       if (launchFailed && reachedLimit !== null) this.#launchProcessLimit = reachedLimit;
       tab.crashProcessLimit = reachedLimit ?? (launchFailed ? this.#launchProcessLimit : null);
       if (tab.secret) return;
@@ -4701,7 +4706,7 @@ export class BrowserHost {
     };
     contents.on("did-start-navigation", (details) => {
       if (!details.isMainFrame || details.isSameDocument) return;
-      this.#processLimit?.markStart();
+      tab.processLimitHits = this.#processLimit?.limitHits() ?? null;
       focusPageAtCommit = tab.focusOnCommit === true;
       focusedBeforeCommit = focusPageAtCommit ? null : this.#focusedContentsOutsideTabs();
       tab.focusOnCommit = false;
@@ -5184,9 +5189,13 @@ export class BrowserHost {
     return limit === null ? text : processLimitText(limit, text);
   }
 
+  #crashedAtLimit(tabId: string): boolean {
+    return (this.#tabs.get(tabId)?.crashProcessLimit ?? null) !== null;
+  }
+
   #crashedOpenFailure(tabId: string, url: string): Effect.Effect<never, BrowserOperationError> {
     return Effect.gen({ self: this }, function* () {
-      const limit = this.#tabs.get(tabId)?.crashProcessLimit ?? this.#processLimit?.reachedLimit() ?? null;
+      const limit = this.#tabs.get(tabId)?.crashProcessLimit ?? null;
       yield* this.close(tabId).pipe(Effect.ignore);
       const openFailed = sourceText("error.backend.browserOpenFailed", { url, reason: BROWSER_PAGE_CRASH_KEPT });
       return yield* browserFailure(new Error(limit === null ? openFailed : processLimitText(limit, openFailed)));

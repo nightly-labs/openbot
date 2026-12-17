@@ -19,6 +19,6 @@ export function lowMemoryStopText(memory: HostMemory | null, provider: string): 
 }
 
 export interface HostProcessLimit {
-  markStart(): void;
-  reachedLimit(): number | null;
+  limitHits(): number | null;
+  reachedLimit(hitsAtStart: number | null): number | null;
 }

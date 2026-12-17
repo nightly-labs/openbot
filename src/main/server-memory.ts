@@ -27,7 +27,7 @@ const AGENT_CGROUP = "/agents";
 const SHORTAGE_WINDOW_MS = 60_000;
 const OOM_KILLS = /^oom_kill (\d+)$/mu;
 const HOST_VM_STAT = "/proc/vmstat";
-const PROCESS_LIMIT_MARGIN = 8;
+const PROCESS_LIMIT_MARGIN = 0.02;
 
 export interface ServerMemoryOptions {
   hostedPlan: boolean;
@@ -243,22 +243,21 @@ interface ProcessLimitReading {
 export class CgroupProcessLimit implements HostProcessLimit {
   readonly #cgroupFs: string;
   readonly #ownCgroupFile: string;
-  #hitsAtStart: number | null = null;
-
   constructor(options: { cgroupFs?: string; ownCgroupFile?: string } = {}) {
     this.#cgroupFs = options.cgroupFs ?? "/sys/fs/cgroup";
     this.#ownCgroupFile = options.ownCgroupFile ?? "/proc/self/cgroup";
   }
 
-  markStart(): void {
-    this.#hitsAtStart = this.#read()?.hits ?? null;
+  limitHits(): number | null {
+    return this.#read()?.hits ?? null;
   }
 
-  reachedLimit(): number | null {
+  reachedLimit(hitsAtStart: number | null): number | null {
     const reading = this.#read();
     if (!reading) return null;
-    const freshHit = this.#hitsAtStart !== null && reading.hits > this.#hitsAtStart;
-    return freshHit || reading.current >= reading.limit - PROCESS_LIMIT_MARGIN ? reading.limit : null;
+    const freshHit = hitsAtStart !== null && reading.hits > hitsAtStart;
+    const nearLimit = reading.current >= reading.limit - Math.ceil(reading.limit * PROCESS_LIMIT_MARGIN);
+    return freshHit || nearLimit ? reading.limit : null;
   }
 
   #read(): ProcessLimitReading | null {
