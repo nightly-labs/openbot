@@ -14,8 +14,16 @@ import { useAgents } from "./agents-context";
 export function createAgentActivity() {
   const { agentList, mutedAgentIds } = useAgents();
   const { activeServerSupportsCapability } = useServers();
-  const { activeTurns, subagentTurns, queues, failedTurns, usageLimits, pendingPrompts, pendingApprovals, approvals } =
-    useTurns();
+  const {
+    activeTurns,
+    subagentTurns,
+    agentWideQueues,
+    failedTurns,
+    usageLimits,
+    pendingPrompts,
+    pendingApprovals,
+    approvals,
+  } = useTurns();
   const { unreadReplies, recentReplies } = useConversation();
   const agentTasks = useAgentTasks();
   const waits = createMemo(() => threadWaitsOf(pendingPrompts(), approvals()));
@@ -38,7 +46,7 @@ export function createAgentActivity() {
       computeSidebarAgentStates({
         agentIds: agentList().map((agent) => agent.id),
         activeTurns: workingTurns(),
-        queues: queues(),
+        queues: agentWideQueues(),
         unreadReplies: unreadReplies(),
         unreadThreadReplies: agentTasks.unreadTotals(),
         recentReplies: recentReplies(),
@@ -63,7 +71,7 @@ export function createAgentActivity() {
       computeAgentAvatarMoods({
         agentIds: agentList().map((agent) => agent.id),
         activeTurns: workingTurns(),
-        queues: queues(),
+        queues: agentWideQueues(),
         failedTurns: failedTurns(),
         pendingPrompts: attentionByAgent(pendingPrompts(), agentList()),
         pendingApprovals: pendingApprovals(),

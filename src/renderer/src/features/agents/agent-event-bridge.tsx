@@ -5,6 +5,7 @@ import {
   type AttachmentSummary,
   type ConversationMessage,
   LOCAL_SERVER_ID,
+  type QueueSnapshot,
 } from "@openbot/contracts/ipc";
 import {
   AGENTS_SYNC_COLLECTION,
@@ -18,13 +19,16 @@ import {
 import { parseSyncName } from "@openbot/contracts/team-protocol/sync-v1";
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
 import { agentNotificationLevel } from "@openbot/team-client/agent-notifications";
-import { reconcileQueuesWithRuntimeWork } from "@openbot/team-client/dynamic-island-coordinator";
+import {
+  reconcileQueuesWithRuntimeWork,
+  runtimeWorkOutsideMainQueues,
+} from "@openbot/team-client/dynamic-island-coordinator";
 import { approvalIsCut } from "@openbot/team-client/runtime-attention";
 import { classifyFailure, type NotificationMetadata } from "@openbot/telemetry";
 import { toast } from "@openbot/ui";
 import { currentText } from "@openbot/ui/text";
 import { classifyUserError } from "@openbot/user-errors";
-import { flush, onSettled } from "solid-js";
+import { flush, onSettled, untrack } from "solid-js";
 import { agentBackdropPages, showNewAgentBackdrop } from "../../agent-backdrops";
 import { withoutAgent } from "../../app-message-projection";
 import { playCompletionSoundForAgentEvent, prepareCompletionSound } from "../../completion-sound";
@@ -150,7 +154,9 @@ export function AgentEventBridge() {
     setWaitedUsageLimits,
     setContextStates,
     setThreadContextStates,
+    queues,
     setQueues,
+    setRuntimeWorkOutsideMain,
     setPendingPrompts,
     setPresentedPromptResolutions,
     submittedPromptRequests,
@@ -384,12 +390,14 @@ export function AgentEventBridge() {
           if (!errors?.some((error) => error.status === steerStatus)) return current;
           return { ...current, [key]: errors.filter((error) => error.status !== steerStatus) };
         });
-        setQueues((current) => {
+        const withoutCompletedTurn = (current: Record<string, QueueSnapshot>) => {
           const snapshot = current[event.agentId];
           if (!snapshot) return current;
           const next = queueAfterTurnCompleted(snapshot, event.turnId);
           return next === snapshot ? current : { ...current, [event.agentId]: next };
-        });
+        };
+        setQueues(withoutCompletedTurn);
+        setRuntimeWorkOutsideMain(withoutCompletedTurn);
         setPendingPrompts((current) => {
           const key = attentionKey(event.agentId, event.threadId);
           const pending = current[key];
@@ -668,6 +676,10 @@ export function AgentEventBridge() {
           (snapshot.backgroundWork ?? []).map((work) => [backgroundWorkKey(work.agentId, work.taskId), work.since]),
         ),
       ),
+    );
+    const mainQueues = untrack(queues);
+    setRuntimeWorkOutsideMain((current) =>
+      keepEqualRecord(current, runtimeWorkOutsideMainQueues(mainQueues, snapshot.work, runtimeTurns)),
     );
     setQueues((current) =>
       keepEqualRecord(current, reconcileQueuesWithRuntimeWork(current, snapshot.work, runtimeTurns)),
