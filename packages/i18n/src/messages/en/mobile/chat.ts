@@ -642,6 +642,7 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.queue.cancelUpload": "Cancel queued upload",
   "mobile.chat.queue.waitingTitle": "Waiting for the agent",
   "mobile.chat.queue.repliesTitle": "Waiting for replies",
+  "mobile.chat.queue.repliesEnded": "Requests ended",
   "mobile.chat.queue.providerRestart": "Waiting for {provider} to restart",
   "mobile.chat.queue.signIn": "Waiting for {provider} sign-in",
   "mobile.chat.queue.usageLimit": "Usage limit reached",

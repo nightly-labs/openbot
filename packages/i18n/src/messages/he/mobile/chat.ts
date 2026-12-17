@@ -651,6 +651,7 @@ export const messages = {
   "mobile.chat.queue.cancelUpload": "ביטול ההעלאה בתור",
   "mobile.chat.queue.waitingTitle": "ממתין לסוכן",
   "mobile.chat.queue.repliesTitle": "ממתין לתשובות",
+  "mobile.chat.queue.repliesEnded": "הבקשות הסתיימו",
   "mobile.chat.queue.providerRestart": "ממתין להפעלה מחדש של {provider}",
   "mobile.chat.queue.signIn": "ממתין להתחברות ל-{provider}",
   "mobile.chat.queue.usageLimit": "הגעת למגבלת השימוש",

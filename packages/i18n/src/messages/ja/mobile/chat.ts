@@ -646,6 +646,7 @@ export const messages = {
   "mobile.chat.queue.cancelUpload": "キューのアップロードをキャンセル",
   "mobile.chat.queue.waitingTitle": "エージェントを待っています",
   "mobile.chat.queue.repliesTitle": "返信を待っています",
+  "mobile.chat.queue.repliesEnded": "依頼が終了しました",
   "mobile.chat.queue.providerRestart": "{provider} の再起動を待っています",
   "mobile.chat.queue.signIn": "{provider} へのサインインを待っています",
   "mobile.chat.queue.usageLimit": "使用量の上限に達しました",

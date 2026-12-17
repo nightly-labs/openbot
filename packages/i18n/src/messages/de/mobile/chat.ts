@@ -666,6 +666,7 @@ export const messages = {
   "mobile.chat.queue.cancelUpload": "Hochladen aus der Warteschlange abbrechen",
   "mobile.chat.queue.waitingTitle": "Warten auf den Agenten",
   "mobile.chat.queue.repliesTitle": "Warten auf Antworten",
+  "mobile.chat.queue.repliesEnded": "Anfragen beendet",
   "mobile.chat.queue.providerRestart": "Wartet auf den Neustart von {provider}",
   "mobile.chat.queue.signIn": "Wartet auf die Anmeldung bei {provider}",
   "mobile.chat.queue.usageLimit": "Nutzungslimit erreicht",

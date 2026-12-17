@@ -637,6 +637,7 @@ export const messages = {
   "mobile.chat.queue.cancelUpload": "대기 중인 업로드 취소",
   "mobile.chat.queue.waitingTitle": "에이전트를 기다리는 중",
   "mobile.chat.queue.repliesTitle": "답변 대기 중",
+  "mobile.chat.queue.repliesEnded": "요청이 끝났습니다",
   "mobile.chat.queue.providerRestart": "{provider} 재시작을 기다리는 중",
   "mobile.chat.queue.signIn": "{provider} 로그인을 기다리는 중",
   "mobile.chat.queue.usageLimit": "사용 한도에 도달했어요",
