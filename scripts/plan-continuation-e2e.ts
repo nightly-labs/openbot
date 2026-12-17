@@ -1578,6 +1578,48 @@ try {
     return { turns: 1 };
   });
 
+  await check("a later message in the chat of an open wait does not continue until the wait closes", async () => {
+    const agent = await createAgent("Progress");
+    const routine = current.service.createRoutine(
+      {
+        agentId: agent.id,
+        name: "Build event",
+        instruction: "Report the build.",
+        active: false,
+        timezone: "UTC",
+        schedule: { kind: "custom", expression: "0 * * * *" },
+      },
+      { recordConversationEvent: false },
+    );
+    const opened = await send(
+      agent.id,
+      `Ship it when the build ends. ${plan({
+        steps: [],
+        calls: [{ tool: "await_event", arguments: { note: "Wait for the build.", routineId: routine.id } }],
+        answer: "I wait for the build.",
+      })}`,
+    );
+    assert.equal(await settled(opened), "completed");
+    const [wait] = current.service.listWaits(agent.id).waits;
+    assert.ok(wait, "The wait is open.");
+    const progress = (label: string) =>
+      `Build progress: ${label}. ${plan(
+        { steps: [], commands: [`gh run view ${label}`], answer: `Now I will check the ${label} milestone.` },
+        { steps: [], commands: [`gh run view ${label} again`], answer: "The build is done." },
+      )}`;
+    const mark = loggedTurns().length;
+    assert.equal(await settled(await send(agent.id, progress("half"))), "completed");
+    assert.equal(turnsSince(mark).length, 1, "No continuation turn runs while the wait is open.");
+    assert.equal(continuationLines(agent.id).length, 0, "No continuation status line shows.");
+    current.service.cancelWait(agent.id, wait.id);
+    const closedMark = loggedTurns().length;
+    assert.equal(await settled(await send(agent.id, progress("final"))), "completed");
+    const after = turnsSince(closedMark);
+    assert.equal(after.length, 2, "After the wait closes, the same answer continues once.");
+    assert.equal(after[1]?.note, true);
+    return { whileOpen: 1, afterClose: after.length };
+  });
+
   await check("Stop during a continuation ends the chain, and the next message works", async () => {
     const agent = await createAgent("Stopped");
     const mark = loggedTurns().length;
