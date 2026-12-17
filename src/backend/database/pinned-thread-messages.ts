@@ -28,7 +28,7 @@ export function pinnedThreadMessages(
         `SELECT pins.thread_id, pins.pinned_at, pins.pinned_by_kind, pins.pinned_by_id, pins.pinned_by_name,
            messages.message_json
          FROM projection_pinned_thread_messages AS pins
-         JOIN projection_thread_messages AS messages
+         CROSS JOIN projection_thread_messages AS messages
            ON messages.thread_id = pins.thread_id AND messages.message_id = pins.message_id
          WHERE pins.thread_id IN (SELECT value FROM json_each(?))
          ORDER BY pins.pinned_at DESC, pins.rowid DESC
