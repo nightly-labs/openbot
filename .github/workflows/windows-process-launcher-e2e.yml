@@ -75,6 +75,16 @@ jobs:
         shell: bash
         run: bun scripts/windows-launcher-codex-start-e2e.ts
 
+      - name: Run the ACP sign-in E2E
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: bun scripts/acp-sign-in-errors-e2e.ts
+
+      - name: Run the Windows Gemini sign-in page E2E
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: bun scripts/windows-gemini-sign-in-page-e2e.ts
+
       - name: Upload report
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
