@@ -3,6 +3,8 @@ import { type Dispatcher, EnvHttpProxyAgent, errors, Pool, fetch as proxiedFetch
 
 const KEY_CHECK_TIMEOUT_MS = 15_000;
 const ANTHROPIC_API_URL = "https://api.anthropic.com";
+const ANTHROPIC_OAUTH_BETA = "oauth-2025-04-20";
+const CLAUDE_SUBSCRIPTION_TOKEN_PREFIX = "sk-ant-oat";
 const GEMINI_API_URL = "https://generativelanguage.googleapis.com";
 
 class ProviderKeyCheckFailed extends Schema.TaggedError<ProviderKeyCheckFailed>()("ProviderKeyCheckFailed", {
@@ -101,10 +103,24 @@ function baseUrl(variables: ProviderVariables, variable: string, fallback: strin
   return (variables[variable]?.trim() || process.env[variable]?.trim() || fallback).replace(/\/+$/u, "");
 }
 
+export function isClaudeSubscriptionToken(key: string): boolean {
+  return key.trim().startsWith(CLAUDE_SUBSCRIPTION_TOKEN_PREFIX);
+}
+
+function anthropicKeyHeaders(key: string): Readonly<Record<string, string>> {
+  return isClaudeSubscriptionToken(key)
+    ? {
+        authorization: `Bearer ${key.trim()}`,
+        "anthropic-beta": ANTHROPIC_OAUTH_BETA,
+        "anthropic-version": "2023-06-01",
+      }
+    : { "x-api-key": key, "anthropic-version": "2023-06-01" };
+}
+
 export function checkAnthropicApiKey(key: string, variables: ProviderVariables) {
   return checkKey(
     `${baseUrl(variables, "ANTHROPIC_BASE_URL", ANTHROPIC_API_URL)}/v1/models?limit=1`,
-    { "x-api-key": key, "anthropic-version": "2023-06-01" },
+    anthropicKeyHeaders(key),
     new Set([401, 403]),
     variables,
   );

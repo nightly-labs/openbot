@@ -182,7 +182,7 @@ export class ProviderAccounts {
     return {
       [support.homeVariable]: this.#store.home(account),
       ...(key ? { ANTHROPIC_API_KEY: key } : {}),
-      ...(ownKey && support.keyAccount ? { [support.keyAccount.variable]: ownKey } : {}),
+      ...(ownKey && support.keyAccount ? { [keyVariable(support.keyAccount, ownKey)]: ownKey } : {}),
     };
   }
 
@@ -1008,7 +1008,8 @@ export class ProviderAccounts {
             );
           }
           const keySignIn = homeSupport(provider)?.keySignIn;
-          const usesApiKey = ownKey !== null || signedIn.type === keySignIn?.accountType;
+          const usesApiKey =
+            (ownKey !== null && !isPlanToken(provider, ownKey)) || signedIn.type === keySignIn?.accountType;
           if (afterSignIn && usesApiKey && keySignIn && !(yield* keySignIn.checkKey(client)))
             return yield* new ProviderAccountFailed({
               cause: new ProviderSignInError({
@@ -1160,7 +1161,8 @@ export class ProviderAccounts {
   }
 
   #usesKeyLogin(account: StoredProviderAccount): boolean {
-    if (this.#ownKey(account)) return true;
+    const ownKey = this.#ownKey(account);
+    if (ownKey) return !isPlanToken(account.provider, ownKey);
     const state = this.#states.get(account.id);
     if (state?.usesApiKey) return true;
     if (state?.state === "connected" || state?.state === "connecting") return false;
@@ -1351,6 +1353,14 @@ function isKeyAccount(account: StoredProviderAccount): boolean {
     (account.provider === "claude" && account.id === CLAUDE_API_KEY_ACCOUNT_ID) ||
     isKeyAccountSupport(ProviderAccounts.support(account.provider))
   );
+}
+
+function keyVariable(keyAccount: NonNullable<ProviderHomeAccountSupport["keyAccount"]>, key: string): string {
+  return keyAccount.planToken?.matches(key) ? keyAccount.planToken.variable : keyAccount.variable;
+}
+
+function isPlanToken(provider: AgentProviderId, key: string): boolean {
+  return homeSupport(provider)?.keyAccount?.planToken?.matches(key) ?? false;
 }
 
 function homeSupport(provider: AgentProviderId): ProviderHomeAccountSupport | undefined {
