@@ -109,7 +109,9 @@ import { isPublicAddress } from "./network-address";
 import {
   openCodeAgentDefaultsEnv,
   openCodeUserConfigHasMediaSetup,
+  openCodeUserConfigProviderKeys,
   openCodeUserExperimental,
+  withoutOpenCodeConfigKeys,
 } from "./opencode-agent-defaults";
 import {
   CUSTOM_ENDPOINT_SILENCE_MS,
@@ -130,7 +132,7 @@ import {
   hasOpenCodeProviderKey,
   readOpenCodeGoUsage,
   readOpenCodeMediaProviders,
-  readOpenCodeRefusalStatus,
+  readOpenCodeRefusal,
   readOpenCodeStoredKey,
 } from "./opencode-usage";
 import { openCodeWindowsShellEnv } from "./opencode-windows-shell";
@@ -1099,10 +1101,19 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         },
         savedKey: (modelId) =>
           Boolean(context.apiKey("opencode")) && (modelId?.toLowerCase().startsWith("opencode-go/") ?? false),
-        providerKeyStored: (provider) =>
-          Effect.runSync(hasOpenCodeProviderKey(provider, { ...process.env, ...context.agentEnvironment?.() })),
-        providerRefusalStatus: (sessionId) =>
-          Effect.runSync(readOpenCodeRefusalStatus(sessionId, { ...process.env, ...context.agentEnvironment?.() })),
+        providerKeyStored: (provider, cwd) => {
+          const env = { ...process.env, ...context.agentEnvironment?.() };
+          return (
+            Effect.runSync(hasOpenCodeProviderKey(provider, env)) ||
+            openCodeUserConfigProviderKeys(env, cwd).has(provider)
+          );
+        },
+        providerRefusal: (sessionId, cwd) => {
+          const env = { ...process.env, ...context.agentEnvironment?.() };
+          const refusal = Effect.runSync(readOpenCodeRefusal(sessionId, env));
+          if (!refusal?.reason) return refusal;
+          return { ...refusal, reason: withoutOpenCodeConfigKeys(refusal.reason, env, cwd) };
+        },
         savedKeyShadowed: () => {
           const ownKey = Effect.runSync(
             readOpenCodeStoredKey(OPENCODE_GO_PROVIDER, { ...process.env, ...context.agentEnvironment?.() }),

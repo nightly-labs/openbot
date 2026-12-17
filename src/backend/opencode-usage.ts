@@ -258,10 +258,21 @@ export const hasOpenCodeMediaSignIn = Effect.fn("OpenCode.hasMediaSignIn")(funct
 });
 
 const RefusedTurn = Schema.Struct({
-  error: Schema.Struct({ type: Schema.Literal("provider.auth"), status: Schema.Finite }),
+  error: Schema.Struct({
+    type: Schema.Literal("provider.auth"),
+    status: Schema.optionalKey(Schema.Finite),
+    message: Schema.optionalKey(Schema.String),
+  }),
 });
 
-export const readOpenCodeRefusalStatus = Effect.fn("OpenCode.readRefusalStatus")(function* (
+const UNREADABLE_REASON = "<none>";
+
+function shownReason(message: string | undefined): string | null {
+  const reason = message?.trim() ?? "";
+  return reason && reason.toLowerCase() !== UNREADABLE_REASON ? reason : null;
+}
+
+export const readOpenCodeRefusal = Effect.fn("OpenCode.readRefusal")(function* (
   sessionId: string,
   env: NodeJS.ProcessEnv,
 ) {
@@ -277,7 +288,9 @@ export const readOpenCodeRefusalStatus = Effect.fn("OpenCode.readRefusalStatus")
     catch: (cause) => new OpenCodeUsageFailed({ cause }),
   }).pipe(Effect.orElseSucceed(() => undefined));
   const refused = Schema.decodeUnknownOption(Schema.fromJsonString(RefusedTurn))(row?.data);
-  return Option.isSome(refused) ? refused.value.error.status : null;
+  if (Option.isNone(refused)) return null;
+  const { status, message } = refused.value.error;
+  return { status: status ?? null, reason: shownReason(message) };
 });
 
 interface AuthFileApiKey {

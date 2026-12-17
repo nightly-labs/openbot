@@ -7,6 +7,7 @@ import {
   type AcpConnectionFailure,
   type AcpCustomEndpoint,
   type AcpFlavor,
+  type AcpProviderRefusal,
   type AcpRetryCause,
   shownFailureDetail,
 } from "./acp-flavor";
@@ -154,8 +155,9 @@ function openCodeAuthRequired(
   endpoint: AcpCustomEndpoint | null,
   savedKey: boolean,
   providerKeyStored: (provider: string) => boolean,
-  refusalStatus: () => number | null,
+  refusal: () => AcpProviderRefusal | null,
   savedKeyShadowed: () => boolean,
+  redact: (text: string) => string,
 ): string | null {
   if (!(error instanceof RequestError)) return null;
   if (error.code !== -32000 && !isKeylessEndpointRefusal(error, endpoint)) return null;
@@ -169,7 +171,7 @@ function openCodeAuthRequired(
   if (model?.toLowerCase().startsWith("opencode/") && isFreeOpencodeModel(model, model))
     return sourceText("error.provider.opencodeFreeModelRefused");
   if (savedKey) {
-    if (refusalStatus() === 403) return sourceText("error.provider.opencodeGoRequestRefused");
+    if (refusal()?.status === 403) return sourceText("error.provider.opencodeGoRequestRefused");
     return sourceText(
       savedKeyShadowed() ? "error.provider.opencodeOwnGoKeyRefused" : "error.provider.opencodeKeyRefused",
     );
@@ -178,7 +180,13 @@ function openCodeAuthRequired(
   if (!provider) return sourceText("error.provider.opencodeAuthRequiredUnknown");
   if (provider.toLowerCase() === "opencode-go" || !providerKeyStored(provider))
     return sourceText("error.provider.opencodeAuthRequired", { provider });
-  if (refusalStatus() === 401) return sourceText("error.provider.opencodeProviderKeyRefused", { provider });
+  const refused = refusal();
+  const reason = redact(refused?.reason ?? "")
+    .replace(/\s+/gu, " ")
+    .trim();
+  if (reason)
+    return sourceText("error.provider.opencodeProviderRefusedReason", { provider, detail: shownFailureDetail(reason) });
+  if (refused?.status === 401) return sourceText("error.provider.opencodeProviderKeyRefused", { provider });
   return sourceText("error.provider.opencodeProviderRefused", { provider });
 }
 
@@ -353,7 +361,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
     savedKey,
     providerKeyStored,
     _label,
-    refusalStatus,
+    refusal,
     savedKeyShadowed,
   ) => {
     const authRequired = openCodeAuthRequired(
@@ -362,8 +370,9 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
       endpoint,
       savedKey,
       providerKeyStored,
-      refusalStatus,
+      refusal,
       savedKeyShadowed,
+      redact,
     );
     if (authRequired) return authRequired;
     if (/invalid api key|api key not valid|unauthori[sz]ed|token refresh failed|authentication failed/i.test(detail))
