@@ -2912,7 +2912,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       if (!found) throw new Error(sourceText("error.team.agentNotFound"));
       return found;
     });
-    return yield* this.#providers
+    const usage = yield* this.#providers
       .usage(
         agent
           ? {
@@ -2923,6 +2923,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           : undefined,
       )
       .pipe(Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "get usage", cause: failure.cause })));
+    return { limits: usage.limits };
   }).bind(this);
 
   getProviderAccountUsage() {

@@ -4757,23 +4757,46 @@ function claudeRateLimits(value: unknown, model: string | null): AccountRateLimi
     return { rateLimits: null, rateLimitsByLimitId: null };
   }
   const rateLimits = value.rate_limits;
+  const modelScoped = rateLimits.model_scoped;
+  rememberClaudeModelScopedNames(modelScoped);
   const primary = claudeUsageWindow(rateLimits.five_hour, 300);
   const secondary = claudeBlockingWindow([
     ...claudeWeeklyKeys(model).map((key) => claudeUsageWindow(rateLimits[key], CLAUDE_WEEK_MINS)),
-    ...claudeModelScopedWindows(rateLimits.model_scoped, model),
+    ...claudeModelScopedWindows(modelScoped, model),
   ]);
   if (!primary && !secondary) return { rateLimits: null, rateLimitsByLimitId: null };
   return {
     rateLimits: { limitId: "claude", primary, secondary },
     rateLimitsByLimitId: null,
+    ...(modelScoped === undefined && claudeHasOwnWeeklyLimit(model) ? { modelWindowUnknown: true } : {}),
   };
 }
 
 const CLAUDE_WEEK_MINS = 10_080;
 
+const CLAUDE_BUCKET_FILLER_WORDS = new Set(["only", "model", "models"]);
+
+const claudeModelScopedNames = new Set<string>();
+
 function claudeWeeklyKeys(model: string | null): string[] {
   const name = model?.toLowerCase() ?? "";
   return name.includes("sonnet") ? ["seven_day_sonnet", "seven_day"] : ["seven_day"];
+}
+
+function rememberClaudeModelScopedNames(value: unknown): void {
+  if (!Array.isArray(value)) return;
+  for (const bucket of value)
+    if (isDynamicRecord(bucket) && isString(bucket.display_name)) claudeModelScopedNames.add(bucket.display_name);
+}
+
+export function claudeHasOwnWeeklyLimit(model: string | null): boolean {
+  const modelWords = claudeNameWords(model ?? "");
+  return [...claudeModelScopedNames].some((name) => claudeBucketCoversModel(name, modelWords));
+}
+
+function claudeBucketCoversModel(displayName: string, modelWords: readonly string[]): boolean {
+  const bucketWords = claudeNameWords(displayName).filter((word) => !CLAUDE_BUCKET_FILLER_WORDS.has(word));
+  return bucketWords.some((word) => !/^\d+$/.test(word)) && bucketWords.every((word) => modelWords.includes(word));
 }
 
 function claudeModelScopedWindows(value: unknown, model: string | null): ClaudeUsageWindow[] {
@@ -4781,8 +4804,7 @@ function claudeModelScopedWindows(value: unknown, model: string | null): ClaudeU
   if (!Array.isArray(value) || modelWords.length === 0) return [];
   return value.flatMap((bucket) => {
     if (!isDynamicRecord(bucket) || !isString(bucket.display_name)) return [];
-    const bucketWords = claudeNameWords(bucket.display_name);
-    if (bucketWords.length === 0 || !bucketWords.every((word) => modelWords.includes(word))) return [];
+    if (!claudeBucketCoversModel(bucket.display_name, modelWords)) return [];
     const window = claudeUsageWindow(bucket, CLAUDE_WEEK_MINS);
     return window ? [window] : [];
   });
