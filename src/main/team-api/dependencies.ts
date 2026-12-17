@@ -319,7 +319,14 @@ export interface TeamApiConnectors {
 
 export type TeamApiSignInRelay = Pick<
   SignInRelayHost,
-  "startMcp" | "startProvider" | "startProviderAccount" | "startLink" | "status" | "complete" | "cancel"
+  | "startMcp"
+  | "startMcpReturn"
+  | "startProvider"
+  | "startProviderAccount"
+  | "startLink"
+  | "status"
+  | "complete"
+  | "cancel"
 >;
 
 export type TeamApiProviderHostSignIns = Pick<ProviderHostSignIns, "start" | "status" | "cancel">;

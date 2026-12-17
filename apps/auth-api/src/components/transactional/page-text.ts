@@ -84,6 +84,22 @@ export function messagingConnectText(t: AppTranslate, platform: WebMessagingInst
 
 export type MessagingConnectText = ReturnType<typeof messagingConnectText>;
 
+export function mcpSignInReturnText(t: AppTranslate) {
+  return {
+    title: t("sitePage.connect.title"),
+    sending: t("sitePage.mcpReturn.sending"),
+    sent: t("sitePage.mcpReturn.sent"),
+    pasteTitle: t("sitePage.mcpReturn.pasteTitle"),
+    pasteBody: t("sitePage.mcpReturn.pasteBody"),
+    copy: t("sitePage.mcpReturn.copy"),
+    copied: t("sitePage.mcpReturn.copied"),
+    failedTitle: t("sitePage.connect.failedTitle"),
+    invalid: t("error.mcp.redirectNotSignIn"),
+  };
+}
+
+export type McpSignInReturnText = ReturnType<typeof mcpSignInReturnText>;
+
 function openAppFallbackText(t: AppTranslate, body: string) {
   const downloadFor = (id: DownloadPlatform) =>
     t("sitePage.marketplace.downloadFor", { platform: DOWNLOAD_PLATFORMS[id].label });
