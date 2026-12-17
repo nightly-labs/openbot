@@ -42,9 +42,10 @@ export function browserDisplayUrl(url: string): string {
 export function browserUntitledPageHost(tab: Pick<BrowserTab, "title" | "url">): string | undefined {
   const host = browserPageHost(tab.url);
   if (!host) return undefined;
-  const title = browserDisplayUrl(tab.title.trim()).toLowerCase();
-  const titleIsAddress = !title || title === host || ["/", "?", "#"].some((mark) => title.startsWith(host + mark));
-  return titleIsAddress ? host : undefined;
+  const title = tab.title.trim();
+  if (!title) return host;
+  const titleHost = browserPageHost(/^https?:\/\//i.test(title) ? title : `http://${title}`);
+  return titleHost === host ? browserDisplayUrl(title).split(/[/?#]/)[0] : undefined;
 }
 
 function browserPageHost(url: string): string | undefined {
