@@ -168,6 +168,11 @@ export class AgentMemories {
     return this.#memories.listArchived(agentId);
   }
 
+  importArchived(input: CreateAgentMemoryInput): void {
+    this.#conversation.requireKnownAgent(input.agentId);
+    if (this.#memories.createArchived(input.agentId, input.text)) this.stateChanged(input.agentId);
+  }
+
   archive(input: AgentMemoryArchiveInput): void {
     this.#conversation.requireKnownAgent(input.agentId);
     if (!this.#memories.archive(input.agentId, input.memoryId)) throw new Error(sourceText("error.backend.memoryGone"));

@@ -166,6 +166,15 @@ export class AgentMemoryStore extends MemoryStore {
     ).map((row) => ({ ...memoryFromRow(row), agentId, archivedAt: requiredStringColumn(row, "archived_at") }));
   }
 
+  createArchived(agentId: string, text: string): MemoryEntry | null {
+    return this.withMemoryTransaction(() => {
+      if (this.findByNormalizedText(agentId, normalizeMemoryText(text.trim()))) return null;
+      const memory = super.save(agentId, { text, origin: "manual", sourceTurnId: null, uncapped: true });
+      this.#setArchived(agentId, memory.id, new Date().toISOString());
+      return memory;
+    });
+  }
+
   isArchived(agentId: string, memoryId: string): boolean {
     const row = databaseRow(
       cachedStatement(
@@ -250,11 +259,6 @@ export class AgentMemoryStore extends MemoryStore {
           `UPDATE projection_agent_memories SET archived_at = ?, last_event_sequence = ?
              WHERE agent_id = ? AND memory_id = ?`,
         ).run(archivedAt, sequences[0] ?? 0, agentId, memoryId);
-        cachedStatement(
-          db,
-          `UPDATE agent_memory_selections SET inclusion = 'searchable', user_controlled = 0, revision = revision + 1
-             WHERE memory_id = ? AND (inclusion <> 'searchable' OR user_controlled <> 0)`,
-        ).run(memoryId);
         return null;
       },
     );
@@ -281,6 +285,13 @@ export class AgentMemoryStore extends MemoryStore {
         return null;
       },
     );
+    if (this.selectionState(agentId).usedBytes > AGENT_MEMORY_CONTEXT_BUDGET_BYTES)
+      this.database.connection
+        .prepare(
+          `UPDATE agent_memory_selections SET inclusion = 'searchable', user_controlled = 0, revision = revision + 1
+           WHERE memory_id = ?`,
+        )
+        .run(memoryId);
   }
 
   override updateManual(agentId: string, memoryId: string, text: string): AgentMemory {

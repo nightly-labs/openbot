@@ -361,6 +361,35 @@ try {
     return { active: active(agentId), archived: archived(agentId) };
   });
 
+  await check("archive and restore keep the user's inclusion choice", async () => {
+    const memoryId = idOf(agentId, ALPHA);
+    const selection = service.getMemorySelection(agentId).selections.find((entry) => entry.memoryId === memoryId);
+    assert.ok(selection);
+    service.setMemoryInclusion({
+      agentId,
+      changes: [{ memoryId, inclusion: "essential", expectedRevision: selection.revision }],
+    });
+    service.archiveMemory({ agentId, memoryId });
+    assert.ok(
+      !service.getMemorySelection(agentId).selections.some((entry) => entry.memoryId === memoryId),
+      "An archived memory is not in the selection.",
+    );
+    service.restoreMemory({ agentId, memoryId });
+    const restored = service.getMemorySelection(agentId).selections.find((entry) => entry.memoryId === memoryId);
+    assert.equal(restored?.inclusion, "essential", "The memory is essential again.");
+    assert.equal(restored?.userControlled, true, "The user's choice stays.");
+    service.setMemoryInclusion({
+      agentId,
+      changes: [{ memoryId, inclusion: "searchable", expectedRevision: restored?.revision ?? 0 }],
+    });
+    const again = service.getMemorySelection(agentId).selections.find((entry) => entry.memoryId === memoryId);
+    service.setMemoryInclusion({
+      agentId,
+      changes: [{ memoryId, inclusion: "automatic", expectedRevision: again?.revision ?? 0 }],
+    });
+    return { restored };
+  });
+
   await check("the user archives and restores a memory", async () => {
     service.archiveMemory({ agentId, memoryId: idOf(agentId, ECHO) });
     assert.deepEqual(active(agentId), [ALPHA, DELTA].sort());

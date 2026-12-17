@@ -43,6 +43,10 @@ export function emptyInstanceTransferService(
       throw unexpected("importChannelRoutineRuns");
     },
     listMemories: forExported("listMemories", []),
+    listArchivedMemories: forExported("listArchivedMemories", []),
+    importArchivedMemory: (_input) => {
+      throw unexpected("importArchivedMemory");
+    },
     getMemorySelection: forExported("getMemorySelection", { selections: [] }),
     setMemoryInclusion: (_input) => {
       throw unexpected("setMemoryInclusion");

@@ -3176,7 +3176,6 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           agentId,
           (memories.get(agentId) ?? []).filter((memory) => memory.id !== memoryId),
         );
-        memorySelections.set(memoryId, { memoryId, inclusion: "searchable", userControlled: false, revision: 0 });
         archivedMemories.set(agentId, [
           { ...current, archivedAt: new Date().toISOString() },
           ...(archivedMemories.get(agentId) ?? []),

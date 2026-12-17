@@ -565,6 +565,8 @@ try {
   const writer = await create("Writer");
   const editor = await create("Editor");
   source.agents.createMemory({ agentId: writer.id, text: "The user writes in British English." });
+  const archivedMemory = source.agents.createMemory({ agentId: writer.id, text: "The 2025 style guide is retired." });
+  source.agents.archiveMemory({ agentId: writer.id, memoryId: archivedMemory.id });
   const routine = source.agents.createRoutine({
     agentId: writer.id,
     name: "Morning notes",
@@ -1151,6 +1153,13 @@ try {
   pass(
     "memories move",
     target.agents.listMemories(newWriter.id).some((memory) => memory.text === "The user writes in British English."),
+  );
+  pass(
+    "archived memories move and stay archived",
+    target.agents
+      .listArchivedMemories(newWriter.id)
+      .some((memory) => memory.text === "The 2025 style guide is retired.") &&
+      !target.agents.listMemories(newWriter.id).some((memory) => memory.text === "The 2025 style guide is retired."),
   );
   pass(
     "routines move",

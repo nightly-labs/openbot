@@ -129,6 +129,7 @@ import {
   SERVER_FOLDER,
   SHARED_FOLDER,
   SHARED_SKILL_BYTES,
+  TRANSFER_ARCHIVED_MEMORIES,
   TRANSFER_CHANNELS,
   TRANSFER_SHARED_SKILLS,
   type TransferAgent,
@@ -204,6 +205,8 @@ interface InstanceTransferAgents extends TransferPreferenceAgents, TransferHisto
   agentLimit(): number;
   listRoutines(agentId: string): Routine[];
   listMemories(agentId: string): AgentMemory[];
+  listArchivedMemories(agentId: string): AgentMemory[];
+  importArchivedMemory(input: { agentId: string; text: string }): unknown;
   getMemorySelection(agentId: string): Pick<AgentMemorySelectionState, "selections">;
   setMemoryInclusion(input: SetAgentMemoryInclusionInput): unknown;
   resolveAvatar(agentId: string): { path: string; mimeType: AvatarImageInput["mimeType"] } | null;
@@ -368,7 +371,8 @@ export class InstanceTransferService {
         avatarUrl: agent.avatarUrl,
         skillCount: skills.length,
         routineCount: this.options.agents.listRoutines(agent.id).length,
-        memoryCount: this.options.agents.listMemories(agent.id).length,
+        memoryCount:
+          this.options.agents.listMemories(agent.id).length + this.options.agents.listArchivedMemories(agent.id).length,
         fileCount: files.length,
         fileBytes: files.reduce((total, file) => total + file.size, 0),
       });
@@ -508,6 +512,7 @@ export class InstanceTransferService {
           const inclusion = selections.get(memory.id);
           return { text: memory.text, ...(inclusion ? { inclusion } : {}) };
         }),
+        ...transferArchivedMemories(this.options.agents.listArchivedMemories(agent.id)),
         ...(preferences ? { preferences } : {}),
         ...(history ? { history } : {}),
         ...(webhookRoutines.length > 0 ? { webhookRoutines } : {}),
@@ -1131,7 +1136,7 @@ export class InstanceTransferService {
           avatarUrl: avatar ? `data:${avatar.mimeType};base64,${Buffer.from(avatar.bytes).toString("base64")}` : null,
           skillCount: agent.skills.length,
           routineCount: transferRoutines(agent).length,
-          memoryCount: agent.memories.length,
+          memoryCount: agent.memories.length + (agent.archivedMemories?.length ?? 0),
           fileCount: files.length,
           fileBytes: files.reduce((total, [, entry]) => total + entry.size, 0),
           nameExists: existing.has(agent.name.toLowerCase()),
@@ -1857,6 +1862,10 @@ export class InstanceTransferService {
             }),
           );
           yield* archiveSync(() => this.options.agents.initializeMemorySelection(agent.id));
+          yield* archiveSync(() => {
+            for (const text of source.archivedMemories ?? [])
+              this.options.agents.importArchivedMemory({ agentId: agent.id, text });
+          });
           if (chosen.length > 0) {
             const revisions = new Map(
               this.options.agents
@@ -2256,4 +2265,10 @@ function decodeTransferPins(value: unknown): MemberPreferences<string>["pins"] {
             : [],
         )
     : [];
+}
+
+function transferArchivedMemories(memories: readonly AgentMemory[]): { archivedMemories?: string[] } {
+  return memories.length > 0
+    ? { archivedMemories: memories.slice(0, TRANSFER_ARCHIVED_MEMORIES).map((memory) => memory.text) }
+    : {};
 }
