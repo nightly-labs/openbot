@@ -132,6 +132,55 @@ export function readSkillArchive(bytes: Uint8Array): {
   return { files: result, executable };
 }
 
+const TOP_LEVEL_VALUE = /^([A-Za-z][\w-]*):[ \t]+(\S.*)$/u;
+const NOT_PLAIN = /^["'|>[{&*!%@`#]/u;
+
+function parsesAsYaml(text: string): boolean {
+  try {
+    parseYaml(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function withQuotedFrontmatter(bytes: Uint8Array): Uint8Array {
+  const { files, executable } = readSkillArchive(bytes);
+  const skillFile = files["SKILL.md"];
+  if (!skillFile) return bytes;
+  const quoted = quotedSkillMarkdown(skillFile);
+  return quoted ? zipSync(skillZippable({ ...files, "SKILL.md": quoted }, executable), { level: 6 }) : bytes;
+}
+
+function strictUtf8(bytes: Uint8Array): string | null {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+export function quotedSkillMarkdown(skillFile: Uint8Array): Uint8Array | null {
+  const text = strictUtf8(skillFile);
+  if (text === null) return null;
+  const match = SKILL_FRONTMATTER.exec(text);
+  const frontmatter = match?.[1];
+  if (!match || frontmatter === undefined || parsesAsYaml(frontmatter)) return null;
+  const quoted = frontmatter
+    .split("\n")
+    .map((line) => {
+      const value = TOP_LEVEL_VALUE.exec(line.trimEnd());
+      const key = value?.[1];
+      const plain = value?.[2];
+      if (key === undefined || plain === undefined || NOT_PLAIN.test(plain) || !/:(?:\s|$)/u.test(plain)) return line;
+      return `${key}: ${JSON.stringify(plain)}`;
+    })
+    .join("\n");
+  if (!parsesAsYaml(quoted)) return null;
+  const head = match[0].replace(frontmatter, () => quoted);
+  return new TextEncoder().encode(`${head}${text.slice(match[0].length)}`);
+}
+
 function executableArchiveEntries(bytes: Uint8Array): Set<string> {
   const u16 = (at: number) => (bytes[at] ?? 0) | ((bytes[at + 1] ?? 0) << 8);
   const u32 = (at: number) => (u16(at) | (u16(at + 2) << 16)) >>> 0;

@@ -6,7 +6,6 @@ import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect, Result, Schema, Semaphore } from "effect";
-import { zipSync } from "fflate";
 import { parse as parseYaml } from "yaml";
 import type { LocalSkillListing, UnreadableLocalSkill } from "../backend/agent/skill-tools";
 import { isHeldTargetError } from "../backend/atomic-json-file";
@@ -16,9 +15,8 @@ import {
   archiveDirectory,
   inspectArchive,
   normalizedFiles,
-  readSkillArchive,
   SKILL_FRONTMATTER,
-  skillZippable,
+  withQuotedFrontmatter,
 } from "./skill-package";
 
 const logger = createOpenBotLogger("local-skill-library");
@@ -322,48 +320,8 @@ export class LocalSkillLibrary {
   }
 }
 
-const TOP_LEVEL_VALUE = /^([A-Za-z][\w-]*):[ \t]+(\S.*)$/u;
-const NOT_PLAIN = /^["'|>[{&*!%@`#]/u;
-
-function parsesAsYaml(text: string): boolean {
-  try {
-    parseYaml(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function withQuotedFrontmatter(bytes: Uint8Array): Uint8Array {
-  const { files, executable } = readSkillArchive(bytes);
-  const skillFile = files["SKILL.md"];
-  if (!skillFile) return bytes;
-  const quoted = quotedSkillMarkdown(skillFile);
-  return quoted ? zipSync(skillZippable({ ...files, "SKILL.md": quoted }, executable), { level: 6 }) : bytes;
-}
-
 export function isLocalSkillId(id: string): boolean {
   return /^local-skill-[\da-f-]{36}$/u.test(id);
-}
-
-export function quotedSkillMarkdown(skillFile: Uint8Array): Uint8Array | null {
-  const text = new TextDecoder("utf-8", { fatal: true }).decode(skillFile);
-  const match = SKILL_FRONTMATTER.exec(text);
-  const frontmatter = match?.[1];
-  if (!match || frontmatter === undefined || parsesAsYaml(frontmatter)) return null;
-  const quoted = frontmatter
-    .split("\n")
-    .map((line) => {
-      const value = TOP_LEVEL_VALUE.exec(line.trimEnd());
-      const key = value?.[1];
-      const plain = value?.[2];
-      if (key === undefined || plain === undefined || NOT_PLAIN.test(plain) || !/:(?:\s|$)/u.test(plain)) return line;
-      return `${key}: ${JSON.stringify(plain)}`;
-    })
-    .join("\n");
-  if (!parsesAsYaml(quoted)) return null;
-  const head = match[0].replace(frontmatter, () => quoted);
-  return new TextEncoder().encode(`${head}${text.slice(match[0].length)}`);
 }
 
 async function pathExists(path: string): Promise<boolean> {
