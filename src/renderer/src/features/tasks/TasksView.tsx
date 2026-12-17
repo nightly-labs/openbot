@@ -862,6 +862,7 @@ export function TasksView(props: TasksViewProps) {
               stepsOpenByDefault={showAgentSteps()}
               sendShortcut={props.sendShortcut}
               messageCard={questionCard}
+              subagents={props.onOpenInChat ? { selectedId: null, onOpen: () => void openInChat() } : undefined}
             />
           </TaskPanel>
         )}

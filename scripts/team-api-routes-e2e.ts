@@ -213,6 +213,7 @@ import {
   AGENT_TASK_LIMIT_CAPABILITY,
   AGENT_TASK_LIMIT_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-task-limit-v1";
+import { AGENT_TASK_SUBAGENTS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-task-subagents-v1";
 import {
   AGENT_TASKS_CAPABILITY,
   AGENT_TASKS_ROUTES,
@@ -2685,6 +2686,26 @@ const fakeAgentTasks: TeamApiAgentTasks = {
             ],
             resolution: null,
           },
+        },
+        {
+          id: "turn-subagents:subagents",
+          turnId: "turn-subagents",
+          author: "assistant",
+          itemType: "subagents",
+          text: "- red\n- green",
+          createdAt: "2026-12-03T08:01:00.000Z",
+          status: "completed",
+          subagents: ["red", "green"].map((title) => ({
+            id: `child-${title}`,
+            title,
+            agentType: null,
+            prompt: title,
+            status: "completed" as const,
+            startedAt: "2026-12-03T08:01:00.000Z",
+            endedAt: "2026-12-03T08:01:05.000Z",
+            steps: [],
+            error: null,
+          })),
         },
       ],
     };
@@ -22987,6 +23008,37 @@ try {
         field(taskQuestion(taskWithoutMultiSelect.body), "multiSelect") === undefined &&
         field(taskQuestion(parseJson(JSON.stringify(taskClientPage ?? null))), "multiSelect") === true,
       [summary(taskWithMultiSelect), summary(taskWithoutMultiSelect)],
+    );
+    const readTaskSubagents = (capabilities: string[]) =>
+      call("POST", AGENT_TASKS_ROUTES.read, {
+        token: bobToken,
+        protocol: TEAM_PROTOCOL_V10,
+        capabilities,
+        json: { agentId: "agent-ada", taskId: "task-idle" },
+      });
+    const taskWithSubagents = await readTaskSubagents([AGENT_TASKS_CAPABILITY, AGENT_TASK_SUBAGENTS_CAPABILITY]);
+    const taskWithoutSubagents = await readTaskSubagents([AGENT_TASKS_CAPABILITY]);
+    const subagentRow = (body: Json | undefined) =>
+      list(field(body, "messages")).find((message) => field(message, "itemType") === "subagents");
+    const subagentTitles = (body: Json | undefined) =>
+      list(field(subagentRow(body), "subagents")).map((subagent) => field(subagent, "title"));
+    const taskSubagentsClientPage = teamSideRouteCodec(AGENT_TASKS_ROUTES.read)?.response(
+      AGENT_TASKS_ROUTES.read,
+      taskWithSubagents.status,
+      taskWithSubagents.body,
+      { agentTaskUiBlocks: true, agentTaskSubagents: true, promptMultiSelect: true },
+    );
+    const compatibilityV10 = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    check(
+      "a side thread page keeps the subagent list only with agent-task-subagents-v1, keeps the text fallback without it, and the client decoder keeps it",
+      list(field(compatibilityV10.body, "capabilities")).includes(AGENT_TASK_SUBAGENTS_CAPABILITY) &&
+        taskWithSubagents.status === 200 &&
+        isDeepStrictEqual(subagentTitles(taskWithSubagents.body), ["red", "green"]) &&
+        taskWithoutSubagents.status === 200 &&
+        field(subagentRow(taskWithoutSubagents.body), "text") === "- red\n- green" &&
+        field(subagentRow(taskWithoutSubagents.body), "subagents") === undefined &&
+        isDeepStrictEqual(subagentTitles(parseJson(JSON.stringify(taskSubagentsClientPage ?? null))), ["red", "green"]),
+      [summary(taskWithSubagents), summary(taskWithoutSubagents)],
     );
   }
 

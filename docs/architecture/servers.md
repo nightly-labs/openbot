@@ -1095,8 +1095,14 @@ A released client reads the message as its fallback: a `subagents` message whose
 subagents by title. A host without the capability never sends `subagents`, so a client keeps it
 whenever it is present, and a list that the contract refuses fails closed. The host sends each list
 through `clampConversationSubagents`, so only known keys go out, and the lists of one page share a
-wire budget, newest first. The task conversations of `agent-tasks-v1` do not carry it. The WebRTC
-host peer encodes the local response and the events again with the same option.
+wire budget, newest first. The task conversations of `agent-tasks-v1` carry it only with
+`agent-task-subagents-v1` (`team-protocol/agent-task-subagents-v1.ts`): the response of
+`POST /v1/agent-tasks/read`, the `conversation` of `POST /v1/agent-threads/read-older` and
+`POST /v1/message-pins/read-thread`, and the `snapshot` of the `agent-task-conversation` event. A
+client then shows the subagents card in a side thread, and on the Threads page, where a subagent row
+opens the thread in the chat. The host adds it only for a connection that advertises that
+capability; the frozen agent-tasks-v1 decoder drops it for every other client, which keeps the text
+fallback. The WebRTC host peer encodes the local response and the events again with the same option.
 
 ### Video generation
 

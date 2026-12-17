@@ -2154,6 +2154,7 @@ export function createRemoteTeamPeer(
                       historyExtent: true,
                       channelAttention: true,
                       agentTaskUiBlocks: true,
+                      agentTaskSubagents: true,
                       promptMultiSelect: true,
                       channelIsolation: true,
                       channelPicture: true,
@@ -2231,7 +2232,12 @@ export function createRemoteTeamPeer(
         return;
       }
       const channel = yield* peerDecode(() =>
-        optionalTeamEvent(frame.payload, { agentTaskUiBlocks: true, promptMultiSelect: true, deltaItemType: true }),
+        optionalTeamEvent(frame.payload, {
+          agentTaskUiBlocks: true,
+          agentTaskSubagents: true,
+          promptMultiSelect: true,
+          deltaItemType: true,
+        }),
       );
       const decoded = channel
         ? { status: "known" as const, event: optionalTeamEventToCurrent(channel) }
