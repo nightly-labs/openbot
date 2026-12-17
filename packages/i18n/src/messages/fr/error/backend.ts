@@ -81,7 +81,7 @@ export const messages = {
   "error.backend.sunshineNotReadyReason": "Sunshine n’est pas devenu prêt. {reason}",
   "error.backend.channelLeadModelUnavailable": "Le modèle du responsable du canal est indisponible.",
   "error.backend.contextCompactionIneffective":
-    "La compaction ne réduit pas cette discussion : après deux compactions, elle est encore pleine à {percent} %, donc OpenBot arrête de la compacter. De nombreux outils et instructions, de gros résultats d'outils, ou des images, de l'audio et de la vidéo dans la discussion peuvent la garder pleine. Désactivez les serveurs MCP ou le contrôle de l'ordinateur dont cet agent n'a pas besoin, envoyez moins d'images, de fichiers audio ou vidéo dans une même discussion, ou choisissez un modèle avec une fenêtre de contexte plus grande. Puis démarrez une nouvelle discussion.",
+    "Après deux compactions, la discussion est pleine à {percent} % : OpenBot ne la compacte plus. Outils, gros résultats ou médias peuvent la remplir. Coupez les serveurs MCP ou le contrôle de l'ordinateur inutiles, ou prenez un modèle à plus grande fenêtre. Puis lancez une nouvelle discussion.",
   "error.backend.contextCompactionStopped":
     "Deux compactages de suite de cette discussion ont échoué, donc OpenBot ne la compacte plus automatiquement. Chaque essai envoie toute la discussion au modèle et consomme la limite de votre forfait. Sélectionnez « Compacter » pour réessayer, ou démarrez une nouvelle discussion.",
   "error.backend.contextCompactionRetrying":

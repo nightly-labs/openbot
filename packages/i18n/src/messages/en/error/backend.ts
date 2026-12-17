@@ -74,7 +74,7 @@ export const messages = defineMessages("error.backend", {
   "error.backend.sunshineNotReadyReason": "Sunshine did not become ready. {reason}",
   "error.backend.channelLeadModelUnavailable": "The channel lead model is unavailable.",
   "error.backend.contextCompactionIneffective":
-    "Compaction does not make this chat smaller: after two compactions it is still {percent}% full, so OpenBot stops compacting it. Many tools and instructions, large tool results, or pictures, audio and video in the chat can keep it full. Turn off the MCP servers or computer use that this agent does not need, send fewer pictures, audio or video files in one chat, or select a model with a larger context window. Then start a new chat.",
+    "After two compactions this chat is still {percent}% full, so OpenBot stops compacting it. Tools, large tool results or media files can fill it. Turn off MCP servers or computer use that you do not need, or select a model with a larger window. Then start a new chat.",
   "error.backend.contextCompactionStopped":
     "Two compactions of this chat failed in a row, so OpenBot stops compacting it automatically. Each try sends the whole chat to the model and uses your plan limit. Select Compact now to try again, or start a new chat.",
   "error.backend.contextCompactionRetrying":

@@ -82,7 +82,7 @@ export const messages = {
   "error.backend.sunshineNotReadyReason": "Sunshine is niet klaar geworden. {reason}",
   "error.backend.channelLeadModelUnavailable": "Het model van de kanaalleider is niet beschikbaar.",
   "error.backend.contextCompactionIneffective":
-    "Comprimeren maakt deze chat niet kleiner: na twee keer comprimeren is hij nog voor {percent}% vol, dus OpenBot stopt met comprimeren. Veel tools en instructies, grote toolresultaten of afbeeldingen, audio en video in de chat kunnen hem vol houden. Zet de MCP-servers of computerbesturing uit die deze agent niet nodig heeft, stuur minder afbeeldingen, audio- of videobestanden in één chat, of kies een model met een groter contextvenster. Start daarna een nieuwe chat.",
+    "Na twee keer comprimeren is deze chat nog voor {percent}% vol, dus OpenBot stopt met comprimeren. Tools, grote toolresultaten of mediabestanden kunnen hem vullen. Zet onnodige MCP-servers of computerbesturing uit, of kies een model met een groter venster. Start daarna een nieuwe chat.",
   "error.backend.contextCompactionStopped":
     "Twee compressies van deze chat zijn na elkaar mislukt, dus OpenBot comprimeert hem niet meer automatisch. Elke poging stuurt de hele chat naar het model en gebruikt je abonnementslimiet. Kies ‘Nu comprimeren’ om het opnieuw te proberen, of start een nieuwe chat.",
   "error.backend.contextCompactionRetrying":

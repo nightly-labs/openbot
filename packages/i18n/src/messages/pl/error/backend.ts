@@ -80,7 +80,7 @@ export const messages = {
   "error.backend.sunshineNotReadyReason": "Sunshine nie osiągnął gotowości. {reason}",
   "error.backend.channelLeadModelUnavailable": "Model lidera kanału jest niedostępny.",
   "error.backend.contextCompactionIneffective":
-    "Kompaktowanie nie zmniejsza tego czatu: po dwóch kompaktowaniach nadal jest zapełniony w {percent}%, więc OpenBot przestaje go kompaktować. Może go zapełniać wiele narzędzi i instrukcji, duże wyniki narzędzi albo zdjęcia, dźwięk i wideo w czacie. Wyłącz serwery MCP lub sterowanie komputerem, których ten agent nie potrzebuje, wysyłaj mniej zdjęć, plików audio lub wideo w jednym czacie albo wybierz model z większym oknem kontekstu. Potem zacznij nowy czat.",
+    "Po dwóch kompaktowaniach ten czat jest zapełniony w {percent}%, więc OpenBot przestaje go kompaktować. Mogą go zapełniać narzędzia, duże wyniki narzędzi lub pliki multimedialne. Wyłącz niepotrzebne serwery MCP lub sterowanie komputerem albo wybierz model z większym oknem. Potem zacznij nowy czat.",
   "error.backend.contextCompactionStopped":
     "Dwa kompaktowania tego czatu z rzędu się nie udały, więc OpenBot przestaje go kompaktować automatycznie. Każda próba wysyła cały czat do modelu i zużywa limit planu. Wybierz „Kompaktuj”, aby spróbować ponownie, albo zacznij nowy czat.",
   "error.backend.contextCompactionRetrying":

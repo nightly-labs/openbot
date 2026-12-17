@@ -1,3 +1,3 @@
 ### Fixed
 
-- When two compactions in a row do not make a chat smaller, the notice now names the possible causes: many tools and instructions, large tool results, or pictures, audio and video in the chat. It gives an action for each, then tells you to start a new chat. Before, it said that tools and instructions used most of the window, but OpenBot did not measure this, so the notice could send you to the wrong fix.
+- When two compactions in a row do not make a chat smaller, the notice now names the possible causes (tools, large tool results or media files) and what you can do, and it fits in the notice above the message box in every language. Before, it said that tools and instructions used most of the window, but OpenBot did not measure this. Also, the end of the text was cut off, so "Then start a new chat" did not show.

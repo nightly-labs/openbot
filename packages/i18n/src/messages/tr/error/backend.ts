@@ -79,7 +79,7 @@ export const messages = {
   "error.backend.sunshineNotReadyReason": "Sunshine hazır olmadı. {reason}",
   "error.backend.channelLeadModelUnavailable": "Kanal liderinin modeli mevcut değil.",
   "error.backend.contextCompactionIneffective":
-    "Sıkıştırma bu sohbeti küçültmüyor: iki sıkıştırmadan sonra hâlâ %{percent} dolu, bu yüzden OpenBot sıkıştırmayı durduruyor. Çok sayıda araç ve talimat, büyük araç sonuçları ya da sohbetteki resim, ses ve videolar onu dolu tutabilir. Bu ajanın ihtiyaç duymadığı MCP sunucularını veya bilgisayar kullanımını kapatın, tek bir sohbette daha az resim, ses veya video dosyası gönderin ya da bağlam penceresi daha büyük bir model seçin. Ardından yeni bir sohbet başlatın.",
+    "İki sıkıştırmadan sonra bu sohbet %{percent} dolu, bu yüzden OpenBot sıkıştırmayı durduruyor. Araçlar, büyük araç sonuçları veya medya dosyaları onu doldurabilir. Gerekmeyen MCP sunucularını veya bilgisayar kullanımını kapatın ya da daha büyük pencereli bir model seçin. Ardından yeni bir sohbet başlatın.",
   "error.backend.contextCompactionStopped":
     'Bu sohbetin art arda iki sıkıştırması başarısız oldu, bu yüzden OpenBot onu otomatik olarak sıkıştırmayı bırakıyor. Her deneme tüm sohbeti modele gönderir ve plan sınırınızı kullanır. Yeniden denemek için "Şimdi sıkıştır"ı seçin veya yeni bir sohbet başlatın.',
   "error.backend.contextCompactionRetrying":
