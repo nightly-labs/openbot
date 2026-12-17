@@ -155,7 +155,7 @@ export interface DeliveryPromptSources {
   pastedTexts?: PastedTexts;
 }
 
-export type PastedTexts = ReadonlyMap<string, string | null>;
+type PastedTexts = ReadonlyMap<string, string | null>;
 
 export interface ShownReport {
   id: string;
