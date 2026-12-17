@@ -31,6 +31,7 @@ const KEPT_FIRST: readonly (readonly [string, string])[] = [
   ["open website", "openbot_browser.open"],
   ["take screenshot", "openbot_browser.screenshot"],
   ["create agent", "openbot.create_agent"],
+  ["adding member", "openbot.channel_add_member"],
   ["react to message", "openbot.react_to_user_message"],
   ["openbot.send_message", "openbot.send_message"],
 ];
@@ -38,6 +39,10 @@ const KEPT_FIRST: readonly (readonly [string, string])[] = [
 const KEPT_IN_RESULTS: readonly (readonly [string, string])[] = [
   ["schedule routine", "openbot.create_routine"],
   ["sending files", "openbot.attach_files_to_response"],
+  ["send pdf to user", "openbot.attach_files_to_response"],
+  ["send file to user", "openbot.attach_files_to_response"],
+  ["post message in channel", "openbot.send_to_channel"],
+  ["agent settings", "openbot.show_setting"],
   ["read discord messages", "openbot.messaging_history"],
   ["email the report", "openbot.email_send"],
   ["create a canvas", "openbot.edit_workflow"],

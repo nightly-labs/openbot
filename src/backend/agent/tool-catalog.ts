@@ -331,15 +331,18 @@ function words(text: string): string[] {
 function stem(word: string): string {
   if (word.length < 4) return word;
   const singular = word.endsWith("ies") ? `${word.slice(0, -3)}y` : word.replace(/(?<![isu])s$/u, "");
-  const verb = /^(.{3,})(?:ing|ed)$/u.exec(singular)?.[1];
-  const base = verb === undefined ? singular : verb.replace(/([^aeioulsz])\1$/u, "$1");
+  const verb = /^(.{3,})(?:ing|ed)$/u.exec(singular)?.[1]?.replace(/([^aeioulsz])\1$/u, "$1");
+  const base = verb !== undefined && verb.length >= 4 ? verb : singular;
   return base.replace(/^(.{3,})e$/u, "$1");
 }
 
 const STEM_WEIGHT = 0.75;
 const SYNONYM_WEIGHT = 0.5;
 const SYNONYMS: ReadonlyMap<string, readonly string[]> = new Map(
-  [["send", "post", "deliver"]].flatMap((group) => {
+  [
+    ["send", "post", "deliver"],
+    ["file", "document", "pdf", "attachment"],
+  ].flatMap((group) => {
     const stems = group.map(stem);
     return stems.map((term) => [term, stems.filter((other) => other !== term)] as const);
   }),
