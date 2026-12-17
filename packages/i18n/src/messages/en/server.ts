@@ -53,6 +53,8 @@ export const messages = defineMessages("server", {
   "server.mcp.add": "New connection",
   "server.mcp.nameHint": "Use letters, numbers and hyphens.",
   "server.mcp.eligible": "Select at least one agent for tasks.",
+  "server.mcp.noEligible":
+    "No agent can take tasks from apps yet. In the settings of an agent, set Permissions to Workspace only, turn off Computer Use and remove its added folders.",
   "server.mcp.selectAll": "Select all",
   "server.mcp.agentLimit": "Select up to {limit} agents for this key.",
   "server.mcp.permissions": "Permissions",

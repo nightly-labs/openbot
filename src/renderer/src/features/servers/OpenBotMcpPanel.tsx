@@ -132,6 +132,7 @@ export function OpenBotMcpPanel(props: {
   const allAgentIds = () => panel.state?.agents.map((agent) => agent.id) ?? [];
   const needsAgent = () => !panel.draft.agentIds.length && panel.draft.actions.includes("tasks");
   const agentHint = () => {
+    if (panel.state && !panel.state.agents.length) return t("server.mcp.noEligible");
     if (!canSelectAll()) return t("server.mcp.agentLimit", { limit: MCP_GRANT_AGENT_LIMIT });
     if (needsAgent()) return t("server.mcp.eligible");
     return undefined;
