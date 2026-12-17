@@ -645,6 +645,8 @@
     "marked": "catalog:",
     "marked-cjk-friendly": "catalog:",
     "mermaid": "catalog:",
+    "@tanstack/hotkeys": "catalog:",
+    "@tanstack/solid-hotkeys": "catalog:",
     "@tanstack/virtual-core": "catalog:",
     "zod": "catalog:",
     "@openbot/i18n": "workspace:*",

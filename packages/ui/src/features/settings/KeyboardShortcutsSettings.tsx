@@ -14,14 +14,14 @@ import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createSignal, createUniqueId, For, onCleanup, Show } from "solid-js";
 import { TalkKeyCaps } from "../conversation/TalkKeyCaps";
-import { isModifierCode, type TalkKey, talkKeyOfEvent } from "../conversation/talk-key";
+import { isModifierCode, type TalkKey } from "../conversation/talk-key";
 import {
   defaultShortcut,
   FIXED_SHORTCUT_TITLES,
   type FixedShortcut,
   fixedShortcutChords,
   fixedShortcuts,
-  recordedShortcutRefusal,
+  recordedShortcut,
   resolveShortcut,
   SHORTCUT_COMMANDS,
   SHORTCUT_TITLES,
@@ -31,7 +31,6 @@ import {
   type ShortcutOverrides,
   type ShortcutRefusal,
   sameShortcut,
-  shortcutCodeOfEvent,
   shortcutRefusal,
   shortcutText,
 } from "./keyboard-shortcuts";
@@ -106,6 +105,7 @@ function createShortcutRecorder(props: RecorderProps, command: ShortcutCommand) 
     event.stopImmediatePropagation();
   };
   const down = (event: KeyboardEvent) => {
+    if (event.isComposing || event.keyCode === 229 || event.key === "Process") return;
     swallow(event);
     if (event.code === "Escape" && hasNoModifier(event)) {
       stop();
@@ -117,13 +117,15 @@ function createShortcutRecorder(props: RecorderProps, command: ShortcutCommand) 
       setPressed(heldModifiers(event));
       return;
     }
-    const chord: ShortcutChord = { ...talkKeyOfEvent(event), code: shortcutCodeOfEvent(event) };
-    const refused = recordedShortcutRefusal(
+    const chord = recordedShortcut(command, event);
+    if (!chord) return;
+    const refused = shortcutRefusal(
       command,
       chord,
       props.overrides,
       props.environment,
       props.screenAsk?.enabled,
+      event,
     );
     if (refused) {
       setPressed(chord);

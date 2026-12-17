@@ -289,7 +289,7 @@ import {
 } from "solid-js";
 import { writeClipboardText } from "../../clipboard";
 import { createGlobalSearchVisibility } from "../../global-search-visibility";
-import { matchesShortcut } from "../../keyboard-shortcut-preference";
+import { createShortcut } from "../../keyboard-shortcut-preference";
 import { queuedDeliveriesInOrder } from "../../queue-reconciliation";
 import { backgroundWorkKey } from "../conversation/background-work-key";
 import { dashboardModelPicker } from "../dashboard/dashboard-model-picker";
@@ -452,6 +452,7 @@ import type { HostModelVisibilityCalls } from "../settings/provider-model-visibi
 import type { HostPromptCacheTtlCalls } from "../settings/provider-prompt-cache";
 import type { HostPromptSuggestionsCalls } from "../settings/provider-prompt-suggestions";
 import type { HostVoiceAudioCalls } from "../settings/provider-voice-audio";
+import { createSettingsShortcut } from "../settings/settings-shortcut";
 import { createCommunityCardVisibility } from "../sidebar/community-card";
 import { createSidebarAlertCards, SidebarAlertCards } from "../sidebar/SidebarAlertCards";
 import { ServerUpgradeOffer } from "../sidebar/server-upgrade-offer";
@@ -1086,16 +1087,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     messageId: string;
     nonce: number;
   } | null>(null);
-  onSettled(() => {
-    const toggleSearch = (event: KeyboardEvent) => {
-      if (!matchesShortcut(event, "globalSearch")) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (!event.repeat) searchVisibility.setOpen(!searchOpen());
-    };
-    window.addEventListener("keydown", toggleSearch);
-    return () => window.removeEventListener("keydown", toggleSearch);
-  });
+  createShortcut("globalSearch", () => searchVisibility.setOpen(true));
   const searchHitThreads = new Map<string, string>();
   const searchHitKey = (agentId: string, messageId: string) => `${agentId}\n${messageId}`;
   async function searchAllMessages(query: string, cursor?: string) {
@@ -3482,25 +3474,18 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     showAgents();
     setCreating(true);
   }
+  createSettingsShortcut(openAccountSettings);
   useWorkspaceShortcuts({
-    newAgent: () => {
-      if (!createSupported()) return false;
-      startCreate();
-      return true;
-    },
+    canCreateAgent: createSupported,
+    newAgent: startCreate,
     toggleSidebar: () => {
-      if (phone()) {
-        showAgentsPage();
-        return true;
-      }
-      if (layout.sidebarClosed()) layout.expandSidebar();
+      if (phone()) showAgentsPage();
+      else if (layout.sidebarClosed()) layout.expandSidebar();
       else closeSidebar();
-      return true;
     },
     showShortcuts: () => {
       setKeyboardFocusRequest(++keyboardFocusNonce);
       openAccountSettings();
-      return true;
     },
   });
   const railPage = (): PageRailPage | null => {

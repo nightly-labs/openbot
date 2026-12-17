@@ -1,10 +1,9 @@
 import { ServerRail } from "@openbot/ui/features/servers/ServerRail";
-import { numberedShortcutIndex, SHORTCUT_COMMANDS } from "@openbot/ui/features/settings/keyboard-shortcuts";
-import { onSettled, Show } from "solid-js";
+import { Show } from "solid-js";
 import { playActionSound } from "../../action-sounds";
-import { matchesShortcut, shortcutEnvironment } from "../../keyboard-shortcut-preference";
 import { useLayout } from "../../layout";
 import { usePlatform } from "../../platform";
+import { createNumberedShortcuts } from "../window/workspace-shortcuts";
 import { useServerActions } from "./server-actions";
 
 export function WorkspaceServerRail() {
@@ -22,28 +21,15 @@ export function WorkspaceServerRail() {
     callbacks,
   } = useServerActions();
 
-  onSettled(() => {
-    const handleServerShortcut = (event: KeyboardEvent) => {
-      if (
-        platform.landingPreview ||
-        !platform.appInfo() ||
-        event.defaultPrevented ||
-        event.isComposing ||
-        event.repeat
-      ) {
-        return;
-      }
-      const index = numberedShortcutIndex(event, "switchServer", shortcutEnvironment());
-      const server = index === null ? undefined : orderedServers()[index];
-      if (!server || SHORTCUT_COMMANDS.some((command) => matchesShortcut(event, command))) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (server.active) return;
+  createNumberedShortcuts("switchServer", (index) => {
+    if (platform.landingPreview || !platform.appInfo()) return false;
+    const server = orderedServers()[index];
+    if (!server) return false;
+    if (!server.active) {
       playActionSound("navigate");
       select(server.id);
-    };
-    window.addEventListener("keydown", handleServerShortcut);
-    return () => window.removeEventListener("keydown", handleServerShortcut);
+    }
+    return true;
   });
 
   return (

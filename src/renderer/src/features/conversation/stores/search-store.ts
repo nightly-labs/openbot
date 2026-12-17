@@ -1,6 +1,5 @@
 import type { AgentMessage } from "@openbot/ui/data";
 import { createEffect, createMemo, flush, onCleanup } from "solid-js";
-import { matchesShortcut } from "../../../keyboard-shortcut-preference";
 import type { ChatSearchMatch } from "../chat-search";
 import { clearChatSearchHighlights, findChatSearchMatches, renderChatSearchHighlights } from "../chat-search";
 import type { ConversationProps } from "../conversation-types";
@@ -232,22 +231,6 @@ export function createSearchStore(deps: SearchStoreDeps) {
     });
   }
 
-  function handleChatSearchShortcut(event: KeyboardEvent): void {
-    if (event.defaultPrevented) return;
-    const primaryModifier = event.metaKey || event.ctrlKey;
-    const key = event.key.toLocaleLowerCase();
-    if (matchesShortcut(event, "searchChat")) {
-      event.preventDefault();
-      event.stopPropagation();
-      openChatSearch();
-      return;
-    }
-    if (!deps.chatSearchOpen() || !primaryModifier || event.altKey || key !== "g") return;
-    event.preventDefault();
-    event.stopPropagation();
-    moveChatSearch(event.shiftKey ? -1 : 1);
-  }
-
   const setChatSearchInputElement = (element: HTMLInputElement) => {
     chatSearchInput = element;
   };
@@ -256,7 +239,6 @@ export function createSearchStore(deps: SearchStoreDeps) {
     openChatSearch,
     closeChatSearch,
     moveChatSearch,
-    handleChatSearchShortcut,
     setChatSearchInputElement,
   };
 }

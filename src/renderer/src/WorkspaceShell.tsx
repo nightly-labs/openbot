@@ -420,22 +420,17 @@ export function WorkspaceShell(props: {
     );
   if (!secondaryWindow) {
     useWorkspaceShortcuts({
+      canCreateAgent: () => Boolean(activeServer()) && !platform.landingPreview,
       newAgent: () => {
-        if (!activeServer() || platform.landingPreview) return false;
         channels.close();
         openAgentSetup();
-        return true;
       },
       toggleSidebar: () => {
         if (layout.narrowWindow()) windowPage.toggleAgentList();
         else if (layout.sidebarClosed()) layout.expandSidebar();
         else layout.setSidebarClosed(true);
-        return true;
       },
-      showShortcuts: () => {
-        settings.openAppSettings(undefined, "keyboard");
-        return true;
-      },
+      showShortcuts: () => settings.openAppSettings(undefined, "keyboard"),
     });
     createScreenShortcutTakenToast({ openSettings: () => settings.openAppSettings(undefined, "keyboard") });
     createHostRestartToasts(() => remoteHosts().filter((host) => !followsServerUpdate(host.id)));
