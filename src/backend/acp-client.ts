@@ -187,6 +187,7 @@ const UNCLAIMED_MCP_FAILURE_MS = 60_000;
 const UNCLAIMED_MCP_FAILURE_LIMIT = 50;
 
 const ACP_HISTORY_REPLAY_QUEUE_LIMIT = 256;
+const ACP_UNSAVED_HISTORY_LIMIT = 8;
 
 const ACP_PROMPT_AUDIO_BASE64_BYTES = 19 * 1024 * 1024;
 
@@ -474,6 +475,7 @@ interface AcpThread {
   leftOutMcpServers: Map<McpServer, string>;
   throwaway: boolean;
   keepsHistory: boolean;
+  unsavedHistory: ProviderHistoryFragment[];
 }
 
 type ReleasedAcpThread = Pick<
@@ -2414,6 +2416,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               leftOutMcpServers: new Map(),
               throwaway: isRecord(params) && params.ephemeral === true,
               keepsHistory: !isRecord(params) || params.persistSession !== false,
+              unsavedHistory: [],
             };
             threadRef = thread;
             providerResult(
@@ -5263,6 +5266,23 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return status === "failed" && !turn.promptConfirmed;
   }
 
+  readonly #saveHistory = Effect.fn("AcpAgentClient.saveHistory")(function* (
+    this: AcpAgentClient,
+    thread: AcpThread,
+    append: NonNullable<AcpHistoryPersistence["append"]>,
+    fragment: ProviderHistoryFragment,
+  ) {
+    const fragments = [...thread.unsavedHistory, fragment];
+    for (const [index, pending] of fragments.entries()) {
+      const saved = yield* Effect.exit(append(thread.id, pending));
+      if (Exit.isSuccess(saved)) continue;
+      this.emit("diagnostic", this.#redact(`ACP history persistence failed: ${String(saved.cause)}`));
+      thread.unsavedHistory = fragments.slice(index).slice(-ACP_UNSAVED_HISTORY_LIMIT);
+      return;
+    }
+    thread.unsavedHistory = [];
+  });
+
   readonly #completeTurn = Effect.fn("AcpAgentClient.completeTurn")(function* (
     this: AcpAgentClient,
     thread: AcpThread,
@@ -5375,27 +5395,14 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       ...(turn.quietStop ? { quietStop: true } : {}),
     };
     const append = thread.keepsHistory ? this.options.history?.append : undefined;
-    if (append) {
-      const persisted = yield* Effect.exit(
-        append(thread.id, {
-          turnId: turn.id,
-          status,
-          startedAt: turn.startedAt,
-          items: turn.messages,
-          complete: true,
-        }),
-      );
-      if (Exit.isFailure(persisted)) {
-        this.emit("diagnostic", this.#redact(`ACP history persistence failed: ${String(persisted.cause)}`));
-        this.emit("notification", {
-          method: "turn/completed",
-          params: { threadId: thread.id, turn: { id: turn.id, status: "failed", ...completedTurnFields } },
-        });
-        thread.activeTurn = null;
-        if (this.#threads.get(thread.id) === thread) yield* this.#threads.markIdle(thread);
-        return;
-      }
-    }
+    if (append)
+      yield* this.#saveHistory(thread, append, {
+        turnId: turn.id,
+        status,
+        startedAt: turn.startedAt,
+        items: turn.messages,
+        complete: true,
+      });
     if (commandWake && this.#threads.get(thread.id) === thread) this.#showCommandWait(thread, true);
     this.emit("notification", {
       method: "turn/completed",
