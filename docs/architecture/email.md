@@ -465,7 +465,8 @@ their client sees.
   at least 3 times longer and the plain text is a short stub (500 characters or less, without web
   addresses) or is in the HTML text. Thus a "view online" stub does not hide the content from the
   snippets, reply suggestions, workflows and `email_read`. Mail that the mailbox sent keeps its plain
-  text.
+  text. This rule came with format 4 of `email-threads.bin`, so the saved results of an older version
+  are read again.
 - The renderer cleans the HTML again (`packages/ui/src/features/email/email-html.ts`): it removes
   scripts, frames, forms, embedded objects, SVG, `meta`, `base` and `link`, all `on*` attributes, and
   each link that is not `http`, `https` or `mailto`. It then shows the HTML in an `iframe` with
