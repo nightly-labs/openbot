@@ -39,6 +39,7 @@ interface SettingsMobileConnectTabProps {
   canManageLink: boolean;
   canRevokeDevice: boolean;
   canSetRoute: boolean;
+  routeShown: boolean;
   installRequest?: MobileInstallRequest | null | undefined;
   onInstallRequestHandled?: (() => void) | undefined;
 }
@@ -84,12 +85,14 @@ export function SettingsMobileConnectTab(props: SettingsMobileConnectTabProps) {
               {t("settings.mobileConnect.devices.refreshing")}
             </Text>
           </Show>
-          <RouteChip store={props.store} disabled={!props.canSetRoute} />
+          <Show when={props.routeShown}>
+            <RouteChip store={props.store} disabled={!props.canSetRoute} />
+          </Show>
           <Show when={devices().length > 0}>{addButton()}</Show>
         </>
       }
     >
-      <Show when={props.store.state.route.error}>
+      <Show when={props.routeShown && props.store.state.route.error}>
         {(error) => (
           <Text class="settings-modal-error" variant="caption" role="alert">
             {error()}

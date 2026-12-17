@@ -72,7 +72,15 @@ import { SettingsGeneralTab } from "./SettingsGeneralTab";
 import { SettingsKeyboardTab } from "./SettingsKeyboardTab";
 import { SettingsNotificationsTab } from "./SettingsNotificationsTab";
 import { SettingsVoiceTab } from "./SettingsVoiceTab";
-import { dynamicIslandSettingsShown, navItem, navItems, type SettingsTab, settingsTabShown } from "./settings-tabs";
+import {
+  dynamicIslandSettingsShown,
+  mobileConnectServer,
+  navItem,
+  navItems,
+  networkRouteSettingShown,
+  type SettingsTab,
+  settingsTabShown,
+} from "./settings-tabs";
 import { createSettingsVoiceStore } from "./settings-voice-store";
 
 export interface SettingsModalProps {
@@ -153,9 +161,7 @@ export function SettingsModal(props: SettingsModalProps) {
     () => props.activeServer,
     (stats) => renderProfileShareImage(props.account, stats),
   );
-  const pairingServer = () =>
-    props.servers?.find((server) => server.mobileConnectAvailable) ??
-    props.servers?.find((server) => server.kind === "local");
+  const pairingServer = () => mobileConnectServer(props.servers);
   const canPairPhone = () => !props.servers || !!pairingServer();
   const pairingKey = () => JSON.stringify([props.account.id, props.activeServer?.id, pairingServer()?.id]);
   const pairingDescription = () => {
@@ -500,6 +506,7 @@ export function SettingsModal(props: SettingsModalProps) {
                   }
                   canRevokeDevice={Boolean(props.onRevokeMobileConnectedDevice)}
                   canSetRoute={Boolean(props.onSetRemoteNetworkRoute)}
+                  routeShown={networkRouteSettingShown(props.servers)}
                   installRequest={props.open ? props.mobileInstallRequest : null}
                   onInstallRequestHandled={props.onMobileInstallRequestHandled}
                 />
