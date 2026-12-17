@@ -25,8 +25,9 @@ export function isHostAgentTaskLimit(value: unknown): value is number {
 export function agentTaskLimit(
   agent: { provider: AgentProviderId; taskLimit?: number },
   hostDefault: number = AGENT_TASK_LIMIT_DEFAULT,
+  concurrentTurns = agentProviderDescriptor(agent.provider).concurrentTurns,
 ): number {
-  if (!agentProviderDescriptor(agent.provider).concurrentTurns) return 1;
+  if (!concurrentTurns) return 1;
   return agent.taskLimit ?? hostDefault;
 }
 

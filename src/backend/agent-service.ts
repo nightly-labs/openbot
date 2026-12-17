@@ -161,7 +161,6 @@ import {
   agentComputerUseEnabled,
   agentMemoryAppServerId,
   agentNewChatAllowed,
-  agentTaskLimit,
   type BusyMessageMode,
   browserElementNotes,
   browserHttpSignInPrompts,
@@ -973,6 +972,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       hooks: {
         emit: (event) => this.#emit(event),
         agent: (agentId) => store.get(agentId),
+        runsConcurrentTurns: (agent) => this.#providers.runsConcurrentTurns(agent),
         defaultTaskLimit: () => this.#defaultTaskLimit(),
         hold: (agentId, taskId) => this.#drain.taskHold(agentId, taskId),
         queued: (agentId) => {
@@ -1759,6 +1759,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ? {}
         : { asksFirst: (agentId: string) => !approvalAutomation.autoApproves(agentId) }),
       hooks: {
+        runsConcurrentTurns: (agent) => this.#providers.runsConcurrentTurns(agent),
         logRecovery: (agentId, provider, outcome) =>
           logger.warn("Recovered an unavailable provider session.", { agentId, provider, outcome }),
         logReleaseFailure: (provider, error) =>
@@ -5133,11 +5134,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     if (previous && workspaceAccessEnforced(previous) && !workspaceAccessEnforced(agent))
       this.#attention.answerGrantedRequests();
     this.#emit({ type: "agents-changed", agents: this.listAgents() });
-    if (
-      providerChanged ||
-      (previous &&
-        agentTaskLimit(previous, this.#defaultTaskLimit()) !== agentTaskLimit(agent, this.#defaultTaskLimit()))
-    ) {
+    if (providerChanged || (previous && this.#tasks.limitFor(previous) !== this.#tasks.limitFor(agent))) {
       this.#tasks.changed(agent.id);
       this.#drain.scheduleDrain(agent.id);
     }
@@ -6454,8 +6451,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         }),
       );
       this.#mailbox.useMessagingLane((agentId, linkId) => {
-        const provider = this.#store.providerOf(agentId);
-        return !ownChatLinks.has(linkId) && provider !== undefined && agentProviderDescriptor(provider).concurrentTurns;
+        const agent = this.#store.get(agentId);
+        return !ownChatLinks.has(linkId) && agent !== undefined && this.#providers.runsConcurrentTurns(agent);
       });
       this.#mcp.migrateCatalogRows();
       this.#channelRequestReturns.restore();

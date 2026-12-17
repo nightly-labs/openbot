@@ -11,6 +11,7 @@ import { createOpenBotLogger, redactText, toLogValue } from "@openbot/logging";
 import { Deferred, Effect } from "effect";
 import { OPENBOT_ACP_CLIENT_CAPABILITIES, OPENBOT_ACP_CLIENT_INFO } from "./acp-client";
 import { type AcpModel, modelsFromSessionSetup } from "./acp-configuration";
+import { customAgentLaunch } from "./acp-flavor";
 import { cliSpawnTarget } from "./cli";
 import {
   type ProviderClientOperationError,
@@ -48,7 +49,7 @@ export const checkAcpAgent = Effect.fn("AcpAgent.check")((target: AgentCheckTarg
       Effect.gen(function* () {
         const secrets = Object.values(target.env).filter((value) => value.length >= 4);
         const redact = (text: string) => maskValues(redactText(text), secrets);
-        const spawnTarget = cliSpawnTarget(target.executable, target.args);
+        const spawnTarget = cliSpawnTarget(target.executable, customAgentLaunch(target.executable, target.args).args);
         let child: ChildProcessWithoutNullStreams | null = null;
         let lastStderr: string | null = null;
         let pendingStderr = "";
