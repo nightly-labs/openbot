@@ -1,0 +1,32 @@
+diff --git a/windowsPtyAgent.js b/windowsPtyAgent.js
+index 7f35a2a3e68485a8a39ad1a162279ac82138b7ba..134530ba0dfbe89c93bf1fb2402c436361a30b86 100644
+--- a/windowsPtyAgent.js
++++ b/windowsPtyAgent.js
+@@ -98,21 +98,14 @@ var WindowsPtyAgent = /** @class */ (function () {
+         this._ptyNative.clear(this._pty);
+     };
+     WindowsPtyAgent.prototype.kill = function () {
+-        var _this = this;
+         this._inSocket.readable = false;
+         this._outSocket.readable = false;
+-        // Tell the agent to kill the pty, this releases handles to the process
+-        this._getConsoleProcessList().then(function (consoleProcessList) {
+-            consoleProcessList.forEach(function (pid) {
+-                try {
+-                    process.kill(pid);
+-                }
+-                catch (e) {
+-                    // Ignore if process cannot be found (kill ESRCH error)
+-                }
+-            });
+-            _this._ptyNative.kill(_this._pty);
+-        });
++        try {
++            process.kill(this._innerPid);
++        }
++        catch (e) {
++        }
++        this._ptyNative.kill(this._pty);
+         this._conoutSocketWorker.dispose();
+     };
+     WindowsPtyAgent.prototype._getConsoleProcessList = function () {

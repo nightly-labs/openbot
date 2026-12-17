@@ -546,6 +546,7 @@
     "@expo/cli@58.1.24": "patches/@expo%2Fcli@58.1.24.patch",
     "solid-recharts@1.0.1": "patches/solid-recharts@1.0.1.patch",
     "@react-native-masked-view/masked-view@0.3.2": "patches/@react-native-masked-view%2Fmasked-view@0.3.2.patch",
+    "@lydell/node-pty@1.1.0": "patches/@lydell%2Fnode-pty@1.1.0.patch",
     "expo-background-task@58.0.14": "patches/expo-background-task@58.0.14.patch",
     "expo-network@58.0.6": "patches/expo-network@58.0.6.patch",
     "react-native-keyboard-controller@1.22.7": "patches/react-native-keyboard-controller@1.22.7.patch",
