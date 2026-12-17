@@ -3196,6 +3196,14 @@ export class ProviderRuntime implements ProviderPort {
     return yield* this.#restartWhenIdle(provider, false);
   }).bind(this);
 
+  readonly renewRunningProcessesWhenIdle = Effect.fn("ProviderRuntime.renewRunningProcessesWhenIdle")(function* (
+    this: ProviderRuntime,
+    provider: AgentProvider,
+  ) {
+    yield* providerStep(() => this.#countActivation(provider));
+    if (this.#clients.has(provider)) yield* this.#restartWhenIdle(provider, false);
+  }).bind(this);
+
   readonly chooseInstalledCli = Effect.fn("ProviderRuntime.chooseInstalledCli")(function* (
     this: ProviderRuntime,
     provider: AgentProvider,
