@@ -68,6 +68,13 @@ const CODEX_APP_SANDBOX_ENV = "CODEX_WINDOWS_REGISTERED_CORE";
 const LINUX_SANDBOX_PROBE_TIMEOUT_MS = 10_000;
 const LINUX_SANDBOX_PROBE_OUTPUT_LIMIT = 64 * 1024;
 const decodeBackgroundTerminals = Schema.decodeUnknownSync(Schema.Struct({ data: Schema.Array(Schema.Unknown) }));
+const decodeBackgroundTerminalPage = Schema.decodeUnknownSync(
+  Schema.Struct({
+    data: Schema.Array(Schema.Struct({ itemId: Schema.String, processId: Schema.String })),
+    nextCursor: Schema.optional(Schema.NullOr(Schema.String)),
+  }),
+);
+const decodeTerminateResponse = Schema.decodeUnknownSync(Schema.Struct({ terminated: Schema.Boolean }));
 const SUBAGENT_OWNER_TOOLS: ReadonlySet<unknown> = new Set(["spawnAgent", "resumeAgent", "sendInput"]);
 const CODEX_STOP_GRACE_MS = 10_000;
 const CODEX_THREAD_CLOSE_WAIT_MS = 10_000;
@@ -161,6 +168,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   readonly #abandonedTurns = new Map<string, { threadId: string; at: number }>();
   readonly #subagentParents = new Map<string, string>();
   readonly #stoppedParents = new Set<string>();
+  readonly #turnCommands = new Map<string, Map<string, string | null>>();
+  readonly #commandStops = new Set<string>();
   readonly #turnClocks = new Map<string, TurnClock>();
   readonly #persistentThreads = new Set<string>();
   readonly #hostRequests = new Map<string, { threadId: string; turnKey: string }>();
@@ -330,6 +339,124 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     );
     return terminals.data.length > 0;
   });
+
+  readonly stopTurnCommands = Effect.fn("CodexAppServer.stopTurnCommands")(function* (
+    this: CodexAppServerClient,
+    threadId: string,
+    turnId: string,
+  ) {
+    if (!this.running) return;
+    const key = JSON.stringify([threadId, turnId]);
+    if (this.#liveTurns.has(key) || this.#abandonedTurns.has(key)) this.#commandStops.add(key);
+    const owned = new Map<string, ReadonlyMap<string, string | null>>();
+    const ownCommands = this.#turnCommands.get(key);
+    if (ownCommands) owned.set(threadId, new Map(ownCommands));
+    for (const child of this.#subagentThreadsOf(threadId)) {
+      const commands = this.#threadCommands(child);
+      if (commands.size > 0) owned.set(child, commands);
+    }
+    yield* Effect.forEach(owned, ([thread, commands]) => this.#endCommands(thread, commands), {
+      concurrency: "unbounded",
+      discard: true,
+    });
+  });
+
+  readonly #endCommands = Effect.fn("CodexAppServer.endCommands")(function* (
+    this: CodexAppServerClient,
+    threadId: string,
+    commands: ReadonlyMap<string, string | null>,
+  ) {
+    const processIds = new Set([...commands.values()].filter(isString));
+    const ownedBy = (rows: readonly { itemId: string; processId: string }[]) =>
+      rows.filter((row) => commands.has(row.itemId) || processIds.has(row.processId));
+    const running = ownedBy(yield* this.#listTerminals(threadId));
+    if (running.length === 0) return;
+    yield* Effect.forEach(
+      running,
+      (row) =>
+        this.request(
+          "thread/backgroundTerminals/terminate",
+          { threadId, processId: row.processId },
+          decodeTerminateResponse,
+        ),
+      { concurrency: "unbounded", discard: true },
+    );
+    const left = ownedBy(yield* this.#listTerminals(threadId)).length;
+    if (left > 0)
+      return yield* Effect.fail(
+        new ProviderClientOperationError({
+          cause: new Error(`Codex kept ${left} commands of a stopped turn running.`),
+        }),
+      );
+  });
+
+  readonly #listTerminals = Effect.fn("CodexAppServer.listTerminals")(function* (
+    this: CodexAppServerClient,
+    threadId: string,
+  ) {
+    const rows: { itemId: string; processId: string }[] = [];
+    let cursor: string | null = null;
+    do {
+      const page: ReturnType<typeof decodeBackgroundTerminalPage> = yield* this.request(
+        "thread/backgroundTerminals/list",
+        cursor === null ? { threadId } : { threadId, cursor },
+        decodeBackgroundTerminalPage,
+      );
+      rows.push(...page.data);
+      cursor = page.nextCursor ?? null;
+    } while (cursor !== null);
+    return rows;
+  });
+
+  #trackTurnCommand(method: string, params: unknown, turnKey: string | null): void {
+    if (turnKey === null || !isRecord(params) || !isString(params.threadId)) return;
+    if (method === "turn/completed") {
+      this.#commandStops.delete(turnKey);
+      return;
+    }
+    const item = params.item;
+    if (
+      (method !== "item/started" && method !== "item/completed") ||
+      !isRecord(item) ||
+      item.type !== "commandExecution" ||
+      !isString(item.id)
+    )
+      return;
+    const commands = this.#turnCommands.get(turnKey) ?? new Map<string, string | null>();
+    const processId = isString(item.processId) ? item.processId : null;
+    if (method === "item/completed") commands.delete(item.id);
+    else commands.set(item.id, processId);
+    if (commands.size > 0) this.#turnCommands.set(turnKey, commands);
+    else this.#turnCommands.delete(turnKey);
+    if (method !== "item/started" || !this.#commandStops.has(turnKey)) return;
+    Effect.runFork(
+      this.#endCommands(params.threadId, new Map([[item.id, processId]])).pipe(
+        Effect.catch((failure) =>
+          Effect.sync(() =>
+            logger.warn("Codex started a command after its turn stopped, and it could not be stopped.", {
+              error: failure.cause,
+            }),
+          ),
+        ),
+      ),
+    );
+  }
+
+  #threadCommands(threadId: string): Map<string, string | null> {
+    const prefix = `${JSON.stringify([threadId]).slice(0, -1)},`;
+    const commands = new Map<string, string | null>();
+    for (const [key, turnCommands] of this.#turnCommands)
+      if (key.startsWith(prefix)) for (const [itemId, processId] of turnCommands) commands.set(itemId, processId);
+    return commands;
+  }
+
+  #subagentThreadsOf(threadId: string): string[] {
+    const threads = [threadId];
+    for (let index = 0; index < threads.length; index += 1)
+      for (const [child, parent] of this.#subagentParents)
+        if (parent === threads[index] && !threads.includes(child)) threads.push(child);
+    return threads.slice(1);
+  }
 
   readonly replaceForNextTurn = Effect.fn("CodexAppServer.replaceForNextTurn")(function* (
     this: CodexAppServerClient,
@@ -837,6 +964,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
         });
       } else {
         const turnKey = notificationTurnKey(message.params);
+        this.#trackTurnCommand(message.method, message.params, turnKey);
         if (turnKey !== null && this.#abandonedTurns.has(turnKey)) {
           if (message.method === "turn/completed") this.#abandonedTurns.delete(turnKey);
           return;
@@ -1098,6 +1226,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     this.#abandonedTurns.clear();
     this.#subagentParents.clear();
     this.#stoppedParents.clear();
+    this.#turnCommands.clear();
+    this.#commandStops.clear();
     this.#turnClocks.clear();
     this.#persistentThreads.clear();
     this.#hostRequests.clear();

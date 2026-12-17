@@ -531,6 +531,12 @@ OpenBot unloads a session that has no turn, keeps its identity, and resumes it a
   default) with no activity. That unload ends the thread's unified exec processes and its MCP servers.
   An agent delete sends `thread/archive` after the unsubscribe: Codex ends the thread before it answers,
   so Windows can remove the workspace (#6266).
+- Codex keeps the commands of a turn after `turn/interrupt`. So a Stop, a stop from a routine, channel or chat app,
+  and "Stop all agents" also end the commands that the stopped turn and its subagents started
+  (`CodexAppServerClient.stopTurnCommands`): it matches the thread's background terminals to the turn's
+  `commandExecution` items by item ID or process ID, sends `thread/backgroundTerminals/terminate` for each, and
+  lists them again. A command that the turn starts after the Stop ends too. Commands of earlier turns, such as
+  a server, keep running. The step runs in the background for up to 5 s and only logs a failure (#32760).
 - The Codex app server keeps the tool list of each MCP server in memory for 30 minutes. With a valid
   list, a resumed thread does not wait for its MCP servers to start; without one, the first turn waits
   up to `mcp_optional_startup_grace_ms` (10 s) for each slow server. So `ProviderRuntime` stops an
