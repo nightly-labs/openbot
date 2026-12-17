@@ -87,6 +87,12 @@ function withUnpublishedSection(source: string): string {
 }
 
 const original = readFileSync(CHANGELOG, "utf8");
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.once(signal, () => {
+    writeFileSync(CHANGELOG, original);
+    process.exit(1);
+  });
+}
 const port = await freePort();
 const origin = `http://127.0.0.1:${port}`;
 const site = spawn(
