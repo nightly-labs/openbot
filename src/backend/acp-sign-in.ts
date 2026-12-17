@@ -161,7 +161,7 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
             const url = URL.parse(line.trim());
             if (url && pagesRead === 1 && signInPage.site === "google" && isGoogleLocalSignInPage(url)) {
               if (signInPage.otherDevice) return signInFailed(signInPage.otherDevice);
-              return openPage(url.toString());
+              return openPage(localSignInPageOverHttp(url));
             }
             if (!url || !SIGN_IN_PAGES[signInPage.site](url) || url.username || url.password) return browserFailed();
             opened = true;
@@ -319,6 +319,14 @@ export function isGoogleLocalSignInPage(url: URL): boolean {
     !url.username &&
     !url.password
   );
+}
+
+const LOCAL_PAGE_TRANSPORT = "useWebSocket";
+
+function localSignInPageOverHttp(url: URL): string {
+  const page = new URL(url);
+  page.searchParams.set(LOCAL_PAGE_TRANSPORT, "false");
+  return page.toString();
 }
 
 export type SignInPageSite = "google" | "devin";
