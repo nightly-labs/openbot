@@ -39,7 +39,7 @@ import { createOpenBotLogger, redactText } from "@openbot/logging";
 import { type CauseCode, classifyFailure, isCauseCode } from "@openbot/telemetry";
 import { classifyUserError, userErrorMessage } from "@openbot/user-errors";
 import { Cause, Deferred, Effect, Exit, Schedule, Schema, Scope } from "effect";
-import type { AgentClient } from "../agent-client";
+import type { AgentClient, AgentProvider } from "../agent-client";
 import type { AgentStore } from "../agent-store";
 import type { BrowserOperationError } from "../browser-effects";
 import type { BrowserDynamicToolHooks } from "../browser-tool-actions";
@@ -54,6 +54,7 @@ import {
   MESSAGING_LANE,
   type UsageLimitContinuation,
 } from "../mailbox-store";
+import type { McpCallOrigin } from "../mcp-approval-relay";
 import type { ModelTextMask } from "../mcp-redaction";
 import { perfCount } from "../perf-probe-hooks";
 import {
@@ -458,6 +459,12 @@ interface HeldQuietAnswer {
   message: ConversationMessage;
 }
 
+export interface McpToolTurn {
+  provider: AgentProvider;
+  threadId: string;
+  turnId: string;
+}
+
 interface RunningTurn {
   client: AgentClient;
   agentId: string;
@@ -478,6 +485,7 @@ interface RunningTurn {
   narrationStepKnown: boolean;
   narrationOpenTools: ReadonlySet<string>;
   openTools: Set<string>;
+  openMcpTools: Map<string, string>;
   failureReports: Set<string>;
   lastEventAt: number;
   ownFailureAt: number | null;
@@ -766,6 +774,20 @@ export class TurnLifecycle {
 
   turnSession(turnId: string): string | undefined {
     return this.#runningTurns.get(turnId)?.threadId;
+  }
+
+  turnForMcpTool(agentId: string, tool: string, origin: McpCallOrigin): McpToolTurn | null {
+    const turns = [...this.#runningTurns].filter(([, running]) => running.agentId === agentId);
+    const exact = turns.filter(
+      ([, running]) =>
+        running.threadId === origin.threadId || (origin.itemId !== null && running.openMcpTools.has(origin.itemId)),
+    );
+    const calling =
+      exact.length > 0 ? exact : turns.filter(([, running]) => [...running.openMcpTools.values()].includes(tool));
+    const [turnId, running] = (calling.length > 0 ? calling : turns).toSorted(
+      ([, left], [, right]) => right.startedAt - left.startedAt,
+    )[0] ?? [null, null];
+    return turnId && running ? { provider: running.client.provider, threadId: running.threadId, turnId } : null;
   }
 
   startedTask(turnId: string): void {
@@ -2158,6 +2180,7 @@ export class TurnLifecycle {
           narrationStepKnown: false,
           narrationOpenTools: new Set(),
           openTools: new Set(),
+          openMcpTools: new Map(),
           failureReports: new Set(),
           lastEventAt: Date.now(),
           ownFailureAt: null,
@@ -4833,6 +4856,9 @@ export class TurnLifecycle {
       running.toolsSinceCompaction.add(item.id);
       if (completed) lastToolClosed = openTools.delete(item.id) && openTools.size === 0;
       else openTools.add(item.id);
+      const mcpTool = completed ? undefined : toolUsage(item)?.tool;
+      if (completed) running.openMcpTools.delete(item.id);
+      else if (mcpTool) running.openMcpTools.set(item.id, mcpTool);
     }
     const failure = completed ? toolFailureText(item, (text) => this.#hooks.redactMcp(text)) : null;
     this.#observeTraceStep(turnId, item, completed, toolProgress, failure);

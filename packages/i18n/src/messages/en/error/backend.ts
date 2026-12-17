@@ -398,6 +398,10 @@ export const messages = defineMessages("error.backend", {
     "The MCP server refused this request, but the sign-in to it is still active. Possibly the account cannot use this tool, or the sign-in did not give all the necessary access. The user can examine the plan and the access of the account at the service, or sign in to the server again in OpenBot and allow all the access that it asks for.",
   "error.backend.mcpOAuthScopeNeeded":
     "The MCP server needs more access for this request than the sign-in gives. The sign-in is kept for the other tools. The user must sign in to the server again in OpenBot and allow the access that it asks for.",
+  "error.backend.mcpApprovalDeclined":
+    "The user did not approve this action in OpenBot, so the app did not do it. Do not try it again unless the user asks for it.",
+  "error.backend.mcpApprovalNobodyAnswers":
+    "This app asks for the user's approval for this action, but nobody can answer an approval in this conversation, for example in a routine or a chat-app conversation. The app did not do it. Ask the user to do it in an OpenBot chat, or in the app itself.",
   "error.backend.mcpApprovalUnavailable":
     "This app asks for the user's approval for this action, but this agent cannot show the approval yet. Nothing was changed. The user can do this action in the app itself, for example on its web page.",
   "error.backend.mcpServerUnreachable": "OpenBot could not reach the server. Check the URL and your network.",

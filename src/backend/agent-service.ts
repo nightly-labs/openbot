@@ -908,6 +908,20 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         emitError: (code, error) => this.#emitError(code, error),
         refreshAllAgentRuntimes: (timing) => this.#threads.refreshAllAgentRuntimes(timing),
         googleAppsStopped: (agentId, stop) => this.#tools.postGoogleAppsStop(agentId, stop),
+        mcpApproval: (agentId, prompt, signal) => {
+          const turn = this.#turn.turnForMcpTool(agentId, prompt.tool, prompt.origin);
+          return turn
+            ? this.#attention.awaitMcpApproval(
+                {
+                  ...turn,
+                  serverName: prompt.serverName,
+                  message: prompt.message,
+                  requestedSchema: prompt.requestedSchema,
+                },
+                signal,
+              )
+            : Effect.succeed(null);
+        },
       },
     });
     this.#mediaCatalog = new WorkflowMediaCatalogCache({
