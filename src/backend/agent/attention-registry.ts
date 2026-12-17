@@ -3449,23 +3449,18 @@ export class AttentionRegistry {
     const found = yield* Effect.result(
       Effect.gen(function* () {
         if (Result.isFailure(parsed)) return yield* parsed.failure;
-        const candidates = loginId ? [] : ((yield* vault.loginsFor(request.origin, agentId)) ?? []).filter(fits);
-        const account = (name: string | null | undefined) => name?.trim().toLowerCase() ?? "";
-        const wanted = account(args?.username);
-        const only = candidates.length === 1 ? candidates[0] : undefined;
-        const saved = account(only?.username);
-        if (only && wanted && saved && saved !== wanted)
-          return { chosen: false as const, several: false, otherAccount: true };
-        const chosen = loginId ?? only?.id;
-        if (!chosen) return { chosen: false as const, several: candidates.length > 1, otherAccount: false };
-        const secret = yield* vault.secretFor(chosen, request.origin, kind, agentId);
-        const listed = secret || !loginId ? null : yield* Effect.result(vault.loginsFor(request.origin, agentId));
+        if (!loginId) {
+          const candidates = ((yield* vault.loginsFor(request.origin, agentId)) ?? []).filter(fits);
+          return { chosen: false as const, several: candidates.length > 1 };
+        }
+        const secret = yield* vault.secretFor(loginId, request.origin, kind, agentId);
+        const listed = secret ? null : yield* Effect.result(vault.loginsFor(request.origin, agentId));
         const sitesLogins = listed !== null && Result.isSuccess(listed) ? (listed.success ?? []) : null;
         const unknown = sitesLogins !== null && !sitesLogins.some((candidate) => candidate.id === loginId);
-        const code = withCode && secret ? yield* vault.secretFor(chosen, request.origin, "totp", agentId) : undefined;
+        const code = withCode && secret ? yield* vault.secretFor(loginId, request.origin, "totp", agentId) : undefined;
         return {
           chosen: true as const,
-          loginId: chosen,
+          loginId,
           secret,
           code,
           unknown,
@@ -3482,15 +3477,10 @@ export class AttentionRegistry {
     }
     const login = found.success;
     if (this.#takeovers.get(requestId) !== pending) return false;
-    if (!login.chosen && login.otherAccount)
-      return skip(
-        "other-username",
-        "the only saved login for this site has another username than this sign-in, so the user types the password. When the sign-in is for that saved account, call list_logins and use its loginId.",
-      );
     if (!login.chosen)
       return skip(
-        "no-login",
-        "no saved login matches this site, or several match and the call has no loginId from list_logins.",
+        "no-login-id",
+        "the call has no loginId from list_logins, so the user types the password.",
         login.several ? { card: "login-choice" } : {},
       );
     if (login.unknown)

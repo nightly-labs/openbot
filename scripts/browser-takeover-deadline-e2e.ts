@@ -1205,7 +1205,7 @@ try {
   );
 
   await step(
-    "a sign-in of another username than the only saved login gets the card, not that login (#12070)",
+    "a sign-in without loginId gets the card, not the only saved login, also with its username (#12070, #32176)",
     async () => {
       const vaultFills: string[] = [];
       const vaultEvents: AgentEvent[] = [];
@@ -1257,7 +1257,7 @@ try {
         },
       });
       const cards = () => vaultEvents.filter((event) => event.type === "browser-takeover-requested").length;
-      const signIn = (username?: string) => {
+      const signIn = ({ username, loginId }: { username?: string; loginId?: string } = {}) => {
         const id = nextRequest++;
         return runCauseEffect(
           vaultRegistry.surfaceBrowserTakeover(client, {
@@ -1276,45 +1276,54 @@ try {
                 submission: "click",
                 submitTarget: { kind: "css", selector: "#submit" },
                 ...(username === undefined ? {} : { username }),
+                ...(loginId === undefined ? {} : { loginId }),
               },
             },
           }),
         );
       };
-      const shown = cards();
-      const other = signIn("b@example.test");
-      let answered = false;
-      void other.finally(() => {
-        answered = true;
-      });
-      while (cards() === shown && !answered) await new Promise((done) => setImmediate(done));
-      assert.deepEqual(vaultFills, [], "the password of the other account was filled");
-      const card = vaultRegistry.runtimeAttention().pendingBrowserTakeovers[0];
-      assert(card?.secret, "no password card for the other account");
-      assert.equal(card.vaultSkip, undefined, "the card names a vault reason for another account");
-      await runCauseEffect(
-        vaultRegistry.respondToBrowserSecret({
-          requestId: card.requestId,
-          agentId: AGENT,
-          decision: "submit",
-          secret: SECRET,
-        }),
+      const typedOnCard = async (start: () => ReturnType<typeof signIn>, label: string) => {
+        const shown = cards();
+        const fillsBefore = vaultFills.length;
+        const call = start();
+        let answered = false;
+        void call.finally(() => {
+          answered = true;
+        });
+        while (cards() === shown && !answered) await new Promise((done) => setImmediate(done));
+        assert.equal(vaultFills.length, fillsBefore, `the saved password was filled for ${label}`);
+        const card = vaultRegistry.runtimeAttention().pendingBrowserTakeovers[0];
+        assert(card?.secret, `no password card for ${label}`);
+        assert.equal(card.vaultSkip, undefined, `the card names a vault reason for ${label}`);
+        await runCauseEffect(
+          vaultRegistry.respondToBrowserSecret({
+            requestId: card.requestId,
+            agentId: AGENT,
+            decision: "submit",
+            secret: SECRET,
+          }),
+        );
+        const answer = answerOf(await call);
+        assert.equal(answer.status, "completed");
+        assert.equal(vaultFills.at(-1), SECRET, `the card did not fill what the user typed for ${label}`);
+        return answer;
+      };
+      const other = await typedOnCard(() => signIn({ username: "b@example.test" }), "another account");
+      const named = answerOf(await signIn({ loginId: "openbot:a" }));
+      assert.equal(named.status, "completed");
+      assert.equal(vaultFills.at(-1), VAULT_SECRET, "the saved login named by loginId was not filled");
+      const same = await typedOnCard(
+        () => signIn({ username: " A@Example.test" }),
+        "the saved account without loginId",
       );
-      const typed = answerOf(await other);
-      assert.equal(typed.status, "completed");
-      assert.deepEqual(vaultFills, [SECRET], "the card did not fill what the user typed");
-      const same = answerOf(await signIn(" A@Example.test"));
-      const unnamed = answerOf(await signIn());
-      assert.equal(same.status, "completed");
-      assert.equal(unnamed.status, "completed");
-      assert.deepEqual(vaultFills, [SECRET, VAULT_SECRET, VAULT_SECRET], "the saved login was not filled");
-      assert.equal(cards(), shown + 1, "a card opened for the saved account");
+      const unnamed = await typedOnCard(() => signIn(), "a sign-in with no username and no loginId");
       savedUsername = null;
-      const noSavedUsername = answerOf(await signIn("b@example.test"));
-      assert.equal(noSavedUsername.status, "completed");
-      assert.equal(vaultFills.at(-1), VAULT_SECRET, "the login with no username was not filled");
-      assert.equal(cards(), shown + 1, "a card opened for the login with no username");
-      return { typed, same, unnamed, noSavedUsername };
+      const noSavedUsername = await typedOnCard(
+        () => signIn({ username: "b@example.test" }),
+        "a login with no username without loginId",
+      );
+      assert.deepEqual(vaultFills, [SECRET, VAULT_SECRET, SECRET, SECRET, SECRET]);
+      return { other, named, same, unnamed, noSavedUsername };
     },
   );
 
