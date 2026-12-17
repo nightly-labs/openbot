@@ -732,7 +732,8 @@ try {
     try {
       const plain = ask(repliesSpec, "turn-task-1");
       const ownerOnly = ask(ownerOnlySpec, "turn-task-1");
-      registry.releaseForUserMessage("agent-1", THREAD, "turn-task-1", true, true);
+      registry.cancelRequest(client, plain.id, true);
+      registry.cancelRequest(client, ownerOnly.id, true);
       assert.equal(plain.message.uiBlock?.state.status, "pending");
       registry.closeDetachedPrompts("agent-1", THREAD, false, false);
       assert.equal(plain.message.uiBlock?.state.status, "closed", "the task message did not close the card");
