@@ -225,6 +225,27 @@ export function newestNotificationDefaults(
   return newest;
 }
 
+export interface NotificationDefaultsSource {
+  defaults: NotificationDefaults | null | undefined;
+  keepsOnlyMyAgents: boolean;
+}
+
+export function newestNotificationDefaultsOf(
+  sources: readonly NotificationDefaultsSource[],
+): NotificationDefaults | null {
+  const newest = newestNotificationDefaults(sources.map((source) => source.defaults));
+  if (!newest) return null;
+  const { onlyMyAgents: _newestOnlyMyAgents, ...shared } = newest;
+  const keeping = newestNotificationDefaults(
+    sources.filter((source) => source.keepsOnlyMyAgents).map((source) => source.defaults),
+  );
+  return keeping?.onlyMyAgents ? { ...shared, onlyMyAgents: true } : shared;
+}
+
+export function showsOnlyMyAgents(rules: NotificationRules | null | undefined): boolean {
+  return (rules?.otherMembersAgentIds?.length ?? 0) > 0 || rules?.defaults.onlyMyAgents === true;
+}
+
 export function sameNotificationDefaults(left: NotificationDefaults, right: NotificationDefaults): boolean {
   return (
     left.phoneOnlyWhenAway === right.phoneOnlyWhenAway &&

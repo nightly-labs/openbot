@@ -11,9 +11,10 @@ import type { MobileTextKey } from "@openbot/i18n/mobile";
 import {
   defaultNotificationDefaults,
   effectiveNotificationKinds,
-  newestNotificationDefaults,
+  newestNotificationDefaultsOf,
   notificationException,
   sameNotificationDefaults,
+  showsOnlyMyAgents,
 } from "@openbot/team-client/notification-rules";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
@@ -125,16 +126,21 @@ export function NotificationRulesSettings({ servers }: { servers: readonly Mobil
     () => servers.filter((server) => server.state === "online" && byServer[server.id]),
     [servers, byServer],
   );
-  const newest = useMemo(() => {
-    const keepingFirst = [
-      ...servers.filter((server) => canSetOnlyMyAgents(server.id)),
-      ...servers.filter((server) => !canSetOnlyMyAgents(server.id)),
-    ];
-    return newestNotificationDefaults(keepingFirst.map((server) => byServer[server.id]?.defaults));
-  }, [servers, byServer, canSetOnlyMyAgents]);
+  const newest = useMemo(
+    () =>
+      newestNotificationDefaultsOf(
+        servers.map((server) => ({
+          defaults: byServer[server.id]?.defaults,
+          keepsOnlyMyAgents: canSetOnlyMyAgents(server.id),
+        })),
+      ),
+    [servers, byServer, canSetOnlyMyAgents],
+  );
   const defaults = newest ?? defaultNotificationDefaults();
   const editable = writable.length > 0;
-  const onlyMyAgentsShown = writable.some((server) => canSetOnlyMyAgents(server.id));
+  const onlyMyAgentsShown = writable.some(
+    (server) => canSetOnlyMyAgents(server.id) && showsOnlyMyAgents(byServer[server.id]),
+  );
 
   const syncTried = useRef(new Set<string>());
   useEffect(() => {

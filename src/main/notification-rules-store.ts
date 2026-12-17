@@ -147,8 +147,8 @@ export class NotificationRulesStore {
         ),
       );
       if (!written) return this.rules(key);
-      const rules = this.rules(key);
-      yield* this.#levels.replace(key, legacyLevelsFromNotificationRules(rules));
+      const rules = this.#withOtherMembersAgents(key, { saved: true, ...written });
+      yield* this.#levels.replace(key, legacyLevelsFromNotificationRules(this.rules(key)));
       for (const listener of this.#listeners) listener(key);
       return rules;
     });

@@ -1988,7 +1988,9 @@ export async function createApplicationServices({
     (key) => {
       const serverId = teamStore.configured ? teamStore.getIdentity()?.serverId : undefined;
       const memberId = key === OWNER_NOTIFICATION_KEY ? teamStore.getOwnerMemberId() : key;
-      return serverId && memberId ? otherMembersAgentIds(agentAccess.levels(serverId), memberId) : [];
+      if (!serverId || !memberId) return [];
+      const existing = new Set(service.listAgents().map((agent) => agent.id));
+      return otherMembersAgentIds(agentAccess.levels(serverId), memberId).filter((agentId) => existing.has(agentId));
     },
   );
   const sidebarPins = new SidebarPinStore(join(app.getPath("userData"), SIDEBAR_PINS_FILE));

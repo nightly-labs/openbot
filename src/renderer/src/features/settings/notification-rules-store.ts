@@ -13,10 +13,11 @@ import {
 } from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { AGENTS_SYNC_COLLECTION, CHANNELS_SYNC_COLLECTION } from "@openbot/contracts/team-protocol/sync-collections";
 import {
-  newestNotificationDefaults,
+  newestNotificationDefaultsOf,
   putNotificationException,
   removeNotificationException,
   sameNotificationDefaults,
+  showsOnlyMyAgents,
 } from "@openbot/team-client/notification-rules";
 import type { NotificationRulesServer } from "@openbot/ui/features/settings/NotificationRules";
 import { createEffect, createMemo, createStore, onSettled } from "solid-js";
@@ -179,8 +180,12 @@ export function createNotificationRulesModel(options: {
   }
 
   function newestDefaults(serverIds: readonly string[]): NotificationDefaults | null {
-    const keepingFirst = [...serverIds.filter(keepsOnlyMyAgents), ...serverIds.filter((id) => !keepsOnlyMyAgents(id))];
-    return newestNotificationDefaults(keepingFirst.map((serverId) => entries[serverId]?.rules?.defaults));
+    return newestNotificationDefaultsOf(
+      serverIds.map((serverId) => ({
+        defaults: entries[serverId]?.rules?.defaults,
+        keepsOnlyMyAgents: keepsOnlyMyAgents(serverId),
+      })),
+    );
   }
 
   function keepsOnlyMyAgents(serverId: string): boolean {
@@ -196,7 +201,9 @@ export function createNotificationRulesModel(options: {
     );
   }
 
-  const onlyMyAgentsAvailable = createMemo(() => writableServerIds().some(keepsOnlyMyAgents));
+  const onlyMyAgentsAvailable = createMemo(() =>
+    writableServerIds().some((serverId) => keepsOnlyMyAgents(serverId) && showsOnlyMyAgents(entries[serverId]?.rules)),
+  );
 
   const defaults = createMemo((): NotificationDefaults | null => newestDefaults(writableServerIds()));
 
