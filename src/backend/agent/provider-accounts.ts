@@ -340,6 +340,7 @@ export class ProviderAccounts {
             timeoutMs: codeSignIn.command.timeoutMs,
             ...(closeInput ? { closeInput: true } : {}),
             ...(pipedInput ? { pipedInput: true } : {}),
+            ...(codeSignIn.command.failureText ? { failureText: codeSignIn.command.failureText } : {}),
           }).pipe(Effect.mapError((error) => new ProviderAccountFailed({ cause: error.cause })));
           const prompt = yield* login.prompt.pipe(
             Effect.mapError((error) => new ProviderAccountFailed({ cause: error.cause })),

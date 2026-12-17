@@ -224,6 +224,8 @@ export const messages = {
     "Este servidor no permite iniciar sesión con un código pegado. Inicia sesión en el navegador del equipo del servidor.",
   "error.provider.claudeLoginNotSaved":
     "Claude no pudo guardar el inicio de sesión en el Mac. Reinicia el Mac donde se ejecuta OpenBot y vuelve a conectar Claude.",
+  "error.provider.claudeGatewaySignIn":
+    "Tu organización configuró Claude en el equipo donde se ejecuta OpenBot para usar el inicio de sesión con Cloud gateway. OpenBot no puede hacer este inicio de sesión. En ese equipo, abre Claude Code en una terminal, escribe /login e inicia sesión. Después reinicia OpenBot.",
   "error.provider.cliBusyRetry":
     "La CLI de {provider} está procesando un turno. Espera a que termine e inténtalo de nuevo.",
   "error.provider.cliSigningIn":

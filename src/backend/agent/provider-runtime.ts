@@ -2468,6 +2468,7 @@ export class ProviderRuntime implements ProviderPort {
               ...(command.closeInput ? { closeInput: true } : {}),
               ...(command.pipedInput ? { pipedInput: true } : {}),
               ...(command.savedSignIn ? { savedSignIn: command.savedSignIn(cli, { ...process.env, ...env }) } : {}),
+              ...(command.failureText ? { failureText: command.failureText } : {}),
             });
           }),
         command.timeoutMs,
@@ -5247,7 +5248,10 @@ function linkSignIn(
       Deferred.await(page).pipe(Effect.map((verificationUrl): CliCodePrompt => ({ flow: "link", verificationUrl }))),
       done.pipe(
         Effect.as(null),
-        Effect.mapError((cause) => new CliCodeLoginFailed({ cause })),
+        Effect.mapError(
+          (failure) =>
+            new CliCodeLoginFailed({ cause: failure.cause instanceof ProviderSignInError ? failure.cause : failure }),
+        ),
       ),
     ).pipe(
       Effect.timeoutOrElse({ duration: PROMPT_TIMEOUT_MS, orElse: () => Effect.fail(noLink()) }),

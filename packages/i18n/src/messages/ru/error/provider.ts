@@ -215,6 +215,8 @@ export const messages = {
     "Этот сервер не поддерживает вход со вставленным кодом. Выполните вход на компьютере сервера, в его браузере.",
   "error.provider.claudeLoginNotSaved":
     "Claude не удалось сохранить вход на Mac. Перезапустите Mac, на котором работает OpenBot, и снова подключите Claude.",
+  "error.provider.claudeGatewaySignIn":
+    "Ваша организация настроила Claude на компьютере, где работает OpenBot, на вход через Cloud gateway. OpenBot не может выполнить этот вход. На этом компьютере откройте Claude Code в терминале, введите /login и войдите. Затем перезапустите OpenBot.",
   "error.provider.cliBusyRetry": "{provider} CLI выполняет ход. Дождитесь его завершения и повторите попытку.",
   "error.provider.cliSigningIn": "CLI {provider} выполняет вход. Завершите или отмените вход, затем обновите.",
   "error.provider.cliBusyUpdate": "{provider} CLI выполняет ход. Дождитесь его завершения, затем обновите.",

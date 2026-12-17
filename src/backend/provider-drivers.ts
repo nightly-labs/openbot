@@ -264,6 +264,7 @@ const CLAUDE_CODE_SIGN_IN: ProviderCliCommand = {
   argv: ["auth", "login", "--claudeai"],
   env: CLAUDE_COMMAND_ENV,
   timeoutMs: CLI_LOGIN_TIMEOUT_MS,
+  failureText: claudeSignInFailure,
 };
 const GROK_CODE_SIGN_IN: ProviderCliCommand = {
   argv: ["--no-auto-update", "login", "--device-auth"],
@@ -271,7 +272,8 @@ const GROK_CODE_SIGN_IN: ProviderCliCommand = {
   timeoutMs: CLI_LOGIN_TIMEOUT_MS,
 };
 function claudeSignInFailure(output: string): string | null {
-  return /couldn.t save your login/iu.test(output) ? sourceText("error.provider.claudeLoginNotSaved") : null;
+  if (/couldn.t save your login/iu.test(output)) return sourceText("error.provider.claudeLoginNotSaved");
+  return /cloud gateway sign-in/iu.test(output) ? sourceText("error.provider.claudeGatewaySignIn") : null;
 }
 const CLAUDE_SIGN_IN: ProviderCliCommand = {
   argv: ["auth", "login", "--claudeai"],

@@ -188,6 +188,8 @@ export const messages = {
   "error.provider.codeLoginUnsupported": "該伺服器無法透過貼上的驗證碼登入。請在伺服器電腦上用它的瀏覽器登入。",
   "error.provider.claudeLoginNotSaved":
     "Claude 無法在 Mac 上儲存登入資訊。請重新啟動執行 OpenBot 的 Mac，然後重新連線 Claude。",
+  "error.provider.claudeGatewaySignIn":
+    "你的組織要求執行 OpenBot 的電腦上的 Claude 使用 Cloud gateway 登入。OpenBot 無法完成此登入。請在那台電腦的終端中開啟 Claude Code，輸入 /login 並登入，然後重新啟動 OpenBot。",
   "error.provider.cliBusyRetry": "{provider} CLI 正在處理一輪。請等它完成，然後重試。",
   "error.provider.cliSigningIn": "{provider} CLI 正在登入。請完成或取消登入，然後更新。",
   "error.provider.cliBusyUpdate": "{provider} CLI 正在處理一輪。請等它完成，然後更新。",

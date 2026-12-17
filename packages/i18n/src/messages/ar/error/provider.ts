@@ -202,6 +202,8 @@ export const messages = {
     "لا يمكن لهذا الخادم تسجيل الدخول برمز ملصوق. سجّل الدخول على حاسوب الخادم، في متصفحه.",
   "error.provider.claudeLoginNotSaved":
     "تعذّر على Claude حفظ تسجيل الدخول على جهاز Mac. أعد تشغيل جهاز Mac الذي يشغّل OpenBot، ثم اربط Claude مرة أخرى.",
+  "error.provider.claudeGatewaySignIn":
+    "ضبطت مؤسستك Claude على الحاسوب الذي يشغّل OpenBot لاستخدام تسجيل الدخول عبر Cloud gateway. لا يستطيع OpenBot إجراء تسجيل الدخول هذا. على ذلك الحاسوب، افتح Claude Code في نافذة طرفية، واكتب /login وسجّل الدخول. ثم أعد تشغيل OpenBot.",
   "error.provider.cliBusyRetry": "تعمل واجهة {provider} CLI على دور. انتظر حتى ينتهي، ثم أعد المحاولة.",
   "error.provider.cliSigningIn": "تُجري واجهة {provider} CLI تسجيل الدخول. أكمل تسجيل الدخول أو ألغه، ثم حدّث.",
   "error.provider.cliBusyUpdate": "تعمل واجهة {provider} CLI على دور. انتظر حتى ينتهي، ثم حدّث.",

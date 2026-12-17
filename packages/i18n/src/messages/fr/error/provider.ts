@@ -237,6 +237,8 @@ export const messages = {
     "Ce serveur ne peut pas se connecter avec un code collé. Connectez-vous sur l’ordinateur du serveur, dans son navigateur.",
   "error.provider.claudeLoginNotSaved":
     "Claude n’a pas pu enregistrer la connexion sur le Mac. Redémarrez le Mac qui exécute OpenBot, puis reconnectez Claude.",
+  "error.provider.claudeGatewaySignIn":
+    "Votre organisation a configuré Claude sur l’ordinateur qui exécute OpenBot pour utiliser la connexion par Cloud gateway. OpenBot ne peut pas faire cette connexion. Sur cet ordinateur, ouvrez Claude Code dans un terminal, tapez /login et connectez-vous. Redémarrez ensuite OpenBot.",
   "error.provider.cliBusyRetry": "La CLI {provider} traite un tour. Attendez la fin, puis réessayez.",
   "error.provider.cliSigningIn":
     "La CLI {provider} est en cours de connexion. Terminez ou annulez la connexion, puis mettez à jour.",
