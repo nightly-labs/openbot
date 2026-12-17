@@ -134,7 +134,7 @@ export function RecipientField(props: {
           autocomplete="off"
           spellcheck={false}
           aria-label={props.label}
-          invalid={props.invalid}
+          invalid={props.invalid === true}
           value={props.value.pending}
           placeholder={props.value.addresses.length === 0 ? props.placeholder : undefined}
           disabled={props.disabled}
