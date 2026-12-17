@@ -8,12 +8,14 @@ import {
   type ClearableStorageCategory,
   type ConversationStorageRow,
   type GetStorageUsageInput,
+  isWorkflowBuilderAgentId,
   STORAGE_LIMITS,
   type StorageBreakdown,
   type StorageCategory,
   type StorageDisk,
   type StorageUsage,
   type StoredFileRow,
+  withoutWorkflowBuilder,
 } from "@openbot/contracts/ipc";
 import { isOneOf } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
@@ -271,8 +273,10 @@ export class StorageUsageScanner {
         else filesByThread.set(threadId, [file]);
       }
     let truncated = false;
+    const listedThreads =
+      input.scope === "host" ? threads.filter((thread) => !isWorkflowBuilderAgentId(thread.agentId)) : threads;
     const conversations = largestFirst(
-      threads.flatMap(
+      listedThreads.flatMap(
         (thread) => this.#conversationRow(thread, threadSizes, filesByThread.get(thread.threadId) ?? []) ?? [],
       ),
       STORAGE_LIMITS.conversations,
@@ -306,7 +310,7 @@ export class StorageUsageScanner {
         breakdownRow("logs", measured.logs),
       ];
       const agentList = largestFirst(
-        agents.flatMap((agent) => {
+        withoutWorkflowBuilder(agents).flatMap((agent) => {
           const id = wireId(agent.id);
           if (!id) return [];
           return [this.#agentRow(id, measured.byWorkspace.get(agent.workspacePath) ?? 0, files, threads, threadSizes)];
