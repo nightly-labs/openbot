@@ -206,6 +206,7 @@ export type ChatMessage =
   | {
       id: string;
       kind: "memory-changes";
+      turnId?: string | undefined;
       changes: ConversationMemoryChange[];
     }
   | {
@@ -893,7 +894,12 @@ export function projectChatMessages(
     ) {
       const changes = message.memoryChanges;
       result.push(
-        projectedMarker(projectedMemoryChanges, message, () => ({ id: message.id, kind: "memory-changes", changes })),
+        projectedMarker(projectedMemoryChanges, message, () => ({
+          id: message.id,
+          kind: "memory-changes",
+          turnId: message.turnId,
+          changes,
+        })),
       );
       continue;
     }

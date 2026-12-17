@@ -514,7 +514,23 @@ function AgentTaskChat({
     },
     [removeMessage, forgetOlderMessage, queryClient, queryScope, serverId, taskId],
   );
+  const deleteTaskMessageIds = useCallback(
+    async (messageIds: readonly string[]) => {
+      try {
+        for (const messageId of messageIds) {
+          await removeMessage?.(messageId);
+          forgetOlderMessage(messageId);
+        }
+      } finally {
+        await queryClient.invalidateQueries({
+          queryKey: queryKeys.agentTaskConversation(queryScope, serverId, taskId),
+        });
+      }
+    },
+    [removeMessage, forgetOlderMessage, queryClient, queryScope, serverId, taskId],
+  );
   const deleteMessage = removeMessage && !isDraft && !closed ? deleteTaskMessage : undefined;
+  const deleteMessageIds = removeMessage && !isDraft && !closed ? deleteTaskMessageIds : undefined;
   const dictation = useComposerDictation({
     enabled: isFocused && canSend,
     focused: isFocused,
@@ -808,6 +824,7 @@ function AgentTaskChat({
           onLoadOlder={older.loadOlder}
           onBranch={branchMessage}
           onDeleteMessage={deleteMessage}
+          onDeleteMessageIds={deleteMessageIds}
           deletesAnyMessage={messageDelete.deletesAny}
           onTogglePin={togglePinMessage}
           pinnedMessageIds={pinnedMessageIds}

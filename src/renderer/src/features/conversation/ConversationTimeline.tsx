@@ -109,7 +109,7 @@ import { SettingLinkChatCard } from "./SettingLinkChatCard";
 import { SkillSuggestionChatCard, skillSuggestionOutcome } from "./SkillSuggestionChatCard";
 import { PENDING_SEND_ID_PREFIX, pendingSendRetrySafe } from "./stores/pending-send-store";
 import { createSubagentDock } from "./subagent-dock";
-import { createTurnSteps, SUBAGENT_SPAN_PREFIX } from "./turn-steps";
+import { createTurnSteps, isTurnAnswer, SUBAGENT_SPAN_PREFIX } from "./turn-steps";
 import { useTurnTrace } from "./turn-trace";
 
 function markerOnlyMessage(message: AgentMessage): boolean {
@@ -292,7 +292,24 @@ export function ConversationTimeline() {
     if (props.canDeleteMessage && !props.canDeleteMessage(message)) return;
     return () => setDeleteTargetId(message.id);
   };
-  const deleteMessage = (messageId: string) => props.onDeleteMessage?.(messageId) ?? Promise.resolve();
+  const leftoverStepIds = (turnId: string | undefined): string[] => {
+    if (channel || !turnId || turnId === props.activeTurnId) return [];
+    const turn = props.messages.filter((message) => message.turnId === turnId);
+    if (turn.some((message) => message.streaming || isTurnAnswer(message))) return [];
+    return turn.flatMap((message) => {
+      if (message.kind === "thinking") return message.itemIds ?? [];
+      return message.kind === "memory-changes" ? [message.id] : [];
+    });
+  };
+  const leftoverStepsDeleteAction = (message: AgentMessage) =>
+    leftoverStepIds(message.turnId).length > 0 ? deleteAction(message) : undefined;
+  const deleteMessage = async (messageId: string) => {
+    const remove = props.onDeleteMessage;
+    if (!remove) return;
+    const row = props.messages.find((message) => message.id === messageId);
+    const stepRow = row?.kind === "thinking" || row?.kind === "memory-changes";
+    for (const id of stepRow ? leftoverStepIds(row.turnId) : [messageId]) await remove(id);
+  };
   const pinAction = (message: AgentMessage) => {
     if (!messagePins.available() || message.streaming || message.id.startsWith(PENDING_SEND_ID_PREFIX)) return;
     if (message.actionMarker) return;
@@ -1546,6 +1563,7 @@ export function ConversationTimeline() {
                           <AgentStepsDisclosure
                             steps={turnSteps.stepsOfTurn((message() ?? initialMessage).turnId)}
                             defaultOpen={showAgentSteps()}
+                            onDelete={leftoverStepsDeleteAction(message() ?? initialMessage)}
                           />
                         </article>
                       </ChatRowBoundary>

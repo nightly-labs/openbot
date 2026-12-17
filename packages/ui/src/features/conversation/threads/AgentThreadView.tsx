@@ -630,7 +630,16 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     if (props.canDeleteMessage && !props.canDeleteMessage(message)) return undefined;
     return () => setDeleteTargetId(message.id);
   };
-  const deleteMessage = (messageId: string) => props.onDeleteMessage?.(messageId) ?? Promise.resolve();
+  const deleteMessage = async (messageId: string) => {
+    const remove = props.onDeleteMessage;
+    if (!remove) return;
+    const row = props.messages.find((message) => message.id === messageId);
+    const memoryChangeIds = props.messages.flatMap((message) =>
+      message.kind === "memory-changes" && message.turnId === row?.turnId ? [message.id] : [],
+    );
+    const ids = row?.kind === "thinking" ? [...(row.itemIds ?? []), ...memoryChangeIds] : [messageId];
+    for (const id of ids) await remove(id);
+  };
   const title = () => props.task?.title ?? t("conversation.threads.new");
   const placeholder = () =>
     props.task
@@ -1005,6 +1014,8 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                   !props.stepsOpenByDefault &&
                   message().questionPrompt === undefined &&
                   author(message()).kind === "agent");
+              const leftoverStepsDeleteAction = () =>
+                message().kind === "thinking" ? deleteAction(message()) : undefined;
               const stepsDisclosure = () => (
                 <Show when={props.stepsAbove?.(message().id)}>
                   {(steps) => (
@@ -1014,6 +1025,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                       list
                       trace={message().kind === "thinking" ? undefined : props.traceAbove?.(message().id)}
                       facts={props.factsAbove?.(message().id)}
+                      onDelete={leftoverStepsDeleteAction()}
                     />
                   )}
                 </Show>

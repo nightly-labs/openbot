@@ -97,7 +97,14 @@
   transition: opacity var(--openbot-duration-hover) ease;
 }
 
-.agent-steps:is(:hover, :focus-within, [data-open]) .agent-steps-trace {
+.agent-steps .agent-steps-more {
+  flex: 0 0 auto;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.agent-steps:is(:hover, :focus-within, [data-open]) :is(.agent-steps-trace, .agent-steps-more),
+.agent-steps .agent-steps-more[aria-expanded="true"] {
   opacity: 1;
   pointer-events: auto;
 }
@@ -107,7 +114,7 @@
 }
 
 @media (hover: none), (pointer: coarse) {
-  .agent-steps .agent-steps-trace {
+  .agent-steps :is(.agent-steps-trace, .agent-steps-more) {
     opacity: 1;
     pointer-events: auto;
   }

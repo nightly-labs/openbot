@@ -1213,6 +1213,12 @@ export function ChatView({
     async (message: ChatBubbleMessage) => deleteMessage?.(hostMessageIds.get(message.id) ?? message.id),
     [deleteMessage, hostMessageIds],
   );
+  const deleteListMessageIds = useCallback(
+    async (messageIds: readonly string[]) => {
+      for (const messageId of messageIds) await deleteMessage?.(hostMessageIds.get(messageId) ?? messageId);
+    },
+    [deleteMessage, hostMessageIds],
+  );
   const markListMessageUnread = useCallback(
     (message: ChatBubbleMessage) => markUnread?.(hostMessageIds.get(message.id) ?? message.id),
     [markUnread, hostMessageIds],
@@ -1343,6 +1349,9 @@ export function ChatView({
                 branchPoints={branchPoints}
                 onReact={canReact && !readOnly ? react : undefined}
                 onDeleteMessage={deleteMessage && !readOnly ? deleteListMessage : undefined}
+                onDeleteMessageIds={
+                  deleteMessage && !readOnly && target.kind === "agent" ? deleteListMessageIds : undefined
+                }
                 deletesAnyMessage={deletesAnyMessage}
                 onMarkUnread={markUnread ? markListMessageUnread : undefined}
                 markUnreadMessageIds={markUnreadMessageIds}

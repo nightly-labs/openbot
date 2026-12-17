@@ -42,6 +42,18 @@ export function reportTeamResult(work: Promise<void>, failedTitle: MobileTextKey
   );
 }
 
+export function confirmMessageDelete(onDelete: () => Promise<void>) {
+  const text = currentText();
+  showConfirmSheet(text.t("mobile.chat.message.deleteTitle"), text.t("mobile.chat.message.deleteBody"), [
+    { text: text.t("common.cancel"), style: "cancel" },
+    {
+      text: text.t("common.delete"),
+      style: "destructive",
+      onPress: () => reportTeamResult(onDelete(), "mobile.chat.message.deleteFailed"),
+    },
+  ]);
+}
+
 export function useMessageActions(input: MessageActionsInput | null) {
   const { t } = useText();
   const reactions = input?.reactions;
@@ -75,19 +87,7 @@ export function useMessageActions(input: MessageActionsInput | null) {
         }
       : undefined;
   const onDelete = input?.onDelete;
-  const confirmDelete = onDelete
-    ? () => {
-        const text = currentText();
-        showConfirmSheet(text.t("mobile.chat.message.deleteTitle"), text.t("mobile.chat.message.deleteBody"), [
-          { text: text.t("common.cancel"), style: "cancel" },
-          {
-            text: text.t("common.delete"),
-            style: "destructive",
-            onPress: () => reportTeamResult(onDelete(), "mobile.chat.message.deleteFailed"),
-          },
-        ]);
-      }
-    : undefined;
+  const confirmDelete = onDelete ? () => confirmMessageDelete(onDelete) : undefined;
   const onTogglePin = input?.onTogglePin;
   const togglePin = onTogglePin ? () => reportTeamResult(onTogglePin(), "mobile.chat.pins.failed") : undefined;
   const open = input
