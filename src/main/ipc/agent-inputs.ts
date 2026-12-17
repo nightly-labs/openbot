@@ -3,6 +3,7 @@ import { ATTACHMENT_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits
 import {
   type AcknowledgeFailedTurnInput,
   type AgentIpcRequest,
+  type AgentMemoryArchiveInput,
   type AgentMemorySelectionChange,
   type AgentTaskInput,
   agentThreadTitle,
@@ -297,6 +298,14 @@ export function parseUpdateAgentMemory(value: unknown): UpdateAgentMemoryInput {
 
 export function parseDeleteAgentMemory(value: unknown): DeleteAgentMemoryInput {
   if (!isObject(value)) throw new Error("Invalid memory deletion request.");
+  return {
+    agentId: requireString(value.agentId, "agentId", INPUT_LIMITS.identifier),
+    memoryId: requireString(value.memoryId, "memoryId", INPUT_LIMITS.identifier),
+  };
+}
+
+export function parseAgentMemoryArchive(value: unknown): AgentMemoryArchiveInput {
+  if (!isObject(value)) throw new Error("Invalid memory archive request.");
   return {
     agentId: requireString(value.agentId, "agentId", INPUT_LIMITS.identifier),
     memoryId: requireString(value.memoryId, "memoryId", INPUT_LIMITS.identifier),

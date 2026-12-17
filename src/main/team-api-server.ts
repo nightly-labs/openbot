@@ -589,7 +589,7 @@ import { routeAgentHidden, visibleSnapshot } from "./team-api/route-agent-hidden
 import { routeAgentImport } from "./team-api/route-agent-import";
 import { routeAgentInstall } from "./team-api/route-agent-install";
 import { routeAgentInstructions } from "./team-api/route-agent-instructions";
-import { routeAgentMemoryPage } from "./team-api/route-agent-memories";
+import { routeAgentMemoryArchive, routeAgentMemoryPage } from "./team-api/route-agent-memories";
 import { routeAgentMemoryLimit } from "./team-api/route-agent-memory-limit";
 import { routeAgentNotificationLevels } from "./team-api/route-agent-notification-levels";
 import { routeAgentPendingRuntime } from "./team-api/route-agent-pending-runtime";
@@ -2040,6 +2040,7 @@ export class TeamApiServer {
         return;
       if ((await routeConversationUnreadFrom(context, this.#options.agents, hidden)) === "handled") return;
       if ((await routeAgentMemoryPage(context, this.#options.agents, hidden)) === "handled") return;
+      if ((await routeAgentMemoryArchive(context, this.#options.agents, hidden)) === "handled") return;
       if ((await routeWorkspaceDirectory(context, this.#options.agents, hidden)) === "handled") return;
       if ((await routeConversationFiles(context, this.#options.agents, hidden)) === "handled") return;
       if ((await routeThreadMessageSearch(context, this.#options.agents, hidden)) === "handled") return;

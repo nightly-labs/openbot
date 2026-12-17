@@ -7,6 +7,7 @@ import {
   type AgentRuntimeSnapshot,
   type AgentSessionSettings,
   type AgentStatus,
+  type ArchivedAgentMemory,
   type ClientAgentModelOption,
   type ClientAgentSummary,
   type DuplicateAgentResult,
@@ -27,6 +28,7 @@ import {
   isAgentRuntimeSnapshot,
   isAgentSessionSettings,
   isAgentStatus,
+  isArchivedAgentMemory,
   isClientAgentModelOption,
   isClientAgentSummary,
   isHiddenAgentsSnapshot,
@@ -209,6 +211,12 @@ export function decodeTables(value: unknown): SharedTable[] {
 
 export function decodeMemories(value: unknown): AgentMemory[] {
   if (!Array.isArray(value) || !value.every(isAgentMemory)) throw new Error("Invalid agent memories response.");
+  return value;
+}
+
+export function decodeArchivedMemories(value: unknown): ArchivedAgentMemory[] {
+  if (!Array.isArray(value) || !value.every(isArchivedAgentMemory))
+    throw new Error("Invalid archived agent memories response.");
   return value;
 }
 

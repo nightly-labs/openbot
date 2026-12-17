@@ -17,6 +17,8 @@ export const messages = {
   "memory.inclusion.automatic": "Agent entscheidet",
   "memory.limitAgent":
     "Dieser Agent hat das Limit von {limit} Erinnerungen erreicht. Bearbeite, lösche oder führe Erinnerungen zusammen, bevor du eine weitere hinzufügst.",
+  "memory.limitAgentArchive":
+    "Dieser Agent hat das Limit von {limit} Erinnerungen erreicht. Eine neue Erinnerung verschiebt die am wenigsten genutzte Erinnerung ins Archiv.",
   "memory.limitChannel":
     "Dieser Kanal hat das Limit von {limit} Erinnerungen erreicht. Bearbeite, lösche oder führe Erinnerungen zusammen, bevor du eine weitere hinzufügst.",
   "memory.loading": "Erinnerungen werden geladen…",
@@ -35,6 +37,14 @@ export const messages = {
   "memory.edit": "Erinnerung bearbeiten",
   "memory.editAction": "Bearbeiten",
   "memory.deleteAction": "Löschen",
+  "memory.archiveAction": "Archivieren",
+  "memory.restoreAction": "Wiederherstellen",
+  "memory.archive.row": "Archiviert",
+  "memory.archive.title": "Archivierte Erinnerungen",
+  "memory.archive.back": "Zurück zu archivierten Erinnerungen",
+  "memory.archive.search": "Archivierte Erinnerungen suchen",
+  "memory.archive.empty": "Keine archivierten Erinnerungen.",
+  "memory.archive.date": "Archiviert am {date}",
   "memory.learned": "Automatisch gelernt",
   "memory.manual": "Manuell hinzugefügt",
   "memory.unknownDate": "Unbekanntes Datum",
@@ -46,6 +56,8 @@ export const messages = {
   "memory.saveFailed": "Die Erinnerung konnte nicht gespeichert werden.",
   "memory.updateFailed": "Die Erinnerung konnte nicht aktualisiert werden.",
   "memory.deleteFailed": "Die Erinnerung konnte nicht gelöscht werden.",
+  "memory.archiveFailed": "Die Erinnerung konnte nicht archiviert werden.",
+  "memory.restoreFailed": "Die Erinnerung konnte nicht wiederhergestellt werden.",
   "memory.deleteUndo.title": "Erinnerung gelöscht",
   "memory.deleteUndo.action": "Rückgängig",
   "memory.clearFailed": "Die Erinnerungen konnten nicht gelöscht werden.",

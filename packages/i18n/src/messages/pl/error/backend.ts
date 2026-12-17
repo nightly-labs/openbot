@@ -190,6 +190,10 @@ export const messages = {
   "error.backend.agentMemoryLimit": "Agent może mieć maksymalnie {limit} wspomnień.",
   "error.backend.agentMemoryLimitReached":
     "Masz {saved} z {limit} wspomnień. Aby zrobić miejsce, zaktualizuj jedno wspomnienie przez memoryId, łącząc tekst dwóch powiązanych wspomnień, a następnie zapomnij drugie lub zapomnij wspomnienie, które nie jest już prawdziwe. Potem spróbuj ponownie.",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "Masz {saved} z {limit} wspomnień. Po zapisaniu tego wspomnienia najdłużej nieużywane wspomnienie trafi do archiwum. search_memories znajduje też zarchiwizowane wspomnienia i je przywraca.",
+  "error.backend.agentMemoryArchiveFull":
+    "Liczba wspomnień tego agenta: {limit}. Żadnego z nich nie można przenieść do archiwum. Najpierw usuń lub zarchiwizuj wspomnienie.",
   "error.backend.agentMemoryLimitExceeded":
     "Liczba zapisanych wspomnień: {saved}. Limit: {limit}. Użytkownik ustawił limit poniżej liczby zapisanych wspomnień. Nie zapominaj wspomnień, aby zrobić miejsce. Powiedz użytkownikowi, że to wspomnienie nie zostało zapisane.",
   "error.backend.channelHistoryArriving": "Wspólna wiadomość wciąż napływa. Wznów, gdy będzie kompletna.",

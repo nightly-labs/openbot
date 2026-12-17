@@ -625,6 +625,7 @@
     "test:agent-create-retry": "bun scripts/agent-create-retry-e2e.ts",
     "test:agent-hide-restore": "bun scripts/agent-hide-restore-e2e.ts",
     "test:memory-review": "bun scripts/memory-review-e2e.ts",
+    "test:memory-archive": "bun scripts/agent-memory-archive-e2e.ts",
     "test:skill-revision": "bun scripts/skill-revision-e2e.ts",
     "test:plan-continuation": "bun scripts/plan-continuation-e2e.ts",
     "test:messaging-pause-resume": "bun scripts/messaging-pause-resume-e2e.ts",

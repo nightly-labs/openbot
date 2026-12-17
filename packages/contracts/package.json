@@ -214,6 +214,7 @@
     "./team-protocol/machine-resources-v1": "./src/team-protocol/machine-resources-v1.ts",
     "./team-protocol/agent-admin-v1": "./src/team-protocol/agent-admin-v1.ts",
     "./team-protocol/agent-memories-v1": "./src/team-protocol/agent-memories-v1.ts",
+    "./team-protocol/agent-memory-archive-v1": "./src/team-protocol/agent-memory-archive-v1.ts",
     "./team-protocol/agent-backup-models-v1": "./src/team-protocol/agent-backup-models-v1.ts",
     "./team-protocol/agent-folders-v1": "./src/team-protocol/agent-folders-v1.ts",
     "./team-protocol/agent-fast-mode-v1": "./src/team-protocol/agent-fast-mode-v1.ts",

@@ -147,6 +147,7 @@ export const messages = {
   "error.team.localServersUnsupported": "الخوادم على هذا الحاسوب غير مدعومة في هذا الاتصال.",
   "error.team.routineResultsUnsupported": "وجهات المهام الدورية غير مدعومة في هذا الاتصال.",
   "error.team.agentMemoryLimitUnsupported": "حد ذاكرة الوكيل غير مدعوم في هذا الاتصال.",
+  "error.team.agentMemoryArchiveUnsupported": "لا يمكن لهذا الخادم أرشفة الذكريات. حدّث الخادم.",
   "error.team.agentFoldersUnsupported": "مجلدات الوكيل غير مدعومة في هذا الاتصال.",
   "error.team.channelFoldersUnsupported": "مجلدات القناة غير مدعومة في هذا الاتصال.",
   "error.team.folderUnavailable": "هذا المجلد غير متاح على حاسوب المضيف.",

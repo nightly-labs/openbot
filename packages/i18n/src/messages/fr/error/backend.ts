@@ -198,6 +198,10 @@ export const messages = {
   "error.backend.agentMemoryLimit": "Un agent peut avoir jusqu’à {limit} souvenirs.",
   "error.backend.agentMemoryLimitReached":
     "Vous avez {saved} souvenirs sur {limit}. Pour faire de la place, mettez à jour un souvenir par son memoryId avec le texte combiné de deux souvenirs liés, puis oubliez l’autre, ou oubliez un souvenir qui n’est plus vrai. Puis réessayez.",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "Vous avez {saved} souvenirs sur {limit}. Quand ce souvenir sera enregistré, le souvenir utilisé le moins récemment passera dans les archives. search_memories trouve aussi les souvenirs archivés et les restaure.",
+  "error.backend.agentMemoryArchiveFull":
+    "Cet agent a {limit} souvenirs, et aucun ne peut passer dans les archives. Supprimez ou archivez d’abord un souvenir.",
   "error.backend.agentMemoryLimitExceeded":
     "Vous avez {saved} souvenirs, et la limite est de {limit}. L’utilisateur a fixé la limite sous le nombre de souvenirs enregistrés. N’oubliez aucun souvenir pour faire de la place. Dites à l’utilisateur que ce souvenir n’a pas été enregistré.",
   "error.backend.channelHistoryArriving":

@@ -17,6 +17,8 @@ export const messages = {
   "memory.inclusion.automatic": "Laat de agent kiezen",
   "memory.limitAgent":
     "Deze agent heeft de limiet van {limit} herinneringen bereikt. Bewerk, combineer of verwijder een herinnering voordat je een nieuwe toevoegt.",
+  "memory.limitAgentArchive":
+    "Deze agent heeft de limiet van {limit} herinneringen bereikt. Een nieuwe herinnering verplaatst de minst gebruikte herinnering naar het archief.",
   "memory.limitChannel":
     "Dit kanaal heeft de limiet van {limit} herinneringen bereikt. Bewerk, combineer of verwijder een herinnering voordat je een nieuwe toevoegt.",
   "memory.loading": "Herinneringen laden…",
@@ -35,6 +37,14 @@ export const messages = {
   "memory.edit": "Herinnering bewerken",
   "memory.editAction": "Bewerken",
   "memory.deleteAction": "Verwijderen",
+  "memory.archiveAction": "Archiveren",
+  "memory.restoreAction": "Herstellen",
+  "memory.archive.row": "Gearchiveerd",
+  "memory.archive.title": "Gearchiveerde herinneringen",
+  "memory.archive.back": "Terug naar gearchiveerde herinneringen",
+  "memory.archive.search": "Gearchiveerde herinneringen zoeken",
+  "memory.archive.empty": "Geen gearchiveerde herinneringen.",
+  "memory.archive.date": "Gearchiveerd op {date}",
   "memory.learned": "Automatisch geleerd",
   "memory.manual": "Handmatig toegevoegd",
   "memory.unknownDate": "Onbekende datum",
@@ -46,6 +56,8 @@ export const messages = {
   "memory.saveFailed": "Kan de herinnering niet opslaan.",
   "memory.updateFailed": "Kan de herinnering niet bijwerken.",
   "memory.deleteFailed": "Kan de herinnering niet verwijderen.",
+  "memory.archiveFailed": "Kan de herinnering niet archiveren.",
+  "memory.restoreFailed": "Kan de herinnering niet herstellen.",
   "memory.deleteUndo.title": "Herinnering verwijderd",
   "memory.deleteUndo.action": "Ongedaan maken",
   "memory.clearFailed": "Kan de herinneringen niet wissen.",

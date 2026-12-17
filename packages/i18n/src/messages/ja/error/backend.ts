@@ -199,6 +199,10 @@ export const messages = {
   "error.backend.agentMemoryLimit": "1 つのエージェントに置けるメモリーは {limit} 個までです。",
   "error.backend.agentMemoryLimitReached":
     "メモリーは {limit} 個中 {saved} 個です。空きを作るには、関連する 2 つのメモリーをまとめた文で一方を memoryId で更新してからもう一方を削除するか、もう正しくないメモリーを削除してください。そのあと、もう一度試してください。",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "メモリーは {limit} 個中 {saved} 個です。このメモリーを保存すると、最も長く使われていないメモリーがアーカイブに移動します。search_memories はアーカイブ済みのメモリーも検索して復元します。",
+  "error.backend.agentMemoryArchiveFull":
+    "このエージェントにはメモリーが {limit} 個あり、どれもアーカイブに移動できません。先にメモリーを削除するか、アーカイブしてください。",
   "error.backend.agentMemoryLimitExceeded":
     "メモリーは {saved} 個あり、上限は {limit} 個です。ユーザーが保存済みの数より低い上限を設定しました。空きを作るためにメモリーを削除しないでください。このメモリーは保存されなかったとユーザーに伝えてください。",
   "error.backend.channelHistoryArriving": "共有メッセージをまだ受信中です。完了してから再開してください。",

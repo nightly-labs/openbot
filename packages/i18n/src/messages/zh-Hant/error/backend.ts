@@ -158,6 +158,9 @@ export const messages = {
   "error.backend.agentMemoryLimit": "一個助手最多可以有 {limit} 條記憶。",
   "error.backend.agentMemoryLimitReached":
     "你已有 {saved} 條記憶，上限為 {limit} 條。要騰出空間，請按 memoryId 把兩條相關記憶的合併文字更新到其中一條，再忘掉另一條，或忘掉一條已不再正確的記憶。然後重試。",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "你已有 {saved} 條記憶，上限為 {limit} 條。儲存這條記憶後，最久未使用的記憶會移入歸檔。search_memories 也能找到已歸檔的記憶並恢復它們。",
+  "error.backend.agentMemoryArchiveFull": "此助手有 {limit} 條記憶，都無法移入歸檔。請先刪除或歸檔一條記憶。",
   "error.backend.agentMemoryLimitExceeded":
     "你已有 {saved} 條記憶，上限為 {limit} 條。使用者把上限設得低於已儲存的記憶數量。不要為了騰出空間而忘掉記憶。請告訴使用者這條記憶沒有儲存。",
   "error.backend.channelHistoryArriving": "有一條共享訊息仍在傳入。請在它完成後再繼續。",
