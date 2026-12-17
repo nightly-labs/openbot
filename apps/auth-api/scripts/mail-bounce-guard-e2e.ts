@@ -384,6 +384,45 @@ try {
     await Effect.runPromise(mailGuard.isSuppressed("spam@gmail.com", afterExpiry)),
   );
 
+  const addAccount = (id: string, email: string) =>
+    database
+      .prepare(
+        "INSERT INTO users(id, identity_key, email, name, avatar_url, created_at, updated_at) VALUES (?, ?, ?, NULL, NULL, ?, ?)",
+      )
+      .bind(id, `email:${email}`, email, clock, clock)
+      .run();
+  const bouncedOwner = "owner@hotmail.com";
+  await addAccount("bounced-owner", bouncedOwner);
+  await addAccount("complained-owner", "spam@gmail.com");
+  const ownerBounce = await deliver(bounced(bouncedOwner));
+  clock += 16 * 60_000;
+  const ownerRetry = await signIn(bouncedOwner);
+  check(
+    "an address with an account and a hard bounce still gets 1 code a day",
+    ownerBounce.accepted && ownerRetry.result.accepted && ownerRetry.delivered,
+    { ownerBounce, retry: ownerRetry.result },
+  );
+  clock += 16 * 60_000;
+  const ownerSecondRetry = await signIn(bouncedOwner);
+  check(
+    "the 2nd code on the same day to a hard-bounced account address is refused",
+    failedWith(ownerSecondRetry.result, "email_undeliverable") && !ownerSecondRetry.delivered,
+    ownerSecondRetry.result,
+  );
+  clock = Math.ceil(clock / DAY_MS) * DAY_MS + 60 * 60_000;
+  const ownerNextDay = await signIn(bouncedOwner);
+  check(
+    "the hard-bounced account address gets a code again on the next day",
+    ownerNextDay.result.accepted && ownerNextDay.delivered,
+    ownerNextDay.result,
+  );
+  const complainedOwner = await signIn("spam@gmail.com");
+  check(
+    "an address with an account and a spam report gets no code",
+    failedWith(complainedOwner.result, "email_undeliverable") && !complainedOwner.delivered,
+    complainedOwner.result,
+  );
+
   await run(
     "openssl",
     [

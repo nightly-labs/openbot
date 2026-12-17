@@ -6,6 +6,7 @@ const DAY_MS = 24 * 60 * 60_000;
 const BOUNCE_SUPPRESSION_MS = 30 * DAY_MS;
 const DAILY_SIGN_IN_CODE_LIMIT = 10;
 const NEW_ADDRESS_DAILY_LIMIT = 2;
+const BOUNCED_ACCOUNT_DAILY_LIMIT = 1;
 const NEW_ADDRESS_LIMIT = 3;
 const NEW_ADDRESS_WINDOW_DAYS = 7;
 const ADDRESS_HASH_LABEL = "openbot-mail-guard-v1";
@@ -152,10 +153,12 @@ export function createD1MailGuard(
   const query = <A>(operation: () => Promise<A>) =>
     Effect.tryPromise({ try: operation, catch: () => new MailGuardStoreError({}) });
 
-  const suppressed = (hash: string, now: number) =>
+  const activeSuppression = (hash: string, now: number) =>
     query(() => database.prepare(SUPPRESSION_SQL).bind(hash).first<{ reason: string; updated_at: number }>()).pipe(
-      Effect.map((row) => row !== null && isActiveSuppression(row, now)),
+      Effect.map((row) => (row !== null && isActiveSuppression(row, now) ? row.reason : null)),
     );
+  const suppressed = (hash: string, now: number) =>
+    activeSuppression(hash, now).pipe(Effect.map((reason) => reason !== null));
 
   const failOpen =
     <A>(fallback: A, label: string) =>
@@ -188,13 +191,25 @@ export function createD1MailGuard(
     admitRecipient: (email, now) =>
       Effect.gen(function* () {
         const hash = yield* addressHash(email);
-        if (yield* suppressed(hash, now)) return { kind: "suppressed" } satisfies MailAdmission;
+        const suppression = yield* activeSuppression(hash, now);
+        if (suppression === "complaint") return { kind: "suppressed" } satisfies MailAdmission;
         const day = Math.floor(now / DAY_MS);
         const untilTomorrow = Math.max(1, Math.ceil(((day + 1) * DAY_MS - now) / 1_000));
         const account = yield* query(() =>
           database.prepare(ACCOUNT_ADDRESS_SQL).bind(email).first<{ found: number }>(),
         );
         const newAddress = account === null;
+        if (suppression !== null) {
+          if (newAddress) return { kind: "suppressed" } satisfies MailAdmission;
+          const retried = yield* query(() =>
+            database
+              .prepare(COUNT_RECIPIENT_SEND_SQL)
+              .bind(hash, day, BOUNCED_ACCOUNT_DAILY_LIMIT)
+              .first<{ sends: number }>(),
+          );
+          if (retried === null) return { kind: "suppressed" } satisfies MailAdmission;
+          return { kind: "allowed", newAddress } satisfies MailAdmission;
+        }
         if (newAddress) {
           const recent = yield* query(() =>
             database
