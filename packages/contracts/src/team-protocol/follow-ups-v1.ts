@@ -35,6 +35,8 @@ export { FOLLOW_UP_TOPICS, type FollowUpTopic } from "../follow-up-preferences";
 export const FOLLOW_UP_LIMITS = {
   agents: 100,
   items: 80,
+  pending: 60,
+  watches: 5,
   focus: 400,
   title: 140,
   reason: 360,
@@ -309,9 +311,9 @@ export function isFollowUpSnapshot(value: unknown): value is FollowUpSnapshot {
     Array.isArray(value.items) &&
     value.items.length <= limits.items &&
     value.items.every(isFollowUpItem) &&
-    integerInRange(value.pending, 0, 60) &&
+    integerInRange(value.pending, 0, limits.pending) &&
     Array.isArray(value.watches) &&
-    value.watches.length <= 5 &&
+    value.watches.length <= limits.watches &&
     value.watches.every(
       (watch) =>
         isDynamicRecord(watch) &&
@@ -320,7 +322,7 @@ export function isFollowUpSnapshot(value: unknown): value is FollowUpSnapshot {
         date(watch.nextCheck),
     ) &&
     Array.isArray(value.unwatched) &&
-    value.unwatched.length <= 5 &&
+    value.unwatched.length <= limits.watches &&
     value.unwatched.every(
       (link) => isDynamicRecord(link) && isBoundedString(link.repo, 140) && integerInRange(link.number, 1, 999999999),
     ) &&

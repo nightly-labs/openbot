@@ -30,6 +30,7 @@ import {
   DAY,
   delivery,
   editEntry,
+  expireFollowUps,
   expires,
   HOUR,
   iso,
@@ -37,6 +38,7 @@ import {
   localTime,
   MINUTE,
   nextCheck,
+  nextExpiry,
   today,
 } from "./policy";
 import {
@@ -55,12 +57,13 @@ import {
   deferSignals,
   enqueue,
   type FollowUpSources,
+  hasPullLink,
   type MailArrival,
   mailSignal,
   messageOwner,
-  nextReviewAt,
   recentSignals,
   reviewProviderKey,
+  reviewSchedule,
   selected,
   signalKey,
   watchLinks,
@@ -106,13 +109,12 @@ export interface FollowUpPost {
 
 type Listener = (memberId: string, event: FollowUpsEvent, posts: readonly FollowUpPost[]) => void;
 const PROACTIVITY_NOTE =
-  "OpenBot Proactivity is on for this chat. If the user just shares or changes a plan, acknowledge it in one short line. Skip the recap, unsolicited offers and questions. If they ask for a reminder, handle that request explicitly.";
-const NO_PROMISE = `${PROACTIVITY_NOTE} Do not promise a check-in, say a reminder was saved or offer to set one.`;
+  "OpenBot Proactivity is on. Acknowledge a shared or changed plan in one short line. Handle explicit reminder requests separately.";
+const NO_PROMISE = `${PROACTIVITY_NOTE} Don't promise a check-in or say you saved a reminder.`;
 const POST_HISTORY = 20;
 const POST_ITEMS = 4;
 const POST_CONTEXT = 2 * DAY;
 const CONCURRENT_MEMBERS = 2;
-const FOLLOW_UP_UNWATCHED_LIMIT = 5;
 const AUTOMATIC_ZONE_HOLD = 12 * HOUR;
 const revision = () => randomInt(1, 2 ** 47);
 const invalid = () => new Error(sourceText("error.agent.followUpsChange"));
@@ -273,6 +275,7 @@ export class FollowUps implements RoutineDueSource {
       if (previous?.item.messageId) add(item.agentId, previous.item.messageId);
     }
     for (const pull of state.watches) add(pull.agentId, pull.messageId);
+    for (const { pull } of state.unwatched ?? []) add(pull.agentId, pull.messageId);
     for (const signal of state.pending) if (!signal.mail) add(signal.agentId, signal.messageId);
     if (!refs.size && !state.pending.length) return state;
     const valid = new Map<string, Map<string, string>>();
@@ -298,18 +301,23 @@ export class FollowUps implements RoutineDueSource {
       return (
         !!text &&
         (item.source === "github"
-          ? text.toLowerCase().includes(item.evidence.toLowerCase())
+          ? hasPullLink(text, item.evidence)
           : text.includes(this.options.redact(item.evidence)))
       );
     });
-    const watches = state.watches.filter(
-      (pull) =>
+    const validLink = (pull: FollowUpPull) => {
+      const link = `https://github.com/${pull.repo}/pull/${pull.number}`;
+      const source = valid.get(pull.agentId)?.get(pull.messageId);
+      return (
+        source &&
         this.options.redact(pull.repo) === pull.repo &&
-        valid
-          .get(pull.agentId)
-          ?.get(pull.messageId)
-          ?.toLowerCase()
-          .includes(`https://github.com/${pull.repo}/pull/${pull.number}`),
+        this.options.redact(link) === link &&
+        hasPullLink(source, link)
+      );
+    };
+    const watches = state.watches.filter(validLink);
+    const unwatched = state.unwatched?.filter(
+      ({ pull }) => this.options.agent(pull.agentId) && (!this.#canChat(memberId, pull.agentId) || validLink(pull)),
     );
     const pending = state.pending.filter((signal) => {
       const agent = this.options.agent(signal.agentId);
@@ -322,10 +330,11 @@ export class FollowUps implements RoutineDueSource {
     if (
       items.length === state.items.length &&
       watches.length === state.watches.length &&
+      unwatched?.length === state.unwatched?.length &&
       pending.length === state.pending.length
     )
       return state;
-    return { ...state, items, watches, pending, reviewAt: pending.length ? state.reviewAt : null };
+    return { ...state, items, watches, unwatched, pending, reviewAt: pending.length ? state.reviewAt : null };
   }
 
   #park(memberId: string, state: FollowUpState): FollowUpState {
@@ -351,7 +360,6 @@ export class FollowUps implements RoutineDueSource {
       resume: null,
     };
     const now = this.#now();
-    const fresh = (at: string) => Date.parse(at) + 7 * DAY > now;
     const selection = settings.agentIds;
     const agentIds = selection && [
       ...new Set([...selection.filter((id) => !away(id)), ...parked.agentIds.filter(back)]),
@@ -367,9 +375,9 @@ export class FollowUps implements RoutineDueSource {
         : parked.mail && away(parked.mail.agentId)
           ? parked.mail
           : null,
-      items: [...parked.items, ...state.items].filter(({ item }) => away(item.agentId) && expires(item) > now),
-      watches: [...parked.watches, ...state.watches].filter((pull) => away(pull.agentId) && fresh(pull.at)),
-      pending: [...parked.pending, ...state.pending].filter((signal) => away(signal.agentId) && fresh(signal.at)),
+      items: [...parked.items, ...state.items].filter(({ item }) => away(item.agentId)),
+      watches: [...parked.watches, ...state.watches].filter((pull) => away(pull.agentId)),
+      pending: [...parked.pending, ...state.pending].filter((signal) => away(signal.agentId)),
       resume: emptied
         ? { included: state.included ?? settings.enabled, enabled: settings.enabled }
         : resume
@@ -438,7 +446,7 @@ export class FollowUps implements RoutineDueSource {
     if (!this.options.sources?.active(memberId)) throw invalid();
     const raw = this.#stored(memberId);
     if (!raw) return initialState(this.options.timezone?.());
-    const stored = this.#park(memberId, raw);
+    const stored = this.#park(memberId, expireFollowUps(raw, this.#now()));
     const { settings } = stored;
     const { mailboxes, githubAvailable } =
       settings.mailboxId || settings.github ? this.#connections(memberId) : { mailboxes: null, githubAvailable: false };
@@ -472,28 +480,6 @@ export class FollowUps implements RoutineDueSource {
       );
     }
     state = this.#validSources(memberId, state);
-    const now = this.#now();
-    const items = state.items.filter(({ item }) => expires(item) > now);
-    const watches = state.watches.filter((watch) => Date.parse(watch.at) + 7 * DAY > now);
-    const pending = state.pending.filter((signal) => Date.parse(signal.at) + 7 * DAY > now);
-    const unwatched = state.unwatched?.filter(
-      (entry) => Date.parse(entry.at) + 7 * DAY > now && !!this.options.agent(entry.pull.agentId),
-    );
-    if (
-      items.length !== state.items.length ||
-      watches.length !== state.watches.length ||
-      pending.length !== state.pending.length ||
-      unwatched?.length !== state.unwatched?.length
-    )
-      state = {
-        ...state,
-        items,
-        watches,
-        pending,
-        ...(unwatched?.length ? { unwatched } : { unwatched: undefined }),
-        reviewAt: pending.length ? state.reviewAt : null,
-        issue: pending.length ? state.issue : null,
-      };
     if (state !== raw) this.#save(memberId, state, false);
     return state;
   }
@@ -614,6 +600,8 @@ export class FollowUps implements RoutineDueSource {
     const { mailboxes, githubAvailable } = this.#connections(memberId);
     if (
       settings.agentIds?.some((id) => !this.#canChat(memberId, id)) ||
+      (settings.agentIds &&
+        settings.agentIds.length + (state.parked?.agentIds.length ?? 0) > FOLLOW_UP_LIMITS.agents) ||
       (settings.mailAgentId && !this.#canChat(memberId, settings.mailAgentId)) ||
       (settings.mailboxId &&
         !(mailboxes === null && settings.mailboxId === state.settings.mailboxId) &&
@@ -695,7 +683,7 @@ export class FollowUps implements RoutineDueSource {
         unwatched: [
           ...(state.unwatched ?? []).filter((entry) => !same(entry.pull)),
           { pull: removed, items: state.items.filter(linked), at: iso(now) },
-        ].slice(-FOLLOW_UP_UNWATCHED_LIMIT),
+        ].slice(-FOLLOW_UP_LIMITS.watches),
       };
     } else if (change.kind === "watch") {
       const same = (pull: { repo: string; number: number }) =>
@@ -706,7 +694,8 @@ export class FollowUps implements RoutineDueSource {
       if (!settings.github || !settings.topics.includes("waiting")) throw invalid();
       if (!this.#canChat(memberId, restored.pull.agentId)) throw invalid();
       const watched = state.watches.some(same);
-      if (!watched && state.watches.length >= FOLLOW_UP_UNWATCHED_LIMIT) throw invalid();
+      if (!watched && state.watches.length + (state.parked?.watches.length ?? 0) >= FOLLOW_UP_LIMITS.watches)
+        throw invalid();
       const ids = new Set(state.items.map((entry) => entry.item.id));
       state = {
         ...state,
@@ -1029,7 +1018,17 @@ export class FollowUps implements RoutineDueSource {
     if (!active()) return;
     if (!this.options.sources?.active(memberId)) {
       const stored = this.#store.read(memberId);
-      if (stored) this.#store.write(memberId, stored, iso(this.#now() + HOUR));
+      if (stored) {
+        const now = this.#now();
+        const state = expireFollowUps(stored, now);
+        const next = nextExpiry(state);
+        const resume = state.settings.enabled && (state.pending.length || state.watches.length || state.items.length);
+        this.#store.write(
+          memberId,
+          state,
+          resume ? iso(Math.min(next, now + HOUR)) : Number.isFinite(next) ? iso(next) : null,
+        );
+      }
       return;
     }
     let state = this.#read(memberId);
@@ -1246,7 +1245,9 @@ export class FollowUps implements RoutineDueSource {
           ...state,
           issue: "github",
           watches: state.watches.map((watch) =>
-            watch.repo === pull.repo && watch.number === pull.number ? { ...watch, nextCheck: iso(now + HOUR) } : watch,
+            watch.repo === pull.repo && watch.number === pull.number
+              ? { ...watch, nextCheck: iso(now + HOUR), lastFailure: null }
+              : watch,
           ),
         },
         false,
@@ -1278,7 +1279,7 @@ export class FollowUps implements RoutineDueSource {
             item: { ...other.item, state: "done", updatedAt: iso(now), pinned: false, snoozedUntil: null },
           },
         ];
-      return [{ ...other, verifyAt: iso(now + HOUR) }];
+      return [{ ...other, verifyAt: iso(now + HOUR), verificationFailed: failed }];
     });
     this.#save(
       memberId,
@@ -1299,9 +1300,9 @@ export class FollowUps implements RoutineDueSource {
     current: () => FollowUpState | null,
   ) {
     const now = this.#now();
-    const available = state.pending.filter((input) => !input.retryAt || input.retryAt <= iso(now));
+    const { available, next } = reviewSchedule(state.pending, iso(now));
     const first = available.find((input) => !input.mail) ?? available[0];
-    if (!first) return this.#save(memberId, { ...state, reviewAt: nextReviewAt(state.pending, iso(now)) }, false);
+    if (!first) return this.#save(memberId, { ...state, reviewAt: next }, false);
     const sources = this.options.sources;
     if (!sources) return;
     const { agentId } = first;
@@ -1309,7 +1310,10 @@ export class FollowUps implements RoutineDueSource {
     if (!agent) return;
     const batch = first.mail
       ? [first]
-      : available.filter((signal) => signal.agentId === agentId && !signal.mail).slice(0, 12);
+      : available
+          .filter((signal) => signal.agentId === agentId && !signal.mail)
+          .sort((a, b) => a.at.localeCompare(b.at))
+          .slice(0, 12);
     const keys = new Set(batch.map(signalKey));
     const known = new Set(state.pending.map(signalKey));
     const { day, reviews, reset } = budget(state, now);
@@ -1342,7 +1346,7 @@ export class FollowUps implements RoutineDueSource {
         ...latest,
         pending,
         issue,
-        reviewAt: nextReviewAt(pending, iso(this.#now())),
+        reviewAt: reviewSchedule(pending, iso(this.#now())).next,
         reviewed: [...latest.reviewed, ...keys].slice(-256),
         lastCheckedAt: iso(this.#now()),
       };
@@ -1424,7 +1428,7 @@ export class FollowUps implements RoutineDueSource {
     ) {
       return this.#save(memberId, { ...latest, reviewAt: iso(this.#now() + (this.options.idleMs ?? MINUTE)) }, false);
     }
-    const items = mergeReview(input, response.success, latest.items, this.#now(), this.options.redact);
+    const items = mergeReview(input, response.success, latest, this.#now(), this.options.redact);
     this.#save(memberId, consume({ ...latest, items }, null), false);
   });
 }

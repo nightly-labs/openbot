@@ -22,6 +22,7 @@ import {
   followUpMove,
   followUpOverview,
   followUpRows,
+  followUpScope,
   followUpSummary,
   followUpTopics,
   followUpTopicTime,
@@ -35,6 +36,7 @@ import { DAY, HOUR, iso, MINUTE } from "../src/backend/follow-ups/policy";
 import type { ReviewInput, ReviewResult } from "../src/backend/follow-ups/review";
 import { FollowUps } from "../src/backend/follow-ups/service";
 import type { MailCheck, PullCheck } from "../src/backend/follow-ups/sources";
+import { FollowUpStore } from "../src/backend/follow-ups/store";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 
@@ -72,12 +74,15 @@ const failures: string[] = [];
 let now = Date.parse("2027-01-04T07:00:00.000Z");
 let serial = 0;
 let permitted = true;
+let ownerActive = true;
 let spare = true;
 let chatSenders: string[] = [];
 let mailbox = true;
+let mailFails = false;
 let mail: MailCheck = { kind: "pending", text: "Can you send a quote?" };
 let pull: PullCheck = { kind: "failed", sha: "a".repeat(40) };
 let githubCalls = 0;
+let checkPull: ((number: number) => Effect.Effect<PullCheck, unknown>) | undefined;
 let reviewHook: (input: ReviewInput) => void = () => {};
 let reviewResult: (input: ReviewInput) => ReviewResult | undefined = () => undefined;
 let due: string | null = "2027-01-04T11:00";
@@ -100,7 +105,7 @@ function open(storage = database, local = true, chatQueue?: MailboxStore) {
     failed: () => failures.push("internal"),
     sources: {
       active: (member) =>
-        member === owner ||
+        (member === owner && ownerActive) ||
         member === other ||
         member === SIGNED_OUT_CHANNEL_MEMBER_ID ||
         (member === localMember && !linkedMember),
@@ -110,9 +115,10 @@ function open(storage = database, local = true, chatQueue?: MailboxStore) {
       canUseConnectors: (member) => member === owner,
       mailboxes: () => (mailbox ? [{ id: "sales", address: "sales@example.test" }] : []),
       githubAvailable: () => true,
-      readMail: () => Effect.succeed(mail),
+      readMail: () => (mailFails ? Effect.fail("unavailable") : Effect.succeed(mail)),
       readPull: (repo, number) => {
         assert.equal(repo, "example/project");
+        if (checkPull) return checkPull(number);
         assert.equal(number, 14);
         githubCalls++;
         return Effect.succeed(pull);
@@ -420,14 +426,28 @@ try {
   assert.equal(snapshot().issue, "provider");
   assert.equal(snapshot().pending, 1);
   failing = false;
+  const completedCapacity = "I finished the capacity test.";
+  append(completedCapacity);
   append("This other agent can work", owner, "lee");
   await fire(MINUTE);
-  assert.equal(snapshot().pending, 1);
+  assert.equal(snapshot().pending, 2);
+  assert.deepEqual(
+    requests.at(-1)?.sources.map(({ text }) => text),
+    ["This other agent can work"],
+  );
   assert.ok(snapshot().items.some((item) => item.evidence === "This other agent can work"));
+  reviewResult = (input) =>
+    input.sources.some(({ text }) => text === completedCapacity) ? { items: [], resolved: [] } : undefined;
   await fire(HOUR);
+  reviewResult = () => undefined;
+  assert.deepEqual(
+    requests.at(-1)?.sources.map(({ text }) => text),
+    ["Test capacity", completedCapacity],
+  );
+  assert.ok(!snapshot().items.some((item) => item.evidence === "Test capacity"));
   assert.equal(snapshot().pending, 0);
   assert.equal(snapshot().issue, null);
-  pass("Foreground priority, provider failure and recovery");
+  pass("Other agents can work during a retry. The failed plan and its completion stay in order");
   now += DAY;
   for (let n = 0; n < FOLLOW_UP_LIMITS.dailyReviews + 1; n++) {
     append(`Check task number ${n}`);
@@ -685,6 +705,18 @@ try {
     assert.deepEqual(followUpOverview(all(), "today", now).views, ["today"]);
     const rows = followUpRows(all(), "today", now);
     assert.equal(rows.length, 2);
+    const remaining = all().slice(1);
+    assert.deepEqual(followUpScope(remaining, "north"), []);
+    assert.equal(followUpTopics(followUpScope(remaining, "north"), fresh, now).count, 0);
+    assert.deepEqual(
+      followUpRows(followUpScope(remaining, ""), "today", now).map((row) => row.serverId),
+      ["south"],
+    );
+    assert.deepEqual(
+      followUpRows(followUpScope(all(), "north"), "today", now).map((row) => row.serverId),
+      ["north"],
+    );
+    pass("An alert for an unavailable server stays empty until the user chooses all servers or the server returns");
     assert.equal(followUpSummary(all()).used, 2);
     const topics = () => followUpTopics(all(), fresh, now);
     assert.equal(topics().count, 2);
@@ -878,9 +910,20 @@ try {
       recent: false,
       settings: { ...scopes.settings, enabled: true, agentIds: null, mailboxId: "sales", mailAgentId: "ada" },
     });
-    for (const text of ["thanks!", "👍", "Dzięki!", "ありがとう！", "OK."]) send(firstDb, north, text, text);
+    for (const text of [
+      "thanks!",
+      "👍",
+      "Dzięki!",
+      "ありがとう！",
+      "OK.",
+      "OK, thanks!",
+      "Got it.",
+      "Continue",
+      "Sounds good.",
+    ])
+      send(firstDb, north, text, text);
     assert.equal(north.list(owner).pending, 0);
-    send(firstDb, north, "room", "I will book the room.");
+    send(firstDb, north, "room", "Thanks! I will book the room.");
     now += MINUTE;
     await check(north);
     assert.equal(north.list(owner).items.length, 1);
@@ -1597,6 +1640,18 @@ try {
     pass(
       "A name just before the quoted correction identifies one plan. Separate sentences and ambiguous labels do not",
     );
+    const correctedQuote = `${newDeadline} Quote details have changed.`;
+    await exchange(`Change of plan for Maya: ${correctedQuote}`, {
+      items: [{ ...moveQuote, evidence: correctedQuote, match: "quote" }],
+      resolved: [],
+    });
+    const moved = stillOpen().find((item) => item.id === mayaId);
+    assert.ok(moved);
+    assert.equal(moved.dueAt, "2028-01-21T11:00:00.000Z");
+    assert.equal(moved.evidence, correctedQuote);
+    assert.equal(stillOpen().find((item) => item.id === eliId)?.dueAt, `${targetTime}:00.000Z`);
+    south.change(owner, { kind: "undo", id: mayaId, updatedAt: moved.updatedAt });
+    pass("A unique word can start a sentence in the corrected plan. The exact user quote is preserved");
 
     const condition = "Maya needs to approve it before I book the crew.";
     const sentInvoice = "I sent Eli the invoice.";
@@ -1978,6 +2033,160 @@ try {
     assert.equal(merged.find((item) => item.id === contract.id)?.title, contract.title);
     assert.deepEqual(failures, []);
     pass("A model update that copies another follow-up keeps the original row and adds no duplicate");
+    const reset = (settings: Partial<FollowUpSettings> = {}) => {
+      now += DAY;
+      host.change(owner, { kind: "forget", revision: host.list(owner).revision });
+      changeSources({ enabled: true, agentIds: null, ...settings });
+    };
+    const processAfter = async (ms: number) => {
+      now += ms;
+      await runCauseEffect(host.processDue(new Date(now), () => true));
+    };
+    const hideLee = (hidden: boolean) => {
+      agents[1] = hidden ? { ...lee, hiddenAt: iso(now) } : lee;
+      host.reconcile();
+    };
+    const parked = new FollowUpStore(parkedDb);
+    reset();
+    say("hidden-plan", "I will check the gate.", "lee");
+    await processAfter(MINUTE);
+    say("hidden-waiting", "I will ask for directions.", "lee");
+    hideLee(true);
+    assert.equal(parked.read(owner)?.parked?.items.length, 1);
+    assert.equal(parked.read(owner)?.parked?.pending.length, 1);
+    changeSources({ agentIds: ["ada"] });
+    hideLee(false);
+    assert.equal(host.list(owner).pending, 0);
+    assert.deepEqual(owners(), []);
+    pass("A change from all agents to one also excludes the plans and pending reviews of a hidden agent");
+    reset({ github: true });
+    const link = (number: number) => `https://github.com/example/project/pull/${number}`;
+    spare = false;
+    say("stop-retry", `Check ${link(14)}`, "ada");
+    await processAfter(MINUTE);
+    assert.equal(host.list(owner).watches.length, 1);
+    host.change(owner, { kind: "unwatch", ...watched });
+    spare = true;
+    await processAfter(MINUTE);
+    assert.equal(host.list(owner).pending, 0);
+    assert.deepEqual(host.list(owner).watches, []);
+    assert.deepEqual(host.list(owner).unwatched, [watched]);
+    const stoppedSource = parkedDb.readConversationMessages("ada", "main-ada", ["stop-retry"])[0];
+    assert.ok(stoppedSource);
+    parkedDb.persistConversationChanges({
+      agentId: "ada",
+      threadId: "main-ada",
+      activeTurnId: null,
+      changedMessages: [{ ...stoppedSource, text: `Check ${link(140)}` }],
+      eventType: "message.updated",
+    });
+    assert.deepEqual(host.list(owner).unwatched, []);
+    assert.throws(() => host.change(owner, { kind: "watch", ...watched }));
+    pass("Retry cannot restart a stopped check. Replacing pull 14 with 140 removes the old option to resume");
+    reset({ github: true });
+    say("capacity-hidden", `Check ${link(14)}`, "lee");
+    await processAfter(MINUTE);
+    hideLee(true);
+    say("capacity-pulls", [14, 15, 16, 17, 18, 19].map(link).join(" "), "ada");
+    await processAfter(MINUTE);
+    assert.deepEqual(
+      host.list(owner).watches.map(({ number }) => number),
+      [15, 16, 17, 18],
+    );
+    hideLee(false);
+    assert.ok(isFollowUpSnapshot(host.list(owner)));
+    assert.equal(host.list(owner).watches.length, FOLLOW_UP_LIMITS.watches);
+    reset();
+    say("capacity-unsent", "I will see the new space.", "lee");
+    hideLee(true);
+    for (let i = 0; i < FOLLOW_UP_LIMITS.pending; i++) say(`waiting-${i}`, `I will check folder ${i}.`, "ada");
+    hideLee(false);
+    assert.ok(isFollowUpSnapshot(host.list(owner)));
+    assert.equal(host.list(owner).pending, FOLLOW_UP_LIMITS.pending);
+    pass("Hidden watches and pending reviews keep their place within the limit when an agent returns");
+    reset();
+    say("expire-plan", "I will check the timetable.", "lee");
+    await processAfter(MINUTE);
+    const expiring = host.list(owner).items[0];
+    assert.ok(expiring);
+    hideLee(true);
+    assert.equal(host.nextDueAt(), iso(Date.parse(expiring.updatedAt) + 30 * DAY));
+    ownerActive = false;
+    const beforeExpiry = requests.length;
+    await processAfter(31 * DAY);
+    assert.equal(parked.read(owner)?.parked?.items.length ?? 0, 0);
+    assert.equal(host.nextDueAt(), null);
+    assert.equal(requests.length, beforeExpiry);
+    ownerActive = true;
+    hideLee(false);
+    assert.deepEqual(owners(), []);
+    pass("A hidden plan expires on an inactive account without a settings read or a model call");
+    now = Date.parse("2028-04-04T05:30:00Z");
+    reset({ github: true, alerts: true });
+    const checkedPulls: number[] = [];
+    checkPull = (number) => {
+      checkedPulls.push(number);
+      if (number === 15) return Effect.succeed({ kind: "clear" });
+      return checkedPulls.length === 3
+        ? Effect.fail("unavailable")
+        : Effect.succeed({ kind: "failed", sha: "a".repeat(40) });
+    };
+    const beforeAlert = alerts();
+    say("two-checks", `${link(14)} and ${link(15)}`, "ada");
+    await processAfter(MINUTE);
+    await processAfter(0);
+    await processAfter(0);
+    assert.deepEqual(checkedPulls, [14, 15]);
+    assert.equal(host.list(owner).items.filter((item) => item.source === "github").length, 1);
+    assert.equal(alerts(), beforeAlert);
+    await processAfter(2 * HOUR);
+    await processAfter(0);
+    assert.deepEqual(checkedPulls, [14, 15, 14, 15]);
+    assert.equal(alerts(), beforeAlert);
+    await processAfter(HOUR);
+    assert.equal(alerts(), beforeAlert + 1);
+    checkPull = undefined;
+    assert.deepEqual(failures, []);
+    pass("A result for a second pull cannot release a stale notification. A new check of the first pull can");
+    const activeSource = parkedDb.readConversationMessages("ada", "main-ada", ["two-checks"])[0];
+    assert.ok(activeSource);
+    parkedDb.persistConversationChanges({
+      agentId: "ada",
+      threadId: "main-ada",
+      activeTurnId: null,
+      changedMessages: [{ ...activeSource, text: `${link(140)} and ${link(15)}` }],
+      eventType: "message.updated",
+    });
+    const afterEdit = host.list(owner);
+    assert.deepEqual(
+      afterEdit.watches.map(({ number }) => number),
+      [15],
+    );
+    assert.ok(!afterEdit.items.some((item) => item.source === "github"));
+    pass("Replacing pull 14 with 140 removes the old check and its failure, but keeps pull 15");
+    now = Date.parse("2028-04-06T05:30:00Z");
+    reset({ alerts: true, github: false, mailboxId: "sales", mailAgentId: "ada" });
+    mail = { kind: "pending", text: "Can you send a quote?" };
+    host.arrived([{ ...arrival, at: iso(now), uid: 88 }]);
+    await processAfter(MINUTE);
+    const reply = host.list(owner).items.find((item) => item.source === "email");
+    assert.ok(reply);
+    host.change(owner, {
+      kind: "edit",
+      id: reply.id,
+      updatedAt: reply.updatedAt,
+      title: reply.title,
+      dueAt: iso(now + 5 * HOUR),
+    });
+    const beforeMail = alerts();
+    mailFails = true;
+    await processAfter(2 * HOUR);
+    assert.equal(alerts(), beforeMail);
+    mailFails = false;
+    await processAfter(HOUR);
+    assert.equal(alerts(), beforeMail + 1);
+    assert.deepEqual(failures, []);
+    pass("A timed email alert waits until the mailbox confirms that the reply is still due");
   } finally {
     parkedDb.close();
   }

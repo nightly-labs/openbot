@@ -5,7 +5,7 @@ import { type QueryClient, replaceEqualDeep } from "@tanstack/react-query";
 import { decodeMobileBrowserTabs, mobileHttpSignIns } from "@/features/browser/model/browser-tabs";
 import { forgetRoutineReads } from "@/features/workspace/model/routine-read-cache";
 import type { LiveWorkspaceStore } from "./live-workspace-store";
-import { AGENT_SETTINGS_PARTS, type QueryScope, queryKeys } from "./query-keys";
+import { AGENT_SETTINGS_PARTS, type QueryScope, queryKeys, syncedFollowUps } from "./query-keys";
 import { applyMobileQueueEvent } from "./queue-cache";
 import { applyTaskEvent } from "./task-cache";
 
@@ -92,10 +92,8 @@ export function syncEventQueries(
     if (!queryClient.getQueryData(server.queryKey) && queryClient.isFetching(server))
       void queryClient.resetQueries(server);
     else void queryClient.invalidateQueries(server);
-    const ready = { queryKey: queryKeys.followUpsReady(scope, serverId) };
     const list = { queryKey: queryKeys.followUps(scope, serverId), exact: true };
-    void queryClient.cancelQueries(ready);
-    queryClient.setQueriesData(ready, event.ready);
+    queryClient.setQueriesData(syncedFollowUps(scope, serverId), event.ready);
     if (!queryClient.getQueryData(list.queryKey) && queryClient.isFetching(list)) void queryClient.resetQueries(list);
     else void queryClient.invalidateQueries(list);
     return;

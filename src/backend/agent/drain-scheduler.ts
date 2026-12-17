@@ -1250,6 +1250,7 @@ export class DrainScheduler {
       this.#conversation.emitConversation(snapshot);
 
       const inOwnChat = (providerThreadId: string) =>
+        !reminder &&
         planNote === undefined &&
         taskId === null &&
         !ownSession &&
@@ -1263,7 +1264,7 @@ export class DrainScheduler {
         if (this.#hooks.isStopping() || this.#mailbox.getDelivery(delivery.id)?.delivery.status !== "starting") return;
       }
       const userText =
-        channelDelivery || messagingDelivery
+        reminder || channelDelivery || messagingDelivery
           ? undefined
           : batch.findLast((item) => item.delivery.sender.kind === "user" && isLanguageSample(item.delivery.text))
               ?.delivery.text;

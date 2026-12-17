@@ -262,7 +262,8 @@ in Today first, then the order in All open.
 It skips snoozed reminders and excluded servers. All open keeps these reminders available.
 Select a reminder to see its source and available actions. Select More to edit, pin or
 stop following the reminder. A draft opens only on request.
-An alert opens Today for the server that sent it.
+An alert opens Today for the server that sent it. If that server is unavailable,
+the user can select All your servers to see other servers.
 
 Open Servers on the same tab to select which servers can check in. Each supported
 server starts selected. You can change the selection while Proactivity is paused. You can
@@ -279,6 +280,9 @@ switch it at each connection. A joined server
 starts automatic checks for a member after the first status request from a supported client.
 A direct, completed chat queues that person's new messages for review after one minute.
 A welcome message, a routine, a channel message and an agent reply do not start a review.
+The host skips short acknowledgements. If a chat review fails, later messages in the same
+chat wait for the retry. Other chats can still proceed. A review uses short IDs that refer
+only to the open items in that request. The host ignores an ID that it did not send.
 The host checks the sender, chat access and source text again. It removes references to missing
 or inaccessible messages. A change of model provider or provider account cancels pending reviews
 for that agent. Open items from the old provider stay out of new prompts. When a local server
@@ -353,6 +357,7 @@ the context. If the provider cannot start a turn or the turn fails before it giv
 answer, the host can send one private alert that opens Proactivity. The host records the
 day of the alert to prevent duplicate alerts. It suppresses the extra failure notification.
 A user stop does not trigger a private alert.
+A check-in by itself cannot start a plan continuation or a request for reply suggestions.
 
 A group with an email or GitHub item asks the background model with no tools for one short
 message in the person's language.
@@ -433,7 +438,9 @@ Only a person with server administration access can add mail or GitHub. Each con
 by default. Mail cannot close a chat item. A matching reply in Sent closes a mail item.
 A closed pull request or a successful set of checks clears a failure. The host checks up to
 five linked pull requests each hour for seven days. It does not send the check results to a
-model. When a person stops a check, the host keeps it with its items for seven days, up to five.
+model. Each failure needs a current check of that same pull request before an alert.
+A timed mail alert waits for a successful check of the mailbox. When a person stops a pull
+request check, the host keeps it with its items for seven days, up to five.
 Watch again restores them and checks the pull request at once, if the person can still chat with
 the agent and has fewer than five checks. While GitHub or the "waiting" topic is off, the host
 shows no stopped checks and refuses Watch again. A change of mailbox removes its references and pending

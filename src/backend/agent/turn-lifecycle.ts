@@ -1119,6 +1119,7 @@ export class TurnLifecycle {
     answer: string | undefined,
   ): FinishCheckMode {
     if (deliveries.length === 0 || this.#planContinuation.limit <= 0) return "no";
+    if (deliveries.every(({ delivery }) => this.#mailbox.isReminderDelivery(delivery.id))) return "no";
     if (
       !deliveries.every(
         ({ delivery, channelId }) =>
@@ -4186,6 +4187,7 @@ export class TurnLifecycle {
         !routineSession &&
         deliveries.length > 0 &&
         deliveries.every(({ delivery }) => delivery.sender.kind === "user") &&
+        deliveries.some(({ delivery }) => !this.#mailbox.isReminderDelivery(delivery.id)) &&
         !this.#hooks.inMessagingLane(agentId, publicThreadId);
       if (directChat) {
         const ids = new Set(deliveries.map(({ delivery }) => delivery.id));

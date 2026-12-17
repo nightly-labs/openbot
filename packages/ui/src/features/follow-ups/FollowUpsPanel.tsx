@@ -17,6 +17,7 @@ import {
   followUpDescription,
   followUpMove,
   followUpOverview,
+  followUpScope,
   followUpSummary,
   followUpTopics,
   followUpTopicTime,
@@ -176,6 +177,7 @@ function ServerPicker(props: FollowUpSettingsAction) {
     return term ? props.groups.filter((server) => server.name.toLocaleLowerCase().includes(term)) : props.groups;
   });
   const coverage = () => followUpCoverage(props.groups, t, format);
+  const failed = () => props.groups.find((group) => group.online && group.failed);
   function checked(id: string, included: boolean) {
     const value = draft();
     return value?.id === id ? value.included : included;
@@ -190,77 +192,90 @@ function ServerPicker(props: FollowUpSettingsAction) {
     }
   }
   return (
-    <details
-      class="follow-up-data"
-      onToggle={(event) => {
-        if (event.currentTarget.open) {
-          const list = event.currentTarget.querySelector<HTMLElement>(".follow-up-server-list");
-          if (list) reveal(list);
-        } else setQuery("");
-      }}
-    >
-      <summary data-settings-row="server.rail.label">
-        <span>{t("server.rail.label")}</span>
-        <span class="follow-up-coverage" aria-live="polite">
-          {coverage()}
-        </span>
-        <ChevronRight aria-hidden="true" />
-      </summary>
-      <div class="follow-up-server-list">
-        <p>{t("followUps.personal")}</p>
-        <Show when={searchable()}>
-          <Input
-            type="search"
-            aria-label={t("common.search")}
-            placeholder={t("common.search")}
-            value={query()}
-            onInput={(event) => setQuery(event.currentTarget.value)}
-          />
-        </Show>
-        <For each={servers()} keyed={(server) => server.id} fallback={<p>{t("common.noMatches")}</p>}>
-          {(server) => (
-            <div class="follow-up-server-choice">
-              <ServerLogo serverId={server().id} url={server().logoUrl ?? null} appearance={server().appearance} />
-              <Show
-                when={server().status}
-                fallback={
-                  <>
-                    <span dir="auto">{server().name}</span>
-                    <Show
-                      when={server().failed}
-                      fallback={
-                        <span class="follow-up-note">
-                          {t(server().online ? "common.loading" : "settings.notificationMatrix.offline")}
-                        </span>
-                      }
-                    >
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        aria-label={`${t("common.retry")} · ${server().name}`}
-                        disabled={props.pending}
-                        onClick={() => props.retryServer(server().id)}
+    <>
+      <Show when={failed()}>
+        {(server) => (
+          <div class="follow-up-actions" role="alert">
+            <bdi>{server().name}</bdi>
+            {t("error.agent.followUpsRead")}
+            <Button size="sm" variant="outline" disabled={props.pending} onClick={() => props.retryServer(server().id)}>
+              {t("common.retry")}
+            </Button>
+          </div>
+        )}
+      </Show>
+      <details
+        class="follow-up-data"
+        onToggle={(event) => {
+          if (event.currentTarget.open) {
+            const list = event.currentTarget.querySelector<HTMLElement>(".follow-up-server-list");
+            if (list) reveal(list);
+          } else setQuery("");
+        }}
+      >
+        <summary data-settings-row="server.rail.label">
+          <span>{t("server.rail.label")}</span>
+          <span class="follow-up-coverage" aria-live="polite">
+            {coverage()}
+          </span>
+          <ChevronRight aria-hidden="true" />
+        </summary>
+        <div class="follow-up-server-list">
+          <p>{t("followUps.personal")}</p>
+          <Show when={searchable()}>
+            <Input
+              type="search"
+              aria-label={t("common.search")}
+              placeholder={t("common.search")}
+              value={query()}
+              onInput={(event) => setQuery(event.currentTarget.value)}
+            />
+          </Show>
+          <For each={servers()} keyed={(server) => server.id} fallback={<p>{t("common.noMatches")}</p>}>
+            {(server) => (
+              <div class="follow-up-server-choice">
+                <ServerLogo serverId={server().id} url={server().logoUrl ?? null} appearance={server().appearance} />
+                <Show
+                  when={server().status}
+                  fallback={
+                    <>
+                      <span dir="auto">{server().name}</span>
+                      <Show
+                        when={server().failed}
+                        fallback={
+                          <span class="follow-up-note">
+                            {t(server().online ? "common.loading" : "settings.notificationMatrix.offline")}
+                          </span>
+                        }
                       >
-                        {t("common.retry")}
-                      </Button>
-                    </Show>
-                  </>
-                }
-              >
-                {(status) => (
-                  <SwitchField
-                    label={server().name}
-                    checked={checked(server().id, status().included)}
-                    disabled={props.pending}
-                    onChange={(included) => void save(server().id, { included, revision: status().revision })}
-                  />
-                )}
-              </Show>
-            </div>
-          )}
-        </For>
-      </div>
-    </details>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          aria-label={`${t("common.retry")} · ${server().name}`}
+                          disabled={props.pending}
+                          onClick={() => props.retryServer(server().id)}
+                        >
+                          {t("common.retry")}
+                        </Button>
+                      </Show>
+                    </>
+                  }
+                >
+                  {(status) => (
+                    <SwitchField
+                      label={server().name}
+                      checked={checked(server().id, status().included)}
+                      disabled={props.pending}
+                      onChange={(included) => void save(server().id, { included, revision: status().revision })}
+                    />
+                  )}
+                </Show>
+              </div>
+            )}
+          </For>
+        </div>
+      </details>
+    </>
   );
 }
 
@@ -310,13 +325,10 @@ function Reminders(
   const [showList, setShowList] = createSignal(() => !!props.initialServerId);
   const [expanded, setExpanded] = createSignal<string | null>(null);
   const [current, setView] = createSignal<FollowUpView | null>(() => (props.initialServerId ? "today" : null));
-  const topics = createMemo(() => followUpTopics(props.groups, props.preferences));
   const [picked, setPicked] = createSignal(() => props.initialServerId);
-  const selected = () => props.groups.find((server) => server.id === picked());
-  const groups = createMemo(() => {
-    const choice = selected();
-    return choice ? [choice] : props.groups;
-  });
+  const groups = createMemo(() => followUpScope(props.groups, picked()));
+  const missing = () => !!picked() && !groups().length;
+  const topics = createMemo(() => followUpTopics(groups(), props.preferences));
   const [lastMove, setLastMove] = createSignal<FollowUpMove | null>(null);
   const recent = createMemo(() => movedFollowUp(groups(), lastMove(), current() ?? "today"));
   const summary = createMemo(() => followUpSummary(groups()));
@@ -435,7 +447,15 @@ function Reminders(
         <span>{t("followUps.list")}</span>
         <ChevronRight class="follow-up-forward" aria-hidden="true" />
       </summary>
-      <Show when={showList()}>
+      <Show when={showList() && missing()}>
+        <div class="follow-up-actions" role="alert">
+          {t("error.agent.followUpsRead")}
+          <Button size="sm" variant="outline" onClick={() => selectView(null)}>
+            {t("followUps.allServers")}
+          </Button>
+        </div>
+      </Show>
+      <Show when={showList() && !missing()}>
         <div class="follow-up-list">
           <Show when={current() || alternatives().length}>
             <div class="follow-up-nav">
@@ -458,7 +478,7 @@ function Reminders(
                 <NativeSelect
                   class="follow-up-filter"
                   aria-label={t("followUps.allServers")}
-                  value={selected()?.id ?? ""}
+                  value={picked()}
                   onChange={(event) => {
                     setLastMove(null);
                     setPicked(event.currentTarget.value);

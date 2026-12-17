@@ -1,11 +1,15 @@
 import { createHash, randomUUID } from "node:crypto";
 import { type AgentSummary, type ConversationMessage, SIGNED_OUT_CHANNEL_MEMBER_ID } from "@openbot/contracts/ipc";
-import type { FollowUpMailbox, FollowUpSettings } from "@openbot/contracts/team-protocol/follow-ups-v1";
+import {
+  FOLLOW_UP_LIMITS,
+  type FollowUpMailbox,
+  type FollowUpSettings,
+} from "@openbot/contracts/team-protocol/follow-ups-v1";
 import { sourceText } from "@openbot/i18n/source";
 import type { Effect } from "effect";
 import type { OpenBotDatabase } from "../openbot-database";
 import { DAY, HOUR, iso, MINUTE } from "./policy";
-import { insertEntry, safeItem } from "./review";
+import { insertEntry, itemCapacity, safeItem } from "./review";
 import type { FollowUpMail, FollowUpPull, FollowUpSignal, FollowUpState } from "./store";
 
 export interface MailArrival {
@@ -50,6 +54,16 @@ const acknowledgements = new Set([
   "thanks",
   "thank you",
   "thank you very much",
+  "got it",
+  "sounds good",
+  "looks good",
+  "makes sense",
+  "perfect",
+  "cool",
+  "awesome",
+  "continue",
+  "keep going",
+  "go ahead",
   "great",
   "hi",
   "hello",
@@ -118,7 +132,7 @@ export function canReviewText(text: string): boolean {
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\p{M}]+/gu, " ")
     .trim();
-  return !acknowledgements.has(words);
+  return !acknowledgements.has(words) && !words.split(" ").every((word) => acknowledgements.has(word));
 }
 
 export function messageOwner(message: ConversationMessage): string | null {
@@ -208,7 +222,8 @@ export function selected(state: FollowUpState, settings: FollowUpSettings): Foll
     ({ agentId, mail }) => has(agentId) && (!mail || (waiting && allowMail(mail, agentId))),
   );
   const parked = state.parked;
-  const parkedMail = settings.mailboxId ? null : (parked?.mail ?? null);
+  const keepHidden = (id: string) => has(id) || !!parked?.agentIds.includes(id);
+  const parkedMail = !settings.mailboxId && parked?.mail && keepHidden(parked.mail.agentId) ? parked.mail : null;
   const keepMail = (mail: FollowUpMail | null, agentId: string) =>
     !mail || (mail.mailboxId === parkedMail?.mailboxId && agentId === parkedMail.agentId);
   return {
@@ -217,7 +232,7 @@ export function selected(state: FollowUpState, settings: FollowUpSettings): Foll
     pending,
     reviewAt: pending.length ? state.reviewAt : null,
     watches: settings.github ? state.watches.filter((pull) => has(pull.agentId)) : [],
-    unwatched: settings.github ? state.unwatched?.filter((entry) => has(entry.pull.agentId)) : undefined,
+    unwatched: settings.github ? state.unwatched?.filter((entry) => keepHidden(entry.pull.agentId)) : undefined,
     items: state.items.filter(
       ({ item, mail }) =>
         has(item.agentId) && allowMail(mail, item.agentId) && (item.source !== "github" || settings.github),
@@ -225,23 +240,31 @@ export function selected(state: FollowUpState, settings: FollowUpSettings): Foll
     parked: parked && {
       ...parked,
       mail: parkedMail,
-      pending: parked.pending.filter(({ mail, agentId }) => !mail || (waiting && keepMail(mail, agentId))),
-      items: parked.items.filter(
-        ({ item, mail }) => keepMail(mail, item.agentId) && (item.source !== "github" || settings.github),
+      agentIds: settings.agentIds === null ? [] : parked.agentIds,
+      pending: parked.pending.filter(
+        ({ mail, agentId }) => keepHidden(agentId) && (!mail || (waiting && keepMail(mail, agentId))),
       ),
-      watches: settings.github ? parked.watches : [],
+      items: parked.items.filter(
+        ({ item, mail }) =>
+          keepHidden(item.agentId) && keepMail(mail, item.agentId) && (item.source !== "github" || settings.github),
+      ),
+      watches: settings.github ? parked.watches.filter((pull) => keepHidden(pull.agentId)) : [],
     },
   };
 }
 
-export function nextReviewAt(pending: readonly FollowUpSignal[], at: string): string | null {
-  if (!pending.length) return null;
+export function reviewSchedule(pending: readonly FollowUpSignal[], at: string) {
+  const blocked = new Set<string>();
   let next: string | null = null;
   for (const signal of pending) {
-    if (!signal.retryAt || signal.retryAt <= at) return at;
+    if (!signal.retryAt || signal.retryAt <= at) continue;
+    if (!signal.mail) blocked.add(signal.agentId);
     if (!next || signal.retryAt < next) next = signal.retryAt;
   }
-  return next;
+  const available = pending.filter((signal) =>
+    signal.mail ? !signal.retryAt || signal.retryAt <= at : !blocked.has(signal.agentId),
+  );
+  return { available, next: available.length ? at : next };
 }
 
 export function deferSignals(
@@ -250,16 +273,13 @@ export function deferSignals(
   now: number,
   issue: "mail" | "provider" | "capacity",
 ): FollowUpState {
-  const blocked: FollowUpSignal[] = [];
-  const pending = state.pending.filter((signal) => {
-    if (!keys.has(signalKey(signal))) return true;
+  const pending = state.pending.map((signal) => {
+    if (!keys.has(signalKey(signal))) return signal;
     const attempts = (signal.attempts ?? 0) + (issue === "capacity" ? 0 : 1);
     const delay = issue === "capacity" ? MINUTE : HOUR * Math.min(24, 4 ** (attempts - 1));
-    blocked.push({ ...signal, attempts, retryAt: iso(now + delay) });
-    return false;
+    return { ...signal, attempts, retryAt: iso(now + delay) };
   });
-  pending.push(...blocked);
-  return { ...state, pending, issue, reviewAt: nextReviewAt(pending, iso(now)) };
+  return { ...state, pending, issue, reviewAt: reviewSchedule(pending, iso(now)).next };
 }
 
 export function enqueue(state: FollowUpState, signals: readonly FollowUpSignal[], at: string): FollowUpState {
@@ -272,11 +292,22 @@ export function enqueue(state: FollowUpState, signals: readonly FollowUpSignal[]
   });
   if (!add.length) return state;
   const pending = [...state.pending, ...add];
-  while (pending.length > 60) {
+  const capacity = Math.max(0, FOLLOW_UP_LIMITS.pending - (state.parked?.pending.length ?? 0));
+  while (pending.length > capacity) {
     const mail = pending.findIndex((input) => input.mail !== null);
     pending.splice(Math.max(0, mail), 1);
   }
-  return { ...state, pending, reviewAt: state.reviewAt && state.reviewAt < at ? state.reviewAt : at };
+  const reviewAt = reviewSchedule(pending, state.reviewAt && state.reviewAt < at ? state.reviewAt : at).next;
+  return { ...state, pending, reviewAt };
+}
+
+const pullLinks =
+  /https:\/\/github\.com\/([a-z0-9][a-z0-9-]{0,38}\/[a-z0-9_.-]{1,100})\/pull\/([1-9]\d{0,8})(?![\w-])/gi;
+
+export function hasPullLink(text: string, link: string) {
+  const expected = link.toLowerCase();
+  for (const [url] of text.matchAll(pullLinks)) if (url.toLowerCase() === expected) return true;
+  return false;
 }
 
 export function watchLinks(
@@ -288,18 +319,20 @@ export function watchLinks(
 ): FollowUpState {
   if (!state.settings.github || !state.settings.topics.includes("waiting") || signal.mail) return state;
   const watches = [...state.watches];
-  const links = /https:\/\/github\.com\/([a-z0-9][a-z0-9-]{0,38}\/[a-z0-9_.-]{1,100})\/pull\/([1-9]\d{0,8})(?![\w-])/gi;
-  for (const match of text.matchAll(links)) {
+  for (const match of text.matchAll(pullLinks)) {
     const repo = match[1]?.toLowerCase();
     const number = Number(match[2]);
+    const same = (watch: FollowUpPull) => watch.repo === repo && watch.number === number;
     if (
       !repo ||
       !validRepo(repo) ||
       redact(repo) !== repo ||
-      watches.some((watch) => watch.repo === repo && watch.number === number)
+      watches.some(same) ||
+      state.parked?.watches.some(same) ||
+      state.unwatched?.some(({ pull }) => same(pull))
     )
       continue;
-    if (watches.length >= 5) break;
+    if (watches.length + (state.parked?.watches.length ?? 0) >= FOLLOW_UP_LIMITS.watches) break;
     watches.push({
       agentId: signal.agentId,
       messageId: signal.messageId,
@@ -374,6 +407,7 @@ export function applyPull(
       items = insertEntry(
         items.filter((entry) => entry !== existing),
         { item, mail: null, notified: false, edited: false, verifyAt: null },
+        itemCapacity(state),
       );
     }
   }

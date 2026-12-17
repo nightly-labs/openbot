@@ -107,6 +107,9 @@ const answer = (message) => {
     case "thread/turns/list":
     case "thread/items/list": return write({ id: message.id, result: { data: [], nextCursor: null } });
     case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
+    case "thread/sample":
+      log({method:"suggestion",text:params.expectedTurnId});
+      return write({id:message.id,result:{text:"Continue"}});
     case "turn/start": {
       const turnId = "turn-" + process.pid + "-" + (++turns);
       const text = (params.input || []).map((item) => item.text || "").join("\\n");
@@ -185,7 +188,7 @@ process.stdin.on("data", (chunk) => {
         waiting.delete(message.id);
         log({ method: "toolResult", result: message.result });
         if (turn.visit && JSON.stringify(message.result).includes("The venue entrance is on the west side.")) {
-          turn.reply = "Use the west entrance for the venue visit.";
+          turn.reply = "You could text Sam:\\n\\n> Use the west entrance. I’ll call the front desk now.";
         }
         callNext(turn);
       }
@@ -361,6 +364,7 @@ function open() {
       readPull: () => Effect.fail("unavailable"),
     },
     followUpIdleMs: IDLE_MS,
+    promptSuggestions: () => !!followedAgent,
     memoryReviewIdleMs: IDLE_MS,
     memoryReviewInterval: () => reviewInterval,
     reviewSkills: () => Effect.succeed(REVIEW_SKILLS),
@@ -1587,6 +1591,9 @@ try {
           .find((entry) => entry.type === "turn-completed" && entry.agentId === id && entry.turnId === turnId),
       );
       assert.ok(event.type === "turn-completed" && event.status === "completed");
+      assert.ok(!event.continues, "An action in quoted text must not start another turn");
+      assert.ok(logged("suggestion").length > 0);
+      assert.ok(!logged("suggestion").some((request) => request.text === turnId));
       assert.equal(logged("check-in").length, 1);
       assert.equal(logged("toolResult").length, callsBefore + 1);
       assert.ok(JSON.stringify(logged("toolResult").at(-1)?.result).includes(fact));

@@ -44,6 +44,7 @@ const Entry = Schema.Struct({
   notified: Schema.Boolean,
   edited: Schema.Boolean,
   verifyAt: Schema.NullOr(Schema.String),
+  verificationFailed: Schema.optional(Schema.Boolean),
 });
 export type FollowUpEntry = typeof Entry.Type;
 

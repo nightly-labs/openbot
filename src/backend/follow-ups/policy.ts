@@ -7,7 +7,7 @@ import {
 import { sourceText } from "@openbot/i18n/source";
 import { followUpCheckBackAt, followUpLocalDate, followUpOrderAt, followUpRank } from "@openbot/team-client/follow-ups";
 import { routineOnceInstant } from "@openbot/team-client/routine-schedule";
-import type { FollowUpEntry, FollowUpState } from "./store";
+import type { FollowUpEntry, FollowUpParked, FollowUpState } from "./store";
 
 export const MINUTE = 60_000;
 export const HOUR = 60 * MINUTE;
@@ -54,6 +54,47 @@ export function expires(item: FollowUpItem): number {
     ) +
     30 * DAY
   );
+}
+
+const sourceExpiry = ({ at }: { at: string }) => Date.parse(at) + 7 * DAY;
+
+function prune<T extends Pick<FollowUpParked, "pending" | "items" | "watches">>(rows: T, now: number): T {
+  const items = rows.items.filter(({ item }) => expires(item) > now);
+  const watches = rows.watches.filter((watch) => sourceExpiry(watch) > now);
+  const pending = rows.pending.filter((signal) => sourceExpiry(signal) > now);
+  if (
+    items.length === rows.items.length &&
+    watches.length === rows.watches.length &&
+    pending.length === rows.pending.length
+  )
+    return rows;
+  return { ...rows, items, watches, pending };
+}
+
+export function expireFollowUps(state: FollowUpState, now: number): FollowUpState {
+  const active = prune(state, now);
+  const parked = state.parked && prune(state.parked, now);
+  const unwatched = state.unwatched?.filter((entry) => sourceExpiry(entry) > now);
+  if (active === state && parked === state.parked && unwatched?.length === state.unwatched?.length) return state;
+  return {
+    ...active,
+    parked,
+    unwatched,
+    reviewAt: active.pending.length ? active.reviewAt : null,
+    issue: active.pending.length ? active.issue : null,
+  };
+}
+
+export function nextExpiry(state: FollowUpState): number {
+  let next = Number.POSITIVE_INFINITY;
+  for (const rows of [state, state.parked]) {
+    if (!rows) continue;
+    for (const { item } of rows.items) next = Math.min(next, expires(item));
+    for (const input of rows.pending) next = Math.min(next, sourceExpiry(input));
+    for (const watch of rows.watches) next = Math.min(next, sourceExpiry(watch));
+  }
+  for (const entry of state.unwatched ?? []) next = Math.min(next, sourceExpiry(entry));
+  return next;
 }
 
 export function today(state: FollowUpState, now: number): string[] {
@@ -121,16 +162,15 @@ export function delivery(state: FollowUpState, now: number, chatting?: (agentId:
     )
       continue;
     if (entry.verifyAt && Date.parse(entry.verifyAt) <= now) continue;
-    if (item.source === "email" && state.issue === "mail") continue;
+    if (item.source === "email" && entry.verificationFailed) continue;
     if (
       item.source === "github" &&
-      (state.issue === "github" ||
-        !state.watches.some(
-          (watch) =>
-            watch.lastFailure &&
-            watch.nextCheck > iso(now) &&
-            item.evidence === `https://github.com/${watch.repo}/pull/${watch.number}`,
-        ))
+      !state.watches.some(
+        (watch) =>
+          watch.lastFailure &&
+          watch.nextCheck > iso(now) &&
+          item.evidence === `https://github.com/${watch.repo}/pull/${watch.number}`,
+      )
     )
       continue;
     if (open && item.source === "chat" && chatting?.(item.agentId)) {
@@ -152,9 +192,8 @@ export function delivery(state: FollowUpState, now: number, chatting?: (agentId:
 }
 
 export function nextCheck(state: FollowUpState, now: number, chatting?: (agentId: string) => boolean): string | null {
-  let next = Number.POSITIVE_INFINITY;
+  let next = nextExpiry(state);
   for (const { item, verifyAt } of state.items) {
-    next = Math.min(next, expires(item));
     if (item.state !== "open" || !state.settings.enabled || !state.settings.topics.includes(item.topic)) continue;
     if (verifyAt) next = Math.min(next, Date.parse(verifyAt));
     if (item.snoozedUntil) next = Math.min(next, Date.parse(item.snoozedUntil));
@@ -186,8 +225,6 @@ export function nextCheck(state: FollowUpState, now: number, chatting?: (agentId
       if (time > now) next = Math.min(next, time);
     }
   }
-  for (const input of state.pending) next = Math.min(next, Date.parse(input.at) + 7 * DAY);
-  for (const watch of state.watches) next = Math.min(next, Date.parse(watch.at) + 7 * DAY);
   if (state.settings.enabled) {
     if (state.reviewAt && state.pending.length) next = Math.min(next, Date.parse(state.reviewAt));
     if (state.settings.github && state.settings.topics.includes("waiting"))

@@ -12,6 +12,7 @@ import {
   followUpDueText,
   followUpMove,
   followUpOverview,
+  followUpScope,
   followUpSummary,
   followUpTopics,
   followUpTopicTime,
@@ -143,6 +144,7 @@ function ProactivitySettings() {
   const { theme } = useUniwind();
   const { preferences, pending, failure, save, include } = useFollowUpActions();
   const servers = useFollowUpSelection();
+  const syncError = servers.find((server) => server.syncFailed);
   const coverage = followUpCoverage(servers, t, format);
   const [expanded, setExpanded] = useState(false);
   const [search, setSearch] = useState("");
@@ -193,6 +195,15 @@ function ProactivitySettings() {
           : null}
       </SettingsSection>
       <SettingsSection>
+        {syncError && !expanded ? (
+          <SettingsRow
+            onPress={syncError.retry}
+            value={t("common.retry")}
+            supportingText={t("error.agent.followUpsChange")}
+          >
+            <Typography.Paragraph>{syncError.name}</Typography.Paragraph>
+          </SettingsRow>
+        ) : null}
         <SettingsRow
           onPress={() => {
             setExpanded((open) => !open);
@@ -226,7 +237,7 @@ function ProactivitySettings() {
           />
         ) : null}
         {expanded
-          ? matches.map(({ id, name, online, server, status, failed, retry }) => {
+          ? matches.map(({ id, name, online, server, status, failed, syncFailed, retry }) => {
               const avatar = <ServerAvatar server={server} size={28} showStatus={false} />;
               if (status)
                 return (
@@ -246,7 +257,12 @@ function ProactivitySettings() {
                   leading={avatar}
                   disclosure={false}
                   value={t(failed ? "common.retry" : online ? "common.loading" : "mobile.workspace.status.offline")}
-                  {...(failed ? { onPress: retry, supportingText: t("error.agent.followUpsRead") } : {})}
+                  {...(failed
+                    ? {
+                        onPress: retry,
+                        supportingText: t(syncFailed ? "error.agent.followUpsChange" : "error.agent.followUpsRead"),
+                      }
+                    : {})}
                 >
                   <Typography.Paragraph>{name}</Typography.Paragraph>
                 </SettingsRow>
@@ -285,11 +301,27 @@ function Reminders({ state, serverId }: { state: ReturnType<typeof usePersonalFo
   const [picked, setPicked] = useState(serverId ?? "");
   const [view, setView] = useState<FollowUpView | null>(serverId ? "today" : null);
   const [expanded, setExpanded] = useState<string | null>(null);
-  const topics = followUpTopics(groups, preferences);
+  const showing = followUpScope(groups, picked);
+  const topics = followUpTopics(showing, preferences);
   const previews = Object.values(topics.previews);
-  const selected = groups.find((group) => group.id === picked);
-  const showing = selected ? [selected] : groups;
   const [lastMove, setLastMove] = useState<FollowUpMove | null>(null);
+  if (picked && !showing.length)
+    return (
+      <SettingsSection>
+        <SettingsRow
+          supportingText={t("error.agent.followUpsRead")}
+          disclosure={false}
+          onPress={() => {
+            setLastMove(null);
+            setExpanded(null);
+            setPicked("");
+            setView(null);
+          }}
+        >
+          <Typography.Paragraph>{t("followUps.allServers")}</Typography.Paragraph>
+        </SettingsRow>
+      </SettingsSection>
+    );
   const recent = movedFollowUp(showing, lastMove, view ?? "today");
   async function changeItem(id: string, command: FollowUpChange) {
     const saved = await change(id, command);
@@ -366,7 +398,7 @@ function Reminders({ state, serverId }: { state: ReturnType<typeof usePersonalFo
           <View className="px-4 py-2">
             <SettingsPicker
               fullWidth
-              value={selected?.id ?? ""}
+              value={picked}
               label={t("followUps.allServers")}
               dark={theme === "dark"}
               enabled={!pending}

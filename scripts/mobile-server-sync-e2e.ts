@@ -567,7 +567,34 @@ try {
       assert.equal(await requestFollowUpStatus(request, preferences), false);
       const event = await changed.promise;
       assert.deepEqual(event, { type: "follow-ups-changed", alert: false, ready: false });
+      const updating = [...queryKeys.followUpsReady(scope, SERVER), 1];
+      const unavailable = [...queryKeys.followUpsReady(scope, SERVER), 2];
+      const applied = deferred<boolean>();
+      const saved = client.fetchQuery({ queryKey: updating, queryFn: () => applied.promise, retry: false });
+      await assert.rejects(
+        client.fetchQuery({
+          queryKey: unavailable,
+          queryFn: async () => {
+            throw new Error("Offline");
+          },
+          retry: false,
+        }),
+        /Offline/,
+      );
       syncEventQueries(client, scope, SERVER, event);
+      assert.equal(client.getQueryState(unavailable)?.status, "error");
+      assert.equal(client.getQueryState(updating)?.fetchStatus, "fetching");
+      applied.resolve(await requestFollowUpStatus(request, preferences));
+      assert.equal(await saved, false);
+      assert.equal(
+        await client.fetchQuery({
+          queryKey: unavailable,
+          queryFn: () => requestFollowUpStatus(request, preferences),
+          retry: false,
+        }),
+        false,
+      );
+      assert.equal(client.getQueryState(unavailable)?.status, "success");
       assert.equal(client.getQueryData(keys(scope, SERVER)), false);
       assert.equal(client.getQueryState(queryKeys.followUps(scope, SERVER))?.isInvalidated, true);
       assert.equal(client.getQueryState(queryKeys.followUpServer(scope, SERVER))?.isInvalidated, true);

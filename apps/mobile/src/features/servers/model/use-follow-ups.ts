@@ -12,7 +12,7 @@ import {
   useMobileWorkspaceActions,
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
-import { queryKeys } from "@/features/workspace/model/query-keys";
+import { queryKeys, syncedFollowUps } from "@/features/workspace/model/query-keys";
 import { serverRowState } from "@/features/workspace/model/server-row-state";
 import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
@@ -32,26 +32,28 @@ export function useFollowUpServers() {
   );
 }
 
-export function FollowUpSync() {
+function useFollowUpSync(servers: ReturnType<typeof useFollowUpServers>) {
   const { session } = useMobileSession();
   const scope = useQueryScope();
   const { followUpStatus } = useMobileWorkspaceActions();
-  const servers = useFollowUpServers();
   const personal =
     session?.user.followUpPreferences ?? defaultFollowUpPreferences(Intl.DateTimeFormat().resolvedOptions().timeZone);
-  useQueries({
-    queries: servers
-      .filter((server) => server.online)
-      .map((server) => ({
-        queryKey: [...queryKeys.followUpsReady(scope, server.id), personal.revision],
-        queryFn: () => followUpStatus(server.id, personal),
-        enabled: !!session,
-        staleTime: Infinity,
-        gcTime: 0,
-        retry: false,
-      })),
+  const online = servers.filter((server) => server.online);
+  const pending = useQueries({
+    queries: online.map((server) => ({
+      queryKey: [...queryKeys.followUpsReady(scope, server.id), personal.revision],
+      queryFn: () => followUpStatus(server.id, personal),
+      enabled: !!session,
+      staleTime: Infinity,
+      gcTime: 0,
+      retry: 1,
+    })),
   });
+  return (id: string) => pending[online.findIndex((server) => server.id === id)];
+}
 
+export function FollowUpSync() {
+  useFollowUpSync(useFollowUpServers());
   return null;
 }
 
@@ -116,10 +118,7 @@ export function useFollowUpActions() {
       await client.cancelQueries({ queryKey, exact: true });
       if (client.getQueryData(queryKey) !== before) return true;
       client.setQueryData(queryKey, result);
-      client.setQueriesData(
-        { queryKey: queryKeys.followUpsReady(scope, serverId) },
-        result.settings.enabled && result.today.length > 0,
-      );
+      client.setQueriesData(syncedFollowUps(scope, serverId), result.settings.enabled && result.today.length > 0);
       return true;
     });
   }
@@ -145,6 +144,7 @@ export function useFollowUpSelection() {
   const scope = useQueryScope();
   const { followUpServer } = useMobileWorkspaceActions();
   const servers = useFollowUpServers();
+  const syncFor = useFollowUpSync(servers);
   const queries = useQueries({
     queries: servers.map(({ id, online }) => ({
       queryKey: queryKeys.followUpServer(scope, id),
@@ -156,11 +156,17 @@ export function useFollowUpSelection() {
   });
   return servers.map((entry, index) => {
     const query = queries[index];
+    const sync = syncFor(entry.id);
+    const syncFailed = !!sync?.isError;
     return {
       ...entry,
-      status: entry.online && query?.isSuccess ? query.data : null,
-      failed: entry.online && !!query?.isError,
-      retry: () => void query?.refetch(),
+      status: entry.online && query?.isSuccess && !syncFailed ? query.data : null,
+      failed: entry.online && (!!query?.isError || syncFailed),
+      syncFailed,
+      retry: () => {
+        if (syncFailed) void sync?.refetch();
+        if (query?.isError) void query.refetch();
+      },
     };
   });
 }

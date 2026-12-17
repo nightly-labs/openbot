@@ -21,12 +21,20 @@ export interface FollowUpControls {
 export function FollowUpSettingsForm(props: FollowUpControls & { onSaved: () => void }) {
   const { t } = useText();
   const prefix = createUniqueId();
-  const original = untrack(() => props.snapshot);
-  const [current, setSettings] = createSignal<FollowUpSettings>({ ...original.settings, enabled: original.included });
-  const base = () => original.revision;
+  const [base, setBase] = createSignal(untrack(() => props.snapshot.revision));
+  const stale = () => props.snapshot.revision !== base();
+  const initial = () => ({ ...props.snapshot.settings, enabled: props.snapshot.included });
+  const [current, setSettings] = createSignal<FollowUpSettings>(untrack(initial));
   const [recent, setRecent] = createSignal(false);
   const [search, setSearch] = createSignal("");
   const [confirm, setConfirm] = createSignal<"scope" | "forget" | null>(null);
+  function reload() {
+    setSettings(initial());
+    setRecent(false);
+    setSearch("");
+    setConfirm(null);
+    setBase(props.snapshot.revision);
+  }
   const change = (patch: Partial<FollowUpSettings>) => setSettings((value) => ({ ...value, ...patch }));
   const agents = createMemo(() =>
     props.agents.filter((agent) => agent.name.toLocaleLowerCase().includes(search().trim().toLocaleLowerCase())),
@@ -36,12 +44,14 @@ export function FollowUpSettingsForm(props: FollowUpControls & { onSaved: () => 
   const firstName = () => followUpMailAgent(current(), props.agents)?.name;
   const canSave = () =>
     !props.pending &&
+    !stale() &&
     current().agentIds?.length !== 0 &&
     current().topics.length > 0 &&
     current().startHour < current().endHour &&
     ids().every((id) => props.agents.some((agent) => agent.id === id));
   const pendingSettings = () => removeUnusedSources(current(), props.agents);
   async function save() {
+    if (props.pending || stale()) return;
     const command: FollowUpChange =
       confirm() === "forget"
         ? { kind: "forget", revision: base() }
@@ -66,7 +76,7 @@ export function FollowUpSettingsForm(props: FollowUpControls & { onSaved: () => 
         submit();
       }}
     >
-      <fieldset class="follow-up-fields" disabled={props.pending || confirm() !== null}>
+      <fieldset class="follow-up-fields" disabled={props.pending || stale() || confirm() !== null}>
         <label class="follow-up-field">
           <strong>{t("followUps.focus")}</strong>
           <Textarea
@@ -118,13 +128,17 @@ export function FollowUpSettingsForm(props: FollowUpControls & { onSaved: () => 
             </div>
           </Show>
         </fieldset>
-        <Show when={current().topics.includes("waiting") || original.settings.mailboxId || original.settings.github}>
+        <Show
+          when={
+            current().topics.includes("waiting") || props.snapshot.settings.mailboxId || props.snapshot.settings.github
+          }
+        >
           <Show when={!current().topics.includes("waiting")}>
             <p>{t("followUps.sourcesPaused")}</p>
           </Show>
           <Show
             when={
-              (current().topics.includes("waiting") || original.settings.mailboxId) &&
+              (current().topics.includes("waiting") || props.snapshot.settings.mailboxId) &&
               props.snapshot.mailboxes.length > 0 &&
               firstName()
             }
@@ -144,7 +158,9 @@ export function FollowUpSettingsForm(props: FollowUpControls & { onSaved: () => 
             </label>
           </Show>
           <Show
-            when={(current().topics.includes("waiting") || original.settings.github) && props.snapshot.githubAvailable}
+            when={
+              (current().topics.includes("waiting") || props.snapshot.settings.github) && props.snapshot.githubAvailable
+            }
           >
             <div>
               <label class="follow-up-choice" for={`${prefix}github`}>
@@ -174,52 +190,64 @@ export function FollowUpSettingsForm(props: FollowUpControls & { onSaved: () => 
           {t("followUps.use")}
         </p>
       </fieldset>
-      <Show
-        when={confirm() === null}
-        fallback={
-          <div class="follow-up-confirm" role="alert">
-            <p>{confirmText()}</p>
-            <div class="follow-up-actions">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={props.pending}
-                onClick={() => setConfirm(null)}
-              >
-                {t("common.cancel")}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={confirmStyle()}
-                disabled={props.pending}
-                onClick={() => void save()}
-              >
-                {confirmLabel()}
-              </Button>
-            </div>
-          </div>
-        }
-      >
-        <footer class="follow-up-bar">
-          <Show
-            when={base() > 0 || props.snapshot.items.length || props.snapshot.pending || props.snapshot.watches.length}
-          >
-            <Button
-              type="button"
-              variant="destructive-ghost"
-              size="sm"
-              disabled={props.pending}
-              onClick={() => setConfirm("forget")}
-            >
-              {t("followUps.forget")}
-            </Button>
-          </Show>
-          <Button type="submit" class="follow-up-save" disabled={!canSave()} loading={props.pending}>
-            {t("common.save")}
+      <Show when={stale() && !props.pending}>
+        <div class="follow-up-actions" role="alert">
+          {t("error.agent.followUpsStale")}
+          <Button type="button" size="sm" variant="outline" onClick={reload}>
+            {t("common.retry")}
           </Button>
-        </footer>
+        </div>
+      </Show>
+      <Show when={!stale()}>
+        <Show
+          when={confirm() === null}
+          fallback={
+            <div class="follow-up-confirm" role="alert">
+              <p>{confirmText()}</p>
+              <div class="follow-up-actions">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={props.pending}
+                  onClick={() => setConfirm(null)}
+                >
+                  {t("common.cancel")}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={confirmStyle()}
+                  disabled={props.pending}
+                  onClick={() => void save()}
+                >
+                  {confirmLabel()}
+                </Button>
+              </div>
+            </div>
+          }
+        >
+          <footer class="follow-up-bar">
+            <Show
+              when={
+                base() > 0 || props.snapshot.items.length || props.snapshot.pending || props.snapshot.watches.length
+              }
+            >
+              <Button
+                type="button"
+                variant="destructive-ghost"
+                size="sm"
+                disabled={props.pending}
+                onClick={() => setConfirm("forget")}
+              >
+                {t("followUps.forget")}
+              </Button>
+            </Show>
+            <Button type="submit" class="follow-up-save" disabled={!canSave()} loading={props.pending}>
+              {t("common.save")}
+            </Button>
+          </footer>
+        </Show>
       </Show>
     </form>
   );

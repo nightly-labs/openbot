@@ -299,6 +299,10 @@ export interface FollowUpGroup extends FollowUpServer {
   failed: boolean;
 }
 
+export function followUpScope(groups: readonly FollowUpGroup[], serverId: string) {
+  return serverId ? groups.filter((group) => group.id === serverId) : groups;
+}
+
 export interface FollowUpListRow {
   key: string;
   serverId: string;
