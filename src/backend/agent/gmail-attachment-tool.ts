@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
 import { z } from "zod";
 import { GMAIL_API_URL, type GmailAccountToken, type GmailApi } from "../gmail-drafts";
 import { readLimitedBody } from "../limited-body";
@@ -20,6 +20,7 @@ const NO_MESSAGE =
   "No Gmail account that you can use has a message with this id. Use the message id from search_threads, get_thread or get_message.";
 const NO_ATTACHMENT =
   "This message has no attachment with this id. Gmail can change attachment ids: call get_message again and pass the id and the partId of the attachment.";
+const NO_MESSAGE_READ = "OpenBot did not find this message. Some Gmail accounts gave an error:";
 const NO_CONNECTION = "OpenBot could not reach Gmail. Try again later.";
 const MESSAGE_TOO_LARGE = "This Gmail message is too large for OpenBot to read.";
 const NOT_SAVED = "OpenBot could not save the file in your workspace.";
@@ -103,27 +104,30 @@ const findMessage = Effect.fn("GmailAttachmentTool.findMessage")(function* (
   messageId: string,
   api: GmailApi,
 ) {
-  const refused: string[] = [];
+  const problems: string[] = [];
   for (const account of accounts) {
-    const answer = yield* gmailGet(api, account.token, `/messages/${encodeURIComponent(messageId)}?format=full`, {
-      limit: MESSAGE_BODY_LIMIT,
-      timeoutMs: MESSAGE_TIMEOUT_MS,
-      tooLargeText: MESSAGE_TOO_LARGE,
-    });
-    if (answer.status === 404 || answer.status === 400) continue;
-    if (answer.status === 401 || answer.status === 403) {
-      refused.push(`${account.name}: ${gmailError(answer.body) ?? `HTTP ${answer.status}`}`);
+    const answer = yield* Effect.result(
+      gmailGet(api, account.token, `/messages/${encodeURIComponent(messageId)}?format=full`, {
+        limit: MESSAGE_BODY_LIMIT,
+        timeoutMs: MESSAGE_TIMEOUT_MS,
+        tooLargeText: MESSAGE_TOO_LARGE,
+      }),
+    );
+    if (Result.isFailure(answer)) {
+      problems.push(`${account.name}: ${answer.failure.message}`);
       continue;
     }
-    if (answer.status !== 200) return yield* failed(httpFailure(answer));
-    const message = messageSchema.safeParse(answer.body);
+    const { status, body } = answer.success;
+    if (status === 404 || status === 400) continue;
+    if (status !== 200) {
+      problems.push(`${account.name}: ${refusal(status)}`);
+      continue;
+    }
+    const message = messageSchema.safeParse(body);
     if (!message.success) return yield* failed("Gmail sent a message that OpenBot cannot read.");
     return { account, payload: message.data.payload ?? {} };
   }
-  if (refused.length === 0) return yield* failed(NO_MESSAGE);
-  return yield* failed(
-    `${NO_MESSAGE} Gmail refused ${refused.join("; ")}. Ask the user to sign in to Gmail again in Apps.`,
-  );
+  return yield* failed(problems.length === 0 ? NO_MESSAGE : `${NO_MESSAGE_READ} ${problems.join(" ")}`);
 });
 
 const loadAttachmentData = Effect.fn("GmailAttachmentTool.loadData")(function* (
@@ -139,7 +143,7 @@ const loadAttachmentData = Effect.fn("GmailAttachmentTool.loadData")(function* (
     { limit: ATTACHMENT_BODY_LIMIT, timeoutMs: ATTACHMENT_TIMEOUT_MS, tooLargeText: tooLarge() },
   );
   if (answer.status === 404 || answer.status === 400) return yield* failed(NO_ATTACHMENT);
-  if (answer.status !== 200) return yield* failed(httpFailure(answer));
+  if (answer.status !== 200) return yield* failed(refusal(answer.status));
   const attachment = attachmentSchema.safeParse(answer.body);
   if (!attachment.success) return yield* failed("Gmail sent an attachment that OpenBot cannot read.");
   return attachment.data.data;
@@ -201,22 +205,18 @@ const partSchema: z.ZodType<GmailPart> = z.lazy(() =>
 );
 const messageSchema = z.object({ payload: partSchema.optional() });
 const attachmentSchema = z.object({ data: z.string() });
-const errorSchema = z.object({ error: z.object({ message: z.string() }) });
 
 function attachmentParts(part: GmailPart): GmailPart[] {
   const own = part.filename || part.body?.attachmentId ? [part] : [];
   return [...own, ...(part.parts ?? []).flatMap(attachmentParts)];
 }
 
-function gmailError(body: unknown): string | null {
-  const parsed = errorSchema.safeParse(body);
-  const message = parsed.success ? parsed.data.error.message.trim() : "";
-  return message ? message.slice(0, 300) : null;
-}
-
-function httpFailure(answer: { status: number; body: unknown }): string {
-  const detail = gmailError(answer.body);
-  return `Gmail answered HTTP ${answer.status}${detail ? `: ${detail}` : ""}. Try again later.`;
+function refusal(status: number): string {
+  if (status === 401) return "Gmail refused the sign-in. Ask the user to sign in to Gmail again in Apps.";
+  if (status === 403)
+    return "Gmail refused the request (HTTP 403): a Gmail limit is reached, or this account has no access. Try again later.";
+  if (status === 429) return "Gmail asks for fewer requests now. Try again in a few minutes.";
+  return `Gmail answered HTTP ${status}. Try again later.`;
 }
 
 function tooLarge(bytes?: number): string {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -11,7 +11,7 @@ import {
   type GmailAttachmentToolOptions,
   handleDownloadGmailAttachmentTool,
 } from "../src/backend/agent/gmail-attachment-tool";
-import { BUILTIN_TOOL_CATALOG, discoverTools } from "../src/backend/agent/tool-catalog";
+import { discoverTools } from "../src/backend/agent/tool-catalog";
 import type { GmailAccountToken, GmailApi } from "../src/backend/gmail-drafts";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/gmail-attachment-download-e2e");
@@ -22,11 +22,13 @@ const EMPTY: GmailAccountToken = { name: "gmail", token: "ya29.e2e-empty-account
 const MAIL: GmailAccountToken = { name: "gmail work", token: "ya29.e2e-mail-account-8d2f" };
 const PRIVATE: GmailAccountToken = { name: "gmail private", token: "ya29.e2e-private-account-1b7e" };
 const EXPIRED: GmailAccountToken = { name: "gmail", token: "ya29.e2e-expired-account-0000" };
+const BUSY: GmailAccountToken = { name: "gmail busy", token: "ya29.e2e-busy-account-4c3a" };
 const ACCOUNT_NAMES = new Map([
   [EMPTY.token, EMPTY.name],
   [MAIL.token, MAIL.name],
   [PRIVATE.token, PRIVATE.name],
   [EXPIRED.token, "expired"],
+  [BUSY.token, BUSY.name],
 ]);
 
 const PDF_BYTES = Buffer.concat([
@@ -193,6 +195,8 @@ const gmail = createServer((request, response) => {
   requests.push(`${ACCOUNT_NAMES.get(token) ?? "unknown"} ${request.method} ${path}`);
   if (!ACCOUNT_NAMES.has(token) || token === EXPIRED.token)
     return reply(response, 401, { error: { message: "Request had invalid authentication credentials." } });
+  if (token === BUSY.token)
+    return reply(response, 429, { error: { message: "Too many concurrent requests for user." } });
   const match = /^\/messages\/([^/]+)(?:\/attachments\/([^/]+))?$/u.exec(path);
   const messageId = decodeURIComponent(match?.[1] ?? "");
   const message = messages.get(messageId);
@@ -217,7 +221,7 @@ const address = gmail.address();
 assert.ok(address && typeof address === "object", "the Gmail stand-in has no port");
 const api: GmailApi = { apiUrl: `http://127.0.0.1:${address.port}/gmail/v1/users/me` };
 
-const AGENT_SERVERS = new Set([EMPTY.name, MAIL.name]);
+const AGENT_SERVERS = new Set([EMPTY.name, MAIL.name, BUSY.name]);
 
 function options(overrides: Partial<GmailAttachmentToolOptions> = {}): GmailAttachmentToolOptions {
   return {
@@ -297,7 +301,6 @@ let failure: unknown = null;
 await mkdir(OUT, { recursive: true });
 try {
   await step("an agent that searches for a Gmail attachment finds the tool, its schema and its guidance", () => {
-    assert.ok(BUILTIN_TOOL_CATALOG.some((entry) => entry.name === "openbot.download_gmail_attachment"));
     const search = (query: string) =>
       discoverTools(
         {
@@ -438,9 +441,41 @@ try {
       { accounts: Effect.succeed([EXPIRED]) },
     );
     assert.equal(success, false);
-    assert.match(String(value.error), /Gmail refused gmail: Request had invalid authentication credentials\./u);
-    assert.match(String(value.error), /Ask the user to sign in to Gmail again in Apps\.$/u);
+    assert.equal(
+      value.error,
+      "OpenBot did not find this message. Some Gmail accounts gave an error: gmail: Gmail refused the sign-in. Ask the user to sign in to Gmail again in Apps.",
+    );
     return value.error;
+  });
+
+  await step("a Gmail limit on one account does not stop the search in the next account", async () => {
+    requests.length = 0;
+    const { success, value } = await download(
+      { messageId: "18f2c3a4b5d6e800", attachmentId: "ANGjdJ_invoice_stable" },
+      { accounts: Effect.succeed([BUSY, MAIL]) },
+    );
+    assert.equal(success, true, JSON.stringify(value));
+    assert.equal(requests[0], "gmail busy GET /messages/18f2c3a4b5d6e800");
+    return savedFile(value, INVOICE_BYTES);
+  });
+
+  await step("a gmail-attachments link to a folder outside the workspace gets no file", async () => {
+    const other = await mkdtemp(join(tmpdir(), "openbot-gmail-linked-workspace-"));
+    const outside = await mkdtemp(join(tmpdir(), "openbot-gmail-outside-"));
+    try {
+      await symlink(outside, join(other, GMAIL_ATTACHMENTS_FOLDER));
+      const { success, value } = await download(
+        { messageId: "18f2c3a4b5d6e800", attachmentId: "ANGjdJ_invoice_stable" },
+        { workspacePath: () => other },
+      );
+      assert.equal(success, false);
+      assert.equal(value.error, "OpenBot could not save the file in your workspace.");
+      assert.deepEqual(await readdir(outside), [], "nothing was written outside the workspace");
+      return value.error;
+    } finally {
+      await rm(other, { recursive: true, force: true });
+      await rm(outside, { recursive: true, force: true });
+    }
   });
 
   await step("wrong arguments are refused with a correction hint", async () => {
@@ -453,7 +488,8 @@ try {
 
   await step("no token is in an answer to the agent", () => {
     const seen = answers.join("\n");
-    for (const account of [EMPTY, MAIL, PRIVATE, EXPIRED]) assert.ok(!seen.includes(account.token), "a token leaked");
+    for (const account of [EMPTY, MAIL, PRIVATE, EXPIRED, BUSY])
+      assert.ok(!seen.includes(account.token), "a token leaked");
     return `${answers.length} answers checked`;
   });
 } catch (error) {
