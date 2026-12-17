@@ -39,6 +39,7 @@ const DIGITAL_SILENCE_DB = -90;
 const WHISPER_TOKENS_PER_SECOND = 15;
 const WHISPER_MAXIMUM_TOKENS = 224;
 const TOKEN_LIMIT_SHARE = 0.9;
+const REPEAT_LOOP_MINIMUM_TOKENS = 32;
 const REPEAT_LOOP_COMPRESSION_RATIO = 2.4;
 const REPEATED_LETTER_RUN = 10;
 const REPEATED_LETTER_SHARE = 0.6;
@@ -437,8 +438,8 @@ async function transcribe(request: VoiceTranscriptionRequest): Promise<string> {
 
 function isRepeatLoop({ text, tokens }: Decoded, samples: number): boolean {
   const tokenLimit = Math.min(Math.floor((samples / SAMPLE_RATE) * WHISPER_TOKENS_PER_SECOND), WHISPER_MAXIMUM_TOKENS);
-  const stoppedAtLimit = tokens >= tokenLimit * TOKEN_LIMIT_SHARE;
-  return (stoppedAtLimit && compressionRatio(text) > REPEAT_LOOP_COMPRESSION_RATIO) || isMostlyOneRepeatedLetter(text);
+  const longEnough = tokens > REPEAT_LOOP_MINIMUM_TOKENS || tokens >= tokenLimit * TOKEN_LIMIT_SHARE;
+  return (longEnough && compressionRatio(text) > REPEAT_LOOP_COMPRESSION_RATIO) || isMostlyOneRepeatedLetter(text);
 }
 
 function isMostlyOneRepeatedLetter(text: string): boolean {
