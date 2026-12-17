@@ -1133,6 +1133,18 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.connectors.github.disconnectTitle": "Disconnect GitHub?",
   "mobile.server.connectors.github.disconnectBody":
     "This removes the sign-in of @{login} from {host}, and every agent loses the GitHub tools, gh and git. Then GitHub opens, where you can revoke OpenBot.",
+  "mobile.server.connectors.github.accountsTitle": "Accounts",
+  "mobile.server.connectors.github.accountsFooter":
+    "Agents use the account that can reach each repository. The first account is the default.",
+  "mobile.server.connectors.github.addAccount": "Add account",
+  "mobile.server.connectors.github.addAccountFooter": "Sign in to GitHub as the account to add, then type the code.",
+  "mobile.server.connectors.github.removeAccount": "Remove",
+  "mobile.server.connectors.github.removeAccountTitle": "Remove @{login}?",
+  "mobile.server.connectors.github.expiredAccountTitle": "The sign-in of @{login} expired",
+  "mobile.server.connectors.github.removeAccountBody":
+    "Agents on {host} lose the repositories that only @{login} can reach. The other GitHub accounts stay connected. Then GitHub opens, where you can revoke OpenBot.",
+  "mobile.server.connectors.github.disconnectAllBody":
+    "This removes all GitHub accounts from {host}, and every agent loses the GitHub tools, gh and git. Then GitHub opens, where you can revoke OpenBot.",
   "mobile.server.connectors.onePassword.title": "1Password",
   "mobile.server.connectors.onePassword.description":
     "Share a dedicated 1Password vault with OpenBot on {host} through a service account, so agents on {host} can sign in to sites in its browser.",

@@ -1577,6 +1577,7 @@ export const IPC_ENDPOINTS = {
     connect: request<undefined, GitHubConnectorStatus>()("github-connector:connect"),
     cancel: request<undefined, GitHubConnectorStatus>()("github-connector:cancel"),
     disconnect: request<undefined, GitHubConnectorStatus>()("github-connector:disconnect"),
+    disconnectAccount: request<string, GitHubConnectorStatus>()("github-connector:disconnect-account"),
     repositories: request<undefined, GitHubConnectorRepositories>()("github-connector:repositories"),
     openVerification: request<undefined, void>()("github-connector:open-verification"),
     openInstall: request<undefined, void>()("github-connector:open-install"),
@@ -1585,6 +1586,9 @@ export const IPC_ENDPOINTS = {
     hostConnect: scopedQuery<GitHubConnectorStatus, "required">()("github-connector:host-connect"),
     hostCancel: scopedQuery<GitHubConnectorStatus, "required">()("github-connector:host-cancel"),
     hostDisconnect: scopedQuery<GitHubConnectorStatus, "required">()("github-connector:host-disconnect"),
+    hostDisconnectAccount: scopedRequest<string, GitHubConnectorStatus, "required">()(
+      "github-connector:host-disconnect-account",
+    ),
     hostRepositories: scopedQuery<GitHubConnectorRepositories, "required">()("github-connector:host-repositories"),
     hostOpenVerification: scopedQuery<void, "required">()("github-connector:host-open-verification"),
     hostOpenInstall: scopedQuery<void, "required">()("github-connector:host-open-install"),

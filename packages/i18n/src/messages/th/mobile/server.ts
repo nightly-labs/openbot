@@ -977,6 +977,17 @@ export const messages = {
   "mobile.server.connectors.github.disconnectTitle": "ยกเลิกการเชื่อมต่อ GitHub ไหม",
   "mobile.server.connectors.github.disconnectBody":
     "การดำเนินการนี้จะนำการลงชื่อเข้าใช้ของ @{login} ออกจาก {host} และเอเจนต์ทุกตัวจะเสียเครื่องมือ GitHub, gh และ git จากนั้น GitHub จะเปิดขึ้นเพื่อให้คุณเพิกถอน OpenBot ได้",
+  "mobile.server.connectors.github.accountsTitle": "บัญชี",
+  "mobile.server.connectors.github.accountsFooter": "เอเจนต์ใช้บัญชีที่เข้าถึงแต่ละที่เก็บได้ บัญชีแรกเป็นค่าเริ่มต้น",
+  "mobile.server.connectors.github.addAccount": "เพิ่มบัญชี",
+  "mobile.server.connectors.github.addAccountFooter": "ลงชื่อเข้าใช้ GitHub ด้วยบัญชีที่จะเพิ่ม แล้วพิมพ์รหัส",
+  "mobile.server.connectors.github.removeAccount": "นำออก",
+  "mobile.server.connectors.github.removeAccountTitle": "นำ @{login} ออกไหม",
+  "mobile.server.connectors.github.expiredAccountTitle": "การลงชื่อเข้าใช้ของ @{login} หมดอายุแล้ว",
+  "mobile.server.connectors.github.removeAccountBody":
+    "เอเจนต์บน {host} จะเสียที่เก็บที่มีเพียง @{login} เข้าถึงได้ บัญชี GitHub อื่นยังเชื่อมต่ออยู่ จากนั้น GitHub จะเปิดขึ้น ซึ่งคุณเพิกถอน OpenBot ได้",
+  "mobile.server.connectors.github.disconnectAllBody":
+    "การดำเนินการนี้จะนำบัญชี GitHub ทั้งหมดออกจาก {host} และเอเจนต์ทุกตัวจะเสียเครื่องมือ GitHub, gh และ git จากนั้น GitHub จะเปิดขึ้น ซึ่งคุณเพิกถอน OpenBot ได้",
   "mobile.server.connectors.onePassword.title": "1Password",
   "mobile.server.connectors.onePassword.description":
     "แชร์ห้องนิรภัย 1Password เฉพาะกับ OpenBot บน {host} ผ่านบัญชีบริการ เพื่อให้เอเจนต์บน {host} ลงชื่อเข้าใช้ไซต์ในเบราว์เซอร์ได้",

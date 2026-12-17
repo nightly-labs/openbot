@@ -12,6 +12,8 @@ export const messages = {
   "error.connector.githubOffline":
     "OpenBot не может связаться с GitHub. Проверьте подключение к интернету и настройки DNS компьютера или сервера, на котором работает OpenBot, затем повторите попытку.",
   "error.connector.githubExpired": "Подключение к GitHub истекло. Подключите GitHub снова.",
+  "error.connector.githubTooManyAccounts":
+    "OpenBot может подключить не больше {limit} аккаунтов GitHub. Сначала удалите один аккаунт.",
   "error.connector.githubFileUnreadable": "Файл подключения к GitHub нельзя прочитать.",
   "error.connector.githubFileTooLarge": "Файл подключения к GitHub слишком большой.",
   "error.connector.nearSignIn": "Войдите в OpenBot, чтобы пользоваться криптокошельком.",

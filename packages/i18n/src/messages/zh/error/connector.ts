@@ -12,6 +12,7 @@ export const messages = {
   "error.connector.githubOffline":
     "OpenBot 无法连接 GitHub。请检查运行 OpenBot 的电脑或服务器的网络连接和 DNS 设置，然后重试。",
   "error.connector.githubExpired": "GitHub 连接已过期。请重新连接 GitHub。",
+  "error.connector.githubTooManyAccounts": "OpenBot 最多可以连接 {limit} 个 GitHub 账号。请先移除一个账号。",
   "error.connector.githubFileUnreadable": "无法读取 GitHub 连接文件。",
   "error.connector.githubFileTooLarge": "GitHub 连接文件太大。",
   "error.connector.nearSignIn": "请登录 OpenBot 以使用加密钱包。",

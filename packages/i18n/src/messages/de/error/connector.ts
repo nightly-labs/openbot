@@ -12,6 +12,8 @@ export const messages = {
   "error.connector.githubOffline":
     "OpenBot kann GitHub nicht erreichen. Prüfe die Internetverbindung und die DNS-Einstellungen des Computers oder Servers, auf dem OpenBot läuft, und versuche es dann erneut.",
   "error.connector.githubExpired": "Die GitHub-Verbindung ist abgelaufen. Verbinde GitHub erneut.",
+  "error.connector.githubTooManyAccounts":
+    "OpenBot kann höchstens {limit} GitHub-Konten verbinden. Entferne zuerst ein Konto.",
   "error.connector.githubFileUnreadable": "Die GitHub-Verbindungsdatei ist nicht lesbar.",
   "error.connector.githubFileTooLarge": "Die GitHub-Verbindungsdatei ist zu groß.",
   "error.connector.nearSignIn": "Melde dich bei OpenBot an, um die Krypto-Wallet zu verwenden.",

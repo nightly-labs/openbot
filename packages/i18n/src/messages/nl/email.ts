@@ -13,6 +13,7 @@ export const messages = {
   "email.side.moveDown": "Omlaag",
   "email.side.moved": "Verplaatst naar positie {position} van {total}.",
   "email.accounts.label": "Mailboxaccount, {account}",
+  "email.accounts.allInboxes": "Alle inboxen",
   "email.accounts.add": "Account toevoegen",
   "email.accounts.defaultTag": "Standaard",
   "email.list.resize": "Formaat van gesprekslijst wijzigen",
