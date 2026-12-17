@@ -956,9 +956,12 @@ export const messages = {
   "settings.voice.model.qwen.description": "ช้ากว่า 30 ภาษา รวมถึงภาษาจีนปนภาษาอังกฤษ ตรวจหาภาษาที่พูดเองได้",
   "settings.voice.model.senseVoice.description": "เร็ว จีน กวางตุ้ง ญี่ปุ่น เกาหลี และอังกฤษ",
   "settings.voice.model.zipformerThai.description": "เร็ว ภาษาไทยเท่านั้น ไฟล์ดาวน์โหลดขนาดเล็ก",
+  "settings.voice.model.lomasubOpen.description": "ผิดพลาดน้อยกว่า Zipformer Thai ภาษาไทยเท่านั้น ช้ากว่า",
   "settings.voice.language.findsItself": "โมเดลนี้ตรวจหาภาษาที่พูดเองได้ หากต้องการตั้งภาษา ให้ใช้ Whisper, Cohere หรือ ElevenLabs",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai รู้จักเฉพาะภาษาไทย หากต้องการตั้งภาษา ให้ใช้ Whisper, Cohere หรือ ElevenLabs",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open รู้จักเฉพาะภาษาไทย หากต้องการตั้งภาษา ให้ใช้ Whisper, Cohere หรือ ElevenLabs",
   "settings.voice.languages.title": "ภาษาที่ต้องการ",
   "settings.voice.languages.description": "โมเดลที่รู้จักภาษาเหล่านี้ดีจะแสดงก่อน เป็นรายการแนะนำ",
   "settings.voice.languages.edit": "แก้ไขภาษาที่ต้องการ",
