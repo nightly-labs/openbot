@@ -2449,8 +2449,22 @@ system and goes back to the pool for the next new server or the next move. The W
    server at once (step 7 of the plan flow).
 3. `sync` reinstalls the machine with `UBUNTU_26_04_64BIT`, which erases the disk, sets its reference
    to `pool`, and sets `operator_host = NULL` on the deleted row. The machine is free.
-   Leaseweb shows the state `RUNNING` for the whole reinstall, so `sync` waits until SSH shows new
-   host keys.
+   `sync` waits until SSH shows new host keys. The Leaseweb state does not show the end of a
+   reinstall. When the machine has no SSH and Leaseweb shows `STOPPED`, `sync` starts it one time.
+   When it is `STOPPED` again 2 minutes or more after that start, `sync` stops the work on the
+   machine at once and asks for a Leaseweb ticket, so it does not wait the full 15 minutes.
+   `prepare` and each reinstall also start a free machine that is `STOPPED`, with the same rule;
+   `prepare` without `--apply` only reports it.
+
+   On 2026-12-17, no Leaseweb reinstall of `sync` in `AMS-01` and `WDC-02` showed new host keys, and
+   all these machines were `STOPPED` after it. A test reinstall of `pool-test-01` went from `RUNNING`
+   to `STOPPING` in 37 seconds and to `STOPPED` in about 150 seconds, with no SSH. A start then showed
+   `STARTING` for about 5 minutes and `STOPPED` again, with no answer to ping. A reinstall request
+   with `UBUNTU_24_04_64BIT` got `202`, but the VPS kept the image `UBUNTU_26_04_64BIT` and did the
+   same. This is a Leaseweb fault, not a step of the reinstall: on
+   2026-11-12 and 2026-12-16, the machine was `RUNNING` with new host keys in 51 to 73 seconds. Two
+   machines of 2026-12-16 went `STOPPED` some hours after such a reinstall; the cause is not known. A
+   machine in this state needs a Leaseweb ticket. The archive of its server is in B2.
 4. `prepare` installs OpenBot on the free machine again and offers it for a new server
    ([A new server on a pool machine](#a-new-server-on-a-pool-machine)).
 
