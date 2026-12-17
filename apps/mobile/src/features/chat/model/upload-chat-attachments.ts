@@ -24,6 +24,7 @@ export async function uploadChatAttachments<T extends RemoteFileUpload, R = stri
     discard: (id: string) => Promise<void>;
     send: (ids: string[]) => Promise<R>;
     cancelled?: () => boolean;
+    signal?: AbortSignal;
     progress?: (completed: number) => void;
     fileProgress?: (fraction: number) => void;
     uploaded?: readonly string[];
@@ -38,7 +39,8 @@ export async function uploadChatAttachments<T extends RemoteFileUpload, R = stri
     for (const file of files.slice(ids.length)) {
       if (actions.cancelled?.()) throw new ChatUploadCancelledError();
       actions.fileProgress?.(0);
-      ids.push((await actions.upload(file, (fraction) => actions.fileProgress?.(fraction))).id);
+      const upload = actions.upload(file, (fraction) => actions.fileProgress?.(fraction));
+      ids.push((await untilAborted(upload, actions)).id);
       actions.progress?.(ids.length);
     }
     if (actions.cancelled?.()) throw new ChatUploadCancelledError();
@@ -56,6 +58,30 @@ export async function uploadChatAttachments<T extends RemoteFileUpload, R = stri
       return uploadChatAttachments(files, { ...actions, uploaded: [] });
     throw error;
   }
+}
+
+function untilAborted(
+  upload: Promise<{ id: string }>,
+  actions: { signal?: AbortSignal; discard: (id: string) => Promise<void> },
+): Promise<{ id: string }> {
+  const signal = actions.signal;
+  if (!signal) return upload;
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(new ChatUploadCancelledError());
+    if (signal.aborted) abort();
+    else signal.addEventListener("abort", abort, { once: true });
+    upload.then(
+      (uploaded) => {
+        signal.removeEventListener("abort", abort);
+        if (signal.aborted) void actions.discard(uploaded.id).catch(() => undefined);
+        else resolve(uploaded);
+      },
+      (error: unknown) => {
+        signal.removeEventListener("abort", abort);
+        reject(error);
+      },
+    );
+  });
 }
 
 export function retainConfirmedAttachments(

@@ -70,9 +70,11 @@ export function createRemoteFileSender<E, R>(
     const transferId = createId();
     const opened = Deferred.makeUnsafe<void, FileTransferError>();
     const delivered = Deferred.makeUnsafe<void, FileTransferError>();
+    const stopped = Deferred.makeUnsafe<never, FileTransferError>();
     const reject = (error: Error) => {
       Deferred.doneUnsafe(opened, Effect.fail(fileTransferError(error)));
       Deferred.doneUnsafe(delivered, Effect.fail(fileTransferError(error)));
+      Deferred.doneUnsafe(stopped, Effect.fail(fileTransferError(error)));
     };
     const stall = () => {
       transfer.error = new Error(sourceText("error.remote.uploadTimeout"));
@@ -131,6 +133,7 @@ export function createRemoteFileSender<E, R>(
       yield* Deferred.await(delivered);
       return transferId;
     }).pipe(
+      Effect.raceFirst(Deferred.await(stopped)),
       Effect.ensuring(
         Effect.sync(() => {
           clientRuntime.clearTimeout(timer);
