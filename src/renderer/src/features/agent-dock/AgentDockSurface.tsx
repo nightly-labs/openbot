@@ -229,6 +229,11 @@ export function AgentDockSurface() {
   function syncShape() {
     if (FITTED_WINDOW) syncExtent();
     if (!SHAPED_WINDOW) return;
+    const growth = widening;
+    if (growth && (dockShape === null || menuOpen())) {
+      void growth.then(syncShape);
+      return;
+    }
     const whole = { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight };
     const parts = dockShape === null || menuOpen() ? [whole] : [...dockShape];
     if (isTucked) {

@@ -229,7 +229,20 @@ export class AgentDockWindowController {
     const display = this.#displayOf(entry);
     if (!display) return;
     const bounds = this.#placedBounds(entry, display);
-    if (!isDeepStrictEqual(entry.window.getBounds(), bounds)) entry.window.setBounds(bounds, false);
+    const current = entry.window.getBounds();
+    if (isDeepStrictEqual(current, bounds)) return;
+    entry.window.setBounds(bounds, false);
+    this.#keepShapeOnScreen(entry, current, bounds);
+  }
+
+  #keepShapeOnScreen(entry: DockWindow, from: Rectangle, to: Rectangle): void {
+    if (this.#options.windowKind !== "x11" || !entry.shape) return;
+    const zoom = this.#zoom();
+    const dx = (from.x - to.x) / zoom;
+    const dy = (from.y - to.y) / zoom;
+    if (dx === 0 && dy === 0) return;
+    entry.shape = entry.shape.map((rect) => ({ ...rect, x: rect.x + dx, y: rect.y + dy }));
+    this.#applyShape(entry);
   }
 
   #applyShape(entry: DockWindow): void {
