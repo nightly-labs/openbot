@@ -68,6 +68,7 @@ export interface ReadPendingApprovalInput {
 export interface RespondToApprovalInput {
   requestId: string | number;
   decision: "accept" | "decline";
+  scope?: "request";
 }
 
 export interface ApprovalAutomationPreference {

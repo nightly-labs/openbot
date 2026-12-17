@@ -33,7 +33,7 @@ assert.ok(
 const runs = Number(option("runs") ?? "3");
 assert.ok(Number.isInteger(runs) && runs >= 1, "--runs takes a whole number, 1 or more.");
 const content = option("content") ?? "rich";
-assert.ok(content === "rich" || content === "plain", "--content takes rich or plain.");
+assert.ok(content === "rich" || content === "plain" || content === "steps", "--content takes rich, plain or steps.");
 const cpuSlowdown = Number(option("cpu") ?? "1");
 assert.ok(Number.isFinite(cpuSlowdown) && cpuSlowdown >= 1, "--cpu takes a slowdown factor, 1 or more.");
 const outName = option("out") ?? "long-transcript-perf";

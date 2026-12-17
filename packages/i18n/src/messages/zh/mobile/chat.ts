@@ -572,6 +572,7 @@ export const messages = {
   "mobile.chat.approval.report.send": "发送给 OpenBot 团队",
   "mobile.chat.approval.report.phoneAdds": "这部手机会在报告中附上：",
   "mobile.chat.approval.allow": "允许",
+  "mobile.chat.approval.allowForRequest": "本次请求中允许",
   "mobile.chat.approval.deny": "拒绝",
   "mobile.chat.approval.reconnect": "请连接到 {server} 以回应此请求。",
   "mobile.chat.approval.sendFailed": "无法发送你的决定。请重试。",

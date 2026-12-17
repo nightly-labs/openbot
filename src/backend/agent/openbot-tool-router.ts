@@ -1407,18 +1407,23 @@ export class OpenBotToolRouter {
     const computerUse = found.config.id === COMPUTER_USE_MCP_SERVER_ID;
     if (computerUse && client.relaysMcpServer?.(params.threadId, found.config) !== true) return null;
     const decision = yield* this.#attention
-      .awaitToolApproval(client, request, {
-        requestId: request.id,
-        agentId,
-        threadId: this.#conversation.publicThreadId(agentId, params.threadId),
-        turnId: params.turnId,
-        kind: "permissions",
-        command: null,
-        cwd: null,
-        reason: sourceText("status.agent.mcpToolCall", { tool: found.tool, name: found.config.name }),
-        grantRoot: null,
-        permissions: null,
-      })
+      .awaitToolApproval(
+        client,
+        request,
+        {
+          requestId: request.id,
+          agentId,
+          threadId: this.#conversation.publicThreadId(agentId, params.threadId),
+          turnId: params.turnId,
+          kind: "permissions",
+          command: null,
+          cwd: null,
+          reason: sourceText("status.agent.mcpToolCall", { tool: found.tool, name: found.config.name }),
+          grantRoot: null,
+          permissions: null,
+        },
+        { appTool: [found.config.id, found.tool].join("\u0000") },
+      )
       .pipe(Effect.catch(() => Effect.succeed("cancel" as const)));
     if (decision !== "accept") return openBotToolFailure(sourceText("error.agent.mcpToolDeclined"));
     const relayed =

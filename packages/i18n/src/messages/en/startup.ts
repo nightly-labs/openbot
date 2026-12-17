@@ -25,6 +25,11 @@ export const messages = defineMessages("startup", {
   "startup.newerDataLoopBody":
     "A newer version of OpenBot saved your data, and this version ({version}) cannot open it. OpenBot {loopVersion} stopped before it opened several times in a row, so it is not installed again.\n\nInstall a version newer than {loopVersion} when one is available. To get help, open the guide.\n\nYour local data was not reset or overwritten.",
   "startup.newerDataReleases": "Show releases",
+  "startup.windowBlockedTitle": "OpenBot couldn’t open its window",
+  "startup.windowBlockedBody":
+    "Security software on this computer probably stopped the OpenBot window. Install the latest version of OpenBot, then start it again. If OpenBot still does not open, add OpenBot.exe as a trusted application in your security software. Smart App Control in Windows Security has no setting for this.\n\nYour local data was not reset or overwritten.",
+  "startup.windowBlockedUpdatingBody":
+    "Security software on this computer probably stopped the OpenBot window. OpenBot installs the latest version and then opens again.\n\nYour local data was not reset or overwritten.",
   "startup.recoveryWindowTitle": "OpenBot recovery",
   "startup.recoveryTitle": "OpenBot did not open",
   "startup.recoveryBody": {
