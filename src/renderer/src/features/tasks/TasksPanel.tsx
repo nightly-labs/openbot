@@ -39,7 +39,7 @@ export function TasksPanel(props: TasksPanelProps) {
   const { approvals, pendingPrompts, respondToApprovalRequest } = useTurns();
   const threads = useAgentTasks();
   const mediaApproval = useDesktopMediaApproval();
-  const { servers } = useServers();
+  const { servers, activeServerId } = useServers();
   const { card: nearPaymentCard } = useNearPaymentApproval(() =>
     nearWalletApi(
       servers().find((server) => server.id === props.serverId),
@@ -98,6 +98,12 @@ export function TasksPanel(props: TasksPanelProps) {
         tabs.open(task.agentId, task.id);
         selectAgent(task.agentId);
       }}
+      onDelete={
+        threads.editable() && props.serverId === activeServerId()
+          ? (task) => void tabs.remove(task.agentId, task.id, task)
+          : undefined
+      }
+      hiddenTaskIds={tabs.hidden}
       sendShortcut={deviceSendShortcut(platform.appInfo()?.platform)}
       responseStyle={responseStyle()}
       taskReadHandler={threads.taskReadHandler}

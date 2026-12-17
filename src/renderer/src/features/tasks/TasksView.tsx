@@ -114,6 +114,8 @@ interface TasksViewProps {
   taskReadHandler?: AgentTasks["taskReadHandler"] | undefined;
   waitsForAnswer?: ((task: AgentTask) => boolean) | undefined;
   onOpenInChat?: ((task: AgentTask) => void) | undefined;
+  onDelete?: ((task: AgentTask) => void) | undefined;
+  hiddenTaskIds?: (() => ReadonlySet<string>) | undefined;
   sendShortcut?: SendShortcut | undefined;
   responseStyle?: ResponseStyle | undefined;
 }
@@ -286,10 +288,17 @@ export function TasksView(props: TasksViewProps) {
   const agentOf = (id: string) => props.agents.find((agent) => agent.id === id);
 
   const tasks = createMemo<AgentTask[]>(() => {
-    const listed = props.agents.flatMap((agent) => state.snapshots[agent.id]?.tasks ?? []);
+    const hidden = props.hiddenTaskIds?.();
+    const listed = props.agents
+      .flatMap((agent) => state.snapshots[agent.id]?.tasks ?? [])
+      .filter((task) => !hidden?.has(task.id));
     return state.pending ? [state.pending, ...listed] : listed;
   });
   const taskOf = (taskId: string) => tasks().find((task) => task.id === taskId);
+  const shownSelectedId = () => {
+    const taskId = state.selectedId;
+    return taskId && props.hiddenTaskIds?.().has(taskId) ? null : taskId;
+  };
 
   function setSnapshot(snapshot: AgentTasksSnapshot): void {
     const kept = new Set(snapshot.tasks.map((task) => task.id));
@@ -769,6 +778,16 @@ export function TasksView(props: TasksViewProps) {
       props.onOpenInChat?.(current);
     };
     const chatAction = () => (props.onOpenInChat ? () => void openInChat() : undefined);
+    const deleteAction = () => {
+      const remove = props.onDelete;
+      if (!remove) return undefined;
+      return () => {
+        const current = hosted();
+        if (!current) return;
+        select(null);
+        remove(current);
+      };
+    };
     const answerCard = (agentName: string) => {
       if (wait() !== "answer") return undefined;
       return <TaskAnswerCard agentName={agentName} onAnswer={chatAction()} />;
@@ -807,6 +826,7 @@ export function TasksView(props: TasksViewProps) {
               if (target)
                 void runAction(() => props.source.reopen(target, props.serverId), "conversation.threads.error.restore");
             }}
+            onDelete={deleteAction()}
             onOpenInChat={chatAction()}
             onClose={() => select(null)}
           >
@@ -932,7 +952,7 @@ export function TasksView(props: TasksViewProps) {
           draft.took = null;
         })
       }
-      selectedId={state.selectedId}
+      selectedId={shownSelectedId()}
       waitOf={waitOf}
       sendShortcut={props.sendShortcut}
       macWindowControls={appInfo()?.platform === "darwin"}

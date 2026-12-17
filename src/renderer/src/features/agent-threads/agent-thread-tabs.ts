@@ -274,8 +274,8 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     });
   }
 
-  async function remove(agentId: string, id: string): Promise<void> {
-    const entry = task(agentId, id);
+  async function remove(agentId: string, id: string, known?: AgentTask): Promise<void> {
+    const entry = task(agentId, id) ?? known;
     if (!entry || hidden().has(id)) return;
     const server = serverId();
     const before = storedTabs(agentId);
