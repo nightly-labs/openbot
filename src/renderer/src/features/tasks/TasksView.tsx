@@ -95,6 +95,8 @@ export type TasksVoiceAdapter = TasksVoice & {
   sendTask: () => void;
 };
 
+const THREADS_PAGE_TAG_KINDS = ["thread"] as const;
+
 interface TasksViewProps {
   serverId: string;
   hostName: string;
@@ -857,6 +859,7 @@ export function TasksView(props: TasksViewProps) {
               }}
               onOpenLink={props.onOpenLink}
               onOpenTag={openTaggedReference()}
+              openableTagKinds={THREADS_PAGE_TAG_KINDS}
               onPreview={(attachment) => props.onAttachmentAction(attachment, "open")}
               onAttachmentAction={props.onAttachmentAction}
               remoteContent={remoteChatContent.enabled(props.serverId)}

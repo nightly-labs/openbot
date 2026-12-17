@@ -320,6 +320,7 @@ export function MessageBody(props: {
   onOpenWorkspaceFile?: ((path: string, asWritten?: string) => void) | undefined;
   onOpenQuote?: ((messageId: string, text: string) => void) | undefined;
   onOpenTag?: ((kind: "tab" | "thread" | "dashboard", id: string) => void) | undefined;
+  openableTagKinds?: readonly ("tab" | "thread")[] | undefined;
   onDownload?: ((attachment: AttachmentSummary) => void) | undefined;
   mediaSource?: AttachmentMediaSource | undefined;
   imageCopies?: ImageCopies | undefined;
@@ -691,6 +692,7 @@ export function MessageBody(props: {
       onOpenWorkspaceFile={props.onOpenWorkspaceFile}
       onOpenQuote={props.onOpenQuote}
       onOpenTag={props.onOpenTag}
+      openableTagKinds={props.openableTagKinds}
       remoteContent={props.remoteContent}
     />
   );
@@ -869,6 +871,7 @@ export function MessageBody(props: {
                             onOpenWorkspaceFile={props.onOpenWorkspaceFile}
                             onOpenQuote={props.onOpenQuote}
                             onOpenTag={props.onOpenTag}
+                            openableTagKinds={props.openableTagKinds}
                             showCitationFooter={index === lastTextBlockIndex()}
                             streaming={streamingBody.revealing() && index === contentBlocks().length - 1}
                             streamingTailAfter={textTailAfter()[index]}
