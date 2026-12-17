@@ -184,17 +184,16 @@ export class LocalMcpBridge {
         return shared;
       }
       const closed = shareKey === null ? undefined : this.#closedShared.get(shareKey);
-      if (shareKey !== null && closed) {
+      const closedToken = closed?.tokens.at(-1);
+      if (shareKey !== null && closed && closedToken !== undefined) {
         this.#closedShared.delete(shareKey);
         closed.namespace = namespace;
         closed.members = [member];
         closed.call = call;
         closed.sentBy = member;
-        closed.tokens = closed.tokens.slice(-1);
-        for (const token of closed.tokens) {
-          this.#routes.set(token, closed);
-          this.#shared.set(shareKey, token);
-        }
+        closed.tokens = [closedToken];
+        this.#routes.set(closedToken, closed);
+        this.#shared.set(shareKey, closedToken);
         if (closed.dropped) this.#renewToken(closed, member);
         return closed;
       }
