@@ -58,7 +58,10 @@ import {
 } from "@openbot/contracts/team-protocol/provider-detection-v1";
 import { peerProviderAccountLimit } from "@openbot/contracts/team-protocol/provider-many-accounts-v2";
 import { providerSignInRelay } from "@openbot/contracts/team-protocol/provider-sign-in-relays";
-import { PROVIDER_SIGN_OUT_CAPABILITY } from "@openbot/contracts/team-protocol/provider-sign-out-v1";
+import {
+  PROVIDER_SIGN_OUT_CAPABILITY,
+  PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY,
+} from "@openbot/contracts/team-protocol/provider-sign-out-v1";
 import { PROVIDER_USAGE_RESET_CAPABILITY } from "@openbot/contracts/team-protocol/provider-usage-reset-v1";
 import { PROVIDER_USE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-use-v1";
 import { PROVIDERS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/providers-v1";
@@ -656,7 +659,13 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
           }
         : {}),
       ...(remoteAdminServer(options.server(), PROVIDER_SIGN_OUT_CAPABILITY)?.id === id
-        ? { signOut: (provider: AgentProviderId) => changed(admin.signOut(provider, id)) }
+        ? {
+            signOut: (provider: AgentProviderId) => changed(admin.signOut(provider, id)),
+            signOutKeepsAccounts: serverSupportsCapability(
+              options.server(),
+              PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY,
+            ),
+          }
         : {}),
       ...(remoteAdminServer(options.server(), PROVIDER_ACCOUNT_POOL_CAPABILITY)?.id === id
         ? {

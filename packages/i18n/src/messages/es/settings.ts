@@ -982,10 +982,13 @@ export const messages = {
     "Más lento. 30 idiomas, también chino mezclado con inglés. Detecta el idioma hablado por sí mismo.",
   "settings.voice.model.senseVoice.description": "Rápido. Chino, cantonés, japonés, coreano e inglés.",
   "settings.voice.model.zipformerThai.description": "Rápido. Solo tailandés. Descarga pequeña.",
+  "settings.voice.model.lomasubOpen.description": "Menos errores que Zipformer Thai. Solo tailandés. Más lento.",
   "settings.voice.language.findsItself":
     "Este modelo detecta el idioma hablado por sí mismo. Para fijar un idioma, usa Whisper, Cohere o ElevenLabs.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai solo reconoce tailandés. Para fijar un idioma, usa Whisper, Cohere o ElevenLabs.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open solo reconoce tailandés. Para fijar un idioma, usa Whisper, Cohere o ElevenLabs.",
   "settings.voice.languages.title": "Idiomas preferidos",
   "settings.voice.languages.description":
     "Los modelos que conocen bien estos idiomas aparecen primero, como sugeridos.",

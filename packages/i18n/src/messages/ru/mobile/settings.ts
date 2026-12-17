@@ -620,10 +620,12 @@ export const messages = {
   "mobile.settings.voice.models.description.parakeetUltra":
     "Меньше ошибок, чем у Parakeet v3, на тех же 25 европейских языках.",
   "mobile.settings.voice.models.description.zipformerThai": "Только тайский. Маленькая и быстрая.",
+  "mobile.settings.voice.models.description.lomasubOpen": "Только тайский. Меньше ошибок, чем у Zipformer Thai.",
   "mobile.settings.voice.models.description.senseVoice":
     "Китайский, кантонский, японский, корейский и английский. Быстро.",
   "mobile.settings.voice.recognition.parakeetUltra": "Parakeet Ultra",
   "mobile.settings.voice.recognition.zipformerThai": "Zipformer Thai",
+  "mobile.settings.voice.recognition.lomasubOpen": "Lomasub-open",
   "mobile.settings.voice.recognition.senseVoice": "SenseVoice Small",
   "mobile.settings.voice.models.description.scribe": "Более 90 языков. Отправляет вашу речь в ElevenLabs.",
   "mobile.settings.voice.models.description.serverListen":

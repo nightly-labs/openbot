@@ -4,7 +4,9 @@ import { ServerMark } from "@openbot/ui/features/servers/ServerRail";
 import type { SettingsPagePlacement } from "@openbot/ui/features/settings/SettingsDialogShell";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
+import { createHotkey, getHotkeyManager, matchesKeyboardEvent } from "@tanstack/solid-hotkeys";
 import { flush, onSettled, Show } from "solid-js";
+import { insideOverlay } from "../../keyboard-shortcut-preference";
 
 export function SettingsPageFrame(props: {
   heading: JSX.Element;
@@ -22,24 +24,29 @@ export function SettingsPageFrame(props: {
   let root!: HTMLDivElement;
 
   onSettled(() => {
+    const release = getHotkeyManager().activateScope("settings");
     props.onMounts({ nav, content, path });
     if (!content.contains(document.activeElement)) {
       root.querySelector<HTMLElement>(".settings-page-title")?.focus({ preventScroll: true });
     }
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      const target = event.target instanceof Element ? event.target : null;
-      if (target?.closest("[role=dialog], [role=alertdialog], [role=menu], [role=listbox]")) return;
-      if (target && !root.contains(target) && target.closest("input, textarea, select, [contenteditable]")) return;
-      event.preventDefault();
-      props.onEscape();
-    };
-    document.addEventListener("keydown", closeOnEscape);
     return () => {
-      document.removeEventListener("keydown", closeOnEscape);
+      release();
       props.onMounts(undefined);
     };
   });
+
+  createHotkey(
+    "Escape",
+    (event) => {
+      if (event.defaultPrevented || insideOverlay(event.target)) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest("[role=listbox]")) return;
+      if (target && !root.contains(target) && target.closest("input, textarea, select, [contenteditable]")) return;
+      event.preventDefault();
+      props.onEscape();
+    },
+    { scope: "settings", preventDefault: false, stopPropagation: false },
+  );
 
   return (
     <div class="settings-page" ref={root}>
@@ -78,7 +85,7 @@ export function SettingsSearchField(props: { value: string; onInput: (value: str
         value={props.value}
         onInput={(event) => props.onInput(event.currentTarget.value)}
         onKeyDown={(event) => {
-          if (event.key !== "Enter" || !props.value.trim()) return;
+          if (event.defaultPrevented || !matchesKeyboardEvent(event, "Enter") || !props.value.trim()) return;
           event.preventDefault();
           props.onEnter();
         }}

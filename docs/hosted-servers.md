@@ -2459,7 +2459,10 @@ system and goes back to the pool for the next new server or the next move. The W
 3. `sync` reinstalls the machine with `UBUNTU_26_04_64BIT`, which erases the disk, sets its reference
    to `pool`, and sets `operator_host = NULL` on the deleted row. The machine is free.
    `sync` waits until SSH shows new host keys. The Leaseweb state does not show the end of a
-   reinstall. When the machine has no SSH and Leaseweb shows `STOPPED`, `sync` starts it one time.
+   reinstall. When the machine has no SSH and Leaseweb shows `STOPPED` 2 minutes or more after the
+   reinstall request, `sync` starts it one time. Leaseweb stops the machine during a reinstall and
+   refuses a start (`400`) until the reinstall ends, so `sync` sends a refused start again at its
+   next check.
    When it is `STOPPED` again 2 minutes or more after that start, `sync` stops the work on the
    machine at once and asks for a Leaseweb ticket, so it does not wait the full 15 minutes.
    `prepare` and each reinstall also start a free machine that is `STOPPED`, with the same rule;
@@ -2474,6 +2477,11 @@ system and goes back to the pool for the next new server or the next move. The W
    2026-11-12 and 2026-12-16, the machine was `RUNNING` with new host keys in 51 to 73 seconds. Two
    machines of 2026-12-16 went `STOPPED` some hours after such a reinstall; the cause is not known. A
    machine in this state needs a Leaseweb ticket. The archive of its server is in B2.
+
+   Leaseweb fixed this fault on 2026-12-17. After the fix, a reinstall in `WDC-02` made the machine
+   `STOPPED` 31 seconds after the request, and Leaseweb refused a start then (`400`). The machine
+   stayed `STOPPED` with the reinstall done; one start 8 minutes later made it `RUNNING` in about
+   50 seconds.
 4. `prepare` installs OpenBot on the free machine again and offers it for a new server
    ([A new server on a pool machine](#a-new-server-on-a-pool-machine)).
 

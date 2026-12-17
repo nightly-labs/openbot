@@ -32,7 +32,10 @@ import {
 } from "@openbot/contracts/team-protocol/provider-account-relays";
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import { peerProviderAccountLimit } from "@openbot/contracts/team-protocol/provider-many-accounts-v2";
-import { PROVIDER_SIGN_OUT_CAPABILITY } from "@openbot/contracts/team-protocol/provider-sign-out-v1";
+import {
+  PROVIDER_SIGN_OUT_CAPABILITY,
+  PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY,
+} from "@openbot/contracts/team-protocol/provider-sign-out-v1";
 import { PROVIDER_USAGE_RESET_CAPABILITY } from "@openbot/contracts/team-protocol/provider-usage-reset-v1";
 import { PROVIDER_USE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-use-v1";
 import { classifyFailure } from "@openbot/telemetry";
@@ -362,7 +365,13 @@ const Providers = createSimpleContext({
               }
             : {}),
           ...(signOutServerId() === hostServerId
-            ? { signOut: (provider: AgentProviderId) => changed(providerAdmin().signOut(provider, hostServerId)) }
+            ? {
+                signOut: (provider: AgentProviderId) => changed(providerAdmin().signOut(provider, hostServerId)),
+                signOutKeepsAccounts: serverSupportsCapability(
+                  activeServer(),
+                  PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY,
+                ),
+              }
             : {}),
           ...(accountPoolServerId() === hostServerId
             ? {
@@ -441,6 +450,7 @@ const Providers = createSimpleContext({
         poolStrategy: true,
         setLiveVoiceAccount: (accountId) => apply(providersPort().setLiveVoiceAccount({ accountId })),
         local: true,
+        signOutKeepsAccounts: true,
       };
     });
 

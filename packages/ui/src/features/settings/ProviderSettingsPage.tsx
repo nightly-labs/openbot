@@ -739,19 +739,28 @@ function disconnectDescription(
     local: boolean;
     usedBy: readonly string[];
     otherAccounts: boolean;
+    movesTo: string | null;
+    keepsAccounts: boolean;
   },
 ): string {
   const { provider, usedBy } = options;
+  const agents = format.list(usedBy);
   return [
     !options.local
       ? t("provider.settings.disconnectHost", { provider })
       : SIGN_OUT_KEEPS_TERMINAL.has(options.id)
         ? t("provider.settings.disconnectLocalOnly", { provider })
         : t("provider.settings.disconnectLocal", { provider }),
-    usedBy.length > 0
-      ? t("provider.settings.accountBlocked", { agents: format.list(usedBy) })
-      : t("provider.settings.removeUnused"),
-    options.otherAccounts ? t("provider.settings.disconnectOthers", { provider }) : null,
+    usedBy.length === 0
+      ? t("provider.settings.removeUnused")
+      : !options.keepsAccounts
+        ? t("provider.settings.accountBlocked", { agents })
+        : options.movesTo
+          ? t("provider.settings.removeMoves", { agents, name: options.movesTo })
+          : options.otherAccounts
+            ? t("provider.settings.disconnectBackup", { agents })
+            : t("provider.settings.accountBlocked", { agents }),
+    !options.keepsAccounts && options.otherAccounts ? t("provider.settings.disconnectOthers", { provider }) : null,
   ]
     .filter(Boolean)
     .join(" ");
@@ -887,6 +896,12 @@ function AccountsSection(props: SectionProps) {
   const poolStrategy = () => pool()?.strategy ?? "fillFirst";
   const poolDescription = (): AppTextKey =>
     poolStrategy() === "spread" ? "provider.account.poolSpreadDescription" : "provider.account.poolDescription";
+  const disconnectTarget = () => {
+    const target = accounts().find(
+      (account) => account.id !== DEFAULT_PROVIDER_ACCOUNT_ID && account.state === "connected",
+    );
+    return target ? providerAccountName(t, accounts(), target.id) : null;
+  };
   const removeDescription = (account: ProviderPickerAccount | null) => {
     if (!account) return "";
     const first = accounts()[0];
@@ -1065,6 +1080,8 @@ function AccountsSection(props: SectionProps) {
                 local: Boolean(props.accountActions?.local),
                 usedBy: disconnecting()?.usedBy ?? [],
                 otherAccounts: accounts().length > 1,
+                movesTo: disconnectTarget(),
+                keepsAccounts: Boolean(props.accountActions?.signOutKeepsAccounts),
               })
             : ""
         }
@@ -1196,6 +1213,7 @@ function AccountRow(
     Object.hasOwn(ACCOUNT_STATE_TEXT, props.account.state) ? props.account.state : "error";
   const needsSignIn = () => state() === "signed-out" || state() === "error";
   const signInAgain = () => !own() && !apiKey() && !keyAccount() && needsSignIn();
+  const ownSignIn = () => own() && !keyReplacesOwn() && needsSignIn() && !props.row.signingIn();
   const changeKey = () => (keyAccount() ? props.onChangeKey : undefined);
   const connecting = () => !own() && !apiKey() && !keyAccount() && state() === "connecting";
   const ownSigningIn = () => own() && props.row.signingIn();
@@ -1275,6 +1293,12 @@ function AccountRow(
             disabled={props.disabled}
             onClick={() => props.run(name(), () => props.accountActions?.connect(props.option.id, props.account.id))}
           >
+            <LogIn aria-hidden="true" />
+            {t("provider.account.signInAgain")}
+          </Button>
+        </Show>
+        <Show when={ownSignIn()}>
+          <Button type="button" size="sm" disabled={props.disabled} onClick={props.row.connect}>
             <LogIn aria-hidden="true" />
             {t("provider.account.signInAgain")}
           </Button>
@@ -1684,6 +1708,8 @@ function SignInSection(props: SectionProps & { keyShown: boolean; runtimeMissing
           local: Boolean(props.accountActions?.local),
           usedBy: props.option.usedBy ?? [],
           otherAccounts: false,
+          movesTo: null,
+          keepsAccounts: Boolean(props.accountActions?.signOutKeepsAccounts),
         })}
         confirmLabel={t("provider.account.disconnect")}
         onCancel={() => setDisconnecting(false)}

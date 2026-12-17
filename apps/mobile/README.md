@@ -437,8 +437,9 @@ conversation settings and GPT live voice.
   SHA-256: Parakeet v3, Parakeet Ultra (the sherpa-onnx int8 conversion
   `tpmaerk/parakeet-ultra-sherpa-onnx-int8` of `moondream/parakeet-ultra`, loaded like Parakeet v3),
   Parakeet Unified, Qwen3-ASR, Whisper large-v3 turbo, Zipformer Thai (the int8 icefall GigaSpeech2
-  files, `loadZipformerRecognizer`) and SenseVoice Small (`loadSenseVoiceRecognizer`, automatic
-  language, digits for numbers).
+  files, `loadZipformerRecognizer`), Lomasub-open (the int8 files of `lomasub/lomasub-open-onnx`,
+  saved under the Whisper turbo file names and loaded with `loadWhisperRecognizer`) and SenseVoice
+  Small (`loadSenseVoiceRecognizer`, automatic language, digits for numbers).
 - Settings > Voice shows no settings of one model. Supertonic 3 (voice and Listen) and the phone
   recognizer (its language) have a Set up link on the model page when they are ready, which opens
   `settings/voice-model-setup?model=supertonic|phone-recognizer`.
