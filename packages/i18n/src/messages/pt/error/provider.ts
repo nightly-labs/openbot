@@ -326,6 +326,8 @@ export const messages = {
     "O Linux parou o provedor porque o OpenBot tem um limite de CPU em tempo real igual a 0. O limite vem do seu sistema. Instale e inicie o rtkit (`rtkit-daemon`), execute `systemctl --user restart xdg-desktop-portal` e depois reinicie o OpenBot. Reiniciar apenas o xdg-desktop-portal não resolve enquanto o rtkit estiver ausente.",
   "error.provider.cpuUnsupported":
     "O processador deste computador não consegue executar este provedor. Use outro provedor.",
+  "error.provider.programRefused":
+    "O sistema operacional deste computador não consegue iniciar este provedor. Use outro provedor.",
   "error.provider.largeMemoryPages":
     "Este provedor não pode ser executado neste kernel Linux, porque o kernel usa páginas de memória maiores que 4 KiB, como no Raspberry Pi 5 ou no Asahi Linux. Use um kernel com páginas de 4 KiB ou outro provedor.",
   "error.provider.ipv6Missing":
