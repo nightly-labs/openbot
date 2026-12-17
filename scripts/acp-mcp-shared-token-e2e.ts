@@ -155,7 +155,7 @@ try {
   assert.ok(await refused(first), "The token ends with the last session in the directory.");
 
   const third = await open("thread-third", "/agents/borae");
-  assert.notEqual(authorization(third), authorization(first), "A new session after the last close gets a new token.");
+  assert.equal(authorization(third), authorization(first), "A new session after the last close gets the same token.");
   third.close();
 
   const own = await open("thread-own");

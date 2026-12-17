@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer, type Server as HttpServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { Socket } from "node:net";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
@@ -151,6 +151,7 @@ export class LocalMcpBridge {
   #closing: Deferred.Deferred<void, McpOperationError> | null = null;
   readonly #routes = new Map<string, BridgeRoute>();
   readonly #shared = new Map<string, string>();
+  readonly #sharedTokenKey = randomBytes(32);
   #trafficEvents: Array<{ at: number; kind: TrafficKind }> = [];
   readonly #silentSockets = new Map<Socket, number>();
 
@@ -182,7 +183,10 @@ export class LocalMcpBridge {
         if (shared.dropped) this.#renewToken(shared, member);
         return shared;
       }
-      const token = randomBytes(32).toString("base64url");
+      const token =
+        shareKey === null
+          ? randomBytes(32).toString("base64url")
+          : createHmac("sha256", this.#sharedTokenKey).update(shareKey).digest("base64url");
       const route: BridgeRoute = {
         namespace,
         members: [member],
