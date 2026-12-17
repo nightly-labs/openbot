@@ -881,13 +881,14 @@ export function createEmailController(
     if (!queuedSends.delete(entry)) return;
     clearTimeout(entry.timer);
     if (entry.toastId !== undefined) toast.dismiss(entry.toastId);
-    const undelivered = (description?: string) => {
-      toast.error(t("email.compose.failed"), description === undefined ? {} : { description });
+    const undelivered = (description?: string, title = t("email.compose.failed")) => {
+      toast.error(title, description === undefined ? {} : { description });
       if (!disposed) entry.restore();
     };
     void (leaving && entry.saved === undefined ? sendNow(entry) : sendWithDraft(entry))
       .then((result) => {
-        if (!result.ok) undelivered(t(EMAIL_ERROR_KEYS[result.error]));
+        if (!result.ok && result.error === "maybe-sent") undelivered(undefined, t(EMAIL_ERROR_KEYS[result.error]));
+        else if (!result.ok) undelivered(t(EMAIL_ERROR_KEYS[result.error]));
         else if (!disposed) {
           forgetThreadsWithDrafts();
           scheduleRefresh();
