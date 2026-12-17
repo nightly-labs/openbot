@@ -53,13 +53,17 @@ function withFlags(listing: CachedListing, flags: Set<string> | undefined): List
   };
 }
 
-function listing(folderPath: string, message: FetchMessageObject, preview: string): CachedListing {
+export function messageParents(message: FetchMessageObject): string[] {
   const headers = parseHeaderBlock(message.headers);
-  const envelope = message.envelope;
-  const parents = [
-    ...messageIds(envelope?.inReplyTo ?? headers.get("in-reply-to")),
+  return [
+    ...messageIds(message.envelope?.inReplyTo ?? headers.get("in-reply-to")),
     ...messageIds(headers.get("references")),
   ];
+}
+
+function listing(folderPath: string, message: FetchMessageObject, preview: string): CachedListing {
+  const envelope = message.envelope;
+  const parents = messageParents(message);
   return {
     uid: message.uid,
     folderPath,
