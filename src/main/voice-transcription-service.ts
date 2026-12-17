@@ -604,6 +604,7 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
     this.#host = host;
     host.onResponse((response) => {
       if (this.#host !== host) return;
+      if ("detail" in response) logger.warn("The voice host could not load the voice runtime.", response.detail);
       this.#settle(response.id, responseResult(response));
     });
     host.onExit(() => {
@@ -693,7 +694,7 @@ function errorCategory(error: unknown): "unknown" | "timeout" | VoiceTranscripti
 function userFacingError(error: unknown): Error {
   if (error instanceof Error && error.message === sourceText("error.voice.transcriptionTimedOut")) return error;
   if (error instanceof HostFailure && error.category === "runtime-unavailable") {
-    return new Error(sourceText("error.voice.prepareRequired"));
+    return new Error(sourceText("error.voice.runtimeLoadFailed"));
   }
   if (error instanceof HostFailure && error.category === "not-understood")
     return new Error(sourceText("error.voice.notUnderstood"));
