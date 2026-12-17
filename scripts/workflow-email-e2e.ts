@@ -95,6 +95,7 @@ const arrivalOf = (
     accountId?: string;
     folderPath?: string;
     from?: string;
+    replyTo?: string;
     messageId?: string | null;
     automatic?: WorkflowEmailArrival["automatic"];
   } = {},
@@ -108,6 +109,7 @@ const arrivalOf = (
       uid: nextUid,
       messageId: options.messageId === undefined ? `<m-${nextUid}@example.com>` : options.messageId,
       from: { name: "Ada", address: options.from ?? "ada@example.com" },
+      replyTo: options.replyTo ?? null,
       subject,
       at: new Date().toISOString(),
       files: false,
@@ -320,6 +322,17 @@ try {
     stepOf(hookRun, "reply")?.error === sourceText("error.workflow.emailNoMessage") &&
       stepOf(hookRun, "brief")?.status === "done",
     hookRun.steps,
+  );
+
+  const formBefore = (await runCauseEffect(workflows.runs({ workflowId: support, limit: 1 }))).runs[0]?.run.id;
+  const form = arrivalOf("order 70", { from: "contact@example.com", replyTo: "visitor@visitor.test" });
+  check("a contact form email starts a run", (await receive(workflows, form)) === "started");
+  await newestRun(workflows, support, (detail) => detail.run.id !== formBefore && ended(detail));
+  const formReply = sends.find(({ send }) => send.reply?.ref.uid === form[1].ref.uid);
+  check(
+    "the reply to an email with a Reply-To address goes to that address, not to the sender",
+    formReply?.send.to.join() === "visitor@visitor.test",
+    formReply,
   );
 
   const automatic = arrivalOf("order 60", { automatic: "auto-generated" });

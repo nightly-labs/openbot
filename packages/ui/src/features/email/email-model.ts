@@ -26,6 +26,7 @@ import {
   type EmailTemplateStyle,
   type EmailThreadSummary,
   emailDraftsFolder,
+  emailReplyRecipient,
   isEmailAddress,
   isEmailDomain,
 } from "@openbot/contracts/ipc";
@@ -658,7 +659,7 @@ export function replyTarget(item: EmailListItem, messages: readonly EmailMessage
   const incoming = [...messages].reverse().find((message) => !message.outgoing);
   const last = messages.at(-1);
   return {
-    to: incoming?.from ?? item.from,
+    to: incoming ? emailReplyRecipient(incoming) : item.from,
     subject: replySubject(last?.subject ?? item.subject),
     replyTo: last?.ref ?? item.refs.at(-1) ?? null,
   };
