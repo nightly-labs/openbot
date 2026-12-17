@@ -51,6 +51,7 @@ interface Report {
   steered?: Finished & { turnId: string; prompts: LogEntry[]; cancelSent: boolean };
   twice?: Finished & { prompts: LogEntry[] };
   answerBeforeSteer?: { status: string | null; items: CompletedItem[] };
+  codeBeforeSteer?: Record<string, { status: string | null; items: CompletedItem[] }>;
   beforeAnswer?: Finished & { events: string[] };
   wrongTurn?: { refused: string; prompts: number };
   afterTurn?: { refused: string; prompts: number };
@@ -303,6 +304,40 @@ try {
     completedItems.every((item) => item.text !== EXPLANATION || item.phase === "final_answer"),
     "The answer before a steer must not also show as a step note.",
   );
+
+  report.codeBeforeSteer = {};
+  for (const prompt of ["code", "code with ids"]) {
+    const items: CompletedItem[] = [];
+    const collect = (notification: AppServerNotification) => {
+      if (notification.method !== "item/completed" || getString(notification.params, "threadId") !== thread) return;
+      const item = getRecord(notification.params, "item");
+      if (getString(item, "type") !== "agentMessage") return;
+      items.push({
+        id: getString(item, "id"),
+        type: getString(item, "type"),
+        phase: getString(item, "phase"),
+        text: getString(item, "text"),
+      });
+    };
+    client.on("notification", collect);
+    const codeTurn = await startTurn(client, thread, log, prompt);
+    assert.equal(await steer(client, thread, codeTurn.id, "explain it"), codeTurn.id);
+    const coded = await codeTurn.done;
+    client.off("notification", collect);
+    report.codeBeforeSteer[prompt] = { status: coded.status, items };
+    assert.equal(coded.status, "completed");
+    assert.deepEqual(
+      items.map(({ phase, text }) => ({ phase, text })),
+      [
+        {
+          phase: "final_answer",
+          text: "Here is the code:\n\n```python\ndef a():\n    return 1\n```\n\nThat is the code.",
+        },
+        { phase: "final_answer", text: "steered: explain it" },
+      ],
+      `The reply that streams on after a steer must stay whole (${prompt}).`,
+    );
+  }
 
   const slow = await startTurn(client, thread, log, "slow start");
   const beforeSlow = await readJsonl<LogEntry>(log);

@@ -411,6 +411,8 @@ interface AcpTurn {
   textMessageStart: number;
   leadingThought: LeadingThoughtSplitter;
   steeredReplyId: string | null;
+  replyStreaming: boolean;
+  steerCut: "none" | "pending" | "closed";
   readonly heldReplies: ThreadItem[];
   messageChunks: number;
   lastChunkAt: number | null;
@@ -3089,6 +3091,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       textMessageStart: 0,
       leadingThought: new LeadingThoughtSplitter(),
       steeredReplyId: null,
+      replyStreaming: false,
+      steerCut: "none",
       heldReplies: [],
       messageChunks: 0,
       lastChunkAt: null,
@@ -3548,7 +3552,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       Effect.sleep(ACP_STEER_ANSWER_MS).pipe(Effect.as(null)),
     );
     if (first === "taken") {
-      if (thread.activeTurn === turn && !turn.completing) this.#closeReplyBeforeSteer(thread, turn);
+      if (thread.activeTurn !== turn || turn.completing) return;
+      if (turn.replyStreaming) turn.steerCut = "pending";
+      else this.#closeReplyBeforeSteer(thread, turn);
       return;
     }
     if (first === null || Result.isSuccess(first)) return;
@@ -3761,6 +3767,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     turn.textMessageStart = 0;
     turn.leadingThought = new LeadingThoughtSplitter();
     turn.steeredReplyId = null;
+    turn.replyStreaming = false;
+    turn.steerCut = "none";
     turn.messageChunks = 0;
     turn.lastChunkAt = null;
     return true;
@@ -3931,6 +3939,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     }
     if (update.sessionUpdate === "usage_update") {
       if (active?.awaitingCommands && active.ownReply === "open") active.ownReply = "ended";
+      if (active && !active.completing) {
+        active.replyStreaming = false;
+        if (active.steerCut === "pending" && active.textMessageId === null) this.#closeReplyBeforeSteer(thread, active);
+      }
       if (thread.contextUsed !== null && update.used < thread.contextUsed * ACP_COMPACTION_CONTEXT_RATIO)
         this.#compacted(thread);
       thread.contextUsed = update.used;
@@ -4155,6 +4167,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       else if (id && taskTurns && !thread.shownIds.has(id)) thread.shownTail = EMPTY_SHOWN_TAIL;
       if (id) thread.shownIds.add(id);
     }
+    if (turn.steerCut === "pending" && endsSteeredReply(turn, update)) this.#closeReplyBeforeSteer(thread, turn);
     if (update.sessionUpdate === "agent_message_chunk" && update.content.type === "text") {
       if (this.#flavor.noiseChunk?.test(update.content.text)) return;
       if (this.#flavor.signInLostChunk?.test(update.content.text)) {
@@ -4215,6 +4228,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       if (update.content.text) this.#completeThought(thread, turn);
       const messageId = contentMessageId(update);
       let text = update.content.text;
+      if (turn.steerCut === "closed") {
+        text = text.replace(/^\n+/u, "");
+        if (text) turn.steerCut = "none";
+      }
       if (this.#flavor.leadingTaggedThoughts) {
         text = this.#takeLeadingThought(thread, turn, messageId, text);
         if (!text && update.content.text) return;
@@ -4292,6 +4309,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         });
       }
       turn.text += text;
+      if (text) turn.replyStreaming = true;
       return;
     }
     if (update.sessionUpdate === "agent_thought_chunk" && update.content.type === "text") {
@@ -4395,8 +4413,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
 
   #closeReplyBeforeSteer(thread: AcpThread, turn: AcpTurn): void {
     this.#completeThought(thread, turn);
-    if (turn.text.trim() && turn.sdkFailureAt === null && turn.textToolCallAt === null)
-      this.#holdReply(turn, "final_answer");
+    turn.steerCut = "none";
+    if (!turn.text.trim() || turn.sdkFailureAt !== null || turn.textToolCallAt !== null) return;
+    this.#holdReply(turn, "final_answer");
+    turn.steerCut = "closed";
   }
 
   #settleHeldReplies(thread: AcpThread, turn: AcpTurn, phase: "commentary" | "final_answer"): void {
@@ -4572,6 +4592,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     turn.textMessageStart = 0;
     turn.leadingThought = new LeadingThoughtSplitter();
     turn.steeredReplyId = null;
+    turn.replyStreaming = false;
+    turn.steerCut = "none";
     turn.messageChunks = 0;
     turn.lastChunkAt = null;
     turn.itemId = `${turn.id}:assistant:${turn.messages.length}`;
@@ -6243,6 +6265,13 @@ function withLeadingThought(item: ThreadItem): ThreadItem[] {
 function openReplyMessageId(turn: AcpTurn): string | null {
   if (turn.leadingThought.hidden) return turn.leadingThought.messageId;
   return turn.text ? turn.textMessageId : null;
+}
+
+function endsSteeredReply(turn: AcpTurn, update: SessionUpdate): boolean {
+  if (update.sessionUpdate === "agent_thought_chunk" || update.sessionUpdate === "tool_call") return true;
+  if (update.sessionUpdate !== "agent_message_chunk") return false;
+  const messageId = contentMessageId(update);
+  return messageId !== null && turn.textMessageId !== null && messageId !== turn.textMessageId;
 }
 
 function answersSteer(turn: AcpTurn): boolean {
