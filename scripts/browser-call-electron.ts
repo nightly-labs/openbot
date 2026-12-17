@@ -60,6 +60,7 @@ const report = {
   requestCancelVerified: false,
   draftCancelVerified: false,
   rapidCorrectionVerified: false,
+  dateCorrectionVerified: false,
   attachmentCancelVerified: false,
   fileChangeVerified: false,
   supersededSourcesVerified: false,
@@ -999,9 +1000,10 @@ async function checkCorrections(chat: TestChat, first: WebContents, connect: () 
   assert((await posted()).includes(sourceText("status.agent.meetSwitching", { target: "a spreadsheet" })));
   report.fileChangeVerified = true;
   phase("apply a correction in a single request before searching");
+  const previousQueries = (await queries()).length;
   await addChat("Alex", "@Chief check the weather in Paris tomorrow, actually Rome. No, Warsaw instead.");
-  await answered("Test forecast for warsaw.");
-  assert.equal((await queries()).filter((query) => query === "paris").length, 1);
+  await answered("Test forecast for warsaw tomorrow.");
+  assert.deepEqual((await queries()).slice(previousQueries), ["warsaw tomorrow"]);
   report.sameSegmentVerified = true;
   phase("use the last correction when several messages arrive together");
   const before = (await posted()).length;
@@ -1012,11 +1014,26 @@ async function checkCorrections(chat: TestChat, first: WebContents, connect: () 
     addChat("Alex", "Make that London instead.");
     addChat("Alex", "Actually, Berlin on Friday.");
   `);
-  await waitFor(async () => (await posted()).slice(before).includes("Test forecast for berlin."));
+  await answered("Test forecast for berlin on friday.");
   await waitFor(async () => chat.taskStatus(taskId).state === "idle");
-  assert.deepEqual((await posted()).slice(before), [newCity, "Test forecast for berlin."]);
-  assert.deepEqual((await queries()).slice(searches), ["berlin"]);
+  assert.deepEqual((await posted()).slice(before), [newCity, "Test forecast for berlin on friday."]);
+  assert.deepEqual((await queries()).slice(searches), ["berlin on friday"]);
   report.rapidCorrectionVerified = true;
+  phase("keep the city when only the date changes");
+  const dateMessages = (await posted()).length;
+  const dateQueries = (await queries()).length;
+  await first.executeJavaScript(`
+    addChat("Alex", "@Chief check the weather in London today.");
+    addChat("Alex", "Actually, tomorrow instead.");
+  `);
+  await answered("Test forecast for london tomorrow.");
+  await waitFor(async () => chat.taskStatus(taskId).state === "idle");
+  assert.deepEqual((await posted()).slice(dateMessages), [
+    sourceText("status.agent.meetSwitching", { target: "tomorrow" }),
+    "Test forecast for london tomorrow.",
+  ]);
+  assert.deepEqual((await queries()).slice(dateQueries), ["london tomorrow"]);
+  report.dateCorrectionVerified = true;
   phase("replace a request after the first search returns");
   const count = (await posted()).length;
   await addChat("Alex", "@Chief check the weather in Madrid.");
@@ -1593,6 +1610,7 @@ async function finish() {
           requestCancelVerified: report.requestCancelVerified,
           draftCancelVerified: report.draftCancelVerified,
           rapidCorrectionVerified: report.rapidCorrectionVerified,
+          dateCorrectionVerified: report.dateCorrectionVerified,
           attachmentCancelVerified: report.attachmentCancelVerified,
           fileChangeVerified: report.fileChangeVerified,
           supersededSourcesVerified: report.supersededSourcesVerified,

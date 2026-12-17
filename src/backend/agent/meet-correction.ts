@@ -53,17 +53,17 @@ function locationChange(previous: string, target: string, explicit: boolean): Om
   if (!original?.[2]) return;
   const next = localQuestion.exec(target);
   const place = next?.[2] ?? target;
-  const when = date.exec(place)?.[0];
+  const when = date.exec(place)?.[0]?.trim();
   const city = place.replace(date, "").trim();
   const oldCity = original[2].replace(date, "").trim();
-  const oldDate = date.exec(original[2])?.[0];
-  if (!city && !when) return;
+  const update = city || when;
+  if (!update) return;
   if (city && (!placeName.test(city) || sentence.test(city) || conversation.test(city))) return;
   if (!explicit && !next && city && !/^\p{Lu}/u.test(city) && city.includes(" ")) return;
-  const time = (when ?? oldDate)?.trim();
+  const time = when ?? date.exec(original[2])?.[0]?.trim();
   const location = city || oldCity;
   const request = (next?.[1] ?? original[1]) + location + (time ? ` ${time}` : "") + (original[3] ?? "");
-  return { request, target: city || time };
+  return { request, target: update };
 }
 
 export function changeMeetRequest(previous: string, text: string, addressed: boolean): MeetChange | undefined {

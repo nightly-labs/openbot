@@ -201,6 +201,7 @@ Ask “Chief, what is the weather in Paris tomorrow?” While Chief works, you c
 | What you say | What Chief does |
 | --- | --- |
 | “Actually, Berlin instead.” | Stops the Paris search and checks Berlin for tomorrow. |
+| “Actually, today instead.” | Keeps Paris and changes the forecast date to today. |
 | “Also check London.” | Keeps the first search and adds London to the queue. |
 | “Never mind.” | Stops your most recent unfinished request. Other requests stay in the queue. |
 | “Make that a spreadsheet instead.” | Changes a document request to a spreadsheet and keeps its topic. |
@@ -269,7 +270,7 @@ The report excludes the meeting link, account details, and audio.
 
 Each successful report has `status: "passed"`.
 The speech model test reports `localSpeech` and `providerTransports`.
-The local correction test reports `consecutiveCancelVerified`, `speechDraftVerified`, `queueRecoveryVerified`, `busyAutoLeaveVerified`, `queuedModelBoundaryVerified`, `liveServerModelVerified`, `meetFallbackVerified` and `missingProviderVerified`.
+The local correction test reports `plainDeliveryVerified`, `dateCorrectionVerified`, `consecutiveCancelVerified`, `speechDraftVerified`, `queueRecoveryVerified`, `busyAutoLeaveVerified`, `queuedModelBoundaryVerified`, `liveServerModelVerified`, `meetFallbackVerified` and `missingProviderVerified`.
 The desktop test sets `desktopThreadVerified` after it opens the archived summary in the running app.
 The WebRTC and Meet service tests check `closed`, `silentGuest` and three spoken lines. Each `delayMs` measures the time from the end of a phrase to the chat update.
 The two Meet service tests also check the guest name and speaker. The report shows `waitingForHost: true` if Meet showed a waiting room before admission.

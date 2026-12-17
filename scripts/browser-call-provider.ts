@@ -20,6 +20,8 @@ function hold(task: string) {
   process.on("SIGTERM", () => process.exit(0));
 }
 
+const forecastQuery = /^(?:Paris|Berlin|Warsaw|Rome|Lisbon|London|Madrid)(?: today| tomorrow| on Friday)?$/iu;
+
 function action(prompt: string) {
   if (prompt.includes("Prepare private notes"))
     return { summary: "The updated request was answered.", decisions: [], actions: [], questions: [] };
@@ -28,8 +30,8 @@ function action(prompt: string) {
   if (last.findings) return { reply: last.findings };
   const text: string = last.question?.text ?? "";
   if (/weather/iu.test(text)) {
-    const city = /(?:in|for) (Paris|Berlin|Warsaw|Rome|Lisbon|London|Madrid)/iu.exec(text)?.[1];
-    if (city) return { tool: "search_web", query: `weather ${city}` };
+    const forecast = /(?:in|for) (.+?)[.?!]*$/iu.exec(text)?.[1];
+    if (forecast && forecastQuery.test(forecast)) return { tool: "search_web", query: `weather ${forecast}` };
   }
   if (/document about the launch/iu.test(text)) {
     hold("document");
@@ -49,11 +51,11 @@ function answer(prompt: string, input: string) {
   if (!searching && !prompt.includes("Return exactly one JSON object") && !prompt.includes("Prepare private notes"))
     return "Received.";
   if (!searching) return JSON.stringify(action(prompt));
-  const city = /^weather (paris|berlin|warsaw|rome|lisbon|london|madrid)$/iu.exec(prompt.trim())?.[1]?.toLowerCase();
-  if (!city) return "Unknown place.";
-  if (city === "paris" || city === "rome") return hold(city);
-  appendFileSync(log, `${city}\n`);
-  return `Test forecast for ${city}.`;
+  const forecast = /^weather (.+)$/iu.exec(prompt.trim())?.[1]?.toLowerCase();
+  if (!forecast || !forecastQuery.test(forecast)) return "Unknown place.";
+  if (/^(?:paris|rome)\b/u.test(forecast)) return hold(forecast);
+  appendFileSync(log, `${forecast}\n`);
+  return `Test forecast for ${forecast}.`;
 }
 
 const input = createInterface({ input: process.stdin });
