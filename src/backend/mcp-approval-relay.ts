@@ -21,7 +21,7 @@ export interface McpToolCall {
   stateless: boolean;
 }
 
-export interface McpApprovalForm {
+interface McpApprovalForm {
   key: string;
   message: string;
   requestedSchema: DynamicRecord;

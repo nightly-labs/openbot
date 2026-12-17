@@ -102,7 +102,7 @@ export interface McpApprovalPrompt {
   requestedSchema: DynamicRecord;
 }
 
-export type McpApprovalHandler = (
+type McpApprovalHandler = (
   agentKey: string,
   prompt: McpApprovalPrompt,
   signal: AbortSignal,
