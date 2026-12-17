@@ -7,10 +7,10 @@ import { RailMoveCreditsDialog } from "@openbot/ui/features/credits/MoveCreditsD
 import { ServerMenu } from "@openbot/ui/features/servers/ServerMenu";
 import { PageRail, type PageRailPage } from "@openbot/ui/features/window/PageRail";
 import { useText } from "@openbot/ui/text";
-import { createMemo, Show } from "solid-js";
+import { createEffect, createMemo, Show } from "solid-js";
 import { appPort } from "../../app-port";
 import { useLayout } from "../../layout";
-import { WorkflowsPage } from "../../lazy-views";
+import { AgentUsagePanel, WorkflowsPage } from "../../lazy-views";
 import { usePlatform } from "../../platform";
 import { useAuth } from "../account/account-context";
 import { useAgents } from "../agents/agents-context";
@@ -36,6 +36,8 @@ import { useUpdates } from "../updates/updates-context";
 import { useWhatsNew } from "../updates/whats-new-context";
 import { usePlanLimitRows } from "../usage/plan-limit-rows";
 import { useUsage } from "../usage/usage-context";
+import { usagePort } from "../usage/usage-port";
+import { prefetchUsageReport, USAGE_WARM_UP_DELAY_MS } from "../usage/usage-report-cache";
 import { createWorkflowMediaCredits } from "../workflows/workflow-media-credits";
 import { desktopMediaCredits } from "../workflows/workflows-port";
 import { useWrapped } from "../wrapped/wrapped-context";
@@ -62,6 +64,18 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
     return info && info.platform !== "darwin" ? { variant: info.variant } : undefined;
   };
   const usageRows = usePlanLimitRows();
+  function preloadUsage(serverId: string | undefined) {
+    void AgentUsagePanel.preload();
+    if (serverId) prefetchUsageReport(usagePort(), serverId);
+  }
+  createEffect(
+    () => activeServer()?.id,
+    (serverId) => {
+      if (!serverId) return;
+      const timer = setTimeout(() => preloadUsage(serverId), USAGE_WARM_UP_DELAY_MS);
+      return () => clearTimeout(timer);
+    },
+  );
   const auth = useAuth();
   const { refreshHostAccountUsage } = useAgents();
   async function refreshUsage() {
@@ -204,6 +218,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
       onSchedule={windowPage.openSchedule}
       onTasks={tasksAvailable() ? windowPage.openTasks : undefined}
       onUsage={windowPage.openUsage}
+      onPreloadUsage={() => preloadUsage(activeServer()?.id)}
       onLibrary={serverHasStorage(activeServer()) ? windowPage.openLibrary : undefined}
       onProviders={openProviders()}
       onCrm={crmRailAction()}
