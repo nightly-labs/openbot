@@ -885,7 +885,12 @@ export class ThreadLifecycle {
     const response = yield* client
       .request(
         "thread/start",
-        { ...params, ephemeral: false, ...(projectId ? { projectId } : {}) },
+        {
+          ...params,
+          ephemeral: false,
+          ...(projectId ? { projectId } : {}),
+          ...(startReason === "new-session" ? {} : { historyCarried: true }),
+        },
         decodeThreadResponse,
       )
       .pipe(toThreadOperationFailed);

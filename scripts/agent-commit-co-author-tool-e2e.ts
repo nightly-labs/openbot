@@ -243,6 +243,12 @@ try {
     assert.deepEqual(offNotes("new"), [], "A new chat with the trailer off gets no note.");
     context.resend("new");
     assert.deepEqual(offNotes("new"), [], "A new chat that never had the trailer gets no note after a compaction.");
+    context.set("replaced", { commitCoAuthor: false, historyCarried: true }, false);
+    assert.equal(offNotes("replaced").length, 1, "A new session that carries the earlier chat gets the note.");
+    const restored = context.restoreAfterCompaction("replaced");
+    assert.ok(restored.includes("<openbot_commit_co_author>"), "A compaction in a running turn restores the note.");
+    context.noteCompaction("replaced");
+    assert.deepEqual(offNotes("replaced"), [], "The next message does not repeat the restored note.");
     return { note };
   });
   report.passed = true;
