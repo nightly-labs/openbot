@@ -52,6 +52,7 @@ const SUMMARY_CHARACTERS = 12_000;
 const SUMMARY_TARGET_CHARACTERS = 8_000;
 const REPEATED_ASSIGNMENT_CHARACTERS = 2_000;
 const LAST_MESSAGE_PAGE = 50;
+const ANSWER_LOOKBACK_MESSAGES = 500;
 const ISOLATED_MEMORY_RULE =
   "This channel is isolated: openbot.remember saves a channel memory here, not one of your own memories, so your other chats do not get what you learn in this channel.";
 const SHARED_MEMORY_RULE = "This channel is no longer isolated: openbot.remember saves one of your own memories again.";
@@ -158,13 +159,13 @@ function inConversation(
       !isMemberThinking(message),
   );
   const turnOf = ({ message }: ChannelMessage) => (message.itemType === "commentary" ? message.turnId : undefined);
-  const unknownTurns = new Set(
-    shown.flatMap((message) => {
-      const turnId = turnOf(message);
-      return turnId === undefined || answeredTurns.has(turnId) ? [] : [turnId];
-    }),
-  );
-  for (const message of store.messagesMentioning(channelId, reset, [...unknownTurns])) {
+  const unanswered = shown.filter((message) => {
+    const turnId = turnOf(message);
+    return turnId !== undefined && !answeredTurns.has(turnId);
+  });
+  const unknownTurns = new Set(unanswered.flatMap((message) => turnOf(message) ?? []));
+  const answerFloor = Math.max(reset, (unanswered[0]?.sequence ?? reset) - ANSWER_LOOKBACK_MESSAGES);
+  for (const message of store.messagesMentioning(channelId, answerFloor, [...unknownTurns])) {
     const turnId = answeredTurn(message);
     if (turnId) answeredTurns.add(turnId);
   }
