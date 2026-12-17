@@ -1244,6 +1244,8 @@ function withoutTurnContextParams(params: unknown): DynamicRecord {
     memoryContext: _memories,
     sectionTeammates: _section,
     savedLogins: _logins,
+    commitCoAuthor: _coAuthor,
+    historyCarried: _carried,
     turnStyleReminder: _style,
     ...rest
   } = params;

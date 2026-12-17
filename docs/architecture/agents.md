@@ -1703,6 +1703,12 @@ so the tool asks the owner on one owner-only card, also when the agent has Full 
 person's message can start it, as for `delete_agent`. A request for the current value shows no card.
 While the trailer is on, the instructions name the tool, so that an agent does not
 tell the user that the trailer cannot be turned off (#7579).
+When the trailer goes off, the instructions only drop the rule, and the chat still shows the earlier
+rule and commits. So `TurnContext` sends one `<openbot_commit_co_author>` block with the next user
+message of a chat that had the rule, or that it cannot check (a resume, a compaction, a new
+process, or a new provider session that carries the earlier chat): do not add the trailer, and
+ignore the earlier rule (#32567). A compaction during a Claude turn restores it at once. A turn that runs during the
+change can still add it until that turn ends.
 `scripts/agent-commit-co-author-tool-e2e.ts` checks these rules.
 An agent can only restrict access and Computer Use, for itself or a teammate. The router writes
 only a restriction, so a user change between its check and the write is never undone. Only the
