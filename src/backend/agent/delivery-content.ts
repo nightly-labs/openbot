@@ -280,30 +280,47 @@ const COLLABORATOR_SEPARATOR = "--- collaborator message ---";
 const ROUTINE_TASK_START = "--- routine task ---";
 const ROUTINE_TASK_END = "--- end of routine task ---";
 const ATTACHED_FILES_HEADER = "\n\nAttached local files:\n";
-const PASTED_TEXT_FILE_NAME = /^pasted-text(?:-\d+)?\.txt$/u;
+const PASTED_TEXT_FILE_NAME = /^pasted-text(?:-\d+)?\.txt$/iu;
+const MOST_UTF8_BYTES_PER_UTF16_UNIT = 3;
+
+function isPastedTextFile(attachment: DeliveryContext["managedAttachments"][number]): boolean {
+  const mimeType = attachment.mimeType.split(";")[0]?.trim().toLowerCase();
+  return mimeType === "text/plain" && PASTED_TEXT_FILE_NAME.test(attachment.name);
+}
 
 export const readPastedTexts = Effect.fn("Delivery.readPastedTexts")(function* (
-  attachments: DeliveryContext["managedAttachments"],
+  contexts: ReadonlyArray<Pick<DeliveryContext, "delivery" | "managedAttachments">>,
 ) {
   const texts = new Map<string, string | null>();
-  let room = INPUT_LIMITS.messageText;
-  for (const attachment of attachments) {
-    if (attachment.mimeType !== "text/plain" || !PASTED_TEXT_FILE_NAME.test(attachment.name)) continue;
-    const read = yield* Effect.result(attachmentCall(() => readFile(attachment.path, "utf8")));
-    if (Result.isFailure(read)) continue;
-    if (read.success.length > room) {
-      texts.set(attachment.id, null);
-      continue;
+  for (const { delivery, managedAttachments } of contexts) {
+    if (delivery.sender.kind !== "user") continue;
+    let room = INPUT_LIMITS.messageText;
+    for (const attachment of managedAttachments) {
+      if (!isPastedTextFile(attachment)) continue;
+      if (attachment.size > room * MOST_UTF8_BYTES_PER_UTF16_UNIT) {
+        texts.set(attachment.id, null);
+        continue;
+      }
+      const read = yield* Effect.result(attachmentCall(() => readFile(attachment.path, "utf8")));
+      if (Result.isFailure(read)) continue;
+      if (read.success.length > room) {
+        texts.set(attachment.id, null);
+        continue;
+      }
+      room -= read.success.length;
+      texts.set(attachment.id, read.success);
     }
-    room -= read.success.length;
-    texts.set(attachment.id, read.success);
   }
   return texts;
 });
 
-function pastedTextBlocks(attachments: DeliveryContext["managedAttachments"], texts: PastedTexts | undefined): string {
-  if (!texts?.size) return "";
-  return attachments
+function pastedTextBlocks(
+  context: Pick<DeliveryContext, "delivery" | "managedAttachments">,
+  sources: Pick<DeliveryPromptSources, "pastedTexts" | "externalChat">,
+): string {
+  const texts = sources.pastedTexts;
+  if (!texts?.size || context.delivery.sender.kind !== "user" || sources.externalChat) return "";
+  return context.managedAttachments
     .filter((attachment) => texts.has(attachment.id))
     .map((attachment) => {
       const text = texts.get(attachment.id);
@@ -751,7 +768,7 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
   if (skillSuggestion) text = `${skillSuggestion}${CURRENT_MESSAGE_SEPARATOR}${text}`;
   if (managedAttachments.length) {
     text += `${ATTACHED_FILES_HEADER}${managedAttachments.map((item) => `- ${item.name}: ${item.path}`).join("\n")}`;
-    text += pastedTextBlocks(managedAttachments, sources.pastedTexts);
+    text += pastedTextBlocks(context, sources);
   }
   if (context.resumeAfterUsageLimit) {
     const continuationState = context.resumeAfterUsageLimit;

@@ -314,7 +314,7 @@ export class QueueControls {
           (follow) => this.#mailbox.followsUpOwnAnswer(follow),
         ),
       );
-    const pastedTexts = yield* readPastedTexts(context.managedAttachments);
+    const pastedTexts = yield* readPastedTexts([context]);
     yield* client
       .request(
         "turn/steer",
