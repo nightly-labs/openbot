@@ -1982,6 +1982,17 @@ runtime hands the conversation over as for a provider switch. When a process tha
 exits, the router exits, and every custom agent restarts. When a model list process exits, the
 next list starts another.
 
+A custom agent whose command is `copilot` runs each session in a process of its own
+(`sessionProcesses`), as Mistral does (#32571). Copilot CLI 1.0.127 refuses `session/load` with
+"Session <id> is already loaded" while its process still holds the session: after a stalled turn
+whose prompt Copilot did not end, and after an idle release whose `session/close` failed. With a
+process for each session, the reopen stops that process and loads the session in a new one, and the
+other Copilot chats keep their processes. Each open Copilot chat costs one process (not measured for
+Copilot) and one process start on each new or reopened chat; `ACP_IDLE_SESSION_LIMIT` keeps one idle
+session open. `scripts/copilot-held-session-e2e.ts` drives a fake Copilot with this refusal. Not
+confirmed with a real Copilot: that a new process loads a session that a stopped process held, and
+that stopping `copilot` on Windows also ends its child processes.
+
 `src/main/custom-agent-store.ts` keeps `custom-agents.json`: env names in plain text and all env
 values in one `safeStorage` ciphertext. `list()` returns summaries; only the backend gets the
 values. `customAgents.check` starts the program in a temporary folder, sends `initialize`, opens one
