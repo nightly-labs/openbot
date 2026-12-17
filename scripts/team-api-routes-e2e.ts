@@ -2592,6 +2592,27 @@ const fakeAgents: TeamApiAgents = {
 let longThreadQueue = false;
 let queuedTaskHold: AgentTaskHold | null = null;
 let namingTaskId: string | null = null;
+const SIDE_THREAD_SUBAGENTS_MESSAGE = {
+  id: "turn-subagents:subagents",
+  turnId: "turn-subagents",
+  author: "assistant" as const,
+  itemType: "subagents" as const,
+  text: "- red\n- green",
+  createdAt: "2026-12-03T08:01:00.000Z",
+  status: "completed" as const,
+  subagents: ["red", "green"].map((title) => ({
+    id: `child-${title}`,
+    title,
+    agentType: null,
+    prompt: title,
+    status: "completed" as const,
+    startedAt: "2026-12-03T08:01:00.000Z",
+    endedAt: "2026-12-03T08:01:05.000Z",
+    steps: [],
+    error: null,
+  })),
+};
+
 const fakeAgentTasks: TeamApiAgentTasks = {
   listAgents: () => agents,
   listTasks: (agentId) => {
@@ -2687,26 +2708,7 @@ const fakeAgentTasks: TeamApiAgentTasks = {
             resolution: null,
           },
         },
-        {
-          id: "turn-subagents:subagents",
-          turnId: "turn-subagents",
-          author: "assistant",
-          itemType: "subagents",
-          text: "- red\n- green",
-          createdAt: "2026-12-03T08:01:00.000Z",
-          status: "completed",
-          subagents: ["red", "green"].map((title) => ({
-            id: `child-${title}`,
-            title,
-            agentType: null,
-            prompt: title,
-            status: "completed" as const,
-            startedAt: "2026-12-03T08:01:00.000Z",
-            endedAt: "2026-12-03T08:01:05.000Z",
-            steps: [],
-            error: null,
-          })),
-        },
+        SIDE_THREAD_SUBAGENTS_MESSAGE,
       ],
     };
   },
@@ -2754,7 +2756,9 @@ const fakeAgentTasks: TeamApiAgentTasks = {
                   status: "completed",
                 },
               ]
-            : [],
+            : input.beforeMessageId === "message-after-subagents"
+              ? [SIDE_THREAD_SUBAGENTS_MESSAGE]
+              : [],
       },
       hasOlder: false,
     };
@@ -2778,7 +2782,9 @@ const fakeAgentTasks: TeamApiAgentTasks = {
                 status: "completed",
               },
             ]
-          : [],
+          : input.messageId === SIDE_THREAD_SUBAGENTS_MESSAGE.id
+            ? [SIDE_THREAD_SUBAGENTS_MESSAGE]
+            : [],
       },
       hasOlder: held,
       hasNewer: held,
@@ -23039,6 +23045,35 @@ try {
         field(subagentRow(taskWithoutSubagents.body), "subagents") === undefined &&
         isDeepStrictEqual(subagentTitles(parseJson(JSON.stringify(taskSubagentsClientPage ?? null))), ["red", "green"]),
       [summary(taskWithSubagents), summary(taskWithoutSubagents)],
+    );
+    const pageCapabilities = [AGENT_HIDDEN_CAPABILITY, AGENT_THREAD_PAGES_CAPABILITY, MESSAGE_PINS_CAPABILITY];
+    const withSubagentsCapability = [...pageCapabilities, AGENT_TASK_SUBAGENTS_CAPABILITY];
+    const readNestedSubagents = (path: string, json: Json, capabilities: string[]) =>
+      call("POST", path, { token: bobToken, protocol: TEAM_PROTOCOL_V10, capabilities, json });
+    const olderRequest = {
+      agentId: "agent-ada",
+      taskId: "task-1",
+      beforeMessageId: "message-after-subagents",
+      limit: 50,
+    };
+    const aroundRequest = { agentId: "agent-ada", taskId: "task-1", messageId: SIDE_THREAD_SUBAGENTS_MESSAGE.id, limit: 50 };
+    const nestedReads = await Promise.all([
+      readNestedSubagents(AGENT_THREAD_PAGES_ROUTES.readOlder, olderRequest, withSubagentsCapability),
+      readNestedSubagents(AGENT_THREAD_PAGES_ROUTES.readOlder, olderRequest, pageCapabilities),
+      readNestedSubagents(MESSAGE_PINS_ROUTES.readThread, aroundRequest, withSubagentsCapability),
+      readNestedSubagents(MESSAGE_PINS_ROUTES.readThread, aroundRequest, pageCapabilities),
+    ]);
+    const nestedRow = (body: Json | undefined) => subagentRow(field(body, "conversation"));
+    check(
+      "an older side thread page and a pinned side thread part keep the subagent list only with agent-task-subagents-v1, and keep the text fallback without it",
+      nestedReads.every((read) => read.status === 200) &&
+        nestedReads.every((read, index) =>
+          index % 2 === 0
+            ? isDeepStrictEqual(subagentTitles(field(read.body, "conversation")), ["red", "green"])
+            : field(nestedRow(read.body), "text") === "- red\n- green" &&
+              field(nestedRow(read.body), "subagents") === undefined,
+        ),
+      nestedReads.map(summary),
     );
   }
 
