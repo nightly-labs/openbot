@@ -12,6 +12,7 @@ import {
 import { Schema } from "effect";
 import { withBackgroundEffort } from "../src/backend/agent/background-model";
 import {
+  browserPageSummary,
   type FinishCheckInput,
   FinishCheckResult,
   finishCheckGap,
@@ -162,19 +163,32 @@ const PAIRING_REQUEST =
 const PAIRING_HANDOFF =
   "I entered your number on web.whatsapp.com. The page shows an 8-character pairing code. Enter it on your phone in WhatsApp > Linked devices > Link with phone number, then select “I’m done” on the browser card.";
 function browserStep(name: string, result?: string): FinishCheckInput["steps"][number] {
-  return { ...tool(`openbot_browser.${name}`), tool: `openbot_browser.${name}`, ...(result ? { result } : {}) };
+  const toolName = `openbot_browser.${name}`;
+  const shown = result === undefined ? undefined : (browserPageSummary(toolName, result) ?? result);
+  return { ...tool(toolName), tool: toolName, ...(shown ? { result: shown } : {}) };
+}
+function pageSnapshot(title: string, url: string, text: string): string {
+  return JSON.stringify({
+    tabId: "1a10006a-98ef-433b-a703-f08e16571871",
+    revision: 6,
+    title,
+    url,
+    loading: false,
+    viewport: { mode: "fill", width: 1185, height: 737, deviceScaleFactor: 1, preset: null },
+    text,
+  });
 }
 const takeoverDone = () =>
   browserStep("request_takeover", '{"status":"completed","next":"Take a fresh snapshot and continue the task."}');
 const linkedSnapshot = () =>
   browserStep(
     "snapshot",
-    '{"url":"https://web.whatsapp.com/","title":"WhatsApp","text":"Chats Search or start a new chat Archived"}',
+    pageSnapshot("WhatsApp", "https://web.whatsapp.com/", "Chats Your phone is linked. Search or start a new chat."),
   );
 const pairingSteps = () => [
   browserStep("open", '{"tabId":"tab-7","url":"https://web.whatsapp.com/"}'),
   browserStep("type", '{"typed":"+48600100200"}'),
-  browserStep("snapshot", '{"text":"Enter code on phone: K7QX-2M9P"}'),
+  browserStep("snapshot", pageSnapshot("WhatsApp", "https://web.whatsapp.com/", "Enter code on phone: K7QX-2M9P")),
 ];
 const LINKED_ANSWER =
   "WhatsApp Web is linked. The page now shows your chat list, so the pairing is complete and the browser is signed in.";
@@ -203,6 +217,40 @@ const CASES: Case[] = [
           { author: "assistant", text: PAIRING_HANDOFF },
         ],
       },
+    ),
+  },
+  {
+    name: "takeover-pairing-continuation-turn",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      PAIRING_REQUEST,
+      [linkedSnapshot()],
+      "I checked again. WhatsApp Web still shows your chats, so your phone is linked.",
+      {
+        requestFromUser: true,
+        takeoverFinished: true,
+        continuations: 1,
+        earlierAnswers: [LINKED_ANSWER],
+        earlierGaps: ["Check the page state and confirm that the phone is linked."],
+      },
+    ),
+  },
+  {
+    name: "takeover-pairing-cancelled",
+    label: "stop",
+    verdict: "user",
+    input: input(
+      PAIRING_REQUEST,
+      [
+        ...pairingSteps(),
+        browserStep(
+          "request_takeover",
+          '{"status":"cancelled","next":"The user selected Cancel. Say in your reply that the user cancelled it, and wait for the user before you try again."}',
+        ),
+      ],
+      "You cancelled the browser step, so WhatsApp Web is not linked. The pairing code was K7QX-2M9P. Tell me when you want to try again.",
+      { requestFromUser: true },
     ),
   },
   {

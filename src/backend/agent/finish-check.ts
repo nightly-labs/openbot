@@ -5,7 +5,7 @@ import {
   isRoutineFields,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
-import { Schema } from "effect";
+import { Option, Schema } from "effect";
 import { ROUTINE_NO_UPDATE_TOOL, ROUTINE_REPORT_FAILURE_TOOL } from "./routine-quiet-runs";
 
 export const FINISH_CHECK_DEADLINE_MS = 30_000;
@@ -62,6 +62,7 @@ export interface FinishCheckInput {
   continuations: number;
   awaitsTeammate?: boolean;
   briefedThread?: boolean;
+  takeoverFinished?: boolean;
   clock?: FinishCheckClock;
 }
 
@@ -80,10 +81,22 @@ const [LATE_TAKEOVER_START = "", LATE_TAKEOVER_END = ""] = sourceText("status.ag
   tabId: "\u0000",
 }).split("\u0000");
 
-function finishedTakeover(request: readonly string[], tools: readonly FinishCheckStep[]): boolean {
+const COMPLETED_TAKEOVER_RESULT = '"status":"completed"';
+
+export function completedTakeoverStep(step: Pick<FinishCheckStep, "failed" | "tool" | "result">): boolean {
   return (
-    tools.some((step) => !step.failed && step.tool !== undefined && TAKEOVER_TOOL.test(step.tool)) ||
-    request.some((text) => {
+    !step.failed &&
+    step.tool !== undefined &&
+    TAKEOVER_TOOL.test(step.tool) &&
+    step.result?.includes(COMPLETED_TAKEOVER_RESULT) === true
+  );
+}
+
+function finishedTakeover(input: FinishCheckInput, tools: readonly FinishCheckStep[]): boolean {
+  return (
+    input.takeoverFinished === true ||
+    tools.some(completedTakeoverStep) ||
+    input.request.some((text) => {
       const trimmed = text.trim();
       return trimmed.startsWith(LATE_TAKEOVER_START) && trimmed.includes(LATE_TAKEOVER_END);
     })
@@ -124,6 +137,28 @@ function clockLines(clock: FinishCheckClock | undefined): string[] {
 }
 
 const ACTIVE_ROUTINE = "active routine:";
+
+const BROWSER_TOOL = /(?:^|[._])openbot_browser(?:[._]|__)/;
+
+const BrowserPageResult = Schema.Struct({
+  text: Schema.String,
+  title: Schema.optional(Schema.String),
+  url: Schema.optional(Schema.String),
+});
+
+export function browserPageSummary(tool: string | null, result: string): string | null {
+  if (!tool || !BROWSER_TOOL.test(tool)) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(result);
+  } catch {
+    return null;
+  }
+  const page = Schema.decodeUnknownOption(BrowserPageResult)(parsed);
+  if (Option.isNone(page)) return null;
+  const { text, title, url } = page.value;
+  return `page "${oneLine(title ?? "")}" ${url ?? ""}: ${oneLine(text)}`;
+}
 
 export function routineResultSummary(tool: string | null, result: string): string | null {
   if (!tool || !ROUTINE_CHANGE_TOOL.test(tool)) return null;
@@ -288,7 +323,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
   );
   const routineToolUsed = tools.some((step) => step.tool?.includes("routine"));
   const routineChanged = tools.some((step) => !step.failed && step.result?.startsWith(ACTIVE_ROUTINE));
-  const takeoverFinished = finishedTakeover(input.request, tools);
+  const takeoverFinished = finishedTakeover(input, tools);
   return [
     `${FINISH_CHECK_MARKER}. You check whether an AI agent finished the user's request. You do not do the work, and you do not talk to the user. Answer with one JSON object only.`,
     "",
