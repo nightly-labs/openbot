@@ -3415,7 +3415,7 @@ export class ChannelService {
           refuse("That task is not a task of this agent in a channel that you lead.", "not the member's task");
           return;
         }
-        if (terminal(selected) || selected.state === "paused") {
+        if (terminal(selected) || selected.state === "paused" || selected.state === "failed") {
           refuse("That task has already stopped or ended.", "stopped or ended");
           return;
         }
@@ -3477,7 +3477,11 @@ export class ChannelService {
       .flatMap((channelId) =>
         this.store
           .tasks(channelId)
-          .filter((item) => item.ownerAgentId === agentId && !terminal(item) && item.state !== "paused")
+          .filter(
+            (item) =>
+              item.ownerAgentId === agentId &&
+              (item.state === "running" || item.state === "queued" || item.state === "waiting"),
+          )
           .map((item) => item.id),
       );
   }

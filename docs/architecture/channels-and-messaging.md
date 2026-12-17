@@ -487,8 +487,9 @@ subtask. Its stopped-task card then offers Continue, Reassign and Cancel.
 The lead of a channel can stop a task of another member of that channel (#17056), because an
 agent that coordinates the channel found no way to stop a duplicate run, a request that a person
 dropped, or a loop on a failing step. `openbot.interrupt_agent` takes the `taskId` of a running or
-queued task of the target agent and a short reason. Without `taskId`, when the target has no
-other turn and has exactly one such task in channels that the caller leads, it stops that task. `ChannelService.leadStop` checks, in the channel's command queue, that
+queued task of the target agent and a short reason. A lead stop always needs `taskId`: a call
+without it stops no channel task, and its result lists the `stoppableTaskIds` of the target in
+channels that the caller leads. `ChannelService.leadStop` checks, in the channel's command queue, that
 the caller is the lead of that channel, that the channel is not archived, that the task belongs
 to the target and has not stopped or ended, and that a reason is given. It then does what Stop
 in the channel controls does: the task and its open subtasks become `paused` with the error

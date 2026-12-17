@@ -115,27 +115,23 @@ export class AgentInterruptTool {
     if (!turnId) {
       const runningTasks = this.#conversation.workingTaskSnapshots(agentId).length;
       const stoppableTaskIds = this.#channels.leadStoppableTaskIds(callerAgentId, agentId);
-      const [onlyTaskId] = stoppableTaskIds;
-      if (onlyTaskId && stoppableTaskIds.length === 1) {
-        const outcome = yield* this.#leadStop(params, callerAgentId, agentId, onlyTaskId, reason);
-        if (outcome.kind === "stopped") return openBotToolResult({ ...leadStopResult(outcome), cancelledMessages });
-        if (outcome.kind === "refused") return refuse(outcome.reason);
-      }
+      const leadTasks = stoppableTaskIds.length > 0 ? { stoppableTaskIds } : {};
       if (this.#conversation.workingChannelSnapshots(agentId).length > 0) {
         return openBotToolResult({
           interruptedTurnId: null,
           cancelledMessages,
           ...(runningTasks > 0 ? { runningTasks } : {}),
           runningChannelTask: true,
-          ...(stoppableTaskIds.length > 1 ? { stoppableTaskIds } : {}),
+          ...leadTasks,
           note: "This agent still works on a channel task. This tool cannot stop it. Use the task controls in the channel. If you lead that channel, call this tool again with the taskId of the task and a reason.",
         });
       }
-      if (runningTasks === 0) return openBotToolResult({ interruptedTurnId: null, cancelledMessages });
+      if (runningTasks === 0) return openBotToolResult({ interruptedTurnId: null, cancelledMessages, ...leadTasks });
       return openBotToolResult({
         interruptedTurnId: null,
         cancelledMessages,
         runningTasks,
+        ...leadTasks,
         note: "This agent still runs tasks. This tool cannot stop them. The user can stop a task with Stop in its tab in the agent's chat header.",
       });
     }

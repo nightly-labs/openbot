@@ -324,7 +324,22 @@ try {
   const testRun = await heldTask(side, `Test the build. ${HOLD_MARK}`, tester.id, "running");
   const testAgain = await heldTask(team, `Test the build again. ${HOLD_MARK}`, tester.id, "queued");
 
-  const noReason = await interrupt("lead stop without a reason", lead.id, { agentId: writer.id });
+  const noTaskId = await interrupt("lead call without taskId", lead.id, {
+    agentId: writer.id,
+    reason: "Duplicate of an earlier request.",
+  });
+  pass(
+    "Without taskId, a lead stops no channel task and gets the taskIds that it can stop",
+    noTaskId.success &&
+      noTaskId.text.includes('"runningChannelTask":true') &&
+      noTaskId.text.includes(`"stoppableTaskIds":["${notesWrite.id}"]`) &&
+      taskState(team, notesWrite.id) === "running",
+    noTaskId.text,
+  );
+  const noReason = await interrupt("lead stop without a reason", lead.id, {
+    agentId: writer.id,
+    taskId: notesWrite.id,
+  });
   pass(
     "A lead stop needs a reason, and the task keeps running",
     !noReason.success && noReason.text.includes("Give a short reason") && taskState(team, notesWrite.id) === "running",
@@ -350,6 +365,7 @@ try {
     "Without taskId, the lead of another channel gets the earlier answer, and the task keeps running",
     unchanged.success &&
       unchanged.text.includes('"runningChannelTask":true') &&
+      !unchanged.text.includes("stoppableTaskIds") &&
       unchanged.text.includes("Use the task controls in the channel.") &&
       taskState(team, notesWrite.id) === "running",
     unchanged.text,
@@ -382,6 +398,7 @@ try {
 
   const running = await interrupt("lead stops a running task", lead.id, {
     agentId: writer.id,
+    taskId: notesWrite.id,
     reason: "Duplicate of an earlier request.",
   });
   pass(
