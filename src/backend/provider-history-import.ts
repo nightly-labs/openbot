@@ -79,6 +79,7 @@ export interface ProviderHistoryImportInput {
   requestAnswered?(deliveryId: string): boolean;
   requestReplied?(deliveryId: string): boolean;
   followsUpOwnAnswer?(delivery: DeliveryContext["delivery"]): boolean;
+  ownTaskReport?(context: DeliveryContext): boolean;
 }
 
 export interface ProviderHistoryImportResult {
@@ -366,6 +367,8 @@ function routineTurnAnswers(
     let failureReported = false;
     let imageGenerated = false;
     let needsNoUpdate = false;
+    let ownReports = 0;
+    let prompts = 0;
     let afterIndex = -1;
     while (true) {
       const page = yield* providerSync(() =>
@@ -373,7 +376,11 @@ function routineTurnAnswers(
       );
       for (const { item } of page) {
         if (routine !== false && item.type === "userMessage" && typeof item.clientId === "string") {
-          const delivery = input.findDelivery(item.clientId)?.delivery;
+          const context = input.findDelivery(item.clientId);
+          const delivery = context?.delivery;
+          const ownReport = context !== null && input.ownTaskReport?.(context) === true;
+          prompts += 1;
+          if (ownReport) ownReports += 1;
           const continuesQuietRun =
             delivery !== undefined &&
             input.quietTeammateThread === true &&
@@ -388,7 +395,8 @@ function routineTurnAnswers(
                 followsUpOwnAnswer,
               )) ||
               (delivery.sender.kind === "routine" && input.quietRoutineDelivery(delivery.id)) ||
-              continuesQuietRun);
+              continuesQuietRun ||
+              ownReport);
           requestsOnly &&= delivery !== undefined && teammateRequest(delivery);
           routineOnly &&= delivery?.sender.kind === "routine";
           replied &&= delivery !== undefined && input.requestReplied?.(delivery.id) === true;
@@ -410,7 +418,7 @@ function routineTurnAnswers(
       if (page.length < 50 || !last || last.itemIndex <= afterIndex) break;
       afterIndex = last.itemIndex;
     }
-    if (!routine || (needsNoUpdate && !noUpdateCalled)) return "none";
+    if (!routine || (needsNoUpdate && !noUpdateCalled) || (ownReports > 0 && ownReports < prompts)) return "none";
     if (!routineOnly && lookalikeFillers > 0) filler = true;
     if (!routineOnly && lookalikes > lookalikeFillers) reported = true;
     if (failureReported) return "answered";

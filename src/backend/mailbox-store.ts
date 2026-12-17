@@ -3001,6 +3001,17 @@ export class MailboxStore {
     return this.#messageById(messageId)?.requesterIds ?? [];
   }
 
+  isOwnTaskReport({ delivery, senderTaskId, channelId }: DeliveryContext, shown: boolean): boolean {
+    return (
+      senderTaskId !== undefined &&
+      channelId === undefined &&
+      delivery.sender.kind === "agent" &&
+      delivery.sender.agentId === delivery.recipientAgentId &&
+      this.heldRequestIdsOf(delivery.messageId).length === 0 &&
+      (shown || this.requesterIds(delivery.messageId).length === 0)
+    );
+  }
+
   hasReplyFrom(agentId: string, messageId: string): boolean {
     this.#keptAgentReplyKeys = extendKeptIndex(
       this.#keptAgentReplyKeys,

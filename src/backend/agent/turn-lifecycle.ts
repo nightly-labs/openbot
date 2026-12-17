@@ -371,6 +371,7 @@ export interface TurnHooks {
   taskOpen(taskId: string): boolean;
   taskBackgroundLost(taskId: string): void;
   taskReporting(taskId: string): boolean;
+  taskReportShown(taskId: string, messageId: string): boolean;
   taskFailed(taskId: string, message: string): void;
   conversationTurnEnded(
     agentId: string,
@@ -1634,16 +1635,12 @@ export class TurnLifecycle {
   #ownTaskReports(deliveries: readonly DeliveryContext[]): boolean {
     return (
       deliveries.length > 0 &&
-      deliveries.every(
-        ({ delivery, senderTaskId, channelId }) =>
-          senderTaskId !== undefined &&
-          channelId === undefined &&
-          delivery.sender.kind === "agent" &&
-          delivery.sender.agentId === delivery.recipientAgentId &&
-          this.#mailbox.heldRequestIdsOf(delivery.messageId).length === 0 &&
-          this.#mailbox.requesterIds(delivery.messageId).length === 0,
-      )
+      deliveries.every((context) => this.#mailbox.isOwnTaskReport(context, this.#taskReportShown(context)))
     );
+  }
+
+  #taskReportShown({ senderTaskId, delivery }: DeliveryContext): boolean {
+    return senderTaskId !== undefined && this.#hooks.taskReportShown(senderTaskId, delivery.messageId);
   }
 
   #silentTaskReportTurn(agentId: string, turnId: string): boolean {
@@ -2087,8 +2084,9 @@ export class TurnLifecycle {
     if (!marker && !mayBecomeRoutineNoUpdateLookalike(text)) return false;
     const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
     return (
-      (marker || routineRunTurn(deliveries)) &&
-      this.#quietRoutineTurn(agentId, threadId, deliveries, this.#noUpdateTurns.has(turnId))
+      (marker && this.#ownTaskReports(deliveries)) ||
+      ((marker || routineRunTurn(deliveries)) &&
+        this.#quietRoutineTurn(agentId, threadId, deliveries, this.#noUpdateTurns.has(turnId)))
     );
   }
 
@@ -3757,7 +3755,10 @@ export class TurnLifecycle {
           lateResult);
       const silentTaskReport =
         settles && running?.acted === false && writesNoAnswer(snapshot, turnId) && this.#ownTaskReports(deliveries);
-      if (silentTaskReport) dropEmptyAttempts(snapshot.messages, turnId);
+      if (silentTaskReport) {
+        dropEmptyAttempts(snapshot.messages, turnId);
+        dropNoUpdateAnswers(snapshot, turnId);
+      }
       const quiet =
         silentTaskReport ||
         (settles &&
