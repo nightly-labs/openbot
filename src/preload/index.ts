@@ -254,6 +254,7 @@ import {
   decodeMobileConnectedDevices,
   decodeMobileConnectLink,
   decodeMobileConnectTicket,
+  decodeNavigationSwipe,
   decodeNearDepositAddress,
   decodeNearWalletStatus,
   decodeNotificationOpenedEvent,
@@ -939,6 +940,7 @@ const openbotApi: OpenBotDesktopApi = {
     openEmailWindow: decodeVoid,
     openDashboardWindow: decodeVoid,
     quitShortcutHint: decodeQuitShortcutHint,
+    navigationSwipe: decodeNavigationSwipe,
   }),
   ...bridgeGroup(IPC_ENDPOINTS.providers, {
     connectProvider: decodeAgentStatusFromMain,

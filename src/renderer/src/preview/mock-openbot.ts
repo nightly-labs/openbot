@@ -1574,6 +1574,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     getChatWindows: async () => [],
     onChatWindows: () => () => undefined,
     onQuitShortcutHint: () => () => undefined,
+    onNavigationSwipe: () => () => undefined,
     browserDock: {
       publishPresentation: async () => undefined,
       getPresentation: async () => null,
