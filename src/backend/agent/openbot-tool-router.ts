@@ -330,7 +330,12 @@ import {
   locationFormSpec,
   ownerCardWaitingResult,
 } from "./prompts";
-import { ROUTINE_NO_UPDATE_MARKER, ROUTINE_NO_UPDATE_TOOL, ROUTINE_REPORT_FAILURE_TOOL } from "./routine-quiet-runs";
+import {
+  ROUTINE_NO_UPDATE_MARKER,
+  ROUTINE_NO_UPDATE_TOOL,
+  ROUTINE_REPORT_FAILURE_TOOL,
+  saysNothingFailed,
+} from "./routine-quiet-runs";
 import type { RoutineScheduler } from "./routine-scheduler";
 import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "./routine-tools";
 import {
@@ -3056,6 +3061,10 @@ export class OpenBotToolRouter {
         return openBotToolFailure(
           "In a channel routine run, only the owner of the request can end the run as failed. Say in your result that the task could not be done, and why.",
         );
+      if (saysNothingFailed(reason) && this.#inWorkflowStep(senderAgentId, params.turnId))
+        return openBotToolFailure(
+          "This reason says that nothing failed, so OpenBot did not end the run as failed. Do not call this tool when the task was done. Give your answer as usual.",
+        );
       if (!this.#hooks.reportRoutineFailure(senderAgentId, params.turnId, reason, channelRun?.part === "owner"))
         return openBotToolFailure("Use this tool only in a routine run.");
       const results = this.#endRoutineRunTurn(params.turnId, "failed", params);
@@ -4143,6 +4152,14 @@ export class OpenBotToolRouter {
       !this.#channels.store.channelForThread(executionThreadId) &&
       this.#mailbox.openTeammateRequestIds(agentId, turnId).length === deliveries
     );
+  }
+
+  #inWorkflowStep(agentId: string, turnId: string): boolean {
+    return this.#mailbox
+      .findDeliveriesByTurn(agentId, turnId)
+      .some(
+        ({ delivery }) => delivery.sender.kind === "routine" && this.#routines.workflowRunSource(delivery.id) !== null,
+      );
   }
 
   #requestedOnlyByTeammates(agentId: string, turnId: string): boolean {
