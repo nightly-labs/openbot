@@ -17,6 +17,11 @@ export const messages = defineMessages("mobile.link", {
   "mobile.link.plugin.description": "View this plugin on the OpenBot website.",
   "mobile.link.plugin.openFailed": "Could not open the plugin page.",
   "mobile.link.plugin.view": "View plugin",
+  "mobile.link.email.title": "Open this email on a computer",
+  "mobile.link.email.description":
+    "The Email page is in OpenBot on your computer. You can also open the email in a browser.",
+  "mobile.link.email.browser": "Open in browser",
+  "mobile.link.email.openFailed": "Could not open the email in the browser.",
   "mobile.link.unavailable.title": "Link unavailable",
   "mobile.link.unavailable.description": "This link is invalid, is no longer available, or is not supported on mobile.",
   "mobile.link.unavailable.home": "Go to home",

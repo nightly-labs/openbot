@@ -24,6 +24,7 @@ export const messages = defineMessages("prompt", {
   "prompt.approval.agentWorkspace": "Agent workspace",
   "prompt.approval.allow": "Allow",
   "prompt.approval.alwaysAllow": "Always allow",
+  "prompt.approval.allowForRequest": "Allow for this request",
   "prompt.approval.deny": "Deny",
   "prompt.approval.cut":
     "This card shows only the start of the request, so it offers only Deny. If Allow does not show soon, update OpenBot on the server.",

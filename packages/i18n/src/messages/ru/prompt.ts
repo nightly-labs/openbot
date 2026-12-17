@@ -25,6 +25,7 @@ export const messages = {
   "prompt.approval.agentWorkspace": "Рабочее пространство этого агента",
   "prompt.approval.allow": "Разрешить",
   "prompt.approval.alwaysAllow": "Разрешать всегда",
+  "prompt.approval.allowForRequest": "Разрешить для запроса",
   "prompt.approval.deny": "Запретить",
   "prompt.approval.cut":
     "На этой карточке только начало запроса, поэтому его можно только отклонить. Если кнопка «Разрешить» скоро не появится, обновите OpenBot на сервере.",

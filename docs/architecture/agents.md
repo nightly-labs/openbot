@@ -204,8 +204,9 @@ not have it) is a file name with no folder part (`isRoutineCheckScriptName`). It
 line. `runRoutineCheckScript` (`src/backend/agent/routine-check-script.ts`) resolves it in the agent's
 `scripts` folder, follows symbolic links, and refuses a file outside that folder. It runs the file with
 `execFile` and no shell, in the workspace, with a 60 second limit, 64 KB of output, and a small
-environment: `PATH`, `HOME`, `LANG` and a few others, with `OPENBOT_AGENT_ID`, `OPENBOT_ROUTINE_ID` and
-`OPENBOT_ROUTINE_SCHEDULED_FOR`. A workspace-only agent's script runs in the same macOS sandbox as its
+environment: `PATH`, `HOME`, `LANG` and a few others, the standard Windows system, user and folder
+variables (`SystemRoot`, `SystemDrive`, `ProgramData`, `HOMEPATH` and others, which Windows tools such
+as `ssh.exe` need), with `OPENBOT_AGENT_ID`, `OPENBOT_ROUTINE_ID` and `OPENBOT_ROUTINE_SCHEDULED_FOR`. A workspace-only agent's script runs in the same macOS sandbox as its
 provider (`confineSpawnTarget`), so the script has the agent's access, not the host's. When the last
 non-empty output line is the JSON object `{"wakeAgent": false}`, `RoutineScheduler` marks the run
 `succeeded` with no delivery, no model turn and no chat message. Any other output, an exit code other
@@ -659,7 +660,7 @@ does not move the switch.
 
 Agents read, search, sort and send the mail of the Email page with `email_mailboxes`,
 `email_find`, `email_read`, `email_update`, `email_organize`, `email_templates` and `email_send`
-(`agent/email-tool.ts`). The `sendMode` argument of `email_mailboxes` sets the send mode. A send waits for a press on a confirm card, which every
+(`agent/email-tool.ts`). `email_read` gives the web link of each conversation that it reads. The `sendMode` argument of `email_mailboxes` sets the send mode. A send waits for a press on a confirm card, which every
 member may press. When the user lets the agent send without asking, the card sends by itself after
 a countdown. See [Agents](email.md#agents).
 
@@ -798,6 +799,14 @@ as the desktop does: "Parent / Name", a folder icon, and the unread count of a c
 folder hides the folders in it. With the capability, its folder menu has "New folder inside" and
 "Move to" (`nest`). An instance transfer creates each folder at the top level, because its
 file has no field for the parent.
+
+On the desktop app, ⌘1-9 (Ctrl+1-9 on Windows and Linux) opens the first nine agents in the
+order that the user arranged: pinned agents, then the folders (`sidebarAgentOrder`). The "Needs you"
+and "Unread" groups and the "recent" chat order do not change the numbers, so a number keeps its
+agent when the agent is read or starts to wait. Channels, agents in a closed folder and hidden agents
+get no number (`agentJumpOrder` in `src/renderer/src/features/sidebar/WorkspaceSidebar.tsx`).
+⌃⌘1-9 (Ctrl+Shift+1-9) switches the server; up to version 0.90.0 it used ⌘1-9. Ctrl+Alt is not
+used, because AltGr sends it and types characters on many keyboard layouts.
 
 ## Browser profile
 

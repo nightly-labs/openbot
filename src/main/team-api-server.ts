@@ -215,6 +215,7 @@ import {
   PROVIDER_HOST_SIGN_IN_CAPABILITY,
   PROVIDER_SIGN_IN_RELAY_V2_CAPABILITY,
   PROVIDER_SIGN_OUT_CAPABILITY,
+  PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY,
   PROVIDER_USAGE_RESET_CAPABILITY,
   PROVIDERS_ADMIN_CAPABILITY,
   PROVIDERS_RUNTIMES_V2_CAPABILITY,
@@ -295,6 +296,7 @@ import { CUSTOM_AGENTS_CAPABILITY } from "@openbot/contracts/team-protocol/custo
 import { CUSTOM_PROVIDER_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-edit-v1";
 import { CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-harness-choice-v1";
 import { CUSTOM_PROVIDER_HARNESS_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
+import { CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-model-settings-v1";
 import { CUSTOM_WIDGETS_CAPABILITY } from "@openbot/contracts/team-protocol/custom-widgets-v1";
 import { DASHBOARD_PAGES_CAPABILITY } from "@openbot/contracts/team-protocol/dashboard-pages-v1";
 import { DASHBOARD_CAPABILITY, DASHBOARD_NUMBER_FORMS_CAPABILITY } from "@openbot/contracts/team-protocol/dashboard-v1";
@@ -304,6 +306,7 @@ import {
   EMAIL_CAPABILITY,
   EMAIL_DOMAIN_RULES_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
+  EMAIL_LINKS_CAPABILITY,
   EMAIL_MULTI_ACCOUNT_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
   EMAIL_SIGNATURE_CARDS_CAPABILITY,
@@ -396,6 +399,10 @@ import {
   type RemoteChatContentEvent,
 } from "@openbot/contracts/team-protocol/remote-chat-content-v1";
 import { ROUTINE_CALENDAR_ROUTES } from "@openbot/contracts/team-protocol/routine-calendar-v1";
+import {
+  ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY,
+  ROUTINE_CALENDAR_WORKFLOWS_ROUTES,
+} from "@openbot/contracts/team-protocol/routine-calendar-workflows-v1";
 import { ROUTINE_QUIET_ANSWERS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-quiet-answers-v1";
 import { ROUTINE_RESULTS_WHATSAPP_CAPABILITY } from "@openbot/contracts/team-protocol/routine-results-whatsapp-v1";
 import { ROUTINE_RUN_COMMAND_CAPABILITY } from "@openbot/contracts/team-protocol/routine-run-command-v1";
@@ -500,6 +507,7 @@ import {
   type WorkflowSpotInput,
   workflowSpotControl,
 } from "@openbot/contracts/team-protocol/workflow-presence-v1";
+import { WORKFLOWS_CONCURRENCY_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-concurrency-v1";
 import { WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/workspace-only-process-limit-v1";
 import { isFixedSourceText, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
@@ -706,7 +714,7 @@ import { routeProviders } from "./team-api/route-providers";
 import { routePushNotifications } from "./team-api/route-push-notifications";
 import { routeRemoteChatContent } from "./team-api/route-remote-chat-content";
 import { routeRemoteScreen } from "./team-api/route-remote-screen";
-import { routeRoutineCalendar } from "./team-api/route-routine-calendar";
+import { routeRoutineCalendar, routeRoutineCalendarWorkflows } from "./team-api/route-routine-calendar";
 import { routeRoutineCheckScripts } from "./team-api/route-routine-check-scripts";
 import { routeRoutineFlows } from "./team-api/route-routine-flows";
 import { routeRoutinePauseReasons } from "./team-api/route-routine-pause-reasons";
@@ -1693,7 +1701,9 @@ export class TeamApiServer {
       const context = this.#requestContext(request, response, url, token, authenticated);
       if (
         ((method === "GET" && url.pathname === TEAM_API_ROUTES.agents.all) ||
-          (method === "POST" && url.pathname === ROUTINE_CALENDAR_ROUTES.calendar)) &&
+          (method === "POST" &&
+            (url.pathname === ROUTINE_CALENDAR_ROUTES.calendar ||
+              url.pathname === ROUTINE_CALENDAR_WORKFLOWS_ROUTES.workflows))) &&
         this.#options.agentsReady
       ) {
         await runCauseEffect(this.#options.agentsReady());
@@ -1837,6 +1847,11 @@ export class TeamApiServer {
       if ((await routeRoutinesOnce(context, this.#options.agents, this.#options.channels, hidden)) === "handled")
         return;
       if ((await routeRoutineCalendar(context, this.#options.agents, this.#options.channels, hidden)) === "handled")
+        return;
+      if (
+        (await routeRoutineCalendarWorkflows(context, this.#options.workflows, this.#options.agents, hidden)) ===
+        "handled"
+      )
         return;
       if ((await routeAgentSessionSettings(context, this.#options.admin, hidden)) === "handled") return;
       if ((await routeAgentFolders(context, this.#options.admin, hidden)) === "handled") return;
@@ -3996,6 +4011,8 @@ export class TeamApiServer {
         if (capability === PROVIDER_ACCOUNT_CODE_CAPABILITY) return this.#options.providerAccounts !== undefined;
         if (capability === PROVIDER_USAGE_RESET_CAPABILITY) return this.#options.providerUsageResets !== undefined;
         if (capability === PROVIDER_SIGN_OUT_CAPABILITY) return this.#options.providerSignOut !== undefined;
+        if (capability === PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY)
+          return this.#options.providerSignOut !== undefined;
         if (capability === STORAGE_CAPABILITY) return this.#options.storage !== undefined;
         if (capability === STORAGE_DISK_CAPABILITY) return this.#options.storage !== undefined;
         if (capability === STORAGE_USER_FILES_CAPABILITY) return this.#options.storage !== undefined;
@@ -4088,7 +4105,8 @@ export class TeamApiServer {
           capability === PROVIDER_USE_CAPABILITY ||
           capability === CUSTOM_PROVIDER_HARNESS_CAPABILITY ||
           capability === CUSTOM_PROVIDER_EDIT_CAPABILITY ||
-          capability === CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY
+          capability === CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY ||
+          capability === CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY
         )
           return this.#options.admin?.providers !== undefined;
         if (
@@ -4176,6 +4194,7 @@ export class TeamApiServer {
         if (capability === ROUTINE_FLOWS_CAPABILITY) return this.#options.routineFlows !== undefined;
         if (capability === ROUTINE_FLOW_STOP_CAPABILITY) return this.#options.routineFlows !== undefined;
         if (capability === WORKFLOWS_CAPABILITY) return this.#options.workflows !== undefined;
+        if (capability === ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY) return this.#options.workflows !== undefined;
         if (capability === WORKFLOW_PRESENCE_CAPABILITY) return this.#options.workflows !== undefined;
         if (capability === WORKFLOW_FOLDERS_CAPABILITY)
           return this.#options.workflows !== undefined && this.#options.workflowFolders !== undefined;
@@ -4191,7 +4210,8 @@ export class TeamApiServer {
           capability === EMAIL_FILES_CAPABILITY ||
           capability === EMAIL_TEMPLATES_CAPABILITY ||
           capability === EMAIL_SIGNATURE_CARDS_CAPABILITY ||
-          capability === EMAIL_DOMAIN_RULES_CAPABILITY
+          capability === EMAIL_DOMAIN_RULES_CAPABILITY ||
+          capability === EMAIL_LINKS_CAPABILITY
         )
           return this.#options.email !== undefined;
         if (capability === WORKFLOWS_GITHUB_CAPABILITY) return this.#options.workflows?.github !== undefined;
@@ -4205,6 +4225,7 @@ export class TeamApiServer {
         if (capability === WORKFLOWS_MEDIA_SERVICE_ACCOUNT_CAPABILITY) return this.#options.workflows !== undefined;
         if (capability === WORKFLOWS_STEP_SETTINGS_CAPABILITY) return this.#options.workflows !== undefined;
         if (capability === WORKFLOWS_PAUSE_CAPABILITY) return this.#options.workflows !== undefined;
+        if (capability === WORKFLOWS_CONCURRENCY_CAPABILITY) return this.#options.workflows !== undefined;
         if (capability === WORKFLOW_BUILDER_CAPABILITY)
           return this.#options.workflows !== undefined && this.#options.workflowBuilder !== undefined;
         if (capability === WORKFLOWS_PORTABLE_CAPABILITY) return this.#options.workflows?.files !== undefined;

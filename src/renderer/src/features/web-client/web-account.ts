@@ -153,7 +153,8 @@ function decodeSession(value: unknown): AccountSession {
     !isBoolean(value.current) ||
     !isNumber(value.connectedAt) ||
     !isNumber(value.lastActiveAt) ||
-    (value.hostedServer !== undefined && !isBoolean(value.hostedServer))
+    (value.hostedServer !== undefined && !isBoolean(value.hostedServer)) ||
+    (value.revocable !== undefined && !isBoolean(value.revocable))
   )
     throw new Error(errorMessage(null));
   return {
@@ -164,5 +165,6 @@ function decodeSession(value: unknown): AccountSession {
     connectedAt: value.connectedAt,
     lastActiveAt: value.lastActiveAt,
     ...(value.hostedServer === undefined ? {} : { hostedServer: value.hostedServer }),
+    ...(value.revocable === undefined ? {} : { revocable: value.revocable }),
   };
 }

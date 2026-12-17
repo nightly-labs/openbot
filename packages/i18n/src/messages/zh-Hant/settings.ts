@@ -384,6 +384,13 @@ export const messages = {
     "開啟：使用情況和可靠性後設資料連同你的帳號 ID 和電子郵件傳送到 OpenBot 自託管的分析服務，包括你和你的助手訪問的網站、工具使用情況和每日設定摘要。關閉：僅隨一個隨機安裝 ID 傳送基本使用情況，例如輪次和 token 數量。絕不傳送聊天、檔案和提示詞。",
   "settings.analytics.webDescription":
     "開啟：使用情況和可靠性後設資料會連同你的帳號 ID 和電子郵件傳送到 OpenBot 自託管的分析服務。關閉：相同的後設資料只會連同隨機的安裝 ID 傳送。聊天、檔案和提示詞絕不會被發送。此設定適用於目前瀏覽器。",
+  "settings.telemetryOff.title": "關閉所有遙測",
+  "settings.telemetryOff.description":
+    "此應用和這台電腦上的伺服器不會發送使用資料或錯誤報告。OpenBot 會刪除隨機安裝 ID。",
+  "settings.telemetryOff.confirmTitle": "關閉所有遙測？",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot 將停止從此應用和這台電腦上的伺服器傳送使用資料和錯誤報告。出現問題時我們無法看到，因此修復會更慢。",
+  "settings.telemetryOff.confirm": "關閉",
   "settings.tab.general.title": "常規",
   "settings.tab.general.description": "選擇聊天的工作方式以及 OpenBot 共享的內容。",
   "settings.tab.agents.title": "智慧體",
@@ -624,6 +631,7 @@ export const messages = {
   "settings.profile.sessions.kind.mobile": "手機版",
   "settings.profile.sessions.kind.hostedServer": "雲託管伺服器",
   "settings.profile.sessions.hostedServerNote": "斷開連線會讓伺服器登出。重新啟動伺服器可讓它重新登入。",
+  "settings.profile.sessions.hostedServerPoolNote": "此伺服器會保持登入。要刪除它，請開啟帳單與付款。",
   "settings.profile.sessions.details": "{kind} · 登入於 {signedIn} · 最近活躍 {lastActive}",
   "settings.profile.sessions.disconnectLabel": "斷開 {name} 自 {signedIn} 的會話",
   "settings.profile.sessions.loadFailed": "無法載入帳號會話。請重試。",
@@ -854,6 +862,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "顯示鍵盤快速鍵",
   "settings.shortcuts.command.openSettings": "開啟設定",
   "settings.shortcuts.command.stopAllAgents": "停止所有助手",
+  "settings.shortcuts.command.switchAgent": "切換智慧體",
   "settings.shortcuts.command.switchServer": "切換伺服器",
   "settings.shortcuts.command.zoom": "縮放",
   "settings.shortcuts.refused.invalid": "請新增修飾鍵",
@@ -905,8 +914,11 @@ export const messages = {
   "settings.voice.model.qwen.description": "速度較慢，支援 30 種語言，也支援中英混說。可自動識別語言。",
   "settings.voice.model.senseVoice.description": "速度快，支援中文、粵語、日語、韓語和英語。",
   "settings.voice.model.zipformerThai.description": "速度快，僅支援泰語。下載檔案小。",
+  "settings.voice.model.lomasubOpen.description": "錯誤比 Zipformer Thai 更少，僅支援泰語。速度較慢。",
   "settings.voice.language.findsItself": "此模型會自動識別語言。若需指定語言，請使用 Whisper、Cohere 或 ElevenLabs。",
   "settings.voice.language.thaiOnly": "Zipformer Thai 只能識別泰語。要指定語言，請使用 Whisper、Cohere 或 ElevenLabs。",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open 只能識別泰語。要指定語言，請使用 Whisper、Cohere 或 ElevenLabs。",
   "settings.voice.languages.title": "首選語言",
   "settings.voice.languages.description": "最擅長這些語言的模型會作為推薦，顯示在最前面。",
   "settings.voice.languages.edit": "編輯首選語言",

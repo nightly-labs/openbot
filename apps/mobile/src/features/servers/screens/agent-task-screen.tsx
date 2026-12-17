@@ -21,7 +21,7 @@ import {
   BrowserTakeoverCard,
   QuestionSecretComposer,
 } from "@/features/chat/components/browser-secret-card";
-import type { ApprovalDecision } from "@/features/chat/components/chat-approval-card";
+import type { ApprovalDecision, ApprovalScope } from "@/features/chat/components/chat-approval-card";
 import { ChatAttachmentPanel } from "@/features/chat/components/chat-attachment-panel";
 import { ChatComposer } from "@/features/chat/components/chat-composer";
 import { ChatEndPullRing, useChatEndPull } from "@/features/chat/components/chat-end-pull";
@@ -215,8 +215,10 @@ function AgentTaskChat({
   const agents = useMobileWorkspaceSelector((workspace) => workspace.agents);
   const tasksAllowed = useMobileWorkspaceSelector((workspace) => workspace.canUseTasks(serverId));
   const filesAllowed = useMobileWorkspaceSelector((workspace) => workspace.canAttachThreadFiles(serverId));
+  const repliesAllowed = useMobileWorkspaceSelector((workspace) => workspace.canReplyInThreads(serverId));
   const browserViewAvailable = useMobileWorkspaceSelector((workspace) => workspace.browserViewSupport(serverId).view);
   const wholeApprovals = useMobileWorkspaceSelector((workspace) => workspace.readsWholeApprovals(serverId));
+  const approvalsForRequest = useMobileWorkspaceSelector((workspace) => workspace.allowsApprovalForRequest(serverId));
   const readWorkspace = useMobileWorkspaceReader();
   const {
     uploadAttachment,
@@ -459,6 +461,13 @@ function AgentTaskChat({
   const [draft, setDraft] = useState("");
   const [sendError, setSendError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [replyTarget, setReplyTarget] = useState<ChatBubbleMessage | null>(null);
+  const [replyFocusVersion, setReplyFocusVersion] = useState(0);
+  const replyToMessage = useCallback((message: ChatBubbleMessage) => {
+    setReplyTarget(message);
+    setReplyFocusVersion((version) => version + 1);
+  }, []);
+  const cancelReply = useCallback(() => setReplyTarget(null), []);
   const [selectingMessageId, setSelectingMessageId] = useState<string | null>(null);
   const selectText = useCallback((message: ChatBubbleMessage) => {
     Keyboard.dismiss();
@@ -515,6 +524,7 @@ function AgentTaskChat({
     [removeMessage, forgetOlderMessage, queryClient, queryScope, serverId, taskId],
   );
   const deleteMessage = removeMessage && !isDraft && !closed ? deleteTaskMessage : undefined;
+  const replyMessage = repliesAllowed && !isDraft && !closed ? replyToMessage : undefined;
   const dictation = useComposerDictation({
     enabled: isFocused && canSend,
     focused: isFocused,
@@ -613,10 +623,29 @@ function AgentTaskChat({
     if (startsTurn && ready) motion.beginSend();
     else motion.scrollToLatest();
     setSending(true);
-    const message = taskMessageId([serverId, agentId, taskId, text, files.map((file) => file.id)]);
+    const submittedReply = replyMessage ? replyTarget : null;
+    setReplyTarget(null);
+    const message = taskMessageId([
+      serverId,
+      agentId,
+      taskId,
+      text,
+      files.map((file) => file.id),
+      submittedReply?.id ?? null,
+    ]);
     try {
       await withFiles((attachmentDraftIds) =>
-        sendAgentTaskMessage({ agentId, taskId, text, attachmentDraftIds, clientMessageId: message.id }, serverId),
+        sendAgentTaskMessage(
+          {
+            agentId,
+            taskId,
+            text,
+            attachmentDraftIds,
+            clientMessageId: message.id,
+            ...(submittedReply ? { replyToMessageId: submittedReply.id } : {}),
+          },
+          serverId,
+        ),
       );
       attachments.clear();
       if (startsTurn) setAwaitingTurn(true);
@@ -626,6 +655,7 @@ function AgentTaskChat({
       motion.cancelSend();
       void haptics.notification("error");
       setDraft((current) => (current.trim() ? current : value));
+      if (submittedReply) setReplyTarget((current) => current ?? submittedReply);
       setSendError(errorMessage(error, t("mobile.server.threads.error.send")));
       return false;
     } finally {
@@ -634,8 +664,8 @@ function AgentTaskChat({
   }
 
   const respondToListApproval = useCallback(
-    (approval: PendingApproval, decision: ApprovalDecision) =>
-      respondToApproval(serverId, { requestId: approval.requestId, decision }),
+    (approval: PendingApproval, decision: ApprovalDecision, scope?: ApprovalScope) =>
+      respondToApproval(serverId, { requestId: approval.requestId, decision, ...(scope ? { scope } : {}) }),
     [respondToApproval, serverId],
   );
   const loadWholeListApproval = useCallback(
@@ -794,6 +824,7 @@ function AgentTaskChat({
           serverName={server?.name ?? ""}
           onRespondApproval={respondToListApproval}
           readsWholeApprovals={wholeApprovals}
+          allowsApprovalForRequest={approvalsForRequest}
           onLoadWholeApproval={loadWholeListApproval}
           foreground={foreground}
           messages={listMessages}
@@ -806,6 +837,7 @@ function AgentTaskChat({
           olderLoading={older.olderLoading}
           olderError={older.olderError}
           onLoadOlder={older.loadOlder}
+          onReply={replyMessage}
           onBranch={branchMessage}
           onDeleteMessage={deleteMessage}
           deletesAnyMessage={messageDelete.deletesAny}
@@ -920,9 +952,9 @@ function AgentTaskChat({
           ) : (
             <ChatComposer
               sendRetryVersion={0}
-              replyTarget={null}
-              replyFocusVersion={0}
-              onCancelReply={() => {}}
+              replyTarget={replyMessage ? replyTarget : null}
+              replyFocusVersion={replyFocusVersion}
+              onCancelReply={cancelReply}
               mentionAgents={serverAgents.filter((item) => item.id !== agentId)}
               mentionReferences={mentionReferences}
               mentionSkills={mentionSkills}

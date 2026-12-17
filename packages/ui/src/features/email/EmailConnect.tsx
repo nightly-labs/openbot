@@ -51,7 +51,11 @@ function serverOf(draft: ServerDraft): EmailServer | null {
   return { host, port, security: draft.security };
 }
 
-function SecuritySelect(props: { value: EmailSecurity; onChange: (value: EmailSecurity) => void }) {
+function SecuritySelect(props: {
+  value: EmailSecurity;
+  onChange: (value: EmailSecurity) => void;
+  mount: HTMLElement | undefined;
+}) {
   const { t } = useText();
   const labelId = `email-security-${createUniqueId()}`;
   const text = (value: EmailSecurity) => (value === "tls" ? t("email.connect.tls") : t("email.connect.starttls"));
@@ -69,7 +73,7 @@ function SecuritySelect(props: { value: EmailSecurity; onChange: (value: EmailSe
         <SelectTrigger size="sm" class="email-connect-select" aria-labelledby={labelId}>
           <SelectValue<EmailSecurity>>{() => text(props.value)}</SelectValue>
         </SelectTrigger>
-        <SelectContent />
+        <SelectContent mount={props.mount} />
       </Select>
     </div>
   );
@@ -80,6 +84,7 @@ function ServerFields(props: {
   value: ServerDraft;
   disabled: boolean;
   onChange: (change: Partial<ServerDraft>) => void;
+  mount: HTMLElement | undefined;
 }) {
   const { t } = useText();
   return (
@@ -106,7 +111,11 @@ function ServerFields(props: {
           onValueChange={(port) => props.onChange({ port })}
         />
       </label>
-      <SecuritySelect value={props.value.security} onChange={(security) => props.onChange({ security })} />
+      <SecuritySelect
+        value={props.value.security}
+        onChange={(security) => props.onChange({ security })}
+        mount={props.mount}
+      />
     </>
   );
 }
@@ -116,6 +125,7 @@ export function ConnectAccount(props: {
   title: string;
   onDone?: () => void;
   onCancel?: () => void;
+  menuMount?: HTMLElement | undefined;
 }) {
   const { t } = useText();
   const errorId = `email-connect-error-${createUniqueId()}`;
@@ -301,6 +311,7 @@ export function ConnectAccount(props: {
                 label={t("email.connect.imapHost")}
                 value={draft.imap}
                 disabled={checking()}
+                mount={props.menuMount}
                 onChange={(change) =>
                   setDraft((current) => {
                     Object.assign(current.imap, change);
@@ -311,6 +322,7 @@ export function ConnectAccount(props: {
                 label={t("email.connect.smtpHost")}
                 value={draft.smtp}
                 disabled={checking()}
+                mount={props.menuMount}
                 onChange={(change) =>
                   setDraft((current) => {
                     Object.assign(current.smtp, change);

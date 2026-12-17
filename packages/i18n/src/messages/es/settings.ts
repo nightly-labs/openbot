@@ -411,6 +411,13 @@ export const messages = {
     "Activado: los metadatos de uso y fiabilidad se envían al sistema de análisis alojado por OpenBot con tu ID de cuenta y correo electrónico, junto con los sitios web que visitáis tú y tus agentes, el uso de herramientas y un resumen diario de tu configuración. Desactivado: solo se envía el uso básico, como turnos y recuentos de tokens, con un ID de instalación aleatorio. Nunca se envían chats, archivos ni prompts.",
   "settings.analytics.webDescription":
     "Activado: los metadatos de uso y fiabilidad se envían al sistema de análisis alojado por OpenBot con tu ID de cuenta y correo electrónico. Desactivado: los mismos metadatos se envían solo con un ID de instalación aleatorio. Nunca se envían chats, archivos ni prompts. Este ajuste se aplica a este navegador.",
+  "settings.telemetryOff.title": "Desactivar toda la telemetría",
+  "settings.telemetryOff.description":
+    "Esta app y el servidor de este ordenador no envían datos de uso ni informes de errores. OpenBot elimina el ID de instalación aleatorio.",
+  "settings.telemetryOff.confirmTitle": "¿Desactivar toda la telemetría?",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot deja de enviar datos de uso e informes de errores desde esta app y desde el servidor de este ordenador. Si algo falla, no lo veremos y tardaremos más en arreglarlo.",
+  "settings.telemetryOff.confirm": "Desactivar",
   "settings.tab.general.title": "General",
   "settings.tab.general.description": "Elige cómo funcionan los chats y qué comparte OpenBot.",
   "settings.tab.agents.title": "Agentes",
@@ -672,6 +679,8 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "Servidor alojado",
   "settings.profile.sessions.hostedServerNote":
     "Desconectar cierra la sesión del servidor. Reinicia el servidor para volver a iniciar sesión.",
+  "settings.profile.sessions.hostedServerPoolNote":
+    "Este servidor sigue con la sesión iniciada. Para eliminarlo, abre Facturación.",
   "settings.profile.sessions.details": "{kind} · Sesión iniciada {signedIn} · Última actividad {lastActive}",
   "settings.profile.sessions.disconnectLabel": "Desconectar la sesión de {name} del {signedIn}",
   "settings.profile.sessions.loadFailed": "No se pudieron cargar las sesiones de la cuenta. Vuelve a intentarlo.",
@@ -921,6 +930,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "Mostrar atajos de teclado",
   "settings.shortcuts.command.openSettings": "Abrir ajustes",
   "settings.shortcuts.command.stopAllAgents": "Detener todos los agentes",
+  "settings.shortcuts.command.switchAgent": "Cambiar de agente",
   "settings.shortcuts.command.switchServer": "Cambiar de servidor",
   "settings.shortcuts.command.zoom": "Zoom",
   "settings.shortcuts.refused.invalid": "Añade una tecla modificadora",
@@ -974,10 +984,13 @@ export const messages = {
     "Más lento. 30 idiomas, también chino mezclado con inglés. Detecta el idioma hablado por sí mismo.",
   "settings.voice.model.senseVoice.description": "Rápido. Chino, cantonés, japonés, coreano e inglés.",
   "settings.voice.model.zipformerThai.description": "Rápido. Solo tailandés. Descarga pequeña.",
+  "settings.voice.model.lomasubOpen.description": "Menos errores que Zipformer Thai. Solo tailandés. Más lento.",
   "settings.voice.language.findsItself":
     "Este modelo detecta el idioma hablado por sí mismo. Para fijar un idioma, usa Whisper, Cohere o ElevenLabs.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai solo reconoce tailandés. Para fijar un idioma, usa Whisper, Cohere o ElevenLabs.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open solo reconoce tailandés. Para fijar un idioma, usa Whisper, Cohere o ElevenLabs.",
   "settings.voice.languages.title": "Idiomas preferidos",
   "settings.voice.languages.description":
     "Los modelos que conocen bien estos idiomas aparecen primero, como sugeridos.",

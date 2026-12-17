@@ -27,6 +27,8 @@ export const messages = {
   "error.auth.codeNotSent": "OpenBot kon de inlogcode niet versturen.",
   "error.auth.emailUndeliverable":
     "E-mail naar dit adres kwam niet aan. Controleer het adres of gebruik een ander e-mailadres.",
+  "error.auth.hostedServerSessionProtected":
+    "De sessie van deze server kan niet worden verbroken. Open Facturering om de server te verwijderen.",
   "error.auth.deliveryTimeout":
     "OpenBot kon de bezorging niet op tijd bevestigen. De code kan nog aankomen; controleer de bezorging voordat je opnieuw verstuurt.",
   "error.auth.deliveryInterrupted":

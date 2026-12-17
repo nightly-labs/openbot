@@ -63,6 +63,7 @@ export function serverSupportsCapability(
       capability === "email-sync-v1" ||
       capability === "email-drafts-v1" ||
       capability === "email-bcc-v1" ||
+      capability === "routine-calendar-workflows-v1" ||
       capability === "email-signature-cards-v1" ||
       capability === "mac-apps-limit-v1" ||
       capability === "ui-block-preview-edit-v1" ||
@@ -99,6 +100,7 @@ export function serverSupportsCapability(
       capability === "custom-provider-harness-v1" ||
       capability === "custom-provider-edit-v1" ||
       capability === "custom-provider-harness-choice-v1" ||
+      capability === "custom-provider-model-settings-v1" ||
       capability === "agent-session-settings-v1" ||
       capability === "acp-registry-v1" ||
       capability === "host-admin-v1" ||
@@ -153,6 +155,7 @@ export function serverSupportsCapability(
       capability === "agent-hidden-v1" ||
       capability === "agent-hidden-work" ||
       capability === "agent-tasks-v1" ||
+      capability === "approval-request-scope-v1" ||
       capability === "agent-threads-v1" ||
       capability === "agent-thread-reads-v1" ||
       capability === "agent-thread-branches-v1" ||

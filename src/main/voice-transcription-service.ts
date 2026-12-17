@@ -79,6 +79,7 @@ export const MODEL_ENGINES: Record<LocalVoiceModelId, VoiceTranscriptionEngine> 
   "qwen3-asr-0.6b": "qwen3-asr",
   "sense-voice-small": "sense-voice",
   "zipformer-thai": "zipformer-transducer",
+  "lomasub-open": "whisper",
 };
 const LANGUAGE_ENGINES: readonly VoiceTranscriptionEngine[] = ["whisper", "cohere-transcribe"];
 const LEADING_SILENCE_SAMPLES: Record<LocalVoiceModelId, number> = {
@@ -91,9 +92,14 @@ const LEADING_SILENCE_SAMPLES: Record<LocalVoiceModelId, number> = {
   "qwen3-asr-0.6b": 0,
   "sense-voice-small": 0,
   "zipformer-thai": 0,
+  "lomasub-open": 0,
 };
 
+const MODEL_LANGUAGES: Partial<Record<LocalVoiceModelId, string>> = { "lomasub-open": "th" };
+
 function hostLanguage(modelId: LocalVoiceModelId, language: VoiceSettings["language"]): string {
+  const fixed = MODEL_LANGUAGES[modelId];
+  if (fixed) return fixed;
   if (!LANGUAGE_ENGINES.includes(MODEL_ENGINES[modelId])) return "";
   const model = VOICE_MODELS.find((candidate) => candidate.id === modelId);
   const used = model ? modelLanguage(model, language) : language;
@@ -194,6 +200,7 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
       "qwen3-asr-0.6b": model("qwen3-asr-0.6b"),
       "sense-voice-small": model("sense-voice-small"),
       "zipformer-thai": model("zipformer-thai"),
+      "lomasub-open": model("lomasub-open"),
     };
   }
 
@@ -604,6 +611,7 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
     this.#host = host;
     host.onResponse((response) => {
       if (this.#host !== host) return;
+      if ("detail" in response) logger.warn("The voice host could not load the voice runtime.", response.detail);
       this.#settle(response.id, responseResult(response));
     });
     host.onExit(() => {
@@ -693,7 +701,7 @@ function errorCategory(error: unknown): "unknown" | "timeout" | VoiceTranscripti
 function userFacingError(error: unknown): Error {
   if (error instanceof Error && error.message === sourceText("error.voice.transcriptionTimedOut")) return error;
   if (error instanceof HostFailure && error.category === "runtime-unavailable") {
-    return new Error(sourceText("error.voice.prepareRequired"));
+    return new Error(sourceText("error.voice.runtimeLoadFailed"));
   }
   if (error instanceof HostFailure && error.category === "not-understood")
     return new Error(sourceText("error.voice.notUnderstood"));

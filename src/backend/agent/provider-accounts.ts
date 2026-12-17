@@ -100,6 +100,7 @@ export interface ProviderAccountsHost {
     key: string | null,
   ): Effect.Effect<void, ProviderAccountFailed>;
   defaultUsesApiKey(provider: AgentProviderId): boolean;
+  defaultSignedOut(provider: AgentProviderId): boolean;
   signInTemp(provider: AgentProviderId): ProviderTempOptions | undefined;
   signInVariables(provider: AgentProviderId): Readonly<Record<string, string>>;
   providerVariables?(provider: AgentProviderId): Readonly<Record<string, string>>;
@@ -199,10 +200,14 @@ export class ProviderAccounts {
 
   connected(provider: AgentProviderId, accountId: string): boolean | undefined {
     if (!this.#support(provider)) return undefined;
-    if (accountId === DEFAULT_PROVIDER_ACCOUNT_ID) return true;
+    if (accountId === DEFAULT_PROVIDER_ACCOUNT_ID) return !this.#host.defaultSignedOut(provider);
     const account = this.#store.get(provider, accountId);
     if (!account || (isKeyAccount(account) && this.#host.defaultUsesApiKey(provider))) return false;
     return this.#states.get(account.id)?.state === "connected";
+  }
+
+  hasAddedAccounts(provider: AgentProviderId): boolean {
+    return ProviderAccounts.support(provider) !== undefined && this.#store.list(provider).length > 0;
   }
 
   rows(
@@ -216,7 +221,7 @@ export class ProviderAccounts {
         id: DEFAULT_PROVIDER_ACCOUNT_ID,
         label: this.#store.defaultLabel(provider),
         email: defaultEmail,
-        state: "connected",
+        state: this.#host.defaultSignedOut(provider) ? "signed-out" : "connected",
         message: defaultMessage,
         ...(this.#host.defaultUsesApiKey(provider) ? { usesApiKey: true } : {}),
       },

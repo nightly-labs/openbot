@@ -255,6 +255,7 @@ import {
 } from "@openbot/contracts/team-protocol/agent-waits-v1";
 import { ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-account-code-sign-in-v1";
 import { ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-code-sign-in-v1";
+import { APPROVAL_REQUEST_SCOPE_CAPABILITY } from "@openbot/contracts/team-protocol/approval-request-scope-v1";
 import { ATTACHMENT_PREVIEW_CAPABILITY } from "@openbot/contracts/team-protocol/attachment-preview-v1";
 import {
   ATTACHMENT_RANGE_MAX_BYTES,
@@ -410,6 +411,12 @@ import {
   CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES,
 } from "@openbot/contracts/team-protocol/custom-provider-harness-choice-v1";
 import {
+  CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY,
+  CUSTOM_PROVIDER_MODEL_SETTINGS_CODECS,
+  CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES,
+  decodeCustomProviderModelSettingsSummaries,
+} from "@openbot/contracts/team-protocol/custom-provider-model-settings-v1";
+import {
   CUSTOM_PROVIDER_HARNESS_CAPABILITY,
   CUSTOM_PROVIDER_HARNESS_CODECS,
   CUSTOM_PROVIDER_HARNESS_ROUTES,
@@ -431,6 +438,8 @@ import {
   EMAIL_FILES_CAPABILITY,
   EMAIL_MULTI_ACCOUNT_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
+  EMAIL_LINK_ROUTES,
+  EMAIL_LINKS_CAPABILITY,
   EMAIL_ROUTES,
   EMAIL_SIGNATURE_CARD_ROUTES,
   EMAIL_SIGNATURE_CARDS_CAPABILITY,
@@ -650,6 +659,11 @@ import {
   PROVIDER_USAGE_RESET_CAPABILITY,
   PROVIDER_USAGE_RESET_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-usage-reset-v1";
+import {
+  PROVIDER_SIGN_OUT_CAPABILITY,
+  PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY,
+  PROVIDER_SIGN_OUT_ROUTES,
+} from "@openbot/contracts/team-protocol/provider-sign-out-v1";
 import {
   PROVIDER_USE_CAPABILITY,
   PROVIDER_USE_CODECS,
@@ -4359,6 +4373,14 @@ try {
               );
               return customEndpointResult();
             }),
+          peerModelSettingsUpdate: (input, kept) =>
+            Effect.sync(() => {
+              record("peerModelSettingsUpdateCustomProvider", input, [...kept.entries()]);
+              customEndpoints = customEndpoints.map((endpoint) =>
+                endpoint.id === input.id ? { ...endpoint, name: input.name, models: input.models } : endpoint,
+              );
+              return customEndpointResult();
+            }),
           remove: (id) =>
             Effect.sync(() => {
               customEndpoints = customEndpoints.filter((endpoint) => endpoint.id !== id);
@@ -4571,6 +4593,13 @@ try {
         Effect.sync(() => {
           record("resetProviderUsage", { provider, accountId });
           return "reset" as const;
+        }),
+    },
+    providerSignOut: {
+      signOutProvider: (provider) =>
+        Effect.sync(() => {
+          record("signOutProvider", provider);
+          return providerStatus();
         }),
     },
     sidebarPins: {
@@ -6617,6 +6646,58 @@ try {
         invalidAttachment.map(summary),
         summary(sendUnknownFile),
         summary(sendDuplicateFiles),
+      ],
+    );
+    const links = { capabilities: [EMAIL_CAPABILITY, EMAIL_LINKS_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const linkRequest = { accountId: "account-none", ref: { folderPath: "INBOX", uid: 7 } };
+    const locateRequest = { accountId: "account-none", messageId: "<order-42@acme.test>" };
+    const [memberLink, memberLocate, linkWithoutCapability, locateWithoutCapability] = await Promise.all([
+      call("POST", EMAIL_LINK_ROUTES.messageLink, { token: bobToken, json: linkRequest, ...links }),
+      call("POST", EMAIL_LINK_ROUTES.locate, { token: bobToken, json: locateRequest, ...links }),
+      call("POST", EMAIL_LINK_ROUTES.messageLink, { token: bobToken, json: linkRequest, ...email }),
+      call("POST", EMAIL_LINK_ROUTES.locate, { token: bobToken, json: locateRequest, ...email }),
+    ]);
+    const invalidLinks = await Promise.all([
+      call("POST", EMAIL_LINK_ROUTES.messageLink, {
+        token: bobToken,
+        json: { ...linkRequest, ref: { folderPath: "INBOX", uid: 0 } },
+        ...links,
+      }),
+      call("POST", EMAIL_LINK_ROUTES.messageLink, { token: bobToken, json: { ...linkRequest, extra: true }, ...links }),
+      call("POST", EMAIL_LINK_ROUTES.locate, {
+        token: bobToken,
+        json: { ...locateRequest, messageId: "order-42@acme.test" },
+        ...links,
+      }),
+      call("POST", EMAIL_LINK_ROUTES.locate, {
+        token: bobToken,
+        json: { ...locateRequest, messageId: "<order 42@acme.test>" },
+        ...links,
+      }),
+    ]);
+    const signedOutLinks = await Promise.all([
+      call("POST", EMAIL_LINK_ROUTES.messageLink, { json: linkRequest, ...links }),
+      call("POST", EMAIL_LINK_ROUTES.locate, { json: locateRequest, ...links }),
+      call("POST", EMAIL_LINK_ROUTES.locate, { token: "not-a-session-token", json: locateRequest, ...links }),
+    ]);
+    check(
+      "the email link routes refuse a request with no session or a session that is not valid",
+      signedOutLinks.every((reply) => reply.status === 401),
+      signedOutLinks.map(summary),
+    );
+    check(
+      "a member with email-links-v1 asks the host for an email link and for the thread of a link; an older client and a request that is not valid are refused",
+      memberLink.status === 404 &&
+        memberLocate.status === 404 &&
+        errorIs(linkWithoutCapability, 400, sourceText("error.email.serverTooOld")) &&
+        errorIs(locateWithoutCapability, 400, sourceText("error.email.serverTooOld")) &&
+        invalidLinks.every((reply) => reply.status === 400),
+      [
+        summary(memberLink),
+        summary(memberLocate),
+        summary(linkWithoutCapability),
+        summary(locateWithoutCapability),
+        invalidLinks.map(summary),
       ],
     );
     const drafts = { capabilities: [EMAIL_CAPABILITY, EMAIL_DRAFTS_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
@@ -16863,6 +16944,214 @@ try {
       summary(choiceDeleted),
     );
 
+    const settings = {
+      token: adaToken,
+      capabilities: [CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    };
+    const settingsDecoded = (route: string, reply: Reply) =>
+      CUSTOM_PROVIDER_MODEL_SETTINGS_CODECS.get(route)?.response(200, reply.body);
+    const settingsCompatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    check(
+      "the host advertises custom-provider-model-settings-v1 to a protocol 10 peer only",
+      list(field(settingsCompatibility.body, "capabilities")).includes(CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY) &&
+        !list(field(compatibility.body, "capabilities")).includes(CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY),
+      [summary(settingsCompatibility), summary(compatibility)],
+    );
+    const labSettings = { ...lab, models: [{ id: "qwen3-coder", name: "Qwen3 Coder", contextWindow: 131072 }] };
+    const fullModel = {
+      id: "gpt-oss",
+      name: "GPT-OSS",
+      contextWindow: 131072,
+      maxOutput: 8192,
+      reasoningEfforts: ["low", "high"],
+      inputs: ["image", "pdf"],
+    };
+    const settingsSaved = await call("POST", CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customSave, {
+      ...settings,
+      json: {
+        id: "studio",
+        name: "Studio Local",
+        baseUrl: "http://127.0.0.1:11434/v1",
+        apiKey: null,
+        models: [
+          fullModel,
+          { id: "tiny", name: "Tiny", contextWindow: null, maxOutput: null, reasoningEfforts: [], inputs: null },
+        ],
+        headers: [],
+        harness: "pi",
+      },
+    });
+    const studioSettings = {
+      id: "studio",
+      name: "Studio Local",
+      baseUrl: "http://127.0.0.1:11434/v1",
+      hasApiKey: false,
+      models: [fullModel, { id: "tiny", name: "Tiny", reasoningEfforts: [] }],
+      harness: "pi",
+      headerNames: [],
+    };
+    check(
+      "a save on the model settings route keeps the four model fields and drops the null ones",
+      settingsSaved.status === 200 &&
+        isDeepStrictEqual(callsOf("saveCustomProvider").at(-1), ["studio", "pi"]) &&
+        isDeepStrictEqual(settingsDecoded(CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customSave, settingsSaved), {
+          providers: [labSettings, studioSettings],
+          restart: "not-running",
+        }),
+      summary(settingsSaved),
+    );
+    const settingsListed = await call("POST", CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customList, {
+      ...settings,
+      json: {},
+    });
+    const choiceAfterSettings = await call("POST", CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES.customList, {
+      ...choice,
+      json: {},
+    });
+    const editAfterSettings = await call("POST", CUSTOM_PROVIDER_EDIT_ROUTES.customList, { ...edit, json: {} });
+    const studioReleased = {
+      ...studioSettings,
+      models: [
+        { id: "gpt-oss", name: "GPT-OSS" },
+        { id: "tiny", name: "Tiny" },
+      ],
+    };
+    check(
+      "the model settings list returns the four fields, and the released lists send the same bytes as before",
+      settingsListed.status === 200 &&
+        isDeepStrictEqual(settingsListed.body, [labSettings, studioSettings]) &&
+        isDeepStrictEqual(decodeCustomProviderModelSettingsSummaries(settingsListed.body), [
+          labSettings,
+          studioSettings,
+        ]) &&
+        isDeepStrictEqual(choiceAfterSettings.body, [lab, studioReleased]) &&
+        isDeepStrictEqual(editAfterSettings.body, [lab, studioReleased]),
+      [summary(settingsListed), summary(choiceAfterSettings), summary(editAfterSettings)],
+    );
+    const settingsUpdated = await call("POST", CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customUpdate, {
+      ...settings,
+      json: {
+        id: "studio",
+        name: "Studio",
+        baseUrl: "http://127.0.0.1:11434/v1",
+        models: [
+          { id: "gpt-oss", name: "GPT-OSS", contextWindow: 65536, reasoningEfforts: null },
+          { id: "tiny", name: "Tiny" },
+        ],
+      },
+    });
+    check(
+      "an update on the model settings route sends a value, clears a null and keeps an absent field",
+      settingsUpdated.status === 200 &&
+        isDeepStrictEqual(callsOf("peerModelSettingsUpdateCustomProvider"), [
+          [
+            {
+              id: "studio",
+              name: "Studio",
+              baseUrl: "http://127.0.0.1:11434/v1",
+              models: [
+                { id: "gpt-oss", name: "GPT-OSS", contextWindow: 65536 },
+                { id: "tiny", name: "Tiny" },
+              ],
+            },
+            [
+              ["gpt-oss", ["maxOutput", "inputs"]],
+              ["tiny", ["contextWindow", "maxOutput", "reasoningEfforts", "inputs"]],
+            ],
+          ],
+        ]),
+      [summary(settingsUpdated), callsOf("peerModelSettingsUpdateCustomProvider")],
+    );
+    const outputAboveWindow = await call("POST", CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customSave, {
+      ...settings,
+      json: {
+        id: "wide",
+        name: "Wide",
+        baseUrl: "http://127.0.0.1:11434/v1",
+        apiKey: null,
+        models: [{ id: "wide", name: "Wide", contextWindow: 8192, maxOutput: 8192 }],
+        headers: [],
+        harness: "opencode",
+      },
+    });
+    const keptWindowBelowOutput = await call("POST", CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customUpdate, {
+      ...settings,
+      json: {
+        id: "studio",
+        name: "Studio",
+        baseUrl: "http://127.0.0.1:11434/v1",
+        models: [
+          { id: "gpt-oss", name: "GPT-OSS", maxOutput: 70000 },
+          { id: "tiny", name: "Tiny" },
+        ],
+      },
+    });
+    check(
+      "the host refuses a max output that is not less than the sent or the kept context window",
+      errorIs(outputAboveWindow, 400, sourceText("error.provider.maxOutputAboveWindow")) &&
+        errorIs(keptWindowBelowOutput, 400, sourceText("error.provider.maxOutputAboveWindow")) &&
+        !callsOf("saveCustomProvider").some((saved) => isDeepStrictEqual(saved, ["wide", "opencode"])) &&
+        callsOf("peerModelSettingsUpdateCustomProvider").length === 1,
+      [summary(outputAboveWindow), summary(keptWindowBelowOutput)],
+    );
+    check(
+      "a client drops an unknown effort, an unknown input and a bad number from a newer host",
+      isDeepStrictEqual(
+        decodeCustomProviderModelSettingsSummaries([
+          {
+            ...studioSettings,
+            models: [
+              {
+                id: "gpt-oss",
+                name: "GPT-OSS",
+                contextWindow: -1,
+                maxOutput: 4096,
+                reasoningEfforts: ["ultra", "high"],
+                inputs: ["video"],
+              },
+            ],
+          },
+        ]),
+        [
+          {
+            ...studioSettings,
+            models: [{ id: "gpt-oss", name: "GPT-OSS", maxOutput: 4096, reasoningEfforts: ["high"] }],
+          },
+        ],
+      ),
+      "lenient decode",
+    );
+    const choiceOnly = await call("POST", CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customUpdate, {
+      ...choice,
+      json: { id: "studio", name: "Studio", baseUrl: "http://127.0.0.1:11434/v1", models: [] },
+    });
+    const settingsMember = await call("POST", CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customUpdate, {
+      ...settings,
+      token: bobToken,
+      json: { id: "studio", name: "Studio", baseUrl: "http://127.0.0.1:11434/v1", models: [] },
+    });
+    check(
+      "the model settings route with only custom-provider-harness-choice-v1 gets 400, and a member gets 403",
+      errorIs(choiceOnly, 400, sourceText("error.team.providersUnsupported")) &&
+        errorIs(settingsMember, 403, sourceText("error.team.adminRequired")) &&
+        callsOf("peerModelSettingsUpdateCustomProvider").length === 1,
+      [summary(choiceOnly), summary(settingsMember)],
+    );
+    const settingsDeleted = await call("POST", CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customDelete, {
+      ...settings,
+      json: { id: "studio" },
+    });
+    check(
+      "an admin removes the endpoint on the model settings route",
+      settingsDeleted.status === 200 &&
+        isDeepStrictEqual(settingsDecoded(CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customDelete, settingsDeleted), {
+          providers: [labSettings],
+          restart: "not-running",
+        }),
+      summary(settingsDeleted),
+    );
+
     const store = new CustomProviderStore({
       path: join(root, "custom-providers.json"),
       cipher: { ...fakeCipher, canPersist: () => true },
@@ -16953,6 +17242,67 @@ try {
         ]),
       [harnesses, store.list()],
     );
+    await Effect.runPromise(
+      changes.peerModelSettingsUpdate(
+        {
+          id: "spark",
+          name: "Spark Lab",
+          baseUrl: "http://spark.local:8080/v1",
+          models: [
+            { id: "qwen3-coder", name: "Qwen3", maxOutput: 4096, reasoningEfforts: ["high"] },
+            { id: "gpt-oss", name: "GPT-OSS", inputs: ["image"] },
+          ],
+        },
+        new Map([
+          ["qwen3-coder", ["contextWindow", "inputs"] as const],
+          ["gpt-oss", ["contextWindow", "maxOutput", "reasoningEfforts"] as const],
+        ]),
+      ),
+    );
+    check(
+      "a joined admin's model settings edit sets new values and keeps the absent fields",
+      isDeepStrictEqual(store.configs(), [
+        {
+          id: "spark",
+          name: "Spark Lab",
+          baseUrl: "http://spark.local:8080/v1",
+          apiKey: "sk-spark-host",
+          models: [
+            { id: "qwen3-coder", name: "Qwen3", contextWindow: 131072, maxOutput: 4096, reasoningEfforts: ["high"] },
+            { id: "gpt-oss", name: "GPT-OSS", inputs: ["image"] },
+          ],
+          headers: [{ name: "X-Tenant", value: "acme" }],
+          harness: "opencode",
+        },
+      ]),
+      store.list(),
+    );
+    await Effect.runPromise(
+      changes.peerModelSettingsUpdate(
+        {
+          id: "spark",
+          name: "Spark Lab",
+          baseUrl: "http://spark.local:8080/v1",
+          models: [{ id: "qwen3-coder", name: "Qwen3" }],
+        },
+        new Map([["qwen3-coder", []]]),
+      ),
+    );
+    check(
+      "a joined admin's model settings edit with null fields clears the saved values",
+      isDeepStrictEqual(store.configs(), [
+        {
+          id: "spark",
+          name: "Spark Lab",
+          baseUrl: "http://spark.local:8080/v1",
+          apiKey: "sk-spark-host",
+          models: [{ id: "qwen3-coder", name: "Qwen3" }],
+          headers: [{ name: "X-Tenant", value: "acme" }],
+          harness: "opencode",
+        },
+      ]),
+      store.list(),
+    );
   }
 
   {
@@ -17011,6 +17361,31 @@ try {
         isDeepStrictEqual(adminReset.body, { outcome: "reset" }) &&
         isDeepStrictEqual(callsOf("resetProviderUsage"), [[{ provider: "codex", accountId: "default" }]]),
       [summary(badAccount), summary(adminReset)],
+    );
+  }
+
+  {
+    const signOutCompatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const signOutOlder = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    const signOutCapabilities = [PROVIDER_SIGN_OUT_CAPABILITY, PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY];
+    const memberSignOut = await call("POST", PROVIDER_SIGN_OUT_ROUTES.signOut, {
+      token: bobToken,
+      json: { provider: "codex" },
+      capabilities: signOutCapabilities,
+    });
+    const adminSignOut = await call("POST", PROVIDER_SIGN_OUT_ROUTES.signOut, {
+      token: adaToken,
+      json: { provider: "codex" },
+      capabilities: signOutCapabilities,
+    });
+    check(
+      "the host advertises provider-sign-out-keeps-accounts-v1 to a protocol 10 peer only, and only an admin signs a provider out",
+      list(field(signOutCompatibility.body, "capabilities")).includes(PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY) &&
+        !list(field(signOutOlder.body, "capabilities")).includes(PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY) &&
+        errorIs(memberSignOut, 403, sourceText("error.team.adminRequired")) &&
+        adminSignOut.status === 200 &&
+        isDeepStrictEqual(callsOf("signOutProvider"), [["codex"]]),
+      [summary(memberSignOut), summary(adminSignOut)],
     );
   }
 
@@ -21665,6 +22040,51 @@ try {
         { owner: false, person: { id: adaId, canAdminister: true } },
       ]),
       { status: adminAnswer.status, call: callsOf("respondToApproval").at(-1) },
+    );
+    const scopeCompatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const scopeOlder = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    const scoped = { capabilities: [APPROVAL_REQUEST_SCOPE_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const forRequest = await call("POST", TEAM_API_ROUTES.respond.approval, {
+      token: adaToken,
+      ...scoped,
+      json: { requestId: 7, decision: "accept", scope: "request" },
+    });
+    const forRequestCall = callsOf("respondToApproval").at(-1);
+    const withoutCapability = await call("POST", TEAM_API_ROUTES.respond.approval, {
+      token: adaToken,
+      ...v9,
+      json: { requestId: 7, decision: "accept", scope: "request" },
+    });
+    const withoutCapabilityCall = callsOf("respondToApproval").at(-1);
+    const declinedForRequest = await call("POST", TEAM_API_ROUTES.respond.approval, {
+      token: adaToken,
+      ...scoped,
+      json: { requestId: 7, decision: "decline", scope: "request" },
+    });
+    const declinedForRequestCall = callsOf("respondToApproval").at(-1);
+    const answersBefore = callsOf("respondToApproval").length;
+    const badScope = await call("POST", TEAM_API_ROUTES.respond.approval, {
+      token: adaToken,
+      ...scoped,
+      json: { requestId: 7, decision: "accept", scope: "forever" },
+    });
+    check(
+      "the host advertises approval-request-scope-v1 to a protocol 10 peer only, passes an accept for this request to the agent service, drops the scope without the capability or on a decline, and refuses an unknown scope (400)",
+      list(field(scopeCompatibility.body, "capabilities")).includes(APPROVAL_REQUEST_SCOPE_CAPABILITY) &&
+        !list(field(scopeOlder.body, "capabilities")).includes(APPROVAL_REQUEST_SCOPE_CAPABILITY) &&
+        forRequest.status === 403 &&
+        isDeepStrictEqual(forRequestCall?.[0], { requestId: 7, decision: "accept", scope: "request" }) &&
+        withoutCapability.status === 403 &&
+        isDeepStrictEqual(withoutCapabilityCall?.[0], { requestId: 7, decision: "accept" }) &&
+        declinedForRequest.status === 403 &&
+        isDeepStrictEqual(declinedForRequestCall?.[0], { requestId: 7, decision: "decline" }) &&
+        badScope.status === 400 &&
+        callsOf("respondToApproval").length === answersBefore,
+      {
+        advertised: [scopeCompatibility.status, scopeOlder.status].join(),
+        calls: [forRequestCall?.[0], withoutCapabilityCall?.[0], declinedForRequestCall?.[0]],
+        replies: [summary(forRequest), summary(withoutCapability), summary(declinedForRequest), summary(badScope)],
+      },
     );
     const editedAnswers = { action: ["Send"], [UI_CONFIRM_PREVIEW_ANSWER_ID]: ["Hi Ann, see you on Tuesday."] };
     const edited = await call("POST", TEAM_API_ROUTES.respond.prompt, {

@@ -4,9 +4,13 @@ import type { messages as source } from "../en/computerUse";
 export const messages = {
   "computerUse.permission.screenRecording.title": "Ekran Kaydı",
   "computerUse.permission.screenRecording.description": "OpenBot'a uygulama pencerelerini görme imkânı verir.",
+  "computerUse.permission.screenRecording.stillMissing":
+    "Anahtar zaten açıksa OpenBot'u − ile Ekran ve Sistem Ses Kaydı'ndan kaldırıp yeniden ekleyin. Ardından OpenBot'u yeniden başlatın.",
   "computerUse.permission.screenRecording.pane": "Ekran ve Sistem Ses Kaydı",
   "computerUse.permission.accessibility.title": "Erişilebilirlik",
   "computerUse.permission.accessibility.description": "OpenBot'a tıklama ve yazma imkânı verir.",
+  "computerUse.permission.accessibility.stillMissing":
+    "Anahtar zaten açıksa OpenBot'u − ile Erişilebilirlik'ten kaldırıp yeniden ekleyin.",
   "computerUse.permission.accessibility.pane": "Erişilebilirlik",
   "computerUse.error.check": "OpenBot, Bilgisayar Kullanımı'nı kontrol edemedi.",
   "computerUse.error.openSettings": "OpenBot, Sistem Ayarları'nı açamadı.",

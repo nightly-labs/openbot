@@ -5,8 +5,9 @@ import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { ChannelHistoryRefreshError, type MobileChannelStore } from "../model/channel-store";
+import { channelTaskActive } from "../model/channel-task-actions";
 
-export type ChannelTaskCommandType = "resume" | "reassign" | "cancel" | "retry-now" | "pause-retry";
+export type ChannelTaskCommandType = "stop" | "resume" | "reassign" | "cancel" | "retry-now" | "pause-retry";
 
 export function useChannelTaskCommand({
   store,
@@ -59,14 +60,16 @@ export function useChannelTaskCommand({
       lock.current = true;
       setPending(true);
       let signature = "";
+      let sent = 0;
       try {
         for (const taskId of ids) {
-          const task = tasks.find((item) => item.id === taskId);
           const current = store
             .peek(serverId)
             ?.pages.get(channelId)
             ?.tasks.find((item) => item.id === taskId);
+          const task = type === "stop" ? current : tasks.find((item) => item.id === taskId);
           if (!task || task.revision !== current?.revision || task.state !== current.state) continue;
+          if (type === "stop" && !channelTaskActive(current)) continue;
           signature = JSON.stringify([serverId, channelId, taskId, task.revision, type, recipientAgentId]);
           const operationId = operations.current.get(signature) ?? Crypto.randomUUID();
           operations.current.set(signature, operationId);
@@ -79,8 +82,9 @@ export function useChannelTaskCommand({
             { waitForRefresh: true },
           );
           operations.current.delete(signature);
+          sent += 1;
         }
-        void haptics.notification("success");
+        if (sent > 0) void haptics.notification("success");
       } catch (cause) {
         const historyStale = cause instanceof ChannelHistoryRefreshError;
         if (historyStale) {

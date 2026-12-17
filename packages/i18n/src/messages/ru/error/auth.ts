@@ -25,6 +25,8 @@ export const messages = {
   "error.auth.invalidAccountDeletion": "Служба аккаунтов вернула некорректный статус удаления аккаунта.",
   "error.auth.codeNotSent": "OpenBot не смог отправить код для входа.",
   "error.auth.emailUndeliverable": "Письмо на этот адрес не доставлено. Проверьте адрес или используйте другую почту.",
+  "error.auth.hostedServerSessionProtected":
+    "Сеанс этого сервера нельзя отключить. Чтобы удалить сервер, откройте Платежи.",
   "error.auth.deliveryTimeout":
     "OpenBot не смог вовремя подтвердить доставку. Код всё ещё может прийти; проверьте доставку, прежде чем отправлять снова.",
   "error.auth.deliveryInterrupted":
