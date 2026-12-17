@@ -52,6 +52,7 @@ export interface BrowserHostTab {
   ownerAgentId: string | null;
   sharedThreadIds?: Set<string>;
   openedByPerson?: boolean;
+  kept?: boolean;
   revision: number;
   delivered?: DeliveredSnapshot;
   operations?: number;

@@ -210,10 +210,11 @@ export function parseBrowserStep(value: unknown): BrowserStep {
 export const BROWSER_TOOL_DEFINITIONS = [
   browserTool({
     name: "open",
-    description: "Open an HTTP(S) URL in a new persistent private-browser tab; returns its first snapshot.",
+    description: "Open an HTTP(S) URL in a new tab; returns its first snapshot.",
     shape: {
       url: requiredString(INPUT_LIMITS.browserUrl),
       browser: z.literal("chrome").optional(),
+      keep: z.boolean().optional(),
     },
   }),
   browserTool({
@@ -268,7 +269,7 @@ export const BROWSER_TOOL_DEFINITIONS = [
       submitTarget: browserTargetSchema
         .optional()
         .describe(
-          "Required with click: the active step’s Continue, Verify, Next, or Sign in button from the same fresh snapshot. A currently disabled button can become enabled after entry.",
+          "Required with click: the active step’s Continue, Verify, Next, or Sign in button from the same fresh snapshot.",
         ),
       loginId: z
         .string()
