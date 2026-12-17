@@ -272,7 +272,9 @@ type UnscannedText = "drop" | "keepPastScanBound" | "keep";
 function redact(value: string, emails: boolean, unscanned: UnscannedText = "drop"): string {
   const marked = markRegisteredSecrets(value);
   const redacted =
-    redactSerializedJson(marked, emails) ?? applyTextRules(redactEmbeddedJson(marked, emails, unscanned), emails);
+    redactSerializedJson(marked, emails) ??
+    (marked === value ? null : redactSerializedJsonBeforeMarking(value, emails)) ??
+    applyTextRules(redactEmbeddedJson(marked, emails, unscanned), emails);
   return marked === value ? redacted : redacted.replace(MARKERS, "[redacted]");
 }
 
@@ -509,6 +511,52 @@ function redactSerializedJson(value: string, emails: boolean): string | null {
   const trimmed = value.trim();
   if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return null;
   return parseRedacted(trimmed, emails);
+}
+
+function redactSerializedJsonBeforeMarking(value: string, emails: boolean): string | null {
+  const trimmed = value.trim();
+  if (!parsesAsJsonPayload(trimmed)) return null;
+  const redacted = parseRedacted(withRegisteredSecretLiteralsMasked(trimmed), emails);
+  return redacted !== null && markRegisteredSecrets(redacted) === redacted ? redacted : null;
+}
+
+function parsesAsJsonPayload(text: string): boolean {
+  if (!text.startsWith("{") && !text.startsWith("[")) return false;
+  try {
+    parseLogValue(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const JSON_LITERAL_CHARACTER = /[-+.0-9A-Za-z]/u;
+
+function withRegisteredSecretLiteralsMasked(json: string): string {
+  let result = "";
+  let index = 0;
+  while (index < json.length) {
+    const char = json.charAt(index);
+    let end = index + 1;
+    if (char === '"') {
+      end = jsonStringEnd(json, index);
+      result += json.slice(index, end);
+    } else if (JSON_LITERAL_CHARACTER.test(char)) {
+      while (end < json.length && JSON_LITERAL_CHARACTER.test(json.charAt(end))) end += 1;
+      const literal = json.slice(index, end);
+      result += markRegisteredSecrets(literal) === literal ? literal : '"[redacted]"';
+    } else {
+      result += char;
+    }
+    index = end;
+  }
+  return result;
+}
+
+function jsonStringEnd(json: string, start: number): number {
+  let index = start + 1;
+  while (index < json.length && json.charAt(index) !== '"') index += json.charAt(index) === "\\" ? 2 : 1;
+  return Math.min(index + 1, json.length);
 }
 
 export function redactValue(value: LogValue): LogValue {
