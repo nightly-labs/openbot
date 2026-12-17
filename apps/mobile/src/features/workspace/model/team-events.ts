@@ -155,6 +155,9 @@ export function syncEventQueries(
   if (event.type === "library-folders-changed") {
     void queryClient.invalidateQueries({ queryKey: queryKeys.serverLibraryFolders(scope, serverId) });
   }
+  if (event.type === "mcp-servers-changed") {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.mcpServers(scope, serverId) });
+  }
   if (event.type === "dashboard-changed") {
     void queryClient.invalidateQueries({ queryKey: queryKeys.serverDashboard(scope, serverId) });
   }

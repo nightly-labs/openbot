@@ -383,11 +383,12 @@ try {
     (rows) => assert.equal(row(rows)?.enabled, false, "The list does not show the server off."),
   );
 
+  await runCauseEffect(agents.setMcpServerEnabled({ mcpServerId: serverId, enabled: true }));
+  await settle(clients);
+
   await changeSends(
     "a turn-off through the Team API sends the event",
     async () => {
-      await runCauseEffect(agents.setMcpServerEnabled({ mcpServerId: serverId, enabled: true }));
-      await settle(clients);
       const reply = await call("POST", MCP_ROUTES.toggle, { mcpServerId: serverId, enabled: false }, token);
       assert.equal(reply.status, 200, `The turn-off returned ${reply.status}.`);
     },
