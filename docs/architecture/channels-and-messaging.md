@@ -209,8 +209,9 @@ registration of the session in `openbot-push-notifications-v1.json` (`threadRepl
 phone registers again. A request for input, an approval or a browser step of a side thread does not
 read the choice. The level, the mute, the preview and the Live Activity check apply as for the
 agent's chat, but the Live Activity shows the replies and the failed turn of the agent's own chat
-only, so it never replaces the notification of a side thread turn. The desktop notification and the
-completion sound still use routine thread turns only. So for the turn of another side thread, the
+only, so it never replaces the notification of a side thread turn. The desktop notification still
+uses routine thread turns only, until the member saves notification rules. The completion sound plays
+for each side thread turn, as for the agent's chat. So for the turn of another side thread, the
 phone stays quiet only while the member uses OpenBot: the window of the host's desktop app has focus,
 or the member sent, answered, or typed from another session in the last 30 seconds. Input in another
 app on a computer does not count for it, because no desktop then tells about that turn. A host does
@@ -223,8 +224,14 @@ the thread, the task, the turn and its status, and the client changes it back to
 `thread-turn-completed`. The desktop then notifies as for the host's own routine thread, and reads
 the preview from the task through `/v1/agent-tasks/read`. The web client notifies the turn as a
 `turn-completed`. The phone app also gets the event and ignores it, because the host's push already
-tells the phone. A host does not send the event of another side thread, and a client without the
-capability gets nothing, as before.
+tells the phone.
+
+The turn of another side thread goes through the optional `side-thread-turn-v1` capability
+(`packages/contracts/src/team-protocol/side-thread-turn-v1.ts`) as a `side-thread-turn-completed`
+event, and the client changes it back to `thread-turn-completed` with `routine: false`. The joined
+desktop plays the completion sound and notifies as for the host's own side thread. The web client
+plays the completion sound only, and shows no notification. The phone app ignores the event. A host
+without the capability does not send it, and the client stays quiet for that turn, as before.
 
 The notification data has the thread of the event, not a task id, and the phone does not know the
 thread of an agent's own chat. So the app (`outside-target.ts`, used by `(app)/_layout.tsx`) opens

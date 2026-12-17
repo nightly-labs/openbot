@@ -422,7 +422,7 @@ export function AgentEventBridge() {
         return;
       }
       case "thread-turn-completed":
-        if (event.routine && soundLevel(event.turn.agentId) === "all" && !platform.secondaryWindow)
+        if (soundLevel(event.turn.agentId) === "all" && !platform.secondaryWindow)
           playCompletionSoundForAgentEvent(event.turn, agentList());
         return;
       case "prompt":

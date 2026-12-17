@@ -1194,7 +1194,7 @@ try {
   assert.ok(hostService, "The host has no agent service.");
 
   await step(
-    "routine-thread-turn-v1: the turn of a routine thread reaches the joined desktop as thread-turn-completed, and the turn of another side thread does not",
+    "routine-thread-turn-v1 and side-thread-turn-v1: the turns of a routine thread and of another side thread reach the joined desktop as thread-turn-completed with their routine flag",
     async () => {
       const threadTurns: AgentEvent[] = [];
       const recordThreadTurn = (eventServerId: string, event: AgentEvent) => {
@@ -1204,20 +1204,28 @@ try {
         type: "thread-turn-completed",
         taskId,
         routine,
-        turn: { type: "turn-completed", agentId, threadId: `${taskId}-thread`, turnId, status, origin: "routine" },
+        turn: {
+          type: "turn-completed",
+          agentId,
+          threadId: `${taskId}-thread`,
+          turnId,
+          status,
+          origin: routine ? "routine" : "user",
+        },
       });
+      const side = threadTurn("side-task", false, "side-turn-1", "completed");
       const completed = threadTurn("routine-task", true, "routine-turn-1", "completed");
       const failed = threadTurn("routine-task", true, "routine-turn-2", "failed");
       manager.on("agent", recordThreadTurn);
-      hostService.emit("event", threadTurn("side-task", false, "side-turn-1", "completed"));
+      hostService.emit("event", side);
       hostService.emit("event", completed);
       hostService.emit("event", failed);
-      await until(manager, () => (threadTurns.length >= 2 ? true : null));
+      await until(manager, () => (threadTurns.length >= 3 ? true : null));
       manager.off("agent", recordThreadTurn);
       assert.deepStrictEqual(
         threadTurns,
-        [completed, failed],
-        "The joined desktop did not get exactly the two routine thread turns.",
+        [side, completed, failed],
+        "The joined desktop did not get exactly the side thread turn and the two routine thread turns.",
       );
       return { threadTurns };
     },
