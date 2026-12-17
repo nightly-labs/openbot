@@ -405,6 +405,16 @@ export const messages = {
     "{provider} kon de MCP-server {name} niet starten, omdat de server nu niet beschikbaar is. Wacht een paar minuten en begin dan een nieuwe chat om het opnieuw te proberen.",
   "error.backend.mcpServerUnreachableInProvider":
     "{provider} kon de MCP-server {name} niet bereiken. Open {name} in Marktplaats, Apps, en controleer of het adres klopt en of de server draait. Begin daarna een nieuwe chat om het opnieuw te proberen.",
+  "error.backend.mcpServerProgramNotFoundForProvider":
+    "{provider} kon de MCP-server {name} niet starten, omdat OpenBot het programma ervan niet heeft gevonden. Start een nieuwe chat om het opnieuw te proberen. Start hij nog steeds niet, open dan {name} in Marktplaats, Apps, kies Bewerken en controleer de opdracht.",
+  "error.backend.mcpServerNameConflictForProvider":
+    "{provider} kan de MCP-server {name} niet gebruiken, omdat een andere MCP-server voor {provider} dezelfde naam heeft. Open {name} in Marktplaats, Apps, kies Bewerken en geef hem een andere naam.",
+  "error.backend.mcpServerWorkingDirectoryForProvider":
+    "{provider} kan de MCP-server {name} niet starten, omdat {provider} geen server in een werkmap kan starten. Agenten met andere providers kunnen {name} nog gebruiken.",
+  "error.backend.mcpServerOverLimitForProvider":
+    "{provider}-agenten krijgen de MCP-server {name} niet, omdat ze maar een beperkt aantal MCP-servers kunnen gebruiken. Zet een MCP-server uit die de agenten niet nodig hebben om {name} te gebruiken.",
+  "error.backend.mcpServerConnectionForProvider":
+    "{provider} kon de MCP-server {name} niet gebruiken, omdat OpenBot de verbinding niet kon voorbereiden. Start OpenBot opnieuw en probeer het nog eens.",
   "error.backend.githubToolsNotStarted":
     "{provider} kon de GitHub-tools niet ophalen, omdat GitHub niet antwoordde. Open GitHub in Marktplaats, Apps, en verbind het opnieuw als daarom wordt gevraagd. Begin daarna een nieuwe chat om het opnieuw te proberen.",
   "error.backend.computerUseNotStarted":

@@ -15,7 +15,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import { GITHUB_CONNECTOR_MCP_SERVER_ID, mcpConfigErrors, normalizeMcpConfig } from "@openbot/contracts/ipc";
 import { mcpAccountFragment, mcpAccountUrl, withoutMcpAccountFragment } from "@openbot/contracts/mcp-accounts";
-import { matchingSourceKeys, sourceText, sourceTextValues } from "@openbot/i18n/source";
+import { matchingSourceKeys, type SourceMessages, sourceText, sourceTextValues } from "@openbot/i18n/source";
 import { type Logger, redactSecrets, toLogValue } from "@openbot/logging";
 import { Effect, Exit, Result, Schema, Scope } from "effect";
 import type { AgentProvider } from "../agent-client";
@@ -813,8 +813,20 @@ function dropText(provider: AgentProvider, drop: McpServerDrop): string {
     });
   if (drop.reason === "command_not_found" && isProgramPath(drop.detail))
     return sourceText("error.backend.mcpServerProgramMissing", { name: drop.name });
-  return `${providerLabel(provider)} did not get the MCP server "${drop.name}". ${drop.detail}`;
+  return sourceText(DROP_TEXT[drop.reason], { provider: providerLabel(provider), name: drop.name });
 }
+
+const DROP_TEXT = {
+  command_not_found: "error.backend.mcpServerProgramNotFoundForProvider",
+  working_directory_unsupported: "error.backend.mcpServerWorkingDirectoryForProvider",
+  name_conflict: "error.backend.mcpServerNameConflictForProvider",
+  provider_limit: "error.backend.mcpServerOverLimitForProvider",
+  unusable: "error.backend.mcpServerConnectionForProvider",
+  failed_to_start: "error.backend.mcpServerFailedForProvider",
+} as const satisfies Record<
+  Exclude<McpServerDrop["reason"], "failed_in_provider" | "unsupported_schema" | "schema_check_pending">,
+  keyof SourceMessages
+>;
 
 function isProgramPath(detail: string): boolean {
   const command = sourceTextValues(detail, "error.backend.mcpCommandNotFound")?.command?.trim() ?? "";

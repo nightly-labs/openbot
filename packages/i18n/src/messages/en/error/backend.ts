@@ -376,6 +376,16 @@ export const messages = defineMessages("error.backend", {
     "{provider} could not start the MCP server {name}, because the server is not available now. Wait a few minutes, then start a new chat to try again.",
   "error.backend.mcpServerUnreachableInProvider":
     "{provider} could not reach the MCP server {name}. Open {name} in Marketplace, Apps, and make sure that its address is correct and that the server is running. Then start a new chat to try again.",
+  "error.backend.mcpServerProgramNotFoundForProvider":
+    "{provider} could not start the MCP server {name}, because OpenBot could not find its program. Start a new chat to try again. If it still does not start, open {name} in Marketplace, Apps, choose Edit, and check its command.",
+  "error.backend.mcpServerNameConflictForProvider":
+    "{provider} cannot use the MCP server {name}, because another MCP server has the same name for {provider}. Open {name} in Marketplace, Apps, choose Edit, and give it a different name.",
+  "error.backend.mcpServerWorkingDirectoryForProvider":
+    "{provider} cannot start the MCP server {name}, because {provider} cannot start a server in a working directory. Agents with other providers can still use {name}.",
+  "error.backend.mcpServerOverLimitForProvider":
+    "{provider} agents do not get the MCP server {name}, because they can use only a limited number of MCP servers. To use {name}, turn off an MCP server that the agents do not need.",
+  "error.backend.mcpServerConnectionForProvider":
+    "{provider} could not use the MCP server {name}, because OpenBot could not prepare its connection. Restart OpenBot, then try again.",
   "error.backend.githubToolsNotStarted":
     "{provider} could not get the GitHub tools, because GitHub did not answer. Open GitHub in Marketplace, Apps, and connect it again if it asks you to. Then start a new chat to try again.",
   "error.backend.computerUseNotStarted":

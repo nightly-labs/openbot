@@ -339,6 +339,16 @@ export const messages = {
     "{provider} ไม่สามารถเริ่มเซิร์ฟเวอร์ MCP {name} ได้ เพราะเซิร์ฟเวอร์ไม่พร้อมใช้งานในขณะนี้ รอสักครู่ แล้วเริ่มแชทใหม่เพื่อลองอีกครั้ง",
   "error.backend.mcpServerUnreachableInProvider":
     "{provider} ไม่สามารถเข้าถึงเซิร์ฟเวอร์ MCP {name} ได้ เปิด {name} ใน มาร์เก็ตเพลส, แอป แล้วตรวจสอบว่าที่อยู่ถูกต้องและเซิร์ฟเวอร์กำลังทำงาน จากนั้นเริ่มแชทใหม่เพื่อลองอีกครั้ง",
+  "error.backend.mcpServerProgramNotFoundForProvider":
+    "{provider} ไม่สามารถเริ่มเซิร์ฟเวอร์ MCP {name} ได้ เพราะ OpenBot หาโปรแกรมของเซิร์ฟเวอร์ไม่พบ เริ่มแชทใหม่เพื่อลองอีกครั้ง หากยังเริ่มไม่ได้ ให้เปิด {name} ใน มาร์เก็ตเพลส, แอป เลือก “แก้ไข” แล้วตรวจสอบคำสั่ง",
+  "error.backend.mcpServerNameConflictForProvider":
+    "{provider} ใช้เซิร์ฟเวอร์ MCP {name} ไม่ได้ เพราะเซิร์ฟเวอร์ MCP อีกตัวมีชื่อเดียวกันสำหรับ {provider} เปิด {name} ใน มาร์เก็ตเพลส, แอป เลือก “แก้ไข” แล้วตั้งชื่ออื่น",
+  "error.backend.mcpServerWorkingDirectoryForProvider":
+    "{provider} เริ่มเซิร์ฟเวอร์ MCP {name} ไม่ได้ เพราะ {provider} เริ่มเซิร์ฟเวอร์ในโฟลเดอร์ทำงานไม่ได้ เอเจนต์ที่ใช้ผู้ให้บริการอื่นยังใช้ {name} ได้",
+  "error.backend.mcpServerOverLimitForProvider":
+    "เอเจนต์ของ {provider} ไม่ได้รับเซิร์ฟเวอร์ MCP {name} เพราะใช้เซิร์ฟเวอร์ MCP ได้จำนวนจำกัด หากต้องการใช้ {name} ให้ปิดเซิร์ฟเวอร์ MCP ที่เอเจนต์ไม่ต้องใช้",
+  "error.backend.mcpServerConnectionForProvider":
+    "{provider} ใช้เซิร์ฟเวอร์ MCP {name} ไม่ได้ เพราะ OpenBot เตรียมการเชื่อมต่อของเซิร์ฟเวอร์ไม่ได้ รีสตาร์ต OpenBot แล้วลองอีกครั้ง",
   "error.backend.githubToolsNotStarted":
     "{provider} ไม่ได้รับเครื่องมือ GitHub เพราะ GitHub ไม่ตอบ เปิด GitHub ใน มาร์เก็ตเพลส, แอป แล้วเชื่อมต่ออีกครั้งหากระบบขอ จากนั้นเริ่มแชทใหม่เพื่อลองอีกครั้ง",
   "error.backend.computerUseNotStarted":

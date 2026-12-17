@@ -363,6 +363,16 @@ export const messages = {
     "تعذّر على {provider} تشغيل خادم MCP {name}، لأن الخادم غير متاح الآن. انتظر بضع دقائق، ثم ابدأ محادثة جديدة للمحاولة مرة أخرى.",
   "error.backend.mcpServerUnreachableInProvider":
     "تعذّر على {provider} الوصول إلى خادم MCP {name}. افتح {name} في المتجر، التطبيقات، وتأكد من أن عنوانه صحيح وأن الخادم يعمل. ثم ابدأ محادثة جديدة للمحاولة مرة أخرى.",
+  "error.backend.mcpServerProgramNotFoundForProvider":
+    "تعذّر على {provider} تشغيل خادم MCP {name}، لأن OpenBot لم يجد برنامجه. ابدأ دردشة جديدة للمحاولة مرة أخرى. إذا لم يبدأ بعد ذلك، افتح {name} في المتجر، التطبيقات، واختر تعديل، ثم تحقّق من أمره.",
+  "error.backend.mcpServerNameConflictForProvider":
+    "لا يمكن لـ {provider} استخدام خادم MCP {name}، لأن خادم MCP آخر له الاسم نفسه لدى {provider}. افتح {name} في المتجر، التطبيقات، واختر تعديل، ثم أعطه اسمًا مختلفًا.",
+  "error.backend.mcpServerWorkingDirectoryForProvider":
+    "لا يمكن لـ {provider} تشغيل خادم MCP {name}، لأن {provider} لا يمكنه تشغيل خادم في مجلد عمل. ولا يزال بإمكان الوكلاء مع مزوّدين آخرين استخدام {name}.",
+  "error.backend.mcpServerOverLimitForProvider":
+    "لا يحصل وكلاء {provider} على خادم MCP {name}، لأنهم يمكنهم استخدام عدد محدود فقط من خوادم MCP. لاستخدام {name}، أوقف خادم MCP لا يحتاجه الوكلاء.",
+  "error.backend.mcpServerConnectionForProvider":
+    "تعذّر على {provider} استخدام خادم MCP {name}، لأن OpenBot لم يتمكن من تجهيز اتصاله. أعد تشغيل OpenBot، ثم حاول مرة أخرى.",
   "error.backend.githubToolsNotStarted":
     "تعذّر على {provider} الحصول على أدوات GitHub، لأن GitHub لم يردّ. افتح GitHub في المتجر، التطبيقات، واربطه مرة أخرى إذا طلب منك ذلك. ثم ابدأ محادثة جديدة للمحاولة مرة أخرى.",
   "error.backend.computerUseNotStarted":

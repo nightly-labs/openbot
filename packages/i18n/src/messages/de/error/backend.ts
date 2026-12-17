@@ -420,6 +420,16 @@ export const messages = {
     "{provider} konnte den MCP-Server {name} nicht starten, weil der Server gerade nicht erreichbar ist. Warte ein paar Minuten und starte dann einen neuen Chat, um es erneut zu versuchen.",
   "error.backend.mcpServerUnreachableInProvider":
     "{provider} konnte den MCP-Server {name} nicht erreichen. Öffne {name} unter Marketplace, Apps und prüfe, ob die Adresse stimmt und der Server läuft. Starte dann einen neuen Chat, um es erneut zu versuchen.",
+  "error.backend.mcpServerProgramNotFoundForProvider":
+    "{provider} konnte den MCP-Server {name} nicht starten, weil OpenBot sein Programm nicht gefunden hat. Starte einen neuen Chat, um es erneut zu versuchen. Wenn er dann immer noch nicht startet, öffne {name} unter Marketplace, Apps, wähle Bearbeiten und prüfe seinen Befehl.",
+  "error.backend.mcpServerNameConflictForProvider":
+    "{provider} kann den MCP-Server {name} nicht verwenden, weil ein anderer MCP-Server für {provider} denselben Namen hat. Öffne {name} unter Marketplace, Apps, wähle Bearbeiten und gib ihm einen anderen Namen.",
+  "error.backend.mcpServerWorkingDirectoryForProvider":
+    "{provider} kann den MCP-Server {name} nicht starten, weil {provider} keinen Server in einem Arbeitsordner starten kann. Agenten mit anderen Anbietern können {name} weiter verwenden.",
+  "error.backend.mcpServerOverLimitForProvider":
+    "{provider}-Agenten bekommen den MCP-Server {name} nicht, weil sie nur eine begrenzte Anzahl von MCP-Servern nutzen können. Um {name} zu nutzen, schalte einen MCP-Server aus, den die Agenten nicht brauchen.",
+  "error.backend.mcpServerConnectionForProvider":
+    "{provider} konnte den MCP-Server {name} nicht verwenden, weil OpenBot seine Verbindung nicht vorbereiten konnte. Starte OpenBot neu und versuche es dann erneut.",
   "error.backend.githubToolsNotStarted":
     "{provider} konnte die GitHub-Tools nicht laden, weil GitHub nicht geantwortet hat. Öffne GitHub unter Marketplace, Apps und verbinde es erneut, wenn du dazu aufgefordert wirst. Starte dann einen neuen Chat, um es erneut zu versuchen.",
   "error.backend.computerUseNotStarted":

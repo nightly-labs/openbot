@@ -333,6 +333,16 @@ export const messages = {
     "{provider} 无法启动 MCP 服务器 {name}，因为服务器现在不可用。请等几分钟，然后开始新的聊天再试一次。",
   "error.backend.mcpServerUnreachableInProvider":
     "{provider} 无法连接到 MCP 服务器 {name}。请在 市场、应用 中打开 {name}，确认地址正确并且服务器正在运行。然后开始新的聊天再试一次。",
+  "error.backend.mcpServerProgramNotFoundForProvider":
+    "{provider} 无法启动 MCP 服务器 {name}，因为 OpenBot 找不到它的程序。请开始新的对话后重试。如果仍无法启动，请在 市场、应用 中打开 {name}，选择“编辑”，然后检查它的命令。",
+  "error.backend.mcpServerNameConflictForProvider":
+    "{provider} 无法使用 MCP 服务器 {name}，因为另一个 MCP 服务器在 {provider} 中使用了相同的名称。请在 市场、应用 中打开 {name}，选择“编辑”，然后给它换一个名称。",
+  "error.backend.mcpServerWorkingDirectoryForProvider":
+    "{provider} 无法启动 MCP 服务器 {name}，因为 {provider} 无法在工作文件夹中启动服务器。使用其他提供方的智能体仍可使用 {name}。",
+  "error.backend.mcpServerOverLimitForProvider":
+    "{provider} 智能体不会获得 MCP 服务器 {name}，因为它们只能使用有限数量的 MCP 服务器。要使用 {name}，请关闭智能体不需要的 MCP 服务器。",
+  "error.backend.mcpServerConnectionForProvider":
+    "{provider} 无法使用 MCP 服务器 {name}，因为 OpenBot 无法准备它的连接。请重启 OpenBot 后重试。",
   "error.backend.githubToolsNotStarted":
     "{provider} 无法获取 GitHub 工具，因为 GitHub 没有响应。请在 市场、应用 中打开 GitHub，如果它提示，请重新连接。然后开始新的聊天再试一次。",
   "error.backend.computerUseNotStarted":
