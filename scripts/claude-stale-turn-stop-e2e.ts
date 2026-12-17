@@ -271,7 +271,7 @@ const report: {
   noStartRecord?: StopCase;
   startRecorded?: StopCase;
   lateTurnEnd?: StopCase;
-  stuckQueue?: StopCase & { turnEndsAfterRelease: number };
+  stuckQueue?: StopCase & { turnEndsAfterRelease: number; turnStartsAfterRelease: number };
   stuckTask?: StuckTaskCase;
   ownProcessGone?: OwnProcessCase;
   passed: boolean;
@@ -307,8 +307,10 @@ const agents = new AgentService({
   },
 });
 const turnEnds: string[] = [];
+const turnStarts: string[] = [];
 agents.on("event", (event) => {
   if (event.type === "turn-completed") turnEnds.push(event.turnId);
+  if (event.type === "turn-started") turnStarts.push(event.turnId);
 });
 const deliveryStatus = (agentId: string, deliveryId: string) =>
   agents.listQueue(agentId).deliveries.find((delivery) => delivery.id === deliveryId)?.status;
@@ -409,16 +411,22 @@ try {
   const fourthId = fourth.deliveries[0]?.id;
   assert.ok(fourthId, "The fourth message has a delivery.");
   const stuck = await stopCase("stuck", fourthId, () => stuckQueue.turnEnded, 1);
+  const startsBeforeRelease = turnStarts.filter((started) => started === stuck.turnId).length;
   stuckQueue.release.resolve();
   const afterRelease = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "After the release." }));
   const afterReleaseId = afterRelease.deliveries[0]?.id;
   assert.ok(afterReleaseId, "The message after the release has a delivery.");
   await waitFor("the message after the release", () => deliveryStatus(agent.id, afterReleaseId) === "completed");
-  report.stuckQueue = { ...stuck, turnEndsAfterRelease: turnEnds.filter((ended) => ended === stuck.turnId).length };
+  report.stuckQueue = {
+    ...stuck,
+    turnEndsAfterRelease: turnEnds.filter((ended) => ended === stuck.turnId).length,
+    turnStartsAfterRelease: turnStarts.filter((started) => started === stuck.turnId).length - startsBeforeRelease,
+  };
   assert.notEqual(stuck.afterStop.activeTurnId, stuck.turnId, "Stop ends a turn whose provider events wait.");
   assert.equal(stuck.afterStop.stopped, "interrupted", "The stopped turn ends as interrupted.");
   assert.equal(stuck.afterStop.queued, "completed", "The queued message runs while the old events still wait.");
   assert.equal(report.stuckQueue.turnEndsAfterRelease, 1, "The late turn end does not end the turn again.");
+  assert.equal(report.stuckQueue.turnStartsAfterRelease, 0, "The stuck start does not start the stopped turn again.");
 
   armStuckQueue();
   const task = await runCauseEffect(agents.startTask({ agentId: agent.id, text: "Side task." }));
