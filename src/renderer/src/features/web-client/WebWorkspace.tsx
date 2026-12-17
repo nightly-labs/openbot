@@ -4647,6 +4647,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         setMobilePane("conversation");
                         void select(task.agentId);
                       }}
+                      onOpenDashboardPage={dashboardPageOpener()}
                       sendShortcut={deviceSendShortcut()}
                     />
                   </Loading>

@@ -21,6 +21,7 @@ import { useDesktopMediaApproval } from "../conversation/desktop-media-approval"
 import { nearWalletApi, useNearPaymentApproval } from "../conversation/near-payment-approval";
 import { createVoiceStore, VOICE_LEVEL_COUNT, type VoiceStoreDeps } from "../conversation/stores/voice-store";
 import { voiceStopNoticeText } from "../conversation/voice-status";
+import { useDashboardPageOpener } from "../dashboard/dashboard-page-opener";
 import { createServerResponseStyle } from "../servers/server-personality";
 import { useServers } from "../servers/servers-context";
 import { TasksView, type TasksVoiceAdapter, type TasksVoiceControls } from "./TasksView";
@@ -49,6 +50,7 @@ export function TasksPanel(props: TasksPanelProps) {
   const tabs = useAgentThreads();
   const { selectAgent } = useNavigation();
   const platform = usePlatform();
+  const dashboardPageOpener = useDashboardPageOpener(() => servers().find((server) => server.id === props.serverId));
   const responseStyle = createServerResponseStyle(
     () => servers().find((server) => server.id === props.serverId),
     window.openbot.hostAdmin,
@@ -98,6 +100,7 @@ export function TasksPanel(props: TasksPanelProps) {
         tabs.open(task.agentId, task.id);
         selectAgent(task.agentId);
       }}
+      onOpenDashboardPage={dashboardPageOpener()}
       sendShortcut={deviceSendShortcut(platform.appInfo()?.platform)}
       responseStyle={responseStyle()}
       taskReadHandler={threads.taskReadHandler}
