@@ -38,7 +38,12 @@ import {
   USER_LANGUAGE_LINE,
 } from "./openbot-personality";
 import { closedQuestionsNote } from "./prompts";
-import { quietRoutineRun, ROUTINE_NO_UPDATE_TOOL, ROUTINE_REPORT_FAILURE_TOOL } from "./routine-quiet-runs";
+import {
+  quietRoutineRun,
+  ROUTINE_NO_UPDATE_MARKER,
+  ROUTINE_NO_UPDATE_TOOL,
+  ROUTINE_REPORT_FAILURE_TOOL,
+} from "./routine-quiet-runs";
 import { pendingSkillSuggestionNote } from "./skill-suggestion";
 
 export function responseAttachmentMessageId(threadId: string, turnId: string, callId: string): string {
@@ -216,6 +221,7 @@ export interface TaskReportState {
   outcome: "completed" | "failed" | "interrupted" | "stopped" | null;
   closed: boolean;
   stillRunning: ReadonlyArray<{ taskId: string; title: string }>;
+  shown: boolean;
 }
 
 export interface AnsweredRoutine {
@@ -521,17 +527,23 @@ function taskReportFraming(taskId: string, report: TaskReportState | null, waiti
         ? `Task report from OpenBot: the user stopped task ${name}, which you started with openbot.start_task. Do not start it again unless the user asks. The text below is its last answer, so part of the work can be done.`
         : report?.outcome === "interrupted"
           ? `Task report from OpenBot: task ${name}, which you started with openbot.start_task, stopped before it finished. The text below is its last answer, or its title when it gave none, so part of the work can be done.`
-          : report === null || report.closed
-            ? `Task report from OpenBot: task ${name}, which you started with openbot.start_task, is closed. The text below is its last answer, or its title when it gave none.`
-            : `Task report from OpenBot: task ${name}, which you started with openbot.start_task, ended its turn. The text below is its final answer.`;
+          : report?.shown
+            ? `Task report from OpenBot: task ${name}, which you started with openbot.start_task, ended its turn. OpenBot already showed its final answer below to the user in your main chat, so do not repeat or summarize it. When your work continues from this result, continue it now. When nothing is left to do, answer only ${ROUTINE_NO_UPDATE_MARKER}.`
+            : report === null || report.closed
+              ? `Task report from OpenBot: task ${name}, which you started with openbot.start_task, is closed. The text below is its last answer, or its title when it gave none.`
+              : `Task report from OpenBot: task ${name}, which you started with openbot.start_task, ended its turn. The text below is its final answer.`;
   const running = report?.stillRunning.length
     ? [`Still running: ${report.stillRunning.map((other) => `"${other.title}" (taskId ${other.taskId})`).join(", ")}.`]
     : [];
+  const tasksLine =
+    "To continue a task, call openbot.message_task with {taskId, text}. To stop one, call openbot.close_task with {taskId}.";
   return [
     status,
     `The user can read the whole task in its tab. When the text ends with "${TASK_REPORT_CUT_MARK}", it is cut: openbot.history_read with this taskId gives the rest.`,
     ...running,
-    "While other tasks still run, tell the user in one line what is done, and give all results together after the last report. To continue a task, call openbot.message_task with {taskId, text}. To stop one, call openbot.close_task with {taskId}.",
+    report?.shown
+      ? tasksLine
+      : `While other tasks still run, tell the user in one line what is done, and give all results together after the last report. ${tasksLine}`,
     ...(waiting.length === 0
       ? []
       : [

@@ -2087,8 +2087,9 @@ export class TurnLifecycle {
     if (!marker && !mayBecomeRoutineNoUpdateLookalike(text)) return false;
     const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
     return (
-      (marker || routineRunTurn(deliveries)) &&
-      this.#quietRoutineTurn(agentId, threadId, deliveries, this.#noUpdateTurns.has(turnId))
+      (marker && this.#ownTaskReports(deliveries)) ||
+      ((marker || routineRunTurn(deliveries)) &&
+        this.#quietRoutineTurn(agentId, threadId, deliveries, this.#noUpdateTurns.has(turnId)))
     );
   }
 
@@ -3757,7 +3758,10 @@ export class TurnLifecycle {
           lateResult);
       const silentTaskReport =
         settles && running?.acted === false && writesNoAnswer(snapshot, turnId) && this.#ownTaskReports(deliveries);
-      if (silentTaskReport) dropEmptyAttempts(snapshot.messages, turnId);
+      if (silentTaskReport) {
+        dropEmptyAttempts(snapshot.messages, turnId);
+        dropNoUpdateAnswers(snapshot, turnId);
+      }
       const quiet =
         silentTaskReport ||
         (settles &&

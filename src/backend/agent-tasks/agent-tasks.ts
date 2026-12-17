@@ -364,7 +364,7 @@ export class AgentTasks implements TaskLanes {
     return this.#store.task(thread.taskId) ?? thread;
   }
 
-  taskReport(taskId: string): TaskReportState | null {
+  taskReport(taskId: string, messageId: string): TaskReportState | null {
     const task = this.#store.task(taskId);
     if (!task || !isStartedTask(task)) return null;
     const stillRunning = this.#store
@@ -374,7 +374,27 @@ export class AgentTasks implements TaskLanes {
       .slice(0, TASK_REPORT_RUNNING_LIMIT)
       .map((other) => ({ taskId: other.taskId, title: other.title }));
     const outcome = task.outcome === "interrupted" && this.#userStops.has(task.taskId) ? "stopped" : task.outcome;
-    return { taskId: task.taskId, title: task.title, outcome, closed: task.closedAt !== null, stillRunning };
+    return {
+      taskId: task.taskId,
+      title: task.title,
+      outcome,
+      closed: task.closedAt !== null,
+      stillRunning,
+      shown: outcome === "completed" && this.#reportShownWith(task, messageId),
+    };
+  }
+
+  #reportShownWith(task: AgentThreadRecord, messageId: string): boolean {
+    const mainThreadId = this.#hooks.agent(task.agentId)?.threadId;
+    if (!mainThreadId) return false;
+    const prefix = shownReportId(task.taskId, "");
+    const messages = this.#conversation.ensureSnapshot(task.agentId, mainThreadId).messages;
+    for (let index = messages.length - 1; index >= 0; index -= 1) {
+      const id = messages[index]?.id;
+      if (id?.startsWith(prefix))
+        return this.#mailbox.receiptForKey(`task-report:${id.slice(prefix.length)}`)?.messageId === messageId;
+    }
+    return false;
   }
 
   openThreads(agentId: string): OpenThreadNote[] {
@@ -1045,29 +1065,42 @@ export class AgentTasks implements TaskLanes {
     const mainThreadId = this.#hooks.agent(task.agentId)?.threadId ?? null;
     if (direct && mainThreadId !== null) {
       const createdAt = this.#showReport(task, mainThreadId, event.turnId, shownId, answer);
-      if (createdAt !== null)
-        yield* this.#hooks.reportShown({
-          agentId: task.agentId,
-          threadId: mainThreadId,
-          turnId: event.turnId,
-          messageId: shownId,
-          text: answer,
-          createdAt,
-        });
+      if (createdAt === null) return;
+      yield* this.#hooks.reportShown({
+        agentId: task.agentId,
+        threadId: mainThreadId,
+        turnId: event.turnId,
+        messageId: shownId,
+        text: answer,
+        createdAt,
+      });
+      if (!(yield* this.#queueReport(task, event.turnId, answer, []))) return;
+      this.reportsNoted([{ id: shownId, taskId: task.taskId, title: task.title, text: answer }]);
+      this.#hooks.queued(task.agentId);
       return;
     }
     const text = taskReportText(task, event.status, answer);
-    const queued = yield* this.#mailbox
+    if (yield* this.#queueReport(task, event.turnId, text, this.#mailbox.taskRequesterIds(task.taskId)))
+      this.#hooks.queued(task.agentId);
+  });
+
+  #queueReport(
+    task: AgentThreadRecord,
+    turnId: string,
+    text: string,
+    requesterIds: readonly string[],
+  ): Effect.Effect<boolean> {
+    return this.#mailbox
       .enqueue({
         sender: { kind: "agent", agentId: task.agentId },
-        requesterIds: this.#mailbox.taskRequesterIds(task.taskId),
+        requesterIds,
         senderTaskId: task.taskId,
         heldRequestIds: this.#mailbox.openRequestsHeldByTask(task.agentId, task.taskId),
         recipientAgentIds: [task.agentId],
         text,
         replyToMessageId: null,
         expectsReply: false,
-        idempotencyKey: `task-report:${event.turnId}`,
+        idempotencyKey: `task-report:${turnId}`,
       })
       .pipe(
         Effect.as(true),
@@ -1078,8 +1111,7 @@ export class AgentTasks implements TaskLanes {
           }),
         ),
       );
-    if (queued) this.#hooks.queued(task.agentId);
-  });
+  }
 
   #decideDirectReport(task: AgentThreadRecord, event: AgentTurnCompletedEvent): boolean {
     if (event.status !== "completed" || !this.#hooks.agent(task.agentId)?.threadId) return false;
