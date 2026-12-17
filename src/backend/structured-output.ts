@@ -11,13 +11,12 @@ export function extractJsonObject(response: string): DynamicRecord {
   const whole = parsedRecord(unfenced);
   if (whole) return whole;
   let firstEmpty: DynamicRecord | null = null;
-  let start = unfenced.indexOf("{");
-  while (start >= 0) {
+  for (let start = unfenced.indexOf("{"); start >= 0; start = unfenced.indexOf("{", start + 1)) {
     const candidate = balancedObject(unfenced, start);
+    if (candidate === null && start === 0) break;
     const parsed = candidate === null ? null : parsedRecord(candidate);
-    if (parsed && Object.keys(parsed).length > 0) return parsed;
+    if (parsed && (start === 0 || Object.keys(parsed).length > 0)) return parsed;
     firstEmpty ??= parsed;
-    start = unfenced.indexOf("{", start + 1);
   }
   if (firstEmpty) return firstEmpty;
   throw new StructuredOutputError("The provider returned no JSON object.");
