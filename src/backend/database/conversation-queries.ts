@@ -925,6 +925,7 @@ export class ConversationQueries {
     cursor: ConversationPageCursor,
     exclusions: ConversationMarkerExclusions,
   ): { count: number; oldestAt: string | null } {
+    if (this.#nearerNewest(threadId, cursor.ordinal)) return this.#rowsBeforeFromNewest(threadId, cursor, exclusions);
     const routineFilter = conversationMarkerSqlFilter(exclusions);
     const row = databaseRow(
       this.#core
@@ -943,6 +944,40 @@ export class ConversationQueries {
       count: row ? requiredNumberColumn(row, "older_count") : 0,
       oldestAt: row ? optionalStringColumn(row, "oldest_at") : null,
     };
+  }
+
+  #nearerNewest(threadId: string, ordinal: number): boolean {
+    const row = databaseRow(
+      this.#core
+        .statement(
+          `SELECT (SELECT MIN(ordinal) FROM projection_thread_messages WHERE thread_id = ?) AS first_ordinal,
+             (SELECT MAX(ordinal) FROM projection_thread_messages WHERE thread_id = ?) AS last_ordinal`,
+        )
+        .get(threadId, threadId),
+    );
+    const first = row ? optionalNumberColumn(row, "first_ordinal") : null;
+    const last = row ? optionalNumberColumn(row, "last_ordinal") : null;
+    return first !== null && last !== null && last - ordinal < ordinal - first;
+  }
+
+  #rowsBeforeFromNewest(
+    threadId: string,
+    cursor: ConversationPageCursor,
+    exclusions: ConversationMarkerExclusions,
+  ): { count: number; oldestAt: string | null } {
+    const extent = this.#threadExtent(threadId, exclusions);
+    const row = databaseRow(
+      this.#core
+        .statement(
+          `${ORDERED_THREAD_MESSAGES}
+           SELECT COUNT(*) AS newer_count FROM ordered
+           WHERE (${ORDER_KEY_COLUMNS}) >= (?, ?, ?, ?, ?, ?, ?)
+           ${conversationMarkerSqlFilter(exclusions)}`,
+        )
+        .get(threadId, ...pageKeyValues(cursor)),
+    );
+    const newer = row ? requiredNumberColumn(row, "newer_count") : 0;
+    return { count: Math.max(extent.keyedCount - newer, 0), oldestAt: extent.oldestAt };
   }
 }
 
