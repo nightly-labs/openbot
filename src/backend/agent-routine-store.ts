@@ -5,6 +5,7 @@ import type {
   RoutineRunStatus,
   UpdateRoutineInput,
 } from "@openbot/contracts/ipc";
+import { databaseRows, requiredStringColumn } from "./database/database-rows";
 import type { OpenBotDatabase } from "./openbot-database";
 import {
   type DueRoutine,
@@ -37,6 +38,21 @@ export class AgentRoutineStore extends RoutineStore {
     return this.listRoutines(agentId).map(toRoutine);
   }
 
+  mainChatRoutineIds(agentId: string, routineId?: string): ReadonlySet<string> {
+    const rows = this.database.connection
+      .prepare(
+        `SELECT routine_id FROM projection_agent_routines AS routine
+       WHERE agent_id = ? AND run_in = 'chat' AND (? IS NULL OR routine_id = ?)
+         AND (SELECT json_extract(payload_json, '$.legacyChat') FROM orchestration_events
+              WHERE aggregate_type = 'agent-routine' AND aggregate_id = routine.routine_id
+                AND event_type IN ('routine.created', 'routine.updated')
+                AND json_type(payload_json, '$.legacyChat') IS NOT NULL
+              ORDER BY sequence DESC LIMIT 1) = 1`,
+      )
+      .all(agentId, routineId ?? null, routineId ?? null);
+    return new Set(databaseRows(rows).map((row) => requiredStringColumn(row, "routine_id")));
+  }
+
   get(agentId: string, routineId: string): Routine | null {
     const routine = this.getRoutine(agentId, routineId);
     return routine ? toRoutine(routine) : null;
@@ -67,12 +83,12 @@ export class AgentRoutineStore extends RoutineStore {
     return duplicated;
   }
 
-  create(input: CreateRoutineInput, now = new Date()): Routine {
+  create(input: CreateRoutineInput & { legacyChat?: boolean }, now = new Date()): Routine {
     const { agentId, ...fields } = input;
     return toRoutine(this.createRoutine(agentId, fields, now));
   }
 
-  update(input: UpdateRoutineInput, now = new Date()): Routine {
+  update(input: UpdateRoutineInput & { legacyChat?: boolean }, now = new Date()): Routine {
     const { agentId, ...fields } = input;
     return toRoutine(this.updateRoutine(agentId, fields, now));
   }
@@ -118,6 +134,10 @@ export class AgentRoutineStore extends RoutineStore {
 
   activeRuns(agentId: string, routineId: string): RoutineRun[] {
     return this.activeRunRows(agentId, routineId).map(toRun);
+  }
+
+  openRuns(agentId: string): RoutineRun[] {
+    return this.openRunRows(agentId).map(toRun);
   }
 
   openRunDeliveryIds(agentId: string): ReadonlySet<string> {

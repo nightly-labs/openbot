@@ -15,7 +15,7 @@ import type {
   ResponseStyle,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
-import { plainTaskTitle, taskApproval } from "@openbot/team-client/agent-tasks";
+import { isAgentTaskListed, plainTaskTitle, taskApproval } from "@openbot/team-client/agent-tasks";
 import { retryOperationIds } from "@openbot/team-client/retry-operation-id";
 import type { AgentMessage, AgentProfile } from "@openbot/ui/data";
 import type { AgentTaskWait } from "@openbot/ui/features/conversation/AgentTasks";
@@ -290,7 +290,7 @@ export function TasksView(props: TasksViewProps) {
 
   const tasks = createMemo<AgentTask[]>(() => {
     const listed = props.agents
-      .flatMap((agent) => state.snapshots[agent.id]?.tasks ?? [])
+      .flatMap((agent) => state.snapshots[agent.id]?.tasks.filter(isAgentTaskListed) ?? [])
       .filter((entry) => !props.hiddenThreads?.has(entry.id));
     return state.pending ? [state.pending, ...listed] : listed;
   });

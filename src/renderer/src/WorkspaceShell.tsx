@@ -34,7 +34,6 @@ import { WorkspaceServerOnboarding } from "./features/onboarding/WorkspaceServer
 import { useRemoteDesktop } from "./features/remote-desktop/remote-desktop-context";
 import { createRoutineTimezonePrompt, desktopRoutineZoneTargets } from "./features/schedule/routine-timezone-prompt";
 import { ScreenAskHost } from "./features/screen-ask/ScreenAskHost";
-import { createScreenShortcutTakenToast } from "./features/screen-ask/screen-shortcut-taken-toast";
 import { DefaultServerRecovery } from "./features/servers/DefaultServerRecovery";
 import { EmptyWorkspace } from "./features/servers/EmptyWorkspace";
 import { createHostedUpsellOffline } from "./features/servers/hosted-server-upsell-controller";
@@ -59,6 +58,7 @@ import { WindowPageView } from "./features/window/WindowPageView";
 import { WorkspacePageRail } from "./features/window/WorkspacePageRail";
 import { useWindowPage } from "./features/window/window-page-context";
 import { useWorkspaceShortcuts } from "./features/window/workspace-shortcuts";
+import { createGlobalShortcutToasts } from "./global-shortcut-toast";
 import { useLayout } from "./layout";
 import { usePlatform } from "./platform";
 import { startupLoadingScene } from "./startup-animation-preference";
@@ -437,7 +437,7 @@ export function WorkspaceShell(props: {
       },
       showShortcuts: () => settings.openAppSettings(undefined, "keyboard"),
     });
-    createScreenShortcutTakenToast({ openSettings: () => settings.openAppSettings(undefined, "keyboard") });
+    createGlobalShortcutToasts(() => settings.openAppSettings(undefined, "keyboard"));
     createHostRestartToasts(() => remoteHosts().filter((host) => !followsServerUpdate(host.id)));
     createRoutineTimezonePrompt(() => desktopRoutineZoneTargets(servers()));
   }

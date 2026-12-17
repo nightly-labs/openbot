@@ -1,5 +1,43 @@
 [
   {
+    "version": "0.92.0",
+    "date": "2026-12-17",
+    "notices": [
+      "Mettez à jour le serveur que vous avez rejoint en version 0.92.0 pour utiliser les nouvelles fonctions du serveur.",
+      "Pour que les agents gèrent les messages de forum Discord dans un serveur Discord que vous avez connecté auparavant, donnez au rôle OpenBot l’autorisation Gérer les fils."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "OpenBot peut faire le point avant une échéance que vous mentionnez dans une discussion principale. Choisissez les serveurs et les sujets dans Réglages › Proactivité.",
+          "Connectez plusieurs comptes GitHub dans Connecteurs › GitHub. Les agents utilisent le compte qui peut accéder à chaque dépôt.",
+          "La page E-mail a Toutes les boîtes. Elle affiche les nouveaux e-mails de toutes les boîtes dans une seule liste.",
+          "Une carte d’approbation d’un outil d’application comporte « Autoriser pour cette demande ». L’agent ne redemande alors pas avant la fin de sa réponse.",
+          "Réglages › Apparence contient de nouveaux réglages de texte : Graisse du texte, Espacement des lettres, Taille du texte du chat et Interligne du chat.",
+          "Sur macOS, désactivez « Afficher OpenBot dans le Dock » dans Réglages › Comportement de l’application pour garder OpenBot uniquement dans la barre des menus."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "La page E-mail affiche chaque destinataire sous forme de puce, et les lignes Cc et Cci s’affichent toujours.",
+          "Les longues discussions, les grands canaux et les workflows ayant un long historique d’exécution s’ouvrent et se mettent à jour plus vite.",
+          "Déconnecter dans Réglages › Fournisseurs ne déconnecte que votre propre compte. Les autres comptes de ce fournisseur continuent de fonctionner."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Connectez-vous à un serveur MCP d’un serveur rejoint depuis openbot.run/app sans copier d’adresse.",
+          "Arrêter met fin à un tour d’agent qui reste « En cours » après l’arrêt de son fournisseur.",
+          "La connexion à Gemini fonctionne de nouveau sous macOS, Linux et Windows.",
+          "Une conversation e-mail n’affiche que ses vraies réponses."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.91.0",
     "date": "2026-12-16",
     "notices": [

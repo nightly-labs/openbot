@@ -42,12 +42,16 @@ export function scheduleRoutinePorts(
   if (!api) return undefined;
   const localHost = server.kind === "local";
   const remote = server.kind === "remote";
-  const runPlace = localHost || (remote && serverSupportsCapability(server, "routine-run-place-v1"));
-  const once = localHost || (remote && serverSupportsCapability(server, "routines-once-v1"));
-  const checkScripts = localHost || (remote && serverSupportsCapability(server, "routine-check-scripts-v1"));
   const eventApi = runtime ? runtime.admin?.eventRoutines : desktopChatEventRoutinesApi(server, undefined);
   return (agentId) => {
-    const legacy = agentRoutinesPort(agentId, undefined, localHost, api, runPlace, undefined, once, checkScripts);
+    const legacy = agentRoutinesPort(agentId, {
+      localHost,
+      api,
+      runPlace: remote && serverSupportsCapability(server, "routine-run-place-v1"),
+      onceSchedule: remote && serverSupportsCapability(server, "routines-once-v1"),
+      checkScripts: remote && serverSupportsCapability(server, "routine-check-scripts-v1"),
+      routineCards: remote && serverSupportsCapability(server, "routine-cards-v1"),
+    });
     return eventApi ? eventRoutinesPort({ kind: "agent", id: agentId }, eventApi, legacy) : legacy;
   };
 }
@@ -64,6 +68,7 @@ export function scheduleRoutineCreate(
       limitPolicy: sample.limitPolicy,
       missedPolicy: sample.missedPolicy,
       runIn: sample.runIn,
+      routineCards: sample.routineCards,
     },
     save: async (routine: RoutineCalendarNewRoutine) => {
       const port = ports(routine.agentId);

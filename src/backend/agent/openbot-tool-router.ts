@@ -597,6 +597,7 @@ export interface OpenBotToolRouterHooks {
   runsTurn(agentId: string): boolean;
   interrupt(agentId: string, turnId: string, mayStop: () => boolean): Effect.Effect<boolean, ToolOperationFailed>;
   turnActivity(agentId: string, turnId: string | null): { startedAt: number | null; lastEventAt: number | null };
+  storedActivity(): ReadonlyMap<string, number>;
   turnUnfinished(turnId: string): boolean;
   startedTask(turnId: string): void;
   requestNoUpdate(
@@ -2896,6 +2897,7 @@ export class OpenBotToolRouter {
       const unresolved = this.#mailbox.unresolvedAgentIds();
       const openWaits = this.#waits.countByAgent();
       const requesterIds = this.#memberRequesters(senderAgentId, params.turnId);
+      const storedActivity = this.#hooks.storedActivity();
       const agents = this.#reachableAgents(senderAgentId, requesterIds).map((agent) => {
         const deliveries = this.#mailbox.listQueue(agent.id).deliveries;
         const queuedMessages = deliveries.filter((delivery) => delivery.status === "queued").length;
@@ -2909,7 +2911,7 @@ export class OpenBotToolRouter {
         const waitingFor = working ? this.#attention.waitsFor(agent.id) : [];
         const lastActivity = deliveries.reduce(
           (latest, delivery) => Math.max(latest, Date.parse(delivery.createdAt) || 0),
-          Math.max(lastEventAt ?? 0, startedAt ?? 0),
+          Math.max(lastEventAt ?? 0, startedAt ?? 0, storedActivity.get(agent.id) ?? 0),
         );
         return {
           id: agent.id,

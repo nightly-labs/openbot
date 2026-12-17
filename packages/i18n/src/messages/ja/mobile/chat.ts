@@ -28,6 +28,7 @@ export const messages = {
   "mobile.chat.routine.failed": "ルーティンが失敗しました",
   "mobile.chat.routine.interrupted": "ルーティンが中断されました",
   "mobile.chat.routine.cancelled": "ルーティンがキャンセルされました",
+  "mobile.chat.routine.openThread": "スレッドを開く",
   "mobile.chat.routine.created": "ルーティンを作成しました",
   "mobile.chat.routine.updated": "ルーティンを更新しました",
   "mobile.chat.routine.deleted": "ルーティンを削除しました",

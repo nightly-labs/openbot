@@ -22,6 +22,7 @@ import { NOTIFICATION_RULES_CAPABILITY } from "@openbot/contracts/team-protocol/
 import { PUSH_NOTIFICATION_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-threads-v1";
 import { PUSH_NOTIFICATION_VOICE_CALL_QUIET_MS } from "@openbot/contracts/team-protocol/push-notification-voice-call-v1";
 import { PUSH_NOTIFICATION_WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-workflows-v1";
+import { ROUTINE_CARDS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-cards-v1";
 import { createFormat, resolveLocale, translateFor } from "@openbot/i18n";
 import { redactText, toLogValue } from "@openbot/logging";
 import {
@@ -835,7 +836,12 @@ export class PushNotificationService {
     const threadUnread = (agentId: string, taskId: string): boolean | null => {
       let agentReads = threadReads.get(agentId);
       if (!agentReads) {
-        agentReads = this.#options.agents.listTaskReads(agentId, memberId, exclusions);
+        agentReads = this.#options.agents.listTaskReads(
+          agentId,
+          memberId,
+          exclusions,
+          !registration.capabilities.has(ROUTINE_CARDS_CAPABILITY),
+        );
         threadReads.set(agentId, agentReads);
       }
       const read = agentReads.find((candidate) => candidate.taskId === taskId);
@@ -887,7 +893,8 @@ export class PushNotificationService {
 
 function voiceCallThread(received: PushNotice): string | null {
   if (received.type === "turn-completed") return received.threadId;
-  if (received.type === "thread-turn-completed" || received.type === "task-report-shown") return received.turn.threadId;
+  if (received.type === "thread-turn-completed" || received.type === "task-report-shown")
+    return received.turn.routineReport?.threadId ?? received.turn.threadId;
   return null;
 }
 
@@ -919,7 +926,10 @@ function heldEventUnseen(
   if (event.type === "error") return null;
   if (event.type === "task-report-shown") return (reads[event.turn.agentId]?.unreadCount ?? 0) > 0;
   if (event.type === "thread-turn-completed") {
-    return event.turn.status === "completed" ? threadUnread(event.turn.agentId, event.taskId) : null;
+    if (event.turn.status !== "completed") return null;
+    const report = event.turn.routineReport;
+    if (report?.taskId === null) return (reads[event.turn.agentId]?.unreadCount ?? 0) > 0;
+    return threadUnread(event.turn.agentId, report?.taskId ?? event.taskId);
   }
   if (event.type === "provider-sign-in-wait") return true;
   if (event.type !== "turn-completed") return true;

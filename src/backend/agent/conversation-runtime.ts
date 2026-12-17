@@ -182,7 +182,11 @@ export class ConversationRuntime {
   #setSnapshot(agentId: string, snapshot: ConversationSnapshot, digests: MessageDigests): void {
     if (snapshot.threadId && this.#forgottenExecutionThreads.has(snapshot.threadId)) return;
     const current = this.#snapshots.get(agentId);
-    if (current?.activeTurnId && current.activeTurnId === snapshot.activeTurnId) {
+    if (
+      current?.activeTurnId &&
+      current.threadId === snapshot.threadId &&
+      current.activeTurnId === snapshot.activeTurnId
+    ) {
       const source = this.#windowSource(snapshot);
       const bounded = boundedConversationSnapshot(
         snapshot,
@@ -912,6 +916,8 @@ export class ConversationRuntime {
         if (!published) return;
         sortConversationMessages(published.messages);
         const digests = messageDigests();
+        const live = this.loadedSnapshot(agentId);
+        if (live && live.threadId === published.threadId) published = copySnapshotContents(live, published);
         this.#keepSnapshot(agentId, published, digests);
         this.publishConversation(published, conversationContentSignature(published, digests.hash));
       },
@@ -937,6 +943,7 @@ export class ConversationRuntime {
         if (!published) return;
         sortConversationMessages(published.messages);
         const digests = messageDigests();
+        published = copySnapshotContents(current, published);
         this.#setSnapshot(agentId, published, digests);
         this.publishConversation(published, conversationContentSignature(published, digests.hash));
       },

@@ -93,6 +93,8 @@ const HUE_COLORS: Readonly<Record<AvatarHue, string>> = {
 
 export const AVATAR_EXPRESSIONS: readonly ExpressionId[] = EXPRESSIONS.map((option) => option.id);
 
+export { plushExpression as plushAvatarExpression } from "@norbert_bodziony/bloub/plush/appearance";
+
 export const AVATAR_HUE_CHOICES: ReadonlyArray<{ hue: AvatarHue; label: string }> = [
   { hue: 0, label: "Red" },
   { hue: 30, label: "Orange" },

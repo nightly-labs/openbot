@@ -147,6 +147,7 @@ function caller(worker: Unstable_DevWorker): Probe {
 const reads = (pattern: RegExp, session?: string) => (result: ProbeResult) =>
   result.d1.filter((call) => pattern.test(call.sql) && (session === undefined || call.session === session));
 const walletReads = reads(/FROM remote_hosts h JOIN remote_memberships m/u);
+const currencyReads = reads(/SELECT currency FROM billing_subscriptions/u);
 const ownerReads = reads(/FROM auth_sessions WHERE token_hash IN/u);
 const liveFilterReads = reads(/FROM auth_sessions WHERE token_hash IN .* AND revoked_at IS NULL AND expires_at > \?$/u);
 const emailReads = reads(/^SELECT lower\(email\) AS email FROM users WHERE id = \?1$/u);
@@ -186,8 +187,12 @@ async function walletOffKeepsReplicaReads(probe: Probe) {
       request.ok &&
       walletReads(first).length === 1 &&
       walletReads(second).length === 1 &&
+      currencyReads(first).length === 1 &&
+      currencyReads(second).length === 1 &&
       sessionsOf(walletReads(second)).join() === "replica" &&
-      sessionsOf(walletReads(request)).join() === "primary",
+      sessionsOf(currencyReads(second)).join() === "replica" &&
+      sessionsOf(walletReads(request)).join() === "primary" &&
+      sessionsOf(currencyReads(request)).join() === "primary",
     { first: first.value, second: walletReads(second), request: walletReads(request) },
   );
 }
@@ -202,6 +207,8 @@ async function walletOnCachesAndPurges(probe: Probe) {
       second.ok &&
       walletReads(first).length === 1 &&
       walletReads(second).length === 0 &&
+      currencyReads(first).length === 1 &&
+      currencyReads(second).length === 0 &&
       JSON.stringify(first.value) === JSON.stringify(second.value),
     { first: first.value, second: second.value, d1: walletReads(second) },
   );
@@ -248,9 +255,35 @@ async function walletOnCachesAndPurges(probe: Probe) {
       afterRequest.ok &&
       sessionsOf(walletReads(request)).join() === "primary" &&
       walletReads(afterRequest).length === 0 &&
+      currencyReads(afterRequest).length === 0 &&
       servers(afterRequest).includes("h-d:member") &&
       JSON.stringify(request.value) === JSON.stringify(afterRequest.value),
     { request: request.value, afterRequest: afterRequest.value },
+  );
+
+  await probe(wallet("on"), { op: "set-license-quietly", userId, currency: "usd", status: "active" });
+  const staleCurrency = await probe(wallet("on"), { op: "credits-currency", userId, reads: "replica" });
+  const purged = await probe(wallet("on"), { op: "purge-locked-currency", userId });
+  const afterPurge = await probe(wallet("on"), { op: "credits-currency", userId, reads: "replica" });
+  const cachedUsd = await probe(wallet("on"), { op: "credits-currency", userId, reads: "replica" });
+  check(
+    "G8 on: locked currency caches unlocked and locked answers and refreshes immediately on purge",
+    staleCurrency.ok &&
+      staleCurrency.value === "eur" &&
+      currencyReads(staleCurrency).length === 0 &&
+      purged.ok &&
+      afterPurge.ok &&
+      afterPurge.value === "usd" &&
+      sessionsOf(currencyReads(afterPurge)).join() === "replica" &&
+      cachedUsd.ok &&
+      cachedUsd.value === "usd" &&
+      currencyReads(cachedUsd).length === 0,
+    {
+      stale: staleCurrency.value,
+      afterPurge: afterPurge.value,
+      afterPurgeD1: currencyReads(afterPurge),
+      cachedUsdD1: currencyReads(cachedUsd),
+    },
   );
 }
 
