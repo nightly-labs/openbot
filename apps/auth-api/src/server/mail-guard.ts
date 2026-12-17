@@ -116,7 +116,7 @@ export const RECORD_HUMAN_CHECK_SQL = `INSERT INTO mail_recipient_days(address_h
 const RELEASE_SIGN_IN_CODE_SQL = `UPDATE mail_recipient_days SET sends = sends - 1
   WHERE address_hash = ?1 AND day = ?2 AND sends > 0`;
 
-export const COUNT_BOUNCE_RETRY_SQL = `INSERT INTO mail_recipient_days(address_hash, day, sends) VALUES (?1, ?2, 1)
+const COUNT_BOUNCE_RETRY_SQL = `INSERT INTO mail_recipient_days(address_hash, day, sends) VALUES (?1, ?2, 1)
   ON CONFLICT(address_hash, day) DO UPDATE SET sends = sends + 1 WHERE sends < ?3
   RETURNING sends`;
 
