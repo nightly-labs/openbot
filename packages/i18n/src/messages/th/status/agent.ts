@@ -6,6 +6,8 @@ export const messages = {
   "status.agent.mcpSignInPageDoneDetail": "เอเจนต์จะลองส่งคำขออีกครั้ง",
   "status.agent.mcpSignInPageDecline": "ไม่ลงชื่อเข้าใช้",
   "status.agent.mcpSignInPageDeclineDetail": "คำขอจะหยุด",
+  "status.agent.mcpServerStoppedSendMessage":
+    "เซิร์ฟเวอร์ MCP {name} หยุดทำงาน หากต้องการใช้อีกครั้ง ให้ส่งข้อความหลังจากเอเจนต์ทำเสร็จ",
   "status.agent.mcpToolApproval": "ใช้แอป {app}: {tool}",
   "status.agent.elicitationMoreOptions": "ตัวเลือกเพิ่มเติม: {options} หากต้องการเลือก ให้พิมพ์เป็นคำตอบ",
   "status.agent.planApprovalHeader": "อนุมัติแผน",

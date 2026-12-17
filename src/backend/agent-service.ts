@@ -182,6 +182,7 @@ import {
   type MediaApprovalOffer,
   MODEL_SWITCH_ITEM_TYPES,
   type ModelSwitchReason,
+  NO_ANSWER_NOTICE_ITEM_TYPE,
   type QueueSteerFallback,
   type RespondToCreditsHoldInput,
   type RespondToMediaApprovalInput,
@@ -257,6 +258,7 @@ import type { ChatVisualPreviewHost } from "./agent/chat-visual-preview";
 import type { ClientBrowser } from "./agent/client-browser-tools";
 import type { ClientComputer } from "./agent/client-computer-tools";
 import { CodexIdleSessions } from "./agent/codex-idle-sessions";
+import { CodexMcpStopRecovery } from "./agent/codex-mcp-stop-recovery";
 import type { SetCommitCoAuthor } from "./agent/commit-co-author-tool";
 import { ContextCompaction, type ContextCompactionReport, compactsOnRequest } from "./agent/context-compaction";
 import { ConversationReader } from "./agent/conversation-reader";
@@ -815,6 +817,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #boot: BootRecovery;
   readonly #deltas: DeltaBuffer;
   readonly #turn: TurnLifecycle;
+  readonly #codexMcpStops: CodexMcpStopRecovery;
   readonly #compaction: ContextCompaction;
   readonly #duplication: DuplicationGate;
   readonly #removal: AgentRemoval;
@@ -2363,6 +2366,27 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         asksUserInTurn: (agentId, threadId, turnId) => this.#attention.asksUserInTurn(agentId, threadId, turnId),
       },
     });
+    this.#codexMcpStops = new CodexMcpStopRecovery({
+      servers: (agentId) => this.enabledMcpServers(agentId),
+      refresh: (agentId) => {
+        Effect.runFork(
+          this.#threads.refreshAgentRuntime(agentId).pipe(
+            Effect.catchCause((cause) =>
+              Cause.hasInterruptsOnly(cause)
+                ? Effect.void
+                : Effect.sync(() =>
+                    logger.warn("OpenBot could not refresh an agent after its MCP server stopped.", {
+                      agentId,
+                      error: redactText(Cause.pretty(cause)),
+                    }),
+                  ),
+            ),
+            Effect.forkIn(this.#scope, { startImmediately: true }),
+          ),
+        );
+      },
+      notify: (agentId, threadId, serverName) => this.#noteMcpServerStopped(agentId, threadId, serverName),
+    });
     this.#turn = new TurnLifecycle({
       store,
       mailbox,
@@ -2401,6 +2425,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         awaitsChannelResult: (agentId, taskId, turnIds) =>
           this.#channelRequestReturns.awaitsResult(agentId, taskId, turnIds),
         emitToolUsage: (usage) => this.emit("toolUsage", usage),
+        codexMcpCallEnded: (agentId, threadId, turnId, server, transportClosed) =>
+          this.#codexMcpStops.callEnded(agentId, threadId, turnId, server, transportClosed),
         turnModel: (agentId, turnId) => this.#drain.modelForTurn(agentId, turnId),
         turnAccount: (agentId, turnId) => this.#drain.accountForTurn(agentId, turnId),
         mayFailOver: (agentId) => this.#mayFailOver(agentId),
@@ -5649,6 +5675,24 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ),
       );
   });
+
+  #noteMcpServerStopped(agentId: string, threadId: string, serverName: string): void {
+    const message: ConversationMessage = {
+      id: `mcp-server-stopped-${randomUUID()}`,
+      author: "system",
+      source: "system",
+      status: "completed",
+      createdAt: new Date().toISOString(),
+      itemType: NO_ANSWER_NOTICE_ITEM_TYPE,
+      text: sourceText("status.agent.mcpServerStoppedSendMessage", { name: serverName }),
+    };
+    try {
+      if (this.#store.ownsThread(threadId)) this.#appendSystemMessage(agentId, message, "thread.mcp-server-stopped");
+      else this.#appendSideThreadSystemMessage(agentId, threadId, message, "thread.mcp-server-stopped");
+    } catch (error) {
+      this.#emitError("mcp_server_stopped_notice_failed", error, agentId);
+    }
+  }
 
   #appendSystemMessage(agentId: string, message: ConversationMessage, eventType: string): void {
     const database = this.#store.database;

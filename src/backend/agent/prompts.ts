@@ -351,6 +351,21 @@ export function codexAppNeedsAutoReview(item: unknown): boolean {
   });
 }
 
+export interface CodexMcpCallEnd {
+  server: string;
+  transportClosed: boolean;
+}
+
+export function codexMcpCallEnd(item: unknown): CodexMcpCallEnd | null {
+  const server = getString(item, "server");
+  if (getString(item, "type") !== "mcpToolCall" || !server) return null;
+  const status = getString(item, "status");
+  if (status === "completed") return { server, transportClosed: false };
+  if (status !== "failed") return null;
+  const message = getString(getRecord(item, "error"), "message") ?? "";
+  return /transport closed/iu.test(message) ? { server, transportClosed: true } : null;
+}
+
 const CODEX_MCP_TOOL_CALL_APPROVAL_KIND = "mcp_tool_call";
 
 export const MCP_TOOL_CONSENT_ALLOW_ONCE: Record<string, string[]> = {

@@ -110,7 +110,7 @@ import {
 } from "./plan-continuation";
 import { PLAN_UPDATED_METHOD, planFromNotification } from "./plan-updates";
 import { PromptSuggestions } from "./prompt-suggestions";
-import { codexAppNeedsAutoReview } from "./prompts";
+import { codexAppNeedsAutoReview, codexMcpCallEnd } from "./prompts";
 import {
   GEMINI_INVALID_CREDENTIALS,
   isBalanceDiagnostic,
@@ -348,6 +348,7 @@ export interface TurnHooks {
   awaitsChannelResult(agentId: string, taskId: string | null, turnIds: ReadonlySet<string> | null): boolean;
   routineRunEndedQuiet?(turnId: string): void;
   emitToolUsage(usage: ToolUsageSignal): void;
+  codexMcpCallEnded(agentId: string, threadId: string, turnId: string, server: string, transportClosed: boolean): void;
   turnModel(agentId: string, turnId: string): string | null;
   turnAccount(agentId: string, turnId: string): RunAccount | undefined;
   mayFailOver(agentId: string): boolean;
@@ -2235,6 +2236,16 @@ export class TurnLifecycle {
           if (agent && codexSandboxMode(agent) === "danger-full-access")
             this.#hooks.emitError("mcp_app_auto_review", sourceText("error.backend.mcpAppAutoReview"), agentId);
         }
+        const mcpCall =
+          notification.method === "item/completed" && source.provider === "codex" ? codexMcpCallEnd(item) : null;
+        if (mcpCall)
+          this.#hooks.codexMcpCallEnded(
+            agentId,
+            this.#conversation.publicThreadId(agentId, threadId),
+            turnId,
+            mcpCall.server,
+            mcpCall.transportClosed,
+          );
         const itemId = getString(item, "id");
         if (itemId) this.#itemTurns.set(itemId, turnId);
         if (itemId && item.failureReport === true) this.#runningTurns.get(turnId)?.failureReports.add(itemId);

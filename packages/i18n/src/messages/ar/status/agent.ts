@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.mcpServerStoppedSendMessage":
+    "توقف خادم MCP {name} عن العمل. لاستخدامه مرة أخرى، أرسل رسالة بعد أن ينتهي الوكيل.",
   "status.agent.mcpToolApproval": "استخدام تطبيق {app}: {tool}",
   "status.agent.claudeWriteOutside": "الكتابة إلى {path}، خارج مساحة عمل الوكيل والمجلد المشترك والمجلدات المؤقتة.",
   "status.agent.contextCleared": "تم مسح السياق. تبدأ دردشة جديدة هنا.",

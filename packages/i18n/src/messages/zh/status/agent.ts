@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.mcpServerStoppedSendMessage":
+    "MCP 服务器 {name} 已停止工作。要再次使用它，请在助手完成后发送一条消息。",
   "status.agent.mcpToolApproval": "使用 {app} 应用：{tool}",
   "status.agent.claudeWriteOutside": "写入 {path}，它位于助手的工作区、共享文件夹和临时文件夹之外。",
   "status.agent.contextCleared": "上下文已清除。新的聊天从这里开始。",
