@@ -111,12 +111,9 @@ export function effectiveNotificationKinds(
   return rules.defaults.kinds;
 }
 
-function otherMembersAgent(rules: NotificationRules, target: NotificationTarget): boolean {
+export function otherMembersAgentMuted(rules: NotificationRules, agentId: string | null): boolean {
   return (
-    rules.defaults.onlyMyAgents === true &&
-    target.kind !== "channel" &&
-    target.agentId !== null &&
-    (rules.otherMembersAgentIds?.includes(target.agentId) ?? false)
+    rules.defaults.onlyMyAgents === true && agentId !== null && (rules.otherMembersAgentIds?.includes(agentId) ?? false)
   );
 }
 
@@ -126,7 +123,7 @@ export function notificationAllowed(
   device: NotificationDevice,
   now: number,
 ): boolean {
-  if (otherMembersAgent(rules, target)) return false;
+  if (target.kind !== "channel" && otherMembersAgentMuted(rules, target.agentId)) return false;
   const chain = exceptionChain(rules, target);
   if (chain.some((exception) => !exception.devices[device])) return false;
   if (

@@ -129,6 +129,7 @@ const { RemoteServerManager } = await import("../src/main/remote-server-manager"
 const { createRendererForwarders } = await import("../src/main/renderer-forwarders");
 const { desktopRulesAgentEventLevel, desktopShowsAgentEvent } = await import("../src/main/desktop-notifications");
 const { PushNotificationService } = await import("../src/main/push-notifications");
+const { notificationRulesQuietAgents } = await import("../src/main/notification-rule-filters");
 const { BrowserWindow } = await import("electron");
 const mainWindow = new BrowserWindow();
 
@@ -732,7 +733,15 @@ try {
       await setLevel("all");
       assert.equal(quiet, 0, "The phone got a notification of another member's agent with Only my agents on.");
       assert.equal(shownOff, 1, "The phone stayed quiet for another member's agent with Only my agents off.");
-      return { shown: shownSince(from), quiet, shownOff };
+      const liveActivityQuiet = [true, false].map((on) =>
+        notificationRulesQuietAgents(otherMembersAgent(on), [agentId], "phone", Date.now()).has(agentId),
+      );
+      assert.deepEqual(
+        liveActivityQuiet,
+        [true, false],
+        "The Live Activity showed another member's agent with Only my agents on, or hid it with the switch off.",
+      );
+      return { shown: shownSince(from), quiet, shownOff, liveActivityQuiet };
     },
   );
 

@@ -13392,9 +13392,13 @@ try {
       [bobEvent, adaEvent],
     );
 
-    const onlyMine = await rulesCall(NOTIFICATION_RULES_ROUTES.defaults, bobToken, {
-      defaults: { ...defaults, onlyMyAgents: true, updatedAt: 400 },
-    });
+    const onlyMineCall = (json: unknown) =>
+      call("POST", NOTIFICATION_RULES_ROUTES.defaults, {
+        token: bobToken,
+        json,
+        capabilities: [...capabilities, NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY],
+      });
+    const onlyMine = await onlyMineCall({ defaults: { ...defaults, onlyMyAgents: true, updatedAt: 400 } });
     const accessBefore = accessLevels;
     accessLevels = {
       revision: 90,
@@ -13409,21 +13413,31 @@ try {
     const bobOthersOld = await rulesCall(NOTIFICATION_RULES_ROUTES.read, bobToken, {}, 6);
     const adaOthers = await rulesCall(NOTIFICATION_RULES_ROUTES.read, adaToken, {});
     accessLevels = accessBefore;
-    const onlyMineOff = await rulesCall(NOTIFICATION_RULES_ROUTES.defaults, bobToken, {
-      defaults: { ...defaults, onlyMyAgents: false, updatedAt: 401 },
+    const olderClient = await rulesCall(NOTIFICATION_RULES_ROUTES.defaults, bobToken, {
+      defaults: { ...defaults, awayAfterSeconds: 60, updatedAt: 401 },
     });
+    const onlyMineOff = await onlyMineCall({ defaults: { ...defaults, onlyMyAgents: false, updatedAt: 402 } });
     check(
-      "Only my agents is saved, and the rules list the agents that a role gives with chat only to other members (#32685)",
+      "Only my agents is saved, a client without the capability keeps it, and the rules list the agents that a role gives with chat only to other members (#32685)",
       list(field(compatibility.body, "capabilities")).includes(NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY) &&
         field(onlyMine.body, "defaults", "onlyMyAgents") === true &&
         field(bobOthers.body, "defaults", "onlyMyAgents") === true &&
         isDeepStrictEqual(field(bobOthers.body, "otherMembersAgentIds"), ["agent-oc", "agent-pi"]) &&
         isDeepStrictEqual(field(bobOthersOld.body, "otherMembersAgentIds"), ["agent-oc"]) &&
         field(adaOthers.body, "otherMembersAgentIds") === undefined &&
+        field(olderClient.body, "defaults", "awayAfterSeconds") === 60 &&
+        field(olderClient.body, "defaults", "onlyMyAgents") === true &&
         onlyMineOff.status === 200 &&
         field(onlyMineOff.body, "defaults", "onlyMyAgents") === undefined &&
         field(onlyMineOff.body, "otherMembersAgentIds") === undefined,
-      [summary(onlyMine), summary(bobOthers), summary(bobOthersOld), summary(adaOthers), summary(onlyMineOff)],
+      [
+        summary(onlyMine),
+        summary(bobOthers),
+        summary(bobOthersOld),
+        summary(adaOthers),
+        summary(olderClient),
+        summary(onlyMineOff),
+      ],
     );
   }
 
