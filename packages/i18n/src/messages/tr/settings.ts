@@ -402,6 +402,13 @@ export const messages = {
     "Açık: kullanım ve güvenilirlik meta verileri, hesap kimliğiniz ve e-postanızla, sizin ve ajanlarınızın ziyaret ettiği web siteleriyle, araç kullanımıyla ve kurulumunuzun günlük özetiyle birlikte OpenBot'un kendi barındırdığı analitiğe gider. Kapalı: yalnızca tur ve token sayıları gibi temel kullanım bilgileri, rastgele bir kurulum kimliğiyle gider. Sohbetler, dosyalar ve istemler hiçbir zaman gönderilmez.",
   "settings.analytics.webDescription":
     "Açık: kullanım ve güvenilirlik meta verileri hesap kimliğiniz ve e-postanızla birlikte OpenBot'un kendi barındırdığı analizlerine gönderilir. Kapalı: aynı meta veriler yalnızca rastgele bir kurulum kimliğiyle gönderilir. Sohbetler, dosyalar ve istemler asla gönderilmez. Bu ayar bu tarayıcı için geçerlidir.",
+  "settings.telemetryOff.title": "Tüm telemetriyi kapat",
+  "settings.telemetryOff.description":
+    "Bu uygulama ve bu bilgisayardaki sunucu kullanım verisi ya da hata raporu göndermez. OpenBot rastgele kurulum kimliğini siler.",
+  "settings.telemetryOff.confirmTitle": "Tüm telemetri kapatılsın mı?",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot bu uygulamadan ve bu bilgisayardaki sunucudan kullanım verisi ve hata raporu göndermeyi durdurur. Bir sorun olduğunda bunu göremeyiz, bu yüzden daha yavaş düzeltiriz.",
+  "settings.telemetryOff.confirm": "Kapat",
   "settings.tab.general.title": "Genel ayarlar",
   "settings.tab.general.description": "Sohbetlerin nasıl çalışacağını ve OpenBot'un neyi paylaşacağını seçin.",
   "settings.tab.agents.title": "Ajanlar",
@@ -962,10 +969,13 @@ export const messages = {
     "Daha yavaş. 30 dil, İngilizceyle karışık Çince de. Konuşulan dili kendisi bulur.",
   "settings.voice.model.senseVoice.description": "Hızlı. Çince, Kantonca, Japonca, Korece ve İngilizce.",
   "settings.voice.model.zipformerThai.description": "Hızlı. Yalnızca Tayca. Küçük bir indirme.",
+  "settings.voice.model.lomasubOpen.description": "Zipformer Thai'den daha az hata. Yalnızca Tayca. Daha yavaş.",
   "settings.voice.language.findsItself":
     "Bu model konuşulan dili kendisi bulur. Bir dil belirlemek için Whisper, Cohere veya ElevenLabs kullanın.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai yalnızca Taycayı tanır. Bir dil belirlemek için Whisper, Cohere veya ElevenLabs kullanın.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open yalnızca Taycayı tanır. Bir dil belirlemek için Whisper, Cohere veya ElevenLabs kullanın.",
   "settings.voice.languages.title": "Tercih edilen diller",
   "settings.voice.languages.description": "Bu dilleri iyi bilen modeller, önerilen olarak en üstte gösterilir.",
   "settings.voice.languages.edit": "Tercih edilen dilleri düzenle",

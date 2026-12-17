@@ -86,6 +86,7 @@ const FIXED_LANGUAGE: Partial<Record<VoiceModelInfo["id"], { language: VoiceLang
   "qwen3-asr-0.6b": { language: AUTOMATIC_VOICE_LANGUAGE, description: "settings.voice.language.findsItself" },
   "sense-voice-small": { language: AUTOMATIC_VOICE_LANGUAGE, description: "settings.voice.language.findsItself" },
   "zipformer-thai": { language: "th", description: "settings.voice.language.thaiOnly" },
+  "lomasub-open": { language: "th", description: "settings.voice.language.lomasubThaiOnly" },
   "parakeet-unified-en-0.6b": { language: "en", description: "settings.voice.language.parakeetUnifiedEnglishOnly" },
   "bark-3.0-plus": { language: "en", description: "settings.voice.language.englishOnly" },
 };

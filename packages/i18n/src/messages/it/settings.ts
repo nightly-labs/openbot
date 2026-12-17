@@ -411,6 +411,13 @@ export const messages = {
     "Attivo: i metadati di utilizzo e affidabilità vanno all’analisi self-hosted di OpenBot con l’ID e l’email del tuo account, i siti web visitati da te e dai tuoi agenti, l’uso degli strumenti e un riepilogo giornaliero della tua configurazione. Disattivo: vanno solo i dati di utilizzo di base, come turni e numero di token, con un ID di installazione casuale. Chat, file e prompt non vengono mai inviati.",
   "settings.analytics.webDescription":
     "Attivo: i metadati di utilizzo e affidabilità vanno all’analisi self-hosted di OpenBot con l’ID e l’email del tuo account. Disattivo: gli stessi metadati vanno solo con un ID di installazione casuale. Chat, file e prompt non vengono mai inviati. Questa impostazione vale per questo browser.",
+  "settings.telemetryOff.title": "Disattiva tutta la telemetria",
+  "settings.telemetryOff.description":
+    "Questa app e il server di questo computer non inviano dati di utilizzo né segnalazioni di errore. OpenBot elimina l’ID di installazione casuale.",
+  "settings.telemetryOff.confirmTitle": "Disattivare tutta la telemetria?",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot smette di inviare dati di utilizzo e segnalazioni di errore da questa app e dal server di questo computer. Se qualcosa non funziona non lo vediamo, quindi lo correggiamo più lentamente.",
+  "settings.telemetryOff.confirm": "Disattiva",
   "settings.tab.general.title": "Generale",
   "settings.tab.general.description": "Scegli come funzionano le chat e cosa condivide OpenBot.",
   "settings.tab.agents.title": "Agenti",
@@ -975,10 +982,13 @@ export const messages = {
     "Più lento. 30 lingue, anche cinese misto a inglese. Riconosce da solo la lingua parlata.",
   "settings.voice.model.senseVoice.description": "Veloce. Cinese, cantonese, giapponese, coreano e inglese.",
   "settings.voice.model.zipformerThai.description": "Veloce. Solo tailandese. Download leggero.",
+  "settings.voice.model.lomasubOpen.description": "Meno errori di Zipformer Thai. Solo tailandese. Più lento.",
   "settings.voice.language.findsItself":
     "Questo modello riconosce da solo la lingua parlata. Per impostare una lingua, usa Whisper, Cohere o ElevenLabs.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai riconosce solo il tailandese. Per impostare una lingua, usa Whisper, Cohere o ElevenLabs.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open riconosce solo il tailandese. Per impostare una lingua, usa Whisper, Cohere o ElevenLabs.",
   "settings.voice.languages.title": "Lingue preferite",
   "settings.voice.languages.description":
     "I modelli che conoscono bene queste lingue compaiono per primi, come suggeriti.",

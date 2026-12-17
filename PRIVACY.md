@@ -255,7 +255,9 @@ account service or analytics by these tools.
 ## Incoming MCP connections
 
 The [OpenBot MCP server](docs/openbot-mcp.md) is off by default. The owner or an admin selects the agents,
-actions and resources that each app or peer can use. The listener runs on loopback. If you
+actions and resources that each app or peer can use. The agents can be any agents that are not hidden,
+also agents with Full access, Computer Use or added folders. Such an agent can act on this computer
+for the app as it does for you. The listener runs on loopback. If you
 configure [remote access](docs/openbot-mcp-remote.md), the HTTPS proxy can see requests,
 credentials, responses and files. Only use a proxy that you trust. When you accept an invitation,
 the host contacts the address in the link and saves a disabled MCP connection with a bearer token.
@@ -452,7 +454,7 @@ for that Checkout page. It is not sent to analytics. When you open an invite lin
 address with `?ref=CODE`), the website saves the code and the time in its `localStorage` for 30 days.
 When you sign in on the web, the web client sends the code to the account service and removes it from
 `localStorage`. On the desktop, on the web and on the phone, you can also type an invite link or code
-on the sign-in screen; the app sends only the code. The account service uses a code only for a new account. It is not sent to analytics. The invite page shows the first name from the profile of the account that made the link to anyone who opens the link. It shows no other name, picture or email. When you choose a language on the website, it saves
+on the sign-in screen; the app sends only the code. The account service uses a code only for a new account. It is not sent to analytics. An email link (an openbot.run address with `?email=…&emailAccount=…&emailMessage=…`, made by "Copy link" or by an agent) has the ID of the OpenBot server, the ID of the mailbox and the Message-ID of the email, which often has the domain of the sender. It has no subject, sender name or text. When you open the link in a browser, the browser sends the address to openbot.run, which only gives the web client page and does not store or log it. The web client removes the values from the address and sends the Message-ID only to the OpenBot server, which finds the email. The invite page shows the first name from the profile of the account that made the link to anyone who opens the link. It shows no other name, picture or email. When you choose a language on the website, it saves
 the language code, and nothing else, in the `openbot_lang` cookie for one year, so that the next
 pages open in that language. The browser sends this cookie only to openbot.run. OpenPanel can also derive
 session, device, browser, operating-system, network, and approximate geographic metadata from a
@@ -608,6 +610,16 @@ geographic metadata from each request, as for other events. Because the session 
 network and the browser, on the day that you turn analytics off, OpenPanel can show the last events
 with your account and the first events with the install ID in one session. The install ID is used
 only while analytics is off: with analytics on, events of a signed-out user carry no ID.
+
+The desktop app also has a switch that turns off all telemetry. To show it, hold Option (Alt on
+Windows and Linux) and click **Link analytics to my account** in Settings > General. When you turn
+the switch on, the local host sends one last event, `system_telemetry_disabled`, with your account ID
+when analytics is linked, or else with the install ID. After it, the desktop app, the local host and
+the other servers that the app runs on this computer send no product events and no error reports,
+with or without an account, and OpenBot deletes their install ID files. The **Link analytics to my account** setting
+does not change, but it has no effect while the switch is on. When you turn the switch off again,
+OpenBot makes a new install ID. The switch applies only to this computer: the browser app, the
+mobile app and joined servers do not use it.
 
 ## Data stored by the central account service
 
@@ -1049,9 +1061,10 @@ recognizer chosen under **Speech recognition** in **Settings → Voice**:
   `huggingface.co`, checks the SHA-256 of each file, and keeps it in the app's storage outside the
   device backup until you remove it. The request carries no user data. The audio and the recognized
   text stay on the phone.
-- Parakeet Ultra, Whisper large-v3 turbo, Zipformer Thai and SenseVoice Small. When you press
-  Download, the phone downloads the pinned files of that model from `huggingface.co` (Parakeet Ultra
-  from a community conversion of Moondream's model, Whisper with the same files as desktop), checks
+- Parakeet Ultra, Whisper large-v3 turbo, Zipformer Thai, Lomasub-open and SenseVoice Small. When
+  you press Download, the phone downloads the pinned files of that model from `huggingface.co`
+  (Parakeet Ultra from a community conversion of Moondream's model, Whisper and Lomasub-open with the
+  same files as desktop), checks
   the SHA-256 of each file, and keeps them in the app's storage outside the device backup until you
   remove them. The request carries no user data. The audio and the recognized text stay on the phone.
 - Groq Whisper large-v3 turbo, only with your own Groq API key, which the phone tests by listing
@@ -1813,7 +1826,7 @@ Network traffic can also occur when:
   data;
 - the user dictates or starts a voice conversation for the first time, or presses Download in **Settings →
   Voice**. OpenBot downloads the speech model that it pins, Parakeet TDT, Parakeet Unified EN,
-  Underdog Bark 3.0 Plus, Whisper turbo or Cohere Transcribe, from `huggingface.co`, checks its size and SHA-256, and keeps it in `runtimes` in
+  Underdog Bark 3.0 Plus, Whisper turbo, Cohere Transcribe or Lomasub-open, from `huggingface.co`, checks its size and SHA-256, and keeps it in `runtimes` in
   the application data folder. The request carries no user data. Dictation audio from these models
   stays on the computer, and the chosen model and language are saved in `voice-preference.json` in
   the same folder;

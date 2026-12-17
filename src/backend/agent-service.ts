@@ -276,7 +276,7 @@ import { DeltaBuffer } from "./agent/delta-buffer";
 import type { SectionTeammates } from "./agent/developer-instructions";
 import { DrainScheduler } from "./agent/drain-scheduler";
 import { DuplicationGate, toAgentDuplicationFailed } from "./agent/duplication-gate";
-import type { AgentEmail } from "./agent/email-tool";
+import type { AgentEmail, AgentEmailLinks } from "./agent/email-tool";
 import type { FailureContext, FailureSignal } from "./agent/failure-signal";
 import { FeedbackWithdrawal } from "./agent/feedback-withdrawal";
 import {
@@ -605,6 +605,7 @@ export interface AgentServiceOptions {
   crm?: (() => CrmHandle | null) | undefined;
   crmAgentVisibleToMembers?: ((agentId: string) => boolean) | undefined;
   email?: (() => AgentEmail | null) | undefined;
+  emailLinks?: (() => AgentEmailLinks | null) | undefined;
   personCanAdminister?: ((personId: string) => boolean) | undefined;
   mcpServerOwners?: McpServerOwnerHooks | undefined;
   sidebarLayout?: AgentSidebar | null;
@@ -907,6 +908,20 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         emitError: (code, error) => this.#emitError(code, error),
         refreshAllAgentRuntimes: (timing) => this.#threads.refreshAllAgentRuntimes(timing),
         googleAppsStopped: (agentId, stop) => this.#tools.postGoogleAppsStop(agentId, stop),
+        mcpApproval: (agentId, prompt, signal) => {
+          const turn = this.#turn.turnForMcpTool(agentId, prompt.tool, prompt.origin);
+          return turn
+            ? this.#attention.awaitMcpApproval(
+                {
+                  ...turn,
+                  serverName: prompt.serverName,
+                  message: prompt.message,
+                  requestedSchema: prompt.requestedSchema,
+                },
+                signal,
+              )
+            : Effect.succeed(null);
+        },
       },
     });
     this.#mediaCatalog = new WorkflowMediaCatalogCache({
@@ -2618,6 +2633,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       fromChrome: (deliveryId) => this.#fromChrome.has(deliveryId),
       ...(options.crm === undefined ? {} : { crm: options.crm }),
       ...(options.email === undefined ? {} : { email: options.email }),
+      ...(options.emailLinks === undefined ? {} : { emailLinks: options.emailLinks }),
       ...(options.crmAgentVisibleToMembers === undefined
         ? {}
         : { crmAgentVisibleToMembers: options.crmAgentVisibleToMembers }),

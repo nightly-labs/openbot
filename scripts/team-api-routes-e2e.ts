@@ -255,6 +255,7 @@ import {
 } from "@openbot/contracts/team-protocol/agent-waits-v1";
 import { ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-account-code-sign-in-v1";
 import { ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-code-sign-in-v1";
+import { APPROVAL_REQUEST_SCOPE_CAPABILITY } from "@openbot/contracts/team-protocol/approval-request-scope-v1";
 import { ATTACHMENT_PREVIEW_CAPABILITY } from "@openbot/contracts/team-protocol/attachment-preview-v1";
 import {
   ATTACHMENT_RANGE_MAX_BYTES,
@@ -437,6 +438,8 @@ import {
   EMAIL_FILES_CAPABILITY,
   EMAIL_MULTI_ACCOUNT_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
+  EMAIL_LINK_ROUTES,
+  EMAIL_LINKS_CAPABILITY,
   EMAIL_ROUTES,
   EMAIL_SIGNATURE_CARD_ROUTES,
   EMAIL_SIGNATURE_CARDS_CAPABILITY,
@@ -6631,6 +6634,58 @@ try {
         invalidAttachment.map(summary),
         summary(sendUnknownFile),
         summary(sendDuplicateFiles),
+      ],
+    );
+    const links = { capabilities: [EMAIL_CAPABILITY, EMAIL_LINKS_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const linkRequest = { accountId: "account-none", ref: { folderPath: "INBOX", uid: 7 } };
+    const locateRequest = { accountId: "account-none", messageId: "<order-42@acme.test>" };
+    const [memberLink, memberLocate, linkWithoutCapability, locateWithoutCapability] = await Promise.all([
+      call("POST", EMAIL_LINK_ROUTES.messageLink, { token: bobToken, json: linkRequest, ...links }),
+      call("POST", EMAIL_LINK_ROUTES.locate, { token: bobToken, json: locateRequest, ...links }),
+      call("POST", EMAIL_LINK_ROUTES.messageLink, { token: bobToken, json: linkRequest, ...email }),
+      call("POST", EMAIL_LINK_ROUTES.locate, { token: bobToken, json: locateRequest, ...email }),
+    ]);
+    const invalidLinks = await Promise.all([
+      call("POST", EMAIL_LINK_ROUTES.messageLink, {
+        token: bobToken,
+        json: { ...linkRequest, ref: { folderPath: "INBOX", uid: 0 } },
+        ...links,
+      }),
+      call("POST", EMAIL_LINK_ROUTES.messageLink, { token: bobToken, json: { ...linkRequest, extra: true }, ...links }),
+      call("POST", EMAIL_LINK_ROUTES.locate, {
+        token: bobToken,
+        json: { ...locateRequest, messageId: "order-42@acme.test" },
+        ...links,
+      }),
+      call("POST", EMAIL_LINK_ROUTES.locate, {
+        token: bobToken,
+        json: { ...locateRequest, messageId: "<order 42@acme.test>" },
+        ...links,
+      }),
+    ]);
+    const signedOutLinks = await Promise.all([
+      call("POST", EMAIL_LINK_ROUTES.messageLink, { json: linkRequest, ...links }),
+      call("POST", EMAIL_LINK_ROUTES.locate, { json: locateRequest, ...links }),
+      call("POST", EMAIL_LINK_ROUTES.locate, { token: "not-a-session-token", json: locateRequest, ...links }),
+    ]);
+    check(
+      "the email link routes refuse a request with no session or a session that is not valid",
+      signedOutLinks.every((reply) => reply.status === 401),
+      signedOutLinks.map(summary),
+    );
+    check(
+      "a member with email-links-v1 asks the host for an email link and for the thread of a link; an older client and a request that is not valid are refused",
+      memberLink.status === 404 &&
+        memberLocate.status === 404 &&
+        errorIs(linkWithoutCapability, 400, sourceText("error.email.serverTooOld")) &&
+        errorIs(locateWithoutCapability, 400, sourceText("error.email.serverTooOld")) &&
+        invalidLinks.every((reply) => reply.status === 400),
+      [
+        summary(memberLink),
+        summary(memberLocate),
+        summary(linkWithoutCapability),
+        summary(locateWithoutCapability),
+        invalidLinks.map(summary),
       ],
     );
     const drafts = { capabilities: [EMAIL_CAPABILITY, EMAIL_DRAFTS_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
@@ -21948,6 +22003,51 @@ try {
         { owner: false, person: { id: adaId, canAdminister: true } },
       ]),
       { status: adminAnswer.status, call: callsOf("respondToApproval").at(-1) },
+    );
+    const scopeCompatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const scopeOlder = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    const scoped = { capabilities: [APPROVAL_REQUEST_SCOPE_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const forRequest = await call("POST", TEAM_API_ROUTES.respond.approval, {
+      token: adaToken,
+      ...scoped,
+      json: { requestId: 7, decision: "accept", scope: "request" },
+    });
+    const forRequestCall = callsOf("respondToApproval").at(-1);
+    const withoutCapability = await call("POST", TEAM_API_ROUTES.respond.approval, {
+      token: adaToken,
+      ...v9,
+      json: { requestId: 7, decision: "accept", scope: "request" },
+    });
+    const withoutCapabilityCall = callsOf("respondToApproval").at(-1);
+    const declinedForRequest = await call("POST", TEAM_API_ROUTES.respond.approval, {
+      token: adaToken,
+      ...scoped,
+      json: { requestId: 7, decision: "decline", scope: "request" },
+    });
+    const declinedForRequestCall = callsOf("respondToApproval").at(-1);
+    const answersBefore = callsOf("respondToApproval").length;
+    const badScope = await call("POST", TEAM_API_ROUTES.respond.approval, {
+      token: adaToken,
+      ...scoped,
+      json: { requestId: 7, decision: "accept", scope: "forever" },
+    });
+    check(
+      "the host advertises approval-request-scope-v1 to a protocol 10 peer only, passes an accept for this request to the agent service, drops the scope without the capability or on a decline, and refuses an unknown scope (400)",
+      list(field(scopeCompatibility.body, "capabilities")).includes(APPROVAL_REQUEST_SCOPE_CAPABILITY) &&
+        !list(field(scopeOlder.body, "capabilities")).includes(APPROVAL_REQUEST_SCOPE_CAPABILITY) &&
+        forRequest.status === 403 &&
+        isDeepStrictEqual(forRequestCall?.[0], { requestId: 7, decision: "accept", scope: "request" }) &&
+        withoutCapability.status === 403 &&
+        isDeepStrictEqual(withoutCapabilityCall?.[0], { requestId: 7, decision: "accept" }) &&
+        declinedForRequest.status === 403 &&
+        isDeepStrictEqual(declinedForRequestCall?.[0], { requestId: 7, decision: "decline" }) &&
+        badScope.status === 400 &&
+        callsOf("respondToApproval").length === answersBefore,
+      {
+        advertised: [scopeCompatibility.status, scopeOlder.status].join(),
+        calls: [forRequestCall?.[0], withoutCapabilityCall?.[0], declinedForRequestCall?.[0]],
+        replies: [summary(forRequest), summary(withoutCapability), summary(declinedForRequest), summary(badScope)],
+      },
     );
     const editedAnswers = { action: ["Send"], [UI_CONFIRM_PREVIEW_ANSWER_ID]: ["Hi Ann, see you on Tuesday."] };
     const edited = await call("POST", TEAM_API_ROUTES.respond.prompt, {

@@ -23,6 +23,7 @@ import type {
   CreditTransferRequest,
 } from "./credits";
 import type { CustomServerCheckoutRequest, CustomServerCheckoutResult } from "./custom-server-plans";
+import type { EmailLink } from "./email-links";
 import type {
   ExtensionSignInAnswer,
   ExtensionSignInAnswerInput,
@@ -217,6 +218,7 @@ import type {
   SentMessageStats,
   SetAnalyticsPreferenceInput,
   SetCompanySignInEnabledInput,
+  TelemetryPreference,
   TestCompanySignInInput,
   TestCompanySignInResult,
   UpdatePreference,
@@ -416,6 +418,10 @@ import type {
   EmailInlinePicture,
   EmailListInput,
   EmailListPage,
+  EmailLocateInput,
+  EmailLocateResult,
+  EmailMessageLinkInput,
+  EmailMessageLinkResult,
   EmailOverview,
   EmailPictureData,
   EmailPictureResult,
@@ -934,6 +940,8 @@ export const IPC_ENDPOINTS = {
     getAnalyticsDefault: request<undefined, AnalyticsPreference>()("app:get-analytics-default"),
     analyticsPreference: event<AnalyticsPreference>()("app:analytics-preference"),
     setAnalyticsPreference: request<SetAnalyticsPreferenceInput, AnalyticsPreference>()("app:set-analytics-preference"),
+    telemetryPreference: event<TelemetryPreference>()("app:telemetry-preference"),
+    setTelemetryPreference: request<TelemetryPreference, TelemetryPreference>()("app:set-telemetry-preference"),
     reportRendererTiming: request<RendererTimingReport, void>()("app:report-renderer-timing"),
     getApprovalAutomation: request<undefined, ApprovalAutomationPreference>()("app:get-approval-automation"),
     approvalAutomation: event<ApprovalAutomationPreference>()("app:approval-automation"),
@@ -2091,6 +2099,8 @@ export const IPC_ENDPOINTS = {
     addPicture: scopedRequest<EmailPictureUpload, EmailPictureResult>()("email:add-picture"),
     picture: scopedRequest<EmailTemplateRef, EmailPictureData>()("email:picture"),
     suggest: scopedRequest<EmailSuggestInput, EmailSuggestResult>()("email:suggest"),
+    messageLink: scopedRequest<EmailMessageLinkInput, EmailMessageLinkResult>()("email:message-link"),
+    locate: scopedRequest<EmailLocateInput, EmailLocateResult>()("email:locate"),
   },
   routineResults: {
     options: scopedQuery<RoutineResultConnectionOption[], "required">()("routine-results:options"),
@@ -2403,6 +2413,11 @@ export const IPC_ENDPOINTS = {
     takePendingListing: request<undefined, MarketplaceListingLink | null>()("marketplace:take-pending-listing"),
     openListing: event<MarketplaceListingLink>()("marketplace:open-listing"),
   },
+  emailLinks: {
+    takePending: request<undefined, EmailLink | null>()("email-links:take-pending"),
+    openInMainWindow: request<EmailLink, void>()("email-links:open-in-main-window"),
+    open: event<EmailLink>()("email-links:open"),
+  },
   host: {
     getStatus: request<undefined, HostStatus>()("host:get-status"),
     configure: request<ConfigureHostInput, HostStatus>()("host:configure"),
@@ -2528,6 +2543,7 @@ export const IPC_GROUP_PATHS = {
   instanceTransfer: "instanceTransfer",
   plugins: "plugins",
   marketplace: "marketplace",
+  emailLinks: "emailLinks",
   host: "host",
   events: "events",
   remoteDesktop: "remoteDesktop",

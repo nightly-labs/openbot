@@ -25,6 +25,7 @@ export const messages = {
   "prompt.approval.agentWorkspace": "エージェントのワークスペース",
   "prompt.approval.allow": "許可",
   "prompt.approval.alwaysAllow": "常に許可",
+  "prompt.approval.allowForRequest": "この依頼では許可",
   "prompt.approval.deny": "拒否",
   "prompt.approval.cut":
     "このカードにはリクエストの冒頭だけが表示されているため、拒否のみ選べます。「許可」がすぐに表示されない場合は、サーバーの OpenBot を更新してください。",

@@ -163,6 +163,8 @@ export interface MainWindowContext {
   onHiddenWhileWorking: (hidden: boolean) => void;
 }
 
+export class BlockedWindowError extends Error {}
+
 export interface MainWindowController {
   getMainWindow: () => BrowserWindow | null;
   getChatWindows: () => BrowserWindow[];
@@ -632,7 +634,7 @@ export function createMainWindowController({
               "The main window did not load, because its renderer was blocked at each start.",
               toLogValue(error),
             );
-            throw new Error(sourceText("error.app.windowBlockedBySecuritySoftware"), { cause: error });
+            throw new BlockedWindowError(sourceText("error.app.windowBlockedBySecuritySoftware"), { cause: error });
           }
           logger.warn(
             `The main window did not load (attempt ${attempt} of ${FIRST_LOAD_ATTEMPTS}). Loading it again.`,

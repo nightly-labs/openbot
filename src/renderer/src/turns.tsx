@@ -25,7 +25,7 @@ import {
 } from "./features/agents/agent-runtime-snapshot";
 import { useAgents } from "./features/agents/agents-context";
 import { agentConversationKey, promptRequestKey } from "./features/conversation/conversation-keys";
-import type { PromptAnswerOptions } from "./features/conversation/conversation-types";
+import type { ApprovalAnswerOptions, PromptAnswerOptions } from "./features/conversation/conversation-types";
 import type { TurnStepLines } from "./features/conversation/turn-step-lines";
 import { useDynamicIsland } from "./features/dynamic-island/dynamic-island-context";
 import { useServers } from "./features/servers/servers-context";
@@ -325,7 +325,7 @@ const Turns = createSimpleContext({
       agentId: string,
       requestId: string | number,
       decision: "accept" | "decline",
-      options?: PromptAnswerOptions,
+      options?: ApprovalAnswerOptions,
     ): Promise<boolean> {
       const serverId = activeServerId();
       const approval = approvals().find(
@@ -337,6 +337,7 @@ const Turns = createSimpleContext({
         await turnsPort().agent.respondToApproval({
           requestId: approval.requestId,
           decision,
+          ...(options?.scope ? { scope: options.scope } : {}),
         });
         forgetApproval(agentId, approval.requestId);
         analytics.track("agent_input_action", { kind: "approval", decision, result: "succeeded" });

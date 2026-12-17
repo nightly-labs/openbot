@@ -26,6 +26,11 @@ export const messages = {
   "startup.newerDataLoopBody":
     "더 새로운 버전의 OpenBot이 데이터를 저장했으며, 이 버전({version})으로는 열 수 없습니다. OpenBot {loopVersion}이 열리기 전에 여러 번 연속으로 멈췄으므로 다시 설치하지 않습니다.\n\n{loopVersion}보다 새로운 버전이 나오면 설치하세요. 도움이 필요하면 가이드를 여세요.\n\n로컬 데이터는 초기화되거나 덮어쓰이지 않았습니다.",
   "startup.newerDataReleases": "릴리스 보기",
+  "startup.windowBlockedTitle": "OpenBot 창을 열지 못했습니다",
+  "startup.windowBlockedBody":
+    "이 컴퓨터의 보안 소프트웨어가 OpenBot 창을 멈춘 것 같습니다. 최신 버전의 OpenBot을 설치한 다음 다시 시작하세요. 그래도 열리지 않으면 보안 소프트웨어에서 OpenBot.exe를 신뢰할 수 있는 애플리케이션으로 추가하세요. Windows 보안의 스마트 앱 컨트롤에는 이 설정이 없습니다.\n\n로컬 데이터는 초기화되거나 덮어쓰이지 않았습니다.",
+  "startup.windowBlockedUpdatingBody":
+    "이 컴퓨터의 보안 소프트웨어가 OpenBot 창을 멈춘 것 같습니다. OpenBot이 최신 버전을 설치한 후 다시 열립니다.\n\n로컬 데이터는 초기화되거나 덮어쓰이지 않았습니다.",
   "startup.recoveryWindowTitle": "OpenBot 복구",
   "startup.recoveryTitle": "OpenBot이 열리지 않았습니다",
   "startup.recoveryBody": {

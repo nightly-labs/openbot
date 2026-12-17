@@ -22,6 +22,25 @@ export default function ServerSettingsLayout() {
       <Stack.Screen name="role-agents" options={{ title: t("mobile.server.roles.addAgents") }} />
       <Stack.Screen name="role-name" options={{ title: t("mobile.server.roles.create") }} />
       <Stack.Screen name="openbot-mcp" options={{ title: t("mobile.server.incomingMcp.title") }} />
+      <Stack.Screen name="openbot-mcp-link" options={{ title: t("mobile.server.incomingMcp.linkServer") }} />
+      <Stack.Screen
+        name="openbot-mcp-link-confirm"
+        options={{ title: t("mobile.server.incomingMcp.linkConfirmTitle") }}
+      />
+      <Stack.Screen name="openbot-mcp-new" options={{ title: t("mobile.server.incomingMcp.newConnection") }} />
+      <Stack.Screen name="openbot-mcp-agents" options={{ title: t("mobile.server.incomingMcp.agents") }} />
+      <Stack.Screen name="openbot-mcp-permissions" options={{ title: t("mobile.server.incomingMcp.permissions") }} />
+      <Stack.Screen
+        name="openbot-mcp-created"
+        options={{
+          title: t("mobile.server.incomingMcp.createdTitle"),
+          headerBackVisible: false,
+          gestureEnabled: false,
+        }}
+      />
+      <Stack.Screen name="openbot-mcp-connection" options={{ title: t("mobile.server.incomingMcp.title") }} />
+      <Stack.Screen name="openbot-mcp-connect" options={{ title: t("mobile.server.incomingMcp.connectServer") }} />
+      <Stack.Screen name="openbot-mcp-activity" options={{ title: t("mobile.server.incomingMcp.activityTitle") }} />
       <Stack.Screen name="audit" options={{ title: t("mobile.server.route.audit") }} />
       <Stack.Screen name="timezone" options={{ title: t("mobile.server.route.timezone") }} />
       <Stack.Screen name="signal-home" options={{ title: t("mobile.server.route.signalHome") }} />

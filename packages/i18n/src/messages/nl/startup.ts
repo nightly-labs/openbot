@@ -26,6 +26,11 @@ export const messages = {
   "startup.newerDataLoopBody":
     "Een nieuwere versie van OpenBot heeft je gegevens opgeslagen, en deze versie ({version}) kan ze niet openen. OpenBot {loopVersion} stopte meerdere keren achter elkaar voordat het opende, dus het wordt niet opnieuw geïnstalleerd.\n\nInstalleer een versie nieuwer dan {loopVersion} zodra er een beschikbaar is. Open de gids voor hulp.\n\nJe lokale gegevens zijn niet gereset of overschreven.",
   "startup.newerDataReleases": "Versies tonen",
+  "startup.windowBlockedTitle": "OpenBot kon zijn venster niet openen",
+  "startup.windowBlockedBody":
+    "Beveiligingssoftware op deze computer heeft het OpenBot-venster waarschijnlijk gestopt. Installeer de nieuwste versie van OpenBot en start het daarna opnieuw. Opent OpenBot dan nog steeds niet, voeg OpenBot.exe dan in je beveiligingssoftware toe als vertrouwde toepassing. Slim app-beheer in Windows-beveiliging heeft hier geen instelling voor.\n\nJe lokale gegevens zijn niet gereset of overschreven.",
+  "startup.windowBlockedUpdatingBody":
+    "Beveiligingssoftware op deze computer heeft het OpenBot-venster waarschijnlijk gestopt. OpenBot installeert de nieuwste versie en opent daarna opnieuw.\n\nJe lokale gegevens zijn niet gereset of overschreven.",
   "startup.recoveryWindowTitle": "OpenBot-herstel",
   "startup.recoveryTitle": "OpenBot is niet geopend",
   "startup.recoveryBody": {

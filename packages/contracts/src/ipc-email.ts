@@ -234,6 +234,24 @@ export interface EmailThreadInput {
   drafts?: boolean;
 }
 
+export interface EmailMessageLinkInput {
+  accountId: string;
+  ref: EmailMessageRef;
+}
+
+export interface EmailMessageLinkResult {
+  messageId: string | null;
+}
+
+export interface EmailLocateInput {
+  accountId: string;
+  messageId: string;
+}
+
+export interface EmailLocateResult {
+  thread: EmailThreadSummary | null;
+}
+
 export interface EmailAttachment {
   name: string;
   size: number;
@@ -264,6 +282,7 @@ export interface EmailInlinePicture {
 export interface EmailMessage {
   ref: EmailMessageRef;
   from: EmailPerson;
+  replyTo?: EmailPerson[];
   to: EmailPerson[];
   cc: EmailPerson[];
   bcc?: EmailPerson[];
@@ -695,6 +714,10 @@ export function emailReplyFrom(owner: EmailOwner, messages: readonly EmailMessag
   );
 }
 
+export function emailReplyRecipient(message: Pick<EmailMessage, "from" | "replyTo">): EmailPerson {
+  return message.replyTo?.find((person) => isEmailAddress(person.address)) ?? message.from;
+}
+
 export function emailReplyAllAddresses(
   owner: EmailOwner,
   messages: readonly EmailMessage[],
@@ -1012,6 +1035,9 @@ function isMessage(value: unknown): value is EmailMessage {
     isDynamicRecord(value) &&
     isEmailMessageRef(value.ref) &&
     isPerson(value.from) &&
+    isOptional(value.replyTo, (replyTo): replyTo is EmailPerson[] =>
+      isListOf(replyTo, EMAIL_LIMITS.recipients, isPerson),
+    ) &&
     isListOf(value.to, EMAIL_LIMITS.recipients, isPerson) &&
     isListOf(value.cc, EMAIL_LIMITS.recipients, isPerson) &&
     isOptional(value.bcc, (bcc): bcc is EmailPerson[] => isListOf(bcc, EMAIL_LIMITS.recipients, isPerson)) &&
@@ -1034,6 +1060,38 @@ function isMessage(value: unknown): value is EmailMessage {
 
 export function isEmailThread(value: unknown): value is EmailThread {
   return isDynamicRecord(value) && isListOf(value.messages, EMAIL_LIMITS.threadMessages, isMessage);
+}
+
+const EMAIL_MESSAGE_ID = /^<[^<>\s]{1,998}>$/u;
+
+export function isEmailMessageId(value: unknown): value is string {
+  return typeof value === "string" && EMAIL_MESSAGE_ID.test(value);
+}
+
+export function isEmailMessageLinkInput(value: unknown): value is EmailMessageLinkInput {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["accountId", "ref"]) &&
+    isIdentifier(value.accountId) &&
+    isEmailMessageRef(value.ref)
+  );
+}
+
+export function isEmailMessageLinkResult(value: unknown): value is EmailMessageLinkResult {
+  return isDynamicRecord(value) && (value.messageId === null || isEmailMessageId(value.messageId));
+}
+
+export function isEmailLocateInput(value: unknown): value is EmailLocateInput {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["accountId", "messageId"]) &&
+    isIdentifier(value.accountId) &&
+    isEmailMessageId(value.messageId)
+  );
+}
+
+export function isEmailLocateResult(value: unknown): value is EmailLocateResult {
+  return isDynamicRecord(value) && (value.thread === null || isThreadSummary(value.thread));
 }
 
 export function isEmailDetectInput(value: unknown): value is EmailDetectInput {

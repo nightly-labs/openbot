@@ -394,6 +394,13 @@ export const messages = {
     "פעיל: מטא-נתונים על שימוש ואמינות נשלחים לניתוח הנתונים המאורח בעצמו של OpenBot יחד עם מזהה החשבון והאימייל שלך, עם האתרים שבהם מבקרים המשתמש והסוכנים, שימוש בכלים וסיכום יומי של ההגדרות שלך. כבוי: רק שימוש בסיסי, כמו תורות וספירת אסימונים, נשלח עם מזהה התקנה אקראי. צ'אטים, קבצים והנחיות לא נשלחים לעולם.",
   "settings.analytics.webDescription":
     "פעיל: מטא-נתונים על שימוש ואמינות נשלחים לניתוח הנתונים המאורח בעצמו של OpenBot יחד עם מזהה החשבון והאימייל שלך. כבוי: אותם מטא-נתונים נשלחים עם מזהה התקנה אקראי בלבד. צ'אטים, קבצים והנחיות לא נשלחים לעולם. ההגדרה הזו חלה על הדפדפן הזה.",
+  "settings.telemetryOff.title": "כיבוי כל הטלמטריה",
+  "settings.telemetryOff.description":
+    "האפליקציה הזו והשרת במחשב הזה לא שולחים נתוני שימוש או דוחות שגיאה. OpenBot מוחק את מזהה ההתקנה האקראי.",
+  "settings.telemetryOff.confirmTitle": "לכבות את כל הטלמטריה?",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot מפסיק לשלוח נתוני שימוש ודוחות שגיאה מהאפליקציה הזו ומהשרת במחשב הזה. כשמשהו נכשל לא נראה אותו, ולכן נתקן אותו לאט יותר.",
+  "settings.telemetryOff.confirm": "כיבוי",
   "settings.tab.general.title": "כללי",
   "settings.tab.general.description": "בחירה איך צ'אטים פועלים ומה OpenBot משתף.",
   "settings.tab.agents.title": "סוכנים",
@@ -967,10 +974,13 @@ export const messages = {
   "settings.voice.model.qwen.description": "איטי יותר. 30 שפות, גם סינית מעורבת באנגלית. מזהה בעצמו את השפה המדוברת.",
   "settings.voice.model.senseVoice.description": "מהיר. סינית, קנטונזית, יפנית, קוריאנית ואנגלית.",
   "settings.voice.model.zipformerThai.description": "מהיר. תאית בלבד. הורדה קטנה.",
+  "settings.voice.model.lomasubOpen.description": "פחות שגיאות מ-Zipformer Thai. תאית בלבד. איטי יותר.",
   "settings.voice.language.findsItself":
     "המודל הזה מזהה בעצמו את השפה המדוברת. כדי להגדיר שפה, יש להשתמש ב-Whisper, ב-Cohere או ב-ElevenLabs.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai מזהה תאית בלבד. כדי להגדיר שפה, יש להשתמש ב-Whisper, ב-Cohere או ב-ElevenLabs.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open מזהה תאית בלבד. כדי להגדיר שפה, יש להשתמש ב-Whisper, ב-Cohere או ב-ElevenLabs.",
   "settings.voice.languages.title": "שפות מועדפות",
   "settings.voice.languages.description": "מודלים שמכירים היטב את השפות האלה מופיעים ראשונים, כמוצעים.",
   "settings.voice.languages.edit": "עריכת שפות מועדפות",

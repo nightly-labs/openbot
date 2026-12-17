@@ -40,9 +40,11 @@ import {
   decodeMobileConnectTicket,
   decodeNotificationOpenedEvent,
   decodeNotificationPreference,
+  decodePendingEmailLink,
   decodePendingMarketplaceListing,
   decodeProviderDetectionSettings,
   decodeSentMessageStats,
+  decodeTelemetryPreference,
   decodeUpdatePreference,
   decodeUpdateStatus,
   decodeVoiceServerProbe,
@@ -221,6 +223,17 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
       dynamicIslandUnavailable: true,
     } satisfies AppInfo,
   ],
+  [
+    "app info with all telemetry off",
+    decodeAppInfo,
+    {
+      name: "OpenBot",
+      version: "1.0.0",
+      platform: "darwin",
+      variant: "production",
+      telemetryOff: true,
+    } satisfies AppInfo,
+  ],
   ["sent message stats", decodeSentMessageStats, { firstSentAt: "2026-11-01T09:30:00.000Z", sentCount: 12 }],
   ["sent message stats before the first message", decodeSentMessageStats, { firstSentAt: null, sentCount: 0 }],
   [
@@ -229,6 +242,7 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
     { completed: true, preferredProvider: "codex", preferredModel: null } satisfies AppSetupState,
   ],
   ["analytics preference", decodeAnalyticsPreference, { enabled: false }],
+  ["telemetry preference", decodeTelemetryPreference, { off: true }],
   [
     "approval automation",
     decodeApprovalAutomationPreference,
@@ -548,6 +562,13 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
     { completed: true, preferredProvider: "other", preferredModel: null },
   ],
   ["analytics preference without a switch", decodeAnalyticsPreference, {}],
+  ["telemetry preference without a switch", decodeTelemetryPreference, {}],
+  ["telemetry preference with a string switch", decodeTelemetryPreference, { off: "true" }],
+  [
+    "app info with a telemetry switch that is not true",
+    decodeAppInfo,
+    { name: "OpenBot", version: "1", platform: "darwin", variant: "production", telemetryOff: false },
+  ],
   ["approval automation without overrides", decodeApprovalAutomationPreference, { defaultAutoApprove: true }],
   ["language preference with an unknown tag", decodeAppLanguagePreference, { language: "xx" }],
   ["appearance preference with no transparent window", decodeAppAppearancePreference, { appearance: "dark" }],
@@ -783,6 +804,28 @@ describe("pending Marketplace listing", () => {
     ["an id that is not text", { kind: "agent", id: 42 }],
   ])("refuses %s", (_name, value) => {
     expect(decodePendingMarketplaceListing(value)).toBeNull();
+  });
+});
+
+describe("pending email link", () => {
+  const link = { serverId: AGENT_ID, accountId: "mailbox-1", messageId: "<order-42@acme.test>" };
+
+  it("keeps a link and drops a field main did not name", () => {
+    expect(decodePendingEmailLink(link)).toEqual(link);
+    expect(decodePendingEmailLink({ ...link, open: true })).toEqual(link);
+  });
+
+  it.each([
+    ["no link", null],
+    ["a link as text", "openbot://email/server/mailbox?message=order-42%40acme.test"],
+    ["a server id with a path", { ...link, serverId: "../account" }],
+    ["a mailbox id with a slash", { ...link, accountId: "mailbox/1" }],
+    ["a message id without angle brackets", { ...link, messageId: "order-42@acme.test" }],
+    ["a message id with a space", { ...link, messageId: "<order 42@acme.test>" }],
+    ["a message id over 998 characters", { ...link, messageId: `<${"a".repeat(999)}>` }],
+    ["a mailbox id that is not text", { ...link, accountId: 42 }],
+  ])("refuses %s", (_name, value) => {
+    expect(decodePendingEmailLink(value)).toBeNull();
   });
 });
 

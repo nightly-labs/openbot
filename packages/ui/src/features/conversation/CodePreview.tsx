@@ -7,11 +7,10 @@ import { createEffect, createMemo, createSignal, Errored, Match, onSettled, Show
 import { ScrollEdges } from "../../components/ScrollEdges";
 import { documentColorScheme } from "../../document-color-scheme";
 import { useText } from "../../text";
-import { CodeBlock } from "./CodeBlock";
+import { CodeBlock, type MessageCodeBlock } from "./CodeBlock";
 import { CloseIcon } from "./ConversationIcons";
 import { type CodePreviewKind, useChatChartView } from "./chat-chart-view";
 import { createSmoothHeightResize } from "./createSmoothHeightResize";
-import type { MessageCodeBlock } from "./DataTable";
 import { DiagramCanvas } from "./DiagramCanvas";
 import { BACKDROP_IN, BACKDROP_OUT, IMAGE_FADE_IN, ZOOM_IN, ZOOM_OUT, ZOOM_OUT_DURATION } from "./lightbox-motion";
 import { type MermaidDiagram, mermaidDiagram } from "./mermaid-diagram";
@@ -22,6 +21,7 @@ type PreviewView = "preview" | "code";
 
 export function CodePreview(props: {
   block: MessageCodeBlock;
+  document?: boolean | undefined;
   kind: CodePreviewKind;
   streaming?: boolean;
   onOpenLink: (url: string) => void;
@@ -201,6 +201,7 @@ export function CodePreview(props: {
     >
       <CodeBlock
         block={props.block}
+        document={props.document}
         streaming={props.streaming}
         canWrap={!previewable() || view() === "code"}
         actions={

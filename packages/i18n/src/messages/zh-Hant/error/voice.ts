@@ -16,6 +16,8 @@ export const messages = {
   "error.voice.modelUnavailable": "暫時無法使用語音模型。",
   "error.voice.transcriptionTimedOut": "語音轉寫等待超時。",
   "error.voice.prepareRequired": "暫時無法進行本機語音轉寫。請先執行 `bun run voice:prepare`，然後重新啟動 OpenBot。",
+  "error.voice.runtimeLoadFailed":
+    "本機語音轉寫無法啟動。請更新 OpenBot，或在「設定 → 語音」中選擇雲端聽寫模型或語音伺服器。",
   "error.voice.transcriptionFailed": "OpenBot 沒能轉寫這段錄音。",
   "error.voice.notUnderstood": "OpenBot 沒能聽懂這段錄音。請再說一次，或在「設定 → 語音」中檢查語言和語音識別模型。",
   "error.voice.videoModelMissing": "尚未在「設定 → 語音」中設定用於錄音的語音識別模型。",

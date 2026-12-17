@@ -189,6 +189,7 @@ if (
     "voice/qwen3-asr-0.6b-int8-2026-03-25",
     "voice/sense-voice-small-int8-2024-07-17",
     "voice/zipformer-thai-2024-06-20",
+    "voice/lomasub-open-int8",
     "voice/supertonic-3-int8",
     "voice/kokoro-int8-multi-lang-v1_1",
   ].some((path) => existsSync(resolve(resourcesPath, path))) ||

@@ -60,6 +60,12 @@ const OPEN_RUN_STATUSES = ["running", "approval", "stopping"] as const satisfies
 export function isOpenRun(run: Pick<WorkflowRun, "status">): boolean {
   return isOneOf(OPEN_RUN_STATUSES, run.status);
 }
+const OPEN_STEP_STATUS_SQL = sqlTextList(OPEN_STEP_STATUSES);
+const OPEN_RUN_STATUS_SQL = sqlTextList(OPEN_RUN_STATUSES);
+
+function sqlTextList(values: readonly string[]): string {
+  return values.map((value) => `'${value}'`).join(", ");
+}
 
 export interface WorkflowMediaOutput {
   attachmentId: string;
@@ -241,8 +247,8 @@ export class WorkflowRunStore {
   openRuns(): StoredWorkflowRun[] {
     return databaseRows(
       this.#database.connection
-        .prepare(`${RUN_SELECT} WHERE status IN (${placeholders(OPEN_RUN_STATUSES)}) ORDER BY started_at, run_id`)
-        .all(...OPEN_RUN_STATUSES),
+        .prepare(`${RUN_SELECT} WHERE status IN (${OPEN_RUN_STATUS_SQL}) ORDER BY started_at, run_id`)
+        .all(),
     ).flatMap((row) => readableRun(row) ?? []);
   }
 
@@ -250,8 +256,8 @@ export class WorkflowRunStore {
     return new Set(
       databaseRows(
         this.#database.connection
-          .prepare(`SELECT run_id, graph_json FROM workflow_runs WHERE status IN (${placeholders(OPEN_RUN_STATUSES)})`)
-          .all(...OPEN_RUN_STATUSES),
+          .prepare(`SELECT run_id, graph_json FROM workflow_runs WHERE status IN (${OPEN_RUN_STATUS_SQL})`)
+          .all(),
       ).flatMap((row) => (runGraph(row) ? [] : [requiredStringColumn(row, "run_id")])),
     );
   }
@@ -337,31 +343,33 @@ export class WorkflowRunStore {
   openSteps(): StoredWorkflowStep[] {
     return databaseRows(
       this.#database.connection
-        .prepare(`${STEP_SELECT} WHERE status IN (${placeholders(OPEN_STEP_STATUSES)}) ORDER BY created_at, step_id`)
-        .all(...OPEN_STEP_STATUSES),
+        .prepare(`${STEP_SELECT} WHERE status IN (${OPEN_STEP_STATUS_SQL}) ORDER BY created_at, step_id`)
+        .all(),
     ).map(toStep);
   }
 
   latestDone(workflowId: string): Map<string, StoredWorkflowStep> {
-    const rows = databaseRows(
-      this.#database.connection
-        .prepare(
-          `${STEP_SELECT} WHERE workflow_id = ? AND status = 'done'
-             AND (run_id IS NULL OR request_id <> run_id || ':' || node_id || ':reused')
-           ORDER BY created_at, attempt, step_id`,
-        )
-        .all(workflowId),
-    ).map(toStep);
-    return new Map(rows.map((step) => [step.nodeId, step]));
+    return this.#latestStepOfEachNode(workflowId, "'done'");
   }
 
   latestSettled(workflowId: string): Map<string, StoredWorkflowStep> {
+    return this.#latestStepOfEachNode(workflowId, "'done', 'failed', 'stopped'");
+  }
+
+  #latestStepOfEachNode(workflowId: string, statusSql: string): Map<string, StoredWorkflowStep> {
     const rows = databaseRows(
       this.#database.connection
         .prepare(
-          `${STEP_SELECT} WHERE workflow_id = ? AND status IN ('done', 'failed', 'stopped')
-             AND (run_id IS NULL OR request_id <> run_id || ':' || node_id || ':reused')
-           ORDER BY created_at, attempt, step_id`,
+          `${STEP_SELECT} WHERE rowid IN (
+             SELECT (
+               SELECT step.rowid FROM workflow_steps AS step
+               WHERE step.workflow_id = node.workflow_id AND step.node_id = node.node_id
+                 AND step.status IN (${statusSql})
+                 AND (step.run_id IS NULL OR step.request_id <> step.run_id || ':' || step.node_id || ':reused')
+               ORDER BY step.created_at DESC, step.attempt DESC, step.step_id DESC LIMIT 1
+             )
+             FROM (SELECT DISTINCT workflow_id, node_id FROM workflow_steps WHERE workflow_id = ?) AS node
+           )`,
         )
         .all(workflowId),
     ).map(toStep);

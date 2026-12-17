@@ -1487,6 +1487,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       return clone(analyticsPreference);
     },
     onAnalyticsPreference: () => () => undefined,
+    setTelemetryPreference: async ({ off }) => ({ off }),
+    onTelemetryPreference: () => () => undefined,
     reportRendererTiming: async () => undefined,
     getApprovalAutomation: async () => clone(approvalAutomation),
     onApprovalAutomation: (listener) => {
@@ -3975,6 +3977,14 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     marketplace: {
       takePendingListing: async () => null,
       onOpenListing: (listener) => {
+        void listener;
+        return () => undefined;
+      },
+    },
+    emailLinks: {
+      takePending: async () => null,
+      openInMainWindow: async () => undefined,
+      onOpen: (listener) => {
         void listener;
         return () => undefined;
       },

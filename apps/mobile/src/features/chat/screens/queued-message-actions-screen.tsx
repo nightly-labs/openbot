@@ -1,4 +1,4 @@
-import type { AttachmentSummary, QueueDelivery } from "@openbot/contracts/ipc";
+import { type AttachmentSummary, type QueueDelivery, queuedMessageRunsInNewThread } from "@openbot/contracts/ipc";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { StackActions } from "expo-router/react-navigation";
 import { Typography } from "heroui-native";
@@ -129,7 +129,7 @@ export function QueuedMessageActionsScreen() {
             <Typography>{t("mobile.chat.queue.moveFirst")}</Typography>
           </SettingsRow>
         )}
-        {reply || !queue.canRunAsThread ? null : (
+        {reply || !queue.canRunAsThread || !queuedMessageRunsInNewThread(delivery) ? null : (
           <SettingsRow
             leading={<GitBranch color={foreground} size={22} />}
             disclosure={false}

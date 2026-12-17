@@ -381,6 +381,13 @@ export const messages = {
     "เปิด: ข้อมูลเมตาด้านการใช้งานและความเสถียรจะส่งไปยังระบบวิเคราะห์ที่ OpenBot โฮสต์เอง พร้อม ID บัญชีและอีเมลของคุณ เว็บไซต์ที่คุณและเอเจนต์เข้าชม การใช้เครื่องมือ และสรุปการตั้งค่ารายวัน ปิด: จะส่งเฉพาะการใช้งานพื้นฐาน เช่น จำนวนรอบและจำนวนโทเค็น พร้อม ID การติดตั้งแบบสุ่ม แชท ไฟล์ และพรอมต์จะไม่ถูกส่งเลย",
   "settings.analytics.webDescription":
     "เปิด: ข้อมูลเมตาด้านการใช้งานและความเสถียรจะส่งไปยังระบบวิเคราะห์ที่ OpenBot โฮสต์เอง พร้อม ID บัญชีและอีเมลของคุณ ปิด: ข้อมูลเมตาเดียวกันจะส่งพร้อม ID การติดตั้งแบบสุ่มเท่านั้น แชท ไฟล์ และพรอมต์จะไม่ถูกส่งเลย การตั้งค่านี้มีผลกับเบราว์เซอร์นี้",
+  "settings.telemetryOff.title": "ปิดการวัดผลทั้งหมด",
+  "settings.telemetryOff.description":
+    "แอปนี้และเซิร์ฟเวอร์บนคอมพิวเตอร์เครื่องนี้จะไม่ส่งข้อมูลการใช้งานหรือรายงานข้อผิดพลาด OpenBot จะลบ ID การติดตั้งแบบสุ่ม",
+  "settings.telemetryOff.confirmTitle": "ปิดการวัดผลทั้งหมดไหม",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot จะหยุดส่งข้อมูลการใช้งานและรายงานข้อผิดพลาดจากแอปนี้และจากเซิร์ฟเวอร์บนคอมพิวเตอร์เครื่องนี้ เมื่อมีปัญหาเราจะมองไม่เห็น จึงแก้ไขได้ช้าลง",
+  "settings.telemetryOff.confirm": "ปิด",
   "settings.tab.general.title": "ทั่วไป",
   "settings.tab.general.description": "เลือกวิธีการทำงานของแชทและสิ่งที่ OpenBot แชร์",
   "settings.tab.agents.title": "เอเจนต์",
@@ -951,9 +958,12 @@ export const messages = {
   "settings.voice.model.qwen.description": "ช้ากว่า 30 ภาษา รวมถึงภาษาจีนปนภาษาอังกฤษ ตรวจหาภาษาที่พูดเองได้",
   "settings.voice.model.senseVoice.description": "เร็ว จีน กวางตุ้ง ญี่ปุ่น เกาหลี และอังกฤษ",
   "settings.voice.model.zipformerThai.description": "เร็ว ภาษาไทยเท่านั้น ไฟล์ดาวน์โหลดขนาดเล็ก",
+  "settings.voice.model.lomasubOpen.description": "ผิดพลาดน้อยกว่า Zipformer Thai ภาษาไทยเท่านั้น ช้ากว่า",
   "settings.voice.language.findsItself": "โมเดลนี้ตรวจหาภาษาที่พูดเองได้ หากต้องการตั้งภาษา ให้ใช้ Whisper, Cohere หรือ ElevenLabs",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai รู้จักเฉพาะภาษาไทย หากต้องการตั้งภาษา ให้ใช้ Whisper, Cohere หรือ ElevenLabs",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open รู้จักเฉพาะภาษาไทย หากต้องการตั้งภาษา ให้ใช้ Whisper, Cohere หรือ ElevenLabs",
   "settings.voice.languages.title": "ภาษาที่ต้องการ",
   "settings.voice.languages.description": "โมเดลที่รู้จักภาษาเหล่านี้ดีจะแสดงก่อน เป็นรายการแนะนำ",
   "settings.voice.languages.edit": "แก้ไขภาษาที่ต้องการ",
