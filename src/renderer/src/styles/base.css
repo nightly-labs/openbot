@@ -22,24 +22,27 @@
   --navigation-icon: color-mix(in srgb, var(--openbot-text-secondary) 55%, var(--openbot-text-muted));
 }
 
+:root {
+  --openbot-weight-whole: 400;
+}
+
 :root[data-openbot-text-weight="light"] {
   --openbot-weight-regular: 380;
+  --openbot-weight-whole: 300;
 }
 
 :root[data-openbot-text-weight="medium"] {
   --openbot-weight-regular: 480;
+  --openbot-weight-whole: 500;
 }
 
 :root[data-openbot-custom-font] {
-  --openbot-weight-regular: 400;
+  --openbot-weight-regular: var(--openbot-weight-whole);
 }
 
-:root[data-openbot-custom-font][data-openbot-text-weight="light"] {
-  --openbot-weight-regular: 300;
-}
-
-:root[data-openbot-custom-font][data-openbot-text-weight="medium"] {
-  --openbot-weight-regular: 500;
+:where(:root[data-openbot-custom-code-font])
+  :where(code, pre, kbd, samp, .xterm):not(:where(strong, b, th, h1, h2, h3, h4, h5, h6, .message-markdown-heading) *) {
+  font-weight: var(--openbot-weight-whole);
 }
 
 :root[data-openbot-letter-spacing="tight"] {
