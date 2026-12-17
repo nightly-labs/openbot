@@ -104,6 +104,20 @@ const answer = (message) => {
         const reply = { type: "agentMessage", id: "message-" + turnId, text: "The preview server runs.", phase: "final_answer" };
         return write(...opening, startCommand(threadId, turnId, "preview-server", true), { method: "item/completed", params: { threadId, turnId, item: reply } }, endTurn(threadId, turnId, "completed"));
       }
+      if (text.includes("Start a helper server.") || text.includes("Delegate the render.")) {
+        const child = "child-of-" + threadId;
+        const childTurn = "turn-" + process.pid + "-" + (++turns);
+        const helper = text.includes("Start a helper server.");
+        const collab = { type: "collabAgentToolCall", id: "collab-" + turnId, tool: helper ? "spawnAgent" : "sendInput", receiverThreadIds: [child], status: "inProgress" };
+        const childWork = [{ method: "turn/started", params: { threadId: child, turn: { id: childTurn } } }, startCommand(child, childTurn, helper ? "helper-server" : "helper-render", true)];
+        if (!helper) {
+          held.set(turnId, { threadId, late: false });
+          held.set(childTurn, { threadId: child, late: false });
+          return write(...opening, { method: "item/started", params: { threadId, turnId, item: collab } }, ...childWork);
+        }
+        const reply = { type: "agentMessage", id: "message-" + turnId, text: "The helper server runs.", phase: "final_answer" };
+        return write(...opening, { method: "item/started", params: { threadId, turnId, item: collab } }, ...childWork, endTurn(child, childTurn, "completed"), { method: "item/completed", params: { threadId, turnId, item: { ...collab, status: "completed" } } }, { method: "item/completed", params: { threadId, turnId, item: reply } }, endTurn(threadId, turnId, "completed"));
+      }
       const tag = text.includes("Render the video.") ? "render" : "mix";
       held.set(turnId, { threadId, late: text.includes("Mix the audio.") });
       return write(...opening, startCommand(threadId, turnId, tag + "-job", true), startCommand(threadId, turnId, tag + "-child", false));
@@ -306,6 +320,15 @@ try {
     ["late-job", "mix-child", "mix-job", "render-child", "render-job"],
     ["preview-server", "preview-server"],
   );
+
+  const lead = await startAgent("Lead", "Start a helper server.");
+  await waitFor("lead: the helper turn ends", async () => threadOf(lead) && (await activeTurn(lead)) === null);
+  const leadTurn = await startWork(lead, "Delegate the render.");
+  const leadThread = threadOf(lead);
+  assert.ok(leadThread, "lead: no Codex thread");
+  const subagentFrom = protocol().length;
+  await runCauseEffect(agents.interrupt(lead, leadTurn));
+  await checkCase("subagent", subagentFrom, [`child-of-${leadThread}`], ["helper-render"], ["helper-server"]);
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

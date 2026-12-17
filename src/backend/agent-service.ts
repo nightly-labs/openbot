@@ -9216,7 +9216,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     owner: { client: AgentClient | null | undefined; externalThreadId: string } | null,
     turnId: string,
   ): Effect.Effect<void> {
-    if (!owner?.client?.stopTurnCommands) return Effect.void;
+    if (!owner?.client?.stopTurnCommands || this.#scope.state._tag === "Closed") return Effect.void;
     return Effect.result(
       owner.client
         .stopTurnCommands(owner.externalThreadId, turnId)
