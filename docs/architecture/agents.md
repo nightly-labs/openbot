@@ -194,6 +194,20 @@ not put the marker in the preview either. The provider history import
 routine delivery started, it skips each answer that is only the marker, and when every answer is
 the marker it skips the turn's thinking too, so a later import does not bring a quiet turn back.
 
+## Gmail inbox checks
+
+Ask the agent that has access to Gmail to create a repeating routine with
+`checkScript: "openbot.gmail-inbox"`. This reserved name selects a host check. It requires one
+signed-in Gmail account available to that agent. Use the schedule to choose the polling interval.
+Manual tests bypass the check.
+
+The first scheduled check records the mailbox history ID. Later checks skip empty pages and read up to one batch of additions
+and pass new inbox message IDs to the routine. The host stores a hash of the account
+address and a history ID per routine. A changed account starts at its current history ID.
+An expired history ID fails one check and restarts tracking from the current mailbox.
+Other Gmail errors fail the check and keep the last checkpoint. A crash between queueing the
+delivery and saving the checkpoint can repeat the batch. Make downstream actions idempotent.
+
 ## Routine check scripts
 
 A scheduled run of an agent routine can start with a check script, as Hermes cron jobs do
