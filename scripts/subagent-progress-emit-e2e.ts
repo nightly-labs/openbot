@@ -12,10 +12,11 @@ import { OpenBotDatabase } from "../src/backend/openbot-database";
 const OUT = resolve(import.meta.dirname, "../.openbot-build/subagent-progress-emit-e2e");
 const SEEDED_MESSAGES = 150;
 const PROGRESS_UPDATES = 200;
+const STEADY_UPDATES = 6;
 const ACTIVE_TURN = "turn-active";
 const PROGRESS_ID = `${ACTIVE_TURN}:subagents`;
 
-type CaseName = "burst" | "full-emit-during-wait" | "publish-during-wait";
+type CaseName = "burst" | "full-emit-during-wait" | "publish-during-wait" | "steady";
 
 interface CaseReport {
   name: CaseName;
@@ -104,17 +105,29 @@ async function runCase(name: CaseName, result: CaseReport): Promise<void> {
 
     const before = published.length;
     let finalText = "";
-    for (let update = 1; update <= PROGRESS_UPDATES; update += 1) {
-      finalText = `progress ${update}`;
-      progress.text = finalText;
-      conversation.emitReplacedMessage(snapshot, PROGRESS_ID, "turn.subagents-updated");
-      result.updates += 1;
+    if (name === "steady") {
+      for (let update = 1; update <= STEADY_UPDATES; update += 1) {
+        finalText = `progress ${update}`;
+        progress.text = finalText;
+        const shownBefore = published.length;
+        conversation.emitReplacedMessage(snapshot, PROGRESS_ID, "turn.subagents-updated");
+        result.updates += 1;
+        result.publishesDuringBurst += published.length - shownBefore;
+        await publishedWith(finalText);
+      }
+    } else {
+      for (let update = 1; update <= PROGRESS_UPDATES; update += 1) {
+        finalText = `progress ${update}`;
+        progress.text = finalText;
+        conversation.emitReplacedMessage(snapshot, PROGRESS_ID, "turn.subagents-updated");
+        result.updates += 1;
+      }
+      result.publishesDuringBurst = published.length - before;
     }
-    result.publishesDuringBurst = published.length - before;
 
     if (name === "burst") await publishedWith(finalText);
     else if (name === "full-emit-during-wait") conversation.emitConversation(snapshot);
-    else conversation.publishConversation(snapshot);
+    else if (name === "publish-during-wait") conversation.publishConversation(snapshot);
     result.publishesAfterWait = published.length - before;
 
     const row = database.connection
@@ -123,8 +136,12 @@ async function runCase(name: CaseName, result: CaseReport): Promise<void> {
     result.storedText = row ? String(JSON.parse(String(row.message_json)).text) : null;
     result.publishedText = published.at(-1) ?? null;
 
-    assert.equal(result.publishesDuringBurst, 1, "a burst of progress updates publishes once at once");
-    assert.ok(result.publishesAfterWait <= 3, "the waiting update publishes at most once more");
+    assert.equal(result.publishesDuringBurst, 1, "only the first progress update publishes at once");
+    if (name === "steady") {
+      assert.equal(result.publishesAfterWait, STEADY_UPDATES, "each window publishes one steady update");
+    } else {
+      assert.ok(result.publishesAfterWait <= 3, "the waiting update publishes at most once more");
+    }
     assert.equal(result.storedText, finalText, "the last progress text is stored");
     assert.equal(result.publishedText, finalText, "the last progress text is shown");
     result.passed = true;
@@ -135,7 +152,7 @@ async function runCase(name: CaseName, result: CaseReport): Promise<void> {
   }
 }
 
-for (const name of ["burst", "full-emit-during-wait", "publish-during-wait"] as const) {
+for (const name of ["burst", "full-emit-during-wait", "publish-during-wait", "steady"] as const) {
   const result: CaseReport = {
     name,
     updates: 0,

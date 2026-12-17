@@ -541,9 +541,19 @@ export class ConversationRuntime {
     }
     if (pending) this.#flushReplacedMessageEmit(snapshot);
     this.#emitConversation(snapshot, eventType, { messageId }, messageId);
-    const timer = setTimeout(() => this.#flushReplacedMessageEmit(snapshot), REPLACED_MESSAGE_EMIT_INTERVAL_MS);
+    this.#startReplacedMessageWindow(snapshot, messageId);
+  }
+
+  #startReplacedMessageWindow(snapshot: ConversationSnapshot, messageId: string): void {
+    const timer = setTimeout(() => this.#endReplacedMessageWindow(snapshot), REPLACED_MESSAGE_EMIT_INTERVAL_MS);
     timer.unref();
     this.#replacedMessageEmits.set(snapshot, { messageId, waitingEventType: null, timer });
+  }
+
+  #endReplacedMessageWindow(snapshot: ConversationSnapshot): void {
+    const messageId = this.#replacedMessageEmits.get(snapshot)?.messageId;
+    if (!this.#flushReplacedMessageEmit(snapshot) || messageId === undefined) return;
+    this.#startReplacedMessageWindow(snapshot, messageId);
   }
 
   #takeReplacedMessageEmit(snapshot: ConversationSnapshot): PendingReplacedMessageEmit | undefined {
@@ -554,10 +564,11 @@ export class ConversationRuntime {
     return pending;
   }
 
-  #flushReplacedMessageEmit(snapshot: ConversationSnapshot): void {
+  #flushReplacedMessageEmit(snapshot: ConversationSnapshot): boolean {
     const pending = this.#takeReplacedMessageEmit(snapshot);
-    if (!pending || pending.waitingEventType === null || !this.#isCurrentSnapshot(snapshot)) return;
+    if (!pending || pending.waitingEventType === null || !this.#isCurrentSnapshot(snapshot)) return false;
     this.#emitConversation(snapshot, pending.waitingEventType, { messageId: pending.messageId }, pending.messageId);
+    return true;
   }
 
   #isCurrentSnapshot(snapshot: ConversationSnapshot): boolean {
