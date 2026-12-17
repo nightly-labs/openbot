@@ -299,6 +299,13 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
     about: "The scheduled and webhook routines of this agent.",
     words: "schedule cron recurring every day reminder automation webhook",
   },
+  "agent.check-in": {
+    title: "Check in on its own",
+    place: `${AGENT} > Does, above Routines. The phone app has no switch: it shows the check-in as a routine in Routines.`,
+    about:
+      "On: one routine of this agent runs at 09:00, 13:00, 17:00 and 21:00. It reads memories, past chats and reachable apps, and writes to the user only when something needs the user. It does nothing outside OpenBot. Off removes the routine.",
+    words: "checkin checkins proactive initiative unprompted nudge followup",
+  },
   "agent.notification-level": {
     title: "Notify me",
     place: AGENT,
@@ -443,8 +450,32 @@ function rank<T>(
     .map((match) => match.item);
 }
 
+const FILLER_WORDS: ReadonlySet<string> = new Set([
+  "an",
+  "and",
+  "as",
+  "at",
+  "by",
+  "for",
+  "from",
+  "in",
+  "is",
+  "it",
+  "its",
+  "me",
+  "my",
+  "of",
+  "on",
+  "or",
+  "own",
+  "the",
+  "to",
+  "with",
+]);
+
 export function searchSettingLinks(query: string, limit = 5): SettingLinkSummary[] {
-  return rank(SETTING_LINK_IDS, (id) => SETTING_LINKS[id], terms(query), limit, true).map(settingLinkSummary);
+  const queryTerms = terms(query).filter((term) => !FILLER_WORDS.has(term));
+  return rank(SETTING_LINK_IDS, (id) => SETTING_LINKS[id], queryTerms, limit, true).map(settingLinkSummary);
 }
 
 const SERVER_BUTTON =
@@ -534,6 +565,14 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
       "Only the owner or an admin. On: Claude agents load the CLAUDE.md, skills, agents, hooks and plugins from ~/.claude on that server. Off, the default: each turn sends a shorter prompt. Workspace files load either way. A member asks the owner.",
     words: "claude code claude.md home user own personal setup config hooks plugins skills load",
     foundWithoutServerWord: ["claude"],
+  },
+  {
+    title: "Send voice as audio",
+    place: `On a computer: ${SERVER_SETTINGS} > Providers > the provider > Voice > Send voice as audio.`,
+    about:
+      "Only the owner or an admin, for each provider. Off by default. On: in a voice conversation, the model gets the voice recording with the transcript, so it can correct errors in the transcript. The switch shows only for a provider that has a model that can hear audio, such as Codex or Gemini. A member asks the owner.",
+    words: "voice audio recording recordings hear listen transcript transcription wav",
+    foundWithoutServerWord: ["audio"],
   },
   {
     title: "Providers",
