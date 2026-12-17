@@ -157,7 +157,8 @@ function WidgetKitSync({
   const [routines, setRoutines] = useState<readonly ServerRoutines[]>([]);
   const routinesRef = useRef(routines);
   routinesRef.current = routines;
-  const routinesLoadedAt = useRef(0);
+  const routinesLoadedAt = useRef(new Map<string, number>());
+  const routinesLoading = useRef(new Set<string>());
   const reloadRoutines = useRef(() => {});
   const serversRef = useRef(servers);
   serversRef.current = servers;
@@ -240,7 +241,7 @@ function WidgetKitSync({
             }
           : null,
         shortcutAgentChoosable: shortcutsSupported,
-        routines: routines.filter((item) => serverIds.has(item.serverId)),
+        routines: routines.filter((item) => showsOnline(servers.find((server) => server.id === item.serverId))),
         picture: ({ serverId, agentId }) => {
           const agent = withPictures ? byKey.get(`${serverId}/${agentId}`) : undefined;
           return agent ? widgetPicture(kit.dir, agent) : null;
@@ -276,11 +277,14 @@ function WidgetKitSync({
     const routineServersKept = routinesRef.current.every((item) =>
       serversRef.current.some((server) => server.id === item.serverId),
     );
+    const shownRoutines = routinesRef.current.filter((item) =>
+      showsOnline(serversRef.current.find((server) => server.id === item.serverId)),
+    );
     const routinesOutdated =
       routineServersKept &&
       set.routines.status === "ready" &&
-      routinesRef.current.some((item) => item.calendar.routines.length > 0) &&
-      now - routinesLoadedAt.current > ROUTINE_REFRESH_MS;
+      shownRoutines.some((item) => item.calendar.routines.length > 0) &&
+      shownRoutines.some((item) => now - (routinesLoadedAt.current.get(item.serverId) ?? 0) > ROUTINE_REFRESH_MS);
     if (routinesOutdated) reloadRoutines.current();
     const { parts, next } = changedWidgets(set, sentWidgets.current, routinesOutdated ? ["routines"] : []);
     if (Object.keys(parts).length === 0) return;
@@ -321,46 +325,53 @@ function WidgetKitSync({
 
   useEffect(() => {
     if (locked || !serversReady) return;
-    let stopped = false;
-    let loading = false;
     const online = new Set(onlineKey.split(","));
-    const load = async () => {
-      loading = true;
+    const stale = (serverId: string, now: number) =>
+      now - (routinesLoadedAt.current.get(serverId) ?? 0) > ROUTINE_REFRESH_MS;
+    const load = async (due: (serverId: string, now: number) => boolean) => {
       const now = Date.now();
+      const targets = serversRef.current.filter(
+        (server) => online.has(server.id) && !routinesLoading.current.has(server.id) && due(server.id, now),
+      );
+      if (targets.length === 0) return;
+      for (const server of targets) routinesLoading.current.add(server.id);
       const range = {
         from: new Date(now - ROUTINE_PAST_MS).toISOString(),
         to: new Date(now + ROUTINE_AHEAD_MS).toISOString(),
       };
       const loaded = await Promise.all(
-        serversRef.current
-          .filter((server) => online.has(server.id))
-          .map(async (server): Promise<ServerRoutines | null> => {
-            try {
-              const calendar = await actions.loadRoutineCalendar(range, server.id, undefined, ROUTINE_RUNS_PER_ROUTINE);
-              const channels = actions.channelStore.get(server.id).channels;
-              return {
-                serverId: server.id,
-                serverName: server.name,
-                calendar,
-                channelName: (channelId) => channels.find((channel) => channel.id === channelId)?.name ?? null,
-              };
-            } catch {
-              return null;
-            }
-          }),
+        targets.map(async (server): Promise<ServerRoutines | null> => {
+          try {
+            const calendar = await actions.loadRoutineCalendar(range, server.id, undefined, ROUTINE_RUNS_PER_ROUTINE);
+            const channels = actions.channelStore.get(server.id).channels;
+            return {
+              serverId: server.id,
+              serverName: server.name,
+              calendar,
+              channelName: (channelId) => channels.find((channel) => channel.id === channelId)?.name ?? null,
+            };
+          } catch {
+            return null;
+          } finally {
+            routinesLoading.current.delete(server.id);
+          }
+        }),
       );
-      loading = false;
-      if (stopped) return;
-      routinesLoadedAt.current = now;
-      setRoutines(loaded.filter((item): item is ServerRoutines => item !== null));
+      const targetIds = new Set(targets.map((server) => server.id));
+      const kept = new Set(serversRef.current.map((server) => server.id));
+      for (const serverId of targetIds) routinesLoadedAt.current.delete(serverId);
+      const fresh = loaded.filter((item): item is ServerRoutines => item !== null && kept.has(item.serverId));
+      for (const item of fresh) routinesLoadedAt.current.set(item.serverId, now);
+      setRoutines((current) => [
+        ...current.filter((item) => !targetIds.has(item.serverId) && kept.has(item.serverId)),
+        ...fresh,
+      ]);
     };
-    reloadRoutines.current = () => {
-      if (!loading) void load();
-    };
-    void load();
-    const timer = setInterval(() => void load(), ROUTINE_REFRESH_MS);
+    const loadStale = () => void load(stale);
+    reloadRoutines.current = loadStale;
+    loadStale();
+    const timer = setInterval(() => void load(() => true), ROUTINE_REFRESH_MS);
     return () => {
-      stopped = true;
       reloadRoutines.current = () => {};
       clearInterval(timer);
     };
