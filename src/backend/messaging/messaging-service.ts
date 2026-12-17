@@ -1755,8 +1755,8 @@ export class MessagingService {
     return name ? `OpenBot, a post by your teammate ${name}` : "OpenBot";
   }
 
-  #delegatedStatus(linkId: string, platformMessageId: string | null): string | null {
-    const requests = this.#threads.teammateRequests(linkId, platformMessageId);
+  #delegatedStatus(linkId: string, platformMessageId: string | null, onlyThisMessage: boolean): string | null {
+    const requests = this.#threads.teammateRequests(linkId, platformMessageId, onlyThisMessage);
     const [request] = requests;
     if (!request) return null;
     const agent =
@@ -2234,7 +2234,8 @@ export class MessagingService {
     this.#targets.delete(key);
     const final = finalPost(
       activity,
-      () => this.#delegatedStatus(activity.link.linkId, activity.origin?.platformMessageId ?? null),
+      (onlyThisMessage) =>
+        this.#delegatedStatus(activity.link.linkId, activity.origin?.platformMessageId ?? null, onlyThisMessage),
       this.#quietEnd(activity.link.connectionId, target),
       this.#withoutNotice(activity.link.connectionId, target),
       live !== undefined,
@@ -2905,7 +2906,7 @@ function token(): string {
 
 function finalPost(
   activity: Exclude<MessagingActivity, { type: "started" | "progress" }>,
-  delegated: () => string | null,
+  delegated: (onlyThisMessage: boolean) => string | null,
   quiet: boolean,
   answerOnly: boolean,
   sendsFiles: boolean,
@@ -2925,6 +2926,17 @@ function finalPost(
       reaction: reacts ? "failed" : null,
     };
   const reaction = reacts ? "done" : null;
+  const quietHandoff =
+    quietClearsReaction &&
+    !quiet &&
+    !answerOnly &&
+    !activity.followUp &&
+    !activity.teammateRequest &&
+    activity.answer &&
+    isQuietAnswer(activity.answer)
+      ? delegated(true)
+      : null;
+  if (quietHandoff) return { answer: false, text: quietHandoff, reaction };
   if (activity.answer && isQuietAnswer(activity.answer) && quietClearsReaction)
     return { answer: false, text: "", reaction: null, ...(reacts ? { clearsReceived: true } : {}) };
   if (
@@ -2934,7 +2946,7 @@ function finalPost(
     return { answer: false, text: "", reaction };
   if (activity.answer) return { answer: true, text: redactPostText(activity.answer), reaction };
   if (answerOnly || activity.teammateRequest) return { answer: false, text: "", reaction };
-  const delegatedText = activity.followUp ? null : delegated();
+  const delegatedText = activity.followUp ? null : delegated(false);
   if (delegatedText) return { answer: false, text: delegatedText, reaction };
   if (sendsFiles && activity.files.length) return { answer: false, text: "", reaction };
   return { answer: false, text: sourceText("status.messaging.noAnswer"), reaction };
