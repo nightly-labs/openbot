@@ -8,6 +8,7 @@ import { pathToFileURL } from "node:url";
 import { defaultFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import {
   type AgentEvent,
+  type CentralAuthUser,
   CHANNEL_CHATS_CAPABILITY,
   type ConversationMessage,
   type ConversationPage,
@@ -60,6 +61,7 @@ import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { SidebarLayoutStore } from "../src/backend/sidebar-layout-store";
 import type { AgentAccessState } from "../src/main/agent-access-store";
+import { decodeCentralAuthUser } from "../src/main/central-auth-records";
 import type { TeamApiAgentAccess, TeamApiBrowser } from "../src/main/team-api/dependencies";
 import { TeamApiServer } from "../src/main/team-api-server";
 import { TeamStore } from "../src/main/team-store";
@@ -81,11 +83,36 @@ const LOG_ROWS = 100;
 const MAX_REFUSED_MESSAGES = 3;
 const CACHED_COLLECTIONS: ReadonlySet<string> = new Set([AGENTS_SYNC_COLLECTION.name, CHANNELS_SYNC_COLLECTION.name]);
 const require = createRequire(import.meta.url);
+const storedAccount = new Map<string, string>();
+const authRequests: string[] = [];
 
 plugin({
   name: "mobile-server-sync-boundaries",
   setup(build) {
     build.onResolve({ filter: /^@\// }, ({ path }) => ({ path: require.resolve(join(MOBILE_SRC, path.slice(2))) }));
+    build.module("expo-web-browser", () => ({ loader: "object", exports: { openAuthSessionAsync: unused } }));
+    for (const name of ["expo-device", "expo-crypto", "expo-secure-store"])
+      build.module(name, () => ({ loader: "object", exports: {} }));
+    build.onLoad({ filter: /locked-keychain\.ts$/ }, () => ({
+      loader: "object",
+      exports: {
+        getItemAsync: async (key: string) => storedAccount.get(key) ?? null,
+        deleteItemAsync: async (key: string) => storedAccount.delete(key),
+      },
+    }));
+    build.onLoad({ filter: /logged-fetch\.ts$/ }, () => ({
+      loader: "object",
+      exports: {
+        fetch: async (_url: string, init: RequestInit) => {
+          authRequests.push(init.method ?? "GET");
+          return new Response(null, { status: 204 });
+        },
+      },
+    }));
+    build.onLoad({ filter: /shared[/\\]lib[/\\]text\.ts$/ }, () => ({
+      loader: "object",
+      exports: { currentText: () => ({ t: (key: string) => key }) },
+    }));
   },
 });
 
@@ -491,6 +518,40 @@ function versionsOf(collections: ReadonlyMap<string, readonly SeedEntry[]>): str
 }
 
 try {
+  await step("Unknown follow-up settings cannot sign a member out or revoke the saved session", async () => {
+    const { readMobileSession }: { readMobileSession: () => Promise<{ user: CentralAuthUser } | null> } = await import(
+      pathToFileURL(join(MOBILE_SRC, "features/auth/api/mobile-auth.ts")).href
+    );
+    const key = "openbot.mobile.session.v1";
+    const profile = { id: "member", email: "member@example.test", name: null, avatarUrl: null };
+    const write = (user: unknown) =>
+      storedAccount.set(
+        key,
+        JSON.stringify({ apiUrl: "https://account.example.test", sessionToken: "test-session", signIn: "email", user }),
+      );
+    const preferences = { ...defaultFollowUpPreferences("UTC"), revision: 3, enabled: false };
+    for (const followUpPreferences of [
+      { ...preferences, timezone: "Future/City" },
+      { ...preferences, topics: ["waiting", "future"] },
+      { ...preferences, future: true },
+      preferences,
+    ]) {
+      const user = { ...profile, followUpPreferences };
+      write(user);
+      const session = await readMobileSession();
+      assert.equal(session?.user.id, profile.id);
+      assert.ok(storedAccount.has(key));
+      const expected = followUpPreferences === preferences ? preferences : null;
+      assert.deepEqual(session?.user.followUpPreferences, expected);
+      assert.deepEqual(decodeCentralAuthUser(user).followUpPreferences, expected);
+    }
+    assert.deepEqual(authRequests, []);
+    write({ ...profile, id: null });
+    assert.equal(await readMobileSession(), null);
+    assert.equal(storedAccount.has(key), false);
+    assert.deepEqual(authRequests, ["DELETE"]);
+    return { supported: true, ignoredUnsupported: 3, invalidIdentityRevoked: true };
+  });
   await runCauseEffect(sidebar.initialize());
   await runCauseEffect(agentStore.initialize());
   await runCauseEffect(mailbox.initialize());

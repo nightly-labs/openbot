@@ -18,7 +18,6 @@ import {
   type FollowUpsEvent,
   isFollowUpChange,
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
-import { sourceText } from "@openbot/i18n/source";
 import { followUpInstant, followUpLocalDate } from "@openbot/team-client/follow-ups";
 import { Effect, Result } from "effect";
 import type { ReminderReference } from "../mailbox-store";
@@ -32,6 +31,7 @@ import {
   editEntry,
   expireFollowUps,
   expires,
+  FollowUpChangeError,
   HOUR,
   iso,
   keepDailyLimits,
@@ -117,8 +117,6 @@ const POST_CONTEXT = 2 * DAY;
 const CONCURRENT_MEMBERS = 2;
 const AUTOMATIC_ZONE_HOLD = 12 * HOUR;
 const revision = () => randomInt(1, 2 ** 47);
-const invalid = () => new Error(sourceText("error.agent.followUpsChange"));
-const stale = () => new Error(sourceText("error.agent.followUpsStale"));
 
 function selectedItems(state: FollowUpState): FollowUpEntry[] {
   const { topics } = state.settings;
@@ -443,7 +441,7 @@ export class FollowUps implements RoutineDueSource {
   }
 
   #read(memberId: string): FollowUpState {
-    if (!this.options.sources?.active(memberId)) throw invalid();
+    if (!this.options.sources?.active(memberId)) throw FollowUpChangeError.invalid();
     const raw = this.#stored(memberId);
     if (!raw) return initialState(this.options.timezone?.());
     const stored = this.#park(memberId, expireFollowUps(raw, this.#now()));
@@ -493,7 +491,7 @@ export class FollowUps implements RoutineDueSource {
       preferences.revision > 0 &&
       preferences.revision !== (previous?.revision ?? 0) + 1
     )
-      throw stale();
+      throw FollowUpChangeError.stale();
     const now = this.#now();
     const settled = !!state.zoneAt && now - Date.parse(state.zoneAt) < AUTOMATIC_ZONE_HOLD;
     const automatic =
@@ -525,7 +523,7 @@ export class FollowUps implements RoutineDueSource {
     const resume = state.parked?.resume;
     const included = resume?.included ?? state.included ?? state.settings.enabled;
     if (change) {
-      if (change.revision !== state.revision) throw stale();
+      if (change.revision !== state.revision) throw FollowUpChangeError.stale();
       if (change.included !== included) {
         const enabled = change.included && (state.preferences?.enabled ?? true);
         state = {
@@ -595,7 +593,7 @@ export class FollowUps implements RoutineDueSource {
     try {
       localTime(now, settings.timezone);
     } catch {
-      throw invalid();
+      throw FollowUpChangeError.invalid();
     }
     const { mailboxes, githubAvailable } = this.#connections(memberId);
     if (
@@ -608,7 +606,7 @@ export class FollowUps implements RoutineDueSource {
         !mailboxes?.some((box) => box.id === settings.mailboxId)) ||
       (settings.github && !githubAvailable)
     )
-      throw invalid();
+      throw FollowUpChangeError.invalid();
     const mailAgent = settings.mailAgentId ? this.options.agent(settings.mailAgentId) : null;
     return selected(
       {
@@ -628,10 +626,10 @@ export class FollowUps implements RoutineDueSource {
   }
 
   change(memberId: string, change: FollowUpChange): FollowUpSnapshot {
-    if (!isFollowUpChange(change)) throw invalid();
+    if (!isFollowUpChange(change)) throw FollowUpChangeError.invalid();
     const now = this.#now();
     let state = this.#read(memberId);
-    if ("revision" in change && state.revision !== change.revision) throw stale();
+    if ("revision" in change && state.revision !== change.revision) throw FollowUpChangeError.stale();
     if (change.kind === "forget") {
       const empty = initialState(state.settings.timezone);
       const preferences = state.preferences ?? null;
@@ -650,7 +648,7 @@ export class FollowUps implements RoutineDueSource {
     }
     if (change.kind === "settings") state = this.#configure(memberId, state, change.settings, now);
     if (change.kind === "review" || (change.kind === "settings" && change.recent && state.settings.enabled)) {
-      if (!state.settings.enabled) throw invalid();
+      if (!state.settings.enabled) throw FollowUpChangeError.invalid();
       const agents =
         state.settings.agentIds?.flatMap((id) => this.options.agent(id) ?? []) ??
         this.options
@@ -669,11 +667,11 @@ export class FollowUps implements RoutineDueSource {
         lastCheckedAt: state.pending.length ? state.lastCheckedAt : iso(now),
       };
     } else if (change.kind === "unwatch") {
-      if (!state.settings.topics.includes("waiting")) throw stale();
+      if (!state.settings.topics.includes("waiting")) throw FollowUpChangeError.stale();
       const same = (pull: { repo: string; number: number }) =>
         pull.repo === change.repo && pull.number === change.number;
       const removed = state.watches.find(same);
-      if (!removed) throw stale();
+      if (!removed) throw FollowUpChangeError.stale();
       const link = `https://github.com/${change.repo}/pull/${change.number}`;
       const linked = ({ item }: FollowUpEntry) => item.source === "github" && item.evidence === link;
       state = {
@@ -689,13 +687,13 @@ export class FollowUps implements RoutineDueSource {
       const same = (pull: { repo: string; number: number }) =>
         pull.repo === change.repo && pull.number === change.number;
       const restored = state.unwatched?.find((entry) => same(entry.pull));
-      if (!restored) throw stale();
+      if (!restored) throw FollowUpChangeError.stale();
       const { settings } = state;
-      if (!settings.github || !settings.topics.includes("waiting")) throw invalid();
-      if (!this.#canChat(memberId, restored.pull.agentId)) throw invalid();
+      if (!settings.github || !settings.topics.includes("waiting")) throw FollowUpChangeError.invalid();
+      if (!this.#canChat(memberId, restored.pull.agentId)) throw FollowUpChangeError.invalid();
       const watched = state.watches.some(same);
       if (!watched && state.watches.length + (state.parked?.watches.length ?? 0) >= FOLLOW_UP_LIMITS.watches)
-        throw invalid();
+        throw FollowUpChangeError.invalid();
       const ids = new Set(state.items.map((entry) => entry.item.id));
       state = {
         ...state,
@@ -705,14 +703,14 @@ export class FollowUps implements RoutineDueSource {
       };
     } else if (change.kind !== "settings") {
       const target = state.items.find((entry) => entry.item.id === change.id);
-      if (!target || !state.settings.topics.includes(target.item.topic)) throw stale();
+      if (!target || !state.settings.topics.includes(target.item.topic)) throw FollowUpChangeError.stale();
       if (
         target.previous &&
         !state.settings.topics.includes(target.previous.item.topic) &&
         (change.kind === "undo" || (change.kind === "item" && change.action === "reopen"))
       )
-        throw stale();
-      if (change.kind === "edit" && target.item.updatedAt !== change.updatedAt) throw stale();
+        throw FollowUpChangeError.stale();
+      if (change.kind === "edit" && target.item.updatedAt !== change.updatedAt) throw FollowUpChangeError.stale();
       state = {
         ...state,
         items: state.items.map((entry) =>

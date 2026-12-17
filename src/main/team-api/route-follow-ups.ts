@@ -36,20 +36,12 @@ export async function routeFollowUps(
   if (url.pathname === FOLLOW_UP_ROUTES.server) {
     if (!isDynamicRecord(body) || (body.change !== null && !isFollowUpInclusion(body.change)))
       throw new HttpError(400, sourceText("error.agent.followUpsChange"));
-    const change = body.change;
-    return json(
-      200,
-      mapped(() => service.serverStatus(member.id, change)),
-    );
+    return json(200, service.serverStatus(member.id, body.change));
   }
   if (url.pathname === FOLLOW_UP_ROUTES.status) {
     if (!isDynamicRecord(body) || (body.preferences !== null && !isFollowUpPreferences(body.preferences)))
       throw new HttpError(400, sourceText("error.agent.followUpsChange"));
-    const preferences = body.preferences;
-    return json(
-      200,
-      mapped(() => service.status(member.id, preferences)),
-    );
+    return json(200, service.status(member.id, body.preferences));
   }
   const visible = new Set(
     agents
@@ -81,7 +73,7 @@ export async function routeFollowUps(
       },
     };
   };
-  if (url.pathname === FOLLOW_UP_ROUTES.list) return json(200, shown(mapped(() => service.list(member.id))));
+  if (url.pathname === FOLLOW_UP_ROUTES.list) return json(200, shown(service.list(member.id)));
   if (!isFollowUpChange(body)) throw new HttpError(400, sourceText("error.agent.followUpsChange"));
   const withHidden = (change: FollowUpChange): FollowUpChange => {
     if (change.kind === "forget" || change.kind === "review" || change.kind === "unwatch" || change.kind === "watch")
@@ -117,16 +109,5 @@ export async function routeFollowUps(
       },
     };
   };
-  return json(200, shown(mapped(() => service.change(member.id, withHidden(body)))));
-}
-
-function mapped<A>(work: () => A): A {
-  try {
-    return work();
-  } catch (error) {
-    if (error instanceof HttpError) throw error;
-    if (error instanceof Error && error.message === sourceText("error.agent.followUpsStale"))
-      throw new HttpError(409, sourceText("error.agent.followUpsStale"));
-    throw new HttpError(400, sourceText("error.agent.followUpsChange"));
-  }
+  return json(200, shown(service.change(member.id, withHidden(body))));
 }

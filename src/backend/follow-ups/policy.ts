@@ -7,7 +7,20 @@ import {
 import { sourceText } from "@openbot/i18n/source";
 import { followUpCheckBackAt, followUpLocalDate, followUpOrderAt, followUpRank } from "@openbot/team-client/follow-ups";
 import { routineOnceInstant } from "@openbot/team-client/routine-schedule";
+import { Schema } from "effect";
 import type { FollowUpEntry, FollowUpParked, FollowUpState } from "./store";
+
+export class FollowUpChangeError extends Schema.TaggedError<FollowUpChangeError>()("FollowUpChangeError", {
+  code: Schema.Literals(["invalid", "stale"]),
+  message: Schema.String,
+}) {
+  static invalid() {
+    return new FollowUpChangeError({ code: "invalid", message: sourceText("error.agent.followUpsChange") });
+  }
+  static stale() {
+    return new FollowUpChangeError({ code: "stale", message: sourceText("error.agent.followUpsStale") });
+  }
+}
 
 export const MINUTE = 60_000;
 export const HOUR = 60 * MINUTE;
@@ -243,12 +256,11 @@ export function editEntry(
 ): FollowUpEntry {
   const { item } = entry;
   const updatedAt = iso(Math.max(now, Date.parse(item.updatedAt) + 1));
-  if (change.kind === "item" && change.action === "reopen" && item.state === "open")
-    throw new Error(sourceText("error.agent.followUpsStale"));
+  if (change.kind === "item" && change.action === "reopen" && item.state === "open") throw FollowUpChangeError.stale();
   if (change.kind === "undo" || (entry.previous && change.kind === "item" && change.action === "reopen")) {
     const { previous, ...rest } = entry;
     if (!previous || (change.kind === "undo" && (item.state !== "open" || item.updatedAt !== change.updatedAt)))
-      throw new Error(sourceText("error.agent.followUpsStale"));
+      throw FollowUpChangeError.stale();
     const reopen = change.kind === "item";
     return {
       ...rest,
@@ -276,8 +288,7 @@ export function editEntry(
       };
     }
     case "snooze":
-      if (Date.parse(change.until) <= now || item.state !== "open")
-        throw new Error(sourceText("error.agent.followUpsChange"));
+      if (Date.parse(change.until) <= now || item.state !== "open") throw FollowUpChangeError.invalid();
       return { ...entry, notified: false, item: { ...item, updatedAt, snoozedUntil: change.until } };
     case "item":
       switch (change.action) {

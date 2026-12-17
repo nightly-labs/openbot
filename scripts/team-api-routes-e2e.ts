@@ -13528,11 +13528,31 @@ try {
     const denied = await changeFollowUps(bobToken, setup);
     accessLevels = beforeAccess;
     const malformed = await changeFollowUps(bobToken, { ...setup, settings: { ...setup.settings, startHour: 27 } });
+    const unavailableSource = await changeFollowUps(bobToken, {
+      ...setup,
+      settings: { ...setup.settings, github: true },
+    });
     check(
-      "A view-only member cannot enable follow-ups. Invalid hours are refused",
-      denied.status === 403 && malformed.status === 400,
-      [denied.status, malformed.status],
+      "A view-only member cannot enable follow-ups. Invalid hours and unavailable sources are refused",
+      denied.status === 403 &&
+        malformed.status === 400 &&
+        errorIs(unavailableSource, 400, sourceText("error.agent.followUpsChange")),
+      [denied.status, malformed.status, unavailableSource.status],
     );
+    const loggedBefore = logged.length;
+    database.connection.exec(`CREATE TEMP TRIGGER refuse_follow_up BEFORE INSERT ON proactive_follow_ups
+      BEGIN SELECT RAISE(ABORT, 'Test storage failure'); END`);
+    try {
+      const fault = await changeFollowUps(bobToken, setup);
+      check(
+        "A storage failure reaches the Team API log and returns a generic server error",
+        errorIs(fault, 500, sourceText("error.team.requestFailed")) &&
+          logged.slice(loggedBefore).some((line) => line.includes("Team API request failed")),
+        summary(fault),
+      );
+    } finally {
+      database.connection.exec("DROP TRIGGER temp.refuse_follow_up");
+    }
     const bobFollow = await openRulesSocket(bobToken, true);
     const adaFollow = await openRulesSocket(adaToken, true);
     try {

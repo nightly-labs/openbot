@@ -21,7 +21,7 @@ import {
   parseCustomServerCheckoutResult,
 } from "@openbot/contracts/custom-server-plans";
 import { type EmailLink, emailLinkFromParts } from "@openbot/contracts/email-links";
-import { decodeFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
+import { isFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import {
   type HostedServerCatalog,
   type HostedServerList,
@@ -406,9 +406,17 @@ function decodeCentralAuthUser(value: unknown): CentralAuthUser {
     name: nullableString(user, "name"),
     avatarUrl: nullableString(user, "avatarUrl"),
     ...optionalAnalyticsEnabled(user),
-    ...decodeFollowUpPreferences(user.followUpPreferences),
+    ...optionalFollowUpPreferences(user),
     ...optionalChatColor(user),
   };
+}
+
+function optionalFollowUpPreferences(user: DynamicRecord): Pick<CentralAuthUser, "followUpPreferences"> {
+  const { followUpPreferences } = user;
+  if (followUpPreferences === undefined) return {};
+  if (followUpPreferences !== null && !isFollowUpPreferences(followUpPreferences))
+    throw new Error("Invalid personal follow-up preferences.");
+  return { followUpPreferences };
 }
 
 function optionalChatColor(user: DynamicRecord): Pick<CentralAuthUser, "chatColor"> {

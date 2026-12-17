@@ -57,6 +57,5 @@ export function isFollowUpPreferences(value: unknown): value is FollowUpPreferen
 
 export function decodeFollowUpPreferences(value: unknown): { followUpPreferences?: FollowUpPreferences | null } {
   if (value === undefined) return {};
-  if (value !== null && !isFollowUpPreferences(value)) throw new Error("Invalid personal follow-up preferences.");
-  return { followUpPreferences: value };
+  return { followUpPreferences: isFollowUpPreferences(value) ? value : null };
 }

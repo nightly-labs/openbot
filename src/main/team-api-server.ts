@@ -525,6 +525,7 @@ import { AgentHostLimitError } from "../backend/agent-store";
 import { AgentThreadLimitError } from "../backend/agent-tasks/agent-tasks";
 import { crmChangedCustomerIds } from "../backend/crm/crm-changed-event";
 import { runCauseEffect } from "../backend/effect-boundary";
+import { FollowUpChangeError } from "../backend/follow-ups/policy";
 import { McpServerError } from "../backend/mcp-server-store";
 import { perfCount } from "../backend/perf-probe-hooks";
 import { canConfineProcesses } from "../backend/process-confinement";
@@ -2151,6 +2152,7 @@ export class TeamApiServer {
         error instanceof TeamStoreError ||
         error instanceof McpServerError ||
         error instanceof AnalyticsInputError ||
+        error instanceof FollowUpChangeError ||
         error instanceof AgentMemorySelectionError ||
         error instanceof AgentThreadLimitError ||
         error instanceof AgentHostLimitError ||
@@ -2158,7 +2160,8 @@ export class TeamApiServer {
       const status =
         error instanceof HttpError || error instanceof RemoteScreenError
           ? error.status
-          : error instanceof AgentThreadLimitError ||
+          : (error instanceof FollowUpChangeError && error.code === "stale") ||
+              error instanceof AgentThreadLimitError ||
               error instanceof AgentHostLimitError ||
               error instanceof AgentSettingsRefused
             ? 409
