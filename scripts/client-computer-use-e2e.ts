@@ -357,7 +357,7 @@ async function main() {
     const offCall = await tool({ action: "computer_use", tool: "list_windows", arguments: {} });
     check(
       "turning sharing off ends the Computer Use session of the server, and the agent gets not-shared",
-      ended && !offCall.success && text(offCall).includes("does not share a computer"),
+      ended && !offCall.success && text(offCall).includes("cannot reach a computer of the person"),
       { offCall: summary(offCall), active: bridge.active() },
     );
   }
