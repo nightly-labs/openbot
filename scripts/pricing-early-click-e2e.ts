@@ -212,7 +212,8 @@ try {
   throw error;
 } finally {
   if (site) {
-    const exited = new Promise<void>((done) => (site.exitCode === null ? site.once("exit", () => done()) : done()));
+    const running = site.exitCode === null && site.signalCode === null;
+    const exited = new Promise<void>((done) => (running ? site.once("exit", () => done()) : done()));
     site.kill("SIGTERM");
     await exited;
   }
