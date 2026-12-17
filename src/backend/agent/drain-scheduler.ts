@@ -43,6 +43,7 @@ import {
   combinedPromptInput,
   deliveryPromptInput,
   type OpenThreadNote,
+  readPastedTexts,
   restartedResultInput,
   restatedContinuationInput,
   type ShownReport,
@@ -1072,6 +1073,7 @@ export class DrainScheduler {
       const openThreads = mainLane ? this.#tasks.openThreads(agent.id) : [];
       const openThreadsItem = batch.findIndex((item) => item.delivery.sender.kind === "user");
       let shownReportsSent = false;
+      const pastedTexts = yield* readPastedTexts(batch.flatMap((item) => item.managedAttachments));
       const promptInput = (executionText: string | undefined) => {
         const continued = new Set<string>();
         const routineTasksSent = new Set<string>();
@@ -1121,6 +1123,7 @@ export class DrainScheduler {
               sender: this.#mailbox.senderMember(item.delivery.messageId),
               closedQuestions: this.#hooks.closedQuestions(item.delivery.id),
               externalChat: this.#messaging?.ownsDelivery(item.delivery.id) === true,
+              pastedTexts,
               ...(executionText === undefined ? {} : { executionText }),
             });
           }),
