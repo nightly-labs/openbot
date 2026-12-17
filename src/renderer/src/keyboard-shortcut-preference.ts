@@ -5,13 +5,15 @@ import {
   type ShortcutChord,
   type ShortcutCommand,
   type ShortcutEnvironment,
-  type ShortcutKeyEvent,
   type ShortcutOverrides,
   serializeShortcutOverrides,
+  shortcutHotkey,
   shortcutMatches,
+  shortcutTargetAllowed,
   shortcutText,
   withShortcut,
 } from "@openbot/ui/features/settings/keyboard-shortcuts";
+import { createHotkey } from "@tanstack/solid-hotkeys";
 import { createSignal } from "solid-js";
 import { currentDevicePlatform } from "./send-shortcut-preference";
 
@@ -82,8 +84,36 @@ function currentShortcut(command: ShortcutCommand): ShortcutChord {
   return resolveShortcut(command, overrides(), shortcutEnvironment());
 }
 
-export function matchesShortcut(event: ShortcutKeyEvent, command: ShortcutCommand): boolean {
+export function matchesShortcut(event: KeyboardEvent, command: ShortcutCommand): boolean {
   return shortcutMatches(event, currentShortcut(command));
+}
+
+export function insideOverlay(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest("[role=dialog], [role=alertdialog], [role=menu]") !== null;
+}
+
+export function createShortcut(
+  command: Exclude<ShortcutCommand, "askScreen">,
+  action: () => void,
+  options: { target?: () => Window | Document; enabled?: () => boolean } = {},
+): void {
+  createHotkey(
+    () => shortcutHotkey(currentShortcut(command)),
+    (event) => {
+      if (event.defaultPrevented || insideOverlay(event.target)) return;
+      if (!shortcutTargetAllowed(event.target, currentShortcut(command))) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (!event.repeat) action();
+    },
+    () => ({
+      target: options.target?.() ?? document,
+      enabled: options.enabled?.() ?? true,
+      ignoreInputs: false,
+      preventDefault: false,
+      stopPropagation: false,
+    }),
+  );
 }
 
 export function shortcutLabel(command: ShortcutCommand, translate: (key: AppTextKey) => string): string {

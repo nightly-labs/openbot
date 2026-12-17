@@ -1,4 +1,5 @@
 import { Button, ChevronDown, ChevronUp, Input, Search, X } from "@openbot/ui";
+import { matchesKeyboardEvent } from "@tanstack/hotkeys";
 import { useText } from "../../text";
 
 interface ChatSearchProps {
@@ -31,13 +32,14 @@ export function ChatSearch(props: ChatSearchProps) {
         spellcheck={false}
         onValueChange={props.onQueryChange}
         onKeyDown={(event) => {
-          if (event.key === "Escape") {
+          if (event.defaultPrevented || (event.key !== "Escape" && event.key !== "Enter")) return;
+          if (matchesKeyboardEvent(event, "Escape")) {
             event.preventDefault();
             event.stopPropagation();
             props.onClose();
             return;
           }
-          if (event.key !== "Enter") return;
+          if (!matchesKeyboardEvent(event, event.shiftKey ? "Shift+Enter" : "Enter")) return;
           event.preventDefault();
           event.shiftKey ? props.onPrevious() : props.onNext();
         }}
