@@ -2,6 +2,7 @@ import type { AgentModelId } from "./ipc-agent-identity";
 import type { AgentInstructionFileName } from "./ipc-agent-instructions";
 import type { AccountUsageLimit, AgentAuthState } from "./ipc-agent-status";
 import type { ExternalDestination } from "./ipc-app-auth";
+import { decodedModelId } from "./model-id-encoding";
 import { isOneOf, isString } from "./runtime-values";
 
 export const AGENT_PROVIDERS = [
@@ -714,7 +715,7 @@ export function isFreeOpencodeModel(id: string, name: string): boolean {
 
 export function accountUsageCoversModel(provider: AgentProviderId, model: string | null | undefined): boolean {
   if (provider === "opencode") return Boolean(model?.toLowerCase().startsWith("opencode-go/"));
-  if (provider === "antigravity") return !/^(?:claude|gpt)/iu.test(model ?? "");
+  if (provider === "antigravity") return !/^(?:claude|gpt)/iu.test(decodedModelId(model ?? ""));
   return true;
 }
 
@@ -735,7 +736,7 @@ export function usageGroupForModel<Group extends { models: readonly string[] }>(
   groups: readonly Group[],
   model: string,
 ): Group | undefined {
-  const id = new Set(modelWords(model));
+  const id = new Set(modelWords(decodedModelId(model)));
   let best: { group: Group; length: number } | undefined;
   for (const group of groups)
     for (const listed of group.models) {
