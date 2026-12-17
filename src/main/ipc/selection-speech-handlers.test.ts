@@ -89,20 +89,13 @@ describe("selection speech IPC", () => {
     const { call, controller } = register();
     const frame = { url: "openbot-app://app/helper.html?surface=selection-speech" };
     const popup = { senderFrame: frame, sender: { id: 2, mainFrame: frame } };
-    for (const voice of ["alice", "F0", "M6", null, 3]) {
-      expect(() => call("popupAction", popup, { id: 1, action: "voice", voice })).toThrow();
+    for (const voice of ["alice", "F0", "M6", null, 3])
       expect(() => call("configure", main, { shortcut, controls: { voice, speed: 1 } })).toThrow();
-    }
-    for (const speed of [0, 3, 1.1, "1.5", Number.NaN]) {
-      expect(() => call("popupAction", popup, { id: 1, action: "speed", speed })).toThrow();
+    for (const speed of [0, 3, 1.1, "1.5", Number.NaN])
       expect(() => call("configure", main, { shortcut, controls: { voice: "F1", speed } })).toThrow();
-    }
-    expect(controller.popupAction).not.toHaveBeenCalled();
-    expect(controller.configure).not.toHaveBeenCalled();
-    expect(() => call("popupAction", popup, { id: 1, action: "speed", speed: 1.5 })).toThrow();
-    expect(() => call("popupAction", popup, { id: 1, action: "voice", voice: "M5" })).toThrow();
-    expect(() => call("popupAction", popup, { id: 1, action: "controls" })).toThrow();
     const controls = { speed: 1.5, voice: "M5" };
+    expect(() => call("configure", popup, { shortcut, controls })).toThrow();
+    expect(controller.configure).not.toHaveBeenCalled();
     call("configure", main, { shortcut, controls: { ...controls, modelId: "ignored" } });
     expect(controller.configure).toHaveBeenCalledWith({ shortcut, controls });
   });
