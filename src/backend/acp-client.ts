@@ -634,6 +634,7 @@ export interface AcpProviderOptions {
   causeLine?: AcpConnectionOptions["causeLine"];
   privateTemp?: AcpConnectionOptions["privateTemp"];
   launchProcess?: AcpConnectionOptions["launchProcess"];
+  hostedPlan?: boolean | undefined;
   signInMessage: string;
   servesModel?: ((modelId: string) => boolean) | undefined;
   mcpServers?: McpServerSource | undefined;
@@ -5363,7 +5364,12 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           turnId: turn.id,
           message:
             message === detail && error instanceof AgentProcessExitError
-              ? processStoppedTurnText(error, this.#label, (text) => this.#redact(text))
+              ? processStoppedTurnText(
+                  error,
+                  this.#label,
+                  (text) => this.#redact(text),
+                  this.options.hostedPlan === true,
+                )
               : message,
           causeCode,
           ...(turn.stoppedByOpenBot ? { stoppedBy: "openbot" } : {}),

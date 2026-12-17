@@ -274,11 +274,15 @@ export function processStoppedTurnText(
   error: AgentProcessExitError,
   provider: string,
   redact: (text: string) => string,
+  hostedPlan: boolean,
 ): string {
   const known = knownProcessExitText(error, redact);
   if (known !== null) return known;
   const detail = error.shownDetail(redact);
   if (detail === null) return sourceText("error.provider.acpProcessStopped", { provider });
-  if (OUT_OF_MEMORY.test(detail)) return sourceText("error.provider.lowMemoryStopped", { provider });
+  if (OUT_OF_MEMORY.test(detail))
+    return sourceText(hostedPlan ? "error.provider.lowMemoryStoppedHosted" : "error.provider.lowMemoryStopped", {
+      provider,
+    });
   return sourceText("error.provider.acpProcessStoppedWithOutput", { provider, detail });
 }
