@@ -2305,7 +2305,7 @@ export class MessagingService {
           this.#finalFailures.set(key, failures);
           let current = post;
           if (final.answer) {
-            this.#warnAnswerNotPosted(live.record.platform, cause);
+            this.#warnAnswerNotPosted(live.record.platform, partlySent ? cause.cause : cause);
             if (live.record.platform !== "whatsapp") this.#noteUndelivered(key, "status.messaging.answerNotConfirmed");
             current = {
               ...post,
