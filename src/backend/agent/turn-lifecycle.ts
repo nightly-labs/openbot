@@ -273,6 +273,7 @@ const SENT_MESSAGE_NOTE_LIMIT = 10;
 const SENT_MESSAGE_TEXT_LIMIT = 500;
 const POOL_PASS_OVER_CAUSES: ReadonlySet<CauseCode> = new Set([
   "usage_limit",
+  "billing",
   "provider_unavailable",
   "authentication",
   "model_not_found",
