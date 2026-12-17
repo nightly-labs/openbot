@@ -623,6 +623,7 @@ function AddServerSession(
                   licenseTrialEnd={state.licenseOffer?.trialEnd}
                   offerLicense={offerLicense()}
                   thisComputer={props.thisComputer === true}
+                  localServerMissing={!props.servers.some(onThisComputer)}
                   serverLimit={serverLimit()}
                   busy={state.ordering}
                   error={state.orderError}
@@ -697,6 +698,10 @@ function newestInSetup(
     if (!newest || server.createdAt > newest.createdAt) newest = server;
   }
   return newest;
+}
+
+function onThisComputer(server: ServerSummary): boolean {
+  return server.kind === "local" || server.thisComputer === true;
 }
 
 function paidCount(list: HostedServerList): number {

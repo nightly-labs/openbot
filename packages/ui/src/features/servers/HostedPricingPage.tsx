@@ -48,6 +48,7 @@ export interface HostedPricingPageProps {
   licenseTrialEnd?: number | undefined;
   offerLicense: boolean;
   thisComputer: boolean;
+  localServerMissing?: boolean | undefined;
   serverLimit?: number | null | undefined;
   overlay?: boolean | undefined;
   headerFrame?: PageHeaderFrame | undefined;
@@ -99,6 +100,7 @@ export function HostedPricingPage(props: HostedPricingPageProps) {
       busy={props.busy}
       serverBlocked={props.serverLimit != null}
       thisComputer={props.thisComputer}
+      onCreateLocal={props.thisComputer && props.localServerMissing ? props.onCreateLocal : undefined}
       billingDetails={props.billingDetails}
       onBillingDetailsChange={props.onBillingDetailsChange}
       onSubmit={props.onSubmit}
@@ -234,6 +236,7 @@ function OrderAction(props: {
   busy: boolean;
   serverBlocked: boolean;
   thisComputer: boolean;
+  onCreateLocal: (() => void) | undefined;
   billingDetails: BillingDetailsDraft | undefined;
   onBillingDetailsChange: ((details: BillingDetailsDraft) => void) | undefined;
   onSubmit: (order: PricingOrder, consent: OrderConsent) => void;
@@ -269,7 +272,7 @@ function OrderAction(props: {
     props.thisComputer ? (
       <>
         <Monitor aria-hidden="true" />
-        {t("billing.order.cta.keepComputer")}
+        {props.onCreateLocal ? t("server.local.createTitle") : t("billing.order.cta.keepComputer")}
       </>
     ) : (
       t("common.close")
@@ -278,7 +281,7 @@ function OrderAction(props: {
     <Button
       variant="outline"
       class="hosted-pricing-pill hosted-pricing-pill-secondary hosted-pricing-cta"
-      onClick={() => props.onClose()}
+      onClick={() => (props.onCreateLocal ?? props.onClose)()}
     >
       {keepContent()}
     </Button>

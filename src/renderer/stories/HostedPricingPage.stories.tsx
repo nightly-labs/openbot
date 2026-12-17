@@ -4,7 +4,7 @@ import { createSignal } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { MOCK_HOSTED_SERVER_CATALOG } from "../src/preview/mock-hosted-servers";
 
-function PricingStory(props: { details: BillingDetailsDraft; offerLicense?: boolean }) {
+function PricingStory(props: { details: BillingDetailsDraft; offerLicense?: boolean; localServerMissing?: boolean }) {
   const [details, setDetails] = createSignal(props.details);
   return (
     <HostedPricingPage
@@ -15,6 +15,10 @@ function PricingStory(props: { details: BillingDetailsDraft; offerLicense?: bool
       offerLicense={props.offerLicense ?? true}
       used={3}
       thisComputer
+      localServerMissing={props.localServerMissing}
+      initialOrder={
+        props.localServerMissing ? { server: null, license: null, interval: "month", currency: "eur" } : undefined
+      }
       busy={false}
       error={null}
       billingDetails={details()}
@@ -24,6 +28,7 @@ function PricingStory(props: { details: BillingDetailsDraft; offerLicense?: bool
       onOpenPrivacy={() => undefined}
       onOpenTerms={() => undefined}
       onContactUs={() => undefined}
+      onCreateLocal={props.localServerMissing ? () => undefined : undefined}
     />
   );
 }
@@ -54,4 +59,8 @@ export const UnitedKingdom: Story = {
 
 export const OutsideEu: Story = {
   render: () => <PricingStory details={{ country: "US", vatId: "" }} />,
+};
+
+export const NoLocalServer: Story = {
+  render: () => <PricingStory details={{ country: "DE", vatId: "" }} localServerMissing />,
 };
