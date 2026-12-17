@@ -338,6 +338,10 @@ export class QueueControls {
           input: [
             ...(note ? [{ type: "text" as const, text: note }] : []),
             ...deliveryPromptInput(context, {
+              meetingContext:
+                context.delivery.sender.kind === "user" && publicThreadId !== agent.threadId
+                  ? this.#drain.meetingContext(agent, publicThreadId, context.delivery.text)
+                  : undefined,
               agentNames: agentNamesById(this.#store.list()),
               snapshot,
               routineRun: routineRun ?? this.#routines.linkedRunForDelivery(input.deliveryId),

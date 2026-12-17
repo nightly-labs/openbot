@@ -172,6 +172,11 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
     { name: "OpenBot", version: "1.0.0", platform: "darwin", variant: "dev" } satisfies AppInfo,
   ],
   [
+    "app info with Meet enabled",
+    decodeAppInfo,
+    { name: "OpenBot", version: "1.0.0", platform: "darwin", variant: "dev", meetEnabled: true } satisfies AppInfo,
+  ],
+  [
     "app info with an install ID",
     decodeAppInfo,
     {
@@ -571,6 +576,11 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
     "app info with an install ID that is not text",
     decodeAppInfo,
     { name: "OpenBot", version: "1.0.0", platform: "darwin", variant: "production", analyticsInstallId: 1 },
+  ],
+  [
+    "app info with invalid Meet availability",
+    decodeAppInfo,
+    { name: "OpenBot", version: "1.0.0", platform: "darwin", variant: "dev", meetEnabled: "false" },
   ],
   [
     "app info with a software rendering flag that is not a boolean",

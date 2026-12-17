@@ -2,6 +2,7 @@ import type { AppTextKey } from "@openbot/i18n";
 import {
   ArrowDown,
   ArrowUp,
+  AudioLines,
   Badge,
   Button,
   buttonVariants,
@@ -94,6 +95,7 @@ const SIDE_PANEL_PANES = {
     label: "conversation.sidePanel.pane.question",
     icon: () => <MessageCircleQuestionMark aria-hidden="true" />,
   },
+  transcript: { label: "chat.meet.transcript", icon: () => <AudioLines aria-hidden="true" /> },
   subagent: { label: "conversation.sidePanel.pane.subagent", icon: () => <Workflow aria-hidden="true" /> },
 } as const satisfies Record<string, { label: AppTextKey; icon: () => JSX.Element }>;
 
@@ -616,7 +618,8 @@ export function SidePanelHeader(props: SidePanelHeaderProps) {
                 <ContextMenu.Separator />
                 <ThreadActionMenuItems
                   itemClass="side-panel-menu-item"
-                  busy={threadBusy(thread().status)}
+                  busy={threadBusy(thread())}
+                  deleteBusy={threadBusy(thread()) || thread().status.kind === "queued"}
                   onArchive={props.threads?.onArchive ? () => props.threads?.onArchive?.(thread().id) : undefined}
                   onDelete={props.threads?.onDelete ? () => props.threads?.onDelete?.(thread().id) : undefined}
                 />

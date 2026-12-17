@@ -15,16 +15,18 @@ export function ThreadTabMenuItems(props: {
   const target = () =>
     [...tabs(), ...props.header.threads, ...props.header.archived].find((thread) => thread.id === props.threadId);
   const index = () => tabs().findIndex((thread) => thread.id === props.threadId);
-  const archived = () => props.header.archived.some((thread) => thread.id === props.threadId);
+  const archived = () =>
+    props.header.archived.some((thread) => thread.id === props.threadId) || target()?.kind === "archived";
   const isSide = () => target()?.kind === "side";
   const busy = () => {
     const thread = target();
-    return thread ? threadBusy(thread.status) : false;
+    return thread ? threadBusy(thread) : false;
   };
   const canDelete = () => isSide() && props.header.onDelete !== undefined;
   const canMoveToSide = () => isSide() && index() >= 0 && props.header.onMoveToSide !== undefined;
-  const canRemove = () =>
-    isSide() && (canDelete() || (archived() ? !!props.header.onRestore : !!props.header.onArchive));
+  const canArchive = () => !archived() && props.header.onArchive !== undefined;
+  const canRestore = () => archived() && props.header.onRestore !== undefined;
+  const canRemove = () => (isSide() && (canDelete() || canArchive() || canRestore())) || canRestore();
   const hasOtherActions = () => props.onRename !== undefined || canMoveToSide() || canRemove();
   return (
     <>
@@ -64,8 +66,9 @@ export function ThreadTabMenuItems(props: {
         </Show>
         <ThreadActionMenuItems
           busy={busy()}
-          onRestore={archived() && props.header.onRestore ? () => props.header.onRestore?.(props.threadId) : undefined}
-          onArchive={!archived() && props.header.onArchive ? () => props.header.onArchive?.(props.threadId) : undefined}
+          deleteBusy={busy() || target()?.status.kind === "queued"}
+          onRestore={canRestore() ? () => props.header.onRestore?.(props.threadId) : undefined}
+          onArchive={canArchive() ? () => props.header.onArchive?.(props.threadId) : undefined}
           onDelete={canDelete() ? () => props.header.onDelete?.(props.threadId) : undefined}
         />
       </Show>

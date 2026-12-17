@@ -1975,6 +1975,12 @@ const fakeAgents: TeamApiAgents = {
     record("listQueue", agentId);
     return queueSnapshot(agentId);
   },
+  queuedDeliveryPositions: (agentId) =>
+    new Map(
+      queueSnapshot(agentId).deliveries.flatMap((delivery) =>
+        delivery.status === "queued" && delivery.position !== null ? [[delivery.id, delivery.position] as const] : [],
+      ),
+    ),
   listActiveQueues: (agentIds) => {
     record("listActiveQueues", agentIds);
     return agentIds.map(activeQueue);

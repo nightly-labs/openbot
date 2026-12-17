@@ -33,7 +33,7 @@ function ThreadsPaneRow(props: {
 }) {
   const { t, format } = useText();
   const draft = () => props.thread.kind === "draft";
-  const busy = () => threadBusy(props.thread.status);
+  const busy = () => threadBusy(props.thread);
   const content = () => (
     <>
       <Button

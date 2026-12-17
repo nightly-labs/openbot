@@ -4,6 +4,7 @@ import { Show } from "solid-js";
 
 export function ThreadActionMenuItems(props: {
   busy: boolean;
+  deleteBusy?: boolean | undefined;
   itemClass?: string;
   onArchive?: (() => void) | undefined;
   onRestore?: (() => void) | undefined;
@@ -32,7 +33,7 @@ export function ThreadActionMenuItems(props: {
         {(remove) => (
           <ContextMenu.Item
             class={`${props.itemClass ?? ""} ui-action-menu-danger`}
-            disabled={props.busy}
+            disabled={props.deleteBusy ?? props.busy}
             onSelectAfterClose={() => remove()()}
           >
             <Trash2 class="agent-context-icon size-4" aria-hidden="true" />

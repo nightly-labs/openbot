@@ -118,7 +118,7 @@ export function AgentDockThreadMenu(props: {
             <Show when={target()}>
               {(thread) => (
                 <ThreadActionMenuItems
-                  busy={threadBusy(thread().status)}
+                  busy={threadBusy(thread())}
                   onArchive={props.choices.onArchive ? () => props.choices.onArchive?.(targetId()) : undefined}
                   onDelete={props.choices.onDelete ? () => props.choices.onDelete?.(targetId()) : undefined}
                 />

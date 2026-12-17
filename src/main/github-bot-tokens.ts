@@ -8,6 +8,7 @@ const logger = createOpenBotLogger("github-bot-tokens");
 
 const RENEW_MARGIN_MS = 10 * 60_000;
 const RETRY_MS = 15 * 60_000;
+const EMPTY_RETRY_MS = 60 * 60_000;
 const REQUEST_TIMEOUT_MS = 30_000;
 
 const answerSchema = z.object({
@@ -130,7 +131,7 @@ export class GitHubBotTokens {
       this.#byRepository = next;
       this.#owners = new Set(answer.installations.map((installation) => installation.account.toLowerCase()));
       const firstExpiry = Math.min(...[...next.values()].map((entry) => entry.expiresAt));
-      this.#nextAt = next.size > 0 ? firstExpiry - RENEW_MARGIN_MS : this.#now() + RETRY_MS;
+      this.#nextAt = next.size > 0 ? firstExpiry - RENEW_MARGIN_MS : this.#now() + EMPTY_RETRY_MS;
       this.#failureLogged = false;
     }).pipe(
       Effect.catch(({ cause: error }) =>

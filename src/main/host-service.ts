@@ -714,6 +714,10 @@ export class HostService extends EventEmitter<HostEvents> {
     return this.#api.watchTeamApi();
   }
 
+  phase(): HostStatus["phase"] {
+    return this.#status.phase;
+  }
+
   getStatus(): HostStatus {
     const capabilities = this.#remoteScreen.capabilities();
     return {
