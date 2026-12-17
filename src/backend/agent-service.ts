@@ -4938,8 +4938,14 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           }),
         ),
       );
-    const queuedEffort = (effort: AgentReasoningEffort, model = requestedModel) =>
-      model && !keepsReasoningEffort(model, effort) ? model.defaultReasoningEffort : effort;
+    const effortOwner =
+      previous?.pendingRuntime ?? (previous ? { provider: providerForAgent(previous), model: previous.model } : null);
+    const queuedEffort = (effort: AgentReasoningEffort, model = requestedModel) => {
+      if (!model) return effort;
+      const ownModel = model.provider === effortOwner?.provider && model.id === effortOwner.model;
+      const kept = ownModel ? keepsReasoningEffort(model, effort) : model.supportedReasoningEfforts.includes(effort);
+      return kept ? effort : model.defaultReasoningEffort;
+    };
     const queued = previous?.pendingRuntime;
     if (
       queueable &&
