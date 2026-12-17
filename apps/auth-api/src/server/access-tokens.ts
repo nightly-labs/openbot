@@ -5,7 +5,7 @@ import type { WorkerBindings } from "./types";
 const ACCESS_TOKEN_PREFIX = "oba1.";
 const MINUTE_MS = 60_000;
 const DEFAULT_ACCESS_TOKEN_LIFETIME_MINUTES = 10;
-const MAX_ACCESS_TOKEN_LIFETIME_MINUTES = 30;
+const MAX_ACCESS_TOKEN_LIFETIME_MINUTES = 60;
 export const DEFAULT_ACCESS_TOKEN_LIFETIME_MS = DEFAULT_ACCESS_TOKEN_LIFETIME_MINUTES * MINUTE_MS;
 export const ACCESS_TOKEN_ROUTE = "/v1/auth/access-token";
 const ACCESS_TOKEN_KEY_LABEL = "openbot/auth-access-token/v1";
