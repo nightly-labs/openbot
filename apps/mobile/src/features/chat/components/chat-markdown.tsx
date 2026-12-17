@@ -63,11 +63,11 @@ import {
 import { Blocks, Check, Copy, FileText, Globe, Maximize2, Sparkles } from "@/shared/ui/icons";
 import type { BubbleTone } from "../model/bubble-tone";
 import { chatChartSource, chatChartTable, chatChartTableTokens, closedChatChart } from "../model/chat-chart-table";
-import { withLooseTables } from "../model/chat-loose-tables";
 import {
   parseFinishedChatMarkdown,
   parseInlineChatMarkdown,
   parseStreamingChatMarkdown,
+  withLooseTables,
 } from "../model/chat-markdown-parser";
 import { plainMentionParts } from "../model/chat-mentions";
 import { storeCodePreview } from "../model/code-preview-store";

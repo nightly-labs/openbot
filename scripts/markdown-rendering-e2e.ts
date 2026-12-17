@@ -1,0 +1,223 @@
+import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { chromium, type Locator, type Page } from "playwright-core";
+import {
+  parseFinishedChatMarkdown,
+  parseStreamingChatMarkdown,
+  withLooseTables,
+} from "../apps/mobile/src/features/chat/model/chat-markdown-parser";
+import { updateStoryArgs } from "./storybook-args";
+
+const OUT = resolve(import.meta.dirname, "../.openbot-build/markdown-rendering-e2e");
+const storybook = process.argv.find((arg) => arg.startsWith("--storybook="))?.slice("--storybook=".length);
+const browserExecutable = process.argv
+  .find((arg) => arg.startsWith("--browser-executable="))
+  ?.slice("--browser-executable=".length);
+assert.ok(storybook, "Pass --storybook=<url> with the URL that `bun run storybook` reports.");
+
+const REVIEW = "conversation-messagebody--markdown-review";
+const GUIDE = "https://openbot.run/docs";
+const TABLE = ["| Check | Result |", "| --- | ---: |", "| [Import][guide] | Passed |", "| Export | Pending |"].join(
+  "\n",
+);
+const report: { passed: boolean; checks: string[]; errors: string[] } = { passed: false, checks: [], errors: [] };
+
+async function open(page: Page, storyId: string, theme = "dark") {
+  await page.goto(`${storybook}/iframe.html?id=${storyId}&viewMode=story&globals=colorScheme:${theme}`);
+}
+
+function reply(page: Page, body: string, streaming = false) {
+  return updateStoryArgs(page, REVIEW, {
+    message: { id: "markdown-review", author: "agent", time: "10:00", body, streaming, attachments: [] },
+  });
+}
+
+async function checkCopy(button: Locator, expected: string) {
+  await button.click();
+  const actual = await button.page().evaluate(() => navigator.clipboard.readText());
+  assert.equal(actual, expected);
+}
+
+async function checkReview(page: Page) {
+  await open(page, REVIEW);
+  const step = page.getByRole("listitem").filter({ hasText: "Return early" });
+  await step.getByText("Keep the original order of the other rows.").waitFor();
+  const code = step.getByRole("region", { name: "TypeScript code block" });
+  await code.getByText("import.ts").waitFor();
+  await checkCopy(code.getByRole("button", { name: "Copy code" }), "if (rows.length === 0) {\n  return [];\n}");
+  await page.getByRole("checkbox", { name: "Empty file", checked: true }).waitFor();
+  await page.getByRole("checkbox", { name: "File with one row", checked: false }).waitFor();
+  report.checks.push("Numbered steps keep their code, text and tasks.");
+
+  const example = page.getByRole("region", { name: "Markdown code block" });
+  await checkCopy(example.getByRole("button", { name: "Copy code" }), "| Name | Count |\n| --- | ---: |\n| Rows | 0 |");
+  await page.getByRole("heading", { name: "Results" }).waitFor();
+  assert.equal(await page.getByRole("table").count(), 1);
+  assert.equal(await page.getByRole("link", { name: "import guide" }).getAttribute("href"), GUIDE);
+  assert.equal(await page.getByRole("table").getByRole("link", { name: "Import" }).getAttribute("href"), GUIDE);
+  await checkCopy(page.getByRole("button", { name: "Copy as Markdown" }), TABLE);
+  await checkCopy(page.getByRole("button", { name: "Copy as CSV" }), "Check,Result\nImport,Passed\nExport,Pending");
+  report.checks.push("A sample table stays in code. The real table keeps its links and both copy formats.");
+}
+
+async function checkStreaming(page: Page) {
+  const start = ["1. Read the [guide][v].", "", "   ```ts loader.ts", "   const first = 1;", ""].join("\r\n");
+  await reply(page, start, true);
+  await page.getByText("loader.ts", { exact: true }).waitFor();
+  const wrap = (pressed: boolean) => page.getByRole("button", { name: "Wrap long lines", pressed });
+  await wrap(true).click();
+  const next = [start.trimEnd(), "   const next = 2;", "   ```", "", "2. Save the file.", "", ""].join("\r\n");
+  await reply(page, next, true);
+  await page.getByRole("listitem").filter({ hasText: "Save the file." }).waitFor();
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "Read the" })
+    .getByRole("region", { name: "TypeScript code block" })
+    .filter({ hasText: "const next = 2;" })
+    .waitFor();
+  await wrap(false).waitFor();
+  await reply(page, `${next}[v]: ${GUIDE}`);
+  assert.equal(await page.getByRole("link", { name: "guide" }).getAttribute("href"), GUIDE);
+  await wrap(false).click();
+  await wrap(true).waitFor();
+  await checkCopy(page.getByRole("button", { name: "Copy code" }), "const first = 1;\nconst next = 2;");
+  report.checks.push(
+    "A new list item keeps the wrap setting of the first step. Its link resolves when the reply ends.",
+  );
+}
+
+async function checkTableBoundaries(page: Page) {
+  const table = "| Name | State |\n| :--- | ---: |\n| A\\|B | Yes, ready |";
+  const note = "Read the [guide][guide] before you start.";
+  const body = `<div>Results</div>\n${table}\n${note}\n\n[guide]: ${GUIDE}`;
+  await reply(page, body);
+  await page.getByRole("cell", { name: "A|B" }).waitFor();
+  assert.equal(await page.getByRole("link", { name: "guide" }).getAttribute("href"), GUIDE);
+  await checkCopy(page.getByRole("button", { name: "Copy as Markdown" }), table);
+  await checkCopy(page.getByRole("button", { name: "Copy as CSV" }), 'Name,State\nA|B,"Yes, ready"');
+  const indented = TABLE.replace(/^/gmu, "    ");
+  const withReference = `${indented}\n\n[guide]: ${GUIDE}`;
+  await reply(page, withReference);
+  assert.equal(await page.getByRole("table").getByRole("link", { name: "Import" }).getAttribute("href"), GUIDE);
+  await checkCopy(page.getByRole("button", { name: "Copy as Markdown" }), TABLE);
+  report.checks.push("Tables keep escaped pipes, indentation and links. Text after a table stays outside it.");
+
+  for (const parse of [parseStreamingChatMarkdown, parseFinishedChatMarkdown]) {
+    const sample = ["~~~md", table, "~~~"].join("\n");
+    const content = `${sample}\n\n${table}\n${note}\n\n${withReference}`;
+    parse(content.slice(0, content.indexOf(note)));
+    const blocks = withLooseTables(parse(content)).filter((token) => !["space", "def"].includes(token.type));
+    assert.deepEqual(
+      blocks.map((block) => block.type),
+      ["code", "table", "paragraph", "table"],
+    );
+    assert.equal(blocks[2]?.raw.trim(), note);
+    assert.deepEqual(
+      withLooseTables(parse(body))
+        .slice(0, 3)
+        .map((token) => token.type),
+      ["html", "table", "paragraph"],
+    );
+  }
+  report.checks.push("The mobile parser separates code, tables and text during and after a reply.");
+}
+
+async function checkLongReply(page: Page) {
+  const code = "one two three four five ".repeat(900);
+  await reply(page, ["## Labels", "", "```txt labels.txt", code, "```", "", "## End of labels"].join("\n"));
+  const expand = page.getByRole("button", { name: "Show full message" });
+  const end = page.getByRole("heading", { name: "End of labels" });
+  await expand.waitFor();
+  assert.equal(await end.count(), 0);
+  await expand.click();
+  await end.waitFor();
+  await checkCopy(page.getByRole("button", { name: "Copy code" }), code);
+  await page.getByRole("button", { name: "Show less" }).click();
+  await expand.waitFor();
+  assert.equal(await end.count(), 0);
+  report.checks.push("A long reply can expand and collapse when the preview ends inside a code block.");
+}
+
+async function checkOpenFence(page: Page) {
+  await open(page, "conversation-messagebody--unclosed-markdown-example", "light");
+  const sample = ["```ts", "const total = 42;", "```", "", "| Item | Count |", "| --- | ---: |", "| Rows | 42 |"].join(
+    "\n",
+  );
+  await checkCopy(page.getByRole("button", { name: "Copy code" }), sample);
+  assert.equal(await page.getByRole("table").count(), 0);
+  report.checks.push("An unfinished example keeps the shorter fence and the table as text.");
+}
+
+async function checkFile(page: Page) {
+  await open(page, "conversation-filepreviewpanel--markdown-review");
+  const first = page.getByRole("heading", { name: "Import review" });
+  await first.waitFor();
+  const last = page.getByRole("heading", { name: "End of review" });
+  const sample = page.getByRole("region", { name: "TypeScript code block" }).filter({ hasText: "batch-120.ts" });
+  assert.ok((await sample.textContent())?.includes("readBatch(120)"));
+  await last.scrollIntoViewIfNeeded();
+  await checkCopy(
+    sample.getByRole("button", { name: "Copy code" }),
+    [
+      "const rows = readBatch(120);",
+      "for (const row of rows) {",
+      "  if (!row.id || !row.name) {",
+      "    report(row);",
+      "  }",
+      "}",
+    ].join("\n"),
+  );
+  assert.equal(await page.getByRole("link", { name: "import guide" }).getAttribute("href"), GUIDE);
+  const source = page.getByRole("button", { name: "Show Markdown source" });
+  await source.click();
+  await page.getByText("## End of review", { exact: false }).first().waitFor();
+  await source.click();
+  await first.waitFor();
+  await last.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: resolve(OUT, "file-end.png") });
+  report.checks.push("The last code sample is available before scrolling and after a round trip to source.");
+}
+
+mkdirSync(OUT, { recursive: true });
+const browser = await chromium.launch(
+  browserExecutable ? { executablePath: resolve(browserExecutable) } : { channel: "chrome" },
+);
+try {
+  const page = await browser.newPage({ viewport: { width: 840, height: 1280 }, reducedMotion: "reduce" });
+  page.on("pageerror", (error) => report.errors.push(error.message));
+  await page.addInitScript(() => {
+    let value = "";
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (text: string) => {
+          value = text;
+        },
+        readText: async () => value,
+      },
+    });
+  });
+  await checkReview(page);
+  await checkStreaming(page);
+  await checkTableBoundaries(page);
+  await checkLongReply(page);
+  await page.setViewportSize({ width: 380, height: 820 });
+  await checkOpenFence(page);
+  await open(page, "conversation-messagebody--comparison-table");
+  await page
+    .getByRole("region", { name: "Comparison table" })
+    .getByRole("row", { name: "Priority support — ✓" })
+    .waitFor();
+  report.checks.push("The comparison table keeps its values in a narrow window.");
+  await page.setViewportSize({ width: 980, height: 850 });
+  await checkFile(page);
+  assert.deepEqual(report.errors, []);
+  report.passed = true;
+} catch (error) {
+  report.errors.push(error instanceof Error ? error.message : String(error));
+  throw error;
+} finally {
+  writeFileSync(resolve(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
+  process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+  await browser.close();
+}

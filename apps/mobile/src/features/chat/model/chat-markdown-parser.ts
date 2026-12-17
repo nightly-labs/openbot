@@ -6,6 +6,7 @@ import {
   inlineChatMath,
 } from "@openbot/contracts/chat-math";
 import { chatTagReferenceAt } from "@openbot/contracts/chat-tag-references";
+import { createReplyTableParser } from "@openbot/contracts/markdown-tables";
 import { replaceEqualDeep } from "@tanstack/react-query";
 import { Marked, type Token, type TokensList } from "marked";
 import markedCjkFriendly from "marked-cjk-friendly";
@@ -92,11 +93,7 @@ export function parseChatMarkdownDocument(body: string): TokensList {
   return parseChatMarkdown(body);
 }
 
-export function parseChatMarkdownFragment(body: string, links: TokensList["links"]): TokensList {
-  const lexer = new markdown.Lexer(markdown.defaults);
-  Object.assign(lexer.tokens.links, links);
-  return lexer.lex(body);
-}
+export const withLooseTables = createReplyTableParser(markdown);
 
 const MAX_STREAMING_BODIES = 8;
 const REPARSED_BLOCKS = 2;
