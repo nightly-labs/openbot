@@ -28,11 +28,11 @@ function SidebarPlushRingFilters() {
       <For each={SIDEBAR_PLUSH_RINGS}>
         {(ring) => (
           <filter id={ring.id} x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
-            <feGaussianBlur in="SourceAlpha" stdDeviation="1.5" result="soft" />
+            <feGaussianBlur in="SourceAlpha" stdDeviation="0.8" result="soft" />
             <feComponentTransfer in="soft" result="hard">
               <feFuncA type="linear" slope="8" intercept="-2.4" />
             </feComponentTransfer>
-            <feMorphology in="hard" operator="dilate" radius="3" result="grown" />
+            <feMorphology in="hard" operator="dilate" radius="1" result="grown" />
             <feFlood style={{ "flood-color": ring.color }} />
             <feComposite in2="grown" operator="in" result="ring" />
             <feComposite in="SourceGraphic" in2="hard" operator="in" result="face" />
