@@ -43,7 +43,12 @@ import type { AgentClient } from "../agent-client";
 import type { AgentStore } from "../agent-store";
 import type { BrowserOperationError } from "../browser-effects";
 import type { BrowserDynamicToolHooks } from "../browser-tool-actions";
-import { newAssistantMessage, normalizeCompletionStatus, openBotNoteClientId } from "../conversation-snapshots";
+import {
+  isOpenBotNote,
+  newAssistantMessage,
+  normalizeCompletionStatus,
+  openBotNoteClientId,
+} from "../conversation-snapshots";
 import { causeHelpers, reportOriginalFailure } from "../effect-boundary";
 import {
   AUTO_RESULT_KEY_PREFIX,
@@ -4847,6 +4852,7 @@ export class TurnLifecycle {
     item: ThreadItem,
     completed: boolean,
   ) {
+    if (isOpenBotNote(item)) return;
     if (isString(item.id)) this.#lastTurnItems.set(turnId, item.id);
     if (item.type === "userMessage") this.#retriedAnswers.delete(turnId);
     const usage = completed ? toolUsage(item) : null;
