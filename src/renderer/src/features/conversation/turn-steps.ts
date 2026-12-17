@@ -57,8 +57,8 @@ interface TimedStepInputs {
   readonly itemStreaming: readonly (boolean | undefined)[];
   readonly answerTexts: readonly string[];
   readonly answerAt: string | undefined;
-  readonly lines: unknown;
-  readonly traceSteps: unknown;
+  readonly lines: readonly unknown[];
+  readonly traceSteps: readonly unknown[];
 }
 
 export const sameList = <T>(left: readonly T[], right: readonly T[]): boolean =>
@@ -68,8 +68,8 @@ function sameTimedStepInputs(left: TimedStepInputs, right: TimedStepInputs): boo
   return (
     left.thoughts === right.thoughts &&
     left.answerAt === right.answerAt &&
-    left.lines === right.lines &&
-    left.traceSteps === right.traceSteps &&
+    sameList(left.lines, right.lines) &&
+    sameList(left.traceSteps, right.traceSteps) &&
     sameList(left.items, right.items) &&
     sameList(left.itemIds, right.itemIds) &&
     sameList(left.itemCreatedAt, right.itemCreatedAt) &&
@@ -317,8 +317,14 @@ export function createTurnSteps(deps: {
       itemStreaming: items.map((_, index) => thoughts?.itemStreaming?.[index]),
       answerTexts: [...(answer?.texts ?? [])],
       answerAt: answer?.at,
-      lines: deps.lines()?.[turnId],
-      traceSteps: traces.get(turnId)?.steps,
+      lines: (deps.lines()?.[turnId] ?? []).flatMap((line) => [line.id, line.text, line.error, line.at]),
+      traceSteps: (traces.get(turnId)?.steps ?? []).flatMap((step) => [
+        step.id,
+        step.kind,
+        step.text,
+        step.startedAt,
+        step.error,
+      ]),
     };
     const known = knownTimed.get(turnId);
     if (known && sameTimedStepInputs(known.inputs, inputs)) return known.timed;
