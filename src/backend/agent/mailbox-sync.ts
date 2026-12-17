@@ -79,6 +79,7 @@ export class MailboxSync {
       context.delivery.turnId;
     if (turnId === null) delete message.turnId;
     else message.turnId = turnId;
+    if (context.shownAt !== undefined) message.createdAt = context.shownAt;
     const started = turnStartedAt(context.turnStarts, turnId).turnStartedAt;
     if (started === undefined) delete message.turnStartedAt;
     else message.turnStartedAt = started;
