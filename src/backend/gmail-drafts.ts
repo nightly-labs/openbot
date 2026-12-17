@@ -11,7 +11,9 @@ const GMAIL_BODY_LIMIT = 4 * 1024 * 1024;
 const GMAIL_REQUEST_TIMEOUT_MS = 20_000;
 const PREVIEW_BODY_LIMIT = 6_000;
 const PREVIEW_PART_LIMIT = 3_500;
-const REDIRECT_LIST_LIMIT = 10;
+const REDIRECT_LIST_LIMIT = 5;
+const REDIRECT_LINK_SHOWN = 160;
+const REDIRECT_PREVIEW_RESERVE = 1_300;
 const GMAIL_REDIRECT_LINK = /https?:\/\/(?:www\.)?google\.com\/url\?[^\s"'<>]+/giu;
 
 export interface GmailAccountToken {
@@ -90,7 +92,14 @@ export const GMAIL_SEND_ACTION_ID = "send";
 
 export function gmailRedirectNote(draft: GmailDraft): string | null {
   if (draft.redirectedLinks.length === 0) return null;
-  return `Gmail stored these links as google.com/url redirect links, so the email has the redirect links, not these addresses: ${draft.redirectedLinks.join(", ")}. Do not say that the email has the original links.`;
+  const more = draft.redirectedLinks.length - REDIRECT_LIST_LIMIT;
+  return `Gmail stored these links as google.com/url redirect links, so the email has the redirect links, not these addresses: ${shownRedirects(draft).join(", ")}${more > 0 ? ` and ${more} more` : ""}. Do not say that the email has the original links.`;
+}
+
+function shownRedirects(draft: GmailDraft): string[] {
+  return draft.redirectedLinks
+    .slice(0, REDIRECT_LIST_LIMIT)
+    .map((link) => (link.length > REDIRECT_LINK_SHOWN ? `${link.slice(0, REDIRECT_LINK_SHOWN - 1)}…` : link));
 }
 
 export function gmailSentOutput(draft: GmailDraft, sent: GmailSent): Record<string, string> {
@@ -107,7 +116,7 @@ export function gmailSendCardSpec(draft: GmailDraft): UiBlockSpec | null {
     ["status.agent.gmailSend.subject", draft.subject || sourceText("status.agent.gmailSend.noSubject")],
     ["status.agent.gmailSend.attachments", draft.attachments.join(", ")],
   ] as const;
-  const redirected = draft.redirectedLinks.slice(0, REDIRECT_LIST_LIMIT).join("\n");
+  const redirected = shownRedirects(draft).join("\n");
   const fence = "`".repeat(
     Math.max(3, ...[...`${draft.body}${draft.textBody}${redirected}`.matchAll(/`+/gu)].map((run) => run[0].length + 1)),
   );
@@ -213,7 +222,9 @@ function readDraft(body: unknown, draftId: string, account: GmailAccountToken): 
   const html = partText(payload, "text/html", []);
   const full = mailText(html === null ? (plain ?? message.snippet ?? "") : htmlText(html));
   const text = html !== null && plain !== null && squashed(plain) !== squashed(full) ? mailText(plain) : "";
-  const limit = text ? PREVIEW_PART_LIMIT : PREVIEW_BODY_LIMIT;
+  const redirectedLinks = redirectTargets([plain, html]);
+  const reserve = redirectedLinks.length > 0 ? REDIRECT_PREVIEW_RESERVE : 0;
+  const limit = text ? PREVIEW_PART_LIMIT - reserve / 2 : PREVIEW_BODY_LIMIT - reserve;
   return {
     draftId,
     messageId: message.id,
@@ -227,14 +238,14 @@ function readDraft(body: unknown, draftId: string, account: GmailAccountToken): 
     textBody: text.slice(0, limit),
     bodyCut: full.length > limit || text.length > limit,
     attachments,
-    redirectedLinks: redirectTargets([plain, html]),
+    redirectedLinks,
   };
 }
 
 function redirectTargets(parts: readonly (string | null)[]): string[] {
   const targets = new Set<string>();
   for (const part of parts) {
-    for (const [link] of (part ?? "").replaceAll("&amp;", "&").matchAll(GMAIL_REDIRECT_LINK)) {
+    for (const [link] of (part ?? "").replace(/&(?:amp|#38|#x26);/giu, "&").matchAll(GMAIL_REDIRECT_LINK)) {
       const target = gmailRedirectTarget(link.replace(/[.,;:!?)\]}]+$/u, ""));
       if (target) targets.add(target);
     }

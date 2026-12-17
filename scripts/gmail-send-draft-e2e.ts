@@ -36,6 +36,9 @@ const SAME_DRAFT = "r-e2e-draft-same";
 const HIDDEN_DRAFT = "r-e2e-draft-hidden";
 const REDIRECTED_DRAFT = "r-e2e-draft-redirected";
 const REDIRECTED_HTML_DRAFT = "r-e2e-draft-redirected-html";
+const LONG_REDIRECTED_DRAFT = "r-e2e-draft-redirected-long";
+const LONG_TARGETS = Array.from({ length: 7 }, (_, index) => `https://www.example.com/${"a".repeat(230)}/${index}`);
+const ENTITY_TARGET = "https://html.example.com/entity";
 const ORIGINAL_LINK = "https://www.example.com/release/demo/123";
 const BARE_DOMAIN_LINK = "http://example.org/release/demo/123";
 const HREF_LINK = "https://docs.example.net/guide";
@@ -149,6 +152,30 @@ const drafts = new Map<string, { messageId: string; payload: unknown; refuse?: b
         mimeType: "text/html",
         headers: [{ name: "To", value: "label@example.com" }],
         body: { data: b64(`<p>Read the <a href="${wrapped(HREF_LINK).replaceAll("&", "&amp;")}">guide</a>.</p>`) },
+      },
+    },
+  ],
+  [
+    LONG_REDIRECTED_DRAFT,
+    {
+      messageId: "m-redirected-long",
+      payload: {
+        mimeType: "multipart/alternative",
+        headers: [{ name: "To", value: "label@example.com" }],
+        parts: [
+          {
+            mimeType: "text/plain",
+            body: { data: b64(`Links:\n${LONG_TARGETS.map(wrapped).join("\n")}\n${"x ".repeat(2500)}`) },
+          },
+          {
+            mimeType: "text/html",
+            body: {
+              data: b64(
+                `<p><a href="https://www.google.com/url?q=${ENTITY_TARGET}&#38;source=gmail&#38;sa=E">Entity</a> ${"y ".repeat(2500)}</p>`,
+              ),
+            },
+          },
+        ],
       },
     },
   ],
@@ -548,6 +575,27 @@ try {
     assert.ok(answer.note?.includes(HREF_LINK), answer.note);
     return answer;
   });
+
+  await step(
+    "many long changed links leave room for the end of a long email, and the note counts the rest",
+    async () => {
+      const card = await showDraft(LONG_REDIRECTED_DRAFT);
+      const preview = previewOf(card.spec);
+      assert.deepEqual(card.draft.redirectedLinks, [...LONG_TARGETS, ENTITY_TARGET]);
+      assert.ok(card.draft.bodyCut, "the long email is not marked as cut");
+      assert.ok(preview.endsWith(sourceText("status.agent.gmailSend.bodyCut")), preview.slice(-200));
+      const listed = preview.split("```text\n")[1]?.split("\n```")[0]?.split("\n") ?? [];
+      assert.equal(listed.length, 5);
+      assert.ok(
+        listed.every((link) => link.length <= 160),
+        JSON.stringify(listed),
+      );
+      await press(card.id, card.spec, "cancel");
+      const note = agentAnswer(client.answers.get(card.id)).note ?? "";
+      assert.ok(note.includes(" and 3 more."), note);
+      return { previewLength: preview.length, listed: listed.length, note: note.slice(-80) };
+    },
+  );
 
   await step("a draft with no changed links has no warning and no note", async () => {
     const card = await showDraft(HIDDEN_DRAFT);
