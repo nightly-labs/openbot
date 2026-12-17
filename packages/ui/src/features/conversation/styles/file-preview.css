@@ -324,6 +324,19 @@
   border-inline-end: 0;
 }
 
+.file-preview-spreadsheet-table [data-cell]:focus-visible {
+  outline: none;
+  box-shadow: var(--openbot-focus-ring);
+}
+
+.file-preview-spreadsheet-table [data-cell]:has(.file-preview-spreadsheet-input) {
+  padding: 2px 4px;
+}
+
+.file-preview-spreadsheet-input {
+  min-width: 12ch;
+}
+
 .file-preview-spreadsheet-note {
   margin: 10px 0 0;
   color: var(--openbot-text-muted);

@@ -1017,6 +1017,7 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     downloadMessageImageFile,
     revealSidebarFile,
     clearSidebarFilePreview,
+    refreshSidebarFilePreview,
   };
 }
 

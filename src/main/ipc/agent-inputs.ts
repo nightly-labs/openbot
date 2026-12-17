@@ -24,6 +24,7 @@ import {
   type DeleteRoutineInput,
   type DownloadAttachmentsInput,
   type EditQueuedMessageInput,
+  type EditSpreadsheetCellInput,
   type FileAction,
   type ImportAttachmentsInput,
   type InterruptTurnInput,
@@ -85,6 +86,9 @@ import {
   type SetMessagePinnedInput,
   type SetMessageReactionInput,
   type SidebarLayoutAction,
+  SPREADSHEET_CELL_LIMITS,
+  type SpreadsheetCellInput,
+  type SpreadsheetFileTarget,
   type StartAgentTaskInput,
   type SteerQueuedMessageInput,
   type TestChannelRoutineInput,
@@ -1033,6 +1037,38 @@ export function parsePreviewWorkspaceFile(value: unknown): PreviewWorkspaceFileI
     ...optionalPreviewByteLimit(value.maxBytes),
     ...(value.exactPath === true ? { exactPath: true } : {}),
   };
+}
+
+function parseSpreadsheetFileTarget(value: unknown): SpreadsheetFileTarget {
+  if (!isObject(value)) throw new Error("Invalid spreadsheet file.");
+  const path = requireString(value.path, "path", INPUT_LIMITS.path);
+  if (value.kind === "shared") return { kind: "shared", path };
+  if (value.kind === "workspace")
+    return { kind: "workspace", agentId: requireString(value.agentId, "agentId", INPUT_LIMITS.identifier), path };
+  throw new Error("Invalid spreadsheet file.");
+}
+
+function spreadsheetIndex(value: unknown, limit: number, field: string): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0 || value >= limit)
+    throw new Error(`Invalid spreadsheet ${field}.`);
+  return value;
+}
+
+export function parseSpreadsheetCell(value: unknown): SpreadsheetCellInput {
+  if (!isObject(value)) throw new Error("Invalid spreadsheet cell request.");
+  return {
+    file: parseSpreadsheetFileTarget(value.file),
+    sheet: requireString(value.sheet, "sheet", SPREADSHEET_CELL_LIMITS.sheetName),
+    row: spreadsheetIndex(value.row, SPREADSHEET_CELL_LIMITS.rows, "row"),
+    column: spreadsheetIndex(value.column, SPREADSHEET_CELL_LIMITS.columns, "column"),
+  };
+}
+
+export function parseEditSpreadsheetCell(value: unknown): EditSpreadsheetCellInput {
+  const cell = parseSpreadsheetCell(value);
+  if (!isObject(value) || !isString(value.input) || value.input.length > SPREADSHEET_CELL_LIMITS.input)
+    throw new Error("Invalid spreadsheet cell input.");
+  return { ...cell, input: value.input };
 }
 
 function optionalPreviewByteLimit(value: unknown): { maxBytes?: number } {

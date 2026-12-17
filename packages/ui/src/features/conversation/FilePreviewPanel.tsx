@@ -31,7 +31,10 @@ import { ChatVisual } from "@openbot/ui/features/conversation/ChatVisual";
 import { type CodeToken, fileCodeLanguage, highlightedCodeLines } from "@openbot/ui/features/conversation/CodeBlock";
 import { MarkdownFilePreview } from "@openbot/ui/features/conversation/MarkdownFilePreview";
 import type { QuoteShortcutModifier } from "@openbot/ui/features/conversation/SelectionActions";
-import { SpreadsheetFilePreview } from "@openbot/ui/features/conversation/SpreadsheetFilePreview";
+import {
+  type SpreadsheetCellEditing,
+  SpreadsheetFilePreview,
+} from "@openbot/ui/features/conversation/SpreadsheetFilePreview";
 import { WordFilePreview } from "@openbot/ui/features/conversation/WordFilePreview";
 import { useText } from "@openbot/ui/text";
 import { holdFlag } from "@openbot/ui/utils";
@@ -85,6 +88,7 @@ interface FilePreviewPanelProps {
   onDownload?: FileToolbarHandler;
   onReveal?: FileToolbarHandler | undefined;
   transfer?: FileTransferProgress | undefined;
+  spreadsheetEditing?: SpreadsheetCellEditing | undefined;
   onClose: () => void;
 }
 
@@ -517,7 +521,11 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
           />
         </Show>
         <Show when={previewKind() === "spreadsheet"}>
-          <SpreadsheetFilePreview class="file-preview-spreadsheet" bytes={file()?.bytes ?? null} />
+          <SpreadsheetFilePreview
+            class="file-preview-spreadsheet"
+            bytes={file()?.bytes ?? null}
+            editing={props.spreadsheetEditing}
+          />
         </Show>
         <Show when={previewKind() === "document"}>
           <WordFilePreview class="file-preview-markdown" bytes={file()?.bytes ?? null} />

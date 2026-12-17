@@ -172,6 +172,41 @@ export function isWorkspaceDirectory(value: unknown): value is WorkspaceDirector
 
 export const decodeWorkspaceDirectory = guardedDecoder(isWorkspaceDirectory, "workspace directory");
 
+export const SPREADSHEET_CELL_LIMITS = {
+  input: 32_767,
+  sheetName: 255,
+  rows: 1_048_576,
+  columns: 16_384,
+} as const;
+
+export type SpreadsheetFileTarget =
+  | { kind: "workspace"; agentId: string; path: string }
+  | { kind: "shared"; path: string };
+
+export interface SpreadsheetCellInput {
+  file: SpreadsheetFileTarget;
+  sheet: string;
+  row: number;
+  column: number;
+}
+
+export interface EditSpreadsheetCellInput extends SpreadsheetCellInput {
+  input: string;
+}
+
+export interface SpreadsheetCellValue {
+  input: string;
+  formula: boolean;
+}
+
+function isSpreadsheetCellValue(value: unknown): value is SpreadsheetCellValue {
+  return (
+    isDynamicRecord(value) && isBoundedString(value.input, SPREADSHEET_CELL_LIMITS.input) && isBoolean(value.formula)
+  );
+}
+
+export const decodeSpreadsheetCellValue = guardedDecoder(isSpreadsheetCellValue, "spreadsheet cell");
+
 export const FILE_PREVIEW_KINDS = [
   "markdown",
   "text",

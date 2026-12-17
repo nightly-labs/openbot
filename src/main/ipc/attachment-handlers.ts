@@ -22,6 +22,7 @@ import {
   LOCAL_SERVER_ID,
   type OpenAttachmentInput,
   type OpenStoredFileInput,
+  type SpreadsheetFileTarget,
 } from "@openbot/contracts/ipc";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import {
@@ -52,12 +53,14 @@ import { AttachmentDownloadStopped } from "../remote-attachment-cache";
 import { decodeVoid } from "../remote-host-decoding";
 import type { RemoteServerManager } from "../remote-server-manager";
 import { remoteCall, remoteDecode } from "../remote-service-effects";
+import { editSpreadsheetCell, readSpreadsheetCell } from "../spreadsheet-cell-editor";
 import {
   agentRequest,
   parseAttachmentData,
   parseAttachmentId,
   parseChooseAttachments,
   parseDownloadAttachments,
+  parseEditSpreadsheetCell,
   parseFilePreviewPageUrl,
   parseImportAttachments,
   parseOpenAttachment,
@@ -66,6 +69,7 @@ import {
   parsePreviewPageHtml,
   parsePreviewSharedFile,
   parsePreviewWorkspaceFile,
+  parseSpreadsheetCell,
 } from "./agent-inputs";
 import { type IpcGroupHandlers, payloadHandler } from "./define-ipc-group";
 import { routeToServer } from "./route-to-server";
@@ -80,6 +84,7 @@ export interface AttachmentIpcDependencies {
     | "prepareImportedAttachments"
     | "discardDraftAttachment"
     | "resolveSharedFile"
+    | "resolveWorkspaceFile"
     | "resolveLocalWorkspaceFile"
     | "listLocalWorkspaceDirectory"
   >;
@@ -106,6 +111,18 @@ export function attachmentIpcHandlers({
   getMainWindow,
   translate,
 }: AttachmentIpcDependencies): Pick<IpcGroupHandlers, "agentAttachments" | "attachmentImports"> {
+  async function spreadsheetFilePath(file: SpreadsheetFileTarget): Promise<string> {
+    const resolved =
+      file.kind === "shared"
+        ? await runCauseEffect(service.resolveSharedFile(file.path))
+        : await runCauseEffect(service.resolveWorkspaceFile(file.agentId, file.path));
+    return resolved.path;
+  }
+
+  function spreadsheetEditingUnsupported(): never {
+    throw new Error("Spreadsheet editing is not available on a joined server yet.");
+  }
+
   async function deliverLocalFile(
     path: string,
     name: string,
@@ -325,6 +342,22 @@ export function attachmentIpcHandlers({
           );
           return filePreviewFromBytes(downloaded.name, downloaded.bytes, generation);
         },
+      }),
+      readSpreadsheetCell: scopedHandler(parseSpreadsheetCell, {
+        local: async (parsed) =>
+          readSpreadsheetCell(await spreadsheetFilePath(parsed.file), parsed.sheet, parsed.row, parsed.column),
+        remote: spreadsheetEditingUnsupported,
+      }),
+      editSpreadsheetCell: scopedHandler(parseEditSpreadsheetCell, {
+        local: async (parsed) =>
+          editSpreadsheetCell(
+            await spreadsheetFilePath(parsed.file),
+            parsed.sheet,
+            parsed.row,
+            parsed.column,
+            parsed.input,
+          ),
+        remote: spreadsheetEditingUnsupported,
       }),
     },
   };
