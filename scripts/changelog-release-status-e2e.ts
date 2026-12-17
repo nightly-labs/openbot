@@ -87,12 +87,6 @@ function withUnpublishedSection(source: string): string {
 }
 
 const original = readFileSync(CHANGELOG, "utf8");
-for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.once(signal, () => {
-    writeFileSync(CHANGELOG, original);
-    process.exit(1);
-  });
-}
 const port = await freePort();
 const origin = `http://127.0.0.1:${port}`;
 const site = spawn(
@@ -100,6 +94,13 @@ const site = spawn(
   [resolve(ROOT, "scripts/run-development.ts"), "api", "--host", "127.0.0.1", "--port", String(port), "--strictPort"],
   { cwd: ROOT, env: { ...process.env, NO_COLOR: "1" }, stdio: ["ignore", "pipe", "pipe"] },
 );
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.once(signal, () => {
+    writeFileSync(CHANGELOG, original);
+    site.kill("SIGTERM");
+    process.exit(1);
+  });
+}
 let siteOutput = "";
 site.stdout?.on("data", (chunk: Buffer) => {
   siteOutput += chunk.toString();
