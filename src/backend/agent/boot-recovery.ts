@@ -635,6 +635,7 @@ export class BootRecovery {
               this.#mailbox.hasOwnReplyFrom(deliveryId) || this.#mailbox.hasSentResultFor(deliveryId),
             requestReplied: (deliveryId) => this.#mailbox.hasOwnReplyFrom(deliveryId),
             followsUpOwnAnswer: (delivery) => this.#mailbox.followsUpOwnAnswer(delivery),
+            ownTaskReport: (context) => this.#mailbox.isOwnTaskReport(context),
           }).pipe(toBootRecoveryFailed);
           yield* recoveryStep(() => this.#refreshBackfilledConversation(agent.id, publicThreadId));
         }).pipe(

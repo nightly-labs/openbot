@@ -1632,18 +1632,7 @@ export class TurnLifecycle {
   }
 
   #ownTaskReports(deliveries: readonly DeliveryContext[]): boolean {
-    return (
-      deliveries.length > 0 &&
-      deliveries.every(
-        ({ delivery, senderTaskId, channelId }) =>
-          senderTaskId !== undefined &&
-          channelId === undefined &&
-          delivery.sender.kind === "agent" &&
-          delivery.sender.agentId === delivery.recipientAgentId &&
-          this.#mailbox.heldRequestIdsOf(delivery.messageId).length === 0 &&
-          this.#mailbox.requesterIds(delivery.messageId).length === 0,
-      )
-    );
+    return deliveries.length > 0 && deliveries.every((context) => this.#mailbox.isOwnTaskReport(context));
   }
 
   #silentTaskReportTurn(agentId: string, turnId: string): boolean {
