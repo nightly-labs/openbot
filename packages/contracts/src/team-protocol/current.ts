@@ -102,6 +102,7 @@ import {
 import { BROWSING_MEMORY_CAPABILITY } from "./browsing-memory-v1";
 import { CACHE_EXPIRY_COMPACTION_CAPABILITY } from "./cache-expiry-compaction-v1";
 import { CAPABILITY_SESSION_CAPABILITY } from "./capability-session-v1";
+import { CHANNEL_ASSIGNMENT_LIMITS_CAPABILITY } from "./channel-assignment-limits-v1";
 import { TEAM_CHANNEL_ATTENTION_CAPABILITY } from "./channel-attention-v1";
 import { CHANNEL_BROWSER_CAPABILITY } from "./channel-browser-v1";
 import { CHANNEL_COMPACT_AVAILABILITY_CAPABILITY } from "./channel-compact-availability-v1";
@@ -487,6 +488,7 @@ export {
   BROWSER_VAULT_SKIP_CAPABILITY,
   BROWSING_MEMORY_CAPABILITY,
   CACHE_EXPIRY_COMPACTION_CAPABILITY,
+  CHANNEL_ASSIGNMENT_LIMITS_CAPABILITY,
   CHANNEL_BROWSER_CAPABILITY,
   CHANNEL_COMPACT_AVAILABILITY_CAPABILITY,
   CHANNEL_DELETE_CAPABILITY,
@@ -1133,6 +1135,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY, V10],
   [APPROVAL_REQUEST_SCOPE_CAPABILITY, V10],
   [EMAIL_LINKS_CAPABILITY, V10],
+  [CHANNEL_ASSIGNMENT_LIMITS_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

@@ -339,6 +339,10 @@ import {
   type HostAgentLimitSetting,
   hostAgentLimitSetting,
 } from "./host-agent-limit-preference-store";
+import {
+  HostChannelAssignmentLimitsPreferenceStore,
+  hostChannelAssignmentLimitsSetting,
+} from "./host-channel-assignment-limits-preference-store";
 import { HostEventsRuntime } from "./host-events-runtime";
 import {
   agentWebhookRoutineWriter,
@@ -676,6 +680,7 @@ const NOTIFICATION_RULES_FILE = "openbot-notification-rules-v1.json";
 const SIDEBAR_PINS_FILE = "openbot-sidebar-pins-v1.json";
 const HOST_TURN_LIMITS_PREFERENCE_FILE = "openbot-host-turn-limits-v1.json";
 const HOST_AGENT_LIMIT_PREFERENCE_FILE = "openbot-host-agent-limit-v1.json";
+const HOST_CHANNEL_ASSIGNMENT_LIMITS_PREFERENCE_FILE = "openbot-host-channel-assignment-limits-v1.json";
 const SERVER_PERSONALITY_PREFERENCE_FILE = "openbot-server-personality-v1.json";
 const SERVER_SHARED_INSTRUCTIONS_PREFERENCE_FILE = "openbot-server-shared-instructions-v1.json";
 const PROMPT_CACHE_TTL_PREFERENCE_FILE = "openbot-prompt-cache-ttl-v1.json";
@@ -919,6 +924,7 @@ export interface ApplicationServices {
   hostSignalHome: HostSignalHomeService;
   hostTurnLimits: HostTurnLimitsPreferenceStore;
   hostAgentLimit: HostAgentLimitSetting;
+  channelAssignmentLimits: ReturnType<typeof hostChannelAssignmentLimitsSetting>;
   serverPersonality: ServerPersonalityPreferenceStore;
   serverSharedInstructions: ServerSharedInstructionsPreferenceStore;
   promptCacheTtl: PromptCacheTtlPreferenceStore;
@@ -2007,6 +2013,9 @@ export async function createApplicationServices({
     join(app.getPath("userData"), HOST_TURN_LIMITS_PREFERENCE_FILE),
     () => hostMemory?.turnLimit() ?? null,
   );
+  const hostChannelAssignmentLimits = new HostChannelAssignmentLimitsPreferenceStore(
+    join(app.getPath("userData"), HOST_CHANNEL_ASSIGNMENT_LIMITS_PREFERENCE_FILE),
+  );
   const serverPersonality = new ServerPersonalityPreferenceStore(
     join(app.getPath("userData"), SERVER_PERSONALITY_PREFERENCE_FILE),
   );
@@ -2094,6 +2103,7 @@ export async function createApplicationServices({
       serverTimezone.load(),
       hostSignalHome.load(),
       hostTurnLimits.load(),
+      hostChannelAssignmentLimits.load(),
       serverPersonality.load(),
       serverSharedInstructions.load(),
       promptCacheTtl.load(),
@@ -2837,6 +2847,7 @@ export async function createApplicationServices({
     screenCapture: hasSeparateAgentDisplay(process.platform) ? null : screenCapturer,
     hostMemory,
     hostTurnLimits,
+    channelAssignmentLimits: (channelId) => hostChannelAssignmentLimits.limits(channelId),
     hostedStorageGb: () => hostedStorageGb,
     agentCursorDrawn: computerUseCursorShows,
     computerUseOnWayland: agentsShareDisplay && cuaDriverDrivesWayland(process.platform),
@@ -3009,6 +3020,7 @@ export async function createApplicationServices({
   serverPersonality.onChange(() => service.responseStyleChanged());
   serverSharedInstructions.onChange(() => service.sharedInstructionsChanged());
   hostTurnLimits.onChange(() => service.turnLimitsChanged());
+  hostChannelAssignmentLimits.onChange(() => service.channelAssignmentLimitsChanged());
   let skillRevision = skillLearning.get().mode === "automatic";
   skillLearning.onChange(({ mode }) => {
     if ((mode === "automatic") === skillRevision) return;
@@ -3853,6 +3865,12 @@ export async function createApplicationServices({
     userDataPath: app.getPath("userData"),
     browse: agentFolders.browse,
   });
+  const channelAssignmentLimits = hostChannelAssignmentLimitsSetting(hostChannelAssignmentLimits, () =>
+    service.channels.store.ids().map((id) => {
+      const channel = service.channels.store.get(id);
+      return { id: channel.id, name: channel.name, archived: channel.archived };
+    }),
+  );
   browserMemberName = (memberId) => {
     const member = teamStore.getMember(memberId);
     return member?.name || member?.username || null;
@@ -4479,6 +4497,7 @@ export async function createApplicationServices({
         : {}),
       turnLimits: hostTurnLimits,
       agentLimit: hostAgentLimit,
+      channelAssignmentLimits,
       ...(serverModeEnvironment || hostedServer
         ? {
             restart: {
@@ -5838,6 +5857,7 @@ export async function createApplicationServices({
     hostSignalHome,
     hostTurnLimits,
     hostAgentLimit,
+    channelAssignmentLimits,
     serverPersonality,
     serverSharedInstructions,
     promptCacheTtl,

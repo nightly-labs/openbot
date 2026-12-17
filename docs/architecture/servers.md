@@ -1485,6 +1485,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `host-voice-model-v1` | Read the speech recognition model of the host and its downloads, and select, download, stop or remove a model. Owner or admin. Only a server in server mode, a hosted server or a server on a computer advertises it: the desktop app of a person keeps the model in its own Settings > Voice. Protocol 10 only | `hostAdmin` |
 | `host-turn-limits-v1` | Read and set the turns at the same time on the host (1 to 128, unlimited, or automatic) and the default task limit of an agent (1 to 64). Owner or admin. Protocol 9 only | `hostAdmin` |
 | `host-agent-limit-v1` | Read and set the most agents on the host (1 to 500, or the default 100). Owner or admin. Protocol 10 | `hostAdmin` |
+| `channel-assignment-limits-v1` | Read and set the most active assignments and automatic assignments per request of each channel (1 to 16 running, 1 to 64 per request, or the defaults 2 and 8). Owner or admin. Protocol 10 only | `hostAdmin` |
 | `large-agent-lists-v1` | The client decodes agent lists of up to 500 agents. Above 100 agents, the host refuses a client without it. Protocol 10 | none |
 | `host-personality-v1` | Read (any member) and set (owner or admin) the response style of the agents | `hostAdmin` |
 | `host-shared-instructions-v1` | Read and set Custom behavior: a switch, About me and the rules for every agent. Owner or admin. Protocol 10 | `hostAdmin` |
@@ -1618,6 +1619,18 @@ the memory of a server, no limit on a desktop computer. `automaticTurnLimit` giv
 value can be above it; low memory still holds a new turn. `agentTaskLimit` is the task limit of an
 agent with no limit of its own; `null` is `defaultAgentTaskLimit` (4). A save starts the turns that a
 higher limit lets start. `openbot status` shows the limit that runs.
+
+`channel-assignment-limits-v1` reads and sets the assignment limits of each channel
+(`openbot-host-channel-assignment-limits-v1.json`, Server Settings › Agents › Assignments in each
+channel). `running` is the most active assignments in a channel (1 to 16) and `perRequest` is the
+most automatic assignments of one root request in that channel (1 to 64); `null` keeps the default
+of 2 and 8. The snapshot lists every channel with its current override or `null`. A save changes one
+channel; a save with both values `null` removes its override. Server and provider limits, task
+dependencies, resource waits and the per-agent channel limit still apply. A raised limit wakes the
+channel's queued tasks; a lower limit stops new starts and leaves active assignments running. Only
+an owner or admin reads or sets it. The desktop app and the web client show the controls in the
+Agents section of Server Settings; the phone shows no controls for them yet. A client of a host
+without the capability hides them.
 
 `host-agent-limit-v1` reads and sets the most agents on the host (`openbot-host-agent-limit-v1.json`,
 Server Settings › Agent defaults › Agents on this server). `limit` is 1 to 500; `null` is `defaultLimit`

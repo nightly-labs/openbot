@@ -287,6 +287,7 @@ import { type MockEmailSeed, mockEmail, mockEmailDemo } from "./mock-email";
 import { createMockEvents } from "./mock-events";
 import { createMockGitHubConnector } from "./mock-github-connector";
 import { createMockHostAgentLimit } from "./mock-host-agent-limit";
+import { createMockHostChannelAssignmentLimits } from "./mock-host-channel-assignment-limits";
 import { createMockHostPersonality } from "./mock-host-personality";
 import { createMockHostSharedInstructions } from "./mock-host-shared-instructions";
 import { createMockHostSignalHome } from "./mock-host-signal-home";
@@ -4009,6 +4010,13 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       ...createMockHostVoiceModel(),
       ...hostTurnLimits,
       ...createMockHostAgentLimit(() => agents.length),
+      ...createMockHostChannelAssignmentLimits(async () =>
+        (await mockChannels.listChannels()).map((channel) => ({
+          id: channel.id,
+          name: channel.name,
+          archived: channel.archived,
+        })),
+      ),
       ...createMockHostPersonality(),
       ...createMockHostSharedInstructions(),
       getAgentMemoryLimit: async () => hostAgentMemoryLimit(agentMemoryLimit),

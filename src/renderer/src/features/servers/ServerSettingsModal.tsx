@@ -99,6 +99,7 @@ import {
   ServerBackgroundCompactionSetting,
 } from "./ServerBackgroundCompactionSetting";
 import type { ServerBrowsingMemoryOptions } from "./ServerBrowsingMemorySetting";
+import type { ServerChannelAssignmentLimitsOptions } from "./ServerChannelAssignmentLimitsSetting";
 import { type CompanySignInCalls, createServerCompanySignInSection } from "./ServerCompanySignInSection";
 import type { ServerComputerAccessOptions } from "./ServerComputerAccessSetting";
 import { ServerCrmSetting } from "./ServerCrmSetting";
@@ -183,6 +184,7 @@ export interface ServerSettingsModalProps {
   hostSignalHome?: ServerSignalHomeOptions | undefined;
   hostTurnLimits?: ServerTurnLimitsOptions | undefined;
   hostAgentLimit?: ServerAgentLimitOptions | undefined;
+  hostChannelAssignmentLimits?: ServerChannelAssignmentLimitsOptions | undefined;
   mediaApprovalCredits?: ServerMediaApprovalOptions | undefined;
   googleApps?: ServerGoogleAppsOptions | undefined;
   hostPersonality?: ServerPersonalityOptions | undefined;

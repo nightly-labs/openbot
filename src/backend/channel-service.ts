@@ -17,6 +17,7 @@ import {
   CHANNEL_PARALLEL_LIMIT,
   CHANNEL_WAIT_FOLDER_NAME_LIMIT,
   type Channel,
+  type ChannelAssignmentLimits,
   type ChannelCommand,
   type ChannelDraft,
   type ChannelMemory,
@@ -32,6 +33,8 @@ import {
   channelRoutingConversationEventItemType,
   type DeleteChannelMemoryInput,
   type DeleteChannelMessageInput,
+  isChannelAssignmentLimit,
+  isChannelParallelLimit,
   isContextResetMarker,
   mcpSignInEvent,
   type QueueHold,
@@ -102,6 +105,7 @@ export interface ChannelHooks {
   settleUnconfirmedStart?(deliveryId: string): Effect.Effect<void>;
   busy(agentId: string, channelId: string): boolean;
   channelTurnLimit?(agentId: string): number;
+  channelAssignmentLimits?(channelId: string): ChannelAssignmentLimits;
   usageLimited?(agentId: string): boolean;
   retry?(agentId: string): void;
   skipAtLimit?(task: ChannelTask): boolean;
@@ -1262,7 +1266,8 @@ export class ChannelService {
           (assignment.agentId === task.ownerAgentId && assignment.channelId === task.channelId),
       ) ||
       (task.ownerAgentId !== null && this.#agentAtChannelLimit(task.ownerAgentId, assignments)) ||
-      assignments.filter((assignment) => assignment.channelId === task.channelId).length >= CHANNEL_PARALLEL_LIMIT ||
+      assignments.filter((assignment) => assignment.channelId === task.channelId).length >=
+        this.#channelAssignmentLimits(task.channelId).running ||
       task.dependencies.some((id) => {
         const dependency = tasks.get(id);
         return !dependency || !settled(dependency);
@@ -1279,6 +1284,14 @@ export class ChannelService {
 
   #channelTurnLimit(agentId: string): number {
     return this.hooks.channelTurnLimit?.(agentId) ?? 1;
+  }
+
+  #channelAssignmentLimits(channelId: string): ChannelAssignmentLimits {
+    const limits = this.hooks.channelAssignmentLimits?.(channelId);
+    return {
+      running: isChannelParallelLimit(limits?.running) ? limits.running : CHANNEL_PARALLEL_LIMIT,
+      perRequest: isChannelAssignmentLimit(limits?.perRequest) ? limits.perRequest : CHANNEL_ASSIGNMENT_LIMIT,
+    };
   }
 
   #holdPlace(taskId: string): void {
@@ -2195,7 +2208,7 @@ export class ChannelService {
             channelName: busyIn.channel.name,
           },
         ];
-      if (assignments.length >= CHANNEL_PARALLEL_LIMIT)
+      if (assignments.length >= this.#channelAssignmentLimits(channelId).running)
         return [
           {
             taskId: task.id,
@@ -3831,7 +3844,7 @@ export class ChannelService {
         `${this.memberName(recipientAgentId)} already answers this request in its own task, and its answer shows in this chat. Do not give this request to it again, and do not write its part yourself: answer only your own part, or say in one short line that ${this.memberName(recipientAgentId)} answers it. Its answer does not come back to you.`,
         "The recipient already answers this request.",
       );
-    if (root.assignmentCount >= CHANNEL_ASSIGNMENT_LIMIT) {
+    if (root.assignmentCount >= this.#channelAssignmentLimits(channelId).perRequest) {
       yield* channelSync(() =>
         this.store.update(
           channel,

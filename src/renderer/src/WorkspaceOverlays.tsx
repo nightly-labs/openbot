@@ -1051,6 +1051,7 @@ function ServerSettings() {
           hostSignalHome={{}}
           hostTurnLimits={{}}
           hostAgentLimit={{}}
+          hostChannelAssignmentLimits={{}}
           mediaApprovalCredits={{}}
           googleApps={googleAppsOptions(server())}
           hostPersonality={{}}

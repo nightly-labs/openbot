@@ -575,6 +575,16 @@ export const messages = defineMessages("server", {
   "server.settings.turnLimitAutomaticUnlimited": "Automatic (no limit)",
   "server.settings.turnLimitUnlimited": "Unlimited",
   "server.settings.turnLimitsLoadFailed": "Could not load the thread limits of this server.",
+  "server.settings.channelAssignmentLimits": "Assignments in each channel",
+  "server.settings.channelAssignmentLimitsDescription":
+    "How many assignments of a channel can run at the same time, and how many automatic assignments one request can make. Server and provider limits, task dependencies and shared folders or browsers still apply.",
+  "server.settings.channelAssignmentLimitsLoadFailed": "Could not load the channel assignment limits of this server.",
+  "server.settings.channelAssignmentLimitsEmpty": "No channels yet.",
+  "server.settings.channelAssignmentLimitsDefault": "Default ({count})",
+  "server.settings.channelAssignmentLimitsRunningValue": "At once: {value}",
+  "server.settings.channelAssignmentLimitsPerRequestValue": "Per request: {value}",
+  "server.settings.channelAssignmentLimitsRunningFor": "Assignments running at the same time in {channel}",
+  "server.settings.channelAssignmentLimitsPerRequestFor": "Automatic assignments per request in {channel}",
   "server.settings.agentTaskLimit": "Parallel threads per agent",
   "server.settings.agentTaskLimitDescription":
     "How many threads each agent can run at the same time when the agent has no limit of its own.",

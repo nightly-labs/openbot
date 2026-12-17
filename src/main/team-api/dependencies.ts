@@ -80,6 +80,7 @@ import type { WorkflowGitHubDirectory } from "../github-rest";
 import type { GoogleAppsUsageControl } from "../google-apps-allowance";
 import type { HermesImportService } from "../hermes-import-service";
 import type { HostAgentLimitSetting } from "../host-agent-limit-preference-store";
+import type { HostChannelAssignmentLimitsSetting } from "../host-channel-assignment-limits-preference-store";
 import type { HostEventsApi } from "../host-events-api";
 import type { HostEventsService } from "../host-events-service";
 import type { HostReleaseService } from "../host-release-service";
@@ -579,6 +580,7 @@ export interface TeamApiAdmin {
   signalHome?: Pick<HostSignalHomeService, "snapshot" | "set">;
   turnLimits?: Pick<HostTurnLimitsPreferenceStore, "get" | "set">;
   agentLimit?: Pick<HostAgentLimitSetting, "get" | "set">;
+  channelAssignmentLimits?: Pick<HostChannelAssignmentLimitsSetting, "get" | "set">;
   personality?: Pick<ServerPersonalityPreferenceStore, "get" | "set">;
   sharedInstructions?: Pick<ServerSharedInstructionsPreferenceStore, "get" | "set">;
   hostKey?: { rotate(): Effect.Effect<{ publicKey: string }, RemoteWorkflowError> };

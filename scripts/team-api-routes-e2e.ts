@@ -491,6 +491,10 @@ import {
   HOST_SIGNAL_HOME_CAPABILITY,
   HOST_SIGNAL_HOME_ROUTES,
 } from "@openbot/contracts/team-protocol/host-signal-home-v1";
+import {
+  CHANNEL_ASSIGNMENT_LIMITS_CAPABILITY,
+  CHANNEL_ASSIGNMENT_LIMITS_ROUTES,
+} from "@openbot/contracts/team-protocol/channel-assignment-limits-v1";
 import { HOST_TURN_LIMITS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/host-turn-limits-events-v1";
 import {
   HOST_TURN_LIMITS_CAPABILITY,
@@ -920,6 +924,10 @@ import { GoogleAppsAllowance, type GoogleAppsCreditsClient } from "../src/main/g
 import { HostAgentLimitPreferenceStore, hostAgentLimitSetting } from "../src/main/host-agent-limit-preference-store";
 import type { HostEventsApi } from "../src/main/host-events-api";
 import { HostSignalHomeService, SIGNAL_HOME_PREFERENCE_FILE } from "../src/main/host-signal-home";
+import {
+  HostChannelAssignmentLimitsPreferenceStore,
+  hostChannelAssignmentLimitsSetting,
+} from "../src/main/host-channel-assignment-limits-preference-store";
 import { HostTurnLimitsPreferenceStore } from "../src/main/host-turn-limits-preference-store";
 import { HostVoiceModelService, type VoiceModels } from "../src/main/host-voice-model";
 import { HostedSiteFailure } from "../src/main/hosted-site-service";
@@ -1040,6 +1048,14 @@ const busyMessageModePreferences = new BusyMessageModePreferenceStore(join(root,
 const hostTurnLimitsPath = join(root, "host-turn-limits.json");
 const hostTurnLimits = new HostTurnLimitsPreferenceStore(hostTurnLimitsPath, () => 8);
 await runCauseEffect(hostTurnLimits.load());
+const hostChannelAssignmentLimitsPath = join(root, "host-channel-assignment-limits.json");
+const hostChannelAssignmentLimits = new HostChannelAssignmentLimitsPreferenceStore(hostChannelAssignmentLimitsPath);
+await runCauseEffect(hostChannelAssignmentLimits.load());
+const channelAssignmentLimitChannels = [{ id: "channel-e2e", name: "E2E channel", archived: false }];
+const channelAssignmentLimits = hostChannelAssignmentLimitsSetting(
+  hostChannelAssignmentLimits,
+  () => channelAssignmentLimitChannels,
+);
 const hostAgentLimitPath = join(root, "host-agent-limit.json");
 const hostAgentLimitPreference = new HostAgentLimitPreferenceStore(hostAgentLimitPath);
 await runCauseEffect(hostAgentLimitPreference.load());
@@ -4135,6 +4151,7 @@ try {
       },
       turnLimits: hostTurnLimits,
       agentLimit: hostAgentLimit,
+      channelAssignmentLimits,
       voiceModel: new HostVoiceModelService(fakeVoiceModels),
       signalHome: hostSignalHome,
       localServers: {
@@ -5923,6 +5940,104 @@ try {
     check(
       "an admin returns both limits to their defaults",
       adminReset.status === 200 && isDeepStrictEqual(adminReset.body, automatic),
+      summary(adminReset),
+    );
+  }
+
+  {
+    const v10 = { capabilities: [CHANNEL_ASSIGNMENT_LIMITS_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const initial = {
+      defaultRunning: 2,
+      defaultPerRequest: 8,
+      maxRunning: 16,
+      maxPerRequest: 64,
+      channels: [{ id: "channel-e2e", name: "E2E channel", archived: false, running: null, perRequest: null }],
+    };
+    const adminRead = await call("POST", CHANNEL_ASSIGNMENT_LIMITS_ROUTES.settings, {
+      token: adaToken,
+      json: {},
+      ...v10,
+    });
+    check(
+      "an admin reads the default channel assignment limits with the channel list",
+      adminRead.status === 200 && isDeepStrictEqual(adminRead.body, initial),
+      summary(adminRead),
+    );
+    const unsupported = await call("POST", CHANNEL_ASSIGNMENT_LIMITS_ROUTES.settings, { token: adaToken, json: {} });
+    const memberRead = await call("POST", CHANNEL_ASSIGNMENT_LIMITS_ROUTES.settings, {
+      token: bobToken,
+      json: {},
+      ...v10,
+    });
+    const memberSet = await call("POST", CHANNEL_ASSIGNMENT_LIMITS_ROUTES.update, {
+      token: bobToken,
+      json: { channelId: "channel-e2e", running: 4, perRequest: 12 },
+      ...v10,
+    });
+    check(
+      "a member cannot read or set the channel assignment limits, and a client without channel-assignment-limits-v1 gets 400",
+      errorIs(unsupported, 400, sourceText("error.team.channelAssignmentLimitsUnsupported")) &&
+        errorIs(memberRead, 403, sourceText("error.team.adminRequired")) &&
+        errorIs(memberSet, 403, sourceText("error.team.adminRequired")) &&
+        isDeepStrictEqual(channelAssignmentLimits.get(), initial) &&
+        !existsSync(hostChannelAssignmentLimitsPath),
+      [summary(unsupported), summary(memberRead), summary(memberSet)],
+    );
+    const invalidBodies = [
+      { channelId: "channel-e2e", running: 0, perRequest: 8 },
+      { channelId: "channel-e2e", running: 17, perRequest: 8 },
+      { channelId: "channel-e2e", running: 2, perRequest: 0 },
+      { channelId: "channel-e2e", running: 2, perRequest: 65 },
+      { channelId: "channel-e2e", running: 2.5, perRequest: 8 },
+      { channelId: "channel-e2e", running: 2 },
+      { channelId: "unknown-channel", running: 4, perRequest: 12 },
+      { channelId: "", running: 4, perRequest: 12 },
+    ];
+    const invalid = await Promise.all(
+      invalidBodies.map((json) =>
+        call("POST", CHANNEL_ASSIGNMENT_LIMITS_ROUTES.update, { token: adaToken, json, ...v10 }),
+      ),
+    );
+    check(
+      "the host refuses invalid channel assignment limits and an unknown channel, and saves nothing",
+      invalid.every((reply) => reply.status === 400) &&
+        invalid[6] !== undefined &&
+        errorIs(invalid[6], 400, sourceText("error.host.channelAssignmentLimitsInvalid")) &&
+        isDeepStrictEqual(channelAssignmentLimits.get(), initial) &&
+        !existsSync(hostChannelAssignmentLimitsPath),
+      invalid.map(summary),
+    );
+    const adminSet = await call("POST", CHANNEL_ASSIGNMENT_LIMITS_ROUTES.update, {
+      token: adaToken,
+      json: { channelId: "channel-e2e", running: 4, perRequest: 12 },
+      ...v10,
+    });
+    const chosen = {
+      ...initial,
+      channels: [{ ...initial.channels[0], running: 4, perRequest: 12 }],
+    };
+    const reloaded = new HostChannelAssignmentLimitsPreferenceStore(hostChannelAssignmentLimitsPath);
+    await runCauseEffect(reloaded.load());
+    check(
+      "an admin sets 4 running assignments and 12 automatic assignments per request for one channel, and the file keeps them",
+      adminSet.status === 200 &&
+        isDeepStrictEqual(adminSet.body, chosen) &&
+        isDeepStrictEqual(reloaded.limits("channel-e2e"), { running: 4, perRequest: 12 }) &&
+        isDeepStrictEqual(reloaded.limits("other-channel"), { running: 2, perRequest: 8 }),
+      summary(adminSet),
+    );
+    const adminReset = await call("POST", CHANNEL_ASSIGNMENT_LIMITS_ROUTES.update, {
+      token: adaToken,
+      json: { channelId: "channel-e2e", running: null, perRequest: null },
+      ...v10,
+    });
+    const cleared = new HostChannelAssignmentLimitsPreferenceStore(hostChannelAssignmentLimitsPath);
+    await runCauseEffect(cleared.load());
+    check(
+      "an admin returns the limits of a channel to their defaults",
+      adminReset.status === 200 &&
+        isDeepStrictEqual(adminReset.body, initial) &&
+        isDeepStrictEqual(cleared.limits("channel-e2e"), { running: 2, perRequest: 8 }),
       summary(adminReset),
     );
   }
