@@ -112,6 +112,7 @@ export const messages = {
   "error.team.contextCompactUnsupported": "此连接不支持压缩上下文。",
   "error.team.messageDeleteUnsupported": "此连接不支持删除消息。",
   "error.team.workspaceDirectoryUnsupported": "此连接不支持显示文件夹。",
+  "error.team.spreadsheetCellsUnsupported": "此连接不支持编辑电子表格。",
   "error.team.conversationFileSearchUnsupported": "此连接不支持搜索文件。",
   "error.team.threadMessageSearchUnsupported": "当前连接不支持搜索支线对话。",
   "error.team.sideQuestionUnsupported": "此连接不支持顺带提问。",

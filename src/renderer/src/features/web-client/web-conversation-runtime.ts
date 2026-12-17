@@ -452,6 +452,8 @@ export function createWebConversationRuntime(
           }
         : {}),
       listWorkspaceDirectory: ({ agentId, path }) => remote.workspaceDirectory(agentId, path),
+      readSpreadsheetCell: (input) => remote.readSpreadsheetCell(input),
+      editSpreadsheetCell: (input) => remote.editSpreadsheetCell(input),
       onAttachmentImport(listener) {
         listeners.add(listener);
         return () => {

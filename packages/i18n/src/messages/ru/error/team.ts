@@ -121,6 +121,7 @@ export const messages = {
   "error.team.contextCompactUnsupported": "Это подключение не поддерживает сжатие контекста.",
   "error.team.messageDeleteUnsupported": "Это подключение не поддерживает удаление сообщений.",
   "error.team.workspaceDirectoryUnsupported": "Показ папок через это подключение недоступен.",
+  "error.team.spreadsheetCellsUnsupported": "Это подключение не поддерживает изменение таблиц.",
   "error.team.conversationFileSearchUnsupported": "Это подключение не поддерживает поиск файлов.",
   "error.team.threadMessageSearchUnsupported": "Это подключение не поддерживает поиск в побочных ветках.",
   "error.team.sideQuestionUnsupported": "Это подключение не поддерживает побочные вопросы.",

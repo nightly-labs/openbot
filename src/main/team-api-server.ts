@@ -733,6 +733,7 @@ import { routeSkillLibrary } from "./team-api/route-skill-library";
 import { routeSkillSuggestionSave } from "./team-api/route-skill-suggestion-save";
 import { routeSkillsAdmin } from "./team-api/route-skills-admin";
 import { routeSpokenMessage } from "./team-api/route-spoken-message";
+import { routeSpreadsheetCells } from "./team-api/route-spreadsheet-cells";
 import { routeStorage } from "./team-api/route-storage";
 import { routeT3Code } from "./team-api/route-t3-code";
 import { routeTeam } from "./team-api/route-team";
@@ -2040,6 +2041,10 @@ export class TeamApiServer {
       if ((await routeConversationUnreadFrom(context, this.#options.agents, hidden)) === "handled") return;
       if ((await routeAgentMemoryPage(context, this.#options.agents, hidden)) === "handled") return;
       if ((await routeWorkspaceDirectory(context, this.#options.agents, hidden)) === "handled") return;
+      if (
+        (await routeSpreadsheetCells(context, { agents: this.#options.agents, hiddenAgentIds: hidden })) === "handled"
+      )
+        return;
       if ((await routeConversationFiles(context, this.#options.agents, hidden)) === "handled") return;
       if ((await routeThreadMessageSearch(context, this.#options.agents, hidden)) === "handled") return;
       if ((await routeSideQuestion(context, this.#options.agents, hidden)) === "handled") return;

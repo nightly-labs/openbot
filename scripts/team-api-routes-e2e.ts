@@ -431,6 +431,10 @@ import {
   DASHBOARD_ROUTES,
 } from "@openbot/contracts/team-protocol/dashboard-v1";
 import { CUSTOM_WIDGETS_CAPABILITY, CUSTOM_WIDGETS_ROUTES } from "@openbot/contracts/team-protocol/custom-widgets-v1";
+import {
+  SPREADSHEET_CELLS_CAPABILITY,
+  SPREADSHEET_CELLS_ROUTES,
+} from "@openbot/contracts/team-protocol/spreadsheet-cells-v1";
 import { EMAIL_DRAFTS_CAPABILITY, EMAIL_DRAFTS_ROUTES } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_CAPABILITY,
@@ -823,7 +827,7 @@ import { planLimitRows } from "@openbot/team-client/plan-limits";
 import { buildRoutineCalendar } from "@openbot/team-client/routine-calendar";
 import { RoutineInputError } from "@openbot/team-client/routine-schedule";
 import { Deferred, Effect } from "effect";
-import { strToU8, unzipSync, zipSync } from "fflate";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { runClientBrowserTool, withClientTabs } from "../src/backend/agent/client-browser-tools";
 import { runUserComputerTool } from "../src/backend/agent/client-computer-tools";
 import { compactsOnRequest } from "../src/backend/agent/context-compaction";
@@ -1305,6 +1309,34 @@ const workspacePath = join(files, "notes.md");
 const folderLinkName = "reports";
 mkdirSync(join(files, folderLinkName), { recursive: true });
 writeFileSync(workspacePath, "# workspace notes\n");
+const SPREADSHEET_MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+const SPREADSHEET_RELATIONSHIPS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const budgetWorkbook = (): Uint8Array =>
+  zipSync({
+    "[Content_Types].xml": strToU8(
+      '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+    ),
+    "_rels/.rels": strToU8(
+      `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${SPREADSHEET_RELATIONSHIPS}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    ),
+    "xl/workbook.xml": strToU8(
+      `<?xml version="1.0"?><workbook xmlns="${SPREADSHEET_MAIN}" xmlns:r="${SPREADSHEET_RELATIONSHIPS}"><sheets><sheet name="Budget" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    ),
+    "xl/_rels/workbook.xml.rels": strToU8(
+      `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${SPREADSHEET_RELATIONSHIPS}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+    ),
+    "xl/worksheets/sheet1.xml": strToU8(
+      `<worksheet xmlns="${SPREADSHEET_MAIN}"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Rent</t></is></c><c r="B1"><v>1000</v></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>Food</t></is></c><c r="B2"><v>250</v></c></row><row r="3"><c r="A3" t="inlineStr"><is><t>Total</t></is></c><c r="B3"><f>SUM(B1:B2)</f><v>1250</v></c></row></sheetData></worksheet>`,
+    ),
+  });
+const workspaceWorkbookPath = join(files, "workspace-budget.xlsx");
+writeFileSync(workspaceWorkbookPath, budgetWorkbook());
+const sharedWorkbookName = "shared-budget.xlsx";
+writeFileSync(join(files, sharedWorkbookName), budgetWorkbook());
+const workbookCell = (path: string, reference: string): string =>
+  strFromU8(unzipSync(readFileSync(path))["xl/worksheets/sheet1.xml"] ?? new Uint8Array()).match(
+    new RegExp(`<c r="${reference}"[^>]*?(?:/>|>.*?</c>)`, "u"),
+  )?.[0] ?? "";
 const pictureAttachmentPath = join(files, "picture.png");
 writeFileSync(pictureAttachmentPath, "the whole picture\n");
 const picturePreviewPath = join(files, "picture-preview.jpg");
@@ -2024,6 +2056,13 @@ const fakeAgents: TeamApiAgents = {
         )
       : Effect.sync(() => {
           record("resolveWorkspaceFile", agentId, path);
+          if (path.endsWith(".xlsx"))
+            return {
+              path: workspaceWorkbookPath,
+              name: "workspace-budget.xlsx",
+              size: readFileSync(workspaceWorkbookPath).length,
+              insideWorkspace: true,
+            };
           return path === "big.bin"
             ? { path: workspacePath, name: "big.bin", size: ATTACHMENT_LIMITS.fileBytes + 1, insideWorkspace: true }
             : {
@@ -2036,6 +2075,13 @@ const fakeAgents: TeamApiAgents = {
   resolveLocalWorkspaceFile: (agentId, path, options) =>
     Effect.sync(() => {
       record("resolveLocalWorkspaceFile", agentId, path, options?.exactPath === true);
+      if (path.endsWith(".xlsx"))
+        return {
+          path: workspaceWorkbookPath,
+          name: "workspace-budget.xlsx",
+          size: readFileSync(workspaceWorkbookPath).length,
+          insideWorkspace: true,
+        };
       return {
         path: workspacePath,
         name: "notes.md",
@@ -21450,6 +21496,125 @@ try {
       ownerExact.status === 200 &&
         isDeepStrictEqual(callsOf("resolveLocalWorkspaceFile").at(-1), ["agent-ada", skillPath, true]),
       [summary(ownerExact), callsOf("resolveLocalWorkspaceFile").at(-1)],
+    );
+  }
+
+  {
+    const use = { protocol: TEAM_PROTOCOL_V10, capabilities: [SPREADSHEET_CELLS_CAPABILITY] };
+    const workspaceCell = (row: number, column: number) => ({
+      file: { kind: "workspace", agentId: "agent-ada", path: "workspace-budget.xlsx" },
+      sheet: "Budget",
+      row,
+      column,
+    });
+    const sharedCell = (row: number, column: number) => ({
+      file: { kind: "shared", path: sharedWorkbookName },
+      sheet: "Budget",
+      row,
+      column,
+    });
+    const unsupported = await call("POST", SPREADSHEET_CELLS_ROUTES.read, {
+      token: adaToken,
+      json: workspaceCell(2, 1),
+      protocol: TEAM_PROTOCOL_V10,
+      capabilities: [],
+    });
+    const localReads = callsOf("resolveLocalWorkspaceFile").length;
+    const ownerRead = await call("POST", SPREADSHEET_CELLS_ROUTES.read, {
+      ...use,
+      token: adaToken,
+      json: workspaceCell(2, 1),
+    });
+    check(
+      "spreadsheet cells: a client with no capability gets 400, and the owner reads the formula through the local exact resolver",
+      errorIs(unsupported, 400, sourceText("error.team.spreadsheetCellsUnsupported")) &&
+        ownerRead.status === 200 &&
+        field(ownerRead.body, "input") === "=SUM(B1:B2)" &&
+        field(ownerRead.body, "formula") === true &&
+        callsOf("resolveLocalWorkspaceFile").length === localReads + 1 &&
+        isDeepStrictEqual(callsOf("resolveLocalWorkspaceFile").at(-1), ["agent-ada", "workspace-budget.xlsx", true]),
+      [summary(unsupported), summary(ownerRead)],
+    );
+    const memberEdit = await call("POST", SPREADSHEET_CELLS_ROUTES.edit, {
+      ...use,
+      token: bobToken,
+      json: { ...workspaceCell(1, 1), input: "400" },
+    });
+    check(
+      "spreadsheet cells: a member who can chat edits a workspace cell with the workspace limit, and the formula result follows",
+      memberEdit.status === 200 &&
+        isDeepStrictEqual(callsOf("resolveWorkspaceFile").at(-1), ["agent-ada", "workspace-budget.xlsx"]) &&
+        /<v>400<\/v>/u.test(workbookCell(workspaceWorkbookPath, "B2")) &&
+        /<f>SUM\(B1:B2\)<\/f><v>1400<\/v>/u.test(workbookCell(workspaceWorkbookPath, "B3")),
+      [summary(memberEdit), workbookCell(workspaceWorkbookPath, "B2"), workbookCell(workspaceWorkbookPath, "B3")],
+    );
+    accessLevels = { revision: 30, everyone: { "agent-ada": "view" }, roles: [] };
+    const viewRead = await call("POST", SPREADSHEET_CELLS_ROUTES.read, {
+      ...use,
+      token: bobToken,
+      json: workspaceCell(1, 1),
+    });
+    const viewEdit = await call("POST", SPREADSHEET_CELLS_ROUTES.edit, {
+      ...use,
+      token: bobToken,
+      json: { ...workspaceCell(1, 1), input: "999" },
+    });
+    accessLevels = { revision: 31, everyone: {}, roles: [] };
+    check(
+      "spreadsheet cells: a member who can only view the agent reads a cell but gets 403 for an edit, and the file stays the same",
+      viewRead.status === 200 &&
+        field(viewRead.body, "input") === "400" &&
+        errorIs(viewEdit, 403, sourceText("error.team.agentViewOnly")) &&
+        /<v>400<\/v>/u.test(workbookCell(workspaceWorkbookPath, "B2")),
+      [summary(viewRead), summary(viewEdit)],
+    );
+    const sharedPathOnDisk = join(files, sharedWorkbookName);
+    const memberShared = await call("POST", SPREADSHEET_CELLS_ROUTES.edit, {
+      ...use,
+      token: bobToken,
+      json: { ...sharedCell(0, 1), input: "1" },
+    });
+    const ownerShared = await call("POST", SPREADSHEET_CELLS_ROUTES.edit, {
+      ...use,
+      token: adaToken,
+      json: { ...sharedCell(0, 1), input: "2000" },
+    });
+    check(
+      "spreadsheet cells: only an admin edits a Library workbook",
+      errorIs(memberShared, 403, sourceText("error.team.adminRequired")) &&
+        ownerShared.status === 200 &&
+        /<v>2000<\/v>/u.test(workbookCell(sharedPathOnDisk, "B1")) &&
+        /<v>2250<\/v>/u.test(workbookCell(sharedPathOnDisk, "B3")),
+      [summary(memberShared), summary(ownerShared), workbookCell(sharedPathOnDisk, "B1")],
+    );
+    const missingSheet = await call("POST", SPREADSHEET_CELLS_ROUTES.edit, {
+      ...use,
+      token: adaToken,
+      json: { ...workspaceCell(1, 1), sheet: "Gone", input: "1" },
+    });
+    const outsideShared = await call("POST", SPREADSHEET_CELLS_ROUTES.edit, {
+      ...use,
+      token: adaToken,
+      json: { file: { kind: "shared", path: "../outside.xlsx" }, sheet: "Budget", row: 0, column: 0, input: "1" },
+    });
+    const malformed = await call("POST", SPREADSHEET_CELLS_ROUTES.edit, {
+      ...use,
+      token: adaToken,
+      json: { ...workspaceCell(-1, 1), input: "1" },
+    });
+    const hidden = await call("POST", SPREADSHEET_CELLS_ROUTES.read, {
+      ...use,
+      token: adaToken,
+      json: { ...workspaceCell(0, 0), file: { kind: "workspace", agentId: "agent-none", path: "x.xlsx" } },
+    });
+    check(
+      "spreadsheet cells: a missing sheet gets 409, a Library path outside the folder, a bad row and an unknown agent are refused, and the file stays the same",
+      errorIs(missingSheet, 409, sourceText("error.backend.spreadsheetSheetMissing")) &&
+        outsideShared.status >= 400 &&
+        malformed.status === 400 &&
+        errorIs(hidden, 404, sourceText("error.team.agentNotFound")) &&
+        /<v>400<\/v>/u.test(workbookCell(workspaceWorkbookPath, "B2")),
+      [summary(missingSheet), summary(outsideShared), summary(malformed), summary(hidden)],
     );
   }
 

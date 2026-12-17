@@ -466,6 +466,9 @@ export const messages = defineMessages("error.backend", {
   "error.backend.sharedPathIsFolder": "Shared path is a folder, not a file.",
   "error.backend.pathIsFolder":
     "This link points to a folder, not a file. Ask the agent for a link to a file in the folder.",
+  "error.backend.spreadsheetTooLarge": "This workbook is too large to edit here. Open it in another app.",
+  "error.backend.spreadsheetSheetMissing": "This sheet is no longer in the workbook. Open the file again.",
+  "error.backend.spreadsheetEditFailed": "OpenBot could not change this workbook.",
   "error.backend.sharedPathNotFile": "Shared path is not a file.",
   "error.backend.workspaceFileOutside": "Workspace file must be inside the agent workspace.",
   "error.backend.workspacePathNotFile": "Workspace path is not a file.",

@@ -114,6 +114,7 @@ export const messages = {
   "error.team.contextCompactUnsupported": "การเชื่อมต่อนี้ไม่รองรับการบีบอัดบริบท",
   "error.team.messageDeleteUnsupported": "การเชื่อมต่อนี้ไม่รองรับการลบข้อความ",
   "error.team.workspaceDirectoryUnsupported": "การเชื่อมต่อนี้ไม่รองรับการแสดงโฟลเดอร์",
+  "error.team.spreadsheetCellsUnsupported": "การเชื่อมต่อนี้ไม่รองรับการแก้ไขสเปรดชีต",
   "error.team.conversationFileSearchUnsupported": "การเชื่อมต่อนี้ไม่รองรับการค้นหาไฟล์",
   "error.team.threadMessageSearchUnsupported": "การเชื่อมต่อนี้ไม่รองรับการค้นหาเธรดย่อย",
   "error.team.sideQuestionUnsupported": "การเชื่อมต่อนี้ไม่รองรับคำถามข้างเคียง",

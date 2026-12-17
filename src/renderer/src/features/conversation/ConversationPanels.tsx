@@ -3,6 +3,7 @@ import { AGENT_MEMORY_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
 import { BROWSER_PROFILES_CAPABILITY } from "@openbot/contracts/team-protocol/browser-profiles-v1";
 import { ROUTINE_RUN_COMMAND_CAPABILITY } from "@openbot/contracts/team-protocol/routine-run-command-v1";
+import { SPREADSHEET_CELLS_CAPABILITY } from "@openbot/contracts/team-protocol/spreadsheet-cells-v1";
 import { WORKSPACE_DIRECTORY_CAPABILITY } from "@openbot/contracts/team-protocol/workspace-directory-v1";
 import { classifyFailure } from "@openbot/telemetry";
 import { PanelResizer } from "@openbot/ui/components/PanelResizer";
@@ -1137,21 +1138,26 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
           };
           const spreadsheetEditing = (): SpreadsheetCellEditing | undefined => {
             const { readSpreadsheetCell, editSpreadsheetCell } = conversationRuntime(props).agent;
-            if (props.runtime || props.server?.kind !== "local" || !readSpreadsheetCell || !editSpreadsheetCell)
-              return undefined;
+            if (!readSpreadsheetCell || !editSpreadsheetCell) return undefined;
+            const server = props.server;
+            const local = !props.runtime && server?.kind === "local";
+            if (!local && !serverSupportsCapability(server, SPREADSHEET_CELLS_CAPABILITY)) return undefined;
             const source = file().source;
             const target: SpreadsheetFileTarget | null =
               source.kind === "shared"
-                ? { kind: "shared", path: source.path }
+                ? serverCanAdminister(server)
+                  ? { kind: "shared", path: source.path }
+                  : null
                 : source.kind === "workspace"
                   ? { kind: "workspace", agentId: source.agentId, path: source.path }
                   : null;
             if (!target) return undefined;
+            const serverId = server?.id ?? LOCAL_SERVER_ID;
             return {
-              read: (cell) => readSpreadsheetCell({ file: target, ...cell }, LOCAL_SERVER_ID),
+              read: (cell) => readSpreadsheetCell({ file: target, ...cell }, serverId),
               save: async (cell, input) => {
-                await editSpreadsheetCell({ file: target, ...cell, input }, LOCAL_SERVER_ID);
-                refreshSidebarFilePreview();
+                await editSpreadsheetCell({ file: target, ...cell, input }, serverId);
+                refreshSidebarFilePreview({ afterEdit: true });
               },
             };
           };

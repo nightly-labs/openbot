@@ -116,6 +116,7 @@ export const messages = {
   "error.team.contextCompactUnsupported": "דחיסת ההקשר אינה נתמכת בחיבור הזה.",
   "error.team.messageDeleteUnsupported": "מחיקת הודעות אינה נתמכת בחיבור הזה.",
   "error.team.workspaceDirectoryUnsupported": "הצגת תיקיות אינה נתמכת בחיבור הזה.",
+  "error.team.spreadsheetCellsUnsupported": "עריכת גיליונות אלקטרוניים לא נתמכת בחיבור הזה.",
   "error.team.conversationFileSearchUnsupported": "חיפוש קבצים אינו נתמך בחיבור הזה.",
   "error.team.threadMessageSearchUnsupported": "חיפוש בשרשורים צדדיים אינו נתמך בחיבור הזה.",
   "error.team.sideQuestionUnsupported": "שאלות צד אינן נתמכות בחיבור הזה.",

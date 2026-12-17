@@ -450,6 +450,9 @@ export const messages = {
   "error.backend.sharedPathIsFolder": "Paylaşılan yol bir dosya değil, bir klasör.",
   "error.backend.pathIsFolder":
     "Bu bağlantı bir dosyayı değil, bir klasörü gösteriyor. Ajandan klasördeki bir dosyanın bağlantısını isteyin.",
+  "error.backend.spreadsheetTooLarge": "Bu çalışma kitabı burada düzenlemek için çok büyük. Başka bir uygulamada açın.",
+  "error.backend.spreadsheetSheetMissing": "Bu sayfa artık çalışma kitabında değil. Dosyayı yeniden açın.",
+  "error.backend.spreadsheetEditFailed": "OpenBot bu çalışma kitabını değiştiremedi.",
   "error.backend.sharedPathNotFile": "Paylaşılan yolun gösterdiği öğe bir dosya değil.",
   "error.backend.workspaceFileOutside": "Çalışma alanı dosyası, ajanın çalışma alanının içinde olmalı.",
   "error.backend.workspacePathNotFile": "Çalışma alanındaki yol bir dosyayı göstermiyor.",

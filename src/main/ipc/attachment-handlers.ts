@@ -16,6 +16,7 @@ import {
 import { ATTACHMENT_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type DownloadAttachmentsInput,
+  decodeSpreadsheetCellValue,
   decodeWorkspaceDirectory,
   type FileAction,
   type ImportAttachmentsInput,
@@ -33,6 +34,10 @@ import {
   TEAM_SVG_ATTACHMENTS_CAPABILITY,
   TEAM_ZIP_ATTACHMENTS_CAPABILITY,
 } from "@openbot/contracts/team-protocol/current";
+import {
+  SPREADSHEET_CELLS_CAPABILITY,
+  SPREADSHEET_CELLS_ROUTES,
+} from "@openbot/contracts/team-protocol/spreadsheet-cells-v1";
 import {
   WORKSPACE_DIRECTORY_CAPABILITY,
   WORKSPACE_DIRECTORY_ROUTES,
@@ -84,7 +89,6 @@ export interface AttachmentIpcDependencies {
     | "prepareImportedAttachments"
     | "discardDraftAttachment"
     | "resolveSharedFile"
-    | "resolveWorkspaceFile"
     | "resolveLocalWorkspaceFile"
     | "listLocalWorkspaceDirectory"
   >;
@@ -115,12 +119,13 @@ export function attachmentIpcHandlers({
     const resolved =
       file.kind === "shared"
         ? await runCauseEffect(service.resolveSharedFile(file.path))
-        : await runCauseEffect(service.resolveWorkspaceFile(file.agentId, file.path));
+        : await runCauseEffect(service.resolveLocalWorkspaceFile(file.agentId, file.path, { exactPath: true }));
     return resolved.path;
   }
 
-  function spreadsheetEditingUnsupported(): never {
-    throw new Error("Spreadsheet editing is not available on a joined server yet.");
+  function requireSpreadsheetCells(serverId: string): void {
+    if (!remoteServers.supportsCapability(serverId, SPREADSHEET_CELLS_CAPABILITY))
+      throw new Error(sourceText("error.team.spreadsheetCellsUnsupported"));
   }
 
   async function deliverLocalFile(
@@ -346,7 +351,15 @@ export function attachmentIpcHandlers({
       readSpreadsheetCell: scopedHandler(parseSpreadsheetCell, {
         local: async (parsed) =>
           readSpreadsheetCell(await spreadsheetFilePath(parsed.file), parsed.sheet, parsed.row, parsed.column),
-        remote: spreadsheetEditingUnsupported,
+        remote: (parsed, serverId) => {
+          requireSpreadsheetCells(serverId);
+          return runCauseEffect(
+            remoteServers.request(serverId, SPREADSHEET_CELLS_ROUTES.read, decodeSpreadsheetCellValue, {
+              method: "POST",
+              body: parsed,
+            }),
+          );
+        },
       }),
       editSpreadsheetCell: scopedHandler(parseEditSpreadsheetCell, {
         local: async (parsed) =>
@@ -357,7 +370,15 @@ export function attachmentIpcHandlers({
             parsed.column,
             parsed.input,
           ),
-        remote: spreadsheetEditingUnsupported,
+        remote: (parsed, serverId) => {
+          requireSpreadsheetCells(serverId);
+          return runCauseEffect(
+            remoteServers.request(serverId, SPREADSHEET_CELLS_ROUTES.edit, decodeVoid, {
+              method: "POST",
+              body: parsed,
+            }),
+          );
+        },
       }),
     },
   };

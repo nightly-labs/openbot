@@ -475,6 +475,9 @@ export const messages = {
   "error.backend.sharedPathIsFolder": "Het gedeelde pad is een map, geen bestand.",
   "error.backend.pathIsFolder":
     "Deze link verwijst naar een map, niet naar een bestand. Vraag de agent om een link naar een bestand in de map.",
+  "error.backend.spreadsheetTooLarge": "Deze werkmap is te groot om hier te bewerken. Open hem in een andere app.",
+  "error.backend.spreadsheetSheetMissing": "Dit blad staat niet meer in de werkmap. Open het bestand opnieuw.",
+  "error.backend.spreadsheetEditFailed": "OpenBot kon deze werkmap niet wijzigen.",
   "error.backend.sharedPathNotFile": "Het gedeelde pad is geen bestand.",
   "error.backend.workspaceFileOutside": "Een werkruimtebestand moet in de werkruimte van de agent staan.",
   "error.backend.workspacePathNotFile": "Het werkruimtepad is geen bestand.",

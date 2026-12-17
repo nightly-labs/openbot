@@ -116,6 +116,7 @@ export const messages = defineMessages("error.team", {
   "error.team.contextCompactUnsupported": "Compacting the context is not supported by this connection.",
   "error.team.messageDeleteUnsupported": "Deleting messages is not supported by this connection.",
   "error.team.workspaceDirectoryUnsupported": "Showing folders is not supported by this connection.",
+  "error.team.spreadsheetCellsUnsupported": "Editing spreadsheets is not supported by this connection.",
   "error.team.conversationFileSearchUnsupported": "Searching files is not supported by this connection.",
   "error.team.threadMessageSearchUnsupported": "Searching side threads is not supported by this connection.",
   "error.team.sideQuestionUnsupported": "Side questions are not supported by this connection.",

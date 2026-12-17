@@ -474,6 +474,10 @@ export const messages = {
   "error.backend.sharedPathIsFolder": "共有パスはファイルではなくフォルダーです。",
   "error.backend.pathIsFolder":
     "このリンクはファイルではなくフォルダーを指しています。フォルダー内のファイルへのリンクをエージェントに頼んでください。",
+  "error.backend.spreadsheetTooLarge":
+    "このブックは大きすぎるため、ここでは編集できません。別のアプリで開いてください。",
+  "error.backend.spreadsheetSheetMissing": "このシートはブックにありません。ファイルを開き直してください。",
+  "error.backend.spreadsheetEditFailed": "OpenBot はこのブックを変更できませんでした。",
   "error.backend.sharedPathNotFile": "共有パスがファイルではありません。",
   "error.backend.workspaceFileOutside":
     "ワークスペースのファイルはエージェントのワークスペース内にある必要があります。",

@@ -480,6 +480,9 @@ export const messages = {
   "error.backend.sharedPathIsFolder": "O caminho compartilhado é uma pasta, não um arquivo.",
   "error.backend.pathIsFolder":
     "Este link aponta para uma pasta, não para um arquivo. Peça ao agente um link para um arquivo da pasta.",
+  "error.backend.spreadsheetTooLarge": "Esta pasta de trabalho é grande demais para editar aqui. Abra-a em outro app.",
+  "error.backend.spreadsheetSheetMissing": "Esta planilha não está mais na pasta de trabalho. Abra o arquivo de novo.",
+  "error.backend.spreadsheetEditFailed": "O OpenBot não conseguiu alterar esta pasta de trabalho.",
   "error.backend.sharedPathNotFile": "O caminho compartilhado não aponta para um arquivo.",
   "error.backend.workspaceFileOutside":
     "O arquivo do espaço de trabalho precisa estar no espaço de trabalho do agente.",

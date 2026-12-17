@@ -3,8 +3,31 @@ import { readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 import { initWasm, openWorkbook, type WorkbookHandle } from "@betteroffice/xlsx";
 import type { SpreadsheetCellValue } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 
 const MAX_WORKBOOK_BYTES = 50 * 1024 * 1024;
+
+export type SpreadsheetEditRefusal = "too-large" | "sheet-missing" | "not-editable";
+
+export class SpreadsheetEditRefused extends Error {
+  constructor(readonly reason: SpreadsheetEditRefusal) {
+    super(
+      reason === "too-large"
+        ? sourceText("error.backend.spreadsheetTooLarge")
+        : reason === "sheet-missing"
+          ? sourceText("error.backend.spreadsheetSheetMissing")
+          : sourceText("error.backend.spreadsheetEditFailed"),
+    );
+  }
+}
+
+function engineStep<T>(run: () => T): T {
+  try {
+    return run();
+  } catch {
+    throw new SpreadsheetEditRefused("not-editable");
+  }
+}
 
 let engine: Promise<void> | null = null;
 const pendingWrites = new Map<string, Promise<unknown>>();
@@ -29,15 +52,18 @@ function serialized<T>(path: string, run: () => Promise<T>): Promise<T> {
 }
 
 async function withWorkbook<T>(path: string, sheet: string, use: (workbook: WorkbookHandle, index: number) => T) {
-  if (extname(path).toLowerCase() !== ".xlsx") throw new Error("Only .xlsx workbooks can be edited.");
+  if (extname(path).toLowerCase() !== ".xlsx") throw new SpreadsheetEditRefused("not-editable");
   const metadata = await stat(path);
-  if (metadata.size > MAX_WORKBOOK_BYTES) throw new Error("The workbook is too large to edit.");
-  await startEngine();
-  const workbook = openWorkbook(new Uint8Array(await readFile(path)));
+  if (metadata.size > MAX_WORKBOOK_BYTES) throw new SpreadsheetEditRefused("too-large");
+  await startEngine().catch(() => {
+    throw new SpreadsheetEditRefused("not-editable");
+  });
+  const bytes = new Uint8Array(await readFile(path));
+  const workbook = engineStep(() => openWorkbook(bytes));
   try {
     const index = workbook.sheetInfo().sheetNames.indexOf(sheet);
-    if (index < 0) throw new Error("The sheet is no longer in the workbook.");
-    return { result: use(workbook, index), mode: metadata.mode };
+    if (index < 0) throw new SpreadsheetEditRefused("sheet-missing");
+    return { result: engineStep(() => use(workbook, index)), mode: metadata.mode };
   } finally {
     workbook.dispose();
   }

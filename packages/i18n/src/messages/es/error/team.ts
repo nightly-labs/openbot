@@ -124,6 +124,7 @@ export const messages = {
   "error.team.contextCompactUnsupported": "Esta conexión no admite compactar el contexto.",
   "error.team.messageDeleteUnsupported": "Esta conexión no permite eliminar mensajes.",
   "error.team.workspaceDirectoryUnsupported": "Esta conexión no permite mostrar carpetas.",
+  "error.team.spreadsheetCellsUnsupported": "Esta conexión no admite editar hojas de cálculo.",
   "error.team.conversationFileSearchUnsupported": "Esta conexión no permite buscar archivos.",
   "error.team.threadMessageSearchUnsupported": "Esta conexión no permite buscar en los hilos laterales.",
   "error.team.sideQuestionUnsupported": "Esta conexión no permite preguntas aparte.",

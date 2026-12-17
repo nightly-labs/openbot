@@ -457,6 +457,10 @@ export const messages = {
   "error.backend.sharedPathIsFolder": "Ścieżka współdzielona jest folderem, nie plikiem.",
   "error.backend.pathIsFolder":
     "Ten link prowadzi do folderu, a nie do pliku. Poproś agenta o link do pliku w tym folderze.",
+  "error.backend.spreadsheetTooLarge":
+    "Ten skoroszyt jest za duży, aby edytować go tutaj. Otwórz go w innej aplikacji.",
+  "error.backend.spreadsheetSheetMissing": "Tego arkusza nie ma już w skoroszycie. Otwórz plik ponownie.",
+  "error.backend.spreadsheetEditFailed": "OpenBot nie mógł zmienić tego skoroszytu.",
   "error.backend.sharedPathNotFile": "Ścieżka współdzielona nie jest plikiem.",
   "error.backend.workspaceFileOutside": "Plik obszaru roboczego musi znajdować się w obszarze roboczym agenta.",
   "error.backend.workspacePathNotFile": "Ścieżka obszaru roboczego nie jest plikiem.",

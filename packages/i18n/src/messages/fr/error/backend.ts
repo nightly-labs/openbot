@@ -478,6 +478,10 @@ export const messages = {
   "error.backend.sharedPathIsFolder": "Le chemin partagé est un dossier, pas un fichier.",
   "error.backend.pathIsFolder":
     "Ce lien pointe vers un dossier, pas vers un fichier. Demandez à l’agent un lien vers un fichier du dossier.",
+  "error.backend.spreadsheetTooLarge":
+    "Ce classeur est trop volumineux pour être modifié ici. Ouvrez-le dans une autre app.",
+  "error.backend.spreadsheetSheetMissing": "Cette feuille n’est plus dans le classeur. Rouvrez le fichier.",
+  "error.backend.spreadsheetEditFailed": "OpenBot n’a pas pu modifier ce classeur.",
   "error.backend.sharedPathNotFile": "Le chemin partagé n’est pas un fichier.",
   "error.backend.workspaceFileOutside": "Le fichier doit se trouver dans l’espace de travail de l’agent.",
   "error.backend.workspacePathNotFile": "Le chemin de l’espace de travail n’est pas un fichier.",
