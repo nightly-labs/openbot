@@ -48,7 +48,11 @@ export async function recoverFromBlockedWindow({ translate, updater }: BlockedWi
     progress.abort();
     if (quit.chosen) return;
   }
-  await showWindowBlocked(translate);
+  await showDownloadRequired(translate, {
+    title: "startup.windowBlockedTitle",
+    body: translate("startup.windowBlockedBody"),
+    guideUrl: BLOCKED_WINDOW_GUIDE_URL,
+  });
   app.quit();
 }
 
@@ -71,7 +75,11 @@ export async function recoverFromNewerDatabase(options: NewerDatabaseRecoveryOpt
     );
     await showLatestDidNotStart(options.translate, loopVersion);
   } else {
-    await showUpdateRequired(options.translate);
+    await showDownloadRequired(options.translate, {
+      title: "startup.newerDataTitle",
+      body: options.translate("startup.newerDataBody", { version: app.getVersion() }),
+      guideUrl: GUIDE_URL,
+    });
   }
   app.quit();
 }
@@ -202,11 +210,17 @@ async function showUpdating(
   app.quit();
 }
 
-async function showUpdateRequired(translate: AppTranslate): Promise<void> {
+interface DownloadDialog {
+  title: AppTextKey;
+  body: string;
+  guideUrl: string;
+}
+
+async function showDownloadRequired(translate: AppTranslate, { title, body, guideUrl }: DownloadDialog): Promise<void> {
   const { response } = await dialog.showMessageBox({
     type: "warning",
-    message: translate("startup.newerDataTitle"),
-    detail: translate("startup.newerDataBody", { version: app.getVersion() }),
+    message: translate(title),
+    detail: body,
     buttons: [
       translate("startup.newerDataDownload"),
       translate("startup.newerDataGuide"),
@@ -216,7 +230,7 @@ async function showUpdateRequired(translate: AppTranslate): Promise<void> {
     cancelId: 2,
   });
   if (response === 0) await shell.openExternal(DOWNLOAD_URL);
-  if (response === 1) await shell.openExternal(GUIDE_URL);
+  if (response === 1) await shell.openExternal(guideUrl);
 }
 
 async function showLatestDidNotStart(translate: AppTranslate, loopVersion: string): Promise<void> {
@@ -234,21 +248,4 @@ async function showLatestDidNotStart(translate: AppTranslate, loopVersion: strin
   });
   if (response === 0) await shell.openExternal(RELEASES_URL);
   if (response === 1) await shell.openExternal(GUIDE_URL);
-}
-
-async function showWindowBlocked(translate: AppTranslate): Promise<void> {
-  const { response } = await dialog.showMessageBox({
-    type: "warning",
-    message: translate("startup.windowBlockedTitle"),
-    detail: translate("startup.windowBlockedBody"),
-    buttons: [
-      translate("startup.newerDataDownload"),
-      translate("startup.newerDataGuide"),
-      translate("startup.newerDataQuit"),
-    ],
-    defaultId: 0,
-    cancelId: 2,
-  });
-  if (response === 0) await shell.openExternal(DOWNLOAD_URL);
-  if (response === 1) await shell.openExternal(BLOCKED_WINDOW_GUIDE_URL);
 }
