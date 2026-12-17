@@ -98,7 +98,7 @@ export interface VoiceConversationDeps {
     voice: VoiceSend,
   ) => Promise<boolean>;
   serverOnline: () => boolean;
-  progressUpdate: (message: ConversationMessage) => boolean;
+  progressUpdate: (message: ConversationMessage, messages: readonly ConversationMessage[]) => boolean;
   keepsRecording: boolean;
   inChannel: boolean;
 }

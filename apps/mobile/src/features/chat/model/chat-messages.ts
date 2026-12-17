@@ -2,9 +2,11 @@ import type { AgentProviderId, AgentProviderRef } from "@openbot/contracts/agent
 import { chatVisualReply } from "@openbot/contracts/chat-visual";
 import {
   claudeAsideNotesWithLaterNote,
+  conversationSteerAnswerIds,
   isChatProgressItemId,
   isNarrationItemId,
   liftsVisualBlock,
+  NO_STEER_ANSWERS,
   narrationKey,
   showsNarration,
 } from "@openbot/contracts/conversation-narration";
@@ -327,10 +329,11 @@ function shownProgressUpdate(
   provider: AgentProviderRef | undefined,
   shown: Set<string>,
   asidesWithLaterNote: ReadonlySet<string>,
+  steerAnswers: ReadonlySet<string>,
 ): boolean {
   return (
     message.status !== "streaming" &&
-    isChatProgressItemId(message.id, provider, asidesWithLaterNote) &&
+    isChatProgressItemId(message.id, provider, asidesWithLaterNote, steerAnswers) &&
     showsNarration(message.text, shown)
   );
 }
@@ -346,9 +349,11 @@ function shownUpdate(
   provider: AgentProviderRef | undefined,
   shown: Set<string>,
   asidesWithLaterNote: ReadonlySet<string> = NO_ASIDE_NOTES,
+  steerAnswers: ReadonlySet<string> = NO_STEER_ANSWERS,
 ): boolean {
   return (
-    (progressUpdates !== undefined && shownProgressUpdate(message, provider, shown, asidesWithLaterNote)) ||
+    (progressUpdates !== undefined &&
+      shownProgressUpdate(message, provider, shown, asidesWithLaterNote, steerAnswers)) ||
     shownVisualUpdate(message, shown)
   );
 }
@@ -774,6 +779,9 @@ export function projectChatMessages(
   const asidesWithLaterNote = progressUpdates
     ? claudeAsideNotesWithLaterNote(sorted.map((message) => message.id))
     : NO_ASIDE_NOTES;
+  const steerAnswers = progressUpdates
+    ? conversationSteerAnswerIds(sorted, progressUpdates.provider(undefined))
+    : NO_STEER_ANSWERS;
   const replacedIds = replacedConversationPlans(
     sorted.map((message) => ({
       id: message.id,
@@ -918,6 +926,7 @@ export function projectChatMessages(
           progressUpdates?.provider(undefined),
           shownNotes(key),
           asidesWithLaterNote,
+          steerAnswers,
         );
       thinking.steps.push({
         id: message.id,

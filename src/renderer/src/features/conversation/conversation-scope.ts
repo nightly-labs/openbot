@@ -6,7 +6,7 @@ import {
   limitedQuoteText,
   serializeChatTagReference,
 } from "@openbot/contracts/chat-tag-references";
-import { isProgressBubbleItemId } from "@openbot/contracts/conversation-narration";
+import { conversationSteerAnswerIds, isProgressBubbleItemId } from "@openbot/contracts/conversation-narration";
 import { parseWebAppEmailUrl } from "@openbot/contracts/email-links";
 import {
   type AgentModelChoice,
@@ -3074,7 +3074,10 @@ export function createConversationViewScope(props: ConversationProps) {
       submit: (draft, target, submittedSnapshot, voice) =>
         actions.submitMessage(draft, target, submittedSnapshot, voice),
       serverOnline: () => props.server?.kind !== "remote" || props.server.state === "online",
-      progressUpdate: (message) => !channel && isProgressBubbleItemId(message.id, props.agent?.provider),
+      progressUpdate: (message, messages) =>
+        !channel &&
+        (isProgressBubbleItemId(message.id, props.agent?.provider) ||
+          conversationSteerAnswerIds(messages, props.agent?.provider).has(message.id)),
       keepsRecording: !channel,
       inChannel: Boolean(channel),
     });

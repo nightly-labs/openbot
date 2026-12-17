@@ -64,7 +64,7 @@ interface DictatedMessage {
   continuedTurnId: string | undefined;
   prepared: UpcomingReading | undefined;
   always: boolean;
-  progressUpdate: ((message: ConversationMessage) => boolean) | undefined;
+  progressUpdate: ((message: ConversationMessage, messages: readonly ConversationMessage[]) => boolean) | undefined;
   channel: boolean;
 }
 
@@ -151,7 +151,7 @@ export function noteDictatedMessage(
   transcript: string,
   options?: {
     always?: boolean;
-    progressUpdate?: (message: ConversationMessage) => boolean;
+    progressUpdate?: (message: ConversationMessage, messages: readonly ConversationMessage[]) => boolean;
     channel?: boolean;
   },
 ): void {
@@ -402,7 +402,7 @@ function prepareReplyAndReadUpdates(messages: readonly ConversationMessage[], ag
       update.itemType !== "commentary" ||
       update.status !== "completed" ||
       read.ids.has(update.id) ||
-      !progressUpdate(update)
+      !progressUpdate(update, messages)
     )
       continue;
     read.ids.add(update.id);
