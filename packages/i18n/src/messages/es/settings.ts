@@ -102,6 +102,9 @@ export const messages = {
   "settings.keepRunning.description": "Mantener las tareas activas al cerrar la ventana.",
   "settings.menuBar.title": "Mostrar OpenBot en la barra de menús",
   "settings.menuBar.description": "Pregunta sobre la pantalla o abre OpenBot desde la barra de menús.",
+  "settings.showInDock.title": "Mostrar OpenBot en el Dock",
+  "settings.showInDock.description":
+    "Si está desactivado, el icono del Dock solo aparece mientras haya una ventana de OpenBot abierta.",
   "settings.keepAwake.title": "Mantener el ordenador activo",
   "settings.keepAwake.description":
     "Las rutinas se ejecutan a tiempo mientras el ordenador está conectado a la corriente. La pantalla puede apagarse.",

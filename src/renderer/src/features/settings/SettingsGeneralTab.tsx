@@ -239,6 +239,16 @@ export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
                   description={i18n.t(backgroundRow().description)}
                 />
               </Show>
+              <Show when={props.value.showInDock !== null}>
+                <SwitchField
+                  data-settings-row="settings.showInDock.title"
+                  checked={props.value.showInDock === true}
+                  disabled={props.value.keepRunningInBackground !== true}
+                  onChange={(checked) => props.onUpdateSetting("showInDock", checked)}
+                  label={i18n.t("settings.showInDock.title")}
+                  description={i18n.t("settings.showInDock.description")}
+                />
+              </Show>
               <Show when={props.value.keepAwake !== null}>
                 <SwitchField
                   data-settings-row="settings.keepAwake.title"

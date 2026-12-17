@@ -97,6 +97,8 @@ export const messages = {
   "settings.keepRunning.description": "إبقاء المهام النشطة قيد التشغيل بعد إغلاق النافذة.",
   "settings.menuBar.title": "عرض OpenBot في شريط القوائم",
   "settings.menuBar.description": "اطرح سؤالًا عن الشاشة أو افتح OpenBot من شريط القوائم.",
+  "settings.showInDock.title": "عرض OpenBot في Dock",
+  "settings.showInDock.description": "عند إيقاف هذا الخيار، تظهر أيقونة Dock فقط أثناء فتح نافذة OpenBot.",
   "settings.keepAwake.title": "إبقاء هذا الحاسوب في وضع التشغيل",
   "settings.keepAwake.description":
     "تعمل المهام الدورية في موعدها ما دام الحاسوب متصلًا بالكهرباء. يمكن أن تنطفئ الشاشة مع ذلك.",

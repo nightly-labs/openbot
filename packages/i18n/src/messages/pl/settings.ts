@@ -100,6 +100,9 @@ export const messages = {
   "settings.keepRunning.description": "Aktywne zadania działają dalej po zamknięciu okna.",
   "settings.menuBar.title": "Pokazuj OpenBot na pasku menu",
   "settings.menuBar.description": "Z paska menu możesz zadać pytanie o zawartość ekranu lub otworzyć OpenBot.",
+  "settings.showInDock.title": "Pokazuj OpenBot w Docku",
+  "settings.showInDock.description":
+    "Gdy ta opcja jest wyłączona, ikona w Docku jest widoczna tylko wtedy, gdy okno OpenBot jest otwarte.",
   "settings.keepAwake.title": "Nie usypiaj komputera",
   "settings.keepAwake.description":
     "Rutyny działają o czasie, gdy komputer jest podłączony do zasilania. Ekran nadal może się wyłączyć.",

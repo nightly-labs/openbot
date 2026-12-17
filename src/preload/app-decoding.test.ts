@@ -131,6 +131,7 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
     {
       launchAtLogin: true,
       keepRunningInBackground: false,
+      showInDock: true,
       keepAwake: null,
       keepAwakeOnBattery: null,
       quitGuard: "always",
@@ -144,6 +145,7 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
     {
       launchAtLogin: true,
       keepRunningInBackground: false,
+      showInDock: true,
       keepAwake: null,
       keepAwakeOnBattery: null,
       quitGuard: null,
@@ -495,6 +497,7 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
     {
       launchAtLogin: true,
       keepRunningInBackground: false,
+      showInDock: true,
       keepAwake: null,
       keepAwakeOnBattery: null,
       quitGuard: "sometimes",
@@ -503,7 +506,27 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
   [
     "a missing quit guard",
     decodeAppBehaviorPreference,
-    { launchAtLogin: true, keepRunningInBackground: false, keepAwake: null, keepAwakeOnBattery: null },
+    {
+      launchAtLogin: true,
+      keepRunningInBackground: false,
+      showInDock: true,
+      keepAwake: null,
+      keepAwakeOnBattery: null,
+    },
+  ],
+  [
+    "a Dock choice that is not a switch",
+    decodeAppBehaviorPreference,
+    {
+      launchAtLogin: true,
+      keepRunningInBackground: true,
+      showInDock: "hidden",
+      keepAwake: null,
+      keepAwakeOnBattery: null,
+      quitGuard: null,
+      useGpu: null,
+      useGpuAtStart: null,
+    },
   ],
   [
     "a GPU choice that is not a switch",
@@ -511,6 +534,7 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
     {
       launchAtLogin: true,
       keepRunningInBackground: false,
+      showInDock: true,
       keepAwake: null,
       keepAwakeOnBattery: null,
       quitGuard: null,

@@ -98,6 +98,8 @@ export const messages = {
   "settings.keepRunning.description": "משימות פעילות ממשיכות לפעול גם אחרי סגירת החלון.",
   "settings.menuBar.title": "הצגת OpenBot בשורת התפריטים",
   "settings.menuBar.description": "אפשר לשאול על המסך או לפתוח את OpenBot משורת התפריטים.",
+  "settings.showInDock.title": "הצגת OpenBot ב-Dock",
+  "settings.showInDock.description": "כשהאפשרות כבויה, סמל ה-Dock מוצג רק כשחלון של OpenBot פתוח.",
   "settings.keepAwake.title": "השארת המחשב הזה ער",
   "settings.keepAwake.description": "שגרות רצות בזמן כשהמחשב מחובר לחשמל. התצוגה עדיין יכולה להיכבות.",
   "settings.keepAwakeOnBattery.title": "גם על סוללה",
