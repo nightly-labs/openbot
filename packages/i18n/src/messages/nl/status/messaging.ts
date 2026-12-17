@@ -11,6 +11,10 @@ export const messages = {
   "status.messaging.stalled":
     "De agent liet lange tijd geen voortgang zien, dus OpenBot heeft dit verzoek beëindigd. Stuur het bericht opnieuw.",
   "status.messaging.noAnswer": "OpenBot is klaar zonder geschreven antwoord.",
+  "status.messaging.answerNotPosted":
+    "De agent is klaar, maar OpenBot kon niet bevestigen dat het antwoord hier is geplaatst. Zie je het niet, stuur je bericht dan opnieuw.",
+  "status.messaging.answerNotConfirmed":
+    "OpenBot kon niet bevestigen dat dit antwoord is geplaatst, dus de persoon heeft het misschien niet gekregen.",
   "status.messaging.noAgent": "Er kan hier nog geen agent antwoorden. Voeg de Slack-orchestrator toe in OpenBot.",
   "status.messaging.delegated": "Een teamgenoot is ermee bezig. Het antwoord komt hier.",
   "status.messaging.delegatedBehindOtherWork":

@@ -11,6 +11,10 @@ export const messages = {
   "status.messaging.stalled":
     "エージェントが長い間進まなかったため、OpenBot はこのリクエストを終了しました。もう一度メッセージを送ってください。",
   "status.messaging.noAnswer": "OpenBot はテキストの回答を返さずに終了しました。",
+  "status.messaging.answerNotPosted":
+    "エージェントは終了しましたが、OpenBot は回答がここに投稿されたことを確認できませんでした。回答が表示されない場合は、もう一度メッセージを送ってください。",
+  "status.messaging.answerNotConfirmed":
+    "OpenBot はこの回答が投稿されたことを確認できませんでした。相手に届いていない可能性があります。",
   "status.messaging.noAgent":
     "ここで回答できるエージェントはまだいません。OpenBot で Slack Orchestrator を追加してください。",
   "status.messaging.delegated": "チームメイトが対応しています。回答はここに届きます。",

@@ -11,6 +11,10 @@ export const messages = {
   "status.messaging.stalled":
     "Agent przez długi czas nie robił postępów, więc OpenBot zakończył to żądanie. Wyślij wiadomość ponownie.",
   "status.messaging.noAnswer": "OpenBot zakończył pracę bez odpowiedzi tekstowej.",
+  "status.messaging.answerNotPosted":
+    "Agent skończył, ale OpenBot nie mógł potwierdzić, że odpowiedź została tu opublikowana. Jeśli jej nie widzisz, wyślij wiadomość ponownie.",
+  "status.messaging.answerNotConfirmed":
+    "OpenBot nie mógł potwierdzić, że ta odpowiedź została opublikowana, więc ta osoba mogła jej nie dostać.",
   "status.messaging.noAgent": "Żaden agent nie może tu jeszcze odpowiadać. Dodaj Slack Orchestrator w OpenBot.",
   "status.messaging.delegated": "Członek zespołu nad tym pracuje. Odpowiedź pojawi się tutaj.",
   "status.messaging.delegatedBehindOtherWork":

@@ -10,6 +10,9 @@ export const messages = {
   "status.messaging.failed": "OpenBot לא הצליח לסיים את הבקשה הזו. הפרטים נמצאים במארח OpenBot.",
   "status.messaging.stalled": "הסוכן לא הראה התקדמות זמן רב, ולכן OpenBot סיים את הבקשה הזו. שלח את ההודעה שוב.",
   "status.messaging.noAnswer": "OpenBot סיים בלי תשובה כתובה.",
+  "status.messaging.answerNotPosted":
+    "הסוכן סיים, אבל OpenBot לא הצליח לוודא שהתשובה פורסמה כאן. אם התשובה לא מופיעה, שלח את ההודעה שוב.",
+  "status.messaging.answerNotConfirmed": "OpenBot לא הצליח לוודא שהתשובה הזו פורסמה, ולכן ייתכן שהאדם לא קיבל אותה.",
   "status.messaging.noAgent": "עדיין אין סוכן שיכול לענות כאן. יש להוסיף את Slack Orchestrator ב-OpenBot.",
   "status.messaging.delegated": "חבר צוות עובד על זה. התשובה תגיע לכאן.",
   "status.messaging.delegatedBehindOtherWork":
