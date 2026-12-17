@@ -381,7 +381,7 @@ import { trackedMediaApproval } from "../conversation/credits-card-analytics";
 import { creditsHoldControls } from "../conversation/credits-hold-controls";
 import {
   type AgentLevelsSource,
-  createAgentMessageDeleteAccess,
+  createAgentConversationAccess,
   readerCanDeleteMessage,
 } from "../conversation/message-delete-access";
 import { createPromptSuggestionTracker } from "../conversation/prompt-suggestions";
@@ -996,7 +996,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     });
   }
   const usageCalls = createWebUsagePort(workspace, hostRequest, servers);
-  async function openNotified(hostId: string, agentId: string) {
+  async function openNotified(hostId: string, agentId: string, taskId?: string | null) {
     setMobilePane("conversation");
     if (hostId !== workspace.state.host?.hostId) {
       const host = workspace.state.hosts.find((item) => item.hostId === hostId);
@@ -1004,8 +1004,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       chatHistory.userOpens({ hostId, kind: "agent", id: agentId });
       await workspace.connect(host);
     }
-    if (workspace.state.host?.hostId === hostId && workspace.state.agents.some((agent) => agent.id === agentId))
+    if (workspace.state.host?.hostId === hostId && workspace.state.agents.some((agent) => agent.id === agentId)) {
+      if (taskId !== undefined) agentThreads()?.tabs.open(agentId, taskId ?? MAIN_THREAD_ID);
       await select(agentId);
+    }
   }
   async function openNotifiedChannel(hostId: string, channelId: string) {
     setMobilePane("conversation");
@@ -1033,7 +1035,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     notifications,
     t,
     format: text.format,
-    onOpen: (hostId, agentId) => void openNotified(hostId, agentId),
+    onOpen: (hostId, agentId, taskId) => void openNotified(hostId, agentId, taskId),
     onOpenFollowUps: (hostId) => followUps.openAlert(hostId),
     onOpenChannel: (hostId, channelId) => void openNotifiedChannel(hostId, channelId),
     channelForThread: (hostId, threadId) =>
@@ -1382,12 +1384,13 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
           agentId,
           memory,
         }),
-      getAgentFastMode: async (agentId, serverId) =>
-        workspace.state.capabilities.includes(AGENT_SPEED_CAPABILITY)
-          ? agentFastModeSettings(
+      getAgentFastMode: workspace.state.capabilities.includes(AGENT_SPEED_CAPABILITY)
+        ? async (agentId, serverId) =>
+            agentFastModeSettings(
               await hostRequest(serverId)("POST", AGENT_SPEED_ROUTES.settings, decodeAgentSpeedSettings, { agentId }),
             )
-          : hostRequest(serverId)("POST", AGENT_FAST_MODE_ROUTES.settings, decodeAgentFastModeSettings, { agentId }),
+        : (agentId, serverId) =>
+            hostRequest(serverId)("POST", AGENT_FAST_MODE_ROUTES.settings, decodeAgentFastModeSettings, { agentId }),
       updateAgentFastMode: async ({ agentId, fastMode, ultrafast }, serverId) => {
         if (workspace.state.capabilities.includes(AGENT_SPEED_CAPABILITY))
           return agentFastModeSettings(
@@ -2365,13 +2368,16 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       }),
   };
   const messageDeleteSupported = () => workspace.state.capabilities.includes(MESSAGE_DELETE_CAPABILITY);
-  const deletesAnyAgentMessage = createAgentMessageDeleteAccess({
+  const { deletesAnyAgentMessage, canChat: canChatWithAgent } = createAgentConversationAccess({
     deletesAny: () => canAdministerServer(workspace.state.host?.role),
     levelsServerId: () => {
       const hostId = server()?.id;
       if (!hostId || workspace.state.status !== "online" || canAdministerServer(workspace.state.host?.role))
         return null;
-      return messageDeleteSupported() && workspace.state.capabilities.includes(AGENT_ACCESS_CAPABILITY) ? hostId : null;
+      return (messageDeleteSupported() || workspace.state.capabilities.includes("routine-cards-v1")) &&
+        workspace.state.capabilities.includes(AGENT_ACCESS_CAPABILITY)
+        ? hostId
+        : null;
     },
     ...hostAgentLevels,
   });
@@ -3260,6 +3266,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     const current = agentThreads();
     if (!agent || !current?.tasks.available()) return undefined;
     return conversationThreads({
+      canChat: canChatWithAgent(agent.id),
       agent: { id: agent.id, updatedAt: agent.updatedAt ?? agent.time },
       tasks: current.tasks,
       tabs: current.tabs,

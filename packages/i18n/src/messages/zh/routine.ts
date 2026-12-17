@@ -119,6 +119,12 @@ export const messages = {
   "routine.history.ranLate": "晚于计划，{time} 才运行",
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "无法加载 Webhook 请求。",
+  "routine.card.running": { other: "正在运行 {count} 个自动化任务" },
+  "routine.card.ran": { other: "已运行 {count} 个自动化任务" },
+  "routine.card.settings": "自动化任务设置",
+  "routine.card.stopped": { other: "已停止 {count} 个" },
+  "routine.card.progressLabel": "已结束的自动化任务",
+  "routine.card.actions": "{name} 的其他操作",
   "routine.runStatus.queued": "排队等待",
   "routine.runStatus.running": "正在运行",
   "routine.runStatus.needsAttention": "需要处理",
@@ -362,6 +368,7 @@ export const messages = {
   "routine.settings.missedPolicy.runOnce": "OpenBot 打开时运行一次",
 
   "routine.settings.runInThread": "在单独的话题中运行",
+  "routine.settings.keepReportsInThread": "将报告保留在自动化任务的话题中",
   "routine.settings.runInSaveFailed": "自动化任务已保存，但单独话题设置未保存，请重试。",
   "routine.settings.checkScript.label": "检查脚本",
   "routine.settings.checkScript.help":

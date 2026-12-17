@@ -1,10 +1,20 @@
-import type { AgentProviderStatus, AgentStatus } from "@openbot/contracts/ipc";
+import { type AgentProviderStatus, type AgentStatus, isArchivedAgentTasksCursor } from "@openbot/contracts/ipc";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
+import {
+  AGENT_ARCHIVED_THREADS_CAPABILITY,
+  AGENT_ARCHIVED_THREADS_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-archived-threads-v1";
 import { AGENT_TASKS_CAPABILITY, AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
+import {
+  AGENT_THREAD_PAGES_CAPABILITY,
+  AGENT_THREAD_PAGES_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-thread-pages-v1";
 import { AGENT_THREADS_CAPABILITY, AGENT_THREADS_ROUTES } from "@openbot/contracts/team-protocol/agent-threads-v1";
+import { MESSAGE_PINS_CAPABILITY, MESSAGE_PINS_ROUTES } from "@openbot/contracts/team-protocol/message-pins-v1";
 import { PROVIDERS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/providers-v1";
 import { PROVIDERS_RUNTIMES_V2_ROUTES } from "@openbot/contracts/team-protocol/providers-v2";
 import { PROVIDERS_SIGN_IN_V3_ROUTES } from "@openbot/contracts/team-protocol/providers-v3";
+import { ROUTINE_CARDS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-cards-v1";
 import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
 import { Toaster } from "@openbot/ui";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
@@ -12,13 +22,17 @@ import { saveRemoteWorkspaceFrame } from "../src/features/servers/remote-workspa
 import { WebWorkspace } from "../src/features/web-client/WebWorkspace";
 import type { WebRuntimeFactory } from "../src/features/web-client/web-client-context";
 import { WebHostOtherTabError } from "../src/features/web-client/web-host-lock";
-import { WebHostIncompatibleError } from "../src/features/web-client/web-runtime";
+import {
+  WebHostIncompatibleError,
+  type WebRuntimeEvents,
+  type WebWorkspaceRuntime,
+} from "../src/features/web-client/web-runtime";
 import { createBenchWebRuntime } from "../src/preview/bench-web-runtime";
 import { mockAccountCatalogFetch } from "../src/preview/mock-account-catalog";
 import { MOCK_HOSTED_SERVER_CATALOG } from "../src/preview/mock-hosted-servers";
 import { createMockOpenBot } from "../src/preview/mock-openbot";
 import { createMockWebRuntime, mockWebRuntimeFor } from "../src/preview/mock-web-runtime";
-import { AGENT_ID, TABS_KEY, THREAD_OPTIONS } from "./agent-threads-fixtures";
+import { AGENT_ID, routineThreadOptions, TABS_KEY, THREAD_OPTIONS } from "./agent-threads-fixtures";
 import "../src/features/web-client/web-client.css";
 
 const accountFetch = mockAccountCatalogFetch();
@@ -240,13 +254,12 @@ export const NewServer: Story = {
   args: { createRuntime: newServerRuntime },
 };
 
-const threadsRuntime: WebRuntimeFactory = (_accountId, events) => {
-  const mock = createMockOpenBot(THREAD_OPTIONS);
+function threadsRuntime(events: WebRuntimeEvents, options = THREAD_OPTIONS): WebWorkspaceRuntime {
+  const mock = createMockOpenBot(options);
   const base = mockWebRuntimeFor(mock, events);
   const agent = mock.api.agent;
   const answers: Record<string, (body: Record<string, string>) => Promise<unknown>> = {
     [AGENT_TASKS_ROUTES.list]: (body) => agent.listTasks(body.agentId ?? ""),
-    [AGENT_TASKS_ROUTES.read]: (body) => agent.readTask({ agentId: body.agentId ?? "", taskId: body.taskId ?? "" }),
     [AGENT_TASKS_ROUTES.start]: (body) =>
       agent.startTask({
         agentId: body.agentId ?? "",
@@ -269,22 +282,81 @@ const threadsRuntime: WebRuntimeFactory = (_accountId, events) => {
       agent.deleteTask({ agentId: body.agentId ?? "", taskId: body.taskId ?? "" }),
   };
   const request: TeamApiRequest = async (_method, path, decode, body) => {
-    const answer = answers[path];
-    if (!answer) throw new Error(`No preview answer for ${path}.`);
     const fields: Record<string, string> = {};
     if (body && typeof body === "object")
       for (const [key, value] of Object.entries(body)) if (typeof value === "string") fields[key] = value;
+    const url = new URL(path, "https://preview.invalid");
+    const limit =
+      body && typeof body === "object" && "limit" in body && typeof body.limit === "number" ? body.limit : 50;
+    if (url.pathname === AGENT_THREAD_PAGES_ROUTES.readOlder)
+      return decode(
+        await agent.readTaskPage({
+          agentId: fields.agentId ?? "",
+          taskId: fields.taskId ?? "",
+          beforeMessageId: fields.beforeMessageId ?? "",
+          limit,
+        }),
+      );
+    if (url.pathname === MESSAGE_PINS_ROUTES.readThread)
+      return decode(
+        await agent.readTaskAround({
+          agentId: fields.agentId ?? "",
+          taskId: fields.taskId ?? "",
+          messageId: fields.messageId ?? "",
+          limit,
+        }),
+      );
+    if (url.pathname === MESSAGE_PINS_ROUTES.list) return decode({ agentId: fields.agentId, pins: [] });
+    if (url.pathname === AGENT_ARCHIVED_THREADS_ROUTES.list) {
+      const before = body && typeof body === "object" && "before" in body ? body.before : null;
+      return decode(
+        await agent.listArchivedTasks({
+          agentId: fields.agentId ?? "",
+          before: isArchivedAgentTasksCursor(before) ? before : null,
+        }),
+      );
+    }
+    if (url.pathname === AGENT_TASKS_ROUTES.read)
+      return decode(
+        await agent.readTask({
+          agentId: fields.agentId ?? "",
+          taskId: fields.taskId ?? "",
+          ...(url.searchParams.get("chat") === "1" ? { openingChat: true } : {}),
+        }),
+      );
+    const answer = answers[path];
+    if (!answer) throw new Error(`No preview answer for ${path}.`);
     return decode((await answer(fields)) ?? {});
   };
   return {
     ...base,
-    connect: async (host) => [...(await base.connect(host)), AGENT_TASKS_CAPABILITY, AGENT_THREADS_CAPABILITY],
+    connect: async (host) => [
+      ...(await base.connect(host)),
+      AGENT_TASKS_CAPABILITY,
+      AGENT_ARCHIVED_THREADS_CAPABILITY,
+      AGENT_THREAD_PAGES_CAPABILITY,
+      AGENT_THREADS_CAPABILITY,
+      MESSAGE_PINS_CAPABILITY,
+      ROUTINE_CARDS_CAPABILITY,
+    ],
     admin: { request, download: request, team: mock.api.host },
   };
-};
+}
+
+const regularThreads: WebRuntimeFactory = (_id, events) => threadsRuntime(events);
+const routineThreads: WebRuntimeFactory = (_id, events) => threadsRuntime(events, routineThreadOptions());
+const readOnlyRoutineThreads =
+  (mode: "archive" | "many" | "history"): WebRuntimeFactory =>
+  (_id, events) => {
+    const runtime = threadsRuntime(events, routineThreadOptions(mode));
+    return {
+      ...runtime,
+      listHosts: async () => (await runtime.listHosts()).map((host) => ({ ...host, role: "member" as const })),
+    };
+  };
 
 export const Threads: Story = {
-  args: { createRuntime: threadsRuntime },
+  args: { createRuntime: regularThreads },
   render: (args) => {
     localStorage.setItem(
       TABS_KEY,
@@ -297,6 +369,22 @@ export const Threads: Story = {
       </div>
     );
   },
+};
+
+export const RoutineThreads: Story = {
+  args: { createRuntime: routineThreads },
+};
+
+export const ReadOnlyRoutineThreads: Story = {
+  args: { createRuntime: readOnlyRoutineThreads("archive") },
+};
+
+export const ManyRoutineThreads: Story = {
+  args: { createRuntime: readOnlyRoutineThreads("many") },
+};
+
+export const RoutineHistory: Story = {
+  args: { createRuntime: readOnlyRoutineThreads("history") },
 };
 
 const checkoutFetch: typeof fetch = async (input) => {

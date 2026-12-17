@@ -274,6 +274,7 @@ import { REMOTE_CHAT_CONTENT_CAPABILITY } from "./remote-chat-content-v1";
 import { teamRoutePathname } from "./route-pathname";
 import { ROUTINE_CALENDAR_CAPABILITY } from "./routine-calendar-v1";
 import { ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY } from "./routine-calendar-workflows-v1";
+import { ROUTINE_CARDS_CAPABILITY } from "./routine-cards-v1";
 import { ROUTINE_CHECK_SCRIPTS_CAPABILITY } from "./routine-check-scripts-v1";
 import { ROUTINE_FLOW_STOP_CAPABILITY } from "./routine-flow-stop-v1";
 import { ROUTINE_FLOWS_CAPABILITY } from "./routine-flows-v1";
@@ -596,6 +597,7 @@ export {
   QUIET_TURN_CAPABILITY,
   ROUTINE_CALENDAR_CAPABILITY,
   ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY,
+  ROUTINE_CARDS_CAPABILITY,
   ROUTINE_CHECK_SCRIPTS_CAPABILITY,
   ROUTINE_FLOW_STOP_CAPABILITY,
   ROUTINE_FLOWS_CAPABILITY,
@@ -1144,6 +1146,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [FOLLOW_UPS_CAPABILITY, V10],
   [GITHUB_ACCOUNTS_CAPABILITY, V10],
   [SIGN_IN_RELAY_RETURN_CAPABILITY, V10],
+  [ROUTINE_CARDS_CAPABILITY, V10],
   [CHANNEL_PARALLEL_LIMIT_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 

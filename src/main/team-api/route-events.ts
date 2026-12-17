@@ -1,5 +1,6 @@
 import { isReleasedRoutineSchedule } from "@openbot/contracts/ipc";
 import { EVENTS_CAPABILITY, EVENTS_ROUTES } from "@openbot/contracts/team-protocol/events-v1";
+import { ROUTINE_CARDS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-cards-v1";
 import {
   ROUTINE_RECOVERY_CAPABILITY,
   ROUTINE_RECOVERY_ROUTES,
@@ -103,7 +104,11 @@ export async function routeEvents(
         );
         if (hidden) throw new HttpError(404, sourceText("error.backend.routineGone"));
       }
-      return json(200, await runEventsEffect(events.saveRoutine(routine)));
+      const legacyChat =
+        routine.owner.kind === "agent" &&
+        !capabilities.has(ROUTINE_CARDS_CAPABILITY) &&
+        (routine.runIn === "chat" || (routine.id === undefined && !routine.runIn));
+      return json(200, await runEventsEffect(events.saveRoutine(routine, { legacyChat })));
     }
     case ROUTINE_RECOVERY_ROUTES.listRuns:
       return json(200, await runEventsEffect(events.listRoutineRuns(input(parseListEventRoutineRuns))));

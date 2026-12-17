@@ -1,5 +1,6 @@
 import { CHANNEL_CHATS_CAPABILITY, canAdministerServer, isReleasedRoutineSchedule } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
+import { ROUTINE_CARDS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-cards-v1";
 import { ROUTINES_ONCE_CAPABILITY, ROUTINES_ONCE_ROUTES } from "@openbot/contracts/team-protocol/routines-once-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { RoutineInputError } from "@openbot/team-client/routine-schedule";
@@ -20,6 +21,7 @@ export type RoutinesOnceAgents = Pick<
   TeamApiAgents,
   | "listAgents"
   | "listRoutines"
+  | "mainChatRoutineIds"
   | "createRoutine"
   | "updateRoutine"
   | "listChannelRoutines"
@@ -48,17 +50,26 @@ export async function routeRoutinesOnce(
       if (hiddenAgentIds.has(agentId) || context.agentLevel(agentId) === "none")
         throw new HttpError(404, sourceText("error.team.agentNotFound"));
       requireListedAgent(agents, agentId);
-      if (path === ROUTINES_ONCE_ROUTES.list)
-        return json(200, { routines: agents.listRoutines(agentId).filter((routine) => !isReleased(routine)) });
+      const cards = capabilities.has(ROUTINE_CARDS_CAPABILITY);
+      if (path === ROUTINES_ONCE_ROUTES.list) {
+        const routines = agents.listRoutines(agentId).filter((routine) => !isReleased(routine));
+        if (cards) return json(200, { routines });
+        const mainChat = agents.mainChatRoutineIds(agentId);
+        return json(200, {
+          routines: routines.map((routine) => ({ ...routine, runIn: mainChat.has(routine.id) ? "chat" : "thread" })),
+        });
+      }
       requireAgentLevel(context, agentId, "manage");
       if (path === ROUTINES_ONCE_ROUTES.create) {
         const input = parseCreateRoutine({ ...fieldsOf(body), agentId });
         requireOnce(input.schedule);
-        return json(201, { routine: agents.createRoutine(input) });
+        return json(201, { routine: agents.createRoutine(input, cards ? undefined : { legacyChat: true }) });
       }
-      return json(200, {
-        routine: agents.updateRoutine(parseUpdateRoutine({ ...fieldsOf(body), agentId, routineId: owner.routineId })),
-      });
+      const input = parseUpdateRoutine({ ...fieldsOf(body), agentId, routineId: owner.routineId });
+      const routine = agents.updateRoutine(input, !cards && input.runIn === "chat" ? { legacyChat: true } : undefined);
+      if (cards || input.runIn !== undefined) return json(200, { routine });
+      const runIn = agents.mainChatRoutineIds(agentId).has(routine.id) ? "chat" : "thread";
+      return json(200, { routine: { ...routine, runIn } });
     }
     if (!channels || !capabilities.has(CHANNEL_CHATS_CAPABILITY))
       throw new HttpError(400, sourceText("error.team.channelsUnsupported"));

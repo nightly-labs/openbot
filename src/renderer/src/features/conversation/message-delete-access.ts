@@ -57,10 +57,17 @@ export function createAgentLevels(source: AgentLevelsSource) {
   };
 }
 
-export function createAgentMessageDeleteAccess(source: AgentMessageDeleteAccessSource) {
+export function createAgentConversationAccess(source: AgentMessageDeleteAccessSource) {
   const level = createAgentLevels(source);
-  return (agentId: string | undefined): boolean =>
-    source.deletesAny() || (agentId !== undefined && level(agentId) === "manage");
+  return {
+    deletesAnyAgentMessage: (agentId: string | undefined): boolean =>
+      source.deletesAny() || (agentId !== undefined && level(agentId) === "manage"),
+    canChat: (agentId: string): boolean => {
+      if (source.deletesAny()) return true;
+      const access = level(agentId);
+      return access === "chat" || access === "manage";
+    },
+  };
 }
 
 export const desktopAgentLevels: Pick<AgentLevelsSource, "readLevels" | "onLevelsChanged"> = {
@@ -83,7 +90,8 @@ export function desktopAgentMessageDeleteAccess(
       const current = server();
       return current?.kind === "remote" &&
         !serverRoleCanAdminister(current) &&
-        serverSupportsCapability(current, MESSAGE_DELETE_CAPABILITY) &&
+        (serverSupportsCapability(current, MESSAGE_DELETE_CAPABILITY) ||
+          serverSupportsCapability(current, "routine-cards-v1")) &&
         serverSupportsCapability(current, AGENT_ACCESS_CAPABILITY)
         ? current.id
         : null;

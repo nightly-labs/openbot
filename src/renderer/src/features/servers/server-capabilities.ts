@@ -151,6 +151,7 @@ export function serverSupportsCapability(
       capability === "context-reset-v1" ||
       capability === "routine-recovery-v1" ||
       capability === "routine-run-place-v1" ||
+      capability === "routine-cards-v1" ||
       capability === "routine-check-scripts-v1" ||
       capability === "webhook-tests-v1" ||
       capability === "webhook-sender-secret-v1" ||
