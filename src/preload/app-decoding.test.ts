@@ -44,6 +44,7 @@ import {
   decodePendingMarketplaceListing,
   decodeProviderDetectionSettings,
   decodeSentMessageStats,
+  decodeTelemetryPreference,
   decodeUpdatePreference,
   decodeUpdateStatus,
   decodeVoiceServerProbe,
@@ -222,6 +223,17 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
       dynamicIslandUnavailable: true,
     } satisfies AppInfo,
   ],
+  [
+    "app info with all telemetry off",
+    decodeAppInfo,
+    {
+      name: "OpenBot",
+      version: "1.0.0",
+      platform: "darwin",
+      variant: "production",
+      telemetryOff: true,
+    } satisfies AppInfo,
+  ],
   ["sent message stats", decodeSentMessageStats, { firstSentAt: "2026-11-01T09:30:00.000Z", sentCount: 12 }],
   ["sent message stats before the first message", decodeSentMessageStats, { firstSentAt: null, sentCount: 0 }],
   [
@@ -230,6 +242,7 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
     { completed: true, preferredProvider: "codex", preferredModel: null } satisfies AppSetupState,
   ],
   ["analytics preference", decodeAnalyticsPreference, { enabled: false }],
+  ["telemetry preference", decodeTelemetryPreference, { off: true }],
   [
     "approval automation",
     decodeApprovalAutomationPreference,
@@ -549,6 +562,13 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
     { completed: true, preferredProvider: "other", preferredModel: null },
   ],
   ["analytics preference without a switch", decodeAnalyticsPreference, {}],
+  ["telemetry preference without a switch", decodeTelemetryPreference, {}],
+  ["telemetry preference with a string switch", decodeTelemetryPreference, { off: "true" }],
+  [
+    "app info with a telemetry switch that is not true",
+    decodeAppInfo,
+    { name: "OpenBot", version: "1", platform: "darwin", variant: "production", telemetryOff: false },
+  ],
   ["approval automation without overrides", decodeApprovalAutomationPreference, { defaultAutoApprove: true }],
   ["language preference with an unknown tag", decodeAppLanguagePreference, { language: "xx" }],
   ["appearance preference with no transparent window", decodeAppAppearancePreference, { appearance: "dark" }],

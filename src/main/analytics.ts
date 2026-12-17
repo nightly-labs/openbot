@@ -541,7 +541,7 @@ export class HostAnalytics {
   readonly #client: HostOpenPanelClient | null;
   #identifiedOwner: AnalyticsIdentity | null = null;
   #trackingEnabled: boolean;
-  readonly #install: AnalyticsSubject | null;
+  #install: AnalyticsSubject | null;
   #bufferOwnerlessEvents = true;
   #pending: HostPendingEvent[] = [];
   readonly #activeTurns = new Map<string, ActiveTurn>();
@@ -990,17 +990,29 @@ export class HostAnalytics {
     this.#trackingEnabled = enabled;
     this.#configureReports();
     if (!enabled) {
-      this.#hostedSiteOwners.clear();
-      this.#activeTurns.clear();
-      this.#siteDomains.clear();
-      this.#routineRunOwners.clear();
-      this.#workflowRunReports.clear();
-      this.clear();
-      this.#operationQueue.operations = [];
-      this.#enqueue("clear", () => this.#client?.clear());
+      this.#dropTracked();
       return;
     }
     this.flushPending();
+  }
+
+  setInstallId(installId: string | null): void {
+    if (this.#install?.id === (installId ?? undefined)) return;
+    this.#install = installId ? { id: installId, email: null } : null;
+    if (installId || this.#trackingEnabled) return;
+    this.#uncleanExit = null;
+    this.#dropTracked();
+  }
+
+  #dropTracked(): void {
+    this.#hostedSiteOwners.clear();
+    this.#activeTurns.clear();
+    this.#siteDomains.clear();
+    this.#routineRunOwners.clear();
+    this.#workflowRunReports.clear();
+    this.clear();
+    this.#operationQueue.operations = [];
+    this.#enqueue("clear", () => this.#client?.clear());
   }
 
   #handleHostedSiteConversation(messages: readonly ConversationMessage[]): void {

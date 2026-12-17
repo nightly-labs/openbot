@@ -399,6 +399,13 @@ export const messages = {
     "켜짐: 사용 및 안정성 메타데이터를 계정 ID 및 이메일과 함께 OpenBot의 자체 호스팅 분석 서비스로 보내요. 나와 에이전트가 방문한 웹사이트, 도구 사용 현황, 하루 단위 설정 요약도 함께 보내요. 꺼짐: 턴 수와 토큰 수 같은 기본 사용 현황만 임의의 설치 ID와 함께 보내요. 채팅, 파일, 프롬프트는 절대 보내지 않아요.",
   "settings.analytics.webDescription":
     "켜짐: 사용 및 안정성 메타데이터를 계정 ID 및 이메일과 함께 OpenBot의 자체 호스팅 분석 서비스로 보내요. 꺼짐: 같은 메타데이터를 임의의 설치 ID만 함께 보내요. 채팅, 파일, 프롬프트는 절대 보내지 않아요. 이 설정은 이 브라우저에 적용돼요.",
+  "settings.telemetryOff.title": "모든 원격 분석 끄기",
+  "settings.telemetryOff.description":
+    "이 앱과 이 컴퓨터의 서버에서 사용 데이터와 오류 보고서를 보내지 않습니다. OpenBot이 임의 설치 ID를 삭제합니다.",
+  "settings.telemetryOff.confirmTitle": "모든 원격 분석을 끌까요?",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot이 이 앱과 이 컴퓨터의 서버에서 사용 데이터와 오류 보고서를 더 이상 보내지 않습니다. 문제가 생겨도 저희가 볼 수 없어 수정이 늦어집니다.",
+  "settings.telemetryOff.confirm": "끄기",
   "settings.tab.general.title": "일반",
   "settings.tab.general.description": "채팅 동작과 OpenBot이 공유하는 내용을 설정해요.",
   "settings.tab.agents.title": "에이전트",

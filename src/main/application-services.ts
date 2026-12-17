@@ -581,6 +581,13 @@ import { LEGACY_TEAM_STORE_FILE, TEAM_STORE_FILE, TeamStore } from "./team-store
 import { TeamWebRtcBridge } from "./team-webrtc-bridge";
 import { TeamWebRtcClientTransport } from "./team-webrtc-client-transport";
 import type { TeardownRegistry } from "./teardown-registry";
+import {
+  readTelemetryPreference,
+  removeFileIfPresent,
+  TELEMETRY_PREFERENCE_FILE,
+  type TelemetryState,
+  TelemetrySwitch,
+} from "./telemetry-preference";
 import { THEME_PALETTE_DIRECTORY } from "./theme-palette-files";
 import { TraceFile } from "./trace-file";
 import {
@@ -886,7 +893,7 @@ export interface ApplicationServices {
   requiredUpdate: RequiredUpdate | null;
   setupFile: string;
   analyticsPreferences: AnalyticsPreferenceService;
-  analyticsInstallId: string | null;
+  telemetry: TelemetrySwitch;
   updatePreferenceFile: string;
   approvalAutomation: ApprovalAutomation;
   agentAdminSettings: AgentAdminSettingsService;
@@ -2133,6 +2140,10 @@ export async function createApplicationServices({
   const analyticsPreference = await Effect.runPromise(
     readAnalyticsPreference(analyticsPreferenceFile, setupState.completed),
   );
+  const telemetryPreference = await Effect.runPromise(
+    readTelemetryPreference(join(app.getPath("userData"), TELEMETRY_PREFERENCE_FILE)),
+  );
+  const analyticsOnAtStart = analyticsPreference.enabled && !telemetryPreference.off;
   teardown.push(TEARDOWN_ORDER.themePalettes, "the theme palette watch", palettesWatch);
   if (!rolesLoaded)
     logger.warn("The roles file did not load. Members get no access to agents until an admin saves the roles.");
@@ -4259,7 +4270,7 @@ export async function createApplicationServices({
       : null;
   };
   const accountActivity = new HostAccountActivity({
-    analyticsOn: analyticsPreference.enabled,
+    analyticsOn: analyticsOnAtStart,
     resolveOwner: resolveHostOwner,
     memberAccountId: (memberId) => teamStore.getMemberAccountId(memberId),
     send: (accounts) =>
@@ -4272,7 +4283,7 @@ export async function createApplicationServices({
   const serverUsage = runsAsServer
     ? new ServerUsageReporter({
         path: join(app.getPath("userData"), "server-usage.json"),
-        analyticsOn: analyticsPreference.enabled,
+        analyticsOn: analyticsOnAtStart,
         canSend: () => resolveHostOwner() !== null && Boolean(teamStore.getIdentity()?.serverId),
         send: (report) =>
           centralAuth.requestAuthorized(
@@ -4819,11 +4830,10 @@ export async function createApplicationServices({
   }
   performance.mark("openbot:services.remote-desktop");
   const analyticsEnabled = (app.isPackaged && appVariant === "production") || analyticsCaptureUrl !== null;
-  const analyticsInstallId = analyticsEnabled
-    ? await Effect.runPromise(
-        readAnalyticsInstallId(join(app.getPath("userData"), ANALYTICS_INSTALL_ID_FILE), Date.now()),
-      )
-    : null;
+  const analyticsInstallIdFile = join(app.getPath("userData"), ANALYTICS_INSTALL_ID_FILE);
+  const readInstallId = () =>
+    analyticsEnabled ? readAnalyticsInstallId(analyticsInstallIdFile, Date.now()) : Effect.succeed(null);
+  const analyticsInstallId = telemetryPreference.off ? null : await Effect.runPromise(readInstallId());
   const failureReports = analyticsEnabled
     ? new ReportQueue(
         fileReportStorage(join(app.getPath("userData"), "openbot-error-reports-v1.json")),
@@ -4871,7 +4881,7 @@ export async function createApplicationServices({
     ...(failureReports ? { reports: failureReports } : {}),
     enabled: analyticsEnabled,
     ...(analyticsCaptureUrl ? { apiUrl: analyticsCaptureUrl } : {}),
-    trackingEnabled: analyticsPreference.enabled,
+    trackingEnabled: analyticsOnAtStart,
     installId: analyticsInstallId,
     appVersion: app.getVersion(),
     platform: analyticsPlatform,
@@ -4923,15 +4933,30 @@ export async function createApplicationServices({
     uncleanExit: previousUncleanExit,
   });
   teardown.push(TEARDOWN_ORDER.analytics, "host analytics", () => Effect.runPromise(analytics.close()));
+  const applyTelemetry = (state: TelemetryState) => {
+    analytics.setInstallId(state.installId);
+    accountActivity.setAnalyticsOn(state.analyticsOn);
+    serverUsage?.setAnalyticsOn(state.analyticsOn);
+    analytics.setTrackingEnabled(state.analyticsOn);
+  };
+  const telemetry = new TelemetrySwitch({
+    path: join(app.getPath("userData"), TELEMETRY_PREFERENCE_FILE),
+    off: telemetryPreference.off,
+    analyticsWanted: analyticsPreference.enabled,
+    installId: analyticsInstallId,
+    readInstallId,
+    removeInstallId: () => removeFileIfPresent(analyticsInstallIdFile),
+    changed: (state) => {
+      applyTelemetry(state);
+      for (const window of BrowserWindow.getAllWindows())
+        sendToRenderer(window, IPC_ENDPOINTS.app.telemetryPreference, { off: state.off });
+    },
+  });
   const analyticsPreferences = new AnalyticsPreferenceService({
     path: analyticsPreferenceFile,
     account: centralAuth,
     server: runsAsServer,
-    setTrackingEnabled: (enabled) => {
-      accountActivity.setAnalyticsOn(enabled);
-      serverUsage?.setAnalyticsOn(enabled);
-      analytics.setTrackingEnabled(enabled);
-    },
+    setTrackingEnabled: (enabled) => applyTelemetry(telemetry.wantAnalytics(enabled)),
     followed: (enabled) => {
       for (const window of BrowserWindow.getAllWindows())
         sendToRenderer(window, IPC_ENDPOINTS.app.analyticsPreference, { enabled });
@@ -5805,7 +5830,7 @@ export async function createApplicationServices({
     updater,
     setupFile,
     analyticsPreferences,
-    analyticsInstallId,
+    telemetry,
     updatePreferenceFile,
     approvalAutomation,
     agentAdminSettings,
