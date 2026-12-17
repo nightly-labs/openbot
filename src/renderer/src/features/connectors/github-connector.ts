@@ -2,6 +2,7 @@ import {
   DISCONNECTED_GITHUB_CONNECTOR,
   type GitHubConnectorRepositories,
   type GitHubConnectorStatus,
+  githubConnectorAccountsState,
 } from "@openbot/contracts/ipc";
 import { classifyFailure } from "@openbot/telemetry";
 import { toast } from "@openbot/ui";
@@ -55,9 +56,9 @@ export function createGitHubConnector(
       });
   };
   createEffect(
-    () => status().state,
-    (state) => {
-      if (state === "connected") {
+    () => githubRepositoriesKey(status()),
+    (key) => {
+      if (key !== null) {
         readRepositories();
         return;
       }
@@ -137,6 +138,7 @@ export function createGitHubConnector(
         onConnect: connect,
         onCancel: () => run(() => port().cancel(), false),
         onDisconnect: () => run(() => port().disconnect(), true, "disconnected"),
+        onDisconnectAccount: (login) => run(() => port().disconnectAccount(login), true),
         onOpenVerification: () => run(async () => void (await port().openVerification())),
         onOpenInstall: () =>
           run(async () => {
@@ -146,4 +148,12 @@ export function createGitHubConnector(
       },
     },
   };
+}
+
+function githubRepositoriesKey(status: GitHubConnectorStatus): string | null {
+  if (githubConnectorAccountsState(status) !== "connected") return null;
+  return (status.accounts ?? [])
+    .filter((account) => account.state === "connected")
+    .map((account) => account.login.toLowerCase())
+    .join("\n");
 }

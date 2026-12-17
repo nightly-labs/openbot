@@ -574,6 +574,7 @@ export interface MobileWorkspaceContextValue {
   canManageBrowserProfiles: (serverId: string) => boolean;
   canManageBrowserProxies: (serverId: string) => boolean;
   githubConnector: (route: GitHubConnectorRoute, serverId: string) => Promise<HostGitHubConnectorStatus>;
+  disconnectGitHubAccount: (login: string, serverId: string) => Promise<HostGitHubConnectorStatus>;
   loadGitHubRepositories: (serverId: string) => Promise<GitHubConnectorRepositories>;
   loadOnePasswordConnector: (serverId: string) => Promise<OnePasswordConnectorStatus>;
   connectOnePassword: (token: string, serverId: string) => Promise<OnePasswordConnectorStatus>;

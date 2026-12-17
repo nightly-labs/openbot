@@ -123,7 +123,7 @@ import { CLIENT_COMPUTER_CAPABILITY, CLIENT_COMPUTER_USE_CAPABILITY } from "./cl
 import { CODEX_API_KEY_CAPABILITY } from "./codex-api-key-v1";
 import { COMPUTER_ACTIVITY_CAPABILITY } from "./computer-activity-v1";
 import { CONDITIONAL_READ_CAPABILITY, SYNC_ONLY_RELOAD_CAPABILITY } from "./conditional-read-v1";
-import { CONNECTORS_CAPABILITY } from "./connectors-v1";
+import { CONNECTORS_CAPABILITY, GITHUB_ACCOUNTS_CAPABILITY } from "./connectors-v1";
 import { CONTEXT_COMPACT_CAPABILITY } from "./context-compact-v1";
 import { CONTEXT_COMPACTION_SIZES_CAPABILITY } from "./context-compaction-sizes-v1";
 import { CONTEXT_RESET_CAPABILITY } from "./context-reset-v1";
@@ -1140,6 +1140,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY, V10],
   [NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY, V10],
   [FOLLOW_UPS_CAPABILITY, V10],
+  [GITHUB_ACCOUNTS_CAPABILITY, V10],
   [SIGN_IN_RELAY_RETURN_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 

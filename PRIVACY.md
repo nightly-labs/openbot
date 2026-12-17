@@ -1415,16 +1415,18 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
 - The GitHub connection (Marketplace › Apps › GitHub) is kept in
   `~/Library/Application Support/OpenBot/openbot-github-connector-v1.json`, encrypted by the operating
   system's secret storage. It holds the GitHub access and refresh tokens, the account name, ID and
-  avatar address, and the port and secret of the local GitHub MCP server.
+  avatar address of each connected account (up to 10), and the port and secret of the local GitHub
+  MCP server.
   The server masks secrets in GitHub tool text, metadata and structured data before it makes pages.
   For a large GitHub reply, the server can keep the next pages in host memory for up to five minutes.
   The cache has an 8 MiB limit. A page read checks the current account and repository credentials
   on the host. It does not send the original operation to GitHub again. When OpenBot detects a
   loss of access, it discards the affected pages, including search results that can contain data
   from that repository. Disconnecting clears the cache.
-  While the connection is on, `provider-state/github` in the same folder holds the access token and
-  the OpenBot GitHub App's installation tokens in plain text, with mode 0600, for `gh` and `git` in
-  agent tools. OpenBot deletes that folder when you disconnect and when the app closes; after a crash
+  While the connection is on, `provider-state/github` in the same folder holds the access token of
+  each connected account, the account names, the owners that each account reaches, and the OpenBot
+  GitHub App's installation tokens in plain text, with mode 0600, for `gh` and `git` in agent tools.
+  Removing one account deletes its tokens from that folder. OpenBot deletes that folder when you disconnect and when the app closes; after a crash
   it stays until the next start. The tokens are redacted from logs, exports and diagnostics.
 - The Link payment account (Server settings › Vault › Cards) is kept in
   `~/Library/Application Support/OpenBot/openbot-link-account-v1.json`, encrypted by the operating
@@ -2047,8 +2049,9 @@ Network traffic can also occur when:
   from `api.github.com`. The GitHub page in Server settings loads the account picture from the
   address that GitHub gives, on GitHub's image host. Agents then reach the
   GitHub MCP server at `api.githubcopilot.com` and GitHub itself through `gh` and `git`, with that
-  token. So that GitHub shows the OpenBot app as the author of an agent's work, OpenBot sends that
-  token to the central account service (`api.openbot.run`) about once an hour, and when you open the
+  token. With more than one connected account, `git` and the GitHub MCP server use the token of the
+  account that can reach the repository, and `gh` uses the token of the first account. So that GitHub shows the OpenBot app as the author of an agent's work, OpenBot sends
+  the token of each connected account to the central account service (`api.openbot.run`) about once an hour, and when you open the
   repository list. The service uses it
   only to ask GitHub which repositories you can push to, and gets back short-lived installation
   tokens for those repositories. When you open the repository list, the service also gives the names
@@ -2210,9 +2213,9 @@ graph, or ID.
   reviews and checks. GitHub sends each event to OpenBot's Signal service (`signal.openbot.run`).
   Signal checks GitHub's signature, reads only the installation and repository IDs, and passes the
   event to every computer that watches the repository, in transit only: it does not store or log it.
-  When the Signal connection opens, the computer sends the account service its GitHub sign-in and the
-  repositories that its GitHub triggers watch. The account service asks GitHub which of them that
-  sign-in can see, signs a 5-minute route for those repositories, and stores neither the sign-in nor
+  When the Signal connection opens, the computer sends the account service the GitHub sign-in of each
+  connected account and the repositories that its GitHub triggers watch. The account service asks
+  GitHub which of them those sign-ins can see, signs a 5-minute route for those repositories, and stores neither the sign-in nor
   the list. The computer keeps the newest 50 deliveries of each trigger, without the event body: the
   delivery ID, event name, item number, time, and whether it started a run. An event that arrives
   while the computer is offline is lost; the history shows the gap.

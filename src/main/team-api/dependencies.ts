@@ -272,7 +272,10 @@ export type TeamApiMcpSignIns = Pick<
 >;
 
 export interface TeamApiConnectors {
-  github: Pick<GitHubConnectorService, "status" | "pages" | "connect" | "cancel" | "disconnect" | "repositories">;
+  github: Pick<
+    GitHubConnectorService,
+    "status" | "pages" | "connect" | "cancel" | "disconnect" | "disconnectAccount" | "repositories"
+  >;
   messaging: Pick<
     MessagingService,
     | "slackOverview"

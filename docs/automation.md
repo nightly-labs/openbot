@@ -313,6 +313,8 @@ secret-redacted. For a `file-change` approval, `grantRoot` is the place that the
 when OpenBot knows it: the folder that the provider asks to write in, the one changed file, or the
 folder that holds all changed files. It is `null` when OpenBot does not know the place. It is only a
 description: accepting the approval allows the same change with or without it. A browser takeover has only `requestId` and `requiresOpenBot: true`.
+A question can also have `detail`, more text to show under the question, and `multiSelect: true`
+when the person can pick more than one option. Without `multiSelect`, the person picks one option.
 A secret question, or a question whose IDs or choice labels need redaction, has
 `requiresOpenBot: true` and an empty `questions` array.
 Direct the person to the agent in OpenBot for these requests.
@@ -326,10 +328,13 @@ Send `{ "answers": { "build": ["Debug"] } }` with `Content-Type: application/jso
 Use question IDs as keys and answer strings as array values. The normal question handler resumes
 the agent. A successful response is `200 { "ok": true }`.
 
-A question with `options: null` takes typed text. When an agent shows a choice that allows several
-picks, or that has more than five options, the question has the ID `choice`, `options: null`, and
-the choices as a `- ` list in `question`. Send each picked label as one array value, for example
-`{ "answers": { "choice": ["Monday", "Friday"] } }`. Do not send the ` (…)` note that can follow a
+For a question with `multiSelect: true`, send each picked label as one array value, for example
+`{ "answers": { "build": ["Debug", "Release"] } }`.
+
+A question with `options: null` takes typed text. When an agent shows a choice block in the chat
+that allows several picks, or that has more than five options, the question has the ID `choice`,
+`options: null`, and the choices as a `- ` list in `question`. Send each picked label as one array
+value, for example `{ "answers": { "choice": ["Monday", "Friday"] } }`. Do not send the ` (…)` note that can follow a
 label in the list. An answer that matches no label is sent to the agent as typed text.
 
 ### `POST /v1/agents/:agentId/approvals/:requestId/respond`

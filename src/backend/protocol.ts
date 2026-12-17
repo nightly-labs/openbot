@@ -154,6 +154,7 @@ export interface AccountRateLimitsReadResult {
   rateLimitsByLimitId?: Record<string, AccountRateLimitResult | undefined> | null | undefined;
   rateLimitResetCredits?: { availableCount: number } | null | undefined;
   signedInEmail?: string | undefined;
+  modelWindowUnknown?: true | undefined;
 }
 
 export interface ThreadItem {
@@ -342,6 +343,7 @@ export function decodeAccountRateLimitsReadResult(value: unknown): AccountRateLi
     ...(sharedQuotaWith === undefined ? {} : { sharedQuotaWith }),
     ...(rateLimitResetCredits === undefined ? {} : { rateLimitResetCredits }),
     ...(signedInEmail ? { signedInEmail } : {}),
+    ...(record.modelWindowUnknown === true ? { modelWindowUnknown: true } : {}),
   };
 }
 
