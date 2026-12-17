@@ -28,7 +28,7 @@ import { CLAUDE_API_KEY_ACCOUNT_ID } from "@openbot/contracts/team-protocol/clau
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Cause, Deferred, Effect, Exit, Fiber, Schema, type Scope, Semaphore } from "effect";
-import { googleSignInByOpenBot, startAcpAuthentication } from "./../acp-sign-in";
+import { startAcpAuthentication } from "./../acp-sign-in";
 import type { AgentClient } from "./../agent-client";
 import { type AgentCliInfo, cliPathEnvironment, cliSpawnTarget } from "./../cli";
 import type { ProcessLaunch } from "../process-launch";
@@ -300,7 +300,6 @@ export class ProviderAccounts {
     }
     const command = support.signIn;
     const codeSignIn = code ? support.codeSignIn : undefined;
-    const addedFromBrowserAccount = added && !code && "kind" in command && !googleSignInByOpenBot(onHost);
     if (!added && !codeSignIn && "kind" in command) {
       if (this.#host.isAccountBusy(provider, account.id))
         return yield* accountFailure(sourceText("error.provider.cliBusyReconnect", { provider: name }));
@@ -361,23 +360,17 @@ export class ProviderAccounts {
             ...(added ? {} : { logout: true }),
             privateTemp: this.#host.signInTemp(provider),
             launchProcess: this.#host.launchProcess,
-            ...(googleSignInByOpenBot(onHost)
-              ? {
-                  openSignInPage: {
-                    site: "google",
-                    open: openExternal,
-                    ...(onHost
-                      ? {
-                          otherDevice: sourceText(
-                            added
-                              ? "error.provider.geminiOtherDeviceAccount"
-                              : "error.provider.geminiOtherDeviceUseCode",
-                          ),
-                        }
-                      : {}),
-                  },
-                }
-              : {}),
+            openSignInPage: {
+              site: "google",
+              open: openExternal,
+              ...(onHost
+                ? {
+                    otherDevice: sourceText(
+                      added ? "error.provider.geminiOtherDeviceAccount" : "error.provider.geminiOtherDeviceUseCode",
+                    ),
+                  }
+                : {}),
+            },
           });
           return yield* login.done;
         }
@@ -414,7 +407,7 @@ export class ProviderAccounts {
         );
       }),
     ).pipe(
-      Effect.andThen(this.#check(account, true, addedFromBrowserAccount)),
+      Effect.andThen(this.#check(account, true)),
       Effect.andThen(this.#host.signedIn?.(provider, account.id) ?? Effect.void),
       Effect.onError((cause) =>
         Cause.hasInterruptsOnly(cause)
@@ -949,7 +942,6 @@ export class ProviderAccounts {
     this: ProviderAccounts,
     account: StoredProviderAccount,
     afterSignIn = false,
-    addedFromBrowserAccount = false,
   ) {
     const provider = account.provider;
     const cli = this.#host.cli(provider);
@@ -999,12 +991,7 @@ export class ProviderAccounts {
           ) {
             this.#forgetUsage(account.id);
             return yield* accountFailure(
-              sourceText(
-                addedFromBrowserAccount
-                  ? "error.provider.accountAlreadyAddedFromBrowser"
-                  : "error.provider.accountAlreadyAdded",
-                { provider: providerLabel(provider) },
-              ),
+              sourceText("error.provider.accountAlreadyAdded", { provider: providerLabel(provider) }),
             );
           }
           const keySignIn = homeSupport(provider)?.keySignIn;

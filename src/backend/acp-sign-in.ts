@@ -49,10 +49,6 @@ function acpArgv(argv: AcpArgv, env: Readonly<Record<string, string | undefined>
   return typeof argv === "function" ? argv(env) : argv;
 }
 
-export function googleSignInByOpenBot(onHost: boolean): boolean {
-  return onHost || process.platform !== "win32";
-}
-
 export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
   executable: string;
   argv: AcpArgv;
@@ -68,7 +64,11 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
   launchProcess?: ProcessLaunch | undefined;
   onSignInUrl?: (url: string) => void;
 }) {
-  if (options.openSignInPage?.site === "google" && process.platform === "win32")
+  if (
+    options.openSignInPage?.site === "google" &&
+    options.openSignInPage.otherDevice !== undefined &&
+    process.platform === "win32"
+  )
     return yield* providerFailure(
       new ProviderSignInError({ message: sourceText("error.provider.antigravityRemoteWindowsSignIn") }),
     );
@@ -86,7 +86,7 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
         return spawnWithProviderTemp(options.privateTemp, (tempEnv): StreamedProcess => {
           const childEnv = {
             ...env,
-            ...(opener ? { PATH: [opener, env.PATH].filter(Boolean).join(delimiter) } : {}),
+            ...(opener ? pathWithOpener(env, opener) : {}),
             ...tempEnv,
           };
           if (options.launchProcess)
@@ -158,7 +158,7 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
             const line = text.split("\n").slice(0, -1)[pagesRead];
             if (settled || opened || line === undefined) return;
             pagesRead += 1;
-            const url = URL.parse(line.trim());
+            const url = URL.parse(openedLink(line));
             if (url && pagesRead === 1 && signInPage.site === "google" && isGoogleLocalSignInPage(url)) {
               if (signInPage.otherDevice) return signInFailed(signInPage.otherDevice);
               return openPage(localSignInPageOverHttp(url));
@@ -362,10 +362,38 @@ const SIGN_IN_PAGE_LINKS: Record<SignInPageSite, (url: URL) => string> = {
   devin: (url) => url.toString(),
 };
 
+const WINDOWS_OPENER = "rundll32.cmd";
+
+const WINDOWS_OPENER_SCRIPT = [
+  "@echo off",
+  `set "OPENBOT_SIGN_IN_PAGE=%~dp0${OPENER_PAGE}"`,
+  "setlocal EnableDelayedExpansion",
+  '>>"!OPENBOT_SIGN_IN_PAGE!" echo(!CMDCMDLINE!',
+  "exit 0",
+  "",
+].join("\r\n");
+
+const WINDOWS_OPENED_LINK = "url.dll,FileProtocolHandler ";
+
 async function makeOpenerFolder(): Promise<string> {
   const folder = await mkdtemp(join(tmpdir(), "openbot-sign-in-"));
+  if (process.platform === "win32") {
+    await writeFile(join(folder, WINDOWS_OPENER), WINDOWS_OPENER_SCRIPT);
+    return folder;
+  }
   const page = join(folder, OPENER_PAGE).replaceAll("'", `'\\''`);
   const script = `#!/bin/sh\nprintf '%s\\n' "$1" >> '${page}'\n`;
   for (const name of ["open", "xdg-open"]) await writeFile(join(folder, name), script, { mode: 0o700 });
   return folder;
+}
+
+function pathWithOpener(env: NodeJS.ProcessEnv, opener: string): Record<string, string> {
+  const key = Object.keys(env).findLast((name) => name.toUpperCase() === "PATH") ?? "PATH";
+  return { [key]: [opener, env[key]].filter(Boolean).join(delimiter) };
+}
+
+function openedLink(line: string): string {
+  const start = line.indexOf(WINDOWS_OPENED_LINK);
+  const link = start < 0 ? line : line.slice(start + WINDOWS_OPENED_LINK.length);
+  return link.replace(/^[\s"]+|[\s"]+$/gu, "");
 }

@@ -44,7 +44,10 @@ const NL = String.fromCharCode(10);
 const marks = process.argv[2];
 const firstPage = process.argv[3];
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + NL);
-const openPage = (page) => spawn(process.platform === "darwin" ? "open" : "xdg-open", [page], { stdio: "ignore" });
+const openPage = (page) =>
+  process.platform === "win32"
+    ? spawn(process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", '"rundll32 url.dll,FileProtocolHandler ' + page + '"'], { stdio: "ignore", windowsVerbatimArguments: true })
+    : spawn(process.platform === "darwin" ? "open" : "xdg-open", [page], { stdio: "ignore" });
 const after = (mark, then) => {
   const timer = setInterval(() => {
     if (!existsSync(join(marks, mark))) return;
@@ -154,6 +157,7 @@ async function signInThroughLocalPage(
   const failure = exit._tag === "Failure" ? exit.cause.toString() : null;
   const known = [
     otherDevice,
+    sourceText("error.provider.antigravityRemoteWindowsSignIn"),
     sourceText("error.provider.geminiBrowserUnavailable"),
     sourceText("error.provider.geminiBrowserOpenFailed"),
   ];
@@ -192,7 +196,11 @@ try {
   const otherDeviceText = sourceText("error.provider.geminiOtherDeviceUseCode");
   const otherDevice = await signInThroughLocalPage("other-device", localAgent, LOCAL_PAGE, otherDeviceText);
   report.localPage.push(otherDevice);
-  assert.equal(otherDevice.error, otherDeviceText, "other device: the sign-in names Log in with code");
+  assert.equal(
+    otherDevice.error,
+    process.platform === "win32" ? sourceText("error.provider.antigravityRemoteWindowsSignIn") : otherDeviceText,
+    "other device: the sign-in names what to do instead",
+  );
   assert.deepEqual(otherDevice.opened, [], "other device: the local page does not open");
 
   const strangePage = await signInThroughLocalPage("other-local-page", localAgent, "http://127.0.0.1:4173/settings");

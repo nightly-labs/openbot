@@ -1294,15 +1294,17 @@ Sign in is an ACP `authenticate` call with `oauth-personal`, in a separate proce
 `xdg-open` script that write the link to a file. OpenBot accepts only an `accounts.google.com` OAuth
 page, registers it as a secret, and opens it in the desktop browser or in the host's private tab. A
 failed browser launch gives an actionable error; the OAuth link and browser error details are not
-logged. On Windows the CLI runs `C:\Windows\System32\rundll32.exe url.dll,FileProtocolHandler` by its
-absolute path, so a folder on `PATH` cannot catch the link. There OpenBot makes no opener folder
-(`googleSignInByOpenBot`): the page opens from the CLI itself. A remote host cannot relay it, as
-with 1.4.5 (#4521), so OpenBot refuses a sign-in from another device before the process starts, and
-a Reconnect does not sign the account out. A relayed sign-in from the desktop app that runs a server
+logged. On Windows, 1.5.4 ran `C:\Windows\System32\rundll32.exe` by its absolute path and opened
+the page itself. 1.5.32 runs `rundll32 url.dll,FileProtocolHandler <link>` by name, so the opener
+folder has a `rundll32.cmd` instead (#32402). Windows starts a `.cmd` through `cmd.exe /c`, which
+cuts an unquoted link at its first `&`, so the script writes the whole command line
+(`%CMDCMDLINE%`) and exits, and OpenBot reads the link after `url.dll,FileProtocolHandler`. OpenBot
+still refuses a sign-in from another device on a Windows host before the process starts, as with
+1.4.5 (#4521), and a Reconnect does not sign the account out. A relayed sign-in from the desktop app that runs a server
 on this computer is not from another device: its Team API session is a password session of the
 owner, which only that app can open. The owner's other devices connect through Signal and stay
-refused. The sign-in runs as a Connect on this computer, the CLI opens the page here, and the relay
-ends with no page (#11677). The Windows test of 1.5.4 confirmed this. A valid saved Google token answers `authenticate` with no browser page.
+refused. The sign-in runs as a Connect on this computer, and the relay ends with no page (#11677). A
+valid saved Google token answers `authenticate` with no browser page.
 So a Reconnect of a connected Google sign-in, with no saved key, first calls ACP `logout`, which
 `initialize` advertises in `agentCapabilities.auth.logout`. `logout` deletes `antigravity-oauth-token`
 and `cache/acp-auth-state.json` only: it does not revoke the token at Google, and a copy of the old
