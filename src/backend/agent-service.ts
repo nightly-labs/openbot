@@ -7904,6 +7904,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return this.#mailboxSync.queueSnapshot(agentId);
   }
 
+  queuedDeliveryPositions(agentId: string): ReadonlyMap<string, number> {
+    return this.#mailbox.queuedDeliveryPositions(agentId);
+  }
+
   listActiveQueues(agentIds: readonly string[]): QueueSnapshot[] {
     return this.#mailbox
       .listActiveQueues(agentIds, this.#turn.failedTurns())

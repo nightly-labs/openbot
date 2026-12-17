@@ -662,7 +662,7 @@ export class RoutineStore {
         .prepare(
           `SELECT ${this.runColumns}
            FROM ${this.tables.runTable}
-           WHERE routine_id = ? AND ${this.tables.ownerColumn} = ?
+           WHERE +routine_id = ? AND ${this.tables.ownerColumn} = ?
              AND status IN ('queued', 'running', 'needs-attention')
            ORDER BY created_at, run_id`,
         )

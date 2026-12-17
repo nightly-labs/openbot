@@ -200,6 +200,7 @@ type TeamApiAgentMethods = Pick<
   | "listWorkspaceDirectory"
   | "sendMessage"
   | "listQueue"
+  | "queuedDeliveryPositions"
   | "listActiveQueues"
   | "acknowledgeFailedTurn"
   | "setMessageReaction"

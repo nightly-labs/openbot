@@ -29,6 +29,7 @@ export const CONVERSATION_CACHE_TOTAL_BYTES_LIMIT = 64 * 1024 * 1024;
 
 const UNSTORED_SENDS_WARNING_COUNT = 10;
 const UNSTORED_SENDS_WARNING_INTERVAL_MS = 60_000;
+const REPLACED_MESSAGE_EMIT_INTERVAL_MS = 250;
 
 const logger = createOpenBotLogger("conversation-runtime");
 
@@ -142,6 +143,7 @@ export class ConversationRuntime {
   readonly #channelThreads = new Map<string, string>();
   readonly #routineSessions = new Map<string, string>();
   readonly #beforePublishListeners = new Set<(snapshot: ConversationSnapshot) => void>();
+  readonly #replacedMessageEmits = new Map<ConversationSnapshot, PendingReplacedMessageEmit>();
 
   constructor(store: AgentStore, emit: (event: AgentEvent) => void, listAgents: () => AgentSummary[]) {
     this.#store = store;
@@ -389,6 +391,7 @@ export class ConversationRuntime {
   dispose(): void {
     if (this.#evictionTimer) clearInterval(this.#evictionTimer);
     this.#evictionTimer = null;
+    for (const snapshot of [...this.#replacedMessageEmits.keys()]) this.#takeReplacedMessageEmit(snapshot);
   }
 
   #rememberRead(agentId: string): void {
@@ -531,7 +534,35 @@ export class ConversationRuntime {
   }
 
   emitReplacedMessage(snapshot: ConversationSnapshot, messageId: string, eventType: string): void {
+    const pending = this.#replacedMessageEmits.get(snapshot);
+    if (pending?.messageId === messageId) {
+      pending.waitingEventType = eventType;
+      return;
+    }
+    if (pending) this.#flushReplacedMessageEmit(snapshot);
     this.#emitConversation(snapshot, eventType, { messageId }, messageId);
+    const timer = setTimeout(() => this.#flushReplacedMessageEmit(snapshot), REPLACED_MESSAGE_EMIT_INTERVAL_MS);
+    timer.unref();
+    this.#replacedMessageEmits.set(snapshot, { messageId, waitingEventType: null, timer });
+  }
+
+  #takeReplacedMessageEmit(snapshot: ConversationSnapshot): PendingReplacedMessageEmit | undefined {
+    const pending = this.#replacedMessageEmits.get(snapshot);
+    if (!pending) return undefined;
+    clearTimeout(pending.timer);
+    this.#replacedMessageEmits.delete(snapshot);
+    return pending;
+  }
+
+  #flushReplacedMessageEmit(snapshot: ConversationSnapshot): void {
+    const pending = this.#takeReplacedMessageEmit(snapshot);
+    if (!pending || pending.waitingEventType === null || !this.#isCurrentSnapshot(snapshot)) return;
+    this.#emitConversation(snapshot, pending.waitingEventType, { messageId: pending.messageId }, pending.messageId);
+  }
+
+  #isCurrentSnapshot(snapshot: ConversationSnapshot): boolean {
+    if (this.#snapshots.get(snapshot.agentId) === snapshot) return true;
+    return snapshot.threadId !== null && this.#executionSnapshots.get(snapshot.threadId) === snapshot;
   }
 
   #emitConversation(
@@ -541,6 +572,7 @@ export class ConversationRuntime {
     replacedMessageId?: string,
   ): void {
     if (snapshot.threadId && this.#forgottenExecutionThreads.has(snapshot.threadId)) return;
+    this.#takeReplacedMessageEmit(snapshot);
     this.#dropDeletedMessages(snapshot);
     if (snapshot.threadId) this.#store.database.keepNewMessagesAfterStored(snapshot.threadId, snapshot.messages);
     sortConversationMessages(snapshot.messages);
@@ -654,6 +686,7 @@ export class ConversationRuntime {
   }
 
   publishConversation(snapshot: ConversationSnapshot, signature?: string): void {
+    this.#flushReplacedMessageEmit(snapshot);
     this.#publish(snapshot, signature);
   }
 
@@ -693,6 +726,7 @@ export class ConversationRuntime {
 
   rememberConversationSignature(snapshot: ConversationSnapshot): void {
     if (snapshot.threadId && this.#forgottenExecutionThreads.has(snapshot.threadId)) return;
+    this.#flushReplacedMessageEmit(snapshot);
     this.#conversationSignatures.set(snapshot.threadId ?? snapshot.agentId, conversationContentSignature(snapshot));
   }
 
@@ -1106,6 +1140,12 @@ function oldestMessagesToRemove(
     if (bytes >= excessBytes) break;
   }
   return removed;
+}
+
+interface PendingReplacedMessageEmit {
+  readonly messageId: string;
+  waitingEventType: string | null;
+  readonly timer: NodeJS.Timeout;
 }
 
 interface MessageDigests {

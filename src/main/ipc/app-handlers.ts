@@ -240,7 +240,7 @@ export function appIpcHandlers({
       ),
       reportRendererTiming: eventPayloadHandler(parseRendererTimingReport, (event, report) => {
         if (report.workspaceReady && isMainWindow(event.sender)) startup?.workspaceReady();
-        resources.observeRendererTiming(report);
+        resources.observeRendererTiming(report, { contents: event.sender, mainWindow: isMainWindow(event.sender) });
       }),
       getApprovalAutomation: handler(() => approvalAutomation.current()),
       getBusyMessageModePreference: handler(() => busyMessageMode.get()),

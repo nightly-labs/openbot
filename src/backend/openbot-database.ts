@@ -817,6 +817,10 @@ export class OpenBotDatabase {
   isMessageSearchReady(): boolean {
     return this.#conversations.isMessageSearchReady();
   }
+
+  messageSearchIndexed(): Promise<void> {
+    return this.#core.messageSearchIndexed();
+  }
 }
 
 export function stableThreadId(agentId: string): string {
