@@ -4,7 +4,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { isMissingFileError } from "../backend/file-errors";
 
-export type TransferZipEntry = { name: string; label?: string; executable?: boolean } & (
+export type TransferZipEntry = { name: string; describe?: (path: string) => string; executable?: boolean } & (
   | { read: () => Promise<Uint8Array> }
   | { path: string }
 );
@@ -60,7 +60,10 @@ export class TransferZipWriter {
 
   async add(entry: TransferZipEntry): Promise<boolean> {
     const mode = entry.executable === undefined ? null : entry.executable ? 0o100755 : 0o100644;
-    if ("path" in entry) return this.#addFile(entry.name, entry.label ?? entry.name, entry.path, mode);
+    if ("path" in entry) {
+      const { name, path, describe } = entry;
+      return this.#addFile(name, () => describe?.(path) ?? name, path, mode);
+    }
     let data: Uint8Array;
     try {
       data = await entry.read();
@@ -130,13 +133,13 @@ export class TransferZipWriter {
     this.#entries.push({ name: encoded, crc, size: data.length, offset, mode });
   }
 
-  async #addFile(name: string, label: string, path: string, mode: number | null): Promise<boolean> {
+  async #addFile(name: string, label: () => string, path: string, mode: number | null): Promise<boolean> {
     let file: FileHandle;
     try {
       file = await open(path, "r");
     } catch (cause) {
       if (isMissingFileError(cause)) return false;
-      throw unreadableTransferFile(label, cause);
+      throw unreadableTransferFile(label(), cause);
     }
     try {
       const { size: expected } = await readFrom(label, () => file.stat());
@@ -150,7 +153,7 @@ export class TransferZipWriter {
 
   async #addStream(
     name: string,
-    label: string,
+    label: () => string,
     file: FileHandle,
     expected: number,
     mode: number | null,
@@ -228,11 +231,11 @@ function unreadableText(code: string | undefined) {
   }
 }
 
-async function readFrom<A>(label: string, read: () => Promise<A>): Promise<A> {
+async function readFrom<A>(label: () => string, read: () => Promise<A>): Promise<A> {
   try {
     return await read();
   } catch (cause) {
-    throw unreadableTransferFile(label, cause);
+    throw unreadableTransferFile(label(), cause);
   }
 }
 

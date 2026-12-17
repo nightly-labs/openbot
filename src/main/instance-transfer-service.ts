@@ -316,7 +316,7 @@ export interface InstanceTransferOptions extends TransferStorage {
 
 interface FileEntry {
   name: string;
-  label: string;
+  describe: (path: string) => string;
   path: string;
   size: number;
   executable: boolean;
@@ -439,7 +439,7 @@ export class InstanceTransferService {
         skills.push(folder);
         for (const file of skill.files) {
           bytes += file.size;
-          entries.push({ name: `${folder}/${file.name}`, label: file.label, path: file.path });
+          entries.push({ name: `${folder}/${file.name}`, describe: file.describe, path: file.path });
         }
       }
 
@@ -452,7 +452,7 @@ export class InstanceTransferService {
             bytes += file.size;
             entries.push({
               name: `${files}/${file.name}`,
-              label: file.label,
+              describe: file.describe,
               path: file.path,
               executable: file.executable,
             });
@@ -603,7 +603,7 @@ export class InstanceTransferService {
         bytes += file.size;
         entries.push({
           name: `${SHARED_FOLDER}/${file.name}`,
-          label: file.label,
+          describe: file.describe,
           path: file.path,
           executable: file.executable,
         });
@@ -1960,7 +1960,7 @@ const walk = Effect.fn("InstanceTransfer.walk")(function* (
         if (Result.isSuccess(info))
           files.push({
             name,
-            label: label(path),
+            describe: label,
             path,
             size: info.success.size,
             executable: (info.success.mode & 0o111) !== 0,
