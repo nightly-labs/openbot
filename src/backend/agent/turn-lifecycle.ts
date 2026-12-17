@@ -209,6 +209,7 @@ const BLOCKED_BACKUPS_TEXT = {
   "workspace-only": "error.agent.backupModelsWorkspaceOnly",
 } as const satisfies Record<BlockedBackups, string>;
 const QUIET_END_MS = 30_000;
+const HELD_LATER_RESULT_MS = 10 * 60_000;
 const QUIET_END_MAX_MS = 2 * 60_000;
 const QUIET_REPEAT_POLL_MS = 1_000;
 const TURN_USAGE_MARGIN_MS = 60 * 60 * 1_000;
@@ -533,6 +534,10 @@ export class TurnLifecycle {
     string,
     { turnIds: readonly string[]; requests: readonly DeliveryContext[]; interim?: true }
   >();
+  readonly #heldLaterResults = new Map<
+    string,
+    { agentId: string; turnId: string; text: string; timer: ReturnType<typeof setTimeout> }
+  >();
   readonly #deliveryStarts = new Map<string, DeliveryStart>();
   readonly #turnTimings = new Map<string, TurnTiming>();
   readonly #limitedTurns = new Map<string, number | null>();
@@ -634,6 +639,8 @@ export class TurnLifecycle {
       if (work.agentId === agentId) this.#waitingThreads.delete(threadId);
     this.#lastEventAt.delete(agentId);
     for (const key of this.#lastResults.keys()) if (key.startsWith(`${agentId}\u0000`)) this.#lastResults.delete(key);
+    for (const key of this.#heldLaterResults.keys())
+      if (key.startsWith(`${agentId}\u0000`)) this.#dropHeldLaterResult(key);
     for (const key of this.#imageLimitedChats.keys())
       if (key.startsWith(`${agentId}\u0000`)) this.#imageLimitedChats.delete(key);
     this.#loopRestartChats.delete(agentId);
@@ -843,6 +850,7 @@ export class TurnLifecycle {
     this.#unreadReports.clear();
     this.#selfStartedOrigins.clear();
     this.#lastResults.clear();
+    for (const key of this.#heldLaterResults.keys()) this.#dropHeldLaterResult(key);
     this.#quietTurns.clear();
     this.#followUpTurns.clear();
     this.#failoverTurns.clear();
@@ -980,7 +988,11 @@ export class TurnLifecycle {
   }
 
   forgetBackgroundWork(externalThreadId: string): void {
-    if (this.#waitingThreads.delete(externalThreadId)) this.#hooks.emitRuntimeSnapshot();
+    const work = this.#waitingThreads.get(externalThreadId);
+    if (!work) return;
+    this.#waitingThreads.delete(externalThreadId);
+    this.#forkHeldLaterResult(this.#heldResultsKey(work.agentId, externalThreadId));
+    this.#hooks.emitRuntimeSnapshot();
   }
 
   forgetDeletedThreadWork(externalThreadId: string): void {
@@ -1049,6 +1061,7 @@ export class TurnLifecycle {
 
   #loseBackgroundWork(threadId: string, agentId: string, waker: AgentClient | null = null): void {
     this.#waitingThreads.delete(threadId);
+    this.#forkHeldLaterResult(this.#heldResultsKey(agentId, threadId));
     const taskId = this.#taskForThread(agentId, threadId);
     if (taskId !== null && this.#hooks.taskOpen(taskId)) this.#hooks.taskBackgroundLost(taskId);
     else if (taskId === null && waker?.wakeAfterLostWork)
@@ -3911,6 +3924,7 @@ export class TurnLifecycle {
           this.#showNoAnswerAfterSteps(agentId, turnId, heldNoAnswerNotice, snapshot.messages);
       }
       const resultsKey = `${agentId}\u0000${publicThreadId}`;
+      if (deliveries.length > 0) yield* this.#sendHeldLaterResult(resultsKey);
       if (deliveries.length > 0) {
         const terminal = outcome === "failed" ? "failed" : outcome === "interrupted" ? "interrupted" : "completed";
         const resulted: DeliveryContext[] = [];
@@ -4006,18 +4020,12 @@ export class TurnLifecycle {
       ) {
         const last = this.#lastResults.get(resultsKey);
         if (last && (running.continues.length === 0 || running.continues.some((id) => last.turnIds.includes(id)))) {
-          const kept: DeliveryContext[] = [];
-          for (const request of last.requests)
-            if (yield* this.#relayLaterResult(agentId, turnId, request, answerText)) kept.push(request);
-          if (kept.length > 0)
-            this.#lastResults.set(resultsKey, {
-              turnIds: [...last.turnIds, turnId],
-              requests: kept,
-              ...(running.startedBackgroundWork ? { interim: true as const } : {}),
-            });
-          else this.#lastResults.delete(resultsKey);
+          if (running.startedBackgroundWork && this.#waitingThreads.has(threadId))
+            this.#holdLaterResult(resultsKey, agentId, turnId, answerText);
+          else yield* this.#relayLaterResults(resultsKey, agentId, turnId, answerText, running.startedBackgroundWork);
         }
       }
+      if (this.#heldLaterResults.get(resultsKey)?.turnId !== turnId) yield* this.#sendHeldLaterResult(resultsKey);
       if (latestAssistant && !markerAnswer && !this.#conversation.isExecutionThread(snapshot.threadId)) {
         yield* this.#store
           .updatePreview(agentId, withDashboardPageLinkTitles(latestAssistant.text))
@@ -4688,6 +4696,75 @@ export class TurnLifecycle {
     yield* this.#sendResult(agentId, turnId, delivery.messageId, delivery.sender.agentId, text);
     return true;
   });
+
+  readonly #relayLaterResults = Effect.fn("TurnLifecycle.relayLaterResults")(function* (
+    this: TurnLifecycle,
+    resultsKey: string,
+    agentId: string,
+    turnId: string,
+    text: string,
+    interim: boolean,
+  ) {
+    this.#dropHeldLaterResult(resultsKey);
+    const last = this.#lastResults.get(resultsKey);
+    if (!last) return;
+    const kept: DeliveryContext[] = [];
+    for (const request of last.requests)
+      if (yield* this.#relayLaterResult(agentId, turnId, request, text)) kept.push(request);
+    if (kept.length > 0)
+      this.#lastResults.set(resultsKey, {
+        turnIds: last.turnIds.includes(turnId) ? last.turnIds : [...last.turnIds, turnId],
+        requests: kept,
+        ...(interim ? { interim: true as const } : {}),
+      });
+    else this.#lastResults.delete(resultsKey);
+  });
+
+  #heldResultsKey(agentId: string, externalThreadId: string): string {
+    return `${agentId}\u0000${this.#conversation.publicThreadId(agentId, externalThreadId)}`;
+  }
+
+  #holdLaterResult(resultsKey: string, agentId: string, turnId: string, text: string): void {
+    const last = this.#lastResults.get(resultsKey);
+    if (!last) return;
+    this.#dropHeldLaterResult(resultsKey);
+    this.#lastResults.set(resultsKey, { ...last, turnIds: [...last.turnIds, turnId], interim: true });
+    const timer = setTimeout(() => this.#forkHeldLaterResult(resultsKey), HELD_LATER_RESULT_MS);
+    timer.unref?.();
+    this.#heldLaterResults.set(resultsKey, { agentId, turnId, text, timer });
+  }
+
+  #dropHeldLaterResult(resultsKey: string): void {
+    const held = this.#heldLaterResults.get(resultsKey);
+    if (!held) return;
+    clearTimeout(held.timer);
+    this.#heldLaterResults.delete(resultsKey);
+  }
+
+  readonly #sendHeldLaterResult = Effect.fn("TurnLifecycle.sendHeldLaterResult")(function* (
+    this: TurnLifecycle,
+    resultsKey: string,
+  ) {
+    const held = this.#heldLaterResults.get(resultsKey);
+    if (!held) return;
+    this.#dropHeldLaterResult(resultsKey);
+    if (!this.#lastResults.get(resultsKey)?.turnIds.includes(held.turnId)) return;
+    yield* this.#relayLaterResults(resultsKey, held.agentId, held.turnId, held.text, true);
+  });
+
+  #forkHeldLaterResult(resultsKey: string): void {
+    if (!this.#heldLaterResults.has(resultsKey)) return;
+    Effect.runFork(
+      this.#sendHeldLaterResult(resultsKey).pipe(
+        Effect.catchCause((cause) =>
+          Effect.sync(() =>
+            logger.warn("OpenBot could not send a teammate's held result.", { error: Cause.squash(cause) }),
+          ),
+        ),
+        Effect.forkIn(this.#scope, { startImmediately: true }),
+      ),
+    );
+  }
 
   readonly #relayTaskResults = Effect.fn("TurnLifecycle.relayTaskResults")(function* (
     this: TurnLifecycle,
