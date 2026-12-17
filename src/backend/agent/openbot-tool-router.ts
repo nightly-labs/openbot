@@ -606,6 +606,7 @@ export interface OpenBotToolRouterHooks {
     turnId: string,
     channelRun: boolean,
   ): "quiet" | "shown" | "unanswered" | null;
+  countReplyWaitPoll(agentId: string, turnId: string, call: string): boolean;
   reportRoutineFailure(agentId: string, turnId: string, reason: string, channelRun: boolean): boolean;
   requestNewChat(agentId: string): void;
   steerAgentMessage(recipientAgentId: string, deliveryId: string): Effect.Effect<AgentMessageSteer>;
@@ -1026,6 +1027,20 @@ export class OpenBotToolRouter {
               }
               params = resolved;
             }
+          }
+          if (
+            params.namespace === "openbot" &&
+            !fromSubagent &&
+            caller &&
+            REPLY_WAIT_POLL_TOOLS.has(params.tool) &&
+            this.#hooks.countReplyWaitPoll(
+              caller,
+              params.turnId,
+              JSON.stringify([params.tool, params.arguments ?? null]),
+            )
+          ) {
+            client.respond(request.id, openBotToolResult({ status: "waiting", note: REPLY_WAIT_POLL_NOTE }));
+            return;
           }
           if (params.namespace === "openbot" && (params.tool === "history_search" || params.tool === "history_read")) {
             const scope = this.#conversation.historyScope(params.threadId, client);
@@ -5059,9 +5074,10 @@ export class OpenBotToolRouter {
       const snapshot = this.#conversation.ensureSnapshot(senderAgentId, params.threadId);
       this.#mailboxSync.syncMailboxMessages(snapshot);
       this.#conversation.emitConversation(snapshot);
+      const note = this.#mailbox.expectsReply(receipt.messageId) ? { note: REPLY_COMES_NOTE } : {};
       return {
         success: true,
-        contentItems: [{ type: "inputText", text: JSON.stringify({ ...receipt, deliveries }) }],
+        contentItems: [{ type: "inputText", text: JSON.stringify({ ...receipt, deliveries, ...note }) }],
       };
     },
     Effect.catchDefect((cause) => Effect.fail(new ToolOperationFailed({ cause }))),
@@ -5077,6 +5093,14 @@ function sendsOnlyToSelf(args: unknown, senderAgentId: string): boolean {
     args.recipientAgentIds[0] === senderAgentId
   );
 }
+
+const REPLY_WAIT_POLL_TOOLS: ReadonlySet<string> = new Set(["history_read", "read_agent", "list_agents"]);
+
+const REPLY_COMES_NOTE =
+  "OpenBot gives you the reply when it arrives: in this turn while it runs, or in a new turn. Do the parts that do not need the reply, then end your turn. Do not check the chat, the teammate or files for the reply.";
+
+const REPLY_WAIT_POLL_NOTE =
+  "You made this same call several times in this turn while you wait for a teammate reply, and nothing new arrived. OpenBot gives you the reply when it arrives. Do not check again: end your turn now.";
 
 const OWN_CHAT_NOTE_SENT =
   "OpenBot sent this note to your main chat. A turn there gives it to the user. The note gets no reply: do not wait for one. Continue the channel work here.";
