@@ -29,7 +29,7 @@ async function installRuntime(): Promise<string> {
   await writeFile(archive, new Uint8Array(await response.arrayBuffer()));
   const folder = join(root, "runtime");
   await mkdir(folder);
-  execFileSync("tar", ["-xf", archive, "-C", folder]);
+  execFileSync(join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe"), ["-xf", archive, "-C", folder]);
   return join(folder, "antigravity.exe");
 }
 
