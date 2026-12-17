@@ -832,6 +832,8 @@ try {
       "Give me 5 minutes. I'll check it.",
       "Give me some time. I'll look into it.",
       "Give me a bit more time. I'll check it.",
+      "Give me a few more minutes. I'll check it.",
+      "Give me two minutes. I'll check it.",
     ];
     for (const answer of answers) {
       const mark = loggedTurns().length;

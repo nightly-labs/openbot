@@ -150,7 +150,7 @@ function asksToContinue(answer: string | undefined): boolean {
 }
 
 const ASKS_FOR_INPUT =
-  /^(?:(?:just|so|then|ok(?:ay)?|ent[ãa]o|[ée]\s+s[óo])[,:]?\s+)*(?:please\s+|por\s+favor[,]?\s+)?(?:(?:tell|send|show)\s+me|give\s+me(?!\s+(?:just\s+)?(?:a\s+(?:few|couple(?:\s+of)?|little(?:\s+more)?|bit(?:\s+more)?)\s+|(?:a|one|some|another|more|\d+)\s+(?:more\s+)?)?(?:moments?|secs?|seconds?|minutes?|mins?|bit|while|time|hours?)(?:(?=\s*(?:[.!…,;:—–-]|$))|\s+(?:to|and|so|then|please|while)(?!\p{L})))|let\s+me\s+know|(?:share|choose|pick|name)\s+(?:the|a|an|one|which|what|your|any)|(?:me\s+)?(?:diga|fala|fale|avise|manda|mande|envie|conte|mostre)|escolha)(?!\p{L})/iu;
+  /^(?:(?:just|so|then|ok(?:ay)?|ent[ãa]o|[ée]\s+s[óo])[,:]?\s+)*(?:please\s+|por\s+favor[,]?\s+)?(?:(?:tell|send|show)\s+me|give\s+me(?!(?:\s+(?:just|a|an|half|one|two|three|four|five|ten|fifteen|twenty|thirty|few|couple|of|some|another|more|little|bit|\d+))*\s+(?:moments?|secs?|seconds?|minutes?|mins?|bit|while|time|hours?)(?:(?=\s*(?:[.!…,;:—–-]|$))|\s+(?:to|and|so|then|please|while)(?!\p{L})))|let\s+me\s+know|(?:share|choose|pick|name)\s+(?:the|a|an|one|which|what|your|any)|(?:me\s+)?(?:diga|fala|fale|avise|manda|mande|envie|conte|mostre)|escolha)(?!\p{L})/iu;
 const REFERS_BACK =
   /(?:^|[^\p{L}'’])(?:it|that|this|them|those|these|one|there|isso|nisso|disso|ele|ela|nele|nela|dele|dela|daí|dai)(?!\p{L})|-(?:lo|la|los|las)(?!\p{L})/iu;
 const ACTS_NOW = /(?:^|[^\p{L}])(?:now|agora|já)(?!\p{L})/iu;
