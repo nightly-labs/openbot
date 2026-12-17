@@ -582,6 +582,8 @@ const moveProblems = (report: MoveReport) => {
   if (before !== "" && before !== after) problems.push("the crontab is not the crontab of the old machine");
   const [, notStarted = "0"] = report.get("reboot_jobs") ?? [];
   if (notStarted !== "0") problems.push(`${notStarted} @reboot jobs did not start`);
+  const [, unitsNotStarted = "0"] = report.get("user_units") ?? [];
+  if (unitsNotStarted !== "0") problems.push(`${unitsNotStarted} systemd user units did not start`);
   return problems;
 };
 
@@ -590,11 +592,13 @@ const moveFacts = (report: MoveReport) => {
   const [restored = "0"] = report.get("tmp") ?? [];
   const [before = ""] = report.get("crontab") ?? [];
   const [started = "0"] = report.get("reboot_jobs") ?? [];
+  const [unitsStarted] = report.get("user_units") ?? [];
   return [
     extracted === undefined ? "files not counted" : `${extracted} files`,
     `${restored} /tmp entries`,
     before === "" || before === "none" ? "no crontab" : "crontab kept",
     `${started} @reboot jobs started`,
+    ...(unitsStarted === undefined ? [] : [`${unitsStarted} systemd user units started`]),
   ];
 };
 const gigabytes = (bytes: number) => `${(bytes / 1e9).toFixed(1)} GB`;
@@ -1588,7 +1592,8 @@ bash ${MACHINE_HOSTING}/move-from-boat.sh import ${MACHINE_ARCHIVE}`,
         this.#remote(
           machine,
           `systemctl disable --now openbot.service
-for unit in cron atd; do systemctl disable --now "$unit" 2>/dev/null || true; done`,
+for unit in cron atd; do systemctl disable --now "$unit" 2>/dev/null || true; done
+loginctl disable-linger user 2>/dev/null || true`,
         );
       } catch (error) {
         disabled = false;
@@ -1596,7 +1601,7 @@ for unit in cron atd; do systemctl disable --now "$unit" 2>/dev/null || true; do
       }
       logger.warn(
         `Server ${row.server_id} runs on ${target.host}, but its move is not complete: ${problems.join("; ")}. ` +
-          `${machine.host} keeps the old copy with OpenBot, cron and atd disabled. Examine both, then run prepare --reinstall for ${machine.host}.`,
+          `${machine.host} keeps the old copy with OpenBot, cron, atd and the systemd user units disabled. Examine both, then run prepare --reinstall for ${machine.host}.`,
       );
       await this.#alert(
         [
@@ -1604,7 +1609,7 @@ for unit in cron atd; do systemctl disable --now "$unit" 2>/dev/null || true; do
           `${row.server_id.slice(0, 8)} on ${target.host}`,
           ...problems,
           disabled
-            ? `${machine.host} keeps the old copy with OpenBot, cron and atd disabled`
+            ? `${machine.host} keeps the old copy with OpenBot, cron, atd and the systemd user units disabled`
             : `${machine.host} keeps the old copy · OpenBot was not disabled there`,
           offline,
         ].join(" · "),
