@@ -532,15 +532,19 @@ function feedbackForm(url: string, next: string): OpenBotToolResponse {
   return openBotToolResult({ status: "ready", url, next });
 }
 
-const TRAILING_VARIATION_SELECTORS = /[︎️]+$/u;
-const VARIATION_SELECTORS = /[︎️]/gu;
+const TRAILING_VARIATION_SELECTORS = /[\uFE0E\uFE0F]+$/u;
+const VARIATION_SELECTORS = /[\uFE0E\uFE0F]+/gu;
+const EMOJI_PRESENTATION_SELECTOR = "\uFE0F";
 
 function agentReactionEmoji(value: unknown): string | undefined {
   if (!isString(value)) return undefined;
   const trimmed = value.trim();
-  return [trimmed, trimmed.replace(TRAILING_VARIATION_SELECTORS, ""), trimmed.replace(VARIATION_SELECTORS, "")].find(
-    isMessageReaction,
-  );
+  return [
+    trimmed,
+    trimmed.replace(VARIATION_SELECTORS, EMOJI_PRESENTATION_SELECTOR),
+    trimmed.replace(TRAILING_VARIATION_SELECTORS, ""),
+    trimmed.replace(VARIATION_SELECTORS, ""),
+  ].find(isMessageReaction);
 }
 
 function isIssueNumber(value: unknown): value is number {
