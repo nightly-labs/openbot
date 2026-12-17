@@ -114,11 +114,17 @@ export class ChannelRequestReturns {
   }
 
   #handoffRequest(channelId: string, task: ChannelTask): ChannelMessage | null {
-    for (const id of new Set([task.requestMessageId, ...task.sourceMessageIds.toReversed()])) {
+    const requests = [...new Set([task.requestMessageId, ...task.sourceMessageIds.toReversed()])].flatMap((id) => {
       const message = this.#channels.store.message(channelId, id);
-      if (message && channelHandoffSenderAgentId(message)) return message;
-    }
-    return null;
+      return message && channelHandoffSenderAgentId(message) ? [message] : [];
+    });
+    const first = requests
+      .filter((message) => message.taskId === task.id)
+      .reduce<ChannelMessage | null>(
+        (oldest, message) => (oldest && oldest.sequence <= message.sequence ? oldest : message),
+        null,
+      );
+    return first ?? requests[0] ?? null;
   }
 
   readonly #send = Effect.fn("ChannelRequestReturns.send")(function* (

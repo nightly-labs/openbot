@@ -201,6 +201,13 @@ export function channelHandoffSenderAgentId(request: ChannelMessage): string | n
     : null;
 }
 
+const KEPT_SOURCE_MESSAGES = 30;
+
+function withSourceMessage(sourceMessageIds: readonly string[], messageId: string): string[] {
+  const [origin, ...rest] = sourceMessageIds;
+  return origin === undefined ? [messageId] : [origin, ...rest.slice(1 - KEPT_SOURCE_MESSAGES), messageId];
+}
+
 export function channelHandoffSenderTaskId(request: ChannelMessage): string | null {
   return "senderTaskId" in request && isString(request.senderTaskId) && request.senderTaskId
     ? request.senderTaskId
@@ -928,7 +935,7 @@ export class ChannelService {
             dependencies: [],
             requestMessageId: heldReply(item) ? item.requestMessageId : id,
             expectedResult: isReplyTask(item) && !heldReply(item) ? TASK_EXPECTED_RESULT : item.expectedResult,
-            sourceMessageIds: [...item.sourceMessageIds.slice(-30), id],
+            sourceMessageIds: withSourceMessage(item.sourceMessageIds, id),
             revision: item.revision + 1,
             state: "queued",
             error: null,
@@ -1721,7 +1728,7 @@ export class ChannelService {
                         ...existing,
                         requestMessageId: task.requestMessageId,
                         attachmentDraftIds: task.attachmentDraftIds,
-                        sourceMessageIds: [...existing.sourceMessageIds.slice(-30), task.requestMessageId],
+                        sourceMessageIds: withSourceMessage(existing.sourceMessageIds, task.requestMessageId),
                         dependencies: [],
                         state: "queued",
                         revision: existing.revision + 1,
