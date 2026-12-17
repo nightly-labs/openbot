@@ -378,7 +378,7 @@ function termWeight(index: SearchIndex, term: string): number {
   return count === 0 ? 1 : Math.max(0.25, Math.log((size + 1) / (count + 0.5)) / Math.log((size + 1) / 1.5));
 }
 
-function textScore(text: SearchText, word: string, wordStem: string): number {
+function textScore(text: SearchText, word: string, wordStem: string) {
   return text.words.has(word) ? 1 : text.stems.has(wordStem) ? STEM_WEIGHT : 0;
 }
 
