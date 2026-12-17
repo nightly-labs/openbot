@@ -4155,11 +4155,13 @@ export class OpenBotToolRouter {
   }
 
   #inWorkflowStep(agentId: string, turnId: string): boolean {
-    return this.#mailbox
+    const routineDeliveries = this.#mailbox
       .findDeliveriesByTurn(agentId, turnId)
-      .some(
-        ({ delivery }) => delivery.sender.kind === "routine" && this.#routines.workflowRunSource(delivery.id) !== null,
-      );
+      .filter(({ delivery }) => delivery.sender.kind === "routine");
+    return (
+      routineDeliveries.length > 0 &&
+      routineDeliveries.every(({ delivery }) => this.#routines.workflowRunSource(delivery.id) !== null)
+    );
   }
 
   #requestedOnlyByTeammates(agentId: string, turnId: string): boolean {

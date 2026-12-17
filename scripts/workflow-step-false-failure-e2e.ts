@@ -36,6 +36,7 @@ const CALL_MARK = "FAILURE-CALL";
 const ANSWER = "Selected 50 posts and saved the evidence.";
 const NOTHING_FAILED = "Ninguno; la consulta REST autenticada devolvió 50 entradas válidas y se guardó la evidencia.";
 const REAL_FAILURE = "None of the servers responded.";
+const LABELED_FAILURE = "N/A: the API returned 503.";
 
 const FAKE_CODEX = `#!/usr/bin/env node
 const { appendFileSync } = require("node:fs");
@@ -333,6 +334,13 @@ try {
     JSON.stringify(real.select),
   );
   pass("The next step is skipped", real.next?.status === "skipped", JSON.stringify(real.next));
+
+  const labeled = await runWorkflow("labeled failure", agent.id, LABELED_FAILURE);
+  pass(
+    "A real failure that starts with 'N/A:' is accepted",
+    labeled.call.success === true && labeled.select?.status === "failed" && labeled.select.error === LABELED_FAILURE,
+    JSON.stringify({ call: labeled.call, select: labeled.select }),
+  );
 
   report.passed = true;
 } catch (error) {

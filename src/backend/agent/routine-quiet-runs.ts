@@ -38,24 +38,36 @@ export const ROUTINE_REPORT_FAILURE_TOOL = "routine_report_failure";
 
 const NO_FAILURE_WORDS = [
   "none",
+  "nothing",
+  "no errors",
+  "no failures",
   "n/a",
   "ninguno",
   "ninguna",
+  "nada",
   "aucun",
   "aucune",
+  "rien",
   "keine",
   "keiner",
+  "nichts",
+  "geen",
   "nessuno",
   "nessuna",
+  "niente",
   "nenhum",
   "nenhuma",
   "brak",
+  "нет",
   "无",
+  "無",
+  "没有",
   "なし",
+  "特になし",
   "없음",
 ];
 
-const NO_FAILURE_REASON = new RegExp(`^(?:${NO_FAILURE_WORDS.join("|")})\\s*(?:[;,.:\\-–—；，。：]|$)`, "iu");
+const NO_FAILURE_REASON = new RegExp(`^(?:${NO_FAILURE_WORDS.join("|")})\\s*(?:[;.；。]|$)`, "iu");
 
 export function saysNothingFailed(reason: string): boolean {
   return NO_FAILURE_REASON.test(reason.trim());
