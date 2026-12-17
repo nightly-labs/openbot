@@ -274,7 +274,7 @@ export function shortcutRefusal(
     const binding = resolveShortcut(other, overrides, environment);
     if (sameShortcut(binding, key)) return true;
     if (!recording || command === "askScreen" || other === "askScreen") return false;
-    return matchesKeyboardEvent(recording, shortcutHotkey(binding));
+    return shortcutKeyMatches(recording, binding);
   });
   if (owner) return { kind: "taken", command: owner };
   if (recording && !environment.browser && numberedIndex(key, "switchServer", environment) !== null)
@@ -296,10 +296,21 @@ export function shortcutHotkey({ code, ...modifiers }: ShortcutChord): HotkeyCho
   return normalizeHotkey({ key, ...modifiers });
 }
 
+export function punctuationPosition(key: ShortcutChord): HotkeyChord | undefined {
+  return Object.hasOwn(PUNCTUATION_CODE_MAP, key.code) ? normalizeHotkey(key) : undefined;
+}
+
 function shortcutCodeOfEvent({ key = "", code }: KeyboardEvent): string {
   if (/^[a-z]$/i.test(key)) return `Key${key.toUpperCase()}`;
   if (/^[0-9]$/.test(key)) return `Digit${key}`;
   return CHARACTER_CODES.get(key) ?? (code || key);
+}
+
+function shortcutKeyMatches(event: KeyboardEvent, key: ShortcutChord): boolean {
+  if (matchesKeyboardEvent(event, shortcutHotkey(key))) return true;
+  if (!/^[!-~]$/.test(event.key) || shortcutCodeOfEvent(event) !== key.code) return false;
+  const position = punctuationPosition(key);
+  return position !== undefined && matchesKeyboardEvent(event, position);
 }
 
 export function recordedShortcut(command: ShortcutCommand, event: KeyboardEvent): ShortcutChord | null {
@@ -309,16 +320,12 @@ export function recordedShortcut(command: ShortcutCommand, event: KeyboardEvent)
     const symbol = { ...key, shift: false };
     if (matchesKeyboardEvent(event, shortcutHotkey(symbol))) return symbol;
   }
-  return matchesKeyboardEvent(event, shortcutHotkey(key)) ? key : null;
-}
-
-export function shortcutTargetAllowed(target: EventTarget | null | undefined, key: ShortcutChord): boolean {
-  const movesCaret = !key.ctrl && !key.meta && !key.shift && key.code.startsWith("Arrow");
-  return !(movesCaret && editableTarget(target));
+  return shortcutKeyMatches(event, key) ? key : null;
 }
 
 export function shortcutMatches(event: KeyboardEvent, key: ShortcutChord): boolean {
-  return shortcutTargetAllowed(event.target, key) && matchesKeyboardEvent(event, shortcutHotkey(key));
+  const movesCaret = !key.ctrl && !key.meta && !key.shift && key.code.startsWith("Arrow");
+  return !(movesCaret && editableTarget(event.target)) && shortcutKeyMatches(event, key);
 }
 
 export function parseShortcutOverrides(value: string | null): ShortcutOverrides {

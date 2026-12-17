@@ -793,7 +793,7 @@ export function GlobalSearch(props: GlobalSearchProps) {
     }
     if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
     const index = Number(event.key) - 1;
-    if (!Number.isInteger(index) || index < 0 || index > 8) return;
+    if (!Number.isInteger(index) || index < 0 || index > 8 || props.isToggleShortcut?.(event)) return;
     event.preventDefault();
     activate(flatResults()[index]);
   }
@@ -809,7 +809,7 @@ export function GlobalSearch(props: GlobalSearchProps) {
           aria-describedby={undefined}
           onKeyDown={(event) => {
             if (matchesKeyboardEvent(event, "Escape")) props.onOpenChange(false);
-            else if (!event.defaultPrevented && props.isToggleShortcut?.(event)) {
+            else if (props.isToggleShortcut?.(event)) {
               event.preventDefault();
               if (!event.repeat) props.onOpenChange(false);
             }

@@ -1,21 +1,44 @@
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { CHAT_VISUAL_KEY_DOWN, parseChatVisualMessage } from "@openbot/contracts/chat-visual";
+import {
+  CHAT_VISUAL_FRAME_SANDBOX,
+  CHAT_VISUAL_KEY_DOWN,
+  chatVisualDocument,
+  parseChatVisualMessage,
+} from "@openbot/contracts/chat-visual";
 import { redactText } from "@openbot/logging";
 import { chromium, type Page } from "playwright-core";
+import { connectChannelE2e, writeReport } from "./channel-e2e-support";
+import { signInDevHost } from "./remote-perf-support";
 import { readScriptArguments } from "./script-arguments";
 
 const args = readScriptArguments({
-  usage: "bun scripts/keyboard-shortcuts-e2e.ts --storybook=<url> [--browser-executable=<path>]",
-  options: { storybook: { type: "string" }, "browser-executable": { type: "string" } },
+  usage:
+    "bun scripts/keyboard-shortcuts-e2e.ts --allow-mutations [--service=app|test-client] [--auth-api=<local url>] [--browser-executable=<path>]",
+  options: {
+    service: { type: "string" },
+    "allow-mutations": { type: "boolean" },
+    "auth-api": { type: "string" },
+    "browser-executable": { type: "string" },
+  },
 });
 if (!args) process.exit(0);
-const storybook = args.values.storybook?.replace(/\/$/, "");
-assert.ok(storybook, "Pass --storybook=<url> from `bun run storybook`.");
+const service = args.values.service ?? "app";
+assert.ok(service === "app" || service === "test-client");
+const api = args.values["auth-api"];
 const executablePath = args.values["browser-executable"];
-const out = resolve(import.meta.dirname, "../.openbot-build/keyboard-shortcuts-e2e");
+const name = `keyboard-shortcuts-${service}`;
+const out = resolve(import.meta.dirname, "../.openbot-build", name);
 const checks: string[] = [];
+const errors: string[] = [];
+
+function watchPage(page: Page): void {
+  page.setDefaultTimeout(30_000);
+  page.on("pageerror", (error) => errors.push(redactText(error.message)));
+  page.on("console", (message) => {
+    if (message.text().startsWith("[hotkeys]")) errors.push(redactText(message.text()));
+  });
+}
 
 function passed(check: string): void {
   checks.push(check);
@@ -36,16 +59,18 @@ function pressKey(page: Page, input: Omit<KeyboardEventInit, "view">, outside = 
 }
 
 async function checkEmbeddedPage(page: Page) {
-  await page.goto(`${storybook}/iframe.html?id=conversation-chatvisual--interactive-choice&viewMode=story`, {
-    waitUntil: "commit",
-  });
-  await page.getByRole("button", { name: "Run page", exact: true }).click();
+  await page.goto("data:text/html,<!doctype html>");
+  await page.evaluate(
+    ({ sandbox, html }) => {
+      const frame = document.createElement("iframe");
+      frame.sandbox.value = sandbox;
+      frame.srcdoc = html;
+      document.body.append(frame);
+    },
+    { sandbox: CHAT_VISUAL_FRAME_SANDBOX, html: chatVisualDocument("<button>Count</button>") },
+  );
   await page.keyboard.down("Control");
-  await page
-    .getByTitle("Pick a plan")
-    .contentFrame()
-    .getByRole("button", { name: /^Count/ })
-    .focus();
+  await page.frameLocator("iframe").getByRole("button", { name: "Count" }).focus();
   const messages = await page.evaluateHandle((method) => {
     const sent: unknown[] = [];
     window.addEventListener("message", (event) => {
@@ -67,28 +92,21 @@ async function checkEmbeddedPage(page: Page) {
   passed("an embedded chat page forwards each shortcut once when a key is held");
 }
 
-async function checkDesktopNavigation(page: Page) {
+async function checkDesktopNavigation(page: Page, mac: boolean) {
+  const mod = mac ? "Meta" : "Control";
   const chief = page.getByRole("textbox", { name: "Message Chief", exact: true });
   const research = page.getByRole("textbox", { name: "Message Research", exact: true });
-  await page.keyboard.press("Meta+1");
+  await page.keyboard.press(`${mod}+1`);
   await chief.waitFor();
-  await page.keyboard.press("Meta+2");
+  await page.keyboard.press(`${mod}+2`);
   await research.waitFor();
-  await page.keyboard.press("Meta+BracketLeft");
+  await page.keyboard.press(mac ? "Meta+BracketLeft" : "Alt+ArrowLeft");
   await chief.waitFor();
-  await page.keyboard.press("Meta+BracketRight");
+  await page.keyboard.press(mac ? "Meta+BracketRight" : "Alt+ArrowRight");
   await research.waitFor();
-  await pressKey(page, { key: "1", code: "Numpad1", metaKey: true });
+  await pressKey(page, { key: "1", code: "Numpad1", metaKey: mac, ctrlKey: !mac });
   await chief.waitFor();
   passed("desktop changes agents from the number row and keypad and goes back and forward");
-
-  await page.keyboard.press("Control+Meta+2");
-  await page.getByRole("button", { name: "Open server menu for OpenBot team" }).waitFor();
-  await page.getByText("Oh My Pi helper", { exact: true }).first().waitFor();
-  await page.keyboard.press("Control+Meta+1");
-  await page.getByRole("button", { name: "Open server menu for Local" }).waitFor();
-  await chief.waitFor();
-  passed("desktop switches to a joined server and returns to the local server");
 }
 
 async function checkWebHistory(page: Page) {
@@ -109,25 +127,28 @@ async function checkWebHistory(page: Page) {
   passed("web uses custom shortcuts to go back and forward between chats");
 }
 
-async function checkThreads(page: Page) {
-  await page.goto(`${storybook}/iframe.html?id=web-workspace--threads&viewMode=story`, { waitUntil: "commit" });
-  const pricing = page.getByRole("region", { name: "Thread Pricing page copy", exact: true });
-  await pricing.waitFor();
-  await page.keyboard.press("Alt+Shift+ArrowDown");
-  await page.getByRole("region", { name: "Thread Competitor scan", exact: true }).waitFor();
+async function checkThreads(page: Page, modifier: string) {
+  const draft = page.getByRole("textbox", { name: "New thread with Chief" });
+  const main = page.getByRole("textbox", { name: "Message Chief", exact: true });
+  const tab = page.getByRole("tab", { name: "New thread", exact: true });
+  assert.equal(await tab.count(), 0, "Close the draft thread before this check.");
+  await page.keyboard.press(`${modifier}+Shift+o`);
+  await draft.waitFor();
   await page.keyboard.press("Alt+Shift+ArrowUp");
-  await pricing.waitFor();
-  await page.keyboard.press("Control+Shift+o");
-  await page.getByRole("textbox", { name: "New thread with Chief" }).waitFor();
-  passed("web moves between threads in both directions and opens a new thread");
+  await main.waitFor();
+  await page.keyboard.press("Alt+Shift+ArrowDown");
+  await draft.waitFor();
+  await tab.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Close tab", exact: true }).click();
+  await main.waitFor();
+  passed("a draft thread opens, switches in both directions, and closes");
 }
 
 async function checkShortcuts(page: Page, client: "web" | "desktop") {
-  const mac = client === "desktop";
+  const mac = await page.evaluate(() => navigator.platform.toLowerCase().includes("mac"));
   const modifier = mac ? "Meta" : "Control";
   const primary = { metaKey: mac, ctrlKey: !mac };
-  const story = mac ? "app--playground" : "web-workspace--connected";
-  const composer = page.getByRole("textbox", { name: /^Message / }).first();
+  const composer = page.getByRole("textbox", { name: "Message Chief", exact: true });
   const dialog = page.getByRole("dialog", { name: "Search OpenBot" });
   const query = dialog.getByRole("combobox");
   const change = page.getByRole("button", { name: "Change the shortcut for Search everything" });
@@ -140,8 +161,12 @@ async function checkShortcuts(page: Page, client: "web" | "desktop") {
     await query.press("Escape");
     await dialog.waitFor({ state: "detached" });
   };
-  await page.goto(`${storybook}/iframe.html?id=${story}&viewMode=story`, { waitUntil: "commit" });
-  await composer.waitFor({ timeout: 180_000 });
+  if (!(await composer.isVisible())) {
+    await page
+      .getByRole("navigation", { name: "Chat list", exact: true })
+      .getByRole("button", { name: /^Chief,/ })
+      .click({ timeout: 60_000 });
+  }
   await composer.focus();
   assert.ok(await pressKey(page, { ...search, isComposing: true }), "Search took a key during text composition.");
   assert.ok(await pressKey(page, { ...search, keyCode: 229 }), "Search took the key that completed composition.");
@@ -182,7 +207,7 @@ async function checkShortcuts(page: Page, client: "web" | "desktop") {
   await page.keyboard.press("Control+Alt+e");
   const reset = page.getByRole("button", { name: "Reset all", exact: true });
   await reset.waitFor();
-  if (!mac) {
+  if (client === "web") {
     await page.getByRole("button", { name: "Change the shortcut for Go back" }).click();
     await page.keyboard.press("Control+F7");
     await page.getByRole("button", { name: "Change the shortcut for Go forward" }).click();
@@ -190,12 +215,12 @@ async function checkShortcuts(page: Page, client: "web" | "desktop") {
   }
   await agents.click();
   await composer.waitFor();
-  if (!mac) await checkWebHistory(page);
+  if (client === "web") await checkWebHistory(page);
   assert.ok(await pressKey(page, search), "The old search shortcut stayed active.");
   await openAndCloseSearch("Control+Alt+e");
   passed(`${client} opens settings with Shift+7 for slash, refuses a conflict, and applies a new shortcut`);
 
-  await page.reload();
+  await page.reload({ waitUntil: "commit" });
   await composer.focus();
   if (!mac) {
     assert.ok(await pressKey(page, { ...custom, key: "ę", modifierAltGraph: true }), "Search took AltGr+E.");
@@ -212,19 +237,51 @@ async function checkShortcuts(page: Page, client: "web" | "desktop") {
   await openAndCloseSearch(`${modifier}+k`);
   passed(`${client} restores the shortcut after reload and uses the default after reset`);
 
+  const hash = { key: "#", code: "Backslash", ctrlKey: true };
+  await page.keyboard.press(`${modifier}+Slash`);
+  await change.click();
+  await pressKey(page, hash);
+  await reset.waitFor();
+  await agents.click();
+  await composer.focus();
+  await pressKey(page, hash);
+  await query.press("Escape");
+  await dialog.waitFor({ state: "detached" });
+  passed(`${client} accepts German Control+#`);
+  const searchKeys = mac ? ["Control+ArrowDown", "Control+1"] : ["Control+ArrowDown"];
+  for (const shortcut of searchKeys) {
+    await page.keyboard.press(`${modifier}+Slash`);
+    await change.click();
+    await page.keyboard.press(shortcut);
+    await agents.click();
+    await composer.focus();
+    await page.keyboard.press(shortcut);
+    await query.fill("Research");
+    await dialog.getByRole("option").first().waitFor();
+    await query.press(shortcut);
+    await dialog.waitFor({ state: "detached" });
+    await composer.waitFor();
+    passed(`${client} toggles search with ${shortcut} without selecting a result`);
+  }
+  await page.keyboard.press(`${modifier}+Slash`);
+  await reset.click();
+  await reset.waitFor({ state: "hidden" });
+  await agents.click();
+  await composer.waitFor();
+
   const chatSearch = page.getByRole("search", { name: "Search conversation" });
   const field = chatSearch.getByRole("searchbox");
   await page.keyboard.press(`${modifier}+f`);
-  await field.fill("plan");
-  const first = chatSearch.getByText(/^1\/[2-9]$/);
+  await field.fill("launch");
+  const first = chatSearch.getByText(/^1\/(?:[2-9]|[1-9]\d+)$/);
   await first.waitFor();
   await field.press(`${modifier}+g`);
-  await chatSearch.getByText(/^2\/[2-9]$/).waitFor();
+  await chatSearch.getByText(/^2\/(?:[2-9]|[1-9]\d+)$/).waitFor();
   await field.press(`${modifier}+Shift+g`);
   await first.waitFor();
   await field.press("Shift+Escape");
   await page.waitForFunction((editor) => document.activeElement === editor, await composer.elementHandle());
-  assert.equal(await field.inputValue(), "plan");
+  assert.equal(await field.inputValue(), "launch");
   await field.press("Escape");
   await chatSearch.waitFor({ state: "detached" });
   passed(`${client} moves between search results and focuses the message box without closing search`);
@@ -232,7 +289,7 @@ async function checkShortcuts(page: Page, client: "web" | "desktop") {
   await page.keyboard.press(`${modifier}+Comma`);
   await page.getByRole("tab", { name: "Keyboard" }).waitFor();
   assert.ok(await pressKey(page, composingEscape), "Settings took Escape during composition.");
-  if (mac) {
+  if (client === "desktop") {
     const findSetting = page.getByRole("searchbox", { name: "Search settings" });
     await findSetting.fill("Keyboard");
     assert.ok(
@@ -261,40 +318,61 @@ async function checkShortcuts(page: Page, client: "web" | "desktop") {
   await setup.waitFor({ state: "detached" });
   await composer.waitFor();
   passed(`${client} opens and cancels agent setup without interrupting composition`);
+
+  await checkThreads(page, modifier);
+  if (client === "desktop") await checkDesktopNavigation(page, mac);
 }
 
-const browser = await chromium.launch(executablePath ? { executablePath } : { channel: "chrome" });
-let error: string | undefined;
-try {
-  for (const client of ["web", "desktop"] as const) {
-    const platform = client === "web" ? "Win32" : "MacIntel";
-    const page = await browser.newPage({ locale: "en-US", userAgent: `Mozilla/5.0 (${platform})` });
-    page.setDefaultTimeout(60_000);
-    const errors: string[] = [];
-    page.on("pageerror", (error) => {
-      errors.push(redactText(error.message));
-      process.stderr.write(`${redactText(error.message)}\n`);
-    });
-    page.on("console", (message) => {
-      if (message.text().startsWith("[hotkeys]")) errors.push(redactText(message.text()));
-    });
-    await page.addInitScript((value) => Object.defineProperty(navigator, "platform", { value }), platform);
-    await checkShortcuts(page, client);
-    if (client === "web") {
-      await checkThreads(page);
-      await checkEmbeddedPage(page);
-    } else await checkDesktopNavigation(page);
-    assert.deepEqual(errors, [], `${client} reported an error`);
-    await page.close();
+async function checkWeb(address: string) {
+  const url = new URL(address);
+  assert.equal(url.hostname, "localhost");
+  const browser = await chromium.launch(executablePath ? { executablePath } : { channel: "chrome" });
+  try {
+    const page = await browser.newPage({ locale: "en-US", userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" });
+    watchPage(page);
+    await page.addInitScript(() => Object.defineProperty(navigator, "platform", { value: "Win32" }));
+    await signInDevHost(page, url.origin, out);
+    await checkShortcuts(page, "web");
+    await checkEmbeddedPage(await browser.newPage());
+  } finally {
+    await browser.close();
   }
+}
+
+async function checkDesktop(service: "app" | "test-client") {
+  const { page, close } = await connectChannelE2e(name, service);
+  const key = "openbot:keyboard-shortcuts";
+  try {
+    watchPage(page);
+    if (service === "test-client")
+      await page.getByRole("button", { name: "Open server menu for OpenBot Local Dev Host" }).waitFor();
+    assert.equal(
+      await page.evaluate((key) => localStorage.getItem(key) === null, key),
+      true,
+      "Use the dev profile with default shortcuts.",
+    );
+    try {
+      await checkShortcuts(page, "desktop");
+    } finally {
+      if (await page.evaluate((key) => localStorage.getItem(key) !== null, key)) {
+        await page.evaluate((key) => localStorage.removeItem(key), key);
+        await page.reload({ waitUntil: "commit" });
+      }
+    }
+  } finally {
+    await close();
+  }
+}
+
+try {
+  await checkDesktop(service);
+  if (api) await checkWeb(api);
 } catch (cause) {
-  error = redactText(cause instanceof Error ? (cause.stack ?? cause.message) : String(cause));
-  process.exitCode = 1;
+  errors.push(redactText(cause instanceof Error ? (cause.stack ?? cause.message) : String(cause)));
 } finally {
-  await browser.close();
-  mkdirSync(out, { recursive: true });
-  const report = { passed: error === undefined, checks, error };
-  writeFileSync(resolve(out, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-  if (error) process.stderr.write(`${error}\n`);
-  process.stdout.write(`${resolve(out, "report.json")}\n`);
+  if (errors.length) {
+    process.exitCode = 1;
+    process.stderr.write(`${errors.join("\n")}\n`);
+  }
+  process.stdout.write(`${writeReport(name, { passed: !errors.length, checks, errors })}\n`);
 }

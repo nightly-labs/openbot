@@ -1684,7 +1684,7 @@ export function createConversationViewScope(props: ConversationProps) {
     holding: false,
     settled: false,
   };
-  const [conversationPanelElement, setConversationPanelElement] = createSignal<HTMLElement>();
+  let conversationPanel: HTMLElement | undefined;
   const [browserSurface, setBrowserSurface] = createSignal<HTMLDivElement>();
   const [browserPaneSurface, setBrowserPaneSurface] = createSignal<HTMLDivElement>();
   const browserWindowShown = () => browserWindowOpen() && props.browserEnabled !== false;
@@ -1893,7 +1893,7 @@ export function createConversationViewScope(props: ConversationProps) {
     if (!saved && props.agent?.id === agentId) setScopedComposerError(failure);
   }
 
-  const keyboardDocument = () => conversationPanelElement()?.ownerDocument ?? document;
+  const [keyboardDocument, setKeyboardDocument] = createSignal<Document | null>(null);
   const shortcutOptions = {
     target: keyboardDocument,
     enabled: () => !props.workspaceCovered && !props.globalOverlayOpen,
@@ -1952,7 +1952,7 @@ export function createConversationViewScope(props: ConversationProps) {
     if (!tab) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    void closeBrowserTab(tab.id);
+    if (!event.repeat) void closeBrowserTab(tab.id);
   }
   createHotkeys(
     () => [
@@ -1966,7 +1966,8 @@ export function createConversationViewScope(props: ConversationProps) {
         hotkey: { default: "Control+W", alternates: ["Meta+W"] },
         callback: closeActiveRemoteBrowserTab,
         options: {
-          target: keyboardDocument().defaultView ?? window,
+          capture: true,
+          target: keyboardDocument()?.defaultView,
           enabled:
             shortcutOptions.enabled() &&
             props.server?.kind === "remote" &&
@@ -2058,7 +2059,8 @@ export function createConversationViewScope(props: ConversationProps) {
       setOpenReactionMessageId(null);
       setExpandedEmojiMessageId(null);
     };
-    const keyboardTarget = keyboardDocument();
+    const keyboardTarget = conversationPanel?.ownerDocument ?? document;
+    setKeyboardDocument(keyboardTarget);
     const keyboardWindow = keyboardTarget.defaultView ?? window;
     window.addEventListener("pointerdown", closeMessageMenus);
     const readerInput = scrollElement;
@@ -2730,7 +2732,6 @@ export function createConversationViewScope(props: ConversationProps) {
         };
         browserResizeObserver = new ResizeObserver(scheduleBoundsSync);
         browserResizeObserver.observe(surface);
-        const conversationPanel = conversationPanelElement();
         if (conversationPanel) browserResizeObserver.observe(conversationPanel);
         browserBoundsListeners = new AbortController();
         const { signal } = browserBoundsListeners;
@@ -2875,6 +2876,10 @@ export function createConversationViewScope(props: ConversationProps) {
     return target ? composerDraftKey(target) : null;
   });
 
+  const setConversationPanelElement = (element: HTMLElement) => {
+    conversationPanel = element;
+  };
+  const conversationPanelElement = () => conversationPanel;
   const setScrollElement = (element: HTMLDivElement) => {
     scrollElement = element;
     scrollFades.adopt(element);

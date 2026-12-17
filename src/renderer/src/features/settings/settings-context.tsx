@@ -458,6 +458,8 @@ const Settings = createSimpleContext({
       setAppSettingsOpenRequest((count) => count + 1);
     }
 
+    createSettingsShortcut(openAppSettings);
+
     function openNotificationLevels(serverId?: string, trigger?: HTMLElement | null): void {
       if (serverId) setNotificationFocusRequest({ serverId, nonce: ++notificationFocusNonce });
       setAppSettingsTab(undefined);
@@ -485,8 +487,6 @@ const Settings = createSimpleContext({
     function clearMobileInstallRequest(): void {
       setMobileInstallRequest(null);
     }
-
-    createSettingsShortcut(openAppSettings);
 
     onSettled(() => {
       const unsubscribe = settingsPort().onOpenSettings(() => openAppSettings());

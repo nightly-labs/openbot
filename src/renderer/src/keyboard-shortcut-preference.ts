@@ -1,6 +1,7 @@
 import type { AppTextKey } from "@openbot/i18n";
 import {
   parseShortcutOverrides,
+  punctuationPosition,
   resolveShortcut,
   type ShortcutChord,
   type ShortcutCommand,
@@ -9,11 +10,10 @@ import {
   serializeShortcutOverrides,
   shortcutHotkey,
   shortcutMatches,
-  shortcutTargetAllowed,
   shortcutText,
   withShortcut,
 } from "@openbot/ui/features/settings/keyboard-shortcuts";
-import { createHotkey } from "@tanstack/solid-hotkeys";
+import { createHotkeys } from "@tanstack/solid-hotkeys";
 import { createSignal } from "solid-js";
 import { currentDevicePlatform } from "./send-shortcut-preference";
 
@@ -95,19 +95,24 @@ export function insideOverlay(target: EventTarget | null): boolean {
 export function createShortcut(
   command: Exclude<ShortcutCommand, "askScreen">,
   action: () => void,
-  options: { target?: () => Window | Document; enabled?: () => boolean } = {},
+  options: { target?: () => Window | Document | null; enabled?: () => boolean } = {},
 ): void {
-  createHotkey(
-    () => shortcutHotkey(currentShortcut(command)),
-    (event) => {
-      if (event.defaultPrevented || insideOverlay(event.target)) return;
-      if (!shortcutTargetAllowed(event.target, currentShortcut(command))) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (!event.repeat) action();
+  const callback = (event: KeyboardEvent) => {
+    if (event.defaultPrevented || insideOverlay(event.target) || !matchesShortcut(event, command)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!event.repeat) action();
+  };
+  createHotkeys(
+    () => {
+      const key = currentShortcut(command);
+      return [
+        { hotkey: shortcutHotkey(key), callback, options: { scope: "workspace" } },
+        { hotkey: punctuationPosition(key), callback },
+      ];
     },
     () => ({
-      target: options.target?.() ?? document,
+      target: options.target ? options.target() : window,
       enabled: options.enabled?.() ?? true,
       ignoreInputs: false,
       preventDefault: false,
