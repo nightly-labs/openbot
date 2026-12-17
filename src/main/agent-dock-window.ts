@@ -47,6 +47,7 @@ type AgentDockWindowKind = "panel" | "tool" | "x11";
 
 export interface AgentDockWindowControllerOptions {
   windowKind: AgentDockWindowKind | null;
+  fitWindow: boolean;
   createWindow: (bounds: Rectangle) => BrowserWindow;
   loadWindow: (window: BrowserWindow) => Promise<void>;
   screen: Pick<Screen, "getAllDisplays" | "getPrimaryDisplay" | "getDisplayMatching" | "getCursorScreenPoint">;
@@ -215,7 +216,7 @@ export class AgentDockWindowController {
   }
 
   setExtent(rendererId: number, extent: AgentDockExtent | null): void {
-    if (this.#options.windowKind !== "panel") return;
+    if (!this.#options.fitWindow) return;
     const entry = this.#liveWindows().find((item) => item.rendererId === rendererId);
     if (!entry) return;
     entry.reportedExtent = extent;
@@ -314,7 +315,7 @@ export class AgentDockWindowController {
 
   #placedBounds(entry: DockWindow, display: Display): Rectangle {
     const bounds = this.#boundsFor(display);
-    if (this.#options.windowKind !== "panel" || !entry.extent) return bounds;
+    if (!this.#options.fitWindow || !entry.extent) return bounds;
     return fittedAgentDockBounds(bounds, this.#presentation?.edge ?? "right", entry.extent, this.#zoom());
   }
 
