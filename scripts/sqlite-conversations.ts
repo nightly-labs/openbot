@@ -239,7 +239,8 @@ function readChat(database: OpenBotDatabase, agentId: string, threadId: string) 
   assert.equal(database.pinnedThreadMessageCount(threadId), 1);
   database.pinnedThreadMessages([threadId], 5);
   database.threadMessagePinner(threadId, "m0");
-  database.threadMessagesContaining(threadId, "Report", 2);
+  database.threadMessagesContaining(threadId, "Report", { limit: 2, pinnedOnly: false });
+  database.threadMessagesContaining(threadId, "Report", { limit: 2, pinnedOnly: true });
   database.unpinThreadMessage(threadId, "m0");
   database.searchConversationMessages("ab");
   database.searchConversationMessages("Report", agentId, undefined, 5, true, new Set(["other"]));

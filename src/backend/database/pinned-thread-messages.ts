@@ -90,16 +90,21 @@ export function threadMessagesContaining(
   db: DatabaseSync,
   threadId: string,
   quote: string,
-  limit: number,
+  options: { limit: number; pinnedOnly: boolean },
 ): ConversationMessage[] {
+  const pinnedFilter = options.pinnedOnly
+    ? `AND EXISTS (SELECT 1 FROM projection_pinned_thread_messages AS pins
+         WHERE pins.thread_id = messages.thread_id AND pins.message_id = messages.message_id)`
+    : "";
   return databaseRows(
     db
       .prepare(
-        `SELECT message_json FROM projection_thread_messages
-         WHERE thread_id = ? AND instr(lower(json_extract(message_json, '$.text')), lower(?)) > 0
-         ORDER BY ordinal DESC LIMIT ?`,
+        `SELECT messages.message_json FROM projection_thread_messages AS messages
+         WHERE messages.thread_id = ? AND instr(lower(json_extract(messages.message_json, '$.text')), lower(?)) > 0
+           ${pinnedFilter}
+         ORDER BY messages.ordinal DESC LIMIT ?`,
       )
-      .all(threadId, quote, limit),
+      .all(threadId, quote, options.limit),
   ).map((row) => decodeConversationMessageJson(requiredStringColumn(row, "message_json")));
 }
 
