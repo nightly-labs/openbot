@@ -1,3 +1,0 @@
-### Fixed
-
-- A Claude agent on a model with its own weekly limit, such as Claude Fable, no longer stays on "0% left" for days after Claude resets that limit early. Before, a usage reading that Claude Code answered from saved data, with no per-model values, could end the hold too early; Claude then refused the next turn, and OpenBot stopped its usage checks until the old reset time. Now such a reading keeps the hold and the checks every 15 minutes, and the first reading that shows room ends it. A per-model limit with an extra word in its name, such as "Fable only", now also counts. A joined server must also be on the new version.
