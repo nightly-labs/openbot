@@ -60,7 +60,7 @@ export function ServerOpenBotMcpLinkScreen() {
   );
 }
 
-function phaseOf(result: { self: LinkSideResult; peer: LinkSideResult }): LinkPhase {
+function phaseOf(result: { self: LinkSideResult; peer: LinkSideResult }) {
   if (result.self === "failed" || result.peer === "failed") return "failed";
   if (result.self === "waiting" || result.peer === "waiting") return "waiting";
   return "linked";

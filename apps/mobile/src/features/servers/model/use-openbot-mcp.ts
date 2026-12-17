@@ -102,12 +102,11 @@ export function useServerLinks(serverId: string) {
       const input: McpManagementInput = on
         ? { action: "link", peerHostId: side.peerHostId, peerName: side.peerName }
         : { action: "unlink", peerHostId: side.peerHostId };
-      results.push(
-        await own.manage(input, side.server.id).then(
-          (): LinkSideResult => "done",
-          (): LinkSideResult => "failed",
-        ),
+      const succeeded = await own.manage(input, side.server.id).then(
+        () => true,
+        () => false,
       );
+      results.push(succeeded ? "done" : "failed");
     }
     return { self: results[0] ?? "failed", peer: results[1] ?? "failed" };
   }
