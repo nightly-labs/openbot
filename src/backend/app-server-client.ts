@@ -1213,7 +1213,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   }
 
   #stopSubagent(threadId: string, stop: string): void {
-    const prefix = `${JSON.stringify([threadId]).slice(0, -1)},`;
+    const prefix = threadKeyPrefix(threadId);
     for (const key of this.#liveTurns) {
       const turnId = key.startsWith(prefix) ? JSON.parse(key)[1] : undefined;
       if (isString(turnId)) this.#stopSubagentTurn(threadId, turnId, stop);
