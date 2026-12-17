@@ -240,7 +240,7 @@ async function post(threads: MessagingThreads, connection: string, args: Dynamic
 
 const embed = {
   title: "  Nightly report  ",
-  description: `All checks passed. Key ${SECRET} is set.`,
+  description: "All checks passed.",
   url: "https://openbot.run/report",
   color: 0x5865f2,
   timestamp: "2026-11-09T10:00:00.000Z",
@@ -265,7 +265,7 @@ try {
     const connection = threads.store.connections()[0]?.connectionId ?? "";
     assert.ok(connection, "The Discord connection is missing.");
 
-    await step("text and embeds post as one message, with each secret masked", async () => {
+    await step("text and embeds post as one message", async () => {
       const sent = await post(threads, connection, {
         text: "Report of the night",
         embeds: [embed, { description: "Second" }],
@@ -274,11 +274,7 @@ try {
       assert.equal(sent.bodies.length, 1);
       const body = sent.bodies[0] ?? {};
       assert.equal(body.content, "Report of the night");
-      assert.deepEqual(body.embeds, [
-        { ...embed, title: "Nightly report", description: "All checks passed. Key [redacted] is set." },
-        { description: "Second" },
-      ]);
-      assert.ok(!JSON.stringify(sent.bodies).includes(SECRET), "A secret reached Discord.");
+      assert.deepEqual(body.embeds, [{ ...embed, title: "Nightly report" }, { description: "Second" }]);
       assert.match(
         String(sent.result.url),
         new RegExp(`^https://discord\\.com/channels/${GUILD}/${CHANNEL}/[0-9]+$`, "u"),
@@ -318,16 +314,24 @@ try {
       return { posts: sent.bodies.length };
     });
 
-    await step("Signal refuses the embeds of a long text, and nothing is posted", async () => {
+    await step("a post with a saved secret in its text or an embed is refused, and nothing is posted", async () => {
       const long = Array.from({ length: 60 }, (_, index) => `Line ${index} ${"x".repeat(60)}`).join("\n");
-      const sent = await post(threads, connection, {
-        text: long,
-        embeds: [{ title: "Report", url: `https://${SECRET}/report` }],
-      });
-      assert.equal(sent.success, false, "A post with a broken link was accepted.");
-      assert.equal(sent.requests.length, 1);
-      assert.equal(sent.bodies.length, 0, "A part of the text was posted.");
-      return { posted: 0 };
+      const cases: DynamicRecord[] = [
+        { text: SECRET },
+        { text: `Key ${SECRET} is set.` },
+        { text: "Report", embeds: [{ title: "Report", fields: [{ name: "Key", value: SECRET }] }] },
+        { text: long, embeds: [{ title: "Report", url: `https://${SECRET}/report` }] },
+      ];
+      for (const args of cases) {
+        const sent = await post(threads, connection, args);
+        assert.equal(sent.success, false, `Accepted ${JSON.stringify(args).slice(0, 80)}`);
+        assert.equal(sent.requests.length, 0, "A post with a secret reached Signal.");
+        assert.equal(sent.bodies.length, 0, "A part of the post was sent.");
+        const error = String(sent.result.error);
+        assert.ok(error.startsWith("Nothing was sent"), error);
+        assert.ok(!error.includes(SECRET), "The refusal repeats the secret.");
+      }
+      return { refused: cases.length, posted: 0 };
     });
 
     await step("the tool refuses an invalid embed and posts nothing", async () => {
