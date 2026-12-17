@@ -1488,10 +1488,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             );
             this.#returnToListedModels(provider);
           }),
-        onAccountModelsListed: (provider, accountId) =>
-          requireProviderDriver(provider).catalog?.partialListAtStart
+        onAccountModelsListed: (provider, accountId) => {
+          this.#refreshPoolInUse(provider);
+          return requireProviderDriver(provider).catalog?.partialListAtStart
             ? Effect.void
-            : this.#endpoints.moveAccountAgentsOffUnlistedModels(provider, accountId),
+            : this.#endpoints.moveAccountAgentsOffUnlistedModels(provider, accountId);
+        },
         onProviderResumed: (provider) => {
           this.#drain.providerResumed(provider);
           this.#drain.scheduleDrains(
@@ -5518,7 +5520,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   #readyPoolMembers(provider: AgentProvider, model: string | null) {
-    return this.#providers.poolMembers(provider, model ?? "").filter(
+    const ready = this.#providers.poolMembers(provider, model ?? "").filter(
       (member) =>
         model === null ||
         this.#usageLimitReady({
@@ -5527,6 +5529,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           ...(member.accountId === DEFAULT_PROVIDER_ACCOUNT_ID ? {} : { providerAccountId: member.accountId }),
         }),
     );
+    if (model === null || requireProviderDriver(provider).catalog?.partialListAtStart) return ready;
+    const offering = ready.filter((member) => this.#poolAccountOffers(provider, member.accountId, model));
+    return offering.length > 0 ? offering : ready;
+  }
+
+  #poolAccountOffers(provider: AgentProvider, accountId: string, model: string): boolean {
+    if (accountId === DEFAULT_PROVIDER_ACCOUNT_ID) return true;
+    const listed = this.#providers.listedAccountModels(provider, accountId);
+    return listed === null || listed.some((option) => option.id === model);
   }
 
   #poolHasOtherAccount(agentId: string): boolean {
