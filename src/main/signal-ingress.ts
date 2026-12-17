@@ -54,6 +54,7 @@ import {
   type IngressFailure,
   type IngressHandler,
   type IngressState,
+  isSignalTelegramRefusal,
   type LinkedRoutePlatform,
   MessagingAdapterError,
   type MessagingIngress,
@@ -1328,6 +1329,7 @@ export class SignalIngress implements MessagingIngress {
       const socket = this.#socket;
       if (!socket || socket.readyState !== WebSocket.OPEN) return yield* telegramUnavailable();
       const requestId = crypto.randomUUID().replaceAll("-", "");
+      const linkedChats = this.#linkedRoutes.telegram;
       const answer = yield* Effect.callback<TelegramCallAnswer>((resume) => {
         this.#telegramCalls.set(requestId, (value) => resume(Effect.succeed(value)));
         const request: SignalClientMessage = {
@@ -1344,9 +1346,18 @@ export class SignalIngress implements MessagingIngress {
         Effect.ensuring(Effect.sync(() => this.#telegramCalls.delete(requestId))),
       );
       if (answer.ok) return answer.result;
-      return yield* new MessagingAdapterError({
-        cause: new TelegramCallError(answer.errorCode, answer.description, answer.retryAfter ?? null),
-      });
+      const refused = new TelegramCallError(answer.errorCode, answer.description, answer.retryAfter ?? null);
+      if (isSignalTelegramRefusal(refused) && "chat_id" in params)
+        this.#forgetTelegramChat(socket, linkedChats, String(params.chat_id));
+      return yield* new MessagingAdapterError({ cause: refused });
+    });
+  }
+
+  #forgetTelegramChat(socket: WebSocket, linkedChats: ReadonlySet<string> | null, chatId: string): void {
+    if (this.#socket !== socket || this.#linkedRoutes.telegram !== linkedChats || !linkedChats?.has(chatId)) return;
+    this.#setLinkedRoutes({
+      ...this.#linkedRoutes,
+      telegram: new Set([...linkedChats].filter((linkedChatId) => linkedChatId !== chatId)),
     });
   }
 
