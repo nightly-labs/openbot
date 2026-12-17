@@ -7,7 +7,7 @@ import { redactText } from "@openbot/logging";
 import { Effect, Exit } from "effect";
 import { app, BrowserWindow, type WebContents, webContents } from "electron";
 import { z } from "zod";
-import { browserUserControlResult } from "../src/backend/agent/prompts";
+import { browserUserControlHeldResult, browserUserControlResult } from "../src/backend/agent/prompts";
 import { BrowserHost } from "../src/backend/browser-host";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import type { DynamicToolCallParams, DynamicToolResult } from "../src/backend/protocol";
@@ -24,9 +24,18 @@ const reportPath = argument("report-path");
 const runId = argument("run-id");
 
 const cases: string[] = [];
+const USER_CONTROL_WAIT_MS = 3_000;
 const resultSchema = z.object({ status: z.literal("user-control-ended"), note: z.string(), next: z.string() });
+const heldResultSchema = z.object({ status: z.literal("user-control-held"), note: z.string(), next: z.string() });
 const tabListSchema = z.object({
-  tabs: z.array(z.object({ id: z.string(), chat: z.string(), otherChatWorking: z.literal(true).optional() })),
+  tabs: z.array(
+    z.object({
+      id: z.string(),
+      chat: z.string(),
+      otherChatWorking: z.literal(true).optional(),
+      userControl: z.literal(true).optional(),
+    }),
+  ),
 });
 const fixtureChats = new Map([
   ["fixture-thread", { agentId: "fixture-agent", sideThread: null }],
@@ -98,6 +107,7 @@ async function main(): Promise<void> {
     const captureState = { enabled: true, onRecord: () => {} };
     browser = new BrowserHost(window, join(fixtureRoot, "downloads"), join(fixtureRoot, "tabs.json"), {
       agentChat: (threadId) => fixtureChats.get(threadId) ?? null,
+      userControlWaitMs: USER_CONTROL_WAIT_MS,
       userBrowsing: {
         enabled: () => captureState.enabled,
         record: (agentId, step) => {
@@ -121,7 +131,9 @@ async function main(): Promise<void> {
       signal: AbortSignal,
     ): Promise<Exit.Exit<DynamicToolResult, unknown>> => {
       const userControl = (tabId: string) =>
-        host.awaitUserControlRelease(tabId).pipe(Effect.as(browserUserControlResult()));
+        host
+          .awaitUserControlRelease(tabId)
+          .pipe(Effect.map((released) => (released ? browserUserControlResult() : browserUserControlHeldResult())));
       const operation = Effect.suspend(() => {
         const heldTabId = host.userControlTabFor(call);
         return heldTabId ? userControl(heldTabId) : host.handleDynamicTool(call, { onUserControl: userControl });
@@ -153,12 +165,14 @@ async function main(): Promise<void> {
       assert(Exit.isSuccess(exit), "Tool call failed.");
       return exit.value;
     };
-    const userControlEnded = (result: DynamicToolResult) => {
+    const resultText = (result: DynamicToolResult) => {
       assert.equal(result.success, true);
       const text = result.contentItems.find((item) => item.type === "inputText");
       assert(text?.type === "inputText", "Missing user control result text.");
-      resultSchema.parse(JSON.parse(text.text));
+      return JSON.parse(text.text);
     };
+    const userControlEnded = (result: DynamicToolResult) => resultSchema.parse(resultText(result));
+    const userControlHeld = (result: DynamicToolResult) => heldResultSchema.parse(resultText(result));
     const startBlockingEvaluate = async (tabId: string, contents: WebContents, signal: AbortSignal) => {
       const call = params("evaluate", {
         tabId,
@@ -216,15 +230,30 @@ async function main(): Promise<void> {
     {
       const { tab } = await open();
       await runCauseEffect(host.takeUserControl(tab.id, { kind: "local" }));
-      const listing = routed(params("list_tabs", {}), never);
-      const listingState = settled(listing);
-      await turn();
-      assert.equal(listingState.done, false, "A tab list ran while a tab was held.");
+      const listing = success(await routed(params("list_tabs", {}), never));
+      const heldView = tabListSchema.parse(resultText(listing)).tabs.find((item) => item.id === tab.id);
+      assert.equal(heldView?.userControl, true, "The tab list did not mark the held tab.");
+      const status = success(await routed(params("status", {}), never));
+      assert.equal(status.success, true, "A status call did not run while a tab was held.");
+      const opened = success(await routed(params("open", { url: `${origin}/page-${++sequence}` }), never));
+      assert.equal(opened.success, true, "An open call did not run while a tab was held.");
+      assert.equal(listed(tab.id)?.userControl, true, "A tab-set call released the held tab.");
       host.releaseUserControl(tab.id);
-      userControlEnded(success(await listing));
-      const afterRelease = success(await routed(params("list_tabs", {}), never));
-      assert.equal(afterRelease.success, true, "A tab list after the release did not run.");
-      recordCases("tab-list-waits-for-held-tab", "tab-list-runs-after-release");
+      recordCases("tab-list-runs-while-tab-held", "status-runs-while-tab-held", "open-runs-while-tab-held");
+    }
+
+    {
+      const { tab } = await open();
+      await runCauseEffect(host.takeUserControl(tab.id, { kind: "local" }));
+      const startedAt = Date.now();
+      const held = success(await routed(params("snapshot", { tabId: tab.id, image: "never" }), never));
+      assert(Date.now() - startedAt >= USER_CONTROL_WAIT_MS - 100, "The held call ended before its limit.");
+      userControlHeld(held);
+      assert.equal(listed(tab.id)?.userControl, true, "The wait limit released the tab.");
+      host.releaseUserControl(tab.id);
+      const after = success(await routed(params("snapshot", { tabId: tab.id, image: "never" }), never));
+      assert.equal(after.success, true, "A call after the release did not run.");
+      recordCases("held-call-ends-at-wait-limit", "wait-limit-keeps-hold", "call-runs-after-limit-and-release");
     }
 
     {

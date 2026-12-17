@@ -256,6 +256,7 @@ function viewFrameBox(asked: BrowserViewViewport | undefined): { maxWidth: numbe
   };
 }
 const TAB_SET_TOOLS: ReadonlySet<string> = new Set(["open", "list_tabs", "status"]);
+const USER_CONTROL_WAIT_MS = 10 * 60_000;
 const VIEW_CONTEXT_MENU_MS = 1_500;
 const DIALOG_ACTION_WAIT_MS = 10_000;
 const OPEN_REDIRECT_WAIT_MS = 5_000;
@@ -633,6 +634,7 @@ export class BrowserHost {
   #downloadNotes: BrowserDownloadNote[] = [];
   #activeDownloads = 0;
   readonly #downloadStallMs: number;
+  readonly #userControlWaitMs: number;
   readonly #downloadStallTimers = new Set<NodeJS.Timeout>();
   readonly #recorder: BrowserRecorder;
   readonly #pageRequests = new BrowserPageRequests();
@@ -728,6 +730,7 @@ export class BrowserHost {
       userBrowsing?: BrowserUserBrowsing;
       hideFromWindowSwitchers?: (window: BaseWindow) => void;
       downloadStallMs?: number;
+      userControlWaitMs?: number;
     } = {},
   ) {
     this.#window = window;
@@ -767,6 +770,7 @@ export class BrowserHost {
     this.#serviceWorkerPreload = options.serviceWorkerPreload;
     this.#downloadsRoot = downloadsRoot;
     this.#downloadStallMs = options.downloadStallMs ?? DOWNLOAD_STALL_MS;
+    this.#userControlWaitMs = options.userControlWaitMs ?? USER_CONTROL_WAIT_MS;
     this.#statePath = statePath;
     this.#stateWritePath = statePath;
     this.#session = session.fromPartition("persist:openbot-browser", { cache: true });
@@ -1941,11 +1945,7 @@ export class BrowserHost {
   }
 
   userControlTabFor(params: DynamicToolCallParams): string | null {
-    if (TAB_SET_TOOLS.has(params.tool))
-      return (
-        this.listTabs().find((tab) => this.#userControlTabIds.has(tab.id) && this.#canUseToolTab(params, tab))?.id ??
-        null
-      );
+    if (TAB_SET_TOOLS.has(params.tool)) return null;
     const args = repairBrowserToolInput(params.tool, params.arguments).value;
     const tabId = isRecord(args) ? args.tabId : undefined;
     if (!isString(tabId) || !this.#userControlTabIds.has(tabId)) return null;
@@ -1953,14 +1953,16 @@ export class BrowserHost {
     return tab && this.#canUseToolTab(params, tab) ? tabId : null;
   }
 
-  awaitUserControlRelease(tabId: string): Effect.Effect<void> {
+  awaitUserControlRelease(tabId: string): Effect.Effect<boolean> {
     return Effect.suspend(() => {
-      if (!this.#userControlTabIds.has(tabId)) return Effect.void;
+      if (!this.#userControlTabIds.has(tabId)) return Effect.succeed(true);
       const released = Deferred.makeUnsafe<void>();
       const waiters = this.#userControlWaiters.get(tabId) ?? new Set<Deferred.Deferred<void>>();
       this.#userControlWaiters.set(tabId, waiters);
       waiters.add(released);
       return Deferred.await(released).pipe(
+        Effect.timeoutOption(this.#userControlWaitMs),
+        Effect.map(Option.isSome),
         Effect.ensuring(
           Effect.sync(() => {
             waiters.delete(released);

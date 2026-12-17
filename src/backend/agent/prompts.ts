@@ -1105,6 +1105,22 @@ export function browserTakeoverExpiredResult(): DynamicToolResult {
   return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
 }
 
+export function browserUserControlHeldResult(): DynamicToolResult {
+  return {
+    success: true,
+    contentItems: [
+      {
+        type: "inputText",
+        text: JSON.stringify({
+          status: "user-control-held",
+          note: "The user still controls this tab. The tool call did not run.",
+          next: "Do not call browser tools on this tab again in this turn. Tell the user in one short sentence what you need, and that they select “I’m done” in the browser when they finish. Then end your turn. After they answer, take a fresh snapshot before you act on this tab.",
+        }),
+      },
+    ],
+  };
+}
+
 export function browserUserControlResult(): DynamicToolResult {
   return {
     success: true,

@@ -320,7 +320,7 @@ export interface AgentBrowserHost extends AttentionBrowserHost, BrowserUploadTar
     hooks?: BrowserDynamicToolHooks,
   ): Effect.Effect<DynamicToolResult, BrowserOperationError>;
   userControlTabFor(params: DynamicToolCallParams): string | null;
-  awaitUserControlRelease(tabId: string): Effect.Effect<void>;
+  awaitUserControlRelease(tabId: string): Effect.Effect<boolean>;
   shareTab(tabId: string, target: { agentId: string; threadId: string }): void;
   unshareThread(threadId: string): void;
   agentTab(tabId: string, agentId: string): { title: string; url: string } | null;

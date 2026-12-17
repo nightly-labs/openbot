@@ -779,6 +779,14 @@ holds for callers that never reach `AgentService` -- the view gateway and remote
 refusal in `AgentService` stays beside it rather than being folded in: it also covers `open` and
 `list_tabs`, which name no tab, and it answers with a refusal instead of an error.
 
+User control ("Take over" on the browser bar of the full view) is different. An agent call on the
+held tab waits until the person selects "I’m done", for at most 10 minutes (`USER_CONTROL_WAIT_MS`).
+After the release, the agent gets `user-control-ended` and reads the page again. At the limit, it gets
+`user-control-held`: the person keeps the tab, and the agent tells the user what it needs and ends its
+turn. Before this limit, the turn stayed "working" until the person released the tab, for hours in
+#30394. `open`, `list_tabs` and `status` do not wait, and `list_tabs` marks the held tab with
+`userControl`. `scripts/browser-user-control-e2e.ts` checks this.
+
 | Event | Tabs |
 | --- | --- |
 | Turn succeeds | Stay open unless the agent called `close_tab`. |
