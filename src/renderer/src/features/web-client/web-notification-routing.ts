@@ -107,9 +107,10 @@ export function createWebNotificationRouting(options: {
     event: AgentEvent,
     agentId: string | null,
     hidden: boolean,
+    sideThread = false,
   ): boolean | null {
     if (!rules) return null;
-    const target = notificationTargetForAgentEvent(event, agentId);
+    const target = notificationTargetForAgentEvent(event, agentId, { sideThread });
     if (!target) return null;
     const threadId = agentEventRequestThread(event);
     const channelId = threadId === null ? null : (options.channelForThread(hostId, threadId)?.id ?? null);
@@ -172,7 +173,7 @@ export function createWebNotificationRouting(options: {
       const current = untrack(() => notifications.state(hostId));
       if (current.muted) return;
       const hidden = untrack(() => options.hiddenAgentIds(hostId)).has(agentId);
-      const allowed = rulesDecision(hostId, rules, event, agentId, hidden);
+      const allowed = rulesDecision(hostId, rules, event, agentId, hidden, soundOnly);
       if (allowed === null)
         show(hostId, event, agents, agentNotificationLevel(current.level, levels, agentId, hidden), soundOnly);
       else if (allowed) show(hostId, event, agents, "all", soundOnly);

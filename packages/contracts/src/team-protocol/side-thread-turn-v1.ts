@@ -14,6 +14,7 @@ export interface SideThreadTurnCompletedEvent {
   turnId: string;
   status: string;
   origin?: TurnOrigin;
+  answersUser?: true;
 }
 
 function isTurnOrigin(value: unknown): value is TurnOrigin {
@@ -28,7 +29,8 @@ export function sideThreadTurnEvent(value: unknown): SideThreadTurnCompletedEven
     !isIdentifier(value.taskId) ||
     !isString(value.turnId) ||
     !isString(value.status) ||
-    (value.origin !== undefined && !isTurnOrigin(value.origin))
+    (value.origin !== undefined && !isTurnOrigin(value.origin)) ||
+    (value.answersUser !== undefined && value.answersUser !== true)
   )
     throw new Error("Invalid side thread turn completion.");
   return {
@@ -39,6 +41,7 @@ export function sideThreadTurnEvent(value: unknown): SideThreadTurnCompletedEven
     turnId: value.turnId,
     status: value.status,
     ...(value.origin === undefined ? {} : { origin: value.origin }),
+    ...(value.answersUser === true ? { answersUser: true as const } : {}),
   };
 }
 
@@ -46,7 +49,7 @@ export function sideThreadTurnForPeer(
   event: Extract<AgentEvent, { type: "thread-turn-completed" }>,
 ): SideThreadTurnCompletedEvent | null {
   if (event.routine) return null;
-  const { agentId, threadId, turnId, status, origin } = event.turn;
+  const { agentId, threadId, turnId, status, origin, answersUser } = event.turn;
   return {
     type: "side-thread-turn-completed",
     agentId,
@@ -55,17 +58,26 @@ export function sideThreadTurnForPeer(
     turnId,
     status,
     ...(origin === undefined ? {} : { origin }),
+    ...(answersUser ? { answersUser } : {}),
   };
 }
 
 export function sideThreadTurnToCurrent(
   event: SideThreadTurnCompletedEvent,
 ): Extract<AgentEvent, { type: "thread-turn-completed" }> {
-  const { agentId, threadId, taskId, turnId, status, origin } = event;
+  const { agentId, threadId, taskId, turnId, status, origin, answersUser } = event;
   return {
     type: "thread-turn-completed",
     taskId,
     routine: false,
-    turn: { type: "turn-completed", agentId, threadId, turnId, status, ...(origin === undefined ? {} : { origin }) },
+    turn: {
+      type: "turn-completed",
+      agentId,
+      threadId,
+      turnId,
+      status,
+      ...(origin === undefined ? {} : { origin }),
+      ...(answersUser ? { answersUser } : {}),
+    },
   };
 }

@@ -230,7 +230,8 @@ The turn of another side thread goes through the optional `side-thread-turn-v1` 
 (`packages/contracts/src/team-protocol/side-thread-turn-v1.ts`) as a `side-thread-turn-completed`
 event, and the client changes it back to `thread-turn-completed` with `routine: false`. The joined
 desktop plays the completion sound and notifies as for the host's own side thread. The web client
-plays the completion sound only, and shows no notification. The phone app ignores the event. A host
+plays the completion sound only, and shows no notification. When the member saved notification rules,
+the web client plays it only while the rules allow thread replies. The phone app ignores the event. A host
 without the capability does not send it, and the client stays quiet for that turn, as before.
 
 The notification data has the thread of the event, not a task id, and the phone does not know the
