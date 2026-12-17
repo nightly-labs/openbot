@@ -6,6 +6,7 @@ import {
   parseSetNotificationExceptionInput,
 } from "@openbot/contracts/ipc";
 import {
+  NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY,
   NOTIFICATION_RULES_CAPABILITY,
   NOTIFICATION_RULES_ROUTES,
 } from "@openbot/contracts/team-protocol/notification-rules-v1";
@@ -41,7 +42,11 @@ export async function routeNotificationRules(
   if (url.pathname === NOTIFICATION_RULES_ROUTES.read) return json(200, visible(rules.rules(member.id)));
   if (url.pathname === NOTIFICATION_RULES_ROUTES.defaults) {
     const { defaults } = parseSetNotificationDefaultsInput(body);
-    return json(200, visible(await runCauseEffect(rules.setDefaults(member.id, defaults))));
+    const keepsOnlyMyAgents =
+      !capabilities.has(NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY) &&
+      rules.rules(member.id).defaults.onlyMyAgents === true;
+    const saved = keepsOnlyMyAgents ? { ...defaults, onlyMyAgents: true } : defaults;
+    return json(200, visible(await runCauseEffect(rules.setDefaults(member.id, saved))));
   }
   if (url.pathname === NOTIFICATION_RULES_ROUTES.exception) {
     const { exception } = parseSetNotificationExceptionInput(body);
@@ -79,8 +84,10 @@ export function visibleNotificationRules(
 ): NotificationRules {
   const hasChannels = rules.exceptions.some((exception) => exception.scope === "channel");
   const channelIds = hasChannels ? visibleChannelIds() : new Set<string>();
+  const otherMembersAgentIds = rules.otherMembersAgentIds?.filter((agentId) => !hiddenAgentIds.has(agentId));
   return {
     ...rules,
+    ...(otherMembersAgentIds === undefined ? {} : { otherMembersAgentIds }),
     exceptions: rules.exceptions.filter((exception) => {
       if (exception.scope === "agent") return !hiddenAgentIds.has(exception.id);
       if (exception.scope === "channel") return channelIds.has(exception.id);

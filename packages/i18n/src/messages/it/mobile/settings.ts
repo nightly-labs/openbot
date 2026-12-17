@@ -294,6 +294,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "Un nuovo messaggio in un canale a cui partecipi.",
   "mobile.settings.notificationRules.kind.thread": "Risposte nei thread",
   "mobile.settings.notificationRules.kind.threadHint": "Una risposta in un thread secondario che segui.",
+  "mobile.settings.notificationRules.onlyMyAgents": "Solo i miei agenti",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "Silenzia gli agenti che un ruolo dà solo ad altri membri. Silenzia anche le loro domande e approvazioni.",
   "mobile.settings.notificationRules.exceptionsTitle": "Eccezioni",
   "mobile.settings.notificationRules.exceptionsFooter":
     "Un agente, un server o un canale può avere tipi, dispositivi e silenzio propri.",

@@ -13,6 +13,7 @@ export const messages = {
   "email.side.moveDown": "下移",
   "email.side.moved": "已移动到第 {position} 位，共 {total} 个。",
   "email.accounts.label": "邮箱账号，{account}",
+  "email.accounts.allInboxes": "所有收件箱",
   "email.accounts.add": "添加账号",
   "email.accounts.defaultTag": "默认",
   "email.list.resize": "调整会话列表大小",

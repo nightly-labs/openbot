@@ -229,6 +229,10 @@ export const messages = {
     "원하는 알림 종류를 켜세요. 모든 서버, 에이전트, 채널의 기본값입니다.",
   "settings.notificationRules.groupNeedsMe": "에이전트가 나를 필요로 할 때",
   "settings.notificationRules.groupUpdates": "업데이트",
+  "settings.notificationRules.groupAgents": "에이전트",
+  "settings.notificationRules.onlyMyAgents": "내 에이전트만",
+  "settings.notificationRules.onlyMyAgentsDetail":
+    "역할이 다른 멤버에게만 준 에이전트를 음소거합니다. 질문과 승인도 음소거됩니다.",
   "settings.notificationRules.kindInput": "질문",
   "settings.notificationRules.kindInputDetail": "에이전트가 무언가를 묻고 기다립니다.",
   "settings.notificationRules.kindApproval": "승인",

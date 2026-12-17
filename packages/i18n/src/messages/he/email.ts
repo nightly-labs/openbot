@@ -13,6 +13,7 @@ export const messages = {
   "email.side.moveDown": "הזזה למטה",
   "email.side.moved": "הועבר למיקום {position} מתוך {total}.",
   "email.accounts.label": "חשבון תיבת הדואר, {account}",
+  "email.accounts.allInboxes": "כל תיבות הדואר הנכנס",
   "email.accounts.add": "הוספת חשבון",
   "email.accounts.defaultTag": "ברירת מחדל",
   "email.list.resize": "שינוי גודל רשימת השרשורים",

@@ -38,7 +38,7 @@ import { type DynamicRecord, isNumber, isOneOf, isString } from "@openbot/contra
 import { QueueEditRejectedError } from "@openbot/contracts/team-protocol/queue-edit-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText } from "@openbot/logging";
-import { Effect, Result } from "effect";
+import { Effect, Result, Schema } from "effect";
 import {
   AttachmentFiles,
   type ExportedAttachmentFile,
@@ -106,6 +106,15 @@ export interface TeammateRequestSender {
   senderTaskId?: string;
 }
 
+const ReminderReference = Schema.Struct({
+  memberId: Schema.NonEmptyString,
+  threadId: Schema.NonEmptyString,
+  day: Schema.NonEmptyString,
+  items: Schema.Array(Schema.Struct({ id: Schema.NonEmptyString, updatedAt: Schema.NonEmptyString })),
+});
+export type ReminderReference = typeof ReminderReference.Type;
+const isReminderReference = Schema.is(ReminderReference);
+
 interface StoredMessage {
   channelId?: string | undefined;
   messaging?: MessagingOrigin;
@@ -128,6 +137,8 @@ interface StoredMessage {
   expectsReply?: false;
   welcome?: true;
   agentSetup?: true;
+  reminder?: true;
+  reminderRef?: ReminderReference;
   createdAt: string;
 }
 
@@ -299,6 +310,7 @@ interface EnqueueInput {
   expectsReply?: boolean | undefined;
   welcome?: boolean;
   agentSetup?: boolean;
+  reminder?: { ref: ReminderReference; current(): boolean };
   draftIds?: string[];
   voiceRecordingDraftId?: string;
   sourcePaths?: string[];
@@ -851,6 +863,7 @@ export class MailboxStore {
         : undefined;
       try {
         validateRecipients();
+        if (input.reminder && !input.reminder.current()) throw new Error(sourceText("error.agent.followUpsStale"));
       } catch (error) {
         yield* removeTransfers;
         throw error;
@@ -883,6 +896,7 @@ export class MailboxStore {
         ...(input.expectsReply === false ? { expectsReply: false as const } : {}),
         ...(input.welcome ? { welcome: true as const } : {}),
         ...(input.agentSetup ? { agentSetup: true as const } : {}),
+        ...(input.reminder ? { reminder: true as const, reminderRef: input.reminder.ref } : {}),
         createdAt,
       };
       const deliveries = recipients.map<StoredDelivery>((recipientAgentId) => ({
@@ -1103,7 +1117,8 @@ export class MailboxStore {
       this.#state.messages,
       () => new Set(),
       (ids, message) => {
-        if (message.channelId || message.messaging || message.taskId || message.welcome) ids.add(message.id);
+        if (message.channelId || message.messaging || message.taskId || message.welcome || message.reminder)
+          ids.add(message.id);
       },
     );
     return this.#keptExecutionMessageIds.index;
@@ -1254,6 +1269,14 @@ export class MailboxStore {
 
   isWelcomeDelivery(deliveryId: string): boolean {
     return this.#messageOfDelivery(deliveryId)?.welcome === true;
+  }
+
+  isReminderDelivery(deliveryId: string): boolean {
+    return this.#messageOfDelivery(deliveryId)?.reminder === true;
+  }
+
+  reminderReference(deliveryId: string): ReminderReference | undefined {
+    return this.#messageOfDelivery(deliveryId)?.reminderRef;
   }
 
   isAgentSetupDelivery(deliveryId: string): boolean {
@@ -1999,7 +2022,7 @@ export class MailboxStore {
     const failedAgentIds = new Set<string>();
     for (const { delivery, isCurrentFailure } of candidates) {
       const message = this.#listedMessage(delivery, messages);
-      if (!message || message.welcome) continue;
+      if (!message || message.welcome || message.reminder) continue;
       const seenAgentIds = isCurrentFailure ? failedAgentIds : workingAgentIds;
       if (seenAgentIds.has(delivery.recipientAgentId)) continue;
       seenAgentIds.add(delivery.recipientAgentId);
@@ -2156,7 +2179,7 @@ export class MailboxStore {
               ? AGENT_EXCHANGE_ITEM_TYPE
               : message.sender.kind === "routine"
                 ? "routine"
-                : message.welcome
+                : message.welcome || message.reminder
                   ? AGENT_WELCOME_ITEM_TYPE
                   : undefined,
         });
@@ -4119,6 +4142,14 @@ export class MailboxStore {
     });
   }
 
+  mainChatSenders(agentId: string): (string | undefined)[] {
+    const messages = this.#messagesById();
+    return this.#openDeliveriesOf(agentId).flatMap((delivery) => {
+      const message = messages.get(delivery.messageId);
+      return message && !message.taskId && isChatMessageFromPerson(message) ? [message.senderMember?.id] : [];
+    });
+  }
+
   hasQueuedDelivery(agentId: string): boolean {
     return this.#openDeliveriesOf(agentId).some((delivery) => delivery.status === "queued");
   }
@@ -5261,6 +5292,8 @@ function isStoredMessage(value: unknown): value is StoredMessage {
     (value.expectsReply === undefined || value.expectsReply === false) &&
     (value.welcome === undefined || value.welcome === true) &&
     (value.agentSetup === undefined || value.agentSetup === true) &&
+    (value.reminder === undefined || value.reminder === true) &&
+    (value.reminderRef === undefined || (value.reminder === true && isReminderReference(value.reminderRef))) &&
     isString(value.createdAt)
   );
 }
@@ -5359,6 +5392,7 @@ function isChatMessageFromPerson(message: StoredMessage): boolean {
   return (
     message.sender.kind === "user" &&
     message.welcome !== true &&
+    message.reminder !== true &&
     message.channelId === undefined &&
     message.messaging === undefined &&
     message.messagingReturn === undefined

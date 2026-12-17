@@ -1,3 +1,4 @@
+import { type FollowUpPreferences, isFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import { type AvatarColor, isAvatarColor } from "@openbot/contracts/ipc";
 import type { AccountSession, MobileConnectHostBinding } from "@openbot/contracts/mobile-connect";
 import { Context, Duration, Effect, Fiber, Layer, Option, Result, Schema } from "effect";
@@ -39,13 +40,14 @@ import type {
   SessionReads,
 } from "./types";
 
-interface UserRow {
+export interface UserRow {
   id: string;
   email: string;
   name: string | null;
   avatar_url: string | null;
   analytics_enabled: number | null;
   chat_color: string | null;
+  follow_up_preferences: string | null;
 }
 
 interface SessionUserRow extends UserRow {
@@ -59,7 +61,7 @@ type SessionLocator = { tokenHash: string } | { sessionId: string };
 
 function sessionUserSql(locator: SessionLocator): string {
   const match = "tokenHash" in locator ? "auth_sessions.token_hash = ?" : "auth_sessions.id = ?";
-  return `SELECT users.id, users.email, users.name, users.avatar_url, users.analytics_enabled, users.chat_color,
+  return `SELECT users.id, users.email, users.name, users.avatar_url, users.analytics_enabled, users.chat_color, users.follow_up_preferences,
        auth_sessions.id AS session_id, auth_sessions.expires_at, auth_sessions.last_used_at,
        EXISTS (
          SELECT 1 FROM mobile_auth_sessions WHERE mobile_auth_sessions.session_id = auth_sessions.id
@@ -838,7 +840,7 @@ export class D1AuthRepository implements AuthRepository {
           .prepare(
             `UPDATE users SET name = ?, updated_at = ?
          WHERE id = ?
-         RETURNING id, email, name, avatar_url, analytics_enabled, chat_color`,
+         RETURNING id, email, name, avatar_url, analytics_enabled, chat_color, follow_up_preferences`,
           )
           .bind(name, now, userId)
           .first<UserRow>(),
@@ -871,7 +873,9 @@ export class D1AuthRepository implements AuthRepository {
       yield* this.#sessionsChanged({ subjects: [`user:${userId}`] }, now);
       const row = yield* storeCall(() =>
         database
-          .prepare("SELECT id, email, name, avatar_url, analytics_enabled, chat_color FROM users WHERE id = ?")
+          .prepare(
+            "SELECT id, email, name, avatar_url, analytics_enabled, chat_color, follow_up_preferences FROM users WHERE id = ?",
+          )
           .bind(userId)
           .first<UserRow>(),
       );
@@ -939,13 +943,40 @@ export class D1AuthRepository implements AuthRepository {
           .prepare(
             `UPDATE users SET chat_color = ?, updated_at = ?
          WHERE id = ?
-         RETURNING id, email, name, avatar_url, analytics_enabled, chat_color`,
+         RETURNING id, email, name, avatar_url, analytics_enabled, chat_color, follow_up_preferences`,
           )
           .bind(chatColor, now, userId)
           .first<UserRow>(),
       );
       yield* this.#sessionsChanged({ subjects: [`user:${userId}`] }, now);
       if (!row) return yield* new AuthStoreError({ message: "User not found." });
+      return mapUser(row);
+    },
+    (operation) => operation.pipe(Effect.provide(this.#layer)),
+  ).bind(this);
+
+  readonly updateUserFollowUpPreferences = Effect.fn("D1AuthRepository.updateUserFollowUpPreferences")(
+    function* (
+      this: D1AuthRepository,
+      userId: string,
+      preferences: FollowUpPreferences,
+      now: number,
+    ): Effect.fn.Return<AuthUser | null, AuthStoreError, AuthDatabase> {
+      const database = yield* AuthDatabase;
+      const next = { ...preferences, revision: preferences.revision + 1 };
+      const row = yield* storeCall(() =>
+        database
+          .prepare(
+            `UPDATE users SET follow_up_preferences = ?, updated_at = ?
+         WHERE id = ? AND deleted_at IS NULL
+           AND COALESCE(json_extract(follow_up_preferences, '$.revision'), 0) = ?
+         RETURNING id, email, name, avatar_url, analytics_enabled, chat_color, follow_up_preferences`,
+          )
+          .bind(JSON.stringify(next), now, userId, preferences.revision)
+          .first<UserRow>(),
+      );
+      if (!row) return null;
+      yield* this.#sessionsChanged({ subjects: [`user:${userId}`] }, now);
       return mapUser(row);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -965,7 +996,7 @@ export class D1AuthRepository implements AuthRepository {
           .prepare(
             `UPDATE users SET avatar_url = ?, updated_at = ?
          WHERE id = ? AND avatar_url IS ?
-         RETURNING id, email, name, avatar_url, analytics_enabled, chat_color`,
+         RETURNING id, email, name, avatar_url, analytics_enabled, chat_color, follow_up_preferences`,
           )
           .bind(avatarUrl, now, userId, expectedAvatarUrl)
           .first<UserRow>(),
@@ -1082,7 +1113,7 @@ export class D1AuthRepository implements AuthRepository {
       const row = yield* storeCall(() =>
         database
           .prepare(
-            `SELECT users.id, users.email, users.name, users.avatar_url, users.analytics_enabled, users.chat_color
+            `SELECT users.id, users.email, users.name, users.avatar_url, users.analytics_enabled, users.chat_color, NULL AS follow_up_preferences
          FROM team_auth_tickets
          JOIN users ON users.id = team_auth_tickets.user_id
          WHERE team_auth_tickets.ticket_hash = ?`,
@@ -1956,7 +1987,7 @@ export class D1AuthRepository implements AuthRepository {
       const row = yield* storeCall(() =>
         database
           .prepare(
-            `SELECT users.id, users.email, users.name, users.avatar_url, users.analytics_enabled, users.chat_color
+            `SELECT users.id, users.email, users.name, users.avatar_url, users.analytics_enabled, users.chat_color, users.follow_up_preferences
          FROM auth_sessions JOIN users ON users.id = auth_sessions.user_id
          WHERE auth_sessions.id = ?`,
           )
@@ -1992,7 +2023,9 @@ export class D1AuthRepository implements AuthRepository {
     const database = yield* AuthDatabase;
     const existing = yield* storeCall(() =>
       database
-        .prepare("SELECT id, email, name, avatar_url, analytics_enabled, chat_color FROM users WHERE email = ?")
+        .prepare(
+          "SELECT id, email, name, avatar_url, analytics_enabled, chat_color, follow_up_preferences FROM users WHERE email = ?",
+        )
         .bind(email)
         .first<UserRow>(),
     );
@@ -2008,7 +2041,18 @@ export class D1AuthRepository implements AuthRepository {
         .bind(id, `email:${email}`, email, now, now)
         .run(),
     );
-    return { user: { id, email, name: null, avatarUrl: null, analyticsEnabled: null, chatColor: null }, created: true };
+    return {
+      user: {
+        id,
+        email,
+        name: null,
+        avatarUrl: null,
+        analyticsEnabled: null,
+        chatColor: null,
+        followUpPreferences: null,
+      },
+      created: true,
+    };
   });
 }
 
@@ -2058,7 +2102,8 @@ function storeHash(value: string): Effect.Effect<string, AuthStoreError> {
   return sha256(value).pipe(Effect.mapError(() => new AuthStoreError({ message: "Account store operation failed." })));
 }
 
-function mapUser(row: UserRow): AuthUser {
+export function mapUser(row: UserRow): AuthUser {
+  const preferences = row.follow_up_preferences ? JSON.parse(row.follow_up_preferences) : null;
   return {
     id: row.id,
     email: row.email,
@@ -2066,5 +2111,6 @@ function mapUser(row: UserRow): AuthUser {
     avatarUrl: row.avatar_url,
     analyticsEnabled: row.analytics_enabled === null ? null : row.analytics_enabled === 1,
     chatColor: isAvatarColor(row.chat_color) ? row.chat_color : null,
+    followUpPreferences: isFollowUpPreferences(preferences) ? preferences : null,
   };
 }

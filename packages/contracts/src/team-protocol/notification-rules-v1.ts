@@ -23,6 +23,7 @@ import {
 } from "./admin-wire";
 
 export const NOTIFICATION_RULES_CAPABILITY = "notification-rules-v1";
+export const NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY = "notification-only-my-agents-v1";
 
 export const NOTIFICATION_RULES_ROUTES = {
   read: "/v1/notification-rules",
@@ -42,7 +43,10 @@ const awaySeconds: AdminDecoder = (value) => {
 };
 const devices = fields({ computer: boolean, phone: boolean });
 const mute = nullable(fields({ until: nullable(count) }));
-const defaults = fields({ kinds, phoneOnlyWhenAway: boolean, awayAfterSeconds: awaySeconds, updatedAt: count });
+const defaults = fields(
+  { kinds, phoneOnlyWhenAway: boolean, awayAfterSeconds: awaySeconds, updatedAt: count },
+  { onlyMyAgents: boolean },
+);
 const exception = fields({
   scope: oneOf(...NOTIFICATION_SCOPES),
   id: identifier,
@@ -51,7 +55,10 @@ const exception = fields({
   devices,
   mute,
 });
-const rules = fields({ saved: boolean, defaults, exceptions: list(exception, NOTIFICATION_EXCEPTION_LIMIT) });
+const rules = fields(
+  { saved: boolean, defaults, exceptions: list(exception, NOTIFICATION_EXCEPTION_LIMIT) },
+  { otherMembersAgentIds: list(identifier, NOTIFICATION_EXCEPTION_LIMIT) },
+);
 const exact =
   (names: string[], decode: AdminDecoder): AdminDecoder =>
   (input) => {

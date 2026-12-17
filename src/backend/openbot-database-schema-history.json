@@ -414,5 +414,9 @@
     "index workflow_runs_open": null,
     "index workflow_runs_open_by_workflow": "CREATE INDEX WORKFLOW_RUNS_OPEN_BY_WORKFLOW ON WORKFLOW_RUNS ( WORKFLOW_ID , STATUS ) WHERE STATUS IN ( 'running' , 'approval' , 'stopping' )",
     "index workflow_steps_node_latest": "CREATE INDEX WORKFLOW_STEPS_NODE_LATEST ON WORKFLOW_STEPS ( WORKFLOW_ID , NODE_ID , CREATED_AT , ATTEMPT , STEP_ID )"
+  },
+  "82": {
+    "index proactive_follow_ups_due": "CREATE INDEX PROACTIVE_FOLLOW_UPS_DUE ON PROACTIVE_FOLLOW_UPS ( NEXT_DUE_AT ) WHERE NEXT_DUE_AT IS NOT NULL",
+    "table proactive_follow_ups": "CREATE TABLE PROACTIVE_FOLLOW_UPS ( MEMBER_ID TEXT PRIMARY KEY NOT NULL , STATE_JSON TEXT NOT NULL CHECK ( JSON_VALID ( STATE_JSON ) ) , NEXT_DUE_AT TEXT )"
   }
 }
