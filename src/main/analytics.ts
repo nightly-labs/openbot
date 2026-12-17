@@ -999,9 +999,11 @@ export class HostAnalytics {
   setInstallId(installId: string | null): void {
     if (this.#install?.id === (installId ?? undefined)) return;
     this.#install = installId ? { id: installId, email: null } : null;
-    if (installId || this.#trackingEnabled) return;
-    this.#uncleanExit = null;
-    this.#dropTracked();
+    if (!installId && !this.#trackingEnabled) {
+      this.#uncleanExit = null;
+      this.#dropTracked();
+    }
+    this.#configureReports();
   }
 
   #dropTracked(): void {

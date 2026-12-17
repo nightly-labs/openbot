@@ -70,6 +70,7 @@ export class TelemetrySwitch {
   readonly set = Effect.fn("TelemetrySwitch.set")(function* (this: TelemetrySwitch, off: boolean) {
     return yield* this.#writes.withPermit(
       Effect.gen({ self: this }, function* () {
+        if (this.#off && !off) yield* this.#removeInstallId();
         yield* writePreferenceFile(this.#path, { version: 1, off });
         this.#off = off;
         if (off) {
