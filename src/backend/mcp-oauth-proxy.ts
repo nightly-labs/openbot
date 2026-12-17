@@ -346,7 +346,14 @@ export class McpOAuthProxy {
     const refusedCallId = googleServer(target.url) && answersInBody(upstream.status) ? singleToolCallId(body) : null;
     if (refusedCallId !== null) {
       const approval = call && agentKey ? { call, agentKey, target, token, controller } : null;
-      return yield* this.#relayRefusedCall(upstream, refusedCallId, response, approval);
+      const rewriter = explainsRefusals
+        ? approvalRefusalRewriter(
+            upstream.headers.get("content-type"),
+            target.url,
+            sourceText("error.backend.mcpApprovalUnavailable"),
+          )
+        : null;
+      return yield* this.#relayRefusedCall(upstream, refusedCallId, response, controller, approval, rewriter);
     }
     response.writeHead(upstream.status, forwardedHeaders(upstream));
     response.flushHeaders();
@@ -376,13 +383,41 @@ export class McpOAuthProxy {
     upstream: Response,
     id: JsonRpcId,
     response: ServerResponse,
+    controller: AbortController,
     approval: ApprovalContext | null,
+    rewriter: ApprovalRefusalRewriter | null,
   ): Effect.fn.Return<void, McpOperationError> {
-    const text = yield* mcpCall(() => upstream.text());
-    const answer = answerFor(text, upstream.headers.get("content-type"), id);
+    const headers = forwardedHeaders(upstream);
+    const stream = upstream.body;
+    if (!stream) {
+      response.writeHead(upstream.status, headers);
+      response.end();
+      return;
+    }
+    const reader = stream.getReader();
+    const chunks: Uint8Array[] = [];
+    let bytes = 0;
+    while (bytes <= MAX_BODY_BYTES) {
+      const { done, value } = yield* mcpCall(() => reader.read());
+      if (done) break;
+      chunks.push(value);
+      bytes += value.byteLength;
+    }
+    const body = Buffer.concat(chunks);
+    if (bytes > MAX_BODY_BYTES) {
+      response.writeHead(upstream.status, headers);
+      yield* mcpCall(() => writeOut(response, body, controller.signal));
+      return yield* mcpCall(() => pipeBody(stream, response, controller.signal, null, reader));
+    }
+    const text = body.toString("utf8");
+    const answer = answerFor(
+      rewriter ? rewriter.push(text) + rewriter.end() : text,
+      upstream.headers.get("content-type"),
+      id,
+    );
     if (!answer) {
-      response.writeHead(upstream.status, forwardedHeaders(upstream));
-      response.end(text);
+      response.writeHead(upstream.status, headers);
+      response.end(body);
       return;
     }
     logger.warn("The MCP server refused a tool call. The sign-in proxy gives its answer to the provider.", {
@@ -390,7 +425,8 @@ export class McpOAuthProxy {
     });
     const need = approval ? approvalNeed(answer, true) : null;
     const resolved = approval && need ? yield* this.#approve(approval, need) : null;
-    writeJsonRpc(response, false, [resolved ?? answer]);
+    response.writeHead(200, { ...headers, "content-type": "application/json" });
+    response.end(JSON.stringify(resolved ?? answer));
   });
 
   readonly #forward = Effect.fn("McpOAuthProxy.forward")(function* (
