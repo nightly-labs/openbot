@@ -227,7 +227,7 @@ export const messages = {
   "error.provider.claudeLoginNotSaved":
     "Claude konnte die Anmeldung auf dem Mac nicht speichern. Starte den Mac, auf dem OpenBot läuft, neu und verbinde Claude dann erneut.",
   "error.provider.claudeGatewaySignIn":
-    "Deine Organisation hat Claude auf dem Computer, auf dem OpenBot läuft, auf die Anmeldung über ein Cloud gateway festgelegt. OpenBot kann diese Anmeldung nicht ausführen. Öffne auf diesem Computer Claude Code in einem Terminal, gib /login ein und melde dich an. Starte OpenBot danach neu.",
+    "Deine Organisation hat Claude auf dem Computer, auf dem OpenBot läuft, auf die Anmeldung über ein Cloud gateway festgelegt. OpenBot kann diese Anmeldung nicht ausführen. Öffne dort Claude Code in einem Terminal, gib /login ein und melde dich an. Starte OpenBot danach neu.",
   "error.provider.cliBusyRetry":
     "Die CLI von {provider} bearbeitet einen Durchlauf. Warte auf den Abschluss und versuche es erneut.",
   "error.provider.cliSigningIn":

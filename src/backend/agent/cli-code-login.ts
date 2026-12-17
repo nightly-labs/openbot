@@ -77,7 +77,7 @@ export const startCliCodeLogin = Effect.fnUntraced(function* (options: {
         (failure) =>
           new CliCodeLoginFailed({
             cause:
-              submitted && child.exitCode !== null
+              submitted && child.exitCode !== null && !(failure.cause instanceof ProviderSignInError)
                 ? new Error(sourceText("error.provider.codeLoginRefused"))
                 : failure.cause,
           }),

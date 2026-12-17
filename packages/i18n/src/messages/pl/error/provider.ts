@@ -218,7 +218,7 @@ export const messages = {
   "error.provider.claudeLoginNotSaved":
     "Claude nie mógł zapisać logowania na Macu. Uruchom ponownie Maca, na którym działa OpenBot, a potem połącz Claude jeszcze raz.",
   "error.provider.claudeGatewaySignIn":
-    "Twoja organizacja ustawiła Claude na komputerze, na którym działa OpenBot, na logowanie przez Cloud gateway. OpenBot nie może wykonać tego logowania. Na tym komputerze otwórz Claude Code w terminalu, wpisz /login i zaloguj się. Potem uruchom ponownie OpenBot.",
+    "Twoja organizacja ustawiła Claude na komputerze, na którym działa OpenBot, na logowanie przez Cloud gateway. OpenBot nie może wykonać tego logowania. Na tamtym komputerze otwórz Claude Code w terminalu, wpisz /login i zaloguj się. Potem uruchom ponownie OpenBot.",
   "error.provider.cliBusyRetry": "{provider} CLI pracuje nad turą. Zaczekaj, aż skończy, i spróbuj ponownie.",
   "error.provider.cliSigningIn": "{provider} CLI się loguje. Dokończ lub anuluj logowanie, a potem zaktualizuj.",
   "error.provider.cliBusyUpdate": "{provider} CLI pracuje nad turą. Zaczekaj, aż skończy, a potem zaktualizuj.",
