@@ -158,7 +158,7 @@ function WidgetKitSync({
   const routinesRef = useRef(routines);
   routinesRef.current = routines;
   const routinesLoadedAt = useRef(new Map<string, number>());
-  const routinesLoading = useRef(new Set<string>());
+  const routinesLoading = useRef(new Map<string, symbol>());
   const reloadRoutines = useRef(() => {});
   const serversRef = useRef(servers);
   serversRef.current = servers;
@@ -241,7 +241,10 @@ function WidgetKitSync({
             }
           : null,
         shortcutAgentChoosable: shortcutsSupported,
-        routines: routines.filter((item) => showsOnline(servers.find((server) => server.id === item.serverId))),
+        routines: routines.flatMap((item) => {
+          const server = servers.find((candidate) => candidate.id === item.serverId);
+          return server && showsOnline(server) ? [{ ...item, serverName: server.name }] : [];
+        }),
         picture: ({ serverId, agentId }) => {
           const agent = withPictures ? byKey.get(`${serverId}/${agentId}`) : undefined;
           return agent ? widgetPicture(kit.dir, agent) : null;
@@ -324,17 +327,28 @@ function WidgetKitSync({
   }, [kit, agents, locked, serversReady, servers.length]);
 
   useEffect(() => {
+    const kept = new Set(servers.map((server) => server.id));
+    for (const serverId of routinesLoadedAt.current.keys()) {
+      if (!kept.has(serverId)) routinesLoadedAt.current.delete(serverId);
+    }
+    setRoutines((current) =>
+      current.every((item) => kept.has(item.serverId)) ? current : current.filter((item) => kept.has(item.serverId)),
+    );
+  }, [servers]);
+
+  useEffect(() => {
     if (locked || !serversReady) return;
+    const run = Symbol("routines");
     const online = new Set(onlineKey.split(","));
     const stale = (serverId: string, now: number) =>
       now - (routinesLoadedAt.current.get(serverId) ?? 0) > ROUTINE_REFRESH_MS;
     const load = async (due: (serverId: string, now: number) => boolean) => {
       const now = Date.now();
       const targets = serversRef.current.filter(
-        (server) => online.has(server.id) && !routinesLoading.current.has(server.id) && due(server.id, now),
+        (server) => online.has(server.id) && routinesLoading.current.get(server.id) !== run && due(server.id, now),
       );
       if (targets.length === 0) return;
-      for (const server of targets) routinesLoading.current.add(server.id);
+      for (const server of targets) routinesLoading.current.set(server.id, run);
       const range = {
         from: new Date(now - ROUTINE_PAST_MS).toISOString(),
         to: new Date(now + ROUTINE_AHEAD_MS).toISOString(),
@@ -343,27 +357,32 @@ function WidgetKitSync({
         targets.map(async (server): Promise<ServerRoutines | null> => {
           try {
             const calendar = await actions.loadRoutineCalendar(range, server.id, undefined, ROUTINE_RUNS_PER_ROUTINE);
-            const channels = actions.channelStore.get(server.id).channels;
             return {
               serverId: server.id,
               serverName: server.name,
               calendar,
-              channelName: (channelId) => channels.find((channel) => channel.id === channelId)?.name ?? null,
+              channelName: (channelId) =>
+                actions.channelStore.get(server.id).channels.find((channel) => channel.id === channelId)?.name ?? null,
             };
           } catch {
             return null;
           } finally {
-            routinesLoading.current.delete(server.id);
+            if (routinesLoading.current.get(server.id) === run) routinesLoading.current.delete(server.id);
           }
         }),
       );
-      const targetIds = new Set(targets.map((server) => server.id));
       const kept = new Set(serversRef.current.map((server) => server.id));
-      for (const serverId of targetIds) routinesLoadedAt.current.delete(serverId);
-      const fresh = loaded.filter((item): item is ServerRoutines => item !== null && kept.has(item.serverId));
+      const fresh = loaded.filter(
+        (item): item is ServerRoutines =>
+          item !== null && kept.has(item.serverId) && (routinesLoadedAt.current.get(item.serverId) ?? 0) <= now,
+      );
+      const expired = targets.filter((server, index) => loaded[index] === null && stale(server.id, Date.now()));
+      if (fresh.length === 0 && expired.length === 0) return;
       for (const item of fresh) routinesLoadedAt.current.set(item.serverId, now);
+      for (const server of expired) routinesLoadedAt.current.delete(server.id);
+      const replaced = new Set([...fresh.map((item) => item.serverId), ...expired.map((server) => server.id)]);
       setRoutines((current) => [
-        ...current.filter((item) => !targetIds.has(item.serverId) && kept.has(item.serverId)),
+        ...current.filter((item) => !replaced.has(item.serverId) && kept.has(item.serverId)),
         ...fresh,
       ]);
     };
