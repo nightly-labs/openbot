@@ -1265,6 +1265,8 @@ export function createWebWorkspace(
             draft.host = { ...listedEarlyHost };
             if (appearance !== undefined) draft.host.appearance = appearance;
           } else if (connected && draft.host?.hostId === connected.hostId) {
+            if (connected.unverifiedPublicKey) draft.host.unverifiedPublicKey = connected.unverifiedPublicKey;
+            else delete draft.host.unverifiedPublicKey;
             draft.host.name = connected.name;
             draft.host.logoKey = connected.logoKey;
             if (connected.appearance !== undefined && !draft.capabilities.includes(HOST_APPEARANCE_CAPABILITY))

@@ -252,7 +252,7 @@ export class RemoteTeamDirectoryClient {
             handoversByHost.set(hostId, handovers);
             const devicePublicKey = yield* this.#trustedHostKey(hostId, candidate.devicePublicKey, handovers);
             const unverifiedPublicKey =
-              remoteHostFingerprint(devicePublicKey) === remoteHostFingerprint(candidate.devicePublicKey)
+              devicePublicKey.replace(/\s/gu, "") === candidate.devicePublicKey.replace(/\s/gu, "")
                 ? null
                 : candidate.devicePublicKey;
             const keyChangedAt = handovers.length

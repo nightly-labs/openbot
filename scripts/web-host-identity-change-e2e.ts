@@ -95,6 +95,11 @@ assert.equal(unsigned.saved, previous.publicKey, "The directory does not replace
 assert.equal(await hostSignatureAccepted(unsigned.host, current), false);
 report.unsignedChange = { keepsSavedKey: true, reportsListedKey: true, savedKeyUnchanged: true };
 
+const reformatted = await listedHost(current.publicKey.replaceAll("\n", "\r\n"), current);
+assert.equal(reformatted.host.unverifiedPublicKey, undefined, "The same key in other line breaks is no change.");
+assert.equal(await hostSignatureAccepted(reformatted.host, current), true);
+report.sameKeyOtherLineBreaks = { unverified: false, signatureAccepted: true };
+
 const approved = await listedHost(current.publicKey, current);
 assert.equal(approved.host.devicePublicKey, current.publicKey);
 assert.equal(approved.host.unverifiedPublicKey, undefined);
