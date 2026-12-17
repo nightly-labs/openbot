@@ -710,6 +710,8 @@ try {
       "I'm running into a permission error.",
       "I'm checking with the team.",
       "Estou vendo um erro de permissão no log.",
+      "I'm running on Claude Opus 5.5.",
+      "I am running in the OpenBot desktop app.",
     ];
     for (const answer of answers) {
       const mark = loggedTurns().length;
@@ -800,6 +802,7 @@ try {
       "Estou consultando o conector do Drive.",
       "Consultando o conector…",
       "I'm checking the connector now.",
+      "I'm running the connector query now.",
       "Let me query the connector.",
       "Deixa eu dar uma olhada no conector.",
     ];
