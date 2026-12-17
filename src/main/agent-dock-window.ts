@@ -26,6 +26,7 @@ import { setX11InputShape } from "./linux-x11-input-shape";
 import { keepPanelStationary } from "./mac-panel-activation";
 import { letPointerThrough, type PointerForwardingGate } from "./pointer-forwarding-gate";
 import { sendToRenderer } from "./renderer-ipc";
+import { WindowMoveBackLimit } from "./window-move-back-limit";
 import type { WindowsTopmostKeeper } from "./windows-topmost-keeper";
 
 const logger = createOpenBotLogger("agent-dock-window");
@@ -69,6 +70,7 @@ interface DockWindow {
   interactive?: boolean;
   keyboard?: boolean;
   inputShapeTimer?: ReturnType<typeof setTimeout> | undefined;
+  moveBacks: WindowMoveBackLimit;
 }
 
 export class AgentDockWindowController {
@@ -426,6 +428,7 @@ export class AgentDockWindowController {
               continue;
             }
             current.displayId = display.id;
+            current.moveBacks.reset();
             this.#applyZoom(current);
             const bounds = this.#placedBounds(current, display);
             if (!isDeepStrictEqual(current.window.getBounds(), bounds)) current.window.setBounds(bounds, false);
@@ -450,7 +453,12 @@ export class AgentDockWindowController {
     return Effect.try({
       try: () => {
         const window = this.#options.createWindow(this.#boundsFor(display));
-        const entry: DockWindow = { window, rendererId: window.webContents.id, displayId: display.id };
+        const entry: DockWindow = {
+          window,
+          rendererId: window.webContents.id,
+          displayId: display.id,
+          moveBacks: new WindowMoveBackLimit(),
+        };
         this.#windows.push(entry);
         const owned = () => this.#windows.includes(entry) && !window.isDestroyed();
         window.setHasShadow(false);
@@ -501,7 +509,7 @@ export class AgentDockWindowController {
           if (!display) return;
           const expected = this.#placedBounds(entry, display);
           const { x, y } = window.getBounds();
-          if (x !== expected.x || y !== expected.y) window.setBounds(expected, false);
+          if ((x !== expected.x || y !== expected.y) && entry.moveBacks.allow()) window.setBounds(expected, false);
         });
         window.on("closed", () => {
           this.#forget(window);
