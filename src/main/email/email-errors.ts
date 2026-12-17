@@ -295,10 +295,18 @@ const REFUSED_SEND_STEPS: ReadonlyMap<string, EmailErrorCode> = new Map([
   ["DATA", "message-refused"],
 ]);
 const UNCONFIRMED_SEND_CODES: ReadonlySet<EmailErrorCode> = new Set(["server", "network", "timeout"]);
+const ENHANCED_STATUS_SUBJECT_PATTERN = /^\d{3}[ -][245]\.(\d{1,3})\.\d{1,3}\b/u;
+const NOT_ADDRESS_STATUS_SUBJECTS: ReadonlySet<string> = new Set(["3", "4", "6"]);
+
+function refusedStep(record: FailureRecord): EmailErrorCode | undefined {
+  const refused = REFUSED_SEND_STEPS.get(record.command);
+  const subject = ENHANCED_STATUS_SUBJECT_PATTERN.exec(record.response)?.[1];
+  return refused && subject && NOT_ADDRESS_STATUS_SUBJECTS.has(subject) ? "message-refused" : refused;
+}
 
 function sendRefusal(cause: unknown): EmailErrorCode | null {
   for (const record of causeChain(cause)) {
-    const refused = REFUSED_SEND_STEPS.get(record.command);
+    const refused = refusedStep(record);
     const reply = Number(record.responseCode);
     if (!refused || !Number.isInteger(reply)) continue;
     if (reply >= 400 && reply < 500) return "busy";

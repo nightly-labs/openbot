@@ -184,12 +184,16 @@ Each request uses HTTPS only, a 5 s deadline and a size limit. The parser takes 
   or the log.
 - A send (`SmtpPool.send`, `sendFailure` in `email-errors.ts`) maps an SMTP reply to the step that
   failed: a 5xx at `MAIL FROM` is `sender-refused`, at `RCPT TO` `recipient-refused`, and at `DATA` or
-  after the message data `message-refused`. A 4xx at these steps is `busy`. Sign-in refusals stay
-  sign-in errors. When the connection ends or times out after the message data went out with no
+  after the message data `message-refused`. A 5xx with an enhanced status code (RFC 3463) for the
+  mail system, the network or the content (`5.3.x`, `5.4.x`, `5.6.x`, such as a daily sending limit)
+  is `message-refused` at every step, because the address is not the cause. A 4xx at these steps is
+  `busy`. Sign-in refusals stay sign-in errors. When the connection ends or times out after the
+  message data went out with no
   reply, the result is `maybe-sent`: the server can already have delivered it, so the text tells the
   user to ask a recipient before a second send. OpenBot reads the "message data sent" point from the
   nodemailer logger entry with `tnx: "message"`, linked to the send by its Message-ID. A loss before
-  that point keeps `network` or `timeout`.
+  that point keeps `network` or `timeout`. A send timeout closes the pool with `force`, so a
+  connection that still uploads the message stops and the server does not deliver it.
 
 ## Caches
 

@@ -311,7 +311,11 @@ export class SmtpPool {
       }).pipe(
         Effect.timeoutOrElse({
           duration: SEND_TIMEOUT_MS,
-          orElse: () => Effect.fail(emailError(dataSent() ? "maybe-sent" : "timeout")),
+          orElse: () =>
+            Effect.suspend(() => {
+              this.#drop(accountId, pooled, { force: true });
+              return Effect.fail(emailError(dataSent() ? "maybe-sent" : "timeout"));
+            }),
         }),
         Effect.tapError(() => Effect.sync(() => this.#drop(accountId, pooled))),
         Effect.ensuring(Effect.sync(() => pooled.sentData.delete(message.messageId))),
@@ -346,9 +350,9 @@ export class SmtpPool {
     });
   }
 
-  #drop(accountId: string, pooled: PooledTransport): void {
+  #drop(accountId: string, pooled: PooledTransport, options?: { force: boolean }): void {
     if (this.#transports.get(accountId) === pooled) this.#transports.delete(accountId);
-    pooled.transport.close();
+    pooled.transport.close(options);
   }
 }
 

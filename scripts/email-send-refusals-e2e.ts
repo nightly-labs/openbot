@@ -56,6 +56,19 @@ const SMTP_CASES: readonly SmtpCase[] = [
     refusal: { at: "RCPT TO", reply: "550 5.1.1 User unknown" },
     expected: "recipient-refused",
   },
+  {
+    name: "550 5.4.5 sending limit at MAIL FROM",
+    refusal: {
+      at: "MAIL FROM",
+      reply: "550-5.4.5 Daily user sending limit exceeded.\r\n550 5.4.5 Ask your provider for details",
+    },
+    expected: "message-refused",
+  },
+  {
+    name: "554 5.7.1 relay refusal at RCPT TO",
+    refusal: { at: "RCPT TO", reply: "554 5.7.1 Relay access denied" },
+    expected: "recipient-refused",
+  },
   { name: "554 at DATA", refusal: { at: "DATA", reply: "554 5.7.1 Transaction failed" }, expected: "message-refused" },
   {
     name: "554 after the message data",
