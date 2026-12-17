@@ -572,7 +572,7 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
     about:
       "Only the owner or an admin, for each provider. Off by default. On: in a voice conversation, the model gets the voice recording with the transcript, so it can correct errors in the transcript. The switch shows only for a provider that has a model that can hear audio, such as Codex or Gemini. A member asks the owner.",
     words: "voice audio recording recordings hear listen transcript transcription wav",
-    foundWithoutServerWord: ["audio", "recording", "recordings"],
+    foundWithoutServerWord: ["audio"],
   },
   {
     title: "Providers",
