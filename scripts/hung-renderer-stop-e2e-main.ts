@@ -13,12 +13,10 @@ interface MethodResult {
 
 const [crashDumps = "", ...methods] = process.argv.slice(-3);
 
-function dumpCount(directory: string): number {
-  let count = 0;
-  for (const entry of readdirSync(directory, { withFileTypes: true, recursive: true })) {
-    if (entry.isFile() && entry.name.endsWith(".dmp")) count += 1;
-  }
-  return count;
+function dumpCount(directory: string) {
+  return readdirSync(directory, { withFileTypes: true, recursive: true }).filter(
+    (entry) => entry.isFile() && entry.name.endsWith(".dmp"),
+  ).length;
 }
 
 function delay(ms: number): Promise<void> {
