@@ -85,6 +85,23 @@ export class GitHubConnectorStore {
     return JSON.parse(this.#cipher.decrypt(Buffer.from(value, "base64")));
   }
 
+  #decryptOrNull(value: string): unknown {
+    try {
+      return this.#decrypt(value);
+    } catch {
+      return null;
+    }
+  }
+
+  #readOtherAccounts(value: string): GitHubConnectorRecord[] {
+    const decrypted = this.#decryptOrNull(value);
+    if (!Array.isArray(decrypted)) return [];
+    return decrypted.flatMap((item) => {
+      const record = githubConnectorRecordSchema.safeParse(item);
+      return record.success ? [record.data] : [];
+    });
+  }
+
   readonly #readEffect = Effect.fn("GitHubConnectorStore.read")(function* (
     this: GitHubConnectorStore,
   ): Effect.fn.Return<readonly GitHubConnectorRecord[], GitHubOperationError> {
@@ -100,9 +117,7 @@ export class GitHubConnectorStore {
     return yield* githubDecode(() => {
       const envelope = envelopeSchema.parse(JSON.parse(source));
       const first = githubConnectorRecordSchema.parse(this.#decrypt(envelope.record));
-      const others = envelope.accounts
-        ? githubConnectorRecordSchema.array().parse(this.#decrypt(envelope.accounts))
-        : [];
+      const others = envelope.accounts ? this.#readOtherAccounts(envelope.accounts) : [];
       return [first, ...others.filter((record) => record.userId !== first.userId)];
     }).pipe(
       Effect.mapError(

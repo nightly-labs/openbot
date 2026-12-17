@@ -1,5 +1,6 @@
 import {
   type GitHubConnectorAccount,
+  githubConnectorAccountsState,
   type HostGitHubConnectorStatus,
   MAX_GITHUB_CONNECTOR_ACCOUNTS,
 } from "@openbot/contracts/ipc";
@@ -42,7 +43,8 @@ export function GitHubConnectorPage({
   const { githubConnector, disconnectGitHubAccount } = useMobileWorkspaceActions();
   const action = useConnectorAction(query.refetch);
   const status = query.data;
-  const repositories = useGitHubRepositories(server.id, status?.state === "connected");
+  const accountsState = status ? githubConnectorAccountsState(status) : null;
+  const repositories = useGitHubRepositories(server.id, accountsState === "connected");
   const host = server.name;
   if (!status) return <ConnectorLoading query={query} />;
   const send = (route: GitHubConnectorRoute) => githubConnector(route, server.id);
@@ -58,7 +60,7 @@ export function GitHubConnectorPage({
   const login = status.login ?? "";
   const accounts = status.accounts ?? [];
   const listsAccounts =
-    status.accounts !== null && accounts.length > 0 && (status.state === "connected" || status.state === "expired");
+    status.accounts !== null && accounts.length > 0 && (accountsState === "connected" || accountsState === "expired");
   const canAddAccount = listsAccounts && accounts.length < MAX_GITHUB_CONNECTOR_ACCOUNTS;
   const removeAccount = (account: GitHubConnectorAccount) =>
     void action.perform(async () => {

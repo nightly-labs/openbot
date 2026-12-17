@@ -38,6 +38,11 @@ export const DISCONNECTED_GITHUB_CONNECTOR: GitHubConnectorStatus = {
   accounts: null,
 };
 
+export function githubConnectorAccountsState(status: GitHubConnectorStatus): GitHubConnectorState {
+  if (status.state !== "pending" || !status.accounts?.length) return status.state;
+  return status.accounts.some((account) => account.state === "connected") ? "connected" : "expired";
+}
+
 function isNullableString(value: unknown): value is string | null {
   return value === null || isString(value);
 }

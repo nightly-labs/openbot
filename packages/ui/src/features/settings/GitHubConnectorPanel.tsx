@@ -2,6 +2,7 @@ import {
   type GitHubConnectorAccount,
   type GitHubConnectorRepositories,
   type GitHubConnectorStatus,
+  githubConnectorAccountsState,
   MAX_GITHUB_CONNECTOR_ACCOUNTS,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
@@ -132,11 +133,10 @@ export function GitHubConnectorPanel(props: GitHubConnectorPanelProps) {
 
   const accounts = () => props.status.accounts ?? [];
   const multiAccount = () => props.status.accounts !== null;
+  const accountsState = () => githubConnectorAccountsState(props.status);
+  const hasAccount = () => accountsState() === "connected" || accountsState() === "expired";
   const canAddAccount = () =>
-    multiAccount() &&
-    accounts().length > 0 &&
-    accounts().length < MAX_GITHUB_CONNECTOR_ACCOUNTS &&
-    (props.status.state === "connected" || props.status.state === "expired");
+    multiAccount() && accounts().length > 0 && accounts().length < MAX_GITHUB_CONNECTOR_ACCOUNTS && hasAccount();
   const connect = () => {
     setKnownAccounts(accounts());
     setConnectOpen(true);
@@ -199,7 +199,7 @@ export function GitHubConnectorPanel(props: GitHubConnectorPanelProps) {
       intro={props.intro}
       details={props.details}
       danger={
-        <Show when={props.status.state === "connected" || props.status.state === "expired"}>
+        <Show when={hasAccount()}>
           <DangerZone
             title={t("connector.github.disconnectTitle")}
             description={t("connector.github.disconnectSummary")}
@@ -210,7 +210,7 @@ export function GitHubConnectorPanel(props: GitHubConnectorPanelProps) {
         </Show>
       }
     >
-      <Show when={props.status.state === "connected" || props.status.state === "expired"}>
+      <Show when={hasAccount()}>
         <Show
           when={multiAccount() && accounts().length > 0}
           fallback={
@@ -239,7 +239,7 @@ export function GitHubConnectorPanel(props: GitHubConnectorPanelProps) {
         </Show>
       </Show>
 
-      <Show when={props.status.state === "connected"}>
+      <Show when={accountsState() === "connected"}>
         <RepositoriesSection
           busy={props.busy}
           repositories={props.repositories}

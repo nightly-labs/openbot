@@ -303,6 +303,7 @@ export class GitHubConnectorService {
           yield* this.#syncToolFilesEffect();
         }),
       );
+      yield* this.#retainProxyTokens();
       if (this.#state() !== "expired") this.#error = null;
       this.#emitStatus();
       this.#syncAgentAccess();

@@ -2,6 +2,7 @@ import {
   DISCONNECTED_GITHUB_CONNECTOR,
   type GitHubConnectorRepositories,
   type GitHubConnectorStatus,
+  githubConnectorAccountsState,
 } from "@openbot/contracts/ipc";
 import { classifyFailure } from "@openbot/telemetry";
 import { toast } from "@openbot/ui";
@@ -150,7 +151,7 @@ export function createGitHubConnector(
 }
 
 function githubRepositoriesKey(status: GitHubConnectorStatus): string | null {
-  if (status.state !== "connected") return null;
+  if (githubConnectorAccountsState(status) !== "connected") return null;
   return (status.accounts ?? [])
     .filter((account) => account.state === "connected")
     .map((account) => account.login.toLowerCase())

@@ -158,6 +158,23 @@ try {
       .map((item) => item.login)
       .join(",") === "octocat",
   );
+
+  const damagedPath = join(root, "damaged.json");
+  const damaged = new GitHubConnectorStore(damagedPath, cipher);
+  await Effect.runPromise(damaged.write([record("octocat", 1, FIRST_TOKEN), record("Acme-Dev", 2, SECOND_TOKEN)]));
+  const envelope = JSON.parse(await readFile(damagedPath, "utf8"));
+  const otherAccounts = [{ login: "broken" }, JSON.parse(Buffer.from(envelope.accounts, "base64").toString("utf8"))[0]];
+  envelope.accounts = Buffer.from(JSON.stringify(otherAccounts), "utf8").toString("base64");
+  await writeFile(damagedPath, JSON.stringify(envelope));
+  const damagedReload = new GitHubConnectorStore(damagedPath, cipher);
+  await Effect.runPromise(damagedReload.load());
+  check(
+    "a bad extra account entry keeps the other accounts",
+    damagedReload
+      .read()
+      .map((item) => item.login)
+      .join(",") === "octocat,Acme-Dev",
+  );
 } catch (cause) {
   error = cause instanceof Error ? cause.message : String(cause);
 } finally {
