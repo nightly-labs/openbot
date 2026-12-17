@@ -973,6 +973,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           this.#mailboxSync.emitQueue(agentId);
           this.#drain.scheduleDrain(agentId);
         },
+        messagedTask: (agentId, threadId, deliveryId) => {
+          this.#attention.closeDetachedPrompts(agentId, threadId, false, false);
+          this.#noteClosedQuestions(deliveryId, threadId, this.#attention.takeClosedQuestions(agentId, threadId));
+        },
         reportShown: (report) => this.#reportShown(report),
         turnActive: (agentId, threadId) => this.#store.database.readActiveTurnId(agentId, threadId) !== null,
         archived: Effect.fn("AgentService.archivedTasks")(function* (

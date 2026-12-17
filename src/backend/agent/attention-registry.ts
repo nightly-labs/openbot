@@ -3027,6 +3027,15 @@ export class AttentionRegistry {
   }
 
   closeDetachedForUserMessage(agentId: string, publicThreadId: string, privileged = true, spoken = false): void {
+    this.closeDetachedPrompts(agentId, publicThreadId, privileged, spoken);
+    for (const [requestId, pending] of this.#takeovers) {
+      if (!pending.released || pending.submitting) continue;
+      if (pending.request.agentId !== agentId || pending.request.threadId !== publicThreadId) continue;
+      this.#resolveBrowserTakeover(requestId, pending, "cancel");
+    }
+  }
+
+  closeDetachedPrompts(agentId: string, publicThreadId: string, privileged: boolean, spoken: boolean): void {
     let changed = false;
     for (const [requestId, pending] of this.#prompts) {
       if (!pending.detached || pending.saving) continue;
@@ -3038,11 +3047,6 @@ export class AttentionRegistry {
       changed = true;
     }
     if (changed) this.#emitRuntimeSnapshot();
-    for (const [requestId, pending] of this.#takeovers) {
-      if (!pending.released || pending.submitting) continue;
-      if (pending.request.agentId !== agentId || pending.request.threadId !== publicThreadId) continue;
-      this.#resolveBrowserTakeover(requestId, pending, "cancel");
-    }
   }
 
   #closeForUserMessage(requestId: RequestId, pending: PendingPrompt): boolean {
