@@ -624,7 +624,14 @@ function AgentTaskChat({
     setSending(true);
     const submittedReply = replyMessage ? replyTarget : null;
     setReplyTarget(null);
-    const message = taskMessageId([serverId, agentId, taskId, text, files.map((file) => file.id)]);
+    const message = taskMessageId([
+      serverId,
+      agentId,
+      taskId,
+      text,
+      files.map((file) => file.id),
+      submittedReply?.id ?? null,
+    ]);
     try {
       await withFiles((attachmentDraftIds) =>
         sendAgentTaskMessage(
