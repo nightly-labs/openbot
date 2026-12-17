@@ -321,6 +321,7 @@ export function AgentEventBridge() {
             ? current
             : { ...current, [event.snapshot.agentId]: event.snapshot },
         );
+        setRuntimeWorkOutsideMain((current) => withoutAgent(current, event.snapshot.agentId));
         return;
       case "waits-changed":
         waitSnapshotRequests.set(event.snapshot.agentId, (waitSnapshotRequests.get(event.snapshot.agentId) ?? 0) + 1);
