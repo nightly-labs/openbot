@@ -287,13 +287,22 @@ export class McpGateway {
     return usage.meter(config.url, account, this.#oauth?.signInApp(config.url) === null);
   }
 
-  readonly accountTokens = Effect.fn("McpGateway.accountTokens")(function* (this: McpGateway, url: string) {
+  readonly accountTokens = Effect.fn("McpGateway.accountTokens")(function* (
+    this: McpGateway,
+    url: string,
+    serverIds?: ReadonlySet<string>,
+  ) {
     const oauth = this.#oauth;
     const server = normalizeResource(url);
     if (!oauth || !server) return [];
     const rows = this.#servers
       .listEnabled()
-      .filter((row) => this.#proxied(row) && normalizeResource(withoutMcpAccountFragment(row.url)) === server);
+      .filter(
+        (row) =>
+          (serverIds === undefined || serverIds.has(row.id)) &&
+          this.#proxied(row) &&
+          normalizeResource(withoutMcpAccountFragment(row.url)) === server,
+      );
     const tokens: { name: string; token: string }[] = [];
     for (const row of rows) {
       const token = yield* oauth.accessToken(row.url);

@@ -671,7 +671,10 @@ export interface OpenBotToolRouterOptions {
   personCanAdminister?: ((personId: string) => boolean) | undefined;
   mcpServerOwners?: McpServerOwnerHooks | undefined;
   apiKeys?: AgentApiKeys | null | undefined;
-  gmailAccounts?: (() => Effect.Effect<GmailAccountToken[], McpOperationError>) | null | undefined;
+  gmailAccounts?:
+    | ((serverIds?: ReadonlySet<string>) => Effect.Effect<GmailAccountToken[], McpOperationError>)
+    | null
+    | undefined;
   gmailApi?: GmailApi | undefined;
   vaultItems?: VaultItems | null | undefined;
   codexSubagentParent?: ((childThreadId: string) => CodexSubagentParent | undefined) | undefined;
@@ -802,7 +805,9 @@ export class OpenBotToolRouter {
   readonly #personCanAdminister: (personId: string) => boolean;
   readonly #mcpServerOwners: McpServerOwnerHooks | null;
   readonly #apiKeys: AgentApiKeys | null;
-  readonly #gmailAccounts: (() => Effect.Effect<GmailAccountToken[], McpOperationError>) | null;
+  readonly #gmailAccounts:
+    | ((serverIds?: ReadonlySet<string>) => Effect.Effect<GmailAccountToken[], McpOperationError>)
+    | null;
   readonly #gmailApi: GmailApi;
   readonly #vaultItems: VaultItems | null;
   readonly #hooks: OpenBotToolRouterHooks;
@@ -1702,9 +1707,9 @@ export class OpenBotToolRouter {
     const agentId = this.#conversation.agentForThread(params.threadId);
     if (!agentId) throw new Error("The calling OpenBot agent is unknown.");
     const readAccounts = this.#gmailAccounts;
+    const agentServerIds = new Set(this.#mcpServers?.forAgent(agentId).map((config) => config.id));
     return handleDownloadGmailAttachmentTool(params, {
-      accounts: readAccounts ? readAccounts() : Effect.succeed([]),
-      agentServerNames: () => new Set(this.#mcpServers?.forAgent(agentId).map((config) => config.name)),
+      accounts: readAccounts ? readAccounts(agentServerIds) : Effect.succeed([]),
       workspacePath: () => this.#conversation.requireKnownAgent(agentId).workspacePath,
       api: this.#gmailApi,
     });

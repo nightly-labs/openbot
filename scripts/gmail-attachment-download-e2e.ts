@@ -4,6 +4,8 @@ import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:
 import { createServer, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import type { McpServerConfig } from "@openbot/contracts/ipc";
+import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
 import { z } from "zod";
 import {
@@ -11,8 +13,14 @@ import {
   type GmailAttachmentToolOptions,
   handleDownloadGmailAttachmentTool,
 } from "../src/backend/agent/gmail-attachment-tool";
+import { McpGateway } from "../src/backend/agent/mcp-gateway";
 import { discoverTools } from "../src/backend/agent/tool-catalog";
-import type { GmailAccountToken, GmailApi } from "../src/backend/gmail-drafts";
+import { runCauseEffect } from "../src/backend/effect-boundary";
+import { GMAIL_MCP_URL, type GmailAccountToken, type GmailApi } from "../src/backend/gmail-drafts";
+import type { McpOAuthAuthority } from "../src/backend/mcp-oauth-provider";
+import { McpServerStore } from "../src/backend/mcp-server-store";
+import { OpenBotDatabase } from "../src/backend/openbot-database";
+import { NO_PROVIDER_CREDENTIALS } from "../src/backend/provider-drivers";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/gmail-attachment-download-e2e");
 const workspace = await mkdtemp(join(tmpdir(), "openbot-gmail-attachments-"));
@@ -221,17 +229,84 @@ const address = gmail.address();
 assert.ok(address && typeof address === "object", "the Gmail stand-in has no port");
 const api: GmailApi = { apiUrl: `http://127.0.0.1:${address.port}/gmail/v1/users/me` };
 
-const AGENT_SERVERS = new Set([EMPTY.name, MAIL.name, BUSY.name]);
-
 function options(overrides: Partial<GmailAttachmentToolOptions> = {}): GmailAttachmentToolOptions {
   return {
-    accounts: Effect.succeed([EMPTY, MAIL, PRIVATE]),
-    agentServerNames: () => AGENT_SERVERS,
+    accounts: Effect.succeed([EMPTY, MAIL]),
     workspacePath: () => workspace,
     api,
     ...overrides,
   };
 }
+
+const tokenReads: string[] = [];
+const ROW_TOKENS = new Map([
+  [`${GMAIL_MCP_URL}#account-empty`, EMPTY],
+  [`${GMAIL_MCP_URL}#account-work`, MAIL],
+  [`${GMAIL_MCP_URL}#account-private`, PRIVATE],
+]);
+const oauth: McpOAuthAuthority = {
+  googleMcpUsage: undefined,
+  accessToken: (url) =>
+    Effect.sync(() => {
+      tokenReads.push(ROW_TOKENS.get(url)?.name ?? url);
+      return ROW_TOKENS.get(url)?.token ?? null;
+    }),
+  refreshAccessToken: () => Effect.succeed(null),
+  endRefusedSignIn: () => Effect.succeed(false),
+  recordScopeRefusal: () => Effect.void,
+  signIn: () => null,
+  cancelSignIn: () => false,
+  signInLink: () => null,
+  receiveSignInAddress: () => "ended",
+  signedIn: () => true,
+  needsSignIn: () => false,
+  hasSignIn: () => true,
+  signInOffer: () => Effect.succeed("none"),
+  signOut: () => Effect.void,
+  forget: () => Effect.void,
+  redirectUrl: "http://127.0.0.1:28417/mcp-auth",
+  signInAppRedirectUrl: () => "http://127.0.0.1:28417/mcp-auth",
+  signInApp: () => null,
+  saveSignInApp: () => Effect.succeed(false),
+  removeSignInApp: () => Effect.succeed(false),
+};
+
+function gmailRow(name: string, url: string): McpServerConfig {
+  return {
+    id: "",
+    name,
+    transport: "http",
+    enabled: true,
+    command: "",
+    args: [],
+    env: [],
+    envPassthrough: [],
+    workingDirectory: "",
+    url,
+    headers: [],
+  };
+}
+
+const database = new OpenBotDatabase(join(workspace, ".user-data"));
+await runCauseEffect(database.initialize());
+const servers = new McpServerStore(
+  database,
+  createOpenBotLogger("mcp-server-store", () => undefined),
+);
+const gateway = new McpGateway({
+  servers,
+  credentials: { ...NO_PROVIDER_CREDENTIALS, mcpOAuth: oauth },
+  computerUseMcpServer: () => null,
+  logger: createOpenBotLogger("mcp-gateway", () => undefined),
+  hooks: { emitError: () => undefined, refreshAllAgentRuntimes: () => Effect.void },
+});
+for (const [url, account] of ROW_TOKENS) servers.save(gmailRow(account.name, url));
+const rowId = (name: string) => {
+  const row = servers.list().find((candidate) => candidate.name === name);
+  assert.ok(row, `the ${name} row is saved`);
+  return row.id;
+};
+const AGENT_SERVER_IDS: ReadonlySet<string> = new Set([rowId(EMPTY.name), rowId(MAIL.name)]);
 
 const answers: string[] = [];
 
@@ -414,20 +489,32 @@ try {
     return wrongId.value.error;
   });
 
-  await step("a Gmail account that the agent was not given is not used", async () => {
+  await step("only the Gmail sign-ins that the agent has are read and asked", async () => {
+    tokenReads.length = 0;
+    const accounts = await runCauseEffect(gateway.accountTokens(GMAIL_MCP_URL, AGENT_SERVER_IDS));
+    assert.deepEqual(
+      accounts.map((account) => account.name),
+      [EMPTY.name, MAIL.name],
+    );
+    assert.deepEqual(tokenReads, [EMPTY.name, MAIL.name], "the token of the other sign-in was not read");
     requests.length = 0;
-    const { success, value } = await download({ messageId: "18f2c3a4b5d6ea00", attachmentId: "ANGjdJ_secret_stable" });
+    const { success, value } = await download(
+      { messageId: "18f2c3a4b5d6ea00", attachmentId: "ANGjdJ_secret_stable" },
+      { accounts: gateway.accountTokens(GMAIL_MCP_URL, AGENT_SERVER_IDS) },
+    );
     assert.equal(success, false);
     assert.match(String(value.error), /^No Gmail account that you can use has a message with this id\./u);
     assert.ok(!requests.some((line) => line.startsWith(PRIVATE.name)), "the other account was not asked");
-    return requests;
+    const all = await runCauseEffect(gateway.accountTokens(GMAIL_MCP_URL));
+    assert.equal(all.length, 3, "send_gmail_draft still gets every Gmail sign-in");
+    return { tokenReads, requests: [...requests] };
   });
 
   await step("with no Gmail sign-in, or no Gmail app for the agent, the agent is told to ask the user", async () => {
     const args = { messageId: "18f2c3a4b5d6e800", attachmentId: "ANGjdJ_invoice_stable" };
     const none = await download(args, { accounts: Effect.succeed([]) });
     const failed = await download(args, { accounts: Effect.fail(new Error("sign-in store closed")) });
-    const notGiven = await download(args, { agentServerNames: () => new Set() });
+    const notGiven = await download(args, { accounts: gateway.accountTokens(GMAIL_MCP_URL, new Set()) });
     for (const { success, value } of [none, failed, notGiven]) {
       assert.equal(success, false);
       assert.match(String(value.error), /Ask the user to install Gmail from Apps, sign in, and give it to you\.$/u);
@@ -496,6 +583,7 @@ try {
   failure = error;
 } finally {
   gmail.close();
+  database.close();
   await rm(workspace, { recursive: true, force: true });
 }
 

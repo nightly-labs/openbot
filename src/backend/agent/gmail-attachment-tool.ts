@@ -45,7 +45,6 @@ export class GmailAttachmentFailed extends Schema.TaggedError<GmailAttachmentFai
 
 export interface GmailAttachmentToolOptions {
   accounts: Effect.Effect<readonly GmailAccountToken[], unknown>;
-  agentServerNames: () => ReadonlySet<string>;
   workspacePath: () => string;
   api: GmailApi;
 }
@@ -56,9 +55,7 @@ export const handleDownloadGmailAttachmentTool = Effect.fn("GmailAttachmentTool.
 ): Effect.fn.Return<OpenBotToolResponse> {
   const parsed = downloadGmailAttachmentToolSchema.safeParse(params.arguments);
   if (!parsed.success) return openBotToolFailure(`${z.prettifyError(parsed.error)}\nCorrect the arguments and retry.`);
-  const signedIn = yield* options.accounts.pipe(Effect.catch(() => Effect.succeed<readonly GmailAccountToken[]>([])));
-  const agentServers = options.agentServerNames();
-  const accounts = signedIn.filter((account) => agentServers.has(account.name));
+  const accounts = yield* options.accounts.pipe(Effect.catch(() => Effect.succeed<readonly GmailAccountToken[]>([])));
   if (accounts.length === 0) return openBotToolFailure(NO_ACCOUNT);
   return yield* downloadAttachment(accounts, parsed.data, options).pipe(
     Effect.catch((failure) => Effect.succeed(openBotToolFailure(failure.message))),
