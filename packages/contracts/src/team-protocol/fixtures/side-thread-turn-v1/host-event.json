@@ -1,0 +1,9 @@
+{
+  "type": "side-thread-turn-completed",
+  "agentId": "agent-1",
+  "threadId": "thread-side-1",
+  "taskId": "task-1",
+  "turnId": "turn-1",
+  "status": "completed",
+  "origin": "user"
+}

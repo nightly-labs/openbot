@@ -100,6 +100,7 @@ export type WebHostNotice = Extract<
       | "approval"
       | "browser-takeover-requested"
       | "turn-completed"
+      | "thread-turn-completed"
       | "error"
       | "agent-input-resolved"
       | "browser-takeover-resolved"
@@ -119,7 +120,7 @@ function isWebHostNotice(event: AgentEvent | TeamRealtimeEvent): event is WebHos
 }
 
 export function webHostNotice(event: AgentEvent | TeamRealtimeEvent): WebHostNotice | null {
-  if (event.type === "thread-turn-completed") return event.routine ? event.turn : null;
+  if (event.type === "thread-turn-completed") return event.routine ? event.turn : event;
   return isWebHostNotice(event) ? event : null;
 }
 

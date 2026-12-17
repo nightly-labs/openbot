@@ -414,6 +414,10 @@ import { SERVER_AUDIT_CAPABILITY } from "@openbot/contracts/team-protocol/server
 import { SERVER_SAFE_MODE_CAPABILITY } from "@openbot/contracts/team-protocol/server-safe-mode-v1";
 import { SETTING_LINK_MARKERS_CAPABILITY } from "@openbot/contracts/team-protocol/setting-link-markers-v1";
 import { teamSideRouteCodec } from "@openbot/contracts/team-protocol/side-routes";
+import {
+  SIDE_THREAD_TURN_CAPABILITY,
+  sideThreadTurnForPeer,
+} from "@openbot/contracts/team-protocol/side-thread-turn-v1";
 import { SIDEBAR_FOLDERS_CAPABILITY, sidebarFoldersEvent } from "@openbot/contracts/team-protocol/sidebar-folders-v1";
 import {
   SIDEBAR_FOLDER_PINS_CAPABILITY,
@@ -2631,7 +2635,8 @@ export class TeamApiServer {
         (this.#options.logger ?? logger).warn("Team API event could not be encoded:", toLogValue(error));
         continue;
       }
-      if (event.type === "thread-turn-completed") optional = routineThreadTurnForPeer(event);
+      if (event.type === "thread-turn-completed")
+        optional = event.routine ? routineThreadTurnForPeer(event) : sideThreadTurnForPeer(event);
       if (
         event.type === "turn-completed" &&
         event.answersUser &&
@@ -2652,7 +2657,8 @@ export class TeamApiServer {
           (blocked.has(agentId) ||
             (requiredCapability === AGENT_TASKS_CAPABILITY ||
             requiredCapability === AGENT_THREAD_REQUESTS_EVENTS_CAPABILITY ||
-            requiredCapability === ROUTINE_THREAD_TURN_CAPABILITY
+            requiredCapability === ROUTINE_THREAD_TURN_CAPABILITY ||
+            requiredCapability === SIDE_THREAD_TURN_CAPABILITY
               ? taskHiddenFor(connection.capabilities)
               : providerHiddenFor(protocol)
             ).has(agentId))
@@ -4606,7 +4612,8 @@ function eventCapability(event: AgentEvent): TeamCurrentCapability | null {
   if (event.type === "agent-thread-reads-changed") return AGENT_THREAD_READS_EVENTS_CAPABILITY;
   if (event.type === "agent-thread-requests-changed") return AGENT_THREAD_REQUESTS_EVENTS_CAPABILITY;
   if (event.type === "routine-flows-changed") return ROUTINE_FLOWS_CAPABILITY;
-  if (event.type === "thread-turn-completed") return ROUTINE_THREAD_TURN_CAPABILITY;
+  if (event.type === "thread-turn-completed")
+    return event.routine ? ROUTINE_THREAD_TURN_CAPABILITY : SIDE_THREAD_TURN_CAPABILITY;
   if (event.type === "workflows-changed") return WORKFLOWS_CAPABILITY;
   if (event.type === "workflow-folders-changed") return WORKFLOW_FOLDERS_CAPABILITY;
   if (event.type === "crm-changed") return CRM_CAPABILITY;
