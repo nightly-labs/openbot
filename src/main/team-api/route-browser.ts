@@ -195,7 +195,7 @@ export async function routeBrowser(
   }
   if (method === "POST" && url.pathname === TEAM_API_ROUTES.browser.close) {
     const body = await readJson(request);
-    await runCauseEffect(browser.close(tabId(body)));
+    await runCauseEffect(browser.close(tabId(body), "person"));
     return empty(204);
   }
   if (method === "POST" && url.pathname === TEAM_API_ROUTES.browser.preview) {

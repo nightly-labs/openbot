@@ -342,7 +342,7 @@ export function browserIpcHandlers({
       ),
       close: payloadHandler(stringPayload("tabId"), (tabId) =>
         routeToServer(remoteServers.activeServerId, {
-          local: () => runCauseEffect(browser.close(tabId)),
+          local: () => runCauseEffect(browser.close(tabId, "person")),
           remote: (serverId) =>
             runCauseEffect(
               remoteServers.request(serverId, TEAM_API_ROUTES.browser.close, decodeVoid, {
