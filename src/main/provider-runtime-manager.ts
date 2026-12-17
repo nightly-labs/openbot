@@ -1796,6 +1796,7 @@ function programErrorFailure(failure: ProviderRuntimeFailure): ProviderRuntimeFa
 function exitedWithError(error: unknown): error is Error {
   return (
     error instanceof Error &&
+    !(error instanceof DOMException) &&
     "code" in error &&
     isNumber(error.code) &&
     error.code !== 0 &&

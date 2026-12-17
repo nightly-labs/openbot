@@ -14,6 +14,7 @@ import { parseAgentRuntimeLock } from "./agent-runtime-lock";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/provider-runtime-check-failed-e2e");
 const WAIT_MS = 30_000;
+const VERSION_CHECK_WAIT_MS = 180_000;
 const TARGET = "linux-arm64";
 
 const HOME_FOLDER = join(homedir(), ".cache", "opencode", "bin");
@@ -49,6 +50,12 @@ const CASES = [
     script: `echo "F1111 11:50:12.383176 page-size.cc:19] Check failed: sysconf(_SC_PAGE_SIZE) == kPageSize (16384 vs. 4096)" >&2\nexit 134`,
     message: sourceText("error.provider.largeMemoryPages"),
   },
+  {
+    name: "version check that does not end keeps today's text",
+    script: "exec sleep 600",
+    message: sourceText("error.provider.runtimeInstallFailed"),
+    waitMs: VERSION_CHECK_WAIT_MS,
+  },
 ] as const;
 
 interface CaseReport {
@@ -74,12 +81,9 @@ function failingArchive(caseRoot: string, script: string) {
   return { archive: readFileSync(archivePath), executable };
 }
 
-function phaseAfterDownload(manager: ProviderRuntimeManager): Promise<ProviderRuntimeSnapshot> {
+function phaseAfterDownload(manager: ProviderRuntimeManager, waitMs: number): Promise<ProviderRuntimeSnapshot> {
   return new Promise((settle, reject) => {
-    const timer = setTimeout(
-      () => reject(new Error("Timed out waiting for the Antigravity download to end.")),
-      WAIT_MS,
-    );
+    const timer = setTimeout(() => reject(new Error("Timed out waiting for the Antigravity download to end.")), waitMs);
     const listener = (snapshot: ProviderRuntimeSnapshot) => {
       if (!["download-error", "ready"].includes(snapshot.providers.antigravity.phase)) return;
       clearTimeout(timer);
@@ -119,7 +123,7 @@ async function runCase(index: number, entry: (typeof CASES)[number]): Promise<vo
   managers.push(manager);
   mkdirSync(join(caseRoot, "store"), { recursive: true });
   mkdirSync(join(caseRoot, "downloads"), { recursive: true });
-  const ended = phaseAfterDownload(manager);
+  const ended = phaseAfterDownload(manager, "waitMs" in entry ? entry.waitMs : WAIT_MS);
   await runCauseEffect(manager.download("antigravity"));
   const status = (await ended).providers.antigravity;
   const result: CaseReport = {
