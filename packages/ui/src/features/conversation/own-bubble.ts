@@ -1,7 +1,13 @@
-import { type AvatarColor, isAvatarColor } from "@openbot/contracts/ipc";
+import {
+  type AvatarColor,
+  type ConversationMessageSender,
+  isAvatarColor,
+  type TeamPresenceMember,
+} from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import { avatarHeadColor } from "../../bloub-avatar";
 import type { AgentProfile } from "../../data";
+import { teamMemberName } from "../team/TeamPersonAvatar";
 import type { ChatMessageAuthor } from "./ChatMessageRow";
 
 export const CHAT_BUBBLE_STYLES = ["solid", "tint", "classic"] as const;
@@ -33,6 +39,20 @@ export function ownMessageAuthor(input: {
   const color = input.style === "classic" || input.agent === undefined ? undefined : agentFaceColor(input.agent);
   if (color === undefined) return { kind: "you", name: input.name, chatColor: input.chatColor };
   return { kind: "you", name: input.name, chatColor: color, solidBubble: input.style === "solid" };
+}
+
+export function memberMessageAuthor(
+  sender: ConversationMessageSender,
+  members: readonly TeamPresenceMember[],
+  fallbackName: string,
+): ChatMessageAuthor {
+  const member = members.find((candidate) => candidate.id === sender.id);
+  return {
+    kind: "member",
+    name: (member ? teamMemberName(member) : sender.name.trim()) || fallbackName,
+    avatarSeed: sender.id,
+    chatColor: member?.chatColor,
+  };
 }
 
 function linearChannel(value: number): number {

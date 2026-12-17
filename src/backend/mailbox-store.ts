@@ -346,6 +346,7 @@ export interface DeliveryContext {
   channelId?: string;
   senderTaskId?: string;
   senderChannelId?: string;
+  senderMember?: ConversationMessageSender;
   restartedResult?: true;
   restartedTurnId?: string;
   turnStarts?: DeliveryTurnStarts;
@@ -4625,6 +4626,7 @@ export class MailboxStore {
       ...(message.channelId ? { channelId: message.channelId } : {}),
       ...(message.senderTaskId ? { senderTaskId: message.senderTaskId } : {}),
       ...(message.senderChannelId ? { senderChannelId: message.senderChannelId } : {}),
+      ...(message.senderMember ? { senderMember: { ...message.senderMember } } : {}),
       ...(restarted ? { restartedResult: true as const } : {}),
       ...(restartedTurnId ? { restartedTurnId } : {}),
       ...(delivery.turnStarts ? { turnStarts: delivery.turnStarts } : {}),

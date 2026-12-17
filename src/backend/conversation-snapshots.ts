@@ -183,6 +183,7 @@ export function promptMessage(
     author: delivery?.sender.kind === "agent" ? "agent" : "user",
     source: delivery?.sender.kind === "agent" ? "agent" : "user",
     senderAgentId: delivery?.sender.kind === "agent" ? delivery.sender.agentId : undefined,
+    ...(context?.senderMember ? { senderMember: { ...context.senderMember } } : {}),
     replyToMessageId: delivery?.replyToMessageId,
     attachments: delivery?.attachments,
     delivery: delivery ? { id: delivery.id, status: delivery.status, position: delivery.position } : undefined,

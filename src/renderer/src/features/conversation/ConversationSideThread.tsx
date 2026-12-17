@@ -262,6 +262,8 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
             limit={view.threads?.limit ?? 1}
             agent={current().agent}
             agents={view.agents}
+            isOwnSender={view.isOwnSender}
+            members={view.presence.members}
             messages={shownMessages()}
             skills={installedSkills()}
             skillsLoadFailed={installedSkillsLoadFailed()}

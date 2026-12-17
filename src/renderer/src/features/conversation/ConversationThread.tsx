@@ -309,6 +309,8 @@ export function ConversationThread() {
             limit={current().threads.limit}
             agent={current().agent}
             agents={props.agents}
+            isOwnSender={props.isOwnSender}
+            members={props.presence.members}
             messages={shownMessages()}
             skills={installedSkills()}
             skillsLoadFailed={installedSkillsLoadFailed()}
