@@ -88,12 +88,9 @@ export function completedTakeoverStep(step: Pick<FinishCheckStep, "failed" | "to
   );
 }
 
-function takeoverInTurn(input: FinishCheckInput, tools: readonly FinishCheckStep[]): boolean {
-  return (
-    tools.some(completedTakeoverStep) ||
-    input.request.some(
-      (text) => sourceTextValues(text.trim().split("\n")[0] ?? "", "status.agent.takeoverLateCompleted") !== null,
-    )
+function lateTakeoverRequest(request: readonly string[]): boolean {
+  return request.some(
+    (text) => sourceTextValues(text.trim().split("\n")[0] ?? "", "status.agent.takeoverLateCompleted") !== null,
   );
 }
 
@@ -319,8 +316,9 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
   );
   const routineToolUsed = tools.some((step) => step.tool?.includes("routine"));
   const routineChanged = tools.some((step) => !step.failed && step.result?.startsWith(ACTIVE_ROUTINE));
-  const takeoverNow = takeoverInTurn(input, tools);
-  const takeoverFinished = takeoverNow || input.takeoverFinished === true;
+  const lateTakeover = lateTakeoverRequest(input.request);
+  const takeoverNow = tools.some(completedTakeoverStep) || (lateTakeover && input.continuations === 0);
+  const takeoverFinished = takeoverNow || lateTakeover || input.takeoverFinished === true;
   return [
     `${FINISH_CHECK_MARKER}. You check whether an AI agent finished the user's request. You do not do the work, and you do not talk to the user. Answer with one JSON object only.`,
     "",
