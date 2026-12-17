@@ -58,6 +58,7 @@ import {
 } from "@openbot/contracts/ui-blocks";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText, registerSecretValue, toLogValue } from "@openbot/logging";
+import { classifyUserError } from "@openbot/user-errors";
 import { Deferred, Effect, Option, Result, Schema } from "effect";
 import { getDomain } from "tldts";
 import type { AgentApiKeys, SavedApiKey } from "../agent-api-keys";
@@ -2782,7 +2783,8 @@ export class AttentionRegistry {
       return;
     }
 
-    const messageId = this.#persistQuestionPrompt(agentId, publicThreadId, turnId, request.id, questions);
+    const messageId = this.#persistToolPrompt(client, request, agentId, publicThreadId, turnId, questions);
+    if (messageId === null) return;
     this.#expireDetachedInChat(agentId, publicThreadId, turnId);
     const pending: PendingPrompt = {
       client,
@@ -2858,7 +2860,8 @@ export class AttentionRegistry {
       return;
     }
 
-    const messageId = this.#persistQuestionPrompt(agentId, publicThreadId, turnId, request.id, questions, uiBlock);
+    const messageId = this.#persistToolPrompt(client, request, agentId, publicThreadId, turnId, questions, uiBlock);
+    if (messageId === null) return;
     this.#expireDetachedInChat(agentId, publicThreadId, turnId);
     let autoAnswerTimer: PendingPrompt["autoAnswer"];
     if (auto && autoAnswer) {
@@ -3712,9 +3715,34 @@ export class AttentionRegistry {
         },
         ...(uiBlock ? { uiBlock } : {}),
       });
-      this.#conversation.emitConversation(snapshot, "prompt.requested", { turnId, requestId });
+      try {
+        this.#conversation.emitConversation(snapshot, "prompt.requested", { turnId, requestId });
+      } catch (error) {
+        const index = snapshot.messages.findIndex((message) => message.id === messageId);
+        if (index >= 0) snapshot.messages.splice(index, 1);
+        throw error;
+      }
     }
     return messageId;
+  }
+
+  #persistToolPrompt(
+    client: AgentClient,
+    request: AppServerRequest,
+    agentId: string,
+    publicThreadId: string,
+    turnId: string,
+    questions: AgentPromptQuestion[],
+    uiBlock?: ConversationUiBlock,
+  ): string | null {
+    try {
+      return this.#persistQuestionPrompt(agentId, publicThreadId, turnId, request.id, questions, uiBlock);
+    } catch (error) {
+      this.#emitError("server_request_failed", error);
+      const reason = classifyUserError(error) === "storage" ? "error.agent.cardDiskFull" : "error.agent.cardNotSaved";
+      client.respond(request.id, { success: false, contentItems: [{ type: "inputText", text: sourceText(reason) }] });
+      return null;
+    }
   }
 
   #resolvePersistedPrompt(
