@@ -1637,6 +1637,7 @@ function MeetCallRow({
   const [visible, setVisible] = useState(0);
   const phase = call.phase;
   const labels = {
+    partial: "mobile.chat.meet.partial",
     joining: "mobile.chat.meet.joining",
     live: "mobile.chat.meet.live",
     leaving: "mobile.chat.meet.leaving",
@@ -1653,7 +1654,7 @@ function MeetCallRow({
           ? "text-accent"
           : "text-muted";
   const control = (action: MeetAction) => {
-    if (!canControl || pending || !call.id || !agentId) return;
+    if (!canControl || pending || !call.id || !agentId || phase === "partial") return;
     setPending(action);
     setError(null);
     send(agentId, `/meet ${action}`, [], call.id, serverId, Crypto.randomUUID())
@@ -1695,7 +1696,7 @@ function MeetCallRow({
             <Button.Label>{t("mobile.chat.meet.thread")}</Button.Label>
           </Button>
         ) : null}
-        {agentId && call.id && canControl && phase !== "leaving" ? (
+        {agentId && call.id && canControl && phase !== "leaving" && phase !== "partial" ? (
           <>
             {phase !== "joining" ? (
               <Button size="sm" variant="tertiary" isDisabled={!!pending} onPress={() => control("reconnect")}>

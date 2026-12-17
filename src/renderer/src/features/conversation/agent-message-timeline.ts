@@ -1,5 +1,5 @@
 import { ROUTINE_QUIET_ANSWER_ITEM_TYPE } from "@openbot/contracts/ipc";
-import { appendMeetMessage, isMeetSpeech } from "@openbot/team-client/meet-transcript";
+import { appendMeetMessage, isMeetSpeech, markMeetWindowEnd } from "@openbot/team-client/meet-transcript";
 import type { AgentMessage, AgentMessageMarkerModel, MeetTranscriptModel } from "@openbot/ui/data";
 import { dayMarkerLabel } from "@openbot/ui/features/conversation/chat-day-markers";
 
@@ -97,7 +97,7 @@ export function startsDay(previous: AgentMessage, current: AgentMessage): boolea
 
 export { isMeetSpeech };
 
-export function groupMeetTranscripts(messages: readonly AgentMessage[]): AgentMessage[] {
+export function groupMeetTranscripts(messages: readonly AgentMessage[], discontinuous = false): AgentMessage[] {
   const rows: AgentMessage[] = [];
   let call: MeetTranscriptModel | undefined;
   for (const message of messages) {
@@ -112,5 +112,6 @@ export function groupMeetTranscripts(messages: readonly AgentMessage[]): AgentMe
       rows.push({ ...message, meetTranscript: call });
     }
   }
+  if (discontinuous) markMeetWindowEnd(call);
   return rows;
 }

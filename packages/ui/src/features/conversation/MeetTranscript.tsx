@@ -23,6 +23,8 @@ function MeetState(props: { call: MeetTranscriptModel }) {
     const call = props.call;
     const spoken = call.lines.length;
     switch (call.phase) {
+      case "partial":
+        return { label: t("chat.meet.partial"), variant: "secondary" } as const;
       case "joining":
         return { label: t("chat.meet.joining"), variant: "info-light" } as const;
       case "live":
@@ -97,6 +99,8 @@ export function MeetTranscriptPanel(props: {
   loading: boolean;
   failed: boolean;
   retry: () => void;
+  loadingLatest?: boolean | undefined;
+  onLoadLatest?: (() => Promise<void>) | undefined;
   onControl?: ((action: MeetAction) => void) | undefined;
   pending?: MeetAction | undefined;
   error?: string | undefined;
@@ -170,10 +174,10 @@ export function MeetTranscriptPanel(props: {
           <CopyButton
             iconOnly
             label={t("chat.meet.copy")}
-            disabled={!lines().length || props.loading || props.failed}
+            disabled={!lines().length || props.loading || props.failed || props.call?.partial || phase() === "partial"}
             value={text()}
           />
-          <Show when={props.call?.id && props.onControl && phase() !== "leaving"}>
+          <Show when={props.call?.id && props.onControl && phase() !== "leaving" && phase() !== "partial"}>
             <Show
               when={connected()}
               fallback={
@@ -272,6 +276,18 @@ export function MeetTranscriptPanel(props: {
         {(error) => (
           <div class="meet-panel-notice" role="alert">
             {error()}
+          </div>
+        )}
+      </Show>
+      <Show when={phase() === "partial" && props.onLoadLatest}>
+        {(load) => (
+          <div class="meet-panel-notice">
+            <Button variant="ghost" size="xs" disabled={props.loadingLatest} onClick={() => void load()()}>
+              <Show when={props.loadingLatest}>
+                <Spinner size="sm" />
+              </Show>
+              {t("chat.meet.loadFull")}
+            </Button>
           </div>
         )}
       </Show>

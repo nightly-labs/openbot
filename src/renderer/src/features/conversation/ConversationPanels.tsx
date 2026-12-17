@@ -828,10 +828,11 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
       />
     </Show>
   );
+  const [loadingMeetLatest, setLoadingMeetLatest] = createSignal(false);
   const needsMeetHistory = () => {
-    if (!paneShown("transcript") || !props.hasOlder) return false;
+    if (!paneShown("transcript") || !props.hasOlder || loadingMeetLatest()) return false;
     const call = selectedMeet();
-    if (call) return call.partial;
+    if (call) return call.partial && call.phase !== "partial";
     const selected = sidePanel().transcript?.createdAt;
     const first = props.messages[0]?.createdAt;
     return !!selected && !!first && selected < first;
@@ -872,6 +873,20 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
       if (selected()) setMeetError({ id, text: errorMessage(error, t("chat.meet.controlFailed")) });
     } finally {
       setMeetPending(null);
+    }
+  }
+  async function loadMeetLatest() {
+    const id = selectedMeet()?.id;
+    const load = props.onLoadLatest;
+    if (!load || !id || loadingMeetLatest()) return;
+    setLoadingMeetLatest(true);
+    setMeetError(null);
+    try {
+      await load();
+    } catch (error) {
+      if (id === selectedMeet()?.id) setMeetError({ id, text: errorMessage(error, t("chat.history.olderFailed")) });
+    } finally {
+      setLoadingMeetLatest(false);
     }
   }
   const meetControl = () => (canControlMeet() ? controlMeet : undefined);
@@ -934,6 +949,8 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
           )}
         </Show>
       }
+      onLoadLatest={props.onLoadLatest && selectedMeet()?.id ? loadMeetLatest : undefined}
+      loadingLatest={loadingMeetLatest()}
       onControl={meetControl()}
       canRetry={canControlMeet() && serverCanAdminister(props.server, AGENT_MEET_RECOVERY_CAPABILITY)}
       onOpenThread={meetThreadAvailable() ? openMeetThread : undefined}

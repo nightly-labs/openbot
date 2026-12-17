@@ -44,7 +44,7 @@ export function installMeetListener(
     },
   });
   const block = 1024;
-  const segments: { chunks: Float32Array[]; speaker: string | null }[] = [];
+  const segments: { chunks: Float32Array[]; speaker: string | null; gap?: boolean }[] = [];
   function sampleSpeakers(speakers: Map<string, { name: string; samples: number }>) {
     const tiles = document.querySelectorAll<HTMLElement>("[data-participant-id][data-tile-media-id]");
     for (const tile of tiles) {
@@ -58,10 +58,13 @@ export function installMeetListener(
     }
   }
   let recording = false;
-  let overflow = false;
+  let processing: string | null | undefined;
   const tracks = new Map<MediaStreamTrack, { flush: () => void; speaking: (name: string) => boolean }>();
+  const sameSpeaker = (speaker: string | null, name: string) =>
+    !speaker || speaker.toLowerCase() === name.toLowerCase();
   const pendingSpeech = (name: string) =>
-    segments.some(({ speaker }) => !speaker || speaker === name) ||
+    (processing !== undefined && sameSpeaker(processing, name)) ||
+    segments.some(({ speaker }) => sameSpeaker(speaker, name)) ||
     [...tracks.values()].some((track) => track.speaking(name));
   const players = new Set<HTMLAudioElement>();
   function listen(track: MediaStreamTrack) {
@@ -72,7 +75,8 @@ export function installMeetListener(
     let quiet = 0;
     function flush() {
       if (voiced >= 5) {
-        if (segments.length >= 8) overflow = true;
+        const last = segments.at(-1);
+        if (segments.length >= 8 && last) last.gap = true;
         else {
           const [only] = speakers.values();
           const speaker = speakers.size === 1 && only && only.samples >= 2 ? only.name : null;
@@ -87,7 +91,7 @@ export function installMeetListener(
     tracks.set(track, {
       flush,
       speaking: (name) =>
-        voiced >= 3 && (!speakers.size || [...speakers.values()].some((speaker) => speaker.name === name)),
+        voiced >= 3 && (!speakers.size || [...speakers.values()].some((speaker) => sameSpeaker(speaker.name, name))),
     });
     const playout = new Audio();
     playout.srcObject = new MediaStream([track]);
@@ -198,15 +202,19 @@ export function installMeetListener(
       yield { id, name: name.slice(0, 100), text: text.slice(0, 8000) };
     }
   }
+  const dispatching = new Set<string>();
   function pendingChat(name: string) {
+    if (dispatching.has(name.toLowerCase())) return true;
     for (const message of unreadMessages()) {
       if (message.name.toLowerCase() === name.toLowerCase()) return true;
     }
     return false;
   }
   function room() {
+    dispatching.clear();
     const messages = [];
     for (const message of unreadMessages()) {
+      dispatching.add(message.name.toLowerCase());
       seenMessages.add(message.id);
       messages.push(message);
       if (messages.length === 50) break;
@@ -253,8 +261,8 @@ export function installMeetListener(
   };
 
   async function next() {
-    if (overflow) throw new Error("Transcript queue full.");
     const segment = segments.shift();
+    processing = segment?.speaker;
     if (!segment) return null;
     const { chunks, speaker } = segment;
     const samples = chunks.length * block;
@@ -267,7 +275,7 @@ export function installMeetListener(
     source.start();
     const data = (await render.startRendering()).getChannelData(0);
     const pcm = Int16Array.from(data, (n) => Math.max(-32768, Math.min(32767, n * 32768))).buffer;
-    return { pcm, speaker };
+    return { pcm, speaker, gap: segment.gap === true };
   }
 
   Object.defineProperty(window, "openbotListener", {

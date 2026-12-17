@@ -10,6 +10,7 @@ import { sourceText, sourceTextValues } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
 import { Deferred, Effect } from "effect";
 import { app, BaseWindow, BrowserWindow, type Session, utilityProcess, type WebContents, webContents } from "electron";
+import { projectChatMessages } from "../apps/mobile/src/features/chat/model/chat-messages";
 import { installListener } from "../src/backend/agent/meet";
 import { MeetChatReplies, MeetDiscussion } from "../src/backend/agent/meet-chat";
 import { BrowserHost } from "../src/backend/browser-host";
@@ -55,6 +56,10 @@ const report = {
   attachmentCancelVerified: false,
   fileChangeVerified: false,
   supersededSourcesVerified: false,
+  consecutiveCancelVerified: false,
+  speechDraftVerified: false,
+  queueRecoveryVerified: false,
+  busyAutoLeaveVerified: false,
   sameSegmentVerified: false,
   correctionReconnectVerified: false,
   meetModelVerified: false,
@@ -228,6 +233,11 @@ async function checkQueuedRequests(organizer: WebContents, guest: WebContents, c
   );
   await guest.executeJavaScript("openbotListener.stop()");
   assert.equal(prompts.length, 2);
+  for (const prompt of prompts) {
+    const context = JSON.parse(prompt.split("\n").at(-1) ?? "{}");
+    assert.equal(context.partial, true);
+    assert(Array.isArray(context.history) && JSON.stringify(context.history).length <= 64000);
+  }
   assert(prompts[0]?.includes("launch the project on Friday"));
   assert(prompts[1]?.includes("launch the project on Friday"));
   assert(prompts[1]?.includes("We chose Lisbon for the retreat."));
@@ -366,6 +376,7 @@ async function checkSpokenRequest(chat: TestChat, organizer: WebContents, phrase
   const answer = sourceTextValues(status, "status.agent.meetPosted")?.text;
   assert(answer);
   await waitFor(() => organizer.executeJavaScript(`document.body.innerText.includes(${JSON.stringify(answer)})`));
+  return answer;
 }
 
 async function postFixture(organizer: WebContents, guest: WebContents, message = "We chose Lisbon for the retreat.") {
@@ -791,7 +802,7 @@ async function reconnectGuest(
     await chat.verifyWork(prior.taskId);
     report.workThreadVerified = true;
     phase("prepare a text document from the speech heard during research");
-    await checkSpokenRequest(
+    const confirmation = await checkSpokenRequest(
       chat,
       first.page,
       "Chief, please save a text document with the words blue garden and the word we chose for the invitation. Use one short sentence.",
@@ -800,14 +811,16 @@ async function reconnectGuest(
     const { id: documentId, text } = await chat.verifyDocument(prior.taskId);
     report.documentVerified = true;
     phase("verify the private document has not appeared in the meeting chat");
-    const visible = () =>
-      first.page.executeJavaScript(
-        `[...document.querySelectorAll('div[data-message-id] [jsname="dTKtvb"]')].some(item=>item.innerText.trim()===${JSON.stringify(text.trim())})`,
-      );
-    assert.equal(await visible(), false);
+    assert.match(text, /blue garden/iu);
+    const checkPrivacy = async () => {
+      const shown: string = await first.page.executeJavaScript("document.body.innerText");
+      assert(shown.includes(confirmation));
+      assert(!shown.includes(text.trim()) && !/blue garden/iu.test(shown));
+    };
+    await checkPrivacy();
     phase("verify that the previous file commands cannot send the document");
     await chat.verifyRemote(request, documentId);
-    assert.equal(await visible(), false);
+    await checkPrivacy();
     report.privateDocumentVerified = true;
     phase("stop a task and keep the transcript live");
     const before = chat.statuses.length;
@@ -906,6 +919,14 @@ async function checkCorrections(chat: TestChat, first: WebContents, connect: () 
   assert(call()?.lines.some((line) => /Alex\n.*Berlin/iu.test(line.text)));
   const thread = chat.threadMessages(taskId);
   assert(thread.some((line) => /Alex.+Berlin/iu.test(line.text)));
+  const mobile = projectChatMessages(thread);
+  assert(mobile.some((row) => row.kind === "notice" && row.notice === "meet-work" && /Alex.+Berlin/iu.test(row.text)));
+  assert(
+    mobile.some((row) => row.kind === "notice" && row.notice === "meet-work" && /Taylor.+launch/iu.test(row.text)),
+  );
+  assert(
+    mobile.some((row) => row.kind === "notice" && row.notice === "meet-work" && /weather berlin/iu.test(row.text)),
+  );
   assert(thread.some((line) => /weather berlin/iu.test(line.text)));
   assert(!thread.some((line) => /Public research for .weather paris/iu.test(line.text)));
   report.correctionVerified = true;
@@ -1001,13 +1022,57 @@ async function checkCorrections(chat: TestChat, first: WebContents, connect: () 
   assert(!chat.threadMessages(taskId).some((line) => /forecast for madrid/iu.test(line.text)));
   assert(chat.threadMessages(taskId).some((line) => /weather lisbon/iu.test(line.text)));
   report.supersededSourcesVerified = true;
+  phase("cancel a queued request and the active search while speech processing is busy");
+  const pendingSearches = (await queries()).length;
+  const cancelCount = async () => (await posted()).filter((text) => text === cancelled).length;
+  const previousCancels = await cancelCount();
+  await addChat("Alex", "@Chief check the weather in Paris.");
+  await waitFor(async () => (await queries()).slice(pendingSearches).includes("paris"));
+  const finishSpeech = chat.holdTranscription();
+  try {
+    const seen = chat.transcribedBy.length;
+    await playFixture(first, "The budget is approved.");
+    await waitFor(async () => chat.transcribedBy.length > seen);
+    await first.executeJavaScript(`
+      addChat("Alex", "@Chief check the weather in Warsaw.");
+      addChat("Alex", "@Chief never mind.");
+      addChat("Alex", "@Chief never mind.");
+    `);
+    await waitFor(async () => (await queries()).slice(pendingSearches).includes("stopped paris"));
+  } finally {
+    finishSpeech();
+  }
+  await waitFor(async () => (await cancelCount()) === previousCancels + 2);
+  assert.deepEqual((await queries()).slice(pendingSearches), ["paris", "stopped paris"]);
+  report.consecutiveCancelVerified = true;
+  phase("stop an unsent reply when the speaker cancels the request");
+  await first.executeJavaScript('document.querySelector("#send").disabled=true');
+  await addChat("Alex", "@Chief when is the launch?");
+  await waitFor(() => first.executeJavaScript('document.querySelector("textarea").value==="The launch is on Friday."'));
+  const cancelDraft = playFixture(first, "Never mind.");
+  await waitFor(() => first.executeJavaScript('openbotListener.pendingSpeech("Alex")'));
+  await first.executeJavaScript('document.querySelector("#send").disabled=false');
+  await cancelDraft;
+  await waitFor(async () => (await cancelCount()) === previousCancels + 3);
+  assert.equal((await posted()).filter((text) => text === "The launch is on Friday.").length, 1);
+  report.speechDraftVerified = true;
   phase("reconnect during a spoken correction and complete the new search only");
   await addChat("Alex", "@Chief check the weather in Rome.");
   await waitFor(async () => (await queries()).filter((query) => query === "rome").length === 2);
   const id = call()?.id;
   assert(id);
+  const finishCorrection = chat.holdTranscription();
+  const heard = chat.transcribedBy.length;
   await playFixture(first, "Actually, Berlin instead.");
-  const next = await chat.control("reconnect", id);
+  await waitFor(async () => chat.transcribedBy.length > heard);
+  const reconnect = chat.control("reconnect", id);
+  try {
+    await waitFor(async () => call()?.phase === "leaving");
+  } finally {
+    finishCorrection();
+  }
+  const next = await reconnect;
+  assert.equal(chat.transcribedBy.length, heard + 1);
   assert(next && first.isDestroyed());
   const second = await connect();
   await waitFor(() => second.executeJavaScript('posted.includes("Test forecast for berlin.")'));
@@ -1059,6 +1124,27 @@ async function checkCorrections(chat: TestChat, first: WebContents, connect: () 
     "groq-whisper-large-v3-turbo",
   ]);
   report.queuedModelBoundaryVerified = true;
+  phase("keep the queued speech and resume after the queue fills");
+  const queued = chat.transcribedBy.length;
+  const resume = chat.holdTranscription();
+  try {
+    await playFixture(third, "The budget is approved.");
+    await waitFor(async () => chat.transcribedBy.length > queued);
+    for (let index = 1; index <= 9; index++) {
+      await playFixture(third, "Hello.");
+      assert.equal(await third.executeJavaScript("openbotListener.switchModel()"), Math.min(index, 8));
+    }
+  } finally {
+    resume();
+  }
+  await waitFor(async () => chat.statuses.includes(sourceText("status.agent.meetGap")));
+  assert.equal(chat.transcribedBy.length, queued + 9);
+  const afterGap = chat.messages.length;
+  await playFixture(third, "The next item is the release date.");
+  await waitFor(async () => chat.messages.slice(afterGap).some((text) => /release date/iu.test(text)));
+  assert.equal(call()?.phase, "live");
+  assert(call()?.lines.some((line) => line.text === sourceText("status.agent.meetGap")));
+  report.queueRecoveryVerified = true;
   await chat.control("leave", fresh);
   report.meetModelVerified = true;
   phase("use local speech when the saved provider is no longer configured");
@@ -1080,8 +1166,22 @@ async function checkCorrections(chat: TestChat, first: WebContents, connect: () 
   assert.deepEqual(chat.transcribedBy.slice(start), ["parakeet-tdt-0.6b-v3"]);
   await chat.models({ callId: live, modelId: "whisper-turbo" });
   assert.equal(call()?.modelFallback, false);
-  await chat.control("leave", live);
   report.missingProviderVerified = true;
+  phase("leave an empty call even if the speech model stops responding");
+  const releaseLast = chat.holdTranscription();
+  try {
+    const attempts = chat.transcribedBy.length;
+    const gaps = chat.statuses.filter((text) => text === sourceText("status.agent.meetGap")).length;
+    await playFixture(last, "This will not finish.");
+    await waitFor(async () => chat.transcribedBy.length > attempts);
+    await last.executeJavaScript('document.querySelector("#people").textContent="People 1"');
+    await waitFor(async () => call()?.phase === "ended", 25000);
+    assert(last.isDestroyed());
+    assert.equal(chat.statuses.filter((text) => text === sourceText("status.agent.meetGap")).length, gaps + 1);
+    report.busyAutoLeaveVerified = true;
+  } finally {
+    releaseLast();
+  }
 }
 
 async function checkLocalWorkThread(chat: TestChat, organizer: WebContents) {
@@ -1485,6 +1585,10 @@ async function finish() {
           attachmentCancelVerified: report.attachmentCancelVerified,
           fileChangeVerified: report.fileChangeVerified,
           supersededSourcesVerified: report.supersededSourcesVerified,
+          consecutiveCancelVerified: report.consecutiveCancelVerified,
+          speechDraftVerified: report.speechDraftVerified,
+          queueRecoveryVerified: report.queueRecoveryVerified,
+          busyAutoLeaveVerified: report.busyAutoLeaveVerified,
           sameSegmentVerified: report.sameSegmentVerified,
           correctionReconnectVerified: report.correctionReconnectVerified,
           meetModelVerified: report.meetModelVerified,

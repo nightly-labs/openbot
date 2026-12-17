@@ -173,6 +173,7 @@ export const messages = defineMessages("status.agent", {
   "status.agent.meetFormTimeout":
     "Google Meet did not show the guest form in 45 seconds. Check that the meeting allows guests.",
   "status.agent.meetRequestTimeout": "Google Meet did not confirm the request for {guest} to join.",
+  "status.agent.meetGap": "Some speech could not be transcribed.",
   "status.agent.meetGuestBlocked":
     "Google Meet did not let {guest} ask to join. Google can block guests that it thinks are automated.",
   "status.agent.meetAdmitTimeout": "Nobody admitted {guest} in 3 minutes.",

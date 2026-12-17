@@ -21,8 +21,8 @@ export function ThreadTabMenuItems(props: {
   const canDelete = () => isSide() && props.header.onDelete !== undefined;
   const canMoveToSide = () => isSide() && props.header.onMoveToSide !== undefined;
   const canRemove = () => isSide() && (props.header.onArchive !== undefined || canDelete());
-  const hasOtherActions = () =>
-    props.onRename !== undefined || canMoveToSide() || canRemove() || target()?.kind === "archived";
+  const canRestore = () => target()?.kind === "archived" && props.header.onArchive !== undefined;
+  const hasOtherActions = () => props.onRename !== undefined || canMoveToSide() || canRemove() || canRestore();
   return (
     <>
       <Show when={props.onRename}>
@@ -53,7 +53,7 @@ export function ThreadTabMenuItems(props: {
         hasLeft={index() > 0}
         hasRight={index() < tabs().length - 1}
       />
-      <Show when={target()?.kind === "archived"}>
+      <Show when={canRestore()}>
         <ContextMenu.Separator />
         <ContextMenu.Item onSelect={() => props.header.onRestore(props.threadId)}>
           <ArchiveRestore class="agent-context-icon size-4" aria-hidden="true" />

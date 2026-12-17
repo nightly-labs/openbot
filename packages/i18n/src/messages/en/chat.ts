@@ -19,6 +19,8 @@ export const messages = defineMessages("chat", {
   "chat.meet.transcript": "Google Meet transcript",
   "chat.meet.unknownSpeaker": "Unknown speaker",
   "chat.meet.openbot": "OpenBot",
+  "chat.meet.loadFull": "Load full transcript",
+  "chat.meet.partial": "Partial",
   "chat.meet.joining": "Joining",
   "chat.meet.admit": "Admit {guest} in Meet",
   "chat.meet.live": "Live",

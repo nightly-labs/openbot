@@ -314,8 +314,12 @@ export async function checkInterruptedCall(root: string, browser: BrowserHost) {
     assert(owner);
     const context = savedMeetingContext(database, owner, taskId, "What did Alex say?");
     assert(context);
-    assert(context.includes("Line 1") && context.includes("Line 287") && context.includes("I counted 287 lines."));
-    assert(!context.includes("Notes.txt") && !context.includes(invite));
+    assert(
+      context.includes('"text":"Line 1"') &&
+        context.includes('"text":"Line 287"') &&
+        context.includes("I counted 287 lines."),
+    );
+    assert(!context.includes("Notes.txt") && !context.includes("meet.google.com"));
     assert.equal(savedMeetingContext(database, owner, unrelated.threadId, "What did Alex say?"), undefined);
     assert.equal(savedMeetingContext(database, { ...owner, id: "other" }, taskId, "What did Alex say?"), undefined);
     const all = () => database.readConversation(id, threadId).messages;
@@ -327,6 +331,19 @@ export async function checkInterruptedCall(root: string, browser: BrowserHost) {
     const transcript = interrupted[0]?.call;
     assert.equal(transcript?.lines.length, 288);
     assert.equal(transcript.taskId, taskId);
+    const around = all().slice(23, 45);
+    const excerpt = projectChatMessages(around, null, null, undefined, true).find((row) => row.kind === "meet");
+    assert.equal(excerpt?.kind, "meet");
+    assert.equal(excerpt.call.phase, "partial");
+    assert.equal(excerpt.id, call);
+    assert.equal(excerpt.call.lines.length, 22);
+    const latestMessages = projectChatMessages(around).find((row) => row.kind === "meet");
+    assert.equal(latestMessages?.kind, "meet");
+    assert.equal(latestMessages.call.phase, "live");
+    assert.equal(latestMessages.id, excerpt.id);
+    const finished = projectChatMessages(all(), null, null, undefined, true).find((row) => row.kind === "meet");
+    assert.equal(finished?.kind, "meet");
+    assert.equal(finished.call.phase, "failed");
     const tasks = () => service.listTasks(id).tasks;
     const archived = () => service.listArchivedTasks({ agentId: id, before: null }).tasks;
     assert.equal(tasks().find((task) => task.id === unrelated.taskId)?.state, "idle");

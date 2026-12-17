@@ -324,7 +324,7 @@ export interface AgentThreadSelectionActions {
 
 export function AgentThreadView(props: AgentThreadViewProps) {
   const { t, format, errorMessage } = useText();
-  const canSend = () => !props.readOnly && props.task?.state !== "closed";
+  const canSend = () => !props.readOnly && (props.task?.state !== "closed" || !props.task.routineId);
   const attention = children(() => !props.readOnly && props.attention);
   const [sending, setSending] = createSignal(false);
   const [addMenuOpen, setAddMenuOpen] = createSignal(false);

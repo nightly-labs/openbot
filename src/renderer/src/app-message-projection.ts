@@ -31,8 +31,9 @@ import {
   skillConversationEvent,
   skillSuggestionEvent,
 } from "@openbot/contracts/ipc";
-import { sourceText as englishSourceText, sourceTextValues } from "@openbot/i18n/source";
+import { sourceText as englishSourceText } from "@openbot/i18n/source";
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
+import { meetWorkNote } from "@openbot/team-client/meet-transcript";
 
 export { toAgentProfile } from "@openbot/ui/features/agents/agent-profile";
 
@@ -96,10 +97,7 @@ export function toAgentMessage(message: ConversationMessage, ownerAgentId?: stri
   const memoryChanges = message.author === "system" && message.itemType === CONVERSATION_MEMORY_CHANGES_ITEM_TYPE;
   const senderMember = message.author === "user" ? message.senderMember : undefined;
   const body = conversationMessageBody(message);
-  const meetingRequest =
-    message.author === "system" && message.source === "system" && !message.itemType
-      ? (sourceTextValues(body, "status.agent.meetRequest") ?? sourceTextValues(body, "status.agent.meetChatRequest"))
-      : null;
+  const meetingRequest = meetWorkNote(message);
   const status =
     message.exchange || message.routine
       ? undefined
@@ -116,7 +114,7 @@ export function toAgentMessage(message: ConversationMessage, ownerAgentId?: stri
     id: message.id,
     ...(message.turnId === undefined ? {} : { turnId: message.turnId }),
     author: message.author === "user" ? "you" : "agent",
-    body: meetingRequest?.text ?? body,
+    body: meetingRequest?.speaker ? meetingRequest.text : body,
     ...(meetingRequest?.speaker ? { meetSpeaker: currentText().sourceText(meetingRequest.speaker) } : {}),
     time: formatMessageTime(message.createdAt),
     createdAt: message.createdAt,

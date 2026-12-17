@@ -143,6 +143,8 @@ interface Meeting {
   fiber: Fiber.Fiber<void>;
 }
 
+type SpeechRead = Fiber.Fiber<{ text: string; name: string } | null, unknown>;
+
 export interface AgentMeetOptions {
   browser: BrowserHost;
   transcribe: (pcm: Uint8Array, modelId: MeetModelId) => Effect.Effect<string, unknown>;
@@ -261,6 +263,11 @@ const askToJoin = Effect.fn("Meet.askToJoin")(function* (page: WebContents, path
   );
 });
 
+function pendingInput(speaker: string) {
+  const name = JSON.stringify(speaker);
+  return `(openbotListener.pendingSpeech(${name}) || openbotListener.pendingChat(${name}))`;
+}
+
 const postReply = Effect.fn("Meet.postReply")(function* (
   page: WebContents,
   path: string,
@@ -269,7 +276,7 @@ const postReply = Effect.fn("Meet.postReply")(function* (
 ) {
   const field = `document.querySelector('textarea[aria-label="Send a message"]:not([disabled]),[contenteditable="true"][role="textbox"][aria-label="Send a message"]')`;
   const canSend = `${inCall} && openbotListener.participantCount() !== 1`;
-  const pending = requester ? `openbotListener.pendingChat(${JSON.stringify(requester)})` : "false";
+  const pending = requester ? pendingInput(requester) : "false";
   const ready = yield* evaluate(
     page,
     path,
@@ -297,17 +304,25 @@ const postReply = Effect.fn("Meet.postReply")(function* (
     (inserted) =>
       Effect.gen(function* () {
         if (inserted !== true) return yield* browserFailure("Meet composer unavailable");
-        yield* waitForPage(
-          page,
-          path,
-          `(()=>{
+        let readySince = performance.now();
+        for (;;) {
+          const sent = yield* evaluate(
+            page,
+            path,
+            `(()=>{
     const input=${field};
-    if(!(${canSend}) || ${pending} || !input || (input.value??input.innerText)!==${JSON.stringify(text)}) return false;
+    if(!(${canSend}) || !input || (input.value??input.innerText)!==${JSON.stringify(text)}) return false;
+    if(${pending}) return "pending";
     const target=[...document.querySelectorAll('button,[role="button"]')].find(e=>e.clientHeight&&!e.disabled&&["Send a message","Send message","Send"].includes(e.ariaLabel));
     target?.click();
     return !!target;
   })()`,
-        ).pipe(Effect.timeout(3000));
+          );
+          if (sent === true) break;
+          if (sent === "pending") readySince = performance.now();
+          else if (performance.now() - readySince >= 3000) return yield* browserFailure("Meet composer unavailable");
+          yield* Effect.sleep(150);
+        }
         yield* waitForPage(page, path, `(${inCall}) && (${field}?.value??${field}?.innerText)===""`).pipe(
           Effect.timeout(3000),
         );
@@ -688,23 +703,17 @@ export class AgentMeet {
           let present = true;
           const stillWanted = () =>
             present && this.#active?.id === id && this.#chat.exists(agentId) && !page.isDestroyed();
-          let reading = false;
+          const transcriptionScope = yield* Effect.scope;
+          let reading: SpeechRead | undefined;
           const beforeCommit = (speaker: string) =>
             Effect.gen(function* () {
               if (!speaker) return;
               while (stillWanted()) {
-                if (!reading) {
-                  const name = JSON.stringify(speaker);
-                  const busy = yield* evaluate(
-                    page,
-                    path,
-                    `openbotListener.pendingSpeech(${name}) || openbotListener.pendingChat(${name})`,
-                  );
-                  if (!busy && !reading) return;
-                }
+                const busy = yield* evaluate(page, path, pendingInput(speaker));
+                if (busy === false) return;
                 yield* Effect.sleep(100);
               }
-            }).pipe(Effect.timeout(12000), Effect.ignore);
+            });
           const composer = Semaphore.makeUnsafe(1);
           const post = (text: string, requester?: string) =>
             composer.withPermit(
@@ -761,11 +770,24 @@ export class AgentMeet {
                 for (const message of room.messages) replies.queueChat(message.name, message.text, message.id);
                 if (room.messages.length) yield* replies.start();
               }
-              reading = true;
-              const line = yield* this.#read(page, path, agentId, id);
-              reading = false;
-              if (line) yield* replies.hear(line.text, line.name);
-              else yield* Effect.sleep(150);
+              if (reading?.pollUnsafe()) {
+                const completed = reading;
+                reading = undefined;
+                const line = yield* Fiber.join(completed);
+                if (line) yield* replies.hear(line.text, line.name);
+              }
+              if (!reading) {
+                yield* this.#read(page, path, agentId, id).pipe(
+                  Effect.forkIn(transcriptionScope, { startImmediately: true, uninterruptible: false }),
+                  Effect.tap((fiber) =>
+                    Effect.sync(() => {
+                      reading = fiber;
+                    }),
+                  ),
+                  Effect.uninterruptible,
+                );
+              }
+              yield* Effect.sleep(150);
             }
           });
           yield* consume.pipe(
@@ -780,9 +802,9 @@ export class AgentMeet {
               }),
             ),
             Effect.scoped,
-            Effect.ensuring(this.#leave(page, path, agentId, id, replies)),
+            Effect.ensuring(Effect.suspend(() => this.#leave(page, path, agentId, id, replies, reading))),
           );
-        }),
+        }).pipe(Effect.scoped),
       (tab) => browser.close(tab.id),
     ).pipe(
       Effect.tapCause((cause) =>
@@ -801,17 +823,25 @@ export class AgentMeet {
     agentId: string,
     id: string,
     replies: MeetChatReplies,
+    reading: SpeechRead | undefined,
   ) {
-    if (page.isDestroyed()) return;
-    yield* evaluate(page, path, "openbotListener.stop()").pipe(Effect.ignore);
+    if (!page.isDestroyed()) yield* evaluate(page, path, "openbotListener.stop()").pipe(Effect.ignore);
     yield* Effect.gen({ self: this }, function* () {
-      for (;;) {
-        const line = yield* this.#read(page, path, agentId, id);
-        if (!line) return;
+      let pending = reading;
+      while (pending || !page.isDestroyed()) {
+        const line = pending ? yield* Fiber.join(pending) : yield* this.#read(page, path, agentId, id);
+        if (!line && !pending) return;
+        pending = undefined;
+        if (!line) continue;
         if (this.#active?.id === id && this.#active.carry) replies.queueSpeech(line.text, line.name);
         else replies.recordSpeech(line.text, line.name);
       }
-    }).pipe(Effect.timeout(5000), Effect.ignore);
+    }).pipe(
+      Effect.interruptible,
+      Effect.timeout(5000),
+      Effect.catch(() => Effect.andThen(reading ? Fiber.interrupt(reading) : Effect.void, this.#gap(agentId, id))),
+    );
+    if (page.isDestroyed()) return;
     yield* Effect.gen(function* () {
       const clicked = yield* evaluate(
         page,
@@ -831,6 +861,13 @@ export class AgentMeet {
       );
     }).pipe(Effect.timeout(3500), Effect.ignore);
   });
+
+  #gap(agentId: string, id: string) {
+    return browserSync(() => {
+      if (this.#chat.exists(agentId))
+        this.#chat.publish(agentId, sourceText("status.agent.meetGap"), false, undefined, id);
+    }).pipe(Effect.ignore);
+  }
 
   readonly #read = Effect.fn("AgentMeet.read")(function* (
     this: AgentMeet,
@@ -882,6 +919,7 @@ export class AgentMeet {
     if (text.trim() && this.#chat.agents.get(agentId)) {
       yield* browserSync(() => this.#chat.publish(agentId, text, true, name || undefined, id));
     }
+    if (!text.trim() || ("gap" in raw && raw.gap === true)) yield* this.#gap(agentId, id);
     return { text, name };
   });
 }

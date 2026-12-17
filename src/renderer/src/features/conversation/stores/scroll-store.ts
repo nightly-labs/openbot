@@ -105,7 +105,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
   let talliedConversationIdentity: string | undefined;
 
   const [openRoutineRuns, setOpenRoutineRuns] = createSignal<RoutineRunOpenState>(new Map());
-  const chatMessages = createMemo(() => groupMeetTranscripts(deps.props.messages));
+  const chatMessages = createMemo(() => groupMeetTranscripts(deps.props.messages, deps.props.discontinuous));
   const answeredTurns = createMemo(
     () => new Set(chatMessages().flatMap((message) => (isTurnAnswer(message) ? [message.turnId] : []))),
   );

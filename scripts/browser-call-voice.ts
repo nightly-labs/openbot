@@ -38,6 +38,7 @@ export async function checkMeetSpeech(root: string) {
       cipher: { canPersist: () => true, encrypt: () => Buffer.from("test"), decrypt: () => "" },
     });
   const apiKeys = { elevenlabs: keyStore("scribe.json"), groq: keyStore("groq.json") };
+  let fetchAttempts = 0;
   const uploads: string[] = [];
   const streams: Buffer[][] = [];
   const closed: number[] = [];
@@ -45,6 +46,7 @@ export async function checkMeetSpeech(root: string) {
   const opened = Promise.withResolvers<void>();
   const fetcher: typeof fetch = Object.assign(
     async (target: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+      fetchAttempts++;
       const url = new URL(target instanceof Request ? target.url : target.toString());
       assert(["api.groq.com", "configured.invalid"].includes(url.hostname));
       assert(url.pathname.endsWith("/audio/transcriptions"));
@@ -70,6 +72,7 @@ export async function checkMeetSpeech(root: string) {
     preferences: createVoiceServerPreferenceStore(join(root, "voice-server.json")),
     fetch: fetcher,
   });
+  let unclear = false;
   const voice = new VoiceTranscriptionService({
     preferences: new VoicePreferenceStore(join(root, "dictation.json")),
     resourcesRoot: resolve(".openbot-build/voice"),
@@ -95,7 +98,10 @@ export async function checkMeetSpeech(root: string) {
       return {
         send: (request) => worker.postMessage(request),
         onResponse: (listener) => {
-          worker.on("message", listener);
+          worker.on("message", (response) => {
+            if (unclear && "text" in response) listener({ id: response.id, error: "not-understood" });
+            else listener(response);
+          });
         },
         onExit: (listener) => {
           worker.once("exit", () => listener());
@@ -153,6 +159,9 @@ export async function checkMeetSpeech(root: string) {
     await runCauseEffect(voice.setApiKey("groq", crypto.randomUUID()));
     assert.deepEqual((await options()).available, [DEFAULT_VOICE_MODEL_ID, ...GROQ_VOICE_MODEL_IDS]);
     await runCauseEffect(voice.setApiKey("elevenlabs", crypto.randomUUID()));
+    unclear = true;
+    assert.equal(await request(models.defaultModel()), "");
+    unclear = false;
     const transcript = await request(models.defaultModel());
     assert.match(transcript, /tomorrow morning/iu);
     assert.equal(uploads.length, 0);
@@ -202,6 +211,7 @@ export async function checkMeetSpeech(root: string) {
     await assert.rejects(request(configured.id));
     assert(!(await options()).available.includes(configured.id));
     assert.equal(uploads.length, 3);
+    assert.equal(fetchAttempts, 3);
     suspend = true;
     const pending = Effect.runFork(transcribeMeet(voice, server, pcm, ELEVENLABS_VOICE_MODEL_ID));
     await opened.promise;
@@ -210,6 +220,7 @@ export async function checkMeetSpeech(root: string) {
     assert.deepEqual(voice.getSettings(), { ...settings, saved: true });
     return {
       localSpeech: true,
+      unclearSpeechRecovered: true,
       providerTransports: "simulated",
       keysRequired: true,
       groqWav: true,

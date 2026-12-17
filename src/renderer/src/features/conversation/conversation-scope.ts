@@ -1107,7 +1107,9 @@ export function createConversationViewScope(props: ConversationProps) {
     const rows = timelineMessages();
     if (!id) return rows.findLast((row) => row.meetTranscript)?.meetTranscript;
     const index = timelineIndexById().get(id);
-    return index === undefined ? undefined : rows[index]?.meetTranscript;
+    return index === undefined
+      ? rows.find((row) => row.meetTranscript?.id === id)?.meetTranscript
+      : rows[index]?.meetTranscript;
   });
   const replyJump = createReplyJumpStore({
     props,

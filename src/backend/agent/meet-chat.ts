@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { sourceText } from "@openbot/i18n/source";
 import { Deferred, Effect, Fiber, Option, Schema } from "effect";
-import { browserFailure, browserSync } from "../browser-effects";
+import { type BrowserOperationError, browserFailure, browserSync } from "../browser-effects";
 import { cancelMeetRequest, changeMeetRequest, reviseInOneBreath } from "./meet-correction";
 
 export interface MeetRequest {
   question: MeetEntry;
   entries: readonly MeetEntry[];
   sources: string[];
-  beforeCommit: () => Effect.Effect<void>;
+  beforeCommit: () => Effect.Effect<void, BrowserOperationError>;
   progress: (text: string) => Effect.Effect<void>;
   status: (text: string) => void;
   active: () => boolean;
@@ -19,7 +19,7 @@ export interface MeetReplyPort {
   clean: (text: string) => string;
   generate: (prompt: string, request: MeetRequest) => Effect.Effect<unknown, unknown>;
   active?: () => boolean;
-  beforeCommit?: (speaker: string) => Effect.Effect<void>;
+  beforeCommit?: (speaker: string) => Effect.Effect<void, BrowserOperationError>;
   record?: (entries: readonly MeetEntry[]) => void;
   reconnecting?: () => boolean;
   sent?: (text: string, sources: readonly string[]) => void;
@@ -235,7 +235,7 @@ export class MeetChatReplies {
     const owner = line.name.trim().toLowerCase();
     const identified = !!owner && !owner.includes("[redacted]") && !this.#discussion.ambiguousNames.has(owner);
     const sameSpeaker = (item: Question) => identified && item.line.name.trim().toLowerCase() === owner;
-    const index = pending.findLastIndex(sameSpeaker);
+    const index = pending.findLastIndex((item) => !item.cancelled && sameSpeaker(item));
     const current = this.#current;
     const live = current && !Deferred.isDoneUnsafe(current.changed) ? current : undefined;
     const previous = index >= 0 ? pending[index] : (live?.question ?? this.#disconnected?.question);

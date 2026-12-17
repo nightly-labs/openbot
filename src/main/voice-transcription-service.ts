@@ -303,16 +303,17 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
                   logger.info(`Voice transcription of ${audioSeconds}s completed in ${Date.now() - startedAt}ms.`);
                   return { text };
                 }).pipe(
-                  Effect.mapError((error) => {
+                  Effect.catch((error) => {
                     const category = errorCategory(error.cause);
-                    if (category === "not-understood")
+                    if (category === "not-understood") {
                       logger.info(`Voice transcription of ${audioSeconds}s gave only a repeat loop.`);
-                    else
+                      if (meetModel) return Effect.succeed({ text: "" });
+                    } else
                       logger.error(
                         `Voice transcription of ${audioSeconds}s failed after ${Date.now() - startedAt}ms.`,
                         category,
                       );
-                    return new VoiceOperationError({ cause: userFacingError(error.cause) });
+                    return Effect.fail(new VoiceOperationError({ cause: userFacingError(error.cause) }));
                   }),
                 );
               }),

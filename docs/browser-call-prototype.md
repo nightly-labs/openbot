@@ -67,7 +67,9 @@ This prototype does not process calendar invitations.
 
 ## Choose the speech-to-text model
 
-Open **Settings > Voice > Google Meet** on the host. On a joined server, open **Server Settings > Agents > Google Meet**.
+Open **Settings > Voice > Google Meet** on the host.
+On a joined server, open **Server settings > Agent defaults > Google Meet** in the desktop or web app.
+On mobile, open **Server Settings > Agents > Google Meet**.
 The host user, server owner and administrators can change the model. Joined clients need `agent-meet-model-v1` on the host.
 The initial choice is **Parakeet TDT 0.6B v3**. It runs on the host. The choice applies to new calls for all agents on that host.
 It does not change dictation, the agent’s reply model or how the agent answers. Replies stay in Meet chat.
@@ -144,7 +146,13 @@ This is an estimate. A hidden tile, a shared microphone or a delay in Meet can g
 The local test uses the WebRTC audio track.
 For Meet, the guest reads the Web Audio output before playback.
 A pause of about 0.85 seconds ends a segment. Continuous speech is split after about 9.6 seconds.
-When capture stops, the guest sends the last segment to the selected speech model.
+The guest keeps up to eight segments while the model works. It still reads chat and checks who is present.
+If the queue fills, the transcript shows a gap after the last segment in the queue. Speech capture continues.
+When capture stops, OpenBot allows up to five seconds to finish the last segments. If it cannot finish, it marks a gap.
+A segment that the model cannot understand also leaves a gap.
+
+A search result can show only part of a call. If the end of the call is outside the result, the card shows **Partial**.
+On a computer, select **Load full transcript** to load the chat through the end of the call. You can then copy the transcript.
 
 OpenBot adds each segment to the agent chat as a system message. Ordinary speech does not start a model request.
 The test checks the chat update before the organizer speaks again. It then reads the conversation to check the order and contents.
@@ -259,7 +267,7 @@ The report excludes the meeting link, account details, and audio.
 
 Each successful report has `status: "passed"`.
 The speech model test reports `localSpeech` and `providerTransports`.
-The local correction test reports `queuedModelBoundaryVerified`, `liveServerModelVerified`, `meetFallbackVerified` and `missingProviderVerified`.
+The local correction test reports `consecutiveCancelVerified`, `speechDraftVerified`, `queueRecoveryVerified`, `busyAutoLeaveVerified`, `queuedModelBoundaryVerified`, `liveServerModelVerified`, `meetFallbackVerified` and `missingProviderVerified`.
 The desktop test sets `desktopThreadVerified` after it opens the archived summary in the running app.
 The WebRTC and Meet service tests check `closed`, `silentGuest` and three spoken lines. Each `delayMs` measures the time from the end of a phrase to the chat update.
 The two Meet service tests also check the guest name and speaker. The report shows `waitingForHost: true` if Meet showed a waiting room before admission.

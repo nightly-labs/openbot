@@ -20,11 +20,17 @@ export async function routeMeetModel(context: TeamApiRequestContext, agents: Tea
   } catch {
     throw new HttpError(400, sourceText("error.team.requestFailed"));
   }
-  try {
-    return json(200, await runCauseEffect(agents.meetModelSettings(input)));
-  } catch (error) {
-    if (error instanceof Error && error.message === sourceText("status.agent.meetMissing"))
-      throw new HttpError(409, sourceText("status.agent.meetMissing"));
-    throw new HttpError(409, sourceText("status.agent.meetModelUnavailable"));
-  }
+  const result = await runCauseEffect(agents.meetModelSettings(input)).catch((error: unknown) => {
+    if (
+      error instanceof Error &&
+      [
+        sourceText("status.agent.meetMissing"),
+        sourceText("status.agent.meetModelUnavailable"),
+        sourceText("status.agent.meetDisabled"),
+      ].includes(error.message)
+    )
+      throw new HttpError(409, error.message);
+    throw error;
+  });
+  return json(200, result);
 }

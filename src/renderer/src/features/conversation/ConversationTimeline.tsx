@@ -1476,7 +1476,9 @@ export function ConversationTimeline() {
                               <MeetTranscript
                                 call={call()}
                                 time={initialMessage.time}
-                                onOpen={() => openMeetTranscript(initialMessage.id, initialMessage.createdAt)}
+                                onOpen={() =>
+                                  openMeetTranscript(transcript()?.id ?? initialMessage.id, initialMessage.createdAt)
+                                }
                               />
                             )}
                           </Show>

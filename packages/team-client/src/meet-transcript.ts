@@ -16,10 +16,36 @@ export interface MeetTranscript<Line> {
   guest?: string | undefined;
   ids: string[];
   lines: Line[];
-  phase: "joining" | "live" | "leaving" | "ended" | "failed";
+  phase: "joining" | "live" | "leaving" | "ended" | "failed" | "partial";
   partial: boolean;
   notice?: string | undefined;
   progress?: string | undefined;
+}
+
+export function markMeetWindowEnd<Line>(call: MeetTranscript<Line> | undefined) {
+  if (!call || call.phase === "ended" || call.phase === "failed") return;
+  call.phase = "partial";
+  call.notice = undefined;
+  call.progress = undefined;
+}
+
+export function meetWorkNote(message: {
+  author: string;
+  source?: string | undefined;
+  itemType?: string | undefined;
+  text: string;
+}) {
+  if (message.author !== "system" || message.source !== "system" || message.itemType) return;
+  const { text } = message;
+  const request =
+    sourceTextValues(text, "status.agent.meetRequest") ?? sourceTextValues(text, "status.agent.meetChatRequest");
+  if (request?.text && request.speaker) return { text: request.text, speaker: request.speaker };
+  if (
+    text === sourceText("status.agent.meetRetryNote") ||
+    text === sourceText("status.agent.meetWorkStopped") ||
+    sourceTextValues(text, "status.agent.meetSources")
+  )
+    return { text };
 }
 
 export type MeetAction = "leave" | "reconnect" | `retry ${string}`;
@@ -142,7 +168,11 @@ function meetEvent(message: MeetMessage, body: string) {
     sourceTextValues(body, "status.agent.meetAdmitTimeout")
   )
     return "failed";
-  if (body === sourceText("status.agent.meetReplyFailed") || sourceTextValues(body, "status.agent.meetPosted"))
+  if (
+    body === sourceText("status.agent.meetGap") ||
+    body === sourceText("status.agent.meetReplyFailed") ||
+    sourceTextValues(body, "status.agent.meetPosted")
+  )
     return "line";
   if (
     body === sourceText("status.agent.meetJoined") ||
@@ -190,7 +220,7 @@ export function appendMeetMessage<Line extends MeetMessage>(
     }
   } else if (event === "line") {
     call.lines.push(message);
-    if (message.itemType === "call-status") call.progress = undefined;
+    if (message.itemType === "call-status" && text !== sourceText("status.agent.meetGap")) call.progress = undefined;
   } else if (event === "responding") {
     call.progress = text;
   } else if (event === "progress") {

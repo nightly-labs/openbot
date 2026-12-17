@@ -136,6 +136,7 @@ export function conversationThreads(input: ConversationThreadsInput): Conversati
       onRestore: (id) => {
         const task = list.find((entry) => entry.id === id);
         if (task?.routineId) void openRoutine(task);
+        else if (readOnly) void tabs.openArchived(agentId, id, () => true);
         else void tabs.restore(agentId, id);
       },
       olderArchived: tasks.olderArchived(agentId),
