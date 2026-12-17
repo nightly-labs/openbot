@@ -35,7 +35,7 @@ interface SettingsVoiceState {
   settings: VoiceSettings | null;
   speech: { status: SpeechModelStatus | null; settings: SpeechSettings | null; listening: boolean };
   server: VoiceServerSettings | null;
-  geminiLiveKey: boolean;
+  geminiLiveKey: boolean | null;
 }
 
 const EMPTY_STATUSES: SettingsVoiceState["statuses"] = {
@@ -66,13 +66,13 @@ type FailureKey =
   | "settings.voice.server.saveFailed"
   | "settings.voice.server.removeFailed";
 
-export function createSettingsVoiceStore(active: () => boolean) {
+export function createSettingsVoiceStore(active: () => boolean, hasLocalServer: () => boolean) {
   const [state, setState] = createStore<SettingsVoiceState>({
     statuses: { ...EMPTY_STATUSES },
     settings: null,
     speech: { status: null, settings: null, listening: false },
     server: null,
-    geminiLiveKey: false,
+    geminiLiveKey: null,
   });
   let serverRevision = 0;
   const setServer = (server: VoiceServerSettings | null) => {
@@ -108,9 +108,8 @@ export function createSettingsVoiceStore(active: () => boolean) {
       voice.getSpeechModelStatus(),
       voice.getSpeechSettings(),
       voice.getServer(),
-      voice.getGeminiLiveStatus(LOCAL_SERVER_ID),
     ])
-      .then(([statuses, settings, speechStatus, speechSettings, server, gemini]) => {
+      .then(([statuses, settings, speechStatus, speechSettings, server]) => {
         if (closed) return;
         for (const status of statuses) setStatus(status);
         setState((draft) => {
@@ -118,7 +117,6 @@ export function createSettingsVoiceStore(active: () => boolean) {
           draft.speech.status = speechStatus;
           draft.speech.settings = speechSettings;
           if (revision === serverRevision) draft.server = server;
-          draft.geminiLiveKey = gemini.available;
         });
       })
       .catch((error: unknown) => {
@@ -131,6 +129,31 @@ export function createSettingsVoiceStore(active: () => boolean) {
       stopServer();
     };
   });
+
+  createEffect(
+    () => active() && hasLocalServer(),
+    (load) => {
+      setState((draft) => {
+        draft.geminiLiveKey = null;
+      });
+      if (!load) return;
+      let closed = false;
+      voicePort()
+        .voice.getGeminiLiveStatus(LOCAL_SERVER_ID)
+        .then(
+          (status) => {
+            if (closed) return;
+            setState((draft) => {
+              draft.geminiLiveKey = status.available;
+            });
+          },
+          () => undefined,
+        );
+      return () => {
+        closed = true;
+      };
+    },
+  );
 
   function fail(error: unknown, fallback: FailureKey): void {
     const { t, errorMessage } = currentText();
