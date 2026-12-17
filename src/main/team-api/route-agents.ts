@@ -22,6 +22,7 @@ import {
   AGENT_MODEL_INPUTS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-model-inputs-v1";
 import { AGENT_WELCOME_CAPABILITY } from "@openbot/contracts/team-protocol/agent-welcome-v1";
+import { APPROVAL_REQUEST_SCOPE_CAPABILITY } from "@openbot/contracts/team-protocol/approval-request-scope-v1";
 import {
   BROWSER_SECRET_VAULT_CAPABILITY,
   BROWSER_SECRET_VAULT_ROUTES,
@@ -60,6 +61,7 @@ import {
   agentCreate,
   agentUpdate,
   approvalDecision,
+  approvalScope,
   browserTakeoverDecision,
   markerExclusionsForCapabilities,
   memberSender,
@@ -372,9 +374,11 @@ export async function routeAgents(
     const body = await readJson(request);
     const requestId = promptRequestId(body.requestId);
     requireRequestAgent(agents.agentIdForRequest(requestId));
+    const decision = approvalDecision(body.decision);
+    const scope = capabilities.has(APPROVAL_REQUEST_SCOPE_CAPABILITY) ? approvalScope(body.scope, decision) : undefined;
     await runCauseEffect(
       agents.respondToApproval(
-        { requestId, decision: approvalDecision(body.decision) },
+        { requestId, decision, ...(scope ? { scope } : {}) },
         { owner: member.role === "owner", person: { id: member.id, canAdminister: canAdministerServer(member.role) } },
       ),
     ).catch(refusedPromptAnswer);

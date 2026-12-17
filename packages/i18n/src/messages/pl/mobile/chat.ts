@@ -693,6 +693,7 @@ export const messages = {
   "mobile.chat.approval.report.send": "Wyślij do zespołu OpenBot",
   "mobile.chat.approval.report.phoneAdds": "Ten telefon dodaje do zgłoszenia:",
   "mobile.chat.approval.allow": "Zezwól",
+  "mobile.chat.approval.allowForRequest": "Zezwól w tej prośbie",
   "mobile.chat.approval.deny": "Odmów",
   "mobile.chat.approval.reconnect": "Połącz się z serwerem {server}, aby odpowiedzieć na to żądanie.",
   "mobile.chat.approval.sendFailed": "Nie udało się wysłać decyzji. Spróbuj ponownie.",

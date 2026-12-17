@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { FuseV1Options, getCurrentFuseWire } from "@electron/fuses";
-import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
+import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { parse as parseYaml } from "yaml";
 import { isMissingFileError } from "../src/backend/file-errors";
@@ -14,6 +14,7 @@ const logger = createOpenBotLogger("verify-windows-package");
 
 const FUSE_DISABLED = 48;
 const FUSE_ENABLED = 49;
+const MICROSOFT_LIBRARY_SIGNERS = ["Microsoft Windows", "Microsoft Corporation"];
 
 const launchStepLimitMs = 5 * 60_000;
 
@@ -176,15 +177,17 @@ if (requireSignature) {
     throw new Error("app-update.yml must name exactly one publisher.");
   }
   const publisherName = publisherNames[0];
-  for (const path of [
-    ...ownExecutables,
-    resolve(resourcesPath, "cua-driver/win32/x64/cua-driver.exe"),
-    ...(await nativeLibraries(appPath)),
-  ]) {
-    verifyAuthenticode(path, "Valid", publisherName);
-  }
+  const signatureProblems = [
+    ...[...ownExecutables, resolve(resourcesPath, "cua-driver/win32/x64/cua-driver.exe")].map((path) =>
+      signatureProblem(path, [publisherName]),
+    ),
+    ...(await nativeLibraries(appPath)).map((path) =>
+      signatureProblem(path, [publisherName, ...MICROSOFT_LIBRARY_SIGNERS]),
+    ),
+  ].filter(isString);
+  if (signatureProblems.length > 0) throw new Error(signatureProblems.join("\n"));
 } else {
-  for (const path of ownExecutables) verifyAuthenticode(path, "NotSigned");
+  for (const path of ownExecutables) verifyUnsigned(path);
 }
 
 const fuses = await getCurrentFuseWire(executablePath);
@@ -249,7 +252,17 @@ function runWindowsPowerShell(command: string): string {
   }).trim();
 }
 
-function verifyAuthenticode(path: string, expectedStatus: "NotSigned" | "Valid", publisherName?: string): void {
+function signatureProblem(path: string, signers: readonly string[]): string | undefined {
+  const signature = readAuthenticode(path);
+  if (signature.Status !== "Valid") {
+    return `Unexpected signature status for ${path}: ${String(signature.Status)} (expected Valid)`;
+  }
+  const subject = String(signature.Subject);
+  if (signers.some((signer) => subject.startsWith(`CN=${signer},`))) return undefined;
+  return `Unexpected signer for ${path}: ${subject} (expected ${signers.map((signer) => `CN=${signer}`).join(" or ")})`;
+}
+
+function readAuthenticode(path: string): DynamicRecord {
   const signature = JSON.parse(
     runWindowsPowerShell(
       "[Console]::OutputEncoding = [Text.Encoding]::UTF8; " +
@@ -258,13 +271,13 @@ function verifyAuthenticode(path: string, expectedStatus: "NotSigned" | "Valid",
     ),
   );
   if (!isDynamicRecord(signature)) throw new Error(`Signature metadata is invalid for ${path}.`);
-  if (signature.Status !== expectedStatus) {
-    throw new Error(
-      `Unexpected signature status for ${path}: ${String(signature.Status)} (expected ${expectedStatus})`,
-    );
-  }
-  if (publisherName !== undefined && !String(signature.Subject).startsWith(`CN=${publisherName},`)) {
-    throw new Error(`Unexpected signer for ${path}: ${String(signature.Subject)} (expected CN=${publisherName})`);
+  return signature;
+}
+
+function verifyUnsigned(path: string): void {
+  const signature = readAuthenticode(path);
+  if (signature.Status !== "NotSigned") {
+    throw new Error(`Unexpected signature status for ${path}: ${String(signature.Status)} (expected NotSigned)`);
   }
 }
 

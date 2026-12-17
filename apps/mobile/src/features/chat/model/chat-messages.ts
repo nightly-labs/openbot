@@ -353,12 +353,22 @@ function shownUpdate(
   );
 }
 
+const answerNarrationKeys = new WeakMap<ConversationMessage, { text: string; key: string }>();
+
+function answerNarrationKey(message: ConversationMessage): string {
+  const known = answerNarrationKeys.get(message);
+  if (known?.text === message.text) return known.key;
+  const key = narrationKey(message.text);
+  answerNarrationKeys.set(message, { text: message.text, key });
+  return key;
+}
+
 function turnShownNotes(messages: Iterable<ConversationMessage>): (turnKey: string) => Set<string> {
   const byTurn = new Map<string, Set<string>>();
   for (const message of messages) {
     if (!message.turnId || !isAgentAnswer(message)) continue;
     const answers = byTurn.get(message.turnId) ?? new Set<string>();
-    answers.add(narrationKey(message.text));
+    answers.add(answerNarrationKey(message));
     byTurn.set(message.turnId, answers);
   }
   return (turnKey) => {
@@ -911,7 +921,7 @@ export function projectChatMessages(
         );
       thinking.steps.push({
         id: message.id,
-        text: cleanAgentMessageText(message.text),
+        text: cleanedStepText(message),
         createdAt: message.createdAt,
         ...(update ? { progress: true as const } : {}),
       });
@@ -935,6 +945,16 @@ interface Reader {
   key: string;
   member: string | null;
   account: string | null;
+}
+
+const cleanedSteps = new WeakMap<ConversationMessage, { text: string; cleaned: string }>();
+
+function cleanedStepText(message: ConversationMessage): string {
+  const known = cleanedSteps.get(message);
+  if (known?.text === message.text) return known.cleaned;
+  const cleaned = cleanAgentMessageText(message.text);
+  cleanedSteps.set(message, { text: message.text, cleaned });
+  return cleaned;
 }
 
 function messageBody(message: ConversationMessage): string {

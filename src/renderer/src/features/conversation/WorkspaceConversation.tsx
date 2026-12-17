@@ -363,6 +363,13 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     };
   });
 
+  const allowForRequestApproval = createMemo(() => {
+    const agent = conversationAgent();
+    const approval = activeApproval();
+    if (!agent || !approval || !serverSupportsCapability(activeServer(), "approval-request-scope-v1")) return undefined;
+    return () => respondToApprovalRequest(agent.id, approval.requestId, "accept", { scope: "request" });
+  });
+
   const composerSignIn = () => {
     const provider = conversationAgent()?.provider;
     return provider !== undefined && isKnownAgentProvider(provider) && connection.connectKind(provider) !== null;
@@ -694,6 +701,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
         onPromptResolutionPresented={presentPromptResolution}
         onRespondToApproval={respondToApproval}
         onAlwaysAllowApproval={alwaysAllowApproval()}
+        onAllowForRequestApproval={allowForRequestApproval()}
         mediaApproval={mediaApproval}
         agentAutoApproves={activeAgentAutoApproves()}
         remoteBackupModelsLoaded={remoteAgentAdmin.backupModels() !== undefined}

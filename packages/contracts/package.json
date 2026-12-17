@@ -284,6 +284,7 @@
     "./team-protocol/workflows-media-service-account-v1": "./src/team-protocol/workflows-media-service-account-v1.ts",
     "./team-protocol/workflows-step-settings-v1": "./src/team-protocol/workflows-step-settings-v1.ts",
     "./team-protocol/workflows-concurrency-v1": "./src/team-protocol/workflows-concurrency-v1.ts",
+    "./team-protocol/approval-request-scope-v1": "./src/team-protocol/approval-request-scope-v1.ts",
     "./team-protocol/workflows-pause-v1": "./src/team-protocol/workflows-pause-v1.ts",
     "./team-protocol/workflow-builder-v1": "./src/team-protocol/workflow-builder-v1.ts",
     "./team-protocol/workflows-portable-v1": "./src/team-protocol/workflows-portable-v1.ts",

@@ -3848,7 +3848,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   #mcpPermissionCall(
     thread: AcpThread,
     toolCall: RequestPermissionRequest["toolCall"],
-  ): { reason: string; input: string | null } | null {
+  ): { reason: string; input: string | null; appTool: string } | null {
     const names = [...thread.restore.mcpServers.map((entry) => entry.name), ...this.#ownMcpServerNames(thread.cwd)];
     const call = mcpToolCallTarget(toolCall, names, this.#flavor.serverToolTitle);
     if (!call) return null;
@@ -3858,6 +3858,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return {
       reason: sourceText("status.agent.mcpToolApproval", { app, tool: readableToolName(call.tool, call.server) }),
       input: shown && cutApprovalInput(shown),
+      appTool: [call.server, call.tool].join("\u0000"),
     };
   }
 
@@ -5659,6 +5660,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
             turnId,
             command: toolKind === "execute" ? printableInput(toolCall.rawInput) : (mcpCall?.input ?? null),
             reason: mcpCall?.reason ?? toolCall.title ?? null,
+            ...(mcpCall ? { appTool: mcpCall.appTool } : {}),
             permissions: requestedPermissions,
             grantRoot: filePaths.length === 1 ? filePaths[0] : null,
             ...(filePaths.length > 0 ? { filePaths } : {}),
