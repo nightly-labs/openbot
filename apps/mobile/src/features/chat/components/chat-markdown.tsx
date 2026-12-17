@@ -138,6 +138,26 @@ interface TextPresentation {
   tableFrame: ((card: ReactNode) => ReactNode) | undefined;
   align: "start" | "end";
   literalWordStars: boolean;
+  tallScript: boolean;
+}
+
+const TALL_SCRIPT = /[\p{Script=Khmer}\p{Script=Myanmar}]/u;
+
+function hasTallScript(source: string): boolean {
+  return Platform.OS === "ios" && TALL_SCRIPT.test(source);
+}
+
+function withTallScript(presentation: TextPresentation, source: string): TextPresentation {
+  const tallScript = hasTallScript(source);
+  return tallScript === presentation.tallScript ? presentation : { ...presentation, tallScript };
+}
+
+function withoutLineHeight({ lineHeight: _lineHeight, ...style }: TextStyle): TextStyle {
+  return style;
+}
+
+function blockTextStyle(type: ChatTextType, presentation: TextPresentation): TextStyle {
+  return presentation.tallScript ? withoutLineHeight(CHAT_TEXT_STYLES[type]) : CHAT_TEXT_STYLES[type];
 }
 
 function blockDirectionStyle(source: string, presentation: TextPresentation): TextStyle {
@@ -381,9 +401,31 @@ function codePieces(text: string): string[] {
   });
 }
 
+function CodeHighlight({ text, presentation }: { text: string; presentation: TextPresentation }) {
+  const control = useCSSVariable("--openbot-bg-control");
+  return (
+    <Text
+      style={[
+        presentation.style,
+        withoutLineHeight(CHAT_CODE_STYLES[presentation.type === "body-sm" ? "small" : "body"]),
+        {
+          color: presentation.codeColor,
+          backgroundColor: presentation.tone?.panel ?? (control === undefined ? undefined : String(control)),
+        },
+      ]}
+    >
+      {LEFT_TO_RIGHT_ISOLATE}
+      {directionMark(text, "ltr")}
+      {text}
+      {POP_DIRECTIONAL_ISOLATE}
+    </Text>
+  );
+}
+
 function CodeSpan({ text, presentation, row }: { text: string; presentation: TextPresentation; row?: TextDirection }) {
   const inRow = row !== undefined;
   if (isMessageFileReference(text)) return <CodeFileReference text={text} presentation={presentation} inRow={inRow} />;
+  if (presentation.tallScript && !inRow) return <CodeHighlight text={text} presentation={presentation} />;
   const pieces = codePieces(text);
   const chipStyle = inlineChipStyle(presentation, codeChipHeight(presentation), inRow);
   const chips = sourceEntries(pieces, (piece) => piece).map(({ value: piece, offset }, index) => (
@@ -597,7 +639,9 @@ function inline(tokens: Token[], presentation: TextPresentation): ReactNode {
                   body={part.text}
                   enabled
                   type={presentation.type}
-                  style={presentation.style}
+                  style={
+                    presentation.tallScript ? { ...presentation.style, lineHeight: undefined } : presentation.style
+                  }
                 />
               ) : (
                 part.text
@@ -814,29 +858,32 @@ function MarkdownTable({
   const cellPresentation = withDirection(presentation, tableDirection);
   const header = { ...cellPresentation, style: { ...cellPresentation.style, color: tone?.muted ?? headerText } };
   const body = { ...cellPresentation, style: { ...cellPresentation.style, color: tone?.foreground ?? text } };
-  const cell = (item: Tokens.TableCell, offset: number, column: number, rowPresentation: TextPresentation) => (
-    <View
-      key={offset}
-      className={rowPresentation === header ? "px-3 py-2" : "px-3 py-3"}
-      style={{ width: (contentWidths[column] ?? TABLE_COLUMN_MIN_WIDTH) * grow }}
-    >
-      <Text
-        selectable={presentation.selectable}
-        style={[
-          CHAT_TEXT_STYLES[presentation.type],
-          textContainerStyle(item.text, rowPresentation),
-          {
-            writingDirection: textDirection(item.text, tableDirection),
-            textAlign: cellAlignment(item.align, tableDirection),
-          },
-          { fontWeight: rowPresentation === header ? "500" : "400" },
-        ]}
+  const cell = (item: Tokens.TableCell, offset: number, column: number, rowPresentation: TextPresentation) => {
+    const cellText = withTallScript(rowPresentation, item.text);
+    return (
+      <View
+        key={offset}
+        className={rowPresentation === header ? "px-3 py-2" : "px-3 py-3"}
+        style={{ width: (contentWidths[column] ?? TABLE_COLUMN_MIN_WIDTH) * grow }}
       >
-        {blockDirectionMark(item.text, rowPresentation)}
-        {inline(item.tokens, rowPresentation)}
-      </Text>
-    </View>
-  );
+        <Text
+          selectable={presentation.selectable}
+          style={[
+            blockTextStyle(presentation.type, cellText),
+            textContainerStyle(item.text, rowPresentation),
+            {
+              writingDirection: textDirection(item.text, tableDirection),
+              textAlign: cellAlignment(item.align, tableDirection),
+            },
+            { fontWeight: rowPresentation === header ? "500" : "400" },
+          ]}
+        >
+          {blockDirectionMark(item.text, rowPresentation)}
+          {inline(item.tokens, cellText)}
+        </Text>
+      </View>
+    );
+  };
   const tableCard = (
     <View
       onLayout={(event) => setFrameWidth(Math.floor(event.nativeEvent.layout.width))}
@@ -1152,10 +1199,12 @@ function MarkdownBlocks({
   );
 }
 
-function paragraph(token: Tokens.Paragraph | Tokens.Text, presentation: TextPresentation, inList: boolean) {
+function paragraph(token: Tokens.Paragraph | Tokens.Text, blockPresentation: TextPresentation, inList: boolean) {
+  const presentation = withTallScript(blockPresentation, token.raw);
   if (
     inList &&
     Platform.OS !== "android" &&
+    !presentation.tallScript &&
     token.tokens?.some((child) => tokenIs(child, "codespan") || isFileLink(child))
   ) {
     return <ListParagraph tokens={token.tokens} presentation={presentation} />;
@@ -1165,7 +1214,7 @@ function paragraph(token: Tokens.Paragraph | Tokens.Text, presentation: TextPres
     <Text
       selectable={presentation.selectable}
       style={[
-        CHAT_TEXT_STYLES[presentation.type],
+        blockTextStyle(presentation.type, presentation),
         textContainerStyle(token.raw, presentation),
         textDirectionStyle(direction, presentation.direction),
       ]}
@@ -1202,7 +1251,10 @@ const MarkdownBlock = memo(function MarkdownBlock({
     return paragraph(token, presentation, inList);
   }
   if (tokenIs(token, "heading")) {
-    const heading: TextPresentation = { ...presentation, type: token.depth <= 2 ? "h4" : "h5" };
+    const heading: TextPresentation = {
+      ...withTallScript(presentation, token.raw),
+      type: token.depth <= 2 ? "h4" : "h5",
+    };
     const level = heading.type === "h4" ? "h4" : "h5";
     return (
       <Text
@@ -1210,7 +1262,7 @@ const MarkdownBlock = memo(function MarkdownBlock({
         accessibilityRole="header"
         dynamicTypeRamp={CHAT_HEADING_RAMP[level]}
         style={[
-          CHAT_TEXT_STYLES[level],
+          blockTextStyle(level, heading),
           textContainerStyle(token.raw, presentation),
           blockDirectionStyle(token.text, presentation),
         ]}
@@ -1432,6 +1484,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
       tableFrame: undefined,
       align,
       literalWordStars,
+      tallScript: false,
     }),
     [
       linkFavicons,
