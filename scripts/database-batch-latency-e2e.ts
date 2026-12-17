@@ -1,5 +1,6 @@
 import { mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import type { ConversationMessage } from "@openbot/contracts/ipc";
 import { isNumber } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
@@ -53,6 +54,15 @@ function message(id: string, minute: number, text: string): ConversationMessage 
     reactions: [],
     reaction: null,
   };
+}
+
+function quickCheck(path: string): string {
+  const connection = new DatabaseSync(path);
+  try {
+    return String(connection.prepare("PRAGMA quick_check").get()?.quick_check);
+  } finally {
+    connection.close();
+  }
 }
 
 function count(database: OpenBotDatabase, sql: string): number {
@@ -194,8 +204,9 @@ const largestThreadActivities = count(
    )`,
 );
 const eventsAfter = count(database, "SELECT COUNT(*) AS n FROM orchestration_events");
-const integrity = database.connection.prepare("PRAGMA quick_check").get()?.quick_check;
+await database.messageSearchIndexed();
 database.close();
+const integrity = quickCheck(join(root, "openbot.db"));
 
 const failures: string[] = [];
 const expectedActivities = threads * Math.min(activities, Math.max(0, KEPT_ACTIVITIES_PER_THREAD - recentActivities));
@@ -209,7 +220,7 @@ if (compaction.result.deleted === 0) failures.push("The compaction deleted no su
 if (eventsBefore - eventsAfter !== compaction.result.deleted)
   failures.push(`The event count fell by ${eventsBefore - eventsAfter}, not by ${compaction.result.deleted}.`);
 if (Object.keys(compaction.result.failedThreads).length > 0) failures.push("The compaction failed a thread.");
-if (integrity !== "ok") failures.push(`The integrity check returned ${String(integrity)}.`);
+if (integrity !== "ok") failures.push(`The integrity check returned ${integrity}.`);
 
 const report = {
   runtime: process.versions.bun ? `bun ${process.versions.bun}` : `node ${process.versions.node}`,

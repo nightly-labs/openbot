@@ -36,6 +36,8 @@ await writeFile(join(root, "fake-pi.cjs"), fakePiSource);
 await writeFile(executable, `#!/bin/sh\nexec "${process.execPath}" "${join(root, "fake-pi.cjs")}" "$@"\n`);
 await chmod(executable, 0o700);
 await writeFile(log, "");
+const piAgentDirectory = join(root, "pi-agent");
+await mkdir(piAgentDirectory);
 
 const starts = async () =>
   (await readFile(log, "utf8"))
@@ -47,7 +49,11 @@ const catalogRefreshes = async () => (await starts()).filter((args) => args[0] =
 
 const client = new PiAgentClient(
   { executable, version: "fixture" },
-  { requestTimeoutMs: 15_000, providerStateDirectory: root, extraEnv: () => ({ PI_FAKE_LOG: log }) },
+  {
+    requestTimeoutMs: 15_000,
+    providerStateDirectory: root,
+    extraEnv: () => ({ PI_FAKE_LOG: log, PI_CODING_AGENT_DIR: piAgentDirectory }),
+  },
 );
 client.start();
 const steps: { step: string; listings: number; catalogRefreshes: number }[] = [];
@@ -65,6 +71,10 @@ try {
   const relisted = await runCauseEffect(client.request("model/list", {}, (value) => value));
   assert.deepEqual(relisted, listed);
   await record("second model list");
+  await writeFile(join(piAgentDirectory, "auth.json"), "{}");
+  const afterSignIn = await runCauseEffect(client.request("model/list", {}, (value) => value));
+  assert.deepEqual(afterSignIn, listed);
+  await record("model list after a Pi sign-in");
 } finally {
   await runCauseEffect(client.stop());
 }
@@ -80,6 +90,7 @@ assert.deepEqual(
     [1, 0],
     [2, 1],
     [2, 1],
+    [3, 1],
   ],
 );
-process.stdout.write(`ok: 4 reads started ${steps.at(-1)?.listings} Pi listings; report ${join(out, "report.json")}\n`);
+process.stdout.write(`ok: 5 reads started ${steps.at(-1)?.listings} Pi listings; report ${join(out, "report.json")}\n`);
