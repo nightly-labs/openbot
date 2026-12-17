@@ -255,7 +255,9 @@ account service or analytics by these tools.
 ## Incoming MCP connections
 
 The [OpenBot MCP server](docs/openbot-mcp.md) is off by default. The owner or an admin selects the agents,
-actions and resources that each app or peer can use. The listener runs on loopback. If you
+actions and resources that each app or peer can use. The agents can be any agents that are not hidden,
+also agents with Full access, Computer Use or added folders. Such an agent can act on this computer
+for the app as it does for you. The listener runs on loopback. If you
 configure [remote access](docs/openbot-mcp-remote.md), the HTTPS proxy can see requests,
 credentials, responses and files. Only use a proxy that you trust. When you accept an invitation,
 the host contacts the address in the link and saves a disabled MCP connection with a bearer token.

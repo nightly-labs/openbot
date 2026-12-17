@@ -480,9 +480,12 @@ export async function checkOpenBotMcp(
     await manageGrant({ action: "revoke", name: "outbound" });
     await manageGrant({ action: "revoke", name: "specialist" });
     const input = { agentId, text: "STEP:mcp-delegate", requestId: "review" };
+    const peerAgents = z
+      .object({ agents: z.array(z.object({ id: z.string() })) })
+      .parse((await call("list_agents", {}, peer)).structuredContent).agents;
     pass(
-      "MCP rejects a full-access agent even when named in the grant",
-      (await call("start_task", { ...input, agentId: otherId }, peer)).isError === true,
+      "MCP accepts a full-access agent with Computer Use when named in the grant",
+      peerAgents.some((agent) => agent.id === otherId),
     );
     pass(
       "MCP denies unlisted agents and invalid inputs",
