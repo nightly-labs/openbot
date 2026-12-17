@@ -26,7 +26,6 @@ export interface EmailArrival {
   uid: number | null;
   messageId: string | null;
   from: { name: string; address: string };
-  replyTo: string | null;
   subject: string;
   at: string;
   files: boolean;
@@ -144,14 +143,12 @@ function arrivalOf(
   uid: number | null,
 ): EmailArrival {
   const sender = person(message.envelope?.from?.[0] ?? message.envelope?.sender?.[0]);
-  const replyTo = person(message.envelope?.replyTo?.[0]).address;
   return {
     accountId,
     folderPath,
     uid,
     messageId: messageIds(message.envelope?.messageId)[0] ?? null,
     from: sender,
-    replyTo: replyTo && replyTo.toLowerCase() !== sender.address.toLowerCase() ? replyTo : null,
     subject: message.envelope?.subject ?? "",
     at: new Date(messageTime(message) || Date.now()).toISOString(),
     files: hasAttachments(message.bodyStructure),

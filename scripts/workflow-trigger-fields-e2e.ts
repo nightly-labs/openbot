@@ -346,7 +346,6 @@ try {
         uid: 7,
         messageId: "<m-4@example.com>",
         from: { name: "Dee", address: "dee@example.com" },
-        replyTo: null,
         subject: "Invoice 12",
         at: RECEIVED_AT,
         files: true,

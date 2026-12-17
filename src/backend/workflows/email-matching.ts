@@ -17,7 +17,6 @@ export interface WorkflowEmailArrival {
   uid: number | null;
   messageId: string | null;
   from: { name: string; address: string };
-  replyTo: string | null;
   subject: string;
   at: string;
   files: boolean;
@@ -44,7 +43,6 @@ interface EmailTriggerMessage {
   uid: number;
   messageId: string | null;
   from: string;
-  replyTo: string | null;
   subject: string;
 }
 
@@ -113,7 +111,6 @@ export function workflowEmailPayload(nodeId: string, arrival: WorkflowEmailArriv
         messageId: arrival.messageId,
         from: arrival.from.address,
         fromName: arrival.from.name,
-        ...(arrival.replyTo ? { replyTo: arrival.replyTo } : {}),
         subject: arrival.subject,
         text: body,
         truncated: mail.truncated || body.length < mail.text.length,
@@ -139,18 +136,10 @@ function emailEventData(payload: string | null): DynamicRecord | null {
 export function emailTriggerMessage(payload: string | null): EmailTriggerMessage | null {
   const data = emailEventData(payload);
   if (!data) return null;
-  const { accountId, folderPath, uid, messageId, from, replyTo, subject } = data;
+  const { accountId, folderPath, uid, messageId, from, subject } = data;
   if (!isString(accountId) || !isString(folderPath) || !isString(from) || !isString(subject)) return null;
   if (typeof uid !== "number" || !Number.isSafeInteger(uid)) return null;
-  return {
-    accountId,
-    folderPath,
-    uid,
-    messageId: isString(messageId) ? messageId : null,
-    from,
-    replyTo: isString(replyTo) && replyTo !== "" ? replyTo : null,
-    subject,
-  };
+  return { accountId, folderPath, uid, messageId: isString(messageId) ? messageId : null, from, subject };
 }
 
 export type EmailOutputPlan = { accountId: string; send: WorkflowEmailSend } | { error: string };
@@ -177,16 +166,15 @@ export function emailOutputPlan(
     return { accountId, send: { reply: null, to, subject: title, text: body, draft } };
   }
   if (!trigger || trigger.accountId !== accountId) return { error: sourceText("error.workflow.emailNoMessage") };
-  const recipient = trigger.replyTo ?? trigger.from;
   return {
     accountId,
     send: {
       reply: {
         ref: { folderPath: trigger.folderPath, uid: trigger.uid },
         subject: trigger.subject,
-        from: recipient,
+        from: trigger.from,
       },
-      to: [recipient],
+      to: [trigger.from],
       subject: trigger.subject,
       text: body,
       draft,
