@@ -350,6 +350,9 @@ export const messages = {
   "mobile.agent.runtime.usageLimit": "使用量の上限に達しました",
   "mobile.agent.runtime.usageLimitWindow": "{window}の上限",
   "mobile.agent.runtime.usageLimitResets": "{limit} · {time} にリセット",
+  "mobile.agent.runtime.pendingWait":
+    "このモデルは、サイドスレッドも含めてエージェントの現在の作業が終わると使われます。それまで新しいメッセージは待機します。",
+  "mobile.agent.runtime.keepCurrent": "現在のモデルのままにする",
   "mobile.agent.access.title": "アクセス",
   "mobile.agent.access.label": "エージェントのアクセス",
   "mobile.agent.access.workspace": "ワークスペースのみ",

@@ -341,6 +341,9 @@ export const messages = {
   "mobile.agent.runtime.usageLimit": "הגעת למגבלת השימוש",
   "mobile.agent.runtime.usageLimitWindow": "מגבלת {window}",
   "mobile.agent.runtime.usageLimitResets": "{limit} · מתאפס {time}",
+  "mobile.agent.runtime.pendingWait":
+    "המודל הזה מתחיל כשהעבודה הנוכחית של הסוכן מסתיימת, גם בשרשורים צדדיים. עד אז הודעות חדשות ממתינות.",
+  "mobile.agent.runtime.keepCurrent": "להשאיר את המודל הנוכחי",
   "mobile.agent.access.title": "גישה",
   "mobile.agent.access.label": "גישת הסוכן",
   "mobile.agent.access.workspace": "סביבת עבודה בלבד",

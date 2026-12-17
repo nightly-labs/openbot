@@ -360,6 +360,9 @@ export const messages = {
   "mobile.agent.runtime.usageLimit": "Limite de uso atingido",
   "mobile.agent.runtime.usageLimitWindow": "Limite ({window})",
   "mobile.agent.runtime.usageLimitResets": "{limit} · Renova em {time}",
+  "mobile.agent.runtime.pendingWait":
+    "Este modelo começa quando o trabalho atual do agente terminar, também nas threads laterais. Até lá, as novas mensagens aguardam.",
+  "mobile.agent.runtime.keepCurrent": "Manter o modelo atual",
   "mobile.agent.access.title": "Acesso",
   "mobile.agent.access.label": "Acesso concedido ao agente",
   "mobile.agent.access.workspace": "Apenas o espaço de trabalho",

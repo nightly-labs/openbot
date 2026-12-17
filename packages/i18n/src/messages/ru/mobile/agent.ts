@@ -371,6 +371,9 @@ export const messages = {
   "mobile.agent.runtime.usageLimit": "Лимит использования исчерпан",
   "mobile.agent.runtime.usageLimitWindow": "Лимит ({window})",
   "mobile.agent.runtime.usageLimitResets": "{limit} · Сброс: {time}",
+  "mobile.agent.runtime.pendingWait":
+    "Эта модель начнёт работу, когда агент завершит текущую работу, в том числе в боковых тредах. До тех пор новые сообщения ждут.",
+  "mobile.agent.runtime.keepCurrent": "Оставить текущую модель",
   "mobile.agent.access.title": "Доступ",
   "mobile.agent.access.label": "Уровень доступа агента",
   "mobile.agent.access.workspace": "Лишь рабочее пространство",

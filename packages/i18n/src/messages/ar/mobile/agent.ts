@@ -375,6 +375,9 @@ export const messages = {
   "mobile.agent.runtime.usageLimit": "تم بلوغ حد الاستخدام",
   "mobile.agent.runtime.usageLimitWindow": "حد {window}",
   "mobile.agent.runtime.usageLimitResets": "{limit} · يُعاد التعيين {time}",
+  "mobile.agent.runtime.pendingWait":
+    "يبدأ هذا النموذج عندما ينتهي العمل الحالي للوكيل، وكذلك في السلاسل الجانبية. حتى ذلك الحين، تنتظر الرسائل الجديدة.",
+  "mobile.agent.runtime.keepCurrent": "الإبقاء على النموذج الحالي",
   "mobile.agent.access.title": "الوصول",
   "mobile.agent.access.label": "وصول الوكيل",
   "mobile.agent.access.workspace": "مساحة العمل فقط",

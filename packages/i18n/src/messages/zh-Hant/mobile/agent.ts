@@ -349,6 +349,9 @@ export const messages = {
   "mobile.agent.runtime.usageLimit": "已達用量上限",
   "mobile.agent.runtime.usageLimitWindow": "{window}上限",
   "mobile.agent.runtime.usageLimitResets": "{limit} · {time} 重置",
+  "mobile.agent.runtime.pendingWait":
+    "助手目前的工作（包括側邊討論串中的工作）完成後，該模型才會開始。在那之前，新訊息會等待。",
+  "mobile.agent.runtime.keepCurrent": "保留目前模型",
   "mobile.agent.access.title": "存取權限",
   "mobile.agent.access.label": "智慧體存取權限",
   "mobile.agent.access.workspace": "僅限工作區",

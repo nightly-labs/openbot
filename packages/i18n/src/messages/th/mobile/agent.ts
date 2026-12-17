@@ -339,6 +339,8 @@ export const messages = {
   "mobile.agent.runtime.usageLimit": "ถึงขีดจำกัดการใช้งานแล้ว",
   "mobile.agent.runtime.usageLimitWindow": "ขีดจำกัด {window}",
   "mobile.agent.runtime.usageLimitResets": "{limit} · รีเซ็ต {time}",
+  "mobile.agent.runtime.pendingWait": "โมเดลนี้จะเริ่มเมื่องานปัจจุบันของเอเจนต์เสร็จ รวมถึงในเธรดย่อย จนกว่าจะถึงตอนนั้น ข้อความใหม่จะรอ",
+  "mobile.agent.runtime.keepCurrent": "ใช้โมเดลปัจจุบันต่อ",
   "mobile.agent.access.title": "การเข้าถึง",
   "mobile.agent.access.label": "การเข้าถึงของเอเจนต์",
   "mobile.agent.access.workspace": "เฉพาะเวิร์กสเปซ",

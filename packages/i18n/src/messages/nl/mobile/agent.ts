@@ -349,6 +349,9 @@ export const messages = {
   "mobile.agent.runtime.usageLimit": "Gebruikslimiet bereikt",
   "mobile.agent.runtime.usageLimitWindow": "Limiet ({window})",
   "mobile.agent.runtime.usageLimitResets": "{limit} · Reset op {time}",
+  "mobile.agent.runtime.pendingWait":
+    "Dit model begint als het huidige werk van de agent klaar is, ook in zijthreads. Tot dan wachten nieuwe berichten.",
+  "mobile.agent.runtime.keepCurrent": "Huidig model houden",
   "mobile.agent.access.title": "Toegang",
   "mobile.agent.access.label": "Agenttoegang",
   "mobile.agent.access.workspace": "Alleen werkruimte",

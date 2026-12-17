@@ -51,6 +51,10 @@ export const messages = {
   "conversation.header.modelsUnavailable": "Modelle sind verfügbar, sobald eine Agenten-CLI verbunden ist.",
   "conversation.header.modelNextTurn": "Nach diesem Durchlauf",
   "conversation.header.modelNextTurnDetail": "{running} beendet diesen Durchlauf. {next} startet mit dem nächsten.",
+  "conversation.header.modelAfterThreads": "Nach Neben-Threads",
+  "conversation.header.modelAfterThreadsDetail":
+    "{next} startet, wenn die Neben-Threads fertig sind. Bis dahin warten neue Nachrichten.",
+  "conversation.header.modelKeepRunning": "{running} behalten",
   "conversation.sidePanel.label": "Seitenleiste",
   "conversation.sidePanel.open": "Seitenleiste öffnen",
   "conversation.sidePanel.close": "Seitenleiste schließen",

@@ -344,6 +344,9 @@ export const messages = {
   "mobile.agent.runtime.usageLimit": "사용 한도에 도달했어요",
   "mobile.agent.runtime.usageLimitWindow": "{window} 한도",
   "mobile.agent.runtime.usageLimitResets": "{limit} · {time} 초기화",
+  "mobile.agent.runtime.pendingWait":
+    "이 모델은 사이드 스레드를 포함해 에이전트의 현재 작업이 끝나면 시작돼요. 그때까지 새 메시지는 기다려요.",
+  "mobile.agent.runtime.keepCurrent": "현재 모델 유지",
   "mobile.agent.access.title": "접근 권한",
   "mobile.agent.access.label": "에이전트 접근 권한",
   "mobile.agent.access.workspace": "워크스페이스만",
