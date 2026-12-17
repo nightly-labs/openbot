@@ -3038,6 +3038,12 @@ export class AttentionRegistry {
       const pendingThreadId = getString(pending.params, "threadId");
       const pendingTurnId = getString(pending.params, "turnId");
       if (pendingThreadId !== threadId || pendingTurnId !== turnId || (completed && outlivesTurn(pending))) continue;
+      if (
+        completed &&
+        (pending.responseKind === "dynamic-tool" || pending.responseKind === "user-input") &&
+        this.#detachForLateAnswer(requestId, pending)
+      )
+        continue;
       this.#expirePrompt(requestId, pending);
     }
     for (const [requestId, pending] of this.#approvals) {
