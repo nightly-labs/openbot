@@ -231,6 +231,10 @@ export const messages = {
     "İstediğin her bildirim türünü aç. Bu, tüm sunucular, ajanlar ve kanallar için varsayılandır.",
   "settings.notificationRules.groupNeedsMe": "Bir ajan bana ihtiyaç duyunca",
   "settings.notificationRules.groupUpdates": "Güncellemeler",
+  "settings.notificationRules.groupAgents": "Ajanlar",
+  "settings.notificationRules.onlyMyAgents": "Yalnızca ajanlarım",
+  "settings.notificationRules.onlyMyAgentsDetail":
+    "Bir rolün yalnızca diğer üyelere verdiği ajanları sessize alır. Soruları ve onayları da sessize alınır.",
   "settings.notificationRules.kindInput": "Sorular",
   "settings.notificationRules.kindInputDetail": "Bir ajan sana bir şey sorar ve bekler.",
   "settings.notificationRules.kindApproval": "Onaylar",

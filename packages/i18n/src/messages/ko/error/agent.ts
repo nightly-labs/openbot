@@ -2,6 +2,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/agent";
 
 export const messages = {
+  "error.agent.followUpsChange": "프로액티브를 변경하지 못했어요. 접근 권한을 확인하고 다시 시도하세요.",
+  "error.agent.followUpsStale": "다른 기기에서 프로액티브가 변경됐어요. 다시 불러오세요.",
+  "error.agent.followUpsRead": "프로액티브를 불러오지 못했어요.",
   "error.agent.historyUnavailable":
     "이 요청에서는 기록을 사용할 수 없어요. 최근 기록을 다시 읽거나, 채널 작업에는 channel_history를 사용하세요.",
   "error.agent.historyArgumentsInvalid":

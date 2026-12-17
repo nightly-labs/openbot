@@ -39,6 +39,7 @@ import {
   type EmailPlace,
   emailKey,
   folderLabel,
+  listedMailboxId,
   placeMatches,
   placeSources,
   roleFolder,
@@ -280,6 +281,7 @@ const INITIAL: EmailData = {
   failed: false,
   place: INBOX,
   accountScope: null,
+  allInboxes: false,
   query: "",
   threads: [],
   loading: false,
@@ -448,7 +450,7 @@ export function createEmailController(
   }
 
   function activeScope(): string | null {
-    return shownMailboxId(data.overview, data.accountScope);
+    return listedMailboxId(data.overview, data);
   }
 
   function placeKey(): string | null {
@@ -650,7 +652,11 @@ export function createEmailController(
           draft.accountScope = shown;
           placeChanged = true;
         }
-        if (!placeInScope(overview, draft.place, draft.accountScope)) {
+        if (draft.allInboxes && overview.accounts.length < 2) {
+          draft.allInboxes = false;
+          placeChanged = true;
+        }
+        if (!placeInScope(overview, draft.place, listedMailboxId(overview, draft))) {
           draft.place = INBOX;
           placeChanged = true;
         }
@@ -1460,11 +1466,22 @@ export function createEmailController(
     const next = shownMailboxId(data.overview, accountId);
     setData((draft) => {
       draft.accountScope = next;
+      draft.allInboxes = false;
       if (draft.place.kind === "folder" && (next === null || draft.place.accountId !== next)) {
         draft.place = INBOX;
         draft.query = "";
         draft.keptUnread = null;
       }
+    });
+    reload();
+  }
+
+  function showAllInboxes(): void {
+    setData((draft) => {
+      draft.allInboxes = true;
+      draft.place = INBOX;
+      draft.query = "";
+      draft.keptUnread = null;
     });
     reload();
   }
@@ -1662,6 +1679,7 @@ export function createEmailController(
     },
     setPlace,
     setAccountScope,
+    showAllInboxes,
     setQuery(query) {
       if (data.query === query) return;
       setData((draft) => {

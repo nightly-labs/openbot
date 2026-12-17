@@ -843,6 +843,8 @@ try {
   await check("a short line that starts an action now continues", async () => {
     const agent = await createAgent("Announcer");
     const answers = [
+      "I'll check in the logs now.",
+      "I'll check in before then. I'll run the tests now.",
       "Calling it now.",
       "Asking for the Last.fm shared secret now.",
       "Asking for the secret … now …",
@@ -889,6 +891,17 @@ try {
       "Me diga o tema. Vou pesquisar isso.",
     ]);
     assert.equal(loggedChecks().length, checks, "No finish check runs.");
+    return result;
+  });
+
+  await check("a future check-in starts no immediate work or finish check", async () => {
+    const checks = loggedChecks().length;
+    const result = await answersDoNotContinue("Later", [
+      "Got it. I’ll check in before the 6 pm meeting.",
+      "I'll check in before then.",
+      "I will check back with you at 4.",
+    ]);
+    assert.equal(loggedChecks().length, checks);
     return result;
   });
 

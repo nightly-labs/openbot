@@ -309,7 +309,11 @@ before.
 - A permanent bounce suppresses the address for 30 days. A spam report suppresses it with no end.
   `mail_suppressions` keeps an HMAC of the address (key from `SITE_REPORT_HASH_SECRET`), not the
   address.
-- Sign-in and invitations refuse a suppressed address with `422 email_undeliverable`. A mistyped
+- Sign-in and invitations refuse a suppressed address with `422 email_undeliverable`. Exception:
+  for sign-in, an address that has an account and only a bounce gets 1 code in one UTC day, also on
+  the day of the bounce, so the owner can sign in after a block by the receiving mail service. The
+  count uses its own `mail_recipient_days` row (`<hash>.bounce-retry`). After that code, sign-in gets
+  `429 rate_limited` until midnight UTC. A new bounce keeps the suppression. A mistyped
   domain gets `400 invalid_email` with a `suggestion`. An address gets at most 10 sign-in codes in
   one UTC day (`mail_recipient_days`). An address with no account gets 2 a day and 3 in 7 days.
 - With `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` set, a refused code (`429`) also has

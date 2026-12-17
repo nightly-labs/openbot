@@ -30,6 +30,7 @@ process.env.CLAUDE_CONFIG_DIR = claudeConfig;
 mkdirSync(projectsDir, { recursive: true });
 
 const { AgentService } = await import("../src/backend/agent-service");
+const { ProviderAccountStore } = await import("../src/backend/agent/provider-account-store");
 const { AgentStore } = await import("../src/backend/agent-store");
 const { ClaudeAgentClient } = await import("../src/backend/claude-client");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
@@ -105,6 +106,26 @@ const lostTurnEvents: { drop: string[]; dropped: string[]; hold: boolean; held: 
   held: [],
 };
 
+const stuckQueue: {
+  armed: boolean;
+  turnId: string | null;
+  turnEnded: boolean;
+  release: ReturnType<typeof Promise.withResolvers<void>>;
+} = { armed: false, turnId: null, turnEnded: false, release: Promise.withResolvers<void>() };
+
+const armStuckQueue = () => {
+  stuckQueue.armed = true;
+  stuckQueue.turnId = null;
+  stuckQueue.turnEnded = false;
+  stuckQueue.release = Promise.withResolvers<void>();
+};
+
+const turnIdOf = (notification: AppServerNotification) => {
+  const params = notification.params;
+  const turn = params && typeof params === "object" && "turn" in params ? params.turn : null;
+  return turn && typeof turn === "object" && "id" in turn && typeof turn.id === "string" ? turn.id : null;
+};
+
 class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
   readonly provider = "claude";
   readonly contextCompaction = "native";
@@ -125,6 +146,15 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
         return;
       }
       this.emit("notification", notification);
+      const turnId = turnIdOf(notification);
+      if (notification.method === "turn/started" && stuckQueue.armed && turnId && mailbox.getDelivery(turnId)) {
+        stuckQueue.armed = false;
+        stuckQueue.turnId = turnId;
+        const params = notification.params && typeof notification.params === "object" ? notification.params : {};
+        this.emit("notification", { method: "turn/started", params: { ...params, unprompted: true } });
+      }
+      if (notification.method === "turn/completed" && turnId !== null && turnId === stuckQueue.turnId)
+        stuckQueue.turnEnded = true;
     });
     this.#real.on("request", (request) => this.emit("request", request));
     this.#real.on("diagnostic", (message) => this.emit("diagnostic", message));
@@ -225,10 +255,25 @@ interface StopCase {
   afterStop: { activeTurnId: string | null; stopped: string | undefined; queued: string | undefined };
 }
 
+interface StuckTaskCase {
+  turnId: string;
+  afterStop: { activeTurnId: string | null; state: string | undefined; stopped: string | undefined };
+}
+
+interface OwnProcessCase {
+  turnId: string;
+  stopError: string | null;
+  afterStop: { activeTurnId: string | null; stopped: string | undefined; queued: string | undefined };
+  ownProcesses: number;
+}
+
 const report: {
   noStartRecord?: StopCase;
   startRecorded?: StopCase;
   lateTurnEnd?: StopCase;
+  stuckQueue?: StopCase & { turnEndsAfterRelease: number; turnStartsAfterRelease: number };
+  stuckTask?: StuckTaskCase;
+  ownProcessGone?: OwnProcessCase;
   passed: boolean;
   error?: string;
 } = { passed: false };
@@ -237,6 +282,16 @@ await writeFile(claudeExecutable, STAND_IN_CLAUDE, { mode: 0o755 });
 const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
+const moveSteerToTurn = mailbox.moveSteerToTurn;
+mailbox.moveSteerToTurn = (agentId, turnId) =>
+  turnId === stuckQueue.turnId
+    ? Effect.promise(() => stuckQueue.release.promise).pipe(Effect.as(false))
+    : moveSteerToTurn(agentId, turnId);
+const accounts = new ProviderAccountStore(
+  join(userData, "openbot-provider-accounts-v1.json"),
+  join(root, "provider-accounts"),
+);
+const ownProcesses: ClaudeStandIn[] = [];
 const agents = new AgentService({
   store,
   mailbox,
@@ -244,11 +299,18 @@ const agents = new AgentService({
   preferredProvider: "claude",
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "claude"),
   busyMessageMode: () => "queue",
-  clientFactory: (_provider, cli) => new ClaudeStandIn(cli),
+  providerAccounts: accounts,
+  clientFactory: (_provider, cli, _purpose, accountEnvironment) => {
+    const client = new ClaudeStandIn(cli);
+    if (accountEnvironment) ownProcesses.push(client);
+    return client;
+  },
 });
 const turnEnds: string[] = [];
+const turnStarts: string[] = [];
 agents.on("event", (event) => {
   if (event.type === "turn-completed") turnEnds.push(event.turnId);
+  if (event.type === "turn-started") turnStarts.push(event.turnId);
 });
 const deliveryStatus = (agentId: string, deliveryId: string) =>
   agents.listQueue(agentId).deliveries.find((delivery) => delivery.id === deliveryId)?.status;
@@ -343,6 +405,105 @@ try {
   report.lateTurnEnd = await stopCase("late", thirdId, () => lostTurnEvents.held.length > 0, 1);
   assert.equal(report.lateTurnEnd.afterStop.stopped, "completed", "A turn end that arrives with Stop wins.");
   assert.equal(report.lateTurnEnd.afterStop.queued, "completed", "The queued message runs after the late turn end.");
+
+  armStuckQueue();
+  const fourth = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "Fourth." }));
+  const fourthId = fourth.deliveries[0]?.id;
+  assert.ok(fourthId, "The fourth message has a delivery.");
+  const stuck = await stopCase("stuck", fourthId, () => stuckQueue.turnEnded, 1);
+  const startsBeforeRelease = turnStarts.filter((started) => started === stuck.turnId).length;
+  stuckQueue.release.resolve();
+  const afterRelease = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "After the release." }));
+  const afterReleaseId = afterRelease.deliveries[0]?.id;
+  assert.ok(afterReleaseId, "The message after the release has a delivery.");
+  await waitFor("the message after the release", () => deliveryStatus(agent.id, afterReleaseId) === "completed");
+  report.stuckQueue = {
+    ...stuck,
+    turnEndsAfterRelease: turnEnds.filter((ended) => ended === stuck.turnId).length,
+    turnStartsAfterRelease: turnStarts.filter((started) => started === stuck.turnId).length - startsBeforeRelease,
+  };
+  assert.notEqual(stuck.afterStop.activeTurnId, stuck.turnId, "Stop ends a turn whose provider events wait.");
+  assert.equal(stuck.afterStop.stopped, "interrupted", "The stopped turn ends as interrupted.");
+  assert.equal(stuck.afterStop.queued, "completed", "The queued message runs while the old events still wait.");
+  assert.equal(report.stuckQueue.turnEndsAfterRelease, 1, "The late turn end does not end the turn again.");
+  assert.equal(report.stuckQueue.turnStartsAfterRelease, 0, "The stuck start does not start the stopped turn again.");
+
+  armStuckQueue();
+  const task = await runCauseEffect(agents.startTask({ agentId: agent.id, text: "Side task." }));
+  await waitFor("Claude to end the side task turn", () => stuckQueue.turnEnded);
+  const taskTurnId = stuckQueue.turnId;
+  assert.ok(taskTurnId, "The side task has a turn.");
+  const taskOf = () => agents.listTasks(agent.id).tasks.find((candidate) => candidate.id === task.id);
+  const taskDelivery = () => mailbox.getDelivery(taskTurnId)?.delivery;
+  assert.equal(taskOf()?.activeTurnId, taskTurnId, "The side task keeps its turn as active.");
+  await runCauseEffect(agents.stopTask({ agentId: agent.id, taskId: task.id }));
+  await waitFor("the side task turn to end", () => taskOf()?.activeTurnId !== taskTurnId, 10_000).catch(() => false);
+  report.stuckTask = {
+    turnId: taskTurnId,
+    afterStop: {
+      activeTurnId: taskOf()?.activeTurnId ?? null,
+      state: taskOf()?.state,
+      stopped: taskDelivery()?.status,
+    },
+  };
+  stuckQueue.release.resolve();
+  assert.notEqual(report.stuckTask.afterStop.activeTurnId, taskTurnId, "Stop ends a side task turn whose events wait.");
+  assert.equal(report.stuckTask.afterStop.stopped, "interrupted", "The side task turn ends as interrupted.");
+
+  const account = await runCauseEffect(accounts.create("claude"));
+  assert.ok(account, "The own-process agent has a Claude account.");
+  const own = await runCauseEffect(
+    agents.createAgent({
+      name: "Own process",
+      description: "Checks Stop after its own Claude process exits.",
+      avatarSeed: "own-process",
+      avatarHue: null,
+      initialMessage: "Start.",
+      provider: "claude",
+      model: CLAUDE_MODEL,
+      providerAccountId: account.id,
+    }),
+  );
+  const ownFirst = agents.listQueue(own.id).deliveries[0]?.id;
+  assert.ok(ownFirst, "The first message of the own-process agent has a delivery.");
+  await waitFor("the first own-process turn", () => deliveryStatus(own.id, ownFirst) === "completed");
+  assert.equal(ownProcesses.length, 1, "The agent runs on its own Claude process.");
+  lostTurnEvents.drop = ["turn/completed"];
+  const lost = await runCauseEffect(agents.sendMessage({ agentId: own.id, text: "Lost turn." }));
+  const lostId = lost.deliveries[0]?.id;
+  assert.ok(lostId, "The lost turn has a delivery.");
+  await waitFor("Claude to end the lost turn", () => lostTurnEvents.dropped.includes("turn/completed"));
+  lostTurnEvents.drop = [];
+  lostTurnEvents.dropped.splice(0);
+  const ownTurnId = (await runCauseEffect(agents.readConversation(own.id))).activeTurnId;
+  assert.ok(ownTurnId, "The chat keeps the lost turn as active.");
+  const ownQueued = await runCauseEffect(agents.sendMessage({ agentId: own.id, text: QUEUED_MESSAGE }));
+  const ownQueuedId = ownQueued.deliveries[0]?.id;
+  assert.ok(ownQueuedId, "The queued message has a delivery.");
+  ownProcesses[0]?.emit("exit", new Error("The stand-in Claude process exited."));
+  const stopError = await runCauseEffect(agents.interrupt(own.id, ownTurnId)).then(
+    () => null,
+    (error: unknown) => (error instanceof Error ? error.message : String(error)),
+  );
+  await waitFor(
+    "the queued message after the own process exit",
+    () => deliveryStatus(own.id, ownQueuedId) === "completed",
+    10_000,
+  ).catch(() => false);
+  report.ownProcessGone = {
+    turnId: ownTurnId,
+    stopError,
+    afterStop: {
+      activeTurnId: (await runCauseEffect(agents.readConversation(own.id))).activeTurnId,
+      stopped: deliveryStatus(own.id, lostId),
+      queued: deliveryStatus(own.id, ownQueuedId),
+    },
+    ownProcesses: ownProcesses.length,
+  };
+  assert.equal(stopError, null, "Stop works after the agent's own process exits.");
+  assert.notEqual(report.ownProcessGone.afterStop.activeTurnId, ownTurnId, "Stop ends the turn of the exited process.");
+  assert.equal(report.ownProcessGone.afterStop.stopped, "interrupted", "The stopped turn ends as interrupted.");
+  assert.equal(report.ownProcessGone.afterStop.queued, "completed", "The queued message runs in a new own process.");
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
