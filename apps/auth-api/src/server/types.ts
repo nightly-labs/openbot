@@ -407,7 +407,10 @@ export interface AuthRepository {
     answeredAt: number,
     now: number,
   ): Effect.Effect<AuthUser, AuthStoreError>;
-  readUserAnalytics(userId: string): Effect.Effect<AnalyticsSetting | null, AuthStoreError>;
+  readUserAnalytics(
+    userId: string,
+    reads?: "primary" | "replica",
+  ): Effect.Effect<AnalyticsSetting | null, AuthStoreError>;
   recordUserAnalyticsRegion(userId: string, onByDefault: boolean): Effect.Effect<void, AuthStoreError>;
   updateUserChatColor(
     userId: string,
