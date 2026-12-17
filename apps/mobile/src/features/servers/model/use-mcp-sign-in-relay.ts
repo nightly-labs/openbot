@@ -62,7 +62,7 @@ export function useMcpSignInRelay(serverId: string) {
   const [error, setError] = useState<string | null>(null);
   const [pasting, setPasting] = useState(false);
   const activeFlow = useRef<string | null>(null);
-  const pageOpened = useRef(false);
+  const returnPending = useRef(false);
   const completing = useRef<string | null>(null);
   const stopReturn = useRef<(() => void) | null>(null);
   const mounted = useRef(true);
@@ -74,7 +74,7 @@ export function useMcpSignInRelay(serverId: string) {
       stopReturn.current = null;
       const flowId = activeFlow.current;
       activeFlow.current = null;
-      if (flowId && !pageOpened.current)
+      if (flowId && !returnPending.current)
         void mcpSignInRelay(serverId)
           .cancel(flowId)
           .catch(() => undefined);
@@ -112,8 +112,8 @@ export function useMcpSignInRelay(serverId: string) {
       });
   }
 
-  function awaitReturn(flowId: string, pageState: string): void {
-    rememberMcpSignInReturn(serverId, flowId, pageState);
+  function awaitReturn(flowId: string, pageState: string, followUp: boolean): void {
+    rememberMcpSignInReturn(serverId, flowId, pageState, followUp);
     stopReturn.current?.();
     stopReturn.current = awaitMcpSignInReturn(pageState, (query) => {
       if (!mounted.current || activeFlow.current !== flowId) return false;
@@ -122,12 +122,12 @@ export function useMcpSignInRelay(serverId: string) {
     });
   }
 
-  async function signIn(config: McpServerConfig): Promise<void> {
+  async function signIn(config: McpServerConfig, followUp = false): Promise<void> {
     setError(null);
     const relay = mcpSignInRelay(serverId);
     const flowId = await relay.start(config);
     activeFlow.current = flowId;
-    pageOpened.current = false;
+    returnPending.current = false;
     completing.current = null;
     try {
       setState({ phase: "waiting", flowId });
@@ -162,9 +162,9 @@ export function useMcpSignInRelay(serverId: string) {
             paste: page.paste,
             returnsToApp: toApp,
           });
-          pageOpened.current = true;
           if (toApp && page.state !== null) {
-            awaitReturn(flowId, page.state);
+            returnPending.current = true;
+            awaitReturn(flowId, page.state, followUp);
             openReturnSession(page.url, page.state);
           } else await Linking.openURL(page.url).catch(() => setError(t("mobile.marketplace.app.openFailed")));
         }

@@ -112,6 +112,7 @@ export const messages = {
   "mobile.marketplace.app.connecting": "연결 중",
   "mobile.marketplace.app.connected": "연결됨",
   "mobile.marketplace.app.connectedHint": "에이전트가 이 앱을 사용할 수 있어요. 서버의 MCP 설정에서 관리하세요.",
+  "mobile.marketplace.app.connectAgainHint": "서버가 로그인을 유지합니다. 앱을 추가하려면 같은 단계를 다시 진행하세요.",
   "mobile.marketplace.app.connectFailed": "앱을 연결하지 못했어요.",
   "mobile.marketplace.app.linkInvalid": "{hostname}의 https 링크를 사용해 주세요.",
   "mobile.marketplace.app.docs": "키 발급받기",

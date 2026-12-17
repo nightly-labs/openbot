@@ -79,7 +79,7 @@ export function AgentMemorySourceField(props: AgentHostFieldsProps) {
     relay.setError(null);
     const config = agentMemoryAppConfig(app, agent.id);
     try {
-      await relay.signIn(config);
+      await relay.signIn(config, true);
       const list = await workspace.saveMcpServer(config, agent.serverId);
       queryClient.setQueryData(queryKeys.mcpServers(queryScope, agent.serverId), list);
     } catch (cause) {

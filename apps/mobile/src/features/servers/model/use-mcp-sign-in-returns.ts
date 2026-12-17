@@ -76,7 +76,14 @@ export function useMcpSignInReturns(): void {
         if (status.result?.error) throw new Error(currentText().sourceText(status.result.error));
         void haptics.notification("success");
         const { t } = currentText();
-        showConfirmSheet(t("mobile.chat.mcpSignIn.signedIn"), t("mobile.marketplace.app.connectedHint"));
+        showConfirmSheet(
+          t("mobile.chat.mcpSignIn.signedIn"),
+          t(
+            arrival.pending.followUp
+              ? "mobile.marketplace.app.connectAgainHint"
+              : "mobile.marketplace.app.connectedHint",
+          ),
+        );
       } catch (cause) {
         showFailure(cause);
       } finally {

@@ -1098,7 +1098,7 @@ class McpOAuthClientProvider implements OAuthClientProvider {
 
   #refusesDeepLink(response: Response, sent: RequestInit): boolean {
     const deepLink = this.#deepLinkRedirectUrl;
-    if (response.status !== 400 || !deepLink || typeof sent.body !== "string") return false;
+    if (![400, 401, 403].includes(response.status) || !deepLink || typeof sent.body !== "string") return false;
     return registrationBodySchema.parse(JSON.parse(sent.body)).redirect_uris?.includes(deepLink) ?? false;
   }
 

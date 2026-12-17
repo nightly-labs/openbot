@@ -107,7 +107,7 @@ function rpcId(value: unknown): { id?: number | string; method: string } {
   return id === undefined ? { method } : { id, method };
 }
 
-async function fakeServer(refuseHosted: boolean): Promise<FakeServer> {
+async function fakeServer(refuseHosted: 400 | 403 | null): Promise<FakeServer> {
   let base = "";
   const registrations: string[][] = [];
   const codes = new Map<string, { clientId: string; redirectUri: string; challenge: string }>();
@@ -134,8 +134,8 @@ async function fakeServer(refuseHosted: boolean): Promise<FakeServer> {
       if (path === "/register" && request.method === "POST") {
         const uris = redirectUris(JSON.parse(await body(request)));
         registrations.push(uris);
-        if (refuseHosted && uris.some((uri) => uri.startsWith("https://")))
-          return json(response, 400, { error: "invalid_redirect_uri", error_description: "Only loopback." });
+        if (refuseHosted !== null && uris.some((uri) => uri.startsWith("https://")))
+          return json(response, refuseHosted, { error: "invalid_redirect_uri", error_description: "Only loopback." });
         return json(response, 201, {
           redirect_uris: uris,
           token_endpoint_auth_method: "none",
@@ -306,7 +306,7 @@ function check(entry: CaseResult, condition: boolean, text: string): void {
 async function relayCase(
   name: string,
   client: McpSignInReturnClient,
-  refuseHosted: boolean,
+  refuseHosted: 400 | 403 | null,
   deliver: (returned: { redirectUri: string; query: string }) => Promise<{ query: string | null; detail: CaseDetail }>,
 ): Promise<CaseResult> {
   const server = await fakeServer(refuseHosted);
@@ -358,7 +358,7 @@ async function relayCase(
 }
 
 async function chatPasteCase(): Promise<CaseResult> {
-  const server = await fakeServer(false);
+  const server = await fakeServer(null);
   let openPage: (page: string) => void = () => undefined;
   const pageOpened = new Promise<string>((done) => {
     openPage = done;
@@ -500,7 +500,7 @@ async function main(): Promise<void> {
     const web = await relayCase(
       "web client: the hosted page hands the sign-in to the tab",
       "web",
-      false,
+      null,
       async (returned) => {
         const page = await fetch(`${origin}${MCP_SIGN_IN_RETURN_PATHS.web}?${returned.query}`, { redirect: "manual" });
         const html = await page.text();
@@ -531,7 +531,7 @@ async function main(): Promise<void> {
     const app = await relayCase(
       "phone app: the hosted address sends the phone to the app",
       "app",
-      false,
+      null,
       async (returned) => {
         const answer = await fetch(`${origin}${MCP_SIGN_IN_RETURN_PATHS.app}?${returned.query}`, {
           redirect: "manual",
@@ -552,19 +552,21 @@ async function main(): Promise<void> {
     check(app, app.detail.cacheControl === "no-store", `the app address has Cache-Control ${app.detail.cacheControl}`);
     report.cases.push(app);
 
-    const refused = await relayCase(
-      "a server that refuses the hosted address gets the loopback address",
-      "web",
-      true,
-      async (returned) => ({ query: mcpSignInReturnQuery(`${returned.redirectUri}?${returned.query}`), detail: {} }),
-    );
-    check(refused, refused.pageRedirect === LOOPBACK, `the page returns to ${refused.pageRedirect}`);
-    check(
-      refused,
-      refused.registrations[0]?.[0] === MCP_SIGN_IN_RETURN_URLS.web && refused.registrations.length >= 2,
-      `the registrations were ${JSON.stringify(refused.registrations)}`,
-    );
-    report.cases.push(refused);
+    for (const status of [400, 403] as const) {
+      const refused = await relayCase(
+        `a server that refuses the hosted address with ${status} gets the loopback address`,
+        "web",
+        status,
+        async (returned) => ({ query: mcpSignInReturnQuery(`${returned.redirectUri}?${returned.query}`), detail: {} }),
+      );
+      check(refused, refused.pageRedirect === LOOPBACK, `the page returns to ${refused.pageRedirect}`);
+      check(
+        refused,
+        refused.registrations[0]?.[0] === MCP_SIGN_IN_RETURN_URLS.web && refused.registrations.length >= 2,
+        `the registrations were ${JSON.stringify(refused.registrations)}`,
+      );
+      report.cases.push(refused);
+    }
 
     report.cases.push(await chatPasteCase());
     report.cases.push(await browserCase(origin));

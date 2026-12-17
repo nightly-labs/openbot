@@ -113,6 +113,8 @@ export const messages = {
   "mobile.marketplace.app.connected": "Connessa",
   "mobile.marketplace.app.connectedHint":
     "I tuoi agenti possono usare questa app. Gestiscila nelle impostazioni MCP del server.",
+  "mobile.marketplace.app.connectAgainHint":
+    "Il server mantiene l’accesso. Per aggiungere l’app, ripeti lo stesso passaggio.",
   "mobile.marketplace.app.connectFailed": "Impossibile connettere l’app.",
   "mobile.marketplace.app.linkInvalid": "Usa un link https su {hostname}.",
   "mobile.marketplace.app.docs": "Ottieni chiave",

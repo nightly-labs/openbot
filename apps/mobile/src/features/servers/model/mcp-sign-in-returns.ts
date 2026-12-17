@@ -13,6 +13,7 @@ const pendingSchema = z.object({
   flowId: z.string().min(1),
   state: z.string().min(1).max(1_024),
   expiresAt: z.number(),
+  followUp: z.boolean().optional(),
 });
 
 export type PendingMcpSignInReturn = z.infer<typeof pendingSchema>;
@@ -65,10 +66,10 @@ function keep(test: (pending: PendingMcpSignInReturn) => boolean): void {
   useMcpSignInArrivals.setState({ arrivals: arrivals.filter(({ pending }) => test(pending)) });
 }
 
-export function rememberMcpSignInReturn(serverId: string, flowId: string, state: string): void {
+export function rememberMcpSignInReturn(serverId: string, flowId: string, state: string, followUp: boolean): void {
   const now = Date.now();
   const rest = current().filter((pending) => pending.state !== state && pending.expiresAt > now);
-  save([...rest, { serverId, flowId, state, expiresAt: now + RETURN_LIFETIME_MS }]);
+  save([...rest, { serverId, flowId, state, expiresAt: now + RETURN_LIFETIME_MS, ...(followUp ? { followUp } : {}) }]);
 }
 
 export function forgetMcpSignInReturn(flowId: string): void {
