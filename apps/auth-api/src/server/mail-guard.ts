@@ -7,6 +7,7 @@ const BOUNCE_SUPPRESSION_MS = 30 * DAY_MS;
 const DAILY_SIGN_IN_CODE_LIMIT = 10;
 const NEW_ADDRESS_DAILY_LIMIT = 2;
 const BOUNCED_ACCOUNT_DAILY_LIMIT = 1;
+const BOUNCE_RETRY_KEY_SUFFIX = ".bounce-retry";
 const NEW_ADDRESS_LIMIT = 3;
 const NEW_ADDRESS_WINDOW_DAYS = 7;
 const ADDRESS_HASH_LABEL = "openbot-mail-guard-v1";
@@ -27,9 +28,11 @@ type MailAdmission =
 
 type HumanCheckRecord = "recorded" | "limit" | "unavailable";
 
+export type MailPurpose = "sign_in" | "invitation";
+
 export interface MailGuard {
   readonly isSuppressed: (email: string, now: number) => Effect.Effect<boolean>;
-  readonly admitRecipient: (email: string, now: number) => Effect.Effect<MailAdmission>;
+  readonly admitRecipient: (email: string, now: number, purpose: MailPurpose) => Effect.Effect<MailAdmission>;
   readonly releaseRecipient: (email: string, now: number) => Effect.Effect<void>;
   readonly humanCheckAddress: (token: string, now: number) => Effect.Effect<string | null>;
   readonly recordHumanCheck: (addressHash: string, now: number) => Effect.Effect<HumanCheckRecord>;
@@ -113,6 +116,14 @@ export const RECORD_HUMAN_CHECK_SQL = `INSERT INTO mail_recipient_days(address_h
 const RELEASE_SIGN_IN_CODE_SQL = `UPDATE mail_recipient_days SET sends = sends - 1
   WHERE address_hash = ?1 AND day = ?2 AND sends > 0`;
 
+export const COUNT_BOUNCE_RETRY_SQL = `INSERT INTO mail_recipient_days(address_hash, day, sends) VALUES (?1, ?2, 1)
+  ON CONFLICT(address_hash, day) DO UPDATE SET sends = sends + 1 WHERE sends < ?3
+  RETURNING sends`;
+
+function bounceRetryKey(hash: string): string {
+  return `${hash}${BOUNCE_RETRY_KEY_SUFFIX}`;
+}
+
 export const SUPPRESS_SQL = `INSERT INTO mail_suppressions(address_hash, reason, created_at, updated_at)
   SELECT ?1, ?2, ?3, ?3 WHERE NOT EXISTS (SELECT 1 FROM mail_delivery_events WHERE event_id = ?4)
   ON CONFLICT(address_hash) DO UPDATE SET
@@ -188,7 +199,7 @@ export function createD1MailGuard(
         Effect.flatMap((hash) => suppressed(hash, now)),
         failOpen(false, "suppression check"),
       ),
-    admitRecipient: (email, now) =>
+    admitRecipient: (email, now, purpose) =>
       Effect.gen(function* () {
         const hash = yield* addressHash(email);
         const suppression = yield* activeSuppression(hash, now);
@@ -200,15 +211,20 @@ export function createD1MailGuard(
         );
         const newAddress = account === null;
         if (suppression !== null) {
-          if (newAddress) return { kind: "suppressed" } satisfies MailAdmission;
+          if (newAddress || purpose !== "sign_in") return { kind: "suppressed" } satisfies MailAdmission;
           const retried = yield* query(() =>
             database
-              .prepare(COUNT_RECIPIENT_SEND_SQL)
-              .bind(hash, day, BOUNCED_ACCOUNT_DAILY_LIMIT)
+              .prepare(COUNT_BOUNCE_RETRY_SQL)
+              .bind(bounceRetryKey(hash), day, BOUNCED_ACCOUNT_DAILY_LIMIT)
               .first<{ sends: number }>(),
           );
-          if (retried === null) return { kind: "suppressed" } satisfies MailAdmission;
-          return { kind: "allowed", newAddress } satisfies MailAdmission;
+          if (retried !== null) return { kind: "allowed", newAddress } satisfies MailAdmission;
+          return {
+            kind: "daily_limit",
+            retryAfterSeconds: untilTomorrow,
+            newAddress,
+            humanCheckToken: null,
+          } satisfies MailAdmission;
         }
         if (newAddress) {
           const recent = yield* query(() =>
@@ -242,18 +258,16 @@ export function createD1MailGuard(
         } satisfies MailAdmission;
       }).pipe(failOpen<MailAdmission>({ kind: "allowed", newAddress: false }, "recipient admission")),
     releaseRecipient: (email, now) =>
-      addressHash(email).pipe(
-        Effect.flatMap((hash) =>
-          query(() =>
-            database
-              .prepare(RELEASE_SIGN_IN_CODE_SQL)
-              .bind(hash, Math.floor(now / DAY_MS))
-              .run(),
-          ),
-        ),
-        Effect.asVoid,
-        failOpen<void>(undefined, "recipient release"),
-      ),
+      Effect.gen(function* () {
+        const hash = yield* addressHash(email);
+        const key = (yield* suppressed(hash, now)) ? bounceRetryKey(hash) : hash;
+        return yield* query(() =>
+          database
+            .prepare(RELEASE_SIGN_IN_CODE_SQL)
+            .bind(key, Math.floor(now / DAY_MS))
+            .run(),
+        );
+      }).pipe(Effect.asVoid, failOpen<void>(undefined, "recipient release")),
     humanCheckAddress: (token, now) => (tokens ? tokens.read(token, now) : Effect.succeed(null)),
     recordHumanCheck: (hash, now) =>
       query(() =>

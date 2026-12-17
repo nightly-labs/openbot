@@ -394,22 +394,36 @@ try {
   const bouncedOwner = "owner@hotmail.com";
   await addAccount("bounced-owner", bouncedOwner);
   await addAccount("complained-owner", "spam@gmail.com");
+  clock += 16 * 60_000;
+  const ownerFirstCode = await signIn(bouncedOwner);
   const ownerBounce = await deliver(bounced(bouncedOwner));
   clock += 16 * 60_000;
   const ownerRetry = await signIn(bouncedOwner);
   check(
-    "an address with an account and a hard bounce still gets 1 code a day",
-    ownerBounce.accepted && ownerRetry.result.accepted && ownerRetry.delivered,
-    { ownerBounce, retry: ownerRetry.result },
+    "an address with an account gets 1 more code on the day its code bounced",
+    ownerFirstCode.delivered && ownerBounce.accepted && ownerRetry.result.accepted && ownerRetry.delivered,
+    { first: ownerFirstCode.result, ownerBounce, retry: ownerRetry.result },
   );
   clock += 16 * 60_000;
   const ownerSecondRetry = await signIn(bouncedOwner);
   check(
-    "the 2nd code on the same day to a hard-bounced account address is refused",
-    failedWith(ownerSecondRetry.result, "email_undeliverable") && !ownerSecondRetry.delivered,
+    "the 2nd code after a hard bounce is refused until midnight UTC",
+    failedWith(ownerSecondRetry.result, "rate_limited") &&
+      refusedWithText(ownerSecondRetry.result, SIGN_IN_LIMIT_TEXT) &&
+      !ownerSecondRetry.result.accepted &&
+      ownerSecondRetry.result.retryAfterSeconds ===
+        Math.ceil(((Math.floor(clock / DAY_MS) + 1) * DAY_MS - clock) / 1_000) &&
+      ownerSecondRetry.result.humanCheckToken === undefined &&
+      !ownerSecondRetry.delivered,
     ownerSecondRetry.result,
   );
-  clock = Math.ceil(clock / DAY_MS) * DAY_MS + 60 * 60_000;
+  const ownerInvite = await outcome(auth.admitInviteRecipient(bouncedOwner));
+  check(
+    "an invitation to a hard-bounced account address is refused",
+    failedWith(ownerInvite, "email_undeliverable"),
+    ownerInvite,
+  );
+  clock = (Math.floor(clock / DAY_MS) + 1) * DAY_MS + 60 * 60_000;
   const ownerNextDay = await signIn(bouncedOwner);
   check(
     "the hard-bounced account address gets a code again on the next day",
@@ -933,7 +947,7 @@ try {
   );
 
   await database.prepare("ALTER TABLE mail_suppressions RENAME TO mail_suppressions_offline").run();
-  const failOpen = await Effect.runPromise(mailGuard.admitRecipient("bounce@gmail.com", clock));
+  const failOpen = await Effect.runPromise(mailGuard.admitRecipient("bounce@gmail.com", clock, "sign_in"));
   const failOpenInvite = await Effect.runPromise(mailGuard.isSuppressed("bounce@gmail.com", clock));
   await database.prepare("ALTER TABLE mail_suppressions_offline RENAME TO mail_suppressions").run();
   check(
