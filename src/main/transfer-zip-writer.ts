@@ -193,11 +193,19 @@ export class TransferZipWriter {
 }
 
 export function transferFileLabel(owner: string, relativeName: string): string {
-  const parts = [owner, ...relativeName.split("/").filter((part) => part.length > 0)];
-  const kept = [...parts];
-  while (kept.length > 1 && kept.join(" / ").length > LABEL_CHARACTERS) kept.shift();
-  const label = kept.join(" / ").slice(-LABEL_CHARACTERS);
-  return kept.length === parts.length ? label : `… / ${label}`;
+  const names = relativeName.split("/").filter((part) => part.length > 0);
+  const full = [owner, ...names].join(" / ");
+  if ([...full].length <= LABEL_CHARACTERS) return full;
+  const kept = [...names];
+  while (kept.length > 1 && [...shortenedLabel(owner, kept)].length > LABEL_CHARACTERS) kept.shift();
+  const characters = [...(kept.length > 0 ? shortenedLabel(owner, kept) : owner)];
+  return characters.length <= LABEL_CHARACTERS
+    ? characters.join("")
+    : `…${characters.slice(1 - LABEL_CHARACTERS).join("")}`;
+}
+
+function shortenedLabel(owner: string, names: readonly string[]): string {
+  return `${owner} / … / ${names.join(" / ")}`;
 }
 
 export function unreadableTransferFile(label: string, cause: unknown): Error {
