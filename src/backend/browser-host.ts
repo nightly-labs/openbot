@@ -2984,29 +2984,35 @@ export class BrowserHost {
           "ready",
         );
         this.#controls.updateTab(params, tab.id);
-        yield* this.#enqueue(tab.id, (current) =>
-          current.engine.settle(AGENT_OPEN_SETTLE_MS, startedAt).pipe(Effect.ignore),
-        ).pipe(Effect.ignore);
-        let read = yield* Effect.result(this.#finalStepsSnapshot(params, tab.id));
-        for (
-          let again = 0;
-          again < OPEN_REDIRECT_READS &&
-          Result.isFailure(read) &&
-          read.failure.cause instanceof Error &&
-          read.failure.cause.message === SNAPSHOT_NAVIGATED_MESSAGE;
-          again += 1
-        ) {
-          const contents = this.#tabs.get(tab.id)?.contents;
-          if (contents?.isLoadingMainFrame())
-            yield* waitForLoading(contents, OPEN_REDIRECT_WAIT_MS).pipe(Effect.ignore);
-          read = yield* Effect.result(this.#finalStepsSnapshot(params, tab.id));
-        }
-        if (Result.isSuccess(read)) return snapshotTextResult(this.#snapshotReader(params), read.success);
-        const error = read.failure.cause;
-        return textResult({
-          tab,
-          snapshotError: redactText(error instanceof Error ? error.message : String(error)),
-        });
+        if ((this.#tabs.get(tab.id)?.crashes ?? 0) > 0) return yield* this.#crashedOpenFailure(tab.id, args.url);
+        return yield* Effect.raceFirst(
+          Effect.gen({ self: this }, function* () {
+            yield* this.#enqueue(tab.id, (current) =>
+              current.engine.settle(AGENT_OPEN_SETTLE_MS, startedAt).pipe(Effect.ignore),
+            ).pipe(Effect.ignore);
+            let read = yield* Effect.result(this.#finalStepsSnapshot(params, tab.id));
+            for (
+              let again = 0;
+              again < OPEN_REDIRECT_READS &&
+              Result.isFailure(read) &&
+              read.failure.cause instanceof Error &&
+              read.failure.cause.message === SNAPSHOT_NAVIGATED_MESSAGE;
+              again += 1
+            ) {
+              const contents = this.#tabs.get(tab.id)?.contents;
+              if (contents?.isLoadingMainFrame())
+                yield* waitForLoading(contents, OPEN_REDIRECT_WAIT_MS).pipe(Effect.ignore);
+              read = yield* Effect.result(this.#finalStepsSnapshot(params, tab.id));
+            }
+            if (Result.isSuccess(read)) return snapshotTextResult(this.#snapshotReader(params), read.success);
+            const error = read.failure.cause;
+            return textResult({
+              tab,
+              snapshotError: redactText(error instanceof Error ? error.message : String(error)),
+            });
+          }),
+          this.#rendererGone(tab.id).pipe(Effect.andThen(() => this.#crashedOpenFailure(tab.id, args.url))),
+        );
       }),
     list_tabs: (_call, params) => browserSync(() => textResult(this.#toolTabs(params))),
     status: (_call, params) =>
@@ -5176,6 +5182,15 @@ export class BrowserHost {
   #crashText(tab: BrowserHostTab | undefined, text: string): string {
     const limit = tab?.crashProcessLimit ?? null;
     return limit === null ? text : processLimitText(limit, text);
+  }
+
+  #crashedOpenFailure(tabId: string, url: string): Effect.Effect<never, BrowserOperationError> {
+    return Effect.gen({ self: this }, function* () {
+      const limit = this.#tabs.get(tabId)?.crashProcessLimit ?? this.#processLimit?.reachedLimit() ?? null;
+      yield* this.close(tabId).pipe(Effect.ignore);
+      const openFailed = sourceText("error.backend.browserOpenFailed", { url, reason: BROWSER_PAGE_CRASH_KEPT });
+      return yield* browserFailure(new Error(limit === null ? openFailed : processLimitText(limit, openFailed)));
+    });
   }
 
   #rendererGone(tabId: string): Effect.Effect<BrowserStepOutcome> {
