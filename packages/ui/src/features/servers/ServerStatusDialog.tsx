@@ -72,7 +72,8 @@ export function ServerStatusDialog(props: ServerStatusDialogProps) {
       const nextRetry = props.remainingSeconds
         ? t("server.connection.nextRetry", { seconds: props.remainingSeconds })
         : null;
-      const failure = [props.detail, nextRetry].filter(Boolean).join(" ");
+      const detail = props.detail === props.title ? null : props.detail;
+      const failure = [detail, nextRetry].filter(Boolean).join(" ");
       if (failure) return failure;
     }
     return t(STEP_TEXT[step].detail);
