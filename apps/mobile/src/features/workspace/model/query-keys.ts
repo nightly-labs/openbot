@@ -289,6 +289,12 @@ export const queryKeys = {
     "agent",
     agentId,
   ],
+  archivedRoutineTask: (
+    scope: QueryScope,
+    serverId: string,
+    agentId: string,
+    target: { routineId: string } | { taskId: string },
+  ) => [...queryKeys.serverTasks(scope, serverId), "archived-routine", agentId, target],
   agentThreadUnread: (scope: QueryScope, serverId: string) => [...queryKeys.serverTasks(scope, serverId), "unread"],
   agentThreadReads: (scope: QueryScope, serverId: string, agentId: string) => [
     ...queryKeys.serverTasks(scope, serverId),

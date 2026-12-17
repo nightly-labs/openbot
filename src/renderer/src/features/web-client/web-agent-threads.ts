@@ -27,6 +27,7 @@ import {
 import { AGENT_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-threads-v1";
 import { MESSAGE_DELETE_CAPABILITY, MESSAGE_DELETE_ROUTES } from "@openbot/contracts/team-protocol/message-delete-v1";
 import { MESSAGE_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/message-pins-v1";
+import { ROUTINE_CARDS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-cards-v1";
 import { runTeamEffect } from "@openbot/team-client";
 import {
   agentTaskControl,
@@ -45,6 +46,7 @@ import {
   sendAgentTaskMessage,
   startAgentTask,
   steerQueuedMessage,
+  stopRoutineRun,
   type TeamApiRequest,
   type TeamRequestError,
 } from "@openbot/team-client/team-api-requests";
@@ -82,12 +84,10 @@ function webAgentTasksPort(
   branchable: () => boolean,
   queued: () => boolean,
   requested: () => boolean,
-  checksFeedback: () => boolean,
+  supportsOpeningChat: () => boolean,
 ): AgentTasksPort {
   const run = async <A>(call: (request: TeamApiRequest) => Effect.Effect<A, TeamRequestError>) =>
     runTeamEffect(call(request()).pipe(Effect.mapError((error) => error.cause)));
-  const readQueues = (agentId: string) =>
-    request()("POST", AGENT_THREAD_QUEUE_ROUTES.list, decodeThreadQueues, { agentId });
   const queue: NonNullable<AgentTasksPort["queue"]> = {
     cancelQueuedMessage: (input) => run((host) => cancelQueuedMessage(host, input)),
     steerQueuedMessage: (input) => run((host) => steerQueuedMessage(host, input)),
@@ -98,17 +98,21 @@ function webAgentTasksPort(
   };
   return {
     listTasks: async (agentId) => {
-      const [tasks, branches, requests, queues] = await Promise.all([
+      const api = request();
+      const withRequests = untrack(requested);
+      const withQueues = untrack(queued);
+      const [snapshot, branches] = await Promise.all([
         run((host) => listAgentTasks(host, agentId)),
-        untrack(branchable) ? run((host) => listAgentThreadBranches(host, agentId)) : Promise.resolve(null),
-        untrack(requested)
-          ? request()("POST", AGENT_THREAD_REQUESTS_ROUTES.list, decodeThreadRequests, { agentId })
-          : Promise.resolve(null),
-        untrack(queued) ? readQueues(agentId) : Promise.resolve(null),
+        untrack(branchable) ? run((host) => listAgentThreadBranches(host, agentId)) : null,
       ]);
-      const withBranches = branches ? withAgentThreadBranches(tasks, branches) : tasks;
-      const withRequests = requests ? withAgentThreadRequests(withBranches, requests) : withBranches;
-      return queues ? withAgentThreadQueues(withRequests, queues) : withRequests;
+      const withBranches = branches ? withAgentThreadBranches(snapshot, branches) : snapshot;
+      if (snapshot.readOnly) return withBranches;
+      const [requests, queues] = await Promise.all([
+        withRequests ? api("POST", AGENT_THREAD_REQUESTS_ROUTES.list, decodeThreadRequests, { agentId }) : null,
+        withQueues ? api("POST", AGENT_THREAD_QUEUE_ROUTES.list, decodeThreadQueues, { agentId }) : null,
+      ]);
+      const tasks = requests ? withAgentThreadRequests(withBranches, requests) : withBranches;
+      return queues ? withAgentThreadQueues(tasks, queues) : tasks;
     },
     get queue() {
       return queued() ? queue : undefined;
@@ -116,7 +120,7 @@ function webAgentTasksPort(
     listArchivedTasks: (input) => run((host) => listArchivedAgentTasks(host, input)),
     readTask: (input) =>
       run((host) =>
-        readAgentTask(host, input, input.openingChat === true && untrack(checksFeedback)).pipe(
+        readAgentTask(host, input, input.openingChat === true && untrack(supportsOpeningChat)).pipe(
           Effect.map(withoutPreviewUrls),
         ),
       ),
@@ -134,6 +138,7 @@ function webAgentTasksPort(
       ),
     startTask: (input) => run((host) => startAgentTask(host, input)),
     sendToTask: (input) => run((host) => sendAgentTaskMessage(host, input)),
+    stopRoutineRun: (input) => run((host) => stopRoutineRun(host, input)),
     stopTask: (input) => run((host) => agentTaskControl(host, "stop", input)),
     closeTask: (input) => run((host) => agentTaskControl(host, "close", input)),
     reopenTask: (input) => run((host) => agentTaskControl(host, "reopen", input)),
@@ -157,14 +162,20 @@ export function createWebAgentThreads(options: {
   const branchable = () => workspace.state.capabilities.includes(AGENT_THREAD_BRANCHES_CAPABILITY);
   const queued = () => workspace.state.capabilities.includes(AGENT_THREAD_QUEUE_CAPABILITY);
   const requested = () => workspace.state.capabilities.includes(AGENT_THREAD_REQUESTS_CAPABILITY);
-  const port = webAgentTasksPort(options.request, branchable, queued, requested, () =>
-    workspace.state.capabilities.includes(FEEDBACK_CHECK_CAPABILITY),
+  const routineCards = () => workspace.state.capabilities.includes(ROUTINE_CARDS_CAPABILITY);
+  const port = webAgentTasksPort(
+    options.request,
+    branchable,
+    queued,
+    requested,
+    () => routineCards() || workspace.state.capabilities.includes(FEEDBACK_CHECK_CAPABILITY),
   );
   const tasks = createAgentTasks({
     port: () => port,
     activeAgentId: () => workspace.state.selectedId ?? undefined,
     queuedMessageMovable: () => workspace.state.capabilities.includes(AGENT_QUEUE_TASK_CAPABILITY),
     available: () => workspace.state.capabilities.includes(AGENT_TASKS_CAPABILITY),
+    routineCards,
     editable: () => workspace.state.capabilities.includes(AGENT_THREADS_CAPABILITY),
     readable: () => workspace.state.capabilities.includes(AGENT_THREAD_READS_CAPABILITY),
     branchable,

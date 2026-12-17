@@ -1,4 +1,5 @@
 import { isReleasedRoutineSchedule } from "@openbot/contracts/ipc";
+import { ROUTINE_CARDS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-cards-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { parseCreateRoutine, parseListRoutineRuns, parseUpdateRoutine } from "../ipc/agent-inputs";
@@ -29,7 +30,10 @@ export async function routeAgentRoutines(
       const body = await readJson(request);
       const input = parseCreateRoutine({ ...body, agentId });
       requireReleasedSchedule(input.schedule);
-      return json(201, agents.createRoutine(input));
+      return json(
+        201,
+        agents.createRoutine(input, context.capabilities.has(ROUTINE_CARDS_CAPABILITY) ? {} : { legacyChat: true }),
+      );
     }
   }
   const routineMatch = action.match(/^routines\/([^/]+)(?:\/(test|runs))?$/);
@@ -43,7 +47,15 @@ export async function routeAgentRoutines(
       }
       const input = parseUpdateRoutine({ ...body, agentId, routineId });
       requireReleasedSchedule(input.schedule);
-      return json(200, agents.updateRoutine(input));
+      return json(
+        200,
+        agents.updateRoutine(
+          input,
+          input.runIn === "chat" && !context.capabilities.has(ROUTINE_CARDS_CAPABILITY)
+            ? { legacyChat: true }
+            : undefined,
+        ),
+      );
     }
     if (method === "DELETE" && !routineAction) {
       await runCauseEffect(agents.deleteRoutine({ agentId, routineId }));

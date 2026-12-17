@@ -718,6 +718,12 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
       `Scheduled for: ${delivery.sender.scheduledFor}`,
       ...routineLocalTime(delivery.sender.scheduledFor, sources.routineTimezone),
       "The routine already exists, and its schedule is already configured.",
+      ...(run
+        ? [
+            "Use earlier runs as context. Check the current state and follow the task below for this run.",
+            'For browser work, check openbot_browser.list_tabs. Use a suitable tab from "this chat" or open a new one. Read the current page before you act. Leave busy tabs alone. Close temporary tabs you opened when the task no longer needs them.',
+          ]
+        : []),
       ...(canPause
         ? [
             "Do not create, delete, or test routines, and do not change other routines, during this run.",

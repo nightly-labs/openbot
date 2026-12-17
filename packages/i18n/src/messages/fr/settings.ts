@@ -946,6 +946,16 @@ export const messages = {
   "settings.tab.keyboard.description": "Modifiez les raccourcis clavier sur cet appareil.",
   "settings.shortcuts.section": "Raccourcis",
   "settings.shortcuts.fixed.section": "Raccourcis fixes",
+  "settings.shortcuts.command.readSelection": "Lire la sélection à voix haute",
+  "settings.shortcuts.readSelection.description":
+    "Sélectionnez du texte dans une application et cliquez sur l’icône du haut-parleur. Le raccourci permet aussi de lancer ou d’arrêter la lecture. OpenBot télécharge Supertonic 3 (145 Mo) si nécessaire.",
+  "settings.shortcuts.readSelection.permission":
+    "Autorisez OpenBot dans Réglages Système > Confidentialité et sécurité > Accessibilité.",
+  "settings.shortcuts.readSelection.empty":
+    "Sélectionnez du texte dans une application qui autorise l’accès à la sélection, puis réessayez.",
+  "settings.shortcuts.readSelection.tooLong": "Sélectionnez au maximum 100 000 caractères à la fois.",
+  "settings.shortcuts.readSelection.unsupported": "Supertonic ne peut pas lire dans cette langue.",
+  "settings.shortcuts.readSelection.failed": "Impossible de lire la sélection à voix haute.",
   "settings.shortcuts.command.newThread": "Nouveau fil",
   "settings.shortcuts.command.previousThread": "Fil précédent",
   "settings.shortcuts.command.nextThread": "Fil suivant",
