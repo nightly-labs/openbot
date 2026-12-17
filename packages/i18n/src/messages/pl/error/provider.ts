@@ -307,6 +307,8 @@ export const messages = {
     "Dostawca modelu zablokował tę wiadomość z powodu swoich zasad bezpieczeństwa. Wyślij prośbę ponownie innymi słowami. Jeśli zablokuje też kolejne wiadomości, rozpocznij nowy czat lub wybierz inny model.",
   "error.provider.opencodeNetwork":
     "OpenCode nie połączył się z dostawcą modelu. Sprawdź połączenie sieciowe komputera, na którym działa OpenBot, a potem spróbuj ponownie.\n{detail}",
+  "error.provider.opencodeConnectionClosed":
+    "Dostawca modelu zamknął połączenie przed odpowiedzią. Zdarza się to częściej w bardzo długich czatach. Poczekaj kilka minut, a potem wyślij wiadomość ponownie. Jeśli znowu się nie uda, rozpocznij nowy czat lub dodaj model zapasowy w ustawieniach agenta.\n{detail}",
   "error.provider.codexStateBusy":
     "ChatGPT nadal przygotowuje swoją lokalną historię po wcześniejszym uruchomieniu. Poczekaj kilka minut, a potem spróbuj ponownie.",
   "error.provider.codexWorkspaceMissing":

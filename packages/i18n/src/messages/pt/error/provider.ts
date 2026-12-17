@@ -316,6 +316,8 @@ export const messages = {
     "O provedor do modelo bloqueou esta mensagem por causa das regras de segurança dele. Envie sua solicitação de novo com outras palavras. Se ele também bloquear suas próximas mensagens, inicie um novo chat ou escolha outro modelo.",
   "error.provider.opencodeNetwork":
     "O OpenCode não conseguiu se conectar ao provedor do modelo. Verifique a conexão de rede do computador que executa o OpenBot e tente de novo.\n{detail}",
+  "error.provider.opencodeConnectionClosed":
+    "O provedor do modelo fechou a conexão antes de responder. Isso acontece mais em chats muito longos. Espere alguns minutos e envie sua mensagem de novo. Se falhar de novo, inicie um novo chat ou adicione um modelo de reserva nas configurações do agente.\n{detail}",
   "error.provider.codexStateBusy":
     "O ChatGPT ainda está preparando o histórico local após uma inicialização anterior. Aguarde alguns minutos e tente novamente.",
   "error.provider.codexWorkspaceMissing":

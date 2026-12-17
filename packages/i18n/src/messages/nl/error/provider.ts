@@ -312,6 +312,8 @@ export const messages = {
     "De modelaanbieder heeft dit bericht geblokkeerd vanwege zijn veiligheidsregels. Stuur je verzoek opnieuw met andere woorden. Als hij ook je volgende berichten blokkeert, start dan een nieuwe chat of kies een ander model.",
   "error.provider.opencodeNetwork":
     "OpenCode kon geen verbinding maken met de modelaanbieder. Controleer de netwerkverbinding van de computer waarop OpenBot draait en probeer het opnieuw.\n{detail}",
+  "error.provider.opencodeConnectionClosed":
+    "De modelaanbieder heeft de verbinding gesloten voordat hij antwoordde. Dit gebeurt vaker in heel lange chats. Wacht een paar minuten en stuur je bericht dan opnieuw. Mislukt het weer, start dan een nieuwe chat of voeg een reservemodel toe in de agentinstellingen.\n{detail}",
   "error.provider.codexStateBusy":
     "ChatGPT bereidt na een eerdere start nog de lokale geschiedenis voor. Wacht een paar minuten en probeer het opnieuw.",
   "error.provider.codexWorkspaceMissing":
