@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { isAbsolute } from "node:path";
 import type { GoogleAppsStopEvent } from "@openbot/contracts/google-apps-stop-events";
 import type {
@@ -17,7 +17,7 @@ import { GITHUB_CONNECTOR_MCP_SERVER_ID, mcpConfigErrors, normalizeMcpConfig } f
 import { mcpAccountFragment, mcpAccountUrl, withoutMcpAccountFragment } from "@openbot/contracts/mcp-accounts";
 import { matchingSourceKeys, sourceText, sourceTextValues } from "@openbot/i18n/source";
 import { type Logger, redactSecrets, toLogValue } from "@openbot/logging";
-import { Effect, Exit, Result, Schema, Scope } from "effect";
+import { Deferred, Effect, Exit, Option, Result, Schema, Scope } from "effect";
 import type { AgentProvider } from "../agent-client";
 import { causeHelpers } from "../effect-boundary";
 import { GoogleMcpUsage, type McpToolMeter } from "../google-mcp-usage";
@@ -37,6 +37,7 @@ import {
   callMcpServerTool,
   hasCredentialHeader,
   inspectMcpServer,
+  listsToolsClaudeRefuses,
   type McpProbeOutcome,
   type McpSignInPlace,
   type McpToolArguments,
@@ -104,6 +105,26 @@ export interface McpGatewayOptions {
   hooks: McpGatewayHooks;
 }
 
+const TOOL_LIST_CHECK_WAIT_MS = 5_000;
+const TOOL_LIST_CHECK_LIMIT_MS = 30_000;
+const TOOL_LIST_CHECK_KEEP_MS = 30 * 60_000;
+const TOOL_LIST_CHECK_RETRY_MS = 5 * 60_000;
+
+interface ToolListCheck {
+  refuses: Deferred.Deferred<boolean>;
+  answerBy: number;
+  until: number;
+  answeredDirect: boolean;
+  previous: boolean;
+  refused?: boolean;
+}
+
+function toolListCheckKey(config: McpServerConfig): string {
+  return createHash("sha256")
+    .update(JSON.stringify([config.id, config.url, config.headers]))
+    .digest("hex");
+}
+
 export class McpGateway {
   readonly #servers: McpServerStore;
   readonly #computerUseMcpServer: (agentId?: string) => McpServerConfig | null;
@@ -123,6 +144,9 @@ export class McpGateway {
   readonly #logger: Logger;
   readonly #hooks: McpGatewayHooks;
   readonly #scope = Scope.makeUnsafe();
+  readonly #agents: NonNullable<McpGatewayOptions["agents"]>;
+  readonly #toolListChecks = new Map<string, ToolListCheck>();
+  readonly #repairRoutes = new Set<string>();
 
   constructor(options: McpGatewayOptions) {
     const { credentials } = options;
@@ -133,6 +157,7 @@ export class McpGateway {
     this.#oauth = credentials.mcpOAuth ?? null;
     this.#logger = options.logger;
     this.#hooks = options.hooks;
+    this.#agents = options.agents ?? (() => []);
     const oauth = this.#oauth;
     const agentOf = (agentKey: string) =>
       options.agents?.().find((agent) => mcpOAuthProxyAgentKey(agent.id) === agentKey);
@@ -153,6 +178,7 @@ export class McpGateway {
       hidesElicitation: (agentKey) =>
         agentOf(agentKey)?.provider === "opencode" &&
         openCodeHidesMcpForms(options.providerVersion?.("opencode") ?? null, sendsFormsSince),
+      repairsToolLists: (agentKey) => agentOf(agentKey)?.provider === "claude",
       ...(credentials.appVersion
         ? {
             client: {
@@ -179,17 +205,92 @@ export class McpGateway {
   ): Effect.fn.Return<McpEndpoint | McpEndpointRefusal, McpGatewayFailed> {
     if (config.id === GITHUB_CONNECTOR_MCP_SERVER_ID)
       return { url: config.url, authorization: yield* this.#githubAuthorization(), proxied: false };
-    if (!this.#proxied(config))
-      return { url: withoutMcpAccountFragment(config.url), authorization: null, proxied: false };
+    const direct = { url: withoutMcpAccountFragment(config.url), authorization: null, proxied: false };
+    const repairs = !this.#proxied(config);
+    if (repairs && !(yield* this.#claudeRefusesToolList(config, agentId))) return direct;
+    const proxyRoute = mcpOAuthProxyRoute(config.id, config.url);
     const route = yield* this.#proxy
-      .route(mcpOAuthProxyRoute(config.id, config.url), agentId === null ? null : mcpOAuthProxyAgentKey(agentId))
+      .route(proxyRoute, agentId === null ? null : mcpOAuthProxyAgentKey(agentId))
       .pipe(Effect.result);
     if (Result.isFailure(route)) {
       this.#logger.warn("The MCP sign-in proxy did not start.", { cause: toLogValue(route.failure.cause) });
-      return { error: sourceText("error.backend.mcpOAuthProxyUnavailable") };
+      return repairs ? direct : { error: sourceText("error.backend.mcpOAuthProxyUnavailable") };
     }
+    if (repairs) this.#repairRoutes.add(proxyRoute);
     this.#handoff.recordSecret(route.success.bearer);
     return { url: route.success.url, authorization: route.success.bearer, proxied: true };
+  });
+
+  repairsToolLists(agentId: string): boolean {
+    return this.#agents().find((agent) => agent.id === agentId)?.provider === "claude";
+  }
+
+  repairsToolListOf(agentId: string, config: McpServerConfig, justSaved = false): boolean {
+    if (!this.repairsToolLists(agentId) || config.transport !== "http") return false;
+    if (config.id === GITHUB_CONNECTOR_MCP_SERVER_ID) return false;
+    return justSaved || this.#proxied(config) || this.#repairRoutes.has(mcpOAuthProxyRoute(config.id, config.url));
+  }
+
+  readonly #claudeRefusesToolList = Effect.fnUntraced(function* (
+    this: McpGateway,
+    config: McpServerConfig,
+    agentId: string | null,
+  ) {
+    if (config.transport !== "http" || agentId === null || !this.repairsToolLists(agentId)) return false;
+    const key = toolListCheckKey(config);
+    const known = this.#toolListChecks.get(key);
+    const check =
+      known && known.until > Date.now()
+        ? known
+        : {
+            refuses: Deferred.makeUnsafe<boolean>(),
+            answerBy: Date.now() + TOOL_LIST_CHECK_WAIT_MS,
+            until: Infinity,
+            answeredDirect: false,
+            previous: known?.refused === true,
+          };
+    if (check !== known) {
+      this.#toolListChecks.set(key, check);
+      const server = {
+        config,
+        command: "",
+        args: [],
+        workingDirectory: "",
+        path: null,
+        url: withoutMcpAccountFragment(config.url),
+        authorization: null,
+        proxied: false,
+      };
+      yield* Effect.forkIn(
+        listsToolsClaudeRefuses(server, TOOL_LIST_CHECK_LIMIT_MS).pipe(
+          Effect.onExit((done) => {
+            if (Exit.hasInterrupts(done)) {
+              if (this.#toolListChecks.get(key) === check) this.#toolListChecks.delete(key);
+              return Deferred.interrupt(check.refuses);
+            }
+            const refuses = Exit.isSuccess(done) ? done.value : undefined;
+            check.refused = refuses ?? check.previous;
+            check.until = Date.now() + (refuses === undefined ? TOOL_LIST_CHECK_RETRY_MS : TOOL_LIST_CHECK_KEEP_MS);
+            if (refuses) this.#logger.warn("Claude Code refuses the tool list of an MCP server. OpenBot repairs it.");
+            const answered = Deferred.succeed(check.refuses, check.refused);
+            if (!refuses || !check.answeredDirect) return answered;
+            return answered.pipe(
+              Effect.andThen(this.#hooks.refreshAllAgentRuntimes("after-background-work")),
+              Effect.ignore,
+            );
+          }),
+        ),
+        this.#scope,
+        { startImmediately: true },
+      );
+    }
+    if (Deferred.isDoneUnsafe(check.refuses)) return yield* Deferred.await(check.refuses);
+    if (check.previous) return true;
+    const answer = yield* Deferred.await(check.refuses).pipe(
+      Effect.timeoutOption(Math.max(0, check.answerBy - Date.now())),
+    );
+    if (Option.isNone(answer)) check.answeredDirect = true;
+    return Option.getOrElse(answer, () => false);
   });
 
   readonly #githubAuthorization = Effect.fnUntraced(function* (this: McpGateway) {
@@ -249,7 +350,16 @@ export class McpGateway {
     const oauth = this.#oauth;
     const config = this.#servers
       .listEnabled()
-      .find((row) => this.#proxied(row) && mcpOAuthProxyRoute(row.id, row.url) === route);
+      .find(
+        (row) =>
+          row.transport === "http" &&
+          row.id !== GITHUB_CONNECTOR_MCP_SERVER_ID &&
+          mcpOAuthProxyRoute(row.id, row.url) === route,
+      );
+    if (config && !this.#proxied(config))
+      return Effect.succeed(
+        this.#repairRoutes.has(route) ? { url: config.url, headers: config.headers, token: null } : null,
+      );
     if (!config || !oauth) return Effect.succeed(null);
     const meter = this.#googleMeter(config);
     return oauth
