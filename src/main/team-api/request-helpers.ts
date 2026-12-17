@@ -24,6 +24,7 @@ import {
   isReasoningEffort,
   isReleasedRoutineSchedule,
   MARKETPLACE_SUGGESTION_ITEM_TYPE_PREFIX,
+  REACTION_ANSWER_ITEM_TYPE,
   type RespondToApprovalInput,
   type RespondToBrowserTakeoverInput,
   ROUTINE_EVENT_ITEM_TYPE_PREFIX,
@@ -221,7 +222,12 @@ export function markerExclusionsForCapabilities(capabilities: ReadonlySet<string
 
 export function markerSupported(itemType: string | undefined, capabilities: ReadonlySet<string>): boolean {
   if (itemType === ROUTINE_QUIET_ANSWER_ITEM_TYPE) return capabilities.has(ROUTINE_QUIET_ANSWERS_CAPABILITY);
-  if (itemType === AGENT_WELCOME_ITEM_TYPE || itemType === CHANNEL_RESUME_ITEM_TYPE) return false;
+  if (
+    itemType === AGENT_WELCOME_ITEM_TYPE ||
+    itemType === CHANNEL_RESUME_ITEM_TYPE ||
+    itemType === REACTION_ANSWER_ITEM_TYPE
+  )
+    return false;
   if (itemType?.startsWith(ROUTINE_EVENT_ITEM_TYPE_PREFIX)) return capabilities.has("routine-event-markers");
   if (itemType?.startsWith(MARKETPLACE_SUGGESTION_ITEM_TYPE_PREFIX)) return capabilities.has("routine-event-markers");
   if (itemType?.startsWith(ROUTINE_RUN_EVENT_ITEM_TYPE_PREFIX)) {

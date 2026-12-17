@@ -375,6 +375,8 @@ export const AGENT_WELCOME_ITEM_TYPE = "agent_welcome";
 
 export const CHANNEL_RESUME_ITEM_TYPE = "channel_resume";
 
+export const REACTION_ANSWER_ITEM_TYPE = "reaction_answer";
+
 export function isAgentAnswer(message: ConversationMessage): boolean {
   return (
     message.author === "assistant" &&
