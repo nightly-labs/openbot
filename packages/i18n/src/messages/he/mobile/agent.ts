@@ -277,7 +277,7 @@ export const messages = {
   "mobile.agent.record.dayOfMonth": "יום בחודש",
   "mobile.agent.record.minute": "דקה",
   "mobile.agent.record.timeZone": "אזור זמן",
-  "mobile.agent.record.missedPolicy": "אם השרת היה כבוי בזמן המתוזמן",
+  "mobile.agent.record.missedPolicy": "אם השרת היה כבוי או עסוק בזמן המתוזמן",
   "mobile.agent.record.missedPolicy.skip": "דילוג על הריצה הזאת",
   "mobile.agent.record.missedPolicy.runOnce": "הרצה פעם אחת כשהשרת חוזר",
   "mobile.agent.record.checkScript": "סקריפט בדיקה",

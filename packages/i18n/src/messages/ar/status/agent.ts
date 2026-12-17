@@ -12,6 +12,7 @@ export const messages = {
     "تمت العودة إلى {model} لتجربته مرة أخرى. لم يُظهر المزوّد ما إذا كان حد الاستخدام قد انتهى.",
   "status.agent.routineSkippedRunOpen": "تشغيل متخطى: لم يكن التشغيل السابق قد انتهى",
   "status.agent.routineSkippedUsageLimit": "تشغيل متخطى: تم بلوغ حد الاستخدام",
+  "status.agent.routineSkippedTooLate": "تشغيل متخطى: حان الموعد التالي قبل أن يبدأ هذا التشغيل",
   "status.agent.modelSwitchedForError": "خطأ في المزوّد. تم التبديل إلى {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "لم يتبق رصيد في {previous}. تم التبديل إلى {model}. لاستخدامه مرة أخرى، أضف رصيدًا ثم اختره.",

@@ -368,7 +368,7 @@ export const messages = defineMessages("routine", {
   "routine.settings.limitPolicy": "If the account is at its limit",
   "routine.settings.limitPolicy.wait": "Wait and run after the reset",
   "routine.settings.limitPolicy.skip": "Skip this run",
-  "routine.settings.missedPolicy": "If OpenBot was closed at the scheduled time",
+  "routine.settings.missedPolicy": "If OpenBot was closed or busy at the scheduled time",
   "routine.settings.missedPolicy.skip": "Skip this run",
   "routine.settings.missedPolicy.runOnce": "Run once when OpenBot opens",
   "routine.settings.runInThread": "Run in a separate thread",

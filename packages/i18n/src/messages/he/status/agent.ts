@@ -11,6 +11,7 @@ export const messages = {
   "status.agent.modelTriedAfterLimit": "חזר אל {model} כדי לנסות שוב. הספק לא הראה אם מכסת השימוש התאפסה.",
   "status.agent.routineSkippedRunOpen": "דולגה ריצה: הריצה הקודמת עוד לא הסתיימה",
   "status.agent.routineSkippedUsageLimit": "דולגה ריצה: הגעת למכסת השימוש",
+  "status.agent.routineSkippedTooLate": "דולגה ריצה: מועד ההפעלה הבא הגיע לפני שהריצה הזו יכלה להתחיל",
   "status.agent.modelSwitchedForError": "שגיאת ספק. עבר אל {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "ל-{previous} לא נשארו קרדיטים. עבר ל-{model}. כדי להשתמש בו שוב, הוסף קרדיטים ואז בחר בו.",

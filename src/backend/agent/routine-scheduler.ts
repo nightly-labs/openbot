@@ -30,7 +30,7 @@ import type { EventRoutine } from "@openbot/contracts/ipc-events";
 import { type DynamicRecord, isBoolean } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText } from "@openbot/logging";
-import { RoutineInputError } from "@openbot/team-client/routine-schedule";
+import { nextRoutineOccurrence, RoutineInputError } from "@openbot/team-client/routine-schedule";
 import { Effect, Schema } from "effect";
 import { AgentRoutineStore } from "../agent-routine-store";
 import type { AgentStore } from "../agent-store";
@@ -116,6 +116,7 @@ export interface RoutineHooks {
 const logger = createOpenBotLogger("routine-scheduler");
 
 const DELIVERY_TIMEZONE_LIMIT = 10_000;
+const STALE_RUN_MIN_DELAY_MS = 60 * 60_000;
 const LONG_PROMPT_CACHE_MS = 60 * 60_000;
 const FINISHED_DELIVERY_STATUSES: ReadonlySet<QueueDeliveryStatus> = new Set([
   "completed",
@@ -175,6 +176,7 @@ export class RoutineScheduler implements RoutineDueSource {
   readonly #webhookRoutines: (() => WebhookRoutineWriter) | undefined;
   readonly #deliveryTimezones = new Map<string, string>();
   readonly #dispatching = new Set<string>();
+  readonly #limitHeldDeliveries = new Set<string>();
 
   constructor(options: RoutineSchedulerOptions) {
     this.#store = options.store;
@@ -357,6 +359,68 @@ export class RoutineScheduler implements RoutineDueSource {
 
   skipMissed(now: Date, held?: RoutineHoldWindow): void {
     this.#routines.skipMissed(now, held);
+  }
+
+  noteUsageLimitHold(agentId: string): void {
+    for (const deliveryId of this.#limitHeldDeliveries) {
+      if (this.#mailbox.getDelivery(deliveryId)?.delivery.status !== "queued")
+        this.#limitHeldDeliveries.delete(deliveryId);
+    }
+    for (const routine of this.#routines.listRecords(agentId)) {
+      for (const run of this.#routines.activeRuns(agentId, routine.id)) {
+        if (run.status === "queued" && run.deliveryId) this.#limitHeldDeliveries.add(run.deliveryId);
+      }
+    }
+  }
+
+  skipStaleRun(deliveryId: string, now = Date.now()): boolean {
+    if (this.#limitHeldDeliveries.has(deliveryId)) return false;
+    const run = this.#routines.runForDelivery(deliveryId);
+    if (!run || !this.#startsTooLate(run, deliveryId, now)) return false;
+    try {
+      withDatabaseTransaction(
+        this.#store.database,
+        () => {
+          this.#mailbox.cancelNow(run.agentId, deliveryId);
+          this.#routines.skipQueuedRun(run.id, sourceText("status.agent.routineSkippedTooLate"));
+        },
+        () => this.#mailbox.restorePersistedState(),
+      );
+    } catch (error) {
+      this.#hooks.emitError("routine_scheduler_failed", error, run.agentId);
+      return false;
+    }
+    this.#hooks.emitQueue(run.agentId);
+    this.stateChanged(run.agentId);
+    return true;
+  }
+
+  #startsTooLate(run: RoutineRun, deliveryId: string, now: number): boolean {
+    if (run.kind !== "scheduled" || run.source !== undefined || run.status !== "queued" || run.missed) return false;
+    const context = this.#mailbox.getDelivery(deliveryId);
+    if (
+      context?.delivery.status !== "queued" ||
+      context.delivery.turnId ||
+      context.resumeAfterUsageLimit ||
+      context.planContinuation ||
+      context.restartedResult ||
+      context.restartedTurnId ||
+      context.turnStarts
+    )
+      return false;
+    const routine = this.#routines.getRecord(run.agentId, run.routineId);
+    if (
+      routine?.missedPolicy !== "skip" ||
+      routine.trigger.kind !== "schedule" ||
+      routine.trigger.id !== run.triggerId ||
+      routine.trigger.schedule.kind === "once"
+    )
+      return false;
+    const scheduledFor = new Date(run.scheduledFor);
+    return (
+      now - scheduledFor.getTime() >= STALE_RUN_MIN_DELAY_MS &&
+      nextRoutineOccurrence(routine.trigger.schedule, routine.timezone, scheduledFor).getTime() <= now
+    );
   }
 
   pauseForAgentsHiddenBeforeWork(): number {
@@ -1232,6 +1296,9 @@ export class RoutineScheduler implements RoutineDueSource {
         yield* routineStep(() => this.#hooks.emitQueue(agent.id));
         return queued ?? { ...run, status: "cancelled" as const };
       }
+      yield* routineStep(() => {
+        if (this.#hooks.usageLimited(run.agentId)) this.#limitHeldDeliveries.add(deliveryId);
+      });
       const inRequestChats = yield* routineStep(() =>
         this.#waits.wakeForRun(run, deliveryId, waitId, thread?.taskId ?? null),
       );

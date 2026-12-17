@@ -13,6 +13,7 @@ export const messages = {
     "Teruggeschakeld naar {model} om het opnieuw te proberen. De provider laat niet zien of de gebruikslimiet voorbij is.",
   "status.agent.routineSkippedRunOpen": "Overgeslagen: de vorige uitvoering was nog niet klaar",
   "status.agent.routineSkippedUsageLimit": "Overgeslagen: gebruikslimiet bereikt",
+  "status.agent.routineSkippedTooLate": "Overgeslagen: het volgende tijdstip kwam voordat deze uitvoering kon starten",
   "status.agent.modelSwitchedForError": "Fout bij de aanbieder. Overgeschakeld naar {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} heeft geen tegoed meer. Overgeschakeld naar {model}. Voeg tegoed toe en selecteer het daarna om het weer te gebruiken.",

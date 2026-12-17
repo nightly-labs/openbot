@@ -382,7 +382,7 @@ export const messages = {
   "routine.settings.limitPolicy": "Если достигнут лимит аккаунта",
   "routine.settings.limitPolicy.wait": "Дождаться сброса и запустить",
   "routine.settings.limitPolicy.skip": "Пропустить запуск",
-  "routine.settings.missedPolicy": "Если OpenBot был закрыт в запланированное время",
+  "routine.settings.missedPolicy": "Если OpenBot был закрыт или занят в запланированное время",
   "routine.settings.missedPolicy.skip": "Пропустить запуск",
   "routine.settings.missedPolicy.runOnce": "Запустить один раз при открытии OpenBot",
   "routine.settings.runInThread": "Запускать в отдельной ветке",

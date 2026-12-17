@@ -12,6 +12,7 @@ export const messages = {
     "다시 시도하려고 {model}(으)로 전환했어요. 사용 한도가 끝났는지 제공자가 알려주지 않았어요.",
   "status.agent.routineSkippedRunOpen": "건너뜀: 이전 실행이 아직 끝나지 않았음",
   "status.agent.routineSkippedUsageLimit": "건너뜀: 사용 한도에 도달함",
+  "status.agent.routineSkippedTooLate": "건너뜀: 이 실행이 시작되기 전에 다음 예정 시간이 되었음",
   "status.agent.modelSwitchedForError": "제공자 오류가 발생했어요. {model}(으)로 전환했어요.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous}의 크레딧이 모두 소진되었습니다. {model}(으)로 전환했습니다. 다시 사용하려면 크레딧을 추가한 후 선택하세요.",

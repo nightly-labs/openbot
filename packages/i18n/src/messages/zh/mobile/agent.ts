@@ -283,7 +283,7 @@ export const messages = {
   "mobile.agent.record.dayOfMonth": "每月的日期",
   "mobile.agent.record.minute": "分",
   "mobile.agent.record.timeZone": "所在时区",
-  "mobile.agent.record.missedPolicy": "如果服务器在计划时间处于关闭状态",
+  "mobile.agent.record.missedPolicy": "如果服务器在计划时间处于关闭或忙碌状态",
   "mobile.agent.record.missedPolicy.skip": "跳过此次运行",
   "mobile.agent.record.missedPolicy.runOnce": "服务器恢复后补跑一次",
   "mobile.agent.record.checkScript": "检查脚本",

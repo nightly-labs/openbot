@@ -280,7 +280,7 @@ export const messages = {
   "mobile.agent.record.dayOfMonth": "날짜",
   "mobile.agent.record.minute": "분",
   "mobile.agent.record.timeZone": "시간대",
-  "mobile.agent.record.missedPolicy": "예정된 시간에 서버가 꺼져 있었다면",
+  "mobile.agent.record.missedPolicy": "예정된 시간에 서버가 꺼져 있거나 작업 중이었다면",
   "mobile.agent.record.missedPolicy.skip": "이번 실행 건너뛰기",
   "mobile.agent.record.missedPolicy.runOnce": "서버가 다시 켜지면 한 번 실행",
   "mobile.agent.record.checkScript": "확인 스크립트",

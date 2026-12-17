@@ -393,7 +393,7 @@ export const messages = {
   "routine.settings.limitPolicy": "Gdy konto osiągnie limit",
   "routine.settings.limitPolicy.wait": "Zaczekaj i uruchom po resecie",
   "routine.settings.limitPolicy.skip": "Pomiń to uruchomienie",
-  "routine.settings.missedPolicy": "Gdy OpenBot był zamknięty w zaplanowanym czasie",
+  "routine.settings.missedPolicy": "Gdy OpenBot był zamknięty lub zajęty w zaplanowanym czasie",
   "routine.settings.missedPolicy.skip": "Pomiń to uruchomienie",
   "routine.settings.missedPolicy.runOnce": "Uruchom raz po otwarciu OpenBot",
   "routine.settings.runInThread": "Uruchamiaj w osobnym wątku",

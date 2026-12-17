@@ -1191,6 +1191,16 @@ export class RoutineStore {
     });
   }
 
+  protected skipQueuedRunRow(runId: string, reason: string): OwnedRoutineRun {
+    return this.#mutateRun(runId, `${this.tables.eventPrefix}.run-missed`, (db, sequence, now) => {
+      db.prepare(
+        `UPDATE ${this.tables.runTable}
+         SET status = 'cancelled', error = ?, missed_count = 1, missed_until = NULL, updated_at = ?, last_event_sequence = ?
+         WHERE run_id = ? AND status = 'queued'`,
+      ).run(reason, now, sequence, runId);
+    });
+  }
+
   protected runForHandleRow(handleId: string): OwnedRoutineRun | null {
     const row = cachedStatement(
       this.database.connection,

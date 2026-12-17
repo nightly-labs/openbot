@@ -277,7 +277,7 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.record.dayOfMonth": "Day of month",
   "mobile.agent.record.minute": "Minute",
   "mobile.agent.record.timeZone": "Time zone",
-  "mobile.agent.record.missedPolicy": "If the server was off at the scheduled time",
+  "mobile.agent.record.missedPolicy": "If the server was off or busy at the scheduled time",
   "mobile.agent.record.missedPolicy.skip": "Skip this run",
   "mobile.agent.record.missedPolicy.runOnce": "Run once when the server is back",
   "mobile.agent.record.checkScript": "Check script",

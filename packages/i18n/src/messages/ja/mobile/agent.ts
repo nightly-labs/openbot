@@ -284,7 +284,7 @@ export const messages = {
   "mobile.agent.record.dayOfMonth": "日付",
   "mobile.agent.record.minute": "分",
   "mobile.agent.record.timeZone": "タイムゾーン",
-  "mobile.agent.record.missedPolicy": "予定時刻にサーバーがオフだった場合",
+  "mobile.agent.record.missedPolicy": "予定時刻にサーバーがオフか処理中だった場合",
   "mobile.agent.record.missedPolicy.skip": "この実行をスキップ",
   "mobile.agent.record.missedPolicy.runOnce": "サーバーが戻ったときに 1 回実行",
   "mobile.agent.record.checkScript": "チェックスクリプト",

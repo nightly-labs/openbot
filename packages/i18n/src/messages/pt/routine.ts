@@ -344,7 +344,7 @@ export const messages = {
   "routine.settings.limitPolicy": "Se a conta estiver no limite",
   "routine.settings.limitPolicy.wait": "Aguardar e executar após a renovação do limite",
   "routine.settings.limitPolicy.skip": "Pular esta execução",
-  "routine.settings.missedPolicy": "Se o OpenBot estava fechado no horário agendado",
+  "routine.settings.missedPolicy": "Se o OpenBot estava fechado ou ocupado no horário agendado",
   "routine.settings.missedPolicy.skip": "Pular esta execução",
   "routine.settings.missedPolicy.runOnce": "Executar uma vez quando o OpenBot abrir",
   "routine.settings.runInThread": "Executar em um tópico separado",
