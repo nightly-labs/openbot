@@ -91,7 +91,7 @@ export function RecipientField(props: {
   return (
     <div class="email-composer-field email-recipient-field">
       <span>{props.label}</span>
-      <div class="email-recipient-box" data-invalid={props.invalid ? "" : undefined}>
+      <div class="email-recipient-box">
         <For each={props.value.addresses}>
           {(address) => (
             <span class="email-recipient-chip" data-invalid={isEmailAddress(address) ? undefined : ""}>

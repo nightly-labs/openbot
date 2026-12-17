@@ -156,9 +156,8 @@ Each request uses HTTPS only, a 5 s deadline and a size limit. The parser takes 
   make chips (`typedRecipients`, `recipientsIn` in `email-model.ts`). A paste accepts
   `Name <address>`, quoted names with commas and `mailto:`. An address that is in the field already
   (case is ignored) is not added again. An incorrect address stays as a red chip, and Send stays off
-  until it is removed or corrected. The Cc row always shows, in a new email and in a reply. The Bcc
-  row always shows when the host has `email-bcc-v1`, or when a draft has Bcc addresses. The send
-  and draft contracts do not change: they still get a list of addresses.
+  until it is removed or corrected. The send and draft contracts do not change: they still get a
+  list of addresses.
 - A watcher keeps one more connection in IDLE on the inbox (NOOP every 2 minutes when the server has
   no IDLE). After an event it waits 1 s, so that a burst of events makes one load. New mail applies
   the rules: a sender rule for the exact address wins; else the domain rule with the longest domain
@@ -347,7 +346,7 @@ optional capabilities gate the newer features:
 Capability `email-sync-v1`. The host sends `email-sync-changed` only to a client that has it. A host
 without it sends no event and no `sync` field, and the client shows no sync toast.
 
-Bcc needs the capability `email-bcc-v1`. Without it the client hides "Add Bcc" and the Bcc rows,
+Bcc needs the capability `email-bcc-v1`. Without it the client hides the Bcc row,
 and the desktop refuses a send or a draft save with Bcc to such a host. A client sends `bcc` only
 when the list is not empty, because an older host refuses an unknown field. `EmailMessage.bcc` is
 optional, and an older client ignores it.
@@ -358,12 +357,12 @@ shows as a plain folder.
 
 ## Cc, Bcc and attachments
 
-- New email has "Add Cc" and "Add Bcc" buttons on the To row. Each opens its row. A saved draft
-  opens in the same composer with its Cc and Bcc rows.
-- The reply bar has one "Cc" button. It opens the Cc row of the reply, and that row has "Add Bcc".
-  The To of a reply stays the person that the user replies to. The thread keeps the Cc and Bcc
+- The Cc row always shows, in a new email and in a reply. The Bcc row always shows when the host
+  has `email-bcc-v1`, or when a draft has Bcc addresses; after it shows, it stays open while the
+  composer is open. A saved draft opens in the same composer with its Cc and Bcc addresses.
+- The To of a reply stays the person that the user replies to. The thread keeps the Cc and Bcc
   values of its reply (`replyCc`, `replyBcc` in `email-state.ts`) when the user goes to another
-  thread and back. Discard closes both rows.
+  thread and back. Discard and a send clear both rows.
 - "Reply all" adds the To and Cc addresses of the newest incoming message of the thread
   (`replyAllAddresses`), less the user's own addresses and the reply recipient, to the addresses
   that the user typed in Cc. It shows as on only when all of them are in Cc. A second click removes
