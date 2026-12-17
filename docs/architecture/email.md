@@ -460,11 +460,14 @@ their client sees.
   When a thread is larger than one WebRTC frame, the host first removes `html` and `inline` from the
   oldest messages, and then removes messages. Such a message shows its plain text.
 - `EmailMessage.text` is the `text/plain` part (`readableBody` in `src/main/email/email-text.ts`).
-  The host first removes a block of MIME header lines at its start, which a malformed message puts in
-  the body. It uses the text of the HTML part when the plain text is empty, or when the HTML text is
-  at least 3 times longer and the plain text is a short stub (500 characters or less, without web
-  addresses) or is in the HTML text. Thus a "view online" stub does not hide the content from the
-  snippets, reply suggestions, workflows and `email_read`. Mail that the mailbox sent keeps its plain
+  The host first removes a block of MIME header lines at its start that has a `text/plain` or
+  `text/html` `Content-Type`, which a malformed message puts in the body. It uses the text of the HTML
+  part when the plain text is empty, or when the HTML part is at most `EMAIL_LIMITS.html` characters,
+  its text is at least 3 times longer, and the plain text is a short stub (500 characters or less,
+  not counting web addresses) or is in the HTML text. The web addresses of the plain text that the
+  HTML text does not show follow it on their own lines. Thus a "view online" stub does not hide the
+  content from the snippet of a collapsed message, reply suggestions, workflows and `email_read`. The
+  list preview still comes from the first text part. Mail that the mailbox sent keeps its plain
   text. This rule came with format 4 of `email-threads.bin`, so the saved results of an older version
   are read again.
 - The renderer cleans the HTML again (`packages/ui/src/features/email/email-html.ts`): it removes

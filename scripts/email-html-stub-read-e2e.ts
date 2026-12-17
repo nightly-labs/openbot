@@ -151,7 +151,33 @@ function assertDigest(text: string): void {
 await step("a view-online stub with a link gives the text of the HTML part", async () => {
   const message = await read({ raw: multipart("usps@example.test", plainPart(STUB), DIGEST_HTML) });
   assertDigest(message.text);
+  assert.match(message.text, /https:\/\/informeddelivery\.example\.test\/view\?id=42$/u);
   assert.ok(message.html?.includes("ACME BANK"), "the Email page still gets the HTML");
+  return message.text;
+});
+
+await step("a short verification email keeps its link when the HTML text is used", async () => {
+  const link = "https://accounts.example.test/verify?token=abc123";
+  const html = [
+    "<html><body><h1>Welcome to Example Accounts</h1>",
+    "<p>Thank you for signing up. Press the button below to confirm that this address is yours.</p>",
+    `<p><a href="${link}">Confirm my address</a></p>`,
+    "<p>If you did not sign up, you can ignore this email. The link stops working after 24 hours.</p>",
+    "<p>Example Accounts, 1 Main Street, Springfield. You get this email because someone used this address.</p>",
+    "</body></html>",
+  ].join("");
+  const message = await read({
+    raw: multipart("accounts@example.test", plainPart(`Confirm your address: ${link}.`), html),
+  });
+  assert.match(message.text, /Confirm my address/u);
+  assert.ok(message.text.endsWith(`\n\n${link}`), "the link of the plain text stays");
+  return message.text;
+});
+
+await step("a body that starts with a JSON request header keeps it", async () => {
+  const body = 'Content-Type: application/json\r\n\r\n{"name": "garden"}';
+  const message = await read({ raw: multipart("dev@example.test", plainPart(body), null) });
+  assert.equal(message.text, 'Content-Type: application/json\n\n{"name": "garden"}');
   return message.text;
 });
 
