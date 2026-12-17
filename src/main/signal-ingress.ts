@@ -324,7 +324,7 @@ export interface GitHubRouteIssue {
 
 export interface GitHubIngressHandler {
   deliver(delivery: GitHubIngressDelivery): Effect.Effect<{ status: GitHubDeliveryStatus }, unknown>;
-  offline(from: number, to: number): Effect.Effect<void>;
+  ready(lostAt: number | null): Effect.Effect<void>;
 }
 
 export interface WatchIngressDelivery {
@@ -987,7 +987,7 @@ export class SignalIngress implements MessagingIngress {
       const lostAt = this.#githubLostAt;
       this.#githubLostAt = null;
       const handler = this.#githubHandler;
-      if (lostAt !== null && handler) yield* handler.offline(lostAt, Date.now());
+      if (handler) yield* handler.ready(lostAt);
       return;
     }
     if (message.type === "github-delivery") {
