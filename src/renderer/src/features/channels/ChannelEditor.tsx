@@ -56,7 +56,7 @@ const parallelLimits = Array.from({ length: CHANNEL_PARALLEL_LIMIT_MAX }, (_, in
 
 export function ChannelEditor(props: ChannelEditorProps) {
   const channels = useChannels();
-  const { t } = useText();
+  const { t, format } = useText();
   const agentList = channels.agents;
   const channel = () => channels.state.page?.channel;
   function deleteHistoryAction(channelId: string): (() => Promise<void>) | undefined {
@@ -305,7 +305,9 @@ export function ChannelEditor(props: ChannelEditorProps) {
     return current && channels.parallelLimitSettings(current);
   };
   const parallelLimitLabel = (limit: number) =>
-    limit === CHANNEL_PARALLEL_LIMIT ? t("channel.parallel.default", { count: limit }) : String(limit);
+    limit === CHANNEL_PARALLEL_LIMIT
+      ? t("channel.parallel.default", { count: format.number(limit) })
+      : format.number(limit);
   const pictureChannel = () => (channels.pictureSupported() ? channel() : undefined);
 
   async function selectIcon(icon: ChannelIcon): Promise<void> {
