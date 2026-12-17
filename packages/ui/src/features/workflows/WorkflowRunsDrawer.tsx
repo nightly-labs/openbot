@@ -29,7 +29,7 @@ import {
   Search,
   Settings,
   SlidingTabs,
-  Square,
+  Stop,
   UserCheck,
   X,
 } from "@openbot/ui";
@@ -789,7 +789,7 @@ export function WorkflowRunsDrawer(props: WorkflowRunsDrawerProps) {
                                     class="wfn-runs-row-action"
                                     onClick={() => props.onStopRun(entry.run.id)}
                                   >
-                                    <Square aria-hidden="true" />
+                                    <Stop aria-hidden="true" />
                                   </IconButton>
                                 </div>
                               </li>
@@ -934,7 +934,7 @@ export function WorkflowRunsDrawer(props: WorkflowRunsDrawerProps) {
                                         when={failed()}
                                         fallback={
                                           <Show when={stopped()} fallback={<CircleCheck />}>
-                                            <Square />
+                                            <Stop />
                                           </Show>
                                         }
                                       >

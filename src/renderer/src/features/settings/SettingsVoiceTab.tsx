@@ -52,7 +52,7 @@ import {
   SelectTrigger,
   SelectValue,
   SettingsSection,
-  Square,
+  Stop,
   SwitchField,
 } from "@openbot/ui";
 import { TalkKeyRecorder } from "@openbot/ui/features/settings/TalkKeyRecorder";
@@ -613,7 +613,7 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
                   onClick={() => void props.store.listen(t("settings.voice.speech.sample"))}
                 >
                   <Show when={speech().listening} fallback={<Play size={14} aria-hidden="true" />}>
-                    <Square size={14} aria-hidden="true" />
+                    <Stop size={14} aria-hidden="true" />
                   </Show>
                   {speech().listening ? t("settings.voice.speech.voice.stop") : t("settings.voice.speech.voice.listen")}
                 </Button>
