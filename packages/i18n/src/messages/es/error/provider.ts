@@ -684,6 +684,8 @@ export const messages = {
     "Pi se detuvo porque no pudo cargar una extensión. Elimina o actualiza esa extensión e inténtalo de nuevo. {detail}",
   "error.provider.piThreadStopped":
     "Pi se detuvo de forma inesperada antes de terminar este turno. Envía un mensaje para continuar.",
+  "error.provider.piSummaryRefused":
+    "El modelo no pudo resumir este chat, así que el chat no cambió. Elige otro modelo en Ajustes del agente o empieza un nuevo chat.",
   "error.provider.piModelInvalid": "Selecciona un modelo de Pi que incluya su proveedor.",
   "error.provider.piToolInvalid": "La herramienta devolvió un resultado no válido.",
   "error.provider.piSignIn": "Usa /login en Pi en el equipo host. Cierra Pi cuando termines de iniciar sesión.",

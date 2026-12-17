@@ -601,6 +601,7 @@ export const messages = {
   "error.provider.piSessionIdentity": "Pi ส่งเซสชันอื่นกลับมา ไม่ได้แทนที่เซสชันที่บันทึกไว้",
   "error.provider.piExtensionFailed": "Pi หยุดเพราะโหลดส่วนขยายไม่ได้ นำออกหรืออัปเดตส่วนขยายนี้ แล้วลองอีกครั้ง {detail}",
   "error.provider.piThreadStopped": "Pi หยุดโดยไม่คาดคิดก่อนทำรอบนี้เสร็จ ส่งข้อความเพื่อดำเนินการต่อ",
+  "error.provider.piSummaryRefused": "โมเดลสรุปแชทนี้ไม่ได้ แชทจึงไม่เปลี่ยนแปลง เลือกโมเดลอื่นในการตั้งค่าเอเจนต์ หรือเริ่มแชทใหม่",
   "error.provider.piModelInvalid": "เลือกโมเดล Pi ที่ระบุผู้ให้บริการ",
   "error.provider.piToolInvalid": "เครื่องมือส่งผลลัพธ์ที่ไม่ถูกต้องกลับมา",
   "error.provider.piSignIn": "ใช้ /login ใน Pi บนคอมพิวเตอร์โฮสต์ ปิด Pi เมื่อลงชื่อเข้าใช้เสร็จ",

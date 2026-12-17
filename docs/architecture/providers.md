@@ -2461,6 +2461,21 @@ OpenRouter key extension reads that file in `before_provider_request` for each r
 support of its own. `scripts/openrouter-speed-e2e.ts` checks the list, the picker fields and the
 request body with a fake Pi and a fake endpoint list (`.openbot-build/openrouter-speed-e2e/`).
 
+### OpenRouter tool-only models
+
+Some OpenRouter models only return a tool call and never write text, such as ScaleDown Toolcall
+(#32991). They cannot answer the user or summarize a chat: Pi sends its compaction summary with no
+tools, so the model refuses it with HTTP 400. `openrouter-tool-only-models.ts` reads the public model
+list (`https://openrouter.ai/api/v1/models`) with no key and no user data, with the same timeout,
+one-hour cache and 5-minute retry as the speed tiers, and keeps the last result when the read fails.
+A model whose `supported_parameters` holds only `tools` and `tool_choice` is tool-only.
+`ModelVisibility` leaves a tool-only model out of the desktop, web and mobile pickers and the backup
+model choices, unless an agent uses it as its model, its return model or a backup, so no agent
+changes model. A failed read hides nothing. When a Pi summary request gets HTTP 400,
+`PiAgentClient` logs the redacted provider text and the chat shows `error.provider.piSummaryRefused`,
+which tells the user to choose another model or start a new chat. `scripts/openrouter-tool-only-e2e.ts`
+checks the live list and the picker (`.openbot-build/openrouter-tool-only-e2e/`).
+
 ## Muse
 
 Muse uses the official `@muse-code/sdk` to run `muse serve` over MSP. The SDK is pinned to `1.4.2`;

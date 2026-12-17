@@ -2986,7 +2986,8 @@ OpenBot reads the OpenRouter model list, Pi first refreshes its model catalog, a
 [Pi, Muse, and ACP registry setup](#pi-muse-and-acp-registry-setup). It also asks `openrouter.ai`,
 with the key, for the models that the key can use. To show which models have a faster speed, it
 reads OpenRouter's public list of zero-data-retention endpoints at most once an hour, with no key
-and no user data. When you choose Fast or Ultrafast for an OpenRouter agent, its requests ask
+and no user data. To leave out models that can only call tools and never write text, it reads
+OpenRouter's public model list at most once an hour, with no key and no user data. When you choose Fast or Ultrafast for an OpenRouter agent, its requests ask
 OpenRouter for that speed, which costs more per token. Pi keeps its session files in its own folder, as for Pi agents. OpenBot does not copy or upload these
 files. OpenRouter's terms apply: <https://openrouter.ai/terms>. OpenRouter agents stay on this
 computer: OpenBot does not show them to team members.

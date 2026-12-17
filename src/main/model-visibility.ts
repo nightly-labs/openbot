@@ -15,6 +15,7 @@ import type {
 import {
   AGENT_MODEL_INPUTS,
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
+  decodedModelId,
   isCustomProviderContextWindow,
   isCustomProviderMaxOutput,
   OPENCODE_RECOMMENDED_FREE_MODELS,
@@ -384,6 +385,7 @@ export interface ModelVisibilityOptions {
   listAgents(): AgentSummary[];
   customEndpoints(): readonly CustomProviderSummary[];
   modelsChanged(): void;
+  openRouterToolOnlyModels?(): Effect.Effect<ReadonlySet<string>>;
 }
 
 export class ModelVisibility {
@@ -477,7 +479,9 @@ export class ModelVisibility {
     this: ModelVisibility,
     provider: AgentProviderRef,
   ) {
-    const models = this.#options.listModels().filter((model) => model.provider === provider);
+    const listed = this.#options.listModels();
+    const toolOnly = yield* this.#toolOnly(listed);
+    const models = listed.filter((model) => model.provider === provider && !toolOnly(model));
     const hidden = this.#hidden.get(provider);
     const visibility: ProviderModelVisibility = {
       provider,
@@ -535,18 +539,30 @@ export class ModelVisibility {
     for (const [provider, listed] of providers)
       pickers.set(provider, this.#providerPicker(provider, listed, lookup, saved));
     const inUse = modelsInUse(this.#options.listAgents());
+    const toolOnly = yield* this.#toolOnly(models);
     const now = yield* Clock.currentTimeMillis;
     return models.flatMap((listed): Model[] => {
       const model = withCatalogInputs(listed, lookup);
       const picker = pickers.get(model.provider);
       if (!picker) return [model];
       const used = inUse.has(modelKey(model.provider, model.id));
+      if (toolOnly(model) && !used) return [];
       if (picker.hidden.has(model.id)) return used ? [{ ...model, listing: "kept" }] : [];
       if (model.listing === "older" || !picker.byDefault.has(model.id))
         return used ? [{ ...model, listing: undefined }] : [{ ...model, listing: "older" }];
       const released = Date.parse(picker.released.get(model.id) ?? "");
       return now - released < NEW_MODEL_MS ? [{ ...model, listing: "new" }] : [model];
     });
+  });
+
+  readonly #toolOnly = Effect.fn("ModelVisibility.toolOnly")(function* (
+    this: ModelVisibility,
+    models: readonly { provider: string; id: string }[],
+  ) {
+    const read = this.#options.openRouterToolOnlyModels;
+    const ids = read && models.some((model) => model.provider === "openrouter") ? yield* read() : new Set<string>();
+    return (model: { provider: string; id: string }) =>
+      model.provider === "openrouter" && ids.has(decodedModelId(model.id));
   });
 
   #providerPicker(
