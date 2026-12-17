@@ -13,7 +13,7 @@ import type {
   TurnRetryWait,
 } from "@openbot/contracts/ipc";
 import type { AgentActiveQueues } from "@openbot/contracts/team-protocol/agent-active-queues-v1";
-import { withRuntimeWorkOutsideMainQueues } from "@openbot/team-client/dynamic-island-coordinator";
+import { splitSeededQueues, withRuntimeWorkOutsideMainQueues } from "@openbot/team-client/dynamic-island-coordinator";
 import { approvalIsCut, withWholeApproval } from "@openbot/team-client/runtime-attention";
 import { currentText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, createStore, untrack } from "solid-js";
@@ -70,8 +70,11 @@ const Turns = createSimpleContext({
     const [usageLimitedModels, setUsageLimitedModels] = createSignal<AgentModelChoice[]>([]);
     const [failedModels, setFailedModels] = createSignal<AgentModelChoice[]>([]);
     const [waitedUsageLimits, setWaitedUsageLimits] = createSignal<Record<string, number | null>>({});
-    const [queues, setQueues] = createSignal<Record<string, QueueSnapshot>>(seed?.queues ?? {});
-    const [runtimeWorkOutsideMain, setRuntimeWorkOutsideMain] = createSignal<Record<string, QueueSnapshot>>({});
+    const seededQueues = splitSeededQueues(seed?.queues ?? {}, seed?.activeTurns ?? {});
+    const [queues, setQueues] = createSignal<Record<string, QueueSnapshot>>(seededQueues.main);
+    const [runtimeWorkOutsideMain, setRuntimeWorkOutsideMain] = createSignal<Record<string, QueueSnapshot>>(
+      seededQueues.outside,
+    );
     const agentWideQueues = createMemo(() => withRuntimeWorkOutsideMainQueues(queues(), runtimeWorkOutsideMain()));
     const [waits, setWaits] = createSignal<Record<string, AgentWaitsSnapshot>>({});
     const [routinesByConversation, setRoutinesByConversation] = createSignal<

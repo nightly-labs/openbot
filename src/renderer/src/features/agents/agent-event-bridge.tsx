@@ -28,7 +28,7 @@ import { classifyFailure, type NotificationMetadata } from "@openbot/telemetry";
 import { toast } from "@openbot/ui";
 import { currentText } from "@openbot/ui/text";
 import { classifyUserError } from "@openbot/user-errors";
-import { flush, onSettled, untrack } from "solid-js";
+import { flush, onSettled } from "solid-js";
 import { agentBackdropPages, showNewAgentBackdrop } from "../../agent-backdrops";
 import { withoutAgent } from "../../app-message-projection";
 import { playCompletionSoundForAgentEvent, prepareCompletionSound } from "../../completion-sound";
@@ -154,7 +154,6 @@ export function AgentEventBridge() {
     setWaitedUsageLimits,
     setContextStates,
     setThreadContextStates,
-    queues,
     setQueues,
     setRuntimeWorkOutsideMain,
     setPendingPrompts,
@@ -391,14 +390,20 @@ export function AgentEventBridge() {
           if (!errors?.some((error) => error.status === steerStatus)) return current;
           return { ...current, [key]: errors.filter((error) => error.status !== steerStatus) };
         });
-        const withoutCompletedTurn = (current: Record<string, QueueSnapshot>) => {
+        setQueues((current) => {
           const snapshot = current[event.agentId];
           if (!snapshot) return current;
           const next = queueAfterTurnCompleted(snapshot, event.turnId);
           return next === snapshot ? current : { ...current, [event.agentId]: next };
-        };
-        setQueues(withoutCompletedTurn);
-        setRuntimeWorkOutsideMain(withoutCompletedTurn);
+        });
+        setRuntimeWorkOutsideMain((current) => {
+          const outside = current[event.agentId];
+          if (!outside?.deliveries.some((delivery) => delivery.turnId === event.turnId)) return current;
+          const deliveries = outside.deliveries.filter((delivery) => delivery.turnId !== event.turnId);
+          return deliveries.length > 0
+            ? { ...current, [event.agentId]: { ...outside, deliveries } }
+            : withoutAgent(current, event.agentId);
+        });
         setPendingPrompts((current) => {
           const key = attentionKey(event.agentId, event.threadId);
           const pending = current[key];
@@ -678,13 +683,12 @@ export function AgentEventBridge() {
         ),
       ),
     );
-    const mainQueues = untrack(queues);
-    setRuntimeWorkOutsideMain((current) =>
-      keepEqualRecord(current, runtimeWorkOutsideMainQueues(mainQueues, snapshot.work, runtimeTurns)),
-    );
-    setQueues((current) =>
-      keepEqualRecord(current, reconcileQueuesWithRuntimeWork(current, snapshot.work, runtimeTurns)),
-    );
+    let outsideMain: Record<string, QueueSnapshot> = {};
+    setQueues((current) => {
+      outsideMain = runtimeWorkOutsideMainQueues(current, snapshot.work, runtimeTurns);
+      return keepEqualRecord(current, reconcileQueuesWithRuntimeWork(current, snapshot.work, runtimeTurns));
+    });
+    setRuntimeWorkOutsideMain((current) => keepEqualRecord(current, outsideMain));
     setPendingPrompts((current) => reconcileAttentionPrompts(current, snapshot, submittedPromptRequests()));
     if (!snapshot.attentionComplete) readListedPrompts();
     setApprovals((current) => {
