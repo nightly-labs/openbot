@@ -86,6 +86,7 @@ const PROVIDERS = MANAGED_RUNTIME_PROVIDERS;
 const RUNTIMES = [...MANAGED_RUNTIME_PROVIDERS, ...MANAGED_TOOL_RUNTIMES] as const;
 const FREE_SPACE_HEADROOM = 100_000_000;
 const DISK_FULL_OUTPUT = /no space left on device|not enough space on the disk/iu;
+const FOLDER_CREATE_FAILURE_OUTPUT = /\b(?:ENOENT|ENOTDIR|EACCES|EPERM)\b[^\n]*?\bmkdir '([^'\n]{1,300})'/u;
 const STALE_STAGING_MS = 6 * 60 * 60 * 1000;
 const VERSION_RETENTION_MS = 2 * 24 * 60 * 60 * 1000;
 const OWN_STAMP_PRECISION_MS = 1;
@@ -1713,7 +1714,7 @@ const verifyInstalledRuntime = Effect.fn("ProviderRuntime.verifyInstalledRuntime
         launchProcess,
       ).pipe(
         Effect.mapError((failure) =>
-          windowsBlockedFailure(spec.runtime, unsupportedProcessorFailure(spec.runtime, failure)),
+          programErrorFailure(windowsBlockedFailure(spec.runtime, unsupportedProcessorFailure(spec.runtime, failure))),
         ),
       )).stdout;
   if ((yield* runtimeSync(() => descriptor.parseVersion(output))) !== spec.version) {
@@ -1779,6 +1780,27 @@ function windowsBlockedFailure(runtime: ManagedRuntimeId, failure: ProviderRunti
   )
     return failure;
   return new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.windowsBlocked"), { cause }) });
+}
+
+function programErrorFailure(failure: ProviderRuntimeFailure): ProviderRuntimeFailure {
+  const { cause } = failure;
+  if (!exitedWithError(cause)) return failure;
+  const output = "stderr" in cause && isString(cause.stderr) ? cause.stderr : cause.message;
+  const folder = FOLDER_CREATE_FAILURE_OUTPUT.exec(output)?.[1];
+  const message = folder
+    ? sourceText("error.provider.runtimeFolderFailed", { folder: withoutHome(folder) })
+    : sourceText("error.provider.runtimeCheckFailed");
+  return new ProviderRuntimeFailure({ cause: new Error(message, { cause }) });
+}
+
+function exitedWithError(error: unknown): error is Error {
+  return (
+    error instanceof Error &&
+    "code" in error &&
+    isNumber(error.code) &&
+    error.code !== 0 &&
+    (!("signal" in error) || error.signal === null || error.signal === undefined)
+  );
 }
 
 function diskFullFailure(failure: ProviderRuntimeFailure): ProviderRuntimeFailure {

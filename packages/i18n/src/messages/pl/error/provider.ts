@@ -101,6 +101,10 @@ export const messages = {
     "Nie udało się zainstalować środowiska uruchomieniowego, ponieważ inny program ma otwarte jego pliki. Zamknij go i spróbuj ponownie.",
   "error.provider.runtimeInstallFailed":
     "Pobieranie zakończyło się, ale OpenBot nie mógł zainstalować plików. Program antywirusowy lub inny program może je blokować. Spróbuj ponownie.",
+  "error.provider.runtimeFolderFailed":
+    "Pobieranie zakończyło się, ale dostawca nie mógł się uruchomić, bo nie mógł utworzyć folderu {folder}. Sprawdź, czy foldery w tej ścieżce istnieją i czy możesz je zmieniać. Potem spróbuj ponownie.",
+  "error.provider.runtimeCheckFailed":
+    "Pobieranie zakończyło się, ale dostawca zatrzymał się z błędem, gdy OpenBot go sprawdzał. Spróbuj ponownie. Jeśli błąd się powtarza, wybierz Pomoc > Zgłoś problem.",
   "error.provider.runtimeSetupFailed": "OpenBot nie mógł dokończyć konfiguracji. Spróbuj ponownie.",
   "error.provider.metadataHttp": "Pobieranie metadanych środowiska uruchomieniowego nie powiodło się (HTTP {status}).",
   "error.provider.metadataIntegrity": "Metadane środowiska uruchomieniowego nie przeszły kontroli integralności.",

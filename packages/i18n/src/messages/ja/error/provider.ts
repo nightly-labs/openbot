@@ -104,6 +104,10 @@ export const messages = {
     "別のプログラムがランタイムのファイルを開いているため、インストールできませんでした。そのプログラムを閉じてから、もう一度お試しください。",
   "error.provider.runtimeInstallFailed":
     "ダウンロードは完了しましたが、OpenBot はファイルをインストールできませんでした。ウイルス対策ソフトや別のプログラムがファイルをブロックしている可能性があります。もう一度お試しください。",
+  "error.provider.runtimeFolderFailed":
+    "ダウンロードは完了しましたが、プロバイダーがフォルダー {folder} を作成できなかったため起動できませんでした。このパスのフォルダーが存在し、変更できることを確認してから、もう一度お試しください。",
+  "error.provider.runtimeCheckFailed":
+    "ダウンロードは完了しましたが、OpenBot が確認したときにプロバイダーがエラーで停止しました。もう一度お試しください。エラーが続く場合は、ヘルプ > 問題を報告 を選んでください。",
   "error.provider.runtimeSetupFailed": "OpenBot はセットアップを完了できませんでした。もう一度お試しください。",
   "error.provider.metadataHttp": "ランタイムのメタデータのダウンロードが HTTP {status} で失敗しました。",
   "error.provider.metadataIntegrity": "ランタイムのメタデータが整合性チェックに失敗しました。",

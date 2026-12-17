@@ -89,6 +89,10 @@ export const messages = {
   "error.provider.runtimeFilesInUse": "无法安装运行环境，因为另一个程序正打开着它的文件。请关闭该程序后重试。",
   "error.provider.runtimeInstallFailed":
     "下载已完成，但 OpenBot 无法安装这些文件。杀毒软件或其他程序可能阻止了它们。请重试。",
+  "error.provider.runtimeFolderFailed":
+    "下载已完成，但服务商无法创建文件夹 {folder}，因此无法启动。请确认此路径中的文件夹存在，并且你可以更改它们。然后重试。",
+  "error.provider.runtimeCheckFailed":
+    "下载已完成，但 OpenBot 检查服务商时，它因错误而停止。请重试。如果错误仍然出现，请选择 帮助 > 反馈问题。",
   "error.provider.runtimeSetupFailed": "OpenBot 无法完成设置。请重试。",
   "error.provider.metadataHttp": "运行环境元数据下载失败，HTTP {status}。",
   "error.provider.metadataIntegrity": "运行环境元数据未通过完整性检查。",
