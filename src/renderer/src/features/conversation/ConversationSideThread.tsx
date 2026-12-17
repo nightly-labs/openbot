@@ -12,7 +12,6 @@ import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createProjection, createSignal, onSettled, Show, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
 import { useShowAgentSteps } from "../../agent-steps-preference";
-import { toAgentMessages } from "../../app-message-projection";
 import { threadAwaitingReplies } from "../../awaiting-replies";
 import { useChatBubbleStyle } from "../../chat-bubble-style-preference";
 import { useCompactMessageActions } from "../../compact-message-actions-preference";
@@ -20,6 +19,7 @@ import { usePlatform } from "../../platform";
 import { deviceQuoteShortcut } from "../../send-shortcut-preference";
 import { remoteAgentError } from "../agents/agent-error-text";
 import { useRemoteChatContent } from "../servers/remote-chat-content";
+import { createAgentMessageRows } from "./agent-message-rows";
 import { useThreadVisualReplyCard } from "./ChatVisualReply";
 import { latestVisibleAgentMessageId } from "./conversation-read-state";
 import { conversationRuntime } from "./conversation-runtime";
@@ -86,10 +86,10 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
   const thread = (): SideThread | undefined => view.threads?.side.thread(props.threadId);
   const item = () => view.threads?.side.tabs.find((tab) => tab.id === props.threadId);
   const awaiting = createMemo(() => threadAwaitingReplies(thread()?.task, view.agents, view.agentWaits));
-  const convertedMessages = createMemo(() => {
-    const messages = thread()?.conversation?.messages.filter((message) => message.questionPrompt?.resolution !== null);
-    return messages ? toAgentMessages(messages, view.agent?.id) : [];
-  });
+  const convertedMessages = createAgentMessageRows(
+    () => thread()?.conversation?.messages,
+    () => view.agent?.id,
+  );
   const messages = createProjection<AgentMessage[]>(() => convertedMessages(), [], { key: "id" });
   const streamHeld = createTurnStreamHold(() => thread()?.task.activeTurnId);
   const shownMessages = createMemo(() =>
