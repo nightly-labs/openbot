@@ -343,12 +343,12 @@ export class McpOAuthProxy {
       response.end();
       return;
     }
-    const headers: Record<string, string> = {};
-    for (const name of FORWARDED_RESPONSE_HEADERS) {
-      const value = upstream.headers.get(name);
-      if (value !== null) headers[name] = value;
+    const refusedCallId = googleServer(target.url) && answersInBody(upstream.status) ? singleToolCallId(body) : null;
+    if (refusedCallId !== null) {
+      const approval = call && agentKey ? { call, agentKey, target, token, controller } : null;
+      return yield* this.#relayRefusedCall(upstream, refusedCallId, response, approval);
     }
-    response.writeHead(upstream.status, headers);
+    response.writeHead(upstream.status, forwardedHeaders(upstream));
     response.flushHeaders();
     start.answered = upstream.ok;
     if (!upstream.body) {
@@ -369,6 +369,28 @@ export class McpOAuthProxy {
           )
         : null;
     yield* mcpCall(() => pipeBody(stream, response, controller.signal, rewriter));
+  });
+
+  readonly #relayRefusedCall = Effect.fn("McpOAuthProxy.relayRefusedCall")(function* (
+    this: McpOAuthProxy,
+    upstream: Response,
+    id: JsonRpcId,
+    response: ServerResponse,
+    approval: ApprovalContext | null,
+  ): Effect.fn.Return<void, McpOperationError> {
+    const text = yield* mcpCall(() => upstream.text());
+    const answer = answerFor(text, upstream.headers.get("content-type"), id);
+    if (!answer) {
+      response.writeHead(upstream.status, forwardedHeaders(upstream));
+      response.end(text);
+      return;
+    }
+    logger.warn("The MCP server refused a tool call. The sign-in proxy gives its answer to the provider.", {
+      status: upstream.status,
+    });
+    const need = approval ? approvalNeed(answer, true) : null;
+    const resolved = approval && need ? yield* this.#approve(approval, need) : null;
+    writeJsonRpc(response, false, [resolved ?? answer]);
   });
 
   readonly #forward = Effect.fn("McpOAuthProxy.forward")(function* (
@@ -850,6 +872,26 @@ function notificationMethods(body: Buffer | null): string[] | null {
     methods.push(item.method);
   }
   return methods.length > 0 ? methods : null;
+}
+
+function answersInBody(status: number): boolean {
+  return status >= 400 && status < 500 && status !== 401 && status !== 404 && status !== 429;
+}
+
+function singleToolCallId(body: Buffer | null): JsonRpcId {
+  const { batch, requests } = jsonRpcRequests(body);
+  if (batch || requests.length !== 1) return null;
+  const [request] = requests;
+  return request && request.tool !== null ? request.id : null;
+}
+
+function forwardedHeaders(upstream: Response): Record<string, string> {
+  const headers: Record<string, string> = {};
+  for (const name of FORWARDED_RESPONSE_HEADERS) {
+    const value = upstream.headers.get(name);
+    if (value !== null) headers[name] = value;
+  }
+  return headers;
 }
 
 type JsonRpcId = string | number | null;
