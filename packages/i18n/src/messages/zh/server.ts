@@ -762,7 +762,7 @@ export const messages = {
     other: "永不过期 · {count} 人加入",
   },
   "server.invite.expires": "将于 {date} 失效",
-  "server.invite.revoke": "收回邀请",
+  "server.invite.revoke": "撤销",
   "server.invite.revokeTitle": "撤销此邀请？",
   "server.invite.revokeDescription": "此邀请将失效。已通过它加入的人仍是成员。",
   "server.desktop.accessTitle": "远程桌面的访问权限",

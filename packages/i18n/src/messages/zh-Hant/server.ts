@@ -763,7 +763,7 @@ export const messages = {
     other: "永不過期 · {count} 人加入",
   },
   "server.invite.expires": "將於 {date} 失效",
-  "server.invite.revoke": "收回邀請",
+  "server.invite.revoke": "撤銷",
   "server.invite.revokeTitle": "撤銷此邀請？",
   "server.invite.revokeDescription": "此邀請將失效。已透過它加入的人仍是成員。",
   "server.desktop.accessTitle": "遠端桌面的存取權限",
