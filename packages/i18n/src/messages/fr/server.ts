@@ -898,14 +898,14 @@ export const messages = {
   "server.settings.computerAccessLoadFailed": "Impossible de charger le réglage de partage de l’ordinateur.",
   "server.settings.computerDelegation": "Travail sans demande d’une personne",
   "server.settings.computerDelegationDescription":
-    "Vous pouvez laisser les agents utiliser aussi cet ordinateur dans les routines, dans les tâches de canal et quand un autre agent le leur demande. Le réglage d’approbation ci-dessus ne change pas. Désactivez le partage pour arrêter tout usage.",
+    "Vous pouvez laisser les agents utiliser aussi cet ordinateur dans les routines, dans les tâches de canal et quand un autre agent le leur demande. Le réglage d’approbation ci-dessus ne change pas. Désactivez le partage pour arrêter tout usage. D’autres personnes du serveur, et des contenus venus de l’extérieur comme les webhooks, les e-mails et les messageries, peuvent alors amener ces agents à agir sur cet ordinateur. Utilisez « Demander à chaque fois » avec ce réglage.",
   "server.settings.computerDelegationOff": "Aucun agent",
   "server.settings.computerDelegationAll": "Tous les agents",
   "server.settings.computerDelegationChosen": "Agents choisis",
   "server.settings.computerDelegationAllDescription":
-    "Tous les agents que vous pouvez utiliser sur ce serveur, y compris ceux ajoutés plus tard, peuvent utiliser cet ordinateur dans les routines, dans les tâches de canal et quand un autre agent le leur demande.",
+    "Tous les agents que vous pouvez utiliser sur ce serveur, y compris ceux ajoutés plus tard, peuvent utiliser cet ordinateur dans les routines, dans les tâches de canal et quand un autre agent le leur demande. D’autres personnes du serveur, et des contenus venus de l’extérieur comme les webhooks, les e-mails et les messageries, peuvent alors amener ces agents à agir sur cet ordinateur. Utilisez « Demander à chaque fois » avec ce réglage.",
   "server.settings.computerDelegationChosenDescription":
-    "Seuls les agents que vous activez ci-dessous peuvent utiliser cet ordinateur dans les routines, dans les tâches de canal et quand un autre agent le leur demande.",
+    "Seuls les agents que vous activez ci-dessous peuvent utiliser cet ordinateur dans les routines, dans les tâches de canal et quand un autre agent le leur demande. D’autres personnes du serveur, et des contenus venus de l’extérieur comme les webhooks, les e-mails et les messageries, peuvent alors amener ces agents à agir sur cet ordinateur. Utilisez « Demander à chaque fois » avec ce réglage.",
   "server.settings.computerDelegationNoAgents": "Aucun agent ne peut être choisi.",
   "server.settings.computerDelegationAgentsLoadFailed": "Impossible de charger les agents.",
   "server.computer.approve.title": "Un agent veut utiliser cet ordinateur",

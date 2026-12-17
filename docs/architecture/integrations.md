@@ -1210,7 +1210,9 @@ data channel is necessary. The model is the same as for the member's Chrome (abo
   tool uses them only in a turn with no message from a person (a routine run, a channel task or
   workflow step, or a request from another agent); such a turn gets a note in its prompt
   (`delegatedComputerTurnNote`). A turn with a message from a person still reaches only that person's
-  own computers. The command event then has `delegated: true`, and the desktop runs it only when its
+  own computers. Such a turn can come from content outside the server: a webhook routine, or a
+  workflow step that an email or a chat app starts. That content can then make a chosen agent act on
+  the computer, so the setting text tells the member to use "Ask each time". The command event then has `delegated: true`, and the desktop runs it only when its
   own setting allows that agent, so a host cannot widen the choice. "Ask each time" still asks, and the
   question says that no person sent the request. `rename_machine` is refused in such a turn. Turning
   sharing off or quitting the app ends the presence and all delegated use, and the Computer Use

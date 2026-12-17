@@ -1034,14 +1034,14 @@ export const messages = defineMessages("server", {
   "server.settings.computerAccessLoadFailed": "Could not load the computer sharing setting.",
   "server.settings.computerDelegation": "Work that no person sends",
   "server.settings.computerDelegationDescription":
-    "You can let agents use this computer also in routines, in channel tasks and when another agent asks them. The approval setting above stays the same. Turn sharing off to stop all use.",
+    'You can let agents use this computer also in routines, in channel tasks and when another agent asks them. The approval setting above stays the same. Turn sharing off to stop all use. Other people on this server, and content from outside it such as webhooks, emails and chat apps, can then make these agents act on this computer. Use "Ask each time" with this setting.',
   "server.settings.computerDelegationOff": "No agents",
   "server.settings.computerDelegationAll": "All agents",
   "server.settings.computerDelegationChosen": "Chosen agents",
   "server.settings.computerDelegationAllDescription":
-    "All agents that you can use on this server, also agents that are added later, can use this computer in routines, in channel tasks and when another agent asks them.",
+    'All agents that you can use on this server, also agents that are added later, can use this computer in routines, in channel tasks and when another agent asks them. Other people on this server, and content from outside it such as webhooks, emails and chat apps, can then make these agents act on this computer. Use "Ask each time" with this setting.',
   "server.settings.computerDelegationChosenDescription":
-    "Only the agents that you turn on below can use this computer in routines, in channel tasks and when another agent asks them.",
+    'Only the agents that you turn on below can use this computer in routines, in channel tasks and when another agent asks them. Other people on this server, and content from outside it such as webhooks, emails and chat apps, can then make these agents act on this computer. Use "Ask each time" with this setting.',
   "server.settings.computerDelegationNoAgents": "There are no agents that you can choose.",
   "server.settings.computerDelegationAgentsLoadFailed": "Could not load the agents.",
   "server.computer.approve.title": "Agent wants to use this computer",

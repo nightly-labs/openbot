@@ -1724,8 +1724,10 @@ the approval mode, through the same encrypted connection, when they change and e
 a message that you send yourself can make an agent use your computer, unless you also turn on "Work
 that no person sends" for that server. Then the agents that you choose, or all agents that you can use
 on that server, can also use your computer in routines, in channel tasks and when another agent asks
-them; the app tells the server the list of chosen agent ids or "all". This is off by default, and it
-stops when you turn sharing off. In "Ask each time" mode, the app
+them; the app tells the server the list of chosen agent ids or "all". Then other people on that
+server, and content from outside it that starts a routine or a workflow step (webhooks, emails and
+chat apps), can make these agents act on your computer. Use "Ask each time" with this choice. It is
+off by default, and it stops when you turn sharing off. In "Ask each time" mode, the app
 asks you before each action (Deny, Allow, Always allow this agent); "Always allow this agent" lasts until the app quits.
 In "Full access" mode, the app does not ask, so the people who control the server can control this
 computer. What an action returns goes to your server and to the model provider of the agent: command
