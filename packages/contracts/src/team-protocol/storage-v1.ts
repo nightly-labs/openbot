@@ -110,7 +110,7 @@ const usageRequest: Decoder = (value) =>
   sparseRecord(
     value,
     { scope: oneOf("host", "agent", "conversation") },
-    { agentId: identifier, conversationId: identifier, force: boolean },
+    { agentId: identifier, conversationId: identifier, force: boolean, filesOnly: boolean },
   );
 const empty: Decoder = (value) => record(value, {});
 

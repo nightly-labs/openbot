@@ -25726,6 +25726,17 @@ try {
         ]),
       [summary(memberUsage), summary(adminUsage)],
     );
+    const filesOnlyUsage = await call("POST", STORAGE_ROUTES.usage, {
+      ...storageUse,
+      token: adaToken,
+      json: { scope: "host", filesOnly: true },
+    });
+    check(
+      "the host gets the files-only flag of a storage usage request",
+      filesOnlyUsage.status === 200 &&
+        isDeepStrictEqual(callsOf("storageUsage").at(-1), [{ scope: "host", filesOnly: true }]),
+      [summary(filesOnlyUsage), JSON.stringify(callsOf("storageUsage").at(-1))],
+    );
     libraryHostFiles.delete("file-gone-1");
     libraryHostFiles.delete("file-loose-1");
 
