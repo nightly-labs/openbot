@@ -166,6 +166,7 @@ export class AgentTemplateService {
       return {
         ...this.profile(agent, skills.value),
         agentId,
+        avatarColor: agent.avatarColor ?? null,
         avatarUrl: agent.avatarUrl,
         avatarImage,
         updatedAt: agent.updatedAt,

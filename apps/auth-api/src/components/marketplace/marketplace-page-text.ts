@@ -33,8 +33,8 @@ const DESCRIPTION_LENGTH = 200;
 export function marketplaceAgentText(t: AppTranslate, agent: MarketplaceAgentView): MarketplaceListingHeadText {
   return {
     title: t("sitePage.marketplace.agentTitle", { name: agent.name }),
-    description: (agent.title || agent.description).slice(0, DESCRIPTION_LENGTH),
-    imageAlt: t("sitePage.marketplace.agentImageAlt", { name: agent.name, creator: agent.creatorName }),
+    description: agent.title.slice(0, DESCRIPTION_LENGTH) || t("sitePage.marketplace.agents.description"),
+    imageAlt: t("sitePage.marketplace.agentImageAlt", { name: agent.name }),
   };
 }
 

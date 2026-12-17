@@ -217,6 +217,30 @@ article uses. `content-art/manifest.json` records a hash of the inputs of each
 image. The build compares those hashes with the articles and fails when an image
 is missing, out of date, or belongs to no article.
 
+## Static social cards
+
+Some pages use a card that a designer made in Figma and exported as a PNG. The files are in
+`public/social/` and `src/lib/social-cards.ts` says which page uses which file.
+
+| Page | File |
+| --- | --- |
+| `/news/<slug>`, `/providers/<slug>` | `social/news/<slug>.png`, `social/providers/<slug>.png` (1200×630) |
+| `/cla` | `social/cla.png` (1600×900) |
+| `/credits` | `social/credits.png` (1600×900) |
+| An agent page with no card of its own | `social/marketplace-agent.png` (1600×900) |
+| A skill page with no card of its own | `social/marketplace-skill.png` (1600×900) |
+| `/plugins/<slug>` with an official logo | `social/plugins/<slug>.png` (1200×630) |
+| Any other `/plugins/<slug>` | `social/plugins/marketplace-bg-NN.png` (1200×630) |
+
+An article of `news` or `providers` that has no file in `ARTICLE_SOCIAL_CARDS` keeps its drawn card
+from `content-art/`. To add a plugin logo card, add the PNG and the slug in
+`PLUGIN_LOGO_CARD_SLUGS`. A plugin with no logo card gets card `hash(slug) % 40 + 1`, where the hash
+is 32-bit FNV-1a, so a plugin always has the same card. The share card of a published agent is not
+here: the desktop app draws it (see [Agent templates](../../docs/architecture/agents.md#agent-templates)).
+
+`bun apps/auth-api/scripts/site-social-cards-e2e.ts` checks that each page head points at a file
+that exists, with the size and the type that the head states.
+
 ## Home page beam
 
 The home page beam is a SolidJS port of

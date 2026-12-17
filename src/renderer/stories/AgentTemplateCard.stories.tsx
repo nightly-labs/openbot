@@ -1,4 +1,5 @@
 import type { AgentTemplatePreview, AvatarImageInput } from "@openbot/contracts/ipc";
+import { avatarDefaultSeed } from "@openbot/ui/bloub-avatar";
 import { createSignal, onSettled, Show } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { renderAgentTemplateCard } from "../src/features/agent-templates/agent-template-card";
@@ -64,6 +65,35 @@ type Story = StoryObj<typeof meta>;
 
 export const GeneratedAvatar: Story = {
   render: () => <CardPreview preview={async () => storyAgentTemplatePreview("dr-eggbot")} />,
+};
+
+export const FlatAvatar: Story = {
+  render: () => (
+    <CardPreview
+      preview={async () => ({
+        ...storyAgentTemplatePreview("dr-eggbot"),
+        avatarSeed: avatarDefaultSeed("dr-eggbot", "flat"),
+      })}
+    />
+  ),
+};
+
+export const FlatPresetColor: Story = {
+  render: () => (
+    <CardPreview
+      preview={async () => ({
+        ...storyAgentTemplatePreview("dr-eggbot"),
+        avatarSeed: avatarDefaultSeed("dr-eggbot", "flat"),
+        avatarColor: "#34479c",
+      })}
+    />
+  ),
+};
+
+export const PlushPresetColor: Story = {
+  render: () => (
+    <CardPreview preview={async () => ({ ...storyAgentTemplatePreview("dr-eggbot"), avatarColor: "#f27ba5" })} />
+  ),
 };
 
 export const UploadedPhoto: Story = {

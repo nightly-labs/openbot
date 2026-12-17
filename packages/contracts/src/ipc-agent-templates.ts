@@ -1,7 +1,7 @@
 import { createAgentTemplateShareUrl, isAgentTemplateId, isAgentTemplateShareOrigin } from "./agent-template-links";
 import { isAvatarMimeType, isValidAvatarImage } from "./avatar-images";
 import { INPUT_LIMITS } from "./input-limits";
-import { type AvatarHue, isAvatarHue, isAvatarSeed } from "./ipc-agent-identity";
+import { type AvatarColor, type AvatarHue, isAvatarColor, isAvatarHue, isAvatarSeed } from "./ipc-agent-identity";
 import type { AvatarImageInput, ClientAgentSummary } from "./ipc-agents";
 import type { MarketplaceAgentRoutine, MarketplaceAgentSkill } from "./ipc-marketplace-agents";
 import { isReleasedRoutineSchedule } from "./ipc-routines";
@@ -37,6 +37,7 @@ export interface AgentTemplatePublication {
 
 export interface AgentTemplatePreview extends AgentTemplateSnapshot {
   agentId: string;
+  avatarColor?: AvatarColor | null;
   avatarUrl: string | null;
   avatarImage: AvatarImageInput | null;
   updatedAt: string | null;
@@ -237,6 +238,7 @@ export function decodeHostAgentTemplatePreview(value: unknown): AgentTemplatePre
     !isString(value.description) ||
     !isAvatarSeed(value.avatarSeed) ||
     (value.avatarHue !== null && !isAvatarHue(value.avatarHue)) ||
+    (value.avatarColor !== undefined && value.avatarColor !== null && !isAvatarColor(value.avatarColor)) ||
     !Array.isArray(value.skills) ||
     !value.skills.every(isAgentTemplateSkill) ||
     !Array.isArray(value.routines) ||
@@ -256,6 +258,7 @@ export function decodeHostAgentTemplatePreview(value: unknown): AgentTemplatePre
       routines: value.routines,
     }),
     agentId: value.agentId,
+    avatarColor: value.avatarColor ?? null,
     avatarUrl: null,
     avatarImage: decodeHostAvatarImage(value.avatarImage),
     updatedAt: value.updatedAt,

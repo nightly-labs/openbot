@@ -20,6 +20,7 @@ import {
   isAgentTemplateDetail,
   isAgentTemplateRoutine,
   isAgentTemplateSkill,
+  isAvatarColor,
   isAvatarHue,
   isAvatarSeed,
   isGithubCommit,
@@ -384,6 +385,7 @@ export function decodeAgentTemplatePreview(value: unknown): AgentTemplatePreview
   if (
     !isAvatarSeed(item.avatarSeed) ||
     (item.avatarHue !== null && !isAvatarHue(item.avatarHue)) ||
+    (item.avatarColor !== undefined && item.avatarColor !== null && !isAvatarColor(item.avatarColor)) ||
     !Array.isArray(item.skills) ||
     !item.skills.every(isAgentTemplateSkill) ||
     !Array.isArray(item.routines) ||
@@ -402,6 +404,7 @@ export function decodeAgentTemplatePreview(value: unknown): AgentTemplatePreview
   return {
     ...snapshot,
     agentId: requiredString(item, "agentId"),
+    avatarColor: item.avatarColor ?? null,
     avatarUrl: nullableString(item, "avatarUrl"),
     avatarImage: decodePreviewAvatarImage(item.avatarImage),
     updatedAt: nullableString(item, "updatedAt"),

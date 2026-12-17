@@ -36,6 +36,9 @@ export const OPENBOT_SOCIAL_IMAGE_TAGS = {
 export interface PageSocialImage {
   path: string;
   alt: string;
+  type?: "image/jpeg" | "image/png";
+  width?: number;
+  height?: number;
 }
 
 export const OPENBOT_LEGAL_SOCIAL_IMAGE: PageSocialImage = {
@@ -48,9 +51,9 @@ export function pageSocialImageMeta(image: PageSocialImage, siteUrl: string) {
   return {
     openGraph: [
       { property: "og:image", content: url },
-      { property: "og:image:type", content: "image/jpeg" },
-      { property: "og:image:width", content: "1600" },
-      { property: "og:image:height", content: "900" },
+      { property: "og:image:type", content: image.type ?? "image/jpeg" },
+      { property: "og:image:width", content: String(image.width ?? 1600) },
+      { property: "og:image:height", content: String(image.height ?? 900) },
       { property: "og:image:alt", content: image.alt },
     ],
     twitter: [
