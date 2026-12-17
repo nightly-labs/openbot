@@ -153,6 +153,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   readonly #pending = new Map<RequestId, PendingRequest>();
   readonly #toolRequests = new Map<RequestId, { threadId: string; turnId: string; controller: AbortController }>();
   readonly #serverRequestIds = new Map<string, RequestId>();
+  readonly #elicitations = new Map<RequestId, AbortController>();
   readonly #interruptedTurns = new Set<string>();
   readonly #openTurns = new Set<string>();
   readonly #liveTurns = new Set<string>();
@@ -219,6 +220,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     this.#linuxSandboxFailure = null;
     this.#decoder = new JsonLineDecoder();
     this.#serverRequestIds.clear();
+    this.#elicitations.clear();
     const target = cliSpawnTarget(this.#executable, [
       "app-server",
       ...this.#configOverrides.flatMap((override) => ["-c", override]),
@@ -782,6 +784,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
 
   #takeServerRequestId(id: RequestId): RequestId | undefined {
     this.#toolRequests.delete(id);
+    this.#elicitations.delete(id);
     if (!isString(id)) return undefined;
     const host = this.#hostRequests.get(id);
     this.#hostRequests.delete(id);
@@ -789,6 +792,15 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     const codexId = this.#serverRequestIds.get(id);
     this.#serverRequestIds.delete(id);
     return codexId;
+  }
+
+  #releaseResolvedElicitation(params: unknown): void {
+    if (!isRecord(params) || (!isString(params.requestId) && !isNumber(params.requestId))) return;
+    for (const [id, controller] of this.#elicitations) {
+      if (!isString(id) || this.#serverRequestIds.get(id) !== params.requestId) continue;
+      this.#takeServerRequestId(id);
+      controller.abort();
+    }
   }
 
   #write(message: unknown): void {
@@ -828,6 +840,10 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
             this.#toolRequests.delete(id);
             controller.abort();
           }
+        } else if (message.method === "mcpServer/elicitation/request") {
+          const controller = new AbortController();
+          this.#elicitations.set(id, controller);
+          signal = controller.signal;
         }
         this.emit("request", {
           ...(signal ? { signal } : {}),
@@ -848,6 +864,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
         this.#observeTurnClock(message.method, message.params, turnKey);
         if (turnKey !== null && message.method === "turn/completed") this.#endStopWatch(turnKey);
         this.#observeSubagents(message.method, message.params);
+        if (message.method === "serverRequest/resolved") this.#releaseResolvedElicitation(message.params);
         if (
           message.method === "turn/completed" &&
           isRecord(message.params) &&
