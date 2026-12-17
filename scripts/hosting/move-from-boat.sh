@@ -306,8 +306,8 @@ lingers() {
 
 home_user_units() {
   local listed unit path
-  listed=$(user_systemctl list-units --type=service,timer,socket,path --state=active --no-legend --plain 2>/dev/null) ||
-    return 0
+  listed=$(user_systemctl list-units --type=service,timer,socket,path --state=active,activating,reloading \
+    --no-legend --plain) || return 1
   while read -r unit _; do
     [[ $unit =~ $UNIT_NAME ]] || continue
     path=$(user_systemctl show --property=FragmentPath --value -- "$unit" 2>/dev/null) || continue
@@ -348,7 +348,10 @@ stop_programs() {
   done
   service=$(user_manager)
   if systemctl is-active --quiet "$service"; then
-    if lingers; then USER_UNITS=$(home_user_units); fi
+    if lingers; then
+      USER_UNITS=$(home_user_units) ||
+        fail "The systemd units of $SERVICE_USER could not be listed. OpenBot stays stopped. Nothing was archived."
+    fi
     sed '/^$/d; s/^/user_unit=/' <<<"$USER_UNITS" >>"$STOPPED_PROGRAMS"
     echo "service=$service" >>"$STOPPED_PROGRAMS"
     echo "Stopping the systemd manager of $SERVICE_USER and its $(grep -c . <<<"$USER_UNITS" || true) units from the home." >&2
@@ -1178,6 +1181,7 @@ start() {
       start_user_units "$units"
     else
       USER_FAILED=$(grep -c . <<<"$units" || true)
+      [ "$USER_FAILED" -gt 0 ] || USER_FAILED=1
     fi
     echo "Started $USER_STARTED systemd units of $SERVICE_USER from the home. $USER_FAILED did not start."
   fi

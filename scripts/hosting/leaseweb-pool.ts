@@ -1563,7 +1563,12 @@ bash ${MACHINE_HOSTING}/move-from-boat.sh import ${MACHINE_ARCHIVE}`,
          WHERE server_id = ${server} AND operator_host = ${targetHost} AND move_started_at = ${claim}`,
       );
       try {
-        this.#remote(target, "systemctl disable --now openbot.service");
+        this.#remote(
+          target,
+          `systemctl disable --now openbot.service
+loginctl disable-linger user 2>/dev/null || true
+systemctl stop "user@$(id -u user).service" 2>/dev/null || true`,
+        );
       } catch (stopError) {
         logger.error(`OpenBot did not stop on ${target.host}. Stop it by hand.`, toLogValue(stopError));
       }
