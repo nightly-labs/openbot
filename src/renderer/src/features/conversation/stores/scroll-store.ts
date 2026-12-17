@@ -32,6 +32,7 @@ import {
   placeUpdatesAfterSteers,
   progressOrVisualUpdate,
   questionContextRows,
+  turnSteers,
   visualUpdate,
 } from "../narration-rows";
 import {
@@ -127,9 +128,10 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     return times;
   });
   const answerTexts = createTurnAnswers(() => deps.props.messages);
+  const steers = createMemo(() => turnSteers(deps.props.messages));
   const progressRows = (thinking: AgentMessage, shownItem: NarrationItemFilter): AgentMessage[] => {
     const channel = deps.props.channel;
-    if (!channel) return narrationRows(thinking, deps.props.agent?.provider, shownItem, answerTexts);
+    if (!channel) return narrationRows(thinking, deps.props.agent?.provider, shownItem, answerTexts, steers());
     const answeredAt = thinking.turnId ? channelAnswerTimes().get(thinking.turnId) : undefined;
     return turnNarration(thinking, shownItem).filter(
       (row) => !answeredAt || !row.createdAt || row.createdAt <= answeredAt,

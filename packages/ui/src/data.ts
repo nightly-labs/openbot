@@ -242,6 +242,7 @@ export interface AgentMessage {
   senderMember?: ConversationMessageSender | undefined;
   replyToMessageId?: string | null | undefined;
   steered?: true | undefined;
+  turnStartedAt?: string | undefined;
   attachments?: AttachmentSummary[] | undefined;
   voiceRecording?: AttachmentSummary | undefined;
   imageGeneration?: ImageGenerationInfo | undefined;

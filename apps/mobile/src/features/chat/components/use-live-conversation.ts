@@ -1,5 +1,5 @@
 import type { AgentProviderRef } from "@openbot/contracts/agent-providers";
-import { isProgressBubbleItemId } from "@openbot/contracts/conversation-narration";
+import { conversationSteerAnswerIds, isProgressBubbleItemId } from "@openbot/contracts/conversation-narration";
 import {
   type ChannelMessage,
   type ChannelTask,
@@ -570,6 +570,7 @@ function createController({
     }
     const answer = turnId ? latestTurnAnswer(conversation.messages, turnId) : undefined;
     const provider = input().provider;
+    const steerAnswers = conversationSteerAnswerIds(conversation.messages, provider);
     if (turnId && readUpdates?.turnId !== turnId) readUpdates = { turnId, ids: new Set() };
     for (const update of conversation.messages)
       if (
@@ -582,7 +583,7 @@ function createController({
         update.text.trim() &&
         !readTexts.has(update.id) &&
         !readUpdates.ids.has(update.id) &&
-        isProgressBubbleItemId(update.id, provider)
+        (isProgressBubbleItemId(update.id, provider) || steerAnswers.has(update.id))
       ) {
         readUpdates.ids.add(update.id);
         readAnswer(update, false, true);
