@@ -1,4 +1,9 @@
-import type { RoutineCalendar, RoutineCalendarInput, RoutineCalendarWorkflow } from "@openbot/contracts/ipc";
+import {
+  LOCAL_SERVER_ID,
+  type RoutineCalendar,
+  type RoutineCalendarInput,
+  type RoutineCalendarWorkflow,
+} from "@openbot/contracts/ipc";
 import {
   addCalendarDays,
   addCalendarMonths,
@@ -21,6 +26,24 @@ export interface LoadedSchedule {
 
 const loadedSchedules = new Map<string, LoadedSchedule[]>();
 const prefetching = new Set<string>();
+let cacheAccount: string | null = null;
+let forgets = 0;
+
+export function keepLoadedSchedules(accountId: string | null, keepServerIds: readonly string[] = []): void {
+  forgets += 1;
+  if (accountId === null || accountId !== cacheAccount) {
+    loadedSchedules.clear();
+    cacheAccount = accountId;
+    return;
+  }
+  const kept = new Set([LOCAL_SERVER_ID, ...keepServerIds]);
+  for (const serverId of loadedSchedules.keys()) if (!kept.has(serverId)) loadedSchedules.delete(serverId);
+}
+
+export function forgetLoadedSchedules(serverId: string): void {
+  forgets += 1;
+  loadedSchedules.delete(serverId);
+}
 
 export function rangeAround(first: number, last: number, smallestSpan = 0): RoutineCalendarInput {
   const pad = Math.max(0, (smallestSpan - (last - first)) / 2);
@@ -73,10 +96,12 @@ export function rememberSchedule(serverId: string, loaded: LoadedSchedule): void
 export function prefetchSchedule(source: Pick<ScheduleSource, "calendar" | "workflows">, serverId: string): void {
   if (prefetching.has(serverId) || loadedSchedule(serverId, firstVisibleRange())) return;
   prefetching.add(serverId);
+  const forgetsAtStart = forgets;
   const range = firstScheduleRange();
   void Promise.all([source.calendar({ ...range }, serverId), source.workflows({ ...range }, serverId)])
     .then(([calendar, workflows]) => {
-      if (!loadedSchedule(serverId, firstVisibleRange())) rememberSchedule(serverId, { range, calendar, workflows });
+      if (forgets === forgetsAtStart && !loadedSchedule(serverId, firstVisibleRange()))
+        rememberSchedule(serverId, { range, calendar, workflows });
     })
     .catch(() => undefined)
     .finally(() => prefetching.delete(serverId));
