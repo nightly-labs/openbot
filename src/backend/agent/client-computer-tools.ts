@@ -45,8 +45,12 @@ export interface ClientComputer {
   ): Effect.Effect<ClientComputerResult, ClientComputerFailed>;
 }
 
-const NOT_SHARED =
-  "The person who sent this message does not share a computer with this server now. Tell the person to open OpenBot on their computer and turn on Server Settings > General > Share this computer with agents. Do not try another way to reach their computer.";
+const SHARING_STEPS =
+  "in the OpenBot desktop app on the computer to share, open the server that runs you, then Server settings > General > Your computer, and turn on Share this computer with agents. The desktop app and this server must be version 0.90.0 or later. The web app and the phone app do not have this switch.";
+
+const NOT_SHARED = `The person who sent this message does not share a computer with this server now. Tell the person: ${SHARING_STEPS} Do not try another way to reach their computer.`;
+
+const NO_SHARING_MEMBER = `No shared computer applies to this message: it did not come from one person who uses this server from another computer or a phone. When the person typed it in OpenBot on the computer that runs you, you already run on their computer: use your own shell, files and browser. Otherwise tell the person: ${SHARING_STEPS} Then they send the request to you again. Do not try another way to reach their computer.`;
 
 const FAILURES: Record<ClientComputerFailureCode, string> = {
   denied: "The person denied this action on their computer. Do not try it again in another way; tell the person.",
@@ -229,7 +233,8 @@ export const runUserComputerTool = Effect.fn("runUserComputerTool")(function* (
 ) {
   const memberId = computerRequester(requesters);
   const computers = computer && memberId ? computer.computers(memberId) : [];
-  if (!computer || !memberId || computers.length === 0) return failure(NOT_SHARED);
+  if (!memberId) return failure(NO_SHARING_MEMBER);
+  if (!computer || computers.length === 0) return failure(NOT_SHARED);
   if (isRecord(args) && args.action === "list_machines")
     return { success: true, contentItems: [{ type: "inputText", text: machinesText(computers) }] };
   const command = userComputerCommand(args);
