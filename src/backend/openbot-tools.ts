@@ -45,6 +45,7 @@ import { dashboardToolSchema } from "./agent/dashboard-tools";
 import { DATA_TOOL_DEFINITIONS } from "./agent/data-tools";
 import { deleteAgentToolSchema } from "./agent/delete-agent-tool";
 import { EMAIL_TOOL_DEFINITIONS } from "./agent/email-tool";
+import { downloadGmailAttachmentToolSchema, GMAIL_ATTACHMENT_LIMIT } from "./agent/gmail-attachment-tool";
 import { HISTORY_TOOL_DEFINITIONS } from "./agent/history-tools";
 import { readImageToolShape } from "./agent/image-reader";
 import {
@@ -858,6 +859,15 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
       "A draft changed after the card is not sent. Needs Gmail signed in; not in external chats.",
     ].join(" "),
     shape: sendGmailDraftToolSchema.shape,
+  },
+  {
+    name: "download_gmail_attachment",
+    description: [
+      "Save an attachment of a Gmail message, such as a PDF, in your workspace with the Gmail sign-in of this server. Use it after get_message or get_thread, not the browser.",
+      `Pass messageId and the attachment's id and partId. At most ${GMAIL_ATTACHMENT_LIMIT / (1024 * 1024)} MB.`,
+      'Result: {"status":"saved","path","filename","mimeType","bytes"}.',
+    ].join(" "),
+    shape: downloadGmailAttachmentToolSchema.shape,
   },
   {
     name: "request_location",

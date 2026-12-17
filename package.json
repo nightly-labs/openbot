@@ -391,6 +391,7 @@
     "test:agent-api-keys": "bun scripts/agent-api-keys-e2e.ts && bun run test:vault-website-list",
     "test:vault-website-list": "bun scripts/vault-website-list-e2e.ts",
     "test:gmail-send-draft": "bun scripts/gmail-send-draft-e2e.ts",
+    "test:gmail-attachment-download": "bun scripts/gmail-attachment-download-e2e.ts",
     "test:email-agent-tools": "bun scripts/email-agent-tools-e2e.ts",
     "test:antigravity-start": "bun scripts/antigravity-start-e2e.ts",
     "test:pi-sign-in-watch": "bun scripts/pi-sign-in-watch-e2e.ts",

@@ -468,6 +468,19 @@ Google page; it can still save its own sign-in app. To add a
 Google server, add its URL and scopes to `GOOGLE_MCP_SCOPES` and its scopes to the OAuth consent
 screen of the OpenBot Google Cloud project. `bun run test:mcp-google-broker` checks the sign-in.
 
+Google's Gmail MCP server shows the `id`, `partId`, `filename` and `mimeType` of each attachment, but
+no tool returns its content. `openbot.download_gmail_attachment`
+([`gmail-attachment-tool.ts`](../../src/backend/agent/gmail-attachment-tool.ts)) reads it from the
+Gmail REST API (`gmail.googleapis.com`) with the token of the Gmail sign-in, as
+`openbot.send_gmail_draft` does. The `gmail.readonly` scope covers it, so the user does not sign in
+again. The tool uses only the Gmail servers that the agent has. It reads the message with
+`format=full` from each of those accounts until one has it, and finds the part by the attachment id
+or by `partId`: Gmail can give a new attachment id at each read. It downloads the part with the id of
+its own read. A part over `GMAIL_ATTACHMENT_LIMIT` (25 MB) is refused before the download. The file
+goes to `gmail-attachments/` in the agent's workspace, with a new name when the name is in use.
+These REST calls do not count in the Google apps meter, as the draft send does not.
+`bun run test:gmail-attachment-download` checks the tool with a Gmail stand-in.
+
 All accounts that use the OpenBot app share the daily quota of that project, and Google bills each
 call of the Scaled Tier. So [`google-mcp-usage.ts`](../../src/backend/google-mcp-usage.ts) gives each
 account with the OpenBot app a number of units a day for each Google server, counted on the host and

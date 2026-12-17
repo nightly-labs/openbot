@@ -266,6 +266,7 @@ import {
 import { handleExternalMemoryTool } from "./external-memory";
 import { deliveryObservations } from "./feedback-observations";
 import type { FeedbackWithdrawal } from "./feedback-withdrawal";
+import { handleDownloadGmailAttachmentTool } from "./gmail-attachment-tool";
 import { HistoryTools, historyCursorThread, isHistoryBrowse, MAIN_CHAT_TASK_ID } from "./history-tools";
 import type { HostedSiteCoordinator } from "./hosted-site-coordinator";
 import { isHostedSiteMutationTool } from "./hosted-site-events";
@@ -1286,6 +1287,16 @@ export class OpenBotToolRouter {
               if (result && !toolRequest.signal?.aborted && client.running) client.respond(toolRequest.id, result);
               return;
             }
+            if (toolRequest.params.tool === "download_gmail_attachment") {
+              const signal = toolRequest.signal;
+              if (signal?.aborted) return;
+              const result = yield* this.#downloadGmailAttachment(toolRequest.params).pipe(
+                Effect.raceFirst(requestAborted(signal)),
+              );
+              if (!signal?.aborted && client.running)
+                client.respond(toolRequest.id, this.#observeTool(toolRequest.params, result));
+              return;
+            }
             if (toolRequest.params.tool === "read_health" || toolRequest.params.tool === "write_health") {
               const result = this.#healthTool(client, toolRequest, toolRequest.params);
               if (result && !toolRequest.signal?.aborted && client.running) client.respond(toolRequest.id, result);
@@ -1686,6 +1697,18 @@ export class OpenBotToolRouter {
     });
     return null;
   });
+
+  #downloadGmailAttachment(params: DynamicToolCallParams) {
+    const agentId = this.#conversation.agentForThread(params.threadId);
+    if (!agentId) throw new Error("The calling OpenBot agent is unknown.");
+    const readAccounts = this.#gmailAccounts;
+    return handleDownloadGmailAttachmentTool(params, {
+      accounts: readAccounts ? readAccounts() : Effect.succeed([]),
+      agentServerNames: () => new Set(this.#mcpServers?.forAgent(agentId).map((config) => config.name)),
+      workspacePath: () => this.#conversation.requireKnownAgent(agentId).workspacePath,
+      api: this.#gmailApi,
+    });
+  }
 
   readonly #saveApiKey = Effect.fn("OpenBotToolRouter.saveApiKey")(function* (
     this: OpenBotToolRouter,

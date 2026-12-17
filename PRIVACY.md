@@ -1798,7 +1798,10 @@ Network traffic can also occur when:
   Signal. When an agent asks to send a Gmail draft, the computer reads the draft from the Gmail API
   (`gmail.googleapis.com`) with the token of that Gmail sign-in and shows its sender, recipients,
   subject and body in the conversation. Only when the server owner or an admin presses Send does the
-  computer ask the Gmail API to send it. The token does not go to the agent or its provider;
+  computer ask the Gmail API to send it. When an agent asks to download an attachment of a Gmail
+  message, the computer reads that message and the attachment from the Gmail API with the token of a
+  Gmail sign-in that the agent can use, and saves the file in the agent's workspace. The token does
+  not go to the agent or its provider;
 - an owner or admin pastes a GitHub link into the Marketplace Skills search. The computer that runs
   OpenBot, or the joined server, reads that public repository from `api.github.com` and
   `raw.githubusercontent.com` without a GitHub account, with `User-Agent: OpenBot`. It reads the

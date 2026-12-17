@@ -6,7 +6,7 @@ import { readLimitedBody } from "./limited-body";
 
 export const GMAIL_MCP_URL = "https://gmailmcp.googleapis.com/mcp/v1";
 
-const GMAIL_API_URL = "https://gmail.googleapis.com/gmail/v1/users/me";
+export const GMAIL_API_URL = "https://gmail.googleapis.com/gmail/v1/users/me";
 const GMAIL_BODY_LIMIT = 4 * 1024 * 1024;
 const GMAIL_REQUEST_TIMEOUT_MS = 20_000;
 const PREVIEW_BODY_LIMIT = 6_000;

@@ -1169,7 +1169,7 @@ function saveFiles(
           skipped.push(file.name);
           continue;
         }
-        const path = yield* writeWorkspaceFile(workspacePath, loaded.success);
+        const path = yield* writeWorkspaceFile(workspacePath, EMAIL_FILES_FOLDER, loaded.success);
         if (path === null) {
           skipped.push(file.name);
           continue;
@@ -1182,9 +1182,13 @@ function saveFiles(
   });
 }
 
-function writeWorkspaceFile(workspacePath: () => string, file: AgentEmailFile) {
+export function writeWorkspaceFile(
+  workspacePath: () => string,
+  folderName: string,
+  file: Pick<AgentEmailFile, "name" | "bytes">,
+) {
   return Effect.tryPromise(async () => {
-    const folder = join(workspacePath(), EMAIL_FILES_FOLDER);
+    const folder = join(workspacePath(), folderName);
     await mkdir(folder, { recursive: true, mode: 0o700 });
     const name = safeFileName(file.name);
     const extension = extname(name);
