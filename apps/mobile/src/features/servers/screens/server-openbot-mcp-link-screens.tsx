@@ -2,9 +2,14 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Spinner, Typography } from "heroui-native";
 import { useState } from "react";
 import { useCSSVariable } from "uniwind";
-import { HeaderTextAction, type LinkPhase, ServerLinkHero } from "@/features/servers/components/openbot-mcp-parts";
+import {
+  HeaderTextAction,
+  type LinkPhase,
+  McpAccessUnavailable,
+  ServerLinkHero,
+  useMcpAccessGate,
+} from "@/features/servers/components/openbot-mcp-parts";
 import { ServerAvatar } from "@/features/servers/components/server-avatar";
-import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import { type LinkSideResult, useServerLinks } from "@/features/servers/model/use-openbot-mcp";
 import {
   SettingsContent,
@@ -12,24 +17,18 @@ import {
   SettingsRow,
   SettingsSection,
 } from "@/features/settings/components/settings-content";
-import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileServer } from "@/features/workspace/model/workspace-types";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { CircleCheck, CircleX, Clock } from "@/shared/ui/icons";
 
-function useLinkAvailable(serverId: string) {
-  return useMobileWorkspaceSelector((workspace) => workspace.canManageOpenBotMcp(serverId));
-}
-
 export function ServerOpenBotMcpLinkScreen() {
   const { t } = useText();
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
-  const available = useLinkAvailable(serverId);
+  const available = useMcpAccessGate(serverId);
   const links = useServerLinks(serverId);
-  if (!available)
-    return <ServerUnavailablePage serverId={serverId} permits={(checks) => checks.canManageOpenBotMcp(serverId)} />;
+  if (!available) return <McpAccessUnavailable serverId={serverId} />;
   const candidates = links.peers.filter(
     (peer) => ["off", "partial"].includes(links.stateOf(peer)) && links.linkable(peer),
   );
@@ -70,14 +69,13 @@ function phaseOf(result: { self: LinkSideResult; peer: LinkSideResult }): LinkPh
 export function ServerOpenBotMcpLinkConfirmScreen() {
   const { t } = useText();
   const { serverId, peerId } = useLocalSearchParams<{ serverId: string; peerId: string }>();
-  const available = useLinkAvailable(serverId);
+  const available = useMcpAccessGate(serverId);
   const links = useServerLinks(serverId);
   const [phase, setPhase] = useState<LinkPhase>("idle");
   const [sides, setSides] = useState<{ self: LinkSideResult; peer: LinkSideResult } | null>(null);
   const self = links.self;
   const peer = links.peers.find((server) => server.id === peerId);
-  if (!available)
-    return <ServerUnavailablePage serverId={serverId} permits={(checks) => checks.canManageOpenBotMcp(serverId)} />;
+  if (!available) return <McpAccessUnavailable serverId={serverId} />;
   if (!self || !peer) return <SettingsContent />;
 
   async function link() {

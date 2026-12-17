@@ -10,9 +10,10 @@ import {
   ActionRow,
   copyValue,
   HeaderTextAction,
+  McpAccessUnavailable,
   useGrantSummary,
+  useMcpAccessGate,
 } from "@/features/servers/components/openbot-mcp-parts";
-import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import {
   COMMON_MCP_ACTIONS,
   draftNamed,
@@ -43,14 +44,6 @@ import { useText } from "@/shared/lib/text";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
 import { Check, ChevronDown, ChevronUp, CircleCheck, Copy, FileCode, KeyRound } from "@/shared/ui/icons";
 
-function useFlowGate(serverId: string) {
-  return useMobileWorkspaceSelector((workspace) => workspace.canManageOpenBotMcp(serverId));
-}
-
-function Unavailable({ serverId }: { serverId: string }) {
-  return <ServerUnavailablePage serverId={serverId} permits={(checks) => checks.canManageOpenBotMcp(serverId)} />;
-}
-
 function backToMcpAccess(serverId: string) {
   router.dismissTo({ pathname: "/server-settings/openbot-mcp", params: { serverId } });
 }
@@ -58,12 +51,12 @@ function backToMcpAccess(serverId: string) {
 export function ServerOpenBotMcpNewScreen() {
   const { t } = useText();
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
-  const available = useFlowGate(serverId);
+  const available = useMcpAccessGate(serverId);
   const { state } = useOpenBotMcp(serverId);
   const draft = useConnectionFlow((flow) => (flow.draft?.serverId === serverId ? flow.draft : null));
   const update = useConnectionFlow((flow) => flow.update);
   useDiscardGuard(Boolean(draft?.name));
-  if (!available) return <Unavailable serverId={serverId} />;
+  if (!available) return <McpAccessUnavailable serverId={serverId} />;
   if (!draft || !state) return <SettingsContent />;
   const taken = nameTaken(draft, state);
   const malformed = draft.name.length > 0 && !MCP_CONNECTION_NAME.test(draft.name);
@@ -117,7 +110,7 @@ export function ServerOpenBotMcpAgentsScreen() {
   const { t } = useText();
   const accent = String(useCSSVariable("--openbot-accent"));
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
-  const available = useFlowGate(serverId);
+  const available = useMcpAccessGate(serverId);
   const { state } = useOpenBotMcp(serverId);
   const draft = useConnectionFlow((flow) => (flow.draft?.serverId === serverId ? flow.draft : null));
   const update = useConnectionFlow((flow) => flow.update);
@@ -130,7 +123,7 @@ export function ServerOpenBotMcpAgentsScreen() {
     );
     return (state?.agents ?? []).map((agent) => ({ ...agent, profile: profiles.get(agent.id) }));
   }, [serverId, state?.agents, workspaceAgents]);
-  if (!available) return <Unavailable serverId={serverId} />;
+  if (!available) return <McpAccessUnavailable serverId={serverId} />;
   if (!draft || !state) return <SettingsContent />;
   const chosen = new Set(draft.agentIds);
   const query = search.trim().toLocaleLowerCase();
@@ -228,14 +221,14 @@ export function ServerOpenBotMcpPermissionsScreen() {
   const { theme } = useUniwind();
   const dark = theme === "dark";
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
-  const available = useFlowGate(serverId);
+  const available = useMcpAccessGate(serverId);
   const { state, manage } = useOpenBotMcp(serverId);
   const draft = useConnectionFlow((flow) => (flow.draft?.serverId === serverId ? flow.draft : null));
   const update = useConnectionFlow((flow) => flow.update);
   const finish = useConnectionFlow((flow) => flow.finish);
   const summary = useGrantSummary(state);
   const action = useLockedAction();
-  if (!available) return <Unavailable serverId={serverId} />;
+  if (!available) return <McpAccessUnavailable serverId={serverId} />;
   if (!draft || !state) return <SettingsContent />;
   const shown = state.actions.filter(
     (item) => draft.more || COMMON_MCP_ACTIONS.has(item) || draft.actions.includes(item),

@@ -1,9 +1,13 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { View } from "react-native";
-import { ActionRow, useGrantSummary } from "@/features/servers/components/openbot-mcp-parts";
+import {
+  ActionRow,
+  McpAccessUnavailable,
+  useGrantSummary,
+  useMcpAccessGate,
+} from "@/features/servers/components/openbot-mcp-parts";
 import { ServerAvatar } from "@/features/servers/components/server-avatar";
-import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import { useConnectionFlow } from "@/features/servers/model/openbot-mcp-connection";
 import { useLockedAction } from "@/features/servers/model/use-locked-action";
 import { type ServerLinkState, useServerLinks } from "@/features/servers/model/use-openbot-mcp";
@@ -14,7 +18,6 @@ import {
   SettingsSection,
 } from "@/features/settings/components/settings-content";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
-import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileServer } from "@/features/workspace/model/workspace-types";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
@@ -33,9 +36,8 @@ function openMcpAccessPage(pathname: McpAccessPath, serverId: string, params: Re
 
 export function ServerOpenBotMcpScreen() {
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
-  const available = useMobileWorkspaceSelector((workspace) => workspace.canManageOpenBotMcp(serverId));
-  if (!available)
-    return <ServerUnavailablePage serverId={serverId} permits={(checks) => checks.canManageOpenBotMcp(serverId)} />;
+  const available = useMcpAccessGate(serverId);
+  if (!available) return <McpAccessUnavailable serverId={serverId} />;
   return <McpAccess key={serverId} serverId={serverId} />;
 }
 

@@ -8,10 +8,11 @@ import {
   ActionRow,
   copyValue,
   HeaderTextAction,
+  McpAccessUnavailable,
   useGrantSummary,
+  useMcpAccessGate,
 } from "@/features/servers/components/openbot-mcp-parts";
 import { PasteButton } from "@/features/servers/components/paste-button";
-import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import { canInviteServer } from "@/features/servers/model/openbot-mcp-connection";
 import { useLockedAction } from "@/features/servers/model/use-locked-action";
 import { useOpenBotMcp } from "@/features/servers/model/use-openbot-mcp";
@@ -28,14 +29,6 @@ import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 import { CircleCheck, Copy, FileCode, Trash2, UserPlus } from "@/shared/ui/icons";
 
-function useAvailable(serverId: string) {
-  return useMobileWorkspaceSelector((workspace) => workspace.canManageOpenBotMcp(serverId));
-}
-
-function Unavailable({ serverId }: { serverId: string }) {
-  return <ServerUnavailablePage serverId={serverId} permits={(checks) => checks.canManageOpenBotMcp(serverId)} />;
-}
-
 function useActivityDate() {
   const { format } = useText();
   return (value: string) => format.date(new Date(value), { dateStyle: "medium", timeStyle: "short" });
@@ -44,13 +37,13 @@ function useActivityDate() {
 export function ServerOpenBotMcpConnectionScreen() {
   const { t, errorMessage } = useText();
   const { serverId, name } = useLocalSearchParams<{ serverId: string; name: string }>();
-  const available = useAvailable(serverId);
+  const available = useMcpAccessGate(serverId);
   const { state, manage } = useOpenBotMcp(serverId);
   const summary = useGrantSummary(state);
   const date = useActivityDate();
   const action = useLockedAction();
   const [invite, setInvite] = useState<string | null>(null);
-  if (!available) return <Unavailable serverId={serverId} />;
+  if (!available) return <McpAccessUnavailable serverId={serverId} />;
   const grant = state?.grants.find((item) => item.name === name);
   if (!state || !grant) return <SettingsContent />;
   const failure = (caught: unknown) => errorMessage(caught, t("error.mcp.managementFailed"));
@@ -169,7 +162,7 @@ export function ServerOpenBotMcpConnectScreen() {
   const { t, errorMessage } = useText();
   const success = String(useCSSVariable("--openbot-success"));
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
-  const available = useAvailable(serverId);
+  const available = useMcpAccessGate(serverId);
   const serverName = useMobileWorkspaceSelector(
     (workspace) => workspace.servers.find((server) => server.id === serverId)?.name ?? "",
   );
@@ -177,7 +170,7 @@ export function ServerOpenBotMcpConnectScreen() {
   const action = useLockedAction();
   const [invite, setInvite] = useState("");
   const [connected, setConnected] = useState(false);
-  if (!available) return <Unavailable serverId={serverId} />;
+  if (!available) return <McpAccessUnavailable serverId={serverId} />;
 
   function connect() {
     const value = invite.trim();
@@ -242,10 +235,10 @@ export function ServerOpenBotMcpConnectScreen() {
 export function ServerOpenBotMcpActivityScreen() {
   const { t } = useText();
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
-  const available = useAvailable(serverId);
+  const available = useMcpAccessGate(serverId);
   const { state } = useOpenBotMcp(serverId);
   const date = useActivityDate();
-  if (!available) return <Unavailable serverId={serverId} />;
+  if (!available) return <McpAccessUnavailable serverId={serverId} />;
   return (
     <SettingsContent>
       {state && state.activity.length === 0 ? (

@@ -18,9 +18,11 @@ import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg"
 import { useCSSVariable } from "uniwind";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { ServerAvatar } from "@/features/servers/components/server-avatar";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import { MCP_ACTION_KEYS, MCP_SHORT_ACTION_KEYS, type McpGrant } from "@/features/servers/model/openbot-mcp-connection";
 import { SettingsRow } from "@/features/settings/components/settings-content";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
+import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileServer } from "@/features/workspace/model/workspace-types";
 import { AndroidHeaderButton } from "@/shared/components/android-header-button";
 import { haptics } from "@/shared/lib/haptics";
@@ -30,6 +32,14 @@ import { currentText, useText } from "@/shared/lib/text";
 import type { OpenBotIcon } from "@/shared/ui/icons";
 
 const SUMMARY_AGENT_NAMES = 3;
+
+export function useMcpAccessGate(serverId: string) {
+  return useMobileWorkspaceSelector((workspace) => workspace.canManageOpenBotMcp(serverId));
+}
+
+export function McpAccessUnavailable({ serverId }: { serverId: string }) {
+  return <ServerUnavailablePage serverId={serverId} permits={(checks) => checks.canManageOpenBotMcp(serverId)} />;
+}
 
 export function ActionRow({
   icon,
