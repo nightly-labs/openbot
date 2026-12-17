@@ -3,6 +3,7 @@ import { type AgentColorsEvent, agentColorsEvent } from "./agent-colors-v1";
 import { type AgentHiddenEvent, agentHiddenEvent } from "./agent-hidden-v1";
 import { type AgentNotificationLevelsEvent, agentNotificationLevelsEvent } from "./agent-notification-levels-v1";
 import { type AgentSessionSettingsEvent, agentSessionSettingsEvent } from "./agent-session-settings-v1";
+import { withAgentTaskEventSubagents } from "./agent-task-subagents-v1";
 import { withAgentTaskEventUiBlocks } from "./agent-task-ui-blocks-v1";
 import { type AgentTasksEvent, agentTasksEvent } from "./agent-tasks-v1";
 import { type AgentThreadReadsEvent, agentThreadReadsEvent } from "./agent-thread-reads-events-v1";
@@ -125,6 +126,7 @@ export type OptionalTeamEvent =
 
 export interface OptionalTeamEventOptions {
   agentTaskUiBlocks?: boolean;
+  agentTaskSubagents?: boolean;
   promptMultiSelect?: boolean;
   deltaItemType?: boolean;
 }
@@ -187,8 +189,12 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     emailSyncEvent(value) ??
     emailTemplatesEvent(value);
   const withBlocks = event && options?.agentTaskUiBlocks ? withAgentTaskEventUiBlocks(event, value) : event;
+  const withSubagents =
+    withBlocks && options?.agentTaskSubagents ? withAgentTaskEventSubagents(withBlocks, value) : withBlocks;
   const withMultiSelect =
-    withBlocks && options?.promptMultiSelect ? withAgentTaskEventPromptMultiSelect(withBlocks, value) : withBlocks;
+    withSubagents && options?.promptMultiSelect
+      ? withAgentTaskEventPromptMultiSelect(withSubagents, value)
+      : withSubagents;
   return withMultiSelect && options?.deltaItemType
     ? withAgentTaskDeltaItemType(withMultiSelect, value)
     : withMultiSelect;
