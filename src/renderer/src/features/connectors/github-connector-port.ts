@@ -3,7 +3,15 @@ import { sourceText } from "@openbot/i18n/source";
 
 export type GitHubConnectorPort = Pick<
   OpenBotDesktopApi["githubConnector"],
-  "status" | "connect" | "cancel" | "disconnect" | "repositories" | "openVerification" | "openInstall" | "onChanged"
+  | "status"
+  | "connect"
+  | "cancel"
+  | "disconnect"
+  | "disconnectAccount"
+  | "repositories"
+  | "openVerification"
+  | "openInstall"
+  | "onChanged"
 >;
 
 export function githubConnectorPort(): GitHubConnectorPort {
@@ -48,22 +56,25 @@ export function polledGitHubConnectorPort(actions: Omit<GitHubConnectorPort, "on
     else stop();
     return status;
   };
-  const tracked = (action: () => Promise<GitHubConnectorStatus>) => async () => {
-    generation += 1;
-    stop();
-    try {
-      return seen(await action());
-    } catch (error) {
-      schedule();
-      throw error;
-    }
-  };
+  const tracked =
+    <Input extends unknown[]>(action: (...input: Input) => Promise<GitHubConnectorStatus>) =>
+    async (...input: Input) => {
+      generation += 1;
+      stop();
+      try {
+        return seen(await action(...input));
+      } catch (error) {
+        schedule();
+        throw error;
+      }
+    };
   return {
     ...actions,
     status: tracked(actions.status),
     connect: tracked(actions.connect),
     cancel: tracked(actions.cancel),
     disconnect: tracked(actions.disconnect),
+    disconnectAccount: tracked(actions.disconnectAccount),
     onChanged: (listener) => {
       listeners.add(listener);
       return () => {
@@ -80,17 +91,20 @@ export function unavailableGitHubConnectorPort(): GitHubConnectorPort {
 
 export function hostGitHubConnectorPort(serverId: () => string | undefined): GitHubConnectorPort {
   const call =
-    <T>(method: (api: OpenBotDesktopApi["githubConnector"], serverId: string) => Promise<T>) =>
-    () => {
+    <T, Input extends unknown[] = []>(
+      method: (api: OpenBotDesktopApi["githubConnector"], serverId: string, ...input: Input) => Promise<T>,
+    ) =>
+    (...input: Input) => {
       const id = serverId();
       if (!id) return Promise.reject(new Error(sourceText("error.team.connectorsUnsupported")));
-      return method(window.openbot.githubConnector, id);
+      return method(window.openbot.githubConnector, id, ...input);
     };
   return polledGitHubConnectorPort({
     status: call((api, id) => api.hostStatus(id)),
     connect: call((api, id) => api.hostConnect(id)),
     cancel: call((api, id) => api.hostCancel(id)),
     disconnect: call((api, id) => api.hostDisconnect(id)),
+    disconnectAccount: call((api, id, login: string) => api.hostDisconnectAccount(login, id)),
     repositories: call((api, id) => api.hostRepositories(id)),
     openVerification: call((api, id) => api.hostOpenVerification(id)),
     openInstall: call((api, id) => api.hostOpenInstall(id)),

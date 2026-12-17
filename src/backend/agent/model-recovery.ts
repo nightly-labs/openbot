@@ -1,6 +1,7 @@
 import type { AccountUsage } from "@openbot/contracts/ipc";
 import { Effect, Exit, Scope } from "effect";
 import type { AgentProvider } from "../agent-client";
+import type { ModelAccountUsage } from "./account-usage";
 
 const UNTIMED_HOLD_MS = 10 * 60_000;
 
@@ -27,7 +28,7 @@ export interface RecoveryKey {
 export type ReturnCheck = "wait" | "confirmed" | "trial";
 
 export interface ModelRecoveryHooks {
-  readUsage(limit: RecoveryKey): Effect.Effect<AccountUsage | null, unknown>;
+  readUsage(limit: RecoveryKey): Effect.Effect<ModelAccountUsage | null, unknown>;
   readsUsage(provider: AgentProvider): boolean;
   available(limit: RecoveryKey): Effect.Effect<void>;
 }
@@ -179,6 +180,10 @@ export class ModelRecovery {
       return;
     }
     const resetsAt = spentWindowReset(usage);
+    if (resetsAt === null && usage.modelWindowUnknown) {
+      this.#unknown(key, state);
+      return;
+    }
     if (resetsAt === null) {
       this.proven(key);
       yield* this.#hooks.available(state.limit);

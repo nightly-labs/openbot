@@ -22,6 +22,7 @@ export const messages = {
   "error.auth.invalidAccountDeletion": "帳號服務返回了無效的帳號刪除狀態。",
   "error.auth.codeNotSent": "OpenBot 沒能發出登入驗證碼。",
   "error.auth.emailUndeliverable": "發往此地址的郵件被退回。請檢查地址或使用其他電子郵件。",
+  "error.auth.hostedServerSessionProtected": "無法斷開此伺服器的會話。要刪除伺服器，請開啟帳單與付款。",
   "error.auth.deliveryTimeout": "OpenBot 未能及時確認是否送達。驗證碼可能仍會到達；請先檢查是否收到，再重新發送。",
   "error.auth.deliveryInterrupted": "在 OpenBot 確認送達之前，連線已中斷。請檢查是否收到，以免再發送一個驗證碼。",
   "error.auth.deliveryUnknown": "OpenBot 無法確認登入驗證碼是否已傳送。請先檢查是否收到，再重新發送。",

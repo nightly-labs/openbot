@@ -78,6 +78,19 @@ export const messages = {
   "connector.github.disconnectEffectKeptHost": "Czaty, pliki i pamięć agentów zostają na serwerze {host}.",
   "connector.github.keepConnected": "Nie odłączaj",
   "connector.github.close": "Zamknij",
+  "connector.github.accountsTitle": "Konta",
+  "connector.github.accountsDescription":
+    "Agenci używają konta, które ma dostęp do danego repozytorium. Pierwsze konto jest domyślne.",
+  "connector.github.addAccount": "Dodaj konto",
+  "connector.github.addAccountHint":
+    "GitHub otworzył się w przeglądarce. Zaloguj się tam na konto, które chcesz dodać, a potem wpisz kod.",
+  "connector.github.removeAccount": "Usuń",
+  "connector.github.removeAccountLabel": "Usuń @{login}",
+  "connector.github.removeAccountConfirmTitle": "Usunąć @{login}?",
+  "connector.github.removeAccountConfirmDescription":
+    "Agenci tracą repozytoria, do których dostęp ma tylko @{login}. Pozostałe konta GitHub zostają połączone.",
+  "connector.github.disconnectAllDescription": "Odłączenie usuwa wszystkie konta GitHub z tego komputera.",
+  "connector.github.disconnectAllDescriptionHost": "Odłączenie usuwa wszystkie konta GitHub z {host}.",
   "connector.dangerZone": "Strefa zagrożenia",
   "connector.statusUnknown": "Nieznany",
   "connector.readFailed": "Nie udało się odczytać stanu tego połączenia.",

@@ -320,7 +320,7 @@ export function isGeminiLicenseRefusal(provider: string | undefined, message: st
 }
 
 const IMAGE_COUNT_LIMIT =
-  /\b(?:at most|no more than|maximum of) \d+ image(?:s|\(s\))?(?![\w-])|\bmaximum number of images\b/iu;
+  /\b(?:at most|no more than|maximum of) \d+ image(?:s|\(s\))?(?![\w-])|\bmaximum number of images\b|\bnum(?:ber)? of images? is (?:larger|greater|more) than the limit:? \d+\b/iu;
 
 const IMAGE_QUOTA_PERIOD =
   /\b(?:per|a|each|every) (?:second|minute|hour|day|week|month)\b|\b(?:hourly|daily|weekly|monthly|quota)\b/iu;

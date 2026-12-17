@@ -51,6 +51,7 @@ async function thread(page: Page) {
 
 async function email(page: Page) {
   await page.goto(`${storybook}/iframe.html?id=features-email--inbox&viewMode=story`);
+  await page.getByRole("button", { name: /Partnership for the Q1 campaign/ }).click();
   await page.getByRole("button", { name: "Suggest replies" }).click();
   const describe = page.getByRole("button", { name: /^Describe/ });
   const field = page.getByRole("textbox", { name: /^Describe/ });

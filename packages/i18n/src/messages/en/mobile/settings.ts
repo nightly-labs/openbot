@@ -382,6 +382,9 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.notificationRules.kind.channelHint": "A new message in a channel you joined.",
   "mobile.settings.notificationRules.kind.thread": "Thread replies",
   "mobile.settings.notificationRules.kind.threadHint": "A reply in a side thread that you follow.",
+  "mobile.settings.notificationRules.onlyMyAgents": "Only my agents",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "Mute the agents that a role gives only to other members. This also mutes their questions and approvals.",
   "mobile.settings.notificationRules.exceptionsTitle": "Exceptions",
   "mobile.settings.notificationRules.exceptionsFooter":
     "An agent, a server or a channel can have its own kinds, devices and mute.",

@@ -1,5 +1,10 @@
 import { CONNECTOR_MESSAGING_PLATFORMS, type MessagingConnectPage } from "@openbot/contracts/ipc";
-import { CONNECTORS_CAPABILITY, CONNECTORS_ROUTES } from "@openbot/contracts/team-protocol/connectors-v1";
+import {
+  CONNECTORS_CAPABILITY,
+  CONNECTORS_ROUTES,
+  GITHUB_ACCOUNTS_CAPABILITY,
+  GITHUB_ACCOUNTS_ROUTES,
+} from "@openbot/contracts/team-protocol/connectors-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { TeamApiConnectors } from "./dependencies";
@@ -7,7 +12,10 @@ import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
 import { readJson, requireAdmin, stringField } from "./request-helpers";
 
-const ROUTES: ReadonlySet<string> = new Set(Object.values(CONNECTORS_ROUTES));
+const ROUTES: ReadonlySet<string> = new Set([
+  ...Object.values(CONNECTORS_ROUTES),
+  ...Object.values(GITHUB_ACCOUNTS_ROUTES),
+]);
 
 const page = (opened: MessagingConnectPage | null) => ({ url: opened?.url ?? null, nonce: opened?.nonce ?? null });
 
@@ -34,6 +42,13 @@ export async function routeConnectors(
       return json(200, status(github.cancel()));
     case CONNECTORS_ROUTES.githubDisconnect:
       return json(200, status(await runCauseEffect(github.disconnect(false))));
+    case GITHUB_ACCOUNTS_ROUTES.githubDisconnectAccount:
+      if (!capabilities.has(GITHUB_ACCOUNTS_CAPABILITY))
+        throw new HttpError(400, sourceText("error.team.connectorsUnsupported"));
+      return json(
+        200,
+        status(await runCauseEffect(github.disconnectAccount(stringField(body, "login", false, 255), false))),
+      );
     case CONNECTORS_ROUTES.githubRepositories:
       return json(200, await runCauseEffect(github.repositories()));
     case CONNECTORS_ROUTES.messagingOverview:

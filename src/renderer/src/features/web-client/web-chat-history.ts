@@ -1,5 +1,6 @@
 import { type DynamicRecord, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { createEffect, onCleanup, untrack } from "solid-js";
+import { createShortcut, useShortcutOverrides } from "../../keyboard-shortcut-preference";
 
 export type WebChatHistoryEntry = { hostId: string; kind: "agent" | "channel"; id: string };
 
@@ -29,6 +30,10 @@ export function createWebChatHistory(options: {
   let pushNext: ((entry: WebChatHistoryEntry) => boolean) | null = null;
   let popped: WebChatHistoryEntry | null = null;
   let restored = entryFromState(window.history.state);
+  const overrides = useShortcutOverrides();
+  for (const command of ["back", "forward"] as const) {
+    createShortcut(command, () => window.history[command](), { enabled: () => overrides()[command] !== undefined });
+  }
 
   function write(entry: WebChatHistoryEntry, push: boolean): void {
     const state = stateRecord(window.history.state);

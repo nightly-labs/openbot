@@ -2,6 +2,7 @@ import type { AgentModelId } from "./ipc-agent-identity";
 import type { AgentInstructionFileName } from "./ipc-agent-instructions";
 import type { AccountUsageLimit, AgentAuthState } from "./ipc-agent-status";
 import type { ExternalDestination } from "./ipc-app-auth";
+import { decodedModelId } from "./model-id-encoding";
 import { isOneOf, isString } from "./runtime-values";
 
 export const AGENT_PROVIDERS = [
@@ -71,7 +72,7 @@ export interface AgentProviderDescriptor {
   readonly authKind: AgentAuthState["kind"];
   readonly pickerOrder: number;
   readonly localCodeSignIn: "device" | "paste" | null;
-  readonly windowsCodeSignIn?: "paste" | "link";
+  readonly windowsCodeSignIn?: "link";
   readonly accountSignIn?: "key";
   readonly accountApiKeySignIn?: true;
   readonly accountCodeSignIn?: "device" | "paste";
@@ -200,7 +201,6 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
     authKind: "antigravity",
     pickerOrder: 4,
     localCodeSignIn: "paste",
-    windowsCodeSignIn: "paste",
     accountApiKeySignIn: true,
     signInPageEnd: "callback",
     skillFolders: [".gemini/skills", ".agents/skills"],
@@ -651,6 +651,10 @@ export function browserAddressPasteSupported(provider: AgentProviderId, platform
   return provider === "antigravity" && platform !== "win32";
 }
 
+export function browserSignInOnThisComputer(provider: AgentProviderId, platform: string): boolean {
+  return provider !== "antigravity" || platform !== "win32";
+}
+
 export const CUSTOM_AGENT_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 const AGENT_IDS_RESERVED_AT_RELEASE = ["codex", "claude", "grok", "opencode", "antigravity", "acp", "custom"] as const;
@@ -714,7 +718,7 @@ export function isFreeOpencodeModel(id: string, name: string): boolean {
 
 export function accountUsageCoversModel(provider: AgentProviderId, model: string | null | undefined): boolean {
   if (provider === "opencode") return Boolean(model?.toLowerCase().startsWith("opencode-go/"));
-  if (provider === "antigravity") return !/^(?:claude|gpt)/iu.test(model ?? "");
+  if (provider === "antigravity") return !/^(?:claude|gpt)/iu.test(decodedModelId(model ?? ""));
   return true;
 }
 
@@ -735,7 +739,7 @@ export function usageGroupForModel<Group extends { models: readonly string[] }>(
   groups: readonly Group[],
   model: string,
 ): Group | undefined {
-  const id = new Set(modelWords(model));
+  const id = new Set(modelWords(decodedModelId(model)));
   let best: { group: Group; length: number } | undefined;
   for (const group of groups)
     for (const listed of group.models) {

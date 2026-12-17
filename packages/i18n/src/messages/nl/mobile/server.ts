@@ -872,6 +872,19 @@ export const messages = {
   "mobile.server.connectors.github.disconnectTitle": "GitHub ontkoppelen?",
   "mobile.server.connectors.github.disconnectBody":
     "Hiermee verwijder je de login van @{login} van {host} en verliest elke agent de GitHub-tools, gh en git. Daarna opent GitHub, waar je OpenBot kunt intrekken.",
+  "mobile.server.connectors.github.accountsTitle": "Accounts",
+  "mobile.server.connectors.github.accountsFooter":
+    "Agents gebruiken het account dat bij elke repository kan. Het eerste account is de standaard.",
+  "mobile.server.connectors.github.addAccount": "Account toevoegen",
+  "mobile.server.connectors.github.addAccountFooter":
+    "Meld je bij GitHub aan met het account dat je wilt toevoegen en typ dan de code.",
+  "mobile.server.connectors.github.removeAccount": "Verwijderen",
+  "mobile.server.connectors.github.removeAccountTitle": "@{login} verwijderen?",
+  "mobile.server.connectors.github.expiredAccountTitle": "De aanmelding van @{login} is verlopen",
+  "mobile.server.connectors.github.removeAccountBody":
+    "Agents op {host} verliezen de repositories die alleen @{login} kan bereiken. De andere GitHub-accounts blijven verbonden. Daarna opent GitHub, waar je OpenBot kunt intrekken.",
+  "mobile.server.connectors.github.disconnectAllBody":
+    "Dit verwijdert alle GitHub-accounts van {host}, en elke agent verliest de GitHub-tools, gh en git. Daarna opent GitHub, waar je OpenBot kunt intrekken.",
   "mobile.server.connectors.onePassword.title": "1Password",
   "mobile.server.connectors.onePassword.description":
     "Deel via een serviceaccount een aparte 1Password-kluis met OpenBot op {host}, zodat agents op {host} in de browser bij sites kunnen inloggen.",

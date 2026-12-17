@@ -21,6 +21,7 @@ import {
   parseCustomServerCheckoutResult,
 } from "@openbot/contracts/custom-server-plans";
 import { type EmailLink, emailLinkFromParts } from "@openbot/contracts/email-links";
+import { isFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import {
   type HostedServerCatalog,
   type HostedServerList,
@@ -405,8 +406,17 @@ function decodeCentralAuthUser(value: unknown): CentralAuthUser {
     name: nullableString(user, "name"),
     avatarUrl: nullableString(user, "avatarUrl"),
     ...optionalAnalyticsEnabled(user),
+    ...optionalFollowUpPreferences(user),
     ...optionalChatColor(user),
   };
+}
+
+function optionalFollowUpPreferences(user: DynamicRecord): Pick<CentralAuthUser, "followUpPreferences"> {
+  const { followUpPreferences } = user;
+  if (followUpPreferences === undefined) return {};
+  if (followUpPreferences !== null && !isFollowUpPreferences(followUpPreferences))
+    throw new Error("Invalid personal follow-up preferences.");
+  return { followUpPreferences };
 }
 
 function optionalChatColor(user: DynamicRecord): Pick<CentralAuthUser, "chatColor"> {
@@ -487,9 +497,10 @@ export function decodeMobileConnectedDevices(value: unknown): MobileConnectedDev
 
 export function decodeAccountSessions(value: unknown): AccountSession[] {
   return decodeList(value, "account session list", (session) => {
-    const { kind, hostedServer } = session;
+    const { kind, hostedServer, revocable } = session;
     if (!isOneOf(["desktop", "mobile"] as const, kind)) throw new Error("Invalid kind.");
     if (hostedServer !== undefined && !isBoolean(hostedServer)) throw new Error("Invalid hostedServer.");
+    if (revocable !== undefined && !isBoolean(revocable)) throw new Error("Invalid revocable.");
     return {
       sessionId: requiredString(session, "sessionId"),
       name: requiredString(session, "name"),
@@ -498,6 +509,7 @@ export function decodeAccountSessions(value: unknown): AccountSession[] {
       connectedAt: requiredNumber(session, "connectedAt"),
       lastActiveAt: requiredNumber(session, "lastActiveAt"),
       ...(hostedServer === undefined ? {} : { hostedServer }),
+      ...(revocable === undefined ? {} : { revocable }),
     };
   });
 }
@@ -552,6 +564,7 @@ export function decodeAppBehaviorPreference(value: unknown): AppBehaviorPreferen
   return {
     launchAtLogin: nullableBoolean(preference, "launchAtLogin"),
     keepRunningInBackground: nullableBoolean(preference, "keepRunningInBackground"),
+    showInDock: nullableBoolean(preference, "showInDock"),
     keepAwake: nullableBoolean(preference, "keepAwake"),
     keepAwakeOnBattery: nullableBoolean(preference, "keepAwakeOnBattery"),
     quitGuard: decodeQuitGuard(preference.quitGuard),
@@ -622,6 +635,10 @@ export function decodeNotificationOpenedEvent(value: unknown): NotificationOpene
     threadId: nullableString(opened, "threadId"),
     ...(opened.channelId === undefined ? {} : { channelId: requiredString(opened, "channelId") }),
   };
+}
+
+export function decodeFollowUpsOpenedEvent(value: unknown): { serverId: string } {
+  return { serverId: requiredString(decodeRecord(value, "opened follow-up notification"), "serverId") };
 }
 
 export function decodeWorkflowNotificationOpenedEvent(value: unknown): WorkflowNotificationOpenedEvent {

@@ -1,5 +1,43 @@
 [
   {
+    "version": "0.92.0",
+    "date": "2026-12-17",
+    "notices": [
+      "Zaktualizuj dołączony serwer do wersji 0.92.0, aby korzystać z nowych funkcji serwera.",
+      "Aby agenci mogli zarządzać postami na forum Discord na wcześniej połączonym serwerze Discord, nadaj roli OpenBot uprawnienie Zarządzanie wątkami."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "OpenBot może sam się odezwać przed terminem, o którym wspomnisz w czacie głównym. Wybierz serwery i tematy w Ustawieniach › Proaktywność.",
+          "Połącz więcej niż jedno konto GitHub w Połączeniach › GitHub. Agenci używają konta, które ma dostęp do danego repozytorium.",
+          "Poczta ma Wszystkie skrzynki. Pokazuje nowe wiadomości ze wszystkich skrzynek na jednej liście.",
+          "Karta zatwierdzenia narzędzia aplikacji ma przycisk „Zezwól w tej prośbie”. Agent nie pyta ponownie, dopóki jego odpowiedź się nie skończy.",
+          "W Ustawieniach › Wygląd są nowe ustawienia tekstu: Grubość tekstu, Odstęp między literami, Rozmiar tekstu czatu i Interlinia czatu.",
+          "Na macOS wyłącz „Pokazuj OpenBot w Docku” w Ustawieniach › Działanie aplikacji, aby OpenBot był tylko na pasku menu."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Poczta pokazuje każdego odbiorcę jako znacznik, a wiersze DW i UDW są zawsze widoczne.",
+          "Długie czaty, duże kanały i przepływy pracy z długą historią uruchomień otwierają się i aktualizują szybciej.",
+          "Odłącz w Ustawieniach › Dostawcy wyloguje tylko twoje konto. Pozostałe konta tego dostawcy nadal działają."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Zaloguj się do serwera MCP dołączonego serwera z openbot.run/app bez kopiowania adresu.",
+          "Zatrzymaj kończy turę agenta, która po zatrzymaniu dostawcy pozostaje w stanie „Pracuje”.",
+          "Logowanie do Gemini znów działa w systemach macOS, Linux i Windows.",
+          "Rozmowa e-mail pokazuje tylko prawdziwe odpowiedzi."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.91.0",
     "date": "2026-12-16",
     "notices": [

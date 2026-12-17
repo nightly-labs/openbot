@@ -130,6 +130,25 @@ export function withdrawSettledWebAgentNotifications(hostId: string, snapshot: A
   for (const key of settledRequestKeys(hostId, snapshot, requestNotifications.keys())) withdrawRequestNotification(key);
 }
 
+export function showWebFollowUpNotification(
+  hostId: string,
+  translate: AppTranslate,
+  onOpen: (hostId: string) => void,
+): void {
+  if (typeof Notification === "undefined" || Notification.permission !== "granted" || browserFocused()) return;
+  try {
+    const notification = new Notification(translate("followUps.title"), {
+      body: translate("followUps.alert"),
+      tag: `follow-ups-${hostId}`,
+    });
+    notification.addEventListener("click", () => {
+      window.focus();
+      notification.close();
+      onOpen(hostId);
+    });
+  } catch {}
+}
+
 export function showWebAgentNotification(options: {
   hostId: string;
   event: AgentEvent;

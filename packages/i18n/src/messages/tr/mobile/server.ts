@@ -895,6 +895,18 @@ export const messages = {
   "mobile.server.connectors.github.disconnectTitle": "GitHub bağlantısı kesilsin mi?",
   "mobile.server.connectors.github.disconnectBody":
     "Bu işlem @{login} oturumunu {host} üzerinden kaldırır ve tüm ajanlar GitHub araçlarını, gh ve git erişimini kaybeder. Ardından OpenBot yetkisini kaldırabileceğiniz GitHub açılır.",
+  "mobile.server.connectors.github.accountsTitle": "Hesaplar",
+  "mobile.server.connectors.github.accountsFooter":
+    "Ajanlar her depoya erişebilen hesabı kullanır. İlk hesap varsayılandır.",
+  "mobile.server.connectors.github.addAccount": "Hesap ekle",
+  "mobile.server.connectors.github.addAccountFooter": "GitHub'da eklenecek hesapla oturum açın, sonra kodu yazın.",
+  "mobile.server.connectors.github.removeAccount": "Kaldır",
+  "mobile.server.connectors.github.removeAccountTitle": "@{login} kaldırılsın mı?",
+  "mobile.server.connectors.github.expiredAccountTitle": "@{login} oturumunun süresi doldu",
+  "mobile.server.connectors.github.removeAccountBody":
+    "{host} üzerindeki ajanlar yalnızca @{login} hesabının erişebildiği depoları kaybeder. Diğer GitHub hesapları bağlı kalır. Ardından GitHub açılır; orada OpenBot erişimini iptal edebilirsiniz.",
+  "mobile.server.connectors.github.disconnectAllBody":
+    "Bu, tüm GitHub hesaplarını {host} üzerinden kaldırır ve her ajan GitHub araçlarını, gh ve git'i kaybeder. Ardından GitHub açılır; orada OpenBot erişimini iptal edebilirsiniz.",
   "mobile.server.connectors.onePassword.title": "1Password",
   "mobile.server.connectors.onePassword.description":
     "Ayrı bir 1Password kasasını bir hizmet hesabıyla {host} üzerindeki OpenBot ile paylaşın; böylece {host} üzerindeki ajanlar onun tarayıcısında sitelere oturum açabilir.",

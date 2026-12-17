@@ -13,6 +13,7 @@ export const messages = {
   "email.side.moveDown": "下へ移動",
   "email.side.moved": "{total} 件中 {position} 番目に移動しました。",
   "email.accounts.label": "メールボックスアカウント、{account}",
+  "email.accounts.allInboxes": "すべての受信トレイ",
   "email.accounts.add": "アカウントを追加",
   "email.accounts.defaultTag": "既定",
   "email.list.resize": "スレッド一覧のサイズを変更",

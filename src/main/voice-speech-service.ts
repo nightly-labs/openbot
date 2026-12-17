@@ -14,9 +14,11 @@ import {
   SPEECH_VOICES,
   type SpeechAudio,
   type SpeechInput,
+  type SpeechLanguage,
   type SpeechModelId,
   type SpeechModelStatus,
   type SpeechSettings,
+  type SpeechSpeed,
   type SpeechVoice,
   speechVoiceGender,
   VOICE_KEY_PROVIDER_NAMES,
@@ -107,6 +109,13 @@ class HostFailure extends Error {
   }
 }
 
+interface LocalSpeechInput extends SpeechInput {
+  language: SpeechLanguage;
+  selectionSpeed?: SpeechSpeed;
+}
+
+type ModelSpeechInput = Omit<LocalSpeechInput, "language"> & { language: string };
+
 interface PendingRequest {
   id: number;
   settle: (result: Effect.Effect<SpeechAudio, VoiceOperationError>) => void;
@@ -123,6 +132,7 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
   readonly #requests = Semaphore.makeUnsafe(1);
   #host: VoiceSpeechHostProcess | null = null;
   #pending: PendingRequest | null = null;
+  #localModelRequests = 0;
   #nextRequestId = 1;
   #idleTimer: NodeJS.Timeout | null = null;
 
@@ -161,7 +171,8 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
     const saved = yield* this.#preferences.set(settings);
     if (saved.modelId !== before) {
       const previous = this.#localModel(before);
-      if (previous) yield* previous.cancel();
+      const neededBySelection = before === SPEECH_MODEL_ID && this.#localModelRequests > 0;
+      if (previous && !neededBySelection) yield* previous.cancel();
       yield* this.announceStatus();
     }
     return saved;
@@ -185,6 +196,28 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
       .set(key)
       .pipe(Effect.mapError(({ cause }) => new VoiceOperationError({ cause: savedKeyError(cause, "xai") })));
     return yield* this.announceStatus();
+  }).bind(this);
+
+  readonly prepareLocalModel = Effect.fn("VoiceSpeech.prepareLocalModel")(function* (
+    this: VoiceSpeechService,
+    onDownload: () => void,
+  ) {
+    if (this.#runtimeMissing(SPEECH_MODEL_ID)) return "runtime" as const;
+    const model = this.#localService(SPEECH_MODEL_ID);
+    const local = yield* model.getStatus();
+    if (local.phase === "ready") return "ready" as const;
+    onDownload();
+    const status = yield* Effect.acquireUseRelease(
+      Effect.sync(() => {
+        this.#localModelRequests++;
+      }),
+      () => model.prepare(),
+      () =>
+        Effect.sync(() => {
+          this.#localModelRequests--;
+        }),
+    );
+    return status.phase === "ready" ? ("ready" as const) : ("model" as const);
   }).bind(this);
 
   readonly downloadModel = Effect.fn("VoiceSpeech.downloadModel")(function* (this: VoiceSpeechService) {
@@ -238,7 +271,22 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
     const info = localSpeechModel(model.modelId);
     if (!info || !localSpeechModelReads(info, input.language))
       return yield* new VoiceOperationError({ cause: new Error(sourceText("error.voice.speech.failed")) });
-    const speakerId = speakerFor(model.modelId, input.voice ?? settings.voice);
+    return yield* this.#speakWith(model, { ...input, language: input.language ?? "" });
+  }).bind(this);
+
+  readonly speakLocal = Effect.fn("VoiceSpeech.speakLocal")(function* (
+    this: VoiceSpeechService,
+    input: LocalSpeechInput,
+  ) {
+    return yield* this.#speakWith(this.#localService(SPEECH_MODEL_ID), input);
+  }).bind(this);
+
+  readonly #speakWith = Effect.fn("VoiceSpeech.speakWith")(function* (
+    this: VoiceSpeechService,
+    model: VoiceModelService<LocalSpeechModelId>,
+    input: ModelSpeechInput,
+  ) {
+    const speakerId = speakerFor(model.modelId, input.voice ?? this.#preferences.get().voice);
     const startedAt = Date.now();
     const speech = Effect.gen({ self: this }, function* () {
       const status = this.#runtimeMissing(model.modelId) ?? (yield* model.getStatus());
@@ -246,7 +294,7 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
         return yield* new VoiceOperationError({
           cause: new Error(status.message ?? sourceText("error.voice.speech.modelRequired")),
         });
-      return yield* this.#request(model, { ...input, language: input.language ?? "" }, speakerId).pipe(
+      return yield* this.#request(model, input, speakerId).pipe(
         Effect.mapError((error) => {
           logger.error(
             `Speech of ${input.text.length} characters failed after ${Date.now() - startedAt}ms.`,
@@ -298,10 +346,15 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
     return isLocalSpeechModelId(modelId) ? this.#models.get(modelId) : undefined;
   }
 
-  #selectedModel(): VoiceModelService<LocalSpeechModelId> {
-    const model = this.#localModel(this.#preferences.get().modelId) ?? this.#models.get(SPEECH_MODEL_ID);
+  #localService(modelId: LocalSpeechModelId): VoiceModelService<LocalSpeechModelId> {
+    const model = this.#models.get(modelId);
     if (!model) throw new Error("No local speech model.");
     return model;
+  }
+
+  #selectedModel(): VoiceModelService<LocalSpeechModelId> {
+    const { modelId } = this.#preferences.get();
+    return this.#localService(isLocalSpeechModelId(modelId) ? modelId : SPEECH_MODEL_ID);
   }
 
   #cloudStatus(): SpeechModelStatus | null {
@@ -334,7 +387,7 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
 
   #request(
     model: VoiceModelService<LocalSpeechModelId>,
-    input: { text: string; language: string; startOfVoiceReply?: boolean },
+    input: ModelSpeechInput,
     speakerId: number,
     loadOnly = false,
   ): Effect.Effect<SpeechAudio, VoiceOperationError> {
@@ -358,6 +411,7 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
         text: input.text,
         language: input.language,
         startOfVoiceReply: input.startOfVoiceReply === true,
+        ...(input.selectionSpeed !== undefined ? { selectionSpeed: input.selectionSpeed } : {}),
         speakerId,
         loadOnly,
         numThreads: SPEECH_HOST_THREADS,

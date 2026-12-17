@@ -2,6 +2,7 @@ import { AGENT_PROVIDERS, type AgentProviderId } from "./agent-providers";
 import { INPUT_LIMITS } from "./input-limits";
 import { type AgentReasoningEffort, isAgentModel } from "./ipc-agent-identity";
 import { isBoundedString } from "./ipc-bounded-values";
+import { ENCODED_MODEL_PREFIX } from "./model-id-encoding";
 import { isDynamicRecord, isNumber, isOneOf, isString } from "./runtime-values";
 
 export const CUSTOM_PROVIDER_LIMITS = {
@@ -235,8 +236,6 @@ export function customModelKey(providerId: string, modelId: string): string {
   return composedCustomModelId(providerId, modelId).slice(providerId.length + 1);
 }
 
-const ENCODED_MODEL = "b64:";
-
 function base64Url(value: string): string {
   let binary = "";
   for (const byte of new TextEncoder().encode(value)) binary += String.fromCharCode(byte);
@@ -245,9 +244,9 @@ function base64Url(value: string): string {
 
 export function encodedModelId(prefix: string, value: string): string {
   const plain = `${prefix}${value}`;
-  return isAgentModel(plain) && !value.startsWith(ENCODED_MODEL)
+  return isAgentModel(plain) && !value.startsWith(ENCODED_MODEL_PREFIX)
     ? plain
-    : `${prefix}${ENCODED_MODEL}${base64Url(value)}`;
+    : `${prefix}${ENCODED_MODEL_PREFIX}${base64Url(value)}`;
 }
 
 export function savedCustomModelId(

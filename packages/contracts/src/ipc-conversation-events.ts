@@ -17,6 +17,14 @@ export interface RoutineConversationEvent {
 
 export const ROUTINE_RUN_EVENT_ITEM_TYPE_PREFIX = "routine-run-event:";
 
+export function routineCardMessageId(runId: string): string {
+  return `routine-card:${runId}`;
+}
+
+export function routineReportMessageId(runId: string): string {
+  return `routine-report:${runId}`;
+}
+
 export type RoutineRunConversationEventStatus = Exclude<RoutineRunStatus, "queued">;
 
 export interface RoutineRunConversationEvent {

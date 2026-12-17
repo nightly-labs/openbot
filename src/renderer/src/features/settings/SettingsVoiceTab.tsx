@@ -15,11 +15,9 @@ import {
   isXaiSpeechVoice,
   localSpeechModel,
   modelLanguage,
-  SPEECH_SPEEDS,
   SPEECH_VOICES,
   type SpeechKeyProvider,
   type SpeechModelId,
-  type SpeechVoice,
   VOICE_KEY_PROVIDER_NAMES,
   VOICE_MODELS,
   VOICE_TURN_PAUSE_LIMITS,
@@ -52,7 +50,7 @@ import {
   SelectTrigger,
   SelectValue,
   SettingsSection,
-  Square,
+  Stop,
   SwitchField,
 } from "@openbot/ui";
 import { TalkKeyRecorder } from "@openbot/ui/features/settings/TalkKeyRecorder";
@@ -61,6 +59,7 @@ import { createMemo, createSignal, createStore, Show } from "solid-js";
 import { setVoiceTalkKey, useVoiceTalkKey } from "../conversation/voice-talk-key";
 import type { CodexLiveAccess } from "../speech/codex-live-access";
 import { type LiveVoiceAccountChoice, LiveVoiceAccountRow } from "./LiveVoiceAccountRow";
+import { SpeechSettingsRows } from "./SpeechSettingsRows";
 import type { SettingsVoiceStore } from "./settings-voice-store";
 import { VoiceLanguagesDialog } from "./VoiceLanguagesDialog";
 import { ChoiceSegments, type ModelState, VoiceModelCard, VoiceModelSheet } from "./VoiceModelPicker";
@@ -301,11 +300,6 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
   const preferredText = () => format.list(preferredLanguages().map((language) => t(VOICE_LANGUAGE_NAME[language])));
 
   const speech = () => props.store.state.speech;
-  const voiceName = (voice: SpeechVoice) =>
-    t(voice.startsWith("F") ? "settings.voice.speech.voice.female" : "settings.voice.speech.voice.male", {
-      number: voice.slice(1),
-    });
-
   const elevenLabsKeySaved = () => props.store.state.statuses[ELEVENLABS_VOICE_MODEL_ID]?.phase === "ready";
   const cloudProvider = (): DictationKeyProvider | undefined => {
     const model = activeModel();
@@ -413,8 +407,6 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
     if (provider === "xai") return saved.xaiVoice;
     return saved.voice;
   };
-  const anyVoiceName = (voice: string) =>
-    isSpeechVoice(voice) ? voiceName(voice) : voice.charAt(0).toUpperCase() + voice.slice(1);
   const chooseVoice = (voice: string) => {
     if (voice === chosenVoice()) return;
     if (isSpeechVoice(voice)) props.store.setSpeechVoice(voice);
@@ -600,65 +592,29 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
             label={t("settings.voice.speech.readReplies.title")}
             description={t("settings.voice.speech.readReplies.description")}
           />
-          <Show when={!serverSpeaks()}>
-            <Item data-settings-row="settings.voice.speech.voice.title" class="settings-modal-row">
-              <ItemContent>
-                <ItemTitle>{t("settings.voice.speech.voice.title")}</ItemTitle>
-              </ItemContent>
-              <ItemActions>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  type="button"
-                  disabled={!speechReady()}
-                  onClick={() => void props.store.listen()}
-                >
-                  <Show when={speech().listening} fallback={<Play size={14} aria-hidden="true" />}>
-                    <Square size={14} aria-hidden="true" />
-                  </Show>
-                  {speech().listening ? t("settings.voice.speech.voice.stop") : t("settings.voice.speech.voice.listen")}
-                </Button>
-                <Select<string>
-                  class="settings-modal-select"
-                  options={voiceOptions()}
-                  value={chosenVoice()}
-                  onChange={(next) => next && chooseVoice(next)}
-                  disabled={!speech().settings}
-                  placement="bottom-end"
-                  itemComponent={(selectProps) => (
-                    <SelectItem item={selectProps.item}>{anyVoiceName(selectProps.item.rawValue)}</SelectItem>
-                  )}
-                >
-                  <SelectTrigger size="sm" aria-label={t("settings.voice.speech.voice.title")}>
-                    <SelectValue<string>>
-                      {(state) => {
-                        const voice = state.selectedOption();
-                        return voice && anyVoiceName(voice);
-                      }}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent mount={props.selectMount} />
-                </Select>
-              </ItemActions>
-            </Item>
-          </Show>
-          <Item data-settings-row="settings.voice.speech.speed.title" class="settings-modal-row">
-            <ItemContent>
-              <ItemTitle>{t("settings.voice.speech.speed.title")}</ItemTitle>
-            </ItemContent>
-            <ItemActions>
-              <ChoiceSegments
-                label={t("settings.voice.speech.speed.title")}
-                value={props.store.speechSpeed()}
-                disabled={!speech().settings}
-                options={SPEECH_SPEEDS.map((speed) => ({
-                  value: speed,
-                  label: t("chat.voice.speedValue", { speed: format.number(speed) }),
-                }))}
-                onChange={(speed) => props.store.setSpeechSpeed(speed)}
-              />
-            </ItemActions>
-          </Item>
+          <SpeechSettingsRows
+            voice={chosenVoice()}
+            voices={voiceOptions()}
+            speed={props.store.speechSpeed()}
+            disabled={!speech().settings}
+            hideVoice={serverSpeaks()}
+            selectMount={props.selectMount}
+            onVoice={chooseVoice}
+            onSpeed={props.store.setSpeechSpeed}
+          >
+            <Button
+              variant="ghost"
+              size="sm"
+              type="button"
+              disabled={!speechReady()}
+              onClick={() => void props.store.listen()}
+            >
+              <Show when={speech().listening} fallback={<Play size={14} aria-hidden="true" />}>
+                <Stop size={14} aria-hidden="true" />
+              </Show>
+              {speech().listening ? t("settings.voice.speech.voice.stop") : t("settings.voice.speech.voice.listen")}
+            </Button>
+          </SpeechSettingsRows>
           <Show when={speechCloud()?.provider} keyed>
             {(provider) => (
               <VoiceKeyRow

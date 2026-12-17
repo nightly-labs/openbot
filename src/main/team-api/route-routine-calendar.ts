@@ -5,7 +5,7 @@ import {
   type RoutineCalendarOwner,
   withoutWorkflowBuilder,
 } from "@openbot/contracts/ipc";
-import { isDynamicRecord, isNumber } from "@openbot/contracts/runtime-values";
+import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import {
   encodeRoutineCalendarWire,
   ROUTINE_CALENDAR_CAPABILITY,
@@ -44,6 +44,7 @@ interface RoutineCalendarRequest {
   from: Date;
   to: Date;
   upcomingRunLimit: number | undefined;
+  pausedDayTimeZone: string | undefined;
 }
 
 export async function routeRoutineCalendar(
@@ -84,7 +85,14 @@ export async function routeRoutineCalendar(
       ),
   };
   const calendar = await runCauseEffect(
-    buildRoutineCalendar({ from: input.from, to: input.to }, new Date(), source, input.upcomingRunLimit),
+    buildRoutineCalendar(
+      { from: input.from, to: input.to },
+      new Date(),
+      source,
+      input.upcomingRunLimit,
+      undefined,
+      input.pausedDayTimeZone,
+    ),
   );
   const wire = encodeRoutineCalendarWire(calendar);
   return json(
@@ -126,8 +134,20 @@ function calendarRequest(body: unknown): RoutineCalendarRequest {
       (!isNumber(limit) || !Number.isInteger(limit) || limit < 1 || limit > INPUT_LIMITS.routineRunsPage)
     )
       throw new Error("Invalid upcoming run limit.");
-    return { from: new Date(range.from), to: new Date(range.to), upcomingRunLimit: limit };
+    const pausedDayTimeZone = isDynamicRecord(body) ? body.pausedDayTimeZone : undefined;
+    if (pausedDayTimeZone !== undefined && !(isString(pausedDayTimeZone) && knownTimeZone(pausedDayTimeZone)))
+      throw new Error("Invalid paused day time zone.");
+    return { from: new Date(range.from), to: new Date(range.to), upcomingRunLimit: limit, pausedDayTimeZone };
   } catch {
     throw new HttpError(400, sourceText("error.team.routineCalendarInvalid"));
+  }
+}
+
+function knownTimeZone(timeZone: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone });
+    return true;
+  } catch {
+    return false;
   }
 }

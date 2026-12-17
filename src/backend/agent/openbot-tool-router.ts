@@ -533,6 +533,21 @@ function feedbackForm(url: string, next: string): OpenBotToolResponse {
   return openBotToolResult({ status: "ready", url, next });
 }
 
+const TRAILING_VARIATION_SELECTORS = /[\uFE0E\uFE0F]+$/u;
+const VARIATION_SELECTORS = /[\uFE0E\uFE0F]+/gu;
+const EMOJI_PRESENTATION_SELECTOR = "\uFE0F";
+
+function agentReactionEmoji(value: unknown): string | undefined {
+  if (!isString(value)) return undefined;
+  const trimmed = value.trim();
+  return [
+    trimmed,
+    trimmed.replace(VARIATION_SELECTORS, EMOJI_PRESENTATION_SELECTOR),
+    trimmed.replace(TRAILING_VARIATION_SELECTORS, ""),
+    trimmed.replace(VARIATION_SELECTORS, ""),
+  ].find(isMessageReaction);
+}
+
 function isIssueNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 1;
 }
@@ -582,6 +597,7 @@ export interface OpenBotToolRouterHooks {
   runsTurn(agentId: string): boolean;
   interrupt(agentId: string, turnId: string, mayStop: () => boolean): Effect.Effect<boolean, ToolOperationFailed>;
   turnActivity(agentId: string, turnId: string | null): { startedAt: number | null; lastEventAt: number | null };
+  storedActivity(): ReadonlyMap<string, number>;
   turnUnfinished(turnId: string): boolean;
   startedTask(turnId: string): void;
   requestNoUpdate(
@@ -2881,6 +2897,7 @@ export class OpenBotToolRouter {
       const unresolved = this.#mailbox.unresolvedAgentIds();
       const openWaits = this.#waits.countByAgent();
       const requesterIds = this.#memberRequesters(senderAgentId, params.turnId);
+      const storedActivity = this.#hooks.storedActivity();
       const agents = this.#reachableAgents(senderAgentId, requesterIds).map((agent) => {
         const deliveries = this.#mailbox.listQueue(agent.id).deliveries;
         const queuedMessages = deliveries.filter((delivery) => delivery.status === "queued").length;
@@ -2894,7 +2911,7 @@ export class OpenBotToolRouter {
         const waitingFor = working ? this.#attention.waitsFor(agent.id) : [];
         const lastActivity = deliveries.reduce(
           (latest, delivery) => Math.max(latest, Date.parse(delivery.createdAt) || 0),
-          Math.max(lastEventAt ?? 0, startedAt ?? 0),
+          Math.max(lastEventAt ?? 0, startedAt ?? 0, storedActivity.get(agent.id) ?? 0),
         );
         return {
           id: agent.id,
@@ -4799,9 +4816,11 @@ export class OpenBotToolRouter {
       senderAgentId: string,
     ): Effect.fn.Return<OpenBotToolResponse, ToolOperationFailed> {
       const args = params.arguments;
-      if (!isRecord(args) || !isMessageReaction(args.emoji)) {
-        throw new Error("emoji must be exactly one complete Unicode emoji.");
-      }
+      const emoji = isRecord(args) ? agentReactionEmoji(args.emoji) : undefined;
+      if (!emoji)
+        return openBotToolFailure(
+          "emoji must be exactly one complete Unicode emoji, such as 👍, with no text or spaces. Retry with one bare emoji, or answer in text.",
+        );
       if (this.#conversation.isExecutionThread(this.#conversation.publicThreadId(senderAgentId, params.threadId)))
         return openBotToolFailure(
           "Reactions show only in your own chat, not in this thread. Do not react here; answer in text if needed.",
@@ -4813,14 +4832,13 @@ export class OpenBotToolRouter {
         return openBotToolFailure(
           "This turn has no user message, so there is nothing to react to. Do not react in this turn; answer in text if needed.",
         );
-      const emoji = args.emoji;
       yield* this.#mailbox
         .setReaction(senderAgentId, delivery.delivery.id, { kind: "agent", agentId: senderAgentId }, emoji)
         .pipe(toToolOperationFailed);
       const snapshot = this.#conversation.ensureSnapshot(senderAgentId, params.threadId);
       this.#mailboxSync.syncMailboxMessages(snapshot);
       this.#conversation.emitConversation(snapshot);
-      return openBotToolResult({ status: "reacted", messageId: delivery.delivery.id, emoji: args.emoji });
+      return openBotToolResult({ status: "reacted", messageId: delivery.delivery.id, emoji });
     },
     Effect.catchDefect((cause) => Effect.fail(new ToolOperationFailed({ cause }))),
     Effect.uninterruptible,

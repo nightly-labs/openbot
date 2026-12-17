@@ -1,6 +1,14 @@
 import type { AgentProviderId } from "@openbot/contracts/ipc";
+import type { QueryFilters } from "@tanstack/react-query";
 
 export type QueryScope = readonly [apiUrl: string | null | undefined, userId: string | undefined, sessionScope: number];
+
+export function syncedFollowUps(scope: QueryScope, serverId: string): QueryFilters {
+  return {
+    queryKey: queryKeys.followUpsReady(scope, serverId),
+    predicate: ({ state }) => state.status === "success" && state.fetchStatus === "idle",
+  };
+}
 
 type AgentRecordPart =
   | "memories"
@@ -272,12 +280,21 @@ export const queryKeys = {
     ownerKey,
   ],
   serverTasks: (scope: QueryScope, serverId: string) => ["server-tasks", ...scope, serverId],
+  followUps: (scope: QueryScope, serverId: string) => ["follow-ups", ...scope, serverId],
+  followUpServer: (scope: QueryScope, serverId: string) => ["follow-ups-server", ...scope, serverId],
+  followUpsReady: (scope: QueryScope, serverId: string) => ["follow-ups-ready", ...scope, serverId],
   attentionQueue: (scope: QueryScope, serverId: string) => ["attention-queue", ...scope, serverId],
   agentTasks: (scope: QueryScope, serverId: string, agentId: string) => [
     ...queryKeys.serverTasks(scope, serverId),
     "agent",
     agentId,
   ],
+  archivedRoutineTask: (
+    scope: QueryScope,
+    serverId: string,
+    agentId: string,
+    target: { routineId: string } | { taskId: string },
+  ) => [...queryKeys.serverTasks(scope, serverId), "archived-routine", agentId, target],
   agentThreadUnread: (scope: QueryScope, serverId: string) => [...queryKeys.serverTasks(scope, serverId), "unread"],
   agentThreadReads: (scope: QueryScope, serverId: string, agentId: string) => [
     ...queryKeys.serverTasks(scope, serverId),

@@ -116,6 +116,8 @@ export const messages = {
   "mobile.marketplace.app.connecting": "接続中",
   "mobile.marketplace.app.connected": "接続済み",
   "mobile.marketplace.app.connectedHint": "エージェントはこのアプリを使えます。サーバーの MCP 設定で管理してください。",
+  "mobile.marketplace.app.connectAgainHint":
+    "サーバーはサインインを保持しています。アプリを追加するには、同じ操作をもう一度行ってください。",
   "mobile.marketplace.app.connectFailed": "アプリを接続できませんでした。",
   "mobile.marketplace.app.linkInvalid": "{hostname} の https リンクを使ってください。",
   "mobile.marketplace.app.docs": "キーを取得",

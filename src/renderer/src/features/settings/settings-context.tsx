@@ -33,7 +33,7 @@ import { useSetup } from "../onboarding/onboarding-context";
 import { mcpSignInRecord } from "../servers/mcp-servers";
 import { desktopMarketplaceCalls } from "./marketplace-calls";
 import { settingsPort } from "./settings-port";
-import { isOpenSettingsShortcut } from "./settings-shortcut";
+import { createSettingsShortcut } from "./settings-shortcut";
 import type { SettingsTab } from "./settings-tabs";
 
 interface AppSettingRowRequest {
@@ -193,6 +193,7 @@ const Settings = createSimpleContext({
     let externalLinkTargetChanged = false;
     let launchAtLoginChanged = false;
     let keepRunningInBackgroundChanged = false;
+    let showInDockChanged = false;
     let keepAwakeChanged = false;
     let keepAwakeOnBatteryChanged = false;
     let quitGuardChanged = false;
@@ -353,6 +354,14 @@ const Settings = createSimpleContext({
           (preference) => preference.keepRunningInBackground,
         );
       }
+      if (value.showInDock !== null && previous.showInDock !== value.showInDock) {
+        showInDockChanged = true;
+        persistField(
+          "showInDock",
+          settingsPort().setAppBehaviorPreference({ showInDock: value.showInDock }),
+          (preference) => preference.showInDock,
+        );
+      }
       if (value.keepAwake !== null && previous.keepAwake !== value.keepAwake) {
         keepAwakeChanged = true;
         persistField(
@@ -460,6 +469,8 @@ const Settings = createSimpleContext({
       setAppSettingsOpenRequest((count) => count + 1);
     }
 
+    createSettingsShortcut(openAppSettings);
+
     function openNotificationLevels(serverId?: string, trigger?: HTMLElement | null): void {
       if (serverId) setNotificationFocusRequest({ serverId, nonce: ++notificationFocusNonce });
       setAppSettingsTab(undefined);
@@ -509,12 +520,6 @@ const Settings = createSimpleContext({
     }
 
     onSettled(() => {
-      const handleSettingsShortcut = (event: KeyboardEvent) => {
-        if (!isOpenSettingsShortcut(event)) return;
-        event.preventDefault();
-        openAppSettings(event.target instanceof HTMLElement ? event.target : null);
-      };
-      window.addEventListener("keydown", handleSettingsShortcut);
       const unsubscribe = settingsPort().onOpenSettings(() => openAppSettings());
       const unsubscribeUpdateSettings = settingsPort().onOpenUpdateSettings(() =>
         openAppSettings(undefined, "updates"),
@@ -590,7 +595,6 @@ const Settings = createSimpleContext({
         });
       });
       return () => {
-        window.removeEventListener("keydown", handleSettingsShortcut);
         unsubscribeLinkFallback();
         unsubscribe();
         unsubscribeUpdateSettings();
@@ -662,6 +666,7 @@ const Settings = createSimpleContext({
               keepRunningInBackground: keepRunningInBackgroundChanged
                 ? current.keepRunningInBackground
                 : preference.keepRunningInBackground,
+              showInDock: showInDockChanged ? current.showInDock : preference.showInDock,
               keepAwake: keepAwakeChanged ? current.keepAwake : preference.keepAwake,
               keepAwakeOnBattery: keepAwakeOnBatteryChanged
                 ? current.keepAwakeOnBattery

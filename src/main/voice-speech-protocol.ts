@@ -10,6 +10,7 @@ export interface VoiceSpeechRequest {
   speakerId: number;
   loadOnly: boolean;
   startOfVoiceReply?: boolean;
+  selectionSpeed?: number;
   numThreads: number;
   sessionConfig: string;
 }

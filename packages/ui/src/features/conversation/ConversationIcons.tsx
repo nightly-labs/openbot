@@ -19,12 +19,12 @@ export function DownloadIcon() {
   return <Download class="image-generation-download-icon" />;
 }
 
-const Stop = interfaceIcon("stop", () => (
-  <rect data-icon-motion="tap" x="4" y="4" width="12" height="12" rx="2.75" fill="currentColor" stroke="none" />
+const FilledStop = interfaceIcon("stop", () => (
+  <rect x="4" y="4" width="12" height="12" rx="2.75" fill="currentColor" stroke="none" />
 ));
 
 export function StopIcon() {
-  return <Stop class="size-[14px]" />;
+  return <FilledStop class="size-[14px]" />;
 }
 
 export function PlusIcon() {
@@ -84,7 +84,7 @@ export function BrowserForwardIcon() {
 }
 
 export function BrowserStopIcon() {
-  return <X class="browser-toolbar-icon" />;
+  return <X class="browser-toolbar-icon openbot-icon-stop" />;
 }
 
 export function BrowserReloadIcon() {

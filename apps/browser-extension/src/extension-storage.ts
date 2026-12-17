@@ -48,7 +48,8 @@ export async function readSession(): Promise<ExtensionSession | null> {
 }
 
 export function saveSession(session: ExtensionSession): Promise<void> {
-  return local().set({ [SESSION_KEY]: { token: session.token, user: { ...session.user } } });
+  const { followUpPreferences: _followUpPreferences, ...user } = session.user;
+  return local().set({ [SESSION_KEY]: { token: session.token, user } });
 }
 
 export function clearSession(): Promise<void> {

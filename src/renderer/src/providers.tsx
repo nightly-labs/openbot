@@ -1,4 +1,5 @@
 import {
+  browserSignInOnThisComputer,
   isKeyOnlyProvider,
   type ManagedProviderId,
   pasteCodeSignInSupported,
@@ -32,7 +33,10 @@ import {
 } from "@openbot/contracts/team-protocol/provider-account-relays";
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import { peerProviderAccountLimit } from "@openbot/contracts/team-protocol/provider-many-accounts-v2";
-import { PROVIDER_SIGN_OUT_CAPABILITY } from "@openbot/contracts/team-protocol/provider-sign-out-v1";
+import {
+  PROVIDER_SIGN_OUT_CAPABILITY,
+  PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY,
+} from "@openbot/contracts/team-protocol/provider-sign-out-v1";
 import { PROVIDER_USAGE_RESET_CAPABILITY } from "@openbot/contracts/team-protocol/provider-usage-reset-v1";
 import { PROVIDER_USE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-use-v1";
 import { classifyFailure } from "@openbot/telemetry";
@@ -180,6 +184,7 @@ const Providers = createSimpleContext({
     }
 
     function connectProvider(provider: AgentProviderId): Promise<void> {
+      if (!browserSignInOnThisComputer(provider, appInfo()?.platform ?? "")) return connection.connect(provider);
       return startBrowserSignIn(provider, () => providersPort().connectProvider(provider));
     }
 
@@ -362,7 +367,13 @@ const Providers = createSimpleContext({
               }
             : {}),
           ...(signOutServerId() === hostServerId
-            ? { signOut: (provider: AgentProviderId) => changed(providerAdmin().signOut(provider, hostServerId)) }
+            ? {
+                signOut: (provider: AgentProviderId) => changed(providerAdmin().signOut(provider, hostServerId)),
+                signOutKeepsAccounts: serverSupportsCapability(
+                  activeServer(),
+                  PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY,
+                ),
+              }
             : {}),
           ...(accountPoolServerId() === hostServerId
             ? {
@@ -412,11 +423,12 @@ const Providers = createSimpleContext({
       };
       return {
         connect: async (provider, accountId) => {
+          if (!browserSignInOnThisComputer(provider, appInfo()?.platform ?? ""))
+            return connection.connectAccountWithCode(provider, accountId);
           await providersPort().connectProviderAccount({ provider, accountId });
         },
         connectWithCode: async (provider, accountId) => connection.connectAccountWithCode(provider, accountId),
         pasteCodeSignIn: pasteCodeSignInSupported(appInfo()?.platform ?? ""),
-        windowsCodeSignIn: appInfo()?.platform === "win32",
         connectKey: (provider, accountId, key) =>
           apply(providersPort().connectProviderAccountKey({ provider, accountId, key })),
         apiKeyAccounts: true,
@@ -441,6 +453,7 @@ const Providers = createSimpleContext({
         poolStrategy: true,
         setLiveVoiceAccount: (accountId) => apply(providersPort().setLiveVoiceAccount({ accountId })),
         local: true,
+        signOutKeepsAccounts: true,
       };
     });
 

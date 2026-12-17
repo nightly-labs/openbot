@@ -286,6 +286,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "참여한 채널의 새 메시지예요.",
   "mobile.settings.notificationRules.kind.thread": "스레드 답장",
   "mobile.settings.notificationRules.kind.threadHint": "팔로우하는 사이드 스레드의 답장이에요.",
+  "mobile.settings.notificationRules.onlyMyAgents": "내 에이전트만",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "역할이 다른 멤버에게만 준 에이전트를 음소거합니다. 질문과 승인도 음소거됩니다.",
   "mobile.settings.notificationRules.exceptionsTitle": "예외",
   "mobile.settings.notificationRules.exceptionsFooter":
     "에이전트, 서버, 채널마다 종류, 기기, 무음을 따로 정할 수 있어요.",
