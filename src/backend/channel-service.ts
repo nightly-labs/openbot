@@ -100,6 +100,7 @@ export interface ChannelHooks {
   awaitDrain?(agentId: string): Effect.Effect<void, ChannelOperationError> | undefined;
   interrupt(agentId: string, turnId: string, threadId: string): Effect.Effect<void, ChannelOperationError>;
   settleUnconfirmedStart?(deliveryId: string): Effect.Effect<void>;
+  turnSettled?(turnId: string): boolean;
   busy(agentId: string, channelId: string): boolean;
   channelTurnLimit?(agentId: string): number;
   usageLimited?(agentId: string): boolean;
@@ -4085,6 +4086,7 @@ export class ChannelService {
         }
       }
       if (assignment.turnId) {
+        if (yield* this.#settleEndedTurn(assignment)) continue;
         const terminal = this.#deletedChannels.has(channelId)
           ? this.waitForAssignmentTerminal(channelId, assignment.id)
           : null;
@@ -4119,6 +4121,26 @@ export class ChannelService {
       }
     }
   }).bind(this);
+
+  settleEndedDelivery(deliveryId: string): Effect.Effect<void, ChannelOperationError> {
+    return channelSync(() => this.store.assignmentForDelivery(deliveryId)).pipe(
+      Effect.flatMap((assignment) =>
+        assignment && activeAssignment(assignment) ? Effect.asVoid(this.#settleEndedTurn(assignment)) : Effect.void,
+      ),
+    );
+  }
+
+  #settleEndedTurn(assignment: ChannelAssignment): Effect.Effect<boolean, ChannelOperationError> {
+    const turnId = assignment.turnId;
+    const status = assignment.deliveryId ? this.mailbox.getDelivery(assignment.deliveryId)?.delivery.status : undefined;
+    if (
+      !turnId ||
+      (status !== "completed" && status !== "failed" && status !== "interrupted") ||
+      !this.hooks.turnSettled?.(turnId)
+    )
+      return Effect.succeed(false);
+    return this.complete(assignment.channelId, turnId, status).pipe(Effect.as(true));
+  }
 
   private requireMember(channel: Channel, agentId: string): void {
     if (
