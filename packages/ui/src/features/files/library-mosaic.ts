@@ -6,6 +6,11 @@ const TILE_WIDTH = "--library-tile-width";
 const TILE_X = "--library-tile-x";
 const TILE_Y = "--library-tile-y";
 
+interface TileSpot {
+  x: number;
+  y: number;
+}
+
 function pixels(value: string): number {
   return Number.parseFloat(value) || 0;
 }
@@ -23,40 +28,76 @@ function tilesOf(grid: HTMLElement): HTMLElement[] {
   return [...grid.children].filter((child) => child instanceof HTMLElement);
 }
 
-function place(grid: HTMLElement): void {
-  if (grid.dataset.layout !== "mosaic") {
-    setPixels(grid, "height", null);
-    return;
+function measuredHeight(entry: ResizeObserverEntry): number {
+  return entry.borderBoxSize?.[0]?.blockSize ?? entry.target.getBoundingClientRect().height;
+}
+
+function shortestColumn(tops: number[]): number {
+  let shortest = 0;
+  for (let column = 1; column < tops.length; column++) {
+    if ((tops[column] ?? 0) < (tops[shortest] ?? 0)) shortest = column;
   }
-  const style = getComputedStyle(grid);
-  const columnGap = pixels(style.columnGap);
-  const rowGap = pixels(style.rowGap);
-  const width = grid.clientWidth;
-  const columns = columnCount(width, columnGap);
-  const tileWidth = (width - (columns - 1) * columnGap) / columns;
-  setPixels(grid, TILE_WIDTH, tileWidth);
-  const tiles = tilesOf(grid);
-  const heights = tiles.map((tile) => tile.getBoundingClientRect().height);
-  const tops = Array.from({ length: columns }, () => 0);
-  tiles.forEach((tile, index) => {
-    const column = tops.indexOf(Math.min(...tops));
-    const top = tops[column] ?? 0;
-    setPixels(tile, TILE_X, column * (tileWidth + columnGap));
-    setPixels(tile, TILE_Y, top);
-    tops[column] = top + (heights[index] ?? 0) + rowGap;
-  });
-  setPixels(grid, "height", Math.max(0, Math.max(...tops) - rowGap));
+  return shortest;
 }
 
 export function createLibraryMosaic() {
   let grid: HTMLElement | undefined;
   let placed = false;
+  const heights = new WeakMap<Element, number>();
+  const spots = new WeakMap<HTMLElement, TileSpot>();
+
+  const heightOf = (tile: HTMLElement): number => {
+    const known = heights.get(tile);
+    if (known !== undefined) return known;
+    const height = tile.getBoundingClientRect().height;
+    heights.set(tile, height);
+    return height;
+  };
+
+  const moveTile = (tile: HTMLElement, x: number, y: number): void => {
+    const spot = spots.get(tile);
+    if (spot?.x === x && spot.y === y) return;
+    tile.style.setProperty(TILE_X, `${x}px`);
+    tile.style.setProperty(TILE_Y, `${y}px`);
+    spots.set(tile, { x, y });
+  };
+
+  const place = (element: HTMLElement): void => {
+    if (element.dataset.layout !== "mosaic") {
+      setPixels(element, "height", null);
+      return;
+    }
+    const style = getComputedStyle(element);
+    const columnGap = pixels(style.columnGap);
+    const rowGap = pixels(style.rowGap);
+    const width = element.clientWidth;
+    const columns = columnCount(width, columnGap);
+    const tileWidth = (width - (columns - 1) * columnGap) / columns;
+    setPixels(element, TILE_WIDTH, tileWidth);
+    const tops = Array.from({ length: columns }, () => 0);
+    for (const tile of tilesOf(element)) {
+      const column = shortestColumn(tops);
+      const top = tops[column] ?? 0;
+      moveTile(tile, column * (tileWidth + columnGap), top);
+      tops[column] = top + heightOf(tile) + rowGap;
+    }
+    setPixels(element, "height", Math.max(0, Math.max(...tops) - rowGap));
+  };
+
   const placeGrid = () => {
     if (!grid) return;
     place(grid);
     placed = true;
   };
-  const sized = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(placeGrid);
+  const sized =
+    typeof ResizeObserver === "undefined"
+      ? undefined
+      : new ResizeObserver((entries) => {
+          for (const entry of entries) {
+            if (entry.target !== grid) heights.set(entry.target, measuredHeight(entry));
+          }
+          placeGrid();
+        });
   const changed =
     typeof MutationObserver === "undefined"
       ? undefined

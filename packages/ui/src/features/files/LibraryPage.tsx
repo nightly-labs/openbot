@@ -1173,6 +1173,8 @@ export function LibraryPage(props: LibraryPageProps) {
                 <For each={tiles()} keyed={(file) => file.id}>
                   {(file) => {
                     const id = untrack(() => file().id);
+                    const [menuShown, setMenuShown] = createSignal(false);
+                    const showMenu = () => setMenuShown(true);
                     onCleanup(() => thumbnails.delete(id));
                     return (
                       <li
@@ -1181,6 +1183,8 @@ export function LibraryPage(props: LibraryPageProps) {
                         data-selected={isSelected(file()) ? "true" : undefined}
                         data-file-id={id}
                         data-dragging={drag.draggedFile(id)}
+                        onPointerEnter={showMenu}
+                        onFocusIn={showMenu}
                       >
                         <Show
                           when={view() === "grid"}
@@ -1268,15 +1272,17 @@ export function LibraryPage(props: LibraryPageProps) {
                         <Show
                           when={selecting()}
                           fallback={
-                            <FileRowMenu
-                              file={file()}
-                              canDelete={props.canDelete === true && file().deletable}
-                              opensFiles={props.opensFiles}
-                              class="library-tile-menu"
-                              onAction={(action) => act(file(), action)}
-                            >
-                              {moveSubmenu(file)}
-                            </FileRowMenu>
+                            <Show when={menuShown()}>
+                              <FileRowMenu
+                                file={file()}
+                                canDelete={props.canDelete === true && file().deletable}
+                                opensFiles={props.opensFiles}
+                                class="library-tile-menu"
+                                onAction={(action) => act(file(), action)}
+                              >
+                                {moveSubmenu(file)}
+                              </FileRowMenu>
+                            </Show>
                           }
                         >
                           <Show when={canSelect(file())}>
