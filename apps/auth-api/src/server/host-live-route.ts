@@ -29,7 +29,11 @@ const openHostSocket = Effect.fn("HostLive.open")(function* (
   yield* requestRemoteControlPlane().assertHostCredential(hostId, machineToken);
   const credential = yield* sha256(machineToken).pipe(Effect.orElseSucceed(() => null));
   const stub = namespace.get(namespace.idFromName(hostId));
-  return yield* Effect.promise(() => stub.fetch(objectRequest(request, hostId, credential)));
+  return yield* Effect.tryPromise(() => stub.fetch(objectRequest(request, hostId, credential))).pipe(
+    Effect.catch(() =>
+      Effect.succeed(apiError(503, "service_unavailable", "The live connection is temporarily unavailable.")),
+    ),
+  );
 });
 
 export function hostLiveResponse(request: Request, hostId: string, bindings: HostLiveBindings): Promise<Response> {

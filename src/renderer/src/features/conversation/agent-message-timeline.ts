@@ -1,5 +1,6 @@
 import { ROUTINE_QUIET_ANSWER_ITEM_TYPE } from "@openbot/contracts/ipc";
-import type { AgentMessage, AgentMessageMarkerModel } from "@openbot/ui/data";
+import { appendMeetMessage, isMeetSpeech, markMeetWindowEnd } from "@openbot/team-client/meet-transcript";
+import type { AgentMessage, AgentMessageMarkerModel, MeetTranscriptModel } from "@openbot/ui/data";
 import { dayMarkerLabel } from "@openbot/ui/features/conversation/chat-day-markers";
 
 interface AgentMessageRow {
@@ -92,4 +93,25 @@ function groupableMarker(message: AgentMessage): AgentMessageMarkerModel | null 
 
 export function startsDay(previous: AgentMessage, current: AgentMessage): boolean {
   return current.createdAt !== undefined && dayMarkerLabel(previous.createdAt, current.createdAt) !== null;
+}
+
+export { isMeetSpeech };
+
+export function groupMeetTranscripts(messages: readonly AgentMessage[], discontinuous = false): AgentMessage[] {
+  const rows: AgentMessage[] = [];
+  let call: MeetTranscriptModel | undefined;
+  for (const message of messages) {
+    const status = message.itemType === "call-status";
+    const next =
+      (status || isMeetSpeech(message)) &&
+      message.author === "agent" &&
+      appendMeetMessage(call, message, status ? message.body : "");
+    if (!next) rows.push(message);
+    else if (call !== next) {
+      call = next;
+      rows.push({ ...message, meetTranscript: call });
+    }
+  }
+  if (discontinuous) markMeetWindowEnd(call);
+  return rows;
 }

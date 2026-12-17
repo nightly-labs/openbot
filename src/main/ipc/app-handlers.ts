@@ -214,6 +214,7 @@ export function appIpcHandlers({
           ...(analyticsInstallId ? { analyticsInstallId } : {}),
           ...(telemetryOff ? { telemetryOff } : {}),
           ...(softwareRendering ? { softwareRendering } : {}),
+          ...(service.meetEnabled ? { meetEnabled: true } : {}),
           ...(hourCycle ? { hourCycle } : {}),
           ...(aboveAppsSupport ? { aboveAppsSupport } : {}),
           ...(dynamicIslandAvailable ? {} : { dynamicIslandUnavailable: true }),
